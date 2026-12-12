@@ -1,0 +1,178 @@
+import {requiresVisibleText} from '../reference-prompt.ts';
+import {compileExternalPrompt} from './index.ts';
+import type {ExternalAssetType,ExternalPromptResult,ExternalPromptSection,ExternalPromptWarning} from './types.ts';
+
+export type ExternalReferenceImageInput={
+  assetType:'character-reference'|'face-reference'|'environment-reference'|'object-reference';
+  name:string;
+  description?:string;
+  fields?:Record<string,string>;
+  renderingStyle:string;
+  approvedStyleDirection?:string;
+  aspectRatio?:string|null;
+  promptOverride?:string|null;
+  negativeOverride?:string|null;
+};
+
+const detail=(fields:Record<string,string>,keys:string[])=>keys.map(key=>fields[key]?.trim()).filter(Boolean).join('; ');
+const entries=(fields:Record<string,string>,skip:Set<string>)=>Object.entries(fields).filter(([key,value])=>!skip.has(key.toLowerCase())&&value.trim()).map(([key,value])=>`${key}: ${value.trim()}`).join('; ');
+const section=(heading:string,text:string):ExternalPromptSection=>({heading,text});
+const aspectSection=(ratio?:string|null)=>ratio?section('Requested format',`Use the actual project image aspect ratio: ${ratio}.`):null;
+
+const scenePlacement=/\b(?:installed|situated|located|placed|positioned)\s+(?:in|inside|within|on|at|beside|near)\b|\b(?:inside|within|in)\s+(?:the|a|an)\s+(?:guest room|bedroom|living room|room|house|building|hall|temple|inn|kitchen|corridor)\b/i;
+const sentenceParts=(text:string)=>text.split(/(?<=[.!?])\s+|;\s*/).map(value=>value.trim()).filter(Boolean);
+function isolatedObjectDescription(description:string){
+  const kept:string[]=[],omitted:string[]=[];
+  for(const part of sentenceParts(description)){
+    (scenePlacement.test(part)?omitted:kept).push(part);
+  }
+  return {description:kept.join(' '),omitted};
+}
+
+function isolatedObjectFields(fields:Record<string,string>){
+  const kept:Record<string,string>={},omitted:string[]=[];
+  for(const [key,value] of Object.entries(fields)){
+    if(key.toLowerCase()==='relative scale')continue;
+    const safe:string[]=[],parts=sentenceParts(value);
+    for(const part of parts)(scenePlacement.test(part)?omitted:safe).push(part);
+    if(safe.length)kept[key]=safe.join(' ');
+  }
+  return {fields:kept,omitted};
+}
+
+function identityStateWarnings(fields:Record<string,string>,description:string):ExternalPromptWarning[]{
+  const warnings:ExternalPromptWarning[]=[];
+  const age=[fields['Age']??'',description].join(' ');
+  const ageGroups=[...new Set((age.match(/\b(?:(?:early|mid|late)\s+\d{1,2}(?:s(?:[–-]\d{1,2}s?)?)?|\d{1,2}[-–]\d{1,2}|(?:young|youthful|teen(?:age)?|child|elderly|older|aged))\b/gi)??[]).map(x=>x.toLowerCase().replace(/\s+/g,' ')))];
+  if(ageGroups.length>1)warnings.push({code:'conflicting-appearance-age',level:'review',message:'The reference contains more than one age or age-state description. No appearance state was selected.',action:'Edit the saved appearance details so this static reference describes one age state.'});
+  const hair=[fields['Hair']??''];
+  const hairColors=[...new Set((hair.join(' ').match(/\b(?:black|white|gray|grey|brown|blond|blonde|red|auburn|ginger|silver)\b/gi)??[]).map(x=>x.toLowerCase()))];
+  if(hairColors.length>1)warnings.push({code:'conflicting-appearance-hair',level:'review',message:'The hair field contains multiple hair colors; the reference keeps the saved wording and does not choose one.',action:'Edit the hair field to describe the intended static appearance.'});
+  if(/\byouthful\b|\byoung face\b/i.test(description+' '+(fields['Facial characteristics']??''))&&/\bwrinkl(?:e|es|ed)\b/i.test(description+' '+(fields['Facial characteristics']??''))){
+    warnings.push({code:'conflicting-facial-state',level:'review',message:'The facial description combines youthful features with deep wrinkles; no state was inferred.',action:'Edit the facial details to match the intended appearance state.'});
+  }
+  return warnings;
+}
+
+function missingDetailWarning(assetType:ExternalAssetType,description:string,fields:Record<string,string>):ExternalPromptWarning[]{
+  const available=Boolean(description.trim()||Object.values(fields).some(value=>value.trim()));
+  if(available)return [];
+  const label=assetType==='character-reference'||assetType==='face-reference'?'character':assetType==='environment-reference'?'location':'object';
+  return [{code:`missing-${label}-details`,level:'review',message:`The ${label} reference has a name but no usable appearance or construction details.`,action:`Add approved ${label} details before relying on the copied reference prompt.`}];
+}
+
+function frameSections(input:ExternalReferenceImageInput,fields:Record<string,string>,description:string):{sections:ExternalPromptSection[];warnings:ExternalPromptWarning[]}{
+  const name=input.name.trim(),desc=description.trim();
+  const sections:ExternalPromptSection[]=[];
+  const warnings:ExternalPromptWarning[]=[];
+  if(input.assetType==='character-reference'){
+    sections.push(section('Character identity',[name,desc].filter(Boolean).join(' — ')));
+    const identity=detail(fields,['Ethnicity and race','Age','Facial characteristics']);
+    const hair=detail(fields,['Hair']);
+    const proportions=detail(fields,['Physical appearance','Anatomy and proportions']);
+    const clothing=detail(fields,['Clothing']);
+    const accessories=detail(fields,['Accessories']);
+    if(identity)sections.push(section('Identity and facial features',identity));
+    if(hair)sections.push(section('Hair',hair));
+    if(proportions)sections.push(section('Body proportions',proportions));
+    if(clothing)sections.push(section('Clothing',clothing));
+    if(accessories)sections.push(section('Accessories',accessories));
+    const other=entries(fields,new Set(['ethnicity and race','age','facial characteristics','hair','physical appearance','anatomy and proportions','clothing','accessories']));
+    if(other)sections.push(section('Additional approved character details',other));
+    sections.push(section('Composition','Show one character standing naturally in a neutral pose, facing the viewer. Include the complete body from head to toe without cropping. Use a plain neutral studio background.'));
+    sections.push(section('Quality requirements','Keep the specified facial features, clothing and body proportions clear. Use natural anatomy, believable hands and detailed material surfaces.'));
+  }else if(input.assetType==='face-reference'){
+    sections.push(section('Character identity',[name,desc].filter(Boolean).join(' — ')));
+    const identity=detail(fields,['Ethnicity and race','Age','Facial characteristics']);
+    const hair=detail(fields,['Hair']);
+    if(identity)sections.push(section('Identity and facial features',identity));
+    if(hair)sections.push(section('Hair',hair));
+    const other=entries(fields,new Set(['ethnicity and race','age','facial characteristics','hair','physical appearance','anatomy and proportions','clothing','accessories']));
+    if(other)sections.push(section('Additional visible identity details',other));
+    sections.push(section('Composition','Show one head-and-shoulders portrait facing the viewer. Keep the face large, unobstructed and clearly visible against a plain neutral studio background.'));
+    sections.push(section('Quality requirements','Keep the supplied facial structure, age, hair and recognizable features consistent. Do not add or change identity details.'));
+  }else if(input.assetType==='environment-reference'){
+    sections.push(section('Location identity',[name,desc].filter(Boolean).join(' — ')));
+    const architecture=detail(fields,['Architecture']);
+    const layout=detail(fields,['Spatial layout','Layout','Location description','Perspective']);
+    const materials=detail(fields,['Materials','Environmental details']);
+    const atmosphere=detail(fields,['Atmosphere','Lighting','Color palette','Landscape']);
+    if(architecture)sections.push(section('Architecture',architecture));
+    if(layout)sections.push(section('Spatial layout and perspective',layout));
+    if(materials)sections.push(section('Materials and environmental details',materials));
+    if(atmosphere)sections.push(section('Atmosphere, lighting and palette',atmosphere));
+    const known=new Set(['architecture','spatial layout','layout','location description','perspective','materials','environmental details','atmosphere','lighting','color palette','landscape']);
+    const other=entries(fields,known);
+    if(other)sections.push(section('Additional approved location details',other));
+    sections.push(section('Composition','Show the described location as an empty environment reference, with no people, using a clear wide view of the space.'));
+  }else{
+    const isolated=isolatedObjectDescription(desc);
+    const objectFields=isolatedObjectFields(fields);
+    sections.push(section('Object identity',[name,isolated.description].filter(Boolean).join(' — ')));
+    const shape=detail(objectFields.fields,['Shape','Construction','Distinctive details','Surface details']);
+    const materials=detail(objectFields.fields,['Materials','Colors']);
+    const view=detail(objectFields.fields,['Viewing angle','View angle','Perspective']);
+    if(shape)sections.push(section('Shape, construction and distinctive details',shape));
+    if(materials)sections.push(section('Materials and colors',materials));
+    if(view)sections.push(section('Viewing angle',view));
+    const skip=new Set(['shape','construction','distinctive details','surface details','materials','colors','viewing angle','view angle','perspective','relative scale','location','environment','scene context']);
+    const other=entries(objectFields.fields,skip);
+    if(other)sections.push(section('Additional approved object details',other));
+    sections.push(section('Composition','Show one complete object in isolation against a plain neutral studio background. Keep every edge visible. Use a clear viewing angle that reveals the object’s shape and construction, with soft even studio lighting.'));
+    for(const clause of isolated.omitted)warnings.push({code:'object-scene-placement-excluded',level:'info',message:`Scene placement was left out of the isolated object prompt: “${clause}”`,action:'Keep this location context in scene artwork.'});
+    for(const clause of objectFields.omitted)warnings.push({code:'object-scene-placement-excluded',level:'info',message:`Object field placement context was left out of the isolated object prompt: “${clause}”`,action:'Keep this location context in scene artwork.'});
+    if(fields['Relative scale']?.trim())warnings.push({code:'object-relative-scale-excluded',level:'info',message:'Relative scale/handling was left out to keep the object reference isolated.',action:'Use relative scale when composing the object into scene artwork.'});
+  }
+  return {sections,warnings};
+}
+
+const exclusionsFor=(assetType:ExternalReferenceImageInput['assetType'],visibleText:boolean)=>{
+  const values=assetType==='character-reference'
+    ?['additional people','duplicate characters','character sheets','multiple views','scenery','distorted anatomy','extra fingers','cropped body','text','watermarks']
+    :assetType==='face-reference'
+      ?['additional people','duplicate faces','full-body framing','hidden face','scenery','distorted facial features','text','watermarks']
+      :assetType==='environment-reference'
+        ?['people','characters','figures','unrelated buildings','split views','collages','text','watermarks']
+        :['people','hands','room or flooring','additional objects','cropped object','text','watermarks'];
+  return visibleText?values.filter(value=>value!=='text'):values;
+};
+
+const objectiveFor=(input:ExternalReferenceImageInput)=>{
+  const name=input.name.trim();
+  if(input.assetType==='character-reference')return `Create one full-body reusable character reference for “${name}”.`;
+  if(input.assetType==='face-reference')return `Create one close-up face reference for the same character, “${name}”.`;
+  if(input.assetType==='environment-reference')return `Create one reusable environment reference of “${name}”.`;
+  return `Create one isolated, reusable object reference of “${name}”.`;
+};
+
+/** Asset-specific deterministic formatter for reference images. */
+export function compileExternalReferenceImage(input:ExternalReferenceImageInput):ExternalPromptResult{
+  const fields=input.fields??{};
+  const prepared=frameSections(input,fields,input.description??'');
+  const authored=Object.values(fields).join(' ')+' '+(input.description??'');
+  const visibleText=requiresVisibleText(authored);
+  const warnings=input.promptOverride?[]:[
+    ...((input.assetType==='character-reference'||input.assetType==='face-reference')?identityStateWarnings(fields,input.description??''):[]),
+    ...missingDetailWarning(input.assetType,input.description??'',fields),
+    ...prepared.warnings,
+  ];
+  const sections=[...prepared.sections];
+  const format=aspectSection(input.aspectRatio);
+  if(format)sections.push(format);
+  const draft={
+    assetType:input.assetType,generatorProfile:'universal' as const,renderingStyle:input.renderingStyle,
+    approvedStyleDirection:input.approvedStyleDirection,subjectHasPeople:input.assetType==='character-reference'||input.assetType==='face-reference',
+    aspectRatio:input.aspectRatio??null,objective:objectiveFor(input),sections,
+    exclusions:exclusionsFor(input.assetType,visibleText),warnings,
+  };
+  const compiled=compileExternalPrompt(draft);
+  if(input.promptOverride){
+    return compileExternalPrompt({...draft,manualOverride:true,manualText:input.promptOverride,
+      manualNegativeOverride:true,negativeInstructions:input.negativeOverride??compiled.negativeInstructions,
+      warnings:[...warnings,{code:'manual-prompt-context-not-appended',level:'info',message:'The saved manual prompt is copied exactly; compiled style, format and template instructions are not appended.',action:'Edit the saved manual prompt if it should include those instructions.'}]});
+  }
+  if(input.negativeOverride!==undefined&&input.negativeOverride!==null){
+    return compileExternalPrompt({...draft,manualNegativeOverride:true,negativeInstructions:input.negativeOverride});
+  }
+  return compiled;
+}

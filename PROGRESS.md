@@ -1,10 +1,27 @@
-## WanderHub — External Prompt Compiler V2, Phase 0 audit (for review)
+## External Prompt Compiler V2 — Phase 3 image templates (implementation branch)
 
-- Read-only source audit on base `8113d54` (`main`, PR #144). Findings, compiler/copy source map, deterministic prompt examples, baseline evidence and proposed Phase 1 contracts are recorded in [docs/EXTERNAL-PROMPT-V2-AUDIT.md](docs/EXTERNAL-PROMPT-V2-AUDIT.md).
-- Existing native reference regression fixture contains 324 saved outputs (9 fixture categories × 18 styles × SDXL/Animagine XL). It does not cover transformed character-state selection; full-frame prompts have no complete equivalent golden snapshot yet. No snapshots or application code were changed.
-- Audit findings include the current external profiles reusing existing image compilers without the native word budget; the reference temporal filter does not resolve “after transformation”; saved manual reference prompts replace compiled context; video fallback can add “natural, subtle motion” without authored movement; aspect ratio is absent from copied prompt responses; attachment thumbnails are separate from copy/download behavior.
-- Verified for this Phase 0: source behavior and representative prompt text were inspected with local deterministic compiler fixtures. No tests were run; no AI/provider, ComfyUI, image/video generation, prompt API, or project-data mutation was used.
-- Phase 0 review gate remains open. Phase 1 and all implementation work are not started; wait for review/approval of findings, baseline and proposed contracts.
+- Added asset-specific full-body character, close-up face, empty-environment and isolated-object prompt templates in `app/shared/external-prompts/image.ts`. The existing external reference-copy route now supplies the approved project style/theme, actual project aspect ratio, linked identity fields and saved overrides to the new compiler; native prompt paths remain unchanged.
+- The templates preserve saved manual positive/negative text, add deterministic missing-detail and limited conflict warnings, keep readable-text requests compatible, exclude object handling/location context from isolated-object references with traceable notes, and do not infer a transformed appearance state. Existing quick copy displays returned notes without changing stored project data.
+- Verified: `node --test tests/external-prompt-image.test.mjs tests/external-prompt-contract.test.mjs tests/external-prompt-styles.test.mjs tests/reference-prompt-profiles.test.mjs tests/reference-upload.test.mjs` — 29 passed, 0 failed; `npm run typecheck` and `npm run build` passed; `git diff --check` passed. Vite reported its existing large-chunk advisory. No generation/provider request or project-data mutation.
+- Phase 3 is complete on this implementation branch. Appearance-state selection is Phase 4; no schema changes were made.
+
+## External Prompt Compiler V2 — Phase 2 rendering style direction (implementation branch)
+
+- Added `app/shared/external-prompts/styles.ts`, resolving all 18 selected rendering styles from the shared registry. Registry defaults and optional already-approved project directions are shown separately; non-person assets omit people-specific registry phrases. Unknown historical styles are preserved and produce a review warning, with no substitute style.
+- Verified: contract, style and existing native snapshot suites — 11 passed, 0 failed; `npm run typecheck` passed. No native compiler files changed and no generation/provider request was made.
+- Phase 2 is complete on the implementation branch; Phase 3 reference templates are now complete.
+
+## External Prompt Compiler V2 — Phase 1 foundation (implementation branch)
+
+- Based on latest `main` `5181448` (Phase 0 PR #145 merged). Added `app/shared/external-prompts/` with a deterministic formatter boundary, public result/input types, universal profile default, compiler version, optional authoritative aspect ratio/duration/attachments/warnings, and exact manual text passthrough. No native compiler or existing copy route changed in this phase.
+- Verified: `node --test tests/external-prompt-contract.test.mjs tests/reference-prompt-profiles.test.mjs` — 7 passed, including the complete existing native reference snapshot (324 cases). `npm run typecheck` passed. `npm ci` installed the locked dependencies; install scripts remained disabled by environment policy. No external model/provider or ComfyUI requests.
+- Phase 1 is complete on `feature/external-prompt-v2-p1-3`; integration and asset templates are intentionally Phase 3. Phase 2 style defaults and Phase 3 templates remain in progress/not started respectively.
+
+## WanderHub — External Prompt Compiler V2, Phase 0 audit (merged)
+
+- Read-only source audit on base `8113d54`; merged as PR #145 (`5181448`). Findings, compiler/copy source map, deterministic prompt examples, native baseline evidence and proposed contracts are in [docs/EXTERNAL-PROMPT-V2-AUDIT.md](docs/EXTERNAL-PROMPT-V2-AUDIT.md).
+- Existing native reference fixture has 324 saved outputs (9 fixture cases × 18 styles × SDXL/Animagine XL). It has no transformed-character state case; complete full-frame native prompt snapshots were also absent at audit time.
+- The user authorized Phases 1–3 after review of the audit. Phases 1–3 are implemented on `feature/external-prompt-v2-p1-3`. No phase beyond 3 is authorized by that instruction.
 
 ## Adaptive Motion V3 — Phase 8 (offline verification)
 

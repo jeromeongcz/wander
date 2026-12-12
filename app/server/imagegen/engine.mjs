@@ -7,6 +7,7 @@ import {styleEvidence} from '../../shared/style-compatibility.ts';
 import {resolveRenderingStyle} from '../../shared/rendering-styles.ts';
 import {protectStyle} from '../../shared/protected-style.ts';
 import {formatCheckpointPrompt,promptBudgetEvidence} from '../sequence/visual-spec.mjs';
+import {compileExternalReferenceImage} from '../../shared/external-prompts/image.ts';
 import {renderingStyleRegistryVersion,renderingStyleByName} from '../../shared/rendering-styles.ts';
 import {referencePromptPlan} from '../../shared/reference-prompt.ts';
 import {wantsFace,compileImagePrompt,migrateVisualConfig,generationPreset,stableSeed,chooseGenerationMethod,chooseFullFrameMethod,selectShotReference,shotReferenceConditioning,renderingStyles} from '../../shared/image-generation-v2.ts';
@@ -487,10 +488,22 @@ export function createImageGen({store,media,publish,lock,requirements=null,expor
     const r=requirements.one(id);
     const project=get('SELECT id,format FROM projects WHERE id=?',r.project_id);
     if(!project)throw err(404,'Project not found.');
-    const built=requirementPrompt(r,'external',project,'external');
+    const plan=get('SELECT * FROM creative_plans WHERE project_id=?',r.project_id);
+    const draft=plan?.draft?JSON.parse(plan.draft):null;
+    const visual=projectPolicy(project.id).visual;
+    const entries=r.kind==='character'?draft?.characters:r.kind==='background'?draft?.environments:draft?.props;
+    const subject=r.face_of?requirements.one(r.face_of):r;
+    const profile=entries?.find(x=>x.name.toLowerCase()===subject.name.toLowerCase());
+    const built=compileExternalReferenceImage({
+      assetType:r.face_of?'face-reference':r.kind==='character'?'character-reference':r.kind==='background'?'environment-reference':'object-reference',
+      name:subject.name,description:r.description??'',fields:(profile?.identity??profile)?.fields??{},renderingStyle:visual.renderingStyle,
+      approvedStyleDirection:visual.visualTheme??'',aspectRatio:project.format,promptOverride:r.prompt??null,negativeOverride:r.negative??null,
+    });
     return {id:r.id,name:r.name,kind:r.kind,profile:'external',positive:built.positive,negative:built.negative,
-      words:built.positive.split(/\s+/).filter(Boolean).length,omitted:built.compiler.omitted??[],
-      renderingStyle:projectPolicy(project.id).visual.renderingStyle,compiler:{version:built.compiler.version,wordBudget:built.compiler.wordBudget,profile:'external'}};
+      prompt:built.prompt,negativeInstructions:built.negativeInstructions,assetType:built.assetType,generatorProfile:built.generatorProfile,
+      aspectRatio:built.aspectRatio,warnings:built.warnings,manualOverride:built.manualOverride,
+      words:built.positive.split(/\s+/).filter(Boolean).length,omitted:[],renderingStyle:built.renderingStyle,
+      compiler:{version:built.compilerVersion,wordBudget:null,profile:'external'}};
   }
   function itemFor(r,{quality,count,project,s,spent}){
     const model=r.model??s.roleDefaults[r.kind];

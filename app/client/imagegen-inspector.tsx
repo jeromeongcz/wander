@@ -85,12 +85,13 @@ export function ReferenceWorkspace({projectId,rows,focusIds=[],results,onChange,
  const [uploadFor,setUploadFor]=useState<string|null>(null);
  async function copyPrompt(r:ImageGenRequirement){
    setWork('Preparing prompt');setError('');setNote('');
-   let text='';
-   try{const p=await request<{positive:string;negative:string}>('/asset-list/'+r.id+'/external-prompt');text=p.positive+(p.negative?'\n\nNegative prompt: '+p.negative:'');}
+   let text='',warningNote='';
+   try{const p=await request<{positive:string;negative:string;warnings?:{level:string;message:string;action?:string}[]}>('/asset-list/'+r.id+'/external-prompt');text=p.positive+(p.negative?'\n\nNegative prompt: '+p.negative:'');
+     warningNote=(p.warnings??[]).map(warning=>' '+(warning.level==='info'?'Note: ':'Review: ')+warning.message+(warning.action?' '+warning.action:'')).join('');}
    catch(e){setError((e as Error).message);setWork('');return;}
    setWork('');
-   try{await navigator.clipboard.writeText(text);setNote(r.name+': prompt copied. Paste it into your image generator.');}
-   catch{setPromptFallback({title:r.name+' · prompt',text});}
+   try{await navigator.clipboard.writeText(text);setNote(r.name+': prompt copied. Paste it into your image generator.'+warningNote);}
+   catch{setPromptFallback({title:r.name+' · prompt',text});if(warningNote)setNote(r.name+': prompt was prepared; read the notes before use.'+warningNote);}
  }
  const visible=rows.filter(r=>!focusIds.length||focusIds.includes(r.id));
  const media=(id:string)=>'/api/assets/'+encodeURIComponent(id);
