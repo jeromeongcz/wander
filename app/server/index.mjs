@@ -716,7 +716,7 @@ export async function start({port=4318, dir=join(mainDir,'workspace'), developme
       }catch(error){req.resume();throw error;}
     }
     match=idRoute('asset-list','/external-prompt').exec(p);
-    if(method==='GET'&&match)return reply(res,200,imagegen.externalPrompt(match[1]));
+    if(method==='GET'&&match)return reply(res,200,imagegen.externalPrompt(match[1],url.searchParams.get('sequenceId'),url.searchParams.get('stateId')));
     match=idRoute('asset-list','/(update|delete|approve|adopt|face)').exec(p);
     if(method==='POST'&&match){
       const body=await jsonBody(req,16_000);

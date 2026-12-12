@@ -56,7 +56,7 @@ export type ContinuityNotes={shotId:string;guidance:string;movement:string|null;
   intervals:{candidateId:string;startSeconds:number;endSeconds:number;changes:string[]}[]};
 /** Phase 7: the approved reference images used to generate a picture, for the View Prompt & Attachments dialog. */
 export function pictureReferences(project:string,fingerprint:string){
-  return request<{fingerprint:string;references:{id:string;assetId:string;title:string}[]}>('/projects/'+project+'/sequences/references/'+fingerprint);
+  return request<{fingerprint:string;attachments:{entryId:string;assetId:string;versionId:string;filename:string;label:string;subject:string;role:string;approvalStatus:string;purpose:string;title:string;available:boolean}[];warnings:{code:string;level:string;message:string;action?:string}[];references:{id:string;assetId:string;title:string}[]}>('/projects/'+project+'/sequences/references/'+fingerprint);
 }
 export function shotContinuity(project:string,shotId:string){
   return request<ContinuityNotes>('/projects/'+project+'/shots/'+encodeURIComponent(shotId)+'/continuity');

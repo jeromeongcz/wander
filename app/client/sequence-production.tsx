@@ -65,23 +65,28 @@ const reviewLabel=(c:Candidate)=>c.visualReview?.status==='accepted'?'Visually a
 const versionStatus=(row:Frame,c:Candidate)=>c.outdated?'Earlier reference':c.sourceOutdated||row.referenceOutdated?'Outdated':c.visualReview?.status==='needs-correction'?'Needs correction':isApprovedVersion(row,c)?c.visualReviewBasis&&!c.visualReview?'Approved · visual review pending':'Approved':c.prepared?'Ready to review':'Needs preparation';
 
 /** Phase 3B: videos for one opening frame. Uploading never activates a clip; approval records it and changes nothing in production. */
-type PromptView={label:string;kind:'image'|'video';positive:string;negative:string;seconds?:number;copyFailed?:boolean;references?:{id:string;assetId:string;title:string}[]};
+type PromptAttachment={entryId:string;assetId:string;versionId:string;filename:string;label:string;subject:string;role:string;approvalStatus:string;purpose:string;title:string;available:boolean};
+type PromptView={label:string;kind:'image'|'video';positive:string;negative:string;seconds?:number;copyFailed?:boolean;references?:PromptAttachment[];warnings?:{code:string;level:string;message:string;action?:string}[]};
 /** Phase 7: a prompt in a modal dialog: prompt type, target length, the full text and a Copy action. */
 function PromptDialog({view,close,copied}:{view:PromptView;close:()=>void;copied:(text:string)=>void}){
   const ref=useRef<HTMLDialogElement>(null);
   useEffect(()=>{const el=ref.current;el?.showModal();return()=>el?.close();},[]);
   const text=view.positive+(view.negative?'\n\nNegative prompt: '+view.negative:'');
+  const downloadAll=()=>{for(const item of view.references??[]){const anchor=document.createElement('a');anchor.href=media(item.assetId);anchor.download=item.filename;anchor.rel='noreferrer';document.body.append(anchor);anchor.click();anchor.remove();}};
   return <dialog ref={ref} aria-labelledby="prompt-dialog-title" onCancel={e=>{e.preventDefault();close();}}>
     <div className="dialog-title"><h2 id="prompt-dialog-title">{view.label}</h2><button className="icon" aria-label="Close" onClick={close}><X/></button></div>
     <div className="form dialog-form">
       <small>Prompt type: {view.kind==='image'?'image':'video'}{view.seconds!==undefined?` · Target duration: ${view.seconds} seconds`:''}</small>
       {view.copyFailed&&<p role="status">Clipboard unavailable. Select the text and copy it by hand.</p>}
       <textarea readOnly rows={10} aria-label="Complete prompt" value={text} onFocus={e=>e.currentTarget.select()}/>
+      {view.warnings?.map(w=><p key={w.code} role="status">{w.message}{w.action?` ${w.action}`:''}</p>)}
       {view.references&&view.references.length>0&&<div className="prompt-references" aria-label="Recommended reference images">
-        <strong>Recommended references</strong>
-        <div className="prompt-reference-grid">{view.references.map(r=><a key={r.id} href={media(r.assetId)} target="_blank" rel="noreferrer" title={r.title}>
-          <img alt={r.title} src={media(r.assetId)}/>
-        </a>)}</div>
+        <div><strong>Recommended reference images</strong> <button type="button" onClick={downloadAll}>Download all</button></div>
+        <div className="prompt-reference-grid">{view.references.map(r=><div key={r.entryId} className="prompt-reference-item">
+          <a href={media(r.assetId)} target="_blank" rel="noreferrer" title={r.title}><img alt={r.title} src={media(r.assetId)}/></a>
+          <strong>{r.label}</strong><small>{r.role} · {r.approvalStatus}</small><small>Version {r.versionId}</small><small>{r.purpose}</small>
+          <a href={media(r.assetId)} download={r.filename}>Download {r.filename}</a>
+        </div>)}</div>
       </div>}
       <div className="dialog-actions"><button type="button" className="primary" onClick={()=>copied(text)}>Copy prompt</button><button type="button" onClick={close}>Close</button></div>
     </div>
@@ -490,8 +495,8 @@ export function SequenceProduction({project,scenes,assets,jobs,savedImagesKey,pl
     setError('');
     try{
       const p=await openingPrompt(project.id,fingerprint);
-      const refs=await pictureReferences(project.id,fingerprint).then(r=>r.references).catch(()=>[]);
-      setPromptDialog({label:'Prompt & attachments · '+name,kind:'image',positive:p.positive,negative:p.negative,references:refs});
+      const refs=await pictureReferences(project.id,fingerprint).catch(()=>({attachments:[],warnings:[]}));
+      setPromptDialog({label:'Prompt & attachments · '+name,kind:'image',positive:p.positive,negative:p.negative,references:refs.attachments,warnings:refs.warnings});
     }catch(e){setError((e as Error).message);}
   }
   /** Phase 7: copies a prompt for the Copy menu; the clipboard being unavailable opens the prompt in a dialog instead. */

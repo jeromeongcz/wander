@@ -1,17 +1,17 @@
 # External Prompt Compiler V2 roadmap
 
-Base: latest approved `main` at `5181448` (includes Phase 0 audit PR #145).
-Implementation branch: `feature/external-prompt-v2-p1-3`.
+Base: latest approved `main` at `298c49b` (includes Phase 1–3 PR #146).
+Implementation branch: `feature/external-prompt-v2-p4-6`.
 
 | Phase | Scope | Status |
 | --- | --- | --- |
 | 0 | Source audit, deterministic baselines, compiler contracts | Complete; audit in `docs/EXTERNAL-PROMPT-V2-AUDIT.md`, merged in PR #145. |
-| 1 | Deterministic external compiler foundation and public result contract | Complete on this implementation branch; local contract and native snapshot checks passed. |
-| 2 | Shared style direction from the current rendering style registry | Complete on this implementation branch; all 18 styles resolve without coercion. |
-| 3 | Asset-specific character, face, environment and object reference templates | Complete on this implementation branch; connected to the existing reference copy route with deterministic warnings. |
-| 4 | Appearance-state resolution | Not started; no new persistence schema authorized. |
-| 5 | Opening-frame and keyframe prompt formatting | Not started. |
-| 6 | Approved reference attachment manifest | Not started. |
+| 1 | Deterministic external compiler foundation and public result contract | Complete; merged in PR #146. |
+| 2 | Shared style direction from the current rendering style registry | Complete; merged in PR #146. |
+| 3 | Asset-specific character, face, environment and object reference templates | Complete; merged in PR #146. |
+| 4 | Appearance-state resolution | Implemented on this branch using existing `subjectStates`; no schema change. Targeted unit tests pass; explicit selector is API-supported, UI selector deferred to Phase 9. |
+| 5 | Opening-frame and keyframe prompt formatting | Implemented on this branch using approved resolved specification, state schedule, and actual format. Focused integration tests pass; no native prompt path was changed. |
+| 6 | Approved reference attachment manifest | Implemented on this branch using exact current approved library entries; empty manifest path tested. Populated path and multi-download UI still need browser verification. |
 | 7 | Video prompt formatting | Not started. |
 | 8 | Optional generator profiles | Not started. |
 | 9 | Unified Copy Prompt interface | Not started. |

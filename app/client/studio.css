@@ -2345,8 +2345,11 @@ button .ai-spark{flex:none;margin-right:6px;vertical-align:-2px}
 
 /* Phase 7: recommended reference thumbnails in the View Prompt & Attachments dialog. */
 .prompt-references{display:grid;gap:6px;margin:4px 0}
-.prompt-reference-grid{display:flex;gap:6px;flex-wrap:wrap}
-.prompt-reference-grid img{width:72px;height:72px;object-fit:cover;border-radius:6px;border:1px solid var(--border)}
+.prompt-reference-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,150px),1fr));gap:10px;margin-top:8px}
+.prompt-reference-item{display:grid;align-content:start;gap:5px;min-width:0;padding:8px;border:1px solid var(--border);border-radius:8px}
+.prompt-reference-item img{width:100%;height:100px;object-fit:cover;border-radius:6px;border:1px solid var(--border)}
+.prompt-reference-item small,.prompt-reference-item a{overflow-wrap:anywhere}
+@media(max-width:520px){.prompt-reference-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.prompt-reference-item img{height:76px}}
 
 /* Phase 6.1/6.2: the shared upload dialogs (image and video) — dropzone, preview and progress. */
 .upload-dialog{display:grid;gap:8px;min-width:min(480px,90vw)}

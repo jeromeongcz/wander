@@ -1,6 +1,6 @@
 # External Prompt Compiler V2 architecture
 
-Status: Phases 1–3 implemented on `feature/external-prompt-v2-p1-3`. See [image templates](EXTERNAL-PROMPT-V2-TEMPLATES.md) and [verification limits](EXTERNAL-PROMPT-V2-VERIFICATION.md). Full-frame/video integration, attachment manifests, profiles and the unified prompt workspace remain later phases.
+Status: Phases 1–3 merged in PR #146; Phases 4–6 implemented on `feature/external-prompt-v2-p4-6`. See [image templates](EXTERNAL-PROMPT-V2-TEMPLATES.md), [Phase 4–6 evidence](EXTERNAL-PROMPT-V2-PHASE4-6.md) and [verification limits](EXTERNAL-PROMPT-V2-VERIFICATION.md). Video V2, profiles, deterministic validation and the unified prompt workspace remain later phases.
 
 ## Boundary
 
@@ -14,6 +14,8 @@ The external compiler formats already resolved project information. It does not 
 - `context.ts` normalizes formatting-only whitespace and removes empty sections. It preserves authored text and does not impose a word or character limit.
 - `styles.ts` resolves the existing rendering-style registry, keeps registry guidance separate from explicitly approved project direction, filters people-specific phrases for person-free assets, and preserves unknown historical styles with a warning.
 - `index.ts` exports `compileExternalPrompt()` and `externalPromptCompilerVersion`.
+- `appearance.ts` filters base character fields only when an existing explicit per-shot appearance/clothing override replaces them; it never saves or infers a state.
+- `frame.ts` formats the authoritative resolved full-frame visual specification and scheduled state as opening/keyframe external prompts.
 
 The compiler returns the complete positive prompt, a separate negative-instructions string, asset type, universal profile, style name, authoritative aspect ratio when supplied, optional resolved duration, attachment manifest, warnings, version and manual-override state. `positive`/`negative` aliases are retained for the current copy API while downstream routes transition.
 
@@ -25,8 +27,8 @@ The interface allows a null aspect ratio when the caller has no authoritative va
 
 ## Determinism and compatibility
 
-Given identical input, the compiler returns identical output. It performs no network request and mutates no project data. The base native snapshot remains the regression guard: `tests/reference-prompt-profiles.test.mjs` compares all saved native reference outputs across the registry styles and SDXL/Animagine XL. The new compiler currently has a separate unit test; it does not yet replace the copied-reference endpoint.
+Given identical input, the compiler returns identical output. It performs no network request and mutates no project data. The base native snapshot remains the regression guard: `tests/reference-prompt-profiles.test.mjs` compares all saved native reference outputs across the registry styles and SDXL/Animagine XL. The external reference, full-frame prompt and attachment-manifest paths are connected to existing copy surfaces; the populated manifest download flow is not yet verified in a browser.
 
 ## Planned extensions
 
-Later phases may add state selection, approved attachments, full-frame prompts, video scopes, profiles and UI; each must reuse the existing plan and lifecycle systems.
+Phase 4–6 reuse existing per-shot appearance overrides, the full-frame planner and shot-aware reference IDs. Explicit reference-state selection is available through the prompt endpoint using an existing sequence/occurrence ID; a UI picker is deferred to Phase 9. Later work may add video scopes, generator profiles, validation and the unified prompt workspace, reusing the current timing and asset lifecycle systems.
