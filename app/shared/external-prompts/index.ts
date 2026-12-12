@@ -2,7 +2,7 @@ import {normalizeExternalPromptDraft} from './context.ts';
 import {externalStyleSection,resolveExternalStyleDirection} from './styles.ts';
 import type {ExternalPromptDraft,ExternalPromptResult} from './types.ts';
 
-export const externalPromptCompilerVersion='external-prompt-v2.3';
+export const externalPromptCompilerVersion='external-prompt-v2.4';
 
 /** Deterministic presentation only: no planning, AI request, provider call, or project mutation. */
 export function compileExternalPrompt(input:ExternalPromptDraft):ExternalPromptResult{

@@ -1,6 +1,6 @@
 # External Prompt Compiler V2 image templates
 
-Status: Phases 1–3 implemented on `feature/external-prompt-v2-p1-3`; prompts are deterministic text and have not been artistically evaluated in an external generator.
+Status: Phases 1–3 merged in PR #146; Phases 4–6 implemented on `feature/external-prompt-v2-p4-6`. Prompts are deterministic text and have not been artistically evaluated in an external generator.
 
 ## Shared style direction
 
@@ -38,6 +38,14 @@ The default shows one complete object, isolated against a neutral studio backgro
 
 Saved manual positive text is copied byte-for-byte; compiled template/style/format text is not appended. A saved negative override is preserved byte-for-byte. When only a positive manual override exists, the existing generated default negative guidance remains separate, matching the legacy override semantics. A note tells the user that the compiled positive context was not added.
 
-Deterministic review warnings flag missing asset details and a limited set of conflicting age, hair-color and youthful/wrinkled face wording. The formatter does not choose an appearance state or remove conflicting authored identity details. Warnings carry corrective actions. This is a conservative diagnostic, not semantic validation; state selection belongs to Phase 4.
+Deterministic review warnings flag missing asset details and a limited set of conflicting age, hair-color and youthful/wrinkled face wording. The formatter does not guess a state. It accepts an explicitly selected existing per-shot state; that state replaces mutable base appearance/clothing fields that it overrides, while unchanged identity fields remain. No schema is added. State selection is available to the external-prompt endpoint through an existing sequence and occurrence ID; the current reference copy surface does not yet have a picker.
 
 Readable-text requests suppress only the generic “text” exclusion. No prompt is truncated to an arbitrary word or character count. The compiler returns the project aspect ratio as metadata and states it in the prompt only when supplied by the actual project record.
+
+## Opening frames and keyframes (Phase 5)
+
+`app/shared/external-prompts/frame.ts` formats the existing planner's resolved full-frame specification, state direction, visible identity data, schedule timestamp, previous approved state and actual project format. It does not build a second planner. State-specific appearance overrides replace conflicting mutable base fields in the external frame identity section. Keyframes call out the current state and previous state; no intermediate pose is synthesized. Native prompts are unchanged.
+
+## Attachments (Phase 6)
+
+The current shot-aware `libraryReferenceIds` are resolved to exact approved library-entry versions and their current asset IDs. Available current entries receive deterministic filenames, subject/role/purpose labels and individual or batch download links in the existing Prompt & Attachments dialog. Outdated, missing or unapproved entries are omitted with an informational warning. Copying states that files must be attached separately. The populated manifest and download controls still need browser verification.

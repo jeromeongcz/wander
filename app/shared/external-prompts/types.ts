@@ -23,6 +23,7 @@ export type ExternalPromptAttachment = {
   versionId: string;
   filename: string;
   label: string;
+  subject?: string;
   role: string;
   approvalStatus: string;
   purpose: string;

@@ -21,6 +21,7 @@ import {masterAudioPlan,speechIntervals} from '../export/master-audio.mjs';
 import {CreativeError} from '../creative/providers.mjs';
 import {scenePlanApproved} from '../creative/staged.mjs';
 import {generationScope,planAssets,historicalPoseVariants,historicalStatePositions} from './assets.mjs';
+import {buildExternalAttachmentManifest} from './attachment-manifest.mjs';
 import {openingApproved,openingGate,openingSequences} from './opening-gate.mjs';
 import {keyframeSeconds} from '../../shared/keyframe-time.ts';
 import {activeSourceVideo,sourceVideoScene,hybridScenes} from './source-video.mjs';
@@ -604,12 +605,15 @@ export function createSequenceProduction({store,creative,imagegen,publish,media,
     if(!asset)throw err(404,'This picture is no longer part of the approved plan.');
     const external=plan.externalPrompts?.get(fingerprint);
     if(external){
-      const positive=String(external.positive??'').trim();
+      const manifest=pictureReferenceManifest(id,plan,asset);
+      const attachmentText=manifest.attachments.length?'\n\nRecommended reference attachments\nAttach these approved images separately. They are listed here by filename; copying this text does not attach image files.\n'+manifest.attachments.map((item,index)=>`Reference ${index+1} — ${item.label} (${item.filename}): ${item.purpose}`).join('\n'):'';
+      const positive=String(external.positive??'').trim()+attachmentText;
       if(!positive)throw err(409,'This picture has no written prompt yet.');
       const negative=String(external.negative??'').trim();
-      return {fingerprint,name:asset.name,profile:'external',positive,negative,omitted:external.omissions.map(o=>o.field),
+      return {fingerprint,name:asset.name,profile:'external',positive,negative,omitted:external.omissions.map(o=>o.field),attachments:manifest.attachments,warnings:[...(external.warnings??[]),...manifest.warnings],
         words:positive.split(/\s+/).filter(Boolean).length,
-        note:'The complete prompt for this picture: the same identity, style and composition as generation, with no word budget. Copy it into an external image tool.'};
+        aspectRatio:external.aspectRatio,stateAt:external.stateAt,compilerVersion:external.compilerVersion,
+        note:'A structured external prompt built from the approved shot and visual state. Download the listed references separately; copying the prompt does not attach files.'};
     }
     const positive=String(asset.prompt??'').trim();
     if(!positive)throw err(409,'This picture has no written prompt yet.');
@@ -623,10 +627,15 @@ export function createSequenceProduction({store,creative,imagegen,publish,media,
     const {plan}=load(id);
     const asset=plan.assets.find(x=>x.fingerprint===fingerprint);
     if(!asset)throw err(404,'This picture is no longer part of the approved plan.');
-    const keys=asset.libraryReferenceIds??[];
-    if(!keys.length)return {fingerprint,references:[]};
-    const rows=all(`SELECT id,asset_id,title FROM library_entries WHERE id IN (${keys.map(()=>'?').join(',')})`,...keys);
-    return {fingerprint,references:rows.map(r=>({id:r.id,assetId:r.asset_id,title:r.title}))};
+    const manifest=pictureReferenceManifest(id,plan,asset);
+    return {fingerprint,...manifest,references:manifest.attachments.map(({entryId,assetId,title})=>({id:entryId,assetId,title}))};
+  }
+  function pictureReferenceManifest(projectId,plan,asset){
+    const keys=[...new Set(asset.libraryReferenceIds??[])];
+    if(!keys.length)return {attachments:[],warnings:[]};
+    const placeholders=keys.map(()=>'?').join(',');
+    const rows=all(`SELECT l.id,l.asset_id,l.title,l.role,l.approved,l.parent_id,l.digest,a.mime FROM library_entries l LEFT JOIN assets a ON a.id=l.asset_id WHERE l.id IN (${placeholders}) ORDER BY l.id`,...keys);
+    return buildExternalAttachmentManifest({keys,rows,identities:asset.visualContext?.identities??[],isStale:libraryId=>imagegen.requirements?.staleLibrary(projectId,libraryId)??false});
   }
   /** Phase 3B: where a video for an opening frame must play. 'opening' ends at the next state boundary from the schedule;
    * 'shot' covers the whole shot. An opening interval that the schedule cannot define is refused rather than guessed. */

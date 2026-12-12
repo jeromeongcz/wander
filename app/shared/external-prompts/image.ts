@@ -1,6 +1,7 @@
 import {requiresVisibleText} from '../reference-prompt.ts';
 import {compileExternalPrompt} from './index.ts';
 import type {ExternalAssetType,ExternalPromptResult,ExternalPromptSection,ExternalPromptWarning} from './types.ts';
+import {appearanceConflictWarnings,resolveExternalAppearance,type ExternalAppearanceState} from './appearance.ts';
 
 export type ExternalReferenceImageInput={
   assetType:'character-reference'|'face-reference'|'environment-reference'|'object-reference';
@@ -10,6 +11,8 @@ export type ExternalReferenceImageInput={
   renderingStyle:string;
   approvedStyleDirection?:string;
   aspectRatio?:string|null;
+  /** An existing, explicitly selected per-shot state. It is never stored by this compiler. */
+  appearanceState?:ExternalAppearanceState;
   promptOverride?:string|null;
   negativeOverride?:string|null;
 };
@@ -77,6 +80,10 @@ function frameSections(input:ExternalReferenceImageInput,fields:Record<string,st
     if(proportions)sections.push(section('Body proportions',proportions));
     if(clothing)sections.push(section('Clothing',clothing));
     if(accessories)sections.push(section('Accessories',accessories));
+    if(input.appearanceState){
+      const state=[input.appearanceState.appearance&&`Appearance: ${input.appearanceState.appearance}`,input.appearanceState.clothing&&`Clothing: ${input.appearanceState.clothing}`,input.appearanceState.pose&&`Current pose: ${input.appearanceState.pose}`,input.appearanceState.expression&&`Current expression: ${input.appearanceState.expression}`,input.appearanceState.action&&`Visible action: ${input.appearanceState.action}`].filter(Boolean).join('; ');
+      if(state)sections.push(section('Selected appearance state',state));
+    }
     const other=entries(fields,new Set(['ethnicity and race','age','facial characteristics','hair','physical appearance','anatomy and proportions','clothing','accessories']));
     if(other)sections.push(section('Additional approved character details',other));
     sections.push(section('Composition','Show one character standing naturally in a neutral pose, facing the viewer. Include the complete body from head to toe without cropping. Use a plain neutral studio background.'));
@@ -147,12 +154,14 @@ const objectiveFor=(input:ExternalReferenceImageInput)=>{
 
 /** Asset-specific deterministic formatter for reference images. */
 export function compileExternalReferenceImage(input:ExternalReferenceImageInput):ExternalPromptResult{
-  const fields=input.fields??{};
-  const prepared=frameSections(input,fields,input.description??'');
-  const authored=Object.values(fields).join(' ')+' '+(input.description??'');
+  const baseFields=input.fields??{};
+  const resolved=input.appearanceState?resolveExternalAppearance(baseFields,input.description??'',input.appearanceState):{fields:baseFields,description:input.description??'',stateText:undefined};
+  const fields=resolved.fields;
+  const prepared=frameSections(input,fields,resolved.description);
+  const authored=Object.values(fields).join(' ')+' '+resolved.description;
   const visibleText=requiresVisibleText(authored);
   const warnings=input.promptOverride?[]:[
-    ...((input.assetType==='character-reference'||input.assetType==='face-reference')?identityStateWarnings(fields,input.description??''):[]),
+    ...((input.assetType==='character-reference'||input.assetType==='face-reference')?input.appearanceState?[]:[...identityStateWarnings(fields,resolved.description),...appearanceConflictWarnings(fields,resolved.description)]:[]),
     ...missingDetailWarning(input.assetType,input.description??'',fields),
     ...prepared.warnings,
   ];

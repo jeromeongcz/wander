@@ -8,6 +8,7 @@ import {resolveRenderingStyle} from '../../shared/rendering-styles.ts';
 import {protectStyle} from '../../shared/protected-style.ts';
 import {formatCheckpointPrompt,promptBudgetEvidence} from '../sequence/visual-spec.mjs';
 import {compileExternalReferenceImage} from '../../shared/external-prompts/image.ts';
+import {externalAppearanceStateOptions,selectExternalAppearanceState} from '../../shared/external-prompts/appearance.ts';
 import {renderingStyleRegistryVersion,renderingStyleByName} from '../../shared/rendering-styles.ts';
 import {referencePromptPlan} from '../../shared/reference-prompt.ts';
 import {wantsFace,compileImagePrompt,migrateVisualConfig,generationPreset,stableSeed,chooseGenerationMethod,chooseFullFrameMethod,selectShotReference,shotReferenceConditioning,renderingStyles} from '../../shared/image-generation-v2.ts';
@@ -484,7 +485,7 @@ export function createImageGen({store,media,publish,lock,requirements=null,expor
     return {positive:built.positive,negative:built.negative,compiler:{...built.compiler,identity:{description:r.description??'',appearance:fields},omitted:built.omitted,visibleText:built.visibleText}};
   }
   /** The text to copy into an outside image generator for one reference. Deterministic: no AI request, no ComfyUI, no word budget. */
-  function externalPrompt(id){
+  function externalPrompt(id,sequenceId=null,stateId=null){
     const r=requirements.one(id);
     const project=get('SELECT id,format FROM projects WHERE id=?',r.project_id);
     if(!project)throw err(404,'Project not found.');
@@ -494,16 +495,24 @@ export function createImageGen({store,media,publish,lock,requirements=null,expor
     const entries=r.kind==='character'?draft?.characters:r.kind==='background'?draft?.environments:draft?.props;
     const subject=r.face_of?requirements.one(r.face_of):r;
     const profile=entries?.find(x=>x.name.toLowerCase()===subject.name.toLowerCase());
+    const identityId=(profile?.identity??profile)?.id;
+    const appearanceStates=externalAppearanceStateOptions(draft,identityId);
+    let appearanceState;
+    if(sequenceId||stateId){
+      if(typeof sequenceId!=='string'||typeof stateId!=='string')throw err(400,'Choose both an existing sequence and visual-state occurrence.');
+      appearanceState=selectExternalAppearanceState(appearanceStates,sequenceId,stateId);
+      if(!appearanceState)throw err(409,'That approved shot has no appearance override for this reference identity. Choose an available state or copy without a state selection.');
+    }
     const built=compileExternalReferenceImage({
       assetType:r.face_of?'face-reference':r.kind==='character'?'character-reference':r.kind==='background'?'environment-reference':'object-reference',
       name:subject.name,description:r.description??'',fields:(profile?.identity??profile)?.fields??{},renderingStyle:visual.renderingStyle,
-      approvedStyleDirection:visual.visualTheme??'',aspectRatio:project.format,promptOverride:r.prompt??null,negativeOverride:r.negative??null,
+      approvedStyleDirection:visual.visualTheme??'',aspectRatio:project.format,promptOverride:r.prompt??null,negativeOverride:r.negative??null,appearanceState,
     });
     return {id:r.id,name:r.name,kind:r.kind,profile:'external',positive:built.positive,negative:built.negative,
       prompt:built.prompt,negativeInstructions:built.negativeInstructions,assetType:built.assetType,generatorProfile:built.generatorProfile,
       aspectRatio:built.aspectRatio,warnings:built.warnings,manualOverride:built.manualOverride,
       words:built.positive.split(/\s+/).filter(Boolean).length,omitted:[],renderingStyle:built.renderingStyle,
-      compiler:{version:built.compilerVersion,wordBudget:null,profile:'external'}};
+      compiler:{version:built.compilerVersion,wordBudget:null,profile:'external'},appearanceStates:appearanceStates.map(({sequenceId,stateId,state})=>({sequenceId,stateId,state}))};
   }
   function itemFor(r,{quality,count,project,s,spent}){
     const model=r.model??s.roleDefaults[r.kind];

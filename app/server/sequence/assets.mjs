@@ -1,6 +1,7 @@
 import {checkVisualStates} from '../../shared/visual-state-checks.ts';
 import {compileImagePrompt,migrateVisualConfig,timedPose,poseDurations,preferredShotIdentity} from '../../shared/image-generation-v2.ts';
 import {compileFullFrameVisual} from './visual-spec.mjs';
+import {compileExternalFrameImage} from '../../shared/external-prompts/frame.ts';
 import { plannedFrames,visualStateDescription,stateProgression,stateDirectionAt,visualStateId,ambiguousStateDirections } from '../../shared/sequences.ts';
 import {CreativeError} from '../creative/providers.mjs';
 import {createHash} from 'node:crypto';
@@ -183,7 +184,21 @@ export function planAssets(draft,{quality='Cinematic',budget=Infinity,measuredSe
           const fingerprint=exactPrior?.key??adopted?.version??baseFingerprint;
           const existing=assets.get(fingerprint);
           if(existing)existing.uses.push({...use,frame:i});
-          if(externalFull)externalPrompts.set(fingerprint,{positive:externalFull.positive,negative:externalFull.negative,omissions:externalFull.compiler.omissions});
+          if(externalFull){
+            const externalSpec=externalFull.compiler.resolvedSpecification;
+            const schedule=stateProgression(s);
+            const statePosition=schedule.find((entry,index)=>entry.state===visualStateDescription(pose)&&index===Math.floor(i*states.length/count))??schedule[Math.floor(i*states.length/count)];
+            const externalFrame=compileExternalFrameImage({assetType:i===0?'opening-frame':'keyframe',renderingStyle:visual.renderingStyle,
+              aspectRatio:format,state:visualContext.state,previousState:visualContext.previousState,
+              stateAt:timedPose(pose,i,count,s.start,s.end).time,fragments:externalSpec.fragments??[],negativeInstructions:externalFull.negative,
+              subjectStates:stateDirection?.subjectStates??[],identities:visibleSubjects.map((entry,index)=>({id:(entry.identity??entry).id,name:entry.name,
+                kind:visualContext.identities[index].kind,description:entry.description,fields:(entry.identity??entry).fields??{}})),
+              warnings:[...(externalFull.compiler.reviewWarnings??[]),...(externalFull.compiler.conflicts??[]).map(conflict=>({code:conflict.code,level:conflict.severity==='blocking'?'blocking':'review',message:conflict.detail}))]});
+            externalPrompts.set(fingerprint,{positive:externalFrame.positive,negative:externalFrame.negative,omissions:externalFull.compiler.omissions,
+              assetType:externalFrame.assetType,aspectRatio:format,state:visualContext.state,previousState:visualContext.previousState,stateAt:statePosition?.at??timedPose(pose,i,count,s.start,s.end).time,
+              subjectStates:stateDirection?.subjectStates??[],identities:visibleSubjects.map((entry,index)=>({id:(entry.identity??entry).id,name:entry.name,kind:visualContext.identities[index].kind,
+                description:entry.description,fields:(entry.identity??entry).fields??{}})),warnings:externalFrame.warnings,compilerVersion:externalFrame.compilerVersion});
+          }
           if(!existing)assets.set(fingerprint,{visualContext,...(s.fullFrame?{libraryReferenceIds:libraryKeys}:{}),...(s.fullFrame?{visualStateId:visualStateId(s,i),guidedReview:guided,conditioningIdentity:conditioningIdentity??null}:{}),fingerprint,baseFingerprint:exactPrior?.base??adopted?.base??baseFingerprint,referenceOutdated,referenceDependencies,identityRevision:referenceRevision,styleRevision:libraryRevisions?id(libraries.filter(([key])=>styleRefs.includes(key))):null,role:s.fullFrame?'full-frame':s.kind,fullFrame:s.fullFrame===true,alpha:s.alpha,prompt,negative,refs,identityRefs,styleRefs,subjectId:s.subjectId,subjectName:subject?.name??'',frame:i,change:compact(s.action,pose),sequenceId:s.id,duration:durations?.[i]??null,compiler:config?(fullCompiled??compiled).compiler:null,assetId:approved.get(fingerprint)??null,uses:[{...use,frame:i}]});
           row.assets.push(fingerprint);
         }

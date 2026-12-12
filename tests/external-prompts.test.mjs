@@ -23,6 +23,9 @@ test('the external prompt of an opening frame is complete and deterministic, and
   const b=await f.get(base+'/sequences/prompt/'+opening);
   assert.equal(a.status,200,JSON.stringify(a.body).slice(0,200));
   assert.equal(a.body.profile,'external');
+  assert.equal(a.body.aspectRatio,'9:16');
+  assert.equal(a.body.compilerVersion,'external-prompt-v2.4');
+  assert.match(a.body.positive,/Use the actual project aspect ratio: 9:16/);
   assert.deepEqual(a.body.omitted,[],'the external profile omits nothing for length');
   assert.ok(a.body.positive.length>0);
   assert.deepEqual(a.body,b.body,'same picture, same text');
@@ -36,6 +39,10 @@ test('a keyframe’s external prompt is copied with its own profile and no omiss
   assert.equal(prompt.status,200,JSON.stringify(prompt.body).slice(0,200));
   assert.equal(prompt.body.profile,'external');
   assert.deepEqual(prompt.body.omitted,[]);
+  assert.equal(prompt.body.aspectRatio,'9:16');
+  assert.match(prompt.body.positive,/Intended visual state/);
+  assert.match(prompt.body.positive,/Traveler crosses the trail/);
+  assert.match(prompt.body.positive,/seconds into the shot/);
 });
 
 test('an opening video prompt states the picture, the motion, the length and no cut, for the entire shot and for the opening interval',async t=>{
