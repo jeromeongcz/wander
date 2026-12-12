@@ -560,9 +560,9 @@ export async function start({port=4318, dir=join(mainDir,'workspace'), developme
       if(method==='POST'&&!remove){const body=await jsonBody(req,2_000);const active=sequences.activateShotVideo(projectId,shotId,String(body?.candidateId??''));publish();return reply(res,200,active);}
     }
     const seqPrompt=idRoute('projects','/sequences/prompt/([0-9a-f]{32})').exec(p);
-    if(method==='GET'&&seqPrompt)return reply(res,200,sequences.externalFramePrompt(seqPrompt[1],seqPrompt[2]));
+    if(method==='GET'&&seqPrompt)return reply(res,200,sequences.externalFramePrompt(seqPrompt[1],seqPrompt[2],url.searchParams.get('profile')??'universal'));
     const seqVideoPrompt=idRoute('projects','/sequences/video-prompt/([0-9a-f]{32})').exec(p);
-    if(method==='GET'&&seqVideoPrompt)return reply(res,200,sequences.videoPrompt(seqVideoPrompt[1],seqVideoPrompt[2],url.searchParams.get('coverage')));
+    if(method==='GET'&&seqVideoPrompt)return reply(res,200,sequences.videoPrompt(seqVideoPrompt[1],seqVideoPrompt[2],url.searchParams.get('coverage'),url.searchParams.get('profile')??'universal-video'));
     const seqReferences=idRoute('projects','/sequences/references/([0-9a-f]{32})').exec(p);
     if(method==='GET'&&seqReferences)return reply(res,200,sequences.pictureReferences(seqReferences[1],seqReferences[2]));
     const seqImport=idRoute('projects','/sequences/import/([0-9a-f]{32})').exec(p);
@@ -716,7 +716,10 @@ export async function start({port=4318, dir=join(mainDir,'workspace'), developme
       }catch(error){req.resume();throw error;}
     }
     match=idRoute('asset-list','/external-prompt').exec(p);
-    if(method==='GET'&&match)return reply(res,200,imagegen.externalPrompt(match[1],url.searchParams.get('sequenceId'),url.searchParams.get('stateId')));
+    if(method==='GET'&&match){
+      const result=imagegen.externalPrompt(match[1],url.searchParams.get('sequenceId'),url.searchParams.get('stateId'),url.searchParams.get('profile')??'universal');
+      return reply(res,200,result);
+    }
     match=idRoute('asset-list','/(update|delete|approve|adopt|face)').exec(p);
     if(method==='POST'&&match){
       const body=await jsonBody(req,16_000);

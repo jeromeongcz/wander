@@ -9,6 +9,8 @@ import {protectStyle} from '../../shared/protected-style.ts';
 import {formatCheckpointPrompt,promptBudgetEvidence} from '../sequence/visual-spec.mjs';
 import {compileExternalReferenceImage} from '../../shared/external-prompts/image.ts';
 import {externalAppearanceStateOptions,selectExternalAppearanceState} from '../../shared/external-prompts/appearance.ts';
+import {isExternalProfileForMedia,profileExternalPrompt} from '../../shared/external-prompts/profiles.ts';
+import {validateExternalPrompt} from '../../shared/external-prompts/validation.ts';
 import {renderingStyleRegistryVersion,renderingStyleByName} from '../../shared/rendering-styles.ts';
 import {referencePromptPlan} from '../../shared/reference-prompt.ts';
 import {wantsFace,compileImagePrompt,migrateVisualConfig,generationPreset,stableSeed,chooseGenerationMethod,chooseFullFrameMethod,selectShotReference,shotReferenceConditioning,renderingStyles} from '../../shared/image-generation-v2.ts';
@@ -485,7 +487,8 @@ export function createImageGen({store,media,publish,lock,requirements=null,expor
     return {positive:built.positive,negative:built.negative,compiler:{...built.compiler,identity:{description:r.description??'',appearance:fields},omitted:built.omitted,visibleText:built.visibleText}};
   }
   /** The text to copy into an outside image generator for one reference. Deterministic: no AI request, no ComfyUI, no word budget. */
-  function externalPrompt(id,sequenceId=null,stateId=null){
+  function externalPrompt(id,sequenceId=null,stateId=null,generatorProfile='universal'){
+    if(!isExternalProfileForMedia(generatorProfile,'image'))throw err(400,'Choose an image prompt profile.');
     const r=requirements.one(id);
     const project=get('SELECT id,format FROM projects WHERE id=?',r.project_id);
     if(!project)throw err(404,'Project not found.');
@@ -508,9 +511,11 @@ export function createImageGen({store,media,publish,lock,requirements=null,expor
       name:subject.name,description:r.description??'',fields:(profile?.identity??profile)?.fields??{},renderingStyle:visual.renderingStyle,
       approvedStyleDirection:visual.visualTheme??'',aspectRatio:project.format,promptOverride:r.prompt??null,negativeOverride:r.negative??null,appearanceState,
     });
-    return {id:r.id,name:r.name,kind:r.kind,profile:'external',positive:built.positive,negative:built.negative,
-      prompt:built.prompt,negativeInstructions:built.negativeInstructions,assetType:built.assetType,generatorProfile:built.generatorProfile,
-      aspectRatio:built.aspectRatio,warnings:built.warnings,manualOverride:built.manualOverride,
+    built.warnings.push(...validateExternalPrompt({assetType:built.assetType,positive:built.positive,negative:built.negative}));
+    const formatted=profileExternalPrompt(built,generatorProfile);
+    return {id:r.id,name:r.name,kind:r.kind,profile:'external',positive:formatted.positive,negative:formatted.negative,
+      prompt:formatted.prompt,negativeInstructions:formatted.negativeInstructions,assetType:formatted.assetType,generatorProfile:formatted.generatorProfile,
+      aspectRatio:formatted.aspectRatio,warnings:formatted.warnings,manualOverride:formatted.manualOverride,
       words:built.positive.split(/\s+/).filter(Boolean).length,omitted:[],renderingStyle:built.renderingStyle,
       compiler:{version:built.compilerVersion,wordBudget:null,profile:'external'},appearanceStates:appearanceStates.map(({sequenceId,stateId,state})=>({sequenceId,stateId,state}))};
   }

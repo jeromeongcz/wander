@@ -22,6 +22,9 @@ import {CreativeError} from '../creative/providers.mjs';
 import {scenePlanApproved} from '../creative/staged.mjs';
 import {generationScope,planAssets,historicalPoseVariants,historicalStatePositions} from './assets.mjs';
 import {buildExternalAttachmentManifest} from './attachment-manifest.mjs';
+import {compileExternalVideo} from '../../shared/external-prompts/video.ts';
+import {profileExternalPrompt,isExternalProfileForMedia} from '../../shared/external-prompts/profiles.ts';
+import {validateExternalPrompt} from '../../shared/external-prompts/validation.ts';
 import {openingApproved,openingGate,openingSequences} from './opening-gate.mjs';
 import {keyframeSeconds} from '../../shared/keyframe-time.ts';
 import {activeSourceVideo,sourceVideoScene,hybridScenes} from './source-video.mjs';
@@ -599,7 +602,8 @@ export function createSequenceProduction({store,creative,imagegen,publish,media,
   /** Phase 3A: the authored prompt of one planned picture, copied unchanged. No AI request, no ComfyUI, no word budget. */
   /** Phase 5: the complete external prompt of a picture: the same identity, style and composition as generation, with no word budget.
    * A picture without the compiled record (not a full-frame picture) falls back to the authored prompt, copied unchanged. */
-  function externalFramePrompt(id,fingerprint){
+  function externalFramePrompt(id,fingerprint,profile='universal'){
+    if(!isExternalProfileForMedia(profile,'image'))throw err(400,'Choose an image prompt profile.');
     const {plan}=load(id);
     const asset=plan.assets.find(x=>x.fingerprint===fingerprint);
     if(!asset)throw err(404,'This picture is no longer part of the approved plan.');
@@ -610,7 +614,10 @@ export function createSequenceProduction({store,creative,imagegen,publish,media,
       const positive=String(external.positive??'').trim()+attachmentText;
       if(!positive)throw err(409,'This picture has no written prompt yet.');
       const negative=String(external.negative??'').trim();
-      return {fingerprint,name:asset.name,profile:'external',positive,negative,omitted:external.omissions.map(o=>o.field),attachments:manifest.attachments,warnings:[...(external.warnings??[]),...manifest.warnings],
+      const result={assetType:external.assetType??'keyframe',positive,negative,attachments:manifest.attachments,warnings:[...(external.warnings??[]),...manifest.warnings],manualOverride:external.manualOverride===true};
+      result.warnings.push(...validateExternalPrompt(result));
+      const formatted=profileExternalPrompt(result,profile);
+      return {fingerprint,name:asset.name,...formatted,profile:'external',omitted:external.omissions.map(o=>o.field),
         words:positive.split(/\s+/).filter(Boolean).length,
         aspectRatio:external.aspectRatio,stateAt:external.stateAt,compilerVersion:external.compilerVersion,
         note:'A structured external prompt built from the approved shot and visual state. Download the listed references separately; copying the prompt does not attach files.'};
@@ -679,8 +686,9 @@ export function createSequenceProduction({store,creative,imagegen,publish,media,
   /** Phase 5 video profile: the text for an opening or keyframe video. It starts from this picture's external prompt, moves from its
    * state to the state of the next picture (or the shot's last picture for the entire shot), keeps what the plan says to keep, and
    * uses the same interval as the upload check, so the copied length matches what the upload needs. */
-  function videoPrompt(id,fingerprint,coverage){
-    const {plan}=load(id);
+  function videoPrompt(id,fingerprint,coverage,profile='universal-video'){
+    if(!isExternalProfileForMedia(profile,'video'))throw err(400,'Choose a video prompt profile.');
+    const {plan,shots}=load(id);
     const sequence=openingSequences(plan).find(s=>s.assets.includes(fingerprint));
     const asset=plan.assets.find(x=>x.fingerprint===fingerprint);
     if(!sequence||!asset)throw err(404,'This picture is not an opening frame or a keyframe in the approved plan.');
@@ -688,18 +696,53 @@ export function createSequenceProduction({store,creative,imagegen,publish,media,
     if(opening&&coverage!=='opening'&&coverage!=='shot')throw err(400,'Choose the opening interval or the entire shot.');
     if(!opening&&coverage!=='keyframe')throw err(400,'Keyframe video uses keyframe coverage.');
     const interval=opening?openingCoverage(id,fingerprint,coverage):keyframeCoverage(id,fingerprint,coverage);
-    const start=externalFramePrompt(id,fingerprint);
+    const project=get('SELECT format FROM projects WHERE id=?',id);
+    const startPrompt=plan.externalPrompts?.get(fingerprint);
+    if(!startPrompt?.positive)throw err(409,'This picture has no resolved external visual state.');
     const index=sequence.assets.indexOf(fingerprint);
     const endFingerprint=coverage==='shot'?sequence.assets[sequence.assets.length-1]:(sequence.assets[index+1]??fingerprint);
-    const from=asset.visualContext?.state?.trim()??'',to=plan.assets.find(x=>x.fingerprint===endFingerprint)?.visualContext?.state?.trim()??'';
-    const motion=from&&to&&from!==to?`moves from "${from}" to "${to}"`:'stays in this pose with natural, subtle motion';
-    const preserve=asset.visualContext?.preserve?.trim(),framing=asset.visualContext?.framing?.trim();
-    const seconds=Math.round(interval.requiredSeconds*100)/100;
-    const positive=[`Starting picture: ${start.positive}`,`Over ${seconds} seconds, the picture ${motion}.`,
-      preserve?`Keep unchanged: ${preserve}.`:'',framing?`Framing: ${framing}.`:'','One continuous shot. No cuts.'].filter(Boolean).join(' ');
-    return {fingerprint,name:asset.name,profile:'video',coverage:interval.coverage,startSeconds:interval.startSeconds,endSeconds:interval.endSeconds,requiredSeconds:seconds,
-      positive,negative:start.negative,omitted:[],words:positive.split(/\s+/).filter(Boolean).length,
-      note:'The prompt for the video of this interval. Its length must be the required seconds shown; upload the video to the same picture.'};
+    const endAsset=plan.assets.find(x=>x.fingerprint===endFingerprint),from=asset.visualContext?.state?.trim()??'',to=endAsset?.visualContext?.state?.trim()??'';
+    const shot=shots.find(q=>q.id===asset.uses[0]?.shotId),frameSequence=shot?.sequences.find(item=>item.id===sequence.sequenceId);
+    const lastIndex=coverage==='shot'?sequence.assets.length-1:Math.min(index+1,sequence.assets.length-1);
+    const selectedFrames=sequence.assets.slice(index,lastIndex+1).map(key=>plan.assets.find(item=>item.fingerprint===key)).filter(Boolean);
+    const subjectMovements=[];
+    for(const frame of selectedFrames){
+      const subjectStates=frame.visualContext?.subjectStates??[];
+      for(const state of subjectStates){
+        const subject=frame.visualContext?.identities?.find(item=>item.id===state.identityId)?.name??state.identityId;
+        const detail=[state.action&&`action: ${state.action}`,state.pose&&`pose: ${state.pose}`,state.expression&&`expression: ${state.expression}`,state.placement&&`placement: ${state.placement}`].filter(Boolean).join('; ');
+        if(detail)subjectMovements.push(`${subject}: ${detail}`);
+      }
+    }
+    if(from&&to&&from!==to)subjectMovements.unshift(`Progress from the approved starting state “${from}” to the approved ending state “${to}”.`);
+    const environmentMovements=(shot?.sequences??[]).filter(item=>item.id!==sequence.sequenceId&&['environment','object','lighting','background','midground','foreground'].includes(item.kind)&&item.action?.trim()).map(item=>`${item.kind}: ${item.action.trim()}`);
+    const cameraDirection=[...(shot?.camera?.trim()?[`Approved shot camera direction: ${shot.camera.trim()}`]:[]),...(shot?.sequences??[]).filter(item=>item.kind==='camera'&&item.action?.trim()).map(item=>item.action.trim())];
+    const dialogueDirection=(shot?.sequences??[]).filter(item=>['dialogue','narration'].includes(item.kind)).flatMap(item=>[item.description,item.action].filter(value=>value?.trim()).map(value=>`${item.kind}: ${value.trim()}`));
+    const continuity=[asset.visualContext?.preserve,frameSequence?.continuity,shot?.fields?.Continuity].filter(value=>value?.trim()).map(value=>value.trim());
+    const still=typeof shot?.intentionalStill?.reason==='string'&&!!shot.intentionalStill.reason.trim();
+    const compile=compileExternalVideo({coverage:interval.coverage,renderingStyle:plan.renderingStyle??'Illustrated',aspectRatio:project?.format??null,
+      subjectHasPeople:asset.visualContext?.identities?.some(item=>item.kind==='character')??false,
+      durationSeconds:interval.requiredSeconds,startSeconds:interval.startSeconds,endSeconds:interval.endSeconds,startState:from,endingState:to,
+      startingImagePrompt:startPrompt.positive,endingImagePrompt:endAsset?.fingerprint!==asset.fingerprint?plan.externalPrompts?.get(endFingerprint)?.positive:undefined,
+      subjectMovements:[...new Set(subjectMovements)],environmentMovements:[...new Set(environmentMovements)],cameraDirection:[...new Set(cameraDirection)],continuity:[...new Set(continuity)],dialogueDirection,still,
+      negativeInstructions:startPrompt.negative,generatorProfile:profile});
+    compile.warnings.push(...validateExternalPrompt({assetType:'video',positive:compile.positive,negative:compile.negative,attachments:compile.attachments,
+      durationSeconds:compile.durationSeconds,requiredDurationSeconds:interval.requiredSeconds}));
+    const formatted=profileExternalPrompt(compile,profile);
+    const seconds=interval.requiredSeconds,manifest=pictureReferenceManifest(id,plan,asset);
+    const frameAttachments=[asset,endAsset].filter((item,index,array)=>item?.assetId&&array.findIndex(v=>v?.fingerprint===item.fingerprint)===index).flatMap(item=>{
+      const media=get('SELECT mime FROM assets WHERE id=?',item.assetId);
+      if(!media)return [];
+      const role=item.fingerprint===fingerprint?'approved starting frame':'approved ending frame';
+      const filename=`wanderhub-${role.replaceAll(' ','-')}-${item.assetId.slice(0,8)}.${({ 'image/png':'png','image/jpeg':'jpg','image/webp':'webp' })[media.mime]??'img'}`;
+      return [{assetId:item.assetId,versionId:item.assetId,filename,label:role,subject:asset.name,role,approvalStatus:'approved',purpose:'Use this exact approved frame as a visual state reference.',entryId:item.assetId,available:true,title:role}];
+    });
+    const attachments=[...manifest.attachments,...frameAttachments],warnings=[...formatted.warnings,...manifest.warnings];
+    const attachmentText=attachments.length?'\n\nRecommended reference attachments\nAttach these approved images separately; copying the prompt does not attach files.\n'+attachments.map((item,i)=>`Reference ${i+1} — ${item.label} (${item.filename}): ${item.purpose}`).join('\n'):'';
+    const positive=formatted.positive+attachmentText;
+    return {fingerprint,name:asset.name,profile:'video',generatorProfile:profile,coverage:interval.coverage,startSeconds:interval.startSeconds,endSeconds:interval.endSeconds,requiredSeconds:seconds,
+      durationSeconds:seconds,aspectRatio:project?.format??null,positive,negative:formatted.negative,prompt:positive,attachments,warnings,omitted:[],words:positive.split(/\s+/).filter(Boolean).length,
+      note:'This deterministic prompt uses the approved movement and exact resolved coverage duration. Attach listed images separately; copying does not attach files.'};
   }
   const isFullFrame=(id,fingerprint)=>load(id).plan.assets.find(x=>x.fingerprint===fingerprint)?.fullFrame===true;
   const requirementKind=role=>['character','expression','face','mouth'].includes(role)?'character':role==='object'?'object':'background';

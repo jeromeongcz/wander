@@ -13,9 +13,21 @@ import {Progress} from './progress.tsx';
 import {AiAssessment,useSavedReviews} from './artwork-review.tsx';
 import {Popup} from './popup.tsx';
 import {ArtworkThumbnail} from './frame-viewer.tsx';
+import {externalProfileOptions} from '../shared/external-prompts/profiles.ts';
+import {ExternalPromptWorkspace,type ExternalWorkspaceAttachment,type ExternalAppearanceChoice,type ExternalWorkspaceResult} from './external-prompt-workspace.tsx';
 import type {Asset,ImageGenRequirement} from '../shared/model.ts';
 export type CompiledImage={inspectionReceipt:string;recipe?:GenerationRecipe;protectedStyle?:string;continuityDecision?:{reason:string;change:string;method:string;denoise:number};compiler?:{version:number;requiredOmissions?:string[];omissions?:{field:string;required:boolean;reason:string}[];visibleText?:string|null;textLimitation?:string|null;resolvedSpecification?:{fragments:{label:string;value:string;required:boolean}[];overrides:string[];visibleText:string|null};checkpointStrategy?:string;budgetEvidence?:{checkpoint:string|null;tokenizer:string;positiveCharacters:number;negativeCharacters:number;positiveWords:number;negativeWords:number;automaticCharacterBudget:number;automaticWordBudget:number;overConservativeBudget:boolean}};referenceSelection?:{selectedId:string|null;limitation:string;references:{id:string;name:string;kind:string;selected:boolean;reason:string}[]}|null;positive:string;negative:string;seed:number;width:number;height:number;checkpoint:string;method:string;denoise:number;reference:{asset:string;libraryId?:string;weight?:number;purpose?:string;startAt?:number;endAt?:number;reason?:string;styleReference?:{asset:string;libraryId?:string;weight:number}}|null;source:{asset:string;mask?:string}|null;warnings:string[];routing:string;effectiveSettings?:{style:string;quality:string;poseGuidance:string;seedMode:string;frameContinuity:boolean;identityConsistency:boolean|null;inspection:string;retries:number};steps:number;cfg:number;sampler:string;scheduler:string};
 type InspectorProps={base:string;scope:Record<string,unknown>;assets:Asset[];references:ImageGenRequirement[];busy:boolean;onGenerate:(options:Record<string,unknown>)=>void;initial?:Record<string,unknown>};
+function ReferenceExternalPromptDialog({item,close,media}:{item:ImageGenRequirement;close:()=>void;media:(id:string)=>string}){
+ const [profile,setProfile]=useState('universal'),[appearance,setAppearance]=useState(''),[compiled,setCompiled]=useState<ExternalWorkspaceResult|null>(null),[error,setError]=useState('');
+ async function load(nextProfile=profile,nextAppearance=appearance){const params=new URLSearchParams({profile:nextProfile});if(nextAppearance){const [sequenceId,stateId]=nextAppearance.split('|');params.set('sequenceId',sequenceId??'');params.set('stateId',stateId??'');}const result=await request<ExternalWorkspaceResult&{appearanceStates:ExternalAppearanceChoice[]}>('/asset-list/'+item.id+'/external-prompt?'+params);return {...result,appearanceStates:result.appearanceStates};}
+ useEffect(()=>{let initial='universal';try{const saved=localStorage.getItem('wanderer.external-profile.image');if(saved&&externalProfileOptions('image').some(option=>option.id===saved))initial=saved;}catch{}setProfile(initial);void load(initial,'').then(result=>setCompiled(result)).catch(e=>setError((e as Error).message));},[]);
+ const reload=async(nextProfile:string,nextAppearance:string)=>{setProfile(nextProfile);setAppearance(nextAppearance);const result=await load(nextProfile,nextAppearance);setCompiled(result);return result;};
+ if(error)return <Popup title={'External prompt · '+item.name} onClose={close}><p role="alert" className="error">{error}</p></Popup>;
+ if(!compiled)return <Popup title={'External prompt · '+item.name} onClose={close}><p role="status">Preparing prompt…</p></Popup>;
+ const approvedAttachment:ExternalWorkspaceAttachment|undefined=item.chosen_asset_id?{entryId:item.id,assetId:item.chosen_asset_id,versionId:item.chosen_asset_id,filename:'wanderhub-approved-reference-'+item.chosen_asset_id.slice(0,8)+'.png',label:'Approved reference · '+item.name,subject:item.name,role:'approved identity reference',approvalStatus:'approved',purpose:'Attach separately to preserve the approved identity; do not copy the studio background or neutral pose.',title:'Approved reference for '+item.name,available:true}:undefined;
+ return <ExternalPromptWorkspace title={'External prompt · '+item.name} kind="image" profile={profile} positive={compiled.positive} negative={compiled.negative} warnings={compiled.warnings} appearanceStates={compiled.appearanceStates} selectedAppearance={appearance} attachments={[...(compiled.attachments??[]),...(approvedAttachment?[approvedAttachment]:[])]} reload={reload} onClose={close} media={media}/>;
+}
 export function ImagePromptInspector(props:InspectorProps){
  return <ScopedImageInspector key={props.base+':'+JSON.stringify(props.scope)} {...props}/>;
 }
@@ -80,7 +92,7 @@ export function ReferenceWorkspace({projectId,rows,focusIds=[],results,onChange,
  const [asking,setAsking]=useState<{id:string;corrections?:PromptCorrections}|null>(null);
  const [popup,setPopup]=useState<{id:string;kind:'review'|'versions'}|null>(null);
  // Copy falls back to a selectable text box when the clipboard is unavailable; success is shown only after a real copy.
- const [promptFallback,setPromptFallback]=useState<{title:string;text:string}|null>(null);
+ const [promptFallback,setPromptFallback]=useState<{title:string;text:string}|null>(null),[promptWorkspace,setPromptWorkspace]=useState<ImageGenRequirement|null>(null);
  // Phase 6.1: the shared image upload dialog, open for at most one reference at a time.
  const [uploadFor,setUploadFor]=useState<string|null>(null);
  async function copyPrompt(r:ImageGenRequirement){
@@ -161,6 +173,7 @@ export function ReferenceWorkspace({projectId,rows,focusIds=[],results,onChange,
           upload={(file,onProgress,onXhr)=>uploadReference(r.id,file,onProgress,onXhr)}
           close={async uploaded=>{setUploadFor(null);if(uploaded){await onChange();setNote(r.name+': uploaded as a candidate. Review it, then approve the version you want to use.');}}}/>}
         <button type="button" disabled={busy||!!work} onClick={()=>void copyPrompt(r)}>Copy prompt</button>
+        <button type="button" disabled={busy||!!work} onClick={()=>setPromptWorkspace(r)}>Inspect &amp; edit prompt</button>
       </div>}
       {ready&&!owner&&r.kind==='character'&&!r.face_of&&!rows.some(x=>x.face_of===r.id)&&<button type="button" disabled={busy||!!work} title="Used for close-up and portrait pictures. It is generated from this approved reference and approved separately." onClick={()=>void act('Adding face reference','/asset-list/'+r.id+'/face',{})}>Add face reference</button>}
       <button type="button" aria-haspopup="dialog" onClick={()=>setPopup({id:r.id,kind:'versions'})}>Version history{r.versions?.length?` (${r.versions.length})`:''}</button>
@@ -172,6 +185,7 @@ export function ReferenceWorkspace({projectId,rows,focusIds=[],results,onChange,
     <p>The clipboard is not available here. Select the text and copy it manually.</p>
     <textarea readOnly rows={10} value={promptFallback.text} onFocus={e=>e.currentTarget.select()} aria-label="Prompt text to copy"/>
   </Popup>}
+  {promptWorkspace&&<ReferenceExternalPromptDialog item={promptWorkspace} close={()=>setPromptWorkspace(null)} media={media}/>}
   {asking&&<ReferenceInspectDialog projectId={projectId} requirementIds={[asking.id]} corrections={asking.corrections} onCancel={()=>setAsking(null)}
     onGenerate={inspectionId=>{setAsking(null);void act('Generating reference','/projects/'+projectId+'/imagegen/batch',{inspectionId,confirm:true});}}/>}
  </section>;
