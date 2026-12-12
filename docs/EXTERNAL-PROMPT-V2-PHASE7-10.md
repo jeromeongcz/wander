@@ -35,7 +35,7 @@ Compiler: `external-prompt-v2.5`
 - `npm run typecheck` passed.
 - Focused external prompt, video/profile/validation, and reference prompt suites: 18 passed, 0 failed.
 - `npm run build` passed. Vite reports the existing large JavaScript chunk advisory (941.70 kB).
-- Full offline unit suite: 977 passed, 9 failed, 10 skipped. None of the failures are in the changed prompt tests. The failures were: two local native export fixtures that did not complete HyperFrames/media validation; three `full-frame-production` cases throwing `Cannot read properties of undefined (reading 'trim')` in existing `external-prompts/context.ts`; and four mocked installer tests refused by the environment's 1 GB free-space guard. The ten skips include native HyperFrames cases because Chromium is not installed and the macOS narrator check because no supported voice is installed.
+- Full offline unit suite before the CI follow-up: 977 passed, 9 failed, 10 skipped. It exposed three full-frame cases where optional prompt section text reached normalization as `undefined`; normalization now skips incomplete sections safely, and all three cases pass in focused reruns. The other failures were two local native export fixtures that did not complete HyperFrames/media validation and four mocked installer tests refused by the environment's 1 GB free-space guard. The ten skips include native HyperFrames cases because Chromium is not installed and the macOS narrator check because no supported voice is installed. The full suite is being rerun by CI against this fix.
 - No external image/video generation, paid API, provider call, ComfyUI request, or model download was performed.
 
 ## Limits

@@ -28,3 +28,10 @@ test('manual prompt text is preserved and marked as a manual override',()=>{
   assert.equal(result.prompt,source);
   assert.equal(result.manualOverride,true);
 });
+
+test('normalization safely skips incomplete visual-state sections instead of throwing',()=>{
+  const result=compileExternalPrompt({assetType:'keyframe',renderingStyle:'Illustrated',objective:'Create a frame',sections:[{heading:'Continuity'},{heading:'Lighting',text:'  Keep   the light  '}]});
+  assert.match(result.positive,/Create a frame/);
+  assert.match(result.positive,/Lighting\nKeep the light/);
+  assert.doesNotMatch(result.positive,/Continuity/);
+});
