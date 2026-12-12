@@ -76,6 +76,7 @@ export type ExternalPromptDraft = {
   sections: ExternalPromptSection[];
   exclusions?: string[];
   negativeInstructions?: string;
+  manualNegativeOverride?: boolean;
   /** Exact saved/manual text; when set, templates and exclusions are bypassed. */
   manualText?: string;
   warnings?: ExternalPromptWarning[];

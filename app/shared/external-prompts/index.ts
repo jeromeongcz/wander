@@ -2,7 +2,7 @@ import {normalizeExternalPromptDraft} from './context.ts';
 import {externalStyleSection,resolveExternalStyleDirection} from './styles.ts';
 import type {ExternalPromptDraft,ExternalPromptResult} from './types.ts';
 
-export const externalPromptCompilerVersion='external-prompt-v2.2';
+export const externalPromptCompilerVersion='external-prompt-v2.3';
 
 /** Deterministic presentation only: no planning, AI request, provider call, or project mutation. */
 export function compileExternalPrompt(input:ExternalPromptDraft):ExternalPromptResult{
@@ -13,9 +13,10 @@ export function compileExternalPrompt(input:ExternalPromptDraft):ExternalPromptR
   if(styleText)blocks.splice(draft.objective?1:0,0,`Artistic direction\n${styleText}`);
   if(!draft.manualOverride&&draft.exclusions?.length)blocks.push(`Avoid\n${draft.exclusions.join(', ')}`);
   const prompt=draft.manualOverride?draft.manualText??'':blocks.filter(Boolean).join('\n\n');
-  const negativeInstructions=draft.manualOverride?draft.negativeInstructions??'':[...new Set([
+  const negativeInstructions=draft.manualOverride||draft.manualNegativeOverride?draft.negativeInstructions??'':[...new Set([
     ...(draft.negativeInstructions??'').split(',').map(value=>value.trim()).filter(Boolean),
     ...styleDirection.registryExclusions,
+    ...(!draft.manualNegativeOverride?(draft.exclusions??[]):[]),
   ])].join(', ');
   const warnings=[...(draft.warnings??[]),...(styleDirection.source==='unresolved-style'?[{
     code:'unresolved-rendering-style',level:'review' as const,
@@ -26,7 +27,7 @@ export function compileExternalPrompt(input:ExternalPromptDraft):ExternalPromptR
     prompt,positive:prompt,negativeInstructions,negative:negativeInstructions,
     assetType:draft.assetType,generatorProfile:draft.generatorProfile??'universal',renderingStyle:draft.renderingStyle,styleDirection,
     aspectRatio:draft.aspectRatio??null,attachments:draft.attachments??[],warnings,
-    compilerVersion:externalPromptCompilerVersion,manualOverride:draft.manualOverride??false,
+    compilerVersion:externalPromptCompilerVersion,manualOverride:draft.manualOverride===true||draft.manualNegativeOverride===true,
   };
 }
 

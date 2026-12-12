@@ -134,16 +134,24 @@ test('an upload needs a scene, and a project without a plan still takes referenc
 test('the copied prompt is deterministic, has no word limit, and needs no ComfyUI',async t=>{
   const f=await app(t);const id=await project(f);
   const kael=byName(await assets(f,id),'Kael');
+  const before=(await f.state()).imagegen.requirements.filter(r=>r.project_id===id);
   const a=await f.get('/asset-list/'+kael.id+'/external-prompt');
   const b=await f.get('/asset-list/'+kael.id+'/external-prompt');
+  const after=(await f.state()).imagegen.requirements.filter(r=>r.project_id===id);
   assert.equal(a.status,200);
   assert.deepEqual(a.body,b.body,'the same text every time');
   assert.equal(a.body.profile,'external');
+  assert.equal(a.body.assetType,'character-reference');
+  assert.equal(a.body.generatorProfile,'universal');
+  assert.equal(a.body.aspectRatio,'16:9');
   assert.equal(a.body.compiler.wordBudget,null);
   assert.deepEqual(a.body.omitted,[]);
   assert.match(a.body.positive,/Kael|slender young adventurer/);
+  assert.match(a.body.positive,/Artistic direction/);
+  assert.match(a.body.positive,/Character identity/);
   assert.ok(a.body.negative.length>0);
   assert.equal(/\b\w+_\w+\b/.test(a.body.positive),false,'no internal identifiers are copied');
+  assert.deepEqual(after,before,'copying did not modify approvals or project assets');
   const nothing=await f.get('/asset-list/00000000-0000-4000-8000-000000000000/external-prompt');
   assert.equal(nothing.status,404);
 });

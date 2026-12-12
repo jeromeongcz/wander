@@ -11,7 +11,7 @@ export function normalizeExternalPromptDraft(input:ExternalPromptDraft):External
     objective:tidy(input.objective),
     sections:input.sections.map((section:ExternalPromptSection)=>({heading:tidy(section.heading),text:tidy(section.text)})).filter(section=>section.heading&&section.text),
     exclusions:(input.exclusions??[]).map(tidy).filter(Boolean),
-    negativeInstructions:input.manualOverride?input.negativeInstructions??'':tidy(input.negativeInstructions??''),
+    negativeInstructions:input.manualOverride||input.manualNegativeOverride?input.negativeInstructions??'':tidy(input.negativeInstructions??''),
     manualText:input.manualOverride?input.manualText??'':undefined,
     warnings:(input.warnings??[]).map((warning:ExternalPromptWarning)=>({...warning,message:tidy(warning.message),action:warning.action?tidy(warning.action):undefined})),
     attachments:[...(input.attachments??[])],

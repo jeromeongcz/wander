@@ -1,6 +1,6 @@
 # External Prompt Compiler V2 architecture
 
-Status: Phases 1–2 implemented on `feature/external-prompt-v2-p1-3`; asset templates are Phase 3 work. UI and video integration remain later roadmap work.
+Status: Phases 1–3 implemented on `feature/external-prompt-v2-p1-3`. See [image templates](EXTERNAL-PROMPT-V2-TEMPLATES.md) and [verification limits](EXTERNAL-PROMPT-V2-VERIFICATION.md). Full-frame/video integration, attachment manifests, profiles and the unified prompt workspace remain later phases.
 
 ## Boundary
 
@@ -29,4 +29,4 @@ Given identical input, the compiler returns identical output. It performs no net
 
 ## Planned extensions
 
-Phase 3 adds distinct reference templates and connects the existing reference-copy endpoint. Later phases may add state selection, approved attachments, full-frame prompts, video scopes, profiles and UI; each must reuse the existing plan and lifecycle systems.
+Later phases may add state selection, approved attachments, full-frame prompts, video scopes, profiles and UI; each must reuse the existing plan and lifecycle systems.

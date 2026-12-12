@@ -8,7 +8,7 @@ Implementation branch: `feature/external-prompt-v2-p1-3`.
 | 0 | Source audit, deterministic baselines, compiler contracts | Complete; audit in `docs/EXTERNAL-PROMPT-V2-AUDIT.md`, merged in PR #145. |
 | 1 | Deterministic external compiler foundation and public result contract | Complete on this implementation branch; local contract and native snapshot checks passed. |
 | 2 | Shared style direction from the current rendering style registry | Complete on this implementation branch; all 18 styles resolve without coercion. |
-| 3 | Asset-specific character, face, environment and object reference templates | In progress. |
+| 3 | Asset-specific character, face, environment and object reference templates | Complete on this implementation branch; connected to the existing reference copy route with deterministic warnings. |
 | 4 | Appearance-state resolution | Not started; no new persistence schema authorized. |
 | 5 | Opening-frame and keyframe prompt formatting | Not started. |
 | 6 | Approved reference attachment manifest | Not started. |
