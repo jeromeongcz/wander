@@ -35,3 +35,7 @@ PR #145 was explicitly merged by the user. Both runs on that documentation-only 
 - The reference prompt UI state picker; explicit `sequenceId`/`stateId` is supported by the endpoint, and unselected ambiguous references get an actionable warning.
 - Video prompt V2, generator-specific profiles, prompt validation and unified prompt workspace remain later phases.
 - Mobile behavior of the future unified prompt workspace.
+
+## Phase 11 regression review
+
+Phase 11's focused and browser verification, full local-suite limitations, and the rerun of the two native export checks are recorded in [the Phase 11 report](EXTERNAL-PROMPT-V2-PHASE11.md). The new external prompt browser test passed at desktop and 390 px mobile width. External artistic acceptance remains unperformed; no external generation was authorized or used.
