@@ -1,3 +1,10 @@
+## External Prompt Compiler V2 — Phase 11 regression review
+
+- Added `tests/browser-external-prompts.mjs` to check the shared workspace against its API output, generator profile changes, temporary edits and restore, exact copied clipboard text, no ComfyUI submission, and 390 px mobile layout. The browser test found and verified a fix for selected-profile state resetting on rerenders in `app/client/external-prompt-workspace.tsx`.
+- Verified: focused external compiler/style/attachment/validation and native snapshot tests (33 passed, 0 failed); the new Chromium browser test (1 passed); `npm run typecheck`; `npm run build`; `git diff --check`.
+- Full local `npm test`: 997 tests, 981 passed, 6 failed, 10 skipped. Four installer tests hit the workspace's 1 GB free-space guard (625 MB available); two local HyperFrames/media export checks failed and still failed with `HYPERFRAMES_BROWSER_PATH=/usr/bin/chromium`. Ten native rendering checks skipped for unmet local prerequisites. Both CI runs passed typecheck/build and all 997 unit tests (996 passed, 0 failed, 1 skipped); browser CI had 59 passes and only the same seven documented base-branch failures. The new browser test passed in both runs. No external generation or live ComfyUI request was used. External artistic acceptance and M1 performance remain unverified.
+- Details: [Phase 11 verification](docs/EXTERNAL-PROMPT-V2-PHASE11.md); 7 pre-existing base-branch browser CI failures remain documented in [the verification record](docs/EXTERNAL-PROMPT-V2-VERIFICATION.md).
+
 ## External Prompt Compiler V2 — Phases 4–6 (implementation branch)
 
 - Based on merged Phase 1–3 PR #146 at `298c49b`; work is on `feature/external-prompt-v2-p4-6` and has not been merged.

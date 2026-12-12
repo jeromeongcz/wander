@@ -1,7 +1,7 @@
 # External Prompt Compiler V2 roadmap
 
-Base: latest approved `main` at `cdc4d57` (includes Phases 4–6 PR #147).
-Implementation branch: `feature/external-prompt-v2-p7-10`.
+Base: latest approved `main` at `a527fa0` (includes Phases 7–10 PR #148).
+Implementation branch: `feature/external-prompt-v2-p11`.
 
 | Phase | Scope | Status |
 | --- | --- | --- |
@@ -12,10 +12,10 @@ Implementation branch: `feature/external-prompt-v2-p7-10`.
 | 4 | Appearance-state resolution | Complete in PR #147 using existing `subjectStates`; no schema change. Focused tests pass; reference UI selector included in this branch. |
 | 5 | Opening-frame and keyframe prompt formatting | Complete in PR #147 using approved resolved specification, state schedule, and actual format. Focused integration tests pass; no native prompt path changed. |
 | 6 | Approved reference attachment manifest | Complete in PR #147 using exact current approved library entries; browser verification of populated DB manifest and multi-download remains outstanding. |
-| 7 | Video prompt formatting | Implemented and focused-tested on this branch using approved states, authored movements, exact existing coverage duration, and approved frame/reference attachments. Browser editing/copy interaction not verified. |
-| 8 | Optional generator profiles | Implemented and route-tested on this branch as deterministic formatting profiles; no provider syntax or external API calls. |
-| 9 | Unified Copy Prompt interface | Implemented and typechecked on this branch with editable previews, profile persistence, restore, downloads, warnings, and reference appearance-state selection. Browser/responsive interaction not verified. |
-| 10 | Deterministic prompt validation | Implemented and unit-tested on this branch with review/info warnings and blocking duration mismatch. |
-| 11 | Regression and external artistic acceptance | Not started; no external rendering authorized. |
+| 7 | Video prompt formatting | Complete; merged in PR #148. Authored movement, exact existing coverage duration, and available approved frame/reference attachments are used. |
+| 8 | Optional generator profiles | Complete; merged in PR #148. Profiles are deterministic formatting only; no provider syntax claims or external APIs. |
+| 9 | Unified Copy Prompt interface | Complete; merged in PR #148. Phase 11 adds browser coverage for preview, profile change, restore, clipboard, and mobile layout. Populated attachment downloads remain unverified in a browser. |
+| 10 | Deterministic prompt validation | Complete; merged in PR #148 with review/info warnings and blocking duration mismatch. |
+| 11 | Regression and external artistic acceptance | Automated review implemented on `feature/external-prompt-v2-p11`; hosted unit/typecheck/build checks pass and the new browser test passes. Browser CI has only the seven documented base-branch failures. Full local suite has documented environment failures. External artistic acceptance is not performed because external generation is not authorized. |
 
-Phase 0 findings and review contracts remain in [the audit](docs/EXTERNAL-PROMPT-V2-AUDIT.md). Phase 7–10 results and limits are recorded in [the phase report](docs/EXTERNAL-PROMPT-V2-PHASE7-10.md). This roadmap tracks implementation status; only verification that has actually run is marked complete.
+Phase 0 findings and review contracts remain in [the audit](docs/EXTERNAL-PROMPT-V2-AUDIT.md). Phase 7–10 results and limits are recorded in [the phase report](docs/EXTERNAL-PROMPT-V2-PHASE7-10.md). Phase 11 automated results and remaining evaluation limits are recorded in [the Phase 11 report](docs/EXTERNAL-PROMPT-V2-PHASE11.md). This roadmap tracks implementation status; only verification that has actually run is marked complete.
