@@ -43,6 +43,8 @@ import type {Sequence} from '../shared/sequences.ts';
 import {keyframeSeconds} from '../shared/keyframe-time.ts';
 import {drawTitleCard,titleAlpha} from '../shared/export-look.ts';
 import {readTitles} from './title-settings.ts';
+import {externalProfileOptions} from '../shared/external-prompts/profiles.ts';
+import {ExternalPromptWorkspace} from './external-prompt-workspace.tsx';
 
 type Use={sceneId:string;shotId:string;sequenceId:string;frame:number;actionId?:string;actionFrame?:number;requirementId?:string};
 type Candidate={id:string;visualReviewBasis?:string;visualReview?:VisualReview|null;requiredVisualCriteria?:string[];outdated?:boolean;sourceOutdated?:boolean;alpha:boolean;model:string;meta?:ImageGenResult['meta']&{checkpoint?:string;method?:string;cutoutSource?:string;matteMethod?:string;reference?:{asset:string}|null;textLayer?:TextLayer};prepared:{asset_id:string;digest:string;geometry:{w:number;h:number;x:number;y:number;width:number;height:number}}|null};
@@ -66,32 +68,7 @@ const versionStatus=(row:Frame,c:Candidate)=>c.outdated?'Earlier reference':c.so
 
 /** Phase 3B: videos for one opening frame. Uploading never activates a clip; approval records it and changes nothing in production. */
 type PromptAttachment={entryId:string;assetId:string;versionId:string;filename:string;label:string;subject:string;role:string;approvalStatus:string;purpose:string;title:string;available:boolean};
-type PromptView={label:string;kind:'image'|'video';positive:string;negative:string;seconds?:number;copyFailed?:boolean;references?:PromptAttachment[];warnings?:{code:string;level:string;message:string;action?:string}[]};
-/** Phase 7: a prompt in a modal dialog: prompt type, target length, the full text and a Copy action. */
-function PromptDialog({view,close,copied}:{view:PromptView;close:()=>void;copied:(text:string)=>void}){
-  const ref=useRef<HTMLDialogElement>(null);
-  useEffect(()=>{const el=ref.current;el?.showModal();return()=>el?.close();},[]);
-  const text=view.positive+(view.negative?'\n\nNegative prompt: '+view.negative:'');
-  const downloadAll=()=>{for(const item of view.references??[]){const anchor=document.createElement('a');anchor.href=media(item.assetId);anchor.download=item.filename;anchor.rel='noreferrer';document.body.append(anchor);anchor.click();anchor.remove();}};
-  return <dialog ref={ref} aria-labelledby="prompt-dialog-title" onCancel={e=>{e.preventDefault();close();}}>
-    <div className="dialog-title"><h2 id="prompt-dialog-title">{view.label}</h2><button className="icon" aria-label="Close" onClick={close}><X/></button></div>
-    <div className="form dialog-form">
-      <small>Prompt type: {view.kind==='image'?'image':'video'}{view.seconds!==undefined?` · Target duration: ${view.seconds} seconds`:''}</small>
-      {view.copyFailed&&<p role="status">Clipboard unavailable. Select the text and copy it by hand.</p>}
-      <textarea readOnly rows={10} aria-label="Complete prompt" value={text} onFocus={e=>e.currentTarget.select()}/>
-      {view.warnings?.map(w=><p key={w.code} role="status">{w.message}{w.action?` ${w.action}`:''}</p>)}
-      {view.references&&view.references.length>0&&<div className="prompt-references" aria-label="Recommended reference images">
-        <div><strong>Recommended reference images</strong> <button type="button" onClick={downloadAll}>Download all</button></div>
-        <div className="prompt-reference-grid">{view.references.map(r=><div key={r.entryId} className="prompt-reference-item">
-          <a href={media(r.assetId)} target="_blank" rel="noreferrer" title={r.title}><img alt={r.title} src={media(r.assetId)}/></a>
-          <strong>{r.label}</strong><small>{r.role} · {r.approvalStatus}</small><small>Version {r.versionId}</small><small>{r.purpose}</small>
-          <a href={media(r.assetId)} download={r.filename}>Download {r.filename}</a>
-        </div>)}</div>
-      </div>}
-      <div className="dialog-actions"><button type="button" className="primary" onClick={()=>copied(text)}>Copy prompt</button><button type="button" onClick={close}>Close</button></div>
-    </div>
-  </dialog>;
-}
+type PromptView={label:string;kind:'image'|'video';positive:string;negative:string;seconds?:number;copyFailed?:boolean;references?:PromptAttachment[];warnings?:{code:string;level:string;message:string;action?:string}[];profile?:string;reloadProfile?:(profile:string,appearance:string)=>Promise<{positive:string;negative:string;warnings?:PromptView['warnings'];seconds?:number;attachments?:PromptAttachment[]}>};
 
 function OpeningVideos({project,fingerprint,kind,shotId,animated,hasDialogue,refreshSignal,busy,onChanged}:{project:string;fingerprint:string;kind:'opening'|'keyframe';shotId:string;animated:boolean;hasDialogue:boolean;refreshSignal?:number;busy:boolean;onChanged:()=>void}){
   const [items,setItems]=useState<OpeningVideo[]|null>(null);
@@ -491,24 +468,29 @@ export function SequenceProduction({project,scenes,assets,jobs,savedImagesKey,pl
   /** Phase 7: the Copy menu closes itself once an item is chosen. */
   function closeMenu(e:{currentTarget:HTMLElement}){(e.currentTarget.closest('details') as HTMLDetailsElement|null)?.removeAttribute('open');}
   /** Phase 7: the complete image prompt of a picture, in a dialog, with its prompt type and length. */
-  async function viewPrompt(name:string,fingerprint:string){
+  async function viewPrompt(name:string,fingerprint:string,kind:'image'|'video'='image',coverage?:'shot'|'opening'|'keyframe'){
     setError('');
     try{
-      const p=await openingPrompt(project.id,fingerprint);
-      const refs=await pictureReferences(project.id,fingerprint).catch(()=>({attachments:[],warnings:[]}));
-      setPromptDialog({label:'Prompt & attachments · '+name,kind:'image',positive:p.positive,negative:p.negative,references:refs.attachments,warnings:refs.warnings});
+      const defaultProfile=kind==='image'?'universal':'universal-video';
+      let profile=defaultProfile;try{const saved=localStorage.getItem('wanderer.external-profile.'+kind);if(saved&&externalProfileOptions(kind).some(option=>option.id===saved))profile=saved;}catch{}
+      const load=async(selected:string)=>kind==='image'?openingPrompt(project.id,fingerprint,selected):videoPrompt(project.id,fingerprint,coverage!,selected);
+      const p=await load(profile);
+      const refs=kind==='image'?await pictureReferences(project.id,fingerprint).catch(()=>({attachments:[],warnings:[]})):{attachments:(p as Awaited<ReturnType<typeof videoPrompt>>).attachments??[],warnings:[]};
+      setPromptDialog({label:'External prompt · '+name,kind,profile,positive:p.positive,negative:p.negative,seconds:kind==='video'?(p as Awaited<ReturnType<typeof videoPrompt>>).requiredSeconds:undefined,references:refs.attachments,warnings:[...(p.warnings??[]),...refs.warnings],
+        reloadProfile:async selected=>{const next=await load(selected);const nextRefs=kind==='image'?await pictureReferences(project.id,fingerprint).catch(()=>({attachments:[],warnings:[]})):{attachments:(next as Awaited<ReturnType<typeof videoPrompt>>).attachments??[],warnings:[]};return {positive:next.positive,negative:next.negative,seconds:kind==='video'?(next as Awaited<ReturnType<typeof videoPrompt>>).requiredSeconds:undefined,warnings:[...(next.warnings??[]),...nextRefs.warnings],attachments:nextRefs.attachments};}});
     }catch(e){setError((e as Error).message);}
   }
   /** Phase 7: copies a prompt for the Copy menu; the clipboard being unavailable opens the prompt in a dialog instead. */
-  async function copyPrompt(label:string,load:()=>Promise<{positive:string;negative:string;requiredSeconds?:number}>,kind:'image'|'video'){
+  async function copyPrompt(label:string,load:(profile:string)=>Promise<{positive:string;negative:string;requiredSeconds?:number}>,kind:'image'|'video'){
     setError('');
     try{
-      const p=await load();
+      let profile=kind==='image'?'universal':'universal-video';try{const saved=localStorage.getItem('wanderer.external-profile.'+kind);if(saved&&externalProfileOptions(kind).some(option=>option.id===saved))profile=saved;}catch{}
+      const p=await load(profile);
       const text=p.positive+(p.negative?'\n\nNegative prompt: '+p.negative:'');
       try{
         await navigator.clipboard.writeText(text);
         setStatus(kind==='image'?'Image prompt copied. Paste it into your image generator.':`Video prompt copied. The video must be ${p.requiredSeconds} seconds long.`);
-      }catch{setPromptDialog({label,kind,positive:p.positive,negative:p.negative,seconds:p.requiredSeconds,copyFailed:true});}
+      }catch{setPromptDialog({label,kind,profile,positive:p.positive,negative:p.negative,seconds:p.requiredSeconds,copyFailed:true,reloadProfile:async selected=>{const next=await load(selected);return {positive:next.positive,negative:next.negative};}});}
     }catch(e){setError((e as Error).message);}
   }
   const [preview,setPreview]=useState<Preview|null>(null),[upload,setUpload]=useState<{done:number;total:number}|null>(null);
@@ -1059,7 +1041,7 @@ export function SequenceProduction({project,scenes,assets,jobs,savedImagesKey,pl
     onGenerate={options=>generate({...use,...options} as Parameters<typeof generate>[0],1,true,done)}/>;
   // Scene Production: scene navigator on the left, the workspace on the right. Composition review keeps its single column.
   return <div ref={productionRoot} className={reviewOnly?undefined:'scene-production scene-production-v2'} data-workspace={reviewOnly?undefined:activeWorkspace}>
-    {promptDialog&&<PromptDialog view={promptDialog} close={()=>setPromptDialog(null)} copied={text=>{void navigator.clipboard.writeText(text).then(()=>{setStatus('Prompt copied.');setPromptDialog(null);}).catch(()=>setPromptDialog({...promptDialog,copyFailed:true}));}}/>}
+    {promptDialog&&<ExternalPromptWorkspace title={promptDialog.label} kind={promptDialog.kind} profile={promptDialog.profile} positive={promptDialog.positive} negative={promptDialog.negative} seconds={promptDialog.seconds} warnings={promptDialog.warnings} attachments={promptDialog.references} initialNotice={promptDialog.copyFailed?'Clipboard unavailable. The prompt is open below and can be copied manually.':''} reload={promptDialog.reloadProfile} onClose={()=>setPromptDialog(null)} onCopied={()=>{setStatus('Prompt copied.');setPromptDialog(null);}} media={media}/>}
     {!reviewOnly&&sheet&&(sheet.shots.length>0||(planning?.scenes.length??0)>0)&&<SceneNavigator shots={sheet.shots.map(q=>({...q,approved:!!(sheet.approvals?.shots??[]).find(a=>a.id===q.id)?.approved}))} scenes={planning?.scenes} composed={!!sheet.approvals?.compose} scene={scene} shot={shot} disabled={!!work}
       onScene={id=>{setScene(id);setShot('');setSequence('');setActionId('');setActionFrame('');setSelectedCandidates({});resetScopeFeedback();}}
       onShot={id=>{setShot(id);setSequence('');setActionId('');setActionFrame('');setSelectedCandidates({});resetScopeFeedback();}}/>}
@@ -1472,11 +1454,13 @@ export function SequenceProduction({project,scenes,assets,jobs,savedImagesKey,pl
                 <details className="copy-menu">
                   <summary aria-haspopup="menu">Copy ▾</summary>
                   <div className="copy-menu-items" role="menu">
-                    <button type="button" role="menuitem" disabled={busy||!!upload} onClick={e=>{closeMenu(e);void copyPrompt('Image prompt',()=>openingPrompt(project.id,row.fingerprint),'image');}}>Copy Image Prompt</button>
-                    {isOpeningRow&&<button type="button" role="menuitem" disabled={busy||!!upload} onClick={e=>{closeMenu(e);void copyPrompt('Video prompt · opening interval',()=>videoPrompt(project.id,row.fingerprint,'opening'),'video');}}>Copy Video Prompt · Opening interval</button>}
-                    {isOpeningRow&&<button type="button" role="menuitem" disabled={busy||!!upload} onClick={e=>{closeMenu(e);void copyPrompt('Video prompt · entire shot',()=>videoPrompt(project.id,row.fingerprint,'shot'),'video');}}>Copy Video Prompt · Entire shot</button>}
-                    {isKeyframeRow&&<button type="button" role="menuitem" disabled={busy||!!upload} onClick={e=>{closeMenu(e);void copyPrompt('Video prompt · keyframe interval',()=>videoPrompt(project.id,row.fingerprint,'keyframe'),'video');}}>Copy Video Prompt</button>}
-                    <button type="button" role="menuitem" disabled={busy||!!upload} onClick={e=>{closeMenu(e);void viewPrompt(name,row.fingerprint);}}>View Prompt &amp; Attachments</button>
+                    <button type="button" role="menuitem" disabled={busy||!!upload} onClick={e=>{closeMenu(e);void copyPrompt('Image prompt',profile=>openingPrompt(project.id,row.fingerprint,profile),'image');}}>Copy Image Prompt</button>
+                    {isOpeningRow&&<button type="button" role="menuitem" disabled={busy||!!upload} onClick={e=>{closeMenu(e);void copyPrompt('Video prompt · opening interval',profile=>videoPrompt(project.id,row.fingerprint,'opening',profile),'video');}}>Copy Video Prompt · Opening interval</button>}
+                    {isOpeningRow&&<button type="button" role="menuitem" disabled={busy||!!upload} onClick={e=>{closeMenu(e);void copyPrompt('Video prompt · entire shot',profile=>videoPrompt(project.id,row.fingerprint,'shot',profile),'video');}}>Copy Video Prompt · Entire shot</button>}
+                    {isKeyframeRow&&<button type="button" role="menuitem" disabled={busy||!!upload} onClick={e=>{closeMenu(e);void copyPrompt('Video prompt · keyframe interval',profile=>videoPrompt(project.id,row.fingerprint,'keyframe',profile),'video');}}>Copy Video Prompt</button>}
+                    <button type="button" role="menuitem" disabled={busy||!!upload} onClick={e=>{closeMenu(e);void viewPrompt(name,row.fingerprint);}}>Inspect Image Prompt &amp; Attachments</button>
+                    {isOpeningRow&&<button type="button" role="menuitem" disabled={busy||!!upload} onClick={e=>{closeMenu(e);void viewPrompt(name,row.fingerprint,'video','opening');}}>Inspect Opening Video Prompt</button>}
+                    {isKeyframeRow&&<button type="button" role="menuitem" disabled={busy||!!upload} onClick={e=>{closeMenu(e);void viewPrompt(name,row.fingerprint,'video','keyframe');}}>Inspect Keyframe Video Prompt</button>}
                   </div>
                 </details>
               </div>}

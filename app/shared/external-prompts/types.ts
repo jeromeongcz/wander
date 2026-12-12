@@ -5,9 +5,11 @@ export type ExternalAssetType =
   | 'environment-reference'
   | 'object-reference'
   | 'opening-frame'
-  | 'keyframe';
+  | 'keyframe'
+  | 'video';
 
-export type ExternalGeneratorProfile = 'universal';
+export const externalGeneratorProfiles=['universal','chatgpt-images','gemini','midjourney','flux','stable-diffusion','universal-video','sora','veo','kling','runway'] as const;
+export type ExternalGeneratorProfile = typeof externalGeneratorProfiles[number];
 export type ExternalWarningLevel = 'blocking' | 'review' | 'info';
 
 export type ExternalPromptWarning = {

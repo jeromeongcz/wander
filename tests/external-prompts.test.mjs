@@ -24,7 +24,7 @@ test('the external prompt of an opening frame is complete and deterministic, and
   assert.equal(a.status,200,JSON.stringify(a.body).slice(0,200));
   assert.equal(a.body.profile,'external');
   assert.equal(a.body.aspectRatio,'9:16');
-  assert.equal(a.body.compilerVersion,'external-prompt-v2.4');
+  assert.equal(a.body.compilerVersion,'external-prompt-v2.5');
   assert.match(a.body.positive,/Use the actual project aspect ratio: 9:16/);
   assert.deepEqual(a.body.omitted,[],'the external profile omits nothing for length');
   assert.ok(a.body.positive.length>0);
@@ -45,21 +45,23 @@ test('a keyframe’s external prompt is copied with its own profile and no omiss
   assert.match(prompt.body.positive,/seconds into the shot/);
 });
 
-test('an opening video prompt states the picture, the motion, the length and no cut, for the entire shot and for the opening interval',async t=>{
+test('an opening video prompt states authored video coverage and exact duration for shot and opening interval',async t=>{
   const f=await app(t);const {base,opening}=await setup(f);
   const shot=await f.get(base+'/sequences/video-prompt/'+opening+'?coverage=shot');
   assert.equal(shot.status,200,JSON.stringify(shot.body).slice(0,200));
   assert.equal(shot.body.profile,'video');
   assert.equal(shot.body.coverage,'shot');
   assert.equal(shot.body.requiredSeconds,7,'the entire shot is seven seconds');
-  assert.ok(shot.body.positive.startsWith('Starting picture: '));
-  assert.ok(shot.body.positive.includes('Over 7 seconds, the picture '));
-  assert.ok(shot.body.positive.endsWith('One continuous shot. No cuts.'));
+  assert.match(shot.body.positive,/Create an external video from the approved shot plan/);
+  assert.match(shot.body.positive,/Create one continuous 7 second video/);
+  assert.match(shot.body.positive,/Starting state/);
+  assert.match(shot.body.positive,/Ending state/);
+  assert.match(shot.body.positive,/Avoid[\s\S]*unintended cuts/);
   const opened=await f.get(base+'/sequences/video-prompt/'+opening+'?coverage=opening');
   assert.equal(opened.status,200,JSON.stringify(opened.body).slice(0,200));
   assert.equal(opened.body.coverage,'opening');
   assert.ok(opened.body.requiredSeconds>0&&opened.body.requiredSeconds<7,'the opening interval is shorter than the shot');
-  assert.ok(opened.body.positive.includes(`Over ${opened.body.requiredSeconds} seconds, the picture `),'the prompt states the same length the upload needs');
+  assert.ok(opened.body.positive.includes(`Create one continuous ${opened.body.requiredSeconds} second video`),'the prompt states the same length the upload needs');
   const again=await f.get(base+'/sequences/video-prompt/'+opening+'?coverage=opening');
   assert.deepEqual(again.body,opened.body,'deterministic');
 });
@@ -70,7 +72,22 @@ test('a keyframe video prompt covers the keyframe’s own interval and uses the 
   assert.equal(prompt.status,200,JSON.stringify(prompt.body).slice(0,200));
   assert.equal(prompt.body.coverage,'keyframe');
   assert.ok(prompt.body.requiredSeconds>0);
-  assert.ok(prompt.body.positive.includes(`Over ${prompt.body.requiredSeconds} seconds, the picture `));
+  assert.ok(prompt.body.positive.includes(`Create one continuous ${prompt.body.requiredSeconds} second video`));
+});
+
+test('generator profiles format external prompts without changing their approved content or coverage',async t=>{
+  const f=await app(t);const {base,opening}=await setup(f);
+  const universal=await f.get(base+'/sequences/video-prompt/'+opening+'?coverage=shot');
+  const sora=await f.get(base+'/sequences/video-prompt/'+opening+'?coverage=shot&profile=sora');
+  assert.equal(sora.status,200,JSON.stringify(sora.body).slice(0,200));
+  assert.equal(sora.body.requiredSeconds,universal.body.requiredSeconds);
+  assert.match(sora.body.positive,/Continuous scene directions/);
+  assert.match(sora.body.positive,/Create one continuous 7 second video/);
+  assert.equal((await f.get(base+'/sequences/video-prompt/'+opening+'?coverage=shot&profile=midjourney')).status,400);
+  const sd=await f.get(base+'/sequences/prompt/'+opening+'?profile=stable-diffusion');
+  assert.equal(sd.status,200);
+  assert.equal(sd.body.negativeInstructions,sd.body.negative);
+  assert.equal((await f.get(base+'/sequences/prompt/'+opening+'?profile=sora')).status,400);
 });
 
 test('video prompts refuse the wrong coverage and an unknown picture',async t=>{

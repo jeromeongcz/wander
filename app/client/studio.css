@@ -2350,6 +2350,11 @@ button .ai-spark{flex:none;margin-right:6px;vertical-align:-2px}
 .prompt-reference-item img{width:100%;height:100px;object-fit:cover;border-radius:6px;border:1px solid var(--border)}
 .prompt-reference-item small,.prompt-reference-item a{overflow-wrap:anywhere}
 @media(max-width:520px){.prompt-reference-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.prompt-reference-item img{height:76px}}
+.external-prompt-dialog{width:min(760px,calc(100vw - 20px));max-width:none;max-height:calc(100dvh - 24px);overflow:auto;padding:0;border:1px solid var(--border);border-radius:14px;background:var(--panel);color:var(--text)}
+.external-prompt-dialog .dialog-title{position:sticky;top:0;z-index:1;background:var(--panel)}
+.external-prompt-dialog .dialog-form{min-width:0;padding:12px}
+.external-prompt-dialog textarea{width:100%;min-height:110px;resize:vertical;overflow-wrap:anywhere}
+@media(max-width:520px){.external-prompt-dialog{width:calc(100vw - 12px);max-height:calc(100dvh - 16px);border-radius:12px}.external-prompt-dialog .dialog-form{padding:8px}.external-prompt-dialog .dialog-actions{position:sticky;bottom:0;background:var(--panel);padding-top:8px}}
 
 /* Phase 6.1/6.2: the shared upload dialogs (image and video) — dropzone, preview and progress. */
 .upload-dialog{display:grid;gap:8px;min-width:min(480px,90vw)}

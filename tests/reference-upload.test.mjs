@@ -155,3 +155,15 @@ test('the copied prompt is deterministic, has no word limit, and needs no ComfyU
   const nothing=await f.get('/asset-list/00000000-0000-4000-8000-000000000000/external-prompt');
   assert.equal(nothing.status,404);
 });
+
+test('reference prompt profiles use formatting only and reject video profiles',async t=>{
+  const f=await app(t);const id=await project(f);const kael=byName(await assets(f,id),'Kael');
+  const universal=await f.get('/asset-list/'+kael.id+'/external-prompt');
+  const gemini=await f.get('/asset-list/'+kael.id+'/external-prompt?profile=gemini');
+  assert.equal(gemini.status,200);
+  assert.equal(gemini.body.generatorProfile,'gemini');
+  assert.match(gemini.body.positive,/Image description/);
+  assert.match(gemini.body.positive,/Kael|slender young adventurer/);
+  assert.equal(gemini.body.aspectRatio,universal.body.aspectRatio);
+  assert.equal((await f.get('/asset-list/'+kael.id+'/external-prompt?profile=sora')).status,400);
+});
