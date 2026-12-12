@@ -35,7 +35,8 @@ Compiler: `external-prompt-v2.5`
 - `npm run typecheck` passed.
 - Focused external prompt, video/profile/validation, and reference prompt suites: 18 passed, 0 failed.
 - `npm run build` passed. Vite reports the existing large JavaScript chunk advisory (941.70 kB).
-- Full offline unit suite before the CI follow-up: 977 passed, 9 failed, 10 skipped. It exposed three full-frame cases where optional prompt section text reached normalization as `undefined`; normalization now skips incomplete sections safely, and all three cases pass in focused reruns. The other failures were two local native export fixtures that did not complete HyperFrames/media validation and four mocked installer tests refused by the environment's 1 GB free-space guard. The ten skips include native HyperFrames cases because Chromium is not installed and the macOS narrator check because no supported voice is installed. The full suite is being rerun by CI against this fix.
+- The first full local run (before the normalization fix) had 977 passed, 9 failed, and 10 skipped. It exposed three full-frame cases where optional prompt section text reached normalization as `undefined`; normalization now skips incomplete sections safely. The three cases and a new direct regression test pass locally. Local-only export/media and installer disk-space limits accounted for the other six first-run failures.
+- After the fix, both CI runs passed typecheck and build and ran 997 unit tests: 996 passed, 0 failed, 1 skipped. Both then reported the same seven browser failures already recorded on the base branch in `docs/EXTERNAL-PROMPT-V2-VERIFICATION.md`: two 24/30 fps preview/export parity checks, the interval-preview check, and four Script Writing/Speech & Timing checks. No additional test failures appeared.
 - No external image/video generation, paid API, provider call, ComfyUI request, or model download was performed.
 
 ## Limits
