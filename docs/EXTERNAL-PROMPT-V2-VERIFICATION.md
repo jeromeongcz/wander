@@ -38,4 +38,4 @@ PR #145 was explicitly merged by the user. Both runs on that documentation-only 
 
 ## Phase 11 regression review
 
-Phase 11's focused and browser verification, full local-suite limitations, and the rerun of the two native export checks are recorded in [the Phase 11 report](EXTERNAL-PROMPT-V2-PHASE11.md). The new external prompt browser test passed at desktop and 390 px mobile width. External artistic acceptance remains unperformed; no external generation was authorized or used.
+Both Phase 11 CI runs passed typecheck/build and ran 997 unit tests (996 passed, 0 failed, 1 skipped). The browser suite had 59 passes and the same seven failures documented on the base commit above; the new external prompt browser test passed in both runs. Phase 11's focused verification, full local-suite limitations, and the rerun of the two native export checks are recorded in [the Phase 11 report](EXTERNAL-PROMPT-V2-PHASE11.md). External artistic acceptance remains unperformed; no external generation was authorized or used.

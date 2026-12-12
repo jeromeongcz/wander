@@ -14,9 +14,11 @@ The browser test caught an actual state bug: parent renders recreated warning/at
 
 ## Full-suite result and limits
 
-`npm test` ran 997 tests: 981 passed, 6 failed, and 10 skipped. Four failures are installer tests blocked by the workspace's 625 MB free-space limit (the installer requires 1 GB spare). Two native export acceptance tests (`export-12s` and imported-WAV sequence audio) failed because local HyperFrames/media validation did not finish. They failed again when rerun with `HYPERFRAMES_BROWSER_PATH=/usr/bin/chromium`. Ten other native HyperFrames checks skipped because the local test environment does not satisfy their native rendering prerequisites. These local failures do not overlap the external prompt tests; CI results on this branch are still needed to establish the repository-level result.
+`npm test` ran 997 tests locally: 981 passed, 6 failed, and 10 skipped. Four failures are installer tests blocked by the workspace's 625 MB free-space limit (the installer requires 1 GB spare). Two native export acceptance tests (`export-12s` and imported-WAV sequence audio) failed because local HyperFrames/media validation did not finish. They failed again when rerun with `HYPERFRAMES_BROWSER_PATH=/usr/bin/chromium`. Ten other native HyperFrames checks skipped because the local test environment does not satisfy their native rendering prerequisites.
 
-The seven existing browser CI failures on the base branch remain documented in [the verification record](EXTERNAL-PROMPT-V2-VERIFICATION.md). The full browser suite was not rerun locally; only the new external prompt browser test was run.
+Both hosted CI runs passed typecheck and build, then ran all 997 unit tests with 996 passed, 0 failed, and 1 skipped. The browser suite ran 66 checks: 59 passed and 7 failed. The seven failures exactly match the documented base-branch set: two 24/30 fps preview/export parity checks, interval preview, and four Script Writing/Speech & Timing checks. The new external prompt browser test passed in both runs. No other failures appeared.
+
+The seven existing browser CI failures on the base branch remain documented in [the verification record](EXTERNAL-PROMPT-V2-VERIFICATION.md). The full browser suite was not rerun locally; CI ran it. Locally, only the new external prompt browser test was run.
 
 ## Not evaluated
 
