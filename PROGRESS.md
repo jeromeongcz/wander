@@ -1,3 +1,11 @@
+## WanderHub — External Prompt Compiler V2, Phase 0 audit (for review)
+
+- Read-only source audit on base `8113d54` (`main`, PR #144). Findings, compiler/copy source map, deterministic prompt examples, baseline evidence and proposed Phase 1 contracts are recorded in [docs/EXTERNAL-PROMPT-V2-AUDIT.md](docs/EXTERNAL-PROMPT-V2-AUDIT.md).
+- Existing native reference regression fixture contains 324 saved outputs (9 fixture categories × 18 styles × SDXL/Animagine XL). It does not cover transformed character-state selection; full-frame prompts have no complete equivalent golden snapshot yet. No snapshots or application code were changed.
+- Audit findings include the current external profiles reusing existing image compilers without the native word budget; the reference temporal filter does not resolve “after transformation”; saved manual reference prompts replace compiled context; video fallback can add “natural, subtle motion” without authored movement; aspect ratio is absent from copied prompt responses; attachment thumbnails are separate from copy/download behavior.
+- Verified for this Phase 0: source behavior and representative prompt text were inspected with local deterministic compiler fixtures. No tests were run; no AI/provider, ComfyUI, image/video generation, prompt API, or project-data mutation was used.
+- Phase 0 review gate remains open. Phase 1 and all implementation work are not started; wait for review/approval of findings, baseline and proposed contracts.
+
 ## Adaptive Motion V3 — Phase 8 (offline verification)
 
 - Mandatory checks pass on main: typecheck, build, 875 unit (0 fail), smoke, 62 browser. Expansion browser test added to the suite (2 pass). Production-capability browser test left out: stale before this phase. Artistic acceptance not run.
