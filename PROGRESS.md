@@ -6,6 +6,12 @@
 - Verified for this Phase 0: source behavior and representative prompt text were inspected with local deterministic compiler fixtures. No tests were run; no AI/provider, ComfyUI, image/video generation, prompt API, or project-data mutation was used.
 - Phase 0 review gate remains open. Phase 1 and all implementation work are not started; wait for review/approval of findings, baseline and proposed contracts.
 
+## External Prompt Compiler V2 — Phase 1 foundation (implementation branch)
+
+- Based on latest `main` `5181448` (Phase 0 PR #145 merged). Added `app/shared/external-prompts/` with a deterministic formatter boundary, public result/input types, universal profile default, compiler version, optional authoritative aspect ratio/duration/attachments/warnings, and exact manual text passthrough. No native compiler or existing copy route changed in this phase.
+- Verified: `node --test tests/external-prompt-contract.test.mjs tests/reference-prompt-profiles.test.mjs` — 7 passed, including the complete existing native reference snapshot (324 cases). `npm run typecheck` passed. `npm ci` installed the locked dependencies; install scripts remained disabled by environment policy. No external model/provider or ComfyUI requests.
+- Phase 1 is complete on `feature/external-prompt-v2-p1-3`; integration and asset templates are intentionally Phase 3. Phase 2 style defaults and Phase 3 templates remain in progress/not started respectively.
+
 ## Adaptive Motion V3 — Phase 8 (offline verification)
 
 - Mandatory checks pass on main: typecheck, build, 875 unit (0 fail), smoke, 62 browser. Expansion browser test added to the suite (2 pass). Production-capability browser test left out: stale before this phase. Artistic acceptance not run.

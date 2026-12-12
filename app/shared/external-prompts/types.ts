@@ -1,0 +1,70 @@
+/** Deterministic contracts for prompts copied to an external image or video generator. */
+export type ExternalAssetType =
+  | 'character-reference'
+  | 'face-reference'
+  | 'environment-reference'
+  | 'object-reference'
+  | 'opening-frame'
+  | 'keyframe';
+
+export type ExternalGeneratorProfile = 'universal';
+export type ExternalWarningLevel = 'blocking' | 'review' | 'info';
+
+export type ExternalPromptWarning = {
+  code: string;
+  level: ExternalWarningLevel;
+  message: string;
+  action?: string;
+};
+
+/** An attachment must refer to a real, available project asset. Formatting never invents one. */
+export type ExternalPromptAttachment = {
+  assetId: string;
+  versionId: string;
+  filename: string;
+  label: string;
+  role: string;
+  approvalStatus: string;
+  purpose: string;
+};
+
+export type ExternalPromptResult = {
+  /** Complete, paste-ready positive instructions. `positive` is retained for API compatibility. */
+  prompt: string;
+  positive: string;
+  negativeInstructions: string;
+  /** `negative` is retained for API compatibility and generator profiles with a separate field. */
+  negative: string;
+  assetType: ExternalAssetType;
+  generatorProfile: ExternalGeneratorProfile;
+  renderingStyle: string;
+  /** Null means the caller has no authoritative format value. */
+  aspectRatio: string | null;
+  /** Present only when an existing timing resolver supplied a duration. */
+  durationSeconds?: number;
+  attachments: ExternalPromptAttachment[];
+  warnings: ExternalPromptWarning[];
+  compilerVersion: string;
+  manualOverride: boolean;
+};
+
+export type ExternalPromptSection = {
+  heading: string;
+  text: string;
+};
+
+export type ExternalPromptDraft = {
+  assetType: ExternalAssetType;
+  generatorProfile?: ExternalGeneratorProfile;
+  renderingStyle: string;
+  aspectRatio?: string | null;
+  objective: string;
+  sections: ExternalPromptSection[];
+  exclusions?: string[];
+  negativeInstructions?: string;
+  /** Exact saved/manual text; when set, templates and exclusions are bypassed. */
+  manualText?: string;
+  warnings?: ExternalPromptWarning[];
+  attachments?: ExternalPromptAttachment[];
+  manualOverride?: boolean;
+};
