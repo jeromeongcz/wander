@@ -1,6 +1,6 @@
 # External Prompt Compiler V2 architecture
 
-Status: Phase 1 foundation implemented; image templates, style profiles, UI and video integration are still separate roadmap work.
+Status: Phases 1–2 implemented on `feature/external-prompt-v2-p1-3`; asset templates are Phase 3 work. UI and video integration remain later roadmap work.
 
 ## Boundary
 
@@ -12,11 +12,16 @@ The external compiler formats already resolved project information. It does not 
 
 - `types.ts` defines asset kinds, the universal profile, warning/attachment records, input sections and the result contract.
 - `context.ts` normalizes formatting-only whitespace and removes empty sections. It preserves authored text and does not impose a word or character limit.
+- `styles.ts` resolves the existing rendering-style registry, keeps registry guidance separate from explicitly approved project direction, filters people-specific phrases for person-free assets, and preserves unknown historical styles with a warning.
 - `index.ts` exports `compileExternalPrompt()` and `externalPromptCompilerVersion`.
 
 The compiler returns the complete positive prompt, a separate negative-instructions string, asset type, universal profile, style name, authoritative aspect ratio when supplied, optional resolved duration, attachment manifest, warnings, version and manual-override state. `positive`/`negative` aliases are retained for the current copy API while downstream routes transition.
 
 The interface allows a null aspect ratio when the caller has no authoritative value. It does not fabricate duration or attachments. Manual text bypasses templates and exclusions and is preserved exactly, including the separate negative instructions.
+
+## Style direction (Phase 2)
+
+`styles.ts` resolves the selected name through the shared `rendering-styles.ts` registry. Registry guidance and exclusions are copied as registry defaults and retain the registry version. Optional approved project direction is labeled separately. For subject-free references, the shared resolver filters people-specific phrases. An unknown historical style remains named as saved, receives no substitute style language, and returns a review warning. This formatter does not convert one style to another or add style traits absent from the registry or approved project direction.
 
 ## Determinism and compatibility
 
@@ -24,4 +29,4 @@ Given identical input, the compiler returns identical output. It performs no net
 
 ## Planned extensions
 
-Phase 2 reads style guidance from `app/shared/rendering-styles.ts` and records whether style instructions are registry defaults or explicitly approved direction. Phase 3 adds distinct reference templates and connects the existing reference-copy endpoint. Later phases may add state selection, approved attachments, full-frame prompts, video scopes, profiles and UI; each must reuse the existing plan and lifecycle systems.
+Phase 3 adds distinct reference templates and connects the existing reference-copy endpoint. Later phases may add state selection, approved attachments, full-frame prompts, video scopes, profiles and UI; each must reuse the existing plan and lifecycle systems.

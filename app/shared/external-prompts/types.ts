@@ -38,6 +38,7 @@ export type ExternalPromptResult = {
   assetType: ExternalAssetType;
   generatorProfile: ExternalGeneratorProfile;
   renderingStyle: string;
+  styleDirection: ExternalStyleDirection;
   /** Null means the caller has no authoritative format value. */
   aspectRatio: string | null;
   /** Present only when an existing timing resolver supplied a duration. */
@@ -53,10 +54,23 @@ export type ExternalPromptSection = {
   text: string;
 };
 
+export type ExternalStyleDirection = {
+  styleName: string;
+  registryGuidance: string;
+  registryExclusions: string[];
+  approvedDirection: string | null;
+  registryVersion: number | null;
+  source: 'style-registry-default' | 'project-approved-direction' | 'unresolved-style';
+};
+
 export type ExternalPromptDraft = {
   assetType: ExternalAssetType;
   generatorProfile?: ExternalGeneratorProfile;
   renderingStyle: string;
+  /** Only pass when this direction is already explicitly approved in project data. */
+  approvedStyleDirection?: string;
+  /** False for an isolated environment or object reference. */
+  subjectHasPeople?: boolean;
   aspectRatio?: string | null;
   objective: string;
   sections: ExternalPromptSection[];
