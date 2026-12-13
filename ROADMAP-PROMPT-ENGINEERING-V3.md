@@ -14,9 +14,9 @@ The `Actual ComfyUI Prompt` view must continue to expose the exact positive and 
 |---|---|---|
 | 0 | Read-only audit, baseline snapshots, compiler inventory, semantic contract, compatibility and file plan | Merged in PR #155 (`e34e2ee`); named project fixtures are incomplete. |
 | 1 | Improve Creative Studio visual source data with optional structured requirements and legacy-compatible reading | Merged in PR #156 (`77f2e0b`). Uses existing plan structures, no schema migration or required fields. |
-| 2 | Shared deterministic semantic visual context and source provenance | Implemented on `feature/prompt-engineering-v3-phase2`; focused tests/typecheck pass; PR review pending. See [semantic context contract](docs/PROMPT-ENGINEERING-V3-SEMANTIC-CONTEXT.md). |
-| 3 | Universal appearance-state resolution and native reference integration | Implemented on `feature/prompt-engineering-v3-phase3`; targeted tests, typecheck, build and external prompt browser regression pass; PR review pending. Native inspection dropdown browser verification remains outstanding. See [appearance-state record](docs/PROMPT-ENGINEERING-V3-APPEARANCE-STATE.md). |
-| 4 | Environment occupancy and visual visibility | Not started. |
+| 2 | Shared deterministic semantic visual context and source provenance | Merged in PR #157 (`f2874a4`). See [semantic context contract](docs/PROMPT-ENGINEERING-V3-SEMANTIC-CONTEXT.md). |
+| 3 | Universal appearance-state resolution and native reference integration | Merged in PR #158 (`9a2bc86`). Targeted tests/typecheck/build and external prompt browser regression passed; native Reference Inspect dropdown browser verification remains outstanding. See [appearance-state record](docs/PROMPT-ENGINEERING-V3-APPEARANCE-STATE.md). |
+| 4 | Environment occupancy and visual visibility | Environment-reference occupancy resolver implemented on `feature/prompt-engineering-v3-phase4`; 25 focused reference/occupancy/payload tests pass with typecheck and build. Full-frame visibility remains for later work; PR pending. See [occupancy record](docs/PROMPT-ENGINEERING-V3-OCCUPANCY.md). |
 | 5 | Composable asset composition policies | Not started. |
 | 6 | Lighting and atmosphere resolution | Not started. |
 | 7 | Style resolution for all registered and future styles | Not started. |

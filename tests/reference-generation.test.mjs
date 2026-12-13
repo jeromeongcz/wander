@@ -25,7 +25,7 @@ test('authored identity details reach the reference prompt, ahead of framing and
   assert.doesNotMatch(mateo,/elevator|frightened/,'story events stay out of a character reference');
 });
 
-test('object and environment references keep people out; required lettering is not suppressed',()=>{
+test('object references exclude irrelevant people while environment occupancy stays authored; required lettering is not suppressed',()=>{
   const paper=compiled('Future newspaper');
   assert.doesNotMatch(paper.positive,/anatomy|no text/);
   assert.match(paper.negative,/person, people, hands/);
@@ -34,7 +34,7 @@ test('object and environment references keep people out; required lettering is n
   assert.equal(paper.visibleText,true);
   assert.match(paper.positive,/Missing Office Worker Finally Found After 20 Years\./,'the headline is whole');
   const office=compiled('Night Office Tower');
-  assert.match(office.positive,/no people/);assert.match(office.negative,/people/);assert.match(office.positive,/no text/);
+  assert.doesNotMatch(office.positive,/no people|empty location/,'unspecified office occupancy remains unresolved');assert.doesNotMatch(office.negative,/people|person|character|figure/);assert.match(office.positive,/no text/);
   assert.doesNotMatch(compileReferencePrompt({kind:'background',name:'Forest',description:'Ancient cedars',style:'Illustrated'}).positive,/subjects/);
 });
 

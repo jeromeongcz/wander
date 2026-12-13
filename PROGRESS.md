@@ -2297,3 +2297,12 @@ Shot planning no longer throws away a whole AI answer for a fixable slip. A repa
 - Verified: `node --test tests/creative-v2.test.mjs` — 24 passed, 0 failed; `npm run typecheck` — passed; `git diff --check` — passed. No live provider request, ComfyUI request or image generation.
 - Limitations: the schema/fixture roundtrip and prompt instructions were verified locally, but a newly generated provider plan and the missing named project fixtures were not available for acceptance. No claim of actual artwork improvement.
 - Review gate: Phase 1 implementation is on dedicated branch `feature/prompt-engineering-v3-phase1`; PR review pending. Phase 2 has not started.
+
+
+## Unified Prompt Engineering V3 — Phase 4 environment occupancy (December 13, 2026)
+
+- Native environment-reference compilation now resolves empty, populated or unresolved occupancy from explicit authored fields and conservative authored descriptions. Empty/no-people guidance is emitted only for an explicit empty state; populated locations preserve authored occupants and do not get people exclusions; unspecified or contradictory occupancy does not force either state.
+- Added `app/shared/environment-occupancy.ts`, integrated it into `app/shared/reference-prompt.ts`, refreshed the native snapshot for changed environment outputs, and added synthetic regression coverage. No schema, plan data, approval or artwork changed.
+- Verified: 25 focused reference/occupancy/actual-payload/generation-safety tests passed; all native reference snapshots passed after the expected output change; `npm run typecheck`, `npm run build`, and `git diff --check` passed. Build reports the existing >500 kB JS chunk advisory. Mocked parity/generation-safety tests submitted zero generation jobs. No live generation or ComfyUI request.
+- Limitation: specific project plans for Guest House Interior, Shrine Clearing and Underground Cellar are unavailable; the synthetic examples cannot verify their authored state. This phase currently covers environment references; full-frame visibility integration remains later work.
+- Review gate: Phase 4 is being prepared for PR. Phase 5 has not started.
