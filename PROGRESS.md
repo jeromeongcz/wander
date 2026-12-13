@@ -2342,3 +2342,12 @@ Shot planning no longer throws away a whole AI answer for a fixable slip. A repa
 - Verified: 33 focused tests passed across negatives, reference composition/occupancy, all 18 styles, native snapshots, exact Actual ComfyUI prompt parity and generation-safety behavior; typecheck/build/diff check passed. Build retains the Vite large-chunk advisory. No live ComfyUI or image generation was run.
 - Limitations: deterministic diagnostics cover explicit fields/common exclusion terms and are not general semantic understanding; named project plans are unavailable.
 - Review gate: Phase 8 PR pending. Phase 9 has not started.
+
+
+## Unified Prompt Engineering V3 — Phase 9 scoped semantic validation (December 13, 2026)
+
+- Added `app/shared/visual-validation.ts` to validate reference requests per subject and field. It detects incompatible age/hair, occupancy, visibility, framing and style, and delegates manual-negative contradiction checks without rewriting source text. Findings carry codes, subject IDs, severity, field, explanation and an action. Native prompt inspection/generation surfaces them; conflicts remain review advisories.
+- Reused normalized appearance conflict checks so elderly plus late 70s and gray/grey are compatible. Separate characters are validated independently.
+- Verified: 24 focused validation/negative/snapshot/native parity/reference-generation tests passed; typecheck, production build and diff check passed. No live generation or ComfyUI request.
+- Limitations: validation covers explicit reference fields and common prompt wording; it is not a general semantic model. Full-frame and multi-character validation remain for later phases. Build retains the Vite >500 kB chunk advisory.
+- Review gate: Phase 9 PR pending. Phase 10 has not started.

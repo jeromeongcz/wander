@@ -5,6 +5,7 @@ import {resolveAppearanceState} from './appearance-state.ts';
 import {resolveReferenceComposition} from './reference-composition.ts';
 import {resolveLightingDirection} from './lighting-resolution.ts';
 import {resolveReferenceNegative} from './reference-negative.ts';
+import {validateReferenceVisual} from './visual-validation.ts';
 import type {ExternalAppearanceState} from './external-prompts/appearance.ts';
 
 export const referenceCompilerVersion='reference-4';
@@ -122,6 +123,7 @@ export function referencePromptPlan(input:ReferencePromptInput,{profile='native'
   const stateText=input.appearanceState?[input.appearanceState.appearance,input.appearanceState.clothing].filter(Boolean).join('; '):'';
   const positive=manual??(stateText?`${stateText}, ${built.positive}`:built.positive);
   const negativeResolution=resolveReferenceNegative({kind:input.kind,name:input.name,description:input.description??'',fields,style:input.style,visibleText:built.visibleText,manual:input.negative});
+  const validationFindings=validateReferenceVisual({kind:input.kind,subjectId:input.appearanceState?.identityId??input.name,name:input.name,description:appearance.description,fields:appearance.fields,style:input.style,positive,negative:input.negative??built.negative,appearanceResolved:!!input.appearanceState,visibleText:built.visibleText});
   return {positive,negative:input.negative??built.negative,omitted:manual?[]:built.omitted,visibleText:built.visibleText,
-    compiler:{...built.compiler,...(negativeResolution.warnings.length?{negativeWarnings:negativeResolution.warnings}:{}),...(input.appearanceState?{appearanceState:input.appearanceState,replacedAppearanceFields:appearance.replacedFields}:{})},identity:{appearance:fields}};
+    compiler:{...built.compiler,...(negativeResolution.warnings.length?{negativeWarnings:negativeResolution.warnings}:{}),...(validationFindings.length?{validationFindings}:{}),...(input.appearanceState?{appearanceState:input.appearanceState,replacedAppearanceFields:appearance.replacedFields}:{})},identity:{appearance:fields}};
 }

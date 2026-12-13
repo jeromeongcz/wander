@@ -20,8 +20,8 @@ The `Actual ComfyUI Prompt` view must continue to expose the exact positive and 
 | 5 | Composable asset composition policies | Merged in PR #160 (`6d739b4`); 23 focused tests, typecheck and build passed. Named project object fixtures remain unavailable. See [composition record](docs/PROMPT-ENGINEERING-V3-COMPOSITION.md). |
 | 6 | Lighting and atmosphere resolution | Merged in PR #161 (`a8b1282`); 26 focused tests, typecheck and build passed. Named project plans remain unavailable. See [lighting record](docs/PROMPT-ENGINEERING-V3-LIGHTING.md). |
 | 7 | Style resolution for all registered and future styles | Merged in PR #162 (`36fb9cb`); 33 focused tests cover all 18 styles, typecheck and build passed. Visual quality remains unverified. See [style system](docs/PROMPT-ENGINEERING-V3-STYLE-SYSTEM.md). |
-| 8 | Context-aware compatible negative prompts and manual-negative diagnostics | Implemented on `feature/prompt-engineering-v3-phase8`; 33 focused tests, typecheck/build pass; PR pending. Manual conflict review is conservative. See [negative prompt record](docs/PROMPT-ENGINEERING-V3-NEGATIVES.md). |
-| 9 | Scoped deterministic semantic validation | Not started. |
+| 8 | Context-aware compatible negative prompts and manual-negative diagnostics | Merged in PR #163 (`00ad826`); focused negative, snapshot and native parity tests passed with typecheck/build. Manual conflict review is conservative. See [negative prompt record](docs/PROMPT-ENGINEERING-V3-NEGATIVES.md). |
+| 9 | Scoped deterministic semantic validation | Implemented on `feature/prompt-engineering-v3-phase9`; 24 focused tests plus typecheck/build pass. Reference checks only; frame/multi-character validation remains. See [validation record](docs/PROMPT-ENGINEERING-V3-VALIDATION.md). |
 | 10 | Native SDXL prompt assembler | Not started. |
 | 11 | Native Animagine XL 3.1 prompt assembler | Not started. |
 | 12 | Tokenizer-aware prioritization and omission diagnostics | Not started. |

@@ -8,7 +8,7 @@ import {resolveRenderingStyle} from '../../shared/rendering-styles.ts';
 import {protectStyle} from '../../shared/protected-style.ts';
 import {formatCheckpointPrompt,promptBudgetEvidence} from '../sequence/visual-spec.mjs';
 import {compileExternalReferenceImage} from '../../shared/external-prompts/image.ts';
-import {externalAppearanceStateOptions,selectExternalAppearanceState,appearanceConflictWarnings} from '../../shared/external-prompts/appearance.ts';
+import {externalAppearanceStateOptions,selectExternalAppearanceState} from '../../shared/external-prompts/appearance.ts';
 import {isExternalProfileForMedia,profileExternalPrompt} from '../../shared/external-prompts/profiles.ts';
 import {validateExternalPrompt} from '../../shared/external-prompts/validation.ts';
 import {renderingStyleRegistryVersion,renderingStyleByName} from '../../shared/rendering-styles.ts';
@@ -371,7 +371,7 @@ export function createImageGen({store,media,publish,lock,requirements=null,expor
         item.manualPrompt=!!r.prompt;
         if(!item.negativeExplicit)item.negative=built.negative;
         item.compiler=built.compiler;item.identityRevision=r.identityRevision;item.warnings??=[];
-        const notes=[...(built.compiler.appearanceWarnings??[]),...(built.compiler.negativeWarnings??[]),built.compiler.omitted.length&&!item.positiveExplicit?'Left out of the prompt: '+built.compiler.omitted.join(', ')+'.':null,
+        const notes=[...(built.compiler.appearanceWarnings??[]),...(built.compiler.validationFindings??[]).map(f=>f.message+' '+f.action),built.compiler.omitted.length&&!item.positiveExplicit?'Left out of the prompt: '+built.compiler.omitted.join(', ')+'.':null,
           built.compiler.visibleText?'Lettering in the picture is not guaranteed to be correct. Check it before approval.':null];
       if(item.appearanceState&&item.positiveExplicit)notes.push('The temporary positive prompt override is preserved as written; verify that it describes the selected appearance state.');
         for(const note of notes)if(note&&!item.warnings.includes(note))item.warnings.push(note);
@@ -486,11 +486,11 @@ export function createImageGen({store,media,publish,lock,requirements=null,expor
     const identity=profile?.identity??profile??{},appearanceStates=externalAppearanceStateOptions(draft,identity.id,fields,r.description??'');
     const appearanceState=appearanceSelection?selectExternalAppearanceState(appearanceStates,appearanceSelection.sequenceId,appearanceSelection.stateId):undefined;
     if(appearanceSelection&&!appearanceState)throw err(409,'The selected appearance state is no longer available for this reference. Review the approved plan and inspect again.','appearance_state_changed');
-    const warnings=appearanceState||r.prompt?[]:appearanceConflictWarnings(fields,r.description??'').map(w=>w.message+(w.action?' '+w.action:''));
+    const warnings=[];
     if(appearanceState&&r.prompt)warnings.push('The saved manual positive prompt is preserved as written and may not reflect the selected appearance state.');
     // The native prompt stays byte-identical when no appearance state is selected.
     const built=referencePromptPlan({face:!!r.face_of,kind:r.kind,name:subject.name,description:r.description,fields,style:visual.renderingStyle,theme:visual.visualTheme,prompt:r.prompt,negative:r.negative,appearanceState},{model,profile:copyProfile});
-    warnings.push(...(built.compiler.negativeWarnings??[]));
+    warnings.push(...(built.compiler.validationFindings??[]).map(f=>f.message+' '+f.action));
     return {positive:built.positive,negative:built.negative,appearanceStates:appearanceStates.map(({sequenceId,stateId,state,appearance,clothing})=>({sequenceId,stateId,state,appearance,clothing})),compiler:{...built.compiler,identity:{description:r.description??'',appearance:fields},omitted:built.omitted,visibleText:built.visibleText,appearanceWarnings:warnings}};
   }
   /** The text to copy into an outside image generator for one reference. Deterministic: no AI request, no ComfyUI, no word budget. */
