@@ -436,9 +436,9 @@ test('multi-character frames preserve separate identities, authored placement an
  const [asset]=planAssets(draft,{config:{renderingStyle:'Illustrated'}}).assets;
  const people=asset.compiler.resolvedSpecification.fragments.filter(f=>f.label==='Character identity if visible');
  assert.equal(people.length,3);
- assert.match(people[0].value,/Grandmother Shige.*primary subject.*foreground left.*face visible in this state/);
- assert.match(people[1].value,/Sato Ren.*secondary subject.*black shoulder-length hair.*midground right/);
- assert.match(people[2].value,/Grandfather Taro.*extra subject.*background center.*face intentionally not visible/);
+ assert.match(people[0].value,/Grandmother Shige.*Age: Elderly.*appearance: Elderly woman.*clothing: Indigo kimono.*placement: foreground left.*face visible in this state/);
+ assert.match(people[1].value,/Sato Ren.*Age: Early 30s.*appearance: Early 30s, black shoulder-length hair.*clothing: Brown travel coat.*placement: midground right/);
+ assert.match(people[2].value,/Grandfather Taro.*Age: Elderly.*appearance: Elderly man with white hair.*clothing: Charcoal robe.*placement: background center.*face intentionally not visible/);
  assert.doesNotMatch(people[0].value,/Sato Ren|Grandfather Taro/);
  assert.doesNotMatch(people[1].value,/Grandmother Shige|Grandfather Taro/);
  assert.doesNotMatch(people[2].value,/Grandmother Shige|Sato Ren/);

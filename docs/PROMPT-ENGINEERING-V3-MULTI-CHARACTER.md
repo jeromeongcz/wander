@@ -6,9 +6,9 @@ This phase uses existing authored `subjectStates` and shot identity membership. 
 
 ## Subject roles and facial readability
 
-Authored subject importance, placement, depth, and `faceVisible` are included with each identity and carried into `ResolvedVisualContext.subjects` with state provenance. Explicit face visibility is reflected in the prompt. When the frame asks for required or useful facial readability, readable-face direction is scoped to the applicable subject and qualified by the authored framing. Background depth, extra/crowd roles, and explicitly hidden faces do not receive portrait-detail instructions.
+Authored subject importance, placement, depth, and `faceVisible` are carried with each identity into `ResolvedVisualContext.subjects` with state provenance. Placement/depth and explicitly authored face visibility are reflected in the prompt. Role/importance labels and the frame-level readability preference remain in compiler context rather than being printed as prompt jargon. This keeps the generator instructions natural while preserving the metadata for inspection and review.
 
-Required facial readability may be advisory-incompatible with wide or distant framing. The compiler reports a review warning for a wide/distant framing description or when a primary/secondary subject is explicitly distant or has a hidden face. It never changes camera or framing. This is a text heuristic, not a pixel-size calculation; resolved output dimensions are not available at this point.
+Required facial readability may be advisory-incompatible with wide or distant framing. The compiler reports a review warning for a wide/distant framing description or when a primary/secondary subject is explicitly distant or has a hidden face. It never changes camera or framing. This is a text heuristic, not a pixel-size calculation; resolved output dimensions are not available at this point. Role labels and face-priority values remain metadata; prompt prose only states explicitly authored face visibility, avoiding internal planning terms and inferred face detail.
 
 ## Verification
 
