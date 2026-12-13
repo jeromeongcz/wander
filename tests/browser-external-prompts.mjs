@@ -89,9 +89,17 @@ test('Copy Prompt opens one opaque shared workspace, reformats, restores and cop
   await page.waitForFunction(({selector,value})=>document.querySelector(selector)?.value===value,{selector:'textarea[aria-label="Complete prompt instructions"]',value:withAttachment(stableDiffusion).positive});
   const stableBoth=`Positive prompt:\n${withAttachment(stableDiffusion).positive}\n\nNegative prompt:\n${stableDiffusion.negative}`;
   assert.equal(await dialog.locator('.external-final-preview pre').textContent(),stableBoth,'Stable Diffusion profile preview preserves both prompt strings verbatim');
-  await dialog.getByRole('button',{name:'Copy Prompt'}).click();
+  assert.equal(await dialog.getByRole('button',{name:'Copy Positive'}).count(),1,'separate-field profiles expose a positive-only action');
+  assert.equal(await dialog.getByRole('button',{name:'Copy Negative'}).count(),1,'separate-field profiles expose a negative-only action');
+  await dialog.getByRole('button',{name:'Copy Positive'}).click();
+  assert.equal(await page.evaluate(()=>navigator.clipboard.readText()),withAttachment(stableDiffusion).positive,'Copy Positive contains raw positive text');
+  await dialog.getByRole('button',{name:'Copy Negative'}).click();
+  assert.equal(await page.evaluate(()=>navigator.clipboard.readText()),stableDiffusion.negative,'Copy Negative contains raw negative text');
+  await dialog.getByRole('button',{name:'Copy Both'}).click();
   assert.equal(await page.evaluate(()=>navigator.clipboard.readText()),stableBoth,'Stable Diffusion clipboard contains the exact labeled format');
   await profile.selectOption('gemini');
+  await page.waitForFunction(({selector,value})=>document.querySelector(selector)?.value===value,{selector:'textarea[aria-label="Complete prompt instructions"]',value:withAttachment(gemini).positive});
+  assert.equal(await dialog.locator('.external-final-preview pre').textContent(),withAttachment(gemini).positive,'inline profile preview has no unnecessary positive label');
   await prompt.waitFor();
   await prompt.fill('Temporary user edit');
   page.once('dialog',nativeDialog=>nativeDialog.dismiss());
