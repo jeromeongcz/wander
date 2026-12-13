@@ -6,7 +6,7 @@ import {mediaTiming} from '../shared/media-validation.ts';
 import {useEffect,useRef,useState} from 'react';
 import {createPortal} from 'react-dom';
 import {X} from 'lucide-react';
-import {videoPrompt,timedCopy,type OpeningVideo} from './api.ts';
+import {videoPrompt,timedCopy,savedVideoCoverage,type OpeningVideo} from './api.ts';
 
 function sizeText(n:number){return n<1024*1024?(n/1024).toFixed(0)+' KB':(n/(1024*1024)).toFixed(1)+' MB';}
 
@@ -75,20 +75,22 @@ type VideoTarget={project:string;fingerprint:string;kind:'opening'|'keyframe';co
 /** Phase 6.2: a shared video upload dialog. Shows the required, source and effective duration, lets the user trim and set a
  * playback speed before confirming, and mutes source audio by default. If the trim/speed are not the identity (the whole clip
  * at 1x), the upload is made and then retimed in one step, so the candidate that lands already fits when the source allows it. */
-export function VideoUploadDialog({target,close}:{target:VideoTarget;close:(uploaded:boolean)=>void}){
+export function VideoUploadDialog({target,close,saved}:{target:VideoTarget;close:(uploaded:boolean)=>void;saved?:{video:OpeningVideo;save:(timing:{sourceId:string;mode:'frame'|'shot';startSeconds:number;endSeconds:number;speed:number;keepAudio:boolean})=>Promise<void>}}){
   const ref=useRef<HTMLDialogElement>(null);
   useEffect(()=>{const el=ref.current;el?.showModal();return()=>el?.close();},[]);
   const videoRef=useRef<HTMLVideoElement>(null),customSpeedRef=useRef<HTMLInputElement>(null);
-  const [coverage,setCoverage]=useState<'shot'|'opening'|'keyframe'>(target.kind==='keyframe'?'keyframe':'shot');
+  const [coverage,setCoverage]=useState<'shot'|'opening'|'keyframe'>(saved?(saved.video.coverage?.coverage==='shot'?(target.kind==='keyframe'?'keyframe':'opening'):'shot'):(target.kind==='keyframe'?'keyframe':'shot'));
+  const [savedSources,setSavedSources]=useState<OpeningVideo[]>(saved?[saved.video]:[]);
+  const [sourceId,setSourceId]=useState(saved?.video.id??'');
   const [required,setRequired]=useState<number|null>(null);
   const [requiredError,setRequiredError]=useState('');
   const [file,setFile]=useState<File|null>(null);
-  const [previewUrl,setPreviewUrl]=useState<string|null>(null);
+  const [previewUrl,setPreviewUrl]=useState<string|null>(saved?'/api/projects/'+target.project+'/media-candidates/'+saved.video.id+'/file':null);
   const [sourceSeconds,setSourceSeconds]=useState<number|null>(null);
   const [start,setStart]=useState(0);
   const [end,setEnd]=useState(0);
   const [speed,setSpeed]=useState(1);
-  const [mute,setMute]=useState(true);
+  const [mute,setMute]=useState(saved?saved.video.coverage?.audio!=='kept':true);
   const [dragOver,setDragOver]=useState(false);
   const [uploading,setUploading]=useState(false);
   const [progress,setProgress]=useState<{done:number;total:number}|null>(null);
@@ -96,10 +98,10 @@ export function VideoUploadDialog({target,close}:{target:VideoTarget;close:(uplo
   const xhrRef=useRef<XMLHttpRequest|null>(null);
   useEffect(()=>{
     let live=true;setRequired(null);setRequiredError('');
-    void videoPrompt(target.project,target.fingerprint,coverage).then(p=>{if(live)setRequired(p.requiredSeconds);}).catch(e=>{if(live){setRequired(null);setRequiredError((e as Error).message);}});
+    void (saved?savedVideoCoverage(target.project,saved.video.id).then(options=>{if(live)setSavedSources(options.sources);return coverage==='shot'?options.shot:options.frame;}):videoPrompt(target.project,target.fingerprint,coverage)).then(p=>{if(live)setRequired(p.requiredSeconds);}).catch(e=>{if(live){setRequired(null);setRequiredError((e as Error).message);}});
     return()=>{live=false;};
-  },[target.project,target.fingerprint,coverage]);
-  useEffect(()=>()=>{if(previewUrl)URL.revokeObjectURL(previewUrl);},[previewUrl]);
+  },[target.project,target.fingerprint,coverage,saved?.video.id]);
+  useEffect(()=>()=>{if(previewUrl?.startsWith('blob:'))URL.revokeObjectURL(previewUrl);},[previewUrl]);
   function pick(f:File|undefined){
     if(!f)return;
     setError('');setFile(f);setSourceSeconds(null);setStart(0);setEnd(0);setSpeed(1);
@@ -136,17 +138,22 @@ export function VideoUploadDialog({target,close}:{target:VideoTarget;close:(uplo
     return()=>{cancelAnimationFrame(frame);video.pause();video.removeEventListener('play',play);video.removeEventListener('seeking',clamp);video.removeEventListener('timeupdate',clamp);};
   },[previewUrl,start,end,speed,validRange,speedSupported]);
   const trimmed=!(start<=1e-6&&sourceSeconds!==null&&Math.abs(end-sourceSeconds)<1e-6&&speed===1);
-  return createPortal(<dialog ref={ref} className="video-upload-dialog" aria-labelledby="video-upload-title" onCancel={e=>{e.preventDefault();xhrRef.current?.abort();close(false);}}>
-    <div className="dialog-title"><h2 id="video-upload-title">Upload Video</h2><button className="icon" aria-label="Close" onClick={()=>{xhrRef.current?.abort();close(false);}}><X/></button></div>
+  return createPortal(<dialog ref={ref} className="video-upload-dialog" aria-labelledby="video-upload-title" onCancel={e=>{e.preventDefault();if(saved&&uploading)return;xhrRef.current?.abort();close(false);}}>
+    <div className="dialog-title"><h2 id="video-upload-title">{saved?'Switch Video Coverage':'Upload Video'}</h2><button className="icon" aria-label="Close" disabled={!!saved&&uploading} onClick={()=>{xhrRef.current?.abort();close(false);}}><X/></button></div>
     <div className="form dialog-form upload-dialog">
-      {target.coverageChoice&&<label>Coverage<select value={coverage} onChange={e=>{setRequired(null);setCoverage(e.target.value as 'shot'|'opening');}} disabled={uploading}>
-        <option value="shot">Entire shot</option><option value="opening">Opening interval</option></select></label>}
-      {!target.coverageChoice&&<small>{target.kind==='keyframe'?'This keyframe’s own interval.':'The entire shot.'}</small>}
+      {(target.coverageChoice||saved)&&<label>Coverage<select aria-label="Coverage" value={coverage} onChange={e=>{setRequired(null);setCoverage(e.target.value as 'shot'|'opening'|'keyframe');}} disabled={uploading}>
+        <option value="shot">Entire shot</option><option value={saved&&target.kind==='keyframe'?'keyframe':'opening'}>{saved?'This frame only (to next state)':'Opening interval'}</option></select></label>}
+      {!target.coverageChoice&&!saved&&<small>{target.kind==='keyframe'?'This keyframe’s own interval.':'The entire shot.'}</small>}
+      {saved&&savedSources.length>1&&<label>Source version<select aria-label="Source version" value={sourceId} disabled={uploading} onChange={e=>{
+        const source=savedSources.find(item=>item.id===e.target.value);if(!source)return;
+        setSourceId(source.id);setSourceSeconds(null);setStart(0);setEnd(0);setSpeed(1);setMute(source.coverage?.audio!=='kept');
+        setPreviewUrl('/api/projects/'+target.project+'/media-candidates/'+source.id+'/file');
+      }}>{savedSources.map(source=><option key={source.id} value={source.id}>{source.name} · {source.duration?.toFixed(2)} s</option>)}</select></label>}
       <div className={'upload-dropzone'+(dragOver?' is-drag':'')}
         onDragOver={e=>{e.preventDefault();setDragOver(true);}} onDragLeave={()=>setDragOver(false)}
-        onDrop={e=>{e.preventDefault();setDragOver(false);pick(e.dataTransfer.files?.[0]);}}>
+        onDrop={e=>{e.preventDefault();setDragOver(false);if(!saved)pick(e.dataTransfer.files?.[0]);}}>
         {previewUrl?<video ref={videoRef} className="upload-preview" controls={validRange&&speedSupported} muted={mute} playsInline src={previewUrl} onLoadedMetadata={e=>{const d=e.currentTarget.duration;setSourceSeconds(d);setEnd(d);}}/>:<p>Drag and drop a video here</p>}
-        <label className="upload-browse"><input type="file" aria-label="Browse Files" accept="video/mp4,video/webm" disabled={uploading} onChange={e=>{pick(e.target.files?.[0]);e.target.value='';}}/>Browse Files</label>
+        {!saved&&<label className="upload-browse"><input type="file" aria-label="Browse Files" accept="video/mp4,video/webm" disabled={uploading} onChange={e=>{pick(e.target.files?.[0]);e.target.value='';}}/>Browse Files</label>}
       </div>
       <small>Required duration: {required!==null?required.toFixed(2)+' s':requiredError||'—'}</small>
       {sourceSeconds!==null&&<>
@@ -165,19 +172,22 @@ export function VideoUploadDialog({target,close}:{target:VideoTarget;close:(uplo
         {effective!==null&&<small>Effective duration: {effective.toFixed(2)} s{diff!==null?` · ${fitStatus==='fits'?'✓ Clip fits the required duration.':fitStatus==='short'?`Clip is ${Math.abs(diff).toFixed(2)} s short.`:`Clip is ${diff.toFixed(2)} s longer than required.`}`:''}</small>}
       </>}
       {error&&<p role="status" className="warn-text">{error}</p>}
+      {saved&&<small>A new coverage version will be created and approved. Switching replaces the active shot video or this frame’s interval. Entire shot replaces active interval clips. Original files and saved versions stay in history.</small>}
+      {saved&&uploading&&<p role="status">Saving and switching video coverage…</p>}
       {uploading&&progress&&progress.total>0&&<progress value={progress.done} max={progress.total}/>}
       <div className="dialog-actions">
-        <button type="button" onClick={()=>{xhrRef.current?.abort();close(false);}}>Cancel</button>
+        <button type="button" disabled={!!saved&&uploading} onClick={()=>{xhrRef.current?.abort();close(false);}}>Cancel</button>
         {/* Gate (6.3): if the selected video does not fit, the user must resolve the mismatch (trim/speed) before it can be used. */}
-        <button type="button" className="primary" disabled={!file||uploading||!validRange||!speedSupported||required===null||fitStatus!=='fits'} onClick={async()=>{
-          if(!file||sourceSeconds===null||!validRange||!speedSupported||required===null||fitStatus!=='fits')return;
-          setUploading(true);setError('');setProgress({done:0,total:file.size});
+        <button type="button" className="primary" disabled={(!file&&!saved)||uploading||!validRange||!speedSupported||required===null||fitStatus!=='fits'} onClick={async()=>{
+          if((!file&&!saved)||sourceSeconds===null||!validRange||!speedSupported||required===null||fitStatus!=='fits')return;
+          setUploading(true);setError('');setProgress({done:0,total:file?.size??0});
           try{
-            const saved=await target.upload(file,coverage,!trimmed&&!mute,(done,total)=>setProgress({done,total}),xhr=>{xhrRef.current=xhr;});
-            if(trimmed)await timedCopy(target.project,saved.id,{startSeconds:start,endSeconds:Math.min(end,sourceSeconds),speed,keepAudio:!mute});
+            if(saved){await saved.save({sourceId,mode:coverage==='shot'?'shot':'frame',startSeconds:start,endSeconds:Math.min(end,sourceSeconds),speed,keepAudio:!mute});close(true);return;}
+            const uploaded=await target.upload(file!,coverage,!trimmed&&!mute,(done,total)=>setProgress({done,total}),xhr=>{xhrRef.current=xhr;});
+            if(trimmed)await timedCopy(target.project,uploaded.id,{startSeconds:start,endSeconds:Math.min(end,sourceSeconds),speed,keepAudio:!mute});
             close(true);
           }catch(e){setError((e as Error).message);setUploading(false);}
-        }}>Upload</button>
+        }}>{saved?'Approve & switch':'Upload'}</button>
       </div>
     </div>
   </dialog>,document.body);

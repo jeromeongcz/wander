@@ -6,7 +6,7 @@ import type {OpeningVideo} from './api.ts';
 const candidateUrl=(project:string,id:string)=>`/api/projects/${encodeURIComponent(project)}/media-candidates/${encodeURIComponent(id)}`;
 export const videoCoverageLabel=(video:OpeningVideo)=>video.coverage?.coverage==='shot'?'Entire shot':video.coverage?.coverage==='opening'?'Opening interval':video.coverage?.coverage==='keyframe'?'Keyframe interval':'No coverage';
 const seconds=(value:number)=>Number.isFinite(value)?value.toFixed(2)+' s':'Unknown duration';
-const versionLabel=(video:OpeningVideo)=>video.provenance?.derivedFrom?(video.provenance.timing?.speed===1?'Trimmed video':'Retimed video'):'Original upload';
+const versionLabel=(video:OpeningVideo)=>video.provenance?.coverageChange?'Coverage version':video.provenance?.derivedFrom?(video.provenance.timing?.speed===1?'Trimmed video':'Retimed video'):'Original upload';
 
 /** Thumbnails fetch images only. The video stream is attached only while its player is open. */
 export function VideoThumbnail({project,video,active=false,frameLabel}:{project:string;video:OpeningVideo;active?:boolean;frameLabel?:string}){

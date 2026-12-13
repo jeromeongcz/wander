@@ -32,7 +32,7 @@ import {ChevronDown,CircleCheck,CircleAlert,Clapperboard,Film,Image as ImageIcon
 import {useEffect,useMemo,useRef,useState} from 'react';
 import type {ReactNode} from 'react';
 import {SceneLibrary} from './scene-library.tsx';
-import {request,uploadSound,uploadSequenceFrame,uploadOpeningImage,openingPrompt,videoPrompt,uploadFrameVideo,frameVideos,approveOpeningVideo,shotSourceVideo,useShotSourceVideo,stopShotSourceVideo,shotIntervals,useShotInterval,removeShotInterval,shotContinuity,timedCopy,pictureReferences,type ShotInterval,type ContinuityNotes} from './api.ts';
+import {request,uploadSound,uploadSequenceFrame,uploadOpeningImage,openingPrompt,videoPrompt,uploadFrameVideo,frameVideos,approveOpeningVideo,shotSourceVideo,useShotSourceVideo,stopShotSourceVideo,shotIntervals,useShotInterval,removeShotInterval,shotContinuity,timedCopy,changeVideoCoverage,replaceVideoCoverage,pictureReferences,type ShotInterval,type ContinuityNotes} from './api.ts';
 import type {OpeningVideo} from './api.ts';
 import {shotSourceAt} from '../shared/shot-source.ts';
 import {sourceAt} from '../shared/source-timeline.ts';
@@ -81,8 +81,9 @@ function FrameCardActions({primary,uploadImage,uploadVideo,copyPrompt}:{primary:
   </div>;
 }
 
-function OpeningVideos({project,fingerprint,kind,shotId,animated,hasDialogue,refreshSignal,busy,onChanged,compact=false,fallback,frameLabel,onPreviewChange}:{onPreviewChange?:(video:boolean)=>void;compact?:boolean;fallback?:ReactNode;frameLabel?:string;project:string;fingerprint:string;kind:'opening'|'keyframe';shotId:string;animated:boolean;hasDialogue:boolean;refreshSignal?:number;busy:boolean;onChanged:()=>void}){
+function OpeningVideos({project,fingerprint,kind,shotId,animated,hasDialogue,refreshSignal,busy,onChanged,compact=false,fallback,frameLabel,onPreviewChange,onCoverageWork}:{onCoverageWork?:(working:boolean)=>void;onPreviewChange?:(video:boolean)=>void;compact?:boolean;fallback?:ReactNode;frameLabel?:string;project:string;fingerprint:string;kind:'opening'|'keyframe';shotId:string;animated:boolean;hasDialogue:boolean;refreshSignal?:number;busy:boolean;onChanged:()=>void}){
   const [versionsOpen,setVersionsOpen]=useState(false),[previewId,setPreviewId]=useState('');
+  const [coverageVideo,setCoverageVideo]=useState<OpeningVideo|null>(null);
   const [items,setItems]=useState<OpeningVideo[]|null>(null);
   const [message,setMessage]=useState('');
   const [working,setWorking]=useState(false);
@@ -144,6 +145,7 @@ function OpeningVideos({project,fingerprint,kind,shotId,animated,hasDialogue,ref
       <VideoThumbnail project={project} video={c} active={active?.candidateId===c.id&&!!active.active||intervals.some(interval=>interval.candidateId===c.id)}/>
       {compact&&<button type="button" onClick={()=>{setPreviewId(c.id);setVersionsOpen(false);}}>Show on frame</button>}
       <strong>{c.name}</strong>
+      {c.state==='candidate'&&!c.outdated&&<button type="button" disabled={busy||working} onClick={()=>{setVersionsOpen(false);setCoverageVideo(c);}}>Switch coverage</button>}
       {c.coverage&&<small>{videoCoverageLabel(c)} · {c.coverage.clipSeconds.toFixed(2)} s clip, {c.coverage.requiredSeconds.toFixed(2)} s required · {c.coverage.fit==='fits'?'fits':c.coverage.fit==='short'?'too short':'too long: choose where it starts'}</small>}
       {c.outdated&&<small className="warn-text">Outdated: the shot or opening changed. Upload it again.</small>}
       <details className="video-candidate-actions" open={compact?undefined:true}><summary>Video actions</summary>
@@ -209,10 +211,18 @@ function OpeningVideos({project,fingerprint,kind,shotId,animated,hasDialogue,ref
       </details>
     </div>)}
   </div>;
-  if(!compact)return content;
+  const coverageDialog=coverageVideo&&<VideoUploadDialog target={{project,fingerprint,kind,coverageChoice:true,hasDialogue,upload:async()=>{throw new Error('Choose the saved video.');}}} saved={{video:coverageVideo,save:async timing=>{
+    setWorking(true);onCoverageWork?.(true);
+    try{const copy=await changeVideoCoverage(project,timing.sourceId,timing);await approveOpeningVideo(project,copy.id);await replaceVideoCoverage(project,shotId,copy);setPreviewId('');setMessage('Video coverage switched. Original versions remain in history.');}
+    finally{setWorking(false);onCoverageWork?.(false);}
+  }}} close={changed=>{setCoverageVideo(null);if(changed){load();onChanged();}}}/>;
+  if(!compact)return <>{content}{coverageDialog}</>;
+
   return <div className="frame-media-preview">
+    {coverageDialog}
     {selected?<VideoThumbnail key={selected.id} project={project} video={selected} frameLabel={frameLabel} active={active?.candidateId===selected.id&&!!active.active||intervals.some(interval=>interval.candidateId===selected.id)}/>:fallback}
     {message&&<small role="status">{message}</small>}
+    {selected&&!selected.outdated&&<button type="button" disabled={busy||working} onClick={()=>setCoverageVideo(selected)}>Switch coverage</button>}
     {!!items?.length&&<button type="button" aria-haspopup="dialog" onClick={()=>setVersionsOpen(true)}>Video versions ({items.length})</button>}
     {versionsOpen&&<Popup title="Uploaded video versions" onClose={()=>setVersionsOpen(false)} className="video-versions-popup">{fallback&&<button type="button" onClick={()=>{setPreviewId('image');setVersionsOpen(false);}}>Show image preview</button>}{content}</Popup>}
   </div>;
@@ -714,7 +724,7 @@ export function SequenceProduction({project,scenes,assets,jobs,savedImagesKey,pl
   function frameMediaPreview(row:Frame,use:Use,fallback:ReactNode){
     const isOpeningRow=!!sheet?.openingFrameApproval?.openings?.some(item=>item.fingerprint===row.fingerprint);
     const isKeyframeRow=!isOpeningRow&&!!row.fullFrame;
-    return (isOpeningRow||isKeyframeRow)?<OpeningVideos compact fallback={fallback} onPreviewChange={video=>setVideoPreviews(prior=>prior[row.fingerprint]===video?prior:{...prior,[row.fingerprint]:video})} frameLabel={(isOpeningRow?'Opening Frame':'Keyframe')+' · '+frameTime(use,row).toFixed(2)+' s'} project={project.id} fingerprint={row.fingerprint} kind={isOpeningRow?'opening':'keyframe'} shotId={use.shotId} animated={!!row.fullFrame} hasDialogue={scopedShots.find(shot=>shot.id===use.shotId)?.sequences.some(sequence=>(sequence.kind==='dialogue'||sequence.kind==='narration')&&sequence.method==='audio')??false} refreshSignal={videoRefresh[row.fingerprint]??0} busy={busy||!!upload} onChanged={()=>{void reload();refresh();}}/>:fallback;
+    return (isOpeningRow||isKeyframeRow)?<OpeningVideos onCoverageWork={working=>setWork(working?'Switching video coverage':'')} compact fallback={fallback} onPreviewChange={video=>setVideoPreviews(prior=>prior[row.fingerprint]===video?prior:{...prior,[row.fingerprint]:video})} frameLabel={(isOpeningRow?'Opening Frame':'Keyframe')+' · '+frameTime(use,row).toFixed(2)+' s'} project={project.id} fingerprint={row.fingerprint} kind={isOpeningRow?'opening':'keyframe'} shotId={use.shotId} animated={!!row.fullFrame} hasDialogue={scopedShots.find(shot=>shot.id===use.shotId)?.sequences.some(sequence=>(sequence.kind==='dialogue'||sequence.kind==='narration')&&sequence.method==='audio')??false} refreshSignal={videoRefresh[row.fingerprint]??0} busy={busy||!!upload} onChanged={()=>{setVideoRefresh(prior=>({...prior,...Object.fromEntries((sheet?.assets??[]).filter(frame=>frame.uses.some(item=>item.shotId===use.shotId)).map(frame=>[frame.fingerprint,(prior[frame.fingerprint]??0)+1]))}));void reload();refresh();}}/>:fallback;
   }
   function frameUploadDialog(){
     const row=sheet?.assets.find(row=>row.fingerprint===(imageDialogFor??videoDialogFor));
@@ -1574,7 +1584,7 @@ export function SequenceProduction({project,scenes,assets,jobs,savedImagesKey,pl
                 {candidates.length>1&&<CompareArtworkVersions row={row} candidates={candidates}/>}
                 {row.visualContext&&preceding&&<details className="soft-details"><summary>Compare physical progression with preceding state</summary><div className="artwork-compare"><div className="form"><strong>Preceding state</strong><p>{preceding.visualContext?.state??'Earlier composition'}</p>{precedingCandidate?<ArtworkThumbnail frame={{key:precedingCandidate.id,src:media(precedingCandidate.prepared?.asset_id??precedingCandidate.id),title:'Preceding visual state',note:versionStatus(preceding,precedingCandidate),alpha:preceding.alpha}}/>:<small>No current preceding artwork.</small>}</div><div className="form"><strong>Current state</strong><p>{row.visualContext.state}</p>{shown?<ArtworkThumbnail frame={{key:shown.id,src:media(shown.prepared?.asset_id??shown.id),title:'Current visual state',note:versionStatus(row,shown),alpha:row.alpha}}/>:<small>No current artwork.</small>}</div></div><p className="muted">Inspect whether the required physical change is visible while unaffected details remain consistent. This comparison does not automatically accept either version.</p></details>}
                 <ImagePromptInspector base={base} scope={{...use,...(model?{model}:{}),...(frameModels[row.fingerprint]?{models:{[row.fingerprint]:frameModels[row.fingerprint]}}:{})}} assets={assets.filter(a=>!!a.scene_id&&sceneIds.has(a.scene_id)&&['image/png','image/jpeg','image/webp'].includes(a.mime))} references={sheet.references} busy={queueBusy||waitingKeys.has(row.fingerprint)||pendingImages.has(row.fingerprint)} onGenerate={options=>generate({...use,...options},1,!!row.candidates.length)}/>
-              {(isOpeningRow||isKeyframeRow)&&<OpeningVideos project={project.id} fingerprint={row.fingerprint} kind={isOpeningRow?'opening':'keyframe'} shotId={row.uses?.[0]?.shotId??''} animated={sheet.assets.some(a=>a.fullFrame&&a.fingerprint!==row.fingerprint&&a.uses[0]?.shotId===row.uses?.[0]?.shotId)} hasDialogue={scopedShots.find(q=>q.id===row.uses?.[0]?.shotId)?.sequences.some(s=>(s.kind==='dialogue'||s.kind==='narration')&&s.method==='audio')??false} refreshSignal={videoRefresh[row.fingerprint]??0} busy={busy||!!upload} onChanged={()=>{void reload();refresh();}}/>}
+              {(isOpeningRow||isKeyframeRow)&&<OpeningVideos onCoverageWork={working=>setWork(working?'Switching video coverage':'')} project={project.id} fingerprint={row.fingerprint} kind={isOpeningRow?'opening':'keyframe'} shotId={row.uses?.[0]?.shotId??''} animated={sheet.assets.some(a=>a.fullFrame&&a.fingerprint!==row.fingerprint&&a.uses[0]?.shotId===row.uses?.[0]?.shotId)} hasDialogue={scopedShots.find(q=>q.id===row.uses?.[0]?.shotId)?.sequences.some(s=>(s.kind==='dialogue'||s.kind==='narration')&&s.method==='audio')??false} refreshSignal={videoRefresh[row.fingerprint]??0} busy={busy||!!upload} onChanged={()=>{void reload();refresh();}}/>}
               {row.role==='character'&&<details><summary>Generate with a pose guide</summary>
                 <form className="form" onSubmit={e=>{
                   e.preventDefault();const data=new FormData(e.currentTarget);
