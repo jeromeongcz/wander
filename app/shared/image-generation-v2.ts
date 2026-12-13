@@ -1,4 +1,5 @@
 import {visualStateTimingProblem} from './visual-state-timing.ts';
+import {resolveLightingDirection} from './lighting-resolution.ts';
 /** Local, deterministic generation policy. No inference, network or asset mutation. */
 import {renderingStyles,resolveRenderingStyle,renderingStyleRegistryVersion} from './rendering-styles.ts';
 import type {RenderingStyle} from './rendering-styles.ts';
@@ -41,8 +42,9 @@ export function compileImagePrompt({subject='',fields={},identityCues=[],environ
   const base=fullFrame?['complete full-frame cinematic composition',subject,pose,...relevant]:kind==='background'?['environment only','no people',environment,...relevant]:[kind==='character'?'single person':'single object',subject,pose,...relevant];
   const cap=Math.max(24,Math.min(120,budget));
   const technique=resolveRenderingStyle(style);
+  const lighting=resolveLightingDirection(fields,fullFrame?'frame':kind==='background'||kind==='environment'?'environment':kind==='object'?'object':'character');
   const prefix=[tags?'masterpiece, best quality':'',style,technique?.positive??'',format==='single'?'single cinematic image':''];
-  const previousPositive=compact([...prefix,...base.map(clean),clean(perspective),clean(theme),clean(positive),'consistent lighting, detailed texture, no text'],cap);
+  const previousPositive=compact([...prefix,...base.map(clean),clean(perspective),clean(theme),clean(positive),lighting.guidance,'detailed texture, no text'],cap);
   const guide:Record<string,string>={
     'character-reference':'full body head to toe in frame, centered single person, plain background',
     character:'one clearly readable subject, consistent physical identity',
@@ -64,10 +66,10 @@ export function compileImagePrompt({subject='',fields={},identityCues=[],environ
   const pos=fullFrame?compact([
     ...prefix,...identityGuidance.map(v=>limit(v,24)),'complete full-frame composition, show all specified subjects together',
     limit(pose,11),limit(perspective,8),limit(positive,Math.max(cap,160)),...relevant.map(v=>limit(v,7)),limit(theme,8),
-    'consistent lighting, detailed texture, no text',
+    lighting.guidance,'detailed texture, no text',
   ],Math.max(cap,160)):Object.hasOwn(guide,role)?compact([
     ...prefix,...identityGuidance.map(v=>limit(v,24)),limit(pose,11),limit(perspective,8),guide[role],limit(identity,19),
-    ...relevant.map(v=>limit(v,7)),limit(positive,13),limit(theme,8),'consistent lighting, detailed texture, no text',
+    ...relevant.map(v=>limit(v,7)),limit(positive,13),limit(theme,8),lighting.guidance,'detailed texture, no text',
   ],cap):previousPositive;
 
   const common='lowres, watermark, text, deformed anatomy'+(style==='Watercolor'||style==='Pixel Art'?'':', blurry');

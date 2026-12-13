@@ -2315,3 +2315,12 @@ Shot planning no longer throws away a whole AI answer for a fixable slip. A repa
 - Verified: 23 focused tests passed, including all 324 SDXL/Animagine snapshot outputs, native workflow parity and generation-safety tests; typecheck, production build and diff check passed. Build retains the Vite >500 kB chunk advisory.
 - Limitations: named object plans are missing; synthetic fixtures verify installation, compound components, emissions, required text and standalone framing only. No live ComfyUI/image generation or visual quality comparison was run.
 - Review gate: Phase 5 PR pending. Phase 6 has not started.
+
+
+## Unified Prompt Engineering V3 — Phase 6 lighting and atmosphere (December 13, 2026)
+
+- Added `app/shared/lighting-resolution.ts`. Native reference and full-frame prompt assemblers now carry authored lighting and emission forward without unconditional even/consistent lighting. Environments and frames stay without inferred lighting if none is authored; an isolated character/object reference may use a neutral-light fallback only when fields and project theme contain no lighting cue.
+- Added synthetic tests for late-autumn dusk, pale morning/frost, cellar darkness/faint lantern glow and warm candle emission. Updated the 324-output native SDXL/Animagine reference snapshot for the intentional changes; no schema, project data, artwork or approvals changed.
+- Verified: 26 focused lighting/composition/occupancy/reference/payload-parity/generation-safety tests passed; typecheck, production build and diff check passed. Build reports the Vite >500 kB chunk advisory. Mock generation submissions remained zero.
+- Limitations: the specific named environment/object plans are absent; examples assert authored synthetic source values. Broader shot-specific full-frame semantics remain in later phases. No live generation or ComfyUI request.
+- Review gate: Phase 6 PR pending. Phase 7 has not started.

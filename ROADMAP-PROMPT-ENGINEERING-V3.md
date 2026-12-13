@@ -17,8 +17,8 @@ The `Actual ComfyUI Prompt` view must continue to expose the exact positive and 
 | 2 | Shared deterministic semantic visual context and source provenance | Merged in PR #157 (`f2874a4`). See [semantic context contract](docs/PROMPT-ENGINEERING-V3-SEMANTIC-CONTEXT.md). |
 | 3 | Universal appearance-state resolution and native reference integration | Merged in PR #158 (`9a2bc86`). Targeted tests/typecheck/build and external prompt browser regression passed; native Reference Inspect dropdown browser verification remains outstanding. See [appearance-state record](docs/PROMPT-ENGINEERING-V3-APPEARANCE-STATE.md). |
 | 4 | Environment occupancy and visual visibility | Merged in PR #159 (`b0f70ca`); 25 focused tests, typecheck and build passed. Full-frame visibility remains for later work. See [occupancy record](docs/PROMPT-ENGINEERING-V3-OCCUPANCY.md). |
-| 5 | Composable asset composition policies | Implemented on `feature/prompt-engineering-v3-phase5`; 23 focused tests, typecheck/build pass; PR pending. Project-specific named object fixtures remain unavailable. See [composition record](docs/PROMPT-ENGINEERING-V3-COMPOSITION.md). |
-| 6 | Lighting and atmosphere resolution | Not started. |
+| 5 | Composable asset composition policies | Merged in PR #160 (`6d739b4`); 23 focused tests, typecheck and build passed. Named project object fixtures remain unavailable. See [composition record](docs/PROMPT-ENGINEERING-V3-COMPOSITION.md). |
+| 6 | Lighting and atmosphere resolution | Implemented on `feature/prompt-engineering-v3-phase6`; 26 focused tests, typecheck/build pass; PR pending. Named project plans remain unavailable. See [lighting record](docs/PROMPT-ENGINEERING-V3-LIGHTING.md). |
 | 7 | Style resolution for all registered and future styles | Not started. |
 | 8 | Context-aware compatible negative prompts and manual-negative diagnostics | Not started. |
 | 9 | Scoped deterministic semantic validation | Not started. |
