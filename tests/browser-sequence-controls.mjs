@@ -67,9 +67,7 @@ test('prompt inspector requires fresh successful inspection after a targeted cor
     await openMoreTools(panel);
     const frameShelf=panel.locator('.seq-frames');
     if(await frameShelf.count()&&!(await frameShelf.evaluate(el=>el.open)))await frameShelf.locator('summary').click();
-    const gallery=panel.getByRole('group',{name:'Frame gallery status'});
-    await gallery.getByText('1 approved',{exact:true}).waitFor();
-    const card=panel.locator('.seq-frames .frame-card').first();
+    const card=panel.locator('.scene-assets-grid .frame-card.is-approved').first();
     const frameActions=card.locator('.frame-card-actions');
     await frameActions.getByRole('button',{name:/Generate (another )?(opening frame|keyframe)/}).waitFor();
     await frameActions.getByRole('button',{name:'Upload Image'}).waitFor();
@@ -80,11 +78,7 @@ test('prompt inspector requires fresh successful inspection after a targeted cor
     const viewer=page.getByRole('dialog',{name:'Full size frame'});
     await viewer.getByRole('img',{name:/frame 1/}).waitFor();
     await viewer.getByRole('button',{name:'Close'}).click();
-    await card.locator('.frame-tools-heading').waitFor();
-    await card.getByRole('group',{name:'Saved frame versions'}).getByText('Currently used in the shot.').waitFor();
-    await card.getByRole('button',{name:/View saved image 1/}).click();
-    await viewer.getByRole('img',{name:/saved image 1/}).waitFor();
-    await viewer.getByRole('button',{name:'Close'}).click();
+    await card.getByRole('button',{name:'Version history',exact:true}).waitFor();
     assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth),390);
     if(process.env.WANDERER_FRAME_SCREENSHOT)await card.screenshot({path:process.env.WANDERER_FRAME_SCREENSHOT});
     const summary=card.getByText('Prompt inspector and targeted correction',{exact:true});

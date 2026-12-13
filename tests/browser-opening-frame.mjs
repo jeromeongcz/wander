@@ -18,10 +18,12 @@ test('opening and keyframe cards expose their reference-style actions without ge
   const scene=panel.getByRole('button',{name:'Scene Assets',exact:true});
   if(await scene.count())await scene.click();else await panel.getByRole('button',{name:'Artwork & Keyframes',exact:true}).click();
   const shelf=panel.locator('.seq-frames');
-  if(await shelf.count()&&!(await shelf.evaluate(el=>el.open)))await shelf.locator('summary').click();
+  assert.equal(await shelf.count(),0,'Artwork & Keyframes does not duplicate the frame gallery');
 
-  const openingCard=page.locator('#production-frame-'+opening),openingActions=openingCard.locator('.frame-card-actions');
+  const openingCard=page.locator('#gallery-frame-'+opening),openingActions=openingCard.locator('.frame-card-actions');
   await openingActions.getByRole('button',{name:/Generate opening frame/}).waitFor();
+  assert.equal(await panel.getByText('Positive prompt',{exact:true}).filter({visible:true}).count(),0,'raw positive prompts are absent from cards');
+  assert.equal(await panel.getByText('Negative prompt',{exact:true}).filter({visible:true}).count(),0,'raw negative prompts are absent from cards');
   await openingActions.getByRole('button',{name:'Upload Image'}).waitFor();
   await openingActions.getByRole('button',{name:'Upload Video'}).waitFor();
   await openingCard.screenshot({path:'/tmp/wanderhub-frame-card-actions.png'});
@@ -55,14 +57,14 @@ test('opening and keyframe cards expose their reference-style actions without ge
   const reopenedScene=panel.getByRole('button',{name:'Scene Assets',exact:true});
   if(await reopenedScene.count())await reopenedScene.click();else await panel.getByRole('button',{name:'Artwork & Keyframes',exact:true}).click();
   const reopenedShelf=panel.locator('.seq-frames');
-  if(await reopenedShelf.count()&&!(await reopenedShelf.evaluate(el=>el.open)))await reopenedShelf.locator('summary').click();
-  await page.locator('#production-frame-'+opening).getByRole('button',{name:/Generate another opening frame/}).waitFor();
+  assert.equal(await reopenedShelf.count(),0,'approved artwork stays in the same gallery');
+  await page.locator('#gallery-frame-'+opening).getByRole('button',{name:/Generate another opening frame/}).waitFor();
   await openingActions.getByRole('button',{name:'Upload Video'}).click();
   const video=page.getByRole('dialog',{name:/^Upload Video/});await video.waitFor();
   assert.deepEqual(await video.getByLabel('Coverage').locator('option').allTextContents(),['Entire shot','Opening interval']);
   await video.getByRole('button',{name:'Cancel',exact:true}).click();
 
-  const keyframeCard=page.locator('#production-frame-'+keyframe),keyframeActions=keyframeCard.locator('.frame-card-actions');
+  const keyframeCard=page.locator('#gallery-frame-'+keyframe),keyframeActions=keyframeCard.locator('.frame-card-actions');
   await keyframeActions.getByRole('button',{name:/Generate (another )?keyframe/}).waitFor();
   await keyframeActions.getByRole('button',{name:'Upload Image'}).waitFor();
   await keyframeActions.getByRole('button',{name:'Upload Video'}).waitFor();
@@ -78,7 +80,7 @@ test('opening and keyframe cards expose their reference-style actions without ge
   for(const width of [375,390,430]){
     await page.setViewportSize({width,height:844});
     assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth),width,`page fits ${width}px mobile viewport`);
-    const card=page.locator('#production-frame-'+opening),bounds=await card.boundingBox();
+    const card=page.locator('#gallery-frame-'+opening),bounds=await card.boundingBox();
     assert.ok(bounds&&bounds.x>=0&&bounds.x+bounds.width<=width,`opening card fits ${width}px viewport`);
     assert.ok(await card.locator('.frame-card-actions').evaluate(el=>el.scrollWidth<=el.clientWidth),`opening actions do not overflow internally at ${width}px`);
   }
