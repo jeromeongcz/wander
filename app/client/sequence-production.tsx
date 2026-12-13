@@ -675,6 +675,16 @@ export function SequenceProduction({project,scenes,assets,jobs,savedImagesKey,pl
                   </div>
                 </details>}
               />}
+      <button type="button" aria-haspopup="dialog" onClick={()=>openVersionHistory(row,use,name)}>Version history{row.candidateCount?` (${row.candidateCount})`:""}</button>
+    </>;
+  }
+  function frameUploadDialog(){
+    const row=sheet?.assets.find(row=>row.fingerprint===(imageDialogFor??videoDialogFor));
+    if(!row)return null;
+    const use=row.uses[0];
+    const name=sheet?.shots.find(shot=>shot.id===use?.shotId)?.sequences.find(sequence=>sequence.id===use?.sequenceId)?.name??row.role;
+    const isOpeningRow=!!sheet?.openingFrameApproval?.openings?.some(item=>item.fingerprint===row.fingerprint);
+    return <>
               {imageDialogFor===row.fingerprint&&<ImageUploadDialog title={'Upload Image · '+name} subtitle={isOpeningRow?'Opening frame':'Keyframe'}
                 upload={(file,onProgress,onXhr)=>uploadOpeningImage(project.id,row.fingerprint,file,onProgress,onXhr)}
                 close={async uploaded=>{setImageDialogFor(null);if(uploaded){await reload();refresh();setStatus(isOpeningRow?'Opening image saved as a candidate. Prepare and approve it before use. The original file is kept.':'Frame imported as a candidate. Prepare and approve it before use.');}}}/>}
@@ -682,7 +692,6 @@ export function SequenceProduction({project,scenes,assets,jobs,savedImagesKey,pl
                 hasDialogue:scopedShots.find(q=>q.id===row.uses?.[0]?.shotId)?.sequences.some(s=>(s.kind==='dialogue'||s.kind==='narration')&&s.method==='audio')??false,
                 upload:(file,coverage,keepAudio,onProgress,onXhr)=>uploadFrameVideo(project.id,row.fingerprint,isOpeningRow?'opening':'keyframe',coverage,file,onProgress,keepAudio,onXhr)}}
                 close={uploaded=>{setVideoDialogFor(null);if(uploaded){setVideoRefresh(v=>({...v,[row.fingerprint]:(v[row.fingerprint]??0)+1}));setStatus('Video saved as a candidate. Approve it to record it; approval does not change production.');}}}/>}
-      <button type="button" aria-haspopup="dialog" onClick={()=>openVersionHistory(row,use,name)}>Version history{row.candidateCount?` (${row.candidateCount})`:""}</button>
     </>;
   }
   const compareFrames=(a:{use:Use;row:Frame},b:{use:Use;row:Frame})=>
@@ -1500,13 +1509,6 @@ export function SequenceProduction({project,scenes,assets,jobs,savedImagesKey,pl
                 {row.visualContext&&preceding&&<details className="soft-details"><summary>Compare physical progression with preceding state</summary><div className="artwork-compare"><div className="form"><strong>Preceding state</strong><p>{preceding.visualContext?.state??'Earlier composition'}</p>{precedingCandidate?<ArtworkThumbnail frame={{key:precedingCandidate.id,src:media(precedingCandidate.prepared?.asset_id??precedingCandidate.id),title:'Preceding visual state',note:versionStatus(preceding,precedingCandidate),alpha:preceding.alpha}}/>:<small>No current preceding artwork.</small>}</div><div className="form"><strong>Current state</strong><p>{row.visualContext.state}</p>{shown?<ArtworkThumbnail frame={{key:shown.id,src:media(shown.prepared?.asset_id??shown.id),title:'Current visual state',note:versionStatus(row,shown),alpha:row.alpha}}/>:<small>No current artwork.</small>}</div></div><p className="muted">Inspect whether the required physical change is visible while unaffected details remain consistent. This comparison does not automatically accept either version.</p></details>}
                 <ImagePromptInspector base={base} scope={{...use,...(model?{model}:{}),...(frameModels[row.fingerprint]?{models:{[row.fingerprint]:frameModels[row.fingerprint]}}:{})}} assets={assets.filter(a=>!!a.scene_id&&sceneIds.has(a.scene_id)&&['image/png','image/jpeg','image/webp'].includes(a.mime))} references={sheet.references} busy={queueBusy||waitingKeys.has(row.fingerprint)||pendingImages.has(row.fingerprint)} onGenerate={options=>generate({...use,...options},1,!!row.candidates.length)}/>
               {(isOpeningRow||isKeyframeRow)&&<OpeningVideos project={project.id} fingerprint={row.fingerprint} kind={isOpeningRow?'opening':'keyframe'} shotId={row.uses?.[0]?.shotId??''} animated={sheet.assets.some(a=>a.fullFrame&&a.fingerprint!==row.fingerprint&&a.uses[0]?.shotId===row.uses?.[0]?.shotId)} hasDialogue={scopedShots.find(q=>q.id===row.uses?.[0]?.shotId)?.sequences.some(s=>(s.kind==='dialogue'||s.kind==='narration')&&s.method==='audio')??false} refreshSignal={videoRefresh[row.fingerprint]??0} busy={busy||!!upload} onChanged={()=>{void reload();refresh();}}/>}
-              {imageDialogFor===row.fingerprint&&<ImageUploadDialog title={'Upload Image · '+name} subtitle={isOpeningRow?'Opening frame':'Keyframe'}
-                upload={(file,onProgress,onXhr)=>uploadOpeningImage(project.id,row.fingerprint,file,onProgress,onXhr)}
-                close={async uploaded=>{setImageDialogFor(null);if(uploaded){await reload();refresh();setStatus(isOpeningRow?'Opening image saved as a candidate. Prepare and approve it before use. The original file is kept.':'Frame imported as a candidate. Prepare and approve it before use.');}}}/>}
-              {videoDialogFor===row.fingerprint&&<VideoUploadDialog target={{project:project.id,fingerprint:row.fingerprint,kind:isOpeningRow?'opening':'keyframe',coverageChoice:isOpeningRow,
-                hasDialogue:scopedShots.find(q=>q.id===row.uses?.[0]?.shotId)?.sequences.some(s=>(s.kind==='dialogue'||s.kind==='narration')&&s.method==='audio')??false,
-                upload:(file,coverage,keepAudio,onProgress,onXhr)=>uploadFrameVideo(project.id,row.fingerprint,isOpeningRow?'opening':'keyframe',coverage,file,onProgress,keepAudio,onXhr)}}
-                close={uploaded=>{setVideoDialogFor(null);if(uploaded){setVideoRefresh(v=>({...v,[row.fingerprint]:(v[row.fingerprint]??0)+1}));setStatus('Video saved as a candidate. Approve it to record it; approval does not change production.');}}}/>}
               {row.role==='character'&&<details><summary>Generate with a pose guide</summary>
                 <form className="form" onSubmit={e=>{
                   e.preventDefault();const data=new FormData(e.currentTarget);
@@ -1643,6 +1645,7 @@ export function SequenceProduction({project,scenes,assets,jobs,savedImagesKey,pl
     </>}
     {!sheet&&error&&<div className="form"><p role="alert" className="error">{error}</p><button type="button" disabled={!!work||!online} onClick={async()=>{setWork('Refreshing production plan');try{await reload();setError('');}catch(e){setError((e as Error).message);}finally{setWork('');}}}>Reload production plan</button>{work&&<Progress label={work}/>}</div>}
     {!reviewOnly&&sheet&&<nav className="v2-stage-footer" aria-label="Production workspace navigation"><button type="button" disabled={!!work||activeStep<=0} onClick={()=>openStep(workspaceSteps[activeStep-1]!.id)}>Previous workspace</button><span className="muted">{activeStep+1} of {workspaceSteps.length} · {workspaceSteps[activeStep]?.label}</span><button type="button" disabled={!!work||referenceGate||activeStep>=workspaceSteps.length-1} onClick={()=>openStep(workspaceSteps[activeStep+1]!.id)}>Next workspace</button></nav>}
+    {frameUploadDialog()}
     {lookReview&&<Popup title="Review look" onClose={()=>setLookReview(null)} className="big-image"><LookReview busy={busy} required={lookReview.required} initial={lookReview.initial} onClose={()=>setLookReview(null)}
       onSave={(checks,notes)=>{const pick=lookReview;setLookReview(null);void act('Saving look review','/visual-review',{fingerprint:pick.fingerprint,candidateId:pick.candidateId,basis:pick.basis,checks,notes,confirm:true});}}
       onUseSuggestions={text=>{const pick=lookReview;setLookReview(null);setKeyframePicker({shotId:pick.shotId,targets:[pick.fingerprint],suggestions:[],custom:text});}}/></Popup>}
