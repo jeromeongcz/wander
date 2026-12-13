@@ -19,6 +19,15 @@ export type CompiledImage={inspectionReceipt:string;recipe?:GenerationRecipe;pro
 type InspectorProps={base:string;scope:Record<string,unknown>;assets:Asset[];references:ImageGenRequirement[];busy:boolean;onGenerate:(options:Record<string,unknown>)=>void;initial?:Record<string,unknown>};
 function ReferenceExternalPromptDialog({item,close,media}:{item:ImageGenRequirement;close:()=>void;media:(id:string)=>string}){
  const reload=async(profile:string,appearance:string)=>{
+  if(profile==='actual-comfyui'){
+   const params=new URLSearchParams({profile:'universal'});
+   if(appearance){const [sequenceId,stateId]=appearance.split('|');params.set('sequenceId',sequenceId??'');params.set('stateId',stateId??'');}
+   const [result,context]=await Promise.all([
+    request<ExternalWorkspaceResult&{actualComfyUI:{settings:{label:string;value:string}[];warnings:string[];blockingErrors:string[]}}>(`/asset-list/${item.id}/actual-comfyui-prompt`),
+    request<ExternalWorkspaceResult&{appearanceStates:ExternalAppearanceChoice[]}>('/asset-list/'+item.id+'/external-prompt?'+params),
+   ]);
+   return {...result,attachments:context.attachments,appearanceStates:context.appearanceStates};
+  }
   const params=new URLSearchParams({profile});
   if(appearance){const [sequenceId,stateId]=appearance.split('|');params.set('sequenceId',sequenceId??'');params.set('stateId',stateId??'');}
   const result=await request<ExternalWorkspaceResult&{appearanceStates:ExternalAppearanceChoice[]}>('/asset-list/'+item.id+'/external-prompt?'+params);

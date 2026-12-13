@@ -553,6 +553,29 @@ export function createImageGen({store,media,publish,lock,requirements=null,expor
     return {sceneId,requirementId:r.id,...(reference?{reference}:{}),name:r.name,recipeSampling:true,model,modelOverride:r.model,kind:r.kind,quality,count,transparent:false,seed,seedFixed:manual,width,height,
       ...requirementPrompt(r,model,project),...checkSampling({...s.models[model]??s.models.sdxl,...(policy.config?{steps:policy.preset.steps,cfg:policy.preset.cfg}:{})},models[model]?.label??model)};
   }
+  /** Read-only compilation for the Copy Prompt workspace. The strings come from the same resolved recipe
+   * fields that buildWorkflow receives at dispatch; this does not save an inspection or start a job. */
+  async function actualComfyPrompt(requirementId){
+    if(!requirements)throw err(501,'The asset list is not available.');
+    const requirement=requirements.one(requirementId),project=get('SELECT * FROM projects WHERE id=?',requirement.project_id);
+    if(!project)throw err(404,'Project not found.');
+    const s=settings(),quality=s.quality,spent=seedHistory(project.id);
+    const item=itemFor(requirement,{quality,count:1,project,s,spent});
+    await resolveItems([item]);
+    const dispatched=item.recipe?.dispatched;
+    if(!dispatched)throw err(409,'The native generation prompt could not be resolved.');
+    const settingsSummary=[['Checkpoint',item.checkpoint],['Model',item.label??item.model],['Rendering style',item.renderingStyle],['Quality',item.quality],
+      ['Size',`${item.width} × ${item.height}`],['Seed',item.seed],['Steps',item.steps],['CFG',item.cfg],['Sampler',item.sampler],['Scheduler',item.scheduler],
+      ['Method',item.method],['Denoise',item.denoise],['Routing',item.routing],['Pose guidance',item.effectiveSettings.poseGuidance],
+      ['Inspection',item.effectiveSettings.inspection],['Retry limit',item.effectiveSettings.retries],
+      ['Reference conditioning',item.reference?`${item.reference.libraryId??item.reference.asset} · weight ${item.reference.weight}`:'None']];
+    return {positive:dispatched.positive,negative:dispatched.negative,renderingStyle:item.renderingStyle,aspectRatio:project.format,
+      provenance:'Resolved from the native reference generation request; prompt text is copied unchanged.',actualComfyUI:{settings:settingsSummary.map(([label,value])=>({label,value:String(value)})),model:item.model,checkpoint:item.checkpoint,quality:item.quality,
+      width:item.width,height:item.height,seed:item.seed,steps:item.steps,cfg:item.cfg,sampler:item.sampler,scheduler:item.scheduler,verifiedCheckpoint:item.verifiedCheckpoint,
+      method:item.method,denoise:item.denoise,routing:item.routing,renderingStyle:item.renderingStyle,
+      effectiveSettings:item.effectiveSettings,reference:item.reference?{libraryId:item.reference.libraryId??null,weight:item.reference.weight??null,
+        startAt:item.reference.startAt??null,endAt:item.reference.endAt??null}:null,warnings:item.warnings??[],blockingErrors:item.conflicts??[]}};
+  }
   const seedsUsed=(spent,item)=>Array.from({length:item.count},(_,c)=>spent.get('r:'+item.requirementId)?.has(seedFor(item,c))===true);
   /** One-off corrections made while inspecting. They change neither the saved identity nor its approval. */
   function applyOverrides(items,overrides){
@@ -1500,7 +1523,7 @@ export function createImageGen({store,media,publish,lock,requirements=null,expor
     run("UPDATE imagegen_results SET state='candidate' WHERE id=?",r.id);
     publish();return {id:r.id};
   }
-  return {externalPrompt,jobStyles,pendingTargets,generationRevision,referenceCompatibility,resolveFrameReference,requirements,status,manageModel,deleteCheckpoint,saveSettings,settings,prompt,generate,generateSequences,inspectSequences,segmentFrame,batch,planBatch,recover,use,unuse,discard,restore,removeBackground,editCutout,results,referenceResults,stateResults,jobIds,retryJob,retryableJobs,
+  return {externalPrompt,actualComfyPrompt,jobStyles,pendingTargets,generationRevision,referenceCompatibility,resolveFrameReference,requirements,status,manageModel,deleteCheckpoint,saveSettings,settings,prompt,generate,generateSequences,inspectSequences,segmentFrame,batch,planBatch,recover,use,unuse,discard,restore,removeBackground,editCutout,results,referenceResults,stateResults,jobIds,retryJob,retryableJobs,
     cancel(id){
       const t=active.get(id);
       if(t){t.controller.abort(err(409,'Cancelled.','cancelled'));return true;}
