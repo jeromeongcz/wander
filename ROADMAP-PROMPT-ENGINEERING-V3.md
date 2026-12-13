@@ -1,0 +1,40 @@
+# Unified Prompt Engineering V3 Roadmap
+
+Base: approved `main` at `87739ff` (PR #154). Initiative branch: `feature/unified-prompt-engineering-v3`.
+
+## Governance and scope
+
+V3 upgrades deterministic visual prompt compilation while preserving the four-stage workflow, native ComfyUI, SDXL, Animagine XL 3.1, and HyperFrames. Existing creative plans, identity/state structures, references, timing, conditioning and approval lifecycles remain authoritative. The compiler must not make AI requests, replace approved artwork, or mutate project data. Live generation comparisons require separate authorization. No implementation phase begins until its review gate is approved; no merge to `main` without explicit authorization.
+
+The `Actual ComfyUI Prompt` view must continue to expose the exact positive and negative text in the final native workflow payload. It must not use an independent display-only compiler.
+
+## Phase gates
+
+| Phase | Scope | Gate/status |
+|---|---|---|
+| 0 | Read-only audit, baseline snapshots, compiler inventory, semantic contract, compatibility and file plan | Audit prepared for review; no application code changed. Named project fixtures are incomplete. |
+| 1 | Improve Creative Studio visual source data with optional structured requirements and legacy-compatible reading | Not started; requires Phase 0 approval. |
+| 2 | Shared deterministic semantic visual context and source provenance | Not started. |
+| 3 | Universal appearance-state resolution and native reference integration | Not started. |
+| 4 | Environment occupancy and visual visibility | Not started. |
+| 5 | Composable asset composition policies | Not started. |
+| 6 | Lighting and atmosphere resolution | Not started. |
+| 7 | Style resolution for all registered and future styles | Not started. |
+| 8 | Context-aware compatible negative prompts and manual-negative diagnostics | Not started. |
+| 9 | Scoped deterministic semantic validation | Not started. |
+| 10 | Native SDXL prompt assembler | Not started. |
+| 11 | Native Animagine XL 3.1 prompt assembler | Not started. |
+| 12 | Tokenizer-aware prioritization and omission diagnostics | Not started. |
+| 13 | Controlled image quality comparison plan; execution only after separate authorization | Not started; no live generation authorized. |
+| 14 | Opening-frame and keyframe compilation | Not started. |
+| 15 | Multi-character composition and facial-readability guidance | Not started. |
+| 16 | Regeneration and correction consistency | Not started. |
+| 17 | Actual ComfyUI Prompt and external-profile integration | Existing V2.2 path is present; V3 parity/entry-point audit is documented. No V3 changes started. |
+| 18 | Broad automated regression and production-safety verification | Not started. |
+| 19 | Explicit compiler versioning, rollback, and opt-in rollout | Not started; production default remains unchanged. |
+
+## Phase 0 evidence
+
+See [the source audit](docs/PROMPT-ENGINEERING-V3-AUDIT.md) for the current architecture, prompt entry points, confirmed code findings, exact reference and frame fixture outputs, the 52-test targeted run, missing supplied fixtures, compatibility assessment, proposed semantic context, and candidate implementation files.
+
+Current base includes the V2.2 prompt UI and native payload parity feature. This roadmap does not claim that V3 prompt quality has improved or that artistic output has been accepted.
