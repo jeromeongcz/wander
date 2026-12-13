@@ -1329,7 +1329,7 @@ export function SequenceProduction({project,scenes,assets,jobs,savedImagesKey,pl
             const at=stateSeconds(use,row,false),waiting=waitingKeys.has(row.fingerprint),referenceBlocked=refNeeds.some(r=>r.frames.includes(row.fingerprint)),pending=pendingImages.get(row.fingerprint);
             return <article id={frameId} tabIndex={-1} key={'missing:'+row.fingerprint} className="frame-card v2-missing-frame" aria-label={parent?.title+' · missing keyframe '+(use.frame+1)}>
               <div className="frame-thumb"><div className="v2-missing-picture"><ImageIcon size={26}/><span>{pending??'Missing artwork'}</span></div><span className="frame-n">Frame {use.frame+1}{at!=null&&<> · {at} s</>}</span></div>
-              <div className="frame-info"><strong>{parent?.title??row.role}</strong><small>{row.visualContext?.state??'Planned artwork'}</small></div>
+              <div className="frame-info"><strong>{parent?.title??row.role}</strong></div>
               {galleryFrameActions(row,use,parent?.title??row.role)}
               {(waiting||referenceBlocked||overBudget)&&<small role="status">{waiting?'Approve the opening artwork first.':referenceBlocked?'Resolve required references first.':'Review the image budget.'}</small>}
             </article>;
@@ -1343,17 +1343,13 @@ export function SequenceProduction({project,scenes,assets,jobs,savedImagesKey,pl
             <span className="frame-n">Frame {use.frame+1}{stateSeconds(use,row,false)!=null&&<> · {stateSeconds(use,row,false)} s</>}</span>
           </div>
           <label className="scene-asset-select"><input type="checkbox" checked={selectedCandidates[row.fingerprint]===c.id} disabled={busy||!currentCandidate(c)||row.referenceOutdated} onChange={e=>selectCandidate(row,c,e.target.checked)}/> Select version for batch correction</label>
-          <div className="frame-info"><strong>{name}</strong><small className="muted">{parent?.title}{row.uses.length>1?' · Shared artwork':''}</small>
+          <div className="frame-info"><strong>{name}</strong>
             <div className="frame-tags">
               <span className={'vi-pill '+(isApproved?'approved':c.outdated?'':'locked')}>{isApproved?'Approved':c.outdated?'Earlier reference':c.sourceOutdated||row.referenceOutdated?'Outdated':'Draft'}</span>
               <small>{modelLabel(c.model)}{!isApproved&&!c.outdated?' · '+versionStatus(row,c):''}</small><StyleLine meta={c.meta} selected={sheet.renderingStyle}/>{c.visualReviewBasis&&<small>{reviewLabel(c)}</small>}
             </div>
           </div>
           <div className="scene-asset-actions">
-            {row.visualContext?.state&&(c.outdated||view!=='Visuals')&&<details className="state-toggle">
-              <summary><strong>State {use.frame+1}</strong> · <span className="state-preview">{row.visualContext.state}</span></summary>
-              <p>{row.visualContext.state}</p>
-            </details>}
             {!c.outdated&&view==='Visuals'&&<AiAssessment saved={savedReviews} busy={reviewBusy} generateBusy={queueBusy} context={row.visualContext?.state&&<p className="asset-state"><strong>State {use.frame+1}</strong> · {row.visualContext.state}</p>} pending={frameGenerationLocks.get(row.fingerprint)} item={{key:'frame:'+row.fingerprint,kind:'frame',name:sheet?.shots.find(q=>q.id===use.shotId)?.title??name,resultId:c.id,frame:use.frame,asked:{direction:row.prompt??'',prompt:c.meta?.positive??'',negative:c.meta?.negative??''}}} inspector={(suggestion,done)=>suggestionInspector(use,suggestion,done)}/>}
                         <RecordedGeneration meta={c.meta}/>
             {(!isApproved||row===openingRow&&!openingApproved&&c.id===openingCurrent?.id)&&currentCandidate(c)&&!row.referenceOutdated&&(c.prepared?<button type="button" className="primary" disabled={busy} onClick={()=>approveArtwork(row,c)}>Approve</button>:<button type="button" disabled={queueBusy||pendingImages.has(row.fingerprint)} onClick={()=>void act('Preparing scene asset','/prepare',{fingerprint:row.fingerprint,candidateId:c.id})}>Prepare for approval</button>)}
