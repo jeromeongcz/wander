@@ -680,7 +680,7 @@ export function SequenceProduction({project,scenes,assets,jobs,savedImagesKey,pl
                 hasDialogue:scopedShots.find(q=>q.id===row.uses?.[0]?.shotId)?.sequences.some(s=>(s.kind==='dialogue'||s.kind==='narration')&&s.method==='audio')??false,
                 upload:(file,coverage,keepAudio,onProgress,onXhr)=>uploadFrameVideo(project.id,row.fingerprint,isOpeningRow?'opening':'keyframe',coverage,file,onProgress,keepAudio,onXhr)}}
                 close={uploaded=>{setVideoDialogFor(null);if(uploaded){setVideoRefresh(v=>({...v,[row.fingerprint]:(v[row.fingerprint]??0)+1}));setStatus('Video saved as a candidate. Approve it to record it; approval does not change production.');}}}/>}
-      <button type="button" onClick={()=>openVersionHistory(row,use,name)}>Version history</button>
+      <button type="button" aria-haspopup="dialog" onClick={()=>openVersionHistory(row,use,name)}>Version history{row.candidateCount?` (${row.candidateCount})`:""}</button>
     </>;
   }
   const compareFrames=(a:{use:Use;row:Frame},b:{use:Use;row:Frame})=>
@@ -1360,15 +1360,16 @@ export function SequenceProduction({project,scenes,assets,jobs,savedImagesKey,pl
         </article>;
           })}</div>
         {versions&&<Popup title={versions.title} onClose={()=>setVersions(null)} className="version-popup">
+          {versions.row.visualContext?.state&&<p>{versions.row.visualContext.state}</p>}
           {versions.items.length?<div className="version-history">{versions.items.map((c,i)=>{
             const {row}=versions,inUse=isApprovedVersion(row,c),stale=c.outdated||c.sourceOutdated||row.referenceOutdated||!currentCandidate(c);
             return <div className="version-item" key={c.id}>
               <ArtworkThumbnail className={c.alpha?'checker':''} frame={{key:c.id,src:media(c.prepared?.asset_id??c.id),title:versions.title+' '+(i+1),note:'Saved frame version',alpha:!!c.alpha}}/>
-              <small>{modelLabel(c.model)}{c.meta?.seed!==undefined?' · seed '+c.meta.seed:''}</small>
+              <small>{versionStatus(row,c)} · {modelLabel(c.model)}{c.meta?.seed!==undefined?' · seed '+c.meta.seed:''}</small>
               <StyleLine meta={c.meta} selected={sheet?.renderingStyle}/>
-              {c.meta?.seed!==undefined&&<button type="button" disabled={queueBusy||pendingImages.has(row.fingerprint)} onClick={()=>{const use=versions.use,seed=c.meta!.seed;setVersions(null);generate({...use,seed} as Parameters<typeof generate>[0],1,true);}}>Reuse this seed</button>}
-              {inUse?<small>Currently used in the shot.</small>:stale?<small className="warn-text">Outdated. Kept for comparison.</small>:c.prepared?
-                <button type="button" disabled={busy} onClick={()=>useVersion(row,c)}>Use this version</button>:
+              <RecordedGeneration meta={c.meta} selectedStyle={sheet?.renderingStyle} approval={inUse?'Approved artwork':c.prepared?'Prepared candidate':'Unapproved candidate'}/>
+              {inUse?<button type="button" disabled>Currently used in the shot</button>:stale?<small className="warn-text">Outdated. Kept for comparison.</small>:c.prepared?
+                <button type="button" disabled={busy} onClick={()=>useVersion(row,c)}>Restore this artwork</button>:
                 <button type="button" disabled={queueBusy} onClick={()=>{keepVersion(row,c);void act('Preparing scene asset','/prepare',{fingerprint:row.fingerprint,candidateId:c.id});}}>Prepare for approval</button>}
             </div>;
           })}</div>:<p className="muted">No saved versions yet.</p>}

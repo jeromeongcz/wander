@@ -31,7 +31,7 @@ test('opening and keyframe cards expose their reference-style actions without ge
   let finishHistory;
   const historyHold=new Promise(resolve=>{finishHistory=resolve;});
   await page.route('**/history/**',async route=>{await historyHold;await route.continue();});
-  await openingCard.getByRole('button',{name:'Version history',exact:true}).click();
+  await openingCard.getByRole('button',{name:/^Version history(?: \(\d+\))?$/}).click();
   const historyPopup=page.getByRole('dialog',{name:/version history/});await historyPopup.waitFor();
   await historyPopup.getByLabel('Close',{exact:true}).click();
   finishHistory();
@@ -79,6 +79,12 @@ test('opening and keyframe cards expose their reference-style actions without ge
   const reopenedShelf=panel.locator('.seq-frames');
   assert.equal(await reopenedShelf.count(),0,'approved artwork stays in the same gallery');
   await page.locator('#gallery-frame-'+opening).getByRole('button',{name:/Generate another opening frame/}).waitFor();
+  await openingCard.getByRole('button',{name:'Version history (1)',exact:true}).click();
+  const approvedHistory=page.getByRole('dialog',{name:/version history/});await approvedHistory.waitFor();
+  assert.equal(await approvedHistory.locator('.version-history .version-item').count(),1,'history uses the reference version-card layout');
+  assert.equal(await approvedHistory.getByRole('button',{name:'Currently used in the shot',exact:true}).isDisabled(),true,'current approved version is marked and cannot be restored over itself');
+  await approvedHistory.getByLabel('Close',{exact:true}).click();
+
   await openingActions.getByRole('button',{name:'Upload Video'}).click();
   const video=page.getByRole('dialog',{name:/^Upload Video/});await video.waitFor();
   assert.deepEqual(await video.getByLabel('Coverage').locator('option').allTextContents(),['Entire shot','Opening interval']);
