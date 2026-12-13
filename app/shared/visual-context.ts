@@ -8,7 +8,7 @@ export type VisualSubjectKind='character'|'environment'|'object'|'other';
 export type ResolvedVisualContext={
   contractVersion:1;
   asset:{type:string;id?:string;name:string;purpose:string};
-  state:{sequenceId?:string;occurrenceId?:string;description?:VisualDetail;index?:number;count?:number};
+  state:{sequenceId?:string;occurrenceId?:string;description?:VisualDetail;previousOccurrenceId?:string;previousDescription?:VisualDetail;previousPurpose?:string;at?:number;index?:number;count?:number;sourceIndex?:number;sourceCount?:number};
   subjects:Array<{identityId:string;name:string;kind:VisualSubjectKind;canonical:Record<string,VisualDetail>;activeAppearance:Record<string,VisualDetail>;visibility:VisualDetail<'visible'|'partially-visible'|'concealed'|'unspecified'>;placement?:VisualDetail;relationships:VisualDetail[]}>;
   composition:Record<string,VisualDetail>;
   lighting:Record<string,VisualDetail>;
@@ -53,7 +53,7 @@ export function resolveReferenceVisualContext(input:RefInput):ResolvedVisualCont
     source:{description:input.description??'',fields,fragments:[]}};
 }
 
-type FrameInput={assetType:'opening-frame'|'keyframe';renderingStyle:string;state:string;previousState?:string|null;fragments:Array<{label:string;value:string;required?:boolean}>;identities?:Array<{id:string;name:string;kind:VisualSubjectKind|'background';fields?:Record<string,string>;description?:string}>;subjectStates?:Array<{identityId:string;appearance?:string;clothing?:string;pose?:string;placement?:string;action?:string;expression?:string;facing?:string;depth?:string;target?:string}>;stateAt?:number;sequenceId?:string;occurrenceId?:string;aspectRatio?:string|null;negativeInstructions?:string};
+type FrameInput={assetType:'opening-frame'|'keyframe';renderingStyle:string;state:string;previousState?:string|null;fragments:Array<{label:string;value:string;required?:boolean}>;identities?:Array<{id:string;name:string;kind:VisualSubjectKind|'background';fields?:Record<string,string>;description?:string}>;subjectStates?:Array<{identityId:string;appearance?:string;clothing?:string;pose?:string;placement?:string;action?:string;expression?:string;facing?:string;depth?:string;target?:string;changes?:boolean}>;stateAt?:number;stateIndex?:number;stateCount?:number;sourceStateIndex?:number;sourceStateCount?:number;sequenceId?:string;occurrenceId?:string;previousOccurrenceId?:string;aspectRatio?:string|null;negativeInstructions?:string};
 /** Adapts already-resolved shot/state inputs; it does not select states or infer absent details. */
 export function resolveFrameVisualContext(input:FrameInput):ResolvedVisualContext{
   const scope:VisualSourceScope=input.stateAt===undefined?'shot':'state';
@@ -73,7 +73,7 @@ export function resolveFrameVisualContext(input:FrameInput):ResolvedVisualContex
   for(const field of ['style','negative prompt'])if(field==='style'||input.negativeInstructions)provenance.push({field,source:field==='style'?'project':'manual-prompt',authored:true});
   const pick=(keys:string[])=>Object.fromEntries(Object.entries(fragmentMap).filter(([k])=>keys.includes(k)));
   const requiredText=fragmentMap['Visible text']?[fragmentMap['Visible text']]:[];
-  return {contractVersion:1,asset:{type:input.assetType,purpose:input.assetType,name:input.state},state:{sequenceId:input.sequenceId,occurrenceId:input.occurrenceId,description:detail(input.state,{scope,id:input.occurrenceId,field:'state'},'required')},subjects,
+  return {contractVersion:1,asset:{type:input.assetType,purpose:input.assetType,name:input.state},state:{sequenceId:input.sequenceId,occurrenceId:input.occurrenceId,description:detail(input.state,{scope,id:input.occurrenceId,field:'state'},'required'),...(input.previousState?{previousOccurrenceId:input.previousOccurrenceId,previousDescription:detail(input.previousState,{scope:'state',id:input.previousOccurrenceId,field:'previous state'}),previousPurpose:'Continuity context only; the current authored state takes precedence.'}:{}),...(input.stateAt!==undefined?{at:input.stateAt}:{}),...(input.stateIndex!==undefined?{index:input.stateIndex}:{}),...(input.stateCount!==undefined?{count:input.stateCount}:{}),...(input.sourceStateIndex!==undefined?{sourceIndex:input.sourceStateIndex}:{}),...(input.sourceStateCount!==undefined?{sourceCount:input.sourceStateCount}:{})},subjects,
     composition:pick(['Composition','Shot composition','Shot framing','Framing','Perspective','Camera direction','Subject placement','Foreground','Midground','Background','Visible subjects']),lighting:pick(['Lighting']),atmosphere:pick(['Atmosphere']),
     style:{name:input.renderingStyle,registryVersion:renderingStyleRegistryVersion,direction:pick(['Rendering style'])},constraints:{positive:fragments.filter(f=>f.required).map(f=>fragmentMap[f.label]).filter((x):x is VisualDetail=>Boolean(x)),negative:input.negativeInstructions?[detail(input.negativeInstructions,{scope:'manual-prompt',field:'negative'},'required')]:[],requiredText},
     continuity:fragments.filter(f=>/continuity|preserve/i.test(f.label)).map(f=>fragmentMap[f.label]).filter((x):x is VisualDetail=>Boolean(x)),provenance,ambiguities:[],source:{description:input.state,fields:{},fragments}};

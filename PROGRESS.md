@@ -2384,3 +2384,11 @@ Shot planning no longer throws away a whole AI answer for a fixable slip. A repa
 - Documented missing approved inputs: Sato Ren transformed state, Underground Cellar and Shimenawa Ropes plan/artwork are absent. Existing synthetic tests cannot stand in for approved project source data.
 - No live image generation or ComfyUI request was run. Phase 13 requires separate explicit authorization for generation, and the current checkout has no measured M1 process/MPS memory stop threshold. The older free-RAM observation is not an adequate substitute.
 - [Benchmark and gate record](docs/PROMPT-ENGINEERING-V3-BENCHMARKS.md). Phase 13 artistic acceptance remains blocked; Phase 14–18 expansion must wait for the image comparison review gate.
+
+## Unified Prompt Engineering V3 — Phase 14 opening-frame and keyframe compilation (December 13, 2026)
+
+- Kept the existing full-frame planner and timing resolver authoritative. Fixed state-direction lookup to use the selected scheduled authored occurrence, and carried opening/keyframe role, state ID, exact scheduled time, frame index/count, source-state index/count, prior state/occurrence, authored change/magnitude and preservation through native frame compilation and the shared visual context.
+- Prior-state information is marked continuity-only; it does not override the current state. The compiler uses only approved state/subject directions and adds no inferred motion. Intentional stillness is represented explicitly. Reference selection and image-conditioning weights did not change.
+- Added the native inspector's collapsible Visual state timing and continuity details. No prompt inspection or compiler path dispatches a generation request.
+- Verification: 98 focused frame-production, visual-context, image-generation, external-prompt and Actual ComfyUI parity tests passed; `npm run typecheck`, production build and `git diff --check` passed. Build retains the existing Vite large-chunk advisory. No live image generation or project/approval mutation.
+- Limitations: Phase 13 artwork-quality acceptance remains pending by user direction; the approved transformed-Sato, Underground Cellar and Shimenawa Ropes fixtures remain unavailable. No claim of visual improvement or M1 runtime was made. Details: [Phase 14 frame compiler record](docs/PROMPT-ENGINEERING-V3-FRAMES.md).

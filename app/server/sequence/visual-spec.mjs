@@ -11,8 +11,9 @@ const identityKeys={
 };
 /** Explicit current-state and stable shot fields are not filtered by keywords.
  * Legacy mixed-purpose instructions remain optional, not authoritative. */
-export function resolveFullFrameVisual({shot,sequence,scene,subjects,style,visual,state,stateDirection,draft,legacyBudget=false}){
+export function resolveFullFrameVisual({shot,sequence,scene,subjects,style,visual,state,stateDirection,draft,legacyBudget=false,assetType='keyframe',previousState=null,stateAt=null,stateIndex=null,stateCount=null,sourceStateIndex=null,sourceStateCount=null,stateId=null,previousStateId=null}){
  const fields=shot.fields??{},animated=sequence.method==='frames',fragments=[],overrides=[];
+ const progression=resolveFrameProgression({assetType,state:state||(!sequence.poses?.length?sequence.action:''),previousState,stateAt,stateIndex,stateCount,sourceStateIndex,sourceStateCount,stateId,previousStateId,stateDirection,method:sequence.method});
  const overridesEnabled=!legacyBudget;
  const hasOverride=key=>overridesEnabled&&stateDirection?.[key]!==undefined;
  const override=(key,original)=>{if(!hasOverride(key))return original;overrides.push(key);return stateDirection[key];};
@@ -86,17 +87,30 @@ export function resolveFullFrameVisual({shot,sequence,scene,subjects,style,visua
    if(!text(state)&&animated)conflicts.push({code:'missing-state',severity:'blocking',detail:'Animated visual occurrence has no visible state description.'});
  }
  const reviewWarnings=!legacyBudget&&overrides.length?['Structured overrides have precedence. Review retained identity descriptions, style guidance and other free text for contradictory instructions; semantic compatibility is not automatically verified.']:[];
- const resolvedContext=resolveFrameVisualContext({assetType:'keyframe',renderingStyle:visual.renderingStyle,state:text(state)||(!animated?text(sequence.action):''),sequenceId:sequence.id,occurrenceId:stateDirection?.stateId??shot.id,
+ const resolvedContext=resolveFrameVisualContext({assetType:progression.assetType,renderingStyle:visual.renderingStyle,state:text(state)||(!animated?text(sequence.action):''),previousState:progression.previousState,
+   sequenceId:sequence.id,occurrenceId:progression.stateId??shot.id,previousOccurrenceId:progression.previousStateId,stateAt:progression.at,stateIndex:progression.index,stateCount:progression.count,
+   sourceStateIndex:progression.sourceStateIndex,sourceStateCount:progression.sourceStateCount,
    fragments,identities:subjects.map(({kind,subject})=>({id:(subject.identity??subject).id,name:subject.name,kind,description:subject.description,fields:(subject.identity??subject).fields??{}})),subjectStates:legacyBudget?[]:stateDirection?.subjectStates??[],negativeInstructions:negativeParts.map(text).filter(Boolean).join(', ')});
  resolvedContext.ambiguities=conflicts.map(conflict=>({code:conflict.code,source:conflict.detail,detail:conflict.detail}));
- return {fragments,overrides,negativeParts,visibleText,textConflict,technique,renderingStyle:visual.renderingStyle,framing,focus,primaryConditioningId:stateDirection?.primaryConditioningId??null,reviewWarnings,conflicts,visibleIdentities:subjects.map(({kind,subject})=>({id:(subject.identity??subject).id,name:subject.name,kind})),subjectStates:legacyBudget?[]:stateDirection?.subjectStates??[],resolvedContext,
+ return {fragments,overrides,negativeParts,visibleText,textConflict,technique,renderingStyle:visual.renderingStyle,framing,focus,primaryConditioningId:stateDirection?.primaryConditioningId??null,reviewWarnings,conflicts,visibleIdentities:subjects.map(({kind,subject})=>({id:(subject.identity??subject).id,name:subject.name,kind})),subjectStates:legacyBudget?[]:stateDirection?.subjectStates??[],stateProgression:progression,resolvedContext,
    mixedLegacyInstructionsOmitted:animated&&!!(sequence.action||sequence.positive||fields.Poses||fields.Expressions||fields['Image generation instructions'])};
+}
+/** Preserve authored progression metadata without deriving movement or missing states. */
+export function resolveFrameProgression({assetType='keyframe',state='',previousState=null,stateAt=null,stateIndex=null,stateCount=null,sourceStateIndex=null,sourceStateCount=null,stateId=null,previousStateId=null,stateDirection=null,method='frames'}={}){
+ const subjectStates=stateDirection?.subjectStates??[];
+ return {assetType,stateId:stateId??stateDirection?.stateId??null,previousStateId:previousStateId??null,at:Number.isFinite(stateAt)?stateAt:null,index:Number.isInteger(stateIndex)?stateIndex:null,
+  count:Number.isInteger(stateCount)?stateCount:null,currentState:text(state)||null,previousState:text(previousState)||null,
+  sourceStateIndex:Number.isInteger(sourceStateIndex)?sourceStateIndex:null,sourceStateCount:Number.isInteger(sourceStateCount)?sourceStateCount:null,
+  previousStatePurpose:previousState?'Continuity context only; the current authored state takes precedence.':null,
+  changeMagnitude:stateDirection?.change??'unknown',authoredChange:text(stateDirection?.changes)||null,
+  preserve:text(stateDirection?.preserve)||null,intentionallyStatic:method==='static'||subjectStates.length>0&&subjectStates.every(item=>item.changes===false)};
 }
 /** Keep legacy recipes readable; the current compiler retains every unique authored fragment. */
 export function compileFullFrameVisual(input){
  const {legacyBudget=false,previousBudget=false}=input;
  const compact=!legacyBudget&&!previousBudget;
  const specification=resolveFullFrameVisual(input);
+ const progression=specification.stateProgression;
  const {fragments:original,overrides,negativeParts,visibleText,textConflict,technique,renderingStyle,mixedLegacyInstructionsOmitted}=specification;
  let fragments=original;
  if(compact){
@@ -121,7 +135,7 @@ export function compileFullFrameVisual(input){
  const negative=[...new Set(negativeParts)];
  return {positive:selected.join(', '),negative:negative.join(', '),visualContext:specification.resolvedContext,compiler:{
    version:legacyBudget?6:previousBudget?9:10,overrides,styleRegistryVersion:renderingStyleRegistryVersion,styleGuidance:technique?.positive??renderingStyle,negativeStyleGuidance:technique?.negative??'',
-   wordBudget:null,conditioning:'No hard word budget; actual checkpoint tokenizer and CLIP chunking are unmeasured.',tokenDiagnostics:promptDiagnostics(selected.join(', '),negative.join(', '),{priorityOrder:unique.filter(f=>f.required).map(f=>f.label)}),omissions,
+   wordBudget:null,conditioning:'No hard word budget; actual checkpoint tokenizer and CLIP chunking are unmeasured.',tokenDiagnostics:promptDiagnostics(selected.join(', '),negative.join(', '),{priorityOrder:unique.filter(f=>f.required).map(f=>f.label)}),stateProgression:progression,resolvedVisualContext:specification.resolvedContext,omissions,
    requiredOmissions:omissions.filter(o=>o.required).map(o=>o.field),
    visibleText:visibleText||null,textConflict,textLimitation:visibleText?'Exact text is requested but its legibility is not verified by the image model. Inspect the result; no perspective-tracked overlay is implemented.':null,
    mixedLegacyInstructionsOmitted,reviewWarnings:specification.reviewWarnings,conflicts:specification.conflicts,resolvedSpecification:{fragments,overrides,visibleText:visibleText||null,framing:specification.framing,focus:specification.focus,primaryConditioningId:specification.primaryConditioningId,visibleIdentities:specification.visibleIdentities,subjectStates:specification.subjectStates}

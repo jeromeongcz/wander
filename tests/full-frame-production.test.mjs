@@ -5,6 +5,7 @@ import {sequenceReadiness} from '../app/shared/sequence-readiness.ts';
 import {newSequence,editVisualState,stateDirectionAt,trimSequence,visualStateId} from '../app/shared/sequences.ts';
 import {compileShots} from '../app/server/sequence/assemble.mjs';
 import {planAssets,historicalPoseVariants,historicalStatePositions} from '../app/server/sequence/assets.mjs';
+import {resolveFrameProgression} from '../app/server/sequence/visual-spec.mjs';
 import {sequenceFramesAt} from '../app/shared/sequence-frame.ts';
 import {inspectProduction} from '../app/shared/creative-review.ts';
 import {configDefault,validatePlan} from '../app/server/creative/schema.mjs';
@@ -37,6 +38,29 @@ test('complete animated states require distinct, ordered states and valid timest
   assert.equal(new Set(planned.assets.filter(a=>a.sequenceId===repeated.id).map(a=>a.visualStateId)).size,3);
   const ambiguous={...repeated,stateDirections:[{state:'Closed hatch',change:'structural',preserve:'Same hinges'}]};
   assert.match(sequenceReadiness({seconds:4,sequences:[ambiguous]},'Cinematic')[0].text,/ambiguous repeated/);
+});
+
+test('opening and keyframe prompts carry exact authored progression context without inventing movement',()=>{
+ const draft=forestPlan(),shot=draft.scenes[0].production.shots[0],sequence=shot.sequences.find(s=>s.kind==='background');
+ Object.assign(sequence,{fullFrame:true,alpha:false,method:'frames',frameHint:3,poses:['0s - Traveler stands beside the closed hatch','2s - Traveler grips the iron ring','4s - Traveler holds the hatch open'],
+  visualStateIds:['open','grip','open-hatch'],stateDirections:[{state:'Traveler grips the iron ring',stateId:'grip',change:'structural',changes:'Traveler reaches down and grips the iron ring.',preserve:'Keep Traveler, clothing, room and camera identity.'}]});
+ shot.seconds=5;sequence.end=5;
+ const rows=planAssets(draft,{quality:'Draft',config:{renderingStyle:'Illustrated'}}).assets.filter(asset=>asset.sequenceId===sequence.id).sort((a,b)=>a.frame-b.frame);
+ assert.equal(rows.length,3);
+ const [opening,keyframe]=rows;
+ assert.equal(opening.compiler.stateProgression.assetType,'opening-frame');
+ assert.equal(opening.compiler.stateProgression.at,0);
+ assert.equal(opening.compiler.stateProgression.previousState,null);
+ assert.equal(opening.compiler.resolvedVisualContext.asset.type,'opening-frame');
+ assert.equal(keyframe.compiler.stateProgression.assetType,'keyframe');
+ assert.equal(keyframe.compiler.stateProgression.stateId,'grip');
+ assert.equal(keyframe.compiler.stateProgression.previousState,'Traveler stands beside the closed hatch');
+ assert.equal(keyframe.compiler.stateProgression.authoredChange,'Traveler reaches down and grips the iron ring.');
+ assert.equal(keyframe.compiler.stateProgression.changeMagnitude,'structural');
+ assert.equal(keyframe.compiler.resolvedVisualContext.state.previousDescription.value,'Traveler stands beside the closed hatch');
+ assert.match(keyframe.prompt,/Traveler reaches down and grips the iron ring/);
+ const still=resolveFrameProgression({assetType:'opening-frame',state:'A still composition of the empty cellar',method:'static'});
+ assert.equal(still.intentionallyStatic,true);assert.equal(still.authoredChange,null);assert.equal(still.changeMagnitude,'unknown');
 });
 
 test('endpoint poses block creative review and AI recovery gives them a final hold without changing shot duration',()=>{
