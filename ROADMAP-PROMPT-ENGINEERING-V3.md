@@ -1,6 +1,6 @@
 # Unified Prompt Engineering V3 Roadmap
 
-Base: approved `main` at `87739ff` (PR #154). Initiative branch: `feature/unified-prompt-engineering-v3`.
+Base: approved `main` at `77f2e0b` (PR #156). Initiative branch: `feature/unified-prompt-engineering-v3`.
 
 ## Governance and scope
 
@@ -12,9 +12,9 @@ The `Actual ComfyUI Prompt` view must continue to expose the exact positive and 
 
 | Phase | Scope | Gate/status |
 |---|---|---|
-| 0 | Read-only audit, baseline snapshots, compiler inventory, semantic contract, compatibility and file plan | Audit prepared for review; no application code changed. Named project fixtures are incomplete. |
-| 1 | Improve Creative Studio visual source data with optional structured requirements and legacy-compatible reading | Implemented on `feature/prompt-engineering-v3-phase1`; targeted tests and typecheck pass; PR review pending. Uses existing plan structures, no schema migration or required fields. |
-| 2 | Shared deterministic semantic visual context and source provenance | Not started. |
+| 0 | Read-only audit, baseline snapshots, compiler inventory, semantic contract, compatibility and file plan | Merged in PR #155 (`e34e2ee`); named project fixtures are incomplete. |
+| 1 | Improve Creative Studio visual source data with optional structured requirements and legacy-compatible reading | Merged in PR #156 (`77f2e0b`). Uses existing plan structures, no schema migration or required fields. |
+| 2 | Shared deterministic semantic visual context and source provenance | Implemented on `feature/prompt-engineering-v3-phase2`; focused tests/typecheck pass; PR review pending. See [semantic context contract](docs/PROMPT-ENGINEERING-V3-SEMANTIC-CONTEXT.md). |
 | 3 | Universal appearance-state resolution and native reference integration | Not started. |
 | 4 | Environment occupancy and visual visibility | Not started. |
 | 5 | Composable asset composition policies | Not started. |

@@ -1,4 +1,5 @@
 import {resolveRenderingStyle,renderingStyleRegistryVersion} from '../../shared/rendering-styles.ts';
+import {resolveFrameVisualContext} from '../../shared/visual-context.ts';
 
 const text=v=>typeof v==='string'?v.replace(/\s+/g,' ').trim():'';
 const words=v=>v.split(/\s+/).filter(Boolean).length;
@@ -85,7 +86,10 @@ export function resolveFullFrameVisual({shot,sequence,scene,subjects,style,visua
    if(!text(state)&&animated)conflicts.push({code:'missing-state',severity:'blocking',detail:'Animated visual occurrence has no visible state description.'});
  }
  const reviewWarnings=!legacyBudget&&overrides.length?['Structured overrides have precedence. Review retained identity descriptions, style guidance and other free text for contradictory instructions; semantic compatibility is not automatically verified.']:[];
- return {fragments,overrides,negativeParts,visibleText,textConflict,technique,renderingStyle:visual.renderingStyle,framing,focus,primaryConditioningId:stateDirection?.primaryConditioningId??null,reviewWarnings,conflicts,visibleIdentities:subjects.map(({kind,subject})=>({id:(subject.identity??subject).id,name:subject.name,kind})),subjectStates:legacyBudget?[]:stateDirection?.subjectStates??[],
+ const resolvedContext=resolveFrameVisualContext({assetType:'keyframe',renderingStyle:visual.renderingStyle,state:text(state)||(!animated?text(sequence.action):''),sequenceId:sequence.id,occurrenceId:stateDirection?.stateId??shot.id,
+   fragments,identities:subjects.map(({kind,subject})=>({id:(subject.identity??subject).id,name:subject.name,kind,description:subject.description,fields:(subject.identity??subject).fields??{}})),subjectStates:legacyBudget?[]:stateDirection?.subjectStates??[],negativeInstructions:negativeParts.map(text).filter(Boolean).join(', ')});
+ resolvedContext.ambiguities=conflicts.map(conflict=>({code:conflict.code,source:conflict.detail,detail:conflict.detail}));
+ return {fragments,overrides,negativeParts,visibleText,textConflict,technique,renderingStyle:visual.renderingStyle,framing,focus,primaryConditioningId:stateDirection?.primaryConditioningId??null,reviewWarnings,conflicts,visibleIdentities:subjects.map(({kind,subject})=>({id:(subject.identity??subject).id,name:subject.name,kind})),subjectStates:legacyBudget?[]:stateDirection?.subjectStates??[],resolvedContext,
    mixedLegacyInstructionsOmitted:animated&&!!(sequence.action||sequence.positive||fields.Poses||fields.Expressions||fields['Image generation instructions'])};
 }
 /** Keep V4 fingerprints compatible: the resolver is inspectable independently,
@@ -130,7 +134,7 @@ export function compileFullFrameVisual(input){
    if(size+cost>cap){omissions.push({field:'Negative guidance',required:false,reason:'Complete negative fragment exceeds remaining prompt budget'});continue;}
    negative.push(value);size+=cost;
  }
- return {positive:(pressure?unique.filter(f=>kept.has(keyOf(f))).map(format):selected).join(', '),negative:negative.join(', '),compiler:{
+ return {positive:(pressure?unique.filter(f=>kept.has(keyOf(f))).map(format):selected).join(', '),negative:negative.join(', '),visualContext:specification.resolvedContext,compiler:{
    version:legacyBudget?6:previousBudget?9:10,overrides,styleRegistryVersion:renderingStyleRegistryVersion,styleGuidance:technique?.positive??renderingStyle,negativeStyleGuidance:technique?.negative??'',
    wordBudget:wordCap,conditioning:'Complete visual fragments; actual checkpoint tokenizer usage is unknown.',omissions,
    requiredOmissions:omissions.filter(o=>o.required).map(o=>o.field),

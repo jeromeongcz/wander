@@ -2,6 +2,7 @@ import {requiresVisibleText} from '../reference-prompt.ts';
 import {compileExternalPrompt} from './index.ts';
 import type {ExternalAssetType,ExternalPromptResult,ExternalPromptSection,ExternalPromptWarning} from './types.ts';
 import {appearanceConflictWarnings,resolveExternalAppearance,type ExternalAppearanceState} from './appearance.ts';
+import {resolveReferenceVisualContext} from '../visual-context.ts';
 
 export type ExternalReferenceImageInput={
   assetType:'character-reference'|'face-reference'|'environment-reference'|'object-reference';
@@ -162,12 +163,13 @@ const objectiveFor=(input:ExternalReferenceImageInput)=>{
 export function compileExternalReferenceImage(input:ExternalReferenceImageInput):ExternalPromptResult{
   const baseFields=input.fields??{};
   const resolved=input.appearanceState?resolveExternalAppearance(baseFields,input.description??'',input.appearanceState):{fields:baseFields,description:input.description??'',stateText:undefined};
-  const fields=resolved.fields;
-  const prepared=frameSections(input,fields,resolved.description);
-  const authored=Object.values(fields).join(' ')+' '+resolved.description;
+  const context=resolveReferenceVisualContext({...input,fields:resolved.fields,description:resolved.description});
+  const fields=context.source.fields;
+  const prepared=frameSections(input,fields,context.source.description);
+  const authored=Object.values(fields).join(' ')+' '+context.source.description;
   const visibleText=requiresVisibleText(authored);
   const warnings=input.promptOverride?[]:[
-    ...((input.assetType==='character-reference'||input.assetType==='face-reference')?input.appearanceState?[]:[...identityStateWarnings(fields,resolved.description),...appearanceConflictWarnings(fields,resolved.description)]:[]),
+    ...((input.assetType==='character-reference'||input.assetType==='face-reference')?input.appearanceState?[]:[...identityStateWarnings(fields,context.source.description),...appearanceConflictWarnings(fields,context.source.description)]:[]),
     ...missingDetailWarning(input.assetType,input.description??'',fields),
     ...prepared.warnings,
   ];

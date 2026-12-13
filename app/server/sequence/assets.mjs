@@ -191,6 +191,7 @@ export function planAssets(draft,{quality='Cinematic',budget=Infinity,measuredSe
             const externalFrame=compileExternalFrameImage({assetType:i===0?'opening-frame':'keyframe',renderingStyle:visual.renderingStyle,
               aspectRatio:format,state:visualContext.state,previousState:visualContext.previousState,
               stateAt:timedPose(pose,i,count,s.start,s.end).time,fragments:externalSpec.fragments??[],negativeInstructions:externalFull.negative,
+              resolvedContext:externalFull.visualContext,
               subjectStates:stateDirection?.subjectStates??[],identities:visibleSubjects.map((entry,index)=>({id:(entry.identity??entry).id,name:entry.name,
                 kind:visualContext.identities[index].kind,description:entry.description,fields:(entry.identity??entry).fields??{}})),
               warnings:[...(externalFull.compiler.reviewWarnings??[]),...(externalFull.compiler.conflicts??[]).map(conflict=>({code:conflict.code,level:conflict.severity==='blocking'?'blocking':'review',message:conflict.detail}))]});

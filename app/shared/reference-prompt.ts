@@ -1,5 +1,6 @@
 /** Prompts for identity references. Local and deterministic. Shot artwork has its own compiler. */
 import {resolveRenderingStyle} from './rendering-styles.ts';
+import {resolveReferenceVisualContext} from './visual-context.ts';
 
 export const referenceCompilerVersion='reference-4';
 /** ComfyUI encodes long prompts in chunks, so this keeps prompts focused rather than meeting a hard limit. */
@@ -100,8 +101,10 @@ export type ReferencePromptInput={face?:boolean;kind:string;name:string;descript
  * The external profile is copied for an outside image generator: same identity, style and composition, no word budget.
  */
 export function referencePromptPlan(input:ReferencePromptInput,{profile='native',model='sdxl'}:{profile?:'native'|'external';model?:string}={}):ReferencePrompt&{identity:{appearance:Record<string,string>}}{
-  const fields=input.fields??{};
-  const built=compileReferencePrompt({face:!!input.face,kind:input.kind,name:input.name,description:input.description??'',fields,style:input.style,theme:input.theme??'',
+  // Both native and external reference paths adapt the same approved source facts.
+  const context=resolveReferenceVisualContext({...input,assetType:input.kind});
+  const fields=context.source.fields;
+  const built=compileReferencePrompt({face:!!input.face,kind:input.kind,name:context.asset.name,description:context.source.description,fields,style:context.style.name,theme:input.theme??'',
     tags:model==='animagine',budget:profile==='external'?'unlimited':wordBudget});
   // A hand-written prompt is used as written, apart from a specified ethnicity it does not mention.
   const ethnicity=(fields['Ethnicity and race']??'').split(/[;.\n]/)[0]?.trim()??'';

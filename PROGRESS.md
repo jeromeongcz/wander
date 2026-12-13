@@ -1,3 +1,10 @@
+## Unified Prompt Engineering V3 — Phase 2 semantic visual context
+
+- Added the ephemeral typed contract and reference/frame adapters in `app/shared/visual-context.ts`. Native reference planning and external reference compilation now adapt the same approved source shape; full-frame resolution attaches context to its external copy path and keeps it outside saved compiler receipts/fingerprints.
+- Context records authored details, source provenance, state-specific appearance, visibility, composition, lighting, atmosphere, style-registry version, constraints, continuity, and ambiguity without adding persistence or inferring creative information. Prompt formatters retain the exact source projections; the native 324-case reference snapshot remained byte-identical.
+- Verification: `node --test tests/visual-context.test.mjs tests/reference-prompt-profiles.test.mjs tests/external-prompt-frame.test.mjs tests/external-prompt-image.test.mjs tests/full-frame-production.test.mjs` — 53 passed, 0 failed; `npm run typecheck` and `git diff --check` passed. No generation, AI/provider request, project mutation, or live artistic check.
+- Limitations: generic field maps are still used; legacy reference call sites may lack stable source IDs; this phase does not classify all legacy prose, resolve appearance states, reconcile conflicts, or change composition policy. Details: [Phase 2 semantic context](docs/PROMPT-ENGINEERING-V3-SEMANTIC-CONTEXT.md). Phase 2 review/PR gate pending; Phase 3 has not started.
+
 ## External Prompt Compiler V2 — Phase 11 regression review
 
 - Added `tests/browser-external-prompts.mjs` to check the shared workspace against its API output, generator profile changes, temporary edits and restore, exact copied clipboard text, no ComfyUI submission, and 390 px mobile layout. The browser test found and verified a fix for selected-profile state resetting on rerenders in `app/client/external-prompt-workspace.tsx`.
