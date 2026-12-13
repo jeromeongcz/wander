@@ -33,6 +33,24 @@ test('new shots in sequence mode start with one complete full-frame still while 
   assert.equal(current.sequences?.[0]?.end,4);
   assert.equal(legacy.sequences,undefined);
 });
+test('creative planning separates stable identity, changing state and shot context without inventing missing visual facts',()=>{
+  const project={title:'Visual source contract',kind:'Drama',format:'16:9',premise:'A family returns to an old house.'};
+  const prompt=buildPrompt(project,{...configDefault,renderingStyle:'Illustrated'},null,null,null,null,null);
+  for(const phrase of [
+    'stable canonical physical identity','visible occurrence’s subjectStates override','reusable architecture and layout',
+    'scene/state occupancy','essential components','installed, standalone, visible or concealed','Do not infer absent appearances',
+    'Keep unused fields empty',
+  ])assert.ok(prompt.includes(phrase),`planner guidance includes ${phrase}`);
+
+  const input=plan(),before=structuredClone(input);
+  const normalized=validatePlan(input,{...configDefault,duration:30},'Folklore',false,{production:true,namespace:'phase1-source-data'});
+  assert.equal(normalized.schemaVersion,2);
+  assert.deepEqual(normalized.characters[0].identity.fields,before.characters[0].identity.fields);
+  assert.deepEqual(normalized.environments[0].identity.fields,before.environments[0].identity.fields);
+  assert.deepEqual(normalized.props[0].fields,before.props[0].fields);
+  assert.deepEqual(input,before,'reading a legacy-shaped approved plan does not rewrite it');
+  assert.equal(Object.hasOwn(normalized.environments[0].identity.fields,'Occupancy'),false,'no absent occupancy is inferred');
+});
 async function setup(t,generate,dir){
   const workspace=dir??await mkdtemp(join(tmpdir(),'creative-v2-'));
   const adapter={catalog:async()=>[model],generate};let server=await start({port:0,dir:workspace,creativeAdapters:{Codex:adapter,'Claude Code':adapter}});

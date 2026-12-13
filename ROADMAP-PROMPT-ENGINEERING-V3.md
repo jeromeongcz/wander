@@ -13,7 +13,7 @@ The `Actual ComfyUI Prompt` view must continue to expose the exact positive and 
 | Phase | Scope | Gate/status |
 |---|---|---|
 | 0 | Read-only audit, baseline snapshots, compiler inventory, semantic contract, compatibility and file plan | Audit prepared for review; no application code changed. Named project fixtures are incomplete. |
-| 1 | Improve Creative Studio visual source data with optional structured requirements and legacy-compatible reading | Not started; requires Phase 0 approval. |
+| 1 | Improve Creative Studio visual source data with optional structured requirements and legacy-compatible reading | Implemented on `feature/prompt-engineering-v3-phase1`; targeted tests and typecheck pass; PR review pending. Uses existing plan structures, no schema migration or required fields. |
 | 2 | Shared deterministic semantic visual context and source provenance | Not started. |
 | 3 | Universal appearance-state resolution and native reference integration | Not started. |
 | 4 | Environment occupancy and visual visibility | Not started. |
