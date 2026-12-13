@@ -18,7 +18,7 @@ test('video compiler preserves exact resolved duration, explicit stillness and w
   const input={coverage:'opening',renderingStyle:'Illustrated',aspectRatio:'16:9',durationSeconds:2,startSeconds:0,endSeconds:2,startState:'Standing beside the hatch',endingState:'Standing beside the hatch',subjectMovements:[],environmentMovements:[],cameraDirection:[],continuity:[],dialogueDirection:[],still:true};
   const still=compileExternalVideo(input);
   assert.equal(still.durationSeconds,2);
-  assert.match(still.positive,/Hold the approved composition/);
+  assert.match(still.positive,/Hold this composition/);
   assert.equal(still.warnings.some(w=>w.code==='missing-video-movement'),false);
   const unresolved=compileExternalVideo({...input,still:false,durationSeconds:3});
   assert.equal(unresolved.warnings.find(w=>w.code==='invalid-video-duration')?.level,'blocking');

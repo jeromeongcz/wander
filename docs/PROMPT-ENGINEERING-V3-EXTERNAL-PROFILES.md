@@ -1,6 +1,6 @@
 # Prompt Engineering V3 — Phase 17: Actual ComfyUI and external profiles
 
-**Status: implementation and focused verification complete; PR review pending.** No merge or rollout authorization is implied.
+**Status: implementation and focused verification complete; user authorized merging PR #174, but hosted CI is being reconciled against the base branch before the merge.**
 
 ## Changes
 
@@ -18,8 +18,13 @@
 - Browser regression `WANDERER_BROWSER=/usr/bin/chromium node --test --test-force-exit tests/browser-external-prompts.mjs` passed (1 test, desktop and mobile flows).
 - No live image/video generation, AI request, native compiler modification, project mutation, approval mutation or model use.
 
+### Hosted CI follow-up
+
+- The first hosted run surfaced two stale test expectations for the deliberately changed external style and stillness wording. Updated those assertions and verified the affected style/validation suites locally (**10 passed, 0 failed**).
+- The other six failures reproduced when running the affected test files against the exact PR base `origin/main` at `6278dcb`: the image batch occupancy assertion, two reference-generation prompt snapshots, reference-upload route assertion, rendering-style stored-shot snapshot, and visual-quality benchmark snapshot. These are baseline failures, not introduced by Phase 17. The updated hosted run is pending after the assertion-only correction.
+
 ## Limitations and gate
 
 - There are no approved project fixtures for all named V3 assets/styles in this checkout; coverage is through existing deterministic synthetic fixtures. No artistic-quality improvement is claimed.
-- Typecheck and production build results are recorded in the PR after run. Phase 13 controlled visual comparison remains pending; Phases 18–19 are outside this phase.
-- **Review gate:** implementation is ready for review; do not merge until explicitly authorized.
+- Typecheck and production build passed locally. Phase 13 controlled visual comparison remains pending; Phases 18–19 are outside this phase.
+- **Review gate:** user authorized merging PR #174; merge is pending the updated hosted CI run.
