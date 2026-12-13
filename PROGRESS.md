@@ -2360,3 +2360,12 @@ Shot planning no longer throws away a whole AI answer for a fixable slip. A repa
 - Verified: 22 focused assembler/reference/parity/generation-safety tests passed; all 324 native snapshots passed; typecheck, production build and diff check passed. Mocked generation count remained zero. Build retains its Vite large-chunk advisory.
 - Limitations: this phase covers identity references. Opening/keyframe compilation remains in Phase 14; the fixed 120-word budget and omission behavior remain until Phase 12. No live image generation was run.
 - Review gate: Phase 10 PR pending. Phase 11 has not started.
+
+
+## Unified Prompt Engineering V3 — Phase 11 Animagine XL 3.1 assembler (December 13, 2026)
+
+- Reviewed the Cagliostro Animagine XL 3.1 model card and extracted its documented quality/negative guidance into `app/shared/animagine-prompt.ts`. Existing workflow tags were moved to this shared module without changing their values. Added a tag-oriented native reference assembler with approved subject identity, style, composition and lighting, while avoiding inferred gender/ethnicity. Required lettering and occupancy remain protected. Manual negative text remains exact.
+- Unsupported style/checkpoint pairings produce an advisory and keep the selected style/checkpoint; no silent switch.
+- Verified: 42 focused Animagine, all-style generation recipe, native snapshot, exact Actual ComfyUI parity and reference-generation tests passed; typecheck, build and diff check passed. Mocked tests submitted zero generation jobs.
+- Limitations: full-frame Animagine remains for later integration, and the conservative native word budget remains until Phase 12. No model download, live generation, or artwork comparison. Build retains the Vite large-chunk advisory.
+- Review gate: Phase 11 PR pending. Phase 12 has not started.

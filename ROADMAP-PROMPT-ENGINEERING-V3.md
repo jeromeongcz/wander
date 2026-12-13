@@ -22,8 +22,8 @@ The `Actual ComfyUI Prompt` view must continue to expose the exact positive and 
 | 7 | Style resolution for all registered and future styles | Merged in PR #162 (`36fb9cb`); 33 focused tests cover all 18 styles, typecheck and build passed. Visual quality remains unverified. See [style system](docs/PROMPT-ENGINEERING-V3-STYLE-SYSTEM.md). |
 | 8 | Context-aware compatible negative prompts and manual-negative diagnostics | Merged in PR #163 (`00ad826`); focused negative, snapshot and native parity tests passed with typecheck/build. Manual conflict review is conservative. See [negative prompt record](docs/PROMPT-ENGINEERING-V3-NEGATIVES.md). |
 | 9 | Scoped deterministic semantic validation | Merged in PR #164 (`525d203`); 24 focused reference tests plus typecheck/build passed. Frame/multi-character validation remains. See [validation record](docs/PROMPT-ENGINEERING-V3-VALIDATION.md). |
-| 10 | Native SDXL prompt assembler | Implemented on `feature/prompt-engineering-v3-phase10`; 22 targeted tests and all native snapshots pass; typecheck/build pass. Animagine baseline remains byte-identical. Full-frame assembly remains Phase 14. See [SDXL assembler record](docs/PROMPT-ENGINEERING-V3-SDXL-ASSEMBLER.md). |
-| 11 | Native Animagine XL 3.1 prompt assembler | Not started. |
+| 10 | Native SDXL prompt assembler | Merged in PR #165 (`fb63274`); 22 targeted tests and all native snapshots passed. Animagine baseline remained byte-identical. Full-frame assembly remains Phase 14. See [SDXL assembler record](docs/PROMPT-ENGINEERING-V3-SDXL-ASSEMBLER.md). |
+| 11 | Native Animagine XL 3.1 prompt assembler | Implemented on `feature/prompt-engineering-v3-phase11`; model-card-aligned tag assembly, 42 focused tests, typecheck/build pass; PR pending. Full-frame assembly remains later. See [Animagine assembler record](docs/PROMPT-ENGINEERING-V3-ANIMAGINE-ASSEMBLER.md). |
 | 12 | Tokenizer-aware prioritization and omission diagnostics | Not started. |
 | 13 | Controlled image quality comparison plan; execution only after separate authorization | Not started; no live generation authorized. |
 | 14 | Opening-frame and keyframe compilation | Not started. |

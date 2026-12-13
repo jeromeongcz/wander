@@ -7,6 +7,7 @@ import {resolveLightingDirection} from './lighting-resolution.ts';
 import {resolveReferenceNegative} from './reference-negative.ts';
 import {validateReferenceVisual} from './visual-validation.ts';
 import {assembleSdxlReferencePrompt} from './sdxl-prompt-assembler.ts';
+import {assembleAnimagineReferencePrompt,animagineQualityTags} from './animagine-prompt.ts';
 import type {ExternalAppearanceState} from './external-prompts/appearance.ts';
 
 export const referenceCompilerVersion='reference-4';
@@ -14,7 +15,7 @@ export const referenceCompilerVersion='reference-4';
 const wordBudget=120;
 
 type Part={label:string;value:string};
-export type ReferencePrompt={positive:string;negative:string;omitted:string[];visibleText:boolean;compiler:{version:string;wordBudget:number|null;profile?:'external';appearanceState?:ExternalAppearanceState;replacedAppearanceFields?:string[]}};
+export type ReferencePrompt={positive:string;negative:string;omitted:string[];visibleText:boolean;compiler:{version:string;wordBudget:number|null;profile?:'external';appearanceState?:ExternalAppearanceState;replacedAppearanceFields?:string[];checkpointWarnings?:string[];negativeWarnings?:string[];validationFindings?:import('./visual-validation.ts').VisualFinding[]}};
 
 const fieldOrder:Record<string,string[]>={
   // The face comes before clothing, so a long description does not leave it out.
@@ -62,7 +63,8 @@ export function compileReferencePrompt({kind,name,description='',fields={},style
   const objectComposition=technique?.photographic&&!composition.installed?composition.positive.replace(/plain neutral studio background/i,'product photograph, plain neutral studio background'):composition.positive;
   const effectiveShot=type==='background'?composition.positive:type==='object'?objectComposition:shot;
   const tail=[effectiveShot,...atmosphere].join(', ')+(visibleText?'':', no text');
-  const head=tags?'masterpiece, best quality':'';
+  const head=tags&&budget==='unlimited'?'masterpiece, best quality':'';
+  const budgetHead=tags?animagineQualityTags.join(' '):head;
 
   const detail:Part[]=(face?['Ethnicity and race','Age','Facial characteristics','Hair','Physical appearance']:(tags?animagineFieldOrder[type]:fieldOrder[type])!).map(label=>({label,value:fields[label]??''}));
   // A character description tells the story and can pull scenery into the picture, so authored appearance wins.
@@ -73,7 +75,7 @@ export function compileReferencePrompt({kind,name,description='',fields={},style
   const look=styleWords.join(', ');
   // External prompts are not limited by the native SDXL budget, so no detail is omitted for length.
   const limit=budget==='unlimited'?Infinity:budget;
-  let left=limit-words(tail)-words(head)-words(look);
+  let left=limit-words(tail)-words(budgetHead)-words(look);
   const kept:string[]=[],keptParts:Part[]=[],omitted:string[]=[],seen=new Set<string>();
   // An object's name says what it is ("Blue Bicycle Bell"); a description often says only whose it is.
   const title=type==='object'?tidy(name):'';
@@ -97,19 +99,20 @@ export function compileReferencePrompt({kind,name,description='',fields={},style
   const identityParts=keptParts.filter(part=>primaryLabels.has(part.label)).map(part=>part.value);
   const lightingParts=keptParts.filter(part=>lightingLabels.has(part.label)).map(part=>part.value);
   const remainingParts=keptParts.filter(part=>!primaryLabels.has(part.label)&&!lightingLabels.has(part.label)).map(part=>part.value);
-  const nativeSdxl=tags===false&&budget!=='unlimited';
-  const assembled=nativeSdxl?assembleSdxlReferencePrompt({identity:type==='object'?[...identityParts,...remainingParts]:identityParts,style:styleWords,remainingIdentity:type==='object'?[]:remainingParts,composition:[effectiveShot],lightingAndAtmosphere:[...lightingParts,...closing]}):(()=>{
+  const nativeSdxl=tags===false&&budget!=='unlimited',nativeAnimagine=tags===true&&budget!=='unlimited';
+  const assembled=nativeSdxl?assembleSdxlReferencePrompt({identity:type==='object'?[...identityParts,...remainingParts]:identityParts,style:styleWords,remainingIdentity:type==='object'?[]:remainingParts,composition:[effectiveShot],lightingAndAtmosphere:[...lightingParts,...closing]}):nativeAnimagine?assembleAnimagineReferencePrompt({kind:type==='character'?(face?'face':'character'):type==='background'?'background':'object',name:keptParts.some(p=>p.label==='Identity')&&type==='object'?name:type==='character'?name:'',identity:[...keptParts.filter(p=>p.label!=='Identity').map(p=>p.value)],style:styleWords,composition:[effectiveShot],lighting:[...lightingParts,...closing],visibleText,styleNegative:technique?.negativePhrases,compositionNegative:composition.negative}).positive:(()=>{
     let split=0,count=0;while(split<kept.length&&count<20)count+=words(kept[split++]!);
     return split<kept.length?[...kept.slice(0,split),look,...kept.slice(split),effectiveShot,...closing].join(', '):[...kept,effectiveShot,look,...closing].join(', ');
   })();
   const positive=[head,assembled].filter(Boolean).join(', ');
-  const negative=[
+  const negative=nativeAnimagine?assembleAnimagineReferencePrompt({kind:type==='character'?(face?'face':'character'):type==='background'?'background':'object',name,identity:[],style:[],composition:[],lighting:[],visibleText,styleNegative:technique?.negativePhrases,compositionNegative:composition.negative}).negative.split(', '):[
     technique?.photographic?'anime, manga, cartoon rendering':'',
     technique?.negative??'',face?'multiple people, duplicate person, character sheet, multiple views, full body, hidden face, scenery, deformed eyes':(type==='background'||type==='object'?[...composition.negative,'split screen','multiple views'].join(', '):unwanted[type]),'collage, comic panels, lowres, watermark',visibleText?'':'text',
     style==='Watercolor'||style==='Pixel Art'?'':'blurry',
   ].join(',').split(',').map(s=>s.trim()).filter(s=>s&&!(showsPicture&&s==='face')&&!(visibleText&&/\b(?:text|lettering|words)\b/i.test(s)));
+  const checkpointWarnings=tags&&!['Anime','2D Cartoon'].includes(style)?[`Animagine XL 3.1 is registered for Anime and 2D Cartoon, while this reference uses ${style}; the selected style and checkpoint were preserved.`]:[];
   // The native compiler record keeps its exact shape: it is stored with generated pictures and read by approval checks.
-  return {positive,negative:[...new Set(negative)].join(', '),omitted,visibleText,compiler:budget==='unlimited'?{version:referenceCompilerVersion,wordBudget:null,profile:'external'}:{version:referenceCompilerVersion,wordBudget}};
+  return {positive,negative:[...new Set(negative)].join(', '),omitted,visibleText,compiler:budget==='unlimited'?{version:referenceCompilerVersion,wordBudget:null,profile:'external'}:{version:referenceCompilerVersion,wordBudget,...(checkpointWarnings.length?{checkpointWarnings}:{})}};
 }
 
 export type ReferencePromptInput={face?:boolean;kind:string;name:string;description?:string;fields?:Record<string,string>;style:string;theme?:string;prompt?:string|null;negative?:string|null;appearanceState?:ExternalAppearanceState};

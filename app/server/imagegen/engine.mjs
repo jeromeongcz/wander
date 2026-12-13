@@ -490,7 +490,7 @@ export function createImageGen({store,media,publish,lock,requirements=null,expor
     if(appearanceState&&r.prompt)warnings.push('The saved manual positive prompt is preserved as written and may not reflect the selected appearance state.');
     // The native prompt stays byte-identical when no appearance state is selected.
     const built=referencePromptPlan({face:!!r.face_of,kind:r.kind,name:subject.name,description:r.description,fields,style:visual.renderingStyle,theme:visual.visualTheme,prompt:r.prompt,negative:r.negative,appearanceState},{model,profile:copyProfile});
-    warnings.push(...(built.compiler.validationFindings??[]).map(f=>f.message+' '+f.action));
+    warnings.push(...(built.compiler.checkpointWarnings??[]),...(built.compiler.validationFindings??[]).map(f=>f.message+' '+f.action));
     return {positive:built.positive,negative:built.negative,appearanceStates:appearanceStates.map(({sequenceId,stateId,state,appearance,clothing})=>({sequenceId,stateId,state,appearance,clothing})),compiler:{...built.compiler,identity:{description:r.description??'',appearance:fields},omitted:built.omitted,visibleText:built.visibleText,appearanceWarnings:warnings}};
   }
   /** The text to copy into an outside image generator for one reference. Deterministic: no AI request, no ComfyUI, no word budget. */

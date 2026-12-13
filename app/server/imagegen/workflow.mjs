@@ -1,6 +1,7 @@
 // ComfyUI text-to-image workflow for WanderHub. Built in code (no templates to pick, no nodes to connect) and validated before every submit.
 // Compatible SDXL checkpoints are discovered and validated before dispatch.
 import {checkpointModels} from './registry.mjs';
+import {animagineQualityTags,animagineNegativeTags} from '../../shared/animagine-prompt.ts';
 export const models=checkpointModels;
 export const modelIds=Object.keys(models);
 export const samplers=['dpmpp_2m','euler_ancestral','euler'];
@@ -141,8 +142,8 @@ export function validateWorkflow(flow,{checkpoints,reference=null,pose=null,sour
 
 // ---- prompts (built locally from the plan; no AI request) ----
 const sdxlNegative='lowres, blurry, text, watermark, signature, logo, border, frame, jpeg artifacts, deformed, bad anatomy, extra limbs, cropped, oversaturated';
-const animagineQuality='masterpiece, best quality, very aesthetic, absurdres';
-const animagineNegative='lowres, bad anatomy, bad hands, text, error, missing fingers, extra digit, fewer digits, cropped, worst quality, low quality, jpeg artifacts, signature, watermark, username, blurry';
+const animagineQuality=animagineQualityTags.join(', ');
+const animagineNegative=animagineNegativeTags.join(', ');
 const singleFigureNegative=', multiple views, character sheet, reference sheet, turnaround, multiple characters, split screen, collage';
 const clean=text=>String(text??'').replace(/\s+/g,' ').trim();
 /** Animagine reads short comma-separated tags, so long sentences are split into short fragments. */
