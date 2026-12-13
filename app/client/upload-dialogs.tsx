@@ -1,3 +1,4 @@
+import {mediaTiming} from '../shared/media-validation.ts';
 // Phase 6.1/6.2: shared upload dialogs. Drag-and-drop or browse, a preview of the selected media before confirming, clear
 // validation errors, upload progress, and cancellation. The video dialog additionally resolves coverage, shows required vs.
 // source vs. effective duration, and lets the user trim and retime before the upload is made (so what gets uploaded already
@@ -77,6 +78,7 @@ type VideoTarget={project:string;fingerprint:string;kind:'opening'|'keyframe';co
 export function VideoUploadDialog({target,close}:{target:VideoTarget;close:(uploaded:boolean)=>void}){
   const ref=useRef<HTMLDialogElement>(null);
   useEffect(()=>{const el=ref.current;el?.showModal();return()=>el?.close();},[]);
+  const videoRef=useRef<HTMLVideoElement>(null),customSpeedRef=useRef<HTMLInputElement>(null);
   const [coverage,setCoverage]=useState<'shot'|'opening'|'keyframe'>(target.kind==='keyframe'?'keyframe':'shot');
   const [required,setRequired]=useState<number|null>(null);
   const [requiredError,setRequiredError]=useState('');
@@ -93,42 +95,73 @@ export function VideoUploadDialog({target,close}:{target:VideoTarget;close:(uplo
   const [error,setError]=useState('');
   const xhrRef=useRef<XMLHttpRequest|null>(null);
   useEffect(()=>{
-    let live=true;
+    let live=true;setRequired(null);setRequiredError('');
     void videoPrompt(target.project,target.fingerprint,coverage).then(p=>{if(live)setRequired(p.requiredSeconds);}).catch(e=>{if(live){setRequired(null);setRequiredError((e as Error).message);}});
     return()=>{live=false;};
   },[target.project,target.fingerprint,coverage]);
   useEffect(()=>()=>{if(previewUrl)URL.revokeObjectURL(previewUrl);},[previewUrl]);
   function pick(f:File|undefined){
     if(!f)return;
-    setError('');setFile(f);setSourceSeconds(null);setStart(0);setEnd(0);
+    setError('');setFile(f);setSourceSeconds(null);setStart(0);setEnd(0);setSpeed(1);
     const url=URL.createObjectURL(f);
     setPreviewUrl(prev=>{if(prev)URL.revokeObjectURL(prev);return url;});
   }
-  const effective=sourceSeconds!==null?Math.max(0,(Math.min(end,sourceSeconds)-start))/speed:null;
+  const speedSupported=Number.isFinite(speed)&&speed>=mediaTiming.minSpeed&&speed<=mediaTiming.maxSpeed;
+  const validRange=sourceSeconds!==null&&Number.isFinite(start)&&Number.isFinite(end)&&start>=0&&end>start&&end<=sourceSeconds;
+  const effective=validRange&&speedSupported?(end-start)/speed:null;
   const diff=effective!==null&&required!==null?effective-required:null;
-  const fitStatus=diff===null?null:Math.abs(diff)<1/24?'fits':diff<0?'short':'long';
+  const fitStatus=diff===null?null:Math.abs(diff)<=mediaTiming.toleranceSeconds?'fits':diff<0?'short':'long';
+  function autoFit(){
+    if(!validRange||required===null||required<=0)return;
+    const fitted=(end-start)/required;
+    if(fitted<mediaTiming.minSpeed||fitted>mediaTiming.maxSpeed){setError('Auto Fit needs '+fitted+'× speed. Choose a different trim range; supported speed is 0.5× to 2×.');return;}
+    setError('');setSpeed(fitted);
+  }
+  function trimToFit(side:'beginning'|'ending'){
+    if(required===null||sourceSeconds===null||!speedSupported)return;
+    const span=required*speed;
+    if(side==='beginning'&&end-span>=0&&end<=sourceSeconds){setStart(end-span);setError('');}
+    else if(side==='ending'&&start+span<=sourceSeconds){setEnd(start+span);setError('');}
+    else setError('Not enough source video for this trim at the selected speed. Use Auto Fit or adjust the range.');
+  }
+  // Native preview plays the selected range at the selected rate; it never loops into unselected footage.
+  useEffect(()=>{
+    const video=videoRef.current;if(!video||!validRange||!speedSupported)return;
+    video.pause();video.playbackRate=speed;video.currentTime=start;
+    let frame=0;
+    const clamp=()=>{if(video.currentTime<start)video.currentTime=start;if(video.currentTime>=end){video.pause();if(video.currentTime>end)video.currentTime=end;}};
+    const tick=()=>{clamp();if(!video.paused)frame=requestAnimationFrame(tick);};
+    const play=()=>{if(video.currentTime>=end||video.currentTime<start)video.currentTime=start;cancelAnimationFrame(frame);frame=requestAnimationFrame(tick);};
+    video.addEventListener('play',play);video.addEventListener('seeking',clamp);video.addEventListener('timeupdate',clamp);
+    return()=>{cancelAnimationFrame(frame);video.pause();video.removeEventListener('play',play);video.removeEventListener('seeking',clamp);video.removeEventListener('timeupdate',clamp);};
+  },[previewUrl,start,end,speed,validRange,speedSupported]);
   const trimmed=!(start<=1e-6&&sourceSeconds!==null&&Math.abs(end-sourceSeconds)<1e-6&&speed===1);
-  return createPortal(<dialog ref={ref} aria-labelledby="video-upload-title" onCancel={e=>{e.preventDefault();xhrRef.current?.abort();close(false);}}>
+  return createPortal(<dialog ref={ref} className="video-upload-dialog" aria-labelledby="video-upload-title" onCancel={e=>{e.preventDefault();xhrRef.current?.abort();close(false);}}>
     <div className="dialog-title"><h2 id="video-upload-title">Upload Video</h2><button className="icon" aria-label="Close" onClick={()=>{xhrRef.current?.abort();close(false);}}><X/></button></div>
     <div className="form dialog-form upload-dialog">
-      {target.coverageChoice&&<label>Coverage<select value={coverage} onChange={e=>setCoverage(e.target.value as 'shot'|'opening')} disabled={uploading}>
+      {target.coverageChoice&&<label>Coverage<select value={coverage} onChange={e=>{setRequired(null);setCoverage(e.target.value as 'shot'|'opening');}} disabled={uploading}>
         <option value="shot">Entire shot</option><option value="opening">Opening interval</option></select></label>}
       {!target.coverageChoice&&<small>{target.kind==='keyframe'?'This keyframe’s own interval.':'The entire shot.'}</small>}
       <div className={'upload-dropzone'+(dragOver?' is-drag':'')}
         onDragOver={e=>{e.preventDefault();setDragOver(true);}} onDragLeave={()=>setDragOver(false)}
         onDrop={e=>{e.preventDefault();setDragOver(false);pick(e.dataTransfer.files?.[0]);}}>
-        {previewUrl?<video className="upload-preview" controls muted src={previewUrl} onLoadedMetadata={e=>{const d=e.currentTarget.duration;setSourceSeconds(d);setEnd(d);}}/>:<p>Drag and drop a video here</p>}
+        {previewUrl?<video ref={videoRef} className="upload-preview" controls={validRange&&speedSupported} muted={mute} playsInline src={previewUrl} onLoadedMetadata={e=>{const d=e.currentTarget.duration;setSourceSeconds(d);setEnd(d);}}/>:<p>Drag and drop a video here</p>}
         <label className="upload-browse"><input type="file" aria-label="Browse Files" accept="video/mp4,video/webm" disabled={uploading} onChange={e=>{pick(e.target.files?.[0]);e.target.value='';}}/>Browse Files</label>
       </div>
       <small>Required duration: {required!==null?required.toFixed(2)+' s':requiredError||'—'}</small>
       {sourceSeconds!==null&&<>
         <small>Source duration: {sourceSeconds.toFixed(2)} s</small>
-        <label>Trim start (s)<input type="number" min={0} max={sourceSeconds} step={0.04} value={start} disabled={uploading} onChange={e=>setStart(Math.max(0,Math.min(sourceSeconds,Number(e.target.value))))}/></label>
-        <label>Trim end (s)<input type="number" min={0} max={sourceSeconds} step={0.04} value={end} disabled={uploading} onChange={e=>setEnd(Math.max(0,Math.min(sourceSeconds,Number(e.target.value))))}/></label>
-        <label>Playback speed<select value={speed} onChange={e=>setSpeed(Number(e.target.value))} disabled={uploading}>
-          <option value={0.5}>0.5×</option><option value={1}>1×</option><option value={2}>2×</option></select></label>
+        <label>Trim start (s)<input type="number" min={0} max={sourceSeconds} step="any" value={start} disabled={uploading} onChange={e=>setStart(Math.max(0,Math.min(sourceSeconds,Number(e.target.value))))}/></label>
+        <label>Trim end (s)<input type="number" min={0} max={sourceSeconds} step="any" value={end} disabled={uploading} onChange={e=>setEnd(Math.max(0,Math.min(sourceSeconds,Number(e.target.value))))}/></label>
+        <label>Playback speed<select value={[0.5,1,2].includes(speed)?String(speed):'custom'} onChange={e=>{if(e.target.value==='custom')customSpeedRef.current?.focus();else setSpeed(Number(e.target.value));}} disabled={uploading}>
+          <option value={0.5}>0.5×</option><option value={1}>1×</option><option value={2}>2×</option><option value="custom">Custom</option></select></label>
+        <label>Custom playback speed (×)<input ref={customSpeedRef} type="number" min={mediaTiming.minSpeed} max={mediaTiming.maxSpeed} step="any" value={speed} disabled={uploading} onChange={e=>setSpeed(Number(e.target.value))}/></label>
+        <div className="upload-fit-actions"><button type="button" disabled={uploading||!validRange||required===null} onClick={autoFit}>Auto Fit Duration</button><button type="button" disabled={uploading||required===null||!speedSupported} onClick={()=>trimToFit('beginning')}>Trim Beginning</button><button type="button" disabled={uploading||required===null||!speedSupported} onClick={()=>trimToFit('ending')}>Trim Ending</button></div>
+        <small>Preview range: {start}–{end} s · {speed}× playback speed</small>
+        {!speedSupported&&<small role="status" className="warn-text">Choose a playback speed from 0.5× to 2×.</small>}
+        {speedSupported&&(speed<0.75||speed>1.5)&&<small className="warn-text">Strong retiming may make movement look unnatural. Review the preview before uploading.</small>}
         <label><input type="checkbox" checked={mute} disabled={uploading} onChange={e=>setMute(e.target.checked)}/> Mute source audio</label>
-        {!mute&&target.hasDialogue&&<small className="warn-text">This shot already has dialogue. Keeping the clip’s audio may duplicate or conflict with it; review the mix after upload. Kept audio plays in export only, not in preview.</small>}
+        {!mute&&target.hasDialogue&&<small className="warn-text">This shot already has dialogue. Keeping the clip’s audio may duplicate or conflict with it; review the mix after upload. Kept audio is included in export; the production shot preview remains muted.</small>}
         {effective!==null&&<small>Effective duration: {effective.toFixed(2)} s{diff!==null?` · ${fitStatus==='fits'?'✓ Clip fits the required duration.':fitStatus==='short'?`Clip is ${Math.abs(diff).toFixed(2)} s short.`:`Clip is ${diff.toFixed(2)} s longer than required.`}`:''}</small>}
       </>}
       {error&&<p role="status" className="warn-text">{error}</p>}
@@ -136,11 +169,11 @@ export function VideoUploadDialog({target,close}:{target:VideoTarget;close:(uplo
       <div className="dialog-actions">
         <button type="button" onClick={()=>{xhrRef.current?.abort();close(false);}}>Cancel</button>
         {/* Gate (6.3): if the selected video does not fit, the user must resolve the mismatch (trim/speed) before it can be used. */}
-        <button type="button" className="primary" disabled={!file||uploading||(required!==null&&fitStatus!==null&&fitStatus!=='fits')} onClick={async()=>{
-          if(!file||sourceSeconds===null)return;
+        <button type="button" className="primary" disabled={!file||uploading||!validRange||!speedSupported||required===null||fitStatus!=='fits'} onClick={async()=>{
+          if(!file||sourceSeconds===null||!validRange||!speedSupported||required===null||fitStatus!=='fits')return;
           setUploading(true);setError('');setProgress({done:0,total:file.size});
           try{
-            const saved=await target.upload(file,coverage,!trimmed&&mute,(done,total)=>setProgress({done,total}),xhr=>{xhrRef.current=xhr;});
+            const saved=await target.upload(file,coverage,!trimmed&&!mute,(done,total)=>setProgress({done,total}),xhr=>{xhrRef.current=xhr;});
             if(trimmed)await timedCopy(target.project,saved.id,{startSeconds:start,endSeconds:Math.min(end,sourceSeconds),speed,keepAudio:!mute});
             close(true);
           }catch(e){setError((e as Error).message);setUploading(false);}

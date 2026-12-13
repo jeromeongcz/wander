@@ -1,6 +1,9 @@
 // Shared rules for uploaded production media (Hybrid Media Production V1, Phase 1B).
 // Pure functions only: no file or database access, so the server and later client dialogs use the same limits.
 
+// Existing retiming and coverage-validation limits, shared with the upload editor.
+export const mediaTiming={minSpeed:0.5,maxSpeed:2,toleranceSeconds:1/24} as const;
+
 export type MediaKind = 'image' | 'video';
 
 export const mediaLimits = {

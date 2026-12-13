@@ -2384,7 +2384,7 @@ button .ai-spark{flex:none;margin-right:6px;vertical-align:-2px}
 @media(max-width:520px){.external-prompt-dialog{inset:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);margin:auto;width:calc(100vw - env(safe-area-inset-left) - env(safe-area-inset-right) - 8px);max-width:calc(100vw - env(safe-area-inset-left) - env(safe-area-inset-right) - 8px);height:calc(100vh - env(safe-area-inset-top) - env(safe-area-inset-bottom) - 8px);height:calc(100dvh - env(safe-area-inset-top) - env(safe-area-inset-bottom) - 8px);max-height:calc(100vh - env(safe-area-inset-top) - env(safe-area-inset-bottom) - 8px);max-height:calc(100dvh - env(safe-area-inset-top) - env(safe-area-inset-bottom) - 8px);border-radius:12px}.external-prompt-dialog .dialog-title{padding:10px max(10px,env(safe-area-inset-left))}.external-prompt-dialog .dialog-form{padding:10px max(10px,env(safe-area-inset-right)) 8px}.external-prompt-dialog .dialog-actions{padding:8px max(10px,env(safe-area-inset-right)) max(10px,env(safe-area-inset-bottom)) max(10px,env(safe-area-inset-left))}.external-prompt-dialog .dialog-actions .primary{flex:1 1 auto}}
 
 /* Phase 6.1/6.2: the shared upload dialogs (image and video) — dropzone, preview and progress. */
-.upload-dialog{display:grid;gap:8px;min-width:min(480px,90vw)}
+.upload-dialog{display:grid;gap:8px;min-width:0;max-width:100%}
 .upload-dropzone{display:grid;gap:8px;justify-items:center;padding:16px;border:2px dashed var(--border);border-radius:10px;text-align:center}
 .upload-dropzone.is-drag{border-color:var(--accent,#6c8cff);background:rgba(108,140,255,.06)}
 .upload-dropzone .upload-preview{max-width:100%;max-height:220px;border-radius:8px;object-fit:contain}
@@ -2392,3 +2392,12 @@ button .ai-spark{flex:none;margin-right:6px;vertical-align:-2px}
 .upload-browse:focus-within{outline:2px solid var(--accent);outline-offset:2px}
 .upload-browse input[type=file]{position:absolute;inset:0;box-sizing:border-box;width:100%;height:100%;min-width:0;min-height:0;margin:0;padding:0;opacity:0;cursor:pointer}
 .upload-browse:has(input:disabled){opacity:.5;cursor:default}
+
+.upload-fit-actions{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,130px),1fr));gap:8px;min-width:0}
+.upload-fit-actions button{min-width:0;white-space:normal;min-height:44px}
+
+.video-upload-dialog{box-sizing:border-box;width:min(600px,calc(100vw - 16px));max-width:calc(100vw - 16px);max-height:calc(100dvh - 24px);background:var(--surface)}
+.video-upload-dialog .dialog-title,.video-upload-dialog .dialog-actions{background:var(--surface)}
+.video-upload-dialog .dialog-title{position:sticky;top:-16px;z-index:2}
+.video-upload-dialog .dialog-actions{position:sticky;bottom:-16px;padding-block:8px;z-index:2}
+.video-upload-dialog :is(label,input,select,video){min-width:0;max-width:100%;box-sizing:border-box}
