@@ -1,3 +1,4 @@
+import {nativePromptMaxCharacters} from '../../shared/native-prompt-limits.ts';
 import {motionBudgetFinding} from '../../shared/motion-coverage.ts';
 import {needsGeneration} from '../../shared/reference-eligibility.ts';
 import {assembleCorrection} from '../../shared/prompt-assembly.ts';
@@ -887,10 +888,10 @@ export function createSequenceProduction({store,creative,imagegen,publish,media,
     // A batch redo names each frame and the prompt to remake it with.
     const corrections=body?.corrections;
     if(corrections!==undefined){
-      const text=v=>typeof v==='string'&&v.length<=4000&&!v.includes('\0');
+      const text=v=>typeof v==='string'&&v.length<=nativePromptMaxCharacters&&!v.includes('\0');
       if(inspectOnly||body.replace!==true||!corrections||typeof corrections!=='object'||Array.isArray(corrections))throw err(400,'Choose the pictures to remake.');
       const entries=Object.values(corrections);
-      if(!entries.length||entries.length>120||entries.some(c=>!c||!text(c.positive)||!c.positive.trim()||c.negative!==undefined&&!text(c.negative)))throw err(400,'Give each picture a prompt of up to 4000 characters, for at most 120 pictures.');
+      if(!entries.length||entries.length>120||entries.some(c=>!c||!text(c.positive)||!c.positive.trim()||c.negative!==undefined&&!text(c.negative)))throw err(400,`Give each picture a prompt of up to ${nativePromptMaxCharacters} characters, for at most 120 pictures.`);
       if(['positive','negative','seed','sourceId','maskId','referenceId','poseAssetId','inspectionReceipt','frame'].some(k=>body[k]!==undefined))throw err(400,'A batch redo takes only the per-picture prompts.');
     }
     // A motion correction is an instruction only: the prompt is rebuilt here from the current requirements.

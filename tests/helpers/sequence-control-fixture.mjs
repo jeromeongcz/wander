@@ -4,7 +4,7 @@ import {forestPlan} from '../../benchmarks/sequence-v3/plan.mjs';
 import {encodePng} from '../../app/server/imagegen/matte.mjs';
 import {until,job} from './imagegen-fixtures.mjs';
 
-export async function sequenceControlFixture(f,{prepare=true,reference=false,budget,character=false,audio=false,ambience=false,distinct=false,fullFrame=false,objects=false,shotLengths=null,duration=8,animated=false,productionMode='fast',renderingStyle}={}){
+export async function sequenceControlFixture(f,{prepare=true,reference=false,budget,character=false,audio=false,ambience=false,distinct=false,fullFrame=false,objects=false,shotLengths=null,duration=8,animated=false,productionMode='fast',renderingStyle,artworkDescription}={}){
   const result=await f.post('/projects',{title:'Sequence controls',kind:'Folklore',format:animated?'9:16':'16:9',premise:'A quiet forest.'});
   assert.equal(result.status,201);
   const base='/projects/'+result.body.id,draft=forestPlan({shotLengths});
@@ -14,6 +14,7 @@ export async function sequenceControlFixture(f,{prepare=true,reference=false,bud
   for(const q of draft.scenes[0].production.shots){
     q.fields.Narration='';
     const background=q.sequences.find(s=>s.kind==='background'),camera=q.sequences.find(s=>s.kind==='camera');
+    if(artworkDescription)background.description=artworkDescription;
     if(fullFrame){background.fullFrame=true;background.alpha=false;background.method='static';background.poses=[];background.frameHint=1;}
     if(animated&&q===draft.scenes[0].production.shots[0]){
       Object.assign(background,{name:'Complete shot',method:'frames',poses:['0s - Traveler faces the trail','2.4s - Traveler crosses the trail','5s - Traveler reaches the clearing'],frameHint:3});

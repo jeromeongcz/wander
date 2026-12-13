@@ -1,3 +1,4 @@
+import {nativePromptMaxCharacters} from './native-prompt-limits.ts';
 import {excludedByNegative,negativeConflict} from './style-conflicts.ts';
 /** The project's rendering style is not part of the editable instructions: whatever a prompt was edited, corrected or
  * copied from, it is dispatched with the selected style and without another style's wording. Local text only. */
@@ -25,7 +26,7 @@ function staleStyles(pieces:Piece[],selected:string){
   });
 }
 
-export function protectStyle(positive:string,negative:string,styleName:string,{edited=false,limit=4000,people=true}={}){
+export function protectStyle(positive:string,negative:string,styleName:string,{edited=false,limit=nativePromptMaxCharacters,people=true}={}){
   const style=resolveRenderingStyle(styleName,{people});
   if(!style)return {positive,negative,notes:[] as string[],conflicts:[] as string[]};
   const notes:string[]=[];

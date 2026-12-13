@@ -1,3 +1,4 @@
+import {nativePromptMaxCharacters} from '../../shared/native-prompt-limits.ts';
 import { createHash, randomUUID } from 'node:crypto';
 import { ImageGenError } from './comfyui.mjs';
 import { modelIds } from './workflow.mjs';
@@ -209,8 +210,8 @@ export function createRequirements({store,publish,artwork}){
       set('identity_source',body.identitySource);
     }
     if(body.required!==undefined)set('required',body.required?1:0);
-    if(body.prompt!==undefined)set('prompt',body.prompt===null||body.prompt===''?null:text(body.prompt,4000,'Prompt'));
-    if(body.negative!==undefined)set('negative',body.negative===null||body.negative===''?null:text(body.negative,4000,'Negative prompt'));
+    if(body.prompt!==undefined)set('prompt',body.prompt===null||body.prompt===''?null:text(body.prompt,nativePromptMaxCharacters,'Prompt'));
+    if(body.negative!==undefined)set('negative',body.negative===null||body.negative===''?null:text(body.negative,nativePromptMaxCharacters,'Negative prompt'));
     if(body.scenes!==undefined)set('scenes',JSON.stringify(cleanScenes(row.project_id,body.scenes)));
     if(!sets.length)return row;
     set('updated',Date.now());
