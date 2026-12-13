@@ -63,7 +63,7 @@ test('Copy Prompt opens one opaque shared workspace, reformats, restores and cop
   assert.equal(await page.getByText('Inspect Opening Video Prompt',{exact:true}).count(),0,'opening video inspect action is absent');
   assert.equal(await page.getByText('Inspect Keyframe Video Prompt',{exact:true}).count(),0,'keyframe video inspect action is absent');
   assert.equal(await page.getByText('Inspect & edit prompt',{exact:true}).count(),0,'reference card has no duplicate inspect button');
-  assert.ok(await page.getByText('Inspect final generation request',{exact:true}).count()>0,'native generation inspection remains available');
+  assert.equal(await page.locator('.scene-assets-grid').getByText('Prompt inspector and targeted correction',{exact:true}).count(),0,'technical inspection is absent from artwork cards');
   const surfaces=await page.evaluate(()=>{
     const dialog=document.querySelector('.external-prompt-dialog'),nodes=[dialog,dialog?.querySelector('.dialog-title'),dialog?.querySelector('.dialog-form'),dialog?.querySelector('textarea[aria-label="Complete prompt instructions"]'),dialog?.querySelector('.dialog-actions')];
     return nodes.map(node=>{if(!node)return null;const style=getComputedStyle(node);return {background:style.backgroundColor,opacity:style.opacity,transparent:style.backgroundColor==='rgba(0, 0, 0, 0)'}});

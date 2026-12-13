@@ -25,6 +25,21 @@ test('opening and keyframe cards expose their reference-style actions without ge
   assert.equal(await panel.getByText('Positive prompt',{exact:true}).filter({visible:true}).count(),0,'raw positive prompts are absent from cards');
   assert.equal(await panel.getByText('Negative prompt',{exact:true}).filter({visible:true}).count(),0,'raw negative prompts are absent from cards');
   await openingActions.getByRole('button',{name:'Upload Image'}).waitFor();
+  assert.equal(await openingCard.getByText('Active production source',{exact:true}).count(),0);
+  assert.equal(await openingCard.getByText('Model for this frame',{exact:true}).count(),0);
+  assert.equal(await openingCard.getByText('Prompt inspector and targeted correction',{exact:true}).count(),0);
+  let finishHistory;
+  const historyHold=new Promise(resolve=>{finishHistory=resolve;});
+  await page.route('**/history/**',async route=>{await historyHold;await route.continue();});
+  await openingCard.getByRole('button',{name:'Version history',exact:true}).click();
+  const historyPopup=page.getByRole('dialog',{name:/version history/});await historyPopup.waitFor();
+  await historyPopup.getByLabel('Close',{exact:true}).click();
+  finishHistory();
+  await page.waitForResponse(response=>response.url().includes('/history/'));
+  await page.waitForTimeout(150);
+  assert.equal(await page.getByRole('dialog').count(),0,'late history response does not reopen the closed popup');
+  await page.unroute('**/history/**');
+
   await openingActions.getByRole('button',{name:'Upload Video'}).waitFor();
   await openingCard.screenshot({path:'/tmp/wanderhub-frame-card-actions.png'});
   const openingMenu=openingActions.locator('.frame-copy-menu');
@@ -46,6 +61,11 @@ test('opening and keyframe cards expose their reference-style actions without ge
   const uploadedRow=(await f.get(setup.scope)).body.assets.find(row=>row.fingerprint===opening);
   const candidate=uploadedRow.candidates.at(-1);
   assert.ok(candidate,'external artwork upload creates a candidate before any local image generation');
+  await openingCard.getByRole('button',{name:'Review draft (1)',exact:true}).click();
+  const drafts=page.getByRole('dialog',{name:/Review drafts/});await drafts.waitFor();
+  await drafts.getByRole('button',{name:'Prepare for approval',exact:true}).waitFor();
+  await drafts.getByLabel('Close',{exact:true}).click();
+
   const prepare=await f.post(setup.scope+'/prepare',{fingerprint:opening,candidateId:candidate.id});
   assert.equal(prepare.status,202,JSON.stringify(prepare.body));
   await until(async()=>(await job(f,prepare.body.id))?.state==='completed','prepare uploaded opening artwork',30000);

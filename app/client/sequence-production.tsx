@@ -549,7 +549,7 @@ export function SequenceProduction({project,scenes,assets,jobs,savedImagesKey,pl
       for(const candidate of have.slice(0,12))query.append('skip',candidate.id);
       const page=await request<{items:Candidate[];next:number|null}>(base+'/history/'+row.fingerprint+'?'+query);
       const known=new Set(have.map(c=>c.id));
-      setVersions({row,use,title,items:[...have,...page.items.filter(c=>!known.has(c.id))],next:page.next});
+      setVersions(current=>current?.row.fingerprint===row.fingerprint&&current.title===title?{...current,items:[...have,...page.items.filter(c=>!known.has(c.id))],next:page.next}:current);
     }catch(e){setError((e as Error).message);}
   }
   function openVersionHistory(row:Frame,use:Use,name:string){
@@ -655,7 +655,10 @@ export function SequenceProduction({project,scenes,assets,jobs,savedImagesKey,pl
     const isOpeningRow=!!sheet?.openingFrameApproval?.openings?.some(item=>item.fingerprint===row.fingerprint);
     const isKeyframeRow=!isOpeningRow&&!!row.fullFrame;
     const shown=row.candidates.length>0;
+    const drafts=frameVersions(row,history[row.fingerprint]?.items).filter(c=>currentCandidate(c)&&!isApprovedVersion(row,c)&&!row.referenceOutdated);
     return <>
+              {!shown&&<div className="popup-toggle">AI review <span className="pill neutral">No picture yet</span></div>}
+              {!!drafts.length&&<button type="button" className="primary" onClick={()=>setVersions({row,use,title:name+' · Review drafts ('+drafts.length+')',items:drafts,next:null})}>Review {drafts.length===1?'draft':'drafts'} ({drafts.length})</button>}
               {(isOpeningRow||isKeyframeRow)&&<FrameCardActions
                 primary={<button type="button" className={!shown?'primary':undefined} disabled={queueBusy||waitingKeys.has(row.fingerprint)||pendingImages.has(row.fingerprint)||refNeeds.some(r=>r.frames.includes(row.fingerprint))||overBudget} onClick={()=>generate({...use,frame:use.frame},1,!!row.candidates.length)}><Wand2 size={15}/> {pendingImages.get(row.fingerprint)??(row.candidates.length?'Generate another '+(isOpeningRow?'opening frame':'keyframe'):'Generate '+(isOpeningRow?'opening frame':'keyframe'))}</button>}
                 uploadImage={<button type="button" disabled={busy||!!upload} onClick={()=>setImageDialogFor(row.fingerprint)}>Upload Image</button>}
@@ -678,9 +681,6 @@ export function SequenceProduction({project,scenes,assets,jobs,savedImagesKey,pl
                 upload:(file,coverage,keepAudio,onProgress,onXhr)=>uploadFrameVideo(project.id,row.fingerprint,isOpeningRow?'opening':'keyframe',coverage,file,onProgress,keepAudio,onXhr)}}
                 close={uploaded=>{setVideoDialogFor(null);if(uploaded){setVideoRefresh(v=>({...v,[row.fingerprint]:(v[row.fingerprint]??0)+1}));setStatus('Video saved as a candidate. Approve it to record it; approval does not change production.');}}}/>}
       <button type="button" onClick={()=>openVersionHistory(row,use,name)}>Version history</button>
-      {(isOpeningRow||isKeyframeRow)&&<OpeningVideos project={project.id} fingerprint={row.fingerprint} kind={isOpeningRow?'opening':'keyframe'} shotId={use.shotId} animated={sheet?.assets.some(a=>a.fullFrame&&a.fingerprint!==row.fingerprint&&a.uses[0]?.shotId===use.shotId)??false} hasDialogue={scopedShots.find(q=>q.id===use.shotId)?.sequences.some(s=>(s.kind==='dialogue'||s.kind==='narration')&&s.method==='audio')??false} refreshSignal={videoRefresh[row.fingerprint]??0} busy={busy||!!upload} onChanged={()=>{void reload();refresh();}}/>}
-      <label className="frame-pick">Model for this frame<select aria-label={`Model for ${name} frame ${use.frame+1}`} value={frameModels[row.fingerprint]??''} onChange={e=>setFrameModel(row.fingerprint,e.target.value)}><option value="">Same as above</option><option value="sdxl">Stable Diffusion XL</option><option value="animagine">Animagine XL</option></select></label>
-      <ImagePromptInspector base={base} scope={{...use,...(model?{model}:{})}} assets={assets.filter(a=>!!a.scene_id&&sceneIds.has(a.scene_id)&&['image/png','image/jpeg','image/webp'].includes(a.mime))} references={sheet?.references??[]} busy={queueBusy} onGenerate={options=>generate({...use,...options},1,!!row.candidates.length)}/>
     </>;
   }
   const compareFrames=(a:{use:Use;row:Frame},b:{use:Use;row:Frame})=>
