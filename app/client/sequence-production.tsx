@@ -408,7 +408,11 @@ function SequencePlayer({data,format,seek,onPosition,states}:{data:Preview;forma
       {failure&&<div className="inline"><p role="alert" className="error">{failure}</p><button type="button" onClick={()=>setRetry(x=>x+1)}>Retry</button></div>}
       <div className="shot-viewer-controls">
         {states&&<div className="shot-mode-switch" role="group" aria-label="Preview mode">{(['Playback','Compare','Difference overlay'] as const).map((option,index)=><button key={option} type="button" disabled={option!=='Playback'&&states.length<2} aria-pressed={mode===option} aria-label={option} title={option} onClick={()=>{pause();setMode(option);}}>{['Play','Compare','Difference'][index]}</button>)}</div>}
-        {states?<div className="shot-timeline"><input type="range" aria-label="Preview timeline" min={0} max={data.seconds} step={.01} value={at} onChange={e=>go(+e.target.value)}/>{states.map(state=><button key={state.key} type="button" style={{left:`${100*state.seek/data.seconds}%`}} title={state.at+' seconds'} aria-label={state.title+' at '+state.at+' seconds'} onClick={()=>{pause();go(state.seek);}}>{state.at}s</button>)}</div>:<label className="sequence-preview-seek">Position<input type="range" aria-label="Preview position" min={0} max={data.seconds} step={.01} value={at} onChange={e=>go(+e.target.value)}/></label>}
+        {states?<div className="shot-timeline">
+          <div className="shot-timeline-markers" role="group" aria-label="Keyframe positions">{states.map((state,index)=><button key={state.key} type="button" style={{left:`${100*Math.max(0,Math.min(1,state.seek/data.seconds))}%`}} title={state.title+' · '+state.at+' s'} aria-label={state.title+' at '+state.at+' seconds'} aria-current={index===activeState?'step':undefined} onClick={()=>{pause();go(state.seek);}}><span aria-hidden="true"/></button>)}</div>
+          <input type="range" aria-label="Preview timeline" min={0} max={data.seconds} step={.01} value={at} onChange={e=>go(+e.target.value)}/>
+          <div className="shot-timeline-scale" aria-hidden="true"><span>0 s</span><span>{data.seconds} s</span></div>
+        </div>:<label className="sequence-preview-seek">Position<input type="range" aria-label="Preview position" min={0} max={data.seconds} step={.01} value={at} onChange={e=>go(+e.target.value)}/></label>}
         <div className="shot-player-buttons">
           {states&&<button type="button" aria-label="Previous keyframe" title="Previous keyframe" onClick={()=>step(-1)}><SkipBack size={16}/></button>}
           <button type="button" aria-label={isPlaying?'Pause':'Play'} title={isPlaying?'Pause':'Play'} disabled={mode!=='Playback'||!!failure||buffering&&!isPlaying} onClick={()=>{if(!playing.current&&time.current>=data.seconds)go(0);playing.current=!playing.current;setPlaying(playing.current);}}>{isPlaying?<Pause size={16}/>:<Play size={16}/>}</button>
@@ -416,7 +420,7 @@ function SequencePlayer({data,format,seek,onPosition,states}:{data:Preview;forma
           {states&&<button type="button" aria-label="Loop" title="Loop" aria-pressed={settings.current.loop} onClick={event=>{settings.current.loop=!settings.current.loop;event.currentTarget.setAttribute('aria-pressed',String(settings.current.loop));}}><Repeat size={16}/></button>}
           {states&&<select aria-label="Playback speed" title="Playback speed" defaultValue={1} onChange={e=>{settings.current.speed=+e.target.value;}}>{[.5,.75,1,1.25,1.5,2].map(speed=><option key={speed} value={speed}>{speed}×</option>)}</select>}
           {states&&<button type="button" aria-label="Fullscreen" title="Fullscreen" onClick={()=>{const change=document.fullscreenElement?document.exitFullscreen():region.current?.requestFullscreen?.();if(!change)setFullscreenError('Fullscreen is unavailable.');else void change.then(()=>setFullscreenError(''),()=>setFullscreenError('Fullscreen is unavailable.'));}}><Maximize size={16}/></button>}
-          <small>{at.toFixed(2)} / {data.seconds.toFixed(2)}s</small>
+          <small className="shot-playback-time" aria-label="Playback time">{at.toFixed(2)} / {data.seconds.toFixed(2)}s</small>
         </div>
       </div>
     </div>
@@ -527,6 +531,8 @@ export function SequenceProduction({project,scenes,assets,jobs,savedImagesKey,pl
     const promptTypes=[{id:'image',label:'Opening / keyframe image'},...(opening?[{id:'opening',label:'Video — Opening Interval'},{id:'shot',label:'Video — Entire Shot'}]:[{id:'keyframe',label:'Video — Keyframe Interval'}])];
     setPromptDialog({contentKey:fingerprint+':'+kind+':'+(coverage??'image'),promptTypes,promptType:kind==='image'?'image':coverage,onPromptTypeChange:type=>{void viewPrompt(name,fingerprint,type==='image'?'image':'video',type==='image'?undefined:type as 'shot'|'opening'|'keyframe',scope,nativeModel);},label:'External prompt · '+name,kind,profile,positive:'',negative:'',loadOnOpen:true,reloadProfile:async selected=>load(selected)});
   }
+  const [shotPlayback,setShotPlayback]=useState<{key:string;loading:boolean;snapshot?:Sheet;data?:Preview;error?:string}>({key:'',loading:false});
+  const [shotPlaybackRetry,setShotPlaybackRetry]=useState(0);
   const [preview,setPreview]=useState<Preview|null>(null),[upload,setUpload]=useState<{done:number;total:number}|null>(null);
   // Phase 6.1/6.2: the shared upload dialogs, open for at most one picture's image or video at a time.
   const [imageDialogFor,setImageDialogFor]=useState<string|null>(null);
@@ -550,8 +556,8 @@ export function SequenceProduction({project,scenes,assets,jobs,savedImagesKey,pl
     ?Math.max(0,Math.min(100,Math.round(artworkDone/artworkTotal*100))):undefined;
   // The global StepBar mirrors every actual local operation, not just artwork preparation.
   const activeValue=active&&typeof active.done==='number'&&typeof active.total==='number'&&active.total>0?Math.min(100,Math.max(0,Math.round(100*active.done/active.total))):undefined;
-  const operationLabel=artworkLabel||work||waveformWork||(localCheck.loading?'Checking local capabilities':active?.stage??'');
-  const operationValue=artworkLabel?artworkValue:work||waveformWork||localCheck.loading?undefined:activeValue;
+  const operationLabel=artworkLabel||work||waveformWork||(shotPlayback.loading?'Loading shot preview':'')||(localCheck.loading?'Checking local capabilities':active?.stage??'');
+  const operationValue=artworkLabel?artworkValue:work||waveformWork||shotPlayback.loading||localCheck.loading?undefined:activeValue;
   useEffect(()=>{onWorkChange?.(operationLabel?{label:operationLabel,value:operationValue}:null);},[operationLabel,operationValue,onWorkChange]);
   useEffect(()=>()=>onWorkChange?.(null),[onWorkChange]);
   const jobsKey=[...relevant.slice(0,4),...relevant.slice(4).filter(j=>j.state==='running'||j.state==='queued')].map(j=>[j.id,j.state]).join('|');
@@ -736,10 +742,28 @@ export function SequenceProduction({project,scenes,assets,jobs,savedImagesKey,pl
   const shotPending=shotStates.some(({row})=>isGenerating(row));
   const openingApproved=!!openingRow?.lifecycle.approved&&(sheet?.openingFrameApproval?.openings?.find(item=>item.fingerprint===openingRow.fingerprint)?.approved??true);
   const shotDecision=sheet?.approvals.shots.find(row=>row.id===selectedShot?.id);
-  const nativeShot=selectedShot&&shotDecision?.fingerprint&&preview?.reviewVersions?.[selectedShot.id]===shotDecision.fingerprint&&
+  // The artwork workspace uses the same resolved source/timing as export without requiring a separate motion-review click.
+  const playbackShotId=selectedShot?.id,playbackFingerprint=shotDecision?.fingerprint;
+  // Approval readiness can be blocked by missing image reviews even when a full-shot clip can play.
+  const playbackSnapshot=playbackShotId&&!playbackFingerprint?sheet:undefined;
+  const playbackKey=playbackShotId?base+':'+playbackShotId+':'+(playbackFingerprint??'unreviewed')+':'+fps:'';
+  useEffect(()=>{
+    if(!playbackKey){setShotPlayback({key:'',loading:false});return;}
+    let live=true;
+    setShotPlayback({key:playbackKey,snapshot:playbackSnapshot??undefined,loading:true});
+    void request<Preview>(base+'/preview',{shotId:playbackShotId,fps}).then(data=>{
+      if(!live)return;
+      if(playbackFingerprint&&data.reviewVersions?.[playbackShotId!]!==playbackFingerprint)throw new Error('The shot changed while loading. Refresh the preview.');
+      setShotPlayback({key:playbackKey,snapshot:playbackSnapshot??undefined,loading:false,data});
+    }).catch(error=>{if(live)setShotPlayback({key:playbackKey,snapshot:playbackSnapshot??undefined,loading:false,error:(error as Error).message});});
+    return()=>{live=false;};
+  },[base,playbackKey,playbackShotId,playbackFingerprint,fps,shotPlaybackRetry,playbackSnapshot]);
+  const currentPlayback=shotPlayback.key===playbackKey&&(!playbackSnapshot||shotPlayback.snapshot===playbackSnapshot)?shotPlayback:undefined;
+  const manualShot=selectedShot&&shotDecision?.fingerprint&&preview?.reviewVersions?.[selectedShot.id]===shotDecision.fingerprint&&
     preview.shots.length===1&&preview.shots[0]?.id===selectedShot.id&&!preview.titles?preview:null;
+  const nativeShot=manualShot??currentPlayback?.data??null;
   const nativeVisual=nativeShot?.shots[0];
-  const nativeMotionLabel=nativeVisual?.layers.some(layer=>layer.actionSchedule||layer.frames.length>1)?'Native keyframe playback'
+  const nativeMotionLabel=nativeVisual?.sourceVideo?'Uploaded video playback':nativeVisual?.sourceIntervals?.length?'Hybrid video / native playback':nativeVisual?.layers.some(layer=>layer.actionSchedule||layer.frames.length>1)?'Native keyframe playback'
     :nativeVisual?.layers.some(layer=>layer.travel||layer.autoMouthFrames)||nativeVisual?.effects.length?'Native motion playback'
     :nativeVisual&&(nativeVisual.camera.pan||nativeVisual.camera.tilt||nativeVisual.camera.zoom||nativeVisual.camera.shake||nativeVisual.layers.some(layer=>layer.scroll))
     ?'Native camera-only playback':'Native still playback';
@@ -1209,8 +1233,11 @@ export function SequenceProduction({project,scenes,assets,jobs,savedImagesKey,pl
           {scopedShots.some(q=>sheet.recoveredShots?.includes(q.id))&&<small>Older shot directions didn’t include image layers. WanderHub derived still artwork from the approved plan. The original plan is unchanged.</small>}
         {shotAction&&openingRow&&selectedShot?<div className="shot-artwork-body" key={selectedShot.id}>
           <div className="shot-preview-column">
+            {currentPlayback?.loading&&<Progress label="Loading shot preview"/>}
+            {currentPlayback?.error&&<div role="alert"><p className="error">{currentPlayback.error}</p><button type="button" onClick={()=>setShotPlaybackRetry(n=>n+1)}>Retry shot preview</button></div>}
             <SequencePlayer data={nativeShot??stillPreview} format={project.format} states={shotVisuals} seek={shotSeek?.shotId===selectedShot.id?shotSeek:undefined}/>
             <p className="muted">{nativeShot?nativeMotionLabel+' · Uses the same frame timing and rendering as export. Keyframe changes can be held poses or blends.':`Still-frame preview · ${shotVisuals.filter(state=>state.src).length}/${shotVisuals.length} states available. Draft artwork may appear; missing states are shown at their planned positions.`}</p>
+            {!nativeVisual?.sourceVideo&&!nativeVisual?.sourceIntervals?.length&&<small className="muted">To use an approved video here, activate it in Video versions.</small>}
           </div>
           <div className="shot-keyframes">
             <h4>Keyframes</h4>
