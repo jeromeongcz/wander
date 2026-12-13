@@ -2462,3 +2462,10 @@ Shot planning no longer throws away a whole AI answer for a fixable slip. A repa
 
 - Removed the descriptive visual-state subtext beneath missing artwork titles, the secondary shot-title line on saved cards, and the inline state disclosure from Artwork & Keyframes gallery cards. Titles, frame timestamps, lifecycle status and card actions remain visible. Creative source data is unchanged; state descriptions remain available in review/history and prompt workflows.
 - Modified only `app/client/sequence-production.tsx` and this record. Source diff inspected; typecheck and git diff --check passed. No generation, project data edit, full regression/browser run or merge.
+
+### Artwork upload media-picker interaction (December 13, 2026)
+
+- Replaced the shared Browse Files input’s 1-pixel activation target with a native file input covering the full, minimum-44px control. Added an accessible input name, keyboard focus outline and disabled styling. This lets touch/click reach the file input directly instead of depending on a label forwarding activation to a tiny hidden input.
+- Moved opening/keyframe image/video dialog mounting out of gallery/legacy card loops into a single selected-frame host. Existing target fingerprints, coverage options, upload endpoints, previews and approval lifecycle are reused.
+- Baseline Chromium chooser activation succeeded; the reported iPhone picker failure was not reproduced in that browser. Added chooser-event coverage (instead of bypassing Browse Files using setInputFiles), direct-input hit testing, image/video selection previews and single-modal close assertions. Local fixtures only; no live generation.
+- Typecheck/build/diff check passed (existing Vite chunk advisory). Initial browser picker and opening upload/prepare/approval regression both passed. Expanded opening/keyframe picker test passed for both image/video previews, mobile touch at 390px and desktop clicks at 1280px (8 chooser interactions). iPhone Safari has not been verified in this Cloud environment; no claim of confirmed Safari reproduction or fix. No merge authorized.

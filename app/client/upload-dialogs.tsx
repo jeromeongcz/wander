@@ -45,7 +45,7 @@ export function ImageUploadDialog({title,subtitle,accept='image/png,image/jpeg,i
         onDragOver={e=>{e.preventDefault();setDragOver(true);}} onDragLeave={()=>setDragOver(false)}
         onDrop={e=>{e.preventDefault();setDragOver(false);pick(e.dataTransfer.files?.[0]);}}>
         {previewUrl?<img className="upload-preview" alt="Selected image" src={previewUrl}/>:<p>Drag and drop an image here</p>}
-        <label className="upload-browse"><input type="file" accept={accept} disabled={uploading} onChange={e=>{pick(e.target.files?.[0]);e.target.value='';}}/>Browse Files</label>
+        <label className="upload-browse"><input type="file" aria-label="Browse Files" accept={accept} disabled={uploading} onChange={e=>{pick(e.target.files?.[0]);e.target.value='';}}/>Browse Files</label>
       </div>
       {file&&<small>{dims?`${dims.width}×${dims.height} · `:''}{file.type.replace('image/','').toUpperCase()} · {sizeText(file.size)}</small>}
       {error&&<p role="status" className="warn-text">{error}</p>}
@@ -118,7 +118,7 @@ export function VideoUploadDialog({target,close}:{target:VideoTarget;close:(uplo
         onDragOver={e=>{e.preventDefault();setDragOver(true);}} onDragLeave={()=>setDragOver(false)}
         onDrop={e=>{e.preventDefault();setDragOver(false);pick(e.dataTransfer.files?.[0]);}}>
         {previewUrl?<video className="upload-preview" controls muted src={previewUrl} onLoadedMetadata={e=>{const d=e.currentTarget.duration;setSourceSeconds(d);setEnd(d);}}/>:<p>Drag and drop a video here</p>}
-        <label className="upload-browse"><input type="file" accept="video/mp4,video/webm" disabled={uploading} onChange={e=>{pick(e.target.files?.[0]);e.target.value='';}}/>Browse Files</label>
+        <label className="upload-browse"><input type="file" aria-label="Browse Files" accept="video/mp4,video/webm" disabled={uploading} onChange={e=>{pick(e.target.files?.[0]);e.target.value='';}}/>Browse Files</label>
       </div>
       <small>Required duration: {required!==null?required.toFixed(2)+' s':requiredError||'—'}</small>
       {sourceSeconds!==null&&<>

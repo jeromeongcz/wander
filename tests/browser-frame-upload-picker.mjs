@@ -1,0 +1,36 @@
+import assert from 'node:assert/strict';
+import test from 'node:test';
+import {chromium} from 'playwright-core';
+import {execFileSync} from 'node:child_process';
+import {app,mockComfy,png} from './helpers/imagegen-fixtures.mjs';
+import {sequenceControlFixture} from './helpers/sequence-control-fixture.mjs';
+
+test('frame image and video Browse Files opens the native chooser at mobile and desktop widths',async t=>{
+ const mock=await mockComfy();t.after(()=>mock.close());
+ const f=await app(t,{mock}),setup=await sequenceControlFixture(f,{prepare:false,fullFrame:true,animated:true,productionMode:'guided',shotLengths:[7,3],duration:10});
+ const sheet=(await f.get(setup.scope)).body,opening=sheet.openingFrameApproval.openings[0].fingerprint;
+ const browser=await chromium.launch({executablePath:process.env.WANDERER_BROWSER,args:['--no-sandbox','--disable-dev-shm-usage']});t.after(()=>browser.close());
+ const page=await browser.newPage({viewport:{width:390,height:844},hasTouch:true});page.setDefaultTimeout(10000);
+ await page.goto(f.url()+'/#project='+setup.id,{waitUntil:'domcontentloaded'});
+ const keyframe=sheet.assets.find(row=>row.fullFrame&&row.fingerprint!==opening).fingerprint;
+ const video=execFileSync('ffmpeg',['-v','error','-f','lavfi','-i','color=c=navy:s=64x48:d=0.3','-an','-c:v','libvpx','-f','webm','pipe:1']);
+ for(const frame of [opening,keyframe])for(const width of [390,1280]){
+  const card=page.locator('#gallery-frame-'+frame);
+  await page.setViewportSize({width,height:900});
+  for(const kind of ['Image','Video']){
+   await card.getByRole('button',{name:'Upload '+kind,exact:true}).click();
+   const dialog=page.getByRole('dialog',{name:new RegExp('^Upload '+kind)});await dialog.waitFor();
+   assert.equal(await page.locator('dialog[open]').count(),1,'one active upload modal');
+   const hit=await dialog.locator('.upload-browse').evaluate(label=>{const r=label.getBoundingClientRect();return document.elementFromPoint(r.x+r.width/2,r.y+r.height/2)?.tagName;});
+   assert.equal(hit,'INPUT','the native file input directly receives the Browse Files tap');
+   const [picker]=await Promise.all([page.waitForEvent('filechooser'),width===390?dialog.locator('.upload-browse').tap():dialog.locator('.upload-browse').click()]);
+   assert.equal(await picker.element().getAttribute('accept'),kind==='Image'?'image/png,image/jpeg,image/webp':'video/mp4,video/webm');
+   await picker.setFiles({name:kind==='Image'?'selected-image.png':'selected-video.webm',mimeType:kind==='Image'?'image/png':'video/webm',buffer:kind==='Image'?png(64,48):video});
+   if(kind==='Image')await dialog.getByRole('img',{name:'Selected image'}).waitFor();
+   else await dialog.locator('video.upload-preview').waitFor();
+   await dialog.getByRole('button',{name:'Cancel',exact:true}).click();
+   assert.equal(await page.locator('dialog[open]').count(),0);
+  }
+ }
+ assert.equal(mock.state.submissions,0);
+});
