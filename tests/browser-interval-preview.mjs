@@ -48,6 +48,20 @@ test('Motion & Animation preview shows the interval clip’s frame inside its in
   page.setDefaultTimeout(20000);
   const errors=[];page.on('pageerror',e=>errors.push(e.message));
   await page.goto(f.url()+'/#project='+setup.id,{waitUntil:'domcontentloaded'});
+  // The artwork workspace must resolve active intervals without an extra Review Shot Motion click.
+  await page.locator('[data-scene-id="'+setup.sceneId+'"]').click();
+  await page.locator('[data-shot-id="'+shotId+'"]').click();
+  await page.getByRole('button',{name:'Artwork & Keyframes',exact:true}).click();
+  await page.getByText('Hybrid video / native playback',{exact:true}).waitFor();
+  const artworkPlayer=page.getByRole('region',{name:'Shot preview',exact:true});
+  const artworkSlider=artworkPlayer.getByRole('slider',{name:'Preview timeline'});
+  await artworkSlider.evaluate(input=>{Object.getOwnPropertyDescriptor(HTMLInputElement.prototype,'value').set.call(input,'1');input.dispatchEvent(new Event('input',{bubbles:true}));});
+  await page.waitForFunction(()=>{
+    const c=document.querySelector('.shot-player canvas');if(!c||c.hidden)return false;
+    const ctx=c.getContext('2d');let code=0;
+    for(let k=0;k<8;k++)if(ctx.getImageData(Math.round((k*48+24)*c.width/640),Math.round(24*c.height/360),1,1).data[0]>127)code+=2**k;
+    return Math.abs(code-24)<=1;
+  },null,{timeout:10000});
   await page.getByRole('button',{name:'Motion & Animation',exact:true}).click();
   await page.getByRole('button',{name:'Generate motion preview',exact:true}).click();
   const player=page.locator('section[aria-label="Sequence preview"]').first();

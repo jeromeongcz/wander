@@ -28,3 +28,9 @@ No live AI, ComfyUI request, paid API, model download, sample benchmark or exter
 - Mac mini M1 performance, and visual continuity quality beyond frame-source/timing checks.
 
 PR #143's first CI run on commit `ea5e68a` showed the six documented baseline failures plus the new interval-preview check timing out after its two-second frame wait. The browser check now allows up to ten seconds for a paused clip seek to decode; it passes locally. CI for the current PR head (`8880c99`) is queued, so the CI result for that adjustment is not yet verified.
+
+## Artwork Shot Preview follow-up — December 14, 2026
+
+The Artwork workspace now loads the selected shot through the existing `/sequences/preview` endpoint automatically, instead of displaying only still-frame states until Review Shot Motion is clicked. This also handles Guided mode when missing image reviews prevent an approval fingerprint but an active approved full-shot video can be compiled. Loading, retry and stale-response guards are local to the selected shot; approval/activation rules remain separate and unchanged. Timeline markers now occupy their own row below the mode tabs, with start/end labels and a readable elapsed/total display.
+
+The final focused browser run passed seven tests: automatic Guided-mode full-shot playback and live activation without image artwork, seek/stepping, seven-state responsive/internal overflow checks, failed-load retry and prior-shot response rejection, automatic Artwork interval-video decoding, existing interval timing in Motion & Animation, and scene-production regressions. Earlier full-shot frame/time parity and thumbnail/player browser checks passed. Typecheck/build/diff checks passed; before/after mobile screenshots inspected. No live generation, actual iPhone Safari, full-project export or Mac mini performance verification was added by this follow-up.
