@@ -105,11 +105,11 @@ test('V2 preferences migrate old styles without mutating legacy inputs and valid
  assert.equal(generationPreset('Premium',c.generation).steps,35);
  assert.equal(workload(12,3),2160);assert.throws(()=>workload(0,3));
 });
-test('compiler selects one subject, strips operational/style conflicts, bounds conditioning and stays deterministic',()=>{
- const input={subject:'Mara blue shirt',fields:{Hair:'black hair',Dialogue:'Lola speaks',Clothing:'blue shirt','Required poses':'laughing, crying, lying down',Personality:'talkative'},pose:'eyes lift',positive:'Anime. animate at 30 fps. captions. 00:01. export video. detailed face',style:'Photorealistic',theme:'anime rural dread',negative:'blurry, blurry'};
+test('compiler selects one subject, strips operational/style conflicts, retains long visual details and stays deterministic',()=>{
+ const input={subject:'Mara blue shirt',fields:{Hair:'black hair',Dialogue:'Lola speaks',Clothing:'blue shirt','Required poses':'laughing, crying, lying down',Personality:'talkative',Texture:'fine handwoven fabric '.repeat(30)},pose:'eyes lift',positive:'Anime. animate at 30 fps. captions. 00:01. export video. detailed face',style:'Photorealistic',theme:'anime rural dread',negative:'blurry, blurry'};
  const a=compileImagePrompt(input);assert.deepEqual(a,compileImagePrompt(input));
  assert.match(a.positive,/Photorealistic/);assert.match(a.positive,/eyes lift/);assert.doesNotMatch(a.positive,/anime|Lola|fps|caption|export|00:|laughing|crying|talkative/i);
- assert.ok(a.positive.split(/\s+/).length<=72);assert.match(a.negative,/comic panels/);
+ assert.ok(a.positive.split(/\s+/).length>72);assert.match(a.positive,/fine handwoven fabric/);assert.equal(a.compiler.wordBudget,null);assert.match(a.negative,/comic panels/);
  assert.equal((a.negative.match(/blurry/g)??[]).length,1);
 });
 test('registry requires real SDXL tensor evidence for expanded/custom checkpoints and style routing is explicit',async t=>{
@@ -523,7 +523,7 @@ test('Jobs retry refuses a stale saved request without submitting any new image'
  assert.equal(h.submissions.length,1);
 });
 
-test('asset-aware prompts reserve room for pose and framing rather than truncating them after identity',()=>{
+test('asset-aware prompts preserve long identity alongside pose and framing',()=>{
  const subject='A fictional traveler in a wool coat '.repeat(30);
  const input={subject,pose:'0s - lifts her eyes toward the window',perspective:'eye-level close-up',style:'Photorealistic',kind:'character'};
  const face=compileImagePrompt({...input,role:'expression'});
@@ -532,7 +532,7 @@ test('asset-aware prompts reserve room for pose and framing rather than truncati
  assert.match(face.positive,/eye-level close-up/);
  assert.match(face.positive,/expression detail/);
  assert.match(body.positive,/full body head to toe/);
- assert.ok(face.positive.split(/\s+/).length<=72);
+ assert.ok(face.positive.split(/\s+/).length>72);
  assert.equal(face.previousPositive,compileImagePrompt(input).positive);
 });
 
@@ -608,8 +608,8 @@ test('composition-first state prompts preserve complete state and visible text w
  assert.equal(selectShotReference(refs,'Medium shot of Traveler','environment').selectedId,'environment');
  sequence.poses[0]='0s - '+('Long visual state with a visible detail '.repeat(120));
  const oversized=planAssets(draft,{quality:'Draft',config:{renderingStyle:'Illustrated'}}).assets.find(a=>a.sequenceId===sequence.id);
- assert.ok(oversized.compiler.requiredOmissions.includes('Current visual state'));
- assert.doesNotMatch(oversized.prompt,/Long visual state/);
+ assert.deepEqual(oversized.compiler.requiredOmissions,[]);
+ assert.match(oversized.prompt,/Long visual state/);
 });
 
 test('opening-frame gate permits only openings until exact artwork approval in Fast mode',async t=>{
@@ -902,9 +902,9 @@ test('V5.1 pure text recipe omits all image conditioning even when a preceding s
 test('V5.2 conservative final prompt evidence never claims token measurement',async()=>{
  const {formatCheckpointPrompt,promptBudgetEvidence}=await import('../app/server/sequence/visual-spec.mjs');
  const prompt=Array.from({length:300},()=> 'detail').join(' ');
- assert.equal(formatCheckpointPrompt(prompt,{model:'animagine',renderingStyle:'Anime'}).positive,prompt);
+ assert.match(formatCheckpointPrompt(prompt,{model:'animagine',renderingStyle:'Anime'}).positive,/^masterpiece, best quality, detail detail/);
  const measured=promptBudgetEvidence(prompt,'avoid duplicate subjects',{checkpoint:'actual.safetensors'});
- assert.equal(measured.positiveWords,300);assert.equal(measured.tokenizer,'unverified');assert.equal(measured.overConservativeBudget,false);
+ assert.equal(measured.positiveWords,300);assert.equal(measured.tokenizer,'unavailable');assert.equal(measured.measuredTokens,null);assert.ok(measured.estimatedTokens>0);assert.equal(measured.overConservativeBudget,false);
 });
 
 test('V5.2 scoped retry survives unrelated approved library addition',async t=>{
@@ -943,15 +943,12 @@ test('complete-shot prompt puts subject and action first, retains authored visua
  const input={shot:{fields:{Framing:'Medium close-up',Lighting:'Amber lamp'},camera:'Static'},sequence:{method:'static',description:state,continuity:'Same blue coat',negative:''},scene:{},subjects:[{kind:'character',subject:{name:'Mara',description:'Young woman',identity:{id:'mara',fields:{Hair:'Black hair',Clothing:'Blue coat'}}}}],style:{'Color palette':'Muted blue'},visual:{renderingStyle:'Illustrated',visualTheme:'Quiet suspense'},state:'',stateDirection:{visibleSubjectIds:['mara']},draft:{}};
  const before=compileFullFrameVisual({...input,previousBudget:true}),after=compileFullFrameVisual(input);
  assert.match(after.positive,/^Visible subjects: Mara, Current visual state: Mara raises a brass key/);
- // For this ASCII fixture the complete subject/action prefix is at most 75 UTF-8 bytes
- // (a conservative upper bound on byte-level BPE content tokens, not a tokenizer measurement).
- const end=after.positive.indexOf(state)+state.length;
- assert.ok(Buffer.byteLength(after.positive.slice(0,end))<=75);
+ assert.match(after.positive,/^Visible subjects: Mara, Current visual state: Mara raises a brass key/);
  for(const fact of [state,'Medium close-up','Amber lamp','Same blue coat','Black hair','Blue coat','Muted blue','Quiet suspense','Illustrated'])assert.ok(after.positive.includes(fact),fact);
  assert.equal(after.negative,before.negative);
  assert.ok(after.positive.length<before.positive.length);
  assert.equal(after.compiler.requiredOmissions.length,0);
- assert.equal(promptBudgetEvidence(after.positive,after.negative).tokenizer,'unverified');
+ assert.equal(promptBudgetEvidence(after.positive,after.negative).tokenizer,'unavailable');
  assert.ok(formatCheckpointPrompt(after.positive,{model:'animagine',renderingStyle:'Anime',prioritizeSubject:true}).positive.startsWith('Visible subjects: Mara'));
  t.diagnostic('Positive prompt characters: '+before.positive.length+' → '+after.positive.length+' (synthetic fixture; exact tokenizer unverified)');
 });

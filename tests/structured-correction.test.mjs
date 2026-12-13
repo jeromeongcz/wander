@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import {test} from 'node:test';
 import {app,mockComfy,job,until,productionAssets} from './helpers/imagegen-fixtures.mjs';
 import {sequenceControlFixture} from './helpers/sequence-control-fixture.mjs';
-import {assembleCorrection,promptLimits} from '../app/shared/prompt-assembly.ts';
+import {assembleCorrection} from '../app/shared/prompt-assembly.ts';
 import {renderingStyles,resolveRenderingStyle} from '../app/shared/rendering-styles.ts';
 import {excludedByNegative,namesOtherTechnique} from '../app/shared/style-conflicts.ts';
 import {compileFor} from '../benchmarks/rendering-style-v2/compile.mjs';
@@ -17,19 +17,18 @@ const fragments=[
 ];
 const anime=resolveRenderingStyle('Anime');
 
-test('an assembled correction follows the precedence and drops only optional parts, whole',()=>{
+test('an assembled correction follows precedence and retains all approved visual details',()=>{
   const {positive,omitted}=assembleCorrection({prompt:'',fragments,style:anime,correction:'Lift the left hand.'});
   const at=text=>positive.indexOf(text);
   assert.ok(at('Rendering style: Anime')===0&&at('Current visual state')<at('Correction: Lift the left hand.')&&at('Correction:')<at('Character identity')&&at('Continuity')<at('Framing'),positive);
-  assert.ok(positive.length<=promptLimits.characters&&positive.split(/\s+/).length<=promptLimits.words);
-  assert.deepEqual(omitted,['Color palette','Texture preferences']);
-  assert.ok(!positive.includes('teal')&&!positive.includes('old line'),'an omitted part is left out entirely');
+  assert.deepEqual(omitted,[]);
+  assert.ok(positive.includes('teal')&&positive.includes('grain'),'approved visual details are not silently omitted');
 });
 
-test('when the essentials cannot fit, nothing is cut and nothing is returned',()=>{
+test('long corrections are retained without arbitrary compiler cutoffs',()=>{
   const long=Array(400).fill('detail').join(' ');
-  assert.equal(assembleCorrection({prompt:'',fragments,style:anime,correction:long}).positive,null);
-  assert.equal(assembleCorrection({prompt:long,fragments:[],style:anime,correction:'Lift the hand.'}).positive,null);
+  assert.ok(assembleCorrection({prompt:'',fragments,style:anime,correction:long}).positive.includes(long));
+  assert.ok(assembleCorrection({prompt:long,fragments:[],style:anime,correction:'Lift the hand.'}).positive.includes(long));
 });
 
 test('conflict detection flags explicit contradictions and none of the compiled prompts',()=>{

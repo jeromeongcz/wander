@@ -99,7 +99,7 @@ test('video prompts refuse the wrong coverage and an unknown picture',async t=>{
   assert.equal((await f.get(base+'/sequences/video-prompt/'+'0'.repeat(32)+'?coverage=shot')).status,404);
 });
 
-test('under prompt pressure the external copy keeps the optional direction the native picture drops, and nothing else changes',async()=>{
+test('native and external full-frame prompts retain long approved direction without arbitrary omission',async()=>{
  const {compileFullFrameVisual}=await import('../app/server/sequence/visual-spec.mjs');
  const shot={composition:'Closed aperture framing',shot:'Old wide framing',fields:{Foreground:'Closed aperture',Background:'Empty hall','Visible text':'3',Lighting:'Cold lamp'}};
  const sequence={method:'frames',description:'Closed aperture before reveal',perspective:'Old camera',action:'Then reveal',positive:'Future pose',negative:'',continuity:''};
@@ -108,8 +108,8 @@ test('under prompt pressure the external copy keeps the optional direction the n
  const input={shot,sequence,scene:{},subjects,style,visual,state:'The aperture is open',stateDirection:{composition:'View into opened aperture',foreground:'Open aperture',background:'',framing:'Close view',visibleText:'7',changes:'Aperture opens'},draft:{}};
  const native=compileFullFrameVisual(input),external=compileFullFrameVisual({...input,budget:'unlimited'});
  assert.equal(compileFullFrameVisual(input).positive,native.positive,'the native picture is the same on every call');
- assert.ok(native.compiler.omissions.length>0,'the native picture drops something under pressure');
- assert.doesNotMatch(native.positive,/Long optional direction/);
+ assert.deepEqual(native.compiler.omissions,[]);
+ assert.match(native.positive,/Long optional direction/);
  assert.match(external.positive,/Long optional direction/);
  assert.deepEqual(external.compiler.omissions,[]);
  assert.deepEqual(external.compiler.requiredOmissions,[]);

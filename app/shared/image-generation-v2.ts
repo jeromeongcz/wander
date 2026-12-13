@@ -1,5 +1,6 @@
 import {visualStateTimingProblem} from './visual-state-timing.ts';
 import {resolveLightingDirection} from './lighting-resolution.ts';
+import {promptDiagnostics} from './prompt-diagnostics.ts';
 /** Local, deterministic generation policy. No inference, network or asset mutation. */
 import {renderingStyles,resolveRenderingStyle,renderingStyleRegistryVersion} from './rendering-styles.ts';
 import type {RenderingStyle} from './rendering-styles.ts';
@@ -35,16 +36,15 @@ export function stableSeed(key:string,manual?:number){if(manual!==undefined)retu
 const banned=/\b(?:captions?|subtitles?|publishing|publish|export|fps|timestamps?|duration|animate|animation|keyframes?|narration|dialogue|soundtrack|transitions?|render video)\b/i;
 const styleWords=/\b(?:anime|photorealistic|photorealism|documentary|painterly|illustrated|illustration|stylized 3d)\b/gi;
 const fragments=(value:unknown)=>String(value??'').split(/[,;\n.]+/).map(s=>s.replace(/\b\d+(?:\.\d+)?\s*(?:s|seconds?)\b/gi,'').replace(/\b\d+:\d+(?::\d+)?\b/g,'').trim()).filter(s=>s&&!banned.test(s));
-const compact=(parts:unknown[],budget:number)=>{const out:string[]=[];let size=0;for(const p of parts.flatMap(fragments)){const key=p.toLowerCase();if(out.some(s=>s.toLowerCase()===key||(key.length>4&&s.toLowerCase().includes(key))))continue;const words=p.split(/\s+/).length;if(size>=budget)break;const clipped=p.split(/\s+/).slice(0,budget-size).join(' ');out.push(clipped);size+=Math.min(words,budget-size);}return out.join(', ');};
-export function compileImagePrompt({subject='',fields={},identityCues=[],environment='',pose='',perspective='',positive='',negative='',theme='',style='Illustrated',kind='character',role='',format='single',tags=false,budget=72,fullFrame=false}:{subject?:string;fields?:Record<string,string>;identityCues?:string[];environment?:string;pose?:string;perspective?:string;positive?:string;negative?:string;theme?:string;style?:string;kind?:string;role?:string;format?:'single'|'sheet';tags?:boolean;budget?:number;fullFrame?:boolean}){
+const compact=(parts:unknown[])=>{const out:string[]=[];for(const p of parts.flatMap(fragments)){const key=p.toLowerCase();if(out.some(s=>s.toLowerCase()===key))continue;out.push(p);}return out.join(', ');};
+export function compileImagePrompt({subject='',fields={},identityCues=[],environment='',pose='',perspective='',positive='',negative='',theme='',style='Illustrated',kind='character',role='',format='single',tags=false,fullFrame=false}:{subject?:string;fields?:Record<string,string>;identityCues?:string[];environment?:string;pose?:string;perspective?:string;positive?:string;negative?:string;theme?:string;style?:string;kind?:string;role?:string;format?:'single'|'sheet';tags?:boolean;fullFrame?:boolean}){
   const clean=(s:string)=>s.replace(styleWords,'').trim();
   const relevant=Object.entries(fields).filter(([k])=>!banned.test(k)&&!/(narrative|personality|body language|expressions?|poses?|variations?|requirements?|prompt|Art style|Illustration technique|design rules)/i.test(k)).map(([,v])=>v);
-  const base=fullFrame?['complete full-frame cinematic composition',subject,pose,...relevant]:kind==='background'?['environment only','no people',environment,...relevant]:[kind==='character'?'single person':'single object',subject,pose,...relevant];
-  const cap=Math.max(24,Math.min(120,budget));
+  const base=fullFrame?['complete full-frame cinematic composition',subject,pose,...relevant]:kind==='background'?['environment only',environment,...relevant]:[kind==='character'?'single person':'single object',subject,pose,...relevant];
   const technique=resolveRenderingStyle(style,{assetType:fullFrame?'frame':kind==='background'||kind==='environment'?'environment':kind==='object'?'object':kind==='face'?'face':'character'});
   const lighting=resolveLightingDirection(fields,fullFrame?'frame':kind==='background'||kind==='environment'?'environment':kind==='object'?'object':'character');
   const prefix=[tags?'masterpiece, best quality':'',style,technique?.positive??'',technique?.assetGuidance??'',format==='single'?'single cinematic image':''];
-  const previousPositive=compact([...prefix,...base.map(clean),clean(perspective),clean(theme),clean(positive),lighting.guidance,'detailed texture, no text'],cap);
+  const previousPositive=compact([...prefix,...base.map(clean),clean(perspective),clean(theme),clean(positive),lighting.guidance,'detailed texture, no text']);
   const guide:Record<string,string>={
     'character-reference':'full body head to toe in frame, centered single person, plain background',
     character:'one clearly readable subject, consistent physical identity',
@@ -58,28 +58,28 @@ export function compileImagePrompt({subject='',fields={},identityCues=[],environ
     environment:'one environment state with stable architecture',
     lighting:'lighting overlay, no people',
   };
-  const limit=(v:string,n:number)=>compact([clean(v)],n);
+  const limit=(v:string)=>compact([clean(v)]);
   const identity=kind==='background'?environment:subject;
   const explicitEthnicity=fields['Ethnicity and race']?.trim();
   const identityGuidance=[...(explicitEthnicity?[`Character ethnicity and race: ${explicitEthnicity}. Follow this specified identity and keep it consistent.`]:[]),...identityCues];
   // Reserve space for pose and framing. One long identity paragraph cannot displace them.
   const pos=fullFrame?compact([
-    ...prefix,...identityGuidance.map(v=>limit(v,24)),'complete full-frame composition, show all specified subjects together',
-    limit(pose,11),limit(perspective,8),limit(positive,Math.max(cap,160)),...relevant.map(v=>limit(v,7)),limit(theme,8),
+    ...prefix,...identityGuidance.map(v=>limit(v)),'complete full-frame composition, show all specified subjects together',
+    limit(pose),limit(perspective),limit(positive),...relevant.map(v=>limit(v)),limit(theme),
     lighting.guidance,'detailed texture, no text',
-  ],Math.max(cap,160)):Object.hasOwn(guide,role)?compact([
-    ...prefix,...identityGuidance.map(v=>limit(v,24)),limit(pose,11),limit(perspective,8),guide[role],limit(identity,19),
-    ...relevant.map(v=>limit(v,7)),limit(positive,13),limit(theme,8),lighting.guidance,'detailed texture, no text',
-  ],cap):previousPositive;
+  ]):Object.hasOwn(guide,role)?compact([
+    ...prefix,...identityGuidance.map(v=>limit(v)),limit(pose),limit(perspective),guide[role],limit(identity),
+    ...relevant.map(v=>limit(v)),limit(positive),limit(theme),lighting.guidance,'detailed texture, no text',
+  ]):previousPositive;
 
   const common='lowres, watermark, text, deformed anatomy'+(style==='Watercolor'||style==='Pixel Art'?'':', blurry');
   const single=format==='single'?'comic panels, storyboard grid, character sheet, expression sheet, collage, duplicate subjects, split screen, multiple views':'';
   const photo=technique?.photographic?'anime, manga, cartoon rendering':'';
-  const neg=compact([photo,technique?.negative,single,common,negative],100);
+  const neg=compact([photo,technique?.negative,single,common,negative]);
   // The old key remains a lookup alias for already generated V2 artwork. Prompts sent to
   // the backend always use the current negative conditioning, not the alias text.
-  const previousNegative=compact([clean(negative),common,single],100);
-  return {positive:pos,negative:neg,previousPositive,previousNegative,compiler:{version:role?5:4,styleRegistryVersion:renderingStyleRegistryVersion,styleGuidance:technique?.positive??style,assetStyleGuidance:technique?.assetGuidance??'',negativeStyleGuidance:technique?.negative??'',wordBudget:budget,conditioning:'Word budget is conservative; exact checkpoint tokenizer usage is unavailable.'}};
+  const previousNegative=compact([clean(negative),common,single]);
+  return {positive:pos,negative:neg,previousPositive,previousNegative,compiler:{version:role?5:4,styleRegistryVersion:renderingStyleRegistryVersion,styleGuidance:technique?.positive??style,assetStyleGuidance:technique?.assetGuidance??'',negativeStyleGuidance:technique?.negative??'',wordBudget:null,tokenDiagnostics:promptDiagnostics(pos,neg,{priorityOrder:['Primary subject','Identity and appearance','Rendering style','Pose and framing','Environment and materials','Lighting and atmosphere','Constraints']}),conditioning:'No hard word budget; checkpoint tokenizer and final CLIP chunking were not measured.'}};
 }
 // A primary or acting subject is the one a whole-image reference should follow, so importance and action decide between identities.
 const importanceRank:Record<string,number>={primary:3,secondary:2,supporting:1};

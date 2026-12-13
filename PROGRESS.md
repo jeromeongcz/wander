@@ -2369,3 +2369,11 @@ Shot planning no longer throws away a whole AI answer for a fixable slip. A repa
 - Verified: 42 focused Animagine, all-style generation recipe, native snapshot, exact Actual ComfyUI parity and reference-generation tests passed; typecheck, build and diff check passed. Mocked tests submitted zero generation jobs.
 - Limitations: full-frame Animagine remains for later integration, and the conservative native word budget remains until Phase 12. No model download, live generation, or artwork comparison. Build retains the Vite large-chunk advisory.
 - Review gate: Phase 11 PR pending. Phase 12 has not started.
+
+## Unified Prompt Engineering V3 — Phase 12 token estimates and omission diagnostics (December 13, 2026)
+
+- Removed fixed word/character budgets and automatic authored-fragment omission from reference, full-frame, image-prompt and structured-correction compilers. Exact duplicate text may still be deduplicated; semantically distinct substrings are retained. Current full-frame prompts no longer block generation because required text exceeds an automatic prompt budget. Manual ethnicity prefixing no longer slices the user's prompt.
+- Added `app/shared/prompt-diagnostics.ts`: transparent rough lexical estimate, exact word/character counts, requested checkpoint metadata, priority ordering, filtered-content reasons, and explicit unavailable/not-measured tokenizer and chunking fields. No checkpoint tokenizer is invoked. Historical recipe interpretation is preserved.
+- Updated native prompt snapshots and long-detail regression fixtures. `78` focused tests passed across reference profiles/composition, full-frame and image compilation, structured corrections and external prompt paths. `npm run typecheck`, `npm run build`, and `git diff --check` passed; build retains the existing Vite >500 kB chunk advisory.
+- Limitations: heuristic token estimates are not checkpoint tokenizer measurements; CLIP chunking is not measured. Existing API validation returns an error for overlong manually supplied fields rather than truncating them. No live generation, ComfyUI request, project mutation or approval change.
+- Review gate: Phase 12 PR pending verification and merge. Phase 13 comparison remains planning-only unless separately authorized for live generation.

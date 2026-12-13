@@ -23,12 +23,14 @@ const snapshot_count=()=>Object.keys(snapshot).length;
 // A description with no appearance fields is used as the identity, one sentence at a time, so the budget can bite.
 const longDescription={id:'long',kind:'character',face:false,name:'Long Story Figure',description:Array.from({length:40},(_,i)=>`Sentence ${i+1} describes the ${['walls','roof','lane','gate'][i%4]} in detail.`).join(' '),fields:{},style:'Illustrated',theme:'',prompt:null,negative:null};
 
-test('the native budget still omits detail that does not fit, and its record keeps its shape',()=>{
+test('the native compiler retains long authored detail and reports estimates without a tokenizer claim',()=>{
   const native=referencePromptPlan(input(longDescription));
-  assert.ok(native.omitted.includes('Description'),'native prompts keep the 120-word budget');
-  assert.ok(!native.positive.includes('Sentence 40'));
-  assert.deepEqual(Object.keys(native.compiler).sort(),['version','wordBudget']);
-  assert.equal(native.compiler.wordBudget,120);
+  assert.deepEqual(native.omitted,[]);
+  assert.ok(native.positive.includes('Sentence 40 describes the gate in detail'));
+  assert.equal(native.compiler.wordBudget,null);
+  assert.equal(native.compiler.tokenDiagnostics.measuredTokens,null);
+  assert.ok(native.compiler.tokenDiagnostics.estimatedTokens>0);
+  assert.equal(native.compiler.tokenDiagnostics.tokenizer,'unavailable');
 });
 
 test('the external profile keeps all authored detail and has no word budget',()=>{

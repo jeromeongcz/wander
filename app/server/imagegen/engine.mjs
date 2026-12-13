@@ -323,7 +323,8 @@ export function createImageGen({store,media,publish,lock,requirements=null,expor
       }
       item.conflicts=[...guarded.conflicts];
       if(item.positiveExplicit&&!item.structured&&namesOtherTechnique(item.dispatchPositive,item.renderingStyle)){item.warnings??=[];item.warnings.push('Your prompt may name another technique. Only known technique names are checked; review it before generating.');}
-      if(item.dispatchPositive.length>4000)item.conflicts.push('The prompt and the required guidance together are longer than 4000 characters. Shorten the prompt.');
+      // This is a request-field safety ceiling, not a compiler budget or silent truncation.
+      if(item.dispatchPositive.length>4000)item.conflicts.push('The native request accepts at most 4000 characters in this manually or automatically assembled positive field.');
       if(item.structured&&item.model==='animagine'){const tags='masterpiece, best quality';if((item.dispatchPositive+', '+tags).length<=3800)item.dispatchPositive+=', '+tags;}
       item.protectedStyle=item.renderingStyle+': '+resolveRenderingStyle(item.renderingStyle,{people:showsPeople(item)}).positive;
       for(const note of guarded.notes){item.warnings??=[];if(!item.warnings.includes(note))item.warnings.push(note);}

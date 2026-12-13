@@ -1,8 +1,8 @@
+import {promptDiagnostics} from '../../shared/prompt-diagnostics.ts';
 import {resolveRenderingStyle,renderingStyleRegistryVersion} from '../../shared/rendering-styles.ts';
 import {resolveFrameVisualContext} from '../../shared/visual-context.ts';
 
 const text=v=>typeof v==='string'?v.replace(/\s+/g,' ').trim():'';
-const words=v=>v.split(/\s+/).filter(Boolean).length;
 const pairs=(fields,keys)=>keys.flatMap(key=>text(fields?.[key])?[{label:key,value:text(fields[key])}]:[]);
 const identityKeys={
  character:['Ethnicity and race','Age','Physical appearance','Anatomy and proportions','Facial characteristics','Hair','Clothing','Accessories','Appearance restrictions'],
@@ -92,12 +92,9 @@ export function resolveFullFrameVisual({shot,sequence,scene,subjects,style,visua
  return {fragments,overrides,negativeParts,visibleText,textConflict,technique,renderingStyle:visual.renderingStyle,framing,focus,primaryConditioningId:stateDirection?.primaryConditioningId??null,reviewWarnings,conflicts,visibleIdentities:subjects.map(({kind,subject})=>({id:(subject.identity??subject).id,name:subject.name,kind})),subjectStates:legacyBudget?[]:stateDirection?.subjectStates??[],resolvedContext,
    mixedLegacyInstructionsOmitted:animated&&!!(sequence.action||sequence.positive||fields.Poses||fields.Expressions||fields['Image generation instructions'])};
 }
-/** Keep V4 fingerprints compatible: the resolver is inspectable independently,
- * and the existing budget produces the same conditioning for unchanged specs. */
+/** Keep legacy recipes readable; the current compiler retains every unique authored fragment. */
 export function compileFullFrameVisual(input){
  const {legacyBudget=false,previousBudget=false}=input;
- // budget 'unlimited' is the external copy profile: every complete fragment is kept. The native picture keeps its limits.
- const unlimited=input.budget==='unlimited';
  const compact=!legacyBudget&&!previousBudget;
  const specification=resolveFullFrameVisual(input);
  const {fragments:original,overrides,negativeParts,visibleText,textConflict,technique,renderingStyle,mixedLegacyInstructionsOmitted}=specification;
@@ -111,32 +108,20 @@ export function compileFullFrameVisual(input){
    const rest=original.filter(f=>!(state&&['Current visual state','Complete artwork direction'].includes(f.label)&&f.value===state)&&!(names&&f.label==='Visible subjects'&&f.value===names));
    fragments=[...head,...rest.filter(f=>framingLabels.has(f.label)),...rest.filter(f=>!framingLabels.has(f.label)&&!styleLabels.has(f.label)),...rest.filter(f=>styleLabels.has(f.label))];
  }
- const cap=unlimited?Infinity:3800,wordCap=unlimited?Infinity:300,selected=[],omissions=[],seen=new Set();let n=0,w=0;
+ const selected=[],omissions=[],seen=new Set();
  const keyOf=f=>legacyBudget?f.value.toLowerCase():f.label+'\0'+f.value.toLowerCase();
  const unique=fragments.filter((f,i)=>fragments.findIndex(x=>keyOf(x)===keyOf(f))===i).map(f=>legacyBudget?f:{...f,required:fragments.some(x=>keyOf(x)===keyOf(f)&&x.required)});
  const format=f=>compact?compactText(f):f.label+': '+f.value;
- const estimated=unique.map(format).join(', ');
- // Preserve existing order when everything fits. Under pressure reserve room
- // for every essential category before optional prose; never cut fragments.
- const pressure=!legacyBudget&&(estimated.length>cap||words(estimated)>wordCap);
- const order=pressure?[...unique.filter(f=>f.required),...unique.filter(f=>!f.required)]:legacyBudget?fragments:unique;
- const kept=new Set();
+ const order=legacyBudget?fragments:unique;
  for(const f of order){
    const key=keyOf(f);
    if(seen.has(key))continue;seen.add(key);
-   const value=format(f),chars=value.length+(selected.length?2:0),count=words(value);
-   if(n+chars>cap||w+count>wordCap){omissions.push({field:f.label,required:f.required,reason:'Complete fragment exceeds remaining prompt budget'});continue;}
-   selected.push(value);kept.add(keyOf(f));n+=chars;w+=count;
+   selected.push(format(f));
  }
- const negative=[];let size=0;
- for(const value of [...new Set(negativeParts)]){
-   const cost=value.length+(negative.length?2:0);
-   if(size+cost>cap){omissions.push({field:'Negative guidance',required:false,reason:'Complete negative fragment exceeds remaining prompt budget'});continue;}
-   negative.push(value);size+=cost;
- }
- return {positive:(pressure?unique.filter(f=>kept.has(keyOf(f))).map(format):selected).join(', '),negative:negative.join(', '),visualContext:specification.resolvedContext,compiler:{
+ const negative=[...new Set(negativeParts)];
+ return {positive:selected.join(', '),negative:negative.join(', '),visualContext:specification.resolvedContext,compiler:{
    version:legacyBudget?6:previousBudget?9:10,overrides,styleRegistryVersion:renderingStyleRegistryVersion,styleGuidance:technique?.positive??renderingStyle,negativeStyleGuidance:technique?.negative??'',
-   wordBudget:wordCap,conditioning:'Complete visual fragments; actual checkpoint tokenizer usage is unknown.',omissions,
+   wordBudget:null,conditioning:'No hard word budget; actual checkpoint tokenizer and CLIP chunking are unmeasured.',tokenDiagnostics:promptDiagnostics(selected.join(', '),negative.join(', '),{priorityOrder:unique.filter(f=>f.required).map(f=>f.label)}),omissions,
    requiredOmissions:omissions.filter(o=>o.required).map(o=>o.field),
    visibleText:visibleText||null,textConflict,textLimitation:visibleText?'Exact text is requested but its legibility is not verified by the image model. Inspect the result; no perspective-tracked overlay is implemented.':null,
    mixedLegacyInstructionsOmitted,reviewWarnings:specification.reviewWarnings,conflicts:specification.conflicts,resolvedSpecification:{fragments,overrides,visibleText:visibleText||null,framing:specification.framing,focus:specification.focus,primaryConditioningId:specification.primaryConditioningId,visibleIdentities:specification.visibleIdentities,subjectStates:specification.subjectStates}
@@ -147,7 +132,7 @@ export function compileFullFrameVisual(input){
  * rewrite authored facts, or modify an explicit user correction. */
 /** Counts are exact characters/whitespace-delimited words, not encoder tokens. */
 export function promptBudgetEvidence(positive,negative,{checkpoint=null,explicit=false}={}){
- return {checkpoint,tokenizer:'unverified',positiveCharacters:positive.length,negativeCharacters:negative.length,positiveWords:words(positive),negativeWords:words(negative),automaticCharacterBudget:3800,automaticWordBudget:300,explicit,overConservativeBudget:positive.length>3800||words(positive)>300};
+ return {...promptDiagnostics(positive,negative,{checkpoint}),tokenizer:'unavailable',explicit,automaticCharacterBudget:null,automaticWordBudget:null,overConservativeBudget:false};
 }
 // Two directions are reworded in the compact prompt; reordering has to recognise both wordings.
 function compactText(f){
@@ -187,7 +172,7 @@ export function formatCheckpointPrompt(positive,{model,renderingStyle,explicit=f
  positive=statedOnce(led,fragments,identities);
  if(model==='animagine'){
    const tagged=positive.startsWith(tags)||positive.endsWith(tags)?positive:prioritizeSubject?positive+', '+tags:tags+', '+positive;
-   return tagged.length<=3800&&words(tagged)<=300?{positive:tagged,strategy:`Animagine XL quality tags and complete visual fragments (${order})`}:{positive,strategy:`Animagine XL: optional tags omitted to preserve the prompt budget (${order})`};
+   return {positive:tagged,strategy:`Animagine XL quality tags and complete visual fragments (${order})`};
  }
  return {positive,strategy:(model==='sdxl'?'SDXL descriptive visual fragments':'Descriptive fragments; custom checkpoint tokenizer and conventions are unverified')+` (${order})`};
 }
