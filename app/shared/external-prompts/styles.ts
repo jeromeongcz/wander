@@ -17,7 +17,10 @@ export function resolveExternalStyleDirection(renderingStyle:string,{people=true
 
 export function externalStyleSection(direction:ExternalStyleDirection):string{
   if(!direction.registryGuidance&&!direction.approvedDirection)return '';
-  const lines=[direction.registryGuidance?`Selected style: ${direction.styleName}. Style registry defaults: ${direction.registryGuidance}.`:null,
-    direction.approvedDirection?`Project-approved direction: ${direction.approvedDirection}.`:null].filter(Boolean);
+  const approved=direction.approvedDirection?.trim()||'';
+  const lines=[
+    direction.registryGuidance?.trim()?`Use ${direction.registryGuidance.trim()} as the rendering direction.`:null,
+    approved?`Also apply this approved art direction: ${approved.replace(/[.!?]+$/,'')}.`:null,
+  ].filter(Boolean);
   return lines.join('\n');
 }

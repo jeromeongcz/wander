@@ -1,36 +1,103 @@
 import {useEffect,useRef,useState} from 'react';
 import {X} from 'lucide-react';
-import {externalProfileOptions} from '../shared/external-prompts/profiles.ts';
+import {externalProfileOptions,isExternalProfileForMedia} from '../shared/external-prompts/profiles.ts';
+import {validateExternalPrompt} from '../shared/external-prompts/validation.ts';
+import type {ExternalAssetType} from '../shared/external-prompts/types.ts';
 
 export type ExternalWorkspaceAttachment={entryId:string;assetId:string;versionId:string;filename:string;label:string;subject:string;role:string;approvalStatus:string;purpose:string;title:string;available:boolean};
 export type ExternalWorkspaceWarning={code?:string;level:string;message:string;action?:string};
 export type ExternalAppearanceChoice={sequenceId:string;stateId:string;state:string};
-export type ExternalWorkspaceResult={positive:string;negative:string;seconds?:number;warnings?:ExternalWorkspaceWarning[];attachments?:ExternalWorkspaceAttachment[];appearanceStates?:ExternalAppearanceChoice[]};
-export function ExternalPromptWorkspace({title,kind,profile='universal',positive,negative,seconds,warnings=[],attachments=[],appearanceStates=[],selectedAppearance='',initialNotice='',reload,onClose,onCopied,media}:{
+export type ExternalWorkspaceResult={positive:string;negative:string;seconds?:number;warnings?:ExternalWorkspaceWarning[];attachments?:ExternalWorkspaceAttachment[];appearanceStates?:ExternalAppearanceChoice[];assetType?:ExternalAssetType;compilerVersion?:string;renderingStyle?:string;aspectRatio?:string|null;provenance?:string;note?:string};
+
+function savedProfile(kind:'image'|'video',fallback:string){
+ try{const value=localStorage.getItem('wanderer.external-profile.'+kind);if(value&&isExternalProfileForMedia(value,kind))return value;}catch{}
+ return fallback;
+}
+const attachmentAvailable=(item:ExternalWorkspaceAttachment)=>item.available!==false&&!!item.assetId;
+type ZipFile={name:string;bytes:Uint8Array<ArrayBuffer>};
+const crcTable=(()=>{const table=new Uint32Array(256);for(let n=0;n<256;n++){let value=n;for(let bit=0;bit<8;bit++)value=value&1?0xedb88320^(value>>>1):value>>>1;table[n]=value>>>0;}return table;})();
+function crc32(bytes:Uint8Array){let value=0xffffffff;for(const byte of bytes)value=(crcTable[(value^byte)&255]??0)^(value>>>8);return (value^0xffffffff)>>>0;}
+function zipFiles(files:ZipFile[]){
+ const encoder=new TextEncoder(),parts:Uint8Array[]=[],central:Uint8Array[]=[];let offset=0;
+ const header=(signature:number,size:number)=>{const out=new Uint8Array(size),view=new DataView(out.buffer);view.setUint32(0,signature,true);return {out,view};};
+ for(const file of files){
+  const name=encoder.encode(file.name),crc=crc32(file.bytes),{out:local,view:lv}=header(0x04034b50,30);
+  lv.setUint16(4,20,true);lv.setUint16(6,0x0800,true);lv.setUint16(8,0,true);lv.setUint32(14,crc,true);lv.setUint32(18,file.bytes.length,true);lv.setUint32(22,file.bytes.length,true);lv.setUint16(26,name.length,true);
+  parts.push(local,name,file.bytes);
+  const {out:directory,view:dv}=header(0x02014b50,46);dv.setUint16(4,20,true);dv.setUint16(6,20,true);dv.setUint16(8,0x0800,true);dv.setUint16(10,0,true);dv.setUint32(16,crc,true);dv.setUint32(20,file.bytes.length,true);dv.setUint32(24,file.bytes.length,true);dv.setUint16(28,name.length,true);dv.setUint32(42,offset,true);
+  central.push(directory,name);offset+=local.length+name.length+file.bytes.length;
+ }
+ const centralBytes=central.reduce((size,part)=>size+part.length,0),{out:end,view:ev}=header(0x06054b50,22);ev.setUint16(8,files.length,true);ev.setUint16(10,files.length,true);ev.setUint32(12,centralBytes,true);ev.setUint32(16,offset,true);
+ const blobParts=[...parts,...central,end].map(part=>part.buffer.slice(part.byteOffset,part.byteOffset+part.byteLength) as ArrayBuffer);
+ return new Blob(blobParts,{type:'application/zip'});
+}
+
+export function ExternalPromptWorkspace({title,kind,profile='universal',positive,negative,seconds,warnings=[],attachments=[],appearanceStates=[],selectedAppearance='',initialNotice='',reload,loadOnOpen=false,onClose,onCopied,media}:{
  title:string;kind:'image'|'video';profile?:string;positive:string;negative:string;seconds?:number;warnings?:ExternalWorkspaceWarning[];attachments?:ExternalWorkspaceAttachment[];
- appearanceStates?:ExternalAppearanceChoice[];selectedAppearance?:string;initialNotice?:string;reload?:(profile:string,appearance:string)=>Promise<ExternalWorkspaceResult>;onClose:()=>void;onCopied?:()=>void;media:(id:string)=>string;
+ appearanceStates?:ExternalAppearanceChoice[];selectedAppearance?:string;initialNotice?:string;reload?:(profile:string,appearance:string)=>Promise<ExternalWorkspaceResult>;loadOnOpen?:boolean;onClose:()=>void;onCopied?:()=>void;media:(id:string)=>string;
 }){
- const dialog=useRef<HTMLDialogElement>(null),[selectedProfile,setSelectedProfile]=useState(profile),[appearance,setAppearance]=useState(selectedAppearance),[compiled,setCompiled]=useState<ExternalWorkspaceResult>({positive,negative,warnings,attachments,appearanceStates,seconds}),[text,setText]=useState(positive),[negativeText,setNegativeText]=useState(negative),[busy,setBusy]=useState(false),[copyStatus,setCopyStatus]=useState(initialNotice);
+ const defaultProfile=kind==='image'?'universal':'universal-video';
+ const [selectedProfile,setSelectedProfile]=useState(()=>savedProfile(kind,profile||defaultProfile)),[appearance,setAppearance]=useState(selectedAppearance),[compiled,setCompiled]=useState<ExternalWorkspaceResult>({positive,negative,warnings,attachments,appearanceStates,seconds}),[text,setText]=useState(positive),[negativeText,setNegativeText]=useState(negative),[busy,setBusy]=useState(loadOnOpen),[copyStatus,setCopyStatus]=useState(initialNotice),[downloadStatus,setDownloadStatus]=useState(''),[downloading,setDownloading]=useState(false);
+ const dialog=useRef<HTMLDialogElement>(null),opening=useRef(false);
  const warningsKey=JSON.stringify(warnings),attachmentsKey=JSON.stringify(attachments),appearanceStatesKey=JSON.stringify(appearanceStates);
  useEffect(()=>{dialog.current?.showModal();return()=>dialog.current?.close();},[]);
- useEffect(()=>{setSelectedProfile(profile);setAppearance(selectedAppearance);setCompiled({positive,negative,warnings,attachments,appearanceStates,seconds});setText(positive);setNegativeText(negative);setCopyStatus(initialNotice);},[profile,positive,negative,seconds,warningsKey,attachmentsKey,appearanceStatesKey,selectedAppearance,initialNotice]);
- const load=async(nextProfile:string,nextAppearance:string)=>{setSelectedProfile(nextProfile);setAppearance(nextAppearance);try{localStorage.setItem('wanderer.external-profile.'+kind,nextProfile);}catch{}if(!reload)return;setBusy(true);setCopyStatus('');try{const result=await reload(nextProfile,nextAppearance);setCompiled(result);setText(result.positive);setNegativeText(result.negative);}catch(error){setCompiled(old=>({...old,warnings:[{code:'prompt-reload',level:'review',message:(error as Error).message}]}));}finally{setBusy(false);}};
- const textToCopy=text+(negativeText?'\n\nNegative prompt: '+negativeText:'');
- const downloadAll=()=>{for(const item of compiled.attachments??[]){const anchor=document.createElement('a');anchor.href=media(item.assetId);anchor.download=item.filename;anchor.rel='noreferrer';document.body.append(anchor);anchor.click();anchor.remove();}};
- const copy=async()=>{try{await navigator.clipboard.writeText(textToCopy);setCopyStatus('Prompt copied. Attach listed images separately.');onCopied?.();}catch{setCopyStatus('Clipboard unavailable. The prompt remains visible; select and copy it manually.');}};
- return <dialog className="external-prompt-dialog" ref={dialog} aria-label={title} onCancel={event=>{event.preventDefault();onClose();}}>
+ useEffect(()=>{if(loadOnOpen&&reload&&!opening.current){opening.current=true;void load(savedProfile(kind,profile||defaultProfile),selectedAppearance,false);}},[]);
+ useEffect(()=>{if(loadOnOpen)return;setSelectedProfile(savedProfile(kind,profile||defaultProfile));setAppearance(selectedAppearance);setCompiled({positive,negative,warnings,attachments,appearanceStates,seconds});setText(positive);setNegativeText(negative);setCopyStatus(initialNotice);},[profile,positive,negative,seconds,warningsKey,attachmentsKey,appearanceStatesKey,selectedAppearance,initialNotice,loadOnOpen,kind,defaultProfile]);
+ const isEdited=()=>text!==compiled.positive||negativeText!==compiled.negative;
+ async function load(nextProfile:string,nextAppearance:string,confirmEdits=true){
+  if(!isExternalProfileForMedia(nextProfile,kind)||!reload)return;
+  if(confirmEdits&&isEdited()&&!window.confirm('Discard your temporary prompt edits and load the selected profile/state?'))return;
+  setBusy(true);setCopyStatus('');setDownloadStatus('');
+  try{
+   const result=await reload(nextProfile,nextAppearance);
+   setSelectedProfile(nextProfile);setAppearance(nextAppearance);setCompiled(result);setText(result.positive);setNegativeText(result.negative);setCopyStatus('');
+   try{localStorage.setItem('wanderer.external-profile.'+kind,nextProfile);}catch{}
+  }catch(error){
+   setCompiled(old=>({...old,warnings:[...(old.warnings??[]),{code:'prompt-reload',level:'review',message:(error as Error).message,action:'The previous compiled prompt and attachments are still available.'}]}));
+   setCopyStatus('Could not reload this prompt. Your previous prompt and edits are preserved.');
+  }finally{setBusy(false);}
+ }
+ const promptAssetType=compiled.assetType??(kind==='video'?'video':'character-reference');
+ const finalPrompt=text+(negativeText?'\n\nNegative prompt:\n'+negativeText:'');
+ const editedFindings=validateExternalPrompt({assetType:promptAssetType,positive:text,negative:negativeText,attachments:(compiled.attachments??[]).filter(attachmentAvailable),...(compiled.seconds!==undefined?{durationSeconds:compiled.seconds,requiredDurationSeconds:compiled.seconds}:{})});
+ const findings=[...(compiled.warnings??[]).filter(warning=>warning.code!=='edited-prompt-validation'),...editedFindings];
+ const downloadAll=async()=>{
+  const available=(compiled.attachments??[]).filter(attachmentAvailable);
+  if(!available.length){setDownloadStatus('No available references to download.');return;}
+  setDownloading(true);setDownloadStatus('Preparing reference archive…');
+  try{
+   const files:ZipFile[]=[];
+   for(const [index,item] of available.entries()){
+    const response=await fetch(media(item.assetId));if(!response.ok)throw new Error(`${item.filename}: download failed (${response.status}).`);
+    const safeName=item.filename.replace(/[\\/\0]/g,'-')||`reference-${index+1}.img`;
+    const uniqueName=files.some(file=>file.name===safeName)?`${index+1}-${safeName}`:safeName;
+    files.push({name:uniqueName,bytes:new Uint8Array(await response.arrayBuffer())});
+   }
+   const url=URL.createObjectURL(zipFiles(files)),anchor=document.createElement('a');anchor.href=url;anchor.download='wanderhub-prompt-references.zip';anchor.rel='noreferrer';anchor.style.display='none';document.body.append(anchor);anchor.click();anchor.remove();window.setTimeout(()=>URL.revokeObjectURL(url),60_000);
+   setDownloadStatus(`Downloaded ${files.length} approved reference${files.length===1?'':'s'} in one ZIP archive.`);
+  }catch(error){setDownloadStatus(`Could not prepare the reference archive: ${(error as Error).message} Individual downloads remain available below.`);}
+  finally{setDownloading(false);}
+ };
+ const copy=async()=>{
+  if(findings.some(warning=>warning.level==='blocking')){setCopyStatus('Resolve the blocking prompt issue before copying.');return;}
+  try{await navigator.clipboard.writeText(finalPrompt);setCopyStatus('Prompt copied. Attach the listed reference images separately.');onCopied?.();}
+  catch{setCopyStatus('Clipboard unavailable. The final prompt remains visible below; select and copy it manually.');}
+ };
+ return <dialog className="external-prompt-dialog" ref={dialog} aria-label={title} aria-modal="true" onCancel={event=>{event.preventDefault();onClose();}}>
   <div className="dialog-title"><h2>{title}</h2><button type="button" className="icon" aria-label="Close" onClick={onClose}><X/></button></div>
   <div className="form dialog-form">
    <small>Prompt type: {kind}{compiled.seconds!==undefined?` · Target duration: ${compiled.seconds} seconds`:''}</small>
    <label>Target generator<select value={selectedProfile} disabled={busy} onChange={event=>void load(event.target.value,appearance)}>{externalProfileOptions(kind).map(option=><option key={option.id} value={option.id}>{option.label}</option>)}</select></label>
    {!!compiled.appearanceStates?.length&&<label>Character appearance state<select value={appearance} disabled={busy} onChange={event=>void load(selectedProfile,event.target.value)}><option value="">Use approved reference description</option>{compiled.appearanceStates.map(state=><option key={state.sequenceId+'|'+state.stateId} value={state.sequenceId+'|'+state.stateId}>{state.state}</option>)}</select></label>}
-   {busy&&<p role="status">Formatting prompt…</p>}{copyStatus&&<p role="status">{copyStatus}</p>}
-   {(compiled.warnings??[]).map((warning,index)=><p key={warning.code??index} role="status"><strong>{warning.level==='blocking'?'Needs attention':warning.level==='info'?'Note':'Review'}:</strong> {warning.message}{warning.action?' '+warning.action:''}</p>)}
-   <label>Prompt preview<textarea rows={12} aria-label="Complete prompt" value={text} disabled={busy} onChange={event=>setText(event.target.value)}/></label>
+   {busy&&<p role="status">Formatting prompt…</p>}{copyStatus&&<p role="status">{copyStatus}</p>}{downloadStatus&&<p role="status">{downloadStatus}</p>}
+   {findings.map((warning,index)=><p key={(warning.code??'finding')+':'+index} role="status"><strong>{warning.level==='blocking'?'Needs attention':warning.level==='info'?'Note':'Review'}:</strong> {warning.message}{warning.action?' '+warning.action:''}</p>)}
+   <label>Prompt instructions<textarea rows={12} aria-label="Complete prompt instructions" value={text} disabled={busy} onChange={event=>setText(event.target.value)}/></label>
    {!!negativeText&&<label>Negative instructions<textarea rows={4} aria-label="Negative instructions" value={negativeText} disabled={busy} onChange={event=>setNegativeText(event.target.value)}/></label>}
-   <div className="inline"><button type="button" disabled={busy} onClick={()=>{setText(compiled.positive);setNegativeText(compiled.negative);}}>Restore compiled prompt</button></div>
-   {!!compiled.attachments?.length&&<div className="prompt-references" aria-label="Recommended reference images"><div><strong>Recommended reference images</strong> <button type="button" onClick={downloadAll}>Download all</button></div><div className="prompt-reference-grid">{compiled.attachments.map(item=><div key={item.entryId} className="prompt-reference-item"><a href={media(item.assetId)} target="_blank" rel="noreferrer" title={item.title}><img alt={item.title} src={media(item.assetId)}/></a><strong>{item.label}</strong><small>{item.role} · {item.approvalStatus}</small><small>Version {item.versionId}</small><small>{item.purpose}</small><a href={media(item.assetId)} download={item.filename}>Download {item.filename}</a></div>)}</div></div>}
-   <div className="dialog-actions"><button type="button" className="primary" disabled={busy} onClick={()=>void copy()}>Copy prompt</button><button type="button" onClick={onClose}>Close</button></div>
+   <details className="external-final-preview"><summary>Exact text copied</summary><pre>{finalPrompt}</pre></details>
+   <details className="external-prompt-details"><summary>Details</summary><dl>{compiled.renderingStyle&&<div><dt>Rendering style</dt><dd>{compiled.renderingStyle}</dd></div>}{compiled.aspectRatio&&<div><dt>Aspect ratio</dt><dd>{compiled.aspectRatio}</dd></div>}{compiled.seconds!==undefined&&<div><dt>Resolved duration</dt><dd>{compiled.seconds} seconds</dd></div>}{compiled.compilerVersion&&<div><dt>Compiler</dt><dd>{compiled.compilerVersion}</dd></div>}<div><dt>Profile</dt><dd>{selectedProfile}</dd></div>{(compiled.provenance||compiled.note)&&<div><dt>Prompt source</dt><dd>{compiled.provenance??compiled.note}</dd></div>}</dl></details>
+   <div className="inline"><button type="button" disabled={busy||!isEdited()} onClick={()=>{setText(compiled.positive);setNegativeText(compiled.negative);setCopyStatus('Compiled prompt restored.');}}>Restore compiled prompt</button></div>
+   {!!compiled.attachments?.filter(attachmentAvailable).length&&<div className="prompt-references" aria-label="Recommended reference images"><div className="prompt-reference-heading"><strong>Recommended reference images</strong> <button type="button" disabled={busy||downloading} onClick={()=>void downloadAll()}>{downloading?'Preparing ZIP…':'Download all (ZIP)'}</button></div><div className="prompt-reference-grid">{compiled.attachments.filter(attachmentAvailable).map(item=><div key={item.entryId} className="prompt-reference-item"><a href={media(item.assetId)} target="_blank" rel="noreferrer" title={item.title}><img alt={item.title} src={media(item.assetId)}/></a><strong>{item.label}</strong><small>{item.role} · {item.approvalStatus}</small><small>Version {item.versionId}</small><small>{item.purpose}</small><a href={media(item.assetId)} download={item.filename}>Download {item.filename}</a></div>)}</div></div>}
+   <div className="dialog-actions"><button type="button" className="primary" disabled={busy||findings.some(warning=>warning.level==='blocking')} onClick={()=>void copy()}>Copy Prompt</button><button type="button" onClick={onClose}>Close</button></div>
   </div>
  </dialog>;
 }

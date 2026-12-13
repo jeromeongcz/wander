@@ -24,7 +24,7 @@ test('the external prompt of an opening frame is complete and deterministic, and
   assert.equal(a.status,200,JSON.stringify(a.body).slice(0,200));
   assert.equal(a.body.profile,'external');
   assert.equal(a.body.aspectRatio,'9:16');
-  assert.equal(a.body.compilerVersion,'external-prompt-v2.5');
+  assert.equal(a.body.compilerVersion,'external-prompt-v2.6');
   assert.match(a.body.positive,/Use the actual project aspect ratio: 9:16/);
   assert.deepEqual(a.body.omitted,[],'the external profile omits nothing for length');
   assert.ok(a.body.positive.length>0);
@@ -56,7 +56,8 @@ test('an opening video prompt states authored video coverage and exact duration 
   assert.match(shot.body.positive,/Create one continuous 7 second video/);
   assert.match(shot.body.positive,/Starting state/);
   assert.match(shot.body.positive,/Ending state/);
-  assert.match(shot.body.positive,/Avoid[\s\S]*unintended cuts/);
+  assert.match(shot.body.positive,/Avoid\n[\s\S]*unintended cuts/);
+  assert.doesNotMatch(shot.body.positive,/Starting state[\s\S]{0,1000}Create one full-body|Create one full-body/,'video prompts do not include full image-generation directions');
   const opened=await f.get(base+'/sequences/video-prompt/'+opening+'?coverage=opening');
   assert.equal(opened.status,200,JSON.stringify(opened.body).slice(0,200));
   assert.equal(opened.body.coverage,'opening');
