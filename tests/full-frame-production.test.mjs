@@ -422,6 +422,35 @@ test('V5.2 per-subject state overrides replace inherited clothing and preserve u
  assert.throws(()=>validateSequences([{...sequence,stateDirections:[{...sequence.stateDirections[0],visibleSubjectIds:[]}]}],options),/distinct visible registered identities/);
 });
 
+test('multi-character frames preserve separate identities, authored placement and face-readability limits',()=>{
+ const sequence=fullFrame({stateDirections:[{state:'Static composition',change:'new-composition',preserve:'Keep each person distinct',faceImportance:'required',framing:'Wide establishing view',subjectStates:[
+  {identityId:'shige',importance:'primary',appearance:'Elderly woman',clothing:'Indigo kimono',placement:'foreground left',faceVisible:true},
+  {identityId:'ren',importance:'secondary',appearance:'Early 30s, black shoulder-length hair tied at the nape',clothing:'Brown travel coat',placement:'midground right',depth:'midground',faceVisible:true},
+  {identityId:'taro',importance:'extra',appearance:'Elderly man with white hair',clothing:'Charcoal robe',placement:'background center',depth:'background',faceVisible:false},
+ ]}]});
+ const draft={characters:[
+  {name:'Grandmother Shige',description:'Stooped elderly woman with grey hair',identity:{id:'shige',fields:{Age:'Elderly',Hair:'Grey hair','Facial characteristics':'Gentle lined face',Clothing:'Indigo kimono'}}},
+  {name:'Sato Ren',description:'Lean adult with a narrow face',identity:{id:'ren',fields:{Age:'Early 30s',Hair:'Black shoulder-length hair tied at the nape','Facial characteristics':'Narrow face',Clothing:'Brown travel coat'}}},
+  {name:'Grandfather Taro',description:'Broad elderly man',identity:{id:'taro',fields:{Age:'Elderly',Hair:'White hair',Clothing:'Charcoal robe'}}},
+ ],environments:[],props:[],artDirection:{fields:{}},scenes:[{title:'Village gathering',environment:'',production:{id:'scene',shots:[{id:'shot',title:'Three generations',seconds:4,fields:{Framing:'Wide establishing view'},characterIds:['shige','ren','taro'],objectIds:[],camera:'Static',sequences:[sequence]}]}}]};
+ const [asset]=planAssets(draft,{config:{renderingStyle:'Illustrated'}}).assets;
+ const people=asset.compiler.resolvedSpecification.fragments.filter(f=>f.label==='Character identity if visible');
+ assert.equal(people.length,3);
+ assert.match(people[0].value,/Grandmother Shige.*primary subject.*foreground left.*face visible in this state/);
+ assert.match(people[1].value,/Sato Ren.*secondary subject.*black shoulder-length hair.*midground right/);
+ assert.match(people[2].value,/Grandfather Taro.*extra subject.*background center.*face intentionally not visible/);
+ assert.doesNotMatch(people[0].value,/Sato Ren|Grandfather Taro/);
+ assert.doesNotMatch(people[1].value,/Grandmother Shige|Grandfather Taro/);
+ assert.doesNotMatch(people[2].value,/Grandmother Shige|Sato Ren/);
+ const subjects=asset.compiler.resolvedVisualContext.subjects;
+ assert.deepEqual(subjects.map(s=>s.identityId),['shige','ren','taro']);
+ assert.deepEqual(subjects.map(s=>s.importance?.value),['primary','secondary','extra']);
+ assert.deepEqual(subjects.map(s=>s.faceVisible?.value),[true,true,false]);
+ assert.ok(asset.compiler.reviewWarnings.some(w=>/facial readability may not be achievable/.test(w)));
+ assert.match(asset.prompt,/Wide establishing view/);
+ assert.doesNotMatch(asset.negativePrompt??asset.negative,/single person|only one person/i);
+});
+
 test('an AI state whose primary identity its visible list leaves out keeps that identity as a visible subject; saved plans still refuse it',async()=>{
  const {validateSequences}=await import('../app/server/creative/sequences.mjs');
  const {repairShot}=await import('../app/server/creative/repair.mjs');

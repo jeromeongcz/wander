@@ -48,7 +48,11 @@ export function resolveFullFrameVisual({shot,sequence,scene,subjects,style,visua
    // the clothing field; structured unaffected identity facts still survive.
    if(subjectState?.appearance!==undefined)for(const key of ['Physical appearance','Anatomy and proportions','Facial characteristics','Hair','Appearance restrictions'])delete identityFields[key];
    if(subjectState?.clothing!==undefined){delete identityFields.Clothing;delete identityFields.Accessories;}
-   const value=[text(subject.name),subjectState?.appearance!==undefined||subjectState?.clothing!==undefined?'':text(subject.description),...pairs(identityFields,(identityKeys[kind]??[]).filter(key=>kind!=='background'||!hasOverride(key==='Lighting'?'lighting':key==='Atmosphere'?'atmosphere':'__none__'))).map(p=>p.label+': '+p.value),...['appearance','clothing','pose','placement','expression','action','facing','depth','target'].flatMap(key=>subjectState?.[key]?[(({target:'interacting with'})[key]??key)+': '+subjectState[key]]:[]),...(subjectState?.changes===false?['remains stationary, unchanged from the preceding state']:[])].filter(Boolean).join('; ');
+   const facePriority=stateDirection?.faceImportance;
+   const faceRequested=facePriority==='required'||facePriority==='useful';
+   const showFaceDetail=kind==='character'&&faceRequested&&subjectState?.faceVisible!==false&&subjectState?.depth!=='background'&&subjectState?.importance!=='extra'&&subjectState?.importance!=='crowd';
+   const faceVisibility=subjectState?.faceVisible===false?'face intentionally not visible in this state':subjectState?.faceVisible===true?'face visible in this state':showFaceDetail?'facial features should remain readable where the authored framing permits':'';
+   const value=[text(subject.name),subjectState?.appearance!==undefined||subjectState?.clothing!==undefined?'':text(subject.description),...pairs(identityFields,(identityKeys[kind]??[]).filter(key=>kind!=='background'||!hasOverride(key==='Lighting'?'lighting':key==='Atmosphere'?'atmosphere':'__none__'))).map(p=>p.label+': '+p.value),...(subjectState?.importance?[subjectState.importance+' subject']:[]),...['appearance','clothing','pose','placement','expression','action','facing','depth','target'].flatMap(key=>subjectState?.[key]?[(({target:'interacting with'})[key]??key)+': '+subjectState[key]]:[]),...(faceVisibility?[faceVisibility]:[]),...(subjectState?.changes===false?['remains stationary, unchanged from the preceding state']:[])].filter(Boolean).join('; ');
    add(kind==='background'?'Location appearance':kind==='character'?'Character identity if visible':'Object identity if visible',value,!legacyBudget);
  }
  add('Continuity',!legacyBudget&&stateDirection?.subjectStates?.some(s=>s.clothing!==undefined||s.appearance!==undefined)?'Preserve unaffected identity, camera perspective and location; honor the explicitly authored appearance changes.':'Preserve identity, established clothing, camera perspective, location and unaffected details; depict only the current visible state.');
@@ -86,10 +90,19 @@ export function resolveFullFrameVisual({shot,sequence,scene,subjects,style,visua
    if(textConflict)conflicts.push({code:'visible-text-negative',severity:'warning',detail:'Authored negative guidance may conflict with required visible text.'});
    if(!text(state)&&animated)conflicts.push({code:'missing-state',severity:'blocking',detail:'Animated visual occurrence has no visible state description.'});
  }
- const reviewWarnings=!legacyBudget&&overrides.length?['Structured overrides have precedence. Review retained identity descriptions, style guidance and other free text for contradictory instructions; semantic compatibility is not automatically verified.']:[];
+ const faceReadabilityWarning=()=>{
+   if(legacyBudget||stateDirection?.faceImportance!=='required')return null;
+   const wide=/\b(?:wide|establishing|long shot|aerial|distant|extreme long)\b/i.test(framing);
+   const limitedSubjects=(stateDirection?.subjectStates??[]).filter(item=>item.importance==='primary'||item.importance==='secondary').filter(item=>item.faceVisible===false||item.depth==='background');
+   if(!wide&&!limitedSubjects.length)return null;
+   const reasons=[wide?'the authored framing is wide or distant':'',limitedSubjects.length?'a primary or secondary subject is distant or has its face marked not visible':''].filter(Boolean).join('; ');
+   return `Required facial readability may not be achievable because ${reasons}. Review the authored face visibility and framing; the compiler did not change the camera.`;
+ };
+ const faceWarning=faceReadabilityWarning();
+ const reviewWarnings=[...(!legacyBudget&&overrides.length?['Structured overrides have precedence. Review retained identity descriptions, style guidance and other free text for contradictory instructions; semantic compatibility is not automatically verified.']:[]),...(faceWarning?[faceWarning]:[])];
  const resolvedContext=resolveFrameVisualContext({assetType:progression.assetType,renderingStyle:visual.renderingStyle,state:text(state)||(!animated?text(sequence.action):''),previousState:progression.previousState,
    sequenceId:sequence.id,occurrenceId:progression.stateId??shot.id,previousOccurrenceId:progression.previousStateId,stateAt:progression.at,stateIndex:progression.index,stateCount:progression.count,
-   sourceStateIndex:progression.sourceStateIndex,sourceStateCount:progression.sourceStateCount,
+   sourceStateIndex:progression.sourceStateIndex,sourceStateCount:progression.sourceStateCount,faceImportance:stateDirection?.faceImportance,
    fragments,identities:subjects.map(({kind,subject})=>({id:(subject.identity??subject).id,name:subject.name,kind,description:subject.description,fields:(subject.identity??subject).fields??{}})),subjectStates:legacyBudget?[]:stateDirection?.subjectStates??[],negativeInstructions:negativeParts.map(text).filter(Boolean).join(', ')});
  resolvedContext.ambiguities=conflicts.map(conflict=>({code:conflict.code,source:conflict.detail,detail:conflict.detail}));
  return {fragments,overrides,negativeParts,visibleText,textConflict,technique,renderingStyle:visual.renderingStyle,framing,focus,primaryConditioningId:stateDirection?.primaryConditioningId??null,reviewWarnings,conflicts,visibleIdentities:subjects.map(({kind,subject})=>({id:(subject.identity??subject).id,name:subject.name,kind})),subjectStates:legacyBudget?[]:stateDirection?.subjectStates??[],stateProgression:progression,resolvedContext,
