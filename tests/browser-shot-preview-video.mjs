@@ -5,17 +5,19 @@ import {mkdtemp,readFile,rm} from 'node:fs/promises';
 import {tmpdir} from 'node:os';
 import {join} from 'node:path';
 import {chromium} from 'playwright-core';
-import {app,mockComfy} from './helpers/imagegen-fixtures.mjs';
+import {app,mockComfy,png} from './helpers/imagegen-fixtures.mjs';
 import {sequenceControlFixture} from './helpers/sequence-control-fixture.mjs';
 
 test('Artwork Shot Preview automatically plays active video with a separate responsive timeline',async t=>{
  const dir=await mkdtemp(join(tmpdir(),'wanderhub-shot-preview-'));t.after(()=>rm(dir,{recursive:true,force:true}));
  const mock=await mockComfy();mock.hold();t.after(()=>{mock.release();return mock.close();});
  const f=await app(t,{mock});
- const setup=await sequenceControlFixture(f,{prepare:false,fullFrame:true,animated:true,productionMode:'guided',shotLengths:[6,2],duration:8,
+ const setup=await sequenceControlFixture(f,{prepare:false,fullFrame:true,animated:true,productionMode:'guided',audio:true,shotLengths:[6,2],duration:8,
   visualStates:Array.from({length:7},(_,i)=>`${i*.75}s - Traveler advances along the trail, planned position ${i+1}`)});
  const base='/projects/'+setup.id,report=(await f.get(setup.scope)).body;
  const opening=report.openingFrameApproval.openings[0].fingerprint;
+ const openingImage=await fetch(f.url()+'/api'+setup.scope+'/import/'+opening,{method:'POST',headers:{'Content-Type':'image/png','X-Wanderer':'1','X-File-Name':'unprepared-opening.png'},body:png(320,180)});
+ assert.equal(openingImage.status,201);
  const file=join(dir,'shot.mp4');
  execFileSync('ffmpeg',['-v','error','-y','-f','lavfi','-i','testsrc2=s=640x360:r=24:d=6','-c:v','libx264','-pix_fmt','yuv420p','-an',file]);
  const uploaded=await fetch(f.url()+'/api'+base+'/media-candidates?target='+encodeURIComponent('opening:'+opening)+'&coverage=shot',
@@ -41,6 +43,13 @@ test('Artwork Shot Preview automatically plays active video with a separate resp
  await history.getByRole('button',{name:'Use for this shot',exact:true}).click();
  await history.getByLabel('Close',{exact:true}).click();
  await page.getByText('Uploaded video playback',{exact:true}).waitFor();
+ await page.getByText('Entire-shot video active · 7/7 states covered',{exact:true}).waitFor();
+ await page.getByText(/Visual preview only · Audio pending:/).waitFor();
+ await page.getByRole('group',{name:'Artwork actions',exact:true}).getByRole('button',{name:'Prepare shot audio',exact:true}).waitFor();
+ assert.equal(await page.getByRole('button',{name:'Prepare Opening Frame',exact:true}).count(),0);
+ assert.equal(await page.getByRole('list',{name:'Visual states'}).getByText('Covered by active video',{exact:true}).count(),7);
+ assert.equal(await page.getByRole('button',{name:'Approve Shot',exact:true}).isDisabled(),true,'pending audio still blocks final approval');
+
  await player.locator('canvas:not([hidden])').waitFor();
  await player.getByRole('button',{name:'Play',exact:true}).click();
  await page.waitForFunction(()=>Number(document.querySelector('.shot-player [aria-label="Preview timeline"]').value)>.5);
@@ -65,7 +74,12 @@ test('Artwork Shot Preview automatically plays active video with a separate resp
   assert.ok(geometry.left>=0&&geometry.right<=width,JSON.stringify(geometry));assert.deepEqual(geometry.outside,[]);
   assert.ok(geometry.timelineTop>=geometry.modeBottom+4,'timeline markers have their own row below mode tabs');
  }
+ await page.locator('.shot-artwork-body').screenshot({path:'/tmp/wanderhub-video-coverage-desktop.png'});
  await page.setViewportSize({width:390,height:844});await player.screenshot({path:'/tmp/wanderhub-shot-preview-after.png'});
+ await page.getByRole('group',{name:'Artwork actions',exact:true}).getByRole('button',{name:'Prepare shot audio',exact:true}).click();
+ await page.getByLabel('Planned audio timeline',{exact:true}).waitFor();
+ await page.getByRole('button',{name:'Artwork & Keyframes',exact:true}).click();
+ await page.getByText('Uploaded video playback',{exact:true}).waitFor();
  // A failed reload is visible and retryable, and a late response for this shot cannot populate another shot.
  await page.route('**/sequences/preview',route=>route.fulfill({status:503,contentType:'application/json',body:JSON.stringify({error:'Preview temporarily unavailable'})}));
  await page.reload({waitUntil:'domcontentloaded'});await page.getByText('Preview temporarily unavailable',{exact:true}).waitFor();
