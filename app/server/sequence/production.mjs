@@ -433,13 +433,13 @@ export function createSequenceProduction({store,creative,imagegen,publish,media,
   function artworkCandidates(loaded,frame){
     return (loaded.byKey.get(frame.fingerprint)??[]).map(c=>({...c,prepared:loaded.byVersion.get(frame.fingerprint+':'+c.id)??null}));
   }
-  /** Phase 3C readiness: a keyframe of a shot whose picture is an active approved clip is covered, not a missing picture.
-   * The opening is not covered: its own approval still stands. */
+  /** Active current full-shot media covers every state, including the opening, without approving saved images. */
   function coveredByClip(id,loaded,row){
-    if(!row.uses?.length||openingSequences(loaded.plan).some(seq=>seq.assets[0]===row.fingerprint))return false;
-    if(row.uses.some(use=>!!activeVideoRow(id,use.shotId)))return true;
+    if(!row.uses?.length)return false;
+    if(row.uses.every(use=>{const source=activeVideoRow(id,use.shotId);return source&&clipCurrent(id,source.fingerprint,'shot',source.start_seconds,source.end_seconds,loaded);}))return true;
+    if(openingSequences(loaded.plan).some(seq=>seq.assets[0]===row.fingerprint))return false;
     // Phase 9: a keyframe between two approved interval clips is covered too.
-    const shotId=row.uses[0].shotId,rows=intervalRows(id,shotId);
+    const shotId=row.uses[0].shotId,rows=intervalRows(id,shotId).filter(r=>clipCurrent(id,r.fingerprint,intervalIsOpening(loaded,r.fingerprint)?'opening':'keyframe',r.start_seconds,r.end_seconds,loaded));
     const seq=openingSequences(loaded.plan).find(s=>s.assets.includes(row.fingerprint));
     if(!rows.length||!seq)return false;
     const active=seq.assets.map(f=>rows.some(r=>r.fingerprint===f));
@@ -554,7 +554,7 @@ export function createSequenceProduction({store,creative,imagegen,publish,media,
     const acceptedGeneratedStates=plan.assets.filter(frame=>loaded.visualAccepted.has(frame.fingerprint)&&generatedStates.get(frame.fingerprint)?.has(bindings.get(frame.fingerprint)?.original_id));
     const candidatesForAccepted=acceptedGeneratedStates.reduce((n,frame)=>n+generatedStates.get(frame.fingerprint).size,0);
     const resourceUsage={imageSamples:imageUsage.samples,imageSeconds:imageUsage.seconds,aiByProcess:totals,acceptedGeneratedStates:acceptedGeneratedStates.length,candidatesForAccepted,generatedCandidatesPerAcceptedState:acceptedGeneratedStates.length?candidatesForAccepted/acceptedGeneratedStates.length:null};
-    const preflight={policy:loaded.config.generation?.productionMode??'fast',capabilities:'unverified',resourceUsage,summary:{planned:plan.assets.length,currentSlots,missing,readyMissing:opening.ready.length,deferred:new Set(opening.waiting.map(item=>item.fingerprint)).size,referenceBlockers:referenceNeeds.length,budgetRemaining:Number.isFinite(budget)?Math.max(0,budget-currentSlots):null,measuredSamples:measuredCount},findings:plan.assets.flatMap(a=>[
+    const preflight={policy:loaded.config.generation?.productionMode??'fast',capabilities:'unverified',resourceUsage,summary:{planned:plan.assets.length,currentSlots,missing,readyMissing:opening.ready.length,deferred:new Set(opening.waiting.map(item=>item.fingerprint)).size,referenceBlockers:referenceNeeds.length,budgetRemaining:Number.isFinite(budget)?Math.max(0,budget-currentSlots):null,measuredSamples:measuredCount},findings:artworkRows.filter(a=>!a.covered).flatMap(a=>[
       ...(a.compiler?.conflicts??[]).map(f=>({...f,fingerprint:a.fingerprint})),
       ...(missingRows.some(m=>m.fingerprint===a.fingerprint)&&a.referenceOutdated?[{fingerprint:a.fingerprint,severity:'blocking',code:'stale-reference',detail:'A relevant approved reference is outdated; review the dependency before replacing artwork.'}]:[]),
       ...(a.compiler?.requiredOmissions?.length?[{fingerprint:a.fingerprint,severity:'blocking',code:'prompt-budget',detail:'Essential prompt fields omitted: '+a.compiler.requiredOmissions.join(', ')}]:[]),
@@ -647,8 +647,8 @@ export function createSequenceProduction({store,creative,imagegen,publish,media,
   }
   /** Phase 3B: where a video for an opening frame must play. 'opening' ends at the next state boundary from the schedule;
    * 'shot' covers the whole shot. An opening interval that the schedule cannot define is refused rather than guessed. */
-  function openingCoverage(id,fingerprint,coverage){
-    const {plan,shots}=load(id);
+  function openingCoverage(id,fingerprint,coverage,loaded=load(id)){
+    const {plan,shots}=loaded;
     const sequence=openingSequences(plan).find(s=>s.assets[0]===fingerprint);
     const asset=plan.assets.find(x=>x.fingerprint===fingerprint);
     if(!sequence||!asset)throw err(404,'This picture is not an opening frame in the approved plan.');
@@ -667,9 +667,9 @@ export function createSequenceProduction({store,creative,imagegen,publish,media,
     return {coverage:'opening',startSeconds:timing.start,endSeconds:boundary,requiredSeconds:boundary-timing.start,shotSeconds};
   }
   /** Phase 4: where a keyframe video must play. A keyframe runs from its own time to the next keyframe, or to the end of its sequence. */
-  function keyframeCoverage(id,fingerprint,coverage){
+  function keyframeCoverage(id,fingerprint,coverage,loaded=load(id)){
     if(coverage!=='keyframe')throw err(400,'Keyframe video uses keyframe coverage.');
-    const {plan,shots}=load(id);
+    const {plan,shots}=loaded;
     const sequence=openingSequences(plan).find(s=>s.assets.includes(fingerprint));
     const asset=plan.assets.find(x=>x.fingerprint===fingerprint);
     if(!sequence||!asset||sequence.assets[0]===fingerprint)throw err(404,'This picture is not a keyframe of an animated shot in the approved plan.');
@@ -1288,7 +1288,7 @@ export function createSequenceProduction({store,creative,imagegen,publish,media,
     })();
     return {id:job};
   }
-  function compile(id,scope={},loaded=load(id),fps=loaded.fps??30){
+  function compile(id,scope={},loaded=load(id),fps=loaded.fps??30,{allowMissingAudio=false}={}){
     const attachments=new Map(loaded.attachments);
     const selected=loaded.shots.filter(q=>(!scope.shotId||q.id===scope.shotId)&&(!scope.sceneId||q.sceneId===scope.sceneId));
     for(const q of selected)for(const s of q.sequences){
@@ -1306,7 +1306,8 @@ export function createSequenceProduction({store,creative,imagegen,publish,media,
     const built=shots.map(shot=>{
       const rows=audio.filter(a=>a.shot.id===shot.id);
       const settings=new Map();
-      const raw=rows.map(({seq,saved,key})=>{
+      // Only scoped visual preview opts in; approval, composition and export retain strict audio readiness.
+      const raw=rows.filter(({saved})=>!allowMissingAudio||!!saved).map(({seq,saved,key})=>{
         if(!saved)throw err(409,'Prepare timed audio for '+seq.name+' before preview or approval.');
         const {phones,visemes,captions}=JSON.parse(saved.metadata),mix=cueMix(id,seq,key,saved);
         settings.set(seq.id,{...mix,sourceEnd:mix.trimEnd??saved.duration});
@@ -1355,13 +1356,14 @@ export function createSequenceProduction({store,creative,imagegen,publish,media,
         // Phase 4 (D2): a shot whose speech overflows its duration cannot be newly approved. Its historical approval is kept as recorded.
         if(timingBlocked.has(q.id))return {id:q.id,sceneId:q.sceneId,approved:prior.get(q.id)?.fingerprint===fingerprint,ready:false,timingBlocked:true,fingerprint,
           reason:'Speech overflows this shot’s duration. Fix the shot timing in Speech & Timing before approving it.',scenePlanApproved:scenePlanApproved(creativeState.draft,q.sceneId)};
-        if(loaded.plan.assets.some(a=>loaded.visualRejected.has(a.fingerprint)&&a.uses.some(u=>u.shotId===q.id)))throw err(409,'This shot has artwork marked Needs correction. Resolve or explicitly acknowledge the visual issue before approving the shot.');
-        if(loaded.config.generation?.productionMode==='guided'&&loaded.plan.assets.some(a=>a.fullFrame&&a.uses.some(u=>u.shotId===q.id)&&!loaded.visualReviewed.has(a.fingerprint)))throw err(409,'Guided production requires a visual assessment for each active complete-shot artwork. Review or explicitly acknowledge the outstanding visual issue before approving the shot.');
+        const activeArtwork=loaded.plan.assets.filter(a=>a.uses.some(u=>u.shotId===q.id)&&!coveredByClip(id,loaded,a));
+        if(activeArtwork.some(a=>loaded.visualRejected.has(a.fingerprint)))throw err(409,'This shot has artwork marked Needs correction. Resolve or explicitly acknowledge the visual issue before approving the shot.');
+        if(loaded.config.generation?.productionMode==='guided'&&activeArtwork.some(a=>a.fullFrame&&!loaded.visualReviewed.has(a.fingerprint)))throw err(409,'Guided production requires a visual assessment for each active complete-shot artwork. Review or explicitly acknowledge the outstanding visual issue before approving the shot.');
         if(compiled.actionWarnings?.length)throw new CreativeError(409,compiled.actionWarnings[0].detail+' Adjust the action timing or select a frame rate where every state is visible.');
-        const boundArtwork=loaded.plan.assets.filter(row=>row.uses.some(use=>use.shotId===q.id))
+        const boundArtwork=activeArtwork
           .map(row=>[row.fingerprint,loaded.bindings.get(row.fingerprint)?.original_id??null]);
         const motionBasis=q.sequences.some(seq=>seq.fullFrame)?hash(['shot-motion-review-v1',loaded.project.format,compiled.fps,compiled.seconds,
-          boundArtwork,compiled.layers,compiled.camera,compiled.effects,q.motionIntents??[],q.sequences.filter(seq=>seq.method!=='audio').map(seq=>[seq.id,seq.start,seq.end,seq.poses])]):null;
+          boundArtwork,compiled.layers,compiled.camera,compiled.effects,q.motionIntents??[],q.sequences.filter(seq=>seq.method!=='audio').map(seq=>[seq.id,seq.start,seq.end,seq.poses]),...(compiled.sourceVideo||compiled.sourceIntervals?.length?[{sourceVideo:compiled.sourceVideo,sourceIntervals:compiled.sourceIntervals}]:[])]):null;
         const saved=prior.get(q.id);
         return {id:q.id,sceneId:q.sceneId,approved:saved?.fingerprint===fingerprint&&(saved.motion_basis==null||saved.motion_basis===motionBasis),ready:true,fingerprint,motionBasis,
           motionReviewed:!!motionBasis&&reviews.get(q.id)===motionBasis,scenePlanApproved:scenePlanApproved(creativeState.draft,q.sceneId)};
@@ -1455,10 +1457,12 @@ export function createSequenceProduction({store,creative,imagegen,publish,media,
   function preview(id,body){
     if(!body?.shotId&&!body?.sceneId&&body?.all!==true)throw err(400,'Select a shot, scene or the whole project for preview.');
     const {shotId,sceneId}=body,fps=body.fps??outputRate(id);
+    const visualOnly=body.visualOnly===true;
+    if(visualOnly&&(!shotId||sceneId||body.all===true||body.composition===true))throw err(400,'Visual-only preview requires one shot without composition.');
     if(![24,30].includes(fps))throw err(400,'Choose an output frame rate of 24 or 30 fps.');
     const loaded=load(id,{fps});
     const shots=body.composition===true?composed(id,loaded,fps).filter(q=>(!shotId||q.id===shotId)&&(!sceneId||loaded.shots.find(s=>s.id===q.id)?.sceneId===sceneId)):
-      compile(id,{shotId,sceneId},loaded,fps);
+      compile(id,{shotId,sceneId},loaded,fps,{allowMissingAudio:visualOnly});
     if(!shots.length)throw err(404,'Select a valid shot or scene.');
     let seconds=0;
     const sceneTimeline=shots.map(s=>{const playStart=seconds;seconds+=s.seconds;return {...s,playStart,playEnd:seconds};});
@@ -1468,7 +1472,8 @@ export function createSequenceProduction({store,creative,imagegen,publish,media,
     const sceneSeconds=seconds;
     const timeline=sceneTimeline.map(s=>({...s,playStart:s.playStart+lead,playEnd:s.playEnd+lead}));
     seconds=lead+sceneSeconds+tail;
-    const reviewVersions=body.composition===true?null:Object.fromEntries(shots.map(q=>[q.id,shotSignature(q)]));
+    const missingAudio=visualOnly?audioRows(id,loaded,{shotId}).filter(row=>!row.saved).map(({seq})=>({id:seq.id,title:seq.name})):[];
+    const reviewVersions=body.composition===true||missingAudio.length?null:Object.fromEntries(shots.map(q=>[q.id,shotSignature(q)]));
     // Master audio for the preview: the same plan as the export, so the browser hears what the export will mix. Shot-level previews have none.
     let master=null;
     if(body.all===true||sceneId){
@@ -1486,7 +1491,7 @@ export function createSequenceProduction({store,creative,imagegen,publish,media,
     // A shot with an active clip previews the clip: its file address is given here, the same clip export uses.
     const previewShots=timeline.map(s=>s.sourceIntervals?{...s,sourceIntervals:s.sourceIntervals.map(v=>({...v,src:`/api/projects/${encodeURIComponent(id)}/media-candidates/${encodeURIComponent(v.candidateId)}/file`}))}:s.sourceVideo?{...s,sourceVideo:{candidateId:s.sourceVideo.candidateId,mime:s.sourceVideo.mime,trimStartSeconds:s.sourceVideo.trimStartSeconds,audio:s.sourceVideo.audio,
       src:`/api/projects/${encodeURIComponent(id)}/media-candidates/${encodeURIComponent(s.sourceVideo.candidateId)}/file`}}:s);
-    return {seconds,fps,shots:previewShots,reviewVersions,motionReviewVersions,actionWarnings:shots.flatMap(q=>q.actionWarnings??[]),...(master?{master}:{}),
+    return {seconds,fps,shots:previewShots,reviewVersions,motionReviewVersions,...(missingAudio.length?{missingAudio}:{}),actionWarnings:shots.flatMap(q=>q.actionWarnings??[]),...(master?{master}:{}),
       ...(lead||tail?{titles:{intro:{text:titles.intro.text,seconds:lead},outro:{text:titles.outro.text,seconds:tail},leadSeconds:lead,sceneEnd:lead+sceneSeconds}}:{})};
   }
   // Snapshot only fully approved, ready scenes after an explicit shot/scene approval. Store exact compiled shots;
@@ -1731,9 +1736,9 @@ export function createSequenceProduction({store,creative,imagegen,publish,media,
   function shotIntervals(id,shotId){return intervalsOf(id,shotId);}
   /** Phase 9: a clip still matches the plan when its interval is the one the plan gives today. A clip that no longer matches is
    * stale: it is not used in preview or export until it is replaced. Nothing is regenerated. */
-  function clipCurrent(id,fingerprint,coverage,start,end){
+  function clipCurrent(id,fingerprint,coverage,start,end,loaded){
     try{
-      const live=coverage==='keyframe'?keyframeCoverage(id,fingerprint,'keyframe'):openingCoverage(id,fingerprint,coverage);
+      const live=coverage==='keyframe'?keyframeCoverage(id,fingerprint,'keyframe',loaded):openingCoverage(id,fingerprint,coverage,loaded);
       return Math.abs(live.startSeconds-start)<1e-9&&Math.abs(live.endSeconds-end)<1e-9;
     }catch{return false;}
   }

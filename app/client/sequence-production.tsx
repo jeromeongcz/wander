@@ -58,7 +58,7 @@ type Sheet={renderingStyle?:string;preflight?:{policy:'guided'|'fast';capabiliti
   adjustments:Record<string,{speed:number;intensity:number;start?:number;end?:number;camera?:{pan:number;tilt:number;zoom:number;shake:number;easing:'smooth'|'linear'|'ease-in'|'ease-out'|'ease-in-out'}}>;audio:{id:string;title:string;shotId:string;hasAudio:boolean;kind:string;voice:string;language:string;engine:string|null;assetId:string|null;duration:number|null;mix:{revision:number;gain:number;trimStart:number;trimEnd:number|null;fadeIn:number;fadeOut:number};versions:{id:string|null;assetId:string;duration:number;created:number;compatible:boolean;source:string}[]}[];approvals:{visuals:boolean;compose:boolean;shots:Decision[]};sceneVersions?:{sceneId:string;fingerprint:string|null;approvedAt:number|null;versions:number;current:boolean}[]};
 // Master audio timed on the whole-project clock: scene sound (sound effects and beds) and background music (D3, D4).
 type MasterCue={src:string;start:number;duration:number;mediaStart:number;volume:number};
-type Preview={seconds:number;fps?:24|30;titles?:{intro:{text:string;seconds:number};outro:{text:string;seconds:number};leadSeconds:number;sceneEnd:number};actionWarnings?:{actionId:string;state:string;fps:number;detail:string}[];reviewVersions?:Record<string,string>|null;motionReviewVersions?:Record<string,string>;shots:(SequenceShot&{playStart:number;playEnd:number;title:string;cues:{start:number;end:number;text:string}[];audio:{src:string;start:number;duration:number;offset:number;gain:number;fade?:CueFade}[];sourceVideo?:{candidateId:string;mime:string;src:string}|null;sourceIntervals?:{candidateId:string;startSeconds:number;endSeconds:number;trimStartSeconds:number;mime:string;src:string}[]})[]; master?:{sceneCues:MasterCue[];music:MasterCue[]}};
+type Preview={missingAudio?:{id:string;title:string}[];seconds:number;fps?:24|30;titles?:{intro:{text:string;seconds:number};outro:{text:string;seconds:number};leadSeconds:number;sceneEnd:number};actionWarnings?:{actionId:string;state:string;fps:number;detail:string}[];reviewVersions?:Record<string,string>|null;motionReviewVersions?:Record<string,string>;shots:(SequenceShot&{playStart:number;playEnd:number;title:string;cues:{start:number;end:number;text:string}[];audio:{src:string;start:number;duration:number;offset:number;gain:number;fade?:CueFade}[];sourceVideo?:{candidateId:string;mime:string;src:string}|null;sourceIntervals?:{candidateId:string;startSeconds:number;endSeconds:number;trimStartSeconds:number;mime:string;src:string}[]})[]; master?:{sceneCues:MasterCue[];music:MasterCue[]}};
 type Scope={sceneId?:string;shotId?:string;sequenceId?:string;actionId?:string;actionFrame?:number;frame?:number};
 const media=(id:string)=>'/api/assets/'+encodeURIComponent(id);
 const modelLabel=(id:string)=>id==='sdxl'?'Stable Diffusion XL':id==='animagine'?'Animagine XL':id==='local-import'?'Imported artwork':id;
@@ -621,7 +621,7 @@ export function SequenceProduction({project,scenes,assets,jobs,savedImagesKey,pl
   const inScope=(u:Use)=>(!scene||u.sceneId===scene)&&(!shot||u.shotId===shot)&&(!sequence||u.sequenceId===sequence)&&(!actionId||u.actionId===actionId)&&(actionFrame===''||u.actionFrame===actionFrame);
   const rows=sheet?.assets.filter(frame=>frame.uses.some(inScope))??[];
   const stateCount=(frames:Frame[])=>frames.reduce((sum,row)=>sum+row.uses.filter(inScope).length,0);
-  const requiredStates=stateCount(rows),approvedStates=stateCount(rows.filter(row=>row.lifecycle.approved));
+  const requiredStates=stateCount(rows),approvedStates=stateCount(rows.filter(row=>row.lifecycle.approved&&!row.covered)),coveredStates=stateCount(rows.filter(row=>row.covered));
   const displayAudio=sheet?.audio.filter(a=>scopedShots.some(q=>q.id===a.shotId)&&(!sequence||sequence===a.id))??[];
   const selectedMotion=scopedShots.flatMap(q=>q.sequences).find(s=>s.id===(motionEditId||sequence)&&['frames','procedural'].includes(s.method))??scopedShots.flatMap(q=>q.sequences).find(s=>s.id===sequence&&['frames','procedural'].includes(s.method));
   const motionShot=scopedShots.find(q=>q.sequences.some(s=>s.id===selectedMotion?.id));
@@ -641,10 +641,10 @@ export function SequenceProduction({project,scenes,assets,jobs,savedImagesKey,pl
   const readyMissing=rows.filter(row=>row.lifecycle.needsGeneration&&!waitingKeys.has(row.fingerprint)&&!isGenerating(row)).length;
   const satisfied=new Set(rows.filter(x=>!x.lifecycle.needsGeneration).flatMap(x=>x.uses.filter(inScope).map(use=>[use.sceneId,use.shotId,use.sequenceId,use.actionId??'',use.actionFrame??use.frame].join(':')))).size;
   const reused=new Set(rows.filter(x=>x.lifecycle.approved&&(x.uses.length>1||x.candidates.some(candidate=>candidate.id===x.binding?.original_id&&candidate.model==='local-import'))).map(x=>x.binding!.asset_id)).size;
-  const prepared=rows.filter(x=>x.lifecycle.canApprove).length;
-  const unprepared=rows.filter(x=>x.lifecycle.canPrepare&&!x.lifecycle.canApprove).length;
+  const prepared=rows.filter(x=>!x.covered&&x.lifecycle.canApprove).length;
+  const unprepared=rows.filter(x=>!x.covered&&x.lifecycle.canPrepare&&!x.lifecycle.canApprove).length;
   const approved=rows.filter(x=>x.lifecycle.approved).length;
-  const currentVisuals=rows.flatMap(row=>{const candidate=row.candidates.find(c=>isApprovedVersion(row,c))??row.candidates.find(currentCandidate);return candidate?.visualReviewBasis&&!row.referenceOutdated?[candidate]:[];});
+  const currentVisuals=rows.filter(row=>!row.covered).flatMap(row=>{const candidate=row.candidates.find(c=>isApprovedVersion(row,c))??row.candidates.find(currentCandidate);return candidate?.visualReviewBasis&&!row.referenceOutdated?[candidate]:[];});
   const acceptedVisuals=currentVisuals.filter(c=>c.visualReview?.status==='accepted').length,correctionVisuals=currentVisuals.filter(c=>c.visualReview?.status==='needs-correction'&&!c.visualReview.override).length,unreviewedVisuals=currentVisuals.filter(c=>!c.visualReview).length;
   const outdated=rows.filter(x=>x.lifecycle.outdated&&!x.lifecycle.approved).length;
   const scopeKind=sequence?'sequence':shot?'shot':scene?'scene':'project';
@@ -735,12 +735,14 @@ export function SequenceProduction({project,scenes,assets,jobs,savedImagesKey,pl
   const compareFrames=(a:{use:Use;row:Frame},b:{use:Use;row:Frame})=>
     sequenceOrder(a.use)-sequenceOrder(b.use)||frameTime(a.use,a.row)-frameTime(b.use,b.row)||a.use.frame-b.use.frame;
   const shotStates=selectedShot?rows.flatMap(row=>row.uses.filter(use=>use.shotId===selectedShot.id).map(use=>({row,use}))).sort(compareFrames):[];
+  const shotCoveredStates=shotStates.filter(({row})=>row.covered).length;
+  const entireShotVideo=shotStates.length>0&&shotCoveredStates===shotStates.length;
   const opening=shotStates.find(({use})=>use.frame===0&&sequenceById.get(use.sequenceId)?.fullFrame)??shotStates[0];
   const openingRow=opening?.row;
   const openingCurrent=openingRow&&!openingRow.referenceOutdated?openingRow.candidates.find(c=>isApprovedVersion(openingRow,c))??openingRow.candidates.find(currentCandidate):undefined;
   const openingPending=openingRow&&(pendingImages.get(openingRow.fingerprint)??(openingRow.lifecycle.status==='generating'?'Generating…':undefined));
   const shotPending=shotStates.some(({row})=>isGenerating(row));
-  const openingApproved=!!openingRow?.lifecycle.approved&&(sheet?.openingFrameApproval?.openings?.find(item=>item.fingerprint===openingRow.fingerprint)?.approved??true);
+  const openingApproved=!!openingRow?.covered||!!openingRow?.lifecycle.approved&&(sheet?.openingFrameApproval?.openings?.find(item=>item.fingerprint===openingRow.fingerprint)?.approved??true);
   const shotDecision=sheet?.approvals.shots.find(row=>row.id===selectedShot?.id);
   // The artwork workspace uses the same resolved source/timing as export without requiring a separate motion-review click.
   const playbackShotId=selectedShot?.id,playbackFingerprint=shotDecision?.fingerprint;
@@ -751,7 +753,7 @@ export function SequenceProduction({project,scenes,assets,jobs,savedImagesKey,pl
     if(!playbackKey){setShotPlayback({key:'',loading:false});return;}
     let live=true;
     setShotPlayback({key:playbackKey,snapshot:playbackSnapshot??undefined,loading:true});
-    void request<Preview>(base+'/preview',{shotId:playbackShotId,fps}).then(data=>{
+    void request<Preview>(base+'/preview',{shotId:playbackShotId,fps,visualOnly:true}).then(data=>{
       if(!live)return;
       if(playbackFingerprint&&data.reviewVersions?.[playbackShotId!]!==playbackFingerprint)throw new Error('The shot changed while loading. Refresh the preview.');
       setShotPlayback({key:playbackKey,snapshot:playbackSnapshot??undefined,loading:false,data});
@@ -775,19 +777,19 @@ export function SequenceProduction({project,scenes,assets,jobs,savedImagesKey,pl
     return {meta:candidate?.meta,key:use.sequenceId+':'+(use.actionId??'')+':'+(use.actionFrame??use.frame),title:use===opening?.use?'Opening Frame':`State ${index+1}`,
       at:frameTime(use,row),seek:stateSeconds(use,row,true)??frameTime(use,row),
       src:candidate?media(candidate.prepared?.asset_id??candidate.id):undefined,approved:row.lifecycle.approved,
-      status:pendingImages.get(row.fingerprint)??(row.continuityReview?'Needs continuity review':artworkStatusText(row.lifecycle))};
+      status:row.covered?'Covered by active video':pendingImages.get(row.fingerprint)??(row.continuityReview?'Needs continuity review':artworkStatusText(row.lifecycle))};
   });
   const openingKeys=new Set(shotStates.filter(({use})=>use.frame===0&&sequenceById.get(use.sequenceId)?.fullFrame).map(({row})=>row.fingerprint));
   const allOpeningsApproved=!!openingApproved&&[...openingKeys].every(key=>{
     const row=rows.find(row=>row.fingerprint===key);
-    return !!row?.lifecycle.approved&&(sheet?.openingFrameApproval?.openings?.find(item=>item.fingerprint===key)?.approved??true);
+    return !!row?.covered||!!row?.lifecycle.approved&&(sheet?.openingFrameApproval?.openings?.find(item=>item.fingerprint===key)?.approved??true);
   });
   const subsequent=rows.filter(row=>!openingKeys.has(row.fingerprint));
-  const missingKeyframes=subsequent.filter(row=>!row.lifecycle.hasArtwork);
+  const missingKeyframes=subsequent.filter(row=>!row.covered&&!row.lifecycle.hasArtwork);
   const eligibleMissing=missingKeyframes.filter(row=>row.lifecycle.needsGeneration&&!waitingKeys.has(row.fingerprint));
-  const existingKeyframes=subsequent.filter(row=>row.lifecycle.hasArtwork);
-  const reviewStates=shotStates.filter(({row})=>row.lifecycle.hasArtwork&&!row.lifecycle.approved);
-  const draftedStates=shotStates.filter(({row})=>!row.lifecycle.approved&&row.lifecycle.hasArtwork).length;
+  const existingKeyframes=subsequent.filter(row=>!row.covered&&row.lifecycle.hasArtwork);
+  const reviewStates=shotStates.filter(({row})=>!row.covered&&row.lifecycle.hasArtwork&&!row.lifecycle.approved);
+  const draftedStates=shotStates.filter(({row})=>!row.covered&&!row.lifecycle.approved&&row.lifecycle.hasArtwork).length;
   const focusFrame=(fingerprint:string)=>{
     setAssetModel('');setAssetStatus('all');setContactSheet(false);setViewing('');
     requestAnimationFrame(()=>{
@@ -983,6 +985,10 @@ export function SequenceProduction({project,scenes,assets,jobs,savedImagesKey,pl
       if(openingCurrent)keepVersion(openingRow,openingCurrent);
       focusFrame(openingRow.fingerprint);
     };
+    if(entireShotVideo){
+      if(displayAudio.some(cue=>!cue.hasAudio))return {label:'Prepare shot audio',help:'The active video covers every visual state. Prepare the planned audio before motion confirmation and shot approval.',disabled:busy,run:()=>openStep('Audio')};
+      return {label:'Review Shot Motion',help:'Review the active entire-shot video and confirm motion and continuity before shot approval.',disabled:busy||!shotDecision?.fingerprint,run:()=>void act('Loading shot playback','/preview',{shotId:selectedShot.id,fps},true)};
+    }
     if(openingPending)return {label:openingPending,help:'The opening frame will appear here when the image job saves it.',disabled:true,run:review};
     if(!openingCurrent&&!openingRow.lifecycle.hasArtwork)return {label:'Generate Opening Frame',help:'Generate the opening image first. Approve it to unlock the remaining keyframes.',
       disabled:!canGenerate,run:()=>askMissingArtwork(opening.use,1)};
@@ -1113,7 +1119,7 @@ export function SequenceProduction({project,scenes,assets,jobs,savedImagesKey,pl
   const readyShots=scopeReady.filter(q=>q.approved).length;
   const missingAudio=displayAudio.filter(a=>!a.hasAudio).length;
   const sceneRefs=scene?sceneReferenceReadiness:(sheet?.referenceReadiness??[]);
-  const stageSummary:Record<string,string>={References:sceneRefs.length?sceneRefs.filter(r=>r.stage==='approved').length+'/'+sceneRefs.length+' approved':'Inspect requirements',Artwork:approvedStates+' of '+requiredStates+' keyframes approved',Animation:activeWorkspace==='Animation'&&preview?'Preview prepared':'Inspect motion',Audio:(displayAudio.length-missingAudio)+'/'+displayAudio.length+' cues ready','Scene Preview':readyShots+'/'+scopeReady.length+' shots approved'};
+  const stageSummary:Record<string,string>={References:sceneRefs.length?sceneRefs.filter(r=>r.stage==='approved').length+'/'+sceneRefs.length+' approved':'Inspect requirements',Artwork:approvedStates+' approved'+(coveredStates?' · '+coveredStates+' covered by video':' of '+requiredStates+' keyframes'),Animation:activeWorkspace==='Animation'&&preview?'Preview prepared':'Inspect motion',Audio:(displayAudio.length-missingAudio)+'/'+displayAudio.length+' cues ready','Scene Preview':readyShots+'/'+scopeReady.length+' shots approved'};
   const reviewExistingArtwork=()=>{if(referenceGate)return;setAssetModel('');setAssetStatus(unprepared?'prepare':'review');setViewing('');setView('Visuals');setTab('Scene Assets');};
   const primaryAction=activeWorkspace==='References'?(allCounts.missing?{label:`Generate Missing References (${allCounts.missing})`,disabled:queueBusy,run:()=>askBatch('missing','required')}:allCounts.drafts?{label:`Review References (${allCounts.drafts})`,disabled:!!work,run:showDraftCards}:allCounts.outdated?{label:`Update Outdated References (${allCounts.outdated})`,disabled:queueBusy,run:()=>askBatch('outdated','required')}:{label:'Continue to Artwork',disabled:!!work||referenceGate,run:()=>openStep('Artwork')}):activeWorkspace==='Artwork'?(refNeeds.length?{label:`Resolve Required References (${refNeeds.length})`,disabled:!!work,run:()=>openStep('References')}:overBudget?{label:'Image Budget Exceeded',disabled:true,run:()=>{}}:missing&&!readyMissing&&(unprepared||prepared)?{label:'Review Opening Artwork',disabled:!!work,run:reviewExistingArtwork}:missing?{label:readyMissing?`Generate Missing ${shot?'Keyframes':'Artwork'} (${readyMissing})`:'Approve Opening Artwork First',disabled:!canGenerate,run:()=>askMissingArtwork()}:unprepared||prepared?{label:'Review Artwork',disabled:!!work,run:reviewExistingArtwork}:{label:'Continue to Motion',disabled:!!work||!scopedShots.length||approved<rows.length,run:()=>openStep('Animation')}):activeWorkspace==='Animation'?{label:'Prepare Motion Preview',disabled:busy||!scopedShots.length,run:makePreview}:activeWorkspace==='Audio'?(missingAudio?{label:`Prepare Audio (${missingAudio})`,disabled:busy,run:()=>void act('Preparing timed audio','/audio',scope)}:{label:'Continue to Preview',disabled:!!work||!scopedShots.length,run:()=>openStep('Scene Preview')}):preview?.reviewVersions?{label:shot?'Approve Shot':scene?'Approve Scene':'Approve Ready Shots',disabled:blockedApproval,run:approveSelection}:{label:'Prepare Scene Preview',disabled:busy||!scopedShots.length,run:makePreview};
   const referenceTotal=displayReferenceReadiness.length;
@@ -1122,7 +1128,7 @@ export function SequenceProduction({project,scenes,assets,jobs,savedImagesKey,pl
         <div key={label} className={'seq-stat '+tone}><Icon size={18}/><strong>{value}</strong><small>{label}</small></div>)}
       <div className="seq-meter" role="progressbar" aria-label="References approved" aria-valuemin={0} aria-valuemax={referenceTotal} aria-valuenow={referenceCounts.approved??0}><span style={{width:referenceTotal?`${100*(referenceCounts.approved??0)/referenceTotal}%`:'0%'}}/></div></div>:null;
   const stats=sheet&&!reviewOnly&&!referenceStage?<div className={'seq-stats'+(statsSlot?' panel compact':'')} aria-label="Progress in this selection">
-      {([[Images,'planned keyframes',requiredStates,''],[Wand2,'still to generate',missing,missing?'warn':'good'],[CircleCheck,'keyframes approved',`${approvedStates} of ${requiredStates}`,requiredStates&&approvedStates===requiredStates?'good':''],[Clapperboard,'shots approved',`${readyShots} of ${scopeReady.length}`,scopeReady.length&&readyShots===scopeReady.length?'good':'']] as const).map(([Icon,label,value,tone])=>
+      {([[Images,'planned keyframes',requiredStates,''],[Wand2,'still to generate',missing,missing?'warn':'good'],[CircleCheck,'keyframes approved / covered',`${approvedStates} approved${coveredStates?' · '+coveredStates+' covered':' of '+requiredStates}`,requiredStates&&approvedStates+coveredStates===requiredStates?'good':''],[Clapperboard,'shots approved',`${readyShots} of ${scopeReady.length}`,scopeReady.length&&readyShots===scopeReady.length?'good':'']] as const).map(([Icon,label,value,tone])=>
         <div key={label} className={'seq-stat '+tone}><Icon size={18}/><strong>{value}</strong><small>{label}</small></div>)}
       <div className="seq-meter" role="progressbar" aria-label="Frames with an image" aria-valuemin={0} aria-valuemax={rows.length} aria-valuenow={withImage}><span style={{width:rows.length?`${100*withImage/rows.length}%`:'0%'}}/></div></div>:null;
   const selectionControls=sheet&&<div className={reviewOnly?'direction-grid':'seq-filters sequence-scope-filters'} aria-label="Production selection">
@@ -1184,7 +1190,7 @@ export function SequenceProduction({project,scenes,assets,jobs,savedImagesKey,pl
             <p className="reference-selection-scope">Shot Selection · Shot {sheet.shots.filter(q=>q.sceneId===selectedShot.sceneId).indexOf(selectedShot)+1} · {selectedShot.sceneTitle}</p>
             <h3>{selectedShot.title}</h3>
             <small>{selectedShot.seconds}s · {selectedShot.motionIntents?.length??0} {(selectedShot.motionIntents?.length??0)===1?'movement':'movements'} · {shotStates.length} visual {shotStates.length===1?'state':'states'}</small>
-          </div><span className={'vi-pill '+(openingApproved?'approved':'locked')}>Opening frame · {openingPending??(openingApproved?'Approved':openingRow.lifecycle.approved?'Needs review':artworkStatusText(openingRow.lifecycle))}</span></>:<div><p className="reference-selection-scope">{referenceStage?'REFERENCE ARTWORK':scopeKind.toUpperCase()+' SELECTION'}</p><h3>{referenceStage?(scene?planning?.scenes.find(s=>s.id===scene)?.title??scopedShots[0]?.sceneTitle??'Selected scene':'All scenes'):scopeTitle}</h3></div>}
+          </div><span className={'vi-pill '+(openingApproved?'approved':'locked')}>{entireShotVideo?'Entire-shot video · Active':'Opening frame · '+(openingPending??(openingApproved?'Approved':openingRow.lifecycle.approved?'Needs review':artworkStatusText(openingRow.lifecycle)))}</span></>:<div><p className="reference-selection-scope">{referenceStage?'REFERENCE ARTWORK':scopeKind.toUpperCase()+' SELECTION'}</p><h3>{referenceStage?(scene?planning?.scenes.find(s=>s.id===scene)?.title??scopedShots[0]?.sceneTitle??'Selected scene':'All scenes'):scopeTitle}</h3></div>}
           {!referenceStage&&!shotAction&&missing>0&&<small className="selection-time"><Clock3 size={14} aria-hidden="true"/>{timeText} ({sheet.summary.estimate})</small>}
         </header>
         <div className="selection-layout">
@@ -1237,25 +1243,26 @@ export function SequenceProduction({project,scenes,assets,jobs,savedImagesKey,pl
             {currentPlayback?.error&&<div role="alert"><p className="error">{currentPlayback.error}</p><button type="button" onClick={()=>setShotPlaybackRetry(n=>n+1)}>Retry shot preview</button></div>}
             <SequencePlayer data={nativeShot??stillPreview} format={project.format} states={shotVisuals} seek={shotSeek?.shotId===selectedShot.id?shotSeek:undefined}/>
             <p className="muted">{nativeShot?nativeMotionLabel+' · Uses the same frame timing and rendering as export. Keyframe changes can be held poses or blends.':`Still-frame preview · ${shotVisuals.filter(state=>state.src).length}/${shotVisuals.length} states available. Draft artwork may appear; missing states are shown at their planned positions.`}</p>
+            {!!nativeShot?.missingAudio?.length&&<p role="status" className="muted">Visual preview only · Audio pending: {nativeShot.missingAudio.map(cue=>cue.title).join(', ')}. Prepare audio before shot approval or export.</p>}
             {!nativeVisual?.sourceVideo&&!nativeVisual?.sourceIntervals?.length&&<small className="muted">To use an approved video here, activate it in Video versions.</small>}
           </div>
           <div className="shot-keyframes">
-            <h4>Keyframes</h4>
-            <label className="shot-artwork-progress">{approvedStates}/{shotStates.length} approved
-              <progress max={shotStates.length} value={approvedStates}/></label>
-            <p>{shotStates.filter(({row})=>row.lifecycle.hasArtwork).length} generated · {shotStates.filter(({row})=>!row.lifecycle.hasArtwork).length} missing</p>
+            <h4>{entireShotVideo?'Video coverage':'Keyframes'}</h4>
+            <label className="shot-artwork-progress">{entireShotVideo?`Entire-shot video active · ${shotCoveredStates}/${shotStates.length} states covered`:`${approvedStates}/${shotStates.length} images approved${shotCoveredStates?' · '+shotCoveredStates+' covered by video':''}`}
+              <progress max={shotStates.length} value={approvedStates+shotCoveredStates}/></label>
+            {!entireShotVideo&&<p>{shotStates.filter(({row})=>!row.covered&&row.lifecycle.hasArtwork).length} generated · {shotStates.filter(({row})=>!row.covered&&!row.lifecycle.hasArtwork).length} missing</p>}
             <ol aria-label="Visual states">{shotVisuals.map(state=><li key={state.key}>
               <button type="button" className="shot-state-link" onClick={()=>setShotSeek(value=>({shotId:selectedShot.id,at:state.seek,serial:(value?.serial??0)+1}))}>
                 {state.src?<img src={state.src} alt=""/>:<ImageIcon size={20} aria-hidden="true"/>}
                 <span><strong>{state.title}</strong><small>{state.at}s</small>{state.src&&<StyleLine compact meta={state.meta} selected={sheet?.renderingStyle}/>}</span>
-                <span className={'vi-pill '+(state.approved?'approved':'locked')}>{state.status}</span>
+                <span className={'vi-pill '+(state.approved||state.status==='Covered by active video'?'approved':'locked')}>{state.status}</span>
               </button>
             </li>)}</ol>
             <div className="selection-step selection-artwork" role="group" aria-label="Artwork actions">
               <h4>Artwork Actions</h4>
               <p id="sequence-generation-help">{shotAction.help}</p>
               <button type="button" className="primary" aria-describedby="sequence-generation-help" disabled={shotAction.disabled} onClick={shotAction.run}>{shotAction.label}</button>
-              <div className="shot-secondary-actions">
+              {!entireShotVideo&&<div className="shot-secondary-actions">
                 {([
                   {kind:'missing',id:'shot-generate-missing',label:`Generate Missing Keyframes (${eligibleMissing.length})`,targets:eligibleMissing,run:()=>generateShotArtwork('missing',eligibleMissing)},
                   {kind:'existing',id:'shot-regenerate-keyframes',label:`Regenerate Keyframes (${existingKeyframes.length})`,targets:existingKeyframes.slice(0,1),run:()=>setKeyframePicker({shotId:selectedShot.id,targets:[],suggestions:[],custom:''})},
@@ -1265,17 +1272,17 @@ export function SequenceProduction({project,scenes,assets,jobs,savedImagesKey,pl
                   return <div key={action.id}><button type="button" id={action.id} disabled={!!help} aria-describedby={help?action.id+'-help':undefined} onClick={action.run}>{action.label}</button>
                     {help&&<small id={action.id+'-help'}>{help}</small>}</div>;
                 })}
-              </div>
+              </div>}
             </div>
             <section className="shot-motion-review" aria-label="Motion review">
               <h4>Motion Review</h4>
               {!!selectedShot.motionIntents?.length&&<div className="shot-movement-card">{selectedShot.motionIntents.map(intent=><p key={intent.id}><strong>{intent.start}–{intent.end}s</strong> · {intent.visible}</p>)}</div>}
               <div className="shot-validation-rows">
-                <div><span>Artwork</span><strong>{approvedStates}/{shotStates.length} approved</strong></div>
+                <div><span>Artwork</span><strong>{entireShotVideo?'Covered by entire-shot video':`${approvedStates} approved · ${shotCoveredStates} covered`}</strong></div>
                 <div><span>Playback</span><strong>{nativeShot?nativeMotionLabel:'Not reviewed'}</strong></div>
                 <div><span>Motion &amp; continuity</span><strong>{shotDecision?.motionReviewed?'Confirmed':'Needs confirmation'}</strong></div>
               </div>
-              <div className="shot-motion-warnings"><ShotSimilarity states={shotVisuals} exempt={!(selectedShot.motionIntents?.length)&&!selectedShot.sequences.some(seq=>seq.method==='frames'&&(seq.poses.length>1||seq.actions?.length))}/>
+              <div className="shot-motion-warnings"><ShotSimilarity states={shotVisuals} exempt={entireShotVideo||!(selectedShot.motionIntents?.length)&&!selectedShot.sequences.some(seq=>seq.method==='frames'&&(seq.poses.length>1||seq.actions?.length))}/>
               {!nativeShot&&<small>{shotDecision?.reason??'Load native playback to review this shot.'}</small>}
               {shotDecision?.ready&&!shotDecision.scenePlanApproved&&<small>Approve the scene’s shot plan before approving this shot.</small>}
               {shotDecision?.ready&&!shotDecision.motionReviewed&&<small>Confirm motion and continuity before approving this shot.</small>}
@@ -1328,7 +1335,7 @@ export function SequenceProduction({project,scenes,assets,jobs,savedImagesKey,pl
       {isSceneAssets&&<section className="scene-assets-gallery" aria-label="Scene Assets gallery">
         <header className="scene-assets-head">
           <span className="frame-shelf-icon"><Images size={20} aria-hidden="true"/></span>
-          <div><h3>Artwork &amp; Keyframes</h3><p className="muted">{scopeTitle} · {approved} of {rows.length} required frames approved · {shownAssets.length} saved {shownAssets.length===1?'version':'versions'}</p></div>
+          <div><h3>Artwork &amp; Keyframes</h3><p className="muted">{scopeTitle} · {covered?`${covered} frames covered by video · ${approved} saved images approved`:`${approved} of ${rows.length} required frames approved`} · {shownAssets.length} saved {shownAssets.length===1?'version':'versions'}</p></div>
         </header>
         {active?.imagegen&&<small className="muted">Finished images appear here as drafts while the rest of the batch runs.</small>}
         <div className="scene-assets-toolbar">
