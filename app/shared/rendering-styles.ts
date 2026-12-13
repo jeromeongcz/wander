@@ -29,10 +29,19 @@ const phrases=(value:string)=>value.split(',').map(x=>x.trim()).filter(Boolean);
 
 /** The one place image compilers and style protection learn a style's wording. Unknown names resolve to nothing rather
  * than another style. `people:false` is a picture without people: its complete guidance leaves out anatomy wording. */
-export function resolveRenderingStyle(name:string,{people=true}:{people?:boolean}={}){
+export type VisualStyleAsset='character'|'face'|'environment'|'object'|'frame';
+const assetRefinements:Record<VisualStyleAsset,string>={
+  character:'clear character identity and readable silhouette',
+  face:'clear facial identity and visible distinguishing features',
+  environment:'readable architecture and coherent spatial depth',
+  object:'clear object silhouette and authored construction',
+  frame:'coherent composition and readable subject relationships',
+};
+export function resolveRenderingStyle(name:string,{people=true,assetType}:{people?:boolean;assetType?:VisualStyleAsset}={}){
   const style=renderingStyleByName(name);
   if(!style)return style;
   const positivePhrases=phrases(style.positive).filter(x=>people||!aboutPeople.test(x));
-  return {name:style.name,positive:positivePhrases.join(', '),negative:style.negative,positivePhrases,negativePhrases:phrases(style.negative),
+  const assetGuidance=assetType?assetRefinements[assetType]:'';
+  return {name:style.name,positive:positivePhrases.join(', '),negative:style.negative,positivePhrases,negativePhrases:phrases(style.negative),assetGuidance,
     registryVersion:renderingStyleRegistryVersion,promptFormat:style.promptFormat,photographic:style.name==='Photorealistic'||style.name==='Documentary'};
 }

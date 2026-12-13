@@ -2324,3 +2324,12 @@ Shot planning no longer throws away a whole AI answer for a fixable slip. A repa
 - Verified: 26 focused lighting/composition/occupancy/reference/payload-parity/generation-safety tests passed; typecheck, production build and diff check passed. Build reports the Vite >500 kB chunk advisory. Mock generation submissions remained zero.
 - Limitations: the specific named environment/object plans are absent; examples assert authored synthetic source values. Broader shot-specific full-frame semantics remain in later phases. No live generation or ComfyUI request.
 - Review gate: Phase 6 PR pending. Phase 7 has not started.
+
+
+## Unified Prompt Engineering V3 — Phase 7 style resolution (December 13, 2026)
+
+- Extended the existing rendering style resolver for all 18 registered styles with asset-specific refinements for characters, faces, environments, objects and full-frame art. Shared registry signatures and constraints remain authoritative; unrelated subject guidance is omitted. Manual overrides are unchanged.
+- Updated `app/shared/rendering-styles.ts`, wired reference and image assemblers to the relevant asset kind, added cross-style regression coverage and refreshed reference snapshots for the intended prompt additions. No schema or project data changed.
+- Verified: 33 focused style, recipe, profile and native snapshot tests passed (all 18 styles); typecheck, build and diff check passed. Build reports the existing >500 kB chunk advisory. No image generation was run.
+- Limitations: no controlled visual comparisons were run, so style compatibility/quality claims remain unverified. Named project samples remain unavailable.
+- Review gate: Phase 7 PR pending. Phase 8 has not started.

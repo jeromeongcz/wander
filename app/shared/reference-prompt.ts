@@ -46,9 +46,9 @@ const clauses=(value:string)=>String(value??'').split(/(?:[.!?](?=\s|$)(?![”"]
 
 export function compileReferencePrompt({kind,name,description='',fields={},style='Illustrated',theme='',tags=false,face=false,budget=wordBudget}:{face?:boolean;kind:string;name:string;description?:string;fields?:Record<string,string>;style?:string;theme?:string;tags?:boolean;budget?:number|'unlimited'}):ReferencePrompt{
   const type=Object.hasOwn(framing,kind)?kind:'object';
-  const technique=resolveRenderingStyle(style,{people:type==='character'});
-  const styleText=[style,...technique?.positivePhrases??[]].map(s=>s.trim()).filter(Boolean);
-  const styleWords=[...new Set(styleText.filter(Boolean))],lighting=resolveLightingDirection(fields,theme?'frame':type==='background'?'environment':type),atmosphere=[...new Set([tidy(theme),lighting.guidance,'detailed texture'].filter(Boolean))].filter(x=>!styleWords.includes(x));
+  const technique=resolveRenderingStyle(style,{people:type==='character',assetType:face?'face':type==='background'?'environment':type==='object'?'object':'character'});
+  const styleText=[style,...technique?.positivePhrases??[],technique?.assetGuidance??''].map(s=>s.trim()).filter(Boolean);
+  const styleWords=[...new Set(styleText.filter(Boolean))],lighting=resolveLightingDirection(fields,theme?'frame':type==='background'?'environment':type==='object'?'object':'character'),atmosphere=[...new Set([tidy(theme),lighting.guidance,'detailed texture'].filter(Boolean))].filter(x=>!styleWords.includes(x));
   const shot=face?'one person, head and shoulders portrait, front view, face clearly visible, plain studio background':type==='object'&&technique?.photographic?framing[type]!.replace('plain studio background','product photograph, plain studio background'):framing[type]!;
   const authored=description+' '+Object.values(fields).join(' ');
   const visibleText=requiresVisibleText(authored);

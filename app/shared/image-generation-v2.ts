@@ -41,9 +41,9 @@ export function compileImagePrompt({subject='',fields={},identityCues=[],environ
   const relevant=Object.entries(fields).filter(([k])=>!banned.test(k)&&!/(narrative|personality|body language|expressions?|poses?|variations?|requirements?|prompt|Art style|Illustration technique|design rules)/i.test(k)).map(([,v])=>v);
   const base=fullFrame?['complete full-frame cinematic composition',subject,pose,...relevant]:kind==='background'?['environment only','no people',environment,...relevant]:[kind==='character'?'single person':'single object',subject,pose,...relevant];
   const cap=Math.max(24,Math.min(120,budget));
-  const technique=resolveRenderingStyle(style);
+  const technique=resolveRenderingStyle(style,{assetType:fullFrame?'frame':kind==='background'||kind==='environment'?'environment':kind==='object'?'object':kind==='face'?'face':'character'});
   const lighting=resolveLightingDirection(fields,fullFrame?'frame':kind==='background'||kind==='environment'?'environment':kind==='object'?'object':'character');
-  const prefix=[tags?'masterpiece, best quality':'',style,technique?.positive??'',format==='single'?'single cinematic image':''];
+  const prefix=[tags?'masterpiece, best quality':'',style,technique?.positive??'',technique?.assetGuidance??'',format==='single'?'single cinematic image':''];
   const previousPositive=compact([...prefix,...base.map(clean),clean(perspective),clean(theme),clean(positive),lighting.guidance,'detailed texture, no text'],cap);
   const guide:Record<string,string>={
     'character-reference':'full body head to toe in frame, centered single person, plain background',
@@ -79,7 +79,7 @@ export function compileImagePrompt({subject='',fields={},identityCues=[],environ
   // The old key remains a lookup alias for already generated V2 artwork. Prompts sent to
   // the backend always use the current negative conditioning, not the alias text.
   const previousNegative=compact([clean(negative),common,single],100);
-  return {positive:pos,negative:neg,previousPositive,previousNegative,compiler:{version:role?5:4,styleRegistryVersion:renderingStyleRegistryVersion,styleGuidance:technique?.positive??style,negativeStyleGuidance:technique?.negative??'',wordBudget:budget,conditioning:'Word budget is conservative; exact checkpoint tokenizer usage is unavailable.'}};
+  return {positive:pos,negative:neg,previousPositive,previousNegative,compiler:{version:role?5:4,styleRegistryVersion:renderingStyleRegistryVersion,styleGuidance:technique?.positive??style,assetStyleGuidance:technique?.assetGuidance??'',negativeStyleGuidance:technique?.negative??'',wordBudget:budget,conditioning:'Word budget is conservative; exact checkpoint tokenizer usage is unavailable.'}};
 }
 // A primary or acting subject is the one a whole-image reference should follow, so importance and action decide between identities.
 const importanceRank:Record<string,number>={primary:3,secondary:2,supporting:1};
