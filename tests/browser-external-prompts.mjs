@@ -16,6 +16,7 @@ test('Copy Prompt opens one opaque shared workspace, reformats, restores and cop
   assert.equal(actualInspection.status,200,JSON.stringify(actualInspection.body));
   const universal=(await f.get('/projects/'+setup.id+'/sequences/prompt/'+opening+'?profile=universal')).body;
   const gemini=(await f.get('/projects/'+setup.id+'/sequences/prompt/'+opening+'?profile=gemini')).body;
+  const stableDiffusion=(await f.get('/projects/'+setup.id+'/sequences/prompt/'+opening+'?profile=stable-diffusion')).body;
   const browser=await chromium.launch({executablePath:process.env.WANDERER_BROWSER,args:['--no-sandbox','--disable-dev-shm-usage']});
   t.after(()=>browser.close());
   const context=await browser.newContext({viewport:{width:1280,height:900},acceptDownloads:true});
@@ -26,7 +27,7 @@ test('Copy Prompt opens one opaque shared workspace, reformats, restores and cop
   await context.route('**/sequences/prompt/**',route=>{
     const requested=new URL(route.request().url()).searchParams.get('profile');
     if(requested===failProfile)return route.fulfill({status:503,contentType:'application/json',body:JSON.stringify({error:'fixture reload failure'})});
-    const selected=requested==='gemini'?gemini:universal;
+    const selected=requested==='gemini'?gemini:requested==='stable-diffusion'?stableDiffusion:universal;
     return route.fulfill({status:200,contentType:'application/json',body:JSON.stringify(withAttachment(selected))});
   });
   await context.route('**/sequences/references/**',route=>route.fulfill({status:200,contentType:'application/json',body:JSON.stringify({attachments:[attachment],warnings:[],references:[]})}));
@@ -74,14 +75,22 @@ test('Copy Prompt opens one opaque shared workspace, reformats, restores and cop
   const nativePositiveField=dialog.getByRole('textbox',{name:'Actual ComfyUI positive prompt'}),nativeNegativeField=dialog.getByRole('textbox',{name:'Actual ComfyUI negative prompt'});
   await nativePositiveField.waitFor();assert.equal(await nativePositiveField.inputValue(),nativePositive,'the workspace displays the exact dispatched positive prompt');
   assert.equal(await nativeNegativeField.inputValue(),nativeNegative,'the workspace displays the exact dispatched negative prompt');
+  const nativeBoth=`Positive prompt:\n${nativePositive}\n\nNegative prompt:\n${nativeNegative}`;
+  assert.equal(await dialog.locator('.external-final-preview pre').textContent(),nativeBoth,'Exact text copied includes labels and matches the two raw prompts');
   await dialog.locator('.external-prompt-details summary').click();
   assert.match(await dialog.locator('.external-prompt-details').innerText(),/Checkpoint/,'resolved native checkpoint appears in Details');
   await dialog.locator('.external-prompt-details summary').click();
   await dialog.getByRole('button',{name:'Copy Positive'}).click();assert.equal(await page.evaluate(()=>navigator.clipboard.readText()),nativePositive);
   await dialog.getByRole('button',{name:'Copy Negative'}).click();assert.equal(await page.evaluate(()=>navigator.clipboard.readText()),nativeNegative);
-  await dialog.getByRole('button',{name:'Copy Both'}).click();assert.equal(await page.evaluate(()=>navigator.clipboard.readText()),nativePositive+'\n\n'+nativeNegative);
+  await dialog.getByRole('button',{name:'Copy Both'}).click();assert.equal(await page.evaluate(()=>navigator.clipboard.readText()),nativeBoth);
   assert.equal(await dialog.isVisible(),true,'native prompt copying keeps the same popup open');
   await page.screenshot({path:'docs/EXTERNAL-PROMPT-V2.2-actual-comfyui-popup.png'});
+  await profile.selectOption('stable-diffusion');
+  await page.waitForFunction(({selector,value})=>document.querySelector(selector)?.value===value,{selector:'textarea[aria-label="Complete prompt instructions"]',value:withAttachment(stableDiffusion).positive});
+  const stableBoth=`Positive prompt:\n${withAttachment(stableDiffusion).positive}\n\nNegative prompt:\n${stableDiffusion.negative}`;
+  assert.equal(await dialog.locator('.external-final-preview pre').textContent(),stableBoth,'Stable Diffusion profile preview preserves both prompt strings verbatim');
+  await dialog.getByRole('button',{name:'Copy Prompt'}).click();
+  assert.equal(await page.evaluate(()=>navigator.clipboard.readText()),stableBoth,'Stable Diffusion clipboard contains the exact labeled format');
   await profile.selectOption('gemini');
   await prompt.waitFor();
   await prompt.fill('Temporary user edit');
