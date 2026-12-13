@@ -124,7 +124,7 @@ export async function start({port=4318, dir=join(mainDir,'workspace'), developme
   const gates=createGates({store,publish,creative,motion,timeline,sequences:sequenceProvider});
   const music=createMusic({store,media});
   // Coverage is resolved from the approved plan at the time of each request, so the sequence service is reached lazily.
-  const mediaCandidates=createMediaCandidates({store,media,resolveCoverage:(projectId,fingerprint,coverage)=>coverage==='keyframe'?sequences.keyframeCoverage(projectId,fingerprint,coverage):sequences.openingCoverage(projectId,fingerprint,coverage)});
+  const mediaCandidates=createMediaCandidates({store,media,resolveCoverageTarget:(projectId,fingerprint,mode)=>sequences.videoCoverageTarget(projectId,fingerprint,mode),resolveCoverage:(projectId,fingerprint,coverage)=>coverage==='keyframe'?sequences.keyframeCoverage(projectId,fingerprint,coverage):sequences.openingCoverage(projectId,fingerprint,coverage)});
   // CR-002: the machine-wide lock file is used by the real launchers only (machineLock), so tests keep their own locks.
   const heavyLock=createHeavyLock({store,lockDir:machineLock?(process.env.WANDERER_LOCK_DIR||join(homedir(),'Library','Application Support','WanderHub','locks')):null});
   const exporter=await createExporter({store,dir,media,publish,motion,sound,creative,timeline,renderer,lock:heavyLock,sequences:sequenceProvider});
@@ -356,7 +356,7 @@ export async function start({port=4318, dir=join(mainDir,'workspace'), developme
       }
     }
     // Uploaded production media (Phase 1B): originals are kept; each upload is an unapproved candidate for one target.
-    const mediaRoute=new RegExp(`^/api/projects/(${uuid})/media-candidates(?:/(${uuid})(?:/(file|thumbnail|approve|discard|retime))?)?$`).exec(p);
+    const mediaRoute=new RegExp(`^/api/projects/(${uuid})/media-candidates(?:/(${uuid})(?:/(file|thumbnail|approve|discard|retime|coverage-options|coverage))?)?$`).exec(p);
     if(mediaRoute){
       const [,projectId,candidateId,action]=mediaRoute;
       try{
@@ -373,6 +373,8 @@ export async function start({port=4318, dir=join(mainDir,'workspace'), developme
         if(candidateId&&action==='thumbnail'&&method==='GET'){const thumb=await mediaCandidates.thumbnail(projectId,candidateId,{seconds:Number(url.searchParams.get('t')??0)});return rangeResponse(req,res,thumb.path,thumb.mime);}
         if(candidateId&&action==='approve'&&method==='POST'){const body=req.headers['content-type']==='application/json'?await jsonBody(req,2_000):null;const saved=mediaCandidates.approve(projectId,candidateId,{startSeconds:body?.startSeconds});publish();return reply(res,200,saved);}
         if(candidateId&&action==='discard'&&method==='POST'){const saved=mediaCandidates.discard(projectId,candidateId);publish();return reply(res,200,saved);}
+        if(candidateId&&action==='coverage-options'&&method==='GET')return reply(res,200,mediaCandidates.coverageOptions(projectId,candidateId));
+        if(candidateId&&action==='coverage'&&method==='POST'){const body=await jsonBody(req,2_000);const made=await mediaCandidates.derive(projectId,candidateId,{startSeconds:Number(body?.startSeconds),endSeconds:Number(body?.endSeconds),speed:Number(body?.speed),keepAudio:body?.keepAudio===true,coverageMode:body?.mode??''});publish();return reply(res,201,made);}
         if(candidateId&&action==='retime'&&method==='POST'){const body=await jsonBody(req,2_000);const made=await mediaCandidates.derive(projectId,candidateId,{startSeconds:Number(body?.startSeconds),endSeconds:Number(body?.endSeconds),speed:Number(body?.speed),keepAudio:body?.keepAudio===true});publish();return reply(res,201,made);}
       }catch(error){
         req.resume();
@@ -550,14 +552,14 @@ export async function start({port=4318, dir=join(mainDir,'workspace'), developme
       const [,projectId,shotId,remove]=shotIntervals;
       if(method==='GET'&&!remove)return reply(res,200,{shotId,intervals:sequences.shotIntervals(projectId,shotId)});
       if(method==='POST'&&remove){const body=await jsonBody(req,2_000);const out=sequences.deactivateShotInterval(projectId,shotId,String(body?.candidateId??''));publish();return reply(res,200,out);}
-      if(method==='POST'){const body=await jsonBody(req,2_000);const out=sequences.activateShotInterval(projectId,shotId,String(body?.candidateId??''));publish();return reply(res,200,out);}
+      if(method==='POST'){const body=await jsonBody(req,2_000);const out=sequences.activateShotInterval(projectId,shotId,String(body?.candidateId??''),{replaceCoverage:body?.replaceCoverage===true});publish();return reply(res,200,out);}
     }
     const shotVideo=new RegExp(`^/api/projects/(${uuid})/shots/([A-Za-z0-9_.:-]{1,160})/source-video(/remove)?$`).exec(p);
     if(shotVideo){
       const [,projectId,shotId,remove]=shotVideo;
       if(method==='GET'&&!remove)return reply(res,200,sequences.shotVideo(projectId,shotId));
       if(method==='POST'&&remove){const removed=sequences.deactivateShotVideo(projectId,shotId);publish();return reply(res,200,removed);}
-      if(method==='POST'&&!remove){const body=await jsonBody(req,2_000);const active=sequences.activateShotVideo(projectId,shotId,String(body?.candidateId??''));publish();return reply(res,200,active);}
+      if(method==='POST'&&!remove){const body=await jsonBody(req,2_000);const active=sequences.activateShotVideo(projectId,shotId,String(body?.candidateId??''),{replaceCoverage:body?.replaceCoverage===true});publish();return reply(res,200,active);}
     }
     const seqPrompt=idRoute('projects','/sequences/prompt/([0-9a-f]{32})').exec(p);
     if(method==='GET'&&seqPrompt)return reply(res,200,sequences.externalFramePrompt(seqPrompt[1],seqPrompt[2],url.searchParams.get('profile')??'universal'));

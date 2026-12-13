@@ -1,0 +1,55 @@
+import assert from 'node:assert/strict';
+import test from 'node:test';
+import {DatabaseSync} from 'node:sqlite';
+import {execFileSync} from 'node:child_process';
+import {mkdtemp,readFile,rm} from 'node:fs/promises';
+import {tmpdir} from 'node:os';
+import {join} from 'node:path';
+import {app} from './helpers/imagegen-fixtures.mjs';
+import {sequenceControlFixture} from './helpers/sequence-control-fixture.mjs';
+
+test('saved videos switch coverage without re-upload, preserving sources and validating replacement before mutation',async t=>{
+ const f=await app(t),s=await sequenceControlFixture(f,{prepare:false,fullFrame:true,animated:true,productionMode:'guided',shotLengths:[6,2],duration:8});
+ const base='/projects/'+s.id,report=(await f.get(s.scope)).body,opening=report.openingFrameApproval.openings[0].fingerprint;
+ const key=report.assets.find(a=>a.uses[0].shotId===s.shot.id&&a.fingerprint!==opening).fingerprint;
+ const dir=await mkdtemp(join(tmpdir(),'coverage-switch-'));t.after(()=>rm(dir,{recursive:true,force:true}));const file=join(dir,'saved.mp4');
+ execFileSync('ffmpeg',['-v','error','-y','-f','lavfi','-i','testsrc2=s=160x90:r=24:d=6','-f','lavfi','-i','sine=frequency=440:duration=6','-c:v','libx264','-pix_fmt','yuv420p','-c:a','aac','-shortest',file]);const bytes=await readFile(file);
+ const upload=async(target,coverage)=>{const r=await fetch(f.url()+'/api'+base+'/media-candidates?target='+encodeURIComponent(target)+'&coverage='+coverage+'&keepAudio=1',{method:'POST',headers:{'Content-Type':'video/mp4','X-Wanderer':'1','X-File-Name':'saved.mp4'},body:bytes});assert.equal(r.status,201);return r.json();};
+ const original=await upload('opening:'+opening,'shot');assert.equal((await f.post(base+'/media-candidates/'+original.id+'/approve')).status,200);
+ const sourceReceipt=(await f.get(base+'/media-candidates/'+original.id)).body.receipt;
+ assert.equal((await f.post(base+'/shots/'+s.shot.id+'/source-video',{candidateId:original.id})).status,200);
+ const options=(await f.get(base+'/media-candidates/'+original.id+'/coverage-options')).body;assert.equal(options.shot.requiredSeconds,6);assert.ok(options.frame.requiredSeconds>0&&options.frame.requiredSeconds<6);
+ const convert=(id,mode,endSeconds,speed=1)=>f.post(base+'/media-candidates/'+id+'/coverage',{mode,startSeconds:0,endSeconds,speed,keepAudio:true});
+ const bad=await convert(original.id,'frame',6);assert.equal(bad.status,409);assert.equal((await f.get(base+'/shots/'+s.shot.id+'/source-video')).body.candidateId,original.id);
+ assert.equal((await convert(original.id,'wrong',6)).status,400);
+ const draft=await convert(original.id,'frame',options.frame.requiredSeconds);assert.equal(draft.status,201,JSON.stringify(draft.body));const interval=draft.body;
+ assert.equal(interval.coverage.coverage,'opening');assert.equal(interval.approved,false);assert.equal(interval.hasAudio,true);assert.equal(interval.provenance.derivedFrom,original.id);
+ assert.equal((await f.post(base+'/shots/'+s.shot.id+'/source-intervals',{candidateId:interval.id,replaceCoverage:true})).status,409,'unapproved copy cannot replace production');
+ assert.equal((await f.get(base+'/shots/'+s.shot.id+'/source-video')).body.candidateId,original.id);
+ assert.equal((await f.post(base+'/media-candidates/'+interval.id+'/approve')).status,200);
+ assert.equal((await f.post(base+'/shots/'+s.shot.id+'/source-intervals',{candidateId:interval.id})).status,409,'implicit replacement stays refused');
+ assert.equal((await f.post(base+'/shots/'+s.shot.id+'/source-intervals',{candidateId:interval.id,replaceCoverage:true})).status,200);
+ assert.equal((await f.get(base+'/shots/'+s.shot.id+'/source-video')).body.active,false);
+ assert.equal((await f.get(base+'/shots/'+s.shot.id+'/source-intervals')).body.intervals[0].candidateId,interval.id);
+ const shortToFull=await convert(interval.id,'shot',interval.duration,0.5);assert.equal(shortToFull.status,409,'short source cannot be stretched past supported speed/duration');
+ // Simulate a pre-existing kept-audio timed copy with the old incorrect metadata flag.
+ const store=new DatabaseSync(join(f.dir,'wanderer.sqlite'));store.prepare('UPDATE media_candidates SET has_audio=0 WHERE id=?').run(interval.id);store.close();
+ const retainedAudio=await convert(interval.id,'frame',options.frame.requiredSeconds);assert.equal(retainedAudio.status,201);assert.equal(retainedAudio.body.hasAudio,true);
+ const retimed=await convert(original.id,'shot',4.5,.75);assert.equal(retimed.status,201);assert.ok(Math.abs(retimed.body.duration-6)<=1/24);assert.equal(retimed.body.provenance.timing.speed,.75);
+ const whole=await convert(original.id,'shot',6);assert.equal(whole.status,201);assert.equal((await f.post(base+'/media-candidates/'+whole.body.id+'/approve')).status,200);
+ assert.equal((await f.post(base+'/shots/'+s.shot.id+'/source-video',{candidateId:whole.body.id})).status,409);
+ assert.equal((await f.post(base+'/shots/'+s.shot.id+'/source-video',{candidateId:whole.body.id,replaceCoverage:true})).status,200);
+ assert.deepEqual((await f.get(base+'/shots/'+s.shot.id+'/source-intervals')).body.intervals,[]);
+ // A keyframe’s entire-shot choice is resolved to its shot’s opening, never an unrelated target.
+ const keySource=await upload('keyframe:'+key,'keyframe');const keyOptions=(await f.get(base+'/media-candidates/'+keySource.id+'/coverage-options')).body;
+ assert.equal(keyOptions.shot.targetKey,opening);assert.equal(keyOptions.frame.targetKey,key);
+ const keyFrame=await convert(keySource.id,'frame',keyOptions.frame.requiredSeconds);assert.equal(keyFrame.status,201);assert.equal(keyFrame.body.coverage.coverage,'keyframe');assert.equal(keyFrame.body.targetKey,key);
+ const lineage=(await f.get(base+'/media-candidates/'+interval.id+'/coverage-options')).body.sources;assert.ok(lineage.some(source=>source.id===original.id),'retained original is selectable for a longer coverage');
+ const keyToShot=await convert(keySource.id,'shot',6);assert.equal(keyToShot.status,201);assert.equal(keyToShot.body.targetKind,'opening');assert.equal(keyToShot.body.targetKey,opening);
+ assert.equal((await f.post(base+'/media-candidates/'+keyToShot.body.id+'/approve')).status,200);
+ const foreignShot=s.other.id;assert.equal((await f.post(base+'/shots/'+foreignShot+'/source-video',{candidateId:keyToShot.body.id,replaceCoverage:true})).status,409);
+ assert.equal((await f.get(base+'/shots/'+s.shot.id+'/source-video')).body.candidateId,whole.body.id,'failed replacement leaves old production intact');
+ const preview=await f.post(s.scope+'/preview',{shotId:s.shot.id,visualOnly:true});assert.equal(preview.body.shots[0].sourceVideo.candidateId,whole.body.id);
+ assert.deepEqual(await f.file(base+'/media-candidates/'+original.id+'/file'),bytes);assert.deepEqual((await f.get(base+'/media-candidates/'+original.id)).body.receipt,sourceReceipt);
+ const other=await sequenceControlFixture(f,{prepare:false,fullFrame:true});assert.equal((await f.post('/projects/'+other.id+'/media-candidates/'+original.id+'/coverage',{mode:'shot',startSeconds:0,endSeconds:6,speed:1})).status,404,'cross-project candidates are refused');
+});

@@ -61,7 +61,7 @@ function runFfmpeg(args,signal){
   });
 }
 
-export function createMediaCandidates({store,media,probeFile=probe,now=()=>Date.now(),resolveCoverage=null}){
+export function createMediaCandidates({store,media,probeFile=probe,now=()=>Date.now(),resolveCoverage=null,resolveCoverageTarget=null}){
   const {get,all,run,tx,exec}=store;
   exec(`CREATE TABLE IF NOT EXISTS media_candidates(
     id TEXT PRIMARY KEY, project_id TEXT NOT NULL REFERENCES projects(id),
@@ -110,6 +110,19 @@ export function createMediaCandidates({store,media,probeFile=probe,now=()=>Date.
       return all('SELECT * FROM media_candidates WHERE project_id=? AND target_kind=? AND target_key=? ORDER BY created DESC,id',projectId,target.kind,target.key).map(view);
     },
     get(projectId,id){requireProject(projectId);return view(rowFor(projectId,id));},
+    coverageOptions(projectId,id){
+      requireProject(projectId);const row=rowFor(projectId,id);
+      if(row.kind!=='video'||row.state!=='candidate')fail(409,'Choose an available uploaded video.');
+      if(!resolveCoverageTarget)fail(500,'Coverage switching is not available.');
+      const sources=[],seen=new Set();let ancestor=row;
+      while(ancestor&&!seen.has(ancestor.id)&&seen.size<32){
+        seen.add(ancestor.id);
+        if(ancestor.state==='candidate'&&ancestor.target_kind===row.target_kind&&ancestor.target_key===row.target_key)sources.push(view(ancestor));
+        const parent=JSON.parse(ancestor.provenance).derivedFrom;
+        ancestor=parent?get('SELECT * FROM media_candidates WHERE project_id=? AND id=?',projectId,parent):null;
+      }
+      return {frame:resolveCoverageTarget(projectId,row.target_key,'frame'),shot:resolveCoverageTarget(projectId,row.target_key,'shot'),sources};
+    },
     /** Stream the body to a temporary file, verify it, probe it, then store it as an unapproved candidate. */
     async upload(projectId,{targetText,name,size,stream,contentType,source='manual-upload',note=null,coverage=null,keepAudio=false}){
       requireProject(projectId);
@@ -209,24 +222,33 @@ export function createMediaCandidates({store,media,probeFile=probe,now=()=>Date.
     },
     /** Phase 6: a timed copy of an uploaded clip, as a new candidate. The source range is retimed by the chosen speed and encoded
      * at 24 fps with its source audio muted. The source stays as it was; the copy records what was done to it. */
-    async derive(projectId,sourceId,{startSeconds,endSeconds,speed,keepAudio=false}){
+    async derive(projectId,sourceId,{startSeconds,endSeconds,speed,keepAudio=false,coverageMode=null}){
       requireProject(projectId);
       const source=rowFor(projectId,sourceId);
       if(source.kind!=='video')fail(415,'Only a video can be timed.');
+      if(source.state!=='candidate')fail(409,'Choose an available uploaded video.');
       if(!(speed>=mediaTiming.minSpeed&&speed<=mediaTiming.maxSpeed))fail(400,'Choose a playback speed from 0.5× to 2×.');
       if(!(Number.isFinite(startSeconds)&&Number.isFinite(endSeconds)&&startSeconds>=0&&endSeconds>startSeconds&&endSeconds<=source.duration+1e-6))
         fail(400,`Choose a range inside the clip (0 to ${source.duration.toFixed(2)} s).`);
       if(!resolveCoverage)fail(500,'Coverage is not available.');
       const coverage=source.coverage?JSON.parse(source.coverage):null;
       if(!coverage)fail(409,'Only a clip for a picture or a shot can be timed.');
-      const live=resolveCoverage(projectId,source.target_key,coverage.coverage);
+      if(coverageMode!==null&&!['frame','shot'].includes(coverageMode))fail(400,'Choose this frame only or the entire shot.');
+      if(coverageMode!==null&&!resolveCoverageTarget)fail(500,'Coverage switching is not available.');
+      const destination=coverageMode===null?{targetKind:source.target_kind,targetKey:source.target_key}:resolveCoverageTarget(projectId,source.target_key,coverageMode);
+      const live=coverageMode===null?resolveCoverage(projectId,source.target_key,coverage.coverage):destination;
+      if(coverageMode!==null&&fitOf((endSeconds-startSeconds)/speed,live.requiredSeconds)!=='fits')fail(409,'Trim or retime the clip to match the selected coverage duration.');
       if(uploading.has(projectId))fail(409,'A media upload is already in progress for this project.');
       uploading.add(projectId);
       const id=randomUUID(),saved=join(media,id),temp=saved+'.part';
       let committed=false;
       try{
         const fps=24,span=endSeconds-startSeconds,effective=span/speed;
-        if(keepAudio&&!source.has_audio)fail(400,'This clip has no audio track to keep.');
+        if(keepAudio&&!source.has_audio){
+          // Older timed copies may have a false audio flag despite retaining an encoded audio track.
+          const originalInfo=await probeFile(join(media,source.id));
+          if(!originalInfo.streams?.some(stream=>stream.codec_type==='audio'))fail(400,'This clip has no audio track to keep.');
+        }
         const audioArgs=keepAudio?['-filter:a',`atempo=${Math.max(.5,Math.min(2,speed))}`,'-c:a','aac']:['-an'];
         await runFfmpeg(['-v','error','-y','-ss',String(startSeconds),'-t',String(span),'-i',join(media,source.id),
           '-filter:v',`setpts=(PTS-STARTPTS)/${speed},fps=${fps}`,...audioArgs,'-c:v','libx264','-pix_fmt','yuv420p','-movflags','+faststart','-f','mp4',temp],undefined);
@@ -238,16 +260,17 @@ export function createMediaCandidates({store,media,probeFile=probe,now=()=>Date.
         if(problem)fail(problem.status,problem.message);
         const bytes=(await stat(temp)).size;
         const coverageRecord={...live,clipSeconds:facts.duration,fit:fitOf(facts.duration,live.requiredSeconds),audio:keepAudio?'kept':'muted'};
+        if(coverageMode!==null&&coverageRecord.fit!=='fits')fail(409,'The adapted clip does not fit the selected coverage duration.');
         await rename(temp,saved);
         const sha256=createHash('sha256').update(await readFile(saved)).digest('hex');
         const at=now();
         tx(()=>{
           run(`INSERT INTO media_candidates (id,project_id,target_kind,target_key,kind,name,mime,bytes,sha256,width,height,duration,fps,codec,
             variable_frame_rate,has_audio,rotation,state,approved,provenance,created,updated,coverage) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`,
-            id,projectId,source.target_kind,source.target_key,'video',source.name.replace(/\.[^.]+$/,'')+' · timed '+speed+'×.mp4',
-            'video/mp4',bytes,sha256,facts.width,facts.height,facts.duration,facts.fps,facts.codec,facts.variableFrameRate?1:0,0,facts.rotation,'candidate',0,
+            id,projectId,destination.targetKind,destination.targetKey,'video',source.name.replace(/\.[^.]+$/,'')+' · timed '+speed+'×.mp4',
+            'video/mp4',bytes,sha256,facts.width,facts.height,facts.duration,facts.fps,facts.codec,facts.variableFrameRate?1:0,facts.hasAudio?1:0,facts.rotation,'candidate',0,
             JSON.stringify({source:'timed-copy',externalProvider:null,actualPrompt:null,intendedStyle:null,note:null,warnings:[],uploadedAt:at,
-              derivedFrom:source.id,timing:{startSeconds,endSeconds,speed,sourceSeconds:span,effectiveSeconds:effective,fps,audio:keepAudio?'kept':'muted'},
+              derivedFrom:source.id,...(coverageMode!==null?{coverageChange:{from:coverage.coverage,to:live.coverage}}:{}),timing:{startSeconds,endSeconds,speed,sourceSeconds:span,effectiveSeconds:effective,fps,audio:keepAudio?'kept':'muted'},
               generation:null,seed:null,checkpoint:null}),at,at,JSON.stringify(coverageRecord));
         });
         committed=true;

@@ -31,7 +31,7 @@ export function uploadFrameVideo(project:string,key:string,kind:'opening'|'keyfr
   return transfer('/projects/'+project+'/media-candidates?target='+encodeURIComponent(kind+':'+key)+'&coverage='+coverage+(keepAudio?'&keepAudio=1':''),file,file.type,['video/mp4','video/webm'],'Choose an MP4 or WebM video under 128 MB.',onProgress,{},onXhr) as Promise<OpeningVideo>;
 }
 export type OpeningVideo={kind?:'image'|'video';id:string;name:string;mime:string;state:string;approved:boolean;outdated:boolean;sha256:string;
-  duration?:number;provenance?:{source?:string;derivedFrom?:string;timing?:{startSeconds:number;endSeconds:number;speed:number}};receipt?:{trimStartSeconds:number;requiredSeconds:number;fit:'fits'|'short'|'long'}|null;
+  hasAudio?:boolean;duration?:number;provenance?:{source?:string;derivedFrom?:string;coverageChange?:{from:string;to:string};timing?:{startSeconds:number;endSeconds:number;speed:number}};receipt?:{trimStartSeconds:number;requiredSeconds:number;fit:'fits'|'short'|'long'}|null;
   coverage:{coverage:'shot'|'opening'|'keyframe';startSeconds:number;endSeconds:number;requiredSeconds:number;clipSeconds:number;fit:'fits'|'short'|'long';audio:string}|null;};
 export function frameVideos(project:string,key:string,kind:'opening'|'keyframe'){
   return request<OpeningVideo[]>('/projects/'+project+'/media-candidates?target='+encodeURIComponent(kind+':'+key));
@@ -70,6 +70,14 @@ export function stopShotSourceVideo(project:string,shotId:string){
 }
 /** Phase 6: a clip longer than its interval is approved from the second it starts at. */
 /** Phase 6: a timed copy of an uploaded clip at a playback speed, as a new candidate. The source stays unchanged. */
+export type SavedVideoCoverage={sources:OpeningVideo[];frame:{requiredSeconds:number;targetKey:string};shot:{requiredSeconds:number;targetKey:string}};
+export function savedVideoCoverage(project:string,id:string){return request<SavedVideoCoverage>('/projects/'+project+'/media-candidates/'+id+'/coverage-options');}
+export function changeVideoCoverage(project:string,id:string,body:{mode:'frame'|'shot';startSeconds:number;endSeconds:number;speed:number;keepAudio:boolean}){
+  return request<OpeningVideo>('/projects/'+project+'/media-candidates/'+id+'/coverage',body);
+}
+export function replaceVideoCoverage(project:string,shotId:string,video:OpeningVideo){
+  return request('/projects/'+project+'/shots/'+encodeURIComponent(shotId)+(video.coverage?.coverage==='shot'?'/source-video':'/source-intervals'),{candidateId:video.id,replaceCoverage:true});
+}
 export function timedCopy(project:string,id:string,body:{startSeconds:number;endSeconds:number;speed:number;keepAudio?:boolean}){
   return request<OpeningVideo>('/projects/'+project+'/media-candidates/'+id+'/retime',body);
 }
