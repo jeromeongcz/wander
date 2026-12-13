@@ -25,6 +25,21 @@ test('opening and keyframe cards expose their reference-style actions without ge
   assert.equal(await panel.getByText('Positive prompt',{exact:true}).filter({visible:true}).count(),0,'raw positive prompts are absent from cards');
   assert.equal(await panel.getByText('Negative prompt',{exact:true}).filter({visible:true}).count(),0,'raw negative prompts are absent from cards');
   await openingActions.getByRole('button',{name:'Upload Image'}).waitFor();
+  assert.equal(await openingCard.getByText('Active production source',{exact:true}).count(),0);
+  assert.equal(await openingCard.getByText('Model for this frame',{exact:true}).count(),0);
+  assert.equal(await openingCard.getByText('Prompt inspector and targeted correction',{exact:true}).count(),0);
+  let finishHistory;
+  const historyHold=new Promise(resolve=>{finishHistory=resolve;});
+  await page.route('**/history/**',async route=>{await historyHold;await route.continue();});
+  await openingCard.getByRole('button',{name:/^Version history(?: \(\d+\))?$/}).click();
+  const historyPopup=page.getByRole('dialog',{name:/version history/});await historyPopup.waitFor();
+  await historyPopup.getByLabel('Close',{exact:true}).click();
+  finishHistory();
+  await page.waitForResponse(response=>response.url().includes('/history/'));
+  await page.waitForTimeout(150);
+  assert.equal(await page.getByRole('dialog').count(),0,'late history response does not reopen the closed popup');
+  await page.unroute('**/history/**');
+
   await openingActions.getByRole('button',{name:'Upload Video'}).waitFor();
   await openingCard.screenshot({path:'/tmp/wanderhub-frame-card-actions.png'});
   const openingMenu=openingActions.locator('.frame-copy-menu');
@@ -46,6 +61,11 @@ test('opening and keyframe cards expose their reference-style actions without ge
   const uploadedRow=(await f.get(setup.scope)).body.assets.find(row=>row.fingerprint===opening);
   const candidate=uploadedRow.candidates.at(-1);
   assert.ok(candidate,'external artwork upload creates a candidate before any local image generation');
+  await openingCard.getByRole('button',{name:'Review draft (1)',exact:true}).click();
+  const drafts=page.getByRole('dialog',{name:/Review drafts/});await drafts.waitFor();
+  await drafts.getByRole('button',{name:'Prepare for approval',exact:true}).waitFor();
+  await drafts.getByLabel('Close',{exact:true}).click();
+
   const prepare=await f.post(setup.scope+'/prepare',{fingerprint:opening,candidateId:candidate.id});
   assert.equal(prepare.status,202,JSON.stringify(prepare.body));
   await until(async()=>(await job(f,prepare.body.id))?.state==='completed','prepare uploaded opening artwork',30000);
@@ -59,6 +79,12 @@ test('opening and keyframe cards expose their reference-style actions without ge
   const reopenedShelf=panel.locator('.seq-frames');
   assert.equal(await reopenedShelf.count(),0,'approved artwork stays in the same gallery');
   await page.locator('#gallery-frame-'+opening).getByRole('button',{name:/Generate another opening frame/}).waitFor();
+  await openingCard.getByRole('button',{name:'Version history (1)',exact:true}).click();
+  const approvedHistory=page.getByRole('dialog',{name:/version history/});await approvedHistory.waitFor();
+  assert.equal(await approvedHistory.locator('.version-history .version-item').count(),1,'history uses the reference version-card layout');
+  assert.equal(await approvedHistory.getByRole('button',{name:'Currently used in the shot',exact:true}).isDisabled(),true,'current approved version is marked and cannot be restored over itself');
+  await approvedHistory.getByLabel('Close',{exact:true}).click();
+
   await openingActions.getByRole('button',{name:'Upload Video'}).click();
   const video=page.getByRole('dialog',{name:/^Upload Video/});await video.waitFor();
   assert.deepEqual(await video.getByLabel('Coverage').locator('option').allTextContents(),['Entire shot','Opening interval']);

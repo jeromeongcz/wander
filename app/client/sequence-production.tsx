@@ -549,7 +549,7 @@ export function SequenceProduction({project,scenes,assets,jobs,savedImagesKey,pl
       for(const candidate of have.slice(0,12))query.append('skip',candidate.id);
       const page=await request<{items:Candidate[];next:number|null}>(base+'/history/'+row.fingerprint+'?'+query);
       const known=new Set(have.map(c=>c.id));
-      setVersions({row,use,title,items:[...have,...page.items.filter(c=>!known.has(c.id))],next:page.next});
+      setVersions(current=>current?.row.fingerprint===row.fingerprint&&current.title===title?{...current,items:[...have,...page.items.filter(c=>!known.has(c.id))],next:page.next}:current);
     }catch(e){setError((e as Error).message);}
   }
   function openVersionHistory(row:Frame,use:Use,name:string){
@@ -655,7 +655,10 @@ export function SequenceProduction({project,scenes,assets,jobs,savedImagesKey,pl
     const isOpeningRow=!!sheet?.openingFrameApproval?.openings?.some(item=>item.fingerprint===row.fingerprint);
     const isKeyframeRow=!isOpeningRow&&!!row.fullFrame;
     const shown=row.candidates.length>0;
+    const drafts=frameVersions(row,history[row.fingerprint]?.items).filter(c=>currentCandidate(c)&&!isApprovedVersion(row,c)&&!row.referenceOutdated);
     return <>
+              {!shown&&<div className="popup-toggle">AI review <span className="pill neutral">No picture yet</span></div>}
+              {!!drafts.length&&<button type="button" className="primary" onClick={()=>setVersions({row,use,title:name+' · Review drafts ('+drafts.length+')',items:drafts,next:null})}>Review {drafts.length===1?'draft':'drafts'} ({drafts.length})</button>}
               {(isOpeningRow||isKeyframeRow)&&<FrameCardActions
                 primary={<button type="button" className={!shown?'primary':undefined} disabled={queueBusy||waitingKeys.has(row.fingerprint)||pendingImages.has(row.fingerprint)||refNeeds.some(r=>r.frames.includes(row.fingerprint))||overBudget} onClick={()=>generate({...use,frame:use.frame},1,!!row.candidates.length)}><Wand2 size={15}/> {pendingImages.get(row.fingerprint)??(row.candidates.length?'Generate another '+(isOpeningRow?'opening frame':'keyframe'):'Generate '+(isOpeningRow?'opening frame':'keyframe'))}</button>}
                 uploadImage={<button type="button" disabled={busy||!!upload} onClick={()=>setImageDialogFor(row.fingerprint)}>Upload Image</button>}
@@ -677,10 +680,7 @@ export function SequenceProduction({project,scenes,assets,jobs,savedImagesKey,pl
                 hasDialogue:scopedShots.find(q=>q.id===row.uses?.[0]?.shotId)?.sequences.some(s=>(s.kind==='dialogue'||s.kind==='narration')&&s.method==='audio')??false,
                 upload:(file,coverage,keepAudio,onProgress,onXhr)=>uploadFrameVideo(project.id,row.fingerprint,isOpeningRow?'opening':'keyframe',coverage,file,onProgress,keepAudio,onXhr)}}
                 close={uploaded=>{setVideoDialogFor(null);if(uploaded){setVideoRefresh(v=>({...v,[row.fingerprint]:(v[row.fingerprint]??0)+1}));setStatus('Video saved as a candidate. Approve it to record it; approval does not change production.');}}}/>}
-      <button type="button" onClick={()=>openVersionHistory(row,use,name)}>Version history</button>
-      {(isOpeningRow||isKeyframeRow)&&<OpeningVideos project={project.id} fingerprint={row.fingerprint} kind={isOpeningRow?'opening':'keyframe'} shotId={use.shotId} animated={sheet?.assets.some(a=>a.fullFrame&&a.fingerprint!==row.fingerprint&&a.uses[0]?.shotId===use.shotId)??false} hasDialogue={scopedShots.find(q=>q.id===use.shotId)?.sequences.some(s=>(s.kind==='dialogue'||s.kind==='narration')&&s.method==='audio')??false} refreshSignal={videoRefresh[row.fingerprint]??0} busy={busy||!!upload} onChanged={()=>{void reload();refresh();}}/>}
-      <label className="frame-pick">Model for this frame<select aria-label={`Model for ${name} frame ${use.frame+1}`} value={frameModels[row.fingerprint]??''} onChange={e=>setFrameModel(row.fingerprint,e.target.value)}><option value="">Same as above</option><option value="sdxl">Stable Diffusion XL</option><option value="animagine">Animagine XL</option></select></label>
-      <ImagePromptInspector base={base} scope={{...use,...(model?{model}:{})}} assets={assets.filter(a=>!!a.scene_id&&sceneIds.has(a.scene_id)&&['image/png','image/jpeg','image/webp'].includes(a.mime))} references={sheet?.references??[]} busy={queueBusy} onGenerate={options=>generate({...use,...options},1,!!row.candidates.length)}/>
+      <button type="button" aria-haspopup="dialog" onClick={()=>openVersionHistory(row,use,name)}>Version history{row.candidateCount?` (${row.candidateCount})`:""}</button>
     </>;
   }
   const compareFrames=(a:{use:Use;row:Frame},b:{use:Use;row:Frame})=>
@@ -1360,15 +1360,16 @@ export function SequenceProduction({project,scenes,assets,jobs,savedImagesKey,pl
         </article>;
           })}</div>
         {versions&&<Popup title={versions.title} onClose={()=>setVersions(null)} className="version-popup">
+          {versions.row.visualContext?.state&&<p>{versions.row.visualContext.state}</p>}
           {versions.items.length?<div className="version-history">{versions.items.map((c,i)=>{
             const {row}=versions,inUse=isApprovedVersion(row,c),stale=c.outdated||c.sourceOutdated||row.referenceOutdated||!currentCandidate(c);
             return <div className="version-item" key={c.id}>
               <ArtworkThumbnail className={c.alpha?'checker':''} frame={{key:c.id,src:media(c.prepared?.asset_id??c.id),title:versions.title+' '+(i+1),note:'Saved frame version',alpha:!!c.alpha}}/>
-              <small>{modelLabel(c.model)}{c.meta?.seed!==undefined?' · seed '+c.meta.seed:''}</small>
+              <small>{versionStatus(row,c)} · {modelLabel(c.model)}{c.meta?.seed!==undefined?' · seed '+c.meta.seed:''}</small>
               <StyleLine meta={c.meta} selected={sheet?.renderingStyle}/>
-              {c.meta?.seed!==undefined&&<button type="button" disabled={queueBusy||pendingImages.has(row.fingerprint)} onClick={()=>{const use=versions.use,seed=c.meta!.seed;setVersions(null);generate({...use,seed} as Parameters<typeof generate>[0],1,true);}}>Reuse this seed</button>}
-              {inUse?<small>Currently used in the shot.</small>:stale?<small className="warn-text">Outdated. Kept for comparison.</small>:c.prepared?
-                <button type="button" disabled={busy} onClick={()=>useVersion(row,c)}>Use this version</button>:
+              <RecordedGeneration meta={c.meta} selectedStyle={sheet?.renderingStyle} approval={inUse?'Approved artwork':c.prepared?'Prepared candidate':'Unapproved candidate'}/>
+              {inUse?<button type="button" disabled>Currently used in the shot</button>:stale?<small className="warn-text">Outdated. Kept for comparison.</small>:c.prepared?
+                <button type="button" disabled={busy} onClick={()=>useVersion(row,c)}>Restore this artwork</button>:
                 <button type="button" disabled={queueBusy} onClick={()=>{keepVersion(row,c);void act('Preparing scene asset','/prepare',{fingerprint:row.fingerprint,candidateId:c.id});}}>Prepare for approval</button>}
             </div>;
           })}</div>:<p className="muted">No saved versions yet.</p>}
