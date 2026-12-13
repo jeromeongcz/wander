@@ -1,75 +1,85 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import {chromium} from 'playwright-core';
-import {app,mockComfy} from './helpers/imagegen-fixtures.mjs';
+import {app,mockComfy,png,job,until} from './helpers/imagegen-fixtures.mjs';
 import {sequenceControlFixture} from './helpers/sequence-control-fixture.mjs';
 
-// Phase 3A and Phase 7 UI: the opening frame row offers Upload Image (PNG, JPEG, WebP), Upload Video, and a Copy menu. ComfyUI is held, never used.
-test('the opening frame offers Upload Image, Upload Video and a Copy menu',async t=>{
-  const mock=await mockComfy();t.after(()=>{mock.release();return mock.close();});
-  mock.hold();
-  const f=await app(t,{mock});
-  const setup=await sequenceControlFixture(f,{prepare:false,fullFrame:true,animated:true,productionMode:'guided',shotLengths:[7,3],duration:10});
-  const browser=await chromium.launch({executablePath:process.env.WANDERER_BROWSER,args:['--no-sandbox','--disable-dev-shm-usage']});
-  t.after(()=>browser.close());
-  const context=await browser.newContext({viewport:{width:1280,height:900}});
-  const page=await context.newPage();
-  page.setDefaultTimeout(10000);
+test('opening and keyframe cards expose their reference-style actions without generating locally',async t=>{
+  const mock=await mockComfy();t.after(()=>{mock.release();return mock.close();});mock.hold();
+  const f=await app(t,{mock}),setup=await sequenceControlFixture(f,{prepare:false,fullFrame:true,animated:true,productionMode:'guided',shotLengths:[7,3],duration:10});
+  const report=(await f.get(setup.scope)).body;
+  const opening=report.openingFrameApproval.openings[0].fingerprint;
+  const keyframe=report.assets.find(item=>item.fingerprint!==opening&&item.fullFrame)?.fingerprint;
+  assert.ok(keyframe,'fixture has an opening frame and a subsequent keyframe');
+  const browser=await chromium.launch({executablePath:process.env.WANDERER_BROWSER,args:['--no-sandbox','--disable-dev-shm-usage']});t.after(()=>browser.close());
+  const page=await browser.newPage({viewport:{width:1280,height:900}});page.setDefaultTimeout(10000);
   await page.goto(f.url()+'/#project='+setup.id,{waitUntil:'domcontentloaded'});
-  // The frame rows sit inside collapsed details, so wait for them to exist rather than to be visible.
-  await page.locator('summary',{hasText:/^Copy ▾$/}).first().waitFor({state:'attached',timeout:30000});
-  // Only the opening frame's row offers Copy prompt, so open each frame's details until that row is found.
-  // The frame controls sit in nested collapsed sections. Open them all, then find the opening row's controls.
-  await page.evaluate(()=>document.querySelectorAll('details:not(.copy-menu)').forEach(d=>{d.open=true;}));
-  const copyButtons=page.getByRole('group').locator('summary',{hasText:/^Copy ▾$/}).or(page.locator('summary',{hasText:/^Copy ▾$/}));
-  await copyButtons.first().waitFor({timeout:15000});
-  let card=null;
-  for(let i=0;i<await copyButtons.count();i++){
-    const candidate=copyButtons.nth(i);
-    if(await candidate.isVisible()){card=candidate.locator('xpath=ancestor::div[contains(@class,"reference-secondary-actions")][1]/..');break;}
+  const panel=page.getByRole('region',{name:'Automatic sequence production'});
+  const scene=panel.getByRole('button',{name:'Scene Assets',exact:true});
+  if(await scene.count())await scene.click();else await panel.getByRole('button',{name:'Artwork & Keyframes',exact:true}).click();
+  const shelf=panel.locator('.seq-frames');
+  if(await shelf.count()&&!(await shelf.evaluate(el=>el.open)))await shelf.locator('summary').click();
+
+  const openingCard=page.locator('#production-frame-'+opening),openingActions=openingCard.locator('.frame-card-actions');
+  await openingActions.getByRole('button',{name:/Generate opening frame/}).waitFor();
+  await openingActions.getByRole('button',{name:'Upload Image'}).waitFor();
+  await openingActions.getByRole('button',{name:'Upload Video'}).waitFor();
+  await openingCard.screenshot({path:'/tmp/wanderhub-frame-card-actions.png'});
+  const openingMenu=openingActions.locator('.frame-copy-menu');
+  await openingMenu.locator('summary').click();
+  assert.deepEqual((await openingMenu.getByRole('menuitem').allTextContents()).map(text=>text.trim()),[
+    'Copy Image Prompt','Copy Video Prompt · Opening Interval','Copy Video Prompt · Entire Shot'
+  ]);
+  await openingMenu.getByRole('menuitem',{name:'Copy Image Prompt'}).click();
+  const workspace=page.getByRole('dialog',{name:/^External prompt/});
+  await workspace.getByRole('textbox',{name:'Prompt instructions'}).waitFor();
+  await workspace.getByLabel('Close',{exact:true}).click();
+  await openingActions.getByRole('button',{name:'Upload Image'}).click();
+  const image=page.getByRole('dialog',{name:/^Upload Image/});await image.waitFor();
+  assert.match(await image.locator('input[type=file]').getAttribute('accept'),/image\/jpeg/);
+  await image.locator('input[type=file]').setInputFiles({name:'external-frame.png',mimeType:'image/png',buffer:png(320,180)});
+  await image.getByRole('button',{name:'Upload',exact:true}).click();
+  await image.waitFor({state:'detached'});
+  await openingActions.getByRole('button',{name:'Upload Image'}).waitFor();
+  const uploadedRow=(await f.get(setup.scope)).body.assets.find(row=>row.fingerprint===opening);
+  const candidate=uploadedRow.candidates.at(-1);
+  assert.ok(candidate,'external artwork upload creates a candidate before any local image generation');
+  const prepare=await f.post(setup.scope+'/prepare',{fingerprint:opening,candidateId:candidate.id});
+  assert.equal(prepare.status,202,JSON.stringify(prepare.body));
+  await until(async()=>(await job(f,prepare.body.id))?.state==='completed','prepare uploaded opening artwork',30000);
+  const prepared=(await f.get(setup.scope)).body.assets.find(row=>row.fingerprint===opening).candidates.find(item=>item.id===candidate.id);
+  assert.ok(prepared.prepared,'the uploaded candidate can be prepared without ComfyUI generation');
+  const approved=await f.post(setup.scope+'/approve-frames',{fingerprint:opening,candidateId:candidate.id});
+  assert.equal(approved.status,200,JSON.stringify(approved.body));
+  await page.reload({waitUntil:'domcontentloaded'});
+  const reopenedScene=panel.getByRole('button',{name:'Scene Assets',exact:true});
+  if(await reopenedScene.count())await reopenedScene.click();else await panel.getByRole('button',{name:'Artwork & Keyframes',exact:true}).click();
+  const reopenedShelf=panel.locator('.seq-frames');
+  if(await reopenedShelf.count()&&!(await reopenedShelf.evaluate(el=>el.open)))await reopenedShelf.locator('summary').click();
+  await page.locator('#production-frame-'+opening).getByRole('button',{name:/Generate another opening frame/}).waitFor();
+  await openingActions.getByRole('button',{name:'Upload Video'}).click();
+  const video=page.getByRole('dialog',{name:/^Upload Video/});await video.waitFor();
+  assert.deepEqual(await video.getByLabel('Coverage').locator('option').allTextContents(),['Entire shot','Opening interval']);
+  await video.getByRole('button',{name:'Cancel',exact:true}).click();
+
+  const keyframeCard=page.locator('#production-frame-'+keyframe),keyframeActions=keyframeCard.locator('.frame-card-actions');
+  await keyframeActions.getByRole('button',{name:/Generate (another )?keyframe/}).waitFor();
+  await keyframeActions.getByRole('button',{name:'Upload Image'}).waitFor();
+  await keyframeActions.getByRole('button',{name:'Upload Video'}).waitFor();
+  const keyframeMenu=keyframeActions.locator('.frame-copy-menu');await keyframeMenu.locator('summary').click();
+  assert.deepEqual((await keyframeMenu.getByRole('menuitem').allTextContents()).map(text=>text.trim()),[
+    'Copy Image Prompt','Copy Video Prompt · Keyframe Interval'
+  ]);
+  await keyframeMenu.getByRole('menuitem',{name:'Copy Video Prompt · Keyframe Interval'}).click();
+  const interval=page.getByRole('dialog',{name:/^External prompt/});await interval.getByText(/Target duration:/).waitFor();
+  await interval.getByLabel('Close',{exact:true}).click();
+  assert.equal(mock.state.submissions,0,'rendering, uploading and copying are not gated on prior ComfyUI generation');
+  assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth),1280,'desktop page has no horizontal overflow');
+  for(const width of [375,390,430]){
+    await page.setViewportSize({width,height:844});
+    assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth),width,`page fits ${width}px mobile viewport`);
+    const card=page.locator('#production-frame-'+opening),bounds=await card.boundingBox();
+    assert.ok(bounds&&bounds.x>=0&&bounds.x+bounds.width<=width,`opening card fits ${width}px viewport`);
+    assert.ok(await card.locator('.frame-card-actions').evaluate(el=>el.scrollWidth<=el.clientWidth),`opening actions do not overflow internally at ${width}px`);
   }
-  assert.ok(card,'an opening frame row offers the Copy menu');
-  const upload=card.getByRole('button',{name:'Upload Image',exact:true}).first();
-  const video=card.getByRole('button',{name:'Upload Video',exact:true}).first();
-  const copy=card.locator('summary',{hasText:/^Copy ▾$/}).first();
-  await upload.waitFor();
-  await copy.waitFor();
-  const a=await upload.boundingBox(),b=await video.boundingBox(),c=await copy.boundingBox();
-  assert.ok(Math.abs(a.height-b.height)<2&&Math.abs(a.height-c.height)<2,'equal heights');
-  await copy.click();
-  // Phase 7: the menu offers image and video prompts, with a view of the complete prompt.
-  const menu=card.locator('.copy-menu-items');
-  assert.deepEqual((await menu.getByRole('menuitem').allTextContents()).map(x=>x.trim()),['Copy Image Prompt','Copy Video Prompt · Opening interval','Copy Video Prompt · Entire shot','View Prompt & Attachments']);
-  await menu.getByRole('menuitem',{name:'Copy Image Prompt'}).click();
-  // Either the clipboard accepts the prompt and the page says so, or the complete prompt opens in a dialog to copy by hand.
-  const copied=page.getByText('Image prompt copied. Paste it into your image generator.');
-  const box=page.getByRole('textbox',{name:'Complete prompt'});
-  await copied.or(box).first().waitFor({timeout:15000});
-  if(await box.count()) {assert.ok((await box.inputValue()).length>20,'the authored prompt is shown');await page.getByRole('button',{name:'Close',exact:true}).first().click();}
-  // Phase 6.1: the shared Upload Image dialog accepts JPEG and WebP.
-  await upload.click();
-  const imageDialog=page.getByRole('dialog',{name:/^Upload Image/});
-  await imageDialog.waitFor({timeout:10000});
-  assert.match(await imageDialog.locator('input[type=file]').getAttribute('accept'),/image\/jpeg/);
-  await imageDialog.getByRole('button',{name:'Cancel',exact:true}).click();
-  await imageDialog.waitFor({state:'detached',timeout:10000});
-  // Phase 6.2: the shared Upload Video dialog offers the two coverage choices for an opening frame, and accepts MP4 or WebM.
-  await video.click();
-  const videoDialog=page.getByRole('dialog',{name:/^Upload Video/});
-  await videoDialog.waitFor({timeout:10000});
-  const coverage=videoDialog.locator('select').first();
-  assert.ok(await coverage.count()>=1,'the opening video coverage choice is shown');
-  assert.deepEqual(await coverage.locator('option').allTextContents(),['Entire shot','Opening interval']);
-  assert.match(await videoDialog.locator('input[type=file]').getAttribute('accept'),/video\/mp4/);
-  await videoDialog.getByRole('button',{name:'Cancel',exact:true}).click();
-  await videoDialog.waitFor({state:'detached',timeout:10000});
-  // Phase 4: keyframes offer Copy prompt and a video upload for their own interval, as the opening does, with a fixed interval (no coverage choice).
-  assert.ok(await page.locator('summary',{hasText:/^Copy ▾$/}).count()>=2,'the opening and keyframes offer the Copy menu');
-  assert.ok(await page.getByRole('button',{name:'Upload Video',exact:true}).count()>=2,'the opening and keyframes offer a video upload');
-  const keyframeUpload=page.getByRole('button',{name:'Upload Video',exact:true}).nth(1);
-  await keyframeUpload.click();
-  const keyframeDialog=page.getByRole('dialog',{name:/^Upload Video/});
-  await keyframeDialog.waitFor({timeout:10000});
-  assert.equal(await keyframeDialog.locator('select').count(),0,'a keyframe video has no coverage choice; its interval is fixed');
-  await keyframeDialog.getByRole('button',{name:'Cancel',exact:true}).click();
 });

@@ -29,6 +29,7 @@ import type {ReferenceScope,ReferenceBatchMode} from '../shared/reference-batch.
 import type {FrameShot} from './frame-viewer.tsx';
 import {ChevronDown,CircleCheck,CircleAlert,Clapperboard,Film,Image as ImageIcon,Images,Maximize2,Wand2,RefreshCw,BookOpen,Clock3,Music,Play,Pause,SkipBack,SkipForward,Repeat,Maximize,X} from 'lucide-react';
 import {useEffect,useMemo,useRef,useState} from 'react';
+import type {ReactNode} from 'react';
 import {SceneLibrary} from './scene-library.tsx';
 import {request,uploadSound,uploadSequenceFrame,uploadOpeningImage,openingPrompt,videoPrompt,uploadFrameVideo,frameVideos,approveOpeningVideo,shotSourceVideo,useShotSourceVideo,stopShotSourceVideo,shotIntervals,useShotInterval,removeShotInterval,shotContinuity,timedCopy,pictureReferences,type ShotInterval,type ContinuityNotes} from './api.ts';
 import type {OpeningVideo} from './api.ts';
@@ -69,6 +70,15 @@ const versionStatus=(row:Frame,c:Candidate)=>c.outdated?'Earlier reference':c.so
 /** Phase 3B: videos for one opening frame. Uploading never activates a clip; approval records it and changes nothing in production. */
 type PromptAttachment={entryId:string;assetId:string;versionId:string;filename:string;label:string;subject:string;role:string;approvalStatus:string;purpose:string;title:string;available:boolean};
 type PromptView={label:string;kind:'image'|'video';positive:string;negative:string;seconds?:number;loadOnOpen?:boolean;references?:PromptAttachment[];warnings?:{code:string;level:string;message:string;action?:string}[];profile?:string;actualComfyUI?:{settings:{label:string;value:string}[];warnings?:string[];blockingErrors?:string[]};reloadProfile?:(profile:string,appearance:string)=>Promise<{positive:string;negative:string;warnings?:PromptView['warnings'];seconds?:number;attachments?:PromptAttachment[];assetType?:ExternalAssetType;compilerVersion?:string;renderingStyle?:string;aspectRatio?:string|null;note?:string;provenance?:string;actualComfyUI?:PromptView['actualComfyUI']}>};
+
+function FrameCardActions({primary,uploadImage,uploadVideo,copyPrompt}:{primary:ReactNode;uploadImage:ReactNode;uploadVideo:ReactNode;copyPrompt:ReactNode}){
+  return <div className="frame-card-actions">
+    <div className="frame-actions">{primary}</div>
+    <div className="reference-secondary-actions frame-card-secondary-actions">
+      {uploadImage}{uploadVideo}{copyPrompt}
+    </div>
+  </div>;
+}
 
 function OpeningVideos({project,fingerprint,kind,shotId,animated,hasDialogue,refreshSignal,busy,onChanged}:{project:string;fingerprint:string;kind:'opening'|'keyframe';shotId:string;animated:boolean;hasDialogue:boolean;refreshSignal?:number;busy:boolean;onChanged:()=>void}){
   const [items,setItems]=useState<OpeningVideo[]|null>(null);
@@ -1375,10 +1385,10 @@ export function SequenceProduction({project,scenes,assets,jobs,savedImagesKey,pl
               <small>Technical checks cannot judge artistic or character consistency.</small></>;
           })()}
         </details>}
-        <details className="seq-frames" open={!isSceneAssets&&!!sequence}>
+        <details className="seq-frames" open={isSceneAssets||!!sequence}>
           <summary className="frame-shelf-heading">
             <span className="frame-shelf-icon"><Images size={20} aria-hidden="true"/></span>
-            <span className="frame-shelf-title"><strong>{isSceneAssets?'Advanced frame tools':'Frame details and versions'}</strong><small>{isSceneAssets?'Compare versions, inspect prompts, import artwork or refine individual frames.':'Inspect planned frames, generation prompts and saved versions.'}</small></span>
+            <span className="frame-shelf-title"><strong>{isSceneAssets?'Opening frames & keyframes':'Frame details and versions'}</strong><small>{isSceneAssets?'Generate, upload, copy prompts, compare versions and refine individual frames.':'Inspect planned frames, generation prompts and saved versions.'}</small></span>
             <span className="chip">{rows.length} {rows.length===1?'frame':'frames'}</span><ChevronDown className="frame-chevron" size={18} aria-hidden="true"/>
           </summary>
           <div className="frame-shelf-content">
@@ -1398,27 +1408,41 @@ export function SequenceProduction({project,scenes,assets,jobs,savedImagesKey,pl
             const preceding=row.visualContext&&use.frame>0?sheet.assets.find(f=>f.uses.some(u=>u.sequenceId===use.sequenceId&&u.shotId===use.shotId&&u.frame===use.frame-1)):undefined;
             const precedingCandidate=preceding?.candidates.find(c=>isApprovedVersion(preceding,c))??preceding?.candidates.find(currentCandidate);
             return <article key={row.fingerprint} id={'production-frame-'+row.fingerprint} tabIndex={-1} className={'frame-card is-'+state}>
+              <div className="frame-info">
+                <div className="frame-card-heading">
+                  <span className="frame-role-label">{isOpeningRow?'Opening Frame':isKeyframeRow?'Keyframe':'Frame'} · {frameTime(use,row).toFixed(2)}s</span>
+                  <strong>{name}</strong>
+                  <span className={'vi-pill '+(state==='approved'?'approved':state==='candidate'?'locked':'')}>{isKeyframeRow&&row.covered?'Covered by active video':artworkStatusText(row.lifecycle)}</span>
+                </div>
+                {row.visualContext?.state&&<p className="muted">{row.visualContext.stateIndex===0?'Opening':row.visualContext.stateIndex===row.visualContext.stateCount-1?'Final':'Intermediate'} · {row.visualContext.state}</p>}
+                {row.visualContext?.preserve&&<small>Preserve: {row.visualContext.preserve}</small>}
+              </div>
               <div className={'frame-thumb'+(row.alpha?' checker':'')}>
                 {shown?<button type="button" className="frame-open" aria-label={`View ${name} frame ${use.frame+1} full size`} onClick={()=>setViewing(row.fingerprint)}>
                   <img loading="lazy" src={media(shown.prepared?.asset_id??shown.id)} alt=""/><span className="frame-zoom"><Maximize2 size={14} aria-hidden="true"/></span>
                 </button>:<span className="frame-placeholder"><ImageIcon size={28} aria-hidden="true"/><small>No artwork yet</small></span>}
                 <span className="frame-n">Frame {use.frame+1}</span>
               </div>
-              <div className="frame-info">
-                <strong>{name}</strong>
-                {row.visualContext?.state&&<p className="muted">{row.visualContext.stateIndex===0?'Opening':row.visualContext.stateIndex===row.visualContext.stateCount-1?'Final':'Intermediate'} · {row.visualContext.state}</p>}
-                {row.visualContext?.preserve&&<small>Preserve: {row.visualContext.preserve}</small>}
-                <div className="frame-tags">
-                  <span className={'vi-pill '+(state==='approved'?'approved':state==='candidate'?'locked':'')}>{isKeyframeRow&&row.covered?'Covered by active video':artworkStatusText(row.lifecycle)}</span>
-                  {shown&&<small>Source: {pictureSource(shown.meta)}</small>}
-                  {shown&&<small>{modelLabel(shown.model)}</small>}{shown?.visualReviewBasis&&<small>{reviewLabel(shown)}</small>}
-                </div>
+              <div className="frame-tags">
+                {shown&&<small>Source: {pictureSource(shown.meta)}</small>}
+                {shown&&<small>{modelLabel(shown.model)}</small>}{shown?.visualReviewBasis&&<small>{reviewLabel(shown)}</small>}
               </div>
-              <div className="frame-actions">
-                <button type="button" className={!shown?'primary':undefined} disabled={queueBusy||waitingKeys.has(row.fingerprint)||pendingImages.has(row.fingerprint)} onClick={()=>generate({...use,frame:use.frame},1,!!row.candidates.length)}><Wand2 size={15}/> {pendingImages.get(row.fingerprint)??'Generate '+(row.candidates.length?'new candidate':'this frame')}</button>
-              </div>
-              <details className="soft-details frame-drawer">
-                <summary><span>Versions &amp; tools</span><span className="chip">{Math.max(row.candidateCount,candidates.length)} saved</span></summary>
+              {(isOpeningRow||isKeyframeRow)&&<FrameCardActions
+                primary={<button type="button" className={!shown?'primary':undefined} disabled={queueBusy||waitingKeys.has(row.fingerprint)||pendingImages.has(row.fingerprint)} onClick={()=>generate({...use,frame:use.frame},1,!!row.candidates.length)}><Wand2 size={15}/> {pendingImages.get(row.fingerprint)??(row.candidates.length?'Generate another '+(isOpeningRow?'opening frame':'keyframe'):'Generate '+(isOpeningRow?'opening frame':'keyframe'))}</button>}
+                uploadImage={<button type="button" disabled={busy||!!upload} onClick={()=>setImageDialogFor(row.fingerprint)}>Upload Image</button>}
+                uploadVideo={<button type="button" disabled={busy||!!upload} onClick={()=>setVideoDialogFor(row.fingerprint)}>Upload Video</button>}
+                copyPrompt={<details className="copy-menu frame-copy-menu">
+                  <summary aria-haspopup="menu"><Images size={15}/> Copy Prompt <ChevronDown size={15}/></summary>
+                  <div className="copy-menu-items" role="menu">
+                    <button type="button" role="menuitem" disabled={busy||!!upload} onClick={e=>{closeMenu(e);void viewPrompt(name,row.fingerprint,'image',undefined,{...use,...(model?{model}:{}),...(frameModels[row.fingerprint]?{models:{[row.fingerprint]:frameModels[row.fingerprint]}}:{})});}}>Copy Image Prompt</button>
+                    {isOpeningRow&&<button type="button" role="menuitem" disabled={busy||!!upload} onClick={e=>{closeMenu(e);void viewPrompt(name,row.fingerprint,'video','opening');}}>Copy Video Prompt · Opening Interval</button>}
+                    {isOpeningRow&&<button type="button" role="menuitem" disabled={busy||!!upload} onClick={e=>{closeMenu(e);void viewPrompt(name,row.fingerprint,'video','shot');}}>Copy Video Prompt · Entire Shot</button>}
+                    {isKeyframeRow&&<button type="button" role="menuitem" disabled={busy||!!upload} onClick={e=>{closeMenu(e);void viewPrompt(name,row.fingerprint,'video','keyframe');}}>Copy Video Prompt · Keyframe Interval</button>}
+                  </div>
+                </details>}
+              />}
+              <section className="frame-tools-main" aria-label="Frame versions and tools">
+                <div className="frame-tools-heading"><strong>Versions &amp; tools</strong><span className="chip">{Math.max(row.candidateCount,candidates.length)} saved</span></div>
                 {row.referenceOutdated&&<p className="warn-text">Approve a current identity reference. Older artwork remains in history.</p>}
                 {candidates.length?<div className="frame-version-grid" role="group" aria-label="Saved frame versions">
                   {candidates.map((c,i)=><div key={c.id} className={'frame-version-card'+(isApprovedVersion(row,c)?' is-current':'')}>
@@ -1442,23 +1466,8 @@ export function SequenceProduction({project,scenes,assets,jobs,savedImagesKey,pl
                 <button type="button" aria-haspopup="dialog" onClick={()=>openVersionHistory(row,use,name)}>Version history</button>
                 {candidates.length>1&&<CompareArtworkVersions row={row} candidates={candidates}/>}
                 {row.visualContext&&preceding&&<details className="soft-details"><summary>Compare physical progression with preceding state</summary><div className="artwork-compare"><div className="form"><strong>Preceding state</strong><p>{preceding.visualContext?.state??'Earlier composition'}</p>{precedingCandidate?<ArtworkThumbnail frame={{key:precedingCandidate.id,src:media(precedingCandidate.prepared?.asset_id??precedingCandidate.id),title:'Preceding visual state',note:versionStatus(preceding,precedingCandidate),alpha:preceding.alpha}}/>:<small>No current preceding artwork.</small>}</div><div className="form"><strong>Current state</strong><p>{row.visualContext.state}</p>{shown?<ArtworkThumbnail frame={{key:shown.id,src:media(shown.prepared?.asset_id??shown.id),title:'Current visual state',note:versionStatus(row,shown),alpha:row.alpha}}/>:<small>No current artwork.</small>}</div></div><p className="muted">Inspect whether the required physical change is visible while unaffected details remain consistent. This comparison does not automatically accept either version.</p></details>}
-                <details className="frame-advanced">
-                  <summary>Prompt, import &amp; model</summary>
-                  <div className="frame-prompt"><strong>Positive prompt</strong><p>{row.prompt}</p><strong>Negative prompt</strong><p>{row.negative||'None'}</p></div>
-                  <ImagePromptInspector base={base} scope={{...use,...(model?{model}:{}),...(frameModels[row.fingerprint]?{models:{[row.fingerprint]:frameModels[row.fingerprint]}}:{})}} assets={assets.filter(a=>!!a.scene_id&&sceneIds.has(a.scene_id)&&['image/png','image/jpeg','image/webp'].includes(a.mime))} references={sheet.references} busy={queueBusy||waitingKeys.has(row.fingerprint)||pendingImages.has(row.fingerprint)} onGenerate={options=>generate({...use,...options},1,!!row.candidates.length)}/>
-              {(isOpeningRow||isKeyframeRow)&&<div className="reference-secondary-actions">
-                <button type="button" disabled={busy||!!upload} onClick={()=>setImageDialogFor(row.fingerprint)}>Upload Image</button>
-                <button type="button" disabled={busy||!!upload} onClick={()=>setVideoDialogFor(row.fingerprint)}>Upload Video</button>
-                <details className="copy-menu">
-                  <summary aria-haspopup="menu">Copy ▾</summary>
-                  <div className="copy-menu-items" role="menu">
-                    <button type="button" role="menuitem" disabled={busy||!!upload} onClick={e=>{closeMenu(e);void viewPrompt(name,row.fingerprint,'image',undefined,{...use,...(model?{model}:{}),...(frameModels[row.fingerprint]?{models:{[row.fingerprint]:frameModels[row.fingerprint]}}:{})});}}>Copy Image Prompt</button>
-                    {isOpeningRow&&<button type="button" role="menuitem" disabled={busy||!!upload} onClick={e=>{closeMenu(e);void viewPrompt(name,row.fingerprint,'video','opening');}}>Copy Video Prompt · Opening interval</button>}
-                    {isOpeningRow&&<button type="button" role="menuitem" disabled={busy||!!upload} onClick={e=>{closeMenu(e);void viewPrompt(name,row.fingerprint,'video','shot');}}>Copy Video Prompt · Entire shot</button>}
-                    {isKeyframeRow&&<button type="button" role="menuitem" disabled={busy||!!upload} onClick={e=>{closeMenu(e);void viewPrompt(name,row.fingerprint,'video','keyframe');}}>Copy Video Prompt · Keyframe interval</button>}
-                  </div>
-                </details>
-              </div>}
+                <div className="frame-prompt"><strong>Positive prompt</strong><p>{row.prompt}</p><strong>Negative prompt</strong><p>{row.negative||'None'}</p></div>
+                <ImagePromptInspector base={base} scope={{...use,...(model?{model}:{}),...(frameModels[row.fingerprint]?{models:{[row.fingerprint]:frameModels[row.fingerprint]}}:{})}} assets={assets.filter(a=>!!a.scene_id&&sceneIds.has(a.scene_id)&&['image/png','image/jpeg','image/webp'].includes(a.mime))} references={sheet.references} busy={queueBusy||waitingKeys.has(row.fingerprint)||pendingImages.has(row.fingerprint)} onGenerate={options=>generate({...use,...options},1,!!row.candidates.length)}/>
               {(isOpeningRow||isKeyframeRow)&&<OpeningVideos project={project.id} fingerprint={row.fingerprint} kind={isOpeningRow?'opening':'keyframe'} shotId={row.uses?.[0]?.shotId??''} animated={sheet.assets.some(a=>a.fullFrame&&a.fingerprint!==row.fingerprint&&a.uses[0]?.shotId===row.uses?.[0]?.shotId)} hasDialogue={scopedShots.find(q=>q.id===row.uses?.[0]?.shotId)?.sequences.some(s=>(s.kind==='dialogue'||s.kind==='narration')&&s.method==='audio')??false} refreshSignal={videoRefresh[row.fingerprint]??0} busy={busy||!!upload} onChanged={()=>{void reload();refresh();}}/>}
               {imageDialogFor===row.fingerprint&&<ImageUploadDialog title={'Upload Image · '+name} subtitle={isOpeningRow?'Opening frame':'Keyframe'}
                 upload={(file,onProgress,onXhr)=>uploadOpeningImage(project.id,row.fingerprint,file,onProgress,onXhr)}
@@ -1484,8 +1493,7 @@ export function SequenceProduction({project,scenes,assets,jobs,savedImagesKey,pl
               <label className="frame-pick">Model for this frame<select aria-label={`Model for ${name} frame ${use.frame+1}`} value={frameModels[row.fingerprint]??''} onChange={e=>setFrameModel(row.fingerprint,e.target.value)}>
                 <option value="">Same as above</option><option value="sdxl">Stable Diffusion XL</option><option value="animagine">Animagine XL</option></select></label>
               {Number.isInteger(row.candidates[0]?.meta?.seed)&&<button type="button" disabled={busy||waitingKeys.has(row.fingerprint)} onClick={()=>generate({...use,frame:use.frame,seed:row.candidates[0]?.meta?.seed},1,true)}>Reuse previous seed</button>}
-                </details>
-              </details>
+              </section>
             </article>;
           })}</div></div>
         </details>
