@@ -21,10 +21,10 @@
 ### Hosted CI follow-up
 
 - The first hosted run surfaced two stale test expectations for the deliberately changed external style and stillness wording. Updated those assertions and verified the affected style/validation suites locally (**10 passed, 0 failed**).
-- The other six failures reproduced when running the affected test files against the exact PR base `origin/main` at `6278dcb`: the image batch occupancy assertion, two reference-generation prompt snapshots, reference-upload route assertion, rendering-style stored-shot snapshot, and visual-quality benchmark snapshot. These are baseline failures, not introduced by Phase 17. The updated hosted run is pending after the assertion-only correction.
+- The updated hosted run completed with those same six failures only. They reproduced when running the affected test files against the exact PR base `origin/main` at `6278dcb`: the image batch occupancy assertion, two reference-generation prompt snapshots, reference-upload route assertion, rendering-style stored-shot snapshot, and visual-quality benchmark snapshot. This baseline comparison ran 120 tests: 114 passed and the same six failed. No other hosted failure remained after the two stale wording assertions were corrected.
 
 ## Limitations and gate
 
 - There are no approved project fixtures for all named V3 assets/styles in this checkout; coverage is through existing deterministic synthetic fixtures. No artistic-quality improvement is claimed.
 - Typecheck and production build passed locally. Phase 13 controlled visual comparison remains pending; Phases 18–19 are outside this phase.
-- **Review gate:** user authorized merging PR #174; merge is pending the updated hosted CI run.
+- **Review gate:** user authorized merging PR #174. Hosted CI has the six failures reproduced on its exact base; merge will use the repository's established baseline-failure process.
