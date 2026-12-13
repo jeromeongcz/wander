@@ -68,7 +68,7 @@ const versionStatus=(row:Frame,c:Candidate)=>c.outdated?'Earlier reference':c.so
 
 /** Phase 3B: videos for one opening frame. Uploading never activates a clip; approval records it and changes nothing in production. */
 type PromptAttachment={entryId:string;assetId:string;versionId:string;filename:string;label:string;subject:string;role:string;approvalStatus:string;purpose:string;title:string;available:boolean};
-type PromptView={label:string;kind:'image'|'video';positive:string;negative:string;seconds?:number;loadOnOpen?:boolean;references?:PromptAttachment[];warnings?:{code:string;level:string;message:string;action?:string}[];profile?:string;reloadProfile?:(profile:string,appearance:string)=>Promise<{positive:string;negative:string;warnings?:PromptView['warnings'];seconds?:number;attachments?:PromptAttachment[];assetType?:ExternalAssetType;compilerVersion?:string;renderingStyle?:string;aspectRatio?:string|null;note?:string;provenance?:string}>};
+type PromptView={label:string;kind:'image'|'video';positive:string;negative:string;seconds?:number;loadOnOpen?:boolean;references?:PromptAttachment[];warnings?:{code:string;level:string;message:string;action?:string}[];profile?:string;actualComfyUI?:{settings:{label:string;value:string}[];warnings?:string[];blockingErrors?:string[]};reloadProfile?:(profile:string,appearance:string)=>Promise<{positive:string;negative:string;warnings?:PromptView['warnings'];seconds?:number;attachments?:PromptAttachment[];assetType?:ExternalAssetType;compilerVersion?:string;renderingStyle?:string;aspectRatio?:string|null;note?:string;provenance?:string;actualComfyUI?:PromptView['actualComfyUI']}>};
 
 function OpeningVideos({project,fingerprint,kind,shotId,animated,hasDialogue,refreshSignal,busy,onChanged}:{project:string;fingerprint:string;kind:'opening'|'keyframe';shotId:string;animated:boolean;hasDialogue:boolean;refreshSignal?:number;busy:boolean;onChanged:()=>void}){
   const [items,setItems]=useState<OpeningVideo[]|null>(null);
@@ -468,18 +468,26 @@ export function SequenceProduction({project,scenes,assets,jobs,savedImagesKey,pl
   /** Phase 7: the Copy menu closes itself once an item is chosen. */
   function closeMenu(e:{currentTarget:HTMLElement}){(e.currentTarget.closest('details') as HTMLDetailsElement|null)?.removeAttribute('open');}
   /** Every external prompt route opens the shared workspace first; the workspace owns profile loading and clipboard behavior. */
-  async function viewPrompt(name:string,fingerprint:string,kind:'image'|'video'='image',coverage?:'shot'|'opening'|'keyframe'){
+  async function viewPrompt(name:string,fingerprint:string,kind:'image'|'video'='image',coverage?:'shot'|'opening'|'keyframe',nativeScope?:Record<string,unknown>,nativeModel?:string){
     setError('');
     const profile=kind==='image'?'universal':'universal-video';
     const load=async(selected:string)=>{
-      const p=kind==='image'?await openingPrompt(project.id,fingerprint,selected):await videoPrompt(project.id,fingerprint,coverage!,selected);
+      let p:any;
+      if(selected==='actual-comfyui'){
+        if(kind!=='image'||!nativeScope)throw new Error('Native ComfyUI prompts are available for inspected image states only.');
+        const inspected=await request<{items:{recipe?:{dispatched?:{positive?:string;negative?:string}};checkpoint?:string;model?:string;quality?:string;width?:number;height?:number;seed?:number;steps?:number;cfg?:number;sampler?:string;scheduler?:string;method?:string;denoise?:number;routing?:string;renderingStyle?:string;effectiveSettings?:Record<string,unknown>;reference?:{libraryId?:string;asset?:string}|null;source?:{asset?:string}|null;warnings?:string[];conflicts?:string[]}[]}>(base+'/inspect-generation',{...nativeScope,intent:'regenerate',replace:true,...(nativeModel?{models:{[fingerprint]:nativeModel}}:{})});
+        if(inspected.items.length!==1)throw new Error('Select exactly one image state to inspect.');
+        const item=inspected.items[0];if(!item)throw new Error('The native generation request was not returned.');const dispatched=item.recipe?.dispatched;
+        if(!dispatched||typeof dispatched.positive!=='string'||typeof dispatched.negative!=='string')throw new Error('The native generation request did not return its final prompt text.');
+        p={positive:dispatched.positive,negative:dispatched.negative,actualComfyUI:{settings:[['Checkpoint',item.checkpoint],['Model',item.model],['Rendering style',item.renderingStyle],['Quality',item.quality],['Size',item.width&&item.height?`${item.width} × ${item.height}`:undefined],['Seed',item.seed],['Steps',item.steps],['CFG',item.cfg],['Sampler',item.sampler],['Scheduler',item.scheduler],['Method',item.method],['Denoise',item.denoise],['Routing',item.routing],['Pose guidance',item.effectiveSettings?.poseGuidance],['Frame continuity',item.effectiveSettings?.frameContinuity===undefined?undefined:String(item.effectiveSettings.frameContinuity)],['Identity consistency',item.effectiveSettings?.identityConsistency===null?'Not applicable':item.effectiveSettings?.identityConsistency===undefined?undefined:String(item.effectiveSettings.identityConsistency)],['Retry limit',item.effectiveSettings?.retries],['Reference',item.reference?.libraryId??item.reference?.asset],['Source image',item.source?.asset]].filter((entry):entry is [string,string|number]=>entry[1]!==undefined).map(([label,value])=>({label,value:String(value)})),warnings:item.warnings??[],blockingErrors:item.conflicts??[]}};
+      }else p=kind==='image'?await openingPrompt(project.id,fingerprint,selected):await videoPrompt(project.id,fingerprint,coverage!,selected);
       const refs=kind==='image'?await pictureReferences(project.id,fingerprint).catch(()=>({attachments:[],warnings:[]})):{attachments:(p as Awaited<ReturnType<typeof videoPrompt>>).attachments??[],warnings:[]};
       return {positive:p.positive,negative:p.negative,seconds:kind==='video'?(p as Awaited<ReturnType<typeof videoPrompt>>).requiredSeconds:undefined,
-        warnings:[...(p.warnings??[]),...refs.warnings],attachments:refs.attachments,
+        warnings:[...(selected==='actual-comfyui'?[]:p.warnings??[]),...refs.warnings],attachments:refs.attachments,
         assetType:(kind==='video'?'video':(p as Awaited<ReturnType<typeof openingPrompt>>).assetType) as ExternalAssetType|undefined,
         compilerVersion:(p as Awaited<ReturnType<typeof openingPrompt>>).compilerVersion,
         renderingStyle:(p as Awaited<ReturnType<typeof openingPrompt>>).renderingStyle,aspectRatio:(p as Awaited<ReturnType<typeof openingPrompt>>).aspectRatio,
-        provenance:(p as Awaited<ReturnType<typeof openingPrompt>>).provenance,note:p.note};
+        provenance:(p as Awaited<ReturnType<typeof openingPrompt>>).provenance,note:p.note,actualComfyUI:(p as {actualComfyUI?:NonNullable<PromptView['actualComfyUI']>}).actualComfyUI};
     };
     setPromptDialog({label:'External prompt · '+name,kind,profile,positive:'',negative:'',loadOnOpen:true,reloadProfile:async selected=>load(selected)});
   }
@@ -1444,7 +1452,7 @@ export function SequenceProduction({project,scenes,assets,jobs,savedImagesKey,pl
                 <details className="copy-menu">
                   <summary aria-haspopup="menu">Copy ▾</summary>
                   <div className="copy-menu-items" role="menu">
-                    <button type="button" role="menuitem" disabled={busy||!!upload} onClick={e=>{closeMenu(e);void viewPrompt(name,row.fingerprint);}}>Copy Image Prompt</button>
+                    <button type="button" role="menuitem" disabled={busy||!!upload} onClick={e=>{closeMenu(e);void viewPrompt(name,row.fingerprint,'image',undefined,{...use,...(model?{model}:{}),...(frameModels[row.fingerprint]?{models:{[row.fingerprint]:frameModels[row.fingerprint]}}:{})});}}>Copy Image Prompt</button>
                     {isOpeningRow&&<button type="button" role="menuitem" disabled={busy||!!upload} onClick={e=>{closeMenu(e);void viewPrompt(name,row.fingerprint,'video','opening');}}>Copy Video Prompt · Opening interval</button>}
                     {isOpeningRow&&<button type="button" role="menuitem" disabled={busy||!!upload} onClick={e=>{closeMenu(e);void viewPrompt(name,row.fingerprint,'video','shot');}}>Copy Video Prompt · Entire shot</button>}
                     {isKeyframeRow&&<button type="button" role="menuitem" disabled={busy||!!upload} onClick={e=>{closeMenu(e);void viewPrompt(name,row.fingerprint,'video','keyframe');}}>Copy Video Prompt · Keyframe interval</button>}
