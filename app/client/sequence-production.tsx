@@ -1,3 +1,4 @@
+import {VideoThumbnail,videoCoverageLabel} from './video-preview.tsx';
 import {StyleLine} from './style-line.tsx';
 import {ShotSimilarity,type ShotPreviewState} from './shot-preview.tsx';
 import {cueEnvelopeGain,type CueFade} from '../shared/cue-envelope.ts';
@@ -80,7 +81,7 @@ function FrameCardActions({primary,uploadImage,uploadVideo,copyPrompt}:{primary:
   </div>;
 }
 
-function OpeningVideos({project,fingerprint,kind,shotId,animated,hasDialogue,refreshSignal,busy,onChanged}:{project:string;fingerprint:string;kind:'opening'|'keyframe';shotId:string;animated:boolean;hasDialogue:boolean;refreshSignal?:number;busy:boolean;onChanged:()=>void}){
+function OpeningVideos({project,fingerprint,kind,shotId,animated,hasDialogue,refreshSignal,busy,onChanged,compact=false}:{compact?:boolean;project:string;fingerprint:string;kind:'opening'|'keyframe';shotId:string;animated:boolean;hasDialogue:boolean;refreshSignal?:number;busy:boolean;onChanged:()=>void}){
   const [items,setItems]=useState<OpeningVideo[]|null>(null);
   const [message,setMessage]=useState('');
   const [working,setWorking]=useState(false);
@@ -96,29 +97,32 @@ function OpeningVideos({project,fingerprint,kind,shotId,animated,hasDialogue,ref
   const [intervals,setIntervals]=useState<ShotInterval[]>([]);
   // Phase 8 continuity: where the shot’s media changes, from the plan.
   const [continuity,setContinuity]=useState<ContinuityNotes|null>(null);
+  const loadVersion=useRef(0);
   const load=()=>{
-    if(kind==='opening'&&shotId)void shotContinuity(project,shotId).then(setContinuity).catch(()=>setContinuity(null));
-    void frameVideos(project,fingerprint,kind).then(setItems).catch(e=>setMessage((e as Error).message));
-    if(kind==='opening'&&shotId)void shotSourceVideo(project,shotId).then(setActive).catch(()=>setActive(null));
-    if(shotId)void shotIntervals(project,shotId).then(r=>setIntervals(r.intervals)).catch(()=>setIntervals([]));
+    const version=++loadVersion.current;
+    const current=(update:()=>void)=>{if(version===loadVersion.current)update();};
+    if(!compact&&kind==='opening'&&shotId)void shotContinuity(project,shotId).then(value=>current(()=>setContinuity(value))).catch(()=>current(()=>setContinuity(null)));
+    void frameVideos(project,fingerprint,kind).then(value=>current(()=>{setItems(value.filter(item=>!item.kind||item.kind==='video'));setMessage('');})).catch(error=>current(()=>{setItems([]);setMessage((error as Error).message);}));
+    if(shotId)void shotSourceVideo(project,shotId).then(value=>current(()=>setActive(value))).catch(()=>current(()=>setActive(null)));
+    if(shotId)void shotIntervals(project,shotId).then(value=>current(()=>setIntervals(value.intervals))).catch(()=>current(()=>setIntervals([])));
+    return()=>{if(version===loadVersion.current)loadVersion.current++;};
   };
-useEffect(load,[project,fingerprint,shotId,refreshSignal]);
+  useEffect(load,[project,fingerprint,kind,shotId,refreshSignal,compact]);
   // Phase 7: the shot's active source and, when an approved entire-shot video is active, what that means for its keyframes.
   const fullShot=kind==='opening'&&!!active?.active;
-  return <div className="opening-videos">
-    {kind==='keyframe'&&intervals.filter(v=>v.fingerprint===fingerprint).map(v=><div key={'use'+v.candidateId} className="interval-in-use">
-      <div className="video-thumb">
-        <img alt={`Video for this keyframe’s interval, from ${v.startSeconds.toFixed(2)} s`} src={`/api/projects/${encodeURIComponent(project)}/media-candidates/${encodeURIComponent(v.candidateId)}/thumbnail?t=0`}/>
-        <span className="play-badge" aria-hidden="true">▶</span>
-      </div>
+  return <div className="opening-videos" aria-label="Uploaded videos">
+    {compact&&!!items?.length&&<strong>Uploaded videos ({items.length})</strong>}
+    {items===null&&<small role="status">Loading videos…</small>}
+    {!compact&&kind==='keyframe'&&intervals.filter(v=>v.fingerprint===fingerprint).map(v=><div key={'use'+v.candidateId} className="interval-in-use">
+      {(()=>{const clip=items?.find(item=>item.id===v.candidateId);return clip?<VideoThumbnail project={project} video={clip} active/>:null;})()}
       <small>Video in use · {v.startSeconds.toFixed(2)}–{v.endSeconds.toFixed(2)} s. Native animation covers the rest of the shot.</small>
     </div>)}
-    {kind==='opening'&&<div className="source-line" role="status">
+    {!compact&&kind==='opening'&&<div className="source-line" role="status">
       <small>Active production source</small>
       <strong>{shotSource({fullShotVideo:fullShot,videoKeyframes:intervals.length,animated,picture:'Generated Image'})}</strong>
       {fullShot&&<small>Full-Shot Video Active. This approved video covers the entire shot. Existing keyframes are preserved.</small>}
     </div>}
-    {kind==='opening'&&continuity&&(continuity.boundaries.length>0||continuity.intervals.length>0)&&<div className="continuity-notes" aria-label="Media boundaries">
+    {!compact&&kind==='opening'&&continuity&&(continuity.boundaries.length>0||continuity.intervals.length>0)&&<div className="continuity-notes" aria-label="Media boundaries">
       <strong>Media boundaries</strong>
       {continuity.movement&&<small>{continuity.movement}</small>}
       {continuity.boundaries.map((b,i)=><div key={'b'+i}><strong>{b.label}</strong><small> at {b.at.toFixed(2)} s. {b.guidance}</small></div>)}
@@ -128,12 +132,15 @@ useEffect(load,[project,fingerprint,shotId,refreshSignal]);
         <img alt={`Last frame of the video to ${v.endSeconds.toFixed(2)} s`} src={`/api/projects/${encodeURIComponent(project)}/media-candidates/${encodeURIComponent(v.candidateId)}/thumbnail?t=${Math.max(0,v.endSeconds-1/24)}`}/>
       </div>)}
     </div>}
-    {kind==='keyframe'&&<small>Covers this keyframe’s own interval, from its time to the next keyframe.</small>}
+    {!compact&&kind==='keyframe'&&<small>Covers this keyframe’s own interval, from its time to the next keyframe.</small>}
+    {working&&<small role="status">Updating video…</small>}
     {message&&<p role="status">{message}</p>}
     {items?.map(c=><div key={c.id} className="opening-video-row">
+      <VideoThumbnail project={project} video={c} active={active?.candidateId===c.id&&!!active.active||intervals.some(interval=>interval.candidateId===c.id)}/>
       <strong>{c.name}</strong>
-      {c.coverage&&<small>{c.coverage.coverage==='shot'?'Entire shot':'Opening interval'} · {c.coverage.clipSeconds.toFixed(2)} s clip, {c.coverage.requiredSeconds.toFixed(2)} s required · {c.coverage.fit==='fits'?'fits':c.coverage.fit==='short'?'too short':'too long: choose where it starts'}</small>}
+      {c.coverage&&<small>{videoCoverageLabel(c)} · {c.coverage.clipSeconds.toFixed(2)} s clip, {c.coverage.requiredSeconds.toFixed(2)} s required · {c.coverage.fit==='fits'?'fits':c.coverage.fit==='short'?'too short':'too long: choose where it starts'}</small>}
       {c.outdated&&<small className="warn-text">Outdated: the shot or opening changed. Upload it again.</small>}
+      <details className="video-candidate-actions" open={compact?undefined:true}><summary>Video actions</summary>
       {c.approved?<span className="pill good">Approved</span>:(c.coverage?.fit==='fits'&&!c.outdated)&&<button type="button" disabled={busy||working} onClick={async()=>{
         setWorking(true);setMessage('');
         try{await approveOpeningVideo(project,c.id);load();onChanged();}catch(err){setMessage((err as Error).message);}
@@ -193,6 +200,7 @@ useEffect(load,[project,fingerprint,shotId,refreshSignal]);
         try{await useShotSourceVideo(project,shotId,c.id);load();onChanged();setMessage('The shot now shows this clip in preview and export.');}catch(err){setMessage((err as Error).message);}
         finally{setWorking(false);}
       }}>Use for this shot</button>)}
+      </details>
     </div>)}
   </div>;
 }
@@ -679,6 +687,7 @@ export function SequenceProduction({project,scenes,assets,jobs,savedImagesKey,pl
                   </div>
                 </details>}
               />}
+      {(isOpeningRow||isKeyframeRow)&&<OpeningVideos compact project={project.id} fingerprint={row.fingerprint} kind={isOpeningRow?'opening':'keyframe'} shotId={use.shotId} animated={!!row.fullFrame} hasDialogue={scopedShots.find(shot=>shot.id===use.shotId)?.sequences.some(sequence=>(sequence.kind==='dialogue'||sequence.kind==='narration')&&sequence.method==='audio')??false} refreshSignal={videoRefresh[row.fingerprint]??0} busy={busy||!!upload} onChanged={()=>{void reload();refresh();}}/>}
       <button type="button" aria-haspopup="dialog" onClick={()=>openVersionHistory(row,use,name)}>Version history{row.candidateCount?` (${row.candidateCount})`:""}</button>
     </>;
   }
@@ -755,7 +764,7 @@ export function SequenceProduction({project,scenes,assets,jobs,savedImagesKey,pl
   const shownAssets=matchingAssets.filter(e=>!matchingAssets.some(o=>o.row.fingerprint===e.row.fingerprint&&cardRank(o)<cardRank(e))).sort(compareFrames);
   const galleryEntries:(typeof shownAssets[number]|{row:Frame;use:Use;candidate?:never})[]=[...shownAssets];
   if(assetStatus==='all')for(const row of rows){
-    if(!row.lifecycle.needsGeneration||row.candidates.some(currentCandidate))continue;
+    if((!row.lifecycle.needsGeneration&&!row.fullFrame)||row.candidates.some(currentCandidate))continue;
     const use=row.uses.find(inScope);
     if(use)galleryEntries.push({row,use});
   }
@@ -1341,7 +1350,7 @@ export function SequenceProduction({project,scenes,assets,jobs,savedImagesKey,pl
             const parent=scopedShots.find(q=>q.id===use.shotId);
             const at=stateSeconds(use,row,false),waiting=waitingKeys.has(row.fingerprint),referenceBlocked=refNeeds.some(r=>r.frames.includes(row.fingerprint)),pending=pendingImages.get(row.fingerprint);
             return <article id={frameId} tabIndex={-1} key={'missing:'+row.fingerprint} className="frame-card v2-missing-frame" aria-label={parent?.title+' · missing keyframe '+(use.frame+1)}>
-              <div className="frame-thumb"><div className="v2-missing-picture"><ImageIcon size={26}/><span>{pending??'Missing artwork'}</span></div><span className="frame-n">Frame {use.frame+1}{at!=null&&<> · {at} s</>}</span></div>
+              <div className="frame-thumb"><div className="v2-missing-picture"><ImageIcon size={26}/><span>{pending??(row.covered?'Covered by active video':'Missing artwork')}</span></div><span className="frame-n">Frame {use.frame+1}{at!=null&&<> · {at} s</>}</span></div>
               <div className="frame-info"><strong>{parent?.title??row.role}</strong></div>
               {galleryFrameActions(row,use,parent?.title??row.role)}
               {(waiting||referenceBlocked||overBudget)&&<small role="status">{waiting?'Approve the opening artwork first.':referenceBlocked?'Resolve required references first.':'Review the image budget.'}</small>}
