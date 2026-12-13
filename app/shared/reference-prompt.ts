@@ -6,6 +6,7 @@ import {resolveReferenceComposition} from './reference-composition.ts';
 import {resolveLightingDirection} from './lighting-resolution.ts';
 import {resolveReferenceNegative} from './reference-negative.ts';
 import {validateReferenceVisual} from './visual-validation.ts';
+import {assembleSdxlReferencePrompt} from './sdxl-prompt-assembler.ts';
 import type {ExternalAppearanceState} from './external-prompts/appearance.ts';
 
 export const referenceCompilerVersion='reference-4';
@@ -17,11 +18,12 @@ export type ReferencePrompt={positive:string;negative:string;omitted:string[];vi
 
 const fieldOrder:Record<string,string[]>={
   // The face comes before clothing, so a long description does not leave it out.
-  character:['Ethnicity and race','Age','Facial characteristics','Clothing','Hair','Physical appearance','Accessories','Anatomy and proportions'],
+  character:['Ethnicity and race','Age','Physical appearance','Facial characteristics','Hair','Clothing','Accessories','Anatomy and proportions'],
   background:['Architecture','Location description','Environmental details','Lighting','Color palette','Landscape','Atmosphere'],
   // Relative scale describes handling (held, on a desk), which draws hands and furniture into a reference.
   object:['Shape','Construction','Components','Required components','Condition','Visibility','Placement','Orientation','Materials','Colors','Lighting','Emission','Illumination','Required text','Lettering','Reference composition','Composition'],
 };
+const animagineFieldOrder:Record<string,string[]>={character:['Ethnicity and race','Age','Facial characteristics','Clothing','Hair','Physical appearance','Accessories','Anatomy and proportions'],background:['Architecture','Location description','Environmental details','Lighting','Color palette','Landscape','Atmosphere'],object:['Materials','Colors']};
 const framing:Record<string,string>={
   character:'one person, full body head to toe in frame, standing, neutral pose, plain studio background',
   background:'wide establishing view',
@@ -62,7 +64,7 @@ export function compileReferencePrompt({kind,name,description='',fields={},style
   const tail=[effectiveShot,...atmosphere].join(', ')+(visibleText?'':', no text');
   const head=tags?'masterpiece, best quality':'';
 
-  const detail:Part[]=(face?['Ethnicity and race','Age','Facial characteristics','Hair','Physical appearance']:fieldOrder[type]!).map(label=>({label,value:fields[label]??''}));
+  const detail:Part[]=(face?['Ethnicity and race','Age','Facial characteristics','Hair','Physical appearance']:(tags?animagineFieldOrder[type]:fieldOrder[type])!).map(label=>({label,value:fields[label]??''}));
   // A character description tells the story and can pull scenery into the picture, so authored appearance wins.
   const described=['Physical appearance','Clothing','Hair'].some(label=>fields[label]?.trim());
   const summary:Part={label:'Description',value:description||name};
@@ -72,28 +74,35 @@ export function compileReferencePrompt({kind,name,description='',fields={},style
   // External prompts are not limited by the native SDXL budget, so no detail is omitted for length.
   const limit=budget==='unlimited'?Infinity:budget;
   let left=limit-words(tail)-words(head)-words(look);
-  const kept:string[]=[],omitted:string[]=[],seen=new Set<string>();
+  const kept:string[]=[],keptParts:Part[]=[],omitted:string[]=[],seen=new Set<string>();
   // An object's name says what it is ("Blue Bicycle Bell"); a description often says only whose it is.
   const title=type==='object'?tidy(name):'';
-  if(title){seen.add(title.toLowerCase());kept.push(title);left-=words(title);}
+  if(title){seen.add(title.toLowerCase());kept.push(title);keptParts.push({label:'Identity',value:title});left-=words(title);}
   for(const {label,value} of parts){
     for(const clause of clauses(value)){
       if(instruction.test(clause)||absent.test(clause)||overTime.test(clause))continue;
       const key=clause.toLowerCase();
       if(seen.has(key))continue;
       if(words(clause)>left){if(!omitted.includes(label))omitted.push(label);continue;}
-      seen.add(key);kept.push(clause);left-=words(clause);
+      seen.add(key);kept.push(clause);keptParts.push({label,value:clause});left-=words(clause);
     }
   }
   // Without any authored detail the name is the only identity available.
   if(!kept.length)kept.push(tidy(name));
   // Subject first, then the technique: image models weigh the opening words most.
   // After about twenty words of subject; a short subject is never split and is followed by its framing as before.
-  let split=0,count=0;
-  while(split<kept.length&&count<20)count+=words(kept[split++]!);
   const closing=[...atmosphere,...(visibleText?[]:['no text'])];
-  const ordered=split<kept.length?[...kept.slice(0,split),look,...kept.slice(split),effectiveShot,...closing]:[...kept,effectiveShot,look,...closing];
-  const positive=[head,...ordered].filter(Boolean).join(', ');
+  const primaryLabels=type==='character'?new Set(['Ethnicity and race','Age','Physical appearance','Facial characteristics','Identity']):type==='background'?new Set(['Architecture','Location description','Spatial layout','Description','Identity']):new Set(['Description','Identity','Shape','Construction','Components','Required components']);
+  const lightingLabels=new Set(['Lighting','Emission','Illumination','Lighting direction','Lighting intensity','Time of day','Atmosphere']);
+  const identityParts=keptParts.filter(part=>primaryLabels.has(part.label)).map(part=>part.value);
+  const lightingParts=keptParts.filter(part=>lightingLabels.has(part.label)).map(part=>part.value);
+  const remainingParts=keptParts.filter(part=>!primaryLabels.has(part.label)&&!lightingLabels.has(part.label)).map(part=>part.value);
+  const nativeSdxl=tags===false&&budget!=='unlimited';
+  const assembled=nativeSdxl?assembleSdxlReferencePrompt({identity:type==='object'?[...identityParts,...remainingParts]:identityParts,style:styleWords,remainingIdentity:type==='object'?[]:remainingParts,composition:[effectiveShot],lightingAndAtmosphere:[...lightingParts,...closing]}):(()=>{
+    let split=0,count=0;while(split<kept.length&&count<20)count+=words(kept[split++]!);
+    return split<kept.length?[...kept.slice(0,split),look,...kept.slice(split),effectiveShot,...closing].join(', '):[...kept,effectiveShot,look,...closing].join(', ');
+  })();
+  const positive=[head,assembled].filter(Boolean).join(', ');
   const negative=[
     technique?.photographic?'anime, manga, cartoon rendering':'',
     technique?.negative??'',face?'multiple people, duplicate person, character sheet, multiple views, full body, hidden face, scenery, deformed eyes':(type==='background'||type==='object'?[...composition.negative,'split screen','multiple views'].join(', '):unwanted[type]),'collage, comic panels, lowres, watermark',visibleText?'':'text',

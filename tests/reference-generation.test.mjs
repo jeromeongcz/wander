@@ -41,7 +41,8 @@ test('object references exclude irrelevant people while environment occupancy st
 test('an object prompt starts with its name, which says what the object is',()=>{
   const bell=compileReferencePrompt({kind:'object',name:'Blue Bicycle Bell',description:"Nico's bell, which he leaves beside the frame."});
   assert.match(bell.positive,/^Blue Bicycle Bell, Nico's bell/);
-  assert.match(compileReferencePrompt({kind:'object',name:'Lantern'}).positive,/^Lantern, only the object/,'never repeated');
+  assert.match(compileReferencePrompt({kind:'object',name:'Lantern'}).positive,/^Lantern, Illustrated,/,'selected style follows the object identity');
+  assert.match(compileReferencePrompt({kind:'object',name:'Lantern'}).positive,/only the object/,'framing appears once');
   assert.match(compileReferencePrompt({kind:'object',name:'Lantern',description:'Brass.',tags:true}).positive,/^masterpiece, best quality, Lantern, Brass,/);
   assert.doesNotMatch(compileReferencePrompt({kind:'object',name:"Eli's Portrait",description:'The frame she brings.'}).negative,/\bface\b/,'a portrait keeps its face');
   assert.doesNotMatch(compileReferencePrompt({kind:'character',name:'Nico',description:'A boy in a blue shirt.'}).positive,/Nico/);
@@ -52,7 +53,7 @@ test('a field that does not fit is left out whole and named',()=>{
   const r=compileReferencePrompt({kind:'object',name:'Lantern',description:'A brass lantern.',fields:{Materials:long,Colors:'Warm gold.'}});
   assert.deepEqual(r.omitted,['Materials']);
   assert.doesNotMatch(r.positive,/detail0/);
-  assert.match(r.positive,/A brass lantern, Warm gold/);
+  assert.ok(r.positive.indexOf('A brass lantern')<r.positive.indexOf('Illustrated'));assert.ok(r.positive.indexOf('Warm gold')<r.positive.indexOf('Illustrated'));
 });
 
 const plan={title:'E',logline:'L',storyArc:'A',characters:[{name:'Kael',description:'a young adventurer with a crimson scarf'}],environments:[{name:'Temple',description:'a black stone temple'}],

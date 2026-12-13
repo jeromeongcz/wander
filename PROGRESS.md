@@ -2351,3 +2351,12 @@ Shot planning no longer throws away a whole AI answer for a fixable slip. A repa
 - Verified: 24 focused validation/negative/snapshot/native parity/reference-generation tests passed; typecheck, production build and diff check passed. No live generation or ComfyUI request.
 - Limitations: validation covers explicit reference fields and common prompt wording; it is not a general semantic model. Full-frame and multi-character validation remain for later phases. Build retains the Vite >500 kB chunk advisory.
 - Review gate: Phase 9 PR pending. Phase 10 has not started.
+
+
+## Unified Prompt Engineering V3 — Phase 10 native SDXL assembler (December 13, 2026)
+
+- Added `app/shared/sdxl-prompt-assembler.ts` and integrated the sectioned assembler into native SDXL reference prompts. It orders identity/appearance, style, authored detail, composition, lighting/atmosphere and constraints without headings or invented image settings. Object construction/material details stay together; environment identity precedes framing and light. Manual overrides bypass assembly.
+- Preserved the Animagine XL path: compared every one of its 324 snapshot outputs against phase-start `main`, with zero changes. SDXL snapshots reflect the intended new order.
+- Verified: 22 focused assembler/reference/parity/generation-safety tests passed; all 324 native snapshots passed; typecheck, production build and diff check passed. Mocked generation count remained zero. Build retains its Vite large-chunk advisory.
+- Limitations: this phase covers identity references. Opening/keyframe compilation remains in Phase 14; the fixed 120-word budget and omission behavior remain until Phase 12. No live image generation was run.
+- Review gate: Phase 10 PR pending. Phase 11 has not started.
