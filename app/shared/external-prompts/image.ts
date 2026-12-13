@@ -18,10 +18,11 @@ export type ExternalReferenceImageInput={
   negativeOverride?:string|null;
 };
 
-const detail=(fields:Record<string,string>,keys:string[])=>keys.map(key=>fields[key]?.trim()).filter(Boolean).join('; ');
-const entries=(fields:Record<string,string>,skip:Set<string>)=>Object.entries(fields).filter(([key,value])=>!skip.has(key.toLowerCase())&&value.trim()).map(([key,value])=>`${key}: ${value.trim()}`).join('; ');
+const genericPlaceholder=/^(?:authored|approved|specified)\s+(?:occupants|occupancy|people|figures|visibility|architecture|lighting|atmosphere|composition|style|details)$/i;
+const detail=(fields:Record<string,string>,keys:string[])=>keys.map(key=>fields[key]?.trim()).filter((value):value is string=>!!value&&!genericPlaceholder.test(value)).join('; ');
+const rawDetail=(fields:Record<string,string>,keys:string[])=>keys.map(key=>fields[key]?.trim()).filter(Boolean).join('; ');
+const entries=(fields:Record<string,string>,skip:Set<string>)=>Object.entries(fields).filter(([key,value])=>!skip.has(key.toLowerCase())&&value.trim()&&!genericPlaceholder.test(value.trim())).map(([key,value])=>`${key}: ${value.trim()}`).join('; ');
 const section=(heading:string,text:string):ExternalPromptSection=>({heading,text});
-const aspectSection=(ratio?:string|null)=>ratio?section('Requested format',`Use the actual project image aspect ratio: ${ratio}.`):null;
 
 const scenePlacement=/\b(?:installed|situated|located|placed|positioned)\s+(?:in|inside|within|on|at|beside|near)\b|\b(?:inside|within|in)\s+(?:the|a|an)\s+(?:guest room|bedroom|living room|room|house|building|hall|temple|inn|kitchen|corridor)\b/i;
 const sentenceParts=(text:string)=>text.split(/(?<=[.!?])\s+|;\s*/).map(value=>value.trim()).filter(Boolean);
@@ -86,7 +87,7 @@ function frameSections(input:ExternalReferenceImageInput,fields:Record<string,st
       if(state)sections.push(section('Selected appearance state',state));
     }
     const other=entries(fields,new Set(['ethnicity and race','age','facial characteristics','hair','physical appearance','anatomy and proportions','clothing','accessories']));
-    if(other)sections.push(section('Additional approved character details',other));
+    if(other)sections.push(section('Additional character details',other));
     sections.push(section('Composition','Show one character standing naturally in a neutral pose, facing the viewer. Include the complete body from head to toe without cropping. Use a plain neutral studio background.'));
     sections.push(section('Quality requirements','Keep the specified facial features, clothing and body proportions clear. Use natural anatomy, believable hands and detailed material surfaces.'));
   }else if(input.assetType==='face-reference'){
@@ -110,15 +111,29 @@ function frameSections(input:ExternalReferenceImageInput,fields:Record<string,st
     if(materials)sections.push(section('Materials and environmental details',materials));
     if(atmosphere)sections.push(section('Atmosphere, lighting and palette',atmosphere));
     const occupancy=detail(fields,['Occupancy','Visible occupants','People','Characters','Figures','Presence']);
-    if(occupancy)sections.push(section('Authored occupancy',occupancy));
-    const known=new Set(['architecture','spatial layout','layout','location description','perspective','materials','environmental details','atmosphere','lighting','color palette','landscape','occupancy','visible occupants','people','characters','figures','presence']);
+    const rawOccupancy=rawDetail(fields,['Occupancy','Visible occupants','People','Characters','Figures','Presence']);
+    const placeholderOccupancy=rawOccupancy&&genericPlaceholder.test(rawOccupancy.trim());
+    if(occupancy&&!placeholderOccupancy)sections.push(section('Visible occupants',occupancy));
+    const rawVisibility=fields['Visibility']?.trim();
+    const visibility=rawVisibility&&!genericPlaceholder.test(rawVisibility)?rawVisibility:undefined;
+    const placeholderVisibility=rawVisibility&&genericPlaceholder.test(rawVisibility);
+    if(visibility&&!placeholderVisibility)sections.push(section('Visibility',visibility));
+    const known=new Set(['architecture','spatial layout','layout','location description','perspective','materials','environmental details','atmosphere','lighting','color palette','landscape','occupancy','visible occupants','people','characters','figures','presence','visibility']);
     const other=entries(fields,known);
-    if(other)sections.push(section('Additional approved location details',other));
+    if(other)sections.push(section('Additional location details',other));
     const occupancyText=[occupancy??'',desc].join(' '),explicitlyEmpty=/\b(?:no (?:people|occupants|characters|figures)|without (?:people|occupants)|unoccupied|vacant|empty environment)\b/i.test(occupancyText);
-    const authoredOccupancy=Boolean(occupancy)||/\b(?:inhabited|occupied|people|characters|figures|occupants|villagers|guests|staff)\b/i.test(desc);
+    const authoredOccupancy=Boolean(occupancy&&!placeholderOccupancy)||/\b(?:inhabited|occupied|people|characters|figures|occupants|villagers|guests|staff)\b/i.test(desc);
     const occupancyConflicts=explicitlyEmpty&&/\b(?:inhabited|occupied|people|characters|figures|occupants|villagers|guests|staff)\b/i.test(occupancyText.replace(/\b(?:no (?:people|occupants|characters|figures)|without (?:people|occupants)|unoccupied|vacant|empty environment)\b/ig,''));
     if(occupancyConflicts)warnings.push({code:'conflicting-environment-occupancy',level:'review',message:'The environment details both exclude occupants and describe people as present.',action:'Resolve occupancy and visibility in the approved environment plan.'});
-    sections.push(section('Composition',occupancyConflicts?'Show the described location with its authored architecture and materials; occupancy is unresolved and must be reviewed in the approved plan.':authoredOccupancy&&!explicitlyEmpty?'Show the described location and preserve its authored occupants and their visibility. Use a clear view of the space.':explicitlyEmpty?'Preserve the explicitly authored unoccupied environment state and use a clear view of the space.':'Show the described location, preserving its approved architecture, spatial layout, materials, atmosphere and lighting. Do not add unspecified scene details.'));
+    const visibleFacts=[architecture,layout,materials].filter(Boolean);
+    const composition=occupancyConflicts
+      ?`Frame ${name} to show ${visibleFacts.join('; ')||'the described location'}. The occupancy details conflict and need clarification.`
+      :`Frame ${name} to show ${visibleFacts.join('; ')||desc||'the described location'}.${occupancy&&!placeholderOccupancy?` ${occupancy}.`:''}`;
+    sections.push(section('Composition',composition));
+    if(placeholderOccupancy)warnings.push({code:'vague-environment-occupancy',level:'review',message:'The occupancy field does not identify who or what is visible.',action:'Specify the visible people, figures or an explicitly empty state in the approved environment details.'});
+    if(placeholderVisibility)warnings.push({code:'vague-environment-visibility',level:'review',message:'The visibility field does not identify what can be seen.',action:'Describe the visible or concealed elements in the approved environment details.'});
+    const genericFields=Object.entries(fields).filter(([,value])=>genericPlaceholder.test(value.trim())).map(([key])=>key);
+    if(genericFields.some(key=>!['Occupancy','Visible occupants','People','Characters','Figures','Presence','Visibility'].includes(key)))warnings.push({code:'vague-environment-visual-details',level:'review',message:`These environment fields do not contain actionable visual details: ${genericFields.join(', ')}.`,action:'Replace placeholder wording with the intended visible facts.'});
   }else{
     const isolated=isolatedObjectDescription(desc);
     const objectFields=isolatedObjectFields(fields);
@@ -131,8 +146,8 @@ function frameSections(input:ExternalReferenceImageInput,fields:Record<string,st
     if(view)sections.push(section('Viewing angle',view));
     const skip=new Set(['shape','construction','distinctive details','surface details','materials','colors','viewing angle','view angle','perspective','relative scale','location','environment','scene context']);
     const other=entries(objectFields.fields,skip);
-    if(other)sections.push(section('Additional approved object details',other));
-    sections.push(section('Composition','Show the complete object and all of its authored components in isolation against a plain neutral background. Keep every edge visible. Use a clear viewing angle that reveals its shape and construction. Preserve any authored emissive, unlit or lighting condition; otherwise use neutral presentation lighting.'));
+    if(other)sections.push(section('Additional object details',other));
+    sections.push(section('Composition','Show the complete object and its components in isolation against a plain neutral background. Keep every edge visible. Use a clear viewing angle that reveals its shape and construction. Follow any lighting or emission condition described above; if none is specified, use neutral presentation lighting.'));
     for(const clause of isolated.omitted)warnings.push({code:'object-scene-placement-excluded',level:'info',message:`Scene placement was left out of the isolated object prompt: “${clause}”`,action:'Keep this location context in scene artwork.'});
     for(const clause of objectFields.omitted)warnings.push({code:'object-scene-placement-excluded',level:'info',message:`Object field placement context was left out of the isolated object prompt: “${clause}”`,action:'Keep this location context in scene artwork.'});
     if(fields['Relative scale']?.trim())warnings.push({code:'object-relative-scale-excluded',level:'info',message:'Relative scale/handling was left out to keep the object reference isolated.',action:'Use relative scale when composing the object into scene artwork.'});
@@ -174,8 +189,6 @@ export function compileExternalReferenceImage(input:ExternalReferenceImageInput)
     ...prepared.warnings,
   ];
   const sections=[...prepared.sections];
-  const format=aspectSection(input.aspectRatio);
-  if(format)sections.push(format);
   const draft={
     assetType:input.assetType,generatorProfile:'universal' as const,renderingStyle:input.renderingStyle,
     approvedStyleDirection:input.approvedStyleDirection,subjectHasPeople:input.assetType==='character-reference'||input.assetType==='face-reference',

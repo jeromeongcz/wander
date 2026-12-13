@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import {compileExternalReferenceImage} from '../app/shared/external-prompts/image.ts';
-import {formatExternalProfile} from '../app/shared/external-prompts/profiles.ts';
+import {externalClipboardText,formatExternalProfile} from '../app/shared/external-prompts/profiles.ts';
 
 const base={assetType:'character-reference',name:'Sato Ren',description:'A wandering traveler.',fields:{
   'Ethnicity and race':'Japanese',Age:'Early 30s','Facial characteristics':'Narrow face, dark eyes',Hair:'Shoulder-length black hair',
@@ -13,7 +13,7 @@ test('character reference uses a full-body template with authored identity detai
   assert.equal(result.assetType,'character-reference');
   assert.equal(result.generatorProfile,'universal');
   assert.equal(result.aspectRatio,'9:16');
-  for(const phrase of ['Create one full-body reusable character reference','Japanese','Early 30s','Narrow face, dark eyes','Shoulder-length black hair','Lean build','Indigo work jacket','A walking staff','complete body from head to toe','Warm dusk palette','9:16'])assert.ok(result.prompt.includes(phrase),phrase);
+  for(const phrase of ['Create one full-body reusable character reference','Japanese','Early 30s','Narrow face, dark eyes','Shoulder-length black hair','Lean build','Indigo work jacket','A walking staff','complete body from head to toe','Warm dusk palette'])assert.ok(result.prompt.includes(phrase),phrase);
   assert.match(result.negativeInstructions,/additional people/);
   assert.match(formatExternalProfile(result.positive,result.negative,'universal').positive,/Avoid\n.*character sheets/i);
 });
@@ -36,12 +36,29 @@ test('environment references preserve place context without inventing an empty o
   assert.doesNotMatch(result.prompt,/add people|include people/i);
 });
 
-test('authored environment occupancy and visibility are preserved without a contradictory people exclusion',()=>{
+test('vague occupancy placeholders become an actionable review instead of an invented visual instruction',()=>{
   const result=compileExternalReferenceImage({assetType:'environment-reference',name:'Authored Environment Fixture',description:'',fields:{Occupancy:'Authored occupants',Lighting:'Authored lighting',Visibility:'Authored visibility'},renderingStyle:'Illustrated'});
-  assert.match(result.prompt,/Authored occupants/);
-  assert.match(result.prompt,/preserve its authored occupants and their visibility/);
-  assert.match(result.prompt,/Authored lighting/);
+  assert.doesNotMatch(result.prompt,/authored occupants|approved architecture|authored visibility/i);
+  assert.ok(result.warnings.some(item=>item.code==='vague-environment-occupancy'));
+  assert.doesNotMatch(result.prompt,/Authored lighting/);
+  assert.ok(result.warnings.some(item=>item.code==='vague-environment-visual-details'));
   assert.doesNotMatch(result.negativeInstructions,/unplanned people|characters|figures/);
+});
+
+test('external clipboard text is unlabeled for inline profiles and labels separate fields without changing prompt bodies',()=>{
+  const inline=compileExternalReferenceImage({...base,negativeOverride:'unrelated props'});
+  const formattedInline=formatExternalProfile(inline.positive,inline.negative,'universal');
+  assert.match(formattedInline.positive,/Avoid\nunrelated props/);
+  assert.equal(externalClipboardText(formattedInline.positive,formattedInline.negative,'universal'),formattedInline.positive);
+  assert.doesNotMatch(externalClipboardText(formattedInline.positive,formattedInline.negative,'universal'),/^Positive prompt:/);
+  assert.equal(externalClipboardText('Manual positive, verbatim.','Manual negative, verbatim.','gemini'),
+    'Manual positive, verbatim.\n\nAvoid\nManual negative, verbatim.');
+
+  const separate=formatExternalProfile('Positive stays exact.','Negative stays exact.','stable-diffusion');
+  assert.equal(externalClipboardText('  Positive stays exact.  ','  Negative stays exact.  ','stable-diffusion'),
+    'Positive prompt:\n  Positive stays exact.  \n\nNegative prompt:\n  Negative stays exact.  ');
+  assert.equal(separate.positive,'Positive stays exact.');
+  assert.equal(separate.negative,'Negative stays exact.');
 });
 
 test('conflicting authored environment occupancy is flagged without silently choosing a state',()=>{
@@ -52,7 +69,8 @@ test('conflicting authored environment occupancy is flagged without silently cho
 
 test('object references isolate the asset and omit scene placement and handling context with a traceable note',()=>{
   const result=compileExternalReferenceImage({assetType:'object-reference',name:'Ancient Trapdoor',description:'A heavy square wooden hatch with aged iron fittings. Installed in a guest room.',fields:{Shape:'Square',Construction:'Hinged wooden hatch',Materials:'Aged wood and iron',Colors:'Dark brown',Installation:'Installed in the traditional guest room.', 'Relative scale':'Hand-sized'},renderingStyle:'Illustrated',aspectRatio:'16:9'});
-  for(const phrase of ['Ancient Trapdoor','heavy square wooden hatch','aged iron fittings','Square','Hinged wooden hatch','Aged wood and iron','complete object and all of its authored components in isolation','16:9'])assert.ok(result.prompt.includes(phrase),phrase);
+  for(const phrase of ['Ancient Trapdoor','heavy square wooden hatch','aged iron fittings','Square','Hinged wooden hatch','Aged wood and iron','complete object and its components in isolation'])assert.ok(result.prompt.includes(phrase),phrase);
+  assert.equal(result.aspectRatio,'16:9');
   assert.doesNotMatch(result.prompt,/Installed in a guest room/);
   assert.doesNotMatch(result.prompt,/Installed in the traditional guest room/);
   assert.doesNotMatch(result.prompt,/Hand-sized/);

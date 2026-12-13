@@ -27,7 +27,7 @@ export function compileExternalVideo(input:ExternalVideoInput):ExternalPromptRes
     warnings.push({code:'invalid-video-duration',level:'blocking',message:'The resolved video duration does not match the selected coverage interval.',action:'Reload the approved shot timing and resolve the coverage again.'});
   }
   const sections=[
-    section('Requested duration',`Create one continuous ${input.durationSeconds} second video. This exact duration matches the selected ${input.coverage} coverage interval (${input.startSeconds}–${input.endSeconds} seconds).`),
+    section('Requested duration',`Create one continuous ${input.durationSeconds} second video for the ${input.coverage} interval (${input.startSeconds}–${input.endSeconds} seconds).`),
     section('Starting state',input.startState),
     section('Required subject movement',input.subjectMovements),
     section('Environmental movement',input.environmentMovements),
@@ -35,11 +35,11 @@ export function compileExternalVideo(input:ExternalVideoInput):ExternalPromptRes
     section('Ending state',input.endingState),
     section('Continuity',input.continuity),
     section('Dialogue context',input.dialogueDirection),
-    input.still?section('Intentional stillness','Hold the approved composition for the full interval. Do not add subject, object, environment, or camera movement.'):null,
+    input.still?section('Intentional stillness','Hold this composition for the full interval. Do not add subject, object, environment, or camera movement.'):null,
   ].filter((value):value is ExternalPromptSection=>!!value);
   const result=compileExternalPrompt({assetType:'video',generatorProfile:input.generatorProfile??'universal-video',renderingStyle:input.renderingStyle,
     approvedStyleDirection:input.approvedStyleDirection,subjectHasPeople:input.subjectHasPeople??true,aspectRatio:input.aspectRatio,
-    objective:'Create an external video from the approved shot plan. Follow only the authored state, movement, camera and continuity directions below.',
+    objective:'Create a continuous video using the scene directions below.',
     sections,negativeInstructions:input.negativeInstructions,
     exclusions:['unintended cuts','character morphing','unrelated subject or object changes','unplanned camera changes'] ,warnings});
   return {...result,durationSeconds:Number.isFinite(input.durationSeconds)?input.durationSeconds:undefined};

@@ -20,7 +20,7 @@ export function externalStyleSection(direction:ExternalStyleDirection):string{
   const approved=direction.approvedDirection?.trim()||'';
   const lines=[
     direction.registryGuidance?.trim()?`Use ${direction.registryGuidance.trim()} as the rendering direction.`:null,
-    approved?`Also apply this approved art direction: ${approved.replace(/[.!?]+$/,'')}.`:null,
+    approved?`Also apply this art direction: ${approved.replace(/[.!?]+$/,'')}.`:null,
   ].filter(Boolean);
   return lines.join('\n');
 }

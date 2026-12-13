@@ -25,7 +25,7 @@ test('the external prompt of an opening frame is complete and deterministic, and
   assert.equal(a.body.profile,'external');
   assert.equal(a.body.aspectRatio,'9:16');
   assert.equal(a.body.compilerVersion,'external-prompt-v2.6');
-  assert.match(a.body.positive,/Use the actual project aspect ratio: 9:16/);
+  assert.doesNotMatch(a.body.positive,/actual project image aspect ratio|actual project aspect ratio/i);
   assert.deepEqual(a.body.omitted,[],'the external profile omits nothing for length');
   assert.ok(a.body.positive.length>0);
   assert.deepEqual(a.body,b.body,'same picture, same text');
@@ -52,7 +52,7 @@ test('an opening video prompt states authored video coverage and exact duration 
   assert.equal(shot.body.profile,'video');
   assert.equal(shot.body.coverage,'shot');
   assert.equal(shot.body.requiredSeconds,7,'the entire shot is seven seconds');
-  assert.match(shot.body.positive,/Create an external video from the approved shot plan/);
+  assert.match(shot.body.positive,/Create a continuous video using the scene directions below/);
   assert.match(shot.body.positive,/Create one continuous 7 second video/);
   assert.match(shot.body.positive,/Starting state/);
   assert.match(shot.body.positive,/Ending state/);

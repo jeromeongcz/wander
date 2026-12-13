@@ -39,7 +39,10 @@ export function compileExternalFrameImage(input:ExternalFrameInput):ExternalProm
   const sections:ExternalPromptSection[]=[];
   const moment=[input.stateAt!==undefined?`${input.stateAt.toFixed(2)} seconds into the shot. `:'',input.state.trim()].join('');
   sections.push(section('Intended visual state',moment));
-  if(input.previousState&&input.previousState!==input.state)sections.push(section('State progression',`Previous approved state for comparison: ${input.previousState}. Use it only to identify the authored change. Build the image from the current approved state and current framing below; preserve only continuity directions explicitly listed here. Do not invent an intermediate pose.`));
+  if(input.previousState&&input.previousState!==input.state){
+    const continuity=context.continuity.map(item=>item.value.trim()).filter(Boolean);
+    sections.push(section('Change from the previous state',`Earlier state: ${input.previousState}. Current image: ${input.state}.${continuity.length?` Keep these details unchanged: ${continuity.join('; ')}.`:''} Do not add an intermediate pose.`));
+  }
   for(const fragment of fragments){
     if(!fragment.value?.trim()||fragment.label==='Current visual state'||['Character identity if visible','Location appearance','Object identity if visible'].includes(fragment.label))continue;
     sections.push(section(heading(fragment.label),fragment.value));
@@ -59,9 +62,7 @@ export function compileExternalFrameImage(input:ExternalFrameInput):ExternalProm
       }
     }
   }
-  if(input.aspectRatio)sections.push(section('Requested image format',`Use the actual project aspect ratio: ${input.aspectRatio}.`));
-  if(input.assetType==='keyframe'&&input.previousState&&input.previousState!==input.state)sections.push(section('Continuity requirement','Preserve unaffected identity, environment, object construction and artistic direction while showing the current approved visual state. Do not copy the previous pose when the current state changes it.'));
-  const objective=input.assetType==='opening-frame'?'Create one complete opening-frame image for the approved shot.':'Create one complete image for this approved visual state in the shot.';
+  const objective=input.assetType==='opening-frame'?'Create the opening image for this scene.':'Create the image for this moment in the scene.';
   const excluded=['photographic rendering','storyboard grid','character sheet','expression sheet','collage','split screen','watermark'];
   return compileExternalPrompt({assetType:input.assetType,renderingStyle:input.renderingStyle,approvedStyleDirection:input.approvedStyleDirection,subjectHasPeople:identities.some(i=>i.kind==='character'),aspectRatio:input.aspectRatio,objective,sections,negativeInstructions:input.negativeInstructions,warnings,exclusions:excluded});
 }

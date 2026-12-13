@@ -45,9 +45,10 @@ test('opening and keyframe prompts preserve exact approved visual states, timing
   assert.deepEqual(a,b);
   assert.match(a.positive,/2\.40 seconds into the shot/);
   assert.match(a.positive,/Traveler lifts the hatch/);
-  assert.match(a.positive,/Previous approved state for comparison: Traveler grips the iron ring/);
-  assert.match(a.positive,/Build the image from the current approved state and current framing/);
-  assert.match(a.positive,/9:16/);
+  assert.match(a.positive,/Earlier state: Traveler grips the iron ring/);
+  assert.match(a.positive,/Current image: Traveler lifts the hatch/);
+  assert.doesNotMatch(a.positive,/approved state|approved architecture|authored occupants|actual project aspect ratio/i);
+  assert.equal(a.aspectRatio,'9:16');
   assert.match(a.positive,/Late 70s, white hair/);
   assert.doesNotMatch(a.positive,/Early 30s/);
   assert.equal(a.assetType,'keyframe');

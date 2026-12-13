@@ -29,6 +29,21 @@ export function formatExternalProfile(positive:string,negative:string,profile:Ex
     note:'Formatting profile only. This does not connect to or verify an external generator.'};
 }
 
+/** Clipboard presentation follows the selected profile's field model. Prompt bodies stay byte-for-byte intact. */
+export function externalClipboardText(positive:string,negative:string,profile:ExternalGeneratorProfile){
+  const settings=externalProfileCatalog[profile];
+  if(settings.negative==='inline'){
+    if(!negative||positive.includes(`Avoid\n${negative}`))return positive;
+    return `${positive}\n\nAvoid\n${negative}`;
+  }
+  if(!negative)return positive;
+  return `Positive prompt:\n${positive}\n\nNegative prompt:\n${negative}`;
+}
+export function externalProfileHasSeparateNegative(profile:string):profile is ExternalGeneratorProfile{
+  return isExternalProfileForMedia(profile,externalProfileCatalog[profile as ExternalGeneratorProfile]?.media??'image')
+    &&externalProfileCatalog[profile as ExternalGeneratorProfile].negative==='separate';
+}
+
 export function profileExternalPrompt(result:ExternalPromptResult,profile:ExternalGeneratorProfile):ExternalPromptResult{
   const formatted=result.manualOverride?{profile,profileLabel:externalProfileCatalog[profile].label,positive:result.positive,negative:result.negative,
     note:'Saved manual prompt text is preserved exactly; profile formatting is not appended.'}:formatExternalProfile(result.positive,result.negative,profile);
