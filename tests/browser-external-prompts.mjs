@@ -42,7 +42,7 @@ test('Copy Prompt opens one opaque shared workspace, reformats, restores and cop
   else await panel.getByRole('button',{name:'Artwork & Keyframes',exact:true}).click();
   const frameShelf=panel.locator('.seq-frames');
   if(await frameShelf.count()&&!(await frameShelf.evaluate(el=>el.open)))await frameShelf.locator('summary').click();
-  const openingCard=page.locator('#production-frame-'+opening),openingMenu=openingCard.locator('.frame-copy-menu');
+  const openingCard=page.locator('#gallery-frame-'+opening),openingMenu=openingCard.locator('.frame-copy-menu');
   await openingMenu.locator('summary').waitFor({state:'visible',timeout:30000});
   await page.evaluate(()=>document.querySelectorAll('details:not(.copy-menu)').forEach(details=>{details.open=true;}));
   await openingMenu.locator('summary').click();
@@ -182,7 +182,7 @@ test('Copy Prompt opens one opaque shared workspace, reformats, restores and cop
   await fullShotVideo.getByLabel('Close',{exact:true}).click();
   const keyframe=report.assets.find(item=>item.fingerprint!==opening&&item.fullFrame)?.fingerprint;
   assert.ok(keyframe,'the fixture contains a keyframe prompt target');
-  const keyframeCard=page.locator('#production-frame-'+keyframe),keyframeMenu=keyframeCard.locator('.copy-menu');
+  const keyframeCard=page.locator('#gallery-frame-'+keyframe),keyframeMenu=keyframeCard.locator('.copy-menu');
   assert.equal(await keyframeCard.locator('.frame-card-actions').count(),1,'keyframe actions are present in the main card');
   await keyframeCard.getByRole('button',{name:/Generate (another )?keyframe/}).waitFor();
   await keyframeCard.getByRole('button',{name:'Upload Image'}).waitFor();
@@ -198,7 +198,7 @@ test('Copy Prompt opens one opaque shared workspace, reformats, restores and cop
   const tabletBounds=await tabletDialog.boundingBox();assert.ok(tabletBounds.x>=0&&tabletBounds.x+tabletBounds.width<=768,'tablet dialog stays within the 768px viewport');
   await tabletDialog.getByLabel('Close',{exact:true}).click();
   await page.setViewportSize({width:390,height:844});
-  const mobileCard=page.locator('#production-frame-'+opening);
+  const mobileCard=page.locator('#gallery-frame-'+opening);
   const mobileCardGeometry=await mobileCard.evaluate(card=>{const r=card.getBoundingClientRect();return {x:r.x,right:r.right,scrollWidth:card.scrollWidth,clientWidth:card.clientWidth,controls:[...card.querySelectorAll('.frame-card-actions button,.frame-card-actions summary')].map(node=>{const b=node.getBoundingClientRect();return {left:b.left,right:b.right};})};});
   assert.ok(mobileCardGeometry.x>=0&&mobileCardGeometry.right<=390,'opening frame card fits the mobile viewport');
   assert.ok(mobileCardGeometry.scrollWidth<=mobileCardGeometry.clientWidth,'frame card has no internal horizontal overflow');
@@ -214,7 +214,7 @@ test('Copy Prompt opens one opaque shared workspace, reformats, restores and cop
   await page.reload({waitUntil:'domcontentloaded'});
   await page.goto(f.url()+'/#project='+setup.id,{waitUntil:'domcontentloaded'});
   await page.locator('html[data-theme="light"]').waitFor();
-  const lightOpeningMenu=page.locator('#production-frame-'+opening).locator('.frame-copy-menu');
+  const lightOpeningMenu=page.locator('#gallery-frame-'+opening).locator('.frame-copy-menu');
   await lightOpeningMenu.locator('summary').waitFor({state:'visible',timeout:15000});
   await page.evaluate(()=>document.querySelectorAll('details:not(.copy-menu)').forEach(details=>{details.open=true;}));
   await lightOpeningMenu.locator('summary').click();await lightOpeningMenu.getByRole('menuitem',{name:'Copy Image Prompt'}).click();
