@@ -2333,3 +2333,12 @@ Shot planning no longer throws away a whole AI answer for a fixable slip. A repa
 - Verified: 33 focused style, recipe, profile and native snapshot tests passed (all 18 styles); typecheck, build and diff check passed. Build reports the existing >500 kB chunk advisory. No image generation was run.
 - Limitations: no controlled visual comparisons were run, so style compatibility/quality claims remain unverified. Named project samples remain unavailable.
 - Review gate: Phase 7 PR pending. Phase 8 has not started.
+
+
+## Unified Prompt Engineering V3 — Phase 8 compatible negative prompts (December 13, 2026)
+
+- Kept automatic exclusions compatible with resolved occupancy/composition and required text. Manual negative overrides remain exact and are checked for contradictions against explicit occupant, component, text, emission and selected photographic-style requirements. The resulting advisory is carried into native prompt inspection/generation warnings; it does not rewrite the manual prompt or block generation.
+- Added `app/shared/reference-negative.ts`, integrated warnings into native reference request resolution, and added regression tests for each conflict and compatible manual negatives.
+- Verified: 33 focused tests passed across negatives, reference composition/occupancy, all 18 styles, native snapshots, exact Actual ComfyUI prompt parity and generation-safety behavior; typecheck/build/diff check passed. Build retains the Vite large-chunk advisory. No live ComfyUI or image generation was run.
+- Limitations: deterministic diagnostics cover explicit fields/common exclusion terms and are not general semantic understanding; named project plans are unavailable.
+- Review gate: Phase 8 PR pending. Phase 9 has not started.

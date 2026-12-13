@@ -4,6 +4,7 @@ import {resolveReferenceVisualContext} from './visual-context.ts';
 import {resolveAppearanceState} from './appearance-state.ts';
 import {resolveReferenceComposition} from './reference-composition.ts';
 import {resolveLightingDirection} from './lighting-resolution.ts';
+import {resolveReferenceNegative} from './reference-negative.ts';
 import type {ExternalAppearanceState} from './external-prompts/appearance.ts';
 
 export const referenceCompilerVersion='reference-4';
@@ -120,6 +121,7 @@ export function referencePromptPlan(input:ReferencePromptInput,{profile='native'
   const manual=prompt&&ethnicity&&!prompt.toLowerCase().includes(ethnicity.toLowerCase())?(ethnicity+', '+prompt).slice(0,4000):prompt;
   const stateText=input.appearanceState?[input.appearanceState.appearance,input.appearanceState.clothing].filter(Boolean).join('; '):'';
   const positive=manual??(stateText?`${stateText}, ${built.positive}`:built.positive);
+  const negativeResolution=resolveReferenceNegative({kind:input.kind,name:input.name,description:input.description??'',fields,style:input.style,visibleText:built.visibleText,manual:input.negative});
   return {positive,negative:input.negative??built.negative,omitted:manual?[]:built.omitted,visibleText:built.visibleText,
-    compiler:{...built.compiler,...(input.appearanceState?{appearanceState:input.appearanceState,replacedAppearanceFields:appearance.replacedFields}:{})},identity:{appearance:fields}};
+    compiler:{...built.compiler,...(negativeResolution.warnings.length?{negativeWarnings:negativeResolution.warnings}:{}),...(input.appearanceState?{appearanceState:input.appearanceState,replacedAppearanceFields:appearance.replacedFields}:{})},identity:{appearance:fields}};
 }
