@@ -1,0 +1,59 @@
+{
+  "baselineCommit": "c47cf85",
+  "candidateCommit": "9f5c15e",
+  "purpose": "Offline prompt comparison inputs only; no generation was run.",
+  "pairs": [
+    {
+      "fixture": "character-basic",
+      "style": "Photorealistic",
+      "model": "sdxl",
+      "baseline": {
+        "positive": "Japanese, East Asian, Early 30s, Narrow face, dark almond eyes, clean-shaven with light stubble, Faded indigo cotton work jacket over a grey shirt, dark trousers, straw sandals, Photorealistic, live-action photography, natural anatomy, realistic materials, photographic detail, Shoulder-length black hair tied back, Lean, medium build, one person, full body head to toe in frame, standing, neutral pose, plain studio background, warm dusk light, even lighting, detailed texture, no text",
+        "negative": "anime, manga, cartoon rendering, multiple people, duplicate person, character sheet, multiple views, cropped body, scenery, deformed anatomy, extra fingers, collage, comic panels, lowres, watermark, text, blurry"
+      },
+      "candidate": {
+        "positive": "Japanese, East Asian, Early 30s, Lean, medium build, Narrow face, dark almond eyes, clean-shaven with light stubble, Photorealistic, live-action photography, natural anatomy, realistic materials, photographic detail, clear character identity and readable silhouette, Shoulder-length black hair tied back, Faded indigo cotton work jacket over a grey shirt, dark trousers, straw sandals, one person, full body head to toe in frame, standing, neutral pose, plain studio background, warm dusk light, detailed texture, no text",
+        "negative": "anime, manga, cartoon rendering, multiple people, duplicate person, character sheet, multiple views, cropped body, scenery, deformed anatomy, extra fingers, collage, comic panels, lowres, watermark, text, blurry"
+      }
+    },
+    {
+      "fixture": "character-face",
+      "style": "Photorealistic",
+      "model": "sdxl",
+      "baseline": {
+        "positive": "Late 70s, Round face, deep nasolabial lines, heavy-lidded eyes, The elderly woman who welcomes the traveler, one person, head and shoulders portrait, front view, face clearly visible, plain studio background, Photorealistic, live-action photography, natural anatomy, realistic materials, photographic detail, even lighting, detailed texture, no text",
+        "negative": "anime, manga, cartoon rendering, multiple people, duplicate person, character sheet, multiple views, full body, hidden face, scenery, deformed eyes, collage, comic panels, lowres, watermark, text, blurry"
+      },
+      "candidate": {
+        "positive": "Late 70s, Round face, deep nasolabial lines, heavy-lidded eyes, Photorealistic, live-action photography, natural anatomy, realistic materials, photographic detail, clear facial identity and visible distinguishing features, The elderly woman who welcomes the traveler, one person, head and shoulders portrait, front view, face clearly visible, plain studio background, neutral reference lighting, detailed texture, no text",
+        "negative": "anime, manga, cartoon rendering, multiple people, duplicate person, character sheet, multiple views, full body, hidden face, scenery, deformed eyes, collage, comic panels, lowres, watermark, text, blurry"
+      }
+    },
+    {
+      "fixture": "background-village",
+      "style": "Photorealistic",
+      "model": "sdxl",
+      "baseline": {
+        "positive": "A stone lane between wooden houses, moss on the walls, Thatched wooden houses, Stone lanterns, fallen leaves, Late afternoon, Muted ochre and grey, empty location, no people, wide establishing view, Photorealistic, live-action photography, realistic materials, photographic detail, even lighting, detailed texture, no text",
+        "negative": "anime, manga, cartoon rendering, people, person, character, figure, split screen, multiple views, collage, comic panels, lowres, watermark, text, blurry"
+      },
+      "candidate": {
+        "positive": "A stone lane between wooden houses, moss on the walls, Thatched wooden houses, Photorealistic, live-action photography, realistic materials, photographic detail, readable architecture and coherent spatial depth, Stone lanterns, fallen leaves, Muted ochre and grey, wide establishing view, Late afternoon, Late afternoon, detailed texture, no text",
+        "negative": "anime, manga, cartoon rendering, split screen, multiple views, collage, comic panels, lowres, watermark, text, blurry"
+      }
+    },
+    {
+      "fixture": "object-paper-lantern",
+      "style": "Photorealistic",
+      "model": "sdxl",
+      "baseline": {
+        "positive": "Paper Lantern, A paper lantern with a bamboo frame, glowing from inside, Washi paper, bamboo, Cream and rust, only the object, entire object in frame, product photograph, plain studio background, Photorealistic, live-action photography, realistic materials, photographic detail, even lighting, detailed texture, no text",
+        "negative": "anime, manga, cartoon rendering, person, people, hands, fingers, face, holding, room, scenery, multiple objects, collage, comic panels, lowres, watermark, text, blurry"
+      },
+      "candidate": {
+        "positive": "Paper Lantern, A paper lantern with a bamboo frame, glowing from inside, Washi paper, bamboo, Cream and rust, Photorealistic, live-action photography, realistic materials, photographic detail, clear object silhouette and authored construction, only the object, complete and uncropped, with its full silhouette and authored construction. product photograph, plain neutral studio background. All required components together in their authored arrangement, neutral reference lighting, detailed texture, no text",
+        "negative": "anime, manga, cartoon rendering, person, people, hands, fingers, face, holding, room, unrelated scenery, unrelated objects, text, split screen, multiple views, collage, comic panels, lowres, watermark, blurry"
+      }
+    }
+  ]
+}

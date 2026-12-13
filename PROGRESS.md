@@ -2377,3 +2377,10 @@ Shot planning no longer throws away a whole AI answer for a fixable slip. A repa
 - Updated native prompt snapshots and long-detail regression fixtures. `78` focused tests passed across reference profiles/composition, full-frame and image compilation, structured corrections and external prompt paths. `npm run typecheck`, `npm run build`, and `git diff --check` passed; build retains the existing Vite >500 kB chunk advisory.
 - Limitations: heuristic token estimates are not checkpoint tokenizer measurements; CLIP chunking is not measured. Existing API validation returns an error for overlong manually supplied fields rather than truncating them. No live generation, ComfyUI request, project mutation or approval change.
 - Review gate: Phase 12 PR pending verification and merge. Phase 13 comparison remains planning-only unless separately authorized for live generation.
+
+## Unified Prompt Engineering V3 — Phase 13 comparison preparation (December 13, 2026)
+
+- Prepared exact offline baseline (`c47cf85`) and candidate (Phase 12 `9f5c15e`) prompt pairs for the available synthetic Sato Ren arrival, Grandmother Shige face, Village Lane and Paper Lantern fixtures. Added a paired-generation protocol that holds approved source assets, checkpoint, workflow, seed, dimensions, sampler/scheduler, steps, CFG, denoise and conditioning constant.
+- Documented missing approved inputs: Sato Ren transformed state, Underground Cellar and Shimenawa Ropes plan/artwork are absent. Existing synthetic tests cannot stand in for approved project source data.
+- No live image generation or ComfyUI request was run. Phase 13 requires separate explicit authorization for generation, and the current checkout has no measured M1 process/MPS memory stop threshold. The older free-RAM observation is not an adequate substitute.
+- [Benchmark and gate record](docs/PROMPT-ENGINEERING-V3-BENCHMARKS.md). Phase 13 artistic acceptance remains blocked; Phase 14–18 expansion must wait for the image comparison review gate.
