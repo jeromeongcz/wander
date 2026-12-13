@@ -2306,3 +2306,12 @@ Shot planning no longer throws away a whole AI answer for a fixable slip. A repa
 - Verified: 25 focused reference/occupancy/actual-payload/generation-safety tests passed; all native reference snapshots passed after the expected output change; `npm run typecheck`, `npm run build`, and `git diff --check` passed. Build reports the existing >500 kB JS chunk advisory. Mocked parity/generation-safety tests submitted zero generation jobs. No live generation or ComfyUI request.
 - Limitation: specific project plans for Guest House Interior, Shrine Clearing and Underground Cellar are unavailable; the synthetic examples cannot verify their authored state. This phase currently covers environment references; full-frame visibility integration remains later work.
 - Review gate: Phase 4 is being prepared for PR. Phase 5 has not started.
+
+
+## Unified Prompt Engineering V3 — Phase 5 adaptive reference composition (December 13, 2026)
+
+- Added composable deterministic reference policies for environment and object references. Object templates now honor authored construction/components, installation versus standalone composition, visible/hidden and lit/unlit states, materials and required text; blanket “multiple objects” exclusions were replaced with “unrelated objects.” Phase 4 occupancy behavior is reused.
+- Added `app/shared/reference-composition.ts` and tests, integrated expanded authored object fields into native reference prompt composition, and refreshed native regression snapshots. Existing saved plans and artwork were not modified.
+- Verified: 23 focused tests passed, including all 324 SDXL/Animagine snapshot outputs, native workflow parity and generation-safety tests; typecheck, production build and diff check passed. Build retains the Vite >500 kB chunk advisory.
+- Limitations: named object plans are missing; synthetic fixtures verify installation, compound components, emissions, required text and standalone framing only. No live ComfyUI/image generation or visual quality comparison was run.
+- Review gate: Phase 5 PR pending. Phase 6 has not started.

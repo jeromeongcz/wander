@@ -2,7 +2,7 @@
 import {resolveRenderingStyle} from './rendering-styles.ts';
 import {resolveReferenceVisualContext} from './visual-context.ts';
 import {resolveAppearanceState} from './appearance-state.ts';
-import {resolveEnvironmentOccupancy} from './environment-occupancy.ts';
+import {resolveReferenceComposition} from './reference-composition.ts';
 import type {ExternalAppearanceState} from './external-prompts/appearance.ts';
 
 export const referenceCompilerVersion='reference-4';
@@ -17,17 +17,17 @@ const fieldOrder:Record<string,string[]>={
   character:['Ethnicity and race','Age','Facial characteristics','Clothing','Hair','Physical appearance','Accessories','Anatomy and proportions'],
   background:['Architecture','Location description','Environmental details','Lighting','Color palette','Landscape','Atmosphere'],
   // Relative scale describes handling (held, on a desk), which draws hands and furniture into a reference.
-  object:['Materials','Colors'],
+  object:['Shape','Construction','Components','Required components','Condition','Visibility','Placement','Orientation','Materials','Colors','Lighting','Emission','Illumination','Required text','Lettering','Reference composition','Composition'],
 };
 const framing:Record<string,string>={
   character:'one person, full body head to toe in frame, standing, neutral pose, plain studio background',
   background:'wide establishing view',
-  object:'only the object, entire object in frame, plain studio background',
+  object:'show the complete object without cropping',
 };
 const unwanted:Record<string,string>={
   character:'multiple people, duplicate person, character sheet, multiple views, cropped body, scenery, deformed anatomy, extra fingers',
   background:'split screen, multiple views',
-  object:'person, people, hands, fingers, face, holding, room, scenery, multiple objects',
+  object:'person, people, hands, fingers, face, holding, room, scenery, unrelated objects',
 };
 
 // Instructions to an author or renderer, and internal ids, describe nothing a picture can show.
@@ -53,9 +53,9 @@ export function compileReferencePrompt({kind,name,description='',fields={},style
   const visibleText=requiresVisibleText(authored);
   // A page or frame that carries a photograph needs the face in it.
   const showsPicture=type==='object'&&/\b(?:photo|photograph|portrait|picture)\b/i.test(name+' '+authored);
-  const occupancy=type==='background'?resolveEnvironmentOccupancy(authored,fields):'unresolved';
-  const occupancyGuidance=occupancy==='empty'?'empty location, no people':occupancy==='populated'?'preserve authored occupants and figures':'';
-  const effectiveShot=type==='background'?[occupancyGuidance,'wide establishing view'].filter(Boolean).join(', '):shot;
+  const composition=resolveReferenceComposition(type,description,fields,visibleText);
+  const objectComposition=technique?.photographic&&!composition.installed?composition.positive.replace(/plain neutral studio background/i,'product photograph, plain neutral studio background'):composition.positive;
+  const effectiveShot=type==='background'?composition.positive:type==='object'?objectComposition:shot;
   const tail=[effectiveShot,...atmosphere].join(', ')+(visibleText?'':', no text');
   const head=tags?'masterpiece, best quality':'';
 
@@ -93,7 +93,7 @@ export function compileReferencePrompt({kind,name,description='',fields={},style
   const positive=[head,...ordered].filter(Boolean).join(', ');
   const negative=[
     technique?.photographic?'anime, manga, cartoon rendering':'',
-    technique?.negative??'',face?'multiple people, duplicate person, character sheet, multiple views, full body, hidden face, scenery, deformed eyes':(type==='background'&&occupancy==='empty'?'people, person, character, figure':unwanted[type]),'collage, comic panels, lowres, watermark',visibleText?'':'text',
+    technique?.negative??'',face?'multiple people, duplicate person, character sheet, multiple views, full body, hidden face, scenery, deformed eyes':(type==='background'||type==='object'?[...composition.negative,'split screen','multiple views'].join(', '):unwanted[type]),'collage, comic panels, lowres, watermark',visibleText?'':'text',
     style==='Watercolor'||style==='Pixel Art'?'':'blurry',
   ].join(',').split(',').map(s=>s.trim()).filter(s=>s&&!(showsPicture&&s==='face')&&!(visibleText&&/\b(?:text|lettering|words)\b/i.test(s)));
   // The native compiler record keeps its exact shape: it is stored with generated pictures and read by approval checks.
