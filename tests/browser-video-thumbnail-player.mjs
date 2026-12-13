@@ -5,7 +5,7 @@ import {mkdtemp,readFile,rm} from 'node:fs/promises';
 import {tmpdir} from 'node:os';
 import {join} from 'node:path';
 import {chromium} from 'playwright-core';
-import {app,mockComfy} from './helpers/imagegen-fixtures.mjs';
+import {app,mockComfy,png} from './helpers/imagegen-fixtures.mjs';
 import {sequenceControlFixture} from './helpers/sequence-control-fixture.mjs';
 
 test('uploaded original/trimmed/retimed videos show lazy thumbnails, playable downloadable versions and live upload refresh',async t=>{
@@ -15,6 +15,7 @@ test('uploaded original/trimmed/retimed videos show lazy thumbnails, playable do
  const f=await app(t,{mock}),setup=await sequenceControlFixture(f,{prepare:false,fullFrame:true,animated:true,productionMode:'guided',shotLengths:[6],duration:6});
  const base='/projects/'+setup.id,sheet=(await f.get(setup.scope)).body,opening=sheet.openingFrameApproval.openings[0].fingerprint,keyframe=sheet.assets.find(row=>row.fullFrame&&row.fingerprint!==opening).fingerprint;
  const upload=async(target,coverage,buffer,name)=>{const response=await fetch(f.url()+'/api'+base+'/media-candidates?target='+encodeURIComponent(target)+'&coverage='+coverage,{method:'POST',headers:{'Content-Type':'video/mp4','X-Wanderer':'1','X-File-Name':name},body:buffer});assert.equal(response.status,201,await response.clone().text());return response.json();};
+ const imageResponse=await fetch(f.url()+'/api'+setup.scope+'/import/'+opening,{method:'POST',headers:{'Content-Type':'image/png','X-Wanderer':'1','X-File-Name':'opening.png'},body:png(160,120)});assert.equal(imageResponse.status,201);
  const original=await upload('opening:'+opening,'shot',bytes,'original.mp4');
  const trim=(await f.post(base+'/media-candidates/'+original.id+'/retime',{startSeconds:1,endSeconds:7,speed:1})).body;
  const retimed=(await f.post(base+'/media-candidates/'+original.id+'/retime',{startSeconds:0,endSeconds:8,speed:8/6})).body;
@@ -27,14 +28,29 @@ test('uploaded original/trimmed/retimed videos show lazy thumbnails, playable do
  const streams=[];page.on('request',request=>{if(/\/media-candidates\/[^/]+\/file$/.test(request.url()))streams.push(request.url());});
  await page.goto(f.url()+'/#project='+setup.id,{waitUntil:'domcontentloaded'});
  const card=page.locator('#gallery-frame-'+opening),keyCard=page.locator('#gallery-frame-'+keyframe);
- for(const [target,id] of [[card,original.id],[card,trim.id],[card,retimed.id],[keyCard,keyVideo.id]]){
-  const thumbnail=target.locator('.uploaded-video-preview[data-video-id="'+id+'"]');await thumbnail.scrollIntoViewIfNeeded();
-  await thumbnail.locator('img').evaluate(image=>image.decode());
-  assert.ok(await thumbnail.locator('.video-duration').innerText());
-  assert.equal(await thumbnail.locator('button[aria-haspopup=dialog]').isVisible(),true);
+ const mainPreview=card.locator(':scope>.frame-media-preview');
+ await mainPreview.locator('.uploaded-video-preview[data-video-id="'+retimed.id+'"]').waitFor();
+ assert.equal(await card.getByRole('button',{name:'Prepare for approval',exact:true}).count(),0,'hidden image approval actions must not appear under a video preview');
+ assert.equal(await mainPreview.locator('.frame-open').count(),0,'uploaded video replaces the existing image preview');
+ assert.equal(await card.locator('.frame-card-actions .uploaded-video-preview').count(),0);
+ await card.getByRole('button',{name:'Video versions (3)',exact:true}).click();
+ const history=page.getByRole('dialog',{name:'Uploaded video versions',exact:true});
+ for(const id of [original.id,trim.id,retimed.id]){
+  const thumbnail=history.locator('.uploaded-video-preview[data-video-id="'+id+'"]');await thumbnail.scrollIntoViewIfNeeded();
+  await thumbnail.locator('img').evaluate(image=>image.decode());assert.ok(await thumbnail.locator('.video-duration').innerText());
  }
+ await history.getByRole('button',{name:'Show image preview',exact:true}).click();
+ await mainPreview.locator('.frame-open').waitFor();
+ assert.equal(await card.locator('.uploaded-video-preview').count(),0,'showing image does not leave another video container below it');
+ await keyCard.locator('.uploaded-video-preview[data-video-id="'+keyVideo.id+'"] img').evaluate(image=>image.decode());
+ assert.equal(await keyCard.locator('.v2-missing-picture').count(),0,'uploaded video also replaces a missing placeholder');
  assert.equal(streams.length,0,'thumbnail galleries never fetch video content');
- const open=async(id)=>{await card.locator('.uploaded-video-preview[data-video-id="'+id+'"] button').click();const popup=page.getByRole('dialog',{name:/^Video preview/});await popup.waitFor();await page.waitForFunction(()=>document.querySelector('.candidate-video-player')?.readyState>=1);return popup;};
+ const selectVersion=async id=>{
+  await card.getByRole('button',{name:/^Video versions/}).click();
+  const row=history.locator('.opening-video-row').filter({has:page.locator('.uploaded-video-preview[data-video-id="'+id+'"]')});
+  await row.getByRole('button',{name:'Show on frame',exact:true}).click();
+ };
+ const open=async(id)=>{await selectVersion(id);await mainPreview.locator('.uploaded-video-preview[data-video-id="'+id+'"] button').click();const popup=page.getByRole('dialog',{name:/^Video preview/});await popup.waitFor();await page.waitForFunction(()=>document.querySelector('.candidate-video-player')?.readyState>=1);return popup;};
  let popup=await open(original.id);
  assert.match(await popup.locator('video').getAttribute('src'),new RegExp(original.id+'/file$'));
  await popup.getByText('8.00 s',{exact:true}).waitFor();
@@ -62,13 +78,18 @@ test('uploaded original/trimmed/retimed videos show lazy thumbnails, playable do
  }
  await popup.getByRole('button',{name:'Play',exact:true}).click();await popup.getByRole('button',{name:'Pause',exact:true}).waitFor();await popup.getByRole('button',{name:'Pause',exact:true}).click();
  await page.setViewportSize({width:375,height:844});await popup.screenshot({path:'/tmp/wanderhub-video-player.png'});await popup.getByLabel('Close',{exact:true}).click();
- const row=card.locator('.opening-video-row').filter({has:page.locator('.uploaded-video-preview[data-video-id="'+retimed.id+'"]')});
+ await card.getByRole('button',{name:/^Video versions/}).click();
+ const row=history.locator('.opening-video-row').filter({has:page.locator('.uploaded-video-preview[data-video-id="'+retimed.id+'"]')});
  await row.locator('.video-candidate-actions>summary').click();await row.getByRole('button',{name:'Use for this shot',exact:true}).click();
  await card.locator('.uploaded-video-preview[data-video-id="'+retimed.id+'"] .pill').getByText('Active in production',{exact:true}).waitFor();
  assert.equal((await f.get(base+'/shots/'+setup.shot.id+'/source-video')).body.candidateId,retimed.id);
+ await history.getByLabel('Close',{exact:true}).click();
  const adaptedBytes=await f.file(base+'/media-candidates/'+trim.id+'/file');
  await card.getByRole('button',{name:'Upload Video',exact:true}).click();
  const uploadDialog=page.getByRole('dialog',{name:'Upload Video',exact:true});await uploadDialog.locator('input[type=file]').setInputFiles({name:'fresh-upload.mp4',mimeType:'video/mp4',buffer:adaptedBytes});await uploadDialog.getByText(/Clip fits the required duration/).waitFor();await uploadDialog.getByRole('button',{name:'Upload',exact:true}).click();await uploadDialog.waitFor({state:'detached'});
- await card.getByText('Uploaded videos (4)',{exact:true}).waitFor();await card.getByText('fresh-upload.mp4',{exact:true}).waitFor();
+ await card.getByRole('button',{name:'Video versions (4)',exact:true}).waitFor();await mainPreview.getByRole('button',{name:'Play fresh-upload.mp4',exact:true}).waitFor();
+ assert.equal(await card.locator('.opening-videos').count(),0,'version list is not automatically appended below the frame');
+ assert.equal(await mainPreview.locator('.uploaded-video-preview').count(),1,'one primary preview after upload');
+ await card.screenshot({path:'/tmp/wanderhub-frame-primary-video.png'});
  assert.equal(mock.state.submissions,0);assert.equal((await f.get(base+'/shots/'+setup.shot.id+'/source-video')).body.candidateId,retimed.id,'new upload does not replace the active approved clip');
 });
