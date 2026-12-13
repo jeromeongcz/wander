@@ -81,7 +81,8 @@ function FrameCardActions({primary,uploadImage,uploadVideo,copyPrompt}:{primary:
   </div>;
 }
 
-function OpeningVideos({project,fingerprint,kind,shotId,animated,hasDialogue,refreshSignal,busy,onChanged,compact=false}:{compact?:boolean;project:string;fingerprint:string;kind:'opening'|'keyframe';shotId:string;animated:boolean;hasDialogue:boolean;refreshSignal?:number;busy:boolean;onChanged:()=>void}){
+function OpeningVideos({project,fingerprint,kind,shotId,animated,hasDialogue,refreshSignal,busy,onChanged,compact=false,fallback,frameLabel,onPreviewChange}:{onPreviewChange?:(video:boolean)=>void;compact?:boolean;fallback?:ReactNode;frameLabel?:string;project:string;fingerprint:string;kind:'opening'|'keyframe';shotId:string;animated:boolean;hasDialogue:boolean;refreshSignal?:number;busy:boolean;onChanged:()=>void}){
+  const [versionsOpen,setVersionsOpen]=useState(false),[previewId,setPreviewId]=useState('');
   const [items,setItems]=useState<OpeningVideo[]|null>(null);
   const [message,setMessage]=useState('');
   const [working,setWorking]=useState(false);
@@ -110,7 +111,11 @@ function OpeningVideos({project,fingerprint,kind,shotId,animated,hasDialogue,ref
   useEffect(load,[project,fingerprint,kind,shotId,refreshSignal,compact]);
   // Phase 7: the shot's active source and, when an approved entire-shot video is active, what that means for its keyframes.
   const fullShot=kind==='opening'&&!!active?.active;
-  return <div className="opening-videos" aria-label="Uploaded videos">
+  const newestId=items?.find(item=>item.state!=='discarded')?.id;
+  useEffect(()=>setPreviewId(''),[newestId]);
+  const selected=previewId==='image'?undefined:items?.find(item=>item.id===(previewId||newestId));
+  useEffect(()=>onPreviewChange?.(!!selected),[selected?.id,onPreviewChange]);
+  const content=<div className="opening-videos" aria-label="Uploaded videos">
     {compact&&!!items?.length&&<strong>Uploaded videos ({items.length})</strong>}
     {items===null&&<small role="status">Loading videos…</small>}
     {!compact&&kind==='keyframe'&&intervals.filter(v=>v.fingerprint===fingerprint).map(v=><div key={'use'+v.candidateId} className="interval-in-use">
@@ -137,6 +142,7 @@ function OpeningVideos({project,fingerprint,kind,shotId,animated,hasDialogue,ref
     {message&&<p role="status">{message}</p>}
     {items?.map(c=><div key={c.id} className="opening-video-row">
       <VideoThumbnail project={project} video={c} active={active?.candidateId===c.id&&!!active.active||intervals.some(interval=>interval.candidateId===c.id)}/>
+      {compact&&<button type="button" onClick={()=>{setPreviewId(c.id);setVersionsOpen(false);}}>Show on frame</button>}
       <strong>{c.name}</strong>
       {c.coverage&&<small>{videoCoverageLabel(c)} · {c.coverage.clipSeconds.toFixed(2)} s clip, {c.coverage.requiredSeconds.toFixed(2)} s required · {c.coverage.fit==='fits'?'fits':c.coverage.fit==='short'?'too short':'too long: choose where it starts'}</small>}
       {c.outdated&&<small className="warn-text">Outdated: the shot or opening changed. Upload it again.</small>}
@@ -202,6 +208,13 @@ function OpeningVideos({project,fingerprint,kind,shotId,animated,hasDialogue,ref
       }}>Use for this shot</button>)}
       </details>
     </div>)}
+  </div>;
+  if(!compact)return content;
+  return <div className="frame-media-preview">
+    {selected?<VideoThumbnail key={selected.id} project={project} video={selected} frameLabel={frameLabel} active={active?.candidateId===selected.id&&!!active.active||intervals.some(interval=>interval.candidateId===selected.id)}/>:fallback}
+    {message&&<small role="status">{message}</small>}
+    {!!items?.length&&<button type="button" aria-haspopup="dialog" onClick={()=>setVersionsOpen(true)}>Video versions ({items.length})</button>}
+    {versionsOpen&&<Popup title="Uploaded video versions" onClose={()=>setVersionsOpen(false)} className="video-versions-popup">{fallback&&<button type="button" onClick={()=>{setPreviewId('image');setVersionsOpen(false);}}>Show image preview</button>}{content}</Popup>}
   </div>;
 }
 
@@ -664,6 +677,7 @@ export function SequenceProduction({project,scenes,assets,jobs,savedImagesKey,pl
   const selectedShot=isSceneAssets&&view==='Visuals'&&shot&&!sequence&&scopedShots[0]?.sequences.some(seq=>seq.fullFrame)?scopedShots[0]:undefined;
   const sequenceOrder=(use:Use)=>scopedShots.findIndex(q=>q.id===use.shotId);
   const frameTime=(use:Use,row:Frame)=>stateSeconds(use,row,false)??sequenceById.get(use.sequenceId)?.start??0;
+  const [videoPreviews,setVideoPreviews]=useState<Record<string,boolean>>({});
   function galleryFrameActions(row:Frame,use:Use,name:string){
     const isOpeningRow=!!sheet?.openingFrameApproval?.openings?.some(item=>item.fingerprint===row.fingerprint);
     const isKeyframeRow=!isOpeningRow&&!!row.fullFrame;
@@ -671,8 +685,8 @@ export function SequenceProduction({project,scenes,assets,jobs,savedImagesKey,pl
     const drafts=frameVersions(row,history[row.fingerprint]?.items).filter(c=>currentCandidate(c)&&!isApprovedVersion(row,c)&&!row.referenceOutdated);
     return <>
               {frameErrors[row.fingerprint]&&<p role="alert" className="error">{frameErrors[row.fingerprint]}</p>}
-              {!shown&&<div className="popup-toggle">AI review <span className="pill neutral">No picture yet</span></div>}
-              {!!drafts.length&&<button type="button" className="primary" onClick={()=>setVersions({row,use,title:name+' · Review drafts ('+drafts.length+')',items:drafts,next:null})}>Review {drafts.length===1?'draft':'drafts'} ({drafts.length})</button>}
+              {!shown&&!videoPreviews[row.fingerprint]&&<div className="popup-toggle">AI review <span className="pill neutral">No picture yet</span></div>}
+              {!!drafts.length&&!videoPreviews[row.fingerprint]&&<button type="button" className="primary" onClick={()=>setVersions({row,use,title:name+' · Review drafts ('+drafts.length+')',items:drafts,next:null})}>Review {drafts.length===1?'draft':'drafts'} ({drafts.length})</button>}
               {(isOpeningRow||isKeyframeRow)&&<FrameCardActions
                 primary={<button type="button" className={!shown?'primary':undefined} disabled={queueBusy||waitingKeys.has(row.fingerprint)||pendingImages.has(row.fingerprint)||refNeeds.some(r=>r.frames.includes(row.fingerprint))||overBudget} onClick={()=>generate({...use,frame:use.frame},1,!!row.candidates.length)}><Wand2 size={15}/> {pendingImages.get(row.fingerprint)??(row.candidates.length?'Generate another '+(isOpeningRow?'opening frame':'keyframe'):'Generate '+(isOpeningRow?'opening frame':'keyframe'))}</button>}
                 uploadImage={<button type="button" disabled={busy||!!upload} onClick={()=>setImageDialogFor(row.fingerprint)}>Upload Image</button>}
@@ -687,9 +701,14 @@ export function SequenceProduction({project,scenes,assets,jobs,savedImagesKey,pl
                   </div>
                 </details>}
               />}
-      {(isOpeningRow||isKeyframeRow)&&<OpeningVideos compact project={project.id} fingerprint={row.fingerprint} kind={isOpeningRow?'opening':'keyframe'} shotId={use.shotId} animated={!!row.fullFrame} hasDialogue={scopedShots.find(shot=>shot.id===use.shotId)?.sequences.some(sequence=>(sequence.kind==='dialogue'||sequence.kind==='narration')&&sequence.method==='audio')??false} refreshSignal={videoRefresh[row.fingerprint]??0} busy={busy||!!upload} onChanged={()=>{void reload();refresh();}}/>}
+
       <button type="button" aria-haspopup="dialog" onClick={()=>openVersionHistory(row,use,name)}>Version history{row.candidateCount?` (${row.candidateCount})`:""}</button>
     </>;
+  }
+  function frameMediaPreview(row:Frame,use:Use,fallback:ReactNode){
+    const isOpeningRow=!!sheet?.openingFrameApproval?.openings?.some(item=>item.fingerprint===row.fingerprint);
+    const isKeyframeRow=!isOpeningRow&&!!row.fullFrame;
+    return (isOpeningRow||isKeyframeRow)?<OpeningVideos compact fallback={fallback} onPreviewChange={video=>setVideoPreviews(prior=>prior[row.fingerprint]===video?prior:{...prior,[row.fingerprint]:video})} frameLabel={(isOpeningRow?'Opening Frame':'Keyframe')+' · '+frameTime(use,row).toFixed(2)+' s'} project={project.id} fingerprint={row.fingerprint} kind={isOpeningRow?'opening':'keyframe'} shotId={use.shotId} animated={!!row.fullFrame} hasDialogue={scopedShots.find(shot=>shot.id===use.shotId)?.sequences.some(sequence=>(sequence.kind==='dialogue'||sequence.kind==='narration')&&sequence.method==='audio')??false} refreshSignal={videoRefresh[row.fingerprint]??0} busy={busy||!!upload} onChanged={()=>{void reload();refresh();}}/>:fallback;
   }
   function frameUploadDialog(){
     const row=sheet?.assets.find(row=>row.fingerprint===(imageDialogFor??videoDialogFor));
@@ -1350,7 +1369,7 @@ export function SequenceProduction({project,scenes,assets,jobs,savedImagesKey,pl
             const parent=scopedShots.find(q=>q.id===use.shotId);
             const at=stateSeconds(use,row,false),waiting=waitingKeys.has(row.fingerprint),referenceBlocked=refNeeds.some(r=>r.frames.includes(row.fingerprint)),pending=pendingImages.get(row.fingerprint);
             return <article id={frameId} tabIndex={-1} key={'missing:'+row.fingerprint} className="frame-card v2-missing-frame" aria-label={parent?.title+' · missing keyframe '+(use.frame+1)}>
-              <div className="frame-thumb"><div className="v2-missing-picture"><ImageIcon size={26}/><span>{pending??(row.covered?'Covered by active video':'Missing artwork')}</span></div><span className="frame-n">Frame {use.frame+1}{at!=null&&<> · {at} s</>}</span></div>
+              {frameMediaPreview(row,use,<div className="frame-thumb"><div className="v2-missing-picture"><ImageIcon size={26}/><span>{pending??(row.covered?'Covered by active video':'Missing artwork')}</span></div><span className="frame-n">Frame {use.frame+1}{at!=null&&<> · {at} s</>}</span></div> )}
               <div className="frame-info"><strong>{parent?.title??row.role}</strong></div>
               {galleryFrameActions(row,use,parent?.title??row.role)}
               {(waiting||referenceBlocked||overBudget)&&<small role="status">{waiting?'Approve the opening artwork first.':referenceBlocked?'Resolve required references first.':'Review the image budget.'}</small>}
@@ -1358,24 +1377,24 @@ export function SequenceProduction({project,scenes,assets,jobs,savedImagesKey,pl
             }
             const {candidate:c,key,parent,name,approved:isApproved}=entry;
             return <article id={frameId} tabIndex={-1} key={key} className={'frame-card'+(isApproved?' is-approved':'')} aria-label={`${name} frame ${use.frame+1} · ${isApproved?'Approved':c.outdated?'Earlier reference':c.sourceOutdated||row.referenceOutdated?'Outdated':'Draft'}`}>
-          <div className={'frame-thumb'+(c.alpha?' checker':'')}>
+          {frameMediaPreview(row,use,<div className={'frame-thumb'+(c.alpha?' checker':'')}>
             <button type="button" className="frame-open" aria-label={`View ${name} frame ${use.frame+1} full size`} onClick={()=>setViewing(key)}>
               <img loading="lazy" src={media(showOriginal?c.id:c.prepared?.asset_id??c.id)} alt=""/><span className="frame-zoom"><Maximize2 size={14} aria-hidden="true"/></span>
             </button>
             <span className="frame-n">Frame {use.frame+1}{stateSeconds(use,row,false)!=null&&<> · {stateSeconds(use,row,false)} s</>}</span>
-          </div>
-          <label className="scene-asset-select"><input type="checkbox" checked={selectedCandidates[row.fingerprint]===c.id} disabled={busy||!currentCandidate(c)||row.referenceOutdated} onChange={e=>selectCandidate(row,c,e.target.checked)}/> Select version for batch correction</label>
+          </div> )}
+          {!videoPreviews[row.fingerprint]&&<label className="scene-asset-select"><input type="checkbox" checked={selectedCandidates[row.fingerprint]===c.id} disabled={busy||!currentCandidate(c)||row.referenceOutdated} onChange={e=>selectCandidate(row,c,e.target.checked)}/> Select version for batch correction</label>}
           <div className="frame-info"><strong>{name}</strong>
-            <div className="frame-tags">
+            {!videoPreviews[row.fingerprint]&&<div className="frame-tags">
               <span className={'vi-pill '+(isApproved?'approved':c.outdated?'':'locked')}>{isApproved?'Approved':c.outdated?'Earlier reference':c.sourceOutdated||row.referenceOutdated?'Outdated':'Draft'}</span>
               <small>{modelLabel(c.model)}{!isApproved&&!c.outdated?' · '+versionStatus(row,c):''}</small><StyleLine meta={c.meta} selected={sheet.renderingStyle}/>{c.visualReviewBasis&&<small>{reviewLabel(c)}</small>}
-            </div>
+            </div>}
           </div>
           <div className="scene-asset-actions">
-            {!c.outdated&&view==='Visuals'&&<AiAssessment saved={savedReviews} busy={reviewBusy} generateBusy={queueBusy} context={row.visualContext?.state&&<p className="asset-state"><strong>State {use.frame+1}</strong> · {row.visualContext.state}</p>} pending={frameGenerationLocks.get(row.fingerprint)} item={{key:'frame:'+row.fingerprint,kind:'frame',name:sheet?.shots.find(q=>q.id===use.shotId)?.title??name,resultId:c.id,frame:use.frame,asked:{direction:row.prompt??'',prompt:c.meta?.positive??'',negative:c.meta?.negative??''}}} inspector={(suggestion,done)=>suggestionInspector(use,suggestion,done)}/>}
-                        <RecordedGeneration meta={c.meta}/>
-            {(!isApproved||row===openingRow&&!openingApproved&&c.id===openingCurrent?.id)&&currentCandidate(c)&&!row.referenceOutdated&&(c.prepared?<button type="button" className="primary" disabled={busy} onClick={()=>approveArtwork(row,c)}>Approve</button>:<button type="button" disabled={queueBusy||pendingImages.has(row.fingerprint)} onClick={()=>void act('Preparing scene asset','/prepare',{fingerprint:row.fingerprint,candidateId:c.id})}>Prepare for approval</button>)}
-            {!!sheet.failedPreparation?.items.some(x=>x.fingerprint===row.fingerprint&&x.candidateId===c.id)&&<button type="button" disabled={busy} onClick={()=>retryPreparation([row.fingerprint])}>Retry this item</button>}
+            {!videoPreviews[row.fingerprint]&&!c.outdated&&view==='Visuals'&&<AiAssessment saved={savedReviews} busy={reviewBusy} generateBusy={queueBusy} context={row.visualContext?.state&&<p className="asset-state"><strong>State {use.frame+1}</strong> · {row.visualContext.state}</p>} pending={frameGenerationLocks.get(row.fingerprint)} item={{key:'frame:'+row.fingerprint,kind:'frame',name:sheet?.shots.find(q=>q.id===use.shotId)?.title??name,resultId:c.id,frame:use.frame,asked:{direction:row.prompt??'',prompt:c.meta?.positive??'',negative:c.meta?.negative??''}}} inspector={(suggestion,done)=>suggestionInspector(use,suggestion,done)}/>}
+                        {!videoPreviews[row.fingerprint]&&<RecordedGeneration meta={c.meta}/>}
+            {!videoPreviews[row.fingerprint]&&(!isApproved||row===openingRow&&!openingApproved&&c.id===openingCurrent?.id)&&currentCandidate(c)&&!row.referenceOutdated&&(c.prepared?<button type="button" className="primary" disabled={busy} onClick={()=>approveArtwork(row,c)}>Approve</button>:<button type="button" disabled={queueBusy||pendingImages.has(row.fingerprint)} onClick={()=>void act('Preparing scene asset','/prepare',{fingerprint:row.fingerprint,candidateId:c.id})}>Prepare for approval</button>)}
+            {!videoPreviews[row.fingerprint]&&!!sheet.failedPreparation?.items.some(x=>x.fingerprint===row.fingerprint&&x.candidateId===c.id)&&<button type="button" disabled={busy} onClick={()=>retryPreparation([row.fingerprint])}>Retry this item</button>}
 
             {galleryFrameActions(row,use,name)}
           </div>

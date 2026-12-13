@@ -9,12 +9,13 @@ const seconds=(value:number)=>Number.isFinite(value)?value.toFixed(2)+' s':'Unkn
 const versionLabel=(video:OpeningVideo)=>video.provenance?.derivedFrom?(video.provenance.timing?.speed===1?'Trimmed video':'Retimed video'):'Original upload';
 
 /** Thumbnails fetch images only. The video stream is attached only while its player is open. */
-export function VideoThumbnail({project,video,active=false}:{project:string;video:OpeningVideo;active?:boolean}){
+export function VideoThumbnail({project,video,active=false,frameLabel}:{project:string;video:OpeningVideo;active?:boolean;frameLabel?:string}){
  const [open,setOpen]=useState(false),[failed,setFailed]=useState(false);
  const duration=video.duration??video.coverage?.clipSeconds??0;
  return <div className="uploaded-video-preview" data-video-id={video.id}>
   <button type="button" className="uploaded-video-thumb" aria-label={'Play '+video.name} aria-haspopup="dialog" onClick={()=>setOpen(true)}>
    {failed?<span>Thumbnail unavailable</span>:<img loading="lazy" alt={video.name+' video thumbnail'} src={candidateUrl(project,video.id)+'/thumbnail?t='+(video.receipt?.trimStartSeconds??0)} onError={()=>setFailed(true)}/>}
+   {frameLabel&&<span className="frame-n">{frameLabel}</span>}
    <span className="play-badge" aria-hidden="true"><Play size={22}/></span><span className="video-duration">{seconds(duration)}</span>
   </button>
   <small>{versionLabel(video)} · {videoCoverageLabel(video)}</small>

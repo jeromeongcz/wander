@@ -2420,3 +2420,9 @@ button .ai-spark{flex:none;margin-right:6px;vertical-align:-2px}
 .video-download{border:1px solid var(--border);border-radius:8px;color:var(--fg);text-decoration:none;background:var(--control)}
 .video-player-details{display:grid;gap:8px;margin:0;overflow-wrap:anywhere}.video-player-details dt{font-weight:700}.video-player-details dd{margin:2px 0 0;color:var(--muted)}
 @media(max-width:520px){.video-player-popup{max-height:calc(100dvh - env(safe-area-inset-top) - env(safe-area-inset-bottom) - 12px)}.video-player-popup .dialog-title{padding:10px max(10px,env(safe-area-inset-right))}.video-player-popup .artwork-results-body{padding:10px max(10px,env(safe-area-inset-left)) max(10px,env(safe-area-inset-bottom))}}
+
+.frame-media-preview{display:grid;gap:8px;min-width:0;width:100%}
+.frame-media-preview>.uploaded-video-preview .uploaded-video-thumb{aspect-ratio:16/10}
+.video-versions-popup .artwork-results-body{display:grid;gap:10px}
+.video-versions-popup .opening-videos{grid-template-columns:repeat(auto-fit,minmax(min(100%,230px),1fr));gap:12px}
+.video-versions-popup .opening-videos>strong,.video-versions-popup .opening-videos>p{grid-column:1/-1}
