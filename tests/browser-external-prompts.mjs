@@ -74,12 +74,12 @@ test('Copy Prompt opens one opaque shared workspace, reformats, restores and cop
   assert.equal(await prompt.inputValue(),withAttachment(gemini).positive,'restore discards only the temporary edit');
   const expectedClipboard=await dialog.locator('.external-final-preview pre').textContent();
   await dialog.getByRole('button',{name:'Copy Prompt'}).click();
-  await dialog.getByText('Prompt copied. Attach the listed reference images separately.',{exact:true}).waitFor();
+  await dialog.getByText('Copied. Attach references separately.',{exact:true}).waitFor();
   assert.equal(await dialog.isVisible(),true,'copy success keeps the workspace open');
   assert.equal(await page.evaluate(()=>navigator.clipboard.readText()),expectedClipboard,'clipboard receives the displayed compiled text exactly');
   await page.evaluate(()=>Object.defineProperty(navigator,'clipboard',{configurable:true,value:{writeText:async()=>{throw new Error('fixture clipboard denial');},readText:async()=>''}}));
   await dialog.getByRole('button',{name:'Copy Prompt'}).click();
-  await dialog.getByText(/Clipboard unavailable\. The final prompt remains visible/).waitFor();
+  await dialog.getByText('Clipboard unavailable. Select and copy the prompt text.',{exact:true}).waitFor();
   assert.equal(await dialog.getByText('Character reference',{exact:true}).count(),1,'clipboard failure keeps reference attachments in the same dialog');
   assert.equal(await dialog.isVisible(),true,'clipboard failure does not open another popup');
   assert.equal(mock.state.submissions,0,'prompt copy never submits ComfyUI work');

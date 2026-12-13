@@ -1,4 +1,5 @@
 import type {ExternalAssetType,ExternalPromptAttachment,ExternalPromptWarning} from './types.ts';
+import {conflictingAppearanceFields} from './appearance.ts';
 
 export type ExternalValidationInput={assetType:ExternalAssetType;positive:string;negative?:string;attachments?:ExternalPromptAttachment[];durationSeconds?:number;requiredDurationSeconds?:number};
 const add=(warnings:ExternalPromptWarning[],code:string,message:string,action:string,level:'blocking'|'review'|'info'='review')=>{
@@ -10,10 +11,11 @@ const has=(value:string,pattern:RegExp)=>pattern.test(value);
 export function validateExternalPrompt(input:ExternalValidationInput):ExternalPromptWarning[]{
   const warnings:ExternalPromptWarning[]=[],positive=input.positive,negative=input.negative??'';
   if(!positive.trim())add(warnings,'empty-prompt','The prompt is empty.','Restore or enter prompt instructions before copying.','blocking');
-  const ageMatches=(positive.match(/\b(?:early|mid|late)\s+\d{1,2}s?|\b(?:young|youthful|elderly|older|aged)\b/gi)??[]).map(v=>v.toLowerCase());
-  if(new Set(ageMatches).size>1)add(warnings,'conflicting-age','The prompt contains more than one age or age-state description.','Choose one state or edit the source appearance details.');
-  const hairMatches=(positive.match(/\b(?:black|white|gray|grey|brown|blond|blonde|red|auburn|ginger|silver) hair\b/gi)??[]).map(v=>v.toLowerCase());
-  if(new Set(hairMatches).size>1)add(warnings,'conflicting-hair','The prompt describes multiple hair colors.','Resolve the character appearance state in the approved source.');
+  if(['character-reference','face-reference'].includes(input.assetType)){
+    const appearance=conflictingAppearanceFields(positive);
+    if(appearance.age)add(warnings,'conflicting-age','The character prompt contains incompatible age descriptions.','Choose one state or edit the source appearance details.');
+    if(appearance.hair)add(warnings,'conflicting-hair','The character prompt describes incompatible hair colors.','Resolve the character appearance state in the approved source.');
+  }
   if(has(positive,/\bfull[- ]body\b/i)&&has(positive,/\bclose[- ]up\b/i))add(warnings,'conflicting-framing','The prompt asks for full-body and close-up framing at the same time.','Choose the intended framing for this asset.');
   if(has(positive,/\b(?:photorealistic|photographic rendering)\b/i)&&has(positive,/\b(?:flat cartoon|cartoon style|flat illustration|illustrated forms)\b/i))add(warnings,'conflicting-style','The prompt combines photographic and illustrative rendering directions.','Review the selected rendering style and approved project direction.');
   if(has(positive,/\bplain neutral (?:studio|background)\b/i)&&has(positive,/\b(?:inside|within|guest room|detailed room|installed in)\b/i))add(warnings,'conflicting-environment','The prompt combines an isolated background with a detailed room or installed-scene setting.','Keep scene context in full-frame artwork or remove the isolation instruction.');
