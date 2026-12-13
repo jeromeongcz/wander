@@ -3,7 +3,7 @@ import {execFile} from 'node:child_process';
 import {access,open,readFile,rename,rm,stat} from 'node:fs/promises';
 import {join} from 'node:path';
 import {probe} from './export/native.mjs';
-import {mediaKinds,mediaProblem,mediaWarnings,maxBytesFor,mediaLimits,parseMediaTarget,parseRate} from '../shared/media-validation.ts';
+import {mediaTiming,mediaKinds,mediaProblem,mediaWarnings,maxBytesFor,mediaLimits,parseMediaTarget,parseRate} from '../shared/media-validation.ts';
 
 // Uploaded production media (Hybrid Media Production V1, Phase 1B).
 // Each upload becomes an unapproved candidate for one target. Originals are kept unchanged, every version is
@@ -85,7 +85,7 @@ export function createMediaCandidates({store,media,probeFile=probe,now=()=>Date.
   const sameCoverage=(a,b)=>!!b&&a.coverage===b.coverage&&a.startSeconds===b.startSeconds&&Math.abs(a.endSeconds-b.endSeconds)<1e-6;
   // A clip fits when its length matches the required length within one frame at 24 fps (the slowest export rate).
   const fitOf=(clipSeconds,requiredSeconds)=>{
-    const diff=clipSeconds-requiredSeconds,tolerance=1/24;
+    const diff=clipSeconds-requiredSeconds,tolerance=mediaTiming.toleranceSeconds;
     return Math.abs(diff)<=tolerance?'fits':diff<0?'short':'long';
   };
   const view=row=>{
@@ -213,7 +213,7 @@ export function createMediaCandidates({store,media,probeFile=probe,now=()=>Date.
       requireProject(projectId);
       const source=rowFor(projectId,sourceId);
       if(source.kind!=='video')fail(415,'Only a video can be timed.');
-      if(!(speed>=0.5&&speed<=2))fail(400,'Choose a playback speed from 0.5× to 2×.');
+      if(!(speed>=mediaTiming.minSpeed&&speed<=mediaTiming.maxSpeed))fail(400,'Choose a playback speed from 0.5× to 2×.');
       if(!(Number.isFinite(startSeconds)&&Number.isFinite(endSeconds)&&startSeconds>=0&&endSeconds>startSeconds&&endSeconds<=source.duration+1e-6))
         fail(400,`Choose a range inside the clip (0 to ${source.duration.toFixed(2)} s).`);
       if(!resolveCoverage)fail(500,'Coverage is not available.');
