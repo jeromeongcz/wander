@@ -19,7 +19,7 @@ test('appearance Copy Prompt stays internally within mobile widths and Review de
     ]};
   const browser=await chromium.launch({executablePath:process.env.WANDERER_BROWSER,args:['--no-sandbox','--disable-dev-shm-usage']});t.after(()=>browser.close());
   const context=await browser.newContext({viewport:{width:1280,height:900},acceptDownloads:true});await context.grantPermissions(['clipboard-read','clipboard-write'],{origin:f.url()});
-  await context.route('**/asset-list/*/external-prompt*',route=>route.fulfill({status:200,contentType:'application/json',body:JSON.stringify(response)}));
+  await context.route('**/asset-list/*/external-prompt*',route=>{const state=new URL(route.request().url()).searchParams.get('stateId');return route.fulfill({status:200,contentType:'application/json',body:JSON.stringify({...response,positive:response.positive+(state?'\nSelected appearance '+state:'')})});});
   await context.route('**/api/assets/sato-reference-asset',route=>route.fulfill({status:200,contentType:'image/png',body:png(2,2)}));
   const page=await context.newPage();page.setDefaultTimeout(15000);await page.goto(f.url()+'/#project='+setup.id,{waitUntil:'domcontentloaded'});
   const panel=page.getByRole('region',{name:'Automatic sequence production'});await panel.getByRole('button',{name:'Reference Artwork',exact:true}).click();
@@ -46,6 +46,17 @@ test('appearance Copy Prompt stays internally within mobile widths and Review de
   await review.locator('summary').click();assert.equal(await review.getAttribute('open'),null,'Review can collapse again');
 
   const prompt=dialog.getByRole('textbox',{name:'Prompt instructions'});
+  for(const selected of ['sato-arrival|sato-arrival-state-1','sato-transformed|sato-transformed-state-1']){
+    await state.selectOption(selected);
+    await page.waitForFunction(stateId=>document.querySelector('textarea[aria-label="Complete prompt instructions"]')?.value.includes('Selected appearance '+stateId),selected.split('|')[1]);
+    const visible=await prompt.inputValue();
+    assert.equal(await dialog.locator('.external-final-preview pre').textContent(),visible,'appearance preview matches the current editor');
+    await dialog.getByRole('button',{name:'Copy Prompt',exact:true}).click();
+    assert.equal(await page.evaluate(()=>navigator.clipboard.readText()),visible,'appearance selection copies the latest displayed prompt');
+  }
+
+  await state.selectOption('');
+  await page.waitForFunction(()=>!document.querySelector('textarea[aria-label="Complete prompt instructions"]')?.disabled);
   await prompt.fill('Create one full-body character reference for an elderly woman in her late 70s with grey hair.');
   assert.equal(await review.count(),0,'temporary edit removes stale age/framing findings and hides empty Review');
   page.once('dialog',confirmation=>confirmation.accept());

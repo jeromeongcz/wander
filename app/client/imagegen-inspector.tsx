@@ -34,7 +34,7 @@ function ReferenceExternalPromptDialog({item,close,media}:{item:ImageGenRequirem
   const result=await request<ExternalWorkspaceResult&{appearanceStates:ExternalAppearanceChoice[]}>('/asset-list/'+item.id+'/external-prompt?'+params);
   return {...result,appearanceStates:result.appearanceStates};
  };
- return <ExternalPromptWorkspace title={'External prompt · '+item.name} kind="image" positive="" negative="" initialNotice="Preparing prompt…" reload={reload} loadOnOpen onClose={close} media={media}/>;
+ return <ExternalPromptWorkspace contentKey={'reference:'+item.id} title={'External prompt · '+item.name} kind="image" positive="" negative="" initialNotice="Preparing prompt…" reload={reload} loadOnOpen onClose={close} media={media}/>;
 }
 export function ImagePromptInspector(props:InspectorProps){
  return <ScopedImageInspector key={props.base+':'+JSON.stringify(props.scope)} {...props}/>;
