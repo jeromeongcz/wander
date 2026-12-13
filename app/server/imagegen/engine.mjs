@@ -1,3 +1,4 @@
+import {nativePromptMaxCharacters} from '../../shared/native-prompt-limits.ts';
 import {anonymousImportance} from '../../shared/sequences.ts';
 import {needsGeneration} from '../../shared/reference-eligibility.ts';
 import {reuseChoices} from '../../shared/reuse-settings.ts';
@@ -324,7 +325,7 @@ export function createImageGen({store,media,publish,lock,requirements=null,expor
       item.conflicts=[...guarded.conflicts];
       if(item.positiveExplicit&&!item.structured&&namesOtherTechnique(item.dispatchPositive,item.renderingStyle)){item.warnings??=[];item.warnings.push('Your prompt may name another technique. Only known technique names are checked; review it before generating.');}
       // This is a request-field safety ceiling, not a compiler budget or silent truncation.
-      if(item.dispatchPositive.length>4000)item.conflicts.push('The native request accepts at most 4000 characters in this manually or automatically assembled positive field.');
+      if(item.dispatchPositive.length>nativePromptMaxCharacters)item.conflicts.push(`The native request accepts at most ${nativePromptMaxCharacters} characters in this positive field.`);
       if(item.structured&&item.model==='animagine'){const tags='masterpiece, best quality';if((item.dispatchPositive+', '+tags).length<=3800)item.dispatchPositive+=', '+tags;}
       item.protectedStyle=item.renderingStyle+': '+resolveRenderingStyle(item.renderingStyle,{people:showsPeople(item)}).positive;
       for(const note of guarded.notes){item.warnings??=[];if(!item.warnings.includes(note))item.warnings.push(note);}
@@ -467,7 +468,7 @@ export function createImageGen({store,media,publish,lock,requirements=null,expor
     const positive=typeof body.positive==='string'?body.positive.trim():'';
     const negative=typeof body.negative==='string'?body.negative.trim():'';
     if(!positive)throw err(400,'Write a positive prompt first.');
-    if(positive.length>4000||negative.length>4000)throw err(400,'Prompts can be at most 4000 characters.');
+    if(positive.length>nativePromptMaxCharacters||negative.length>nativePromptMaxCharacters)throw err(400,`Prompts can be at most ${nativePromptMaxCharacters} characters.`);
     const count=body.count===undefined?1:number(body.count,1,4,'Image count',true);
     const seed=body.seed===undefined||body.seed===null?randomInt(1,2**32):number(body.seed,0,2**32-1,'Seed',true);
     const sampling=checkSampling({...(s.models[model]??s.models.sdxl),...(policy.config?{steps:policy.preset.steps,cfg:policy.preset.cfg}:{}),...(body.sampling??{})},models[model]?.label??model);
@@ -598,7 +599,7 @@ export function createImageGen({store,media,publish,lock,requirements=null,expor
       const own=overrides[item.requirementId];
       if(!own)continue;
       for(const key of ['positive','negative'])if(own[key]!==undefined){
-        if(typeof own[key]!=='string'||own[key].length>4000||key==='positive'&&!own[key].trim())throw err(400,'Prompts must be text up to 4000 characters, with a positive prompt.');
+        if(typeof own[key]!=='string'||own[key].length>nativePromptMaxCharacters||key==='positive'&&!own[key].trim())throw err(400,`Prompts must be text up to ${nativePromptMaxCharacters} characters, with a positive prompt.`);
         item[key]=own[key];item[key+'Explicit']=true;
       }
       if(own.appearanceState!==undefined){
@@ -1313,7 +1314,7 @@ export function createImageGen({store,media,publish,lock,requirements=null,expor
         if(!inspectOnly)throw err(409,'Essential visual instructions exceed the prompt budget. Inspect and explicitly correct the positive prompt before generation.','prompt_budget');
         warnings.push('Essential visual instructions exceed the prompt budget; generation requires an explicit corrected positive prompt.');
       }
-      if(typeof positive!=='string'||!positive.trim()||typeof negative!=='string'||positive.length>4000||negative.length>4000)throw err(400,'Prompts must be text up to 4000 characters, with a positive prompt.');
+      if(typeof positive!=='string'||!positive.trim()||typeof negative!=='string'||positive.length>nativePromptMaxCharacters||negative.length>nativePromptMaxCharacters)throw err(400,`Prompts must be text up to ${nativePromptMaxCharacters} characters, with a positive prompt.`);
       let source=options.pureTextToImage===true||options.independentComposition===true?null:(options.sourceId?localAsset(project.id,options.sourceId,'source'):row.previous&&prefs.frameContinuity?localAsset(project.id,row.previous,'preceding accepted frame'):null);
       if(options.maskId){
         if(!source)throw err(400,'Inpainting requires a source image.');

@@ -413,6 +413,7 @@ export function SequenceProduction({project,scenes,assets,jobs,savedImagesKey,pl
   const operation=useRef(false);
   const [referenceFocus,setReferenceFocus]=useState<string[]>([]);
   const [showAllReferences,setShowAllReferences]=useState(false);
+  const [frameErrors,setFrameErrors]=useState<Record<string,string>>({});
   const [sheet,setSheet]=useState<Sheet|null>(null),[error,setError]=useState(''),[status,setStatus]=useState(''),[work,setWork]=useState('');
   const viewKey=project.id+(reviewOnly?'.composition':'.production');
   const [savedView,setView]=useRemembered<string>(viewKey+'.view','Visuals',oneOf('Visuals','Animation')),[savedTab,setTab]=useRemembered<string>(viewKey+'.tab','Scene Assets',oneOf('References','Scene Assets','Generate Motion','Review & Approval','Scene Preview'));
@@ -657,6 +658,7 @@ export function SequenceProduction({project,scenes,assets,jobs,savedImagesKey,pl
     const shown=row.candidates.length>0;
     const drafts=frameVersions(row,history[row.fingerprint]?.items).filter(c=>currentCandidate(c)&&!isApprovedVersion(row,c)&&!row.referenceOutdated);
     return <>
+              {frameErrors[row.fingerprint]&&<p role="alert" className="error">{frameErrors[row.fingerprint]}</p>}
               {!shown&&<div className="popup-toggle">AI review <span className="pill neutral">No picture yet</span></div>}
               {!!drafts.length&&<button type="button" className="primary" onClick={()=>setVersions({row,use,title:name+' · Review drafts ('+drafts.length+')',items:drafts,next:null})}>Review {drafts.length===1?'draft':'drafts'} ({drafts.length})</button>}
               {(isOpeningRow||isKeyframeRow)&&<FrameCardActions
@@ -944,13 +946,15 @@ export function SequenceProduction({project,scenes,assets,jobs,savedImagesKey,pl
     if(operation.current)return;
     const artworkRequest=!reviewOnly&&(path===''||path==='/production-assets')&&!(params as {referencesOnly?:boolean;reviewFirst?:boolean})?.referencesOnly&&!(params as {reviewFirst?:boolean})?.reviewFirst;
     if(artworkRequest&&referenceGate){setError(referenceGateReason);return;}
+    const frameParams=params as Scope&{targets?:string[]};
+    const affectedFrames=artworkRequest?rows.filter(row=>frameParams.targets?.includes(row.fingerprint)||!!frameParams.sequenceId&&row.uses.some(use=>use.sequenceId===frameParams.sequenceId&&use.frame===frameParams.frame)):[];
     const requestParams=artworkRequest?{...(params as Record<string,unknown>),requireSceneReferences:true}:params;
     const reportArtwork=path==='/prepare'||path==='/approve-frames'||path==='/approve-shots'||path.endsWith('/sequence-retry');
     // CR-SP-006: the same lifecycle as Creative Studio (runLifecycle). The request body below is unchanged.
     await runLifecycle({
-      begin:()=>{operation.current=true;setError('');setStatus('');setWork(name);if(reportArtwork)setArtworkAction(name);if(previewMode)setPreview(null);},
+      begin:()=>{operation.current=true;setFrameErrors(prior=>Object.fromEntries(Object.entries(prior).filter(([key])=>!affectedFrames.some(row=>row.fingerprint===key))));setError('');setStatus('');setWork(name);if(reportArtwork)setArtworkAction(name);if(previewMode)setPreview(null);},
       // A failed shot approval reloads the sheet, so the reviewed state is current when the user retries.
-      fail:message=>{setError(message);if(path==='/approve-shots'){setPreview(null);void reload().catch(()=>{});}},
+      fail:message=>{setError(message);setFrameErrors(prior=>({...prior,...Object.fromEntries(affectedFrames.map(row=>[row.fingerprint,message]))}));if(path==='/approve-shots'){setPreview(null);void reload().catch(()=>{});}},
       end:()=>{operation.current=false;setWork('');if(reportArtwork)setArtworkAction('');},
     },async()=>{
       if(previewMode)setPreview(await request<Preview>(base+path,params));

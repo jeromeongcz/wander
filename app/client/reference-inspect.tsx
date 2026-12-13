@@ -1,3 +1,4 @@
+import {nativePromptMaxCharacters} from '../shared/native-prompt-limits.ts';
 import {RecipeDetails} from './recipe-details.tsx';
 import type {GenerationRecipe} from '../shared/generation-recipe.ts';
 import {useEffect,useRef,useState} from 'react';
@@ -50,8 +51,8 @@ export function ReferenceInspectDialog({projectId,requirementIds,corrections,onC
         {item.protectedStyle&&<small>Project style, always sent with your prompt: {item.protectedStyle}</small>}
         <RecipeDetails recipe={item.recipe as GenerationRecipe|undefined}/>
         {item.warnings?.map(w=><small className="warn-text" key={w}>{w}</small>)}
-        <label>Positive prompt<textarea rows={5} maxLength={4000} value={edits[item.requirementId]?.positive??item.positive} onChange={e=>edit(item.requirementId,'positive',e.target.value)}/></label>
-        <label>Negative prompt<textarea rows={3} maxLength={4000} value={edits[item.requirementId]?.negative??item.negative} onChange={e=>edit(item.requirementId,'negative',e.target.value)}/></label>
+        <label>Positive prompt<textarea rows={5} maxLength={nativePromptMaxCharacters} value={edits[item.requirementId]?.positive??item.positive} onChange={e=>edit(item.requirementId,'positive',e.target.value)}/></label>
+        <label>Negative prompt<textarea rows={3} maxLength={nativePromptMaxCharacters} value={edits[item.requirementId]?.negative??item.negative} onChange={e=>edit(item.requirementId,'negative',e.target.value)}/></label>
         <label>Seed<input type="number" min={0} max={4294967295} value={String(edits[item.requirementId]?.seed??item.seed)} onChange={e=>edit(item.requirementId,'seed',e.target.value===''?'':Number(e.target.value))}/></label>
       </fieldset>)}
       {Object.values(corrections??{}).some(c=>c.steps!==undefined)&&<p className="muted">Model, size and sampling settings are reused from the chosen candidate.</p>}

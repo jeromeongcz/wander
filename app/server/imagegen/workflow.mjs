@@ -1,3 +1,4 @@
+import {nativePromptMaxCharacters} from '../../shared/native-prompt-limits.ts';
 // ComfyUI text-to-image workflow for WanderHub. Built in code (no templates to pick, no nodes to connect) and validated before every submit.
 // Compatible SDXL checkpoints are discovered and validated before dispatch.
 import {checkpointModels} from './registry.mjs';
@@ -114,7 +115,7 @@ export function validateWorkflow(flow,{checkpoints,reference=null,pose=null,sour
   if(!checkpoints.includes(load.ckpt_name))throw new Error('The selected checkpoint is not installed.');
   if(![models.sdxl,models.animagine].some(m=>m.match.test(load.ckpt_name.split(/[\\/]/).at(-1)))&&!verifiedCheckpoint)throw new Error('Only Stable Diffusion XL compatible checkpoints with verified architecture are supported.');
   for(const [name,text] of [['Positive prompt',pos.text],['Negative prompt',neg.text]]){
-    if(typeof text!=='string'||text.length>4000)throw new Error(`${name} must be text of at most 4000 characters.`);
+    if(typeof text!=='string'||text.length>nativePromptMaxCharacters)throw new Error(`${name} must be text of at most ${nativePromptMaxCharacters} characters.`);
   }
   if(!pos.text.trim())throw new Error('Write a positive prompt first.');
   for(const side of [latent.width,latent.height]){

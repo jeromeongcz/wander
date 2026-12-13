@@ -1,3 +1,4 @@
+import {nativePromptMaxCharacters} from '../shared/native-prompt-limits.ts';
 import {RecipeDetails} from './recipe-details.tsx';
 import type {ImageGenResult} from '../shared/model.ts';
 import {RecordedGeneration} from './visual-review.tsx';
@@ -66,8 +67,8 @@ function ScopedImageInspector({base,scope,assets,references,busy,onGenerate,init
     {item.warnings.map((w,i)=><small className="warn-text" key={i}>{w}</small>)}
     </>}
     {!item&&<p className="muted">Correction controls are available before inspection. Leave optional values empty to use automatic settings.</p>}
-    <label>Positive prompt<textarea rows={4} maxLength={4000} value={String(options.positive??item?.positive??'')} onChange={e=>field('positive',e.target.value)}/></label>
-    <label>Negative prompt<textarea rows={3} maxLength={4000} value={String(options.negative??item?.negative??'')} onChange={e=>field('negative',e.target.value)}/></label>
+    <label>Positive prompt<textarea rows={4} maxLength={nativePromptMaxCharacters} value={String(options.positive??item?.positive??'')} onChange={e=>field('positive',e.target.value)}/></label>
+    <label>Negative prompt<textarea rows={3} maxLength={nativePromptMaxCharacters} value={String(options.negative??item?.negative??'')} onChange={e=>field('negative',e.target.value)}/></label>
     <label>Checkpoint override<input placeholder={item?.checkpoint?item.checkpoint+' (automatic)':'Automatic checkpoint'} value={String(options.checkpoint??'')} onChange={e=>field('checkpoint',e.target.value)}/></label>
     <label>Seed<input type="number" min={0} max={4294967295} value={String(options.seed??item?.seed??'')} onChange={e=>field('seed',e.target.value===''?'':Number(e.target.value))}/></label>
     <label>Approved reference<select value={String(options.referenceId??'')} onChange={e=>field('referenceId',e.target.value)}><option value="">Automatic</option>{references.filter(r=>r.library_id&&!r.referenceStale).map(r=><option key={r.id} value={r.library_id!}>{r.name}</option>)}</select></label>
