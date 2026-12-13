@@ -30,8 +30,9 @@ export function uploadOpeningImage(project:string,key:string,file:File,onProgres
 export function uploadFrameVideo(project:string,key:string,kind:'opening'|'keyframe',coverage:'shot'|'opening'|'keyframe',file:File,onProgress:(done:number,total:number)=>void,keepAudio=false,onXhr?:(xhr:XMLHttpRequest)=>void){
   return transfer('/projects/'+project+'/media-candidates?target='+encodeURIComponent(kind+':'+key)+'&coverage='+coverage+(keepAudio?'&keepAudio=1':''),file,file.type,['video/mp4','video/webm'],'Choose an MP4 or WebM video under 128 MB.',onProgress,{},onXhr) as Promise<OpeningVideo>;
 }
-export type OpeningVideo={id:string;name:string;mime:string;state:string;approved:boolean;outdated:boolean;sha256:string;
-  coverage:{coverage:'shot'|'opening';startSeconds:number;endSeconds:number;requiredSeconds:number;clipSeconds:number;fit:'fits'|'short'|'long';audio:string}|null;};
+export type OpeningVideo={kind?:'image'|'video';id:string;name:string;mime:string;state:string;approved:boolean;outdated:boolean;sha256:string;
+  duration?:number;provenance?:{source?:string;derivedFrom?:string;timing?:{startSeconds:number;endSeconds:number;speed:number}};receipt?:{trimStartSeconds:number;requiredSeconds:number;fit:'fits'|'short'|'long'}|null;
+  coverage:{coverage:'shot'|'opening'|'keyframe';startSeconds:number;endSeconds:number;requiredSeconds:number;clipSeconds:number;fit:'fits'|'short'|'long';audio:string}|null;};
 export function frameVideos(project:string,key:string,kind:'opening'|'keyframe'){
   return request<OpeningVideo[]>('/projects/'+project+'/media-candidates?target='+encodeURIComponent(kind+':'+key));
 }
