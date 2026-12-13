@@ -63,3 +63,34 @@ test('the saved recipe separates protected requirements from editable settings a
   assert.deepEqual(recipe.dispatched,sent(mock)[0]&&{positive:sent(mock)[0].positive,negative:sent(mock)[0].negative});
   assert.equal((await f.state()).imagegen.results[0].meta.generationRecipe,undefined,'the app state stays small');
 });
+
+test('regenerating a full-frame occurrence uses the current compiler recipe and leaves approved artwork bound',async t=>{
+  const mock=await mockComfy();t.after(()=>mock.close());
+  const f=await app(t,{mock}),setup=await sequenceControlFixture(f,{prepare:false,fullFrame:true,renderingStyle:'Anime'});
+  const started=await productionAssets(f,'/projects/'+setup.id,{shotId:setup.shot.id,confirm:true});
+  assert.equal(started.status,202,JSON.stringify(started.body));await settled(f,started.body.id);
+  const row=(await f.get(setup.scope)).body.assets.find(asset=>asset.uses.some(use=>use.shotId===setup.shot.id)&&asset.candidates.length);
+  const original=row.candidates[0];
+  const prepared=await f.post(setup.scope+'/prepare',{fingerprint:row.fingerprint,candidateId:original.id});
+  assert.equal(prepared.status,202,JSON.stringify(prepared.body));await settled(f,prepared.body.id);
+  assert.equal((await f.post(setup.scope+'/approve-frames',{fingerprint:row.fingerprint,candidateId:original.id})).status,200);
+
+  const use=row.uses.find(use=>use.shotId===setup.shot.id),request={shotId:setup.shot.id,sequenceId:use.sequenceId,frame:use.frame,intent:'another',replace:true};
+  const inspected=await f.post(setup.scope+'/inspect-generation',request);
+  assert.equal(inspected.status,200,JSON.stringify(inspected.body));
+  const [recipe]=inspected.body.items;
+  assert.equal(recipe.compiler.version,10);
+  assert.ok(recipe.recipe.protected.visualState,'the inspected recipe retains current resolved visual state');
+  assert.match(recipe.recipe.dispatched.positive,/Current visual state/);
+  const before=mock.state.submissions;
+  const regenerated=await f.post(setup.scope,{...request,confirm:true,inspectionReceipt:recipe.inspectionReceipt});
+  assert.equal(regenerated.status,202,JSON.stringify(regenerated.body));await settled(f,regenerated.body.id);
+  assert.equal(mock.state.submissions,before+1);
+  const sent=[...mock.state.jobs.values()].at(-1).workflow[2].inputs.text;
+  assert.equal(sent,recipe.recipe.dispatched.positive,'generation sends the exact inspected current-compiler prompt');
+  const after=(await f.get(setup.scope)).body.assets.find(asset=>asset.fingerprint===row.fingerprint);
+  assert.equal(after.binding.original_id,original.id,'regeneration does not replace the approved version');
+  assert.ok(after.binding.approved,'the original approval remains attached');
+  assert.ok(after.candidates.some(candidate=>candidate.id===original.id));
+  assert.ok(after.candidates.some(candidate=>candidate.id!==original.id));
+});
