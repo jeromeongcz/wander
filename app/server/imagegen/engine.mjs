@@ -513,9 +513,20 @@ export function createImageGen({store,media,publish,lock,requirements=null,expor
     });
     built.warnings.push(...validateExternalPrompt({assetType:built.assetType,positive:built.positive,negative:built.negative}));
     const formatted=profileExternalPrompt(built,generatorProfile);
+    const chosenVersion=r.versions?.find(version=>version.asset_id===r.chosen_asset_id&&version.library_id===r.library_id);
+    const chosenMime=r.chosen_asset_id?get('SELECT mime FROM assets WHERE id=?',r.chosen_asset_id)?.mime:null;
+    const extension=chosenMime==='image/jpeg'?'jpg':chosenMime==='image/webp'?'webp':'png';
+    const attachments=r.chosen_asset_id&&r.library_id&&r.referenceStatus==='approved'&&!r.referenceStale&&['image/png','image/jpeg','image/webp'].includes(chosenMime)?[{
+      entryId:r.library_id,assetId:r.chosen_asset_id,versionId:String(chosenVersion?.version??'current'),
+      filename:`${subject.name.replace(/[^a-z0-9_-]+/gi,'-').replace(/^-|-$/g,'')||'approved-reference'}.${extension}`,
+      label:`Approved reference · ${subject.name}`,subject:subject.name,role:'approved identity reference',approvalStatus:'approved',
+      purpose:'Attach separately to preserve approved identity. Use this image for identity continuity, not as a composition or pose instruction.',
+      title:`Approved reference for ${subject.name}`,available:true,
+    }]:[];
     return {id:r.id,name:r.name,kind:r.kind,profile:'external',positive:formatted.positive,negative:formatted.negative,
       prompt:formatted.prompt,negativeInstructions:formatted.negativeInstructions,assetType:formatted.assetType,generatorProfile:formatted.generatorProfile,
-      aspectRatio:formatted.aspectRatio,warnings:formatted.warnings,manualOverride:formatted.manualOverride,
+      aspectRatio:formatted.aspectRatio,warnings:formatted.warnings,manualOverride:formatted.manualOverride,attachments,compilerVersion:built.compilerVersion,
+      provenance:formatted.manualOverride?'Saved manual prompt override':'Deterministic external prompt compiled from the current approved reference plan',
       words:built.positive.split(/\s+/).filter(Boolean).length,omitted:[],renderingStyle:built.renderingStyle,
       compiler:{version:built.compilerVersion,wordBudget:null,profile:'external'},appearanceStates:appearanceStates.map(({sequenceId,stateId,state})=>({sequenceId,stateId,state}))};
   }

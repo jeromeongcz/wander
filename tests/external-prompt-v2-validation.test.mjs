@@ -15,7 +15,7 @@ test('prompt validation reports authored conflicts without treating negative exc
 });
 
 test('video compiler preserves exact resolved duration, explicit stillness and warns on missing authored movement',()=>{
-  const input={coverage:'opening',renderingStyle:'Illustrated',aspectRatio:'16:9',durationSeconds:2,startSeconds:0,endSeconds:2,startState:'Standing beside the hatch',endingState:'Standing beside the hatch',startingImagePrompt:'Traveler beside a hatch',subjectMovements:[],environmentMovements:[],cameraDirection:[],continuity:[],dialogueDirection:[],still:true};
+  const input={coverage:'opening',renderingStyle:'Illustrated',aspectRatio:'16:9',durationSeconds:2,startSeconds:0,endSeconds:2,startState:'Standing beside the hatch',endingState:'Standing beside the hatch',subjectMovements:[],environmentMovements:[],cameraDirection:[],continuity:[],dialogueDirection:[],still:true};
   const still=compileExternalVideo(input);
   assert.equal(still.durationSeconds,2);
   assert.match(still.positive,/Hold the approved composition/);
@@ -23,6 +23,9 @@ test('video compiler preserves exact resolved duration, explicit stillness and w
   const unresolved=compileExternalVideo({...input,still:false,durationSeconds:3});
   assert.equal(unresolved.warnings.find(w=>w.code==='invalid-video-duration')?.level,'blocking');
   assert.ok(unresolved.warnings.some(w=>w.code==='missing-video-movement'));
+  const incomplete=compileExternalVideo({...input,startState:'',endingState:'',still:false});
+  assert.ok(incomplete.warnings.some(w=>w.code==='missing-video-start-state'));
+  assert.ok(incomplete.warnings.some(w=>w.code==='missing-video-ending-state'));
 });
 
 test('generator formatting keeps the intended positive and negative instructions',()=>{
@@ -37,4 +40,29 @@ test('generator formatting keeps the intended positive and negative instructions
   const manualGemini=profileExternalPrompt(manual,'gemini');
   assert.equal(manualGemini.positive,'Use this exact approved wording.');
   assert.equal(manualGemini.negative,'');
+});
+
+test('inline and separate negative profiles have one authoritative exclusion collection',()=>{
+  const compiled=compileExternalPrompt({assetType:'object-reference',renderingStyle:'Illustrated',objective:'Create one lantern.',sections:[],exclusions:['extra people','cropped edges'],negativeInstructions:'extra people, text'});
+  const universal=profileExternalPrompt(compiled,'universal');
+  assert.equal((universal.positive.match(/\bAvoid\b/g)??[]).length,1);
+  assert.match(universal.positive,/Avoid\nextra people, text, .*cropped edges/);
+  assert.equal(universal.negative,'');
+  const stable=profileExternalPrompt(compiled,'stable-diffusion');
+  assert.doesNotMatch(stable.positive,/\bAvoid\b/);
+  assert.match(stable.negative,/extra people, text/);
+  assert.match(stable.negative,/cropped edges/);
+});
+
+test('edited video prompt duration mismatch is a blocking validation error',()=>{
+  const result=validateExternalPrompt({assetType:'video',positive:'Create one continuous 8 second video. Walk slowly.',requiredDurationSeconds:5,durationSeconds:5});
+  assert.equal(result.find(item=>item.code==='edited-video-duration-mismatch')?.level,'blocking');
+});
+
+test('validation flags occupancy, visibility, style and exclusion conflicts as advisory findings',()=>{
+  const warnings=validateExternalPrompt({assetType:'environment-reference',positive:'Show the guests clearly visible in a photorealistic room. Keep the full-body figure fully visible.',negative:'people, photographic rendering, full-body framing, visible'});
+  for(const code of ['occupancy-exclusion-conflict','style-exclusion-conflict','framing-exclusion-conflict','visibility-exclusion-conflict']){
+    assert.equal(warnings.find(item=>item.code===code)?.level,'review',code+' remains advisory');
+  }
+  assert.equal(warnings.some(item=>item.level==='blocking'),false,'artistic conflicts remain copyable');
 });

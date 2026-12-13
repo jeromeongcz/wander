@@ -617,7 +617,7 @@ export function createSequenceProduction({store,creative,imagegen,publish,media,
       const result={assetType:external.assetType??'keyframe',positive,negative,attachments:manifest.attachments,warnings:[...(external.warnings??[]),...manifest.warnings],manualOverride:external.manualOverride===true};
       result.warnings.push(...validateExternalPrompt(result));
       const formatted=profileExternalPrompt(result,profile);
-      return {fingerprint,name:asset.name,...formatted,profile:'external',omitted:external.omissions.map(o=>o.field),
+      return {fingerprint,name:asset.name,...formatted,profile:'external',compilerVersion:external.compilerVersion,renderingStyle:plan.renderingStyle??'Illustrated',omitted:external.omissions.map(o=>o.field),
         words:positive.split(/\s+/).filter(Boolean).length,
         aspectRatio:external.aspectRatio,stateAt:external.stateAt,compilerVersion:external.compilerVersion,
         note:'A structured external prompt built from the approved shot and visual state. Download the listed references separately; copying the prompt does not attach files.'};
@@ -723,7 +723,6 @@ export function createSequenceProduction({store,creative,imagegen,publish,media,
     const compile=compileExternalVideo({coverage:interval.coverage,renderingStyle:plan.renderingStyle??'Illustrated',aspectRatio:project?.format??null,
       subjectHasPeople:asset.visualContext?.identities?.some(item=>item.kind==='character')??false,
       durationSeconds:interval.requiredSeconds,startSeconds:interval.startSeconds,endSeconds:interval.endSeconds,startState:from,endingState:to,
-      startingImagePrompt:startPrompt.positive,endingImagePrompt:endAsset?.fingerprint!==asset.fingerprint?plan.externalPrompts?.get(endFingerprint)?.positive:undefined,
       subjectMovements:[...new Set(subjectMovements)],environmentMovements:[...new Set(environmentMovements)],cameraDirection:[...new Set(cameraDirection)],continuity:[...new Set(continuity)],dialogueDirection,still,
       negativeInstructions:startPrompt.negative,generatorProfile:profile});
     compile.warnings.push(...validateExternalPrompt({assetType:'video',positive:compile.positive,negative:compile.negative,attachments:compile.attachments,
@@ -740,7 +739,7 @@ export function createSequenceProduction({store,creative,imagegen,publish,media,
     const attachments=[...manifest.attachments,...frameAttachments],warnings=[...formatted.warnings,...manifest.warnings];
     const attachmentText=attachments.length?'\n\nRecommended reference attachments\nAttach these approved images separately; copying the prompt does not attach files.\n'+attachments.map((item,i)=>`Reference ${i+1} — ${item.label} (${item.filename}): ${item.purpose}`).join('\n'):'';
     const positive=formatted.positive+attachmentText;
-    return {fingerprint,name:asset.name,profile:'video',generatorProfile:profile,coverage:interval.coverage,startSeconds:interval.startSeconds,endSeconds:interval.endSeconds,requiredSeconds:seconds,
+    return {fingerprint,name:asset.name,profile:'video',generatorProfile:profile,assetType:'video',compilerVersion:formatted.compilerVersion,renderingStyle:formatted.renderingStyle,coverage:interval.coverage,startSeconds:interval.startSeconds,endSeconds:interval.endSeconds,requiredSeconds:seconds,
       durationSeconds:seconds,aspectRatio:project?.format??null,positive,negative:formatted.negative,prompt:positive,attachments,warnings,omitted:[],words:positive.split(/\s+/).filter(Boolean).length,
       note:'This deterministic prompt uses the approved movement and exact resolved coverage duration. Attach listed images separately; copying does not attach files.'};
   }

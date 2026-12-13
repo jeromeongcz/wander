@@ -108,10 +108,16 @@ function frameSections(input:ExternalReferenceImageInput,fields:Record<string,st
     if(layout)sections.push(section('Spatial layout and perspective',layout));
     if(materials)sections.push(section('Materials and environmental details',materials));
     if(atmosphere)sections.push(section('Atmosphere, lighting and palette',atmosphere));
-    const known=new Set(['architecture','spatial layout','layout','location description','perspective','materials','environmental details','atmosphere','lighting','color palette','landscape']);
+    const occupancy=detail(fields,['Occupancy','Visible occupants','People','Characters','Figures','Presence']);
+    if(occupancy)sections.push(section('Authored occupancy',occupancy));
+    const known=new Set(['architecture','spatial layout','layout','location description','perspective','materials','environmental details','atmosphere','lighting','color palette','landscape','occupancy','visible occupants','people','characters','figures','presence']);
     const other=entries(fields,known);
     if(other)sections.push(section('Additional approved location details',other));
-    sections.push(section('Composition','Show the described location as an empty environment reference, with no people, using a clear wide view of the space.'));
+    const occupancyText=[occupancy??'',desc].join(' '),explicitlyEmpty=/\b(?:no (?:people|occupants|characters|figures)|without (?:people|occupants)|unoccupied|vacant|empty environment)\b/i.test(occupancyText);
+    const authoredOccupancy=Boolean(occupancy)||/\b(?:inhabited|occupied|people|characters|figures|occupants|villagers|guests|staff)\b/i.test(desc);
+    const occupancyConflicts=explicitlyEmpty&&/\b(?:inhabited|occupied|people|characters|figures|occupants|villagers|guests|staff)\b/i.test(occupancyText.replace(/\b(?:no (?:people|occupants|characters|figures)|without (?:people|occupants)|unoccupied|vacant|empty environment)\b/ig,''));
+    if(occupancyConflicts)warnings.push({code:'conflicting-environment-occupancy',level:'review',message:'The environment details both exclude occupants and describe people as present.',action:'Resolve occupancy and visibility in the approved environment plan.'});
+    sections.push(section('Composition',occupancyConflicts?'Show the described location with its authored architecture and materials; occupancy is unresolved and must be reviewed in the approved plan.':authoredOccupancy&&!explicitlyEmpty?'Show the described location and preserve its authored occupants and their visibility. Use a clear view of the space.':explicitlyEmpty?'Preserve the explicitly authored unoccupied environment state and use a clear view of the space.':'Show the described location, preserving its approved architecture, spatial layout, materials, atmosphere and lighting. Do not add unspecified scene details.'));
   }else{
     const isolated=isolatedObjectDescription(desc);
     const objectFields=isolatedObjectFields(fields);
@@ -125,7 +131,7 @@ function frameSections(input:ExternalReferenceImageInput,fields:Record<string,st
     const skip=new Set(['shape','construction','distinctive details','surface details','materials','colors','viewing angle','view angle','perspective','relative scale','location','environment','scene context']);
     const other=entries(objectFields.fields,skip);
     if(other)sections.push(section('Additional approved object details',other));
-    sections.push(section('Composition','Show one complete object in isolation against a plain neutral studio background. Keep every edge visible. Use a clear viewing angle that reveals the object’s shape and construction, with soft even studio lighting.'));
+    sections.push(section('Composition','Show the complete object and all of its authored components in isolation against a plain neutral background. Keep every edge visible. Use a clear viewing angle that reveals its shape and construction. Preserve any authored emissive, unlit or lighting condition; otherwise use neutral presentation lighting.'));
     for(const clause of isolated.omitted)warnings.push({code:'object-scene-placement-excluded',level:'info',message:`Scene placement was left out of the isolated object prompt: “${clause}”`,action:'Keep this location context in scene artwork.'});
     for(const clause of objectFields.omitted)warnings.push({code:'object-scene-placement-excluded',level:'info',message:`Object field placement context was left out of the isolated object prompt: “${clause}”`,action:'Keep this location context in scene artwork.'});
     if(fields['Relative scale']?.trim())warnings.push({code:'object-relative-scale-excluded',level:'info',message:'Relative scale/handling was left out to keep the object reference isolated.',action:'Use relative scale when composing the object into scene artwork.'});
@@ -139,8 +145,8 @@ const exclusionsFor=(assetType:ExternalReferenceImageInput['assetType'],visibleT
     :assetType==='face-reference'
       ?['additional people','duplicate faces','full-body framing','hidden face','scenery','distorted facial features','text','watermarks']
       :assetType==='environment-reference'
-        ?['people','characters','figures','unrelated buildings','split views','collages','text','watermarks']
-        :['people','hands','room or flooring','additional objects','cropped object','text','watermarks'];
+        ?['unrelated buildings','split views','collages','text','watermarks']
+        :['people','hands','room or flooring','unrelated objects','cropped object','text','watermarks'];
   return visibleText?values.filter(value=>value!=='text'):values;
 };
 

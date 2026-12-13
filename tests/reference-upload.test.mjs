@@ -44,6 +44,7 @@ test('an uploaded reference becomes a candidate, can be approved, and shows in h
   const before=byName(await assets(f,id),'Kael');
   assert.equal(before.referenceStatus,'review','the upload waits for a person to approve it');
   assert.equal(before.chosen_asset_id,null,'nothing is approved automatically');
+  assert.deepEqual((await f.get('/asset-list/'+kael.id+'/external-prompt')).body.attachments,[],'unapproved uploads are not recommended as prompt attachments');
   const [candidate]=await candidates(f,id,kael.id);
   assert.equal(candidate.id,saved.resultId);
   assert.equal(candidate.meta.source,'upload');
@@ -60,6 +61,11 @@ test('an uploaded reference becomes a candidate, can be approved, and shows in h
   assert.equal(after.chosen_asset_id,candidate.id);
   assert.equal(after.versions.length,1);
   assert.equal(after.versions[0].asset_id,candidate.id);
+  const externalAfterApproval=(await f.get('/asset-list/'+kael.id+'/external-prompt')).body;
+  assert.deepEqual(externalAfterApproval.attachments.map(({assetId,versionId,approvalStatus,available,filename})=>({assetId,versionId,approvalStatus,available,filename})),[
+    {assetId:candidate.id,versionId:'1',approvalStatus:'approved',available:true,filename:'Kael.png'},
+  ],'the attachment manifest identifies the exact approved version and actual image type');
+  assert.ok((await f.file('/assets/'+candidate.id)).length>0,'the manifest asset can be fetched locally');
 });
 
 test('a later upload is approved as a new version, and an earlier version can be restored',async t=>{
@@ -149,7 +155,11 @@ test('the copied prompt is deterministic, has no word limit, and needs no ComfyU
   assert.match(a.body.positive,/Kael|slender young adventurer/);
   assert.match(a.body.positive,/Artistic direction/);
   assert.match(a.body.positive,/Character identity/);
-  assert.ok(a.body.negative.length>0);
+  assert.equal(a.body.negative,'','the Universal natural-language profile keeps exclusions inline');
+  assert.equal((a.body.positive.match(/\bAvoid\b/g)??[]).length,1,'the compiled prompt contains one Avoid section');
+  const stable=await f.get('/asset-list/'+kael.id+'/external-prompt?profile=stable-diffusion');
+  assert.equal((stable.body.positive.match(/\bAvoid\b/g)??[]).length,0,'Stable Diffusion gets a separate negative block');
+  assert.ok(stable.body.negative.length>0);
   assert.equal(/\b\w+_\w+\b/.test(a.body.positive),false,'no internal identifiers are copied');
   assert.deepEqual(after,before,'copying did not modify approvals or project assets');
   const nothing=await f.get('/asset-list/00000000-0000-4000-8000-000000000000/external-prompt');

@@ -4,6 +4,23 @@ import {chromium} from 'playwright-core';
 import {app,mockComfy,until} from './helpers/imagegen-fixtures.mjs';
 import {sequenceControlFixture} from './helpers/sequence-control-fixture.mjs';
 
+test('reference Copy Prompt opens the shared editable workspace',async t=>{
+  const f=await app(t),setup=await sequenceControlFixture(f,{prepare:false,reference:true});
+  const browser=await chromium.launch({executablePath:process.env.WANDERER_BROWSER,args:['--no-sandbox','--disable-dev-shm-usage']});t.after(()=>browser.close());
+  const context=await browser.newContext({viewport:{width:1280,height:900}});await context.grantPermissions(['clipboard-read','clipboard-write'],{origin:f.url()});
+  const page=await context.newPage();await page.goto(f.url()+'/#project='+setup.id,{waitUntil:'domcontentloaded'});
+  const panel=page.getByRole('region',{name:'Automatic sequence production'});await panel.getByRole('button',{name:'Reference Artwork',exact:true}).click();
+  const card=panel.locator('.reference-review-card').first();
+  assert.equal(await card.getByRole('button',{name:'Copy Prompt',exact:true}).count(),1,'each reference has one external prompt control');
+  assert.equal(await card.getByRole('button',{name:/Inspect & edit prompt/}).count(),0,'the duplicate external inspection control is absent');
+  await card.getByRole('button',{name:'Copy Prompt',exact:true}).click();
+  const dialog=page.getByRole('dialog',{name:/^External prompt/});await dialog.getByRole('textbox',{name:'Prompt instructions'}).waitFor();
+  assert.ok(await dialog.getByLabel('Target generator').count()===1);
+  assert.ok(await dialog.getByRole('button',{name:'Restore compiled prompt'}).count()===1);
+  assert.ok(await dialog.getByRole('button',{name:'Copy Prompt'}).count()===1);
+  await dialog.getByLabel('Close',{exact:true}).click();
+});
+
 for(const width of [1280,390]){
   test('missing references start on one click at '+width+'px',async t=>{
     const mock=await mockComfy();

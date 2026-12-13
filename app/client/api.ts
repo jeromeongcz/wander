@@ -77,11 +77,11 @@ export function approveOpeningVideo(project:string,id:string,startSeconds?:numbe
 }
 /** Phase 3A: the authored prompt of one picture, copied unchanged. Deterministic: no AI request, no ComfyUI. */
 export function openingPrompt(project:string,key:string,profile='universal'){
-  return request<{positive:string;negative:string;warnings?:{code:string;level:string;message:string;action?:string}[];note:string}>('/projects/'+project+'/sequences/prompt/'+key+'?profile='+encodeURIComponent(profile));
+  return request<{positive:string;negative:string;assetType?:'character-reference'|'face-reference'|'environment-reference'|'object-reference'|'opening-frame'|'keyframe';compilerVersion?:string;renderingStyle?:string;aspectRatio?:string|null;provenance?:string;attachments?:{entryId:string;assetId:string;versionId:string;filename:string;label:string;subject:string;role:string;approvalStatus:string;purpose:string;title:string;available:boolean}[];warnings?:{code:string;level:string;message:string;action?:string}[];note:string}>('/projects/'+project+'/sequences/prompt/'+key+'?profile='+encodeURIComponent(profile));
 }
 /** Phase 5: the prompt for the video of one interval of a picture, with the length it must be. Deterministic: no AI request. */
 export function videoPrompt(project:string,key:string,coverage:'shot'|'opening'|'keyframe',profile='universal-video'){
-  return request<{positive:string;negative:string;requiredSeconds:number;attachments?:{entryId:string;assetId:string;versionId:string;filename:string;label:string;subject:string;role:string;approvalStatus:string;purpose:string;title:string;available:boolean}[];warnings?:{code:string;level:string;message:string;action?:string}[];note:string}>('/projects/'+project+'/sequences/video-prompt/'+key+'?coverage='+coverage+'&profile='+encodeURIComponent(profile));
+  return request<{positive:string;negative:string;requiredSeconds:number;assetType?:'video';compilerVersion?:string;renderingStyle?:string;aspectRatio?:string|null;attachments?:{entryId:string;assetId:string;versionId:string;filename:string;label:string;subject:string;role:string;approvalStatus:string;purpose:string;title:string;available:boolean}[];warnings?:{code:string;level:string;message:string;action?:string}[];note:string}>('/projects/'+project+'/sequences/video-prompt/'+key+'?coverage='+coverage+'&profile='+encodeURIComponent(profile));
 }
 export function uploadSequenceFrame(project:string,key:string,file:File,onProgress:(done:number,total:number)=>void,textLayer?:TextLayer){
   if(file.size>32*1024*1024)return Promise.reject(new Error('Choose a PNG under 32 MB.'));

@@ -5,7 +5,7 @@ export type ExternalVideoCoverage='opening'|'keyframe'|'shot';
 export type ExternalVideoInput={
   coverage:ExternalVideoCoverage; renderingStyle:string; approvedStyleDirection?:string; aspectRatio:string|null; subjectHasPeople?:boolean;
   durationSeconds:number; startSeconds:number; endSeconds:number; startState:string; endingState:string;
-  startingImagePrompt:string; endingImagePrompt?:string; subjectMovements:string[]; environmentMovements:string[];
+  subjectMovements:string[]; environmentMovements:string[];
   cameraDirection:string[]; continuity:string[]; dialogueDirection:string[]; still:boolean;
   negativeInstructions?:string; warnings?:ExternalPromptWarning[]; generatorProfile?:ExternalGeneratorProfile;
 };
@@ -17,6 +17,8 @@ const section=(heading:string,values:string|string[]|undefined):ExternalPromptSe
 /** Deterministic motion prompt over the existing approved shot/state/coverage data. */
 export function compileExternalVideo(input:ExternalVideoInput):ExternalPromptResult{
   const warnings=[...(input.warnings??[])];
+  if(!input.startState.trim())warnings.push({code:'missing-video-start-state',level:'review',message:'The approved plan has no explicit starting visual state for this video interval.',action:'Describe the starting state in the approved frame or shot plan.'});
+  if(!input.endingState.trim())warnings.push({code:'missing-video-ending-state',level:'review',message:'The approved plan has no explicit ending visual state for this video interval.',action:'Describe the ending state in the approved frame or shot plan, or mark the interval as an intentional still.'});
   const hasCameraMove=input.cameraDirection.some(direction=>!(/\b(?:static|locked|fixed|stationary)\b/i.test(direction)&&!(/\b(?:pan|tilt|zoom|dolly|track|move|shake|focus pull)\b/i.test(direction))));
   const hasMovement=input.subjectMovements.length+input.environmentMovements.length>0||hasCameraMove;
   if(!input.still&&!hasMovement)warnings.push({code:'missing-video-movement',level:'review',message:'This video interval has no explicit subject, environment, or camera movement direction.',action:'Add the intended motion to the approved shot plan, or mark the interval as an intentional still.'});
@@ -26,11 +28,11 @@ export function compileExternalVideo(input:ExternalVideoInput):ExternalPromptRes
   }
   const sections=[
     section('Requested duration',`Create one continuous ${input.durationSeconds} second video. This exact duration matches the selected ${input.coverage} coverage interval (${input.startSeconds}–${input.endSeconds} seconds).`),
-    section('Starting state',[input.startState,input.startingImagePrompt].filter(Boolean)),
+    section('Starting state',input.startState),
     section('Required subject movement',input.subjectMovements),
     section('Environmental movement',input.environmentMovements),
     section('Camera direction',input.cameraDirection),
-    section('Ending state',[input.endingState,input.endingImagePrompt].filter((value):value is string=>!!value)),
+    section('Ending state',input.endingState),
     section('Continuity',input.continuity),
     section('Dialogue context',input.dialogueDirection),
     input.still?section('Intentional stillness','Hold the approved composition for the full interval. Do not add subject, object, environment, or camera movement.'):null,

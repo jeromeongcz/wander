@@ -2,7 +2,7 @@ import type {ExternalGeneratorProfile,ExternalPromptResult} from './types.ts';
 
 export type ExternalPromptMedia='image'|'video';
 export const externalProfileCatalog={
-  universal:{media:'image',label:'Universal',prefix:'',negative:'separate'},
+  universal:{media:'image',label:'Universal',prefix:'',negative:'inline'},
   'chatgpt-images':{media:'image',label:'ChatGPT Images',prefix:'Image instructions',negative:'inline'},
   gemini:{media:'image',label:'Gemini',prefix:'Image description',negative:'inline'},
   midjourney:{media:'image',label:'Midjourney',prefix:'Plain-language visual description',negative:'inline'},

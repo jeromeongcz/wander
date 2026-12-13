@@ -34,7 +34,7 @@ export function compileExternalFrameImage(input:ExternalFrameInput):ExternalProm
   const sections:ExternalPromptSection[]=[];
   const moment=[input.stateAt!==undefined?`${input.stateAt.toFixed(2)} seconds into the shot. `:'',input.state.trim()].join('');
   sections.push(section('Intended visual state',moment));
-  if(input.previousState&&input.previousState!==input.state)sections.push(section('State progression',`Compared with the previous approved state: ${input.previousState}. Show the current state described above; do not invent an intermediate pose.`));
+  if(input.previousState&&input.previousState!==input.state)sections.push(section('State progression',`Previous approved state for comparison: ${input.previousState}. Use it only to identify the authored change. Build the image from the current approved state and current framing below; preserve only continuity directions explicitly listed here. Do not invent an intermediate pose.`));
   for(const fragment of input.fragments){
     if(!fragment.value?.trim()||fragment.label==='Current visual state'||['Character identity if visible','Location appearance','Object identity if visible'].includes(fragment.label))continue;
     sections.push(section(heading(fragment.label),fragment.value));
