@@ -1,4 +1,5 @@
 import type {ExternalPromptWarning} from './types.ts';
+import {resolveAppearanceState} from '../appearance-state.ts';
 
 /** Existing per-shot override, consumed read-only. This mirrors the current resolver's state inputs. */
 export type ExternalAppearanceState={identityId:string;appearance?:string;clothing?:string;pose?:string;placement?:string;expression?:string;action?:string;facing?:string;depth?:string;target?:string;changes?:boolean};
@@ -7,6 +8,7 @@ const stateText=(value:string)=>value.replace(/^\s*\d+(?:\.\d+)?\s*s?\s*[-:—]\
 const normalizedStateText=(value:string)=>value.toLocaleLowerCase().replace(/\bgrey\b/g,'gray').replace(/\bblonde\b/g,'blond').replace(/[^\p{L}\p{N}]+/gu,' ').trim().replace(/\s+/g,' ');
 const appearanceFields=new Set(['age','physical appearance','anatomy and proportions','facial characteristics','hair','appearance restrictions']);
 const clothingFields=new Set(['clothing','accessories']);
+const appearanceSignal=/\b(?:early|mid|late)\s+\d{1,2}s?\b|\b\d{1,2}[- ]year[- ]old\b|\b(?:young|youthful|elderly|older|aged|senior|adult|teen|child|transformed|wrinkl\w*|hair|bald|beard|stubble|scar\w*|injur\w*|wound\w*|healed|makeup|cosmetic|build|body|skin|complexion|clothing|wear\w*|dressed|coat|robe|kimono|shirt|dress|trousers|accessor\w*)\b/i;
 function conciseStateLabel(appearance:string,clothing:string){
   const full=[appearance,clothing].filter(Boolean).join(' · ').replace(/\s+/g,' ').trim();
   if(full.length<=60)return full;
@@ -21,7 +23,7 @@ export function externalAppearanceStateOptions(draft:any,identityId:string,ident
   const baseAppearance=normalizedStateText([...Object.entries(identityFields).filter(([key])=>appearanceFields.has(key.toLowerCase())).map(([,value])=>value),identityDescription].join(' '));
   const baseClothing=normalizedStateText(Object.entries(identityFields).filter(([key])=>clothingFields.has(key.toLowerCase())).map(([,value])=>value).join(' '));
   const seen=new Set<string>();
-  let onlyStateMatchesBase=false;
+  let allStatesMatchBase=true;
   for(const scene of draft?.scenes??[])for(const shot of scene.production?.shots??[])for(const sequence of shot.sequences??[]){
     if(!sequence.fullFrame||sequence.method!=='frames')continue;
     const poses=sequence.poses??[];
@@ -34,36 +36,27 @@ export function externalAppearanceStateOptions(draft:any,identityId:string,ident
       if(!override)continue;
       const appearance=String(override.appearance??'').trim(),clothing=String(override.clothing??'').trim();
       if(!appearance&&!clothing)continue;
+      if(appearance&&!appearanceSignal.test(appearance)&&!clothing)continue;
       const normalizedAppearance=normalizedStateText(appearance),normalizedClothing=normalizedStateText(clothing);
       const repeatsBaseAppearance=!normalizedAppearance||baseAppearance.includes(normalizedAppearance);
       const repeatsBaseClothing=!normalizedClothing||baseClothing.includes(normalizedClothing);
       const key=[normalizedAppearance,normalizedClothing].join('|');
       if(seen.has(key))continue;
       seen.add(key);
-      onlyStateMatchesBase=repeatsBaseAppearance&&repeatsBaseClothing;
+      allStatesMatchBase&&=repeatsBaseAppearance&&repeatsBaseClothing;
       options.push({...override,sequenceId:sequence.id,stateId,state:conciseStateLabel(appearance,clothing)});
     }
   }
-  return options.length===1&&onlyStateMatchesBase?[]:options;
+  return options.length>0&&allStatesMatchBase?[]:options;
 }
 
 export function selectExternalAppearanceState(options:ReturnType<typeof externalAppearanceStateOptions>,sequenceId:string,stateId:string){
   return options.find(option=>option.sequenceId===sequenceId&&option.stateId===stateId)??null;
 }
 
-const mutableAppearance=new Set(['age','physical appearance','anatomy and proportions','facial characteristics','hair','appearance restrictions']);
-const mutableClothing=new Set(['clothing','accessories']);
-
 /** Resolve only explicit existing state fields; no appearance is inferred or persisted. */
 export function resolveExternalAppearance(fields:Record<string,string>,description:string,state?:ExternalAppearanceState){
-  const kept:Record<string,string>={};
-  for(const [key,value] of Object.entries(fields)){
-    const normalized=key.toLowerCase();
-    if(state?.appearance!==undefined&&mutableAppearance.has(normalized))continue;
-    if(state?.clothing!==undefined&&mutableClothing.has(normalized))continue;
-    kept[key]=value;
-  }
-  return {fields:kept,description:state?.appearance!==undefined?'':description,stateText:state};
+  return resolveAppearanceState(fields,description,state);
 }
 
 function ageCategory(value:string){

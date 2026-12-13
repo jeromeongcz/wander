@@ -1,3 +1,10 @@
+## Unified Prompt Engineering V3 — Phase 3 appearance-state resolution
+
+- Added a shared explicit-state resolver. Age/hair facts in the selected state replace only corresponding inherited facts; stable facial features, build, accessories, ethnicity and unaffected clothing remain. Clothing overrides replace the Clothing field only. No selection preserves legacy inputs exactly.
+- Native and external reference compilers now consume selected existing `subjectStates`. The unified Copy Prompt appearance selector also resolves the state for Actual ComfyUI Prompt through the authoritative native request path. Reference inspection passes sequence/state IDs into the existing recipe flow and rechecks the choice before compiling.
+- Verified: 63 focused unit/integration tests passed; selected-state Actual ComfyUI output matches final workflow payload fields exactly and submitted zero mock generations; 324 native reference snapshots unchanged; typecheck/build/diff checks passed. Existing external prompt browser regression passed at 375/390/430 px.
+- Limitations: the native generation inspection dropdown was not independently checked in browser; explicit state references still use the existing candidate/version approval lifecycle; no live/artistic generation or real project mutation. Details: [Phase 3 appearance-state record](docs/PROMPT-ENGINEERING-V3-APPEARANCE-STATE.md). Phase 3 is on `feature/prompt-engineering-v3-phase3`; PR review gate pending.
+
 ## Unified Prompt Engineering V3 — Phase 2 semantic visual context
 
 - Added the ephemeral typed contract and reference/frame adapters in `app/shared/visual-context.ts`. Native reference planning and external reference compilation now adapt the same approved source shape; full-frame resolution attaches context to its external copy path and keeps it outside saved compiler receipts/fingerprints.

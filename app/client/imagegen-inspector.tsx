@@ -23,7 +23,7 @@ function ReferenceExternalPromptDialog({item,close,media}:{item:ImageGenRequirem
    const params=new URLSearchParams({profile:'universal'});
    if(appearance){const [sequenceId,stateId]=appearance.split('|');params.set('sequenceId',sequenceId??'');params.set('stateId',stateId??'');}
    const [result,context]=await Promise.all([
-    request<ExternalWorkspaceResult&{actualComfyUI:{settings:{label:string;value:string}[];warnings:string[];blockingErrors:string[]}}>(`/asset-list/${item.id}/actual-comfyui-prompt`),
+    request<ExternalWorkspaceResult&{actualComfyUI:{settings:{label:string;value:string}[];warnings:string[];blockingErrors:string[]}}>(`/asset-list/${item.id}/actual-comfyui-prompt${appearance?'?sequenceId='+encodeURIComponent(appearance.split('|')[0]??'')+'&stateId='+encodeURIComponent(appearance.split('|')[1]??''):''}`),
     request<ExternalWorkspaceResult&{appearanceStates:ExternalAppearanceChoice[]}>('/asset-list/'+item.id+'/external-prompt?'+params),
    ]);
    return {...result,attachments:context.attachments,appearanceStates:context.appearanceStates};

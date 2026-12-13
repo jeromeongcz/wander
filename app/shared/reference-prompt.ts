@@ -1,13 +1,15 @@
 /** Prompts for identity references. Local and deterministic. Shot artwork has its own compiler. */
 import {resolveRenderingStyle} from './rendering-styles.ts';
 import {resolveReferenceVisualContext} from './visual-context.ts';
+import {resolveAppearanceState} from './appearance-state.ts';
+import type {ExternalAppearanceState} from './external-prompts/appearance.ts';
 
 export const referenceCompilerVersion='reference-4';
 /** ComfyUI encodes long prompts in chunks, so this keeps prompts focused rather than meeting a hard limit. */
 const wordBudget=120;
 
 type Part={label:string;value:string};
-export type ReferencePrompt={positive:string;negative:string;omitted:string[];visibleText:boolean;compiler:{version:string;wordBudget:number|null;profile?:'external'}};
+export type ReferencePrompt={positive:string;negative:string;omitted:string[];visibleText:boolean;compiler:{version:string;wordBudget:number|null;profile?:'external';appearanceState?:ExternalAppearanceState;replacedAppearanceFields?:string[]}};
 
 const fieldOrder:Record<string,string[]>={
   // The face comes before clothing, so a long description does not leave it out.
@@ -94,7 +96,7 @@ export function compileReferencePrompt({kind,name,description='',fields={},style
   return {positive,negative:[...new Set(negative)].join(', '),omitted,visibleText,compiler:budget==='unlimited'?{version:referenceCompilerVersion,wordBudget:null,profile:'external'}:{version:referenceCompilerVersion,wordBudget}};
 }
 
-export type ReferencePromptInput={face?:boolean;kind:string;name:string;description?:string;fields?:Record<string,string>;style:string;theme?:string;prompt?:string|null;negative?:string|null};
+export type ReferencePromptInput={face?:boolean;kind:string;name:string;description?:string;fields?:Record<string,string>;style:string;theme?:string;prompt?:string|null;negative?:string|null;appearanceState?:ExternalAppearanceState};
 
 /**
  * The reference prompt for one asset. The native profile is what ComfyUI receives and must not change for unchanged inputs.
@@ -102,7 +104,8 @@ export type ReferencePromptInput={face?:boolean;kind:string;name:string;descript
  */
 export function referencePromptPlan(input:ReferencePromptInput,{profile='native',model='sdxl'}:{profile?:'native'|'external';model?:string}={}):ReferencePrompt&{identity:{appearance:Record<string,string>}}{
   // Both native and external reference paths adapt the same approved source facts.
-  const context=resolveReferenceVisualContext({...input,assetType:input.kind});
+  const appearance=resolveAppearanceState(input.fields??{},input.description??'',input.appearanceState);
+  const context=resolveReferenceVisualContext({...input,assetType:input.kind,fields:appearance.fields,description:appearance.description,appearanceState:input.appearanceState});
   const fields=context.source.fields;
   const built=compileReferencePrompt({face:!!input.face,kind:input.kind,name:context.asset.name,description:context.source.description,fields,style:context.style.name,theme:input.theme??'',
     tags:model==='animagine',budget:profile==='external'?'unlimited':wordBudget});
@@ -110,6 +113,8 @@ export function referencePromptPlan(input:ReferencePromptInput,{profile='native'
   const ethnicity=(fields['Ethnicity and race']??'').split(/[;.\n]/)[0]?.trim()??'';
   const prompt=input.prompt??null;
   const manual=prompt&&ethnicity&&!prompt.toLowerCase().includes(ethnicity.toLowerCase())?(ethnicity+', '+prompt).slice(0,4000):prompt;
-  return {positive:manual??built.positive,negative:input.negative??built.negative,omitted:manual?[]:built.omitted,visibleText:built.visibleText,
-    compiler:built.compiler,identity:{appearance:fields}};
+  const stateText=input.appearanceState?[input.appearanceState.appearance,input.appearanceState.clothing].filter(Boolean).join('; '):'';
+  const positive=manual??(stateText?`${stateText}, ${built.positive}`:built.positive);
+  return {positive,negative:input.negative??built.negative,omitted:manual?[]:built.omitted,visibleText:built.visibleText,
+    compiler:{...built.compiler,...(input.appearanceState?{appearanceState:input.appearanceState,replacedAppearanceFields:appearance.replacedFields}:{})},identity:{appearance:fields}};
 }

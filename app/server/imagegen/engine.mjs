@@ -8,7 +8,7 @@ import {resolveRenderingStyle} from '../../shared/rendering-styles.ts';
 import {protectStyle} from '../../shared/protected-style.ts';
 import {formatCheckpointPrompt,promptBudgetEvidence} from '../sequence/visual-spec.mjs';
 import {compileExternalReferenceImage} from '../../shared/external-prompts/image.ts';
-import {externalAppearanceStateOptions,selectExternalAppearanceState} from '../../shared/external-prompts/appearance.ts';
+import {externalAppearanceStateOptions,selectExternalAppearanceState,appearanceConflictWarnings} from '../../shared/external-prompts/appearance.ts';
 import {isExternalProfileForMedia,profileExternalPrompt} from '../../shared/external-prompts/profiles.ts';
 import {validateExternalPrompt} from '../../shared/external-prompts/validation.ts';
 import {renderingStyleRegistryVersion,renderingStyleByName} from '../../shared/rendering-styles.ts';
@@ -366,13 +366,14 @@ export function createImageGen({store,media,publish,lock,requirements=null,expor
         style:config?visual.renderingStyle:(item.model==='animagine'?'Anime':'Illustrated'),global:prefs.explicitRoleDefaults.includes(item.kind)?prefs.roleDefaults[item.kind]:null});}catch(e){throw err(409,e.message,'no_model');}})();
       item.model=picked.id;item.label=picked.label;item.checkpoint=picked.filename;item.verifiedCheckpoint=picked.verified;item.routing=picked.reason;
       if(item.requirementId){
-        const r=requirements.one(item.requirementId),built=requirementPrompt(r,picked.id,project);
+        const r=requirements.one(item.requirementId),built=requirementPrompt(r,picked.id,project,'native',item.appearanceState??null);
         if(!item.positiveExplicit)item.positive=built.positive;
         item.manualPrompt=!!r.prompt;
         if(!item.negativeExplicit)item.negative=built.negative;
         item.compiler=built.compiler;item.identityRevision=r.identityRevision;item.warnings??=[];
-        const notes=[built.compiler.omitted.length&&!item.positiveExplicit?'Left out of the prompt: '+built.compiler.omitted.join(', ')+'.':null,
+        const notes=[...(built.compiler.appearanceWarnings??[]),built.compiler.omitted.length&&!item.positiveExplicit?'Left out of the prompt: '+built.compiler.omitted.join(', ')+'.':null,
           built.compiler.visibleText?'Lettering in the picture is not guaranteed to be correct. Check it before approval.':null];
+      if(item.appearanceState&&item.positiveExplicit)notes.push('The temporary positive prompt override is preserved as written; verify that it describes the selected appearance state.');
         for(const note of notes)if(note&&!item.warnings.includes(note))item.warnings.push(note);
       }
       if(item.recipeSampling){const defaults=settings().models[picked.id]??settings().models.sdxl;item.sampler=defaults.sampler;item.scheduler=defaults.scheduler;}
@@ -475,16 +476,21 @@ export function createImageGen({store,media,publish,lock,requirements=null,expor
   }
 
   // ---- the project's asset list: batch planning ----
-  function requirementPrompt(r,model,project,copyProfile='native'){
+  function requirementPrompt(r,model,project,copyProfile='native',appearanceSelection=null){
     const plan=get('SELECT * FROM creative_plans WHERE project_id=?',r.project_id);
     const draft=plan?.draft?JSON.parse(plan.draft):null;
     const visual=projectPolicy(project.id).visual;
     const entries=r.kind==='character'?draft?.characters:r.kind==='background'?draft?.environments:draft?.props;
     const subject=r.face_of?requirements.one(r.face_of):r;
     const profile=entries?.find(x=>x.name.toLowerCase()===subject.name.toLowerCase()),fields=(profile?.identity??profile)?.fields??{};
-    // The native prompt is unchanged for unchanged inputs (tests/reference-prompt-profiles.test.mjs). External copies use the same plan.
-    const built=referencePromptPlan({face:!!r.face_of,kind:r.kind,name:subject.name,description:r.description,fields,style:visual.renderingStyle,theme:visual.visualTheme,prompt:r.prompt,negative:r.negative},{model,profile:copyProfile});
-    return {positive:built.positive,negative:built.negative,compiler:{...built.compiler,identity:{description:r.description??'',appearance:fields},omitted:built.omitted,visibleText:built.visibleText}};
+    const identity=profile?.identity??profile??{},appearanceStates=externalAppearanceStateOptions(draft,identity.id,fields,r.description??'');
+    const appearanceState=appearanceSelection?selectExternalAppearanceState(appearanceStates,appearanceSelection.sequenceId,appearanceSelection.stateId):undefined;
+    if(appearanceSelection&&!appearanceState)throw err(409,'The selected appearance state is no longer available for this reference. Review the approved plan and inspect again.','appearance_state_changed');
+    const warnings=appearanceState||r.prompt?[]:appearanceConflictWarnings(fields,r.description??'').map(w=>w.message+(w.action?' '+w.action:''));
+    if(appearanceState&&r.prompt)warnings.push('The saved manual positive prompt is preserved as written and may not reflect the selected appearance state.');
+    // The native prompt stays byte-identical when no appearance state is selected.
+    const built=referencePromptPlan({face:!!r.face_of,kind:r.kind,name:subject.name,description:r.description,fields,style:visual.renderingStyle,theme:visual.visualTheme,prompt:r.prompt,negative:r.negative,appearanceState},{model,profile:copyProfile});
+    return {positive:built.positive,negative:built.negative,appearanceStates:appearanceStates.map(({sequenceId,stateId,state,appearance,clothing})=>({sequenceId,stateId,state,appearance,clothing})),compiler:{...built.compiler,identity:{description:r.description??'',appearance:fields},omitted:built.omitted,visibleText:built.visibleText,appearanceWarnings:warnings}};
   }
   /** The text to copy into an outside image generator for one reference. Deterministic: no AI request, no ComfyUI, no word budget. */
   function externalPrompt(id,sequenceId=null,stateId=null,generatorProfile='universal'){
@@ -550,24 +556,29 @@ export function createImageGen({store,media,publish,lock,requirements=null,expor
     // A manual seed is used exactly, every time. Automatic seeds move past those already spent.
     const manual=policy.visual.generation.seedMode==='manual';
     const seed=manual?policy.visual.generation.seed:unusedSeed(stableSeed(r.key),spent.get('r:'+r.id),count);
+    const prompt=requirementPrompt(r,model,project);
     return {sceneId,requirementId:r.id,...(reference?{reference}:{}),name:r.name,recipeSampling:true,model,modelOverride:r.model,kind:r.kind,quality,count,transparent:false,seed,seedFixed:manual,width,height,
-      ...requirementPrompt(r,model,project),...checkSampling({...s.models[model]??s.models.sdxl,...(policy.config?{steps:policy.preset.steps,cfg:policy.preset.cfg}:{})},models[model]?.label??model)};
+      ...prompt,appearanceState:null,...checkSampling({...s.models[model]??s.models.sdxl,...(policy.config?{steps:policy.preset.steps,cfg:policy.preset.cfg}:{})},models[model]?.label??model)};
   }
   /** Read-only compilation for the Copy Prompt workspace. The strings come from the same resolved recipe
    * fields that buildWorkflow receives at dispatch; this does not save an inspection or start a job. */
-  async function actualComfyPrompt(requirementId){
+  async function actualComfyPrompt(requirementId,sequenceId=null,stateId=null){
     if(!requirements)throw err(501,'The asset list is not available.');
     const requirement=requirements.one(requirementId),project=get('SELECT * FROM projects WHERE id=?',requirement.project_id);
     if(!project)throw err(404,'Project not found.');
     const s=settings(),quality=s.quality,spent=seedHistory(project.id);
     const item=itemFor(requirement,{quality,count:1,project,s,spent});
+    if(sequenceId||stateId){
+      if(typeof sequenceId!=='string'||typeof stateId!=='string'||!selectExternalAppearanceState(item.appearanceStates,sequenceId,stateId))throw err(409,'That approved appearance state is unavailable for this reference.','appearance_state_changed');
+      item.appearanceState={sequenceId,stateId};
+    }
     await resolveItems([item]);
     const dispatched=item.recipe?.dispatched;
     if(!dispatched)throw err(409,'The native generation prompt could not be resolved.');
     const settingsSummary=[['Checkpoint',item.checkpoint],['Model',item.label??item.model],['Rendering style',item.renderingStyle],['Quality',item.quality],
       ['Size',`${item.width} × ${item.height}`],['Seed',item.seed],['Steps',item.steps],['CFG',item.cfg],['Sampler',item.sampler],['Scheduler',item.scheduler],
       ['Method',item.method],['Denoise',item.denoise],['Routing',item.routing],['Pose guidance',item.effectiveSettings.poseGuidance],
-      ['Inspection',item.effectiveSettings.inspection],['Retry limit',item.effectiveSettings.retries],
+      ['Inspection',item.effectiveSettings.inspection],['Retry limit',item.effectiveSettings.retries],['Appearance state',item.appearanceState?item.appearanceStates.find(state=>state.sequenceId===item.appearanceState.sequenceId&&state.stateId===item.appearanceState.stateId)?.state??'Selected approved appearance':'Approved reference appearance'],
       ['Reference conditioning',item.reference?`${item.reference.libraryId??item.reference.asset} · weight ${item.reference.weight}`:'None']];
     return {positive:dispatched.positive,negative:dispatched.negative,renderingStyle:item.renderingStyle,aspectRatio:project.format,
       provenance:'Resolved from the native reference generation request; prompt text is copied unchanged.',actualComfyUI:{settings:settingsSummary.map(([label,value])=>({label,value:String(value)})),model:item.model,checkpoint:item.checkpoint,quality:item.quality,
@@ -587,6 +598,11 @@ export function createImageGen({store,media,publish,lock,requirements=null,expor
       for(const key of ['positive','negative'])if(own[key]!==undefined){
         if(typeof own[key]!=='string'||own[key].length>4000||key==='positive'&&!own[key].trim())throw err(400,'Prompts must be text up to 4000 characters, with a positive prompt.');
         item[key]=own[key];item[key+'Explicit']=true;
+      }
+      if(own.appearanceState!==undefined){
+        if(own.appearanceState===null||own.appearanceState==='')item.appearanceState=null;
+        else if(!own.appearanceState||typeof own.appearanceState.sequenceId!=='string'||typeof own.appearanceState.stateId!=='string')throw err(400,'Choose a valid approved appearance state.');
+        else item.appearanceState={sequenceId:own.appearanceState.sequenceId,stateId:own.appearanceState.stateId};
       }
       if(own.seed!==undefined){item.seed=number(own.seed,0,2**32-1,'Seed',true);item.seedFixed=true;}
       // Settings recorded on an earlier candidate. A model that is no longer installed is refused, never swapped.
@@ -969,7 +985,7 @@ export function createImageGen({store,media,publish,lock,requirements=null,expor
     if(!item.requirementId)return;
     const r=requirements?.one(item.requirementId);
     const project=projectOf(item.sceneId).project;
-    const built=r?requirementPrompt(r,item.model,project):null;
+    const built=r?requirementPrompt(r,item.model,project,'native',item.appearanceState??null):null;
     const changed=!r||r.identityRevision!==item.identityRevision||(!item.positiveExplicit&&built.positive!==item.positive)||(!item.negativeExplicit&&built.negative!==item.negative);
     const missing=[item.reference?.asset,item.reference?.styleReference?.asset,item.pose?.asset].filter(Boolean)
       .some(a=>!get('SELECT id FROM assets WHERE id=?',a)||get("SELECT id FROM imagegen_results WHERE id=? AND state='discarded'",a));

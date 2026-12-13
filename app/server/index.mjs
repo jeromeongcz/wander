@@ -721,7 +721,7 @@ export async function start({port=4318, dir=join(mainDir,'workspace'), developme
       return reply(res,200,result);
     }
     match=idRoute('asset-list','/actual-comfyui-prompt').exec(p);
-    if(method==='GET'&&match)return reply(res,200,await imagegen.actualComfyPrompt(match[1]));
+    if(method==='GET'&&match)return reply(res,200,await imagegen.actualComfyPrompt(match[1],url.searchParams.get('sequenceId'),url.searchParams.get('stateId')));
     match=idRoute('asset-list','/(update|delete|approve|adopt|face)').exec(p);
     if(method==='POST'&&match){
       const body=await jsonBody(req,16_000);

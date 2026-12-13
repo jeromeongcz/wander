@@ -7,7 +7,7 @@ import {localImageEstimate,localImageUsage,localImageWork} from './ai-confirm.ts
 import {Progress} from './progress.tsx';
 import type {BatchPlan} from '../shared/model.ts';
 
-export type PromptCorrections=Record<string,{positive?:string;negative?:string;seed?:number;model?:string;quality?:string;width?:number;height?:number;steps?:number;cfg?:number;sampler?:string;scheduler?:string}>;
+export type PromptCorrections=Record<string,{positive?:string;negative?:string;seed?:number;model?:string;quality?:string;width?:number;height?:number;steps?:number;cfg?:number;sampler?:string;scheduler?:string;appearanceState?:{sequenceId:string;stateId:string}|null}>;
 
 type Choice={id:string;title:string;overrides:Record<string,unknown>;changes:{setting:string;from:string;to:string}[]};
 /** Shows exactly what will be sent to ComfyUI. The server generates only the recipe shown here. */
@@ -26,6 +26,12 @@ export function ReferenceInspectDialog({projectId,requirementIds,corrections,onC
     setCurrent(false);
     setEdits(old=>{const own={...old[id],[key]:value};if(value==='')delete own[key];return {...old,[id]:own};});
   };
+  const selectAppearance=(id:string,value:string)=>{
+    const own={...edits[id]};
+    if(value){const [sequenceId,stateId]=value.split('|');own.appearanceState={sequenceId:sequenceId??'',stateId:stateId??''};}
+    else delete own.appearanceState;
+    const next={...edits,[id]:own};setEdits(next);void inspect(next);
+  };
   return <dialog ref={ref} className="ai-confirm reference-inspect" aria-labelledby="reference-inspect-title" onCancel={e=>{e.preventDefault();onCancel();}}>
     <div className="dialog-title"><h2 id="reference-inspect-title">Check reference prompts</h2><button className="icon" aria-label="Close" onClick={onCancel}><X/></button></div>
     {work&&<Progress label="Preparing the exact generation request"/>}
@@ -39,6 +45,7 @@ export function ReferenceInspectDialog({projectId,requirementIds,corrections,onC
         <li>{localImageEstimate(plan.images,plan.estimateSeconds)}</li><li>{localImageUsage}</li><li>{localImageWork}</li></ul>
       {plan.items.map(item=><fieldset className="form" key={item.requirementId} disabled={work}>
         <legend>{item.name}</legend>
+        {!!item.appearanceStates?.length&&<label>Character appearance state<select value={edits[item.requirementId]?.appearanceState?edits[item.requirementId]!.appearanceState!.sequenceId+'|'+edits[item.requirementId]!.appearanceState!.stateId:''} onChange={event=>selectAppearance(item.requirementId,event.target.value)}><option value="">Approved reference appearance</option>{item.appearanceStates.map(state=><option key={state.sequenceId+'|'+state.stateId} value={state.sequenceId+'|'+state.stateId}>{state.state}</option>)}</select></label>}
         <small>{item.checkpoint} · {item.width}×{item.height} · {item.steps} steps · CFG {item.cfg} · {item.sampler} / {item.scheduler}. {item.reference?'Made from the approved character reference (head area).':'No conditioning image: text only.'}</small>
         {item.protectedStyle&&<small>Project style, always sent with your prompt: {item.protectedStyle}</small>}
         <RecipeDetails recipe={item.recipe as GenerationRecipe|undefined}/>

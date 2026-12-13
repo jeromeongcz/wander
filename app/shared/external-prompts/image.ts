@@ -168,7 +168,7 @@ export function compileExternalReferenceImage(input:ExternalReferenceImageInput)
   const prepared=frameSections(input,fields,context.source.description);
   const authored=Object.values(fields).join(' ')+' '+context.source.description;
   const visibleText=requiresVisibleText(authored);
-  const warnings=input.promptOverride?[]:[
+  const warnings=input.promptOverride?(input.appearanceState?[{code:'manual-prompt-appearance-state',level:'review' as const,message:'The saved manual prompt is preserved as written and may not reflect the selected appearance state.',action:'Review the manual prompt if you intend to generate this selected appearance.'}]:[]):[
     ...((input.assetType==='character-reference'||input.assetType==='face-reference')?input.appearanceState?[]:[...identityStateWarnings(fields,context.source.description),...appearanceConflictWarnings(fields,context.source.description)]:[]),
     ...missingDetailWarning(input.assetType,input.description??'',fields),
     ...prepared.warnings,
