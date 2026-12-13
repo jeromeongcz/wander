@@ -1,8 +1,8 @@
 # External Prompt V2.1 Roadmap
 
-**Base:** approved `main` at `e5aaf31121496c2da708eb012121c142d70e6962` (PR #149), with Phase 0 audit merged in PR #150 (`18786067db323415806367179652f878702ed349`).
-**Implementation:** phases 1–11 completed on `feature/external-prompt-v2-1`; awaiting PR review.
-**Governance:** this implementation is proposed for review and has not been merged. No external image/video generation was run.
+**Base:** approved `main` at `e5aaf31121496c2da708eb012121c142d70e6962` (PR #149), with Phase 0 audit merged in PR #150 (`18786067db323415806367179652f878702ed349`). V2.1 implementation PR #151 merged as `ddd65b0`.
+**Implementation:** phases 1–11 completed and merged.
+**Governance:** no external image/video generation was run. Follow-up V2.1.1 fixes are recorded in `docs/EXTERNAL-PROMPT-V2.1.1-VERIFICATION.md`.
 
 V2.1 consolidates external prompt copying, inspection and editing around the existing `ExternalPromptWorkspace`. It refines output and reliability while leaving native ComfyUI/SDXL/Animagine behavior unchanged. Compilation remains deterministic and offline.
 

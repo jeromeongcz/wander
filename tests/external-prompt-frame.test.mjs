@@ -31,7 +31,7 @@ test('reference state choices come only from existing full-frame subject-state o
     {id:'sequence-b',fullFrame:false,method:'frames',poses:['4s - Other transformation'],stateDirections:[{state:'Other transformation',subjectStates:[{identityId:'traveler',appearance:'unrelated'}]}]},
   ]}]}}]};
   const options=externalAppearanceStateOptions(draft,'traveler');
-  assert.deepEqual(options,[{identityId:'traveler',appearance:'Late 70s, white hair',sequenceId:'sequence-a',stateId:'old-state',state:'Transformed traveler'}]);
+  assert.deepEqual(options,[{identityId:'traveler',appearance:'Late 70s, white hair',sequenceId:'sequence-a',stateId:'old-state',state:'Late 70s, white hair'}]);
   assert.deepEqual(selectExternalAppearanceState(options,'sequence-a','old-state'),options[0]);
   assert.equal(selectExternalAppearanceState(options,'sequence-a','young-state'),null);
 });

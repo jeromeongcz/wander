@@ -499,7 +499,9 @@ export function createImageGen({store,media,publish,lock,requirements=null,expor
     const subject=r.face_of?requirements.one(r.face_of):r;
     const profile=entries?.find(x=>x.name.toLowerCase()===subject.name.toLowerCase());
     const identityId=(profile?.identity??profile)?.id;
-    const appearanceStates=externalAppearanceStateOptions(draft,identityId);
+    const identity=(profile?.identity??profile)??{};
+    const identityFields=identity.fields??{};
+    const appearanceStates=externalAppearanceStateOptions(draft,identityId,identityFields,r.description??'');
     let appearanceState;
     if(sequenceId||stateId){
       if(typeof sequenceId!=='string'||typeof stateId!=='string')throw err(400,'Choose both an existing sequence and visual-state occurrence.');
@@ -508,7 +510,7 @@ export function createImageGen({store,media,publish,lock,requirements=null,expor
     }
     const built=compileExternalReferenceImage({
       assetType:r.face_of?'face-reference':r.kind==='character'?'character-reference':r.kind==='background'?'environment-reference':'object-reference',
-      name:subject.name,description:r.description??'',fields:(profile?.identity??profile)?.fields??{},renderingStyle:visual.renderingStyle,
+      name:subject.name,description:r.description??'',fields:identityFields,renderingStyle:visual.renderingStyle,
       approvedStyleDirection:visual.visualTheme??'',aspectRatio:project.format,promptOverride:r.prompt??null,negativeOverride:r.negative??null,appearanceState,
     });
     built.warnings.push(...validateExternalPrompt({assetType:built.assetType,positive:built.positive,negative:built.negative}));
@@ -528,7 +530,8 @@ export function createImageGen({store,media,publish,lock,requirements=null,expor
       aspectRatio:formatted.aspectRatio,warnings:formatted.warnings,manualOverride:formatted.manualOverride,attachments,compilerVersion:built.compilerVersion,
       provenance:formatted.manualOverride?'Saved manual prompt override':'Deterministic external prompt compiled from the current approved reference plan',
       words:built.positive.split(/\s+/).filter(Boolean).length,omitted:[],renderingStyle:built.renderingStyle,
-      compiler:{version:built.compilerVersion,wordBudget:null,profile:'external'},appearanceStates:appearanceStates.map(({sequenceId,stateId,state})=>({sequenceId,stateId,state}))};
+      compiler:{version:built.compilerVersion,wordBudget:null,profile:'external'},appearanceStates:appearanceStates.map(({sequenceId,stateId,state,appearance,clothing})=>({sequenceId,stateId,state,
+        appearanceDetails:[appearance&&`Appearance: ${appearance}`,clothing&&`Clothing: ${clothing}`].filter(Boolean).join(' · ')}))};
   }
   function itemFor(r,{quality,count,project,s,spent}){
     const model=r.model??s.roleDefaults[r.kind];
