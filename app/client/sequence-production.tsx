@@ -1408,22 +1408,24 @@ export function SequenceProduction({project,scenes,assets,jobs,savedImagesKey,pl
             const preceding=row.visualContext&&use.frame>0?sheet.assets.find(f=>f.uses.some(u=>u.sequenceId===use.sequenceId&&u.shotId===use.shotId&&u.frame===use.frame-1)):undefined;
             const precedingCandidate=preceding?.candidates.find(c=>isApprovedVersion(preceding,c))??preceding?.candidates.find(currentCandidate);
             return <article key={row.fingerprint} id={'production-frame-'+row.fingerprint} tabIndex={-1} className={'frame-card is-'+state}>
+              <div className="frame-info">
+                <div className="frame-card-heading">
+                  <span className="frame-role-label">{isOpeningRow?'Opening Frame':isKeyframeRow?'Keyframe':'Frame'} · {frameTime(use,row).toFixed(2)}s</span>
+                  <strong>{name}</strong>
+                  <span className={'vi-pill '+(state==='approved'?'approved':state==='candidate'?'locked':'')}>{isKeyframeRow&&row.covered?'Covered by active video':artworkStatusText(row.lifecycle)}</span>
+                </div>
+                {row.visualContext?.state&&<p className="muted">{row.visualContext.stateIndex===0?'Opening':row.visualContext.stateIndex===row.visualContext.stateCount-1?'Final':'Intermediate'} · {row.visualContext.state}</p>}
+                {row.visualContext?.preserve&&<small>Preserve: {row.visualContext.preserve}</small>}
+              </div>
               <div className={'frame-thumb'+(row.alpha?' checker':'')}>
                 {shown?<button type="button" className="frame-open" aria-label={`View ${name} frame ${use.frame+1} full size`} onClick={()=>setViewing(row.fingerprint)}>
                   <img loading="lazy" src={media(shown.prepared?.asset_id??shown.id)} alt=""/><span className="frame-zoom"><Maximize2 size={14} aria-hidden="true"/></span>
                 </button>:<span className="frame-placeholder"><ImageIcon size={28} aria-hidden="true"/><small>No artwork yet</small></span>}
                 <span className="frame-n">Frame {use.frame+1}</span>
               </div>
-              <div className="frame-info">
-                <span className="frame-role-label">{isOpeningRow?'Opening Frame':isKeyframeRow?'Keyframe':'Frame'} · {frameTime(use,row).toFixed(2)}s</span>
-                <strong>{name}</strong>
-                {row.visualContext?.state&&<p className="muted">{row.visualContext.stateIndex===0?'Opening':row.visualContext.stateIndex===row.visualContext.stateCount-1?'Final':'Intermediate'} · {row.visualContext.state}</p>}
-                {row.visualContext?.preserve&&<small>Preserve: {row.visualContext.preserve}</small>}
-                <div className="frame-tags">
-                  <span className={'vi-pill '+(state==='approved'?'approved':state==='candidate'?'locked':'')}>{isKeyframeRow&&row.covered?'Covered by active video':artworkStatusText(row.lifecycle)}</span>
-                  {shown&&<small>Source: {pictureSource(shown.meta)}</small>}
-                  {shown&&<small>{modelLabel(shown.model)}</small>}{shown?.visualReviewBasis&&<small>{reviewLabel(shown)}</small>}
-                </div>
+              <div className="frame-tags">
+                {shown&&<small>Source: {pictureSource(shown.meta)}</small>}
+                {shown&&<small>{modelLabel(shown.model)}</small>}{shown?.visualReviewBasis&&<small>{reviewLabel(shown)}</small>}
               </div>
               {(isOpeningRow||isKeyframeRow)&&<FrameCardActions
                 primary={<button type="button" className={!shown?'primary':undefined} disabled={queueBusy||waitingKeys.has(row.fingerprint)||pendingImages.has(row.fingerprint)} onClick={()=>generate({...use,frame:use.frame},1,!!row.candidates.length)}><Wand2 size={15}/> {pendingImages.get(row.fingerprint)??(row.candidates.length?'Generate another '+(isOpeningRow?'opening frame':'keyframe'):'Generate '+(isOpeningRow?'opening frame':'keyframe'))}</button>}

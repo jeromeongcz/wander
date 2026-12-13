@@ -2431,7 +2431,7 @@ Shot planning no longer throws away a whole AI answer for a fixable slip. A repa
 
 ## Unified Artwork Card Actions (December 13, 2026)
 
-- Moved opening-frame and keyframe Generate, Upload Image, Upload Video and Copy Prompt actions into the frame cards’ primary display. Generate spans the card, the two upload actions share a row, and Copy Prompt spans the row below. Opening frames and keyframes show their role and scheduled timestamp.
+- Matched the keyframe card’s presentation to the Reference Artwork card: role and scheduled time, title, lifecycle status and planned state appear before the artwork; source details follow it. Generate spans the card, Upload Image and Upload Video share a row, and Copy Prompt spans the row below.
 - Removed the per-card Advanced frame tools disclosure and merged its versions, prompt inspection, correction, comparison, model, and related tools into the visible card content. The scene-level frame section opens on the main artwork view and is titled “Opening frames & keyframes.”
 - Reused the existing upload dialogs, prompt workspace, role-aware prompt profiles, coverage resolver and approval lifecycle. External image upload works from a missing frame; the browser fixture uploaded an image, prepared it and approved it without submitting a generation job. Opening video coverage choices and keyframe interval prompt choices remain role-specific.
 - Modified files: `app/client/sequence-production.tsx`, `app/client/studio.css`, `tests/browser-opening-frame.mjs`, `tests/browser-external-prompts.mjs`, `tests/browser-sequence-controls.mjs`.
