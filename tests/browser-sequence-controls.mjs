@@ -58,29 +58,35 @@ for(const viewport of [{width:1280,height:900},{width:390,height:844}]){
 
 test('prompt inspector requires fresh successful inspection after a targeted correction',async t=>{
   const mock=await mockComfy();t.after(()=>mock.close());
-  const f=await app(t,{mock}),setup=await sequenceControlFixture(f);
+  const f=await app(t,{mock}),setup=await sequenceControlFixture(f,{fullFrame:true});
   const browser=await chromium.launch({executablePath:process.env.WANDERER_BROWSER,args:['--no-sandbox','--disable-dev-shm-usage']});
   try{
     const page=await browser.newPage({viewport:{width:390,height:844}});
     await page.goto(f.url()+'/#project='+setup.id,{waitUntil:'domcontentloaded'});
     const panel=page.getByRole('region',{name:'Automatic sequence production'});
     await openMoreTools(panel);
-    await panel.getByText(/Advanced frame tools|Frame details and versions/).first().click();
+    const frameShelf=panel.locator('.seq-frames');
+    if(await frameShelf.count()&&!(await frameShelf.evaluate(el=>el.open)))await frameShelf.locator('summary').click();
     const gallery=panel.getByRole('group',{name:'Frame gallery status'});
     await gallery.getByText('1 approved',{exact:true}).waitFor();
     const card=panel.locator('.seq-frames .frame-card').first();
+    const frameActions=card.locator('.frame-card-actions');
+    await frameActions.getByRole('button',{name:/Generate (another )?(opening frame|keyframe)/}).waitFor();
+    await frameActions.getByRole('button',{name:'Upload Image'}).waitFor();
+    await frameActions.getByRole('button',{name:'Upload Video'}).waitFor();
+    await frameActions.locator('.frame-copy-menu>summary').waitFor();
+    assert.equal(await card.locator('.frame-drawer').count(),0,'the frame tools are visible inline, not hidden behind a drawer');
     await card.getByRole('button',{name:/View .* full size/}).click();
     const viewer=page.getByRole('dialog',{name:'Full size frame'});
     await viewer.getByRole('img',{name:/frame 1/}).waitFor();
     await viewer.getByRole('button',{name:'Close'}).click();
-    await card.getByText('Versions & tools',{exact:true}).click();
+    await card.locator('.frame-tools-heading').waitFor();
     await card.getByRole('group',{name:'Saved frame versions'}).getByText('Currently used in the shot.').waitFor();
     await card.getByRole('button',{name:/View saved image 1/}).click();
     await viewer.getByRole('img',{name:/saved image 1/}).waitFor();
     await viewer.getByRole('button',{name:'Close'}).click();
     assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth),390);
     if(process.env.WANDERER_FRAME_SCREENSHOT)await card.screenshot({path:process.env.WANDERER_FRAME_SCREENSHOT});
-    await card.getByText('Prompt, import & model',{exact:true}).click();
     const summary=card.getByText('Prompt inspector and targeted correction',{exact:true});
     await summary.click();
     const body=summary.locator('..');
