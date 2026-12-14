@@ -21,7 +21,7 @@ test('each picture has its own filename, and the ZIP is named for the shot',()=>
   const text=shotBatchPrompt(states,options);
   assert.match(text,/IMAGE 1 — Opening Frame \(0\.00s\)\nFilename: dc5abecb2cae-scene1-shot2-img-1\.png\nEli stands at the stair\./);
   assert.match(text,/IMAGE 2 — Keyframe \(0\.75s\)\nFilename: dc5abecb2cae-scene1-shot2-img-2\.png\n/);
-  assert.match(text,/package them into:\ndc5abecb2cae-scene1-shot2\.zip\n/);
+  assert.match(text,/into:\ndc5abecb2cae-scene1-shot2\.zip\n/);
 });
 
 test('with an approved opening frame attached it is not requested again, and numbers do not move',()=>{
@@ -36,4 +36,12 @@ test('what is not set is said, stray spaces are tidied, and an empty shot gives 
   assert.match(text,/Rendering style: Not set in the project/);
   assert.match(text,/Mara turns away\.\nVisible subjects: Nico\.\nKeep: Lantern stays unlit\.\n/);
   assert.equal(shotBatchPrompt([]),'');
+});
+
+test('the run is interactive: one image, then wait, with the reply commands and a ZIP on the last one',()=>{
+  const text=shotBatchPrompt(states,options);
+  assert.match(text,/^Entire Shot — Interactive Sequential Image Generation\n/);
+  assert.match(text,/Generate only the current requested image and wait for my approval before continuing\./);
+  for(const command of ['NEXT / MOVE ON / 👍','ACCEPT —','RETRY / 👎','CORRECT: [instructions]','STATUS —','EXPORT —'])assert.ok(text.includes(command),command);
+  assert.ok(text.endsWith('Begin now.\n'));
 });

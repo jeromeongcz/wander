@@ -108,7 +108,7 @@ export function ShotPromptDialog({title,seconds,aspectRatio,style,prompt,request
           </button>
           :<div className="shot-panel-head"><h3>Required References ({references.length})</h3>{readyPill}</div>}
         {showRefs&&<>
-        <p className="muted">Download and attach these images to your external AI provider.</p>
+        {ready.length===references.length&&<p className="muted">Download and attach these images to your external AI provider.</p>}
         {ready.length<references.length&&<p role="alert" className="warn-text">Not approved, so left out of the prompt: {references.filter(item=>!item.ready).map(item=>item.name).join(', ')}.</p>}
         {!references.length&&<p className="muted">This shot needs no reference images.</p>}
         <ul className="shot-references">
@@ -136,7 +136,7 @@ export function ShotPromptDialog({title,seconds,aspectRatio,style,prompt,request
         </div>
         {tab==='overview'&&phone&&<div className="shot-compact">
           <button type="button" className="shot-compact-card" onClick={()=>setTab('full')}>
-            <span><strong>Entire Shot — Sequential Image Generation</strong><small>Generate the opening frame first, followed by each keyframe in chronological order. Use the opening frame as the permanent visual foundation.</small></span><ChevronRight aria-hidden="true"/>
+            <span><strong>Entire Shot — Interactive Sequential Image Generation</strong><small>One image at a time. It waits for your reply before making the next one.</small></span><ChevronRight aria-hidden="true"/>
           </button>
           <button type="button" className="shot-compact-requests" aria-expanded={requestsOpen} onClick={()=>setRequestsOpen(!requestsOpen)}>
             <Images aria-hidden="true"/><span>Image Requests ({requests.length})</span>{requestsOpen?<ChevronUp aria-hidden="true"/>:<ChevronDown aria-hidden="true"/>}
@@ -144,10 +144,10 @@ export function ShotPromptDialog({title,seconds,aspectRatio,style,prompt,request
           {requestsOpen&&requestList}
         </div>}
         {(tab==='overview'&&!phone||tab==='full'&&phone)&&<div className="shot-overview">
-          <h4>Entire Shot — Sequential Image Generation</h4>
-          <div className="shot-overview-block"><FileText aria-hidden="true"/><div><strong>Execution Rules</strong>
-            {phone?<ul><li>Generate all requested images individually, starting with the opening frame, followed by each keyframe in chronological order.</li><li>Generate exactly one standalone image per request.</li><li>Do not combine images into a storyboard or grid.</li><li>Maintain the order and do not skip or merge requests.</li><li>If a required reference is missing, stop and ask for it.</li></ul>
-              :<p>Generate all requested images individually, starting with the opening frame, followed by each keyframe in chronological order. Use the opening frame as the permanent visual foundation.</p>}</div></div>
+          <h4>Entire Shot — Interactive Sequential Image Generation</h4>
+          <div className="shot-overview-block"><FileText aria-hidden="true"/><div><strong>Generation Rules</strong>
+            {phone?<ul><li>One image at a time, in chronological order.</li><li>It waits for your reply before the next one.</li><li>Reply NEXT or 👍 to accept and continue, RETRY to redo it, or CORRECT: with what to change.</li><li>If a required reference is missing, it stops and asks for it.</li></ul>
+              :<p>One image at a time, in chronological order, waiting for your reply. NEXT or 👍 accepts and continues, RETRY redoes it, CORRECT: changes it, and EXPORT makes the ZIP.</p>}</div></div>
           <div className="shot-overview-block"><Settings aria-hidden="true"/><div><strong>Global Output Requirements</strong>
             {phone?<ul><li>Aspect ratio: {aspectRatio}</li><li>Rendering style: {style}</li><li>Preserve character identities, environment, lighting and costumes.</li><li>Complete, full-frame composition.</li><li>No storyboards, panels, grids, borders, text or watermarks.</li></ul>
               :<p>Aspect ratio: {aspectRatio}. Style: {style}. Single, full-frame image per request. Preserve character identities, environment, lighting and costumes. No storyboards, panels, or text.</p>}</div></div>
@@ -161,7 +161,7 @@ export function ShotPromptDialog({title,seconds,aspectRatio,style,prompt,request
     </div>
     <div className="shot-how">
       <span><Info aria-hidden="true"/><strong>How it works</strong></span>
-      <ol><li>Attach all required reference images to ChatGPT or Gemini.</li><li>Generate the opening frame first.</li><li>Continue with each keyframe using the opening frame as the foundation.</li><li>Download the ZIP and add it with Upload Images to This Shot.</li></ol>
+      <ol><li>Attach references, paste the prompt.</li><li>Reply NEXT 👍, RETRY or CORRECT:.</li><li>Download the ZIP.</li><li>Upload Images to This Shot.</li></ol>
     </div>
     </div>
     <footer className="shot-prompt-foot">
