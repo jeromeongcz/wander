@@ -5,36 +5,48 @@ export type UploadedPicture={key:string;id:string};
 export type ApproveOptions={projectId:string;openingKey?:string;
   request:<T>(path:string,body?:unknown)=>Promise<T>;
   report:(key:string,text:string)=>void;
+  /** One step per reference approval, and two per frame: prepared, then approved. */
+  progress?:(done:number,total:number,label:string)=>void;
   wait?:()=>Promise<unknown>};
-type Job={id:string;state:string;detail?:string|null};
+type Job={id:string;state:string;detail?:string|null;done?:number|null};
 
 const reason=(error:unknown)=>(error as Error)?.message||'Not approved';
 
-export async function approveUploaded(pictures:readonly UploadedPicture[],{projectId,openingKey,request,report,wait=()=>new Promise(resolve=>setTimeout(resolve,500))}:ApproveOptions){
+export async function approveUploaded(pictures:readonly UploadedPicture[],{projectId,openingKey,request,report,progress=()=>{},wait=()=>new Promise(resolve=>setTimeout(resolve,500))}:ApproveOptions){
   let approved=0,failed=0;
   const done=(key:string)=>{approved++;report(key,'Approved');};
   const fail=(key:string,text:string)=>{failed++;report(key,'Saved, not approved: '+text);};
-  for(const {key,id} of pictures.filter(item=>item.key.startsWith('ref:'))){
+  const references=pictures.filter(item=>item.key.startsWith('ref:'));
+  const frames=pictures.filter(item=>!item.key.startsWith('ref:')).sort((a,b)=>Number(b.key===openingKey)-Number(a.key===openingKey));
+  const total=references.length+frames.length*2,count=references.length+frames.length;
+  const approving=(steps:number,n:number)=>progress(steps,total,`Approving ${n} of ${count}…`);
+  for(const [index,{key,id}] of references.entries()){
+    approving(index,index+1);
     report(key,'Approving…');
     try{await request('/asset-list/'+key.slice(4)+'/approve',{resultId:id});done(key);}
     catch(error){fail(key,reason(error));}
   }
-  const frames=pictures.filter(item=>!item.key.startsWith('ref:')).sort((a,b)=>Number(b.key===openingKey)-Number(a.key===openingKey));
-  if(!frames.length)return {approved,failed};
+  const finished=()=>{progress(total,total,`Approved ${approved} of ${count}`);return {approved,failed};};
+  if(!frames.length)return finished();
+  const preparing=(ready:number)=>progress(references.length+ready,total,`Preparing ${Math.min(ready+1,frames.length)} of ${frames.length}…`);
   const base='/projects/'+projectId+'/sequences';
   for(const {key} of frames)report(key,'Preparing…');
+  preparing(0);
   try{
     const {id}=await request<{id:string}>(base+'/prepare',{selections:frames.map(item=>({fingerprint:item.key,candidateId:item.id}))});
     // A picture that failed to prepare is refused by its own approval below.
     for(let tries=0;;tries++){
       const job=(await request<{jobs:Job[]}>('/state')).jobs.find(item=>item.id===id);
       if(job&&job.state!=='running'&&job.state!=='queued')break;
+      if(job)preparing(Math.min(job.done??0,frames.length));
       if(tries>=600)throw new Error('Preparation is taking too long. See Jobs, then approve on the frame’s card.');
       await wait();
     }
-  }catch(error){for(const {key} of frames)fail(key,reason(error));return {approved,failed};}
+  }catch(error){for(const {key} of frames)fail(key,reason(error));return finished();}
+  for(const {key} of frames)report(key,'Waiting');
   let openingMissed=false;
-  for(const {key,id} of frames){
+  for(const [index,{key,id}] of frames.entries()){
+    approving(references.length+frames.length+index,references.length+index+1);
     if(openingMissed){fail(key,'the opening frame was not approved.');continue;}
     report(key,'Approving…');
     try{
@@ -43,5 +55,5 @@ export async function approveUploaded(pictures:readonly UploadedPicture[],{proje
       done(key);
     }catch(error){fail(key,reason(error));openingMissed=key===openingKey;}
   }
-  return {approved,failed};
+  return finished();
 }

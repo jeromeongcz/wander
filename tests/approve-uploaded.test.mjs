@@ -33,3 +33,32 @@ test('a failed reference does not stop the frames',async()=>{
   assert.deepEqual(await approveUploaded(pictures,s.options),{approved:2,failed:1});
   assert.match(s.notes['ref:hero'],/Different style/);
 });
+
+test('progress counts preparing and then approving, one step per picture each',async()=>{
+  const steps=[];
+  const s=server();
+  let asked=0;
+  const jobs=[{id:'job',state:'running',done:0},{id:'job',state:'running',done:1},{id:'job',state:'completed',done:2}];
+  const inner=s.options.request;
+  const request=async(path,body)=>path==='/state'?{jobs:[jobs[Math.min(asked++,2)]]}:inner(path,body);
+  await approveUploaded(pictures,{...s.options,request,progress:(done,total,label)=>steps.push(done+'/'+total+' '+label)});
+  // One reference to approve, two frames to prepare and then approve: five steps.
+  assert.deepEqual(steps,[
+    '0/5 Approving 1 of 3…',
+    '1/5 Preparing 1 of 2…',
+    '1/5 Preparing 1 of 2…',
+    '2/5 Preparing 2 of 2…',
+    '3/5 Approving 2 of 3…',
+    '4/5 Approving 3 of 3…',
+    '5/5 Approved 3 of 3',
+  ]);
+});
+
+test('once prepared, a frame still in line says it is waiting',async()=>{
+  const s=server(),seen=[];
+  const inner=s.options.request;
+  const request=async(path,body)=>{if(path.endsWith('/approve-frames'))seen.push({...s.notes});return inner(path,body);};
+  await approveUploaded(pictures,{...s.options,request});
+  assert.equal(seen[0].open,'Approving…');
+  assert.equal(seen[0].k2,'Waiting');
+});

@@ -188,3 +188,64 @@ for(const refused of [false,true])test(refused?'the shot popup stays open when c
   assert.ok((await page.evaluate(()=>navigator.clipboard.readText())).length>500);
   await flash.waitFor({state:'detached',timeout:6000});
 });
+
+for(const width of [1280,390])test('the upload progress bar stays in view beside the buttons at '+width+'px',async t=>{
+  const f=await app(t);
+  const setup=await sequenceControlFixture(f,{prepare:false,fullFrame:true,animated:true,shotLengths:[7,3],duration:10});
+  const browser=await chromium.launch({executablePath:process.env.WANDERER_BROWSER,args:['--no-sandbox']});
+  t.after(()=>browser.close());
+  const height=560,page=await browser.newPage({viewport:{width,height}});
+  // Each upload waits to be let through, so the bar can be read part way.
+  const held=[];
+  await page.route('**/sequences/import/**',route=>{held.push(route);});
+  const release=async()=>{for(let n=0;!held.length&&n<200;n++)await page.waitForTimeout(25);await held.shift().continue();};
+  await page.goto(f.url()+'/#project='+setup.id);
+  await page.getByRole('button',{name:'Artwork & Keyframes'}).first().click();
+  await page.locator('#shot-upload-images').click();
+  const dialog=page.getByRole('dialog',{name:'Upload Images to This Shot'});
+  await dialog.locator('input[type=file]').setInputFiles([1,2,3].map(n=>({name:`IMAGE-${n}.png`,mimeType:'image/png',buffer:png(576,1024,{salt:n})})));
+  await dialog.getByRole('button',{name:'Upload 3 images'}).click();
+  const bar=dialog.locator('.dialog-actions').getByRole('progressbar');
+  await bar.waitFor({timeout:5000});
+  assert.equal(await bar.getAttribute('aria-label'),'Uploading 1 of 3…');
+  await release();
+  await dialog.locator('.dialog-actions').getByRole('progressbar',{name:'Uploading 2 of 3…'}).waitFor();
+  assert.equal(await bar.getAttribute('aria-valuenow'),'33');
+  // Every picture says where it has got to, and the three states look different.
+  const states=()=>dialog.locator('.batch-list li .batch-state').evaluateAll(all=>all.map(el=>[el.dataset.state,el.textContent]));
+  assert.deepEqual(await states(),[['done','Saved as a candidate'],['working','Uploading…'],['waiting','Waiting']]);
+  for(const top of [0,100000]){
+    await dialog.evaluate((el,y)=>{el.scrollTop=y;},top);
+    const box=await bar.boundingBox();
+    assert.ok(box.y>=0&&box.y+box.height<=height,'in view at scroll '+top+': '+JSON.stringify(box));
+    assert.ok(box.height>=10,'thick enough to see: '+box.height);
+  }
+  await release();await release();
+  await dialog.waitFor({state:'detached',timeout:20000});
+});
+
+test('approving after the upload has its own measured progress bar',async t=>{
+  const f=await app(t);
+  const setup=await sequenceControlFixture(f,{prepare:false,fullFrame:true,animated:true,shotLengths:[7,3],duration:10});
+  const browser=await chromium.launch({executablePath:process.env.WANDERER_BROWSER,args:['--no-sandbox']});
+  t.after(()=>browser.close());
+  const page=await browser.newPage({viewport:{width:390,height:844}});
+  const held=[];
+  await page.route('**/sequences/approve-frames',route=>{held.push(route);});
+  const release=async()=>{for(let n=0;!held.length&&n<600;n++)await page.waitForTimeout(25);await held.shift().continue();};
+  await page.goto(f.url()+'/#project='+setup.id);
+  await page.getByRole('button',{name:'Artwork & Keyframes'}).first().click();
+  await page.locator('#shot-upload-images').click();
+  const dialog=page.getByRole('dialog',{name:'Upload Images to This Shot'});
+  await dialog.locator('input[type=file]').setInputFiles([1,2,3].map(n=>({name:`IMAGE-${n}.png`,mimeType:'image/png',buffer:png(576,1024,{salt:n})})));
+  await dialog.getByRole('button',{name:'Upload & Approve All'}).click();
+  const actions=dialog.locator('.dialog-actions');
+  await actions.getByRole('progressbar',{name:'Approving 1 of 3…'}).waitFor({timeout:30000});
+  // Preparing was the first half of the work.
+  assert.equal(await actions.getByRole('progressbar').getAttribute('aria-valuenow'),'50');
+  await release();
+  await actions.getByRole('progressbar',{name:'Approving 2 of 3…'}).waitFor();
+  assert.equal(await actions.getByRole('progressbar').getAttribute('aria-valuenow'),'67');
+  await release();await release();
+  await dialog.waitFor({state:'detached',timeout:20000});
+});
