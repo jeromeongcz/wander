@@ -2,13 +2,17 @@ import {projectSuffix,shotFileStem,type ShotFileId} from './shot-file-names.ts';
 import {referenceBlock,type ReferenceRequest} from './reference-request.ts';
 
 /** One picture of a shot, in the order the shot plays. */
-export type ShotBatchState={opening:boolean;at:number;description:string;framing?:string;focus?:string;subjects?:string[];preserve?:string};
+export type ShotBatchState={opening:boolean;at:number;description:string;framing?:string;focus?:string;subjects?:string[];preserve?:string;
+  /** In a run over a whole scene: the shot, the picture's number and filename in it, and whether an opening picture is approved. */
+  shot?:{number:number;title:string};number?:number;file?:string;reused?:boolean};
 export type ShotPromptMode='interactive'|'batch';
 export type ShotBatchOptions={
   aspectRatio?:string;renderingStyle?:string;artisticDirection?:string;references?:{file:string;name:string;kind:string}[];
   projectName?:string;sceneTitle?:string;shotTitle?:string;seconds?:number;files?:ShotFileId;
   /** Interactive unless said otherwise. */
   mode?:ShotPromptMode;
+  /** 'scene' when the pictures of several shots are asked for in one run. */
+  scope?:'shot'|'scene';
   /** True only when the shot's opening picture is approved: it is then attached and not requested. */
   openingApproved?:boolean;
   /** Positions (0-based) of the pictures wanted; all of them when left out. */
@@ -175,16 +179,19 @@ const BATCH_BEGIN=[
   'Begin with the first requested visual state.',
 ];
 
+const SCENE_INTRO='Generate the requested opening frames and keyframes as separate images, shot by shot, for one continuous scene. Images within a shot represent consecutive moments.';
+export const shotPromptTitle=(interactive:boolean,scene:boolean)=>`Entire ${scene?'Scene':'Shot'} — ${interactive?'Interactive Sequential':'Sequential'} Image Generation`;
+
 /** Which pictures are asked for. An approved opening frame is never asked for; an unapproved one always is, because the keyframes are built on it. */
 export function requestedImages(states:readonly ShotBatchState[],openingApproved:boolean,selected?:readonly number[]):number[]{
-  return states.flatMap((state,index)=>(state.opening?!openingApproved:!selected||selected.includes(index))?[index]:[]);
+  return states.flatMap((state,index)=>(state.opening?!(state.reused??openingApproved):!selected||selected.includes(index))?[index]:[]);
 }
 
 /** One picture's block: its number and time, its filename, then the saved visual state. Empty parts are left out. */
 export function shotImageBlock(state:ShotBatchState,index:number,file?:string):string[]{
-  const lines=[`IMAGE ${index+1} — ${state.opening?'Opening Frame':'Keyframe'} (${state.at.toFixed(2)}s)`];
+  const lines=[`${state.shot?`SHOT ${state.shot.number} · `:''}IMAGE ${state.number??index+1} — ${state.opening?'Opening Frame':'Keyframe'} (${state.at.toFixed(2)}s)`];
   const add=(label:string,value:string)=>{if(value)lines.push(`${label}: ${value}`);};
-  add('Filename',file??'');
+  add('Filename',state.file??file??'');
   add('Visual state',clean(state.description));
   const framing=clean(state.framing);add('Camera framing',framing&&sentence(framing));
   const focus=clean(state.focus);add('Visual focus',focus&&sentence(focus));
@@ -204,28 +211,38 @@ export function shotBatchPrompt(states:readonly ShotBatchState[],options:ShotBat
   if(!wanted.length&&!missing.length)return '';
   // The extra reference rules are added only when something has to be made or asked for first.
   const queued=missing.length+unavailable.length+unknown.length>0;
-  const stem=options.files?shotFileStem(options.files):'shot';
+  const scene=options.scope==='scene';
+  const shots=scene?[...new Map(states.flatMap(state=>state.shot?[[state.shot.number,state] as const]:[])).values()]:[];
+  const openings=states.filter(state=>state.opening&&state.shot);
+  const stem=options.files?scene?`${projectSuffix(options.files.projectId)}-scene${options.files.scene}`:shotFileStem(options.files):'shot';
   const zip=`${stem}.zip`;
   const set=(value?:string)=>clean(value)||'Not set in the project';
-  const references=(options.references??[]).filter(item=>approved||item.kind!=='opening');
+  const references=(options.references??[]).filter(item=>scene||approved||item.kind!=='opening');
   const opening=references.find(item=>item.kind==='opening');
   const status=approved
     ?`Approved. Reuse ${opening?.file??'the approved opening frame'} as the permanent master composition anchor. Do not generate it. If it is not attached, ask me for it; do not regenerate it.`
     :`Not approved yet. Generate IMAGE 1 first${interactive?' and wait for my acceptance':''}.`;
   const settings=[
     `Project: ${set(options.projectName)}`,`Project suffix: ${options.files?projectSuffix(options.files.projectId):'Not set in the project'}`,
-    `Scene: ${options.files?.scene??'?'} — ${set(options.sceneTitle)}`,`Shot: ${options.files?.shot??'?'} — ${set(options.shotTitle)}`,
-    `Shot duration: ${options.seconds===undefined?'Not set in the project':options.seconds.toFixed(2)+'s'}`,
+    `Scene: ${options.files?.scene??'?'} — ${set(options.sceneTitle)}`,...(scene?[`Shots: ${shots.length}`]:[`Shot: ${options.files?.shot??'?'} — ${set(options.shotTitle)}`]),
+    `${scene?'Scene':'Shot'} duration: ${options.seconds===undefined?'Not set in the project':options.seconds.toFixed(2)+'s'}`,
     `Aspect ratio: ${clean(options.aspectRatio)||'16:9'}`,`Rendering style: ${set(options.renderingStyle)}`,
-    `Opening frame status: ${status}`,
+    ...(scene?openings.map(state=>`Shot ${state.shot!.number} opening frame: ${state.reused?'Approved, attached. Do not generate it.':`Not approved yet. Generate it first${interactive?' and wait for my acceptance':''}.`}`)
+      :[`Opening frame status: ${status}`]),
     ...(interactive?[`Reference generation status: ${queued?`${missing.length} to generate before the shot`+(unavailable.length?`, ${unavailable.length} approved but not attached`:'')+(unknown.length?`, ${unknown.length} missing information`:''):'All required references are approved'}`,
       `Total requested reference images: ${missing.length}`,`Total requested shot images: ${wanted.length}`,`Total generation operations: ${missing.length+wanted.length}`]
       :[`Requested images: ${wanted.length}`]),
   ];
   const attachments=references.length?references.map(item=>item.kind==='opening'
-    ?`- ${item.file} — approved opening frame (image 1): the permanent master composition anchor, not to be generated again`
+    ?scene?`- ${item.file} — approved opening frame of ${clean(item.name)}: that shot's master composition anchor, not to be generated again`
+      :`- ${item.file} — approved opening frame (image 1): the permanent master composition anchor, not to be generated again`
     :`- ${item.file} — ${clean(item.name)} (${item.kind} reference)`):['No approved reference images are saved for this shot.'];
-  const requests=wanted.flatMap((index,at)=>[...(at?['']:[]),...shotImageBlock(states[index]!,index,`${stem}-img-${index+1}.png`)]);
+  const requests=wanted.flatMap((index,at)=>{
+    const state=states[index]!,first=state.shot&&state.shot.number!==states[wanted[at-1]??-1]?.shot?.number;
+    return [...(at?['']:[]),...(first?[`SHOT ${state.shot!.number} — ${clean(state.shot!.title)}`]:[]),...shotImageBlock(state,index,`${stem}-img-${index+1}.png`)];
+  });
+  const sceneRules=scene?list([`This run covers ${shots.length} shots. Each shot has its own opening frame, which is the master composition for that shot only.`,
+    'Generate a shot\'s keyframes only after that shot\'s opening frame is approved or accepted.','Do not carry one shot\'s composition or poses into the next shot.']):[];
   const follow=['','Follow each request\'s assigned filename, timestamp, visual state, camera framing, visible subjects, and preservation instructions.'];
   const referenceZip=`${stem}-references.zip`;
   const queueRules=list([
@@ -236,7 +253,7 @@ export function shotBatchPrompt(states:readonly ShotBatchState[],options:ShotBat
     'Do not generate the opening frame or any keyframe until every required reference is attached or has been accepted in this chat.',
   ]);
   const sections:[string,readonly string[]][]=interactive?[
-    ['Generation Rules',queued?[...RULES,...queueRules]:RULES],['Reference Roles',ROLES],['Visual Continuity',CONTINUITY],['Project Settings',settings],
+    ['Generation Rules',[...RULES,...sceneRules,...(queued?queueRules:[])]],['Reference Roles',ROLES],['Visual Continuity',CONTINUITY],['Project Settings',settings],
     ['Artistic Direction',[set(options.artisticDirection),'Apply only artistic instructions relevant to the current shot.']],
     ['Required Approved References',[...(references.length||!queued?attachments:['None are attached.']),
       ...unavailable.map(item=>`- ${clean(item.name)} (${item.kind} reference) — approved, but not attached. Ask me for it; do not regenerate it.`),
@@ -266,7 +283,7 @@ export function shotBatchPrompt(states:readonly ShotBatchState[],options:ShotBat
       'If the opening frame is missing, begin with IMAGE 1.','Otherwise, begin with the first requested keyframe.',
       'Display the result and wait for my command.','Begin now.']],
   ]:[
-    ['Generation Rules',BATCH_RULES],['Reference Roles',BATCH_ROLES],['Visual Continuity',BATCH_CONTINUITY],['Project Settings',settings],
+    ['Generation Rules',[...BATCH_RULES,...sceneRules]],['Reference Roles',BATCH_ROLES],['Visual Continuity',BATCH_CONTINUITY],['Project Settings',settings],
     ['Artistic Direction',[set(options.artisticDirection),'Apply only artistic instructions relevant to the current shot.','Maintain consistent visual style, color palette, lighting, shading, textures, and rendering quality.']],
     ['Required Approved References',[...attachments,'','Use the attached references for their assigned purposes.',
       'Do not reproduce reference-sheet compositions, poses, or neutral backgrounds unless explicitly requested.',
@@ -286,6 +303,6 @@ export function shotBatchPrompt(states:readonly ShotBatchState[],options:ShotBat
       'If packaging is unavailable, provide the accepted images individually using their assigned filenames.']],
     ['Begin Execution',BATCH_BEGIN],
   ];
-  return [interactive?SHOT_PROMPT_HEADINGS[0]:SHOT_PROMPT_HEADINGS[1],interactive?INTRO:BATCH_INTRO,'',
+  return [shotPromptTitle(interactive,scene),scene?SCENE_INTRO:interactive?INTRO:BATCH_INTRO,'',
     ...sections.flatMap(([title,lines])=>[title,...lines,''])].join('\n').trimEnd()+'\n';
 }

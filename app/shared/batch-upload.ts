@@ -5,7 +5,9 @@ import {parseFrameFileName,suffixMatches,type ShotFileId} from './shot-file-name
 /** A shot frame or a reference that a picture can be uploaded to. `keep` marks an approved frame: only a file that names it goes there.
  *  `approved` says it already has an approved picture.
  *  `reference` marks a reference rather than a frame: only a file naming it goes to it, and it has no image number. */
-export type BatchFrame={key:string;label:string;keep?:boolean;approved?:boolean;reference?:{id:string;type:ReferenceType;name:string}};
+export type BatchFrame={key:string;label:string;keep?:boolean;approved?:boolean;reference?:{id:string;type:ReferenceType;name:string};
+  /** Set on a scene upload, where an image number alone does not say which shot it belongs to. */
+  at?:{scene:number;shot:number;number:number}};
 /** Why a file naming a reference could not be placed. */
 export type NameIssue='ambiguous'|'other-project'|'unknown';
 /** One chosen file, before it is matched. */
@@ -46,7 +48,10 @@ export function assignFiles(files:readonly BatchFile[],frames:readonly BatchFram
     const named=matchReference(file.name,frames,projectId);
     if(typeof named==='string')return {file,frameKey:null,source:null,issue:named,claimed:true};
     const number=named?null:frameNumberFromName(file.name);
-    const frame=named??(number===null?undefined:shots[number-1]);
+    const made=parseFrameFileName(file.name)?.shot;
+    const frame=named??(number===null?undefined:shots.some(item=>item.at)
+      ?made&&(!projectId||suffixMatches(projectId,made.suffix))?shots.find(item=>item.at?.scene===made.scene&&item.at.shot===made.shot&&item.at.number===number):undefined
+      :shots[number-1]);
     if(frame&&!taken.has(frame.key)){taken.add(frame.key);return {file,frameKey:frame.key,source:'name' as const,claimed:true};}
     return {file,frameKey:null,source:null,claimed:number!==null||!!named};
   });
@@ -69,7 +74,7 @@ export function archiveProblem(name:string,shot?:ShotFileId,projectId=shot?.proj
 }
 
 /** Problems that block the upload. Each file that cannot be used is named. */
-export function batchProblems(assignments:readonly BatchAssignment[],frames:readonly BatchFrame[],shot?:ShotFileId):BatchProblem[]{
+export function batchProblems(assignments:readonly BatchAssignment[],frames:readonly BatchFrame[],shot?:ShotFileId,scene?:{projectId:string;scene:number}):BatchProblem[]{
   const problems:BatchProblem[]=[];
   const seen=new Map<string,string>();
   const labels=new Map(frames.map(frame=>[frame.key,frame.label]));
@@ -82,6 +87,12 @@ export function batchProblems(assignments:readonly BatchAssignment[],frames:read
     const named=parseFrameFileName(file.name)?.shot;
     if(shot&&named&&(!suffixMatches(shot.projectId,named.suffix)||named.scene!==shot.scene||named.shot!==shot.shot))
       problems.push({fileName:file.name,message:`This picture is named for scene ${named.scene} shot ${named.shot} of project ${named.suffix}, not this shot.`});
+    if(scene&&named&&(!suffixMatches(scene.projectId,named.suffix)||named.scene!==scene.scene))
+      problems.push({fileName:file.name,message:`This picture is named for scene ${named.scene} of project ${named.suffix}, not this scene.`});
+    if(!frameKey&&scene&&!issue&&frameNumberFromName(file.name)!==null){
+      problems.push({fileName:file.name,message:named?'No frame here has this name, or another file already has it. Choose a frame or leave it out.':'This name does not say which shot it is for. Choose a frame.'});
+      continue;
+    }
     if(!frameKey&&(issue||referencesOnly)){
       problems.push({fileName:file.name,message:issue==='ambiguous'?'Several references fit this name. Choose one.'
         :issue==='other-project'?'This picture is named for another project.'

@@ -369,3 +369,41 @@ test('a scene shows its pictures at once and is not rebuilt when opened again',a
   assert.equal(asked,before,'no new request for a scene already built');
   assert.equal(await adding.count(),0);
 });
+
+for(const width of [1280,390])test('a scene copies one prompt for all its shots and uploads and approves their artwork at '+width+'px',async t=>{
+  const f=await app(t);
+  const setup=await sequenceControlFixture(f,{prepare:false,fullFrame:true,animated:true,shotLengths:[7,3],duration:10});
+  const browser=await chromium.launch({executablePath:process.env.WANDERER_BROWSER,args:['--no-sandbox']});
+  t.after(()=>browser.close());
+  const context=await browser.newContext({viewport:{width,height:900},permissions:['clipboard-read','clipboard-write']});
+  const page=await context.newPage();
+  const errors=[];page.on('pageerror',error=>errors.push(error.message));
+  await page.goto(f.url()+'/#project='+setup.id);
+  await page.getByRole('button',{name:'Artwork & Keyframes'}).first().click();
+  await page.locator(`[data-scene-id="${setup.sceneId}"]`).first().click();
+  const actions=page.getByRole('group',{name:'Artwork actions',exact:true});
+  await actions.getByRole('button',{name:'Copy entire scene prompt'}).click();
+  const prompt=page.getByRole('dialog',{name:'Copy Entire Scene'});
+  await prompt.getByRole('button',{name:'Copy Entire Prompt'}).click();
+  await prompt.waitFor({state:'detached'});
+  const text=await page.evaluate(()=>navigator.clipboard.readText());
+  assert.ok(text.startsWith('Entire Scene — Interactive Sequential Image Generation'),text.slice(0,80));
+  const names=[...new Set(text.match(/[a-z0-9]{5}-scene1-shot\d-img-\d\.png/g))];
+  assert.equal(names.length,4,names.join());
+  await actions.getByRole('button',{name:'Upload Scene Artwork'}).click();
+  const dialog=page.getByRole('dialog',{name:'Upload Scene Artwork'});
+  await dialog.locator('input[type=file]').setInputFiles(names.reverse().map((name,n)=>({name,mimeType:'image/png',buffer:png(576,1024,{salt:n+1})})));
+  assert.equal(await dialog.getByText('Ready · from name').count(),4);
+  await dialog.getByRole('button',{name:'Upload & Approve All'}).click();
+  await dialog.waitFor({state:'detached',timeout:60000}).catch(async error=>{throw new Error(error.message+'\n'+await dialog.innerText());});
+  await page.getByRole('status').filter({hasText:'4 images uploaded and approved.'}).first().waitFor({timeout:20000});
+  // Laid out as the shot view: player first, then keyframes with the actions under them.
+  const player=page.getByRole('region',{name:'Scene preview',exact:true});
+  const list=page.getByRole('list',{name:'Scene keyframes'});
+  await list.waitFor();
+  const [a,b,c]=[await player.boundingBox(),await list.boundingBox(),await actions.boundingBox()];
+  assert.ok(c.y>=b.y+b.height-1,'actions under the keyframes: '+JSON.stringify([b,c]));
+  assert.ok(width>760?c.x>=a.x+a.width-1&&b.width>a.width:b.y>=a.y+a.height-1,'same columns as a shot: '+JSON.stringify([a,b,c]));
+  assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth-document.documentElement.clientWidth),0);
+  assert.deepEqual(errors,[]);
+});

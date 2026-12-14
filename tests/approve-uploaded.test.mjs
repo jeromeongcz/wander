@@ -62,3 +62,11 @@ test('once prepared, a frame still in line says it is waiting',async()=>{
   assert.equal(seen[0].open,'Approving…');
   assert.equal(seen[0].k2,'Waiting');
 });
+
+test('with several shots, only the keyframes of a refused opening frame wait',async()=>{
+  const s=server({refuse:{a1:'Needs correction'}});
+  const many=[{key:'a2',id:'1'},{key:'b2',id:'2'},{key:'a1',id:'3'},{key:'b1',id:'4'}];
+  assert.deepEqual(await approveUploaded(many,{...s.options,openingKey:undefined,openings:{a1:'a1',a2:'a1',b1:'b1',b2:'b1'}}),{approved:2,failed:2});
+  assert.match(s.notes.a2,/opening frame was not approved/);
+  assert.equal(s.notes.b2,'Approved');
+});

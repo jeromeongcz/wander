@@ -46,3 +46,24 @@ test('the run is interactive: one image, then wait, with the reply commands and 
   for(const command of ['NEXT / MOVE ON / 👍','ACCEPT —','RETRY / 👎','CORRECT: [instructions]','STATUS —','EXPORT —'])assert.ok(text.includes(command),command);
   assert.ok(text.endsWith('Begin now.\n'));
 });
+
+const sceneStates=[
+  {shot:{number:1,title:'Greeting'},number:1,file:'b2cae-scene1-shot1-img-1.png',opening:true,reused:true,at:0,description:'Eli waits.'},
+  {shot:{number:1,title:'Greeting'},number:2,file:'b2cae-scene1-shot1-img-2.png',opening:false,at:0.75,description:'Eli bows.'},
+  {shot:{number:2,title:'Doorway'},number:1,file:'b2cae-scene1-shot2-img-1.png',opening:true,reused:false,at:0,description:'Mara opens the door.'},
+  {shot:{number:2,title:'Doorway'},number:2,file:'b2cae-scene1-shot2-img-2.png',opening:false,at:1,description:'Mara smiles.'},
+];
+
+test('a scene run asks shot by shot, with each shot’s own numbers and filenames',()=>{
+  const text=shotBatchPrompt(sceneStates,{...options,scope:'scene',references:[{file:'shot1-Opening-Frame.png',name:'Shot 1',kind:'opening'}]});
+  assert.ok(text.startsWith('Entire Scene — Interactive Sequential Image Generation\n'),text.slice(0,80));
+  assert.match(text,/SHOT 1 — Greeting\nSHOT 1 · IMAGE 2 — Keyframe \(0\.75s\)\nFilename: b2cae-scene1-shot1-img-2\.png/);
+  assert.match(text,/SHOT 2 — Doorway\nSHOT 2 · IMAGE 1 — Opening Frame \(0\.00s\)\nFilename: b2cae-scene1-shot2-img-1\.png/);
+  assert.doesNotMatch(text,/SHOT 1 · IMAGE 1 —/,'an approved opening frame is attached, not requested');
+  assert.match(text,/- shot1-Opening-Frame\.png — approved opening frame of Shot 1/);
+  assert.match(text,/This run covers 2 shots/);
+  assert.match(text,/Shot 1 opening frame: Approved, attached\. Do not generate it\.\nShot 2 opening frame: Not approved yet\. Generate it first and wait for my acceptance\./);
+  assert.match(text,/Total requested shot images: 3\n/);
+  assert.match(text,/into:\nb2cae-scene1\.zip\n/);
+  assert.doesNotMatch(text,/\nShot duration:/);
+});

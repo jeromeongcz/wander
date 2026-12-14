@@ -3,6 +3,8 @@
  *  except that keyframes wait when the opening frame sent with them was not approved. */
 export type UploadedPicture={key:string;id:string};
 export type ApproveOptions={projectId:string;openingKey?:string;
+  /** For pictures of several shots: each frame's own opening frame. */
+  openings?:Readonly<Record<string,string>>;
   request:<T>(path:string,body?:unknown)=>Promise<T>;
   report:(key:string,text:string)=>void;
   /** One step per reference approval, and two per frame: prepared, then approved. */
@@ -12,12 +14,14 @@ type Job={id:string;state:string;detail?:string|null;done?:number|null};
 
 const reason=(error:unknown)=>(error as Error)?.message||'Not approved';
 
-export async function approveUploaded(pictures:readonly UploadedPicture[],{projectId,openingKey,request,report,progress=()=>{},wait=()=>new Promise(resolve=>setTimeout(resolve,500))}:ApproveOptions){
+export async function approveUploaded(pictures:readonly UploadedPicture[],{projectId,openingKey,openings,request,report,progress=()=>{},wait=()=>new Promise(resolve=>setTimeout(resolve,500))}:ApproveOptions){
   let approved=0,failed=0;
   const done=(key:string)=>{approved++;report(key,'Approved');};
   const fail=(key:string,text:string)=>{failed++;report(key,'Saved, not approved: '+text);};
   const references=pictures.filter(item=>item.key.startsWith('ref:'));
-  const frames=pictures.filter(item=>!item.key.startsWith('ref:')).sort((a,b)=>Number(b.key===openingKey)-Number(a.key===openingKey));
+  const openingOf=(key:string)=>openings?.[key]??openingKey;
+  const isOpening=(key:string)=>openingOf(key)===key;
+  const frames=pictures.filter(item=>!item.key.startsWith('ref:')).sort((a,b)=>Number(isOpening(b.key))-Number(isOpening(a.key)));
   const total=references.length+frames.length*2,count=references.length+frames.length;
   const approving=(steps:number,n:number)=>progress(steps,total,`Approving ${n} of ${count}…`);
   for(const [index,{key,id}] of references.entries()){
@@ -44,16 +48,16 @@ export async function approveUploaded(pictures:readonly UploadedPicture[],{proje
     }
   }catch(error){for(const {key} of frames)fail(key,reason(error));return finished();}
   for(const {key} of frames)report(key,'Waiting');
-  let openingMissed=false;
+  const missed=new Set<string>();
   for(const [index,{key,id}] of frames.entries()){
     approving(references.length+frames.length+index,references.length+index+1);
-    if(openingMissed){fail(key,'the opening frame was not approved.');continue;}
+    if(missed.has(openingOf(key)??'')){fail(key,'the opening frame was not approved.');continue;}
     report(key,'Approving…');
     try{
       const result=await request<{approved:number}>(base+'/approve-frames',{fingerprint:key,candidateId:id});
       if(!result.approved)throw new Error('Not approved. Review it on the frame’s card.');
       done(key);
-    }catch(error){fail(key,reason(error));openingMissed=key===openingKey;}
+    }catch(error){fail(key,reason(error));if(isOpening(key))missed.add(key);}
   }
   return finished();
 }
