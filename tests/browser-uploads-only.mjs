@@ -268,6 +268,13 @@ for(const width of [1280,390])test('shot preview has its keyframe dots on the pr
   await list.locator('img').nth(2).waitFor();
   assert.equal(await player.getByRole('group',{name:'Preview mode'}).count(),0,'no Play, Compare and Difference tabs');
   for(const row of await list.getByRole('listitem').all())assert.ok((await row.boundingBox()).height<=60,'compact row: '+(await row.boundingBox()).height);
+  // Fonts differ between machines: rows stay compact with a wide one on a narrow phone too.
+  if(width<500){
+    await page.setViewportSize({width:360,height:900});
+    const wide=await page.addStyleTag({content:'.shot-keyframes *{font-family:Verdana,"DejaVu Sans",sans-serif!important}'});
+    for(const row of await list.getByRole('listitem').all())assert.ok((await row.boundingBox()).height<=60,'compact with a wide font: '+(await row.boundingBox()).height);
+    await wide.evaluate(el=>el.remove());await page.setViewportSize({width,height:900});
+  }
   const slider=player.getByRole('slider',{name:'Preview timeline'});
   const track=await slider.boundingBox(),seconds=Number(await slider.getAttribute('max'));
   const dots=player.getByRole('group',{name:'Keyframe positions'}).getByRole('button');

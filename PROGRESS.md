@@ -11,7 +11,7 @@
 
 ## Compact keyframe list and simpler shot player (2026-12-15)
 
-- Keyframe rows are shorter. The Play, Compare and Difference tabs are gone from the shot player, and its keyframe dots sit on the progress bar in amber.
+- Keyframe rows are shorter, and stay short with wide fonts on narrow phones. The Play, Compare and Difference tabs are gone from the shot player, and its keyframe dots sit on the progress bar in amber.
 
 ## Upload progress bar (2026-12-15)
 

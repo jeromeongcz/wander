@@ -2184,7 +2184,11 @@ button .ai-spark{flex:none;margin-right:6px;vertical-align:-2px}
 .shot-state-link{display:grid;grid-template-columns:36px minmax(0,1fr) auto;gap:8px;min-height:44px;padding:3px 8px;line-height:1.25;width:100%;align-items:center;text-align:left;white-space:normal}
 .shot-state-link img{width:36px;height:36px;object-fit:contain;background:#15171b;border-radius:4px}
 .shot-state-link small{display:block;font-size:11px}
-.shot-state-name{display:flex;flex-wrap:wrap;align-items:baseline;column-gap:6px}
+.shot-state-name{display:flex;align-items:baseline;column-gap:6px;min-width:0}
+.shot-state-name strong{min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.shot-state-name small{flex:none}
+/* On a phone a long status takes two short lines, leaving the title its room. */
+@media(max-width:520px){.shot-state-link .vi-pill{max-width:92px;text-align:center;justify-content:center;line-height:1.2}}
 .shot-state-link .vi-pill{white-space:normal}
 .shot-state-link>span{min-width:0}
 .shot-state-link .style-line{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
