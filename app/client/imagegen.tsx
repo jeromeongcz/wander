@@ -1,4 +1,5 @@
 import {workload,renderingStyles} from '../shared/image-generation-v2.ts';
+import {copyText} from './copy-text.ts';
 import { useEffect, useState } from 'react';
 import { Download, RefreshCw, Trash2 } from 'lucide-react';
 import { request } from './api.ts';
@@ -58,7 +59,7 @@ function ModelControls({id,label,model,required,source,recheck,refreshQuietly}:{
 function SetupSteps({label,guide,busy,recheck}:{label:string;guide:SetupGuide;busy:boolean;recheck:()=>void}){
   const [copied,setCopied]=useState('');
   const copy=async(text:string)=>{
-    try{await navigator.clipboard.writeText(text);setCopied('Copied.');}
+    try{await copyText(text);setCopied('Copied.');}
     catch{setCopied('Could not copy. Select the text and copy it yourself.');}
   };
   return <details className="setup-steps"><summary>Set up</summary>

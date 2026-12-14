@@ -1,4 +1,5 @@
 import {useEffect,useRef,useState} from 'react';
+import {copyText} from './copy-text.ts';
 import {createPortal} from 'react-dom';
 import {ChevronDown,ChevronRight,ChevronUp,CircleCheck,Clapperboard,Code2,Copy,Crop,Download,Eye,FileText,Images,Info,Layers,LayoutList,Palette,Settings,Timer,TriangleAlert,X} from 'lucide-react';
 import {request} from './api.ts';
@@ -92,7 +93,7 @@ export function ShotPromptDialog({title,seconds,aspectRatio,style,states,options
   const keyframes=wanted.filter(index=>!states[index]?.opening).length;
   const written=references.filter(item=>!item.prompt&&prompts[item.id]);
   const copy=async(text:string,done:string)=>{
-    try{await navigator.clipboard.writeText(text);setStatus(done);}
+    try{await copyText(text);setStatus(done);}
     catch{setStatus('The clipboard is not available here. Use Raw Text and copy it by hand.');setTab('raw');}
   };
   const download=async(items:ShotReference[],zip:boolean)=>{
@@ -136,6 +137,7 @@ export function ShotPromptDialog({title,seconds,aspectRatio,style,states,options
       <div><h2 id="shot-prompt-title">Copy Entire Shot</h2><p>{title}</p></div>
       <button type="button" className="icon" aria-label="Close" onClick={close}><X/></button>
     </header>
+    <div className="shot-prompt-body">
     <div className="shot-stats">
       {stat(<Timer aria-hidden="true"/>,'Duration',`${seconds.toFixed(2)}s`)}
       {stat(<Images aria-hidden="true"/>,'References',`${ready.filter(item=>item.kind!=='opening').length} approved · ${toMake.length+unlisted.length} missing`)}
@@ -145,7 +147,6 @@ export function ShotPromptDialog({title,seconds,aspectRatio,style,states,options
       {stat(<Crop aria-hidden="true"/>,'Aspect Ratio',aspectRatio)}
       {stat(<Palette aria-hidden="true"/>,'Style',style)}
     </div>
-    <div className="shot-prompt-body">
     <div className="shot-prompt-columns">
       <section className="shot-prompt-panel" aria-label="Required references">
         {phone?<button type="button" className="shot-refs-toggle" aria-expanded={refsOpen} onClick={()=>setRefsOpen(!refsOpen)}>

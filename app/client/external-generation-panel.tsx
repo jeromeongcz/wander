@@ -1,6 +1,17 @@
-import {Clapperboard,Copy,Images,Sparkles,Upload} from 'lucide-react';
+import {ChevronRight,Clapperboard,Copy,Images,Sparkles,Upload} from 'lucide-react';
 
 export type ExternalShot={id:string;title:string;sceneTitle:string};
+/** The two steps of making a shot outside WanderHub, as one pair wherever they are offered. */
+export function ShotExternalButtons({ids,copy,upload,copyDisabled,uploadDisabled}:{ids:{copy:string;upload:string};copy:()=>void;upload:()=>void;copyDisabled?:boolean;uploadDisabled?:boolean}){
+  return <div className="shot-external-buttons">
+    {([[ids.copy,'Copy entire shot prompt','Paste it into your AI chat',<Copy aria-hidden="true"/>,copy,copyDisabled,'primary'],
+      [ids.upload,'Upload Images to This Shot','Pictures or a ZIP',<Upload aria-hidden="true"/>,upload,uploadDisabled,undefined]] as const).map(([id,label,hint,icon,run,disabled,className])=>
+      <button type="button" key={id} id={id} className={className} disabled={disabled} aria-label={label} title={hint} onClick={run}>
+        <span className="shot-external-icon">{icon}</span><span className="shot-external-text"><strong>{label}</strong><small>{hint}</small></span><ChevronRight aria-hidden="true"/>
+      </button>)}
+  </div>;
+}
+
 type Props={
   busy:boolean;
   shots:ExternalShot[];shotId:string;pickShot:(id:string)=>void;copyShot:()=>void;uploadShot:()=>void;
@@ -20,8 +31,7 @@ export function ExternalGenerationPanel({busy,shots,shotId,pickShot,copyShot,upl
         <h4><Clapperboard aria-hidden="true"/> Shot artwork</h4>
         <label className="external-card-status">Shot<select value={shotId} onChange={event=>pickShot(event.target.value)}>
           {shots.map(shot=><option key={shot.id} value={shot.id}>{shot.sceneTitle} · {shot.title}</option>)}</select></label>
-        <button type="button" id="ref-copy-prompt" className="primary" disabled={busy} onClick={copyShot}><Copy aria-hidden="true"/> Copy entire shot prompt</button>
-        <button type="button" id="ref-upload-images" disabled={busy} onClick={uploadShot}><Upload aria-hidden="true"/> Upload Images to This Shot</button>
+        <ShotExternalButtons ids={{copy:'ref-copy-prompt',upload:'ref-upload-images'}} copy={copyShot} upload={uploadShot} copyDisabled={busy} uploadDisabled={busy}/>
       </div>}
       {references.total>0&&<div className="external-card">
         <h4><Images aria-hidden="true"/> References</h4>

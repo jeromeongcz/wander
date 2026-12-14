@@ -118,6 +118,7 @@ test('Copy Prompt opens one opaque shared workspace, reformats, restores and cop
   await dialog.getByText('Copied. Attach references separately.',{exact:true}).waitFor();
   assert.equal(await dialog.isVisible(),true,'copy success keeps the workspace open');
   assert.equal(await page.evaluate(()=>navigator.clipboard.readText()),expectedClipboard,'clipboard receives the displayed compiled text exactly');
+  await page.evaluate(()=>{document.execCommand=()=>false;});
   await page.evaluate(()=>Object.defineProperty(navigator,'clipboard',{configurable:true,value:{writeText:async()=>{throw new Error('fixture clipboard denial');},readText:async()=>''}}));
   await dialog.getByRole('button',{name:'Copy Prompt'}).click();
   await dialog.getByText('Clipboard unavailable. Select and copy the prompt text.',{exact:true}).waitFor();
