@@ -33,7 +33,7 @@ import {ComputeConfirmDialog} from './ai-confirm.tsx';
 import {referenceCounts as batchCounts} from '../shared/reference-batch.ts';
 import {needsGeneration} from '../shared/reference-eligibility.ts';
 import type {FrameShot} from './frame-viewer.tsx';
-import {ChevronDown,CircleCheck,CircleAlert,Clapperboard,Film,Image as ImageIcon,Images,Maximize2,RefreshCw,BookOpen,Clock3,Music,Play,Pause,SkipBack,SkipForward,Repeat,Maximize} from 'lucide-react';
+import {Check,ChevronDown,CircleCheck,CircleAlert,Clapperboard,Film,Image as ImageIcon,Images,Maximize2,RefreshCw,BookOpen,Clock3,Music,Play,Pause,SkipBack,SkipForward,Repeat,Maximize} from 'lucide-react';
 import {useEffect,useMemo,useRef,useState} from 'react';
 import type {ReactNode} from 'react';
 import {SceneLibrary} from './scene-library.tsx';
@@ -684,6 +684,8 @@ export function SequenceProduction({project,scenes,assets,jobs,savedImagesKey,pl
   const selectedShot=isSceneAssets&&view==='Visuals'&&shot&&!sequence&&scopedShots[0]?.sequences.some(seq=>seq.fullFrame)?scopedShots[0]:undefined;
   // Missing references close the artwork step, so Reference Artwork offers the shot's prompt and upload for a chosen shot.
   const [externalShot,setExternalShot]=useState(''),[externalPick,setExternalPick]=useState('');
+  const [flash,setFlash]=useState('');
+  useEffect(()=>{if(!flash)return;const timer=setTimeout(()=>setFlash(''),2500);return()=>clearTimeout(timer);},[flash]);
   const [referencePrompt,setReferencePrompt]=useState<ReferencePromptScope|null>(null),[referenceUploadOpen,setReferenceUploadOpen]=useState(false);
   const referenceRows=ownReferences(sheet?.references??[]);
   const openExternalShot=(open:(value:boolean)=>void)=>{setExternalShot(externalShots.find(q=>q.id===externalPick)?.id??externalShots[0]?.id??'');open(true);};
@@ -1454,7 +1456,8 @@ export function SequenceProduction({project,scenes,assets,jobs,savedImagesKey,pl
     {referencePrompt&&<ReferencePromptDialog project={project} rows={sheet?.references??[]} renderingStyle={sheet?.renderingStyle} artisticDirection={sheet?.artisticDirection} scope={referencePrompt} close={()=>setReferencePrompt(null)}/>}
     {referenceUploadOpen&&<BatchImageUploadDialog frames={referenceTargets(sheet?.references??[])} projectId={project.id} upload={(key,file)=>uploadReference(key.slice(4),file,()=>{})} close={async(uploaded,approved)=>{setReferenceUploadOpen(false);if(uploaded>0){await reload();refresh();setStatus(approved===uploaded?`${approved} ${approved===1?'reference':'references'} uploaded and approved.`:`${uploaded} ${uploaded===1?'reference':'references'} saved as candidates${approved?`, ${approved} approved`:''}. Review and approve the others before use.`);}}}/>}
     {batchUploadOpen&&workShot&&<BatchImageUploadDialog shot={shotFileId} frames={uploadTargets} openingKey={openingRow?.fingerprint} upload={(key,file)=>key.startsWith('ref:')?uploadReference(key.slice(4),file,()=>{}):uploadOpeningImage(project.id,key,file,()=>{},()=>{})} close={async(uploaded,approved)=>{setBatchUploadOpen(false);setExternalShot('');if(uploaded>0){await reload();refresh();setStatus(approved===uploaded?`${approved} ${approved===1?'image':'images'} uploaded and approved.`:`${uploaded} ${uploaded===1?'image':'images'} saved as candidates${approved?`, ${approved} approved`:''}. Prepare and approve the others before use.`);}}}/>}
-    {shotPromptOpen&&workShot&&<ShotPromptDialog title={workShot.title} seconds={workShot.seconds} aspectRatio={project.format} style={sheet?.renderingStyle??'Not set'} states={shotPromptStates}
+    {flash&&<div className="job-toasts copy-flash" role="status"><div className="job-toast ok"><Check size={20} aria-hidden="true"/><strong>{flash}</strong></div></div>}
+    {shotPromptOpen&&workShot&&<ShotPromptDialog onCopied={setFlash} title={workShot.title} seconds={workShot.seconds} aspectRatio={project.format} style={sheet?.renderingStyle??'Not set'} states={shotPromptStates}
       options={{aspectRatio:project.format,renderingStyle:sheet?.renderingStyle,artisticDirection:sheet?.artisticDirection,projectName:project.title,sceneTitle:workShot.sceneTitle,shotTitle:workShot.title,seconds:workShot.seconds,files:shotFileId}}
       missing={shotPromptRows.flatMap(({row},index)=>row.covered||row.lifecycle.hasArtwork?[]:[index])} openingApproved={openingReused} references={shotReferenceList} unlisted={unlistedCast(workShot.cast??[],sheet?.references??[])}
       close={()=>{setShotPromptOpen(false);setExternalShot('');}}/>}
