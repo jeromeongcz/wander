@@ -1,13 +1,21 @@
 import {useEffect,useMemo,useRef,useState} from 'react';
 import {createPortal} from 'react-dom';
-import {X} from 'lucide-react';
+import {CircleAlert,CircleCheck,Clock3,LoaderCircle,X} from 'lucide-react';
 import {archiveProblem,assignFiles,batchAcceptTypes,batchProblems,SKIP,type BatchAssignment,type BatchFrame} from '../shared/batch-upload.ts';
 import type {ShotFileId} from '../shared/shot-file-names.ts';
 import {readZipImages} from '../shared/zip-read.ts';
 import {approveUploaded,type UploadedPicture} from '../shared/approve-uploaded.ts';
 import {request} from './api.ts';
+import {Progress} from './progress.tsx';
 
 const isZip=(file:File)=>/\.zip$/i.test(file.name)||file.type==='application/zip';
+
+/** Where one picture has got to. Work in progress ends in an ellipsis; anything unexpected is a problem to read. */
+function BatchState({text}:{text:string}){
+  const state=text==='Waiting'?'waiting':text.endsWith('…')?'working':text==='Saved as a candidate'||text==='Approved'?'done':'failed';
+  const Icon={waiting:Clock3,working:LoaderCircle,done:CircleCheck,failed:CircleAlert}[state];
+  return <small className="batch-state" data-state={state} role="status"><Icon size={16} aria-hidden="true"/>{text}</small>;
+}
 
 /** Choose several pictures or a ZIP of them, check where each one goes, then upload them one at a time. A failed file does not stop the rest. */
 export function BatchImageUploadDialog({frames,shot,projectId=shot?.projectId,openingKey,upload,close}:{frames:BatchFrame[];shot?:ShotFileId;
@@ -22,7 +30,7 @@ export function BatchImageUploadDialog({frames,shot,projectId=shot?.projectId,op
   const [reading,setReading]=useState(false),[pickError,setPickError]=useState('');
   // Set once an upload has run and left something to read, so the dialog stays until it is closed.
   const [saved,setSaved]=useState<{uploaded:number;approved:number}|null>(null);
-  const [approving,setApproving]=useState(false);
+  const [approving,setApproving]=useState<{done:number;total:number;label:string}|null>(null);
   // Modal, so it opens over the screen. A plain open dialog is placed at the far end of the page.
   useEffect(()=>{const el=ref.current;el?.showModal();return()=>el?.close();},[]);
   const referencesOnly=frames.every(frame=>frame.reference);
@@ -54,7 +62,7 @@ export function BatchImageUploadDialog({frames,shot,projectId=shot?.projectId,op
   async function start(approve:boolean){
     if(problems.length||running)return;
     setRunning(true);setResults({});setDone(0);
-    let count=0,failed=0;
+    let count=0,failed=0,processed=0;
     const pictures:UploadedPicture[]=[],rows=new Map<string,string>();
     for(const [index,item] of assignments.entries()){
       const file=files[index];if(!file||!item.frameKey||item.frameKey===SKIP)continue;
@@ -68,15 +76,15 @@ export function BatchImageUploadDialog({frames,shot,projectId=shot?.projectId,op
         count++;setResults(current=>({...current,[key]:'Saved as a candidate'}));
       }
       catch(e){failed++;setResults(current=>({...current,[key]:(e as Error).message||'Upload failed'}));}
-      setDone(index+1);
+      setDone(++processed);
     }
     let approved=0;
     if(approve&&pictures.length&&projectId){
-      setApproving(true);
+      setApproving({done:0,total:1,label:'Approving the uploaded pictures…'});
       const report=(frameKey:string,text:string)=>setResults(current=>({...current,[rows.get(frameKey)!]:text}));
-      const outcome=await approveUploaded(pictures,{projectId,openingKey,request,report});
+      const outcome=await approveUploaded(pictures,{projectId,openingKey,request,report,progress:(done,total,label)=>setApproving({done,total,label})});
       approved=outcome.approved;failed+=outcome.failed;
-      setApproving(false);
+      setApproving(null);
     }
     setRunning(false);
     if(failed)setSaved({uploaded:count,approved});else close(count,approved);
@@ -101,14 +109,17 @@ export function BatchImageUploadDialog({frames,shot,projectId=shot?.projectId,op
             <option value="">{referencesOnly?'Choose a reference':'Choose a frame'}</option><option value={SKIP}>Do not upload</option>{frames.map(frame=><option key={frame.key} value={frame.key}>{frame.label}</option>)}
           </select>
           <small className={'batch-source'+(problem?' warn-text':'')}>{item.frameKey===SKIP?'Left out':problem?'Needs attention':item.source==='name'?'Ready · from name':item.source==='order'?'Ready · by order':'Ready · chosen'}</small>
-          {results[key]&&<small role="status">{results[key]}</small>}
+          {results[key]?<BatchState text={results[key]!}/>:running&&item.frameKey&&item.frameKey!==SKIP&&<BatchState text="Waiting"/>}
         </li>;
       })}</ul>}
       {problems.map(problem=><p key={problem.fileName+problem.message} role="alert" className="warn-text dialog-error">{problem.fileName}: {problem.message}</p>)}
       {files.length>0&&saved===null&&<small className="dialog-meta">Upload &amp; Approve All also approves these pictures without a separate review.{replacing>0?` ${replacing} of them ${replacing===1?'replaces an approved picture':'replace approved pictures'}.`:''}</small>}
-      {running&&<p role="status">{approving?'Approving the uploaded pictures…':`Uploading ${done} of ${files.length}…`}</p>}
     </div>
     <div className="dialog-actions">
+      {/* Beside the buttons, which stay in view however far the list is scrolled. */}
+      {running&&<div className="batch-progress">{approving
+        ?<Progress label={approving.label} done={approving.done} total={approving.total}/>
+        :<Progress label={`Uploading ${Math.min(done+1,sending)} of ${sending}…`} done={done} total={sending}/>}</div>}
       <button type="button" disabled={running} onClick={finish}>{saved===null?'Cancel':'Done'}</button>
       <button type="button" disabled={!sending||problems.length>0||running||saved!==null} onClick={()=>void start(false)}>Upload {sending||''} {sending===1?'image':'images'}</button>
       <button type="button" className="primary" disabled={!sending||problems.length>0||running||saved!==null} onClick={()=>void start(true)}>Upload &amp; Approve All</button>
