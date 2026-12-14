@@ -239,11 +239,6 @@ test('Across the Road preview uses planned state timestamps and keeps artwork co
   assert.equal(await preview.getByRole('img',{name:'State 2',exact:true}).isVisible(),true);
   await preview.getByRole('button',{name:'Next keyframe',exact:true}).click();
   await preview.getByRole('img',{name:'State 3',exact:true}).waitFor();
-  await preview.getByRole('button',{name:'Compare',exact:true}).click();
-  assert.equal(await preview.locator('.shot-preview-compare img').count(),2);
-  await preview.getByRole('button',{name:'Difference overlay',exact:true}).click();
-  assert.equal(await preview.locator('.shot-preview-difference img').count(),2);
-  await preview.getByRole('button',{name:'Playback',exact:true}).click();
   await preview.getByRole('button',{name:'Loop',exact:true}).click();
   await preview.getByLabel('Playback speed').selectOption('1.5');
   await preview.getByRole('button',{name:'Play',exact:true}).click();

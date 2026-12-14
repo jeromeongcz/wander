@@ -47,5 +47,5 @@ export function ShotSimilarity({states,exempt}:{states:ShotPreviewState[];exempt
   },[sources,exempt]);
   const pairs=result?.sources===sources?result.pairs:[];
   if(exempt||!pairs.length)return null;
-  return <p role="status" className="reference-gate-message">Potential motion issue. {pairs.map(({i,share})=>states[i]?.title+' and '+states[i+1]?.title+(share<.005?' look nearly identical':' differ in only about '+Math.round(Math.max(share,.01)*100)+'% of the picture')).join(', ')} in a local pixel comparison. Inspect the poses and intended movement in playback, or the Difference view.</p>;
+  return <p role="status" className="reference-gate-message">Potential motion issue. {pairs.map(({i,share})=>states[i]?.title+' and '+states[i+1]?.title+(share<.005?' look nearly identical':' differ in only about '+Math.round(Math.max(share,.01)*100)+'% of the picture')).join(', ')} in a local pixel comparison. Inspect the poses and intended movement in playback.</p>;
 }

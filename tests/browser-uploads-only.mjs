@@ -249,3 +249,38 @@ test('approving after the upload has its own measured progress bar',async t=>{
   await release();await release();
   await dialog.waitFor({state:'detached',timeout:20000});
 });
+
+for(const width of [1280,390])test('shot preview has its keyframe dots on the progress bar and a compact keyframe list at '+width+'px',async t=>{
+  const f=await app(t);
+  const setup=await sequenceControlFixture(f,{prepare:false,fullFrame:true,animated:true,shotLengths:[7,3],duration:10});
+  const browser=await chromium.launch({executablePath:process.env.WANDERER_BROWSER,args:['--no-sandbox']});
+  t.after(()=>browser.close());
+  const page=await browser.newPage({viewport:{width,height:900}});
+  await page.goto(f.url()+'/#project='+setup.id);
+  await page.getByRole('button',{name:'Artwork & Keyframes'}).first().click();
+  await page.locator('#shot-upload-images').click();
+  const dialog=page.getByRole('dialog',{name:'Upload Images to This Shot'});
+  await dialog.locator('input[type=file]').setInputFiles([1,2,3].map(n=>({name:`IMAGE-${n}.png`,mimeType:'image/png',buffer:png(576,1024,{salt:n})})));
+  await dialog.getByRole('button',{name:'Upload 3 images'}).click();
+  await dialog.waitFor({state:'detached',timeout:30000});
+  const player=page.getByRole('region',{name:'Shot preview',exact:true});
+  const list=page.getByRole('list',{name:'Visual states'});
+  await list.locator('img').nth(2).waitFor();
+  assert.equal(await player.getByRole('group',{name:'Preview mode'}).count(),0,'no Play, Compare and Difference tabs');
+  for(const row of await list.getByRole('listitem').all())assert.ok((await row.boundingBox()).height<=60,'compact row: '+(await row.boundingBox()).height);
+  const slider=player.getByRole('slider',{name:'Preview timeline'});
+  const track=await slider.boundingBox(),seconds=Number(await slider.getAttribute('max'));
+  const dots=player.getByRole('group',{name:'Keyframe positions'}).getByRole('button');
+  assert.equal(await dots.count(),3);
+  for(const dot of await dots.all()){
+    const box=await dot.locator('span').boundingBox();
+    const at=Number((await dot.getAttribute('aria-label')).match(/at ([\d.]+) seconds/)[1]);
+    const x=box.x+box.width/2,y=box.y+box.height/2,expected=track.x+8+(track.width-16)*at/seconds;
+    assert.ok(Math.abs(x-expected)<=1.5,`dot at ${at}s is at ${x}, thumb is at ${expected}`);
+    assert.ok(Math.abs(y-(track.y+track.height/2))<=1.5,`dot at ${at}s is on the bar: ${y} against ${track.y+track.height/2}`);
+    assert.equal(await dot.locator('span').evaluate(el=>getComputedStyle(el).backgroundColor),'rgb(255, 182, 72)');
+  }
+  await dots.nth(1).click();
+  const second=Number((await dots.nth(1).getAttribute('aria-label')).match(/at ([\d.]+) seconds/)[1]);
+  assert.ok(Math.abs(Number(await slider.inputValue())-second)<.05,'a dot still jumps to its keyframe');
+});
