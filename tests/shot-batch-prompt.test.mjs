@@ -33,3 +33,8 @@ test('a line that already ends in a full stop gets one, not two',()=>{
   assert.match(text,/Framing: Medium\.\n/);
   assert.match(text,/Keep: Lantern stays unlit\.\n/);
 });
+
+test('the global rules tell the generator to ask for a missing reference instead of inventing one',()=>{
+  const text=shotBatchPrompt([{opening:true,at:0,description:'Still.'}]);
+  assert.match(text,/- If a picture needs a character, object or place reference that is not attached, stop and ask me for that reference before making the image\./);
+});

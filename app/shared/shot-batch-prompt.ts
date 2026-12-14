@@ -5,6 +5,7 @@ const RULES=[
   'Aspect ratio: 16:9 landscape',
   'Style: Cinematic digital illustration',
   'Use attached character references.',
+  'If a picture needs a character, object or place reference that is not attached, stop and ask me for that reference before making the image. Do not invent a substitute.',
   'Maintain consistent character identities, costumes,\n  environment, lighting and camera perspective.',
   'Use the previous image as a continuity reference.',
   'Only change elements specified in each prompt.',
