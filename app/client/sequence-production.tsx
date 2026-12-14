@@ -934,6 +934,17 @@ export function SequenceProduction({project,scenes,assets,jobs,savedImagesKey,pl
     const name=scopedShots.find(q=>q.id===use.shotId)?.sequences.find(s=>s.id===use.sequenceId)?.name??row.role;
     return [{key:row.fingerprint,src:media(shown.prepared?.asset_id??shown.id),originalSrc:media(shown.id),preparedSrc:shown.prepared?media(shown.prepared.asset_id):undefined,title:`${name} · frame ${use.frame+1}`,note:versionStatus(row,shown),alpha:row.alpha}];
   });
+  // Every picture in the current selection at once. The server leaves out pictures marked as needing correction.
+  const toPrepare=rows.filter(x=>!x.covered&&x.lifecycle.canPrepare).length;
+  const toApprove=rows.filter(x=>!x.covered&&x.lifecycle.canApprove&&x.lifecycle.status!=='needs-correction').length;
+  const bulkArtwork=<div className="selection-buttons bulk-artwork">
+    <button type="button" disabled={prepareBusy||!toPrepare} onClick={()=>void act('Preparing all artwork','/prepare',scope)}>Prepare All Artwork ({toPrepare})</button>
+    <button type="button" disabled={busy||!toApprove} onClick={()=>setAsking({title:'Approve all artworks?',confirm:'Approve '+toApprove,run:()=>void act('Approving all artwork','/approve-frames',scope),lines:[
+      toApprove===1?'1 prepared picture becomes the approved artwork.':toApprove+' prepared pictures become the approved artwork.',
+      'Approving records that you accept how each one looks. Pictures marked as needing correction are left out.',
+      'Affected shot approvals and previews may need to be reviewed again.',
+    ]})}>Approve All Artworks ({toApprove})</button>
+  </div>;
   async function act(name:string,path:string,params:unknown,previewMode=false){
     if(operation.current)return;
     const reportArtwork=path==='/prepare'||path==='/approve-frames'||path==='/approve-shots'||path.endsWith('/sequence-retry');
@@ -1119,6 +1130,7 @@ export function SequenceProduction({project,scenes,assets,jobs,savedImagesKey,pl
               <h4>Artwork Actions</h4>
               <p id="sequence-generation-help">{shotAction.help}</p>
               <button type="button" className="primary" aria-describedby="sequence-generation-help" disabled={shotAction.disabled} onClick={shotAction.run}>{shotAction.label}</button>
+              {bulkArtwork}
               <ShotExternalButtons ids={{copy:'shot-copy-prompt',upload:'shot-upload-images'}} copy={()=>setShotPromptOpen(true)} upload={()=>setBatchUploadOpen(true)} copyDisabled={!shotPromptStates.length} uploadDisabled={busy||!shotFrames.length}/>
             </div>
           <section className="shot-motion-review" aria-label="Motion review">
@@ -1149,6 +1161,7 @@ export function SequenceProduction({project,scenes,assets,jobs,savedImagesKey,pl
           {!!missing&&<button type="button" className={actionSlot?'':unprepared||prepared?'':'primary'} aria-describedby="sequence-generation-help" disabled={!!work||!readyMissing} onClick={showMissingArtwork}>Add missing artwork ({readyMissing}){refNeeds.length>0&&<small>Required references must be resolved first.</small>}</button>}
           {!!(unprepared||prepared)&&<button type="button" className={actionSlot?'':'primary'} onClick={reviewExistingArtwork}>{unprepared?'Prepare existing artwork':'Review existing artwork'}</button>}
           </div>
+          {bulkArtwork}
         </div>}
           {sheet.preflight&&<details><summary>Artwork checks</summary>{sheet.preflight.findings.filter(f=>rows.some(r=>r.fingerprint===f.fingerprint)).length?<ul>{sheet.preflight.findings.filter(f=>rows.some(r=>r.fingerprint===f.fingerprint)).map(f=><li key={f.fingerprint+':'+f.code}><strong>{f.severity==='blocking'?'Needs attention':'Warning'}:</strong> {f.detail} <button type="button" onClick={()=>{focusFrame(f.fingerprint);}}>Inspect artwork requirements</button></li>)}</ul>:<p>No prompt or visual-review findings in this selection.</p>}{!!rows.length&&<><small>{unprepared} images to prepare · {prepared} to review · {approved} artwork approved{outdated?` · ${outdated} outdated`:''}</small>{currentVisuals.length>0&&<small aria-label="Visual assessment summary">{acceptedVisuals} visually accepted · {unreviewedVisuals} awaiting visual assessment · {correctionVisuals} need visual correction</small>}</>}</details>}
         </div>}
@@ -1253,7 +1266,6 @@ export function SequenceProduction({project,scenes,assets,jobs,savedImagesKey,pl
             </>}
             {!videoPreviews[row.fingerprint]&&row.fullFrame&&!c.outdated&&!c.sourceOutdated&&!row.referenceOutdated&&c.visualReviewBasis&&<button type="button" disabled={busy} onClick={()=>setLookReview({fingerprint:row.fingerprint,candidateId:c.id,basis:c.visualReviewBasis!,required:c.requiredVisualCriteria??[],initial:c.visualReview?.checks})}>Review look</button>}
             {!videoPreviews[row.fingerprint]&&!c.outdated&&view==='Visuals'&&<AiAssessment saved={savedReviews} busy={reviewBusy} context={row.visualContext?.state&&<p className="asset-state"><strong>State {use.frame+1}</strong> · {row.visualContext.state}</p>} item={{key:'frame:'+row.fingerprint,kind:'frame',name:sheet?.shots.find(q=>q.id===use.shotId)?.title??name,resultId:c.id,frame:use.frame,asked:{direction:row.prompt??'',prompt:c.meta?.positive??'',negative:c.meta?.negative??''}}}/>}
-                        {!videoPreviews[row.fingerprint]&&<RecordedGeneration meta={c.meta}/>}
             {!videoPreviews[row.fingerprint]&&(!isApproved||row===openingRow&&!openingApproved&&c.id===openingCurrent?.id)&&currentCandidate(c)&&!row.referenceOutdated&&(c.prepared?<button type="button" className="primary" disabled={busy} onClick={()=>approveArtwork(row,c)}>Approve</button>:<button type="button" disabled={prepareBusy} onClick={()=>void act('Preparing scene asset','/prepare',{fingerprint:row.fingerprint,candidateId:c.id})}>Prepare for approval</button>)}
             {!videoPreviews[row.fingerprint]&&!!sheet.failedPreparation?.items.some(x=>x.fingerprint===row.fingerprint&&x.candidateId===c.id)&&<button type="button" disabled={busy} onClick={()=>retryPreparation([row.fingerprint])}>Retry this item</button>}
 

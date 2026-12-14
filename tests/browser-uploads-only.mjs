@@ -133,3 +133,32 @@ test('a keyframe can be compared with the state before it',async t=>{
   await compare.getByRole('button',{name:/Preceding visual state/}).waitFor();
   await compare.getByRole('button',{name:/Current visual state/}).waitFor();
 });
+
+for(const width of [1280,390])test('a shot’s pictures are prepared and approved all at once at '+width+'px',async t=>{
+  const f=await app(t);
+  const setup=await sequenceControlFixture(f,{prepare:false,fullFrame:true,animated:true,shotLengths:[7,3],duration:10});
+  const frames=async()=>(await f.get(setup.scope)).body.assets.filter(row=>row.uses.some(use=>use.shotId===setup.shot.id));
+  const all=await frames();
+  for(const [n,frame] of all.entries()){
+    const uploaded=await fetch(f.url()+'/api'+setup.scope+'/import/'+frame.fingerprint,{method:'POST',headers:{'Content-Type':'image/png','X-Wanderer':'1','X-File-Name':'state.png'},body:png(576,1024,{salt:n+1})});
+    assert.equal(uploaded.status,201,await uploaded.clone().text());
+  }
+  const browser=await chromium.launch({executablePath:process.env.WANDERER_BROWSER,args:['--no-sandbox']});
+  t.after(()=>browser.close());
+  const page=await browser.newPage({viewport:{width,height:844}});
+  await page.goto(f.url()+'/#project='+setup.id);
+  await page.getByRole('button',{name:'Artwork & Keyframes'}).first().click();
+  const actions=page.getByRole('group',{name:'Artwork actions'});
+  await page.locator('#gallery-frame-'+all[0].fingerprint).getByRole('button',{name:/^Version history/}).waitFor();
+  assert.equal(await page.locator('.scene-asset-card').getByRole('button',{name:'Generation Evidence'}).count(),0,'the frame cards no longer carry generation evidence');
+  assert.ok(await actions.getByRole('button',{name:'Approve All Artworks (0)'}).isDisabled(),'nothing is prepared yet');
+  await actions.getByRole('button',{name:'Prepare All Artwork ('+all.length+')'}).click();
+  const approve=actions.getByRole('button',{name:'Approve All Artworks ('+all.length+')'});
+  await approve.waitFor({timeout:30000});
+  await approve.click();
+  const confirm=page.getByRole('dialog',{name:'Approve all artworks?'});
+  await confirm.getByRole('button',{name:'Approve '+all.length}).click();
+  await actions.getByRole('button',{name:'Approve All Artworks (0)'}).waitFor({timeout:30000});
+  assert.deepEqual((await frames()).filter(row=>!row.lifecycle.approved).map(row=>row.fingerprint),[]);
+  assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth)<=width);
+});
