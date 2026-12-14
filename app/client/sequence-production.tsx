@@ -2,7 +2,9 @@ import {VideoThumbnail,videoCoverageLabel} from './video-preview.tsx';
 import {StyleLine} from './style-line.tsx';
 import {ShotSimilarity,type ShotPreviewState} from './shot-preview.tsx';
 import {scenePlayback,stillAt,type Still} from '../shared/scene-playback.ts';
-import {shotImageBlock} from '../shared/shot-batch-prompt.ts';
+import {shotImageBlock,type ShotBatchState} from '../shared/shot-batch-prompt.ts';
+import {shotFileStem} from '../shared/shot-file-names.ts';
+import type {BatchFrame} from '../shared/batch-upload.ts';
 import {cueEnvelopeGain,type CueFade} from '../shared/cue-envelope.ts';
 import {MotionTimeline,CueMixEditor,CameraControls} from './production-timelines.tsx';
 import {SequenceComposition} from './sequence-composition.tsx';
@@ -12,7 +14,7 @@ import {RecordedGeneration} from './visual-review.tsx';
 import {Popup} from './popup.tsx';
 import {BatchImageUploadDialog} from './batch-image-upload.tsx';
 import {ShotPromptDialog} from './shot-prompt-dialog.tsx';
-import {openingReference,shotReferences,unlistedCast} from '../shared/shot-references.ts';
+import {openingReference,shotReferences,unlistedCast,type ShotReference} from '../shared/shot-references.ts';
 import {visualReviewCriteria} from '../shared/visual-review.ts';
 import {LookReview} from './visual-review.tsx';
 import type {VisualReview,VisualReviewChoice} from '../shared/visual-review.ts';
@@ -34,7 +36,7 @@ import {ComputeConfirmDialog} from './ai-confirm.tsx';
 import {referenceCounts as batchCounts} from '../shared/reference-batch.ts';
 import {needsGeneration} from '../shared/reference-eligibility.ts';
 import type {FrameShot} from './frame-viewer.tsx';
-import {Check,ChevronDown,CircleCheck,CircleAlert,Clapperboard,Film,Image as ImageIcon,Images,Maximize2,RefreshCw,BookOpen,Clock3,Music,Play,Pause,SkipBack,SkipForward,Repeat,Maximize} from 'lucide-react';
+import {Check,CheckCheck,Wand2,ChevronDown,CircleCheck,CircleAlert,Clapperboard,Film,Image as ImageIcon,Images,Maximize2,RefreshCw,BookOpen,Clock3,Music,Play,Pause,SkipBack,SkipForward,Repeat,Maximize} from 'lucide-react';
 import {useEffect,useMemo,useRef,useState,useCallback} from 'react';
 import type {ReactNode} from 'react';
 import {SceneLibrary} from './scene-library.tsx';
@@ -291,7 +293,7 @@ const sceneStills=(shot:SceneShot)=>shot.states.map(state=>({at:state.seek,src:s
 
 // Every shot of a scene, in order, with its keyframes beside the player. The pictures show at once; motion is added when it is built.
 // The whole-scene preview carries the export's sound. Until every shot is ready for it, each ready shot plays its own motion.
-function ScenePlayer({base,sceneId,fps,format,style,shots}:{base:string;sceneId:string;fps:24|30;format:string;style?:string|null;shots:SceneShot[]}){
+function ScenePlayer({base,sceneId,fps,format,style,shots,children}:{base:string;sceneId:string;fps:24|30;format:string;style?:string|null;shots:SceneShot[];children:React.ReactNode}){
   const slot=JSON.stringify([base,sceneId,fps]);
   const key=JSON.stringify(shots.map(q=>[q.id,q.seconds,q.basis,q.states.map(s=>[s.key,s.seek,s.asset,s.status])]));
   const latest=useRef(shots);latest.current=shots;
@@ -357,6 +359,7 @@ function ScenePlayer({base,sceneId,fps,format,style,shots}:{base:string;sceneId:
           </button>
         </li>)}</ol>
       </li>)}</ol>
+      {children}
     </div>
   </div>;
 }
@@ -906,6 +909,43 @@ export function SequenceProduction({project,scenes,assets,jobs,savedImagesKey,pl
   const shotVisuals=visualsOf(shotStates);
   const sceneShots:SceneShot[]=scene&&scene!=='auto'&&!shot?(sheet?.shots??[]).filter(q=>q.sceneId===scene).map(q=>({id:q.id,title:q.title,seconds:q.seconds,
     basis:sheet?.approvals.shots.find(row=>row.id===q.id)?.fingerprint??'',states:visualsOf(statesOf(q.id))})):[];
+  // Everything the whole scene's prompt and upload need, built the same way as one shot's.
+  const [scenePromptOpen,setScenePromptOpen]=useState(false),[sceneUploadOpen,setSceneUploadOpen]=useState(false);
+  const sceneRun=(()=>{
+    const all=sheet?.shots??[],list=sceneShots.map(item=>all.find(q=>q.id===item.id)!);
+    const number=[...new Set(all.map(item=>item.sceneId))].indexOf(scene??'')+1;
+    const states:ShotBatchState[]=[],openingPictures:ShotReference[]=[],targets:BatchFrame[]=[],openings:Record<string,string>={},missing:number[]=[];
+    list.forEach((item,index)=>{
+      const shotStates=statesOf(item.id),first=openingOf(shotStates);
+      const firstRow=first?.row;
+      const current=firstRow&&!firstRow.referenceOutdated?firstRow.candidates.find(c=>isApprovedVersion(firstRow,c))??firstRow.candidates.find(currentCandidate):undefined;
+      const approvedOpening=!!firstRow?.covered||!!firstRow?.lifecycle.approved&&(sheet?.openingFrameApproval?.openings?.find(o=>o.fingerprint===firstRow.fingerprint)?.approved??true);
+      const reused=!!current&&!!firstRow&&approvedOpening&&isApprovedVersion(firstRow,current);
+      const unique=shotStates.filter(({row},i)=>shotStates.findIndex(other=>other.row.fingerprint===row.fingerprint)===i);
+      const stem=shotFileStem({projectId:project.id,scene:number,shot:index+1});
+      unique.forEach(({row,use},i)=>{
+        const isFirst=use===first?.use;
+        if(!row.lifecycle.hasArtwork&&!row.covered)missing.push(states.length);
+        const state:ShotBatchState={shot:{number:index+1,title:item.title},number:i+1,file:`${stem}-img-${i+1}.png`,reused:isFirst&&reused,opening:isFirst,at:frameTime(use,row),
+          description:row.visualContext?.state??'',framing:row.visualContext?.framing,focus:row.visualContext?.focus,subjects:(row.visualContext?.identities??[]).map(x=>x.name??'').filter(Boolean),preserve:row.visualContext?.preserve};
+        states.push(state);
+        if(isFirst&&current){
+          const picture=openingReference(current.prepared?.asset_id??current.id,reused,shotImageBlock(state,0).join('\n'));
+          openingPictures.push({...picture,id:'opening-frame-'+(index+1),name:`Shot ${index+1} · Opening Frame`,file:`shot${index+1}-${picture.file}`});
+        }
+        if(!targets.some(target=>target.key===row.fingerprint)){
+          targets.push({key:row.fingerprint,label:`Shot ${index+1} · ${isFirst?'Opening Frame':`Keyframe ${frameTime(use,row).toFixed(2)}s`}`,approved:row.lifecycle.approved,
+            at:{scene:number,shot:index+1,number:i+1},...(isFirst&&reused?{keep:true}:{})});
+          if(firstRow)openings[row.fingerprint]=firstRow.fingerprint;
+        }
+      });
+    });
+    const cast=list.flatMap(item=>item.cast??[]);
+    const references=[...openingPictures,...shotReferences(cast,sheet?.references??[])];
+    return {number,states,missing,openings,references,unlisted:[...new Set(unlistedCast(cast,sheet?.references??[]))],
+      targets:[...targets,...referenceTargets((sheet?.references??[]).filter(row=>references.some(item=>item.id===row.id)))],
+      title:list[0]?.sceneTitle??'Selected scene',seconds:list.reduce((sum,item)=>sum+item.seconds,0)};
+  })();
   const openingKeys=new Set(shotStates.filter(({use})=>use.frame===0&&sequenceById.get(use.sequenceId)?.fullFrame).map(({row})=>row.fingerprint));
   const allOpeningsApproved=!!openingApproved&&[...openingKeys].every(key=>{
     const row=rows.find(row=>row.fingerprint===key);
@@ -1034,12 +1074,12 @@ export function SequenceProduction({project,scenes,assets,jobs,savedImagesKey,pl
   const toPrepare=rows.filter(x=>!x.covered&&x.lifecycle.canPrepare).length;
   const toApprove=rows.filter(x=>!x.covered&&x.lifecycle.canApprove&&x.lifecycle.status!=='needs-correction').length;
   const bulkArtwork=<div className="selection-buttons bulk-artwork">
-    <button type="button" disabled={prepareBusy||!toPrepare} onClick={()=>void act('Preparing all artwork','/prepare',scope)}>Prepare All Artwork ({toPrepare})</button>
+    <button type="button" disabled={prepareBusy||!toPrepare} onClick={()=>void act('Preparing all artwork','/prepare',scope)}><Wand2 size={16} aria-hidden="true"/>Prepare All Artwork ({toPrepare})</button>
     <button type="button" disabled={busy||!toApprove} onClick={()=>setAsking({title:'Approve all artworks?',confirm:'Approve '+toApprove,run:()=>void act('Approving all artwork','/approve-frames',scope),lines:[
       toApprove===1?'1 prepared picture becomes the approved artwork.':toApprove+' prepared pictures become the approved artwork.',
       'Approving records that you accept how each one looks. Pictures marked as needing correction are left out.',
       'Affected shot approvals and previews may need to be reviewed again.',
-    ]})}>Approve All Artworks ({toApprove})</button>
+    ]})}><CheckCheck size={16} aria-hidden="true"/>Approve All Artworks ({toApprove})</button>
   </div>;
   async function act(name:string,path:string,params:unknown,previewMode=false){
     if(operation.current)return;
@@ -1249,16 +1289,20 @@ export function SequenceProduction({project,scenes,assets,jobs,savedImagesKey,pl
               <button type="button" className="shot-full-action primary" title={!shotDecision?.scenePlanApproved?'Approve the scene shot plan first':!shotDecision?.ready?'Resolve shot readiness first':!shotDecision?.motionReviewed?'Confirm motion and continuity first':undefined} disabled={busy||!shotDecision?.ready||!shotDecision.scenePlanApproved||!shotDecision.motionReviewed||shotDecision.approved} onClick={()=>void act('Approving shot','/approve-shots',{shotId:selectedShot.id,fps,expectedVersions:{[selectedShot.id]:shotDecision?.fingerprint}})}>Approve Shot</button>
             </section>
           </div>
-        </div>:<>{sceneShots.length>0&&<ScenePlayer key={scene} base={base} sceneId={scene} fps={fps} format={project.format} style={sheet?.renderingStyle} shots={sceneShots}/>}<div className="selection-step selection-artwork" role="group" aria-label="Artwork actions">
-          <h4>Artwork</h4>
-          <p id="sequence-generation-help">{refNeeds.length?'Artwork waits for '+refNeeds.length+' required '+(refNeeds.length===1?'reference.':'references.')+' Approve each identity once, then reuse it across shots.':scopeHelp}</p>
-          {sheet.openingFrameApproval?.enabled&&<small role="status">Opening-frame approval enabled. {deferred?`${deferred} states wait for an approved opening image.`:'No missing states are waiting.'} {sheet.preflight?.policy==='guided'?'Prepare, visually accept and approve opening artwork to continue.':'Prepare and approve opening artwork to continue.'}</small>}
+        </div>:(()=>{const complete=rows.length>0&&approved+covered>=rows.length;const actions=<div className="selection-step selection-artwork" role="group" aria-label="Artwork actions">
+          <h4>{sceneShots.length?'Artwork Actions':'Artwork'}</h4>
+          
+          {complete?<p id="sequence-generation-help" className="artwork-complete"><CircleCheck size={18} aria-hidden="true"/>All {rows.length} {rows.length===1?'picture is':'pictures are'} approved</p>
+          :<p id="sequence-generation-help">{refNeeds.length?'Artwork waits for '+refNeeds.length+' required '+(refNeeds.length===1?'reference.':'references.')+' Approve each identity once, then reuse it across shots.':scopeHelp}</p>}
+          {!complete&&sheet.openingFrameApproval?.enabled&&<small role="status">Opening-frame approval enabled. {deferred?`${deferred} states wait for an approved opening image.`:'No missing states are waiting.'} {sheet.preflight?.policy==='guided'?'Prepare, visually accept and approve opening artwork to continue.':'Prepare and approve opening artwork to continue.'}</small>}
           <div className="selection-buttons">
           {!!missing&&<button type="button" className={actionSlot?'':unprepared||prepared?'':'primary'} aria-describedby="sequence-generation-help" disabled={!!work||!readyMissing} onClick={showMissingArtwork}>Add missing artwork ({readyMissing}){refNeeds.length>0&&<small>Required references must be resolved first.</small>}</button>}
           {!!(unprepared||prepared)&&<button type="button" className={actionSlot?'':'primary'} onClick={reviewExistingArtwork}>{unprepared?'Prepare existing artwork':'Review existing artwork'}</button>}
           </div>
           {bulkArtwork}
-        </div></>}
+          {sceneShots.length>0&&<ShotExternalButtons scene ids={{copy:'scene-copy-prompt',upload:'scene-upload-images'}} copy={()=>setScenePromptOpen(true)} upload={()=>setSceneUploadOpen(true)} copyDisabled={!sceneRun.states.length} uploadDisabled={busy||!sceneRun.targets.length}/>}
+        </div>;
+        return sceneShots.length?<ScenePlayer key={scene} base={base} sceneId={scene} fps={fps} format={project.format} style={sheet?.renderingStyle} shots={sceneShots}>{actions}</ScenePlayer>:actions;})()}
           {sheet.preflight&&<details><summary>Artwork checks</summary>{sheet.preflight.findings.filter(f=>rows.some(r=>r.fingerprint===f.fingerprint)).length?<ul>{sheet.preflight.findings.filter(f=>rows.some(r=>r.fingerprint===f.fingerprint)).map(f=><li key={f.fingerprint+':'+f.code}><strong>{f.severity==='blocking'?'Needs attention':'Warning'}:</strong> {f.detail} <button type="button" onClick={()=>{focusFrame(f.fingerprint);}}>Inspect artwork requirements</button></li>)}</ul>:<p>No prompt or visual-review findings in this selection.</p>}{!!rows.length&&<><small>{unprepared} images to prepare · {prepared} to review · {approved} artwork approved{outdated?` · ${outdated} outdated`:''}</small>{currentVisuals.length>0&&<small aria-label="Visual assessment summary">{acceptedVisuals} visually accepted · {unreviewedVisuals} awaiting visual assessment · {correctionVisuals} need visual correction</small>}</>}</details>}
         </div>}
         </div>
@@ -1551,6 +1595,10 @@ export function SequenceProduction({project,scenes,assets,jobs,savedImagesKey,pl
     {referenceUploadOpen&&<BatchImageUploadDialog frames={referenceTargets(sheet?.references??[])} projectId={project.id} upload={(key,file)=>uploadReference(key.slice(4),file,()=>{})} close={async(uploaded,approved)=>{setReferenceUploadOpen(false);if(uploaded>0){await reload();refresh();setStatus(approved===uploaded?`${approved} ${approved===1?'reference':'references'} uploaded and approved.`:`${uploaded} ${uploaded===1?'reference':'references'} saved as candidates${approved?`, ${approved} approved`:''}. Review and approve the others before use.`);}}}/>}
     {batchUploadOpen&&workShot&&<BatchImageUploadDialog shot={shotFileId} frames={uploadTargets} openingKey={openingRow?.fingerprint} upload={(key,file)=>key.startsWith('ref:')?uploadReference(key.slice(4),file,()=>{}):uploadOpeningImage(project.id,key,file,()=>{},()=>{})} close={async(uploaded,approved)=>{setBatchUploadOpen(false);setExternalShot('');if(uploaded>0){await reload();refresh();setStatus(approved===uploaded?`${approved} ${approved===1?'image':'images'} uploaded and approved.`:`${uploaded} ${uploaded===1?'image':'images'} saved as candidates${approved?`, ${approved} approved`:''}. Prepare and approve the others before use.`);}}}/>}
     {flash&&<div className="job-toasts copy-flash" role="status"><div className="job-toast ok"><Check size={20} aria-hidden="true"/><strong>{flash}</strong></div></div>}
+    {sceneUploadOpen&&sceneShots.length>0&&<BatchImageUploadDialog scene={{projectId:project.id,scene:sceneRun.number}} frames={sceneRun.targets} openings={sceneRun.openings} upload={(key,file)=>key.startsWith('ref:')?uploadReference(key.slice(4),file,()=>{}):uploadOpeningImage(project.id,key,file,()=>{},()=>{})} close={async(uploaded,approved)=>{setSceneUploadOpen(false);if(uploaded>0){await reload();refresh();setStatus(approved===uploaded?`${approved} ${approved===1?'image':'images'} uploaded and approved.`:`${uploaded} ${uploaded===1?'image':'images'} saved as candidates${approved?`, ${approved} approved`:''}. Prepare and approve the others before use.`);}}}/>}
+    {scenePromptOpen&&sceneShots.length>0&&<ShotPromptDialog scene onCopied={setFlash} title={sceneRun.title} seconds={sceneRun.seconds} aspectRatio={project.format} style={sheet?.renderingStyle??'Not set'} states={sceneRun.states}
+      options={{aspectRatio:project.format,renderingStyle:sheet?.renderingStyle??undefined,artisticDirection:sheet?.artisticDirection,projectName:project.title,sceneTitle:sceneRun.title,seconds:sceneRun.seconds,files:{projectId:project.id,scene:sceneRun.number,shot:1}}}
+      missing={sceneRun.missing} openingApproved={false} references={sceneRun.references} unlisted={sceneRun.unlisted} close={()=>setScenePromptOpen(false)}/>}
     {shotPromptOpen&&workShot&&<ShotPromptDialog onCopied={setFlash} title={workShot.title} seconds={workShot.seconds} aspectRatio={project.format} style={sheet?.renderingStyle??'Not set'} states={shotPromptStates}
       options={{aspectRatio:project.format,renderingStyle:sheet?.renderingStyle,artisticDirection:sheet?.artisticDirection,projectName:project.title,sceneTitle:workShot.sceneTitle,shotTitle:workShot.title,seconds:workShot.seconds,files:shotFileId}}
       missing={shotPromptRows.flatMap(({row},index)=>row.covered||row.lifecycle.hasArtwork?[]:[index])} openingApproved={openingReused} references={shotReferenceList} unlisted={unlistedCast(workShot.cast??[],sheet?.references??[])}

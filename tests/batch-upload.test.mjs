@@ -30,3 +30,23 @@ test('problems name the file: wrong type, too large, no frame left, duplicate fr
   const twice=batchProblems([{file:png('p.png'),frameKey:'a',source:'manual'},{file:png('q.png'),frameKey:'a',source:'manual'}],frames);
   assert.equal(twice.length,1);assert.equal(twice[0].fileName,'q.png');assert.match(twice[0].message,/Two images go to Opening Frame/);
 });
+
+const sceneFrames=[
+  {key:'a1',label:'Shot 1 · Opening Frame',at:{scene:1,shot:1,number:1}},{key:'a2',label:'Shot 1 · Keyframe 0.75s',at:{scene:1,shot:1,number:2}},
+  {key:'b1',label:'Shot 2 · Opening Frame',at:{scene:1,shot:2,number:1}},{key:'b2',label:'Shot 2 · Keyframe 1.00s',at:{scene:1,shot:2,number:2}},
+];
+const projectId='b8b02520-3a0e-4e21-9308-dc5abecb2cae';
+
+test('in a scene upload a full filename finds its own shot and number',()=>{
+  const out=assignFiles([png('b2cae-scene1-shot2-img-2.png'),png('b2cae-scene1-shot1-img-1.png')],sceneFrames,projectId);
+  assert.deepEqual(out.map(x=>x.frameKey),['b2','a1']);
+  assert.deepEqual(batchProblems(out,sceneFrames,undefined,{projectId,scene:1}),[]);
+});
+
+test('in a scene upload a number alone or another scene’s name is not guessed',()=>{
+  const out=assignFiles([png('IMAGE-2.png'),png('b2cae-scene3-shot1-img-1.png')],sceneFrames,projectId);
+  assert.deepEqual(out.map(x=>x.frameKey),[null,null]);
+  const problems=batchProblems(out,sceneFrames,undefined,{projectId,scene:1}).map(p=>p.message);
+  assert.match(problems[0],/does not say which shot/);
+  assert.match(problems.join(' '),/not this scene/);
+});

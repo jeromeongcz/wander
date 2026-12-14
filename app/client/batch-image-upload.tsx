@@ -18,7 +18,9 @@ function BatchState({text}:{text:string}){
 }
 
 /** Choose several pictures or a ZIP of them, check where each one goes, then upload them one at a time. A failed file does not stop the rest. */
-export function BatchImageUploadDialog({frames,shot,projectId=shot?.projectId,openingKey,upload,close}:{frames:BatchFrame[];shot?:ShotFileId;
+export function BatchImageUploadDialog({frames,shot,scene,projectId=shot?.projectId??scene?.projectId,openingKey,openings,upload,close}:{frames:BatchFrame[];shot?:ShotFileId;
+  /** A whole scene's frames, and each frame's own opening frame. */
+  scene?:{projectId:string;scene:number};openings?:Record<string,string>;
   /** Needed to refuse another project's files; taken from `shot` when there is one. */
   projectId?:string;openingKey?:string;upload:(frameKey:string,file:File)=>Promise<unknown>;close:(uploadedCount:number,approvedCount:number)=>void}){
   const ref=useRef<HTMLDialogElement>(null);
@@ -40,7 +42,7 @@ export function BatchImageUploadDialog({frames,shot,projectId=shot?.projectId,op
     const base=assignFiles(files.map(file=>({name:file.name,type:file.type,size:file.size})),frames,projectId);
     return base.map((item,index)=>{const key=files[index]?.name+'#'+index;const picked=overrides[key];return picked?{...item,frameKey:picked,source:'manual' as const,issue:undefined}:item;});
   },[files,frames,overrides,projectId]);
-  const problems=batchProblems(assignments,frames,shot);
+  const problems=batchProblems(assignments,frames,shot,scene);
   const sending=assignments.filter(item=>item.frameKey!==SKIP).length;
   const replacing=assignments.filter(item=>frames.some(frame=>frame.key===item.frameKey&&frame.approved)).length;
   const finish=()=>close(saved?.uploaded??0,saved?.approved??0);
@@ -82,7 +84,7 @@ export function BatchImageUploadDialog({frames,shot,projectId=shot?.projectId,op
     if(approve&&pictures.length&&projectId){
       setApproving({done:0,total:1,label:'Approving the uploaded pictures…'});
       const report=(frameKey:string,text:string)=>setResults(current=>({...current,[rows.get(frameKey)!]:text}));
-      const outcome=await approveUploaded(pictures,{projectId,openingKey,request,report,progress:(done,total,label)=>setApproving({done,total,label})});
+      const outcome=await approveUploaded(pictures,{projectId,openingKey,openings,request,report,progress:(done,total,label)=>setApproving({done,total,label})});
       approved=outcome.approved;failed+=outcome.failed;
       setApproving(null);
     }
@@ -90,11 +92,12 @@ export function BatchImageUploadDialog({frames,shot,projectId=shot?.projectId,op
     if(failed)setSaved({uploaded:count,approved});else close(count,approved);
   }
   return createPortal(<dialog ref={ref} className="video-upload-dialog batch-upload-dialog" aria-labelledby="batch-upload-title" onCancel={e=>{e.preventDefault();if(!running)finish();}}>
-    <div className="dialog-title"><h2 id="batch-upload-title">{referencesOnly?'Upload References':'Upload Images to This Shot'}</h2><button type="button" className="icon" aria-label="Close" disabled={running} onClick={finish}><X/></button></div>
+    <div className="dialog-title"><h2 id="batch-upload-title">{referencesOnly?'Upload References':scene?'Upload Scene Artwork':'Upload Images to This Shot'}</h2><button type="button" className="icon" aria-label="Close" disabled={running} onClick={finish}><X/></button></div>
     <div className="form dialog-form upload-dialog">
       <label>Choose images or a ZIP<input type="file" multiple accept={[...batchAcceptTypes,'.zip','application/zip'].join(',')} disabled={running||reading} onChange={e=>{const chosen=Array.from(e.target.files??[]);e.target.value='';void pick(chosen);}}/></label>
       <small className="dialog-meta">{referencesOnly
         ?'A file goes to a reference by its assigned filename, or by the reference’s exact name. Upload saves candidates for you to review and leaves approved artwork in place.'
+        :scene?'Each picture goes to the shot and frame its filename names, as the scene prompt names it. A picture named for one of the scene’s references goes to that reference. Upload saves candidates for you to review and leaves approved artwork in place.'
         :'A file named IMAGE-2, or ending img-2 as the shot prompt names it, goes to the second frame. A picture named for one of the shot’s references goes to that reference. Upload saves candidates for you to review and leaves approved artwork in place. Other files fill the frames still free, in the order chosen.'}</small>
       {reading&&<p role="status">Reading the ZIP…</p>}
       {pickError&&<p role="alert" className="warn-text dialog-error">{pickError}</p>}
