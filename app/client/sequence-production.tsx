@@ -20,6 +20,7 @@ import {pictureSource,shotSource} from '../shared/media-source.ts';
 import {ImageUploadDialog,VideoUploadDialog} from './upload-dialogs.tsx';
 import type {ArtworkLifecycle} from '../shared/artwork-lifecycle.ts';
 import {ImagePromptInspector,ReferenceWorkspace} from './imagegen-inspector.tsx';
+import {missingApproval,ownReferences,referenceTargets,ReferencePromptDialog,type ReferencePromptScope} from './reference-prompt-dialog.tsx';
 import {ArtworkReview,AiAssessment,useSavedReviews} from './artwork-review.tsx';
 import {ReferenceInspectDialog} from './reference-inspect.tsx';
 import {TextOverlayDialog} from './text-overlay.tsx';
@@ -697,6 +698,8 @@ export function SequenceProduction({project,scenes,assets,jobs,savedImagesKey,pl
   const selectedShot=isSceneAssets&&view==='Visuals'&&shot&&!sequence&&scopedShots[0]?.sequences.some(seq=>seq.fullFrame)?scopedShots[0]:undefined;
   // Missing references close the artwork step, so Reference Artwork offers the shot's prompt and upload for a chosen shot.
   const [externalShot,setExternalShot]=useState(''),[externalPick,setExternalPick]=useState('');
+  const [referencePrompt,setReferencePrompt]=useState<ReferencePromptScope|null>(null),[referenceUploadOpen,setReferenceUploadOpen]=useState(false);
+  const referenceRows=ownReferences(sheet?.references??[]);
   const externalShots=(sheet?.shots??[]).filter(q=>(!scene||scene==='auto'||q.sceneId===scene)&&q.sequences.some(seq=>seq.fullFrame));
   const workShot=selectedShot??externalShots.find(q=>q.id===externalShot);
   const sequenceOrder=(use:Use)=>scopedShots.findIndex(q=>q.id===use.shotId);
@@ -783,7 +786,7 @@ export function SequenceProduction({project,scenes,assets,jobs,savedImagesKey,pl
   // The frames of this shot, then its references: one upload takes both ZIP files.
   const uploadTargets=[
     ...shotFrames.map((frame,index)=>index===0&&openingReused?{...frame,keep:true,label:'Opening Frame (approved)'}:frame),
-    ...shotReferenceList.filter(item=>item.kind!=='opening').map(item=>({key:'ref:'+item.id,label:'Reference · '+item.name,keep:true,match:item.file})),
+    ...referenceTargets((sheet?.references??[]).filter(row=>shotReferenceList.some(item=>item.id===row.id))),
   ];
   const openingPending=openingRow&&(pendingImages.get(openingRow.fingerprint)??(openingRow.lifecycle.status==='generating'?'Generating…':undefined));
   const shotPending=shotStates.some(({row})=>isGenerating(row));
@@ -1518,6 +1521,11 @@ export function SequenceProduction({project,scenes,assets,jobs,savedImagesKey,pl
             {([['ref-copy-prompt','Copy entire shot prompt',setShotPromptOpen],['ref-upload-images','Upload Images to This Shot',setBatchUploadOpen]] as const).map(([id,label,open])=>
               <button type="button" key={id} id={id} disabled={busy} onClick={()=>{setExternalShot(externalShots.find(q=>q.id===externalPick)?.id??externalShots[0]!.id);open(true);}}>{label}</button>)}
           </div>}
+          {!reviewOnly&&referenceRows.length>0&&<div className="reference-external-row" role="group" aria-label="External reference generation">
+            <button type="button" id="ref-copy-all" onClick={()=>setReferencePrompt({mode:'all',group:'all'})}>Copy All References Prompt</button>
+            <button type="button" id="ref-copy-missing" disabled={!referenceRows.some(missingApproval)} onClick={()=>setReferencePrompt({mode:'missing',group:'all'})}>Copy Missing References Prompt ({referenceRows.filter(missingApproval).length})</button>
+            <button type="button" id="ref-upload-all" disabled={busy} onClick={()=>setReferenceUploadOpen(true)}>Upload References</button>
+          </div>}
           <div className="reference-workflow-banner">
             <div><strong>{showAllReferences||!scene?'Project reference artwork':(planning?.scenes.find(s=>s.id===scene)?.title??scopedShots[0]?.sceneTitle??'Selected scene')+' · Reference artwork'}</strong>
               <p>{displayRefNeeds.length?'Create or choose the required references below, then approve them. This won’t start artwork generation.':'Review reference artwork, then open Artwork & Keyframes when you are ready.'}</p></div>
@@ -1527,7 +1535,7 @@ export function SequenceProduction({project,scenes,assets,jobs,savedImagesKey,pl
             <ArtworkReview projectId={project.id} scene="" jobs={jobs} busy={reviewBusy} generateBusy={queueBusy} pending={pendingImages} version={sheet} only="references" toolbarOnly labels={false}
               batchLines={()=>[]} onBatchRedo={()=>{}} frameInspector={()=>null}/>
           </div>
-          <ReferenceWorkspace projectId={project.id} rows={galleryReferences} focusIds={referenceFocus} results={sheet.referenceCandidates} busy={busy} generateBusy={queueBusy} reviewBusy={reviewBusy} saved={savedReviews} pending={pendingImages} onWorkChange={onWorkChange?setReferenceAction:undefined} onChange={async()=>{setStatus('');await reload();refresh();}}/>
+          <ReferenceWorkspace onInteractivePrompt={id=>setReferencePrompt({mode:'all',group:'all',id})} projectId={project.id} rows={galleryReferences} focusIds={referenceFocus} results={sheet.referenceCandidates} busy={busy} generateBusy={queueBusy} reviewBusy={reviewBusy} saved={savedReviews} pending={pendingImages} onWorkChange={onWorkChange?setReferenceAction:undefined} onChange={async()=>{setStatus('');await reload();refresh();}}/>
         </>}
         {tab!=='References'&&rows.some(a=>frameModels[a.fingerprint])&&<p className="seq-own">{rows.filter(a=>frameModels[a.fingerprint]).length} frame(s) in this selection have their own model.
           <button type="button" disabled={busy} onClick={()=>setFrameModels(old=>Object.fromEntries(Object.entries(old).filter(([key])=>!rows.some(a=>a.fingerprint===key))) as typeof old)}>Reset frame model choices</button></p>}
@@ -1764,6 +1772,8 @@ export function SequenceProduction({project,scenes,assets,jobs,savedImagesKey,pl
     {!sheet&&error&&<div className="form"><p role="alert" className="error">{error}</p><button type="button" disabled={!!work||!online} onClick={async()=>{setWork('Refreshing production plan');try{await reload();setError('');}catch(e){setError((e as Error).message);}finally{setWork('');}}}>Reload production plan</button>{work&&<Progress label={work}/>}</div>}
     {!reviewOnly&&sheet&&<nav className="v2-stage-footer" aria-label="Production workspace navigation"><button type="button" disabled={!!work||activeStep<=0} onClick={()=>openStep(workspaceSteps[activeStep-1]!.id)}>Previous workspace</button><span className="muted">{activeStep+1} of {workspaceSteps.length} · {workspaceSteps[activeStep]?.label}</span><button type="button" disabled={!!work||referenceGate||activeStep>=workspaceSteps.length-1} onClick={()=>openStep(workspaceSteps[activeStep+1]!.id)}>Next workspace</button></nav>}
     {frameUploadDialog()}
+    {referencePrompt&&<ReferencePromptDialog project={project} rows={sheet?.references??[]} renderingStyle={sheet?.renderingStyle} artisticDirection={sheet?.artisticDirection} scope={referencePrompt} close={()=>setReferencePrompt(null)}/>}
+    {referenceUploadOpen&&<BatchImageUploadDialog frames={referenceTargets(sheet?.references??[])} projectId={project.id} upload={(key,file)=>uploadReference(key.slice(4),file,()=>{})} close={async uploaded=>{setReferenceUploadOpen(false);if(uploaded>0){await reload();refresh();setStatus(`${uploaded} ${uploaded===1?'reference':'references'} saved as candidates. Review and approve each one before use.`);}}}/>}
     {batchUploadOpen&&workShot&&<BatchImageUploadDialog shot={shotFileId} frames={uploadTargets} upload={(key,file)=>key.startsWith('ref:')?uploadReference(key.slice(4),file,()=>{}):uploadOpeningImage(project.id,key,file,()=>{},()=>{})} close={async uploaded=>{setBatchUploadOpen(false);setExternalShot('');if(uploaded>0){await reload();refresh();setStatus(`${uploaded} ${uploaded===1?'image':'images'} saved as candidates. Prepare and approve them before use.`);}}}/>}
     {shotPromptOpen&&workShot&&<ShotPromptDialog title={workShot.title} seconds={workShot.seconds} aspectRatio={project.format} style={sheet?.renderingStyle??'Not set'} states={shotPromptStates}
       options={{aspectRatio:project.format,renderingStyle:sheet?.renderingStyle,artisticDirection:sheet?.artisticDirection,projectName:project.title,sceneTitle:workShot.sceneTitle,shotTitle:workShot.title,seconds:workShot.seconds,files:shotFileId}}

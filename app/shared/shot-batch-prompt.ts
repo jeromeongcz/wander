@@ -1,10 +1,9 @@
 import {projectSuffix,shotFileStem,type ShotFileId} from './shot-file-names.ts';
+import {referenceBlock,type ReferenceRequest} from './reference-request.ts';
 
 /** One picture of a shot, in the order the shot plays. */
 export type ShotBatchState={opening:boolean;at:number;description:string;framing?:string;focus?:string;subjects?:string[];preserve?:string};
 export type ShotPromptMode='interactive'|'batch';
-/** A required reference that has to be made before the shot. `prompt` is its saved reference prompt, never written here. */
-export type MissingReference={id:string;name:string;kind:string;file:string;prompt:string;aspectRatio?:string};
 export type ShotBatchOptions={
   aspectRatio?:string;renderingStyle?:string;artisticDirection?:string;references?:{file:string;name:string;kind:string}[];
   projectName?:string;sceneTitle?:string;shotTitle?:string;seconds?:number;files?:ShotFileId;
@@ -15,7 +14,7 @@ export type ShotBatchOptions={
   /** Positions (0-based) of the pictures wanted; all of them when left out. */
   selected?:readonly number[];
   /** Interactive runs only. References to generate first, in order. */
-  missingReferences?:readonly MissingReference[];
+  missingReferences?:readonly ReferenceRequest[];
   /** Approved references that cannot be downloaded; the chat asks for them and never remakes them. */
   unavailableReferences?:readonly {name:string;kind:string}[];
   /** What the project has not authored, so it cannot be generated, as "Name: what is missing". */
@@ -194,13 +193,6 @@ export function shotImageBlock(state:ShotBatchState,index:number,file?:string):s
   return lines;
 }
 
-/** One reference to generate: its number, identifier and filename, then its own authored prompt. */
-export function referenceBlock(item:MissingReference,index:number,openingFile?:string):string[]{
-  return [`REFERENCE ${index+1} — ${clean(item.name)}`,`Type: ${item.kind} reference`,`Reference identifier: ${item.id}`,`Filename: ${item.file}`,
-    ...(item.aspectRatio?[`Aspect ratio: ${item.aspectRatio}`]:[]),'Generation instructions:',item.prompt.trim(),'Dependencies:',
-    openingFile?`Match the appearance already established in ${openingFile}. Keep this reference's own composition; do not redraw the shot.`:'None.'];
-}
-
 /** The whole-shot prompt, built from saved data only. Empty when there is nothing to ask for. */
 export function shotBatchPrompt(states:readonly ShotBatchState[],options:ShotBatchOptions={}):string{
   const interactive=(options.mode??'interactive')==='interactive';
@@ -250,7 +242,7 @@ export function shotBatchPrompt(states:readonly ShotBatchState[],options:ShotBat
       ...unavailable.map(item=>`- ${clean(item.name)} (${item.kind} reference) — approved, but not attached. Ask me for it; do not regenerate it.`),
       '','Use each attached reference for its assigned purpose.',
       'If any required reference or approved opening frame becomes inaccessible, stop and request the missing attachment. Do not invent substitutes.']],
-    ...(missing.length?[['Missing Reference Requests',missing.flatMap((item,index)=>[...(index?['']:[]),...referenceBlock(item,index,opening?.file)])] as [string,string[]]]:[]),
+    ...(missing.length?[['Missing Reference Requests',missing.flatMap((item,index)=>[...(index?['']:[]),...referenceBlock(opening?{...item,dependencies:`Match the appearance already established in ${opening.file}. Keep this reference's own composition; do not redraw the shot.`}:item,index)])] as [string,string[]]]:[]),
     ...(unknown.length?[['Missing Information',[...list(unknown.map(clean)),'','Tell me what is missing and stop before the opening frame and keyframes. Do not invent it.']] as [string,string[]]]:[]),
     ...(wanted.length?[['Image Requests',[...requests,...follow,'Do not generate unrequested visual states.']] as [string,string[]]]:[]),
     ['Interactive Execution',INTERACTIVE],['Quality Review',REVIEW],['Output Requirements',OUTPUT],

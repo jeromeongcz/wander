@@ -5,6 +5,7 @@ import {request} from './api.ts';
 import {Popup} from './popup.tsx';
 import {zipFiles,type ZipFile} from './zip.ts';
 import {externalClipboardText} from '../shared/external-prompts/profiles.ts';
+import {referenceRequestFile,referenceType} from '../shared/reference-request.ts';
 import {type ShotReference} from '../shared/shot-references.ts';
 import {requestedImages,shotBatchPrompt,shotImageBlock,SHOT_PROMPT_HEADINGS,type ShotBatchOptions,type ShotBatchState,type ShotPromptMode} from '../shared/shot-batch-prompt.ts';
 import {shotFileStem,type ShotFileId} from '../shared/shot-file-names.ts';
@@ -80,7 +81,8 @@ export function ShotPromptDialog({title,seconds,aspectRatio,style,states,options
     ...toMake.flatMap(item=>details[item.id]?.failed?[`${item.name}: its reference prompt could not be loaded`]:details[item.id]?.authored===false?[`${item.name}: no authored reference description`]:[]),
     ...unlisted.map(name=>`${name}: no reference entry in the project`),
   ];
-  const missingReferences=toMake.filter(usable).map(item=>({id:item.id,name:item.name,kind:KIND[item.kind].toLowerCase(),file:item.file,prompt:prompts[item.id]!,aspectRatio:details[item.id]?.aspectRatio}));
+  const missingReferences=toMake.filter(usable).map(item=>{const reference={id:item.id,name:item.name,type:referenceType({kind:item.kind})};
+    return {...reference,file:referenceRequestFile(options.files.projectId,reference),prompt:prompts[item.id]!,aspectRatio:details[item.id]?.aspectRatio};});
   // Only approved pictures are named as attachments; a background is the shot's environment.
   const attached=references.filter(item=>item.ready).map(item=>({file:item.file,name:item.name,kind:item.kind==='background'?'environment':item.kind}));
   const prompt=loading?'':shotBatchPrompt(states,{...options,references:attached,openingApproved,mode,selected,missingReferences,missingInformation:unknown,

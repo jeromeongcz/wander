@@ -104,14 +104,14 @@ test('B and C: importing over a shot keeps the approved opening frame and earlie
   assert.equal(after.candidates.length,2,'the earlier version stays in history');
 });
 
-const ren={id:'ren-id',name:'Sato Ren',kind:'character',file:'Sato-Ren.png',prompt:'An old traveller, full body, plain background.',aspectRatio:'16:9'};
-const lantern={id:'lantern-id',name:'Shrine Lantern',kind:'object',file:'Shrine-Lantern.png',prompt:'A mossy stone lantern.'};
+const ren={id:'ren-id',name:'Sato Ren',type:'character',file:'Sato-Ren.png',prompt:'An old traveller, full body, plain background.',aspectRatio:'16:9'};
+const lantern={id:'lantern-id',name:'Shrine Lantern',type:'object',file:'Shrine-Lantern.png',prompt:'A mossy stone lantern.'};
 const at=(text,part)=>{const index=text.indexOf(part);assert.ok(index>=0,part);return index;};
 
 test('missing references are made first, one at a time, then the shot, then two ZIPs',()=>{
   const text=shotBatchPrompt(states,{files,references:[lane],missingReferences:[ren,lantern]});
   assert.match(text,/Reference generation status: 2 to generate before the shot\nTotal requested reference images: 2\nTotal requested shot images: 3\nTotal generation operations: 5\n/);
-  assert.match(text,/REFERENCE 1 — Sato Ren\nType: character reference\nReference identifier: ren-id\nFilename: Sato-Ren\.png\nAspect ratio: 16:9\nGeneration instructions:\nAn old traveller, full body, plain background\.\nDependencies:\nNone\./);
+  assert.match(text,/REFERENCE 1 — Sato Ren\nReference type: character\nReference identifier: ren-id\nFilename: Sato-Ren\.png\nAspect ratio: 16:9\nGeneration instructions:\nAn old traveller, full body, plain background\.\nDependencies:\nNone\./);
   assert.ok(at(text,'REFERENCE 1')<at(text,'REFERENCE 2')&&at(text,'REFERENCE 2')<at(text,'IMAGE 1 —'));
   assert.match(text,/Do not generate the opening frame or any keyframe until every required reference/);
   assert.match(text,/does not approve it in WanderHub/);
@@ -146,7 +146,7 @@ test('with everything approved nothing extra is added, and batch never makes ref
 });
 
 test('reference pictures go to their reference by name and never take a frame number',()=>{
-  const targets=[...frames,{key:'ref:ren',label:'Reference · Sato Ren',keep:true,match:'Sato-Ren.png'},{key:'ref:2',label:'Reference · Image 2',keep:true,match:'Image-2.png'}];
+  const targets=[...frames,{key:'ref:ren',label:'Character · Sato Ren',keep:true,reference:{id:'ren-id',type:'character',name:'Sato Ren'}},{key:'ref:2',label:'Object · Image 2',keep:true,reference:{id:'img-2',type:'object',name:'Image 2'}}];
   const assigned=assignFiles(['sato_ren (1).PNG','b2cae-scene1-shot1-img-2.png','dusk.png','IMAGE-5.png'].map(file),targets);
   assert.deepEqual(assigned.map(item=>item.frameKey),['ref:ren','f2','f1',null]);
   assert.match(batchProblems(assigned,targets,files)[0].message,/no image 5/);

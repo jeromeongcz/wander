@@ -2540,3 +2540,13 @@ Approve & switch failed silently when the browser read a clip 0.04 s longer than
 - Filenames use the last five characters of the project ID (`b2cae-scene1-shot1-img-2.png`). Names with the earlier longer suffix still import.
 - Upload: a numbered file goes to its own frame or none (a repeated or out-of-range number must be resolved). An approved opening frame is only filled by a file that names it, and as a new candidate; the approved picture is not replaced.
 - Checked: shot unit and server tests, typecheck, build, and the popup and upload dialog on a copy of a project at four screen sizes. Not checked: the prompts in an external AI chat, and a physical phone.
+
+### Missing and standalone references in external generation
+
+- The entire-shot interactive prompt generates required references that are not approved before the opening frame and keyframes, one at a time, and packages them separately (`<project>-sceneN-shotM-references.zip`). Approved references are attached, never regenerated; unauthored ones are reported.
+- **Reference Artwork** has Copy All References Prompt, Copy Missing References Prompt, Upload References and, per reference, Copy interactive prompt. The dialog narrows by type and downloads approved references to attach.
+- Reference filenames: `<project>-ref-<type>-<name>-<last five of the reference ID>.png`. A reference's exact plain name also maps. Ambiguous, unknown and other-project files are never guessed.
+- Uploads become unapproved candidates. The shot and reference dialogs share one matcher and uploader.
+- Missing references close the Artwork & Keyframes step, so the shot prompt and shot upload are also offered in Reference Artwork. The gate itself is unchanged.
+- `external-prompt` for a reference now says whether anything was authored; restart the app for it.
+- Checked: unit and server tests, typecheck, build, and both flows on a copy of a project. Browser tests for these screens have six failures that also happen on main. Not checked: any prompt in an external AI chat, and a physical phone.

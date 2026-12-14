@@ -1,14 +1,16 @@
 import {useEffect,useMemo,useRef,useState} from 'react';
 import {createPortal} from 'react-dom';
 import {X} from 'lucide-react';
-import {archiveProblem,assignFiles,batchAcceptTypes,batchProblems,type BatchAssignment,type BatchFrame} from '../shared/batch-upload.ts';
+import {archiveProblem,assignFiles,batchAcceptTypes,batchProblems,SKIP,type BatchAssignment,type BatchFrame} from '../shared/batch-upload.ts';
 import type {ShotFileId} from '../shared/shot-file-names.ts';
 import {readZipImages} from '../shared/zip-read.ts';
 
 const isZip=(file:File)=>/\.zip$/i.test(file.name)||file.type==='application/zip';
 
 /** Choose several pictures or a ZIP of them, check where each one goes, then upload them one at a time. A failed file does not stop the rest. */
-export function BatchImageUploadDialog({frames,shot,upload,close}:{frames:BatchFrame[];shot?:ShotFileId;upload:(frameKey:string,file:File)=>Promise<unknown>;close:(uploadedCount:number)=>void}){
+export function BatchImageUploadDialog({frames,shot,projectId=shot?.projectId,upload,close}:{frames:BatchFrame[];shot?:ShotFileId;
+  /** Needed to refuse another project's files; taken from `shot` when there is one. */
+  projectId?:string;upload:(frameKey:string,file:File)=>Promise<unknown>;close:(uploadedCount:number)=>void}){
   const ref=useRef<HTMLDialogElement>(null);
   const [files,setFiles]=useState<File[]>([]);
   const [overrides,setOverrides]=useState<Record<string,string>>({});
@@ -20,11 +22,15 @@ export function BatchImageUploadDialog({frames,shot,upload,close}:{frames:BatchF
   const [saved,setSaved]=useState<number|null>(null);
   // Modal, so it opens over the screen. A plain open dialog is placed at the far end of the page.
   useEffect(()=>{const el=ref.current;el?.showModal();return()=>el?.close();},[]);
+  const referencesOnly=frames.every(frame=>frame.reference);
+  const [previews,setPreviews]=useState<string[]>([]);
+  useEffect(()=>{const urls=files.map(file=>URL.createObjectURL(file));setPreviews(urls);return()=>urls.forEach(url=>URL.revokeObjectURL(url));},[files]);
   const assignments:BatchAssignment[]=useMemo(()=>{
-    const base=assignFiles(files.map(file=>({name:file.name,type:file.type,size:file.size})),frames);
-    return base.map((item,index)=>{const key=files[index]?.name+'#'+index;const picked=overrides[key];return picked?{...item,frameKey:picked,source:'manual' as const}:item;});
-  },[files,frames,overrides]);
+    const base=assignFiles(files.map(file=>({name:file.name,type:file.type,size:file.size})),frames,projectId);
+    return base.map((item,index)=>{const key=files[index]?.name+'#'+index;const picked=overrides[key];return picked?{...item,frameKey:picked,source:'manual' as const,issue:undefined}:item;});
+  },[files,frames,overrides,projectId]);
   const problems=batchProblems(assignments,frames,shot);
+  const sending=assignments.filter(item=>item.frameKey!==SKIP).length;
   const labelOf=(key:string|null)=>frames.find(frame=>frame.key===key)?.label??'Choose a frame';
   async function pick(chosen:File[]){
     if(!chosen.length)return;
@@ -32,7 +38,7 @@ export function BatchImageUploadDialog({frames,shot,upload,close}:{frames:BatchF
     try{
       const pictures:File[]=[];
       for(const file of chosen){
-        const wrong=isZip(file)?archiveProblem(file.name,shot):null;
+        const wrong=isZip(file)?archiveProblem(file.name,shot,projectId):null;
         if(wrong)throw new Error(wrong);
         if(isZip(file))pictures.push(...(await readZipImages(file)).map(image=>new File([image.bytes],image.name,{type:image.type})));
         else pictures.push(file);
@@ -46,7 +52,7 @@ export function BatchImageUploadDialog({frames,shot,upload,close}:{frames:BatchF
     setRunning(true);setResults({});setDone(0);
     let count=0,failed=0;
     for(const [index,item] of assignments.entries()){
-      const file=files[index];if(!file||!item.frameKey)continue;
+      const file=files[index];if(!file||!item.frameKey||item.frameKey===SKIP)continue;
       const key=file.name+'#'+index;
       setResults(current=>({...current,[key]:'Uploading…'}));
       try{await upload(item.frameKey,file);count++;setResults(current=>({...current,[key]:'Saved as a candidate'}));}
@@ -57,21 +63,25 @@ export function BatchImageUploadDialog({frames,shot,upload,close}:{frames:BatchF
     if(failed)setSaved(count);else close(count);
   }
   return createPortal(<dialog ref={ref} className="video-upload-dialog batch-upload-dialog" aria-labelledby="batch-upload-title" onCancel={e=>{e.preventDefault();if(!running)close(saved??0);}}>
-    <div className="dialog-title"><h2 id="batch-upload-title">Upload Images to This Shot</h2><button type="button" className="icon" aria-label="Close" disabled={running} onClick={()=>close(saved??0)}><X/></button></div>
+    <div className="dialog-title"><h2 id="batch-upload-title">{referencesOnly?'Upload References':'Upload Images to This Shot'}</h2><button type="button" className="icon" aria-label="Close" disabled={running} onClick={()=>close(saved??0)}><X/></button></div>
     <div className="form dialog-form upload-dialog">
       <label>Choose images or a ZIP<input type="file" multiple accept={[...batchAcceptTypes,'.zip','application/zip'].join(',')} disabled={running||reading} onChange={e=>{const chosen=Array.from(e.target.files??[]);e.target.value='';void pick(chosen);}}/></label>
-      <small className="dialog-meta">A file named IMAGE-2, or ending img-2 as the shot prompt names it, goes to the second frame. A picture named for one of the shot's references goes to that reference; approve references in WanderHub afterwards. Uploads are saved as candidates; approved artwork is not replaced. Other files fill the frames still free, in the order chosen. Check each frame before uploading.</small>
+      <small className="dialog-meta">{referencesOnly
+        ?'A file goes to a reference by its assigned filename, or by the reference’s exact name. Uploads are saved as candidates for you to review and approve; approved artwork is not replaced.'
+        :'A file named IMAGE-2, or ending img-2 as the shot prompt names it, goes to the second frame. A picture named for one of the shot’s references goes to that reference; approve references in WanderHub afterwards. Uploads are saved as candidates; approved artwork is not replaced. Other files fill the frames still free, in the order chosen.'}</small>
       {reading&&<p role="status">Reading the ZIP…</p>}
       {pickError&&<p role="alert" className="warn-text dialog-error">{pickError}</p>}
       {saved!==null&&<p role="status">{saved} of {files.length} saved as candidates. See the reason beside each picture that failed.</p>}
       {files.length>0&&<ul className="batch-list" aria-label="Chosen images">{assignments.map((item,index)=>{
         const key=(files[index]?.name??'')+'#'+index;
+        const problem=problems.find(other=>other.fileName===item.file.name);
         return <li key={key}>
+          {previews[index]&&<img src={previews[index]} alt=""/>}
           <span className="batch-name">{item.file.name}</span>
-          <select aria-label={`Frame for ${item.file.name}`} value={item.frameKey??''} disabled={running} onChange={e=>setOverrides(current=>({...current,[key]:e.target.value}))}>
-            <option value="">Choose a frame</option>{frames.map(frame=><option key={frame.key} value={frame.key}>{frame.label}</option>)}
+          <select aria-label={`${referencesOnly?'Reference':'Frame'} for ${item.file.name}`} value={item.frameKey??''} disabled={running} onChange={e=>setOverrides(current=>({...current,[key]:e.target.value}))}>
+            <option value="">{referencesOnly?'Choose a reference':'Choose a frame'}</option><option value={SKIP}>Do not upload</option>{frames.map(frame=><option key={frame.key} value={frame.key}>{frame.label}</option>)}
           </select>
-          <small className="batch-source">{item.source==='name'?'from name':item.source==='order'?'by order':item.source==='manual'?'chosen':''}</small>
+          <small className={'batch-source'+(problem?' warn-text':'')}>{item.frameKey===SKIP?'Left out':problem?'Needs attention':item.source==='name'?'Ready · from name':item.source==='order'?'Ready · by order':'Ready · chosen'}</small>
           {results[key]&&<small role="status">{results[key]}</small>}
         </li>;
       })}</ul>}
@@ -80,7 +90,7 @@ export function BatchImageUploadDialog({frames,shot,upload,close}:{frames:BatchF
     </div>
     <div className="dialog-actions">
       <button type="button" disabled={running} onClick={()=>close(saved??0)}>{saved===null?'Cancel':'Done'}</button>
-      <button type="button" className="primary" disabled={!files.length||problems.length>0||running||saved!==null} onClick={()=>void start()}>Upload {files.length||''} {files.length===1?'image':'images'}</button>
+      <button type="button" className="primary" disabled={!sending||problems.length>0||running||saved!==null} onClick={()=>void start()}>Upload {sending||''} {sending===1?'image':'images'}</button>
     </div>
   </dialog>,document.body);
 }
