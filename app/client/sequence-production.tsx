@@ -11,7 +11,8 @@ import {Popup} from './popup.tsx';
 import {BatchImageUploadDialog} from './batch-image-upload.tsx';
 import {shotBatchPrompt,shotImageBlock} from '../shared/shot-batch-prompt.ts';
 import {ShotPromptDialog} from './shot-prompt-dialog.tsx';
-import {shotReferences} from '../shared/shot-references.ts';
+import {projectSuffix,shotFileStem} from '../shared/shot-file-names.ts';
+import {openingReference,shotReferences} from '../shared/shot-references.ts';
 import {visualReviewCriteria} from '../shared/visual-review.ts';
 import {LookReview} from './visual-review.tsx';
 import type {VisualReview,VisualReviewChoice} from '../shared/visual-review.ts';
@@ -760,11 +761,19 @@ export function SequenceProduction({project,scenes,assets,jobs,savedImagesKey,pl
   },[]);
   const [batchUploadOpen,setBatchUploadOpen]=useState(false);
   const shotPromptStates=shotStates.filter(({row},index)=>shotStates.findIndex(other=>other.row.fingerprint===row.fingerprint)===index).map(({row,use})=>({opening:use===opening?.use,at:frameTime(use,row),description:row.visualContext?.state??'',framing:row.visualContext?.framing,focus:row.visualContext?.focus,subjects:(row.visualContext?.identities??[]).map(item=>item.name??'').filter(Boolean),preserve:row.visualContext?.preserve}));
-  const shotReferenceList=shotReferences(selectedShot?.cast??[],sheet?.references??[]);
-  const shotPromptText=shotBatchPrompt(shotPromptStates,{aspectRatio:project.format,renderingStyle:sheet?.renderingStyle,artisticDirection:sheet?.artisticDirection,
-    references:shotReferenceList.filter(item=>item.ready).map(item=>({file:item.file,name:item.name,kind:item.kind==='background'?'environment':item.kind}))});
   const [shotPromptOpen,setShotPromptOpen]=useState(false);
   const openingCurrent=openingRow&&!openingRow.referenceOutdated?openingRow.candidates.find(c=>isApprovedVersion(openingRow,c))??openingRow.candidates.find(currentCandidate):undefined;
+  const openingState=shotPromptStates.find(state=>state.opening);
+  // Filenames carry the project, scene and shot, so an upload can tell which shot a picture was made for.
+  const shotFileId={suffix:projectSuffix(project.id),
+    scene:[...new Set((sheet?.shots??[]).map(item=>item.sceneId))].indexOf(selectedShot?.sceneId??'')+1,
+    shot:(sheet?.shots??[]).filter(item=>item.sceneId===selectedShot?.sceneId).findIndex(item=>item.id===selectedShot?.id)+1};
+  const shotReferenceList=[
+    ...(openingRow&&openingCurrent?[openingReference(openingCurrent.prepared?.asset_id??openingCurrent.id,isApprovedVersion(openingRow,openingCurrent),openingState?shotImageBlock(openingState,0).join('\n'):'')]:[]),
+    ...shotReferences(selectedShot?.cast??[],sheet?.references??[]),
+  ];
+  const shotPromptText=shotBatchPrompt(shotPromptStates,{aspectRatio:project.format,renderingStyle:sheet?.renderingStyle,artisticDirection:sheet?.artisticDirection,projectName:project.title,sceneTitle:selectedShot?.sceneTitle,shotTitle:selectedShot?.title,seconds:selectedShot?.seconds,files:shotFileId,
+    references:shotReferenceList.filter(item=>item.ready).map(item=>({file:item.file,name:item.name,kind:item.kind==='background'?'environment':item.kind}))});
   const openingPending=openingRow&&(pendingImages.get(openingRow.fingerprint)??(openingRow.lifecycle.status==='generating'?'Generating…':undefined));
   const shotPending=shotStates.some(({row})=>isGenerating(row));
   const openingApproved=!!openingRow?.covered||!!openingRow?.lifecycle.approved&&(sheet?.openingFrameApproval?.openings?.find(item=>item.fingerprint===openingRow.fingerprint)?.approved??true);
@@ -1301,9 +1310,9 @@ export function SequenceProduction({project,scenes,assets,jobs,savedImagesKey,pl
                 })}
               </div>}
             </div>
-            {batchUploadOpen&&<BatchImageUploadDialog frames={shotFrames} upload={(key,file)=>uploadOpeningImage(project.id,key,file,()=>{},()=>{})} close={async uploaded=>{setBatchUploadOpen(false);if(uploaded>0){await reload();refresh();setStatus(`${uploaded} ${uploaded===1?'image':'images'} saved as candidates. Prepare and approve them before use.`);}}}/>}
+            {batchUploadOpen&&<BatchImageUploadDialog shot={shotFileId} frames={shotFrames} upload={(key,file)=>uploadOpeningImage(project.id,key,file,()=>{},()=>{})} close={async uploaded=>{setBatchUploadOpen(false);if(uploaded>0){await reload();refresh();setStatus(`${uploaded} ${uploaded===1?'image':'images'} saved as candidates. Prepare and approve them before use.`);}}}/>}
             {shotPromptOpen&&selectedShot&&<ShotPromptDialog title={selectedShot.title} seconds={selectedShot.seconds} aspectRatio={project.format} style={sheet?.renderingStyle??'Not set'} prompt={shotPromptText}
-              requests={shotPromptStates.map((state,index)=>({title:state.opening?'Opening Frame':`Keyframe ${index}`,time:`${state.at.toFixed(2)}s`,lines:shotImageBlock(state,index).slice(1)}))}
+              requests={shotPromptStates.map((state,index)=>({title:state.opening?'Opening Frame':`Keyframe ${index}`,time:`${state.at.toFixed(2)}s`,lines:shotImageBlock(state,index,`${shotFileStem(shotFileId)}-img-${index+1}.png`).slice(1)}))}
               references={shotReferenceList}
               close={()=>setShotPromptOpen(false)}/>}
           <section className="shot-motion-review" aria-label="Motion review">
