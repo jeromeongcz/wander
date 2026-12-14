@@ -5,6 +5,10 @@
 - Verified: 63 focused unit/integration tests passed; selected-state Actual ComfyUI output matches final workflow payload fields exactly and submitted zero mock generations; 324 native reference snapshots unchanged; typecheck/build/diff checks passed. Existing external prompt browser regression passed at 375/390/430 px.
 - Limitations: the native generation inspection dropdown was not independently checked in browser; explicit state references still use the existing candidate/version approval lifecycle; no live/artistic generation or real project mutation. Details: [Phase 3 appearance-state record](docs/PROMPT-ENGINEERING-V3-APPEARANCE-STATE.md). Phase 3 is on `feature/prompt-engineering-v3-phase3`; PR review gate pending.
 
+## Compact keyframe list and simpler shot player (2026-12-15)
+
+- Keyframe rows are shorter. The Play, Compare and Difference tabs are gone from the shot player, and its keyframe dots sit on the progress bar in amber.
+
 ## Upload progress bar (2026-12-15)
 
 - The batch upload popup shows a progress bar, for uploading and then for approving, with a count and percentage, pinned above its buttons so scrolling does not hide it. Each picture shows whether it is waiting, working, done or failed.

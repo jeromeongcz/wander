@@ -66,12 +66,12 @@ test('Artwork Shot Preview automatically plays active video with a separate resp
  for(const width of [375,390,430,768,1280]){
   await page.setViewportSize({width,height:900});
   const geometry=await player.evaluate(el=>{
-   const bounds=el.getBoundingClientRect(),mode=el.querySelector('.shot-mode-switch').getBoundingClientRect(),timeline=el.querySelector('.shot-timeline').getBoundingClientRect();
+   const bounds=el.getBoundingClientRect(),timeline=el.querySelector('.shot-timeline').getBoundingClientRect();
    const outside=[...el.querySelectorAll('*')].filter(x=>{const r=x.getBoundingClientRect();return r.width>0&&(r.left<bounds.left-1||r.right>bounds.right+1||x.scrollWidth>x.clientWidth+1);}).map(x=>x.className);
-   return {left:bounds.left,right:bounds.right,outside,modeBottom:mode.bottom,timelineTop:timeline.top};
+   return {left:bounds.left,right:bounds.right,outside,timelineTop:timeline.top,timelineBottom:timeline.bottom,buttonsTop:el.querySelector('.shot-player-buttons').getBoundingClientRect().top};
   });
   assert.ok(geometry.left>=0&&geometry.right<=width,JSON.stringify(geometry));assert.deepEqual(geometry.outside,[]);
-  assert.ok(geometry.timelineTop>=geometry.modeBottom+4,'timeline markers have their own row below mode tabs');
+  assert.ok(geometry.buttonsTop>=geometry.timelineBottom,'the timeline sits above the player buttons');
  }
  await page.locator('.shot-artwork-body').screenshot({path:'/tmp/wanderhub-video-coverage-desktop.png'});
  await page.setViewportSize({width:390,height:844});await player.screenshot({path:'/tmp/wanderhub-shot-preview-after.png'});

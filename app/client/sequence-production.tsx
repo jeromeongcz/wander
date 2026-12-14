@@ -274,7 +274,6 @@ function ComparePrecedingState({row,use,frames}:{row:Frame;use:Use;frames:Frame[
 function SequencePlayer({data,format,seek,onPosition,states}:{data:Preview;format:string;seek?:{at:number;serial:number};onPosition?:(at:number)=>void;states?:ShotPreviewState[]}){
   const region=useRef<HTMLElement>(null);
   const settings=useRef({speed:1,loop:false});
-  const [mode,setMode]=useState<'Playback'|'Compare'|'Difference overlay'>('Playback');
   const [fullscreenError,setFullscreenError]=useState('');
   const isDraft=!!states&&!data.shots.length;
   const pause=()=>{playing.current=false;setPlaying(false);};
@@ -433,28 +432,26 @@ function SequencePlayer({data,format,seek,onPosition,states}:{data:Preview;forma
   },[data,h,w,retry,isDraft]);
   const activeState=states?.reduce((index,state,i)=>state.seek<=at+1e-7?i:index,-1)??-1;
   const current=states?.[activeState];
-  const pairStart=Math.min(Math.max(activeState,0),Math.max((states?.length??0)-2,0));
-  const pair=states?.slice(pairStart,pairStart+2)??[];
   const picture=(state:ShotPreviewState|undefined)=>state?.src?<img src={state.src} alt={state.title}/>:<span>{state?.title??'State'} · Artwork missing</span>;
   return <section ref={region} className={states?'form shot-player':'form'} aria-label={states?'Shot preview':'Sequence preview'}>
     {states&&<h4>Shot Preview</h4>}
     <div className="shot-viewer">
-      <canvas ref={canvas} width={w} height={h} hidden={isDraft||mode!=='Playback'} className="sequence-preview" aria-label="Animated sequence"/>
-      {isDraft&&mode==='Playback'&&<div className="shot-preview-picture" style={{aspectRatio:w/h}}>{picture(current)}</div>}
-      {mode==='Compare'&&<div className="shot-preview-compare">{pair.map(state=><figure key={state.key}>{picture(state)}<figcaption>{state.title} · {state.at}s · {state.status}</figcaption></figure>)}</div>}
-      {mode==='Difference overlay'&&<div className="shot-preview-picture shot-preview-difference" style={{aspectRatio:w/h}}>{pair.every(state=>state.src)?pair.map(state=><img key={state.key} src={state.src} alt={state.title}/>):<span>Both states need artwork for a difference overlay.</span>}</div>}
+      <canvas ref={canvas} width={w} height={h} hidden={isDraft} className="sequence-preview" aria-label="Animated sequence"/>
+      {isDraft&&<div className="shot-preview-picture" style={{aspectRatio:w/h}}>{picture(current)}</div>}
       {buffering&&!isDraft&&<Progress label="Buffering preview frames"/>}
       {failure&&<div className="inline"><p role="alert" className="error">{failure}</p><button type="button" onClick={()=>setRetry(x=>x+1)}>Retry</button></div>}
       <div className="shot-viewer-controls">
-        {states&&<div className="shot-mode-switch" role="group" aria-label="Preview mode">{(['Playback','Compare','Difference overlay'] as const).map((option,index)=><button key={option} type="button" disabled={option!=='Playback'&&states.length<2} aria-pressed={mode===option} aria-label={option} title={option} onClick={()=>{pause();setMode(option);}}>{['Play','Compare','Difference'][index]}</button>)}</div>}
         {states?<div className="shot-timeline">
-          <div className="shot-timeline-markers" role="group" aria-label="Keyframe positions">{states.map((state,index)=><button key={state.key} type="button" style={{left:`${100*Math.max(0,Math.min(1,state.seek/data.seconds))}%`}} title={state.title+' · '+state.at+' s'} aria-label={state.title+' at '+state.at+' seconds'} aria-current={index===activeState?'step':undefined} onClick={()=>{pause();go(state.seek);}}><span aria-hidden="true"/></button>)}</div>
-          <input type="range" aria-label="Preview timeline" min={0} max={data.seconds} step={.01} value={at} onChange={e=>go(+e.target.value)}/>
+          {/* The dots sit on the slider's own track, where its thumb would be at each keyframe's time. */}
+          <div className="shot-timeline-track">
+            <input type="range" aria-label="Preview timeline" min={0} max={data.seconds} step={.01} value={at} style={{['--at' as string]:Math.max(0,Math.min(1,at/data.seconds))}} onChange={e=>go(+e.target.value)}/>
+            <div className="shot-timeline-markers" role="group" aria-label="Keyframe positions">{states.map((state,index)=><button key={state.key} type="button" style={{['--at' as string]:Math.max(0,Math.min(1,state.seek/data.seconds))}} title={state.title+' · '+state.at+' s'} aria-label={state.title+' at '+state.at+' seconds'} aria-current={index===activeState?'step':undefined} onClick={()=>{pause();go(state.seek);}}><span aria-hidden="true"/></button>)}</div>
+          </div>
           <div className="shot-timeline-scale" aria-hidden="true"><span>0 s</span><span>{data.seconds} s</span></div>
         </div>:<label className="sequence-preview-seek">Position<input type="range" aria-label="Preview position" min={0} max={data.seconds} step={.01} value={at} onChange={e=>go(+e.target.value)}/></label>}
         <div className="shot-player-buttons">
           {states&&<button type="button" aria-label="Previous keyframe" title="Previous keyframe" onClick={()=>step(-1)}><SkipBack size={16}/></button>}
-          <button type="button" aria-label={isPlaying?'Pause':'Play'} title={isPlaying?'Pause':'Play'} disabled={mode!=='Playback'||!!failure||buffering&&!isPlaying} onClick={()=>{if(!playing.current&&time.current>=data.seconds)go(0);playing.current=!playing.current;setPlaying(playing.current);}}>{isPlaying?<Pause size={16}/>:<Play size={16}/>}</button>
+          <button type="button" aria-label={isPlaying?'Pause':'Play'} title={isPlaying?'Pause':'Play'} disabled={!!failure||buffering&&!isPlaying} onClick={()=>{if(!playing.current&&time.current>=data.seconds)go(0);playing.current=!playing.current;setPlaying(playing.current);}}>{isPlaying?<Pause size={16}/>:<Play size={16}/>}</button>
           {states&&<button type="button" aria-label="Next keyframe" title="Next keyframe" onClick={()=>step(1)}><SkipForward size={16}/></button>}
           {states&&<button type="button" aria-label="Loop" title="Loop" aria-pressed={settings.current.loop} onClick={event=>{settings.current.loop=!settings.current.loop;event.currentTarget.setAttribute('aria-pressed',String(settings.current.loop));}}><Repeat size={16}/></button>}
           {states&&<select aria-label="Playback speed" title="Playback speed" defaultValue={1} onChange={e=>{settings.current.speed=+e.target.value;}}>{[.5,.75,1,1.25,1.5,2].map(speed=><option key={speed} value={speed}>{speed}×</option>)}</select>}
@@ -1124,7 +1121,7 @@ export function SequenceProduction({project,scenes,assets,jobs,savedImagesKey,pl
             <ol aria-label="Visual states">{shotVisuals.map(state=><li key={state.key}>
               <button type="button" className="shot-state-link" onClick={()=>setShotSeek(value=>({shotId:selectedShot.id,at:state.seek,serial:(value?.serial??0)+1}))}>
                 {state.src?<img src={state.src} alt=""/>:<ImageIcon size={20} aria-hidden="true"/>}
-                <span><strong>{state.title}</strong><small>{state.at}s</small>{state.src&&<StyleLine compact meta={state.meta} selected={sheet?.renderingStyle}/>}</span>
+                <span><span className="shot-state-name"><strong>{state.title}</strong><small>{state.at}s</small></span>{state.src&&<StyleLine compact meta={state.meta} selected={sheet?.renderingStyle}/>}</span>
                 <span className={'vi-pill '+(state.approved||state.status==='Covered by active video'?'approved':'locked')}>{state.status}</span>
               </button>
             </li>)}</ol>

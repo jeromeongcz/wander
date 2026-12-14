@@ -2173,12 +2173,6 @@ button .ai-spark{flex:none;margin-right:6px;vertical-align:-2px}
 .shot-player .sequence-preview{max-width:100%;max-height:55vh;object-fit:contain}
 .shot-preview-picture{display:grid;place-items:center;overflow:hidden;position:relative;width:100%;background:#15171b;color:#fff;border-radius:10px;max-height:55vh;text-align:center}
 .shot-preview-picture img{width:100%;height:100%;min-height:0;object-fit:contain}
-.shot-preview-difference{isolation:isolate}
-.shot-preview-difference img{position:absolute;inset:0}
-.shot-preview-difference img+img{mix-blend-mode:difference}
-.shot-preview-compare{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
-.shot-preview-compare figure{min-width:0;margin:0}
-.shot-preview-compare img{width:100%;aspect-ratio:1;object-fit:contain;background:#15171b;border-radius:6px}
 .shot-preview-marks,.shot-preview-controls{display:flex;flex-wrap:wrap;gap:6px;align-items:center;min-width:0}
 .shot-preview-marks button[aria-current]{outline:2px solid currentColor}
 .shot-preview-controls label{min-width:0}
@@ -2186,27 +2180,33 @@ button .ai-spark{flex:none;margin-right:6px;vertical-align:-2px}
 .shot-artwork-progress{display:grid;gap:6px}
 .shot-artwork-progress progress{width:100%}
 .shot-keyframes ol{padding:0;margin:0;list-style:none}
-.shot-keyframes li{border-top:1px solid var(--border);padding:6px 0}
-.shot-state-link{display:grid;grid-template-columns:48px minmax(0,1fr) auto;gap:8px;width:100%;align-items:center;text-align:left;white-space:normal}
-.shot-state-link img{width:48px;height:48px;object-fit:contain;background:#15171b;border-radius:4px}
-.shot-state-link small{display:block}
+.shot-keyframes li{border-top:1px solid var(--border);padding:2px 0}
+.shot-state-link{display:grid;grid-template-columns:36px minmax(0,1fr) auto;gap:8px;min-height:44px;padding:3px 8px;line-height:1.25;width:100%;align-items:center;text-align:left;white-space:normal}
+.shot-state-link img{width:36px;height:36px;object-fit:contain;background:#15171b;border-radius:4px}
+.shot-state-link small{display:block;font-size:11px}
+.shot-state-name{display:flex;flex-wrap:wrap;align-items:baseline;column-gap:6px}
 .shot-state-link .vi-pill{white-space:normal}
+.shot-state-link>span{min-width:0}
+.shot-state-link .style-line{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 
 /* minmax(0,1fr): without it the widest control row set the column width and the player was clipped. */
 .shot-viewer{position:relative;overflow:hidden;background:#11151b;border:1px solid #333a43;border-radius:12px;padding:10px 10px 8px;display:grid;grid-template-columns:minmax(0,1fr);gap:8px}
 .shot-viewer>*,.shot-viewer-controls{min-width:0;grid-template-columns:minmax(0,1fr)}
 .shot-player-buttons{flex-wrap:wrap}
-.shot-viewer .sequence-preview,.shot-viewer .shot-preview-picture,.shot-viewer .shot-preview-compare{width:100%;max-height:60vh}
+.shot-viewer .sequence-preview,.shot-viewer .shot-preview-picture{width:100%;max-height:60vh}
 .shot-viewer-controls{display:grid;gap:8px;color:#f5f6f7}
-.shot-mode-switch{display:flex;justify-content:center;gap:3px;padding:3px;border-radius:8px;background:#242a32}
-.shot-mode-switch button{flex:1;min-height:30px;padding:4px 6px;font-size:11px;background:transparent;color:#d1d5da;border:0}
-.shot-mode-switch button[aria-pressed=true]{background:#414a56;color:#fff}
 .shot-timeline{display:grid;grid-template-columns:minmax(0,1fr);gap:2px;min-width:0;padding:0 10px}
-.shot-timeline input{width:100%;margin:0}
-.shot-timeline-markers{position:relative;height:24px;margin:0 2px}
-.shot-timeline-markers button{position:absolute;top:0;transform:translateX(-50%);display:grid;place-items:center;width:24px;min-width:0;height:24px;min-height:24px;padding:0;background:transparent;border:0;border-radius:4px}
-.shot-timeline-markers button span{width:6px;height:6px;background:#9aa5b4;border-radius:50%}
-.shot-timeline-markers button[aria-current] span{background:#a6d1ff;box-shadow:0 0 0 2px #a6d1ff55}
+.shot-timeline-track{position:relative;height:24px}
+.shot-timeline-track input{appearance:none;-webkit-appearance:none;display:block;width:100%;height:24px;min-height:24px;margin:0;padding:0;border:0;background:transparent}
+.shot-timeline-track input::-webkit-slider-runnable-track{height:6px;border-radius:6px;background:linear-gradient(to right,#a6d1ff calc(8px + (100% - 16px)*var(--at)),#4b535e 0)}
+.shot-timeline-track input::-webkit-slider-thumb{-webkit-appearance:none;width:16px;height:16px;margin-top:-5px;border:0;border-radius:50%;background:#a6d1ff}
+.shot-timeline-track input::-moz-range-track{height:6px;border-radius:6px;background:#4b535e}
+.shot-timeline-track input::-moz-range-progress{height:6px;border-radius:6px;background:#a6d1ff}
+.shot-timeline-track input::-moz-range-thumb{width:16px;height:16px;border:0;border-radius:50%;background:#a6d1ff}
+.shot-timeline-markers{position:absolute;inset:0;pointer-events:none}
+.shot-player .shot-timeline-markers button:not(.icon):not(.frame-open){position:absolute;top:0;left:calc(8px + (100% - 16px)*var(--at));transform:translateX(-50%);display:grid;place-items:center;width:18px;min-width:0;height:24px;min-height:24px;padding:0;background:transparent;border:0;border-radius:4px;pointer-events:auto}
+.shot-timeline-markers button span{width:8px;height:8px;background:#ffb648;border-radius:50%;box-shadow:0 0 0 1.5px #14161a}
+.shot-timeline-markers button[aria-current] span{width:10px;height:10px;box-shadow:0 0 0 2px #fff}
 .shot-timeline-markers button:focus-visible{outline:2px solid #a6d1ff;outline-offset:-2px}
 .shot-timeline-scale{display:flex;justify-content:space-between;font-size:11px;color:#ccd1d7;font-variant-numeric:tabular-nums}
 
