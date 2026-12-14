@@ -284,3 +284,35 @@ for(const width of [1280,390])test('shot preview has its keyframe dots on the pr
   const second=Number((await dots.nth(1).getAttribute('aria-label')).match(/at ([\d.]+) seconds/)[1]);
   assert.ok(Math.abs(Number(await slider.inputValue())-second)<.05,'a dot still jumps to its keyframe');
 });
+
+for(const [ready,width] of [[true,1280],[false,390]])test('a scene plays all its shots, '+(ready?'finished':'unfinished')+', at '+width+'px',async t=>{
+  const f=await app(t);
+  const setup=await sequenceControlFixture(f,{prepare:ready,distinct:true,fullFrame:true,animated:true,shotLengths:[7,3],duration:10});
+  const browser=await chromium.launch({executablePath:process.env.WANDERER_BROWSER,args:['--no-sandbox']});
+  t.after(()=>browser.close());
+  const page=await browser.newPage({viewport:{width,height:900}});
+  const errors=[];page.on('pageerror',error=>errors.push(error.message));
+  await page.goto(f.url()+'/#project='+setup.id);
+  await page.getByRole('button',{name:'Artwork & Keyframes'}).first().click();
+  await page.locator(`[data-scene-id="${setup.sceneId}"]`).first().click();
+  const player=page.getByRole('region',{name:'Scene preview',exact:true});
+  const slider=player.getByRole('slider',{name:'Preview timeline'});
+  await slider.waitFor({timeout:20000});
+  assert.equal(Number(await slider.getAttribute('max')),10,'both shots');
+  const dots=player.getByRole('group',{name:'Keyframe positions'}).getByRole('button');
+  assert.equal(await dots.count(),4);
+  const canvas=player.locator('canvas');
+  const picture=()=>canvas.evaluate(el=>el.toDataURL());
+  await page.waitForTimeout(600);
+  const first=await picture();
+  await dots.nth(3).click();
+  assert.ok(Math.abs(Number(await slider.inputValue())-7)<.05,'the second shot starts after the first');
+  await page.waitForTimeout(600);
+  if(ready)assert.notEqual(await picture(),first,'the second shot has its own picture');
+  await dots.nth(0).click();
+  await player.getByLabel('Playback speed').selectOption('2');
+  await player.getByRole('button',{name:'Play',exact:true}).click();
+  await page.waitForFunction(()=>Number(document.querySelector('[aria-label="Scene preview"] [aria-label="Preview timeline"]').value)>7.5,null,{timeout:20000});
+  assert.equal(await player.evaluate(el=>el.scrollWidth-el.clientWidth),0,'no sideways scrolling');
+  assert.deepEqual(errors,[]);
+});
