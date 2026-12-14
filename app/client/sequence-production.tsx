@@ -8,6 +8,7 @@ import {MusicPanel} from './music-panel.tsx';
 import {SceneNavigator} from './scene-navigator.tsx';
 import {RecordedGeneration} from './visual-review.tsx';
 import {Popup} from './popup.tsx';
+import {BatchImageUploadDialog} from './batch-image-upload.tsx';
 import {shotBatchPrompt} from '../shared/shot-batch-prompt.ts';
 import {visualReviewCriteria} from '../shared/visual-review.ts';
 import {LookReview} from './visual-review.tsx';
@@ -750,6 +751,12 @@ export function SequenceProduction({project,scenes,assets,jobs,savedImagesKey,pl
   const entireShotVideo=shotStates.length>0&&shotCoveredStates===shotStates.length;
   const opening=shotStates.find(({use})=>use.frame===0&&sequenceById.get(use.sequenceId)?.fullFrame)??shotStates[0];
   const openingRow=opening?.row;
+  const shotFrames=shotStates.reduce<{key:string;label:string}[]>((list,{row,use})=>{
+    if(list.some(item=>item.key===row.fingerprint))return list;
+    const label=use===opening?.use?'Opening Frame':`Keyframe ${frameTime(use,row).toFixed(2)}s`;
+    return [...list,{key:row.fingerprint,label}];
+  },[]);
+  const [batchUploadOpen,setBatchUploadOpen]=useState(false);
   const shotPromptText=shotBatchPrompt(shotStates.map(({row,use})=>({opening:use===opening?.use,at:frameTime(use,row),description:row.visualContext?.state??'',framing:row.visualContext?.framing,focus:row.visualContext?.focus,subjects:(row.visualContext?.identities??[]).map(item=>item.name??'').filter(Boolean),preserve:row.visualContext?.preserve})));
   async function copyShotPrompt(){
     try{await navigator.clipboard.writeText(shotPromptText);setStatus(`Copied the prompt for ${shotStates.length} ${shotStates.length===1?'picture':'pictures'} in this shot.`);}
@@ -1278,6 +1285,7 @@ export function SequenceProduction({project,scenes,assets,jobs,savedImagesKey,pl
               <h4>Artwork Actions</h4>
               <p id="sequence-generation-help">{shotAction.help}</p>
               <button type="button" className="primary" aria-describedby="sequence-generation-help" disabled={shotAction.disabled} onClick={shotAction.run}>{shotAction.label}</button>
+              <button type="button" id="shot-upload-images" disabled={busy||!shotFrames.length} onClick={()=>setBatchUploadOpen(true)}>Upload Images to This Shot</button>
               <button type="button" id="shot-copy-prompt" disabled={!shotPromptText} onClick={()=>void copyShotPrompt()}>Copy entire shot prompt</button>
               {!entireShotVideo&&<div className="shot-secondary-actions">
                 {([
@@ -1291,6 +1299,7 @@ export function SequenceProduction({project,scenes,assets,jobs,savedImagesKey,pl
                 })}
               </div>}
             </div>
+            {batchUploadOpen&&<BatchImageUploadDialog frames={shotFrames} upload={(key,file)=>uploadOpeningImage(project.id,key,file,()=>{},()=>{})} close={async uploaded=>{setBatchUploadOpen(false);if(uploaded>0){await reload();refresh();setStatus(`${uploaded} ${uploaded===1?'image':'images'} saved as candidates. Prepare and approve them before use.`);}}}/>}
             <section className="shot-motion-review" aria-label="Motion review">
               <h4>Motion Review</h4>
               {!!selectedShot.motionIntents?.length&&<div className="shot-movement-card">{selectedShot.motionIntents.map(intent=><p key={intent.id}><strong>{intent.start}–{intent.end}s</strong> · {intent.visible}</p>)}</div>}
