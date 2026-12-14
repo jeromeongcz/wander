@@ -1,10 +1,16 @@
 /** One reference picture a shot needs, as the shot popup lists it. */
-export type ShotReference={id:string;name:string;kind:'character'|'object'|'background';ready:boolean;status:string;assetId:string|null};
+export type ShotReference={id:string;name:string;kind:'character'|'object'|'background';ready:boolean;status:string;assetId:string|null;file:string};
 type Member={kind:string;name:string};
-type Saved={id:string;kind:string;name:string;chosen_asset_id:string|null;referenceStatus?:string;referenceStale?:boolean};
+type Saved={id:string;kind:string;name:string;chosen_asset_id:string|null;referenceStatus?:string;referenceStale?:boolean;chosenMime?:string|null};
 
 const STATUS:Record<string,string>={approved:'Approved',review:'Needs review',outdated:'Outdated',missing:'Missing',failed:'Failed'};
 const key=(member:Member)=>member.kind+':'+member.name.trim().toLowerCase();
+
+/** The filename a reference downloads as, so the prompt can name the same file. */
+export function referenceFileName(name:string,mime?:string|null){
+  const extension=mime?.includes('jpeg')?'jpg':mime?.includes('webp')?'webp':'png';
+  return (name.replace(/[^a-z0-9_-]+/gi,'-').replace(/^-|-$/g,'')||'reference')+'.'+extension;
+}
 
 /** The reference pictures for a shot's cast (its characters, objects and place), in that order. A member with no saved reference is left out. */
 export function shotReferences(cast:readonly Member[],saved:readonly Saved[]):ShotReference[]{
@@ -14,6 +20,6 @@ export function shotReferences(cast:readonly Member[],saved:readonly Saved[]):Sh
     if(!row)return [];
     const stage=row.referenceStale?'outdated':row.referenceStatus??(row.chosen_asset_id?'review':'missing');
     const kind:ShotReference['kind']=member.kind==='character'?'character':member.kind==='background'?'background':'object';
-    return [{id:row.id,name:row.name,kind,ready:stage==='approved'&&!!row.chosen_asset_id,status:STATUS[stage]??stage,assetId:row.chosen_asset_id}];
+    return [{id:row.id,name:row.name,kind,ready:stage==='approved'&&!!row.chosen_asset_id,status:STATUS[stage]??stage,assetId:row.chosen_asset_id,file:referenceFileName(row.name,row.chosenMime)}];
   });
 }

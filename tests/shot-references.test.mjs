@@ -11,6 +11,7 @@ test('a shot lists the references for its own cast, in cast order',()=>{
 });
 
 test('an unapproved, outdated or missing picture is listed but not ready; an unknown member is left out',()=>{
+  assert.equal(shotReferences([{kind:'character',name:'Sato Ren'}],[row('ren','character','Sato Ren',{chosenMime:'image/jpeg'})])[0].file,'Sato-Ren.jpg');
   const rows=[row('a','character','A',{referenceStatus:'review'}),row('b','object','B',{referenceStale:true}),row('c','object','C',{chosen_asset_id:null,referenceStatus:'missing'})];
   const list=shotReferences([{kind:'character',name:'A'},{kind:'object',name:'B'},{kind:'object',name:'C'},{kind:'object',name:'Nothing'}],rows);
   assert.deepEqual(list.map(item=>[item.name,item.ready,item.status]),[['A',false,'Needs review'],['B',false,'Outdated'],['C',false,'Missing']]);
