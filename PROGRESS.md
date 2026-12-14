@@ -2584,3 +2584,9 @@ Approve & switch failed silently when the browser read a clip 0.04 s longer than
 
 - Picture handling and references moved out of `app/server/imagegen/` into `images/` and `references/`; the revision check moved to `sequence/revision.mjs`. No behaviour change.
 - Unit tests unchanged at 1091 passing. Browser results match `main` (16 known failures). Frame links unchanged on a copy of a workspace.
+
+### ComfyUI removal, Phase 2: uploads alone complete the artwork
+
+- Face reference prompts attach the approved character picture. Layer frames now have Upload Image and Copy Prompt.
+- New `tests/browser-uploads-only.mjs` (desktop and phone width) passes. Unit tests 1092 pass, 0 fail, 2 skipped. Frame links unchanged on a copy of a workspace.
+- Browser suite: the 16 failures seen on main remain. `browser-external-prompts.mjs` failed on a timing race and now waits.

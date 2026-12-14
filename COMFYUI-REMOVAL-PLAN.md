@@ -1,6 +1,6 @@
 # WanderHub: complete ComfyUI removal plan
 
-Status: **Phase 1 done, waiting for review. Code has moved; nothing has been removed.** Written against `main` at `68ce1d5` (2026-12-14). No code was changed to write it.
+Status: **Phase 2 done, waiting for review. Nothing has been removed.** Written against `main` at `68ce1d5` (2026-12-14). No code was changed to write it.
 
 ## 1. Goal
 
@@ -225,6 +225,19 @@ Moved to `app/server/images/` (`png`, `codec`, `dimensions`, `inspection`) and `
 Unit tests: 1091 pass, 0 fail, 3 skipped, as before. Browser tests: the same 59 pass and 16 fail as `main`, and `browser.mjs` still times out. Frame links on a copy of a real workspace are unchanged.
 
 Left for later phases: `requirements.mjs` still reads model ids from `imagegen/workflow.mjs`, and `revision.mjs` still takes the ComfyUI settings into its hash.
+
+## Phase 2 results
+
+`tests/browser-uploads-only.mjs` takes a planned project to approved references, face reference and frames using uploads only, at 1280 and 390 px, and checks that no generation is requested.
+
+It found two paths that only generation could complete, both fixed:
+
+- A face reference prompt did not attach the approved character picture it is made from.
+- Layer frames (separate character pictures) had no Upload Image or Copy Prompt button.
+
+Layer pictures are approved one at a time on their cards; there is no shot upload for them. Scene pictures use the existing media upload and were not part of the new test.
+
+`browser-external-prompts.mjs` read the prompt box before its text loaded and failed on `main` too; it now waits.
 
 ## 9. Not yet verified
 

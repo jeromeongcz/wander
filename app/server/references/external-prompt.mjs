@@ -7,6 +7,19 @@ import {ImageGenError} from './error.mjs';
 export function createExternalReferencePrompt({store,requirements,projectPolicy}){
   const {get}=store;
   const err=(status,message,code)=>new ImageGenError(status,message,code);
+  function approvedPicture(row,name=row.name){
+    const version=row.versions?.find(item=>item.asset_id===row.chosen_asset_id&&item.library_id===row.library_id);
+    const mime=row.chosen_asset_id?get('SELECT mime FROM assets WHERE id=?',row.chosen_asset_id)?.mime:null;
+    if(!row.library_id||row.referenceStatus!=='approved'||row.referenceStale||!['image/png','image/jpeg','image/webp'].includes(mime))return [];
+    const extension=mime==='image/jpeg'?'jpg':mime==='image/webp'?'webp':'png';
+    return [{
+      entryId:row.library_id,assetId:row.chosen_asset_id,versionId:String(version?.version??'current'),
+      filename:`${name.replace(/[^a-z0-9_-]+/gi,'-').replace(/^-|-$/g,'')||'approved-reference'}.${extension}`,
+      label:`Approved reference · ${row.name}`,subject:row.name,role:'approved identity reference',approvalStatus:'approved',
+      purpose:'Attach separately to preserve approved identity. Use this image for identity continuity, not as a composition or pose instruction.',
+      title:`Approved reference for ${row.name}`,available:true,
+    }];
+  }
   /** The text to copy into an outside image generator for one reference. Deterministic: no AI request, no ComfyUI, no word budget. */
   function externalPrompt(id,sequenceId=null,stateId=null,generatorProfile='universal'){
     if(!isExternalProfileForMedia(generatorProfile,'image'))throw err(400,'Choose an image prompt profile.');
@@ -36,16 +49,8 @@ export function createExternalReferencePrompt({store,requirements,projectPolicy}
     });
     built.warnings.push(...validateExternalPrompt({assetType:built.assetType,positive:built.positive,negative:built.negative}));
     const formatted=profileExternalPrompt(built,generatorProfile);
-    const chosenVersion=r.versions?.find(version=>version.asset_id===r.chosen_asset_id&&version.library_id===r.library_id);
-    const chosenMime=r.chosen_asset_id?get('SELECT mime FROM assets WHERE id=?',r.chosen_asset_id)?.mime:null;
-    const extension=chosenMime==='image/jpeg'?'jpg':chosenMime==='image/webp'?'webp':'png';
-    const attachments=r.chosen_asset_id&&r.library_id&&r.referenceStatus==='approved'&&!r.referenceStale&&['image/png','image/jpeg','image/webp'].includes(chosenMime)?[{
-      entryId:r.library_id,assetId:r.chosen_asset_id,versionId:String(chosenVersion?.version??'current'),
-      filename:`${subject.name.replace(/[^a-z0-9_-]+/gi,'-').replace(/^-|-$/g,'')||'approved-reference'}.${extension}`,
-      label:`Approved reference · ${subject.name}`,subject:subject.name,role:'approved identity reference',approvalStatus:'approved',
-      purpose:'Attach separately to preserve approved identity. Use this image for identity continuity, not as a composition or pose instruction.',
-      title:`Approved reference for ${subject.name}`,available:true,
-    }]:[];
+    // A face is made from the approved character picture, so that picture travels with its prompt, ahead of any approved face.
+    const attachments=[...(r.face_of?approvedPicture(subject):[]),...approvedPicture(r,r.face_of?subject.name+'-face':subject.name)];
     return {id:r.id,name:r.name,kind:r.kind,profile:'external',positive:formatted.positive,negative:formatted.negative,
       prompt:formatted.prompt,negativeInstructions:formatted.negativeInstructions,assetType:formatted.assetType,generatorProfile:formatted.generatorProfile,
       aspectRatio:formatted.aspectRatio,warnings:formatted.warnings,manualOverride:formatted.manualOverride,attachments,compilerVersion:built.compilerVersion,

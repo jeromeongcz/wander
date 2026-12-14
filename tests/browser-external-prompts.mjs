@@ -50,6 +50,8 @@ test('Copy Prompt opens one opaque shared workspace, reformats, restores and cop
   const dialog=page.getByRole('dialog',{name:/^External prompt/});
   const prompt=dialog.getByRole('textbox',{name:'Prompt instructions'});
   await prompt.waitFor({timeout:15000});
+  // The box is shown before its text has loaded.
+  for(let n=0;!(await prompt.inputValue())&&n<100;n++)await page.waitForTimeout(100);
   assert.equal(await prompt.inputValue(),withAttachment(universal).positive,'preview matches the deterministic compiler response and manifest');
   await dialog.getByText('Character reference',{exact:true}).waitFor();
   assert.equal(await dialog.getByText('Version v1',{exact:true}).count(),1,'the exact attachment version is visible');
