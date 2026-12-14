@@ -18,7 +18,7 @@ for(const width of [1440,390])test(`action-aware shot planning shows honest cove
  const report=page.locator('details[aria-label="Action-aware motion plan"]:visible');await report.locator('summary').click();
  assert.match(await report.innerText(),/Advisory range 8–10/);assert.match(await report.innerText(),/Planned coverage: needs additional states/);assert.match(await report.innerText(),/Technical status: technically valid/);
   await report.getByRole('button',{name:'Check saved shot artwork requirements'}).click();await report.getByText(/unique shot artwork requirements/).waitFor();
- assert.match(await report.innerText(),/2 unique shot artwork requirements/);assert.match(await report.innerText(),/Generation time is unknown/);assert.match(await report.innerText(),/only 1 project-budget slot remains/);assert.match(await report.innerText(),/Artistic verification from planning: needs visual verification/);
+ assert.match(await report.innerText(),/2 unique shot artwork requirements/);assert.doesNotMatch(await report.innerText(),/Generation time/);assert.match(await report.innerText(),/only 1 project-budget slot remains/);assert.match(await report.innerText(),/Artistic verification from planning: needs visual verification/);
  // Phase 5: the timeline lists states; a refused insertion explains itself; a valid one adds a row without saving the plan.
  const timeline=report.locator('section[aria-label="Visual-state timeline"]');
  assert.equal(await timeline.count(),1,'the timeline is shown for this shot');

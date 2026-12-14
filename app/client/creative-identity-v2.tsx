@@ -57,7 +57,7 @@ export function VisualIdentity({draft,change,library,disabled,refine,history,res
   };
   const specs=[...draft.characters.flatMap(c=>c.identity?[c.identity]:[]),...draft.environments.flatMap(c=>c.identity?[c.identity]:[]),...(draft.props??[])];
   return <fieldset className="form vi" disabled={disabled} aria-label="Visual Identity">
-    <div className="shots-head"><span className="shots-head-icon" aria-hidden="true"><SwatchBook size={18}/></span><div><h3>Visual Identity</h3><small>Define reusable visual references here. Artwork generation stays in Scene Production.</small></div>
+    <div className="shots-head"><span className="shots-head-icon" aria-hidden="true"><SwatchBook size={18}/></span><div><h3>Visual Identity</h3><small>Define reusable visual references here. Artwork is added in Scene Production.</small></div>
       <span className="vi-spacer"/><span className="chip">{specs.filter(s=>s.approved).length} of {specs.length} approved</span></div>
     <label className="vi-ai"><span><Sparkles size={15}/> Visual refinement instruction <small>(optional, used only when you request AI)</small></span><input maxLength={500} value={instruction} placeholder="For example: warmer colours, older face, heavier cloak" onChange={e=>setInstruction(e.target.value)}/></label>
     {groups.map(([kind,key,title])=>{

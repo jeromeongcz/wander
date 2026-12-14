@@ -141,7 +141,6 @@ export function CreativePlanner({project,document,routes,limits,active,jobs=[],o
   const [batchRepairMode,setBatchRepairMode]=useState(false);
   useEffect(()=>{setBatchRepairMode(false);setRepairShots([]);},[project.id]);
   const [stillReview,setStillReview]=useState<{shotId:string;reason:string}|null>(null);
-  const [localProduction,setLocalProduction]=useState<{label:string;state:'supported'|'unsupported'|'unverified';reason:string}[]|null>(null);
   const [seenVersion,setSeenVersion]=useState(restored?.version??persisted.version);
   const motionBudgetEpoch=useRef(0);
   useEffect(()=>{motionBudgetEpoch.current++;setMotionBudget(null);return ()=>{motionBudgetEpoch.current++;};},[project.id,seenVersion,config,draft]);
@@ -448,12 +447,6 @@ export function CreativePlanner({project,document,routes,limits,active,jobs=[],o
       setBackgroundProposal({...next,shotId});
     }
     catch(e){setError(e instanceof Error?e.message:'Could not check visual coverage repairs.');}
-    finally{setBusy('');}
-  }
-  async function inspectLocalProduction(){
-    setBusy('Checking local image capabilities');setError('');
-    try{const report=await request<{localProduction?:NonNullable<typeof localProduction>}>('/imagegen/status');setLocalProduction(report.localProduction??[]);}
-    catch(e){setLocalProduction([{label:'Local image generation',state:'unverified',reason:e instanceof Error?e.message:'Detection could not run.'}]);}
     finally{setBusy('');}
   }
   async function inspectAiRepair(shotId?:string){
@@ -842,10 +835,10 @@ export function CreativePlanner({project,document,routes,limits,active,jobs=[],o
             <button type="button" aria-expanded={allRenderingStyles} onClick={()=>setAllRenderingStyles(v=>!v)}>{allRenderingStyles?'Show suggested styles':'View all 18 rendering styles'}</button>
             {!visual.requiresStyleConfirmation&&<p><strong>{visual.renderingStyle}</strong> · {renderingStyleByName(visual.renderingStyle)?.description}</p>}
             {styleNotice&&<p role="status" className="warn-text">{styleNotice}</p>}
-            {!visual.requiresStyleConfirmation&&<small className="style-line">Sent with planning and image requests. The checkpoint is chosen when you generate and shown with each picture; the look is checked by you.</small>}
-            <small>Licensed visual examples. Recommended model family: {renderingStyleByName(visual.renderingStyle)?.recommendedModels.join(' or ')}. Actual results depend on the installed checkpoint and may differ from these examples. <a href="/rendering-styles/credits.html" target="_blank" rel="noreferrer">Thumbnail credits</a></small>
+            {!visual.requiresStyleConfirmation&&<small className="style-line">Included in planning and copied prompts. The look is checked by you.</small>}
+            <small>Licensed visual examples. Pictures from your image tool may differ from them. <a href="/rendering-styles/credits.html" target="_blank" rel="noreferrer">Thumbnail credits</a></small>
           </div>
-          {visual.requiresStyleConfirmation&&<small className="muted">Your old theme specifies atmosphere, not rendering technique. Pick a style before generating new artwork. Existing artwork is kept.</small>}
+          {visual.requiresStyleConfirmation&&<small className="muted">Your old theme specifies atmosphere, not rendering technique. Pick a style before making new artwork. Existing artwork is kept.</small>}
         </fieldset>
         </div>
         <div className="brief-column">
@@ -860,21 +853,20 @@ export function CreativePlanner({project,document,routes,limits,active,jobs=[],o
             {!!config.sceneCount&&config.duration>0&&<small className="muted">About {Math.round(config.duration/config.sceneCount*10)/10}s per scene</small>}</label>
           <label>Shots per scene<select aria-label="Shots per scene" value={config.shotsPerScene??0} onChange={e=>patch('shotsPerScene',Number(e.target.value))}>
             <option value={0}>AI decides (usually 2–3)</option>{[1,2,3,4,5,6].map(n=><option key={n} value={n}>{n} shot{n===1?'':'s'}</option>)}</select>
-            <small className="muted">Used when the AI writes the plan. More shots mean more images to generate.</small></label>
+            <small className="muted">Used when the AI writes the plan. More shots mean more pictures to make.</small></label>
           <label>Language<select value={config.language} onChange={e=>patch('language',e.target.value)}>{select(languages)}</select></label>
           <label>Production quality target<select value={config.quality} onChange={e=>patch('quality',e.target.value)}>{select(['Draft','Cinematic','Premium'])}</select>
-            <small>Guides the creative plan. Artwork follows this level unless you choose a different image generation quality below.</small></label>
+            <small>Guides the creative plan.</small></label>
           <label>Aspect ratio<select aria-label="Aspect ratio" value={project.format} disabled={!online||!!busy||!setFormat} onChange={e=>setFormat?.(e.target.value as Project['format'])}>{select(formats)}</select></label>
         </fieldset>
         <fieldset className="brief-card" disabled={disabled||locked||stale}>
           <legend><Settings2 size={15}/> Workflow</legend>
           <label>Mode<select value={config.mode} onChange={e=>patch('mode',e.target.value)}>{select(['Automatic','Guided','Manual'])}</select></label>
-          <details className="soft-details"><summary>Artwork quality and continuity</summary><label>Image generation quality<select value={migrateVisualConfig(config).generation.quality} onChange={e=>patch('generation',{...migrateVisualConfig(config).generation,quality:e.target.value as 'project'|'Draft'|'Cinematic'|'Premium'})}>
-            <option value="project">Match production quality</option>{select(['Draft','Cinematic','Premium'])}</select>
-            <small>Sets the ComfyUI image preset. Full-frame shots use their authored visual states; image quality does not set their count. “Match production quality” uses the setting above.</small></label>
-          <div className="chip-toggles">
+          <details className="soft-details"><summary>Artwork continuity</summary><div className="chip-toggles">
             {(['characterConsistency','environmentConsistency','frameContinuity'] as const).map(key=><label className={'chip-toggle'+(migrateVisualConfig(config).generation[key]?' on':'')} key={key}><input type="checkbox" checked={migrateVisualConfig(config).generation[key]} onChange={e=>patch('generation',{...migrateVisualConfig(config).generation,[key]:e.target.checked})}/>{({characterConsistency:'Character consistency',environmentConsistency:'Environment consistency',frameContinuity:'Frame continuity'})[key]}</label>)}
-          </div></details><div className="chip-toggles">
+          </div>
+            <label>Visual production mode<select value={migrateVisualConfig(config).generation.productionMode??'fast'} onChange={e=>patch('generation',{...migrateVisualConfig(config).generation,productionMode:e.target.value as 'guided'|'fast'})}><option value="guided">Guided — require visual acceptance</option><option value="fast">Fast — allow unreviewed drafts</option></select></label><small>Animated full-frame shots need an approved opening frame before later keyframes. Guided also requires visual acceptance.</small>
+          </details><div className="chip-toggles">
             <label className={'chip-toggle'+(config.dialogue?' on':'')}><input type="checkbox" checked={config.dialogue} onChange={e=>patch('dialogue',e.target.checked)}/> Dialogue</label>
             <label className={'chip-toggle'+(config.captions?' on':'')}><input type="checkbox" checked={config.captions} onChange={e=>patch('captions',e.target.checked)}/> Captions</label>
           </div>
@@ -883,18 +875,6 @@ export function CreativePlanner({project,document,routes,limits,active,jobs=[],o
           <label>Research mode<select value={config.details?.research??'automatic'} onChange={e=>patchDetails({research:e.target.value as BriefDetails['research']})}>
             <option value="automatic">AI suggests sources (you confirm)</option><option value="manual">Manual sources</option><option value="disabled">Disabled</option></select>
             {fact&&<small className="muted">Factual plans always need reviewed sources before approval.</small>}</label>
-          <details><summary>Image generation preferences</summary><div className="form">
-            <label>Checkpoint override<input placeholder="Automatic (installed compatible SDXL)" value={config.generation?.checkpoint??''} onChange={e=>patch('generation',{...migrateVisualConfig(config).generation,checkpoint:e.target.value||null})}/></label>
-            <label><input type="checkbox" checked={!!config.generation?.referenceConditioning} onChange={e=>patch('generation',{...migrateVisualConfig(config).generation,referenceConditioning:e.target.checked?{weight:.35,startAt:.25,endAt:.85}:null})}/> Override automatic shot reference conditioning</label>
-            {config.generation?.referenceConditioning&&(['weight','startAt','endAt'] as const).map(key=><label key={key}>{({weight:'Reference weight',startAt:'Sampling start (fraction)',endAt:'Sampling end (fraction)'})[key]}<input type="number" step={.05} min={key==='weight'?.05:0} max={1} value={config.generation!.referenceConditioning![key]} onChange={e=>patch('generation',{...migrateVisualConfig(config).generation,referenceConditioning:{...config.generation!.referenceConditioning!,[key]:Number(e.target.value)}})}/></label>)}
-            <small>Off preserves the existing automatic policy. Overrides affect future complete-shot candidates; one-frame corrections can override them. No visual improvement is guaranteed.</small>
-            <label><input type="checkbox" checked={migrateVisualConfig(config).generation.inspection} onChange={e=>patch('generation',{...migrateVisualConfig(config).generation,inspection:e.target.checked})}/>Quality inspection</label>
-            <label>Visual production mode<select value={migrateVisualConfig(config).generation.productionMode??'fast'} onChange={e=>patch('generation',{...migrateVisualConfig(config).generation,productionMode:e.target.value as 'guided'|'fast'})}><option value="guided">Guided — require visual acceptance</option><option value="fast">Fast — allow unreviewed drafts</option></select></label><small>Animated full-frame shots require opening approval before further generation. Guided also requires visual acceptance.</small>
-            {(['poseGuidance','referenceGeneration','seedMode'] as const).map(key=><label key={key}>{({poseGuidance:'Pose guidance',referenceGeneration:'Reference generation',seedMode:'Seed management'})[key]}<select value={migrateVisualConfig(config).generation[key]} onChange={e=>patch('generation',{...migrateVisualConfig(config).generation,[key]:e.target.value})}>{select(({poseGuidance:['auto','off'],referenceGeneration:['auto','manual'],seedMode:['auto','sequence','manual']})[key])}</select></label>)}
-            <label>Reference influence on shots<select value={migrateVisualConfig(config).generation.referenceStrength??'standard'} onChange={e=>patch('generation',{...migrateVisualConfig(config).generation,referenceStrength:e.target.value as 'standard'|'stronger'})}><option value="standard">Standard</option><option value="stronger">Stronger</option></select><small>Stronger keeps faces and objects closer to their reference, but may copy its pose or background.</small></label>
-            <label>Maximum retries<input type="number" min={0} max={2} value={migrateVisualConfig(config).generation.maxRetries} onChange={e=>patch('generation',{...migrateVisualConfig(config).generation,maxRetries:Number(e.target.value)})}/></label>
-            <label>Manual seed<input type="number" min={0} max={4294967295} value={migrateVisualConfig(config).generation.seed} onChange={e=>patch('generation',{...migrateVisualConfig(config).generation,seed:Number(e.target.value)})}/></label>
-          </div></details>
         </fieldset>
           </div>
         <MotionPlanningSettings config={config} disabled={disabled||locked||stale} onChange={value=>patch('motionPlanning',value)} budget={motionBudget}
@@ -1168,11 +1148,6 @@ export function CreativePlanner({project,document,routes,limits,active,jobs=[],o
               <button type="button" onClick={()=>setBackgroundProposal(null)}>Close repair preview</button>
             </>}
           </section>}
-        {report&&<section className="panel form" aria-label="Image generation readiness">
-          <details className="soft-details"><summary>Optional local image capability check</summary><button type="button" disabled={disabled} onClick={()=>void inspectLocalProduction()}>Check local image capabilities</button>
-          <small>This check does not generate images or block the approval of an otherwise valid Creative Plan.</small>
-          {localProduction&&<ul>{localProduction.map(c=><li key={c.label}><strong>{c.label}</strong> · {c.state}: {c.reason}</li>)}</ul>}</details>
-        </section>}
         {stillReview&&<ShotRepairDialog title="Confirm intentional still" label="Review still decision" close={()=>setStillReview(null)}>
           <p>Confirm that this shot deliberately shows a static result rather than the physical movement. This records a creative decision, not an animation repair. Existing artwork and timing remain unchanged.</p>
           <label>Creative reason<textarea rows={3} maxLength={500} value={stillReview.reason} onChange={e=>setStillReview({...stillReview,reason:e.target.value})} placeholder="For example: cut directly to the already-closed doors."/></label>

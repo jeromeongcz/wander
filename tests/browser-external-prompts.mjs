@@ -2,18 +2,15 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import {readFile} from 'node:fs/promises';
 import {chromium} from 'playwright-core';
-import {app,mockComfy,png} from './helpers/imagegen-fixtures.mjs';
+import {app,png} from './helpers/app-fixtures.mjs';
 import {sequenceControlFixture} from './helpers/sequence-control-fixture.mjs';
 
 test('Copy Prompt opens one opaque shared workspace, reformats, restores and copies exact text on desktop and mobile',async t=>{
-  const mock=await mockComfy();t.after(()=>mock.close());mock.hold();
-  const f=await app(t,{mock});
+  const f=await app(t);
   const setup=await sequenceControlFixture(f,{prepare:false,fullFrame:true,animated:true,productionMode:'guided',shotLengths:[7,3],duration:10});
   const report=(await f.get('/projects/'+setup.id+'/sequences')).body;
   const opening=report.openingFrameApproval.openings[0].fingerprint;
   const openingAsset=report.assets.find(asset=>asset.fingerprint===opening),openingUse=openingAsset.uses[0];
-  const actualInspection=await f.post(setup.scope+'/inspect-generation',{sceneId:openingUse.sceneId,shotId:openingUse.shotId,sequenceId:openingUse.sequenceId,frame:openingUse.frame,intent:'regenerate',replace:true});
-  assert.equal(actualInspection.status,200,JSON.stringify(actualInspection.body));
   const universal=(await f.get('/projects/'+setup.id+'/sequences/prompt/'+opening+'?profile=universal')).body;
   const gemini=(await f.get('/projects/'+setup.id+'/sequences/prompt/'+opening+'?profile=gemini')).body;
   const stableDiffusion=(await f.get('/projects/'+setup.id+'/sequences/prompt/'+opening+'?profile=stable-diffusion')).body;
@@ -31,7 +28,6 @@ test('Copy Prompt opens one opaque shared workspace, reformats, restores and cop
     return route.fulfill({status:200,contentType:'application/json',body:JSON.stringify(withAttachment(selected))});
   });
   await context.route('**/sequences/references/**',route=>route.fulfill({status:200,contentType:'application/json',body:JSON.stringify({attachments:[attachment],warnings:[],references:[]})}));
-  await context.route('**/inspect-generation',route=>route.fulfill({status:200,contentType:'application/json',body:JSON.stringify(actualInspection.body)}));
   await context.route('**/api/assets/fixture-reference-asset',route=>route.fulfill({status:200,contentType:'image/png',body:png(2,2)}));
   const page=await context.newPage();page.setDefaultTimeout(15000);
   await context.grantPermissions(['clipboard-read','clipboard-write'],{origin:f.url()});
@@ -77,21 +73,7 @@ test('Copy Prompt opens one opaque shared workspace, reformats, restores and cop
   await profile.selectOption('gemini');
   await page.waitForFunction(({selector,value})=>document.querySelector(selector)?.value===value,{selector:'textarea[aria-label="Complete prompt instructions"]',value:withAttachment(gemini).positive});
   assert.equal(await prompt.inputValue(),withAttachment(gemini).positive,'profile changes only formatting and retains the attachment manifest');
-  await profile.selectOption('actual-comfyui');
-  const nativePositive=actualInspection.body.items[0].recipe.dispatched.positive,nativeNegative=actualInspection.body.items[0].recipe.dispatched.negative;
-  const nativePositiveField=dialog.getByRole('textbox',{name:'Actual ComfyUI positive prompt'}),nativeNegativeField=dialog.getByRole('textbox',{name:'Actual ComfyUI negative prompt'});
-  await nativePositiveField.waitFor();assert.equal(await nativePositiveField.inputValue(),nativePositive,'the workspace displays the exact dispatched positive prompt');
-  assert.equal(await nativeNegativeField.inputValue(),nativeNegative,'the workspace displays the exact dispatched negative prompt');
-  const nativeBoth=`Positive prompt:\n${nativePositive}\n\nNegative prompt:\n${nativeNegative}`;
-  assert.equal(await dialog.locator('.external-final-preview pre').textContent(),nativeBoth,'Exact text copied includes labels and matches the two raw prompts');
-  await dialog.locator('.external-prompt-details summary').click();
-  assert.match(await dialog.locator('.external-prompt-details').innerText(),/Checkpoint/,'resolved native checkpoint appears in Details');
-  await dialog.locator('.external-prompt-details summary').click();
-  await dialog.getByRole('button',{name:'Copy Positive'}).click();assert.equal(await page.evaluate(()=>navigator.clipboard.readText()),nativePositive);
-  await dialog.getByRole('button',{name:'Copy Negative'}).click();assert.equal(await page.evaluate(()=>navigator.clipboard.readText()),nativeNegative);
-  await dialog.getByRole('button',{name:'Copy Both'}).click();assert.equal(await page.evaluate(()=>navigator.clipboard.readText()),nativeBoth);
-  assert.equal(await dialog.isVisible(),true,'native prompt copying keeps the same popup open');
-  await page.screenshot({path:'docs/EXTERNAL-PROMPT-V2.2-actual-comfyui-popup.png'});
+  assert.equal(await profile.locator('option[value="actual-comfyui"]').count(),0,'no generator of its own is offered');
   await profile.selectOption('stable-diffusion');
   await page.waitForFunction(({selector,value})=>document.querySelector(selector)?.value===value,{selector:'textarea[aria-label="Complete prompt instructions"]',value:withAttachment(stableDiffusion).positive});
   const stableBoth=`Positive prompt:\n${withAttachment(stableDiffusion).positive}\n\nNegative prompt:\n${stableDiffusion.negative}`;
@@ -126,7 +108,6 @@ test('Copy Prompt opens one opaque shared workspace, reformats, restores and cop
   await dialog.getByText('Clipboard unavailable. Select and copy the prompt text.',{exact:true}).waitFor();
   assert.equal(await dialog.getByText('Character reference',{exact:true}).count(),1,'clipboard failure keeps reference attachments in the same dialog');
   assert.equal(await dialog.isVisible(),true,'clipboard failure does not open another popup');
-  assert.equal(mock.state.submissions,0,'prompt copy never submits ComfyUI work');
 
   await prompt.fill('Temporary user edit after copying.');
   page.once('dialog',nativeDialog=>nativeDialog.dismiss());
@@ -144,7 +125,7 @@ test('Copy Prompt opens one opaque shared workspace, reformats, restores and cop
   await dialog.getByLabel('Close',{exact:true}).click();
   assert.equal(await openingCard.locator('.frame-drawer').count(),0,'frame tools are integrated into the card instead of hidden in a drawer');
   assert.equal(await openingCard.locator('.frame-card-actions').count(),1,'opening frame actions are present in the main card');
-  await openingCard.getByRole('button',{name:/Generate opening frame/}).waitFor();
+  assert.equal(await openingCard.getByRole('button',{name:/^(Generate|Regenerate)/}).count(),0);
   await openingCard.getByRole('button',{name:'Upload Image'}).waitFor();
   await openingCard.getByRole('button',{name:'Upload Video'}).waitFor();
   await openingCard.locator('.frame-copy-menu>summary').getByText('Copy Prompt').waitFor();
@@ -152,9 +133,8 @@ test('Copy Prompt opens one opaque shared workspace, reformats, restores and cop
     const rect=selector=>{const node=card.querySelector(selector),r=node?.getBoundingClientRect();return r?{x:r.x,y:r.y,width:r.width,right:r.right}:null;};
     const bounds=card.getBoundingClientRect();
     const overflow=[...card.querySelectorAll('button,select,textarea,details,.frame-tools-main')].filter(node=>{const r=node.getBoundingClientRect();return r.width>0&&(r.left<bounds.left-1||r.right>bounds.right+1);}).map(node=>node.className||node.tagName);
-    return {primary:rect('.frame-actions button'),image:rect('.frame-card-secondary-actions>button:first-child'),video:rect('.frame-card-secondary-actions>button:nth-child(2)'),copy:rect('.frame-copy-menu>summary'),overflow};
+    return {image:rect('.frame-card-secondary-actions>button:first-child'),video:rect('.frame-card-secondary-actions>button:nth-child(2)'),copy:rect('.frame-copy-menu>summary'),overflow};
   });
-  assert.ok(actionLayout.primary.y<actionLayout.image.y,'primary Generate action appears above the uploads');
   assert.ok(Math.abs(actionLayout.image.y-actionLayout.video.y)<1,'Upload Image and Upload Video are side by side');
   assert.ok(actionLayout.copy.y>actionLayout.image.y&&actionLayout.copy.width>=actionLayout.image.width*2-8,'Copy Prompt spans the row below the uploads');
   assert.deepEqual(actionLayout.overflow,[],'frame card controls stay within the card');
@@ -187,7 +167,7 @@ test('Copy Prompt opens one opaque shared workspace, reformats, restores and cop
   assert.ok(keyframe,'the fixture contains a keyframe prompt target');
   const keyframeCard=page.locator('#gallery-frame-'+keyframe),keyframeMenu=keyframeCard.locator('.copy-menu');
   assert.equal(await keyframeCard.locator('.frame-card-actions').count(),1,'keyframe actions are present in the main card');
-  await keyframeCard.getByRole('button',{name:/Generate (another )?keyframe/}).waitFor();
+  assert.equal(await keyframeCard.getByRole('button',{name:/^(Generate|Regenerate)/}).count(),0);
   await keyframeCard.getByRole('button',{name:'Upload Image'}).waitFor();
   await keyframeCard.getByRole('button',{name:'Upload Video'}).waitFor();
   await keyframeMenu.locator('summary').click();

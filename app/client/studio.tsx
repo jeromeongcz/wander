@@ -14,11 +14,9 @@ import { SeriesStudio } from './series.tsx';
 import { ExportPanel } from './export.tsx';
 import { ArtworkLibrary } from './artwork.tsx';
 import { AiSettings } from './ai-settings.tsx';
-import { ImageGenSettingsPanel } from './imagegen.tsx';
 import { ProjectEditForm, ProjectMenu } from './project-menu.tsx';
 import { StepBar } from './step-bar.tsx';
 import { JobToasts } from './job-toast.tsx';
-import { imageEngine } from './job-engine.ts';
 import { PublishKitPanel } from './publish.tsx';
 import { configDefault } from '../shared/creative.ts';
 import { generationDefaults } from '../shared/image-generation-v2.ts';
@@ -192,7 +190,7 @@ function JobRow({job,scene,project,open,full,cancel,manage}:{job:Job;scene:Scene
     <div className="job-icon">{job.route?<Sparkles size={16}/>:<Upload size={16}/>}</div>
     <div className="job-content">
       <strong className="truncate" title={jobTitle}>{jobTitle}</strong>
-      <small className="job-meta">{project?.title??scene?.title??'Scene'} · {job.route?.provider??(imageEngine(job)?['ComfyUI',imageEngine(job)!.model].filter(Boolean).join(' · '):'Local')} · <Elapsed job={job}/></small>
+      <small className="job-meta">{project?.title??scene?.title??'Scene'} · {job.route?.provider??'Local'} · <Elapsed job={job}/></small>
       {!full&&job.route&&<small>Requested: {job.route.model} · {job.route.reasoning}</small>}
       {job.styleLine&&<small className="style-line">{job.styleLine}</small>}
       {job.state==='running'?<JobProgress job={job}/>:<span className={'tag '+job.state}>{job.stage}</span>}
@@ -209,7 +207,6 @@ function JobRow({job,scene,project,open,full,cancel,manage}:{job:Job;scene:Scene
         <button className="subtle" onClick={()=>manage(job.state==='queued'?'pause':'resume')}>{job.state==='queued'?'Pause before render':'Resume export'}</button>
         <button className="subtle" onClick={()=>manage('priority')}>Cycle priority ({job.priority??0})</button></div>}
       {full&&job.sequenceRetry&&(['failed','interrupted','cancelled'].includes(job.state)||job.state==='completed'&&!!job.detail)&&<button className="subtle" onClick={()=>manage('sequence-retry')}>Retry saved sequence operation</button>}
-      {full&&job.imageRetry&&<button className="subtle" onClick={()=>manage('image-retry')}>Retry unfinished images</button>}
       {full&&job.creativeRetry&&<button className="subtle" onClick={()=>manage('creative-retry')}><AiMark/>Retry creative request</button>}
       {full&&(job.creativeRecoveryReview||job.creativeRecover)&&<button className="subtle" onClick={()=>manage('creative-recover')}>Review saved AI result · no new request</button>}
       {full&&job.creativeRecoveryIssue&&<details><summary>Saved result needs further repair</summary><p style={{whiteSpace:'pre-line',overflowWrap:'anywhere'}}>{job.creativeRecoveryIssue}</p></details>}
@@ -237,7 +234,7 @@ export function Studio() {
   const [editTarget,setEditTarget]=useState<Project|null>(null);
   const [focusedJob,setFocusedJob]=useState('');
   const [jobFilter,setJobFilter]=useState('all');
-  const [setting,setSetting]=useState<'appearance'|'ai'|'images'>(()=>{const v=savedView().setting;return v==='ai'||v==='images'?v:'appearance';});
+  const [setting,setSetting]=useState<'appearance'|'ai'>(()=>savedView().setting==='ai'?'ai':'appearance');
   const [sequenceWork,setSequenceWork]=useState<Work>(null);
   const [sceneActionSlot,setSceneActionSlot]=useState<HTMLDivElement|null>(null);
   const [pending,setPending]=useState('');
@@ -302,11 +299,9 @@ export function Studio() {
   const activeAI=running.find(j=>j.route);
   const activeRoute=activeAI?.route;
   // With no AI request running, the chip describes the local work instead of the saved AI model, which isn't being used.
-  const localJob=activeRoute?undefined:running.find(j=>imageEngine(j))??running[0];
-  const comfy=imageEngine(localJob);
-  const localName=comfy?.engine??'Local';
-  const localDetail=comfy?.model??(localJob?.name.startsWith('Native')?'Video export':localJob?.name??'');
-  const activeLabel=localJob?`${localName} · ${localDetail} · ${running.length} active`:activeRoute&&activeAI?
+  const localJob=activeRoute?undefined:running[0];
+  const localDetail=localJob?.name.startsWith('Native')?'Video export':localJob?.name??'';
+  const activeLabel=localJob?`Local · ${localDetail} · ${running.length} active`:activeRoute&&activeAI?
     `${activeRoute.model} · ${activeRoute.reasoning} · ${activeAI.name} · ${activeAI.stage}`:
     `Idle · ${ai?.model??'Model not set'} · ${ai?.reasoning??'Reasoning not set'}`;
   const currentJobs=jobFilter==='all'?state.jobs:state.jobs.filter(j=>j.state===jobFilter);
@@ -383,7 +378,7 @@ export function Studio() {
       const s=state.scenes.find(s=>s.id===j.scene_id), p=state.projects.find(p=>p.id===j.project_id);
       return <JobRow key={j.id} job={j} scene={s} project={p} full={full} open={p?()=>open(p):undefined}
         cancel={()=>void action('Cancelling job',()=>request('/jobs/'+j.id+'/cancel',{}))}
-        manage={op=>{if(op==='creative-retry'){setDialog(null);setCreativeRetry(j);}else if(op==='creative-recover'){setDialog(null);setCreativeRecovery(j);}else if(op==='image-retry'){void action('Retrying unfinished images',()=>request('/jobs/'+j.id+'/image-retry',{}));}else if(op==='sequence-retry'){void action('Retrying saved sequence operation',()=>request('/jobs/'+j.id+'/sequence-retry',{}));}else void action('Updating export queue',()=>request('/jobs/'+j.id+'/native',{action:op}));}}/>;
+        manage={op=>{if(op==='creative-retry'){setDialog(null);setCreativeRetry(j);}else if(op==='creative-recover'){setDialog(null);setCreativeRecovery(j);}else if(op==='sequence-retry'){void action('Retrying saved sequence operation',()=>request('/jobs/'+j.id+'/sequence-retry',{}));}else void action('Updating export queue',()=>request('/jobs/'+j.id+'/native',{action:op}));}}/>;
     })}</ul>;
   }
 
@@ -436,9 +431,9 @@ export function Studio() {
           title={activeLabel} aria-label={`AI provider: ${activeLabel}`}>
           <span className="ai-mark" aria-hidden="true"><Cpu size={18}/><i className={'ai-pulse'+(running.length?' on':ai?' ready':'')}/></span>
           <span className="ai-content">
-            <span className="ai-top"><strong>{activeRoute?.provider??(localJob?localName:ai?.provider??'Not configured')}{running.length>1?` · ${running.length} jobs`:''}</strong>
+            <span className="ai-top"><strong>{activeRoute?.provider??(localJob?'Local':ai?.provider??'Not configured')}{running.length>1?` · ${running.length} jobs`:''}</strong>
               <em className={'ai-state'+(running.length?' on':'')}>{running.length?(activeAI?<>Running · <Elapsed job={activeAI}/></>:'Working'):ai?'Idle':'Not set'}</em></span>
-            <span className="ai-meta">{localJob?<span title={comfy?'Image model':'Local task'}>{localDetail}</span>:activeRoute||ai?<>
+            <span className="ai-meta">{localJob?<span title="Local task">{localDetail}</span>:activeRoute||ai?<>
               <span title="Model">{(activeRoute??ai)?.model}</span><span title="Reasoning">{(activeRoute??ai)?.reasoning==='default'?'default reasoning':(activeRoute??ai)?.reasoning}</span></>
               :<span>{running.length?activeLabel:'Choose a provider in Settings'}</span>}</span>
           </span>
@@ -483,8 +478,8 @@ export function Studio() {
       {page==='Assets'&&<section><h1>Assets</h1><ArtworkLibrary entries={state.library} refresh={()=>refresh.current()} onDelete={entry=>setDeleteTarget({type:'asset',id:entry.asset_id,name:entry.title})}/></section>}
       {page==='Series'&&<SeriesStudio shows={state.series} projects={state.projects} library={state.library}
         refresh={()=>refresh.current()} openProject={open} createProject={()=>create('Original series')} canCreateProject={!pending}/>}
-      {page==='Settings'&&<section><h1>Settings</h1><div className="segments settings-tabs"><button aria-pressed={setting==='appearance'} onClick={()=>setSetting('appearance')}>Appearance</button><button aria-pressed={setting==='ai'} onClick={()=>setSetting('ai')}>AI providers</button><button aria-pressed={setting==='images'} onClick={()=>setSetting('images')}>Image Generation</button></div>
-        {setting==='appearance'?<Settings look={look} change={setLook}/>:setting==='images'?<ImageGenSettingsPanel settings={state.imagegen.settings} refresh={()=>refresh.current()}/>:<AiSettings routes={state.aiRoutes} limited={state.aiLimits} refresh={()=>refresh.current()}/>}</section>}
+      {page==='Settings'&&<section><h1>Settings</h1><div className="segments settings-tabs"><button aria-pressed={setting==='appearance'} onClick={()=>setSetting('appearance')}>Appearance</button><button aria-pressed={setting==='ai'} onClick={()=>setSetting('ai')}>AI providers</button></div>
+        {setting==='appearance'?<Settings look={look} change={setLook}/>:<AiSettings routes={state.aiRoutes} limited={state.aiLimits} refresh={()=>refresh.current()}/>}</section>}
 
       {page==='Workspace'&&!project&&online&&!pending&&<section className="panel form"><h1>Opening project</h1><p>If this project was not saved on this device, choose another one from Projects.</p><button onClick={()=>goto('Projects')}>All projects</button></section>}
       {page==='Workspace'&&project&&<section className="work">
@@ -509,7 +504,7 @@ export function Studio() {
         </div>}
         {project.step>=1&&!legacyArchived&&<>
           {project.step===1&&<div className="production seq-layout production-v2-layout">
-            <SequenceProduction key={project.id} project={project} scenes={scenes} assets={state.assets} jobs={state.jobs} savedImagesKey={savedImagesKey} planVersion={planVersion} refresh={()=>refresh.current()} online={online} openImageSettings={()=>{goto('Settings');setSetting('images');}} actionSlot={sceneActionSlot} onWorkChange={setSequenceWork} onPlanShots={openCreativeScene} planning={creativeDoc?(creativeDoc.staging?{approvable:true,scenes:creativeDoc.staging.scenes.map(s=>({...s,seconds:creativeDoc.draft?.scenes.find(d=>d.production?.id===s.id)?.seconds}))}:creativeDoc.draft?{approvable:false,scenes:creativeDoc.draft.scenes.map(s=>({id:s.production?.id??'',title:s.title,planned:(s.production?.shots??[]).some(q=>(q.sequences??[]).length>0),approved:!!creativeDoc.approved}))}:undefined):undefined}/>
+            <SequenceProduction key={project.id} project={project} scenes={scenes} assets={state.assets} jobs={state.jobs} savedImagesKey={savedImagesKey} planVersion={planVersion} refresh={()=>refresh.current()} online={online} actionSlot={sceneActionSlot} onWorkChange={setSequenceWork} onPlanShots={openCreativeScene} planning={creativeDoc?(creativeDoc.staging?{approvable:true,scenes:creativeDoc.staging.scenes.map(s=>({...s,seconds:creativeDoc.draft?.scenes.find(d=>d.production?.id===s.id)?.seconds}))}:creativeDoc.draft?{approvable:false,scenes:creativeDoc.draft.scenes.map(s=>({id:s.production?.id??'',title:s.title,planned:(s.production?.shots??[]).some(q=>(q.sequences??[]).length>0),approved:!!creativeDoc.approved}))}:undefined):undefined}/>
             <div className="production-side"><details className="production-jobs" open={projectJobs.some(j=>j.state==='running'||j.state==='queued')||undefined}><summary>Jobs and progress</summary>{queuePanel}</details></div>
           </div>}
           {project.step===2&&<SequenceProduction key={project.id+':compose'} reviewOnly onWorkChange={setSequenceWork} project={project} scenes={scenes} assets={state.assets} jobs={state.jobs} savedImagesKey={savedImagesKey} planVersion={planVersion} refresh={()=>refresh.current()} online={online}/>}
@@ -534,7 +529,7 @@ export function Studio() {
 
       {dialog==='jobs'&&<Dropdown title="Job Queue" close={closeDrop} kind="jobs">
         <div className="activity-drop-toolbar">
-          <small>{running.length} active{state.jobs.some(j=>j.imagegen&&j.state==='queued')?' · '+state.jobs.filter(j=>j.imagegen&&j.state==='queued').length+' images waiting':''}{pendingNative?' · '+pendingNative+' queued or paused':''}</small>
+          <small>{running.length} active{pendingNative?' · '+pendingNative+' queued or paused':''}</small>
           <label>Filter <select aria-label="Filter job state" value={jobFilter} onChange={e=>setJobFilter(e.target.value)}>
             {['all','running','queued','paused','completed','failed','interrupted','cancelled','limit'].map(s=><option key={s} value={s}>{s.charAt(0).toUpperCase()+s.slice(1)}</option>)}
           </select></label>

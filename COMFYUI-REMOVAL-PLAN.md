@@ -1,6 +1,6 @@
 # WanderHub: complete ComfyUI removal plan
 
-Status: **Phase 2 done, waiting for review. Nothing has been removed.** Written against `main` at `68ce1d5` (2026-12-14). No code was changed to write it.
+Status: **Phase 3 done, waiting for review. The screens no longer generate pictures; the backend is still there until Phase 4.** Written against `main` at `68ce1d5` (2026-12-14). No code was changed to write it.
 
 ## 1. Goal
 
@@ -247,6 +247,20 @@ Everything CI runs now passes: 1092 unit tests (2 skipped), `browser.mjs` and 76
 - The rest were tests behind the app: the frame panel removed from Artwork & Keyframes, newer button labels, the save check for speech that does not fit, the clipboard fallback, and headless Chrome refusing fullscreen.
 
 **Still hidden since `6bc4e6c`, to settle in Phase 3:** the Sequence and Image model filters, Compare versions and the per-picture look review.
+
+## Phase 3 results
+
+The screens now offer copy prompt, upload and review only. The server still has its generation routes until Phase 4, but no screen calls them.
+
+- Removed: Settings → Image Generation, every Generate and Regenerate button, reference batches, the prompt check and correction dialogs, model pickers, the local image capability check, checkpoint, seed, pose and conditioning settings, "Retry unfinished images" and the ComfyUI job labels.
+- Replaced: the header action and shot action now copy prompts or upload. AI review suggestions and look review corrections can be copied instead of regenerated.
+- Restored: "Review look" on keyframe cards and "Compare versions" inside Version history, both hidden since `6bc4e6c`.
+- Not restored: the Sequence and Image model filters, and the preceding-state comparison, which lived in the same unreachable panel.
+- Deleted beyond 3.5: `recipe-details.tsx` and `job-engine.ts`, which only showed settings for a picture about to be generated.
+- Also removed from the screens: the "Local generation time preference" brief field and its warning, the review screen's "Local Draft generation estimate", and the time estimate in motion planning. Saved values are kept.
+- Tests: generation-only browser tests were removed (scope confirmation, image budget blocker, model management, frame generation error, job engine labels); others now upload instead of generating. Some still call the server's generation routes to set up data; Phase 4 rewrites them.
+- Verified: typecheck, build, 1091 unit tests (2 skipped), `browser.mjs` and 67 browser tests; both screens fit at 1280 and 390 px; saved frame and reference links unchanged.
+- Kept: the record of how older pictures were made (Generation Evidence), saved projects' old settings (accepted and ignored) and the server code.
 
 ## 9. Not yet verified
 

@@ -5,6 +5,11 @@
 - Verified: 63 focused unit/integration tests passed; selected-state Actual ComfyUI output matches final workflow payload fields exactly and submitted zero mock generations; 324 native reference snapshots unchanged; typecheck/build/diff checks passed. Existing external prompt browser regression passed at 375/390/430 px.
 - Limitations: the native generation inspection dropdown was not independently checked in browser; explicit state references still use the existing candidate/version approval lifecycle; no live/artistic generation or real project mutation. Details: [Phase 3 appearance-state record](docs/PROMPT-ENGINEERING-V3-APPEARANCE-STATE.md). Phase 3 is on `feature/prompt-engineering-v3-phase3`; PR review gate pending.
 
+## ComfyUI removal — Phase 3 (screens)
+
+- Branch `feature/remove-comfyui`, not merged. Screens offer copy prompt, upload and review only; no screen starts an image generation. The server routes and engine remain until Phase 4.
+- Details: [removal plan, Phase 3 results](COMFYUI-REMOVAL-PLAN.md).
+
 ## Unified Prompt Engineering V3 — Phase 2 semantic visual context
 
 - Added the ephemeral typed contract and reference/frame adapters in `app/shared/visual-context.ts`. Native reference planning and external reference compilation now adapt the same approved source shape; full-frame resolution attaches context to its external copy path and keeps it outside saved compiler receipts/fingerprints.

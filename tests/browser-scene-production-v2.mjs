@@ -24,13 +24,11 @@ test('V2 execution workspace layout, real missing frames and sticky primary acti
     assert.equal(await sticky.isVisible(),true);
     await stage('Artwork & Keyframes').click();
     await panel.locator('.v2-missing-frame').first().waitFor();
-    await panel.getByRole('button',{name:'Generate Opening Frame',exact:true}).waitFor();
+    await panel.getByRole('button',{name:'Upload Opening Frame',exact:true}).waitFor();
     assert.equal(await sticky.count(),0,'the shot card owns the primary artwork action');
     const player=panel.getByRole('region',{name:'Shot preview',exact:true});
     await player.waitFor();
-    assert.equal(await panel.getByRole('button',{name:/^Generate Missing Keyframes/}).isDisabled(),true);
-    assert.equal(await panel.getByRole('button',{name:/^Regenerate Keyframes/}).isDisabled(),true);
-    assert.equal(await panel.getByRole('button',{name:'Regenerate Opening Frame',exact:true}).isDisabled(),true);
+    assert.equal(await panel.getByRole('button',{name:/Regenerate|^Generate (Opening|Missing)/}).count(),0,'no artwork is generated here');
     const columns=await player.locator('../..').evaluate(el=>getComputedStyle(el).gridTemplateColumns.split(/\s+/).length);
     assert.equal(columns,width<=760?1:2);
     await stage('Motion & Animation').click();
@@ -225,7 +223,6 @@ test('required reference approval gates every downstream workspace and reference
 
 
 test('Across the Road preview uses planned state timestamps and keeps artwork controls beneath review',async t=>{
-  // Inspecting prompts asks ComfyUI which models it has, so this needs the mock.
   const mock=await mockComfy();t.after(()=>mock.close());
   const f=await app(t,{mock}),setup=await sequenceControlFixture(f,{
     prepare:false,fullFrame:true,animated:true,shotLengths:[7,2,2,1],duration:12,
@@ -256,13 +253,7 @@ test('Across the Road preview uses planned state timestamps and keeps artwork co
   const primary=actions.getByRole('button',{name:'Review Keyframes (2)',exact:true});
   await primary.waitFor();
   const labels=await actions.getByRole('button').allTextContents();
-  assert.deepEqual(labels,['Review Keyframes (2)','Copy entire shot promptPaste it into your AI chat','Upload Images to This ShotPictures or a ZIP','Generate Missing Keyframes (0)','Regenerate Keyframes (2)','Regenerate Opening Frame']);
-  assert.equal(await actions.getByRole('button',{name:'Generate Missing Keyframes (0)',exact:true}).isDisabled(),true);
-  await actions.getByRole('button',{name:'Regenerate Keyframes (2)',exact:true}).click();
-  const picker=page.getByRole('dialog',{name:'Request Motion Correction'});
-  assert.equal(await picker.locator('[aria-label="Affected keyframes"] input[type=checkbox]').count(),2);
-  assert.equal(await picker.locator('[aria-label="Affected keyframes"]').getByRole('checkbox',{name:/Opening Frame/}).count(),0);
-  await picker.getByRole('button',{name:'Close',exact:true}).click();
+  assert.deepEqual(labels,['Review Keyframes (2)','Copy entire shot promptPaste it into your AI chat','Upload Images to This ShotPictures or a ZIP']);
   const preview=panel.getByRole('region',{name:'Shot preview',exact:true});
   const columns=()=>panel.locator('.shot-artwork-body').evaluate(el=>getComputedStyle(el).gridTemplateColumns.split(/\s+/).length);
   assert.equal(await columns(),2);
@@ -285,20 +276,7 @@ test('Across the Road preview uses planned state timestamps and keeps artwork co
   await preview.getByLabel('Playback speed').selectOption('1.5');
   await preview.getByRole('button',{name:'Play',exact:true}).click();
   await preview.getByRole('button',{name:'Pause',exact:true}).click();
-  await panel.getByRole('button',{name:'Request Motion Correction',exact:true}).click();
-  const correction=page.getByRole('dialog',{name:'Request Motion Correction'});
-  await correction.getByRole('checkbox',{name:/State 2/}).check();
-  await correction.getByRole('checkbox',{name:/State 3/}).check();
-  await correction.getByRole('checkbox',{name:/Make adjacent poses visibly distinct/}).check();
-  await correction.getByRole('heading',{name:'Instructions by state'}).waitFor();
-  await correction.locator('.shot-correction-dialog section').last().getByText(/State 2 · 2.4s/).waitFor();
-  assert.equal(await correction.getByRole('button',{name:'Confirm & Regenerate',exact:true}).isDisabled(),false);
-  // The exact prompts can be read before anything is sent, and the phone dialog does not scroll sideways.
-  await correction.getByRole('button',{name:'Inspect final prompts',exact:true}).click();
-  const prompts=correction.getByRole('region',{name:'Final prompts'});
-  await prompts.getByText(/Rendering style: .*Correction: /).first().waitFor({timeout:15000});
-  assert.ok(await correction.evaluate(el=>el.scrollWidth<=el.clientWidth+1));
-  await correction.getByRole('button',{name:'Close',exact:true}).click();
+  assert.equal(await panel.getByRole('button',{name:'Request Motion Correction',exact:true}).count(),0);
   const approveShot=panel.getByRole('button',{name:'Approve Shot',exact:true});
   assert.equal(await approveShot.isDisabled(),true);
   await panel.getByText(/look nearly identical in a local pixel comparison/).waitFor();
