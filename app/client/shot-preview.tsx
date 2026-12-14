@@ -1,6 +1,6 @@
 import {useEffect,useState} from 'react';
 
-export type ShotPreviewState={meta?:Parameters<typeof import('../shared/style-compatibility.ts').styleEvidence>[0];key:string;title:string;at:number;seek:number;src?:string;status:string;approved:boolean};
+export type ShotPreviewState={meta?:Parameters<typeof import('../shared/style-compatibility.ts').styleEvidence>[0];key:string;title:string;at:number;seek:number;src?:string;status:string;approved:boolean;asset?:string};
 
 async function thumbnailPixels(src:string){
   const image=new Image();
