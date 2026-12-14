@@ -225,7 +225,7 @@ test('Across the Road preview uses planned state timestamps and keeps artwork co
   const primary=actions.getByRole('button',{name:'Review Keyframes (2)',exact:true});
   await primary.waitFor();
   const labels=await actions.getByRole('button').allTextContents();
-  assert.deepEqual(labels,['Review Keyframes (2)','Copy entire shot promptPaste it into your AI chat','Upload Images to This ShotPictures or a ZIP']);
+  assert.deepEqual(labels,['Review Keyframes (2)','Prepare All Artwork (2)','Approve All Artworks (0)','Copy entire shot promptPaste it into your AI chat','Upload Images to This ShotPictures or a ZIP']);
   const preview=panel.getByRole('region',{name:'Shot preview',exact:true});
   const columns=()=>panel.locator('.shot-artwork-body').evaluate(el=>getComputedStyle(el).gridTemplateColumns.split(/\s+/).length);
   assert.equal(await columns(),2);

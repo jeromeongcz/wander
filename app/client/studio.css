@@ -2503,8 +2503,8 @@ dialog.shot-reference-preview img{display:block;max-width:100%;max-height:70svh;
   .shot-prompt-foot p:empty{display:none}
   .shot-prompt-dialog .shot-prompt-foot .primary{min-width:0;flex:1;min-height:40px;margin-left:20px}
 }
-/* The longer label gets its own row instead of wrapping inside half a column. */
-.reference-review-card .inline>button[title^="A prompt for generating"]{flex-basis:100%}
+/* A button left alone on its row takes the whole row, so a long label does not wrap inside half a column. */
+.reference-secondary-actions>button:last-child:nth-child(odd){grid-column:1/-1}
 .shot-external-buttons{display:grid;gap:8px}
 .shot-external-buttons button{display:flex;align-items:center;gap:12px;width:100%;min-width:0;min-height:58px;padding:9px 12px;border-radius:14px;text-align:left;white-space:normal}
 .shot-external-buttons button.primary{background:linear-gradient(135deg,var(--accent),color-mix(in srgb,var(--accent) 62%,#000));color:var(--brand-ink);box-shadow:0 6px 18px color-mix(in srgb,var(--accent) 35%,transparent)}

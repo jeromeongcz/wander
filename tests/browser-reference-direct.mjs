@@ -196,3 +196,17 @@ test('an uploaded reference version shows no empty seed label',async t=>{
   const label=page.getByRole('dialog',{name:/version history/}).locator('.version-item small').first();
   assert.equal((await label.innerText()).trim(),'v1');
 });
+
+for(const width of [1280,390])test('the interactive prompt button takes its own full row at '+width+'px',async t=>{
+  const f=await app(t),setup=await sequenceControlFixture(f,{prepare:false,reference:true});
+  const browser=await chromium.launch({executablePath:process.env.WANDERER_BROWSER,args:['--no-sandbox']});
+  t.after(()=>browser.close());
+  const page=await browser.newPage({viewport:{width,height:844}});
+  await page.goto(f.url()+'/#project='+setup.id);
+  const card=page.locator('.reference-review-card').first();
+  const button=card.getByRole('button',{name:'Copy interactive prompt'});
+  await button.waitFor();
+  const own=await button.boundingBox(),row=await card.locator('.reference-secondary-actions').boundingBox();
+  assert.ok(Math.abs(own.width-row.width)<=1,'it spans the row: '+own.width+' of '+row.width);
+  assert.ok(own.height<50,'its label stays on one line: '+own.height);
+});
