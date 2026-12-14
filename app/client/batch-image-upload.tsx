@@ -1,7 +1,7 @@
 import {useEffect,useMemo,useRef,useState} from 'react';
 import {createPortal} from 'react-dom';
 import {X} from 'lucide-react';
-import {assignFiles,batchAcceptTypes,batchProblems,type BatchAssignment,type BatchFrame} from '../shared/batch-upload.ts';
+import {archiveProblem,assignFiles,batchAcceptTypes,batchProblems,type BatchAssignment,type BatchFrame} from '../shared/batch-upload.ts';
 import type {ShotFileId} from '../shared/shot-file-names.ts';
 import {readZipImages} from '../shared/zip-read.ts';
 
@@ -32,6 +32,8 @@ export function BatchImageUploadDialog({frames,shot,upload,close}:{frames:BatchF
     try{
       const pictures:File[]=[];
       for(const file of chosen){
+        const wrong=isZip(file)?archiveProblem(file.name,shot):null;
+        if(wrong)throw new Error(wrong);
         if(isZip(file))pictures.push(...(await readZipImages(file)).map(image=>new File([image.bytes],image.name,{type:image.type})));
         else pictures.push(file);
       }
@@ -58,7 +60,7 @@ export function BatchImageUploadDialog({frames,shot,upload,close}:{frames:BatchF
     <div className="dialog-title"><h2 id="batch-upload-title">Upload Images to This Shot</h2><button type="button" className="icon" aria-label="Close" disabled={running} onClick={()=>close(saved??0)}><X/></button></div>
     <div className="form dialog-form upload-dialog">
       <label>Choose images or a ZIP<input type="file" multiple accept={[...batchAcceptTypes,'.zip','application/zip'].join(',')} disabled={running||reading} onChange={e=>{const chosen=Array.from(e.target.files??[]);e.target.value='';void pick(chosen);}}/></label>
-      <small className="dialog-meta">A file named IMAGE-2, or ending img-2 as the shot prompt names it, goes to the second frame. Uploads are saved as candidates; approved artwork is not replaced. Other files fill the frames still free, in the order chosen. Check each frame before uploading.</small>
+      <small className="dialog-meta">A file named IMAGE-2, or ending img-2 as the shot prompt names it, goes to the second frame. A picture named for one of the shot's references goes to that reference; approve references in WanderHub afterwards. Uploads are saved as candidates; approved artwork is not replaced. Other files fill the frames still free, in the order chosen. Check each frame before uploading.</small>
       {reading&&<p role="status">Reading the ZIP…</p>}
       {pickError&&<p role="alert" className="warn-text dialog-error">{pickError}</p>}
       {saved!==null&&<p role="status">{saved} of {files.length} saved as candidates. See the reason beside each picture that failed.</p>}

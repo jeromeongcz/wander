@@ -3,6 +3,8 @@ import {projectSuffix,shotFileStem,type ShotFileId} from './shot-file-names.ts';
 /** One picture of a shot, in the order the shot plays. */
 export type ShotBatchState={opening:boolean;at:number;description:string;framing?:string;focus?:string;subjects?:string[];preserve?:string};
 export type ShotPromptMode='interactive'|'batch';
+/** A required reference that has to be made before the shot. `prompt` is its saved reference prompt, never written here. */
+export type MissingReference={id:string;name:string;kind:string;file:string;prompt:string;aspectRatio?:string};
 export type ShotBatchOptions={
   aspectRatio?:string;renderingStyle?:string;artisticDirection?:string;references?:{file:string;name:string;kind:string}[];
   projectName?:string;sceneTitle?:string;shotTitle?:string;seconds?:number;files?:ShotFileId;
@@ -12,6 +14,12 @@ export type ShotBatchOptions={
   openingApproved?:boolean;
   /** Positions (0-based) of the pictures wanted; all of them when left out. */
   selected?:readonly number[];
+  /** Interactive runs only. References to generate first, in order. */
+  missingReferences?:readonly MissingReference[];
+  /** Approved references that cannot be downloaded; the chat asks for them and never remakes them. */
+  unavailableReferences?:readonly {name:string;kind:string}[];
+  /** What the project has not authored, so it cannot be generated, as "Name: what is missing". */
+  missingInformation?:readonly string[];
 };
 
 const clean=(value?:string)=>(value??'').replace(/\s+/g,' ').trim();
@@ -22,7 +30,7 @@ const list=(items:string[])=>items.map(item=>'- '+item);
 /** Section titles of either mode, so a screen showing the whole text can set them apart. */
 export const SHOT_PROMPT_HEADINGS=[
   'Entire Shot — Interactive Sequential Image Generation','Entire Shot — Sequential Image Generation','Generation Rules','Reference Roles','Visual Continuity',
-  'Project Settings','Artistic Direction','Required Approved References','Image Requests','Interactive Execution','Quality Review','Validation','Output Requirements','ZIP Packaging','Begin Execution',
+  'Project Settings','Artistic Direction','Required Approved References','Missing Reference Requests','Missing Information','Image Requests','Interactive Execution','Quality Review','Validation','Output Requirements','ZIP Packaging','Begin Execution',
 ] as const;
 
 const INTRO='Generate the requested opening frame and keyframes as separate images representing consecutive moments within the same continuous cinematic shot.';
@@ -186,12 +194,24 @@ export function shotImageBlock(state:ShotBatchState,index:number,file?:string):s
   return lines;
 }
 
+/** One reference to generate: its number, identifier and filename, then its own authored prompt. */
+export function referenceBlock(item:MissingReference,index:number,openingFile?:string):string[]{
+  return [`REFERENCE ${index+1} — ${clean(item.name)}`,`Type: ${item.kind} reference`,`Reference identifier: ${item.id}`,`Filename: ${item.file}`,
+    ...(item.aspectRatio?[`Aspect ratio: ${item.aspectRatio}`]:[]),'Generation instructions:',item.prompt.trim(),'Dependencies:',
+    openingFile?`Match the appearance already established in ${openingFile}. Keep this reference's own composition; do not redraw the shot.`:'None.'];
+}
+
 /** The whole-shot prompt, built from saved data only. Empty when there is nothing to ask for. */
 export function shotBatchPrompt(states:readonly ShotBatchState[],options:ShotBatchOptions={}):string{
   const interactive=(options.mode??'interactive')==='interactive';
   const approved=!!options.openingApproved;
   const wanted=requestedImages(states,approved,options.selected);
-  if(!wanted.length)return '';
+  const missing=interactive?options.missingReferences??[]:[];
+  const unavailable=interactive?options.unavailableReferences??[]:[];
+  const unknown=interactive?options.missingInformation??[]:[];
+  if(!wanted.length&&!missing.length)return '';
+  // The extra reference rules are added only when something has to be made or asked for first.
+  const queued=missing.length+unavailable.length+unknown.length>0;
   const stem=options.files?shotFileStem(options.files):'shot';
   const zip=`${stem}.zip`;
   const set=(value?:string)=>clean(value)||'Not set in the project';
@@ -205,21 +225,39 @@ export function shotBatchPrompt(states:readonly ShotBatchState[],options:ShotBat
     `Scene: ${options.files?.scene??'?'} — ${set(options.sceneTitle)}`,`Shot: ${options.files?.shot??'?'} — ${set(options.shotTitle)}`,
     `Shot duration: ${options.seconds===undefined?'Not set in the project':options.seconds.toFixed(2)+'s'}`,
     `Aspect ratio: ${clean(options.aspectRatio)||'16:9'}`,`Rendering style: ${set(options.renderingStyle)}`,
-    `Opening frame status: ${status}`,`Requested images: ${wanted.length}`,
+    `Opening frame status: ${status}`,
+    ...(interactive?[`Reference generation status: ${queued?`${missing.length} to generate before the shot`+(unavailable.length?`, ${unavailable.length} approved but not attached`:'')+(unknown.length?`, ${unknown.length} missing information`:''):'All required references are approved'}`,
+      `Total requested reference images: ${missing.length}`,`Total requested shot images: ${wanted.length}`,`Total generation operations: ${missing.length+wanted.length}`]
+      :[`Requested images: ${wanted.length}`]),
   ];
   const attachments=references.length?references.map(item=>item.kind==='opening'
     ?`- ${item.file} — approved opening frame (image 1): the permanent master composition anchor, not to be generated again`
     :`- ${item.file} — ${clean(item.name)} (${item.kind} reference)`):['No approved reference images are saved for this shot.'];
   const requests=wanted.flatMap((index,at)=>[...(at?['']:[]),...shotImageBlock(states[index]!,index,`${stem}-img-${index+1}.png`)]);
   const follow=['','Follow each request\'s assigned filename, timestamp, visual state, camera framing, visible subjects, and preservation instructions.'];
+  const referenceZip=`${stem}-references.zip`;
+  const queueRules=list([
+    ...(missing.length?['Production order: the missing references first, then the opening frame if it is not approved, then the keyframes, then the ZIP files.',
+      'Make each missing reference as one standalone image from its own generation instructions, and wait for my command after each.',
+      'Once accepted here, keep a generated reference as a visual anchor for later images and never regenerate it without my permission.',
+      'Accepting a picture in this chat does not approve it in WanderHub.']:[]),
+    'Do not generate the opening frame or any keyframe until every required reference is attached or has been accepted in this chat.',
+  ]);
   const sections:[string,readonly string[]][]=interactive?[
-    ['Generation Rules',RULES],['Reference Roles',ROLES],['Visual Continuity',CONTINUITY],['Project Settings',settings],
+    ['Generation Rules',queued?[...RULES,...queueRules]:RULES],['Reference Roles',ROLES],['Visual Continuity',CONTINUITY],['Project Settings',settings],
     ['Artistic Direction',[set(options.artisticDirection),'Apply only artistic instructions relevant to the current shot.']],
-    ['Required Approved References',[...attachments,'','Use each attached reference for its assigned purpose.',
+    ['Required Approved References',[...(references.length||!queued?attachments:['None are attached.']),
+      ...unavailable.map(item=>`- ${clean(item.name)} (${item.kind} reference) — approved, but not attached. Ask me for it; do not regenerate it.`),
+      '','Use each attached reference for its assigned purpose.',
       'If any required reference or approved opening frame becomes inaccessible, stop and request the missing attachment. Do not invent substitutes.']],
-    ['Image Requests',[...requests,...follow,'Do not generate unrequested visual states.']],
+    ...(missing.length?[['Missing Reference Requests',missing.flatMap((item,index)=>[...(index?['']:[]),...referenceBlock(item,index,opening?.file)])] as [string,string[]]]:[]),
+    ...(unknown.length?[['Missing Information',[...list(unknown.map(clean)),'','Tell me what is missing and stop before the opening frame and keyframes. Do not invent it.']] as [string,string[]]]:[]),
+    ...(wanted.length?[['Image Requests',[...requests,...follow,'Do not generate unrequested visual states.']] as [string,string[]]]:[]),
     ['Interactive Execution',INTERACTIVE],['Quality Review',REVIEW],['Output Requirements',OUTPUT],
-    ['ZIP Packaging',['When the final requested image is accepted, or when I issue EXPORT, package all accepted requested images into:',zip,
+    ['ZIP Packaging',[...(missing.length?['When the final requested asset is accepted, or when I issue EXPORT, package the accepted images into two separate archives.',
+      'Newly generated references, using their assigned filenames:',referenceZip,...(wanted.length?['Shot images:',zip]:[]),
+      'Create an archive only when it holds at least one newly generated and accepted image.']
+      :['When the final requested image is accepted, or when I issue EXPORT, package all accepted requested images into:',zip]),
       'Include only accepted images generated for the current requests.',
       'Include the opening frame if it was newly generated and accepted during this session.',
       'Exclude any previously approved opening frame, approved references, rejected candidates, and unrequested images.',
@@ -230,7 +268,9 @@ export function shotBatchPrompt(states:readonly ShotBatchState[],options:ShotBat
       'If exporting an incomplete sequence, identify the remaining requests.',
       'If packaging is unavailable, report the limitation and provide the accepted images individually.',
       'Do not claim that an archive exists unless it has actually been created.']],
-    ['Begin Execution',['Execute the actual image generation operation for the first requested visual state only.',
+    ['Begin Execution',missing.length?['Execute the actual image generation operation for REFERENCE 1 only.','Display the result and wait for my command.','Begin now.']
+      :unknown.length||unavailable.length?['Do not generate yet. Ask me for what is missing, listed above, then begin with the first requested visual state.','Display each result and wait for my command.','Begin now.']
+      :['Execute the actual image generation operation for the first requested visual state only.',
       'If the opening frame is missing, begin with IMAGE 1.','Otherwise, begin with the first requested keyframe.',
       'Display the result and wait for my command.','Begin now.']],
   ]:[

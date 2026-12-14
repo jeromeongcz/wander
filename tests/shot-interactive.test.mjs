@@ -3,10 +3,11 @@ import test from 'node:test';
 import {readFile} from 'node:fs/promises';
 import {shotBatchPrompt,requestedImages} from '../app/shared/shot-batch-prompt.ts';
 import {parseFrameFileName,projectSuffix,shotFileStem,suffixMatches} from '../app/shared/shot-file-names.ts';
-import {assignFiles,batchProblems} from '../app/shared/batch-upload.ts';
+import {archiveProblem,assignFiles,batchProblems} from '../app/shared/batch-upload.ts';
 import {app,job,until} from './helpers/imagegen-fixtures.mjs';
 
 const settled=(f,id)=>until(async()=>['completed','failed'].includes((await job(f,id))?.state),'job did not finish',30000);
+import {shotReferences} from '../app/shared/shot-references.ts';
 import {sequenceControlFixture} from './helpers/sequence-control-fixture.mjs';
 
 const projectId='b8b02520-3a0e-4e21-9308-dc5abecb2cae';
@@ -21,7 +22,7 @@ test('A: with no approved opening frame, IMAGE 1 is generated first and belongs 
   const text=shotBatchPrompt(states,{files,references:[lane]});
   assert.deepEqual(requests(text),[1,2,3]);
   assert.match(text,/Opening frame status: Not approved yet\. Generate IMAGE 1 first and wait for my acceptance\./);
-  assert.match(text,/Requested images: 3\n/);
+  assert.match(text,/Total requested shot images: 3\n/);
   assert.match(text,/Include the opening frame if it was newly generated and accepted/);
   assert.doesNotMatch(text,/Opening-Frame\.png/);
   assert.deepEqual(assignFiles([file('b2cae-scene1-shot1-img-1.png')],frames).map(item=>item.frameKey),['f1']);
@@ -32,7 +33,7 @@ test('B: an approved opening frame is attached, not requested, and left out of t
   assert.deepEqual(requests(text),[2,3]);
   assert.match(text,/Opening frame status: Approved\. Reuse Opening-Frame\.png as the permanent master composition anchor\. Do not generate it\. If it is not attached, ask me for it/);
   assert.match(text,/- Opening-Frame\.png — approved opening frame \(image 1\)/);
-  assert.match(text,/Requested images: 2\n/);
+  assert.match(text,/Total requested shot images: 2\n/);
   assert.match(text,/Exclude any previously approved opening frame/);
 });
 
@@ -101,4 +102,94 @@ test('B and C: importing over a shot keeps the approved opening frame and earlie
   const after=await row();
   assert.deepEqual(after.binding,before,'the approved opening frame is untouched');
   assert.equal(after.candidates.length,2,'the earlier version stays in history');
+});
+
+const ren={id:'ren-id',name:'Sato Ren',kind:'character',file:'Sato-Ren.png',prompt:'An old traveller, full body, plain background.',aspectRatio:'16:9'};
+const lantern={id:'lantern-id',name:'Shrine Lantern',kind:'object',file:'Shrine-Lantern.png',prompt:'A mossy stone lantern.'};
+const at=(text,part)=>{const index=text.indexOf(part);assert.ok(index>=0,part);return index;};
+
+test('missing references are made first, one at a time, then the shot, then two ZIPs',()=>{
+  const text=shotBatchPrompt(states,{files,references:[lane],missingReferences:[ren,lantern]});
+  assert.match(text,/Reference generation status: 2 to generate before the shot\nTotal requested reference images: 2\nTotal requested shot images: 3\nTotal generation operations: 5\n/);
+  assert.match(text,/REFERENCE 1 — Sato Ren\nType: character reference\nReference identifier: ren-id\nFilename: Sato-Ren\.png\nAspect ratio: 16:9\nGeneration instructions:\nAn old traveller, full body, plain background\.\nDependencies:\nNone\./);
+  assert.ok(at(text,'REFERENCE 1')<at(text,'REFERENCE 2')&&at(text,'REFERENCE 2')<at(text,'IMAGE 1 —'));
+  assert.match(text,/Do not generate the opening frame or any keyframe until every required reference/);
+  assert.match(text,/does not approve it in WanderHub/);
+  assert.match(text,/b2cae-scene1-shot1-references\.zip\nShot images:\nb2cae-scene1-shot1\.zip\n/);
+  assert.match(text,/operation for REFERENCE 1 only\./);
+  assert.match(text,/- Lane\.jpg — Lane \(environment reference\)/);
+});
+
+test('missing references with an approved opening frame follow its appearance and leave it alone',()=>{
+  const text=shotBatchPrompt(states,{files,openingApproved:true,references:[openingFile],missingReferences:[ren]});
+  assert.match(text,/Match the appearance already established in Opening-Frame\.png/);
+  assert.doesNotMatch(text,/IMAGE 1 —/);
+  assert.match(text,/Total generation operations: 3\n/);
+  // With no shot picture selected only the reference and its ZIP remain.
+  const only=shotBatchPrompt(states,{files,openingApproved:true,selected:[],missingReferences:[ren]});
+  assert.match(only,/Total requested shot images: 0\n/);
+  assert.doesNotMatch(only,/Shot images:/);
+});
+
+test('an approved picture that cannot be attached is asked for, and unwritten details are reported',()=>{
+  const text=shotBatchPrompt(states,{files,unavailableReferences:[{name:'Lane',kind:'environment'}],missingInformation:['Well: no authored reference description']});
+  assert.match(text,/- Lane \(environment reference\) — approved, but not attached\. Ask me for it; do not regenerate it\./);
+  assert.match(text,/Missing Information\n- Well: no authored reference description/);
+  assert.match(text,/Do not generate yet\./);
+  assert.doesNotMatch(text,/REFERENCE 1/);
+});
+
+test('with everything approved nothing extra is added, and batch never makes references',()=>{
+  const text=shotBatchPrompt(states,{files,references:[lane]});
+  assert.doesNotMatch(text,/REFERENCE 1|references\.zip|Missing Reference Requests|Production order/);
+  assert.doesNotMatch(shotBatchPrompt(states,{files,mode:'batch',missingReferences:[ren]}),/REFERENCE 1|Sato-Ren/);
+});
+
+test('reference pictures go to their reference by name and never take a frame number',()=>{
+  const targets=[...frames,{key:'ref:ren',label:'Reference · Sato Ren',keep:true,match:'Sato-Ren.png'},{key:'ref:2',label:'Reference · Image 2',keep:true,match:'Image-2.png'}];
+  const assigned=assignFiles(['sato_ren (1).PNG','b2cae-scene1-shot1-img-2.png','dusk.png','IMAGE-5.png'].map(file),targets);
+  assert.deepEqual(assigned.map(item=>item.frameKey),['ref:ren','f2','f1',null]);
+  assert.match(batchProblems(assigned,targets,files)[0].message,/no image 5/);
+  const big=[{name:'Sato-Ren.png',type:'image/png',size:17*1024*1024}];
+  assert.match(batchProblems(assignFiles(big,targets),targets,files)[0].message,/16 MB/);
+  assert.equal(archiveProblem('b2cae-scene1-shot1-references.zip',files),null);
+  assert.equal(archiveProblem('pictures.zip',files),null);
+  assert.match(archiveProblem('b2cae-scene2-shot1-references.zip',files),/not this shot/);
+});
+
+test('import: references become candidates of their records, and shot pictures stay on their frames',async t=>{
+  const f=await app(t);
+  const setup=await sequenceControlFixture(f,{prepare:false,fullFrame:true,animated:true,productionMode:'guided',shotLengths:[7,3],duration:10,renderingStyle:'Anime'});
+  const base='/projects/'+setup.id;
+  const get=async()=>(await f.get(base+'/sequences')).body;
+  const before=await get();
+  const key=before.openingFrameApproval.openings[0].fingerprint;
+  const bytes=await readFile(new URL('./fixtures/media/navy-64x48.webp',import.meta.url));
+  const send=async path=>{
+    const sent=await fetch(f.url()+'/api'+path,{method:'POST',headers:{'Content-Type':'image/webp','X-Wanderer':'1','X-File-Name':'x.webp'},body:bytes});
+    assert.equal(sent.status,201,await sent.clone().text());const body=await sent.json();return body.resultId??body.id;
+  };
+  const list=shotReferences(before.shots[0].cast,before.references);
+  assert.ok(list.length&&list.every(item=>item.need==='generate'));
+  const prompt=(await f.get('/asset-list/'+list[0].id+'/external-prompt?profile=universal')).body;
+  assert.equal(prompt.authored,true);assert.ok(prompt.positive.length>0);
+  // The shot picture arrives before any reference is approved.
+  const picture=await send(base+'/sequences/import/'+key);
+  const candidates=[];
+  for(const reference of list)candidates.push(await send('/asset-list/'+reference.id+'/upload'));
+  const uploaded=await get();
+  assert.deepEqual(shotReferences(uploaded.shots[0].cast,uploaded.references).map(item=>item.status),list.map(()=>'Needs review'),'imports are never approved by themselves');
+  for(const [index,reference] of list.entries()){
+    const approved=await f.post('/asset-list/'+reference.id+'/approve',{resultId:candidates[index],confirm:true,acknowledge:true});
+    assert.equal(approved.status,200,JSON.stringify(approved.body));
+  }
+  const after=await get();
+  assert.ok(shotReferences(after.shots[0].cast,after.references).every(item=>item.need==='attach'));
+  const row=after.assets.find(item=>item.fingerprint===key);
+  assert.ok(row,'approving references does not move the shot’s frames');
+  assert.ok(row.candidates.some(candidate=>candidate.id===picture),'the earlier picture is still there');
+  const prepared=await f.post(base+'/sequences/prepare',{fingerprint:key,candidateId:picture});
+  assert.equal(prepared.status,202,JSON.stringify(prepared.body));await settled(f,prepared.body.id);
+  const approval=await f.post(base+'/sequences/approve-frames',{fingerprint:key,candidateId:picture});
+  assert.equal(approval.status,200,JSON.stringify(approval.body));
 });

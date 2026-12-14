@@ -539,6 +539,8 @@ export function createImageGen({store,media,publish,lock,requirements=null,expor
       aspectRatio:formatted.aspectRatio,warnings:formatted.warnings,manualOverride:formatted.manualOverride,attachments,compilerVersion:built.compilerVersion,
       provenance:formatted.manualOverride?'Saved manual prompt override':'Deterministic external prompt compiled from the current approved reference plan',
       words:built.positive.split(/\s+/).filter(Boolean).length,omitted:[],renderingStyle:built.renderingStyle,
+      // False when the project authored nothing about this reference, so the prompt would be its name alone.
+      authored:!!(r.prompt?.trim()||r.description?.trim()||Object.values(identityFields).some(value=>String(value??'').trim())),
       compiler:{version:built.compilerVersion,wordBudget:null,profile:'external'},appearanceStates:appearanceStates.map(({sequenceId,stateId,state,appearance,clothing})=>({sequenceId,stateId,state,
         appearanceDetails:[appearance&&`Appearance: ${appearance}`,clothing&&`Clothing: ${clothing}`].filter(Boolean).join(' · ')}))};
   }

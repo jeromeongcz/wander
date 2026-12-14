@@ -11,7 +11,7 @@ import {shotFileStem,type ShotFileId} from '../shared/shot-file-names.ts';
 
 type Props={title:string;seconds:number;aspectRatio:string;style:string;states:ShotBatchState[];options:ShotBatchOptions&{files:ShotFileId};
   /** Positions of the pictures that have no artwork yet. */
-  missing:number[];openingApproved:boolean;references:ShotReference[];close:()=>void};
+  missing:number[];openingApproved:boolean;references:ShotReference[];unlisted:string[];close:()=>void};
 
 const KIND={opening:'Shot picture',character:'Character',object:'Object',background:'Environment'} as const;
 const HEADINGS=new Set<string>(SHOT_PROMPT_HEADINGS);
@@ -37,14 +37,11 @@ function usePhone(){
   return phone;
 }
 
-export function ShotPromptDialog({title,seconds,aspectRatio,style,states,options,missing,openingApproved,references,close}:Props){
+export function ShotPromptDialog({title,seconds,aspectRatio,style,states,options,missing,openingApproved,references,unlisted,close}:Props){
   const [mode,setMode]=useState<ShotPromptMode>('interactive');
   const interactive=mode==='interactive';
   const [selected,setSelected]=useState<number[]>(()=>states.map((_,index)=>index));
   const wanted=requestedImages(states,openingApproved,selected);
-  // Only approved pictures are named in the prompt; a background is the shot's environment.
-  const attached=references.filter(item=>item.ready).map(item=>({file:item.file,name:item.name,kind:item.kind==='background'?'environment':item.kind}));
-  const prompt=shotBatchPrompt(states,{...options,references:attached,openingApproved,mode,selected});
   const requests=states.map((state,index)=>({opening:state.opening,title:state.opening?'Opening Frame':`Keyframe ${index}`,time:`${state.at.toFixed(2)}s`,
     lines:shotImageBlock(state,index,`${shotFileStem(options.files)}-img-${index+1}.png`).slice(1),wanted:wanted.includes(index)}));
   const dialog=useRef<HTMLDialogElement>(null);
@@ -58,19 +55,39 @@ export function ShotPromptDialog({title,seconds,aspectRatio,style,states,options
   const [busy,setBusy]=useState(false);
   // Fetched when the popup opens, so copying happens inside the click that asked for it.
   const [fetched,setPrompts]=useState<Record<string,string>>({});
+  const [details,setDetails]=useState<Record<string,{aspectRatio?:string;authored?:boolean;failed?:boolean}>>({});
   const prompts:Record<string,string>={...fetched};
   for(const item of references)if(item.prompt)prompts[item.id]=item.prompt;
   useEffect(()=>{const el=dialog.current;el?.showModal();return()=>el?.close();},[]);
   const ids=references.map(item=>item.id).join('|');
   useEffect(()=>{
     let live=true;
-    for(const reference of references)if(!reference.prompt)void request<{positive:string;negative:string}>('/asset-list/'+reference.id+'/external-prompt?profile=universal')
-      .then(result=>{if(live)setPrompts(old=>({...old,[reference.id]:externalClipboardText(result.positive,result.negative,'universal')}));})
-      .catch(()=>{});
+    for(const reference of references)if(!reference.prompt)void request<{positive:string;negative:string;aspectRatio?:string;authored?:boolean}>('/asset-list/'+reference.id+'/external-prompt?profile=universal')
+      .then(result=>{if(!live)return;
+        setPrompts(old=>({...old,[reference.id]:externalClipboardText(result.positive,result.negative,'universal')}));
+        setDetails(old=>({...old,[reference.id]:{aspectRatio:result.aspectRatio,authored:result.authored}}));})
+      .catch(()=>{if(live)setDetails(old=>({...old,[reference.id]:{failed:true}}));});
     return()=>{live=false;};
   },[ids]);
 
   const ready=references.filter(item=>item.ready);
+  // The queue: references to make, approved ones that cannot be attached, and what the project never wrote.
+  const toMake=references.filter(item=>item.need==='generate');
+  const unavailable=references.filter(item=>item.need==='request');
+  const usable=(item:ShotReference)=>!!prompts[item.id]&&details[item.id]?.authored!==false&&!details[item.id]?.failed;
+  const loading=interactive&&toMake.some(item=>!prompts[item.id]&&!details[item.id]?.failed);
+  const unknown=[
+    ...toMake.flatMap(item=>details[item.id]?.failed?[`${item.name}: its reference prompt could not be loaded`]:details[item.id]?.authored===false?[`${item.name}: no authored reference description`]:[]),
+    ...unlisted.map(name=>`${name}: no reference entry in the project`),
+  ];
+  const missingReferences=toMake.filter(usable).map(item=>({id:item.id,name:item.name,kind:KIND[item.kind].toLowerCase(),file:item.file,prompt:prompts[item.id]!,aspectRatio:details[item.id]?.aspectRatio}));
+  // Only approved pictures are named as attachments; a background is the shot's environment.
+  const attached=references.filter(item=>item.ready).map(item=>({file:item.file,name:item.name,kind:item.kind==='background'?'environment':item.kind}));
+  const prompt=loading?'':shotBatchPrompt(states,{...options,references:attached,openingApproved,mode,selected,missingReferences,missingInformation:unknown,
+    unavailableReferences:unavailable.map(item=>({name:item.name,kind:KIND[item.kind].toLowerCase()}))});
+  const making=interactive?missingReferences.length:0;
+  const total=wanted.length+making;
+  const keyframes=wanted.filter(index=>!states[index]?.opening).length;
   const written=references.filter(item=>!item.prompt&&prompts[item.id]);
   const copy=async(text:string,done:string)=>{
     try{await navigator.clipboard.writeText(text);setStatus(done);}
@@ -90,6 +107,9 @@ export function ShotPromptDialog({title,seconds,aspectRatio,style,states,options
   const stat=(icon:React.ReactNode,label:string,value:string)=><div className="shot-stat">{icon}<span><small>{label}</small><strong>{value}</strong></span></div>;
 
   const requestList=<>
+    {interactive&&toMake.length>0&&<ul className="shot-reference-queue" aria-label="References generated first">
+      {toMake.map((item,index)=><li key={item.id}><b>R{index+1}</b><span><strong>{item.name}</strong> — {KIND[item.kind].toLowerCase()} reference{usable(item)?'':details[item.id]?.authored===false?', no authored description':''}</span></li>)}
+    </ul>}
     <div className="shot-scope">
       <button type="button" onClick={()=>setSelected(states.map((_,index)=>index))}>All</button>
       <button type="button" disabled={!missing.length} onClick={()=>setSelected(missing)}>Missing only ({missing.length})</button>
@@ -116,7 +136,9 @@ export function ShotPromptDialog({title,seconds,aspectRatio,style,states,options
     </header>
     <div className="shot-stats">
       {stat(<Timer aria-hidden="true"/>,'Duration',`${seconds.toFixed(2)}s`)}
-      {stat(<Images aria-hidden="true"/>,'Requested',`${wanted.length} of ${states.length}`)}
+      {stat(<Images aria-hidden="true"/>,'References',`${ready.filter(item=>item.kind!=='opening').length} approved · ${toMake.length+unlisted.length} missing`)}
+      {stat(<Images aria-hidden="true"/>,'Keyframes',String(keyframes))}
+      {stat(<Images aria-hidden="true"/>,'To generate',loading?'…':String(total))}
       {stat(<Clapperboard aria-hidden="true"/>,'Opening frame',openingApproved?'Approved, reused':'Will be generated')}
       {stat(<Crop aria-hidden="true"/>,'Aspect Ratio',aspectRatio)}
       {stat(<Palette aria-hidden="true"/>,'Style',style)}
@@ -130,12 +152,16 @@ export function ShotPromptDialog({title,seconds,aspectRatio,style,states,options
           :<div className="shot-panel-head"><h3>Required References ({references.length})</h3>{readyPill}</div>}
         {showRefs&&<>
         {ready.length===references.length&&<p className="muted">Download and attach these images to your external AI provider.</p>}
-        {ready.length<references.length&&<p role="alert" className="warn-text">Not approved, so left out of the prompt: {references.filter(item=>!item.ready).map(item=>item.name).join(', ')}.</p>}
+        {interactive&&toMake.length>0&&<p className="warn-text">Generated first: {toMake.map(item=>item.name).join(', ')}.</p>}
+        {!interactive&&toMake.length>0&&<p role="alert" className="warn-text">Not approved, so left out of the prompt: {toMake.map(item=>item.name).join(', ')}. Interactive Sequential generates them.</p>}
+        {unavailable.length>0&&<p role="alert" className="warn-text">Approved but not downloadable: {unavailable.map(item=>item.name).join(', ')}. Attach it yourself; it is not regenerated.</p>}
+        {unknown.length>0&&<p role="alert" className="warn-text">Missing information. {unknown.join('; ')}.</p>}
+        {!openingApproved&&references.some(item=>item.kind==='opening')&&<p className="muted">The unapproved opening frame is generated again, not attached.</p>}
         {!references.length&&<p className="muted">This shot needs no reference images.</p>}
         <ul className="shot-references">
           {references.map(item=><li key={item.id}>
             {item.assetId?<img src={media(item.assetId)} alt="" loading="lazy"/>:<span className="shot-reference-empty"><Images aria-hidden="true"/></span>}
-            <div className="shot-reference-name"><strong>{item.name}</strong><small>{KIND[item.kind]}</small><span className={'shot-ready'+(item.ready?'':' warn')}>{item.ready?<CircleCheck aria-hidden="true"/>:<TriangleAlert aria-hidden="true"/>}{item.ready?'Approved':item.assetId?item.status:'No image'}</span></div>
+            <div className="shot-reference-name"><strong>{item.name}</strong><small>{KIND[item.kind]}</small><span className={'shot-ready'+(item.ready?'':' warn')}>{item.ready?<CircleCheck aria-hidden="true"/>:<TriangleAlert aria-hidden="true"/>}{item.ready?'Approved':item.need==='generate'||item.assetId?item.status:'No image'}</span></div>
             <div className="shot-reference-actions">
               <button type="button" disabled={!item.assetId} aria-label={'Preview '+item.name} title="Preview" onClick={()=>setPreview(item)}><Eye aria-hidden="true"/></button>
               <button type="button" disabled={!item.assetId||busy} aria-label={'Download '+item.name} title="Download" onClick={()=>void download([item],false)}><Download aria-hidden="true"/></button>
@@ -150,7 +176,7 @@ export function ShotPromptDialog({title,seconds,aspectRatio,style,states,options
         </>}
       </section>
       <section className="shot-prompt-panel" aria-label="Generation prompt">
-        <div className="shot-panel-head"><h3>Generation Prompt</h3><span className="shot-requests-count">{count(wanted.length,'request')}</span></div>
+        <div className="shot-panel-head"><h3>Generation Prompt</h3><span className="shot-requests-count">{count(total,'request')}</span></div>
         <div className="shot-mode" role="radiogroup" aria-label="Generation mode">
           {([['interactive','Interactive Sequential'],['batch','Automatic Batch']] as const).map(([id,label])=>
             <label key={id}><input type="radio" name="shot-mode" checked={mode===id} onChange={()=>setMode(id)}/>{label}</label>)}
@@ -184,13 +210,13 @@ export function ShotPromptDialog({title,seconds,aspectRatio,style,states,options
     </div>
     <div className="shot-how">
       <span><Info aria-hidden="true"/><strong>How it works</strong></span>
-      <ol><li>Attach references, paste the prompt.</li><li>{interactive?'Reply NEXT 👍, RETRY or CORRECT:.':'Let it make every image.'}</li><li>Download the ZIP.</li><li>Upload Images to This Shot.</li></ol>
+      <ol><li>Attach references, paste the prompt.</li><li>{interactive?'Reply NEXT 👍, RETRY or CORRECT:.':'Let it make every image.'}</li><li>{making?'Download both ZIPs.':'Download the ZIP.'}</li><li>Upload Images to This Shot.</li></ol>
     </div>
     </div>
     <footer className="shot-prompt-foot">
       <button type="button" className="shot-cancel" onClick={close}>Cancel</button>
       <p role="status">{status}</p>
-      <button type="button" className="primary" disabled={!prompt} onClick={()=>void copy(prompt,`Copied the ${interactive?'interactive':'batch'} prompt for ${count(wanted.length,'picture')}.`)}><Copy aria-hidden="true"/>Copy Entire Prompt</button>
+      <button type="button" className="primary" disabled={!prompt} onClick={()=>void copy(prompt,`Copied the ${interactive?'interactive':'batch'} prompt for ${count(total,'picture')}.`)}><Copy aria-hidden="true"/>Copy Entire Prompt</button>
     </footer>
     {preview?.assetId&&<Popup title={preview.name} className="shot-reference-preview" onClose={()=>setPreview(null)}><img src={media(preview.assetId)} alt={preview.name}/></Popup>}
   </dialog>,document.body);

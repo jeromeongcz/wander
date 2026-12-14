@@ -13,9 +13,9 @@ const options={aspectRatio:'16:9',renderingStyle:'Illustrated',artisticDirection
 test('every section is there once and in order, with the project settings filled in',()=>{
   const lines=shotBatchPrompt(states,options).split('\n');
   // The list covers both modes; these two belong to the batch run only.
-  const at=SHOT_PROMPT_HEADINGS.filter(heading=>heading!=='Entire Shot — Sequential Image Generation'&&heading!=='Validation').map(heading=>lines.indexOf(heading));
+  const at=SHOT_PROMPT_HEADINGS.filter(heading=>heading!=='Entire Shot — Sequential Image Generation'&&heading!=='Validation'&&!heading.startsWith('Missing')).map(heading=>lines.indexOf(heading));
   assert.ok(at.every((position,index)=>position>=0&&(!index||position>at[index-1])),JSON.stringify(at));
-  assert.match(lines.join('\n'),/Project: The Village\nProject suffix: b2cae\nScene: 1 — Arrival\nShot: 2 — Greeting\nShot duration: 6\.00s\nAspect ratio: 16:9\nRendering style: Illustrated\nOpening frame status: Not approved yet\. Generate IMAGE 1 first and wait for my acceptance\.\nRequested images: 2/);
+  assert.match(lines.join('\n'),/Project: The Village\nProject suffix: b2cae\nScene: 1 — Arrival\nShot: 2 — Greeting\nShot duration: 6\.00s\nAspect ratio: 16:9\nRendering style: Illustrated\nOpening frame status: Not approved yet\. Generate IMAGE 1 first and wait for my acceptance\.\nReference generation status: All required references are approved\nTotal requested reference images: 0\nTotal requested shot images: 2\nTotal generation operations: 2/);
 });
 
 test('each picture has its own filename, and the ZIP is named for the shot',()=>{
@@ -29,7 +29,7 @@ test('with an approved opening frame attached it is not requested again, and num
   const text=shotBatchPrompt(states,{...options,openingApproved:true,references:[{file:'Opening-Frame.png',name:'Opening Frame',kind:'opening'}]});
   assert.match(text,/- Opening-Frame\.png — approved opening frame \(image 1\)/);
   assert.doesNotMatch(text,/IMAGE 1 —/);
-  assert.match(text,/IMAGE 2 — Keyframe/);assert.match(text,/Requested images: 1\n/);
+  assert.match(text,/IMAGE 2 — Keyframe/);assert.match(text,/Total requested shot images: 1\n/);
 });
 
 test('what is not set is said, stray spaces are tidied, and an empty shot gives no text',()=>{
