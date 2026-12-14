@@ -2557,3 +2557,11 @@ Approve & switch failed silently when the browser read a clip 0.04 s longer than
 - The "style unverified" note moved under the reference card's badge; inside it, it squeezed the role label to one letter per line.
 - A frame with an approved picture now shows the picture unless a video is in use for it. Unused videos stay under Video versions, where Show on frame and Switch coverage are. A video uploaded while the card is open is still shown.
 - Checked on a copy of a project and with unit and browser tests; some browser tests fail the same way on main.
+
+### Entire-shot popup on phones and the shot buttons
+
+- The summary figures are one compact card that scrolls with the popup instead of staying above it.
+- The generation mode is a two-part switch in place of radio dots.
+- Copy entire shot prompt and Upload Images to This Shot are one shared pair of buttons, used in Artwork Actions and the external generation panel.
+- Checked in Chrome at 390 and 320 px and on desktop on a copy of a project, not on a physical phone.
+- Prompt copying has a second method for browsers that refuse the clipboard API. Not reproduced or confirmed on an iPhone.

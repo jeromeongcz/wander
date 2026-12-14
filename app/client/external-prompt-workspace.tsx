@@ -1,4 +1,5 @@
 import {useEffect,useRef,useState} from 'react';
+import {copyText} from './copy-text.ts';
 import {X} from 'lucide-react';
 import {zipFiles,type ZipFile} from './zip.ts';
 import {externalClipboardText,externalProfileHasSeparateNegative,externalProfileOptions,isExternalProfileForMedia} from '../shared/external-prompts/profiles.ts';
@@ -92,7 +93,7 @@ function PromptWorkspace({title,kind,contentKey,promptTypes,promptType,onPromptT
  const copy=async(value=clipboardText,label='Prompt')=>{
   if(busy)return;
   if(blockingFindings.length){setReviewOpen(true);setCopyStatus('Resolve the blocking issue before copying.');return;}
-  try{await navigator.clipboard.writeText(value);setCopyStatus(label==='Prompt'?'Copied. Attach references separately.':label+' copied. Attach references separately.');onCopied?.();}
+  try{await copyText(value);setCopyStatus(label==='Prompt'?'Copied. Attach references separately.':label+' copied. Attach references separately.');onCopied?.();}
   catch{setCopyStatus('Clipboard unavailable. Select and copy the prompt text.');}
  };
  return <dialog className="external-prompt-dialog" ref={dialog} aria-label={title} aria-modal="true" onCancel={event=>{event.preventDefault();onClose();}}>

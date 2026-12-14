@@ -1,4 +1,5 @@
 import {wantsSequences} from '../shared/sequences.ts';
+import {copyText} from './copy-text.ts';
 import {SequenceProduction} from './sequence-production.tsx';
 import { AiConfirmDialog, AiMark } from './ai-confirm.tsx';
 import { useCallback, useEffect, useRef, useState } from 'react';
@@ -114,7 +115,7 @@ type RetentionPreview={token:string;count:number;bytes:number};
 function OriginalResponse({raw}:{raw:string}){
   const [feedback,setFeedback]=useState('');
   async function copy(){
-    try{await navigator.clipboard.writeText(raw);setFeedback('Copied to clipboard.');}
+    try{await copyText(raw);setFeedback('Copied to clipboard.');}
     catch{setFeedback('Could not copy. Select and copy the response below.');}
   }
   return <>

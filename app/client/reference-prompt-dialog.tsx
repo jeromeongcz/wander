@@ -1,4 +1,5 @@
 import {useEffect,useState} from 'react';
+import {copyText} from './copy-text.ts';
 import {request} from './api.ts';
 import {Popup} from './popup.tsx';
 import {Progress} from './progress.tsx';
@@ -62,7 +63,7 @@ export function ReferencePromptDialog({project,rows,renderingStyle,artisticDirec
     approved:approved.map(item=>({file:item.name,name:item.row.name,type:item.type}))});
 
   async function copy(){
-    try{await navigator.clipboard.writeText(prompt);setStatus(`Copied the prompt for ${requests.length} ${requests.length===1?'reference':'references'}.`);}
+    try{await copyText(prompt);setStatus(`Copied the prompt for ${requests.length} ${requests.length===1?'reference':'references'}.`);}
     catch{setStatus('The clipboard is not available here. Select the text below and copy it by hand.');}
   }
   async function download(){

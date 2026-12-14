@@ -20,7 +20,7 @@ import {pictureSource,shotSource} from '../shared/media-source.ts';
 import {ImageUploadDialog,VideoUploadDialog} from './upload-dialogs.tsx';
 import type {ArtworkLifecycle} from '../shared/artwork-lifecycle.ts';
 import {ImagePromptInspector,ReferenceWorkspace} from './imagegen-inspector.tsx';
-import {ExternalGenerationPanel} from './external-generation-panel.tsx';
+import {ExternalGenerationPanel,ShotExternalButtons} from './external-generation-panel.tsx';
 import {missingApproval,ownReferences,referenceTargets,ReferencePromptDialog,type ReferencePromptScope} from './reference-prompt-dialog.tsx';
 import {ArtworkReview,AiAssessment,useSavedReviews} from './artwork-review.tsx';
 import {ReferenceInspectDialog} from './reference-inspect.tsx';
@@ -1322,8 +1322,7 @@ export function SequenceProduction({project,scenes,assets,jobs,savedImagesKey,pl
               <h4>Artwork Actions</h4>
               <p id="sequence-generation-help">{shotAction.help}</p>
               <button type="button" className="primary" aria-describedby="sequence-generation-help" disabled={shotAction.disabled} onClick={shotAction.run}>{shotAction.label}</button>
-              <button type="button" id="shot-upload-images" disabled={busy||!shotFrames.length} onClick={()=>setBatchUploadOpen(true)}>Upload Images to This Shot</button>
-              <button type="button" id="shot-copy-prompt" disabled={!shotPromptStates.length} onClick={()=>setShotPromptOpen(true)}>Copy entire shot prompt</button>
+              <ShotExternalButtons ids={{copy:'shot-copy-prompt',upload:'shot-upload-images'}} copy={()=>setShotPromptOpen(true)} upload={()=>setBatchUploadOpen(true)} copyDisabled={!shotPromptStates.length} uploadDisabled={busy||!shotFrames.length}/>
               {!entireShotVideo&&<div className="shot-secondary-actions">
                 {([
                   {kind:'missing',id:'shot-generate-missing',label:`Generate Missing Keyframes (${eligibleMissing.length})`,targets:eligibleMissing,run:()=>generateShotArtwork('missing',eligibleMissing)},
