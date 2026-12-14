@@ -20,6 +20,7 @@ import {pictureSource,shotSource} from '../shared/media-source.ts';
 import {ImageUploadDialog,VideoUploadDialog} from './upload-dialogs.tsx';
 import type {ArtworkLifecycle} from '../shared/artwork-lifecycle.ts';
 import {ImagePromptInspector,ReferenceWorkspace} from './imagegen-inspector.tsx';
+import {ExternalGenerationPanel} from './external-generation-panel.tsx';
 import {missingApproval,ownReferences,referenceTargets,ReferencePromptDialog,type ReferencePromptScope} from './reference-prompt-dialog.tsx';
 import {ArtworkReview,AiAssessment,useSavedReviews} from './artwork-review.tsx';
 import {ReferenceInspectDialog} from './reference-inspect.tsx';
@@ -86,7 +87,9 @@ function FrameCardActions({primary,uploadImage,uploadVideo,copyPrompt}:{primary:
   </div>;
 }
 
-function OpeningVideos({project,fingerprint,kind,shotId,animated,hasDialogue,refreshSignal,busy,onChanged,compact=false,fallback,frameLabel,onPreviewChange,onCoverageWork}:{onCoverageWork?:(working:boolean)=>void;onPreviewChange?:(video:boolean)=>void;compact?:boolean;fallback?:ReactNode;frameLabel?:string;project:string;fingerprint:string;kind:'opening'|'keyframe';shotId:string;animated:boolean;hasDialogue:boolean;refreshSignal?:number;busy:boolean;onChanged:()=>void}){
+function OpeningVideos({project,fingerprint,kind,shotId,animated,hasDialogue,refreshSignal,busy,onChanged,compact=false,fallback,frameLabel,onPreviewChange,onCoverageWork,pictureApproved=false}:{
+  /** The frame has an approved picture, so the card shows it unless a video is in use. */
+  pictureApproved?:boolean;onCoverageWork?:(working:boolean)=>void;onPreviewChange?:(video:boolean)=>void;compact?:boolean;fallback?:ReactNode;frameLabel?:string;project:string;fingerprint:string;kind:'opening'|'keyframe';shotId:string;animated:boolean;hasDialogue:boolean;refreshSignal?:number;busy:boolean;onChanged:()=>void}){
   const [versionsOpen,setVersionsOpen]=useState(false),[previewId,setPreviewId]=useState('');
   const [coverageVideo,setCoverageVideo]=useState<OpeningVideo|null>(null);
   const [items,setItems]=useState<OpeningVideo[]|null>(null);
@@ -118,8 +121,17 @@ function OpeningVideos({project,fingerprint,kind,shotId,animated,hasDialogue,ref
   // Phase 7: the shot's active source and, when an approved entire-shot video is active, what that means for its keyframes.
   const fullShot=kind==='opening'&&!!active?.active;
   const newestId=items?.find(item=>item.state!=='discarded')?.id;
-  useEffect(()=>setPreviewId(''),[newestId]);
-  const selected=previewId==='image'?undefined:items?.find(item=>item.id===(previewId||newestId));
+  // A video uploaded while the card is open is shown for review; on opening, the card follows what the shot uses.
+  const seen=useRef<Set<string>|null>(null);
+  useEffect(()=>{
+    if(items===null)return;
+    const added=seen.current&&newestId&&!seen.current.has(newestId);
+    seen.current=new Set(items.map(item=>item.id));
+    if(added)setPreviewId(newestId);
+  },[items,newestId]);
+  const inUse=items?.find(item=>active?.candidateId===item.id&&!!active.active||intervals.some(interval=>interval.candidateId===item.id));
+  const shown=previewId?items?.find(item=>item.id===previewId):inUse??(pictureApproved?undefined:items?.find(item=>item.id===newestId));
+  const selected=previewId==='image'?undefined:shown;
   useEffect(()=>onPreviewChange?.(!!selected),[selected?.id,onPreviewChange]);
   const content=<div className="opening-videos" aria-label="Uploaded videos">
     {compact&&!!items?.length&&<strong>Uploaded videos ({items.length})</strong>}
@@ -700,6 +712,7 @@ export function SequenceProduction({project,scenes,assets,jobs,savedImagesKey,pl
   const [externalShot,setExternalShot]=useState(''),[externalPick,setExternalPick]=useState('');
   const [referencePrompt,setReferencePrompt]=useState<ReferencePromptScope|null>(null),[referenceUploadOpen,setReferenceUploadOpen]=useState(false);
   const referenceRows=ownReferences(sheet?.references??[]);
+  const openExternalShot=(open:(value:boolean)=>void)=>{setExternalShot(externalShots.find(q=>q.id===externalPick)?.id??externalShots[0]?.id??'');open(true);};
   const externalShots=(sheet?.shots??[]).filter(q=>(!scene||scene==='auto'||q.sceneId===scene)&&q.sequences.some(seq=>seq.fullFrame));
   const workShot=selectedShot??externalShots.find(q=>q.id===externalShot);
   const sequenceOrder=(use:Use)=>scopedShots.findIndex(q=>q.id===use.shotId);
@@ -735,7 +748,7 @@ export function SequenceProduction({project,scenes,assets,jobs,savedImagesKey,pl
   function frameMediaPreview(row:Frame,use:Use,fallback:ReactNode){
     const isOpeningRow=!!sheet?.openingFrameApproval?.openings?.some(item=>item.fingerprint===row.fingerprint);
     const isKeyframeRow=!isOpeningRow&&!!row.fullFrame;
-    return (isOpeningRow||isKeyframeRow)?<OpeningVideos onCoverageWork={working=>setWork(working?'Switching video coverage':'')} compact fallback={fallback} onPreviewChange={video=>setVideoPreviews(prior=>prior[row.fingerprint]===video?prior:{...prior,[row.fingerprint]:video})} frameLabel={(isOpeningRow?'Opening Frame':'Keyframe')+' · '+frameTime(use,row).toFixed(2)+' s'} project={project.id} fingerprint={row.fingerprint} kind={isOpeningRow?'opening':'keyframe'} shotId={use.shotId} animated={!!row.fullFrame} hasDialogue={scopedShots.find(shot=>shot.id===use.shotId)?.sequences.some(sequence=>(sequence.kind==='dialogue'||sequence.kind==='narration')&&sequence.method==='audio')??false} refreshSignal={videoRefresh[row.fingerprint]??0} busy={busy||!!upload} onChanged={()=>{setVideoRefresh(prior=>({...prior,...Object.fromEntries((sheet?.assets??[]).filter(frame=>frame.uses.some(item=>item.shotId===use.shotId)).map(frame=>[frame.fingerprint,(prior[frame.fingerprint]??0)+1]))}));void reload();refresh();}}/>:fallback;
+    return (isOpeningRow||isKeyframeRow)?<OpeningVideos pictureApproved={row.lifecycle.approved} onCoverageWork={working=>setWork(working?'Switching video coverage':'')} compact fallback={fallback} onPreviewChange={video=>setVideoPreviews(prior=>prior[row.fingerprint]===video?prior:{...prior,[row.fingerprint]:video})} frameLabel={(isOpeningRow?'Opening Frame':'Keyframe')+' · '+frameTime(use,row).toFixed(2)+' s'} project={project.id} fingerprint={row.fingerprint} kind={isOpeningRow?'opening':'keyframe'} shotId={use.shotId} animated={!!row.fullFrame} hasDialogue={scopedShots.find(shot=>shot.id===use.shotId)?.sequences.some(sequence=>(sequence.kind==='dialogue'||sequence.kind==='narration')&&sequence.method==='audio')??false} refreshSignal={videoRefresh[row.fingerprint]??0} busy={busy||!!upload} onChanged={()=>{setVideoRefresh(prior=>({...prior,...Object.fromEntries((sheet?.assets??[]).filter(frame=>frame.uses.some(item=>item.shotId===use.shotId)).map(frame=>[frame.fingerprint,(prior[frame.fingerprint]??0)+1]))}));void reload();refresh();}}/>:fallback;
   }
   function frameUploadDialog(){
     const row=sheet?.assets.find(row=>row.fingerprint===(imageDialogFor??videoDialogFor));
@@ -1515,17 +1528,11 @@ export function SequenceProduction({project,scenes,assets,jobs,savedImagesKey,pl
           </details>
         </>}
         {tab==='References'&&<>
-          {!reviewOnly&&externalShots.length>0&&<div className="shot-external-row">
-            <label>Generate a shot externally<select value={externalShots.some(q=>q.id===externalPick)?externalPick:externalShots[0]!.id} onChange={event=>setExternalPick(event.target.value)}>
-              {externalShots.map(q=><option key={q.id} value={q.id}>{q.sceneTitle} · {q.title}</option>)}</select></label>
-            {([['ref-copy-prompt','Copy entire shot prompt',setShotPromptOpen],['ref-upload-images','Upload Images to This Shot',setBatchUploadOpen]] as const).map(([id,label,open])=>
-              <button type="button" key={id} id={id} disabled={busy} onClick={()=>{setExternalShot(externalShots.find(q=>q.id===externalPick)?.id??externalShots[0]!.id);open(true);}}>{label}</button>)}
-          </div>}
-          {!reviewOnly&&referenceRows.length>0&&<div className="reference-external-row" role="group" aria-label="External reference generation">
-            <button type="button" id="ref-copy-all" onClick={()=>setReferencePrompt({mode:'all',group:'all'})}>Copy All References Prompt</button>
-            <button type="button" id="ref-copy-missing" disabled={!referenceRows.some(missingApproval)} onClick={()=>setReferencePrompt({mode:'missing',group:'all'})}>Copy Missing References Prompt ({referenceRows.filter(missingApproval).length})</button>
-            <button type="button" id="ref-upload-all" disabled={busy} onClick={()=>setReferenceUploadOpen(true)}>Upload References</button>
-          </div>}
+          {!reviewOnly&&(externalShots.length>0||referenceRows.length>0)&&<ExternalGenerationPanel busy={busy}
+            shots={externalShots} shotId={externalShots.find(q=>q.id===externalPick)?.id??externalShots[0]?.id??''} pickShot={setExternalPick}
+            copyShot={()=>openExternalShot(setShotPromptOpen)} uploadShot={()=>openExternalShot(setBatchUploadOpen)}
+            references={{total:referenceRows.length,missing:referenceRows.filter(missingApproval).length}}
+            copyMissing={()=>setReferencePrompt({mode:'missing',group:'all'})} copyAll={()=>setReferencePrompt({mode:'all',group:'all'})} uploadReferences={()=>setReferenceUploadOpen(true)}/>}
           <div className="reference-workflow-banner">
             <div><strong>{showAllReferences||!scene?'Project reference artwork':(planning?.scenes.find(s=>s.id===scene)?.title??scopedShots[0]?.sceneTitle??'Selected scene')+' · Reference artwork'}</strong>
               <p>{displayRefNeeds.length?'Create or choose the required references below, then approve them. This won’t start artwork generation.':'Review reference artwork, then open Artwork & Keyframes when you are ready.'}</p></div>

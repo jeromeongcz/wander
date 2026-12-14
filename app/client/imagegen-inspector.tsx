@@ -123,7 +123,9 @@ export function ReferenceWorkspace({onInteractivePrompt,projectId,rows,focusIds=
       (c.meta.identityRevision?c.meta.identityRevision===current.identityRevision:!current.referenceStale));
     const earlier=variants.filter(c=>c.id!==current.chosen_asset_id&&!pending.some(p=>p.id===c.id));
     const ready=current.referenceStatus==='approved';
-    const stage=({approved:'Approved and reusable',review:'Needs approval',outdated:'Outdated reference',missing:'Needs an image',failed:'Failed: retry or replace'} as const)[current.referenceStatus??'missing']+(ready&&current.referenceStyle==='unverified'?' · style unverified, check it by eye':'');
+    const stage=({approved:'Approved and reusable',review:'Needs approval',outdated:'Outdated reference',missing:'Needs an image',failed:'Failed: retry or replace'} as const)[current.referenceStatus??'missing'];
+    // The caveat is its own line: inside the badge it was long enough to squeeze the role label to one letter per line.
+    const unverified=ready&&current.referenceStyle==='unverified';
     const candidateCard=(c:(typeof results)[number],canApprove:boolean)=><div className="reference-candidate" key={c.id}>
       <div className="reference-candidate-layout">
         <div className="reference-candidate-preview">
@@ -153,6 +155,7 @@ export function ReferenceWorkspace({onInteractivePrompt,projectId,rows,focusIds=
       :earlier[0]?{id:earlier[0].id,label:'Outdated or invalid · no approval',tone:'warn',alpha:!!earlier[0].meta.alpha}:null;
     return <article className="reference-review-card" key={r.id}>
       <header><div><small>{r.face_of?'Face reference':labels[r.kind]}</small><h4>{r.name}</h4></div><span className={'pill '+(ready?'good':'neutral')}>{stage}</span></header>
+      {unverified&&<small className="warn-text">Style unverified, check it by eye.</small>}
       <p>{owner?'Shares '+owner.name+'’s reference. Changes are approved on '+owner.name+'’s card.':ready?'This approved image can be reused wherever this identity appears.':pending.length?'Review the candidate below, then approve the version you want to use.':r.referenceStale?'The plan’s appearance changed. Keep the old image in history and choose a current reference.':'Create a reference candidate before generating artwork that uses this identity.'}</p>
       {mainImage?<figure className="reference-main-image">
         <ArtworkThumbnail className={mainImage.alpha?'checker':''} frame={{key:mainImage.id,src:media(mainImage.id),title:current.name+' · '+mainImage.label,note:mainImage.label,alpha:mainImage.alpha}}/>
