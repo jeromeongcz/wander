@@ -55,7 +55,9 @@ test('saved video coverage switches both ways with trim, retained original selec
  const whole=(await f.get(base+'/shots/'+setup.shot.id+'/source-video')).body;assert.equal(whole.active,true);assert.notEqual(whole.candidateId,original.id);assert.deepEqual((await f.get(base+'/shots/'+setup.shot.id+'/source-intervals')).body.intervals,[]);
  // Selecting a saved keyframe clip for Entire shot targets the opening frame and refreshes its card automatically.
  const keySource=await upload('keyframe',key,'keyframe');await page.reload({waitUntil:'domcontentloaded'});
- await keyCard.getByRole('button',{name:'Switch coverage',exact:true}).click();await dialog.waitFor();assert.equal(await dialog.getByLabel('Coverage',{exact:true}).inputValue(),'shot');
+ // The keyframe's picture is approved and the clip is not in use, so the card shows the picture.
+ await keyCard.getByRole('button',{name:/^Video versions/}).click();assert.equal(await keyCard.locator('.frame-media-preview>.uploaded-video-preview').count(),0);
+ await page.getByRole('dialog',{name:'Uploaded video versions',exact:true}).getByRole('button',{name:'Switch coverage',exact:true}).click();await dialog.waitFor();assert.equal(await dialog.getByLabel('Coverage',{exact:true}).inputValue(),'shot');
  await dialog.getByText(/Clip fits the required duration/).waitFor();await save.click();await dialog.waitFor({state:'detached'});
  const keyWhole=(await f.get(base+'/shots/'+setup.shot.id+'/source-video')).body;assert.notEqual(keyWhole.candidateId,whole.candidateId);
  await openingCard.locator('.uploaded-video-preview[data-video-id="'+keyWhole.candidateId+'"]').waitFor();

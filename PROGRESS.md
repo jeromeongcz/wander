@@ -2550,3 +2550,10 @@ Approve & switch failed silently when the browser read a clip 0.04 s longer than
 - Missing references close the Artwork & Keyframes step, so the shot prompt and shot upload are also offered in Reference Artwork. The gate itself is unchanged.
 - `external-prompt` for a reference now says whether anything was authored; restart the app for it.
 - Checked: unit and server tests, typecheck, build, and both flows on a copy of a project. Browser tests for these screens have six failures that also happen on main. Not checked: any prompt in an external AI chat, and a physical phone.
+
+### External generation panel, reference card labels, approved picture preview
+
+- The shot and reference controls are one panel with a card for each.
+- The "style unverified" note moved under the reference card's badge; inside it, it squeezed the role label to one letter per line.
+- A frame with an approved picture now shows the picture unless a video is in use for it. Unused videos stay under Video versions, where Show on frame and Switch coverage are. A video uploaded while the card is open is still shown.
+- Checked on a copy of a project and with unit and browser tests; some browser tests fail the same way on main.
