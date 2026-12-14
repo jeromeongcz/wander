@@ -21,11 +21,14 @@ export function openingReference(assetId:string,approved:boolean,prompt:string):
 /** The reference pictures for a shot's cast (its characters, objects and place), in that order. A member with no saved reference is left out. */
 export function shotReferences(cast:readonly Member[],saved:readonly Saved[]):ShotReference[]{
   const rows=new Map(saved.map(row=>[key(row),row]));
+  // Two members with the same name would download as one file and could not be told apart in the prompt.
+  const used=new Set<string>();
+  const unique=(file:string)=>{let next=file;for(let n=2;used.has(next.toLowerCase());n++)next=file.replace(/(\.[^.]+)$/,`-${n}$1`);used.add(next.toLowerCase());return next;};
   return cast.flatMap(member=>{
     const row=rows.get(key(member));
     if(!row)return [];
     const stage=row.referenceStale?'outdated':row.referenceStatus??(row.chosen_asset_id?'review':'missing');
     const kind:ShotReference['kind']=member.kind==='character'?'character':member.kind==='background'?'background':'object';
-    return [{id:row.id,name:row.name,kind,ready:stage==='approved'&&!!row.chosen_asset_id,status:STATUS[stage]??stage,assetId:row.chosen_asset_id,file:referenceFileName(row.name,row.chosenMime)}];
+    return [{id:row.id,name:row.name,kind,ready:stage==='approved'&&!!row.chosen_asset_id,status:STATUS[stage]??stage,assetId:row.chosen_asset_id,file:unique(referenceFileName(row.name,row.chosenMime))}];
   });
 }

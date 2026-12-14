@@ -5,12 +5,13 @@ import {assignFiles,batchProblems} from '../app/shared/batch-upload.ts';
 
 const frames=[1,2,3,4,5].map(n=>({key:'f'+n,label:'Frame '+n}));
 const file=name=>({name,type:'image/png',size:10});
-const shot={suffix:'dc5abecb2cae',scene:1,shot:1};
-
+const shot={projectId:'b8b02520-3a0e-4e21-9308-dc5abecb2cae',scene:1,shot:1};
+// Pictures named by the earlier, longer suffix still import.
+const named={suffix:'dc5abecb2cae',scene:1,shot:1};
 test('a shot filename is built from the project ID and read back',()=>{
-  assert.equal(projectSuffix('b8b02520-3a0e-4e21-9308-dc5abecb2cae'),'dc5abecb2cae');
-  assert.equal(shotFileStem(shot),'dc5abecb2cae-scene1-shot1');
-  assert.deepEqual(parseFrameFileName('dc5abecb2cae-scene1-shot1-img-3 (1).png'),{number:3,shot});
+  assert.equal(projectSuffix(shot.projectId),'b2cae');
+  assert.equal(shotFileStem(shot),'b2cae-scene1-shot1');
+  assert.deepEqual(parseFrameFileName('dc5abecb2cae-scene1-shot1-img-3 (1).png'),{number:3,shot:named});
   assert.deepEqual(parseFrameFileName('IMAGE-2.png'),{number:2,shot:null});
   assert.equal(parseFrameFileName('dusk.png'),null);
 });

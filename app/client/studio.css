@@ -2513,6 +2513,15 @@ dialog.shot-prompt-dialog[open]{display:flex;flex-direction:column;gap:8px}
 .shot-prompt-dialog .shot-prompt-foot .primary{min-width:200px;min-height:36px}
 .shot-prompt-foot .shot-cancel{background:transparent;border-color:transparent}
 dialog.shot-reference-preview img{display:block;max-width:100%;max-height:70svh;margin:auto;border-radius:8px}
+.shot-mode{display:flex;gap:14px;margin-top:6px;font-size:12.5px}
+.shot-mode label{display:flex;align-items:center;gap:5px;cursor:pointer}
+.shot-mode input{margin:0;accent-color:var(--accent)}
+.shot-scope{display:flex;gap:6px;justify-content:flex-end;margin-bottom:4px}
+.shot-prompt-dialog .shot-scope button{min-height:26px;padding:1px 10px;font-size:11.5px;font-weight:500}
+.shot-request-list li{display:grid;grid-template-columns:auto minmax(0,1fr);align-items:center;column-gap:6px}
+.shot-request-list li>input{margin:0;accent-color:var(--accent)}
+.shot-request-list li>div{grid-column:2}
+.shot-request-list li.skipped button{opacity:.5}
 /* Stacked: one scrolling area between a fixed header and footer */
 @media (max-width:760px){
   .shot-prompt-body{display:block;overflow:auto}
