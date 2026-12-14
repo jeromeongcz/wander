@@ -8,6 +8,7 @@ import {MusicPanel} from './music-panel.tsx';
 import {SceneNavigator} from './scene-navigator.tsx';
 import {RecordedGeneration} from './visual-review.tsx';
 import {Popup} from './popup.tsx';
+import {shotBatchPrompt} from '../shared/shot-batch-prompt.ts';
 import {visualReviewCriteria} from '../shared/visual-review.ts';
 import {LookReview} from './visual-review.tsx';
 import type {VisualReview,VisualReviewChoice} from '../shared/visual-review.ts';
@@ -50,7 +51,7 @@ import {ExternalPromptWorkspace} from './external-prompt-workspace.tsx';
 
 type Use={sceneId:string;shotId:string;sequenceId:string;frame:number;actionId?:string;actionFrame?:number;requirementId?:string};
 type Candidate={id:string;visualReviewBasis?:string;visualReview?:VisualReview|null;requiredVisualCriteria?:string[];outdated?:boolean;sourceOutdated?:boolean;alpha:boolean;model:string;meta?:ImageGenResult['meta']&{checkpoint?:string;method?:string;cutoutSource?:string;matteMethod?:string;reference?:{asset:string}|null;textLayer?:TextLayer};prepared:{asset_id:string;digest:string;geometry:{w:number;h:number;x:number;y:number;width:number;height:number}}|null};
-type Frame={covered?:boolean;fullFrame?:boolean;continuityReview?:boolean;compiler?:{visibleText?:string|null}|null;lifecycle:ArtworkLifecycle;visualContext?:{state:string;previousState:string|null;stateIndex:number;stateCount:number;stateChange:string;preserve:string;identities?:{kind:string}[]}|null;fingerprint:string;baseFingerprint:string;referenceOutdated:boolean;role:string;alpha:boolean;prompt:string;negative:string;actionId?:string|null;actionFrame?:number|null;requirementId?:string|null;uses:Use[];candidateCount:number;candidates:Candidate[];binding:{asset_id:string;original_id:string;approved:number|null}|null};
+type Frame={covered?:boolean;fullFrame?:boolean;continuityReview?:boolean;compiler?:{visibleText?:string|null}|null;lifecycle:ArtworkLifecycle;visualContext?:{state:string;previousState:string|null;stateIndex:number;stateCount:number;stateChange:string;preserve:string;framing?:string;focus?:string;identities?:{kind:string;name?:string}[]}|null;fingerprint:string;baseFingerprint:string;referenceOutdated:boolean;role:string;alpha:boolean;prompt:string;negative:string;actionId?:string|null;actionFrame?:number|null;requirementId?:string|null;uses:Use[];candidateCount:number;candidates:Candidate[];binding:{asset_id:string;original_id:string;approved:number|null}|null};
 type Shot={id:string;sceneId:string;localSceneId:string|null;sceneTitle:string;title:string;seconds:number;sequences:Sequence[];motionIntents?:import('../shared/motion-intent.ts').MotionIntent[]};
 type Decision={motionBasis?:string|null;motionReviewed?:boolean;id:string;sceneId:string;approved:boolean;ready:boolean;reason?:string;fingerprint?:string;scenePlanApproved:boolean};
 type ReferenceNeed={key:string;id:string|null;name:string;kind:string;stage:'review'|'missing'|'outdated'|'failed'|'approved';frames:string[]};
@@ -749,6 +750,11 @@ export function SequenceProduction({project,scenes,assets,jobs,savedImagesKey,pl
   const entireShotVideo=shotStates.length>0&&shotCoveredStates===shotStates.length;
   const opening=shotStates.find(({use})=>use.frame===0&&sequenceById.get(use.sequenceId)?.fullFrame)??shotStates[0];
   const openingRow=opening?.row;
+  const shotPromptText=shotBatchPrompt(shotStates.map(({row,use})=>({opening:use===opening?.use,at:frameTime(use,row),description:row.visualContext?.state??'',framing:row.visualContext?.framing,focus:row.visualContext?.focus,subjects:(row.visualContext?.identities??[]).map(item=>item.name??'').filter(Boolean),preserve:row.visualContext?.preserve})));
+  async function copyShotPrompt(){
+    try{await navigator.clipboard.writeText(shotPromptText);setStatus(`Copied the prompt for ${shotStates.length} ${shotStates.length===1?'picture':'pictures'} in this shot.`);}
+    catch{setError('The clipboard is not available here. Copy the shot prompt from another browser window.');}
+  }
   const openingCurrent=openingRow&&!openingRow.referenceOutdated?openingRow.candidates.find(c=>isApprovedVersion(openingRow,c))??openingRow.candidates.find(currentCandidate):undefined;
   const openingPending=openingRow&&(pendingImages.get(openingRow.fingerprint)??(openingRow.lifecycle.status==='generating'?'Generating…':undefined));
   const shotPending=shotStates.some(({row})=>isGenerating(row));
@@ -1272,6 +1278,7 @@ export function SequenceProduction({project,scenes,assets,jobs,savedImagesKey,pl
               <h4>Artwork Actions</h4>
               <p id="sequence-generation-help">{shotAction.help}</p>
               <button type="button" className="primary" aria-describedby="sequence-generation-help" disabled={shotAction.disabled} onClick={shotAction.run}>{shotAction.label}</button>
+              <button type="button" id="shot-copy-prompt" disabled={!shotPromptText} onClick={()=>void copyShotPrompt()}>Copy entire shot prompt</button>
               {!entireShotVideo&&<div className="shot-secondary-actions">
                 {([
                   {kind:'missing',id:'shot-generate-missing',label:`Generate Missing Keyframes (${eligibleMissing.length})`,targets:eligibleMissing,run:()=>generateShotArtwork('missing',eligibleMissing)},
