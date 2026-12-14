@@ -11,7 +11,7 @@ import {SHOT_PROMPT_HEADINGS} from '../shared/shot-batch-prompt.ts';
 export type ShotRequest={title:string;time:string;lines:string[]};
 type Props={title:string;seconds:number;aspectRatio:string;style:string;prompt:string;requests:ShotRequest[];references:ShotReference[];close:()=>void};
 
-const KIND={character:'Character',object:'Object',background:'Environment'} as const;
+const KIND={opening:'Shot picture',character:'Character',object:'Object',background:'Environment'} as const;
 const HEADINGS=new Set<string>(SHOT_PROMPT_HEADINGS);
 const media=(id:string)=>'/api/assets/'+encodeURIComponent(id);
 const count=(n:number,word:string)=>`${n} ${word}${n===1?'':'s'}`;
@@ -46,19 +46,21 @@ export function ShotPromptDialog({title,seconds,aspectRatio,style,prompt,request
   const [status,setStatus]=useState('');
   const [busy,setBusy]=useState(false);
   // Fetched when the popup opens, so copying happens inside the click that asked for it.
-  const [prompts,setPrompts]=useState<Record<string,string>>({});
+  const [fetched,setPrompts]=useState<Record<string,string>>({});
+  const prompts:Record<string,string>={...fetched};
+  for(const item of references)if(item.prompt)prompts[item.id]=item.prompt;
   useEffect(()=>{const el=dialog.current;el?.showModal();return()=>el?.close();},[]);
   const ids=references.map(item=>item.id).join('|');
   useEffect(()=>{
     let live=true;
-    for(const reference of references)void request<{positive:string;negative:string}>('/asset-list/'+reference.id+'/external-prompt?profile=universal')
+    for(const reference of references)if(!reference.prompt)void request<{positive:string;negative:string}>('/asset-list/'+reference.id+'/external-prompt?profile=universal')
       .then(result=>{if(live)setPrompts(old=>({...old,[reference.id]:externalClipboardText(result.positive,result.negative,'universal')}));})
       .catch(()=>{});
     return()=>{live=false;};
   },[ids]);
 
   const ready=references.filter(item=>item.ready);
-  const written=references.filter(item=>prompts[item.id]);
+  const written=references.filter(item=>!item.prompt&&prompts[item.id]);
   const copy=async(text:string,done:string)=>{
     try{await navigator.clipboard.writeText(text);setStatus(done);}
     catch{setStatus('The clipboard is not available here. Use Raw Text and copy it by hand.');setTab('raw');}

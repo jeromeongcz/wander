@@ -238,7 +238,8 @@ export function shotImageBlock(state:ShotBatchState,index:number):string[]{
 /** The whole-shot prompt: rules, the three phases, continuity, validation, the reference files to attach, then one block per picture. Empty when the shot has no states. */
 export function shotBatchPrompt(states:readonly ShotBatchState[],options:ShotBatchOptions={}):string{
   if(!states.length)return '';
-  const attachments=(options.references??[]).map(item=>`- ${item.file} — ${clean(item.name)} (${item.kind} reference)`);
+  const attachments=(options.references??[]).map(item=>item.kind==='opening'?`- ${item.file} — the approved opening frame of this shot: match its environment, composition and lighting exactly`
+    :`- ${item.file} — ${clean(item.name)} (${item.kind} reference)`);
   const sections:(readonly string[])[]=[
     EXECUTION_RULES,PHASE_ONE,PHASE_TWO,PHASE_THREE,CAMERA,CHARACTERS,OBJECTS,LIGHTING,
     [`- Aspect ratio: ${clean(options.aspectRatio)||'16:9'}`,`- Rendering style: ${clean(options.renderingStyle)||'Not set in the project'}`,`- Artistic direction: ${clean(options.artisticDirection)||'Not set in the project'}`,...OUTPUT],

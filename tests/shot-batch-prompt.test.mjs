@@ -36,3 +36,8 @@ test('stray spaces and missing parts are tidied, and a line keeps one full stop'
   assert.match(text,/IMAGE 1 — Keyframe \(1\.50s\)\nMara turns away\.\nFraming: Medium\.\nVisible subjects: Nico\.\nKeep: Lantern stays unlit\.\n/);
   assert.doesNotMatch(text,/\.\./);
 });
+
+test('an approved opening frame is listed as the picture to match',()=>{
+  const text=shotBatchPrompt(states,{references:[{file:'Opening-Frame.png',name:'Opening Frame',kind:'opening'}]});
+  assert.match(text,/- Opening-Frame\.png — the approved opening frame of this shot: match its environment, composition and lighting exactly/);
+});

@@ -11,7 +11,7 @@ import {Popup} from './popup.tsx';
 import {BatchImageUploadDialog} from './batch-image-upload.tsx';
 import {shotBatchPrompt,shotImageBlock} from '../shared/shot-batch-prompt.ts';
 import {ShotPromptDialog} from './shot-prompt-dialog.tsx';
-import {shotReferences} from '../shared/shot-references.ts';
+import {openingReference,shotReferences} from '../shared/shot-references.ts';
 import {visualReviewCriteria} from '../shared/visual-review.ts';
 import {LookReview} from './visual-review.tsx';
 import type {VisualReview,VisualReviewChoice} from '../shared/visual-review.ts';
@@ -760,11 +760,15 @@ export function SequenceProduction({project,scenes,assets,jobs,savedImagesKey,pl
   },[]);
   const [batchUploadOpen,setBatchUploadOpen]=useState(false);
   const shotPromptStates=shotStates.filter(({row},index)=>shotStates.findIndex(other=>other.row.fingerprint===row.fingerprint)===index).map(({row,use})=>({opening:use===opening?.use,at:frameTime(use,row),description:row.visualContext?.state??'',framing:row.visualContext?.framing,focus:row.visualContext?.focus,subjects:(row.visualContext?.identities??[]).map(item=>item.name??'').filter(Boolean),preserve:row.visualContext?.preserve}));
-  const shotReferenceList=shotReferences(selectedShot?.cast??[],sheet?.references??[]);
-  const shotPromptText=shotBatchPrompt(shotPromptStates,{aspectRatio:project.format,renderingStyle:sheet?.renderingStyle,artisticDirection:sheet?.artisticDirection,
-    references:shotReferenceList.filter(item=>item.ready).map(item=>({file:item.file,name:item.name,kind:item.kind==='background'?'environment':item.kind}))});
   const [shotPromptOpen,setShotPromptOpen]=useState(false);
   const openingCurrent=openingRow&&!openingRow.referenceOutdated?openingRow.candidates.find(c=>isApprovedVersion(openingRow,c))??openingRow.candidates.find(currentCandidate):undefined;
+  const openingState=shotPromptStates.find(state=>state.opening);
+  const shotReferenceList=[
+    ...(openingRow&&openingCurrent?[openingReference(openingCurrent.prepared?.asset_id??openingCurrent.id,isApprovedVersion(openingRow,openingCurrent),openingState?shotImageBlock(openingState,0).join('\n'):'')]:[]),
+    ...shotReferences(selectedShot?.cast??[],sheet?.references??[]),
+  ];
+  const shotPromptText=shotBatchPrompt(shotPromptStates,{aspectRatio:project.format,renderingStyle:sheet?.renderingStyle,artisticDirection:sheet?.artisticDirection,
+    references:shotReferenceList.filter(item=>item.ready).map(item=>({file:item.file,name:item.name,kind:item.kind==='background'?'environment':item.kind}))});
   const openingPending=openingRow&&(pendingImages.get(openingRow.fingerprint)??(openingRow.lifecycle.status==='generating'?'Generating…':undefined));
   const shotPending=shotStates.some(({row})=>isGenerating(row));
   const openingApproved=!!openingRow?.covered||!!openingRow?.lifecycle.approved&&(sheet?.openingFrameApproval?.openings?.find(item=>item.fingerprint===openingRow.fingerprint)?.approved??true);
