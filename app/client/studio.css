@@ -2184,7 +2184,11 @@ button .ai-spark{flex:none;margin-right:6px;vertical-align:-2px}
 .shot-state-link{display:grid;grid-template-columns:36px minmax(0,1fr) auto;gap:8px;min-height:44px;padding:3px 8px;line-height:1.25;width:100%;align-items:center;text-align:left;white-space:normal}
 .shot-state-link img{width:36px;height:36px;object-fit:contain;background:#15171b;border-radius:4px}
 .shot-state-link small{display:block;font-size:11px}
-.shot-state-name{display:flex;flex-wrap:wrap;align-items:baseline;column-gap:6px}
+.shot-state-name{display:flex;align-items:baseline;column-gap:6px;min-width:0}
+.shot-state-name strong{min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.shot-state-name small{flex:none}
+/* On a phone a long status takes two short lines, leaving the title its room. */
+@media(max-width:520px){.shot-state-link .vi-pill{max-width:92px;text-align:center;justify-content:center;line-height:1.2}}
 .shot-state-link .vi-pill{white-space:normal}
 .shot-state-link>span{min-width:0}
 .shot-state-link .style-line{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
@@ -2224,7 +2228,11 @@ button .ai-spark{flex:none;margin-right:6px;vertical-align:-2px}
 
 .shot-viewer:fullscreen{height:100dvh;align-content:center}
 .shot-preview-column p{margin:0;font-size:11px}
+.scene-artwork-body{grid-template-columns:minmax(0,3fr) minmax(0,2fr)}
+.scene-artwork-body .shot-keyframes{max-height:75vh;overflow-y:auto;align-content:start}
+.scene-shot-name{display:block;padding:6px 0 2px;font-size:12px;color:var(--muted)}
 @media(max-width:760px){.shot-artwork-body{grid-template-columns:minmax(0,1fr);gap:18px}.shot-preview-column{position:static}.shot-viewer{padding:8px}.shot-viewer .sequence-preview,.shot-viewer .shot-preview-picture{max-height:52vh}}
+@media(max-width:760px){.scene-artwork-body{grid-template-columns:minmax(0,1fr)}.scene-artwork-body .shot-keyframes{max-height:60vh}}
 .shot-scrubber{flex:1 1 115px;display:grid}
 .shot-scrubber input{margin-inline:0}
 .shot-scrubber-ticks{display:block;position:relative;height:5px;margin-inline:7px}
