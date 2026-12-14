@@ -27,7 +27,7 @@ import { createHeavyLock } from './heavy-lock.mjs';
 import { createMusic, MusicError } from './music.mjs';
 import { createMediaCandidates, MediaCandidateError } from './media-candidates.mjs';
 import { createPictures } from './references/pictures.mjs';
-import { interruptImageJobs } from './retired-jobs.mjs';
+import {retireGeneration} from './retire-generation.mjs';
 import { createRequirements } from './references/requirements.mjs';
 import { createReferenceUpload } from './references/reference-upload.mjs';
 import { createProviders } from './creative/providers.mjs';
@@ -778,7 +778,7 @@ export async function start({port=4318, dir=join(mainDir,'workspace'), developme
       server.listen(port,'127.0.0.1',()=>{server.removeListener('error',fail);addr=server.address();ok();});
     });
     for(const kind of ['sequence-landmarks','sequence-audio','sequence-prepare','imagegen'])heavyLock.releaseKind(kind);
-    interruptImageJobs(store);
+    await retireGeneration(store,dir);
     tx(() => {
       for (const job of all("SELECT j.id,j.name,r.kind AS sequence_operation,i.job_id AS scene_import FROM jobs j LEFT JOIN sequence_job_requests r ON r.job_id=j.id LEFT JOIN scene_import_jobs i ON i.job_id=j.id WHERE j.state='running'")) {
         const detail=job.sequence_operation?'WanderHub stopped during this sequence operation. Completed work was kept; retry the saved operation.':

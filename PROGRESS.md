@@ -5,6 +5,13 @@
 - Verified: 63 focused unit/integration tests passed; selected-state Actual ComfyUI output matches final workflow payload fields exactly and submitted zero mock generations; 324 native reference snapshots unchanged; typecheck/build/diff checks passed. Existing external prompt browser regression passed at 375/390/430 px.
 - Limitations: the native generation inspection dropdown was not independently checked in browser; explicit state references still use the existing candidate/version approval lifecycle; no live/artistic generation or real project mutation. Details: [Phase 3 appearance-state record](docs/PROMPT-ENGINEERING-V3-APPEARANCE-STATE.md). Phase 3 is on `feature/prompt-engineering-v3-phase3`; PR review gate pending.
 
+## ComfyUI removal — Phase 5 (database cleanup) (2026-12-14)
+
+- At its first start the server backs the database up to `workspace/db-backups/`, then in one transaction marks unfinished image jobs interrupted, drops the seven queue and settings tables and sets `user_version` 6. A second start does nothing. Pictures, references, approvals, job history and media files are untouched.
+- Rollback: stop the server, copy the backup over `workspace/wanderer.sqlite`, delete `wanderer.sqlite-wal` and `-shm`, and run the previous version.
+- Verified: typecheck, build, unit 894 tests (890 pass, 0 fail, 4 skipped for missing local speech voices and a HyperFrames path), `tests/browser.mjs` and 64 of 64 browser tests. Tests cover upgrade, second start, a failed migration leaving the database unchanged, and restore. On a copy of the saved workspace: 87 pictures, 88 assets, 81 jobs, 20 references and 90 media files unchanged, integrity and foreign key checks clean, and no frame or reference link changed.
+- Not done: the live workspace has not been upgraded; it happens when a build with this change first starts there.
+
 ## ComfyUI removal — Phase 4 (backend) (2026-12-14)
 
 - Deleted the generation engine (`app/server/imagegen/`, `sequence/revision.mjs`), its routes, startup recovery and settings. What survives lives in `app/server/references/pictures.mjs`. The server cannot generate pictures any more.
