@@ -84,7 +84,7 @@ export function timedCopy(project:string,id:string,body:{startSeconds:number;end
 export function approveOpeningVideo(project:string,id:string,startSeconds?:number){
   return request<OpeningVideo>('/projects/'+project+'/media-candidates/'+id+'/approve',{startSeconds});
 }
-/** Phase 3A: the authored prompt of one picture, copied unchanged. Deterministic: no AI request, no ComfyUI. */
+/** Phase 3A: the authored prompt of one picture, copied unchanged. Deterministic: no AI request. */
 export function openingPrompt(project:string,key:string,profile='universal'){
   return request<{positive:string;negative:string;assetType?:'character-reference'|'face-reference'|'environment-reference'|'object-reference'|'opening-frame'|'keyframe';compilerVersion?:string;renderingStyle?:string;aspectRatio?:string|null;provenance?:string;attachments?:{entryId:string;assetId:string;versionId:string;filename:string;label:string;subject:string;role:string;approvalStatus:string;purpose:string;title:string;available:boolean}[];warnings?:{code:string;level:string;message:string;action?:string}[];note:string}>('/projects/'+project+'/sequences/prompt/'+key+'?profile='+encodeURIComponent(profile));
 }

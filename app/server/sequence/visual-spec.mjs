@@ -152,51 +152,9 @@ export function compileFullFrameVisual(input){
  }};
 }
 
-/** Format after routing the actual checkpoint. Do not guess tokenizer counts,
- * rewrite authored facts, or modify an explicit user correction. */
-/** Counts are exact characters/whitespace-delimited words, not encoder tokens. */
-export function promptBudgetEvidence(positive,negative,{checkpoint=null,explicit=false}={}){
- return {...promptDiagnostics(positive,negative,{checkpoint}),tokenizer:'unavailable',explicit,automaticCharacterBudget:null,automaticWordBudget:null,overConservativeBudget:false};
-}
-// Two directions are reworded in the compact prompt; reordering has to recognise both wordings.
+// Two directions are reworded in the compact prompt.
 function compactText(f){
  if(f.label==='Composition')return 'Single finished full-frame cinematic shot, not a reference sheet';
  if(f.label==='Continuity')return f.value.startsWith('Preserve unaffected')?'Preserve unaffected identity, camera perspective and location; honor authored appearance changes.':'Preserve identity, established clothing, camera perspective, location and unaffected details; current state only.';
  return f.label+': '+f.value;
-}
-// What the picture shows, in reading order. Image models weigh the opening words most.
-const leading=['Current visual state','Complete artwork direction','Shot description','Shot composition','State precedence','Visible subjects','Framing','Shot framing','Camera angle','Visual focus','Subject placement','Rendering style','Visible text','Current expression','Elements changing now','Character identity if visible','Object identity if visible','Location appearance'];
-/** Reorders the dispatched prompt only; saved artwork is still matched on the compiled order.
- * Returns the prompt unchanged unless every part of it is accounted for. */
-export function leadWithSubject(positive,fragments=[]){
- const parts=[...new Map(fragments.flatMap(f=>[[f.label+': '+f.value,f.label],[compactText(f),f.label]]))].filter(([part])=>positive.includes(part));
- let rest=positive;
- for(const [part] of [...parts].sort((a,b)=>b[0].length-a[0].length))rest=rest.replace(part,'');
- if(!parts.length||rest.replace(/(?:, )/g,''))return positive;
- const rank=label=>{const i=leading.indexOf(label);return i<0?leading.length:i;};
- return parts.map(([part,label])=>({part,at:positive.indexOf(part),rank:rank(label)})).sort((a,b)=>a.rank-b.rank||a.at-b.at).map(x=>x.part).join(', ');
-}
-/** Who is in the picture is listed by the compiler and again by the shot's own field. Dispatch keeps the first list when
- * the second only repeats registered names; anything else authored there is kept. */
-function statedOnce(positive,fragments=[],identities=[]){
- const lists=fragments.filter(f=>f.label==='Visible subjects').map(compactText).filter((part,i,all)=>all.indexOf(part)===i);
- if(lists.length<2)return positive;
- const known=new Set(identities.map(x=>x.name));
- let out=positive;
- for(const part of lists.slice(1)){
-   const at=out.lastIndexOf(', '+part);
-   if(at>0&&part.slice('Visible subjects: '.length).split(', ').every(name=>known.has(name)))out=out.slice(0,at)+out.slice(at+part.length+2);
- }
- return out;
-}
-export function formatCheckpointPrompt(positive,{model,renderingStyle,explicit=false,prioritizeSubject=false,fragments,identities}={}){
- const tags='masterpiece, best quality';
- if(explicit)return {positive,strategy:'Explicit user prompt; no checkpoint formatting applied'};
- const led=leadWithSubject(positive,fragments),order=led!==positive?'subject first':'compiler order kept';
- positive=statedOnce(led,fragments,identities);
- if(model==='animagine'){
-   const tagged=positive.startsWith(tags)||positive.endsWith(tags)?positive:prioritizeSubject?positive+', '+tags:tags+', '+positive;
-   return {positive:tagged,strategy:`Animagine XL quality tags and complete visual fragments (${order})`};
- }
- return {positive,strategy:(model==='sdxl'?'SDXL descriptive visual fragments':'Descriptive fragments; custom checkpoint tokenizer and conventions are unverified')+` (${order})`};
 }

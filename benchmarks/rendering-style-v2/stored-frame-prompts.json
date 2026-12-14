@@ -2,7 +2,7 @@
  {
   "style": "Photorealistic",
   "keyframe": [
-   "Photorealistic, live-action photography, natural anatomy, realistic materials, photographic detail, single cinematic image, walking toward the house, wide shot, one clearly readable subject, consistent physical identity, Traveler, consistent lighting, detailed texture, no text",
+   "Photorealistic, live-action photography, natural anatomy, realistic materials, photographic detail, clear character identity and readable silhouette, single cinematic image, walking toward the house, wide shot, one clearly readable subject, consistent physical identity, Traveler, neutral reference lighting, detailed texture, no text",
    "anime, manga, cartoon rendering, comic panels, storyboard grid, character sheet, expression sheet, collage, duplicate subjects, split screen, multiple views, lowres, watermark, text, deformed anatomy, blurry"
   ],
   "fullFrame": [
@@ -13,7 +13,7 @@
  {
   "style": "Semi-realistic",
   "keyframe": [
-   "Semi-realistic, semi-realistic digital art, believable anatomy, expressive faces, controlled stylization, single cinematic image, walking toward the house, wide shot, one clearly readable subject, consistent physical identity, Traveler, consistent lighting, detailed texture, no text",
+   "Semi-realistic, semi-realistic digital art, believable anatomy, expressive faces, controlled stylization, clear character identity and readable silhouette, single cinematic image, walking toward the house, wide shot, one clearly readable subject, consistent physical identity, Traveler, neutral reference lighting, detailed texture, no text",
    "exaggerated cartoon anatomy, comic panels, storyboard grid, character sheet, expression sheet, collage, duplicate subjects, split screen, multiple views, lowres, watermark, text, deformed anatomy, blurry"
   ],
   "fullFrame": [
@@ -24,7 +24,7 @@
  {
   "style": "Documentary",
   "keyframe": [
-   "Documentary, documentary photography, natural lighting, authentic environments, observational framing, single cinematic image, walking toward the house, wide shot, one clearly readable subject, consistent physical identity, Traveler, consistent lighting, detailed texture, no text",
+   "Documentary, documentary photography, natural lighting, authentic environments, observational framing, clear character identity and readable silhouette, single cinematic image, walking toward the house, wide shot, one clearly readable subject, consistent physical identity, Traveler, neutral reference lighting, detailed texture, no text",
    "anime, manga, cartoon rendering, comic panels, storyboard grid, character sheet, expression sheet, collage, duplicate subjects, split screen, multiple views, lowres, watermark, text, deformed anatomy, blurry"
   ],
   "fullFrame": [
@@ -35,7 +35,7 @@
  {
   "style": "Realistic 3D",
   "keyframe": [
-   "Realistic 3D, realistic CGI aesthetic, realistic materials, dimensional lighting, physically plausible appearance, single cinematic image, walking toward the house, wide shot, one clearly readable subject, consistent physical identity, Traveler, consistent lighting, detailed texture, no text",
+   "Realistic 3D, realistic CGI aesthetic, realistic materials, dimensional lighting, physically plausible appearance, clear character identity and readable silhouette, single cinematic image, walking toward the house, wide shot, one clearly readable subject, consistent physical identity, Traveler, neutral reference lighting, detailed texture, no text",
    "flat cartoon shading, comic panels, storyboard grid, character sheet, expression sheet, collage, duplicate subjects, split screen, multiple views, lowres, watermark, text, deformed anatomy, blurry"
   ],
   "fullFrame": [
@@ -46,7 +46,7 @@
  {
   "style": "Painterly",
   "keyframe": [
-   "Painterly, expressive brushwork, artistic shading, rich colors, painting texture, single cinematic image, walking toward the house, wide shot, one clearly readable subject, consistent physical identity, Traveler, consistent lighting, detailed texture, no text",
+   "Painterly, expressive brushwork, artistic shading, rich colors, painting texture, clear character identity and readable silhouette, single cinematic image, walking toward the house, wide shot, one clearly readable subject, consistent physical identity, Traveler, neutral reference lighting, detailed texture, no text",
    "plastic photographic finishing, comic panels, storyboard grid, character sheet, expression sheet, collage, duplicate subjects, split screen, multiple views, lowres, watermark, text, deformed anatomy, blurry"
   ],
   "fullFrame": [
@@ -57,7 +57,7 @@
  {
   "style": "Concept Art",
   "keyframe": [
-   "Concept Art, visual development concept art, atmospheric depth, detailed environments, single cinematic image, walking toward the house, wide shot, one clearly readable subject, consistent physical identity, Traveler, consistent lighting, detailed texture, no text",
+   "Concept Art, visual development concept art, atmospheric depth, detailed environments, clear character identity and readable silhouette, single cinematic image, walking toward the house, wide shot, one clearly readable subject, consistent physical identity, Traveler, neutral reference lighting, detailed texture, no text",
    "comic panel grids, comic panels, storyboard grid, character sheet, expression sheet, collage, duplicate subjects, split screen, multiple views, lowres, watermark, text, deformed anatomy, blurry"
   ],
   "fullFrame": [
@@ -68,7 +68,7 @@
  {
   "style": "Illustrated",
   "keyframe": [
-   "Illustrated, digital illustration, clear composition, expressive subjects, single cinematic image, walking toward the house, wide shot, one clearly readable subject, consistent physical identity, Traveler, consistent lighting, detailed texture, no text",
+   "Illustrated, digital illustration, clear composition, expressive subjects, clear character identity and readable silhouette, single cinematic image, walking toward the house, wide shot, one clearly readable subject, consistent physical identity, Traveler, neutral reference lighting, detailed texture, no text",
    "unwanted photographic rendering, comic panels, storyboard grid, character sheet, expression sheet, collage, duplicate subjects, split screen, multiple views, lowres, watermark, text, deformed anatomy, blurry"
   ],
   "fullFrame": [
@@ -79,7 +79,7 @@
  {
   "style": "Graphic Novel",
   "keyframe": [
-   "Graphic Novel, graphic novel illustration, expressive ink, dramatic shadows, controlled linework, single cinematic image, walking toward the house, wide shot, one clearly readable subject, consistent physical identity, Traveler, consistent lighting, detailed texture, no text",
+   "Graphic Novel, graphic novel illustration, expressive ink, dramatic shadows, controlled linework, clear character identity and readable silhouette, single cinematic image, walking toward the house, wide shot, one clearly readable subject, consistent physical identity, Traveler, neutral reference lighting, detailed texture, no text",
    "photographic rendering, comic panel grids, comic panels, storyboard grid, character sheet, expression sheet, collage, duplicate subjects, split screen, multiple views, lowres, watermark, text, deformed anatomy, blurry"
   ],
   "fullFrame": [
@@ -90,7 +90,7 @@
  {
   "style": "Anime",
   "keyframe": [
-   "masterpiece, best quality, Anime, anime artwork, expressive character design, clean linework, detailed backgrounds, single cinematic image, walking toward the house, wide shot, one clearly readable subject, consistent physical identity, Traveler, consistent lighting, detailed texture, no text",
+   "masterpiece, best quality, Anime, anime artwork, expressive character design, clean linework, detailed backgrounds, clear character identity and readable silhouette, single cinematic image, walking toward the house, wide shot, one clearly readable subject, consistent physical identity, Traveler, neutral reference lighting, detailed texture, no text",
    "photographic rendering, comic panels, storyboard grid, character sheet, expression sheet, collage, duplicate subjects, split screen, multiple views, lowres, watermark, text, deformed anatomy, blurry"
   ],
   "fullFrame": [
@@ -101,7 +101,7 @@
  {
   "style": "2D Cartoon",
   "keyframe": [
-   "2D Cartoon, traditional 2D cartoon, readable silhouettes, expressive poses, cel shading, single cinematic image, walking toward the house, wide shot, one clearly readable subject, consistent physical identity, Traveler, consistent lighting, detailed texture, no text",
+   "2D Cartoon, traditional 2D cartoon, readable silhouettes, expressive poses, cel shading, clear character identity and readable silhouette, single cinematic image, walking toward the house, wide shot, one clearly readable subject, consistent physical identity, Traveler, neutral reference lighting, detailed texture, no text",
    "photographic rendering, comic panels, storyboard grid, character sheet, expression sheet, collage, duplicate subjects, split screen, multiple views, lowres, watermark, text, deformed anatomy, blurry"
   ],
   "fullFrame": [
@@ -112,7 +112,7 @@
  {
   "style": "Stylized 3D",
   "keyframe": [
-   "Stylized 3D, animated-film aesthetic, appealing proportions, dimensional lighting, stylized materials, single cinematic image, walking toward the house, wide shot, one clearly readable subject, consistent physical identity, Traveler, consistent lighting, detailed texture, no text",
+   "Stylized 3D, animated-film aesthetic, appealing proportions, dimensional lighting, stylized materials, clear character identity and readable silhouette, single cinematic image, walking toward the house, wide shot, one clearly readable subject, consistent physical identity, Traveler, neutral reference lighting, detailed texture, no text",
    "flat photographic cutouts, comic panels, storyboard grid, character sheet, expression sheet, collage, duplicate subjects, split screen, multiple views, lowres, watermark, text, deformed anatomy, blurry"
   ],
   "fullFrame": [
@@ -123,7 +123,7 @@
  {
   "style": "Storybook",
   "keyframe": [
-   "Storybook, handcrafted storybook illustration, warm detail, imaginative environments, single cinematic image, walking toward the house, wide shot, one clearly readable subject, consistent physical identity, Traveler, consistent lighting, detailed texture, no text",
+   "Storybook, handcrafted storybook illustration, warm detail, imaginative environments, clear character identity and readable silhouette, single cinematic image, walking toward the house, wide shot, one clearly readable subject, consistent physical identity, Traveler, neutral reference lighting, detailed texture, no text",
    "photographic rendering, comic panels, storyboard grid, character sheet, expression sheet, collage, duplicate subjects, split screen, multiple views, lowres, watermark, text, deformed anatomy, blurry"
   ],
   "fullFrame": [
@@ -134,7 +134,7 @@
  {
   "style": "Watercolor",
   "keyframe": [
-   "Watercolor, watercolor pigment washes, organic paper texture, soft painted edges, single cinematic image, walking toward the house, wide shot, one clearly readable subject, consistent physical identity, Traveler, consistent lighting, detailed texture, no text",
+   "Watercolor, watercolor pigment washes, organic paper texture, soft painted edges, clear character identity and readable silhouette, single cinematic image, walking toward the house, wide shot, one clearly readable subject, consistent physical identity, Traveler, neutral reference lighting, detailed texture, no text",
    "photographic finishing, plastic texture, comic panels, storyboard grid, character sheet, expression sheet, collage, duplicate subjects, split screen, multiple views, lowres, watermark, text, deformed anatomy"
   ],
   "fullFrame": [
@@ -145,7 +145,7 @@
  {
   "style": "Pencil & Ink",
   "keyframe": [
-   "Pencil & Ink, pencil and ink drawing, graphite shading, crosshatching, limited palette, single cinematic image, walking toward the house, wide shot, one clearly readable subject, consistent physical identity, Traveler, consistent lighting, detailed texture, no text",
+   "Pencil & Ink, pencil and ink drawing, graphite shading, crosshatching, limited palette, clear character identity and readable silhouette, single cinematic image, walking toward the house, wide shot, one clearly readable subject, consistent physical identity, Traveler, neutral reference lighting, detailed texture, no text",
    "photographic rendering, comic panels, storyboard grid, character sheet, expression sheet, collage, duplicate subjects, split screen, multiple views, lowres, watermark, text, deformed anatomy, blurry"
   ],
   "fullFrame": [
@@ -156,7 +156,7 @@
  {
   "style": "Flat Vector",
   "keyframe": [
-   "Flat Vector, vector-style raster illustration, geometric forms, simplified silhouettes, controlled palette, single cinematic image, walking toward the house, wide shot, one clearly readable subject, consistent physical identity, Traveler, consistent lighting, detailed texture, no text",
+   "Flat Vector, vector-style raster illustration, geometric forms, simplified silhouettes, controlled palette, clear character identity and readable silhouette, single cinematic image, walking toward the house, wide shot, one clearly readable subject, consistent physical identity, Traveler, neutral reference lighting, detailed texture, no text",
    "photographic textures, gradients, comic panels, storyboard grid, character sheet, expression sheet, collage, duplicate subjects, split screen, multiple views, lowres, watermark, text, deformed anatomy, blurry"
   ],
   "fullFrame": [
@@ -167,7 +167,7 @@
  {
   "style": "Claymation",
   "keyframe": [
-   "Claymation, clay miniature aesthetic, sculpted forms, tactile clay texture, stop-motion lighting, single cinematic image, walking toward the house, wide shot, one clearly readable subject, consistent physical identity, Traveler, consistent lighting, detailed texture, no text",
+   "Claymation, clay miniature aesthetic, sculpted forms, tactile clay texture, stop-motion lighting, clear character identity and readable silhouette, single cinematic image, walking toward the house, wide shot, one clearly readable subject, consistent physical identity, Traveler, neutral reference lighting, detailed texture, no text",
    "smooth photographic skin, comic panels, storyboard grid, character sheet, expression sheet, collage, duplicate subjects, split screen, multiple views, lowres, watermark, text, deformed anatomy, blurry"
   ],
   "fullFrame": [
@@ -178,7 +178,7 @@
  {
   "style": "Pixel Art",
   "keyframe": [
-   "Pixel Art, deliberate pixel grid, controlled palette, readable silhouettes, single cinematic image, walking toward the house, wide shot, one clearly readable subject, consistent physical identity, Traveler, consistent lighting, detailed texture, no text",
+   "Pixel Art, deliberate pixel grid, controlled palette, readable silhouettes, clear character identity and readable silhouette, single cinematic image, walking toward the house, wide shot, one clearly readable subject, consistent physical identity, Traveler, neutral reference lighting, detailed texture, no text",
    "smooth interpolation, painterly blending, antialiasing, comic panels, storyboard grid, character sheet, expression sheet, collage, duplicate subjects, split screen, multiple views, lowres, watermark, text, deformed anatomy"
   ],
   "fullFrame": [
@@ -189,7 +189,7 @@
  {
   "style": "Paper Cutout",
   "keyframe": [
-   "Paper Cutout, paper cutout aesthetic, tactile paper texture, geometric forms, crafted shadows, single cinematic image, walking toward the house, wide shot, one clearly readable subject, consistent physical identity, Traveler, consistent lighting, detailed texture, no text",
+   "Paper Cutout, paper cutout aesthetic, tactile paper texture, geometric forms, crafted shadows, clear character identity and readable silhouette, single cinematic image, walking toward the house, wide shot, one clearly readable subject, consistent physical identity, Traveler, neutral reference lighting, detailed texture, no text",
    "photographic rendering, comic panels, storyboard grid, character sheet, expression sheet, collage, duplicate subjects, split screen, multiple views, lowres, watermark, text, deformed anatomy, blurry"
   ],
   "fullFrame": [

@@ -4,9 +4,9 @@ import {chromium} from 'playwright-core';
 import {copyFile,readFile} from 'node:fs/promises';
 import {join} from 'node:path';
 import {spawnSync} from 'node:child_process';
-import {app,job,until} from './helpers/imagegen-fixtures.mjs';
+import {app,job,until} from './helpers/app-fixtures.mjs';
 import {forestPlan} from '../benchmarks/sequence-v3/plan.mjs';
-import {encodePng} from '../app/server/imagegen/matte.mjs';
+import {encodePng} from '../app/server/images/codec.mjs';
 import {configDefault} from '../app/server/creative/schema.mjs';
 import {probe} from '../app/server/export/native.mjs';
 

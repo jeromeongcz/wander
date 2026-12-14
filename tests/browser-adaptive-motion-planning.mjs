@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {chromium} from 'playwright-core';
-import {app} from './helpers/imagegen-fixtures.mjs';
+import {app} from './helpers/app-fixtures.mjs';
 import {p,config,fixture,compile} from './fixtures/adaptive-motion-scene.mjs';
 for(const width of [1440,390])test(`action-aware shot planning shows honest coverage and scoped artwork counts at ${width}px`,async t=>{
  const f=await app(t),limitedBudget={...config,details:{...config.details,fields:{...config.details.fields,'Asset generation budget':'1'}}},created=await f.post('/projects',{...p,config:limitedBudget}),id=created.body.id,base='/projects/'+id;
@@ -18,7 +18,7 @@ for(const width of [1440,390])test(`action-aware shot planning shows honest cove
  const report=page.locator('details[aria-label="Action-aware motion plan"]:visible');await report.locator('summary').click();
  assert.match(await report.innerText(),/Advisory range 8–10/);assert.match(await report.innerText(),/Planned coverage: needs additional states/);assert.match(await report.innerText(),/Technical status: technically valid/);
   await report.getByRole('button',{name:'Check saved shot artwork requirements'}).click();await report.getByText(/unique shot artwork requirements/).waitFor();
- assert.match(await report.innerText(),/2 unique shot artwork requirements/);assert.match(await report.innerText(),/Generation time is unknown/);assert.match(await report.innerText(),/only 1 project-budget slot remains/);assert.match(await report.innerText(),/Artistic verification from planning: needs visual verification/);
+ assert.match(await report.innerText(),/2 unique shot artwork requirements/);assert.doesNotMatch(await report.innerText(),/Generation time/);assert.match(await report.innerText(),/only 1 project-budget slot remains/);assert.match(await report.innerText(),/Artistic verification from planning: needs visual verification/);
  // Phase 5: the timeline lists states; a refused insertion explains itself; a valid one adds a row without saving the plan.
  const timeline=report.locator('section[aria-label="Visual-state timeline"]');
  assert.equal(await timeline.count(),1,'the timeline is shown for this shot');

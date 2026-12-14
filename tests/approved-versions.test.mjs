@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import {app,job,until} from './helpers/imagegen-fixtures.mjs';
+import {app,job,until} from './helpers/app-fixtures.mjs';
 import {sequenceControlFixture} from './helpers/sequence-control-fixture.mjs';
 
 // Batch 3 (CR-008, CR-009, CR-010): approved versions stay usable and protected while working revisions change.

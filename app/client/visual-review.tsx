@@ -1,3 +1,4 @@
+import {copyText} from './copy-text.ts';
 import {styleEvidence,styleMatch} from '../shared/style-compatibility.ts';
 import {useState} from 'react';
 import {Popup} from './popup.tsx';
@@ -12,7 +13,7 @@ export function RecordedGeneration({meta,approval,selectedStyle}:{meta?:ImageGen
  return <>
  <button type="button" className="popup-toggle" aria-haspopup="dialog" onClick={()=>setShowEvidence(true)}>Generation Evidence</button>
  {showEvidence&&<Popup title="Generation Evidence" onClose={()=>setShowEvidence(false)} className="evidence-popup"><div className="recorded-generation">
- <p>{meta.dispatchEvidence==='confirmed'?'Confirmed dispatched ComfyUI workflow.':'Unverified: no dispatched workflow was recorded for this version.'}</p>
+ <p>{meta.dispatchEvidence==='confirmed'?'Confirmed: the workflow that made this picture was recorded.':'Unverified: no workflow was recorded for this version.'}</p>
  <p>1. Requested style: {meta.renderingStyle??'Not recorded'}{selectedStyle?' · '+(styleMatch(meta.renderingStyle,selectedStyle)==='match'?'matches the project':styleMatch(meta.renderingStyle,selectedStyle)==='other'?'the project now uses '+selectedStyle:'cannot be compared'):''}</p>
  <p>2. Style wording sent: {styleEvidence(meta).split(' · ').find(x=>/sent|prompt/.test(x))??'not recorded'}</p>
  <p>3. Look reviewed by you: {meta.visualReview?.status==='accepted'?'accepted':meta.visualReview?.status==='needs-correction'?'needs correction':'not reviewed'}. Records alone do not show that pictures look consistent.</p>
@@ -33,10 +34,10 @@ export function RecordedGeneration({meta,approval,selectedStyle}:{meta?:ImageGen
 
 const choiceLabels:Record<VisualReviewChoice,string>={pass:'Correct',issue:'Wrong: needs correction','not-applicable':'Not applicable',unverified:'Cannot tell'};
 /** Records a per-criterion look review. Nothing is accepted until every criterion has an answer. Suggestions for wrong criteria are
- * deterministic and editable; they can be handed to the correction request, which still shows its prompts before anything generates. */
-export function LookReview({required=[],initial,busy,onSave,onUseSuggestions,onClose}:{required?:readonly string[];initial?:Record<string,VisualReviewChoice>;busy:boolean;onSave:(checks:Record<string,VisualReviewChoice>,notes:string)=>void;onUseSuggestions:(text:string)=>void;onClose:()=>void}){
+ * deterministic and editable; they can be copied into the tool the picture is made in. */
+export function LookReview({required=[],initial,busy,onSave,onClose}:{required?:readonly string[];initial?:Record<string,VisualReviewChoice>;busy:boolean;onSave:(checks:Record<string,VisualReviewChoice>,notes:string)=>void;onClose:()=>void}){
   const [checks,setChecks]=useState<Partial<Record<string,VisualReviewChoice>>>(initial??{});
-  const [notes,setNotes]=useState('');
+  const [notes,setNotes]=useState(''),[copied,setCopied]=useState('');
   const [edited,setEdited]=useState<Record<string,string>>({});
   const suggestions=correctionSuggestions(checks);
   const complete=visualReviewCriteria.every(c=>checks[c.id]!==undefined);
@@ -52,7 +53,7 @@ export function LookReview({required=[],initial,busy,onSave,onUseSuggestions,onC
     {suggestions.length>0&&<fieldset className="form"><legend>Suggested corrections</legend>
       <p className="muted">Based on the planned requirements. Edit them before using them.</p>
       {suggestions.map(s=><label key={s.criterion}>{s.label}<textarea rows={2} maxLength={600} value={edited[s.criterion]??s.text} onChange={e=>setEdited({...edited,[s.criterion]:e.target.value})}/></label>)}
-      <button type="button" disabled={busy} onClick={()=>onUseSuggestions(suggestions.map(s=>(edited[s.criterion]??s.text).trim()).filter(Boolean).join(' '))}>Use these for a correction</button>
+      <button type="button" onClick={()=>void copyText(suggestions.map(s=>(edited[s.criterion]??s.text).trim()).filter(Boolean).join(' ')).then(()=>setCopied('Copied.'),()=>setCopied('The clipboard is not available here. Select the text and copy it by hand.'))}>Copy suggested corrections</button>{copied&&<small role="status">{copied}</small>}
     </fieldset>}
     <label>Notes (optional)<textarea rows={2} maxLength={1500} value={notes} onChange={e=>setNotes(e.target.value)}/></label>
     <div className="inline"><button type="button" onClick={onClose}>Cancel</button>

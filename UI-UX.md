@@ -12,7 +12,7 @@ Simple by default. Powerful when needed. Artwork and the actual video come befor
 **Gallery standard: Artwork & Keyframes.** The approved gallery layout (Scene Assets gallery in the app) is the look for every gallery:
 - Large artwork thumbnails, each with its timestamp and approval status.
 - A clearly visible scene and shot selection above the gallery.
-- Shot Selection uses one primary artwork action. Animated full-frame shots unlock Generate Missing Keyframes after opening approval. Its count and estimate use the eligible missing images.
+- Shot Selection offers copy prompt, upload and review actions; keyframes follow an approved opening frame.
 - Visible generation progress, and progressive display: each finished image appears as it completes.
 - Click a thumbnail for a full-size preview.
 
@@ -59,13 +59,13 @@ Full-frame generation ranks available approved references using derived shot fra
 
 The authoritative registry is app/shared/rendering-styles.ts (version 1). All six legacy names are preserved and twelve new names are accepted by the existing config validator. It defines stable IDs, categories, local preview assets, concise positive/negative guidance, initial model-family recommendations, prompt-format preference and use cases.
 
-Creative Studio reuses SampleGrid: six featured styles, View all 18, grouped categories, current selection retained when collapsed. Technique, genre, visual theme, quality and checkpoint remain distinct settings. Local SVG previews are original, schematic technique illustrations and are not generated checkpoint examples. They require no runtime AI or external image URLs.
+Creative Studio reuses SampleGrid: six featured styles, View all 18, grouped categories, current selection retained when collapsed. Technique, genre, visual theme and quality remain distinct settings. Local SVG previews are original, schematic technique illustrations and are not examples of generated pictures. They require no runtime AI or external image URLs.
 
-Style guidance is included in creative planning, reference prompt compilation and full-frame prompts. New generation metadata records requested/effective rendering style, registry version, theme, style guidance and requested/actual checkpoint. Explicit checkpoint support checks remain enforced; no model download is introduced. An existing reference with recorded style differing from the explicit current style becomes outdated without deleting its versions. Unknown historical styles remain unknown.
+Style guidance is included in creative planning, reference prompts and full-frame prompts. An existing reference with a recorded style that differs from the current explicit style becomes outdated without deleting its versions. Uploaded pictures record no style, so a style change does not mark them outdated.
 
 Verification: 48 focused Creative V2/image-generation tests passed; typecheck and production build passed. A focused browser check at 1440×900 and 390×844 verified six featured styles, expansion to 18, selectable cards, local thumbnail decoding and no horizontal overflow. All 18 thumbnail files and server config/style compilation values are covered by regression checks. The build retains its existing bundle advisory.
 
-Limitations: artistic output of new techniques has not been verified with live generation. Schematic thumbnails are not photorealistic model output samples. Comprehensive visual production V2 compiler/metadata and asset lifecycle work remains tracked separately; no automatic artwork regeneration or deletion was performed.
+Limitations: the artistic output of the newer techniques has not been verified. Schematic thumbnails are not photorealistic samples.
 
 ## Visual Production V5 — production review controls
 
@@ -91,7 +91,6 @@ New controls should rely on these defaults rather than add their own sizes.
 - Reference generation always opens **Check reference prompts** first: the exact prompts, seed, model, size and sampling, editable for that one generation. "Confirm generation" is unavailable after an edit until the inspection is updated.
 - Saved versions of a complete shot offer **Add text** / **Edit text**. The dialog shows the wording the plan requires, a live picture with draggable boxes, and number fields for the same positions so it works without dragging. Saving shows progress and creates a new, unapproved version.
 - Both dialogs fit a 390px screen and scroll vertically.
-- **Regenerate All References (n)** sits below "Generate All Required References" and counts every required reference in the selection. It opens the same prompt check and keeps current approvals.
 
 ## Project card menu (2026-12-08)
 
@@ -104,7 +103,7 @@ When shots have more speech than time, Speech & Timing and the rebalance popup o
 Each applied timing change or plan restore adds a notification saying what changed and that no AI was used. Previews add none.
 
 ## AI calls
-Every button that sends something to an AI provider shows the sparkle mark (`AiMark`) and asks for confirmation before sending. Local image generation and local repairs do not carry it.
+Every button that sends something to an AI provider shows the sparkle mark (`AiMark`) and asks for confirmation before sending. Copying a prompt, uploading a picture and local repairs do not carry it.
 
 ## Adaptive Motion V3 — Phase 1 settings (2026-12-11)
 

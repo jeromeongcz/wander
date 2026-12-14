@@ -21,10 +21,10 @@ type Props={
 /** Everything for making pictures in an outside AI chat: the shot on one side, the references on the other. */
 export function ExternalGenerationPanel({busy,shots,shotId,pickShot,copyShot,uploadShot,references,copyMissing,copyAll,uploadReferences}:Props){
   const approved=references.total-references.missing;
-  return <section className="external-panel" aria-label="External generation">
+  return <section className="external-panel" aria-label="External pictures">
     <header>
       <span className="external-panel-badge"><Sparkles aria-hidden="true"/></span>
-      <div><h3>Generate with an external AI</h3><p>Copy a prompt, make the pictures in your AI chat, then upload them back.</p></div>
+      <div><h3>Make pictures with an external AI</h3><p>Copy a prompt, make the pictures in your AI chat, then upload them back.</p></div>
     </header>
     <div className="external-panel-cards">
       {shots.length>0&&<div className="external-card">

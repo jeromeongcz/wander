@@ -1,14 +1,12 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import {chromium} from 'playwright-core';
-import {app,job,mockComfy,png,until} from './helpers/imagegen-fixtures.mjs';
+import {app,job,png,until} from './helpers/app-fixtures.mjs';
 import {sequenceControlFixture} from './helpers/sequence-control-fixture.mjs';
 
 for(const viewport of [{width:1280,height:900},{width:390,height:844}]){
   test('Shot Selection follows opening approval and timestamp order at '+viewport.width+'px',async t=>{
-    const mock=await mockComfy();t.after(()=>{mock.release();return mock.close();});
-    mock.hold();
-    const f=await app(t,{mock});
+    const f=await app(t);
     const setup=await sequenceControlFixture(f,{prepare:false,fullFrame:true,animated:true,productionMode:'guided',shotLengths:[7,3],duration:10});
     const browser=await chromium.launch({executablePath:process.env.WANDERER_BROWSER,args:['--no-sandbox','--disable-dev-shm-usage']});
     t.after(()=>browser.close());
@@ -16,7 +14,7 @@ for(const viewport of [{width:1280,height:900},{width:390,height:844}]){
     page.setDefaultTimeout(10000);
     await page.goto(f.url()+'/#project='+setup.id,{waitUntil:'domcontentloaded'});
     const panel=page.getByRole('region',{name:'Automatic sequence production'});
-    const card=panel.getByRole('region',{name:'Generate artwork for selection'});
+    const card=panel.getByRole('region',{name:'Artwork for selection'});
     const action=name=>card.getByRole('button',{name,exact:true});
     const reviewKeyframes=()=>card.getByRole('button',{name:/^Review Keyframes \(\d\)$/});
     const gallery=panel.getByRole('region',{name:'Scene Assets gallery'});
@@ -39,20 +37,20 @@ for(const viewport of [{width:1280,height:900},{width:390,height:844}]){
     assert.deepEqual(await frames.allTextContents(),['Frame 1 · 0 s','Frame 2 · 2.4 s','Frame 3 · 5 s']);
     assert.deepEqual(await card.locator('ol li small').allTextContents(),['0s','2.4s','5s']);
     assert.equal(await panel.getByText('Selection & image options',{exact:true}).count(),0);
-    assert.equal(await panel.getByRole('button',{name:/^Generate All Keyframes/}).count(),0);
-    assert.deepEqual(await gallery.getByRole('button',{name:'Generate keyframe',exact:true}).evaluateAll(buttons=>buttons.map(b=>b.disabled)),[false,true,true]);
-    const use=rows[1].uses[0];
-    const blocked=await f.post(setup.scope,{...use,confirm:true});
-    assert.equal(blocked.status,409);
-    assert.match(blocked.body.error,/approve the opening frame/i);
-    const before=await f.post(setup.scope+'/production-assets',{...use,confirm:true});
-    assert.equal(before.body.awaitingOpeningApproval,true);
-    assert.equal(mock.state.submissions,0);
+    assert.equal(await panel.getByRole('button',{name:/^(Generate|Regenerate)/}).count(),0);
+    // Nothing on a card makes a picture: each takes an upload and gives its prompt.
+    assert.equal(await gallery.getByRole('button',{name:'Upload Image',exact:true}).count(),3);
+    assert.equal(await gallery.getByRole('button',{name:/^(Generate|Regenerate)/}).count(),0);
+    const upload=async(index)=>{
+      const uploaded=await fetch(f.url()+'/api'+setup.scope+'/import/'+keys[index],{method:'POST',
+        headers:{'Content-Type':'image/png','X-Wanderer':'1','X-File-Name':'fixture.png'},body:png(90,160,{salt:index})});
+      assert.equal(uploaded.status,201,await uploaded.clone().text());
+    };
 
-    await action('Generate Opening Frame').click();
-    await page.getByRole('button',{name:'Confirm generation',exact:true}).click();
-    await action('Generating…').waitFor();
-    mock.release();
+    await action('Upload Opening Frame').click();
+    const chooser=page.getByRole('dialog',{name:/^Upload Image/});
+    await chooser.locator('input[type=file]').setInputFiles({name:'opening.png',mimeType:'image/png',buffer:png(90,160,{salt:7})});
+    await chooser.getByRole('button',{name:'Upload',exact:true}).click();
     await action('Prepare Opening Frame').waitFor({timeout:30000});
     const openingId=(await saved())[0].candidates[0].id;
     // The opening frame is opened full size from its gallery card.
@@ -65,34 +63,17 @@ for(const viewport of [{width:1280,height:900},{width:390,height:844}]){
     await action('Review Opening Frame').click({timeout:30000});
     await page.getByRole('dialog',{name:'Review Opening Frame'}).getByRole('button',{name:'Accept Opening Frame'}).click();
     await action('Approve Opening Frame').waitFor();
-    assert.equal((await f.post(setup.scope,{...use,confirm:true})).status,409,'visual acceptance alone does not unlock generation');
     await action('Approve Opening Frame').click();
-    await action('Generate Missing Keyframes (2)').waitFor();
-    assert.match(await card.innerText(),/1\/3 approved\s+1 generated · 2 missing/);
-    assert.match(await page.locator('.seq-stats').innerText(),/1 of 3\s+keyframes approved/);
+    await action('Upload Missing Artwork').waitFor();
+    assert.match(await card.innerText(),/1\/3 images approved\s+1 with a picture · 2 missing/);
+    assert.match(await page.locator('.seq-stats').innerText(),/1 approved of 3\s+keyframes approved \/ covered/);
     assert.deepEqual(await frames.allTextContents(),['Frame 1 · 0 s','Frame 2 · 2.4 s','Frame 3 · 5 s']);
-    await action('Generate Missing Keyframes (2)').click();
-    const dialog=page.getByRole('dialog');
-    await dialog.getByText(/2 images for .*Existing drafts and approved artwork are kept\./).waitFor();
-    if(viewport.width>600){
-      mock.hold(3);
-      await dialog.getByRole('button',{name:'Confirm generation',exact:true}).click();
-      await action('Generating keyframes…').waitFor();
-      await gallery.locator('#gallery-frame-'+keys[1]+' img').waitFor({timeout:30000});
-      assert.match(await card.innerText(),/2 generated · 1 missing/);
-      assert.equal(await gallery.locator('#gallery-frame-'+keys[2]+' img').count(),0);
-      mock.release();
-      await reviewKeyframes().waitFor({timeout:30000});
-    }else{
-      await dialog.getByRole('button',{name:'Cancel',exact:true}).click();
-      // Import in reverse order to exercise saved versions and missing placeholders together.
-      for(const index of [2,1]){
-        const uploaded=await fetch(f.url()+'/api'+setup.scope+'/import/'+keys[index],{method:'POST',
-          headers:{'Content-Type':'image/png','X-Wanderer':'1','X-File-Name':'fixture.png'},body:png(90,160,{salt:index})});
-        assert.equal(uploaded.status,201,await uploaded.clone().text());
-        await (index===2?action('Generate Missing Keyframes (1)'):reviewKeyframes()).waitFor();
-        assert.deepEqual(await frames.allTextContents(),['Frame 1 · 0 s','Frame 2 · 2.4 s','Frame 3 · 5 s']);
-      }
+    // Import in reverse order to exercise saved versions and missing placeholders together.
+    for(const index of [2,1]){
+      await upload(index);
+      await page.reload({waitUntil:'domcontentloaded'});
+      await card.getByRole('button',{name:'Review Keyframes ('+(3-index)+')',exact:true}).waitFor();
+      assert.deepEqual(await frames.allTextContents(),['Frame 1 · 0 s','Frame 2 · 2.4 s','Frame 3 · 5 s']);
     }
     await reviewKeyframes().click();
     const prep=await f.post(setup.scope+'/prepare',{shotId:setup.shot.id});
@@ -106,6 +87,6 @@ for(const viewport of [{width:1280,height:900},{width:390,height:844}]){
     const after=await saved();
     assert.equal(after[0].binding.original_id,openingId);
     assert.ok(after.every(row=>row.candidates.length===1&&row.binding.approved));
-    assert.equal(mock.state.submissions,viewport.width>600?3:1);
+    assert.equal((await f.state()).jobs.filter(j=>/imagegen/.test(j.kind)).length,0);
   });
 }

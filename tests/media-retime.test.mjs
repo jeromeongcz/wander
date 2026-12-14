@@ -4,7 +4,7 @@ import {execFileSync} from 'node:child_process';
 import {mkdtemp,readFile,rm} from 'node:fs/promises';
 import {tmpdir} from 'node:os';
 import {join} from 'node:path';
-import {app} from './helpers/imagegen-fixtures.mjs';
+import {app} from './helpers/app-fixtures.mjs';
 import {sequenceControlFixture} from './helpers/sequence-control-fixture.mjs';
 
 // Phase 6: a timed copy of an uploaded clip. The range is retimed by the chosen speed; the copy is a new candidate that records

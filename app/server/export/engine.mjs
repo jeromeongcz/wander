@@ -143,7 +143,7 @@ export async function createExporter({store,dir,media,publish,motion,sound,creat
       });
       publish();queueMicrotask(kick);return;
     }
-    // A ComfyUI image generation holds the shared heavy-job lock; the export stays queued until it finishes.
+    // Another media job may hold the shared heavy-job lock; the export stays queued until it finishes.
     if(lock&&!lock.acquire('export',row.id))return;
     const controller=new AbortController();
     run("UPDATE export_jobs SET state='running',stage='Preparing export',updated=? WHERE id=?",Date.now(),job);

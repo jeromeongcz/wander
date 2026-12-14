@@ -33,7 +33,7 @@ Output: approved creative plan and shot production instructions. Full-frame sequ
 A scene navigator sits on the left: every scene with its shot count and length, and the shots of the selected scene. Selecting a scene or shot sets the same selection as the Scene and Shot fields. Shot reordering, duration editing and duplication still live in Creative Studio.
 The active full-frame workspace is organized around References, Artwork, Animation and Scene Preview, with sequence/action details available as advanced production controls. The old scene-picture editor, layer Motion Editor, scene timeline and related client components have been removed. Legacy server handlers and stored formats remain under dependency review; old-format saved projects are archived from editing.
 - **References**: character, environment and object identities, approved guides and reusable artwork.
-- **Artwork**: complete still illustrations and ordered full-frame states organized by scene and shot; missing-image generation, approval, targeted replacement and version history.
+- **Artwork**: complete still illustrations and ordered full-frame states organized by scene and shot. Copy the prompt, make the picture in an outside tool, upload it, review and approve it. Earlier versions stay in history.
 - **Animation**: shared sequence preview, timing, state ordering, camera controls, procedural effects, and audio preparation.
 - **Scene Preview**: assembled scene playback and shot readiness with direct links back to the selected shot or state.
 
@@ -74,19 +74,19 @@ Full-frame generation ranks available approved references using derived shot fra
 
 The authoritative registry is app/shared/rendering-styles.ts (version 1). All six legacy names are preserved and twelve new names are accepted by the existing config validator. It defines stable IDs, categories, local preview assets, concise positive/negative guidance, initial model-family recommendations, prompt-format preference and use cases.
 
-Creative Studio reuses SampleGrid: six featured styles, View all 18, grouped categories, current selection retained when collapsed. Technique, genre, visual theme, quality and checkpoint remain distinct settings. Local SVG previews are original, schematic technique illustrations and are not generated checkpoint examples. They require no runtime AI or external image URLs.
+Creative Studio reuses SampleGrid: six featured styles, View all 18, grouped categories, current selection retained when collapsed. Technique, genre, visual theme and quality remain distinct settings. Local SVG previews are original, schematic technique illustrations and are not examples of generated pictures. They require no runtime AI or external image URLs.
 
-Style guidance is included in creative planning, reference prompt compilation and full-frame prompts. New generation metadata records requested/effective rendering style, registry version, theme, style guidance and requested/actual checkpoint. Explicit checkpoint support checks remain enforced; no model download is introduced. An existing reference with recorded style differing from the explicit current style becomes outdated without deleting its versions. Unknown historical styles remain unknown.
+Style guidance is included in creative planning, reference prompts and full-frame prompts. An existing reference with a recorded style that differs from the current explicit style becomes outdated without deleting its versions. Uploaded pictures record no style, so a style change does not mark them outdated.
 
 Verification: 48 focused Creative V2/image-generation tests passed; typecheck and production build passed. A focused browser check at 1440×900 and 390×844 verified six featured styles, expansion to 18, selectable cards, local thumbnail decoding and no horizontal overflow. All 18 thumbnail files and server config/style compilation values are covered by regression checks. The build retains its existing bundle advisory.
 
-Limitations: artistic output of new techniques has not been verified with live generation. Schematic thumbnails are not photorealistic model output samples. Comprehensive visual production V2 compiler/metadata and asset lifecycle work remains tracked separately; no automatic artwork regeneration or deletion was performed.
+Limitations: the artistic output of the newer techniques has not been verified. Schematic thumbnails are not photorealistic samples.
 
 ## Visual Production V5 — normal production flow
 
-Approve creative intent in Creative Studio, then inspect the Scene Production preflight. Check local capabilities on demand; this does not generate artwork. Resolve the required primary reference, inspect the resolved specification and effective recipe, generate the opening artwork, prepare/review/approve it, and generate dependent states in guided mode. Fast mode remains available for rapid drafts.
+Approve creative intent in Creative Studio, then open Scene Production. Add the required reference pictures first. Copy each shot's prompt, make the opening frame outside WanderHub, upload and approve it, then do the same for the dependent states.
 
-In Scene Assets, use visual-review, correction and outdated filters separately from technical approval. Keep old versions and regenerate only the selected affected state. Compare the approved artwork through preview, scrubbing and native HyperFrames export. A successful render is not proof of the intended physical action.
+In Scene Assets, use visual-review, correction and outdated filters separately from technical approval. Keep old versions and replace only the affected state. Compare the approved artwork through preview, scrubbing and native HyperFrames export. A successful render is not proof of the intended physical action.
 
 ## Adaptive Motion V3 — Phase 1 settings (2026-12-11)
 

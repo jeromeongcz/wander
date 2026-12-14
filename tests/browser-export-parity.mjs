@@ -3,7 +3,7 @@ import test from 'node:test';
 import {execFile} from 'node:child_process';
 import {join} from 'node:path';
 import {chromium} from 'playwright-core';
-import {app,until,job} from './helpers/imagegen-fixtures.mjs';
+import {app,until,job} from './helpers/app-fixtures.mjs';
 import {sequenceControlFixture} from './helpers/sequence-control-fixture.mjs';
 
 // CR-018: the preview and the native export show the same picture at the same times, at 24 and 30 fps. Both are reduced to

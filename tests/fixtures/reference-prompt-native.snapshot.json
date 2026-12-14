@@ -17,7 +17,7 @@
         "negativeWords": 26,
         "positiveCharacters": 521,
         "negativeCharacters": 211,
-        "chunking": "Not measured by the compiler; the final text is passed to the configured ComfyUI CLIP text-encode nodes.",
+        "chunking": "Not measured; the text is pasted into an external image tool.",
         "priorityOrder": [
           "Ethnicity and race",
           "Age",
@@ -54,7 +54,7 @@
         "negativeWords": 43,
         "positiveCharacters": 609,
         "negativeCharacters": 343,
-        "chunking": "Not measured by the compiler; the final text is passed to the configured ComfyUI CLIP text-encode nodes.",
+        "chunking": "Not measured; the text is pasted into an external image tool.",
         "priorityOrder": [
           "Ethnicity and race",
           "Age",
@@ -94,7 +94,7 @@
         "negativeWords": 26,
         "positiveCharacters": 421,
         "negativeCharacters": 203,
-        "chunking": "Not measured by the compiler; the final text is passed to the configured ComfyUI CLIP text-encode nodes.",
+        "chunking": "Not measured; the text is pasted into an external image tool.",
         "priorityOrder": [
           "Ethnicity and race",
           "Age",
@@ -131,7 +131,7 @@
         "negativeWords": 43,
         "positiveCharacters": 511,
         "negativeCharacters": 343,
-        "chunking": "Not measured by the compiler; the final text is passed to the configured ComfyUI CLIP text-encode nodes.",
+        "chunking": "Not measured; the text is pasted into an external image tool.",
         "priorityOrder": [
           "Ethnicity and race",
           "Age",
@@ -171,7 +171,7 @@
         "negativeWords": 26,
         "positiveCharacters": 322,
         "negativeCharacters": 211,
-        "chunking": "Not measured by the compiler; the final text is passed to the configured ComfyUI CLIP text-encode nodes.",
+        "chunking": "Not measured; the text is pasted into an external image tool.",
         "priorityOrder": [
           "Ethnicity and race",
           "Age",
@@ -208,7 +208,7 @@
         "negativeWords": 43,
         "positiveCharacters": 400,
         "negativeCharacters": 343,
-        "chunking": "Not measured by the compiler; the final text is passed to the configured ComfyUI CLIP text-encode nodes.",
+        "chunking": "Not measured; the text is pasted into an external image tool.",
         "priorityOrder": [
           "Ethnicity and race",
           "Age",
@@ -248,7 +248,7 @@
         "negativeWords": 26,
         "positiveCharacters": 314,
         "negativeCharacters": 211,
-        "chunking": "Not measured by the compiler; the final text is passed to the configured ComfyUI CLIP text-encode nodes.",
+        "chunking": "Not measured; the text is pasted into an external image tool.",
         "priorityOrder": [
           "Ethnicity and race",
           "Age",
@@ -285,7 +285,7 @@
         "negativeWords": 43,
         "positiveCharacters": 410,
         "negativeCharacters": 343,
-        "chunking": "Not measured by the compiler; the final text is passed to the configured ComfyUI CLIP text-encode nodes.",
+        "chunking": "Not measured; the text is pasted into an external image tool.",
         "priorityOrder": [
           "Ethnicity and race",
           "Age",
@@ -325,7 +325,7 @@
         "negativeWords": 25,
         "positiveCharacters": 319,
         "negativeCharacters": 205,
-        "chunking": "Not measured by the compiler; the final text is passed to the configured ComfyUI CLIP text-encode nodes.",
+        "chunking": "Not measured; the text is pasted into an external image tool.",
         "priorityOrder": [
           "Ethnicity and race",
           "Age",
@@ -362,7 +362,7 @@
         "negativeWords": 42,
         "positiveCharacters": 406,
         "negativeCharacters": 337,
-        "chunking": "Not measured by the compiler; the final text is passed to the configured ComfyUI CLIP text-encode nodes.",
+        "chunking": "Not measured; the text is pasted into an external image tool.",
         "priorityOrder": [
           "Ethnicity and race",
           "Age",
@@ -402,7 +402,7 @@
         "negativeWords": 15,
         "positiveCharacters": 346,
         "negativeCharacters": 117,
-        "chunking": "Not measured by the compiler; the final text is passed to the configured ComfyUI CLIP text-encode nodes.",
+        "chunking": "Not measured; the text is pasted into an external image tool.",
         "priorityOrder": [
           "Architecture",
           "Location description",
@@ -439,7 +439,7 @@
         "negativeWords": 30,
         "positiveCharacters": 391,
         "negativeCharacters": 229,
-        "chunking": "Not measured by the compiler; the final text is passed to the configured ComfyUI CLIP text-encode nodes.",
+        "chunking": "Not measured; the text is pasted into an external image tool.",
         "priorityOrder": [
           "Architecture",
           "Location description",
@@ -479,7 +479,7 @@
         "negativeWords": 15,
         "positiveCharacters": 208,
         "negativeCharacters": 117,
-        "chunking": "Not measured by the compiler; the final text is passed to the configured ComfyUI CLIP text-encode nodes.",
+        "chunking": "Not measured; the text is pasted into an external image tool.",
         "priorityOrder": [
           "Architecture",
           "Location description",
@@ -516,7 +516,7 @@
         "negativeWords": 30,
         "positiveCharacters": 271,
         "negativeCharacters": 229,
-        "chunking": "Not measured by the compiler; the final text is passed to the configured ComfyUI CLIP text-encode nodes.",
+        "chunking": "Not measured; the text is pasted into an external image tool.",
         "priorityOrder": [
           "Architecture",
           "Location description",
@@ -556,7 +556,7 @@
         "negativeWords": 26,
         "positiveCharacters": 507,
         "negativeCharacters": 208,
-        "chunking": "Not measured by the compiler; the final text is passed to the configured ComfyUI CLIP text-encode nodes.",
+        "chunking": "Not measured; the text is pasted into an external image tool.",
         "priorityOrder": [
           "Description",
           "Identity",
@@ -594,7 +594,7 @@
         "negativeWords": 41,
         "positiveCharacters": 562,
         "negativeCharacters": 320,
-        "chunking": "Not measured by the compiler; the final text is passed to the configured ComfyUI CLIP text-encode nodes.",
+        "chunking": "Not measured; the text is pasted into an external image tool.",
         "priorityOrder": [
           "Description",
           "Identity",
@@ -635,7 +635,7 @@
         "negativeWords": 25,
         "positiveCharacters": 408,
         "negativeCharacters": 202,
-        "chunking": "Not measured by the compiler; the final text is passed to the configured ComfyUI CLIP text-encode nodes.",
+        "chunking": "Not measured; the text is pasted into an external image tool.",
         "priorityOrder": [
           "Description",
           "Identity",
@@ -673,7 +673,7 @@
         "negativeWords": 40,
         "positiveCharacters": 463,
         "negativeCharacters": 314,
-        "chunking": "Not measured by the compiler; the final text is passed to the configured ComfyUI CLIP text-encode nodes.",
+        "chunking": "Not measured; the text is pasted into an external image tool.",
         "priorityOrder": [
           "Description",
           "Identity",
@@ -714,7 +714,7 @@
         "negativeWords": 25,
         "positiveCharacters": 527,
         "negativeCharacters": 207,
-        "chunking": "Not measured by the compiler; the final text is passed to the configured ComfyUI CLIP text-encode nodes.",
+        "chunking": "Not measured; the text is pasted into an external image tool.",
         "priorityOrder": [
           "Ethnicity and race",
           "Age",
@@ -751,7 +751,7 @@
         "negativeWords": 43,
         "positiveCharacters": 615,
         "negativeCharacters": 346,
-        "chunking": "Not measured by the compiler; the final text is passed to the configured ComfyUI CLIP text-encode nodes.",
+        "chunking": "Not measured; the text is pasted into an external image tool.",
         "priorityOrder": [
           "Ethnicity and race",
           "Age",
@@ -791,7 +791,7 @@
         "negativeWords": 25,
         "positiveCharacters": 427,
         "negativeCharacters": 199,
-        "chunking": "Not measured by the compiler; the final text is passed to the configured ComfyUI CLIP text-encode nodes.",
+        "chunking": "Not measured; the text is pasted into an external image tool.",
         "priorityOrder": [
           "Ethnicity and race",
           "Age",
@@ -828,7 +828,7 @@
         "negativeWords": 43,
         "positiveCharacters": 517,
         "negativeCharacters": 346,
-        "chunking": "Not measured by the compiler; the final text is passed to the configured ComfyUI CLIP text-encode nodes.",
+        "chunking": "Not measured; the text is pasted into an external image tool.",
         "priorityOrder": [
           "Ethnicity and race",
           "Age",
@@ -868,7 +868,7 @@
         "negativeWords": 25,
         "positiveCharacters": 328,
         "negativeCharacters": 207,
-        "chunking": "Not measured by the compiler; the final text is passed to the configured ComfyUI CLIP text-encode nodes.",
+        "chunking": "Not measured; the text is pasted into an external image tool.",
         "priorityOrder": [
           "Ethnicity and race",
           "Age",
@@ -905,7 +905,7 @@
         "negativeWords": 43,
         "positiveCharacters": 406,
         "negativeCharacters": 346,
-        "chunking": "Not measured by the compiler; the final text is passed to the configured ComfyUI CLIP text-encode nodes.",
+        "chunking": "Not measured; the text is pasted into an external image tool.",
         "priorityOrder": [
           "Ethnicity and race",
           "Age",
@@ -945,7 +945,7 @@
         "negativeWords": 25,
         "positiveCharacters": 320,
         "negativeCharacters": 207,
-        "chunking": "Not measured by the compiler; the final text is passed to the configured ComfyUI CLIP text-encode nodes.",
+        "chunking": "Not measured; the text is pasted into an external image tool.",
         "priorityOrder": [
           "Ethnicity and race",
           "Age",
@@ -982,7 +982,7 @@
         "negativeWords": 43,
         "positiveCharacters": 416,
         "negativeCharacters": 346,
-        "chunking": "Not measured by the compiler; the final text is passed to the configured ComfyUI CLIP text-encode nodes.",
+        "chunking": "Not measured; the text is pasted into an external image tool.",
         "priorityOrder": [
           "Ethnicity and race",
           "Age",
@@ -1022,7 +1022,7 @@
         "negativeWords": 24,
         "positiveCharacters": 325,
         "negativeCharacters": 201,
-        "chunking": "Not measured by the compiler; the final text is passed to the configured ComfyUI CLIP text-encode nodes.",
+        "chunking": "Not measured; the text is pasted into an external image tool.",
         "priorityOrder": [
           "Ethnicity and race",
           "Age",
@@ -1059,7 +1059,7 @@
         "negativeWords": 42,
         "positiveCharacters": 412,
         "negativeCharacters": 340,
-        "chunking": "Not measured by the compiler; the final text is passed to the configured ComfyUI CLIP text-encode nodes.",
+        "chunking": "Not measured; the text is pasted into an external image tool.",
         "priorityOrder": [
           "Ethnicity and race",
           "Age",
@@ -1099,7 +1099,7 @@
         "negativeWords": 14,
         "positiveCharacters": 331,
         "negativeCharacters": 113,
-        "chunking": "Not measured by the compiler; the final text is passed to the configured ComfyUI CLIP text-encode nodes.",
+        "chunking": "Not measured; the text is pasted into an external image tool.",
         "priorityOrder": [
           "Architecture",
           "Location description",
@@ -1136,7 +1136,7 @@
         "negativeWords": 30,
         "positiveCharacters": 376,
         "negativeCharacters": 232,
-        "chunking": "Not measured by the compiler; the final text is passed to the configured ComfyUI CLIP text-encode nodes.",
+        "chunking": "Not measured; the text is pasted into an external image tool.",
         "priorityOrder": [
           "Architecture",
           "Location description",
@@ -1176,7 +1176,7 @@
         "negativeWords": 14,
         "positiveCharacters": 193,
         "negativeCharacters": 113,
-        "chunking": "Not measured by the compiler; the final text is passed to the configured ComfyUI CLIP text-encode nodes.",
+        "chunking": "Not measured; the text is pasted into an external image tool.",
         "priorityOrder": [
           "Architecture",
           "Location description",
@@ -1213,7 +1213,7 @@
         "negativeWords": 30,
         "positiveCharacters": 256,
         "negativeCharacters": 232,
-        "chunking": "Not measured by the compiler; the final text is passed to the configured ComfyUI CLIP text-encode nodes.",
+        "chunking": "Not measured; the text is pasted into an external image tool.",
         "priorityOrder": [
           "Architecture",
           "Location description",
@@ -1253,7 +1253,7 @@
         "negativeWords": 25,
         "positiveCharacters": 472,
         "negativeCharacters": 204,
-        "chunking": "Not measured by the compiler; the final text is passed to the configured ComfyUI CLIP text-encode nodes.",
+        "chunking": "Not measured; the text is pasted into an external image tool.",
         "priorityOrder": [
           "Description",
           "Identity",
@@ -1291,7 +1291,7 @@
         "negativeWords": 41,
         "positiveCharacters": 527,
         "negativeCharacters": 323,
-        "chunking": "Not measured by the compiler; the final text is passed to the configured ComfyUI CLIP text-encode nodes.",
+        "chunking": "Not measured; the text is pasted into an external image tool.",
         "priorityOrder": [
           "Description",
           "Identity",
@@ -1332,7 +1332,7 @@
         "negativeWords": 24,
         "positiveCharacters": 373,
         "negativeCharacters": 198,
-        "chunking": "Not measured by the compiler; the final text is passed to the configured ComfyUI CLIP text-encode nodes.",
+        "chunking": "Not measured; the text is pasted into an external image tool.",
         "priorityOrder": [
           "Description",
           "Identity",
@@ -1370,7 +1370,7 @@
         "negativeWords": 40,
         "positiveCharacters": 428,
         "negativeCharacters": 317,
-        "chunking": "Not measured by the compiler; the final text is passed to the configured ComfyUI CLIP text-encode nodes.",
+        "chunking": "Not measured; the text is pasted into an external image tool.",
         "priorityOrder": [
           "Description",
           "Identity",
@@ -1411,7 +1411,7 @@
         "negativeWords": 26,
         "positiveCharacters": 524,
         "negativeCharacters": 211,
-        "chunking": "Not measured by the compiler; the final text is passed to the configured ComfyUI CLIP text-encode nodes.",
+        "chunking": "Not measured; the text is pasted into an external image tool.",
         "priorityOrder": [
           "Ethnicity and race",
           "Age",
@@ -1448,7 +1448,7 @@
         "negativeWords": 43,
         "positiveCharacters": 612,
         "negativeCharacters": 343,
-        "chunking": "Not measured by the compiler; the final text is passed to the configured ComfyUI CLIP text-encode nodes.",
+        "chunking": "Not measured; the text is pasted into an external image tool.",
         "priorityOrder": [
           "Ethnicity and race",
           "Age",
@@ -1488,7 +1488,7 @@
         "negativeWords": 26,
         "positiveCharacters": 424,
         "negativeCharacters": 203,
-        "chunking": "Not measured by the compiler; the final text is passed to the configured ComfyUI CLIP text-encode nodes.",
+        "chunking": "Not measured; the text is pasted into an external image tool.",
         "priorityOrder": [
           "Ethnicity and race",
           "Age",
@@ -1525,7 +1525,7 @@
         "negativeWords": 43,
         "positiveCharacters": 514,
         "negativeCharacters": 343,
-        "chunking": "Not measured by the compiler; the final text is passed to the configured ComfyUI CLIP text-encode nodes.",
+        "chunking": "Not measured; the text is pasted into an external image tool.",
         "priorityOrder": [
           "Ethnicity and race",
           "Age",
@@ -1565,7 +1565,7 @@
         "negativeWords": 26,
         "positiveCharacters": 325,
         "negativeCharacters": 211,
-        "chunking": "Not measured by the compiler; the final text is passed to the configured ComfyUI CLIP text-encode nodes.",
+        "chunking": "Not measured; the text is pasted into an external image tool.",
         "priorityOrder": [
           "Ethnicity and race",
           "Age",
@@ -1602,7 +1602,7 @@
         "negativeWords": 43,
         "positiveCharacters": 403,
         "negativeCharacters": 343,
-        "chunking": "Not measured by the compiler; the final text is passed to the configured ComfyUI CLIP text-encode nodes.",
+        "chunking": "Not measured; the text is pasted into an external image tool.",
         "priorityOrder": [
           "Ethnicity and race",
           "Age",
@@ -1642,7 +1642,7 @@
         "negativeWords": 26,
         "positiveCharacters": 317,
         "negativeCharacters": 211,
-        "chunking": "Not measured by the compiler; the final text is passed to the configured ComfyUI CLIP text-encode nodes.",
+        "chunking": "Not measured; the text is pasted into an external image tool.",
         "priorityOrder": [
           "Ethnicity and race",
           "Age",
@@ -1679,7 +1679,7 @@
         "negativeWords": 43,
         "positiveCharacters": 413,
         "negativeCharacters": 343,
-        "chunking": "Not measured by the compiler; the final text is passed to the configured ComfyUI CLIP text-encode nodes.",
+        "chunking": "Not measured; the text is pasted into an external image tool.",
         "priorityOrder": [
           "Ethnicity and race",
           "Age",
@@ -1719,7 +1719,7 @@
         "negativeWords": 25,
         "positiveCharacters": 322,
         "negativeCharacters": 205,
-        "chunking": "Not measured by the compiler; the final text is passed to the configured ComfyUI CLIP text-encode nodes.",
+        "chunking": "Not measured; the text is pasted into an external image tool.",
         "priorityOrder": [
           "Ethnicity and race",
           "Age",
@@ -1756,7 +1756,7 @@
         "negativeWords": 42,
         "positiveCharacters": 409,
         "negativeCharacters": 337,
-        "chunking": "Not measured by the compiler; the final text is passed to the configured ComfyUI CLIP text-encode nodes.",
+        "chunking": "Not measured; the text is pasted into an external image tool.",
         "priorityOrder": [
           "Ethnicity and race",
           "Age",
@@ -1796,7 +1796,7 @@
         "negativeWords": 15,
         "positiveCharacters": 366,
         "negativeCharacters": 117,
-        "chunking": "Not measured by the compiler; the final text is passed to the configured ComfyUI CLIP text-encode nodes.",
+        "chunking": "Not measured; the text is pasted into an external image tool.",
         "priorityOrder": [
           "Architecture",
           "Location description",
@@ -1833,7 +1833,7 @@
         "negativeWords": 30,
         "positiveCharacters": 411,
         "negativeCharacters": 229,
-        "chunking": "Not measured by the compiler; the final text is passed to the configured ComfyUI CLIP text-encode nodes.",
+        "chunking": "Not measured; the text is pasted into an external image tool.",
         "priorityOrder": [
           "Architecture",
           "Location description",
@@ -1873,7 +1873,7 @@
         "negativeWords": 15,
         "positiveCharacters": 228,
         "negativeCharacters": 117,
-        "chunking": "Not measured by the compiler; the final text is passed to the configured ComfyUI CLIP text-encode nodes.",
+        "chunking": "Not measured; the text is pasted into an external image tool.",
         "priorityOrder": [
           "Architecture",
           "Location description",
@@ -1910,7 +1910,7 @@
         "negativeWords": 30,
         "positiveCharacters": 291,
         "negativeCharacters": 229,
-        "chunking": "Not measured by the compiler; the final text is passed to the configured ComfyUI CLIP text-encode nodes.",
+        "chunking": "Not measured; the text is pasted into an external image tool.",
         "priorityOrder": [
           "Architecture",
           "Location description",
@@ -1950,7 +1950,7 @@
         "negativeWords": 26,
         "positiveCharacters": 527,
         "negativeCharacters": 208,
-        "chunking": "Not measured by the compiler; the final text is passed to the configured ComfyUI CLIP text-encode nodes.",
+        "chunking": "Not measured; the text is pasted into an external image tool.",
         "priorityOrder": [
           "Description",
           "Identity",
@@ -1988,7 +1988,7 @@
         "negativeWords": 41,
         "positiveCharacters": 582,
         "negativeCharacters": 320,
-        "chunking": "Not measured by the compiler; the final text is passed to the configured ComfyUI CLIP text-encode nodes.",
+        "chunking": "Not measured; the text is pasted into an external image tool.",
         "priorityOrder": [
           "Description",
           "Identity",
@@ -2029,7 +2029,7 @@
         "negativeWords": 25,
         "positiveCharacters": 428,
         "negativeCharacters": 202,
-        "chunking": "Not measured by the compiler; the final text is passed to the configured ComfyUI CLIP text-encode nodes.",
+        "chunking": "Not measured; the text is pasted into an external image tool.",
         "priorityOrder": [
           "Description",
           "Identity",
@@ -2067,7 +2067,7 @@
         "negativeWords": 40,
         "positiveCharacters": 483,
         "negativeCharacters": 314,
-        "chunking": "Not measured by the compiler; the final text is passed to the configured ComfyUI CLIP text-encode nodes.",
+        "chunking": "Not measured; the text is pasted into an external image tool.",
         "priorityOrder": [
           "Description",
           "Identity",
@@ -2108,7 +2108,7 @@
         "negativeWords": 25,
         "positiveCharacters": 536,
         "negativeCharacters": 200,
-        "chunking": "Not measured by the compiler; the final text is passed to the configured ComfyUI CLIP text-encode nodes.",
+        "chunking": "Not measured; the text is pasted into an external image tool.",
         "priorityOrder": [
           "Ethnicity and race",
           "Age",
@@ -2145,7 +2145,7 @@
         "negativeWords": 43,
         "positiveCharacters": 624,
         "negativeCharacters": 339,
-        "chunking": "Not measured by the compiler; the final text is passed to the configured ComfyUI CLIP text-encode nodes.",
+        "chunking": "Not measured; the text is pasted into an external image tool.",
         "priorityOrder": [
           "Ethnicity and race",
           "Age",
@@ -2185,7 +2185,7 @@
         "negativeWords": 25,
         "positiveCharacters": 436,
         "negativeCharacters": 192,
-        "chunking": "Not measured by the compiler; the final text is passed to the configured ComfyUI CLIP text-encode nodes.",
+        "chunking": "Not measured; the text is pasted into an external image tool.",
         "priorityOrder": [
           "Ethnicity and race",
           "Age",
@@ -2222,7 +2222,7 @@
         "negativeWords": 43,
         "positiveCharacters": 526,
         "negativeCharacters": 339,
-        "chunking": "Not measured by the compiler; the final text is passed to the configured ComfyUI CLIP text-encode nodes.",
+        "chunking": "Not measured; the text is pasted into an external image tool.",
         "priorityOrder": [
           "Ethnicity and race",
           "Age",
@@ -2262,7 +2262,7 @@
         "negativeWords": 25,
         "positiveCharacters": 337,
         "negativeCharacters": 200,
-        "chunking": "Not measured by the compiler; the final text is passed to the configured ComfyUI CLIP text-encode nodes.",
+        "chunking": "Not measured; the text is pasted into an external image tool.",
         "priorityOrder": [
           "Ethnicity and race",
           "Age",
@@ -2299,7 +2299,7 @@
         "negativeWords": 43,
         "positiveCharacters": 415,
         "negativeCharacters": 339,
-        "chunking": "Not measured by the compiler; the final text is passed to the configured ComfyUI CLIP text-encode nodes.",
+        "chunking": "Not measured; the text is pasted into an external image tool.",
         "priorityOrder": [
           "Ethnicity and race",
           "Age",
@@ -2339,7 +2339,7 @@
         "negativeWords": 25,
         "positiveCharacters": 329,
         "negativeCharacters": 200,
-        "chunking": "Not measured by the compiler; the final text is passed to the configured ComfyUI CLIP text-encode nodes.",
+        "chunking": "Not measured; the text is pasted into an external image tool.",
         "priorityOrder": [
           "Ethnicity and race",
           "Age",
@@ -2376,7 +2376,7 @@
         "negativeWords": 43,
         "positiveCharacters": 425,
         "negativeCharacters": 339,
-        "chunking": "Not measured by the compiler; the final text is passed to the configured ComfyUI CLIP text-encode nodes.",
+        "chunking": "Not measured; the text is pasted into an external image tool.",
         "priorityOrder": [
           "Ethnicity and race",
           "Age",
@@ -2416,7 +2416,7 @@
         "negativeWords": 24,
         "positiveCharacters": 334,
         "negativeCharacters": 194,
-        "chunking": "Not measured by the compiler; the final text is passed to the configured ComfyUI CLIP text-encode nodes.",
+        "chunking": "Not measured; the text is pasted into an external image tool.",
         "priorityOrder": [
           "Ethnicity and race",
           "Age",
@@ -2453,7 +2453,7 @@
         "negativeWords": 42,
         "positiveCharacters": 421,
         "negativeCharacters": 333,
-        "chunking": "Not measured by the compiler; the final text is passed to the configured ComfyUI CLIP text-encode nodes.",
+        "chunking": "Not measured; the text is pasted into an external image tool.",
         "priorityOrder": [
           "Ethnicity and race",
           "Age",
@@ -2493,7 +2493,7 @@
         "negativeWords": 14,
         "positiveCharacters": 378,
         "negativeCharacters": 106,
-        "chunking": "Not measured by the compiler; the final text is passed to the configured ComfyUI CLIP text-encode nodes.",
+        "chunking": "Not measured; the text is pasted into an external image tool.",
         "priorityOrder": [
           "Architecture",
           "Location description",
@@ -2530,7 +2530,7 @@
         "negativeWords": 30,
         "positiveCharacters": 423,
         "negativeCharacters": 225,
-        "chunking": "Not measured by the compiler; the final text is passed to the configured ComfyUI CLIP text-encode nodes.",
+        "chunking": "Not measured; the text is pasted into an external image tool.",
         "priorityOrder": [
           "Architecture",
           "Location description",
@@ -2570,7 +2570,7 @@
         "negativeWords": 14,
         "positiveCharacters": 240,
         "negativeCharacters": 106,
-        "chunking": "Not measured by the compiler; the final text is passed to the configured ComfyUI CLIP text-encode nodes.",
+        "chunking": "Not measured; the text is pasted into an external image tool.",
         "priorityOrder": [
           "Architecture",
           "Location description",
@@ -2607,7 +2607,7 @@
         "negativeWords": 30,
         "positiveCharacters": 303,
         "negativeCharacters": 225,
-        "chunking": "Not measured by the compiler; the final text is passed to the configured ComfyUI CLIP text-encode nodes.",
+        "chunking": "Not measured; the text is pasted into an external image tool.",
         "priorityOrder": [
           "Architecture",
           "Location description",
@@ -2647,7 +2647,7 @@
         "negativeWords": 25,
         "positiveCharacters": 519,
         "negativeCharacters": 197,
-        "chunking": "Not measured by the compiler; the final text is passed to the configured ComfyUI CLIP text-encode nodes.",
+        "chunking": "Not measured; the text is pasted into an external image tool.",
         "priorityOrder": [
           "Description",
           "Identity",
@@ -2685,7 +2685,7 @@
         "negativeWords": 41,
         "positiveCharacters": 574,
         "negativeCharacters": 316,
-        "chunking": "Not measured by the compiler; the final text is passed to the configured ComfyUI CLIP text-encode nodes.",
+        "chunking": "Not measured; the text is pasted into an external image tool.",
         "priorityOrder": [
           "Description",
           "Identity",
@@ -2726,7 +2726,7 @@
         "negativeWords": 24,
         "positiveCharacters": 420,
         "negativeCharacters": 191,
-        "chunking": "Not measured by the compiler; the final text is passed to the configured ComfyUI CLIP text-encode nodes.",
+        "chunking": "Not measured; the text is pasted into an external image tool.",
         "priorityOrder": [
           "Description",
           "Identity",
@@ -2764,7 +2764,7 @@
         "negativeWords": 40,
         "positiveCharacters": 475,
         "negativeCharacters": 310,
-        "chunking": "Not measured by the compiler; the final text is passed to the configured ComfyUI CLIP text-encode nodes.",
+        "chunking": "Not measured; the text is pasted into an external image tool.",
         "priorityOrder": [
           "Description",
           "Identity",
@@ -2805,7 +2805,7 @@
         "negativeWords": 25,
         "positiveCharacters": 503,
         "negativeCharacters": 210,
-        "chunking": "Not measured by the compiler; the final text is passed to the configured ComfyUI CLIP text-encode nodes.",
+        "chunking": "Not measured; the text is pasted into an external image tool.",
         "priorityOrder": [
           "Ethnicity and race",
           "Age",
@@ -2842,7 +2842,7 @@
         "negativeWords": 43,
         "positiveCharacters": 591,
         "negativeCharacters": 349,
-        "chunking": "Not measured by the compiler; the final text is passed to the configured ComfyUI CLIP text-encode nodes.",
+        "chunking": "Not measured; the text is pasted into an external image tool.",
         "priorityOrder": [
           "Ethnicity and race",
           "Age",
@@ -2882,7 +2882,7 @@
         "negativeWords": 25,
         "positiveCharacters": 403,
         "negativeCharacters": 202,
-        "chunking": "Not measured by the compiler; the final text is passed to the configured ComfyUI CLIP text-encode nodes.",
+        "chunking": "Not measured; the text is pasted into an external image tool.",
         "priorityOrder": [
           "Ethnicity and race",
           "Age",
@@ -2919,7 +2919,7 @@
         "negativeWords": 43,
         "positiveCharacters": 493,
         "negativeCharacters": 349,
-        "chunking": "Not measured by the compiler; the final text is passed to the configured ComfyUI CLIP text-encode nodes.",
+        "chunking": "Not measured; the text is pasted into an external image tool.",
         "priorityOrder": [
           "Ethnicity and race",
           "Age",
@@ -2959,7 +2959,7 @@
         "negativeWords": 25,
         "positiveCharacters": 304,
         "negativeCharacters": 210,
-        "chunking": "Not measured by the compiler; the final text is passed to the configured ComfyUI CLIP text-encode nodes.",
+        "chunking": "Not measured; the text is pasted into an external image tool.",
         "priorityOrder": [
           "Ethnicity and race",
           "Age",
@@ -2996,7 +2996,7 @@
         "negativeWords": 43,
         "positiveCharacters": 382,
         "negativeCharacters": 349,
-        "chunking": "Not measured by the compiler; the final text is passed to the configured ComfyUI CLIP text-encode nodes.",
+        "chunking": "Not measured; the text is pasted into an external image tool.",
         "priorityOrder": [
           "Ethnicity and race",
           "Age",
@@ -3036,7 +3036,7 @@
         "negativeWords": 25,
         "positiveCharacters": 296,
         "negativeCharacters": 210,
-        "chunking": "Not measured by the compiler; the final text is passed to the configured ComfyUI CLIP text-encode nodes.",
+        "chunking": "Not measured; the text is pasted into an external image tool.",
         "priorityOrder": [
           "Ethnicity and race",
           "Age",
@@ -3073,7 +3073,7 @@
         "negativeWords": 43,
         "positiveCharacters": 392,
         "negativeCharacters": 349,
-        "chunking": "Not measured by the compiler; the final text is passed to the configured ComfyUI CLIP text-encode nodes.",
+        "chunking": "Not measured; the text is pasted into an external image tool.",
         "priorityOrder": [
           "Ethnicity and race",
           "Age",
@@ -3113,7 +3113,7 @@
         "negativeWords": 24,
         "positiveCharacters": 301,
         "negativeCharacters": 204,
-        "chunking": "Not measured by the compiler; the final text is passed to the configured ComfyUI CLIP text-encode nodes.",
+        "chunking": "Not measured; the text is pasted into an external image tool.",
         "priorityOrder": [
           "Ethnicity and race",
           "Age",
@@ -3150,7 +3150,7 @@
         "negativeWords": 42,
         "positiveCharacters": 388,
         "negativeCharacters": 343,
-        "chunking": "Not measured by the compiler; the final text is passed to the configured ComfyUI CLIP text-encode nodes.",
+        "chunking": "Not measured; the text is pasted into an external image tool.",
         "priorityOrder": [
           "Ethnicity and race",
           "Age",
@@ -3190,7 +3190,7 @@
         "negativeWords": 14,
         "positiveCharacters": 345,
         "negativeCharacters": 116,
-        "chunking": "Not measured by the compiler; the final text is passed to the configured ComfyUI CLIP text-encode nodes.",
+        "chunking": "Not measured; the text is pasted into an external image tool.",
         "priorityOrder": [
           "Architecture",
           "Location description",
@@ -3227,7 +3227,7 @@
         "negativeWords": 30,
         "positiveCharacters": 390,
         "negativeCharacters": 235,
-        "chunking": "Not measured by the compiler; the final text is passed to the configured ComfyUI CLIP text-encode nodes.",
+        "chunking": "Not measured; the text is pasted into an external image tool.",
         "priorityOrder": [
           "Architecture",
           "Location description",
@@ -3267,7 +3267,7 @@
         "negativeWords": 14,
         "positiveCharacters": 207,
         "negativeCharacters": 116,
-        "chunking": "Not measured by the compiler; the final text is passed to the configured ComfyUI CLIP text-encode nodes.",
+        "chunking": "Not measured; the text is pasted into an external image tool.",
         "priorityOrder": [
           "Architecture",
           "Location description",
@@ -3304,7 +3304,7 @@
         "negativeWords": 30,
         "positiveCharacters": 270,
         "negativeCharacters": 235,
-        "chunking": "Not measured by the compiler; the final text is passed to the configured ComfyUI CLIP text-encode nodes.",
+        "chunking": "Not measured; the text is pasted into an external image tool.",
         "priorityOrder": [
           "Architecture",
           "Location description",
@@ -3344,7 +3344,7 @@
         "negativeWords": 25,
         "positiveCharacters": 486,
         "negativeCharacters": 207,
-        "chunking": "Not measured by the compiler; the final text is passed to the configured ComfyUI CLIP text-encode nodes.",
+        "chunking": "Not measured; the text is pasted into an external image tool.",
         "priorityOrder": [
           "Description",
           "Identity",
@@ -3382,7 +3382,7 @@
         "negativeWords": 41,
         "positiveCharacters": 541,
         "negativeCharacters": 326,
-        "chunking": "Not measured by the compiler; the final text is passed to the configured ComfyUI CLIP text-encode nodes.",
+        "chunking": "Not measured; the text is pasted into an external image tool.",
         "priorityOrder": [
           "Description",
           "Identity",
@@ -3423,7 +3423,7 @@
         "negativeWords": 24,
         "positiveCharacters": 387,
         "negativeCharacters": 201,
-        "chunking": "Not measured by the compiler; the final text is passed to the configured ComfyUI CLIP text-encode nodes.",
+        "chunking": "Not measured; the text is pasted into an external image tool.",
         "priorityOrder": [
           "Description",
           "Identity",
@@ -3461,7 +3461,7 @@
         "negativeWords": 40,
         "positiveCharacters": 442,
         "negativeCharacters": 320,
-        "chunking": "Not measured by the compiler; the final text is passed to the configured ComfyUI CLIP text-encode nodes.",
+        "chunking": "Not measured; the text is pasted into an external image tool.",
         "priorityOrder": [
           "Description",
           "Identity",
@@ -3502,7 +3502,7 @@
         "negativeWords": 25,
         "positiveCharacters": 508,
         "negativeCharacters": 197,
-        "chunking": "Not measured by the compiler; the final text is passed to the configured ComfyUI CLIP text-encode nodes.",
+        "chunking": "Not measured; the text is pasted into an external image tool.",
         "priorityOrder": [
           "Ethnicity and race",
           "Age",
@@ -3539,7 +3539,7 @@
         "negativeWords": 43,
         "positiveCharacters": 596,
         "negativeCharacters": 336,
-        "chunking": "Not measured by the compiler; the final text is passed to the configured ComfyUI CLIP text-encode nodes.",
+        "chunking": "Not measured; the text is pasted into an external image tool.",
         "priorityOrder": [
           "Ethnicity and race",
           "Age",
@@ -3579,7 +3579,7 @@
         "negativeWords": 25,
         "positiveCharacters": 408,
         "negativeCharacters": 189,
-        "chunking": "Not measured by the compiler; the final text is passed to the configured ComfyUI CLIP text-encode nodes.",
+        "chunking": "Not measured; the text is pasted into an external image tool.",
         "priorityOrder": [
           "Ethnicity and race",
           "Age",
@@ -3616,7 +3616,7 @@
         "negativeWords": 43,
         "positiveCharacters": 498,
         "negativeCharacters": 336,
-        "chunking": "Not measured by the compiler; the final text is passed to the configured ComfyUI CLIP text-encode nodes.",
+        "chunking": "Not measured; the text is pasted into an external image tool.",
         "priorityOrder": [
           "Ethnicity and race",
           "Age",
@@ -3656,7 +3656,7 @@
         "negativeWords": 25,
         "positiveCharacters": 309,
         "negativeCharacters": 197,
-        "chunking": "Not measured by the compiler; the final text is passed to the configured ComfyUI CLIP text-encode nodes.",
+        "chunking": "Not measured; the text is pasted into an external image tool.",
         "priorityOrder": [
           "Ethnicity and race",
           "Age",
@@ -3693,7 +3693,7 @@
         "negativeWords": 43,
         "positiveCharacters": 387,
         "negativeCharacters": 336,
-        "chunking": "Not measured by the compiler; the final text is passed to the configured ComfyUI CLIP text-encode nodes.",
+        "chunking": "Not measured; the text is pasted into an external image tool.",
         "priorityOrder": [
           "Ethnicity and race",
           "Age",
@@ -3733,7 +3733,7 @@
         "negativeWords": 25,
         "positiveCharacters": 301,
         "negativeCharacters": 197,
-        "chunking": "Not measured by the compiler; the final text is passed to the configured ComfyUI CLIP text-encode nodes.",
+        "chunking": "Not measured; the text is pasted into an external image tool.",
         "priorityOrder": [
           "Ethnicity and race",
           "Age",
@@ -3770,7 +3770,7 @@
         "negativeWords": 43,
         "positiveCharacters": 397,
         "negativeCharacters": 336,
-        "chunking": "Not measured by the compiler; the final text is passed to the configured ComfyUI CLIP text-encode nodes.",
+        "chunking": "Not measured; the text is pasted into an external image tool.",
         "priorityOrder": [
           "Ethnicity and race",
           "Age",
@@ -3810,7 +3810,7 @@
         "negativeWords": 24,
         "positiveCharacters": 306,
         "negativeCharacters": 191,
-        "chunking": "Not measured by the compiler; the final text is passed to the configured ComfyUI CLIP text-encode nodes.",
+        "chunking": "Not measured; the text is pasted into an external image tool.",
         "priorityOrder": [
           "Ethnicity and race",
           "Age",
@@ -3847,7 +3847,7 @@
         "negativeWords": 42,
         "positiveCharacters": 393,
         "negativeCharacters": 330,
-        "chunking": "Not measured by the compiler; the final text is passed to the configured ComfyUI CLIP text-encode nodes.",
+        "chunking": "Not measured; the text is pasted into an external image tool.",
         "priorityOrder": [
           "Ethnicity and race",
           "Age",
@@ -3887,7 +3887,7 @@
         "negativeWords": 14,
         "positiveCharacters": 350,
         "negativeCharacters": 103,
-        "chunking": "Not measured by the compiler; the final text is passed to the configured ComfyUI CLIP text-encode nodes.",
+        "chunking": "Not measured; the text is pasted into an external image tool.",
         "priorityOrder": [
           "Architecture",
           "Location description",
@@ -3924,7 +3924,7 @@
         "negativeWords": 30,
         "positiveCharacters": 395,
         "negativeCharacters": 222,
-        "chunking": "Not measured by the compiler; the final text is passed to the configured ComfyUI CLIP text-encode nodes.",
+        "chunking": "Not measured; the text is pasted into an external image tool.",
         "priorityOrder": [
           "Architecture",
           "Location description",
@@ -3964,7 +3964,7 @@
         "negativeWords": 14,
         "positiveCharacters": 212,
         "negativeCharacters": 103,
-        "chunking": "Not measured by the compiler; the final text is passed to the configured ComfyUI CLIP text-encode nodes.",
+        "chunking": "Not measured; the text is pasted into an external image tool.",
         "priorityOrder": [
           "Architecture",
           "Location description",
@@ -4001,7 +4001,7 @@
         "negativeWords": 30,
         "positiveCharacters": 275,
         "negativeCharacters": 222,
-        "chunking": "Not measured by the compiler; the final text is passed to the configured ComfyUI CLIP text-encode nodes.",
+        "chunking": "Not measured; the text is pasted into an external image tool.",
         "priorityOrder": [
           "Architecture",
           "Location description",
@@ -4041,7 +4041,7 @@
         "negativeWords": 25,
         "positiveCharacters": 491,
         "negativeCharacters": 194,
-        "chunking": "Not measured by the compiler; the final text is passed to the configured ComfyUI CLIP text-encode nodes.",
+        "chunking": "Not measured; the text is pasted into an external image tool.",
         "priorityOrder": [
           "Description",
           "Identity",
@@ -4079,7 +4079,7 @@
         "negativeWords": 41,
         "positiveCharacters": 546,
         "negativeCharacters": 313,
-        "chunking": "Not measured by the compiler; the final text is passed to the configured ComfyUI CLIP text-encode nodes.",
+        "chunking": "Not measured; the text is pasted into an external image tool.",
         "priorityOrder": [
           "Description",
           "Identity",
@@ -4120,7 +4120,7 @@
         "negativeWords": 24,
         "positiveCharacters": 392,
         "negativeCharacters": 188,
-        "chunking": "Not measured by the compiler; the final text is passed to the configured ComfyUI CLIP text-encode nodes.",
+        "chunking": "Not measured; the text is pasted into an external image tool.",
         "priorityOrder": [
           "Description",
           "Identity",
@@ -4158,7 +4158,7 @@
         "negativeWords": 40,
         "positiveCharacters": 447,
         "negativeCharacters": 307,
-        "chunking": "Not measured by the compiler; the final text is passed to the configured ComfyUI CLIP text-encode nodes.",
+        "chunking": "Not measured; the text is pasted into an external image tool.",
         "priorityOrder": [
           "Description",
           "Identity",
@@ -4199,7 +4199,7 @@
         "negativeWords": 25,
         "positiveCharacters": 496,
         "negativeCharacters": 211,
-        "chunking": "Not measured by the compiler; the final text is passed to the configured ComfyUI CLIP text-encode nodes.",
+        "chunking": "Not measured; the text is pasted into an external image tool.",
         "priorityOrder": [
           "Ethnicity and race",
           "Age",
@@ -4236,7 +4236,7 @@
         "negativeWords": 43,
         "positiveCharacters": 584,
         "negativeCharacters": 350,
-        "chunking": "Not measured by the compiler; the final text is passed to the configured ComfyUI CLIP text-encode nodes.",
+        "chunking": "Not measured; the text is pasted into an external image tool.",
         "priorityOrder": [
           "Ethnicity and race",
           "Age",
@@ -4276,7 +4276,7 @@
         "negativeWords": 25,
         "positiveCharacters": 396,
         "negativeCharacters": 203,
-        "chunking": "Not measured by the compiler; the final text is passed to the configured ComfyUI CLIP text-encode nodes.",
+        "chunking": "Not measured; the text is pasted into an external image tool.",
         "priorityOrder": [
           "Ethnicity and race",
           "Age",
@@ -4313,7 +4313,7 @@
         "negativeWords": 43,
         "positiveCharacters": 486,
         "negativeCharacters": 350,
-        "chunking": "Not measured by the compiler; the final text is passed to the configured ComfyUI CLIP text-encode nodes.",
+        "chunking": "Not measured; the text is pasted into an external image tool.",
         "priorityOrder": [
           "Ethnicity and race",
           "Age",
@@ -4353,7 +4353,7 @@
         "negativeWords": 25,
         "positiveCharacters": 297,
         "negativeCharacters": 211,
-        "chunking": "Not measured by the compiler; the final text is passed to the configured ComfyUI CLIP text-encode nodes.",
+        "chunking": "Not measured; the text is pasted into an external image tool.",
         "priorityOrder": [
           "Ethnicity and race",
           "Age",
@@ -4390,7 +4390,7 @@
         "negativeWords": 43,
         "positiveCharacters": 375,
         "negativeCharacters": 350,
-        "chunking": "Not measured by the compiler; the final text is passed to the configured ComfyUI CLIP text-encode nodes.",
+        "chunking": "Not measured; the text is pasted into an external image tool.",
         "priorityOrder": [
           "Ethnicity and race",
           "Age",
@@ -4430,7 +4430,7 @@
         "negativeWords": 25,
         "positiveCharacters": 289,
         "negativeCharacters": 211,
-        "chunking": "Not measured by the compiler; the final text is passed to the configured ComfyUI CLIP text-encode nodes.",
+        "chunking": "Not measured; the text is pasted into an external image tool.",
         "priorityOrder": [
           "Ethnicity and race",
           "Age",
@@ -4467,7 +4467,7 @@
         "negativeWords": 43,
         "positiveCharacters": 385,
         "negativeCharacters": 350,
-        "chunking": "Not measured by the compiler; the final text is passed to the configured ComfyUI CLIP text-encode nodes.",
+        "chunking": "Not measured; the text is pasted into an external image tool.",
         "priorityOrder": [
           "Ethnicity and race",
           "Age",
@@ -4507,7 +4507,7 @@
         "negativeWords": 24,
         "positiveCharacters": 294,
         "negativeCharacters": 205,
-        "chunking": "Not measured by the compiler; the final text is passed to the configured ComfyUI CLIP text-encode nodes.",
+        "chunking": "Not measured; the text is pasted into an external image tool.",
         "priorityOrder": [
           "Ethnicity and race",
           "Age",
@@ -4544,7 +4544,7 @@
         "negativeWords": 42,
         "positiveCharacters": 381,
         "negativeCharacters": 344,
-        "chunking": "Not measured by the compiler; the final text is passed to the configured ComfyUI CLIP text-encode nodes.",
+        "chunking": "Not measured; the text is pasted into an external image tool.",
         "priorityOrder": [
           "Ethnicity and race",
           "Age",
@@ -4584,7 +4584,7 @@
         "negativeWords": 14,
         "positiveCharacters": 317,
         "negativeCharacters": 117,
-        "chunking": "Not measured by the compiler; the final text is passed to the configured ComfyUI CLIP text-encode nodes.",
+        "chunking": "Not measured; the text is pasted into an external image tool.",
         "priorityOrder": [
           "Architecture",
           "Location description",
@@ -4621,7 +4621,7 @@
         "negativeWords": 30,
         "positiveCharacters": 362,
         "negativeCharacters": 236,
-        "chunking": "Not measured by the compiler; the final text is passed to the configured ComfyUI CLIP text-encode nodes.",
+        "chunking": "Not measured; the text is pasted into an external image tool.",
         "priorityOrder": [
           "Architecture",
           "Location description",
@@ -4661,7 +4661,7 @@
         "negativeWords": 14,
         "positiveCharacters": 179,
         "negativeCharacters": 117,
-        "chunking": "Not measured by the compiler; the final text is passed to the configured ComfyUI CLIP text-encode nodes.",
+        "chunking": "Not measured; the text is pasted into an external image tool.",
         "priorityOrder": [
           "Architecture",
           "Location description",
@@ -4698,7 +4698,7 @@
         "negativeWords": 30,
         "positiveCharacters": 242,
         "negativeCharacters": 236,
-        "chunking": "Not measured by the compiler; the final text is passed to the configured ComfyUI CLIP text-encode nodes.",
+        "chunking": "Not measured; the text is pasted into an external image tool.",
         "priorityOrder": [
           "Architecture",
           "Location description",
@@ -4738,7 +4738,7 @@
         "negativeWords": 25,
         "positiveCharacters": 458,
         "negativeCharacters": 208,
-        "chunking": "Not measured by the compiler; the final text is passed to the configured ComfyUI CLIP text-encode nodes.",
+        "chunking": "Not measured; the text is pasted into an external image tool.",
         "priorityOrder": [
           "Description",
           "Identity",
@@ -4776,7 +4776,7 @@
         "negativeWords": 41,
         "positiveCharacters": 513,
         "negativeCharacters": 327,
-        "chunking": "Not measured by the compiler; the final text is passed to the configured ComfyUI CLIP text-encode nodes.",
+        "chunking": "Not measured; the text is pasted into an external image tool.",
         "priorityOrder": [
           "Description",
           "Identity",
@@ -4817,7 +4817,7 @@
         "negativeWords": 24,
         "positiveCharacters": 359,
         "negativeCharacters": 202,
-        "chunking": "Not measured by the compiler; the final text is passed to the configured ComfyUI CLIP text-encode nodes.",
+        "chunking": "Not measured; the text is pasted into an external image tool.",
         "priorityOrder": [
           "Description",
           "Identity",
@@ -4855,7 +4855,7 @@
         "negativeWords": 40,
         "positiveCharacters": 414,
         "negativeCharacters": 321,
-        "chunking": "Not measured by the compiler; the final text is passed to the configured ComfyUI CLIP text-encode nodes.",
+        "chunking": "Not measured; the text is pasted into an external image tool.",
         "priorityOrder": [
           "Description",
           "Identity",
@@ -4896,7 +4896,7 @@
         "negativeWords": 27,
         "positiveCharacters": 519,
         "negativeCharacters": 221,
-        "chunking": "Not measured by the compiler; the final text is passed to the configured ComfyUI CLIP text-encode nodes.",
+        "chunking": "Not measured; the text is pasted into an external image tool.",
         "priorityOrder": [
           "Ethnicity and race",
           "Age",
@@ -4933,7 +4933,7 @@
         "negativeWords": 45,
         "positiveCharacters": 607,
         "negativeCharacters": 360,
-        "chunking": "Not measured by the compiler; the final text is passed to the configured ComfyUI CLIP text-encode nodes.",
+        "chunking": "Not measured; the text is pasted into an external image tool.",
         "priorityOrder": [
           "Ethnicity and race",
           "Age",
@@ -4973,7 +4973,7 @@
         "negativeWords": 27,
         "positiveCharacters": 419,
         "negativeCharacters": 213,
-        "chunking": "Not measured by the compiler; the final text is passed to the configured ComfyUI CLIP text-encode nodes.",
+        "chunking": "Not measured; the text is pasted into an external image tool.",
         "priorityOrder": [
           "Ethnicity and race",
           "Age",
@@ -5010,7 +5010,7 @@
         "negativeWords": 45,
         "positiveCharacters": 509,
         "negativeCharacters": 360,
-        "chunking": "Not measured by the compiler; the final text is passed to the configured ComfyUI CLIP text-encode nodes.",
+        "chunking": "Not measured; the text is pasted into an external image tool.",
         "priorityOrder": [
           "Ethnicity and race",
           "Age",
@@ -5050,7 +5050,7 @@
         "negativeWords": 27,
         "positiveCharacters": 320,
         "negativeCharacters": 221,
-        "chunking": "Not measured by the compiler; the final text is passed to the configured ComfyUI CLIP text-encode nodes.",
+        "chunking": "Not measured; the text is pasted into an external image tool.",
         "priorityOrder": [
           "Ethnicity and race",
           "Age",
@@ -5087,7 +5087,7 @@
         "negativeWords": 45,
         "positiveCharacters": 398,
         "negativeCharacters": 360,
-        "chunking": "Not measured by the compiler; the final text is passed to the configured ComfyUI CLIP text-encode nodes.",
+        "chunking": "Not measured; the text is pasted into an external image tool.",
         "priorityOrder": [
           "Ethnicity and race",
           "Age",
@@ -5127,7 +5127,7 @@
         "negativeWords": 27,
         "positiveCharacters": 312,
         "negativeCharacters": 221,
-        "chunking": "Not measured by the compiler; the final text is passed to the configured ComfyUI CLIP text-encode nodes.",
+        "chunking": "Not measured; the text is pasted into an external image tool.",
         "priorityOrder": [
           "Ethnicity and race",
           "Age",
@@ -5164,7 +5164,7 @@
         "negativeWords": 45,
         "positiveCharacters": 408,
         "negativeCharacters": 360,
-        "chunking": "Not measured by the compiler; the final text is passed to the configured ComfyUI CLIP text-encode nodes.",
+        "chunking": "Not measured; the text is pasted into an external image tool.",
         "priorityOrder": [
           "Ethnicity and race",
           "Age",
@@ -5204,7 +5204,7 @@
         "negativeWords": 26,
         "positiveCharacters": 317,
         "negativeCharacters": 215,
-        "chunking": "Not measured by the compiler; the final text is passed to the configured ComfyUI CLIP text-encode nodes.",
+        "chunking": "Not measured; the text is pasted into an external image tool.",
         "priorityOrder": [
           "Ethnicity and race",
           "Age",
@@ -5241,7 +5241,7 @@
         "negativeWords": 44,
         "positiveCharacters": 404,
         "negativeCharacters": 354,
-        "chunking": "Not measured by the compiler; the final text is passed to the configured ComfyUI CLIP text-encode nodes.",
+        "chunking": "Not measured; the text is pasted into an external image tool.",
         "priorityOrder": [
           "Ethnicity and race",
           "Age",
@@ -5281,7 +5281,7 @@
         "negativeWords": 16,
         "positiveCharacters": 361,
         "negativeCharacters": 127,
-        "chunking": "Not measured by the compiler; the final text is passed to the configured ComfyUI CLIP text-encode nodes.",
+        "chunking": "Not measured; the text is pasted into an external image tool.",
         "priorityOrder": [
           "Architecture",
           "Location description",
@@ -5318,7 +5318,7 @@
         "negativeWords": 32,
         "positiveCharacters": 406,
         "negativeCharacters": 246,
-        "chunking": "Not measured by the compiler; the final text is passed to the configured ComfyUI CLIP text-encode nodes.",
+        "chunking": "Not measured; the text is pasted into an external image tool.",
         "priorityOrder": [
           "Architecture",
           "Location description",
@@ -5358,7 +5358,7 @@
         "negativeWords": 16,
         "positiveCharacters": 223,
         "negativeCharacters": 127,
-        "chunking": "Not measured by the compiler; the final text is passed to the configured ComfyUI CLIP text-encode nodes.",
+        "chunking": "Not measured; the text is pasted into an external image tool.",
         "priorityOrder": [
           "Architecture",
           "Location description",
@@ -5395,7 +5395,7 @@
         "negativeWords": 32,
         "positiveCharacters": 286,
         "negativeCharacters": 246,
-        "chunking": "Not measured by the compiler; the final text is passed to the configured ComfyUI CLIP text-encode nodes.",
+        "chunking": "Not measured; the text is pasted into an external image tool.",
         "priorityOrder": [
           "Architecture",
           "Location description",
@@ -5435,7 +5435,7 @@
         "negativeWords": 27,
         "positiveCharacters": 502,
         "negativeCharacters": 218,
-        "chunking": "Not measured by the compiler; the final text is passed to the configured ComfyUI CLIP text-encode nodes.",
+        "chunking": "Not measured; the text is pasted into an external image tool.",
         "priorityOrder": [
           "Description",
           "Identity",
@@ -5473,7 +5473,7 @@
         "negativeWords": 43,
         "positiveCharacters": 557,
         "negativeCharacters": 337,
-        "chunking": "Not measured by the compiler; the final text is passed to the configured ComfyUI CLIP text-encode nodes.",
+        "chunking": "Not measured; the text is pasted into an external image tool.",
         "priorityOrder": [
           "Description",
           "Identity",
@@ -5514,7 +5514,7 @@
         "negativeWords": 26,
         "positiveCharacters": 403,
         "negativeCharacters": 212,
-        "chunking": "Not measured by the compiler; the final text is passed to the configured ComfyUI CLIP text-encode nodes.",
+        "chunking": "Not measured; the text is pasted into an external image tool.",
         "priorityOrder": [
           "Description",
           "Identity",
@@ -5552,7 +5552,7 @@
         "negativeWords": 42,
         "positiveCharacters": 458,
         "negativeCharacters": 331,
-        "chunking": "Not measured by the compiler; the final text is passed to the configured ComfyUI CLIP text-encode nodes.",
+        "chunking": "Not measured; the text is pasted into an external image tool.",
         "priorityOrder": [
           "Description",
           "Identity",
@@ -5593,7 +5593,7 @@
         "negativeWords": 24,
         "positiveCharacters": 510,
         "negativeCharacters": 202,
-        "chunking": "Not measured by the compiler; the final text is passed to the configured ComfyUI CLIP text-encode nodes.",
+        "chunking": "Not measured; the text is pasted into an external image tool.",
         "priorityOrder": [
           "Ethnicity and race",
           "Age",
@@ -5630,7 +5630,7 @@
         "negativeWords": 42,
         "positiveCharacters": 598,
         "negativeCharacters": 341,
-        "chunking": "Not measured by the compiler; the final text is passed to the configured ComfyUI CLIP text-encode nodes.",
+        "chunking": "Not measured; the text is pasted into an external image tool.",
         "priorityOrder": [
           "Ethnicity and race",
           "Age",
@@ -5667,7 +5667,7 @@
         "negativeWords": 24,
         "positiveCharacters": 410,
         "negativeCharacters": 194,
-        "chunking": "Not measured by the compiler; the final text is passed to the configured ComfyUI CLIP text-encode nodes.",
+        "chunking": "Not measured; the text is pasted into an external image tool.",
         "priorityOrder": [
           "Ethnicity and race",
           "Age",
@@ -5704,7 +5704,7 @@
         "negativeWords": 42,
         "positiveCharacters": 500,
         "negativeCharacters": 341,
-        "chunking": "Not measured by the compiler; the final text is passed to the configured ComfyUI CLIP text-encode nodes.",
+        "chunking": "Not measured; the text is pasted into an external image tool.",
         "priorityOrder": [
           "Ethnicity and race",
           "Age",
@@ -5741,7 +5741,7 @@
         "negativeWords": 24,
         "positiveCharacters": 311,
         "negativeCharacters": 202,
-        "chunking": "Not measured by the compiler; the final text is passed to the configured ComfyUI CLIP text-encode nodes.",
+        "chunking": "Not measured; the text is pasted into an external image tool.",
         "priorityOrder": [
           "Ethnicity and race",
           "Age",
@@ -5778,7 +5778,7 @@
         "negativeWords": 42,
         "positiveCharacters": 389,
         "negativeCharacters": 341,
-        "chunking": "Not measured by the compiler; the final text is passed to the configured ComfyUI CLIP text-encode nodes.",
+        "chunking": "Not measured; the text is pasted into an external image tool.",
         "priorityOrder": [
           "Ethnicity and race",
           "Age",
@@ -5815,7 +5815,7 @@
         "negativeWords": 24,
         "positiveCharacters": 303,
         "negativeCharacters": 202,
-        "chunking": "Not measured by the compiler; the final text is passed to the configured ComfyUI CLIP text-encode nodes.",
+        "chunking": "Not measured; the text is pasted into an external image tool.",
         "priorityOrder": [
           "Ethnicity and race",
           "Age",
@@ -5852,7 +5852,7 @@
         "negativeWords": 42,
         "positiveCharacters": 399,
         "negativeCharacters": 341,
-        "chunking": "Not measured by the compiler; the final text is passed to the configured ComfyUI CLIP text-encode nodes.",
+        "chunking": "Not measured; the text is pasted into an external image tool.",
         "priorityOrder": [
           "Ethnicity and race",
           "Age",
@@ -5889,7 +5889,7 @@
         "negativeWords": 23,
         "positiveCharacters": 308,
         "negativeCharacters": 196,
-        "chunking": "Not measured by the compiler; the final text is passed to the configured ComfyUI CLIP text-encode nodes.",
+        "chunking": "Not measured; the text is pasted into an external image tool.",
         "priorityOrder": [
           "Ethnicity and race",
           "Age",
@@ -5926,7 +5926,7 @@
         "negativeWords": 41,
         "positiveCharacters": 395,
         "negativeCharacters": 335,
-        "chunking": "Not measured by the compiler; the final text is passed to the configured ComfyUI CLIP text-encode nodes.",
+        "chunking": "Not measured; the text is pasted into an external image tool.",
         "priorityOrder": [
           "Ethnicity and race",
           "Age",
@@ -5963,7 +5963,7 @@
         "negativeWords": 13,
         "positiveCharacters": 323,
         "negativeCharacters": 108,
-        "chunking": "Not measured by the compiler; the final text is passed to the configured ComfyUI CLIP text-encode nodes.",
+        "chunking": "Not measured; the text is pasted into an external image tool.",
         "priorityOrder": [
           "Architecture",
           "Location description",
@@ -6000,7 +6000,7 @@
         "negativeWords": 29,
         "positiveCharacters": 368,
         "negativeCharacters": 227,
-        "chunking": "Not measured by the compiler; the final text is passed to the configured ComfyUI CLIP text-encode nodes.",
+        "chunking": "Not measured; the text is pasted into an external image tool.",
         "priorityOrder": [
           "Architecture",
           "Location description",
@@ -6037,7 +6037,7 @@
         "negativeWords": 13,
         "positiveCharacters": 185,
         "negativeCharacters": 108,
-        "chunking": "Not measured by the compiler; the final text is passed to the configured ComfyUI CLIP text-encode nodes.",
+        "chunking": "Not measured; the text is pasted into an external image tool.",
         "priorityOrder": [
           "Architecture",
           "Location description",
@@ -6074,7 +6074,7 @@
         "negativeWords": 29,
         "positiveCharacters": 248,
         "negativeCharacters": 227,
-        "chunking": "Not measured by the compiler; the final text is passed to the configured ComfyUI CLIP text-encode nodes.",
+        "chunking": "Not measured; the text is pasted into an external image tool.",
         "priorityOrder": [
           "Architecture",
           "Location description",
@@ -6111,7 +6111,7 @@
         "negativeWords": 24,
         "positiveCharacters": 464,
         "negativeCharacters": 199,
-        "chunking": "Not measured by the compiler; the final text is passed to the configured ComfyUI CLIP text-encode nodes.",
+        "chunking": "Not measured; the text is pasted into an external image tool.",
         "priorityOrder": [
           "Description",
           "Identity",
@@ -6149,7 +6149,7 @@
         "negativeWords": 40,
         "positiveCharacters": 519,
         "negativeCharacters": 318,
-        "chunking": "Not measured by the compiler; the final text is passed to the configured ComfyUI CLIP text-encode nodes.",
+        "chunking": "Not measured; the text is pasted into an external image tool.",
         "priorityOrder": [
           "Description",
           "Identity",
@@ -6187,7 +6187,7 @@
         "negativeWords": 23,
         "positiveCharacters": 365,
         "negativeCharacters": 193,
-        "chunking": "Not measured by the compiler; the final text is passed to the configured ComfyUI CLIP text-encode nodes.",
+        "chunking": "Not measured; the text is pasted into an external image tool.",
         "priorityOrder": [
           "Description",
           "Identity",
@@ -6225,7 +6225,7 @@
         "negativeWords": 39,
         "positiveCharacters": 420,
         "negativeCharacters": 312,
-        "chunking": "Not measured by the compiler; the final text is passed to the configured ComfyUI CLIP text-encode nodes.",
+        "chunking": "Not measured; the text is pasted into an external image tool.",
         "priorityOrder": [
           "Description",
           "Identity",
@@ -6263,7 +6263,7 @@
         "negativeWords": 24,
         "positiveCharacters": 510,
         "negativeCharacters": 202,
-        "chunking": "Not measured by the compiler; the final text is passed to the configured ComfyUI CLIP text-encode nodes.",
+        "chunking": "Not measured; the text is pasted into an external image tool.",
         "priorityOrder": [
           "Ethnicity and race",
           "Age",
@@ -6300,7 +6300,7 @@
         "negativeWords": 42,
         "positiveCharacters": 598,
         "negativeCharacters": 341,
-        "chunking": "Not measured by the compiler; the final text is passed to the configured ComfyUI CLIP text-encode nodes.",
+        "chunking": "Not measured; the text is pasted into an external image tool.",
         "priorityOrder": [
           "Ethnicity and race",
           "Age",
@@ -6337,7 +6337,7 @@
         "negativeWords": 24,
         "positiveCharacters": 410,
         "negativeCharacters": 194,
-        "chunking": "Not measured by the compiler; the final text is passed to the configured ComfyUI CLIP text-encode nodes.",
+        "chunking": "Not measured; the text is pasted into an external image tool.",
         "priorityOrder": [
           "Ethnicity and race",
           "Age",
@@ -6374,7 +6374,7 @@
         "negativeWords": 42,
         "positiveCharacters": 500,
         "negativeCharacters": 341,
-        "chunking": "Not measured by the compiler; the final text is passed to the configured ComfyUI CLIP text-encode nodes.",
+        "chunking": "Not measured; the text is pasted into an external image tool.",
         "priorityOrder": [
           "Ethnicity and race",
           "Age",
@@ -6411,7 +6411,7 @@
         "negativeWords": 24,
         "positiveCharacters": 311,
         "negativeCharacters": 202,
-        "chunking": "Not measured by the compiler; the final text is passed to the configured ComfyUI CLIP text-encode nodes.",
+        "chunking": "Not measured; the text is pasted into an external image tool.",
         "priorityOrder": [
           "Ethnicity and race",
           "Age",
@@ -6448,7 +6448,7 @@
         "negativeWords": 42,
         "positiveCharacters": 389,
         "negativeCharacters": 341,
-        "chunking": "Not measured by the compiler; the final text is passed to the configured ComfyUI CLIP text-encode nodes.",
+        "chunking": "Not measured; the text is pasted into an external image tool.",
         "priorityOrder": [
           "Ethnicity and race",
           "Age",
@@ -6485,7 +6485,7 @@
         "negativeWords": 24,
         "positiveCharacters": 303,
         "negativeCharacters": 202,
-        "chunking": "Not measured by the compiler; the final text is passed to the configured ComfyUI CLIP text-encode nodes.",
+        "chunking": "Not measured; the text is pasted into an external image tool.",
         "priorityOrder": [
           "Ethnicity and race",
           "Age",
@@ -6522,7 +6522,7 @@
         "negativeWords": 42,
         "positiveCharacters": 399,
         "negativeCharacters": 341,
-        "chunking": "Not measured by the compiler; the final text is passed to the configured ComfyUI CLIP text-encode nodes.",
+        "chunking": "Not measured; the text is pasted into an external image tool.",
         "priorityOrder": [
           "Ethnicity and race",
           "Age",
@@ -6559,7 +6559,7 @@
         "negativeWords": 23,
         "positiveCharacters": 308,
         "negativeCharacters": 196,
-        "chunking": "Not measured by the compiler; the final text is passed to the configured ComfyUI CLIP text-encode nodes.",
+        "chunking": "Not measured; the text is pasted into an external image tool.",
         "priorityOrder": [
           "Ethnicity and race",
           "Age",
@@ -6596,7 +6596,7 @@
         "negativeWords": 41,
         "positiveCharacters": 395,
         "negativeCharacters": 335,
-        "chunking": "Not measured by the compiler; the final text is passed to the configured ComfyUI CLIP text-encode nodes.",
+        "chunking": "Not measured; the text is pasted into an external image tool.",
         "priorityOrder": [
           "Ethnicity and race",
           "Age",
@@ -6633,7 +6633,7 @@
         "negativeWords": 13,
         "positiveCharacters": 334,
         "negativeCharacters": 108,
-        "chunking": "Not measured by the compiler; the final text is passed to the configured ComfyUI CLIP text-encode nodes.",
+        "chunking": "Not measured; the text is pasted into an external image tool.",
         "priorityOrder": [
           "Architecture",
           "Location description",
@@ -6670,7 +6670,7 @@
         "negativeWords": 29,
         "positiveCharacters": 379,
         "negativeCharacters": 227,
-        "chunking": "Not measured by the compiler; the final text is passed to the configured ComfyUI CLIP text-encode nodes.",
+        "chunking": "Not measured; the text is pasted into an external image tool.",
         "priorityOrder": [
           "Architecture",
           "Location description",
@@ -6707,7 +6707,7 @@
         "negativeWords": 13,
         "positiveCharacters": 196,
         "negativeCharacters": 108,
-        "chunking": "Not measured by the compiler; the final text is passed to the configured ComfyUI CLIP text-encode nodes.",
+        "chunking": "Not measured; the text is pasted into an external image tool.",
         "priorityOrder": [
           "Architecture",
           "Location description",
@@ -6744,7 +6744,7 @@
         "negativeWords": 29,
         "positiveCharacters": 259,
         "negativeCharacters": 227,
-        "chunking": "Not measured by the compiler; the final text is passed to the configured ComfyUI CLIP text-encode nodes.",
+        "chunking": "Not measured; the text is pasted into an external image tool.",
         "priorityOrder": [
           "Architecture",
           "Location description",
@@ -6781,7 +6781,7 @@
         "negativeWords": 24,
         "positiveCharacters": 475,
         "negativeCharacters": 199,
-        "chunking": "Not measured by the compiler; the final text is passed to the configured ComfyUI CLIP text-encode nodes.",
+        "chunking": "Not measured; the text is pasted into an external image tool.",
         "priorityOrder": [
           "Description",
           "Identity",
@@ -6819,7 +6819,7 @@
         "negativeWords": 40,
         "positiveCharacters": 530,
         "negativeCharacters": 318,
-        "chunking": "Not measured by the compiler; the final text is passed to the configured ComfyUI CLIP text-encode nodes.",
+        "chunking": "Not measured; the text is pasted into an external image tool.",
         "priorityOrder": [
           "Description",
           "Identity",
@@ -6857,7 +6857,7 @@
         "negativeWords": 23,
         "positiveCharacters": 376,
         "negativeCharacters": 193,
-        "chunking": "Not measured by the compiler; the final text is passed to the configured ComfyUI CLIP text-encode nodes.",
+        "chunking": "Not measured; the text is pasted into an external image tool.",
         "priorityOrder": [
           "Description",
           "Identity",
@@ -6895,7 +6895,7 @@
         "negativeWords": 39,
         "positiveCharacters": 431,
         "negativeCharacters": 312,
-        "chunking": "Not measured by the compiler; the final text is passed to the configured ComfyUI CLIP text-encode nodes.",
+        "chunking": "Not measured; the text is pasted into an external image tool.",
         "priorityOrder": [
           "Description",
           "Identity",
@@ -6933,7 +6933,7 @@
         "negativeWords": 25,
         "positiveCharacters": 524,
         "negativeCharacters": 205,
-        "chunking": "Not measured by the compiler; the final text is passed to the configured ComfyUI CLIP text-encode nodes.",
+        "chunking": "Not measured; the text is pasted into an external image tool.",
         "priorityOrder": [
           "Ethnicity and race",
           "Age",
@@ -6970,7 +6970,7 @@
         "negativeWords": 43,
         "positiveCharacters": 612,
         "negativeCharacters": 344,
-        "chunking": "Not measured by the compiler; the final text is passed to the configured ComfyUI CLIP text-encode nodes.",
+        "chunking": "Not measured; the text is pasted into an external image tool.",
         "priorityOrder": [
           "Ethnicity and race",
           "Age",
@@ -7010,7 +7010,7 @@
         "negativeWords": 25,
         "positiveCharacters": 424,
         "negativeCharacters": 197,
-        "chunking": "Not measured by the compiler; the final text is passed to the configured ComfyUI CLIP text-encode nodes.",
+        "chunking": "Not measured; the text is pasted into an external image tool.",
         "priorityOrder": [
           "Ethnicity and race",
           "Age",
@@ -7047,7 +7047,7 @@
         "negativeWords": 43,
         "positiveCharacters": 514,
         "negativeCharacters": 344,
-        "chunking": "Not measured by the compiler; the final text is passed to the configured ComfyUI CLIP text-encode nodes.",
+        "chunking": "Not measured; the text is pasted into an external image tool.",
         "priorityOrder": [
           "Ethnicity and race",
           "Age",
@@ -7087,7 +7087,7 @@
         "negativeWords": 25,
         "positiveCharacters": 325,
         "negativeCharacters": 205,
-        "chunking": "Not measured by the compiler; the final text is passed to the configured ComfyUI CLIP text-encode nodes.",
+        "chunking": "Not measured; the text is pasted into an external image tool.",
         "priorityOrder": [
           "Ethnicity and race",
           "Age",
@@ -7124,7 +7124,7 @@
         "negativeWords": 43,
         "positiveCharacters": 403,
         "negativeCharacters": 344,
-        "chunking": "Not measured by the compiler; the final text is passed to the configured ComfyUI CLIP text-encode nodes.",
+        "chunking": "Not measured; the text is pasted into an external image tool.",
         "priorityOrder": [
           "Ethnicity and race",
           "Age",
@@ -7164,7 +7164,7 @@
         "negativeWords": 25,
         "positiveCharacters": 317,
         "negativeCharacters": 205,
-        "chunking": "Not measured by the compiler; the final text is passed to the configured ComfyUI CLIP text-encode nodes.",
+        "chunking": "Not measured; the text is pasted into an external image tool.",
         "priorityOrder": [
           "Ethnicity and race",
           "Age",
@@ -7201,7 +7201,7 @@
         "negativeWords": 43,
         "positiveCharacters": 413,
         "negativeCharacters": 344,
-        "chunking": "Not measured by the compiler; the final text is passed to the configured ComfyUI CLIP text-encode nodes.",
+        "chunking": "Not measured; the text is pasted into an external image tool.",
         "priorityOrder": [
           "Ethnicity and race",
           "Age",
@@ -7241,7 +7241,7 @@
         "negativeWords": 24,
         "positiveCharacters": 322,
         "negativeCharacters": 199,
-        "chunking": "Not measured by the compiler; the final text is passed to the configured ComfyUI CLIP text-encode nodes.",
+        "chunking": "Not measured; the text is pasted into an external image tool.",
         "priorityOrder": [
           "Ethnicity and race",
           "Age",
@@ -7278,7 +7278,7 @@
         "negativeWords": 42,
         "positiveCharacters": 409,
         "negativeCharacters": 338,
-        "chunking": "Not measured by the compiler; the final text is passed to the configured ComfyUI CLIP text-encode nodes.",
+        "chunking": "Not measured; the text is pasted into an external image tool.",
         "priorityOrder": [
           "Ethnicity and race",
           "Age",
@@ -7318,7 +7318,7 @@
         "negativeWords": 14,
         "positiveCharacters": 366,
         "negativeCharacters": 111,
-        "chunking": "Not measured by the compiler; the final text is passed to the configured ComfyUI CLIP text-encode nodes.",
+        "chunking": "Not measured; the text is pasted into an external image tool.",
         "priorityOrder": [
           "Architecture",
           "Location description",
@@ -7355,7 +7355,7 @@
         "negativeWords": 30,
         "positiveCharacters": 411,
         "negativeCharacters": 230,
-        "chunking": "Not measured by the compiler; the final text is passed to the configured ComfyUI CLIP text-encode nodes.",
+        "chunking": "Not measured; the text is pasted into an external image tool.",
         "priorityOrder": [
           "Architecture",
           "Location description",
@@ -7395,7 +7395,7 @@
         "negativeWords": 14,
         "positiveCharacters": 228,
         "negativeCharacters": 111,
-        "chunking": "Not measured by the compiler; the final text is passed to the configured ComfyUI CLIP text-encode nodes.",
+        "chunking": "Not measured; the text is pasted into an external image tool.",
         "priorityOrder": [
           "Architecture",
           "Location description",
@@ -7432,7 +7432,7 @@
         "negativeWords": 30,
         "positiveCharacters": 291,
         "negativeCharacters": 230,
-        "chunking": "Not measured by the compiler; the final text is passed to the configured ComfyUI CLIP text-encode nodes.",
+        "chunking": "Not measured; the text is pasted into an external image tool.",
         "priorityOrder": [
           "Architecture",
           "Location description",
@@ -7472,7 +7472,7 @@
         "negativeWords": 25,
         "positiveCharacters": 507,
         "negativeCharacters": 202,
-        "chunking": "Not measured by the compiler; the final text is passed to the configured ComfyUI CLIP text-encode nodes.",
+        "chunking": "Not measured; the text is pasted into an external image tool.",
         "priorityOrder": [
           "Description",
           "Identity",
@@ -7510,7 +7510,7 @@
         "negativeWords": 41,
         "positiveCharacters": 562,
         "negativeCharacters": 321,
-        "chunking": "Not measured by the compiler; the final text is passed to the configured ComfyUI CLIP text-encode nodes.",
+        "chunking": "Not measured; the text is pasted into an external image tool.",
         "priorityOrder": [
           "Description",
           "Identity",
@@ -7551,7 +7551,7 @@
         "negativeWords": 24,
         "positiveCharacters": 408,
         "negativeCharacters": 196,
-        "chunking": "Not measured by the compiler; the final text is passed to the configured ComfyUI CLIP text-encode nodes.",
+        "chunking": "Not measured; the text is pasted into an external image tool.",
         "priorityOrder": [
           "Description",
           "Identity",
@@ -7589,7 +7589,7 @@
         "negativeWords": 40,
         "positiveCharacters": 463,
         "negativeCharacters": 315,
-        "chunking": "Not measured by the compiler; the final text is passed to the configured ComfyUI CLIP text-encode nodes.",
+        "chunking": "Not measured; the text is pasted into an external image tool.",
         "priorityOrder": [
           "Description",
           "Identity",
@@ -7630,7 +7630,7 @@
         "negativeWords": 24,
         "positiveCharacters": 507,
         "negativeCharacters": 202,
-        "chunking": "Not measured by the compiler; the final text is passed to the configured ComfyUI CLIP text-encode nodes.",
+        "chunking": "Not measured; the text is pasted into an external image tool.",
         "priorityOrder": [
           "Ethnicity and race",
           "Age",
@@ -7667,7 +7667,7 @@
         "negativeWords": 42,
         "positiveCharacters": 595,
         "negativeCharacters": 341,
-        "chunking": "Not measured by the compiler; the final text is passed to the configured ComfyUI CLIP text-encode nodes.",
+        "chunking": "Not measured; the text is pasted into an external image tool.",
         "priorityOrder": [
           "Ethnicity and race",
           "Age",
@@ -7707,7 +7707,7 @@
         "negativeWords": 24,
         "positiveCharacters": 407,
         "negativeCharacters": 194,
-        "chunking": "Not measured by the compiler; the final text is passed to the configured ComfyUI CLIP text-encode nodes.",
+        "chunking": "Not measured; the text is pasted into an external image tool.",
         "priorityOrder": [
           "Ethnicity and race",
           "Age",
@@ -7744,7 +7744,7 @@
         "negativeWords": 42,
         "positiveCharacters": 497,
         "negativeCharacters": 341,
-        "chunking": "Not measured by the compiler; the final text is passed to the configured ComfyUI CLIP text-encode nodes.",
+        "chunking": "Not measured; the text is pasted into an external image tool.",
         "priorityOrder": [
           "Ethnicity and race",
           "Age",
@@ -7784,7 +7784,7 @@
         "negativeWords": 24,
         "positiveCharacters": 308,
         "negativeCharacters": 202,
-        "chunking": "Not measured by the compiler; the final text is passed to the configured ComfyUI CLIP text-encode nodes.",
+        "chunking": "Not measured; the text is pasted into an external image tool.",
         "priorityOrder": [
           "Ethnicity and race",
           "Age",
@@ -7821,7 +7821,7 @@
         "negativeWords": 42,
         "positiveCharacters": 386,
         "negativeCharacters": 341,
-        "chunking": "Not measured by the compiler; the final text is passed to the configured ComfyUI CLIP text-encode nodes.",
+        "chunking": "Not measured; the text is pasted into an external image tool.",
         "priorityOrder": [
           "Ethnicity and race",
           "Age",
@@ -7861,7 +7861,7 @@
         "negativeWords": 24,
         "positiveCharacters": 300,
         "negativeCharacters": 202,
-        "chunking": "Not measured by the compiler; the final text is passed to the configured ComfyUI CLIP text-encode nodes.",
+        "chunking": "Not measured; the text is pasted into an external image tool.",
         "priorityOrder": [
           "Ethnicity and race",
           "Age",
@@ -7898,7 +7898,7 @@
         "negativeWords": 42,
         "positiveCharacters": 396,
         "negativeCharacters": 341,
-        "chunking": "Not measured by the compiler; the final text is passed to the configured ComfyUI CLIP text-encode nodes.",
+        "chunking": "Not measured; the text is pasted into an external image tool.",
         "priorityOrder": [
           "Ethnicity and race",
           "Age",
@@ -7938,7 +7938,7 @@
         "negativeWords": 23,
         "positiveCharacters": 305,
         "negativeCharacters": 196,
-        "chunking": "Not measured by the compiler; the final text is passed to the configured ComfyUI CLIP text-encode nodes.",
+        "chunking": "Not measured; the text is pasted into an external image tool.",
         "priorityOrder": [
           "Ethnicity and race",
           "Age",
@@ -7975,7 +7975,7 @@
         "negativeWords": 41,
         "positiveCharacters": 392,
         "negativeCharacters": 335,
-        "chunking": "Not measured by the compiler; the final text is passed to the configured ComfyUI CLIP text-encode nodes.",
+        "chunking": "Not measured; the text is pasted into an external image tool.",
         "priorityOrder": [
           "Ethnicity and race",
           "Age",
@@ -8015,7 +8015,7 @@
         "negativeWords": 13,
         "positiveCharacters": 349,
         "negativeCharacters": 108,
-        "chunking": "Not measured by the compiler; the final text is passed to the configured ComfyUI CLIP text-encode nodes.",
+        "chunking": "Not measured; the text is pasted into an external image tool.",
         "priorityOrder": [
           "Architecture",
           "Location description",
@@ -8052,7 +8052,7 @@
         "negativeWords": 29,
         "positiveCharacters": 394,
         "negativeCharacters": 227,
-        "chunking": "Not measured by the compiler; the final text is passed to the configured ComfyUI CLIP text-encode nodes.",
+        "chunking": "Not measured; the text is pasted into an external image tool.",
         "priorityOrder": [
           "Architecture",
           "Location description",
@@ -8092,7 +8092,7 @@
         "negativeWords": 13,
         "positiveCharacters": 211,
         "negativeCharacters": 108,
-        "chunking": "Not measured by the compiler; the final text is passed to the configured ComfyUI CLIP text-encode nodes.",
+        "chunking": "Not measured; the text is pasted into an external image tool.",
         "priorityOrder": [
           "Architecture",
           "Location description",
@@ -8129,7 +8129,7 @@
         "negativeWords": 29,
         "positiveCharacters": 274,
         "negativeCharacters": 227,
-        "chunking": "Not measured by the compiler; the final text is passed to the configured ComfyUI CLIP text-encode nodes.",
+        "chunking": "Not measured; the text is pasted into an external image tool.",
         "priorityOrder": [
           "Architecture",
           "Location description",
@@ -8169,7 +8169,7 @@
         "negativeWords": 24,
         "positiveCharacters": 490,
         "negativeCharacters": 199,
-        "chunking": "Not measured by the compiler; the final text is passed to the configured ComfyUI CLIP text-encode nodes.",
+        "chunking": "Not measured; the text is pasted into an external image tool.",
         "priorityOrder": [
           "Description",
           "Identity",
@@ -8207,7 +8207,7 @@
         "negativeWords": 40,
         "positiveCharacters": 545,
         "negativeCharacters": 318,
-        "chunking": "Not measured by the compiler; the final text is passed to the configured ComfyUI CLIP text-encode nodes.",
+        "chunking": "Not measured; the text is pasted into an external image tool.",
         "priorityOrder": [
           "Description",
           "Identity",
@@ -8248,7 +8248,7 @@
         "negativeWords": 23,
         "positiveCharacters": 391,
         "negativeCharacters": 193,
-        "chunking": "Not measured by the compiler; the final text is passed to the configured ComfyUI CLIP text-encode nodes.",
+        "chunking": "Not measured; the text is pasted into an external image tool.",
         "priorityOrder": [
           "Description",
           "Identity",
@@ -8286,7 +8286,7 @@
         "negativeWords": 39,
         "positiveCharacters": 446,
         "negativeCharacters": 312,
-        "chunking": "Not measured by the compiler; the final text is passed to the configured ComfyUI CLIP text-encode nodes.",
+        "chunking": "Not measured; the text is pasted into an external image tool.",
         "priorityOrder": [
           "Description",
           "Identity",
@@ -8327,7 +8327,7 @@
         "negativeWords": 25,
         "positiveCharacters": 503,
         "negativeCharacters": 211,
-        "chunking": "Not measured by the compiler; the final text is passed to the configured ComfyUI CLIP text-encode nodes.",
+        "chunking": "Not measured; the text is pasted into an external image tool.",
         "priorityOrder": [
           "Ethnicity and race",
           "Age",
@@ -8364,7 +8364,7 @@
         "negativeWords": 44,
         "positiveCharacters": 591,
         "negativeCharacters": 358,
-        "chunking": "Not measured by the compiler; the final text is passed to the configured ComfyUI CLIP text-encode nodes.",
+        "chunking": "Not measured; the text is pasted into an external image tool.",
         "priorityOrder": [
           "Ethnicity and race",
           "Age",
@@ -8404,7 +8404,7 @@
         "negativeWords": 25,
         "positiveCharacters": 403,
         "negativeCharacters": 203,
-        "chunking": "Not measured by the compiler; the final text is passed to the configured ComfyUI CLIP text-encode nodes.",
+        "chunking": "Not measured; the text is pasted into an external image tool.",
         "priorityOrder": [
           "Ethnicity and race",
           "Age",
@@ -8441,7 +8441,7 @@
         "negativeWords": 44,
         "positiveCharacters": 493,
         "negativeCharacters": 358,
-        "chunking": "Not measured by the compiler; the final text is passed to the configured ComfyUI CLIP text-encode nodes.",
+        "chunking": "Not measured; the text is pasted into an external image tool.",
         "priorityOrder": [
           "Ethnicity and race",
           "Age",
@@ -8481,7 +8481,7 @@
         "negativeWords": 25,
         "positiveCharacters": 304,
         "negativeCharacters": 211,
-        "chunking": "Not measured by the compiler; the final text is passed to the configured ComfyUI CLIP text-encode nodes.",
+        "chunking": "Not measured; the text is pasted into an external image tool.",
         "priorityOrder": [
           "Ethnicity and race",
           "Age",
@@ -8518,7 +8518,7 @@
         "negativeWords": 44,
         "positiveCharacters": 382,
         "negativeCharacters": 358,
-        "chunking": "Not measured by the compiler; the final text is passed to the configured ComfyUI CLIP text-encode nodes.",
+        "chunking": "Not measured; the text is pasted into an external image tool.",
         "priorityOrder": [
           "Ethnicity and race",
           "Age",
@@ -8558,7 +8558,7 @@
         "negativeWords": 25,
         "positiveCharacters": 296,
         "negativeCharacters": 211,
-        "chunking": "Not measured by the compiler; the final text is passed to the configured ComfyUI CLIP text-encode nodes.",
+        "chunking": "Not measured; the text is pasted into an external image tool.",
         "priorityOrder": [
           "Ethnicity and race",
           "Age",
@@ -8595,7 +8595,7 @@
         "negativeWords": 44,
         "positiveCharacters": 392,
         "negativeCharacters": 358,
-        "chunking": "Not measured by the compiler; the final text is passed to the configured ComfyUI CLIP text-encode nodes.",
+        "chunking": "Not measured; the text is pasted into an external image tool.",
         "priorityOrder": [
           "Ethnicity and race",
           "Age",
@@ -8635,7 +8635,7 @@
         "negativeWords": 24,
         "positiveCharacters": 301,
         "negativeCharacters": 205,
-        "chunking": "Not measured by the compiler; the final text is passed to the configured ComfyUI CLIP text-encode nodes.",
+        "chunking": "Not measured; the text is pasted into an external image tool.",
         "priorityOrder": [
           "Ethnicity and race",
           "Age",
@@ -8672,7 +8672,7 @@
         "negativeWords": 43,
         "positiveCharacters": 388,
         "negativeCharacters": 352,
-        "chunking": "Not measured by the compiler; the final text is passed to the configured ComfyUI CLIP text-encode nodes.",
+        "chunking": "Not measured; the text is pasted into an external image tool.",
         "priorityOrder": [
           "Ethnicity and race",
           "Age",
@@ -8712,7 +8712,7 @@
         "negativeWords": 14,
         "positiveCharacters": 345,
         "negativeCharacters": 117,
-        "chunking": "Not measured by the compiler; the final text is passed to the configured ComfyUI CLIP text-encode nodes.",
+        "chunking": "Not measured; the text is pasted into an external image tool.",
         "priorityOrder": [
           "Architecture",
           "Location description",
@@ -8749,7 +8749,7 @@
         "negativeWords": 31,
         "positiveCharacters": 390,
         "negativeCharacters": 244,
-        "chunking": "Not measured by the compiler; the final text is passed to the configured ComfyUI CLIP text-encode nodes.",
+        "chunking": "Not measured; the text is pasted into an external image tool.",
         "priorityOrder": [
           "Architecture",
           "Location description",
@@ -8789,7 +8789,7 @@
         "negativeWords": 14,
         "positiveCharacters": 207,
         "negativeCharacters": 117,
-        "chunking": "Not measured by the compiler; the final text is passed to the configured ComfyUI CLIP text-encode nodes.",
+        "chunking": "Not measured; the text is pasted into an external image tool.",
         "priorityOrder": [
           "Architecture",
           "Location description",
@@ -8826,7 +8826,7 @@
         "negativeWords": 31,
         "positiveCharacters": 270,
         "negativeCharacters": 244,
-        "chunking": "Not measured by the compiler; the final text is passed to the configured ComfyUI CLIP text-encode nodes.",
+        "chunking": "Not measured; the text is pasted into an external image tool.",
         "priorityOrder": [
           "Architecture",
           "Location description",
@@ -8866,7 +8866,7 @@
         "negativeWords": 25,
         "positiveCharacters": 486,
         "negativeCharacters": 208,
-        "chunking": "Not measured by the compiler; the final text is passed to the configured ComfyUI CLIP text-encode nodes.",
+        "chunking": "Not measured; the text is pasted into an external image tool.",
         "priorityOrder": [
           "Description",
           "Identity",
@@ -8904,7 +8904,7 @@
         "negativeWords": 42,
         "positiveCharacters": 541,
         "negativeCharacters": 335,
-        "chunking": "Not measured by the compiler; the final text is passed to the configured ComfyUI CLIP text-encode nodes.",
+        "chunking": "Not measured; the text is pasted into an external image tool.",
         "priorityOrder": [
           "Description",
           "Identity",
@@ -8945,7 +8945,7 @@
         "negativeWords": 24,
         "positiveCharacters": 387,
         "negativeCharacters": 202,
-        "chunking": "Not measured by the compiler; the final text is passed to the configured ComfyUI CLIP text-encode nodes.",
+        "chunking": "Not measured; the text is pasted into an external image tool.",
         "priorityOrder": [
           "Description",
           "Identity",
@@ -8983,7 +8983,7 @@
         "negativeWords": 41,
         "positiveCharacters": 442,
         "negativeCharacters": 329,
-        "chunking": "Not measured by the compiler; the final text is passed to the configured ComfyUI CLIP text-encode nodes.",
+        "chunking": "Not measured; the text is pasted into an external image tool.",
         "priorityOrder": [
           "Description",
           "Identity",
@@ -9024,7 +9024,7 @@
         "negativeWords": 24,
         "positiveCharacters": 509,
         "negativeCharacters": 202,
-        "chunking": "Not measured by the compiler; the final text is passed to the configured ComfyUI CLIP text-encode nodes.",
+        "chunking": "Not measured; the text is pasted into an external image tool.",
         "priorityOrder": [
           "Ethnicity and race",
           "Age",
@@ -9061,7 +9061,7 @@
         "negativeWords": 42,
         "positiveCharacters": 597,
         "negativeCharacters": 341,
-        "chunking": "Not measured by the compiler; the final text is passed to the configured ComfyUI CLIP text-encode nodes.",
+        "chunking": "Not measured; the text is pasted into an external image tool.",
         "priorityOrder": [
           "Ethnicity and race",
           "Age",
@@ -9101,7 +9101,7 @@
         "negativeWords": 24,
         "positiveCharacters": 409,
         "negativeCharacters": 194,
-        "chunking": "Not measured by the compiler; the final text is passed to the configured ComfyUI CLIP text-encode nodes.",
+        "chunking": "Not measured; the text is pasted into an external image tool.",
         "priorityOrder": [
           "Ethnicity and race",
           "Age",
@@ -9138,7 +9138,7 @@
         "negativeWords": 42,
         "positiveCharacters": 499,
         "negativeCharacters": 341,
-        "chunking": "Not measured by the compiler; the final text is passed to the configured ComfyUI CLIP text-encode nodes.",
+        "chunking": "Not measured; the text is pasted into an external image tool.",
         "priorityOrder": [
           "Ethnicity and race",
           "Age",
@@ -9178,7 +9178,7 @@
         "negativeWords": 24,
         "positiveCharacters": 310,
         "negativeCharacters": 202,
-        "chunking": "Not measured by the compiler; the final text is passed to the configured ComfyUI CLIP text-encode nodes.",
+        "chunking": "Not measured; the text is pasted into an external image tool.",
         "priorityOrder": [
           "Ethnicity and race",
           "Age",
@@ -9215,7 +9215,7 @@
         "negativeWords": 42,
         "positiveCharacters": 388,
         "negativeCharacters": 341,
-        "chunking": "Not measured by the compiler; the final text is passed to the configured ComfyUI CLIP text-encode nodes.",
+        "chunking": "Not measured; the text is pasted into an external image tool.",
         "priorityOrder": [
           "Ethnicity and race",
           "Age",
@@ -9255,7 +9255,7 @@
         "negativeWords": 24,
         "positiveCharacters": 302,
         "negativeCharacters": 202,
-        "chunking": "Not measured by the compiler; the final text is passed to the configured ComfyUI CLIP text-encode nodes.",
+        "chunking": "Not measured; the text is pasted into an external image tool.",
         "priorityOrder": [
           "Ethnicity and race",
           "Age",
@@ -9292,7 +9292,7 @@
         "negativeWords": 42,
         "positiveCharacters": 398,
         "negativeCharacters": 341,
-        "chunking": "Not measured by the compiler; the final text is passed to the configured ComfyUI CLIP text-encode nodes.",
+        "chunking": "Not measured; the text is pasted into an external image tool.",
         "priorityOrder": [
           "Ethnicity and race",
           "Age",
@@ -9332,7 +9332,7 @@
         "negativeWords": 23,
         "positiveCharacters": 307,
         "negativeCharacters": 196,
-        "chunking": "Not measured by the compiler; the final text is passed to the configured ComfyUI CLIP text-encode nodes.",
+        "chunking": "Not measured; the text is pasted into an external image tool.",
         "priorityOrder": [
           "Ethnicity and race",
           "Age",
@@ -9369,7 +9369,7 @@
         "negativeWords": 41,
         "positiveCharacters": 394,
         "negativeCharacters": 335,
-        "chunking": "Not measured by the compiler; the final text is passed to the configured ComfyUI CLIP text-encode nodes.",
+        "chunking": "Not measured; the text is pasted into an external image tool.",
         "priorityOrder": [
           "Ethnicity and race",
           "Age",
@@ -9409,7 +9409,7 @@
         "negativeWords": 13,
         "positiveCharacters": 351,
         "negativeCharacters": 108,
-        "chunking": "Not measured by the compiler; the final text is passed to the configured ComfyUI CLIP text-encode nodes.",
+        "chunking": "Not measured; the text is pasted into an external image tool.",
         "priorityOrder": [
           "Architecture",
           "Location description",
@@ -9446,7 +9446,7 @@
         "negativeWords": 29,
         "positiveCharacters": 396,
         "negativeCharacters": 227,
-        "chunking": "Not measured by the compiler; the final text is passed to the configured ComfyUI CLIP text-encode nodes.",
+        "chunking": "Not measured; the text is pasted into an external image tool.",
         "priorityOrder": [
           "Architecture",
           "Location description",
@@ -9486,7 +9486,7 @@
         "negativeWords": 13,
         "positiveCharacters": 213,
         "negativeCharacters": 108,
-        "chunking": "Not measured by the compiler; the final text is passed to the configured ComfyUI CLIP text-encode nodes.",
+        "chunking": "Not measured; the text is pasted into an external image tool.",
         "priorityOrder": [
           "Architecture",
           "Location description",
@@ -9523,7 +9523,7 @@
         "negativeWords": 29,
         "positiveCharacters": 276,
         "negativeCharacters": 227,
-        "chunking": "Not measured by the compiler; the final text is passed to the configured ComfyUI CLIP text-encode nodes.",
+        "chunking": "Not measured; the text is pasted into an external image tool.",
         "priorityOrder": [
           "Architecture",
           "Location description",
@@ -9563,7 +9563,7 @@
         "negativeWords": 24,
         "positiveCharacters": 492,
         "negativeCharacters": 199,
-        "chunking": "Not measured by the compiler; the final text is passed to the configured ComfyUI CLIP text-encode nodes.",
+        "chunking": "Not measured; the text is pasted into an external image tool.",
         "priorityOrder": [
           "Description",
           "Identity",
@@ -9601,7 +9601,7 @@
         "negativeWords": 40,
         "positiveCharacters": 547,
         "negativeCharacters": 318,
-        "chunking": "Not measured by the compiler; the final text is passed to the configured ComfyUI CLIP text-encode nodes.",
+        "chunking": "Not measured; the text is pasted into an external image tool.",
         "priorityOrder": [
           "Description",
           "Identity",
@@ -9642,7 +9642,7 @@
         "negativeWords": 23,
         "positiveCharacters": 393,
         "negativeCharacters": 193,
-        "chunking": "Not measured by the compiler; the final text is passed to the configured ComfyUI CLIP text-encode nodes.",
+        "chunking": "Not measured; the text is pasted into an external image tool.",
         "priorityOrder": [
           "Description",
           "Identity",
@@ -9680,7 +9680,7 @@
         "negativeWords": 39,
         "positiveCharacters": 448,
         "negativeCharacters": 312,
-        "chunking": "Not measured by the compiler; the final text is passed to the configured ComfyUI CLIP text-encode nodes.",
+        "chunking": "Not measured; the text is pasted into an external image tool.",
         "priorityOrder": [
           "Description",
           "Identity",
@@ -9721,7 +9721,7 @@
         "negativeWords": 25,
         "positiveCharacters": 529,
         "negativeCharacters": 212,
-        "chunking": "Not measured by the compiler; the final text is passed to the configured ComfyUI CLIP text-encode nodes.",
+        "chunking": "Not measured; the text is pasted into an external image tool.",
         "priorityOrder": [
           "Ethnicity and race",
           "Age",
@@ -9758,7 +9758,7 @@
         "negativeWords": 43,
         "positiveCharacters": 617,
         "negativeCharacters": 351,
-        "chunking": "Not measured by the compiler; the final text is passed to the configured ComfyUI CLIP text-encode nodes.",
+        "chunking": "Not measured; the text is pasted into an external image tool.",
         "priorityOrder": [
           "Ethnicity and race",
           "Age",
@@ -9798,7 +9798,7 @@
         "negativeWords": 25,
         "positiveCharacters": 429,
         "negativeCharacters": 204,
-        "chunking": "Not measured by the compiler; the final text is passed to the configured ComfyUI CLIP text-encode nodes.",
+        "chunking": "Not measured; the text is pasted into an external image tool.",
         "priorityOrder": [
           "Ethnicity and race",
           "Age",
@@ -9835,7 +9835,7 @@
         "negativeWords": 43,
         "positiveCharacters": 519,
         "negativeCharacters": 351,
-        "chunking": "Not measured by the compiler; the final text is passed to the configured ComfyUI CLIP text-encode nodes.",
+        "chunking": "Not measured; the text is pasted into an external image tool.",
         "priorityOrder": [
           "Ethnicity and race",
           "Age",
@@ -9875,7 +9875,7 @@
         "negativeWords": 25,
         "positiveCharacters": 330,
         "negativeCharacters": 212,
-        "chunking": "Not measured by the compiler; the final text is passed to the configured ComfyUI CLIP text-encode nodes.",
+        "chunking": "Not measured; the text is pasted into an external image tool.",
         "priorityOrder": [
           "Ethnicity and race",
           "Age",
@@ -9912,7 +9912,7 @@
         "negativeWords": 43,
         "positiveCharacters": 408,
         "negativeCharacters": 351,
-        "chunking": "Not measured by the compiler; the final text is passed to the configured ComfyUI CLIP text-encode nodes.",
+        "chunking": "Not measured; the text is pasted into an external image tool.",
         "priorityOrder": [
           "Ethnicity and race",
           "Age",
@@ -9952,7 +9952,7 @@
         "negativeWords": 25,
         "positiveCharacters": 322,
         "negativeCharacters": 212,
-        "chunking": "Not measured by the compiler; the final text is passed to the configured ComfyUI CLIP text-encode nodes.",
+        "chunking": "Not measured; the text is pasted into an external image tool.",
         "priorityOrder": [
           "Ethnicity and race",
           "Age",
@@ -9989,7 +9989,7 @@
         "negativeWords": 43,
         "positiveCharacters": 418,
         "negativeCharacters": 351,
-        "chunking": "Not measured by the compiler; the final text is passed to the configured ComfyUI CLIP text-encode nodes.",
+        "chunking": "Not measured; the text is pasted into an external image tool.",
         "priorityOrder": [
           "Ethnicity and race",
           "Age",
@@ -10029,7 +10029,7 @@
         "negativeWords": 24,
         "positiveCharacters": 327,
         "negativeCharacters": 206,
-        "chunking": "Not measured by the compiler; the final text is passed to the configured ComfyUI CLIP text-encode nodes.",
+        "chunking": "Not measured; the text is pasted into an external image tool.",
         "priorityOrder": [
           "Ethnicity and race",
           "Age",
@@ -10066,7 +10066,7 @@
         "negativeWords": 42,
         "positiveCharacters": 414,
         "negativeCharacters": 345,
-        "chunking": "Not measured by the compiler; the final text is passed to the configured ComfyUI CLIP text-encode nodes.",
+        "chunking": "Not measured; the text is pasted into an external image tool.",
         "priorityOrder": [
           "Ethnicity and race",
           "Age",
@@ -10106,7 +10106,7 @@
         "negativeWords": 14,
         "positiveCharacters": 371,
         "negativeCharacters": 118,
-        "chunking": "Not measured by the compiler; the final text is passed to the configured ComfyUI CLIP text-encode nodes.",
+        "chunking": "Not measured; the text is pasted into an external image tool.",
         "priorityOrder": [
           "Architecture",
           "Location description",
@@ -10143,7 +10143,7 @@
         "negativeWords": 30,
         "positiveCharacters": 416,
         "negativeCharacters": 237,
-        "chunking": "Not measured by the compiler; the final text is passed to the configured ComfyUI CLIP text-encode nodes.",
+        "chunking": "Not measured; the text is pasted into an external image tool.",
         "priorityOrder": [
           "Architecture",
           "Location description",
@@ -10183,7 +10183,7 @@
         "negativeWords": 14,
         "positiveCharacters": 233,
         "negativeCharacters": 118,
-        "chunking": "Not measured by the compiler; the final text is passed to the configured ComfyUI CLIP text-encode nodes.",
+        "chunking": "Not measured; the text is pasted into an external image tool.",
         "priorityOrder": [
           "Architecture",
           "Location description",
@@ -10220,7 +10220,7 @@
         "negativeWords": 30,
         "positiveCharacters": 296,
         "negativeCharacters": 237,
-        "chunking": "Not measured by the compiler; the final text is passed to the configured ComfyUI CLIP text-encode nodes.",
+        "chunking": "Not measured; the text is pasted into an external image tool.",
         "priorityOrder": [
           "Architecture",
           "Location description",
@@ -10260,7 +10260,7 @@
         "negativeWords": 25,
         "positiveCharacters": 512,
         "negativeCharacters": 209,
-        "chunking": "Not measured by the compiler; the final text is passed to the configured ComfyUI CLIP text-encode nodes.",
+        "chunking": "Not measured; the text is pasted into an external image tool.",
         "priorityOrder": [
           "Description",
           "Identity",
@@ -10298,7 +10298,7 @@
         "negativeWords": 41,
         "positiveCharacters": 567,
         "negativeCharacters": 328,
-        "chunking": "Not measured by the compiler; the final text is passed to the configured ComfyUI CLIP text-encode nodes.",
+        "chunking": "Not measured; the text is pasted into an external image tool.",
         "priorityOrder": [
           "Description",
           "Identity",
@@ -10339,7 +10339,7 @@
         "negativeWords": 24,
         "positiveCharacters": 413,
         "negativeCharacters": 203,
-        "chunking": "Not measured by the compiler; the final text is passed to the configured ComfyUI CLIP text-encode nodes.",
+        "chunking": "Not measured; the text is pasted into an external image tool.",
         "priorityOrder": [
           "Description",
           "Identity",
@@ -10377,7 +10377,7 @@
         "negativeWords": 40,
         "positiveCharacters": 468,
         "negativeCharacters": 322,
-        "chunking": "Not measured by the compiler; the final text is passed to the configured ComfyUI CLIP text-encode nodes.",
+        "chunking": "Not measured; the text is pasted into an external image tool.",
         "priorityOrder": [
           "Description",
           "Identity",
@@ -10418,7 +10418,7 @@
         "negativeWords": 25,
         "positiveCharacters": 519,
         "negativeCharacters": 204,
-        "chunking": "Not measured by the compiler; the final text is passed to the configured ComfyUI CLIP text-encode nodes.",
+        "chunking": "Not measured; the text is pasted into an external image tool.",
         "priorityOrder": [
           "Ethnicity and race",
           "Age",
@@ -10455,7 +10455,7 @@
         "negativeWords": 43,
         "positiveCharacters": 607,
         "negativeCharacters": 343,
-        "chunking": "Not measured by the compiler; the final text is passed to the configured ComfyUI CLIP text-encode nodes.",
+        "chunking": "Not measured; the text is pasted into an external image tool.",
         "priorityOrder": [
           "Ethnicity and race",
           "Age",
@@ -10495,7 +10495,7 @@
         "negativeWords": 25,
         "positiveCharacters": 419,
         "negativeCharacters": 196,
-        "chunking": "Not measured by the compiler; the final text is passed to the configured ComfyUI CLIP text-encode nodes.",
+        "chunking": "Not measured; the text is pasted into an external image tool.",
         "priorityOrder": [
           "Ethnicity and race",
           "Age",
@@ -10532,7 +10532,7 @@
         "negativeWords": 43,
         "positiveCharacters": 509,
         "negativeCharacters": 343,
-        "chunking": "Not measured by the compiler; the final text is passed to the configured ComfyUI CLIP text-encode nodes.",
+        "chunking": "Not measured; the text is pasted into an external image tool.",
         "priorityOrder": [
           "Ethnicity and race",
           "Age",
@@ -10572,7 +10572,7 @@
         "negativeWords": 25,
         "positiveCharacters": 320,
         "negativeCharacters": 204,
-        "chunking": "Not measured by the compiler; the final text is passed to the configured ComfyUI CLIP text-encode nodes.",
+        "chunking": "Not measured; the text is pasted into an external image tool.",
         "priorityOrder": [
           "Ethnicity and race",
           "Age",
@@ -10609,7 +10609,7 @@
         "negativeWords": 43,
         "positiveCharacters": 398,
         "negativeCharacters": 343,
-        "chunking": "Not measured by the compiler; the final text is passed to the configured ComfyUI CLIP text-encode nodes.",
+        "chunking": "Not measured; the text is pasted into an external image tool.",
         "priorityOrder": [
           "Ethnicity and race",
           "Age",
@@ -10649,7 +10649,7 @@
         "negativeWords": 25,
         "positiveCharacters": 312,
         "negativeCharacters": 204,
-        "chunking": "Not measured by the compiler; the final text is passed to the configured ComfyUI CLIP text-encode nodes.",
+        "chunking": "Not measured; the text is pasted into an external image tool.",
         "priorityOrder": [
           "Ethnicity and race",
           "Age",
@@ -10686,7 +10686,7 @@
         "negativeWords": 43,
         "positiveCharacters": 408,
         "negativeCharacters": 343,
-        "chunking": "Not measured by the compiler; the final text is passed to the configured ComfyUI CLIP text-encode nodes.",
+        "chunking": "Not measured; the text is pasted into an external image tool.",
         "priorityOrder": [
           "Ethnicity and race",
           "Age",
@@ -10726,7 +10726,7 @@
         "negativeWords": 24,
         "positiveCharacters": 317,
         "negativeCharacters": 198,
-        "chunking": "Not measured by the compiler; the final text is passed to the configured ComfyUI CLIP text-encode nodes.",
+        "chunking": "Not measured; the text is pasted into an external image tool.",
         "priorityOrder": [
           "Ethnicity and race",
           "Age",
@@ -10763,7 +10763,7 @@
         "negativeWords": 42,
         "positiveCharacters": 404,
         "negativeCharacters": 337,
-        "chunking": "Not measured by the compiler; the final text is passed to the configured ComfyUI CLIP text-encode nodes.",
+        "chunking": "Not measured; the text is pasted into an external image tool.",
         "priorityOrder": [
           "Ethnicity and race",
           "Age",
@@ -10803,7 +10803,7 @@
         "negativeWords": 14,
         "positiveCharacters": 361,
         "negativeCharacters": 110,
-        "chunking": "Not measured by the compiler; the final text is passed to the configured ComfyUI CLIP text-encode nodes.",
+        "chunking": "Not measured; the text is pasted into an external image tool.",
         "priorityOrder": [
           "Architecture",
           "Location description",
@@ -10840,7 +10840,7 @@
         "negativeWords": 30,
         "positiveCharacters": 406,
         "negativeCharacters": 229,
-        "chunking": "Not measured by the compiler; the final text is passed to the configured ComfyUI CLIP text-encode nodes.",
+        "chunking": "Not measured; the text is pasted into an external image tool.",
         "priorityOrder": [
           "Architecture",
           "Location description",
@@ -10880,7 +10880,7 @@
         "negativeWords": 14,
         "positiveCharacters": 223,
         "negativeCharacters": 110,
-        "chunking": "Not measured by the compiler; the final text is passed to the configured ComfyUI CLIP text-encode nodes.",
+        "chunking": "Not measured; the text is pasted into an external image tool.",
         "priorityOrder": [
           "Architecture",
           "Location description",
@@ -10917,7 +10917,7 @@
         "negativeWords": 30,
         "positiveCharacters": 286,
         "negativeCharacters": 229,
-        "chunking": "Not measured by the compiler; the final text is passed to the configured ComfyUI CLIP text-encode nodes.",
+        "chunking": "Not measured; the text is pasted into an external image tool.",
         "priorityOrder": [
           "Architecture",
           "Location description",
@@ -10957,7 +10957,7 @@
         "negativeWords": 25,
         "positiveCharacters": 502,
         "negativeCharacters": 201,
-        "chunking": "Not measured by the compiler; the final text is passed to the configured ComfyUI CLIP text-encode nodes.",
+        "chunking": "Not measured; the text is pasted into an external image tool.",
         "priorityOrder": [
           "Description",
           "Identity",
@@ -10995,7 +10995,7 @@
         "negativeWords": 41,
         "positiveCharacters": 557,
         "negativeCharacters": 320,
-        "chunking": "Not measured by the compiler; the final text is passed to the configured ComfyUI CLIP text-encode nodes.",
+        "chunking": "Not measured; the text is pasted into an external image tool.",
         "priorityOrder": [
           "Description",
           "Identity",
@@ -11036,7 +11036,7 @@
         "negativeWords": 24,
         "positiveCharacters": 403,
         "negativeCharacters": 195,
-        "chunking": "Not measured by the compiler; the final text is passed to the configured ComfyUI CLIP text-encode nodes.",
+        "chunking": "Not measured; the text is pasted into an external image tool.",
         "priorityOrder": [
           "Description",
           "Identity",
@@ -11074,7 +11074,7 @@
         "negativeWords": 40,
         "positiveCharacters": 458,
         "negativeCharacters": 314,
-        "chunking": "Not measured by the compiler; the final text is passed to the configured ComfyUI CLIP text-encode nodes.",
+        "chunking": "Not measured; the text is pasted into an external image tool.",
         "priorityOrder": [
           "Description",
           "Identity",
@@ -11115,7 +11115,7 @@
         "negativeWords": 26,
         "positiveCharacters": 508,
         "negativeCharacters": 226,
-        "chunking": "Not measured by the compiler; the final text is passed to the configured ComfyUI CLIP text-encode nodes.",
+        "chunking": "Not measured; the text is pasted into an external image tool.",
         "priorityOrder": [
           "Ethnicity and race",
           "Age",
@@ -11152,7 +11152,7 @@
         "negativeWords": 45,
         "positiveCharacters": 585,
         "negativeCharacters": 373,
-        "chunking": "Not measured by the compiler; the final text is passed to the configured ComfyUI CLIP text-encode nodes.",
+        "chunking": "Not measured; the text is pasted into an external image tool.",
         "priorityOrder": [
           "Ethnicity and race",
           "Age",
@@ -11192,7 +11192,7 @@
         "negativeWords": 26,
         "positiveCharacters": 408,
         "negativeCharacters": 218,
-        "chunking": "Not measured by the compiler; the final text is passed to the configured ComfyUI CLIP text-encode nodes.",
+        "chunking": "Not measured; the text is pasted into an external image tool.",
         "priorityOrder": [
           "Ethnicity and race",
           "Age",
@@ -11229,7 +11229,7 @@
         "negativeWords": 45,
         "positiveCharacters": 487,
         "negativeCharacters": 373,
-        "chunking": "Not measured by the compiler; the final text is passed to the configured ComfyUI CLIP text-encode nodes.",
+        "chunking": "Not measured; the text is pasted into an external image tool.",
         "priorityOrder": [
           "Ethnicity and race",
           "Age",
@@ -11269,7 +11269,7 @@
         "negativeWords": 26,
         "positiveCharacters": 309,
         "negativeCharacters": 226,
-        "chunking": "Not measured by the compiler; the final text is passed to the configured ComfyUI CLIP text-encode nodes.",
+        "chunking": "Not measured; the text is pasted into an external image tool.",
         "priorityOrder": [
           "Ethnicity and race",
           "Age",
@@ -11306,7 +11306,7 @@
         "negativeWords": 45,
         "positiveCharacters": 376,
         "negativeCharacters": 373,
-        "chunking": "Not measured by the compiler; the final text is passed to the configured ComfyUI CLIP text-encode nodes.",
+        "chunking": "Not measured; the text is pasted into an external image tool.",
         "priorityOrder": [
           "Ethnicity and race",
           "Age",
@@ -11346,7 +11346,7 @@
         "negativeWords": 26,
         "positiveCharacters": 301,
         "negativeCharacters": 226,
-        "chunking": "Not measured by the compiler; the final text is passed to the configured ComfyUI CLIP text-encode nodes.",
+        "chunking": "Not measured; the text is pasted into an external image tool.",
         "priorityOrder": [
           "Ethnicity and race",
           "Age",
@@ -11383,7 +11383,7 @@
         "negativeWords": 45,
         "positiveCharacters": 386,
         "negativeCharacters": 373,
-        "chunking": "Not measured by the compiler; the final text is passed to the configured ComfyUI CLIP text-encode nodes.",
+        "chunking": "Not measured; the text is pasted into an external image tool.",
         "priorityOrder": [
           "Ethnicity and race",
           "Age",
@@ -11423,7 +11423,7 @@
         "negativeWords": 25,
         "positiveCharacters": 306,
         "negativeCharacters": 220,
-        "chunking": "Not measured by the compiler; the final text is passed to the configured ComfyUI CLIP text-encode nodes.",
+        "chunking": "Not measured; the text is pasted into an external image tool.",
         "priorityOrder": [
           "Ethnicity and race",
           "Age",
@@ -11460,7 +11460,7 @@
         "negativeWords": 44,
         "positiveCharacters": 382,
         "negativeCharacters": 367,
-        "chunking": "Not measured by the compiler; the final text is passed to the configured ComfyUI CLIP text-encode nodes.",
+        "chunking": "Not measured; the text is pasted into an external image tool.",
         "priorityOrder": [
           "Ethnicity and race",
           "Age",
@@ -11500,7 +11500,7 @@
         "negativeWords": 15,
         "positiveCharacters": 350,
         "negativeCharacters": 132,
-        "chunking": "Not measured by the compiler; the final text is passed to the configured ComfyUI CLIP text-encode nodes.",
+        "chunking": "Not measured; the text is pasted into an external image tool.",
         "priorityOrder": [
           "Architecture",
           "Location description",
@@ -11537,7 +11537,7 @@
         "negativeWords": 32,
         "positiveCharacters": 384,
         "negativeCharacters": 259,
-        "chunking": "Not measured by the compiler; the final text is passed to the configured ComfyUI CLIP text-encode nodes.",
+        "chunking": "Not measured; the text is pasted into an external image tool.",
         "priorityOrder": [
           "Architecture",
           "Location description",
@@ -11577,7 +11577,7 @@
         "negativeWords": 15,
         "positiveCharacters": 212,
         "negativeCharacters": 132,
-        "chunking": "Not measured by the compiler; the final text is passed to the configured ComfyUI CLIP text-encode nodes.",
+        "chunking": "Not measured; the text is pasted into an external image tool.",
         "priorityOrder": [
           "Architecture",
           "Location description",
@@ -11614,7 +11614,7 @@
         "negativeWords": 32,
         "positiveCharacters": 264,
         "negativeCharacters": 259,
-        "chunking": "Not measured by the compiler; the final text is passed to the configured ComfyUI CLIP text-encode nodes.",
+        "chunking": "Not measured; the text is pasted into an external image tool.",
         "priorityOrder": [
           "Architecture",
           "Location description",
@@ -11654,7 +11654,7 @@
         "negativeWords": 26,
         "positiveCharacters": 491,
         "negativeCharacters": 223,
-        "chunking": "Not measured by the compiler; the final text is passed to the configured ComfyUI CLIP text-encode nodes.",
+        "chunking": "Not measured; the text is pasted into an external image tool.",
         "priorityOrder": [
           "Description",
           "Identity",
@@ -11692,7 +11692,7 @@
         "negativeWords": 43,
         "positiveCharacters": 535,
         "negativeCharacters": 350,
-        "chunking": "Not measured by the compiler; the final text is passed to the configured ComfyUI CLIP text-encode nodes.",
+        "chunking": "Not measured; the text is pasted into an external image tool.",
         "priorityOrder": [
           "Description",
           "Identity",
@@ -11733,7 +11733,7 @@
         "negativeWords": 25,
         "positiveCharacters": 392,
         "negativeCharacters": 217,
-        "chunking": "Not measured by the compiler; the final text is passed to the configured ComfyUI CLIP text-encode nodes.",
+        "chunking": "Not measured; the text is pasted into an external image tool.",
         "priorityOrder": [
           "Description",
           "Identity",
@@ -11771,7 +11771,7 @@
         "negativeWords": 42,
         "positiveCharacters": 436,
         "negativeCharacters": 344,
-        "chunking": "Not measured by the compiler; the final text is passed to the configured ComfyUI CLIP text-encode nodes.",
+        "chunking": "Not measured; the text is pasted into an external image tool.",
         "priorityOrder": [
           "Description",
           "Identity",
@@ -11812,7 +11812,7 @@
         "negativeWords": 24,
         "positiveCharacters": 516,
         "negativeCharacters": 202,
-        "chunking": "Not measured by the compiler; the final text is passed to the configured ComfyUI CLIP text-encode nodes.",
+        "chunking": "Not measured; the text is pasted into an external image tool.",
         "priorityOrder": [
           "Ethnicity and race",
           "Age",
@@ -11849,7 +11849,7 @@
         "negativeWords": 42,
         "positiveCharacters": 604,
         "negativeCharacters": 341,
-        "chunking": "Not measured by the compiler; the final text is passed to the configured ComfyUI CLIP text-encode nodes.",
+        "chunking": "Not measured; the text is pasted into an external image tool.",
         "priorityOrder": [
           "Ethnicity and race",
           "Age",
@@ -11889,7 +11889,7 @@
         "negativeWords": 24,
         "positiveCharacters": 416,
         "negativeCharacters": 194,
-        "chunking": "Not measured by the compiler; the final text is passed to the configured ComfyUI CLIP text-encode nodes.",
+        "chunking": "Not measured; the text is pasted into an external image tool.",
         "priorityOrder": [
           "Ethnicity and race",
           "Age",
@@ -11926,7 +11926,7 @@
         "negativeWords": 42,
         "positiveCharacters": 506,
         "negativeCharacters": 341,
-        "chunking": "Not measured by the compiler; the final text is passed to the configured ComfyUI CLIP text-encode nodes.",
+        "chunking": "Not measured; the text is pasted into an external image tool.",
         "priorityOrder": [
           "Ethnicity and race",
           "Age",
@@ -11966,7 +11966,7 @@
         "negativeWords": 24,
         "positiveCharacters": 317,
         "negativeCharacters": 202,
-        "chunking": "Not measured by the compiler; the final text is passed to the configured ComfyUI CLIP text-encode nodes.",
+        "chunking": "Not measured; the text is pasted into an external image tool.",
         "priorityOrder": [
           "Ethnicity and race",
           "Age",
@@ -12003,7 +12003,7 @@
         "negativeWords": 42,
         "positiveCharacters": 395,
         "negativeCharacters": 341,
-        "chunking": "Not measured by the compiler; the final text is passed to the configured ComfyUI CLIP text-encode nodes.",
+        "chunking": "Not measured; the text is pasted into an external image tool.",
         "priorityOrder": [
           "Ethnicity and race",
           "Age",
@@ -12043,7 +12043,7 @@
         "negativeWords": 24,
         "positiveCharacters": 309,
         "negativeCharacters": 202,
-        "chunking": "Not measured by the compiler; the final text is passed to the configured ComfyUI CLIP text-encode nodes.",
+        "chunking": "Not measured; the text is pasted into an external image tool.",
         "priorityOrder": [
           "Ethnicity and race",
           "Age",
@@ -12080,7 +12080,7 @@
         "negativeWords": 42,
         "positiveCharacters": 405,
         "negativeCharacters": 341,
-        "chunking": "Not measured by the compiler; the final text is passed to the configured ComfyUI CLIP text-encode nodes.",
+        "chunking": "Not measured; the text is pasted into an external image tool.",
         "priorityOrder": [
           "Ethnicity and race",
           "Age",
@@ -12120,7 +12120,7 @@
         "negativeWords": 23,
         "positiveCharacters": 314,
         "negativeCharacters": 196,
-        "chunking": "Not measured by the compiler; the final text is passed to the configured ComfyUI CLIP text-encode nodes.",
+        "chunking": "Not measured; the text is pasted into an external image tool.",
         "priorityOrder": [
           "Ethnicity and race",
           "Age",
@@ -12157,7 +12157,7 @@
         "negativeWords": 41,
         "positiveCharacters": 401,
         "negativeCharacters": 335,
-        "chunking": "Not measured by the compiler; the final text is passed to the configured ComfyUI CLIP text-encode nodes.",
+        "chunking": "Not measured; the text is pasted into an external image tool.",
         "priorityOrder": [
           "Ethnicity and race",
           "Age",
@@ -12197,7 +12197,7 @@
         "negativeWords": 13,
         "positiveCharacters": 358,
         "negativeCharacters": 108,
-        "chunking": "Not measured by the compiler; the final text is passed to the configured ComfyUI CLIP text-encode nodes.",
+        "chunking": "Not measured; the text is pasted into an external image tool.",
         "priorityOrder": [
           "Architecture",
           "Location description",
@@ -12234,7 +12234,7 @@
         "negativeWords": 29,
         "positiveCharacters": 403,
         "negativeCharacters": 227,
-        "chunking": "Not measured by the compiler; the final text is passed to the configured ComfyUI CLIP text-encode nodes.",
+        "chunking": "Not measured; the text is pasted into an external image tool.",
         "priorityOrder": [
           "Architecture",
           "Location description",
@@ -12274,7 +12274,7 @@
         "negativeWords": 13,
         "positiveCharacters": 220,
         "negativeCharacters": 108,
-        "chunking": "Not measured by the compiler; the final text is passed to the configured ComfyUI CLIP text-encode nodes.",
+        "chunking": "Not measured; the text is pasted into an external image tool.",
         "priorityOrder": [
           "Architecture",
           "Location description",
@@ -12311,7 +12311,7 @@
         "negativeWords": 29,
         "positiveCharacters": 283,
         "negativeCharacters": 227,
-        "chunking": "Not measured by the compiler; the final text is passed to the configured ComfyUI CLIP text-encode nodes.",
+        "chunking": "Not measured; the text is pasted into an external image tool.",
         "priorityOrder": [
           "Architecture",
           "Location description",
@@ -12351,7 +12351,7 @@
         "negativeWords": 24,
         "positiveCharacters": 499,
         "negativeCharacters": 199,
-        "chunking": "Not measured by the compiler; the final text is passed to the configured ComfyUI CLIP text-encode nodes.",
+        "chunking": "Not measured; the text is pasted into an external image tool.",
         "priorityOrder": [
           "Description",
           "Identity",
@@ -12389,7 +12389,7 @@
         "negativeWords": 40,
         "positiveCharacters": 554,
         "negativeCharacters": 318,
-        "chunking": "Not measured by the compiler; the final text is passed to the configured ComfyUI CLIP text-encode nodes.",
+        "chunking": "Not measured; the text is pasted into an external image tool.",
         "priorityOrder": [
           "Description",
           "Identity",
@@ -12430,7 +12430,7 @@
         "negativeWords": 23,
         "positiveCharacters": 400,
         "negativeCharacters": 193,
-        "chunking": "Not measured by the compiler; the final text is passed to the configured ComfyUI CLIP text-encode nodes.",
+        "chunking": "Not measured; the text is pasted into an external image tool.",
         "priorityOrder": [
           "Description",
           "Identity",
@@ -12468,7 +12468,7 @@
         "negativeWords": 39,
         "positiveCharacters": 455,
         "negativeCharacters": 312,
-        "chunking": "Not measured by the compiler; the final text is passed to the configured ComfyUI CLIP text-encode nodes.",
+        "chunking": "Not measured; the text is pasted into an external image tool.",
         "priorityOrder": [
           "Description",
           "Identity",

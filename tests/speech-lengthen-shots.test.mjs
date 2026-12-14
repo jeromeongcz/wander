@@ -2,7 +2,7 @@
 // scene with shots present was ignored, so Lengthen reported the video as long enough and offered only "Keep".
 import assert from 'node:assert/strict';
 import {test} from 'node:test';
-import {app} from './helpers/imagegen-fixtures.mjs';
+import {app} from './helpers/app-fixtures.mjs';
 import {p,config,fixture,compile} from './fixtures/adaptive-motion-scene.mjs';
 import {seedDraft} from './helpers/speech-seed.mjs';
 

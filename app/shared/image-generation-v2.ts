@@ -1,7 +1,7 @@
 import {visualStateTimingProblem} from './visual-state-timing.ts';
 import {resolveLightingDirection} from './lighting-resolution.ts';
 import {promptDiagnostics} from './prompt-diagnostics.ts';
-/** Local, deterministic generation policy. No inference, network or asset mutation. */
+/** Local, deterministic prompt and reference policy. No inference, network or asset mutation. */
 import {renderingStyles,resolveRenderingStyle,renderingStyleRegistryVersion} from './rendering-styles.ts';
 import type {RenderingStyle} from './rendering-styles.ts';
 export {renderingStyles};
@@ -26,13 +26,11 @@ export function migrateVisualConfig(c:VisualConfig,approvedArtDirection?:Record<
   return {visualTheme:c.visualTheme??(recognized(legacy)||legacy==='Realistic'||legacy==='AI decides'?'':legacy),
     renderingStyle:explicit??inferred??'Illustrated',requiresStyleConfirmation,generation:{...generationDefaults,...c.generation}};
 }
-export const qualityPresets={Draft:{quality:'draft',steps:20,cfg:5,retries:0,referenceWeight:.55},Cinematic:{quality:'standard',steps:28,cfg:6,retries:1,referenceWeight:.65},Premium:{quality:'high',steps:35,cfg:6,retries:2,referenceWeight:.75}} as const;
+const qualityLevels=['Draft','Cinematic','Premium'];
 export function effectiveGenerationQuality(projectQuality:string,prefs:Pick<GenerationPreferences,'quality'>){
   const quality=prefs.quality==='project'?projectQuality:prefs.quality;
-  return Object.hasOwn(qualityPresets,quality)?quality as keyof typeof qualityPresets:'Cinematic';
+  return (qualityLevels.includes(quality)?quality:'Cinematic') as 'Draft'|'Cinematic'|'Premium';
 }
-export function generationPreset(projectQuality:string,prefs:GenerationPreferences){return qualityPresets[effectiveGenerationQuality(projectQuality,prefs)];}
-export function stableSeed(key:string,manual?:number){if(manual!==undefined)return manual;let h=2166136261;for(const c of key){h^=c.charCodeAt(0);h=Math.imul(h,16777619);}return h>>>0;}
 const banned=/\b(?:captions?|subtitles?|publishing|publish|export|fps|timestamps?|duration|animate|animation|keyframes?|narration|dialogue|soundtrack|transitions?|render video)\b/i;
 const styleWords=/\b(?:anime|photorealistic|photorealism|documentary|painterly|illustrated|illustration|stylized 3d)\b/gi;
 const fragments=(value:unknown)=>String(value??'').split(/[,;\n.]+/).map(s=>s.replace(/\b\d+(?:\.\d+)?\s*(?:s|seconds?)\b/gi,'').replace(/\b\d+:\d+(?::\d+)?\b/g,'').trim()).filter(s=>s&&!banned.test(s));
@@ -113,57 +111,10 @@ export function preferredShotIdentity<T extends {id:string;name:string;kind:stri
   const choice=selectShotReference(candidates,framing,focus).selectedId;
   return identities.find(i=>i.id===choice);
 }
-/** A single whole-image adapter cannot isolate physical identity from composition.
- * Restrict automatic influence, not creative intent. Explicit user choices remain
- * available, and these conservative defaults require live artistic acceptance. */
-export function shotReferenceConditioning({kind,weight,explicit=false,hasStyle=false,framing='',override=null,strength='standard'}:{kind:string;weight:number;explicit?:boolean;hasStyle?:boolean;framing?:string;override?:ReferenceConditioning|null;strength?:'standard'|'stronger'}){
-  const purpose=kind==='background'?'environment':kind==='character'?'character-identity':kind==='object'?'object-identity':'identity';
-  const closeFocus=kind==='character'&&/\b(?:portrait|face close.up|facial close.up|headshot)\b/i.test(framing);
-  const styleOnly=kind==='background'&&!explicit&&!hasStyle;
-  if(override)return {purpose,weight:override.weight,styleOnly,startAt:override.startAt,endAt:override.endAt,reason:'Project reference conditioning override; artistic consistency is unverified.'};
-  const stronger=strength==='stronger'&&!explicit&&!styleOnly,boost=stronger?.15:0;
-  const effective=explicit?weight:Math.min(weight,boost+(kind==='character'?closeFocus?.45:.30:.35));
-  return {purpose,weight:effective,styleOnly,startAt:explicit?0:styleOnly?0:stronger?.1:.25,endAt:explicit||styleOnly?1:stronger?.9:.85,
-    reason:explicit?'Explicit reference selection; whole-image influence remains.':styleOnly?'Location appearance guidance, not a geometry constraint.':stronger?'Stronger reference influence chosen for this project. It may copy the reference pose or background.':'Reduced, delayed whole-image identity conditioning to give the authored composition more influence. Identity isolation is not guaranteed.'};
-}
-export function chooseGenerationMethod({previous=false,reference=false,pose=false,change='',continuity=true,mask=false}:{previous?:boolean;reference?:boolean;pose?:boolean;change?:string;continuity?:boolean;mask?:boolean}){
-  if(mask)return {method:'inpainting',denoise:.45};
-  if(pose)return {method:'pose-guided',denoise:1};
-  // A low denoise level is appropriate for a glance or expression, but can
-  // keep doors closed or a newspaper hidden despite the next frame's prompt.
-  if(previous&&continuity&&/\b(?:doors? (?:open|opens|opening|part|parts|close|closes|closing)|(?:open|opening|unfold|unfolding) (?:the |a )?(?:newspaper|letter|book)|reveal|reveals|revealing|transform|transforms)\b/i.test(change))
-    return {method:'image-to-image',denoise:.65};
-  if(previous&&continuity&&!/wide|close.?up|perspective|walk|run|turn around|new shot/i.test(change))return {method:/expression|eyes|smile|frown/i.test(change)?'expression-guided':'image-to-image',denoise:.32};
-  return {method:reference?'reference-to-image':'text-to-image',denoise:1};
-}
-/** For a complete shot, the previous frame's pixels are inherited only when the change is explicitly subtle or structural (with continuity on), or when the user selected a source image. Unknown or unspecified changes generate an independent composition at denoise 1; approved identity and style references still guide it. Denoise presets are uncalibrated; change them only with comparative evidence. */
-export function chooseFullFrameMethod({previous=false,reference=false,pose=false,mask=false,continuity=true,change='unknown',sourceExplicit=false}:{previous?:boolean;reference?:boolean;pose?:boolean;mask?:boolean;continuity?:boolean;change?:string;sourceExplicit?:boolean}){
- if(mask)return {method:'inpainting',denoise:.45,reason:'Explicit regional correction mask'};
- if(pose)return {method:'pose-guided',denoise:1,reason:'Explicit supported pose guidance'};
- if(previous&&change!=='new-composition'&&(sourceExplicit||continuity&&(change==='subtle'||change==='structural'))){
-   const denoise=change==='subtle'?.4:change==='structural'?.75:.68;
-   return {method:'image-to-image',denoise,reason:sourceExplicit?'User-selected source image: retain its composition while permitting '+(change==='unknown'?'unspecified':change)+' change.':'Authored '+change+' change: retain the preceding frame composition while permitting change.'};
- }
- if(previous&&change==='unknown')return {method:reference?'reference-to-image':'text-to-image',denoise:1,reason:'No subtle or structural change was classified, so the preceding frame is not inherited. The independent composition keeps approved identity and style references.'};
- return {method:reference?'reference-to-image':'text-to-image',denoise:1,reason:change==='new-composition'?'New composition requested: do not inherit preceding pixels.':'Independent complete-shot composition.'};
-}
 export function timedPose(value:string,index:number,count:number,start:number,end:number){
   const m=/^\s*(\d+(?:\.\d+)?)\s*s?\s*[-:—]\s*(.+)$/.exec(value);
   return {pose:m?.[2]??value,time:m?Math.max(start,Math.min(end,Number(m[1]))):start+(end-start)*index/Math.max(1,count)};
 }
-/** Time for the images still missing. Measured averages are kept per model and quality, because a Draft frame and a High frame take very different times. Fewer than three recorded images in a group is not enough to trust its average, so the planning fallback applies. */
-export function estimateGeneration(samples:{model?:string|null;quality?:string|null;seconds?:number|null}[],missing:number,fallbackSeconds=180){
- const groups=new Map<string,number[]>();
- for(const s of samples){
-  if(!s.model||!s.quality||!Number.isFinite(s.seconds)||(s.seconds as number)<=1)continue;
-  const key=s.model+':'+s.quality;groups.set(key,[...(groups.get(key)??[]),s.seconds as number]);
- }
- const best=[...groups].filter(([,v])=>v.length>=3).sort((a,b)=>b[1].length-a[1].length||a[0].localeCompare(b[0]))[0];
- if(!best)return {perImageSeconds:fallbackSeconds,seconds:Math.round(missing*fallbackSeconds),measured:false,sampleCount:0,basis:'planning fallback (fewer than 3 recorded images per model and quality)'};
- const [key,values]=best,mean=values.reduce((a,b)=>a+b,0)/values.length;
- return {perImageSeconds:mean,seconds:Math.round(missing*mean),measured:true,sampleCount:values.length,basis:key.replace(':',' · ')+' mean of '+values.length+' recorded images'};
-}
-export function workload(images:number,minutes:number){if(!Number.isInteger(images)||images<1||images>120||!Number.isFinite(minutes)||minutes<.5||minutes>15)throw new Error('Choose 1–120 images and 0.5–15 measured minutes per image.');return Math.round(images*minutes*60);}
 
 /** Explicit shot-relative pose times remain independent of video FPS. Reject invalid / unsorted keyframes. */
 export function poseDurations(poses:string[],count:number,start:number,end:number):number[]|null{

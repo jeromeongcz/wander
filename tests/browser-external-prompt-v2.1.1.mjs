@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import {chromium} from 'playwright-core';
-import {app,png} from './helpers/imagegen-fixtures.mjs';
+import {app,png} from './helpers/app-fixtures.mjs';
 import {sequenceControlFixture} from './helpers/sequence-control-fixture.mjs';
 import {appearanceFixture} from './fixtures/external-prompt-v2.1.1-appearance.mjs';
 

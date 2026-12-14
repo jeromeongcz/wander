@@ -89,7 +89,7 @@ export function SequencePlan({framing='',seconds,items,subjects,change,quality,r
       <small>0s to {seconds}s. Select a clip, then adjust its start and end below.</small>
     </div></details>
     {items.map(s=>{const plan=plannedFrames(s,quality),actionStatus=actionPlanningStatus(s),count=imageCount(s);return <details className="soft-details action-plan-editor" key={s.id} open={selected===s.id||s.actions?.some(a=>a.id===currentAction)}><summary><span>Edit {s.name||'Untitled sequence'}</span><span className={'image-count'+(count?'':' none')}><Images size={12}/> {count?images(count):'No images'}</span></summary>
-      <p className="frame-note" role="status"><strong>{count?images(count)+' planned.':'No generated image requirements.'}</strong> {count&&s.actions?.some(a=>a.visualStates?.length)?'Each frame action uses its ordered states.':plan.why}</p>
+      <p className="frame-note" role="status"><strong>{count?images(count)+' planned.':'No image requirements.'}</strong> {count&&s.actions?.some(a=>a.visualStates?.length)?'Each frame action uses its ordered states.':plan.why}</p>
       {(s.method==='rig'||s.method==='layered'||s.actions?.some(a=>a.productionMethod==='rig'||a.productionMethod==='layered'))&&<div className="inline ready-issue-actions"><p className="warn-text" role="status">Rigged and layered production need a supported capability before this sequence can generate artwork or play.</p>{repair&&canProposeSequenceRepair(s)&&<button type="button" disabled={repairDisabled} onClick={e=>repair(e.currentTarget)}><Wrench size={14}/> Repair</button>}{repairResults&&canProposeSequenceRepair(s)&&<button type="button" disabled={resultsDisabled} onClick={e=>repairResults(e.currentTarget)}>Repair results</button>}</div>}
       {compatibility.filter(x=>x.firstSequenceId===s.id||x.secondSequenceId===s.id).map(x=><p className="frame-note" role="status" key={x.firstActionId+x.secondActionId}>Movement compatibility: {x.status.replaceAll('-',' ')}. Tracks do not establish composition compatibility.</p>)}
       <div className="direction-grid">
@@ -164,7 +164,7 @@ export function SequencePlan({framing='',seconds,items,subjects,change,quality,r
 
     {fullFrames.length>0&&<div className="form" aria-label="Full-frame visual progression">
       <h4>Visual state progression · {visualCount}</h4>
-      <p className="muted">Each state describes the complete visible shot. Images are generated later in Scene Production.</p>
+      <p className="muted">Each state describes the complete visible shot. Images are added later in Scene Production.</p>
       {fullFrames.flatMap(s=>{const checks=checkVisualStates(s,{framing,subjects});return checks.length?[<ul key={s.id} className="state-checks" aria-label="Plan checks">{checks.map(x=><li key={x.code+x.index+x.message}>{x.message}</li>)}</ul>]:[];})}
       {fullFrames.map(s=><section key={s.id} className="panel form">
         <div className="line"><strong>{s.method==='static'?'Still composition':'Animated composition'}</strong><small>{s.start}–{s.end}s · {images(imageCount(s))} planned</small></div>

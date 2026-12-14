@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import {DatabaseSync} from 'node:sqlite';
 import {join} from 'node:path';
-import {app,until} from './helpers/imagegen-fixtures.mjs';
+import {app,until} from './helpers/app-fixtures.mjs';
 import {forestPlan} from '../benchmarks/sequence-v3/plan.mjs';
 import {configDefault} from '../app/server/creative/schema.mjs';
 import {installedMacVoices} from '../app/server/audio/macos-voice.mjs';

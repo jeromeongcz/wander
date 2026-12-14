@@ -1,5 +1,7 @@
 # Image Generation V2 implementation
 
+> Historical record. Native image generation described here has since been removed; see [COMFYUI-REMOVAL-PLAN.md](COMFYUI-REMOVAL-PLAN.md).
+
 Authorization: all 12 phases on `feature/image-generation-v2`; PR base **main**, parent handles push/PR, no merge. Original base `add2992`. One agent. Earlier medium-run edits were reviewed and extended, not reset. No dependency additions. Wander Studio untouched.
 
 “Implemented” below describes code and mock evidence; it does not claim live checkpoint quality, hardware performance or human cinematic acceptance.

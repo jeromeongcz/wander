@@ -5,11 +5,11 @@ import {mkdtemp,readFile,rm} from 'node:fs/promises';
 import {tmpdir} from 'node:os';
 import {join} from 'node:path';
 import {chromium} from 'playwright-core';
-import {app,mockComfy} from './helpers/imagegen-fixtures.mjs';
+import {app} from './helpers/app-fixtures.mjs';
 import {sequenceControlFixture} from './helpers/sequence-control-fixture.mjs';
 
 test('saved video coverage switches both ways with trim, retained original selection and no upload',async t=>{
- const mock=await mockComfy();mock.hold();t.after(()=>{mock.release();return mock.close();});const f=await app(t,{mock});
+ const f=await app(t);
  const setup=await sequenceControlFixture(f,{prepare:true,distinct:true,fullFrame:true,animated:true,shotLengths:[6,2],duration:8});
  const base='/projects/'+setup.id,sheet=(await f.get(setup.scope)).body,opening=sheet.openingFrameApproval.openings[0].fingerprint;
  const key=sheet.assets.find(row=>row.fingerprint!==opening&&row.uses[0].shotId===setup.shot.id).fingerprint;
@@ -62,5 +62,5 @@ test('saved video coverage switches both ways with trim, retained original selec
  const keyWhole=(await f.get(base+'/shots/'+setup.shot.id+'/source-video')).body;assert.notEqual(keyWhole.candidateId,whole.candidateId);
  await openingCard.locator('.uploaded-video-preview[data-video-id="'+keyWhole.candidateId+'"]').waitFor();
  const copy=(await f.get(base+'/media-candidates/'+keyWhole.candidateId)).body;assert.equal(copy.targetKey,opening);assert.equal(copy.provenance.derivedFrom,keySource.id);
- assert.deepEqual(await f.file(base+'/media-candidates/'+original.id+'/file'),bytes);assert.equal(uploads.length,0,'switching never uploads video bytes');assert.equal(mock.state.submissions,0);assert.deepEqual(errors,[]);
+ assert.deepEqual(await f.file(base+'/media-candidates/'+original.id+'/file'),bytes);assert.equal(uploads.length,0,'switching never uploads video bytes');assert.deepEqual(errors,[]);
 });

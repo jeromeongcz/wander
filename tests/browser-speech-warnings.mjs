@@ -2,7 +2,8 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import {chromium} from 'playwright-core';
-import {app} from './helpers/imagegen-fixtures.mjs';
+import {app} from './helpers/app-fixtures.mjs';
+import {seedDraft} from './helpers/speech-seed.mjs';
 import {configDefault} from '../app/server/creative/schema.mjs';
 
 const words=n=>Array.from({length:n},(_,i)=>'word'+i).join(' ');
@@ -15,8 +16,8 @@ test('over-length speech is flagged in Script Writing without blocking the scrip
     characters:[{name:'Mara',description:'Keeper.',identity:{id:'char_mara'}}],environments:[{name:'Station',description:'Empty.'}],
     scenes:[{title:'Long',seconds:4,beat:'B',narration:words(20),dialogue:[],characters:['Mara'],environment:'Station',shot:'Wide',art:'Dim',motion:'Still',transition:'Cut',audio:'Radio',sourceIds:[]},
       {title:'Quiet',seconds:6,beat:'B',narration:'',dialogue:[],characters:['Mara'],environment:'Station',shot:'Wide',art:'Dim',motion:'Still',transition:'Cut',audio:'Radio',sourceIds:[]}]};
-  const saved=await f.post(base+'/creative/draft',{version:1,draft});
-  assert.equal(saved.status,200,JSON.stringify(saved.body));
+  // A user's own save is refused for speech that does not fit, so this script is stored the way generation stores it.
+  seedDraft(f,id,draft);
   const chrome=await chromium.launch({executablePath:process.env.WANDERER_BROWSER,args:['--no-sandbox']});
   t.after(()=>chrome.close());
   for(const [width,height] of [[1280,900],[390,844]]){

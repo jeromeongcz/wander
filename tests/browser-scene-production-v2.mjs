@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import {chromium} from 'playwright-core';
-import {app,until,job,mockComfy,generateReferences,png} from './helpers/imagegen-fixtures.mjs';
+import {app,until,job,uploadReference,png} from './helpers/app-fixtures.mjs';
 import {sequenceControlFixture} from './helpers/sequence-control-fixture.mjs';
 
 test('V2 execution workspace layout, real missing frames and sticky primary action at six widths',async t=>{
@@ -24,13 +24,11 @@ test('V2 execution workspace layout, real missing frames and sticky primary acti
     assert.equal(await sticky.isVisible(),true);
     await stage('Artwork & Keyframes').click();
     await panel.locator('.v2-missing-frame').first().waitFor();
-    await panel.getByRole('button',{name:'Generate Opening Frame',exact:true}).waitFor();
+    await panel.getByRole('button',{name:'Upload Opening Frame',exact:true}).waitFor();
     assert.equal(await sticky.count(),0,'the shot card owns the primary artwork action');
     const player=panel.getByRole('region',{name:'Shot preview',exact:true});
     await player.waitFor();
-    assert.equal(await panel.getByRole('button',{name:/^Generate Missing Keyframes/}).isDisabled(),true);
-    assert.equal(await panel.getByRole('button',{name:/^Regenerate Keyframes/}).isDisabled(),true);
-    assert.equal(await panel.getByRole('button',{name:'Regenerate Opening Frame',exact:true}).isDisabled(),true);
+    assert.equal(await panel.getByRole('button',{name:/Regenerate|^Generate (Opening|Missing)/}).count(),0,'no artwork is generated here');
     const columns=await player.locator('../..').evaluate(el=>getComputedStyle(el).gridTemplateColumns.split(/\s+/).length);
     assert.equal(columns,width<=760?1:2);
     await stage('Motion & Animation').click();
@@ -98,19 +96,13 @@ test('motion clip selection, camera controls, actual playhead and waveform cue e
   assert.deepEqual(errors,[]);
 });
 
-test('mobile reference headings stay readable and production dock stays compact during local generation',async t=>{
-  const mock=await mockComfy();t.after(()=>mock.close());
-  const f=await app(t,{mock}),setup=await sequenceControlFixture(f,{prepare:false,reference:true});
+test('mobile reference headings stay readable and production dock stays compact',async t=>{
+  const f=await app(t),setup=await sequenceControlFixture(f,{prepare:false,reference:true});
   const sheet=await f.get(setup.scope);
   assert.equal(sheet.status,200,JSON.stringify(sheet.body));
   const reference=sheet.body.references.find(r=>r.kind==='background');
   assert.ok(reference,'fixture must contain an environment reference');
-  const request={scope:'selected',requirementIds:[reference.id],count:1,confirm:true};
-  const first=await generateReferences(f,setup.id,request);
-  assert.equal(first.status,202,JSON.stringify(first.body));
-  await until(async()=>(await job(f,first.body.id))?.state==='completed','reference fixture did not finish',20000);
-  const result=(await f.state()).imagegen.results.find(r=>r.requirement_id===reference.id);
-  assert.ok(result);
+  const result=await uploadReference(f,reference.id);
   assert.equal((await f.post('/asset-list/'+reference.id+'/approve',{resultId:result.id})).status,200);
   const browser=await chromium.launch({executablePath:process.env.WANDERER_BROWSER,args:['--no-sandbox','--disable-dev-shm-usage']});
   t.after(()=>browser.close());
@@ -150,29 +142,14 @@ test('mobile reference headings stay readable and production dock stays compact 
     assert.ok(ref.cardWidth>=ref.gridWidth-2,'card does not use available phone width');
   };
   for(const width of [320,375,390,430,480,620])await check(width);
-  // Hold a mocked local job to reproduce the long, measured sampling status from the report.
-  mock.hold();
-  const second=await generateReferences(f,setup.id,request);
-  assert.equal(second.status,202,JSON.stringify(second.body));
-  await until(async()=>mock.state.submissions===2,'mock generation not submitted',10000);
-  await dock.locator('.plan-bar-status strong').waitFor({timeout:15000});
-  assert.match(await dock.locator('.plan-bar-status strong').innerText(),/\d+%/);
-  for(const width of [375,390,430])await check(width);
-  mock.release();
-  await until(async()=>(await job(f,second.body.id))?.state==='completed','held reference did not finish',20000);
 });
 
 test('required reference approval gates every downstream workspace and reference controls stay in Reference Artwork',async t=>{
-  const mock=await mockComfy();t.after(()=>mock.close());
-  const f=await app(t,{mock}),setup=await sequenceControlFixture(f,{prepare:false,reference:true});
+  const f=await app(t),setup=await sequenceControlFixture(f,{prepare:false,reference:true});
   const initial=(await f.get(setup.scope)).body;
   const required=initial.referenceReadiness.filter(r=>r.stage!=='approved');
   assert.ok(required.length>0,'fixture must have required unapproved references');
   assert.ok(required.every(r=>r.id));
-  const denied=await f.post(setup.scope+'/production-assets',{sceneId:setup.sceneId,shotId:setup.shot.id,requireSceneReferences:true,confirm:true});
-  assert.equal(denied.status,409,JSON.stringify(denied.body));
-  assert.match(denied.body.error,/Approve all required references in Reference Artwork/);
-  assert.equal(mock.state.submissions,0);
   const browser=await chromium.launch({executablePath:process.env.WANDERER_BROWSER,args:['--no-sandbox','--disable-dev-shm-usage']});
   t.after(()=>browser.close());
   const page=await browser.newPage({viewport:{width:390,height:844}});
@@ -197,15 +174,9 @@ test('required reference approval gates every downstream workspace and reference
   },setup.id);
   await page.reload();
   await gate();
-  for(const reference of required){
-    const started=await generateReferences(f,setup.id,{scope:'selected',requirementIds:[reference.id],count:1,confirm:true});
-    assert.equal(started.status,202,JSON.stringify(started.body));
-    await until(async()=>(await job(f,started.body.id))?.state==='completed','reference candidate did not finish',20000);
-  }
+  for(const reference of required)await uploadReference(f,reference.id);
   await page.reload();
   await gate();
-  const withDrafts=await f.post(setup.scope+'/production-assets',{sceneId:setup.sceneId,requireSceneReferences:true,confirm:true});
-  assert.equal(withDrafts.status,409,'draft references are not approvals');
   for(const reference of required){
     const candidate=(await f.state()).imagegen.results.find(r=>r.requirement_id===reference.id);
     assert.ok(candidate);
@@ -225,9 +196,7 @@ test('required reference approval gates every downstream workspace and reference
 
 
 test('Across the Road preview uses planned state timestamps and keeps artwork controls beneath review',async t=>{
-  // Inspecting prompts asks ComfyUI which models it has, so this needs the mock.
-  const mock=await mockComfy();t.after(()=>mock.close());
-  const f=await app(t,{mock}),setup=await sequenceControlFixture(f,{
+  const f=await app(t),setup=await sequenceControlFixture(f,{
     prepare:false,fullFrame:true,animated:true,shotLengths:[7,2,2,1],duration:12,
   });
   const sheet=await f.get(setup.scope);
@@ -256,13 +225,7 @@ test('Across the Road preview uses planned state timestamps and keeps artwork co
   const primary=actions.getByRole('button',{name:'Review Keyframes (2)',exact:true});
   await primary.waitFor();
   const labels=await actions.getByRole('button').allTextContents();
-  assert.deepEqual(labels,['Review Keyframes (2)','Generate Missing Keyframes (0)','Regenerate Keyframes (2)','Regenerate Opening Frame']);
-  assert.equal(await actions.getByRole('button',{name:'Generate Missing Keyframes (0)',exact:true}).isDisabled(),true);
-  await actions.getByRole('button',{name:'Regenerate Keyframes (2)',exact:true}).click();
-  const picker=page.getByRole('dialog',{name:'Request Motion Correction'});
-  assert.equal(await picker.locator('[aria-label="Affected keyframes"] input[type=checkbox]').count(),2);
-  assert.equal(await picker.locator('[aria-label="Affected keyframes"]').getByRole('checkbox',{name:/Opening Frame/}).count(),0);
-  await picker.getByRole('button',{name:'Close',exact:true}).click();
+  assert.deepEqual(labels,['Review Keyframes (2)','Copy entire shot promptPaste it into your AI chat','Upload Images to This ShotPictures or a ZIP']);
   const preview=panel.getByRole('region',{name:'Shot preview',exact:true});
   const columns=()=>panel.locator('.shot-artwork-body').evaluate(el=>getComputedStyle(el).gridTemplateColumns.split(/\s+/).length);
   assert.equal(await columns(),2);
@@ -285,20 +248,7 @@ test('Across the Road preview uses planned state timestamps and keeps artwork co
   await preview.getByLabel('Playback speed').selectOption('1.5');
   await preview.getByRole('button',{name:'Play',exact:true}).click();
   await preview.getByRole('button',{name:'Pause',exact:true}).click();
-  await panel.getByRole('button',{name:'Request Motion Correction',exact:true}).click();
-  const correction=page.getByRole('dialog',{name:'Request Motion Correction'});
-  await correction.getByRole('checkbox',{name:/State 2/}).check();
-  await correction.getByRole('checkbox',{name:/State 3/}).check();
-  await correction.getByRole('checkbox',{name:/Make adjacent poses visibly distinct/}).check();
-  await correction.getByRole('heading',{name:'Instructions by state'}).waitFor();
-  await correction.locator('.shot-correction-dialog section').last().getByText(/State 2 · 2.4s/).waitFor();
-  assert.equal(await correction.getByRole('button',{name:'Confirm & Regenerate',exact:true}).isDisabled(),false);
-  // The exact prompts can be read before anything is sent, and the phone dialog does not scroll sideways.
-  await correction.getByRole('button',{name:'Inspect final prompts',exact:true}).click();
-  const prompts=correction.getByRole('region',{name:'Final prompts'});
-  await prompts.getByText(/Rendering style: .*Correction: /).first().waitFor({timeout:15000});
-  assert.ok(await correction.evaluate(el=>el.scrollWidth<=el.clientWidth+1));
-  await correction.getByRole('button',{name:'Close',exact:true}).click();
+  assert.equal(await panel.getByRole('button',{name:'Request Motion Correction',exact:true}).count(),0);
   const approveShot=panel.getByRole('button',{name:'Approve Shot',exact:true});
   assert.equal(await approveShot.isDisabled(),true);
   await panel.getByText(/look nearly identical in a local pixel comparison/).waitFor();

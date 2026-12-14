@@ -5,7 +5,7 @@ import {mkdtemp,readFile,rm} from 'node:fs/promises';
 import {tmpdir} from 'node:os';
 import {join} from 'node:path';
 import {chromium} from 'playwright-core';
-import {app,mockComfy} from './helpers/imagegen-fixtures.mjs';
+import {app} from './helpers/app-fixtures.mjs';
 import {sequenceControlFixture} from './helpers/sequence-control-fixture.mjs';
 
 // Phase 8 gap: the preview of an activated shot shows the clip frame for each shot time. The clip carries its own
@@ -13,8 +13,7 @@ import {sequenceControlFixture} from './helpers/sequence-control-fixture.mjs';
 // ComfyUI is held and never used.
 test('the shot preview shows the clip frame that matches each shot time',async t=>{
   const dir=await mkdtemp(join(tmpdir(),'wanderer-preview-frames-'));t.after(()=>rm(dir,{recursive:true,force:true}));
-  const mock=await mockComfy();t.after(()=>{mock.release();return mock.close();});mock.hold();
-  const f=await app(t,{mock});
+  const f=await app(t);
   // One shot, so the scene preview is exactly that shot (its clip).
   const setup=await sequenceControlFixture(f,{prepare:false,fullFrame:true,animated:true,productionMode:'guided',shotLengths:[7],duration:7,renderingStyle:'Anime'});
   const base='/projects/'+setup.id;

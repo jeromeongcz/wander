@@ -28,9 +28,9 @@ export function EnhancedBrief({value,factual,disabled,onChange}:{value:BriefDeta
       <div className="preset-cards">{presetCards.map(([id,name,hint,Icon])=><button type="button" key={id} className="preset-card" aria-label={name+' preset'} onClick={()=>onChange(briefPreset(id))}>
         <span className="asset-group-icon"><Icon size={16}/></span><span><strong>{name} preset</strong><small>{hint}</small></span></button>)}</div>
       <h4 className="brief-adv-label">Preferences</h4>
-      <div className="brief-groups">{Object.entries(briefGroups).map(([group,keys])=>{const Icon=groupIcons[group]??SlidersHorizontal,n=filled(keys),count=keys.length;
+      <div className="brief-groups">{Object.entries(briefGroups).map(([group,keys])=>{const Icon=groupIcons[group]??SlidersHorizontal,shown=keys.filter(k=>k!=='Local generation time preference'),n=filled(shown),count=shown.length;
         return <details key={group} className={'brief-group'+(n?' some':'')}><summary><span className="asset-group-icon"><Icon size={16}/></span><span className="brief-adv-title"><strong>{group}</strong><small>{n?`${n} of ${count} set`:`${count} options`}</small></span><ChevronDown size={16} className="brief-adv-chevron" aria-hidden="true"/></summary>
-          <div className="direction-grid">{keys.map(k=><label key={k}>{k==='Local generation time preference'?'Local generation time preference (minutes)':k==='Preferred scene duration'?'Preferred scene duration (seconds)':k==='Asset generation budget'?'Asset generation budget (new images)':k}
+          <div className="direction-grid">{keys.filter(k=>k!=='Local generation time preference').map(k=><label key={k}>{k==='Preferred scene duration'?'Preferred scene duration (seconds)':k==='Asset generation budget'?'Asset generation budget (new images)':k}
             <input type="text" inputMode={numeric.has(k)?'numeric':undefined} maxLength={numeric.has(k)?5:800}
               value={details.fields[k]??''} placeholder="Not set" onChange={e=>onChange({...details,fields:{...details.fields,[k]:e.target.value}})}/>
           </label>)}</div>

@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import {app,job,mockComfy,png,until} from './helpers/imagegen-fixtures.mjs';
+import {app,job,png,until} from './helpers/app-fixtures.mjs';
 import {sequenceControlFixture} from './helpers/sequence-control-fixture.mjs';
 import {keyframeSeconds} from '../app/shared/keyframe-time.ts';
 import {sequenceFramesAt} from '../app/shared/sequence-frame.ts';
@@ -8,18 +8,13 @@ import {sequenceFramesAt} from '../app/shared/sequence-frame.ts';
 const decision=(sheet,id)=>sheet.approvals.shots.find(shot=>shot.id===id);
 const shotRows=(sheet,id)=>sheet.assets.filter(row=>row.uses.some(use=>use.shotId===id));
 
-test('Shot Selection scopes generation, pins approved versions and reviews the exact motion revision',async t=>{
-  const mock=await mockComfy();
-  t.after(()=>mock.close());
-  const f=await app(t,{mock}),{scope,shot,other,camera}=await sequenceControlFixture(f,{
+test('Shot Selection pins approved versions and reviews the exact motion revision',async t=>{
+  const f=await app(t),{scope,shot,other,camera}=await sequenceControlFixture(f,{
     fullFrame:true,animated:true,prepare:false,shotLengths:[7,2,2,1],duration:12,
   });
   const sheet=async()=>(await f.get(scope)).body;
   const artwork=async()=>shotRows(await sheet(),shot.id);
   const [opening,mid,end]=await artwork();
-  const generate=(shotArtwork,targets)=>f.post(scope,{
-    shotId:shot.id,shotArtwork,targets,confirm:true,intent:shotArtwork==='missing'?'missing':'regenerate',
-  });
   const importFrame=async(row,salt)=>{
     const response=await fetch(f.url()+'/api'+scope+'/import/'+row.fingerprint,{
       method:'POST',headers:{'Content-Type':'image/png','X-Wanderer':'1','X-File-Name':'art.png'},body:png(32,32,{salt}),
@@ -35,19 +30,10 @@ test('Shot Selection scopes generation, pins approved versions and reviews the e
     assert.equal(approved.status,200,JSON.stringify(approved.body));
     return candidate.id;
   };
-  const locked=await generate('missing',[mid.fingerprint]);
-  assert.equal(locked.status,409,JSON.stringify(locked.body));
-  assert.match(locked.body.error,/Approve the opening frame/);
   await importFrame(opening,15);
   const priorOpening=await approve(opening);
   await importFrame(mid,25);
-  assert.equal((await generate('missing',[mid.fingerprint])).status,409);
-  assert.equal((await generate('existing',[opening.fingerprint])).status,409);
-  assert.equal(mock.state.submissions,0);
-  const missing=await generate('missing',[end.fingerprint]);
-  assert.equal(missing.status,202,JSON.stringify(missing.body));
-  await until(async()=>(await job(f,missing.body.id))?.state==='completed','mock missing artwork',15000);
-  assert.equal(mock.state.submissions,1);
+  await importFrame(end,35);
   const approvedMid=await approve(mid);
   await approve(end);
   const confirm=async(id)=>{
@@ -82,15 +68,11 @@ test('Shot Selection scopes generation, pins approved versions and reviews the e
   assert.equal((await f.post(scope+'/confirm-shot-motion',{shotId:shot.id,confirmed:true,basis:preview.motionReviewVersions[shot.id]})).status,409);
 
   await confirm(shot.id);
-  const regeneration=await generate('existing',[mid.fingerprint]);
-  assert.equal(regeneration.status,202,JSON.stringify(regeneration.body));
-  await until(async()=>(await job(f,regeneration.body.id))?.state==='completed','mock selected keyframe',15000);
-  assert.equal((await artwork())[1].binding.original_id,approvedMid);
+  await importFrame(mid,26);
+  assert.equal((await artwork())[1].binding.original_id,approvedMid,'a new picture replaces nothing by itself');
   assert.equal((await artwork())[1].candidates.length,2);
   assert.equal((await artwork())[2].candidates.length,1);
-  const replacement=await generate('opening',[opening.fingerprint]);
-  assert.equal(replacement.status,202,JSON.stringify(replacement.body));
-  await until(async()=>(await job(f,replacement.body.id))?.state==='completed','mock opening replacement',15000);
+  await importFrame(opening,16);
   assert.equal((await artwork())[0].binding.original_id,priorOpening);
   assert.equal(decision(await sheet(),shot.id).motionReviewed,true);
   const approvedReplacement=await approve(opening);
@@ -100,5 +82,4 @@ test('Shot Selection scopes generation, pins approved versions and reviews the e
   assert.ok(rows.slice(1).every(row=>row.continuityReview&&!row.lifecycle.approved&&row.candidates.length));
   assert.equal(decision(await sheet(),shot.id).motionReviewed??false,false);
   assert.equal(decision(await sheet(),other.id).motionReviewed,true);
-  assert.equal(mock.state.submissions,3,'opening approval does not dispatch dependent generation');
 });

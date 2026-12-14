@@ -4,7 +4,7 @@ import {execFileSync} from 'node:child_process';
 import {mkdtemp,readFile,readdir,rm} from 'node:fs/promises';
 import {tmpdir} from 'node:os';
 import {join} from 'node:path';
-import {app,png} from './helpers/imagegen-fixtures.mjs';
+import {app,png} from './helpers/app-fixtures.mjs';
 import {configDefault} from '../app/shared/creative.ts';
 import {generationDefaults} from '../app/shared/image-generation-v2.ts';
 

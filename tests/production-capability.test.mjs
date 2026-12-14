@@ -7,7 +7,7 @@ import {hasBackgroundCoverage,sequenceCameraCapability,sequenceMethodCapability}
 import {proposeSafeBackgrounds,safeBackground} from '../app/shared/scene-plan-repair.ts';
 import {forestPlan} from '../benchmarks/sequence-v3/plan.mjs';
 import {configDefault} from '../app/server/creative/schema.mjs';
-import {app} from './helpers/imagegen-fixtures.mjs';
+import {app} from './helpers/app-fixtures.mjs';
 
 const bg=(start,end,method='static')=>({kind:'background',method,start,end});
 test('background coverage handles intentional cuts and rejects a gap or procedural backdrop',()=>{

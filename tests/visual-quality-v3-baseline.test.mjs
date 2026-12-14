@@ -1,63 +1,16 @@
 // V3 baseline and Phases 1-6. The passing tests record what the app does today; the `todo` tests state the behaviour a later phase
-// must deliver and currently fail. Mock ComfyUI and pure functions only: nothing here says how a picture looks.
+// must deliver and currently fail. Uploaded pictures and pure functions only: nothing here says how a picture looks.
 import assert from 'node:assert/strict';
-import {readFile} from 'node:fs/promises';
 import {test} from 'node:test';
-import {app,mockComfy} from './helpers/imagegen-fixtures.mjs';
-import {capture} from '../benchmarks/visual-quality-v3/capture.mjs';
-import {scenarios} from '../benchmarks/visual-quality-v3/scenarios.mjs';
+import {app} from './helpers/app-fixtures.mjs';
 import {scenarioDraft,scenarioProject} from '../benchmarks/visual-quality-v3/project.mjs';
 import {compileReferencePrompt} from '../app/shared/reference-prompt.ts';
-import {formatCheckpointPrompt} from '../app/server/sequence/visual-spec.mjs';
 import {checkVisualStates} from '../app/shared/visual-state-checks.ts';
 import {changedShare} from '../app/shared/motion-visibility.ts';
 import {selectShotReference} from '../app/shared/image-generation-v2.ts';
 import {visualReviewCriteria} from '../app/shared/visual-review.ts';
-import {dimensions,buildWorkflow} from '../app/server/imagegen/workflow.mjs';
-import {inspectArtwork} from '../app/server/imagegen/inspection.mjs';
-import {encodePng} from '../app/server/imagegen/matte.mjs';
-
-// Which identity conditions a tie is decided by random library ids today, so it is not part of the stored baseline.
-const stable=value=>JSON.parse(JSON.stringify(value,(key,v)=>key==='selection'?undefined:v));
-
-test('every benchmark scenario still compiles and dispatches what was recorded',async()=>{
-  const saved=JSON.parse(await readFile(new URL('../benchmarks/visual-quality-v3/captured.json',import.meta.url),'utf8'));
-  assert.equal(saved.scenarios.length,11);
-  assert.deepEqual(saved.scenarios.map(s=>s.frames.length),scenarios.map(s=>s.states.length));
-  assert.deepEqual(stable(await capture()),stable(saved));
-});
-
-test('a character reference is a tall full-body picture, sent to an adapter that reads only its centre square',()=>{
-  const [width,height]=dimensions('standard','16:9','character');
-  assert.deepEqual([width,height],[648,1152]);
-  // ComfyUI's clip_preprocess scales the short side to 224 and keeps the middle: this share of the height survives.
-  const scaled=Math.round(height*224/width),top=Math.floor((scaled-224)/2)/scaled;
-  assert.ok(top>0.21&&top<0.23,'the top '+Math.round(top*100)+'% is discarded, where a head-to-toe figure has its head');
-});
-
-const reference={filename:'wanderer-ref-00000000-0000-4000-8000-000000000000.png [temp]',adapter:'ip-adapter-plus_sdxl_vit-h.safetensors',clip:'CLIP-ViT-H-14-laion2B-s32B-b79K.safetensors',weight:.3};
-
-test('a character reference is cropped from the top, so the head reaches the adapter',()=>{
-  const base={checkpoint:'sd_xl_base_1.0.safetensors',positive:'a person',negative:'',width:1152,height:648,seed:1,steps:20,cfg:6,sampler:'dpmpp_2m',scheduler:'karras'};
-  const flow=buildWorkflow({...base,reference:{...reference,crop:'top'}});
-  const prep=Object.entries(flow).find(([,n])=>n.class_type==='PrepImageForClipVision');
-  assert.deepEqual([prep[1].inputs.crop_position,prep[1].inputs.image,flow[11].inputs.image],['top',['8',0],[prep[0],0]]);
-  // Every other combination of references, pose and source still builds a valid graph around the extra node.
-  const style={filename:'wanderer-style-00000000-0000-4000-8000-000000000000.png [temp]',weight:.35};
-  const source={filename:'wanderer-source-00000000-0000-4000-8000-000000000000.png [temp]'};
-  const pose={filename:'wanderer-pose-00000000-0000-4000-8000-000000000000.png [temp]',model:'sdxl-openpose.safetensors',strength:.7,detect:true};
-  for(const crop of ['top',null])for(const styleReference of [style,null])for(const p of [pose,null])for(const src of [source,null,{...source,mask:'wanderer-mask-00000000-0000-4000-8000-000000000000.png [temp]'}])
-    assert.ok(buildWorkflow({...base,reference:{...reference,crop,styleReference},pose:p,source:src,denoise:src?.5:1}));
-  assert.throws(()=>buildWorkflow({...base,reference:{...reference,crop:'top',styleOnly:true}}),/identity reference/);
-});
-
-test('without the crop node the picture is still made, and says what is lost',async t=>{
-  const mock=await mockComfy({conditioning:true,cropNode:false});t.after(()=>mock.close());
-  const result=await capture({mock,only:['portrait']});
-  const frame=result.scenarios[0].frames[0];
-  assert.ok(!frame.nodes.includes('PrepImageForClipVision'));
-  assert.match(frame.warnings.join(' '),/head may be cut off/);
-});
+import {inspectArtwork} from '../app/server/images/inspection.mjs';
+import {encodePng} from '../app/server/images/codec.mjs';
 
 test('between equal characters the conditioning identity follows who acts, not an id',()=>{
   const choose=(mateo,mara,mateoActs)=>selectShotReference([
@@ -69,8 +22,7 @@ test('between equal characters the conditioning identity follows who acts, not a
 
 // Saves a changed benchmark plan, approves it and returns what the app then says about its frames.
 async function planned(t,change){
-  const mock=await mockComfy();t.after(()=>mock.close());
-  const f=await app(t,{mock}),project=await scenarioProject(f);
+  const f=await app(t),project=await scenarioProject(f);
   const draft=scenarioDraft();change(id=>draft.scenes[0].production.shots.find(s=>s.id===id));
   const version=async()=>(await f.state()).creative[project.id].version;
   await f.post(project.base+'/creative/unlock',{version:await version()});
@@ -115,12 +67,6 @@ test('the benchmark plans themselves raise no warning, and each check needs its 
   assert.deepEqual(one({faceImportance:'required'},'Medium wide shot'),[],'a medium wide shot can still show a face');
 });
 
-test('who is in the picture is stated once',async()=>{
-  const saved=JSON.parse(await readFile(new URL('../benchmarks/visual-quality-v3/captured.json',import.meta.url),'utf8'));
-  const prompt=saved.scenarios.find(s=>s.id==='three-interacting').frames[1].positive;
-  assert.equal(prompt.match(/Visible subjects:/g).length,1);
-});
-
 test('review can record why a face, a body, a count or an action is wrong',()=>{
   const ids=visualReviewCriteria.map(c=>c.id);
   for(const id of ['face','anatomy','count','action'])assert.ok(ids.includes(id),'no criterion: '+id);
@@ -159,10 +105,4 @@ test('a reference prompt states the face before the clothing, even when both are
   const long=prefix=>Array.from({length:30},(_,i)=>prefix+' detail number '+i).join('; ');
   const built=compileReferencePrompt({kind:'character',name:'Mateo',fields:{'Facial characteristics':'square jaw, deep-set brown eyes',Clothing:long('shirt'),Hair:long('hair')}});
   assert.match(built.positive,/square jaw, deep-set brown eyes, .*shirt detail number 0/);
-});
-
-test('a list of subjects that says more than the registered names is kept',()=>{
-  const fragments=[{label:'Visible subjects',value:'Mateo'},{label:'Visible subjects',value:'Mateo, five shoppers'}];
-  const positive='Visible subjects: Mateo, Visible subjects: Mateo, five shoppers';
-  assert.equal(formatCheckpointPrompt(positive,{model:'sdxl',fragments,identities:[{name:'Mateo'}]}).positive,positive);
 });

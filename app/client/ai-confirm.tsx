@@ -25,16 +25,6 @@ export function AiConfirmDialog({ask,onCancel,onConfirm,confirmLabel='Yes, use A
   </dialog>;
 }
 
-export const localImageUsage='Runs in local ComfyUI. Uses 0 LLM tokens and no paid API.';
-export const localImageWork='Images generate one at a time. Video renders may wait; track or cancel the job in Jobs.';
-export function localImageEstimate(count:number,seconds?:number|null,source='recent local runs'){
-  const time=(n:number)=>n>=60?`${Math.floor(n/60)} hr${n%60?' '+(n%60)+' min':''}`:`${n} min`;
-  if(count<=0)return 'Estimated generation time: none.';
-  return seconds&&Number.isFinite(seconds)&&seconds>0
-    ?`Estimated time: about ${time(Math.ceil(seconds/60))} (${source}; excludes queue time).`
-    :`Estimated time: ${time(count*3)} to ${time(count*8)} (rough estimate; excludes queue time).`;
-}
-
 /** Confirmation before a local compute job. */
 export function ComputeConfirmDialog({title,lines,confirm,ai,onCancel,onConfirm}:{title:string;lines:string[];confirm:string;ai?:boolean;onCancel:()=>void;onConfirm:()=>void}){
   const ref=useRef<HTMLDialogElement>(null);

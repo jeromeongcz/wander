@@ -1,8 +1,8 @@
 import assert from 'node:assert/strict';
 import {test} from 'node:test';
-import {app,mockComfy,job,until,productionAssets} from './helpers/imagegen-fixtures.mjs';
+import {app,job,until} from './helpers/app-fixtures.mjs';
 import {forestPlan} from '../benchmarks/sequence-v3/plan.mjs';
-import {encodePng} from '../app/server/imagegen/matte.mjs';
+import {encodePng} from '../app/server/images/codec.mjs';
 import {configDefault} from '../app/server/creative/schema.mjs';
 import {staticVisualState} from '../app/shared/sequences.ts';
 
@@ -17,76 +17,6 @@ async function project(f,modify=()=>{}){
   const saved=await f.post(base+'/creative/draft',{version:1,draft});assert.equal(saved.status,200,JSON.stringify(saved.body));
   return {base,draft,approve:()=>f.post(base+'/creative/approve',{version:saved.body.version,continue:true})};
 }
-
-test('approved sequence uses existing local image jobs; target exactly one frame and keep unfinished work',async t=>{
-  const mock=await mockComfy();t.after(()=>mock.close());
-  mock.state.makeImage=(width,height,index)=>{
-    const rgba=Buffer.alloc(width*height*4);
-    for(let y=height/4|0;y<height*.8;y++)for(let x=width/3|0;x<width*.65;x++){
-      const i=(y*width+x)*4;rgba[i]=90+index;rgba[i+1]=170;rgba[i+2]=210;rgba[i+3]=255;
-    }
-    return encodePng({width,height,rgba});
-  };
-  const f=await app(t,{mock});
-  const {base,draft,approve}=await project(f);
-  assert.equal((await f.get(base+'/sequences')).status,409);
-  assert.equal((await approve()).status,200);
-  const shown=await f.get(base+'/sequences');
-  assert.equal(shown.status,200);
-  assert.equal(shown.body.assets.length,5);
-  assert.equal((await f.post(base+'/sequences',{})).status,409,'large batches need confirmation');
-  const q=draft.scenes[0].production.shots[1], seq=q.sequences.find(s=>s.kind==='character');
-  const request={shotId:q.id,sequenceId:seq.id,frame:2};
-  const started=await f.post(base+'/sequences',request);
-  assert.equal(started.status,202,JSON.stringify(started.body));
-  await until(async()=>(await job(f,started.body.id))?.state==='completed');
-  const after=(await f.get(base+'/sequences')).body.assets.find(a=>a.candidates.length);
-  assert.equal(after.uses.length,2);
-  assert.equal(after.uses[1].frame,2);
-  assert.equal(mock.state.submissions,1);
-  const scoped={fingerprint:after.fingerprint,candidateId:after.candidates[0].id};
-  assert.equal((await f.post(base+'/sequences/approve-frames',scoped)).status,409);
-  const prep=await f.post(base+'/sequences/prepare',scoped);
-  assert.equal(prep.status,202,JSON.stringify(prep.body));
-  await until(async()=>(await job(f,prep.body.id))?.state==='completed');
-  assert.equal((await f.post(base+'/sequences/approve-frames',scoped)).status,200);
-  const bound=(await f.get(base+'/sequences')).body.assets.find(a=>a.fingerprint===scoped.fingerprint);
-  assert.ok(bound.binding.approved);
-  assert.ok(bound.candidates[0].prepared.geometry.width<bound.candidates[0].prepared.geometry.w);
-  assert.equal(mock.state.submissions,1,'preparing and approving a frame do not invoke ComfyUI');
-  assert.equal((await f.post(base+'/sequences',request)).status,409,'an existing candidate prevents needless regeneration');
-  const replace=await f.post(base+'/sequences',{...request,replace:true,confirm:true});
-  assert.equal(replace.status,202);
-  await until(async()=>(await job(f,replace.body.id))?.state==='completed');
-  const versions=(await f.get(base+'/sequences')).body.assets.find(a=>a.fingerprint===after.fingerprint).candidates;
-  assert.equal(versions.length,2);
-  assert.notEqual(versions[0].meta.seed,versions[1].meta.seed);
-  const repeat=await f.post(base+'/sequences',{...request,replace:true,confirm:true,seed:versions[0].meta.seed});
-  assert.equal(repeat.status,202);
-  await until(async()=>(await job(f,repeat.body.id))?.state==='completed');
-  assert.equal((await f.get(base+'/sequences')).body.assets.find(a=>a.fingerprint===after.fingerprint).candidates[0].meta.seed,versions[0].meta.seed);
-  // the image model can be chosen for a run instead of the Settings default for characters
-  assert.equal((await f.post(base+'/sequences',{...request,replace:true,confirm:true,model:'flux'})).status,400);
-  const chosen=await f.post(base+'/sequences',{...request,replace:true,confirm:true,model:'sdxl'});
-  assert.equal(chosen.status,202,JSON.stringify(chosen.body));
-  await until(async()=>(await job(f,chosen.body.id))?.state==='completed');
-  const models=(await f.get(base+'/sequences')).body.assets.find(a=>a.fingerprint===after.fingerprint).candidates.map(c=>c.model);
-  assert.equal(models.filter(m=>m==='sdxl').length,1);assert.equal(models.filter(m=>m==='animagine').length,3);
-  // a frame's own model wins over the run's choice, and anything else is refused
-  assert.equal((await f.post(base+'/sequences',{...request,replace:true,confirm:true,models:{[after.fingerprint]:'flux'}})).status,400);
-  const mine=await f.post(base+'/sequences',{...request,replace:true,confirm:true,model:'animagine',models:{[after.fingerprint]:'sdxl'}});
-  assert.equal(mine.status,202,JSON.stringify(mine.body));
-  await until(async()=>(await job(f,mine.body.id))?.state==='completed');
-  const later=(await f.get(base+'/sequences')).body.assets.find(a=>a.fingerprint===after.fingerprint).candidates.map(c=>c.model);
-  assert.equal(later.filter(m=>m==='sdxl').length,2);
-  // regenerating a whole selection remakes only the frames that already have an image, and always needs confirmation
-  assert.equal((await f.post(base+'/sequences',{shotId:q.id,replace:true})).status,409);
-  const before=mock.state.submissions;
-  const all=await f.post(base+'/sequences',{shotId:q.id,replace:true,confirm:true});
-  assert.equal(all.status,202,JSON.stringify(all.body));
-  await until(async()=>(await job(f,all.body.id))?.state==='completed');
-  assert.equal(mock.state.submissions,before+1);
-});
 
 test('importing a prepared PNG creates a review candidate without invoking ComfyUI or touching the legacy scene picture',async t=>{
   const f=await app(t);const {base,approve}=await project(f);
@@ -248,25 +178,6 @@ test('creative approval is separate from unsupported animation and missing artwo
   assert.equal((await f.post(two.base+'/sequences/preview',{all:true})).status,409);
 });
 
-test('Generation Quality override drives the actual frame count and checkpoint settings',async t=>{
-  const mock=await mockComfy();t.after(()=>mock.close());
-  const f=await app(t,{mock});
-  const {base}=await project(f);
-  const current=(await f.state()).creative[base.split('/').at(-1)];
-  const updated=await f.post(base+'/creative/config',{version:current.version,config:{...current.config,generation:{...current.config.generation,quality:'Premium'}}});
-  assert.equal(updated.status,200,JSON.stringify(updated.body));
-  const ok=await f.post(base+'/creative/approve',{version:updated.body.version});
-  assert.equal(ok.status,200,JSON.stringify(ok.body));
-  const sheet=(await f.get(base+'/sequences')).body;
-  const shot=sheet.shots[0],walk=shot.sequences.find(s=>s.kind==='character');
-  const requirements=sheet.assets.filter(a=>a.uses.some(u=>u.sequenceId===walk.id));
-  assert.equal(requirements.length,8);
-  const result=await f.post(base+'/sequences/inspect-generation',{sequenceId:walk.id,frame:6});
-  assert.equal(result.status,200,JSON.stringify(result.body));
-  assert.equal(result.body.items[0].steps,35);
-  assert.equal(mock.state.submissions,0);
-});
-
 test('review tokens reject an edited shot, preserving unrelated approvals',async t=>{
  const {sequenceControlFixture}=await import('./helpers/sequence-control-fixture.mjs');
  const f=await app(t),{scope,shot,other,camera}=await sequenceControlFixture(f);
@@ -284,23 +195,6 @@ test('review tokens reject an edited shot, preserving unrelated approvals',async
  const next=await f.post(scope+'/preview',{shotId:shot.id});
  assert.notDeepEqual(next.body.reviewVersions,first.body.reviewVersions);
  assert.equal((await f.post(scope+'/approve-shots',{shotId:shot.id,expectedVersions:next.body.reviewVersions})).status,200);
-});
-
-
-
-test('offline ComfyUI reports unverified capabilities and does not enqueue sequence image work',async t=>{
-  const mock=await mockComfy();
-  const f=await app(t,{mock});const {base,approve}=await project(f);
-  assert.equal((await approve()).status,200,'planning approval does not depend on generated artwork');
-  await mock.close();
-  const status=(await f.get('/imagegen/status')).body;
-  assert.equal(status.connection.ok,false);
-  assert.ok(status.localProduction.length>0&&status.localProduction.every(x=>x.state==='unverified'));
-  const before=(await f.state()).jobs.length;
-  const rejected=await f.post(base+'/sequences',{confirm:true});
-  assert.ok(rejected.status>=400,JSON.stringify(rejected.body));
-  assert.equal((await f.state()).jobs.length,before);
-  assert.equal(mock.state.submissions,0);
 });
 
 test('reviewed endpoint repair preserves prepared artwork and unrelated approvals after creative reapproval',async t=>{
@@ -372,50 +266,8 @@ test('reviewed endpoint repair preserves prepared artwork and unrelated approval
   assert.equal((await f.get(scope)).body.approvals.compose,true);
 });
 
-test('full-frame primary object reference is reconciled, counted and selectable',async t=>{
-  const mock=await mockComfy();t.after(()=>mock.close());
-  const f=await app(t,{mock});
-  const {base,approve}=await project(f,draft=>{
-    for(const q of draft.scenes[0].production.shots){
-      const bg=q.sequences.find(s=>s.kind==='background');
-      q.sequences=[{...bg,fullFrame:true,method:'static',track:'full-frame',description:'Traveler holding a brass lantern in the forest',poses:[],frameHint:1,stateDirections:[{state:'Static composition',change:'new-composition',preserve:'Same lantern',visibleSubjectIds:['lantern'],primaryConditioningId:'lantern'}]},...q.sequences.filter(s=>s.kind==='narration')];
-    }
-  });
-  assert.equal((await approve()).status,200);
-  const initial=await f.get(base+'/sequences');
-  assert.equal(initial.status,200,JSON.stringify(initial.body));
-  const key='object:lantern';
-  const required=initial.body.references.find(r=>r.key===key);
-  assert.ok(required,'full-frame object needs its own persistent requirement');
-  assert.equal(initial.body.referenceNeeds.find(r=>r.key===key)?.stage,'missing');
-  assert.equal(initial.body.referenceReadiness.find(r=>r.key===key)?.id,required.id);
-  assert.equal(initial.body.missingReferences.find(r=>r.key===key)?.id,required.id);
-  assert.equal(mock.state.submissions,0,'local reconciliation never renders an image');
-  const started=await productionAssets(f,base,{referencesOnly:true,referenceMode:'missing',referenceKeys:[key],confirm:true});
-  assert.equal(started.status,202,JSON.stringify(started.body));
-  assert.deepEqual(started.body.referenceIds,[required.id]);
-  await until(async()=>(await job(f,started.body.id))?.state==='completed');
-  assert.equal(mock.state.submissions,1);
-  const after=await f.get(base+'/sequences');
-  assert.equal(after.body.referenceReadiness.find(r=>r.key===key)?.stage,'review');
-  assert.equal(after.body.referenceNeeds.find(r=>r.key===key)?.stage,'review');
-  assert.equal(after.body.references.filter(r=>r.key===key).length,1);
-  assert.equal(after.body.missingReferences.some(r=>r.key===key),false);
-  // Regenerating adds a candidate for an approved identity and leaves the approval in place.
-  const [candidate]=(await f.state()).imagegen.results;
-  assert.equal((await f.post(`/asset-list/${required.id}/approve`,{resultId:candidate.id})).status,200);
-  assert.equal((await productionAssets(f,base,{referencesOnly:true,referenceMode:'all',confirm:true})).body.referenceIds.includes(required.id),false,'approved references are not generated again');
-  const before=mock.state.submissions;
-  const again=await productionAssets(f,base,{referencesOnly:true,referenceMode:'regenerate',referenceKeys:[key],confirm:true});
-  assert.equal(again.status,202,JSON.stringify(again.body));
-  assert.deepEqual(again.body.referenceIds,[required.id]);
-  await until(async()=>(await job(f,again.body.id))?.state==='completed');
-  assert.equal(mock.state.submissions,before+1);
-  assert.equal((await f.get(base+'/sequences')).body.referenceReadiness.find(r=>r.key===key)?.stage,'approved');
-});
-
 test('complete shot artwork refuses a transparent import but accepts an opaque one with an alpha channel',async t=>{
-  const {encodePng}=await import('../app/server/imagegen/matte.mjs');
+  const {encodePng}=await import('../app/server/images/codec.mjs');
   const f=await app(t),{base,approve}=await project(f,draft=>{
     for(const q of draft.scenes[0].production.shots){
       const bg=q.sequences.find(s=>s.kind==='background');

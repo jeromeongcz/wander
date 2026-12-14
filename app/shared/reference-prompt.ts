@@ -115,7 +115,7 @@ export function compileReferencePrompt({kind,name,description='',fields={},style
 export type ReferencePromptInput={face?:boolean;kind:string;name:string;description?:string;fields?:Record<string,string>;style:string;theme?:string;prompt?:string|null;negative?:string|null;appearanceState?:ExternalAppearanceState};
 
 /**
- * The reference prompt for one asset. The native profile is what ComfyUI receives and must not change for unchanged inputs.
+ * The reference prompt for one asset. The native profile is matched against saved pictures and must not change for unchanged inputs.
  * The external profile is copied for an outside image generator: same identity, style and composition, no word budget.
  */
 export function referencePromptPlan(input:ReferencePromptInput,{profile='native',model='sdxl'}:{profile?:'native'|'external';model?:string}={}):ReferencePrompt&{identity:{appearance:Record<string,string>}}{

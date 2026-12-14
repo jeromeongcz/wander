@@ -1,7 +1,7 @@
 // A repair batch may carry the full scope of several shots, so its size limit is larger than the 28 KB used for other prompts.
 import assert from 'node:assert/strict';
 import {test} from 'node:test';
-import {app} from './helpers/imagegen-fixtures.mjs';
+import {app} from './helpers/app-fixtures.mjs';
 import {p,config,fixture,compile} from './fixtures/adaptive-motion-scene.mjs';
 
 test('the repair size estimate reports the repair batch limit, and a fitting batch is marked as fitting',async t=>{

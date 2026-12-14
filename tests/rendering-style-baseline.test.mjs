@@ -1,13 +1,14 @@
-// Phase 0 baseline for Rendering Style Consistency V2. Local only: compilers and a mock ComfyUI, no AI or image generation.
+// Phase 0 baseline for Rendering Style Consistency V2. Local only: compilers only, no AI or image generation.
 // Passing tests lock in what works today. Tests marked `todo` describe a gap a later phase must close; they run and are
 // reported, but do not fail the suite. Remove the mark when the phase lands.
 import assert from 'node:assert/strict';
 import {test} from 'node:test';
 import {readFile} from 'node:fs/promises';
-import {protectStyle} from '../app/shared/protected-style.ts';
 import {styleMatch,styleImpactMessage} from '../app/shared/style-compatibility.ts';
 import {compileReferencePrompt} from '../app/shared/reference-prompt.ts';
-import {app,mockComfy,job,until,generateReferences,productionAssets} from './helpers/imagegen-fixtures.mjs';
+import {app,png,uploadReference} from './helpers/app-fixtures.mjs';
+import {join} from 'node:path';
+import {createStore} from '../app/server/store.mjs';
 import {sequenceControlFixture} from './helpers/sequence-control-fixture.mjs';
 import {styles,compileFor,priorityStyles} from '../benchmarks/rendering-style-v2/compile.mjs';
 import {renderingStyleByName} from '../app/shared/rendering-styles.ts';
@@ -34,20 +35,13 @@ for(const style of styles)test(style+': every image compiler carries the style a
     assert.ok(built.negative.includes(technique(style).negative.split(',')[0]),kind+' reference negative: '+built.negative);
   }
   assert.ok(has(c.keyframe.positive,firstPhrase(style)),c.keyframe.positive);
-  assert.ok(c.fullFrame.dispatched.includes('Rendering style: '+style),c.fullFrame.dispatched);
+  assert.ok(c.fullFrame.positive.includes('Rendering style: '+style),c.fullFrame.positive);
   assert.ok(c.fullFrame.negative.includes(technique(style).negative),c.fullFrame.negative);
 });
 
 test('object references ask for a photograph only in photographic styles',()=>{
   const photographic=['Photorealistic','Documentary'];
   assert.deepEqual(styles.filter(s=>!photographic.includes(s)&&/photograph/i.test(compileFor(s).reference.object.positive)),[]);
-});
-
-test('dispatched shot prompts state the style early, right after the current state',()=>{
-  for(const style of styles){
-    const text=compileFor(style).fullFrame.dispatched,before=text.slice(0,text.indexOf('Rendering style:')).split(/\s+/).length;
-    assert.ok(before<=30,style+' states its style after '+before+' words');
-  }
 });
 
 test('references state the style right after the subject and keep it when the description is long',()=>{
@@ -121,56 +115,17 @@ test('an answer saved before the directive is still recognised from the same req
   assert.equal(withoutStyle(withoutStyle(prompt)),withoutStyle(prompt));
 });
 
-// ---- what actually reaches ComfyUI ----
-const conditioning=mock=>[...mock.state.jobs.values()].map(j=>({positive:j.workflow[2].inputs.text,negative:j.workflow[3].inputs.text,checkpoint:j.workflow[1].inputs.ckpt_name}));
-const settled=async(f,id)=>until(async()=>['completed','failed'].includes((await job(f,id))?.state),'job did not finish',20000);
-
+// A picture made before WanderHub stopped generating them carries its style; an upload does not. This stamps one that way.
 async function dispatch(t,style){
-  const mock=await mockComfy();t.after(()=>mock.close());
-  const f=await app(t,{mock}),setup=await sequenceControlFixture(f,{prepare:false,reference:true,renderingStyle:style});
+  const f=await app(t),setup=await sequenceControlFixture(f,{prepare:false,reference:true,renderingStyle:style});
   const sheet=(await f.get(setup.scope)).body,reference=sheet.references.find(r=>r.kind==='background');
-  const first=await generateReferences(f,setup.id,{scope:'selected',requirementIds:[reference.id],count:1,confirm:true});
-  assert.equal(first.status,202,JSON.stringify(first.body));await settled(f,first.body.id);
-  const result=(await f.state()).imagegen.results.find(r=>r.requirement_id===reference.id);
-  return {mock,f,setup,reference,result};
+  const {id}=await uploadReference(f,reference.id,png(1152,648));
+  const store=createStore(join(f.dir,'wanderer.sqlite'));
+  const meta=JSON.parse(store.get('SELECT meta FROM imagegen_results WHERE id=?',id).meta);
+  store.run('UPDATE imagegen_results SET meta=? WHERE id=?',JSON.stringify({...meta,renderingStyle:style}),id);store.close();
+  const result=(await f.state()).imagegen.results.find(r=>r.id===id);
+  return {f,setup,reference,result};
 }
-
-const assertStyled=(workflow,style)=>{
-  assert.ok(has(workflow.positive,firstPhrase(style)),workflow.positive);
-  assert.ok(has(workflow.negative,technique(style).negative.split(',')[0]),workflow.negative);
-};
-
-for(const style of styles)test(style+': the dispatched reference and shot workflows carry the style',async t=>{
-  const {mock}=await dispatch(t,style);
-  assert.equal(conditioning(mock).length,1,'the reference was dispatched');
-  assertStyled(conditioning(mock)[0],style);
-  // The shot frame is dispatched from a project without identity conditioning: the mock ComfyUI has no IP-Adapter nodes.
-  const shots=await mockComfy();t.after(()=>shots.close());
-  const f=await app(t,{mock:shots}),setup=await sequenceControlFixture(f,{prepare:false,renderingStyle:style});
-  const frames=await productionAssets(f,'/projects/'+setup.id,{shotId:setup.shot.id,confirm:true});
-  assert.equal(frames.status,202,JSON.stringify(frames.body));await settled(f,frames.body.id);
-  assert.ok(conditioning(shots).length>=1,'a shot frame was dispatched');
-  for(const workflow of conditioning(shots))assertStyled(workflow,style);
-});
-
-test('a dispatched full-frame shot states the style early for every style',async t=>{
-  for(const style of styles){
-    const mock=await mockComfy();t.after(()=>mock.close());
-    const f=await app(t,{mock}),setup=await sequenceControlFixture(f,{prepare:false,fullFrame:true,renderingStyle:style});
-    const frames=await productionAssets(f,'/projects/'+setup.id,{shotId:setup.shot.id,confirm:true});
-    assert.equal(frames.status,202,JSON.stringify(frames.body));await settled(f,frames.body.id);
-    const [{positive}]=conditioning(mock),at=positive.indexOf('Rendering style: '+style);
-    assert.ok(at>=0,positive);
-    assert.ok(at<positive.indexOf('Single finished full-frame'),style+' trails the general instructions: '+positive);
-  }
-});
-
-test('a hand-corrected prompt cannot drop the style',async t=>{
-  const {mock,f,setup,reference}=await dispatch(t,'Watercolor');
-  const again=await generateReferences(f,setup.id,{scope:'selected',requirementIds:[reference.id],overrides:{[reference.id]:{positive:'a narrow road between trees'}},confirm:true});
-  assert.equal(again.status,202,JSON.stringify(again.body));await settled(f,again.body.id);
-  assert.ok(conditioning(mock).at(-1).positive.includes(firstPhrase('Watercolor')),conditioning(mock).at(-1).positive);
-});
 
 async function changeStyle(f,setup,style){
   const base='/projects/'+setup.id,plan=async()=>(await f.state()).creative[setup.id];
@@ -194,81 +149,6 @@ test('an approved reference in another style reads as outdated, not as a draft t
   assert.equal((await f.state()).imagegen.requirements.find(r=>r.id===reference.id).referenceStatus,'outdated');
 });
 
-test('reusing a candidate’s settings after a style change does not send the old style',async t=>{
-  const {mock,f,setup,reference,result}=await dispatch(t,'Anime');
-  await changeStyle(f,setup,'Watercolor');
-  const {positive,negative,seed}=result.meta;
-  const again=await generateReferences(f,setup.id,{scope:'selected',requirementIds:[reference.id],overrides:{[reference.id]:{positive,negative,seed:seed+1}},confirm:true});
-  assert.equal(again.status,202,JSON.stringify(again.body));await settled(f,again.body.id);
-  const sent=conditioning(mock).at(-1);
-  assert.ok(!sent.positive.includes(firstPhrase('Anime')),sent.positive);
-  assert.ok(has(sent.positive,firstPhrase('Watercolor')),sent.positive);
-  assert.ok(!sent.negative.includes('photographic rendering'),sent.negative);
-});
-
-// ---- protected style (Phase 3) ----
-test('protection is idempotent, leaves compiled prompts alone and only rewrites edited ones',()=>{
-  for(const style of styles){
-    const c=compileFor(style);
-    const compiled=[[c.keyframe,true],...Object.entries(c.reference).map(([kind,built])=>[built,kind==='character']),[{positive:c.fullFrame.dispatched,negative:c.fullFrame.negative},true]];
-    for(const [built,people] of compiled){
-      const once=protectStyle(built.positive,built.negative,style,{people});
-      assert.equal(once.positive,built.positive,style+' compiled prompt was rewritten');
-    }
-    const edited=protectStyle('a quiet road at dusk, wet asphalt','blurry',style,{edited:true});
-    assert.ok(edited.positive.startsWith('a quiet road at dusk, Rendering style: '+style+';'),edited.positive);
-    for(const phrase of technique(style).positive.split(', '))assert.ok(has(edited.positive,phrase),style+' lost '+phrase);
-    assert.ok(edited.negative.includes(technique(style).negative.split(',')[0]),edited.negative);
-    const twice=protectStyle(edited.positive,edited.negative,style,{edited:true});
-    assert.deepEqual([twice.positive,twice.negative,twice.notes],[edited.positive,edited.negative,[]]);
-  }
-});
-
-test('switching from any style to any other leaves none of the old style behind',()=>{
-  for(const from of styles)for(const to of styles){
-    if(from===to)continue;
-    const old=compileFor(from).fullFrame,corrected=old.dispatched+'\nMotion correction: lift the left hand';
-    const out=protectStyle(corrected,old.negative,to,{edited:true});
-    assert.ok(!out.positive.includes('Rendering style: '+from+';'),from+' to '+to+': '+out.positive);
-    assert.ok(has(out.positive,firstPhrase(to)),from+' to '+to);
-    assert.ok(out.positive.includes('Motion correction: lift the left hand'),from+' to '+to);
-    assert.ok(out.positive.includes('Current visual state: Traveler stands on the wet road'),from+' to '+to);
-  }
-});
-
-test('a motion correction on a full-frame shot keeps the style even when the compiled prompt is cut',async t=>{
-  const mock=await mockComfy();t.after(()=>mock.close());
-  const f=await app(t,{mock}),setup=await sequenceControlFixture(f,{prepare:false,fullFrame:true,renderingStyle:'Claymation'});
-  // A correction remakes a picture that exists, so make the first one.
-  const made=await productionAssets(f,'/projects/'+setup.id,{shotId:setup.shot.id,confirm:true});
-  assert.equal(made.status,202,JSON.stringify(made.body));await settled(f,made.body.id);
-  const row=(await f.get(setup.scope)).body.assets[0];
-  // The screen cuts the compiled prompt before adding the correction; here the cut removes the style entirely.
-  const cut=row.prompt.slice(0,row.prompt.indexOf('Rendering style:'));
-  const sent=await f.post(setup.scope,{replace:true,confirm:true,
-    corrections:{[row.fingerprint]:{positive:cut+'\nMotion correction: lift the left hand',negative:row.negative}}});
-  assert.equal(sent.status,202,JSON.stringify(sent.body));
-  await settled(f,sent.body.id);
-  const {positive}=conditioning(mock).at(-1);
-  assert.ok(has(positive,firstPhrase('Claymation')),positive);
-  assert.ok(positive.includes('Motion correction: lift the left hand'),positive);
-});
-
-test('a failed shot job cannot be retried with the old recipe after the style changes',async t=>{
-  const mock=await mockComfy();t.after(()=>mock.close());for(let n=1;n<=4;n++)mock.state.failNumbers.add(n);
-  const f=await app(t,{mock}),setup=await sequenceControlFixture(f,{prepare:false,fullFrame:true,renderingStyle:'Anime'});
-  const first=await productionAssets(f,'/projects/'+setup.id,{shotId:setup.shot.id,confirm:true});
-  assert.equal(first.status,202,JSON.stringify(first.body));await settled(f,first.body.id);
-  assert.equal((await job(f,first.body.id)).state,'failed');
-  await changeStyle(f,setup,'Watercolor');
-  const sent=mock.state.submissions;
-  for(const path of ['/image-retry','/sequence-retry']){
-    const retry=await f.post('/jobs/'+first.body.id+path,{});
-    assert.ok(retry.status>=400,path+': '+JSON.stringify(retry.body));
-  }
-  assert.equal(mock.state.submissions,sent,'nothing was dispatched');
-});
-
 // ---- artwork lifecycle (Phase 4) ----
 test('an image made in another style cannot be approved or adopted, and matching the style again restores it',async t=>{
   const {f,setup,reference,result}=await dispatch(t,'Anime');
@@ -286,17 +166,14 @@ test('an image made in another style cannot be approved or adopted, and matching
 test('changing the style counts as outdated, never as missing, and the count is shown before saving',async t=>{
   const {f,setup,reference,result}=await dispatch(t,'Anime');
   assert.equal((await f.post('/asset-list/'+reference.id+'/approve',{resultId:result.id})).status,200);
-  const frames=await productionAssets(f,'/projects/'+setup.id,{shotId:setup.shot.id,confirm:true});
   const impact=async style=>(await f.get('/projects/'+setup.id+'/style-impact?style='+encodeURIComponent(style))).body;
   assert.deepEqual(await impact('Anime'),{style:'Anime',references:0,shotPictures:0,unrecorded:0});
   assert.equal((await impact('Watercolor')).references,1);
   assert.equal((await f.get('/projects/'+setup.id+'/style-impact?style=Nope')).status,400);
-  assert.ok(frames.status<500);
   await changeStyle(f,setup,'Watercolor');
   const row=(await f.state()).imagegen.requirements.find(r=>r.id===reference.id);
   assert.equal(row.referenceStatus,'outdated');assert.equal(row.referenceStyle,'other');
-  const missing=await f.post('/projects/'+setup.id+'/imagegen/plan',{scope:'missing',includeOptional:true});
-  assert.ok(!(missing.body.items??[]).some(i=>i.requirementId===reference.id),'outdated is not also counted as missing');
+  assert.notEqual(row.referenceStatus,'missing','outdated is not also counted as missing');
 });
 
 test('artwork with no recorded style is never reported as a match',()=>{
@@ -320,18 +197,4 @@ test('changing the style marks an approved reference outdated and gives shot fra
   assert.equal((await f.post(base+'/creative/approve',{version:state.creative[setup.id].version,continue:true})).status,200);
   const after=(await f.get(setup.scope)).body.assets.map(a=>a.fingerprint);
   assert.deepEqual(after.filter(x=>before.includes(x)),[]);
-});
-
-test('a failed reference job cannot be retried with the old recipe after the style changes',async t=>{
-  const mock=await mockComfy();t.after(()=>mock.close());for(let n=1;n<=4;n++)mock.state.failNumbers.add(n); // every automatic attempt fails
-  const f=await app(t,{mock}),setup=await sequenceControlFixture(f,{prepare:false,reference:true,renderingStyle:'Anime'});
-  const reference=(await f.get(setup.scope)).body.references.find(r=>r.kind==='background');
-  const first=await generateReferences(f,setup.id,{scope:'selected',requirementIds:[reference.id],count:1,confirm:true});
-  assert.equal(first.status,202,JSON.stringify(first.body));await settled(f,first.body.id);
-  assert.equal((await job(f,first.body.id)).state,'failed');
-  await changeStyle(f,setup,'Watercolor');
-  const sent=mock.state.submissions;
-  const retry=await f.post('/jobs/'+first.body.id+'/image-retry',{});
-  assert.equal(retry.status,409,JSON.stringify(retry.body));
-  assert.equal(mock.state.submissions,sent,'nothing was dispatched');
 });

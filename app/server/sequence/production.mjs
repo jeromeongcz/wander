@@ -1,13 +1,9 @@
-import {nativePromptMaxCharacters} from '../../shared/native-prompt-limits.ts';
 import {motionBudgetFinding} from '../../shared/motion-coverage.ts';
 import {needsGeneration} from '../../shared/reference-eligibility.ts';
-import {assembleCorrection} from '../../shared/prompt-assembly.ts';
 import {anonymousImportance} from '../../shared/sequences.ts';
-import {resolveRenderingStyle} from '../../shared/rendering-styles.ts';
-import {namesOtherTechnique,instructionConflict} from '../../shared/style-conflicts.ts';
 import {mapSequenceLayerFrames} from '../../shared/sequence-frame.ts';
 import {applyComposition,normalizeComposition} from './composition.mjs';
-import {migrateVisualConfig,effectiveGenerationQuality,estimateGeneration} from '../../shared/image-generation-v2.ts';
+import {migrateVisualConfig,effectiveGenerationQuality} from '../../shared/image-generation-v2.ts';
 import {localLanguageRoute} from '../audio/multilingual.mjs';
 import {describeConsistency,detectLandmarks,trackPoints} from './landmarks.mjs';
 import {wantsSequences} from '../../shared/sequences.ts';
@@ -449,26 +445,6 @@ export function createSequenceProduction({store,creative,imagegen,publish,media,
   function lifecycle(loaded,frame,candidates=artworkCandidates(loaded,frame),operation=null){
     return resolveArtworkLifecycle({binding:loaded.bindings.get(frame.fingerprint),candidates,referenceOutdated:frame.referenceOutdated,operation,visualRequired:frame.fullFrame===true});
   }
-  function imageOperations(id){
-    const states=new Map();
-    const rows=all(`SELECT g.request,j.state,j.id FROM imagegen_jobs g JOIN jobs j ON j.id=g.job_id JOIN scenes s ON s.id=j.scene_id
-      WHERE s.project_id=? ORDER BY j.created DESC,j.rowid DESC LIMIT 100`,id);
-    for(const row of rows){
-      const tasks=new Map(all('SELECT task_index,state FROM imagegen_image_tasks WHERE job_id=?',row.id).map(t=>[t.task_index,t.state]));
-      let index=0;
-      for(const item of JSON.parse(row.request).items??[]){
-        const count=Number.isSafeInteger(item.count)&&item.count>0?item.count:1;
-        if(item.sequenceKey){
-          const state=tasks.get(index);
-          // A running or waiting job outranks an older or newer finished one.
-          if(['running','queued'].includes(row.state)&&state!=='completed'&&state!=='failed')states.set(item.sequenceKey,'generating');
-          else if(!states.has(item.sequenceKey))states.set(item.sequenceKey,state==='failed'||row.state==='failed'&&state!=='completed'?'failed':null);
-        }
-        index+=count;
-      }
-    }
-    return states;
-  }
   // Reconcile missing plan-derived rows locally before computing any reference
   // gate or image fingerprint. The additive pass never edits or removes a saved reference.
   function loadWithReferences(id,options={}){
@@ -479,18 +455,16 @@ export function createSequenceProduction({store,creative,imagegen,publish,media,
   // Read-only Creative Studio estimate: reuse the authoritative planner before plan approval.
   // No reference sync, candidate activation, job or generation; execution still uses approval-gated load().
   function planningBudget(id,{shotId,sceneId}={}){
-    const loaded=load(id,{planningPreview:true}),{plan,byKey}=loaded;
+    const loaded=load(id,{planningPreview:true}),{plan}=loaded;
     if(shotId&&!loaded.shots.some(s=>s.id===shotId)||sceneId&&!loaded.shots.some(s=>s.sceneId===sceneId))throw err(400,'Choose a saved scene or shot for the artwork estimate.');
     const scoped=plan.assets.filter(row=>(!shotId||row.uses.some(u=>u.shotId===shotId))&&(!sceneId||row.uses.some(u=>u.sceneId===sceneId)));
     const missing=scoped.filter(row=>lifecycle(loaded,row).needsGeneration&&!coveredByClip(id,loaded,row)).length;
-    const samples=[...byKey.values()].flatMap(rows=>rows.slice(0,1)).map(row=>({model:row.model,quality:row.meta?.quality,seconds:row.seconds}));
-    const timing=estimateGeneration(samples,missing);
     const references=imagegen.requirements?.list().filter(row=>row.project_id===id)??[];
-    const pending=imageOperations(id),budgetCheck=generationBudget(loaded,scoped.filter(row=>lifecycle(loaded,row).needsGeneration&&pending.get(row.fingerprint)!=='generating').length),finding=motionBudgetFinding(budgetCheck);
+    const budgetCheck=generationBudget(loaded,scoped.filter(row=>lifecycle(loaded,row).needsGeneration).length),finding=motionBudgetFinding(budgetCheck);
     return {budgetCheck,motionFindings:finding?[finding]:[],assets:scoped.map(row=>({fingerprint:row.fingerprint})),
       referenceReadiness:requiredReferences(id,loaded,scoped,references,imagegen.referenceResults(id),false,true),
       budget:Number.isFinite(loaded.budget)?loaded.budget:null,
-      summary:{missing,reusable:scoped.filter(row=>!!row.assetId).length,estimatedSeconds:timing.seconds,measured:timing.measured}};
+      summary:{missing,reusable:scoped.filter(row=>!!row.assetId).length}};
   }
   function inspect(id,{fps}={}){
     fps??=outputRate(id);
@@ -512,13 +486,9 @@ export function createSequenceProduction({store,creative,imagegen,publish,media,
     const approvals=approvalStatus(id,fps);
     const missingRows=plan.assets.filter(x=>lifecycle(loaded,x).needsGeneration&&!coveredByClip(id,loaded,x));
     const missing=missingRows.length;
-    const operations=imageOperations(id);
-    const timingSamples=[...byKey.values()].flatMap(x=>x.slice(0,1)).map(x=>({model:x.model,quality:x.meta?.quality,seconds:x.seconds}));
-    const measuredCount=timingSamples.filter(s=>Number.isFinite(s.seconds)&&s.seconds>1).length;
-    const timing=estimateGeneration(timingSamples,missing);
     const references=imagegen.requirements?.list().filter(r=>r.project_id===id)??[];
     const referenceCandidates=imagegen.referenceResults(id);
-    const opening=openingGate(loaded,missingRows.filter(row=>operations.get(row.fingerprint)!=='generating'));
+    const opening=openingGate(loaded,missingRows);
     const openingWaiting=openingGate(loaded,plan.assets).waiting;
     const openings=[...new Set(openingSequences(plan).map(seq=>seq.assets[0]))].map(fingerprint=>({fingerprint,approved:openingApproved(loaded,fingerprint)}));
     const referenceNeeds=requiredReferences(id,loaded,opening.ready,references,referenceCandidates,false,false,true);
@@ -531,7 +501,7 @@ export function createSequenceProduction({store,creative,imagegen,publish,media,
     const failedPreparation=preparationResults?{jobId:prepJob,items:preparationResults.items.filter(x=>x.state==='failed')}:null;
     const artworkRows=plan.assets.map(x=>{
       const candidates=artworkCandidates(loaded,x).map(c=>({...c,...candidateVisualReview(id,x,c.id,visualReviews)}));
-      return {...x,covered:coveredByClip(id,loaded,x),candidateCount:loaded.candidateCounts.get(x.fingerprint)??0,candidates,binding:bindings.get(x.fingerprint)??null,lifecycle:lifecycle(loaded,x,candidates,operations.get(x.fingerprint)??(failedPreparation?.items.some(p=>p.fingerprint===x.fingerprint)?'failed':null))};
+      return {...x,covered:coveredByClip(id,loaded,x),candidateCount:loaded.candidateCounts.get(x.fingerprint)??0,candidates,binding:bindings.get(x.fingerprint)??null,lifecycle:lifecycle(loaded,x,candidates,(failedPreparation?.items.some(p=>p.fingerprint===x.fingerprint)?'failed':null))};
     });
     const currentSlots=plan.assets.length-missing;
     // Count recorded consumption, not estimates. Include discarded originals
@@ -555,7 +525,7 @@ export function createSequenceProduction({store,creative,imagegen,publish,media,
     const acceptedGeneratedStates=plan.assets.filter(frame=>loaded.visualAccepted.has(frame.fingerprint)&&generatedStates.get(frame.fingerprint)?.has(bindings.get(frame.fingerprint)?.original_id));
     const candidatesForAccepted=acceptedGeneratedStates.reduce((n,frame)=>n+generatedStates.get(frame.fingerprint).size,0);
     const resourceUsage={imageSamples:imageUsage.samples,imageSeconds:imageUsage.seconds,aiByProcess:totals,acceptedGeneratedStates:acceptedGeneratedStates.length,candidatesForAccepted,generatedCandidatesPerAcceptedState:acceptedGeneratedStates.length?candidatesForAccepted/acceptedGeneratedStates.length:null};
-    const preflight={policy:loaded.config.generation?.productionMode??'fast',capabilities:'unverified',resourceUsage,summary:{planned:plan.assets.length,currentSlots,missing,readyMissing:opening.ready.length,deferred:new Set(opening.waiting.map(item=>item.fingerprint)).size,referenceBlockers:referenceNeeds.length,budgetRemaining:Number.isFinite(budget)?Math.max(0,budget-currentSlots):null,measuredSamples:measuredCount},findings:artworkRows.filter(a=>!a.covered).flatMap(a=>[
+    const preflight={policy:loaded.config.generation?.productionMode??'fast',capabilities:'unverified',resourceUsage,summary:{planned:plan.assets.length,currentSlots,missing,readyMissing:opening.ready.length,deferred:new Set(opening.waiting.map(item=>item.fingerprint)).size,referenceBlockers:referenceNeeds.length,budgetRemaining:Number.isFinite(budget)?Math.max(0,budget-currentSlots):null},findings:artworkRows.filter(a=>!a.covered).flatMap(a=>[
       ...(a.compiler?.conflicts??[]).map(f=>({...f,fingerprint:a.fingerprint})),
       ...(missingRows.some(m=>m.fingerprint===a.fingerprint)&&a.referenceOutdated?[{fingerprint:a.fingerprint,severity:'blocking',code:'stale-reference',detail:'A relevant approved reference is outdated; review the dependency before replacing artwork.'}]:[]),
       ...(a.compiler?.requiredOmissions?.length?[{fingerprint:a.fingerprint,severity:'blocking',code:'prompt-budget',detail:'Essential prompt fields omitted: '+a.compiler.requiredOmissions.join(', ')}]:[]),
@@ -575,7 +545,7 @@ export function createSequenceProduction({store,creative,imagegen,publish,media,
     const clipRows=[...all('SELECT shot_id AS shotId,candidate_id AS candidateId,fingerprint,start_seconds AS s,end_seconds AS e FROM shot_video_sources WHERE project_id=?',id).map(r=>({...r,kind:'full-shot',coverage:'shot'})),
       ...all('SELECT shot_id AS shotId,candidate_id AS candidateId,fingerprint,start_seconds AS s,end_seconds AS e FROM shot_interval_sources WHERE project_id=?',id).map(r=>({...r,kind:'interval',coverage:intervalIsOpening(loaded,r.fingerprint)?'opening':'keyframe'}))];
     const staleClips=clipRows.filter(r=>!clipCurrent(id,r.fingerprint,r.coverage,r.s,r.e)).map(r=>({candidateId:r.candidateId,shotId:r.shotId,kind:r.kind}));
-    return {...plan,preflight,artworkCounts,staleClips,openingFrameApproval:{enabled:openings.length>0,openings,waiting:openingWaiting,readyMissing:opening.ready.length},nativeCutout:process.platform==='darwin',selectedFps:fps,renderingStyle:migrateVisualConfig(loaded.config,loaded.draft.artDirection?.fields).renderingStyle,preparationResults,failedPreparation,artisticDirection:[migrateVisualConfig(loaded.config,loaded.draft.artDirection?.fields).visualTheme,...Object.entries(loaded.draft.artDirection?.fields??{}).filter(([label,value])=>label!=='Art style'&&typeof value==='string'&&value.trim()).map(([label,value])=>label+': '+value.trim().replace(/[.;]+$/,''))].filter(Boolean).join('; '),referenceReadiness,missingReferences,voiceOptions:language==='English'?voiceOptions():[],recoveredShots:loaded.recovered,referenceCandidates,references:references.map(r=>r.chosen_asset_id?{...r,chosenMime:get('SELECT mime FROM assets WHERE id=?',r.chosen_asset_id)?.mime??null}:r),referenceNeeds,summary:{...plan.summary,missing,estimatedSeconds:timing.seconds,measured:timing.measured,estimate:timing.basis},shots,audio,approvals,sceneVersions:sceneVersionSummaries(id,loaded,approvals),landmarks:landmarkReport,attachments:Object.fromEntries(attachments),adjustments:Object.fromEntries(adjustments),budget:Number.isFinite(budget)?budget:null,assets:artworkRows.map(row=>({...row,continuityReview:continuityReviews.has(row.fingerprint)}))};
+    return {...plan,preflight,artworkCounts,staleClips,openingFrameApproval:{enabled:openings.length>0,openings,waiting:openingWaiting,readyMissing:opening.ready.length},nativeCutout:process.platform==='darwin',selectedFps:fps,renderingStyle:migrateVisualConfig(loaded.config,loaded.draft.artDirection?.fields).renderingStyle,preparationResults,failedPreparation,artisticDirection:[migrateVisualConfig(loaded.config,loaded.draft.artDirection?.fields).visualTheme,...Object.entries(loaded.draft.artDirection?.fields??{}).filter(([label,value])=>label!=='Art style'&&typeof value==='string'&&value.trim()).map(([label,value])=>label+': '+value.trim().replace(/[.;]+$/,''))].filter(Boolean).join('; '),referenceReadiness,missingReferences,voiceOptions:language==='English'?voiceOptions():[],recoveredShots:loaded.recovered,referenceCandidates,references:references.map(r=>r.chosen_asset_id?{...r,chosenMime:get('SELECT mime FROM assets WHERE id=?',r.chosen_asset_id)?.mime??null}:r),referenceNeeds,summary:{...plan.summary,missing},shots,audio,approvals,sceneVersions:sceneVersionSummaries(id,loaded,approvals),landmarks:landmarkReport,attachments:Object.fromEntries(attachments),adjustments:Object.fromEntries(adjustments),budget:Number.isFinite(budget)?budget:null,assets:artworkRows.map(row=>({...row,continuityReview:continuityReviews.has(row.fingerprint)}))};
   }
   function candidateHistory(id,fingerprint,before,skip=[]){
     const {plan,byVersion,staleSources}=load(id);
@@ -601,7 +571,7 @@ export function createSequenceProduction({store,creative,imagegen,publish,media,
     if(!scene)throw err(409,'The linked production scene no longer exists.');
     return scene;
   }
-  /** Phase 3A: the authored prompt of one planned picture, copied unchanged. No AI request, no ComfyUI, no word budget. */
+  /** Phase 3A: the authored prompt of one planned picture, copied unchanged. No AI request, no word budget. */
   /** Phase 5: the complete external prompt of a picture: the same identity, style and composition as generation, with no word budget.
    * A picture without the compiled record (not a full-frame picture) falls back to the authored prompt, copied unchanged. */
   function externalFramePrompt(id,fingerprint,profile='universal'){
@@ -629,7 +599,7 @@ export function createSequenceProduction({store,creative,imagegen,publish,media,
     const negative=String(asset.negative??'').trim();
     return {fingerprint,name:asset.name,profile:'authored',positive,negative,omitted:[],
       words:positive.split(/\s+/).filter(Boolean).length,
-      note:'The authored prompt for this picture, copied unchanged. Native generation may add style guidance that is not included here.'};
+      note:'The authored prompt for this picture, copied unchanged.'};
   }
   /** Phase 7: the approved reference images used to generate this picture, for the prompt dialog. View only; not an editing surface. */
   function pictureReferences(id,fingerprint){
@@ -799,7 +769,7 @@ export function createSequenceProduction({store,creative,imagegen,publish,media,
     }
     return [...result.values()];
   }
-  function checkGenerationScope({shots},{sceneId,shotId,subjectId,sequenceId,actionId,requirementId,actionFrame,frame}){
+  function checkScope({shots},{sceneId,shotId,subjectId,sequenceId,actionId,requirementId,actionFrame,frame}){
     if(frame!==undefined&&(!sequenceId||!Number.isSafeInteger(frame)||frame<0))throw err(400,'Select one sequence and a valid frame.');
     if(actionFrame!==undefined&&(!sequenceId||!actionId||!Number.isSafeInteger(actionFrame)||actionFrame<0))throw err(400,'Select one action and a valid action frame.');
     if(requirementId!==undefined&&(typeof requirementId!=='string'||requirementId.length>128))throw err(400,'Invalid action requirement ID.');
@@ -809,203 +779,19 @@ export function createSequenceProduction({store,creative,imagegen,publish,media,
     if(actionId&&!selected.some(s=>s.actions?.some(a=>a.id===actionId)))throw err(404,'Action scope not found.');
     if(requirementId&&!selected.some(s=>s.actions?.length))throw err(404,'Action requirement scope not found.');
   }
-  // The Scene Production workspace requires every required reference in its selected scene,
-  // including dependencies of deferred/existing frames, not merely those in the current generation batch.
-  // Preserve historical API contracts for other generation callers; the workspace always opts into this strict gate.
-  function checkSceneReferenceGate(id,loaded,body={}){
-    if(body.requireSceneReferences!==true)return;
-    const sceneIds=new Set(loaded.shots.filter(q=>(!body.sceneId||q.sceneId===body.sceneId)&&(!body.shotId||q.id===body.shotId)&&(!body.sequenceId||q.sequences.some(s=>s.id===body.sequenceId))).map(q=>q.sceneId));
-    const frames=loaded.plan.assets.filter(a=>a.uses.some(u=>sceneIds.has(u.sceneId)));
-    const refs=imagegen.requirements?.list().filter(r=>r.project_id===id)??[];
-    const blockers=requiredReferences(id,loaded,frames,refs,imagegen.referenceResults(id),false,true).filter(r=>r.stage!=='approved');
-    if(blockers.length)throw err(409,'Approve all required references in Reference Artwork before generating artwork: '+blockers.map(r=>r.name).join(', ')+'. No generation was started.');
-  }
   function generationBudget(loaded,count){
-    const {project,plan,budget}=loaded,pending=imageOperations(project.id);
-    const occupied=plan.assets.filter(x=>!lifecycle(loaded,x).needsGeneration||pending.get(x.fingerprint)==='generating').length;
+    const {plan,budget}=loaded;
+    const occupied=plan.assets.filter(x=>!lifecycle(loaded,x).needsGeneration).length;
     return {requested:count,remaining:Number.isFinite(budget)?Math.max(0,budget-occupied):null,exceeds:count+occupied>budget,occupied,limit:Number.isFinite(budget)?budget:null};
   }
-  function checkGenerationBudget(loaded,count){
-    if(generationBudget(loaded,count).exceeds)throw err(409,'This generation would exceed the saved image budget. Use a smaller scope or increase the budget in Creative Studio.');
-  }
-  function assertOpeningReady(id,fingerprint){
-    const loaded=load(id);
-    const row=loaded.plan.assets.find(asset=>asset.fingerprint===fingerprint);
-    if(row&&openingGate(loaded,[row]).waiting.length)throw err(409,'Prepare and approve the opening frame before generating its remaining states.','opening_approval_required');
-  }
-  function generationPrerequisites(id,loaded,frames,body={}){
-    const gate=openingGate(loaded,frames,body);
-    const references=imagegen.requirements?.list().filter(r=>r.project_id===id)??[];
-    const candidates=imagegen.referenceResults(id);
-    const needs=imagegen.requirements?requiredReferences(id,loaded,gate.ready,references,candidates,false,false,true):[];
-    const bypass=body.bypassConsistency===true&&frames.length===1&&Number.isSafeInteger(body.frame);
-    return {...gate,needs,bypass};
-  }
-  // Reference prompts are inspected before anything is generated; without an inspection this only says what to inspect.
-  const referenceJob=async(id,requirementIds,body)=>typeof body.inspectionId==='string'
-    ?imagegen.batch(id,{inspectionId:body.inspectionId,requirementIds,confirm:body.confirm===true})
-    :{needsInspection:true,requirementIds,message:'Check the reference prompts, then generate.'};
-  async function productionAssets(id,body={}){
+  /** The required references of a selection, for listing only. */
+  function requiredReferenceList(id,body={}){
     const loaded=loadWithReferences(id);
-    if(body.referenceMode!==undefined&&!['missing','updated','all','regenerate'].includes(body.referenceMode))throw err(400,'Choose missing, updated or all required references.');
-    if(body.referenceIds!==undefined&&(!Array.isArray(body.referenceIds)||body.referenceIds.length>120||body.referenceIds.some(id=>typeof id!=='string')))throw err(400,'Choose valid reference identifiers.');
-    if(body.referenceKeys!==undefined&&(!Array.isArray(body.referenceKeys)||body.referenceKeys.length>120||body.referenceKeys.some(key=>typeof key!=='string'||key.length>240)))throw err(400,'Choose valid reference keys.');
-    if(!imagegen.requirements)throw err(501,'Reference requirements are unavailable.');
-    checkGenerationScope(loaded,body);
-    if(body.referencesOnly!==true&&body.reviewFirst!==true)checkSceneReferenceGate(id,loaded,body);
+    checkScope(loaded,body);
     const {sceneId,shotId,subjectId,sequenceId,actionId,requirementId,actionFrame,frame}=body;
-    const pending=imageOperations(id);
-    const selected=generationScope(loaded.plan,{sceneId,shotId,subjectId,sequenceId,actionId,requirementId,actionFrame,frame,missingOnly:body.referencesOnly!==true})
-      .filter(a=>body.referencesOnly===true||lifecycle(loaded,a).needsGeneration&&pending.get(a.fingerprint)!=='generating');
-    const gate=body.referencesOnly===true?{ready:selected,waiting:[]}:generationPrerequisites(id,loaded,selected,body);
-    const scoped=gate.ready;
-    const deferredCount=new Set(gate.waiting.map(item=>item.fingerprint)).size;
-    if(!scoped.length&&deferredCount)return {awaitingOpeningApproval:true,deferred:deferredCount,message:'Prepare and approve the opening frame before generating its remaining states.'};
-    if(!scoped.length)return {message:body.referencesOnly===true?'No missing references in this selection. Existing drafts and approved references were kept.':'No missing artwork in this selection. Prepare or review the existing candidates.'};
-    if(body.reviewFirst!==true&&body.referencesOnly!==true)checkGenerationBudget(loaded,scoped.length);
-    const refs=imagegen.requirements.list().filter(r=>r.project_id===id);
-    const candidates=imagegen.referenceResults(id);
-    if(body.referencesOnly===true){
-      // Regenerating covers every required identity, approved ones included. It only adds candidates.
-      const again=body.referenceMode==='regenerate';
-      const selectedReferences=requiredReferences(id,loaded,scoped,refs,candidates,false,again).filter(r=>again?true:body.referenceMode==='updated'?r.stage==='outdated':body.referenceMode==='all'?needsGeneration(r.stage)||r.stage==='outdated':needsGeneration(r.stage)).filter(r=>(!body.referenceIds||body.referenceIds.includes(r.id))&&(!body.referenceKeys||body.referenceKeys.includes(r.key)));
-      const unresolved=selectedReferences.filter(r=>!r.id);
-      if(unresolved.length)throw err(409,'Reference requirements could not be reconciled for '+unresolved.map(r=>r.name).join(', ')+'. Review these identities in the approved creative plan. No generation was started.');
-      const referenceIds=selectedReferences.map(r=>r.id);
-      if(!referenceIds.length)return {referenceIds:[],message:'No missing references in this selection. Existing drafts and approved references were kept.'};
-      const job=await referenceJob(id,referenceIds,body);
-      return {message:(again?'New reference candidates':'Missing references')+' are being generated. Existing drafts and approved references were kept.',...job,references:true,referenceIds};
-    }
-    const missing=requiredReferences(id,loaded,scoped,refs,candidates,false,false,true);
-    const prefs=migrateVisualConfig(loaded.config).generation;
-    if(missing.length){
-      const referenceIds=missing.flatMap(r=>r.id?[r.id]:[]);
-      const ready=missing.flatMap(r=>r.id&&r.stage!=='review'?[r.id]:[]);
-      if(body.reviewFirst===true||prefs.referenceGeneration==='manual'||!ready.length)return {awaitingApproval:true,references:referenceIds,referenceIds,
-        message:missing.some(r=>r.stage!=='review')?'Create or choose the required references below, then approve them before generating artwork.':'Approve the required references below, then generate artwork for this selection.'};
-      const job=await referenceJob(id,ready,body);
-      return {message:'Reference candidates are being generated. Approve them below, then generate artwork for this selection.',...job,references:true,referenceIds};
-    }
-    if(body.reviewFirst===true)return {referenceIds:[],message:'Your required references are ready. Use Generate artwork to start.'};
-    return generate(id,body);
-  }
-  async function generate(id,body,inspectOnly=false){
-    const loaded=loadWithReferences(id);
-    const revision=imagegen.generationRevision?.(id);
-    const {project,plan,shots,byKey,bindings}=loaded;
-    const {sceneId,shotId,subjectId,sequenceId,actionId,requirementId,actionFrame,frame,confirm}=body??{};
-    checkGenerationScope(loaded,body??{});
-    if(!inspectOnly)checkSceneReferenceGate(id,loaded,body??{});
-    // A batch redo names each frame and the prompt to remake it with.
-    const corrections=body?.corrections;
-    if(corrections!==undefined){
-      const text=v=>typeof v==='string'&&v.length<=nativePromptMaxCharacters&&!v.includes('\0');
-      if(inspectOnly||body.replace!==true||!corrections||typeof corrections!=='object'||Array.isArray(corrections))throw err(400,'Choose the pictures to remake.');
-      const entries=Object.values(corrections);
-      if(!entries.length||entries.length>120||entries.some(c=>!c||!text(c.positive)||!c.positive.trim()||c.negative!==undefined&&!text(c.negative)))throw err(400,`Give each picture a prompt of up to ${nativePromptMaxCharacters} characters, for at most 120 pictures.`);
-      if(['positive','negative','seed','sourceId','maskId','referenceId','poseAssetId','inspectionReceipt','frame'].some(k=>body[k]!==undefined))throw err(400,'A batch redo takes only the per-picture prompts.');
-    }
-    // A motion correction is an instruction only: the prompt is rebuilt here from the current requirements.
-    const motionCorrection=body?.motionCorrection;
-    if(motionCorrection!==undefined){
-      if(typeof motionCorrection!=='string'||!motionCorrection.trim()||motionCorrection.length>2000||motionCorrection.includes('\0'))throw err(400,'Describe the correction in up to 2000 characters.');
-      if(body.shotArtwork!=='existing'&&body.shotArtwork!=='opening'||corrections!==undefined||body.positive!==undefined)throw err(400,'A motion correction applies to selected pictures of one shot.');
-    }
-    const redo=body?.replace===true||inspectOnly;
-    // CR-005: the intent names what this request covers. 'all' covers every frame in scope and adds new candidates; approved artwork is kept.
-    if(body?.intent!==undefined&&!['missing','all','regenerate','another'].includes(body.intent))throw err(400,'Choose missing, all or another frames to generate.');
-    const intent=body?.intent??(redo?(frame!==undefined?'another':'regenerate'):'missing');
-    const newVersions=intent==='regenerate'||intent==='another';
-    // A frame can have its own model; it wins over the run's choice.
-    const own=body?.models??{};
-    if(typeof own!=='object'||Array.isArray(own)||Object.keys(own).length>300||Object.values(own).some(v=>v!=='sdxl'&&v!=='animagine'))throw err(400,'Choose Stable Diffusion XL or Animagine XL for each frame.');
-    let pose=null;
-    if(body?.poseAssetId){
-      if(frame===undefined)throw err(400,'Pose guidance applies to a single character frame.');
-      const guide=get('SELECT a.id,a.mime,a.bytes FROM assets a JOIN scenes s ON a.scene_id=s.id WHERE a.id=? AND s.project_id=?',body.poseAssetId,id);
-      if(!guide||!['image/png','image/jpeg','image/webp'].includes(guide.mime)||guide.bytes>16*1024*1024)throw err(400,'Choose a valid pose image from this project.');
-      const strength=body.poseStrength??.7;
-      if(typeof strength!=='number'||!Number.isFinite(strength)||strength<.1||strength>1)throw err(400,'Use pose strength from 0.1 to 1.');
-      pose={asset:guide.id,mime:guide.mime,detect:body.poseDetect===true,strength};
-    }
-    if(intent!=='missing'&&!inspectOnly&&!confirm)throw err(409,'Confirm before making new versions.');
-    const selectable=generationScope(plan,{sceneId,shotId,subjectId,sequenceId,actionId,requirementId,actionFrame,frame,missingOnly:intent==='missing'});
-    const covered=new Set(selectable.filter(x=>coveredByClip(id,loaded,x)).map(x=>x.fingerprint));
-    const selected=generationTargets({selectable,intent,frame,corrections,inspectOnly,covered,lifecycle:x=>lifecycle(loaded,x)});
-    if(body?.shotArtwork!==undefined){
-      const {shotArtwork,targets}=body;
-      if(inspectOnly&&motionCorrection===undefined||!shotId||!['opening','existing','missing'].includes(shotArtwork)||
-        !Array.isArray(targets)||!targets.length||targets.length>120||new Set(targets).size!==targets.length||
-        targets.some(key=>typeof key!=='string')||intent!==(shotArtwork==='missing'?'missing':'regenerate'))
-        throw err(400,'Choose valid artwork states for this shot.');
-      const openings=new Set(plan.sequences.filter(seq=>seq.fullFrame).map(seq=>seq.assets[0]));
-      const shotOpening=plan.assets.filter(row=>openings.has(row.fingerprint)&&row.uses.some(use=>use.shotId===shotId));
-      if(shotArtwork!=='opening'&&(!shotOpening.length||shotOpening.some(row=>!openingApproved(loaded,row.fingerprint))))
-        throw err(409,'Approve the opening frame before generating subsequent keyframes.','opening_approval_required');
-      const matches=selected.filter(row=>targets.includes(row.fingerprint)&&openings.has(row.fingerprint)===(shotArtwork==='opening')&&
-        (shotArtwork!=='missing'||!lifecycle(loaded,row).hasArtwork));
-      if(matches.length!==targets.length||shotArtwork==='opening'&&matches.length!==1)
-        throw err(409,'Artwork eligibility changed. Refresh the shot and select the states again.');
-      selected.splice(0,selected.length,...matches);
-    }
-    // "Generate missing" must not add a second copy of a frame already running or waiting.
-    const pending=imageOperations(id);
-    if(!inspectOnly&&(newVersions||body?.shotArtwork)&&selected.some(x=>pending.get(x.fingerprint)==='generating'))throw err(409,'A selected frame is already generating or waiting its turn.','busy');
-    if(!newVersions&&!inspectOnly&&selected.length&&selected.every(x=>pending.get(x.fingerprint)==='generating'))throw err(409,'These frames are already being generated or waiting their turn.','busy');
-    if(!newVersions&&!inspectOnly)selected.splice(0,selected.length,...selected.filter(x=>pending.get(x.fingerprint)!=='generating'));
-    if(corrections&&selected.length!==Object.keys(corrections).length)throw err(409,'Some of these pictures changed. Refresh the review and try again.');
-    const gate=generationPrerequisites(id,loaded,selected,body??{});
-    if(body?.shotArtwork&&gate.waiting.length)throw err(409,'Approve the opening frame before generating subsequent keyframes.','opening_approval_required');
-    const rows=inspectOnly?selected:gate.ready;
-    const deferredCount=new Set(gate.waiting.map(item=>item.fingerprint)).size;
-    if(!inspectOnly&&gate.needs.length&&!gate.bypass)throw err(409,'Approve a compatible current reference before generating this selection: '+gate.needs.map(r=>r.name).join(', ')+'. Review required references first.');
-    if(!inspectOnly&&!rows.length&&deferredCount)throw err(409,'Prepare and approve the opening frame before generating its remaining states.');
-    if(newVersions&&!rows.length)throw err(409,intent==='another'?'No frame matches this request.':'No frames with an image match this selection.');
-    if(intent==='all'&&!inspectOnly&&!rows.length)throw err(409,'No frames in this selection can take new artwork.');
-    const newCount=rows.filter(x=>(intent==='missing'?lifecycle(loaded,x).needsGeneration:true)&&pending.get(x.fingerprint)!=='generating').length;
-    if(!inspectOnly)checkGenerationBudget(loaded,newCount);
-    const queuedKeys=new Set(rows.map(x=>x.fingerprint));
-    const generationRows=rows.map(x=>{
-      const chosen=x.uses.find(u=>(!sceneId||sceneId===u.sceneId)&&(!shotId||shotId===u.shotId)&&(!sequenceId||sequenceId===u.sequenceId)&&(!actionId||actionId===u.actionId)&&(!requirementId||requirementId===u.requirementId)&&(actionFrame===undefined||actionFrame===u.actionFrame)&&(frame===undefined||frame===u.frame));
-      const planned=shots.find(q=>q.id===chosen.shotId), seq=planned.sequences.find(s=>s.id===chosen.sequenceId);
-      const action=chosen.actionId?seq.actions?.find(a=>a.id===chosen.actionId):null;
-      const link=get('SELECT scene_id FROM creative_scene_keys WHERE project_id=? AND plan_id=? AND present=1',id,chosen.sceneId);
-      if(!link)throw err(409,'The production scene is no longer available.');
-      if(pose&&seq.kind!=='character'&&!(x.fullFrame&&x.visualContext?.identities.some(i=>i.kind==='character')))throw err(400,'Pose guidance requires a visible character in this frame.');
-      const sequence=plan.sequences.find(s=>s.sequenceId===chosen.sequenceId);
-      const previousActionFrame=chosen.actionId&&chosen.actionFrame>0?plan.assets.find(asset=>asset.uses.some(use=>use.sequenceId===chosen.sequenceId&&use.actionId===chosen.actionId&&use.actionFrame===chosen.actionFrame-1)):null;
-      const previousKey=chosen.actionId?previousActionFrame?.fingerprint:sequence?.assets[chosen.frame-1],previous=bindings.get(previousKey);
-      const history=byKey.get(x.fingerprint)?.[0]?.meta;
-      const openingKey=sequence?.fullFrame&&sequence.method==='frames'?sequence.assets[0]:null;
-      const openingBinding=openingKey&&chosen.frame>0?bindings.get(openingKey):null;
-      const guided=loaded.config.generation?.productionMode==='guided';
-      const gated=!!openingKey;
-      const acceptedPrevious=previous?.approved&&!loaded.visualRejected.has(previousKey)&&(!guided||!x.fullFrame||loaded.visualAccepted.has(previousKey));
-      const acceptedOpening=openingBinding&&openingApproved(loaded,openingKey);
-      if(guided&&x.fullFrame&&body?.sourceId&&!plan.assets.some(a=>loaded.visualAccepted.has(a.fingerprint)&&bindings.get(a.fingerprint)?.original_id===body.sourceId))throw err(409,'Guided production requires a visually accepted source artwork. Choose an accepted frame or remove the source.');
-      const provisional=!gated&&!chosen.actionId&&!previous?.approved&&previousKey
-        ?byKey.get(previousKey)?.find(c=>currentCandidate(c)&&c.id!==previous?.original_id&&c.meta.inspection&&c.meta.checkpoint&&candidateVisualReview(id,plan.assets.find(a=>a.fingerprint===previousKey)??{},c.id).visualReview?.status!=='needs-correction'):null;
-      return {...x,openingFingerprint:openingKey??null,actionId:chosen.actionId??null,actionFrame:chosen.actionFrame??null,requirementId:chosen.requirementId??null,
-        pose,choice:Object.hasOwn(own,x.fingerprint)?own[x.fingerprint]:undefined,previous:acceptedPrevious?previous.original_id:gated&&acceptedOpening?openingBinding.original_id:provisional?.id??null,
-        dependency:!gated&&!chosen.actionId&&previousKey!==x.fingerprint&&queuedKeys.has(previousKey)?previousKey:null,seed:history?.seed,checkpoint:body?.checkpoint??null,sceneId:link.scene_id,
-        name:action?seq.name+' · '+action.name+' · '+x.change:seq.name+' · frame '+(chosen.frame+1)};
-    });
-    // Only this code may mark prompts as assembled; a client cannot claim it.
-    let options={...body,structuredCorrection:undefined};
-    if(motionCorrection!==undefined){
-      const styleName=migrateVisualConfig(loaded.config,loaded.draft.artDirection?.fields).renderingStyle;
-      if(namesOtherTechnique(motionCorrection,styleName))throw err(409,instructionConflict(styleName),'style_conflict');
-      const assembled=Object.fromEntries(generationRows.map(row=>{
-        const people=row.visualContext?.identities?row.visualContext.identities.some(i=>i.kind==='character'):true;
-        const {positive}=assembleCorrection({prompt:row.prompt,fragments:row.compiler?.resolvedSpecification?.fragments,style:resolveRenderingStyle(styleName,{people}),correction:motionCorrection});
-        if(!positive)throw err(409,'The required style, state, identity and correction for '+row.name+' do not fit one prompt. Shorten the correction or the shot description; nothing was cut.','prompt_budget');
-        return [row.fingerprint,{positive,negative:row.negative}];
-      }));
-      options={...body,corrections:assembled,structuredCorrection:motionCorrection.trim()};
-    }
-    if(inspectOnly){const items=await imagegen.inspectSequences(project,generationRows,options,revision);for(const item of items){if(gate.waiting.some(x=>x.fingerprint===item.sequenceKey))item.warnings.push('Opening-frame approval is required before generating this state.');const needs=gate.needs.filter(x=>x.frames.includes(item.sequenceKey));if(needs.length)item.warnings.push((gate.bypass?'Explicit one-frame bypass of':'Approve compatible current')+' required references: '+needs.map(r=>r.name).join(', '));}return {items,readiness:{waiting:gate.waiting,missingReferences:gate.needs,bypass:gate.bypass,budgetExceeded:plan.assets.filter(x=>!lifecycle(loaded,x).needsGeneration).length+newCount>loaded.budget}};}
-    const job=await imagegen.generateSequences(project,generationRows,{...options,confirm:confirm===true},revision);
-    return deferredCount?{...job,deferred:deferredCount,message:rows.length+' images queued; '+deferredCount+' dependent states wait for opening-frame approval. Existing candidates are kept.'}:job;
+    const scoped=generationScope(loaded.plan,{sceneId,shotId,subjectId,sequenceId,actionId,requirementId,actionFrame,frame,missingOnly:false});
+    const references=imagegen.requirements?.list().filter(r=>r.project_id===id)??[];
+    return {references:requiredReferences(id,loaded,scoped,references,imagegen.referenceResults(id),false,true).map(r=>({id:r.id,key:r.key,name:r.name,stage:r.stage}))};
   }
   async function processFrame(asset,candidate){
     const original=await readFile(join(media,candidate.id));
@@ -1033,15 +819,14 @@ export function createSequenceProduction({store,creative,imagegen,publish,media,
       const candidates=byKey.get(asset.fingerprint)??[];
       const candidateId=selections?.get(asset.fingerprint)??scope?.candidateId;
       const candidate=candidateId?candidates.find(c=>c.id===candidateId):candidates.find(currentCandidate);
-      if(candidate&&(asset.referenceOutdated||!currentCandidate(candidate))){if(candidateId)throw err(409,'This artwork has an outdated source or reference. Generate a current candidate instead.');return [];}
+      if(candidate&&(asset.referenceOutdated||!currentCandidate(candidate))){if(candidateId)throw err(409,'This artwork has an outdated source or reference. Upload a current picture instead.');return [];}
       return candidate&&!byVersion.has(asset.fingerprint+':'+candidate.id)?[{asset,candidate}]:[];
     });
     if(!items.length)throw err(409,'No generated frames in this scope need preparation.');
     if(items.length>120)throw err(409,'Prepare up to 120 frames at a time. Choose a smaller scope.');
     const job=randomUUID(),sceneId=items[0].candidate.sceneId;
-    // Preparing is local resizing, not ComfyUI generation, so it runs alongside image jobs.
-    // It still waits for a video render, another preparation, and any other job in this scene.
-    if(lock.holder()?.kind==='export'||get("SELECT r.job_id FROM sequence_job_requests r JOIN jobs j ON j.id=r.job_id WHERE r.kind='prepare' AND j.state='running'")||get("SELECT id FROM jobs j WHERE j.scene_id=? AND j.state='running' AND j.id NOT IN (SELECT job_id FROM imagegen_jobs)",sceneId))
+    // Preparing waits for a video render, another preparation, and any other job in this scene.
+    if(lock.holder()?.kind==='export'||get("SELECT r.job_id FROM sequence_job_requests r JOIN jobs j ON j.id=r.job_id WHERE r.kind='prepare' AND j.state='running'")||get("SELECT id FROM jobs j WHERE j.scene_id=? AND j.state='running'",sceneId))
       throw err(409,'Wait for the current media job to finish.');
     try{
       tx(()=>{run('INSERT INTO jobs VALUES (?,?,?,?,?,?,?,?,?,?)',job,sceneId,'Prepare sequence artwork','running','Checking images',0,items.length,Date.now(),Date.now(),null);
@@ -1094,7 +879,7 @@ export function createSequenceProduction({store,creative,imagegen,publish,media,
       const binding=bindings.get(a.fingerprint);
       if(binding?.approved&&!scope?.candidateId)return [];
       const candidates=byKey.get(a.fingerprint)??[];
-      if(scope?.candidateId){const exact=candidates.find(c=>c.id===scope.candidateId);if(exact&&(a.referenceOutdated||!currentCandidate(exact)))throw err(409,'This artwork has an outdated source or reference. Generate a current candidate instead.');}
+      if(scope?.candidateId){const exact=candidates.find(c=>c.id===scope.candidateId);if(exact&&(a.referenceOutdated||!currentCandidate(exact)))throw err(409,'This artwork has an outdated source or reference. Upload a current picture instead.');}
       if(a.referenceOutdated)return [];
       const selected=candidates.find(c=>currentCandidate(c)&&(scope?.candidateId?scope.candidateId===c.id:c.id!==binding?.original_id)&&byVersion.has(a.fingerprint+':'+c.id));
       const v=selected?byVersion.get(a.fingerprint+':'+selected.id):null;
@@ -1833,15 +1618,5 @@ export function createSequenceProduction({store,creative,imagegen,publish,media,
     return {openingFrames:approved.filter(x=>openings.has(x)).length,keyframes:approved.filter(x=>!openings.has(x)).length,shotApprovals:shots,
       finalComposition:!!status.compose};
   }
-  return {videoCoverageTarget,activateShotVideo,deactivateShotVideo,shotVideo,activateShotInterval,deactivateShotInterval,shotIntervals,continuityNotes,pictureReferences,openingCoverage,keyframeCoverage,externalFramePrompt,videoPrompt,approvedPictureImpact,planningBudget,load,isFullFrame,inspect,assertOpeningReady,setOutputRate,generate,retryJob,productionAssets,inspectGeneration:(id,body)=>generate(id,body,true),candidateHistory,saveVisualReview,frameDestination,prepare,approveFrames,prepareAudio,restoreAudio,saveAudioMix,setVoice,compile,has,approvalStatus,confirmShotMotion,approveShots,preview,adjustMotion,attachLayer,analyzeLandmarks,disableMouth,approveComposition,revokeComposition,composition,saveComposition,exportSnapshot,exportVersion,cancel,close,isSequencePlan};
-}
-
-/**
- * Which frames a generation request covers (CR-005). 'missing': frames without artwork. 'all': every frame in scope, adding new
- * candidates while approved artwork is kept. 'regenerate': frames that already have artwork. 'another': the one named frame.
- */
-export function generationTargets({selectable,intent,frame,corrections,inspectOnly=false,lifecycle,covered=null}){
-  // Phase 9: Generate Missing does not make pictures that an active approved video already covers (the keyframes of its shot).
-  return selectable.filter(x=>(!corrections||Object.hasOwn(corrections,x.fingerprint))&&(
-    inspectOnly||intent==='all'||(intent==='another'&&frame!==undefined)||(intent==='regenerate'?lifecycle(x).hasArtwork:intent==='missing'?lifecycle(x).needsGeneration&&!covered?.has(x.fingerprint):false)));
+  return {videoCoverageTarget,activateShotVideo,deactivateShotVideo,shotVideo,activateShotInterval,deactivateShotInterval,shotIntervals,continuityNotes,pictureReferences,openingCoverage,keyframeCoverage,externalFramePrompt,videoPrompt,approvedPictureImpact,planningBudget,load,isFullFrame,inspect,setOutputRate,retryJob,requiredReferenceList,candidateHistory,saveVisualReview,frameDestination,prepare,approveFrames,prepareAudio,restoreAudio,saveAudioMix,setVoice,compile,has,approvalStatus,confirmShotMotion,approveShots,preview,adjustMotion,attachLayer,analyzeLandmarks,disableMouth,approveComposition,revokeComposition,composition,saveComposition,exportSnapshot,exportVersion,cancel,close,isSequencePlan};
 }

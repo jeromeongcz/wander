@@ -192,18 +192,3 @@ test('local motion adjustment changes playback, not image requirements',()=>{
   assert.equal(after.travel,before.travel/2);
   assert.deepEqual(after.frames,before.frames);
 });
-
-import {buildWorkflow,models,validateWorkflow} from '../app/server/imagegen/workflow.mjs';
-test('reference-conditioned graph sends the selected sampler through the validated local adapter',()=>{
-  const checkpoint='sd_xl_base_1.0.safetensors';
-  const reference={filename:'wanderer-ref-00000000-0000-4000-8000-000000000000.png [temp]',adapter:'ip-adapter-plus_sdxl_vit-h.safetensors',clip:'CLIP-ViT-H-14-laion2B-s32B-b79K.safetensors',weight:.65};
-  const req={checkpoint,positive:'Traveler side view',negative:'watermark',width:576,height:1024,seed:3,...models.sdxl.defaults};
-  const graph=buildWorkflow({...req,reference});
-  assert.equal(graph['11'].class_type,'IPAdapterAdvanced');
-  assert.deepEqual(graph['5'].inputs.model,['11',0]);
-  const styleOnly=buildWorkflow({...req,reference:{...reference,styleOnly:true}});
-  assert.equal(styleOnly['11'].inputs.weight_type,'style transfer');
-  assert.deepEqual(styleOnly['5'].inputs.model,['11',0]);
-  assert.throws(()=>buildWorkflow({...req,reference:{...reference,adapter:'incompatible.safetensors'}}),/ViT-H adapter/);
-  assert.throws(()=>validateWorkflow(graph,{checkpoints:[checkpoint]}),/standard seven-node text-to-image graph/);
-});

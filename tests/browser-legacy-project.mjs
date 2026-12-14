@@ -5,7 +5,7 @@ import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { chromium } from 'playwright-core';
-import { app } from './helpers/imagegen-fixtures.mjs';
+import { app } from './helpers/app-fixtures.mjs';
 
 // Opens a copy of the phase 0 workspace in the real app: the stepper and step bar must use the four stage names.
 const fixture = join(dirname(fileURLToPath(import.meta.url)), 'fixtures/legacy-workspace/wanderer.sqlite');

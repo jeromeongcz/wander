@@ -5,15 +5,14 @@ import {mkdtemp,readFile,rm} from 'node:fs/promises';
 import {tmpdir} from 'node:os';
 import {join} from 'node:path';
 import {chromium} from 'playwright-core';
-import {app,mockComfy} from './helpers/imagegen-fixtures.mjs';
+import {app} from './helpers/app-fixtures.mjs';
 import {sequenceControlFixture} from './helpers/sequence-control-fixture.mjs';
 
 // Phase 8 UI: an approved entire-shot clip is used for its shot from the opening panel, and stopped again.
 // ComfyUI is held and never used.
 test('an approved clip can be used for its shot and stopped again from the opening panel',async t=>{
   const dir=await mkdtemp(join(tmpdir(),'wanderer-shot-browser-'));t.after(()=>rm(dir,{recursive:true,force:true}));
-  const mock=await mockComfy();t.after(()=>{mock.release();return mock.close();});mock.hold();
-  const f=await app(t,{mock});
+  const f=await app(t);
   const setup=await sequenceControlFixture(f,{prepare:false,fullFrame:true,animated:true,productionMode:'guided',shotLengths:[7,3],duration:10,renderingStyle:'Anime'});
   const base='/projects/'+setup.id;
   const report=(await f.get(base+'/sequences')).body;

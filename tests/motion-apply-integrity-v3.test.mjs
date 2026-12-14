@@ -2,12 +2,11 @@
 // that does to approved artwork: a changed shot's approval is withdrawn, and an unrelated shot's approval is kept.
 import assert from 'node:assert/strict';
 import {test} from 'node:test';
-import {app,mockComfy} from './helpers/imagegen-fixtures.mjs';
+import {app} from './helpers/app-fixtures.mjs';
 import {sequenceControlFixture} from './helpers/sequence-control-fixture.mjs';
 
 test('changing one shot withdraws only that shot\'s approved artwork',async t=>{
-  const mock=await mockComfy();t.after(()=>mock.close());
-  const f=await app(t,{mock}),project=await sequenceControlFixture(f,{fullFrame:true});
+  const f=await app(t),project=await sequenceControlFixture(f,{fullFrame:true});
   const base=project.scope.replace(/\/sequences$/,'');
   const approvedByShot=async()=>{
     const got=await f.get(project.scope);assert.ok(got.body?.assets,'sequence sheet: '+JSON.stringify(got.body).slice(0,300));

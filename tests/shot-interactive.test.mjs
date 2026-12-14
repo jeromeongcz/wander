@@ -4,7 +4,7 @@ import {readFile} from 'node:fs/promises';
 import {shotBatchPrompt,requestedImages} from '../app/shared/shot-batch-prompt.ts';
 import {parseFrameFileName,projectSuffix,shotFileStem,suffixMatches} from '../app/shared/shot-file-names.ts';
 import {archiveProblem,assignFiles,batchProblems} from '../app/shared/batch-upload.ts';
-import {app,job,until} from './helpers/imagegen-fixtures.mjs';
+import {app,job,until} from './helpers/app-fixtures.mjs';
 
 const settled=(f,id)=>until(async()=>['completed','failed'].includes((await job(f,id))?.state),'job did not finish',30000);
 import {shotReferences} from '../app/shared/shot-references.ts';

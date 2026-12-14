@@ -5,13 +5,12 @@ import {mkdtemp,readFile,rm} from 'node:fs/promises';
 import {tmpdir} from 'node:os';
 import {join} from 'node:path';
 import {chromium} from 'playwright-core';
-import {app,mockComfy,png} from './helpers/imagegen-fixtures.mjs';
+import {app,png} from './helpers/app-fixtures.mjs';
 import {sequenceControlFixture} from './helpers/sequence-control-fixture.mjs';
 
 test('Artwork Shot Preview automatically plays active video with a separate responsive timeline',async t=>{
  const dir=await mkdtemp(join(tmpdir(),'wanderhub-shot-preview-'));t.after(()=>rm(dir,{recursive:true,force:true}));
- const mock=await mockComfy();mock.hold();t.after(()=>{mock.release();return mock.close();});
- const f=await app(t,{mock});
+ const f=await app(t);
  const setup=await sequenceControlFixture(f,{prepare:false,fullFrame:true,animated:true,productionMode:'guided',audio:true,shotLengths:[6,2],duration:8,
   visualStates:Array.from({length:7},(_,i)=>`${i*.75}s - Traveler advances along the trail, planned position ${i+1}`)});
  const base='/projects/'+setup.id,report=(await f.get(setup.scope)).body;
@@ -93,5 +92,5 @@ test('Artwork Shot Preview automatically plays active video with a separate resp
  assert.equal(await page.getByText('Uploaded video playback',{exact:false}).count(),0,'late prior-shot response cannot replace the selected shot');
  assert.equal(await player.locator('canvas:not([hidden])').count(),0,'missing-artwork shot remains its own preview');
  assert.equal((await f.get(base+'/shots/'+setup.shot.id+'/source-video')).body.candidateId,candidate.id);
- assert.equal(mock.state.submissions,0);assert.deepEqual(errors,[]);
+assert.deepEqual(errors,[]);
 });

@@ -1,8 +1,8 @@
 // V3 Phase 5: structured subject assignment, identity choice among several subjects, and anonymous extras and crowds.
-// Mock ComfyUI only; the checks read the planned text and the prompts, not the pictures.
+// The checks read the planned text and the prompts, not the pictures.
 import assert from 'node:assert/strict';
 import {test} from 'node:test';
-import {app,mockComfy} from './helpers/imagegen-fixtures.mjs';
+import {app} from './helpers/app-fixtures.mjs';
 import {scenarioDraft,scenarioProject} from '../benchmarks/visual-quality-v3/project.mjs';
 import {selectShotReference} from '../app/shared/image-generation-v2.ts';
 import {anonymousImportance,subjectFacings,subjectDepths} from '../app/shared/sequences.ts';
@@ -19,28 +19,27 @@ test('extras and crowds are never given an individual reference, and the importa
 });
 
 test('a planned three-character state carries position, facing, target and stillness into its prompt',async t=>{
-  const mock=await mockComfy();t.after(()=>mock.close());
-  const f=await app(t,{mock}),project=await scenarioProject(f,{draft:(draft)=>{
+  const f=await app(t),project=await scenarioProject(f,{draft:(draft)=>{
     const shot=draft.scenes[0].production.shots.find(s=>s.id==='three-interacting');
     shot.sequences[0].stateDirections[1]={...shot.sequences[0].stateDirections[1],primaryConditioningId:'mateo',subjectStates:[
       {identityId:'mateo',importance:'primary',facing:'left profile',depth:'foreground',target:'the brass handle',action:'reaches for the brass handle',changes:true},
       {identityId:'mara',importance:'secondary',facing:'toward camera',depth:'midground',changes:false,action:'sits and watches'},
       {identityId:'daniel',importance:'supporting',facing:'right profile',depth:'background',changes:false,action:'holds the flashlight'}]};
   }});
-  const body={sequenceId:'three-interacting-sequence',frame:1,bypassConsistency:true};
-  const inspected=await f.post(project.scope+'/inspect-generation',body);
-  assert.equal(inspected.status,200,JSON.stringify(inspected.body).slice(0,500));
-  const prompt=inspected.body.items[0].positive;
-  assert.match(prompt,/facing: left profile/);assert.match(prompt,/interacting with: the brass handle/);
-  assert.match(prompt,/depth: background/);assert.match(prompt,/remains stationary/);
+  const row=(await f.get(project.scope)).body.assets.find(x=>x.uses.some(u=>u.sequenceId==='three-interacting-sequence'&&u.frame===1));
+  const shown=await f.get(project.scope+'/prompt/'+row.fingerprint);
+  assert.equal(shown.status,200,JSON.stringify(shown.body).slice(0,500));
+  const prompt=shown.body.positive;
   assert.match(prompt,/reaches for the brass handle/);
+  // The stored picture prompt keeps the structured placement as well.
+  assert.match(row.prompt,/facing: left profile/);assert.match(row.prompt,/interacting with: the brass handle/);
+  assert.match(row.prompt,/depth: background/);assert.match(row.prompt,/remains stationary/);
   // Mara's stillness does not borrow Mateo's action.
   assert.doesNotMatch(prompt,/Mara[^;]*reaches/);
 });
 
 test('an invalid facing or a non-boolean change is refused when the plan is saved',async t=>{
-  const mock=await mockComfy();t.after(()=>mock.close());
-  const f=await app(t,{mock}),project=await scenarioProject(f);
+  const f=await app(t),project=await scenarioProject(f);
   const draft=structuredClone(project.draft);
   const direction=draft.scenes[0].production.shots.find(s=>s.id==='three-interacting').sequences[0].stateDirections[1];
   direction.subjectStates=[{identityId:'mateo',facing:'upside down'}];

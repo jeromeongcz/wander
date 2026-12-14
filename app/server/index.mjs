@@ -1,5 +1,5 @@
 import {loadLocalEnvironment,readPort,readRemoteAccess,requestAccess} from './remote-access.mjs';
-import {validatePng} from './imagegen/png.mjs';
+import {validatePng} from './images/png.mjs';
 import {hasTransparency} from './sequence/prepare.mjs';
 import {parseTextLayer} from '../shared/text-layer.ts';
 import {createSequenceProduction} from './sequence/production.mjs';
@@ -26,9 +26,10 @@ import { createGates } from './gates.mjs';
 import { createHeavyLock } from './heavy-lock.mjs';
 import { createMusic, MusicError } from './music.mjs';
 import { createMediaCandidates, MediaCandidateError } from './media-candidates.mjs';
-import { createImageGen } from './imagegen/engine.mjs';
-import { createRequirements } from './imagegen/requirements.mjs';
-import { createReferenceUpload } from './imagegen/reference-upload.mjs';
+import { createPictures } from './references/pictures.mjs';
+import {retireGeneration} from './retire-generation.mjs';
+import { createRequirements } from './references/requirements.mjs';
+import { createReferenceUpload } from './references/reference-upload.mjs';
 import { createProviders } from './creative/providers.mjs';
 import { createArtworkReview } from './creative/artwork-review.mjs';
 import { formats, kinds } from '../shared/model.ts';
@@ -87,7 +88,7 @@ function validSignature(header, mime) {
   })[mime]?.() ?? false;
 }
 
-export async function start({port=4318, dir=join(mainDir,'workspace'), development=false, creativeAdapters, renderer, imagegenClient={}, remoteEnvironment=process.env, machineLock=false} = {}) {
+export async function start({port=4318, dir=join(mainDir,'workspace'), development=false, creativeAdapters, renderer, remoteEnvironment=process.env, machineLock=false} = {}) {
   const remoteAccess=readRemoteAccess(remoteEnvironment);
   const media = join(dir,'media');
   await mkdir(media, {recursive:true, mode:0o700});
@@ -129,7 +130,7 @@ export async function start({port=4318, dir=join(mainDir,'workspace'), developme
   const heavyLock=createHeavyLock({store,lockDir:machineLock?(process.env.WANDERER_LOCK_DIR||join(homedir(),'Library','Application Support','WanderHub','locks')):null});
   const exporter=await createExporter({store,dir,media,publish,motion,sound,creative,timeline,renderer,lock:heavyLock,sequences:sequenceProvider});
   const requirements=createRequirements({store,publish,artwork});
-  const imagegen=createImageGen({store,media,publish,lock:heavyLock,requirements,exporter,clientOptions:imagegenClient,assertOpeningReady:(id,key)=>sequences.assertOpeningReady(id,key)});
+  const imagegen=createPictures({store,publish,requirements});
   const referenceUpload=createReferenceUpload({store,media,publish,requirements});
   sequences=createSequenceProduction({store,creative,imagegen,publish,media,lock:heavyLock,exporter});
   const artworkReview=createArtworkReview({store,media,creative,sequences,requirements,imagegen,publish});
@@ -139,15 +140,15 @@ export async function start({port=4318, dir=join(mainDir,'workspace'), developme
   const getJob = id => get('SELECT * FROM jobs WHERE id=?',id);
   const bootstrap = () => {
     const {jobs,notices,unread,...creativeState}=creative.stats();
-    const artIds=artwork.jobIds(), soundIds=sound.jobIds(), genIds=imagegen.jobIds(), genRetries=imagegen.retryableJobs(), genTargets=imagegen.pendingTargets(), genStyles=imagegen.jobStyles(), exp=exporter.stats();
+    const artIds=artwork.jobIds(), soundIds=sound.jobIds(), exp=exporter.stats();
     return ({
     ...creativeState,
-    motion:motion.list(),sound:sound.list(),exports:exp.items,timelines:timeline.list(),publish:publishKits.list(),gates:gates.list(),imagegen:{settings:imagegen.settings(),results:imagegen.stateResults(),requirements:requirements.list()},series:series.listAll(),
+    motion:motion.list(),sound:sound.list(),exports:exp.items,timelines:timeline.list(),publish:publishKits.list(),gates:gates.list(),imagegen:{results:imagegen.stateResults(),requirements:requirements.list()},series:series.listAll(),
     library:artwork.list(),artLayers:artwork.layers(),
     projects: all('SELECT * FROM projects ORDER BY updated DESC'),
     scenes: timeline.allScenes(),
     assets: all('SELECT * FROM assets ORDER BY created DESC'),
-    jobs: [...jobs,...exp.jobs,...all('SELECT j.*,r.kind AS sequence_operation,i.job_id AS scene_import FROM jobs j LEFT JOIN sequence_job_requests r ON r.job_id=j.id LEFT JOIN scene_import_jobs i ON i.job_id=j.id ORDER BY j.created DESC LIMIT 150').map(j=>({...j,imageRetry:genRetries.has(j.id),sequenceRetry:!!j.sequence_operation,importRetry:!!j.scene_import,localArtwork:artIds.has(j.id)||soundIds.has(j.id)||genIds.has(j.id),imagegen:genIds.has(j.id),styleLine:genStyles.get(j.id),targets:genTargets.get(j.id)}))].sort((a,b)=>b.created-a.created),
+    jobs: [...jobs,...exp.jobs,...all('SELECT j.*,r.kind AS sequence_operation,i.job_id AS scene_import FROM jobs j LEFT JOIN sequence_job_requests r ON r.job_id=j.id LEFT JOIN scene_import_jobs i ON i.job_id=j.id ORDER BY j.created DESC LIMIT 150').map(j=>({...j,sequenceRetry:!!j.sequence_operation,importRetry:!!j.scene_import,localArtwork:artIds.has(j.id)||soundIds.has(j.id)}))].sort((a,b)=>b.created-a.created),
     notices: [...notices,...exp.notices,...all('SELECT * FROM notices ORDER BY created DESC LIMIT 100')].sort((a,b)=>b.created-a.created),
     unread: unread+exp.unread+get('SELECT count(*) AS count FROM notices WHERE seen=0').count,
   });};
@@ -581,13 +582,11 @@ export async function start({port=4318, dir=join(mainDir,'workspace'), developme
     if(method==='GET'&&planningBudget)return reply(res,200,sequences.planningBudget(planningBudget[1],{shotId:url.searchParams.get('shotId')||undefined,sceneId:url.searchParams.get('sceneId')||undefined}));
     const seqRoute=idRoute('projects','/sequences').exec(p);
     if(method==='GET'&&seqRoute)return reply(res,200,sequences.inspect(seqRoute[1],{fps:url.searchParams.has('fps')?Number(url.searchParams.get('fps')):undefined}));
-    if(method==='POST'&&seqRoute)return reply(res,202,await sequences.generate(seqRoute[1],await jsonBody(req,1_100_000)));
-    const seqAction=idRoute('projects','/sequences/(prepare|approve-frames|audio|audio-restore|audio-mix|voice|preview|confirm-shot-motion|approve-shots|adjust-motion|attach-layer|landmarks|disable-mouth|inspect-generation|production-assets|output-rate|visual-review)').exec(p);
+    const seqAction=idRoute('projects','/sequences/(prepare|approve-frames|audio|audio-restore|audio-mix|voice|preview|confirm-shot-motion|approve-shots|adjust-motion|attach-layer|landmarks|disable-mouth|production-assets|output-rate|visual-review)').exec(p);
     if(method==='POST'&&seqAction){
       const body=await jsonBody(req,seqAction[2]==='approve-shots'?104_000:16_384);
       if(seqAction[2]==='visual-review')return reply(res,200,sequences.saveVisualReview(seqAction[1],body));
-      if(seqAction[2]==='inspect-generation')return reply(res,200,await sequences.inspectGeneration(seqAction[1],body));
-      if(seqAction[2]==='production-assets')return reply(res,202,await sequences.productionAssets(seqAction[1],body));
+      if(seqAction[2]==='production-assets')return reply(res,200,sequences.requiredReferenceList(seqAction[1],body));
       if(seqAction[2]==='confirm-shot-motion')return reply(res,200,sequences.confirmShotMotion(seqAction[1],body));
       if(seqAction[2]==='approve-shots')return reply(res,200,sequences.approveShots(seqAction[1],body));
       if(seqAction[2]==='output-rate')return reply(res,200,sequences.setOutputRate(seqAction[1],body));
@@ -683,15 +682,6 @@ export async function start({port=4318, dir=join(mainDir,'workspace'), developme
     }
     match=idRoute('scenes','/import').exec(p);
     if (method==='POST'&&match) return receive(req,res,match[1],url);
-    if(method==='GET'&&p==='/api/imagegen/status')return reply(res,200,await imagegen.status());
-    {const model=/^\/api\/imagegen\/models\/([a-z-]{1,40})\/(install|cancel|delete)$/.exec(p);
-      if(method==='POST'&&model)return reply(res,model[2]==='install'?202:200,await imagegen.manageModel(model[1],model[2],await jsonBody(req)));}
-    if(method==='POST'&&p==='/api/imagegen/checkpoints/delete')return reply(res,200,await imagegen.deleteCheckpoint(await jsonBody(req)));
-    if(method==='POST'&&p==='/api/imagegen/settings')return reply(res,200,imagegen.saveSettings(await jsonBody(req)));
-    match=idRoute('scenes','/imagegen/prompt').exec(p);
-    if(method==='POST'&&match)return reply(res,200,imagegen.prompt(match[1],await jsonBody(req)));
-    match=idRoute('scenes','/imagegen/generate').exec(p);
-    if(method==='POST'&&match)return reply(res,202,await imagegen.generate(match[1],await jsonBody(req,32_000)));
     match=idRoute('projects','/asset-list/sync').exec(p);
     if(method==='POST'&&match)return reply(res,200,requirements.sync(match[1]));
     match=idRoute('projects','/style-impact').exec(p);
@@ -703,11 +693,6 @@ export async function start({port=4318, dir=join(mainDir,'workspace'), developme
     }
     match=idRoute('projects','/asset-list').exec(p);
     if(method==='POST'&&match)return reply(res,201,requirements.add(match[1],await jsonBody(req)));
-    match=idRoute('projects','/imagegen/(plan|batch)').exec(p);
-    if(method==='POST'&&match){
-      const body=await jsonBody(req,32_000);
-      return match[2]==='plan'?reply(res,200,await imagegen.planBatch(match[1],body)):reply(res,202,await imagegen.batch(match[1],body));
-    }
     // Phase 2: an externally made reference image becomes a candidate of the asset; the copied prompt is deterministic.
     match=idRoute('asset-list','/upload').exec(p);
     if(method==='POST'&&match){
@@ -722,8 +707,6 @@ export async function start({port=4318, dir=join(mainDir,'workspace'), developme
       const result=imagegen.externalPrompt(match[1],url.searchParams.get('sequenceId'),url.searchParams.get('stateId'),url.searchParams.get('profile')??'universal');
       return reply(res,200,result);
     }
-    match=idRoute('asset-list','/actual-comfyui-prompt').exec(p);
-    if(method==='GET'&&match)return reply(res,200,await imagegen.actualComfyPrompt(match[1],url.searchParams.get('sequenceId'),url.searchParams.get('stateId')));
     match=idRoute('asset-list','/(update|delete|approve|adopt|face)').exec(p);
     if(method==='POST'&&match){
       const body=await jsonBody(req,16_000);
@@ -733,8 +716,6 @@ export async function start({port=4318, dir=join(mainDir,'workspace'), developme
       throw new Fault(410,'WanderHub no longer makes cutouts. Saved artwork is unchanged.');
     match=idRoute('imagegen/results','/(use|unuse|discard|restore)').exec(p);
     if(method==='POST'&&match)return reply(res,200,match[2]==='use'?imagegen.use(match[1]):match[2]==='unuse'?imagegen.unuse(match[1]):match[2]==='restore'?imagegen.restore(match[1]):imagegen.discard(match[1]));
-    match=idRoute('jobs','/image-retry').exec(p);
-    if(method==='POST'&&match)return reply(res,202,await imagegen.retryJob(match[1]));
     match=idRoute('jobs','/sequence-retry').exec(p);
     if(method==='POST'&&match)return reply(res,202,await sequences.retryJob(match[1],await jsonBody(req,16_000)));
     match=idRoute('jobs','/creative-retry').exec(p);
@@ -751,7 +732,7 @@ export async function start({port=4318, dir=join(mainDir,'workspace'), developme
     if(method==='POST'&&match)return reply(res,200,creative.recoverRejected(match[1],await jsonBody(req,2_500_000)));
     match=idRoute('jobs','/cancel').exec(p);
     if (method==='POST'&&match) {
-      if(sequences.cancel(match[1])||creative.cancel(match[1])||artwork.cancel(match[1])||sound.cancel(match[1])||imagegen.cancel(match[1])||exporter.cancel(match[1])) return reply(res,202,{});
+      if(sequences.cancel(match[1])||creative.cancel(match[1])||artwork.cancel(match[1])||sound.cancel(match[1])||exporter.cancel(match[1])) return reply(res,202,{});
       const active=uploads.get(match[1]);
       if (!active || getJob(match[1])?.state!=='running') throw new Fault(409,'This import is no longer running.');
       active.cancelled=true;
@@ -796,10 +777,10 @@ export async function start({port=4318, dir=join(mainDir,'workspace'), developme
       server.once('error',fail);
       server.listen(port,'127.0.0.1',()=>{server.removeListener('error',fail);addr=server.address();ok();});
     });
-    for(const kind of ['sequence-landmarks','sequence-audio','sequence-prepare','model-management'])heavyLock.releaseKind(kind);
+    for(const kind of ['sequence-landmarks','sequence-audio','sequence-prepare','imagegen'])heavyLock.releaseKind(kind);
+    await retireGeneration(store,dir);
     tx(() => {
-      // Image-generation jobs are recovered by their own engine, which can reattach to ComfyUI.
-      for (const job of all("SELECT j.id,j.name,r.kind AS sequence_operation,i.job_id AS scene_import FROM jobs j LEFT JOIN sequence_job_requests r ON r.job_id=j.id LEFT JOIN scene_import_jobs i ON i.job_id=j.id WHERE j.state='running' AND j.id NOT IN (SELECT job_id FROM imagegen_jobs)")) {
+      for (const job of all("SELECT j.id,j.name,r.kind AS sequence_operation,i.job_id AS scene_import FROM jobs j LEFT JOIN sequence_job_requests r ON r.job_id=j.id LEFT JOIN scene_import_jobs i ON i.job_id=j.id WHERE j.state='running'")) {
         const detail=job.sequence_operation?'WanderHub stopped during this sequence operation. Completed work was kept; retry the saved operation.':
           job.scene_import?'WanderHub stopped before the file was saved. Select the same file to retry this import.':
           'WanderHub stopped during this operation. Open the affected workspace to start it again.';
@@ -816,7 +797,6 @@ export async function start({port=4318, dir=join(mainDir,'workspace'), developme
     }
     creative.recover();
     await exporter.recover();
-    await imagegen.recover();
     ready=true;
   } catch (err) {
     if (server.listening) await new Promise(ok=>server.close(ok));
@@ -830,7 +810,7 @@ export async function start({port=4318, dir=join(mainDir,'workspace'), developme
       for (const res of streams) res.end();
       for (const active of uploads.values()) active.req.destroy();
       await new Promise((ok,fail)=>server.close(err=>err?fail(err):ok()));
-      await Promise.all([creative.close(),artwork.close(),sound.close(),imagegen.close(),sequences.close(),exporter.close()]);
+      await Promise.all([creative.close(),artwork.close(),sound.close(),sequences.close(),exporter.close()]);
       while (uploads.size) await new Promise(ok=>setTimeout(ok,10));
       store.close();
     },

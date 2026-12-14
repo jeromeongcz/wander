@@ -1,7 +1,7 @@
 // Saving a draft is refused while any scene's speech is longer than the scene. Only the user's own save is checked.
 import assert from 'node:assert/strict';
 import {test} from 'node:test';
-import {app} from './helpers/imagegen-fixtures.mjs';
+import {app} from './helpers/app-fixtures.mjs';
 import {p,config,fixture,compile} from './fixtures/adaptive-motion-scene.mjs';
 
 const words=n=>Array.from({length:n},(_,i)=>'word'+i).join(' ');

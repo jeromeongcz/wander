@@ -100,9 +100,7 @@ export function ReviewV2({report,draft,go,repair,repairDisabled,repairToolbar,ap
     [Users,'Identities',`${draft.characters.length} characters · ${draft.environments.length} environments · ${draft.props?.length??0} props`,null],
     [Layers,'Assets',`${report.assets.length} requirements · ${report.existing} existing · ${report.reusable} reusable · ${report.newImages} new or replacement images`,null],
     [Smile,'Variations',`${report.poses} poses · ${report.expressions} expressions · ${report.complexity} complexity`,null],
-    [Clock3,'Local Draft generation estimate',`${minutes(report.time)} serial · about ${minutes(report.timeSaved)} saved vs separate assets per shot`,
-      `${report.measured?report.measured+' recent measured Draft images':'Fallback: 3 minutes per Draft image, based on the 16 GB M1 Mac mini baseline'}. Model swaps, non-image work and competing memory use can add time.`],
-    [HardDrive,'Known reusable image storage',`${(report.storageBytes/1024/1024).toFixed(1)} MiB`,'New image sizes are unknown until generation.'],
+    [HardDrive,'Known reusable image storage',`${(report.storageBytes/1024/1024).toFixed(1)} MiB`,'New image sizes are unknown until they are uploaded.'],
   ] as const;
   return <section className="panel form ready" aria-label="Production readiness">
     <div className="shots-head"><span className="shots-head-icon" aria-hidden="true"><ClipboardCheck size={18}/></span><div><h3>Production readiness</h3><small>Creative plan checks only · No AI request. Artwork and playback are verified in production.</small></div></div>

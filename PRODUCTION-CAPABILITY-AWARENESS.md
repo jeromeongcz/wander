@@ -1,5 +1,7 @@
 # Production capability awareness: first implementation slice
 
+> Historical record. Native image generation described here has since been removed; see [COMFYUI-REMOVAL-PLAN.md](COMFYUI-REMOVAL-PLAN.md).
+
 Source snapshot: structured-action-states at 1d14f65. The original saved draft,
 revision 2, was inspected read-only before implementation. The sanitized
 regression baseline records 9 missing backgrounds, 5 rig sequences, 4 layered

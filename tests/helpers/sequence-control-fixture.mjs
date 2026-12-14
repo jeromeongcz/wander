@@ -1,8 +1,8 @@
 import assert from 'node:assert/strict';
 import {configDefault} from '../../app/server/creative/schema.mjs';
 import {forestPlan} from '../../benchmarks/sequence-v3/plan.mjs';
-import {encodePng} from '../../app/server/imagegen/matte.mjs';
-import {until,job} from './imagegen-fixtures.mjs';
+import {encodePng} from '../../app/server/images/codec.mjs';
+import {until,job} from './app-fixtures.mjs';
 
 export async function sequenceControlFixture(f,{prepare=true,reference=false,budget,character=false,audio=false,ambience=false,distinct=false,fullFrame=false,objects=false,shotLengths=null,duration=8,animated=false,productionMode='fast',renderingStyle,artworkDescription,visualStates}={}){
   const result=await f.post('/projects',{title:'Sequence controls',kind:'Folklore',format:animated?'9:16':'16:9',premise:'A quiet forest.'});

@@ -5,6 +5,26 @@
 - Verified: 63 focused unit/integration tests passed; selected-state Actual ComfyUI output matches final workflow payload fields exactly and submitted zero mock generations; 324 native reference snapshots unchanged; typecheck/build/diff checks passed. Existing external prompt browser regression passed at 375/390/430 px.
 - Limitations: the native generation inspection dropdown was not independently checked in browser; explicit state references still use the existing candidate/version approval lifecycle; no live/artistic generation or real project mutation. Details: [Phase 3 appearance-state record](docs/PROMPT-ENGINEERING-V3-APPEARANCE-STATE.md). Phase 3 is on `feature/prompt-engineering-v3-phase3`; PR review gate pending.
 
+## ComfyUI removal — Phase 5 (database cleanup) (2026-12-14)
+
+- At its first start the server backs the database up to `workspace/db-backups/`, then in one transaction marks unfinished image jobs interrupted, drops the seven queue and settings tables and sets `user_version` 6. A second start does nothing. Pictures, references, approvals, job history and media files are untouched.
+- Rollback: stop the server, copy the backup over `workspace/wanderer.sqlite`, delete `wanderer.sqlite-wal` and `-shm`, and run the previous version.
+- Verified: typecheck, build, unit 894 tests (890 pass, 0 fail, 4 skipped for missing local speech voices and a HyperFrames path), `tests/browser.mjs` and 64 of 64 browser tests. Tests cover upgrade, second start, a failed migration leaving the database unchanged, and restore. On a copy of the saved workspace: 87 pictures, 88 assets, 81 jobs, 20 references and 90 media files unchanged, integrity and foreign key checks clean, and no frame or reference link changed.
+- Not done: the live workspace has not been upgraded; it happens when a build with this change first starts there.
+
+## ComfyUI removal — Phase 4 (backend) (2026-12-14)
+
+- Deleted the generation engine (`app/server/imagegen/`, `sequence/revision.mjs`), its routes, startup recovery and settings. What survives lives in `app/server/references/pictures.mjs`. The server cannot generate pictures any more.
+- A queued or running image job left by an older version is marked interrupted at startup, with a notice.
+- Deleted the generation-only tests and rewrote the others to upload pictures. An uploaded picture records no rendering style, so a later style change does not mark it outdated (as before for uploads).
+- Verified: typecheck, build, unit 890 tests, 886 pass, 0 fail (4 skipped: missing local speech voices and one HyperFrames path), `tests/browser.mjs` and the browser suite (62 of 65 on the full run; the 3 failures were outdated tests, fixed and rerun by file); on a copy of the saved workspace both projects open with the same results as `main`, and no frame or reference link changed.
+- Not done: queue tables remain (Phase 5); shared modules and documents that mention generation remain (Phase 6). No live run by eye.
+
+## ComfyUI removal — Phase 3 (screens)
+
+- Branch `feature/remove-comfyui`, not merged. Screens offer copy prompt, upload and review only; no screen starts an image generation. The server routes and engine remain until Phase 4.
+- Details: [removal plan, Phase 3 results](COMFYUI-REMOVAL-PLAN.md).
+
 ## Unified Prompt Engineering V3 — Phase 2 semantic visual context
 
 - Added the ephemeral typed contract and reference/frame adapters in `app/shared/visual-context.ts`. Native reference planning and external reference compilation now adapt the same approved source shape; full-frame resolution attaches context to its external copy path and keeps it outside saved compiler receipts/fingerprints.
@@ -2572,3 +2592,40 @@ Approve & switch failed silently when the browser read a clip 0.04 s longer than
 - A picture that cannot be approved stays a candidate and its reason is shown beside it. Keyframes sent with an opening frame that was not approved stay candidates.
 - The dialog says how many approved pictures will be replaced.
 - Checked with unit tests and browser tests at 1280 and 390 px on test projects, not on a physical phone.
+
+### ComfyUI removal, Phase 0: baseline
+
+- Fixed: asking for the external prompt of a reference that does not exist answered 500 instead of 404.
+- Five unit tests left behind by the deliberate prompt changes of Prompt Engineering V3 were brought up to date, with the stored prompt fixtures.
+- Added `scripts/snapshot-frame-links.mjs` to compare frame and reference links before and after each phase. It works on a temporary copy.
+- AGENTS.md no longer allows new ComfyUI work. Nothing has been removed yet. See [the plan](COMFYUI-REMOVAL-PLAN.md).
+
+### ComfyUI removal, Phase 1: move the code that stays
+
+- Picture handling and references moved out of `app/server/imagegen/` into `images/` and `references/`; the revision check moved to `sequence/revision.mjs`. No behaviour change.
+- Unit tests unchanged at 1091 passing. Browser results match `main` (16 known failures). Frame links unchanged on a copy of a workspace.
+
+### ComfyUI removal, Phase 2: uploads alone complete the artwork
+
+- Face reference prompts attach the approved character picture. Layer frames now have Upload Image and Copy Prompt.
+- New `tests/browser-uploads-only.mjs` (desktop and phone width) passes. Unit tests 1092 pass, 0 fail, 2 skipped. Frame links unchanged on a copy of a workspace.
+- Browser suite: the 16 failures seen on main remain. `browser-external-prompts.mjs` failed on a timing race and now waits.
+
+### Browser tests made green
+
+- Restored the Add text button on artwork frame cards (unreachable since the frame panel was removed).
+- Updated stale browser tests. All CI tests pass locally: 1092 unit, `browser.mjs`, 76 browser tests. Frame links unchanged.
+
+### ComfyUI removal, Phase 6: clean up
+
+- Removed code that only generation used: seeds, quality presets, method and conditioning selection, time and cost estimates, checkpoint prompt formatting, hand-correction assembly, queued reference batches, and their tests.
+- Removed the style rules of the deleted screens, the image generation guide and the old dispatch benchmark notes. Updated AGENTS.md, README.md, ARCHITECTURE.md, WORKFLOW.md, UI-UX.md, AI-PROVIDERS.md, BENCHMARKS.md and ROADMAP.md.
+- `grep -rniE "comfy|checkpoint|ip-?adapter|controlnet|animagine" app` now finds only:
+  - `export/engine.mjs`, `index.mjs`: "checkpoint" is a progress-timing variable, unrelated to image models.
+  - `media-candidates.mjs`, `reference-upload.mjs`: uploads store `checkpoint: null` in the same record shape as older pictures.
+  - `creative/schema.mjs`, `references/requirements.mjs`, `shared/image-generation-v2.ts`, `shared/creative-v2.ts`: saved settings and plan fields from older projects are still accepted, so those projects open and save.
+  - `shared/model.ts`, `style-compatibility.ts`, `visual-context.ts`, `client/visual-review.tsx`, `client/sequence-production.tsx`: read-only history of pictures made earlier.
+  - `shared/reference-prompt.ts`, `animagine-prompt.ts`, `rendering-styles.ts`: prompt and style text. Their output is matched against saved pictures, so it is unchanged.
+  - `sequence/visual-spec.mjs`, `shared/prompt-diagnostics.ts`: diagnostic fields of the compiled prompt.
+- Phase 7 (acceptance run) was skipped at the user's request: no fresh-project video run, no upgrade and rollback rehearsal by hand, no phone check.
+- Checks: typecheck and build passed; unit tests 871, 868 pass, 3 skipped (one needed the stored prompt fixture updated for a reworded diagnostic note, prompt text unchanged); `browser.mjs` and 64 browser tests passed. On a copy of the real workspace both projects open as before and no frame or reference link changed.

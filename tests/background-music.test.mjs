@@ -4,7 +4,7 @@ import {DatabaseSync} from 'node:sqlite';
 import {access,mkdtemp,readdir,rm} from 'node:fs/promises';
 import {tmpdir} from 'node:os';
 import {join} from 'node:path';
-import {app} from './helpers/imagegen-fixtures.mjs';
+import {app} from './helpers/app-fixtures.mjs';
 import {createStore} from '../app/server/store.mjs';
 import {DUCK_LEVEL,MUSIC_DEFAULTS,sniffMusic,validateSettings} from '../app/server/music.mjs';
 import {synthAmbience} from '../app/server/audio/engine.mjs';

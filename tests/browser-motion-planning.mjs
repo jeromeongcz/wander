@@ -2,7 +2,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {chromium} from 'playwright-core';
-import {app} from './helpers/imagegen-fixtures.mjs';
+import {app} from './helpers/app-fixtures.mjs';
 import {sequenceControlFixture} from './helpers/sequence-control-fixture.mjs';
 for(const width of [1440,390])test(`Motion & Animation saves without changing artwork at ${width}px`,async t=>{
  const f=await app(t),setup=await sequenceControlFixture(f,{prepare:false,fullFrame:true}),base='/projects/'+setup.id+'/creative';
@@ -23,7 +23,7 @@ for(const width of [1440,390])test(`Motion & Animation saves without changing ar
  await group.getByLabel(/^Visual-state planning mode/).selectOption('manual');
  await group.getByLabel(/^Facial animation priority/).selectOption('minimal');
  await group.getByLabel(/^Multi-character priority/).selectOption('flexible-extras');
- await group.getByText('Generation budget and artwork',{exact:true}).click();
+ await group.getByText('Picture budget and artwork',{exact:true}).click();
  assert.equal(await group.getByRole('button',{name:'Check saved artwork requirements',exact:true}).isDisabled(),true);
  await page.getByRole('button',{name:'Save Brief',exact:true}).click();
  await page.waitForFunction(async id=>{const s=await fetch('/api/state').then(r=>r.json());return s.creative[id].config.motionPlanning?.detail==='detailed';},setup.id);
@@ -33,10 +33,10 @@ for(const width of [1440,390])test(`Motion & Animation saves without changing ar
  assert.equal(await reloaded.getByLabel(/^Visual-state planning mode/).inputValue(),'manual');
  assert.equal(await reloaded.getByLabel(/^Facial animation priority/).inputValue(),'minimal');
  assert.equal(await reloaded.getByLabel(/^Multi-character priority/).inputValue(),'flexible-extras');
- await reloaded.getByText('Generation budget and artwork',{exact:true}).click();
+ await reloaded.getByText('Picture budget and artwork',{exact:true}).click();
  await reloaded.getByRole('button',{name:'Check saved artwork requirements',exact:true}).click();
  await reloaded.getByText(/unique shot artwork requirements/).waitFor();
- assert.match(await reloaded.innerText(),/Generation time is unknown/);
+ assert.doesNotMatch(await reloaded.innerText(),/Generation time/);
  const sheet=(await f.get('/projects/'+setup.id+'/sequences/planning-budget')).body;
  assert.ok((await reloaded.innerText()).includes(sheet.assets.length+' unique shot artwork requirements'));
  assert.deepEqual((await doc()).draft,before.draft);

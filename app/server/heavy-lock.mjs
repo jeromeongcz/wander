@@ -3,7 +3,7 @@ import {hostname} from 'node:os';
 import {join} from 'node:path';
 
 /**
- * One heavy job at a time: a local video render and a ComfyUI image generation must never run together on a 16 GB Mac.
+ * One heavy job at a time: two local media jobs, such as a video render and audio preparation, must never run together on a 16 GB Mac.
  *
  * Two layers (CR-002):
  * - The database row (owner + heartbeat) keeps one project's jobs apart inside this workspace and survives restarts.

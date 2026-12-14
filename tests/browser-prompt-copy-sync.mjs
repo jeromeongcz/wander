@@ -1,12 +1,11 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import {chromium} from 'playwright-core';
-import {app,mockComfy} from './helpers/imagegen-fixtures.mjs';
+import {app} from './helpers/app-fixtures.mjs';
 import {sequenceControlFixture} from './helpers/sequence-control-fixture.mjs';
 
 test('current image/video editor, exact preview and clipboard stay synchronized across scope changes and delayed loads',async t=>{
- const mock=await mockComfy();t.after(()=>mock.close());
- const f=await app(t,{mock}),setup=await sequenceControlFixture(f,{prepare:false,fullFrame:true,animated:true,productionMode:'guided',shotLengths:[7,3],duration:10});
+ const f=await app(t),setup=await sequenceControlFixture(f,{prepare:false,fullFrame:true,animated:true,productionMode:'guided',shotLengths:[7,3],duration:10});
  const sheet=(await f.get(setup.scope)).body,opening=sheet.openingFrameApproval.openings[0].fingerprint,keyframe=sheet.assets.find(row=>row.fullFrame&&row.fingerprint!==opening).fingerprint;
  const browser=await chromium.launch({executablePath:process.env.WANDERER_BROWSER,args:['--no-sandbox','--disable-dev-shm-usage']});t.after(()=>browser.close());
  const context=await browser.newContext({viewport:{width:390,height:844}});await context.grantPermissions(['clipboard-read','clipboard-write'],{origin:f.url()});
@@ -64,5 +63,4 @@ test('current image/video editor, exact preview and clipboard stay synchronized 
  await dialog().getByLabel('Close',{exact:true}).click();
  const keyMenu=page.locator('#gallery-frame-'+keyframe+' .frame-copy-menu');await keyMenu.locator('summary').click();await keyMenu.getByRole('menuitem',{name:'Copy Video Prompt · Keyframe Interval'}).click();
  await waitText('keyframe','universal-video');await checkCopy();
- assert.equal(mock.state.submissions,0);
 });

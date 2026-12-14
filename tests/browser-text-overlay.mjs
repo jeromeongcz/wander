@@ -2,11 +2,11 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import {chromium} from 'playwright-core';
-import {app,until} from './helpers/imagegen-fixtures.mjs';
+import {app,until} from './helpers/app-fixtures.mjs';
 import {forestPlan} from '../benchmarks/sequence-v3/plan.mjs';
 import {newSequence,staticVisualState} from '../app/shared/sequences.ts';
-import {encodePng} from '../app/server/imagegen/matte.mjs';
-import {decodePng} from '../app/server/imagegen/matte.mjs';
+import {encodePng} from '../app/server/images/codec.mjs';
+import {decodePng} from '../app/server/images/codec.mjs';
 import {configDefault} from '../app/server/creative/schema.mjs';
 
 const wording="Don't get off at the ground floor. That's where they found your body.";
@@ -38,13 +38,8 @@ test('exact wording is placed, saved as a new version and edited again',async t=
     page.on('pageerror',e=>errors.push(e.message));
     await page.goto(f.url()+'/#project='+id,{waitUntil:'domcontentloaded'});
     const panel=page.getByRole('region',{name:'Automatic sequence production'});
-    await panel.locator('.seq-views').waitFor({state:'attached'});
-    const tools=panel.locator('.sequence-more-tools');
-    if(await tools.count()&&!(await tools.evaluate(el=>el.open)))await tools.locator('summary').click();
-    await panel.getByText(/Advanced frame tools|Frame details and versions/).first().click();
-    const card=panel.locator('.seq-frames .frame-card').first();
-    await card.getByText('Versions & tools',{exact:true}).click();
-    const versions=card.getByRole('group',{name:'Saved frame versions'});
+    // The newest saved picture of the frame, with its lettering tools on the card.
+    const versions=panel.getByRole('region',{name:'Scene Assets gallery'}).getByRole('article').first();
     const first=width===1280;
     if(first){await versions.getByText(/Check the lettering before approval/).waitFor();await versions.getByRole('button',{name:'Add text'}).click();}
     else await versions.getByRole('button',{name:'Edit text'}).click();

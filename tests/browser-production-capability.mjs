@@ -3,7 +3,7 @@ import test from 'node:test';
 import {chromium} from 'playwright-core';
 import {configDefault} from '../app/server/creative/schema.mjs';
 import {forestPlan} from '../benchmarks/sequence-v3/plan.mjs';
-import {app} from './helpers/imagegen-fixtures.mjs';
+import {app} from './helpers/app-fixtures.mjs';
 
 for(const [width,format] of [[390,'9:16'],[1440,'16:9']])test('reviewed visual coverage repair on '+format,async t=>{
   const f=await app(t),draft=forestPlan(),shot=draft.scenes[0].production.shots[0];
