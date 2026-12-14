@@ -407,3 +407,41 @@ for(const width of [1280,390])test('a scene copies one prompt for all its shots 
   assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth-document.documentElement.clientWidth),0);
   assert.deepEqual(errors,[]);
 });
+
+for(const [ready,width] of [[true,1280],[false,390]])test('all scenes plays every shot and adds motion only when asked, at '+width+'px',async t=>{
+  const f=await app(t);
+  const setup=await sequenceControlFixture(f,{prepare:ready,distinct:true,fullFrame:true,animated:true,shotLengths:[7,3],duration:10});
+  const browser=await chromium.launch({executablePath:process.env.WANDERER_BROWSER,args:['--no-sandbox']});
+  t.after(()=>browser.close());
+  const page=await browser.newPage({viewport:{width,height:900}});
+  const errors=[];page.on('pageerror',error=>errors.push(error.message));
+  let asked=0;page.on('request',request=>{if(request.url().endsWith('/sequences/preview'))asked++;});
+  await page.goto(f.url()+'/#project='+setup.id);
+  await page.getByRole('button',{name:'Artwork & Keyframes'}).first().click();
+  // It opens on an unfinished shot, so All scenes has to be chosen.
+  await page.getByRole('button',{name:/^All scenes/}).first().click();
+  asked=0;
+  const player=page.getByRole('region',{name:'All Scenes preview',exact:true});
+  const slider=player.getByRole('slider',{name:'Preview timeline'});
+  await slider.waitFor({timeout:20000});
+  assert.equal(Number(await slider.getAttribute('max')),10,'every shot');
+  const list=page.getByRole('list',{name:'All scenes keyframes'});
+  assert.equal(await list.getByRole('button').count(),4);
+  await page.waitForTimeout(600);
+  assert.equal(asked,0,'nothing is built until asked');
+  const actions=page.getByRole('group',{name:'Artwork actions',exact:true});
+  const [a,b,c]=[await player.boundingBox(),await list.boundingBox(),await actions.boundingBox()];
+  assert.ok(c.y>=b.y+b.height-1,'actions under the keyframes: '+JSON.stringify([b,c]));
+  assert.ok(width>760?c.x>=a.x+a.width-1:b.y>=a.y+a.height-1,'same columns as a shot: '+JSON.stringify([a,b,c]));
+  assert.equal(await page.getByRole('button',{name:/Add missing/i}).count(),0);
+  const bar=actions.getByRole('progressbar',{name:'Pictures approved'});
+  assert.equal(await bar.getAttribute('aria-valuenow'),ready?'4':'0');
+  await page.getByRole('button',{name:'Add motion and sound',exact:true}).click();
+  await page.getByRole('button',{name:'Add motion and sound',exact:true}).waitFor({state:'detached',timeout:20000});
+  await page.getByRole('status').filter({hasText:ready?'All 2 shots play in order.':'2 are not ready yet'}).waitFor({timeout:20000});
+  assert.equal(asked>0,ready,'only shots that can play are built');
+  await list.getByRole('button').nth(3).click();
+  await page.waitForFunction(()=>Math.abs(Number(document.querySelector('[aria-label="All Scenes preview"] [aria-label="Preview timeline"]').value)-7)<.05,null,{timeout:5000});
+  assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth-document.documentElement.clientWidth),0);
+  assert.deepEqual(errors,[]);
+});
