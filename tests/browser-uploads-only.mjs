@@ -162,3 +162,29 @@ for(const width of [1280,390])test('a shot’s pictures are prepared and approve
   assert.deepEqual((await frames()).filter(row=>!row.lifecycle.approved).map(row=>row.fingerprint),[]);
   assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth)<=width);
 });
+
+for(const refused of [false,true])test(refused?'the shot popup stays open when copying is refused':'copying the entire shot prompt closes the popup with a short message',async t=>{
+  const f=await app(t);
+  const setup=await sequenceControlFixture(f,{prepare:false,fullFrame:true,animated:true,shotLengths:[7,3],duration:10});
+  const browser=await chromium.launch({executablePath:process.env.WANDERER_BROWSER,args:['--no-sandbox']});
+  t.after(()=>browser.close());
+  const context=await browser.newContext({viewport:{width:390,height:844}});
+  await context.grantPermissions(['clipboard-read','clipboard-write'],{origin:f.url()});
+  const page=await context.newPage();
+  if(refused)await page.addInitScript(()=>{navigator.clipboard.writeText=()=>Promise.reject(new Error('no'));document.execCommand=()=>false;});
+  await page.goto(f.url()+'/#project='+setup.id);
+  await page.getByRole('button',{name:'Artwork & Keyframes'}).first().click();
+  await page.locator('#shot-copy-prompt').click();
+  const dialog=page.getByRole('dialog',{name:'Copy Entire Shot'});
+  await dialog.getByRole('button',{name:'Copy Entire Prompt'}).click();
+  if(refused){
+    await dialog.getByText(/clipboard is not available/).waitFor();
+    assert.equal(await page.locator('.copy-flash').count(),0);
+    return;
+  }
+  await dialog.waitFor({state:'detached',timeout:5000});
+  const flash=page.locator('.copy-flash');
+  assert.match(await flash.innerText(),/^Copied the interactive prompt for \d+ pictures?\.$/);
+  assert.ok((await page.evaluate(()=>navigator.clipboard.readText())).length>500);
+  await flash.waitFor({state:'detached',timeout:6000});
+});

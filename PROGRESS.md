@@ -5,6 +5,10 @@
 - Verified: 63 focused unit/integration tests passed; selected-state Actual ComfyUI output matches final workflow payload fields exactly and submitted zero mock generations; 324 native reference snapshots unchanged; typecheck/build/diff checks passed. Existing external prompt browser regression passed at 375/390/430 px.
 - Limitations: the native generation inspection dropdown was not independently checked in browser; explicit state references still use the existing candidate/version approval lifecycle; no live/artistic generation or real project mutation. Details: [Phase 3 appearance-state record](docs/PROMPT-ENGINEERING-V3-APPEARANCE-STATE.md). Phase 3 is on `feature/prompt-engineering-v3-phase3`; PR review gate pending.
 
+## Copying the whole shot prompt closes the popup (2026-12-15)
+
+- "Copy Entire Prompt" closes the popup and shows a short message that goes away on its own. If copying is refused the popup stays open with the raw text. The single reference copy buttons leave it open.
+
 ## Artwork actions for the whole selection (2026-12-15)
 
 - Artwork Actions has "Prepare All Artwork" and "Approve All Artworks"; approving asks first and leaves out pictures marked as needing correction.

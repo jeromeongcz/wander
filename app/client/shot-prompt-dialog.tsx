@@ -13,7 +13,9 @@ import {shotFileStem,type ShotFileId} from '../shared/shot-file-names.ts';
 
 type Props={title:string;seconds:number;aspectRatio:string;style:string;states:ShotBatchState[];options:ShotBatchOptions&{files:ShotFileId};
   /** Positions of the pictures that have no artwork yet. */
-  missing:number[];openingApproved:boolean;references:ShotReference[];unlisted:string[];close:()=>void};
+  missing:number[];openingApproved:boolean;references:ShotReference[];unlisted:string[];close:()=>void;
+  /** The whole prompt is on the clipboard: the popup has done its job. */
+  onCopied:(message:string)=>void};
 
 const KIND={opening:'Shot picture',character:'Character',object:'Object',background:'Environment'} as const;
 const HEADINGS=new Set<string>(SHOT_PROMPT_HEADINGS);
@@ -39,7 +41,7 @@ function usePhone(){
   return phone;
 }
 
-export function ShotPromptDialog({title,seconds,aspectRatio,style,states,options,missing,openingApproved,references,unlisted,close}:Props){
+export function ShotPromptDialog({title,seconds,aspectRatio,style,states,options,missing,openingApproved,references,unlisted,close,onCopied}:Props){
   const [mode,setMode]=useState<ShotPromptMode>('interactive');
   const interactive=mode==='interactive';
   const [selected,setSelected]=useState<number[]>(()=>states.map((_,index)=>index));
@@ -95,6 +97,12 @@ export function ShotPromptDialog({title,seconds,aspectRatio,style,states,options
   const copy=async(text:string,done:string)=>{
     try{await copyText(text);setStatus(done);}
     catch{setStatus('The clipboard is not available here. Use Raw Text and copy it by hand.');setTab('raw');}
+  };
+  // Only the whole prompt closes the popup; single references are copied one after another.
+  const copyEntire=async()=>{
+    try{await copyText(prompt);}
+    catch{setStatus('The clipboard is not available here. Use Raw Text and copy it by hand.');setTab('raw');return;}
+    onCopied(`Copied the ${interactive?'interactive':'batch'} prompt for ${count(total,'picture')}.`);close();
   };
   const download=async(items:ShotReference[],zip:boolean)=>{
     setBusy(true);setStatus('Preparing download…');
@@ -219,7 +227,7 @@ export function ShotPromptDialog({title,seconds,aspectRatio,style,states,options
     <footer className="shot-prompt-foot">
       <button type="button" className="shot-cancel" onClick={close}>Cancel</button>
       <p role="status">{status}</p>
-      <button type="button" className="primary" disabled={!prompt} onClick={()=>void copy(prompt,`Copied the ${interactive?'interactive':'batch'} prompt for ${count(total,'picture')}.`)}><Copy aria-hidden="true"/>Copy Entire Prompt</button>
+      <button type="button" className="primary" disabled={!prompt} onClick={()=>void copyEntire()}><Copy aria-hidden="true"/>Copy Entire Prompt</button>
     </footer>
     {preview?.assetId&&<Popup title={preview.name} className="shot-reference-preview" onClose={()=>setPreview(null)}><img src={media(preview.assetId)} alt={preview.name}/></Popup>}
   </dialog>,document.body);
