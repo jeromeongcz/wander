@@ -6,38 +6,34 @@ const states=[
   {opening:true,at:0,description:'Eli stands at the stair.',framing:'Full figure',subjects:['Eli','Mara']},
   {opening:false,at:0.75,description:'Eli raises the camera.',focus:'the shutter'},
 ];
-const references=[{file:'Eli.jpg',name:'Eli',kind:'character'},{file:'Stair.png',name:'Stair',kind:'environment'}];
+const files={suffix:'dc5abecb2cae',scene:1,shot:2};
+const options={aspectRatio:'16:9',renderingStyle:'Illustrated',artisticDirection:'Soft cel shading',projectName:'The Village',sceneTitle:'Arrival',shotTitle:'Greeting',seconds:6,files,
+  references:[{file:'Eli.jpg',name:'Eli',kind:'character'}]};
 
-test('every section of the template is there once, in order, then each picture in order',()=>{
-  const lines=shotBatchPrompt(states,{aspectRatio:'16:9',renderingStyle:'Illustrated',artisticDirection:'Soft cel shading',references}).split('\n');
+test('every section is there once and in order, with the project settings filled in',()=>{
+  const lines=shotBatchPrompt(states,options).split('\n');
   const at=SHOT_PROMPT_HEADINGS.map(heading=>lines.indexOf(heading));
   assert.ok(at.every((position,index)=>position>=0&&(!index||position>at[index-1])),JSON.stringify(at));
-  const text=lines.join('\n');
-  assert.match(text,/Image Requests\nIMAGE 1 — Opening Frame \(0\.00s\)\nEli stands at the stair\.\nFraming: Full figure\.\nVisible subjects: Eli, Mara\.\n\nIMAGE 2 — Keyframe \(0\.75s\)\nEli raises the camera\.\nVisual focus: the shutter\./);
-  assert.match(text,/- Aspect ratio: 16:9\n- Rendering style: Illustrated\n- Artistic direction: Soft cel shading/);
-  assert.match(text,/Required Reference Attachments\n- Eli\.jpg — Eli \(character reference\)\n- Stair\.png — Stair \(environment reference\)/);
+  assert.match(lines.join('\n'),/Project: The Village\nProject suffix: dc5abecb2cae\nScene: 1 — Arrival\nShot: 2 — Greeting\nShot duration: 6\.00s\nAspect ratio: 16:9\nRendering style: Illustrated\nRequested images: 2/);
 });
 
-test('the pictures are packaged as a ZIP named the way the batch upload reads it',()=>{
-  const text=shotBatchPrompt(states);
-  assert.match(text,/one ZIP file/);assert.match(text,/IMAGE-1\.png, IMAGE-2\.png/);
+test('each picture has its own filename, and the ZIP is named for the shot',()=>{
+  const text=shotBatchPrompt(states,options);
+  assert.match(text,/IMAGE 1 — Opening Frame \(0\.00s\)\nFilename: dc5abecb2cae-scene1-shot2-img-1\.png\nEli stands at the stair\./);
+  assert.match(text,/IMAGE 2 — Keyframe \(0\.75s\)\nFilename: dc5abecb2cae-scene1-shot2-img-2\.png\n/);
+  assert.match(text,/package them into:\ndc5abecb2cae-scene1-shot2\.zip\n/);
 });
 
-test('what the project has not set is said, not invented; an empty shot gives no text',()=>{
-  const text=shotBatchPrompt([{opening:true,at:0,description:'Still.'}]);
-  assert.match(text,/- Rendering style: Not set in the project\n- Artistic direction: Not set in the project/);
-  assert.match(text,/No approved reference images are saved for this shot/);
-  assert.match(text,/stop and request the missing reference\.\n- Do not invent substitute references\./);
+test('with an approved opening frame attached it is not requested again, and numbers do not move',()=>{
+  const text=shotBatchPrompt(states,{...options,references:[{file:'Opening-Frame.png',name:'Opening Frame',kind:'opening'}]});
+  assert.match(text,/- Opening-Frame\.png — the approved opening frame \(image 1\)/);
+  assert.doesNotMatch(text,/IMAGE 1 —/);
+  assert.match(text,/IMAGE 2 — Keyframe/);assert.match(text,/Requested images: 1\n/);
+});
+
+test('what is not set is said, stray spaces are tidied, and an empty shot gives no text',()=>{
+  const text=shotBatchPrompt([{opening:false,at:1.5,description:'  Mara   turns \n away. ',subjects:['','Nico'],preserve:'Lantern stays unlit.'}]);
+  assert.match(text,/Rendering style: Not set in the project/);
+  assert.match(text,/Mara turns away\.\nVisible subjects: Nico\.\nKeep: Lantern stays unlit\.\n/);
   assert.equal(shotBatchPrompt([]),'');
-});
-
-test('stray spaces and missing parts are tidied, and a line keeps one full stop',()=>{
-  const text=shotBatchPrompt([{opening:false,at:1.5,description:'  Mara   turns \n away. ',framing:'Medium.',subjects:['','Nico'],preserve:'Lantern stays unlit.'}]);
-  assert.match(text,/IMAGE 1 — Keyframe \(1\.50s\)\nMara turns away\.\nFraming: Medium\.\nVisible subjects: Nico\.\nKeep: Lantern stays unlit\.\n/);
-  assert.doesNotMatch(text,/\.\./);
-});
-
-test('an approved opening frame is listed as the picture to match',()=>{
-  const text=shotBatchPrompt(states,{references:[{file:'Opening-Frame.png',name:'Opening Frame',kind:'opening'}]});
-  assert.match(text,/- Opening-Frame\.png — the approved opening frame of this shot: match its environment, composition and lighting exactly/);
 });

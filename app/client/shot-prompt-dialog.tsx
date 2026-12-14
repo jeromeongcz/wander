@@ -109,6 +109,7 @@ export function ShotPromptDialog({title,seconds,aspectRatio,style,prompt,request
           :<div className="shot-panel-head"><h3>Required References ({references.length})</h3>{readyPill}</div>}
         {showRefs&&<>
         <p className="muted">Download and attach these images to your external AI provider.</p>
+        {ready.length<references.length&&<p role="alert" className="warn-text">Not approved, so left out of the prompt: {references.filter(item=>!item.ready).map(item=>item.name).join(', ')}.</p>}
         {!references.length&&<p className="muted">This shot needs no reference images.</p>}
         <ul className="shot-references">
           {references.map(item=><li key={item.id}>
