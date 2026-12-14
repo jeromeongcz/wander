@@ -2590,3 +2590,8 @@ Approve & switch failed silently when the browser read a clip 0.04 s longer than
 - Face reference prompts attach the approved character picture. Layer frames now have Upload Image and Copy Prompt.
 - New `tests/browser-uploads-only.mjs` (desktop and phone width) passes. Unit tests 1092 pass, 0 fail, 2 skipped. Frame links unchanged on a copy of a workspace.
 - Browser suite: the 16 failures seen on main remain. `browser-external-prompts.mjs` failed on a timing race and now waits.
+
+### Browser tests made green
+
+- Restored the Add text button on artwork frame cards (unreachable since the frame panel was removed).
+- Updated stale browser tests. All CI tests pass locally: 1092 unit, `browser.mjs`, 76 browser tests. Frame links unchanged.

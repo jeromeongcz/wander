@@ -5,6 +5,7 @@ import {join} from 'node:path';
 import {DatabaseSync} from 'node:sqlite';
 import {chromium} from 'playwright-core';
 import {app} from './helpers/app-fixtures.mjs';
+import {seedDraft} from './helpers/speech-seed.mjs';
 import {configDefault} from '../app/server/creative/schema.mjs';
 import {approveNarrative} from '../app/server/creative/staged.mjs';
 
@@ -64,7 +65,8 @@ test('keeping or lengthening is offered, and lengthening asks for the script aga
   const {body:{id}}=await f.post('/projects',{title:'Longer',kind:'Folklore',format:'16:9'}),base='/projects/'+id;
   await f.post(base+'/creative/config',{version:0,config:{...configDefault,duration:10,quality:'Draft',details:{research:'disabled',fields:{'Production plan format':'Sequences'}}}});
   const scene=(title,seconds,narration)=>({title,seconds,beat:'B',narration,dialogue:[],characters:['Mara'],environment:'Station',shot:'Wide',art:'Dim',motion:'Still',transition:'Cut',audio:'Radio',sourceIds:[]});
-  await f.post(base+'/creative/draft',{version:1,draft:{title:'Longer',logline:'L',storyArc:'A',characters:[{name:'Mara',description:'Keeper.',identity:{id:'char_mara'}}],environments:[{name:'Station',description:'Empty.'}],scenes:[scene('Long',4,words(20)),scene('Quiet',6,'')]}});
+  // A user's own save is refused for speech that does not fit, so this script is stored the way generation stores it.
+  seedDraft(f,id,{title:'Longer',logline:'L',storyArc:'A',characters:[{name:'Mara',description:'Keeper.',identity:{id:'char_mara'}}],environments:[{name:'Station',description:'Empty.'}],scenes:[scene('Long',4,words(20)),scene('Quiet',6,'')]});
   // This overflow is historical: new approvals are correctly blocked by the
   // speech gate, so seed the approval fingerprint that predates that rule.
   const state=await f.state(),project=state.projects.find(p=>p.id===id),creative=state.creative[id];

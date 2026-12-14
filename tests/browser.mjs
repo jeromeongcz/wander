@@ -196,6 +196,8 @@ try {
   await page.evaluate(()=>Object.defineProperty(navigator,'clipboard',{configurable:true,value:{
     writeText:async()=>{throw Error('Clipboard denied');},
   }}));
+  // The app falls back to the older copy command, so that has to be refused too.
+  await page.evaluate(()=>{document.execCommand=()=>false;});
   await savedResponse.getByRole('button',{name:'Copy JSON'}).click();
   await savedResponse.getByRole('status').getByText('Could not copy. Select and copy the response below.').waitFor();
   assert.equal(providerRequests,3,'copying a saved response must not call AI');

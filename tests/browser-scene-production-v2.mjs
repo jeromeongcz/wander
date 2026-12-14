@@ -256,7 +256,7 @@ test('Across the Road preview uses planned state timestamps and keeps artwork co
   const primary=actions.getByRole('button',{name:'Review Keyframes (2)',exact:true});
   await primary.waitFor();
   const labels=await actions.getByRole('button').allTextContents();
-  assert.deepEqual(labels,['Review Keyframes (2)','Generate Missing Keyframes (0)','Regenerate Keyframes (2)','Regenerate Opening Frame']);
+  assert.deepEqual(labels,['Review Keyframes (2)','Copy entire shot promptPaste it into your AI chat','Upload Images to This ShotPictures or a ZIP','Generate Missing Keyframes (0)','Regenerate Keyframes (2)','Regenerate Opening Frame']);
   assert.equal(await actions.getByRole('button',{name:'Generate Missing Keyframes (0)',exact:true}).isDisabled(),true);
   await actions.getByRole('button',{name:'Regenerate Keyframes (2)',exact:true}).click();
   const picker=page.getByRole('dialog',{name:'Request Motion Correction'});

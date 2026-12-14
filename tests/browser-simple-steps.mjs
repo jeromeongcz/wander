@@ -30,8 +30,8 @@ test('scene production shows five execution workspaces and planning returns to C
   assert.equal(await page.locator('.scene-assets-grid details.frame-review').count(),0);
   assert.ok(await page.locator('.scene-assets-grid').getByRole('button',{name:/^AI review/}).first().isVisible());
   assert.equal(await page.getByRole('dialog',{name:/^AI review/}).count(),0);
-  // Identity, conditioning and prompts sit in the Advanced frame tools disclosure, closed in the gallery.
-  assert.equal(await page.locator('details.seq-frames').evaluate(el=>el.open),false);
+  // The frame cards carry their own tools, so this workspace has no second frame panel.
+  assert.equal(await page.locator('details.seq-frames').count(),0);
   assert.equal(await pressed('Reference Artwork'),'false');
   await panel.getByRole('button',{name:'Motion & Animation',exact:true}).click();
   assert.equal(await pressed('Motion & Animation'),'true');

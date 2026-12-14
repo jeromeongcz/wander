@@ -239,6 +239,15 @@ Layer pictures are approved one at a time on their cards; there is no shot uploa
 
 `browser-external-prompts.mjs` read the prompt box before its text loaded and failed on `main` too; it now waits.
 
+## Browser tests fixed (2026-12-14)
+
+Everything CI runs now passes: 1092 unit tests (2 skipped), `browser.mjs` and 76 browser tests.
+
+- Two app bugs: the Add text button (lettering) could not be reached on any screen since `6bc4e6c`; it is back on the frame cards. (The face and layer gaps are under Phase 2.)
+- The rest were tests behind the app: the frame panel removed from Artwork & Keyframes, newer button labels, the save check for speech that does not fit, the clipboard fallback, and headless Chrome refusing fullscreen.
+
+**Still hidden since `6bc4e6c`, to settle in Phase 3:** the Sequence and Image model filters, Compare versions and the per-picture look review.
+
 ## 9. Not yet verified
 
 - Line-by-line behaviour of `engine.mjs` and `production.mjs`; the split in 3.2 may gain a function or two.

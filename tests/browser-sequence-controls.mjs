@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import {chromium} from 'playwright-core';
-import {app,mockComfy,until,job,productionAssets} from './helpers/imagegen-fixtures.mjs';
+import {png,app,mockComfy,until,job,productionAssets} from './helpers/imagegen-fixtures.mjs';
 import {encodePng} from '../app/server/imagegen/matte.mjs';
 import {sequenceControlFixture} from './helpers/sequence-control-fixture.mjs';
 
@@ -85,12 +85,6 @@ for(const viewport of [{width:1280,height:900},{width:390,height:844}]){
       await card.getByText('SCENE SELECTION',{exact:true}).waitFor();
       await page.locator('[data-shot-id="'+setup.shot.id+'"]').click();
       await card.getByRole('heading',{name:setup.shot.title,exact:true}).waitFor();
-      if(!await panel.getByLabel('Sequence',{exact:true}).isVisible())await panel.locator('.seq-frames>summary').click();
-      await panel.getByLabel('Sequence',{exact:true}).selectOption(setup.camera);
-      assert.equal(await card.getByRole('button',{name:'Generate missing artwork',exact:true}).isEnabled(),false);
-      await card.getByText(/No images are required/).waitFor();
-      if(!await panel.getByLabel('Sequence',{exact:true}).isVisible())await panel.locator('.seq-frames>summary').click();
-      await panel.getByLabel('Sequence',{exact:true}).selectOption('');
       const endpoint='/api'+setup.scope+'/production-assets';
       const shotResponse=page.waitForResponse(r=>r.url().endsWith(endpoint)&&r.request().method()==='POST');
       await card.getByRole('button',{name:'Generate missing artwork',exact:true}).click();
@@ -210,12 +204,11 @@ test('missing references stay available after scene artwork has been approved',a
   assert.equal(mock.state.submissions,1);
 });
 
-test('Scene Assets keeps scope and model filters across workspaces and reviews an exact draft',async t=>{
+test('Scene Assets keeps its scope across workspaces and reviews an exact draft',async t=>{
   const mock=await mockComfy();t.after(()=>mock.close());
   const f=await app(t,{mock}),setup=await sequenceControlFixture(f);
   const first=(await f.get(setup.scope)).body.assets[0];
   assert.ok(first.binding);
-  const sequenceId=setup.shot.sequences.find(s=>s.kind==='background').id;
   const browser=await chromium.launch({executablePath:process.env.WANDERER_BROWSER,args:['--no-sandbox','--disable-dev-shm-usage']});
   try{
     const page=await browser.newPage({viewport:{width:390,height:844}});
@@ -225,27 +218,17 @@ test('Scene Assets keeps scope and model filters across workspaces and reviews a
     await openScene(panel);
     await page.locator('[data-scene-id="'+setup.sceneId+'"]').click();
     await page.locator('[data-shot-id="'+setup.shot.id+'"]').click();
-    if(!await panel.getByLabel('Sequence',{exact:true}).isVisible())await panel.locator('.seq-frames>summary').click();
-    await panel.getByLabel('Sequence',{exact:true}).selectOption(sequenceId);
     const gallery=panel.getByRole('region',{name:'Scene Assets gallery'});
     await gallery.getByRole('button',{name:'Prepare generated frames',exact:true}).waitFor();
     await gallery.getByRole('button',{name:'Needs preparation',exact:true}).waitFor();
     assert.equal(await gallery.getByRole('button',{name:/^Generate All (Keyframes|Artwork) \(\d+\)$/}).count(),0);
-    const model=panel.getByLabel('Image model',{exact:true});
-    await model.selectOption('sdxl');
-    await gallery.getByText('No images match these filters.').waitFor();
     await panel.getByRole('button',{name:'Motion & Animation',exact:true}).click();
     await panel.getByRole('button',{name:'Generate motion preview'}).waitFor();
     assert.equal(await panel.getByLabel('Sequence',{exact:true}).count(),0);
     assert.equal(await panel.getByLabel('Image model',{exact:true}).count(),0);
     await panel.getByRole('button',{name:'Artwork & Keyframes',exact:true}).click();
-    if(!await panel.getByLabel('Sequence',{exact:true}).isVisible())await panel.locator('.seq-frames>summary').click();
-    // The scene and shot remain selected. Artwork-specific filters return in the Artwork workspace.
+    // The scene and shot remain selected.
     assert.equal(await page.locator('[data-shot-id="'+setup.shot.id+'"]').getAttribute('aria-pressed'),'true');
-    assert.equal(await panel.getByLabel('Sequence',{exact:true}).inputValue(),'');
-    assert.equal(await panel.getByLabel('Image model',{exact:true}).inputValue(),'sdxl','the artwork model filter is remembered');
-    await panel.getByLabel('Sequence',{exact:true}).selectOption(sequenceId);
-    await model.selectOption('local-import');
     const approved=gallery.getByRole('article',{name:/Approved/});
     await approved.getByRole('button',{name:/View .* full size/}).click();
     const artworkViewer=page.getByRole('dialog',{name:'Full size frame'});await artworkViewer.waitFor();
@@ -255,19 +238,12 @@ test('Scene Assets keeps scope and model filters across workspaces and reviews a
     await gallery.getByRole('region',{name:'Artwork contact sheet'}).getByRole('button',{name:/full size/}).first().click();
     await artworkViewer.waitFor();await artworkViewer.getByRole('button',{name:'Close',exact:true}).click();
     await gallery.getByRole('button',{name:'Hide contact sheet',exact:true}).click();
-    await approved.getByRole('button',{name:'Regenerate'}).click();
-    let dialog=await generationDialog(page);
-    assert.equal(mock.state.submissions,0);
-    await dialog.getByRole('button',{name:'Cancel',exact:true}).click();
-    await approved.getByRole('button',{name:'Regenerate'}).click();
-    const queued=page.waitForResponse(r=>r.url().endsWith(setup.scope)&&r.request().method()==='POST');
-    dialog=await generationDialog(page);
-    await dialog.getByRole('button',{name:'Confirm generation'}).click();
-    const response=await queued;
-    assert.equal(response.status(),202,await response.text());
-    const {id}=await response.json();
-    await until(async()=>(await job(f,id))?.state==='completed');
-    await model.selectOption('sdxl');
+    // The new draft comes from an upload on the card itself.
+    await approved.getByRole('button',{name:'Upload Image'}).click();
+    const uploadDialog=page.getByRole('dialog',{name:/^Upload Image/});
+    await uploadDialog.locator('input[type=file]').setInputFiles({name:'draft.png',mimeType:'image/png',buffer:png(64,64,{salt:9})});
+    await uploadDialog.getByRole('button',{name:'Upload',exact:true}).click();
+    await uploadDialog.waitFor({state:'detached'});
     await gallery.getByRole('button',{name:'Drafts',exact:true}).click();
     const draft=gallery.getByRole('article',{name:/Draft/});
     let startPrepare,finishPrepare;
@@ -293,13 +269,12 @@ test('Scene Assets keeps scope and model filters across workspaces and reviews a
     assert.equal(await bottomBar.evaluate(el=>el.classList.contains('working')),true);
     finishApprove();
     await bottomBar.getByText('Approving scene asset',{exact:true}).waitFor({state:'hidden'});
-    await gallery.getByText('No images match these filters.').waitFor();
     await gallery.getByRole('button',{name:'Approved',exact:true}).click();
     await gallery.getByRole('article',{name:/Approved/}).waitFor();
     const updated=(await f.get(setup.scope)).body.assets[0];
     assert.notEqual(updated.binding.original_id,first.binding.original_id);
     assert.ok(updated.candidates.some(c=>c.id===first.binding.original_id));
-    assert.equal(mock.state.submissions,1);
+    assert.equal(mock.state.submissions,0,'nothing was generated');
     const width=await page.evaluate(()=>document.documentElement.scrollWidth);
     assert.equal(width,390);
     // Artwork opens on Asset Requirements; the gallery keeps its filter when Scene Assets is reopened.
@@ -334,23 +309,19 @@ test('the first history click adds earlier images while full-frame production hi
     const panel=page.getByRole('region',{name:'Automatic sequence production'});
     await page.locator('[data-scene-id="'+setup.sceneId+'"]').click();
     await page.locator('[data-shot-id="'+setup.shot.id+'"]').click();
-    const glyph=row.uses.find(u=>u.shotId===setup.shot.id).sequenceId;
-    await openMoreTools(panel);
-    if(!await panel.getByLabel('Sequence',{exact:true}).isVisible())await panel.locator('.seq-frames>summary').click();
-    await panel.getByLabel('Sequence',{exact:true}).selectOption(glyph);
     await openScene(panel);
     const assets=panel.getByRole('region',{name:'Scene Assets gallery'});
-    const saved=assets.getByRole('article',{name:/^walk frame/});
+    const saved=assets.getByRole('article',{name:new RegExp('^walk frame '+(row.uses[0].frame+1)+' ')});
     await saved.first().waitFor();
     assert.equal(await saved.count(),1,'one card per frame; the other saved versions are in Version history');
     await assets.getByRole('button',{name:'Approved',exact:true}).click();
     const card=assets.getByRole('article',{name:/Approved/});
     assert.equal(await assets.getByRole('button',{name:/^Load earlier/}).count(),0);
-    await card.getByRole('button',{name:'Version history',exact:true}).click();
+    await card.getByRole('button',{name:/^Version history/}).click();
     // The history opens like a reference's: every saved version, with the one in use marked.
     const historyPopup=page.getByRole('dialog',{name:/version history$/});
     await historyPopup.locator('.version-item').nth(8).waitFor();
-    await historyPopup.getByText('Currently used in the shot.').waitFor();
+    await historyPopup.getByRole('button',{name:'Currently used in the shot'}).waitFor();
     const older=historyPopup.getByRole('button',{name:'Show older versions',exact:true});
     if(await older.count())await older.click();
     await historyPopup.locator('.version-item').nth(10).waitFor();

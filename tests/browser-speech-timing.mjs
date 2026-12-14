@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import {chromium} from 'playwright-core';
 import {app} from './helpers/app-fixtures.mjs';
+import {seedDraft} from './helpers/speech-seed.mjs';
 import {configDefault} from '../app/server/creative/schema.mjs';
 
 const words=n=>Array.from({length:n},(_,i)=>'word'+i).join(' ');
@@ -14,7 +15,8 @@ test('the Speech & Timing workspace lists scene timing and inspects shots',async
   const scene=(title,seconds,narration)=>({title,seconds,beat:'B',narration,dialogue:[],characters:['Mara'],environment:'Station',shot:'Wide',art:'Dim',motion:'Still',transition:'Cut',audio:'Radio',sourceIds:[]});
   const draft={title:'Timing',logline:'L',storyArc:'A',characters:[{name:'Mara',description:'Keeper.',identity:{id:'char_mara'}}],environments:[{name:'Station',description:'Empty.'}],
     scenes:[scene('Long',4,words(20)),scene('Quiet',6,'')]};
-  assert.equal((await f.post(base+'/creative/draft',{version:1,draft})).status,200);
+  // A user's own save is refused for speech that does not fit, so this script is stored the way generation stores it.
+  seedDraft(f,id,draft);
   const chrome=await chromium.launch({executablePath:process.env.WANDERER_BROWSER,args:['--no-sandbox']});
   t.after(()=>chrome.close());
   for(const [width,height] of [[1280,900],[390,844]]){

@@ -40,7 +40,9 @@ for(const viewport of [{width:1280,height:900},{width:390,height:844}]){
     assert.deepEqual(await card.locator('ol li small').allTextContents(),['0s','2.4s','5s']);
     assert.equal(await panel.getByText('Selection & image options',{exact:true}).count(),0);
     assert.equal(await panel.getByRole('button',{name:/^Generate All Keyframes/}).count(),0);
-    assert.deepEqual(await gallery.getByRole('button',{name:'Generate keyframe',exact:true}).evaluateAll(buttons=>buttons.map(b=>b.disabled)),[false,true,true]);
+    // The opening card has its own button; the two later keyframes wait for the opening frame.
+    assert.equal(await gallery.getByRole('button',{name:'Generate opening frame',exact:true}).isDisabled(),false);
+    assert.deepEqual(await gallery.getByRole('button',{name:'Generate keyframe',exact:true}).evaluateAll(buttons=>buttons.map(b=>b.disabled)),[true,true]);
     const use=rows[1].uses[0];
     const blocked=await f.post(setup.scope,{...use,confirm:true});
     assert.equal(blocked.status,409);
@@ -68,8 +70,8 @@ for(const viewport of [{width:1280,height:900},{width:390,height:844}]){
     assert.equal((await f.post(setup.scope,{...use,confirm:true})).status,409,'visual acceptance alone does not unlock generation');
     await action('Approve Opening Frame').click();
     await action('Generate Missing Keyframes (2)').waitFor();
-    assert.match(await card.innerText(),/1\/3 approved\s+1 generated · 2 missing/);
-    assert.match(await page.locator('.seq-stats').innerText(),/1 of 3\s+keyframes approved/);
+    assert.match(await card.innerText(),/1\/3 images approved\s+1 generated · 2 missing/);
+    assert.match(await page.locator('.seq-stats').innerText(),/1 approved of 3\s+keyframes approved \/ covered/);
     assert.deepEqual(await frames.allTextContents(),['Frame 1 · 0 s','Frame 2 · 2.4 s','Frame 3 · 5 s']);
     await action('Generate Missing Keyframes (2)').click();
     const dialog=page.getByRole('dialog');

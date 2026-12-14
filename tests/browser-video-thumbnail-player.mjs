@@ -61,7 +61,9 @@ test('uploaded original/trimmed/retimed videos show lazy thumbnails, playable do
  await changeRange(popup.getByRole('slider',{name:'Video volume'}),0.35);assert.equal(await popup.locator('video').evaluate(video=>video.volume),0.35);
  await popup.getByRole('button',{name:'Mute',exact:true}).click();assert.equal(await popup.locator('video').evaluate(video=>video.muted),true);
  await popup.getByRole('button',{name:'Unmute',exact:true}).click();assert.equal(await popup.locator('video').evaluate(video=>video.muted),false);
- await popup.getByRole('button',{name:'Fullscreen',exact:true}).click();await page.waitForFunction(()=>!!document.fullscreenElement);await page.evaluate(()=>document.exitFullscreen());
+ // Headless Chrome may refuse fullscreen itself, so check that the button asks for it on the player.
+ await popup.locator('video').evaluate(video=>{video.requestFullscreen=async()=>{video.dataset.fullscreenAsked='yes';};});
+ await popup.getByRole('button',{name:'Fullscreen',exact:true}).click();await page.waitForFunction(()=>document.querySelector('.candidate-video-player').dataset.fullscreenAsked==='yes');
  const [download]=await Promise.all([page.waitForEvent('download'),popup.getByRole('link',{name:'Download video'}).click()]);assert.deepEqual(await readFile(await download.path()),bytes,'download selects the exact original video');
  const player=await popup.locator('video').elementHandle();await popup.getByRole('button',{name:'Play',exact:true}).click();await popup.getByRole('button',{name:'Pause',exact:true}).waitFor();
  await popup.getByLabel('Close',{exact:true}).click();assert.equal(await player.evaluate(video=>video.paused),true,'closing pauses playback');assert.equal(await player.evaluate(video=>video.getAttribute('src')),null,'closing detaches the stream');
