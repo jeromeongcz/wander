@@ -3,8 +3,9 @@ import {referenceFileName} from './shot-references.ts';
 import {parseFrameFileName,suffixMatches,type ShotFileId} from './shot-file-names.ts';
 
 /** A shot frame or a reference that a picture can be uploaded to. `keep` marks an approved frame: only a file that names it goes there.
+ *  `approved` says it already has an approved picture.
  *  `reference` marks a reference rather than a frame: only a file naming it goes to it, and it has no image number. */
-export type BatchFrame={key:string;label:string;keep?:boolean;reference?:{id:string;type:ReferenceType;name:string}};
+export type BatchFrame={key:string;label:string;keep?:boolean;approved?:boolean;reference?:{id:string;type:ReferenceType;name:string}};
 /** Why a file naming a reference could not be placed. */
 export type NameIssue='ambiguous'|'other-project'|'unknown';
 /** One chosen file, before it is matched. */
