@@ -22,7 +22,7 @@ test('video Auto Fit preserves full precision, previews trim/speed and uploads a
  const dialog=page.getByRole('dialog',{name:'Upload Video',exact:true}),upload=dialog.getByRole('button',{name:'Upload',exact:true}),speed=dialog.getByLabel('Custom playback speed (×)'),start=dialog.getByLabel('Trim start (s)'),end=dialog.getByLabel('Trim end (s)');
  assert.equal(await upload.isDisabled(),true,'no source metadata means no upload');
  await dialog.locator('input[type=file]').setInputFiles({name:'eight-seconds.mp4',mimeType:'video/mp4',buffer:bytes});
- await dialog.getByText('Source duration: 8.00 s',{exact:true}).waitFor();await dialog.getByText('Required duration: 6.00 s',{exact:true}).waitFor();
+ await dialog.getByText(/Source 8\.00 s/).waitFor();await dialog.getByText(/Required 6\.00 s/).waitFor();
  assert.equal(await upload.isDisabled(),true,'long source is refused');
  await speed.fill('2');assert.equal(await upload.isDisabled(),true,'short effective clip is refused');
  await speed.fill('0.5');assert.equal(await upload.isDisabled(),true,'long effective clip is refused');

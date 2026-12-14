@@ -128,8 +128,8 @@ test('the Upload Video dialog trims and retimes before confirming, so the upload
   const dialog=page.getByRole('dialog',{name:/^Upload Video/});
   await dialog.waitFor();
   await dialog.locator('input[type=file]').setInputFiles({name:'long.mp4',mimeType:'video/mp4',buffer:bytes});
-  await dialog.locator('small',{hasText:'Required duration:'}).filter({hasText:'7.00 s'}).waitFor({timeout:10000});
-  await dialog.locator('small',{hasText:'Source duration: 9.00 s'}).waitFor({timeout:10000});
+  await dialog.locator('small.dialog-meta').filter({hasText:/Required 7\.00 s/}).waitFor({timeout:10000});
+  await dialog.locator('small.dialog-meta').filter({hasText:/Source 9\.00 s/}).waitFor({timeout:10000});
   // Gate (6.3): a mismatched clip (the whole 9 s source, longer than the required 7 s) keeps Upload disabled.
   await dialog.locator('small',{hasText:'longer than required'}).waitFor({timeout:10000});
   assert.equal(await dialog.getByRole('button',{name:'Upload',exact:true}).isEnabled(),false,'Upload is disabled until the mismatch is resolved');
