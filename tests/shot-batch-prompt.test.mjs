@@ -1,36 +1,33 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {shotBatchPrompt} from '../app/shared/shot-batch-prompt.ts';
+import {shotBatchPrompt,SHOT_PROMPT_HEADINGS} from '../app/shared/shot-batch-prompt.ts';
 
 const states=[
   {opening:true,at:0,description:'Eli stands at the stair.',framing:'Full figure',subjects:['Eli','Mara']},
   {opening:false,at:0.75,description:'Eli raises the camera.',focus:'the shutter'},
 ];
+const references=[{file:'Eli.jpg',name:'Eli',kind:'character'},{file:'Stair.png',name:'Stair',kind:'environment'}];
 
-test('the shot copies in the sequential template: rules, both phases, validation, then each picture in order',()=>{
-  const text=shotBatchPrompt(states,{aspectRatio:'16:9',renderingStyle:'Concept Art'});
-  assert.match(text,/^Entire Shot — Sequential Image Generation\n/);
-  for(const heading of ['Execution Rules','Phase 1 — Generate the Opening Frame','Phase 2 — Generate All Keyframes','Global Output Requirements','Generation Validation','Image Requests'])
-    assert.ok(text.includes(heading),heading);
-  assert.ok(text.indexOf('Phase 1')<text.indexOf('Phase 2'));
-  assert.ok(text.indexOf('Image Requests')<text.indexOf('IMAGE 1 — Opening Frame (0.00s)'));
-  assert.ok(text.indexOf('IMAGE 1 — Opening Frame (0.00s)')<text.indexOf('IMAGE 2 — Keyframe (0.75s)'));
-  assert.match(text,/IMAGE 1 — Opening Frame \(0\.00s\)\nEli stands at the stair\.\nFraming: Full figure\.\nVisible subjects: Eli, Mara\./);
-  assert.match(text,/IMAGE 2 — Keyframe \(0\.75s\)\nEli raises the camera\.\nVisual focus: the shutter\./);
-  assert.match(text,/- Aspect ratio: 16:9/);
-  assert.match(text,/- Rendering style: Concept Art/);
-  assert.ok(text.endsWith('using the opening frame as the permanent visual foundation.\n'));
+test('every section of the template is there once, in order, then each picture in order',()=>{
+  const lines=shotBatchPrompt(states,{aspectRatio:'16:9',renderingStyle:'Illustrated',artisticDirection:'Soft cel shading',references}).split('\n');
+  const at=SHOT_PROMPT_HEADINGS.map(heading=>lines.indexOf(heading));
+  assert.ok(at.every((position,index)=>position>=0&&(!index||position>at[index-1])),JSON.stringify(at));
+  const text=lines.join('\n');
+  assert.match(text,/Image Requests\nIMAGE 1 — Opening Frame \(0\.00s\)\nEli stands at the stair\.\nFraming: Full figure\.\nVisible subjects: Eli, Mara\.\n\nIMAGE 2 — Keyframe \(0\.75s\)\nEli raises the camera\.\nVisual focus: the shutter\./);
+  assert.match(text,/- Aspect ratio: 16:9\n- Rendering style: Illustrated\n- Artistic direction: Soft cel shading/);
+  assert.match(text,/Required Reference Attachments\n- Eli\.jpg — Eli \(character reference\)\n- Stair\.png — Stair \(environment reference\)/);
 });
 
-test('the reference rule is in the execution rules: ask for a missing reference, do not invent one',()=>{
+test('the pictures are packaged as a ZIP named the way the batch upload reads it',()=>{
   const text=shotBatchPrompt(states);
-  assert.match(text,/- If a required character, object or place reference is not attached, stop and ask me for that reference before generating that image\. Do not invent a substitute\./);
+  assert.match(text,/one ZIP file/);assert.match(text,/IMAGE-1\.png, IMAGE-2\.png/);
 });
 
-test('an unset style or aspect ratio is stated, not invented; an empty shot gives no text',()=>{
+test('what the project has not set is said, not invented; an empty shot gives no text',()=>{
   const text=shotBatchPrompt([{opening:true,at:0,description:'Still.'}]);
-  assert.match(text,/- Rendering style: Not set in the project/);
-  assert.match(text,/- Aspect ratio: 16:9/);
+  assert.match(text,/- Rendering style: Not set in the project\n- Artistic direction: Not set in the project/);
+  assert.match(text,/No approved reference images are saved for this shot/);
+  assert.match(text,/stop and request the missing reference\.\n- Do not invent substitute references\./);
   assert.equal(shotBatchPrompt([]),'');
 });
 

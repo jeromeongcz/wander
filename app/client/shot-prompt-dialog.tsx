@@ -5,23 +5,21 @@ import {request} from './api.ts';
 import {Popup} from './popup.tsx';
 import {zipFiles,type ZipFile} from './zip.ts';
 import {externalClipboardText} from '../shared/external-prompts/profiles.ts';
-import type {ShotReference} from '../shared/shot-references.ts';
+import {referenceFileName,type ShotReference} from '../shared/shot-references.ts';
+import {SHOT_PROMPT_HEADINGS} from '../shared/shot-batch-prompt.ts';
 
 export type ShotRequest={title:string;time:string;lines:string[]};
 type Props={title:string;seconds:number;aspectRatio:string;style:string;prompt:string;requests:ShotRequest[];references:ShotReference[];close:()=>void};
 
 const KIND={character:'Character',object:'Object',background:'Environment'} as const;
-const HEADINGS=new Set(['Entire Shot — Sequential Image Generation','Execution Rules','Phase 1 — Generate the Opening Frame','Phase 2 — Generate All Keyframes','Global Output Requirements','Generation Validation','Image Requests']);
+const HEADINGS=new Set<string>(SHOT_PROMPT_HEADINGS);
 const media=(id:string)=>'/api/assets/'+encodeURIComponent(id);
 const count=(n:number,word:string)=>`${n} ${word}${n===1?'':'s'}`;
 
 async function pictureFile(reference:ShotReference):Promise<ZipFile>{
   const response=await fetch(media(reference.assetId??''));
   if(!response.ok)throw new Error(`${reference.name}: download failed (${response.status}).`);
-  const type=response.headers.get('content-type')??'';
-  const extension=type.includes('jpeg')?'jpg':type.includes('webp')?'webp':'png';
-  const name=reference.name.replace(/[^a-z0-9_-]+/gi,'-').replace(/^-|-$/g,'')||'reference';
-  return {name:`${name}.${extension}`,bytes:new Uint8Array(await response.arrayBuffer())};
+  return {name:referenceFileName(reference.name,response.headers.get('content-type')),bytes:new Uint8Array(await response.arrayBuffer())};
 }
 function save(blob:Blob,name:string){
   const url=URL.createObjectURL(blob),anchor=document.createElement('a');
@@ -100,6 +98,7 @@ export function ShotPromptDialog({title,seconds,aspectRatio,style,prompt,request
       {stat(<Crop aria-hidden="true"/>,'Aspect Ratio',aspectRatio)}
       {stat(<Palette aria-hidden="true"/>,'Style',style)}
     </div>
+    <div className="shot-prompt-body">
     <div className="shot-prompt-columns">
       <section className="shot-prompt-panel" aria-label="Required references">
         {phone?<button type="button" className="shot-refs-toggle" aria-expanded={refsOpen} onClick={()=>setRefsOpen(!refsOpen)}>
@@ -114,9 +113,9 @@ export function ShotPromptDialog({title,seconds,aspectRatio,style,prompt,request
             {item.assetId?<img src={media(item.assetId)} alt="" loading="lazy"/>:<span className="shot-reference-empty"><Images aria-hidden="true"/></span>}
             <div className="shot-reference-name"><strong>{item.name}</strong><small>{KIND[item.kind]}</small><span className={'shot-ready'+(item.ready?'':' warn')}>{item.ready?<CircleCheck aria-hidden="true"/>:<TriangleAlert aria-hidden="true"/>}{item.ready?'Approved':item.assetId?item.status:'No image'}</span></div>
             <div className="shot-reference-actions">
-              <button type="button" disabled={!item.assetId} aria-label={'Preview '+item.name} onClick={()=>setPreview(item)}><Eye aria-hidden="true"/><span>Preview</span></button>
-              <button type="button" disabled={!item.assetId||busy} aria-label={'Download '+item.name} onClick={()=>void download([item],false)}><Download aria-hidden="true"/><span>Download</span></button>
-              <button type="button" disabled={!prompts[item.id]} aria-label={'Copy prompt for '+item.name} onClick={()=>void copy(prompts[item.id]??'',`Copied the reference prompt for ${item.name}.`)}><Copy aria-hidden="true"/><span>Copy Prompt</span></button>
+              <button type="button" disabled={!item.assetId} aria-label={'Preview '+item.name} title="Preview" onClick={()=>setPreview(item)}><Eye aria-hidden="true"/></button>
+              <button type="button" disabled={!item.assetId||busy} aria-label={'Download '+item.name} title="Download" onClick={()=>void download([item],false)}><Download aria-hidden="true"/></button>
+              <button type="button" disabled={!prompts[item.id]} aria-label={'Copy prompt for '+item.name} title="Copy prompt" onClick={()=>void copy(prompts[item.id]??'',`Copied the reference prompt for ${item.name}.`)}><Copy aria-hidden="true"/></button>
             </div>
           </li>)}
         </ul>
@@ -159,7 +158,8 @@ export function ShotPromptDialog({title,seconds,aspectRatio,style,prompt,request
     </div>
     <div className="shot-how">
       <span><Info aria-hidden="true"/><strong>How it works</strong></span>
-      <ol><li>Attach all required reference images to ChatGPT or Gemini.</li><li>Generate the opening frame first.</li><li>Continue with each keyframe using the opening frame as the foundation.</li></ol>
+      <ol><li>Attach all required reference images to ChatGPT or Gemini.</li><li>Generate the opening frame first.</li><li>Continue with each keyframe using the opening frame as the foundation.</li><li>Download the ZIP and add it with Upload Images to This Shot.</li></ol>
+    </div>
     </div>
     <footer className="shot-prompt-foot">
       <button type="button" className="shot-cancel" onClick={close}>Cancel</button>
