@@ -571,7 +571,7 @@ export function createSequenceProduction({store,creative,imagegen,publish,media,
     if(!scene)throw err(409,'The linked production scene no longer exists.');
     return scene;
   }
-  /** Phase 3A: the authored prompt of one planned picture, copied unchanged. No AI request, no ComfyUI, no word budget. */
+  /** Phase 3A: the authored prompt of one planned picture, copied unchanged. No AI request, no word budget. */
   /** Phase 5: the complete external prompt of a picture: the same identity, style and composition as generation, with no word budget.
    * A picture without the compiled record (not a full-frame picture) falls back to the authored prompt, copied unchanged. */
   function externalFramePrompt(id,fingerprint,profile='universal'){

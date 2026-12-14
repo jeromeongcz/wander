@@ -5,7 +5,6 @@ import {test} from 'node:test';
 import {app} from './helpers/app-fixtures.mjs';
 import {scenarioDraft,scenarioProject} from '../benchmarks/visual-quality-v3/project.mjs';
 import {compileReferencePrompt} from '../app/shared/reference-prompt.ts';
-import {formatCheckpointPrompt} from '../app/server/sequence/visual-spec.mjs';
 import {checkVisualStates} from '../app/shared/visual-state-checks.ts';
 import {changedShare} from '../app/shared/motion-visibility.ts';
 import {selectShotReference} from '../app/shared/image-generation-v2.ts';
@@ -106,10 +105,4 @@ test('a reference prompt states the face before the clothing, even when both are
   const long=prefix=>Array.from({length:30},(_,i)=>prefix+' detail number '+i).join('; ');
   const built=compileReferencePrompt({kind:'character',name:'Mateo',fields:{'Facial characteristics':'square jaw, deep-set brown eyes',Clothing:long('shirt'),Hair:long('hair')}});
   assert.match(built.positive,/square jaw, deep-set brown eyes, .*shirt detail number 0/);
-});
-
-test('a list of subjects that says more than the registered names is kept',()=>{
-  const fragments=[{label:'Visible subjects',value:'Mateo'},{label:'Visible subjects',value:'Mateo, five shoppers'}];
-  const positive='Visible subjects: Mateo, Visible subjects: Mateo, five shoppers';
-  assert.equal(formatCheckpointPrompt(positive,{model:'sdxl',fragments,identities:[{name:'Mateo'}]}).positive,positive);
 });

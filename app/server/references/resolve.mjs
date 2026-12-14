@@ -1,5 +1,5 @@
 import {anonymousImportance} from '../../shared/sequences.ts';
-import {generationPreset,migrateVisualConfig,selectShotReference,wantsFace} from '../../shared/image-generation-v2.ts';
+import {migrateVisualConfig,selectShotReference,wantsFace} from '../../shared/image-generation-v2.ts';
 
 /** Which approved reference belongs to a picture, and the project's style policy. */
 export function createReferenceResolver({store,requirements=null}){
@@ -42,7 +42,7 @@ export function createReferenceResolver({store,requirements=null}){
     const config=row?JSON.parse(row.config):null;
     const draft=row?.draft?JSON.parse(row.draft):null;
     const visual=migrateVisualConfig(config??{},row?.approved||draft?.artDirection?.approved?draft?.artDirection?.fields:undefined);
-    return {config,visual,preset:generationPreset(config?.quality??'Draft',visual.generation)};
+    return {config,visual};
   }
   return {referenceCompatibility,resolveFrameReference,projectPolicy};
 }

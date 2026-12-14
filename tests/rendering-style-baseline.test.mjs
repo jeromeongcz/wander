@@ -4,7 +4,6 @@
 import assert from 'node:assert/strict';
 import {test} from 'node:test';
 import {readFile} from 'node:fs/promises';
-import {protectStyle} from '../app/shared/protected-style.ts';
 import {styleMatch,styleImpactMessage} from '../app/shared/style-compatibility.ts';
 import {compileReferencePrompt} from '../app/shared/reference-prompt.ts';
 import {app,png,uploadReference} from './helpers/app-fixtures.mjs';
@@ -36,20 +35,13 @@ for(const style of styles)test(style+': every image compiler carries the style a
     assert.ok(built.negative.includes(technique(style).negative.split(',')[0]),kind+' reference negative: '+built.negative);
   }
   assert.ok(has(c.keyframe.positive,firstPhrase(style)),c.keyframe.positive);
-  assert.ok(c.fullFrame.dispatched.includes('Rendering style: '+style),c.fullFrame.dispatched);
+  assert.ok(c.fullFrame.positive.includes('Rendering style: '+style),c.fullFrame.positive);
   assert.ok(c.fullFrame.negative.includes(technique(style).negative),c.fullFrame.negative);
 });
 
 test('object references ask for a photograph only in photographic styles',()=>{
   const photographic=['Photorealistic','Documentary'];
   assert.deepEqual(styles.filter(s=>!photographic.includes(s)&&/photograph/i.test(compileFor(s).reference.object.positive)),[]);
-});
-
-test('dispatched shot prompts state the style early, right after the current state',()=>{
-  for(const style of styles){
-    const text=compileFor(style).fullFrame.dispatched,before=text.slice(0,text.indexOf('Rendering style:')).split(/\s+/).length;
-    assert.ok(before<=30,style+' states its style after '+before+' words');
-  }
 });
 
 test('references state the style right after the subject and keep it when the description is long',()=>{
@@ -155,36 +147,6 @@ test('an approved reference in another style reads as outdated, not as a draft t
   assert.equal((await f.post('/asset-list/'+reference.id+'/approve',{resultId:result.id})).status,200);
   await changeStyle(f,setup,'Watercolor');
   assert.equal((await f.state()).imagegen.requirements.find(r=>r.id===reference.id).referenceStatus,'outdated');
-});
-
-// ---- protected style (Phase 3) ----
-test('protection is idempotent, leaves compiled prompts alone and only rewrites edited ones',()=>{
-  for(const style of styles){
-    const c=compileFor(style);
-    const compiled=[[c.keyframe,true],...Object.entries(c.reference).map(([kind,built])=>[built,kind==='character']),[{positive:c.fullFrame.dispatched,negative:c.fullFrame.negative},true]];
-    for(const [built,people] of compiled){
-      const once=protectStyle(built.positive,built.negative,style,{people});
-      assert.equal(once.positive,built.positive,style+' compiled prompt was rewritten');
-    }
-    const edited=protectStyle('a quiet road at dusk, wet asphalt','blurry',style,{edited:true});
-    assert.ok(edited.positive.startsWith('a quiet road at dusk, Rendering style: '+style+';'),edited.positive);
-    for(const phrase of technique(style).positive.split(', '))assert.ok(has(edited.positive,phrase),style+' lost '+phrase);
-    assert.ok(edited.negative.includes(technique(style).negative.split(',')[0]),edited.negative);
-    const twice=protectStyle(edited.positive,edited.negative,style,{edited:true});
-    assert.deepEqual([twice.positive,twice.negative,twice.notes],[edited.positive,edited.negative,[]]);
-  }
-});
-
-test('switching from any style to any other leaves none of the old style behind',()=>{
-  for(const from of styles)for(const to of styles){
-    if(from===to)continue;
-    const old=compileFor(from).fullFrame,corrected=old.dispatched+'\nMotion correction: lift the left hand';
-    const out=protectStyle(corrected,old.negative,to,{edited:true});
-    assert.ok(!out.positive.includes('Rendering style: '+from+';'),from+' to '+to+': '+out.positive);
-    assert.ok(has(out.positive,firstPhrase(to)),from+' to '+to);
-    assert.ok(out.positive.includes('Motion correction: lift the left hand'),from+' to '+to);
-    assert.ok(out.positive.includes('Current visual state: Traveler stands on the wet road'),from+' to '+to);
-  }
 });
 
 // ---- artwork lifecycle (Phase 4) ----

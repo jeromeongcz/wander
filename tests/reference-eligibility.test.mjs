@@ -3,15 +3,14 @@ import assert from 'node:assert/strict';
 import {test} from 'node:test';
 import {app,job,until,uploadReference} from './helpers/app-fixtures.mjs';
 import {sequenceControlFixture} from './helpers/sequence-control-fixture.mjs';
-import {eligibleForBatch,needsGeneration} from '../app/shared/reference-eligibility.ts';
+import {needsGeneration} from '../app/shared/reference-eligibility.ts';
 import {styleImpactMessage} from '../app/shared/style-compatibility.ts';
 import {encodePng} from '../app/server/images/codec.mjs';
 
 const settled=(f,id)=>until(async()=>['completed','failed'].includes((await job(f,id))?.state),'job did not finish',30000);
 
-test('only missing and failed references need generating; outdated has its own action',()=>{
+test('only missing and failed references count as needing a picture',()=>{
   assert.deepEqual(['missing','failed','review','approved','outdated'].filter(needsGeneration),['missing','failed']);
-  assert.deepEqual(['missing','failed','review','approved','outdated'].filter(s=>eligibleForBatch(s,'outdated')),['outdated']);
 });
 
 test('a reference moves from missing to draft to approved to outdated, and only missing ones are listed as missing',async t=>{

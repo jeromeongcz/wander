@@ -2615,3 +2615,17 @@ Approve & switch failed silently when the browser read a clip 0.04 s longer than
 
 - Restored the Add text button on artwork frame cards (unreachable since the frame panel was removed).
 - Updated stale browser tests. All CI tests pass locally: 1092 unit, `browser.mjs`, 76 browser tests. Frame links unchanged.
+
+### ComfyUI removal, Phase 6: clean up
+
+- Removed code that only generation used: seeds, quality presets, method and conditioning selection, time and cost estimates, checkpoint prompt formatting, hand-correction assembly, queued reference batches, and their tests.
+- Removed the style rules of the deleted screens, the image generation guide and the old dispatch benchmark notes. Updated AGENTS.md, README.md, ARCHITECTURE.md, WORKFLOW.md, UI-UX.md, AI-PROVIDERS.md, BENCHMARKS.md and ROADMAP.md.
+- `grep -rniE "comfy|checkpoint|ip-?adapter|controlnet|animagine" app` now finds only:
+  - `export/engine.mjs`, `index.mjs`: "checkpoint" is a progress-timing variable, unrelated to image models.
+  - `media-candidates.mjs`, `reference-upload.mjs`: uploads store `checkpoint: null` in the same record shape as older pictures.
+  - `creative/schema.mjs`, `references/requirements.mjs`, `shared/image-generation-v2.ts`, `shared/creative-v2.ts`: saved settings and plan fields from older projects are still accepted, so those projects open and save.
+  - `shared/model.ts`, `style-compatibility.ts`, `visual-context.ts`, `client/visual-review.tsx`, `client/sequence-production.tsx`: read-only history of pictures made earlier.
+  - `shared/reference-prompt.ts`, `animagine-prompt.ts`, `rendering-styles.ts`: prompt and style text. Their output is matched against saved pictures, so it is unchanged.
+  - `sequence/visual-spec.mjs`, `shared/prompt-diagnostics.ts`: diagnostic fields of the compiled prompt.
+- Phase 7 (acceptance run) was skipped at the user's request: no fresh-project video run, no upgrade and rollback rehearsal by hand, no phone check.
+- Checks: typecheck and build passed; unit tests 871, 868 pass, 3 skipped (one needed the stored prompt fixture updated for a reworded diagnostic note, prompt text unchanged); `browser.mjs` and 64 browser tests passed. On a copy of the real workspace both projects open as before and no frame or reference link changed.

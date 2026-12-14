@@ -20,7 +20,7 @@ export function createExternalReferencePrompt({store,requirements,projectPolicy}
       title:`Approved reference for ${row.name}`,available:true,
     }];
   }
-  /** The text to copy into an outside image generator for one reference. Deterministic: no AI request, no ComfyUI, no word budget. */
+  /** The text to copy into an outside image generator for one reference. Deterministic: no AI request, no word budget. */
   function externalPrompt(id,sequenceId=null,stateId=null,generatorProfile='universal'){
     if(!isExternalProfileForMedia(generatorProfile,'image'))throw err(400,'Choose an image prompt profile.');
     const r=requirements.one(id);

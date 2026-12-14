@@ -18,7 +18,7 @@ Provider routing and usage status: see AI-PROVIDERS.md. Do not infer provider av
 
 ## V5.1 implementation evidence
 
-Implemented on `feature/super-simple`: full-frame coverage through the existing sequence readiness and assembly path; explicit full-frame prompts and references; open-ended creative movement directions; separate creative approval from unverified downstream production; shot summaries with advanced production details collapsed by default. Fixture tests cover full-frame and legacy coverage, timing, missing assets and prompt inheritance. Technical checks do not establish artistic character/environment consistency. Mac project restore, live ComfyUI runs and human artistic acceptance are unavailable/deferred. See `PROGRESS.md` for current test results and remaining work.
+Implemented on `feature/super-simple`: full-frame coverage through the existing sequence readiness and assembly path; explicit full-frame prompts and references; open-ended creative movement directions; separate creative approval from unverified downstream production; shot summaries with advanced production details collapsed by default. Fixture tests cover full-frame and legacy coverage, timing, missing assets and prompt inheritance. Technical checks do not establish artistic character/environment consistency. Mac project restore and human artistic acceptance are unavailable/deferred. See `PROGRESS.md` for current test results and remaining work.
 
 
 ### Shot-aware full-frame reference selection (2026-12-07)
@@ -29,21 +29,21 @@ Full-frame generation ranks available approved references using derived shot fra
 
 The authoritative registry is app/shared/rendering-styles.ts (version 1). All six legacy names are preserved and twelve new names are accepted by the existing config validator. It defines stable IDs, categories, local preview assets, concise positive/negative guidance, initial model-family recommendations, prompt-format preference and use cases.
 
-Creative Studio reuses SampleGrid: six featured styles, View all 18, grouped categories, current selection retained when collapsed. Technique, genre, visual theme, quality and checkpoint remain distinct settings. Local SVG previews are original, schematic technique illustrations and are not generated checkpoint examples. They require no runtime AI or external image URLs.
+Creative Studio reuses SampleGrid: six featured styles, View all 18, grouped categories, current selection retained when collapsed. Technique, genre, visual theme and quality remain distinct settings. Local SVG previews are original, schematic technique illustrations and are not examples of generated pictures. They require no runtime AI or external image URLs.
 
-Style guidance is included in creative planning, reference prompt compilation and full-frame prompts. New generation metadata records requested/effective rendering style, registry version, theme, style guidance and requested/actual checkpoint. Explicit checkpoint support checks remain enforced; no model download is introduced. An existing reference with recorded style differing from the explicit current style becomes outdated without deleting its versions. Unknown historical styles remain unknown.
+Style guidance is included in creative planning, reference prompts and full-frame prompts. An existing reference with a recorded style that differs from the current explicit style becomes outdated without deleting its versions. Uploaded pictures record no style, so a style change does not mark them outdated.
 
 Verification: 48 focused Creative V2/image-generation tests passed; typecheck and production build passed. A focused browser check at 1440×900 and 390×844 verified six featured styles, expansion to 18, selectable cards, local thumbnail decoding and no horizontal overflow. All 18 thumbnail files and server config/style compilation values are covered by regression checks. The build retains its existing bundle advisory.
 
-Limitations: artistic output of new techniques has not been verified with live generation. Schematic thumbnails are not photorealistic model output samples. Comprehensive visual production V2 compiler/metadata and asset lifecycle work remains tracked separately; no automatic artwork regeneration or deletion was performed.
+Limitations: the artistic output of the newer techniques has not been verified. Schematic thumbnails are not photorealistic samples.
 
 ## Visual Production V5 — resolved specifications and occurrence identity
 
 The existing sequence timeline remains authoritative for playback. Full-frame visual states use sequence-scoped persistent occurrence IDs; AI output uses ordered state indices, which the local validator resolves to IDs. Explicit manual edits preserve those IDs. Historical plans remain readable, and old approved positional artwork keys are reusable only when retained snapshots and the current recipe prove compatibility.
 
-The visual-spec resolver applies structured state overrides before compilation. A conservative model-specific formatter runs after checkpoint routing, without changing explicit user prompts. Guided mode selects a primary visible conditioning identity, records other identities as text-only, and requires accepted opening anchors and applicable exact-version assessments. Fast mode preserves legacy behavior. A persisted dispatch revision protects new queued submissions against changed inputs.
+The visual-spec resolver applies structured state overrides before compiling the prompt that the user copies. Pictures are never generated here: `app/server/references/` keeps reference requirements and uploaded pictures, shot artwork arrives by upload, and every upload is reviewed and approved before use. The `imagegen_results`, `imagegen_reference_versions` and `imagegen_identity_migration` tables keep their old names so existing projects and history stay readable. `app/server/retire-generation.mjs` backs up the database to `db-backups/` and removes the old queue tables once (`user_version` 6).
 
-Actual ComfyUI capabilities, model conditioning fidelity, exact tokenizer usage, and artistic motion require live evidence; no new animation backend is implied.
+Artistic consistency and motion still need human judgement.
 
 ## Adaptive Motion V3 — Phase 1 settings (2026-12-11)
 

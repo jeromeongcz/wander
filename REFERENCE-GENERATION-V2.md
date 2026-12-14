@@ -1,5 +1,7 @@
 # Wanderer — Reference Generation V2
 
+> Historical record. Native image generation described here has since been removed; see [COMFYUI-REMOVAL-PLAN.md](COMFYUI-REMOVAL-PLAN.md).
+
 Status: Phases 0–2 complete (Gates A and B passed). Phase 3 run; Gate C reviewed but not declared passed. Phase 4: no feature met its trigger. Flat text placement built. Gate D checked; see PROGRESS.md.
 
 ## Goal

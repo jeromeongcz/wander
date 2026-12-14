@@ -8,7 +8,7 @@ export class ImageError extends Error{constructor(message){super(message);this.n
 /**
  * Full PNG validation, not just the signature: chunk structure and checksums, header values,
  * a pixel-count cap, and a real decompression of the image data to the exact expected size.
- * Interlaced files are rejected (ComfyUI does not produce them). Returns {width,height,alpha,bytes}.
+ * Interlaced files are rejected (uploads are expected to be ordinary PNGs). Returns {width,height,alpha,bytes}.
  */
 export function validatePng(buffer,{maxBytes=64*1024*1024,maxPixels=16_000_000,maxSide=4096,expect=null}={}){
   if(!Buffer.isBuffer(buffer)||buffer.length<57)throw new ImageError('The image is empty or truncated.');

@@ -275,6 +275,12 @@ The screens now offer copy prompt, upload and review only. The server still has 
 - Upgrade, second start, failed migration and restore are covered by `tests/retire-generation.test.mjs` and were checked on a copy of the saved workspace.
 - Rollback: stop the server, restore the file from `workspace/db-backups/`, remove the `-wal` and `-shm` files, run the previous version.
 
+## Phase 6 results
+
+Done. Generation-only code, tests, styles and documents are removed; the remaining search hits are listed in `PROGRESS.md`. The planning-side prompt compilers produce the same text as before.
+
+Phase 7 was skipped at the user's request.
+
 ## 9. Not yet verified
 
 - Line-by-line behaviour of `engine.mjs` and `production.mjs`; the split in 3.2 may gain a function or two.

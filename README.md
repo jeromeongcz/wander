@@ -57,5 +57,5 @@ Remote write requests must use the same configured HTTPS origin and the usual X-
 
 ## Limits
 
-- **Heavy-job lock across apps.** WanderHub's image generation and video rendering share a lock file in `~/Library/Application Support/WanderHub/locks`, so two WanderHub workspaces on the same Mac do not run heavy jobs together. The original WanderHub application does not read this file, so it can still start a heavy job while a WanderHub job runs. Until it participates, run one of the two apps at a time.
+- **Heavy-job lock across apps.** WanderHub's video rendering and export use a lock file in `~/Library/Application Support/WanderHub/locks`, so two WanderHub workspaces on the same Mac do not run heavy jobs together. The original WanderHub application does not read this file, so it can still start a heavy job while a WanderHub job runs. Until it participates, run one of the two apps at a time.
 - **Shot approval.** A shot with no background is a warning in the plan, and it blocks that shot's approval and export until a background or full-frame sequence covers the whole shot.

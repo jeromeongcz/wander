@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import {mkdtemp,mkdir,rm,readFile} from 'node:fs/promises';
 import {tmpdir} from 'node:os';
 import {join} from 'node:path';
-import {compileImagePrompt,migrateVisualConfig,chooseFullFrameMethod,selectShotReference,shotReferenceConditioning,generationPreset,workload} from '../app/shared/image-generation-v2.ts';
+import {compileImagePrompt,migrateVisualConfig,selectShotReference,effectiveGenerationQuality} from '../app/shared/image-generation-v2.ts';
 import {inspectArtwork} from '../app/server/images/inspection.mjs';
 import {encodePng} from '../app/server/images/codec.mjs';
 import {createStore} from '../app/server/store.mjs';
@@ -60,8 +60,7 @@ test('V2 preferences migrate old styles without mutating legacy inputs and valid
  const c=migrateVisualConfig(old);assert.equal(c.visualTheme,'Dark folklore');assert.equal(c.renderingStyle,'Illustrated');assert.deepEqual(old,before);
  assert.equal(migrateVisualConfig({style:'Realistic'}).renderingStyle,'Photorealistic');
  assert.throws(()=>settingsInput({...configDefault,generation:{seed:-1}}));
- assert.equal(generationPreset('Premium',c.generation).steps,35);
- assert.equal(workload(12,3),2160);assert.throws(()=>workload(0,3));
+ assert.equal(effectiveGenerationQuality('Premium',c.generation),'Premium');
 });
 test('compiler selects one subject, strips operational/style conflicts, retains long visual details and stays deterministic',()=>{
  const input={subject:'Mara blue shirt',fields:{Hair:'black hair',Dialogue:'Lola speaks',Clothing:'blue shirt','Required poses':'laughing, crying, lying down',Personality:'talkative',Texture:'fine handwoven fabric '.repeat(30)},pose:'eyes lift',positive:'Anime. animate at 30 fps. captions. 00:01. export video. detailed face',style:'Photorealistic',theme:'anime rural dread',negative:'blurry, blurry'};
@@ -161,16 +160,6 @@ test('composition-first state prompts preserve complete state and visible text w
 
 test('full-frame generation policy does not depend on action vocabulary',()=>{
  // An unspecified change does not inherit the previous frame: it is an independent composition at denoise 1, keeping its references.
- const defaults=chooseFullFrameMethod({previous:true});assert.equal(defaults.method,'text-to-image');assert.equal(defaults.denoise,1);
- assert.equal(chooseFullFrameMethod({previous:true,reference:true}).method,'reference-to-image');
- assert.equal(chooseFullFrameMethod({previous:true,sourceExplicit:true}).method,'image-to-image','a user-selected source is inherited');
- assert.equal(chooseFullFrameMethod({previous:true,sourceExplicit:true}).denoise,.68,'the unchanged preset for an unspecified change');
- assert.equal(chooseFullFrameMethod({previous:true,continuity:false,change:'subtle'}).method,'text-to-image','continuity off stops automatic inheritance');
- assert.equal(chooseFullFrameMethod({previous:true,change:'structural'}).denoise,.75);
- assert.equal(chooseFullFrameMethod({previous:true,change:'subtle'}).denoise,.4);
- assert.equal(chooseFullFrameMethod({previous:true,reference:true,change:'new-composition'}).method,'reference-to-image');
- assert.equal(chooseFullFrameMethod({previous:true,mask:true}).method,'inpainting');
- assert.equal(chooseFullFrameMethod({previous:false}).denoise,1);
 });
 
 test('an object a shot uses is a required reference and appears in the generate set',async t=>{
@@ -225,21 +214,15 @@ test('project conditioning is opt-in, validated and keeps existing automatic def
  const defaults=settingsInput(configDefault);
  assert.equal(defaults.generation.referenceConditioning,null);
  assert.equal(defaults.generation.checkpoint,null);
- const input={kind:'character',weight:.75,framing:'Wide shot'};
- const automatic=shotReferenceConditioning(input);
- assert.deepEqual(shotReferenceConditioning({...input,override:null}),automatic);
- assert.equal(automatic.weight,.30);assert.equal(automatic.startAt,.25);assert.equal(automatic.endAt,.85);
  const override={weight:.55,startAt:.1,endAt:.9};
  const saved=settingsInput({...configDefault,generation:{checkpoint:'sdxl',referenceConditioning:override}});
  assert.equal(saved.generation.checkpoint,'sdxl');
  assert.deepEqual(saved.generation.referenceConditioning,override);
- const actual=shotReferenceConditioning({...input,override:saved.generation.referenceConditioning});
- for(const k of Object.keys(override))assert.equal(actual[k],override[k]);
  for(const invalid of [{weight:2,startAt:.1,endAt:.9},{weight:.5,startAt:.9,endAt:.1},{weight:.5,startAt:-1,endAt:.9}])
    assert.throws(()=>settingsInput({...configDefault,generation:{referenceConditioning:invalid}}),/Reference conditioning/);
 });
 test('complete-shot prompt puts subject and action first, retains authored visual facts and reports character counts',async t=>{
- const {compileFullFrameVisual,formatCheckpointPrompt,promptBudgetEvidence}=await import('../app/server/sequence/visual-spec.mjs');
+ const {compileFullFrameVisual}=await import('../app/server/sequence/visual-spec.mjs');
  const state='Mara raises a brass key';
  const input={shot:{fields:{Framing:'Medium close-up',Lighting:'Amber lamp'},camera:'Static'},sequence:{method:'static',description:state,continuity:'Same blue coat',negative:''},scene:{},subjects:[{kind:'character',subject:{name:'Mara',description:'Young woman',identity:{id:'mara',fields:{Hair:'Black hair',Clothing:'Blue coat'}}}}],style:{'Color palette':'Muted blue'},visual:{renderingStyle:'Illustrated',visualTheme:'Quiet suspense'},state:'',stateDirection:{visibleSubjectIds:['mara']},draft:{}};
  const before=compileFullFrameVisual({...input,previousBudget:true}),after=compileFullFrameVisual(input);
@@ -249,7 +232,5 @@ test('complete-shot prompt puts subject and action first, retains authored visua
  assert.equal(after.negative,before.negative);
  assert.ok(after.positive.length<before.positive.length);
  assert.equal(after.compiler.requiredOmissions.length,0);
- assert.equal(promptBudgetEvidence(after.positive,after.negative).tokenizer,'unavailable');
- assert.ok(formatCheckpointPrompt(after.positive,{model:'animagine',renderingStyle:'Anime',prioritizeSubject:true}).positive.startsWith('Visible subjects: Mara'));
  t.diagnostic('Positive prompt characters: '+before.positive.length+' → '+after.positive.length+' (synthetic fixture; exact tokenizer unverified)');
 });
