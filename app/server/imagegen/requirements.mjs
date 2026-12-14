@@ -95,7 +95,7 @@ export function createRequirements({store,publish,artwork}){
     return status.approved&&!status.stale?'approved':usable?'review':status.stale||current.length<sameIdentity.length?'outdated':
       (owner.last_error||current.length)?'failed':'missing';
   }
-  const parse=(row,draft=draftFor(row.project_id))=>row&&{...row,scenes:JSON.parse(row.scenes),required:!!row.required,edited:!!row.edited,
+  const parse=(row,draft=row&&draftFor(row.project_id))=>row&&{...row,scenes:JSON.parse(row.scenes),required:!!row.required,edited:!!row.edited,
     referenceStatus:readiness(row,draft),referenceStyle:state(row,draft).chosenStyle??null,renderingStyle:selectedStyle(row.project_id),identityRevision:revision(row,draft),referenceStale:state(row,draft).stale,versions:versionsFor(row.id),appearanceStates:appearanceOptions(row,draft)};
   const list=()=>{const drafts=new Map();return all('SELECT * FROM asset_requirements ORDER BY project_id,kind,created').map(row=>{
     if(!drafts.has(row.project_id))drafts.set(row.project_id,draftFor(row.project_id));

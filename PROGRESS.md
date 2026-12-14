@@ -2572,3 +2572,10 @@ Approve & switch failed silently when the browser read a clip 0.04 s longer than
 - A picture that cannot be approved stays a candidate and its reason is shown beside it. Keyframes sent with an opening frame that was not approved stay candidates.
 - The dialog says how many approved pictures will be replaced.
 - Checked with unit tests and browser tests at 1280 and 390 px on test projects, not on a physical phone.
+
+### ComfyUI removal, Phase 0: baseline
+
+- Fixed: asking for the external prompt of a reference that does not exist answered 500 instead of 404.
+- Five unit tests left behind by the deliberate prompt changes of Prompt Engineering V3 were brought up to date, with the stored prompt fixtures.
+- Added `scripts/snapshot-frame-links.mjs` to compare frame and reference links before and after each phase. It works on a temporary copy.
+- AGENTS.md no longer allows new ComfyUI work. Nothing has been removed yet. See [the plan](COMFYUI-REMOVAL-PLAN.md).

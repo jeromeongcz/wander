@@ -43,18 +43,19 @@ test('an object prompt starts with its name, which says what the object is',()=>
   assert.match(bell.positive,/^Blue Bicycle Bell, Nico's bell/);
   assert.match(compileReferencePrompt({kind:'object',name:'Lantern'}).positive,/^Lantern, Illustrated,/,'selected style follows the object identity');
   assert.match(compileReferencePrompt({kind:'object',name:'Lantern'}).positive,/only the object/,'framing appears once');
-  assert.match(compileReferencePrompt({kind:'object',name:'Lantern',description:'Brass.',tags:true}).positive,/^masterpiece, best quality, Lantern, Brass,/);
+  assert.match(compileReferencePrompt({kind:'object',name:'Lantern',description:'Brass.',tags:true}).positive,/^masterpiece, best quality, very aesthetic, absurdres, object, lantern, brass,/);
   assert.doesNotMatch(compileReferencePrompt({kind:'object',name:"Eli's Portrait",description:'The frame she brings.'}).negative,/\bface\b/,'a portrait keeps its face');
   assert.doesNotMatch(compileReferencePrompt({kind:'character',name:'Nico',description:'A boy in a blue shirt.'}).positive,/Nico/);
 });
 
-test('a field that does not fit is left out whole and named',()=>{
+test('a long field is kept whole: no word budget drops authored detail',()=>{
   const long=Array.from({length:130},(_,i)=>'detail'+i).join(' ');
   const r=compileReferencePrompt({kind:'object',name:'Lantern',description:'A brass lantern.',fields:{Materials:long,Colors:'Warm gold.'}});
-  assert.deepEqual(r.omitted,['Materials']);
-  assert.doesNotMatch(r.positive,/detail0/);
-  assert.ok(r.positive.indexOf('A brass lantern')<r.positive.indexOf('Illustrated'));assert.ok(r.positive.indexOf('Warm gold')<r.positive.indexOf('Illustrated'));
+  assert.deepEqual(r.omitted,[]);
+  assert.ok(r.positive.includes('detail0 ')&&r.positive.includes('detail129'));
+  assert.match(r.positive,/A brass lantern/);assert.match(r.positive,/Warm gold/);
 });
+
 
 const plan={title:'E',logline:'L',storyArc:'A',characters:[{name:'Kael',description:'a young adventurer with a crimson scarf'}],environments:[{name:'Temple',description:'a black stone temple'}],
   scenes:[{title:'Arrival',seconds:15,beat:'b',narration:'n',dialogue:[],characters:['Kael'],environment:'Temple',shot:'s',art:'a',motion:'m',transition:'Cut',audio:'x',sourceIds:[]}]};

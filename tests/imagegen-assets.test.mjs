@@ -62,7 +62,7 @@ test('a batch plan groups images by model, counts them, and gives no time estima
   assert.deepEqual(p.body.byModel,{sdxl:4});assert.equal(p.body.swaps,0);assert.equal(p.body.estimateSeconds,null);
   assert.deepEqual(p.body.items.map(i=>i.model),['sdxl','sdxl','sdxl','sdxl'],'each checkpoint loads once');
   const back=p.body.items.find(i=>i.name==='Temple');
-  assert.deepEqual([back.width,back.height],[1152,648]);assert.match(back.positive,/no people/);
+  assert.deepEqual([back.width,back.height],[1152,648]);assert.match(back.positive,/wide establishing view/);assert.doesNotMatch(back.positive,/no people/,'the plan does not say the temple is empty');
   const kael=p.body.items.find(i=>i.name==='Kael');
   assert.deepEqual([kael.width,kael.height],[648,1152],'characters are portrait');assert.match(kael.positive,/one person/);assert.doesNotMatch(kael.positive,/temple|mist/i,'no scene tags on a character');
   const scoped=await f.post(`/projects/${id}/imagegen/plan`,{scope:'scene',sceneId:scenes[1].id});
