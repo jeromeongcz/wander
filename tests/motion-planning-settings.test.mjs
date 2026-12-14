@@ -69,7 +69,7 @@ test('full-plan, scene refinement, shot refinement and scoped repair share guida
  assert.deepEqual(draft,repairInput);
  assert.deepEqual(shot.sequences,before.scenes[0].production.shots[0].sequences);
 });
-test('versioned settings survive restart, reach generation/regeneration, and preserve approved scene receipts',async t=>{
+test('versioned settings survive restart, reach planning, and preserve approved scene receipts',async t=>{
  const requests=[],route={provider:'Codex',model:'fixture',reasoning:'default'};
  const adapter={catalog:async()=>[{id:'fixture',label:'Offline fixture',reasoning:['default']}],generate:async(_route,prompt,schema)=>{
   requests.push(prompt);
@@ -100,7 +100,7 @@ test('versioned settings survive restart, reach generation/regeneration, and pre
  assert.deepEqual(restored.staging,current.staging);assert.equal(restored.staging.scenes[0].approved,true);
  const stateBefore=await f.state(),snapshot=await f.get('/projects/'+created.body.id+'/sequences/planning-budget');
  assert.equal(snapshot.status,200,JSON.stringify(snapshot.body));assert.equal(snapshot.body.assets.length,2);
- assert.equal(snapshot.body.summary.missing,2);assert.equal(snapshot.body.summary.measured,false);
+ assert.equal(snapshot.body.summary.missing,2);
  assert.equal((await f.get('/projects/'+created.body.id+'/sequences')).status,409,'ordinary production remains approval-gated');
  const blocked=await f.post('/projects/'+created.body.id+'/sequences/production-assets',{confirm:true});assert.equal(blocked.status,409);
  assert.deepEqual(await f.state(),stateBefore,'budget inspection and blocked execution do not mutate project data or jobs');

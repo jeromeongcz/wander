@@ -5,15 +5,15 @@ import {mkdtemp,readFile,rm} from 'node:fs/promises';
 import {tmpdir} from 'node:os';
 import {join} from 'node:path';
 import {chromium} from 'playwright-core';
-import {app,mockComfy} from './helpers/imagegen-fixtures.mjs';
+import {app} from './helpers/app-fixtures.mjs';
 import {sequenceControlFixture} from './helpers/sequence-control-fixture.mjs';
 
 test('video Auto Fit preserves full precision, previews trim/speed and uploads a fitting derived candidate',async t=>{
  const dir=await mkdtemp(join(tmpdir(),'wanderhub-auto-fit-'));t.after(()=>rm(dir,{recursive:true,force:true}));
  const path=join(dir,'eight-seconds.mp4');
  execFileSync('ffmpeg',['-v','error','-y','-f','lavfi','-i','testsrc2=s=96x64:r=24:d=8','-f','lavfi','-i','sine=frequency=440:duration=8','-c:v','libx264','-pix_fmt','yuv420p','-c:a','aac','-shortest',path]);
- const bytes=await readFile(path),mock=await mockComfy();t.after(()=>mock.close());
- const f=await app(t,{mock}),setup=await sequenceControlFixture(f,{prepare:false,fullFrame:true,animated:true,productionMode:'guided',shotLengths:[6],duration:6});
+ const bytes=await readFile(path);
+ const f=await app(t),setup=await sequenceControlFixture(f,{prepare:false,fullFrame:true,animated:true,productionMode:'guided',shotLengths:[6],duration:6});
  const base='/projects/'+setup.id,sheet=(await f.get(setup.scope)).body,opening=sheet.openingFrameApproval.openings[0].fingerprint;
  const browser=await chromium.launch({executablePath:process.env.WANDERER_BROWSER,args:['--no-sandbox','--disable-dev-shm-usage']});t.after(()=>browser.close());
  const page=await browser.newPage({viewport:{width:390,height:844}});page.setDefaultTimeout(15000);
@@ -56,5 +56,4 @@ test('video Auto Fit preserves full precision, previews trim/speed and uploads a
  const derived=list.find(row=>row.provenance?.source==='timed-copy'),original=list.find(row=>row.id===derived?.provenance?.derivedFrom);
  assert.ok(derived&&original,'derived and original candidates both remain');assert.equal(derived.coverage.fit,'fits');assert.ok(Math.abs(derived.duration-6)<=1/24);assert.equal(derived.approved,false);
  const kept=await f.file(base+'/media-candidates/'+original.id+'/file');assert.deepEqual(kept,bytes,'original uploaded video bytes remain unchanged');
- assert.equal((await f.get(setup.scope)).body.shots[0].seconds,6,'approved coverage timing remains unchanged');assert.equal(mock.state.submissions,0);
-});
+ assert.equal((await f.get(setup.scope)).body.shots[0].seconds,6,'approved coverage timing remains unchanged');});

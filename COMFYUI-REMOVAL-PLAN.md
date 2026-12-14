@@ -262,6 +262,13 @@ The screens now offer copy prompt, upload and review only. The server still has 
 - Verified: typecheck, build, 1091 unit tests (2 skipped), `browser.mjs` and 67 browser tests; both screens fit at 1280 and 390 px; saved frame and reference links unchanged.
 - Kept: the record of how older pictures were made (Generation Evidence), saved projects' old settings (accepted and ignored) and the server code.
 
+## Phase 4 results
+
+- Engine, routes, recovery and settings deleted; nothing imports a removed file.
+- Also removed: the generation reference gate and time estimates in `sequence/production.mjs`, generation capture scripts and `benchmarks/image-generation-v2/`.
+- Found and fixed while testing: preparing artwork and reading a sequence sheet still referred to removed code, which gave a server error.
+- Checked on a copy of the saved workspace: both projects open as on `main`; no frame or reference link changed.
+
 ## 9. Not yet verified
 
 - Line-by-line behaviour of `engine.mjs` and `production.mjs`; the split in 3.2 may gain a function or two.

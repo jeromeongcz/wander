@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import {app,until,job} from "./helpers/imagegen-fixtures.mjs";
+import {app,until,job} from "./helpers/app-fixtures.mjs";
 import {sequenceControlFixture} from './helpers/sequence-control-fixture.mjs';
 
 // A complete 12-second scene with four shots (4, 3, 3 and 2 seconds). Artwork comes from local PNG uploads and is

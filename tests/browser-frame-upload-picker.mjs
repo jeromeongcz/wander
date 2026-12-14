@@ -2,12 +2,11 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import {chromium} from 'playwright-core';
 import {execFileSync} from 'node:child_process';
-import {app,mockComfy,png} from './helpers/imagegen-fixtures.mjs';
+import {app,png} from './helpers/app-fixtures.mjs';
 import {sequenceControlFixture} from './helpers/sequence-control-fixture.mjs';
 
 test('frame image and video Browse Files opens the native chooser at mobile and desktop widths',async t=>{
- const mock=await mockComfy();t.after(()=>mock.close());
- const f=await app(t,{mock}),setup=await sequenceControlFixture(f,{prepare:false,fullFrame:true,animated:true,productionMode:'guided',shotLengths:[7,3],duration:10});
+ const f=await app(t),setup=await sequenceControlFixture(f,{prepare:false,fullFrame:true,animated:true,productionMode:'guided',shotLengths:[7,3],duration:10});
  const sheet=(await f.get(setup.scope)).body,opening=sheet.openingFrameApproval.openings[0].fingerprint;
  const browser=await chromium.launch({executablePath:process.env.WANDERER_BROWSER,args:['--no-sandbox','--disable-dev-shm-usage']});t.after(()=>browser.close());
  const page=await browser.newPage({viewport:{width:390,height:844},hasTouch:true});page.setDefaultTimeout(10000);
@@ -32,5 +31,4 @@ test('frame image and video Browse Files opens the native chooser at mobile and 
    assert.equal(await page.locator('dialog[open]').count(),0);
   }
  }
- assert.equal(mock.state.submissions,0);
 });

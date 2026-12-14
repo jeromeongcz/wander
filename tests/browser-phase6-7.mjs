@@ -5,15 +5,14 @@ import {mkdtemp,readFile,rm} from 'node:fs/promises';
 import {tmpdir} from 'node:os';
 import {join} from 'node:path';
 import {chromium} from 'playwright-core';
-import {app,mockComfy} from './helpers/imagegen-fixtures.mjs';
+import {app} from './helpers/app-fixtures.mjs';
 import {sequenceControlFixture} from './helpers/sequence-control-fixture.mjs';
 
 // Phase 6–7 in the browser: a timed copy is made from the video panel, a clip in use makes the shot Hybrid, and the production
 // screen does not scroll sideways at phone width. ComfyUI is held and never used.
 test('the video panel makes a timed copy, names the shot’s source, and fits a phone screen',async t=>{
   const dir=await mkdtemp(join(tmpdir(),'wanderer-phase67-'));t.after(()=>rm(dir,{recursive:true,force:true}));
-  const mock=await mockComfy();t.after(()=>{mock.release();return mock.close();});mock.hold();
-  const f=await app(t,{mock});
+  const f=await app(t);
   const setup=await sequenceControlFixture(f,{distinct:true,fullFrame:true,animated:true,productionMode:'guided',shotLengths:[7,3],duration:10,renderingStyle:'Anime'});
   const base='/projects/'+setup.id;
   const report=(await f.get(base+'/sequences')).body;
@@ -71,8 +70,7 @@ test('the video panel makes a timed copy, names the shot’s source, and fits a 
 
 test('an interval clip on one keyframe names the shot Hybrid and shows the keyframe’s video thumbnail',async t=>{
   const dir=await mkdtemp(join(tmpdir(),'wanderer-hybrid-'));t.after(()=>rm(dir,{recursive:true,force:true}));
-  const mock=await mockComfy();t.after(()=>{mock.release();return mock.close();});mock.hold();
-  const f=await app(t,{mock});
+  const f=await app(t);
   const setup=await sequenceControlFixture(f,{prepare:true,distinct:true,fullFrame:true,animated:true,productionMode:'guided',shotLengths:[7,3],duration:10,renderingStyle:'Anime'});
   const base='/projects/'+setup.id;
   const report=(await f.get(base+'/sequences')).body;
@@ -108,8 +106,7 @@ test('an interval clip on one keyframe names the shot Hybrid and shows the keyfr
 
 test('the Upload Video dialog trims and retimes before confirming, so the uploaded result already fits',async t=>{
   const dir=await mkdtemp(join(tmpdir(),'wanderer-dialog-upload-'));t.after(()=>rm(dir,{recursive:true,force:true}));
-  const mock=await mockComfy();t.after(()=>{mock.release();return mock.close();});mock.hold();
-  const f=await app(t,{mock});
+  const f=await app(t);
   const setup=await sequenceControlFixture(f,{fullFrame:true,animated:true,productionMode:'guided',shotLengths:[7],duration:7,renderingStyle:'Anime'});
   const base='/projects/'+setup.id;
   const report=(await f.get(base+'/sequences')).body;

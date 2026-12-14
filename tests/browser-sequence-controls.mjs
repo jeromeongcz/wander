@@ -1,8 +1,8 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import {chromium} from 'playwright-core';
-import {png,app,mockComfy,until,job,productionAssets} from './helpers/imagegen-fixtures.mjs';
-import {encodePng} from '../app/server/imagegen/matte.mjs';
+import {png,app,until,job} from './helpers/app-fixtures.mjs';
+import {encodePng} from '../app/server/images/codec.mjs';
 import {sequenceControlFixture} from './helpers/sequence-control-fixture.mjs';
 
 // Artwork has no sub-tabs now: Scene Assets is always on the page. Animation keeps its tabs in a disclosure.
@@ -51,8 +51,7 @@ for(const viewport of [{width:1280,height:900},{width:390,height:844}]){
 
 
 test('required references send the user directly to review without losing shot selection',async t=>{
-  const mock=await mockComfy();t.after(()=>mock.close());
-  const f=await app(t,{mock}),setup=await sequenceControlFixture(f,{prepare:false,reference:true});
+  const f=await app(t),setup=await sequenceControlFixture(f,{prepare:false,reference:true});
   const browser=await chromium.launch({executablePath:process.env.WANDERER_BROWSER,args:['--no-sandbox','--disable-dev-shm-usage']});
   try{
     const page=await browser.newPage({viewport:{width:390,height:844}});
@@ -72,7 +71,6 @@ test('required references send the user directly to review without losing shot s
     await panel.getByRole('button',{name:'Review required references',exact:true}).click();
     assert.equal(await page.locator('[data-shot-id="'+setup.shot.id+'"]').getAttribute('aria-pressed'),'true');
     assert.equal(await panel.getByRole('button',{name:'Reference Artwork',exact:true}).getAttribute('aria-pressed'),'true');
-    assert.equal(mock.state.submissions,0,'opening review must not start image generation');
     const workspace=panel.getByRole('region',{name:'Reference review'});
     assert.equal(await panel.getByRole('button',{name:/^Generate/}).count(),0);
     // Identity settings live inside Version history, so it is offered before anything is approved.
@@ -103,30 +101,11 @@ test('required references send the user directly to review without losing shot s
     await artworkStep.click();
     await panel.getByRole('group',{name:'Artwork actions'}).waitFor();
     assert.equal(await page.locator('[data-shot-id="'+setup.shot.id+'"]').getAttribute('aria-pressed'),'true');
-    assert.equal(mock.state.submissions,0,'nothing was generated');
   }finally{await browser.close();}
 });
 
-test('missing references stay available after scene artwork has been approved',async t=>{
-  const mock=await mockComfy();t.after(()=>mock.close());
-  const f=await app(t,{mock}),setup=await sequenceControlFixture(f,{prepare:true,reference:true});
-  const before=(await f.get(setup.scope)).body;
-  assert.ok(before.assets.every(a=>a.binding));
-  assert.deepEqual(before.referenceNeeds,[]);
-  assert.equal(before.missingReferences.length,1);
-  const response=await productionAssets(f,setup.scope.replace(/\/sequences$/,''),{referencesOnly:true});
-  assert.equal(response.status,202,JSON.stringify(response.body));
-  assert.equal(response.body.references,true);
-  await until(async()=>(await job(f,response.body.id))?.state==='completed');
-  const after=(await f.get(setup.scope)).body;
-  assert.deepEqual(after.missingReferences,[]);
-  assert.deepEqual(after.assets.map(a=>a.binding),before.assets.map(a=>a.binding));
-  assert.equal(mock.state.submissions,1);
-});
-
 test('Scene Assets keeps its scope across workspaces and reviews an exact draft',async t=>{
-  const mock=await mockComfy();t.after(()=>mock.close());
-  const f=await app(t,{mock}),setup=await sequenceControlFixture(f);
+  const f=await app(t),setup=await sequenceControlFixture(f);
   const first=(await f.get(setup.scope)).body.assets[0];
   assert.ok(first.binding);
   const browser=await chromium.launch({executablePath:process.env.WANDERER_BROWSER,args:['--no-sandbox','--disable-dev-shm-usage']});
@@ -194,7 +173,6 @@ test('Scene Assets keeps its scope across workspaces and reviews an exact draft'
     const updated=(await f.get(setup.scope)).body.assets[0];
     assert.notEqual(updated.binding.original_id,first.binding.original_id);
     assert.ok(updated.candidates.some(c=>c.id===first.binding.original_id));
-    assert.equal(mock.state.submissions,0,'nothing was generated');
     const width=await page.evaluate(()=>document.documentElement.scrollWidth);
     assert.equal(width,390);
     // Artwork opens on Asset Requirements; the gallery keeps its filter when Scene Assets is reopened.
@@ -307,8 +285,7 @@ test('phone sequence header stays within the viewport without the retired scene 
 
 test('phone approval records the visual check for that exact version and never starts generation',async t=>{
  const {visualReviewCriteria}=await import('../app/shared/visual-review.ts');
- const mock=await mockComfy();t.after(()=>mock.close());
- const f=await app(t,{mock}),setup=await sequenceControlFixture(f,{prepare:false,fullFrame:true});
+ const f=await app(t),setup=await sequenceControlFixture(f,{prepare:false,fullFrame:true});
  const sheet=(await f.get(setup.scope)).body,row=sheet.assets.find(a=>a.fullFrame&&a.uses.some(u=>u.shotId===setup.shot.id));
  assert.ok(row);
  const bytes=encodePng({width:32,height:32,rgba:Buffer.alloc(32*32*4,255)});
@@ -348,39 +325,6 @@ test('phone approval records the visual check for that exact version and never s
   assert.equal(accepted.candidates[0].visualReview.status,'accepted');
   await page.setViewportSize({width:320,height:844});assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth),320);
   await page.setViewportSize({width:390,height:844});
-  assert.equal(mock.state.submissions,0);
   assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth),390);
  }finally{await browser.close();}
-});
-
-
-test('finished artwork appears in the mobile gallery before the batch completes',async t=>{
-  const mock=await mockComfy();t.after(()=>mock.close());
-  mock.hold(2);
-  const f=await app(t,{mock}),setup=await sequenceControlFixture(f,{prepare:false});
-  const browser=await chromium.launch({executablePath:process.env.WANDERER_BROWSER,args:['--no-sandbox','--disable-dev-shm-usage']});
-  try{
-    const page=await browser.newPage({viewport:{width:390,height:844}});
-    await page.goto(f.url()+'/#project='+setup.id,{waitUntil:'domcontentloaded'});
-    // Scene Production opens on the first unfinished shot (CR-011). This test checks the whole gallery, so choose All shots.
-    await page.locator('[data-scene-id="'+setup.sceneId+'"]').click();
-    const gallery=page.getByRole('region',{name:'Scene Assets gallery'});
-    const cards=gallery.locator('.scene-assets-grid .frame-card');
-    await gallery.getByText(/No saved artwork/).waitFor();
-    await gallery.getByRole('button',{name:'Drafts',exact:true}).click();
-    const started=await f.post(setup.scope+'/production-assets',{confirm:true});
-    assert.equal(started.status,202,JSON.stringify(started.body));
-    await until(()=>!!mock.state.gate,'second image never reached its hold',15000);
-    await cards.first().waitFor();
-    assert.equal(await cards.count(),1);
-    const image=cards.first().locator('img');
-    await image.scrollIntoViewIfNeeded();
-    await until(()=>image.evaluate(el=>el.complete&&el.naturalWidth>0),'completed draft thumbnail did not load');
-    assert.equal((await job(f,started.body.id)).state,'running');
-    mock.release();
-    await until(async()=>(await job(f,started.body.id))?.state==='completed','batch did not finish',15000);
-    await cards.nth(1).waitFor();
-    assert.equal(await cards.count(),2);
-    assert.equal(await gallery.getByRole('button',{name:'Drafts',exact:true}).getAttribute('aria-pressed'),'true');
-  }finally{mock.release();await browser.close();}
 });

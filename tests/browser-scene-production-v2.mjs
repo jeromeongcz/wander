@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import {chromium} from 'playwright-core';
-import {app,until,job,mockComfy,generateReferences,png} from './helpers/imagegen-fixtures.mjs';
+import {app,until,job,uploadReference,png} from './helpers/app-fixtures.mjs';
 import {sequenceControlFixture} from './helpers/sequence-control-fixture.mjs';
 
 test('V2 execution workspace layout, real missing frames and sticky primary action at six widths',async t=>{
@@ -96,19 +96,13 @@ test('motion clip selection, camera controls, actual playhead and waveform cue e
   assert.deepEqual(errors,[]);
 });
 
-test('mobile reference headings stay readable and production dock stays compact during local generation',async t=>{
-  const mock=await mockComfy();t.after(()=>mock.close());
-  const f=await app(t,{mock}),setup=await sequenceControlFixture(f,{prepare:false,reference:true});
+test('mobile reference headings stay readable and production dock stays compact',async t=>{
+  const f=await app(t),setup=await sequenceControlFixture(f,{prepare:false,reference:true});
   const sheet=await f.get(setup.scope);
   assert.equal(sheet.status,200,JSON.stringify(sheet.body));
   const reference=sheet.body.references.find(r=>r.kind==='background');
   assert.ok(reference,'fixture must contain an environment reference');
-  const request={scope:'selected',requirementIds:[reference.id],count:1,confirm:true};
-  const first=await generateReferences(f,setup.id,request);
-  assert.equal(first.status,202,JSON.stringify(first.body));
-  await until(async()=>(await job(f,first.body.id))?.state==='completed','reference fixture did not finish',20000);
-  const result=(await f.state()).imagegen.results.find(r=>r.requirement_id===reference.id);
-  assert.ok(result);
+  const result=await uploadReference(f,reference.id);
   assert.equal((await f.post('/asset-list/'+reference.id+'/approve',{resultId:result.id})).status,200);
   const browser=await chromium.launch({executablePath:process.env.WANDERER_BROWSER,args:['--no-sandbox','--disable-dev-shm-usage']});
   t.after(()=>browser.close());
@@ -148,29 +142,14 @@ test('mobile reference headings stay readable and production dock stays compact 
     assert.ok(ref.cardWidth>=ref.gridWidth-2,'card does not use available phone width');
   };
   for(const width of [320,375,390,430,480,620])await check(width);
-  // Hold a mocked local job to reproduce the long, measured sampling status from the report.
-  mock.hold();
-  const second=await generateReferences(f,setup.id,request);
-  assert.equal(second.status,202,JSON.stringify(second.body));
-  await until(async()=>mock.state.submissions===2,'mock generation not submitted',10000);
-  await dock.locator('.plan-bar-status strong').waitFor({timeout:15000});
-  assert.match(await dock.locator('.plan-bar-status strong').innerText(),/\d+%/);
-  for(const width of [375,390,430])await check(width);
-  mock.release();
-  await until(async()=>(await job(f,second.body.id))?.state==='completed','held reference did not finish',20000);
 });
 
 test('required reference approval gates every downstream workspace and reference controls stay in Reference Artwork',async t=>{
-  const mock=await mockComfy();t.after(()=>mock.close());
-  const f=await app(t,{mock}),setup=await sequenceControlFixture(f,{prepare:false,reference:true});
+  const f=await app(t),setup=await sequenceControlFixture(f,{prepare:false,reference:true});
   const initial=(await f.get(setup.scope)).body;
   const required=initial.referenceReadiness.filter(r=>r.stage!=='approved');
   assert.ok(required.length>0,'fixture must have required unapproved references');
   assert.ok(required.every(r=>r.id));
-  const denied=await f.post(setup.scope+'/production-assets',{sceneId:setup.sceneId,shotId:setup.shot.id,requireSceneReferences:true,confirm:true});
-  assert.equal(denied.status,409,JSON.stringify(denied.body));
-  assert.match(denied.body.error,/Approve all required references in Reference Artwork/);
-  assert.equal(mock.state.submissions,0);
   const browser=await chromium.launch({executablePath:process.env.WANDERER_BROWSER,args:['--no-sandbox','--disable-dev-shm-usage']});
   t.after(()=>browser.close());
   const page=await browser.newPage({viewport:{width:390,height:844}});
@@ -195,15 +174,9 @@ test('required reference approval gates every downstream workspace and reference
   },setup.id);
   await page.reload();
   await gate();
-  for(const reference of required){
-    const started=await generateReferences(f,setup.id,{scope:'selected',requirementIds:[reference.id],count:1,confirm:true});
-    assert.equal(started.status,202,JSON.stringify(started.body));
-    await until(async()=>(await job(f,started.body.id))?.state==='completed','reference candidate did not finish',20000);
-  }
+  for(const reference of required)await uploadReference(f,reference.id);
   await page.reload();
   await gate();
-  const withDrafts=await f.post(setup.scope+'/production-assets',{sceneId:setup.sceneId,requireSceneReferences:true,confirm:true});
-  assert.equal(withDrafts.status,409,'draft references are not approvals');
   for(const reference of required){
     const candidate=(await f.state()).imagegen.results.find(r=>r.requirement_id===reference.id);
     assert.ok(candidate);
@@ -223,8 +196,7 @@ test('required reference approval gates every downstream workspace and reference
 
 
 test('Across the Road preview uses planned state timestamps and keeps artwork controls beneath review',async t=>{
-  const mock=await mockComfy();t.after(()=>mock.close());
-  const f=await app(t,{mock}),setup=await sequenceControlFixture(f,{
+  const f=await app(t),setup=await sequenceControlFixture(f,{
     prepare:false,fullFrame:true,animated:true,shotLengths:[7,2,2,1],duration:12,
   });
   const sheet=await f.get(setup.scope);

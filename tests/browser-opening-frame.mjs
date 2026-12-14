@@ -1,12 +1,11 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import {chromium} from 'playwright-core';
-import {app,mockComfy,png,job,until} from './helpers/imagegen-fixtures.mjs';
+import {app,png,job,until} from './helpers/app-fixtures.mjs';
 import {sequenceControlFixture} from './helpers/sequence-control-fixture.mjs';
 
 test('opening and keyframe cards expose their reference-style actions without generating locally',async t=>{
-  const mock=await mockComfy();t.after(()=>{mock.release();return mock.close();});mock.hold();
-  const f=await app(t,{mock}),setup=await sequenceControlFixture(f,{prepare:false,fullFrame:true,animated:true,productionMode:'guided',shotLengths:[7,3],duration:10});
+  const f=await app(t),setup=await sequenceControlFixture(f,{prepare:false,fullFrame:true,animated:true,productionMode:'guided',shotLengths:[7,3],duration:10});
   const report=(await f.get(setup.scope)).body;
   const opening=report.openingFrameApproval.openings[0].fingerprint;
   const keyframe=report.assets.find(item=>item.fingerprint!==opening&&item.fullFrame)?.fingerprint;
@@ -101,7 +100,6 @@ test('opening and keyframe cards expose their reference-style actions without ge
   await keyframeMenu.getByRole('menuitem',{name:'Copy Video Prompt · Keyframe Interval'}).click();
   const interval=page.getByRole('dialog',{name:/^External prompt/});await interval.getByText(/Target duration:/).waitFor();
   await interval.getByLabel('Close',{exact:true}).click();
-  assert.equal(mock.state.submissions,0,'rendering, uploading and copying are not gated on prior ComfyUI generation');
   assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth),1280,'desktop page has no horizontal overflow');
   for(const width of [375,390,430]){
     await page.setViewportSize({width,height:844});

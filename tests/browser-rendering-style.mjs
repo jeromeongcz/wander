@@ -1,32 +1,32 @@
-// Rendering-style information on screen, with a mock ComfyUI: no image is generated and no look is judged.
+// Rendering-style information on screen. Pictures are uploaded; no look is judged.
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import {chromium} from 'playwright-core';
-import {app,mockComfy,job,until,productionAssets} from './helpers/imagegen-fixtures.mjs';
+import {app,job,png,until} from './helpers/app-fixtures.mjs';
+import {join} from 'node:path';
+import {createStore} from '../app/server/store.mjs';
 import {sequenceControlFixture} from './helpers/sequence-control-fixture.mjs';
 
-for(const width of [1440,390])test('pictures, jobs and a style change report the style at '+width+'px',async t=>{
-  const mock=await mockComfy();t.after(()=>mock.close());
-  const f=await app(t,{mock}),setup=await sequenceControlFixture(f,{prepare:false,fullFrame:true,renderingStyle:'Anime'});
-  const made=await productionAssets(f,'/projects/'+setup.id,{shotId:setup.shot.id,confirm:true});
-  assert.equal(made.status,202,JSON.stringify(made.body));
-  await until(async()=>(await job(f,made.body.id))?.state==='completed','generation did not finish',20000);
+for(const width of [1440,390])test('a style change reports the pictures it outdates at '+width+'px',async t=>{
+  const f=await app(t),setup=await sequenceControlFixture(f,{prepare:false,fullFrame:true,renderingStyle:'Anime'});
+  // Pictures made before WanderHub stopped generating them carry their style; an upload does not. These are stamped that way.
+  for(const row of (await f.get(setup.scope)).body.assets){
+    const uploaded=await fetch(f.url()+'/api'+setup.scope+'/import/'+row.fingerprint,{method:'POST',headers:{'Content-Type':'image/png','X-Wanderer':'1','X-File-Name':'art.png'},body:png(32,32,{salt:row.fingerprint.charCodeAt(0)})});
+    assert.equal(uploaded.status,201,await uploaded.clone().text());
+  }
+  const store=createStore(join(f.dir,'wanderer.sqlite'));
+  for(const row of store.all('SELECT id,meta FROM imagegen_results'))store.run('UPDATE imagegen_results SET meta=? WHERE id=?',JSON.stringify({...JSON.parse(row.meta),renderingStyle:'Anime'}),row.id);
+  store.close();
   for(const [path,body] of [['/prepare',{}],['/approve-frames',{}]]){
     const done=await f.post(setup.scope+path,body);assert.ok(done.status<300,path+': '+JSON.stringify(done.body));
     if(done.status===202)await until(async()=>(await job(f,done.body.id))?.state==='completed','preparing did not finish',30000);
   }
-  assert.match((await job(f,made.body.id)).styleLine,/^Anime · .*style guidance sent · look not verified/);
   const browser=await chromium.launch({executablePath:process.env.WANDERER_BROWSER,args:['--no-sandbox','--disable-dev-shm-usage']});
   t.after(()=>browser.close());
   const page=await browser.newPage({viewport:{width,height:900}});
   const errors=[];page.on('pageerror',e=>errors.push(e.message));
   await page.goto(f.url()+'/#project='+setup.id,{waitUntil:'domcontentloaded'});
-  const panel=page.getByRole('region',{name:'Automatic sequence production'});
-  const line=panel.locator('.style-line').filter({hasText:/Anime · matches project · .*style guidance sent · look not verified/}).first();
-  await line.waitFor();
   const fits=async()=>assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth)<=width,'no sideways scroll');
-  await fits();
-  if(process.env.WANDERER_STYLE_SCREENSHOT){await line.scrollIntoViewIfNeeded();await page.screenshot({path:process.env.WANDERER_STYLE_SCREENSHOT+'-cards-'+width+'.png'});}
 
   // Creative Studio says what a change would leave outdated before it is saved.
   const plan=async()=>(await f.state()).creative[setup.id];

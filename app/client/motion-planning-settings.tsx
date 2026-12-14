@@ -1,7 +1,7 @@
 import {Move} from 'lucide-react';
 import {motionPlanningDefaults,motionPlanningOptions,advancedMotionPreferences,motionPlanningPrecedence,type MotionPlanning,type MotionPlanningKey} from '../shared/motion-planning.ts';
 import type {CreativeConfig} from '../shared/creative.ts';
-export type MotionBudget={budgetCheck?:{requested:number;remaining:number|null;exceeds:boolean};motionFindings?:{code:string;severity:string;detail:string}[];assets:{fingerprint:string}[];referenceReadiness?:{key:string;stage:string}[];summary:{missing:number;reusable:number;estimatedSeconds:number;measured?:boolean};budget:number|null};
+export type MotionBudget={budgetCheck?:{requested:number;remaining:number|null;exceeds:boolean};motionFindings?:{code:string;severity:string;detail:string}[];assets:{fingerprint:string}[];referenceReadiness?:{key:string;stage:string}[];summary:{missing:number;reusable:number};budget:number|null};
 const titles:Record<MotionPlanningKey,string>={detail:'Animation detail',stateMode:'Visual-state planning mode',facialPriority:'Facial animation priority',multiCharacterPriority:'Multi-character priority'};
 export function MotionPlanningSettings({config,disabled,onChange,budget,canCheck,checking,checkBudget}:{config:CreativeConfig;disabled:boolean;onChange:(value:MotionPlanning|undefined)=>void;budget:MotionBudget|null;canCheck:boolean;checking:boolean;checkBudget:()=>void}){
  const value=config.motionPlanning,advanced=advancedMotionPreferences(config);

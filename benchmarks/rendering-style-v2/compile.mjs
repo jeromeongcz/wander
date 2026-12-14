@@ -1,15 +1,13 @@
 // Local, deterministic: compiles prompts with the production compilers. No AI request, no image generation.
-import {renderingStyleRegistry} from '../../app/shared/rendering-styles.ts';
 import {compileReferencePrompt} from '../../app/shared/reference-prompt.ts';
 import {compileImagePrompt} from '../../app/shared/image-generation-v2.ts';
 import {compileFullFrameVisual,formatCheckpointPrompt} from '../../app/server/sequence/visual-spec.mjs';
-import {routeCheckpoint,checkpointModels as models} from '../../app/server/imagegen/registry.mjs';
+import {renderingStyleRegistry,renderingStyleByName} from '../../app/shared/rendering-styles.ts';
 
 export const styles=renderingStyleRegistry.map(s=>s.name);
 export const priorityStyles=['Anime','Graphic Novel','Semi-realistic','Stylized 3D','Painterly','2D Cartoon'];
-const registry=['sdxl','animagine'].map(id=>({id,filename:id+'.safetensors',compatible:true,styles:models[id].styles,label:models[id].label,verified:true}));
-export const route=style=>routeCheckpoint({registry,style});
-
+// The two prompt shapes the stored frame prompts were compiled with: tag order for anime styles, plain sentences otherwise.
+export const route=style=>({id:['Anime','2D Cartoon'].includes(style)&&renderingStyleByName(style)?.recommendedModels.includes('animagine')?'animagine':'sdxl'});
 const traveler={name:'Traveler',kind:'character',fields:{Age:'early 30s',Clothing:'dark collared shirt',Hair:'short black hair'}};
 export function compileFor(style){
   const model=route(style).id,tags=model==='animagine';

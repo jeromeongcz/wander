@@ -1,7 +1,6 @@
 import {nativePromptMaxCharacters} from '../../shared/native-prompt-limits.ts';
 import { createHash, randomUUID } from 'node:crypto';
 import { ImageGenError } from './error.mjs';
-import { modelIds } from '../imagegen/workflow.mjs';
 import { migrateVisualConfig, renderingStyles } from '../../shared/image-generation-v2.ts';
 import { styleMatch } from '../../shared/style-compatibility.ts';
 import { externalAppearanceStateOptions } from '../../shared/external-prompts/appearance.ts';
@@ -9,6 +8,8 @@ import { externalAppearanceStateOptions } from '../../shared/external-prompts/ap
 const kinds=['background','character','object'];
 const roleOf={background:'Background',character:'Character',object:'Object'};
 const err=(status,message,code)=>new ImageGenError(status,message,code);
+// Older references may name the model they were once generated with. It is still accepted and saved.
+const modelIds=['sdxl','animagine'];
 const text=(value,max,name,{empty=false}={})=>{
   if(typeof value!=='string'||value.length>max||value.includes('\x00')||(!empty&&!value.trim()))throw err(400,`${name} must be text of at most ${max} characters.`);
   return value.trim();
@@ -231,7 +232,7 @@ export function createRequirements({store,publish,artwork}){
   }
   function refuseOtherStyle(projectId,meta){
     const style=selectedStyle(projectId);
-    if(styleMatch(meta.renderingStyle,style)==='other')throw err(409,'This image was made in '+meta.renderingStyle+', but the project now uses '+style+'. Generate a new one; the old image stays in history.','reference_style');
+    if(styleMatch(meta.renderingStyle,style)==='other')throw err(409,'This image was made in '+meta.renderingStyle+', but the project now uses '+style+'. Upload a new one; the old picture stays in history.','reference_style');
   }
   /** What changing to another style would leave outdated. Read-only. */
   function styleImpact(projectId,style){
@@ -248,7 +249,7 @@ export function createRequirements({store,publish,artwork}){
   function adopt(id,body){
     const row=one(id);
     const result=get("SELECT * FROM imagegen_results WHERE id=? AND state!='discarded'",body.resultId);
-    if(!result||result.project_id!==row.project_id)throw err(404,'Choose one of this project’s generated images.');
+    if(!result||result.project_id!==row.project_id)throw err(404,'Choose one of this project’s pictures.');
     const owner=result.requirement_id?get('SELECT chosen_asset_id FROM asset_requirements WHERE id=?',result.requirement_id):null;
     if(owner?.chosen_asset_id===result.id)throw err(409,'That image is the approved image of another asset.');
     refuseOtherStyle(row.project_id,JSON.parse(result.meta));
@@ -264,11 +265,11 @@ export function createRequirements({store,publish,artwork}){
   async function approve(id,body){
     const row=one(id);
     const result=get("SELECT * FROM imagegen_results WHERE id=? AND state!='discarded'",body.resultId);
-    if(!result||result.project_id!==row.project_id)throw err(404,'Choose one of this asset’s generated images.');
+    if(!result||result.project_id!==row.project_id)throw err(404,'Choose one of this asset’s pictures.');
     const meta=JSON.parse(result.meta);
     if(row.identity_source)throw err(409,'Approve the reference on the shared identity owner.');
     const identityRevision=row.identityRevision;
-    if(meta.identityRevision&&meta.identityRevision!==identityRevision&&body.confirmCurrentIdentity!==true)throw err(409,'This image was generated for an older appearance. Generate a new reference or explicitly confirm this image still matches.');
+    if(meta.identityRevision&&meta.identityRevision!==identityRevision&&body.confirmCurrentIdentity!==true)throw err(409,'This picture was made for an older appearance. Upload a new one or confirm this one still matches.');
     refuseOtherStyle(row.project_id,meta);
     if(meta.inspection?.blocking?.length)throw err(422,'This image failed technical inspection. Generate or import a valid replacement.');
     const entry=await artwork.promote(result.id,{title:text(body.title??row.name,100,'Title'),role:roleOf[row.kind],

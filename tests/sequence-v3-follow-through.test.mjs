@@ -1,7 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {generateLongSequencePlan} from '../app/server/creative/continuation.mjs';
-import {buildWorkflow} from '../app/server/imagegen/workflow.mjs';
 import {bindMouth} from '../app/server/sequence/audio.mjs';
 
 test('long sequence plan uses bounded continuation and exact ordered scene timing',async()=>{
@@ -23,17 +22,6 @@ test('a broken batch never makes a second provider request',async()=>{
   await assert.rejects(generateLongSequencePlan({config:{duration:180},signal:new AbortController().signal,prompt:'brief',progress(){},
     async generate(){calls++;return {result:{scenes:[]}};}}),/incomplete scene timing/);
   assert.equal(calls,1);
-});
-test('OpenPose and IP-Adapter stay on distinct conditioning branches',()=>{
-  const id='c931233a-1021-4222-ac74-19d431c9a93a';
-  const opts={checkpoint:'sd_xl_base_1.0.safetensors',positive:'traveler',negative:'',width:576,height:1024,seed:8,steps:20,cfg:6,sampler:'euler',scheduler:'normal',
-    reference:{filename:'wanderer-ref-'+id+'.png [temp]',adapter:'ip-adapter-plus_sdxl_vit-h.safetensors',clip:'CLIP-ViT-H-14-laion2B-s32B-b79K.safetensors',weight:.6},
-    pose:{filename:'wanderer-pose-'+id+'.png [temp]',strength:.7,model:'controlnet-openpose-sdxl.safetensors',detect:true}};
-  const flow=buildWorkflow(opts);
-  assert.deepEqual(flow[5].inputs.model,['11',0]);
-  assert.deepEqual(flow[5].inputs.negative,['15',1]);
-  assert.deepEqual(flow[15].inputs.image,['13',0]);
-  assert.throws(()=>buildWorkflow({...opts,pose:{...opts.pose,model:'sd15-openpose.safetensors'}}),/SDXL OpenPose /);
 });
 test('recorded visemes bind only to the matching speaker and clip to audio length',()=>{
   const frames=[{}, {}, {}];

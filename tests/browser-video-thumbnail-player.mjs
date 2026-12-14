@@ -5,14 +5,14 @@ import {mkdtemp,readFile,rm} from 'node:fs/promises';
 import {tmpdir} from 'node:os';
 import {join} from 'node:path';
 import {chromium} from 'playwright-core';
-import {app,mockComfy,png} from './helpers/imagegen-fixtures.mjs';
+import {app,png} from './helpers/app-fixtures.mjs';
 import {sequenceControlFixture} from './helpers/sequence-control-fixture.mjs';
 
 test('uploaded original/trimmed/retimed videos show lazy thumbnails, playable downloadable versions and live upload refresh',async t=>{
  const dir=await mkdtemp(join(tmpdir(),'wanderhub-video-preview-'));t.after(()=>rm(dir,{recursive:true,force:true}));
  const make=async(name,seconds)=>{const path=join(dir,name);execFileSync('ffmpeg',['-v','error','-y','-f','lavfi','-i',`testsrc2=s=160x120:r=24:d=${seconds}`,'-f','lavfi','-i',`sine=frequency=440:duration=${seconds}`,'-c:v','libx264','-pix_fmt','yuv420p','-c:a','aac','-shortest',path]);return readFile(path);};
- const bytes=await make('original.mp4',8),mock=await mockComfy();t.after(()=>mock.close());
- const f=await app(t,{mock}),setup=await sequenceControlFixture(f,{prepare:false,fullFrame:true,animated:true,productionMode:'guided',shotLengths:[6],duration:6});
+ const bytes=await make('original.mp4',8);
+ const f=await app(t),setup=await sequenceControlFixture(f,{prepare:false,fullFrame:true,animated:true,productionMode:'guided',shotLengths:[6],duration:6});
  const base='/projects/'+setup.id,sheet=(await f.get(setup.scope)).body,opening=sheet.openingFrameApproval.openings[0].fingerprint,keyframe=sheet.assets.find(row=>row.fullFrame&&row.fingerprint!==opening).fingerprint;
  const upload=async(target,coverage,buffer,name)=>{const response=await fetch(f.url()+'/api'+base+'/media-candidates?target='+encodeURIComponent(target)+'&coverage='+coverage,{method:'POST',headers:{'Content-Type':'video/mp4','X-Wanderer':'1','X-File-Name':name},body:buffer});assert.equal(response.status,201,await response.clone().text());return response.json();};
  const imageResponse=await fetch(f.url()+'/api'+setup.scope+'/import/'+opening,{method:'POST',headers:{'Content-Type':'image/png','X-Wanderer':'1','X-File-Name':'opening.png'},body:png(160,120)});assert.equal(imageResponse.status,201);
@@ -93,5 +93,5 @@ test('uploaded original/trimmed/retimed videos show lazy thumbnails, playable do
  assert.equal(await card.locator('.opening-videos').count(),0,'version list is not automatically appended below the frame');
  assert.equal(await mainPreview.locator('.uploaded-video-preview').count(),1,'one primary preview after upload');
  await card.screenshot({path:'/tmp/wanderhub-frame-primary-video.png'});
- assert.equal(mock.state.submissions,0);assert.equal((await f.get(base+'/shots/'+setup.shot.id+'/source-video')).body.candidateId,retimed.id,'new upload does not replace the active approved clip');
+assert.equal((await f.get(base+'/shots/'+setup.shot.id+'/source-video')).body.candidateId,retimed.id,'new upload does not replace the active approved clip');
 });

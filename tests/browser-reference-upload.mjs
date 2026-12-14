@@ -1,14 +1,13 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import {chromium} from 'playwright-core';
-import {app,mockComfy,png} from './helpers/imagegen-fixtures.mjs';
+import {app,png} from './helpers/app-fixtures.mjs';
 import {sequenceControlFixture} from './helpers/sequence-control-fixture.mjs';
 
 // Phase 2 UI: Upload image and Copy prompt on each reference card. Works with ComfyUI offline (the mock here is never asked for anything).
 for(const width of [1280,390]){
   test('reference cards offer equal Upload image and Copy prompt actions at '+width+'px',async t=>{
-    const mock=await mockComfy();t.after(()=>mock.close());
-    const f=await app(t,{mock});
+    const f=await app(t);
     const setup=await sequenceControlFixture(f,{prepare:false,reference:true});
     const browser=await chromium.launch({executablePath:process.env.WANDERER_BROWSER,args:['--no-sandbox']});
     t.after(()=>browser.close());

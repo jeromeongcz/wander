@@ -1,11 +1,11 @@
-// V2.1 Phase 5: one eligibility policy, an informative style-change warning and selective invalidation. Mock ComfyUI only.
+// V2.1 Phase 5: one eligibility policy, an informative style-change warning and selective invalidation. Pictures are uploaded.
 import assert from 'node:assert/strict';
 import {test} from 'node:test';
-import {app,mockComfy,job,until,generateReferences} from './helpers/imagegen-fixtures.mjs';
+import {app,job,until,uploadReference} from './helpers/app-fixtures.mjs';
 import {sequenceControlFixture} from './helpers/sequence-control-fixture.mjs';
 import {eligibleForBatch,needsGeneration} from '../app/shared/reference-eligibility.ts';
 import {styleImpactMessage} from '../app/shared/style-compatibility.ts';
-import {encodePng} from '../app/server/imagegen/matte.mjs';
+import {encodePng} from '../app/server/images/codec.mjs';
 
 const settled=(f,id)=>until(async()=>['completed','failed'].includes((await job(f,id))?.state),'job did not finish',30000);
 
@@ -14,24 +14,18 @@ test('only missing and failed references need generating; outdated has its own a
   assert.deepEqual(['missing','failed','review','approved','outdated'].filter(s=>eligibleForBatch(s,'outdated')),['outdated']);
 });
 
-test('the server targets exactly what the counts show, as a reference moves from missing to draft to approved to outdated',async t=>{
-  const mock=await mockComfy();t.after(()=>mock.close());
-  const f=await app(t,{mock}),setup=await sequenceControlFixture(f,{prepare:false,reference:true,renderingStyle:'Anime'});
+test('a reference moves from missing to draft to approved to outdated, and only missing ones are listed as missing',async t=>{
+  const f=await app(t),setup=await sequenceControlFixture(f,{prepare:false,reference:true,renderingStyle:'Anime'});
   const [row]=(await f.get(setup.scope)).body.references,base='/projects/'+setup.id;
-  const targets=async scope=>(await f.post(base+'/imagegen/plan',{scope,includeOptional:true})).body.items?.map(i=>i.requirementId)??[];
-  assert.ok((await targets('missing')).includes(row.id));
-  const first=await generateReferences(f,setup.id,{scope:'selected',requirementIds:[row.id],confirm:true});await settled(f,first.body.id);
-  assert.ok(!(await targets('missing')).includes(row.id),'a usable draft is not missing');
-  const result=(await f.state()).imagegen.results.find(r=>r.requirement_id===row.id);
+  const status=async()=>(await f.get(setup.scope)).body.references.find(r=>r.id===row.id).referenceStatus;
+  assert.equal(await status(),'missing');
+  const result=await uploadReference(f,row.id);
+  assert.equal(await status(),'review');
   assert.equal((await f.post('/asset-list/'+row.id+'/approve',{resultId:result.id})).status,200);
-  assert.ok(!(await targets('missing')).includes(row.id),'an approved reference is not missing');
-  assert.deepEqual(await targets('outdated'),[]);
-  const plan=async()=>(await f.state()).creative[setup.id];
-  assert.equal((await f.post(base+'/creative/unlock',{version:(await plan()).version})).status,200);
-  const current=await plan();
-  assert.equal((await f.post(base+'/creative/config',{version:current.version,config:{...current.config,renderingStyle:'Watercolor'}})).status,200);
-  assert.deepEqual(await targets('outdated'),[row.id]);
-  assert.ok(!(await targets('missing')).includes(row.id));
+  assert.equal(await status(),'approved');
+  // An uploaded picture records no style, so a style change does not call it outdated. Changing who it shows does.
+  assert.equal((await f.post('/asset-list/'+row.id+'/update',{description:row.description+' with a long silver braid'})).status,200);
+  assert.equal(await status(),'outdated');
 });
 
 // Imports, prepares and approves a picture for every frame, then every shot and the final composition.

@@ -10,7 +10,7 @@ import {DatabaseSync} from 'node:sqlite';
 import {app,until,job} from './helpers/app-fixtures.mjs';
 import {forestPlan} from '../benchmarks/sequence-v3/plan.mjs';
 import {configDefault} from '../app/server/creative/schema.mjs';
-import {encodePng} from '../app/server/imagegen/matte.mjs';
+import {encodePng} from '../app/server/images/codec.mjs';
 import {probe} from '../app/server/export/native.mjs';
 
 // Local end-to-end measurement of a 60-second, six-scene, twelve-shot production. Artwork is local synthetic PNGs, so no

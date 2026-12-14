@@ -1,7 +1,10 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import {chromium} from 'playwright-core';
-import {app,mockComfy,png,until} from './helpers/imagegen-fixtures.mjs';
+import {join} from 'node:path';
+import {createStore} from '../app/server/store.mjs';
+import {resolveRenderingStyle} from '../app/shared/rendering-styles.ts';
+import {app,png,until} from './helpers/app-fixtures.mjs';
 import {sequenceControlFixture} from './helpers/sequence-control-fixture.mjs';
 
 test('reference Copy Prompt opens the shared editable workspace',async t=>{
@@ -132,12 +135,13 @@ test('a redo review offers its suggested wording to copy, never a regeneration',
 });
 
 for(const width of [1280,390])test('the recorded evidence is readable where the picture is, at '+width+'px',async t=>{
-  const mock=await mockComfy();t.after(()=>mock.close());
-  const f=await app(t,{mock}),setup=await sequenceControlFixture(f,{prepare:false,reference:true,renderingStyle:'Anime'});
-  const [row]=(await f.get(setup.scope)).body.references,base='/projects/'+setup.id;
-  const first=await f.post(base+'/imagegen/plan',{scope:'selected',requirementIds:[row.id]});
-  const started=await f.post(base+'/imagegen/batch',{inspectionId:first.body.inspectionId,confirm:true});
-  await until(async()=>(await f.state()).jobs.find(j=>j.id===started.body.id)?.state==='completed','reference was not generated',20000);
+  const f=await app(t),setup=await sequenceControlFixture(f,{prepare:false,reference:true,renderingStyle:'Anime'});
+  // A picture made before WanderHub stopped generating them keeps its record; this stamps an upload the same way.
+  const row=await uploadDraft(f,setup);
+  const store=createStore(join(f.dir,'wanderer.sqlite'));
+  const saved=store.get('SELECT id,meta FROM imagegen_results WHERE requirement_id=?',row.id);
+  store.run('UPDATE imagegen_results SET meta=? WHERE id=?',JSON.stringify({...JSON.parse(saved.meta),model:'sdxl',renderingStyle:'Anime',reason:'First picture',dispatchEvidence:'confirmed',dispatchedPositive:resolveRenderingStyle('Anime').positive}),saved.id);
+  store.close();
   const browser=await chromium.launch({executablePath:process.env.WANDERER_BROWSER,args:['--no-sandbox','--disable-dev-shm-usage']});
   t.after(()=>browser.close());
   const page=await browser.newPage({viewport:{width,height:900}});

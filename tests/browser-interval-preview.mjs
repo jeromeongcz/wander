@@ -5,7 +5,7 @@ import {mkdtemp,readFile,rm} from 'node:fs/promises';
 import {tmpdir} from 'node:os';
 import {join} from 'node:path';
 import {chromium} from 'playwright-core';
-import {app,mockComfy} from './helpers/imagegen-fixtures.mjs';
+import {app} from './helpers/app-fixtures.mjs';
 import {sequenceControlFixture} from './helpers/sequence-control-fixture.mjs';
 
 // Phase 8 intervals, preview: an approved clip that owns the opening interval of a shot shows its own frame inside that interval,
@@ -13,8 +13,7 @@ import {sequenceControlFixture} from './helpers/sequence-control-fixture.mjs';
 // blocks, so each canvas read gives the clip frame on screen. ComfyUI is held and never used.
 test('Motion & Animation preview shows the interval clip’s frame inside its interval',async t=>{
   const dir=await mkdtemp(join(tmpdir(),'wanderer-interval-preview-'));t.after(()=>rm(dir,{recursive:true,force:true}));
-  const mock=await mockComfy();t.after(()=>{mock.release();return mock.close();});mock.hold();
-  const f=await app(t,{mock});
+  const f=await app(t);
   // Native artwork is prepared and approved: the shot still has native parts outside its interval.
   const setup=await sequenceControlFixture(f,{distinct:true,fullFrame:true,animated:true,productionMode:'guided',shotLengths:[7],duration:7,renderingStyle:'Anime'});
   const base='/projects/'+setup.id;

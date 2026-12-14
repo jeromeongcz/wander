@@ -9,7 +9,7 @@ import {join} from 'node:path';
 import {execFileSync} from 'node:child_process';
 import {start} from '../app/server/index.mjs';
 import {readRemoteAccess,readPort} from '../app/server/remote-access.mjs';
-import {mockComfy,until,request} from './helpers/imagegen-fixtures.mjs';
+import {png} from './helpers/app-fixtures.mjs';
 
 const host='studio.example-tailnet.ts.net';
 const origin='https://'+host;
@@ -54,8 +54,7 @@ test('localhost is the default and forwarded headers cannot change the host poli
   assert.equal((await call('/state',{headers:{host,'x-forwarded-host':'localhost'}})).status,403);
 });
 
-test('remote API, SSE job events, generated asset reads and approvals use the exact HTTPS origin',async t=>{
-  const mock=await mockComfy();t.after(()=>mock.close());
+test('remote API, SSE change events, uploaded picture reads and approvals use the exact HTTPS origin',async t=>{
   // Optional: a separately scoped Tailscale Serve port fronts this disposable fixture.
   const smoke=process.env.WANDERER_VERIFY_TAILSCALE_URL?new URL(process.env.WANDERER_VERIFY_TAILSCALE_URL):null;
   if(smoke&&(smoke.protocol!=='https:'||!smoke.hostname.endsWith('.ts.net')||!smoke.port||smoke.href!==smoke.origin+'/'))
@@ -71,7 +70,6 @@ test('remote API, SSE job events, generated asset reads and approvals use the ex
   assert.equal((await post('/projects',{}, {'x-wanderer':'0'})).status,403);
   assert.equal((await call('/projects',{method:'POST',headers:{host,'x-wanderer':'1','content-type':'application/json'},body:'{}'})).status,403);
   assert.equal((await local('/projects',{method:'POST',headers:{origin,'x-wanderer':'1','content-type':'application/json'},body:'{}'})).status,403);
-  assert.equal((await post('/imagegen/settings',{url:mock.url})).status,200);
   const created=await post('/projects',{title:'Remote fixture',kind:'Folklore',format:'16:9'});
   assert.equal(created.status,201);
   const {id}=await created.json();
@@ -82,23 +80,19 @@ test('remote API, SSE job events, generated asset reads and approvals use the ex
     assert.match(updates.headers.get('content-type'),/text\/event-stream/);
     const stream=updates.body.getReader();
     assert.match(Buffer.from((await stream.read()).value).toString(),/event: change/);
-    const response=await post('/scenes/'+scene.id+'/imagegen/generate',request);
-    assert.equal(response.status,202,await response.clone().text());
-    const {id:job}=await response.json();
-    const activity=await until(async()=>{
-      const state=await (await call('/state',{headers:{host}})).json();
-      return state.jobs.some(j=>j.id===job&&j.state==='completed')?state:null;
-    });
+    const added=await post('/projects/'+id+'/asset-list',{kind:'background',name:'Remote ridge',description:'a moonlit ridge'});
+    assert.equal(added.status,201,await added.clone().text());
+    const reference=(await (await call('/state',{headers:{host}})).json()).imagegen.requirements.find(r=>r.name==='Remote ridge');
+    const uploaded=await call('/asset-list/'+reference.id+'/upload',{method:'POST',headers:{host,origin,'x-wanderer':'1','content-type':'image/png','x-file-name':'ridge.png'},body:png(1152,648)});
+    assert.equal(uploaded.status,201,await uploaded.clone().text());
+    const candidate=(await uploaded.json()).resultId;
     assert.match(Buffer.from((await stream.read()).value).toString(),/event: change/);
-    const candidate=activity.imagegen.results[0].id;
     const asset=await call('/assets/'+candidate,{headers:{host,range:'bytes=0-7'}});
     assert.equal(asset.status,206);
     assert.equal(Buffer.from(await asset.arrayBuffer()).toString('hex'),'89504e470d0a1a0a');
-    const applied=await post('/imagegen/results/'+candidate+'/use',{});assert.equal(applied.status,200);
-    const promoted=await post('/assets/'+candidate+'/library',{title:'Remote PNG',role:'Background',license:'Fixture',tags:[]});
-    assert.equal(promoted.status,200,await promoted.clone().text());
-    const entry=await promoted.json(),approved=await post('/library/'+entry.id+'/approve',{});
+    const approved=await post('/asset-list/'+reference.id+'/approve',{resultId:candidate});
     assert.equal(approved.status,200,await approved.clone().text());
+    assert.ok(scene.id);
   }finally{controller.abort();}
 });
 

@@ -2,7 +2,7 @@
 // Visual judgement stays with the person: these tests check the records and the rules, not how a picture looks.
 import assert from 'node:assert/strict';
 import {test} from 'node:test';
-import {app,mockComfy} from './helpers/imagegen-fixtures.mjs';
+import {app} from './helpers/app-fixtures.mjs';
 import {sequenceControlFixture} from './helpers/sequence-control-fixture.mjs';
 import {visualReviewCriteria,validateVisualReview,correctionSuggestions} from '../app/shared/visual-review.ts';
 import {resolveArtworkLifecycle,artworkStatusText,candidateApproved} from '../app/shared/artwork-lifecycle.ts';
@@ -56,8 +56,7 @@ test('approval protection: a new candidate and a rejected review keep the rules 
 });
 
 test('a saved look review records each criterion, keeps unverified apart, and withdraws a wrong approved picture',async t=>{
-  const mock=await mockComfy();t.after(()=>mock.close());
-  const f=await app(t,{mock}),project=await sequenceControlFixture(f,{fullFrame:true});
+  const f=await app(t),project=await sequenceControlFixture(f,{fullFrame:true});
   const frame=(await f.get(project.scope)).body.assets.find(a=>a.fullFrame&&a.candidates.length);
   assert.ok(frame,'a complete-shot frame with a picture exists');
   const basis=frame.candidates[0].visualReviewBasis;

@@ -5,6 +5,14 @@
 - Verified: 63 focused unit/integration tests passed; selected-state Actual ComfyUI output matches final workflow payload fields exactly and submitted zero mock generations; 324 native reference snapshots unchanged; typecheck/build/diff checks passed. Existing external prompt browser regression passed at 375/390/430 px.
 - Limitations: the native generation inspection dropdown was not independently checked in browser; explicit state references still use the existing candidate/version approval lifecycle; no live/artistic generation or real project mutation. Details: [Phase 3 appearance-state record](docs/PROMPT-ENGINEERING-V3-APPEARANCE-STATE.md). Phase 3 is on `feature/prompt-engineering-v3-phase3`; PR review gate pending.
 
+## ComfyUI removal — Phase 4 (backend) (2026-12-14)
+
+- Deleted the generation engine (`app/server/imagegen/`, `sequence/revision.mjs`), its routes, startup recovery and settings. What survives lives in `app/server/references/pictures.mjs`. The server cannot generate pictures any more.
+- A queued or running image job left by an older version is marked interrupted at startup, with a notice.
+- Deleted the generation-only tests and rewrote the others to upload pictures. An uploaded picture records no rendering style, so a later style change does not mark it outdated (as before for uploads).
+- Verified: typecheck, build, unit 890 tests, 886 pass, 0 fail (4 skipped: missing local speech voices and one HyperFrames path), `tests/browser.mjs` and the browser suite (62 of 65 on the full run; the 3 failures were outdated tests, fixed and rerun by file); on a copy of the saved workspace both projects open with the same results as `main`, and no frame or reference link changed.
+- Not done: queue tables remain (Phase 5); shared modules and documents that mention generation remain (Phase 6). No live run by eye.
+
 ## ComfyUI removal — Phase 3 (screens)
 
 - Branch `feature/remove-comfyui`, not merged. Screens offer copy prompt, upload and review only; no screen starts an image generation. The server routes and engine remain until Phase 4.

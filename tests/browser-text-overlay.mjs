@@ -5,8 +5,8 @@ import {chromium} from 'playwright-core';
 import {app,until} from './helpers/app-fixtures.mjs';
 import {forestPlan} from '../benchmarks/sequence-v3/plan.mjs';
 import {newSequence,staticVisualState} from '../app/shared/sequences.ts';
-import {encodePng} from '../app/server/imagegen/matte.mjs';
-import {decodePng} from '../app/server/imagegen/matte.mjs';
+import {encodePng} from '../app/server/images/codec.mjs';
+import {decodePng} from '../app/server/images/codec.mjs';
 import {configDefault} from '../app/server/creative/schema.mjs';
 
 const wording="Don't get off at the ground floor. That's where they found your body.";
