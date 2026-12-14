@@ -35,7 +35,7 @@ import {referenceCounts as batchCounts} from '../shared/reference-batch.ts';
 import {needsGeneration} from '../shared/reference-eligibility.ts';
 import type {FrameShot} from './frame-viewer.tsx';
 import {Check,ChevronDown,CircleCheck,CircleAlert,Clapperboard,Film,Image as ImageIcon,Images,Maximize2,RefreshCw,BookOpen,Clock3,Music,Play,Pause,SkipBack,SkipForward,Repeat,Maximize} from 'lucide-react';
-import {useEffect,useMemo,useRef,useState} from 'react';
+import {useEffect,useMemo,useRef,useState,useCallback} from 'react';
 import type {ReactNode} from 'react';
 import {SceneLibrary} from './scene-library.tsx';
 import {request,uploadSound,uploadOpeningImage,uploadReference,openingPrompt,videoPrompt,uploadFrameVideo,frameVideos,approveOpeningVideo,shotSourceVideo,useShotSourceVideo,stopShotSourceVideo,shotIntervals,useShotInterval,removeShotInterval,shotContinuity,timedCopy,changeVideoCoverage,replaceVideoCoverage,pictureReferences,type ShotInterval,type ContinuityNotes} from './api.ts';
@@ -284,41 +284,81 @@ function drawStill(ctx:CanvasRenderingContext2D,w:number,h:number,image?:HTMLIma
 }
 
 type SceneShot={id:string;title:string;seconds:number;basis:string;states:ShotPreviewState[]};
-// Every shot of a scene, in order. The whole-scene preview carries the export's sound; until every shot is ready for it,
-// each ready shot plays its own motion and the others show their pictures.
-function ScenePlayer({base,sceneId,fps,format,shots}:{base:string;sceneId:string;fps:24|30;format:string;shots:SceneShot[]}){
-  const key=JSON.stringify([base,sceneId,fps,shots.map(q=>[q.id,q.seconds,q.basis,q.states.map(s=>[s.key,s.seek,s.asset,s.status])])]);
+type ScenePreview={key:string;data:Preview;finished:number};
+// Scenes already built since the page was loaded, so opening one again does not wait for them.
+const scenePreviews=new Map<string,ScenePreview>();
+const sceneStills=(shot:SceneShot)=>shot.states.map(state=>({at:state.seek,src:state.asset}));
+
+// Every shot of a scene, in order, with its keyframes beside the player. The pictures show at once; motion is added when it is built.
+// The whole-scene preview carries the export's sound. Until every shot is ready for it, each ready shot plays its own motion.
+function ScenePlayer({base,sceneId,fps,format,style,shots}:{base:string;sceneId:string;fps:24|30;format:string;style?:string|null;shots:SceneShot[]}){
+  const slot=JSON.stringify([base,sceneId,fps]);
+  const key=JSON.stringify(shots.map(q=>[q.id,q.seconds,q.basis,q.states.map(s=>[s.key,s.seek,s.asset,s.status])]));
   const latest=useRef(shots);latest.current=shots;
-  const [loaded,setLoaded]=useState<{key:string;data:Preview;finished:number}>(),[done,setDone]=useState(0);
+  const [loaded,setLoaded]=useState(()=>scenePreviews.get(slot)),[done,setDone]=useState(0);
+  const [seek,setSeek]=useState<{at:number;serial:number}>();
+  const position=useRef(0),onPosition=useCallback((at:number)=>{position.current=at;},[]);
+  const goTo=(at:number)=>setSeek(value=>({at,serial:(value?.serial??0)+1}));
+  const current=loaded?.key===key?loaded:undefined;
   useEffect(()=>{
     let live=true;setDone(0);
+    const show=(preview:ScenePreview)=>{scenePreviews.set(slot,preview);setLoaded(preview);goTo(position.current);};
+    const cached=scenePreviews.get(slot);
+    if(cached?.key===key){setLoaded(cached);return;}
     void (async()=>{
       const list=latest.current;
-      const whole=await request<Preview>(base+'/preview',{sceneId,fps}).catch(()=>null);
-      if(whole){if(live)setLoaded({key,data:whole,finished:list.length});return;}
+      const whole=()=>request<Preview>(base+'/preview',{sceneId,fps}).catch(()=>null);
+      // Asking for the whole scene is pointless while a shot is known not to be ready.
+      const all=list.every(item=>item.basis)?await whole():null;
+      if(!live)return;
+      if(all){show({key,data:all,finished:list.length});return;}
       const parts=[];
-      let finished=0;
+      let finished=0,complete=true,failed=false;
       for(const item of list){
-        const shot=await request<Preview>(base+'/preview',{shotId:item.id,fps,visualOnly:true}).then(data=>data.shots[0]).catch(()=>undefined);
+        const data=await request<Preview>(base+'/preview',{shotId:item.id,fps,visualOnly:true}).catch(()=>null);
         if(!live)return;
-        if(shot)finished++;
-        setDone(parts.push({id:item.id,title:item.title,seconds:item.seconds,shot,stills:item.states.map(state=>({at:state.seek,src:state.asset}))}));
+        if(data)finished++;
+        if(!data&&item.basis)failed=true;
+        if(!data||data.missingAudio?.length)complete=false;
+        setDone(parts.push({id:item.id,title:item.title,seconds:item.seconds,shot:data?.shots[0],stills:sceneStills(item)}));
       }
-      if(live)setLoaded({key,data:{...scenePlayback(parts),fps} as Preview,finished});
+      const upgraded=complete&&!list.every(item=>item.basis)?await whole():null;
+      if(!live)return;
+      const preview={key,data:upgraded??{...scenePlayback(parts),fps} as Preview,finished};
+      // A ready shot that could not be read is tried again next time.
+      if(failed){setLoaded(preview);goTo(position.current);}else show(preview);
     })();
     return()=>{live=false;};
-  },[key]);
-  const current=loaded?.key===key?loaded:undefined;
-  const states=useMemo(()=>current?shots.flatMap((item,index)=>{
-    const start=current.data.shots.find(q=>q.id===item.id)?.playStart??0;
-    return item.states.map(state=>({...state,key:item.id+':'+state.key,title:`Shot ${index+1} · ${state.title}`,seek:start+state.seek,at:+(start+state.at).toFixed(2)}));
-  }):[],[current]);
-  if(!current)return <Progress label="Loading scene preview" done={done} total={shots.length}/>;
-  return <>
-    <SequencePlayer title="Scene Preview" data={current.data} format={format} states={states}/>
-    <p className="muted" role="status">{current.finished===shots.length?`All ${shots.length} ${shots.length===1?'shot plays':'shots play'} in order.`
-      :`All ${shots.length} shots play in order. ${shots.length-current.finished} ${shots.length-current.finished===1?'is':'are'} not ready yet and ${shots.length-current.finished===1?'shows its':'show their'} pictures without motion.`}</p>
-  </>;
+  },[slot,key]);
+  const pictures=useMemo(()=>({...scenePlayback(shots.map(item=>({id:item.id,title:item.title,seconds:item.seconds,stills:sceneStills(item)}))),fps} as Preview),[key]);
+  const data=current?.data??pictures;
+  const groups=shots.map((item,index)=>{
+    const start=data.shots.find(q=>q.id===item.id)?.playStart??0;
+    return {id:item.id,name:`Shot ${index+1} · ${item.title}`,states:item.states.map(state=>({...state,key:item.id+':'+state.key,seek:start+state.seek,at:+(start+state.at).toFixed(2),name:state.title,title:`Shot ${index+1} · ${state.title}`}))};
+  });
+  const states=groups.flatMap(group=>group.states);
+  const waiting=current?shots.length-current.finished:0;
+  return <div className="shot-artwork-body scene-artwork-body">
+    <div className="shot-preview-column">
+      <SequencePlayer title="Scene Preview" data={data} format={format} states={states} seek={seek} onPosition={onPosition}/>
+      {!current?<Progress label="Adding motion" done={done||null} total={shots.length}/>
+        :<p className="muted" role="status">All {shots.length} {shots.length===1?'shot plays':'shots play'} in order.{!!waiting&&` ${waiting} ${waiting===1?'is':'are'} not ready yet and ${waiting===1?'shows its':'show their'} pictures without motion.`}</p>}
+    </div>
+    <div className="shot-keyframes">
+      <h4>Keyframes</h4>
+      <p>{states.filter(state=>state.approved).length} of {states.length} images approved</p>
+      <ol aria-label="Scene keyframes">{groups.map(group=><li key={group.id}>
+        <strong className="scene-shot-name">{group.name}</strong>
+        <ol>{group.states.map(state=><li key={state.key}>
+          <button type="button" className="shot-state-link" onClick={()=>goTo(state.seek)}>
+            {state.src?<img src={state.src} alt="" loading="lazy"/>:<ImageIcon size={20} aria-hidden="true"/>}
+            <span><span className="shot-state-name"><strong>{state.name}</strong><small>{state.at}s</small></span>{state.src&&<StyleLine compact meta={state.meta} selected={style}/>}</span>
+            <span className={'vi-pill '+(state.approved||state.status==='Covered by active video'?'approved':'locked')}>{state.status}</span>
+          </button>
+        </li>)}</ol>
+      </li>)}</ol>
+    </div>
+  </div>;
 }
 
 function SequencePlayer({data,format,seek,onPosition,states,title='Shot Preview'}:{data:Preview;format:string;seek?:{at:number;serial:number};onPosition?:(at:number)=>void;states?:ShotPreviewState[];title?:'Shot Preview'|'Scene Preview'}){
@@ -1209,7 +1249,7 @@ export function SequenceProduction({project,scenes,assets,jobs,savedImagesKey,pl
               <button type="button" className="shot-full-action primary" title={!shotDecision?.scenePlanApproved?'Approve the scene shot plan first':!shotDecision?.ready?'Resolve shot readiness first':!shotDecision?.motionReviewed?'Confirm motion and continuity first':undefined} disabled={busy||!shotDecision?.ready||!shotDecision.scenePlanApproved||!shotDecision.motionReviewed||shotDecision.approved} onClick={()=>void act('Approving shot','/approve-shots',{shotId:selectedShot.id,fps,expectedVersions:{[selectedShot.id]:shotDecision?.fingerprint}})}>Approve Shot</button>
             </section>
           </div>
-        </div>:<>{sceneShots.length>0&&<ScenePlayer key={scene} base={base} sceneId={scene} fps={fps} format={project.format} shots={sceneShots}/>}<div className="selection-step selection-artwork" role="group" aria-label="Artwork actions">
+        </div>:<>{sceneShots.length>0&&<ScenePlayer key={scene} base={base} sceneId={scene} fps={fps} format={project.format} style={sheet?.renderingStyle} shots={sceneShots}/>}<div className="selection-step selection-artwork" role="group" aria-label="Artwork actions">
           <h4>Artwork</h4>
           <p id="sequence-generation-help">{refNeeds.length?'Artwork waits for '+refNeeds.length+' required '+(refNeeds.length===1?'reference.':'references.')+' Approve each identity once, then reuse it across shots.':scopeHelp}</p>
           {sheet.openingFrameApproval?.enabled&&<small role="status">Opening-frame approval enabled. {deferred?`${deferred} states wait for an approved opening image.`:'No missing states are waiting.'} {sheet.preflight?.policy==='guided'?'Prepare, visually accept and approve opening artwork to continue.':'Prepare and approve opening artwork to continue.'}</small>}

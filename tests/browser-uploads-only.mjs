@@ -316,10 +316,56 @@ for(const [ready,width] of [[true,1280],[false,390]])test('a scene plays all its
   assert.ok(Math.abs(Number(await slider.inputValue())-7)<.05,'the second shot starts after the first');
   await page.waitForTimeout(600);
   if(ready)assert.notEqual(await picture(),first,'the second shot has its own picture');
+  // The scene's keyframes are listed beside the player on a wide screen, below it on a narrow one.
+  const list=page.getByRole('list',{name:'Scene keyframes'});
+  const rows=list.getByRole('button');
+  assert.equal(await rows.count(),4);
+  const [playerBox,listBox]=[await player.boundingBox(),await list.boundingBox()];
+  if(width>760)assert.ok(listBox.x>=playerBox.x+playerBox.width-1,'right of the player: '+JSON.stringify([playerBox,listBox]));
+  else assert.ok(listBox.y>=playerBox.y+playerBox.height-1,'below the player');
+  await rows.nth(0).click();
+  // A row moves the player through its props, so wait for the slider to follow.
+  const reaches=seconds=>page.waitForFunction(at=>Math.abs(Number(document.querySelector('[aria-label="Scene preview"] [aria-label="Preview timeline"]').value)-at)<.05,seconds,{timeout:5000});
+  await rows.nth(0).click();
+  await reaches(0);
+  await rows.nth(3).click();
+  await reaches(7);
   await dots.nth(0).click();
   await player.getByLabel('Playback speed').selectOption('2');
   await player.getByRole('button',{name:'Play',exact:true}).click();
   await page.waitForFunction(()=>Number(document.querySelector('[aria-label="Scene preview"] [aria-label="Preview timeline"]').value)>7.5,null,{timeout:20000});
   assert.equal(await player.evaluate(el=>el.scrollWidth-el.clientWidth),0,'no sideways scrolling');
   assert.deepEqual(errors,[]);
+});
+
+test('a scene shows its pictures at once and is not rebuilt when opened again',async t=>{
+  const f=await app(t);
+  const setup=await sequenceControlFixture(f,{prepare:true,distinct:true,fullFrame:true,animated:true,shotLengths:[7,3],duration:10});
+  const browser=await chromium.launch({executablePath:process.env.WANDERER_BROWSER,args:['--no-sandbox']});
+  t.after(()=>browser.close());
+  const page=await browser.newPage({viewport:{width:1280,height:900}});
+  // Scene-wide requests wait until let through, so what shows meanwhile can be seen.
+  const held=[];let asked=0,open=false;
+  await page.route('**/sequences/preview',route=>{
+    if(!route.request().postDataJSON().sceneId)return route.continue();
+    asked++;if(open)return route.continue();held.push(route);
+  });
+  await page.goto(f.url()+'/#project='+setup.id);
+  await page.getByRole('button',{name:'Artwork & Keyframes'}).first().click();
+  const openScene=()=>page.locator(`[data-scene-id="${setup.sceneId}"]`).first().click();
+  await openScene();
+  const player=page.getByRole('region',{name:'Scene preview',exact:true});
+  const adding=page.getByRole('progressbar',{name:'Adding motion'});
+  await player.getByRole('slider',{name:'Preview timeline'}).waitFor({timeout:10000});
+  await adding.waitFor();
+  open=true;for(const route of held)await route.continue();
+  await adding.waitFor({state:'detached',timeout:20000});
+  const before=asked;
+  await page.locator(`[data-shot-id="${setup.shot.id}"]`).first().click();
+  await player.waitFor({state:'detached'});
+  await openScene();
+  await player.getByRole('slider',{name:'Preview timeline'}).waitFor();
+  await page.waitForTimeout(500);
+  assert.equal(asked,before,'no new request for a scene already built');
+  assert.equal(await adding.count(),0);
 });

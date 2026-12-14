@@ -5,6 +5,10 @@
 - Verified: 63 focused unit/integration tests passed; selected-state Actual ComfyUI output matches final workflow payload fields exactly and submitted zero mock generations; 324 native reference snapshots unchanged; typecheck/build/diff checks passed. Existing external prompt browser regression passed at 375/390/430 px.
 - Limitations: the native generation inspection dropdown was not independently checked in browser; explicit state references still use the existing candidate/version approval lifecycle; no live/artistic generation or real project mutation. Details: [Phase 3 appearance-state record](docs/PROMPT-ENGINEERING-V3-APPEARANCE-STATE.md). Phase 3 is on `feature/prompt-engineering-v3-phase3`; PR review gate pending.
 
+## Scene keyframes and faster scene opening (2026-12-15)
+
+- The scene player lists the scene's keyframes beside it, by shot. It shows the pictures at once, adds motion when built, and keeps the result until the page is reloaded or pictures, timing or approvals change.
+
 ## Scene preview player (2026-12-15)
 
 - A selected scene has a player that runs all its shots in order. Shots not ready to play show their keyframe pictures; scene sound and music are included only once the whole scene can be previewed.
