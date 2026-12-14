@@ -9,7 +9,9 @@ import {SceneNavigator} from './scene-navigator.tsx';
 import {RecordedGeneration} from './visual-review.tsx';
 import {Popup} from './popup.tsx';
 import {BatchImageUploadDialog} from './batch-image-upload.tsx';
-import {shotBatchPrompt} from '../shared/shot-batch-prompt.ts';
+import {shotBatchPrompt,shotImageBlock} from '../shared/shot-batch-prompt.ts';
+import {ShotPromptDialog} from './shot-prompt-dialog.tsx';
+import {shotReferences} from '../shared/shot-references.ts';
 import {visualReviewCriteria} from '../shared/visual-review.ts';
 import {LookReview} from './visual-review.tsx';
 import type {VisualReview,VisualReviewChoice} from '../shared/visual-review.ts';
@@ -53,7 +55,7 @@ import {ExternalPromptWorkspace} from './external-prompt-workspace.tsx';
 type Use={sceneId:string;shotId:string;sequenceId:string;frame:number;actionId?:string;actionFrame?:number;requirementId?:string};
 type Candidate={id:string;visualReviewBasis?:string;visualReview?:VisualReview|null;requiredVisualCriteria?:string[];outdated?:boolean;sourceOutdated?:boolean;alpha:boolean;model:string;meta?:ImageGenResult['meta']&{checkpoint?:string;method?:string;cutoutSource?:string;matteMethod?:string;reference?:{asset:string}|null;textLayer?:TextLayer};prepared:{asset_id:string;digest:string;geometry:{w:number;h:number;x:number;y:number;width:number;height:number}}|null};
 type Frame={covered?:boolean;fullFrame?:boolean;continuityReview?:boolean;compiler?:{visibleText?:string|null}|null;lifecycle:ArtworkLifecycle;visualContext?:{state:string;previousState:string|null;stateIndex:number;stateCount:number;stateChange:string;preserve:string;framing?:string;focus?:string;identities?:{kind:string;name?:string}[]}|null;fingerprint:string;baseFingerprint:string;referenceOutdated:boolean;role:string;alpha:boolean;prompt:string;negative:string;actionId?:string|null;actionFrame?:number|null;requirementId?:string|null;uses:Use[];candidateCount:number;candidates:Candidate[];binding:{asset_id:string;original_id:string;approved:number|null}|null};
-type Shot={id:string;sceneId:string;localSceneId:string|null;sceneTitle:string;title:string;seconds:number;sequences:Sequence[];motionIntents?:import('../shared/motion-intent.ts').MotionIntent[]};
+type Shot={id:string;sceneId:string;localSceneId:string|null;sceneTitle:string;title:string;seconds:number;sequences:Sequence[];motionIntents?:import('../shared/motion-intent.ts').MotionIntent[];cast?:{kind:string;name:string}[]};
 type Decision={motionBasis?:string|null;motionReviewed?:boolean;id:string;sceneId:string;approved:boolean;ready:boolean;reason?:string;fingerprint?:string;scenePlanApproved:boolean};
 type ReferenceNeed={key:string;id:string|null;name:string;kind:string;stage:'review'|'missing'|'outdated'|'failed'|'approved';frames:string[]};
 type Sheet={renderingStyle?:string;preflight?:{policy:'guided'|'fast';capabilities:'unverified';resourceUsage?:{imageSamples:number;imageSeconds:number;acceptedGeneratedStates?:number;candidatesForAccepted?:number;generatedCandidatesPerAcceptedState?:number|null;aiByProcess:Record<string,{jobs:number;input:number;output:number;reasoning:number;inputSamples:number;outputSamples:number;reasoningSamples:number}>};summary?:{planned:number;currentSlots:number;missing:number;readyMissing:number;deferred:number;referenceBlockers:number;budgetRemaining:number|null;measuredSamples:number};findings:{fingerprint:string;severity:'blocking'|'warning';code:string;detail:string}[]};openingFrameApproval?:{enabled:boolean;openings?:{fingerprint:string;approved:boolean}[];waiting:{fingerprint:string;openingFingerprint:string;shotId:string;sequenceId:string}[];readyMissing:number};selectedFps?:24|30;preparationResults?:{jobId:string;items:{fingerprint:string;candidateId:string;state:string;detail:string|null}[]}|null;failedPreparation?:{jobId:string;items:{fingerprint:string;candidateId:string;detail:string|null}[]}|null;sequences:{sequenceId:string;actionRequirements:{actionId:string;method:string;artworks:number;capabilityStatus:string;reason?:string}[]}[];voiceOptions?:{id:string;label:string}[];recoveredShots?:string[];referenceReadiness?:ReferenceNeed[];referenceNeeds?:ReferenceNeed[];missingReferences?:ReferenceNeed[];references:ImageGenRequirement[];referenceCandidates:ImageGenResult[];shots:Shot[];assets:Frame[];summary:{unsupported:number;missing:number;estimatedSeconds:number;estimate:string;measured?:boolean;exceedsBudget:boolean};budget:number|null;
@@ -757,11 +759,9 @@ export function SequenceProduction({project,scenes,assets,jobs,savedImagesKey,pl
     return [...list,{key:row.fingerprint,label}];
   },[]);
   const [batchUploadOpen,setBatchUploadOpen]=useState(false);
-  const shotPromptText=shotBatchPrompt(shotStates.map(({row,use})=>({opening:use===opening?.use,at:frameTime(use,row),description:row.visualContext?.state??'',framing:row.visualContext?.framing,focus:row.visualContext?.focus,subjects:(row.visualContext?.identities??[]).map(item=>item.name??'').filter(Boolean),preserve:row.visualContext?.preserve})),{aspectRatio:project.format,renderingStyle:sheet?.renderingStyle});
-  async function copyShotPrompt(){
-    try{await navigator.clipboard.writeText(shotPromptText);setStatus(`Copied the prompt for ${shotStates.length} ${shotStates.length===1?'picture':'pictures'} in this shot.`);}
-    catch{setError('The clipboard is not available here. Copy the shot prompt from another browser window.');}
-  }
+  const shotPromptStates=shotStates.map(({row,use})=>({opening:use===opening?.use,at:frameTime(use,row),description:row.visualContext?.state??'',framing:row.visualContext?.framing,focus:row.visualContext?.focus,subjects:(row.visualContext?.identities??[]).map(item=>item.name??'').filter(Boolean),preserve:row.visualContext?.preserve}));
+  const shotPromptText=shotBatchPrompt(shotPromptStates,{aspectRatio:project.format,renderingStyle:sheet?.renderingStyle});
+  const [shotPromptOpen,setShotPromptOpen]=useState(false);
   const openingCurrent=openingRow&&!openingRow.referenceOutdated?openingRow.candidates.find(c=>isApprovedVersion(openingRow,c))??openingRow.candidates.find(currentCandidate):undefined;
   const openingPending=openingRow&&(pendingImages.get(openingRow.fingerprint)??(openingRow.lifecycle.status==='generating'?'Generating…':undefined));
   const shotPending=shotStates.some(({row})=>isGenerating(row));
@@ -1286,7 +1286,7 @@ export function SequenceProduction({project,scenes,assets,jobs,savedImagesKey,pl
               <p id="sequence-generation-help">{shotAction.help}</p>
               <button type="button" className="primary" aria-describedby="sequence-generation-help" disabled={shotAction.disabled} onClick={shotAction.run}>{shotAction.label}</button>
               <button type="button" id="shot-upload-images" disabled={busy||!shotFrames.length} onClick={()=>setBatchUploadOpen(true)}>Upload Images to This Shot</button>
-              <button type="button" id="shot-copy-prompt" disabled={!shotPromptText} onClick={()=>void copyShotPrompt()}>Copy entire shot prompt</button>
+              <button type="button" id="shot-copy-prompt" disabled={!shotPromptText} onClick={()=>setShotPromptOpen(true)}>Copy entire shot prompt</button>
               {!entireShotVideo&&<div className="shot-secondary-actions">
                 {([
                   {kind:'missing',id:'shot-generate-missing',label:`Generate Missing Keyframes (${eligibleMissing.length})`,targets:eligibleMissing,run:()=>generateShotArtwork('missing',eligibleMissing)},
@@ -1300,7 +1300,11 @@ export function SequenceProduction({project,scenes,assets,jobs,savedImagesKey,pl
               </div>}
             </div>
             {batchUploadOpen&&<BatchImageUploadDialog frames={shotFrames} upload={(key,file)=>uploadOpeningImage(project.id,key,file,()=>{},()=>{})} close={async uploaded=>{setBatchUploadOpen(false);if(uploaded>0){await reload();refresh();setStatus(`${uploaded} ${uploaded===1?'image':'images'} saved as candidates. Prepare and approve them before use.`);}}}/>}
-            <section className="shot-motion-review" aria-label="Motion review">
+            {shotPromptOpen&&selectedShot&&<ShotPromptDialog title={selectedShot.title} seconds={selectedShot.seconds} aspectRatio={project.format} style={sheet?.renderingStyle??'Not set'} prompt={shotPromptText}
+              requests={shotPromptStates.map((state,index)=>({title:state.opening?'Opening Frame':`Keyframe ${index}`,time:`${state.at.toFixed(2)}s`,lines:shotImageBlock(state,index).slice(1)}))}
+              references={shotReferences(selectedShot.cast??[],sheet?.references??[])}
+              close={()=>setShotPromptOpen(false)}/>}
+          <section className="shot-motion-review" aria-label="Motion review">
               <h4>Motion Review</h4>
               {!!selectedShot.motionIntents?.length&&<div className="shot-movement-card">{selectedShot.motionIntents.map(intent=><p key={intent.id}><strong>{intent.start}–{intent.end}s</strong> · {intent.visible}</p>)}</div>}
               <div className="shot-validation-rows">

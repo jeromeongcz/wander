@@ -1,0 +1,19 @@
+/** One reference picture a shot needs, as the shot popup lists it. */
+export type ShotReference={id:string;name:string;kind:'character'|'object'|'background';ready:boolean;status:string;assetId:string|null};
+type Member={kind:string;name:string};
+type Saved={id:string;kind:string;name:string;chosen_asset_id:string|null;referenceStatus?:string;referenceStale?:boolean};
+
+const STATUS:Record<string,string>={approved:'Approved',review:'Needs review',outdated:'Outdated',missing:'Missing',failed:'Failed'};
+const key=(member:Member)=>member.kind+':'+member.name.trim().toLowerCase();
+
+/** The reference pictures for a shot's cast (its characters, objects and place), in that order. A member with no saved reference is left out. */
+export function shotReferences(cast:readonly Member[],saved:readonly Saved[]):ShotReference[]{
+  const rows=new Map(saved.map(row=>[key(row),row]));
+  return cast.flatMap(member=>{
+    const row=rows.get(key(member));
+    if(!row)return [];
+    const stage=row.referenceStale?'outdated':row.referenceStatus??(row.chosen_asset_id?'review':'missing');
+    const kind:ShotReference['kind']=member.kind==='character'?'character':member.kind==='background'?'background':'object';
+    return [{id:row.id,name:row.name,kind,ready:stage==='approved'&&!!row.chosen_asset_id,status:STATUS[stage]??stage,assetId:row.chosen_asset_id}];
+  });
+}
