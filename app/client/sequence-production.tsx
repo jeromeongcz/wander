@@ -31,6 +31,7 @@ import {oneOf,useRemembered} from './remember.ts';
 import {FrameViewer,ArtworkThumbnail} from './frame-viewer.tsx';
 import {ComputeConfirmDialog} from './ai-confirm.tsx';
 import {referenceCounts as batchCounts} from '../shared/reference-batch.ts';
+import {needsGeneration} from '../shared/reference-eligibility.ts';
 import type {FrameShot} from './frame-viewer.tsx';
 import {ChevronDown,CircleCheck,CircleAlert,Clapperboard,Film,Image as ImageIcon,Images,Maximize2,RefreshCw,BookOpen,Clock3,Music,Play,Pause,SkipBack,SkipForward,Repeat,Maximize} from 'lucide-react';
 import {useEffect,useMemo,useRef,useState} from 'react';
@@ -253,6 +254,20 @@ function CompareArtworkVersions({row,candidates}:{row:Frame;candidates:Candidate
   return <details className="soft-details"><summary>Compare saved artwork versions</summary>
     <div className="artwork-compare">{([a,b] as const).map((c,i)=><div key={i} className="form"><label>{i===0?'First version':'Second version'}<select value={c.id} onChange={e=>(i===0?setLeft:setRight)(e.target.value)}>{candidates.map((v,j)=><option key={v.id} value={v.id}>Version {j+1} · {versionStatus(row,v)}</option>)}</select></label><ArtworkThumbnail frame={{key:c.id,src:media(c.prepared?.asset_id??c.id),title:'Comparison version '+(i+1),note:reviewLabel(c),alpha:row.alpha}}/></div>)}</div>
     {a.id===b.id?<p>Select different versions to compare.</p>:!a.meta||!b.meta?<p>Complete recorded recipe metadata is unavailable for one or both versions.</p>:changed.length?<div className="form">{changed.map(key=><details key={key}><summary>{key} changed</summary><p className="muted">First: {String(first[key]??'Not recorded')}</p><p>Second: {String(second[key]??'Not recorded')}</p></details>)}</div>:<p>No differences in these recorded settings. Visual results still require review.</p>}
+  </details>;
+}
+
+/** Whether the planned physical change is visible: this state beside the one before it. It approves nothing. */
+function ComparePrecedingState({row,use,frames}:{row:Frame;use:Use;frames:Frame[]}){
+  const preceding=row.visualContext&&use.frame>0?frames.find(f=>f.uses.some(u=>u.sequenceId===use.sequenceId&&u.shotId===use.shotId&&u.frame===use.frame-1)):undefined;
+  if(!row.visualContext||!preceding)return null;
+  const newest=(frame:Frame)=>frame.candidates.find(c=>isApprovedVersion(frame,c))??frame.candidates.find(currentCandidate);
+  const sides=[{label:'Preceding state',frame:preceding,state:preceding.visualContext?.state??'Earlier composition',title:'Preceding visual state',none:'No current preceding artwork.'},
+    {label:'Current state',frame:row,state:row.visualContext.state,title:'Current visual state',none:'No current artwork.'}];
+  return <details className="soft-details"><summary>Compare physical progression with preceding state</summary>
+    <div className="artwork-compare preceding-compare">{sides.map(side=>{const c=newest(side.frame);return <div key={side.label} className="form"><strong>{side.label}</strong><p>{side.state}</p>
+      {c?<ArtworkThumbnail frame={{key:c.id,src:media(c.prepared?.asset_id??c.id),title:side.title,note:versionStatus(side.frame,c),alpha:side.frame.alpha}}/>:<small>{side.none}</small>}</div>;})}</div>
+    <p className="muted">Check that the required physical change is visible while unaffected details stay consistent. This does not approve either picture.</p>
   </details>;
 }
 
@@ -995,7 +1010,7 @@ export function SequenceProduction({project,scenes,assets,jobs,savedImagesKey,pl
     const first=rows.find(row=>row.lifecycle.needsGeneration&&!isCovered(row)&&!waitingKeys.has(row.fingerprint));
     if(first)focusFrame(first.fingerprint);
   };
-  const primaryAction=activeWorkspace==='References'?(allCounts.missing?{label:`Copy Missing Reference Prompts (${allCounts.missing})`,disabled:!!work,run:()=>setReferencePrompt({mode:'missing',group:'all'})}:allCounts.drafts?{label:`Review References (${allCounts.drafts})`,disabled:!!work,run:showDraftCards}:allCounts.outdated?{label:`Update Outdated References (${allCounts.outdated})`,disabled:!!work,run:showOutdatedReferences}:{label:'Continue to Artwork',disabled:!!work||referenceGate,run:()=>openStep('Artwork')}):activeWorkspace==='Artwork'?(refNeeds.length?{label:`Resolve Required References (${refNeeds.length})`,disabled:!!work,run:()=>openStep('References')}:missing&&!readyMissing&&(unprepared||prepared)?{label:'Review Opening Artwork',disabled:!!work,run:reviewExistingArtwork}:missing?{label:readyMissing?`Add Missing ${shot?'Keyframes':'Artwork'} (${readyMissing})`:'Approve Opening Artwork First',disabled:!!work||!readyMissing,run:showMissingArtwork}:unprepared||prepared?{label:'Review Artwork',disabled:!!work,run:reviewExistingArtwork}:{label:'Continue to Motion',disabled:!!work||!scopedShots.length||approved<rows.length,run:()=>openStep('Animation')}):activeWorkspace==='Animation'?{label:'Prepare Motion Preview',disabled:busy||!scopedShots.length,run:makePreview}:activeWorkspace==='Audio'?(missingAudio?{label:`Prepare Audio (${missingAudio})`,disabled:busy,run:()=>void act('Preparing timed audio','/audio',scope)}:{label:'Continue to Preview',disabled:!!work||!scopedShots.length,run:()=>openStep('Scene Preview')}):preview?.reviewVersions?{label:shot?'Approve Shot':scene?'Approve Scene':'Approve Ready Shots',disabled:blockedApproval,run:approveSelection}:{label:'Prepare Scene Preview',disabled:busy||!scopedShots.length,run:makePreview};
+  const primaryAction=activeWorkspace==='References'?(allCounts.missing?{label:`Copy Missing Reference Prompts (${allCounts.missing})`,disabled:!!work,run:()=>setReferencePrompt({mode:'counted',group:'all',ids:batchRows.filter(r=>needsGeneration(r.stage)).map(r=>r.key)})}:allCounts.drafts?{label:`Review References (${allCounts.drafts})`,disabled:!!work,run:showDraftCards}:allCounts.outdated?{label:`Update Outdated References (${allCounts.outdated})`,disabled:!!work,run:showOutdatedReferences}:{label:'Continue to Artwork',disabled:!!work||referenceGate,run:()=>openStep('Artwork')}):activeWorkspace==='Artwork'?(refNeeds.length?{label:`Resolve Required References (${refNeeds.length})`,disabled:!!work,run:()=>openStep('References')}:missing&&!readyMissing&&(unprepared||prepared)?{label:'Review Opening Artwork',disabled:!!work,run:reviewExistingArtwork}:missing?{label:readyMissing?`Add Missing ${shot?'Keyframes':'Artwork'} (${readyMissing})`:'Approve Opening Artwork First',disabled:!!work||!readyMissing,run:showMissingArtwork}:unprepared||prepared?{label:'Review Artwork',disabled:!!work,run:reviewExistingArtwork}:{label:'Continue to Motion',disabled:!!work||!scopedShots.length||approved<rows.length,run:()=>openStep('Animation')}):activeWorkspace==='Animation'?{label:'Prepare Motion Preview',disabled:busy||!scopedShots.length,run:makePreview}:activeWorkspace==='Audio'?(missingAudio?{label:`Prepare Audio (${missingAudio})`,disabled:busy,run:()=>void act('Preparing timed audio','/audio',scope)}:{label:'Continue to Preview',disabled:!!work||!scopedShots.length,run:()=>openStep('Scene Preview')}):preview?.reviewVersions?{label:shot?'Approve Shot':scene?'Approve Scene':'Approve Ready Shots',disabled:blockedApproval,run:approveSelection}:{label:'Prepare Scene Preview',disabled:busy||!scopedShots.length,run:makePreview};
   const referenceTotal=displayReferenceReadiness.length;
   const referenceStats=sheet&&!reviewOnly&&referenceStage?<div className={'seq-stats is-references'+(statsSlot?' panel compact':'')} role="group" aria-label="Reference progress">
       {([[ImageIcon,'missing references',referenceCounts.missing??0,referenceCounts.missing?'warn':'good'],[RefreshCw,'outdated references',referenceCounts.outdated??0,referenceCounts.outdated?'warn':''],[Clock3,'needs approval',referenceCounts.review??0,referenceCounts.review?'warn':''],[CircleAlert,'failed references',referenceCounts.failed??0,referenceCounts.failed?'warn':''],[CircleCheck,'approved references',referenceCounts.approved??0,referenceTotal&&referenceCounts.approved===referenceTotal?'good':'']] as const).map(([Icon,label,value,tone])=>
@@ -1252,7 +1267,7 @@ export function SequenceProduction({project,scenes,assets,jobs,savedImagesKey,pl
             const {row}=versions,inUse=isApprovedVersion(row,c),stale=c.outdated||c.sourceOutdated||row.referenceOutdated||!currentCandidate(c);
             return <div className="version-item" key={c.id}>
               <ArtworkThumbnail className={c.alpha?'checker':''} frame={{key:c.id,src:media(c.prepared?.asset_id??c.id),title:versions.title+' '+(i+1),note:'Saved frame version',alpha:!!c.alpha}}/>
-              <small>{versionStatus(row,c)} · {modelLabel(c.model)}{c.meta?.seed!==undefined?' · seed '+c.meta.seed:''}</small>
+              <small>{versionStatus(row,c)} · {modelLabel(c.model)}{Number.isInteger(c.meta?.seed)?' · seed '+c.meta!.seed:''}</small>
               <StyleLine meta={c.meta} selected={sheet?.renderingStyle}/>
               <RecordedGeneration meta={c.meta} selectedStyle={sheet?.renderingStyle} approval={inUse?'Approved artwork':c.prepared?'Prepared candidate':'Unapproved candidate'}/>
               {inUse?<button type="button" disabled>Currently used in the shot</button>:stale?<small className="warn-text">Outdated. Kept for comparison.</small>:c.prepared?
@@ -1261,6 +1276,7 @@ export function SequenceProduction({project,scenes,assets,jobs,savedImagesKey,pl
             </div>;
           })}</div>:<p className="muted">No saved versions yet.</p>}
           {versions.items.length>1&&<CompareArtworkVersions row={versions.row} candidates={versions.items}/>}
+          <ComparePrecedingState row={versions.row} use={versions.use} frames={sheet?.assets??[]}/>
           {versions.next&&<button type="button" onClick={()=>void loadOlder(versions.row,versions.use,versions.title,versions.items,versions.next)}>Show older versions</button>}
         </Popup>}
         {!!hiddenVersionRows.length&&<div className="inline" role="group" aria-label="Earlier versions outside the current filters">

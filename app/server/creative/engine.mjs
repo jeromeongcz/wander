@@ -699,7 +699,7 @@ export function createCreative({store,publish,adapters=createProviders(),seriesC
     if(blocking)throw error(400,blocking.text);
     // Use the same frame planning rules before committing approval as Visuals uses afterwards.
     if(wantsSequences(c.config.details?.fields))try{
-      planAssets(draft,{quality:effectiveGenerationQuality(c.config.quality,{quality:c.config.generation?.quality??'project'}),config:c.config,format:p.format});
+      planAssets(draft,{quality:effectiveGenerationQuality(c.config.quality),config:c.config,format:p.format});
     }catch(e){if(e instanceof CreativeError)throw error(400,e.message);throw e;}
     if(factualKinds.has(p.kind)&&body.confirmSources!==true)
       throw error(400,'Confirm that the script and storyboard are supported by the cited research.');

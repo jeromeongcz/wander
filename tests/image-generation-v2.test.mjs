@@ -60,7 +60,7 @@ test('V2 preferences migrate old styles without mutating legacy inputs and valid
  const c=migrateVisualConfig(old);assert.equal(c.visualTheme,'Dark folklore');assert.equal(c.renderingStyle,'Illustrated');assert.deepEqual(old,before);
  assert.equal(migrateVisualConfig({style:'Realistic'}).renderingStyle,'Photorealistic');
  assert.throws(()=>settingsInput({...configDefault,generation:{seed:-1}}));
- assert.equal(effectiveGenerationQuality('Premium',c.generation),'Premium');
+ assert.equal(effectiveGenerationQuality('Premium'),'Premium');
 });
 test('compiler selects one subject, strips operational/style conflicts, retains long visual details and stays deterministic',()=>{
  const input={subject:'Mara blue shirt',fields:{Hair:'black hair',Dialogue:'Lola speaks',Clothing:'blue shirt','Required poses':'laughing, crying, lying down',Personality:'talkative',Texture:'fine handwoven fabric '.repeat(30)},pose:'eyes lift',positive:'Anime. animate at 30 fps. captions. 00:01. export video. detailed face',style:'Photorealistic',theme:'anime rural dread',negative:'blurry, blurry'};
@@ -233,4 +233,9 @@ test('complete-shot prompt puts subject and action first, retains authored visua
  assert.ok(after.positive.length<before.positive.length);
  assert.equal(after.compiler.requiredOmissions.length,0);
  t.diagnostic('Positive prompt characters: '+before.positive.length+' → '+after.positive.length+' (synthetic fixture; exact tokenizer unverified)');
+});
+
+test('an image quality saved while WanderHub still generated no longer overrides the production quality',()=>{
+ assert.equal(effectiveGenerationQuality('Premium',{quality:'Draft'}),'Premium');
+ assert.equal(effectiveGenerationQuality('Draft',{quality:'Premium'}),'Draft');
 });

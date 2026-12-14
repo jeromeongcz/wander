@@ -27,9 +27,9 @@ export function migrateVisualConfig(c:VisualConfig,approvedArtDirection?:Record<
     renderingStyle:explicit??inferred??'Illustrated',requiresStyleConfirmation,generation:{...generationDefaults,...c.generation}};
 }
 const qualityLevels=['Draft','Cinematic','Premium'];
-export function effectiveGenerationQuality(projectQuality:string,prefs:Pick<GenerationPreferences,'quality'>){
-  const quality=prefs.quality==='project'?projectQuality:prefs.quality;
-  return (qualityLevels.includes(quality)?quality:'Cinematic') as 'Draft'|'Cinematic'|'Premium';
+/** The production quality target decides. Projects may still hold an image quality saved while WanderHub generated pictures; it no longer applies. */
+export function effectiveGenerationQuality(projectQuality:string){
+  return (qualityLevels.includes(projectQuality)?projectQuality:'Cinematic') as 'Draft'|'Cinematic'|'Premium';
 }
 const banned=/\b(?:captions?|subtitles?|publishing|publish|export|fps|timestamps?|duration|animate|animation|keyframes?|narration|dialogue|soundtrack|transitions?|render video)\b/i;
 const styleWords=/\b(?:anime|photorealistic|photorealism|documentary|painterly|illustrated|illustration|stylized 3d)\b/gi;

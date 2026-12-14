@@ -137,7 +137,7 @@ export function inspectProduction(input:Inputs){
         add('Warning','scenes',tag+q.title+' · timed narration differs from the shot script.',id,q.id);
       if(dialogue.length&&q.dialogue.length&&JSON.stringify(dialogue)!==JSON.stringify(q.dialogue.map(d=>[d.speakerId,speechText(d.line)])))
         add('Warning','scenes',tag+q.title+' · timed dialogue text or speakers differ from the shot script.',id,q.id);
-      if(wantsSequences(config.details?.fields))for(const issue of sequenceReadiness(q,effectiveGenerationQuality(config.quality,{quality:config.generation?.quality??'project'}))){
+      if(wantsSequences(config.details?.fields))for(const issue of sequenceReadiness(q,effectiveGenerationQuality(config.quality))){
         const sequence=q.sequences?.find(s=>s.id===issue.sequenceId);
         const environments=issue.missingBackground?draft.environments.filter(e=>e.name===scene.environment&&e.identity?.id):[];
         const environmentId=(environments.length===1?environments[0]?.identity?.id:undefined)??'';
