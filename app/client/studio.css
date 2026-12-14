@@ -2432,3 +2432,13 @@ button .ai-spark{flex:none;margin-right:6px;vertical-align:-2px}
 .video-versions-popup .artwork-results-body{display:grid;gap:10px}
 .video-versions-popup .opening-videos{grid-template-columns:repeat(auto-fit,minmax(min(100%,230px),1fr));gap:12px}
 .video-versions-popup .opening-videos>strong,.video-versions-popup .opening-videos>p{grid-column:1/-1}
+/* Switch Video Coverage: a compact form that fits the screen; the trim fields sit side by side. */
+.video-upload-dialog .upload-dialog{gap:6px}
+.video-upload-dialog .upload-dialog label{gap:3px}
+.video-upload-dialog .upload-preview{width:100%;max-height:170px;object-fit:contain;background:#000}
+.video-upload-dialog .dialog-meta{margin:0;color:var(--muted)}
+.video-upload-dialog .dialog-error{margin:0 0 4px}
+.trim-pair{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+@media(max-width:520px){.trim-pair{grid-template-columns:minmax(0,1fr)}}
+.video-upload-dialog .upload-preview{max-height:130px}
+.video-upload-dialog .dialog-note{margin:0;color:var(--muted)}

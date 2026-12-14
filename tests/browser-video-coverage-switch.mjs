@@ -28,6 +28,8 @@ test('saved video coverage switches both ways with trim, retained original selec
  assert.equal(await dialog.getByLabel('Coverage',{exact:true}).inputValue(),'opening');
  await page.waitForFunction(()=>document.querySelector('.video-upload-dialog video')?.readyState>=1);
  assert.match(await dialog.locator('video').getAttribute('src'),new RegExp(original.id+'/file$'));
+ // The trim range follows the stored clip length, so the browser's own reading of the file cannot push it past the end.
+ assert.ok(!(typeof original.duration==='number')||Number(await dialog.getByLabel('Trim end (s)',{exact:true}).getAttribute('max'))===original.duration,'trim end is limited to the stored clip length');
  const save=dialog.getByRole('button',{name:'Approve & switch',exact:true});assert.equal(await save.isDisabled(),true,'mismatching duration cannot switch');
  await dialog.getByRole('button',{name:'Auto Fit Duration',exact:true}).click();await dialog.getByText(/Auto Fit needs .*supported speed/).waitFor();
  await dialog.getByRole('button',{name:'Trim Ending',exact:true}).click();await dialog.getByText(/Clip fits the required duration/).waitFor();
@@ -48,7 +50,7 @@ test('saved video coverage switches both ways with trim, retained original selec
  assert.equal(await dialog.getByLabel('Coverage',{exact:true}).inputValue(),'shot');
  assert.ok(await dialog.evaluate(el=>[...el.querySelectorAll('label,select,input,video')].every(child=>child.scrollWidth<=child.clientWidth+1)),'source-version controls stay within the dialog');
  await dialog.getByRole('button',{name:'Auto Fit Duration',exact:true}).click();await dialog.getByText(/Auto Fit needs .*supported speed/).waitFor();
- await dialog.getByLabel('Source version',{exact:true}).selectOption(original.id);await dialog.getByText('Source duration: 6.00 s',{exact:true}).waitFor();
+ await dialog.getByLabel('Source version',{exact:true}).selectOption(original.id);await dialog.getByText(/Source 6\.00 s/).waitFor();
  await dialog.getByText(/Clip fits the required duration/).waitFor();await save.click();await dialog.waitFor({state:'detached'});
  const whole=(await f.get(base+'/shots/'+setup.shot.id+'/source-video')).body;assert.equal(whole.active,true);assert.notEqual(whole.candidateId,original.id);assert.deepEqual((await f.get(base+'/shots/'+setup.shot.id+'/source-intervals')).body.intervals,[]);
  // Selecting a saved keyframe clip for Entire shot targets the opening frame and refreshes its card automatically.
