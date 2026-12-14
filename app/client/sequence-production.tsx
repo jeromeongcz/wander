@@ -757,7 +757,7 @@ export function SequenceProduction({project,scenes,assets,jobs,savedImagesKey,pl
     return [...list,{key:row.fingerprint,label}];
   },[]);
   const [batchUploadOpen,setBatchUploadOpen]=useState(false);
-  const shotPromptText=shotBatchPrompt(shotStates.map(({row,use})=>({opening:use===opening?.use,at:frameTime(use,row),description:row.visualContext?.state??'',framing:row.visualContext?.framing,focus:row.visualContext?.focus,subjects:(row.visualContext?.identities??[]).map(item=>item.name??'').filter(Boolean),preserve:row.visualContext?.preserve})));
+  const shotPromptText=shotBatchPrompt(shotStates.map(({row,use})=>({opening:use===opening?.use,at:frameTime(use,row),description:row.visualContext?.state??'',framing:row.visualContext?.framing,focus:row.visualContext?.focus,subjects:(row.visualContext?.identities??[]).map(item=>item.name??'').filter(Boolean),preserve:row.visualContext?.preserve})),{aspectRatio:project.format,renderingStyle:sheet?.renderingStyle});
   async function copyShotPrompt(){
     try{await navigator.clipboard.writeText(shotPromptText);setStatus(`Copied the prompt for ${shotStates.length} ${shotStates.length===1?'picture':'pictures'} in this shot.`);}
     catch{setError('The clipboard is not available here. Copy the shot prompt from another browser window.');}
