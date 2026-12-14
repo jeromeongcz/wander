@@ -2531,3 +2531,22 @@ Shot planning no longer throws away a whole AI answer for a fixable slip. A repa
 ### Switch Video Coverage: duration and compact layout
 
 Approve & switch failed silently when the browser read a clip 0.04 s longer than the server (6.04 s vs 6.00 s), so the trimmed range was rejected with a message at the bottom of the dialog. The dialog now uses the stored clip length, limits the trim to it, compares whole frames at 24 fps like the server, and shows errors at the top. The form is shorter (about 750 px at a 1000 px screen). Verified on a copy of the project with the same steps as the screenshot: coverage 201, approve 200, source-intervals 200. Existing unrelated failures on main are unchanged (six unit tests, phase 6–7, sequence and overlay suites).
+
+### Interactive sequential external image generation
+
+- **Copy Entire Shot** has two modes: Interactive Sequential (default: one image per reply, with NEXT, ACCEPT, RETRY, CORRECT:, STATUS and EXPORT) and Automatic Batch (the earlier all-at-once run). Both are built from saved shot data; no AI request.
+- Opening frame: when approved, it is attached as the master composition anchor, not requested and left out of the returned ZIP. Otherwise IMAGE 1 is requested first. The popup shows which applies.
+- The popup can ask for all pictures, only those without artwork, or a ticked selection. Image numbers do not move.
+- Filenames use the last five characters of the project ID (`b2cae-scene1-shot1-img-2.png`). Names with the earlier longer suffix still import.
+- Upload: a numbered file goes to its own frame or none (a repeated or out-of-range number must be resolved). An approved opening frame is only filled by a file that names it, and as a new candidate; the approved picture is not replaced.
+- Checked: shot unit and server tests, typecheck, build, and the popup and upload dialog on a copy of a project at four screen sizes. Not checked: the prompts in an external AI chat, and a physical phone.
+
+### Missing and standalone references in external generation
+
+- The entire-shot interactive prompt generates required references that are not approved before the opening frame and keyframes, one at a time, and packages them separately (`<project>-sceneN-shotM-references.zip`). Approved references are attached, never regenerated; unauthored ones are reported.
+- **Reference Artwork** has Copy All References Prompt, Copy Missing References Prompt, Upload References and, per reference, Copy interactive prompt. The dialog narrows by type and downloads approved references to attach.
+- Reference filenames: `<project>-ref-<type>-<name>-<last five of the reference ID>.png`. A reference's exact plain name also maps. Ambiguous, unknown and other-project files are never guessed.
+- Uploads become unapproved candidates. The shot and reference dialogs share one matcher and uploader.
+- Missing references close the Artwork & Keyframes step, so the shot prompt and shot upload are also offered in Reference Artwork. The gate itself is unchanged.
+- `external-prompt` for a reference now says whether anything was authored; restart the app for it.
+- Checked: unit and server tests, typecheck, build, and both flows on a copy of a project. Browser tests for these screens have six failures that also happen on main. Not checked: any prompt in an external AI chat, and a physical phone.

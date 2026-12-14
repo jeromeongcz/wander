@@ -91,7 +91,9 @@ function ScopedImageInspector({base,scope,assets,references,busy,onGenerate,init
   {error&&<p role="alert" className="error">{error}</p>}
  </details>;
 }
-export function ReferenceWorkspace({projectId,rows,focusIds=[],results,onChange,busy,generateBusy,reviewBusy=busy,saved,pending:queuedPictures,onWorkChange}:{saved:ReturnType<typeof useSavedReviews>;reviewBusy?:boolean;projectId:string;rows:ImageGenRequirement[];focusIds?:string[];results:{id:string;requirement_id?:string|null;meta:{seed:number;positive?:string;negative?:string;model?:string;quality?:string;width?:number;height?:number;steps?:number;cfg?:number;sampler?:string;scheduler?:string;label:string;flags:string[];alpha?:boolean;matteMethod?:string;identityRevision?:string;renderingStyle?:string;inspection?:{blocking?:string[]}}}[];onChange:()=>Promise<void>;busy:boolean;generateBusy:boolean;pending:Map<string,string>;onWorkChange?:(label:string)=>void}){
+export function ReferenceWorkspace({onInteractivePrompt,projectId,rows,focusIds=[],results,onChange,busy,generateBusy,reviewBusy=busy,saved,pending:queuedPictures,onWorkChange}:{
+ /** Opens the chat-generation prompt for one reference. */
+ onInteractivePrompt?:(id:string)=>void;saved:ReturnType<typeof useSavedReviews>;reviewBusy?:boolean;projectId:string;rows:ImageGenRequirement[];focusIds?:string[];results:{id:string;requirement_id?:string|null;meta:{seed:number;positive?:string;negative?:string;model?:string;quality?:string;width?:number;height?:number;steps?:number;cfg?:number;sampler?:string;scheduler?:string;label:string;flags:string[];alpha?:boolean;matteMethod?:string;identityRevision?:string;renderingStyle?:string;inspection?:{blocking?:string[]}}}[];onChange:()=>Promise<void>;busy:boolean;generateBusy:boolean;pending:Map<string,string>;onWorkChange?:(label:string)=>void}){
  const [work,setWork]=useState(''),[error,setError]=useState(''),[note,setNote]=useState('');
  const barLabel=/^(Approving|Restoring approved)/.test(work)?work:'';
  useEffect(()=>{onWorkChange?.(barLabel);},[barLabel,onWorkChange]);
@@ -170,6 +172,7 @@ export function ReferenceWorkspace({projectId,rows,focusIds=[],results,onChange,
           upload={(file,onProgress,onXhr)=>uploadReference(r.id,file,onProgress,onXhr)}
           close={async uploaded=>{setUploadFor(null);if(uploaded){await onChange();setNote(r.name+': uploaded as a candidate. Review it, then approve the version you want to use.');}}}/>}
         <button type="button" disabled={busy||!!work} onClick={()=>setPromptWorkspace(r)}>Copy Prompt</button>
+        {onInteractivePrompt&&<button type="button" disabled={busy||!!work} title="A prompt for generating this one reference step by step in an AI chat" onClick={()=>onInteractivePrompt(r.id)}>Copy interactive prompt</button>}
       </div>}
       {ready&&!owner&&r.kind==='character'&&!r.face_of&&!rows.some(x=>x.face_of===r.id)&&<button type="button" disabled={busy||!!work} title="Used for close-up and portrait pictures. It is generated from this approved reference and approved separately." onClick={()=>void act('Adding face reference','/asset-list/'+r.id+'/face',{})}>Add face reference</button>}
       <button type="button" aria-haspopup="dialog" onClick={()=>setPopup({id:r.id,kind:'versions'})}>Version history{r.versions?.length?` (${r.versions.length})`:''}</button>

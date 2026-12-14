@@ -1,6 +1,7 @@
 import {VideoThumbnail,videoCoverageLabel} from './video-preview.tsx';
 import {StyleLine} from './style-line.tsx';
 import {ShotSimilarity,type ShotPreviewState} from './shot-preview.tsx';
+import {shotImageBlock} from '../shared/shot-batch-prompt.ts';
 import {cueEnvelopeGain,type CueFade} from '../shared/cue-envelope.ts';
 import {MotionTimeline,CueMixEditor,CameraControls} from './production-timelines.tsx';
 import {SequenceComposition} from './sequence-composition.tsx';
@@ -9,10 +10,8 @@ import {SceneNavigator} from './scene-navigator.tsx';
 import {RecordedGeneration} from './visual-review.tsx';
 import {Popup} from './popup.tsx';
 import {BatchImageUploadDialog} from './batch-image-upload.tsx';
-import {shotBatchPrompt,shotImageBlock} from '../shared/shot-batch-prompt.ts';
 import {ShotPromptDialog} from './shot-prompt-dialog.tsx';
-import {projectSuffix,shotFileStem} from '../shared/shot-file-names.ts';
-import {openingReference,shotReferences} from '../shared/shot-references.ts';
+import {openingReference,shotReferences,unlistedCast} from '../shared/shot-references.ts';
 import {visualReviewCriteria} from '../shared/visual-review.ts';
 import {LookReview} from './visual-review.tsx';
 import type {VisualReview,VisualReviewChoice} from '../shared/visual-review.ts';
@@ -21,6 +20,7 @@ import {pictureSource,shotSource} from '../shared/media-source.ts';
 import {ImageUploadDialog,VideoUploadDialog} from './upload-dialogs.tsx';
 import type {ArtworkLifecycle} from '../shared/artwork-lifecycle.ts';
 import {ImagePromptInspector,ReferenceWorkspace} from './imagegen-inspector.tsx';
+import {missingApproval,ownReferences,referenceTargets,ReferencePromptDialog,type ReferencePromptScope} from './reference-prompt-dialog.tsx';
 import {ArtworkReview,AiAssessment,useSavedReviews} from './artwork-review.tsx';
 import {ReferenceInspectDialog} from './reference-inspect.tsx';
 import {TextOverlayDialog} from './text-overlay.tsx';
@@ -37,7 +37,7 @@ import {ChevronDown,CircleCheck,CircleAlert,Clapperboard,Film,Image as ImageIcon
 import {useEffect,useMemo,useRef,useState} from 'react';
 import type {ReactNode} from 'react';
 import {SceneLibrary} from './scene-library.tsx';
-import {request,uploadSound,uploadSequenceFrame,uploadOpeningImage,openingPrompt,videoPrompt,uploadFrameVideo,frameVideos,approveOpeningVideo,shotSourceVideo,useShotSourceVideo,stopShotSourceVideo,shotIntervals,useShotInterval,removeShotInterval,shotContinuity,timedCopy,changeVideoCoverage,replaceVideoCoverage,pictureReferences,type ShotInterval,type ContinuityNotes} from './api.ts';
+import {request,uploadSound,uploadSequenceFrame,uploadOpeningImage,uploadReference,openingPrompt,videoPrompt,uploadFrameVideo,frameVideos,approveOpeningVideo,shotSourceVideo,useShotSourceVideo,stopShotSourceVideo,shotIntervals,useShotInterval,removeShotInterval,shotContinuity,timedCopy,changeVideoCoverage,replaceVideoCoverage,pictureReferences,type ShotInterval,type ContinuityNotes} from './api.ts';
 import type {OpeningVideo} from './api.ts';
 import {shotSourceAt} from '../shared/shot-source.ts';
 import {sourceAt} from '../shared/source-timeline.ts';
@@ -696,6 +696,12 @@ export function SequenceProduction({project,scenes,assets,jobs,savedImagesKey,pl
   },[sheet,scene,shot,planning]);
   const stateSeconds=(use:Use,row:Frame,align=true)=>{const s=sequenceById.get(use.sequenceId);const count=row.visualContext?.stateCount;const at=s&&count?keyframeSeconds(s,count,use.frame,fps,align):null;return at==null?null:+at.toFixed(2);};
   const selectedShot=isSceneAssets&&view==='Visuals'&&shot&&!sequence&&scopedShots[0]?.sequences.some(seq=>seq.fullFrame)?scopedShots[0]:undefined;
+  // Missing references close the artwork step, so Reference Artwork offers the shot's prompt and upload for a chosen shot.
+  const [externalShot,setExternalShot]=useState(''),[externalPick,setExternalPick]=useState('');
+  const [referencePrompt,setReferencePrompt]=useState<ReferencePromptScope|null>(null),[referenceUploadOpen,setReferenceUploadOpen]=useState(false);
+  const referenceRows=ownReferences(sheet?.references??[]);
+  const externalShots=(sheet?.shots??[]).filter(q=>(!scene||scene==='auto'||q.sceneId===scene)&&q.sequences.some(seq=>seq.fullFrame));
+  const workShot=selectedShot??externalShots.find(q=>q.id===externalShot);
   const sequenceOrder=(use:Use)=>scopedShots.findIndex(q=>q.id===use.shotId);
   const frameTime=(use:Use,row:Frame)=>stateSeconds(use,row,false)??sequenceById.get(use.sequenceId)?.start??0;
   const [videoPreviews,setVideoPreviews]=useState<Record<string,boolean>>({});
@@ -749,7 +755,7 @@ export function SequenceProduction({project,scenes,assets,jobs,savedImagesKey,pl
   }
   const compareFrames=(a:{use:Use;row:Frame},b:{use:Use;row:Frame})=>
     sequenceOrder(a.use)-sequenceOrder(b.use)||frameTime(a.use,a.row)-frameTime(b.use,b.row)||a.use.frame-b.use.frame;
-  const shotStates=selectedShot?rows.flatMap(row=>row.uses.filter(use=>use.shotId===selectedShot.id).map(use=>({row,use}))).sort(compareFrames):[];
+  const shotStates=workShot?rows.flatMap(row=>row.uses.filter(use=>use.shotId===workShot.id).map(use=>({row,use}))).sort(compareFrames):[];
   const shotCoveredStates=shotStates.filter(({row})=>row.covered).length;
   const entireShotVideo=shotStates.length>0&&shotCoveredStates===shotStates.length;
   const opening=shotStates.find(({use})=>use.frame===0&&sequenceById.get(use.sequenceId)?.fullFrame)??shotStates[0];
@@ -760,23 +766,30 @@ export function SequenceProduction({project,scenes,assets,jobs,savedImagesKey,pl
     return [...list,{key:row.fingerprint,label}];
   },[]);
   const [batchUploadOpen,setBatchUploadOpen]=useState(false);
-  const shotPromptStates=shotStates.filter(({row},index)=>shotStates.findIndex(other=>other.row.fingerprint===row.fingerprint)===index).map(({row,use})=>({opening:use===opening?.use,at:frameTime(use,row),description:row.visualContext?.state??'',framing:row.visualContext?.framing,focus:row.visualContext?.focus,subjects:(row.visualContext?.identities??[]).map(item=>item.name??'').filter(Boolean),preserve:row.visualContext?.preserve}));
+  const shotPromptRows=shotStates.filter(({row},index)=>shotStates.findIndex(other=>other.row.fingerprint===row.fingerprint)===index);
+  const shotPromptStates=shotPromptRows.map(({row,use})=>({opening:use===opening?.use,at:frameTime(use,row),description:row.visualContext?.state??'',framing:row.visualContext?.framing,focus:row.visualContext?.focus,subjects:(row.visualContext?.identities??[]).map(item=>item.name??'').filter(Boolean),preserve:row.visualContext?.preserve}));
   const [shotPromptOpen,setShotPromptOpen]=useState(false);
   const openingCurrent=openingRow&&!openingRow.referenceOutdated?openingRow.candidates.find(c=>isApprovedVersion(openingRow,c))??openingRow.candidates.find(currentCandidate):undefined;
-  const openingState=shotPromptStates.find(state=>state.opening);
+  const openingApproved=!!openingRow?.covered||!!openingRow?.lifecycle.approved&&(sheet?.openingFrameApproval?.openings?.find(item=>item.fingerprint===openingRow.fingerprint)?.approved??true);
+  // The opening frame is reused only when its picture is approved; otherwise the prompt asks for it again.
+  const openingReused=!!openingCurrent&&!!openingRow&&openingApproved&&isApprovedVersion(openingRow,openingCurrent);
   // Filenames carry the project, scene and shot, so an upload can tell which shot a picture was made for.
-  const shotFileId={suffix:projectSuffix(project.id),
-    scene:[...new Set((sheet?.shots??[]).map(item=>item.sceneId))].indexOf(selectedShot?.sceneId??'')+1,
-    shot:(sheet?.shots??[]).filter(item=>item.sceneId===selectedShot?.sceneId).findIndex(item=>item.id===selectedShot?.id)+1};
+  const openingState=shotPromptStates.find(state=>state.opening);
+  const shotFileId={projectId:project.id,
+    scene:[...new Set((sheet?.shots??[]).map(item=>item.sceneId))].indexOf(workShot?.sceneId??'')+1,
+    shot:(sheet?.shots??[]).filter(item=>item.sceneId===workShot?.sceneId).findIndex(item=>item.id===workShot?.id)+1};
   const shotReferenceList=[
-    ...(openingRow&&openingCurrent?[openingReference(openingCurrent.prepared?.asset_id??openingCurrent.id,isApprovedVersion(openingRow,openingCurrent),openingState?shotImageBlock(openingState,0).join('\n'):'')]:[]),
-    ...shotReferences(selectedShot?.cast??[],sheet?.references??[]),
+    // Shown whenever there is a picture; it is attached to the run only once approved.
+    ...(openingCurrent?[openingReference(openingCurrent.prepared?.asset_id??openingCurrent.id,openingReused,openingState?shotImageBlock(openingState,0).join('\n'):'')]:[]),
+    ...shotReferences(workShot?.cast??[],sheet?.references??[]),
   ];
-  const shotPromptText=shotBatchPrompt(shotPromptStates,{aspectRatio:project.format,renderingStyle:sheet?.renderingStyle,artisticDirection:sheet?.artisticDirection,projectName:project.title,sceneTitle:selectedShot?.sceneTitle,shotTitle:selectedShot?.title,seconds:selectedShot?.seconds,files:shotFileId,
-    references:shotReferenceList.filter(item=>item.ready).map(item=>({file:item.file,name:item.name,kind:item.kind==='background'?'environment':item.kind}))});
+  // The frames of this shot, then its references: one upload takes both ZIP files.
+  const uploadTargets=[
+    ...shotFrames.map((frame,index)=>index===0&&openingReused?{...frame,keep:true,label:'Opening Frame (approved)'}:frame),
+    ...referenceTargets((sheet?.references??[]).filter(row=>shotReferenceList.some(item=>item.id===row.id))),
+  ];
   const openingPending=openingRow&&(pendingImages.get(openingRow.fingerprint)??(openingRow.lifecycle.status==='generating'?'Generating…':undefined));
   const shotPending=shotStates.some(({row})=>isGenerating(row));
-  const openingApproved=!!openingRow?.covered||!!openingRow?.lifecycle.approved&&(sheet?.openingFrameApproval?.openings?.find(item=>item.fingerprint===openingRow.fingerprint)?.approved??true);
   const shotDecision=sheet?.approvals.shots.find(row=>row.id===selectedShot?.id);
   // The artwork workspace uses the same resolved source/timing as export without requiring a separate motion-review click.
   const playbackShotId=selectedShot?.id,playbackFingerprint=shotDecision?.fingerprint;
@@ -1297,7 +1310,7 @@ export function SequenceProduction({project,scenes,assets,jobs,savedImagesKey,pl
               <p id="sequence-generation-help">{shotAction.help}</p>
               <button type="button" className="primary" aria-describedby="sequence-generation-help" disabled={shotAction.disabled} onClick={shotAction.run}>{shotAction.label}</button>
               <button type="button" id="shot-upload-images" disabled={busy||!shotFrames.length} onClick={()=>setBatchUploadOpen(true)}>Upload Images to This Shot</button>
-              <button type="button" id="shot-copy-prompt" disabled={!shotPromptText} onClick={()=>setShotPromptOpen(true)}>Copy entire shot prompt</button>
+              <button type="button" id="shot-copy-prompt" disabled={!shotPromptStates.length} onClick={()=>setShotPromptOpen(true)}>Copy entire shot prompt</button>
               {!entireShotVideo&&<div className="shot-secondary-actions">
                 {([
                   {kind:'missing',id:'shot-generate-missing',label:`Generate Missing Keyframes (${eligibleMissing.length})`,targets:eligibleMissing,run:()=>generateShotArtwork('missing',eligibleMissing)},
@@ -1310,11 +1323,6 @@ export function SequenceProduction({project,scenes,assets,jobs,savedImagesKey,pl
                 })}
               </div>}
             </div>
-            {batchUploadOpen&&<BatchImageUploadDialog shot={shotFileId} frames={shotFrames} upload={(key,file)=>uploadOpeningImage(project.id,key,file,()=>{},()=>{})} close={async uploaded=>{setBatchUploadOpen(false);if(uploaded>0){await reload();refresh();setStatus(`${uploaded} ${uploaded===1?'image':'images'} saved as candidates. Prepare and approve them before use.`);}}}/>}
-            {shotPromptOpen&&selectedShot&&<ShotPromptDialog title={selectedShot.title} seconds={selectedShot.seconds} aspectRatio={project.format} style={sheet?.renderingStyle??'Not set'} prompt={shotPromptText}
-              requests={shotPromptStates.map((state,index)=>({title:state.opening?'Opening Frame':`Keyframe ${index}`,time:`${state.at.toFixed(2)}s`,lines:shotImageBlock(state,index,`${shotFileStem(shotFileId)}-img-${index+1}.png`).slice(1)}))}
-              references={shotReferenceList}
-              close={()=>setShotPromptOpen(false)}/>}
           <section className="shot-motion-review" aria-label="Motion review">
               <h4>Motion Review</h4>
               {!!selectedShot.motionIntents?.length&&<div className="shot-movement-card">{selectedShot.motionIntents.map(intent=><p key={intent.id}><strong>{intent.start}–{intent.end}s</strong> · {intent.visible}</p>)}</div>}
@@ -1507,6 +1515,17 @@ export function SequenceProduction({project,scenes,assets,jobs,savedImagesKey,pl
           </details>
         </>}
         {tab==='References'&&<>
+          {!reviewOnly&&externalShots.length>0&&<div className="shot-external-row">
+            <label>Generate a shot externally<select value={externalShots.some(q=>q.id===externalPick)?externalPick:externalShots[0]!.id} onChange={event=>setExternalPick(event.target.value)}>
+              {externalShots.map(q=><option key={q.id} value={q.id}>{q.sceneTitle} · {q.title}</option>)}</select></label>
+            {([['ref-copy-prompt','Copy entire shot prompt',setShotPromptOpen],['ref-upload-images','Upload Images to This Shot',setBatchUploadOpen]] as const).map(([id,label,open])=>
+              <button type="button" key={id} id={id} disabled={busy} onClick={()=>{setExternalShot(externalShots.find(q=>q.id===externalPick)?.id??externalShots[0]!.id);open(true);}}>{label}</button>)}
+          </div>}
+          {!reviewOnly&&referenceRows.length>0&&<div className="reference-external-row" role="group" aria-label="External reference generation">
+            <button type="button" id="ref-copy-all" onClick={()=>setReferencePrompt({mode:'all',group:'all'})}>Copy All References Prompt</button>
+            <button type="button" id="ref-copy-missing" disabled={!referenceRows.some(missingApproval)} onClick={()=>setReferencePrompt({mode:'missing',group:'all'})}>Copy Missing References Prompt ({referenceRows.filter(missingApproval).length})</button>
+            <button type="button" id="ref-upload-all" disabled={busy} onClick={()=>setReferenceUploadOpen(true)}>Upload References</button>
+          </div>}
           <div className="reference-workflow-banner">
             <div><strong>{showAllReferences||!scene?'Project reference artwork':(planning?.scenes.find(s=>s.id===scene)?.title??scopedShots[0]?.sceneTitle??'Selected scene')+' · Reference artwork'}</strong>
               <p>{displayRefNeeds.length?'Create or choose the required references below, then approve them. This won’t start artwork generation.':'Review reference artwork, then open Artwork & Keyframes when you are ready.'}</p></div>
@@ -1516,7 +1535,7 @@ export function SequenceProduction({project,scenes,assets,jobs,savedImagesKey,pl
             <ArtworkReview projectId={project.id} scene="" jobs={jobs} busy={reviewBusy} generateBusy={queueBusy} pending={pendingImages} version={sheet} only="references" toolbarOnly labels={false}
               batchLines={()=>[]} onBatchRedo={()=>{}} frameInspector={()=>null}/>
           </div>
-          <ReferenceWorkspace projectId={project.id} rows={galleryReferences} focusIds={referenceFocus} results={sheet.referenceCandidates} busy={busy} generateBusy={queueBusy} reviewBusy={reviewBusy} saved={savedReviews} pending={pendingImages} onWorkChange={onWorkChange?setReferenceAction:undefined} onChange={async()=>{setStatus('');await reload();refresh();}}/>
+          <ReferenceWorkspace onInteractivePrompt={id=>setReferencePrompt({mode:'all',group:'all',id})} projectId={project.id} rows={galleryReferences} focusIds={referenceFocus} results={sheet.referenceCandidates} busy={busy} generateBusy={queueBusy} reviewBusy={reviewBusy} saved={savedReviews} pending={pendingImages} onWorkChange={onWorkChange?setReferenceAction:undefined} onChange={async()=>{setStatus('');await reload();refresh();}}/>
         </>}
         {tab!=='References'&&rows.some(a=>frameModels[a.fingerprint])&&<p className="seq-own">{rows.filter(a=>frameModels[a.fingerprint]).length} frame(s) in this selection have their own model.
           <button type="button" disabled={busy} onClick={()=>setFrameModels(old=>Object.fromEntries(Object.entries(old).filter(([key])=>!rows.some(a=>a.fingerprint===key))) as typeof old)}>Reset frame model choices</button></p>}
@@ -1753,6 +1772,13 @@ export function SequenceProduction({project,scenes,assets,jobs,savedImagesKey,pl
     {!sheet&&error&&<div className="form"><p role="alert" className="error">{error}</p><button type="button" disabled={!!work||!online} onClick={async()=>{setWork('Refreshing production plan');try{await reload();setError('');}catch(e){setError((e as Error).message);}finally{setWork('');}}}>Reload production plan</button>{work&&<Progress label={work}/>}</div>}
     {!reviewOnly&&sheet&&<nav className="v2-stage-footer" aria-label="Production workspace navigation"><button type="button" disabled={!!work||activeStep<=0} onClick={()=>openStep(workspaceSteps[activeStep-1]!.id)}>Previous workspace</button><span className="muted">{activeStep+1} of {workspaceSteps.length} · {workspaceSteps[activeStep]?.label}</span><button type="button" disabled={!!work||referenceGate||activeStep>=workspaceSteps.length-1} onClick={()=>openStep(workspaceSteps[activeStep+1]!.id)}>Next workspace</button></nav>}
     {frameUploadDialog()}
+    {referencePrompt&&<ReferencePromptDialog project={project} rows={sheet?.references??[]} renderingStyle={sheet?.renderingStyle} artisticDirection={sheet?.artisticDirection} scope={referencePrompt} close={()=>setReferencePrompt(null)}/>}
+    {referenceUploadOpen&&<BatchImageUploadDialog frames={referenceTargets(sheet?.references??[])} projectId={project.id} upload={(key,file)=>uploadReference(key.slice(4),file,()=>{})} close={async uploaded=>{setReferenceUploadOpen(false);if(uploaded>0){await reload();refresh();setStatus(`${uploaded} ${uploaded===1?'reference':'references'} saved as candidates. Review and approve each one before use.`);}}}/>}
+    {batchUploadOpen&&workShot&&<BatchImageUploadDialog shot={shotFileId} frames={uploadTargets} upload={(key,file)=>key.startsWith('ref:')?uploadReference(key.slice(4),file,()=>{}):uploadOpeningImage(project.id,key,file,()=>{},()=>{})} close={async uploaded=>{setBatchUploadOpen(false);setExternalShot('');if(uploaded>0){await reload();refresh();setStatus(`${uploaded} ${uploaded===1?'image':'images'} saved as candidates. Prepare and approve them before use.`);}}}/>}
+    {shotPromptOpen&&workShot&&<ShotPromptDialog title={workShot.title} seconds={workShot.seconds} aspectRatio={project.format} style={sheet?.renderingStyle??'Not set'} states={shotPromptStates}
+      options={{aspectRatio:project.format,renderingStyle:sheet?.renderingStyle,artisticDirection:sheet?.artisticDirection,projectName:project.title,sceneTitle:workShot.sceneTitle,shotTitle:workShot.title,seconds:workShot.seconds,files:shotFileId}}
+      missing={shotPromptRows.flatMap(({row},index)=>row.covered||row.lifecycle.hasArtwork?[]:[index])} openingApproved={openingReused} references={shotReferenceList} unlisted={unlistedCast(workShot.cast??[],sheet?.references??[])}
+      close={()=>{setShotPromptOpen(false);setExternalShot('');}}/>}
     {lookReview&&<Popup title="Review look" onClose={()=>setLookReview(null)} className="big-image"><LookReview busy={busy} required={lookReview.required} initial={lookReview.initial} onClose={()=>setLookReview(null)}
       onSave={(checks,notes)=>{const pick=lookReview;setLookReview(null);void act('Saving look review','/visual-review',{fingerprint:pick.fingerprint,candidateId:pick.candidateId,basis:pick.basis,checks,notes,confirm:true});}}
       onUseSuggestions={text=>{const pick=lookReview;setLookReview(null);setKeyframePicker({shotId:pick.shotId,targets:[pick.fingerprint],suggestions:[],custom:text});}}/></Popup>}
