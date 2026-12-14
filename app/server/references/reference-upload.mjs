@@ -6,8 +6,8 @@ import {join} from 'node:path';
 import {probe} from '../export/native.mjs';
 import {sniffMedia,summarizeProbe} from '../media-candidates.mjs';
 import {mediaProblem} from '../../shared/media-validation.ts';
-import {inspectArtwork} from './inspection.mjs';
-import {ImageGenError} from './comfyui.mjs';
+import {inspectArtwork} from '../images/inspection.mjs';
+import {ImageGenError} from './error.mjs';
 
 // Phase 2: an externally made reference image enters the existing reference workflow. It becomes an image
 // candidate of the asset (imagegen_results with requirement_id), so the same review, approval, history,

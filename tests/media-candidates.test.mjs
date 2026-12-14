@@ -5,7 +5,7 @@ import {access,mkdir,mkdtemp,readdir,readFile,rm,writeFile} from 'node:fs/promis
 import {tmpdir} from 'node:os';
 import {join} from 'node:path';
 import {Readable} from 'node:stream';
-import {app} from './helpers/imagegen-fixtures.mjs';
+import {app} from './helpers/app-fixtures.mjs';
 import {createStore} from '../app/server/store.mjs';
 import {createMediaCandidates,MediaCandidateError,sniffMedia,summarizeProbe} from '../app/server/media-candidates.mjs';
 import {mediaProblem,mediaWarnings,parseMediaTarget,parseRate} from '../app/shared/media-validation.ts';

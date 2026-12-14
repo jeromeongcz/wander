@@ -9,7 +9,7 @@ import { join } from 'node:path';
 import { start } from '../app/server/index.mjs';
 import { createStore } from '../app/server/store.mjs';
 import { createHeavyLock } from '../app/server/heavy-lock.mjs';
-import { validatePng, ImageError } from '../app/server/imagegen/png.mjs';
+import { validatePng, ImageError } from '../app/server/images/png.mjs';
 import { buildWorkflow, buildPrompts, dimensions, models, validateWorkflow } from '../app/server/imagegen/workflow.mjs';
 import { loopbackUrl } from '../app/server/imagegen/comfyui.mjs';
 

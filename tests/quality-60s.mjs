@@ -7,7 +7,7 @@ import {dirname,join} from 'node:path';
 import {fileURLToPath} from 'node:url';
 import test from 'node:test';
 import {DatabaseSync} from 'node:sqlite';
-import {app,until,job} from './helpers/imagegen-fixtures.mjs';
+import {app,until,job} from './helpers/app-fixtures.mjs';
 import {forestPlan} from '../benchmarks/sequence-v3/plan.mjs';
 import {configDefault} from '../app/server/creative/schema.mjs';
 import {encodePng} from '../app/server/imagegen/matte.mjs';

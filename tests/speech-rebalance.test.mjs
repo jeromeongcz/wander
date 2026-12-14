@@ -1,7 +1,7 @@
 // Rebalancing scene lengths for speech: deterministic, total length kept, wording never changed.
 import assert from 'node:assert/strict';
 import {test} from 'node:test';
-import {app} from './helpers/imagegen-fixtures.mjs';
+import {app} from './helpers/app-fixtures.mjs';
 import {seedDraft} from './helpers/speech-seed.mjs';
 import {configDefault} from '../app/server/creative/schema.mjs';
 import {planTransfers,splitSeconds,retimeShot} from '../app/server/creative/speech-rebalance.mjs';

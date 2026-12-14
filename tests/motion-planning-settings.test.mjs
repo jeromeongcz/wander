@@ -5,7 +5,7 @@ import {settingsInput,configDefault,buildPrompt} from '../app/server/creative/sc
 import {compileNarrative,approveNarrative,compileScene,scriptFingerprint,sceneBasis,stagedStatus,scenePlanningPrompt,narrativePrompt} from '../app/server/creative/staged.mjs';
 import {targetedRefinement} from '../app/server/creative/production.mjs';
 import {scopedRepair} from '../app/server/creative/scoped-repair.mjs';
-import {app,until,job} from './helpers/imagegen-fixtures.mjs';
+import {app,until,job} from './helpers/app-fixtures.mjs';
 
 const project={title:'Office',kind:'Original short story',format:'16:9',premise:'A worker walks to the elevator'};
 const config={...configDefault,duration:6,sceneCount:1,renderingStyle:'Illustrated',details:{research:'disabled',fields:{'Production plan format':'Sequences','Motion complexity':'Keep the old text verbatim','Asset generation budget':'12'}}};

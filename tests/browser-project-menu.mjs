@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import {chromium} from 'playwright-core';
-import {app,until} from './helpers/imagegen-fixtures.mjs';
+import {app,until} from './helpers/app-fixtures.mjs';
 
 test('a project is renamed and deleted from its card menu',async t=>{
   const f=await app(t);

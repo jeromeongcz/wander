@@ -14,7 +14,7 @@ import {changedShare} from '../app/shared/motion-visibility.ts';
 import {selectShotReference} from '../app/shared/image-generation-v2.ts';
 import {visualReviewCriteria} from '../app/shared/visual-review.ts';
 import {dimensions,buildWorkflow} from '../app/server/imagegen/workflow.mjs';
-import {inspectArtwork} from '../app/server/imagegen/inspection.mjs';
+import {inspectArtwork} from '../app/server/images/inspection.mjs';
 import {encodePng} from '../app/server/imagegen/matte.mjs';
 
 // Which identity conditions a tie is decided by random library ids today, so it is not part of the stored baseline.

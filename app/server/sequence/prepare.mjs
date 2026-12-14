@@ -1,5 +1,5 @@
-import {decodePng} from '../imagegen/matte.mjs';
-import {validatePng,ImageError} from '../imagegen/png.mjs';
+import {decodePng} from '../images/codec.mjs';
+import {validatePng,ImageError} from '../images/png.mjs';
 
 /** Compute a normalized alpha crop without replacing original RGB pixels or anti-aliased edges. */
 export function describeFrame(bytes,alpha){

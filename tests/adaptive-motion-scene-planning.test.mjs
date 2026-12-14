@@ -6,7 +6,7 @@ import {motionPlanningDefaults} from '../app/shared/motion-planning.ts';
 import {shotMotionPlanning,motionSceneGuidance} from '../app/shared/motion-scene-planning.ts';
 import {planAssets} from '../app/server/sequence/assets.mjs';
 import {validatePlan} from '../app/server/creative/schema.mjs';
-import {app,until,job} from './helpers/imagegen-fixtures.mjs';
+import {app,until,job} from './helpers/app-fixtures.mjs';
 
 import {p,config,raw,fixture,response,compile} from './fixtures/adaptive-motion-scene.mjs';
 

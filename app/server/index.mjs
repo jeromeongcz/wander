@@ -1,5 +1,5 @@
 import {loadLocalEnvironment,readPort,readRemoteAccess,requestAccess} from './remote-access.mjs';
-import {validatePng} from './imagegen/png.mjs';
+import {validatePng} from './images/png.mjs';
 import {hasTransparency} from './sequence/prepare.mjs';
 import {parseTextLayer} from '../shared/text-layer.ts';
 import {createSequenceProduction} from './sequence/production.mjs';
@@ -27,8 +27,8 @@ import { createHeavyLock } from './heavy-lock.mjs';
 import { createMusic, MusicError } from './music.mjs';
 import { createMediaCandidates, MediaCandidateError } from './media-candidates.mjs';
 import { createImageGen } from './imagegen/engine.mjs';
-import { createRequirements } from './imagegen/requirements.mjs';
-import { createReferenceUpload } from './imagegen/reference-upload.mjs';
+import { createRequirements } from './references/requirements.mjs';
+import { createReferenceUpload } from './references/reference-upload.mjs';
 import { createProviders } from './creative/providers.mjs';
 import { createArtworkReview } from './creative/artwork-review.mjs';
 import { formats, kinds } from '../shared/model.ts';

@@ -1,7 +1,7 @@
 import {nativePromptMaxCharacters} from '../../shared/native-prompt-limits.ts';
 import { createHash, randomUUID } from 'node:crypto';
-import { ImageGenError } from './comfyui.mjs';
-import { modelIds } from './workflow.mjs';
+import { ImageGenError } from './error.mjs';
+import { modelIds } from '../imagegen/workflow.mjs';
 import { migrateVisualConfig, renderingStyles } from '../../shared/image-generation-v2.ts';
 import { styleMatch } from '../../shared/style-compatibility.ts';
 import { externalAppearanceStateOptions } from '../../shared/external-prompts/appearance.ts';

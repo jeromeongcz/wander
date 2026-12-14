@@ -16,12 +16,12 @@ import {renderingStyleRegistryVersion,renderingStyleByName} from '../../shared/r
 import {referencePromptPlan} from '../../shared/reference-prompt.ts';
 import {wantsFace,compileImagePrompt,migrateVisualConfig,generationPreset,stableSeed,chooseGenerationMethod,chooseFullFrameMethod,selectShotReference,shotReferenceConditioning,renderingStyles} from '../../shared/image-generation-v2.ts';
 import {routeCheckpoint} from './registry.mjs';
-import {inspectArtwork} from './inspection.mjs';
+import {inspectArtwork} from '../images/inspection.mjs';
 import { createHash, randomInt, randomUUID } from 'node:crypto';
 import { open, rename, rm, statfs } from 'node:fs/promises';
 import { join } from 'node:path';
 import { createComfyClient, ImageGenError, loopbackUrl } from './comfyui.mjs';
-import { validatePng, ImageError } from './png.mjs';
+import { validatePng, ImageError } from '../images/png.mjs';
 import { removeBackground as matte } from './matte.mjs';
 import {macSubjectMask} from './subject-mask.mjs';
 import {eraseCutout} from './erase-mask.mjs';
@@ -30,6 +30,10 @@ import { setupFor } from './setup.mjs';
 import { createInstaller } from './installer.mjs';
 import { readFile } from 'node:fs/promises';
 import { buildWorkflow, dimensions, modelIds, models, samplers, schedulers } from './workflow.mjs';
+import {createResults} from '../references/results.mjs';
+import {createReferenceResolver} from '../references/resolve.mjs';
+import {createExternalReferencePrompt} from '../references/external-prompt.mjs';
+import {createRevision} from '../sequence/revision.mjs';
 
 const kinds=['background','character','object'];
 const qualities=['draft','standard','high'];
@@ -100,6 +104,10 @@ export function createImageGen({store,media,publish,lock,requirements=null,expor
     try{const s=JSON.parse(stored.data);return {...base,...s,explicitRoleDefaults:s.explicitRoleDefaults??Object.keys(base.roleDefaults).filter(k=>s.roleDefaults?.[k]&&s.roleDefaults[k]!==base.roleDefaults[k]),roleDefaults:{...base.roleDefaults,...s.roleDefaults},models:Object.fromEntries(modelIds.map(id=>[id,{...base.models[id],...s.models?.[id]}]))};}
     catch{return base;}
   };
+  const {results,referenceResults,stateResults,use,unuse,discard,restore}=createResults({store,publish});
+  const {referenceCompatibility,resolveFrameReference,projectPolicy}=createReferenceResolver({store,requirements});
+  const externalPrompt=createExternalReferencePrompt({store,requirements,projectPolicy});
+  const {signatureOf,reviewRevision,generationRevision}=createRevision({store,settings});
   const client=(extra={})=>createComfyClient({baseUrl:settings().url,...clientOptions,...extra});
   const projectOf=sceneId=>{
     const s=get('SELECT * FROM scenes WHERE id=?',sceneId);
@@ -107,12 +115,6 @@ export function createImageGen({store,media,publish,lock,requirements=null,expor
     return {scene:s,project:get('SELECT * FROM projects WHERE id=?',s.project_id)};
   };
   const notice=(job,title,detail)=>run('INSERT INTO notices VALUES (?,?,?,?,?,0)',randomUUID(),job,title,detail,Date.now());
-  const decodeResult=r=>({...r,meta:JSON.parse(r.meta)});
-  const results=()=>all("SELECT * FROM imagegen_results WHERE state!='discarded' ORDER BY created DESC LIMIT 300").map(decodeResult);
-  // Every candidate of one project's references. The newest-300 list above is shared by all projects and would hide older ones.
-  const referenceResults=projectId=>all("SELECT * FROM imagegen_results WHERE project_id=? AND requirement_id IS NOT NULL AND state!='discarded' ORDER BY created DESC",projectId).map(decodeResult);
-  // The app state is reloaded on every change, so it omits the bulky provenance fields. Sequence details still carry them.
-  const stateResults=()=>results().map(r=>{const {dispatchedWorkflow,compiler,visualContext,referenceSelection,generationRecipe,...meta}=r.meta;return {...r,meta};});
 
   // Each candidate has its own seed. A retry changes it only after a rejected picture (see reseeds).
   const seedFor=(item,candidate,reseeds=0)=>(item.seed+candidate+reseeds*item.count)>>>0;
@@ -251,46 +253,6 @@ export function createImageGen({store,media,publish,lock,requirements=null,expor
   }
 
   const decorateRegistry=registry=>(registry??[]).map(r=>({...r,styles:r.custom?(settings().customStyles?.[r.filename]??[]):r.styles}));
-  function referenceCompatibility(projectId,id,kind,renderingStyle){
-    if(!id)return {ok:false,reason:'No approved reference'};
-    const entry=get(`SELECT a.id,a.mime,a.bytes,l.role,r.meta FROM library_entries l JOIN assets a ON a.id=l.asset_id LEFT JOIN imagegen_results r ON r.id=a.id WHERE l.id=? AND l.approved IS NOT NULL`,id);
-    const roles=kind==='character'?['Character','Reference sheet','Expression sheet','Action sheet','Other']:kind==='object'?['Object','Reference sheet','Other']:kind==='style'?null:kind==='full-frame'?['Background','Character','Object','Reference sheet','Expression sheet','Action sheet','Other']:['Background','Reference sheet','Other'];
-    if(!entry||!['image/png','image/jpeg','image/webp'].includes(entry.mime)||entry.bytes>16*1024*1024||roles&&!roles.includes(entry.role))return {ok:false,reason:'Reference is unavailable or incompatible with this asset role'};
-    if(requirements?.staleLibrary(projectId,id))return {ok:false,reason:'Reference is outdated'};
-    const meta=entry.meta?JSON.parse(entry.meta):null;
-    if(meta?.renderingStyle&&renderingStyle&&meta.renderingStyle!==renderingStyle)return {ok:false,reason:'Reference uses a different rendering style'};
-    return {ok:true,entry};
-  }
-  function resolveFrameReference(projectId,context,primaryId,visual,guided=false){
-    const prefs=visual.generation,renderingStyle=visual.renderingStyle;
-    let referenceSelection=null;
-        const candidates=context.identities.flatMap(identity=>{
-          // Close framings follow the approved face, when there is one; wider ones follow the body and clothing.
-          const face=identity.kind==='character'&&wantsFace(context)?requirements?.faceFor(projectId,identity.name):null;
-          const current=face??requirements?.referenceFor(projectId,identity.kind,identity.name);
-          const ids=[...new Set([...(identity.referenceIds??[]),...(current?.library_id?[current.library_id]:[])])];
-          const enabled=identity.kind==='character'?prefs.characterConsistency:identity.kind==='background'?prefs.environmentConsistency:true;
-          // Anonymous extras and crowds are described in the prompt but never get an individual reference.
-          const anonymous=anonymousImportance.includes(identity.importance);
-          return (ids.length?ids:[null]).map(id=>{
-            const suitability=referenceCompatibility(projectId,id,identity.kind,renderingStyle);
-            return {id:id??identity.kind+':'+identity.name,name:identity.name,kind:identity.kind,identityId:identity.id,current:!!id&&id===current?.library_id,enabled:!anonymous&&(context.primaryConditioningId?identity.id===context.primaryConditioningId:enabled&&(!guided||primaryId===identity.id)),importance:identity.importance,acting:identity.acting,
-              available:suitability.ok,unavailableReason:suitability.reason};
-          });
-        });
-        referenceSelection=selectShotReference(candidates,context.framing,context.focus);
-        referenceSelection={...referenceSelection,references:referenceSelection.references.map((r,i)=>candidates[i]?.enabled&&!candidates[i]?.available?{...r,reason:candidates[i].unavailableReason??r.reason}:r)};
-        if(guided||context.primaryConditioningId)referenceSelection={...referenceSelection,limitation:'Guided production conditions the primary visible identity. Other identities remain textual guidance.',references:referenceSelection.references.map((r,i)=>candidates[i]?.identityId!==primaryId?{...r,reason:'Not the primary conditioning identity for this state; textual guidance remains'}:r)};
-
-    return {candidates,selection:referenceSelection};
-  }
-  function projectPolicy(id){
-    const row=get('SELECT config,draft,approved FROM creative_plans WHERE project_id=?',id);
-    const config=row?JSON.parse(row.config):null;
-    const draft=row?.draft?JSON.parse(row.draft):null;
-    const visual=migrateVisualConfig(config??{},row?.approved||draft?.artDirection?.approved?draft?.artDirection?.fields:undefined);
-    return {config,visual,preset:generationPreset(config?.quality??'Draft',visual.generation)};
-  }
   const localAsset=(projectId,id,name)=>{
     const a=get('SELECT a.id,a.mime,a.bytes FROM assets a JOIN scenes s ON s.id=a.scene_id WHERE a.id=? AND s.project_id=?',id,projectId);
     if(!a||!['image/png','image/jpeg','image/webp'].includes(a.mime)||a.bytes>16*1024*1024)throw err(400,'Choose a local '+name+' image from this project (up to 16 MB).');
@@ -494,55 +456,6 @@ export function createImageGen({store,media,publish,lock,requirements=null,expor
     const built=referencePromptPlan({face:!!r.face_of,kind:r.kind,name:subject.name,description:r.description,fields,style:visual.renderingStyle,theme:visual.visualTheme,prompt:r.prompt,negative:r.negative,appearanceState},{model,profile:copyProfile});
     warnings.push(...(built.compiler.checkpointWarnings??[]),...(built.compiler.validationFindings??[]).map(f=>f.message+' '+f.action));
     return {positive:built.positive,negative:built.negative,appearanceStates:appearanceStates.map(({sequenceId,stateId,state,appearance,clothing})=>({sequenceId,stateId,state,appearance,clothing})),compiler:{...built.compiler,identity:{description:r.description??'',appearance:fields},omitted:built.omitted,visibleText:built.visibleText,appearanceWarnings:warnings}};
-  }
-  /** The text to copy into an outside image generator for one reference. Deterministic: no AI request, no ComfyUI, no word budget. */
-  function externalPrompt(id,sequenceId=null,stateId=null,generatorProfile='universal'){
-    if(!isExternalProfileForMedia(generatorProfile,'image'))throw err(400,'Choose an image prompt profile.');
-    const r=requirements.one(id);
-    const project=get('SELECT id,format FROM projects WHERE id=?',r.project_id);
-    if(!project)throw err(404,'Project not found.');
-    const plan=get('SELECT * FROM creative_plans WHERE project_id=?',r.project_id);
-    const draft=plan?.draft?JSON.parse(plan.draft):null;
-    const visual=projectPolicy(project.id).visual;
-    const entries=r.kind==='character'?draft?.characters:r.kind==='background'?draft?.environments:draft?.props;
-    const subject=r.face_of?requirements.one(r.face_of):r;
-    const profile=entries?.find(x=>x.name.toLowerCase()===subject.name.toLowerCase());
-    const identityId=(profile?.identity??profile)?.id;
-    const identity=(profile?.identity??profile)??{};
-    const identityFields=identity.fields??{};
-    const appearanceStates=externalAppearanceStateOptions(draft,identityId,identityFields,r.description??'');
-    let appearanceState;
-    if(sequenceId||stateId){
-      if(typeof sequenceId!=='string'||typeof stateId!=='string')throw err(400,'Choose both an existing sequence and visual-state occurrence.');
-      appearanceState=selectExternalAppearanceState(appearanceStates,sequenceId,stateId);
-      if(!appearanceState)throw err(409,'That approved shot has no appearance override for this reference identity. Choose an available state or copy without a state selection.');
-    }
-    const built=compileExternalReferenceImage({
-      assetType:r.face_of?'face-reference':r.kind==='character'?'character-reference':r.kind==='background'?'environment-reference':'object-reference',
-      name:subject.name,description:r.description??'',fields:identityFields,renderingStyle:visual.renderingStyle,
-      approvedStyleDirection:visual.visualTheme??'',aspectRatio:project.format,promptOverride:r.prompt??null,negativeOverride:r.negative??null,appearanceState,
-    });
-    built.warnings.push(...validateExternalPrompt({assetType:built.assetType,positive:built.positive,negative:built.negative}));
-    const formatted=profileExternalPrompt(built,generatorProfile);
-    const chosenVersion=r.versions?.find(version=>version.asset_id===r.chosen_asset_id&&version.library_id===r.library_id);
-    const chosenMime=r.chosen_asset_id?get('SELECT mime FROM assets WHERE id=?',r.chosen_asset_id)?.mime:null;
-    const extension=chosenMime==='image/jpeg'?'jpg':chosenMime==='image/webp'?'webp':'png';
-    const attachments=r.chosen_asset_id&&r.library_id&&r.referenceStatus==='approved'&&!r.referenceStale&&['image/png','image/jpeg','image/webp'].includes(chosenMime)?[{
-      entryId:r.library_id,assetId:r.chosen_asset_id,versionId:String(chosenVersion?.version??'current'),
-      filename:`${subject.name.replace(/[^a-z0-9_-]+/gi,'-').replace(/^-|-$/g,'')||'approved-reference'}.${extension}`,
-      label:`Approved reference · ${subject.name}`,subject:subject.name,role:'approved identity reference',approvalStatus:'approved',
-      purpose:'Attach separately to preserve approved identity. Use this image for identity continuity, not as a composition or pose instruction.',
-      title:`Approved reference for ${subject.name}`,available:true,
-    }]:[];
-    return {id:r.id,name:r.name,kind:r.kind,profile:'external',positive:formatted.positive,negative:formatted.negative,
-      prompt:formatted.prompt,negativeInstructions:formatted.negativeInstructions,assetType:formatted.assetType,generatorProfile:formatted.generatorProfile,
-      aspectRatio:formatted.aspectRatio,warnings:formatted.warnings,manualOverride:formatted.manualOverride,attachments,compilerVersion:built.compilerVersion,
-      provenance:formatted.manualOverride?'Saved manual prompt override':'Deterministic external prompt compiled from the current approved reference plan',
-      words:built.positive.split(/\s+/).filter(Boolean).length,omitted:[],renderingStyle:built.renderingStyle,
-      // False when the project authored nothing about this reference, so the prompt would be its name alone.
-      authored:!!(r.prompt?.trim()||r.description?.trim()||Object.values(identityFields).some(value=>String(value??'').trim())),
-      compiler:{version:built.compilerVersion,wordBudget:null,profile:'external'},appearanceStates:appearanceStates.map(({sequenceId,stateId,state,appearance,clothing})=>({sequenceId,stateId,state,
-        appearanceDetails:[appearance&&`Appearance: ${appearance}`,clothing&&`Clothing: ${clothing}`].filter(Boolean).join(' · ')}))};
   }
   function itemFor(r,{quality,count,project,s,spent}){
     const model=r.model??s.roleDefaults[r.kind];
@@ -956,17 +869,6 @@ export function createImageGen({store,media,publish,lock,requirements=null,expor
   }
 
   /** Common start for one image or a whole batch: checks ComfyUI and the models, takes the heavy-job lock, records the job and runs it. */
-  const signatureOf=projectId=>{
-    const project=get('SELECT format FROM projects WHERE id=?',projectId);
-    const plan=get('SELECT config,draft,approved FROM creative_plans WHERE project_id=?',projectId);
-    const refs=all('SELECT id,description,prompt,negative,identity_source,library_id,chosen_asset_id FROM asset_requirements WHERE project_id=? ORDER BY id',projectId);
-    const bindings=all('SELECT fingerprint,original_id,asset_id,approved FROM sequence_frames WHERE project_id=? ORDER BY fingerprint',projectId);
-    const libraries=all('SELECT id,asset_id,approved FROM library_entries ORDER BY id');
-    return createHash('sha256').update(JSON.stringify([project,plan,refs,bindings,libraries,settings()])).digest('hex');
-  };
-  // Include candidate availability in the short-lived compilation lease, without changing persisted retry signatures.
-  const reviewRevision=projectId=>get("SELECT name FROM sqlite_master WHERE type='table' AND name='sequence_visual_reviews'")?all('SELECT fingerprint,candidate_id,basis,review FROM sequence_visual_reviews WHERE project_id=? ORDER BY fingerprint,candidate_id,basis',projectId):[];
-  const generationRevision=projectId=>createHash('sha256').update(JSON.stringify([signatureOf(projectId),all('SELECT id,state,meta FROM imagegen_results WHERE project_id=? ORDER BY id',projectId),reviewRevision(projectId)])).digest('hex');
   // Unlike the compilation lease, this revision must not change merely because
   // the running job saves a new candidate. It guards the authored inputs,
   // approved dependencies and visual reviews until each new dispatch.
@@ -1409,36 +1311,6 @@ export function createImageGen({store,media,publish,lock,requirements=null,expor
     }
   }
 
-  function use(resultId){
-    const r=get("SELECT * FROM imagegen_results WHERE id=? AND state!='discarded'",resultId);
-    if(!r)throw err(404,'Generated image not found.');
-    tx(()=>{
-      const before=get('SELECT asset_id FROM scenes WHERE id=?',r.scene_id)?.asset_id??null;
-      const meta=JSON.parse(r.meta);
-      // Remember what the scene showed before, so "Stop using" can put it back.
-      if(before!==r.id)run('UPDATE imagegen_results SET meta=? WHERE id=?',JSON.stringify({...meta,previousAssetId:before}),r.id);
-      if(before&&before!==r.id)run("UPDATE imagegen_results SET state='candidate' WHERE id=? AND state='used'",before);
-      run('UPDATE scenes SET asset_id=? WHERE id=?',r.id,r.scene_id);
-      run("UPDATE imagegen_results SET state='used' WHERE id=?",r.id);
-      run('UPDATE projects SET updated=? WHERE id=?',Date.now(),r.project_id);
-    });
-    publish();return {id:r.id};
-  }
-  /** Stops using an image as the scene picture. The scene goes back to what it showed before, or to no picture. The image is kept. */
-  function unuse(resultId){
-    const r=get("SELECT * FROM imagegen_results WHERE id=? AND state='used'",resultId);
-    if(!r)throw err(404,'This image is not the scene picture.');
-    const meta=JSON.parse(r.meta);
-    tx(()=>{
-      // A picture discarded since it was replaced must not come back as the scene picture.
-      const prev=meta.previousAssetId&&get('SELECT id FROM assets WHERE id=?',meta.previousAssetId)&&!get("SELECT id FROM imagegen_results WHERE id=? AND state='discarded'",meta.previousAssetId)?meta.previousAssetId:null;
-      if(get('SELECT id FROM scenes WHERE id=? AND asset_id=?',r.scene_id,r.id))run('UPDATE scenes SET asset_id=? WHERE id=?',prev,r.scene_id);
-      if(prev)run("UPDATE imagegen_results SET state='used' WHERE id=? AND state='candidate'",prev);
-      run("UPDATE imagegen_results SET state='candidate' WHERE id=?",r.id);
-      run('UPDATE projects SET updated=? WHERE id=?',Date.now(),r.project_id);
-    });
-    publish();return {id:r.id};
-  }
   /** Save a separate candidate; never replace the source or its approved library entry. */
   async function removeBackground(resultId,{refine=false,sequenceJob,signal}={}){
     const selected=get("SELECT * FROM imagegen_results WHERE id=? AND state!='discarded'",resultId);
@@ -1528,21 +1400,6 @@ export function createImageGen({store,media,publish,lock,requirements=null,expor
       if(e instanceof ImageError)throw err(422,e.message,'matte');
       throw e;
     }finally{lock.release(owner);publish();exporter?.kick?.();}
-  }
-  function discard(resultId){
-    const r=get("SELECT * FROM imagegen_results WHERE id=? AND state!='discarded'",resultId);
-    if(!r)throw err(404,'Generated image not found.');
-    if(get('SELECT id FROM asset_requirements WHERE chosen_asset_id=?',r.id)||get('SELECT asset_id FROM sequence_frames WHERE original_id=? OR asset_id=?',r.id,r.id)||get('SELECT id FROM library_entries WHERE asset_id=? AND approved IS NOT NULL',r.id))throw err(409,'This artwork is approved or used as a reference. Keep it or explicitly approve another version first.');
-    if(get('SELECT id FROM scenes WHERE asset_id=?',r.id))throw err(409,'This image is the scene’s current picture. Use another picture first.');
-    run("UPDATE imagegen_results SET state='discarded' WHERE id=?",r.id);
-    publish();return {id:r.id};
-  }
-  /** Undo a discard: the image returns to the candidate pool. It never becomes the scene picture or an approved version by itself. */
-  function restore(resultId){
-    const r=get("SELECT * FROM imagegen_results WHERE id=? AND state='discarded'",resultId);
-    if(!r)throw err(404,'Discarded image not found.');
-    run("UPDATE imagegen_results SET state='candidate' WHERE id=?",r.id);
-    publish();return {id:r.id};
   }
   return {externalPrompt,actualComfyPrompt,jobStyles,pendingTargets,generationRevision,referenceCompatibility,resolveFrameReference,requirements,status,manageModel,deleteCheckpoint,saveSettings,settings,prompt,generate,generateSequences,inspectSequences,segmentFrame,batch,planBatch,recover,use,unuse,discard,restore,removeBackground,editCutout,results,referenceResults,stateResults,jobIds,retryJob,retryableJobs,
     cancel(id){

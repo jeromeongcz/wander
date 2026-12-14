@@ -1,5 +1,5 @@
 import {decodePng,encodePng} from './matte.mjs';
-import {ImageError,validatePng} from './png.mjs';
+import {ImageError,validatePng} from '../images/png.mjs';
 
 export function eraseCutout(buffer,strokes){
   if(!Array.isArray(strokes)||!strokes.length||strokes.length>40)throw new ImageError('Draw between 1 and 40 strokes per draft.');

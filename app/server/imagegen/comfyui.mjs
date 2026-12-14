@@ -1,10 +1,9 @@
+import { ImageGenError } from '../references/error.mjs';
 import {discoverRegistry} from './registry.mjs';
 import {poseModel} from './workflow.mjs';
 import { models } from './workflow.mjs';
 
-export class ImageGenError extends Error{
-  constructor(status,message,code='failed'){super(message);this.name='ImageGenError';this.status=status;this.code=code;}
-}
+export { ImageGenError };
 const wait=(ms,signal)=>new Promise((ok,fail)=>{
   if(signal?.aborted)return fail(signal.reason??new Error('Aborted'));
   const t=setTimeout(ok,ms);

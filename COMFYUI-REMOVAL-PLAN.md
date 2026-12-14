@@ -1,6 +1,6 @@
 # WanderHub: complete ComfyUI removal plan
 
-Status: **Phase 0 done, waiting for review. Nothing has been removed.** Written against `main` at `68ce1d5` (2026-12-14). No code was changed to write it.
+Status: **Phase 1 done, waiting for review. Code has moved; nothing has been removed.** Written against `main` at `68ce1d5` (2026-12-14). No code was changed to write it.
 
 ## 1. Goal
 
@@ -217,6 +217,14 @@ Your database migration step moves after backend removal (D4). A baseline phase 
 | `browser-speech-rebalance`, `browser-speech-timing` | 1 each | Unexpected value |
 
 These causes are not yet investigated. Fix them, or delete the ones that only test generation, before Phase 3 changes the screens.
+
+## Phase 1 results
+
+Moved to `app/server/images/` (`png`, `codec`, `dimensions`, `inspection`) and `app/server/references/` (`requirements`, `reference-upload`, `resolve`, `results`, `external-prompt`, `error`), with `sequence/revision.mjs`. `engine.mjs` now calls them. Test helpers that need no generator are in `tests/helpers/app-fixtures.mjs`.
+
+Unit tests: 1091 pass, 0 fail, 3 skipped, as before. Browser tests: the same 59 pass and 16 fail as `main`, and `browser.mjs` still times out. Frame links on a copy of a real workspace are unchanged.
+
+Left for later phases: `requirements.mjs` still reads model ids from `imagegen/workflow.mjs`, and `revision.mjs` still takes the ComfyUI settings into its hash.
 
 ## 9. Not yet verified
 

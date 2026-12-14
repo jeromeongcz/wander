@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import {chromium} from 'playwright-core';
-import {app} from './helpers/imagegen-fixtures.mjs';
+import {app} from './helpers/app-fixtures.mjs';
 import {configDefault} from '../app/server/creative/schema.mjs';
 
 const words=n=>Array.from({length:n},(_,i)=>'word'+i).join(' ');

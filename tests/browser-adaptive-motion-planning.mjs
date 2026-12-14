@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {chromium} from 'playwright-core';
-import {app} from './helpers/imagegen-fixtures.mjs';
+import {app} from './helpers/app-fixtures.mjs';
 import {p,config,fixture,compile} from './fixtures/adaptive-motion-scene.mjs';
 for(const width of [1440,390])test(`action-aware shot planning shows honest coverage and scoped artwork counts at ${width}px`,async t=>{
  const f=await app(t),limitedBudget={...config,details:{...config.details,fields:{...config.details.fields,'Asset generation budget':'1'}}},created=await f.post('/projects',{...p,config:limitedBudget}),id=created.body.id,base='/projects/'+id;

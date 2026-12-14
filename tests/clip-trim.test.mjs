@@ -5,7 +5,7 @@ import {copyFile,mkdir,mkdtemp,readFile,rm} from 'node:fs/promises';
 import {existsSync} from 'node:fs';
 import {tmpdir} from 'node:os';
 import {join} from 'node:path';
-import {app} from './helpers/imagegen-fixtures.mjs';
+import {app} from './helpers/app-fixtures.mjs';
 import {sequenceControlFixture} from './helpers/sequence-control-fixture.mjs';
 import {sourceVideoScene} from '../app/server/sequence/source-video.mjs';
 import {shotSourceAt} from '../app/shared/shot-source.ts';

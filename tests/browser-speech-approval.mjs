@@ -4,7 +4,7 @@ import test from 'node:test';
 import {join} from 'node:path';
 import {DatabaseSync} from 'node:sqlite';
 import {chromium} from 'playwright-core';
-import {app} from './helpers/imagegen-fixtures.mjs';
+import {app} from './helpers/app-fixtures.mjs';
 import {configDefault} from '../app/server/creative/schema.mjs';
 import {approveNarrative} from '../app/server/creative/staged.mjs';
 

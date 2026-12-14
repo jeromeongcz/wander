@@ -5,7 +5,7 @@ import {tmpdir} from 'node:os';
 import {join} from 'node:path';
 import {fileURLToPath} from 'node:url';
 import {decodePng,encodePng} from './matte.mjs';
-import {ImageError} from './png.mjs';
+import {ImageError} from '../images/png.mjs';
 
 const exec=promisify(execFile);
 const helper=fileURLToPath(new URL('./vision-mask.swift',import.meta.url));

@@ -2579,3 +2579,8 @@ Approve & switch failed silently when the browser read a clip 0.04 s longer than
 - Five unit tests left behind by the deliberate prompt changes of Prompt Engineering V3 were brought up to date, with the stored prompt fixtures.
 - Added `scripts/snapshot-frame-links.mjs` to compare frame and reference links before and after each phase. It works on a temporary copy.
 - AGENTS.md no longer allows new ComfyUI work. Nothing has been removed yet. See [the plan](COMFYUI-REMOVAL-PLAN.md).
+
+### ComfyUI removal, Phase 1: move the code that stays
+
+- Picture handling and references moved out of `app/server/imagegen/` into `images/` and `references/`; the revision check moved to `sequence/revision.mjs`. No behaviour change.
+- Unit tests unchanged at 1091 passing. Browser results match `main` (16 known failures). Frame links unchanged on a copy of a workspace.

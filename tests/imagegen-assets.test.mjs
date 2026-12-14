@@ -181,7 +181,7 @@ import { writeFile } from 'node:fs/promises';
 import { crc32, deflateSync } from 'node:zlib';
 import { join } from 'node:path';
 import { encodePng, decodePng, removeBackground } from '../app/server/imagegen/matte.mjs';
-import { ImageError, validatePng } from '../app/server/imagegen/png.mjs';
+import { ImageError, validatePng } from '../app/server/images/png.mjs';
 
 function subject({size=96,bg=[250,250,250],ring=false,noise=false}={}){
   const rgba=Buffer.alloc(size*size*4);

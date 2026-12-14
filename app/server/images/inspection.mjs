@@ -1,6 +1,6 @@
 import {createHash} from 'node:crypto';
 import {validatePng} from './png.mjs';
-import {decodePng} from './matte.mjs';
+import {decodePng} from './codec.mjs';
 import {cellsAcross,changedShare} from '../../shared/motion-visibility.ts';
 /** Mean brightness of each area, over every pixel. Transparent pixels count as white. */
 function areas(rgba,width,height){

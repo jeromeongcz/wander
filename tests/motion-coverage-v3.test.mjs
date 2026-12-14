@@ -6,7 +6,7 @@ import {inspectProduction} from '../app/shared/creative-review.ts';
 import {compileShots} from '../app/server/sequence/assemble.mjs';
 import {planAssets} from '../app/server/sequence/assets.mjs';
 import {fixture,compile,config,p} from './fixtures/adaptive-motion-scene.mjs';
-import {app} from './helpers/imagegen-fixtures.mjs';
+import {app} from './helpers/app-fixtures.mjs';
 const setup=(expanded=false)=>{const draft=compile(fixture(),expanded),q=draft.scenes[0].production.shots[0];return {draft,q,seq:q.sequences.find(s=>s.fullFrame),intent:q.motionIntents[0]};};
 const report=q=>shotMotionPlanning(q,config).movements[0].coverage;
 const codes=r=>r.findings.map(f=>f.code);
