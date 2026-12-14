@@ -10,7 +10,8 @@ import {referenceRequestFile,referenceSetPrompt,referenceType,type ReferenceRequ
 import {projectSuffix} from '../shared/shot-file-names.ts';
 import type {ImageGenRequirement} from '../shared/model.ts';
 
-export type ReferencePromptScope={mode:'all'|'missing';group:'all'|ReferenceType;id?:string};
+/** 'counted' is exactly the references named in `ids`: what the button that opened the dialog counted. */
+export type ReferencePromptScope={mode:'all'|'missing'|'counted';group:'all'|ReferenceType;id?:string;ids?:string[]};
 type Props={project:{id:string;title:string};rows:ImageGenRequirement[];renderingStyle?:string;artisticDirection?:string;scope:ReferencePromptScope;close:()=>void};
 type Fetched={prompt:string;aspectRatio?:string;authored?:boolean;failed?:boolean};
 
@@ -29,7 +30,7 @@ export function ReferencePromptDialog({project,rows,renderingStyle,artisticDirec
   const [status,setStatus]=useState('');
   const own=ownReferences(rows);
   const single=scope.id?own.find(row=>row.id===scope.id):undefined;
-  const chosen=single?[single]:own.filter(row=>(group==='all'||referenceType(row)===group)&&(mode==='all'||missingApproval(row)));
+  const chosen=single?[single]:own.filter(row=>(group==='all'||referenceType(row)===group)&&(mode==='counted'?!!scope.ids?.includes(row.id):mode==='all'||missingApproval(row)));
   // A face is made from its character, so it comes after everything else.
   chosen.sort((a,b)=>Number(!!a.face_of)-Number(!!b.face_of));
   const ids=chosen.map(row=>row.id).join('|');
@@ -83,7 +84,7 @@ export function ReferencePromptDialog({project,rows,renderingStyle,artisticDirec
   return <Popup title={single?'Reference prompt · '+single.name:'Reference prompt'} onClose={close}>
     <div className="reference-prompt-dialog">
       {!single&&<div className="reference-prompt-scope">
-        <label>Which<select value={mode} onChange={event=>setMode(event.target.value as 'all'|'missing')}><option value="all">All references</option><option value="missing">Missing approval only</option></select></label>
+        <label>Which<select value={mode} onChange={event=>setMode(event.target.value as ReferencePromptScope['mode'])}>{scope.ids&&<option value="counted">Missing in this view only</option>}<option value="all">All references</option><option value="missing">Missing approval only</option></select></label>
         <label>Type<select value={group} onChange={event=>setGroup(event.target.value as typeof group)}>{GROUPS.map(([id,label])=><option key={id} value={id}>{label}</option>)}</select></label>
       </div>}
       {loading?<Progress label="Preparing reference prompts…"/>:<p>{requests.length} {requests.length===1?'reference':'references'} requested.{mode==='all'&&!single?' Approved pictures stay as they are; new versions upload as candidates.':''}</p>}

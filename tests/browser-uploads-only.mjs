@@ -110,3 +110,26 @@ for(const width of [1280,390]){
     assert.deepEqual(errors,[]);
   });
 }
+
+test('a keyframe can be compared with the state before it',async t=>{
+  const f=await app(t);
+  const setup=await sequenceControlFixture(f,{prepare:false,fullFrame:true,animated:true,shotLengths:[7,3],duration:10});
+  const frames=(await f.get(setup.scope)).body.assets.filter(row=>row.fullFrame&&row.uses[0]?.shotId===setup.shot.id);
+  const keyframe=frames.find(row=>row.uses[0].frame===1);
+  assert.ok(keyframe,'the shot has a second visual state');
+  for(const [n,frame] of frames.entries()){
+    const uploaded=await fetch(f.url()+'/api'+setup.scope+'/import/'+frame.fingerprint,{method:'POST',headers:{'Content-Type':'image/png','X-Wanderer':'1','X-File-Name':'state.png'},body:png(576,1024,{salt:n+1})});
+    assert.equal(uploaded.status,201,await uploaded.clone().text());
+  }
+  const browser=await chromium.launch({executablePath:process.env.WANDERER_BROWSER,args:['--no-sandbox']});
+  t.after(()=>browser.close());
+  const page=await browser.newPage({viewport:{width:1280,height:844}});
+  await page.goto(f.url()+'/#project='+setup.id);
+  await page.getByRole('button',{name:'Artwork & Keyframes'}).first().click();
+  await page.locator('#gallery-frame-'+keyframe.fingerprint).getByRole('button',{name:/^Version history/}).click();
+  const dialog=page.getByRole('dialog',{name:/version history/});
+  await dialog.getByText('Compare physical progression with preceding state').click();
+  const compare=dialog.locator('.preceding-compare');
+  await compare.getByRole('button',{name:/Preceding visual state/}).waitFor();
+  await compare.getByRole('button',{name:/Current visual state/}).waitFor();
+});

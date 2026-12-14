@@ -4,7 +4,7 @@ import {chromium} from 'playwright-core';
 import {join} from 'node:path';
 import {createStore} from '../app/server/store.mjs';
 import {resolveRenderingStyle} from '../app/shared/rendering-styles.ts';
-import {app,png,until} from './helpers/app-fixtures.mjs';
+import {app,png,until,uploadReference} from './helpers/app-fixtures.mjs';
 import {sequenceControlFixture} from './helpers/sequence-control-fixture.mjs';
 
 test('reference Copy Prompt opens the shared editable workspace',async t=>{
@@ -156,4 +156,43 @@ for(const width of [1280,390])test('the recorded evidence is readable where the 
   const fits=async dialog=>assert.ok(await dialog.evaluate(el=>el.scrollWidth<=el.clientWidth+1),'the dialog scrolls sideways');
   await fits(evidence);
   await evidence.getByRole('button',{name:'Close'}).click();
+});
+
+test('the missing-reference prompt asks for exactly the references the button counts',async t=>{
+  const f=await app(t);
+  const setup=await sequenceControlFixture(f,{prepare:false,reference:true,character:true});
+  assert.equal((await f.post('/projects/'+setup.id+'/asset-list/sync',{})).status,200);
+  const rows=(await f.get(setup.scope)).body.references.filter(row=>!row.identity_source);
+  assert.ok(rows.length>1,'the plan has more than one reference');
+  const browser=await chromium.launch({executablePath:process.env.WANDERER_BROWSER,args:['--no-sandbox']});
+  t.after(()=>browser.close());
+  const page=await browser.newPage({viewport:{width:1280,height:844}});
+  await page.goto(f.url()+'/#project='+setup.id);
+  const button=page.getByRole('button',{name:/^Copy Missing Reference Prompts \(\d+\)$/}).first();
+  const counted=Number((await button.innerText()).match(/\((\d+)\)/)[1]);
+  assert.ok(counted>0&&counted<rows.length,'the scene needs fewer references than the project has: '+counted+' of '+rows.length);
+  await button.click();
+  const dialog=page.getByRole('dialog',{name:'Reference prompt'});
+  await dialog.getByText(new RegExp('^'+counted+' references? requested\\.')).waitFor();
+  // Widening is still possible, on purpose.
+  await dialog.getByLabel('Which').selectOption('missing');
+  await dialog.getByText(new RegExp('^'+rows.length+' references? requested\\.')).waitFor();
+});
+
+test('an uploaded reference version shows no empty seed label',async t=>{
+  const f=await app(t),setup=await sequenceControlFixture(f,{prepare:false,reference:true});
+  assert.equal((await f.post('/projects/'+setup.id+'/asset-list/sync',{})).status,200);
+  const [row]=(await f.get(setup.scope)).body.references;
+  const draft=await uploadReference(f,row.id);
+  const approved=await f.post('/asset-list/'+row.id+'/approve',{resultId:draft.id});
+  assert.equal(approved.status,200,JSON.stringify(approved.body));
+  const browser=await chromium.launch({executablePath:process.env.WANDERER_BROWSER,args:['--no-sandbox']});
+  t.after(()=>browser.close());
+  const page=await browser.newPage({viewport:{width:1280,height:844}});
+  await page.goto(f.url()+'/#project='+setup.id);
+  const panel=page.getByRole('region',{name:'Automatic sequence production'});
+  await panel.getByRole('button',{name:'Reference Artwork',exact:true}).click();
+  await panel.getByRole('button',{name:/^Version history/}).first().click();
+  const label=page.getByRole('dialog',{name:/version history/}).locator('.version-item small').first();
+  assert.equal((await label.innerText()).trim(),'v1');
 });

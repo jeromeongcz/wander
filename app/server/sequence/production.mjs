@@ -198,7 +198,7 @@ export function createSequenceProduction({store,creative,imagegen,publish,media,
     const budgetText=config.details?.fields['Asset generation budget'];
     const budget=budgetText?.trim()?Number(budgetText):Infinity;
     const stored=all('SELECT * FROM sequence_frames WHERE project_id=?',id);
-    const configQuality=effectiveGenerationQuality(config.quality,{quality:config.generation?.quality??'project'});
+    const configQuality=effectiveGenerationQuality(config.quality);
     const preservedFingerprints=new Set([...stored.map(x=>x.fingerprint),...all("SELECT json_extract(meta,'$.sequenceKey') AS key FROM imagegen_results WHERE project_id=?",id).map(x=>x.key)]);
     const savedAttachmentRows=all('SELECT * FROM sequence_attachments WHERE project_id=?',id),attachmentSettings=new Map();
     for(const scene of draft.scenes)for(const shot of scene.production?.shots??[])for(const seq of shot.sequences??[]){

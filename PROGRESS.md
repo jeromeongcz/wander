@@ -5,6 +5,13 @@
 - Verified: 63 focused unit/integration tests passed; selected-state Actual ComfyUI output matches final workflow payload fields exactly and submitted zero mock generations; 324 native reference snapshots unchanged; typecheck/build/diff checks passed. Existing external prompt browser regression passed at 375/390/430 px.
 - Limitations: the native generation inspection dropdown was not independently checked in browser; explicit state references still use the existing candidate/version approval lifecycle; no live/artistic generation or real project mutation. Details: [Phase 3 appearance-state record](docs/PROMPT-ENGINEERING-V3-APPEARANCE-STATE.md). Phase 3 is on `feature/prompt-engineering-v3-phase3`; PR review gate pending.
 
+## Review fixes after the ComfyUI removal (2026-12-15)
+
+- "Copy Missing Reference Prompts (N)" now asks for exactly the N references it counts; the dialog can still be widened.
+- An image quality saved while WanderHub generated pictures no longer overrides the production quality target.
+- The comparison with the preceding visual state is back, in the version history popup.
+- Uploaded versions no longer show an empty "seed" label. Two tests for kept behaviour are restored in `tests/reference-results.test.mjs`.
+
 ## ComfyUI removal — Phase 5 (database cleanup) (2026-12-14)
 
 - At its first start the server backs the database up to `workspace/db-backups/`, then in one transaction marks unfinished image jobs interrupted, drops the seven queue and settings tables and sets `user_version` 6. A second start does nothing. Pictures, references, approvals, job history and media files are untouched.
