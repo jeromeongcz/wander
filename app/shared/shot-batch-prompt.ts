@@ -65,7 +65,7 @@ const VALIDATION=[
 const CLOSING='Begin by generating the opening frame only. After it is successfully generated, continue with each keyframe as an independent image generation operation, using the opening frame as the permanent visual foundation.';
 
 /** One picture's block: its time, then what the picture shows and must keep. */
-function imageBlock(state:ShotBatchState,index:number):string[]{
+export function shotImageBlock(state:ShotBatchState,index:number):string[]{
   const lines=[`IMAGE ${index+1} — ${state.opening?'Opening Frame':'Keyframe'} (${state.at.toFixed(2)}s)`];
   const description=clean(state.description);if(description)lines.push(description);
   const framing=clean(state.framing);if(framing)lines.push(`Framing: ${sentence(framing)}`);
@@ -95,7 +95,7 @@ export function shotBatchPrompt(states:readonly ShotBatchState[],options:ShotBat
     'Generation Validation',...VALIDATION,'',
     'Image Requests',
   ];
-  states.forEach((state,index)=>{lines.push(...imageBlock(state,index),'');});
+  states.forEach((state,index)=>{lines.push(...shotImageBlock(state,index),'');});
   lines.push(CLOSING);
   return lines.join('\n')+'\n';
 }
