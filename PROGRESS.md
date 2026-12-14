@@ -2565,3 +2565,10 @@ Approve & switch failed silently when the browser read a clip 0.04 s longer than
 - Copy entire shot prompt and Upload Images to This Shot are one shared pair of buttons, used in Artwork Actions and the external generation panel.
 - Checked in Chrome at 390 and 320 px and on desktop on a copy of a project, not on a physical phone.
 - Prompt copying has a second method for browsers that refuse the clipboard API. Not reproduced or confirmed on an iPhone.
+
+### Upload & Approve All in the batch upload
+
+- The shot and reference upload dialogs can upload, prepare and approve the chosen pictures in one step: references first, then the opening frame, then the keyframes.
+- A picture that cannot be approved stays a candidate and its reason is shown beside it. Keyframes sent with an opening frame that was not approved stay candidates.
+- The dialog says how many approved pictures will be replaced.
+- Checked with unit tests and browser tests at 1280 and 390 px on test projects, not on a physical phone.

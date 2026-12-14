@@ -20,7 +20,7 @@ export const ownReferences=(rows:readonly ImageGenRequirement[])=>rows.filter(ro
 export const missingApproval=(row:ImageGenRequirement)=>row.referenceStatus!=='approved';
 /** Where an uploaded picture can go: one target per reference that owns its picture. */
 export const referenceTargets=(rows:readonly ImageGenRequirement[])=>ownReferences(rows).map(row=>{const type=referenceType(row);
-  return {key:'ref:'+row.id,label:`${type[0]!.toUpperCase()+type.slice(1)} · ${row.name}`,keep:true,reference:{id:row.id,type,name:row.name}};});
+  return {key:'ref:'+row.id,label:`${type[0]!.toUpperCase()+type.slice(1)} · ${row.name}`,keep:true,approved:row.referenceStatus==='approved',reference:{id:row.id,type,name:row.name}};});
 
 /** Copy a generation prompt for all, the missing, one group or one reference, and collect the approved pictures to attach with it. */
 export function ReferencePromptDialog({project,rows,renderingStyle,artisticDirection,scope,close}:Props){
