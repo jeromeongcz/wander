@@ -11,8 +11,8 @@ import {multiSpeakerRecording} from './helpers/synthetic-recording.mjs';
 
 // Scene Production V3, Phase 5: audio and visual effects in compact groups over the existing audio and render services.
 const launch=()=>chromium.launch({executablePath:process.env.WANDERER_BROWSER,args:['--no-sandbox','--disable-dev-shm-usage']});
-async function open(t,{viewport={width:1280,height:900},prepareAmbience=false}={}){
-  const f=await app(t,{creativeAdapters:{}}),setup=await sequenceControlFixture(f,{fullFrame:true,distinct:true,audio:true,ambience:true,effects:true});
+async function open(t,{viewport={width:1280,height:900},prepareAmbience=false,recognizer}={}){
+  const f=await app(t,{creativeAdapters:{},recognizer}),setup=await sequenceControlFixture(f,{fullFrame:true,distinct:true,audio:true,ambience:true,effects:true});
   const cue=async kind=>(await f.get(setup.scope)).body.audio.find(a=>a.kind===kind&&a.shotId===setup.shot.id);
   if(prepareAmbience){const made=await f.post(setup.scope+'/audio',{sequenceId:(await cue('ambience')).id});
     await until(async()=>(await job(f,made.body.id))?.state!=='running','ambience did not finish',60000);}
@@ -207,4 +207,40 @@ test('a whole recording is uploaded, analysed, cut into windows by the plan and 
     assert.equal(await ui.page.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth+2),true,'no sideways scrolling at '+viewport.width);
     assert.deepEqual(ui.errors,[]);
   }
+});
+
+const standIn=(installed,box)=>({
+  status:async()=>({engine:{found:true,hint:null},model:{id:'whisper-small',name:'Whisper small (multilingual)',file:'ggml-small.bin',source:'https://huggingface.co/ggerganov/whisper.cpp/resolve/main/ggml-small.bin',bytes:487601967,licence:'MIT',installed,usesOwnFile:false},download:{state:'idle',done:0,total:0,detail:null},languages:['English','Filipino'],ready:installed}),
+  recognize:async()=>({engine:'stand-in',model:'stand-in',language:'English',words:box.words}),install:async()=>{throw new Error('the test must never download');},cancelInstall:()=>({}),close(){}
+});
+
+test('speech recognition asks before downloading anything and shows exactly what it would fetch',async t=>{
+  const ui=await open(t,{recognizer:standIn(false,{words:[]})});
+  const group=ui.audio.locator('details.recording-sources');await group.locator('summary').click();
+  const setup=group.getByRole('region',{name:'Speech recognition'});
+  await setup.getByText('ggml-small.bin',{exact:false}).first().waitFor();
+  await setup.getByText(/huggingface\.co/).waitFor();
+  await setup.getByText(/466 MiB|465 MiB/).first().waitFor();
+  const button=setup.getByRole('button',{name:'Download model'});
+  assert.equal(await button.isDisabled(),true,'nothing downloads until the box is ticked');
+  await setup.getByRole('checkbox').check();
+  assert.equal(await button.isDisabled(),false);
+  assert.deepEqual(ui.errors,[]);
+});
+
+test('with the model available a recording is aligned to the script and the windows say how they were placed',async t=>{
+  const box={words:[]};
+  const ui=await open(t,{recognizer:standIn(true,box)});
+  const plan=(await ui.f.get(ui.setup.scope)).body.audioPlan,cues=plan.scenes.flatMap(x=>x.shots.flatMap(q=>q.cues));
+  box.words=cues.flatMap(c=>{const from=Math.min(c.start+.25,c.end-.1),to=Math.max(from+.1,c.end-.25),w=c.text.toLowerCase().replace(/[^\p{L}\p{N}' ]/gu,'').split(/\s+/).filter(Boolean),step=(to-from)/w.length;
+    return w.map((text,i)=>({text,start:from+i*step,end:from+(i+1)*step-.02}));});
+  const group=ui.audio.locator('details.recording-sources');await group.locator('summary').click();
+  await group.getByLabel('Choose a recording').setInputFiles({name:'session.wav',mimeType:'audio/wav',buffer:multiSpeakerRecording(cues,plan.seconds,()=>220)});
+  await group.getByRole('button',{name:'Upload recording'}).click();
+  const source=group.getByRole('region',{name:'Recording session.wav'});
+  await source.getByText('Analysed',{exact:true}).waitFor();
+  await source.getByRole('button',{name:/Align to the script by listening/}).click();
+  await source.getByText(/Placed by listening · 100% of the words matched/).first().waitFor();
+  await source.getByText(/Cuts fall in silence/).first().waitFor();
+  assert.deepEqual(ui.errors,[]);
 });

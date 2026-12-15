@@ -1,0 +1,46 @@
+import assert from 'node:assert/strict';
+import test from 'node:test';
+import {wordsOf,likeness,alignScript,cutInGap} from '../app/shared/word-align.ts';
+
+const speak=(text,start,pace=.4)=>wordsOf(text).map((w,i)=>({text:w,start:+(start+i*pace).toFixed(3),end:+(start+i*pace+pace*.8).toFixed(3)}));
+const script=[{id:'a',text:'The forest grew quiet.'},{id:'b',text:'Who goes there? asked the traveler.'},{id:'c',text:'Only the wind, said the owl.'}];
+
+test('words are lower-cased without punctuation, keeping inner apostrophes and non-English letters',()=>{
+  assert.deepEqual(wordsOf('Don’t go, "Ka-ibigan"! Ñandú 42.'),["don't",'go','ka','ibigan','ñandú','42']);
+});
+test('close spellings count as near matches, short different words do not',()=>{
+  assert.equal(likeness('traveler','traveller'),1);assert.equal(likeness('owl','how'),-1);assert.equal(likeness('wind','wind'),2);
+});
+test('a clean recording places every cue at the times it was spoken',()=>{
+  const heard=[...speak(script[0].text,1),...speak(script[1].text,6),...speak(script[2].text,12)];
+  const {cues,unmatched}=alignScript(script,heard);
+  assert.deepEqual(unmatched,[]);
+  assert.deepEqual(cues.map(c=>[c.sequenceId,c.start,c.confidence]),[['a',1,1],['b',6,1],['c',12,1]]);
+  assert.ok(Math.abs(cues[0].end-(1+3*.4+.32))<1e-9);
+});
+test('misheard, dropped and invented words lower confidence but do not move other cues',()=>{
+  const heard=[...speak('the forrest grew',1),{text:'um',start:2.4,end:2.6},...speak('who goes there asked the travellers',6),...speak('only the wind said owl',12)];
+  const {cues,extraWords}=alignScript(script,heard);
+  const by=Object.fromEntries(cues.map(c=>[c.sequenceId,c]));
+  assert.equal(by.a.start,1);assert.ok(by.a.confidence<1&&by.a.confidence>=.5,String(by.a.confidence));
+  assert.equal(by.b.start,6);assert.equal(by.c.start,12);assert.ok(by.c.confidence<1);
+  assert.ok(extraWords>=1);
+});
+test('a cue that was never spoken is reported, not invented',()=>{
+  const {cues,unmatched}=alignScript(script,[...speak(script[0].text,1),...speak(script[2].text,12)]);
+  assert.deepEqual(unmatched,['b']);assert.deepEqual(cues.map(c=>c.sequenceId),['a','c']);
+});
+test('the same line said twice goes to the cue that comes next in the script, in order',()=>{
+  const twice=[{id:'x',text:'Come home.'},{id:'y',text:'Come home.'}];
+  const {cues}=alignScript(twice,[...speak('come home',1),...speak('come home',5)]);
+  assert.deepEqual(cues.map(c=>c.start),[1,5]);
+});
+test('an oversized alignment is refused with a plain reason',()=>{
+  const big=[{id:'z',text:Array(9000).fill('word').join(' ')}];
+  assert.throws(()=>alignScript(big,Array.from({length:9000},(_,i)=>({text:'word',start:i,end:i+.5}))),/too long to align/);
+});
+test('cuts go to measured silence when there is one, and nowhere when words touch',()=>{
+  assert.deepEqual(cutInGap({from:4,to:6},[{start:4.5,end:5.5}]),{at:5,trusted:true});
+  assert.deepEqual(cutInGap({from:4,to:6},[]),{at:5,trusted:false});
+  assert.equal(cutInGap({from:4,to:4.02},[]),null);
+});

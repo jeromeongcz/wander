@@ -29,7 +29,13 @@ export function createAudioSources({store,media,publish=()=>{},probeFile=probe,a
       start REAL NOT NULL, end REAL NOT NULL, confirmed INTEGER NOT NULL DEFAULT 0, applied INTEGER NOT NULL DEFAULT 0, text_hash TEXT, updated INTEGER NOT NULL,
       PRIMARY KEY(source_id,sequence_id)
     );
+    CREATE TABLE IF NOT EXISTS audio_source_words(
+      source_id TEXT PRIMARY KEY REFERENCES audio_sources(id), engine TEXT NOT NULL, model TEXT NOT NULL, language TEXT NOT NULL, words TEXT NOT NULL, created INTEGER NOT NULL
+    );
   `);
+  // Phase 3: where a window came from. Older rows are manual windows.
+  for(const [column,type] of [['method',"TEXT NOT NULL DEFAULT 'manual'"],['confidence','REAL']])
+    if(!all('PRAGMA table_info(audio_source_windows)').some(c=>c.name===column))store.exec('ALTER TABLE audio_source_windows ADD COLUMN '+column+' '+type);
   // Analysis that was running when WanderHub stopped can only be started again.
   run("UPDATE audio_sources SET status='failed',detail='Analysis stopped when WanderHub closed. Analyse again.' WHERE status='analysing'");
 
@@ -38,8 +44,8 @@ export function createAudioSources({store,media,publish=()=>{},probeFile=probe,a
   const requireProject=id=>{if(!get('SELECT id FROM projects WHERE id=?',id))fail(404,'Project not found.');};
   const row=(projectId,id)=>get('SELECT * FROM audio_sources WHERE project_id=? AND id=?',projectId,id);
   const require=(projectId,id)=>{requireProject(projectId);const found=row(projectId,id);if(!found)fail(404,'Recording not found.');return found;};
-  const windowsOf=id=>all('SELECT sequence_id,start,end,confirmed,applied,text_hash FROM audio_source_windows WHERE source_id=? ORDER BY start',id)
-    .map(w=>({sequenceId:w.sequence_id,start:w.start,end:w.end,confirmed:!!w.confirmed,applied:!!w.applied,textHash:w.text_hash}));
+  const windowsOf=id=>all('SELECT sequence_id,start,end,confirmed,applied,text_hash,method,confidence FROM audio_source_windows WHERE source_id=? ORDER BY start',id)
+    .map(w=>({sequenceId:w.sequence_id,start:w.start,end:w.end,confirmed:!!w.confirmed,applied:!!w.applied,textHash:w.text_hash,method:w.method,confidence:w.confidence}));
   const view=r=>({id:r.id,scope:r.scope,sceneIds:JSON.parse(r.scene_ids),fileStart:r.file_start,name:r.name,mime:r.mime,bytes:r.bytes,duration:r.duration,sampleRate:r.sample_rate,channels:r.channels,
     status:r.status,detail:r.detail,analysis:r.analysis?JSON.parse(r.analysis):null,windows:windowsOf(r.id),created:r.created});
 
@@ -118,13 +124,15 @@ export function createAudioSources({store,media,publish=()=>{},probeFile=probe,a
         uploading.delete(projectId);
       }
     },
+    heard(projectId,id){const r=require(projectId,id),w=get('SELECT * FROM audio_source_words WHERE source_id=?',r.id);return w?{engine:w.engine,model:w.model,language:w.language,words:JSON.parse(w.words),created:w.created}:null;},
+    saveHeard(id,{engine,model,language,words}){run('INSERT INTO audio_source_words VALUES (?,?,?,?,?,?) ON CONFLICT(source_id) DO UPDATE SET engine=excluded.engine,model=excluded.model,language=excluded.language,words=excluded.words,created=excluded.created',id,engine,model,language,JSON.stringify(words),now());},
     reanalyse(projectId,id){const r=require(projectId,id);if(running.has(r.id))fail(409,'This recording is already being analysed.');startAnalysis(r.id);return view(row(projectId,id));},
     /** A recording can be removed only when no cue is using one of its windows, so nothing the video plays disappears. */
     async remove(projectId,id){
       const r=require(projectId,id);
       if(get('SELECT 1 FROM audio_source_windows WHERE source_id=? AND applied=1',r.id))fail(409,'Some cues play from this recording. Stop using it for those cues first.');
       running.get(r.id)?.abort();
-      tx(()=>{run('DELETE FROM audio_source_windows WHERE source_id=?',r.id);run('DELETE FROM audio_sources WHERE id=?',r.id);});
+      tx(()=>{run('DELETE FROM audio_source_windows WHERE source_id=?',r.id);run('DELETE FROM audio_source_words WHERE source_id=?',r.id);run('DELETE FROM audio_sources WHERE id=?',r.id);});
       await removeFile(r.id);publish();return {removed:true};
     },
     /** Replace the saved windows of one recording. Applied windows that are not in the new list stay applied only if unchanged. */
@@ -138,9 +146,12 @@ export function createAudioSources({store,media,publish=()=>{},probeFile=probe,a
           const previous=get('SELECT start,end,applied FROM audio_source_windows WHERE source_id=? AND sequence_id=?',r.id,w.sequenceId);
           // Changing the cut of a window that cues already play from stops it playing until it is applied again.
           const moved=previous&&(Math.abs(previous.start-w.start)>1e-6||Math.abs(previous.end-w.end)>1e-6);
-          run(`INSERT INTO audio_source_windows (source_id,project_id,sequence_id,start,end,confirmed,applied,text_hash,updated) VALUES (?,?,?,?,?,?,?,?,?)
-            ON CONFLICT(source_id,sequence_id) DO UPDATE SET start=excluded.start,end=excluded.end,confirmed=excluded.confirmed,applied=CASE WHEN ? THEN 0 ELSE audio_source_windows.applied END,updated=excluded.updated`,
-            r.id,projectId,w.sequenceId,w.start,w.end,w.confirmed?1:0,0,textHashOf(w.sequenceId),now(),moved?1:0);
+          // A cut the person moved is theirs; a cut the recogniser placed keeps its origin and score only while untouched.
+          const auto=w.method==='auto'&&(!moved||w.fresh===true);
+          run(`INSERT INTO audio_source_windows (source_id,project_id,sequence_id,start,end,confirmed,applied,text_hash,updated,method,confidence) VALUES (?,?,?,?,?,?,?,?,?,?,?)
+            ON CONFLICT(source_id,sequence_id) DO UPDATE SET start=excluded.start,end=excluded.end,confirmed=excluded.confirmed,applied=CASE WHEN ? THEN 0 ELSE audio_source_windows.applied END,updated=excluded.updated,
+              method=excluded.method,confidence=excluded.confidence`,
+            r.id,projectId,w.sequenceId,w.start,w.end,w.confirmed?1:0,0,textHashOf(w.sequenceId),now(),auto?'auto':'manual',auto?w.confidence??null:null,moved?1:0);
         }
       });
       publish();return view(row(projectId,id));
