@@ -377,7 +377,7 @@ export function createSequenceProduction({store,creative,imagegen,publish,media,
     const job=randomUUID(),version=frameSignature(frames),sceneId=shot.localSceneId;
     if(!lock.acquire('sequence-landmarks',job))throw err(409,'Wait for the active media job to finish.');
     try{tx(()=>{
-      run('INSERT INTO jobs VALUES (?,?,?,?,?,?,?,?,?,?)',job,sceneId,'Analyze sequence landmarks','running','Analyzing approved artwork locally',null,null,Date.now(),Date.now(),null);
+      run('INSERT INTO jobs(id,scene_id,name,state,stage,done,total,created,updated,detail) VALUES (?,?,?,?,?,?,?,?,?,?)',job,sceneId,'Analyze sequence landmarks','running','Analyzing approved artwork locally',null,null,Date.now(),Date.now(),null);
       rememberJob(job,id,'landmarks',body);
     });}
     catch(e){lock.release(job);throw e;}
@@ -871,7 +871,7 @@ export function createSequenceProduction({store,creative,imagegen,publish,media,
     if(lock.holder()?.kind==='export'||get("SELECT r.job_id FROM sequence_job_requests r JOIN jobs j ON j.id=r.job_id WHERE r.kind='prepare' AND j.state='running'")||get("SELECT id FROM jobs j WHERE j.scene_id=? AND j.state='running'",sceneId))
       throw err(409,'Wait for the current media job to finish.');
     try{
-      tx(()=>{run('INSERT INTO jobs VALUES (?,?,?,?,?,?,?,?,?,?)',job,sceneId,'Prepare sequence artwork','running','Checking images',0,items.length,Date.now(),Date.now(),null);
+      tx(()=>{run('INSERT INTO jobs(id,scene_id,name,state,stage,done,total,created,updated,detail) VALUES (?,?,?,?,?,?,?,?,?,?)',job,sceneId,'Prepare sequence artwork','running','Checking images',0,items.length,Date.now(),Date.now(),null);
         rememberJob(job,id,'prepare',scope);for(const {asset,candidate} of items)run('INSERT INTO sequence_job_items VALUES (?,?,?,?,?,?,?)',job,id,asset.fingerprint,candidate.id,'pending',null,Date.now());});
     }catch(e){lock.release(job);throw e;}
     const controller=new AbortController();
@@ -1125,7 +1125,7 @@ export function createSequenceProduction({store,creative,imagegen,publish,media,
     const job=randomUUID();
     if(!lock.acquire('sequence-audio',job))throw err(409,'Wait for the current media job to finish.');
     try{tx(()=>{
-      run('INSERT INTO jobs VALUES (?,?,?,?,?,?,?,?,?,?)',job,owner.scene_id,'Fix safe timing','running','Shortening silence',0,fixes.length,Date.now(),Date.now(),null);
+      run('INSERT INTO jobs(id,scene_id,name,state,stage,done,total,created,updated,detail) VALUES (?,?,?,?,?,?,?,?,?,?)',job,owner.scene_id,'Fix safe timing','running','Shortening silence',0,fixes.length,Date.now(),Date.now(),null);
       rememberJob(job,id,'audio',{fixTiming:true});
     });}
     catch(e){lock.release(job);throw e;}
@@ -1208,7 +1208,7 @@ export function createSequenceProduction({store,creative,imagegen,publish,media,
     const job=randomUUID();
     if(!lock.acquire('sequence-audio',job))throw err(409,'Wait for the current media job to finish.');
     try{tx(()=>{
-      run('INSERT INTO jobs VALUES (?,?,?,?,?,?,?,?,?,?)',job,owner.scene_id,'Align recording to the script','running','Listening to the recording',0,100,Date.now(),Date.now(),null);
+      run('INSERT INTO jobs(id,scene_id,name,state,stage,done,total,created,updated,detail) VALUES (?,?,?,?,?,?,?,?,?,?)',job,owner.scene_id,'Align recording to the script','running','Listening to the recording',0,100,Date.now(),Date.now(),null);
       rememberJob(job,id,'audio',{sourceId:source.id,align:true});
     });}
     catch(e){lock.release(job);throw e;}
@@ -1291,7 +1291,7 @@ export function createSequenceProduction({store,creative,imagegen,publish,media,
     const job=randomUUID();
     if(!lock.acquire('sequence-audio',job))throw err(409,'Wait for the current media job to finish.');
     try{tx(()=>{
-      run('INSERT INTO jobs VALUES (?,?,?,?,?,?,?,?,?,?)',job,owner.scene_id,'Cut recording windows','running','Cutting windows',0,rows.length,Date.now(),Date.now(),null);
+      run('INSERT INTO jobs(id,scene_id,name,state,stage,done,total,created,updated,detail) VALUES (?,?,?,?,?,?,?,?,?,?)',job,owner.scene_id,'Cut recording windows','running','Cutting windows',0,rows.length,Date.now(),Date.now(),null);
       rememberJob(job,id,'audio',{sourceId:source.id,sequenceIds:ids});
     });}
     catch(e){lock.release(job);throw e;}
@@ -1558,7 +1558,7 @@ export function createSequenceProduction({store,creative,imagegen,publish,media,
     const job=randomUUID();
     if(!lock.acquire('sequence-audio',job))throw err(409,'Wait for the current media job to finish.');
     try{tx(()=>{
-      run('INSERT INTO jobs VALUES (?,?,?,?,?,?,?,?,?,?)',job,owner.scene_id,'Prepare sequence audio','running','Preparing timed audio',0,todo.length,Date.now(),Date.now(),null);
+      run('INSERT INTO jobs(id,scene_id,name,state,stage,done,total,created,updated,detail) VALUES (?,?,?,?,?,?,?,?,?,?)',job,owner.scene_id,'Prepare sequence audio','running','Preparing timed audio',0,todo.length,Date.now(),Date.now(),null);
       rememberJob(job,id,'audio',scope);
     });}
     catch(e){lock.release(job);throw e;}

@@ -74,7 +74,7 @@ export function createReferenceUpload({store,media,publish,requirements,probeFil
         await rename(temp,saved);
         const at=now(),job=randomUUID();
         tx(()=>{
-          run('INSERT INTO jobs VALUES (?,?,?,?,?,?,?,?,?,?)',job,sceneId,'Reference upload · '+row.name,'completed','Saved',count,count,at,at,null);
+          run('INSERT INTO jobs(id,scene_id,name,state,stage,done,total,created,updated,detail) VALUES (?,?,?,?,?,?,?,?,?,?)',job,sceneId,'Reference upload · '+row.name,'completed','Saved',count,count,at,at,null);
           run('INSERT INTO assets (id,scene_id,name,mime,bytes,created) VALUES (?,?,?,?,?,?)',id,sceneId,name.trim(),contentType,count,at);
           run("INSERT INTO imagegen_results (id,job_id,scene_id,project_id,state,meta,created,requirement_id) VALUES (?,?,?,?,'candidate',?,?,?)",
             id,job,sceneId,row.project_id,JSON.stringify({

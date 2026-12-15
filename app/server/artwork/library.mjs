@@ -92,7 +92,7 @@ export function createArtwork({store,media,publish}){
     if(get("SELECT id FROM jobs WHERE scene_id=? AND state='running'",s.id))throw err(409,'This scene already has an active media job.');
     const id=randomUUID(),controller=new AbortController();
     tx(()=>{
-      run('INSERT INTO jobs VALUES (?,?,?,?,?,?,?,?,?,?)',id,s.id,name,'running',stage,null,null,Date.now(),Date.now(),null);
+      run('INSERT INTO jobs(id,scene_id,name,state,stage,done,total,created,updated,detail) VALUES (?,?,?,?,?,?,?,?,?,?)',id,s.id,name,'running',stage,null,null,Date.now(),Date.now(),null);
       run('INSERT INTO artwork_job_meta VALUES (?)',id);
     });
     const task={controller,promise:null};active.set(id,task);publish();

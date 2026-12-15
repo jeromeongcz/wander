@@ -120,7 +120,7 @@ test('startup restores interrupted job and removes only managed partial files',a
   await f.stop();
   const db=createStore(join(f.dir,'wanderer.sqlite'));
   const job=randomUUID();
-  db.run('INSERT INTO jobs VALUES (?,?,?,?,?,?,?,?,?,?)',job,scene,'same.png','running','Receiving file',22,4096,1,2,null);
+  db.run('INSERT INTO jobs(id,scene_id,name,state,stage,done,total,created,updated,detail) VALUES (?,?,?,?,?,?,?,?,?,?)',job,scene,'same.png','running','Receiving file',22,4096,1,2,null);
   db.close();
   const media=join(f.dir,'media');
   await writeFile(join(media,job+'.part'),'partial');

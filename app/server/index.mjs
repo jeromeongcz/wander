@@ -200,7 +200,7 @@ export async function start({port=4318, dir=join(mainDir,'workspace'), developme
       run("UPDATE jobs SET state='running',stage='Receiving file',done=0,total=?,created=?,updated=?,detail=NULL WHERE id=?",size,Date.now(),Date.now(),job);
     } else {
       tx(()=>{
-        run('INSERT INTO jobs VALUES (?,?,?,?,?,?,?,?,?,?)',job,scene.id,name,'running','Receiving file',0,size,Date.now(),Date.now(),null);
+        run('INSERT INTO jobs(id,scene_id,name,state,stage,done,total,created,updated,detail) VALUES (?,?,?,?,?,?,?,?,?,?)',job,scene.id,name,'running','Receiving file',0,size,Date.now(),Date.now(),null);
         if(slot)run('INSERT INTO sound_jobs VALUES (?)',job);
         else if(!frame)run('INSERT INTO scene_import_jobs VALUES (?)',job);
       });
@@ -489,7 +489,7 @@ export async function start({port=4318, dir=join(mainDir,'workspace'), developme
       tx(()=>{
         store.exec('PRAGMA defer_foreign_keys=ON');
         run('DELETE FROM creative_rejected WHERE job IN (SELECT id FROM creative_jobs WHERE project_id=?)',id);
-        run('UPDATE assets SET scene_id=NULL,project_id=NULL WHERE scene_id IN (SELECT id FROM scenes WHERE project_id=?)',id);
+        run("UPDATE assets SET scene_id=NULL,project_id=NULL,owner='retained' WHERE scene_id IN (SELECT id FROM scenes WHERE project_id=?)",id);
         const removed=new Map();
         const processed=new Map();
         const pending=[{table:'projects',values:[id]}];
