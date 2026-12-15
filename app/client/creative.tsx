@@ -775,8 +775,8 @@ export function CreativePlanner({project,document,routes,limits,active,jobs=[],o
   const completeScript=()=>confirmAi(route,'Generate missing script scenes?',[ `Only the remaining ${missingSeconds}s of narrative will be requested.`, 'Existing script scenes, their narration and dialogue, and registered story identities stay unchanged. Review the complete script before planning shots.'],'Generate missing script scenes',()=>void send('generate','Completing the script',{version:seenVersion,stage:'script-missing',force:true},false));
   const tabIndex=tabs.findIndex(x=>x[0]===tab);
   const nextTab=tabs[tabIndex+1];
-  const nextBlock=tab==='research'&&!persisted.draft?.stagedPlanning
-    ?(newVideo?'Generate a creative plan to continue.':'Generate a creative plan to continue. To start manually, open the Script Writing tab.')
+  // A new video has no project yet, so it must generate or save first. A saved project can also be written by hand.
+  const nextBlock=tab==='research'&&newVideo?'Generate a creative plan to continue.'
     :nextTab&&navigationBlock(nextTab[0]);
   const prevTab=tabIndex>0?tabs[tabIndex-1]:undefined;
   const barWork=work??(busy?{label:busy}:null);
@@ -907,6 +907,17 @@ export function CreativePlanner({project,document,routes,limits,active,jobs=[],o
       </form>
     <div hidden={tab!=='script'} className="form"><TabBlockers issues={report?.issues??[]} area="script" tab="Script Writing"/>
       {staging&&<div className="message"><strong>{scriptLocked?'Script approved':'Script awaiting approval'}</strong><p>{scriptLocked?'Scene planning uses this approved narrative. Unlock the script before editing its narrative; saved scene plans and media are kept.':'Review the complete narrative, narration and dialogue, then approve the script before generating any production shots.'}</p>{fact&&!scriptLocked&&<label className="checkline"><input type="checkbox" checked={confirmed} onChange={e=>setConfirmed(e.target.checked)}/> I confirm the reviewed sources support the script.</label>}</div>}
+      {tab==='script'&&draft&&!scriptLocked&&readiness.sceneSpeech.length>0&&<section className="ready-block speech-gate message" role="status" aria-label="Speech timing gate">
+        <strong>Speech timing needs correction before approval</strong>
+        <p>{readiness.sceneSpeech.length} {readiness.sceneSpeech.length===1?'scene needs':'scenes need'} {readiness.totalDeficit}s more speech time (estimated at 145 words per minute). Approve Script and Next stay disabled until every scene fits. Nothing is changed automatically.</p>
+        <ul>{readiness.sceneSpeech.map(x=><li key={x.sceneIndex}>Scene {x.sceneIndex+1} · {x.sceneTitle}: {x.speech}s speech for {x.allocated}s of screen time, short by {x.deficit}s.</li>)}</ul>
+        <div className="inline">
+          <SpeechRebalance projectId={project.id} version={seenVersion} disabled={disabled||stale||configDirty||draftDirty} label="Preview rebalance · No AI" onSaved={message=>{setFeedback(message);refresh();}}/>
+          <SpeechRebalance projectId={project.id} version={seenVersion} disabled={disabled||stale||configDirty||draftDirty} params={{scope:'lengthen'}} label="Lengthen video · No AI" onSaved={message=>{setFeedback(message);refresh();}}/>
+          <button type="button" disabled={disabled} onClick={()=>setTab('timing')}>Manual timing</button>
+        </div>
+        <small className="muted">Edit the scene text below and save it first. Rebalancing and lengthening always show a preview and apply only when you confirm.</small>
+      </section>}
       {staging&&missingSeconds>0&&<div className="form message"><strong>Incomplete narrative · {missingSeconds}s remaining</strong><p>{total}s of the requested {config.duration}s are saved. Complete the missing story scenes before approval.</p><button type="button" className="primary" disabled={!canCompleteScript||disabled||locked||stale||configDirty||draftDirty||dirtyNotes||!route||limits.includes(route.provider)||config.mode==='Manual'} onClick={completeScript}><AiMark/>Generate missing script scenes</button>{!canCompleteScript&&<small>Adjust the scene count or complete the missing duration manually first.</small>}</div>}
       {!newVideo&&!draft&&!locked&&<div className="inline"><button type="button" disabled={disabled||stale||configDirty}
         onClick={()=>setDraft(starter(project,config))}>Manual draft</button></div>}
@@ -1258,24 +1269,11 @@ export function CreativePlanner({project,document,routes,limits,active,jobs=[],o
       {tab==='research'&&!locked&&<><span className="plan-bar-spacer"/><span className="plan-bar-center">
         <span className={'plan-bar-route'+(route?'':' warn')} title="Provider · model · reasoning">{route?`${route.provider} · ${route.model} · ${route.reasoning==='default'?'default':route.reasoning}`:'No route configured'}</span>
       </span></>}
-      {tab!=='research'&&!(tab==='review'&&draft)&&<><span className="plan-bar-spacer"/><span className="plan-bar-status">{locked?'Plan approved':draft?`Plan draft · ${draft.scenes.length} scene${draft.scenes.length===1?'':'s'} · ${total}s`:'No plan yet. Generate one in Research & Ideas'}</span></>}
-      {tab==='review'&&draft&&!locked&&<><span className="plan-bar-spacer"/><span className="plan-bar-note" title="Review the plan above, then approve it. Approving saves it and unlocks Scene Production. Edits after approval need an explicit unlock. Refine a single scene from Scene & Shot Planning to avoid resending the whole plan.">
-        <strong>Approve this plan</strong> Review the plan above, then approve it. Approving saves it and unlocks Scene Production.</span></>}
+      {tab!=='research'&&!(tab==='review'&&draft)&&<><span className="plan-bar-spacer"/><span className="plan-bar-status">{locked?'Plan approved':draft?`Plan draft · ${draft.scenes.length} scene${draft.scenes.length===1?'':'s'} · ${total}s`:'No plan yet'}</span></>}
       <span className="plan-bar-spacer"/>
       <div className="plan-bar-actions">
       {prevTab&&<button type="button" className="plan-bar-back" aria-label={`Back to ${prevTab[1]}`} title={`Back to ${prevTab[1]}`} onClick={()=>setTab(prevTab[0])}><ArrowLeft size={15}/> Back</button>}
       {tab==='script'&&draft&&!locked&&scriptLocked&&<button type="button" disabled={disabled||stale||configDirty||draftDirty||dirtyNotes} onClick={()=>void send('unlock-script','Unlocking script',{version:seenVersion,confirm:true})}>Unlock script for editing</button>}
-      {tab==='script'&&draft&&!scriptLocked&&readiness.sceneSpeech.length>0&&<section className="ready-block speech-gate" role="status" aria-label="Speech timing gate">
-        <strong>Speech timing needs correction before approval</strong>
-        <p>{readiness.sceneSpeech.length} {readiness.sceneSpeech.length===1?'scene needs':'scenes need'} {readiness.totalDeficit}s more speech time (estimated at 145 words per minute). Approve Script and Next stay disabled until every scene fits. Nothing is changed automatically.</p>
-        <ul>{readiness.sceneSpeech.map(x=><li key={x.sceneIndex}>Scene {x.sceneIndex+1} · {x.sceneTitle}: {x.speech}s speech for {x.allocated}s of screen time, short by {x.deficit}s.</li>)}</ul>
-        <div className="inline">
-          <SpeechRebalance projectId={project.id} version={seenVersion} disabled={disabled||stale||configDirty||draftDirty} label="Preview rebalance · No AI" onSaved={message=>{setFeedback(message);refresh();}}/>
-          <SpeechRebalance projectId={project.id} version={seenVersion} disabled={disabled||stale||configDirty||draftDirty} params={{scope:'lengthen'}} label="Lengthen video · No AI" onSaved={message=>{setFeedback(message);refresh();}}/>
-          <button type="button" disabled={disabled} onClick={()=>setTab('timing')}>Manual timing</button>
-        </div>
-        <small className="muted">Edit the scene text above and save it first. Rebalancing and lengthening always show a preview and apply only when you confirm.</small>
-      </section>}
       {tab==='script'&&!newVideo&&!locked&&!scriptLocked&&generateScriptButton(persisted.draft?'Regenerate Script':'Generate Creative Plan')}
       {tab==='script'&&draft&&!locked&&!scriptLocked&&<><button type="button" className="plan-bar-save" disabled={saveDraftOff} onClick={doSaveDraft}><Check size={15}/> Save Script Draft</button>{staging&&!scriptLocked&&<button type="button" className="primary" disabled={disabled||stale||configDirty||draftDirty||dirtyNotes||total!==config.duration||(!!config.sceneCount&&draft.scenes.length!==config.sceneCount)||(fact&&!confirmed)||readiness.sceneSpeech.length>0} title={readiness.sceneSpeech.length?'Speech overflows its scene duration. Fix the timing first.':undefined} onClick={()=>void send('approve-script','Approving script',{version:seenVersion,confirmSources:confirmed},true,()=>{setNavNotice('');setRememberedTab('identity');})}>Approve Script</button>}</>}
       {tab==='scenes'&&draft&&locked&&<button type="button" className="plan-bar-save" disabled={disabled||stale||configDirty||!draftDirty} title="Saves production edits to scenes. The approved narrative, brief and other scenes are checked by the server." onClick={doSaveDraft}><Check size={15}/> Save scene edits</button>}
@@ -1306,8 +1304,7 @@ export function CreativePlanner({project,document,routes,limits,active,jobs=[],o
       </>}
       {locked?(onContinue&&<button type="button" className="plan-bar-continue primary" disabled={!online||!!busy} onClick={onContinue}>Continue to Scene Production <ArrowRight size={16}/></button>)
         :nextTab&&<><button type="button" className="plan-bar-continue primary" disabled={!!nextBlock} title={nextBlock}
-          onClick={()=>setTab(nextTab[0])}>Next: {nextTab[1]} <ArrowRight size={16}/></button>
-          {(tab==='research'||tab==='script')&&nextBlock&&<small className="muted">{nextBlock}</small>}</>}
+          onClick={()=>setTab(nextTab[0])}>Next: {nextTab[1]} <ArrowRight size={16}/></button></>}
       </div>
     </div>
   </section>;

@@ -37,7 +37,11 @@ test('script approval gates navigation and remains approved after shot-only reti
     assert.ok(await page.getByRole('tab',{name}).isDisabled());
   }
   assert.ok(await page.getByRole('button',{name:'Next: Visual Identity'}).isDisabled());
-  await page.getByText('Approve the script in Script Writing first.',{exact:true}).waitFor();
+  // The floating bar holds the step name and its buttons; explanations stay in the page.
+  const bar=page.getByRole('region',{name:'Creative plan actions'});
+  assert.equal(await bar.getByText('Approve the script in Script Writing first.').count(),0,'a reason floats in the bar');
+  assert.equal(await page.getByRole('button',{name:'Next: Visual Identity'}).getAttribute('title'),'Approve the script in Script Writing first.');
+  await page.getByText('Script awaiting approval').waitFor();
   const timing=page.getByRole('tab',{name:/Speech & Timing/});
   // With nothing to correct, Speech & Timing stays closed until the script is approved.
   assert.ok(await timing.isDisabled());

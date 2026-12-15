@@ -26,6 +26,10 @@ test('a rebalance is previewed, confirmed and saved from Script Writing',async t
     await page.getByRole('tab',{name:/Script Writing/}).click();
     const control=page.getByRole('button',{name:'Review timing fixes · No AI'});
     await control.waitFor({timeout:20000});
+    // The timing explanation belongs to the page; the floating bar would cover the script being corrected.
+    const gate=page.getByRole('status',{name:'Speech timing gate'});
+    await gate.waitFor();
+    assert.equal(await page.getByRole('region',{name:'Creative plan actions'}).getByText('Speech timing needs correction before approval').count(),0,'the timing warning floats over the script');
     await control.click();
     const panel=page.getByRole('dialog',{name:'Rebalance timing'});
     await panel.waitFor();
