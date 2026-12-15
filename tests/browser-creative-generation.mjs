@@ -49,7 +49,7 @@ test('manual and edited scripts require confirmation and survive a failed genera
   const next=page.getByRole('button',{name:'Next: Script Writing'});
   await page.goto(url);
   await page.getByRole('navigation',{name:'Main navigation'}).getByRole('button',{name:'Create Video'}).click();
-  await page.getByText('Generate a creative plan to continue.',{exact:true}).waitFor();
+  assert.equal(await next.getAttribute('title'),'Generate a creative plan to continue.');
   assert.equal(await next.isDisabled(),true);
   await page.goto(url+'/#project='+id);
   const research=page.getByRole('tab',{name:/Research & Ideas/});

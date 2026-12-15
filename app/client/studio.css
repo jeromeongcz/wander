@@ -625,11 +625,6 @@ details{color:var(--muted);font-size:12px}summary{cursor:pointer;padding:3px 0;c
 .plan-bar-refine{flex:none;white-space:nowrap;min-height:38px;padding:6px 12px;font-size:13px;border-color:color-mix(in srgb,var(--accent) 60%,var(--border))}
 .plan-bar-refine[aria-expanded=true]{border-color:var(--accent);background:color-mix(in srgb,var(--accent) 22%,var(--control))}
 .plan-bar .plan-bar-approve{flex:none;white-space:nowrap;min-height:40px;padding:6px 18px;font-size:14px}
-.plan-bar-note{flex:1 1 0;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:13px;color:var(--muted);padding-left:6px}
-.plan-bar-note strong{color:var(--fg);font-size:14px;margin-right:4px}
-@media(max-width:900px){.plan-bar-note{display:none}}
-.plan-bar-note{white-space:normal;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;line-height:1.3;font-size:12.5px;overflow:hidden}
-.plan-bar-note strong{display:inline;margin-right:4px}
 .plan-bar-titlebox{display:grid;line-height:1.15;flex:none}
 .plan-bar-titlebox small{font-size:10px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:var(--muted)}
 @media(max-width:1280px){.plan-bar-titlebox{display:none}}
@@ -643,8 +638,6 @@ details{color:var(--muted);font-size:12px}summary{cursor:pointer;padding:3px 0;c
 .plan-bar-back{flex:none;white-space:nowrap;min-height:38px;padding:6px 12px;font-size:13px;background:transparent}
 @media(max-width:700px){.plan-bar-back{font-size:0;gap:0;padding:6px 10px}.plan-bar-back svg{width:18px;height:18px}}
 /* review note: one line, centred */
-.plan-bar-note{flex:0 1 auto;display:block;white-space:nowrap;text-align:center;overflow:hidden;text-overflow:ellipsis;-webkit-line-clamp:unset;-webkit-box-orient:horizontal;padding:0;font-size:13px}
-.plan-bar-note strong{display:inline;margin-right:6px}
 /* AI confirmation dialog */
 dialog.ai-confirm{width:min(480px,calc(100vw - 24px))}
 
@@ -1039,8 +1032,7 @@ details.ready-more.warning>summary svg{color:var(--warn)}
 .ready-stat>div{display:grid;gap:3px;min-width:0;align-content:start}.ready-stat p{margin:0}.ready-stat small{color:var(--muted)}
 .ready-stat .asset-group-icon{flex:none}
 @media(max-width:560px){.ready-counts{grid-template-columns:1fr}}
-.plan-bar>button{white-space:nowrap;flex:none}.plan-bar-note{min-width:0;flex:0 1 auto}
-@media(max-width:1300px){.plan-bar .plan-bar-note{display:none}}
+.plan-bar>button{white-space:nowrap;flex:none}
 
 /* blocking issues inside scene planning */
 .scene-blocks{margin-bottom:4px}
@@ -1470,7 +1462,7 @@ section.panel.form.seq{max-width:none;margin-inline:0;width:100%}
   .creative-planner .plan-bar-heading{display:flex;align-items:center;gap:8px;min-width:0}
   .creative-planner .plan-bar-titlebox{display:grid;min-width:0}
   .creative-planner .plan-bar-title{display:block;white-space:normal;overflow-wrap:anywhere}
-  .creative-planner .plan-bar :is(.plan-bar-note,.plan-bar-status,.plan-bar-center){
+  .creative-planner .plan-bar :is(.plan-bar-status,.plan-bar-center){
     min-width:0;white-space:normal;overflow-wrap:anywhere;text-align:start
   }
   .creative-planner .plan-bar .work-status{font-weight:650}
