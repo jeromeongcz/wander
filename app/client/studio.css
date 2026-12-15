@@ -2697,3 +2697,9 @@ details.vi-card>summary{flex-wrap:wrap}details.vi-card>summary .vi-title{flex:1 
 .caption-row input,.caption-row textarea{width:100%;min-width:0}
 .caption-row .caption-text,.caption-row .motion-actions{grid-column:1/-1}
 p.caption-row{display:block}
+.shot-reviews{list-style:none;margin:0;padding:0;display:grid;gap:8px}
+.shot-reviews li{display:grid;gap:6px;min-width:0;padding:10px;border:1px solid var(--border);border-radius:var(--radius-control)}
+.review-facts{display:grid;grid-template-columns:auto minmax(0,1fr);gap:2px 12px;margin:0}
+.review-facts dt{color:var(--muted)}
+.review-facts dd{margin:0;overflow-wrap:anywhere}
+.motion-actions button[aria-pressed=true]{border-color:var(--accent);background:color-mix(in srgb,var(--accent) 24%,var(--control))}
