@@ -5,7 +5,7 @@ import { AiConfirmDialog, AiMark } from './ai-confirm.tsx';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { ReactNode } from 'react';
 import { ArrowLeft, ArrowRight, Bell, Check, ChevronRight, CircleAlert, Clapperboard, Film, Folder, House,
-  Cpu, Image, Layers, Menu, Palette, Plus, Settings as Gear, Sparkles, Upload, X, Trash2 } from 'lucide-react';
+  Compass, Cpu, Image, Layers, Menu, Palette, Plus, Settings as Gear, Sparkles, Upload, X, Trash2 } from 'lucide-react';
 import { request } from './api.ts';
 import { planStash } from './plan-stash.ts';
 import { sceneKey } from '../shared/scene-selection.ts';
@@ -13,6 +13,8 @@ import { Elapsed, JobProgress, Progress, workOf, type Work } from './progress.ts
 import { SeriesStudio } from './series.tsx';
 import { ExportPanel } from './export.tsx';
 import { ArtworkLibrary } from './artwork.tsx';
+import { Dialog } from './dialog.tsx';
+import { StoryDiscovery } from './discovery.tsx';
 import { AiSettings } from './ai-settings.tsx';
 import { ProjectEditForm, ProjectMenu } from './project-menu.tsx';
 import { StepBar } from './step-bar.tsx';
@@ -28,7 +30,7 @@ import type { Job, Project, Scene, State } from '../shared/model.ts';
 import {coalesce} from '../shared/coalesce.ts';
 
 const initial:State={projects:[],scenes:[],assets:[],jobs:[],notices:[],unread:0,aiRoutes:{default:null,overrides:{}},aiLimits:[],creative:{},library:[],artLayers:[],motion:{},sound:{},exports:[],timelines:{},publish:{},gates:{},imagegen:{results:[],requirements:[]},series:[]};
-const nav=[['Home',House],['Create Video',Sparkles],['Projects',Folder],['Assets',Image],['Series',Layers],['Settings',Gear]] as const;
+const nav=[['Home',House],['Create Video',Sparkles],['Projects',Folder],['Story Discovery',Compass],['Assets',Image],['Series',Layers],['Settings',Gear]] as const;
 type Page=typeof nav[number][0]|'Workspace';
 type DialogType='jobs'|'notices'|'rename'|null;
 const unsavedId='new-video';
@@ -57,15 +59,6 @@ function Dropdown({title,close,children,kind}:{title:string;close:()=>void;child
     <div className="dialog-title"><h2>{title}</h2><button className="icon" aria-label="Close" onClick={close}><X/></button></div>
     {children}
   </div>;
-}
-
-function Dialog({title,close,children}:{title:string;close:()=>void;children:ReactNode}) {
-  const ref=useRef<HTMLDialogElement>(null);
-  useEffect(()=>{const el=ref.current; el?.showModal();return()=>el?.close();},[]);
-  return <dialog ref={ref} aria-labelledby="dialog-title" onCancel={e=>{e.preventDefault();close();}}>
-    <div className="dialog-title"><h2 id="dialog-title">{title}</h2><button className="icon" aria-label="Close" onClick={close}><X/></button></div>
-    {children}
-  </dialog>;
 }
 
 type RecoveryPreview={narrativeRecovery?:{token:string;scenes:number;duration:number;missingSeconds:number};candidate?:unknown;proposedCandidate?:unknown;proposalCorrections?:string[];token?:string;corrections:string[];issues:string[];scenes?:number;shots?:number};
@@ -445,7 +438,7 @@ export function Studio() {
       <nav aria-label="Main navigation">{nav.map(([label,Icon])=><button key={label} aria-label={label} title={label} aria-current={page===label||(label==='Create Video'&&page==='Workspace')?'page':undefined}
         className={page===label||(label==='Create Video'&&page==='Workspace')?'selected':''}
         disabled={label==='Create Video'&&!!pending}
-        onClick={()=>{if(label==='Create Video')create();else{goto(label);if(label==='Settings')setSetting('appearance');}}}><Icon size={19}/><span>{label}</span></button>)}</nav>
+        onClick={()=>{if(label==='Create Video')create();else{goto(label);if(label==='Settings')setSetting('appearance');}}}><Icon size={19}/><span>{label==='Story Discovery'?<><i className="nav-long">{label}</i><i className="nav-short">Discover</i></>:label}</span></button>)}</nav>
       <div className="sidebar-art" aria-hidden="true"><div/><div/><div/></div>
     </aside>
     <main>
@@ -474,6 +467,7 @@ export function Studio() {
             <ProjectMenu title={p.title} onEdit={()=>{setError('');setEditTarget(p);}} onDelete={()=>{setError('');setDeleteTarget({type:'project',id:p.id,name:p.title});}}/>
           </article>;
         })}</div>:<div className="projects-empty"><span><Clapperboard size={24}/></span><h2>No projects yet</h2><p>Create a video project to start planning your story.</p><button className="primary" disabled={!!pending} onClick={()=>create()}><Plus size={17}/> Create Video</button></div>}</section>}
+      {page==='Story Discovery'&&<StoryDiscovery online={online}/>}
       {page==='Assets'&&<section><h1>Assets</h1><ArtworkLibrary entries={state.library} refresh={()=>refresh.current()} onDelete={entry=>setDeleteTarget({type:'asset',id:entry.asset_id,name:entry.title})}/></section>}
       {page==='Series'&&<SeriesStudio shows={state.series} projects={state.projects} library={state.library}
         refresh={()=>refresh.current()} openProject={open} createProject={()=>create('Original series')} canCreateProject={!pending}/>}

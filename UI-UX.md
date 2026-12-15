@@ -116,3 +116,6 @@ Configured scene planning, regeneration and scoped refinement/repair now use the
 ## Adaptive Motion V3 — Phase 4 coverage (2026-12-11)
 
 The existing coverage system distinguishes technical validity, planned adequacy and artistic verification. Scene/shot readouts and review group actionable progression, phase, framing, interaction and budget findings. Advisory ranges alone do not block a shot; invalid required execution still does. No project, artwork approval or human visual review is rewritten. See [implementation and verification](docs/ADAPTIVE-MOTION-V3-COVERAGE.md). Targeted expansion controls remain Phase 5.
+
+## Story Discovery (2026-12-15)
+Navigation also has **Story Discovery** after Projects ("Discover" below 1100px; phone labels may wrap). It is separate from the four production steps. Conversations sit in a list beside the open one; below 870px the list opens from a **Conversations** button and takes the screen until one is chosen. The message box stays in view. See ROADMAP-STORY-DISCOVERY.md.

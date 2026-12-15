@@ -2555,3 +2555,32 @@ dialog.shot-reference-preview img{display:block;max-width:100%;max-height:70svh;
 .shot-external-text strong{font-size:13.5px}
 .shot-external-text small{color:inherit;font-size:11.5px;font-weight:400;opacity:.85}
 .shot-external-buttons .primary .shot-external-text small{opacity:1}
+/* Story Discovery: saved conversations beside the open one; the list folds away on narrow screens. */
+.sidebar button .nav-long,.sidebar button .nav-short{font-style:normal}
+.sidebar button .nav-short{display:none}
+@media(max-width:1100px){.sidebar button .nav-long{display:none}.sidebar button .nav-short{display:inline}}
+@media(max-width:620px){.sidebar nav button,.narrow .sidebar nav button{white-space:normal;line-height:1.15;text-align:center;flex:1 1 0}}
+.discovery-head{margin-bottom:16px}
+.discovery-toggle{display:none}
+.discovery-layout{display:grid;grid-template-columns:minmax(230px,290px) minmax(0,1fr);gap:14px;align-items:start}
+.discovery-list{display:grid;gap:10px;grid-template-columns:minmax(0,1fr)}
+.discovery-list ul{list-style:none;padding:0;display:grid;gap:6px}
+.discovery-list li{position:relative;border:1px solid var(--border);border-radius:12px;background:var(--control)}
+.discovery-list li.selected{border-color:var(--accent);background:color-mix(in srgb,var(--control) 80%,var(--accent))}
+.discovery-list .discovery-open{display:grid;width:100%;justify-content:stretch;justify-items:start;gap:2px;text-align:left;padding:8px 46px 8px 11px;background:transparent;border-color:transparent}
+.discovery-open strong{max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.discovery-list .project-menu{top:50%;right:6px;transform:translateY(-50%)}
+.discovery-list li:has(.project-menu-items){z-index:2}
+.discovery-talk{display:flex;flex-direction:column;gap:12px;min-height:min(70svh,640px)}
+.discovery-talk h2{overflow-wrap:anywhere}
+.discovery-messages{list-style:none;margin:0;padding:0;display:grid;gap:10px}
+.discovery-messages li{justify-self:end;max-width:min(100%,70ch);border:1px solid var(--border);border-radius:14px;padding:10px 13px;background:color-mix(in srgb,var(--control) 82%,var(--accent));scroll-margin-bottom:170px}
+.discovery-messages p{white-space:pre-wrap;overflow-wrap:anywhere}
+.discovery-composer{position:sticky;bottom:8px;margin-top:auto;display:grid;gap:8px;padding:10px;border:1px solid var(--border);border-radius:14px;background:var(--surface)}
+.discovery-composer textarea{width:100%}
+.discovery-composer .line small{flex:1;min-width:180px}
+@media(max-width:870px){
+  .discovery-toggle{display:inline-flex}
+  .discovery-layout{grid-template-columns:minmax(0,1fr)}
+  .discovery-list:not(.open),.discovery-list.open~.discovery-talk{display:none}
+}

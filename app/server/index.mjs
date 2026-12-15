@@ -28,6 +28,7 @@ import { createMusic, MusicError } from './music.mjs';
 import { createMediaCandidates, MediaCandidateError } from './media-candidates.mjs';
 import { createPictures } from './references/pictures.mjs';
 import {retireGeneration} from './retire-generation.mjs';
+import { createDiscovery, DiscoveryError } from './discovery/conversations.mjs';
 import { createRequirements } from './references/requirements.mjs';
 import { createReferenceUpload } from './references/reference-upload.mjs';
 import { createProviders } from './creative/providers.mjs';
@@ -153,6 +154,7 @@ export async function start({port=4318, dir=join(mainDir,'workspace'), developme
     unread: unread+exp.unread+get('SELECT count(*) AS count FROM notices WHERE seen=0').count,
   });};
   let addr;
+  let discovery;
   let closing = false;
   let ready = false;
 
@@ -328,6 +330,24 @@ export async function start({port=4318, dir=join(mainDir,'workspace'), developme
     const url=new URL(req.url,'http://127.0.0.1');
     const p=url.pathname;
     const method=req.method;
+    // Story Discovery: conversations that belong to no project. They are read here, never through the polled state.
+    const talk=new RegExp(`^/api/discovery/conversations(?:/(${uuid})(/messages)?)?$`).exec(p);
+    if(talk){
+      const [,id,messages]=talk;
+      try{
+        if(method==='GET'&&!messages)return reply(res,200,id?discovery.read(id):{conversations:discovery.list(url.searchParams.get('q')??'')});
+        if(method==='DELETE'&&id&&!messages)return reply(res,200,discovery.remove(id));
+        if(method==='POST'){
+          const body=await jsonBody(req,32_000);
+          if(id&&!messages)return reply(res,200,discovery.rename(id,body));
+          const {created,...saved}=messages?discovery.say(id,body):discovery.start(body);
+          return reply(res,created?201:200,saved);
+        }
+      }catch(error){
+        if(error instanceof DiscoveryError)throw new Fault(error.status,error.message);
+        throw error;
+      }
+    }
     // Background music: one project-level track for now. Metadata and settings are JSON; the file is streamed.
     const musicFile=idRoute('projects','/music/file').exec(p);
     if(method==='GET'&&musicFile){
@@ -779,6 +799,7 @@ export async function start({port=4318, dir=join(mainDir,'workspace'), developme
     });
     for(const kind of ['sequence-landmarks','sequence-audio','sequence-prepare','imagegen'])heavyLock.releaseKind(kind);
     await retireGeneration(store,dir);
+    discovery=await createDiscovery({store,dir});
     tx(() => {
       for (const job of all("SELECT j.id,j.name,r.kind AS sequence_operation,i.job_id AS scene_import FROM jobs j LEFT JOIN sequence_job_requests r ON r.job_id=j.id LEFT JOIN scene_import_jobs i ON i.job_id=j.id WHERE j.state='running'")) {
         const detail=job.sequence_operation?'WanderHub stopped during this sequence operation. Completed work was kept; retry the saved operation.':
