@@ -166,6 +166,8 @@ export function createAudioSources({store,media,publish=()=>{},probeFile=probe,a
       }
       return null;
     },
+    /** A shorter cut of a window a cue already plays from (silence trim). Runs inside the caller's transaction. */
+    setWindowBounds(sourceId,sequenceId,start,end){run('UPDATE audio_source_windows SET start=?,end=?,updated=? WHERE source_id=? AND sequence_id=?',start,end,now(),sourceId,sequenceId);},
     clearApplied(projectId,sequenceIds){
       requireProject(projectId);
       tx(()=>{for(const sequenceId of sequenceIds)run('UPDATE audio_source_windows SET applied=0 WHERE project_id=? AND sequence_id=?',projectId,sequenceId);});
