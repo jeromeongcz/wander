@@ -4,13 +4,13 @@
 
 - **Motion & Animation:** shot name, actual motion source, planned movement, camera presets and intensity, motion review. Exact settings are behind Advanced motion settings.
 - **Audio & Effects:** six compact groups; each cue has its words, readiness, recording, upload, volume, mute (not for speech), history and Copy Audio Prompt. Cue timing and the waveform are folded away.
-- **Captions & Caption Styles:** six presets, size, position, on/off, inherited Project → Scene → Shot; caption text and timing per recording; advanced styling folded.
+- **Caption & Style:** six presets, size, position, on/off, inherited Project → Scene → Shot; caption text and timing per recording; advanced styling folded.
 - **Scene Preview:** this shot, whole scene or all scenes, then one review card per shot with its blocker, a fix button and correction links.
 - An unsaved choice previews on the shared player and is sent only when saved.
 
 ## Scene Production V3 — workspaces (2026-12-15)
 
-Scene Production has exactly four workspaces: Scene References, Scene Keyframes, Scene Editor and Scene Preview. Scene Editor has three tabs below one shared preview: Motion & Animation, Audio & Effects, and Captions & Caption Styles. This replaces the workspace lists further down; the rest of the V2 visual rules still apply.
+Scene Production has exactly four workspaces: Scene References, Scene Keyframes, Scene Editor and Scene Preview. Scene Editor has three tabs below one shared preview: Motion & Animation, Audio & Effects, and Caption & Style. This replaces the workspace lists further down; the rest of the V2 visual rules still apply.
 
 Scene Keyframes and Scene Editor share one preview and keyframe panel with a Display Layout selector (4:8, 6:6, 8:4, 12:0). Keyframes are compact rows with status, Preview, Copy Prompt, Upload and History. Review and approval steps sit in the Preview popup.
 

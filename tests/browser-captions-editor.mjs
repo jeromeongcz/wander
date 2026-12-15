@@ -21,8 +21,8 @@ async function open(t,{viewport={width:1280,height:900},record=true}={}){
   await page.locator('[data-scene-id="'+setup.sceneId+'"]').click();
   await page.locator('[data-shot-id="'+setup.shot.id+'"]').click();
   await panel.getByRole('button',{name:'Scene Editor',exact:true}).click();
-  await panel.getByRole('tab',{name:'Captions & Caption Styles',exact:true}).click();
-  const captions=panel.getByRole('tabpanel',{name:'Captions'});
+  await panel.getByRole('tab',{name:'Caption & Style',exact:true}).click();
+  const captions=panel.getByRole('tabpanel',{name:'Caption & Style'});
   const player=panel.locator('.playback-workspace .shot-player');
   const seek=at=>player.getByLabel('Preview timeline',{exact:true}).fill(String(at));
   const picture=async()=>{await page.waitForTimeout(500);return panel.locator('.playback-workspace canvas.sequence-preview').evaluate(c=>c.toDataURL());};
@@ -68,6 +68,21 @@ test('word by word and karaoke change the picture and save with the style',async
   await ui.captions.getByText(/estimate from word length/).waitFor();
   await ui.captions.getByRole('button',{name:'Save style',exact:true}).click();
   await until(async()=>(await ui.sheet()).captions.styles.some(x=>x.scope==='shot'&&x.style.mode==='karaoke'),'mode not saved');
+  assert.deepEqual(ui.errors,[]);
+});
+
+test('captions can be listed for the shot, the scene or all scenes',async t=>{
+  const ui=await open(t);
+  const view=ui.captions.getByLabel('Show captions for',{exact:true}),cues=ui.captions.locator('.caption-cues');
+  await cues.first().waitFor();
+  const one=await cues.count();
+  await view.selectOption('all');
+  await until(async()=>(await cues.count())>one,'all scenes lists more captions than one shot');
+  await ui.captions.locator('.caption-shot-group h5').first().waitFor();
+  await view.selectOption('scene');
+  assert.ok(await cues.count()>=one);
+  await view.selectOption('shot');
+  assert.equal(await cues.count(),one);
   assert.deepEqual(ui.errors,[]);
 });
 
