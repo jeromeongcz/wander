@@ -28,6 +28,7 @@ import { createMusic, MusicError } from './music.mjs';
 import { createAudioSources, SourceError } from './audio-sources.mjs';
 import { createRecognizer, RecognizerError } from './audio/recognizer.mjs';
 import { createVoiceProfiles, describeResources, AudioProductionError } from './audio-production/profiles.mjs';
+import { createAudioLibrary, LibraryError } from './audio-production/library.mjs';
 import { createMediaCandidates, MediaCandidateError } from './media-candidates.mjs';
 import { createPictures } from './references/pictures.mjs';
 import {retireGeneration} from './retire-generation.mjs';
@@ -49,6 +50,12 @@ const allowed = ['image/jpeg', 'image/png', 'image/webp', 'video/mp4', 'video/we
 const frameMimes = ['image/png', 'image/jpeg', 'image/webp'];
 const mainDir = fileURLToPath(new URL('../../', import.meta.url));
 const staticTypes = {'.html':'text/html; charset=utf-8','.js':'text/javascript; charset=utf-8','.css':'text/css; charset=utf-8','.svg':'image/svg+xml'};
+/** Let a refused upload's remaining bytes arrive (up to a cap), so the browser receives the refusal instead of a reset connection. */
+const drain=(req,limit=16*1024*1024,ms=3000)=>new Promise(resolve=>{
+  let seen=0;const finish=()=>{clearTimeout(timer);req.off('data',onData);req.off('end',finish);req.off('close',finish);resolve();};
+  const onData=chunk=>{seen+=chunk.length;if(seen>=limit)finish();};
+  const timer=setTimeout(finish,ms);req.on('data',onData);req.once('end',finish);req.once('close',finish);
+});
 class Fault extends Error { constructor(status, message) { super(message); this.status = status; } }
 function required(value, limit, name) {
   if (typeof value !== 'string' || !value.trim() || value.length > limit || /[\x00-\x1f]/.test(value))
@@ -135,6 +142,7 @@ export async function start({port=4318, dir=join(mainDir,'workspace'), developme
   const audioSources=createAudioSources({store,media,publish});
   const recognizer=recognizerOverride??createRecognizer({dir,publish});
   const voiceProfiles=createVoiceProfiles({store});
+  const audioLibrary=createAudioLibrary({store,media,publish});
   // Coverage is resolved from the approved plan at the time of each request, so the sequence service is reached lazily.
   const mediaCandidates=createMediaCandidates({store,media,resolveCoverageTarget:(projectId,fingerprint,mode)=>sequences.videoCoverageTarget(projectId,fingerprint,mode),resolveCoverage:(projectId,fingerprint,coverage)=>coverage==='keyframe'?sequences.keyframeCoverage(projectId,fingerprint,coverage):sequences.openingCoverage(projectId,fingerprint,coverage)});
   // CR-002: the machine-wide lock file is used by the real launchers only (machineLock), so tests keep their own locks.
@@ -394,6 +402,18 @@ export async function start({port=4318, dir=join(mainDir,'workspace'), developme
         if(p==='/api/audio-production'&&method==='GET')return reply(res,200,{profiles:voiceProfiles.counts(),globalAssets:voiceProfiles.globalAssets(),globalJobs:voiceProfiles.globalJobs(),resources:await describeResources({recognizer})});
         if(p==='/api/audio-production/profiles'&&method==='GET')return reply(res,200,voiceProfiles.list());
         if(p==='/api/audio-production/profiles'&&method==='POST'){const made=voiceProfiles.create(await jsonBody(req,8_000));publish();return reply(res,201,made);}
+        if(p==='/api/audio-production/limits'&&method==='GET')return reply(res,200,audioLibrary.limits());
+        if(p==='/api/audio-production/limits'&&method==='PUT')return reply(res,200,audioLibrary.setLimits(await jsonBody(req,2_000)));
+        if(p==='/api/audio-production/library'&&method==='GET')return reply(res,200,audioLibrary.list());
+        if(p==='/api/audio-production/library'&&method==='POST'){
+          let name;try{name=decodeURIComponent(req.headers['x-file-name']??'');}catch{throw new Fault(400,'Invalid upload headers.');}
+          const saved=await audioLibrary.upload({name,size:Number(req.headers['content-length']),contentType:req.headers['content-type'],stream:req});
+          publish();return reply(res,201,saved);
+        }
+        const libraryItem=new RegExp(`^/api/audio-production/library/(${uuid})(/file|/cancel)?$`).exec(p);
+        if(libraryItem&&method==='GET'&&libraryItem[2]==='/file'){const f=audioLibrary.file(libraryItem[1]);return rangeResponse(req,res,f.path,f.mime);}
+        if(libraryItem&&method==='POST'&&libraryItem[2]==='/cancel')return reply(res,202,audioLibrary.cancel(libraryItem[1]));
+        if(libraryItem&&method==='DELETE'&&!libraryItem[2])return reply(res,200,await audioLibrary.remove(libraryItem[1]));
         const profileTail=new RegExp(`^/api/audio-production/profiles/(${uuid})/(versions|archive)$`).exec(p);
         if(profileTail&&method==='POST'){
           const made=profileTail[2]==='versions'?voiceProfiles.addVersion(profileTail[1],await jsonBody(req,16_000)):voiceProfiles.archive(profileTail[1]);
@@ -401,7 +421,7 @@ export async function start({port=4318, dir=join(mainDir,'workspace'), developme
         }
         const versionApprove=new RegExp(`^/api/audio-production/versions/(${uuid})/approve$`).exec(p);
         if(versionApprove&&method==='POST'){const done=voiceProfiles.approve(versionApprove[1]);publish();return reply(res,200,done);}
-      }catch(error){if(error instanceof AudioProductionError)throw new Fault(error.status,error.message);throw error;}
+      }catch(error){await drain(req);if(error instanceof AudioProductionError||error instanceof LibraryError)throw new Fault(error.status,error.message);throw error;}
     }
     // Optional local speech recognition: status, a consent-gated model download and its cancel. Nothing downloads on its own.
     if(p==='/api/speech-recognition'||p==='/api/speech-recognition/install'||p==='/api/speech-recognition/cancel'){
