@@ -249,3 +249,19 @@ test('a tall video stays within the window and keeps its shape in every layout',
   }
   assert.deepEqual(ui.errors,[]);
 });
+
+test('in Scene Editor the Display Layout sits on the heading row, at the right edge',async t=>{
+  const ui=await open(t);
+  await ui.workspace('Scene Editor').click();
+  const card=ui.panel.getByRole('region',{name:'Scene Editor playback'});
+  const group=card.getByRole('group',{name:'Display Layout'});
+  await group.waitFor();
+  const title=await card.getByRole('heading',{name:'Scene Editor',exact:true}).boundingBox();
+  const box=await group.boundingBox(),body=await card.locator('.selection-layout').boundingBox();
+  assert.ok(box.y<title.y+title.height&&box.y+box.height>title.y,`on the heading's row (${JSON.stringify({title,box})})`);
+  assert.ok(Math.abs(box.x+box.width-(body.x+body.width))<2,'at the right edge of the card');
+  await ui.layout('8:4').click();
+  assert.equal(await card.locator('.playback-workspace').getAttribute('data-layout'),'8:4');
+  assert.equal(await group.count(),1,'one selector only');
+  assert.deepEqual(ui.errors,[]);
+});

@@ -2711,3 +2711,6 @@ p.caption-row{display:block}
   .playback-workspace .shot-player:not(:fullscreen) .sequence-preview,
   .playback-workspace .shot-player:not(:fullscreen) .shot-preview-picture{width:min(100%,calc(55dvh*var(--ratio,1.7778)))}
 }
+/* Scene Editor keeps the Display Layout on its heading row, at the right. */
+.reference-selection-card>.selection-head:has(>.selection-head-tools){align-items:flex-start}
+.selection-head-tools{margin-left:auto}
