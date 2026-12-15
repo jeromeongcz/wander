@@ -2821,3 +2821,9 @@ Approve & switch failed silently when the browser read a clip 0.04 s longer than
 - Pace and pauses are part of what a recording was made with (only when changed from the default, so existing recordings keep matching); an earlier take with other pace or pauses can be kept on purpose.
 - Voice comparison: `benchmarks/voices/audition.mjs` and a first run of 96 samples (see BENCHMARKS.md). Piper was not downloaded.
 - Not done: a recording interface, delivery directions text, Filipino/Cebuano voices.
+
+### Scene Editor V5, Phase 5: sound levels and a compact Audio tab
+
+- New "Sound levels" group in Audio & Effects: one level for each kind of sound present (narration, character dialogue, ambience, sound effects). Speech 5–120%, beds and effects 0–200%. Saved for the project in `sequence_audio_levels` (additive), applied where shots are compiled, so the preview and the export get the same sound. Each cue's own volume, trim and fades still apply on top; saving a level asks for the affected shots to be reviewed again.
+- Groups with no cues are no longer shown as empty rows; one line names what is not planned. "Copy prompts for all cues" copies every cue's audio prompt in the current scope for an outside tool.
+- Not done: levels for scene music (it is set in Video Production), a loudness meter, per-scene overrides.
