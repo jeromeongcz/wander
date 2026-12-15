@@ -1,3 +1,11 @@
+## Scene Production V3 — Phase 5: Audio & Effects (2026-12-15)
+
+- The tab has six compact groups: Narration, Character Dialogue, Ambience, Sound Effects, Scene Music, Visual Effects. No multitrack; cue timing is folded away.
+- Each cue shows its approved words, readiness, voice language, timing and recording, with upload onto the cue, volume, mute (not for speech), history and Copy Audio Prompt. Local speech is offered only where an engine exists.
+- Visual effects list only planned effects the renderer draws, with enabled, intensity and reset. Sound effects are added in the shot plan; project music stays in Video Production.
+- Playing any one recording pauses the preview and other recordings.
+- Fixed: a finished audio job did not refresh the page, so a new recording could stay "Not prepared".
+
 ## Scene Production V3 — Phase 4: Motion & Animation (2026-12-15)
 
 - The tab names the shot, its actual motion source and planned movement, with nine camera presets and a 0–200% intensity (100% is planned).

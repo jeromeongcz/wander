@@ -29,6 +29,15 @@ export function SequencePlayer({data,format,seek,onPosition,states,title='Shot P
   const isDraft=!!states&&!data.shots.length;
   const pause=()=>{playing.current=false;setPlaying(false);};
   const go=(position:number)=>{time.current=position;setAt(position);};
+  // A recording or video played elsewhere on the page stops the preview and any other one playing.
+  useEffect(()=>{
+    const stopOthers=(event:Event)=>{
+      pause();
+      for(const element of document.querySelectorAll('audio,video'))if(element!==event.target)(element as HTMLMediaElement).pause();
+    };
+    document.addEventListener('play',stopOthers,true);
+    return()=>document.removeEventListener('play',stopOthers,true);
+  },[]);
   // A dialog opened over the player pauses it, so two sounds never overlap.
   useEffect(()=>{if(hold)pause();},[hold]);
   const step=(direction:number)=>{
@@ -207,7 +216,7 @@ export function SequencePlayer({data,format,seek,onPosition,states,title='Shot P
         </div>:<label className="sequence-preview-seek">Position<input type="range" aria-label="Preview position" min={0} max={data.seconds} step={.01} value={at} onChange={e=>go(+e.target.value)}/></label>}
         <div className="shot-player-buttons">
           {states&&<button type="button" aria-label="Previous keyframe" title="Previous keyframe" onClick={()=>step(-1)}><SkipBack size={16}/></button>}
-          <button type="button" aria-label={isPlaying?'Pause':'Play'} title={isPlaying?'Pause':'Play'} disabled={!!failure||buffering&&!isPlaying} onClick={()=>{if(!playing.current&&time.current>=data.seconds)go(0);playing.current=!playing.current;setPlaying(playing.current);}}>{isPlaying?<Pause size={16}/>:<Play size={16}/>}</button>
+          <button type="button" aria-label={isPlaying?'Pause':'Play'} title={isPlaying?'Pause':'Play'} disabled={!!failure||buffering&&!isPlaying} onClick={()=>{if(!playing.current)for(const element of document.querySelectorAll('audio,video'))(element as HTMLMediaElement).pause();if(!playing.current&&time.current>=data.seconds)go(0);playing.current=!playing.current;setPlaying(playing.current);}}>{isPlaying?<Pause size={16}/>:<Play size={16}/>}</button>
           {states&&<button type="button" aria-label="Next keyframe" title="Next keyframe" onClick={()=>step(1)}><SkipForward size={16}/></button>}
           {states&&<button type="button" aria-label="Loop" title="Loop" aria-pressed={settings.current.loop} onClick={event=>{settings.current.loop=!settings.current.loop;event.currentTarget.setAttribute('aria-pressed',String(settings.current.loop));}}><Repeat size={16}/></button>}
           {states&&<select aria-label="Playback speed" title="Playback speed" defaultValue={1} onChange={e=>{settings.current.speed=+e.target.value;}}>{[.5,.75,1,1.25,1.5,2].map(speed=><option key={speed} value={speed}>{speed}×</option>)}</select>}

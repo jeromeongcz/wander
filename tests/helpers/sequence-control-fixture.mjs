@@ -4,7 +4,7 @@ import {forestPlan} from '../../benchmarks/sequence-v3/plan.mjs';
 import {encodePng} from '../../app/server/images/codec.mjs';
 import {until,job} from './app-fixtures.mjs';
 
-export async function sequenceControlFixture(f,{prepare=true,reference=false,budget,character=false,audio=false,ambience=false,distinct=false,fullFrame=false,objects=false,shotLengths=null,duration=8,animated=false,productionMode='fast',renderingStyle,artworkDescription,visualStates}={}){
+export async function sequenceControlFixture(f,{prepare=true,reference=false,budget,character=false,audio=false,ambience=false,distinct=false,fullFrame=false,objects=false,shotLengths=null,duration=8,effects=false,animated=false,productionMode='fast',renderingStyle,artworkDescription,visualStates}={}){
   const result=await f.post('/projects',{title:'Sequence controls',kind:'Folklore',format:animated?'9:16':'16:9',premise:'A quiet forest.'});
   assert.equal(result.status,201);
   const base='/projects/'+result.body.id,draft=forestPlan({shotLengths});
@@ -20,6 +20,7 @@ export async function sequenceControlFixture(f,{prepare=true,reference=false,bud
       Object.assign(background,{name:'Complete shot',method:'frames',poses:visualStates??['0s - Traveler faces the trail','2.4s - Traveler crosses the trail','5s - Traveler reaches the clearing'],frameHint:visualStates?.length??3});
     }
     q.sequences=audio?q.sequences.filter(s=>['background','camera','narration'].includes(s.kind)):character?q.sequences.filter(s=>['background','camera','character'].includes(s.kind)):[background,camera];
+    if(effects)q.sequences.push({...background,id:q.id+'-fog',name:'Morning fog',kind:'environment',track:'environment',subjectId:'',method:'procedural',description:'Fog drifts between the trees',action:'Drifting fog',reuseKey:'',poses:[],frameHint:1,fullFrame:false,alpha:false});
     if(ambience)q.sequences.push({...background,id:q.id+'-ambience',name:'Forest ambience',kind:'ambience',track:'ambience',subjectId:'',method:'audio',description:'Quiet wind in the forest',action:'',reuseKey:'',poses:[],frameHint:1,alpha:false,fullFrame:false});
     if(!prepare&&q===draft.scenes[0].production.shots[1]){background.perspective='Frontal reveal';background.reuseKey='frontal-forest';}
   }
