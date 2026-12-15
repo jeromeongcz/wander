@@ -27,6 +27,7 @@ import { createHeavyLock } from './heavy-lock.mjs';
 import { createMusic, MusicError } from './music.mjs';
 import { createAudioSources, SourceError } from './audio-sources.mjs';
 import { createRecognizer, RecognizerError } from './audio/recognizer.mjs';
+import { createVoiceProfiles, describeResources, AudioProductionError } from './audio-production/profiles.mjs';
 import { createMediaCandidates, MediaCandidateError } from './media-candidates.mjs';
 import { createPictures } from './references/pictures.mjs';
 import {retireGeneration} from './retire-generation.mjs';
@@ -133,6 +134,7 @@ export async function start({port=4318, dir=join(mainDir,'workspace'), developme
   const music=createMusic({store,media});
   const audioSources=createAudioSources({store,media,publish});
   const recognizer=recognizerOverride??createRecognizer({dir,publish});
+  const voiceProfiles=createVoiceProfiles({store});
   // Coverage is resolved from the approved plan at the time of each request, so the sequence service is reached lazily.
   const mediaCandidates=createMediaCandidates({store,media,resolveCoverageTarget:(projectId,fingerprint,mode)=>sequences.videoCoverageTarget(projectId,fingerprint,mode),resolveCoverage:(projectId,fingerprint,coverage)=>coverage==='keyframe'?sequences.keyframeCoverage(projectId,fingerprint,coverage):sequences.openingCoverage(projectId,fingerprint,coverage)});
   // CR-002: the machine-wide lock file is used by the real launchers only (machineLock), so tests keep their own locks.
@@ -385,6 +387,21 @@ export async function start({port=4318, dir=join(mainDir,'workspace'), developme
         if(error instanceof DiscoveryError)throw new Fault(error.status,error.message);
         throw error;
       }
+    }
+    // Audio Production: global voice profiles, their consent records and the local-resources overview. Nothing here starts a heavy job.
+    if(p==='/api/audio-production'||p.startsWith('/api/audio-production/')){
+      try{
+        if(p==='/api/audio-production'&&method==='GET')return reply(res,200,{profiles:voiceProfiles.counts(),globalAssets:voiceProfiles.globalAssets(),globalJobs:voiceProfiles.globalJobs(),resources:await describeResources({recognizer})});
+        if(p==='/api/audio-production/profiles'&&method==='GET')return reply(res,200,voiceProfiles.list());
+        if(p==='/api/audio-production/profiles'&&method==='POST'){const made=voiceProfiles.create(await jsonBody(req,8_000));publish();return reply(res,201,made);}
+        const profileTail=new RegExp(`^/api/audio-production/profiles/(${uuid})/(versions|archive)$`).exec(p);
+        if(profileTail&&method==='POST'){
+          const made=profileTail[2]==='versions'?voiceProfiles.addVersion(profileTail[1],await jsonBody(req,16_000)):voiceProfiles.archive(profileTail[1]);
+          publish();return reply(res,profileTail[2]==='versions'?201:200,made);
+        }
+        const versionApprove=new RegExp(`^/api/audio-production/versions/(${uuid})/approve$`).exec(p);
+        if(versionApprove&&method==='POST'){const done=voiceProfiles.approve(versionApprove[1]);publish();return reply(res,200,done);}
+      }catch(error){if(error instanceof AudioProductionError)throw new Fault(error.status,error.message);throw error;}
     }
     // Optional local speech recognition: status, a consent-gated model download and its cancel. Nothing downloads on its own.
     if(p==='/api/speech-recognition'||p==='/api/speech-recognition/install'||p==='/api/speech-recognition/cancel'){
