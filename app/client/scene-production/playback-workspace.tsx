@@ -1,5 +1,7 @@
 import {Film} from 'lucide-react';
-import {useCallback,useEffect,useMemo,useRef,useState,type ReactNode} from 'react';
+import {createPortal} from 'react-dom';
+import {HeaderSlot} from './header-slot.ts';
+import {useCallback,useContext,useEffect,useMemo,useRef,useState,type ReactNode} from 'react';
 import {SequencePlayer} from './sequence-player.tsx';
 import {KeyframePanel,type KeyGroup} from './keyframe-panel.tsx';
 import type {Preview,SceneShot} from './production-types.ts';
@@ -18,10 +20,14 @@ type Seek={at:number;serial:number}|undefined;
 /** The Display Layout selector over the preview, the keyframe panel and whatever the workspace adds. Changing it only restyles. */
 function PlaybackLayout({preview,panel,extras}:{preview:ReactNode;panel?:ReactNode;extras?:ReactNode}){
   const [layout,setLayout]=useRemembered<Layout>('displayLayout','4:8',oneOf(...layouts));
-  return <div className="playback-workspace" data-layout={layout}>
+  const slot=useContext(HeaderSlot);
+  const selector=(
     <div className="display-layout" role="group" aria-label="Display Layout"><span aria-hidden="true">Display Layout</span>
       {layouts.map(item=><button type="button" key={item} aria-pressed={layout===item} title={item==='12:0'?'Preview only':'Preview and keyframes, '+item} onClick={()=>setLayout(item)}>{item}</button>)}
     </div>
+  );
+  return <div className="playback-workspace" data-layout={layout}>
+    {slot?createPortal(selector,slot):selector}
     <div className="shot-artwork-body">
       <div className="shot-preview-column">{preview}</div>
       {panel}
