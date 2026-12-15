@@ -18,7 +18,7 @@ type Layout=typeof layouts[number];
 type Seek={at:number;serial:number}|undefined;
 
 /** The Display Layout selector over the preview, the keyframe panel and whatever the workspace adds. Changing it only restyles. */
-function PlaybackLayout({preview,panel,extras}:{preview:ReactNode;panel?:ReactNode;extras?:ReactNode}){
+function PlaybackLayout({preview,panel,extras,pinned=false}:{preview:ReactNode;panel?:ReactNode;extras?:ReactNode;pinned?:boolean}){
   const [layout,setLayout]=useRemembered<Layout>('displayLayout','4:8',oneOf(...layouts));
   const slot=useContext(HeaderSlot);
   const selector=(
@@ -26,7 +26,7 @@ function PlaybackLayout({preview,panel,extras}:{preview:ReactNode;panel?:ReactNo
       {layouts.map(item=><button type="button" key={item} aria-pressed={layout===item} title={item==='12:0'?'Preview only':'Preview and keyframes, '+item} onClick={()=>setLayout(item)}>{item}</button>)}
     </div>
   );
-  return <div className="playback-workspace" data-layout={layout}>
+  return <div className="playback-workspace" data-layout={layout} data-pinned={pinned||undefined}>
     {slot?createPortal(selector,slot):selector}
     <div className="shot-artwork-body">
       <div className="shot-preview-column">{preview}</div>
@@ -93,7 +93,7 @@ function ShotWorkspace({production,extras}:{production:Production;extras?:ReactN
   const group=groupOf(production,playShot!.id,{scene:'',number,title:playShot!.title},offset);
   const states=timeline([group]);
   const kind=(!nativeShot&&!prepared?'Artwork-only preview':(prepared??nativeShot)?.missingAudio?.length?'Partial production preview':'Complete production preview')+approvedLine(!!playDecision?.approved);
-  return <PlaybackLayout extras={extras}
+  return <PlaybackLayout extras={extras} pinned={editing}
     preview={<>
       <p className="preview-kind" role="status">{kind}</p>
       {currentPlayback?.loading&&<Progress label="Loading shot preview"/>}
@@ -169,7 +169,7 @@ function SceneWorkspace({production,shots,sceneId,extras}:{production:Production
   const approved=shots.every(item=>sheet?.approvals.shots.find(row=>row.id===item.id)?.approved);
   const built=prepared?shots.length:current?.finished??0;
   const kind=(!built?'Artwork-only preview':built<shots.length||data.missingAudio?.length?'Partial production preview':'Complete production preview')+approvedLine(approved);
-  return <PlaybackLayout extras={extras}
+  return <PlaybackLayout extras={extras} pinned={editing}
     preview={<>
       <p className="preview-kind" role="status">{kind}</p>
       <SequencePlayer title={sceneId?'Scene Preview':'All Scenes Preview'} data={data} format={project.format} states={states} seek={seek} onPosition={onPosition} hold={covered(production,popup)}/>
@@ -188,6 +188,6 @@ export function PlaybackWorkspace({production,extras}:{production:Production;ext
   if(played.length)return <SceneWorkspace key={scene||'all'} production={production} shots={played} sceneId={scene||undefined} extras={extras}/>;
   // Older layered shots have no keyframe list here; Scene Editor still plays its prepared preview.
   if(!editing)return extras?<>{extras}</>:null;
-  return <PlaybackLayout preview={preview?<SequencePlayer data={withDraft(production,preview)} format={project.format} seek={timelineSeek} onPosition={setTimelinePosition}/>
+  return <PlaybackLayout extras={extras} pinned preview={preview?<SequencePlayer data={withDraft(production,preview)} format={project.format} seek={timelineSeek} onPosition={setTimelinePosition}/>
     :<div className="v2-preview-placeholder" style={{aspectRatio:project.format==='9:16'?'9/16':project.format==='1:1'?'1':'16/9'}}><Film size={36}/><strong>Shot preview</strong><small>Prepare a preview to inspect actual playback.</small></div>}/>;
 }

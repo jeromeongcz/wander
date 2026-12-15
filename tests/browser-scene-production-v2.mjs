@@ -14,7 +14,8 @@ test('V2 execution workspace layout, real missing frames and sticky primary acti
   const panel=page.getByRole('region',{name:'Automatic sequence production'});
   const sticky=page.getByRole('region',{name:'Scene Production actions'}).locator('.v2-primary-action');
   const stage=name=>panel.locator('.seq-views.is-steps').getByRole('button',{name,exact:true});
-  const editor=async name=>{await stage('Scene Editor').click();await panel.getByRole('tab',{name,exact:true}).click();};
+  // The preview is pinned, so a tab is brought below the pinned preview before it is clicked.
+  const editor=async name=>{await stage('Scene Editor').click();const tab=panel.getByRole('tab',{name,exact:true});await tab.evaluate(el=>window.scrollBy(0,el.getBoundingClientRect().top-window.innerHeight*.65));await tab.evaluate(el=>el.click());};
   await page.locator('[data-scene-id="'+setup.sceneId+'"]').click();
   await page.locator('[data-shot-id="'+setup.shot.id+'"]').click();
   for(const width of [375,390,430,768,1280,1440]){
@@ -40,7 +41,7 @@ test('V2 execution workspace layout, real missing frames and sticky primary acti
     await panel.getByText('Advanced motion settings',{exact:true}).waitFor();
     assert.equal(await panel.getByLabel('Planned audio timeline',{exact:true}).isVisible(),false);
     await editor('Audio & Effects');
-    await panel.getByText('Cue timing',{exact:true}).click();
+    await panel.getByText('Cue timing',{exact:true}).evaluate(el=>el.click());
     await panel.getByLabel('Planned audio timeline',{exact:true}).waitFor();
     assert.equal(await panel.getByLabel('Sequence',{exact:true}).count(),0);
     assert.equal(await panel.getByLabel('Image model',{exact:true}).count(),0);

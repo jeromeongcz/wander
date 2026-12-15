@@ -4,6 +4,7 @@ import {BulkArtwork} from './bulk-artwork.tsx';
 import {MotionReview} from './motion-review.tsx';
 import {ShotExternalButtons} from '../external-generation-panel.tsx';
 import {CircleCheck} from 'lucide-react';
+import {SceneEditor} from './scene-editor.tsx';
 
 /** Scene Keyframes: one shot with its player and keyframes, or a scene’s player and artwork actions. */
 export function KeyframeSelection({production}:{production:Production}){
@@ -13,7 +14,7 @@ export function KeyframeSelection({production}:{production:Production}){
   return <>
         {!referenceStage&&<div className="selection-column selection-artwork-column" aria-label="Artwork">
           {scopedShots.some(q=>sheet.recoveredShots?.includes(q.id))&&<small>Older shot directions didn’t include image layers. WanderHub derived still artwork from the approved plan. The original plan is unchanged.</small>}
-        <PlaybackWorkspace production={production} extras={editing?undefined:shotAction&&openingRow&&selectedShot?<>
+        <PlaybackWorkspace production={production} extras={editing?<SceneEditor production={production}/>:shotAction&&openingRow&&selectedShot?<>
             <div className="selection-step selection-artwork" role="group" aria-label="Artwork actions">
               <h4>Artwork Actions</h4>
               <p id="sequence-generation-help">{shotAction.help}</p>

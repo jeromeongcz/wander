@@ -1977,7 +1977,7 @@ button .ai-spark{flex:none;margin-right:6px;vertical-align:-2px}
 .scene-production-v2 .reference-review-grid{grid-template-columns:repeat(auto-fill,minmax(min(100%,245px),1fr))}
 .scene-production-v2 .v2-missing-picture{display:grid;align-content:center;justify-items:center;gap:6px;min-height:80px;width:100%;height:100%;color:var(--muted);text-align:center;padding:10px}
 .scene-production-v2 .v2-missing-frame{border-style:dashed}
-.scene-production-v2 .v2-preview-placeholder{display:grid;align-content:center;justify-items:center;gap:8px;background:#101922;color:#fff;border-radius:12px;width:100%;max-height:65vh;min-height:150px;padding:16px;text-align:center}
+.scene-production-v2 .v2-preview-placeholder{box-sizing:border-box;display:grid;align-content:center;justify-items:center;gap:8px;background:#101922;color:#fff;border-radius:12px;width:100%;max-height:65vh;min-height:150px;padding:16px;text-align:center}
 .scene-production-v2 .v2-preview-placeholder small{color:#d2d7dc}
 .scene-production-v2 .sequence-preview{width:100%;margin:auto}
 .scene-production-v2 .v2-motion-strip{display:flex;gap:9px;max-width:100%;overflow-x:auto;padding:8px 2px;scroll-snap-type:x proximity}
@@ -2714,3 +2714,43 @@ p.caption-row{display:block}
 /* Scene Editor keeps the Display Layout on its heading row, at the right. */
 .reference-selection-card>.selection-head:has(>.selection-head-tools){align-items:flex-start}
 .selection-head-tools{margin-left:auto}
+
+/* Scene Editor: the preview stays in view while the three tabs scroll beside or below it. Its size follows the window's height. */
+.playback-workspace[data-pinned] .shot-preview-column{top:calc(var(--top,60px) + 8px)}
+.playback-workspace[data-pinned] .shot-player:not(:fullscreen) .sequence-preview{width:min(100%,calc(max(200px,100dvh - var(--top,60px) - 190px)*var(--ratio,1.7778)))}
+.playback-extras .scene-editor-tabs{position:sticky;top:calc(var(--top,60px) + 4px);z-index:3;background:var(--bg)}
+@container playback (max-width:620px){
+  .playback-workspace[data-pinned] .shot-preview-column{position:sticky;top:calc(var(--top,0px) + 6px);z-index:4;background:var(--bg);padding-bottom:6px}
+  .playback-workspace[data-pinned] .shot-player:not(:fullscreen) .sequence-preview,
+  .playback-workspace[data-pinned] .shot-player:not(:fullscreen) .shot-preview-picture{width:min(100%,calc(26dvh*var(--ratio,1.7778)))}
+  /* A pinned phone preview keeps the picture and its controls; the notes return when it scrolls with the page. */
+  .playback-workspace[data-pinned] .shot-preview-column{gap:4px}
+  .playback-workspace[data-pinned] .shot-preview-column>p,.playback-workspace[data-pinned] .shot-preview-column>small,.playback-workspace[data-pinned] .shot-player>h4,.playback-workspace[data-pinned] .shot-timeline-scale{display:none}
+  .playback-workspace[data-pinned] .shot-player,.playback-workspace[data-pinned] .shot-viewer{gap:4px;padding-block:4px}
+  .playback-workspace[data-pinned] .playback-extras{order:2}
+  .playback-workspace[data-pinned] .shot-keyframes{order:3}
+  .playback-extras .scene-editor-tabs{position:static;scroll-margin-top:calc(26dvh + var(--top,0px) + 150px)}
+  .playback-extras .scene-editor-panel{scroll-margin-top:calc(26dvh + var(--top,0px) + 150px)}
+}
+/* On a phone the app's navigation row also stays at the top, so the pinned preview sits below it. */
+@media(max-width:620px){.playback-workspace[data-pinned] .shot-preview-column{top:calc(var(--top,56px) + 60px)}}
+
+/* Camera presets show their movement: a small frame with a window that moves the way the camera will. It plays on hover, focus and for the chosen preset. */
+.camera-presets button{display:grid;grid-template-columns:44px minmax(0,1fr);align-items:center;gap:8px;text-align:left;min-height:48px}
+.camera-demo{position:relative;display:block;width:44px;height:28px;overflow:hidden;border:1px solid var(--border);border-radius:4px;background:color-mix(in srgb,var(--muted) 25%,transparent)}
+.camera-demo i{position:absolute;inset:5px 8px;border:2px solid var(--accent);border-radius:2px;background:color-mix(in srgb,var(--accent) 22%,transparent)}
+.camera-presets button:is(:hover,:focus-visible,[aria-pressed=true]) .camera-demo i{animation:camera-move 1.6s ease-in-out infinite alternate}
+.camera-demo[data-move=zoom-in] i{inset:2px 4px}.camera-demo[data-move=zoom-out] i{inset:7px 12px}
+.camera-demo[data-move=planned] i{border-style:dashed}
+.camera-demo[data-move=static] i{opacity:.7}
+.camera-presets button:is(:hover,:focus-visible,[aria-pressed=true]) .camera-demo[data-move=static] i{animation:none}
+.camera-demo[data-move=zoom-in] i{--to:scale(.55)}.camera-demo[data-move=zoom-out] i{--to:scale(1.6)}
+.camera-demo[data-move=pan-left] i{--to:translateX(-8px)}.camera-demo[data-move=pan-right] i{--to:translateX(8px)}
+.camera-demo[data-move=tilt-up] i{--to:translateY(-4px)}.camera-demo[data-move=tilt-down] i{--to:translateY(4px)}
+.camera-demo[data-move=handheld] i{--to:translate(2px,-2px) rotate(2deg)}
+.camera-demo[data-move=planned] i{--to:translateX(6px) scale(.8)}
+@keyframes camera-move{from{transform:none}to{transform:var(--to,none)}}
+/* The file picker is a button: its native "Choose File" box is invisible but still the focusable control. */
+.audio-cue .audio-upload{position:relative;display:inline-flex;align-items:center;gap:6px;min-height:44px;padding:8px 12px;border:1px solid var(--border);border-radius:var(--radius-control);background:var(--control);cursor:pointer}
+.audio-cue .audio-upload input{position:absolute;inset:0;width:100%;height:100%;opacity:0;cursor:pointer}
+.audio-cue .audio-upload:focus-within{outline:2px solid var(--accent);outline-offset:2px}
