@@ -1,3 +1,9 @@
+## Scene Production V3 — Phase 1: component split (2026-12-15)
+
+- `app/client/sequence-production.tsx` is now only the coordinator. State and actions are in `app/client/scene-production/use-production.ts`; each workspace, player and dialog group is its own file in that folder.
+- No behaviour, markup, style, server or data change. Code was moved by line range, not rewritten.
+- Not done here: Automatic composition still shares the coordinator, and `use-production.ts` is still large. Phase 2 (four workspaces) has not started.
+
 ## Imported video export fixes (2026-12-15)
 
 - Fixed: the kept audio of an interval clip that starts after 0 s was dropped or cut short in export.
