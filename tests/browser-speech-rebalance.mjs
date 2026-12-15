@@ -34,6 +34,15 @@ test('a rebalance is previewed, confirmed and saved from Script Writing',async t
     const panel=page.getByRole('dialog',{name:'Rebalance timing'});
     await panel.waitFor();
     assert.match(await panel.innerText(),/Long: 4s → 9s/);
+    // Every timing popup opens in the middle of the window, including the ones started from the page warning.
+    const centred=async dialog=>{const box=await dialog.boundingBox();
+      assert.ok(Math.abs(box.x-(width-box.x-box.width))<=2&&Math.abs(box.y-(height-box.y-box.height))<=2,`popup is not centred at ${width}px: ${JSON.stringify(box)}`);};
+    await centred(panel);
+    await panel.getByRole('button',{name:'Cancel'}).click();
+    await panel.waitFor({state:'detached'});
+    await page.getByRole('button',{name:'Preview rebalance · No AI'}).click();
+    await panel.waitFor();
+    await centred(panel);
     assert.match(await panel.innerText(),/Quiet: 6s → 1s/);
     assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth)<=width,'no sideways scrolling');
     if(process.env.WANDERER_REBALANCE_SCREENSHOT)await panel.screenshot({path:`${process.env.WANDERER_REBALANCE_SCREENSHOT}-${width}.png`});

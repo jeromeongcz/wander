@@ -780,6 +780,111 @@ export function CreativePlanner({project,document,routes,limits,active,jobs=[],o
     :nextTab&&navigationBlock(nextTab[0]);
   const prevTab=tabIndex>0?tabs[tabIndex-1]:undefined;
   const barWork=work??(busy?{label:busy}:null);
+  // Shown under the scene list, whether or not the selected scene is planned yet.
+  const scenePlanPanel=<>
+      {staging&&draft&&<section className="panel scene-plan-panel" aria-labelledby="scene-plan-title">
+        <header className="scene-plan-header">
+          <div><h3 id="scene-plan-title">Scenes &amp; Shots</h3><p className="muted">{showRoute(scenePlanningRoute)}</p></div>
+          {scriptLocked&&<div className="scene-plan-progress">
+            <div className="plan-status" role="status">
+              <span><strong>{plannedCount} of {staging.scenes.length}</strong> planned</span>
+              {pendingScenePlans>0&&<span className="chip attention-badge">{pendingScenePlans} need confirmation</span>}
+            </div>
+            <progress aria-label="Scenes planned" max={staging.scenes.length} value={plannedCount}/>
+          </div>}
+          <button type="button" onClick={openAI}>AI settings</button>
+        </header>
+        {!scriptLocked?<p>Approve the current script in Script Writing first.</p>:<>
+          {planningOff&&planningReason&&<p className="message" role="status">{planningReason}</p>}
+          <section className="plan-group" aria-label="Scene planning actions">
+            {selectedPlan&&<header>
+              <small className="muted">Selected scene · {selected+1} of {staging.scenes.length}</small>
+              <h4>{selectedPlan.title}</h4>
+              <p className="muted" role="status">{selectedPlan.approved?'Shots approved':selectedPlan.planned?'Shots planned, awaiting approval':'Not planned'}</p>
+            </header>}
+            <div className="scene-plan-buttons">
+              {selectedPlan?.planned&&<button type="button" className={selectedPlan.approved?undefined:'primary'} disabled={selectedApprovalOff}
+                onClick={()=>void send('approve-scene',selectedPlan.approved?'Withdrawing scene plan approval':'Approving scene plan',{version:seenVersion,sceneId:selectedPlan.id,approved:!selectedPlan.approved})}>
+                {selectedPlan.approved?'Revoke selected scene approval':'Approve selected scene plan'}
+              </button>}
+              {selectedPlan&&<button type="button" className="primary" disabled={selectedPlanningOff||!selectedPlan.id} onClick={()=>planScene(selectedPlan.id)}><AiMark/>Generate selected scene</button>}
+              <button type="button" className="primary" disabled={planningOff||!staging.scenes.some(x=>!x.planned)} onClick={()=>planSceneBatch(false)}><AiMark/>Generate missing scenes</button>
+              <button type="button" className="primary" disabled={planningOff||!staging.scenes.length} onClick={()=>planSceneBatch(true)}><AiMark/>Regenerate all scenes</button>
+              {selectedPlan&&<button type="button" disabled={selectedPlanningOff||!selectedPlan.id||!!(locked&&selectedPlan.approved)} onClick={()=>reuseScene(selectedPlan.id)}>Reuse saved response for selected scene</button>}
+              {pendingScenePlans>0&&<button type="button" disabled={disabled||locked||stale||dirtyNotes}
+                onClick={()=>saveThenRun('Confirming saved scene plans','confirm-scene-plans',{confirm:true})}>Confirm all valid saved scenes</button>}
+            </div>
+            <small className="muted">AI runs once per scene and saves each completed plan.{pendingScenePlans>0?' Confirming saved plans happens on this computer, without AI.':''}</small>
+          </section>
+          {staging.scenes[selected]&&!staging.scenes[selected].planned&&draft.scenes[selected]?.production?.shots.every(q=>q.sequences?.some(seq=>seq.fullFrame&&seq.kind==='background'))&&<details className="soft-details scene-attention" open><summary>Keep existing scene artwork requirements <span className="attention-badge">Needs attention</span></summary><p>Inspect the saved production and updated visual identity or brief before confirming. This validates the existing shot structure and speech without calling AI; it does not certify image quality.</p><button type="button" disabled={disabled||locked||stale||dirtyNotes} onClick={()=>{const item=staging.scenes[selected];if(item)saveThenRun('Confirming existing shot plan','confirm-scene-plan',{sceneId:item.id,confirm:true});}}>Confirm existing scene plan</button></details>}
+        </>}
+      </section>}
+  </>;
+  const planningReports=<>
+        {draft&&(sceneBlocks.length>0||sceneWarnings.length>0)&&<details className="soft-details scene-project-summary"><summary><strong>Project-wide planning summary</strong> · {sceneBlocks.length} blocking · {sceneWarnings.length} warnings</summary>
+          <p className="muted"><b>Creative plan:</b> {locked?'approved':'not approved'} · <b>Production readiness:</b> {sceneBlocks.length?`${sceneBlocks.length} blocking`:'no blocking issues'}</p>
+          {repairVisible&&(hasBackgroundBlocks||hasMotionBlocks)&&<div className="inline ready-issue-actions" aria-label="Bulk repairs">
+            <button type="button" disabled={repairUnavailable} onClick={e=>void openBulkRepair('repair',e.currentTarget)}><Wrench size={14}/> Repair all</button>
+            <button type="button" className="primary" disabled={repairUnavailable} onClick={e=>void openBulkRepair('approve',e.currentTarget)}>Approve all</button>
+          </div>}
+          <ul className="scene-block-list">{draft.scenes.map((scene,index)=>{const id=scene.production?.id??'';const mine=[...sceneBlocks,...sceneWarnings].filter(x=>x.sceneId===id);if(!mine.length)return null;const first=mine[0]!;return <li key={index} className="scene-block-row"><div className="scene-block-row-main"><span className="scene-block-location">Scene {index+1} · {scene.title}</span><small>{countsByScene(sceneBlocks).get(id)??0} blocking · {countsByScene(sceneWarnings).get(id)??0} warnings</small></div><div className="inline ready-issue-actions"><button type="button" onClick={()=>{setSelected(index);setChange('');showShot(first.shotId);}}>Show scene {index+1} <ArrowRight size={14}/></button></div></li>;})}</ul>
+        <div className="inline ready-issue-actions" aria-label="Shot warning repairs">
+          {repairVisible&&hasLocalWarnings&&<button type="button" disabled={repairUnavailable} onClick={()=>void previewTimingRepair('motion')}>Preview safe local fixes · No AI</button>}
+          {repairVisible&&sceneWarnings.some(x=>x.repair==='motion')&&<button type="button" disabled={repairUnavailable} onClick={e=>void openBulkRepair('repair',e.currentTarget)}><Wrench size={14}/> Review motion repairs · AI</button>}
+          {repairVisible&&retryRejected.length>0&&<button type="button" disabled={repairUnavailable||pending.length>0||!viewRepair?.route||repairRouteLimited||config.mode==='Manual'} onClick={confirmRetryRejected}><AiMark/>Retry {retryRejected.length} rejected {retryRejected.length===1?'shot':'shots'} · AI</button>}
+          {repairVisible&&approvableRepairs>0&&<button type="button" className="primary" disabled={repairUnavailable} onClick={()=>void approveBulkRepairs()}>Approve {approvableRepairs} usable {approvableRepairs===1?'repair':'repairs'}</button>}
+        </div>
+        </details>}
+        {scopedSceneBlocks.length>0&&draft&&<div className="ready-block scene-blocks" role="alert"><h4><OctagonAlert size={15}/> {scopedSceneBlocks.length} blocking {scopedSceneBlocks.length===1?'issue':'issues'} in this scene</h4>
+          <ul className="scene-block-list">{sceneBlockGroups.map((group,n)=>{
+            const at=draft.scenes.findIndex(s=>s.production?.id===group.sceneId);
+            const scene=draft.scenes[at];
+            const shotIndex=scene?.production?.shots.findIndex(s=>s.id===group.shotId)??-1;
+            const shot=scene?.production?.shots[shotIndex];
+            const repairs=[...new Set(group.issues.flatMap(issue=>issue.repair?[issue.repair]:[]))];
+            const shotId=group.shotId;
+            return <li key={n} className="scene-block-row">
+              <div className="scene-block-row-main">
+                {at>=0&&<span className="scene-block-location">Scene {at+1}{shotIndex>=0?' · Shot '+(shotIndex+1):''}</span>}
+                <strong>{shot?.title??scene?.title??'Scene planning'}</strong>
+                <ul>{group.issues.map((issue,i)=><li key={i}>{issue.text}</li>)}</ul>
+              </div>
+              <div className="inline ready-issue-actions">
+                {at>=0&&<button type="button" onClick={()=>{setSelected(at);setChange('');showShot(shotId);}}>{shotId?'Show shot':'Show scene'} <ArrowRight size={14}/></button>}
+                {repairVisible&&shotId&&repairs.map(kind=><button type="button" key={kind} disabled={repairUnavailable} onClick={e=>openRepair(kind,shotId,e.currentTarget)}><Wrench size={14}/> {repairs.length===1?'Repair':kind==='motion'?'Repair motion':'Repair visual coverage'}</button>)}
+                {repairVisible&&shotId&&repairs.includes('motion')&&<button type="button" disabled={resultsUnavailable} onClick={e=>openRepair('results',shotId,e.currentTarget)}>Repair results</button>}
+              </div>
+            </li>;
+          })}</ul></div>}
+      {draft&&scopedSceneWarnings.length>0&&<div className="ready-block scene-warnings" role="status"><h4><AlertTriangle size={15}/> {scopedSceneWarnings.length} shot {scopedSceneWarnings.length===1?'warning':'warnings'} in this scene · not blocking plan approval</h4>
+        {(()=>{
+          const warningRow=(issue:typeof scopedSceneWarnings[number],i:number)=>{
+          const at=draft.scenes.findIndex(s=>s.production?.id===issue.sceneId);
+          const scene=draft.scenes[at];
+          const shotIndex=scene?.production?.shots.findIndex(s=>s.id===issue.shotId)??-1;
+          const shot=scene?.production?.shots[shotIndex];
+          return <li key={i} className="scene-block-row">
+            <div className="scene-block-row-main">
+              {at>=0&&<span className="scene-block-location">Scene {at+1}{shotIndex>=0?' · Shot '+(shotIndex+1):''}</span>}
+              <strong>{shot?.title??scene?.title??'Scene planning'}</strong>
+              <ul><li>{issue.text}</li></ul>
+            </div>
+            <div className="inline ready-issue-actions">
+              {at>=0&&(issue.kind==='speech'?<button type="button" onClick={()=>openSpeechTiming(at,issue.shotId)}>Review speech timing · No AI <ArrowRight size={14}/></button>:<button type="button" onClick={()=>{setSelected(at);setChange('');showShot(issue.shotId);}}>{issue.shotId?'Show shot':'Show scene'} <ArrowRight size={14}/></button>)}
+              {repairVisible&&issue.shotId&&issue.repair&&<button type="button" disabled={repairUnavailable} onClick={e=>openRepair(issue.repair!,issue.shotId!,e.currentTarget)}>{issue.repair==='motion'?'Generate motion repair with AI':'Repair'}</button>}
+            </div>
+          </li>;
+          };
+          const speech=scopedSceneWarnings.filter(x=>x.kind==='speech');
+          const other=scopedSceneWarnings.filter(x=>x.kind!=='speech');
+          return <>
+            {speech.length>0&&<><h5>Speech timing</h5>
+              <div className="inline ready-issue-actions"><SpeechRebalance projectId={project.id} version={seenVersion} disabled={disabled||locked||stale||configDirty||draftDirty} label="Review timing fixes · No AI" onSaved={message=>{setFeedback(message);refresh();}}/></div>
+              <ul className="scene-block-list">{speech.map(warningRow)}</ul></>}
+            {other.length>0&&<><h5>Shot repairs</h5><ul className="scene-block-list">{other.map(warningRow)}</ul></>}
+          </>;
+        })()}</div>}
+  </>;
   return <section className="panel form creative-planner" aria-label="Creative plan">
     <header className="plan-head" hidden={!!scopedTab}>
       <span className="plan-mark" aria-hidden="true"><Sparkles size={22}/></span>
@@ -936,116 +1041,10 @@ export function CreativePlanner({project,document,routes,limits,active,jobs=[],o
 
     </div>
     <div hidden={tab!=='scenes'} className="form">
-      {staging&&draft&&<section className="panel scene-plan-panel" aria-labelledby="scene-plan-title">
-        <header className="scene-plan-header">
-          <div><h3 id="scene-plan-title">Scenes &amp; Shots</h3><p className="muted">{showRoute(scenePlanningRoute)}</p></div>
-          {scriptLocked&&<div className="scene-plan-progress">
-            <div className="plan-status" role="status">
-              <span><strong>{plannedCount} of {staging.scenes.length}</strong> planned</span>
-              {pendingScenePlans>0&&<span className="chip attention-badge">{pendingScenePlans} need confirmation</span>}
-            </div>
-            <progress aria-label="Scenes planned" max={staging.scenes.length} value={plannedCount}/>
-          </div>}
-          <button type="button" onClick={openAI}>AI settings</button>
-        </header>
-        {!scriptLocked?<p>Approve the current script in Script Writing first.</p>:<>
-          {planningOff&&planningReason&&<p className="message" role="status">{planningReason}</p>}
-          <div className="scene-plan-workspaces">
-            {selectedPlan&&<section className="plan-group scene-plan-selection" aria-label="Selected scene plan approval">
-              <header>
-                <small className="muted">Selected scene · {selected+1} of {staging.scenes.length}</small>
-                <h4>{selectedPlan.title}</h4>
-                <p className="muted" role="status">{selectedPlan.approved?'Shots approved':selectedPlan.planned?'Shots planned, awaiting approval':'Not planned'}</p>
-              </header>
-              <div className="scene-plan-buttons">
-                {selectedPlan.planned&&<button type="button" className={selectedPlan.approved?undefined:'primary'} disabled={selectedApprovalOff}
-                  onClick={()=>void send('approve-scene',selectedPlan.approved?'Withdrawing scene plan approval':'Approving scene plan',{version:seenVersion,sceneId:selectedPlan.id,approved:!selectedPlan.approved})}>
-                  {selectedPlan.approved?'Revoke selected scene approval':'Approve selected scene plan'}
-                </button>}
-                <button type="button" className="primary" disabled={selectedPlanningOff||!selectedPlan.id} onClick={()=>planScene(selectedPlan.id)}><AiMark/>Generate selected scene</button>
-                <button type="button" disabled={selectedPlanningOff||!selectedPlan.id||!!(locked&&selectedPlan.approved)} onClick={()=>reuseScene(selectedPlan.id)}>Reuse saved response for selected scene</button>
-              </div>
-            </section>}
-            <section className="plan-group" aria-labelledby="scene-batch-title">
-              <div><h4 id="scene-batch-title">All scenes</h4><p className="muted">AI runs once per scene and saves each completed plan.</p></div>
-              {pendingScenePlans>0&&<div className="scene-plan-buttons">
-                <button type="button" className="primary" disabled={disabled||locked||stale||dirtyNotes}
-                  onClick={()=>saveThenRun('Confirming saved scene plans','confirm-scene-plans',{confirm:true})}>Confirm all valid saved scenes</button>
-                <small className="muted">Confirms saved plans locally.</small>
-              </div>}
-              <div className="scene-plan-buttons">
-                <button type="button" className="primary" disabled={planningOff||!staging.scenes.some(x=>!x.planned)} onClick={()=>planSceneBatch(false)}><AiMark/>Generate missing scenes</button>
-                <button type="button" className="primary" disabled={planningOff||!staging.scenes.length} onClick={()=>planSceneBatch(true)}><AiMark/>Regenerate all scenes</button>
-              </div>
-            </section>
-          </div>
-          {staging.scenes[selected]&&!staging.scenes[selected].planned&&draft.scenes[selected]?.production?.shots.every(q=>q.sequences?.some(seq=>seq.fullFrame&&seq.kind==='background'))&&<details className="soft-details scene-attention" open><summary>Keep existing scene artwork requirements <span className="attention-badge">Needs attention</span></summary><p>Inspect the saved production and updated visual identity or brief before confirming. This validates the existing shot structure and speech without calling AI; it does not certify image quality.</p><button type="button" disabled={disabled||locked||stale||dirtyNotes} onClick={()=>{const item=staging.scenes[selected];if(item)saveThenRun('Confirming existing shot plan','confirm-scene-plan',{sceneId:item.id,confirm:true});}}>Confirm existing scene plan</button></details>}
-        </>}
-      </section>}
-        {draft&&(sceneBlocks.length>0||sceneWarnings.length>0)&&<details className="soft-details scene-project-summary"><summary><strong>Project-wide planning summary</strong> · {sceneBlocks.length} blocking · {sceneWarnings.length} warnings</summary>
-          <p className="muted"><b>Creative plan:</b> {locked?'approved':'not approved'} · <b>Production readiness:</b> {sceneBlocks.length?`${sceneBlocks.length} blocking`:'no blocking issues'}</p>
-          {repairVisible&&(hasBackgroundBlocks||hasMotionBlocks)&&<div className="inline ready-issue-actions" aria-label="Bulk repairs">
-            <button type="button" disabled={repairUnavailable} onClick={e=>void openBulkRepair('repair',e.currentTarget)}><Wrench size={14}/> Repair all</button>
-            <button type="button" className="primary" disabled={repairUnavailable} onClick={e=>void openBulkRepair('approve',e.currentTarget)}>Approve all</button>
-          </div>}
-          <ul className="scene-block-list">{draft.scenes.map((scene,index)=>{const id=scene.production?.id??'';const mine=[...sceneBlocks,...sceneWarnings].filter(x=>x.sceneId===id);if(!mine.length)return null;const first=mine[0]!;return <li key={index} className="scene-block-row"><div className="scene-block-row-main"><span className="scene-block-location">Scene {index+1} · {scene.title}</span><small>{countsByScene(sceneBlocks).get(id)??0} blocking · {countsByScene(sceneWarnings).get(id)??0} warnings</small></div><div className="inline ready-issue-actions"><button type="button" onClick={()=>{setSelected(index);setChange('');showShot(first.shotId);}}>Show scene {index+1} <ArrowRight size={14}/></button></div></li>;})}</ul>
-        <div className="inline ready-issue-actions" aria-label="Shot warning repairs">
-          {repairVisible&&hasLocalWarnings&&<button type="button" disabled={repairUnavailable} onClick={()=>void previewTimingRepair('motion')}>Preview safe local fixes · No AI</button>}
-          {repairVisible&&sceneWarnings.some(x=>x.repair==='motion')&&<button type="button" disabled={repairUnavailable} onClick={e=>void openBulkRepair('repair',e.currentTarget)}><Wrench size={14}/> Review motion repairs · AI</button>}
-          {repairVisible&&retryRejected.length>0&&<button type="button" disabled={repairUnavailable||pending.length>0||!viewRepair?.route||repairRouteLimited||config.mode==='Manual'} onClick={confirmRetryRejected}><AiMark/>Retry {retryRejected.length} rejected {retryRejected.length===1?'shot':'shots'} · AI</button>}
-          {repairVisible&&approvableRepairs>0&&<button type="button" className="primary" disabled={repairUnavailable} onClick={()=>void approveBulkRepairs()}>Approve {approvableRepairs} usable {approvableRepairs===1?'repair':'repairs'}</button>}
-        </div>
-        </details>}
-        {scopedSceneBlocks.length>0&&draft&&<div className="ready-block scene-blocks" role="alert"><h4><OctagonAlert size={15}/> {scopedSceneBlocks.length} blocking {scopedSceneBlocks.length===1?'issue':'issues'} in this scene</h4>
-          <ul className="scene-block-list">{sceneBlockGroups.map((group,n)=>{
-            const at=draft.scenes.findIndex(s=>s.production?.id===group.sceneId);
-            const scene=draft.scenes[at];
-            const shotIndex=scene?.production?.shots.findIndex(s=>s.id===group.shotId)??-1;
-            const shot=scene?.production?.shots[shotIndex];
-            const repairs=[...new Set(group.issues.flatMap(issue=>issue.repair?[issue.repair]:[]))];
-            const shotId=group.shotId;
-            return <li key={n} className="scene-block-row">
-              <div className="scene-block-row-main">
-                {at>=0&&<span className="scene-block-location">Scene {at+1}{shotIndex>=0?' · Shot '+(shotIndex+1):''}</span>}
-                <strong>{shot?.title??scene?.title??'Scene planning'}</strong>
-                <ul>{group.issues.map((issue,i)=><li key={i}>{issue.text}</li>)}</ul>
-              </div>
-              <div className="inline ready-issue-actions">
-                {at>=0&&<button type="button" onClick={()=>{setSelected(at);setChange('');showShot(shotId);}}>{shotId?'Show shot':'Show scene'} <ArrowRight size={14}/></button>}
-                {repairVisible&&shotId&&repairs.map(kind=><button type="button" key={kind} disabled={repairUnavailable} onClick={e=>openRepair(kind,shotId,e.currentTarget)}><Wrench size={14}/> {repairs.length===1?'Repair':kind==='motion'?'Repair motion':'Repair visual coverage'}</button>)}
-                {repairVisible&&shotId&&repairs.includes('motion')&&<button type="button" disabled={resultsUnavailable} onClick={e=>openRepair('results',shotId,e.currentTarget)}>Repair results</button>}
-              </div>
-            </li>;
-          })}</ul></div>}
-      {draft&&scopedSceneWarnings.length>0&&<div className="ready-block scene-warnings" role="status"><h4><AlertTriangle size={15}/> {scopedSceneWarnings.length} shot {scopedSceneWarnings.length===1?'warning':'warnings'} in this scene · not blocking plan approval</h4>
-        {(()=>{
-          const warningRow=(issue:typeof scopedSceneWarnings[number],i:number)=>{
-          const at=draft.scenes.findIndex(s=>s.production?.id===issue.sceneId);
-          const scene=draft.scenes[at];
-          const shotIndex=scene?.production?.shots.findIndex(s=>s.id===issue.shotId)??-1;
-          const shot=scene?.production?.shots[shotIndex];
-          return <li key={i} className="scene-block-row">
-            <div className="scene-block-row-main">
-              {at>=0&&<span className="scene-block-location">Scene {at+1}{shotIndex>=0?' · Shot '+(shotIndex+1):''}</span>}
-              <strong>{shot?.title??scene?.title??'Scene planning'}</strong>
-              <ul><li>{issue.text}</li></ul>
-            </div>
-            <div className="inline ready-issue-actions">
-              {at>=0&&(issue.kind==='speech'?<button type="button" onClick={()=>openSpeechTiming(at,issue.shotId)}>Review speech timing · No AI <ArrowRight size={14}/></button>:<button type="button" onClick={()=>{setSelected(at);setChange('');showShot(issue.shotId);}}>{issue.shotId?'Show shot':'Show scene'} <ArrowRight size={14}/></button>)}
-              {repairVisible&&issue.shotId&&issue.repair&&<button type="button" disabled={repairUnavailable} onClick={e=>openRepair(issue.repair!,issue.shotId!,e.currentTarget)}>{issue.repair==='motion'?'Generate motion repair with AI':'Repair'}</button>}
-            </div>
-          </li>;
-          };
-          const speech=scopedSceneWarnings.filter(x=>x.kind==='speech');
-          const other=scopedSceneWarnings.filter(x=>x.kind!=='speech');
-          return <>
-            {speech.length>0&&<><h5>Speech timing</h5>
-              <div className="inline ready-issue-actions"><SpeechRebalance projectId={project.id} version={seenVersion} disabled={disabled||locked||stale||configDirty||draftDirty} label="Review timing fixes · No AI" onSaved={message=>{setFeedback(message);refresh();}}/></div>
-              <ul className="scene-block-list">{speech.map(warningRow)}</ul></>}
-            {other.length>0&&<><h5>Shot repairs</h5><ul className="scene-block-list">{other.map(warningRow)}</ul></>}
-          </>;
-        })()}</div>}
-      {!draft?needDraft:staging&&!staging.scenes[selected]?.planned&&!draft.scenes[selected]?.production?.shots.some(q=>q.sequences?.some(seq=>seq.fullFrame&&seq.kind==='background'))?<div className="form"><h3>Script scene outline</h3><div className="scene-picker" role="group" aria-label="Script scenes">{staging.scenes.map((item,i)=><button type="button" key={item.id} aria-pressed={i===selected} onClick={()=>setSelected(i)}><strong>{item.title}</strong><small>{item.planned?'Planned':'Awaiting shot planning'}</small></button>)}</div><p>{draft.scenes[selected]?.beat}</p><small>Technical shot editing is available after this scene has been planned.</small></div>:<>
+      {!draft?needDraft:staging&&!staging.scenes[selected]?.planned&&!draft.scenes[selected]?.production?.shots.some(q=>q.sequences?.some(seq=>seq.fullFrame&&seq.kind==='background'))?<div className="form"><h3>Script scene outline</h3><div className="scene-picker" role="group" aria-label="Script scenes">{staging.scenes.map((item,i)=><button type="button" key={item.id} aria-pressed={i===selected} onClick={()=>setSelected(i)}><strong>{item.title}</strong><small>{item.planned?'Planned':'Awaiting shot planning'}</small></button>)}</div>
+        {scenePlanPanel}
+        {planningReports}
+        <p>{draft.scenes[selected]?.beat}</p><small>Technical shot editing is available after this scene has been planned.</small></div>:<>
         {tab==='scenes'&&bulkRepair&&<ShotRepairDialog title={bulkRepair==='repair'?'Check repairs across all shots':'Review usable repairs'} label={bulkTitle} close={closeBulkRepair}>
           {error&&<p className="error" role="alert">{error}</p>}
           {feedback&&<p className="status-message" role="status">{feedback}</p>}
@@ -1082,6 +1081,8 @@ export function CreativePlanner({project,document,routes,limits,active,jobs=[],o
               if(next<0)return;e.preventDefault();setSelected(next);setChange('');(e.currentTarget.parentElement?.querySelectorAll('[role="tab"]')[next] as HTMLElement)?.focus();
             }}>
             <span className="scene-tab-number">Scene {i+1}</span><span className="scene-picker-text"><b>{s.title}</b><small>{s.seconds}s · {staging&&!staging.scenes[i]?.planned?'':(s.production?.shots.length??0)+' shots · '}{staging&&!staging.scenes[i]?.planned?'Needs planning':motionSummaryLabel(s.production?.shots??[])}</small><small>{s.environment}</small></span>{(()=>{const n=sceneBlocks.filter(x=>x.sceneId===s.production?.id).length;return n?<span className="block-badge" title={`${n} blocking ${n===1?'issue':'issues'}`}><OctagonAlert size={12}/> {n}</span>:null;})()}</button>)}</div>
+        {scenePlanPanel}
+        {planningReports}
         <div id="scene-plan-panel" role="tabpanel" aria-labelledby={`scene-plan-tab-${selected}`} className="scene-tab-panel">
         <fieldset className="scene-detail" disabled={disabled||locked||stale}>
           {shot&&<>
