@@ -1,3 +1,14 @@
+## Audio Production — Phase 1: Foundation (2026-12-16)
+
+Authorised scope: optional local audio engines only. No mandatory paid API or GPU, no ComfyUI or visual generation. No engine is connected in this phase.
+
+- Database: jobs gain a scope (`scene` or `global`; global jobs need no scene). Assets gain an owner (`linked`, `global`, `retained`). Both are detected by table structure, not by `PRAGMA user_version`, because version 6 belongs to retire-generation. An old database keeps every job, notice and asset id, and a second start changes nothing.
+- All 12 `INSERT INTO jobs` sites now name their columns. Removing a project marks its kept assets `retained`.
+- Voice profiles: `voice_profiles` and `voice_profile_versions` with engine, settings, library source files and a server-stamped consent record (statement, time, record version 1). Consent is declared permission, not verified identity. Approving a version retires the previous approved one.
+- API: `GET /api/audio-production` (counts and local resources, starts nothing), profiles list, create, archive, add version, approve.
+- UI: an "Audio Production" navigation item and page with an overview, Local Resources (whisper.cpp state; voice engines shown as not connected) and a voice profile list.
+- Not done: upload, analysis, engine integration, voice testing, narration, video integration (Phases 2 to 7). Global jobs have a table and counts but no producer yet, so no job progress is wired in this phase. Windows not run.
+
 ## Scene Production V3 — Phase 8: verification (2026-12-15)
 
 Run on the final tree on macOS (this Mac), with temporary data and stand-in AI providers.
