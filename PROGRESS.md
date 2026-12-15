@@ -1,3 +1,9 @@
+## Scene Production V3 — Phase 7: Scene Preview review (2026-12-15)
+
+- Playback scope is a clear choice: this shot, the whole scene or all scenes.
+- Each shot has one review card: camera setting and movement confirmation, audio readiness, effects, captions, its blocker, a fix button for that blocker, and links to Scene References, Scene Keyframes, Scene Editor and Creative Studio.
+- Nothing is approved automatically; approval still needs a current preview. Approved scene versions are retained as before.
+
 ## Scene Production V3 — Phase 6: Captions (2026-12-15)
 
 - Six presets, size, position, enable/disable and advanced colour, background, outline and shadow, inherited Project → Scene → Shot with reset to inherited.
