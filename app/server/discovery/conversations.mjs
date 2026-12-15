@@ -57,6 +57,10 @@ export async function createDiscovery({store,dir}){
       detail TEXT, created INTEGER NOT NULL, updated INTEGER NOT NULL
     );
     CREATE UNIQUE INDEX IF NOT EXISTS one_discovery_job ON discovery_jobs(state) WHERE state='running';
+    CREATE TABLE IF NOT EXISTS discovery_saved(
+      id TEXT PRIMARY KEY, idea_id TEXT NOT NULL, revision_id TEXT NOT NULL UNIQUE, conversation_id TEXT NOT NULL,
+      card TEXT NOT NULL, edited INTEGER NOT NULL DEFAULT 0, created INTEGER NOT NULL, updated INTEGER NOT NULL
+    );
     CREATE TABLE IF NOT EXISTS discovery_notices(
       id TEXT PRIMARY KEY, job_id TEXT NOT NULL REFERENCES discovery_jobs(id),
       title TEXT NOT NULL, detail TEXT NOT NULL, created INTEGER NOT NULL, seen INTEGER NOT NULL DEFAULT 0
@@ -65,7 +69,7 @@ export async function createDiscovery({store,dir}){
   // Columns added after the first version of these tables.
   for(const [table,column,type] of [['discovery_conversations','confirmed_route',"TEXT NOT NULL DEFAULT ''"],
     ['discovery_messages','origin',"TEXT NOT NULL DEFAULT 'user'"],['discovery_messages','note',"TEXT NOT NULL DEFAULT ''"],
-    ['discovery_messages','route','TEXT'],['discovery_messages','usage','TEXT']])
+    ['discovery_messages','route','TEXT'],['discovery_messages','usage','TEXT'],['discovery_messages','refine','INTEGER']])
     if(!all(`PRAGMA table_info(${table})`).some(c=>c.name===column))store.exec(`ALTER TABLE ${table} ADD COLUMN ${column} ${type}`);
   const found=id=>{
     const row=get('SELECT * FROM discovery_conversations WHERE id=?',id);
@@ -73,11 +77,11 @@ export async function createDiscovery({store,dir}){
     return row;
   };
   const sent=key=>get('SELECT id,conversation_id FROM discovery_messages WHERE client_key=?',key);
-  const append=(conversation,text,key,now,{role='user',origin='user',note='',route=null,usage=null}={})=>{
+  const append=(conversation,text,key,now,{role='user',origin='user',note='',route=null,usage=null,refine=null}={})=>{
     const id=randomUUID();
-    run(`INSERT INTO discovery_messages(id,conversation_id,seq,role,content,client_key,created,origin,note,route,usage)
-      VALUES (?,?,(SELECT coalesce(max(seq),0)+1 FROM discovery_messages WHERE conversation_id=?),?,?,?,?,?,?,?,?)`,
-      id,conversation,conversation,role,text,key,now,origin,note,route&&JSON.stringify(route),usage&&JSON.stringify(usage));
+    run(`INSERT INTO discovery_messages(id,conversation_id,seq,role,content,client_key,created,origin,note,route,usage,refine)
+      VALUES (?,?,(SELECT coalesce(max(seq),0)+1 FROM discovery_messages WHERE conversation_id=?),?,?,?,?,?,?,?,?,?)`,
+      id,conversation,conversation,role,text,key,now,origin,note,route&&JSON.stringify(route),usage&&JSON.stringify(usage),refine);
     run('UPDATE discovery_conversations SET updated=? WHERE id=?',now,conversation);
     return id;
   };
@@ -89,17 +93,22 @@ export async function createDiscovery({store,dir}){
   const messages=id=>{
     const revisions=all('SELECT * FROM discovery_revisions WHERE conversation_id=? ORDER BY number',id);
     const numbers=new Map(revisions.map(r=>[r.id,r.number]));
-    return all('SELECT id,role,content,created,origin,note,route,usage FROM discovery_messages WHERE conversation_id=? ORDER BY seq',id).map(m=>({...m,
+    const saved=new Map(all('SELECT id,revision_id,edited FROM discovery_saved WHERE conversation_id=?',id).map(s=>[s.revision_id,s]));
+    return all('SELECT id,role,content,created,origin,note,route,usage,refine FROM discovery_messages WHERE conversation_id=? ORDER BY seq',id).map(m=>({...m,
       route:m.route&&JSON.parse(m.route),usage:m.usage&&JSON.parse(m.usage),
-      cards:revisions.filter(r=>r.message_id===m.id).map(r=>({...JSON.parse(r.card),id:r.id,ideaId:r.idea_id,number:r.number,revisesNumber:numbers.get(r.parent_id)??null}))}));
+      cards:revisions.filter(r=>r.message_id===m.id).map(r=>({...JSON.parse(r.card),id:r.id,ideaId:r.idea_id,number:r.number,revisesNumber:numbers.get(r.parent_id)??null,
+        savedId:saved.get(r.id)?.id??null,savedEdited:!!saved.get(r.id)?.edited}))}));
   };
   /** An answer and its cards. A card that revises an earlier one joins that idea as a new version; nothing is overwritten. */
-  const addReply=(conversation,{reply,cards,note},{origin,route=null,usage=null,key=null,now=Date.now()})=>{
+  const addReply=(conversation,{reply,cards,note},{origin,route=null,usage=null,key=null,ideaId=null,now=Date.now()})=>{
+    // An answer to "refine #n" with one card is a new version of #n, whether or not the answer says so.
+    const asked=get('SELECT role,refine FROM discovery_messages WHERE conversation_id=? ORDER BY seq DESC LIMIT 1',conversation);
+    if(origin!=='saved'&&asked?.role==='user'&&asked.refine&&cards.length===1&&!cards[0].revises)cards=[{...cards[0],revises:asked.refine}];
     const message=append(conversation,reply,key,now,{role:'assistant',origin,note,route,usage});
     let number=get('SELECT coalesce(max(number),0) AS n FROM discovery_revisions WHERE conversation_id=?',conversation).n;
     for(const {revises,...card} of cards){
       const parent=revises?get('SELECT id,idea_id FROM discovery_revisions WHERE conversation_id=? AND number=?',conversation,revises):null;
-      run('INSERT INTO discovery_revisions VALUES (?,?,?,?,?,?,?,?)',randomUUID(),parent?.idea_id??randomUUID(),parent?.id??null,conversation,message,++number,JSON.stringify(card),now);
+      run('INSERT INTO discovery_revisions VALUES (?,?,?,?,?,?,?,?)',randomUUID(),parent?.idea_id??ideaId??randomUUID(),parent?.id??null,conversation,message,++number,JSON.stringify(card),now);
     }
     return message;
   };
@@ -111,7 +120,7 @@ export async function createDiscovery({store,dir}){
       return all(`SELECT c.id,c.title,c.created,c.updated FROM discovery_conversations c
         WHERE ?1='' OR instr(lower(c.title),lower(?1))>0
           OR EXISTS(SELECT 1 FROM discovery_messages m WHERE m.conversation_id=c.id AND instr(lower(m.content),lower(?1))>0)
-          OR EXISTS(SELECT 1 FROM discovery_revisions r WHERE r.conversation_id=c.id AND instr(lower(r.card),lower(?1))>0)
+          OR EXISTS(SELECT 1 FROM discovery_revisions r,json_each(r.card) f WHERE r.conversation_id=c.id AND instr(lower(f.value),lower(?1))>0)
         ORDER BY c.updated DESC,c.rowid DESC`,words);
     },
     read(id){
@@ -131,7 +140,10 @@ export async function createDiscovery({store,dir}){
       found(id);
       const text=messageText(body.text),key=clientKey(body.clientKey),before=sent(key);
       if(before)return {id:before.id,created:false};
-      return {id:tx(()=>append(id,text,key,Date.now())),created:true};
+      const refine=body.refine??null;
+      if(refine!==null&&!(Number.isInteger(refine)&&get('SELECT 1 FROM discovery_revisions WHERE conversation_id=? AND number=?',id,refine)))
+        throw bad('That story card is not in this conversation.');
+      return {id:tx(()=>append(id,text,key,Date.now(),{refine})),created:true};
     },
     rename(id,body){
       found(id);

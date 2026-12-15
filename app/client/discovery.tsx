@@ -1,5 +1,5 @@
 import {useEffect,useRef,useState} from 'react';
-import {MessagesSquare,Plus,Trash2} from 'lucide-react';
+import {Bookmark,MessagesSquare,Plus,Trash2} from 'lucide-react';
 import {request} from './api.ts';
 import {Dialog} from './dialog.tsx';
 import {Elapsed,Progress} from './progress.tsx';
@@ -8,17 +8,19 @@ import {useRemembered,oneOf} from './remember.ts';
 import {AiConfirmDialog,AiMark,type AiAsk} from './ai-confirm.tsx';
 import {StoryCards} from './discovery-cards.tsx';
 import {ImportDialog,PromptDialog} from './discovery-outside.tsx';
-import {routeKey,type DiscoveryConversation,type DiscoveryMessage,type DiscoveryMode} from '../shared/discovery.ts';
+import {SavedStories} from './discovery-library.tsx';
+import {refinements,routeKey,type DiscoveryConversation,type DiscoveryMessage,type DiscoveryMode,type StoryCard} from '../shared/discovery.ts';
 import type {Provider,Route} from '../shared/creative.ts';
 import type {Job} from '../shared/model.ts';
 
 type Summary={id:string;title:string;created:number;updated:number};
+type Target={number:number;title:string};
 /** What is typed but not saved yet. The key makes sending the same text twice save it once. */
 type Draft={text:string;key:string};
 const path='/discovery/conversations';
 const date=(ms:number)=>new Date(ms).toLocaleString([], {dateStyle:'medium',timeStyle:'short'});
 const surpriseText='Surprise me with some story ideas.';
-const meta=(m:DiscoveryMessage)=>m.role==='user'?'':m.origin==='imported'?'Imported':
+const meta=(m:DiscoveryMessage)=>m.role==='user'?'':m.origin==='imported'?'Imported':m.origin==='saved'?'From Saved Stories':
   [m.route?.provider,m.route?.model,m.usage?`${m.usage.input??'?'} tokens in, ${m.usage.output??'?'} out`:''].filter(Boolean).join(' · ');
 const isDrafts=(value:unknown)=>!!value&&typeof value==='object'&&Object.values(value).every(d=>typeof d?.text==='string'&&typeof d?.key==='string');
 
@@ -32,6 +34,10 @@ export function StoryDiscovery({online,route,limits,jobs,openSettings}:{online:b
   const [asking,setAsking]=useState<{ask:AiAsk;go:()=>void}|null>(null);
   const [outside,setOutside]=useState<{prompt:string}|'import'|null>(null);
   const [version,setVersion]=useState(0);
+  const [view,setView]=useRemembered<'talk'|'saved'>('discovery.view','talk',oneOf('talk','saved'));
+  const [refining,setRefining]=useState<Target|null>(null);
+  const [custom,setCustom]=useState('');
+  const [unsaving,setUnsaving]=useState<StoryCard|null>(null);
   const [busy,setBusy]=useState('');
   const [error,setError]=useState('');
   const [listOpen,setListOpen]=useState(false);
@@ -73,7 +79,7 @@ export function StoryDiscovery({online,route,limits,jobs,openSettings}:{online:b
   const slot=selected||'new';
   const draft=drafts[slot]??{text:'',key:''};
   const forget=(id:string)=>setDrafts(all=>{const {[id]:_,...rest}=all;return rest;});
-  const choose=(id:string)=>{setSelected(id);setListOpen(false);setError('');if(!id)setTimeout(()=>input.current?.focus(),0);};
+  const choose=(id:string)=>{setSelected(id);setView('talk');setListOpen(false);setError('');if(!id)setTimeout(()=>input.current?.focus(),0);};
   const messages=shown?.messages??[];
   const waiting=messages.at(-1)?.role==='user'?messages.at(-1)!:null;
   const running=jobs.find(j=>j.state==='running');
@@ -81,9 +87,9 @@ export function StoryDiscovery({online,route,limits,jobs,openSettings}:{online:b
   const failed=waiting&&shown?.job?.messageId===waiting.id&&shown.job.state!=='running'?shown.job:null;
 
   /** Saves what is typed and answers with the conversation it belongs to. */
-  const store=async(text:string,key:string)=>{
-    const saved=await request<{id:string}>(selected?path+'/'+selected+'/messages':path,{text,clientKey:key});
-    forget(slot);
+  const store=async(text:string,key:string,refine:number|null=null,typed=true)=>{
+    const saved=await request<{id:string}>(selected?path+'/'+selected+'/messages':path,{text,clientKey:key,...(refine?{refine}:{})});
+    if(typed)forget(slot);
     if(!selected)setSelected(saved.id);
     return selected||saved.id;
   };
@@ -97,15 +103,29 @@ export function StoryDiscovery({online,route,limits,jobs,openSettings}:{online:b
       lines:['Your message and a short summary of this conversation are sent. Nothing else from your projects.','You are asked again only if the provider or model changes.'],
       ...(limited?{warn:route.provider+' reported a usage limit. Confirm to try again.'}:{}),confirm:'Send'},go:()=>go(limited)});
   };
-  const reply=(how:DiscoveryMode,message?:{text:string;key:string})=>{
+  const reply=(how:DiscoveryMode,message?:{text:string;key:string;refine?:number|null;typed?:boolean})=>{
     if(!online||!route||running)return;
     confirmed(confirmLimit=>void act('Sending',async()=>{
-      const id=message?await store(message.text,message.key):selected;
+      const id=message?await store(message.text,message.key,message.refine,message.typed):selected;
       await request(path+'/'+id+'/reply',{mode:how,confirmRoute:routeKey(route),confirmLimit});
     }));
   };
   const send=()=>{if(!route)save();else if(draft.text.trim())reply(mode,draft);};
   const surprise=()=>reply('surprise',draft.text.trim()?draft:{text:surpriseText,key:crypto.randomUUID()});
+  /** A quick change or the user's own words about one card. Without an AI it is only saved, ready for Copy Discovery Prompt. */
+  const refineCard=(text:string,refine:number|null)=>{
+    const message={text,key:crypto.randomUUID(),refine,typed:false};
+    setRefining(null);setCustom('');
+    if(route)reply('auto',message);
+    else void act('Saving your request',async()=>{await store(message.text,message.key,refine,false);});
+  };
+  const unsave=(savedId:string)=>void act('Removing the saved story',async()=>{await request('/discovery/stories/'+savedId,undefined,'DELETE');setUnsaving(null);});
+  /** Saved again to remove it, after a warning when the saved copy has edits of its own. */
+  const toggleSave=(card:StoryCard)=>{
+    if(!card.savedId)void act('Saving the story',async()=>{await request('/discovery/stories',{revisionId:card.id});});
+    else if(card.savedEdited)setUnsaving(card);
+    else unsave(card.savedId);
+  };
   const copyPrompt=()=>void act('Preparing the prompt',async()=>{
     const id=draft.text.trim()?await store(draft.text,draft.key):selected;
     const {prompt}=await request<{prompt:string}>('/discovery/prompt',{mode,...(id?{conversationId:id}:{})});
@@ -119,21 +139,24 @@ export function StoryDiscovery({online,route,limits,jobs,openSettings}:{online:b
     <div className="discovery-layout">
       <aside id="discovery-list" className={'panel discovery-list'+(listOpen?' open':'')} aria-label="Conversations">
         <button type="button" className="primary" disabled={!!busy} onClick={()=>choose('')}><Plus size={16}/> New Discovery</button>
+        <button type="button" aria-pressed={view==='saved'} onClick={()=>{setView(view==='saved'?'talk':'saved');setListOpen(false);setError('');}}><Bookmark size={16}/> Saved Stories</button>
         <input type="search" aria-label="Search conversations" placeholder="Search conversations" maxLength={200} value={query} onChange={e=>setQuery(e.target.value)}/>
         {list===null?(error?null:<Progress label="Loading conversations"/>)
-          :list.length?<ul>{list.map(c=><li key={c.id} className={c.id===selected?'selected':undefined}>
+          :list.length?<ul>{list.map(c=><li key={c.id} className={c.id===selected&&view==='talk'?'selected':undefined}>
               <button type="button" className="discovery-open" aria-current={c.id===selected||undefined} disabled={!!busy} onClick={()=>choose(c.id)}><strong>{c.title}</strong><small>{date(c.updated)}</small></button>
               <ProjectMenu title={c.title} editLabel="Rename" onEdit={()=>{setError('');setRenaming(c);}} onDelete={()=>{setError('');setDeleting(c);}}/>
             </li>)}</ul>
           :<p className="muted">{query.trim()?'No conversation matches.':'No conversations yet.'}</p>}
       </aside>
-      <div className="panel discovery-talk">
+      {view==='saved'?<SavedStories online={online} openSource={choose} keepRefining={(id,card)=>{choose(id);setVersion(v=>v+1);setRefining(card);}}/>
+      :<div className="panel discovery-talk">
         <h2>{shown?shown.title:selected?'Opening conversation':'New discovery'}</h2>
         {selected&&!shown&&!error&&<Progress label="Opening conversation"/>}
         {!selected&&<p className="muted">Start with a half-formed idea, a place, a character or a question. No project is needed.</p>}
         {shown&&<ol className="discovery-messages">{messages.map((m,i)=><li key={m.id} className={m.role} ref={i===messages.length-1?last:undefined}>
           {m.content&&<p>{m.content}</p>}
-          {!!m.cards.length&&<StoryCards cards={m.cards}/>}
+          {!!m.cards.length&&<StoryCards cards={m.cards} disabled={!online||!!busy} canRefine={!running}
+            onSave={toggleSave} onRefine={card=>{setCustom('');setRefining(card);}}/>}
           {m.note&&<p className="muted">{m.note}</p>}
           <small>{[meta(m),date(m.created)].filter(Boolean).join(' · ')}</small></li>)}</ol>}
         {writing&&<div className="discovery-status" role="status"><Progress label={writing.stage}/><small><Elapsed job={writing}/></small>
@@ -161,8 +184,23 @@ export function StoryDiscovery({online,route,limits,jobs,openSettings}:{online:b
             <button type="button" className="text-button" disabled={!online||!!busy} onClick={copyPrompt}>Copy Discovery Prompt</button>
             <button type="button" className="text-button" disabled={!online||!!busy||!!writing} onClick={()=>setOutside('import')}>Import AI Response</button></div>
         </form>
-      </div>
+      </div>}
     </div>
+    {refining&&<Dialog title={`Refine #${refining.number}: ${refining.title}`} close={()=>setRefining(null)}>
+      <form className="form dialog-form" onSubmit={e=>{e.preventDefault();if(custom.trim())refineCard(`For #${refining.number}: ${custom.trim()}`,refining.number);}}>
+        <div className="segments">{refinements.map(([label,text])=><button key={label} type="button" disabled={!online||!!busy||!!running}
+          onClick={()=>refineCard(text.replace('#n','#'+refining.number),label==='Similar stories'?null:refining.number)}>{label}</button>)}</div>
+        <label>Or describe the change<textarea rows={3} maxLength={3900} value={custom} onChange={e=>setCustom(e.target.value)}/></label>
+        <p className="muted">{route?'The earlier version is kept.':'No AI is chosen. Your request is saved, ready for Copy Discovery Prompt.'}</p>
+        <button type="submit" className="primary" disabled={!online||!!busy||!custom.trim()||!!route&&!!running}>{route?<><AiMark/>Send</>:'Save request'}</button>
+      </form>
+    </Dialog>}
+    {unsaving&&<Dialog title="Remove saved story?" close={()=>setUnsaving(null)}>
+      <div className="form dialog-form"><p>You edited <strong>{unsaving.title}</strong> in Saved Stories. Removing it discards those edits.</p>
+        <div className="inline"><button type="button" onClick={()=>setUnsaving(null)}>Cancel</button>
+          <button type="button" className="danger" disabled={!online||!!busy} onClick={()=>unsave(unsaving.savedId!)}>Remove</button></div>
+      </div>
+    </Dialog>}
     {asking&&<AiConfirmDialog ask={asking.ask} confirmLabel="Send" onCancel={()=>setAsking(null)} onConfirm={()=>{const {go}=asking;setAsking(null);go();}}/>}
     {outside==='import'?<ImportDialog conversationId={selected} online={online} close={()=>setOutside(null)} done={id=>{setOutside(null);setSelected(id);setVersion(v=>v+1);}}/>
       :outside&&<PromptDialog prompt={outside.prompt} close={()=>setOutside(null)}/>}

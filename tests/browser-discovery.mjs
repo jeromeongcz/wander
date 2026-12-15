@@ -159,3 +159,76 @@ test('a reply is confirmed, shown as cards, cancelled, retried, copied and impor
     await page.close();
   }
 });
+
+test('stories are saved, refined, copied, edited, found again and kept after their conversation is deleted',async t=>{
+  const chrome=await chromium.launch({executablePath:process.env.WANDERER_BROWSER,args:['--no-sandbox']});
+  t.after(()=>chrome.close());
+  for(const [width,height] of [[1280,900],[390,844],[320,700]]){
+    const p=provider(),f=await app(t,{creativeAdapters:p.adapters});
+    await f.post('/ai/routes',{default:{provider:'Codex',model:'fixture-model',reasoning:'default'},overrides:{}});
+    const context=await chrome.newContext({viewport:{width,height},permissions:['clipboard-read','clipboard-write']});
+    const page=await context.newPage(),errors=[];
+    page.on('pageerror',e=>errors.push(e.message));
+    const shot=async name=>{if(process.env.WANDERER_DISCOVERY_SCREENSHOT)await page.screenshot({path:`${process.env.WANDERER_DISCOVERY_SCREENSHOT}-${width}-${name}.png`});};
+    const fits=async()=>assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth)<=width,`overflow at ${width}px`);
+    const showList=async()=>{const toggle=page.getByRole('button',{name:'Conversations'});if(await toggle.isVisible()&&await toggle.getAttribute('aria-expanded')!=='true')await toggle.click();};
+    await page.goto(f.url()+'/',{waitUntil:'domcontentloaded'});
+    await page.getByRole('navigation',{name:'Main navigation'}).getByRole('button',{name:'Story Discovery'}).click();
+    await page.getByRole('textbox',{name:'Your story idea'}).fill('Ideas about a lighthouse');
+    await page.getByRole('button',{name:'Send',exact:true}).click();
+    await page.getByRole('dialog',{name:'Send to AI?'}).getByRole('button',{name:'Send'}).click();
+    const ledger=page.getByRole('article',{name:'Idea 1: The Tide Ledger'});
+    await ledger.getByRole('button',{name:'Save'}).click();
+    await ledger.getByRole('button',{name:'Saved'}).waitFor();
+    await ledger.getByRole('button',{name:'Copy'}).click();
+    await ledger.getByRole('button',{name:'Copied'}).waitFor();
+    assert.match(await page.evaluate(()=>navigator.clipboard.readText()),/^The Tide Ledger\n[\s\S]*Hook: The last entry is tomorrow\./);
+    await page.getByRole('article',{name:'Idea 3: The Keeper Below'}).getByRole('button',{name:'Refine'}).click();
+    const refine=page.getByRole('dialog',{name:'Refine #3: The Keeper Below'});
+    await fits();await shot('refine');
+    await refine.getByRole('button',{name:'Darker'}).click();
+    await page.getByRole('article',{name:'Idea 4: The Keeper Below the Keeper'}).getByText('New version of #3').waitFor();
+    await page.getByText('Make #3 darker.').waitFor();
+
+    await showList();
+    await page.getByRole('button',{name:'Saved Stories'}).click();
+    const story=page.getByRole('article',{name:'Saved story: The Tide Ledger'});
+    await story.waitFor();
+    await fits();await shot('saved');
+    await page.getByRole('searchbox',{name:'Search saved stories'}).fill('nothing like this');
+    await page.getByText('No saved story matches.').waitFor();
+    await page.getByRole('searchbox',{name:'Search saved stories'}).fill('');
+    await page.getByRole('combobox',{name:'Type'}).selectOption('Folklore');
+    await page.getByText('No saved story matches.').waitFor();
+    await page.getByRole('combobox',{name:'Type'}).selectOption('');
+    await story.getByRole('button',{name:'Edit'}).click();
+    const edit=page.getByRole('dialog',{name:'Edit saved story'});
+    await edit.getByRole('textbox',{name:'Title'}).fill('The Tide Book');
+    await edit.getByRole('button',{name:'Save changes'}).click();
+    const book=page.getByRole('article',{name:'Saved story: The Tide Book'});
+    await book.getByRole('button',{name:'Keep refining'}).click();
+    const again=page.getByRole('dialog',{name:'Refine #5: The Tide Book'});
+    await again.getByRole('button',{name:'Close'}).click();
+    await page.getByRole('article',{name:'Idea 5: The Tide Book'}).getByRole('button',{name:'Saved'}).waitFor();
+
+    await showList();
+    await page.getByRole('button',{name:'Options for Ideas about a lighthouse'}).click();
+    await page.getByRole('button',{name:'Delete',exact:true}).click();
+    await page.getByRole('dialog',{name:'Delete conversation?'}).getByRole('button',{name:'Delete'}).click();
+    await page.getByText('No conversations yet.').waitFor({state:'attached'});
+    await showList();
+    await page.getByRole('button',{name:'Saved Stories',pressed:false}).click();
+    await book.getByText('Conversation deleted').waitFor();
+    assert.equal(await book.getByRole('button',{name:'Source conversation'}).count(),0);
+    await page.reload();
+    await book.waitFor();
+    await book.getByRole('button',{name:'Delete'}).click();
+    await page.getByRole('dialog',{name:'Delete saved story?'}).getByRole('button',{name:'Delete'}).click();
+    await page.getByText('Nothing saved yet.',{exact:false}).waitFor();
+    await fits();
+    assert.equal(p.requests,2,'saving, editing and keep refining use no AI');
+    assert.equal((await f.state()).projects.length,0);
+    assert.deepEqual(errors,[]);
+    await context.close();
+  }
+});

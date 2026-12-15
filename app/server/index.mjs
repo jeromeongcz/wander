@@ -31,6 +31,7 @@ import {retireGeneration} from './retire-generation.mjs';
 import { createDiscovery, DiscoveryError } from './discovery/conversations.mjs';
 import { createDiscoveryJobs } from './discovery/jobs.mjs';
 import { createOutside } from './discovery/outside.mjs';
+import { createLibrary } from './discovery/library.mjs';
 import { createRequirements } from './references/requirements.mjs';
 import { createReferenceUpload } from './references/reference-upload.mjs';
 import { createProviders } from './creative/providers.mjs';
@@ -157,7 +158,7 @@ export async function start({port=4318, dir=join(mainDir,'workspace'), developme
     unread: unread+talk.unread+exp.unread+get('SELECT count(*) AS count FROM notices WHERE seen=0').count,
   });};
   let addr;
-  let discovery,replies,outside;
+  let discovery,replies,outside,library;
   let closing = false;
   let ready = false;
 
@@ -358,6 +359,23 @@ export async function start({port=4318, dir=join(mainDir,'workspace'), developme
         if(p.endsWith('/prompt'))return reply(res,200,outside.prompt(body));
         const {preview,created,...saved}=outside.bring(body);
         return reply(res,created?201:200,preview??saved);
+      }catch(error){
+        if(error instanceof DiscoveryError)throw new Fault(error.status,error.message);
+        throw error;
+      }
+    }
+    const story=new RegExp(`^/api/discovery/stories(?:/(${uuid})(/refine)?)?$`).exec(p);
+    if(story){
+      const [,id,refine]=story;
+      try{
+        if(method==='GET'&&!id)return reply(res,200,library.list(Object.fromEntries(url.searchParams)));
+        if(method==='DELETE'&&id&&!refine)return reply(res,200,library.remove(id));
+        if(method==='POST'){
+          const body=await jsonBody(req,32_000);
+          if(id)return reply(res,200,refine?library.refine(id):library.edit(id,body));
+          const {created,...saved}=library.save(body);
+          return reply(res,created?201:200,saved);
+        }
       }catch(error){
         if(error instanceof DiscoveryError)throw new Fault(error.status,error.message);
         throw error;
@@ -817,6 +835,7 @@ export async function start({port=4318, dir=join(mainDir,'workspace'), developme
     discovery=await createDiscovery({store,dir});
     replies=createDiscoveryJobs({store,publish,conversations:discovery,creative,adapters});
     outside=createOutside({store,conversations:discovery});
+    library=createLibrary({store,conversations:discovery});
     tx(() => {
       for (const job of all("SELECT j.id,j.name,r.kind AS sequence_operation,i.job_id AS scene_import FROM jobs j LEFT JOIN sequence_job_requests r ON r.job_id=j.id LEFT JOIN scene_import_jobs i ON i.job_id=j.id WHERE j.state='running'")) {
         const detail=job.sequence_operation?'WanderHub stopped during this sequence operation. Completed work was kept; retry the saved operation.':

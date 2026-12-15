@@ -2579,7 +2579,12 @@ dialog.shot-reference-preview img{display:block;max-width:100%;max-height:70svh;
 .discovery-cards{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,220px),1fr));gap:10px}
 .discovery-cards li{display:grid;min-width:0}
 .discovery-cards article{display:flex;flex-direction:column;gap:7px;padding:12px;border:1px solid var(--border);border-radius:12px;background:var(--surface);overflow-wrap:anywhere}
-.discovery-cards article button{margin-top:auto;align-self:flex-start}
+.discovery-actions{margin-top:auto;display:flex;flex-wrap:wrap;gap:6px}
+.discovery-actions button[aria-pressed=true],.discovery-list>button[aria-pressed=true]{border-color:var(--accent);background:color-mix(in srgb,var(--control) 80%,var(--accent))}
+.discovery-library{align-content:start;justify-content:flex-start}
+.discovery-filters{display:flex;flex-wrap:wrap;gap:8px}
+.discovery-filters input{flex:2;min-width:180px}
+.discovery-filters select{flex:1;min-width:130px;width:auto}
 .discovery-card-top{display:flex;justify-content:space-between;align-items:center;gap:8px}
 .discovery-hook{color:var(--muted);font-style:italic}
 .discovery-details{display:grid;gap:8px;white-space:pre-wrap;overflow-wrap:anywhere}

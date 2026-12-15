@@ -52,6 +52,9 @@ test('conversations are renamed, searched by title or words, and deleted alone',
   assert.deepEqual(await titles('stubborn'),['A robot gardener']);
   assert.deepEqual(await titles('100%'),['A robot gardener']);
   assert.deepEqual(await titles('%'),['A robot gardener'],'a percent sign is searched as text');
+  await f.post('/discovery/import',{text:JSON.stringify({reply:'',cards:[{title:'Glass Bell',premise:'It rings.',type:'Fiction'}]}),apply:true,conversationId:b,clientKey:randomUUID()});
+  assert.deepEqual(await titles('glass bell'),['A robot gardener'],'card words are searched');
+  assert.deepEqual(await titles('premise'),[],'card field names are not words in the card');
   assert.equal((await remove(f,'/discovery/conversations/'+b)).status,200);
   assert.deepEqual(await titles(''),['River tale']);
   assert.equal((await get(f,'/'+b)).status,404);
@@ -80,7 +83,7 @@ test('an existing database is backed up once before the discovery tables are add
   await f.post('/projects',{title:'Older work',kind:'Folklore',format:'16:9'});
   await f.stop();
   const old=new DatabaseSync(join(dir,'wanderer.sqlite'));
-  for(const table of ['notices','jobs','revisions','messages','conversations'])old.exec('DROP TABLE discovery_'+table);
+  for(const table of ['saved','notices','jobs','revisions','messages','conversations'])old.exec('DROP TABLE discovery_'+table);
   old.close();
   await f.restart();await f.stop();await f.restart();
   const made=await backups();
@@ -91,7 +94,7 @@ test('an existing database is backed up once before the discovery tables are add
   copy.close();
   const live=new DatabaseSync(join(dir,'wanderer.sqlite'),{readOnly:true});
   assert.equal(live.prepare('PRAGMA user_version').get().user_version,6,'the schema version is left alone');
-  for(const table of ['conversations','messages','revisions','jobs','notices'].map(name=>'discovery_'+name))
+  for(const table of ['conversations','messages','revisions','jobs','notices','saved'].map(name=>'discovery_'+name))
     assert.deepEqual(live.prepare(`PRAGMA foreign_key_list(${table})`).all().filter(key=>!key.table.startsWith('discovery_')),[],'nothing here can be cascaded away with a project');
   live.close();
 });

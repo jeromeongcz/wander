@@ -16,8 +16,8 @@ A top-level workspace to brainstorm, research, refine and save story ideas befor
 ## Phases
 - [x] 0: architecture review.
 - [x] 1: tab, workspace, conversation list, saving, responsive layout (approved).
-- [ ] 2: AI replies, story cards, follow-ups, status, retry and cancel, Copy Prompt and Import (implemented against a fake provider, awaiting review).
-- [ ] 3: refinement, versions, saved stories library.
+- [x] 2: AI replies, story cards, follow-ups, status, retry and cancel, Copy Prompt and Import (approved; checked with a fake provider only).
+- [ ] 3 (implemented, awaiting review): refinement, versions, saved stories library.
 - [ ] 4: research, sources, fact and fiction classification.
 - [ ] 5: Create Project.
 - [ ] 6: end-to-end, migration, failure, recovery, accessibility and performance checks; documentation.
@@ -34,3 +34,8 @@ Jobs and notices require a project or scene, so Discovery has its own job and no
 - Cards are numbered through the conversation. A changed card is a new version of the same idea; the old one is kept.
 - Nothing can be researched yet. The request says so, and Fact-based and Folklore cards are marked "not checked".
 - Outside assistants: [the import format](docs/STORY-DISCOVERY-FORMAT.md).
+
+## Refining and Saved Stories
+- Refining one card always gives a new version of it; "Similar stories" gives new ideas instead. The earlier card stays.
+- A saved story keeps its own copy, so editing it does not change the conversation, and deleting the conversation does not delete it.
+- **Keep refining** reopens the source conversation. If the story was edited, or the conversation was deleted, the saved copy is added there (or in a new conversation) as a new version. No AI request is made.
