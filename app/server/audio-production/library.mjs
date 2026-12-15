@@ -81,6 +81,8 @@ export function createAudioLibrary({ store, media, publish = () => {}, probeFile
   store.exec(`CREATE TABLE IF NOT EXISTS audio_generations(
     id TEXT PRIMARY KEY REFERENCES audio_library(id), engine TEXT NOT NULL, engine_version TEXT, text TEXT NOT NULL, language TEXT NOT NULL, seed INTEGER,
     reference_id TEXT NOT NULL, settings TEXT NOT NULL DEFAULT '{}', metrics TEXT NOT NULL DEFAULT '{}', created INTEGER NOT NULL)`);
+  for (const [column, type] of [['version_id', 'TEXT'], ['batch_id', 'TEXT'], ['naturalness', 'INTEGER'], ['similarity', 'INTEGER'], ['review_note', 'TEXT'], ['reviewed_at', 'INTEGER']])
+    if (!all('PRAGMA table_info(audio_generations)').some(c => c.name === column)) store.exec(`ALTER TABLE audio_generations ADD COLUMN ${column} ${type}`);
   run("UPDATE audio_library_analysis SET status='failed', detail='Analysis stopped when WanderHub closed. Analyse again.' WHERE status='running'");
   // Extraction that was running when WanderHub stopped can only be started again: the video is kept, the entry says so.
   run("UPDATE audio_library SET status='failed', detail='Extraction stopped when WanderHub closed. Delete this video and add it again.' WHERE status='extracting'");
@@ -118,7 +120,8 @@ export function createAudioLibrary({ store, media, publish = () => {}, probeFile
     role: r.role, window: r.role === 'sample' ? { start: r.sample_start, end: r.sample_end } : null,
     samples: r.role === 'sample' ? [] : all("SELECT id, sample_start, sample_end, bytes FROM audio_library l JOIN (SELECT id AS aid, bytes FROM assets) a ON a.aid=l.id WHERE source_id=? AND role='sample' ORDER BY sample_start", r.id)
       .map(x => ({ id: x.id, start: x.sample_start, end: x.sample_end, bytes: x.bytes })),
-    generation: (g => g ? { engine: g.engine, engineVersion: g.engine_version, text: g.text, language: g.language, seed: g.seed, referenceId: g.reference_id, settings: JSON.parse(g.settings), metrics: JSON.parse(g.metrics), created: g.created } : null)(get('SELECT * FROM audio_generations WHERE id=?', r.id)),
+    generation: (g => g ? { engine: g.engine, engineVersion: g.engine_version, text: g.text, language: g.language, seed: g.seed, referenceId: g.reference_id, settings: JSON.parse(g.settings), metrics: JSON.parse(g.metrics), created: g.created, versionId: g.version_id, batchId: g.batch_id,
+      review: g.reviewed_at == null ? null : { naturalness: g.naturalness, similarity: g.similarity, note: g.review_note, reviewedAt: g.reviewed_at } } : null)(get('SELECT * FROM audio_generations WHERE id=?', r.id)),
     analysis: (a => a ? { status: a.status, detail: a.detail, jobId: a.job_id, result: a.result ? JSON.parse(a.result) : null } : null)(get('SELECT * FROM audio_library_analysis WHERE id=?', r.id)),
   });
   const need = id => row(id) ?? fail(404, 'That file is not in the audio library.');
@@ -193,6 +196,16 @@ export function createAudioLibrary({ store, media, publish = () => {}, probeFile
     file(id) { const r = need(id); return { path: join(media, r.id), mime: r.mime, name: r.name }; },
     entry: id => view(need(id)),
 
+    /** A person's rating of a test clip: how natural it sounds and how much it sounds like the reference, 1 to 5. */
+    review(id, { naturalness, similarity, note } = {}) {
+      const r = need(id), g = get('SELECT version_id FROM audio_generations WHERE id=?', id);
+      if (r.role !== 'generated' || !g?.version_id) fail(400, 'Only clips from a voice test can be rated.');
+      for (const [name, value] of [['Naturalness', naturalness], ['Similarity', similarity]]) if (!Number.isInteger(value) || value < 1 || value > 5) fail(400, `${name} must be a whole number from 1 to 5.`);
+      if (note !== undefined && note !== null && (typeof note !== 'string' || note.length > 500)) fail(400, 'A note can be up to 500 characters.');
+      run('UPDATE audio_generations SET naturalness=?, similarity=?, review_note=?, reviewed_at=? WHERE id=?', naturalness, similarity, note?.trim() || null, now(), id);
+      publish(); return view(row(id));
+    },
+
     /** Keep a clip an engine made (already written to media/<id>) as a library file labelled generated, with everything that produced it. */
     async addGenerated(id, { referenceId, generation }) {
       const reference = need(referenceId), path = join(media, id);
@@ -205,8 +218,8 @@ export function createAudioLibrary({ store, media, publish = () => {}, probeFile
       tx(() => {
         insertEntry(id, { name: `Generated test clip from ${reference.name}`, mime: 'audio/wav', bytes, kind: 'audio', sourceId: referenceId, role: 'generated', sha: hash.digest('hex'), duration,
           rate: Number(audio.sample_rate) || null, channels: Number(audio.channels) || null, status: 'ready' });
-        run('INSERT INTO audio_generations(id,engine,engine_version,text,language,seed,reference_id,settings,metrics,created) VALUES (?,?,?,?,?,?,?,?,?,?)', id, generation.engine, generation.engineVersion ?? null,
-          generation.text, generation.language, generation.seed ?? null, referenceId, JSON.stringify(generation.settings ?? {}), JSON.stringify(generation.metrics ?? {}), now());
+        run('INSERT INTO audio_generations(id,engine,engine_version,text,language,seed,reference_id,settings,metrics,created,version_id,batch_id) VALUES (?,?,?,?,?,?,?,?,?,?,?,?)', id, generation.engine, generation.engineVersion ?? null,
+          generation.text, generation.language, generation.seed ?? null, referenceId, JSON.stringify(generation.settings ?? {}), JSON.stringify(generation.metrics ?? {}), now(), generation.versionId ?? null, generation.batchId ?? null);
       });
       publish(); return view(row(id));
     },

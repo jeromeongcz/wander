@@ -149,7 +149,7 @@ export async function start({port=4318, dir=join(mainDir,'workspace'), developme
   const mediaCandidates=createMediaCandidates({store,media,resolveCoverageTarget:(projectId,fingerprint,mode)=>sequences.videoCoverageTarget(projectId,fingerprint,mode),resolveCoverage:(projectId,fingerprint,coverage)=>coverage==='keyframe'?sequences.keyframeCoverage(projectId,fingerprint,coverage):sequences.openingCoverage(projectId,fingerprint,coverage)});
   // CR-002: the machine-wide lock file is used by the real launchers only (machineLock), so tests keep their own locks.
   const heavyLock=createHeavyLock({store,lockDir:machineLock?lockDirectory():null});
-  const voiceEngines=createVoiceEngines({store,library:audioLibrary,media,lock:heavyLock,publish,...engineOptions});
+  const voiceEngines=createVoiceEngines({store,library:audioLibrary,profiles:voiceProfiles,media,lock:heavyLock,publish,...engineOptions});
   const exporter=await createExporter({store,dir,media,publish,motion,sound,creative,timeline,renderer,lock:heavyLock,sequences:sequenceProvider});
   const requirements=createRequirements({store,publish,artwork});
   const imagegen=createPictures({store,publish,requirements});
@@ -429,7 +429,11 @@ export async function start({port=4318, dir=join(mainDir,'workspace'), developme
           publish();return reply(res,profileTail[2]==='versions'?201:200,made);
         }
         const versionApprove=new RegExp(`^/api/audio-production/versions/(${uuid})/approve$`).exec(p);
-        if(versionApprove&&method==='POST'){const done=voiceProfiles.approve(versionApprove[1]);publish();return reply(res,200,done);}
+        if(versionApprove&&method==='POST'){const done=voiceProfiles.approve(versionApprove[1],await jsonBody(req,4_000));publish();return reply(res,200,done);}
+        const versionTest=new RegExp(`^/api/audio-production/versions/(${uuid})/tests$`).exec(p);
+        if(versionTest&&method==='POST')return reply(res,202,await voiceEngines.testVersion(versionTest[1],await jsonBody(req,16_000)));
+        const clipReview=new RegExp(`^/api/audio-production/clips/(${uuid})/review$`).exec(p);
+        if(clipReview&&method==='POST'){const done=audioLibrary.review(clipReview[1],await jsonBody(req,4_000));return reply(res,200,done);}
       }catch(error){await drain(req);if(error instanceof AudioProductionError||error instanceof LibraryError||error instanceof EngineError)throw new Fault(error.status,error.message);throw error;}
     }
     // Optional local speech recognition: status, a consent-gated model download and its cancel. Nothing downloads on its own.

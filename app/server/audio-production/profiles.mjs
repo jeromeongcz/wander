@@ -3,6 +3,9 @@ import { randomUUID } from 'node:crypto';
 /** Version of the wording and fields stored with a consent confirmation. Raise it when the consent record changes. */
 export const CONSENT_RECORD_VERSION = 1;
 
+/** What a voice must show before it is approved: enough clips that a person listened to and rated, and ratings that are not poor. */
+export const MIN_REVIEWED = 3, MIN_AVERAGE = 3.5;
+
 export class AudioProductionError extends Error {
   constructor(status, message) { super(message); this.status = status; }
 }
@@ -21,6 +24,23 @@ const text = (value, name, max) => {
  */
 export function createVoiceProfiles({ store, now = () => Date.now() }) {
   const { get, all, run, tx } = store;
+  // Voice testing (phase 5): when a version was last tested, and the reason given if it was approved without meeting the checks.
+  for (const [column, type] of [['tested_at', 'INTEGER'], ['approval_note', 'TEXT']])
+    if (!all('PRAGMA table_info(voice_profile_versions)').some(c => c.name === column)) store.exec(`ALTER TABLE voice_profile_versions ADD COLUMN ${column} ${type}`);
+
+  /** Test clips of one version and how they were rated, with what is still missing before approval. */
+  function testsOf(versionId) {
+    let rows = [];
+    try { rows = all('SELECT naturalness, similarity FROM audio_generations WHERE version_id=?', versionId); } catch { /* the library has not made its tables yet */ }
+    const reviewed = rows.filter(r => r.naturalness != null && r.similarity != null);
+    const mean = key => reviewed.length ? Math.round(reviewed.reduce((n, r) => n + r[key], 0) / reviewed.length * 100) / 100 : null;
+    const naturalness = mean('naturalness'), similarity = mean('similarity'), reasons = [];
+    if (reviewed.length < MIN_REVIEWED) reasons.push(`Listen to and rate at least ${MIN_REVIEWED} test clips first (${reviewed.length} rated so far).`);
+    if (reviewed.some(r => r.naturalness === 1 || r.similarity === 1)) reasons.push('A clip was rated 1, which means a clear fault. Test again or fix the reference.');
+    if (naturalness !== null && naturalness < MIN_AVERAGE) reasons.push(`The average naturalness is ${naturalness}; it needs to be ${MIN_AVERAGE} or more.`);
+    if (similarity !== null && similarity < MIN_AVERAGE) reasons.push(`The average similarity is ${similarity}; it needs to be ${MIN_AVERAGE} or more.`);
+    return { clips: rows.length, reviewed: reviewed.length, naturalness, similarity, ready: reasons.length === 0, reasons };
+  }
 
   const versionOut = row => ({
     id: row.id, profileId: row.profile_id, version: row.version, state: row.state,
@@ -28,7 +48,7 @@ export function createVoiceProfiles({ store, now = () => Date.now() }) {
     settings: JSON.parse(row.settings), sourceAssetIds: JSON.parse(row.source_asset_ids),
     consent: row.consent_confirmed_at == null ? null
       : { confirmedAt: row.consent_confirmed_at, statement: row.consent_statement, recordVersion: row.consent_record_version },
-    created: row.created, approvedAt: row.approved_at,
+    created: row.created, approvedAt: row.approved_at, testedAt: row.tested_at ?? null, approvalNote: row.approval_note ?? null, tests: testsOf(row.id),
   });
   const profileOut = row => ({
     id: row.id, name: row.name, language: row.language, state: row.state, created: row.created, updated: row.updated,
@@ -70,18 +90,38 @@ export function createVoiceProfiles({ store, now = () => Date.now() }) {
     return versionOut(get('SELECT * FROM voice_profile_versions WHERE id=?', id));
   }
 
-  function approve(versionId) {
+  function approve(versionId, { override = false, reason } = {}) {
     const row = get('SELECT * FROM voice_profile_versions WHERE id=?', versionId) ?? fail(404, 'That voice version does not exist.');
     if (!['draft', 'tested'].includes(row.state)) fail(409, `This version is already ${row.state}.`);
     if (row.consent_confirmed_at == null) fail(409, 'This version has no consent record.');
+    const tests = testsOf(versionId), problems = row.state === 'tested' ? tests.reasons : ['Test the voice first: speak a few sentences in it and rate them.'];
+    let note = null;
+    if (problems.length) {
+      if (override !== true) fail(409, problems.join(' '));
+      const why = typeof reason === 'string' ? reason.trim() : '';
+      if (why.length < 10 || why.length > 300) fail(400, 'Explain in 10 to 300 characters why this voice is approved without meeting the checks.');
+      note = `Approved without meeting the checks (${problems.join(' ')}) Reason given: ${why}`;
+    }
     const at = now();
     tx(() => {
       run("UPDATE voice_profile_versions SET state='retired' WHERE profile_id=? AND state='approved'", row.profile_id);
-      run("UPDATE voice_profile_versions SET state='approved', approved_at=? WHERE id=?", at, versionId);
+      run("UPDATE voice_profile_versions SET state='approved', approved_at=?, approval_note=? WHERE id=?", at, note, versionId);
       run("UPDATE voice_profiles SET state='approved', updated=? WHERE id=?", at, row.profile_id);
     });
     return versionOut(get('SELECT * FROM voice_profile_versions WHERE id=?', versionId));
   }
+
+  /** What a voice test needs to know about a version. Throws when the version or its profile cannot be tested. */
+  function forTest(versionId) {
+    const row = get('SELECT * FROM voice_profile_versions WHERE id=?', versionId) ?? fail(404, 'That voice version does not exist.');
+    const profile = get('SELECT * FROM voice_profiles WHERE id=?', row.profile_id);
+    if (profile.state === 'archived') fail(409, 'This voice profile is archived.');
+    if (!['draft', 'tested'].includes(row.state)) fail(409, `This version is already ${row.state}.`);
+    if (!/^en(-|$)/.test(profile.language)) fail(400, 'Only English has been checked so far, so only English voices can be tested.');
+    return { versionId, profileId: profile.id, language: 'en', sourceAssetIds: JSON.parse(row.source_asset_ids), state: row.state };
+  }
+  /** A finished test marks a version that was only a draft as tested. */
+  function markTested(versionId) { run("UPDATE voice_profile_versions SET state='tested', tested_at=? WHERE id=? AND state IN ('draft','tested')", now(), versionId); }
 
   function archive(profileId) {
     need(profileId);
@@ -97,7 +137,7 @@ export function createVoiceProfiles({ store, now = () => Date.now() }) {
   const globalAssets = () => get("SELECT count(*) AS n FROM assets WHERE owner='global'").n;
   const globalJobs = () => get("SELECT count(*) AS n FROM jobs WHERE scope='global'").n;
 
-  return { list, create, addVersion, approve, archive, counts, globalAssets, globalJobs };
+  return { list, create, addVersion, approve, archive, counts, globalAssets, globalJobs, forTest, markTested };
 }
 
 /** What the Audio Production page shows as local resources. It only reports state; nothing is started or downloaded. */
