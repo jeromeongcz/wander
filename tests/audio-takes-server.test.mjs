@@ -1,0 +1,159 @@
+import assert from 'node:assert/strict';
+import test from 'node:test';
+import {app,until,job} from './helpers/app-fixtures.mjs';
+import {sequenceControlFixture} from './helpers/sequence-control-fixture.mjs';
+import {synthAmbience} from '../app/server/audio/engine.mjs';
+import {DatabaseSync} from 'node:sqlite';
+import {join} from 'node:path';
+import {legacyAudioKey} from '../app/server/sequence/audio.mjs';
+
+// Phase 1 recording reliability, end to end with imported WAV files only (no speech engine, no AI).
+async function cueSetup(t){
+  const f=await app(t),setup=await sequenceControlFixture(f,{shotLengths:[4,3,3,2],duration:12,audio:true});
+  const sceneId=(await f.state()).scenes.find(s=>s.project_id===setup.id).id;
+  const sheet=async()=>(await f.get(setup.scope)).body;
+  const cue=async id=>(await sheet()).audio.find(a=>a.id===id);
+  const narration=(await sheet()).audio.filter(a=>a.kind==='narration');
+  let n=0;
+  async function importWav(seconds){
+    // Different lengths give different files, so each import is its own recording.
+    const body=synthAmbience(seconds+(n++)*0.001),known=new Set((await f.state()).assets.map(a=>a.id));
+    const r=await fetch(f.url()+'/api/scenes/'+sceneId+'/sound/import/effect',{method:'POST',headers:{'x-wanderer':'1','content-type':'audio/wav','x-file-name':'take'+n},body});
+    assert.equal(r.status,201,await r.clone().text());
+    return (await f.state()).assets.find(a=>!known.has(a.id)&&a.mime==='audio/wav'&&a.scene_id===sceneId).id;
+  }
+  async function assign(sequenceId,seconds,expected='completed'){
+    const sourceId=await importWav(seconds);
+    const r=await f.post(setup.scope+'/audio',{sourceId,sequenceId});
+    if(r.status!==202)return r;
+    await until(async()=>(await job(f,r.body.id))?.state!=='running','audio cue did not finish',60000);
+    assert.equal((await job(f,r.body.id)).state,expected);
+    return {status:202,sourceId};
+  }
+  return {f,setup,sheet,cue,narration,assign,importWav,sceneId};
+}
+
+test('speech longer than its slot is kept with its true length, flagged, and blocks preview instead of being refused',async t=>{
+  const {f,setup,cue,narration,assign}=await cueSetup(t);
+  const id=narration[0].id,slot=setup.shot.sequences.find(s=>s.id===id);
+  const seconds=slot.end-slot.start+1.5;
+  await assign(id,seconds);
+  const item=await cue(id);
+  assert.equal(item.hasAudio,true);
+  assert.ok(item.duration>seconds-.1,'true length kept, not cut to the slot ('+item.duration+')');
+  assert.equal(item.overlong,true);
+  const preview=await f.post(`/projects/${setup.id}/sequences/preview`,{all:true,fps:30});
+  assert.equal(preview.status,409);
+  assert.match(preview.body.error??JSON.stringify(preview.body),/longer than/i);
+});
+
+test('a new recording over an existing one waits for acceptance, and is not made twice',async t=>{
+  const {f,setup,cue,narration,assign}=await cueSetup(t);
+  const id=narration[0].id;
+  await assign(id,1);
+  const first=(await cue(id)).assetId;
+  assert.ok(first,'the first take is accepted at once');
+  await assign(id,1.2);
+  let item=await cue(id);
+  assert.equal(item.assetId,first,'the active take is unchanged');
+  assert.ok(item.pending?.assetId&&item.pending.assetId!==first,'the new take waits');
+  const second=await f.post(setup.scope+'/audio',{sequenceId:id,replaceSpeech:true});
+  assert.equal(second.status,409,'a waiting take is not generated twice');
+  assert.equal((await f.post(setup.scope+'/audio-accept',{sequenceId:id,assetId:'not-it'})).status,409);
+  const accepted=await f.post(setup.scope+'/audio-accept',{sequenceId:id,assetId:item.pending.assetId});
+  assert.equal(accepted.status,200,JSON.stringify(accepted.body));
+  item=await cue(id);
+  assert.equal(item.assetId,accepted.body.assetId);
+  assert.equal(item.pending,null);
+  assert.ok(item.versions.some(v=>v.assetId===first),'the earlier take stays in history');
+  await assign(id,1.4);
+  item=await cue(id);
+  assert.equal((await f.post(setup.scope+'/audio-discard',{sequenceId:id,assetId:item.pending.assetId})).status,200);
+  item=await cue(id);
+  assert.equal(item.pending,null);
+  assert.equal(item.assetId,accepted.body.assetId);
+});
+
+test('after a voice change the earlier take can be kept on purpose, and only on purpose',async t=>{
+  const {f,setup,cue,narration,assign}=await cueSetup(t);
+  const id=narration[0].id;
+  await assign(id,1);
+  const before=await cue(id);
+  assert.equal((await f.post(setup.scope+'/voice',{sequenceId:id,voice:'cmu_us_kal'})).status,200);
+  const changed=await cue(id);
+  assert.equal(changed.hasAudio,false,'the take no longer matches the new voice');
+  const take=changed.versions.find(v=>v.assetId===before.assetId);
+  assert.ok(take,'the earlier take is listed');
+  assert.deepEqual(take.differences,['voice']);
+  assert.equal(take.blocked,null);
+  assert.equal((await f.post(setup.scope+'/audio-restore',{sequenceId:id,assetId:take.assetId})).status,409,'differences need explicit acceptance');
+  const kept=await f.post(setup.scope+'/audio-restore',{sequenceId:id,assetId:take.assetId,acceptDifferences:true});
+  assert.equal(kept.status,200,JSON.stringify(kept.body));
+  const after=await cue(id);
+  assert.equal(after.hasAudio,true);
+  assert.equal(after.assetId,before.assetId);
+});
+
+test('a take for other words is refused for another cue, whatever the request says',async t=>{
+  const {f,setup,cue,narration,assign}=await cueSetup(t);
+  const [a,b]=narration;
+  await assign(a.id,1);
+  const take=(await cue(a.id)).assetId;
+  const r=await f.post(setup.scope+'/audio-restore',{sequenceId:b.id,assetId:take,acceptDifferences:true});
+  assert.equal(r.status,409);
+  assert.equal((await cue(b.id)).hasAudio,false);
+});
+
+test('every take is listed, not only the latest twelve',async t=>{
+  const {f,setup,cue,narration,assign}=await cueSetup(t);
+  const id=narration[0].id;
+  await assign(id,1);
+  for(let i=0;i<13;i++){
+    await assign(id,1+i/100);
+    const waiting=(await cue(id)).pending;
+    assert.equal((await f.post(setup.scope+'/audio-accept',{sequenceId:id,assetId:waiting.assetId})).status,200);
+  }
+  assert.equal((await cue(id)).versions.length,13);
+});
+
+test('recordings saved under the earlier key format are carried over and keep their settings',async t=>{
+  const {f,setup,cue,narration,assign}=await cueSetup(t);
+  const id=narration[0].id,plan=setup.shot.sequences.find(x=>x.id===id);
+  await assign(id,1);
+  const before=await cue(id);
+  await f.stop();
+  const db=new DatabaseSync(join(f.dir,'wanderer.sqlite'));
+  const row=db.prepare('SELECT key,metadata FROM sequence_audio WHERE sequence_id=?').get(id);
+  const {spec:_,...old}=JSON.parse(row.metadata);
+  db.prepare('UPDATE sequence_audio SET key=?,metadata=? WHERE sequence_id=?').run(legacyAudioKey(plan,'English'),JSON.stringify(old),id);
+  db.close();
+  await f.restart();
+  const after=await cue(id);
+  assert.equal(after.hasAudio,true,'the saved recording still matches its cue');
+  assert.equal(after.assetId,before.assetId);
+  const check=new DatabaseSync(join(f.dir,'wanderer.sqlite'));
+  assert.ok(JSON.parse(check.prepare('SELECT metadata FROM sequence_audio WHERE sequence_id=?').get(id).metadata).spec,'the words it was made for are now recorded');
+  check.close();
+});
+
+test('after a replan changes a cue id, the old take is offered for the same words and only then',async t=>{
+  const {f,setup,cue,narration,assign}=await cueSetup(t);
+  const id=narration[0].id;
+  await assign(id,1);
+  const take=(await cue(id)).assetId;
+  const base='/projects/'+setup.id,snapshot=(await f.state()).creative[setup.id];
+  const unlocked=await f.post(base+'/creative/unlock',{version:snapshot.version});
+  assert.equal(unlocked.status,200,JSON.stringify(unlocked.body));
+  const draft=structuredClone(unlocked.body.draft),renamed=id+'-again';
+  const shot=draft.scenes[0].production.shots[0];
+  shot.sequences.find(x=>x.id===id).id=renamed;
+  const saved=await f.post(base+'/creative/draft',{version:unlocked.body.version,draft});
+  assert.equal(saved.status,200,JSON.stringify(saved.body));
+  assert.equal((await f.post(base+'/creative/approve',{version:saved.body.version})).status,200);
+  const moved=await cue(renamed);
+  assert.equal(moved.hasAudio,false);
+  const offered=moved.versions.find(v=>v.assetId===take);
+  assert.ok(offered?.moved,'the take saved under the old id is offered');
+  assert.equal((await f.post(setup.scope+'/audio-restore',{sequenceId:renamed,assetId:take})).status,200);
+  assert.equal((await cue(renamed)).assetId,take);
+});

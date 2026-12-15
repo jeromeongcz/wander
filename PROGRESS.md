@@ -2787,3 +2787,13 @@ Approve & switch failed silently when the browser read a clip 0.04 s longer than
   - `sequence/visual-spec.mjs`, `shared/prompt-diagnostics.ts`: diagnostic fields of the compiled prompt.
 - Phase 7 (acceptance run) was skipped at the user's request: no fresh-project video run, no upgrade and rollback rehearsal by hand, no phone check.
 - Checks: typecheck and build passed; unit tests 871, 868 pass, 3 skipped (one needed the stored prompt fixture updated for a reworded diagnostic note, prompt text unchanged); `browser.mjs` and 64 browser tests passed. On a copy of the real workspace both projects open as before and no frame or reference link changed.
+
+### Scene Editor V5, Phase 1: recording reliability
+
+- A recording now belongs to the spoken words, speaker, language, voice and (for Filipino, Cebuano, Taglish) the speech engine. The direction text and the speaking slot are no longer part of it, so editing either keeps the recording. Recordings saved under the earlier key are carried over on first read, with the words they were made for recorded beside them.
+- Speech longer than its slot is kept with its true length, marked "Too long", and left out of preview, approval and export until the line, the slot or the recording changes. It is no longer refused.
+- A recording made while the cue already has one waits ("New recording waiting") until you use or discard it. The first recording is accepted at once; a waiting one is not generated twice. New endpoints: `audio-accept`, `audio-discard`.
+- Every earlier take is listed, not the latest twelve. A take made with a different voice or engine can be kept on purpose ("Keep this recording for this cue"); a take for other words, another speaker, another language or a longer length cannot. After a replan changes a cue id, takes saved under the old id are offered only when the words, speaker and language match.
+- The cue card no longer says "Flite local speech" for an uploaded recording.
+- Additive storage only: new `sequence_audio_pending` table; existing takes, mixes and caption edits keep working.
+- Tests: `tests/audio-takes.test.mjs`, `tests/audio-takes-server.test.mjs`, a browser case in `tests/browser-audio-editor.mjs`. Not verified: real speech engines (Flite missing here), Windows.

@@ -10,7 +10,7 @@ import {wantsSequences} from '../../shared/sequences.ts';
 import {captionCues} from '../audio/engine.mjs';
 import {captionPresets,resolveCaptionLook,cueProblems} from '../../shared/caption-look.ts';
 import {captionSizes} from '../../shared/export-look.ts';
-import {audioKey,buildAudio,bindMouth,mixTracks,localVoices,narrationVoiceKey,voiceOptions,englishVoiceEngine} from './audio.mjs';
+import {audioKey,legacyAudioKey,takeSpec,compareTake,buildAudio,bindMouth,mixTracks,localVoices,narrationVoiceKey,voiceOptions,englishVoiceEngine} from './audio.mjs';
 import {compileShots} from './assemble.mjs';
 import {createHash,randomUUID} from 'node:crypto';
 import {readFile,writeFile,rename,rm} from 'node:fs/promises';
@@ -105,6 +105,11 @@ export function createSequenceProduction({store,creative,imagegen,publish,media,
     CREATE TABLE IF NOT EXISTS sequence_audio_history(
       id TEXT PRIMARY KEY, project_id TEXT NOT NULL REFERENCES projects(id), sequence_id TEXT NOT NULL, key TEXT NOT NULL,
       asset_id TEXT NOT NULL REFERENCES assets(id), duration REAL NOT NULL, metadata TEXT NOT NULL, created INTEGER NOT NULL
+    );
+    CREATE TABLE IF NOT EXISTS sequence_audio_pending(
+      project_id TEXT NOT NULL REFERENCES projects(id), sequence_id TEXT NOT NULL, key TEXT NOT NULL,
+      asset_id TEXT NOT NULL REFERENCES assets(id), duration REAL NOT NULL, metadata TEXT NOT NULL,
+      created INTEGER NOT NULL, PRIMARY KEY(project_id,sequence_id)
     );
     CREATE INDEX IF NOT EXISTS sequence_audio_history_cue ON sequence_audio_history(project_id,sequence_id,created DESC);
     CREATE TABLE IF NOT EXISTS sequence_audio_mix(
@@ -490,10 +495,15 @@ export function createSequenceProduction({store,creative,imagegen,publish,media,
       return [[s.id,{autoMouth:row.autoMouth,stale:!row.frames,...(row.frames?describeConsistency(row.frames,peers):{})}]];
     }));
     const language=loaded.config.language,engine=localLanguageRoute(language)?.engine??null;
-    const audio=audioRows(id,loaded,{}).map(({seq,shot,saved,voice,key})=>({
-      id:seq.id,title:seq.name,shotId:shot.id,hasAudio:!!saved,kind:seq.kind,voice,language,engine:language==='English'?englishVoiceEngine(voice):engine,
-      assetId:saved?.asset_id??null,duration:saved?.duration??null,mix:cueMix(id,seq,key,saved),versions:audioHistory(id,seq.id,key),
-    }));
+    const audio=audioRows(id,loaded,{}).map(row=>{
+      const {seq,shot,saved,voice,key,waiting,overlong}=row;
+      return {
+        id:seq.id,title:seq.name,shotId:shot.id,hasAudio:!!saved,kind:seq.kind,voice,language,engine:language==='English'?englishVoiceEngine(voice):engine,
+        assetId:saved?.asset_id??null,duration:saved?.duration??null,overlong,source:saved?(JSON.parse(saved.metadata).source??null):null,mix:cueMix(id,seq,key,saved),versions:audioHistory(id,row),
+        pending:waiting?{assetId:waiting.asset_id,duration:waiting.duration,created:waiting.created,source:JSON.parse(waiting.metadata).source??'saved audio',
+          overlong:['narration','dialogue'].includes(seq.kind)&&waiting.duration>row.slot+1/24}:null,
+      };
+    });
     const approvals=approvalStatus(id,fps);
     const missingRows=plan.assets.filter(x=>lifecycle(loaded,x).needsGeneration&&!coveredByClip(id,loaded,x));
     const missing=missingRows.length;
@@ -956,14 +966,33 @@ export function createSequenceProduction({store,creative,imagegen,publish,media,
     const version=r.byVersion.get(key+':'+v.original_id);
     return version&&v.approved?[[key,{assetId:v.asset_id,...version}]]:[];
   }));
+  // Recordings saved under the earlier key format are carried over once, with the words they were made for recorded beside them.
+  function carryOver(id,seq,language,voice,key,spec){
+    const legacy=legacyAudioKey(seq,language,voice);
+    if(legacy===key||!get('SELECT 1 FROM sequence_audio WHERE project_id=? AND sequence_id=? AND key=?',id,seq.id,legacy)||get('SELECT 1 FROM sequence_audio WHERE project_id=? AND sequence_id=? AND key=?',id,seq.id,key))return;
+    const withSpec=metadata=>JSON.stringify({...JSON.parse(metadata),spec});
+    tx(()=>{
+      for(const row of all('SELECT id,metadata FROM sequence_audio_history WHERE project_id=? AND sequence_id=? AND key=?',id,seq.id,legacy))
+        run('UPDATE sequence_audio_history SET key=?,metadata=? WHERE id=?',key,withSpec(row.metadata),row.id);
+      run('UPDATE sequence_audio_mix SET key=? WHERE project_id=? AND sequence_id=? AND key=?',key,id,seq.id,legacy);
+      run('UPDATE caption_edits SET key=? WHERE project_id=? AND sequence_id=? AND key=?',key,id,seq.id,legacy);
+      const row=get('SELECT metadata FROM sequence_audio WHERE project_id=? AND sequence_id=? AND key=?',id,seq.id,legacy);
+      run('UPDATE sequence_audio SET key=?,metadata=? WHERE project_id=? AND sequence_id=? AND key=?',key,withSpec(row.metadata),id,seq.id,legacy);
+    });
+  }
   function audioRows(id,loaded,scope){
     const {shots,config}=loaded;
     return shots.filter(q=>(!scope.sceneId||q.sceneId===scope.sceneId)&&(!scope.shotId||q.id===scope.shotId)).flatMap(q=>q.sequences.filter(s=>s.method==='audio'&&(!scope.sequenceId||s.id===scope.sequenceId)).map(seq=>{
       const identity=seq.kind==='narration'?narrationVoiceKey:seq.kind==='dialogue'?seq.subjectId:null;
       const voice=identity?(get('SELECT voice FROM sequence_voices WHERE project_id=? AND identity=?',id,identity)?.voice??localVoices[0]):localVoices[0];
-      const key=audioKey(seq,config.language,voice);
+      const route=localLanguageRoute(config.language),key=audioKey(seq,config.language,voice,route);
+      const spec=takeSpec(seq,config.language,voice,route);
+      carryOver(id,seq,config.language,voice,key,spec);
       const saved=get('SELECT * FROM sequence_audio WHERE project_id=? AND sequence_id=? AND key=?',id,seq.id,key);
-      return {seq,shot:q,key,saved,voice,identity};
+      const waiting=get('SELECT * FROM sequence_audio_pending WHERE project_id=? AND sequence_id=? AND key=?',id,seq.id,key);
+      const slot=seq.end-seq.start,spoken=['narration','dialogue'].includes(seq.kind);
+      const overlong=!!saved&&spoken&&saved.duration>slot+1/24;
+      return {seq,shot:q,key,saved,voice,identity,spec,waiting,slot,overlong};
     }));
   }
   // Non-destructive cue mix. Settings belong to this exact compatible recording, not a future replacement.
@@ -1061,13 +1090,23 @@ export function createSequenceProduction({store,creative,imagegen,publish,media,
     run('INSERT INTO sequence_voices VALUES (?,?,?) ON CONFLICT(project_id,identity) DO UPDATE SET voice=excluded.voice',id,item.identity,body.voice);
     invalidate(id);publish();return {voice:body.voice};
   }
-  function audioHistory(id,sequenceId,key){
-    return all(`SELECT id,key,asset_id,duration,metadata,created FROM sequence_audio_history WHERE project_id=? AND sequence_id=?
-      UNION ALL SELECT NULL,key,asset_id,duration,metadata,created FROM sequence_audio WHERE project_id=? AND sequence_id=? AND key!=?
-      ORDER BY created DESC LIMIT 12`,id,sequenceId,id,sequenceId,key).map(v=>({
-      id:v.id,assetId:v.asset_id,duration:v.duration,created:v.created,compatible:v.key===key,
-      source:JSON.parse(v.metadata).source??'saved audio',
-    }));
+  const takeSpecOf=metadata=>{try{return JSON.parse(metadata).spec??null;}catch{return null;}};
+  /** Every take saved for this cue, and, while the cue has none, matching takes saved under another cue id after a replan. Each says why it could not be used as it is. */
+  function audioHistory(id,row){
+    const {seq,key,saved,spec,slot}=row,sequenceId=seq.id;
+    const own=all(`SELECT id,key,asset_id,duration,metadata,created,sequence_id FROM sequence_audio_history WHERE project_id=? AND sequence_id=?
+      UNION ALL SELECT NULL,key,asset_id,duration,metadata,created,sequence_id FROM sequence_audio WHERE project_id=? AND sequence_id=? AND key!=?`,id,sequenceId,id,sequenceId,key);
+    const moved=saved?[]:all(`SELECT id,key,asset_id,duration,metadata,created,sequence_id FROM sequence_audio_history WHERE project_id=? AND sequence_id!=?
+      UNION ALL SELECT NULL,key,asset_id,duration,metadata,created,sequence_id FROM sequence_audio WHERE project_id=? AND sequence_id!=? LIMIT 400`,id,sequenceId,id,sequenceId);
+    const seen=new Set(saved?[saved.asset_id]:[]);
+    return [...own,...moved].sort((a,b)=>b.created-a.created).flatMap(v=>{
+      if(seen.has(v.asset_id))return [];
+      const elsewhere=v.sequence_id!==sequenceId,check=v.key===key?{differences:[],blocked:null}:compareTake(takeSpecOf(v.metadata),spec,v.duration,slot);
+      if(elsewhere&&(check.blocked||v.key!==key&&!takeSpecOf(v.metadata)))return [];
+      seen.add(v.asset_id);
+      return [{id:v.id,assetId:v.asset_id,duration:v.duration,created:v.created,compatible:v.key===key&&!elsewhere,source:JSON.parse(v.metadata).source??'saved audio',
+        differences:check.differences,blocked:check.blocked,moved:elsewhere}];
+    }).slice(0,500);
   }
   function storeAudio(id,sequenceId,key,assetId,duration,meta){
     const previous=get('SELECT * FROM sequence_audio WHERE project_id=? AND sequence_id=? AND key=?',id,sequenceId,key);
@@ -1078,15 +1117,37 @@ export function createSequenceProduction({store,creative,imagegen,publish,media,
   }
   function restoreAudio(id,body){
     if(lock.holder())throw err(409,'Wait for the current media job before changing audio versions.');
-    const {sequenceId,versionId}=body??{};
-    if(typeof sequenceId!=='string'||typeof versionId!=='string')throw err(400,'Choose a cue and a saved version.');
+    const {sequenceId,versionId,assetId,acceptDifferences}=body??{};
+    if(typeof sequenceId!=='string'||(typeof versionId!=='string'&&typeof assetId!=='string'))throw err(400,'Choose a cue and a saved version.');
     const row=audioRows(id,load(id),{sequenceId})[0];
-    const version=get('SELECT * FROM sequence_audio_history WHERE id=? AND project_id=? AND sequence_id=?',versionId,id,sequenceId);
-    if(!row||!version)throw err(404,'Saved cue version not found.');
-    if(row.key!==version.key)throw err(409,'This recording is from a different script, voice or speaking window. Review it in history.');
-    if(row.saved?.asset_id===version.asset_id&&row.saved?.metadata===version.metadata)return {sequenceId,assetId:version.asset_id};
-    tx(()=>storeAudio(id,sequenceId,row.key,version.asset_id,version.duration,version.metadata));invalidate(id);publish();
-    return {sequenceId,assetId:version.asset_id};
+    const take=typeof versionId==='string'
+      ?get('SELECT * FROM sequence_audio_history WHERE id=? AND project_id=? AND sequence_id=?',versionId,id,sequenceId)
+      :get(`SELECT * FROM (SELECT key,asset_id,duration,metadata,created,sequence_id FROM sequence_audio_history WHERE project_id=? UNION ALL
+        SELECT key,asset_id,duration,metadata,created,sequence_id FROM sequence_audio WHERE project_id=?) WHERE asset_id=? ORDER BY (sequence_id=?) DESC,created DESC LIMIT 1`,id,id,assetId,sequenceId);
+    if(!row||!take)throw err(404,'Saved cue version not found.');
+    const same=take.key===row.key&&take.sequence_id===sequenceId;
+    const check=same?{differences:[],blocked:null}:compareTake(takeSpecOf(take.metadata),row.spec,take.duration,row.slot);
+    if(check.blocked)throw err(409,'This recording cannot be used for this cue. '+check.blocked);
+    if(check.differences.length&&acceptDifferences!==true)throw err(409,'This recording was made with a different '+check.differences.join(' and ')+'. Confirm to keep it for this cue.');
+    if(row.saved?.asset_id===take.asset_id&&row.saved?.metadata===take.metadata)return {sequenceId,assetId:take.asset_id};
+    const metadata=JSON.stringify({...JSON.parse(take.metadata),spec:takeSpecOf(take.metadata)??row.spec});
+    tx(()=>storeAudio(id,sequenceId,row.key,take.asset_id,take.duration,metadata));invalidate(id);publish();
+    return {sequenceId,assetId:take.asset_id};
+  }
+  /** A recording made while the cue already had one waits here until it is accepted. */
+  function acceptAudio(id,body){
+    if(lock.holder())throw err(409,'Wait for the current media job before changing audio versions.');
+    const row=audioRows(id,load(id),{sequenceId:body?.sequenceId})[0];
+    if(!row?.waiting||row.waiting.asset_id!==body.assetId)throw err(409,'That recording is no longer waiting. Reload the cue.');
+    tx(()=>{storeAudio(id,row.seq.id,row.key,row.waiting.asset_id,row.waiting.duration,row.waiting.metadata);
+      run('DELETE FROM sequence_audio_pending WHERE project_id=? AND sequence_id=?',id,row.seq.id);});
+    invalidate(id);publish();return {sequenceId:row.seq.id,assetId:row.waiting.asset_id};
+  }
+  function discardAudio(id,body){
+    const row=audioRows(id,load(id),{sequenceId:body?.sequenceId})[0];
+    if(!row?.waiting||row.waiting.asset_id!==body.assetId)throw err(409,'That recording is no longer waiting. Reload the cue.');
+    run('DELETE FROM sequence_audio_pending WHERE project_id=? AND sequence_id=?',id,row.seq.id);
+    publish();return {sequenceId:row.seq.id};
   }
   async function prepareAudio(id,scope){
     const loaded=load(id),rows=audioRows(id,loaded,scope??{});
@@ -1099,6 +1160,7 @@ export function createSequenceProduction({store,creative,imagegen,publish,media,
     if(scope?.replaceSpeech===true&&(!scope.sequenceId||rows.length!==1||!['dialogue','narration'].includes(rows[0].seq.kind)))
       throw err(400,'Select one speech sequence to replace.');
     const todo=rows.filter(x=>source||!x.saved||scope?.replaceSpeech===true);
+    if(todo.some(x=>x.saved&&x.waiting))throw err(409,'A new recording is already waiting for this cue. Accept or discard it first.');
     if(!todo.length)throw err(409,'No new timed audio needs preparation.');
     if(todo.length>100)throw err(409,'Prepare audio for up to 100 cues at a time.');
     const owner=get('SELECT scene_id FROM creative_scene_keys WHERE project_id=? AND plan_id=? AND present=1',id,todo[0].shot.sceneId);
@@ -1116,7 +1178,7 @@ export function createSequenceProduction({store,creative,imagegen,publish,media,
     task.promise=(async()=>{
       const failures=[];let done=0,saved=0;
       try{
-        for(const {seq,shot,key,voice} of todo){
+        for(const {seq,shot,key,voice,spec} of todo){
           signal.throwIfAborted();
           run('UPDATE jobs SET stage=?,updated=? WHERE id=?','Audio · '+seq.name,Date.now(),job);lock.beat(job);publish();
           let assetId=source?.id, staged=null;
@@ -1132,9 +1194,14 @@ export function createSequenceProduction({store,creative,imagegen,publish,media,
             try{
               tx(()=>{
                 if(result.bytes)run('INSERT INTO assets (id,scene_id,name,mime,bytes,created) VALUES (?,?,?,?,?,?)',assetId,sceneId,seq.name+'.wav','audio/wav',result.bytes.length,Date.now());
-                storeAudio(id,seq.id,key,assetId,result.duration,JSON.stringify({
-                  source:source?'imported recording':result.engine??'local synthesis',transcript:transcript?.trim()??null,phones:result.phones??[],visemes:result.visemes??[],captions:result.captions??[],
-                }));
+                const meta=JSON.stringify({
+                  source:source?'imported recording':result.engine??'local synthesis',transcript:transcript?.trim()??null,phones:result.phones??[],visemes:result.visemes??[],captions:result.captions??[],spec,
+                });
+                // The first recording is accepted at once; a later one waits to replace it.
+                if(get('SELECT 1 FROM sequence_audio WHERE project_id=? AND sequence_id=? AND key=?',id,seq.id,key))
+                  run(`INSERT INTO sequence_audio_pending VALUES (?,?,?,?,?,?,?) ON CONFLICT(project_id,sequence_id) DO UPDATE SET key=excluded.key,asset_id=excluded.asset_id,duration=excluded.duration,metadata=excluded.metadata,created=excluded.created`,
+                    id,seq.id,key,assetId,result.duration,meta,Date.now());
+                else storeAudio(id,seq.id,key,assetId,result.duration,meta);
               });
             }catch(e){if(result.bytes)await rm(join(media,assetId),{force:true});throw e;}
             invalidate(id);saved++;
@@ -1175,8 +1242,9 @@ export function createSequenceProduction({store,creative,imagegen,publish,media,
       const rows=audio.filter(a=>a.shot.id===shot.id);
       const settings=new Map();
       // Only scoped visual preview opts in; approval, composition and export retain strict audio readiness.
-      const raw=rows.filter(({saved})=>!allowMissingAudio||!!saved).map(({seq,saved,key})=>{
+      const raw=rows.filter(({saved,overlong})=>!allowMissingAudio||!!saved&&!overlong).map(({seq,saved,key,overlong})=>{
         if(!saved)throw err(409,'Prepare timed audio for '+seq.name+' before preview or approval.');
+        if(overlong)throw err(409,'The recording for '+seq.name+' is longer than its speaking time. Shorten the line, extend the sequence or choose another recording.');
         const {phones,visemes,captions}=JSON.parse(saved.metadata),mix=cueMix(id,seq,key,saved);
         settings.set(seq.id,{...mix,sourceEnd:mix.trimEnd??saved.duration});
         return {id:seq.id,kind:seq.kind,subjectId:seq.subjectId,src:saved.asset_id,start:seq.start,duration:(mix.trimEnd??saved.duration)-mix.trimStart,phones,visemes,captions:captionEdit(id,seq,key,saved)?.cues??captions};
@@ -1341,7 +1409,7 @@ export function createSequenceProduction({store,creative,imagegen,publish,media,
     const sceneSeconds=seconds;
     const timeline=sceneTimeline.map(s=>({...s,playStart:s.playStart+lead,playEnd:s.playEnd+lead}));
     seconds=lead+sceneSeconds+tail;
-    const missingAudio=visualOnly?audioRows(id,loaded,{shotId}).filter(row=>!row.saved).map(({seq})=>({id:seq.id,title:seq.name})):[];
+    const missingAudio=visualOnly?audioRows(id,loaded,{shotId}).filter(row=>!row.saved||row.overlong).map(({seq})=>({id:seq.id,title:seq.name})):[];
     const reviewVersions=body.composition===true||missingAudio.length?null:Object.fromEntries(shots.map(q=>[q.id,shotSignature(q)]));
     // Master audio for the preview: the same plan as the export, so the browser hears what the export will mix. Shot-level previews have none.
     let master=null;
@@ -1691,5 +1759,5 @@ export function createSequenceProduction({store,creative,imagegen,publish,media,
     return {openingFrames:approved.filter(x=>openings.has(x)).length,keyframes:approved.filter(x=>!openings.has(x)).length,shotApprovals:shots,
       finalComposition:!!status.compose};
   }
-  return {videoCoverageTarget,activateShotVideo,deactivateShotVideo,shotVideo,activateShotInterval,deactivateShotInterval,shotIntervals,continuityNotes,pictureReferences,openingCoverage,keyframeCoverage,externalFramePrompt,videoPrompt,approvedPictureImpact,planningBudget,load,isFullFrame,inspect,setOutputRate,retryJob,requiredReferenceList,candidateHistory,saveVisualReview,frameDestination,prepare,approveFrames,prepareAudio,restoreAudio,saveAudioMix,saveCaptionStyle,saveCaptionCues,setVoice,compile,has,approvalStatus,confirmShotMotion,approveShots,preview,adjustMotion,attachLayer,analyzeLandmarks,disableMouth,approveComposition,revokeComposition,composition,saveComposition,exportSnapshot,exportVersion,cancel,close,isSequencePlan};
+  return {acceptAudio,discardAudio,videoCoverageTarget,activateShotVideo,deactivateShotVideo,shotVideo,activateShotInterval,deactivateShotInterval,shotIntervals,continuityNotes,pictureReferences,openingCoverage,keyframeCoverage,externalFramePrompt,videoPrompt,approvedPictureImpact,planningBudget,load,isFullFrame,inspect,setOutputRate,retryJob,requiredReferenceList,candidateHistory,saveVisualReview,frameDestination,prepare,approveFrames,prepareAudio,restoreAudio,saveAudioMix,saveCaptionStyle,saveCaptionCues,setVoice,compile,has,approvalStatus,confirmShotMotion,approveShots,preview,adjustMotion,attachLayer,analyzeLandmarks,disableMouth,approveComposition,revokeComposition,composition,saveComposition,exportSnapshot,exportVersion,cancel,close,isSequencePlan};
 }

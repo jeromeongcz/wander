@@ -143,6 +143,9 @@ test('script narration edits invalidate only the linked audio and keep recording
  const first=(await f.get(base+'/sequences')).body.audio.find(a=>a.id===voice);
  const replacement=await f.post(base+'/sequences/audio',{sequenceId:voice,replaceSpeech:true});
  await until(async()=>(await job(f,replacement.body.id))?.state==='completed');
+ const waiting=(await f.get(base+'/sequences')).body.audio.find(a=>a.id===voice).pending;
+ assert.ok(waiting,'the new speech waits to replace the recording');
+ assert.equal((await f.post(base+'/sequences/audio-accept',{sequenceId:voice,assetId:waiting.assetId})).status,200);
  const version=(await f.get(base+'/sequences')).body.audio.find(a=>a.id===voice).versions[0];
  assert.equal(version.assetId,first.assetId);
  const restore=await f.post(base+'/sequences/audio-restore',{sequenceId:voice,versionId:version.id});assert.equal(restore.status,200);
