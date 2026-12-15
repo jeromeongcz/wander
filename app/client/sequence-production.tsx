@@ -1202,7 +1202,6 @@ export function SequenceProduction({project,scenes,assets,jobs,savedImagesKey,pl
       <div><h2>{reviewOnly?'Automatic composition':'Scene Production'}</h2><p className="muted">{reviewOnly?'All approved shots are placed in Creative Studio order with their planned motion and sound.':'Add the frames your shots need, then animate them.'}</p></div>
       <label>Output frame rate<select aria-label="Output frame rate" value={fps} disabled={!!work} onChange={e=>void act('Revalidating action visibility','/output-rate',{fps:Number(e.target.value)})}><option value={24}>24 fps</option><option value={30}>30 fps</option></select></label>
     </header>
-    {statsSlot?createPortal(referenceStats??stats,statsSlot):referenceStats??stats}
     {!reviewOnly&&sheet&&actionSlot&&createPortal(<>{!(activeWorkspace==='Artwork'&&shotAction)&&<button type="button" className="primary v2-primary-action" disabled={primaryAction.disabled} onClick={primaryAction.run}>{primaryAction.label}</button>}{error&&<button type="button" className="v2-feedback-link" aria-label="See production error" title="See production error" onClick={()=>productionRoot.current?.querySelector('[data-production-error]')?.scrollIntoView({block:'center',behavior:'auto'})}><CircleAlert size={16} aria-hidden="true"/><span>See production error</span></button>}</>,actionSlot)}
     {!reviewOnly&&<>
       <div className="seq-tabs">
@@ -1211,6 +1210,8 @@ export function SequenceProduction({project,scenes,assets,jobs,savedImagesKey,pl
       {sheet&&workspace!=='References'&&(view==='Visuals'?null:<details className="sequence-more-tools"><summary>Advanced animation tools</summary><nav className="sequence-sections" aria-label="Workspace sections">{actions.map(name=><button type="button" key={name} aria-pressed={tab===name} disabled={!!work} onClick={()=>{setAudioFocus(false);setTab(name);setViewing('');setPreview(null);}}>{name}</button>)}</nav></details>)}
       </div>
     </>}
+    {/* The counts follow the tabs, so the figures sit beside the work they describe. */}
+    {statsSlot?createPortal(referenceStats??stats,statsSlot):referenceStats??stats}
     {!sheet&&!error&&<Progress label="Reading approved sequence plan"/>}
     {sheet&&<>
       {reviewOnly&&planning&&<SceneLibrary scenes={planning.scenes}/>}

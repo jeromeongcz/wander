@@ -68,6 +68,10 @@ test('required references send the user directly to review without losing shot s
     // Artwork counts are only in the header stats; the selection card does not repeat them.
     assert.equal(await panel.getByText(/missing artwork images?$/).count(),0);
     await counts.locator('.seq-stat').filter({hasText:'missing references'}).getByText('1',{exact:true}).waitFor();
+    // The counts sit under the workspace tabs and stay slim.
+    const tabsBox=await panel.locator('.seq-tabs').boundingBox(),countsBox=await counts.boundingBox();
+    assert.ok(countsBox.y>=tabsBox.y+tabsBox.height,'the counts sit above the tabs');
+    assert.ok((await counts.locator('.seq-stat').first().boundingBox()).height<=70,'a count card is too tall');
     await panel.getByRole('button',{name:'Review required references',exact:true}).click();
     assert.equal(await page.locator('[data-shot-id="'+setup.shot.id+'"]').getAttribute('aria-pressed'),'true');
     assert.equal(await panel.getByRole('button',{name:'Reference Artwork',exact:true}).getAttribute('aria-pressed'),'true');
