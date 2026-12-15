@@ -1,10 +1,12 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { request, uploadLibraryFile } from './api.ts';
 import { Progress } from './progress.tsx';
+import { AnalysisPanel, type Analysis } from './audio-analysis.tsx';
 import type { Job } from '../shared/model.ts';
 
 export type LibraryEntry = { id: string; kind: 'audio' | 'video'; name: string; mime: string; bytes: number; duration: number; sampleRate: number | null; channels: number | null;
-  width: number | null; height: number | null; status: 'ready' | 'extracting' | 'failed'; detail: string | null; sourceId: string | null; derivedId: string | null; jobId: string | null; created: number };
+  width: number | null; height: number | null; status: 'ready' | 'extracting' | 'failed'; detail: string | null; sourceId: string | null; derivedId: string | null; jobId: string | null; created: number; role: 'original' | 'extracted' | 'sample'; window: { start: number; end: number } | null;
+  samples: { id: string; start: number; end: number }[]; analysis: { status: 'running' | 'ready' | 'failed'; detail: string | null; jobId: string | null; result: Analysis | null } | null };
 type Limits = { audioMaxBytes: number; videoMaxBytes: number; maxDurationSeconds: number };
 
 const MB = 1024 * 1024;
@@ -33,7 +35,7 @@ export function AudioLibrary({ jobs, onChange }: { jobs: Job[]; onChange: () => 
     } catch (e) { setError(e instanceof Error ? e.message : 'The library could not load.'); }
   }, []);
   // Reload when a global job changes, so extraction progress and finished files appear without a refresh.
-  const signature = useMemo(() => jobs.filter(j => j.scene_id === null).map(j => j.id + j.state + j.stage).join('|'), [jobs]);
+  const signature = useMemo(() => jobs.filter(j => j.scene_id === null).map(j => j.id + j.state + j.stage + j.done).join('|'), [jobs]);
   useEffect(() => { void load(); }, [load, signature]);
 
   const pick = async (file: File | undefined) => {
@@ -75,11 +77,11 @@ export function AudioLibrary({ jobs, onChange }: { jobs: Job[]; onChange: () => 
       <button type="button" onClick={() => xhr.current?.abort()}>Cancel upload</button></div>}
     {error && <p role="alert" className="audio-error">{error}</p>}
     {note && <p role="status" className="audio-note">{note}</p>}
-    {entries.length === 0 ? <p className="muted">No recordings yet.</p> : <ul className="audio-entries">{entries.map(e => {
+    {entries.filter(e => e.role !== 'sample').length === 0 ? <p className="muted">No recordings yet.</p> : <ul className="audio-entries">{entries.filter(e => e.role !== 'sample').map(e => {
       const job = e.jobId ? jobs.find(j => j.id === e.jobId) : undefined;
       return <li key={e.id} data-status={e.status}>
         <div className="audio-entry-head"><strong>{e.name}</strong>
-          <span className="pill">{e.kind === 'video' ? 'Video' : e.sourceId ? 'Extracted audio' : 'Audio'}</span>
+          <span className="pill">{e.kind === 'video' ? 'Video' : e.role === 'extracted' ? 'Extracted audio' : 'Audio'}</span>
           <span className="pill">{clock(e.duration)}</span><span className="pill">{size(e.bytes)}</span>
           {e.status === 'failed' && <span className="pill" data-state="setup">Failed</span>}</div>
         {e.sourceId && <p className="muted">Extracted from “{sourceName(e.sourceId) ?? 'a video'}”. The original video is unchanged.</p>}
@@ -87,6 +89,7 @@ export function AudioLibrary({ jobs, onChange }: { jobs: Job[]; onChange: () => 
           <button type="button" onClick={() => void cancel(e.id)}>Cancel extraction</button></div>}
         {e.status === 'failed' && e.detail && <p className="audio-error">{e.detail}</p>}
         {e.kind === 'audio' && e.status === 'ready' && <audio controls preload="none" src={'/api/audio-production/library/' + e.id + '/file'} aria-label={`Play ${e.name}`} />}
+        {e.kind === 'audio' && e.status === 'ready' && <AnalysisPanel entry={e} jobs={jobs} samples={entries.filter(x => x.role === 'sample' && x.sourceId === e.id).sort((a, b) => (a.window?.start ?? 0) - (b.window?.start ?? 0))} onChange={() => { void load(); onChange(); }} onError={setError} />}
         <div className="audio-entry-actions">{confirming === e.id
           ? <><button type="button" className="danger" onClick={() => void remove(e.id)}>Confirm delete</button><button type="button" onClick={() => setConfirming('')}>Keep</button></>
           : <button type="button" disabled={e.status === 'extracting'} onClick={() => setConfirming(e.id)}>Delete</button>}</div>

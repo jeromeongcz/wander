@@ -1,3 +1,15 @@
+## Audio Production — Phase 3: Analysis (2026-12-16)
+
+Optional local tools only. FFmpeg and plain arithmetic: no model, no download, no network.
+
+- Every audio file in the library is analysed automatically after upload (for a video, its extracted audio). `POST /api/audio-production/library/:id/analyse` runs it again. It is a global job with three measured steps (levels, sound, samples), cancellable, one at a time.
+- Result: quality (good, usable, poor) with plain-language warnings (no sound, too little sound, clipping, very quiet, background noise, low sample rate), the stretches of sound, voice level, noise reading, a waveform outline and up to 8 suggested reference-sample windows of 5 to 25 seconds, cut in pauses and skipping clipped passages.
+- Honest limit: "sound" means louder than the pauses around it. Nothing recognises words or voices, so music or a second speaker counts. The page says so and asks that only the person being cloned speaks in the parts kept. Continuous speech with no pauses reports no noise reading rather than a guess.
+- Reference samples: `POST /library/:id/samples` cuts a chosen window (3 to 60 s) into its own WAV in the library, recording its recording and window. The recording is only read. A sample can be a voice profile source; a recording or sample used by a voice profile cannot be deleted. Deleting a recording removes its extracted audio and samples, and stops any analysis still measuring them.
+- Page: quality card, waveform with sound and suggested parts marked, play each suggestion on its own, save it, choose a part by hand, play and delete saved samples.
+- Real check on the user's own 95.7 s recording (temporary instance): 76.5 s of sound in 32 stretches, voice level -20.6 dB, noise 17.4 dB below the voice (a warning: a quieter room would help), no clipping, 5 suggested parts of 7 to 23 s; one saved as a 19.7 s, 3.5 MB sample. The analysis result matches what the ZONOS3 audition found: usable, not studio clean.
+- Not done: engines and voice testing (Phases 4 and 5). Thresholds (20 dB noise, -36 dB level, 20 s of sound) are first values, checked on synthetic audio and this one recording. Hour-long files not measured. Windows not run.
+
 ## Audio Production — Phase 2: Upload (2026-12-16)
 
 Optional local tools only. No engine, no model download, no network. Files stay on this computer.
