@@ -39,7 +39,7 @@ test('a face reference can be added from an approved character, and pictures can
   t.after(()=>browser.close());
   const page=await browser.newPage({viewport:{width:390,height:844}});
   await page.goto(f.url()+'/#project='+project.id,{waitUntil:'domcontentloaded'});
-  await page.getByRole('button',{name:'Reference Artwork'}).first().click();
+  await page.getByRole('button',{name:'Scene References'}).first().click();
   const card=page.locator('.reference-review-card').filter({has:page.getByRole('heading',{name:'Mateo',exact:true})});
   await card.getByRole('button',{name:'View Mateo · Approved full size'}).click();
   const viewer=page.getByRole('dialog',{name:'Full size frame'});

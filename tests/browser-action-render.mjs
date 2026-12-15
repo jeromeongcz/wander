@@ -82,7 +82,7 @@ test('action-only stair poses survive real UI scrubbing and native HyperFrames e
   const page=await chrome.newPage({viewport:{width:1280,height:1000}});
   await page.goto(f.url()+'/#project='+id);
   const ws=page.getByRole('region',{name:'Automatic sequence production'});
-  await ws.getByRole('button',{name:'Motion & Animation',exact:true}).click();
+  await ws.getByRole('button',{name:'Scene Editor',exact:true}).click();await ws.getByRole('tab',{name:'Motion & Animation',exact:true}).click();
   await ws.getByRole('button',{name:'Generate motion preview'}).click();
   const seek=ws.getByLabel('Preview position');
   await seek.waitFor();

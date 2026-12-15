@@ -1,3 +1,11 @@
+## Scene Production V3 — Phase 2: four workspaces (2026-12-15)
+
+- Scene References, Scene Keyframes, Scene Editor, Scene Preview. Motion & Animation and Audio & Effects are now tabs in Scene Editor, under one shared preview.
+- Changing editor tab keeps the player, playhead, selection and unsaved input and sends no request. The chosen tab is remembered; an old Audio & Effects selection opens the audio tab.
+- The Captions & Caption Styles tab only says where captions are chosen today; editing is Phase 6.
+- Removed the "Advanced animation tools" menu, which repeated the workspaces.
+- Not done here: the shared keyframe panel and Display Layout (Phase 3). The tabs sit under the preview, not yet under a preview and keyframe pair.
+
 ## Scene Production V3 — Phase 1: component split (2026-12-15)
 
 - `app/client/sequence-production.tsx` is now only the coordinator. State and actions are in `app/client/scene-production/use-production.ts`; each workspace, player and dialog group is its own file in that folder.

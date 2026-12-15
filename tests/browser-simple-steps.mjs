@@ -5,7 +5,7 @@ import {app} from './helpers/app-fixtures.mjs';
 import {sequenceControlFixture} from './helpers/sequence-control-fixture.mjs';
 
 // V2: Scene Production is a five-workspace execution flow. Creative planning opens the Creative Studio.
-test('scene production shows five execution workspaces and planning returns to Creative Studio',async t=>{
+test('scene production shows four execution workspaces and planning returns to Creative Studio',async t=>{
   const f=await app(t),setup=await sequenceControlFixture(f,{fullFrame:true});
   const browser=await chromium.launch({executablePath:process.env.WANDERER_BROWSER,args:['--no-sandbox','--disable-dev-shm-usage']});
   t.after(()=>browser.close());
@@ -16,12 +16,12 @@ test('scene production shows five execution workspaces and planning returns to C
   const steps=panel.locator('.seq-views.is-steps button');
   await steps.first().waitFor();
   assert.deepEqual(await steps.evaluateAll(els=>els.map(el=>el.getAttribute('aria-label'))),
-    ['Reference Artwork','Artwork & Keyframes','Motion & Animation','Audio & Effects','Scene Preview & Approval']);
+    ['Scene References','Scene Keyframes','Scene Editor','Scene Preview']);
   const pressed=name=>panel.getByRole('button',{name,exact:true}).getAttribute('aria-pressed');
-  await panel.getByRole('button',{name:'Reference Artwork',exact:true}).click();
-  assert.equal(await pressed('Reference Artwork'),'true');
-  await panel.getByRole('button',{name:'Artwork & Keyframes',exact:true}).click();
-  assert.equal(await pressed('Artwork & Keyframes'),'true');
+  await panel.getByRole('button',{name:'Scene References',exact:true}).click();
+  assert.equal(await pressed('Scene References'),'true');
+  await panel.getByRole('button',{name:'Scene Keyframes',exact:true}).click();
+  assert.equal(await pressed('Scene Keyframes'),'true');
   // Thumbnails carry their time in the shot; the AI review opens only on request.
   const labels=await page.locator('.scene-assets-grid .frame-n').allInnerTexts();
   assert.ok(labels.length>0,'the gallery lists frames');
@@ -32,14 +32,16 @@ test('scene production shows five execution workspaces and planning returns to C
   assert.equal(await page.getByRole('dialog',{name:/^AI review/}).count(),0);
   // The frame cards carry their own tools, so this workspace has no second frame panel.
   assert.equal(await page.locator('details.seq-frames').count(),0);
-  assert.equal(await pressed('Reference Artwork'),'false');
-  await panel.getByRole('button',{name:'Motion & Animation',exact:true}).click();
-  assert.equal(await pressed('Motion & Animation'),'true');
-  await panel.getByRole('button',{name:'Audio & Effects',exact:true}).click();
-  assert.equal(await pressed('Audio & Effects'),'true');
-  assert.equal(await pressed('Motion & Animation'),'false');
-  await panel.getByRole('button',{name:'Scene Preview & Approval',exact:true}).click();
-  assert.equal(await pressed('Scene Preview & Approval'),'true');
+  assert.equal(await pressed('Scene References'),'false');
+  await panel.getByRole('button',{name:'Scene Editor',exact:true}).click();
+  assert.equal(await pressed('Scene Editor'),'true');
+  for(const name of ['Audio & Effects','Motion & Animation']){
+    await panel.getByRole('tab',{name,exact:true}).click();
+    assert.equal(await panel.getByRole('tab',{name,exact:true}).getAttribute('aria-selected'),'true');
+    assert.equal(await pressed('Scene Editor'),'true');
+  }
+  await panel.getByRole('button',{name:'Scene Preview',exact:true}).click();
+  assert.equal(await pressed('Scene Preview'),'true');
   // Jobs and progress sit behind a disclosure that stays closed while nothing is running.
   const jobs=page.locator('details.production-jobs');
   await jobs.waitFor({state:'attached'});

@@ -14,7 +14,7 @@ export function SelectionCard({production}:{production:Production}){
             <p className="reference-selection-scope">Shot Selection · Shot {sheet.shots.filter(q=>q.sceneId===selectedShot.sceneId).indexOf(selectedShot)+1} · {selectedShot.sceneTitle}</p>
             <h3>{selectedShot.title}</h3>
             <small>{selectedShot.seconds}s · {selectedShot.motionIntents?.length??0} {(selectedShot.motionIntents?.length??0)===1?'movement':'movements'} · {shotStates.length} visual {shotStates.length===1?'state':'states'}</small>
-          </div><span className={'vi-pill '+(openingApproved?'approved':'locked')}>{entireShotVideo?'Entire-shot video · Active':'Opening frame · '+(openingApproved?'Approved':openingRow.lifecycle.approved?'Needs review':artworkStatusText(openingRow.lifecycle))}</span></>:<div><p className="reference-selection-scope">{referenceStage?'REFERENCE ARTWORK':scopeKind.toUpperCase()+' SELECTION'}</p><h3>{referenceStage?(scene?planning?.scenes.find(s=>s.id===scene)?.title??scopedShots[0]?.sceneTitle??'Selected scene':'All scenes'):scopeTitle}</h3></div>}
+          </div><span className={'vi-pill '+(openingApproved?'approved':'locked')}>{entireShotVideo?'Entire-shot video · Active':'Opening frame · '+(openingApproved?'Approved':openingRow.lifecycle.approved?'Needs review':artworkStatusText(openingRow.lifecycle))}</span></>:<div><p className="reference-selection-scope">{referenceStage?'SCENE REFERENCES':scopeKind.toUpperCase()+' SELECTION'}</p><h3>{referenceStage?(scene?planning?.scenes.find(s=>s.id===scene)?.title??scopedShots[0]?.sceneTitle??'Selected scene':'All scenes'):scopeTitle}</h3></div>}
         </header>
         <div className="selection-layout">
         <ReferenceSelection production={production}/>

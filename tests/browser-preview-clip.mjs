@@ -37,7 +37,7 @@ test('the shot preview shows the clip frame that matches each shot time',async t
   const errors=[];page.on('pageerror',e=>errors.push(e.message));
   await page.goto(f.url()+'/#project='+setup.id,{waitUntil:'domcontentloaded'});
   // The native preview: Scene Preview & Approval, then preview the selected shot (the scene is that one shot).
-  await page.getByRole('button',{name:'Scene Preview & Approval'}).first().click();
+  await page.getByRole('button',{name:'Scene Preview'}).first().click();
   await page.getByRole('button',{name:/^Preview (selected shot|all scenes)$|^Generate motion preview$/}).first().click();
   // The scene player plays in real time: sample the canvas together with the time it shows.
   const player=page.locator('section[aria-label="Sequence preview"]').first();

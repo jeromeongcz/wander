@@ -50,7 +50,7 @@ test('Motion & Animation preview shows the interval clip’s frame inside its in
   // The artwork workspace must resolve active intervals without an extra Review Shot Motion click.
   await page.locator('[data-scene-id="'+setup.sceneId+'"]').click();
   await page.locator('[data-shot-id="'+shotId+'"]').click();
-  await page.getByRole('button',{name:'Artwork & Keyframes',exact:true}).click();
+  await page.getByRole('button',{name:'Scene Keyframes',exact:true}).click();
   await page.getByText('Hybrid video / native playback',{exact:true}).waitFor();
   const artworkPlayer=page.getByRole('region',{name:'Shot preview',exact:true});
   const artworkSlider=artworkPlayer.getByRole('slider',{name:'Preview timeline'});
@@ -61,7 +61,7 @@ test('Motion & Animation preview shows the interval clip’s frame inside its in
     for(let k=0;k<8;k++)if(ctx.getImageData(Math.round((k*48+24)*c.width/640),Math.round(24*c.height/360),1,1).data[0]>127)code+=2**k;
     return Math.abs(code-24)<=1;
   },null,{timeout:10000});
-  await page.getByRole('button',{name:'Motion & Animation',exact:true}).click();
+  await page.getByRole('button',{name:'Scene Editor',exact:true}).click();await page.getByRole('tab',{name:'Motion & Animation',exact:true}).click();
   await page.getByRole('button',{name:'Generate motion preview',exact:true}).click();
   const player=page.locator('section[aria-label="Sequence preview"]').first();
   await player.locator('canvas.sequence-preview').waitFor({state:'attached'});

@@ -28,7 +28,7 @@ for(const width of [1280,390]){
     const uploadReferences=async()=>{
       await page.goto(f.url()+'/#project='+setup.id);
       await page.reload();
-      await page.getByRole('button',{name:'Reference Artwork'}).first().click();
+      await page.getByRole('button',{name:'Scene References'}).first().click();
       const waiting=(await listed()).filter(row=>!row.identity_source&&row.referenceStatus!=='approved');
       await page.locator('#ref-upload-all').click();
       const dialog=page.getByRole('dialog',{name:'Upload References'});
@@ -54,7 +54,7 @@ for(const width of [1280,390]){
     // Every frame of each shot, uploaded and approved.
     await page.goto(f.url()+'/#project='+setup.id);
     await page.reload();
-    await page.getByRole('button',{name:'Artwork & Keyframes'}).first().click();
+    await page.getByRole('button',{name:'Scene Keyframes'}).first().click();
     const sheet=async()=>(await f.get(project+'/sequences')).body;
     const shots=[setup.shot,setup.other];
     const openShot=async shot=>{
@@ -125,7 +125,7 @@ test('a keyframe can be compared with the state before it',async t=>{
   t.after(()=>browser.close());
   const page=await browser.newPage({viewport:{width:1280,height:844}});
   await page.goto(f.url()+'/#project='+setup.id);
-  await page.getByRole('button',{name:'Artwork & Keyframes'}).first().click();
+  await page.getByRole('button',{name:'Scene Keyframes'}).first().click();
   await page.locator('#gallery-frame-'+keyframe.fingerprint).getByRole('button',{name:/^Version history/}).click();
   const dialog=page.getByRole('dialog',{name:/version history/});
   await dialog.getByText('Compare physical progression with preceding state').click();
@@ -147,7 +147,7 @@ for(const width of [1280,390])test('a shot’s pictures are prepared and approve
   t.after(()=>browser.close());
   const page=await browser.newPage({viewport:{width,height:844}});
   await page.goto(f.url()+'/#project='+setup.id);
-  await page.getByRole('button',{name:'Artwork & Keyframes'}).first().click();
+  await page.getByRole('button',{name:'Scene Keyframes'}).first().click();
   const actions=page.getByRole('group',{name:'Artwork actions'});
   await page.locator('#gallery-frame-'+all[0].fingerprint).getByRole('button',{name:/^Version history/}).waitFor();
   assert.equal(await page.locator('.scene-asset-card').getByRole('button',{name:'Generation Evidence'}).count(),0,'the frame cards no longer carry generation evidence');
@@ -173,7 +173,7 @@ for(const refused of [false,true])test(refused?'the shot popup stays open when c
   const page=await context.newPage();
   if(refused)await page.addInitScript(()=>{navigator.clipboard.writeText=()=>Promise.reject(new Error('no'));document.execCommand=()=>false;});
   await page.goto(f.url()+'/#project='+setup.id);
-  await page.getByRole('button',{name:'Artwork & Keyframes'}).first().click();
+  await page.getByRole('button',{name:'Scene Keyframes'}).first().click();
   await page.locator('#shot-copy-prompt').click();
   const dialog=page.getByRole('dialog',{name:'Copy Entire Shot'});
   await dialog.getByRole('button',{name:'Copy Entire Prompt'}).click();
@@ -200,7 +200,7 @@ for(const width of [1280,390])test('the upload progress bar stays in view beside
   await page.route('**/sequences/import/**',route=>{held.push(route);});
   const release=async()=>{for(let n=0;!held.length&&n<200;n++)await page.waitForTimeout(25);await held.shift().continue();};
   await page.goto(f.url()+'/#project='+setup.id);
-  await page.getByRole('button',{name:'Artwork & Keyframes'}).first().click();
+  await page.getByRole('button',{name:'Scene Keyframes'}).first().click();
   await page.locator('#shot-upload-images').click();
   const dialog=page.getByRole('dialog',{name:'Upload Images to This Shot'});
   await dialog.locator('input[type=file]').setInputFiles([1,2,3].map(n=>({name:`IMAGE-${n}.png`,mimeType:'image/png',buffer:png(576,1024,{salt:n})})));
@@ -234,7 +234,7 @@ test('approving after the upload has its own measured progress bar',async t=>{
   await page.route('**/sequences/approve-frames',route=>{held.push(route);});
   const release=async()=>{for(let n=0;!held.length&&n<600;n++)await page.waitForTimeout(25);await held.shift().continue();};
   await page.goto(f.url()+'/#project='+setup.id);
-  await page.getByRole('button',{name:'Artwork & Keyframes'}).first().click();
+  await page.getByRole('button',{name:'Scene Keyframes'}).first().click();
   await page.locator('#shot-upload-images').click();
   const dialog=page.getByRole('dialog',{name:'Upload Images to This Shot'});
   await dialog.locator('input[type=file]').setInputFiles([1,2,3].map(n=>({name:`IMAGE-${n}.png`,mimeType:'image/png',buffer:png(576,1024,{salt:n})})));
@@ -257,7 +257,7 @@ for(const width of [1280,390])test('shot preview has its keyframe dots on the pr
   t.after(()=>browser.close());
   const page=await browser.newPage({viewport:{width,height:900}});
   await page.goto(f.url()+'/#project='+setup.id);
-  await page.getByRole('button',{name:'Artwork & Keyframes'}).first().click();
+  await page.getByRole('button',{name:'Scene Keyframes'}).first().click();
   await page.locator('#shot-upload-images').click();
   const dialog=page.getByRole('dialog',{name:'Upload Images to This Shot'});
   await dialog.locator('input[type=file]').setInputFiles([1,2,3].map(n=>({name:`IMAGE-${n}.png`,mimeType:'image/png',buffer:png(576,1024,{salt:n})})));
@@ -300,7 +300,7 @@ for(const [ready,width] of [[true,1280],[false,390]])test('a scene plays all its
   const page=await browser.newPage({viewport:{width,height:900}});
   const errors=[];page.on('pageerror',error=>errors.push(error.message));
   await page.goto(f.url()+'/#project='+setup.id);
-  await page.getByRole('button',{name:'Artwork & Keyframes'}).first().click();
+  await page.getByRole('button',{name:'Scene Keyframes'}).first().click();
   await page.locator(`[data-scene-id="${setup.sceneId}"]`).first().click();
   const player=page.getByRole('region',{name:'Scene preview',exact:true});
   const slider=player.getByRole('slider',{name:'Preview timeline'});
@@ -351,7 +351,7 @@ test('a scene shows its pictures at once and is not rebuilt when opened again',a
     asked++;if(open)return route.continue();held.push(route);
   });
   await page.goto(f.url()+'/#project='+setup.id);
-  await page.getByRole('button',{name:'Artwork & Keyframes'}).first().click();
+  await page.getByRole('button',{name:'Scene Keyframes'}).first().click();
   const openScene=()=>page.locator(`[data-scene-id="${setup.sceneId}"]`).first().click();
   await openScene();
   const player=page.getByRole('region',{name:'Scene preview',exact:true});
@@ -379,7 +379,7 @@ for(const width of [1280,390])test('a scene copies one prompt for all its shots 
   const page=await context.newPage();
   const errors=[];page.on('pageerror',error=>errors.push(error.message));
   await page.goto(f.url()+'/#project='+setup.id);
-  await page.getByRole('button',{name:'Artwork & Keyframes'}).first().click();
+  await page.getByRole('button',{name:'Scene Keyframes'}).first().click();
   await page.locator(`[data-scene-id="${setup.sceneId}"]`).first().click();
   const actions=page.getByRole('group',{name:'Artwork actions',exact:true});
   await actions.getByRole('button',{name:'Copy entire scene prompt'}).click();
@@ -417,7 +417,7 @@ for(const [ready,width] of [[true,1280],[false,390]])test('all scenes plays ever
   const errors=[];page.on('pageerror',error=>errors.push(error.message));
   let asked=0;page.on('request',request=>{if(request.url().endsWith('/sequences/preview'))asked++;});
   await page.goto(f.url()+'/#project='+setup.id);
-  await page.getByRole('button',{name:'Artwork & Keyframes'}).first().click();
+  await page.getByRole('button',{name:'Scene Keyframes'}).first().click();
   // It opens on an unfinished shot, so All scenes has to be chosen.
   await page.getByRole('button',{name:/^All scenes/}).first().click();
   asked=0;

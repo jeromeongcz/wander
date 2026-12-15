@@ -1,5 +1,7 @@
 # Scene Production redesign V2 — approved design baseline
 
+> Workspace navigation is superseded by Scene Production V3 (2026-12-15): four workspaces (Scene References, Scene Keyframes, Scene Editor, Scene Preview), with Motion & Animation, Audio & Effects and Captions & Caption Styles as tabs in Scene Editor. See UI-UX.md.
+
 Status: user approved the V2 direction and illustrative layouts on 2026-12-10 and requested implementation. This PR is the documentation/design phase; application implementation and runtime acceptance are pending. Work on separate phase branches from approved main, with one PR and review stop per phase, per AGENTS.md. No merge to main without explicit authorization. No unauthorized live generation or resource-heavy operations.
 
 ## 1. Responsibilities and workflow

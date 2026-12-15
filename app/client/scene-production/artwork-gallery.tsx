@@ -57,7 +57,7 @@ export function ArtworkGallery({production}:{production:Production}){
       {isSceneAssets&&<section className="scene-assets-gallery" aria-label="Scene Assets gallery">
         <header className="scene-assets-head">
           <span className="frame-shelf-icon"><Images size={20} aria-hidden="true"/></span>
-          <div><h3>Artwork &amp; Keyframes</h3><p className="muted">{scopeTitle} · {covered?`${covered} frames covered by video · ${approved} saved images approved`:`${approved} of ${rows.length} required frames approved`} · {shownAssets.length} saved {shownAssets.length===1?'version':'versions'}</p></div>
+          <div><h3>Scene Keyframes</h3><p className="muted">{scopeTitle} · {covered?`${covered} frames covered by video · ${approved} saved images approved`:`${approved} of ${rows.length} required frames approved`} · {shownAssets.length} saved {shownAssets.length===1?'version':'versions'}</p></div>
         </header>
         <div className="scene-assets-toolbar">
           <div className="segments" role="group" aria-label="Asset status">
