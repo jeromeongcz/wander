@@ -77,3 +77,85 @@ test('ideas are saved, found, renamed, deleted and kept across a reload',async t
     await page.close();
   }
 });
+
+// A fake provider: nothing leaves this computer.
+function provider(){
+  const card=(number,title,type='Fiction',revises=0)=>({title,premise:`${title}: a keeper logs what the tide takes, and one night the ledger lists a person who has not yet drowned.`,
+    genre:'Mystery',hook:'The last entry is tomorrow.',type,details:'Told across three nights.',durationSeconds:75,revises});
+  const p={requests:0,hold:false};
+  p.adapters={Codex:{catalog:async()=>[{id:'fixture-model',label:'Fixture',reasoning:['default']}],
+    generate:async(route,prompt,schema,max,signal)=>{
+      p.requests++;
+      if(p.hold)await new Promise((resolve,reject)=>signal.addEventListener('abort',()=>reject(new Error('aborted'))));
+      await new Promise(resolve=>setTimeout(resolve,300));
+      const result=p.requests===1?{reply:'Three directions to try.',cards:[card(1,'The Tide Ledger'),card(2,'Salt Choir','Folklore'),card(3,'The Keeper Below')]}
+        :{reply:'A darker turn.',cards:[card(4,'The Keeper Below the Keeper','Fiction',3)]};
+      return {result,actualModel:'fixture-model',actualReasoning:null,usage:{input:120,output:80,reasoning:null}};
+    }}};
+  return p;
+}
+
+test('a reply is confirmed, shown as cards, cancelled, retried, copied and imported',async t=>{
+  const chrome=await chromium.launch({executablePath:process.env.WANDERER_BROWSER,args:['--no-sandbox']});
+  t.after(()=>chrome.close());
+  for(const [width,height] of [[1280,900],[390,844]]){
+    const p=provider(),f=await app(t,{creativeAdapters:p.adapters});
+    assert.equal((await f.post('/ai/routes',{default:{provider:'Codex',model:'fixture-model',reasoning:'default'},overrides:{}})).status,200);
+    const page=await chrome.newPage({viewport:{width,height}}),errors=[];
+    page.on('pageerror',e=>errors.push(e.message));
+    const shot=async name=>{if(process.env.WANDERER_DISCOVERY_SCREENSHOT)await page.screenshot({path:`${process.env.WANDERER_DISCOVERY_SCREENSHOT}-${width}-${name}.png`});};
+    const fits=async()=>assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth)<=width,`overflow at ${width}px`);
+    await page.goto(f.url()+'/',{waitUntil:'domcontentloaded'});
+    await page.getByRole('navigation',{name:'Main navigation'}).getByRole('button',{name:'Story Discovery'}).click();
+    const input=page.getByRole('textbox',{name:'Your story idea'}),confirm=page.getByRole('dialog',{name:'Send to AI?'});
+
+    await input.fill('Ideas about a lighthouse');
+    await page.getByRole('button',{name:'Send',exact:true}).click();
+    await confirm.getByRole('button',{name:'Cancel'}).click();
+    assert.equal(p.requests,0,'nothing is sent without a yes');
+    assert.equal(await input.inputValue(),'Ideas about a lighthouse');
+    await page.getByRole('button',{name:'Send',exact:true}).click();
+    await confirm.getByRole('button',{name:'Send'}).click();
+    await page.getByRole('button',{name:'Cancel reply'}).waitFor();
+    await page.getByRole('article',{name:'Idea 3: The Keeper Below'}).waitFor();
+    await page.getByRole('article',{name:'Idea 2: Salt Choir'}).getByText('Folklore · not checked').waitFor();
+    assert.equal(await page.getByRole('button',{name:'Open Story Discovery'}).count(),0,'no popup while the reply is in front of you');
+    await until(async()=>(await f.state()).notices.some(n=>n.title==='Story ideas ready'),'no notification');
+    await fits();await shot('cards');
+    await page.getByRole('article',{name:'Idea 1: The Tide Ledger'}).getByRole('button',{name:'View details'}).click();
+    await page.getByRole('dialog',{name:'The Tide Ledger'}).getByText('Told across three nights.').waitFor();
+    await page.keyboard.press('Escape');
+
+    // The same route is not asked about again. Cancelling keeps the message.
+    p.hold=true;
+    await input.fill('Number three, but more disturbing');
+    await page.getByRole('button',{name:'Send',exact:true}).click();
+    await page.getByRole('button',{name:'Cancel reply'}).click();
+    await page.getByRole('button',{name:'Try again'}).waitFor();
+    assert.equal(await confirm.count(),0);
+    p.hold=false;
+    await page.getByRole('button',{name:'Try again'}).click();
+    await page.getByRole('article',{name:'Idea 4: The Keeper Below the Keeper'}).getByText('New version of #3').waitFor();
+    await fits();
+
+    await page.getByRole('button',{name:'Copy Discovery Prompt'}).click();
+    const prompt=page.getByRole('dialog',{name:'Discovery prompt'});
+    assert.match(await prompt.getByRole('textbox').inputValue(),/The Keeper Below the Keeper[\s\S]*Reply with only one JSON object/);
+    await prompt.getByRole('button',{name:'Close'}).click();
+    await page.getByRole('button',{name:'Import AI Response'}).click();
+    const bring=page.getByRole('dialog',{name:'Import AI Response'});
+    await bring.getByRole('textbox').fill(JSON.stringify({reply:'From elsewhere.',cards:[{title:'The Glass Orchard',premise:'Fruit remembers.',genre:'Fantasy',hook:'',type:'Fiction',details:'',durationSeconds:0,revises:0}]}));
+    await bring.getByRole('button',{name:'Check answer'}).click();
+    await bring.getByText('1 story idea found.').waitFor();
+    await bring.getByRole('button',{name:'Import',exact:true}).click();
+    await bring.waitFor({state:'detached'});
+    await page.getByRole('article',{name:'Idea 5: The Glass Orchard'}).waitFor();
+    const box=await input.boundingBox();
+    assert.ok(box&&box.y>=0&&box.y+box.height<=height,'the input is within reach after a long conversation');
+    await fits();await shot('end');
+    assert.equal(p.requests,3);
+    assert.equal((await f.state()).projects.length,0);
+    assert.deepEqual(errors,[]);
+    await page.close();
+  }
+});

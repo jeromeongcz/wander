@@ -2574,8 +2574,22 @@ dialog.shot-reference-preview img{display:block;max-width:100%;max-height:70svh;
 .discovery-talk{display:flex;flex-direction:column;gap:12px;min-height:min(70svh,640px)}
 .discovery-talk h2{overflow-wrap:anywhere}
 .discovery-messages{list-style:none;margin:0;padding:0;display:grid;gap:10px}
-.discovery-messages li{justify-self:end;max-width:min(100%,70ch);border:1px solid var(--border);border-radius:14px;padding:10px 13px;background:color-mix(in srgb,var(--control) 82%,var(--accent));scroll-margin-bottom:170px}
-.discovery-messages p{white-space:pre-wrap;overflow-wrap:anywhere}
+.discovery-messages>li{display:grid;gap:8px;justify-self:end;max-width:min(100%,70ch);border:1px solid var(--border);border-radius:14px;padding:10px 13px;background:color-mix(in srgb,var(--control) 82%,var(--accent));scroll-margin-top:150px;scroll-margin-bottom:280px}
+.discovery-messages>li.assistant{justify-self:stretch;max-width:100%;background:var(--control);min-width:0}
+.discovery-cards{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,220px),1fr));gap:10px}
+.discovery-cards li{display:grid;min-width:0}
+.discovery-cards article{display:flex;flex-direction:column;gap:7px;padding:12px;border:1px solid var(--border);border-radius:12px;background:var(--surface);overflow-wrap:anywhere}
+.discovery-cards article button{margin-top:auto;align-self:flex-start}
+.discovery-card-top{display:flex;justify-content:space-between;align-items:center;gap:8px}
+.discovery-hook{color:var(--muted);font-style:italic}
+.discovery-details{display:grid;gap:8px;white-space:pre-wrap;overflow-wrap:anywhere}
+.discovery-preview ul{padding-left:18px;margin:6px 0}
+.discovery-status{display:flex;flex-wrap:wrap;align-items:center;gap:10px}
+.discovery-status .progress{flex:1;min-width:180px}
+.discovery-composer .segments button{min-height:32px}
+@media(max-width:620px){.discovery-composer{gap:6px;padding:8px}.discovery-composer textarea{height:58px;min-height:58px}.discovery-composer .line{gap:6px}.discovery-composer .segments button,.discovery-composer .line>button{min-height:30px;padding:3px 9px}.discovery-composer .line small{min-width:120px}}
+@media(max-height:620px){.discovery-composer{position:static}}
+.discovery-messages p,.discovery-details p{white-space:pre-wrap;overflow-wrap:anywhere}
 .discovery-composer{position:sticky;bottom:8px;margin-top:auto;display:grid;gap:8px;padding:10px;border:1px solid var(--border);border-radius:14px;background:var(--surface)}
 .discovery-composer textarea{width:100%}
 .discovery-composer .line small{flex:1;min-width:180px}

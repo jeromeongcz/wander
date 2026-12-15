@@ -15,8 +15,8 @@ A top-level workspace to brainstorm, research, refine and save story ideas befor
 
 ## Phases
 - [x] 0: architecture review.
-- [ ] 1: tab, workspace, conversation list, saving, responsive layout (implemented, awaiting review).
-- [ ] 2: AI replies, story cards, follow-ups, status, retry and cancel, Copy Prompt and Import.
+- [x] 1: tab, workspace, conversation list, saving, responsive layout (approved).
+- [ ] 2: AI replies, story cards, follow-ups, status, retry and cancel, Copy Prompt and Import (implemented against a fake provider, awaiting review).
 - [ ] 3: refinement, versions, saved stories library.
 - [ ] 4: research, sources, fact and fiction classification.
 - [ ] 5: Create Project.
@@ -25,4 +25,12 @@ A top-level workspace to brainstorm, research, refine and save story ideas befor
 ## Data and API
 Discovery tables are prefixed `discovery_` and hold no foreign key to projects, scenes or assets, because deleting a project removes every row that references it. They are created by `app/server/discovery/` without changing `user_version` (the image-generation cleanup runs only below version 6). An existing database is backed up to `db-backups/` before they are first added. Conversations are served by `/api/discovery/…` and are not part of `/api/state`.
 
-Jobs and notices require a project or scene, so Phase 2 needs Discovery's own job and notice tables.
+Jobs and notices require a project or scene, so Discovery has its own job and notice tables, shown in the shared Jobs and Notifications lists.
+
+## Replies
+- The AI route is the "Story Discovery" override in Settings, otherwise the default. The server refuses a request until that exact provider, model and reasoning has been confirmed for the conversation.
+- One request per reply, with no automatic retry or fallback, stopped after five minutes. The raw answer is saved before it is read.
+- Sent: the latest story cards and any the message names by number, older card titles, the last six messages (shortened) and the new message. Never projects or files.
+- Cards are numbered through the conversation. A changed card is a new version of the same idea; the old one is kept.
+- Nothing can be researched yet. The request says so, and Fact-based and Folklore cards are marked "not checked".
+- Outside assistants: [the import format](docs/STORY-DISCOVERY-FORMAT.md).

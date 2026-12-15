@@ -35,7 +35,7 @@ const processNames=new Map(processes);
 const emptyRoutes={default:null,overrides:{}};
 const now=Date.now;
 const isObject=x=>!!x&&typeof x==='object'&&!Array.isArray(x);
-const exactRoute=(catalog,value)=>{
+export const exactRoute=(catalog,value)=>{
   if(!isObject(value)||!providers.includes(value.provider)||typeof value.model!=='string'||typeof value.reasoning!=='string')
     throw error(400,'Select a provider, model and supported reasoning.');
   const offered=catalog.find(m=>m.id===value.model);
@@ -1188,7 +1188,7 @@ export function createCreative({store,publish,adapters=createProviders(),seriesC
       }
     });
   }
-  return {confirmScenePlans,approveScene,runReview,reviewRoute,responseHistory,responseDetail,responseRetention,stats,read,catalog,verifyOpenRouterKey,signIn,saveRoutes,initialize,saveConfig,saveDraft:savedDraftWithSpeechCheck,timingRepair,speechRebalance,restoreReceipts,productionRepair,scopedProductionRepair,generate,approve,approveScript,unlockScript,confirmScenePlan,unlock,restore,recover,retry,recoverRejected,previewRejected,
+  return {routes,confirmScenePlans,approveScene,runReview,reviewRoute,responseHistory,responseDetail,responseRetention,stats,read,catalog,verifyOpenRouterKey,signIn,saveRoutes,initialize,saveConfig,saveDraft:savedDraftWithSpeechCheck,timingRepair,speechRebalance,restoreReceipts,productionRepair,scopedProductionRepair,generate,approve,approveScript,unlockScript,confirmScenePlan,unlock,restore,recover,retry,recoverRejected,previewRejected,
     clearLimit(provider){if(!providers.includes(provider))throw error(400,'Unknown provider.');run('DELETE FROM creative_limits WHERE provider=?',provider);publish();},
     mark(id){for(const table of ['creative_notices','timing_notices'])if(id)run('UPDATE '+table+' SET seen=1 WHERE id=?',id);else run('UPDATE '+table+' SET seen=1');},
     cancel(job){const s=active.get(job);if(!s)return false;s.controller.abort();return true;},

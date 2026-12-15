@@ -15,6 +15,7 @@ import { ExportPanel } from './export.tsx';
 import { ArtworkLibrary } from './artwork.tsx';
 import { Dialog } from './dialog.tsx';
 import { StoryDiscovery } from './discovery.tsx';
+import { routeFor } from '../shared/discovery.ts';
 import { AiSettings } from './ai-settings.tsx';
 import { ProjectEditForm, ProjectMenu } from './project-menu.tsx';
 import { StepBar } from './step-bar.tsx';
@@ -183,7 +184,7 @@ function JobRow({job,scene,project,open,full,cancel,manage}:{job:Job;scene:Scene
     <div className="job-icon">{job.route?<Sparkles size={16}/>:<Upload size={16}/>}</div>
     <div className="job-content">
       <strong className="truncate" title={jobTitle}>{jobTitle}</strong>
-      <small className="job-meta">{project?.title??scene?.title??'Scene'} · {job.route?.provider??'Local'} · <Elapsed job={job}/></small>
+      <small className="job-meta">{project?.title??scene?.title??(job.process==='discovery'?'Ideas':'Scene')} · {job.route?.provider??'Local'} · <Elapsed job={job}/></small>
       {!full&&job.route&&<small>Requested: {job.route.model} · {job.route.reasoning}</small>}
       {job.state==='running'?<JobProgress job={job}/>:<span className={'tag '+job.state}>{job.stage}</span>}
       {full&&<div className="job-extra">
@@ -401,7 +402,7 @@ export function Studio() {
   ):null;
 
   return <div className={'shell'+(look.sidebar?' narrow':'')}>
-    <JobToasts jobs={state.jobs} projects={state.projects} onOpen={p=>{open(p);void action('Opening plan',()=>request('/projects/'+p.id,{step:0}));}}/>
+    <JobToasts jobs={state.jobs} projects={state.projects} onDiscovery={page==='Story Discovery'?undefined:()=>goto('Story Discovery')} onOpen={p=>{open(p);void action('Opening plan',()=>request('/projects/'+p.id,{step:0}));}}/>
     {creativeRetry?.route&&<AiConfirmDialog ask={{title:'Retry this creative request?',route:[creativeRetry.route.provider,creativeRetry.route.model,creativeRetry.route.reasoning].join(' · '),provider:creativeRetry.route.provider,
       lines:['Retries only the saved operation. If the plan or route changed, nothing is sent.','The previous attempt may have used tokens. Check provider usage before retrying.'],confirm:'Retry saved request'}}
       onCancel={()=>setCreativeRetry(null)} onConfirm={()=>{const id=creativeRetry.id;setCreativeRetry(null);void action('Retrying creative request',()=>request('/jobs/'+id+'/creative-retry',{confirm:true}));}}/>}
@@ -467,7 +468,8 @@ export function Studio() {
             <ProjectMenu title={p.title} onEdit={()=>{setError('');setEditTarget(p);}} onDelete={()=>{setError('');setDeleteTarget({type:'project',id:p.id,name:p.title});}}/>
           </article>;
         })}</div>:<div className="projects-empty"><span><Clapperboard size={24}/></span><h2>No projects yet</h2><p>Create a video project to start planning your story.</p><button className="primary" disabled={!!pending} onClick={()=>create()}><Plus size={17}/> Create Video</button></div>}</section>}
-      {page==='Story Discovery'&&<StoryDiscovery online={online}/>}
+      {page==='Story Discovery'&&<StoryDiscovery online={online} route={routeFor(state.aiRoutes,'discovery')} limits={state.aiLimits} jobs={state.jobs.filter(j=>j.process==='discovery')}
+        openSettings={()=>{goto('Settings');setSetting('ai');}}/>}
       {page==='Assets'&&<section><h1>Assets</h1><ArtworkLibrary entries={state.library} refresh={()=>refresh.current()} onDelete={entry=>setDeleteTarget({type:'asset',id:entry.asset_id,name:entry.title})}/></section>}
       {page==='Series'&&<SeriesStudio shows={state.series} projects={state.projects} library={state.library}
         refresh={()=>refresh.current()} openProject={open} createProject={()=>create('Original series')} canCreateProject={!pending}/>}

@@ -3,6 +3,7 @@ import {mkdir} from 'node:fs/promises';
 import {join} from 'node:path';
 
 export const messageLimit=4000;
+export {firstLine,clientKey};
 const uuidPattern=/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 
 export class DiscoveryError extends Error{constructor(status,message){super(message);this.status=status;}}
@@ -45,42 +46,85 @@ export async function createDiscovery({store,dir}){
       seq INTEGER NOT NULL, role TEXT NOT NULL, content TEXT NOT NULL,
       client_key TEXT UNIQUE, created INTEGER NOT NULL, UNIQUE(conversation_id,seq)
     );
+    CREATE TABLE IF NOT EXISTS discovery_revisions(
+      id TEXT PRIMARY KEY, idea_id TEXT NOT NULL, parent_id TEXT, conversation_id TEXT NOT NULL REFERENCES discovery_conversations(id),
+      message_id TEXT NOT NULL REFERENCES discovery_messages(id), number INTEGER NOT NULL, card TEXT NOT NULL, created INTEGER NOT NULL,
+      UNIQUE(conversation_id,number)
+    );
+    CREATE TABLE IF NOT EXISTS discovery_jobs(
+      id TEXT PRIMARY KEY, conversation_id TEXT NOT NULL REFERENCES discovery_conversations(id), message_id TEXT NOT NULL,
+      state TEXT NOT NULL, stage TEXT NOT NULL, route TEXT NOT NULL, mode TEXT NOT NULL, result TEXT, result_meta TEXT,
+      detail TEXT, created INTEGER NOT NULL, updated INTEGER NOT NULL
+    );
+    CREATE UNIQUE INDEX IF NOT EXISTS one_discovery_job ON discovery_jobs(state) WHERE state='running';
+    CREATE TABLE IF NOT EXISTS discovery_notices(
+      id TEXT PRIMARY KEY, job_id TEXT NOT NULL REFERENCES discovery_jobs(id),
+      title TEXT NOT NULL, detail TEXT NOT NULL, created INTEGER NOT NULL, seen INTEGER NOT NULL DEFAULT 0
+    );
   `);
+  // Columns added after the first version of these tables.
+  for(const [table,column,type] of [['discovery_conversations','confirmed_route',"TEXT NOT NULL DEFAULT ''"],
+    ['discovery_messages','origin',"TEXT NOT NULL DEFAULT 'user'"],['discovery_messages','note',"TEXT NOT NULL DEFAULT ''"],
+    ['discovery_messages','route','TEXT'],['discovery_messages','usage','TEXT']])
+    if(!all(`PRAGMA table_info(${table})`).some(c=>c.name===column))store.exec(`ALTER TABLE ${table} ADD COLUMN ${column} ${type}`);
   const found=id=>{
     const row=get('SELECT * FROM discovery_conversations WHERE id=?',id);
     if(!row)throw new DiscoveryError(404,'Conversation not found.');
     return row;
   };
   const sent=key=>get('SELECT id,conversation_id FROM discovery_messages WHERE client_key=?',key);
-  const append=(conversation,text,key,now)=>{
+  const append=(conversation,text,key,now,{role='user',origin='user',note='',route=null,usage=null}={})=>{
     const id=randomUUID();
-    run(`INSERT INTO discovery_messages(id,conversation_id,seq,role,content,client_key,created)
-      VALUES (?,?,(SELECT coalesce(max(seq),0)+1 FROM discovery_messages WHERE conversation_id=?),'user',?,?,?)`,
-      id,conversation,conversation,text,key,now);
+    run(`INSERT INTO discovery_messages(id,conversation_id,seq,role,content,client_key,created,origin,note,route,usage)
+      VALUES (?,?,(SELECT coalesce(max(seq),0)+1 FROM discovery_messages WHERE conversation_id=?),?,?,?,?,?,?,?,?)`,
+      id,conversation,conversation,role,text,key,now,origin,note,route&&JSON.stringify(route),usage&&JSON.stringify(usage));
     run('UPDATE discovery_conversations SET updated=? WHERE id=?',now,conversation);
     return id;
   };
+  const create=(title,now)=>{
+    const id=randomUUID();
+    run('INSERT INTO discovery_conversations(id,title,created,updated) VALUES (?,?,?,?)',id,title,now,now);
+    return id;
+  };
+  const messages=id=>{
+    const revisions=all('SELECT * FROM discovery_revisions WHERE conversation_id=? ORDER BY number',id);
+    const numbers=new Map(revisions.map(r=>[r.id,r.number]));
+    return all('SELECT id,role,content,created,origin,note,route,usage FROM discovery_messages WHERE conversation_id=? ORDER BY seq',id).map(m=>({...m,
+      route:m.route&&JSON.parse(m.route),usage:m.usage&&JSON.parse(m.usage),
+      cards:revisions.filter(r=>r.message_id===m.id).map(r=>({...JSON.parse(r.card),id:r.id,ideaId:r.idea_id,number:r.number,revisesNumber:numbers.get(r.parent_id)??null}))}));
+  };
+  /** An answer and its cards. A card that revises an earlier one joins that idea as a new version; nothing is overwritten. */
+  const addReply=(conversation,{reply,cards,note},{origin,route=null,usage=null,key=null,now=Date.now()})=>{
+    const message=append(conversation,reply,key,now,{role:'assistant',origin,note,route,usage});
+    let number=get('SELECT coalesce(max(number),0) AS n FROM discovery_revisions WHERE conversation_id=?',conversation).n;
+    for(const {revises,...card} of cards){
+      const parent=revises?get('SELECT id,idea_id FROM discovery_revisions WHERE conversation_id=? AND number=?',conversation,revises):null;
+      run('INSERT INTO discovery_revisions VALUES (?,?,?,?,?,?,?,?)',randomUUID(),parent?.idea_id??randomUUID(),parent?.id??null,conversation,message,++number,JSON.stringify(card),now);
+    }
+    return message;
+  };
   return {
-    /** Newest first. A search matches the title or any message, as plain text. */
+    found,create,messages,addReply,sent,
+    /** Newest first. A search matches the title, any message or any card, as plain text. */
     list(query=''){
       const words=String(query).trim().slice(0,200);
       return all(`SELECT c.id,c.title,c.created,c.updated FROM discovery_conversations c
         WHERE ?1='' OR instr(lower(c.title),lower(?1))>0
           OR EXISTS(SELECT 1 FROM discovery_messages m WHERE m.conversation_id=c.id AND instr(lower(m.content),lower(?1))>0)
+          OR EXISTS(SELECT 1 FROM discovery_revisions r WHERE r.conversation_id=c.id AND instr(lower(r.card),lower(?1))>0)
         ORDER BY c.updated DESC,c.rowid DESC`,words);
     },
     read(id){
-      return {...found(id),messages:all('SELECT id,role,content,created FROM discovery_messages WHERE conversation_id=? ORDER BY seq',id)};
+      const {confirmed_route:confirmedRoute,...row}=found(id);
+      const job=get('SELECT id,message_id AS messageId,state,stage,detail FROM discovery_jobs WHERE conversation_id=? ORDER BY created DESC,rowid DESC LIMIT 1',id)??null;
+      return {...row,confirmedRoute,messages:messages(id),job};
     },
     /** A conversation exists only once it has a first message. */
     start(body){
       const text=messageText(body.text),key=clientKey(body.clientKey),before=sent(key);
       if(before)return {id:before.conversation_id,created:false};
-      const id=randomUUID(),now=Date.now();
-      tx(()=>{
-        run('INSERT INTO discovery_conversations VALUES (?,?,?,?)',id,firstLine(text),now,now);
-        append(id,text,key,now);
-      });
+      const now=Date.now();
+      const id=tx(()=>{const made=create(firstLine(text),now);append(made,text,key,now);return made;});
       return {id,created:true};
     },
     say(id,body){
@@ -96,7 +140,11 @@ export async function createDiscovery({store,dir}){
     },
     remove(id){
       found(id);
+      if(get("SELECT 1 FROM discovery_jobs WHERE conversation_id=? AND state='running'",id))throw new DiscoveryError(409,'A reply is being written. Cancel it before deleting this conversation.');
       tx(()=>{
+        run('DELETE FROM discovery_notices WHERE job_id IN (SELECT id FROM discovery_jobs WHERE conversation_id=?)',id);
+        run('DELETE FROM discovery_jobs WHERE conversation_id=?',id);
+        run('DELETE FROM discovery_revisions WHERE conversation_id=?',id);
         run('DELETE FROM discovery_messages WHERE conversation_id=?',id);
         run('DELETE FROM discovery_conversations WHERE id=?',id);
       });

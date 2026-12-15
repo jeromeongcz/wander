@@ -119,3 +119,5 @@ The existing coverage system distinguishes technical validity, planned adequacy 
 
 ## Story Discovery (2026-12-15)
 Navigation also has **Story Discovery** after Projects ("Discover" below 1100px; phone labels may wrap). It is separate from the four production steps. Conversations sit in a list beside the open one; below 870px the list opens from a **Conversations** button and takes the screen until one is chosen. The message box stays in view. See ROADMAP-STORY-DISCOVERY.md.
+
+Replies show as story cards. **Send** carries the sparkle mark; confirmation is asked once per conversation and again when the provider or model changes, an approved exception to the rule under AI calls.
