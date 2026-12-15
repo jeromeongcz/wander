@@ -358,3 +358,20 @@ test('keyboard focus stays visible and in place, and a reply is announced',async
   assert.ok(await again.evaluate(el=>{const r=el.getBoundingClientRect();return el.contains(document.elementFromPoint(r.x+r.width/2,r.y+r.height/2));}),'the focused button is not behind the message box');
   await page.close();
 });
+
+// Linux and some phones draw this text wider than macOS does; Verdana stands in for them.
+test('seven tab labels fit narrow phones even in a wide font',async t=>{
+  const chrome=await chromium.launch({executablePath:process.env.WANDERER_BROWSER,args:['--no-sandbox']});
+  t.after(()=>chrome.close());
+  const f=await app(t,{creativeAdapters:{}});
+  for(const width of [320,360,390]){
+    const page=await chrome.newPage({viewport:{width,height:700}});
+    await page.goto(f.url()+'/',{waitUntil:'domcontentloaded'});
+    await page.addStyleTag({content:'.sidebar nav button,.sidebar nav button *{font-family:Verdana,sans-serif!important;letter-spacing:.2px!important}'});
+    const nav=page.getByRole('navigation',{name:'Main navigation'});
+    await nav.getByRole('button',{name:'Story Discovery'}).waitFor();
+    assert.deepEqual(await nav.getByRole('button').evaluateAll(buttons=>buttons.filter(b=>b.scrollWidth>b.clientWidth+1).map(b=>b.title)),[],`navigation is clipped at ${width}px`);
+    assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth)<=width,`the page overflows at ${width}px`);
+    await page.close();
+  }
+});
