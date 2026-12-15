@@ -45,6 +45,16 @@ test('cuts go to measured silence when there is one, and nowhere when words touc
   assert.equal(cutInGap({from:4,to:4.02},[]),null);
 });
 
+import {cutBetween} from '../app/shared/word-align.ts';
+test('padded recogniser words that touch still get a cut inside the measured silence between the cues',()=>{
+  // Cue A is spoken until 3.7 and cue B from 4.6, but the recogniser pads each word by about half a second, so they overlap.
+  const a={sequenceId:'a',start:.5,end:4.2,lastStart:3.3,firstEnd:1,words:5,matched:5,confidence:1};
+  const b={sequenceId:'b',start:4.1,end:8,lastStart:7,firstEnd:5.4,words:5,matched:5,confidence:1};
+  assert.deepEqual(cutBetween(a,b,[{start:3.72,end:4.62}]),{at:4.17,trusted:true});
+  const none=cutBetween(a,b,[]);assert.equal(none.trusted,false);assert.equal(none.at,4.15);
+  assert.equal(cutBetween(a,b,[{start:1.2,end:2}]).trusted,false,'a pause inside cue A is not the gap between the cues');
+});
+
 import {scriptWordTimes} from '../app/shared/word-align.ts';
 test('caption words keep the script spelling and take the heard times, only when every word was heard exactly',()=>{
   const heard=speak('the forest grew quiet',2);
