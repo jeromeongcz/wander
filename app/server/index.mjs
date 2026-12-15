@@ -410,9 +410,11 @@ export async function start({port=4318, dir=join(mainDir,'workspace'), developme
           const saved=await audioLibrary.upload({name,size:Number(req.headers['content-length']),contentType:req.headers['content-type'],stream:req});
           publish();return reply(res,201,saved);
         }
-        const libraryItem=new RegExp(`^/api/audio-production/library/(${uuid})(/file|/cancel)?$`).exec(p);
+        const libraryItem=new RegExp(`^/api/audio-production/library/(${uuid})(/file|/cancel|/analyse|/samples)?$`).exec(p);
         if(libraryItem&&method==='GET'&&libraryItem[2]==='/file'){const f=audioLibrary.file(libraryItem[1]);return rangeResponse(req,res,f.path,f.mime);}
         if(libraryItem&&method==='POST'&&libraryItem[2]==='/cancel')return reply(res,202,audioLibrary.cancel(libraryItem[1]));
+        if(libraryItem&&method==='POST'&&libraryItem[2]==='/analyse')return reply(res,202,audioLibrary.analyse(libraryItem[1]));
+        if(libraryItem&&method==='POST'&&libraryItem[2]==='/samples'){const made=await audioLibrary.createSample(libraryItem[1],await jsonBody(req,2_000));publish();return reply(res,201,made);}
         if(libraryItem&&method==='DELETE'&&!libraryItem[2])return reply(res,200,await audioLibrary.remove(libraryItem[1]));
         const profileTail=new RegExp(`^/api/audio-production/profiles/(${uuid})/(versions|archive)$`).exec(p);
         if(profileTail&&method==='POST'){
@@ -956,7 +958,7 @@ export async function start({port=4318, dir=join(mainDir,'workspace'), developme
       for (const res of streams) res.end();
       for (const active of uploads.values()) active.req.destroy();
       await new Promise((ok,fail)=>server.close(err=>err?fail(err):ok()));
-      await Promise.all([creative.close(),replies?.close(),artwork.close(),sound.close(),sequences.close(),exporter.close()]);
+      await Promise.all([creative.close(),replies?.close(),artwork.close(),sound.close(),sequences.close(),exporter.close(),audioLibrary.close()]);
       while (uploads.size) await new Promise(ok=>setTimeout(ok,10));
       store.close();
     },

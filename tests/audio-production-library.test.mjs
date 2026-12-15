@@ -18,6 +18,8 @@ const send = (f, bytes, { name = 'voice.wav', type = 'audio/wav' } = {}) => fetc
 const wav = (seconds = 2) => wavOf([['tone', seconds]]);
 const sha = bytes => createHash('sha256').update(bytes).digest('hex');
 const library = f => f.get('/audio-production/library').then(r => r.body);
+/** Wait until nothing is running, so a delete is not refused because the automatic analysis has not finished. */
+const settled = f => until(async () => (await f.state()).jobs.every(j => j.state !== 'running'), 'work did not finish', 20000);
 
 /** A short real video (colour bars with a tone) made with FFmpeg, as a .mov or .mp4, with or without sound. */
 async function makeVideo(dir, { ext = 'mov', seconds = 2, sound = true } = {}) {
@@ -125,6 +127,7 @@ test('a library file used by a voice profile cannot be deleted; others can, with
   t.after(() => rm(dir, { recursive: true, force: true }));
   const used = (await send(f, wav(1), { name: 'used.wav' })).body;
   const spare = (await send(f, wav(1.5), { name: 'spare.wav' })).body;
+  await settled(f);
   const profile = (await f.post('/audio-production/profiles', { name: 'Me', language: 'en' })).body;
   const made = await f.post(`/audio-production/profiles/${profile.id}/versions`, { engine: 'zonos3-mini', sourceAssetIds: [used.id], consent: { confirmed: true, statement: 'My own voice.' } });
   assert.equal(made.status, 201);
@@ -138,6 +141,7 @@ test('a library file used by a voice profile cannot be deleted; others can, with
   const clip = await makeVideo(dir);
   const video = (await send(f, clip.bytes, { name: 'v.mov', type: 'video/quicktime' })).body;
   await until(async () => (await library(f)).find(e => e.id === video.id)?.status === 'ready', 'extraction did not finish', 20000);
+  await settled(f);
   assert.equal((await del(video.id)).status, 200);
   assert.deepEqual((await library(f)).map(e => e.id), [used.id], 'the extracted audio went with its video');
   assert.equal((await f.get('/audio-production')).body.globalAssets, 1);

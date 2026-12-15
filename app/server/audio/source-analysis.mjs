@@ -24,7 +24,7 @@ export function parseLevels(log){
   return {meanDb:value(mean),peakDb:value(max)};
 }
 
-const run=(args,{signal,collect})=>new Promise((resolve,reject)=>{
+export const run=(args,{signal,collect})=>new Promise((resolve,reject)=>{
   const child=spawn(ffmpeg(),args,{env:cleanEnvironment(),windowsHide:true,stdio:['ignore',collect==='stdout'?'pipe':'ignore','pipe'],signal});
   let log='';const chunks=[];
   child.stderr.on('data',d=>{if(log.length<2_000_000)log+=d;});

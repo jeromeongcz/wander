@@ -1,9 +1,11 @@
 import { createHash, randomUUID } from 'node:crypto';
 import { spawn } from 'node:child_process';
-import { open, rename, rm, statfs } from 'node:fs/promises';
+import { open, rename, rm, stat, statfs } from 'node:fs/promises';
 import { join } from 'node:path';
 import { probe } from '../export/native.mjs';
 import { cleanEnvironment } from '../platform.mjs';
+import { cutWindow } from '../audio/source-analysis.mjs';
+import { analyseRecording } from './analysis.mjs';
 
 // The Audio Production library: recordings and videos that belong to WanderHub, not to one project. Every file is stored once, untouched,
 // under a random name in the media folder (an assets row with owner 'global'). A video also gets a separate extracted WAV that records
@@ -55,7 +57,7 @@ function extractAudio(source, destination, { signal, onSeconds }) {
   });
 }
 
-export function createAudioLibrary({ store, media, publish = () => {}, probeFile = probe, extract = extractAudio, now = () => Date.now(),
+export function createAudioLibrary({ store, media, publish = () => {}, probeFile = probe, extract = extractAudio, analyse = analyseRecording, cut = cutWindow, now = () => Date.now(),
   freeBytes = async () => { const s = await statfs(media); return s.bavail * s.bsize; } }) {
   const { get, all, run, tx } = store;
   store.exec(`
@@ -69,11 +71,18 @@ export function createAudioLibrary({ store, media, publish = () => {}, probeFile
     CREATE UNIQUE INDEX IF NOT EXISTS audio_library_original_sha ON audio_library(sha256) WHERE source_id IS NULL;
     CREATE TABLE IF NOT EXISTS audio_production_settings(key TEXT PRIMARY KEY, value TEXT NOT NULL);
   `);
+  // Phase 3: what each row is (an upload, audio taken from a video, or a reference sample cut from a recording) and the analysis of a recording.
+  for (const [column, type] of [['role', "TEXT NOT NULL DEFAULT 'original'"], ['sample_start', 'REAL'], ['sample_end', 'REAL']])
+    if (!all('PRAGMA table_info(audio_library)').some(c => c.name === column)) store.exec(`ALTER TABLE audio_library ADD COLUMN ${column} ${type}`);
+  run("UPDATE audio_library SET role='extracted' WHERE source_id IS NOT NULL AND role='original'");
+  store.exec(`CREATE TABLE IF NOT EXISTS audio_library_analysis(
+    id TEXT PRIMARY KEY REFERENCES audio_library(id), status TEXT NOT NULL CHECK(status IN ('running','ready','failed')), detail TEXT, result TEXT, version INTEGER, job_id TEXT, updated INTEGER NOT NULL)`);
+  run("UPDATE audio_library_analysis SET status='failed', detail='Analysis stopped when WanderHub closed. Analyse again.' WHERE status='running'");
   // Extraction that was running when WanderHub stopped can only be started again: the video is kept, the entry says so.
   run("UPDATE audio_library SET status='failed', detail='Extraction stopped when WanderHub closed. Delete this video and add it again.' WHERE status='extracting'");
 
-  const running = new Map();
-  let uploading = false, chain = Promise.resolve();
+  const running = new Map(), analysing = new Map();
+  let uploading = false, chain = Promise.resolve(), analysisChain = Promise.resolve();
 
   const getLimits = () => {
     const out = { ...DEFAULT_LIMITS };
@@ -111,15 +120,19 @@ export function createAudioLibrary({ store, media, publish = () => {}, probeFile
   const view = r => ({
     id: r.id, kind: r.kind, name: r.name, mime: r.mime, bytes: r.bytes, sha256: r.sha256, duration: r.duration, sampleRate: r.sample_rate,
     channels: r.channels, width: r.width, height: r.height, status: r.status, detail: r.detail, sourceId: r.source_id,
-    derivedId: get('SELECT id FROM audio_library WHERE source_id=? ORDER BY created LIMIT 1', r.id)?.id ?? null, jobId: r.job_id, created: r.created,
+    derivedId: get("SELECT id FROM audio_library WHERE source_id=? AND role='extracted' ORDER BY created LIMIT 1", r.id)?.id ?? null, jobId: r.job_id, created: r.created,
+    role: r.role, window: r.role === 'sample' ? { start: r.sample_start, end: r.sample_end } : null,
+    samples: r.role === 'sample' ? [] : all("SELECT id, sample_start, sample_end, bytes FROM audio_library l JOIN (SELECT id AS aid, bytes FROM assets) a ON a.aid=l.id WHERE source_id=? AND role='sample' ORDER BY sample_start", r.id)
+      .map(x => ({ id: x.id, start: x.sample_start, end: x.sample_end, bytes: x.bytes })),
+    analysis: (a => a ? { status: a.status, detail: a.detail, jobId: a.job_id, result: a.result ? JSON.parse(a.result) : null } : null)(get('SELECT * FROM audio_library_analysis WHERE id=?', r.id)),
   });
   const need = id => row(id) ?? fail(404, 'That file is not in the audio library.');
 
-  const insertEntry = (id, { name, mime, bytes, kind, sourceId = null, sha, duration, rate, channels, width = null, height = null, status, jobId = null }) => {
+  const insertEntry = (id, { name, mime, bytes, kind, sourceId = null, sha, duration, rate, channels, width = null, height = null, status, jobId = null, role = 'original', from = null, to = null }) => {
     const at = now();
     run("INSERT INTO assets(id,scene_id,project_id,name,mime,bytes,created,owner) VALUES (?,NULL,NULL,?,?,?,?,'global')", id, name, mime, bytes, at);
-    run('INSERT INTO audio_library(id,kind,source_id,sha256,duration,sample_rate,channels,width,height,status,detail,job_id,created) VALUES (?,?,?,?,?,?,?,?,?,?,NULL,?,?)',
-      id, kind, sourceId, sha, duration, rate, channels, width, height, status, jobId, at);
+    run('INSERT INTO audio_library(id,kind,source_id,sha256,duration,sample_rate,channels,width,height,status,detail,job_id,created,role,sample_start,sample_end) VALUES (?,?,?,?,?,?,?,?,?,?,NULL,?,?,?,?,?)',
+      id, kind, sourceId, sha, duration, rate, channels, width, height, status, jobId, at, role, from, to);
   };
 
   /** Extract the audio of a stored video, one at a time, as a tracked global job. */
@@ -139,17 +152,41 @@ export function createAudioLibrary({ store, media, publish = () => {}, probeFile
         try { for await (const chunk of handle.createReadStream()) { hash.update(chunk); bytes += chunk.length; } } finally { await handle.close().catch(() => {}); }
         await rename(temp, saved);
         tx(() => {
-          insertEntry(id, { name: video.name.replace(/\.[^.]+$/, '') + ' (audio).wav', mime: 'audio/wav', bytes, kind: 'audio', sourceId: videoId, sha: hash.digest('hex'),
+          insertEntry(id, { name: video.name.replace(/\.[^.]+$/, '') + ' (audio).wav', mime: 'audio/wav', bytes, kind: 'audio', sourceId: videoId, role: 'extracted', sha: hash.digest('hex'),
             duration: Number(info.format?.duration ?? audio?.duration) || video.duration, rate: Number(audio?.sample_rate) || null, channels: Number(audio?.channels) || null, status: 'ready' });
           run("UPDATE audio_library SET status='ready', detail=NULL WHERE id=?", videoId);
         });
         endJob(jobId, 'completed', 'Audio extracted', null, Math.round(seconds * 1000));
+        queueAnalysis(id);
       } catch (error) {
         await rm(temp, { force: true }); await rm(saved, { force: true });
         const stopped = controller.signal.aborted;
         if (get('SELECT 1 FROM audio_library WHERE id=?', videoId)) run("UPDATE audio_library SET status='failed', detail=? WHERE id=?", stopped ? 'Extraction was cancelled. Delete this video and add it again.' : String(error.message ?? 'The audio could not be extracted.').slice(0, 200), videoId);
         endJob(jobId, stopped ? 'cancelled' : 'failed', stopped ? 'Cancelled' : 'Extraction failed', stopped ? null : String(error.message ?? '').slice(0, 200));
       } finally { running.delete(videoId); publish(); }
+    });
+  }
+
+  /** Measure a recording's quality and find sample candidates, one at a time, as a tracked global job. */
+  function queueAnalysis(id) {
+    const r = row(id);
+    if (!r || r.kind !== 'audio' || r.role === 'sample') return;
+    const jobId = startJob('Analysing recording', 'Waiting', 3), controller = new AbortController();
+    run(`INSERT INTO audio_library_analysis(id,status,detail,result,version,job_id,updated) VALUES (?,'running',NULL,NULL,NULL,?,?)
+      ON CONFLICT(id) DO UPDATE SET status='running', detail=NULL, result=NULL, version=NULL, job_id=excluded.job_id, updated=excluded.updated`, id, jobId, now());
+    analysing.set(id, controller); publish();
+    analysisChain = analysisChain.then(async () => {
+      try {
+        if (controller.signal.aborted) throw Object.assign(new Error('Cancelled'), { aborted: true });
+        const result = await analyse(join(media, id), { duration: r.duration, sampleRate: r.sample_rate, signal: controller.signal,
+          onStep: (label, index, total) => { run("UPDATE jobs SET stage=?, done=?, total=?, updated=? WHERE id=? AND state='running'", label, index, total, now(), jobId); publish(); } });
+        if (get('SELECT 1 FROM audio_library WHERE id=?', id)) run("UPDATE audio_library_analysis SET status='ready', detail=NULL, result=?, version=?, updated=? WHERE id=?", JSON.stringify(result), result.version, now(), id);
+        endJob(jobId, 'completed', 'Analysed', null, 3);
+      } catch (error) {
+        const stopped = controller.signal.aborted || error.aborted;
+        if (get('SELECT 1 FROM audio_library WHERE id=?', id)) run("UPDATE audio_library_analysis SET status='failed', detail=?, updated=? WHERE id=?", stopped ? 'The analysis was cancelled. Analyse again.' : String(error.message ?? 'The analysis failed.').slice(0, 200), now(), id);
+        endJob(jobId, stopped ? 'cancelled' : 'failed', stopped ? 'Cancelled' : 'Analysis failed', stopped ? null : String(error.message ?? '').slice(0, 200));
+      } finally { analysing.delete(id); publish(); }
     });
   }
 
@@ -216,7 +253,7 @@ export function createAudioLibrary({ store, media, publish = () => {}, probeFile
         });
         committed = true;
         endJob(jobId, 'completed', 'Saved', null, size);
-        if (video) queueExtraction(id, extractionJob, duration);
+        if (video) queueExtraction(id, extractionJob, duration); else queueAnalysis(id);
         return view(row(id));
       } catch (error) {
         const detail = String(error.message ?? 'The upload stopped.').slice(0, 200);
@@ -231,7 +268,7 @@ export function createAudioLibrary({ store, media, publish = () => {}, probeFile
 
     cancel(id) {
       const r = need(id);
-      const controller = running.get(r.id);
+      const controller = running.get(r.id) ?? analysing.get(r.id);
       if (!controller) fail(409, 'Nothing is running for this file.');
       controller.abort(); return view(row(id));
     },
@@ -239,14 +276,55 @@ export function createAudioLibrary({ store, media, publish = () => {}, probeFile
     /** Remove a file, and for a video its extracted audio too. A file a voice profile was made from stays. */
     async remove(id) {
       const r = need(id);
-      if (running.has(r.id)) fail(409, 'This video is still being processed. Cancel that first.');
+      if (running.has(r.id) || analysing.has(r.id)) fail(409, 'This file is still being processed. Cancel that first.');
       const family = [r.id, ...all('SELECT id FROM audio_library WHERE source_id=?', r.id).map(x => x.id)];
       if (family.some(usedByProfile)) fail(409, 'A voice profile was made from this file. Archive or change that voice profile first.');
-      tx(() => { for (const fileId of [...family].reverse()) { run('DELETE FROM audio_library WHERE id=?', fileId); run('DELETE FROM assets WHERE id=?', fileId); } });
+      tx(() => { for (const fileId of [...family].reverse()) { run('DELETE FROM audio_library_analysis WHERE id=?', fileId); run('DELETE FROM audio_library WHERE id=?', fileId); run('DELETE FROM assets WHERE id=?', fileId); } });
       for (const fileId of family) await rm(join(media, fileId), { force: true });
       publish(); return { removed: true };
     },
-    close() { for (const controller of running.values()) controller.abort(); },
+    analyse(id) {
+      const r = need(id);
+      if (r.kind !== 'audio' || r.role === 'sample') fail(400, r.kind === 'video' ? 'Analyse the audio extracted from this video instead.' : 'Samples are not analysed.');
+      if (r.status !== 'ready') fail(409, 'This file is not ready.');
+      if (analysing.has(id)) fail(409, 'This recording is already being analysed.');
+      queueAnalysis(id); return view(row(id));
+    },
+
+    /** Cut a chosen window of a recording into its own reference sample. The recording is only read. */
+    async createSample(id, { start, end } = {}) {
+      const r = need(id);
+      if (r.kind !== 'audio' || r.role === 'sample' || r.status !== 'ready') fail(400, 'Choose a sample from a ready recording or from audio extracted from a video.');
+      if (!Number.isFinite(start) || !Number.isFinite(end)) fail(400, 'Send a start and an end, in seconds.');
+      start = Math.round(start * 100) / 100; end = Math.round(end * 100) / 100;
+      if (start < 0 || end <= start) fail(400, 'The end of a sample must come after its start.');
+      if (end > r.duration + 0.05) fail(400, `This recording is only ${lengthText(r.duration)} long.`);
+      end = Math.min(end, Math.round(r.duration * 100) / 100);
+      if (end - start < 3) fail(400, 'A sample must be at least 3 seconds long.');
+      if (end - start > 60) fail(400, 'A sample can be at most 60 seconds long.');
+      if (get("SELECT 1 FROM audio_library WHERE source_id=? AND role='sample' AND sample_start=? AND sample_end=?", id, start, end)) fail(409, 'This part is already saved as a sample.');
+      const needed = Math.ceil((end - start) * (r.sample_rate || 48000) * (r.channels || 2) * 2) + 64 * 1024 ** 2;
+      if ((await freeBytes()) < needed) fail(507, `Not enough free disk space for this sample. About ${megabytes(needed)} is needed.`);
+      const jobId = startJob('Saving sample', 'Cutting sample', 1), sampleId = randomUUID(), saved = join(media, sampleId), temp = saved + '.part';
+      try {
+        await cut(join(media, id), temp, { start, end });
+        const hash = createHash('sha256'), handle = await open(temp, 'r');
+        try { for await (const chunk of handle.createReadStream()) hash.update(chunk); } finally { await handle.close().catch(() => {}); }
+        const bytes = (await stat(temp)).size;
+        await rename(temp, saved);
+        const clock = t => `${Math.floor(t / 60)}-${String(Math.round(t % 60)).padStart(2, '0')}`;
+        tx(() => insertEntry(sampleId, { name: `${r.name.replace(/\.[^.]+$/, '')} sample ${clock(start)} to ${clock(end)}.wav`, mime: 'audio/wav', bytes, kind: 'audio', sourceId: id, role: 'sample',
+          sha: hash.digest('hex'), duration: Math.round((end - start) * 100) / 100, rate: r.sample_rate, channels: r.channels, status: 'ready', from: start, to: end }));
+        endJob(jobId, 'completed', 'Sample saved', null, 1);
+        return view(row(sampleId));
+      } catch (error) {
+        await rm(temp, { force: true }); await rm(saved, { force: true });
+        endJob(jobId, 'failed', 'Sample not saved', String(error.message ?? '').slice(0, 200));
+        throw error instanceof LibraryError ? error : new LibraryError(422, 'The sample could not be cut from this recording.');
+      }
+    },
+    /** Stop what is running and wait for it to finish, so nothing writes after the database closes. */
+    async close() { for (const controller of [...running.values(), ...analysing.values()]) controller.abort(); await Promise.allSettled([chain, analysisChain]); },
     idle: () => chain,
   };
 }
