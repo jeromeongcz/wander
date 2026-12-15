@@ -1,3 +1,11 @@
+## Scene Production V3 — Phase 4: Motion & Animation (2026-12-15)
+
+- The tab names the shot, its actual motion source and planned movement, with nine camera presets and a 0–200% intensity (100% is planned).
+- Presets map to the existing camera adjustment; no new camera engine. A choice previews on the shared player and sends nothing until saved.
+- Reset to planned removes the adjustment. An imported full-shot video keeps its own movement, so camera settings are not offered for it.
+- Motion review and approval are in the tab as well as in Scene Keyframes. Exact timing, speed, easing and the timeline are under Advanced motion settings.
+- The repeated keyframe strip is gone. A refreshed preview now keeps the playhead.
+
 ## Scene Production V3 — Phase 3: shared preview and compact keyframes (2026-12-15)
 
 - Scene Keyframes and Scene Editor use one preview and keyframe workspace for a shot, a scene or all scenes; the player stays when moving between the two.

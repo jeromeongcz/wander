@@ -37,13 +37,13 @@ test('V2 execution workspace layout, real missing frames and sticky primary acti
     await panel.getByRole('button',{name:'Generate motion preview',exact:true}).waitFor();
     assert.equal(await panel.getByLabel('Sequence',{exact:true}).count(),0);
     assert.equal(await panel.getByLabel('Image model',{exact:true}).count(),0);
-    await panel.getByLabel('Planned keyframes',{exact:true}).waitFor();
+    await panel.getByText('Advanced motion settings',{exact:true}).waitFor();
     assert.equal(await panel.getByLabel('Planned audio timeline',{exact:true}).isVisible(),false);
     await editor('Audio & Effects');
     await panel.getByLabel('Planned audio timeline',{exact:true}).waitFor();
     assert.equal(await panel.getByLabel('Sequence',{exact:true}).count(),0);
     assert.equal(await panel.getByLabel('Image model',{exact:true}).count(),0);
-    assert.equal(await panel.getByLabel('Planned keyframes',{exact:true}).isVisible(),false);
+    assert.equal(await panel.getByText('Advanced motion settings',{exact:true}).isVisible(),false);
     await stage('Scene Preview').click();
     await panel.getByLabel('Scene readiness',{exact:true}).waitFor();
     assert.equal(await panel.getByLabel('Sequence',{exact:true}).count(),0);
@@ -77,6 +77,7 @@ test('motion clip selection, camera controls, actual playhead and waveform cue e
   await panel.getByRole('button',{name:'Generate motion preview',exact:true}).click();
   const player=panel.getByRole('region',{name:'Sequence preview'});
   await player.waitFor();
+  await panel.getByText('Advanced motion settings',{exact:true}).click();
   const timeline=panel.getByRole('region',{name:'Motion timeline'});
   await timeline.getByRole('button',{name:'track camera',exact:true}).click();
   await timeline.getByLabel(/Timeline playhead/).fill('1.25');

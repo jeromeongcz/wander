@@ -4,6 +4,8 @@ import {SequencePlayer} from './sequence-player.tsx';
 import {KeyframePanel,type KeyGroup} from './keyframe-panel.tsx';
 import type {Preview,SceneShot} from './production-types.ts';
 import type {Production} from './use-production.ts';
+import {presetCamera,savedCameraChoice,type PresetId} from '../../shared/camera-presets.ts';
+import {cameraSequence} from './camera-sequence.ts';
 import {scenePlayback} from '../../shared/scene-playback.ts';
 import {oneOf,useRemembered} from '../remember.ts';
 import {request} from '../api.ts';
@@ -51,12 +53,27 @@ const editorData=(production:Production)=>production.editing?production.preview:
 // Any open dialog pauses the player.
 const covered=(production:Production,popup:boolean)=>popup||!!production.promptDialog||!!production.versions||!!production.imageDialogFor||!!production.videoDialogFor;
 
+// The unsaved camera choice, drawn over the planned or saved movement. An imported video keeps its own motion.
+function withDraft(production:Production,data:Preview):Preview{
+  const {cameraDraft:draft,motionTarget:playShot,sheet}=production;
+  if(!draft||draft.shotId!==playShot?.id||draft.preset==='custom')return data;
+  const sequence=cameraSequence(playShot),saved=savedCameraChoice(sequence&&sheet?.adjustments[sequence.id]);
+  return {...data,shots:data.shots.map(shot=>{
+    if(shot.id!==draft.shotId||shot.sourceVideo||!sequence)return shot;
+    let camera=presetCamera(draft.preset as PresetId,draft.intensity);
+    // The planned movement is only known here when it is what is playing, so only its intensity can be previewed.
+    if(!camera&&saved.preset==='planned'&&saved.intensity>0){const k=draft.intensity/saved.intensity,c=shot.camera;camera={...c,pan:c.pan*k,tilt:c.tilt*k,zoom:c.zoom*k,shake:c.shake*k,easing:c.easing??'smooth'};}
+    return camera?{...shot,camera:{...shot.camera,...camera}}:shot;
+  })};
+}
+
 function ShotWorkspace({production,extras}:{production:Production;extras?:ReactNode}){
   const {project,sheet,playShot,playDecision,nativeShot,nativeVisual,nativeMotionLabel,currentPlayback,setShotPlaybackRetry,stillPreview,shotSeek,timelineSeek,setTimelinePosition,editing}=production;
   const [popup,setPopup]=useState(false);
   const external=editing?timelineSeek:shotSeek&&shotSeek.shotId===playShot!.id?shotSeek:undefined;
   const {seek,goTo}=useSeek(external);
-  const prepared=editorData(production),data=prepared??nativeShot??stillPreview;
+  const prepared=editorData(production),shown=prepared??nativeShot??stillPreview;
+  const data=useMemo(()=>withDraft(production,shown),[shown,production.cameraDraft]);
   const number=sheet!.shots.filter(q=>q.sceneId===playShot!.sceneId).indexOf(playShot!)+1;
   const offset=prepared?prepared.shots.find(q=>q.id===playShot!.id)?.playStart:0;
   const group=groupOf(production,playShot!.id,{scene:'',number,title:playShot!.title},offset);
@@ -157,6 +174,6 @@ export function PlaybackWorkspace({production,extras}:{production:Production;ext
   if(played.length)return <SceneWorkspace key={scene||'all'} production={production} shots={played} sceneId={scene||undefined} extras={extras}/>;
   // Older layered shots have no keyframe list here; Scene Editor still plays its prepared preview.
   if(!editing)return extras?<>{extras}</>:null;
-  return <PlaybackLayout preview={preview?<SequencePlayer data={preview} format={project.format} seek={timelineSeek} onPosition={setTimelinePosition}/>
+  return <PlaybackLayout preview={preview?<SequencePlayer data={withDraft(production,preview)} format={project.format} seek={timelineSeek} onPosition={setTimelinePosition}/>
     :<div className="v2-preview-placeholder" style={{aspectRatio:project.format==='9:16'?'9/16':project.format==='1:1'?'1':'16/9'}}><Film size={36}/><strong>Shot preview</strong><small>Prepare a preview to inspect actual playback.</small></div>}/>;
 }

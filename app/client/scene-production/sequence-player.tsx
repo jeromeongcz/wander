@@ -45,7 +45,8 @@ export function SequencePlayer({data,format,seek,onPosition,states,title='Shot P
   useEffect(()=>{onPosition?.(at);},[at,onPosition]);
   const [w,h]=format==='9:16'?[360,640]:format==='1:1'?[540,540]:[768,432];
   useEffect(()=>{
-    time.current=0;playing.current=false;setAt(0);setPlaying(false);setCaption('');
+    // A refreshed preview keeps the playhead; it moves only when the new one is shorter.
+    time.current=Math.min(time.current,data.seconds);playing.current=false;setAt(time.current);setPlaying(false);setCaption('');
   },[data]);
   useEffect(()=>{if(seek){pause();go(Math.max(0,Math.min(data.seconds,seek.at)));}},[seek,data]);
   useEffect(()=>{
