@@ -30,11 +30,12 @@ async function open(t,{viewport={width:1280,height:900},prepareAmbience=false}={
   return {f,setup,page,panel,audio,group,cue,errors};
 }
 
-test('six groups hold the cues, with the approved words and a prompt for outside tools',async t=>{
+test('only groups with cues are shown, with the approved words and a prompt for outside tools',async t=>{
   const ui=await open(t);
   await ui.group('Narration').waitFor();
   assert.deepEqual(await ui.audio.locator('.audio-group>summary strong').allTextContents(),
-    ['Narration','Character Dialogue','Ambience','Sound Effects','Scene Music','Visual Effects']);
+    ['Sound levels','Narration','Ambience','Sound Effects','Visual Effects']);
+  await ui.audio.getByText(/Nothing planned for: Character Dialogue, Scene Music/).waitFor();
   const card=ui.group('Narration').locator('.v2-cue-card').first();
   await card.getByText('The forest grew quiet as the traveler followed the last light.',{exact:true}).waitFor();
   await card.getByText('Not prepared',{exact:false}).first().waitFor();
@@ -65,6 +66,21 @@ test('a recording uploads onto its cue, and volume and mute save to the existing
   await card.getByRole('button',{name:'Mute',exact:true}).click();
   await until(async()=>(await ui.cue('ambience')).mix.gain===0,'mute was not saved');
   await card.getByRole('button',{name:'Unmute',exact:true}).waitFor();
+  assert.deepEqual(ui.errors,[]);
+});
+
+test('sound levels set one level for each kind of sound and save it for the project',async t=>{
+  const ui=await open(t);
+  const levels=ui.audio.locator('details.sound-levels');
+  await levels.locator('summary').click();
+  await levels.getByRole('slider',{name:'Ambience level'}).fill('60');
+  await levels.getByRole('button',{name:'Save levels',exact:true}).click();
+  await until(async()=>(await ui.f.get(ui.setup.scope)).body.levels.ambience===.6,'the level was not saved');
+  await levels.getByRole('button',{name:'Reset all to 100%',exact:true}).click();
+  await until(async()=>(await ui.f.get(ui.setup.scope)).body.levels.ambience===1,'the level was not reset');
+  await ui.audio.getByRole('button',{name:'Copy prompts for all cues',exact:true}).click();
+  await ui.page.getByText(/Copied prompts for \d+ cues?\./).waitFor();
+  assert.match(await ui.page.evaluate(()=>navigator.clipboard.readText()),/--- Cue 1 of \d+ ---/);
   assert.deepEqual(ui.errors,[]);
 });
 

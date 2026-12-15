@@ -98,6 +98,9 @@ export function createSequenceProduction({store,creative,imagegen,publish,media,
     CREATE TABLE IF NOT EXISTS sequence_voices(
       project_id TEXT NOT NULL REFERENCES projects(id), identity TEXT NOT NULL, voice TEXT NOT NULL, PRIMARY KEY(project_id,identity)
     );
+    CREATE TABLE IF NOT EXISTS sequence_audio_levels(
+      project_id TEXT NOT NULL REFERENCES projects(id), kind TEXT NOT NULL, gain REAL NOT NULL, PRIMARY KEY(project_id,kind)
+    );
     CREATE TABLE IF NOT EXISTS sequence_voice_delivery(
       project_id TEXT NOT NULL REFERENCES projects(id), identity TEXT NOT NULL, pace REAL NOT NULL, pause INTEGER NOT NULL, PRIMARY KEY(project_id,identity)
     );
@@ -570,7 +573,7 @@ export function createSequenceProduction({store,creative,imagegen,publish,media,
     const clipRows=[...all('SELECT shot_id AS shotId,candidate_id AS candidateId,fingerprint,start_seconds AS s,end_seconds AS e FROM shot_video_sources WHERE project_id=?',id).map(r=>({...r,kind:'full-shot',coverage:'shot'})),
       ...all('SELECT shot_id AS shotId,candidate_id AS candidateId,fingerprint,start_seconds AS s,end_seconds AS e FROM shot_interval_sources WHERE project_id=?',id).map(r=>({...r,kind:'interval',coverage:intervalIsOpening(loaded,r.fingerprint)?'opening':'keyframe'}))];
     const staleClips=clipRows.filter(r=>!clipCurrent(id,r.fingerprint,r.coverage,r.s,r.e)).map(r=>({candidateId:r.candidateId,shotId:r.shotId,kind:r.kind}));
-    return {...plan,captions:{enabled:loaded.config.captions!==false,styles:captionStyles(id),cues:captionRows(id,loaded)},preflight,artworkCounts,staleClips,openingFrameApproval:{enabled:openings.length>0,openings,waiting:openingWaiting,readyMissing:opening.ready.length},nativeCutout:process.platform==='darwin',selectedFps:fps,renderingStyle:migrateVisualConfig(loaded.config,loaded.draft.artDirection?.fields).renderingStyle,preparationResults,failedPreparation,artisticDirection:[migrateVisualConfig(loaded.config,loaded.draft.artDirection?.fields).visualTheme,...Object.entries(loaded.draft.artDirection?.fields??{}).filter(([label,value])=>label!=='Art style'&&typeof value==='string'&&value.trim()).map(([label,value])=>label+': '+value.trim().replace(/[.;]+$/,''))].filter(Boolean).join('; '),referenceReadiness,missingReferences,voiceOptions:language==='English'?voiceOptions():[],recoveredShots:loaded.recovered,referenceCandidates,references:references.map(r=>r.chosen_asset_id?{...r,chosenMime:get('SELECT mime FROM assets WHERE id=?',r.chosen_asset_id)?.mime??null}:r),referenceNeeds,summary:{...plan.summary,missing},shots,audio,approvals,sceneVersions:sceneVersionSummaries(id,loaded,approvals),landmarks:landmarkReport,attachments:Object.fromEntries(attachments),adjustments:Object.fromEntries(adjustments),budget:Number.isFinite(budget)?budget:null,assets:artworkRows.map(row=>({...row,continuityReview:continuityReviews.has(row.fingerprint)}))};
+    return {...plan,levels:levelsOf(id),captions:{enabled:loaded.config.captions!==false,styles:captionStyles(id),cues:captionRows(id,loaded)},preflight,artworkCounts,staleClips,openingFrameApproval:{enabled:openings.length>0,openings,waiting:openingWaiting,readyMissing:opening.ready.length},nativeCutout:process.platform==='darwin',selectedFps:fps,renderingStyle:migrateVisualConfig(loaded.config,loaded.draft.artDirection?.fields).renderingStyle,preparationResults,failedPreparation,artisticDirection:[migrateVisualConfig(loaded.config,loaded.draft.artDirection?.fields).visualTheme,...Object.entries(loaded.draft.artDirection?.fields??{}).filter(([label,value])=>label!=='Art style'&&typeof value==='string'&&value.trim()).map(([label,value])=>label+': '+value.trim().replace(/[.;]+$/,''))].filter(Boolean).join('; '),referenceReadiness,missingReferences,voiceOptions:language==='English'?voiceOptions():[],recoveredShots:loaded.recovered,referenceCandidates,references:references.map(r=>r.chosen_asset_id?{...r,chosenMime:get('SELECT mime FROM assets WHERE id=?',r.chosen_asset_id)?.mime??null}:r),referenceNeeds,summary:{...plan.summary,missing},shots,audio,approvals,sceneVersions:sceneVersionSummaries(id,loaded,approvals),landmarks:landmarkReport,attachments:Object.fromEntries(attachments),adjustments:Object.fromEntries(adjustments),budget:Number.isFinite(budget)?budget:null,assets:artworkRows.map(row=>({...row,continuityReview:continuityReviews.has(row.fingerprint)}))};
   }
   function candidateHistory(id,fingerprint,before,skip=[]){
     const {plan,byVersion,staleSources}=load(id);
@@ -988,6 +991,22 @@ export function createSequenceProduction({store,creative,imagegen,publish,media,
     const row=get('SELECT pace,pause FROM sequence_voice_delivery WHERE project_id=? AND identity=?',id,identity);
     return row?{pace:row.pace,pause:row.pause}:{...defaultDelivery};
   };
+  // One level for each kind of sound. Speech stays audible and below clipping; a bed or effect may be muted.
+  const levelKinds={narration:[.05,1.2],dialogue:[.05,1.2],ambience:[0,2],sound:[0,2]};
+  function levelsOf(id){
+    const levels=Object.fromEntries(Object.keys(levelKinds).map(kind=>[kind,1]));
+    for(const row of all('SELECT kind,gain FROM sequence_audio_levels WHERE project_id=?',id))if(row.kind in levels)levels[row.kind]=row.gain;
+    return levels;
+  }
+  function setLevel(id,body){
+    load(id);
+    const range=levelKinds[body?.kind],gain=body?.gain;
+    if(!range)throw err(400,'Choose narration, dialogue, ambience or sound effects.');
+    if(typeof gain!=='number'||!Number.isFinite(gain)||gain<range[0]||gain>range[1])throw err(400,'Choose a level from '+Math.round(range[0]*100)+'% to '+Math.round(range[1]*100)+'% for '+body.kind+'.');
+    if(gain===1)run('DELETE FROM sequence_audio_levels WHERE project_id=? AND kind=?',id,body.kind);
+    else run('INSERT INTO sequence_audio_levels VALUES (?,?,?) ON CONFLICT(project_id,kind) DO UPDATE SET gain=excluded.gain',id,body.kind,Math.round(gain*100)/100);
+    invalidate(id);publish();return {levels:levelsOf(id),message:'Level saved. Review the affected shots again before approval.'};
+  }
   function setDelivery(id,body){
     const loaded=load(id);
     if(typeof body?.sequenceId!=='string'||!body.sequenceId)throw err(400,'Select a narration or dialogue sequence.');
@@ -1262,7 +1281,7 @@ export function createSequenceProduction({store,creative,imagegen,publish,media,
       .filter(row=>clipCurrent(id,row.fingerprint,'shot',row.start_seconds,row.end_seconds)).map(row=>row.shot_id));
     const shots=compileShots(loaded.draft,loaded.plan,alphaVersions(loaded),{...scope,allowAudio:true,adjustments:loaded.adjustments,attachments,fps,clipShotIds});
     const audio=audioRows(id,loaded,scope);
-    const styles=captionStyles(id);
+    const styles=captionStyles(id),kindLevels=levelsOf(id);
     const built=shots.map(shot=>{
       const rows=audio.filter(a=>a.shot.id===shot.id);
       const settings=new Map();
@@ -1283,7 +1302,7 @@ export function createSequenceProduction({store,creative,imagegen,publish,media,
         const existing=shot.layers.filter(x=>x.kind==='mouth'&&x.subjectId===l.subjectId);
         return {...l,autoMouthFrames:result.frames.map(r=>r.face),autoMouthExcluded:existing.map(x=>[x.start,x.end])};
       })};
-      return {...bindMouth(tracked,raw),audio:mixTracks(raw).map(({phones:_p,visemes:_v,captions:_c,...x})=>{const mix=settings.get(x.id);return mix&&(mix.gain!==1||mix.trimStart!==0||mix.fadeIn||mix.fadeOut)?{...x,gain:x.gain*mix.gain,offset:x.offset+mix.trimStart,...(mix.fadeIn||mix.fadeOut?{fade:{start:mix.trimStart,end:mix.sourceEnd,fadeIn:mix.fadeIn,fadeOut:mix.fadeOut}}:{})}:x;}),cues,...(look?{captionLook:look}:{})};
+      return {...bindMouth(tracked,raw),audio:mixTracks(raw).map(({phones:_p,visemes:_v,captions:_c,...x})=>{const mix=settings.get(x.id),level=kindLevels[x.kind]??1;return mix&&(mix.gain!==1||mix.trimStart!==0||mix.fadeIn||mix.fadeOut)?{...x,gain:x.gain*mix.gain*level,offset:x.offset+mix.trimStart,...(mix.fadeIn||mix.fadeOut?{fade:{start:mix.trimStart,end:mix.sourceEnd,fadeIn:mix.fadeIn,fadeOut:mix.fadeOut}}:{})}:level!==1?{...x,gain:x.gain*level}:x;}),cues,...(look?{captionLook:look}:{})};
     });
     // A shot with an activated full-shot video carries it; otherwise the shot is exactly as before.
     return built.map(q=>{
@@ -1784,5 +1803,5 @@ export function createSequenceProduction({store,creative,imagegen,publish,media,
     return {openingFrames:approved.filter(x=>openings.has(x)).length,keyframes:approved.filter(x=>!openings.has(x)).length,shotApprovals:shots,
       finalComposition:!!status.compose};
   }
-  return {setDelivery,audition,acceptAudio,discardAudio,videoCoverageTarget,activateShotVideo,deactivateShotVideo,shotVideo,activateShotInterval,deactivateShotInterval,shotIntervals,continuityNotes,pictureReferences,openingCoverage,keyframeCoverage,externalFramePrompt,videoPrompt,approvedPictureImpact,planningBudget,load,isFullFrame,inspect,setOutputRate,retryJob,requiredReferenceList,candidateHistory,saveVisualReview,frameDestination,prepare,approveFrames,prepareAudio,restoreAudio,saveAudioMix,saveCaptionStyle,saveCaptionCues,setVoice,compile,has,approvalStatus,confirmShotMotion,approveShots,preview,adjustMotion,attachLayer,analyzeLandmarks,disableMouth,approveComposition,revokeComposition,composition,saveComposition,exportSnapshot,exportVersion,cancel,close,isSequencePlan};
+  return {setLevel,setDelivery,audition,acceptAudio,discardAudio,videoCoverageTarget,activateShotVideo,deactivateShotVideo,shotVideo,activateShotInterval,deactivateShotInterval,shotIntervals,continuityNotes,pictureReferences,openingCoverage,keyframeCoverage,externalFramePrompt,videoPrompt,approvedPictureImpact,planningBudget,load,isFullFrame,inspect,setOutputRate,retryJob,requiredReferenceList,candidateHistory,saveVisualReview,frameDestination,prepare,approveFrames,prepareAudio,restoreAudio,saveAudioMix,saveCaptionStyle,saveCaptionCues,setVoice,compile,has,approvalStatus,confirmShotMotion,approveShots,preview,adjustMotion,attachLayer,analyzeLandmarks,disableMouth,approveComposition,revokeComposition,composition,saveComposition,exportSnapshot,exportVersion,cancel,close,isSequencePlan};
 }
