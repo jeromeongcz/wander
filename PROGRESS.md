@@ -1,3 +1,11 @@
+## Imported video export fixes (2026-12-15)
+
+- Fixed: the kept audio of an interval clip that starts after 0 s was dropped or cut short in export.
+- Fixed: trimming a shot in the timeline now trims its full-shot video and moves its interval clips, in preview and export. A trim of a shot with interval clips is taken to the nearest frame.
+- Shots without imported video, and untrimmed shots, compile as before; shot approvals are unaffected.
+- A timeline with trimmed imported video that was approved earlier stays approved although its video now changes: review it again before exporting.
+- Verified: `tests/imported-video-export.test.mjs` (7 tests, three of them real native renders) fails on the previous code and passes now. Not checked: the composed preview in a browser.
+
 ## Unified Prompt Engineering V3 — Phase 3 appearance-state resolution
 
 - Added a shared explicit-state resolver. Age/hair facts in the selected state replace only corresponding inherited facts; stable facial features, build, accessories, ethnicity and unaffected clothing remain. Clothing overrides replace the Clothing field only. No selection preserves legacy inputs exactly.
