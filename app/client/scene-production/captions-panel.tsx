@@ -1,7 +1,8 @@
 import {Play} from 'lucide-react';
 import {useEffect,useRef,useState} from 'react';
 import type {Production} from './use-production.ts';
-import {captionFont,captionPreset,captionPresets,cueProblems,drawCaption,resolveCaptionLook,type CaptionCue,type CaptionLook} from '../../shared/caption-look.ts';
+import {captionModes} from '../../shared/caption-words.ts';
+import {captionFont,captionPreset,captionPresets,cueProblems,defaultHighlight,drawCaption,resolveCaptionLook,type CaptionCue,type CaptionLook} from '../../shared/caption-look.ts';
 import type {Sheet,Shot} from './production-types.ts';
 
 type Level='shot'|'scene'|'project';
@@ -42,6 +43,11 @@ function CaptionStylePanel({production,shot}:{production:Production;shot:Shot}){
     <label>Apply to<select aria-label="Apply to" value={level} disabled={busy} onChange={event=>{setCaptionDraft(null);setLevel(event.target.value as Level);}}>
       {(Object.keys(levelNames) as Level[]).map(item=><option key={item} value={item}>{levelNames[item]}</option>)}</select></label>
     <label className="audio-enabled"><input type="checkbox" checked={look.enabled} disabled={busy} onChange={event=>change({enabled:event.target.checked})}/> Show captions</label>
+    <fieldset className="caption-modes"><legend>Show words</legend>
+      {captionModes.map(item=><label key={item.id} className="audio-enabled"><input type="radio" name={'caption-mode-'+shot.id} checked={(look.mode??'sentence')===item.id} disabled={busy} onChange={()=>change({mode:item.id})}/> {item.label}<small className="muted"> {item.note}</small></label>)}
+      {look.mode==='karaoke'&&<label>Highlight colour<input type="color" value={look.highlight??defaultHighlight} disabled={busy} onChange={event=>change({highlight:event.target.value})}/></label>}
+      {look.mode&&look.mode!=='sentence'&&<small className="muted">Each word shows when the voice speaks it. Windows system voices give real word timing; other recordings use an estimate from word length, so a word can be a little early or late.</small>}
+    </fieldset>
     <div className="caption-presets" role="group" aria-label="Caption style">{captionPresets.map(item=><button type="button" key={item.id} disabled={busy} aria-pressed={look.preset===item.id}
       onClick={()=>change({preset:item.id,color:null,background:null,outline:null,shadow:null})}>
       <Thumbnail look={resolveCaptionLook([{preset:item.id,position:'bottom'}])}/><span>{item.label}</span></button>)}</div>

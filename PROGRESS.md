@@ -2827,3 +2827,10 @@ Approve & switch failed silently when the browser read a clip 0.04 s longer than
 - New "Sound levels" group in Audio & Effects: one level for each kind of sound present (narration, character dialogue, ambience, sound effects). Speech 5–120%, beds and effects 0–200%. Saved for the project in `sequence_audio_levels` (additive), applied where shots are compiled, so the preview and the export get the same sound. Each cue's own volume, trim and fades still apply on top; saving a level asks for the affected shots to be reviewed again.
 - Groups with no cues are no longer shown as empty rows; one line names what is not planned. "Copy prompts for all cues" copies every cue's audio prompt in the current scope for an outside tool.
 - Not done: levels for scene music (it is set in Video Production), a loudness meter, per-scene overrides.
+
+### Scene Editor V5, Phase 6: caption modes and word timing
+
+- Caption style gains **Show words**: Full sentence (as before), Word by word, Karaoke (whole line, spoken word highlighted, highlight colour choosable). Saved with the style at shot, scene or project level; existing styles keep Full sentence.
+- Word timing, in order: the voice engine's own word times (Windows system voices) when they spell the cue's text; otherwise an estimate from word length, shown as an estimate in the panel. A cue whose text was edited falls back to the estimate. Mac voices and uploaded recordings have no engine timing, so they use the estimate; no alignment tool was added.
+- One drawing function (`drawCaptionAt`) is used by the preview player and the native export, so they cannot differ.
+- Not done: manual per-word timing, extra caption animations and performance profiles (Phase 8 of the plan), alignment of Mac or uploaded recordings.

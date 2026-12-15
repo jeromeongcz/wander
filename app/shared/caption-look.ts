@@ -1,8 +1,10 @@
 // How embedded captions look. The browser preview and the native export both draw with this file, so they cannot differ.
 import {captionLayout,type CaptionPosition,type CaptionSize} from './export-look.ts';
+import {cueWords,wordAt,type CaptionMode,type TimedCue} from './caption-words.ts';
 
 export type CaptionPresetId='classic'|'cinematic'|'boldSocial'|'minimal'|'boxed'|'outline';
 export type CaptionLook={enabled:boolean;preset:CaptionPresetId;size:CaptionSize;position:CaptionPosition;
+  /** Missing means the whole sentence. */mode?:CaptionMode;/** Karaoke highlight; missing means the default gold. */highlight?:string|null;
   /** Null or missing means the preset's own value. */color?:string|null;background?:number|null;outline?:boolean|null;shadow?:boolean|null};
 export type CaptionCue={start:number;end:number;text:string};
 
@@ -42,6 +44,29 @@ export function drawCaption(ctx:CanvasRenderingContext2D,w:number,h:number,text:
   if(look.shadow??preset.shadow){ctx.shadowColor='rgba(0,0,0,.85)';ctx.shadowBlur=font*.18;ctx.shadowOffsetY=font*.06;}
   if(look.outline??preset.outline){ctx.lineJoin='round';ctx.lineWidth=font*.16;ctx.strokeStyle='#000000';ctx.strokeText(text,w/2,y,maxWidth-font);}
   ctx.fillStyle=look.color??preset.color;ctx.fillText(text,w/2,y,maxWidth-font);
+  ctx.restore();
+}
+
+export const defaultHighlight='#ffd54a';
+
+/** The captions showing at time t, drawn in the look's mode. Preview and export both call this. */
+export function drawCaptionAt(ctx:CanvasRenderingContext2D,w:number,h:number,cues:TimedCue[],t:number,look:CaptionLook){
+  const showing=cues.filter(c=>t>=c.start&&t<c.end);
+  if(!showing.length)return;
+  const mode=look.mode??'sentence';
+  if(mode==='sentence'){drawCaption(ctx,w,h,showing.map(c=>c.text).join(' · '),look);return;}
+  // Word modes follow the cue being spoken; overlapping cues use the one that started last.
+  const cue=showing[showing.length-1]!,{words}=cueWords(cue),index=wordAt(words,t);
+  if(mode==='word'){drawCaption(ctx,w,h,words[index]!.text,look);return;}
+  drawCaption(ctx,w,h,cue.text,look);
+  const preset=captionPreset(look.preset),{font,y,maxWidth,css}=captionFont(look,w,h);
+  ctx.save();ctx.font=css;ctx.textAlign='left';ctx.textBaseline='middle';
+  const full=ctx.measureText(cue.text).width,squeeze=Math.min(1,(maxWidth-font)/(full||1));
+  const before=words.slice(0,index).map(x=>x.text).join(' '),lead=index?ctx.measureText(before+' ').width:0,wordWidth=ctx.measureText(words[index]!.text).width;
+  const x=w/2-full*squeeze/2+lead*squeeze;
+  if(look.shadow??preset.shadow){ctx.shadowColor='rgba(0,0,0,.85)';ctx.shadowBlur=font*.18;ctx.shadowOffsetY=font*.06;}
+  if(look.outline??preset.outline){ctx.lineJoin='round';ctx.lineWidth=font*.16;ctx.strokeStyle='#000000';ctx.strokeText(words[index]!.text,x,y,wordWidth*squeeze);}
+  ctx.fillStyle=look.highlight??defaultHighlight;ctx.fillText(words[index]!.text,x,y,wordWidth*squeeze);
   ctx.restore();
 }
 
