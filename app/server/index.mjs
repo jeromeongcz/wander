@@ -29,6 +29,8 @@ import { createAudioSources, SourceError } from './audio-sources.mjs';
 import { createRecognizer, RecognizerError } from './audio/recognizer.mjs';
 import { createVoiceProfiles, describeResources, AudioProductionError } from './audio-production/profiles.mjs';
 import { createAudioLibrary, LibraryError } from './audio-production/library.mjs';
+import { createVoiceEngines } from './audio-production/engines/index.mjs';
+import { EngineError } from './audio-production/engines/zonos3.mjs';
 import { createMediaCandidates, MediaCandidateError } from './media-candidates.mjs';
 import { createPictures } from './references/pictures.mjs';
 import {retireGeneration} from './retire-generation.mjs';
@@ -102,7 +104,7 @@ function validSignature(header, mime) {
   })[mime]?.() ?? false;
 }
 
-export async function start({port=4318, dir=join(mainDir,'workspace'), development=false, creativeAdapters, renderer, remoteEnvironment=process.env, machineLock=false, recognizer: recognizerOverride} = {}) {
+export async function start({port=4318, dir=join(mainDir,'workspace'), development=false, creativeAdapters, renderer, remoteEnvironment=process.env, machineLock=false, recognizer: recognizerOverride, engine: engineOptions={}} = {}) {
   const remoteAccess=readRemoteAccess(remoteEnvironment);
   const media = join(dir,'media');
   await mkdir(media, {recursive:true, mode:0o700});
@@ -147,6 +149,7 @@ export async function start({port=4318, dir=join(mainDir,'workspace'), developme
   const mediaCandidates=createMediaCandidates({store,media,resolveCoverageTarget:(projectId,fingerprint,mode)=>sequences.videoCoverageTarget(projectId,fingerprint,mode),resolveCoverage:(projectId,fingerprint,coverage)=>coverage==='keyframe'?sequences.keyframeCoverage(projectId,fingerprint,coverage):sequences.openingCoverage(projectId,fingerprint,coverage)});
   // CR-002: the machine-wide lock file is used by the real launchers only (machineLock), so tests keep their own locks.
   const heavyLock=createHeavyLock({store,lockDir:machineLock?lockDirectory():null});
+  const voiceEngines=createVoiceEngines({store,library:audioLibrary,media,lock:heavyLock,publish,...engineOptions});
   const exporter=await createExporter({store,dir,media,publish,motion,sound,creative,timeline,renderer,lock:heavyLock,sequences:sequenceProvider});
   const requirements=createRequirements({store,publish,artwork});
   const imagegen=createPictures({store,publish,requirements});
@@ -399,9 +402,13 @@ export async function start({port=4318, dir=join(mainDir,'workspace'), developme
     // Audio Production: global voice profiles, their consent records and the local-resources overview. Nothing here starts a heavy job.
     if(p==='/api/audio-production'||p.startsWith('/api/audio-production/')){
       try{
-        if(p==='/api/audio-production'&&method==='GET')return reply(res,200,{profiles:voiceProfiles.counts(),globalAssets:voiceProfiles.globalAssets(),globalJobs:voiceProfiles.globalJobs(),resources:await describeResources({recognizer})});
+        if(p==='/api/audio-production'&&method==='GET')return reply(res,200,{profiles:voiceProfiles.counts(),globalAssets:voiceProfiles.globalAssets(),globalJobs:voiceProfiles.globalJobs(),resources:await describeResources({recognizer,engines:voiceEngines})});
         if(p==='/api/audio-production/profiles'&&method==='GET')return reply(res,200,voiceProfiles.list());
         if(p==='/api/audio-production/profiles'&&method==='POST'){const made=voiceProfiles.create(await jsonBody(req,8_000));publish();return reply(res,201,made);}
+        if(p==='/api/audio-production/engines'&&method==='GET')return reply(res,200,await voiceEngines.statusAll());
+        if(p==='/api/audio-production/engines/zonos3'&&method==='PUT')return reply(res,200,await voiceEngines.zonos3.setDir((await jsonBody(req,4_000)).dir??null));
+        if(p==='/api/audio-production/engines/zonos3/check'&&method==='POST')return reply(res,202,await voiceEngines.check(await jsonBody(req,4_000)));
+        if(p==='/api/audio-production/engines/zonos3/cancel'&&method==='POST')return reply(res,200,voiceEngines.cancel());
         if(p==='/api/audio-production/limits'&&method==='GET')return reply(res,200,audioLibrary.limits());
         if(p==='/api/audio-production/limits'&&method==='PUT')return reply(res,200,audioLibrary.setLimits(await jsonBody(req,2_000)));
         if(p==='/api/audio-production/library'&&method==='GET')return reply(res,200,audioLibrary.list());
@@ -423,7 +430,7 @@ export async function start({port=4318, dir=join(mainDir,'workspace'), developme
         }
         const versionApprove=new RegExp(`^/api/audio-production/versions/(${uuid})/approve$`).exec(p);
         if(versionApprove&&method==='POST'){const done=voiceProfiles.approve(versionApprove[1]);publish();return reply(res,200,done);}
-      }catch(error){await drain(req);if(error instanceof AudioProductionError||error instanceof LibraryError)throw new Fault(error.status,error.message);throw error;}
+      }catch(error){await drain(req);if(error instanceof AudioProductionError||error instanceof LibraryError||error instanceof EngineError)throw new Fault(error.status,error.message);throw error;}
     }
     // Optional local speech recognition: status, a consent-gated model download and its cancel. Nothing downloads on its own.
     if(p==='/api/speech-recognition'||p==='/api/speech-recognition/install'||p==='/api/speech-recognition/cancel'){
@@ -958,7 +965,7 @@ export async function start({port=4318, dir=join(mainDir,'workspace'), developme
       for (const res of streams) res.end();
       for (const active of uploads.values()) active.req.destroy();
       await new Promise((ok,fail)=>server.close(err=>err?fail(err):ok()));
-      await Promise.all([creative.close(),replies?.close(),artwork.close(),sound.close(),sequences.close(),exporter.close(),audioLibrary.close()]);
+      await Promise.all([creative.close(),replies?.close(),artwork.close(),sound.close(),sequences.close(),exporter.close(),voiceEngines.close(),audioLibrary.close()]);
       while (uploads.size) await new Promise(ok=>setTimeout(ok,10));
       store.close();
     },

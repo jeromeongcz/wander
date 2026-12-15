@@ -101,10 +101,11 @@ export function createVoiceProfiles({ store, now = () => Date.now() }) {
 }
 
 /** What the Audio Production page shows as local resources. It only reports state; nothing is started or downloaded. */
-export async function describeResources({ recognizer }) {
+export async function describeResources({ recognizer, engines }) {
   let speech;
   try { speech = await recognizer.status(); } catch { speech = null; }
   const ready = !!speech?.ready || (!!speech?.engine?.found && !!speech?.model?.installed);
+  const engine = engines ? (await engines.statusAll())[0] : null;
   return [
     {
       id: 'speech-recognition', name: 'Speech recognition (whisper.cpp)', optional: true,
@@ -114,9 +115,13 @@ export async function describeResources({ recognizer }) {
         : !speech.engine?.found ? (speech.engine?.hint ?? 'The whisper-cli command was not found.')
         : 'The speech model is not downloaded yet. It is only downloaded after you confirm it.',
     },
-    {
-      id: 'voice-engines', name: 'Voice engines', optional: true, state: 'none',
-      detail: 'No voice-cloning engine is connected yet, so nothing can be generated here. Engines arrive in a later phase and never install or download on their own.',
-    },
+    voiceEngines(engine),
   ];
+}
+
+function voiceEngines(engine) {
+  if (!engine || (engine.state === 'setup' && !engine.configured)) return { id: 'voice-engines', name: 'Voice engines', optional: true, state: 'none',
+    detail: 'No voice-cloning engine is connected yet, so nothing can be generated here. ' + (engine?.state === 'setup' ? engine.detail : 'Engines never install or download on their own.') };
+  if (engine.state === 'unsupported') return { id: 'voice-engines', name: 'Voice engines', optional: true, state: 'none', detail: engine.detail };
+  return { id: 'voice-engines', name: `Voice engine: ${engine.name}`, optional: true, state: engine.state === 'ready' ? 'ready' : 'setup', detail: engine.detail };
 }
