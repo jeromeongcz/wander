@@ -10,7 +10,8 @@ import {wantsSequences} from '../../shared/sequences.ts';
 import {captionCues} from '../audio/engine.mjs';
 import {cutWindow} from '../audio/source-analysis.mjs';
 import {windowProblems,windowState,MIN_WINDOW} from '../../shared/source-windows.ts';
-import {alignScript,cutInGap} from '../../shared/word-align.ts';
+import {alignScript,cutInGap,scriptWordTimes,retimeCues} from '../../shared/word-align.ts';
+import {phoneticTiming} from '../audio/phonetic.mjs';
 import {syncRow,summarise} from '../../shared/sync-report.ts';
 import {captionPresets,resolveCaptionLook,cueProblems} from '../../shared/caption-look.ts';
 import {attachEngineWords,captionModes} from '../../shared/caption-words.ts';
@@ -47,7 +48,7 @@ import {timingBlockedShotIds} from '../../shared/creative-readiness.ts';
 const err=(code,text)=>new CreativeError(code,text);
 export const isSequencePlan=draft=>!!draft?.scenes?.some(s=>s.production?.shots?.some(q=>q.sequences?.length));
 
-export function createSequenceProduction({store,creative,imagegen,publish,media,lock,exporter,sources,recognizer}){
+export function createSequenceProduction({store,creative,imagegen,publish,media,lock,exporter,sources,recognizer,phonetic=phoneticTiming}){
   const {get,all,run,tx}=store;
   // Phase 3C: the approved full-shot video a shot uses in export. One row per shot; absent means the native picture is used.
   store.exec(`CREATE TABLE IF NOT EXISTS shot_video_sources(project_id TEXT NOT NULL REFERENCES projects(id), shot_id TEXT NOT NULL,
@@ -1132,7 +1133,7 @@ export function createSequenceProduction({store,creative,imagegen,publish,media,
     const task={controller,promise:null};active.set(job,task);publish();
     const heartbeat=setInterval(()=>lock.beat(job),10_000);heartbeat.unref();
     task.promise=(async()=>{
-      const staged=[],finals=[];
+      const staged=[],finals=[];let noMouth=0;
       try{
         for(const fix of fixes){
           signal.throwIfAborted();
@@ -1142,7 +1143,8 @@ export function createSequenceProduction({store,creative,imagegen,publish,media,
           await cutWindow(join(media,meta.recordingId),part,{start:fix.fix.start,end:fix.fix.end,signal});
           const info=await probe(part,signal),duration=Number(info.format?.duration);
           if(!Number.isFinite(duration)||duration<=0||duration>row.slot+1/24)throw err(422,'The shortened cue '+String(fix.number).padStart(2,'0')+' is still too long, so nothing was changed.');
-          finals.push({assetId,part,fix,row,meta,duration});
+          const mouth=await mouthTiming(row.seq.kind,part,duration,signal);if(mouth.skipped)noMouth++;
+          finals.push({assetId,part,fix,row,meta,duration,mouth});
           run('UPDATE jobs SET done=?,updated=? WHERE id=?',finals.length,Date.now(),job);publish();
         }
         signal.throwIfAborted();
@@ -1152,7 +1154,8 @@ export function createSequenceProduction({store,creative,imagegen,publish,media,
           tx(()=>finals.forEach((item,index)=>{
             const {row,fix,meta,assetId,duration}=item,sceneId=get('SELECT scene_id FROM creative_scene_keys WHERE project_id=? AND plan_id=? AND present=1',id,row.shot.sceneId)?.scene_id;
             run('INSERT INTO assets (id,scene_id,name,mime,bytes,created) VALUES (?,?,?,?,?,?)',assetId,sceneId,row.seq.name+'.wav','audio/wav',sizes[index],Date.now());
-            const next=JSON.stringify({...meta,window:{...meta.window,start:fix.fix.start,end:fix.fix.end},trimmedSilence:{from:meta.window.end-meta.window.start,to:fix.fix.end-fix.fix.start},captions:captionCues(row.seq.description,duration,[]),words:[],visemes:[]});
+            const words=windowWords(id,meta.recordingId,row.seq.description,fix.fix.start,fix.fix.end);
+            const next=JSON.stringify({...meta,window:{...meta.window,start:fix.fix.start,end:fix.fix.end},trimmedSilence:{from:meta.window.end-meta.window.start,to:fix.fix.end-fix.fix.start},captions:windowCaptions(row.seq.description,duration,words),words,visemes:item.mouth.visemes});
             run(`INSERT INTO sequence_audio_pending VALUES (?,?,?,?,?,?,?) ON CONFLICT(project_id,sequence_id) DO UPDATE SET key=excluded.key,asset_id=excluded.asset_id,duration=excluded.duration,metadata=excluded.metadata,created=excluded.created`,
               id,row.seq.id,row.key,assetId,duration,next,Date.now());
             sources.setWindowBounds(meta.recordingId,row.seq.id,fix.fix.start,fix.fix.end);
@@ -1160,7 +1163,7 @@ export function createSequenceProduction({store,creative,imagegen,publish,media,
         }catch(e){for(const item of finals)await rm(join(media,item.assetId),{force:true});throw e;}
         invalidate(id);
         const after=syncReport(id,load(id)).summary;
-        const detail=finals.length+' cue'+(finals.length===1?'':'s')+' shortened. They wait for you to use them. Still too long: '+after['too-long']+'.';
+        const detail=finals.length+' cue'+(finals.length===1?'':'s')+' shortened. They wait for you to use them. Still too long: '+after['too-long']+'.'+(noMouth?' Mouth timing could not be made for '+noMouth+' dialogue cue'+(noMouth===1?'':'s')+'.':'');
         tx(()=>{
           run('UPDATE jobs SET state=?,stage=?,detail=?,updated=? WHERE id=?','completed','Timing fixed',detail,Date.now(),job);
           run('INSERT INTO notices VALUES (?,?,?,?,?,0)',randomUUID(),job,'Safe timing fixed',detail,Date.now());
@@ -1171,6 +1174,21 @@ export function createSequenceProduction({store,creative,imagegen,publish,media,
       }finally{clearInterval(heartbeat);lock.release(job);active.delete(job);publish();exporter?.kick?.();}
     })();
     return {id:job,total:fixes.length};
+  }
+  /** Caption word times for a cut take: the script's own words with the times the recogniser heard, only when every word was heard exactly (otherwise the estimate stays). */
+  function windowWords(id,source,text,start,end){
+    const heard=sources.heard(id,source);
+    if(!heard)return [];
+    const inside=heard.words.filter(w=>w.start>=start-.05&&w.end<=end+.05).map(w=>({text:w.text,start:Math.max(0,w.start-start),end:Math.max(0,w.end-start)}));
+    return (scriptWordTimes(text,inside)??[]).map(w=>({word:w.text,start:Math.round(w.start*1000)/1000,end:Math.round(w.end*1000)/1000}));
+  }
+  /** Caption lines for a cut take: the estimate, moved onto the spoken word times when those are known. */
+  const windowCaptions=(text,duration,words)=>retimeCues(captionCues(text,duration,[]),words);
+  /** Mouth timing for a dialogue take, from its own audio. A failure leaves the cue without it (reported), never blocks the take. */
+  async function mouthTiming(kind,path,duration,signal){
+    if(kind!=='dialogue')return {visemes:[],skipped:false};
+    try{return {visemes:await phonetic(path,'audio/wav',duration,signal),skipped:false};}
+    catch(e){if(signal?.aborted)throw e;return {visemes:[],skipped:true};}
   }
   const ALIGN_PAD=0.4;
   /** Windows from where each scripted cue was heard. Recognition only finds the words; whether a cut is trusted is decided by measured silence, as for a hand-made window. */
@@ -1277,7 +1295,7 @@ export function createSequenceProduction({store,creative,imagegen,publish,media,
     const task={controller,promise:null};active.set(job,task);publish();
     const heartbeat=setInterval(()=>lock.beat(job),10_000);heartbeat.unref();
     task.promise=(async()=>{
-      const failures=[];let done=0,made=0;
+      const failures=[];let done=0,made=0,noMouth=0;
       try{
         for(const {seq,shot,key,spec} of rows){
           signal.throwIfAborted();
@@ -1287,14 +1305,16 @@ export function createSequenceProduction({store,creative,imagegen,publish,media,
             await cutWindow(join(media,source.id),staged,{start:w.start,end:w.end,signal});
             const info=await probe(staged,signal),duration=Number(info.format?.duration);
             if(!Number.isFinite(duration)||duration<=0)throw err(422,'The cut window has no audio.');
+            const mouth=await mouthTiming(seq.kind,staged,duration,signal);if(mouth.skipped)noMouth++;
             await rename(staged,join(media,assetId));
             const sceneId=get('SELECT scene_id FROM creative_scene_keys WHERE project_id=? AND plan_id=? AND present=1',id,shot.sceneId)?.scene_id;
             try{
               const bytes=(await stat(join(media,assetId))).size;
               tx(()=>{
                 run('INSERT INTO assets (id,scene_id,name,mime,bytes,created) VALUES (?,?,?,?,?,?)',assetId,sceneId,seq.name+'.wav','audio/wav',bytes,Date.now());
+                const words=windowWords(id,source.id,seq.description,w.start,w.end);
                 const meta=JSON.stringify({source:'recording window',recordingId:source.id,recordingName:source.name,window:{start:w.start,end:w.end,confirmed:w.confirmed},
-                  transcript:seq.description,phones:[],visemes:[],captions:captionCues(seq.description,duration,[]),words:[],spec});
+                  transcript:seq.description,phones:[],visemes:mouth.visemes,captions:windowCaptions(seq.description,duration,words),words,spec});
                 if(get('SELECT 1 FROM sequence_audio WHERE project_id=? AND sequence_id=? AND key=?',id,seq.id,key))
                   run(`INSERT INTO sequence_audio_pending VALUES (?,?,?,?,?,?,?) ON CONFLICT(project_id,sequence_id) DO UPDATE SET key=excluded.key,asset_id=excluded.asset_id,duration=excluded.duration,metadata=excluded.metadata,created=excluded.created`,
                     id,seq.id,key,assetId,duration,meta,Date.now());
@@ -1309,7 +1329,7 @@ export function createSequenceProduction({store,creative,imagegen,publish,media,
           }finally{await rm(staged,{force:true}).catch(()=>{});}
           run('UPDATE jobs SET done=?,updated=? WHERE id=?',++done,Date.now(),job);publish();
         }
-        const detail=failures.length?made+' ready, '+failures.length+' need attention. '+failures.slice(0,2).join('; '):null;
+        const detail=failures.length?made+' ready, '+failures.length+' need attention. '+failures.slice(0,2).join('; '):noMouth?made+' ready. Mouth timing could not be made for '+noMouth+' dialogue cue'+(noMouth===1?'':'s')+'.':null;
         tx(()=>{
           run('UPDATE jobs SET state=?,stage=?,detail=?,updated=? WHERE id=?',made?'completed':'failed',made?'Windows cut':'Windows not cut',detail,Date.now(),job);
           run('INSERT INTO notices VALUES (?,?,?,?,?,0)',randomUUID(),job,made?'Recording windows ready':'Recording windows failed',detail??made+' cues now use this recording.',Date.now());
