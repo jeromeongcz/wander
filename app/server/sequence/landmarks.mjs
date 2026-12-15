@@ -1,3 +1,4 @@
+import {cleanEnvironment,pythonCommand} from '../platform.mjs';
 import {spawn} from 'node:child_process';
 import {fileURLToPath} from 'node:url';
 import {CreativeError} from '../creative/providers.mjs';
@@ -21,10 +22,10 @@ export function validateLandmarks(rows,count){
 }
 
 export function detectLandmarks(rows,signal){
-  const env=Object.fromEntries(Object.entries(process.env).filter(([k])=>/^(PATH|HOME|LANG|LC_[A-Z]+|TMPDIR|SystemRoot)$/.test(k)||names.includes(k)));
+  const env=cleanEnvironment(process.env,process.platform,names);
   if(!names.some(k=>env[k]))throw error(409,'Set a local MediaPipe face, hand or pose model path before analyzing frames. No model is downloaded.');
   return new Promise((resolve,reject)=>{
-    const child=spawn(process.env.WANDERER_VISION_PYTHON||'python3',[script],{env,signal:AbortSignal.any([signal,AbortSignal.timeout(120_000)]),stdio:['pipe','pipe','ignore']});
+    const child=spawn(pythonCommand(process.env,process.platform,'WANDERER_VISION_PYTHON'),[script],{env,signal:AbortSignal.any([signal,AbortSignal.timeout(120_000)]),stdio:['pipe','pipe','ignore']});
     let output='',size=0;
     child.stdout.setEncoding('utf8').on('data',v=>{size+=Buffer.byteLength(v);if(size>256_000)child.kill();else output+=v;});
     child.stdin.on('error',()=>{});child.stdin.end(JSON.stringify(rows));

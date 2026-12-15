@@ -30,6 +30,8 @@ npm ci
 npm run start
 ```
 
+On Windows 10 or 11, install Node.js 24, FFmpeg (it must be on `PATH`) and Chrome, then run the same two commands in PowerShell. Windows support is being added in stages: starting, stopping and opening the app are covered; local English speech (Flite) and Codex or Claude launched from WanderHub are not verified there yet, so upload recordings and use the other supported providers. The Windows check in CI reports what passes.
+
 `npm run start` rebuilds the app, restarts this checkout's running server if needed, and opens `http://127.0.0.1:4318` in the browser. Leave the terminal open while using WanderHub; press Ctrl+C to stop it. When the older `WanderHub-super-simple` service owns the port and shared workspace, the launcher stops that verified service first. Other unknown servers are left running and reported. In this multi-checkout layout, the launcher uses the existing `WanderHub/workspace` data folder by default; set `WANDERER_DATA_DIR` to choose another folder. For local UI development run `npm run server -- --dev` and, in another terminal, `npm run dev`, then open `http://127.0.0.1:5173`. Run one server per workspace. Projects, scenes, jobs, notifications, and original preview bytes live in the ignored workspace directory. Browser appearance and provider display defaults are stored on the current browser.
 
 **Story Discovery** is an optional place to work out an idea before there is a project: a saved conversation that returns story cards, which you can refine, save and turn into a new video. It uses your configured AI only after you confirm, or works by copying a prompt to another assistant and importing the answer. Web research needs Claude Code.

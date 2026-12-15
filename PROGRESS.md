@@ -2797,3 +2797,10 @@ Approve & switch failed silently when the browser read a clip 0.04 s longer than
 - The cue card no longer says "Flite local speech" for an uploaded recording.
 - Additive storage only: new `sequence_audio_pending` table; existing takes, mixes and caption edits keep working.
 - Tests: `tests/audio-takes.test.mjs`, `tests/audio-takes-server.test.mjs`, a browser case in `tests/browser-audio-editor.mjs`. Not verified: real speech engines (Flite missing here), Windows.
+
+### Scene Editor V5, Phase 2: start and export on Windows (first stage)
+
+- New `app/server/platform.mjs`: environment names matched without regard to case on Windows (`Path`, `SystemRoot`), `python` instead of `python3`, a Windows lock folder, `netstat`/`taskkill`/`start` in place of `lsof`/`ps`/`open`, and `taskkill /T` so cancelling an export ends the browser and FFmpeg it started.
+- `scripts/start.mjs` now starts, restarts and opens the browser on Windows. On Windows it identifies this checkout's server by the page it serves (there is no `lsof`).
+- README Windows note. New non-blocking `windows` job in CI runs typecheck, build and the unit tests on a Windows runner.
+- Not verified: anything on a real Windows machine. Codex or Claude launched from WanderHub (npm `.cmd` shims) and Flite are not handled on Windows; the CI job will show what else fails.

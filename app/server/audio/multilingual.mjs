@@ -1,3 +1,4 @@
+import {cleanEnvironment,pythonCommand} from '../platform.mjs';
 import {spawn} from 'node:child_process';
 import {mkdtemp,readFile,rm,stat,writeFile} from 'node:fs/promises';
 import {tmpdir} from 'node:os';
@@ -37,7 +38,7 @@ export function ipaVisemes(events,seconds){
 }
 function execute(bin,args,signal,text){
   return new Promise((resolve,reject)=>{
-    const env=Object.fromEntries(Object.entries(process.env).filter(([k])=>/^(PATH|HOME|LANG|LC_[A-Z]+|TMPDIR|SystemRoot|WANDERER_ESPEAK_LIBRARY)$/.test(k)));
+    const env=cleanEnvironment(process.env,process.platform,['WANDERER_ESPEAK_LIBRARY']);
     const child=spawn(bin,args,{env,signal:AbortSignal.any([signal??new AbortController().signal,AbortSignal.timeout(90_000)]),stdio:['pipe','ignore','ignore']});
     child.stdin.on('error',()=>{});child.stdin.end(text??'');
     child.on('error',()=>reject(fail(503,'The configured speech engine could not run. Check its local installation.')));
@@ -52,7 +53,7 @@ export async function synthesizeLanguage(text,language,route,signal){
     const wav=join(directory,'voice.wav');
     let duration,visemes=[];
     if(route.engine==='eSpeak NG'){
-      await execute(process.env.WANDERER_SPEECH_PYTHON||'python3',[script,directory,route.voice],signal,text);
+      await execute(pythonCommand(process.env,process.platform,'WANDERER_SPEECH_PYTHON'),[script,directory,route.voice],signal,text);
       const result=JSON.parse(await readFile(join(directory,'phones.json'),'utf8'));
       duration=result.seconds;visemes=ipaVisemes(result.events,duration);
       if(!visemes.length)throw fail(422,'The synthesizer did not return usable phoneme events.');
@@ -63,7 +64,7 @@ export async function synthesizeLanguage(text,language,route,signal){
         if(!exists)throw fail(409,'The configured local Piper model or its .onnx.json sidecar is missing.');
       }
       await writeFile(lineFile,text,{mode:0o600});
-      await execute(process.env.WANDERER_SPEECH_PYTHON||'python3',['-m','piper','-m',route.model,'-f',wav,'--input-file',lineFile],signal);
+      await execute(pythonCommand(process.env,process.platform,'WANDERER_SPEECH_PYTHON'),['-m','piper','-m',route.model,'-f',wav,'--input-file',lineFile],signal);
       const p=await probe(wav,signal);
       if(!p.streams?.some(s=>s.codec_type==='audio'))throw fail(422,'The local synthesis result did not contain audio.');
       duration=Number(p.format?.duration);

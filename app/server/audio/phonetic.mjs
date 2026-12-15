@@ -1,3 +1,4 @@
+import {cleanEnvironment} from '../platform.mjs';
 import {execFile} from 'node:child_process';
 import {mkdtemp,rm} from 'node:fs/promises';
 import {tmpdir} from 'node:os';
@@ -17,7 +18,7 @@ export function readMouthCues(value,duration){
     return [c.start,c.end,c.value];
   });
 }
-const env=()=>Object.fromEntries(Object.entries(process.env).filter(([key])=>/^(PATH|HOME|LANG|LC_[A-Z]+|TMPDIR|SystemRoot)$/.test(key)));
+const env=()=>cleanEnvironment();
 const command=(bin,args,signal,timeout)=>new Promise((resolve,reject)=>{
   execFile(bin,args,{env:env(),signal,timeout,maxBuffer:1024*1024},(error,out)=>error?reject(error):resolve(out));
 });
