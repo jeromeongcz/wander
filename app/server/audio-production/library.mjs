@@ -276,9 +276,12 @@ export function createAudioLibrary({ store, media, publish = () => {}, probeFile
     /** Remove a file, and for a video its extracted audio too. A file a voice profile was made from stays. */
     async remove(id) {
       const r = need(id);
-      if (running.has(r.id) || analysing.has(r.id)) fail(409, 'This file is still being processed. Cancel that first.');
       const family = [r.id, ...all('SELECT id FROM audio_library WHERE source_id=?', r.id).map(x => x.id)];
+      if (family.some(fileId => running.has(fileId))) fail(409, 'This video is still being processed. Cancel that first.');
       if (family.some(usedByProfile)) fail(409, 'A voice profile was made from this file. Archive or change that voice profile first.');
+      // An analysis that is still measuring one of these files is stopped first, so it cannot write after the file is gone.
+      for (const fileId of family) analysing.get(fileId)?.abort();
+      await analysisChain;
       tx(() => { for (const fileId of [...family].reverse()) { run('DELETE FROM audio_library_analysis WHERE id=?', fileId); run('DELETE FROM audio_library WHERE id=?', fileId); run('DELETE FROM assets WHERE id=?', fileId); } });
       for (const fileId of family) await rm(join(media, fileId), { force: true });
       publish(); return { removed: true };
