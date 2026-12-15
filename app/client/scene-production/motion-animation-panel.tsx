@@ -39,7 +39,7 @@ function CameraSimple({production}:{production:Production}){
     :video?<p className="muted">The imported video keeps its own movement, so camera settings do not apply.</p>
     :<>
       <div className="camera-presets" role="group" aria-label="Camera movement">{cameraPresets.map(preset=><button type="button" key={preset.id} disabled={busy} aria-pressed={choice.preset===preset.id}
-        onClick={()=>choose({preset:preset.id,intensity:choice.intensity})}>{preset.label}</button>)}</div>
+        onClick={()=>choose({preset:preset.id,intensity:choice.intensity})}><span className="camera-demo" data-move={preset.id} aria-hidden="true"><i/></span><span>{preset.label}</span></button>)}</div>
       {choice.preset==='custom'&&<p className="muted">A custom camera setting is saved. Edit it in Advanced motion settings, or choose a preset to replace it.</p>}
       <label className="motion-intensity">Motion intensity
         <input type="range" min={0} max={200} step={5} value={Math.round(choice.intensity*100)} disabled={busy||choice.preset==='static'||choice.preset==='custom'} onChange={event=>choose({preset:choice.preset,intensity:Number(event.target.value)/100})}/>

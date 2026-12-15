@@ -2804,3 +2804,11 @@ Approve & switch failed silently when the browser read a clip 0.04 s longer than
 - `scripts/start.mjs` now starts, restarts and opens the browser on Windows. On Windows it identifies this checkout's server by the page it serves (there is no `lsof`).
 - README Windows note. New non-blocking `windows` job in CI runs typecheck, build and the unit tests on a Windows runner.
 - Not verified: anything on a real Windows machine. Codex or Claude launched from WanderHub (npm `.cmd` shims) and Flite are not handled on Windows; the CI job will show what else fails.
+
+### Scene Editor V5, Phase 3: pinned preview and clearer motion controls
+
+- The Scene Editor tabs now sit inside the preview workspace, beside the pinned preview (all three Display Layouts except 12:0, which stays preview-only and unpinned). Scrolling a long Audio or Captions list keeps the picture and its controls in view. At 1366 × 768 the tabs start at about 130 px instead of 1,280 px.
+- On a phone the preview is pinned under the app's navigation, compact (picture and controls only), and the tabs follow it; the keyframe list moves below the tabs.
+- Camera presets show how they move (a small frame with a moving window on hover, focus and for the chosen preset; static with reduced motion).
+- The audio upload is a proper button (the native "Choose File" box is invisible but still the focusable control). The preview placeholder no longer overflows its column.
+- Existing layout tests were updated for the new structure. Not done in this phase: moving the motion timeline out of Advanced, caption row layout, real-project check.

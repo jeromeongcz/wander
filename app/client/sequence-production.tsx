@@ -6,7 +6,6 @@ import {SelectionCard} from './scene-production/selection-card.tsx';
 import {ArtworkGallery} from './scene-production/artwork-gallery.tsx';
 import {SceneReferences} from './scene-production/scene-references.tsx';
 import {ArtworkChecks} from './scene-production/artwork-checks.tsx';
-import {SceneEditor} from './scene-production/scene-editor.tsx';
 import {ScenePreviewPanel} from './scene-production/scene-preview.tsx';
 import {ProductionDialogs} from './scene-production/production-dialogs.tsx';
 import {SequenceComposition} from './sequence-composition.tsx';
@@ -63,7 +62,6 @@ export function SequenceProduction(props:SequenceProductionProps){
       <ArtworkGallery production={production}/>
       <SceneReferences production={production}/>
       <ArtworkChecks production={production}/>
-      <SceneEditor production={production}/>
       <ScenePreviewPanel production={production}/>
     </>}
     {!sheet&&error&&<div className="form"><p role="alert" className="error">{error}</p><button type="button" disabled={!!work||!online} onClick={async()=>{setWork('Refreshing production plan');try{await reload();setError('');}catch(e){setError((e as Error).message);}finally{setWork('');}}}>Reload production plan</button>{work&&<Progress label={work}/>}</div>}

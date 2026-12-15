@@ -64,8 +64,15 @@ test('Scene Keyframes and Scene Editor show the same rows with status, preview, 
   await ui.panel.getByRole('tablist',{name:'Scene Editor sections'}).waitFor();
   await ui.rows.first().waitFor();
   assert.deepEqual(await describe(),keyframes);
-  const workspaceBox=await ui.panel.locator('.playback-workspace').boundingBox(),tabs=await ui.panel.getByRole('tablist',{name:'Scene Editor sections'}).boundingBox();
-  assert.ok(tabs.y>=workspaceBox.y+workspaceBox.height-1,'the tabs sit below the whole workspace');
+  // The tabs sit in the same workspace as the preview, and the preview stays in view while they scroll.
+  const tabs=ui.panel.locator('.playback-workspace').getByRole('tablist',{name:'Scene Editor sections'});
+  await tabs.waitFor();
+  const player=ui.panel.locator('.playback-workspace .shot-player');
+  await tabs.scrollIntoViewIfNeeded();
+  await ui.page.evaluate(()=>window.scrollBy(0,400));await ui.page.waitForTimeout(200);
+  const seen=await player.boundingBox();
+  assert.ok(seen.y>=0&&seen.y<300,'the preview is still in view after scrolling the tabs ('+seen.y+')');
+  assert.equal(await ui.panel.locator('.camera-presets .camera-demo').count(),9,'each camera preset shows how it moves');
   assert.deepEqual(ui.errors,[]);
 });
 
