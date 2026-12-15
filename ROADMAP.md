@@ -1,5 +1,9 @@
 # Master Development Roadmap V1
 
+## Scene Production V3
+
+Four workspaces, three editor tabs, shared preview, captions and final review are implemented on the Phase 4–8 pull requests (Phases 1–3 are merged). See `PROGRESS.md` for what was checked and what was not.
+
 ## Visual Production V4
 See [composition-first roadmap](ROADMAP-VISUAL-PRODUCTION-V4.md) and [baseline evidence](docs/VISUAL-PRODUCTION-V4-EVIDENCE.md). V4 continues unfinished V3 prompt/reference work without replacing the existing full-frame workflow or HyperFrames. Phase 1 source investigation and read-only diagnostic added; CI and real project evidence pending.
 This is the original master scope; its checkboxes are not a complete statement of current implementation status. See `PROGRESS.md` and the linked specialized roadmaps for recorded implementation and verification evidence. Output first; no mandatory SVG or paid API.

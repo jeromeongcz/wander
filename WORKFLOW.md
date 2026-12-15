@@ -1,5 +1,9 @@
 # Four-step production workflow
 
+## Scene Production V3 — editing and review (2026-12-15)
+
+References → Keyframes → Scene Editor (motion, audio and effects, captions; any order) → Scene Preview → approve. A change to camera, cue mix, effects or captions changes the shot's fingerprint, so that shot needs review and approval again; other shots and saved approved versions are untouched. Captions corrections never rewrite the approved script. Embedded, subtitle-file or no captions is still chosen at export.
+
 ## Scene Production V2 — approved target (2026-12-10)
 
 The [V2 specification](docs/SCENE-PRODUCTION-REDESIGN.md) supersedes conflicting target workflows below. Creative Studio exclusively owns scene/shot planning and speech timing, including individual scene planning. Scene Production executes approved plans through Reference Artwork → Artwork & Keyframes → Motion & Animation → Audio & Effects → Scene Preview & Approval. Scenes remain independently producible; blocked dependencies affect only relevant actions. Video Production assembles pinned approved scene versions and project-wide music; Publish & Export owns final delivery. Existing implementation descriptions below are historical/current-state evidence, not V2 completion claims. Application migration and tests are pending.

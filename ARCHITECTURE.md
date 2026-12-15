@@ -1,5 +1,12 @@
 # Architecture
 
+## Scene Production V3 (2026-12-15)
+
+- Client: `app/client/scene-production/` holds one module per workspace and editor tab over `use-production.ts`; the shared player is `sequence-player.tsx`.
+- Shared by preview and export: `app/shared/caption-look.ts` (caption appearance), `camera-presets.ts` (presets over the existing camera adjustment), `audio-prompt.ts`.
+- Captions: tables `caption_styles` (project, scene, shot levels) and `caption_edits` (per recording), both with revision checks. The resolved look is stored in the compiled shot, so approvals and approved versions cover it.
+- No new camera engine, mixer or renderer.
+
 ## Scene Production V2 target amendment (2026-12-10)
 
 See [V2 design contract](docs/SCENE-PRODUCTION-REDESIGN.md) for exclusive Creative Studio planning ownership, five execution workspaces, scoped dependency invalidation, immutable approved versions and pinned scene handoff. Reuse existing authoritative planners, lifecycles and renderer. Audit current persistence and server gates before implementation; any missing version support requires a separately reviewed additive migration. No parallel engine. These are approved design targets, not verified implementation.

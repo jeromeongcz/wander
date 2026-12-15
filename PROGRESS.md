@@ -1,3 +1,17 @@
+## Scene Production V3 — Phase 8: verification (2026-12-15)
+
+Run on the final tree on macOS (this Mac), with temporary data and stand-in AI providers.
+
+- Typecheck and build pass. Unit: 933 tests, 930 pass, 0 fail, 3 skipped. Browser: 116 of 116.
+- New acceptance test `tests/browser-v3-acceptance.mjs`: a 12 s film with recorded tones, muted ambience, two caption styles, a corrected caption and a camera pan, exported natively.
+  - Preview against export: mean difference 2.8–3.4 of 255 at four times. Caption boxes agree within one pixel at 320×180.
+  - Sound returns at each shot start (within 0.15 s); the subtitle file carries the corrected line.
+  - A later style change asks only that shot for review; the approved version is retained; settings survive a restart.
+  - A database without the two caption tables gains them and keeps its shots and recordings.
+  - No sideways scrolling at 375, 768, 1024 and 1440 px in the three editor tabs and Scene Preview.
+- Measured here once: 12 s export at 720p30 in 25 s; scene preview ready in under 0.1 s. Not a benchmark.
+- Not verified: real artwork and speech, local voice generation (Flite cannot speak these lines on this Mac), the user's own projects, other machines. The export's font size differs from the smaller preview by about 1% through rounding.
+
 ## Scene Production V3 — Phase 7: Scene Preview review (2026-12-15)
 
 - Playback scope is a clear choice: this shot, the whole scene or all scenes.
