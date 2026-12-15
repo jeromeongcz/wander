@@ -26,6 +26,7 @@ import { createGates } from './gates.mjs';
 import { createHeavyLock } from './heavy-lock.mjs';
 import { createMusic, MusicError } from './music.mjs';
 import { createAudioSources, SourceError } from './audio-sources.mjs';
+import { createRecognizer, RecognizerError } from './audio/recognizer.mjs';
 import { createMediaCandidates, MediaCandidateError } from './media-candidates.mjs';
 import { createPictures } from './references/pictures.mjs';
 import {retireGeneration} from './retire-generation.mjs';
@@ -93,7 +94,7 @@ function validSignature(header, mime) {
   })[mime]?.() ?? false;
 }
 
-export async function start({port=4318, dir=join(mainDir,'workspace'), development=false, creativeAdapters, renderer, remoteEnvironment=process.env, machineLock=false} = {}) {
+export async function start({port=4318, dir=join(mainDir,'workspace'), development=false, creativeAdapters, renderer, remoteEnvironment=process.env, machineLock=false, recognizer: recognizerOverride} = {}) {
   const remoteAccess=readRemoteAccess(remoteEnvironment);
   const media = join(dir,'media');
   await mkdir(media, {recursive:true, mode:0o700});
@@ -131,6 +132,7 @@ export async function start({port=4318, dir=join(mainDir,'workspace'), developme
   const gates=createGates({store,publish,creative,motion,timeline,sequences:sequenceProvider});
   const music=createMusic({store,media});
   const audioSources=createAudioSources({store,media,publish});
+  const recognizer=recognizerOverride??createRecognizer({dir,publish});
   // Coverage is resolved from the approved plan at the time of each request, so the sequence service is reached lazily.
   const mediaCandidates=createMediaCandidates({store,media,resolveCoverageTarget:(projectId,fingerprint,mode)=>sequences.videoCoverageTarget(projectId,fingerprint,mode),resolveCoverage:(projectId,fingerprint,coverage)=>coverage==='keyframe'?sequences.keyframeCoverage(projectId,fingerprint,coverage):sequences.openingCoverage(projectId,fingerprint,coverage)});
   // CR-002: the machine-wide lock file is used by the real launchers only (machineLock), so tests keep their own locks.
@@ -139,7 +141,7 @@ export async function start({port=4318, dir=join(mainDir,'workspace'), developme
   const requirements=createRequirements({store,publish,artwork});
   const imagegen=createPictures({store,publish,requirements});
   const referenceUpload=createReferenceUpload({store,media,publish,requirements});
-  sequences=createSequenceProduction({store,creative,imagegen,publish,media,lock:heavyLock,exporter,sources:audioSources});
+  sequences=createSequenceProduction({store,creative,imagegen,publish,media,lock:heavyLock,exporter,sources:audioSources,recognizer});
   const artworkReview=createArtworkReview({store,media,creative,sequences,requirements,imagegen,publish});
   store.exec(`CREATE TABLE IF NOT EXISTS scene_import_jobs(job_id TEXT PRIMARY KEY REFERENCES jobs(id));
     INSERT OR IGNORE INTO scene_import_jobs SELECT id FROM jobs WHERE stage IN ('Receiving file','Saving asset','Import failed','Import cancelled','Import interrupted')
@@ -383,6 +385,14 @@ export async function start({port=4318, dir=join(mainDir,'workspace'), developme
         if(error instanceof DiscoveryError)throw new Fault(error.status,error.message);
         throw error;
       }
+    }
+    // Optional local speech recognition: status, a consent-gated model download and its cancel. Nothing downloads on its own.
+    if(p==='/api/speech-recognition'||p==='/api/speech-recognition/install'||p==='/api/speech-recognition/cancel'){
+      try{
+        if(p==='/api/speech-recognition'&&method==='GET')return reply(res,200,await recognizer.status());
+        if(p==='/api/speech-recognition/install'&&method==='POST')return reply(res,202,await recognizer.install(await jsonBody(req,2_000)));
+        if(p==='/api/speech-recognition/cancel'&&method==='POST')return reply(res,200,recognizer.cancelInstall());
+      }catch(error){if(error instanceof RecognizerError)throw new Fault(error.status,error.message);throw error;}
     }
     // Project recordings: one uploaded WAV or MP3 for the project or chosen scenes. Metadata is JSON; the upload and the file are streamed.
     const sourceFile=idRoute('projects',`/audio-sources/(${uuid})`).exec(p);
@@ -662,7 +672,7 @@ export async function start({port=4318, dir=join(mainDir,'workspace'), developme
     if(method==='GET'&&planningBudget)return reply(res,200,sequences.planningBudget(planningBudget[1],{shotId:url.searchParams.get('shotId')||undefined,sceneId:url.searchParams.get('sceneId')||undefined}));
     const seqRoute=idRoute('projects','/sequences').exec(p);
     if(method==='GET'&&seqRoute)return reply(res,200,sequences.inspect(seqRoute[1],{fps:url.searchParams.has('fps')?Number(url.searchParams.get('fps')):undefined}));
-    const seqAction=idRoute('projects','/sequences/(prepare|approve-frames|audio|audio-restore|audio-accept|audio-discard|voice-delivery|voice-audition|voice-profile|cue-direction|source-windows|source-apply|source-clear|audio-levels|audio-mix|caption-style|caption-cues|voice|preview|confirm-shot-motion|approve-shots|adjust-motion|attach-layer|landmarks|disable-mouth|production-assets|output-rate|visual-review)').exec(p);
+    const seqAction=idRoute('projects','/sequences/(prepare|approve-frames|audio|audio-restore|audio-accept|audio-discard|voice-delivery|voice-audition|voice-profile|cue-direction|source-align|source-windows|source-apply|source-clear|audio-levels|audio-mix|caption-style|caption-cues|voice|preview|confirm-shot-motion|approve-shots|adjust-motion|attach-layer|landmarks|disable-mouth|production-assets|output-rate|visual-review)').exec(p);
     if(method==='POST'&&seqAction){
       const body=await jsonBody(req,seqAction[2]==='approve-shots'?104_000:16_384);
       if(seqAction[2]==='visual-review')return reply(res,200,sequences.saveVisualReview(seqAction[1],body));
@@ -679,6 +689,7 @@ export async function start({port=4318, dir=join(mainDir,'workspace'), developme
       if(seqAction[2]==='caption-cues')return reply(res,200,sequences.saveCaptionCues(seqAction[1],body));
       if(seqAction[2]==='voice')return reply(res,200,sequences.setVoice(seqAction[1],body));
       if(seqAction[2]==='audio-restore')return reply(res,200,sequences.restoreAudio(seqAction[1],body));
+      if(seqAction[2]==='source-align')return reply(res,202,await sequences.alignSource(seqAction[1],body));
       if(seqAction[2]==='source-windows')return reply(res,200,sequences.saveWindows(seqAction[1],body));
       if(seqAction[2]==='source-apply')return reply(res,202,await sequences.applyWindows(seqAction[1],body));
       if(seqAction[2]==='source-clear')return reply(res,200,sequences.clearWindows(seqAction[1],body));

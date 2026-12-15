@@ -9,7 +9,8 @@ import {describeConsistency,detectLandmarks,trackPoints} from './landmarks.mjs';
 import {wantsSequences} from '../../shared/sequences.ts';
 import {captionCues} from '../audio/engine.mjs';
 import {cutWindow} from '../audio/source-analysis.mjs';
-import {windowProblems,windowState} from '../../shared/source-windows.ts';
+import {windowProblems,windowState,MIN_WINDOW} from '../../shared/source-windows.ts';
+import {alignScript,cutInGap} from '../../shared/word-align.ts';
 import {captionPresets,resolveCaptionLook,cueProblems} from '../../shared/caption-look.ts';
 import {attachEngineWords,captionModes} from '../../shared/caption-words.ts';
 import {buildAudioPlan,narratorKey,normalizeDirection,normalizeProfile} from './audio-plan.mjs';
@@ -45,7 +46,7 @@ import {timingBlockedShotIds} from '../../shared/creative-readiness.ts';
 const err=(code,text)=>new CreativeError(code,text);
 export const isSequencePlan=draft=>!!draft?.scenes?.some(s=>s.production?.shots?.some(q=>q.sequences?.length));
 
-export function createSequenceProduction({store,creative,imagegen,publish,media,lock,exporter,sources}){
+export function createSequenceProduction({store,creative,imagegen,publish,media,lock,exporter,sources,recognizer}){
   const {get,all,run,tx}=store;
   // Phase 3C: the approved full-shot video a shot uses in export. One row per shot; absent means the native picture is used.
   store.exec(`CREATE TABLE IF NOT EXISTS shot_video_sources(project_id TEXT NOT NULL REFERENCES projects(id), shot_id TEXT NOT NULL,
@@ -1076,12 +1077,88 @@ export function createSequenceProduction({store,creative,imagegen,publish,media,
     if(new Set(rows.map(w=>w.sequenceId)).size!==rows.length)throw err(400,'A cue can have only one window in a recording.');
     const problems=windowProblems(rows,cues.map(toSpan),source.duration);
     if(problems.length)throw err(422,problems.slice(0,3).join(' '));
-    return sources.putWindows(id,source.id,rows.map(w=>({...w,start:Math.round(w.start*1000)/1000,end:Math.round(w.end*1000)/1000})),sequenceId=>cueHash(byId.get(sequenceId)));
+    const before=new Map(sources.get(id,source.id).windows.map(w=>[w.sequenceId,w]));
+    return sources.putWindows(id,source.id,rows.map(w=>({...w,method:before.get(w.sequenceId)?.method,confidence:before.get(w.sequenceId)?.confidence,start:Math.round(w.start*1000)/1000,end:Math.round(w.end*1000)/1000})),sequenceId=>cueHash(byId.get(sequenceId)));
   }
   function clearWindows(id,body){
     const ids=Array.isArray(body?.sequenceIds)?body.sequenceIds.filter(x=>typeof x==='string'):[];
     if(!ids.length)throw err(400,'Choose the cues to stop using the recording.');
     sources.clearApplied(id,ids);return {cleared:ids.length};
+  }
+  const ALIGN_PAD=0.4;
+  /** Windows from where each scripted cue was heard. Recognition only finds the words; whether a cut is trusted is decided by measured silence, as for a hand-made window. */
+  async function alignSource(id,body){
+    const source=sourceRowOf(id,body?.sourceId);
+    if(source.status!=='ready'||!source.analysis)throw err(409,'Wait for the analysis of this recording to finish.');
+    if(!recognizer)throw err(409,'Speech recognition is not available.');
+    const state=await recognizer.status();
+    if(!state.engine.found)throw err(409,'Speech recognition is not installed. '+(state.engine.hint??''));
+    if(!state.model.installed)throw err(409,'Download the speech model first.');
+    const loaded=load(id),language=loaded.config.language;
+    if(!state.languages.includes(language))throw err(422,'Local recognition supports English and Filipino. This project is in '+language+'.');
+    const silences=JSON.parse(source.analysis).silences??[];
+    const cues=sourceCues(id,source);if(!cues.length)throw err(409,'This recording has no spoken cues to place.');
+    const owner=get('SELECT scene_id FROM creative_scene_keys WHERE project_id=? AND plan_id=? AND present=1',id,cues[0].sceneId);
+    if(!owner)throw err(409,'The audio scene no longer exists.');
+    const job=randomUUID();
+    if(!lock.acquire('sequence-audio',job))throw err(409,'Wait for the current media job to finish.');
+    try{tx(()=>{
+      run('INSERT INTO jobs VALUES (?,?,?,?,?,?,?,?,?,?)',job,owner.scene_id,'Align recording to the script','running','Listening to the recording',0,3,Date.now(),Date.now(),null);
+      rememberJob(job,id,'audio',{sourceId:source.id,align:true});
+    });}
+    catch(e){lock.release(job);throw e;}
+    const controller=new AbortController(),signal=controller.signal;
+    const task={controller,promise:null};active.set(job,task);publish();
+    const heartbeat=setInterval(()=>lock.beat(job),10_000);heartbeat.unref();
+    const step=(done,stage)=>{run('UPDATE jobs SET done=?,stage=?,updated=? WHERE id=?',done,stage,Date.now(),job);lock.beat(job);publish();};
+    task.promise=(async()=>{
+      try{
+        let heard=body?.again===true?null:sources.heard(id,source.id);
+        if(!heard||heard.language!==language){
+          heard=await recognizer.recognize(join(media,source.id),{language,signal});
+          signal.throwIfAborted();
+          sources.saveHeard(source.id,heard);
+        }
+        step(1,'Fitting the script');
+        const placed=alignScript(cues.map(cue=>({id:cue.id,text:cue.text})),heard.words);
+        signal.throwIfAborted();
+        const order=[...placed.cues].sort((a,b)=>a.start-b.start),byId=new Map(cues.map(cue=>[cue.id,cue]));
+        const keep=sources.get(id,source.id).windows.filter(w=>w.applied);
+        const keepIds=new Set(keep.map(w=>w.sequenceId));
+        const rows=[];
+        order.forEach((cue,index)=>{
+          if(keepIds.has(cue.sequenceId))return;
+          const before=order[index-1],after=order[index+1];
+          const startGap=before?{from:before.end,to:cue.start}:{from:Math.max(0,cue.start-1),to:cue.start};
+          const endGap=after?{from:cue.end,to:after.start}:{from:cue.end,to:Math.min(source.duration,cue.end+1)};
+          const a=cutInGap(startGap,silences),b=cutInGap(endGap,silences);
+          // Never nearer a neighbour's words than the middle of the gap, and never more than a short pad from this cue's own words.
+          let start=a?Math.max(a.at,cue.start-ALIGN_PAD):(before?(before.end+cue.start)/2:Math.max(0,cue.start-.05));
+          let end=b?Math.min(b.at,cue.end+ALIGN_PAD):(after?(cue.end+after.start)/2:Math.min(source.duration,cue.end+.05));
+          if(!before&&cue.start<=ALIGN_PAD)start=0;
+          if(!after&&source.duration-cue.end<=ALIGN_PAD)end=source.duration;
+          rows.push({sequenceId:cue.sequenceId,start:Math.round(Math.max(0,start)*1000)/1000,end:Math.round(Math.min(source.duration,end)*1000)/1000,confirmed:false,method:'auto',confidence:cue.confidence,fresh:true});
+        });
+        const usable=rows.filter(row=>row.end-row.start>=MIN_WINDOW);
+        const all=[...keep.map(w=>({...w})),...usable];
+        const problems=windowProblems(all,cues.map(toSpan),source.duration);
+        if(problems.length)throw err(422,problems.slice(0,2).join(' '));
+        step(2,'Saving windows');
+        sources.putWindows(id,source.id,all,sequenceId=>cueHash(byId.get(sequenceId)));
+        const check=usable.filter(row=>windowState(row,silences,source.duration)==='needs-check').length;
+        const missing=placed.unmatched.map(cueId=>'Cue '+String(byId.get(cueId)?.number??'?').padStart(2,'0'));
+        const low=usable.filter(row=>row.confidence<.7).length;
+        const detail=usable.length+' of '+cues.length+' cues placed. '+check+' cut'+(check===1?'':'s')+' fall in speech and need a listen'+(low?'; '+low+' matched the script poorly':'')+(missing.length?'. Not found: '+missing.slice(0,5).join(', '):'')+'.';
+        tx(()=>{
+          run('UPDATE jobs SET state=?,stage=?,detail=?,done=3,updated=? WHERE id=?',usable.length?'completed':'failed',usable.length?'Recording aligned':'Nothing could be placed',detail,Date.now(),job);
+          run('INSERT INTO notices VALUES (?,?,?,?,?,0)',randomUUID(),job,usable.length?'Recording aligned to the script':'Recording not aligned',detail,Date.now());
+        });
+      }catch(e){
+        const text=signal.aborted?'Completed work was preserved.':String(e.message??'Alignment failed.').slice(0,200);
+        run('UPDATE jobs SET state=?,stage=?,detail=?,updated=? WHERE id=?',signal.aborted?'cancelled':'failed',signal.aborted?'Cancelled':'Alignment stopped',text,Date.now(),job);
+      }finally{clearInterval(heartbeat);lock.release(job);active.delete(job);publish();}
+    })();
+    return {id:job,total:3};
   }
   /** Cut each chosen window into a new take. First takes are accepted at once; later ones wait to replace an approved one, like any other new recording. */
   async function applyWindows(id,body){
@@ -1961,5 +2038,5 @@ export function createSequenceProduction({store,creative,imagegen,publish,media,
     return {openingFrames:approved.filter(x=>openings.has(x)).length,keyframes:approved.filter(x=>!openings.has(x)).length,shotApprovals:shots,
       finalComposition:!!status.compose};
   }
-  return {setProfile,setDirection,sourceCoverage,saveWindows,applyWindows,clearWindows,setLevel,setDelivery,audition,acceptAudio,discardAudio,videoCoverageTarget,activateShotVideo,deactivateShotVideo,shotVideo,activateShotInterval,deactivateShotInterval,shotIntervals,continuityNotes,pictureReferences,openingCoverage,keyframeCoverage,externalFramePrompt,videoPrompt,approvedPictureImpact,planningBudget,load,isFullFrame,inspect,setOutputRate,retryJob,requiredReferenceList,candidateHistory,saveVisualReview,frameDestination,prepare,approveFrames,prepareAudio,restoreAudio,saveAudioMix,saveCaptionStyle,saveCaptionCues,setVoice,compile,has,approvalStatus,confirmShotMotion,approveShots,preview,adjustMotion,attachLayer,analyzeLandmarks,disableMouth,approveComposition,revokeComposition,composition,saveComposition,exportSnapshot,exportVersion,cancel,close,isSequencePlan};
+  return {setProfile,setDirection,sourceCoverage,alignSource,saveWindows,applyWindows,clearWindows,setLevel,setDelivery,audition,acceptAudio,discardAudio,videoCoverageTarget,activateShotVideo,deactivateShotVideo,shotVideo,activateShotInterval,deactivateShotInterval,shotIntervals,continuityNotes,pictureReferences,openingCoverage,keyframeCoverage,externalFramePrompt,videoPrompt,approvedPictureImpact,planningBudget,load,isFullFrame,inspect,setOutputRate,retryJob,requiredReferenceList,candidateHistory,saveVisualReview,frameDestination,prepare,approveFrames,prepareAudio,restoreAudio,saveAudioMix,saveCaptionStyle,saveCaptionCues,setVoice,compile,has,approvalStatus,confirmShotMotion,approveShots,preview,adjustMotion,attachLayer,analyzeLandmarks,disableMouth,approveComposition,revokeComposition,composition,saveComposition,exportSnapshot,exportVersion,cancel,close,isSequencePlan};
 }

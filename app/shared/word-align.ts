@@ -1,0 +1,81 @@
+// Fitting a known script to recognised speech (external audio Phase 3). Pure and deterministic.
+// Recognition only *locates* words. A cut is trusted only when it lands where FFmpeg measured silence (see source-windows.ts).
+import type {Silence} from './source-windows.ts';
+
+export type Heard={text:string;start:number;end:number};
+export type ScriptCue={id:string;text:string};
+export type Located={sequenceId:string;start:number;end:number;words:number;matched:number;confidence:number};
+export type Gap={from:number;to:number};
+export type Alignment={cues:Located[];unmatched:string[];extraWords:number;cells:number};
+
+export const MAX_CELLS=60_000_000;
+const MATCH=2,NEAR=1,MISS=-1,GAP=-1;
+
+/** Lower-case words with punctuation removed; apostrophes inside a word are kept. */
+export function wordsOf(text:string):string[]{
+  return text.normalize('NFKC').toLowerCase().replace(/[’‘]/g,"'").split(/[^\p{L}\p{N}']+/u).map(w=>w.replace(/^'+|'+$/g,'')).filter(Boolean);
+}
+function distance(a:string,b:string):number{
+  const row=Array.from({length:b.length+1},(_,i)=>i);
+  for(let i=1;i<=a.length;i++){let previous=row[0]!;row[0]=i;for(let j=1;j<=b.length;j++){const keep=row[j]!;row[j]=Math.min(row[j]!+1,row[j-1]!+1,previous+(a[i-1]===b[j-1]?0:1));previous=keep;}}
+  return row[b.length]!;
+}
+/** 2 for the same word, 1 for a close spelling (a recogniser's usual slip), otherwise a miss. */
+export function likeness(a:string,b:string):number{
+  if(a===b)return MATCH;
+  if(Math.min(a.length,b.length)<4)return MISS;
+  return 1-distance(a,b)/Math.max(a.length,b.length)>=.7?NEAR:MISS;
+}
+
+/**
+ * Global alignment of the script (all cues in plan order) against everything heard.
+ * A cue's start and end are the first and last heard word matched to it, so extra or missed words never move a cue's neighbours.
+ */
+export function alignScript(script:ScriptCue[],heard:Heard[]):Alignment{
+  const mine:{cue:number;word:string}[]=script.flatMap((cue,index)=>wordsOf(cue.text).map(word=>({cue:index,word})));
+  const theirs=heard.map(h=>({...h,word:wordsOf(h.text).join('')})).filter(h=>h.word);
+  const n=mine.length,m=theirs.length,cells=(n+1)*(m+1);
+  if(cells>MAX_CELLS)throw Object.assign(new Error('This recording is too long to align in one piece. Upload it in parts or by scene.'),{tooLong:true});
+  const score=new Int32Array(cells),way=new Uint8Array(cells),at=(i:number,j:number)=>i*(m+1)+j;
+  for(let i=1;i<=n;i++){score[at(i,0)]=i*GAP;way[at(i,0)]=1;}
+  for(let j=1;j<=m;j++){score[at(0,j)]=j*GAP;way[at(0,j)]=2;}
+  for(let i=1;i<=n;i++)for(let j=1;j<=m;j++){
+    const diagonal=score[at(i-1,j-1)]!+likeness(mine[i-1]!.word,theirs[j-1]!.word),up=score[at(i-1,j)]!+GAP,left=score[at(i,j-1)]!+GAP;
+    const best=Math.max(diagonal,up,left);score[at(i,j)]=best;way[at(i,j)]=best===diagonal?0:best===up?1:2;
+  }
+  const first=new Array<number>(script.length).fill(-1),last=new Array<number>(script.length).fill(-1),matched=new Array<number>(script.length).fill(0);
+  let i=n,j=m,extra=0;
+  while(i>0||j>0){
+    const step=way[at(i,j)]!;
+    if(i>0&&j>0&&step===0){
+      if(likeness(mine[i-1]!.word,theirs[j-1]!.word)>0){const cue=mine[i-1]!.cue;matched[cue]!++;if(last[cue]===-1)last[cue]=j-1;first[cue]=j-1;}
+      else extra++;
+      i--;j--;
+    }else if(i>0&&(j===0||step===1))i--;
+    else{extra++;j--;}
+  }
+  const cues:Located[]=[],unmatched:string[]=[];
+  script.forEach((cue,index)=>{
+    const words=wordsOf(cue.text).length;
+    if(first[index]===-1||!words){unmatched.push(cue.id);return;}
+    cues.push({sequenceId:cue.id,start:theirs[first[index]!]!.start,end:theirs[last[index]!]!.end,words,matched:matched[index]!,confidence:Math.round(matched[index]!/words*1000)/1000});
+  });
+  return {cues,unmatched,extraWords:extra,cells};
+}
+
+/** The quiet between two located cues, from the end of the earlier to the start of the later. Negative when they overlap. */
+export const gapBetween=(a:Located,b:Located):Gap=>({from:a.end,to:b.start});
+
+/**
+ * Where to cut inside a gap between words: the middle of any measured silence that overlaps it (trusted), otherwise the middle of the gap (to be checked).
+ * A gap that is not at least `least` seconds wide has no room to cut without touching a word.
+ */
+export function cutInGap(gap:Gap,silences:Silence[],least=0.04):{at:number;trusted:boolean}|null{
+  if(gap.to-gap.from<least)return null;
+  let best:{from:number;to:number}|null=null;
+  for(const s of silences){
+    const from=Math.max(gap.from,s.start),to=Math.min(gap.to,s.end);
+    if(to-from>0&&(!best||to-from>best.to-best.from))best={from,to};
+  }
+  return best?{at:Math.round((best.from+best.to)/2*1000)/1000,trusted:true}:{at:Math.round((gap.from+gap.to)/2*1000)/1000,trusted:false};
+}

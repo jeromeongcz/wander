@@ -1,5 +1,5 @@
 import {useEffect,useMemo,useRef,useState} from 'react';
-import {Upload,Play,Wand2} from 'lucide-react';
+import {Upload,Play,Wand2,Mic,Download} from 'lucide-react';
 import {request,uploadAudioSource} from '../api.ts';
 import {media} from './production-types.ts';
 import {boundaryKind,snapToSilence,suggestWindows,windowState,MIN_WINDOW,type AudioSource,type CueSpan} from '../../shared/source-windows.ts';
@@ -7,6 +7,8 @@ import {clock} from '../../shared/audio-prompt.ts';
 import type {Production} from './use-production.ts';
 
 type Draft={start:number;end:number;confirmed:boolean};
+type Speech={engine:{found:boolean;hint:string|null};model:{name:string;file:string;source:string;bytes:number;licence:string;installed:boolean;usesOwnFile:boolean};download:{state:string;done:number;total:number;detail:string|null};languages:string[];ready:boolean};
+const mib=(bytes:number)=>Math.round(bytes/1048576)+' MiB';
 const round=(value:number)=>Math.round(value*1000)/1000;
 const stateText={verified:'Cuts fall in silence',confirmed:'You confirmed this cut','needs-check':'Cuts through speech: listen, then confirm'} as const;
 
@@ -21,7 +23,7 @@ function Waveform({source,drafts,names}:{source:AudioSource;drafts:Record<string
   </svg>;
 }
 
-function Source({production,source,cues}:{production:Production;source:AudioSource;cues:(CueSpan&{speaker:string|null;text:string;sceneId:string})[]}){
+function Source({production,source,cues,speech}:{production:Production;source:AudioSource;cues:(CueSpan&{speaker:string|null;text:string;sceneId:string})[];speech:Speech|null}){
   const {busy,act,project,setError,setStatus,reload}=production;
   const analysis=source.analysis,audio=useRef<HTMLAudioElement>(null),stop=useRef<(()=>void)|null>(null);
   const initial=useMemo(()=>Object.fromEntries(source.windows.map(w=>[w.sequenceId,{start:w.start,end:w.end,confirmed:w.confirmed}])) as Record<string,Draft>,[source.windows]);
@@ -66,6 +68,7 @@ function Source({production,source,cues}:{production:Production;source:AudioSour
       <Waveform source={source} drafts={drafts} names={names}/>
       <audio ref={audio} controls preload="metadata" src={media(source.id)} aria-label={'Recording '+source.name}/>
       <div className="audio-cue-actions"><button type="button" onClick={suggest} disabled={busy}><Wand2 size={15} aria-hidden="true"/> Suggest windows from the plan</button>
+        <button type="button" disabled={busy||!speech?.ready} title={speech?.ready?undefined:'Set up speech recognition first'} onClick={()=>void act('Aligning the recording to the script','/source-align',{sourceId:source.id})}><Mic size={15} aria-hidden="true"/> Align to the script by listening</button>
         <button type="button" className="primary" onClick={()=>void save()} disabled={busy||!dirty||!windows.length}>Save windows</button></div>
       <div className="source-windows" role="table" aria-label="Cue windows">
         {mine.map(cue=>{const d=drafts[cue.id],state=d?windowState({sequenceId:cue.id,...d},silences,source.duration):null,saved=source.windows.find(w=>w.sequenceId===cue.id);
@@ -78,6 +81,7 @@ function Source({production,source,cues}:{production:Production;source:AudioSour
               <button type="button" onClick={()=>{const a=snapToSilence(d.start,silences)??d.start,b=snapToSilence(d.end,silences)??d.end;if(b-a>=MIN_WINDOW)set(cue.id,{start:a,end:b});}}>Snap to silence</button>
               <small className={state==='needs-check'?'warn-text':'muted'}>{stateText[state!]} ({boundaryKind(d.start,silences,source.duration)==='speech'?'start in speech':'start clear'}, {boundaryKind(d.end,silences,source.duration)==='speech'?'end in speech':'end clear'})</small>
               {state!=='verified'&&<label className="audio-enabled"><input type="checkbox" checked={d.confirmed} onChange={event=>setDrafts(current=>({...current,[cue.id]:{...current[cue.id]!,confirmed:event.target.checked}}))}/> I listened and the words are complete</label>}
+              {saved?.method==='auto'&&<small className="muted">Placed by listening{saved.confidence!=null?` · ${Math.round(saved.confidence*100)}% of the words matched`:''}</small>}
               {saved?.applied&&<span className="vi-pill approved">In use</span>}
             </div>:<small className="muted">No window yet.</small>}
           </div>;})}
@@ -99,6 +103,12 @@ export function RecordingSourceCard({production}:{production:Production}){
   const [file,setFile]=useState<File|null>(null),[scope,setScope]=useState<'project'|'scenes'>('project'),[chosen,setChosen]=useState<string[]>([]);
   const [progress,setProgress]=useState<{done:number;total:number}|null>(null),xhr=useRef<XMLHttpRequest|null>(null);
   const analysing=sources.some(source=>source.status==='analysing');
+  const [speech,setSpeech]=useState<Speech|null>(null),[agreed,setAgreed]=useState(false);
+  const loadSpeech=()=>request<Speech>('/speech-recognition').then(setSpeech).catch(()=>setSpeech(null));
+  useEffect(()=>{void loadSpeech();},[sources.length]);
+  const downloading=speech?.download.state==='downloading';
+  useEffect(()=>{if(!downloading)return;const timer=setInterval(()=>void loadSpeech(),1000);return()=>clearInterval(timer);},[downloading]);
+  async function install(){setError('');try{await request('/speech-recognition/install',{confirm:speech!.model.file});await loadSpeech();}catch(e){setError(e instanceof Error?e.message:'Could not start the download.');}}
   useEffect(()=>{if(!analysing)return;const timer=setInterval(()=>void reload().catch(()=>{}),1000);return()=>clearInterval(timer);},[analysing]);
   if(!plan||!plan.count)return null;
   const cues=plan.scenes.flatMap(scene=>scene.shots.flatMap(shot=>shot.cues.map(cue=>({id:cue.id,number:cue.number,start:cue.start,end:cue.end,continuesFromPrevious:cue.continuesFromPrevious,continuesNext:cue.continuesNext,speaker:cue.speaker,text:cue.text,sceneId:scene.id}))));
@@ -122,7 +132,20 @@ export function RecordingSourceCard({production}:{production:Production}){
       <div className="audio-cue-actions"><button type="button" className="primary" disabled={!file||!!progress||busy||(scope==='scenes'&&!chosen.length)} onClick={()=>void upload()}><Upload size={15} aria-hidden="true"/> Upload recording</button>
         {progress&&<button type="button" onClick={()=>xhr.current?.abort()}>Cancel upload</button>}</div>
       {progress&&<progress aria-label="Upload progress" value={progress.done} max={progress.total}/>}
-      {sources.map(source=><Source key={source.id} production={production} source={source} cues={cues}/>)}
+      {speech&&<section className="speech-setup" aria-label="Speech recognition">
+        <strong>Place cues by listening (optional)</strong>
+        {!speech.engine.found?<small className="muted">{speech.engine.hint}</small>
+          :speech.model.installed?<small className="muted">Ready: {speech.model.name} runs on this computer only{speech.model.usesOwnFile?' (using your own model file)':''}. English and Filipino.</small>
+          :<>
+            <small>Needs one model file: <strong>{speech.model.file}</strong> ({speech.model.name}), about {mib(speech.model.bytes)}, from {new URL(speech.model.source).host}. Licence: {speech.model.licence}. After the download, recognition runs on this computer and your recordings are not sent anywhere.</small>
+            <label className="audio-enabled"><input type="checkbox" checked={agreed} disabled={downloading} onChange={event=>setAgreed(event.target.checked)}/> Download {speech.model.file} ({mib(speech.model.bytes)})</label>
+            <div className="audio-cue-actions"><button type="button" className="primary" disabled={!agreed||downloading} onClick={()=>void install()}><Download size={15} aria-hidden="true"/> Download model</button>
+              {downloading&&<button type="button" onClick={()=>void request('/speech-recognition/cancel',{}).then(loadSpeech)}>Cancel download</button>}</div>
+            {downloading&&<progress aria-label="Model download" value={speech.download.done} max={speech.download.total||speech.model.bytes}/>}
+            {speech.download.state==='failed'&&<p role="alert" className="error">{speech.download.detail}</p>}
+          </>}
+      </section>}
+      {sources.map(source=><Source key={source.id} production={production} source={source} cues={cues} speech={speech}/>)}
       <small className="muted">One recording can supply many cues. The file is kept exactly as uploaded, even if you delete a scene. Windows are cut into separate takes, so a cue never plays the same audio twice.</small>
     </div>
   </details>;
