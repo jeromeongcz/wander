@@ -6,6 +6,7 @@ import {NarratorVoiceCard} from './narrator-voice-card.tsx';
 import {SoundLevelsCard} from './sound-levels-card.tsx';
 import {VoiceProfilesCard} from './voice-profiles-card.tsx';
 import {ExternalAudioPromptCard} from './external-audio-prompt-card.tsx';
+import {RecordingSourceCard} from './recording-source-card.tsx';
 import {effectKind} from '../../shared/sequence-readiness.ts';
 
 const audioGroups=[['narration','Narration'],['dialogue','Character Dialogue'],['ambience','Ambience'],['sound','Sound Effects'],['music','Scene Music']] as const;
@@ -35,6 +36,7 @@ export function AudioEffectsPanel({production}:{production:Production}){
     <NarratorVoiceCard production={production}/>
     <VoiceProfilesCard production={production}/>
     <ExternalAudioPromptCard production={production}/>
+    <RecordingSourceCard production={production}/>
     <SoundLevelsCard production={production}/>
     {audioGroups.map(([kind,name])=>{
       const cues=displayAudio.filter(cue=>cue.kind===kind),ready=cues.filter(cue=>cue.hasAudio).length;

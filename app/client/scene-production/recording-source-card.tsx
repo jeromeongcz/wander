@@ -1,0 +1,129 @@
+import {useEffect,useMemo,useRef,useState} from 'react';
+import {Upload,Play,Wand2} from 'lucide-react';
+import {request,uploadAudioSource} from '../api.ts';
+import {media} from './production-types.ts';
+import {boundaryKind,snapToSilence,suggestWindows,windowState,MIN_WINDOW,type AudioSource,type CueSpan} from '../../shared/source-windows.ts';
+import {clock} from '../../shared/audio-prompt.ts';
+import type {Production} from './use-production.ts';
+
+type Draft={start:number;end:number;confirmed:boolean};
+const round=(value:number)=>Math.round(value*1000)/1000;
+const stateText={verified:'Cuts fall in silence',confirmed:'You confirmed this cut','needs-check':'Cuts through speech: listen, then confirm'} as const;
+
+function Waveform({source,drafts,names}:{source:AudioSource;drafts:Record<string,Draft>;names:Record<string,string>}){
+  const analysis=source.analysis;
+  if(!analysis)return null;
+  const width=1200,height=64,x=(seconds:number)=>seconds/source.duration*width,peaks=analysis.peaks;
+  return <svg className="source-wave" viewBox={`0 0 ${width} ${height}`} preserveAspectRatio="none" role="img" aria-label={`Waveform of ${source.name} with silences and cue windows`}>
+    {analysis.silences.map((s,i)=><rect key={'s'+i} className="wave-silence" x={x(s.start)} y={0} width={Math.max(1,x(s.end)-x(s.start))} height={height}/>)}
+    {peaks.map((peak,i)=>{const h=Math.max(1,peak*height*.9);return <rect key={i} className="wave-peak" x={i*width/peaks.length} y={(height-h)/2} width={Math.max(.8,width/peaks.length-.4)} height={h}/>;})}
+    {Object.entries(drafts).map(([id,d])=><g key={id}><rect className="wave-window" x={x(d.start)} y={0} width={Math.max(1,x(d.end)-x(d.start))} height={height}><title>{names[id]}</title></rect></g>)}
+  </svg>;
+}
+
+function Source({production,source,cues}:{production:Production;source:AudioSource;cues:(CueSpan&{speaker:string|null;text:string;sceneId:string})[]}){
+  const {busy,act,project,setError,setStatus,reload}=production;
+  const analysis=source.analysis,audio=useRef<HTMLAudioElement>(null),stop=useRef<(()=>void)|null>(null);
+  const initial=useMemo(()=>Object.fromEntries(source.windows.map(w=>[w.sequenceId,{start:w.start,end:w.end,confirmed:w.confirmed}])) as Record<string,Draft>,[source.windows]);
+  const [drafts,setDrafts]=useState<Record<string,Draft>>(initial);
+  useEffect(()=>setDrafts(initial),[initial]);
+  const mine=cues.filter(cue=>!source.sceneIds.length||source.sceneIds.includes(cue.sceneId));
+  const names=Object.fromEntries(mine.map(cue=>[cue.id,'Cue '+String(cue.number).padStart(2,'0')]));
+  const dirty=JSON.stringify(drafts)!==JSON.stringify(initial);
+  const silences=analysis?.silences??[];
+  const set=(id:string,patch:Partial<Draft>)=>setDrafts(current=>({...current,[id]:{...current[id]!,...patch,...('start' in patch||'end' in patch?{confirmed:false}:{})}}));
+  function play(from:number,to:number){
+    const element=audio.current;if(!element)return;
+    stop.current?.();
+    element.currentTime=from;
+    const check=()=>{if(element.currentTime>=to){element.pause();stop.current?.();}};
+    stop.current=()=>{element.removeEventListener('timeupdate',check);stop.current=null;};
+    element.addEventListener('timeupdate',check);void element.play();
+  }
+  const suggest=()=>{
+    const rows=suggestWindows(mine,source.fileStart,silences,source.duration);
+    setDrafts(Object.fromEntries(rows.map(row=>[row.sequenceId,{start:row.start,end:row.end,confirmed:false}])));
+    setStatus('Suggested windows follow the plan and snap to nearby silences. Listen to each one before using it.');
+  };
+  const windows=Object.entries(drafts).map(([sequenceId,d])=>({sequenceId,...d}));
+  const save=()=>act('Saving windows','/source-windows',{sourceId:source.id,windows});
+  const ready=mine.filter(cue=>{const w=source.windows.find(x=>x.sequenceId===cue.id);return w&&windowState(w,silences,source.duration)!=='needs-check';});
+  const [picked,setPicked]=useState<string[]>([]);
+  const usable=picked.filter(id=>ready.some(cue=>cue.id===id));
+  async function remove(){
+    setError('');
+    try{await request('/projects/'+project.id+'/audio-sources/'+source.id,undefined,'DELETE');await reload();production.refresh();setStatus('Recording removed.');}
+    catch(e){setError(e instanceof Error?e.message:'Could not remove the recording.');}
+  }
+  async function again(){try{await request('/projects/'+project.id+'/audio-sources/'+source.id+'/analyse',{});await reload();}catch(e){setError(e instanceof Error?e.message:'Could not analyse.');}}
+  return <section className="recording-source" aria-label={'Recording '+source.name}>
+    <div className="audio-cue-head"><strong>{source.name}</strong><span className={'vi-pill '+(source.status==='ready'?'approved':source.status==='failed'?'locked':'')}>{source.status==='ready'?'Analysed':source.status==='failed'?'Not analysed':'Analysing…'}</span></div>
+    <small className="muted">{clock(source.duration)} · {source.scope==='project'?'Entire project':`${source.sceneIds.length} scene${source.sceneIds.length===1?'':'s'}`} · {source.mime==='audio/wav'?'WAV':'MP3'}{source.sampleRate?` · ${Math.round(source.sampleRate/1000*10)/10} kHz`:''} · the original is never changed</small>
+    {source.status==='analysing'&&<progress aria-label="Analysing recording"/>}
+    {source.status==='failed'&&<p role="alert" className="error">{source.detail??'The recording could not be analysed.'} <button type="button" onClick={()=>void again()}>Analyse again</button></p>}
+    {analysis&&<><p className="muted">{analysis.silences.length} silences found · average {analysis.meanDb?.toFixed(1)??'—'} dB · peak {analysis.peakDb?.toFixed(1)??'—'} dB</p>
+      {analysis.clipping&&<p role="alert" className="warn-text">The recording reaches full scale and may be clipped. Ask the audio tool for a quieter export.</p>}
+      <Waveform source={source} drafts={drafts} names={names}/>
+      <audio ref={audio} controls preload="metadata" src={media(source.id)} aria-label={'Recording '+source.name}/>
+      <div className="audio-cue-actions"><button type="button" onClick={suggest} disabled={busy}><Wand2 size={15} aria-hidden="true"/> Suggest windows from the plan</button>
+        <button type="button" className="primary" onClick={()=>void save()} disabled={busy||!dirty||!windows.length}>Save windows</button></div>
+      <div className="source-windows" role="table" aria-label="Cue windows">
+        {mine.map(cue=>{const d=drafts[cue.id],state=d?windowState({sequenceId:cue.id,...d},silences,source.duration):null,saved=source.windows.find(w=>w.sequenceId===cue.id);
+          return <div key={cue.id} role="row" className="source-window" data-state={state??'none'}>
+            <div className="source-window-head"><strong>Cue {String(cue.number).padStart(2,'0')}{cue.speaker?` · ${cue.speaker}`:''}</strong><small className="muted">{cue.text.length>70?cue.text.slice(0,70)+'…':cue.text}</small></div>
+            {d?<div className="source-window-edit">
+              <label>Start<input type="number" step="0.05" min={0} max={source.duration} value={d.start} aria-label={`Cue ${cue.number} window start`} onChange={event=>set(cue.id,{start:round(Number(event.target.value))})}/></label>
+              <label>End<input type="number" step="0.05" min={0} max={source.duration} value={d.end} aria-label={`Cue ${cue.number} window end`} onChange={event=>set(cue.id,{end:round(Number(event.target.value))})}/></label>
+              <button type="button" aria-label={`Play cue ${cue.number} window`} onClick={()=>play(d.start,d.end)}><Play size={14} aria-hidden="true"/></button>
+              <button type="button" onClick={()=>{const a=snapToSilence(d.start,silences)??d.start,b=snapToSilence(d.end,silences)??d.end;if(b-a>=MIN_WINDOW)set(cue.id,{start:a,end:b});}}>Snap to silence</button>
+              <small className={state==='needs-check'?'warn-text':'muted'}>{stateText[state!]} ({boundaryKind(d.start,silences,source.duration)==='speech'?'start in speech':'start clear'}, {boundaryKind(d.end,silences,source.duration)==='speech'?'end in speech':'end clear'})</small>
+              {state!=='verified'&&<label className="audio-enabled"><input type="checkbox" checked={d.confirmed} onChange={event=>setDrafts(current=>({...current,[cue.id]:{...current[cue.id]!,confirmed:event.target.checked}}))}/> I listened and the words are complete</label>}
+              {saved?.applied&&<span className="vi-pill approved">In use</span>}
+            </div>:<small className="muted">No window yet.</small>}
+          </div>;})}
+      </div>
+      <fieldset className="caption-modes"><legend>Create takes from saved windows</legend>
+        {ready.length===0?<small className="muted">Save windows that fall in silence, or confirm the ones that do not.</small>:ready.map(cue=><label key={cue.id} className="audio-enabled"><input type="checkbox" checked={picked.includes(cue.id)} onChange={event=>setPicked(event.target.checked?[...picked,cue.id]:picked.filter(id=>id!==cue.id))}/> Cue {String(cue.number).padStart(2,'0')}</label>)}
+        <div className="audio-cue-actions"><button type="button" className="primary" disabled={busy||dirty||!usable.length} onClick={()=>void act('Cutting recording windows','/source-apply',{sourceId:source.id,sequenceIds:usable}).then(()=>setPicked([]))}>Create takes ({usable.length})</button>
+          <button type="button" disabled={busy||!usable.length} onClick={()=>void act('Stopping use of the recording','/source-clear',{sequenceIds:usable})}>Stop using for these cues</button></div>
+        <small className="muted">New takes wait for your approval wherever a cue already has an approved recording. Nothing is replaced silently.</small>
+      </fieldset></>}
+    <div className="audio-cue-actions"><button type="button" onClick={()=>void remove()} disabled={busy}>Remove recording</button></div>
+  </section>;
+}
+
+/** One uploaded recording for the whole project or chosen scenes. Cues use windows of it; the file itself is never edited. */
+export function RecordingSourceCard({production}:{production:Production}){
+  const {sheet,project,reload,refresh,setStatus,setError,busy}=production;
+  const plan=sheet?.audioPlan,sources=sheet?.sources??[];
+  const [file,setFile]=useState<File|null>(null),[scope,setScope]=useState<'project'|'scenes'>('project'),[chosen,setChosen]=useState<string[]>([]);
+  const [progress,setProgress]=useState<{done:number;total:number}|null>(null),xhr=useRef<XMLHttpRequest|null>(null);
+  const analysing=sources.some(source=>source.status==='analysing');
+  useEffect(()=>{if(!analysing)return;const timer=setInterval(()=>void reload().catch(()=>{}),1000);return()=>clearInterval(timer);},[analysing]);
+  if(!plan||!plan.count)return null;
+  const cues=plan.scenes.flatMap(scene=>scene.shots.flatMap(shot=>shot.cues.map(cue=>({id:cue.id,number:cue.number,start:cue.start,end:cue.end,continuesFromPrevious:cue.continuesFromPrevious,continuesNext:cue.continuesNext,speaker:cue.speaker,text:cue.text,sceneId:scene.id}))));
+  async function upload(){
+    if(!file)return;
+    setError('');setProgress({done:0,total:file.size});
+    try{
+      await uploadAudioSource(project.id,file,scope,scope==='scenes'?chosen:[],(done,total)=>setProgress({done,total}),request=>{xhr.current=request;});
+      setFile(null);await reload();refresh();setStatus('Recording uploaded. Analysing it now.');
+    }catch(e){setError(e instanceof Error?e.message:'Could not upload the recording.');}
+    finally{setProgress(null);xhr.current=null;}
+  }
+  return <details className="audio-group recording-sources"><summary><strong>Upload a whole recording</strong><span>{sources.length?`${sources.length} uploaded`:'WAV or MP3'}</span></summary>
+    <div className="form">
+      <label>Recording<input type="file" accept=".wav,.mp3,audio/wav,audio/mpeg" aria-label="Choose a recording" disabled={busy||!!progress} onChange={event=>setFile(event.target.files?.[0]??null)}/></label>
+      <fieldset className="caption-modes"><legend>It covers</legend>
+        <label className="audio-enabled"><input type="radio" name="source-scope" checked={scope==='project'} onChange={()=>setScope('project')}/> Entire project (starts at 00:00.000)</label>
+        <label className="audio-enabled"><input type="radio" name="source-scope" checked={scope==='scenes'} onChange={()=>setScope('scenes')}/> Chosen scenes (starts where the first chosen scene starts)</label>
+        {scope==='scenes'&&plan.scenes.map(scene=><label key={scene.id} className="audio-enabled"><input type="checkbox" checked={chosen.includes(scene.id)} onChange={event=>setChosen(event.target.checked?[...chosen,scene.id]:chosen.filter(id=>id!==scene.id))}/> {scene.title}</label>)}
+      </fieldset>
+      <div className="audio-cue-actions"><button type="button" className="primary" disabled={!file||!!progress||busy||(scope==='scenes'&&!chosen.length)} onClick={()=>void upload()}><Upload size={15} aria-hidden="true"/> Upload recording</button>
+        {progress&&<button type="button" onClick={()=>xhr.current?.abort()}>Cancel upload</button>}</div>
+      {progress&&<progress aria-label="Upload progress" value={progress.done} max={progress.total}/>}
+      {sources.map(source=><Source key={source.id} production={production} source={source} cues={cues}/>)}
+      <small className="muted">One recording can supply many cues. The file is kept exactly as uploaded, even if you delete a scene. Windows are cut into separate takes, so a cue never plays the same audio twice.</small>
+    </div>
+  </details>;
+}

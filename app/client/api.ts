@@ -21,6 +21,12 @@ export function uploadSound(scene:string,slot:string,file:File,onProgress:(done:
   return transfer('/scenes/'+scene+'/sound/import/'+slot,file,mime,['audio/wav','audio/mpeg'],
     'Choose a WAV or MP3 file under 128 MB.',onProgress);
 }
+/** A whole recording for the project or chosen scenes. The server keeps it untouched and analyses it; cues then use windows of it. */
+export function uploadAudioSource(project:string,file:File,scope:'project'|'scenes',scenes:string[],onProgress:(done:number,total:number)=>void,onXhr?:(xhr:XMLHttpRequest)=>void){
+  const mime=file.name.toLowerCase().endsWith('.wav')?'audio/wav':file.name.toLowerCase().endsWith('.mp3')?'audio/mpeg':file.type;
+  return transfer('/projects/'+project+'/audio-sources',file,mime,['audio/wav','audio/mpeg'],'Choose a WAV or MP3 file under 128 MB.',onProgress,
+    {'X-Source-Scope':scope,'X-Source-Scenes':encodeURIComponent(JSON.stringify(scenes))},onXhr);
+}
 /** Phase 2: an externally made reference picture. It becomes a candidate for review; nothing is approved automatically. */
 export function uploadReference(asset:string,file:File,onProgress:(done:number,total:number)=>void,onXhr?:(xhr:XMLHttpRequest)=>void){
   if(file.size>16*1024*1024)return Promise.reject(new Error('Choose a reference image under 16 MB.'));
