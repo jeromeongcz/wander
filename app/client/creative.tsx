@@ -775,8 +775,8 @@ export function CreativePlanner({project,document,routes,limits,active,jobs=[],o
   const completeScript=()=>confirmAi(route,'Generate missing script scenes?',[ `Only the remaining ${missingSeconds}s of narrative will be requested.`, 'Existing script scenes, their narration and dialogue, and registered story identities stay unchanged. Review the complete script before planning shots.'],'Generate missing script scenes',()=>void send('generate','Completing the script',{version:seenVersion,stage:'script-missing',force:true},false));
   const tabIndex=tabs.findIndex(x=>x[0]===tab);
   const nextTab=tabs[tabIndex+1];
-  const nextBlock=tab==='research'&&!persisted.draft?.stagedPlanning
-    ?(newVideo?'Generate a creative plan to continue.':'Generate a creative plan to continue. To start manually, open the Script Writing tab.')
+  // A new video has no project yet, so it must generate or save first. A saved project can also be written by hand.
+  const nextBlock=tab==='research'&&newVideo?'Generate a creative plan to continue.'
     :nextTab&&navigationBlock(nextTab[0]);
   const prevTab=tabIndex>0?tabs[tabIndex-1]:undefined;
   const barWork=work??(busy?{label:busy}:null);

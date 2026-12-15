@@ -56,8 +56,12 @@ test('manual and edited scripts require confirmation and survive a failed genera
   const script=page.getByRole('tab',{name:/Script Writing/});
   const manual=page.getByRole('button',{name:'Manual draft',exact:true});
   await research.waitFor();
-  assert.equal(await next.isDisabled(),true);
-  await page.getByText('Generate a creative plan to continue. To start manually, open the Script Writing tab.').waitFor();
+  // Writing by hand needs no plan, so Next opens the same step as its tab.
+  assert.equal(await next.isDisabled(),false);
+  assert.equal(await page.getByText('To start manually').count(),0);
+  await next.click();
+  await manual.waitFor();
+  await research.click();
   // With no saved script there is nothing for the later steps to show.
   for(const name of [/Visual Identity/,/Scene & Shot Planning/,/Speech & Timing/,/Review & Approval/])
     assert.equal(await page.getByRole('tab',{name}).isDisabled(),true,`${name} opens with no script`);
@@ -74,7 +78,7 @@ test('manual and edited scripts require confirmation and survive a failed genera
   const titleValue='My unsaved opening';
   await title.fill(titleValue);
   await research.click();
-  assert.equal(await next.isDisabled(),true);
+  assert.equal(await next.isDisabled(),false);
   const idea=page.getByLabel('Story idea');
   await idea.fill('New forest story notes.');
   await page.getByText('Save your story notes in Research & Ideas.').waitFor();
