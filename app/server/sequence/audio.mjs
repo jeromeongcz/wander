@@ -1,5 +1,7 @@
 import {localLanguageRoute,synthesizeLanguage} from '../audio/multilingual.mjs';
 import {installedMacVoices,runMacSpeech} from '../audio/macos-voice.mjs';
+import {installedWindowsVoices,runWindowsSpeech} from '../audio/windows-voice.mjs';
+import {defaultDelivery} from '../audio/delivery.mjs';
 import {phoneticTiming} from '../audio/phonetic.mjs';
 import {createHash} from 'node:crypto';
 import {captionCues,synthAmbience,runSpeech} from '../audio/engine.mjs';
@@ -10,17 +12,17 @@ const err=(status,message)=>new CreativeError(status,message);
 const speechKinds=new Set(['narration','dialogue']);
 export const localVoices=['cmu_us_slt','cmu_us_kal','cmu_us_awb','cmu_us_rms'];
 export const narrationVoiceKey='@narrator';
-export const voiceOptions=()=>[...localVoices.map(id=>({id,label:'Flite '+id.slice(7).toUpperCase()+' (must be installed)'})),...installedMacVoices()];
-export const englishVoiceEngine=id=>id.startsWith('mac:')?'macOS system voice':'Flite';
+export const voiceOptions=()=>[...localVoices.map(id=>({id,label:'Flite '+id.slice(7).toUpperCase()+' (must be installed)'})),...installedMacVoices(),...installedWindowsVoices()];
+export const englishVoiceEngine=id=>id.startsWith('mac:')?'macOS system voice':id.startsWith('win:')?'Windows system voice':'Flite';
 const routeId=route=>route?JSON.stringify([route.engine,route.voice??null,route.model??null]):null;
 /** The key of earlier versions, kept so recordings saved under it can be carried over. */
 export const legacyAudioKey=(seq,language,voice=localVoices[0])=>createHash('sha256').update(JSON.stringify(['seq-audio-v1',
   seq.kind,seq.subjectId,seq.description,seq.action,seq.end-seq.start,language,...(voice===localVoices[0]?[]:[voice])])).digest('hex');
 /** What a take is: the spoken words, the speaker, the language and the engine. Direction text and the slot are not part of it. */
-export const takeSpec=(seq,language,voice=localVoices[0],route=null)=>({kind:seq.kind,subjectId:seq.subjectId??'',text:seq.description,language,voice,engine:routeId(route)});
-export const audioKey=(seq,language,voice=localVoices[0],route=null)=>{
-  const s=takeSpec(seq,language,voice,route);
-  return createHash('sha256').update(JSON.stringify(['seq-audio-v2',s.kind,s.subjectId,s.text,s.language,...(voice===localVoices[0]?[]:[voice]),...(s.engine?[s.engine]:[])])).digest('hex');
+export const takeSpec=(seq,language,voice=localVoices[0],route=null,delivery=defaultDelivery)=>({kind:seq.kind,subjectId:seq.subjectId??'',text:seq.description,language,voice,engine:routeId(route),pace:delivery.pace,pause:delivery.pause});
+export const audioKey=(seq,language,voice=localVoices[0],route=null,delivery=defaultDelivery)=>{
+  const s=takeSpec(seq,language,voice,route,delivery);
+  return createHash('sha256').update(JSON.stringify(['seq-audio-v2',s.kind,s.subjectId,s.text,s.language,...(voice===localVoices[0]?[]:[voice]),...(s.engine?[s.engine]:[]),...(s.pace!==1||s.pause?['delivery',s.pace,s.pause]:[])])).digest('hex');
 };
 /** Whether an earlier take can stand in for the current cue. Voice and engine may differ; the words, speaker, language and length may not. */
 export function compareTake(spec,current,takeSeconds,slotSeconds){
@@ -32,9 +34,11 @@ export function compareTake(spec,current,takeSeconds,slotSeconds){
   const differences=[];
   if(spec.voice!==current.voice)differences.push('voice');
   if((spec.engine??null)!==(current.engine??null))differences.push('engine');
+  if((spec.pace??1)!==(current.pace??1))differences.push('pace');
+  if((spec.pause??0)!==(current.pause??0))differences.push('pauses');
   return {differences,blocked:null};
 }
-export async function buildAudio(seq,language,{input=null,mime=null,analyse=false,transcript=null,voice=localVoices[0],route=localLanguageRoute(language),signal}={}){
+export async function buildAudio(seq,language,{input=null,mime=null,analyse=false,transcript=null,voice=localVoices[0],route=localLanguageRoute(language),delivery=defaultDelivery,signal}={}){
   const seconds=seq.end-seq.start, line=seq.description, spoken=speechKinds.has(seq.kind);
   let data;
   if(input){
@@ -48,8 +52,8 @@ export async function buildAudio(seq,language,{input=null,mime=null,analyse=fals
       data.visemes=await phoneticTiming(input,mime,duration,signal);
     }
   }else if(spoken){
-    data=language==='English'?(voice.startsWith('mac:')?await runMacSpeech(line,voice,signal):await runSpeech(line,signal,voice)):await synthesizeLanguage(line,language,route,signal);
-    if(language!=='English'||data.engine==='macOS system voice')data.captions=captionCues(line,data.duration,[]);
+    data=language==='English'?(voice.startsWith('mac:')?await runMacSpeech(line,voice,signal,delivery):voice.startsWith('win:')?await runWindowsSpeech(line,voice,signal,delivery):await runSpeech(line,signal,voice)):await synthesizeLanguage(line,language,route,signal);
+    if(language!=='English'||data.engine==='macOS system voice'||data.engine==='Windows system voice')data.captions=captionCues(line,data.duration,[]);
   }else if(seq.kind==='ambience'&&/wind|forest|air|ambient/i.test(line)){
     if(seconds>120)throw err(409,'Limit local ambience to 120 seconds per sequence.');
     data={bytes:synthAmbience(seconds),duration:seconds,phones:[],captions:[]};
@@ -58,6 +62,13 @@ export async function buildAudio(seq,language,{input=null,mime=null,analyse=fals
   return {...data,duration:spoken?data.duration:Math.min(seconds,data.duration),overlong:spoken&&data.duration>seconds+1/24};
 }
 
+/** A short sample in a chosen voice, for choosing one. Nothing is saved. */
+export async function auditionSpeech(voice,text,delivery,signal){
+  if(!voiceOptions().some(v=>v.id===voice))throw err(400,'Choose a voice that is installed on this computer.');
+  const speaker=voice.startsWith('mac:')?runMacSpeech(text,voice,signal,delivery):voice.startsWith('win:')?runWindowsSpeech(text,voice,signal,delivery):runSpeech(text,signal,voice);
+  const {bytes,duration}=await speaker;
+  return {bytes,duration};
+}
 export function mixTracks(tracks){
   const speech=tracks.filter(t=>speechKinds.has(t.kind));
   const output=[];

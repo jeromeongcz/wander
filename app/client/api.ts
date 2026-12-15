@@ -5,6 +5,12 @@ export async function request<T>(path:string, body?:unknown, method=body===undef
   if (!response.ok) throw Object.assign(new Error(value.error || 'WanderHub could not complete the request.'),value.choices?{choices:value.choices}:{});
   return value as T;
 }
+/** A short audio sample from the server, as a playable address. */
+export async function requestAudio(path:string,body:unknown):Promise<string>{
+  const response=await fetch('/api'+path,{method:'POST',headers:{'X-Wanderer':'1','Content-Type':'application/json'},body:JSON.stringify(body)});
+  if(!response.ok)throw new Error((await response.json().catch(()=>({}))).error||'WanderHub could not make the sample.');
+  return URL.createObjectURL(await response.blob());
+}
 export const accepted='image/jpeg,image/png,image/webp,video/mp4,video/webm';
 export function upload(scene:string,file:File,retry:string|undefined,onProgress:(done:number,total:number)=>void) {
   return transfer('/scenes/'+scene+'/import'+(retry?'?retry='+encodeURIComponent(retry):''),

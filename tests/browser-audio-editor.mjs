@@ -68,6 +68,22 @@ test('a recording uploads onto its cue, and volume and mute save to the existing
   assert.deepEqual(ui.errors,[]);
 });
 
+test('the narrator voice card sets pace and pauses for the project and plays a sample',async t=>{
+  const ui=await open(t);
+  const card=ui.panel.getByRole('region',{name:'Narrator voice',exact:true});
+  await card.waitFor();
+  const mac=await card.getByLabel('Voice').evaluate(el=>[...el.options].map(o=>o.value).find(v=>v.startsWith('mac:'))??null);
+  if(!mac)return t.skip('No macOS voice is installed here.');
+  await card.getByLabel('Voice').selectOption(mac);
+  await card.getByLabel('Pace').fill('80');
+  await card.getByLabel('Pause after sentences').selectOption({label:'Medium'});
+  await card.getByRole('button',{name:'Hear a sample',exact:true}).click();
+  await card.getByLabel('Narrator voice sample').waitFor({timeout:30000});
+  await card.getByRole('button',{name:'Save narrator voice',exact:true}).click();
+  await until(async()=>{const n=(await ui.f.get(ui.setup.scope)).body.audio.find(a=>a.kind==='narration');return n.voice===mac&&n.delivery.pace===.8&&n.delivery.pause===500;},'the voice and delivery were not saved');
+  assert.deepEqual(ui.errors,[]);
+});
+
 test('a second recording waits to be accepted, and speech that is too long is kept and flagged',async t=>{
   const dir=await mkdtemp(join(tmpdir(),'wanderhub-audio-'));t.after(()=>rm(dir,{recursive:true,force:true}));
   const wind=join(dir,'wind.wav'),again=join(dir,'wind2.wav'),long=join(dir,'long.wav');
