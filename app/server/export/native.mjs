@@ -1,3 +1,4 @@
+import {cleanEnvironment,stopCommand} from '../platform.mjs';
 import {cueFadeFilters} from '../../shared/cue-envelope.ts';
 import {sequenceLayerFrames} from '../../shared/sequence-frame.ts';
 import { spawn } from 'node:child_process';
@@ -16,8 +17,7 @@ const root=resolve(dirname(fileURLToPath(import.meta.url)),'../../..');
 const cli=join(root,'node_modules','hyperframes','dist','cli.js');
 const gsap=join(root,'node_modules','gsap','dist','gsap.min.js');
 const fail=(m)=>new CreativeError(422,m,'render');
-const env=()=>Object.fromEntries(Object.entries(process.env).filter(([key])=>
-  /^(PATH|HOME|USER|LANG|LC_[A-Z]+|TMPDIR|TEMP|SystemRoot|DISPLAY|XDG_RUNTIME_DIR|HYPERFRAMES_(BROWSER|FFMPEG|FFPROBE)_PATH)$/.test(key)));
+const env=()=>cleanEnvironment();
 
 export function operation(bin,args,{cwd,signal,onLine,environment=env(),timeout=30*60_000,withLog=false}={}){
   return new Promise((resolve,reject)=>{
@@ -28,7 +28,8 @@ export function operation(bin,args,{cwd,signal,onLine,environment=env(),timeout=
     const p=spawn(bin,args,{cwd,env:environment,detached:group,shell:false,stdio:['ignore','pipe','pipe']});
     let buf='',out='', lines='',timer;
     const logLimit=withLog?100_000:3_000;
-    const terminate=sig=>{try{if(p.pid){if(group)process.kill(-p.pid,sig);else p.kill(sig);}}catch{/* already exited */}};
+    // Windows has no process groups: taskkill ends the program and everything it started (the browser, FFmpeg).
+    const terminate=sig=>{try{if(!p.pid)return;if(group)process.kill(-p.pid,sig);else{const [cmd,args]=stopCommand(p.pid);spawn(cmd,args,{stdio:'ignore',shell:false}).on('error',()=>p.kill(sig));}}catch{/* already exited */}};
     const abort=()=>{terminate('SIGTERM');timer=setTimeout(()=>terminate('SIGKILL'),2500);timer.unref();};
     stop.addEventListener('abort',abort,{once:true});
     p.stdout.on('data',data=>{

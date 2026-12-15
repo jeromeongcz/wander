@@ -38,3 +38,22 @@ jobs:
               npm test
               npm run test:browser
             '
+
+  # Windows is being brought up in stages. This job reports what works on Windows without blocking merges until it is green.
+  windows:
+    runs-on: windows-2025
+    timeout-minutes: 60
+    continue-on-error: true
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-node@v6
+        with:
+          node-version: '24'
+          cache: npm
+      - run: npm ci
+      - name: Install FFmpeg
+        run: choco install ffmpeg -y --no-progress
+      - run: npm run typecheck
+      - run: npm run build
+      - name: Unit tests
+        run: npm test
