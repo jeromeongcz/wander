@@ -2703,3 +2703,11 @@ p.caption-row{display:block}
 .review-facts dt{color:var(--muted)}
 .review-facts dd{margin:0;overflow-wrap:anywhere}
 .motion-actions button[aria-pressed=true]{border-color:var(--accent);background:color-mix(in srgb,var(--accent) 24%,var(--control))}
+/* The preview follows the Display Layout: it fills its column, and only the window's height limits it. */
+.playback-workspace .shot-player{max-width:none}
+.playback-workspace .shot-player:not(:fullscreen) .sequence-preview,
+.playback-workspace .shot-player:not(:fullscreen) .shot-preview-picture{width:min(100%,calc(max(240px,100dvh - 170px)*var(--ratio,1.7778)));height:auto;max-height:none;justify-self:center}
+@media(max-width:760px){
+  .playback-workspace .shot-player:not(:fullscreen) .sequence-preview,
+  .playback-workspace .shot-player:not(:fullscreen) .shot-preview-picture{width:min(100%,calc(55dvh*var(--ratio,1.7778)))}
+}

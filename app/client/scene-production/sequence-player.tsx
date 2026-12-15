@@ -207,8 +207,8 @@ export function SequencePlayer({data,format,seek,onPosition,states,title='Shot P
   return <section ref={region} className={states?'form shot-player':'form'} aria-label={states?title.replace('Preview','preview'):'Sequence preview'}>
     {states&&<h4>{title}</h4>}
     <div className="shot-viewer">
-      <canvas ref={canvas} width={w} height={h} hidden={isDraft} className="sequence-preview" aria-label="Animated sequence"/>
-      {isDraft&&<div className="shot-preview-picture" style={{aspectRatio:w/h}}>{picture(current)}</div>}
+      <canvas ref={canvas} width={w} height={h} hidden={isDraft} className="sequence-preview" style={{['--ratio' as string]:w/h}} aria-label="Animated sequence"/>
+      {isDraft&&<div className="shot-preview-picture" style={{aspectRatio:w/h,['--ratio' as string]:w/h}}>{picture(current)}</div>}
       {buffering&&!isDraft&&<Progress label="Buffering preview frames"/>}
       {failure&&<div className="inline"><p role="alert" className="error">{failure}</p><button type="button" onClick={()=>setRetry(x=>x+1)}>Retry</button></div>}
       <div className="shot-viewer-controls">
