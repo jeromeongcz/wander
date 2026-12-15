@@ -6,7 +6,7 @@ export type Heard={text:string;start:number;end:number};
 export type ScriptCue={id:string;text:string};
 export type Located={sequenceId:string;start:number;end:number;/** Start of the last matched word and end of the first, so a cut can be searched between two cues' words. */lastStart:number;firstEnd:number;words:number;matched:number;confidence:number};
 export type Gap={from:number;to:number};
-export type Alignment={cues:Located[];unmatched:string[];extraWords:number;cells:number};
+export type Alignment={cues:Located[];unmatched:string[];extraWords:number;cells:number;/** For each script word in order: the heard word it was matched to and whether the spelling was identical, or null. */pairs:({heard:number;exact:boolean}|null)[]};
 
 export const MAX_CELLS=60_000_000;
 const MATCH=2,NEAR=1,MISS=-1,GAP=-1;
@@ -44,11 +44,12 @@ export function alignScript(script:ScriptCue[],heard:Heard[]):Alignment{
     const best=Math.max(diagonal,up,left);score[at(i,j)]=best;way[at(i,j)]=best===diagonal?0:best===up?1:2;
   }
   const first=new Array<number>(script.length).fill(-1),last=new Array<number>(script.length).fill(-1),matched=new Array<number>(script.length).fill(0);
+  const pairs:({heard:number;exact:boolean}|null)[]=new Array(n).fill(null);
   let i=n,j=m,extra=0;
   while(i>0||j>0){
     const step=way[at(i,j)]!;
     if(i>0&&j>0&&step===0){
-      if(likeness(mine[i-1]!.word,theirs[j-1]!.word)>0){const cue=mine[i-1]!.cue;matched[cue]!++;if(last[cue]===-1)last[cue]=j-1;first[cue]=j-1;}
+      if(likeness(mine[i-1]!.word,theirs[j-1]!.word)>0){pairs[i-1]={heard:j-1,exact:mine[i-1]!.word===theirs[j-1]!.word};const cue=mine[i-1]!.cue;matched[cue]!++;if(last[cue]===-1)last[cue]=j-1;first[cue]=j-1;}
       else extra++;
       i--;j--;
     }else if(i>0&&(j===0||step===1))i--;
@@ -60,7 +61,26 @@ export function alignScript(script:ScriptCue[],heard:Heard[]):Alignment{
     if(first[index]===-1||!words){unmatched.push(cue.id);return;}
     cues.push({sequenceId:cue.id,start:theirs[first[index]!]!.start,end:theirs[last[index]!]!.end,lastStart:theirs[last[index]!]!.start,firstEnd:theirs[first[index]!]!.end,words,matched:matched[index]!,confidence:Math.round(matched[index]!/words*1000)/1000});
   });
-  return {cues,unmatched,extraWords:extra,cells};
+  return {cues,unmatched,extraWords:extra,cells,pairs};
+}
+
+export type WordTime={text:string;start:number;end:number};
+/**
+ * Per-word times for one cue's own wording, taken from words heard inside its recording. The caption words are the script's (spelling, capitals, punctuation),
+ * the times are the recogniser's. Returned only when every word was heard with identical spelling, so a caption never lights the wrong word.
+ */
+export function scriptWordTimes(text:string,heard:Heard[]):WordTime[]|null{
+  const tokens=text.split(/\s+/).filter(token=>wordsOf(token).length);
+  if(!tokens.length||!heard.length)return null;
+  const result=alignScript([{id:'cue',text}],heard);
+  if(result.pairs.some(pair=>!pair||!pair.exact))return null;
+  const spoken=heard.filter(h=>wordsOf(h.text).join(''));
+  let at=0;const out:WordTime[]=[];
+  for(const token of tokens){
+    const count=wordsOf(token).length,first=result.pairs[at]!,last=result.pairs[at+count-1]!;at+=count;
+    out.push({text:token,start:spoken[first.heard]!.start,end:spoken[last.heard]!.end});
+  }
+  return out.every((w,i)=>w.end>=w.start&&(i===0||w.start>=out[i-1]!.start))?out:null;
 }
 
 /**
@@ -87,4 +107,12 @@ export function cutInGap(gap:Gap,silences:Silence[],least=0.04):{at:number;trust
     if(to-from>0&&(!best||to-from>best.to-best.from))best={from,to};
   }
   return best?{at:Math.round((best.from+best.to)/2*1000)/1000,trusted:true}:{at:Math.round((gap.from+gap.to)/2*1000)/1000,trusted:false};
+}
+
+/** Caption lines of one cue moved onto the times the words were really spoken. Left as they are when the words and lines do not add up. */
+export function retimeCues<T extends {start:number;end:number;text:string}>(cues:T[],words:{start:number;end:number}[]):T[]{
+  const counts=cues.map(cue=>cue.text.split(/\s+/).filter(token=>wordsOf(token).length).length);
+  if(!words.length||counts.reduce((a,b)=>a+b,0)!==words.length||counts.some(count=>!count))return cues;
+  let at=0;
+  return cues.map((cue,index)=>{const from=words[at]!,to=words[at+counts[index]!-1]!;at+=counts[index]!;return {...cue,start:from.start,end:to.end};});
 }

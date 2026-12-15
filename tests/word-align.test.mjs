@@ -54,3 +54,26 @@ test('padded recogniser words that touch still get a cut inside the measured sil
   const none=cutBetween(a,b,[]);assert.equal(none.trusted,false);assert.equal(none.at,4.15);
   assert.equal(cutBetween(a,b,[{start:1.2,end:2}]).trusted,false,'a pause inside cue A is not the gap between the cues');
 });
+
+import {scriptWordTimes} from '../app/shared/word-align.ts';
+test('caption words keep the script spelling and take the heard times, only when every word was heard exactly',()=>{
+  const heard=speak('the forest grew quiet',2);
+  const words=scriptWordTimes('The forest grew quiet.',heard);
+  assert.deepEqual(words.map(w=>w.text),['The','forest','grew','quiet.']);
+  assert.equal(words[0].start,2);assert.equal(words[3].end,heard[3].end);
+  assert.equal(scriptWordTimes('The forest grew quiet.',speak('the forrest grew quiet',2)),null,'a misheard word means no word times');
+  assert.equal(scriptWordTimes('The forest grew quiet.',speak('the forest grew',2)),null,'a missing word means no word times');
+  const hyphen=scriptWordTimes('Ka-ibigan, come.',speak('ka ibigan come',0));
+  assert.deepEqual(hyphen.map(w=>w.text),['Ka-ibigan,','come.']);assert.equal(hyphen[0].end,.4+.32);
+  assert.equal(scriptWordTimes('...',speak('x',0)),null);
+});
+
+import {retimeCues} from '../app/shared/word-align.ts';
+test('caption lines move onto the spoken word times, and are left alone when the counts differ',()=>{
+  const lines=[{start:0,end:1,text:'The forest grew'},{start:1,end:2,text:'quiet, again.'}];
+  const words=speak('the forest grew quiet again',.3);
+  const timed=retimeCues(lines,words);
+  [timed[0].start,timed[0].end,timed[1].start,timed[1].end].forEach((v,i)=>assert.ok(Math.abs(v-[.3,1.42,1.5,2.22][i])<1e-9,String(v)));
+  assert.deepEqual(retimeCues(lines,words.slice(1)),lines);
+  assert.deepEqual(retimeCues(lines,[]),lines);
+});
