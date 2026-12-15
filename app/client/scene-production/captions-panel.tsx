@@ -1,7 +1,127 @@
-/** Captions & Caption Styles. Editing arrives in a later phase; until then this says where captions are chosen today. */
-export function CaptionsPanel(){
+import {Play} from 'lucide-react';
+import {useEffect,useRef,useState} from 'react';
+import type {Production} from './use-production.ts';
+import {captionFont,captionPreset,captionPresets,cueProblems,drawCaption,resolveCaptionLook,type CaptionCue,type CaptionLook} from '../../shared/caption-look.ts';
+import type {Sheet,Shot} from './production-types.ts';
+
+type Level='shot'|'scene'|'project';
+const levelNames:Record<Level,string>={shot:'This shot',scene:'This scene',project:'Project default'};
+
+/** A small picture of a preset, drawn by the same code as the video. */
+function Thumbnail({look}:{look:CaptionLook}){
+  const canvas=useRef<HTMLCanvasElement>(null);
+  useEffect(()=>{const ctx=canvas.current?.getContext('2d');if(!ctx)return;
+    const gradient=ctx.createLinearGradient(0,0,240,100);gradient.addColorStop(0,'#3d5a80');gradient.addColorStop(1,'#8d6a9f');
+    ctx.fillStyle=gradient;ctx.fillRect(0,0,240,100);
+    // Drawn on a tall virtual frame, so the text is large enough to judge; only the caption's own band is shown.
+    ctx.save();ctx.translate(0,50-captionFont(look,240,620).y);drawCaption(ctx,240,620,'Sample text',{...look,size:'large'});ctx.restore();
+  },[look]);
+  return <canvas ref={canvas} width={240} height={100} aria-hidden="true"/>;
+}
+
+const targetOf=(level:Level,shot:Shot)=>level==='shot'?shot.id:level==='scene'?shot.sceneId:'';
+const styleAt=(sheet:Sheet,level:Level,shot:Shot)=>sheet.captions.styles.find(x=>x.scope===level&&x.targetId===targetOf(level,shot));
+/** What a level shows before editing: its own settings over what it inherits. */
+function lookAt(sheet:Sheet,level:Level,shot:Shot){
+  const order:Level[]=['project','scene','shot'];
+  return resolveCaptionLook(order.slice(0,order.indexOf(level)+1).map(item=>styleAt(sheet,item,shot)?.style));
+}
+
+function CaptionStylePanel({production,shot}:{production:Production;shot:Shot}){
+  const {sheet,busy,act,setPreview,captionDraft,setCaptionDraft,project}=production;
+  const [level,setLevel]=useState<Level>('shot');
+  const draft=captionDraft?.shotId===shot.id?captionDraft:undefined;
+  const look=draft?.look??lookAt(sheet!,level,shot),preset=captionPreset(look.preset),saved=styleAt(sheet!,level,shot);
+  const change=(part:Partial<CaptionLook>)=>setCaptionDraft({shotId:shot.id,look:{...look,...part}});
+  // A closer level that has its own style keeps it.
+  const covered=(q:Shot)=>level==='shot'?q.id===shot.id:level==='scene'?q.sceneId===shot.sceneId&&!styleAt(sheet!,'shot',q):!styleAt(sheet!,'shot',q)&&!styleAt(sheet!,'scene',q);
+  const affected=sheet!.shots.filter(covered),approved=affected.filter(q=>sheet!.approvals.shots.find(row=>row.id===q.id)?.approved).length;
+  const save=(style:CaptionLook|null)=>void act('Saving caption style','/caption-style',{scope:level,targetId:targetOf(level,shot),revision:saved?.revision??0,style}).then(()=>{setCaptionDraft(null);setPreview(null);});
+  const w=project.format==='16:9'?1920:1080,h=project.format==='16:9'?1080:1920;
   return <>
-    <p className="muted">Captions follow the narration and dialogue of each shot. Choose whether they are embedded, and their size and position, in Publish &amp; Export.</p>
-    <p role="status" className="muted">Caption style and text editing is not available yet.</p>
+    <label>Apply to<select aria-label="Apply to" value={level} disabled={busy} onChange={event=>{setCaptionDraft(null);setLevel(event.target.value as Level);}}>
+      {(Object.keys(levelNames) as Level[]).map(item=><option key={item} value={item}>{levelNames[item]}</option>)}</select></label>
+    <label className="audio-enabled"><input type="checkbox" checked={look.enabled} disabled={busy} onChange={event=>change({enabled:event.target.checked})}/> Show captions</label>
+    <div className="caption-presets" role="group" aria-label="Caption style">{captionPresets.map(item=><button type="button" key={item.id} disabled={busy} aria-pressed={look.preset===item.id}
+      onClick={()=>change({preset:item.id,color:null,background:null,outline:null,shadow:null})}>
+      <Thumbnail look={resolveCaptionLook([{preset:item.id,position:'bottom'}])}/><span>{item.label}</span></button>)}</div>
+    <div className="direction-grid">
+      <label>Size<select aria-label="Size" value={look.size} disabled={busy} onChange={event=>change({size:event.target.value as CaptionLook['size']})}>
+        <option value="small">Small</option><option value="medium">Medium</option><option value="large">Large</option></select></label>
+      <label>Position<select aria-label="Position" value={look.position} disabled={busy} onChange={event=>change({position:event.target.value as CaptionLook['position']})}>
+        <option value="bottom">Bottom</option><option value="top">Top</option></select></label>
+    </div>
+    <details><summary>Advanced styling</summary>
+      <div className="form">
+        <label>Text colour<input type="color" value={look.color??preset.color} disabled={busy} onChange={event=>change({color:event.target.value})}/></label>
+        <label>Background strength<input type="range" min={0} max={1} step={.02} value={look.background??preset.background} disabled={busy} onChange={event=>change({background:Number(event.target.value)})}/></label>
+        <label className="audio-enabled"><input type="checkbox" checked={look.outline??preset.outline} disabled={busy} onChange={event=>change({outline:event.target.checked})}/> Outline</label>
+        <label className="audio-enabled"><input type="checkbox" checked={look.shadow??preset.shadow} disabled={busy} onChange={event=>change({shadow:event.target.checked})}/> Shadow</label>
+        <small className="muted">Text is drawn at {captionFont(look,w,h).font}px on a {w}×{h} video.</small>
+      </div>
+    </details>
+    <p className="muted">{level==='shot'?'Affects this shot':`Affects ${affected.length} ${affected.length===1?'shot':'shots'}`}{approved?` · ${approved} approved will need review again`:''}. Versions already approved keep their look.</p>
+    {draft&&<p role="status">Previewing an unsaved style.</p>}
+    <div className="motion-actions">
+      <button type="button" className="primary" disabled={busy||!draft} onClick={()=>save(look)}>Save style</button>
+      <button type="button" disabled={busy||!draft} onClick={()=>setCaptionDraft(null)}>Discard</button>
+      <button type="button" disabled={busy||!saved} onClick={()=>save(null)}>Reset to inherited</button>
+    </div>
+  </>;
+}
+
+/** The words and timing of one recording's captions. Times are shown on the shot's clock. */
+function CueRows({production,shot,row}:{production:Production;shot:Shot;row:Sheet['captions']['cues'][number]}){
+  const {sheet,busy,act,setPreview,seekPreview,project,captionDraft}=production;
+  const name=shot.sequences.find(item=>item.id===row.sequenceId)?.name??row.sequenceId;
+  const [draft,setDraft]=useState<CaptionCue[]|null>(null);
+  const round=(value:number)=>Math.round(value*100)/100;
+  const cues=draft??row.cues;
+  const {errors,warnings}=cueProblems(cues,row.seconds);
+  const look=captionDraft?.shotId===shot.id?captionDraft.look:lookAt(sheet!,'shot',shot);
+  const w=project.format==='16:9'?1920:1080,h=project.format==='16:9'?1080:1920;
+  const ctx=document.createElement('canvas').getContext('2d')!,{css,font,maxWidth}=captionFont(look,w,h);ctx.font=css;
+  const long=cues.flatMap((cue,i)=>ctx.measureText(cue.text).width>maxWidth-font?['Caption '+(i+1)+' is too long for one line and will be squeezed.']:[]);
+  const change=(i:number,part:Partial<CaptionCue>)=>setDraft(cues.map((cue,at)=>at===i?{...cue,...part}:cue));
+  const save=(next:CaptionCue[]|null)=>void act('Saving captions','/caption-cues',{sequenceId:row.sequenceId,assetId:row.assetId,revision:row.revision,cues:next}).then(()=>{setDraft(null);setPreview(null);});
+  return <section className="caption-cues" aria-label={'Captions for '+name}>
+    <div className="audio-cue-head"><strong>{name}</strong><span className="vi-pill locked">{row.estimated?'Estimated':row.edited?'Corrected':'From recording'}</span></div>
+    {row.estimated?<><p className="muted">Estimated timing from the script. Add a recording in Audio &amp; Effects to correct it.</p>
+      {row.cues.map((cue,i)=><p className="caption-row" key={i}><small>{round(row.offset+cue.start)}–{round(row.offset+cue.end)}s</small> {cue.text}</p>)}</>
+    :<>
+      {cues.map((cue,i)=><div className="caption-row" key={i}>
+        <label>Start (s)<input aria-label="Start (s)" type="number" step={.05} value={round(row.offset+cue.start)} disabled={busy} onChange={event=>change(i,{start:Number(event.target.value)-row.offset})}/></label>
+        <label>End (s)<input aria-label="End (s)" type="number" step={.05} value={round(row.offset+cue.end)} disabled={busy} onChange={event=>change(i,{end:Number(event.target.value)-row.offset})}/></label>
+        <label className="caption-text">Text<textarea aria-label="Text" rows={2} maxLength={200} value={cue.text} disabled={busy} onChange={event=>change(i,{text:event.target.value})}/></label>
+        <div className="motion-actions"><button type="button" onClick={()=>seekPreview(row.offset+cue.start+.01)}><Play size={14} aria-hidden="true"/> Go to</button>
+          <button type="button" disabled={busy||cues.length<2} onClick={()=>setDraft(cues.filter((_,at)=>at!==i))}>Remove</button></div>
+      </div>)}
+      {errors.map(text=><p key={text} className="warn-text" role="alert">{text}</p>)}
+      {[...warnings,...long].map(text=><p key={text} className="warn-text">{text}</p>)}
+      <div className="motion-actions">
+        <button type="button" disabled={busy||cues.length>=40} onClick={()=>{const last=cues.at(-1),start=Math.min(last?.end??0,Math.max(0,row.seconds-.5));setDraft([...cues,{start,end:row.seconds,text:''}]);}}>Add caption</button>
+        <button type="button" className="primary" disabled={busy||!draft||!!errors.length} onClick={()=>save(cues)}>Save captions</button>
+        <button type="button" disabled={busy||!draft} onClick={()=>setDraft(null)}>Discard</button>
+        <button type="button" disabled={busy||!row.edited} onClick={()=>save(null)}>Reset to recording</button>
+      </div>
+    </>}
+  </section>;
+}
+
+/** Scene Editor's Captions tab: the style, inherited from project to scene to shot, and the words and timing. */
+export function CaptionsPanel({production}:{production:Production}){
+  const {sheet,motionTarget:shot,setCaptionDraft}=production;
+  useEffect(()=>()=>setCaptionDraft(null),[setCaptionDraft]);
+  if(!sheet)return null;
+  if(!shot)return <p className="muted">Choose a shot to see and change its captions.</p>;
+  const rows=sheet.captions.cues.filter(row=>row.shotId===shot.id);
+  return <>
+    {!sheet.captions.enabled&&<p role="status" className="warn-text">Captions are switched off for this project in Creative Studio.</p>}
+    <p className="muted">Corrections here change the captions only. The approved script stays as it is.</p>
+    <CaptionStylePanel key={shot.id} production={production} shot={shot}/>
+    <h4>Caption text and timing</h4>
+    {rows.length?rows.map(row=><CueRows key={row.sequenceId+':'+row.assetId+':'+row.revision} production={production} shot={shot} row={row}/>)
+      :<p className="muted">This shot has no narration or dialogue.</p>}
+    <p className="muted">Embedded captions, a subtitle file, or none is chosen when you export.</p>
   </>;
 }

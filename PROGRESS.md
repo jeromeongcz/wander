@@ -1,3 +1,12 @@
+## Scene Production V3 — Phase 6: Captions (2026-12-15)
+
+- Six presets, size, position, enable/disable and advanced colour, background, outline and shadow, inherited Project → Scene → Shot with reset to inherited.
+- Caption text and timing can be corrected per recording; the approved script is never rewritten. Without a recording the timing is shown as estimated and is not editable.
+- Preview and native export draw captions with the same code (`app/shared/caption-look.ts`). Untouched projects compile and export as before; a style changes a shot's fingerprint, so approval is needed again, and versions already approved keep their look.
+- The export's size and position now apply only to shots without a caption style of their own.
+- Audited leading-trim and video-window caption sync: both are correct since the imported-video fix; a test now covers them.
+- New additive tables: `caption_styles`, `caption_edits`, with revision checks.
+
 ## Scene Production V3 — Phase 5: Audio & Effects (2026-12-15)
 
 - The tab has six compact groups: Narration, Character Dialogue, Ambience, Sound Effects, Scene Music, Visual Effects. No multitrack; cue timing is folded away.

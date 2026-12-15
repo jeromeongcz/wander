@@ -1,0 +1,80 @@
+import assert from 'node:assert/strict';
+import test from 'node:test';
+import {chromium} from 'playwright-core';
+import {app,until} from './helpers/app-fixtures.mjs';
+import {sequenceControlFixture} from './helpers/sequence-control-fixture.mjs';
+import {recordCue} from './helpers/narration-recording.mjs';
+
+// Scene Production V3, Phase 6: caption style and text, drawn on the shared preview the way the export draws them.
+const launch=()=>chromium.launch({executablePath:process.env.WANDERER_BROWSER,args:['--no-sandbox','--disable-dev-shm-usage']});
+async function open(t,{viewport={width:1280,height:900},record=true}={}){
+  const f=await app(t,{creativeAdapters:{}}),setup=await sequenceControlFixture(f,{fullFrame:true,distinct:true,audio:true});
+  const sheet=async()=>(await f.get(setup.scope)).body;
+  const voice=(await sheet()).audio.find(a=>a.kind==='narration'&&a.shotId===setup.shot.id);
+  if(record)await recordCue(f,setup,voice.id);
+  const browser=await launch();t.after(()=>browser.close());
+  const page=await browser.newPage({viewport});page.setDefaultTimeout(15000);
+  const errors=[],posts=[];page.on('pageerror',e=>errors.push(e.message));
+  page.on('request',r=>{if(r.method()==='POST'&&/caption-(style|cues)$/.test(r.url()))posts.push(r.url());});
+  await page.goto(f.url()+'/#project='+setup.id,{waitUntil:'domcontentloaded'});
+  const panel=page.getByRole('region',{name:'Automatic sequence production'});
+  await page.locator('[data-scene-id="'+setup.sceneId+'"]').click();
+  await page.locator('[data-shot-id="'+setup.shot.id+'"]').click();
+  await panel.getByRole('button',{name:'Scene Editor',exact:true}).click();
+  await panel.getByRole('tab',{name:'Captions & Caption Styles',exact:true}).click();
+  const captions=panel.getByRole('tabpanel',{name:'Captions'});
+  const player=panel.locator('.playback-workspace .shot-player');
+  const seek=at=>player.getByLabel('Preview timeline',{exact:true}).fill(String(at));
+  const picture=async()=>{await page.waitForTimeout(500);return panel.locator('.playback-workspace canvas.sequence-preview').evaluate(c=>c.toDataURL());};
+  return {f,setup,sheet,voice,page,captions,seek,picture,errors,posts};
+}
+
+test('a style choice previews on the shot without saving, then saves for the shot and resets to inherited',async t=>{
+  const ui=await open(t);
+  const presets=ui.captions.getByRole('group',{name:'Caption style'});
+  await presets.waitFor();
+  assert.deepEqual(await presets.getByRole('button').allTextContents(),['Classic','Cinematic','Bold Social','Minimal','Boxed','Outline']);
+  await ui.seek(1);
+  const classic=await ui.picture();
+  await presets.getByRole('button',{name:'Boxed',exact:true}).click();
+  await ui.captions.getByLabel('Position',{exact:true}).selectOption('top');
+  await ui.seek(1);
+  assert.notEqual(await ui.picture(),classic,'the preview draws the chosen style');
+  assert.equal(ui.posts.length,0);
+  await ui.captions.getByText(/Affects this shot/).waitFor();
+  await ui.captions.getByRole('button',{name:'Save style',exact:true}).click();
+  await until(async()=>(await ui.sheet()).captions.styles.some(x=>x.scope==='shot'&&x.style.preset==='boxed'&&x.style.position==='top'),'style not saved');
+  await ui.captions.getByRole('button',{name:'Reset to inherited',exact:true}).click();
+  await until(async()=>!(await ui.sheet()).captions.styles.length,'style not reset');
+  await ui.captions.getByLabel('Apply to',{exact:true}).selectOption('project');
+  await ui.captions.getByRole('checkbox',{name:'Show captions'}).uncheck();
+  await ui.captions.getByRole('button',{name:'Save style',exact:true}).click();
+  await until(async()=>(await ui.sheet()).captions.styles.some(x=>x.scope==='project'&&x.style.enabled===false),'captions not switched off');
+  assert.deepEqual(ui.errors,[]);
+});
+
+test('caption rows are corrected, checked and saved apart from the script, on a phone too',async t=>{
+  const ui=await open(t,{viewport:{width:375,height:800}});
+  const rows=ui.captions.locator('.caption-row');
+  await rows.first().waitFor();
+  await rows.first().getByLabel('Text',{exact:true}).fill('Corrected opening words');
+  await rows.first().getByLabel('End (s)',{exact:true}).fill('0');
+  await ui.captions.getByText('Caption 1 must end after it starts.').waitFor();
+  const save=ui.captions.getByRole('button',{name:'Save captions',exact:true});
+  assert.equal(await save.isDisabled(),true);
+  await rows.first().getByLabel('End (s)',{exact:true}).fill('1.5');
+  await save.click();
+  await until(async()=>(await ui.sheet()).captions.cues.find(c=>c.sequenceId===ui.voice.id).edited,'captions not saved');
+  await ui.seek(1);
+  await ui.captions.getByRole('button',{name:'Reset to recording',exact:true}).click();
+  await until(async()=>!(await ui.sheet()).captions.cues.find(c=>c.sequenceId===ui.voice.id).edited,'captions not reset');
+  assert.equal(await ui.page.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth+2),true,'no sideways scrolling');
+  assert.deepEqual(ui.errors,[]);
+});
+
+test('without a recording the timing is labelled as estimated and cannot be edited',async t=>{
+  const ui=await open(t,{record:false});
+  await ui.captions.getByText(/Estimated timing/).waitFor();
+  assert.equal(await ui.captions.getByRole('button',{name:'Save captions',exact:true}).count(),0);
+  assert.equal(await ui.captions.locator('.caption-row input').count(),0);
+});

@@ -18,7 +18,7 @@ export function SceneEditor({production}:{production:Production}){
     const next=tabs[(to+tabs.length)%tabs.length]!;
     setEditorTab(next.id);document.getElementById('scene-editor-tab-'+next.id)?.focus();
   };
-  const panels={motion:<MotionAnimationPanel production={production}/>,audio:<AudioEffectsPanel production={production}/>,captions:<CaptionsPanel/>};
+  const panels={motion:<MotionAnimationPanel production={production}/>,audio:<AudioEffectsPanel production={production}/>,captions:<CaptionsPanel production={production}/>};
   return <>
     <div className="scene-editor-tabs" role="tablist" aria-label="Scene Editor sections">
       {tabs.map((item,at)=><button type="button" role="tab" key={item.id} id={'scene-editor-tab-'+item.id} aria-controls={'scene-editor-panel-'+item.id} aria-selected={editorTab===item.id} tabIndex={editorTab===item.id?0:-1} onClick={()=>setEditorTab(item.id)} onKeyDown={event=>move(event,at)}>{item.label}</button>)}

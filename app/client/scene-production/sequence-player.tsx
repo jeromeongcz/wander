@@ -1,4 +1,5 @@
 import {type Preview,media} from './production-types.ts';
+import {drawCaption,resolveCaptionLook} from '../../shared/caption-look.ts';
 import type {ShotPreviewState} from '../shot-preview.tsx';
 import {stillAt} from '../../shared/scene-playback.ts';
 import {cueEnvelopeGain} from '../../shared/cue-envelope.ts';
@@ -148,6 +149,11 @@ export function SequencePlayer({data,format,seek,onPosition,states,title='Shot P
           drawn=t;
         }else if(shot.stills){drawStill(ctx,w,h,pool.get(stillAt(shot.stills,local)?.src??''));drawn=t;}
         else{drawSequence(ctx,w,h,shot,pool,local);drawn=t;}
+        // Captions are drawn on the picture by the same code as the export. Only over a picture drawn this frame.
+        if(drawn===t){
+          const words=shot.cues.filter(c=>local>=c.start&&local<c.end).map(c=>c.text).join(' · ');
+          if(words)drawCaption(ctx,w,h,words,shot.captionLook??resolveCaptionLook([]));
+        }
         const used=new Set<string>();
         for(const [i,track] of shot.audio.entries()){
           if(next>=data.seconds||local<track.start||local>=track.start+track.duration)continue;
@@ -226,6 +232,6 @@ export function SequencePlayer({data,format,seek,onPosition,states,title='Shot P
       </div>
     </div>
     {fullscreenError&&<small role="status">{fullscreenError}</small>}
-    {caption&&<p className="muted sequence-caption">{caption}</p>}
+    {caption&&<p className="visually-hidden sequence-caption">{caption}</p>}
   </section>;
 }
