@@ -2603,4 +2603,4 @@ dialog.shot-reference-preview img{display:block;max-width:100%;max-height:70svh;
   .discovery-layout{grid-template-columns:minmax(0,1fr)}
   .discovery-list:not(.open),.discovery-list.open~.discovery-talk{display:none}
 }
-.speech-gate .inline{display:flex;flex-wrap:wrap;justify-content:flex-start;gap:8px}.speech-gate .inline>*{flex:0 0 auto;width:auto;margin:0}
+.speech-gate .inline{display:flex;flex-wrap:wrap;justify-content:flex-start;gap:8px}.speech-gate .inline>button{flex:0 0 auto;width:auto;margin:0}
