@@ -1,0 +1,219 @@
+import {type Preview,media} from './production-types.ts';
+import type {ShotPreviewState} from '../shot-preview.tsx';
+import {stillAt} from '../../shared/scene-playback.ts';
+import {cueEnvelopeGain} from '../../shared/cue-envelope.ts';
+import {Play,Pause,SkipBack,SkipForward,Repeat,Maximize} from 'lucide-react';
+import {useEffect,useRef,useState} from 'react';
+import {shotSourceAt} from '../../shared/shot-source.ts';
+import {sourceAt} from '../../shared/source-timeline.ts';
+import {Progress} from '../progress.tsx';
+import {drawSequence,sequenceFramesAt} from '../../shared/sequence-frame.ts';
+import {drawTitleCard,titleAlpha} from '../../shared/export-look.ts';
+
+// A shot that cannot play yet shows its keyframe's picture, fitted inside the frame.
+export function drawStill(ctx:CanvasRenderingContext2D,w:number,h:number,image?:HTMLImageElement){
+  ctx.fillStyle='#15171b';ctx.fillRect(0,0,w,h);
+  if(image){
+    const scale=Math.min(w/image.naturalWidth,h/image.naturalHeight),width=image.naturalWidth*scale,height=image.naturalHeight*scale;
+    ctx.drawImage(image,(w-width)/2,(h-height)/2,width,height);
+    return;
+  }
+  ctx.fillStyle='#d1d5da';ctx.font='16px sans-serif';ctx.textAlign='center';ctx.fillText('Artwork missing',w/2,h/2);
+}
+
+
+export function SequencePlayer({data,format,seek,onPosition,states,title='Shot Preview'}:{data:Preview;format:string;seek?:{at:number;serial:number};onPosition?:(at:number)=>void;states?:ShotPreviewState[];title?:'Shot Preview'|'Scene Preview'|'All Scenes Preview'}){
+  const region=useRef<HTMLElement>(null);
+  const settings=useRef({speed:1,loop:false});
+  const [fullscreenError,setFullscreenError]=useState('');
+  const isDraft=!!states&&!data.shots.length;
+  const pause=()=>{playing.current=false;setPlaying(false);};
+  const go=(position:number)=>{time.current=position;setAt(position);};
+  const step=(direction:number)=>{
+    const points=[...new Set(states?.map(state=>state.seek)??[])];
+    const point=direction<0?[...points].reverse().find(point=>point<time.current-.001):points.find(point=>point>time.current+.001);
+    if(point!==undefined){pause();go(point);}
+  };
+  const canvas=useRef<HTMLCanvasElement>(null);
+  const time=useRef(0), playing=useRef(false);
+  const audio=useRef(new Map<string,HTMLAudioElement>());
+  const [isPlaying,setPlaying]=useState(false),[buffering,setBuffering]=useState(true),[failure,setFailure]=useState('');
+  const [at,setAt]=useState(0),[caption,setCaption]=useState(''),[retry,setRetry]=useState(0);
+
+  useEffect(()=>{onPosition?.(at);},[at,onPosition]);
+  const [w,h]=format==='9:16'?[360,640]:format==='1:1'?[540,540]:[768,432];
+  useEffect(()=>{
+    time.current=0;playing.current=false;setAt(0);setPlaying(false);setCaption('');
+  },[data]);
+  useEffect(()=>{if(seek){pause();go(Math.max(0,Math.min(data.seconds,seek.at)));}},[seek,data]);
+  useEffect(()=>{
+    const ctx=canvas.current?.getContext('2d');if(!ctx)return;
+    const pool=new Map<string,HTMLImageElement>(),pending=new Map<string,HTMLImageElement>(),failed=new Set<string>();
+    const activeAudio=audio.current,startingAudio=new Set<HTMLAudioElement>();
+    let raf=0,last=0,lastText=0,drawn=-1,gone=false,waiting=true;
+    setFailure('');setBuffering(true);
+    const shotAt=(t:number)=>data.shots.find(q=>t>=q.playStart&&t<q.playEnd)??data.shots[0];
+    // Phase 8 intervals: the source of a shot at its own time, from its interval clips (native animation elsewhere).
+    const intervalSource=(shot:Preview['shots'][number],local:number)=>sourceAt({seconds:shot.seconds,fps:data.fps??30,
+      segments:(shot.sourceIntervals??[]).map(v=>({candidateId:v.candidateId,start:v.startSeconds,end:v.endSeconds,trimStart:v.trimStartSeconds}))},local);
+    const framesAt=(t:number)=>{
+      const shot=shotAt(t);
+      // A shot whose picture is its clip needs no picture frames; neither does a moment inside one of its interval clips.
+      if(shot?.sourceVideo)return new Set<string>();
+      if(shot?.stills){const src=stillAt(shot.stills,t-shot.playStart)?.src;return new Set(src?[src]:[]);}
+      if(shot?.sourceIntervals?.length&&intervalSource(shot,t-shot.playStart).kind==='clip')return new Set<string>();
+      return new Set(shot?.layers.flatMap(l=>sequenceFramesAt(l,t-shot.playStart+(shot.sourceOffset??0),shot.fps??data.fps??30).map(x=>x.frame.src))??[]);
+    };
+    const load=(id:string)=>{
+      if(pool.has(id)||pending.has(id)||failed.has(id)||pending.size>=6)return;
+      const image=new Image();pending.set(id,image);image.src=media(id);
+      void image.decode().then(()=>{if(!gone)pool.set(id,image);},()=>{if(!gone)failed.add(id);}).finally(()=>pending.delete(id));
+    };
+    const clips=new Map<string,HTMLVideoElement>();
+    const requestedFrames=new WeakMap<HTMLVideoElement,{seconds:number;ready:boolean}>();
+    const seekClip=(clip:HTMLVideoElement,seconds:number)=>{
+      if(Math.abs(clip.currentTime-seconds)>.04&&!clip.seeking){
+        const request={seconds,ready:false};requestedFrames.set(clip,request);
+        clip.addEventListener('seeked',()=>{if(requestedFrames.get(clip)===request)request.ready=true;},{once:true});
+        clip.currentTime=seconds;
+      }
+      const request=requestedFrames.get(clip);
+      const frameReady=!request||Math.abs(request.seconds-seconds)>.04||request.ready;
+      return frameReady&&clip.readyState>=2&&!clip.seeking&&Math.abs(clip.currentTime-seconds)<=.04;
+    };
+    const pauseAudio=()=>{for(const node of activeAudio.values())node.pause();};
+    const stop=(message:string)=>{playing.current=false;setPlaying(false);setFailure(message);pauseAudio();};
+    const render=(now:number)=>{
+      const advancing=playing.current&&last&&!waiting;
+      const elapsed=time.current+(advancing?Math.min(0.1,(now-last)/1000)*settings.current.speed:0);
+      const next=playing.current&&settings.current.loop?elapsed%data.seconds:Math.min(data.seconds,elapsed);
+      const t=Math.max(0,Math.min(next,data.seconds-1e-6));
+      if(!playing.current&&!waiting&&t===drawn){pauseAudio();last=now;raf=requestAnimationFrame(render);return;}
+      const required=framesAt(t),lookahead=framesAt(Math.min(t+.18,data.seconds-1e-6));
+      const retained=new Set([...required,...lookahead,...framesAt(Math.max(0,t-.10))]);
+      for(const id of [...required,...lookahead])load(id);
+      // Keep currently visible and nearby frames plus a small LRU of decoded images.
+      for(const id of retained){const image=pool.get(id);if(image){pool.delete(id);pool.set(id,image);}}
+      for(const id of pool.keys()){if(pool.size<=32)break;if(!retained.has(id))pool.delete(id);}
+      const missing=[...required].filter(id=>!pool.has(id));
+      if(missing.some(id=>failed.has(id))){
+        stop('A saved preview frame could not load. Retry preview or replace the missing artwork.');
+        setBuffering(false);return;
+      }
+      if(waiting!==!!missing.length){waiting=!!missing.length;setBuffering(waiting);}
+      if(waiting){pauseAudio();last=now;
+        // Retain the exact next playback position while buffering instead of skipping it.
+        time.current=next;raf=requestAnimationFrame(render);return;
+      }
+      last=now;time.current=next;
+      const shot=shotAt(t);
+      const tl=data.titles;
+      if(tl&&(t<tl.leadSeconds-1e-7||t>=tl.sceneEnd-1e-7)){
+        // Title card: the intro before the scenes, the outro after them. No scene or scene audio plays here.
+        const intro=t<tl.leadSeconds;
+        pauseAudio();setCaption('');
+        drawTitleCard(ctx,w,h,intro?tl.intro.text:tl.outro.text,intro?titleAlpha(tl.intro.seconds,t):titleAlpha(tl.outro.seconds,t-tl.sceneEnd));
+        drawn=t;
+      }else if(shot){
+        const local=t-shot.playStart;
+        const interval=shot.sourceIntervals?.length?intervalSource(shot,local):null;
+        if(interval?.kind==='clip'&&!shot.sourceVideo){
+          // An interval clip is the picture for its interval, at the clip time export uses.
+          const v=shot.sourceIntervals!.find(x=>x.candidateId===interval.candidateId)!;
+          let clip=clips.get(v.candidateId);
+          if(!clip){clip=document.createElement('video');clip.muted=true;clip.playsInline=true;clip.preload='auto';clip.src=v.src;clips.set(v.candidateId,clip);}
+          if(!seekClip(clip,interval.sourceSeconds)){pauseAudio();last=now;time.current=next;raf=requestAnimationFrame(render);return;}
+          ctx.clearRect(0,0,w,h);ctx.drawImage(clip,0,0,w,h);drawn=t;
+        }else if(shot.sourceVideo){
+          // The clip is the picture: the same clip time export uses. Seek when the element is out of step.
+          const source=shotSourceAt(shot,local);
+          let clip=clips.get(shot.id);
+          if(!clip){clip=document.createElement('video');clip.muted=true;clip.playsInline=true;clip.preload='auto';clip.src=shot.sourceVideo.src;clips.set(shot.id,clip);}
+          if(source.kind==='clip'){
+            if(!seekClip(clip,source.sourceSeconds)){pauseAudio();last=now;time.current=next;raf=requestAnimationFrame(render);return;}
+            ctx.clearRect(0,0,w,h);ctx.drawImage(clip,0,0,w,h);
+          }
+          drawn=t;
+        }else if(shot.stills){drawStill(ctx,w,h,pool.get(stillAt(shot.stills,local)?.src??''));drawn=t;}
+        else{drawSequence(ctx,w,h,shot,pool,local);drawn=t;}
+        const used=new Set<string>();
+        for(const [i,track] of shot.audio.entries()){
+          if(next>=data.seconds||local<track.start||local>=track.start+track.duration)continue;
+          const key=shot.id+':'+i;used.add(key);
+          let node=activeAudio.get(key);
+          if(!node){node=new Audio(media(track.src));activeAudio.set(key,node);}
+          const offset=track.offset+local-track.start;node.volume=track.gain*cueEnvelopeGain(track.fade,offset);
+          if(Math.abs(node.currentTime-offset)>.18&&node.readyState>=1)node.currentTime=offset;
+          if(!playing.current){node.pause();continue;}
+          node.playbackRate=settings.current.speed;
+          if(node.paused&&!startingAudio.has(node)){
+            const target=node;startingAudio.add(target);
+            void target.play().catch(e=>{
+              if(!gone&&playing.current&&e?.name!=='AbortError')stop('Preview audio could not play. Check browser audio permissions or retry playback.');
+            }).finally(()=>startingAudio.delete(target));
+          }
+        }
+        for(const [kind,items] of [['scene',data.master?.sceneCues??[]],['music',data.master?.music??[]]] as const){
+          for(const [i,track] of items.entries()){
+            if(next>=data.seconds||t<track.start||t>=track.start+track.duration)continue;
+            const key='master:'+kind+':'+i;used.add(key);
+            let node=activeAudio.get(key);
+            if(!node){node=new Audio(track.src);activeAudio.set(key,node);}
+            node.volume=Math.min(1,Math.max(0,track.volume));const offset=track.mediaStart+t-track.start;
+            if(Math.abs(node.currentTime-offset)>.18&&node.readyState>=1)node.currentTime=offset;
+            if(!playing.current){node.pause();continue;}
+            node.playbackRate=settings.current.speed;
+          if(node.paused&&!startingAudio.has(node)){
+              const target=node;startingAudio.add(target);
+              void target.play().catch(e=>{
+                if(!gone&&playing.current&&e?.name!=='AbortError')stop('Preview audio could not play. Check browser audio permissions or retry playback.');
+              }).finally(()=>startingAudio.delete(target));
+            }
+          }
+        }
+        for(const [key,node] of activeAudio)if(!used.has(key)){node.pause();activeAudio.delete(key);node.removeAttribute('src');node.load();}
+        if(!lastText||now-lastText>70||next>=data.seconds){
+          setAt(next);setCaption(shot.cues.filter(c=>local>=c.start&&local<c.end).map(c=>c.text).join(' · '));lastText=now;
+        }
+      }
+      if(isDraft){drawn=t;setAt(next);}
+      if(playing.current&&next>=data.seconds){playing.current=false;setPlaying(false);}
+      raf=requestAnimationFrame(render);
+    };
+    raf=requestAnimationFrame(render);
+    return ()=>{gone=true;cancelAnimationFrame(raf);pauseAudio();activeAudio.clear();for(const image of pending.values())image.removeAttribute('src');for(const clip of clips.values()){clip.pause();clip.removeAttribute('src');clip.load();}};
+  },[data,h,w,retry,isDraft]);
+  const activeState=states?.reduce((index,state,i)=>state.seek<=at+1e-7?i:index,-1)??-1;
+  const current=states?.[activeState];
+  const picture=(state:ShotPreviewState|undefined)=>state?.src?<img src={state.src} alt={state.title}/>:<span>{state?.title??'State'} · Artwork missing</span>;
+  return <section ref={region} className={states?'form shot-player':'form'} aria-label={states?title.replace('Preview','preview'):'Sequence preview'}>
+    {states&&<h4>{title}</h4>}
+    <div className="shot-viewer">
+      <canvas ref={canvas} width={w} height={h} hidden={isDraft} className="sequence-preview" aria-label="Animated sequence"/>
+      {isDraft&&<div className="shot-preview-picture" style={{aspectRatio:w/h}}>{picture(current)}</div>}
+      {buffering&&!isDraft&&<Progress label="Buffering preview frames"/>}
+      {failure&&<div className="inline"><p role="alert" className="error">{failure}</p><button type="button" onClick={()=>setRetry(x=>x+1)}>Retry</button></div>}
+      <div className="shot-viewer-controls">
+        {states?<div className="shot-timeline">
+          {/* The dots sit on the slider's own track, where its thumb would be at each keyframe's time. */}
+          <div className="shot-timeline-track">
+            <input type="range" aria-label="Preview timeline" min={0} max={data.seconds} step={.01} value={at} style={{['--at' as string]:Math.max(0,Math.min(1,at/data.seconds))}} onChange={e=>go(+e.target.value)}/>
+            <div className="shot-timeline-markers" role="group" aria-label="Keyframe positions">{states.map((state,index)=><button key={state.key} type="button" style={{['--at' as string]:Math.max(0,Math.min(1,state.seek/data.seconds))}} title={state.title+' · '+state.at+' s'} aria-label={state.title+' at '+state.at+' seconds'} aria-current={index===activeState?'step':undefined} onClick={()=>{pause();go(state.seek);}}><span aria-hidden="true"/></button>)}</div>
+          </div>
+          <div className="shot-timeline-scale" aria-hidden="true"><span>0 s</span><span>{data.seconds} s</span></div>
+        </div>:<label className="sequence-preview-seek">Position<input type="range" aria-label="Preview position" min={0} max={data.seconds} step={.01} value={at} onChange={e=>go(+e.target.value)}/></label>}
+        <div className="shot-player-buttons">
+          {states&&<button type="button" aria-label="Previous keyframe" title="Previous keyframe" onClick={()=>step(-1)}><SkipBack size={16}/></button>}
+          <button type="button" aria-label={isPlaying?'Pause':'Play'} title={isPlaying?'Pause':'Play'} disabled={!!failure||buffering&&!isPlaying} onClick={()=>{if(!playing.current&&time.current>=data.seconds)go(0);playing.current=!playing.current;setPlaying(playing.current);}}>{isPlaying?<Pause size={16}/>:<Play size={16}/>}</button>
+          {states&&<button type="button" aria-label="Next keyframe" title="Next keyframe" onClick={()=>step(1)}><SkipForward size={16}/></button>}
+          {states&&<button type="button" aria-label="Loop" title="Loop" aria-pressed={settings.current.loop} onClick={event=>{settings.current.loop=!settings.current.loop;event.currentTarget.setAttribute('aria-pressed',String(settings.current.loop));}}><Repeat size={16}/></button>}
+          {states&&<select aria-label="Playback speed" title="Playback speed" defaultValue={1} onChange={e=>{settings.current.speed=+e.target.value;}}>{[.5,.75,1,1.25,1.5,2].map(speed=><option key={speed} value={speed}>{speed}×</option>)}</select>}
+          {states&&<button type="button" aria-label="Fullscreen" title="Fullscreen" onClick={()=>{const change=document.fullscreenElement?document.exitFullscreen():region.current?.requestFullscreen?.();if(!change)setFullscreenError('Fullscreen is unavailable.');else void change.then(()=>setFullscreenError(''),()=>setFullscreenError('Fullscreen is unavailable.'));}}><Maximize size={16}/></button>}
+          <small className="shot-playback-time" aria-label="Playback time">{at.toFixed(2)} / {data.seconds.toFixed(2)}s</small>
+        </div>
+      </div>
+    </div>
+    {fullscreenError&&<small role="status">{fullscreenError}</small>}
+    {caption&&<p className="muted sequence-caption">{caption}</p>}
+  </section>;
+}
