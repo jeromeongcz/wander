@@ -35,7 +35,7 @@ test('only groups with cues are shown, with the approved words and a prompt for 
   const ui=await open(t);
   await ui.group('Narration').waitFor();
   assert.deepEqual(await ui.audio.locator('.audio-group>summary strong').allTextContents(),
-    ['Voice profiles','Prompt for an outside audio tool','Upload a whole recording','Sound levels','Narration','Ambience','Sound Effects','Visual Effects']);
+    ['Voice profiles','Prompt for an outside audio tool','Upload a whole recording','Synchronization report','Sound levels','Narration','Ambience','Sound Effects','Visual Effects']);
   await ui.audio.getByText(/Nothing planned for: Character Dialogue, Scene Music/).waitFor();
   const card=ui.group('Narration').locator('.v2-cue-card').first();
   await card.getByText('The forest grew quiet as the traveler followed the last light.',{exact:true}).waitFor();
@@ -242,5 +242,18 @@ test('with the model available a recording is aligned to the script and the wind
   await source.getByRole('button',{name:/Align to the script by listening/}).click();
   await source.getByText(/Placed by listening · 100% of the words matched/).first().waitFor();
   await source.getByText(/Cuts fall in silence/).first().waitFor();
+  assert.deepEqual(ui.errors,[]);
+});
+
+test('the synchronization report lists every cue, disables the fix when nothing is safe, and jumps to a cue',async t=>{
+  const ui=await open(t);
+  const report=ui.audio.locator('details.sync-report');await report.locator('summary').click();
+  await report.getByText('No recording:',{exact:false}).first().waitFor();
+  assert.equal(await report.getByRole('button',{name:/Fix all safe timing issues \(0\)/}).isDisabled(),true);
+  const table=report.getByRole('table',{name:'Synchronization report'});
+  await table.getByText('No recording',{exact:true}).first().waitFor();
+  await report.getByRole('button',{name:'Review next cue to look at'}).click();
+  await ui.audio.locator('.audio-cue[data-selected="true"]').first().waitFor();
+  assert.equal(await ui.page.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth+2),true);
   assert.deepEqual(ui.errors,[]);
 });

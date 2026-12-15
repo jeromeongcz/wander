@@ -2774,3 +2774,13 @@ p.caption-row{display:block}
 .source-window-edit{display:flex;flex-wrap:wrap;gap:8px;align-items:end}
 .source-window-edit label{display:grid;gap:2px;font-size:12px}
 .source-window-edit input[type=number]{width:92px}
+
+.sync-counts{display:flex;flex-wrap:wrap;gap:6px;margin:0;padding:0;list-style:none;font-size:12px}
+.sync-counts li{padding:2px 8px;border:1px solid var(--border);border-radius:999px}
+.sync-table{display:grid;gap:4px}
+.sync-head{display:none}
+.sync-row{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:4px 8px;align-items:start;padding:6px 8px;font-size:13px;border:1px solid var(--border);border-radius:var(--radius-control);min-width:0}
+.sync-row>span{min-width:0;overflow-wrap:anywhere}
+.sync-row>span:last-child{grid-column:1/-1}
+.sync-row[data-status="too-long"],.sync-row[data-status="missing"]{border-color:var(--warn,#c80)}
+.link-button{background:none;border:0;padding:0;color:var(--accent);text-decoration:underline;cursor:pointer;text-align:left;font:inherit}
