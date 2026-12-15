@@ -69,7 +69,7 @@ export async function createDiscovery({store,dir}){
   // Columns added after the first version of these tables.
   for(const [table,column,type] of [['discovery_conversations','confirmed_route',"TEXT NOT NULL DEFAULT ''"],
     ['discovery_messages','origin',"TEXT NOT NULL DEFAULT 'user'"],['discovery_messages','note',"TEXT NOT NULL DEFAULT ''"],
-    ['discovery_messages','route','TEXT'],['discovery_messages','usage','TEXT'],['discovery_messages','refine','INTEGER']])
+    ['discovery_messages','route','TEXT'],['discovery_messages','usage','TEXT'],['discovery_messages','refine','INTEGER'],['discovery_messages','research','TEXT']])
     if(!all(`PRAGMA table_info(${table})`).some(c=>c.name===column))store.exec(`ALTER TABLE ${table} ADD COLUMN ${column} ${type}`);
   const found=id=>{
     const row=get('SELECT * FROM discovery_conversations WHERE id=?',id);
@@ -77,11 +77,11 @@ export async function createDiscovery({store,dir}){
     return row;
   };
   const sent=key=>get('SELECT id,conversation_id FROM discovery_messages WHERE client_key=?',key);
-  const append=(conversation,text,key,now,{role='user',origin='user',note='',route=null,usage=null,refine=null}={})=>{
+  const append=(conversation,text,key,now,{role='user',origin='user',note='',route=null,usage=null,refine=null,research=null}={})=>{
     const id=randomUUID();
-    run(`INSERT INTO discovery_messages(id,conversation_id,seq,role,content,client_key,created,origin,note,route,usage,refine)
-      VALUES (?,?,(SELECT coalesce(max(seq),0)+1 FROM discovery_messages WHERE conversation_id=?),?,?,?,?,?,?,?,?,?)`,
-      id,conversation,conversation,role,text,key,now,origin,note,route&&JSON.stringify(route),usage&&JSON.stringify(usage),refine);
+    run(`INSERT INTO discovery_messages(id,conversation_id,seq,role,content,client_key,created,origin,note,route,usage,refine,research)
+      VALUES (?,?,(SELECT coalesce(max(seq),0)+1 FROM discovery_messages WHERE conversation_id=?),?,?,?,?,?,?,?,?,?,?)`,
+      id,conversation,conversation,role,text,key,now,origin,note,route&&JSON.stringify(route),usage&&JSON.stringify(usage),refine,research&&JSON.stringify(research));
     run('UPDATE discovery_conversations SET updated=? WHERE id=?',now,conversation);
     return id;
   };
@@ -94,17 +94,17 @@ export async function createDiscovery({store,dir}){
     const revisions=all('SELECT * FROM discovery_revisions WHERE conversation_id=? ORDER BY number',id);
     const numbers=new Map(revisions.map(r=>[r.id,r.number]));
     const saved=new Map(all('SELECT id,revision_id,edited FROM discovery_saved WHERE conversation_id=?',id).map(s=>[s.revision_id,s]));
-    return all('SELECT id,role,content,created,origin,note,route,usage,refine FROM discovery_messages WHERE conversation_id=? ORDER BY seq',id).map(m=>({...m,
-      route:m.route&&JSON.parse(m.route),usage:m.usage&&JSON.parse(m.usage),
-      cards:revisions.filter(r=>r.message_id===m.id).map(r=>({...JSON.parse(r.card),id:r.id,ideaId:r.idea_id,number:r.number,revisesNumber:numbers.get(r.parent_id)??null,
+    return all('SELECT id,role,content,created,origin,note,route,usage,refine,research FROM discovery_messages WHERE conversation_id=? ORDER BY seq',id).map(m=>({...m,
+      route:m.route&&JSON.parse(m.route),usage:m.usage&&JSON.parse(m.usage),research:m.research&&JSON.parse(m.research),
+      cards:revisions.filter(r=>r.message_id===m.id).map(r=>({sources:[],sourcesChecked:false,...JSON.parse(r.card),id:r.id,ideaId:r.idea_id,number:r.number,revisesNumber:numbers.get(r.parent_id)??null,
         savedId:saved.get(r.id)?.id??null,savedEdited:!!saved.get(r.id)?.edited}))}));
   };
   /** An answer and its cards. A card that revises an earlier one joins that idea as a new version; nothing is overwritten. */
-  const addReply=(conversation,{reply,cards,note},{origin,route=null,usage=null,key=null,ideaId=null,now=Date.now()})=>{
+  const addReply=(conversation,{reply,cards,note,research=null},{origin,route=null,usage=null,key=null,ideaId=null,now=Date.now()})=>{
     // An answer to "refine #n" with one card is a new version of #n, whether or not the answer says so.
     const asked=get('SELECT role,refine FROM discovery_messages WHERE conversation_id=? ORDER BY seq DESC LIMIT 1',conversation);
     if(origin!=='saved'&&asked?.role==='user'&&asked.refine&&cards.length===1&&!cards[0].revises)cards=[{...cards[0],revises:asked.refine}];
-    const message=append(conversation,reply,key,now,{role:'assistant',origin,note,route,usage});
+    const message=append(conversation,reply,key,now,{role:'assistant',origin,note,route,usage,research});
     let number=get('SELECT coalesce(max(number),0) AS n FROM discovery_revisions WHERE conversation_id=?',conversation).n;
     for(const {revises,...card} of cards){
       const parent=revises?get('SELECT id,idea_id FROM discovery_revisions WHERE conversation_id=? AND number=?',conversation,revises):null;

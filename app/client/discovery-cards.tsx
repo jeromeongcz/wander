@@ -2,14 +2,31 @@ import {useState,type ReactNode} from 'react';
 import {Bookmark,BookmarkCheck} from 'lucide-react';
 import {Dialog} from './dialog.tsx';
 import {copyText} from './copy-text.ts';
-import type {CardText,StoryCard} from '../shared/discovery.ts';
+import type {CardText,Research,Source,StoryCard} from '../shared/discovery.ts';
 
 const seconds=(n:number)=>n>=60?`${Math.floor(n/60)} min${n%60?` ${n%60} s`:''}`:`${n} s`;
 /** Nothing here has been researched, so anything that sounds like a fact says so. */
 const unchecked=(card:CardText)=>card.type==='Fact-based'||card.type==='Folklore';
+const tag=(card:CardText)=>card.sources.length?(card.sourcesChecked?' · has sources':' · links not checked'):unchecked(card)?' · not checked':'';
+const checkNote=(card:CardText)=>card.sources.length?(card.sourcesChecked?'sources found by web search':'links not checked by WanderHub'):unchecked(card)?'not checked against any source':'';
 const about=(card:CardText)=>[card.genre,card.durationSeconds?seconds(card.durationSeconds):''].filter(Boolean).join(' · ');
-const asText=(card:CardText)=>[card.title,`${card.type}${unchecked(card)?' (not checked against any source)':''}${about(card)?' · '+about(card):''}`,
-  card.premise,card.hook&&'Hook: '+card.hook,card.details].filter(Boolean).join('\n\n');
+const asText=(card:CardText)=>[card.title,`${card.type}${checkNote(card)?` (${checkNote(card)})`:''}${about(card)?' · '+about(card):''}`,
+  card.premise,card.hook&&'Hook: '+card.hook,card.details,card.sources.length&&['Sources:',...card.sources.map(s=>s.url)].join('\n')].filter(Boolean).join('\n\n');
+
+export const SourceLinks=({sources}:{sources:Source[]})=><ul className="discovery-sources">{sources.map(source=>
+  <li key={source.url}><a href={source.url} target="_blank" rel="noopener noreferrer">{source.title}</a></li>)}</ul>;
+
+/** What a research answer says is known, told and guessed, kept apart from the story ideas. */
+export function ResearchNotes({research}:{research:Research}){
+  return <section className="discovery-research" aria-label="Research">
+    {!!research.findings.length&&<ul className="discovery-findings">{research.findings.map((finding,i)=><li key={i}>
+      <span className="tag">{finding.kind}</span><p>{finding.claim}</p>{!!finding.sources.length&&<SourceLinks sources={finding.sources}/>}</li>)}</ul>}
+    {!!research.sources.length&&<details><summary>{research.checked?`${research.sources.length} source${research.sources.length===1?'':'s'} from the web search`
+      :`${research.sources.length} link${research.sources.length===1?'':'s'} from outside, not checked`}</summary><SourceLinks sources={research.sources}/></details>}
+    <small>{research.checked?'A link shows the search found that page, not that it says what is claimed. Open it before relying on it.'
+      :'WanderHub did not search for these. Open each link and check it before relying on it.'}</small>
+  </section>;
+}
 
 /** One story, as it looks both in a conversation and in Saved Stories. */
 export function StoryBody({card,label,number,note,children}:{card:CardText;label:string;number?:number;note?:string;children:ReactNode}){
@@ -17,7 +34,7 @@ export function StoryBody({card,label,number,note,children}:{card:CardText;label
   const copy=()=>void copyText(asText(card)).then(()=>setCopied('Copied'),()=>setCopied('Copy refused'))
     .then(()=>setTimeout(()=>setCopied(''),2000));
   return <article aria-label={label}>
-    <div className="discovery-card-top">{number?<b>#{number}</b>:<span/>}<span className="tag">{card.type}{unchecked(card)?' · not checked':''}</span></div>
+    <div className="discovery-card-top">{number?<b>#{number}</b>:<span/>}<span className="tag">{card.type}{tag(card)}</span></div>
     <h3>{card.title}</h3>
     {(about(card)||note)&&<small>{[about(card),note].filter(Boolean).join(' · ')}</small>}
     <p>{card.premise}</p>
@@ -29,10 +46,11 @@ export function StoryBody({card,label,number,note,children}:{card:CardText;label
     </div>
     {open&&<Dialog title={card.title} close={()=>setOpen(false)}>
       <div className="discovery-details">
-        <p>{number?<><b>#{number}</b> · </>:null}{card.type}{unchecked(card)?' · not checked against any source':''}{about(card)?' · '+about(card):''}{note?' · '+note:''}</p>
+        <p>{number?<><b>#{number}</b> · </>:null}{card.type}{checkNote(card)?' · '+checkNote(card):''}{about(card)?' · '+about(card):''}{note?' · '+note:''}</p>
         <h3>Premise</h3><p>{card.premise}</p>
         {card.hook&&<><h3>Hook</h3><p>{card.hook}</p></>}
         {card.details&&<><h3>Details</h3><p>{card.details}</p></>}
+        {!!card.sources.length&&<><h3>Sources</h3><SourceLinks sources={card.sources}/></>}
       </div>
     </Dialog>}
   </article>;

@@ -6,10 +6,10 @@ import {Elapsed,Progress} from './progress.tsx';
 import {ProjectMenu} from './project-menu.tsx';
 import {useRemembered,oneOf} from './remember.ts';
 import {AiConfirmDialog,AiMark,type AiAsk} from './ai-confirm.tsx';
-import {StoryCards} from './discovery-cards.tsx';
+import {ResearchNotes,StoryCards} from './discovery-cards.tsx';
 import {ImportDialog,PromptDialog} from './discovery-outside.tsx';
 import {SavedStories} from './discovery-library.tsx';
-import {refinements,routeKey,type DiscoveryConversation,type DiscoveryMessage,type DiscoveryMode,type StoryCard} from '../shared/discovery.ts';
+import {confirmKey,refinements,researchProviders,type DiscoveryConversation,type DiscoveryMessage,type DiscoveryMode,type StoryCard} from '../shared/discovery.ts';
 import type {Provider,Route} from '../shared/creative.ts';
 import type {Job} from '../shared/model.ts';
 
@@ -30,7 +30,7 @@ export function StoryDiscovery({online,route,limits,jobs,openSettings}:{online:b
   const [query,setQuery]=useState('');
   const [list,setList]=useState<Summary[]|null>(null);
   const [talk,setTalk]=useState<DiscoveryConversation|null>(null);
-  const [mode,setMode]=useRemembered<'auto'|'brainstorm'>('discovery.mode','auto',oneOf('auto','brainstorm'));
+  const [mode,setMode]=useRemembered<'auto'|'brainstorm'|'research'>('discovery.mode','auto',oneOf('auto','brainstorm','research'));
   const [asking,setAsking]=useState<{ask:AiAsk;go:()=>void}|null>(null);
   const [outside,setOutside]=useState<{prompt:string}|'import'|null>(null);
   const [version,setVersion]=useState(0);
@@ -77,6 +77,9 @@ export function StoryDiscovery({online,route,limits,jobs,openSettings}:{online:b
     finally{working.current=false;setBusy('');setVersion(v=>v+1);}
   }
   const slot=selected||'new';
+  const canResearch=!!route&&researchProviders.includes(route.provider);
+  // Research is never quietly swapped for another provider or for made-up ideas.
+  const blocked=mode==='research'&&!!route&&!canResearch;
   const draft=drafts[slot]??{text:'',key:''};
   const forget=(id:string)=>setDrafts(all=>{const {[id]:_,...rest}=all;return rest;});
   const choose=(id:string)=>{setSelected(id);setView('talk');setListOpen(false);setError('');if(!id)setTimeout(()=>input.current?.focus(),0);};
@@ -95,22 +98,24 @@ export function StoryDiscovery({online,route,limits,jobs,openSettings}:{online:b
   };
   const save=()=>{if(online&&draft.text.trim())void act('Saving your idea',async()=>{await store(draft.text,draft.key);});};
   /** Asks before the first request of a conversation, after a change of route, and after a usage limit. */
-  const confirmed=(go:(confirmLimit:boolean)=>void)=>{
+  const confirmed=(how:DiscoveryMode,go:(confirmLimit:boolean)=>void)=>{
     if(!route)return;
-    const limited=limits.includes(route.provider);
-    if(!limited&&talk?.id===selected&&selected&&talk.confirmedRoute===routeKey(route)){go(false);return;}
+    const limited=limits.includes(route.provider),web=how==='research';
+    if(!limited&&talk?.id===selected&&selected&&talk.confirmedRoute===confirmKey(route,how)){go(false);return;}
     setAsking({ask:{title:'Send to AI?',route:[route.provider,route.model,route.reasoning].join(' · '),provider:route.provider,
-      lines:['Your message and a short summary of this conversation are sent. Nothing else from your projects.','You are asked again only if the provider or model changes.'],
+      lines:['Your message and a short summary of this conversation are sent. Nothing else from your projects.',
+        ...(web?[route.provider+' will search the web, so words from your idea go into search queries. This uses more of your allowance.']:[]),
+        'You are asked again only if the provider, model or Research mode changes.'],
       ...(limited?{warn:route.provider+' reported a usage limit. Confirm to try again.'}:{}),confirm:'Send'},go:()=>go(limited)});
   };
   const reply=(how:DiscoveryMode,message?:{text:string;key:string;refine?:number|null;typed?:boolean})=>{
-    if(!online||!route||running)return;
-    confirmed(confirmLimit=>void act('Sending',async()=>{
+    if(!online||!route||running||how==='research'&&!canResearch)return;
+    confirmed(how,confirmLimit=>void act('Sending',async()=>{
       const id=message?await store(message.text,message.key,message.refine,message.typed):selected;
-      await request(path+'/'+id+'/reply',{mode:how,confirmRoute:routeKey(route),confirmLimit});
+      await request(path+'/'+id+'/reply',{mode:how,confirmRoute:confirmKey(route,how),confirmLimit});
     }));
   };
-  const send=()=>{if(!route)save();else if(draft.text.trim())reply(mode,draft);};
+  const send=()=>{if(!route)save();else if(draft.text.trim()&&!blocked)reply(mode,draft);};
   const surprise=()=>reply('surprise',draft.text.trim()?draft:{text:surpriseText,key:crypto.randomUUID()});
   /** A quick change or the user's own words about one card. Without an AI it is only saved, ready for Copy Discovery Prompt. */
   const refineCard=(text:string,refine:number|null)=>{
@@ -155,6 +160,7 @@ export function StoryDiscovery({online,route,limits,jobs,openSettings}:{online:b
         {!selected&&<p className="muted">Start with a half-formed idea, a place, a character or a question. No project is needed.</p>}
         {shown&&<ol className="discovery-messages">{messages.map((m,i)=><li key={m.id} className={m.role} ref={i===messages.length-1?last:undefined}>
           {m.content&&<p>{m.content}</p>}
+          {m.research&&<ResearchNotes research={m.research}/>}
           {!!m.cards.length&&<StoryCards cards={m.cards} disabled={!online||!!busy} canRefine={!running}
             onSave={toggleSave} onRefine={card=>{setCustom('');setRefining(card);}}/>}
           {m.note&&<p className="muted">{m.note}</p>}
@@ -163,14 +169,16 @@ export function StoryDiscovery({online,route,limits,jobs,openSettings}:{online:b
           <button type="button" disabled={!online||!!busy} onClick={()=>void act('Cancelling',async()=>{await request('/jobs/'+writing.id+'/cancel',{});})}>Cancel reply</button></div>}
         {waiting&&!writing&&route&&<div className="discovery-status">
           {failed&&<p className="error" role="alert">{failed.detail}</p>}
-          <button type="button" disabled={!online||!!busy||!!running} onClick={()=>reply(mode)}><AiMark/>{failed?'Try again':'Get reply'}</button></div>}
+          <button type="button" disabled={!online||!!busy||!!running||blocked} onClick={()=>reply(mode)}><AiMark/>{failed?'Try again':'Get reply'}</button></div>}
         <form className="discovery-composer" onSubmit={e=>{e.preventDefault();send();}}>
           {busy&&<Progress label={busy}/>}
           <div className="line">
-            <div className="segments" role="group" aria-label="Mode">{([['auto','Automatic'],['brainstorm','Brainstorm']] as const).map(([id,label])=>
+            <div className="segments" role="group" aria-label="Mode">{([['auto','Automatic'],['brainstorm','Brainstorm'],['research','Research']] as const).map(([id,label])=>
               <button key={id} type="button" aria-pressed={mode===id} onClick={()=>setMode(id)}>{label}</button>)}</div>
             <button type="button" disabled={!online||!!busy||!route||!!running} onClick={surprise}><AiMark/>Surprise me</button>
           </div>
+          {mode==='research'&&<p className="discovery-research-note" role="status">{canResearch?'Claude Code searches the web and shows the pages it found.'
+            :'Live research needs Claude Code. Choose it for Story Discovery in Settings, or use Copy Discovery Prompt with an assistant that can search.'}</p>}
           <textarea ref={input} aria-label="Your story idea" rows={3} maxLength={4000} value={draft.text} disabled={!!busy}
             placeholder={selected?'Add to this idea…':'A lighthouse keeper hears the sea answer back…'}
             onChange={e=>{const text=e.target.value;if(text)setDrafts(all=>({...all,[slot]:{text,key:crypto.randomUUID()}}));else forget(slot);}}
@@ -179,7 +187,7 @@ export function StoryDiscovery({online,route,limits,jobs,openSettings}:{online:b
             <small>{route?<>{[route.provider,route.model,route.reasoning].join(' · ')} · <button type="button" className="text-button" onClick={openSettings}>Change</button></>
               :<>No AI is chosen, so ideas are only saved. <button type="button" className="text-button" onClick={openSettings}>Choose in Settings</button></>}
               {running&&!writing?' · Another reply is being written.':''}</small>
-            <button type="submit" className="primary" disabled={!online||!!busy||!draft.text.trim()||!!route&&!!running}>{route?<><AiMark/>Send</>:'Save idea'}</button></div>
+            <button type="submit" className="primary" disabled={!online||!!busy||!draft.text.trim()||!!route&&(!!running||blocked)}>{route?<><AiMark/>Send</>:'Save idea'}</button></div>
           <div className="inline discovery-outside">
             <button type="button" className="text-button" disabled={!online||!!busy} onClick={copyPrompt}>Copy Discovery Prompt</button>
             <button type="button" className="text-button" disabled={!online||!!busy||!!writing} onClick={()=>setOutside('import')}>Import AI Response</button></div>

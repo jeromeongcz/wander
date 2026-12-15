@@ -3,12 +3,12 @@
 import {randomUUID} from 'node:crypto';
 import {CreativeError} from '../creative/providers.mjs';
 import {exactRoute,routeFor} from '../creative/engine.mjs';
-import {discoveryModes,routeKey} from '../../shared/discovery.ts';
+import {confirmKey,discoveryModes,researchProviders} from '../../shared/discovery.ts';
 import {DiscoveryError} from './conversations.mjs';
-import {readReply,replyPrompt,replySchema} from './replies.mjs';
+import {readReply,replyPrompt,replySchema,researchSchema} from './replies.mjs';
 
 /** A chat reply is small. The planning limit of twenty minutes would be far too long to leave one running. */
-const replyMinutes=5;
+const replyMinutes=5,researchMinutes=10;
 const interrupted='The server stopped while this reply was being written. Your message was kept. Check provider usage before asking again.';
 
 export function createDiscoveryJobs({store,publish,conversations,creative,adapters}){
@@ -22,19 +22,20 @@ export function createDiscoveryJobs({store,publish,conversations,creative,adapte
 
   async function write(job,route,conversation,mode,controller){
     const update=stage=>{run('UPDATE discovery_jobs SET stage=?,updated=? WHERE id=?',stage,Date.now(),job);publish();};
-    const deadline=AbortSignal.timeout(replyMinutes*60_000),signal=AbortSignal.any([controller.signal,deadline]);
+    const research=mode==='research',minutes=research?researchMinutes:replyMinutes;
+    const deadline=AbortSignal.timeout(minutes*60_000),signal=AbortSignal.any([controller.signal,deadline]);
     try{
       exactRoute(await creative.catalog(route.provider),route);
       signal.throwIfAborted();
-      update('Waiting for '+route.provider);
-      const answer=await adapters[route.provider].generate(route,replyPrompt(conversations.messages(conversation),mode),replySchema,
-        route.provider==='OpenRouter Free'?4000:null,signal);
+      update(research?'Searching the web with '+route.provider:'Waiting for '+route.provider);
+      const answer=await adapters[route.provider][research?'research':'generate'](route,replyPrompt(conversations.messages(conversation),mode),
+        research?researchSchema:replySchema,route.provider==='OpenRouter Free'?4000:null,signal);
       // Keep the answer before reading it, so a paid reply is never lost to a later fault.
       run('UPDATE discovery_jobs SET result=?,result_meta=?,updated=? WHERE id=?',
         typeof answer.result==='string'?answer.result:JSON.stringify(answer.result??null),
-        JSON.stringify({actualModel:answer.actualModel??null,actualReasoning:answer.actualReasoning??null,usage:answer.usage??null}),Date.now(),job);
+        JSON.stringify({actualModel:answer.actualModel??null,actualReasoning:answer.actualReasoning??null,usage:answer.usage??null,...(research?{sources:answer.sources??[]}:{})}),Date.now(),job);
       signal.throwIfAborted();
-      const reply=readReply(answer.result);
+      const reply=readReply(answer.result,research?{hits:answer.sources??[]}:{});
       tx(()=>{
         conversations.addReply(conversation,reply,{origin:'ai',route,usage:answer.usage??null});
         end(job,'completed','Reply saved',reply.plain?'The answer was saved as text.':`${reply.cards.length} story idea${reply.cards.length===1?'':'s'} saved.`,'Story ideas ready');
@@ -42,7 +43,7 @@ export function createDiscoveryJobs({store,publish,conversations,creative,adapte
     }catch(error){
       const state=controller.signal.aborted?'cancelled':error.code==='limit'?'limit':'failed';
       const detail=state==='cancelled'?'Reply cancelled. Your message was kept.'
-        :deadline.aborted?`${route.provider} was still writing after ${replyMinutes} minutes, so WanderHub stopped it.`
+        :deadline.aborted?`${route.provider} was still writing after ${minutes} minutes, so WanderHub stopped it.`
         :error instanceof CreativeError?error.message:'The provider attempt failed. No fallback or automatic retry was used.';
       tx(()=>{
         if(state==='limit')run('INSERT OR REPLACE INTO creative_limits VALUES (?,?)',route.provider,Date.now());
@@ -62,8 +63,11 @@ export function createDiscoveryJobs({store,publish,conversations,creative,adapte
       if(last?.role!=='user')throw new DiscoveryError(409,'This message already has a reply.');
       const route=routeFor(creative.routes(),'discovery');
       if(!route)throw new DiscoveryError(400,'Choose a default AI or a Story Discovery override in Settings first.');
+      // No other provider or mode is used instead.
+      if(mode==='research'&&!(researchProviders.includes(route.provider)&&typeof adapters[route.provider]?.research==='function'))
+        throw new DiscoveryError(400,'Live research needs Claude Code. Choose it for Story Discovery in Settings, or use Copy Discovery Prompt with an assistant that can search.');
       if(get("SELECT 1 FROM discovery_jobs WHERE state='running'"))throw new DiscoveryError(409,'Another Story Discovery reply is still being written.');
-      const key=routeKey(route);
+      const key=confirmKey(route,mode);
       if(row.confirmed_route!==key&&body.confirmRoute!==key)throw new DiscoveryError(409,`Confirm sending this conversation to ${route.provider} · ${route.model}.`);
       const locked=get('SELECT 1 FROM creative_limits WHERE provider=?',route.provider);
       if(locked&&body.confirmLimit!==true)throw new DiscoveryError(429,'Provider is paused after a usage limit. Confirm a new attempt.');

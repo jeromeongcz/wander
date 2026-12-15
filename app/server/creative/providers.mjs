@@ -193,6 +193,16 @@ const claudeOptions=(cwd,signal)=>({
   tools:[],settingSources:[],mcpServers:{},strictMcpConfig:true,persistSession:false,maxTurns:1,
   canUseTool:async()=>({behavior:'deny',message:'WanderHub planning is text-only.'}),abortController:signal,
 });
+/** Story Discovery research: web search and nothing else. Pages are not fetched, and nothing on this computer can be read. */
+const searchOptions={tools:['WebSearch'],allowedTools:['WebSearch'],
+  canUseTool:async(name,input)=>name==='WebSearch'?{behavior:'allow',updatedInput:input}:{behavior:'deny',message:'Only web search is allowed.'}};
+export const researchTurns=12;
+/** What the search itself returned, taken from the tool's own result and never from the model's words. */
+function searchHits(event,hits){
+  for(const block of Array.isArray(event.tool_use_result?.results)?event.tool_use_result.results:[])
+    for(const item of Array.isArray(block?.content)?block.content:[])
+      if(typeof item?.url==='string'&&/^https?:\/\//i.test(item.url)&&hits.size<40)hits.set(item.url,{url:item.url,title:typeof item.title==='string'?item.title.slice(0,200):''});
+}
 async function sdk(){
   try{return await import('@anthropic-ai/claude-agent-sdk');}
   catch{throw unavailable('Install the optional Claude Agent SDK and sign in with Claude Code on this computer.');}
@@ -228,10 +238,10 @@ async function claudeMessage(prompt,images){
   content.push({type:'text',text:prompt});
   return (async function*(){yield {type:'user',message:{role:'user',content},parent_tool_use_id:null,session_id:''};})();
 }
-async function claudeGenerate(route,prompt,schema,maxOutput,signal,images=[]){
+async function claudeRun(loadSdk,search,route,prompt,schema,maxOutput,signal,images=[]){
   return inScratch(async cwd=>{
-    const {query}=await sdk();
-    const ac=new AbortController();
+    const {query}=await loadSdk();
+    const ac=new AbortController(),hits=new Map();
     const deadline=AbortSignal.timeout(generationMs);
     const stop=AbortSignal.any([signal,deadline]);
     const abort=()=>ac.abort();
@@ -240,17 +250,18 @@ async function claudeGenerate(route,prompt,schema,maxOutput,signal,images=[]){
     try{
       // Structured output needs more than one turn: the model submits the plan through an internal tool and may have to correct it.
       // Tools stay disabled, so the extra turns cannot read, write or browse anything.
-      stream=query({prompt:await claudeMessage(prompt,images),options:{...claudeOptions(cwd,ac),maxTurns:planTurns,model:route.model,
+      stream=query({prompt:await claudeMessage(prompt,images),options:{...claudeOptions(cwd,ac),...(search?searchOptions:{}),maxTurns:search?researchTurns:planTurns,model:route.model,
         ...(route.reasoning==='default'?{}:{effort:route.reasoning}),
         outputFormat:{type:'json_schema',schema}}});
       for await(const e of stream){
         if(e.type==='system'&&e.subtype==='init'&&typeof e.model==='string')model=e.model;
+        if(search&&e.type==='user')searchHits(e,hits);
         if(e.type==='result'){
           if(e.subtype!=='success'||e.is_error)throw claudeFailure(e);
           if(model&&model!==route.model)throw fail('Claude Code reported a different model; the result was not saved.');
           const uses=e.usage;
           return {result:e.structured_output??e.result,actualModel:model,actualReasoning:null,
-            usage:usage(uses?.input_tokens,uses?.output_tokens,null)};
+            usage:usage(uses?.input_tokens,uses?.output_tokens,null),...(search?{sources:[...hits.values()]}:{})};
         }
       }
       if(deadline.aborted&&!signal.aborted)throw tooSlow('Claude Code');
@@ -333,11 +344,11 @@ function startSignIn(bin,args,missing){
     child.once('exit',code=>{clearTimeout(timer);code===0?resolve():reject(unavailable('Sign-in did not start. Run it from a terminal instead.'));});
   });
 }
-export function createProviders({fetcher=fetch,getKey=()=>process.env.OPENROUTER_API_KEY}={}){
+export function createProviders({fetcher=fetch,getKey=()=>process.env.OPENROUTER_API_KEY,loadSdk=sdk}={}){
   return {
     Codex:{catalog:readCodexCatalog,generate:codexGenerate,
       signIn:()=>startSignIn(codexBin(),['login'],'Install a supported Codex CLI first (the codex command was not found).')},
-    'Claude Code':{catalog:claudeCatalog,generate:claudeGenerate,
+    'Claude Code':{catalog:claudeCatalog,generate:(...args)=>claudeRun(loadSdk,false,...args),research:(...args)=>claudeRun(loadSdk,true,...args),
       signIn:()=>startSignIn('claude',['auth','login'],'Install Claude Code first (the claude command was not found).')},
     'OpenRouter Free':{
       catalog:()=>routerCatalog(fetcher),

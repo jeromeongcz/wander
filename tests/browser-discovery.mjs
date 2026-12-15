@@ -232,3 +232,50 @@ test('stories are saved, refined, copied, edited, found again and kept after the
     await context.close();
   }
 });
+
+test('research shows findings and searched sources, and says when a provider cannot search',async t=>{
+  const chrome=await chromium.launch({executablePath:process.env.WANDERER_BROWSER,args:['--no-sandbox']});
+  t.after(()=>chrome.close());
+  const page1={url:'https://example.org/lighthouse-keepers',title:'Lighthouse keepers and their logs'};
+  for(const [width,height] of [[1280,900],[320,700]]){
+    let searches=0;
+    const catalog=async()=>[{id:'fixture-model',label:'Fixture',reasoning:['default']}];
+    const f=await app(t,{creativeAdapters:{Codex:{catalog,generate:async()=>{throw new Error('not used');}},'Claude Code':{catalog,
+      research:async()=>{searches++;return {actualModel:'fixture-model',actualReasoning:null,usage:null,sources:[page1],result:{reply:'What turned up.',
+        findings:[{claim:'Keepers wrote a daily log.',kind:'Fact',sources:[page1.url]},{claim:'A keeper vanished at noon.',kind:'Fact',sources:['https://example.org/invented']}],
+        cards:[{title:'The Daily Log',premise:'A log with one extra entry.',genre:'Mystery',hook:'',type:'Fact-based',details:'',durationSeconds:60,revises:0,sources:[page1.url]}]}};}}}});
+    const route=provider=>f.post('/ai/routes',{default:{provider,model:'fixture-model',reasoning:'default'},overrides:{}});
+    await route('Codex');
+    const page=await chrome.newPage({viewport:{width,height}}),errors=[];
+    page.on('pageerror',e=>errors.push(e.message));
+    const shot=async name=>{if(process.env.WANDERER_DISCOVERY_SCREENSHOT)await page.screenshot({path:`${process.env.WANDERER_DISCOVERY_SCREENSHOT}-${width}-${name}.png`});};
+    const fits=async()=>assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth)<=width,`overflow at ${width}px`);
+    await page.goto(f.url()+'/',{waitUntil:'domcontentloaded'});
+    await page.getByRole('navigation',{name:'Main navigation'}).getByRole('button',{name:'Story Discovery'}).click();
+    await page.getByRole('button',{name:'Research',exact:true}).click();
+    await page.getByRole('textbox',{name:'Your story idea'}).fill('Real lighthouse mysteries');
+    await page.getByText('Live research needs Claude Code.',{exact:false}).waitFor();
+    assert.ok(await page.getByRole('button',{name:'Send',exact:true}).isDisabled());
+    await fits();await shot('unavailable');
+
+    await route('Claude Code');
+    await page.getByText('Claude Code searches the web',{exact:false}).waitFor();
+    await page.getByRole('button',{name:'Send',exact:true}).click();
+    const confirm=page.getByRole('dialog',{name:'Send to AI?'});
+    await confirm.getByText('will search the web',{exact:false}).waitFor();
+    await confirm.getByRole('button',{name:'Send'}).click();
+    const research=page.getByRole('region',{name:'Research'});
+    await research.getByText('Unverified').waitFor();
+    const link=research.getByRole('link',{name:page1.title}).first();
+    assert.equal(await link.getAttribute('href'),page1.url);
+    assert.equal(await link.getAttribute('rel'),'noopener noreferrer');
+    await page.getByRole('article',{name:'Idea 1: The Daily Log'}).getByText('Fact-based · has sources').waitFor();
+    assert.equal(await page.locator('a[href*="invented"]').count(),0);
+    await research.scrollIntoViewIfNeeded();
+    assert.equal(await page.locator('.discovery-composer').evaluate(el=>getComputedStyle(el).position),width>360?'sticky':'static','pinned only where there is room');
+    await fits();await shot('research');
+    assert.equal(searches,1);
+    assert.deepEqual(errors,[]);
+    await page.close();
+  }
+});

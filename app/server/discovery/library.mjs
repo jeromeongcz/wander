@@ -14,12 +14,12 @@ export function createLibrary({store,conversations}){
   return {
     list({q='',genre='',type=''}={}){
       const words=q.trim().slice(0,200).toLowerCase();
-      const saved=all('SELECT * FROM discovery_saved ORDER BY created DESC,rowid DESC').map(row=>({id:row.id,card:JSON.parse(row.card),edited:!!row.edited,created:row.created,
+      const saved=all('SELECT * FROM discovery_saved ORDER BY created DESC,rowid DESC').map(row=>({id:row.id,card:{sources:[],sourcesChecked:false,...JSON.parse(row.card)},edited:!!row.edited,created:row.created,
         conversationId:exists(row.conversation_id)?row.conversation_id:null}));
       return {
         genres:[...new Set(saved.map(s=>s.card.genre).filter(Boolean))].sort(),
         stories:saved.filter(({card})=>(!genre||card.genre===genre)&&(!type||card.type===type)
-          &&(!words||Object.values(card).some(v=>String(v).toLowerCase().includes(words)))),
+          &&(!words||Object.values(card).filter(v=>typeof v!=='object').some(v=>String(v).toLowerCase().includes(words)))),
       };
     },
     save(body){
@@ -34,10 +34,10 @@ export function createLibrary({store,conversations}){
     },
     /** Changes the saved copy only. The conversation it came from keeps what was written there. */
     edit(id,body){
-      found(id);
+      const {sources=[],sourcesChecked=false}=JSON.parse(found(id).card);
       const card=readCard(body);
       if(!card)throw new DiscoveryError(400,`A story needs a title, a premise and a type (${storyTypes.join(', ')}).`);
-      run('UPDATE discovery_saved SET card=?,edited=1,updated=? WHERE id=?',JSON.stringify(cardOnly(card)),Date.now(),id);
+      run('UPDATE discovery_saved SET card=?,edited=1,updated=? WHERE id=?',JSON.stringify({...cardOnly(card),sources,sourcesChecked}),Date.now(),id);
       return {id};
     },
     remove(id){found(id);run('DELETE FROM discovery_saved WHERE id=?',id);return {id};},

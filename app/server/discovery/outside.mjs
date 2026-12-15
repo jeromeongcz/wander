@@ -18,7 +18,7 @@ export function createOutside({store,conversations}){
       const {text}=body;
       if(typeof text!=='string'||!text.trim())throw new DiscoveryError(400,'Paste the answer first.');
       if(text.length>importLimit)throw new DiscoveryError(400,`Paste at most ${importLimit.toLocaleString('en-US')} characters.`);
-      const reply=readReply(text);
+      const reply=readReply(text,{outside:true});
       if(body.apply!==true)return {preview:reply};
       const key=clientKey(body.clientKey),before=conversations.sent(key);
       if(before)return {id:before.conversation_id,created:false};
