@@ -2834,3 +2834,8 @@ Approve & switch failed silently when the browser read a clip 0.04 s longer than
 - Word timing, in order: the voice engine's own word times (Windows system voices) when they spell the cue's text; otherwise an estimate from word length, shown as an estimate in the panel. A cue whose text was edited falls back to the estimate. Mac voices and uploaded recordings have no engine timing, so they use the estimate; no alignment tool was added.
 - One drawing function (`drawCaptionAt`) is used by the preview player and the native export, so they cannot differ.
 - Not done: manual per-word timing, extra caption animations and performance profiles (Phase 8 of the plan), alignment of Mac or uploaded recordings.
+
+### Scene Editor V5, Phase 7: final verification and documents
+
+- README, ARCHITECTURE, UI-UX, WORKFLOW, ROADMAP and AI-PROVIDERS updated for V5 (BENCHMARKS and PROGRESS were updated in Phases 4–6).
+- Verified on the Mac mini (typecheck, build, unit, browser suites) as listed in the PR. Not verified: a run on real Windows, listening to a Premium/Enhanced voice, a rendered export with Word by Word or Karaoke, and the Windows CI job result.

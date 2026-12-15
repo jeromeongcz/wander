@@ -38,6 +38,8 @@ On Windows 10 or 11, install Node.js 24, FFmpeg (it must be on `PATH`) and Chrom
 
 Create a video project, save Creative Studio notes, add a scene in Scene Production, and import a local JPG, PNG, WebP, MP4 or WebM (up to 128 MB). A supported video plays and seeks without regeneration. You can also use local raster plates, the approved asset library, scene motion and sound, the timeline, and native MP4 export.
 
+Narration and dialogue use voices already on the computer (Flite, macOS or Windows system voices); nothing is downloaded or paid. Choose the narrator voice, pace and pauses in Audio & Effects.
+
 The prototype is loopback-only. Remote service management and Tailscale are not part of this phase. Wander Studio is independent. Native MP4 needs FFmpeg/FFprobe and working Chromium (set `HYPERFRAMES_BROWSER_PATH` if needed). English local voice is optional and uses Flite SLT; importing your own finished voice needs no TTS engine. AI planning is optional and never required for these local paths.
 
 ## Verified benchmarks and rollout

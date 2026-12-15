@@ -137,3 +137,7 @@ Navigation also has **Story Discovery** after Projects ("Discover" below 1100px;
 Replies show as story cards. **Send** carries the sparkle mark; confirmation is asked once per conversation and again when the provider or model changes, an approved exception to the rule under AI calls.
 
 Research findings appear above the story cards, each labelled Fact, Folklore, Speculation or Unverified, with its links. The message box is not pinned on small or short screens.
+
+## Scene Editor V5 (2026-12-15)
+
+The preview stays pinned above the editor tabs while editing (compact below the nav row on phones). Audio & Effects opens with the **Narrator voice** card (voice grouped Premium, Enhanced, Standard; pace 60–140%; pauses; a sample that saves nothing), then **Sound levels** per kind of sound, then only the groups that have cues. Camera presets show a moving demonstration. Caption styles gain **Show words**: Full sentence, Word by Word, Karaoke, with a note when timing is estimated. A second recording for a cue waits to be accepted, and a recording longer than its speaking time is flagged and blocks preview, approval and export until fixed.
