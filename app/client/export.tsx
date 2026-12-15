@@ -89,6 +89,7 @@ export function ExportPanel({project,scenes,exports,globalBusy,refresh,timelineV
           <option value="small">Small</option><option value="medium">Medium</option><option value="large">Large</option></select></label>
         <label>Caption position<select aria-label="Caption position" value={(options.captionStyle??defaultCaptionStyle).position} disabled={options.captions!=='embedded'} onChange={e=>patch('captionStyle',{...(options.captionStyle??defaultCaptionStyle),position:e.target.value as CaptionStyle['position']})}>
           <option value="bottom">Bottom</option><option value="top">Top</option></select></label>
+        <small className="muted">Shots with a caption style set in Scene Editor keep it; size and position here apply to the other shots.</small>
         <label>Intro title<input aria-label="Intro title" maxLength={120} placeholder="No intro" value={titles.intro.text} onChange={e=>patchTitle('intro',{...titles.intro,text:e.target.value})}/></label>
         <label>Intro seconds<input type="number" aria-label="Intro seconds" min={1} max={6} step={0.5} value={titles.intro.seconds} onChange={e=>patchTitle('intro',{...titles.intro,seconds:Math.min(6,Math.max(1,Number(e.target.value)||1))})}/></label>
         <label>Outro title<input aria-label="Outro title" maxLength={120} placeholder="No outro" value={titles.outro.text} onChange={e=>patchTitle('outro',{...titles.outro,text:e.target.value})}/></label>

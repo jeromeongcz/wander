@@ -53,8 +53,16 @@ const editorData=(production:Production)=>production.editing?production.preview:
 // Any open dialog pauses the player.
 const covered=(production:Production,popup:boolean)=>popup||!!production.promptDialog||!!production.versions||!!production.imageDialogFor||!!production.videoDialogFor;
 
-// The unsaved camera choice, drawn over the planned or saved movement. An imported video keeps its own motion.
+// Unsaved camera and caption choices, drawn over the saved preview.
 function withDraft(production:Production,data:Preview):Preview{
+  const caption=production.captionDraft;
+  const base=withCamera(production,data);
+  if(!caption)return base;
+  return {...base,shots:base.shots.map(shot=>shot.id===caption.shotId?{...shot,captionLook:caption.look,cues:caption.look.enabled?shot.cues:[]}:shot)};
+}
+
+// The unsaved camera choice, drawn over the planned or saved movement. An imported video keeps its own motion.
+function withCamera(production:Production,data:Preview):Preview{
   const {cameraDraft:draft,motionTarget:playShot,sheet}=production;
   if(!draft||draft.shotId!==playShot?.id||draft.preset==='custom')return data;
   const sequence=cameraSequence(playShot),saved=savedCameraChoice(sequence&&sheet?.adjustments[sequence.id]);
@@ -73,7 +81,7 @@ function ShotWorkspace({production,extras}:{production:Production;extras?:ReactN
   const external=editing?timelineSeek:shotSeek&&shotSeek.shotId===playShot!.id?shotSeek:undefined;
   const {seek,goTo}=useSeek(external);
   const prepared=editorData(production),shown=prepared??nativeShot??stillPreview;
-  const data=useMemo(()=>withDraft(production,shown),[shown,production.cameraDraft]);
+  const data=useMemo(()=>withDraft(production,shown),[shown,production.cameraDraft,production.captionDraft]);
   const number=sheet!.shots.filter(q=>q.sceneId===playShot!.sceneId).indexOf(playShot!)+1;
   const offset=prepared?prepared.shots.find(q=>q.id===playShot!.id)?.playStart:0;
   const group=groupOf(production,playShot!.id,{scene:'',number,title:playShot!.title},offset);
