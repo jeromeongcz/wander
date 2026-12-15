@@ -16,10 +16,10 @@ export class RecognizerError extends Error{constructor(status,message){super(mes
 const fail=(status,message)=>{throw new RecognizerError(status,message);};
 const ffmpegPath=()=>process.env.HYPERFRAMES_FFMPEG_PATH||'ffmpeg';
 
-const exec=(command,args,{signal,timeout=0}={})=>new Promise((resolve,reject)=>{
+const exec=(command,args,{signal,timeout=0,onError}={})=>new Promise((resolve,reject)=>{
   const child=spawn(command,args,{env:cleanEnvironment(process.env,process.platform,['WANDERHUB_WHISPER_PATH']),windowsHide:true,stdio:['ignore','pipe','pipe'],signal});
   let out='',err='';
-  child.stdout.on('data',d=>{if(out.length<200_000)out+=d;});child.stderr.on('data',d=>{if(err.length<200_000)err+=d;});
+  child.stdout.on('data',d=>{if(out.length<200_000)out+=d;});child.stderr.on('data',d=>{if(err.length<200_000)err+=d;onError?.(String(d));});
   const timer=timeout?setTimeout(()=>child.kill(),timeout):null;
   child.once('error',reject);
   child.once('close',code=>{clearTimeout(timer);code===0?resolve({out,err}):reject(Object.assign(new Error('The command failed.'),{code,err:err.slice(-300)}));});
@@ -86,7 +86,7 @@ export function createRecognizer({dir,exec:runCommand=exec,fetchFile=fetch,publi
   }
   const cancelInstall=()=>{controller?.abort();return {cancelled:!!controller};};
   /** Words with times for one audio file. Converts to 16 kHz mono first; the file given is only read. */
-  async function recognize(path,{language,signal}={}){
+  async function recognize(path,{language,signal,onProgress}={}){
     const code=MODEL.languages[language];
     if(!code)fail(422,'Local recognition supports English and Filipino. This project is in '+language+'.');
     const command=await findBinary();if(!command)fail(409,'Speech recognition is not installed. Install whisper.cpp first.');
@@ -95,7 +95,8 @@ export function createRecognizer({dir,exec:runCommand=exec,fetchFile=fetch,publi
     try{
       const wav=join(work,'in.wav'),base=join(work,'out');
       await exec(ffmpegPath(),['-nostdin','-v','error','-i',path,'-vn','-ac','1','-ar','16000','-c:a','pcm_s16le','-y',wav],{signal});
-      await runCommand(command,['-m',model.path,'-f',wav,'-l',code,'-ojf','-ml','1','-sow','-ng','-np','-of',base],{signal});
+      // -pp prints "progress = N%" on stderr; it is the only output, so a long recording shows real progress.
+      await runCommand(command,['-m',model.path,'-f',wav,'-l',code,'-ojf','-ml','1','-sow','-ng','-np','-pp','-of',base],{signal,onError:text=>{for(const m of text.matchAll(/progress\s*=\s*(\d+)%/g))onProgress?.(Math.min(100,Number(m[1]))/100);}});
       const json=JSON.parse(await readFile(base+'.json','utf8'));
       return {engine:'whisper.cpp',model:MODEL.id,language,words:parseWords(json)};
     }catch(e){

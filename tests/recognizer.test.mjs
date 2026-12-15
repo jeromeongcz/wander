@@ -40,3 +40,18 @@ test('an unsupported language is refused before anything runs',async t=>{
   await assert.rejects(r.recognize('x.wav',{language:'Japanese'}),/English and Filipino/);
   assert.equal((await r.status()).model.usesOwnFile,true);
 });
+
+test('progress printed by whisper.cpp is passed on as a fraction while it runs',async t=>{
+  const dir=await tmp(t);await mkdir(join(dir,'m'));await writeFile(join(dir,'m','model.bin'),Buffer.alloc(2_000_000));
+  const {wavOf}=await import('./helpers/synthetic-recording.mjs');
+  await writeFile(join(dir,'in.wav'),wavOf([['tone',1]]));
+  const seen=[];
+  const r=createRecognizer({dir,env:{WANDERHUB_WHISPER_MODEL:join(dir,'m','model.bin')},exec:async(command,args,options)=>{
+    if(args.includes('--help'))return {out:'',err:''};
+    for(const p of [10,55,100])options.onError?.(`whisper_print_progress_callback: progress = ${p}%\n`);
+    await writeFile(args[args.indexOf('-of')+1]+'.json',JSON.stringify({transcription:[{offsets:{from:0,to:500},text:' hello'}]}));
+    return {out:'',err:''};
+  }});
+  const heard=await r.recognize(join(dir,'in.wav'),{language:'English',onProgress:x=>seen.push(x)});
+  assert.deepEqual(seen,[.1,.55,1]);assert.deepEqual(heard.words,[{text:'hello',start:0,end:.5}]);
+});
