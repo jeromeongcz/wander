@@ -1208,7 +1208,7 @@ export function createSequenceProduction({store,creative,imagegen,publish,media,
     const job=randomUUID();
     if(!lock.acquire('sequence-audio',job))throw err(409,'Wait for the current media job to finish.');
     try{tx(()=>{
-      run('INSERT INTO jobs VALUES (?,?,?,?,?,?,?,?,?,?)',job,owner.scene_id,'Align recording to the script','running','Listening to the recording',0,3,Date.now(),Date.now(),null);
+      run('INSERT INTO jobs VALUES (?,?,?,?,?,?,?,?,?,?)',job,owner.scene_id,'Align recording to the script','running','Listening to the recording',0,100,Date.now(),Date.now(),null);
       rememberJob(job,id,'audio',{sourceId:source.id,align:true});
     });}
     catch(e){lock.release(job);throw e;}
@@ -1216,15 +1216,17 @@ export function createSequenceProduction({store,creative,imagegen,publish,media,
     const task={controller,promise:null};active.set(job,task);publish();
     const heartbeat=setInterval(()=>lock.beat(job),10_000);heartbeat.unref();
     const step=(done,stage)=>{run('UPDATE jobs SET done=?,stage=?,updated=? WHERE id=?',done,stage,Date.now(),job);lock.beat(job);publish();};
+    let lastPercent=-1;
+    const listening=fraction=>{const percent=Math.round(fraction*90);if(percent!==lastPercent){lastPercent=percent;step(percent,'Listening to the recording ('+Math.round(fraction*100)+'%)');}};
     task.promise=(async()=>{
       try{
         let heard=body?.again===true?null:sources.heard(id,source.id);
         if(!heard||heard.language!==language){
-          heard=await recognizer.recognize(join(media,source.id),{language,signal});
+          heard=await recognizer.recognize(join(media,source.id),{language,signal,onProgress:listening});
           signal.throwIfAborted();
           sources.saveHeard(source.id,heard);
         }
-        step(1,'Fitting the script');
+        step(92,'Fitting the script');
         const placed=alignScript(cues.map(cue=>({id:cue.id,text:cue.text})),heard.words);
         signal.throwIfAborted();
         const order=[...placed.cues].sort((a,b)=>a.start-b.start),byId=new Map(cues.map(cue=>[cue.id,cue]));
@@ -1247,14 +1249,14 @@ export function createSequenceProduction({store,creative,imagegen,publish,media,
         const all=[...keep.map(w=>({...w})),...usable];
         const problems=windowProblems(all,cues.map(toSpan),source.duration);
         if(problems.length)throw err(422,problems.slice(0,2).join(' '));
-        step(2,'Saving windows');
+        step(97,'Saving windows');
         sources.putWindows(id,source.id,all,sequenceId=>cueHash(byId.get(sequenceId)));
         const check=usable.filter(row=>windowState(row,silences,source.duration)==='needs-check').length;
         const missing=placed.unmatched.map(cueId=>'Cue '+String(byId.get(cueId)?.number??'?').padStart(2,'0'));
         const low=usable.filter(row=>row.confidence<.7).length;
         const detail=usable.length+' of '+cues.length+' cues placed. '+check+' cut'+(check===1?'':'s')+' fall in speech and need a listen'+(low?'; '+low+' matched the script poorly':'')+(missing.length?'. Not found: '+missing.slice(0,5).join(', '):'')+'.';
         tx(()=>{
-          run('UPDATE jobs SET state=?,stage=?,detail=?,done=3,updated=? WHERE id=?',usable.length?'completed':'failed',usable.length?'Recording aligned':'Nothing could be placed',detail,Date.now(),job);
+          run('UPDATE jobs SET state=?,stage=?,detail=?,done=100,updated=? WHERE id=?',usable.length?'completed':'failed',usable.length?'Recording aligned':'Nothing could be placed',detail,Date.now(),job);
           run('INSERT INTO notices VALUES (?,?,?,?,?,0)',randomUUID(),job,usable.length?'Recording aligned to the script':'Recording not aligned',detail,Date.now());
         });
       }catch(e){
@@ -1262,7 +1264,7 @@ export function createSequenceProduction({store,creative,imagegen,publish,media,
         run('UPDATE jobs SET state=?,stage=?,detail=?,updated=? WHERE id=?',signal.aborted?'cancelled':'failed',signal.aborted?'Cancelled':'Alignment stopped',text,Date.now(),job);
       }finally{clearInterval(heartbeat);lock.release(job);active.delete(job);publish();}
     })();
-    return {id:job,total:3};
+    return {id:job,total:100};
   }
   /** Cut each chosen window into a new take. First takes are accepted at once; later ones wait to replace an approved one, like any other new recording. */
   async function applyWindows(id,body){

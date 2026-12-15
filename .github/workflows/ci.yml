@@ -55,5 +55,10 @@ jobs:
         run: choco install ffmpeg -y --no-progress
       - run: npm run typecheck
       - run: npm run build
+      # The external audio tests run first and on their own, so their Windows result is reported even when another test stalls the full suite.
+      - name: External audio tests
+        continue-on-error: true
+        run: node --test --test-timeout=180000 tests/audio-prompts.test.mjs tests/audio-plan.test.mjs tests/audio-profile-server.test.mjs tests/source-windows.test.mjs tests/source-analysis.test.mjs tests/audio-sources.test.mjs tests/word-align.test.mjs tests/recognizer.test.mjs tests/audio-align.test.mjs tests/sync-report.test.mjs tests/audio-sync.test.mjs tests/audio-upgrade.test.mjs
+      # A per-test timeout keeps one stalled test from using the whole job; the stalled test is reported as a failure instead of the job being cancelled.
       - name: Unit tests
-        run: npm test
+        run: npm test -- --test-timeout=300000
