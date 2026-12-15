@@ -2839,3 +2839,7 @@ Approve & switch failed silently when the browser read a clip 0.04 s longer than
 
 - README, ARCHITECTURE, UI-UX, WORKFLOW, ROADMAP and AI-PROVIDERS updated for V5 (BENCHMARKS and PROGRESS were updated in Phases 4–6).
 - Verified on the Mac mini (typecheck, build, unit, browser suites) as listed in the PR. Not verified: a run on real Windows, listening to a Premium/Enhanced voice, a rendered export with Word by Word or Karaoke, and the Windows CI job result.
+
+### Fix: phone preview no longer sticks
+
+On phones the Scene Editor preview scrolls with the page at full width; pinned, it covered the editor. Desktop and tablet keep the pinned preview.

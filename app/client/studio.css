@@ -2720,20 +2720,14 @@ p.caption-row{display:block}
 .playback-workspace[data-pinned] .shot-player:not(:fullscreen) .sequence-preview{width:min(100%,calc(max(200px,100dvh - var(--top,60px) - 190px)*var(--ratio,1.7778)))}
 .playback-extras .scene-editor-tabs{position:sticky;top:calc(var(--top,60px) + 4px);z-index:3;background:var(--bg)}
 @container playback (max-width:620px){
-  .playback-workspace[data-pinned] .shot-preview-column{position:sticky;top:calc(var(--top,0px) + 6px);z-index:4;background:var(--bg);padding-bottom:6px}
+  /* On a phone the preview scrolls with the page: pinned, it covered the editor. */
+  .playback-workspace[data-pinned] .shot-preview-column{position:static}
   .playback-workspace[data-pinned] .shot-player:not(:fullscreen) .sequence-preview,
-  .playback-workspace[data-pinned] .shot-player:not(:fullscreen) .shot-preview-picture{width:min(100%,calc(26dvh*var(--ratio,1.7778)))}
-  /* A pinned phone preview keeps the picture and its controls; the notes return when it scrolls with the page. */
-  .playback-workspace[data-pinned] .shot-preview-column{gap:4px}
-  .playback-workspace[data-pinned] .shot-preview-column>p,.playback-workspace[data-pinned] .shot-preview-column>small,.playback-workspace[data-pinned] .shot-player>h4,.playback-workspace[data-pinned] .shot-timeline-scale{display:none}
-  .playback-workspace[data-pinned] .shot-player,.playback-workspace[data-pinned] .shot-viewer{gap:4px;padding-block:4px}
+  .playback-workspace[data-pinned] .shot-player:not(:fullscreen) .shot-preview-picture{width:100%}
   .playback-workspace[data-pinned] .playback-extras{order:2}
   .playback-workspace[data-pinned] .shot-keyframes{order:3}
-  .playback-extras .scene-editor-tabs{position:static;scroll-margin-top:calc(26dvh + var(--top,0px) + 150px)}
-  .playback-extras .scene-editor-panel{scroll-margin-top:calc(26dvh + var(--top,0px) + 150px)}
+  .playback-extras .scene-editor-tabs{position:static}
 }
-/* On a phone the app's navigation row also stays at the top, so the pinned preview sits below it. */
-@media(max-width:620px){.playback-workspace[data-pinned] .shot-preview-column{top:calc(var(--top,56px) + 60px)}}
 
 /* Camera presets show their movement: a small frame with a window that moves the way the camera will. It plays on hover, focus and for the chosen preset. */
 .camera-presets button{display:grid;grid-template-columns:44px minmax(0,1fr);align-items:center;gap:8px;text-align:left;min-height:48px}
