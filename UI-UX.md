@@ -4,6 +4,8 @@
 
 Scene Production has exactly four workspaces: Scene References, Scene Keyframes, Scene Editor and Scene Preview. Scene Editor has three tabs below one shared preview: Motion & Animation, Audio & Effects, and Captions & Caption Styles. This replaces the workspace lists further down; the rest of the V2 visual rules still apply.
 
+Scene Keyframes and Scene Editor share one preview and keyframe panel with a Display Layout selector (4:8, 6:6, 8:4, 12:0). Keyframes are compact rows with status, Preview, Copy Prompt, Upload and History. Review and approval steps sit in the Preview popup.
+
 ## Scene Production V2 — approved visual baseline (2026-12-10)
 
 Use the [V2 design contract](docs/SCENE-PRODUCTION-REDESIGN.md) and [interactive responsive wireframes](docs/design/scene-production-v2/index.html) as the authoritative target for Scene Production. Five workspaces, artwork-first galleries, persistent scene/shot selection, contextual settings, on-demand motion/audio editors, desktop scene sidebar, mobile scene selector and sticky primary action. No duplicate planning workspace or permanent right inspector. Retain the existing theme and global progress/header. The six-step layout and prior target instructions below are superseded where conflicting; they describe historical/current behavior until implementation is verified.

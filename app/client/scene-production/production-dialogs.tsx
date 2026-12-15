@@ -6,6 +6,7 @@ import {ShotPromptDialog} from '../shot-prompt-dialog.tsx';
 import {unlistedCast} from '../../shared/shot-references.ts';
 import {visualReviewCriteria} from '../../shared/visual-review.ts';
 import {LookReview} from '../visual-review.tsx';
+import {VersionHistoryPopup} from './version-history-popup.tsx';
 import {ImageUploadDialog,VideoUploadDialog} from '../upload-dialogs.tsx';
 import {referenceTargets,ReferencePromptDialog} from '../reference-prompt-dialog.tsx';
 import {TextOverlayDialog} from '../text-overlay.tsx';
@@ -35,6 +36,7 @@ export function ProductionDialogs({production}:{production:Production}){
   }
   return <>
     {frameUploadDialog()}
+    <VersionHistoryPopup production={production}/>
     {referencePrompt&&<ReferencePromptDialog project={project} rows={sheet?.references??[]} renderingStyle={sheet?.renderingStyle} artisticDirection={sheet?.artisticDirection} scope={referencePrompt} close={()=>setReferencePrompt(null)}/>}
     {referenceUploadOpen&&<BatchImageUploadDialog frames={referenceTargets(sheet?.references??[])} projectId={project.id} upload={(key,file)=>uploadReference(key.slice(4),file,()=>{})} close={async(uploaded,approved)=>{setReferenceUploadOpen(false);if(uploaded>0){await reload();refresh();setStatus(approved===uploaded?`${approved} ${approved===1?'reference':'references'} uploaded and approved.`:`${uploaded} ${uploaded===1?'reference':'references'} saved as candidates${approved?`, ${approved} approved`:''}. Review and approve the others before use.`);}}}/>}
     {batchUploadOpen&&workShot&&<BatchImageUploadDialog shot={shotFileId} frames={uploadTargets} openingKey={openingRow?.fingerprint} upload={(key,file)=>key.startsWith('ref:')?uploadReference(key.slice(4),file,()=>{}):uploadOpeningImage(project.id,key,file,()=>{},()=>{})} close={async(uploaded,approved)=>{setBatchUploadOpen(false);setExternalShot('');if(uploaded>0){await reload();refresh();setStatus(approved===uploaded?`${approved} ${approved===1?'image':'images'} uploaded and approved.`:`${uploaded} ${uploaded===1?'image':'images'} saved as candidates${approved?`, ${approved} approved`:''}. Prepare and approve the others before use.`);}}}/>}

@@ -1,3 +1,13 @@
+## Scene Production V3 — Phase 3: shared preview and compact keyframes (2026-12-15)
+
+- Scene Keyframes and Scene Editor use one preview and keyframe workspace for a shot, a scene or all scenes; the player stays when moving between the two.
+- Display Layout: 4:8 (default), 6:6, 8:4 and 12:0. Remembered, shared by both, and it only restyles: no reload, request or playback reset.
+- Compact keyframe rows grouped by shot: status, then Preview, Copy Prompt, Upload and History. A narrow panel folds the last three into one menu.
+- Preview opens the picture or video with its status and source. Approve, Prepare, Review look and Add text are in that popup; looking approves nothing.
+- The preview says whether it is artwork only, partial or complete, and when it is the approved version.
+- Version history moved to the shared dialogs, so it opens from either workspace.
+- The gallery below Scene Keyframes is unchanged. Scene Preview, motion, audio and caption tools are later phases.
+
 ## Scene Production V3 — Phase 2: four workspaces (2026-12-15)
 
 - Scene References, Scene Keyframes, Scene Editor, Scene Preview. Motion & Animation and Audio & Effects are now tabs in Scene Editor, under one shared preview.

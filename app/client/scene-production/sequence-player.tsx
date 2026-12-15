@@ -22,13 +22,15 @@ export function drawStill(ctx:CanvasRenderingContext2D,w:number,h:number,image?:
 }
 
 
-export function SequencePlayer({data,format,seek,onPosition,states,title='Shot Preview'}:{data:Preview;format:string;seek?:{at:number;serial:number};onPosition?:(at:number)=>void;states?:ShotPreviewState[];title?:'Shot Preview'|'Scene Preview'|'All Scenes Preview'}){
+export function SequencePlayer({data,format,seek,onPosition,states,title='Shot Preview',hold=false}:{hold?:boolean;data:Preview;format:string;seek?:{at:number;serial:number};onPosition?:(at:number)=>void;states?:ShotPreviewState[];title?:'Shot Preview'|'Scene Preview'|'All Scenes Preview'}){
   const region=useRef<HTMLElement>(null);
   const settings=useRef({speed:1,loop:false});
   const [fullscreenError,setFullscreenError]=useState('');
   const isDraft=!!states&&!data.shots.length;
   const pause=()=>{playing.current=false;setPlaying(false);};
   const go=(position:number)=>{time.current=position;setAt(position);};
+  // A dialog opened over the player pauses it, so two sounds never overlap.
+  useEffect(()=>{if(hold)pause();},[hold]);
   const step=(direction:number)=>{
     const points=[...new Set(states?.map(state=>state.seek)??[])];
     const point=direction<0?[...points].reverse().find(point=>point<time.current-.001):points.find(point=>point>time.current+.001);

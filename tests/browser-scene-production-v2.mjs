@@ -31,7 +31,8 @@ test('V2 execution workspace layout, real missing frames and sticky primary acti
     await player.waitFor();
     assert.equal(await panel.getByRole('button',{name:/Regenerate|^Generate (Opening|Missing)/}).count(),0,'no artwork is generated here');
     const columns=await player.locator('../..').evaluate(el=>getComputedStyle(el).gridTemplateColumns.split(/\s+/).length);
-    assert.equal(columns,width<=760?1:2);
+    // The columns follow the workspace's own width, so a narrow panel stacks even in a wider window.
+    assert.equal(columns,(await panel.locator('.playback-workspace').boundingBox()).width<=620?1:2);
     await editor('Motion & Animation');
     await panel.getByRole('button',{name:'Generate motion preview',exact:true}).waitFor();
     assert.equal(await panel.getByLabel('Sequence',{exact:true}).count(),0);
@@ -235,7 +236,7 @@ test('Across the Road preview uses planned state timestamps and keeps artwork co
   await page.setViewportSize({width:390,height:844});
   assert.equal(await columns(),1);
   await page.setViewportSize({width:1280,height:900});
-  await panel.getByRole('list',{name:'Visual states'}).getByRole('button',{name:/State 2/}).click();
+  await panel.getByRole('list',{name:'Visual states'}).locator('.shot-state-link').filter({hasText:'State 2'}).click();
   await page.waitForFunction(()=>Math.abs(Number(document.querySelector('[aria-label="Preview timeline"]').value)-2.4)<.02);
   assert.equal(await preview.getByRole('img',{name:'State 2',exact:true}).isVisible(),true);
   await preview.getByRole('button',{name:'Next keyframe',exact:true}).click();

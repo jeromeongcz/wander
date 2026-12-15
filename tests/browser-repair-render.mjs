@@ -61,7 +61,7 @@ test('reviewed final-state repair survives native HyperFrames export and browser
   const ws=page.getByRole('region',{name:'Automatic sequence production'});
   await ws.getByRole('button',{name:'Scene Editor',exact:true}).click();await ws.getByRole('tab',{name:'Motion & Animation',exact:true}).click();
   await ws.getByRole('button',{name:'Generate motion preview'}).click();
-  const seek=ws.getByLabel('Preview position');await seek.waitFor();
+  const seek=ws.getByLabel('Preview timeline',{exact:true});await seek.waitFor();
   const moments=[[0,0],[.9,0],[1,1],[2.4,1],[2.5,2],[2.9,2]];
   for(const [at,expected] of moments){
     await seek.fill(String(at));

@@ -63,12 +63,11 @@ test('Motion & Animation preview shows the interval clip’s frame inside its in
   },null,{timeout:10000});
   await page.getByRole('button',{name:'Scene Editor',exact:true}).click();await page.getByRole('tab',{name:'Motion & Animation',exact:true}).click();
   await page.getByRole('button',{name:'Generate motion preview',exact:true}).click();
-  const player=page.locator('section[aria-label="Sequence preview"]').first();
+  const player=page.locator('.playback-workspace .shot-player');
   await player.locator('canvas.sequence-preview').waitFor({state:'attached'});
   const slider=player.locator('input[aria-label="Preview timeline"],input[aria-label="Preview position"]');
   const sliderBox=await slider.boundingBox();
   assert.ok(sliderBox,'Motion & Animation exposes its preview timeline');
-  const maximum=Number(await slider.getAttribute('max'));
   const readFrames=()=>page.evaluate(()=>{
     const c=document.querySelector('canvas.sequence-preview');const ctx=c.getContext('2d');
     const {width:w,height:h}=c;
@@ -82,7 +81,7 @@ test('Motion & Animation preview shows the interval clip’s frame inside its in
   });
   const results=[];
   for(const targetTime of [.5,1,1.5]){
-    await slider.click({position:{x:sliderBox.width*targetTime/maximum,y:sliderBox.height/2}});
+    await slider.fill(String(targetTime));
     let sample={code:-1,time:0,text:''};
     // CI runs this alongside other browser suites, and a paused video can need
     // several seconds to decode after a seek on a busy runner.
