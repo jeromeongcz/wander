@@ -58,6 +58,9 @@ test('manual and edited scripts require confirmation and survive a failed genera
   await research.waitFor();
   assert.equal(await next.isDisabled(),true);
   await page.getByText('Generate a creative plan to continue. To start manually, open the Script Writing tab.').waitFor();
+  // With no saved script there is nothing for the later steps to show.
+  for(const name of [/Visual Identity/,/Scene & Shot Planning/,/Speech & Timing/,/Review & Approval/])
+    assert.equal(await page.getByRole('tab',{name}).isDisabled(),true,`${name} opens with no script`);
   assert.equal(await manual.isVisible(),false);
   const generation=page.getByRole('button',{name:'Generate Creative Plan',exact:true});
   await page.getByText('Choose a route for creative planning in AI settings.').waitFor();
