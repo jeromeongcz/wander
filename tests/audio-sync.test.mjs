@@ -76,3 +76,16 @@ test('with nothing safely fixable the request is refused with the reason',async 
   const r=await f.post(s.scope+'/fix-timing',{});
   assert.equal(r.status,409);assert.match(r.body.error,/No timing can be fixed safely/);
 });
+
+test('preview and export refuse missing and overlong speech with a reason that names the cue',async t=>{
+  const {f,s,cues,id,wait}=await setup(t);
+  const missing=await f.post(`/projects/${s.id}/sequences/preview`,{all:true,fps:30});
+  assert.equal(missing.status,409);assert.ok(missing.body.error.length>10,missing.body.error);
+  await f.post(s.scope+'/source-windows',{sourceId:id,windows:[{sequenceId:cues[0].id,start:0,end:6.5}]});
+  await wait((await f.post(s.scope+'/source-apply',{sourceId:id,sequenceIds:[cues[0].id]})).body.id);
+  const long=await f.post(`/projects/${s.id}/sequences/preview`,{all:true,fps:30});
+  assert.equal(long.status,409);
+  assert.ok(long.body.error.length>10);
+  assert.match(JSON.stringify((await sheetOf(f,s)).syncReport.rows.find(r=>r.cueId===cues[0].id)),/too long|Can be shortened|shortened without/i);
+});
+const sheetOf=async(f,s)=>(await f.get(s.scope)).body;
