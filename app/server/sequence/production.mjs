@@ -10,7 +10,7 @@ import {wantsSequences} from '../../shared/sequences.ts';
 import {captionCues} from '../audio/engine.mjs';
 import {cutWindow} from '../audio/source-analysis.mjs';
 import {windowProblems,windowState,MIN_WINDOW} from '../../shared/source-windows.ts';
-import {alignScript,cutInGap,cutBetween,scriptWordTimes,retimeCues} from '../../shared/word-align.ts';
+import {alignScript,cutInGap,cutBetween,scriptWordTimes,retimeCues,collapseLoops} from '../../shared/word-align.ts';
 import {phoneticTiming} from '../audio/phonetic.mjs';
 import {syncRow,summarise} from '../../shared/sync-report.ts';
 import {captionPresets,resolveCaptionLook,cueProblems} from '../../shared/caption-look.ts';
@@ -1227,7 +1227,8 @@ export function createSequenceProduction({store,creative,imagegen,publish,media,
           sources.saveHeard(source.id,heard);
         }
         step(92,'Fitting the script');
-        const placed=alignScript(cues.map(cue=>({id:cue.id,text:cue.text})),heard.words);
+        const {words:heardWords,loops}=collapseLoops(heard.words,cues.map(cue=>cue.text));
+        const placed=alignScript(cues.map(cue=>({id:cue.id,text:cue.text})),heardWords);
         signal.throwIfAborted();
         const order=[...placed.cues].sort((a,b)=>a.start-b.start),byId=new Map(cues.map(cue=>[cue.id,cue]));
         const keep=sources.get(id,source.id).windows.filter(w=>w.applied);
@@ -1243,7 +1244,9 @@ export function createSequenceProduction({store,creative,imagegen,publish,media,
           let end=b?Math.min(b.at,cue.end+ALIGN_PAD):Math.min(source.duration,cue.end+.05);
           if(!before&&cue.start<=ALIGN_PAD)start=0;
           if(!after&&source.duration-cue.end<=ALIGN_PAD)end=source.duration;
-          rows.push({sequenceId:cue.sequenceId,start:Math.round(Math.max(0,start)*1000)/1000,end:Math.round(Math.min(source.duration,end)*1000)/1000,confirmed:false,method:'auto',confidence:cue.confidence,fresh:true});
+          rows.push({sequenceId:cue.sequenceId,start:Math.round(Math.max(0,start)*1000)/1000,end:Math.round(Math.min(source.duration,end)*1000)/1000,confirmed:false,method:'auto',
+            // A recogniser stuck on one phrase makes the words around it unreliable, however well they seem to match.
+            confidence:loops.some(l=>l.start<=cue.end+1&&l.end>=cue.start-1)?Math.min(cue.confidence,.5):cue.confidence,fresh:true});
         });
         const usable=rows.filter(row=>row.end-row.start>=MIN_WINDOW);
         const all=[...keep.map(w=>({...w})),...usable];

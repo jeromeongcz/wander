@@ -6,18 +6,21 @@ import {multiSpeakerRecording} from './helpers/synthetic-recording.mjs';
 import {wordsOf} from '../app/shared/word-align.ts';
 
 // A recognizer stand-in that "hears" the synthetic recording exactly where its tones are, so timing truth is known independently of the code under test.
-const hears=(truth,{garble=false}={})=>({
+const hears=(truth,{garble=false,loop=false}={})=>({
   status:async()=>({engine:{found:true},model:{installed:true},languages:['English','Filipino'],ready:true,download:{state:'idle'}}),
   recognize:async()=>({engine:'stand-in',model:'stand-in',language:'English',words:truth.flatMap(({text,from,to},c)=>{
     const words=wordsOf(text),step=(to-from)/words.length;
-    return words.map((w,i)=>({text:garble&&c===0&&i===1?'zzqx':w,start:+(from+i*step).toFixed(3),end:+(from+(i+1)*step-.02).toFixed(3)}));})}),
+    const said=words.map((w,i)=>({text:garble&&c===0&&i===1?'zzqx':w,start:+(from+i*step).toFixed(3),end:+(from+(i+1)*step-.02).toFixed(3)}));
+    // A stuck recogniser: right after the second cue it prints one phrase over and over.
+    if(loop&&c===1)for(let k=0;k<4;k++)said.push(...['kapisanan','ng','mga'].map((w,j)=>({text:w,start:+(to+k*.3+j*.1).toFixed(3),end:+(to+k*.3+j*.1+.08).toFixed(3)})));
+    return said;})}),
   install:async()=>({}),cancelInstall:()=>({}),close(){},
 });
-async function setup(t,{shift=0,garble=false,missing=false}={}){
+async function setup(t,{shift=0,garble=false,missing=false,loop=false}={}){
   const shots=[4,3,3,2];
   // The recognizer is created after the plan is known, so it reads the truth lazily.
   const box={truth:[]};
-  const lazy={...hears([]),recognize:(...a)=>hears(box.truth,{garble}).recognize(...a)};
+  const lazy={...hears([]),recognize:(...a)=>hears(box.truth,{garble,loop}).recognize(...a)};
   const f=await app(t,{recognizer:lazy}),s=await sequenceControlFixture(f,{shotLengths:shots,duration:12,audio:true});
   const sheet=async()=>(await f.get(s.scope)).body;
   const cues=(await sheet()).audioPlan.scenes.flatMap(x=>x.shots.flatMap(q=>q.cues));
@@ -99,4 +102,14 @@ test('without an installed recogniser the request is refused with the reason',as
   await until(async()=>(await f.get('/projects/'+s.id+'/audio-sources')).body[0].status==='ready','not analysed',30000);
   const r=await f.post(s.scope+'/source-align',{sourceId:id});
   assert.equal(r.status,409);assert.match(r.body.error,/Download the speech model first/);
+});
+
+test('a recogniser stuck repeating a phrase leaves the cue beside it flagged for review, and the others alone',async t=>{
+  const {f,s,truth,id,list}=await setup(t,{loop:true});
+  const r=await f.post(s.scope+'/source-align',{sourceId:id});assert.equal(r.status,202,JSON.stringify(r.body));
+  await finish(f,r.body.id);
+  const {windows}=await list(),by=i=>windows.find(w=>w.sequenceId===truth[i].id);
+  assert.ok(by(1).confidence<.7,'the cue next to the loop is not trusted');
+  assert.ok(by(0).confidence>=.9,'a cue far from the loop is');
+  assert.match((await job(f,r.body.id)).detail,/matched the script poorly/,'the finished notice says so');
 });
