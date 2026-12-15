@@ -2843,3 +2843,7 @@ Approve & switch failed silently when the browser read a clip 0.04 s longer than
 ### Fix: phone preview no longer sticks
 
 On phones the Scene Editor preview scrolls with the page at full width; pinned, it covered the editor. Desktop and tablet keep the pinned preview.
+
+### Caption & Style tab
+
+The Scene Editor tab is renamed from "Captions & Caption Styles" to "Caption & Style". A "Show captions for" choice lists caption text and timing for the shot, its scene, or all scenes, grouped by shot; with no shot chosen the scene (or all scenes) shows instead of a prompt. Style editing still applies to the chosen shot, scene or project via Apply to.

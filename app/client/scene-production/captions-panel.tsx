@@ -116,18 +116,29 @@ function CueRows({production,shot,row}:{production:Production;shot:Shot;row:Shee
 
 /** Scene Editor's Captions tab: the style, inherited from project to scene to shot, and the words and timing. */
 export function CaptionsPanel({production}:{production:Production}){
-  const {sheet,motionTarget:shot,setCaptionDraft}=production;
+  const {sheet,motionTarget:shot,scene,setCaptionDraft}=production;
+  const [chosen,setChosen]=useState<'shot'|'scene'|'all'|null>(null);
   useEffect(()=>()=>setCaptionDraft(null),[setCaptionDraft]);
   if(!sheet)return null;
-  if(!shot)return <p className="muted">Choose a shot to see and change its captions.</p>;
-  const rows=sheet.captions.cues.filter(row=>row.shotId===shot.id);
+  const sceneId=shot?.sceneId??scene;
+  // Without a chosen shot the list shows the scene, or every scene; a chosen shot shows itself unless another view is picked.
+  const view=chosen&&(chosen!=='shot'||shot)&&(chosen!=='scene'||sceneId)?chosen:shot?'shot':sceneId?'scene':'all';
+  const shown=sheet.shots.filter(item=>view==='shot'?item.id===shot?.id:view==='scene'?item.sceneId===sceneId:true);
+  const rowsOf=(item:Shot)=>sheet.captions.cues.filter(row=>row.shotId===item.id);
   return <>
+    <label>Show captions for<select aria-label="Show captions for" value={view} onChange={event=>setChosen(event.target.value as 'shot'|'scene'|'all')}>
+      <option value="shot" disabled={!shot}>This shot</option>
+      <option value="scene" disabled={!sceneId}>This scene</option>
+      <option value="all">All scenes</option>
+    </select></label>
     {!sheet.captions.enabled&&<p role="status" className="warn-text">Captions are switched off for this project in Creative Studio.</p>}
     <p className="muted">Corrections here change the captions only. The approved script stays as it is.</p>
-    <CaptionStylePanel key={shot.id} production={production} shot={shot}/>
+    {shot?<CaptionStylePanel key={shot.id} production={production} shot={shot}/>:<p className="muted">Choose a shot to change its caption style. Use Apply to Scene or Project default to style more than one shot.</p>}
     <h4>Caption text and timing</h4>
-    {rows.length?rows.map(row=><CueRows key={row.sequenceId+':'+row.assetId+':'+row.revision} production={production} shot={shot} row={row}/>)
-      :<p className="muted">This shot has no narration or dialogue.</p>}
+    {shown.every(item=>!rowsOf(item).length)?<p className="muted">{view==='shot'?'This shot has':view==='scene'?'This scene has':'No scene has'} no narration or dialogue.</p>
+      :shown.map(item=>{const rows=rowsOf(item);return rows.length?<div key={item.id} className="caption-shot-group">
+        {view!=='shot'&&<h5>{view==='all'?item.sceneTitle+' · ':''}{item.title}</h5>}
+        {rows.map(row=><CueRows key={row.sequenceId+':'+row.assetId+':'+row.revision} production={production} shot={item} row={row}/>)}</div>:null;})}
     <p className="muted">Embedded captions, a subtitle file, or none is chosen when you export.</p>
   </>;
 }

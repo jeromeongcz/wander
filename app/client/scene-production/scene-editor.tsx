@@ -5,7 +5,7 @@ import {CaptionsPanel} from './captions-panel.tsx';
 import type {EditorTab} from './production-types.ts';
 import type {Production} from './use-production.ts';
 
-const tabs:{id:EditorTab;label:string}[]=[{id:'motion',label:'Motion & Animation'},{id:'audio',label:'Audio & Effects'},{id:'captions',label:'Captions & Caption Styles'}];
+const tabs:{id:EditorTab;label:string}[]=[{id:'motion',label:'Motion & Animation'},{id:'audio',label:'Audio & Effects'},{id:'captions',label:'Caption & Style'}];
 
 /** Scene Editor: three tabs below the shared preview and keyframes. Every panel stays mounted, so changing tab keeps unsaved input. */
 export function SceneEditor({production}:{production:Production}){

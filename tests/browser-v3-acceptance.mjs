@@ -168,7 +168,7 @@ test('the editor tabs and the review fit phone, tablet and desktop widths',async
       assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth+2),true,where+' at '+width);
       if(process.env.SAMPLE_OUT&&(width===375||width===1440))await page.screenshot({path:join(process.env.SAMPLE_OUT,where.replace(/\W+/g,'-')+'-'+width+'.png'),fullPage:true});};
     await panel.getByRole('button',{name:'Scene Editor',exact:true}).click();
-    for(const tab of ['Motion & Animation','Audio & Effects','Captions & Caption Styles']){
+    for(const tab of ['Motion & Animation','Audio & Effects','Caption & Style']){
       const handle=panel.getByRole('tab',{name:tab,exact:true});await handle.evaluate(el=>window.scrollBy(0,el.getBoundingClientRect().top-window.innerHeight*.65));await handle.evaluate(el=>el.click());await fits(tab);
     }
     await panel.locator('.seq-views.is-steps button').filter({hasText:'Scene Preview'}).click();await fits('Scene Preview');

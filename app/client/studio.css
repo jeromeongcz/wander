@@ -2757,3 +2757,6 @@ p.caption-row{display:block}
 
 .caption-modes{display:grid;gap:6px;min-width:0;margin:0;padding:8px 10px;border:1px solid var(--border);border-radius:10px}
 .caption-modes legend{padding:0 4px;font-weight:600}
+
+.caption-shot-group{display:grid;gap:8px;min-width:0}
+.caption-shot-group h5{margin:6px 0 0}

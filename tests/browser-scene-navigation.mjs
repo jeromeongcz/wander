@@ -28,10 +28,10 @@ test('Scene Production has exactly four workspaces and Scene Editor exactly thre
     ['Scene References','Scene Keyframes','Scene Editor','Scene Preview']);
   assert.equal(await panel.getByText('Advanced animation tools').count(),0,'no second navigation repeats the workspaces');
   await workspace('Scene Editor').click();
-  assert.deepEqual(await tabs.getByRole('tab').allTextContents(),['Motion & Animation','Audio & Effects','Captions & Caption Styles']);
+  assert.deepEqual(await tabs.getByRole('tab').allTextContents(),['Motion & Animation','Audio & Effects','Caption & Style']);
   await panel.getByRole('heading',{name:'Scene Editor',exact:true}).waitFor();
-  await tab('Captions & Caption Styles').click();
-  await panel.getByRole('tabpanel',{name:'Captions & Caption Styles'}).getByRole('group',{name:'Caption style'}).waitFor();
+  await tab('Caption & Style').click();
+  await panel.getByRole('tabpanel',{name:'Caption & Style'}).getByRole('group',{name:'Caption style'}).waitFor();
   await workspace('Scene Preview').click();
   await panel.getByRole('heading',{name:'Scene Preview',exact:true}).waitFor();
   assert.equal(await tabs.count(),0,'editor tabs belong to Scene Editor only');
@@ -57,7 +57,7 @@ test('switching editor tabs keeps the player, the playhead, the selection and un
   await panel.getByLabel('Pan (% width)',{exact:true}).fill('-8');
   await position.fill('1.5');
   const posts=[];page.on('request',r=>{if(r.method()==='POST')posts.push(r.url());});
-  for(const name of ['Audio & Effects','Captions & Caption Styles','Motion & Animation'])await tab(name).click();
+  for(const name of ['Audio & Effects','Caption & Style','Motion & Animation'])await tab(name).click();
   assert.equal(await canvas.evaluate(el=>el.isConnected),true,'the player is the same one');
   assert.equal(Number(await position.inputValue()),1.5,'playback position is kept');
   assert.equal(await panel.getByLabel('Pan (% width)',{exact:true}).inputValue(),'-8','the unsaved camera change is kept');
@@ -83,8 +83,8 @@ test('a remembered Audio & Effects workspace opens on the editor’s audio tab, 
   assert.equal(await tab('Audio & Effects').getAttribute('aria-selected'),'true');
   assert.equal(await workspace('Scene Editor').getAttribute('aria-pressed'),'true');
   await tab('Audio & Effects').press('ArrowRight');
-  assert.equal(await tab('Captions & Caption Styles').getAttribute('aria-selected'),'true');
-  await tab('Captions & Caption Styles').press('ArrowRight');
+  assert.equal(await tab('Caption & Style').getAttribute('aria-selected'),'true');
+  await tab('Caption & Style').press('ArrowRight');
   assert.equal(await tab('Motion & Animation').getAttribute('aria-selected'),'true','the arrow keys wrap around');
   assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth+2),true,'no sideways scrolling');
   assert.deepEqual(errors,[]);
