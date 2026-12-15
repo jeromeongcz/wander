@@ -1,7 +1,7 @@
 import {PlaybackWorkspace} from './playback-workspace.tsx';
 import type {Production} from './use-production.ts';
 import {BulkArtwork} from './bulk-artwork.tsx';
-import {ShotSimilarity} from '../shot-preview.tsx';
+import {MotionReview} from './motion-review.tsx';
 import {ShotExternalButtons} from '../external-generation-panel.tsx';
 import {CircleCheck} from 'lucide-react';
 
@@ -21,25 +21,7 @@ export function KeyframeSelection({production}:{production:Production}){
               <BulkArtwork production={production}/>
               <ShotExternalButtons ids={{copy:'shot-copy-prompt',upload:'shot-upload-images'}} copy={()=>setShotPromptOpen(true)} upload={()=>setBatchUploadOpen(true)} copyDisabled={!shotPromptStates.length} uploadDisabled={busy||!shotFrames.length}/>
             </div>
-          <section className="shot-motion-review" aria-label="Motion review">
-              <h4>Motion Review</h4>
-              {!!selectedShot.motionIntents?.length&&<div className="shot-movement-card">{selectedShot.motionIntents.map(intent=><p key={intent.id}><strong>{intent.start}–{intent.end}s</strong> · {intent.visible}</p>)}</div>}
-              <div className="shot-validation-rows">
-                <div><span>Artwork</span><strong>{entireShotVideo?'Covered by entire-shot video':`${approvedStates} approved · ${shotCoveredStates} covered`}</strong></div>
-                <div><span>Playback</span><strong>{nativeShot?nativeMotionLabel:'Not reviewed'}</strong></div>
-                <div><span>Motion &amp; continuity</span><strong>{shotDecision?.motionReviewed?'Confirmed':'Needs confirmation'}</strong></div>
-              </div>
-              <div className="shot-motion-warnings"><ShotSimilarity states={shotVisuals} exempt={entireShotVideo||!(selectedShot.motionIntents?.length)&&!selectedShot.sequences.some(seq=>seq.method==='frames'&&(seq.poses.length>1||seq.actions?.length))}/>
-              {!nativeShot&&<small>{shotDecision?.reason??'Load native playback to review this shot.'}</small>}
-              {shotDecision?.ready&&!shotDecision.scenePlanApproved&&<small>Approve the scene’s shot plan before approving this shot.</small>}
-              {shotDecision?.ready&&!shotDecision.motionReviewed&&<small>Confirm motion and continuity before approving this shot.</small>}
-              {shotDecision?.approved&&<small>Changes to artwork or timing require a new motion review.</small>}</div>
-              {nativeShot&&shotDecision?.motionBasis===nativeShot.motionReviewVersions?.[selectedShot.id]&&shotDecision?.motionBasis&&!shotDecision.motionReviewed&&<>
-                <label><input type="checkbox" checked={motionConfirmation===motionConfirmationKey} onChange={event=>setMotionConfirmation(event.target.checked?motionConfirmationKey:'')}/> I reviewed the intended movement and continuity.</label>
-                <button type="button" disabled={busy||motionConfirmation!==motionConfirmationKey} onClick={()=>{setMotionConfirmation('');void act('Saving motion review','/confirm-shot-motion',{shotId:selectedShot.id,fps,basis:shotDecision.motionBasis,confirmed:true});}}>Confirm Motion &amp; Continuity</button>
-              </>}
-              <button type="button" className="shot-full-action primary" title={!shotDecision?.scenePlanApproved?'Approve the scene shot plan first':!shotDecision?.ready?'Resolve shot readiness first':!shotDecision?.motionReviewed?'Confirm motion and continuity first':undefined} disabled={busy||!shotDecision?.ready||!shotDecision.scenePlanApproved||!shotDecision.motionReviewed||shotDecision.approved} onClick={()=>void act('Approving shot','/approve-shots',{shotId:selectedShot.id,fps,expectedVersions:{[selectedShot.id]:shotDecision?.fingerprint}})}>Approve Shot</button>
-            </section>
+          <MotionReview production={production}/>
         </>:(()=>{const complete=rows.length>0&&approved+covered>=rows.length;const actions=<div className="selection-step selection-artwork" role="group" aria-label="Artwork actions">
           <h4>{sceneShots.length||allShots.length?'Artwork Actions':'Artwork'}</h4>
           {rows.length>0&&<div className="artwork-summary">

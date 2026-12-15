@@ -2662,3 +2662,13 @@ details.vi-card>summary{flex-wrap:wrap}details.vi-card>summary .vi-title{flex:1 
 .keyframe-preview-details dt{font-size:11px;color:var(--muted)}
 .keyframe-preview-details dd{margin:0;overflow-wrap:anywhere}
 .keyframe-preview-actions{display:flex;flex-wrap:wrap;gap:8px;justify-content:flex-end;align-items:center}
+.motion-source{display:flex;flex-wrap:wrap;gap:6px 12px;margin:0}
+.motion-source dt{color:var(--muted)}
+.motion-source dd{margin:0;font-weight:600}
+.motion-planned ul{margin:4px 0 0;padding-left:18px}
+.motion-planned small{color:var(--muted)}
+.camera-presets{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:6px}
+.camera-presets button{min-width:0;min-height:40px;white-space:normal}
+.camera-presets button[aria-pressed=true]{border-color:var(--accent);background:color-mix(in srgb,var(--accent) 24%,var(--control))}
+.motion-intensity{display:grid;grid-template-columns:auto minmax(0,1fr) 48px;gap:10px;align-items:center}
+.motion-actions{display:flex;flex-wrap:wrap;gap:8px}

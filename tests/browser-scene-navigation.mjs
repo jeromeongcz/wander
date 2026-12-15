@@ -50,6 +50,7 @@ test('switching editor tabs keeps the player, the playhead, the selection and un
   const position=panel.getByLabel('Preview position',{exact:true});
   await position.waitFor();
   const canvas=await panel.getByRole('region',{name:'Sequence preview'}).locator('canvas').elementHandle();
+  await panel.getByText('Advanced motion settings',{exact:true}).click();
   const timeline=panel.getByRole('region',{name:'Motion timeline'});
   await timeline.getByRole('button',{name:'track camera',exact:true}).click();
   await panel.getByRole('checkbox',{name:/Override automatic camera movement/}).check();
