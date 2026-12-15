@@ -2672,3 +2672,18 @@ details.vi-card>summary{flex-wrap:wrap}details.vi-card>summary .vi-title{flex:1 
 .camera-presets button[aria-pressed=true]{border-color:var(--accent);background:color-mix(in srgb,var(--accent) 24%,var(--control))}
 .motion-intensity{display:grid;grid-template-columns:auto minmax(0,1fr) 48px;gap:10px;align-items:center}
 .motion-actions{display:flex;flex-wrap:wrap;gap:8px}
+.audio-group,.audio-timing{border:1px solid var(--border);border-radius:var(--radius-control);padding:6px 10px;min-width:0}
+.audio-group>summary,.audio-timing>summary{display:flex;justify-content:space-between;gap:8px;align-items:center;min-height:36px;cursor:pointer}
+.audio-group>summary span,.audio-timing>summary span{color:var(--muted);font-size:12px}
+.audio-group[open]{display:grid;gap:8px}
+.audio-cue{display:grid;gap:6px;min-width:0;padding:8px 0;border-top:1px solid var(--border)}
+.audio-cue audio{width:100%;max-width:420px}
+.audio-cue-head{display:flex;justify-content:space-between;gap:8px;align-items:center}
+.audio-words{margin:0}
+.audio-cue-actions,.audio-volume{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.audio-volume>label{display:flex;gap:8px;align-items:center;flex:1 1 220px;min-width:0}
+.audio-volume input[type=range]{flex:1;min-width:0}
+.audio-upload{display:inline-flex;align-items:center;gap:6px;flex-wrap:wrap}
+.audio-upload input{max-width:100%}
+.audio-enabled{display:flex;gap:8px;align-items:center}
+.audio-prompt{width:100%}

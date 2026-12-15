@@ -115,7 +115,7 @@ export function useSequenceProduction({project,scenes,assets,jobs,savedImagesKey
   const [videoRefresh,setVideoRefresh]=useState<Record<string,number>>({});
   const sceneIds=new Set(scenes.map(s=>s.id));
   // Sequence preparation and analysis jobs, by stored kind rather than label.
-  const relevant=jobs.filter(j=>(j.project_id===project.id||!!j.scene_id&&sceneIds.has(j.scene_id))&&(j.sequence_operation==='prepare'||j.sequence_operation==='landmarks'));
+  const relevant=jobs.filter(j=>(j.project_id===project.id||!!j.scene_id&&sceneIds.has(j.scene_id))&&(j.sequence_operation==='prepare'||j.sequence_operation==='landmarks'||j.sequence_operation==='audio'));
   const active=relevant.find(j=>j.state==='running');
   const preparing=preparingJob?jobs.find(j=>j.id===preparingJob.id):undefined;
   useEffect(()=>{

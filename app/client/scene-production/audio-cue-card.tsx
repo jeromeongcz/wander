@@ -1,0 +1,88 @@
+import {Copy,Upload,Volume2,VolumeX} from 'lucide-react';
+import {useState} from 'react';
+import {media,type Sheet,type Shot} from './production-types.ts';
+import type {Production} from './use-production.ts';
+import {CueMixEditor} from '../production-timelines.tsx';
+import {Popup} from '../popup.tsx';
+import {uploadSound} from '../api.ts';
+import {copyText} from '../copy-text.ts';
+import {audioPrompt} from '../../shared/audio-prompt.ts';
+import type {Sequence} from '../../shared/sequences.ts';
+
+export type Cue=Sheet['audio'][number];
+
+/** One cue: what it says, when it plays, its recording and its mix. Exact settings stay folded away. */
+export function AudioCueCard({production,cue,shot,sequence,shotNumber}:{production:Production;cue:Cue;shot:Shot;sequence:Sequence;shotNumber:number}){
+  const {project,scenes,assets,sheet,refresh,setError,setStatus,setWork,upload,setUpload,busy,waveformWork,setWaveformWork,setAsking,audioEditId,sceneIds,act}=production;
+  const speech=cue.kind==='narration'||cue.kind==='dialogue';
+  const localScene=scenes.find(item=>item.id===shot.localSceneId);
+  const speaker=cue.kind==='dialogue'?shot.sequences.find(item=>item.kind==='character'&&item.subjectId===sequence.subjectId)?.name??cue.title:undefined;
+  const planned=sequence.end-sequence.start;
+  const [volume,setVolume]=useState<number|null>(null),[prompt,setPrompt]=useState(''),[copied,setCopied]=useState('');
+  const gain=Math.round(cue.mix.gain*100),shown=volume??gain;
+  const saveGain=(next:number)=>void act('Saving cue mix','/audio-mix',{sequenceId:cue.id,assetId:cue.assetId,revision:cue.mix.revision,
+    gain:next,trimStart:cue.mix.trimStart,trimEnd:cue.mix.trimEnd,fadeIn:cue.mix.fadeIn,fadeOut:cue.mix.fadeOut}).then(()=>setVolume(null));
+  // An uploaded file is kept in the scene and assigned to this cue at once.
+  async function addRecording(file:File){
+    setWork('Importing audio');setError('');
+    try{
+      const saved=await uploadSound(localScene!.id,'voice',file,(done,total)=>setUpload({done,total})) as {id?:string}|undefined;
+      refresh();
+      if(!saved?.id){setStatus('Recording imported. Assign it under Advanced.');return;}
+      setWork('');
+      await act('Assigning recording','/audio',{sequenceId:cue.id,sourceId:saved.id});
+    }catch(e){setError(e instanceof Error?e.message:'Could not import audio.');}
+    finally{setUpload(null);setWork('');}
+  }
+  return <div className="v2-cue-card audio-cue" id={'cue-'+project.id+'-'+cue.id} data-selected={audioEditId===cue.id}>
+    <div className="audio-cue-head"><strong>{speaker??cue.title}</strong><span className={'vi-pill '+(cue.hasAudio?'approved':'locked')}>{cue.hasAudio?'Ready':'Not prepared'}</span></div>
+    {sequence.description&&<p className={speech?'audio-words':'muted'}>{sequence.description}</p>}
+    <small className="muted">Shot {shotNumber} · {sequence.start}–{sequence.end}s{cue.duration!=null?` · recording ${cue.duration.toFixed(2)}s`:''}{speech?` · ${cue.language}`:''}{speech&&cue.engine?' · '+cue.engine+' local speech':''}</small>
+    {cue.assetId&&<audio controls preload="none" src={media(cue.assetId)} aria-label={cue.title+' recording'}/>}
+    {cue.assetId&&<div className="audio-volume">
+      <label>Volume<input type="range" aria-label={cue.title+' volume'} min={speech?5:0} max={100} step={1} value={shown} disabled={busy} onChange={event=>setVolume(Number(event.target.value))}/><output>{shown}%</output></label>
+      {volume!==null&&volume!==gain&&<button type="button" disabled={busy} onClick={()=>saveGain(volume/100)}>Save volume</button>}
+      {!speech&&<button type="button" disabled={busy} onClick={()=>saveGain(cue.mix.gain===0?1:0)}>{cue.mix.gain===0?<Volume2 size={15} aria-hidden="true"/>:<VolumeX size={15} aria-hidden="true"/>} {cue.mix.gain===0?'Unmute':'Mute'}</button>}
+    </div>}
+    <div className="audio-cue-actions">
+      {localScene&&<label className="audio-upload"><Upload size={15} aria-hidden="true"/> Upload recording<input type="file" accept=".wav,.mp3,audio/wav,audio/mpeg" aria-label={'Upload recording for '+cue.title} disabled={busy||!!upload}
+        onChange={event=>{const file=event.target.files?.[0];event.target.value='';if(file)void addRecording(file);}}/></label>}
+      <button type="button" onClick={()=>{setCopied('');setPrompt(audioPrompt({kind:cue.kind,words:sequence.description||cue.title,language:cue.language,speaker,direction:speech?sequence.action:undefined,seconds:planned}));}}><Copy size={15} aria-hidden="true"/> Copy Audio Prompt</button>
+      {speech&&cue.engine&&!cue.hasAudio&&<button type="button" disabled={busy} onClick={()=>void act('Preparing timed audio','/audio',{sequenceId:cue.id})}>Generate local speech</button>}
+      {speech&&cue.engine&&cue.hasAudio&&<button type="button" disabled={busy} onClick={()=>setAsking({title:'Replace this cue with new local speech?',confirm:'Replace speech',lines:['The speech is made on this computer. No AI tokens are used.','The original recording is kept.'],
+        run:()=>void act('Regenerating local speech','/audio',{sequenceId:cue.id,replaceSpeech:true})})}>Regenerate this cue</button>}
+    </div>
+    {speech&&!cue.engine&&<small className="muted">No local {cue.language} voice is set up. Upload a recording.</small>}
+    {!!cue.versions.length&&<details><summary>Recording history ({cue.versions.length})</summary>{cue.versions.map((version,i)=><div key={version.id??version.assetId+i} className="form">
+      <small>{version.source} · {version.duration.toFixed(2)}s · {version.compatible?'Matches current cue':'Earlier script, voice or timing'}</small>
+      <audio controls preload="none" src={media(version.assetId)} aria-label={cue.title+' earlier recording'}/>
+      {version.compatible&&version.id&&<button type="button" disabled={busy} onClick={()=>void act('Restoring previous recording','/audio-restore',{sequenceId:cue.id,versionId:version.id})}>Restore recording</button>}
+    </div>)}</details>}
+    <details><summary>Advanced</summary>
+      {cue.assetId&&<CueMixEditor key={cue.id+':'+cue.assetId+':'+cue.mix.revision} src={media(cue.assetId)} title={cue.title} duration={cue.duration} mix={cue.mix} speech={speech} disabled={busy||!!waveformWork} onWaveformWork={setWaveformWork}
+        onSave={edit=>void act('Saving cue mix','/audio-mix',{sequenceId:cue.id,assetId:cue.assetId,revision:cue.mix.revision,...edit})} onReset={()=>void act('Resetting cue mix','/audio-mix',{sequenceId:cue.id,assetId:cue.assetId,revision:cue.mix.revision,gain:1,trimStart:0,trimEnd:null,fadeIn:0,fadeOut:0})}/>}
+      {speech&&cue.language==='English'&&<label>{cue.kind==='narration'?'Project narration voice':'Voice for this character'}<select disabled={busy} value={cue.voice} onChange={event=>void act('Saving local voice','/voice',{sequenceId:cue.id,voice:event.target.value})}>
+        {!sheet!.voiceOptions?.some(option=>option.id===cue.voice)&&<option value={cue.voice}>Saved voice (not currently available)</option>}
+        {sheet!.voiceOptions?.map(option=><option key={option.id} value={option.id}>{option.label}</option>)}
+      </select></label>}
+      {speech&&cue.engine==='macOS system voice'&&<small>Local speech without phoneme timing. Captions use the measured audio duration.</small>}
+      <form className="form" onSubmit={event=>{
+        event.preventDefault();const data=new FormData(event.currentTarget);
+        const transcript=String(data.get('transcript')??'').trim();
+        void act('Assigning recording','/audio',{sequenceId:cue.id,sourceId:data.get('recording'),analyse:data.get('analysis')==='on',...(transcript?{transcript}:{})});
+      }}>
+        <label>Existing recording<select required name="recording" defaultValue="" disabled={busy}>
+          <option value="">Choose WAV or MP3</option>{assets.filter(item=>['audio/wav','audio/mpeg'].includes(item.mime)&&item.scene_id&&sceneIds.has(item.scene_id)).map(item=><option key={item.id} value={item.id}>{item.name}</option>)}</select></label>
+        {speech&&<label>Recording transcript for captions (optional)<textarea name="transcript" maxLength={500} rows={2} disabled={busy} placeholder="Leave blank to use the approved script."/></label>}
+        {cue.kind==='dialogue'&&<label><input type="checkbox" name="analysis" disabled={busy}/> Analyze mouth timing with local Rhubarb (approximate; review the result)</label>}
+        <button disabled={busy}>Assign recording</button>
+      </form>
+    </details>
+    {prompt&&<Popup title={'Audio prompt · '+cue.title} onClose={()=>setPrompt('')}>
+      <textarea className="audio-prompt" aria-label="Audio prompt text" readOnly rows={9} value={prompt}/>
+      <button type="button" className="primary" onClick={()=>void copyText(prompt).then(()=>setCopied('Copied.'),()=>setCopied('Select the text and copy it.'))}>Copy prompt</button>
+      {copied&&<p role="status">{copied}</p>}
+      <small className="muted">Use any recording tool, then upload the file on this cue. Nothing is sent from here.</small>
+    </Popup>}
+  </div>;
+}
