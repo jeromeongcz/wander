@@ -2559,7 +2559,7 @@ dialog.shot-reference-preview img{display:block;max-width:100%;max-height:70svh;
 .sidebar button .nav-long,.sidebar button .nav-short{font-style:normal}
 .sidebar button .nav-short{display:none}
 @media(max-width:1100px){.sidebar button .nav-long{display:none}.sidebar button .nav-short{display:inline}}
-@media(max-width:620px){.sidebar nav button,.narrow .sidebar nav button{white-space:normal;line-height:1.15;text-align:center;flex:1 1 0}}
+@media(max-width:620px){.sidebar nav button,.narrow .sidebar nav button{white-space:normal;line-height:1.15;text-align:center;flex:1 1 0;min-width:min-content;padding-inline:1px}}
 .discovery-head{margin-bottom:16px}
 .discovery-toggle{display:none}
 .discovery-layout{display:grid;grid-template-columns:minmax(230px,290px) minmax(0,1fr);gap:14px;align-items:start}

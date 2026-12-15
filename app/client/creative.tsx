@@ -224,7 +224,9 @@ export function CreativePlanner({project,document,routes,limits,active,jobs=[],o
   const approveAllVisuals=()=>{if(!draft)return;setDraft({...draft,artDirection:approveSpec(draft.artDirection??emptyVisual()),characters:draft.characters.map(c=>c.identity?{...c,identity:approveSpec(c.identity)}:c),environments:draft.environments.map(e=>e.identity?{...e,identity:approveSpec(e.identity)}:e),props:(draft.props??[]).map(x=>approveSpec(x))});};
   const navigationBlock=(id:Tab)=>visualBlock(id)??((id==='identity'||id==='scenes'||id==='review')
     ?speechGate?'Speech overflows a scene. Fix it in Speech & Timing first.'
-      :stagePending||newVideo?'Approve the script in Script Writing first.':undefined
+      :stagePending||newVideo?'Approve the script in Script Writing first.'
+      // With no saved script these steps have nothing to show.
+      :!persisted.draft?'Generate a creative plan, or save a script in Script Writing, first.':undefined
     :id==='timing'&&stagePending&&!timingCorrection?'Approve the script first. Speech & Timing opens after approval, or when a scene or shot needs timing corrections.'
     :undefined);
   const tabBlocked=(id:Tab)=>!!navigationBlock(id);
