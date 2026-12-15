@@ -2837,3 +2837,9 @@ p.caption-row{display:block}
 .audio-manual{display:flex;flex-wrap:wrap;gap:10px;align-items:end}
 .audio-manual label{display:grid;gap:3px;font-size:12px;color:var(--muted)}
 .audio-manual input{max-width:110px}
+.audio-engine label{display:grid;gap:3px;font-size:12px;color:var(--muted);margin-top:8px}
+.audio-engine textarea,.audio-engine select,.audio-engine input{max-width:100%;min-width:0}
+.audio-engine-folder{display:flex;flex-wrap:wrap;gap:10px;align-items:end}
+.audio-engine-folder input{min-width:min(100%,320px)}
+.audio-engine h3{margin:14px 0 0;font-size:14px}
+.audio-engine-test{display:grid;gap:6px}

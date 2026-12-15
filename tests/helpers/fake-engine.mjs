@@ -1,0 +1,29 @@
+import { chmod, mkdir, truncate, writeFile } from 'node:fs/promises';
+import { join } from 'node:path';
+import { EXPECTED_FILES } from '../../app/server/audio-production/engines/zonos3.mjs';
+
+/** A stand-in for the engine folder: the three model files at their real sizes (sparse), and a "python" that runs a fake worker with the real protocol. */
+export async function fakeEngine(root) {
+  const dir = join(root, 'zonos3');
+  await mkdir(join(dir, 'gguf'), { recursive: true });
+  await mkdir(join(dir, 'src', '.venv', 'bin'), { recursive: true });
+  for (const [name, size] of Object.entries(EXPECTED_FILES)) { const file = join(dir, 'gguf', name); await writeFile(file, ''); await truncate(file, size); }
+  const worker = join(root, 'fake-worker.mjs'), pidFile = join(root, 'worker.pid');
+  await writeFile(worker, `
+import { writeFileSync, renameSync } from 'node:fs';
+const job = JSON.parse(process.argv[3]), item = job.items[0];
+const say = (event, fields = {}) => console.log(JSON.stringify({ event, ...fields }));
+writeFileSync(${JSON.stringify(pidFile)}, String(process.pid));
+say('loaded', { load_s: 0.1, mlx_peak_gb: 1.5, peak_rss_gb: 2, saw_secret: !!process.env.WANDERHUB_TEST_SECRET, offline: process.env.HF_HUB_OFFLINE });
+if (item.text.includes('MODE:crash')) { console.error('Traceback: the model file is broken'); process.exit(1); }
+say('ref_embedding', { seconds: 0.1 });
+if (item.text.includes('MODE:slow')) await new Promise(r => setTimeout(r, 60000));
+const { wavOf } = await import(${JSON.stringify(new URL('./synthetic-recording.mjs', import.meta.url).href)});
+if (!item.text.includes('MODE:nofile')) { writeFileSync(item.out + '.part', wavOf([['tone', 2]], 24000)); renameSync(item.out + '.part', item.out); }
+say('done', { out: item.out, gen_s: 0.5, audio_s: 2, rtf: 0.25, mlx_peak_gb: 1.6, peak_rss_gb: 2.1 });
+`);
+  const python = join(dir, 'src', '.venv', 'bin', 'python');
+  await writeFile(python, `#!/bin/sh\nexec node ${JSON.stringify(worker)} "$@"\n`);
+  await chmod(python, 0o755);
+  return { dir, pidFile };
+}
