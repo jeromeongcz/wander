@@ -25,6 +25,7 @@ import { createPublish } from './publish.mjs';
 import { createGates } from './gates.mjs';
 import { createHeavyLock } from './heavy-lock.mjs';
 import { createMusic, MusicError } from './music.mjs';
+import { createAudioSources, SourceError } from './audio-sources.mjs';
 import { createMediaCandidates, MediaCandidateError } from './media-candidates.mjs';
 import { createPictures } from './references/pictures.mjs';
 import {retireGeneration} from './retire-generation.mjs';
@@ -129,6 +130,7 @@ export async function start({port=4318, dir=join(mainDir,'workspace'), developme
   const sequenceProvider={has:id=>sequences.has(id),approvalStatus:id=>sequences.approvalStatus(id),exportSnapshot:(id,opts)=>sequences.exportSnapshot(id,opts),exportVersion:(id,scene,opts)=>sequences.exportVersion(id,scene,null,opts?.fps),approveComposition:(id,fps)=>sequences.approveComposition(id,fps),revokeComposition:id=>sequences.revokeComposition(id)};
   const gates=createGates({store,publish,creative,motion,timeline,sequences:sequenceProvider});
   const music=createMusic({store,media});
+  const audioSources=createAudioSources({store,media,publish});
   // Coverage is resolved from the approved plan at the time of each request, so the sequence service is reached lazily.
   const mediaCandidates=createMediaCandidates({store,media,resolveCoverageTarget:(projectId,fingerprint,mode)=>sequences.videoCoverageTarget(projectId,fingerprint,mode),resolveCoverage:(projectId,fingerprint,coverage)=>coverage==='keyframe'?sequences.keyframeCoverage(projectId,fingerprint,coverage):sequences.openingCoverage(projectId,fingerprint,coverage)});
   // CR-002: the machine-wide lock file is used by the real launchers only (machineLock), so tests keep their own locks.
@@ -137,7 +139,7 @@ export async function start({port=4318, dir=join(mainDir,'workspace'), developme
   const requirements=createRequirements({store,publish,artwork});
   const imagegen=createPictures({store,publish,requirements});
   const referenceUpload=createReferenceUpload({store,media,publish,requirements});
-  sequences=createSequenceProduction({store,creative,imagegen,publish,media,lock:heavyLock,exporter});
+  sequences=createSequenceProduction({store,creative,imagegen,publish,media,lock:heavyLock,exporter,sources:audioSources});
   const artworkReview=createArtworkReview({store,media,creative,sequences,requirements,imagegen,publish});
   store.exec(`CREATE TABLE IF NOT EXISTS scene_import_jobs(job_id TEXT PRIMARY KEY REFERENCES jobs(id));
     INSERT OR IGNORE INTO scene_import_jobs SELECT id FROM jobs WHERE stage IN ('Receiving file','Saving asset','Import failed','Import cancelled','Import interrupted')
@@ -300,7 +302,8 @@ export async function start({port=4318, dir=join(mainDir,'workspace'), developme
   }
 
   async function assetResponse(req,res,id) {
-    const a=expect(get('SELECT * FROM assets WHERE id=?',id),'Asset');
+    // A project recording is served like an asset, so the player and the export use one address form.
+    const a=get('SELECT * FROM assets WHERE id=?',id)??expect(audioSources.lookup(id),'Asset');
     return rangeResponse(req,res,join(media,a.id),a.mime);
   }
   async function rangeResponse(req,res,file,mime) {
@@ -381,6 +384,29 @@ export async function start({port=4318, dir=join(mainDir,'workspace'), developme
         throw error;
       }
     }
+    // Project recordings: one uploaded WAV or MP3 for the project or chosen scenes. Metadata is JSON; the upload and the file are streamed.
+    const sourceFile=idRoute('projects',`/audio-sources/(${uuid})`).exec(p);
+    const sourceAnalyse=idRoute('projects',`/audio-sources/(${uuid})/analyse`).exec(p);
+    const sourceList=idRoute('projects','/audio-sources').exec(p);
+    if(sourceList||sourceFile||sourceAnalyse){
+      try{
+        if(sourceList&&method==='GET')return reply(res,200,audioSources.list(sourceList[1]));
+        if(sourceList&&method==='POST'){
+          let name,scenes;
+          try{name=decodeURIComponent(req.headers['x-file-name']??'');scenes=JSON.parse(decodeURIComponent(req.headers['x-source-scenes']??'[]'));}catch{throw new Fault(400,'Invalid upload headers.');}
+          const scope=req.headers['x-source-scope'];
+          const coverage=sequences.sourceCoverage(sourceList[1],scope,scenes);
+          const saved=await audioSources.upload(sourceList[1],{name,size:Number(req.headers['content-length']),contentType:req.headers['content-type'],stream:req,scope,...coverage});
+          publish();return reply(res,201,saved);
+        }
+        if(sourceAnalyse&&method==='POST'){const saved=audioSources.reanalyse(sourceAnalyse[1],sourceAnalyse[2]);return reply(res,202,saved);}
+        if(sourceFile&&method==='DELETE')return reply(res,200,await audioSources.remove(sourceFile[1],sourceFile[2]));
+      }catch(error){
+        req.resume();
+        if(error instanceof SourceError)throw new Fault(error.status,error.message);
+        throw error;
+      }
+    }
     // Background music: one project-level track for now. Metadata and settings are JSON; the file is streamed.
     const musicFile=idRoute('projects','/music/file').exec(p);
     if(method==='GET'&&musicFile){
@@ -448,7 +474,7 @@ export async function start({port=4318, dir=join(mainDir,'workspace'), developme
       });
       if(activeProjectJob||get("SELECT id FROM jobs WHERE state IN ('running','queued') AND scene_id IN (SELECT id FROM scenes WHERE project_id=?) LIMIT 1",id))throw new Fault(409,'Wait for active project jobs to finish before deleting this project.');
       const references=new Map(tables.map(table=>[table,all('PRAGMA foreign_key_list("'+table.replaceAll('"','""')+'")')]));
-      const musicIds=music.fileIdsFor(id);
+      const musicIds=music.fileIdsFor(id),sourceIds=audioSources.fileIdsFor(id);
       const mediaIds=mediaCandidates.fileIdsFor(id);
       tx(()=>{
         store.exec('PRAGMA defer_foreign_keys=ON');
@@ -486,6 +512,7 @@ export async function start({port=4318, dir=join(mainDir,'workspace'), developme
         run('DELETE FROM projects WHERE id=?',project.id);
       });
       await music.removeFiles(musicIds);
+      await audioSources.removeFiles(sourceIds);
       await mediaCandidates.removeFiles(mediaIds);
       publish();return reply(res,200,{id});
     }
@@ -635,7 +662,7 @@ export async function start({port=4318, dir=join(mainDir,'workspace'), developme
     if(method==='GET'&&planningBudget)return reply(res,200,sequences.planningBudget(planningBudget[1],{shotId:url.searchParams.get('shotId')||undefined,sceneId:url.searchParams.get('sceneId')||undefined}));
     const seqRoute=idRoute('projects','/sequences').exec(p);
     if(method==='GET'&&seqRoute)return reply(res,200,sequences.inspect(seqRoute[1],{fps:url.searchParams.has('fps')?Number(url.searchParams.get('fps')):undefined}));
-    const seqAction=idRoute('projects','/sequences/(prepare|approve-frames|audio|audio-restore|audio-accept|audio-discard|voice-delivery|voice-audition|voice-profile|cue-direction|audio-levels|audio-mix|caption-style|caption-cues|voice|preview|confirm-shot-motion|approve-shots|adjust-motion|attach-layer|landmarks|disable-mouth|production-assets|output-rate|visual-review)').exec(p);
+    const seqAction=idRoute('projects','/sequences/(prepare|approve-frames|audio|audio-restore|audio-accept|audio-discard|voice-delivery|voice-audition|voice-profile|cue-direction|source-windows|source-apply|source-clear|audio-levels|audio-mix|caption-style|caption-cues|voice|preview|confirm-shot-motion|approve-shots|adjust-motion|attach-layer|landmarks|disable-mouth|production-assets|output-rate|visual-review)').exec(p);
     if(method==='POST'&&seqAction){
       const body=await jsonBody(req,seqAction[2]==='approve-shots'?104_000:16_384);
       if(seqAction[2]==='visual-review')return reply(res,200,sequences.saveVisualReview(seqAction[1],body));
@@ -652,6 +679,9 @@ export async function start({port=4318, dir=join(mainDir,'workspace'), developme
       if(seqAction[2]==='caption-cues')return reply(res,200,sequences.saveCaptionCues(seqAction[1],body));
       if(seqAction[2]==='voice')return reply(res,200,sequences.setVoice(seqAction[1],body));
       if(seqAction[2]==='audio-restore')return reply(res,200,sequences.restoreAudio(seqAction[1],body));
+      if(seqAction[2]==='source-windows')return reply(res,200,sequences.saveWindows(seqAction[1],body));
+      if(seqAction[2]==='source-apply')return reply(res,202,await sequences.applyWindows(seqAction[1],body));
+      if(seqAction[2]==='source-clear')return reply(res,200,sequences.clearWindows(seqAction[1],body));
       if(seqAction[2]==='voice-profile')return reply(res,200,sequences.setProfile(seqAction[1],body));
       if(seqAction[2]==='cue-direction')return reply(res,200,sequences.setDirection(seqAction[1],body));
       if(seqAction[2]==='audio-levels')return reply(res,200,sequences.setLevel(seqAction[1],body));
@@ -856,7 +886,7 @@ export async function start({port=4318, dir=join(mainDir,'workspace'), developme
     });
     // Orphans can remain if the process died between file staging/rename and the SQLite commit.
     for (const file of await readdir(media)) {
-      if (new RegExp(`^${uuid}\\.part$`).test(file) || (new RegExp(`^${uuid}$`).test(file) && !get('SELECT id FROM assets WHERE id=?',file) && !mediaCandidates.isKnownFile(file)))
+      if (new RegExp(`^${uuid}\\.part$`).test(file) || (new RegExp(`^${uuid}$`).test(file) && !get('SELECT id FROM assets WHERE id=?',file) && !mediaCandidates.isKnownFile(file) && !audioSources.isKnownFile(file) && !get('SELECT id FROM project_music WHERE id=?',file)))
         await rm(join(media,file),{force:true});
       else if (new RegExp(`^${uuid}\\.thumb\\.png$`).test(file) && !mediaCandidates.isKnownFile(file))
         await rm(join(media,file),{force:true});

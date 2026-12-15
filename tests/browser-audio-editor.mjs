@@ -7,6 +7,7 @@ import {join} from 'node:path';
 import {chromium} from 'playwright-core';
 import {app,until,job} from './helpers/app-fixtures.mjs';
 import {sequenceControlFixture} from './helpers/sequence-control-fixture.mjs';
+import {multiSpeakerRecording} from './helpers/synthetic-recording.mjs';
 
 // Scene Production V3, Phase 5: audio and visual effects in compact groups over the existing audio and render services.
 const launch=()=>chromium.launch({executablePath:process.env.WANDERER_BROWSER,args:['--no-sandbox','--disable-dev-shm-usage']});
@@ -34,7 +35,7 @@ test('only groups with cues are shown, with the approved words and a prompt for 
   const ui=await open(t);
   await ui.group('Narration').waitFor();
   assert.deepEqual(await ui.audio.locator('.audio-group>summary strong').allTextContents(),
-    ['Voice profiles','Prompt for an outside audio tool','Sound levels','Narration','Ambience','Sound Effects','Visual Effects']);
+    ['Voice profiles','Prompt for an outside audio tool','Upload a whole recording','Sound levels','Narration','Ambience','Sound Effects','Visual Effects']);
   await ui.audio.getByText(/Nothing planned for: Character Dialogue, Scene Music/).waitFor();
   const card=ui.group('Narration').locator('.v2-cue-card').first();
   await card.getByText('The forest grew quiet as the traveler followed the last light.',{exact:true}).waitFor();
@@ -183,4 +184,27 @@ test('a visual effect is switched off and on with what the renderer really draws
   await until(async()=>(await sheet()).adjustments[ui.setup.shot.id+'-fog']===undefined,'the effect was not switched back on');
   assert.equal(await ui.page.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth+2),true,'no sideways scrolling');
   assert.deepEqual(ui.errors,[]);
+});
+
+test('a whole recording is uploaded, analysed, cut into windows by the plan and used by the cue, on a phone too',async t=>{
+  for(const viewport of [{width:1280,height:900},{width:390,height:844}]){
+    const ui=await open(t,{viewport});
+    const plan=(await ui.f.get(ui.setup.scope)).body.audioPlan,cues=plan.scenes.flatMap(x=>x.shots.flatMap(q=>q.cues));
+    const group=ui.audio.locator('details.recording-sources');
+    await group.locator('summary').click();
+    await group.getByLabel('Choose a recording').setInputFiles({name:'session.wav',mimeType:'audio/wav',buffer:multiSpeakerRecording(cues,plan.seconds,()=>220)});
+    await group.getByRole('button',{name:'Upload recording'}).click();
+    const source=group.getByRole('region',{name:'Recording session.wav'});
+    await source.getByText('Analysed',{exact:true}).waitFor();
+    await source.getByRole('img',{name:/Waveform of session.wav/}).waitFor();
+    await source.getByRole('button',{name:/Suggest windows from the plan/}).click();
+    await source.getByRole('button',{name:'Save windows',exact:true}).click();
+    await source.getByText(/Cuts fall in silence/).first().waitFor();
+    await source.getByRole('checkbox',{name:/Cue 01/}).check();
+    await source.getByRole('button',{name:/Create takes \(1\)/}).click();
+    await source.getByText('In use',{exact:true}).waitFor();
+    await until(async()=>(await ui.f.get(ui.setup.scope)).body.audio.find(a=>a.id===cues[0].id)?.hasAudio===true,'the cue has no take from the recording');
+    assert.equal(await ui.page.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth+2),true,'no sideways scrolling at '+viewport.width);
+    assert.deepEqual(ui.errors,[]);
+  }
 });
