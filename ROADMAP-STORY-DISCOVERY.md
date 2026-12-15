@@ -19,8 +19,8 @@ A top-level workspace to brainstorm, research, refine and save story ideas befor
 - [x] 2: AI replies, story cards, follow-ups, status, retry and cancel, Copy Prompt and Import (approved; checked with a fake provider only).
 - [x] 3: refinement, versions, saved stories library (approved).
 - [x] 4: research, sources, fact and fiction classification (approved; no real search has run).
-- [ ] 5 (implemented, awaiting review): Create Project.
-- [ ] 6: end-to-end, migration, failure, recovery, accessibility and performance checks; documentation.
+- [x] 5: Create Project (approved).
+- [ ] 6 (implemented, awaiting review): end-to-end, upgrade, recovery, duplicate, accessibility, performance and regression checks.
 
 ## Data and API
 Discovery tables are prefixed `discovery_` and hold no foreign key to projects, scenes or assets, because deleting a project removes every row that references it. They are created by `app/server/discovery/` without changing `user_version` (the image-generation cleanup runs only below version 6). An existing database is backed up to `db-backups/` before they are first added. Conversations are served by `/api/discovery/…` and are not part of `/api/state`.

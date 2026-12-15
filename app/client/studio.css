@@ -2600,7 +2600,7 @@ dialog.shot-reference-preview img{display:block;max-width:100%;max-height:70svh;
 .discovery-composer .segments button{min-height:32px}
 .discovery-messages p,.discovery-details p{white-space:pre-wrap;overflow-wrap:anywhere}
 .discovery-composer{position:sticky;bottom:8px;margin-top:auto;display:grid;gap:8px;padding:10px;border:1px solid var(--border);border-radius:14px;background:var(--surface)}
-.discovery-messages :is(button,a,summary){scroll-margin-bottom:280px;scroll-margin-top:150px}
+.discovery-messages :is(button,a,summary),.discovery-status button{scroll-margin-bottom:280px;scroll-margin-top:150px}
 /* Pinned only where it leaves the conversation enough room. */
 @media(max-height:620px),(max-width:620px) and (max-height:760px){.discovery-composer{position:static}}
 .discovery-composer textarea{width:100%}

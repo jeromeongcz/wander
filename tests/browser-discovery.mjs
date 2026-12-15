@@ -326,3 +326,35 @@ test('a story fills the normal new-video screen, asks before replacing a draft, 
     await page.close();
   }
 });
+
+test('keyboard focus stays visible and in place, and a reply is announced',async t=>{
+  const chrome=await chromium.launch({executablePath:process.env.WANDERER_BROWSER,args:['--no-sandbox']});
+  t.after(()=>chrome.close());
+  const p=provider(),f=await app(t,{creativeAdapters:p.adapters});
+  await f.post('/ai/routes',{default:{provider:'Codex',model:'fixture-model',reasoning:'default'},overrides:{}});
+  const page=await chrome.newPage({viewport:{width:1280,height:800}});
+  await page.goto(f.url()+'/',{waitUntil:'domcontentloaded'});
+  await page.getByRole('navigation',{name:'Main navigation'}).getByRole('button',{name:'Story Discovery'}).click();
+  await page.getByRole('textbox',{name:'Your story idea'}).fill('Ideas about a lighthouse');
+  await page.getByRole('textbox',{name:'Your story idea'}).press('ControlOrMeta+Enter');
+  await page.getByRole('dialog',{name:'Send to AI?'}).getByRole('button',{name:'Send'}).click();
+  await page.getByRole('status').filter({hasText:'Reply added: 3 story ideas.'}).waitFor({state:'attached'});
+
+  const details=page.getByRole('article',{name:'Idea 1: The Tide Ledger'}).getByRole('button',{name:'View details'});
+  await details.press('Enter');
+  await page.getByRole('dialog',{name:'The Tide Ledger'}).waitFor();
+  await page.keyboard.press('Escape');
+  await page.getByRole('dialog').waitFor({state:'detached'});
+  assert.ok(await details.evaluate(el=>el===document.activeElement),'closing a dialog returns to the button that opened it');
+
+  p.hold=true;
+  await page.getByRole('textbox',{name:'Your story idea'}).fill('More');
+  await page.getByRole('button',{name:'Send',exact:true}).click();
+  await page.getByRole('button',{name:'Cancel reply'}).click();
+  const again=page.getByRole('button',{name:'Try again'});
+  await again.waitFor();
+  await page.evaluate(()=>scrollTo(0,0));
+  await again.evaluate(el=>el.focus());
+  assert.ok(await again.evaluate(el=>{const r=el.getBoundingClientRect();return el.contains(document.elementFromPoint(r.x+r.width/2,r.y+r.height/2));}),'the focused button is not behind the message box');
+  await page.close();
+});

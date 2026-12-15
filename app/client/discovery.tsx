@@ -70,6 +70,17 @@ export function StoryDiscovery({online,route,limits,jobs,openSettings,createProj
   // A new reply is read from its start; your own message only needs to be in view.
   useEffect(()=>{last.current?.scrollIntoView({block:shown?.messages.at(-1)?.role==='assistant'?'start':'nearest'});},[shown?.messages.length]);
 
+  // Screen readers are told when a reply arrives; on screen the reply itself shows it.
+  const [announcement,setAnnouncement]=useState('');
+  const seen=useRef({id:'',count:0});
+  useEffect(()=>{
+    if(!shown){setAnnouncement('');return;}
+    const newest=shown.messages.at(-1);
+    if(seen.current.id===shown.id&&shown.messages.length>seen.current.count&&newest?.role==='assistant')
+      setAnnouncement(newest.cards.length?`Reply added: ${newest.cards.length} story idea${newest.cards.length===1?'':'s'}.`:'Reply added.');
+    seen.current={id:shown.id,count:shown.messages.length};
+  },[shown?.id,shown?.messages.length]);
+
   async function act(label:string,run:()=>Promise<void>){
     if(working.current)return;
     working.current=true;setBusy(label);setError('');
@@ -141,6 +152,7 @@ export function StoryDiscovery({online,route,limits,jobs,openSettings,createProj
     <div className="line discovery-head"><div><span className="eyebrow">YOUR IDEAS</span><h1>Story Discovery</h1></div>
       <button type="button" className="discovery-toggle" aria-expanded={listOpen} aria-controls="discovery-list" onClick={()=>setListOpen(!listOpen)}><MessagesSquare size={16}/> Conversations</button></div>
     {error&&<p className="error" role="alert">{error}</p>}
+    <p className="visually-hidden" role="status">{announcement}</p>
     <div className="discovery-layout">
       <aside id="discovery-list" className={'panel discovery-list'+(listOpen?' open':'')} aria-label="Conversations">
         <button type="button" className="primary" disabled={!!busy} onClick={()=>choose('')}><Plus size={16}/> New Discovery</button>

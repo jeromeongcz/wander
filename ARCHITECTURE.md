@@ -60,3 +60,7 @@ Configured scene planning, regeneration and scoped refinement/repair now use the
 ## Adaptive Motion V3 — Phase 4 coverage (2026-12-11)
 
 The existing coverage system distinguishes technical validity, planned adequacy and artistic verification. Scene/shot readouts and review group actionable progression, phase, framing, interaction and budget findings. Advisory ranges alone do not block a shot; invalid required execution still does. No project, artwork approval or human visual review is rewritten. See [implementation and verification](docs/ADAPTIVE-MOTION-V3-COVERAGE.md). Targeted expansion controls remain Phase 5.
+
+## Story Discovery — 2026-12-15
+
+Separate from projects. `app/server/discovery/` holds conversations, replies (prompt and answer reading), jobs, outside import and the saved library; `discovery_` tables have no foreign key to projects, so deleting a project cannot reach them. Conversations are read through `/api/discovery/*` and are not part of `/api/state`, which carries only Discovery's jobs and notices. One Discovery request runs at a time, independent of the planning job. See [the decisions](ROADMAP-STORY-DISCOVERY.md).
