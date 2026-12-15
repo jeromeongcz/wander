@@ -1,17 +1,15 @@
 import {media,isApprovedVersion} from './production-types.ts';
-import {SequencePlayer} from './sequence-player.tsx';
 import type {Production} from './use-production.ts';
 import {MotionTimeline,CameraControls} from '../production-timelines.tsx';
 import {currentCandidate} from '../../shared/artwork-lifecycle.ts';
-import {Film,Image as ImageIcon} from 'lucide-react';
+import {Image as ImageIcon} from 'lucide-react';
 
 /** Motion preview, timeline and per-clip settings. */
 export function MotionAnimationPanel({production}:{production:Production}){
-  const {project,actionSlot,sheet,sequence,setMotionEditId,timelinePosition,setTimelinePosition,timelineSeek,seekPreview,audioFocus,preview,busy,scopedShots,rows,selectedMotion,motionShot,stateSeconds,act,openStep,makePreview}=production;
+  const {actionSlot,sheet,sequence,setMotionEditId,timelinePosition,seekPreview,preview,busy,scopedShots,rows,selectedMotion,motionShot,stateSeconds,act,makePreview,openEditor}=production;
   if(!sheet)return null;
   return <>
-        {!audioFocus&&<><p className="muted">Motion is assembled from approved artwork and saved timing. Camera motion is not proof of subject movement.</p>
-        {preview?<SequencePlayer key={preview.shots.map(q=>q.id).join('-')} data={preview} format={project.format} seek={timelineSeek} onPosition={setTimelinePosition}/>:<div className="v2-preview-placeholder" style={{aspectRatio:project.format==='9:16'?'9/16':project.format==='1:1'?'1':'16/9'}}><Film size={36}/><strong>Shot motion preview</strong><small>Prepare a preview to inspect actual playback.</small></div>}
+        <p className="muted">Motion is assembled from approved artwork and saved timing. Camera motion is not proof of subject movement.</p>
         <button className={actionSlot?'':'primary'} type="button" disabled={busy||!scopedShots.length} onClick={makePreview}>Generate motion preview</button>
         <MotionTimeline shots={scopedShots} adjustments={sheet.adjustments} selected={selectedMotion?.id??''} position={timelinePosition} disabled={busy} onSelect={setMotionEditId} onSeek={preview?seekPreview:undefined}/>
         {preview&&preview.shots.some(q=>q.layers.some(l=>l.actionSchedule?.states.length))&&<details><summary>Compiled action schedule · exact playback frames</summary>{preview.shots.flatMap(q=>q.layers.filter(l=>l.actionSchedule?.states.length).map(l=><section key={q.id+':'+l.id}><strong>{q.title} · {l.kind}</strong><div className="v2-action-states">{l.actionSchedule!.states.map((state,i)=><button type="button" key={i} disabled={busy} onClick={()=>seekPreview(q.playStart+state.startFrame/l.actionSchedule!.fps)}><span>{state.state}</span><small>{(state.startFrame/l.actionSchedule!.fps).toFixed(2)}–{(state.endFrame/l.actionSchedule!.fps).toFixed(2)}s</small></button>)}</div></section>))}</details>}
@@ -41,6 +39,6 @@ export function MotionAnimationPanel({production}:{production:Production}){
         </form>}
 
         <p className="muted">Frame timing follows your approved shot plan. Full-frame keyframe cadence is authored in Creative Studio; action-frame seeking and adjusted-frame timing use the actual player scrubber. Frame interpolation is not available. Select a motion clip above to edit supported timing and intensity.</p></details>
-        <button type="button" onClick={()=>openStep('Audio')}>Open Audio &amp; Effects</button></>}
+        <button type="button" onClick={()=>openEditor('audio')}>Open Audio &amp; Effects</button>
     </>;
 }

@@ -22,7 +22,7 @@ test('appearance Copy Prompt stays internally within mobile widths and Review de
   await context.route('**/asset-list/*/external-prompt*',route=>{const state=new URL(route.request().url()).searchParams.get('stateId');return route.fulfill({status:200,contentType:'application/json',body:JSON.stringify({...response,positive:response.positive+(state?'\nSelected appearance '+state:'')})});});
   await context.route('**/api/assets/sato-reference-asset',route=>route.fulfill({status:200,contentType:'image/png',body:png(2,2)}));
   const page=await context.newPage();page.setDefaultTimeout(15000);await page.goto(f.url()+'/#project='+setup.id,{waitUntil:'domcontentloaded'});
-  const panel=page.getByRole('region',{name:'Automatic sequence production'});await panel.getByRole('button',{name:'Reference Artwork',exact:true}).click();
+  const panel=page.getByRole('region',{name:'Automatic sequence production'});await panel.getByRole('button',{name:'Scene References',exact:true}).click();
   await panel.locator('.reference-review-card').first().getByRole('button',{name:'Copy Prompt',exact:true}).click();
   const dialog=page.getByRole('dialog',{name:/^External prompt/});await dialog.getByRole('textbox',{name:'Prompt instructions'}).waitFor();
   const review=dialog.locator('.external-review');
@@ -124,7 +124,7 @@ test('appearance Copy Prompt stays internally within mobile widths and Review de
   await page.evaluate(()=>localStorage.setItem('wanderer.appearance',JSON.stringify({theme:'light',accent:'#9560f5',compact:false,sidebar:false,reduced:false})));
   await page.reload({waitUntil:'domcontentloaded'});await page.goto(f.url()+'/#project='+setup.id,{waitUntil:'domcontentloaded'});
   await page.locator('html[data-theme="light"]').waitFor();
-  await panel.getByRole('button',{name:'Reference Artwork',exact:true}).click();await panel.locator('.reference-review-card').first().getByRole('button',{name:'Copy Prompt',exact:true}).click();
+  await panel.getByRole('button',{name:'Scene References',exact:true}).click();await panel.locator('.reference-review-card').first().getByRole('button',{name:'Copy Prompt',exact:true}).click();
   const light=page.getByRole('dialog',{name:/^External prompt/});await light.getByRole('textbox',{name:'Prompt instructions'}).waitFor();
   const lightSurfaces=await light.evaluate(node=>[node,node.querySelector('.dialog-title'),node.querySelector('.external-prompt-content'),node.querySelector('textarea'),node.querySelector('.dialog-actions')].map(element=>getComputedStyle(element).backgroundColor));
   assert.ok(lightSurfaces.every(color=>color!=='rgba(0, 0, 0, 0)'&&color!=='transparent'),`light theme remains opaque: ${lightSurfaces.join(', ')}`);

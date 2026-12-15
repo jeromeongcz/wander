@@ -1176,12 +1176,7 @@ div.shot-strip>button small .image-count{margin:0 4px 0 0;font-style:normal;padd
 .seq-tabs{border:1px solid var(--border);border-radius:16px;overflow:hidden;background:var(--surface-top)}
 .seq-tabs .seq-views{gap:0;border-bottom:1px solid var(--border)}
 .seq-tabs .seq-views:last-child{border-bottom:0}
-.seq-tabs .sequence-more-tools{border-top:1px solid var(--border)}
-.seq-tabs .sequence-more-tools>summary{padding:9px 12px;color:var(--muted);font-size:13px;font-weight:650;cursor:pointer;list-style-position:inside}
-.seq-tabs .sequence-sections{padding:0 8px 8px}
 @media(max-width:720px){
-  .seq-tabs .sequence-sections{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px}
-  .seq-tabs .sequence-sections button{min-width:0;min-height:44px;padding:6px;white-space:normal;overflow-wrap:anywhere}
 }
 .seq-tabs .seq-views button{border:0;border-radius:0;background:transparent;box-shadow:none;justify-content:flex-start}
 .seq-tabs .seq-views button[aria-pressed=true]{background:color-mix(in srgb,var(--accent) 24%,var(--surface-top));box-shadow:inset 0 3px 0 var(--accent)}
@@ -1632,11 +1627,6 @@ button.tool-button{border-radius:var(--radius-control)}
 .seq-tabs .seq-views button{border:1px solid transparent;border-radius:var(--radius-control)}
 .seq-tabs .seq-views button[aria-pressed=true]{border-color:color-mix(in srgb,var(--accent) 60%,transparent);background:linear-gradient(135deg,color-mix(in srgb,var(--accent) 55%,var(--control)),color-mix(in srgb,var(--accent) 28%,var(--control)));box-shadow:none}
 .seq-tabs .seq-views button[aria-pressed=true] small{color:inherit;opacity:.85}
-.seq-tabs .sequence-sections{padding:8px}
-.seq-tabs .sequence-more-tools>summary{display:flex;align-items:center;gap:8px;list-style:none}
-.seq-tabs .sequence-more-tools>summary::-webkit-details-marker{display:none}
-.seq-tabs .sequence-more-tools>summary::after{content:"";flex:none;margin-left:auto;width:7px;height:7px;border:solid var(--muted);border-width:0 2px 2px 0;transform:rotate(45deg)}
-.seq-tabs .sequence-more-tools[open]>summary::after{transform:rotate(225deg)}
 
 /* Section tabs and filters: small pills. */
 :is(.sequence-production-panel,.creative-planner) :is(.sequence-sections,.segments) button{min-height:var(--control-h-small);padding:4px 12px;border-radius:999px}
@@ -1961,7 +1951,7 @@ button .ai-spark{flex:none;margin-right:6px;vertical-align:-2px}
 .scene-production-v2{grid-template-columns:minmax(180px,220px) minmax(0,1fr);gap:14px}
 .scene-production-v2:has(.scene-navigator.is-collapsed){grid-template-columns:44px minmax(0,1fr)}
 .scene-production-v2 .sequence-production-panel{grid-column:2;grid-row:1;min-width:0;width:100%;margin:0;gap:14px}
-.scene-production-v2 .seq-views.is-steps{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:5px}
+.scene-production-v2 .seq-views.is-steps{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:5px}
 .scene-production-v2 .seq-views.is-steps button{flex-direction:column;justify-content:center;align-items:center;text-align:center;min-height:72px;padding:7px 5px;gap:5px;overflow-wrap:anywhere}
 .scene-production-v2 .seq-views.is-steps button>span:last-child{width:100%;white-space:normal}
 .scene-production-v2 .seq-views.is-steps button strong{font-size:12px;line-height:1.25}
@@ -2115,7 +2105,6 @@ button .ai-spark{flex:none;margin-right:6px;vertical-align:-2px}
   .scene-production-v2 .sequence-production-panel{padding:12px}
   .scene-production-v2 .seq-views.is-steps{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));overflow:visible}
   .scene-production-v2 .seq-views.is-steps button{min-width:0;min-height:70px;flex-direction:row;text-align:left;justify-content:flex-start;padding:9px}
-  .scene-production-v2 .seq-views.is-steps button:last-child{grid-column:1/-1}
   .scene-production-v2 .seq-views.is-steps button .asset-group-icon{flex:none}
   .scene-production-v2 .seq-filters{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));padding:10px}
   .scene-production-v2 .seq-filters>label{width:100%;min-width:0}
@@ -2613,3 +2602,10 @@ details.vi-card>summary{flex-wrap:wrap}details.vi-card>summary .vi-title{flex:1 
 .seq-stats .seq-meter{height:4px}
 /* A status box with a heading and a sentence wraps on narrow screens instead of squeezing the heading. */
 .message:has(>strong+p){flex-wrap:wrap}.message:has(>strong+p)>p{flex:1 1 220px}
+
+/* Scene Editor's three tabs run the full width, below the preview. */
+.scene-editor-tabs{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;padding:5px;border:1px solid var(--border);border-radius:var(--radius-control)}
+.scene-editor-tabs button{min-width:0;min-height:44px;padding:6px 8px;white-space:normal;overflow-wrap:anywhere;background:transparent;border:1px solid transparent}
+.scene-editor-tabs button[aria-selected=true]{border-color:var(--accent);background:color-mix(in srgb,var(--accent) 24%,var(--control))}
+.scene-editor-panel{display:grid;gap:12px;min-width:0}
+.scene-editor-panel[hidden]{display:none}

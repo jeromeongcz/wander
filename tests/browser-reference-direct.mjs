@@ -12,7 +12,7 @@ test('reference Copy Prompt opens the shared editable workspace',async t=>{
   const browser=await chromium.launch({executablePath:process.env.WANDERER_BROWSER,args:['--no-sandbox','--disable-dev-shm-usage']});t.after(()=>browser.close());
   const context=await browser.newContext({viewport:{width:1280,height:900}});await context.grantPermissions(['clipboard-read','clipboard-write'],{origin:f.url()});
   const page=await context.newPage();await page.goto(f.url()+'/#project='+setup.id,{waitUntil:'domcontentloaded'});
-  const panel=page.getByRole('region',{name:'Automatic sequence production'});await panel.getByRole('button',{name:'Reference Artwork',exact:true}).click();
+  const panel=page.getByRole('region',{name:'Automatic sequence production'});await panel.getByRole('button',{name:'Scene References',exact:true}).click();
   const card=panel.locator('.reference-review-card').first();
   assert.equal(await card.getByRole('button',{name:'Copy Prompt',exact:true}).count(),1,'each reference has one external prompt control');
   assert.equal(await card.getByRole('button',{name:/Inspect & edit prompt/}).count(),0,'the duplicate external inspection control is absent');
@@ -66,7 +66,7 @@ test('a completed AI reference review is visible in the draft layout',async t=>{
   const page=await browser.newPage({viewport:{width:1280,height:900}});
   await page.goto(f.url()+'/#project='+setup.id,{waitUntil:'domcontentloaded'});
   const panel=page.getByRole('region',{name:'Automatic sequence production'});
-  await panel.getByRole('button',{name:'Reference Artwork',exact:true}).click();
+  await panel.getByRole('button',{name:'Scene References',exact:true}).click();
   await panel.getByRole('button',{name:'Review draft (1)',exact:true}).waitFor({timeout:20000});
   const review=panel.getByRole('button',{name:/^Review references \(1\)$/i});
   await review.click();
@@ -77,7 +77,7 @@ test('a completed AI reference review is visible in the draft layout',async t=>{
     return state.jobs.find(j=>j.process==='review'&&j.state==='completed');
   },'AI reference review did not finish',15000);
   await page.reload({waitUntil:'domcontentloaded'});
-  await panel.getByRole('button',{name:'Reference Artwork',exact:true}).click();
+  await panel.getByRole('button',{name:'Scene References',exact:true}).click();
   await panel.getByRole('button',{name:'Review draft (1)',exact:true}).click();
   const draft=page.getByRole('dialog',{name:/review draft/});
   await draft.getByText('Usable',{exact:true}).waitFor();
@@ -115,7 +115,7 @@ test('a redo review offers its suggested wording to copy, never a regeneration',
   const page=await browser.newPage({viewport:{width:1280,height:900}});
   await page.goto(f.url()+'/#project='+setup.id,{waitUntil:'domcontentloaded'});
   const panel=page.getByRole('region',{name:'Automatic sequence production'});
-  await panel.getByRole('button',{name:'Reference Artwork',exact:true}).click();
+  await panel.getByRole('button',{name:'Scene References',exact:true}).click();
   await panel.getByRole('button',{name:'Review draft (1)',exact:true}).waitFor({timeout:20000});
   const review=panel.getByRole('button',{name:/^Review references \(1\)$/i});
   await review.click();
@@ -147,7 +147,7 @@ for(const width of [1280,390])test('the recorded evidence is readable where the 
   const page=await browser.newPage({viewport:{width,height:900}});
   await page.goto(f.url()+'/#project='+setup.id,{waitUntil:'domcontentloaded'});
   const panel=page.getByRole('region',{name:'Automatic sequence production'});
-  await panel.getByRole('button',{name:'Reference Artwork',exact:true}).click();
+  await panel.getByRole('button',{name:'Scene References',exact:true}).click();
   await panel.getByRole('button',{name:'Review draft (1)',exact:true}).click();
   const draft=page.getByRole('dialog',{name:/review draft/});
   await draft.getByRole('button',{name:'Generation Evidence'}).click();
@@ -191,7 +191,7 @@ test('an uploaded reference version shows no empty seed label',async t=>{
   const page=await browser.newPage({viewport:{width:1280,height:844}});
   await page.goto(f.url()+'/#project='+setup.id);
   const panel=page.getByRole('region',{name:'Automatic sequence production'});
-  await panel.getByRole('button',{name:'Reference Artwork',exact:true}).click();
+  await panel.getByRole('button',{name:'Scene References',exact:true}).click();
   await panel.getByRole('button',{name:/^Version history/}).first().click();
   const label=page.getByRole('dialog',{name:/version history/}).locator('.version-item small').first();
   assert.equal((await label.innerText()).trim(),'v1');

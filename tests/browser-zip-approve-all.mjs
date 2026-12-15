@@ -14,7 +14,7 @@ for(const width of [1280,390]){
     const page=await (await browser.newContext({viewport:{width,height:844}})).newPage();
     const errors=[];page.on('pageerror',error=>errors.push(error.message));
     await page.goto(f.url()+'/#project='+setup.id);
-    await page.getByRole('button',{name:'Artwork & Keyframes'}).first().click();
+    await page.getByRole('button',{name:'Scene Keyframes'}).first().click();
     const button=page.locator('#shot-upload-images');
     await button.waitFor({timeout:20000});
     await button.click();
@@ -39,7 +39,7 @@ test('Upload & Approve All approves uploaded references',async t=>{
   t.after(()=>browser.close());
   const page=await (await browser.newContext({viewport:{width:1280,height:844}})).newPage();
   await page.goto(f.url()+'/#project='+setup.id);
-  await page.getByRole('button',{name:'Reference Artwork'}).first().click();
+  await page.getByRole('button',{name:'Scene References'}).first().click();
   await page.locator('#ref-upload-all').click();
   const dialog=page.getByRole('dialog',{name:'Upload References'});
   await dialog.locator('input[type=file]').setInputFiles({name:'picked.png',mimeType:'image/png',buffer:png(64,64,{salt:4})});

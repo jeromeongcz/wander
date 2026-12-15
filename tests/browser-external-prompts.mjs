@@ -35,7 +35,7 @@ test('Copy Prompt opens one opaque shared workspace, reformats, restores and cop
   const panel=page.getByRole('region',{name:'Automatic sequence production'});
   const scene=panel.getByRole('button',{name:'Scene Assets',exact:true});
   if(await scene.count())await scene.click();
-  else await panel.getByRole('button',{name:'Artwork & Keyframes',exact:true}).click();
+  else await panel.getByRole('button',{name:'Scene Keyframes',exact:true}).click();
   const frameShelf=panel.locator('.seq-frames');
   if(await frameShelf.count()&&!(await frameShelf.evaluate(el=>el.open)))await frameShelf.locator('summary').click();
   const openingCard=page.locator('#gallery-frame-'+opening),openingMenu=openingCard.locator('.frame-copy-menu');

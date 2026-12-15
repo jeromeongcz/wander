@@ -59,7 +59,7 @@ test('reviewed final-state repair survives native HyperFrames export and browser
   const page=await chrome.newPage({viewport:{width:1280,height:1000}});
   await page.goto(f.url()+'/#project='+id);
   const ws=page.getByRole('region',{name:'Automatic sequence production'});
-  await ws.getByRole('button',{name:'Motion & Animation',exact:true}).click();
+  await ws.getByRole('button',{name:'Scene Editor',exact:true}).click();await ws.getByRole('tab',{name:'Motion & Animation',exact:true}).click();
   await ws.getByRole('button',{name:'Generate motion preview'}).click();
   const seek=ws.getByLabel('Preview position');await seek.waitFor();
   const moments=[[0,0],[.9,0],[1,1],[2.4,1],[2.5,2],[2.9,2]];

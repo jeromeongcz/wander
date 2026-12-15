@@ -1,7 +1,7 @@
 import type {Production} from './use-production.ts';
 import {CircleAlert} from 'lucide-react';
 
-/** Reference Artwork: what still needs a picture or approval. */
+/** Scene References: what still needs a picture or approval. */
 export function ReferenceSelection({production}:{production:Production}){
   const {project,setReferenceFocus,showAllReferences,sheet,setError,setStatus,setTab,scene,projectReferenceNote,referenceGate,referenceGateReason,busy,referenceStage,displayRefNeeds,allCounts,showDraftCards,act}=production;
   if(!sheet)return null;

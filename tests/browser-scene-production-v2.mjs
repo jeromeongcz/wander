@@ -14,15 +14,16 @@ test('V2 execution workspace layout, real missing frames and sticky primary acti
   const panel=page.getByRole('region',{name:'Automatic sequence production'});
   const sticky=page.getByRole('region',{name:'Scene Production actions'}).locator('.v2-primary-action');
   const stage=name=>panel.locator('.seq-views.is-steps').getByRole('button',{name,exact:true});
+  const editor=async name=>{await stage('Scene Editor').click();await panel.getByRole('tab',{name,exact:true}).click();};
   await page.locator('[data-scene-id="'+setup.sceneId+'"]').click();
   await page.locator('[data-shot-id="'+setup.shot.id+'"]').click();
   for(const width of [375,390,430,768,1280,1440]){
     await page.setViewportSize({width,height:900});
     assert.equal(await page.locator('.scene-navigator').isVisible(),true);
-    await stage('Reference Artwork').click();
+    await stage('Scene References').click();
     await panel.getByRole('group',{name:'Reference tools'}).waitFor();
     assert.equal(await sticky.isVisible(),true);
-    await stage('Artwork & Keyframes').click();
+    await stage('Scene Keyframes').click();
     await panel.locator('.v2-missing-frame').first().waitFor();
     await panel.getByRole('button',{name:'Upload Opening Frame',exact:true}).waitFor();
     assert.equal(await sticky.count(),0,'the shot card owns the primary artwork action');
@@ -31,18 +32,18 @@ test('V2 execution workspace layout, real missing frames and sticky primary acti
     assert.equal(await panel.getByRole('button',{name:/Regenerate|^Generate (Opening|Missing)/}).count(),0,'no artwork is generated here');
     const columns=await player.locator('../..').evaluate(el=>getComputedStyle(el).gridTemplateColumns.split(/\s+/).length);
     assert.equal(columns,width<=760?1:2);
-    await stage('Motion & Animation').click();
+    await editor('Motion & Animation');
     await panel.getByRole('button',{name:'Generate motion preview',exact:true}).waitFor();
     assert.equal(await panel.getByLabel('Sequence',{exact:true}).count(),0);
     assert.equal(await panel.getByLabel('Image model',{exact:true}).count(),0);
     await panel.getByLabel('Planned keyframes',{exact:true}).waitFor();
-    assert.equal(await panel.getByLabel('Planned audio timeline',{exact:true}).count(),0);
-    await stage('Audio & Effects').click();
+    assert.equal(await panel.getByLabel('Planned audio timeline',{exact:true}).isVisible(),false);
+    await editor('Audio & Effects');
     await panel.getByLabel('Planned audio timeline',{exact:true}).waitFor();
     assert.equal(await panel.getByLabel('Sequence',{exact:true}).count(),0);
     assert.equal(await panel.getByLabel('Image model',{exact:true}).count(),0);
-    assert.equal(await panel.getByLabel('Planned keyframes',{exact:true}).count(),0);
-    await stage('Scene Preview & Approval').click();
+    assert.equal(await panel.getByLabel('Planned keyframes',{exact:true}).isVisible(),false);
+    await stage('Scene Preview').click();
     await panel.getByLabel('Scene readiness',{exact:true}).waitFor();
     assert.equal(await panel.getByLabel('Sequence',{exact:true}).count(),0);
     assert.equal(await panel.getByLabel('Image model',{exact:true}).count(),0);
@@ -71,7 +72,7 @@ test('motion clip selection, camera controls, actual playhead and waveform cue e
   const panel=page.getByRole('region',{name:'Automatic sequence production'});
   await page.locator('[data-scene-id="'+setup.sceneId+'"]').click();
   await page.locator('[data-shot-id="'+setup.shot.id+'"]').click();
-  await panel.getByRole('button',{name:'Motion & Animation',exact:true}).click();
+  await panel.getByRole('button',{name:'Scene Editor',exact:true}).click();await panel.getByRole('tab',{name:'Motion & Animation',exact:true}).click();
   await panel.getByRole('button',{name:'Generate motion preview',exact:true}).click();
   const player=panel.getByRole('region',{name:'Sequence preview'});
   await player.waitFor();
@@ -84,7 +85,7 @@ test('motion clip selection, camera controls, actual playhead and waveform cue e
   await panel.getByRole('combobox',{name:'Camera easing'}).selectOption('linear');
   await panel.getByRole('button',{name:'Save motion adjustment',exact:true}).click();
   await until(async()=>(await f.get(setup.scope)).body.adjustments[setup.camera]?.camera?.pan===-.08);
-  await panel.getByRole('button',{name:'Audio & Effects',exact:true}).click();
+  await panel.getByRole('button',{name:'Scene Editor',exact:true}).click();await panel.getByRole('tab',{name:'Audio & Effects',exact:true}).click();
   const cue=panel.locator('.v2-cue-card').first();
   await cue.locator('summary').filter({hasText:'Waveform, volume'}).click();
   await cue.getByRole('button',{name:'Load recording waveform',exact:true}).click();
@@ -110,7 +111,7 @@ test('mobile reference headings stay readable and production dock stays compact'
   await page.goto(f.url()+'/#project='+setup.id,{waitUntil:'domcontentloaded'});
   const panel=page.getByRole('region',{name:'Automatic sequence production'});
   await page.locator('[data-scene-id="'+setup.sceneId+'"]').click();
-  await panel.getByRole('button',{name:'Reference Artwork',exact:true}).click();
+  await panel.getByRole('button',{name:'Scene References',exact:true}).click();
   const card=panel.locator('.reference-review-card').filter({has:page.getByRole('heading',{name:reference.name,exact:true})});
   if(!await card.count())await panel.getByRole('button',{name:'Show all references',exact:true}).click();
   await card.getByText('Approved and reusable',{exact:true}).waitFor();
@@ -144,7 +145,7 @@ test('mobile reference headings stay readable and production dock stays compact'
   for(const width of [320,375,390,430,480,620])await check(width);
 });
 
-test('required reference approval gates every downstream workspace and reference controls stay in Reference Artwork',async t=>{
+test('required reference approval gates every downstream workspace and reference controls stay in Scene References',async t=>{
   const f=await app(t),setup=await sequenceControlFixture(f,{prepare:false,reference:true});
   const initial=(await f.get(setup.scope)).body;
   const required=initial.referenceReadiness.filter(r=>r.stage!=='approved');
@@ -158,8 +159,8 @@ test('required reference approval gates every downstream workspace and reference
   const stage=name=>panel.getByRole('button',{name,exact:true});
   const gate=async()=>{
     await panel.getByRole('group',{name:'Reference tools'}).waitFor();
-    assert.equal(await stage('Reference Artwork').getAttribute('aria-pressed'),'true');
-    for(const name of ['Artwork & Keyframes','Motion & Animation','Audio & Effects','Scene Preview & Approval'])assert.equal(await stage(name).isDisabled(),true,name+' should be locked');
+    assert.equal(await stage('Scene References').getAttribute('aria-pressed'),'true');
+    for(const name of ['Scene Keyframes','Scene Editor','Scene Preview'])assert.equal(await stage(name).isDisabled(),true,name+' should be locked');
     assert.equal(await panel.getByRole('button',{name:'Next workspace',exact:true}).isDisabled(),true);
     assert.equal(await panel.getByRole('group',{name:'Artwork actions'}).count(),0);
     assert.equal(await panel.locator('.scene-assets-gallery').count(),0);
@@ -184,12 +185,12 @@ test('required reference approval gates every downstream workspace and reference
   }
   await page.reload();
   await panel.getByRole('group',{name:'Reference tools'}).waitFor();
-  await stage('Artwork & Keyframes').click();
+  await stage('Scene Keyframes').click();
   await panel.getByRole('group',{name:'Artwork actions'}).waitFor();
   assert.equal(await panel.getByRole('group',{name:'Reference tools'}).count(),0);
   assert.equal(await panel.locator('.reference-review-card').count(),0);
-  assert.equal(await stage('Artwork & Keyframes').getAttribute('aria-pressed'),'true');
-  await stage('Reference Artwork').click();
+  assert.equal(await stage('Scene Keyframes').getAttribute('aria-pressed'),'true');
+  await stage('Scene References').click();
   await panel.getByRole('group',{name:'Reference tools'}).waitFor();
   assert.equal(await panel.getByRole('group',{name:'Artwork actions'}).count(),0);
 });
@@ -220,7 +221,7 @@ test('Across the Road preview uses planned state timestamps and keeps artwork co
   const panel=page.getByRole('region',{name:'Automatic sequence production'});
   await page.locator('[data-scene-id="'+setup.sceneId+'"]').click();
   await page.locator('[data-shot-id="'+setup.shot.id+'"]').click();
-  await panel.getByRole('button',{name:'Artwork & Keyframes',exact:true}).click();
+  await panel.getByRole('button',{name:'Scene Keyframes',exact:true}).click();
   const actions=panel.getByRole('group',{name:'Artwork actions',exact:true});
   const primary=actions.getByRole('button',{name:'Review Keyframes (2)',exact:true});
   await primary.waitFor();

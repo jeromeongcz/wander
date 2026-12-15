@@ -15,7 +15,7 @@ test('opening and keyframe cards expose their reference-style actions without ge
   await page.goto(f.url()+'/#project='+setup.id,{waitUntil:'domcontentloaded'});
   const panel=page.getByRole('region',{name:'Automatic sequence production'});
   const scene=panel.getByRole('button',{name:'Scene Assets',exact:true});
-  if(await scene.count())await scene.click();else await panel.getByRole('button',{name:'Artwork & Keyframes',exact:true}).click();
+  if(await scene.count())await scene.click();else await panel.getByRole('button',{name:'Scene Keyframes',exact:true}).click();
   const shelf=panel.locator('.seq-frames');
   assert.equal(await shelf.count(),0,'Artwork & Keyframes does not duplicate the frame gallery');
 
@@ -74,7 +74,7 @@ test('opening and keyframe cards expose their reference-style actions without ge
   assert.equal(approved.status,200,JSON.stringify(approved.body));
   await page.reload({waitUntil:'domcontentloaded'});
   const reopenedScene=panel.getByRole('button',{name:'Scene Assets',exact:true});
-  if(await reopenedScene.count())await reopenedScene.click();else await panel.getByRole('button',{name:'Artwork & Keyframes',exact:true}).click();
+  if(await reopenedScene.count())await reopenedScene.click();else await panel.getByRole('button',{name:'Scene Keyframes',exact:true}).click();
   const reopenedShelf=panel.locator('.seq-frames');
   assert.equal(await reopenedShelf.count(),0,'approved artwork stays in the same gallery');
   await page.locator('#gallery-frame-'+opening).getByRole('button',{name:/Generate another opening frame/}).waitFor();

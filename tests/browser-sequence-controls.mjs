@@ -7,17 +7,9 @@ import {sequenceControlFixture} from './helpers/sequence-control-fixture.mjs';
 
 // Artwork has no sub-tabs now: Scene Assets is always on the page. Animation keeps its tabs in a disclosure.
 async function openScene(panel){
-  const scene=panel.getByRole('button',{name:'Scene Assets',exact:true});
-  if(await scene.count())await scene.click();
-  else await panel.getByRole('button',{name:'Artwork & Keyframes',exact:true}).click();
+  await panel.getByRole('button',{name:'Scene Keyframes',exact:true}).click();
 }
 
-async function openMoreTools(panel){
-  // By attribute: role queries skip content inside a closed disclosure, which is where Animation keeps these tabs.
-  await panel.locator('.seq-views').waitFor({state:'attached'});
-  const tools=panel.locator('.sequence-more-tools');
-  if(await tools.count()&&!(await tools.evaluate(el=>el.open)))await tools.locator('summary').click();
-}
 
 for(const viewport of [{width:1280,height:900},{width:390,height:844}]){
   test('sequence review rejects stale artwork and accepts a fresh preview at '+viewport.width+'px',async t=>{
@@ -27,9 +19,8 @@ for(const viewport of [{width:1280,height:900},{width:390,height:844}]){
       const page=await browser.newPage({viewport});
       await page.goto(f.url()+'/#project='+setup.id,{waitUntil:'domcontentloaded'});
       const panel=page.getByRole('region',{name:'Automatic sequence production'});
-      await panel.getByRole('button',{name:'Motion & Animation',exact:true}).click();
-      await openMoreTools(panel);
-      await panel.getByRole('button',{name:'Review & Approval',exact:true}).click();
+      await panel.getByRole('button',{name:'Scene Editor',exact:true}).click();await panel.getByRole('tab',{name:'Motion & Animation',exact:true}).click();
+      await panel.getByRole('button',{name:'Scene Preview',exact:true}).click();
       await page.locator('[data-shot-id="'+setup.shot.id+'"]').click();
       const preview=panel.getByRole('button',{name:'Preview selected shot',exact:true});
       const approve=panel.getByRole('button',{name:'Approve selected shot',exact:true});
@@ -58,11 +49,11 @@ test('required references send the user directly to review without losing shot s
     await page.goto(f.url()+'/#project='+setup.id,{waitUntil:'domcontentloaded'});
     const panel=page.getByRole('region',{name:'Automatic sequence production'});
     await page.locator('[data-shot-id="'+setup.shot.id+'"]').click();
-    // Missing required references lock the other workspaces and open Reference Artwork.
-    const artworkStep=panel.getByRole('button',{name:'Artwork & Keyframes',exact:true});
+    // Missing required references lock the other workspaces and open Scene References.
+    const artworkStep=panel.getByRole('button',{name:'Scene Keyframes',exact:true});
     await panel.getByRole('region',{name:'References for selection'}).waitFor();
     assert.equal(await artworkStep.isDisabled(),true);
-    assert.match(await artworkStep.getAttribute('title'),/Reference Artwork before continuing/);
+    assert.match(await artworkStep.getAttribute('title'),/Scene References before continuing/);
     await panel.getByRole('list',{name:'Required references'}).getByText('Ancient forest').waitFor();
     const counts=panel.getByRole('group',{name:'Reference progress'});
     // Artwork counts are only in the header stats; the selection card does not repeat them.
@@ -74,7 +65,7 @@ test('required references send the user directly to review without losing shot s
     assert.ok((await counts.locator('.seq-stat').first().boundingBox()).height<=70,'a count card is too tall');
     await panel.getByRole('button',{name:'Review required references',exact:true}).click();
     assert.equal(await page.locator('[data-shot-id="'+setup.shot.id+'"]').getAttribute('aria-pressed'),'true');
-    assert.equal(await panel.getByRole('button',{name:'Reference Artwork',exact:true}).getAttribute('aria-pressed'),'true');
+    assert.equal(await panel.getByRole('button',{name:'Scene References',exact:true}).getAttribute('aria-pressed'),'true');
     const workspace=panel.getByRole('region',{name:'Reference review'});
     assert.equal(await panel.getByRole('button',{name:/^Generate/}).count(),0);
     // Identity settings live inside Version history, so it is offered before anything is approved.
@@ -117,7 +108,6 @@ test('Scene Assets keeps its scope across workspaces and reviews an exact draft'
     const page=await browser.newPage({viewport:{width:390,height:844}});
     await page.goto(f.url()+'/#project='+setup.id,{waitUntil:'domcontentloaded'});
     const panel=page.getByRole('region',{name:'Automatic sequence production'});
-    await openMoreTools(panel);
     await openScene(panel);
     await page.locator('[data-scene-id="'+setup.sceneId+'"]').click();
     await page.locator('[data-shot-id="'+setup.shot.id+'"]').click();
@@ -125,11 +115,11 @@ test('Scene Assets keeps its scope across workspaces and reviews an exact draft'
     await gallery.getByRole('button',{name:'Prepare frames',exact:true}).waitFor();
     await gallery.getByRole('button',{name:'Needs preparation',exact:true}).waitFor();
     assert.equal(await gallery.getByRole('button',{name:/^Generate All (Keyframes|Artwork) \(\d+\)$/}).count(),0);
-    await panel.getByRole('button',{name:'Motion & Animation',exact:true}).click();
+    await panel.getByRole('button',{name:'Scene Editor',exact:true}).click();await panel.getByRole('tab',{name:'Motion & Animation',exact:true}).click();
     await panel.getByRole('button',{name:'Generate motion preview'}).waitFor();
     assert.equal(await panel.getByLabel('Sequence',{exact:true}).count(),0);
     assert.equal(await panel.getByLabel('Image model',{exact:true}).count(),0);
-    await panel.getByRole('button',{name:'Artwork & Keyframes',exact:true}).click();
+    await panel.getByRole('button',{name:'Scene Keyframes',exact:true}).click();
     // The scene and shot remain selected.
     assert.equal(await page.locator('[data-shot-id="'+setup.shot.id+'"]').getAttribute('aria-pressed'),'true');
     const approved=gallery.getByRole('article',{name:/Approved/});
@@ -180,7 +170,7 @@ test('Scene Assets keeps its scope across workspaces and reviews an exact draft'
     const width=await page.evaluate(()=>document.documentElement.scrollWidth);
     assert.equal(width,390);
     // Artwork opens on Asset Requirements; the gallery keeps its filter when Scene Assets is reopened.
-    await panel.getByRole('button',{name:'Artwork & Keyframes',exact:true}).click();
+    await panel.getByRole('button',{name:'Scene Keyframes',exact:true}).click();
     await openScene(panel);
     await gallery.getByRole('article',{name:/Approved/}).waitFor();
   }finally{await browser.close();}
@@ -235,9 +225,7 @@ test('the first history click adds earlier images while full-frame production hi
     assert.equal(await assets.getByRole('button',{name:'Erase background'}).count(),0);
     assert.equal(await assets.getByRole('button',{name:'Refine cutout'}).count(),0);
     assert.equal(await assets.getByRole('button',{name:'Refine selected cutouts'}).count(),0);
-    await panel.getByRole('button',{name:'Motion & Animation',exact:true}).click();
-    await openMoreTools(panel);
-    await panel.getByRole('button',{name:'Generate Motion',exact:true}).click();
+    await panel.getByRole('button',{name:'Scene Editor',exact:true}).click();await panel.getByRole('tab',{name:'Motion & Animation',exact:true}).click();
     assert.equal(await panel.getByText('Automatic face and hand tracking',{exact:true}).count(),0);
     assert.equal(await panel.getByRole('button',{name:'Analyze approved frames locally'}).count(),0);
   }finally{await browser.close();}
@@ -300,7 +288,7 @@ test('phone approval records the visual check for that exact version and never s
   const page=await browser.newPage({viewport:{width:390,height:844}});
   await page.goto(f.url()+'/#project='+setup.id,{waitUntil:'domcontentloaded'});
   const panel=page.getByRole('region',{name:'Automatic sequence production'});
-  await openMoreTools(panel);await openScene(panel);
+  await openScene(panel);
   await page.locator('[data-shot-id="'+setup.shot.id+'"]').click();
   const gallery=panel.getByRole('region',{name:'Scene Assets gallery'}),card=gallery.getByRole('article',{name:/Draft/});
   await card.getByRole('button',{name:/View .* full size/}).click();

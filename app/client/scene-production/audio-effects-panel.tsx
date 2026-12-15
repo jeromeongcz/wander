@@ -1,16 +1,14 @@
 import {media} from './production-types.ts';
-import {SequencePlayer} from './sequence-player.tsx';
 import type {Production} from './use-production.ts';
 import {CueMixEditor} from '../production-timelines.tsx';
 import {uploadSound} from '../api.ts';
 
 /** Audio timeline, recordings, voices and cue mix. */
 export function AudioEffectsPanel({production}:{production:Production}){
-  const {project,scenes,assets,refresh,sheet,setError,setStatus,work,setWork,sequence,setAsking,audioEditId,setAudioEditId,waveformWork,setWaveformWork,timelinePosition,setTimelinePosition,timelineSeek,seekPreview,audioFocus,preview,upload,setUpload,sceneIds,busy,scope,scopedShots,displayAudio,act,openStep,makePreview}=production;
+  const {project,scenes,assets,refresh,sheet,setError,setStatus,work,setWork,sequence,setAsking,audioEditId,setAudioEditId,waveformWork,setWaveformWork,timelinePosition,seekPreview,preview,upload,setUpload,sceneIds,busy,scope,scopedShots,displayAudio,act,openStep,makePreview}=production;
   if(!sheet)return null;
   return <>
-        {audioFocus&&<><p className="muted">Prepare and review the selected scene or shot’s sound. Approved script wording stays in Creative Studio.</p>
-        {preview&&<SequencePlayer key={preview.shots.map(q=>q.id).join('-')} data={preview} format={project.format} seek={timelineSeek} onPosition={setTimelinePosition}/>}
+        <p className="muted">Prepare and review the selected scene or shot’s sound. Approved script wording stays in Creative Studio.</p>
         <button type="button" disabled={busy||!scopedShots.length} onClick={makePreview}>Preview scene audio mix</button>
         <div className="v2-audio-timeline" aria-label="Planned audio timeline">
           {preview&&<label className="v2-timeline-scrub">Audio playhead<input type="range" min={0} max={preview.seconds} step={.01} value={Math.min(timelinePosition,preview.seconds)} onChange={e=>seekPreview(Number(e.target.value))}/><span>{timelinePosition.toFixed(2)}s</span></label>}
@@ -68,6 +66,6 @@ export function AudioEffectsPanel({production}:{production:Production}){
             }}/></label>}
           </div>;
         })}</details>}
-        <button type="button" disabled={!!work} onClick={()=>openStep('Scene Preview')}>Open Scene Preview &amp; Approval</button></>}
+        <button type="button" disabled={!!work} onClick={()=>openStep('Scene Preview')}>Open Scene Preview</button>
     </>;
 }

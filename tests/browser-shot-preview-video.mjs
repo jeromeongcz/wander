@@ -29,7 +29,7 @@ test('Artwork Shot Preview automatically plays active video with a separate resp
  const select=async()=>{
   await page.locator('[data-scene-id="'+setup.sceneId+'"]').click();
   await page.locator('[data-shot-id="'+setup.shot.id+'"]').click();
-  await page.getByRole('button',{name:'Artwork & Keyframes',exact:true}).click();
+  await page.getByRole('button',{name:'Scene Keyframes',exact:true}).click();
  };
  await page.goto(f.url()+'/#project='+setup.id,{waitUntil:'domcontentloaded'});await select();
  const player=page.getByRole('region',{name:'Shot preview',exact:true});await player.waitFor();
@@ -77,7 +77,7 @@ test('Artwork Shot Preview automatically plays active video with a separate resp
  await page.setViewportSize({width:390,height:844});await player.screenshot({path:'/tmp/wanderhub-shot-preview-after.png'});
  await page.getByRole('group',{name:'Artwork actions',exact:true}).getByRole('button',{name:'Prepare shot audio',exact:true}).click();
  await page.getByLabel('Planned audio timeline',{exact:true}).waitFor();
- await page.getByRole('button',{name:'Artwork & Keyframes',exact:true}).click();
+ await page.getByRole('button',{name:'Scene Keyframes',exact:true}).click();
  await page.getByText('Uploaded video playback',{exact:true}).waitFor();
  // A failed reload is visible and retryable, and a late response for this shot cannot populate another shot.
  await page.route('**/sequences/preview',route=>route.fulfill({status:503,contentType:'application/json',body:JSON.stringify({error:'Preview temporarily unavailable'})}));

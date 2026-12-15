@@ -18,7 +18,7 @@ export function SceneReferences({production}:{production:Production}){
             copyMissing={()=>setReferencePrompt({mode:'missing',group:'all'})} copyAll={()=>setReferencePrompt({mode:'all',group:'all'})} uploadReferences={()=>setReferenceUploadOpen(true)}/>}
           <div className="reference-workflow-banner">
             <div><strong>{showAllReferences||!scene?'Project reference artwork':(planning?.scenes.find(s=>s.id===scene)?.title??scopedShots[0]?.sceneTitle??'Selected scene')+' · Reference artwork'}</strong>
-              <p>{displayRefNeeds.length?'Add a picture for each required reference below, then approve it.':'Review reference artwork, then open Artwork & Keyframes when you are ready.'}</p></div>
+              <p>{displayRefNeeds.length?'Add a picture for each required reference below, then approve it.':'Review reference artwork, then open Scene Keyframes when you are ready.'}</p></div>
             {(!!referenceFocus.length||!!scene&&!showAllReferences)&&<button type="button" onClick={()=>{setReferenceFocus([]);setShowAllReferences(true);}}>Show all references</button>}
             {scene&&showAllReferences&&<button type="button" onClick={()=>{setReferenceFocus([]);setShowAllReferences(false);}}>Show only scene references</button>}
             {scene&&!showAllReferences&&!galleryReferences.length&&<small>No linked reference images in this scene. Check any unresolved requirements above.</small>}

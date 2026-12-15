@@ -40,10 +40,8 @@ for(const fps of [24,30]){
     await page.goto(f.url()+'/#project='+setup.id,{waitUntil:'domcontentloaded'});
     const panel=page.getByRole('region',{name:'Automatic sequence production'});
     await page.getByRole('navigation',{name:'Scene navigator'}).getByRole('button',{name:/^Open scene /}).first().click();
-    await panel.getByRole('button',{name:'Motion & Animation',exact:true}).click();
-    const tools=panel.locator('.sequence-more-tools');
-    if(await tools.count()&&!(await tools.evaluate(el=>el.open)))await tools.locator('summary').click();
-    await panel.getByRole('button',{name:'Review & Approval',exact:true}).click();
+    await panel.getByRole('button',{name:'Scene Editor',exact:true}).click();await panel.getByRole('tab',{name:'Motion & Animation',exact:true}).click();
+    await panel.getByRole('button',{name:'Scene Preview',exact:true}).click();
     await panel.getByRole('button',{name:'Preview selected scene',exact:true}).click();
     const player=panel.getByRole('region',{name:'Sequence preview'});
     await player.waitFor();

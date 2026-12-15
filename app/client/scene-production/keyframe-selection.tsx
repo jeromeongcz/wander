@@ -8,7 +8,7 @@ import {ShotExternalButtons} from '../external-generation-panel.tsx';
 import {CircleCheck,Image as ImageIcon} from 'lucide-react';
 import {Progress} from '../progress.tsx';
 
-/** Artwork & Keyframes: one shot with its player and keyframes, or a scene’s player and artwork actions. */
+/** Scene Keyframes: one shot with its player and keyframes, or a scene’s player and artwork actions. */
 export function KeyframeSelection({production}:{production:Production}){
   const {project,actionSlot,base,shotSeek,setShotSeek,motionConfirmation,setMotionConfirmation,sheet,scene,setShotPlaybackRetry,fps,busy,scopedShots,rows,approvedStates,covered,missing,deferred,prepared,unprepared,approved,currentVisuals,acceptedVisuals,correctionVisuals,unreviewedVisuals,outdated,selectedShot,shotStates,shotCoveredStates,entireShotVideo,openingRow,shotFrames,setBatchUploadOpen,shotPromptStates,setShotPromptOpen,shotDecision,currentPlayback,nativeShot,nativeVisual,nativeMotionLabel,stillPreview,motionConfirmationKey,shotVisuals,sceneShots,allShots,setScenePromptOpen,setSceneUploadOpen,sceneRun,focusFrame,refNeeds,referenceStage,scopeHelp,shotAction,act,reviewExistingArtwork}=production;
   if(!sheet)return null;
