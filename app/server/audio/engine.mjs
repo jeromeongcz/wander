@@ -128,7 +128,7 @@ export function createSound({store,media,publish}){
     const job=randomUUID(),id=randomUUID(),controller=new AbortController(),name=voice?'Local narration.wav':'Moonlit ambience.wav';
     const path=join(media,id),tmp=path+'.part';
     tx(()=>{
-      run('INSERT INTO jobs VALUES (?,?,?,?,?,?,?,?,?,?)',job,scene,name,'running',voice?'Synthesizing local voice':'Preparing local ambience',null,null,Date.now(),Date.now(),null);
+      run('INSERT INTO jobs(id,scene_id,name,state,stage,done,total,created,updated,detail) VALUES (?,?,?,?,?,?,?,?,?,?)',job,scene,name,'running',voice?'Synthesizing local voice':'Preparing local ambience',null,null,Date.now(),Date.now(),null);
       run('INSERT INTO sound_jobs VALUES (?)',job);
     });
     const task={controller,promise:null};active.set(job,task);publish();

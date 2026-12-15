@@ -25,7 +25,7 @@ async function oldDatabase(t){
     INSERT INTO imagegen_results VALUES ('r','done','s','p','candidate','{}',1);
     INSERT INTO imagegen_settings VALUES (1,'{}');`);
   for(const [id,state] of [['done','completed'],['live','running'],['waiting','queued']]){
-    store.run('INSERT INTO jobs VALUES (?,?,?,?,?,?,?,?,?,?)',id,'s','Generate pictures',state,'Image 1',0,2,1,1,null);
+    store.run('INSERT INTO jobs(id,scene_id,name,state,stage,done,total,created,updated,detail) VALUES (?,?,?,?,?,?,?,?,?,?)',id,'s','Generate pictures',state,'Image 1',0,2,1,1,null);
     store.run("INSERT INTO imagegen_jobs VALUES (?,'{}',0,NULL,'c')",id);
   }
   store.close();
