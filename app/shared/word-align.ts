@@ -4,7 +4,7 @@ import type {Silence} from './source-windows.ts';
 
 export type Heard={text:string;start:number;end:number};
 export type ScriptCue={id:string;text:string};
-export type Located={sequenceId:string;start:number;end:number;words:number;matched:number;confidence:number};
+export type Located={sequenceId:string;start:number;end:number;/** Start of the last matched word and end of the first, so a cut can be searched between two cues' words. */lastStart:number;firstEnd:number;words:number;matched:number;confidence:number};
 export type Gap={from:number;to:number};
 export type Alignment={cues:Located[];unmatched:string[];extraWords:number;cells:number};
 
@@ -58,13 +58,22 @@ export function alignScript(script:ScriptCue[],heard:Heard[]):Alignment{
   script.forEach((cue,index)=>{
     const words=wordsOf(cue.text).length;
     if(first[index]===-1||!words){unmatched.push(cue.id);return;}
-    cues.push({sequenceId:cue.id,start:theirs[first[index]!]!.start,end:theirs[last[index]!]!.end,words,matched:matched[index]!,confidence:Math.round(matched[index]!/words*1000)/1000});
+    cues.push({sequenceId:cue.id,start:theirs[first[index]!]!.start,end:theirs[last[index]!]!.end,lastStart:theirs[last[index]!]!.start,firstEnd:theirs[first[index]!]!.end,words,matched:matched[index]!,confidence:Math.round(matched[index]!/words*1000)/1000});
   });
   return {cues,unmatched,extraWords:extra,cells};
 }
 
-/** The quiet between two located cues, from the end of the earlier to the start of the later. Negative when they overlap. */
-export const gapBetween=(a:Located,b:Located):Gap=>({from:a.end,to:b.start});
+/**
+ * Where to cut between two neighbouring cues. A recogniser's word times are padded (measured: each word starts about half a second early and ends a few tenths late),
+ * so the gap between the last word of one cue and the first of the next is usually closed. The search therefore runs from where the earlier cue's last word starts
+ * to where the later cue's first word ends, and takes the middle of a silence FFmpeg measured there. Cutting inside measured silence cannot touch speech.
+ * With no such silence the cut falls midway between the two cues' words and is not trusted.
+ */
+export function cutBetween(a:Located,b:Located,silences:Silence[]):{at:number;trusted:boolean}{
+  const found=cutInGap({from:a.lastStart,to:b.firstEnd},silences);
+  if(found?.trusted)return found;
+  return {at:Math.round((a.end+b.start)/2*1000)/1000,trusted:false};
+}
 
 /**
  * Where to cut inside a gap between words: the middle of any measured silence that overlaps it (trusted), otherwise the middle of the gap (to be checked).

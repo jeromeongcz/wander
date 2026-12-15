@@ -10,7 +10,7 @@ import {wantsSequences} from '../../shared/sequences.ts';
 import {captionCues} from '../audio/engine.mjs';
 import {cutWindow} from '../audio/source-analysis.mjs';
 import {windowProblems,windowState,MIN_WINDOW} from '../../shared/source-windows.ts';
-import {alignScript,cutInGap} from '../../shared/word-align.ts';
+import {alignScript,cutInGap,cutBetween} from '../../shared/word-align.ts';
 import {captionPresets,resolveCaptionLook,cueProblems} from '../../shared/caption-look.ts';
 import {attachEngineWords,captionModes} from '../../shared/caption-words.ts';
 import {buildAudioPlan,narratorKey,normalizeDirection,normalizeProfile} from './audio-plan.mjs';
@@ -1129,12 +1129,11 @@ export function createSequenceProduction({store,creative,imagegen,publish,media,
         order.forEach((cue,index)=>{
           if(keepIds.has(cue.sequenceId))return;
           const before=order[index-1],after=order[index+1];
-          const startGap=before?{from:before.end,to:cue.start}:{from:Math.max(0,cue.start-1),to:cue.start};
-          const endGap=after?{from:cue.end,to:after.start}:{from:cue.end,to:Math.min(source.duration,cue.end+1)};
-          const a=cutInGap(startGap,silences),b=cutInGap(endGap,silences);
-          // Never nearer a neighbour's words than the middle of the gap, and never more than a short pad from this cue's own words.
-          let start=a?Math.max(a.at,cue.start-ALIGN_PAD):(before?(before.end+cue.start)/2:Math.max(0,cue.start-.05));
-          let end=b?Math.min(b.at,cue.end+ALIGN_PAD):(after?(cue.end+after.start)/2:Math.min(source.duration,cue.end+.05));
+          const a=before?cutBetween(before,cue,silences):cutInGap({from:Math.max(0,cue.start-1),to:cue.firstEnd},silences);
+          const b=after?cutBetween(cue,after,silences):cutInGap({from:cue.lastStart,to:Math.min(source.duration,cue.end+1)},silences);
+          // Never more than a short pad from this cue's own words; with no measured silence the cut sits just outside them.
+          let start=a?Math.max(a.at,cue.start-ALIGN_PAD):Math.max(0,cue.start-.05);
+          let end=b?Math.min(b.at,cue.end+ALIGN_PAD):Math.min(source.duration,cue.end+.05);
           if(!before&&cue.start<=ALIGN_PAD)start=0;
           if(!after&&source.duration-cue.end<=ALIGN_PAD)end=source.duration;
           rows.push({sequenceId:cue.sequenceId,start:Math.round(Math.max(0,start)*1000)/1000,end:Math.round(Math.min(source.duration,end)*1000)/1000,confirmed:false,method:'auto',confidence:cue.confidence,fresh:true});
