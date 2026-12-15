@@ -9,6 +9,7 @@ import {CreativeError} from './providers.mjs';
 import {decodePlan,validatePlan} from './schema.mjs';
 import {guardVisual} from './production.mjs';
 import {repairShotPlan} from './auto-repair.mjs';
+import {repairPlanReferences} from './repair.mjs';
 import {artFields,scriptFields,shotFields,cameraMoves,identityFields,briefGroups} from '../../shared/creative-v2.ts';
 import {fullFrameStateLimit,visualChangeMagnitudes,staticVisualState,fullFrameDescriptionMax,subjectImportance,faceImportanceLevels,visualStateId,stateProgression,stateDirectionAt,subjectFacings,subjectDepths} from '../../shared/sequences.ts';
 import {renderingStyles} from '../../shared/image-generation-v2.ts';
@@ -128,18 +129,20 @@ export function compileNarrative(result,previous,p,config,namespace){
  // Never stretch incomplete narrative content or fabricate missing scenes.
  if(!raw||!Array.isArray(raw.scenes)||raw.scenes.some(s=>s.production!==undefined))fail('Return narrative scenes only, without shot or sequence plans.');
  assertNarrativeDuration(raw,config);
+ // As in a one-request plan, a speaker missing from the cast (often a crowd) is registered instead of losing the script.
+ const script=repairPlanReferences(raw);
  const prior=previous??{};
  const withIdentities=(rows,key)=>rows?.map(x=>{
    const old=prior[key]?.find(y=>y.name===x.name);
    return old?.identity?{...x,identity:old.identity,...(old.identity.approved||old.identity.locked?{description:old.description}:{})}:x;
  });
- const candidate={...raw,schemaVersion:2,characters:withIdentities(raw.characters,'characters'),environments:withIdentities(raw.environments,'environments'),props:[...new Map([...(prior.props??[]).map(x=>[x.name,x]),...(raw.props??[]).map(x=>[x.name,(prior.props??[]).find(y=>y.name===x.name)??{...x,id:id(namespace,'prop',x.name),fields:{},referenceUses:[],referenceIds:[],approved:false,locked:false}])]).values()],artDirection:artDirectionFor(prior.artDirection,raw.artDirection,config),continuity:prior.continuity??'',scenes:raw.scenes.map((s,i)=>{const matches=prior.scenes?.filter(x=>x.title===s.title)??[];const sceneId=matches.length===1?matches[0].production?.id??id(namespace,'scene',i,s.title):id(namespace,'scene',i,s.title);return {...s,shot:'Pending scene planning',art:'Pending scene planning',motion:'Pending scene planning',transition:'Cut',audio:'Pending scene planning',production:{id:sceneId,objective:s.beat,emotion:'',style:{},shots:[{id:id(sceneId,'pending'),title:'Awaiting shot planning',seconds:s.seconds,fields:{},characterIds:[],objectIds:[],camera:'Static',dialogue:[],motions:[],assets:[],reuseIds:[],style:{}}]}};})};
+ const candidate={...script,schemaVersion:2,characters:withIdentities(script.characters,'characters'),environments:withIdentities(script.environments,'environments'),props:[...new Map([...(prior.props??[]).map(x=>[x.name,x]),...(script.props??[]).map(x=>[x.name,(prior.props??[]).find(y=>y.name===x.name)??{...x,id:id(namespace,'prop',x.name),fields:{},referenceUses:[],referenceIds:[],approved:false,locked:false}])]).values()],artDirection:artDirectionFor(prior.artDirection,script.artDirection,config),continuity:prior.continuity??'',scenes:script.scenes.map((s,i)=>{const matches=prior.scenes?.filter(x=>x.title===s.title)??[];const sceneId=matches.length===1?matches[0].production?.id??id(namespace,'scene',i,s.title):id(namespace,'scene',i,s.title);return {...s,shot:'Pending scene planning',art:'Pending scene planning',motion:'Pending scene planning',transition:'Cut',audio:'Pending scene planning',production:{id:sceneId,objective:s.beat,emotion:'',style:{},shots:[{id:id(sceneId,'pending'),title:'Awaiting shot planning',seconds:s.seconds,fields:{},characterIds:[],objectIds:[],camera:'Static',dialogue:[],motions:[],assets:[],reuseIds:[],style:{}}]}};})};
  const normalized=validatePlan(candidate,config,p.kind,true,{production:true,namespace,baseline:previous});
   for(const character of normalized.characters){
     const old=prior.characters?.find(x=>x.name===character.name);
     if(old?.identity?.approved||old?.identity?.locked)continue;
     // Take the plan's appearance even when this character already has an unapproved identity, so a new Age is not lost.
-    const source=raw.characters.find(x=>x.name===character.name);
+    const source=script.characters.find(x=>x.name===character.name);
     const fromFields=Object.fromEntries((source?.fields??[]).map(f=>[f.key,f.value]));
     const legacy={Age:'age',Hair:'hair',Clothing:'clothing','Physical appearance':'physicalDescription'};
     const fields={...character.identity.fields};
@@ -157,7 +160,7 @@ export function compileNarrative(result,previous,p,config,namespace){
    if(old&&hash(storyScene(old))===hash(storyScene(s))){s.production=old.production;for(const key of ['shot','art','motion','transition','audio'])s[key]=old[key];}
  }
  const draft=guardVisual(previous,normalized,true);
- fillAppearance(draft,raw);
+ fillAppearance(draft,script);
  return {...draft,stagedPlanning:{approvedScript:null,planned:{...previous?.stagedPlanning?.planned}}};
 }
 /** Adds authored appearance to characters that have none. Approved, locked or written details are kept. */
