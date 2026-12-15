@@ -34,7 +34,7 @@ test('only groups with cues are shown, with the approved words and a prompt for 
   const ui=await open(t);
   await ui.group('Narration').waitFor();
   assert.deepEqual(await ui.audio.locator('.audio-group>summary strong').allTextContents(),
-    ['Sound levels','Narration','Ambience','Sound Effects','Visual Effects']);
+    ['Voice profiles','Prompt for an outside audio tool','Sound levels','Narration','Ambience','Sound Effects','Visual Effects']);
   await ui.audio.getByText(/Nothing planned for: Character Dialogue, Scene Music/).waitFor();
   const card=ui.group('Narration').locator('.v2-cue-card').first();
   await card.getByText('The forest grew quiet as the traveler followed the last light.',{exact:true}).waitFor();
@@ -78,9 +78,40 @@ test('sound levels set one level for each kind of sound and save it for the proj
   await until(async()=>(await ui.f.get(ui.setup.scope)).body.levels.ambience===.6,'the level was not saved');
   await levels.getByRole('button',{name:'Reset all to 100%',exact:true}).click();
   await until(async()=>(await ui.f.get(ui.setup.scope)).body.levels.ambience===1,'the level was not reset');
-  await ui.audio.getByRole('button',{name:'Copy prompts for all cues',exact:true}).click();
-  await ui.page.getByText(/Copied prompts for \d+ cues?\./).waitFor();
-  assert.match(await ui.page.evaluate(()=>navigator.clipboard.readText()),/--- Cue 1 of \d+ ---/);
+  assert.deepEqual(ui.errors,[]);
+});
+
+test('one prompt covers the whole project, one scene or chosen scenes, and profiles and direction reach it',async t=>{
+  const ui=await open(t);
+  const card=ui.audio.locator('details.external-prompt');
+  await card.getByRole('button',{name:'Copy Entire Project Audio Prompt',exact:true}).click();
+  await card.getByText('Copied.',{exact:true}).waitFor();
+  const text=await ui.page.evaluate(()=>navigator.clipboard.readText());
+  assert.match(text,/^Entire Project — Time-Synchronized Audio Generation/);
+  assert.match(text,/Total approved video duration: \d+\.\d{3} seconds/);
+  assert.equal(text,await card.getByLabel('Audio prompt',{exact:true}).inputValue(),'the review box shows what was copied');
+  // Choosing the only scene is the same as choosing everything; with several scenes it becomes a scene prompt.
+  if(await card.getByRole('checkbox').count()>2){
+    await card.getByRole('checkbox').nth(1).check();
+    await card.getByRole('button',{name:/^Copy (Scene|Selected Scenes) Audio Prompt$/}).waitFor();
+    await card.getByRole('checkbox',{name:'All scenes'}).check();
+  }
+  // A voice profile and a cue direction.
+  const profiles=ui.audio.locator('details.voice-profiles');
+  await profiles.locator('summary').click();
+  const form=profiles.getByRole('region',{name:/^Voice profile Narrator/});
+  await form.getByLabel('Voice description').fill('Warm, steady adult voice');
+  await form.getByLabel(/^Pronunciations/).fill('Mizunoe = mee-zoo-no-eh');
+  await form.getByRole('button',{name:'Save profile',exact:true}).click();
+  await until(async()=>(await ui.f.get(ui.setup.scope)).body.audioPlan.profiles[0].description==='Warm, steady adult voice','profile not saved');
+  const cue=ui.group('Narration').locator('.v2-cue-card').first();
+  await cue.getByText('Voice direction',{exact:false}).click();
+  await cue.getByLabel('Emotion').fill('Calm curiosity');
+  await cue.getByRole('button',{name:'Save direction',exact:true}).click();
+  await until(async()=>(await ui.f.get(ui.setup.scope)).body.audioPlan.scenes[0].shots.flatMap(q=>q.cues)[0].emotion==='Calm curiosity','direction not saved');
+  await card.getByRole('button',{name:'Copy Entire Project Audio Prompt',exact:true}).click();
+  const after=await ui.page.evaluate(()=>navigator.clipboard.readText());
+  assert.match(after,/Warm, steady adult voice/);assert.match(after,/Emotion: Calm curiosity/);assert.match(after,/Mizunoe — say it as "mee-zoo-no-eh"/);
   assert.deepEqual(ui.errors,[]);
 });
 

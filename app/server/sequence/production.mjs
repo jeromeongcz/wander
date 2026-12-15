@@ -10,6 +10,7 @@ import {wantsSequences} from '../../shared/sequences.ts';
 import {captionCues} from '../audio/engine.mjs';
 import {captionPresets,resolveCaptionLook,cueProblems} from '../../shared/caption-look.ts';
 import {attachEngineWords,captionModes} from '../../shared/caption-words.ts';
+import {buildAudioPlan,narratorKey,normalizeDirection,normalizeProfile} from './audio-plan.mjs';
 import {captionSizes} from '../../shared/export-look.ts';
 import {normalizeDelivery,defaultDelivery} from '../audio/delivery.mjs';
 import {audioKey,legacyAudioKey,takeSpec,compareTake,buildAudio,auditionSpeech,bindMouth,mixTracks,localVoices,narrationVoiceKey,voiceOptions,englishVoiceEngine} from './audio.mjs';
@@ -105,6 +106,10 @@ export function createSequenceProduction({store,creative,imagegen,publish,media,
     CREATE TABLE IF NOT EXISTS sequence_voice_delivery(
       project_id TEXT NOT NULL REFERENCES projects(id), identity TEXT NOT NULL, pace REAL NOT NULL, pause INTEGER NOT NULL, PRIMARY KEY(project_id,identity)
     );
+    CREATE TABLE IF NOT EXISTS sequence_cue_direction(
+      project_id TEXT NOT NULL REFERENCES projects(id), sequence_id TEXT NOT NULL, emotion TEXT NOT NULL DEFAULT '', emphasis TEXT NOT NULL DEFAULT '',
+      delivery TEXT NOT NULL DEFAULT '', PRIMARY KEY(project_id,sequence_id)
+    );
     CREATE TABLE IF NOT EXISTS sequence_audio(
       project_id TEXT NOT NULL REFERENCES projects(id), sequence_id TEXT NOT NULL, key TEXT NOT NULL,
       asset_id TEXT NOT NULL REFERENCES assets(id), duration REAL NOT NULL, metadata TEXT NOT NULL,
@@ -177,6 +182,8 @@ export function createSequenceProduction({store,creative,imagegen,publish,media,
   // Additive: the approved composition keeps a snapshot of its shots. Approvals made before this column exist fall back to the current shots.
   if(!all('PRAGMA table_info(sequence_compose_approvals)').some(column=>column.name==='snapshot'))store.exec('ALTER TABLE sequence_compose_approvals ADD COLUMN snapshot TEXT');
   // Additive and idempotent for databases created before cue fades.
+  // Voice profile text beside pace and pauses (prompt-only: it never changes a recording's key).
+  for(const [name,type] of [['description',"TEXT NOT NULL DEFAULT ''"],['style',"TEXT NOT NULL DEFAULT ''"],['emotion',"TEXT NOT NULL DEFAULT ''"],['pronunciations',"TEXT NOT NULL DEFAULT '[]'"]])if(!all('PRAGMA table_info(sequence_voice_delivery)').some(c=>c.name===name))store.exec('ALTER TABLE sequence_voice_delivery ADD COLUMN '+name+' '+type);
   for(const name of ['fade_in','fade_out'])if(!all('PRAGMA table_info(sequence_audio_mix)').some(c=>c.name===name))store.exec('ALTER TABLE sequence_audio_mix ADD COLUMN '+name+' REAL NOT NULL DEFAULT 0');
   if(!all('PRAGMA table_info(sequence_motion_adjustments)').some(c=>c.name==='camera'))store.exec('ALTER TABLE sequence_motion_adjustments ADD COLUMN camera TEXT');
   if(!all('PRAGMA table_info(sequence_shot_approvals)').some(c=>c.name==='motion_basis'))store.exec('ALTER TABLE sequence_shot_approvals ADD COLUMN motion_basis TEXT');
@@ -574,7 +581,7 @@ export function createSequenceProduction({store,creative,imagegen,publish,media,
     const clipRows=[...all('SELECT shot_id AS shotId,candidate_id AS candidateId,fingerprint,start_seconds AS s,end_seconds AS e FROM shot_video_sources WHERE project_id=?',id).map(r=>({...r,kind:'full-shot',coverage:'shot'})),
       ...all('SELECT shot_id AS shotId,candidate_id AS candidateId,fingerprint,start_seconds AS s,end_seconds AS e FROM shot_interval_sources WHERE project_id=?',id).map(r=>({...r,kind:'interval',coverage:intervalIsOpening(loaded,r.fingerprint)?'opening':'keyframe'}))];
     const staleClips=clipRows.filter(r=>!clipCurrent(id,r.fingerprint,r.coverage,r.s,r.e)).map(r=>({candidateId:r.candidateId,shotId:r.shotId,kind:r.kind}));
-    return {...plan,levels:levelsOf(id),captions:{enabled:loaded.config.captions!==false,styles:captionStyles(id),cues:captionRows(id,loaded)},preflight,artworkCounts,staleClips,openingFrameApproval:{enabled:openings.length>0,openings,waiting:openingWaiting,readyMissing:opening.ready.length},nativeCutout:process.platform==='darwin',selectedFps:fps,renderingStyle:migrateVisualConfig(loaded.config,loaded.draft.artDirection?.fields).renderingStyle,preparationResults,failedPreparation,artisticDirection:[migrateVisualConfig(loaded.config,loaded.draft.artDirection?.fields).visualTheme,...Object.entries(loaded.draft.artDirection?.fields??{}).filter(([label,value])=>label!=='Art style'&&typeof value==='string'&&value.trim()).map(([label,value])=>label+': '+value.trim().replace(/[.;]+$/,''))].filter(Boolean).join('; '),referenceReadiness,missingReferences,voiceOptions:language==='English'?voiceOptions():[],recoveredShots:loaded.recovered,referenceCandidates,references:references.map(r=>r.chosen_asset_id?{...r,chosenMime:get('SELECT mime FROM assets WHERE id=?',r.chosen_asset_id)?.mime??null}:r),referenceNeeds,summary:{...plan.summary,missing},shots,audio,approvals,sceneVersions:sceneVersionSummaries(id,loaded,approvals),landmarks:landmarkReport,attachments:Object.fromEntries(attachments),adjustments:Object.fromEntries(adjustments),budget:Number.isFinite(budget)?budget:null,assets:artworkRows.map(row=>({...row,continuityReview:continuityReviews.has(row.fingerprint)}))};
+    return {...plan,levels:levelsOf(id),audioPlan:audioPlan(id,loaded),captions:{enabled:loaded.config.captions!==false,styles:captionStyles(id),cues:captionRows(id,loaded)},preflight,artworkCounts,staleClips,openingFrameApproval:{enabled:openings.length>0,openings,waiting:openingWaiting,readyMissing:opening.ready.length},nativeCutout:process.platform==='darwin',selectedFps:fps,renderingStyle:migrateVisualConfig(loaded.config,loaded.draft.artDirection?.fields).renderingStyle,preparationResults,failedPreparation,artisticDirection:[migrateVisualConfig(loaded.config,loaded.draft.artDirection?.fields).visualTheme,...Object.entries(loaded.draft.artDirection?.fields??{}).filter(([label,value])=>label!=='Art style'&&typeof value==='string'&&value.trim()).map(([label,value])=>label+': '+value.trim().replace(/[.;]+$/,''))].filter(Boolean).join('; '),referenceReadiness,missingReferences,voiceOptions:language==='English'?voiceOptions():[],recoveredShots:loaded.recovered,referenceCandidates,references:references.map(r=>r.chosen_asset_id?{...r,chosenMime:get('SELECT mime FROM assets WHERE id=?',r.chosen_asset_id)?.mime??null}:r),referenceNeeds,summary:{...plan.summary,missing},shots,audio,approvals,sceneVersions:sceneVersionSummaries(id,loaded,approvals),landmarks:landmarkReport,attachments:Object.fromEntries(attachments),adjustments:Object.fromEntries(adjustments),budget:Number.isFinite(budget)?budget:null,assets:artworkRows.map(row=>({...row,continuityReview:continuityReviews.has(row.fingerprint)}))};
   }
   function candidateHistory(id,fingerprint,before,skip=[]){
     const {plan,byVersion,staleSources}=load(id);
@@ -1008,6 +1015,45 @@ export function createSequenceProduction({store,creative,imagegen,publish,media,
     else run('INSERT INTO sequence_audio_levels VALUES (?,?,?) ON CONFLICT(project_id,kind) DO UPDATE SET gain=excluded.gain',id,body.kind,Math.round(gain*100)/100);
     invalidate(id);publish();return {levels:levelsOf(id),message:'Level saved. Review the affected shots again before approval.'};
   }
+  // The voice profile text and per-cue direction are advice for an outside audio tool. They change no recording, key or approval.
+  function profileRows(id){return new Map(all('SELECT identity,pace,pause,description,style,emotion,pronunciations FROM sequence_voice_delivery WHERE project_id=?',id).map(row=>[row.identity,row]));}
+  function audioPlan(id,loaded){
+    const {draft,config,shots}=loaded;
+    const directions=new Map(all('SELECT sequence_id,emotion,emphasis,delivery FROM sequence_cue_direction WHERE project_id=?',id).map(row=>[row.sequence_id,row]));
+    const characters=draft.characters??[],characterId=c=>c.identity?.id??c.id;
+    const speakerOf=identity=>characters.find(c=>characterId(c)===identity)?.name??null;
+    const composition=compositionRow(id);
+    const plan=buildAudioPlan({shots,edits:composition?.edits?JSON.parse(composition.edits):null,speakerOf,directions});
+    const saved=profileRows(id),cues=plan.scenes.flatMap(scene=>scene.shots.flatMap(shot=>shot.cues));
+    const identities=[...new Set(cues.map(cue=>cue.identity).filter(Boolean))];
+    const profiles=identities.map(identity=>{
+      const row=saved.get(identity),index=characters.findIndex(c=>characterId(c)===identity);
+      return {id:identity===narratorKey?'N01':'C'+String(index+1).padStart(2,'0'),identity,name:identity===narratorKey?'Narrator':speakerOf(identity)??identity,role:identity===narratorKey?'Narrator':'Character',
+        description:row?.description??'',style:row?.style??'',emotion:row?.emotion??'',pace:row?.pace??1,pause:row?.pause??0,pronunciations:row?JSON.parse(row.pronunciations):[]};
+    }).sort((a,b)=>a.id.localeCompare(b.id));
+    return {project:{title:get('SELECT title FROM projects WHERE id=?',id)?.title??'Untitled',language:config.language,genre:config.genre??[]},...plan,profiles};
+  }
+  function setProfile(id,body){
+    const loaded=load(id);
+    if(typeof body?.sequenceId!=='string'||!body.sequenceId)throw err(400,'Select a narration or dialogue cue.');
+    const seq=loaded.shots.flatMap(q=>q.sequences).find(s=>s.id===body.sequenceId&&s.method==='audio'&&['narration','dialogue'].includes(s.kind));
+    const identity=seq?.kind==='narration'?narratorKey:seq?.subjectId;
+    if(!identity)throw err(400,'This cue has no identified speaker. Resolve it in Creative Studio first.');
+    const profile=normalizeProfile(body);
+    run(`INSERT INTO sequence_voice_delivery (project_id,identity,pace,pause,description,style,emotion,pronunciations) VALUES (?,?,1,0,?,?,?,?)
+      ON CONFLICT(project_id,identity) DO UPDATE SET description=excluded.description,style=excluded.style,emotion=excluded.emotion,pronunciations=excluded.pronunciations`,
+      id,identity,profile.description,profile.style,profile.emotion,JSON.stringify(profile.pronunciations));
+    publish();return {profile};
+  }
+  function setDirection(id,body){
+    const loaded=load(id);
+    const seq=loaded.shots.flatMap(q=>q.sequences).find(s=>s.id===body?.sequenceId&&s.method==='audio'&&['narration','dialogue'].includes(s.kind));
+    if(!seq)throw err(400,'Select a narration or dialogue cue.');
+    const direction=normalizeDirection(body);
+    if(!direction.emotion&&!direction.emphasis&&!direction.delivery)run('DELETE FROM sequence_cue_direction WHERE project_id=? AND sequence_id=?',id,seq.id);
+    else run(`INSERT INTO sequence_cue_direction VALUES (?,?,?,?,?) ON CONFLICT(project_id,sequence_id) DO UPDATE SET emotion=excluded.emotion,emphasis=excluded.emphasis,delivery=excluded.delivery`,id,seq.id,direction.emotion,direction.emphasis,direction.delivery);
+    publish();return {direction};
+  }
   function setDelivery(id,body){
     const loaded=load(id);
     if(typeof body?.sequenceId!=='string'||!body.sequenceId)throw err(400,'Select a narration or dialogue sequence.');
@@ -1015,7 +1061,7 @@ export function createSequenceProduction({store,creative,imagegen,publish,media,
     const item=audioRows(id,loaded,{sequenceId:body.sequenceId}).find(x=>x.identity);
     if(!item)throw err(400,'Select a narration or dialogue sequence.');
     if(lock.holder())throw err(409,'Wait for the active media job to finish before changing the delivery.');
-    run('INSERT INTO sequence_voice_delivery VALUES (?,?,?,?) ON CONFLICT(project_id,identity) DO UPDATE SET pace=excluded.pace,pause=excluded.pause',id,item.identity,delivery.pace,delivery.pause);
+    run('INSERT INTO sequence_voice_delivery (project_id,identity,pace,pause) VALUES (?,?,?,?) ON CONFLICT(project_id,identity) DO UPDATE SET pace=excluded.pace,pause=excluded.pause',id,item.identity,delivery.pace,delivery.pause);
     invalidate(id);publish();return {delivery};
   }
   async function audition(id,body){
@@ -1804,5 +1850,5 @@ export function createSequenceProduction({store,creative,imagegen,publish,media,
     return {openingFrames:approved.filter(x=>openings.has(x)).length,keyframes:approved.filter(x=>!openings.has(x)).length,shotApprovals:shots,
       finalComposition:!!status.compose};
   }
-  return {setLevel,setDelivery,audition,acceptAudio,discardAudio,videoCoverageTarget,activateShotVideo,deactivateShotVideo,shotVideo,activateShotInterval,deactivateShotInterval,shotIntervals,continuityNotes,pictureReferences,openingCoverage,keyframeCoverage,externalFramePrompt,videoPrompt,approvedPictureImpact,planningBudget,load,isFullFrame,inspect,setOutputRate,retryJob,requiredReferenceList,candidateHistory,saveVisualReview,frameDestination,prepare,approveFrames,prepareAudio,restoreAudio,saveAudioMix,saveCaptionStyle,saveCaptionCues,setVoice,compile,has,approvalStatus,confirmShotMotion,approveShots,preview,adjustMotion,attachLayer,analyzeLandmarks,disableMouth,approveComposition,revokeComposition,composition,saveComposition,exportSnapshot,exportVersion,cancel,close,isSequencePlan};
+  return {setProfile,setDirection,setLevel,setDelivery,audition,acceptAudio,discardAudio,videoCoverageTarget,activateShotVideo,deactivateShotVideo,shotVideo,activateShotInterval,deactivateShotInterval,shotIntervals,continuityNotes,pictureReferences,openingCoverage,keyframeCoverage,externalFramePrompt,videoPrompt,approvedPictureImpact,planningBudget,load,isFullFrame,inspect,setOutputRate,retryJob,requiredReferenceList,candidateHistory,saveVisualReview,frameDestination,prepare,approveFrames,prepareAudio,restoreAudio,saveAudioMix,saveCaptionStyle,saveCaptionCues,setVoice,compile,has,approvalStatus,confirmShotMotion,approveShots,preview,adjustMotion,attachLayer,analyzeLandmarks,disableMouth,approveComposition,revokeComposition,composition,saveComposition,exportSnapshot,exportVersion,cancel,close,isSequencePlan};
 }

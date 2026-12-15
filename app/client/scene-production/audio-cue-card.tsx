@@ -6,10 +6,30 @@ import {CueMixEditor} from '../production-timelines.tsx';
 import {Popup} from '../popup.tsx';
 import {uploadSound} from '../api.ts';
 import {copyText} from '../copy-text.ts';
-import {audioPrompt} from '../../shared/audio-prompt.ts';
+import {audioPrompt,cuePrompt} from '../../shared/audio-prompt.ts';
 import type {Sequence} from '../../shared/sequences.ts';
 
 export type Cue=Sheet['audio'][number];
+const planned_cue=(sheet:Sheet|null|undefined,id:string)=>sheet?.audioPlan?.scenes.flatMap(scene=>scene.shots.flatMap(shot=>shot.cues)).find(item=>item.id===id);
+
+/** Emotion, emphasis and delivery for one cue. They guide an outside tool; the approved words are never changed. */
+function DirectionEditor({production,cue}:{production:Production;cue:Cue}){
+  const {sheet,busy,act}=production,saved=planned_cue(sheet,cue.id);
+  const [emotion,setEmotion]=useState(saved?.emotion??''),[emphasis,setEmphasis]=useState(saved?.emphasis??''),[delivery,setDelivery]=useState(saved?.deliveryNote??'');
+  if(!saved)return null;
+  return <details><summary>Voice direction{saved.emotion||saved.emphasis||saved.deliveryNote?' (set)':''}</summary>
+    <div className="form">
+      <label>Emotion<input maxLength={80} value={emotion} disabled={busy} onChange={event=>setEmotion(event.target.value)} placeholder="For example: calm curiosity"/></label>
+      <label>Emphasis (words or phrases)<input maxLength={200} value={emphasis} disabled={busy} onChange={event=>setEmphasis(event.target.value)}/></label>
+      <label>Delivery notes<textarea rows={2} maxLength={300} value={delivery} disabled={busy} onChange={event=>setDelivery(event.target.value)} placeholder="For example: slow, with a pause before the last word"/></label>
+      <small className="muted">Shown in the audio prompt only. It does not change the approved script or an existing recording.</small>
+      <div className="audio-cue-actions">
+        <button type="button" className="primary" disabled={busy||(emotion===saved.emotion&&emphasis===saved.emphasis&&delivery===(saved.deliveryNote??''))} onClick={()=>void act('Saving voice direction','/cue-direction',{sequenceId:cue.id,emotion,emphasis,delivery})}>Save direction</button>
+        <button type="button" disabled={busy||(!saved.emotion&&!saved.emphasis&&!saved.deliveryNote)} onClick={()=>{setEmotion('');setEmphasis('');setDelivery('');void act('Clearing voice direction','/cue-direction',{sequenceId:cue.id});}}>Clear</button>
+      </div>
+    </div>
+  </details>;
+}
 
 /** One cue: what it says, when it plays, its recording and its mix. Exact settings stay folded away. */
 export function AudioCueCard({production,cue,shot,sequence,shotNumber}:{production:Production;cue:Cue;shot:Shot;sequence:Sequence;shotNumber:number}){
@@ -55,7 +75,7 @@ export function AudioCueCard({production,cue,shot,sequence,shotNumber}:{producti
     <div className="audio-cue-actions">
       {localScene&&<label className="audio-upload"><Upload size={15} aria-hidden="true"/> Upload recording<input type="file" accept=".wav,.mp3,audio/wav,audio/mpeg" aria-label={'Upload recording for '+cue.title} disabled={busy||!!upload}
         onChange={event=>{const file=event.target.files?.[0];event.target.value='';if(file)void addRecording(file);}}/></label>}
-      <button type="button" onClick={()=>{setCopied('');setPrompt(audioPrompt({kind:cue.kind,words:sequence.description||cue.title,language:cue.language,speaker,direction:speech?sequence.action:undefined,seconds:planned}));}}><Copy size={15} aria-hidden="true"/> Copy Audio Prompt</button>
+      <button type="button" onClick={()=>{setCopied('');setPrompt((speech&&sheet?.audioPlan?cuePrompt(sheet.audioPlan,cue.id):'')||audioPrompt({kind:cue.kind,words:sequence.description||cue.title,language:cue.language,speaker,direction:speech?sequence.action:undefined,seconds:planned}));}}><Copy size={15} aria-hidden="true"/> Copy Audio Prompt</button>
       {speech&&cue.engine&&!cue.hasAudio&&<button type="button" disabled={busy} onClick={()=>void act('Preparing timed audio','/audio',{sequenceId:cue.id})}>Generate local speech</button>}
       {speech&&cue.engine&&cue.hasAudio&&<button type="button" disabled={busy} onClick={()=>setAsking({title:'Replace this cue with new local speech?',confirm:'Replace speech',lines:['The speech is made on this computer. No AI tokens are used.','The original recording is kept.'],
         run:()=>void act('Regenerating local speech','/audio',{sequenceId:cue.id,replaceSpeech:true})})}>Regenerate this cue</button>}
@@ -67,6 +87,7 @@ export function AudioCueCard({production,cue,shot,sequence,shotNumber}:{producti
       {version.compatible&&version.id&&<button type="button" disabled={busy} onClick={()=>void act('Restoring previous recording','/audio-restore',{sequenceId:cue.id,versionId:version.id})}>Restore recording</button>}
       {!version.compatible&&!version.blocked&&<button type="button" disabled={busy} onClick={()=>void act('Keeping earlier recording','/audio-restore',{sequenceId:cue.id,assetId:version.assetId,acceptDifferences:true})}>Keep this recording for this cue</button>}
     </div>)}</details>}
+    {speech&&<DirectionEditor key={cue.id+JSON.stringify(planned_cue(sheet,cue.id))} production={production} cue={cue}/>}
     <details><summary>Advanced</summary>
       {cue.assetId&&<CueMixEditor key={cue.id+':'+cue.assetId+':'+cue.mix.revision} src={media(cue.assetId)} title={cue.title} duration={cue.duration} mix={cue.mix} speech={speech} disabled={busy||!!waveformWork} onWaveformWork={setWaveformWork}
         onSave={edit=>void act('Saving cue mix','/audio-mix',{sequenceId:cue.id,assetId:cue.assetId,revision:cue.mix.revision,...edit})} onReset={()=>void act('Resetting cue mix','/audio-mix',{sequenceId:cue.id,assetId:cue.assetId,revision:cue.mix.revision,gain:1,trimStart:0,trimEnd:null,fadeIn:0,fadeOut:0})}/>}

@@ -141,3 +141,7 @@ Research findings appear above the story cards, each labelled Fact, Folklore, Sp
 ## Scene Editor V5 (2026-12-15)
 
 The preview stays pinned above the editor tabs while editing (compact below the nav row on phones). Audio & Effects opens with the **Narrator voice** card (voice grouped Premium, Enhanced, Standard; pace 60–140%; pauses; a sample that saves nothing), then **Sound levels** per kind of sound, then only the groups that have cues. Camera presets show a moving demonstration. Caption styles gain **Show words**: Full sentence, Word by Word, Karaoke, with a note when timing is estimated. A second recording for a cue waits to be accepted, and a recording longer than its speaking time is flagged and blocks preview, approval and export until fixed.
+
+## Audio prompts and voice direction (2026-12-15)
+
+Audio & Effects gains a **Prompt for an outside audio tool** card: choose all scenes or some, choose one prompt or parts, copy, or review the text first. **Voice profiles** (description, style, default emotion, pronunciations) are one per speaker. Each speech cue has an optional **Voice direction** (emotion, emphasis, delivery notes). All of it is advice for an outside tool and never changes the approved script or a recording.

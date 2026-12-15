@@ -4,8 +4,8 @@ import {AudioCueCard} from './audio-cue-card.tsx';
 import {VisualEffectCard} from './visual-effect-card.tsx';
 import {NarratorVoiceCard} from './narrator-voice-card.tsx';
 import {SoundLevelsCard} from './sound-levels-card.tsx';
-import {copyText} from '../copy-text.ts';
-import {audioPrompt} from '../../shared/audio-prompt.ts';
+import {VoiceProfilesCard} from './voice-profiles-card.tsx';
+import {ExternalAudioPromptCard} from './external-audio-prompt-card.tsx';
 import {effectKind} from '../../shared/sequence-readiness.ts';
 
 const audioGroups=[['narration','Narration'],['dialogue','Character Dialogue'],['ambience','Ambience'],['sound','Sound Effects'],['music','Scene Music']] as const;
@@ -13,7 +13,7 @@ const timelineLabels={narration:'Narration',dialogue:'Dialogue',ambience:'Ambien
 
 /** Scene Editor's Audio & Effects tab: cues and effects in compact groups, the cue timing folded away. */
 export function AudioEffectsPanel({production}:{production:Production}){
-  const {project,sheet,sequence,audioEditId,setAudioEditId,timelinePosition,seekPreview,preview,busy,scope,scopedShots,displayAudio,act,openStep,makePreview,work,onPlanShots,planning,scene,setStatus,setError}=production;
+  const {project,sheet,sequence,audioEditId,setAudioEditId,timelinePosition,seekPreview,preview,busy,scope,scopedShots,displayAudio,act,openStep,makePreview,work,onPlanShots,planning,scene}=production;
   if(!sheet)return null;
   const numberOf=(shotId:string)=>{const shot=sheet.shots.find(q=>q.id===shotId)!;return sheet.shots.filter(q=>q.sceneId===shot.sceneId).indexOf(shot)+1;};
   const effects=scopedShots.flatMap(shot=>shot.sequences.flatMap(item=>{
@@ -25,27 +25,16 @@ export function AudioEffectsPanel({production}:{production:Production}){
     <summary><strong>{name}</strong><span>{summary}</span></summary>{children}
   </details>;
   const duration=scopedShots.reduce((n,q)=>n+q.seconds,0);
-  // One prompt for every cue in scope, for an outside recording or sound tool.
-  const copyAll=()=>{
-    const parts=displayAudio.flatMap(cue=>{
-      const item=sheet.shots.find(q=>q.id===cue.shotId)?.sequences.find(q=>q.id===cue.id);
-      if(!item)return [];
-      const speech=cue.kind==='narration'||cue.kind==='dialogue';
-      const speaker=cue.kind==='dialogue'?sheet.shots.find(q=>q.id===cue.shotId)?.sequences.find(q=>q.kind==='character'&&q.subjectId===item.subjectId)?.name??cue.title:undefined;
-      return [audioPrompt({kind:cue.kind,words:item.description||cue.title,language:cue.language,speaker,direction:speech?item.action:undefined,seconds:item.end-item.start})];
-    });
-    if(!parts.length)return;
-    void copyText(parts.map((text,i)=>`--- Cue ${i+1} of ${parts.length} ---\n${text}`).join('\n\n')).then(()=>{setError('');setStatus(`Copied prompts for ${parts.length} ${parts.length===1?'cue':'cues'}.`);},()=>setError('Could not copy. Copy each cue’s prompt from its card.'));
-  };
   const empty=audioGroups.filter(([kind])=>!displayAudio.some(cue=>cue.kind===kind)).map(([,name])=>name);
   return <>
     <p className="muted">Prepare and review the selected scene or shot’s sound and effects. Approved script wording stays in Creative Studio.</p>
     <div className="audio-cue-actions">
       <button type="button" className="primary" disabled={busy||!displayAudio.some(a=>!a.hasAudio)} onClick={()=>void act('Preparing timed audio','/audio',scope)}>Prepare timed audio</button>
       <button type="button" disabled={busy||!scopedShots.length} onClick={makePreview}>Preview scene audio mix</button>
-      <button type="button" disabled={!displayAudio.length} onClick={copyAll}>Copy prompts for all cues</button>
     </div>
     <NarratorVoiceCard production={production}/>
+    <VoiceProfilesCard production={production}/>
+    <ExternalAudioPromptCard production={production}/>
     <SoundLevelsCard production={production}/>
     {audioGroups.map(([kind,name])=>{
       const cues=displayAudio.filter(cue=>cue.kind===kind),ready=cues.filter(cue=>cue.hasAudio).length;

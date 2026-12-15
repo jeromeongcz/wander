@@ -75,3 +75,7 @@ Separate from projects. `app/server/discovery/` holds conversations, replies (pr
 ## Scene Editor V5 (2026-12-15)
 
 One codebase and one native HyperFrames pipeline on macOS and Windows. Platform differences sit in `app/server/platform.mjs` (clean environment, Python, lock folder, open and stop commands) and in the voice adapters (`audio/macos-voice.mjs`, `audio/windows-voice.mjs`, shared pace and pause helpers in `audio/delivery.mjs`). A recording is identified by its words, speaker, language, voice and, when changed, pace and pauses; a recording made another way waits as a pending take until accepted or discarded. Project-wide sound levels per kind (`sequence_audio_levels`) are applied where shots are compiled, so preview and export match. Captions are drawn by one function (`drawCaptionAt` in `app/shared/caption-look.ts`) for the preview and the export; word times come from `app/shared/caption-words.ts` (engine times when they match the text, else a labelled estimate). Windows is checked by the non-blocking `windows` CI job only; it has not been run by hand.
+
+## Audio prompts (2026-12-15)
+
+`audio-plan.mjs` turns the plan into scenes, shots and speech cues on the project timeline (silence, overlaps, sentence continuity); `audioPrompts` and `cuePrompt` in `app/shared/audio-prompt.ts` write the text. Profile text and per-cue direction are stored in `sequence_voice_delivery` (extra columns) and `sequence_cue_direction`; neither is part of a recording's key.
