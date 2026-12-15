@@ -116,3 +116,28 @@ export function retimeCues<T extends {start:number;end:number;text:string}>(cues
   let at=0;
   return cues.map((cue,index)=>{const from=words[at]!,to=words[at+counts[index]!-1]!;at+=counts[index]!;return {...cue,start:from.start,end:to.end};});
 }
+
+/**
+ * Speech recognisers sometimes get stuck and print one phrase again and again, dropping the real words after it.
+ * A phrase of 1 to 8 words repeated 3 or more times in a row (a single word 5 or more times) is kept once; the span of the repeats is returned so cues near it can be flagged.
+ */
+export function collapseLoops(heard:Heard[],script:string[]=[]):{words:Heard[];loops:{start:number;end:number}[]}{
+  // Repeats the script itself contains (a line said three times) are speech, not a loop.
+  const scripted=' '+script.flatMap(wordsOf).join(' ')+' ';
+  const key=heard.map(w=>wordsOf(w.text).join(' '));
+  const words:Heard[]=[],loops:{start:number;end:number}[]=[];
+  let i=0;
+  while(i<heard.length){
+    let hit:{size:number;times:number}|null=null;
+    for(let size=1;size<=8&&!hit;size++){
+      const need=size===1?5:3;let times=1;
+      while(i+(times+1)*size<=heard.length&&Array.from({length:size},(_,k)=>key[i+k]===key[i+times*size+k]).every(Boolean))times++;
+      if(times>=need&&key.slice(i,i+size).every(Boolean)&&!scripted.includes(' '+Array(times).fill(key.slice(i,i+size).join(' ')).join(' ')+' '))hit={size,times};
+    }
+    if(!hit){words.push(heard[i]!);i++;continue;}
+    for(let k=0;k<hit.size;k++)words.push(heard[i+k]!);
+    loops.push({start:heard[i]!.start,end:heard[i+hit.size*hit.times-1]!.end});
+    i+=hit.size*hit.times;
+  }
+  return {words,loops};
+}

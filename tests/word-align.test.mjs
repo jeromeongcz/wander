@@ -77,3 +77,24 @@ test('caption lines move onto the spoken word times, and are left alone when the
   assert.deepEqual(retimeCues(lines,words.slice(1)),lines);
   assert.deepEqual(retimeCues(lines,[]),lines);
 });
+
+import {collapseLoops} from '../app/shared/word-align.ts';
+test('a phrase the recogniser repeats three or more times in a row is kept once and reported as a loop',()=>{
+  const heard=[...speak('sa isang pakikipagtulungan',0),...speak('sa pag tapangin ng magw',2,.4),...speak('sa pag tapangin ng magw',4.4,.4),...speak('sa pag tapangin ng magw',6.8,.4),...speak('sa pag tapangin ng magw',9.2,.4),...speak('at ito ang wakas',12)];
+  const {words,loops}=collapseLoops(heard);
+  assert.equal(words.map(w=>w.text).join(' '),'sa isang pakikipagtulungan sa pag tapangin ng magw at ito ang wakas');
+  assert.equal(loops.length,1);
+  assert.ok(Math.abs(loops[0].start-2)<.01&&loops[0].end>11&&loops[0].end<12,'the loop spans the repeats');
+});
+test('ordinary repetition is not a loop',()=>{
+  const heard=[...speak('no no',0),...speak('very very good good',2),...speak('the cat and the cat sat',5)];
+  const out=collapseLoops(heard);
+  assert.equal(out.words.length,heard.length);assert.deepEqual(out.loops,[]);
+  const three=collapseLoops(speak('go go go now',0));
+  assert.equal(three.words.map(w=>w.text).join(' '),'go go go now','a word said three times can be real speech');
+});
+test('a line the script really repeats is not mistaken for a loop',()=>{
+  const heard=[...speak('run away run away run away now',0)];
+  assert.equal(collapseLoops(heard,['Run away run away run away now.']).words.length,heard.length);
+  assert.ok(collapseLoops(heard,['Run away now.']).loops.length===1,'the same audio against a script without the repeats is a loop');
+});
