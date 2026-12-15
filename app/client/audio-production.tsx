@@ -1,5 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { request } from './api.ts';
+import { AudioLibrary } from './audio-library.tsx';
+import type { Job } from '../shared/model.ts';
 
 type Resource = { id: string; name: string; optional: boolean; state: 'ready' | 'setup' | 'none' | 'unknown'; detail: string };
 type Overview = { profiles: { draft: number; approved: number; archived: number }; globalAssets: number; globalJobs: number; resources: Resource[] };
@@ -10,7 +12,7 @@ const stateText: Record<Resource['state'], string> = { ready: 'Ready', setup: 'N
 const when = (ms: number) => new Date(ms).toLocaleString([], { dateStyle: 'medium', timeStyle: 'short' });
 
 /** Audio Production: a workspace for voices and recordings that belong to the app, not to one video. Phase 1 holds the foundation only. */
-export function AudioProduction() {
+export function AudioProduction({ jobs }: { jobs: Job[] }) {
   const [overview, setOverview] = useState<Overview | null>(null);
   const [profiles, setProfiles] = useState<Profile[]>([]);
   const [error, setError] = useState('');
@@ -56,6 +58,8 @@ export function AudioProduction() {
           <p>{r.detail}</p>
         </li>)}</ul>
       </div>
+
+      <AudioLibrary jobs={jobs} onChange={() => void load()} />
 
       <div className="panel audio-profiles" aria-labelledby="audio-profiles-title">
         <h2 id="audio-profiles-title">Voice profiles</h2>

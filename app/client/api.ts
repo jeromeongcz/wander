@@ -109,9 +109,9 @@ export function uploadSequenceFrame(project:string,key:string,file:File,onProgre
   return transfer('/projects/'+project+'/sequences/import/'+key,file,'image/png',['image/png'],'Choose a prepared PNG.',onProgress,
     textLayer?{'X-Text-Layer':encodeURIComponent(JSON.stringify(textLayer))}:{});
 }
-function transfer(path:string,file:File,mime:string,allowed:string[],message:string,onProgress:(done:number,total:number)=>void,headers:Record<string,string>={},onXhr?:(xhr:XMLHttpRequest)=>void):Promise<unknown>{
+function transfer(path:string,file:File,mime:string,allowed:string[],message:string,onProgress:(done:number,total:number)=>void,headers:Record<string,string>={},onXhr?:(xhr:XMLHttpRequest)=>void,maxBytes=128*1024*1024):Promise<unknown>{
   return new Promise((resolve,reject)=>{
-    if (!allowed.includes(mime)||file.size>128*1024*1024||file.size<16) {
+    if (!allowed.includes(mime)||file.size>maxBytes||file.size<16) {
       reject(new Error(message)); return;
     }
     const xhr=new XMLHttpRequest();
@@ -134,4 +134,9 @@ function transfer(path:string,file:File,mime:string,allowed:string[],message:str
     onXhr?.(xhr);
     xhr.send(file);
   });
+}
+
+/** Audio Production library: any audio or video the server's own limits allow. The server checks the contents; this only avoids sending a file it will refuse. */
+export function uploadLibraryFile(file:File,mime:string,maxBytes:number,onProgress:(done:number,total:number)=>void,onXhr?:(xhr:XMLHttpRequest)=>void){
+  return transfer('/audio-production/library',file,mime,[mime],'Choose an audio or video file.',onProgress,{},onXhr,maxBytes);
 }

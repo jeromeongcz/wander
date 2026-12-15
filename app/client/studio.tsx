@@ -490,7 +490,7 @@ export function Studio() {
       {page==='Story Discovery'&&<StoryDiscovery online={online} route={routeFor(state.aiRoutes,'discovery')} limits={state.aiLimits} jobs={state.jobs.filter(j=>j.process==='discovery')}
         openSettings={()=>{goto('Settings');setSetting('ai');}} createProject={createFromStory}/>}
       {page==='Assets'&&<section><h1>Assets</h1><ArtworkLibrary entries={state.library} refresh={()=>refresh.current()} onDelete={entry=>setDeleteTarget({type:'asset',id:entry.asset_id,name:entry.title})}/></section>}
-      {page==='Audio Production'&&<AudioProduction/>}
+      {page==='Audio Production'&&<AudioProduction jobs={state.jobs}/>}
       {page==='Series'&&<SeriesStudio shows={state.series} projects={state.projects} library={state.library}
         refresh={()=>refresh.current()} openProject={open} createProject={()=>create('Original series')} canCreateProject={!pending}/>}
       {page==='Settings'&&<section><h1>Settings</h1><div className="segments settings-tabs"><button aria-pressed={setting==='appearance'} onClick={()=>setSetting('appearance')}>Appearance</button><button aria-pressed={setting==='ai'} onClick={()=>setSetting('ai')}>AI providers</button></div>

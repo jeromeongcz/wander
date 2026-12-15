@@ -1,3 +1,15 @@
+## Audio Production — Phase 2: Upload (2026-12-16)
+
+Optional local tools only. No engine, no model download, no network. Files stay on this computer.
+
+- Library: `POST /api/audio-production/library` takes one audio file (WAV, MP3, M4A, FLAC, OGG) or one video (MP4, MOV, WebM). The server reads the first bytes to decide what it is; the browser's label is only a hint. Files are saved untouched under a random name as global assets, with a SHA-256, so the same file twice is refused.
+- Limits, all configurable (`GET/PUT /api/audio-production/limits`, bounded): audio 256 MB, video 1 GB, 30 minutes. Oversized files are stopped before sending in the page and again by the server as soon as the file type is known. Free disk space is checked first (twice the file plus 64 MB). A video with no audio track is refused.
+- A video keeps its original. Its audio is extracted as a separate 16-bit WAV that records which video it came from (stereo at most). Extraction runs one at a time, can be cancelled, and a video or its audio cannot be deleted while a voice profile uses it. Deleting a video removes its extracted audio.
+- Progress: the upload and the extraction are global jobs (`scope='global'`, no scene) with real progress, shown in the page and in Jobs. A stopped upload leaves no file and a cancelled job.
+- Page: Recordings and videos panel with a file picker, upload progress with cancel, a list with a player for audio, extraction progress, delete with confirmation, and an Upload limits form.
+- Checked with the user's own 95.7 s, 7.2 MB .mov on a temporary instance: stored in 0.1 s, audio extracted as a 16.9 MB 44.1 kHz stereo WAV, both jobs completed at 100%. The live app was not touched.
+- Not done: analysis (levels, silence, clipping, noise), speaker or sample selection, engines (Phases 3 to 5). Large-file behaviour (hundreds of MB) was not measured. Windows not run.
+
 ## Audio Production — Phase 1: Foundation (2026-12-16)
 
 Authorised scope: optional local audio engines only. No mandatory paid API or GPU, no ComfyUI or visual generation. No engine is connected in this phase.

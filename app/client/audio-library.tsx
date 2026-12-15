@@ -1,0 +1,104 @@
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { request, uploadLibraryFile } from './api.ts';
+import { Progress } from './progress.tsx';
+import type { Job } from '../shared/model.ts';
+
+export type LibraryEntry = { id: string; kind: 'audio' | 'video'; name: string; mime: string; bytes: number; duration: number; sampleRate: number | null; channels: number | null;
+  width: number | null; height: number | null; status: 'ready' | 'extracting' | 'failed'; detail: string | null; sourceId: string | null; derivedId: string | null; jobId: string | null; created: number };
+type Limits = { audioMaxBytes: number; videoMaxBytes: number; maxDurationSeconds: number };
+
+const MB = 1024 * 1024;
+const kinds: Record<string, string> = { wav: 'audio/wav', mp3: 'audio/mpeg', m4a: 'audio/mp4', flac: 'audio/flac', ogg: 'audio/ogg', mp4: 'video/mp4', mov: 'video/quicktime', webm: 'video/webm' };
+const mimeOf = (file: File) => kinds[file.name.split('.').pop()?.toLowerCase() ?? ''] ?? file.type;
+const size = (bytes: number) => bytes >= 1024 ** 3 ? `${(bytes / 1024 ** 3).toFixed(1)} GB` : `${Math.max(0.1, Math.round(bytes / MB * 10) / 10)} MB`;
+const clock = (seconds: number) => `${Math.floor(seconds / 60)}:${String(Math.round(seconds % 60)).padStart(2, '0')}`;
+
+/** The audio library: add a recording or a video, watch it arrive, and keep or remove it. Files stay on this computer and are never changed. */
+export function AudioLibrary({ jobs, onChange }: { jobs: Job[]; onChange: () => void }) {
+  const [entries, setEntries] = useState<LibraryEntry[]>([]);
+  const [limits, setLimits] = useState<Limits | null>(null);
+  const [draft, setDraft] = useState({ audio: '', video: '', minutes: '' });
+  const [error, setError] = useState('');
+  const [note, setNote] = useState('');
+  const [sending, setSending] = useState<{ name: string; done: number; total: number } | null>(null);
+  const [confirming, setConfirming] = useState('');
+  const xhr = useRef<XMLHttpRequest | null>(null);
+  const input = useRef<HTMLInputElement>(null);
+
+  const load = useCallback(async () => {
+    try {
+      const [list, l] = await Promise.all([request<LibraryEntry[]>('/audio-production/library'), request<Limits>('/audio-production/limits')]);
+      setEntries(list); setLimits(l);
+      setDraft(d => d.audio ? d : { audio: String(Math.round(l.audioMaxBytes / MB)), video: String(Math.round(l.videoMaxBytes / MB)), minutes: String(Math.round(l.maxDurationSeconds / 60)) });
+    } catch (e) { setError(e instanceof Error ? e.message : 'The library could not load.'); }
+  }, []);
+  // Reload when a global job changes, so extraction progress and finished files appear without a refresh.
+  const signature = useMemo(() => jobs.filter(j => j.scene_id === null).map(j => j.id + j.state + j.stage).join('|'), [jobs]);
+  useEffect(() => { void load(); }, [load, signature]);
+
+  const pick = async (file: File | undefined) => {
+    if (!file || !limits) return;
+    setError(''); setNote('');
+    const mime = mimeOf(file), video = mime.startsWith('video/');
+    if (!/^(audio|video)\//.test(mime)) { setError('Choose an audio file (WAV, MP3, M4A, FLAC, OGG) or a video file (MP4, MOV, WebM).'); return; }
+    const cap = video ? limits.videoMaxBytes : limits.audioMaxBytes;
+    if (file.size > cap) { setError(`This ${video ? 'video' : 'recording'} is ${size(file.size)}. The limit is ${size(cap)}. You can raise it under Upload limits.`); return; }
+    setSending({ name: file.name, done: 0, total: file.size });
+    try {
+      await uploadLibraryFile(file, mime, Math.max(limits.audioMaxBytes, limits.videoMaxBytes), (done, total) => setSending({ name: file.name, done, total }), x => { xhr.current = x; });
+      setNote(video ? `“${file.name}” was added. Its audio is being extracted as a separate file.` : `“${file.name}” was added.`);
+    } catch (e) { setError(e instanceof Error ? e.message : 'The upload did not finish.'); }
+    finally { setSending(null); xhr.current = null; if (input.current) input.current.value = ''; await load(); onChange(); }
+  };
+  const saveLimits = async () => {
+    setError(''); setNote('');
+    try {
+      const next = await request<Limits>('/audio-production/limits', { audioMaxBytes: Math.round(Number(draft.audio) * MB), videoMaxBytes: Math.round(Number(draft.video) * MB), maxDurationSeconds: Math.round(Number(draft.minutes) * 60) }, 'PUT');
+      setLimits(next); setNote('The upload limits were saved.');
+    } catch (e) { setError(e instanceof Error ? e.message : 'The limits could not be saved.'); }
+  };
+  const remove = async (id: string) => {
+    setError(''); setConfirming('');
+    try { await request('/audio-production/library/' + id, undefined, 'DELETE'); await load(); onChange(); } catch (e) { setError(e instanceof Error ? e.message : 'The file could not be removed.'); }
+  };
+  const cancel = async (id: string) => { try { await request('/audio-production/library/' + id + '/cancel', {}); } catch (e) { setError(e instanceof Error ? e.message : 'Nothing to cancel.'); } };
+
+  const sourceName = (id: string | null) => entries.find(e => e.id === id)?.name;
+  return <div className="panel audio-library" aria-labelledby="audio-library-title">
+    <h2 id="audio-library-title">Recordings and videos</h2>
+    <p className="muted">Add your own recordings or videos. They are kept untouched on this computer. A video also gets its audio extracted as a separate file.{limits && ` Up to ${size(limits.audioMaxBytes)} for audio, ${size(limits.videoMaxBytes)} for video, ${Math.round(limits.maxDurationSeconds / 60)} minutes long.`}</p>
+    <div className="audio-pick">
+      <label className="file-button">Choose a recording or video
+        <input ref={input} type="file" aria-label="Choose a recording or video" disabled={!!sending || !limits} accept="audio/*,video/*,.wav,.mp3,.m4a,.flac,.ogg,.mp4,.mov,.webm" onChange={e => void pick(e.target.files?.[0])} /></label>
+    </div>
+    {sending && <div className="audio-sending" role="status"><Progress label={`Uploading “${sending.name}”`} done={sending.done} total={sending.total} />
+      <button type="button" onClick={() => xhr.current?.abort()}>Cancel upload</button></div>}
+    {error && <p role="alert" className="audio-error">{error}</p>}
+    {note && <p role="status" className="audio-note">{note}</p>}
+    {entries.length === 0 ? <p className="muted">No recordings yet.</p> : <ul className="audio-entries">{entries.map(e => {
+      const job = e.jobId ? jobs.find(j => j.id === e.jobId) : undefined;
+      return <li key={e.id} data-status={e.status}>
+        <div className="audio-entry-head"><strong>{e.name}</strong>
+          <span className="pill">{e.kind === 'video' ? 'Video' : e.sourceId ? 'Extracted audio' : 'Audio'}</span>
+          <span className="pill">{clock(e.duration)}</span><span className="pill">{size(e.bytes)}</span>
+          {e.status === 'failed' && <span className="pill" data-state="setup">Failed</span>}</div>
+        {e.sourceId && <p className="muted">Extracted from “{sourceName(e.sourceId) ?? 'a video'}”. The original video is unchanged.</p>}
+        {e.status === 'extracting' && <div role="status">{job?.state === 'running' ? <Progress label="Extracting audio" done={job.done} total={job.total} /> : <p className="muted">Waiting to extract audio…</p>}
+          <button type="button" onClick={() => void cancel(e.id)}>Cancel extraction</button></div>}
+        {e.status === 'failed' && e.detail && <p className="audio-error">{e.detail}</p>}
+        {e.kind === 'audio' && e.status === 'ready' && <audio controls preload="none" src={'/api/audio-production/library/' + e.id + '/file'} aria-label={`Play ${e.name}`} />}
+        <div className="audio-entry-actions">{confirming === e.id
+          ? <><button type="button" className="danger" onClick={() => void remove(e.id)}>Confirm delete</button><button type="button" onClick={() => setConfirming('')}>Keep</button></>
+          : <button type="button" disabled={e.status === 'extracting'} onClick={() => setConfirming(e.id)}>Delete</button>}</div>
+      </li>;
+    })}</ul>}
+    <details className="audio-limits"><summary>Upload limits</summary>
+      <p className="muted">Larger files need more free disk space. WanderHub checks the space before it accepts a file.</p>
+      <div className="inline">
+        <label>Audio, MB<input inputMode="numeric" value={draft.audio} onChange={e => setDraft({ ...draft, audio: e.target.value })} /></label>
+        <label>Video, MB<input inputMode="numeric" value={draft.video} onChange={e => setDraft({ ...draft, video: e.target.value })} /></label>
+        <label>Longest, minutes<input inputMode="numeric" value={draft.minutes} onChange={e => setDraft({ ...draft, minutes: e.target.value })} /></label>
+        <button type="button" onClick={() => void saveLimits()}>Save limits</button></div>
+    </details>
+  </div>;
+}
