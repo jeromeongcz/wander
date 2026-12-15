@@ -18,8 +18,8 @@ A top-level workspace to brainstorm, research, refine and save story ideas befor
 - [x] 1: tab, workspace, conversation list, saving, responsive layout (approved).
 - [x] 2: AI replies, story cards, follow-ups, status, retry and cancel, Copy Prompt and Import (approved; checked with a fake provider only).
 - [x] 3: refinement, versions, saved stories library (approved).
-- [ ] 4 (implemented, awaiting review): research, sources, fact and fiction classification.
-- [ ] 5: Create Project.
+- [x] 4: research, sources, fact and fiction classification (approved; no real search has run).
+- [ ] 5 (implemented, awaiting review): Create Project.
 - [ ] 6: end-to-end, migration, failure, recovery, accessibility and performance checks; documentation.
 
 ## Data and API
@@ -42,6 +42,12 @@ Jobs and notices require a project or scene, so Discovery has its own job and no
 - A link shows that the search found a page, not that the page says what is claimed. The screen says so.
 - An imported answer keeps its web links, marked "not checked".
 - Searching the web is confirmed separately, and leaving Research is confirmed again.
+
+## Create Project
+- On every story card and saved story. It fills the normal Create Video screen and creates nothing: saving, generating and approving are the usual steps.
+- Title, production notes (premise, hook, details), content type from the story type, a listed genre and the length are filled in. Everything else keeps the usual defaults.
+- HTTPS sources arrive unchecked, at most 8, with a note to paste the supporting passage. Unchecked sources are not sent for the script.
+- An unfinished Create Video draft is replaced only after asking. The project keeps no link back to the story.
 
 ## Refining and Saved Stories
 - Refining one card always gives a new version of it; "Similar stories" gives new ideas instead. The earlier card stays.

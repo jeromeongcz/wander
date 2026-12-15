@@ -279,3 +279,50 @@ test('research shows findings and searched sources, and says when a provider can
     await page.close();
   }
 });
+
+test('a story fills the normal new-video screen, asks before replacing a draft, and creates only on request',async t=>{
+  const chrome=await chromium.launch({executablePath:process.env.WANDERER_BROWSER,args:['--no-sandbox']});
+  t.after(()=>chrome.close());
+  for(const [width,height] of [[1280,900],[390,844]]){
+    const p=provider(),f=await app(t,{creativeAdapters:p.adapters});
+    await f.post('/ai/routes',{default:{provider:'Codex',model:'fixture-model',reasoning:'default'},overrides:{}});
+    const page=await chrome.newPage({viewport:{width,height}}),errors=[];
+    page.on('pageerror',e=>errors.push(e.message));
+    const shot=async name=>{if(process.env.WANDERER_DISCOVERY_SCREENSHOT)await page.screenshot({path:`${process.env.WANDERER_DISCOVERY_SCREENSHOT}-${width}-${name}.png`});};
+    const discover=()=>page.getByRole('navigation',{name:'Main navigation'}).getByRole('button',{name:'Story Discovery'}).click();
+    await page.goto(f.url()+'/',{waitUntil:'domcontentloaded'});
+    await discover();
+    await page.getByRole('textbox',{name:'Your story idea'}).fill('Ideas about a lighthouse');
+    await page.getByRole('button',{name:'Send',exact:true}).click();
+    await page.getByRole('dialog',{name:'Send to AI?'}).getByRole('button',{name:'Send'}).click();
+    await page.getByRole('article',{name:'Idea 1: The Tide Ledger'}).getByRole('button',{name:'Create Project'}).click();
+    const title=page.getByRole('textbox',{name:/Project title/}),idea=page.getByRole('textbox',{name:'Story idea'});
+    await title.waitFor();
+    assert.equal(await title.inputValue(),'The Tide Ledger');
+    assert.match(await idea.inputValue(),/a keeper logs what the tide takes[\s\S]*Hook: The last entry is tomorrow\./);
+    await shot('create');
+    assert.equal((await f.state()).projects.length,0,'filling in creates nothing');
+    await idea.fill('My own unfinished notes');
+
+    await discover();
+    await page.getByRole('article',{name:'Idea 2: Salt Choir'}).getByRole('button',{name:'Create Project'}).click();
+    const replace=page.getByRole('dialog',{name:'Replace your unfinished video?'});
+    await replace.getByRole('button',{name:'Keep my draft'}).click();
+    await page.getByRole('navigation',{name:'Main navigation'}).getByRole('button',{name:'Create Video'}).click();
+    assert.equal(await idea.inputValue(),'My own unfinished notes');
+    await discover();
+    await page.getByRole('article',{name:'Idea 2: Salt Choir'}).getByRole('button',{name:'Create Project'}).click();
+    await replace.getByRole('button',{name:'Replace it'}).click();
+    await title.waitFor();
+    assert.equal(await title.inputValue(),'Salt Choir');
+    await idea.fill('Salt Choir, edited before creating');
+    await page.getByRole('button',{name:'Save Brief'}).click();
+    await until(async()=>(await f.state()).projects.length===1,'the project was not created');
+    const state=await f.state(),[project]=state.projects;
+    assert.deepEqual([project.title,project.kind,project.premise],['Salt Choir','Folklore','Salt Choir, edited before creating']);
+    assert.deepEqual([state.creative[project.id].draft,state.creative[project.id].approved,state.jobs.filter(j=>j.process!=='discovery').length],[null,null,0],'nothing was generated or approved');
+    assert.equal(p.requests,1);
+    assert.deepEqual(errors,[]);
+    await page.close();
+  }
+});

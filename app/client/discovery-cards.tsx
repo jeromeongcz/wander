@@ -56,12 +56,14 @@ export function StoryBody({card,label,number,note,children}:{card:CardText;label
   </article>;
 }
 
-export function StoryCards({cards,disabled,canRefine,onSave,onRefine}:{cards:StoryCard[];disabled:boolean;canRefine:boolean;onSave:(card:StoryCard)=>void;onRefine:(card:StoryCard)=>void}){
+export function StoryCards({cards,disabled,canRefine,onSave,onRefine,onCreate}:{cards:StoryCard[];disabled:boolean;canRefine:boolean;
+  onSave:(card:StoryCard)=>void;onRefine:(card:StoryCard)=>void;onCreate:(card:StoryCard)=>void}){
   return <ul className="discovery-cards">{cards.map(card=><li key={card.id}>
     <StoryBody card={card} number={card.number} label={`Idea ${card.number}: ${card.title}`} note={card.revisesNumber?`New version of #${card.revisesNumber}`:''}>
       <button type="button" disabled={disabled||!canRefine} onClick={()=>onRefine(card)}>Refine</button>
       <button type="button" disabled={disabled} aria-pressed={!!card.savedId} onClick={()=>onSave(card)}>
         {card.savedId?<><BookmarkCheck size={15}/> Saved</>:<><Bookmark size={15}/> Save</>}</button>
+      <button type="button" onClick={()=>onCreate(card)}>Create Project</button>
     </StoryBody>
   </li>)}</ul>;
 }

@@ -9,7 +9,7 @@ import {AiConfirmDialog,AiMark,type AiAsk} from './ai-confirm.tsx';
 import {ResearchNotes,StoryCards} from './discovery-cards.tsx';
 import {ImportDialog,PromptDialog} from './discovery-outside.tsx';
 import {SavedStories} from './discovery-library.tsx';
-import {confirmKey,refinements,researchProviders,type DiscoveryConversation,type DiscoveryMessage,type DiscoveryMode,type StoryCard} from '../shared/discovery.ts';
+import {confirmKey,refinements,researchProviders,type DiscoveryConversation,type CardText,type DiscoveryMessage,type DiscoveryMode,type StoryCard} from '../shared/discovery.ts';
 import type {Provider,Route} from '../shared/creative.ts';
 import type {Job} from '../shared/model.ts';
 
@@ -24,7 +24,7 @@ const meta=(m:DiscoveryMessage)=>m.role==='user'?'':m.origin==='imported'?'Impor
   [m.route?.provider,m.route?.model,m.usage?`${m.usage.input??'?'} tokens in, ${m.usage.output??'?'} out`:''].filter(Boolean).join(' · ');
 const isDrafts=(value:unknown)=>!!value&&typeof value==='object'&&Object.values(value).every(d=>typeof d?.text==='string'&&typeof d?.key==='string');
 
-export function StoryDiscovery({online,route,limits,jobs,openSettings}:{online:boolean;route:Route|null;limits:Provider[];jobs:Job[];openSettings:()=>void}){
+export function StoryDiscovery({online,route,limits,jobs,openSettings,createProject}:{online:boolean;route:Route|null;limits:Provider[];jobs:Job[];openSettings:()=>void;createProject:(card:CardText)=>void}){
   const [selected,setSelected]=useRemembered('discovery.conversation','',value=>typeof value==='string');
   const [drafts,setDrafts]=useRemembered<Record<string,Draft>>('discovery.drafts',{},isDrafts);
   const [query,setQuery]=useState('');
@@ -153,7 +153,7 @@ export function StoryDiscovery({online,route,limits,jobs,openSettings}:{online:b
             </li>)}</ul>
           :<p className="muted">{query.trim()?'No conversation matches.':'No conversations yet.'}</p>}
       </aside>
-      {view==='saved'?<SavedStories online={online} openSource={choose} keepRefining={(id,card)=>{choose(id);setVersion(v=>v+1);setRefining(card);}}/>
+      {view==='saved'?<SavedStories online={online} createProject={createProject} openSource={choose} keepRefining={(id,card)=>{choose(id);setVersion(v=>v+1);setRefining(card);}}/>
       :<div className="panel discovery-talk">
         <h2>{shown?shown.title:selected?'Opening conversation':'New discovery'}</h2>
         {selected&&!shown&&!error&&<Progress label="Opening conversation"/>}
@@ -162,7 +162,7 @@ export function StoryDiscovery({online,route,limits,jobs,openSettings}:{online:b
           {m.content&&<p>{m.content}</p>}
           {m.research&&<ResearchNotes research={m.research}/>}
           {!!m.cards.length&&<StoryCards cards={m.cards} disabled={!online||!!busy} canRefine={!running}
-            onSave={toggleSave} onRefine={card=>{setCustom('');setRefining(card);}}/>}
+            onSave={toggleSave} onRefine={card=>{setCustom('');setRefining(card);}} onCreate={createProject}/>}
           {m.note&&<p className="muted">{m.note}</p>}
           <small>{[meta(m),date(m.created)].filter(Boolean).join(' · ')}</small></li>)}</ol>}
         {writing&&<div className="discovery-status" role="status"><Progress label={writing.stage}/><small><Elapsed job={writing}/></small>

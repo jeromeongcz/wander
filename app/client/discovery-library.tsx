@@ -3,12 +3,12 @@ import {request} from './api.ts';
 import {Dialog} from './dialog.tsx';
 import {Progress} from './progress.tsx';
 import {StoryBody} from './discovery-cards.tsx';
-import {storyTypes,type SavedStory} from '../shared/discovery.ts';
+import {storyTypes,type CardText,type SavedStory} from '../shared/discovery.ts';
 
 const path='/discovery/stories';
 type Library={stories:SavedStory[];genres:string[]};
 
-export function SavedStories({online,openSource,keepRefining}:{online:boolean;openSource:(conversationId:string)=>void;
+export function SavedStories({online,openSource,keepRefining,createProject}:{online:boolean;openSource:(conversationId:string)=>void;createProject:(card:CardText)=>void;
   keepRefining:(conversationId:string,card:{number:number;title:string})=>void}){
   const [query,setQuery]=useState(''),[genre,setGenre]=useState(''),[type,setType]=useState('');
   const [library,setLibrary]=useState<Library|null>(null);
@@ -49,6 +49,7 @@ export function SavedStories({online,openSource,keepRefining}:{online:boolean;op
     {!library?(error?null:<Progress label="Loading saved stories"/>)
       :library.stories.length?<ul className="discovery-cards">{library.stories.map(story=><li key={story.id}>
           <StoryBody card={story.card} label={'Saved story: '+story.card.title} note={[story.edited?'Edited':'',story.conversationId?'':'Conversation deleted'].filter(Boolean).join(' · ')}>
+            <button type="button" onClick={()=>createProject(story.card)}>Create Project</button>
             <button type="button" disabled={!online||!!busy} onClick={()=>refine(story)}>Keep refining</button>
             {story.conversationId&&<button type="button" onClick={()=>openSource(story.conversationId!)}>Source conversation</button>}
             <button type="button" disabled={!!busy} onClick={()=>{setError('');setEditing(story);}}>Edit</button>

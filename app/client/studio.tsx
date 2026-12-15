@@ -15,7 +15,8 @@ import { ExportPanel } from './export.tsx';
 import { ArtworkLibrary } from './artwork.tsx';
 import { Dialog } from './dialog.tsx';
 import { StoryDiscovery } from './discovery.tsx';
-import { routeFor } from '../shared/discovery.ts';
+import { routeFor, type CardText } from '../shared/discovery.ts';
+import { projectFromStory } from '../shared/discovery-project.ts';
 import { AiSettings } from './ai-settings.tsx';
 import { ProjectEditForm, ProjectMenu } from './project-menu.tsx';
 import { StepBar } from './step-bar.tsx';
@@ -225,6 +226,7 @@ export function Studio() {
   const [dialog,setDialog]=useState<DialogType>(null);
   const [deleteTarget,setDeleteTarget]=useState<{type:'project'|'asset';id:string;name:string}|null>(null);
   const [editTarget,setEditTarget]=useState<Project|null>(null);
+  const [storyTarget,setStoryTarget]=useState<CardText|null>(null);
   const [focusedJob,setFocusedJob]=useState('');
   const [jobFilter,setJobFilter]=useState('all');
   const [setting,setSetting]=useState<'appearance'|'ai'>(()=>savedView().setting==='ai'?'ai':'appearance');
@@ -334,6 +336,21 @@ export function Studio() {
     if(pendingRef.current)return;
     if(kind)setNewProject(p=>({...p,kind}));
     history.replaceState(null,'',location.pathname+location.search+'#create-video');setPage('Workspace');setSelected(unsavedId);setDialog(null);setError('');setFeedback('');
+  };
+  /** A story only fills the new-video screen. Creating, generating and approving stay the user's own steps. */
+  const fillFromStory=(card:CardText)=>{
+    const {title,kind,premise,config,skippedSources}=projectFromStory(card);
+    setNewProject(p=>({...newVideo,format:p.format,title,kind,premise}));
+    draftConfig[1]({...newVideoConfigDefault,...config});
+    setStoryTarget(null);create();
+    setFeedback(['Filled in from your story. Nothing is created until you choose to.',
+      config.sources.length?'Sources are unchecked until you check them.':'',
+      skippedSources?`${skippedSources} link${skippedSources===1?' was':'s were'} left out: only HTTPS links are accepted, up to 8.`:''].filter(Boolean).join(' '));
+  };
+  const createFromStory=(card:CardText)=>{
+    if(pendingRef.current)return;
+    if(newProject.title.trim()||newProject.premise.trim()||draftConfig[0].sources.length)setStoryTarget(card);
+    else fillFromStory(card);
   };
   const saveNewPlan=()=>{
     if(!online||pendingRef.current)return;
@@ -469,7 +486,7 @@ export function Studio() {
           </article>;
         })}</div>:<div className="projects-empty"><span><Clapperboard size={24}/></span><h2>No projects yet</h2><p>Create a video project to start planning your story.</p><button className="primary" disabled={!!pending} onClick={()=>create()}><Plus size={17}/> Create Video</button></div>}</section>}
       {page==='Story Discovery'&&<StoryDiscovery online={online} route={routeFor(state.aiRoutes,'discovery')} limits={state.aiLimits} jobs={state.jobs.filter(j=>j.process==='discovery')}
-        openSettings={()=>{goto('Settings');setSetting('ai');}}/>}
+        openSettings={()=>{goto('Settings');setSetting('ai');}} createProject={createFromStory}/>}
       {page==='Assets'&&<section><h1>Assets</h1><ArtworkLibrary entries={state.library} refresh={()=>refresh.current()} onDelete={entry=>setDeleteTarget({type:'asset',id:entry.asset_id,name:entry.title})}/></section>}
       {page==='Series'&&<SeriesStudio shows={state.series} projects={state.projects} library={state.library}
         refresh={()=>refresh.current()} openProject={open} createProject={()=>create('Original series')} canCreateProject={!pending}/>}
@@ -547,6 +564,12 @@ export function Studio() {
             :!n.seen&&<button className="text-button" onClick={()=>void action('Marking notification read',()=>request('/notices/read',{id:n.id}))}>Mark read</button>}
         </li>)}</ul>
       </Dropdown>}
+      {storyTarget&&<Dialog title="Replace your unfinished video?" close={()=>setStoryTarget(null)}>
+        <div className="form dialog-form"><p>Create Video already holds details you have not saved. Filling it from <strong>{storyTarget.title}</strong> replaces them.</p>
+          <div className="inline"><button type="button" onClick={()=>setStoryTarget(null)}>Keep my draft</button>
+            <button type="button" className="danger" onClick={()=>fillFromStory(storyTarget)}>Replace it</button></div>
+        </div>
+      </Dialog>}
       {editTarget&&<Dialog title="Edit project" close={()=>setEditTarget(null)}>
         <ProjectEditForm project={editTarget} locked={!!state.creative[editTarget.id]?.approved} busy={!!pending} onCancel={()=>setEditTarget(null)}
           onSave={changes=>void action('Saving project',()=>request('/projects/'+editTarget.id,changes),()=>setEditTarget(null),'Project saved.')}/>

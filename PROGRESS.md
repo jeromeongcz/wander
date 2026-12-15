@@ -5,6 +5,12 @@
 - Verified: 63 focused unit/integration tests passed; selected-state Actual ComfyUI output matches final workflow payload fields exactly and submitted zero mock generations; 324 native reference snapshots unchanged; typecheck/build/diff checks passed. Existing external prompt browser regression passed at 375/390/430 px.
 - Limitations: the native generation inspection dropdown was not independently checked in browser; explicit state references still use the existing candidate/version approval lifecycle; no live/artistic generation or real project mutation. Details: [Phase 3 appearance-state record](docs/PROMPT-ENGINEERING-V3-APPEARANCE-STATE.md). Phase 3 is on `feature/prompt-engineering-v3-phase3`; PR review gate pending.
 
+## Story Discovery — Phase 5 (2026-12-15)
+
+- Create Project on story cards and saved stories prefills the normal creation screen. Nothing is created, generated or approved automatically.
+- Research sources arrive unchecked; an unfinished draft is replaced only after asking.
+- Corrects the Phase 0 report: unchecked sources do not reach the script request.
+
 ## Story Discovery — Phase 4 (2026-12-15)
 
 - Research mode through Claude Code's web search: findings marked Fact, Folklore, Speculation or Unverified, links accepted only when the search returned them, sources on cards and saved stories.
