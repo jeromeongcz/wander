@@ -2847,3 +2847,11 @@ On phones the Scene Editor preview scrolls with the page at full width; pinned, 
 ### Caption & Style tab
 
 The Scene Editor tab is renamed from "Captions & Caption Styles" to "Caption & Style". A "Show captions for" choice lists caption text and timing for the shot, its scene, or all scenes, grouped by shot; with no shot chosen the scene (or all scenes) shows instead of a prompt. Style editing still applies to the chosen shot, scene or project via Apply to.
+
+### External audio and timeline sync, Phase 1: audio prompts and voice direction
+
+- **Prompts.** One builder (`app/shared/audio-prompt.ts`) writes a prompt for one cue, one scene, selected scenes or the entire project, optionally split at scene boundaries into parts. Global rules and voice profiles appear once per prompt. Each cue lists project time, allocated seconds, silence before it or a planned overlap, voice, emotion, delivery, emphasis, sentence continuity and the approved text verbatim. No phrase or word times are written.
+- **Timeline.** `app/server/sequence/audio-plan.mjs` places cues from the shots' planned lengths in timeline order (a saved timeline edit's order and trims are applied when valid), never by adding recording lengths. A dialogue cue with no identified speaker is flagged, not guessed.
+- **Voice profiles.** `sequence_voice_delivery` gains `description`, `style`, `emotion` and `pronunciations` (nullable, additive). Per-cue `emotion`, `emphasis` and `delivery` notes live in the new `sequence_cue_direction` table. Both are prompt-only: saving them changes no recording, audio key, pending take or approval.
+- **UI.** Audio & Effects: "Voice profiles" and "Prompt for an outside audio tool" cards (scene checklist, length choice, copy buttons, review box); each speech cue has "Voice direction" and its Copy Audio Prompt uses the new cue prompt. "Copy prompts for all cues" is replaced by the project prompt.
+- **Not done (later phases):** scene/project upload, audio analysis, alignment, speech recognition, timing correction.
