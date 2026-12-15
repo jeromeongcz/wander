@@ -31,7 +31,7 @@ test('Scene Production has exactly four workspaces and Scene Editor exactly thre
   assert.deepEqual(await tabs.getByRole('tab').allTextContents(),['Motion & Animation','Audio & Effects','Captions & Caption Styles']);
   await panel.getByRole('heading',{name:'Scene Editor',exact:true}).waitFor();
   await tab('Captions & Caption Styles').click();
-  await panel.getByRole('tabpanel',{name:'Captions & Caption Styles'}).getByText('not available yet').waitFor();
+  await panel.getByRole('tabpanel',{name:'Captions & Caption Styles'}).getByRole('group',{name:'Caption style'}).waitFor();
   await workspace('Scene Preview').click();
   await panel.getByRole('heading',{name:'Scene Preview',exact:true}).waitFor();
   assert.equal(await tabs.count(),0,'editor tabs belong to Scene Editor only');
@@ -64,6 +64,7 @@ test('switching editor tabs keeps the player, the playhead, the selection and un
   assert.equal(await page.locator('[data-shot-id="'+setup.shot.id+'"]').getAttribute('aria-pressed'),'true');
   assert.deepEqual(posts,[]);
   await tab('Audio & Effects').click();
+  await panel.getByText('Cue timing',{exact:true}).click();
   await panel.getByLabel('Planned audio timeline',{exact:true}).waitFor();
   assert.equal(await panel.getByRole('button',{name:'Generate motion preview',exact:true}).isVisible(),false,'only the chosen tab shows');
   await page.reload({waitUntil:'domcontentloaded'});

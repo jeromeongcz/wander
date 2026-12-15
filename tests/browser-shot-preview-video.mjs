@@ -76,6 +76,7 @@ test('Artwork Shot Preview automatically plays active video with a separate resp
  await page.locator('.shot-artwork-body').screenshot({path:'/tmp/wanderhub-video-coverage-desktop.png'});
  await page.setViewportSize({width:390,height:844});await player.screenshot({path:'/tmp/wanderhub-shot-preview-after.png'});
  await page.getByRole('group',{name:'Artwork actions',exact:true}).getByRole('button',{name:'Prepare shot audio',exact:true}).click();
+ await page.getByText('Cue timing',{exact:true}).click();
  await page.getByLabel('Planned audio timeline',{exact:true}).waitFor();
  await page.getByRole('button',{name:'Scene Keyframes',exact:true}).click();
  await page.getByText('Uploaded video playback',{exact:true}).waitFor();

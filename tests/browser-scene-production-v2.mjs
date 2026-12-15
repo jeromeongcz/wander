@@ -40,6 +40,7 @@ test('V2 execution workspace layout, real missing frames and sticky primary acti
     await panel.getByText('Advanced motion settings',{exact:true}).waitFor();
     assert.equal(await panel.getByLabel('Planned audio timeline',{exact:true}).isVisible(),false);
     await editor('Audio & Effects');
+    await panel.getByText('Cue timing',{exact:true}).click();
     await panel.getByLabel('Planned audio timeline',{exact:true}).waitFor();
     assert.equal(await panel.getByLabel('Sequence',{exact:true}).count(),0);
     assert.equal(await panel.getByLabel('Image model',{exact:true}).count(),0);
@@ -89,6 +90,7 @@ test('motion clip selection, camera controls, actual playhead and waveform cue e
   await until(async()=>(await f.get(setup.scope)).body.adjustments[setup.camera]?.camera?.pan===-.08);
   await panel.getByRole('button',{name:'Scene Editor',exact:true}).click();await panel.getByRole('tab',{name:'Audio & Effects',exact:true}).click();
   const cue=panel.locator('.v2-cue-card').first();
+  await cue.locator('summary').filter({hasText:'Advanced'}).click();
   await cue.locator('summary').filter({hasText:'Waveform, volume'}).click();
   await cue.getByRole('button',{name:'Load recording waveform',exact:true}).click();
   await cue.getByRole('img',{name:/sampled audio waveform/}).waitFor();
