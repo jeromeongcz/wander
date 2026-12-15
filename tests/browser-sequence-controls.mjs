@@ -31,7 +31,7 @@ for(const viewport of [{width:1280,height:900},{width:390,height:844}]){
       await panel.getByRole('alert').filter({hasText:/Shot versions changed/}).waitFor();
       await preview.click();await panel.getByRole('region',{name:'Sequence preview'}).waitFor();
       await approve.click();
-      await panel.locator('li').filter({hasText:setup.shot.title+' · Approved'}).waitFor();
+      await panel.locator('[data-review-shot="'+setup.shot.id+'"]').getByText('Approved',{exact:true}).waitFor();
       const state=(await f.get(setup.scope)).body.approvals;
       assert.equal(state.shots.find(s=>s.id===setup.shot.id).approved,true);
       assert.equal(state.shots.find(s=>s.id===setup.other.id).approved,false);
