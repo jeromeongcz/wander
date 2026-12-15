@@ -2812,3 +2812,12 @@ Approve & switch failed silently when the browser read a clip 0.04 s longer than
 - Camera presets show how they move (a small frame with a moving window on hover, focus and for the chosen preset; static with reduced motion).
 - The audio upload is a proper button (the native "Choose File" box is invisible but still the focusable control). The preview placeholder no longer overflows its column.
 - Existing layout tests were updated for the new structure. Not done in this phase: moving the motion timeline out of Advanced, caption row layout, real-project check.
+
+### Scene Editor V5, Phase 4: voices and narration
+
+- Narrator voice card at the top of Audio & Effects: voice (grouped Premium, Enhanced, Standard, Flite), pace (60–140%), pause after sentences (Natural, Short, Medium, Long), "Hear a sample" (nothing saved) and Save. It applies to the project's narration; a hint appears when only standard voices are installed.
+- macOS: every installed English system voice is offered (novelty voices are hidden) instead of a fixed list of eight; pace uses `say -r`, pauses use `[[slnc]]`, and speech commands inside a script are stripped.
+- Windows: a System.Speech adapter driven by PowerShell (voices already installed only, nothing downloaded), with SSML pauses, pace, and word timings from the synthesizer's progress events (stored with the recording for Phase 6). Not run on Windows yet: the Windows CI job runs its real-voice test.
+- Pace and pauses are part of what a recording was made with (only when changed from the default, so existing recordings keep matching); an earlier take with other pace or pauses can be kept on purpose.
+- Voice comparison: `benchmarks/voices/audition.mjs` and a first run of 96 samples (see BENCHMARKS.md). Piper was not downloaded.
+- Not done: a recording interface, delivery directions text, Filipino/Cebuano voices.

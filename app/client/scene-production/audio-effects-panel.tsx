@@ -2,6 +2,7 @@ import type {ReactNode} from 'react';
 import type {Production} from './use-production.ts';
 import {AudioCueCard} from './audio-cue-card.tsx';
 import {VisualEffectCard} from './visual-effect-card.tsx';
+import {NarratorVoiceCard} from './narrator-voice-card.tsx';
 import {effectKind} from '../../shared/sequence-readiness.ts';
 
 const audioGroups=[['narration','Narration'],['dialogue','Character Dialogue'],['ambience','Ambience'],['sound','Sound Effects'],['music','Scene Music']] as const;
@@ -27,6 +28,7 @@ export function AudioEffectsPanel({production}:{production:Production}){
       <button type="button" className="primary" disabled={busy||!displayAudio.some(a=>!a.hasAudio)} onClick={()=>void act('Preparing timed audio','/audio',scope)}>Prepare timed audio</button>
       <button type="button" disabled={busy||!scopedShots.length} onClick={makePreview}>Preview scene audio mix</button>
     </div>
+    <NarratorVoiceCard production={production}/>
     {audioGroups.map(([kind,name])=>{
       const cues=displayAudio.filter(cue=>cue.kind===kind),ready=cues.filter(cue=>cue.hasAudio).length;
       return group(name,cues.length,cues.length?`${cues.length} ${cues.length===1?'cue':'cues'} · ${ready} ready`:'None planned',<>
