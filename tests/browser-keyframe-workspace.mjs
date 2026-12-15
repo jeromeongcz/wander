@@ -209,3 +209,43 @@ test('on a phone the workspace stacks, the list folds away and every action stay
   assert.equal(await ui.page.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth+2),true,'no sideways scrolling');
   assert.deepEqual(ui.errors,[]);
 });
+
+for(const height of [700,900])test(`Display Layout sizes a wide video's picture itself, within a ${height}px window`,async t=>{
+  const f=await app(t,{creativeAdapters:{}}),setup=await sequenceControlFixture(f,{fullFrame:true,distinct:true});
+  const browser=await launch();t.after(()=>browser.close());
+  const page=await browser.newPage({viewport:{width:1440,height}});page.setDefaultTimeout(15000);
+  const errors=[];page.on('pageerror',e=>errors.push(e.message));
+  await page.goto(f.url()+'/#project='+setup.id,{waitUntil:'domcontentloaded'});
+  const panel=page.getByRole('region',{name:'Automatic sequence production'});
+  await page.locator('[data-scene-id="'+setup.sceneId+'"]').click();
+  await page.locator('[data-shot-id="'+setup.shot.id+'"]').click();
+  await panel.getByRole('button',{name:'Scene Editor',exact:true}).click();
+  const player=panel.locator('.playback-workspace .shot-player'),canvas=player.locator('canvas');
+  await canvas.waitFor();
+  const widths=[];
+  for(const name of ['4:8','6:6','8:4','12:0']){
+    await panel.getByRole('group',{name:'Display Layout'}).getByRole('button',{name,exact:true}).click();await page.waitForTimeout(150);
+    const size=await player.evaluate(el=>{const column=el.closest('.shot-preview-column').getBoundingClientRect(),picture=el.querySelector('canvas').getBoundingClientRect();
+      return {column:column.width,player:el.getBoundingClientRect().width,picture:picture.width,tall:picture.height,window:window.innerHeight};});
+    widths.push(Math.round(size.picture));
+    assert.ok(size.player>size.column-2,`${name}: the player fills its column (${size.player} of ${size.column})`);
+    assert.ok(Math.abs(size.picture/size.tall-16/9)<.02,`${name}: the picture keeps its shape`);
+    assert.ok(size.tall<=size.window-150,`${name}: the picture and its controls fit the window (${size.tall} of ${size.window})`);
+    assert.ok(size.picture>size.column-60||size.tall>=size.window-200,`${name}: as wide as the column or as tall as the window allows (${size.picture}x${size.tall})`);
+  }
+  assert.ok(widths[0]<widths[1]&&widths[1]<widths[2]&&widths[2]<widths[3],'each layout gives a bigger picture: '+widths.join(' < '));
+  assert.deepEqual(errors,[]);
+});
+
+test('a tall video stays within the window and keeps its shape in every layout',async t=>{
+  const ui=await open(t,{viewport:{width:1440,height:800}});
+  const picture=ui.player.locator('.sequence-preview:not([hidden]),.shot-preview-picture').first();
+  await picture.waitFor();
+  for(const name of ['4:8','12:0']){
+    await ui.layout(name).click();await ui.page.waitForTimeout(150);
+    const box=await picture.boundingBox();
+    assert.ok(Math.abs(box.width/box.height-9/16)<.02,`${name}: the picture keeps its shape (${box.width}x${box.height})`);
+    assert.ok(box.height<=650&&box.height>=400,`${name}: as tall as the window allows (${box.height})`);
+  }
+  assert.deepEqual(ui.errors,[]);
+});
