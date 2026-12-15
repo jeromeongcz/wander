@@ -1,7 +1,7 @@
 import {type Use,type Frame,media,modelLabel,frameVersions,isApprovedVersion,reviewLabel,versionStatus} from './production-types.ts';
 import {OpeningVideos} from './opening-videos.tsx';
 import type {Production} from './use-production.ts';
-import {VersionHistoryPopup} from './version-history-popup.tsx';
+import {CandidateActions,frameKind,promptOptions} from './frame-actions.tsx';
 import {StyleLine} from '../style-line.tsx';
 import {currentCandidate,artworkStatusText} from '../../shared/artwork-lifecycle.ts';
 import {ArtworkReview,AiAssessment} from '../artwork-review.tsx';
@@ -37,10 +37,7 @@ export function ArtworkGallery({production}:{production:Production}){
                 copyPrompt={<details className="copy-menu frame-copy-menu">
                   <summary aria-haspopup="menu"><Images size={15}/> Copy Prompt <ChevronDown size={15}/></summary>
                   <div className="copy-menu-items" role="menu">
-                    <button type="button" role="menuitem" disabled={busy||!!upload} onClick={e=>{closeMenu(e);void viewPrompt(name,row.fingerprint,'image');}}>Copy Image Prompt</button>
-                    {isOpeningRow&&<button type="button" role="menuitem" disabled={busy||!!upload} onClick={e=>{closeMenu(e);void viewPrompt(name,row.fingerprint,'video','opening');}}>Copy Video Prompt · Opening Interval</button>}
-                    {isOpeningRow&&<button type="button" role="menuitem" disabled={busy||!!upload} onClick={e=>{closeMenu(e);void viewPrompt(name,row.fingerprint,'video','shot');}}>Copy Video Prompt · Entire Shot</button>}
-                    {isKeyframeRow&&<button type="button" role="menuitem" disabled={busy||!!upload} onClick={e=>{closeMenu(e);void viewPrompt(name,row.fingerprint,'video','keyframe');}}>Copy Video Prompt · Keyframe Interval</button>}
+                    {promptOptions(frameKind(production,row)).map(option=><button type="button" role="menuitem" key={option.label} disabled={busy||!!upload} onClick={e=>{closeMenu(e);void viewPrompt(name,row.fingerprint,option.kind,option.coverage);}}>{option.label}</button>)}
                   </div>
                 </details>}
               />
@@ -139,21 +136,14 @@ export function ArtworkGallery({production}:{production:Production}){
             </div>}
           </div>
           <div className="scene-asset-actions">
-            {/* Lettering: a word or sign the plan asks for can be checked and placed on any saved full picture. */}
-            {!videoPreviews[row.fingerprint]&&!row.alpha&&!c.outdated&&!c.sourceOutdated&&!row.referenceOutdated&&<>
-              {c.meta?.textLayer?<small>Text added: {c.meta.textLayer.boxes.map(b=>'“'+b.text+'”').join(', ')}</small>:requiredText(row.compiler?.visibleText)&&<small className="warn-text">Must show “{requiredText(row.compiler?.visibleText)}”. Check the lettering before approval.</small>}
-              <button type="button" disabled={busy||!!upload} onClick={()=>setLettering({fingerprint:row.fingerprint,source:c.meta?.textLayer?.source??c.id,boxes:c.meta?.textLayer?.boxes,wording:requiredText(row.compiler?.visibleText),title:`${name} frame ${use.frame+1}`})}>{c.meta?.textLayer?'Edit text':'Add text'}</button>
-            </>}
-            {!videoPreviews[row.fingerprint]&&row.fullFrame&&!c.outdated&&!c.sourceOutdated&&!row.referenceOutdated&&c.visualReviewBasis&&<button type="button" disabled={busy} onClick={()=>setLookReview({fingerprint:row.fingerprint,candidateId:c.id,basis:c.visualReviewBasis!,required:c.requiredVisualCriteria??[],initial:c.visualReview?.checks})}>Review look</button>}
-            {!videoPreviews[row.fingerprint]&&!c.outdated&&view==='Visuals'&&<AiAssessment saved={savedReviews} busy={reviewBusy} context={row.visualContext?.state&&<p className="asset-state"><strong>State {use.frame+1}</strong> · {row.visualContext.state}</p>} item={{key:'frame:'+row.fingerprint,kind:'frame',name:sheet?.shots.find(q=>q.id===use.shotId)?.title??name,resultId:c.id,frame:use.frame,asked:{direction:row.prompt??'',prompt:c.meta?.positive??'',negative:c.meta?.negative??''}}}/>}
-            {!videoPreviews[row.fingerprint]&&(!isApproved||row===openingRow&&!openingApproved&&c.id===openingCurrent?.id)&&currentCandidate(c)&&!row.referenceOutdated&&(c.prepared?<button type="button" className="primary" disabled={busy} onClick={()=>approveArtwork(row,c)}>Approve</button>:<button type="button" disabled={prepareBusy} onClick={()=>void act('Preparing scene asset','/prepare',{fingerprint:row.fingerprint,candidateId:c.id})}>Prepare for approval</button>)}
-            {!videoPreviews[row.fingerprint]&&!!sheet.failedPreparation?.items.some(x=>x.fingerprint===row.fingerprint&&x.candidateId===c.id)&&<button type="button" disabled={busy} onClick={()=>retryPreparation([row.fingerprint])}>Retry this item</button>}
+            {!videoPreviews[row.fingerprint]&&<CandidateActions production={production} row={row} use={use} name={name} candidate={c} approved={isApproved}>
+              {!c.outdated&&view==='Visuals'&&<AiAssessment saved={savedReviews} busy={reviewBusy} context={row.visualContext?.state&&<p className="asset-state"><strong>State {use.frame+1}</strong> · {row.visualContext.state}</p>} item={{key:'frame:'+row.fingerprint,kind:'frame',name:sheet?.shots.find(q=>q.id===use.shotId)?.title??name,resultId:c.id,frame:use.frame,asked:{direction:row.prompt??'',prompt:c.meta?.positive??'',negative:c.meta?.negative??''}}}/>}
+            </CandidateActions>}
 
             {galleryFrameActions(row,use,name)}
           </div>
         </article>;
           })}</div>
-        <VersionHistoryPopup production={production}/>
         {!!hiddenVersionRows.length&&<div className="inline" role="group" aria-label="Earlier versions outside the current filters">
           {hiddenVersionRows.map(row=>{
             const use=row.uses.find(u=>(!scene||scene===u.sceneId)&&(!shot||shot===u.shotId)&&(!sequence||sequence===u.sequenceId));

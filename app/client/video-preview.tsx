@@ -1,3 +1,4 @@
+import type {ReactNode} from 'react';
 import {useEffect,useRef,useState} from 'react';
 import {Play,Pause,Volume2,VolumeX,Maximize,Download} from 'lucide-react';
 import {Popup} from './popup.tsx';
@@ -24,7 +25,7 @@ export function VideoThumbnail({project,video,active=false,frameLabel}:{project:
   {open&&<VideoPlayer project={project} video={video} active={active} close={()=>setOpen(false)}/>}
  </div>;
 }
-function VideoPlayer({project,video,active,close}:{project:string;video:OpeningVideo;active:boolean;close:()=>void}){
+export function VideoPlayer({project,video,active,close,children}:{project:string;video:OpeningVideo;active:boolean;close:()=>void;children?:ReactNode}){
  const ref=useRef<HTMLVideoElement>(null);
  const [playing,setPlaying]=useState(false),[position,setPosition]=useState(0),[duration,setDuration]=useState(video.duration??video.coverage?.clipSeconds??0),[volume,setVolume]=useState(1),[muted,setMuted]=useState(true),[loading,setLoading]=useState(true),[error,setError]=useState('');
  const url=candidateUrl(project,video.id)+'/file';
@@ -47,5 +48,6 @@ function VideoPlayer({project,video,active,close}:{project:string;video:OpeningV
    <a className="video-download" href={url} download={video.name}><Download size={16}/> Download video</a>
   </div>
   <dl className="video-player-details"><div><dt>Version</dt><dd>{versionLabel(video)}</dd></div><div><dt>Duration</dt><dd>{seconds(duration)}</dd></div><div><dt>Coverage</dt><dd>{videoCoverageLabel(video)}{video.coverage?` · ${seconds(video.coverage.startSeconds)}–${seconds(video.coverage.endSeconds)} · ${seconds(video.coverage.requiredSeconds)} required`:''}</dd></div><div><dt>Status</dt><dd>{active?'Active in production':video.approved?'Approved':'Needs approval'}{video.outdated?' · Outdated':''}</dd></div>{video.receipt?.fit==='long'&&<div><dt>Approved trim</dt><dd>{seconds(video.receipt.trimStartSeconds)}–{seconds(video.receipt.trimStartSeconds+video.receipt.requiredSeconds)} of this source video</dd></div>}</dl>
+  {children}
  </Popup>;
 }

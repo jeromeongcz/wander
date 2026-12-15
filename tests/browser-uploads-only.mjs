@@ -318,7 +318,7 @@ for(const [ready,width] of [[true,1280],[false,390]])test('a scene plays all its
   if(ready)assert.notEqual(await picture(),first,'the second shot has its own picture');
   // The scene's keyframes are listed beside the player on a wide screen, below it on a narrow one.
   const list=page.getByRole('list',{name:'Scene keyframes'});
-  const rows=list.getByRole('button');
+  const rows=list.locator('.shot-state-link');
   assert.equal(await rows.count(),4);
   const [playerBox,listBox]=[await player.boundingBox(),await list.boundingBox()];
   if(width>760)assert.ok(listBox.x>=playerBox.x+playerBox.width-1,'right of the player: '+JSON.stringify([playerBox,listBox]));
@@ -426,7 +426,7 @@ for(const [ready,width] of [[true,1280],[false,390]])test('all scenes plays ever
   await slider.waitFor({timeout:20000});
   assert.equal(Number(await slider.getAttribute('max')),10,'every shot');
   const list=page.getByRole('list',{name:'All scenes keyframes'});
-  assert.equal(await list.getByRole('button').count(),4);
+  assert.equal(await list.locator('.shot-state-link').count(),4);
   await page.waitForTimeout(600);
   assert.equal(asked,0,'nothing is built until asked');
   const actions=page.getByRole('group',{name:'Artwork actions',exact:true});
@@ -440,7 +440,7 @@ for(const [ready,width] of [[true,1280],[false,390]])test('all scenes plays ever
   await page.getByRole('button',{name:'Add motion and sound',exact:true}).waitFor({state:'detached',timeout:20000});
   await page.getByRole('status').filter({hasText:ready?'All 2 shots play in order.':'2 are not ready yet'}).waitFor({timeout:20000});
   assert.equal(asked>0,ready,'only shots that can play are built');
-  await list.getByRole('button').nth(3).click();
+  await list.locator('.shot-state-link').nth(3).click();
   await page.waitForFunction(()=>Math.abs(Number(document.querySelector('[aria-label="All Scenes preview"] [aria-label="Preview timeline"]').value)-7)<.05,null,{timeout:5000});
   assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth-document.documentElement.clientWidth),0);
   assert.deepEqual(errors,[]);
