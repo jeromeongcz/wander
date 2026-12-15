@@ -226,7 +226,7 @@ export async function renderNative(snapshot,{dir,media,signal,progress}){
     import {drawSequence,sequenceLayerFrames} from './app/shared/sequence-frame.ts';
     import {drawEffects} from './app/shared/draw-effects.ts';
     import {drawTitleCard,titleAlpha} from './app/shared/export-look.ts';
-    import {drawCaption as paintCaption,resolveCaptionLook} from './app/shared/caption-look.ts';
+    import {drawCaptionAt as paintCaptionAt,resolveCaptionLook} from './app/shared/caption-look.ts';
     import type {FrameAssets} from './app/shared/draw-motion.ts';
     const canvas=document.getElementById('preview') as HTMLCanvasElement;
     const ctx=canvas.getContext('2d')!;
@@ -262,9 +262,8 @@ export async function renderNative(snapshot,{dir,media,signal,progress}){
       // Captions from the shot's cues: over a sequence picture, and over a clip shot (its picture is the clip).
       const drawCaption=cues=>{
         if(${JSON.stringify(snapshot.options.captions)}!=='embedded')return;
-        const text=cues.filter(c=>a>=c.start&&a<c.end).map(c=>c.text).join(' · ');
         // A shot's approved caption style wins; the export's size and position apply to shots without one.
-        if(text)paintCaption(ctx,${w},${h},text,s.sequence.captionLook??resolveCaptionLook([${JSON.stringify(captionStyle)}]));
+        paintCaptionAt(ctx,${w},${h},cues,a,s.sequence.captionLook??resolveCaptionLook([${JSON.stringify(captionStyle)}]));
       };
       if(s.kind==='sequence'&&s.sequence){
         drawSequence(ctx,${w},${h},s.sequence,sequenceImages,a);

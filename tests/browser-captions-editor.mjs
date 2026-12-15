@@ -53,6 +53,24 @@ test('a style choice previews on the shot without saving, then saves for the sho
   assert.deepEqual(ui.errors,[]);
 });
 
+test('word by word and karaoke change the picture and save with the style',async t=>{
+  const ui=await open(t);
+  await ui.seek(1);
+  const sentence=await ui.picture();
+  await ui.captions.getByRole('radio',{name:/Word by word/}).check();
+  await ui.seek(1);
+  const word=await ui.picture();
+  assert.notEqual(word,sentence,'one word is not the whole sentence');
+  await ui.captions.getByRole('radio',{name:/Karaoke/}).check();
+  await ui.captions.getByLabel('Highlight colour').waitFor();
+  await ui.seek(1);
+  assert.notEqual(await ui.picture(),sentence,'the highlighted word changes the line');
+  await ui.captions.getByText(/estimate from word length/).waitFor();
+  await ui.captions.getByRole('button',{name:'Save style',exact:true}).click();
+  await until(async()=>(await ui.sheet()).captions.styles.some(x=>x.scope==='shot'&&x.style.mode==='karaoke'),'mode not saved');
+  assert.deepEqual(ui.errors,[]);
+});
+
 test('caption rows are corrected, checked and saved apart from the script, on a phone too',async t=>{
   const ui=await open(t,{viewport:{width:375,height:800}});
   const rows=ui.captions.locator('.caption-row');

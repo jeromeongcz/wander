@@ -9,6 +9,7 @@ import {describeConsistency,detectLandmarks,trackPoints} from './landmarks.mjs';
 import {wantsSequences} from '../../shared/sequences.ts';
 import {captionCues} from '../audio/engine.mjs';
 import {captionPresets,resolveCaptionLook,cueProblems} from '../../shared/caption-look.ts';
+import {attachEngineWords,captionModes} from '../../shared/caption-words.ts';
 import {captionSizes} from '../../shared/export-look.ts';
 import {normalizeDelivery,defaultDelivery} from '../audio/delivery.mjs';
 import {audioKey,legacyAudioKey,takeSpec,compareTake,buildAudio,auditionSpeech,bindMouth,mixTracks,localVoices,narrationVoiceKey,voiceOptions,englishVoiceEngine} from './audio.mjs';
@@ -1085,7 +1086,7 @@ export function createSequenceProduction({store,creative,imagegen,publish,media,
     });
   }
   const validCaptionStyle=style=>{
-    const checks={enabled:v=>typeof v==='boolean',preset:v=>captionPresets.some(p=>p.id===v),size:v=>Object.hasOwn(captionSizes,v),position:v=>v==='bottom'||v==='top',
+    const checks={enabled:v=>typeof v==='boolean',preset:v=>captionPresets.some(p=>p.id===v),size:v=>Object.hasOwn(captionSizes,v),mode:v=>captionModes.some(m=>m.id===v),highlight:v=>v===null||/^#[0-9a-f]{6}$/i.test(v),position:v=>v==='bottom'||v==='top',
       color:v=>v===null||/^#[0-9a-f]{6}$/i.test(v),background:v=>v===null||(typeof v==='number'&&v>=0&&v<=1),outline:v=>v===null||typeof v==='boolean',shadow:v=>v===null||typeof v==='boolean'};
     return !!style&&typeof style==='object'&&!Array.isArray(style)&&Object.keys(style).length>0&&Object.entries(style).every(([k,v])=>Object.hasOwn(checks,k)&&checks[k](v));
   };
@@ -1289,12 +1290,12 @@ export function createSequenceProduction({store,creative,imagegen,publish,media,
       const raw=rows.filter(({saved,overlong})=>!allowMissingAudio||!!saved&&!overlong).map(({seq,saved,key,overlong})=>{
         if(!saved)throw err(409,'Prepare timed audio for '+seq.name+' before preview or approval.');
         if(overlong)throw err(409,'The recording for '+seq.name+' is longer than its speaking time. Shorten the line, extend the sequence or choose another recording.');
-        const {phones,visemes,captions}=JSON.parse(saved.metadata),mix=cueMix(id,seq,key,saved);
+        const {phones,visemes,captions,words}=JSON.parse(saved.metadata),mix=cueMix(id,seq,key,saved);
         settings.set(seq.id,{...mix,sourceEnd:mix.trimEnd??saved.duration});
-        return {id:seq.id,kind:seq.kind,subjectId:seq.subjectId,src:saved.asset_id,start:seq.start,duration:(mix.trimEnd??saved.duration)-mix.trimStart,phones,visemes,captions:captionEdit(id,seq,key,saved)?.cues??captions};
+        return {id:seq.id,kind:seq.kind,subjectId:seq.subjectId,src:saved.asset_id,start:seq.start,duration:(mix.trimEnd??saved.duration)-mix.trimStart,phones,visemes,captions:captionEdit(id,seq,key,saved)?.cues??captions,engineWords:words};
       });
       const levels=captionLevels(styles,shot),look=levels.length?resolveCaptionLook(levels):null;
-      const cues=loaded.config.captions===false||look?.enabled===false?[]:raw.flatMap(a=>a.captions.map(c=>({start:Math.min(a.start+a.duration,a.start+c.start),end:Math.min(a.start+a.duration,a.start+c.end),text:c.text}))).filter(c=>c.end>c.start);
+      const cues=loaded.config.captions===false||look?.enabled===false?[]:raw.flatMap(a=>attachEngineWords(a.captions,a.engineWords,0).map(c=>({start:Math.min(a.start+a.duration,a.start+c.start),end:Math.min(a.start+a.duration,a.start+c.end),text:c.text,...(c.words?{words:c.words.map(x=>({text:x.text,start:a.start+x.start,end:a.start+x.end}))}:{})}))).filter(c=>c.end>c.start);
       const tracked={...shot,layers:shot.layers.map(l=>{
         const result=loaded.landmarks.get(l.id);
         if(l.kind!=='character'||!result?.autoMouth)return l;
@@ -1302,7 +1303,7 @@ export function createSequenceProduction({store,creative,imagegen,publish,media,
         const existing=shot.layers.filter(x=>x.kind==='mouth'&&x.subjectId===l.subjectId);
         return {...l,autoMouthFrames:result.frames.map(r=>r.face),autoMouthExcluded:existing.map(x=>[x.start,x.end])};
       })};
-      return {...bindMouth(tracked,raw),audio:mixTracks(raw).map(({phones:_p,visemes:_v,captions:_c,...x})=>{const mix=settings.get(x.id),level=kindLevels[x.kind]??1;return mix&&(mix.gain!==1||mix.trimStart!==0||mix.fadeIn||mix.fadeOut)?{...x,gain:x.gain*mix.gain*level,offset:x.offset+mix.trimStart,...(mix.fadeIn||mix.fadeOut?{fade:{start:mix.trimStart,end:mix.sourceEnd,fadeIn:mix.fadeIn,fadeOut:mix.fadeOut}}:{})}:level!==1?{...x,gain:x.gain*level}:x;}),cues,...(look?{captionLook:look}:{})};
+      return {...bindMouth(tracked,raw),audio:mixTracks(raw).map(({phones:_p,visemes:_v,captions:_c,engineWords:_w,...x})=>{const mix=settings.get(x.id),level=kindLevels[x.kind]??1;return mix&&(mix.gain!==1||mix.trimStart!==0||mix.fadeIn||mix.fadeOut)?{...x,gain:x.gain*mix.gain*level,offset:x.offset+mix.trimStart,...(mix.fadeIn||mix.fadeOut?{fade:{start:mix.trimStart,end:mix.sourceEnd,fadeIn:mix.fadeIn,fadeOut:mix.fadeOut}}:{})}:level!==1?{...x,gain:x.gain*level}:x;}),cues,...(look?{captionLook:look}:{})};
     });
     // A shot with an activated full-shot video carries it; otherwise the shot is exactly as before.
     return built.map(q=>{

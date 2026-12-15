@@ -2760,3 +2760,6 @@ p.caption-row{display:block}
 .narrator-card label{display:grid;gap:4px}
 .narrator-card input[type=range]{width:100%}
 .narrator-card audio{width:100%}
+
+.caption-modes{display:grid;gap:6px;min-width:0;margin:0;padding:8px 10px;border:1px solid var(--border);border-radius:10px}
+.caption-modes legend{padding:0 4px;font-weight:600}
