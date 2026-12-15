@@ -35,10 +35,18 @@ export function AudioCueCard({production,cue,shot,sequence,shotNumber}:{producti
     finally{setUpload(null);setWork('');}
   }
   return <div className="v2-cue-card audio-cue" id={'cue-'+project.id+'-'+cue.id} data-selected={audioEditId===cue.id}>
-    <div className="audio-cue-head"><strong>{speaker??cue.title}</strong><span className={'vi-pill '+(cue.hasAudio?'approved':'locked')}>{cue.hasAudio?'Ready':'Not prepared'}</span></div>
+    <div className="audio-cue-head"><strong>{speaker??cue.title}</strong><span className={'vi-pill '+(cue.hasAudio&&!cue.overlong?'approved':'locked')}>{cue.overlong?'Too long':cue.hasAudio?'Ready':'Not prepared'}</span></div>
     {sequence.description&&<p className={speech?'audio-words':'muted'}>{sequence.description}</p>}
-    <small className="muted">Shot {shotNumber} · {sequence.start}–{sequence.end}s{cue.duration!=null?` · recording ${cue.duration.toFixed(2)}s`:''}{speech?` · ${cue.language}`:''}{speech&&cue.engine?' · '+cue.engine+' local speech':''}</small>
+    <small className="muted">Shot {shotNumber} · {sequence.start}–{sequence.end}s{cue.duration!=null?` · recording ${cue.duration.toFixed(2)}s`:''}{speech?` · ${cue.language}`:''}{speech&&cue.hasAudio&&cue.source==='imported recording'?' · Uploaded recording':speech&&cue.engine?' · '+cue.engine+' local speech':''}</small>
+    {cue.overlong&&<p role="alert" className="error">This recording is longer than the {planned.toFixed(1)}s planned for this cue. It is kept, but preview and approval wait until you shorten the line, extend the sequence or choose another recording.</p>}
     {cue.assetId&&<audio controls preload="none" src={media(cue.assetId)} aria-label={cue.title+' recording'}/>}
+    {cue.pending&&<div className="form audio-pending" role="group" aria-label={cue.title+' new recording'}>
+      <strong>New recording waiting</strong>
+      <small>{cue.pending.source} · {cue.pending.duration.toFixed(2)}s{cue.pending.overlong?' · longer than the planned '+planned.toFixed(1)+'s':''}. The current recording stays in use until you accept it.</small>
+      <audio controls preload="none" src={media(cue.pending.assetId)} aria-label={cue.title+' new recording preview'}/>
+      <div className="audio-cue-actions"><button type="button" disabled={busy} onClick={()=>void act('Accepting new recording','/audio-accept',{sequenceId:cue.id,assetId:cue.pending!.assetId})}>Use this recording</button>
+        <button type="button" disabled={busy} onClick={()=>void act('Discarding new recording','/audio-discard',{sequenceId:cue.id,assetId:cue.pending!.assetId})}>Discard</button></div>
+    </div>}
     {cue.assetId&&<div className="audio-volume">
       <label>Volume<input type="range" aria-label={cue.title+' volume'} min={speech?5:0} max={100} step={1} value={shown} disabled={busy} onChange={event=>setVolume(Number(event.target.value))}/><output>{shown}%</output></label>
       {volume!==null&&volume!==gain&&<button type="button" disabled={busy} onClick={()=>saveGain(volume/100)}>Save volume</button>}
@@ -54,9 +62,10 @@ export function AudioCueCard({production,cue,shot,sequence,shotNumber}:{producti
     </div>
     {speech&&!cue.engine&&<small className="muted">No local {cue.language} voice is set up. Upload a recording.</small>}
     {!!cue.versions.length&&<details><summary>Recording history ({cue.versions.length})</summary>{cue.versions.map((version,i)=><div key={version.id??version.assetId+i} className="form">
-      <small>{version.source} · {version.duration.toFixed(2)}s · {version.compatible?'Matches current cue':'Earlier script, voice or timing'}</small>
+      <small>{version.source} · {version.duration.toFixed(2)}s · {version.moved?'Saved for this line before the plan changed':version.compatible?'Matches current cue':version.blocked?'Cannot be used here. '+version.blocked:version.differences?.length?'Made with a different '+version.differences.join(' and '):'Earlier script, voice or timing'}</small>
       <audio controls preload="none" src={media(version.assetId)} aria-label={cue.title+' earlier recording'}/>
       {version.compatible&&version.id&&<button type="button" disabled={busy} onClick={()=>void act('Restoring previous recording','/audio-restore',{sequenceId:cue.id,versionId:version.id})}>Restore recording</button>}
+      {!version.compatible&&!version.blocked&&<button type="button" disabled={busy} onClick={()=>void act('Keeping earlier recording','/audio-restore',{sequenceId:cue.id,assetId:version.assetId,acceptDifferences:true})}>Keep this recording for this cue</button>}
     </div>)}</details>}
     <details><summary>Advanced</summary>
       {cue.assetId&&<CueMixEditor key={cue.id+':'+cue.assetId+':'+cue.mix.revision} src={media(cue.assetId)} title={cue.title} duration={cue.duration} mix={cue.mix} speech={speech} disabled={busy||!!waveformWork} onWaveformWork={setWaveformWork}

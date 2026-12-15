@@ -68,6 +68,29 @@ test('a recording uploads onto its cue, and volume and mute save to the existing
   assert.deepEqual(ui.errors,[]);
 });
 
+test('a second recording waits to be accepted, and speech that is too long is kept and flagged',async t=>{
+  const dir=await mkdtemp(join(tmpdir(),'wanderhub-audio-'));t.after(()=>rm(dir,{recursive:true,force:true}));
+  const wind=join(dir,'wind.wav'),again=join(dir,'wind2.wav'),long=join(dir,'long.wav');
+  execFileSync('ffmpeg',['-v','error','-y','-f','lavfi','-i','sine=frequency=220:duration=4',wind]);
+  execFileSync('ffmpeg',['-v','error','-y','-f','lavfi','-i','sine=frequency=330:duration=4',again]);
+  execFileSync('ffmpeg',['-v','error','-y','-f','lavfi','-i','sine=frequency=180:duration=30',long]);
+  const ui=await open(t);
+  const card=ui.group('Ambience').locator('.v2-cue-card').first();
+  await card.getByLabel(/^Upload recording/).setInputFiles(wind);
+  await until(async()=>(await ui.cue('ambience')).hasAudio,'the first recording was not assigned',30000);
+  const first=(await ui.cue('ambience')).assetId;
+  await card.getByLabel(/^Upload recording/).setInputFiles(again);
+  await card.getByText('New recording waiting',{exact:true}).waitFor();
+  assert.equal((await ui.cue('ambience')).assetId,first,'the recording in use is unchanged');
+  await card.getByRole('button',{name:'Use this recording',exact:true}).click();
+  await until(async()=>(await ui.cue('ambience')).assetId!==first&&!(await ui.cue('ambience')).pending,'the new recording was not accepted');
+  const speech=ui.group('Narration').locator('.v2-cue-card').first();
+  await speech.getByLabel(/^Upload recording/).setInputFiles(long);
+  await speech.getByText('Too long',{exact:true}).waitFor();
+  await speech.getByRole('alert').getByText(/longer than the/).waitFor();
+  assert.deepEqual(ui.errors,[]);
+});
+
 test('playing a single recording pauses the shared preview, so two sounds never overlap',async t=>{
   const ui=await open(t,{prepareAmbience:true});
   const player=ui.panel.locator('.playback-workspace .shot-player');

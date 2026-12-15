@@ -12,8 +12,28 @@ export const localVoices=['cmu_us_slt','cmu_us_kal','cmu_us_awb','cmu_us_rms'];
 export const narrationVoiceKey='@narrator';
 export const voiceOptions=()=>[...localVoices.map(id=>({id,label:'Flite '+id.slice(7).toUpperCase()+' (must be installed)'})),...installedMacVoices()];
 export const englishVoiceEngine=id=>id.startsWith('mac:')?'macOS system voice':'Flite';
-export const audioKey=(seq,language,voice=localVoices[0])=>createHash('sha256').update(JSON.stringify(['seq-audio-v1',
+const routeId=route=>route?JSON.stringify([route.engine,route.voice??null,route.model??null]):null;
+/** The key of earlier versions, kept so recordings saved under it can be carried over. */
+export const legacyAudioKey=(seq,language,voice=localVoices[0])=>createHash('sha256').update(JSON.stringify(['seq-audio-v1',
   seq.kind,seq.subjectId,seq.description,seq.action,seq.end-seq.start,language,...(voice===localVoices[0]?[]:[voice])])).digest('hex');
+/** What a take is: the spoken words, the speaker, the language and the engine. Direction text and the slot are not part of it. */
+export const takeSpec=(seq,language,voice=localVoices[0],route=null)=>({kind:seq.kind,subjectId:seq.subjectId??'',text:seq.description,language,voice,engine:routeId(route)});
+export const audioKey=(seq,language,voice=localVoices[0],route=null)=>{
+  const s=takeSpec(seq,language,voice,route);
+  return createHash('sha256').update(JSON.stringify(['seq-audio-v2',s.kind,s.subjectId,s.text,s.language,...(voice===localVoices[0]?[]:[voice]),...(s.engine?[s.engine]:[])])).digest('hex');
+};
+/** Whether an earlier take can stand in for the current cue. Voice and engine may differ; the words, speaker, language and length may not. */
+export function compareTake(spec,current,takeSeconds,slotSeconds){
+  if(!spec)return {differences:[],blocked:'This earlier recording cannot be checked against the current cue.'};
+  if(spec.kind!==current.kind||spec.subjectId!==current.subjectId)return {differences:[],blocked:'It was made for a different speaker or kind of cue.'};
+  if(spec.language!==current.language)return {differences:[],blocked:'It is in a different language.'};
+  if(spec.text!==current.text)return {differences:[],blocked:'It says different words.'};
+  if(speechKinds.has(current.kind)&&takeSeconds>slotSeconds+1/24)return {differences:[],blocked:'It is longer than this cue\'s speaking time.'};
+  const differences=[];
+  if(spec.voice!==current.voice)differences.push('voice');
+  if((spec.engine??null)!==(current.engine??null))differences.push('engine');
+  return {differences,blocked:null};
+}
 export async function buildAudio(seq,language,{input=null,mime=null,analyse=false,transcript=null,voice=localVoices[0],route=localLanguageRoute(language),signal}={}){
   const seconds=seq.end-seq.start, line=seq.description, spoken=speechKinds.has(seq.kind);
   let data;
@@ -22,8 +42,7 @@ export async function buildAudio(seq,language,{input=null,mime=null,analyse=fals
     if(!stream)throw err(422,'The selected source does not contain audio.');
     const duration=Number(stream.duration??info.format.duration);
     if(!Number.isFinite(duration)||duration<=0)throw err(422,'The selected audio has no valid duration.');
-    data={duration:Math.min(seconds,duration),phones:[],captions:spoken?captionCues(transcript??line,Math.min(seconds,duration),[]):[]};
-    if(spoken&&duration>seconds+1/24)throw err(422,'The recording exceeds its planned speaking interval. Adjust its timing before approval.');
+    data={duration,phones:[],captions:spoken?captionCues(transcript??line,duration,[]):[]};
     if(analyse){
       if(seq.kind!=='dialogue')throw err(400,'Choose a character dialogue recording for phonetic analysis.');
       data.visemes=await phoneticTiming(input,mime,duration,signal);
@@ -31,12 +50,12 @@ export async function buildAudio(seq,language,{input=null,mime=null,analyse=fals
   }else if(spoken){
     data=language==='English'?(voice.startsWith('mac:')?await runMacSpeech(line,voice,signal):await runSpeech(line,signal,voice)):await synthesizeLanguage(line,language,route,signal);
     if(language!=='English'||data.engine==='macOS system voice')data.captions=captionCues(line,data.duration,[]);
-    if(data.duration>seconds+1/24)throw err(422,'Speech for '+seq.name+' exceeds its planned timing. Shorten the line or extend the sequence.');
   }else if(seq.kind==='ambience'&&/wind|forest|air|ambient/i.test(line)){
     if(seconds>120)throw err(409,'Limit local ambience to 120 seconds per sequence.');
     data={bytes:synthAmbience(seconds),duration:seconds,phones:[],captions:[]};
   }else throw err(409,'Import a compatible WAV or MP3 for '+seq.name+'.');
-  return {...data,duration:Math.min(seconds,data.duration)};
+  // Speech keeps its true length; it is flagged, not cut, when it is longer than its slot.
+  return {...data,duration:spoken?data.duration:Math.min(seconds,data.duration),overlong:spoken&&data.duration>seconds+1/24};
 }
 
 export function mixTracks(tracks){
