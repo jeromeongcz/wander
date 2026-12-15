@@ -38,3 +38,5 @@ Phase 1 header/settings shell; phase 2 adapters and routing; phase 8 full queue 
 Codex, Claude Code and OpenRouter Free remain the supported creative-provider routes. Ask the planner for visible story changes and concise stable identity facts, not repeated production prose. AI-authored visual-state occurrence indices are normalized locally. Structural edits, prompt resolution, reference selection, preflight, generation recipes, visual review and artwork lifecycle require no mandatory provider call.
 
 The preflight resource report sums only recorded input, output and reasoning token values by creative process and counts samples separately; absent usage stays unknown. Measured local original image times exclude derived matte copies and imported artwork. These records are not billing estimates, and no comparative token-saving claim is made without measured equivalent plans.
+
+Story Discovery Research is the one request that may search the web: Claude Code only, with WebSearch as its sole tool, after its own confirmation. See ROADMAP-STORY-DISCOVERY.md.

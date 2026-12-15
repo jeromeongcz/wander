@@ -5,6 +5,46 @@
 - Verified: 63 focused unit/integration tests passed; selected-state Actual ComfyUI output matches final workflow payload fields exactly and submitted zero mock generations; 324 native reference snapshots unchanged; typecheck/build/diff checks passed. Existing external prompt browser regression passed at 375/390/430 px.
 - Limitations: the native generation inspection dropdown was not independently checked in browser; explicit state references still use the existing candidate/version approval lifecycle; no live/artistic generation or real project mutation. Details: [Phase 3 appearance-state record](docs/PROMPT-ENGINEERING-V3-APPEARANCE-STATE.md). Phase 3 is on `feature/prompt-engineering-v3-phase3`; PR review gate pending.
 
+## Story Discovery — Phase 6 (2026-12-15)
+
+- Upgrade: databases written by `main` and by Phase 1 open with their data intact, and `main` still opens them afterwards.
+- Duplicates: the same start, reply or save sent eight times at once happens once.
+- Load (300 conversations, one with 101 messages and 606 cards, 300 saved stories): list, search, open and library each under 10 ms on this Mac.
+- Accessibility: names, contrast and width checked in light and dark from 320 to 1440 px. Fixed: closing a dialog now returns focus to its button (all app dialogs), a focused button is no longer hidden behind the message box, and replies are announced to screen readers.
+- **Not verified:** a real Codex, Claude Code or OpenRouter reply; a real web search; a physical phone; a screen reader.
+
+## Story Discovery — Phase 5 (2026-12-15)
+
+- Create Project on story cards and saved stories prefills the normal creation screen. Nothing is created, generated or approved automatically.
+- Research sources arrive unchecked; an unfinished draft is replaced only after asking.
+- Corrects the Phase 0 report: unchecked sources do not reach the script request.
+
+## Story Discovery — Phase 4 (2026-12-15)
+
+- Research mode through Claude Code's web search: findings marked Fact, Folklore, Speculation or Unverified, links accepted only when the search returned them, sources on cards and saved stories.
+- Other providers say live research is unavailable and offer Copy Discovery Prompt. Imported links are marked "not checked".
+- Fixed: on small or short screens the message box was meant to stop being pinned and did not.
+- **Unverified:** no real Claude Code search has run. The adapter is tested with a fake SDK stream shaped like the SDK's published types.
+
+## Story Discovery — Phase 3 (2026-12-15)
+
+- Cards: Refine (quick changes or your own words), Save/unsave and Copy. A refined card is a new version.
+- Saved Stories: search, filter by genre and type, edit, copy, keep refining, open the source conversation, delete. Stories survive their conversation.
+- Checked with a fake provider only, as in Phase 2. Create Project is Phase 5.
+
+## Story Discovery — Phase 2 (2026-12-15)
+
+- Replies arrive as numbered story cards with follow-ups, versions of changed ideas, status, cancel, try again, and notices. Automatic, Brainstorm and Surprise me.
+- AI use is confirmed once per conversation and again when the provider or model changes. New "Story Discovery" route in Settings.
+- Copy Discovery Prompt and Import AI Response work without a provider ([format](docs/STORY-DISCOVERY-FORMAT.md)).
+- Checked with a fake provider only. No live Codex, Claude Code or OpenRouter request was made, so real reply quality and format are unverified.
+
+## Story Discovery — Phase 1 (2026-12-15)
+
+- New top-level tab, "Story Discovery" ("Discover" on narrow screens). Ideas are saved as conversations without any project: new, list, search, rename, delete. Unsent words and the open conversation survive a reload. See [the plan](ROADMAP-STORY-DISCOVERY.md).
+- No AI replies yet; the screen says so. No provider request is made.
+- Two additive tables. An existing database is backed up once before they are added; `user_version` is unchanged.
+
 ## All scenes preview and artwork section (2026-12-15)
 
 - All scenes has the same player and keyframe list as a scene; its motion is built when asked. The Add missing artwork buttons are gone, and Artwork Actions shows approval progress.

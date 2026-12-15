@@ -5,7 +5,7 @@ import { AiConfirmDialog, AiMark } from './ai-confirm.tsx';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { ReactNode } from 'react';
 import { ArrowLeft, ArrowRight, Bell, Check, ChevronRight, CircleAlert, Clapperboard, Film, Folder, House,
-  Cpu, Image, Layers, Menu, Palette, Plus, Settings as Gear, Sparkles, Upload, X, Trash2 } from 'lucide-react';
+  Compass, Cpu, Image, Layers, Menu, Palette, Plus, Settings as Gear, Sparkles, Upload, X, Trash2 } from 'lucide-react';
 import { request } from './api.ts';
 import { planStash } from './plan-stash.ts';
 import { sceneKey } from '../shared/scene-selection.ts';
@@ -13,6 +13,10 @@ import { Elapsed, JobProgress, Progress, workOf, type Work } from './progress.ts
 import { SeriesStudio } from './series.tsx';
 import { ExportPanel } from './export.tsx';
 import { ArtworkLibrary } from './artwork.tsx';
+import { Dialog } from './dialog.tsx';
+import { StoryDiscovery } from './discovery.tsx';
+import { routeFor, type CardText } from '../shared/discovery.ts';
+import { projectFromStory } from '../shared/discovery-project.ts';
 import { AiSettings } from './ai-settings.tsx';
 import { ProjectEditForm, ProjectMenu } from './project-menu.tsx';
 import { StepBar } from './step-bar.tsx';
@@ -28,7 +32,7 @@ import type { Job, Project, Scene, State } from '../shared/model.ts';
 import {coalesce} from '../shared/coalesce.ts';
 
 const initial:State={projects:[],scenes:[],assets:[],jobs:[],notices:[],unread:0,aiRoutes:{default:null,overrides:{}},aiLimits:[],creative:{},library:[],artLayers:[],motion:{},sound:{},exports:[],timelines:{},publish:{},gates:{},imagegen:{results:[],requirements:[]},series:[]};
-const nav=[['Home',House],['Create Video',Sparkles],['Projects',Folder],['Assets',Image],['Series',Layers],['Settings',Gear]] as const;
+const nav=[['Home',House],['Create Video',Sparkles],['Projects',Folder],['Story Discovery',Compass],['Assets',Image],['Series',Layers],['Settings',Gear]] as const;
 type Page=typeof nav[number][0]|'Workspace';
 type DialogType='jobs'|'notices'|'rename'|null;
 const unsavedId='new-video';
@@ -57,15 +61,6 @@ function Dropdown({title,close,children,kind}:{title:string;close:()=>void;child
     <div className="dialog-title"><h2>{title}</h2><button className="icon" aria-label="Close" onClick={close}><X/></button></div>
     {children}
   </div>;
-}
-
-function Dialog({title,close,children}:{title:string;close:()=>void;children:ReactNode}) {
-  const ref=useRef<HTMLDialogElement>(null);
-  useEffect(()=>{const el=ref.current; el?.showModal();return()=>el?.close();},[]);
-  return <dialog ref={ref} aria-labelledby="dialog-title" onCancel={e=>{e.preventDefault();close();}}>
-    <div className="dialog-title"><h2 id="dialog-title">{title}</h2><button className="icon" aria-label="Close" onClick={close}><X/></button></div>
-    {children}
-  </dialog>;
 }
 
 type RecoveryPreview={narrativeRecovery?:{token:string;scenes:number;duration:number;missingSeconds:number};candidate?:unknown;proposedCandidate?:unknown;proposalCorrections?:string[];token?:string;corrections:string[];issues:string[];scenes?:number;shots?:number};
@@ -190,7 +185,7 @@ function JobRow({job,scene,project,open,full,cancel,manage}:{job:Job;scene:Scene
     <div className="job-icon">{job.route?<Sparkles size={16}/>:<Upload size={16}/>}</div>
     <div className="job-content">
       <strong className="truncate" title={jobTitle}>{jobTitle}</strong>
-      <small className="job-meta">{project?.title??scene?.title??'Scene'} · {job.route?.provider??'Local'} · <Elapsed job={job}/></small>
+      <small className="job-meta">{project?.title??scene?.title??(job.process==='discovery'?'Ideas':'Scene')} · {job.route?.provider??'Local'} · <Elapsed job={job}/></small>
       {!full&&job.route&&<small>Requested: {job.route.model} · {job.route.reasoning}</small>}
       {job.state==='running'?<JobProgress job={job}/>:<span className={'tag '+job.state}>{job.stage}</span>}
       {full&&<div className="job-extra">
@@ -231,6 +226,7 @@ export function Studio() {
   const [dialog,setDialog]=useState<DialogType>(null);
   const [deleteTarget,setDeleteTarget]=useState<{type:'project'|'asset';id:string;name:string}|null>(null);
   const [editTarget,setEditTarget]=useState<Project|null>(null);
+  const [storyTarget,setStoryTarget]=useState<CardText|null>(null);
   const [focusedJob,setFocusedJob]=useState('');
   const [jobFilter,setJobFilter]=useState('all');
   const [setting,setSetting]=useState<'appearance'|'ai'>(()=>savedView().setting==='ai'?'ai':'appearance');
@@ -341,6 +337,21 @@ export function Studio() {
     if(kind)setNewProject(p=>({...p,kind}));
     history.replaceState(null,'',location.pathname+location.search+'#create-video');setPage('Workspace');setSelected(unsavedId);setDialog(null);setError('');setFeedback('');
   };
+  /** A story only fills the new-video screen. Creating, generating and approving stay the user's own steps. */
+  const fillFromStory=(card:CardText)=>{
+    const {title,kind,premise,config,skippedSources}=projectFromStory(card);
+    setNewProject(p=>({...newVideo,format:p.format,title,kind,premise}));
+    draftConfig[1]({...newVideoConfigDefault,...config});
+    setStoryTarget(null);create();
+    setFeedback(['Filled in from your story. Nothing is created until you choose to.',
+      config.sources.length?'Sources are unchecked until you check them.':'',
+      skippedSources?`${skippedSources} link${skippedSources===1?' was':'s were'} left out: only HTTPS links are accepted, up to 8.`:''].filter(Boolean).join(' '));
+  };
+  const createFromStory=(card:CardText)=>{
+    if(pendingRef.current)return;
+    if(newProject.title.trim()||newProject.premise.trim()||draftConfig[0].sources.length)setStoryTarget(card);
+    else fillFromStory(card);
+  };
   const saveNewPlan=()=>{
     if(!online||pendingRef.current)return;
     void action('Saving project',async()=>{
@@ -408,7 +419,7 @@ export function Studio() {
   ):null;
 
   return <div className={'shell'+(look.sidebar?' narrow':'')}>
-    <JobToasts jobs={state.jobs} projects={state.projects} onOpen={p=>{open(p);void action('Opening plan',()=>request('/projects/'+p.id,{step:0}));}}/>
+    <JobToasts jobs={state.jobs} projects={state.projects} onDiscovery={page==='Story Discovery'?undefined:()=>goto('Story Discovery')} onOpen={p=>{open(p);void action('Opening plan',()=>request('/projects/'+p.id,{step:0}));}}/>
     {creativeRetry?.route&&<AiConfirmDialog ask={{title:'Retry this creative request?',route:[creativeRetry.route.provider,creativeRetry.route.model,creativeRetry.route.reasoning].join(' · '),provider:creativeRetry.route.provider,
       lines:['Retries only the saved operation. If the plan or route changed, nothing is sent.','The previous attempt may have used tokens. Check provider usage before retrying.'],confirm:'Retry saved request'}}
       onCancel={()=>setCreativeRetry(null)} onConfirm={()=>{const id=creativeRetry.id;setCreativeRetry(null);void action('Retrying creative request',()=>request('/jobs/'+id+'/creative-retry',{confirm:true}));}}/>}
@@ -445,7 +456,7 @@ export function Studio() {
       <nav aria-label="Main navigation">{nav.map(([label,Icon])=><button key={label} aria-label={label} title={label} aria-current={page===label||(label==='Create Video'&&page==='Workspace')?'page':undefined}
         className={page===label||(label==='Create Video'&&page==='Workspace')?'selected':''}
         disabled={label==='Create Video'&&!!pending}
-        onClick={()=>{if(label==='Create Video')create();else{goto(label);if(label==='Settings')setSetting('appearance');}}}><Icon size={19}/><span>{label}</span></button>)}</nav>
+        onClick={()=>{if(label==='Create Video')create();else{goto(label);if(label==='Settings')setSetting('appearance');}}}><Icon size={19}/><span>{label==='Story Discovery'?<><i className="nav-long">{label}</i><i className="nav-short">Discover</i></>:label}</span></button>)}</nav>
       <div className="sidebar-art" aria-hidden="true"><div/><div/><div/></div>
     </aside>
     <main>
@@ -474,6 +485,8 @@ export function Studio() {
             <ProjectMenu title={p.title} onEdit={()=>{setError('');setEditTarget(p);}} onDelete={()=>{setError('');setDeleteTarget({type:'project',id:p.id,name:p.title});}}/>
           </article>;
         })}</div>:<div className="projects-empty"><span><Clapperboard size={24}/></span><h2>No projects yet</h2><p>Create a video project to start planning your story.</p><button className="primary" disabled={!!pending} onClick={()=>create()}><Plus size={17}/> Create Video</button></div>}</section>}
+      {page==='Story Discovery'&&<StoryDiscovery online={online} route={routeFor(state.aiRoutes,'discovery')} limits={state.aiLimits} jobs={state.jobs.filter(j=>j.process==='discovery')}
+        openSettings={()=>{goto('Settings');setSetting('ai');}} createProject={createFromStory}/>}
       {page==='Assets'&&<section><h1>Assets</h1><ArtworkLibrary entries={state.library} refresh={()=>refresh.current()} onDelete={entry=>setDeleteTarget({type:'asset',id:entry.asset_id,name:entry.title})}/></section>}
       {page==='Series'&&<SeriesStudio shows={state.series} projects={state.projects} library={state.library}
         refresh={()=>refresh.current()} openProject={open} createProject={()=>create('Original series')} canCreateProject={!pending}/>}
@@ -551,6 +564,12 @@ export function Studio() {
             :!n.seen&&<button className="text-button" onClick={()=>void action('Marking notification read',()=>request('/notices/read',{id:n.id}))}>Mark read</button>}
         </li>)}</ul>
       </Dropdown>}
+      {storyTarget&&<Dialog title="Replace your unfinished video?" close={()=>setStoryTarget(null)}>
+        <div className="form dialog-form"><p>Create Video already holds details you have not saved. Filling it from <strong>{storyTarget.title}</strong> replaces them.</p>
+          <div className="inline"><button type="button" onClick={()=>setStoryTarget(null)}>Keep my draft</button>
+            <button type="button" className="danger" onClick={()=>fillFromStory(storyTarget)}>Replace it</button></div>
+        </div>
+      </Dialog>}
       {editTarget&&<Dialog title="Edit project" close={()=>setEditTarget(null)}>
         <ProjectEditForm project={editTarget} locked={!!state.creative[editTarget.id]?.approved} busy={!!pending} onCancel={()=>setEditTarget(null)}
           onSave={changes=>void action('Saving project',()=>request('/projects/'+editTarget.id,changes),()=>setEditTarget(null),'Project saved.')}/>

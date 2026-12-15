@@ -28,6 +28,10 @@ import { createMusic, MusicError } from './music.mjs';
 import { createMediaCandidates, MediaCandidateError } from './media-candidates.mjs';
 import { createPictures } from './references/pictures.mjs';
 import {retireGeneration} from './retire-generation.mjs';
+import { createDiscovery, DiscoveryError } from './discovery/conversations.mjs';
+import { createDiscoveryJobs } from './discovery/jobs.mjs';
+import { createOutside } from './discovery/outside.mjs';
+import { createLibrary } from './discovery/library.mjs';
 import { createRequirements } from './references/requirements.mjs';
 import { createReferenceUpload } from './references/reference-upload.mjs';
 import { createProviders } from './creative/providers.mjs';
@@ -110,7 +114,8 @@ export async function start({port=4318, dir=join(mainDir,'workspace'), developme
   let savedKey=(await readFile(keyFile,'utf8').catch(()=>'')).trim();
   let changingOpenRouterKey=false;
   const openRouterKey=()=>savedKey||process.env.OPENROUTER_API_KEY||'';
-  const creative=createCreative({store,publish,adapters:creativeAdapters??createProviders({getKey:openRouterKey}),seriesContext:series.contextForProject,backupRepair:async()=>{
+  const adapters=creativeAdapters??createProviders({getKey:openRouterKey});
+  const creative=createCreative({store,publish,adapters,seriesContext:series.contextForProject,backupRepair:async()=>{
     const backups=join(dir,'plan-repair-backups');
     await mkdir(backups,{recursive:true,mode:0o700});
     await store.backup(join(backups,randomUUID()+'.sqlite'));
@@ -140,7 +145,7 @@ export async function start({port=4318, dir=join(mainDir,'workspace'), developme
   const getJob = id => get('SELECT * FROM jobs WHERE id=?',id);
   const bootstrap = () => {
     const {jobs,notices,unread,...creativeState}=creative.stats();
-    const artIds=artwork.jobIds(), soundIds=sound.jobIds(), exp=exporter.stats();
+    const artIds=artwork.jobIds(), soundIds=sound.jobIds(), exp=exporter.stats(), talk=replies.stats();
     return ({
     ...creativeState,
     motion:motion.list(),sound:sound.list(),exports:exp.items,timelines:timeline.list(),publish:publishKits.list(),gates:gates.list(),imagegen:{results:imagegen.stateResults(),requirements:requirements.list()},series:series.listAll(),
@@ -148,11 +153,12 @@ export async function start({port=4318, dir=join(mainDir,'workspace'), developme
     projects: all('SELECT * FROM projects ORDER BY updated DESC'),
     scenes: timeline.allScenes(),
     assets: all('SELECT * FROM assets ORDER BY created DESC'),
-    jobs: [...jobs,...exp.jobs,...all('SELECT j.*,r.kind AS sequence_operation,i.job_id AS scene_import FROM jobs j LEFT JOIN sequence_job_requests r ON r.job_id=j.id LEFT JOIN scene_import_jobs i ON i.job_id=j.id ORDER BY j.created DESC LIMIT 150').map(j=>({...j,sequenceRetry:!!j.sequence_operation,importRetry:!!j.scene_import,localArtwork:artIds.has(j.id)||soundIds.has(j.id)}))].sort((a,b)=>b.created-a.created),
-    notices: [...notices,...exp.notices,...all('SELECT * FROM notices ORDER BY created DESC LIMIT 100')].sort((a,b)=>b.created-a.created),
-    unread: unread+exp.unread+get('SELECT count(*) AS count FROM notices WHERE seen=0').count,
+    jobs: [...jobs,...talk.jobs,...exp.jobs,...all('SELECT j.*,r.kind AS sequence_operation,i.job_id AS scene_import FROM jobs j LEFT JOIN sequence_job_requests r ON r.job_id=j.id LEFT JOIN scene_import_jobs i ON i.job_id=j.id ORDER BY j.created DESC LIMIT 150').map(j=>({...j,sequenceRetry:!!j.sequence_operation,importRetry:!!j.scene_import,localArtwork:artIds.has(j.id)||soundIds.has(j.id)}))].sort((a,b)=>b.created-a.created),
+    notices: [...notices,...talk.notices,...exp.notices,...all('SELECT * FROM notices ORDER BY created DESC LIMIT 100')].sort((a,b)=>b.created-a.created),
+    unread: unread+talk.unread+exp.unread+get('SELECT count(*) AS count FROM notices WHERE seen=0').count,
   });};
   let addr;
+  let discovery,replies,outside,library;
   let closing = false;
   let ready = false;
 
@@ -328,6 +334,53 @@ export async function start({port=4318, dir=join(mainDir,'workspace'), developme
     const url=new URL(req.url,'http://127.0.0.1');
     const p=url.pathname;
     const method=req.method;
+    // Story Discovery: conversations that belong to no project. They are read here, never through the polled state.
+    const talk=new RegExp(`^/api/discovery/conversations(?:/(${uuid})(/messages|/reply)?)?$`).exec(p);
+    if(talk){
+      const [,id,part]=talk,messages=part==='/messages';
+      try{
+        if(method==='GET'&&!part)return reply(res,200,id?discovery.read(id):{conversations:discovery.list(url.searchParams.get('q')??'')});
+        if(method==='DELETE'&&id&&!part)return reply(res,200,discovery.remove(id));
+        if(method==='POST'){
+          const body=await jsonBody(req,32_000);
+          if(part==='/reply')return reply(res,202,replies.ask(id,body));
+          if(id&&!part)return reply(res,200,discovery.rename(id,body));
+          const {created,...saved}=messages?discovery.say(id,body):discovery.start(body);
+          return reply(res,created?201:200,saved);
+        }
+      }catch(error){
+        if(error instanceof DiscoveryError)throw new Fault(error.status,error.message);
+        throw error;
+      }
+    }
+    if(method==='POST'&&(p==='/api/discovery/prompt'||p==='/api/discovery/import')){
+      const body=await jsonBody(req,400_000);
+      try{
+        if(p.endsWith('/prompt'))return reply(res,200,outside.prompt(body));
+        const {preview,created,...saved}=outside.bring(body);
+        return reply(res,created?201:200,preview??saved);
+      }catch(error){
+        if(error instanceof DiscoveryError)throw new Fault(error.status,error.message);
+        throw error;
+      }
+    }
+    const story=new RegExp(`^/api/discovery/stories(?:/(${uuid})(/refine)?)?$`).exec(p);
+    if(story){
+      const [,id,refine]=story;
+      try{
+        if(method==='GET'&&!id)return reply(res,200,library.list(Object.fromEntries(url.searchParams)));
+        if(method==='DELETE'&&id&&!refine)return reply(res,200,library.remove(id));
+        if(method==='POST'){
+          const body=await jsonBody(req,32_000);
+          if(id)return reply(res,200,refine?library.refine(id):library.edit(id,body));
+          const {created,...saved}=library.save(body);
+          return reply(res,created?201:200,saved);
+        }
+      }catch(error){
+        if(error instanceof DiscoveryError)throw new Fault(error.status,error.message);
+        throw error;
+      }
+    }
     // Background music: one project-level track for now. Metadata and settings are JSON; the file is streamed.
     const musicFile=idRoute('projects','/music/file').exec(p);
     if(method==='GET'&&musicFile){
@@ -732,7 +785,7 @@ export async function start({port=4318, dir=join(mainDir,'workspace'), developme
     if(method==='POST'&&match)return reply(res,200,creative.recoverRejected(match[1],await jsonBody(req,2_500_000)));
     match=idRoute('jobs','/cancel').exec(p);
     if (method==='POST'&&match) {
-      if(sequences.cancel(match[1])||creative.cancel(match[1])||artwork.cancel(match[1])||sound.cancel(match[1])||exporter.cancel(match[1])) return reply(res,202,{});
+      if(sequences.cancel(match[1])||creative.cancel(match[1])||replies.cancel(match[1])||artwork.cancel(match[1])||sound.cancel(match[1])||exporter.cancel(match[1])) return reply(res,202,{});
       const active=uploads.get(match[1]);
       if (!active || getJob(match[1])?.state!=='running') throw new Fault(409,'This import is no longer running.');
       active.cancelled=true;
@@ -743,7 +796,7 @@ export async function start({port=4318, dir=join(mainDir,'workspace'), developme
       const b=await jsonBody(req);
       if (b.id) run('UPDATE notices SET seen=1 WHERE id=?',b.id);
       else run('UPDATE notices SET seen=1');
-      creative.mark(b.id);exporter.mark(b.id);
+      creative.mark(b.id);exporter.mark(b.id);replies.mark(b.id);
       publish(); return reply(res,200,{});
     }
     match=idRoute('assets').exec(p);
@@ -779,6 +832,10 @@ export async function start({port=4318, dir=join(mainDir,'workspace'), developme
     });
     for(const kind of ['sequence-landmarks','sequence-audio','sequence-prepare','imagegen'])heavyLock.releaseKind(kind);
     await retireGeneration(store,dir);
+    discovery=await createDiscovery({store,dir});
+    replies=createDiscoveryJobs({store,publish,conversations:discovery,creative,adapters});
+    outside=createOutside({store,conversations:discovery});
+    library=createLibrary({store,conversations:discovery});
     tx(() => {
       for (const job of all("SELECT j.id,j.name,r.kind AS sequence_operation,i.job_id AS scene_import FROM jobs j LEFT JOIN sequence_job_requests r ON r.job_id=j.id LEFT JOIN scene_import_jobs i ON i.job_id=j.id WHERE j.state='running'")) {
         const detail=job.sequence_operation?'WanderHub stopped during this sequence operation. Completed work was kept; retry the saved operation.':
@@ -796,6 +853,7 @@ export async function start({port=4318, dir=join(mainDir,'workspace'), developme
         await rm(join(media,file),{force:true});
     }
     creative.recover();
+    replies.recover();
     await exporter.recover();
     ready=true;
   } catch (err) {
@@ -810,7 +868,7 @@ export async function start({port=4318, dir=join(mainDir,'workspace'), developme
       for (const res of streams) res.end();
       for (const active of uploads.values()) active.req.destroy();
       await new Promise((ok,fail)=>server.close(err=>err?fail(err):ok()));
-      await Promise.all([creative.close(),artwork.close(),sound.close(),sequences.close(),exporter.close()]);
+      await Promise.all([creative.close(),replies?.close(),artwork.close(),sound.close(),sequences.close(),exporter.close()]);
       while (uploads.size) await new Promise(ok=>setTimeout(ok,10));
       store.close();
     },

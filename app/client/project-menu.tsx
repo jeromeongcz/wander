@@ -3,8 +3,8 @@ import {EllipsisVertical} from 'lucide-react';
 import {formats,kinds} from '../shared/model.ts';
 import type {Project} from '../shared/model.ts';
 
-/** The three-dot menu on a project card. Closes on a choice, Escape or a press elsewhere. */
-export function ProjectMenu({title,onEdit,onDelete}:{title:string;onEdit:()=>void;onDelete:()=>void}){
+/** The three-dot menu on a project card or saved conversation. Closes on a choice, Escape or a press elsewhere. */
+export function ProjectMenu({title,editLabel='Edit',onEdit,onDelete}:{title:string;editLabel?:string;onEdit:()=>void;onDelete:()=>void}){
   const [open,setOpen]=useState(false);
   const box=useRef<HTMLDivElement>(null),trigger=useRef<HTMLButtonElement>(null);
   useEffect(()=>{
@@ -18,7 +18,7 @@ export function ProjectMenu({title,onEdit,onDelete}:{title:string;onEdit:()=>voi
   return <div className="project-menu" ref={box}>
     <button ref={trigger} type="button" className="project-menu-trigger" aria-label={'Options for '+title} aria-expanded={open} onClick={()=>setOpen(!open)}><EllipsisVertical size={18}/></button>
     {open&&<div className="project-menu-items">
-      <button type="button" onClick={()=>choose(onEdit)}>Edit</button>
+      <button type="button" onClick={()=>choose(onEdit)}>{editLabel}</button>
       <button type="button" className="danger" onClick={()=>choose(onDelete)}>Delete</button>
     </div>}
   </div>;
