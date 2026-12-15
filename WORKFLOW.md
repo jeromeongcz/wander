@@ -107,3 +107,10 @@ Configured scene planning, regeneration and scoped refinement/repair now use the
 ## Adaptive Motion V3 — Phase 4 coverage (2026-12-11)
 
 The existing coverage system distinguishes technical validity, planned adequacy and artistic verification. Scene/shot readouts and review group actionable progression, phase, framing, interaction and budget findings. Advisory ranges alone do not block a shot; invalid required execution still does. No project, artwork approval or human visual review is rewritten. See [implementation and verification](docs/ADAPTIVE-MOTION-V3-COVERAGE.md). Targeted expansion controls remain Phase 5.
+
+## Scene Editor V5 — voices, sound and captions (2026-12-15)
+
+1. Choose the narrator voice, pace and pauses in Audio & Effects and play a sample; save when happy.
+2. Prepare timed audio, or upload a recording for a cue; a new recording waits for acceptance and earlier ones stay in the cue's history.
+3. Set sound levels per kind, preview the scene mix, and review affected shots again.
+4. Pick a caption style and how words show; Word by Word and Karaoke follow the voice's word times when it gives them, else an estimate.

@@ -40,3 +40,7 @@ Codex, Claude Code and OpenRouter Free remain the supported creative-provider ro
 The preflight resource report sums only recorded input, output and reasoning token values by creative process and counts samples separately; absent usage stays unknown. Measured local original image times exclude derived matte copies and imported artwork. These records are not billing estimates, and no comparative token-saving claim is made without measured equivalent plans.
 
 Story Discovery Research is the one request that may search the web: Claude Code only, with WebSearch as its sole tool, after its own confirmation. See ROADMAP-STORY-DISCOVERY.md.
+
+## Speech voices — Scene Editor V5 (2026-12-15)
+
+Narration and dialogue use only voices already on the computer: Flite, macOS system voices (`say`) and Windows system voices (System.Speech through PowerShell). Nothing is downloaded or paid, and there is no silent fallback: a saved voice that is not installed is shown as unavailable instead of being replaced. ElevenLabs, Edge TTS and Azure speech are not used. A new speech engine, including Piper, needs separate approval for the download. Filipino and Cebuano have no system voice; those lines use a recording the user uploads.

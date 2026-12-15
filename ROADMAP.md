@@ -48,3 +48,7 @@ Deferred: remote access/Tailscale, server management/startup/monitoring, advance
 
 ## Local image generation (removed)
 Optional ComfyUI generation was added here and later removed; see [COMFYUI-REMOVAL-PLAN.md](COMFYUI-REMOVAL-PLAN.md). The history is in PROGRESS.md and ROADMAP-IMAGE-GENERATION-V2.md.
+
+## Scene Editor V5 (2026-12-15)
+
+Phases 0–6 are merged: audit, recording reliability, Windows startup and export, editor layout and camera demos, voices and narration, sound levels, caption modes and word timing. Phase 7 is final verification and these documents. Later, not authorized: extra caption animations, performance profiles, manual per-word timing, alignment for recordings without engine timing, and any new speech engine (Piper needs a download approval).
