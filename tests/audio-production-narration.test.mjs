@@ -161,3 +161,33 @@ test('deleting a narration removes its sentences and joined clip, not the voice 
   assert.ok((await f.get('/audio-production/library')).body.some(e => e.id === sample.id), 'the reference sample stays');
   assert.equal((await del(f, `/narrations/${made.id}`)).status, 404);
 });
+
+test('a narration can be spoken in Tagalog, and its sentences and joined clip are recorded as Tagalog', async t => {
+  const { f, version } = await setup(t);
+  const made = await f.post('/audio-production/narrations', { title: 'Kapehan', versionId: version.id, language: 'tl', text: 'Nakaupo si Mia sa isang sulok ng kapehan habang naghihintay. Darating si Leo na may dalang dalawang kape.' });
+  assert.equal(made.status, 201);
+  assert.equal(made.body.language, 'tl');
+  assert.equal((await f.post(`/audio-production/narrations/${made.body.id}/generate`, {})).status, 202);
+  await settled(f);
+  const done = await one(f, made.body.id);
+  assert.equal(done.state, 'ready');
+  const clips = await generated(f);
+  assert.equal(clips.length, 3, 'two sentences and the joined clip');
+  assert.ok(clips.every(c => c.generation.language === 'tl'));
+});
+
+test('a narration is English unless said otherwise, only English and Tagalog are accepted, and changing the language means speaking again', async t => {
+  const { f, version } = await setup(t);
+  assert.equal((await f.post('/audio-production/narrations', { title: 'X', versionId: version.id, language: 'ceb', text: 'Maayong buntag.' })).status, 400);
+  const made = await create(f, version.id);
+  assert.equal(made.body.language, 'en');
+  assert.equal((await f.post(`/audio-production/narrations/${made.body.id}/generate`, {})).status, 202);
+  await settled(f);
+  assert.equal((await one(f, made.body.id)).state, 'ready');
+  assert.equal((await put(f, `/narrations/${made.body.id}`, { language: 'fr' })).status, 400);
+  const changed = await put(f, `/narrations/${made.body.id}`, { language: 'tl' });
+  assert.equal(changed.status, 200);
+  assert.equal(changed.body.language, 'tl');
+  assert.ok(changed.body.segments.every(s => s.state === 'empty'), 'audio spoken as English is not kept for Tagalog');
+  assert.equal(changed.body.finalId, null);
+});

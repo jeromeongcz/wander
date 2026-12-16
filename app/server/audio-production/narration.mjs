@@ -13,6 +13,8 @@ const ABBREVIATIONS = /\b(?:Mr|Mrs|Ms|Dr|Prof|St|Sr|Jr|vs|etc|No)\.$/;
 
 const SPEAKER = /^([A-Z][\p{L}\p{N} .'’-]{0,29}?):\s*(.*)$/u;
 const MAX_SPEAKERS = 6;
+/** English is the checked language. Tagalog is offered as experimental: the engine has a mode for it, and a person judges the result. */
+const LANGUAGES = ['en', 'tl'];
 
 /** The sentences of one run of text, each cut at spaces if it is longer than the engine takes. */
 function sentencesOf(flat) {
@@ -97,6 +99,8 @@ export function createNarrations({ store, library, profiles, engines, media, pub
   // Phase 9: a narration can be a scene with several speakers, each with a voice of their own.
   if (!all('PRAGMA table_info(narrations)').some(c => c.name === 'dialogue')) store.exec('ALTER TABLE narrations ADD COLUMN dialogue INTEGER NOT NULL DEFAULT 0');
   if (!all('PRAGMA table_info(narration_segments)').some(c => c.name === 'speaker')) store.exec('ALTER TABLE narration_segments ADD COLUMN speaker TEXT');
+  if (!all('PRAGMA table_info(narrations)').some(c => c.name === 'language')) store.exec("ALTER TABLE narrations ADD COLUMN language TEXT NOT NULL DEFAULT 'en'");
+  const language_ = value => LANGUAGES.includes(value) ? value : fail(400, 'Choose English or Tagalog.');
   const exists = id => !!id && !!get('SELECT 1 FROM audio_library WHERE id=?', id);
   let busyId = null;
 
@@ -111,7 +115,7 @@ export function createNarrations({ store, library, profiles, engines, media, pub
     const finalId = exists(row.final_id) ? row.final_id : null;
     const version = get('SELECT v.version, v.state, p.name, p.state AS profile_state FROM voice_profile_versions v JOIN voice_profiles p ON p.id=v.profile_id WHERE v.id=?', row.version_id);
     const mapped = overrides(row.id), names = [...new Set(segments.map(x => x.speaker).filter(Boolean))];
-    return { id: row.id, title: row.title, versionId: row.version_id, text: row.text, created: row.created, updated: row.updated, dialogue: !!row.dialogue,
+    return { id: row.id, title: row.title, versionId: row.version_id, text: row.text, created: row.created, updated: row.updated, dialogue: !!row.dialogue, language: row.language,
       speakers: names.map(name => ({ name, versionId: mapped[name] ?? row.version_id, custom: !!mapped[name], voice: voiceOf(mapped[name] ?? row.version_id), sentences: segments.filter(x => x.speaker === name).length })),
       voice: version ? { name: version.name, version: version.version, approved: version.state === 'approved' && version.profile_state !== 'archived' } : null,
       segments, finalId, state: finalId && segments.length && segments.every(s => s.state === 'ready') ? 'ready' : 'draft', generating: busyId === row.id };
@@ -165,21 +169,23 @@ export function createNarrations({ store, library, profiles, engines, media, pub
   const saveVoices = (id, pairs) => { for (const [name, versionId] of pairs) { run('DELETE FROM narration_voices WHERE narration_id=? AND speaker=?', id, name); if (versionId) run('INSERT INTO narration_voices(narration_id,speaker,version_id) VALUES (?,?,?)', id, name, versionId); } };
   const effective = (row, mapped, segment) => (segment.speaker && mapped[segment.speaker]) || row.version_id;
 
-  async function create({ title, versionId, text, dialogue = false, voices } = {}) {
+  async function create({ title, versionId, text, dialogue = false, voices, language = 'en' } = {}) {
+    language_(language);
     if (typeof dialogue !== 'boolean') fail(400, 'Dialogue is on or off.');
     const clean = title_(title), pieces = script(text, dialogue);
     if (typeof versionId !== 'string') fail(400, 'Choose a voice.');
     profiles.forNarration(versionId);
     const pairs = voicesFor(voices, speakersOf(pieces));
     const id = randomUUID(), at = Date.now();
-    run('INSERT INTO narrations(id,title,version_id,text,final_id,created,updated,dialogue) VALUES (?,?,?,?,NULL,?,?,?)', id, clean, versionId, text, at, at, dialogue ? 1 : 0);
+    run('INSERT INTO narrations(id,title,version_id,text,final_id,created,updated,dialogue,language) VALUES (?,?,?,?,NULL,?,?,?,?)', id, clean, versionId, text, at, at, dialogue ? 1 : 0, language);
     saveVoices(id, pairs);
     await resegment(need(id), pieces);
     publish(); return view(need(id));
   }
 
-  async function update(id, { title, text, versionId, dialogue, voices } = {}) {
+  async function update(id, { title, text, versionId, dialogue, voices, language } = {}) {
     const row = need(id);
+    if (language !== undefined) language_(language);
     if (busyId === id) fail(409, 'This narration is being spoken. Wait or cancel first.');
     if (dialogue !== undefined && typeof dialogue !== 'boolean') fail(400, 'Dialogue is on or off.');
     const wasMapped = overrides(id), before = new Map(segmentsOf(id).map(seg => [seg.id, effective(row, wasMapped, seg)]));
@@ -196,6 +202,12 @@ export function createNarrations({ store, library, profiles, engines, media, pub
     }
     if (versionId !== undefined && versionId !== row.version_id) run('UPDATE narrations SET version_id=?, updated=? WHERE id=?', versionId, Date.now(), id);
     saveVoices(id, pairs);
+    if (language !== undefined && language !== row.language) {
+      // Audio made in the other language is wrong for this one, so every sentence is spoken again.
+      const clips = [...segmentsOf(id).map(seg => seg.clip_id), need(id).final_id];
+      tx(() => { run('UPDATE narration_segments SET clip_id=NULL WHERE narration_id=?', id); run('UPDATE narrations SET final_id=NULL, language=?, updated=? WHERE id=?', language, Date.now(), id); });
+      await drop(clips);
+    }
     // A sentence is spoken again only when the voice it was made in is no longer the voice it should have.
     const now = need(id), mapped = overrides(id), stale = [];
     for (const seg of segmentsOf(id)) if (seg.clip_id && before.has(seg.id) && before.get(seg.id) !== effective(now, mapped, seg)) { stale.push(seg.clip_id); run('UPDATE narration_segments SET clip_id=NULL WHERE id=?', seg.id); }
@@ -221,7 +233,7 @@ export function createNarrations({ store, library, profiles, engines, media, pub
     const gaps = segs.map((s, i) => i === segs.length - 1 ? 0 : segs[i + 1].paragraph !== s.paragraph ? PARAGRAPH_GAP : segs[i + 1].speaker !== s.speaker ? TURN_GAP : SENTENCE_GAP);
     try {
       await joinWith(segs.map(s => library.file(s.clip_id).path), gaps, output);
-      await library.addGenerated(finalId, { referenceId: voice.sourceAssetIds[0], generation: { engine: 'zonos3-mini', engineVersion: null, text: row.text.slice(0, 2000), language: 'en', seed: null,
+      await library.addGenerated(finalId, { referenceId: voice.sourceAssetIds[0], generation: { engine: 'zonos3-mini', engineVersion: null, text: row.text.slice(0, 2000), language: row.language, seed: null,
         name: `Narration: ${row.title}`, settings: { narrationId: row.id, sentences: segs.length } } });
     } catch (error) { await rm(output, { force: true }); throw error; }
     const previous = row.final_id;
@@ -259,7 +271,7 @@ export function createNarrations({ store, library, profiles, engines, media, pub
         return { jobId };
       }
       const started = await engines.speak({
-        referenceId: reference, references: todo.map(referenceOf), jobName: 'Narrating', sentences: todo.map(s => s.text), seed: seed ?? 23,
+        referenceId: reference, references: todo.map(referenceOf), language: row.language, jobName: 'Narrating', sentences: todo.map(s => s.text), seed: seed ?? 23,
         names: todo.map(s => `Narration: ${row.title}, ${s.speaker ? s.speaker + ', ' : ''}sentence ${s.position + 1}`),
         onClip: async (index, clipId) => {
           const seg = todo[index], previous = seg.clip_id;

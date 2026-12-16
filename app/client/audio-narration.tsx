@@ -7,10 +7,12 @@ import type { Job } from '../shared/model.ts';
 type Speaker = { name: string; versionId: string; custom: boolean; voice: { name: string; version: number; approved: boolean } | null; sentences: number };
 type Voice = { id: string; label: string };
 type Segment = { id: string; position: number; speaker: string | null; text: string; paragraph: number; clipId: string | null; state: 'ready' | 'empty'; seed: number | null };
-type Narration = { id: string; title: string; versionId: string; dialogue: boolean; speakers: Speaker[]; text: string; state: 'draft' | 'ready'; finalId: string | null; generating: boolean; voice: { name: string; version: number; approved: boolean } | null; segments: Segment[] };
+type Narration = { id: string; title: string; versionId: string; language: string; dialogue: boolean; speakers: Speaker[]; text: string; state: 'draft' | 'ready'; finalId: string | null; generating: boolean; voice: { name: string; version: number; approved: boolean } | null; segments: Segment[] };
 type Profile = { id: string; name: string; language: string; state: string; versions: { id: string; version: number; state: string }[] };
 
 const file = (id: string) => `/api/audio-production/library/${id}/file`;
+const languages = [['en', 'English'], ['tl', 'Tagalog (experimental)']] as const;
+const options = languages.map(([code, name]) => <option key={code} value={code}>{name}</option>);
 
 /** One narration: its text, the spoken sentences, and the joined clip. A sentence can be spoken again alone. */
 function NarrationCard({ n, voices, jobs, jobId, onJob, onChange, onError }: { n: Narration; voices: Voice[]; jobs: Job[]; jobId: string; onJob: (id: string) => void; onChange: () => void; onError: (m: string) => void }) {
@@ -33,6 +35,7 @@ function NarrationCard({ n, voices, jobs, jobId, onJob, onChange, onError }: { n
           {voices.map(v => <option key={v.id} value={v.id}>{v.label}</option>)}</select></label>)}
       {n.speakers.length > 1 && new Set(n.speakers.map(sp => sp.versionId)).size === 1 && <p className="muted">All speakers use the same voice. Choose a different voice for each if you want them to sound different.</p>}
     </fieldset>}
+    <label className="narration-language">Language<select value={n.language} disabled={busy || running} aria-label={`Language of ${n.title}`} onChange={e => { const language = e.target.value; if (n.segments.every(s => s.state === 'empty') || window.confirm('Changing the language removes the audio already spoken for this narration. Change it?')) void act(() => request(`/audio-production/narrations/${n.id}`, { language }, 'PUT')); }}>{options}</select></label>
     <label>Text<textarea rows={5} value={text} maxLength={6000} onChange={e => setText(e.target.value)} disabled={running} aria-label={`Text of ${n.title}`} /></label>
     <div className="inline">
       {changed && <button type="button" disabled={busy || running || !text.trim()} onClick={() => void act(() => request(`/audio-production/narrations/${n.id}`, { text }, 'PUT'))}>Save text</button>}
@@ -66,6 +69,7 @@ export function NarrationStudio({ jobs, onChange }: { jobs: Job[]; onChange: () 
   const [versionId, setVersionId] = useState('');
   const [text, setText] = useState('');
   const [dialogue, setDialogue] = useState(false);
+  const [language, setLanguage] = useState('en');
   const [jobIds, setJobIds] = useState<Record<string, string>>({});
 
   const load = useCallback(async () => {
@@ -81,15 +85,17 @@ export function NarrationStudio({ jobs, onChange }: { jobs: Job[]; onChange: () 
 
   return <div className="panel audio-narration" aria-labelledby="audio-narration-title">
     <h2 id="audio-narration-title">Narration Studio</h2>
-    <p className="muted">Write a script, pick an approved voice, and WanderHub speaks it one sentence at a time, then joins the sentences into one clip. A sentence you do not like can be spoken again alone. English only.</p>
+    <p className="muted">Write a script, pick an approved voice, and WanderHub speaks it one sentence at a time, then joins the sentences into one clip. A sentence you do not like can be spoken again alone. English is the checked language; Tagalog is experimental.</p>
     {error && <p role="alert" className="audio-error">{error}</p>}
-    {voices.length === 0 ? <p className="muted">Approve a voice first. Add a version above, test it and approve it.</p> :
+    {voices.length === 0 ? <p className="muted">Approve a voice first, in the Voices tab.</p> :
       <form className="narration-new" onSubmit={e => { e.preventDefault(); setBusy(true); setError('');
-        void request('/audio-production/narrations', { title, versionId: chosen, text, dialogue }).then(() => { setTitle(''); setText(''); setDialogue(false); refresh(); }, e2 => setError(e2 instanceof Error ? e2.message : 'That did not work.')).finally(() => setBusy(false)); }}>
+        void request('/audio-production/narrations', { title, versionId: chosen, text, dialogue, language }).then(() => { setTitle(''); setText(''); setDialogue(false); refresh(); }, e2 => setError(e2 instanceof Error ? e2.message : 'That did not work.')).finally(() => setBusy(false)); }}>
         <div className="inline">
           <label>Title<input value={title} maxLength={120} onChange={e => setTitle(e.target.value)} required /></label>
           <label>Voice<select value={chosen} onChange={e => setVersionId(e.target.value)}>{voices.map(v => <option key={v.id} value={v.id}>{v.label}</option>)}</select></label>
+          <label>Language<select value={language} onChange={e => setLanguage(e.target.value)}>{options}</select></label>
         </div>
+        {language === 'tl' && <p className="muted">Tagalog is experimental. Listen before you use it: words and accent can come out wrong, and Taglish and Cebuano are not supported.</p>}
         <label className="narration-check"><input type="checkbox" checked={dialogue} onChange={e => setDialogue(e.target.checked)} />This script has several speakers. Start each line with the speaker’s name and a colon, for example “Anna: Who is there?”. Up to 6 speakers; you choose a voice for each after creating it.</label>
         <label>Narration text<textarea rows={5} value={text} maxLength={6000} onChange={e => setText(e.target.value)} placeholder={dialogue ? 'Narrator: The door opened.\nAnna: Who is there?\nBen: Only me.' : 'Paste or write the script. A blank line starts a new paragraph.'} required /></label>
         <button type="submit" className="primary" disabled={busy || !title.trim() || !text.trim()}>Create narration</button>

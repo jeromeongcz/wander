@@ -1,3 +1,8 @@
+## Audio Production — Tagalog narration, experimental (2026-12-16)
+
+- Each narration has a Language choice: English (default) or Tagalog (experimental). Tagalog uses ZONOS3-Mini's own Tagalog mode with the same approved voice. Changing the language of a spoken narration asks first and speaks it again.
+- Experimental means exactly that: no quality is claimed until a person has listened. Taglish and Cebuano are not offered, and Malay is not used as a substitute. Voice testing and approval stay in English.
+
 ## Audio Production — tabs, samples, and a higher memory limit (2026-12-16)
 
 - The page is split into six tabs in the order the work is done: Recordings, Samples, Voices, Narration, Mix music, Setup (engine, local resources, computer check). Tabs stay mounted, so uploads and jobs carry on.
