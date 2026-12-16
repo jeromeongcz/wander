@@ -4,7 +4,8 @@ import {requestAudio} from '../api.ts';
 import type {Production} from './use-production.ts';
 
 const pauses=[[0,'Natural'],[250,'Short'],[500,'Medium'],[800,'Long']] as const;
-const groups=[['premium','Premium voices'],['enhanced','Enhanced voices'],['standard','Standard voices']] as const;
+const notes={historical:'This video uses an earlier version of this voice. You approved a newer one since. It keeps using this one.',archived:'This voice is archived. This video keeps using it.',revoked:'Permission to use this voice was revoked. Audio you approved keeps playing, and no new lines can be made with it.',missing:'This voice no longer exists. Choose another one.',unfinished:'This voice is not approved yet.'} as Record<string,string>;
+const groups=[['clone','My cloned voices'],['premium','Premium voices'],['enhanced','Enhanced voices'],['standard','Standard voices']] as const;
 
 /** The narrator's voice, pace and pauses, with a short sample to hear before any recording is made. It applies to the whole project. */
 export function NarratorVoiceCard({production}:{production:Production}){
@@ -18,7 +19,9 @@ export function NarratorVoiceCard({production}:{production:Production}){
   if(!sheet||!cue)return null;
   if(cue.language!=='English')return <section className="narrator-card" aria-label="Narrator voice"><h4>Narrator voice</h4>
     <p className="muted">{cue.engine?`${cue.language} narration uses ${cue.engine} on this computer.`:`No local ${cue.language} voice is set up. Upload a recording for each narration cue.`}</p></section>;
-  const options=sheet.voiceOptions??[],installed=options.some(item=>item.id===voice);
+  const options=sheet.voiceOptions??[],cloned=voice.startsWith('clone:'),pinned=voice===cue.voice?cue.clone:null;
+  // The version a video already uses stays selected even when it is no longer offered for new videos.
+  const offered=options.some(item=>item.id===voice),installed=offered||(cloned&&voice===cue.voice);
   const changed=voice!==cue.voice||pace!==Math.round(cue.delivery.pace*100)||pause!==cue.delivery.pause;
   const hear=async()=>{
     setHearing(true);setError('');
@@ -28,20 +31,25 @@ export function NarratorVoiceCard({production}:{production:Production}){
   };
   const save=async()=>{
     if(voice!==cue.voice)await act('Saving narrator voice','/voice',{sequenceId:cue.id,voice});
-    await act('Saving narrator delivery','/voice-delivery',{sequenceId:cue.id,pace:pace/100,pause});
+    if(!cloned)await act('Saving narrator delivery','/voice-delivery',{sequenceId:cue.id,pace:pace/100,pause});
   };
   return <section className="narrator-card" aria-label="Narrator voice">
     <h4>Narrator voice</h4>
     <label>Voice<select value={voice} disabled={busy} onChange={event=>setVoice(event.target.value)}>
-      {!installed&&<option value={voice}>{voice.startsWith('cmu_us_')?'Default Flite voice (choose another if it is not installed)':'Saved voice (not currently available)'}</option>}
+      {!offered&&<option value={voice}>{pinned?pinned.name+(pinned.state==='historical'?' (earlier version)':pinned.state==='ready'?'':` (${pinned.state})`):voice.startsWith('cmu_us_')?'Default Flite voice (choose another if it is not installed)':'Saved voice (not currently available)'}</option>}
       {groups.map(([quality,name])=>{const list=options.filter(item=>item.quality===quality);return list.length?<optgroup key={quality} label={name}>{list.map(item=><option key={item.id} value={item.id}>{item.label}</option>)}</optgroup>:null;})}
       {options.some(item=>!item.quality)&&<optgroup label="Flite">{options.filter(item=>!item.quality).map(item=><option key={item.id} value={item.id}>{item.label}</option>)}</optgroup>}
     </select></label>
     {!options.some(item=>item.quality==='premium'||item.quality==='enhanced')&&options.some(item=>item.quality)&&<small className="muted">Only standard voices are installed. Enhanced and Premium voices sound more natural; add them in macOS System Settings, then reload.</small>}
+    {cloned?<>
+      {pinned&&notes[pinned.state]&&<p className="muted cloned-note">{notes[pinned.state]}</p>}
+      {pinned?.sampleId&&<audio controls preload="none" src={'/api/audio-production/library/'+pinned.sampleId+'/file'} aria-label="The recording this voice copies"/>}
+      <small className="muted">A cloned voice speaks at its own pace. Every new line waits for you to approve it.</small>
+    </>:<>
     <label>Pace<input type="range" min={60} max={140} step={5} value={pace} disabled={busy} onChange={event=>setPace(Number(event.target.value))}/><output>{pace}%</output></label>
-    <label>Pause after sentences<select value={pause} disabled={busy} onChange={event=>setPause(Number(event.target.value))}>{pauses.map(([ms,name])=><option key={ms} value={ms}>{name}</option>)}</select></label>
+    <label>Pause after sentences<select value={pause} disabled={busy} onChange={event=>setPause(Number(event.target.value))}>{pauses.map(([ms,name])=><option key={ms} value={ms}>{name}</option>)}</select></label></>}
     <div className="audio-cue-actions">
-      <button type="button" disabled={busy||hearing||!installed} onClick={()=>void hear()}><Play size={15} aria-hidden="true"/> {hearing?'Making sample…':'Hear a sample'}</button>
+      {!cloned&&<button type="button" disabled={busy||hearing||!installed} onClick={()=>void hear()}><Play size={15} aria-hidden="true"/> {hearing?'Making sample…':'Hear a sample'}</button>}
       <button type="button" className="primary" disabled={busy||!changed||!installed} onClick={()=>void save()}>Save narrator voice</button>
       <button type="button" disabled={busy||!changed} onClick={()=>{setVoice(cue.voice);setPace(Math.round(cue.delivery.pace*100));setPause(cue.delivery.pause);}}>Discard</button>
     </div>

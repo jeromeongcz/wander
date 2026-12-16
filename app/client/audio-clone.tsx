@@ -144,6 +144,36 @@ function Wizard({ clone, onClose, onSetup, onApproved, ...common }: Common & { c
   </div>;
 }
 
+/** Make a voice the narrator of one of the person's videos, without leaving Audio Production. */
+function UseInVideo({ versionId, name, onClose }: { versionId: string; name: string; onClose: () => void }) {
+  const [projects, setProjects] = useState<{ id: string; title: string }[] | null>(null);
+  const [chosen, setChosen] = useState('');
+  const [note, setNote] = useState('');
+  const [error, setError] = useState('');
+  const [busy, setBusy] = useState(false);
+  useEffect(() => { void request<{ projects: { id: string; title: string }[] }>('/state').then(s => setProjects(s.projects), e => setError(message(e))); }, []);
+  const use = async () => {
+    setBusy(true); setError(''); setNote('');
+    try {
+      const base = `/projects/${chosen}/sequences`, title = projects?.find(p => p.id === chosen)?.title ?? 'that video';
+      const sheet = await request<{ audio?: { id: string; kind: string }[] }>(base).catch(() => null);
+      const line = sheet?.audio?.find(a => a.kind === 'narration');
+      if (!line) throw new Error(`“${title}” has no narration yet. Plan its shots first, then choose the voice.`);
+      await request(base + '/voice', { sequenceId: line.id, voice: 'clone:' + versionId });
+      setNote(`${name} is now the narrator of “${title}”. Open the video’s Audio & Effects to generate the lines.`);
+    } catch (e) { setError(message(e)); } finally { setBusy(false); }
+  };
+  return <div className="clone-use" role="group" aria-label={`Use ${name} in a video`}>
+    {projects?.length === 0 ? <p className="muted">You have no videos yet. Create one first.</p>
+      : <label className="clone-field">Video<select value={chosen} disabled={!projects || busy} onChange={e => { setChosen(e.target.value); setNote(''); setError(''); }}>
+        <option value="">Choose a video</option>{projects?.map(p => <option key={p.id} value={p.id}>{p.title}</option>)}</select></label>}
+    {error && <p role="alert" className="audio-error">{error}</p>}
+    {note && <p role="status" className="audio-note">{note}</p>}
+    <div className="clone-actions"><button type="button" className="primary" disabled={!chosen || busy || !!note} onClick={() => void use()}>Make it the narrator</button>
+      <button type="button" onClick={onClose}>Close</button></div>
+  </div>;
+}
+
 /** My Voices: the voices that are ready, the ones still being made, and the guided way to make one. Everything else about a voice is under Voice Details. */
 export function MyVoices({ jobs, files, onChange, onSetup, onNarrate, onDetails }: { jobs: Job[]; files: number; onChange: () => void; onSetup: () => void; onNarrate: (versionId: string) => void; onDetails: (profileId: string | null) => void }) {
   const [profiles, setProfiles] = useState<Profile[] | null>(null);
@@ -152,6 +182,7 @@ export function MyVoices({ jobs, files, onChange, onSetup, onNarrate, onDetails 
   const [engine, setEngine] = useState<Engine | null>(null);
   const [open, setOpen] = useState('');
   const [done, setDone] = useState('');
+  const [using, setUsing] = useState('');
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
   const load = useCallback(async () => {
@@ -200,10 +231,12 @@ export function MyVoices({ jobs, files, onChange, onSetup, onNarrate, onDetails 
           {reference && entries.some(e => e.id === reference) && <audio controls preload="none" src={file(reference)} aria-label={`Hear ${p.name}`} />}
           {approved && pending && <p className="muted">A newer version is unfinished: {WAITING[pending.step]}. This one keeps working.</p>}
           <div className="clone-actions">
-            {approved && !revoked && <button type="button" className="primary" onClick={() => onNarrate(approved.id)}>Generate narration</button>}
+            {approved && !revoked && <button type="button" className="primary" aria-expanded={using === p.id} onClick={() => setUsing(using === p.id ? '' : p.id)}>Use in Video Production</button>}
+            {approved && !revoked && <button type="button" onClick={() => onNarrate(approved.id)}>Generate narration</button>}
             {!revoked && <button type="button" disabled={busy} onClick={() => begin(p.id)}>{approved && !pending ? 'Improve voice' : 'Continue'}</button>}
             <button type="button" onClick={() => onDetails(p.id)}>Voice Details</button>
-          </div></li>;
+          </div>
+          {approved && !revoked && using === p.id && <UseInVideo versionId={approved.id} name={p.name} onClose={() => setUsing('')} />}</li>;
       })}
     </ul>
     <div className="my-voices-more"><button type="button" className="clone-link" onClick={() => onDetails(null)}>All voice settings{archived ? ` (${archived} archived)` : ''}</button></div>
