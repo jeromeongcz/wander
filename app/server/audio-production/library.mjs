@@ -376,13 +376,15 @@ export function createAudioLibrary({ store, media, publish = () => {}, probeFile
     /** Remove a file, and for a video its extracted audio too. A file a voice profile was made from stays. */
     async remove(id) {
       const r = need(id);
-      const family = [r.id, ...all('SELECT id FROM audio_library WHERE source_id=?', r.id).map(x => x.id)];
-      if (family.some(fileId => running.has(fileId))) fail(409, 'This video is still being processed. Cancel that first.');
+      // Audio extracted from a video outlives it: it is the person's recording now, and is only deleted when they delete it itself.
+      const kept = r.kind === 'video' ? all("SELECT id FROM audio_library WHERE source_id=? AND role='extracted' AND status='ready'", r.id).map(x => x.id) : [];
+      const family = [r.id, ...all('SELECT id FROM audio_library WHERE source_id=?', r.id).map(x => x.id).filter(x => !kept.includes(x))];
+      if ([...family, ...kept].some(fileId => running.has(fileId))) fail(409, 'This video is still being processed. Cancel that first.');
       if (family.some(usedByProfile)) fail(409, 'A voice profile was made from this file. Archive or change that voice profile first.');
       // An analysis that is still measuring one of these files is stopped first, so it cannot write after the file is gone.
       for (const fileId of family) analysing.get(fileId)?.abort();
       await analysisChain;
-      tx(() => { for (const fileId of [...family].reverse()) { run('DELETE FROM audio_library_analysis WHERE id=?', fileId); run('DELETE FROM audio_generations WHERE id=?', fileId); run('DELETE FROM audio_enhancements WHERE id=?', fileId); run('DELETE FROM audio_mixes WHERE id=?', fileId); run('DELETE FROM audio_library WHERE id=?', fileId); run('DELETE FROM assets WHERE id=?', fileId); } });
+      tx(() => { for (const fileId of kept) run('UPDATE audio_library SET source_id=NULL WHERE id=?', fileId); for (const fileId of [...family].reverse()) { run('DELETE FROM audio_library_analysis WHERE id=?', fileId); run('DELETE FROM audio_generations WHERE id=?', fileId); run('DELETE FROM audio_enhancements WHERE id=?', fileId); run('DELETE FROM audio_mixes WHERE id=?', fileId); run('DELETE FROM audio_library WHERE id=?', fileId); run('DELETE FROM assets WHERE id=?', fileId); } });
       for (const fileId of family) await rm(join(media, fileId), { force: true });
       publish(); return { removed: true };
     },

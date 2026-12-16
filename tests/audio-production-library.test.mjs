@@ -121,7 +121,7 @@ test('a video without sound is refused, and a video over the length limit is ref
   assert.equal((await library(f)).length, 0);
 });
 
-test('a library file used by a voice profile cannot be deleted; others can, with their extracted audio', async t => {
+test('a library file used by a voice profile cannot be deleted; others can, and a deleted video leaves its extracted audio', async t => {
   const f = await app(t, { recognizer });
   const dir = await mkdtemp(join(tmpdir(), 'audio-video-'));
   t.after(() => rm(dir, { recursive: true, force: true }));
@@ -143,8 +143,16 @@ test('a library file used by a voice profile cannot be deleted; others can, with
   await until(async () => (await library(f)).find(e => e.id === video.id)?.status === 'ready', 'extraction did not finish', 20000);
   await settled(f);
   assert.equal((await del(video.id)).status, 200);
-  assert.deepEqual((await library(f)).map(e => e.id), [used.id], 'the extracted audio went with its video');
-  assert.equal((await f.get('/audio-production')).body.globalAssets, 1);
+  let left = await library(f);
+  assert.ok(!left.some(e => e.id === video.id), 'the video is gone');
+  const audio = left.find(e => e.role === 'extracted');
+  assert.ok(audio, 'the extracted audio stays when its video is deleted');
+  assert.equal(audio.sourceId, null, 'it stands on its own now');
+  assert.equal((await fetch(f.url() + `/api/audio-production/library/${audio.id}/file`)).status, 200, 'and still plays');
+  assert.equal((await f.get('/audio-production')).body.globalAssets, 2);
+  assert.equal((await del(audio.id)).status, 200, 'it is deleted only when asked for itself');
+  left = await library(f);
+  assert.deepEqual(left.map(e => e.id), [used.id]);
 });
 
 test('the module refuses an upload when the disk could not hold it and its extraction', async () => {

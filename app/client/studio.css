@@ -2994,3 +2994,6 @@ p.caption-row{display:block}
 button.danger{border-color:var(--bad);color:var(--bad)}
 .audio-hero .audio-summary{grid-template-columns:repeat(auto-fit,minmax(86px,1fr))}
 .audio-entries button,.audio-entries .download-link{justify-self:start;width:auto}
+.audio-engine-download{display:grid;gap:8px;justify-items:start}
+.audio-engine code{overflow-wrap:anywhere}
+.audio-engine-path{font-size:12px}

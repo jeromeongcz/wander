@@ -104,6 +104,7 @@ export function AudioLibrary({ jobs, onChange }: { jobs: Job[]; onChange: () => 
         {e.kind === 'audio' && e.status === 'ready' && <audio controls preload="none" src={'/api/audio-production/library/' + e.id + '/file'} aria-label={`Play ${e.name}`} />}
         {e.kind === 'audio' && e.status === 'ready' && (e.role === 'original' || e.role === 'extracted') && <AnalysisPanel entry={e} jobs={jobs} samples={entries.filter(x => x.role === 'sample' && x.sourceId === e.id).sort((a, b) => (a.window?.start ?? 0) - (b.window?.start ?? 0))} onChange={() => { void load(); onChange(); }} onError={setError} />}
         <LibraryItemTools entry={e} jobs={jobs} copies={entries.filter(x => x.role === 'enhanced' && x.enhancement?.sourceId === e.id)} onChange={() => { void load(); onChange(); }} onError={setError} />
+        {confirming === e.id && e.kind === 'video' && <p className="muted" role="status">Only the video is deleted. The audio extracted from it stays in your library.</p>}
         <div className="audio-entry-actions">{e.status === 'ready' && <DownloadLink id={e.id} name={e.name} />}{confirming === e.id
           ? <><button type="button" className="danger" onClick={() => void remove(e.id)}>Confirm delete</button><button type="button" onClick={() => setConfirming('')}>Keep</button></>
           : <button type="button" disabled={e.status === 'extracting'} onClick={() => setConfirming(e.id)}>Delete</button>}</div>

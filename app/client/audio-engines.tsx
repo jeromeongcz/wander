@@ -5,6 +5,7 @@ import type { Job } from '../shared/model.ts';
 import type { LibraryEntry } from './audio-library.tsx';
 
 type Engine = { id: string; name: string; state: 'ready' | 'setup' | 'unsupported'; configured: boolean; dir: string | null; detail: string; version?: string | null;
+  download?: { available: boolean; reason: string | null; dir: string; size: string; running: boolean }; detected?: boolean;
   languages: { verified: string[]; untested: string[] }; licence: { code: string; weights: string }; verification: string };
 const PHRASE = 'This is a short test of the voice engine, speaking in the reference voice.';
 const names: Record<string, string> = { en: 'English', tl: 'Filipino (Tagalog)' };
@@ -19,6 +20,7 @@ export function EngineCard({ jobs, onChange }: { jobs: Job[]; onChange: () => vo
   const [jobId, setJobId] = useState('');
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
+  const [confirming, setConfirming] = useState(false);
 
   const load = useCallback(async () => {
     try {
@@ -39,17 +41,31 @@ export function EngineCard({ jobs, onChange }: { jobs: Job[]; onChange: () => vo
   };
   if (!engine) return error ? <p role="alert" className="audio-error">{error}</p> : null;
   const generated = entries.filter(e => e.role === 'generated').length;
+  const download = jobs.filter(j => j.name === 'Downloading voice engine').sort((a, b) => Number(b.state === 'running') - Number(a.state === 'running'))[0];
+  const downloading = download?.state === 'running';
 
   return <div className="panel audio-engine" aria-labelledby="audio-engine-title">
     <h2 id="audio-engine-title">Voice engine: {engine.name}</h2>
-    <p className="muted">An optional engine that runs only on this computer. WanderHub does not download it or copy it, and it loads only while a test runs.</p>
+    <p className="muted">An optional engine that runs only on this computer. WanderHub looks for it on this Mac first, downloads it only if you say so, and loads it only while it speaks.</p>
     <p><span className="pill" data-state={engine.state === 'ready' ? 'ready' : engine.state === 'setup' ? 'setup' : 'none'}>{engine.state === 'ready' ? 'Ready' : engine.state === 'setup' ? 'Needs setup' : 'Not available here'}</span> {engine.detail}</p>
     <p className="muted">Checked languages: {engine.languages.verified.map(l => names[l] ?? l).join(', ')}. Not yet checked: {engine.languages.untested.map(l => names[l] ?? l).join(', ')}.
       {' '}Licence: code {engine.licence.code}, model {engine.licence.weights}. {engine.verification}{engine.version ? ` Version ${engine.version}.` : ''}</p>
+    {engine.state === 'setup' && (engine.download || downloading) && <div className="audio-engine-download">
+      {downloading ? <div role="status"><Progress label={download.stage ?? 'Downloading'} done={download.done} total={download.total} />
+        <button type="button" onClick={() => void act(() => request('/audio-production/engines/zonos3/install/cancel', {}))}>Cancel download</button></div>
+      : !engine.download?.available ? <><button type="button" className="primary" disabled>Download voice engine</button><p className="muted">{engine.download?.reason}</p></>
+      : confirming ? <><p>This downloads ZONOS3-Mini from github.com and huggingface.co, and Python with its packages: {engine.download.size}. It goes into <code>{engine.download.dir}</code> and nothing else on your Mac is changed. It can take a while, and you can cancel.</p>
+        <div className="inline"><button type="button" className="primary" disabled={busy} onClick={() => { setConfirming(false); void act(() => request('/audio-production/engines/zonos3/install', { confirm: true })); }}>Start download</button>
+          <button type="button" onClick={() => setConfirming(false)}>Not now</button></div></>
+      : <button type="button" className="primary" disabled={busy} onClick={() => setConfirming(true)}>Download voice engine</button>}
+      {!downloading && download?.state === 'failed' && <p role="alert" className="audio-error">{download.detail}</p>}
+    </div>}
     {engine.state !== 'unsupported' && <form className="inline audio-engine-folder" onSubmit={e => { e.preventDefault(); void act(() => request('/audio-production/engines/zonos3', { dir: folder.trim() }, 'PUT')); }}>
       <label>Engine folder<input value={folder} placeholder={engine.dir ?? '/full/path/to/the/folder'} onChange={e => setFolder(e.target.value)} /></label>
       <button type="submit" disabled={busy || !folder.trim()}>Connect folder</button>
-      {engine.configured && <button type="button" disabled={busy || running} onClick={() => void act(() => request('/audio-production/engines/zonos3', { dir: null }, 'PUT'))}>Disconnect</button>}</form>}
+      {engine.configured && <button type="button" disabled={busy || running} onClick={() => void act(() => request('/audio-production/engines/zonos3', { dir: null }, 'PUT'))}>Disconnect</button>}
+      {engine.state !== 'ready' && !downloading && <button type="button" disabled={busy} onClick={() => void act(() => request('/audio-production/engines/zonos3/detect', {}))}>Find it on this Mac</button>}</form>}
+    {engine.state === 'ready' && engine.dir && <p className="muted audio-engine-path">Folder: <code>{engine.dir}</code></p>}
     {error && <p role="alert" className="audio-error">{error}</p>}
     {engine.state === 'ready' && <div className="audio-engine-test">
       <h3>Speak a test</h3>

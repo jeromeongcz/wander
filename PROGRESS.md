@@ -1,3 +1,11 @@
+## Audio Production — voice engine found automatically, or downloaded on request (2026-12-16)
+
+- **Found automatically:** when no engine folder was chosen, WanderHub looks in its own data folder and in `voice-lab` for a complete ZONOS3-Mini (the three model files at their known sizes plus its Python) and uses it. A folder the person chose always wins; Disconnect stays disconnected until "Find it on this Mac" is pressed.
+- **Download button:** when none is found, the Voice engine card offers "Download voice engine". It first says what will be fetched, from where, how big it is and which folder it goes into, and starts only on "Start download". It clones ZONOS3-Mini at the tested commit, installs Python 3.12 and the packages from that commit's lock file with uv into the same folder, and downloads the three model files, each checked against its SHA-256. One tracked job under the heavy-job lock, with progress and Cancel; a retry continues with what is there. If git or uv is missing the button is disabled and says what to install.
+- Real checks on this Mac: the existing engine in `voice-lab` was found and reported ready with no typing; the size and SHA-256 that Hugging Face publishes for all three files match the pinned values.
+- **Deleting a video keeps its audio:** the WAV extracted from a video, and any samples cut from it, stay in the library when the video is deleted. The delete confirmation says so.
+- **Not run:** a complete real download and install (several GB) has not been performed; the steps are tested with stand-ins for git, uv and the server.
+
 ## Audio Production — page redesign, voice management and downloads (2026-12-16)
 
 No new engine, download, paid API or visual generation.

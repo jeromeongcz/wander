@@ -1,3 +1,4 @@
+import { homedir } from 'node:os';
 import {lockDirectory} from './platform.mjs';
 import {loadLocalEnvironment,readPort,readRemoteAccess,requestAccess} from './remote-access.mjs';
 import {validatePng} from './images/png.mjs';
@@ -153,7 +154,10 @@ export async function start({port=4318, dir=join(mainDir,'workspace'), developme
   const mediaCandidates=createMediaCandidates({store,media,resolveCoverageTarget:(projectId,fingerprint,mode)=>sequences.videoCoverageTarget(projectId,fingerprint,mode),resolveCoverage:(projectId,fingerprint,coverage)=>coverage==='keyframe'?sequences.keyframeCoverage(projectId,fingerprint,coverage):sequences.openingCoverage(projectId,fingerprint,coverage)});
   // CR-002: the machine-wide lock file is used by the real launchers only (machineLock), so tests keep their own locks.
   const heavyLock=createHeavyLock({store,lockDir:machineLock?lockDirectory():null});
-  const voiceEngines=createVoiceEngines({store,library:audioLibrary,profiles:voiceProfiles,media,lock:heavyLock,publish,...engineOptions});
+  const voiceEngines=createVoiceEngines({store,library:audioLibrary,profiles:voiceProfiles,media,lock:heavyLock,publish,home:join(dir,'engines','zonos3'),
+    // Places an existing ZONOS3-Mini is looked for. Tests name their own places, so they never pick up the real one.
+    searchRoots:process.env.NODE_TEST_CONTEXT?[]:[join(dir,'engines'),join(homedir(),'Desktop','WanderHub','voice-lab'),join(homedir(),'WanderHub','voice-lab'),join(homedir(),'voice-lab')],
+    ...engineOptions});
   const enhancer=createEnhancer({store,library:audioLibrary,media,publish});
   const validation=createValidation({store,media,engines:voiceEngines,recognizer});
   const mixer=createMixer({store,library:audioLibrary,media,publish});
@@ -421,6 +425,9 @@ export async function start({port=4318, dir=join(mainDir,'workspace'), developme
         if(narration&&narration[2]&&method==='POST')return reply(res,202,await narrations.generate(narration[1],await jsonBody(req,8_000)));
         if(p==='/api/audio-production/engines'&&method==='GET')return reply(res,200,await voiceEngines.statusAll());
         if(p==='/api/audio-production/engines/zonos3'&&method==='PUT')return reply(res,200,await voiceEngines.zonos3.setDir((await jsonBody(req,4_000)).dir??null));
+        if(p==='/api/audio-production/engines/zonos3/detect'&&method==='POST')return reply(res,200,await voiceEngines.zonos3.findAgain());
+        if(p==='/api/audio-production/engines/zonos3/install'&&method==='POST')return reply(res,202,await voiceEngines.install(await jsonBody(req,2_000)));
+        if(p==='/api/audio-production/engines/zonos3/install/cancel'&&method==='POST')return reply(res,200,voiceEngines.cancelInstall());
         if(p==='/api/audio-production/engines/zonos3/check'&&method==='POST')return reply(res,202,await voiceEngines.check(await jsonBody(req,4_000)));
         if(p==='/api/audio-production/engines/zonos3/cancel'&&method==='POST')return reply(res,200,voiceEngines.cancel());
         if(p==='/api/audio-production/limits'&&method==='GET')return reply(res,200,audioLibrary.limits());
