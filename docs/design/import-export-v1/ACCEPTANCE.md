@@ -62,3 +62,7 @@ The shell browser launch was blocked. The in-app browser rejected local-file nav
 - Not verified: browser execution, focus/accessibility behavior, responsive overflow, pixel comparison, real import/export, production continuation, native video output or Windows behavior.
 
 Do not mark visual acceptance or the complete V1 implementation finished on the strength of static checks.
+
+## Runtime implementation follow-up
+
+The approved reference is now integrated in `app/client/import-export.tsx` / `import-export.css` under Settings. A CI browser check covers the six entry labels, three sections, shared popup, search/filter/count/reset, Escape/focus return and narrow overflow. CI can retain candidate screenshots at 1280 and 390 px. This test was not run successfully in the restricted local environment; no pixel comparison or UI pass is claimed until its actual result is available. See `docs/IMPORT-EXPORT-V1-ACCEPTANCE.md` for final scope and open gates.

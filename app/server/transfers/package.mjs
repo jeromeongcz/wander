@@ -1,5 +1,6 @@
 import { MODULE_IDS } from './registry.mjs';
 
+export const PACKAGE_LIMIT = 50 * 1024 ** 3;
 export class TransferError extends Error {
   constructor(status, message) { super(message); this.status = status; }
 }
@@ -19,7 +20,7 @@ export function portablePath(value) {
 }
 
 /** Pure bounded validation. This reads no files, writes no records and never approves anything. */
-export function validateManifest(input, {maxFiles = 20_000, maxBytes = 100 * 1024 ** 3, maxRecords = 100_000, maxEdges = 500_000} = {}) {
+export function validateManifest(input, {maxFiles = 20_000, maxBytes = PACKAGE_LIMIT - 32 * 1024 ** 2 - 12, maxRecords = 100_000, maxEdges = 500_000} = {}) {
   if (!keys(input, ['format','version','kind','selection','createdAt','registryVersion','modules','files','records','approvals'])) fail('Invalid WanderHub manifest.');
   if (input.format !== 'wanderhub' || input.version !== 1 || input.registryVersion !== 1) fail('Unsupported WanderHub package version.');
   if (!['projects','discovery','workspace'].includes(input.kind) || !['all','specific'].includes(input.selection)) fail('Invalid package scope.');
