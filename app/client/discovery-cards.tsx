@@ -2,7 +2,7 @@ import {useState,type ReactNode} from 'react';
 import {Bookmark,BookmarkCheck} from 'lucide-react';
 import {Dialog} from './dialog.tsx';
 import {copyText} from './copy-text.ts';
-import type {CardText,Research,Source,StoryCard} from '../shared/discovery.ts';
+import {storyFields,type CardText,type Research,type Source,type StoryCard} from '../shared/discovery.ts';
 
 const seconds=(n:number)=>n>=60?`${Math.floor(n/60)} min${n%60?` ${n%60} s`:''}`:`${n} s`;
 /** Nothing here has been researched, so anything that sounds like a fact says so. */
@@ -11,7 +11,7 @@ const tag=(card:CardText)=>card.sources.length?(card.sourcesChecked?' · has sou
 const checkNote=(card:CardText)=>card.sources.length?(card.sourcesChecked?'sources found by web search':'links not checked by WanderHub'):unchecked(card)?'not checked against any source':'';
 const about=(card:CardText)=>[card.genre,card.durationSeconds?seconds(card.durationSeconds):''].filter(Boolean).join(' · ');
 const asText=(card:CardText)=>[card.title,`${card.type}${checkNote(card)?` (${checkNote(card)})`:''}${about(card)?' · '+about(card):''}`,
-  card.premise,card.hook&&'Hook: '+card.hook,card.details,card.sources.length&&['Sources:',...card.sources.map(s=>s.url)].join('\n')].filter(Boolean).join('\n\n');
+  card.premise,card.hook&&'Hook: '+card.hook,card.details,...storyFields.map(([key,label])=>card.story?.[key]?`${label}: ${card.story[key]}`:''),card.sources.length&&['Sources:',...card.sources.map(s=>s.url)].join('\n')].filter(Boolean).join('\n\n');
 
 export const SourceLinks=({sources}:{sources:Source[]})=><ul className="discovery-sources">{sources.map(source=>
   <li key={source.url}><a href={source.url} target="_blank" rel="noopener noreferrer">{source.title}</a></li>)}</ul>;
@@ -39,6 +39,8 @@ export function StoryBody({card,label,number,note,children}:{card:CardText;label
     {(about(card)||note)&&<small>{[about(card),note].filter(Boolean).join(' · ')}</small>}
     <p>{card.premise}</p>
     {card.hook&&<p className="discovery-hook">{card.hook}</p>}
+    {card.story&&<dl className="discovery-review">{([['productionComplexity','Production'],['strengths','Strengths'],['concerns','Concerns']] as const).map(([key,label])=>
+      card.story![key]?<div key={key}><dt>{label}</dt><dd>{card.story![key]}</dd></div>:null)}</dl>}
     <div className="discovery-actions">
       <button type="button" onClick={()=>setOpen(true)}>View details</button>
       <button type="button" onClick={copy} aria-live="polite">{copied||'Copy'}</button>
@@ -50,20 +52,22 @@ export function StoryBody({card,label,number,note,children}:{card:CardText;label
         <h3>Premise</h3><p>{card.premise}</p>
         {card.hook&&<><h3>Hook</h3><p>{card.hook}</p></>}
         {card.details&&<><h3>Details</h3><p>{card.details}</p></>}
+        {storyFields.map(([key,label])=>card.story?.[key]?<section key={key}><h3>{label}</h3><p>{card.story[key]}</p></section>:null)}
         {!!card.sources.length&&<><h3>Sources</h3><SourceLinks sources={card.sources}/></>}
       </div>
     </Dialog>}
   </article>;
 }
 
-export function StoryCards({cards,disabled,canRefine,onSave,onRefine,onCreate}:{cards:StoryCard[];disabled:boolean;canRefine:boolean;
-  onSave:(card:StoryCard)=>void;onRefine:(card:StoryCard)=>void;onCreate:(card:StoryCard)=>void}){
+export function StoryCards({cards,disabled,canRefine,superseded,onSave,onRefine,onRestore,onCreate}:{cards:StoryCard[];disabled:boolean;canRefine:boolean;superseded:(card:StoryCard)=>boolean;
+  onSave:(card:StoryCard)=>void;onRefine:(card:StoryCard)=>void;onRestore:(card:StoryCard)=>void;onCreate:(card:StoryCard)=>void}){
   return <ul className="discovery-cards">{cards.map(card=><li key={card.id}>
     <StoryBody card={card} number={card.number} label={`Idea ${card.number}: ${card.title}`} note={card.revisesNumber?`New version of #${card.revisesNumber}`:''}>
       <button type="button" disabled={disabled||!canRefine} onClick={()=>onRefine(card)}>Refine</button>
       <button type="button" disabled={disabled} aria-pressed={!!card.savedId} onClick={()=>onSave(card)}>
         {card.savedId?<><BookmarkCheck size={15}/> Saved</>:<><Bookmark size={15}/> Save</>}</button>
       <button type="button" onClick={()=>onCreate(card)}>Create Project</button>
+      {superseded(card)&&<button type="button" disabled={disabled||!canRefine} onClick={()=>onRestore(card)}>Restore this version</button>}
     </StoryBody>
   </li>)}</ul>;
 }

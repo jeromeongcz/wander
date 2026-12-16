@@ -5,7 +5,7 @@ import {CreativeError} from '../creative/providers.mjs';
 import {exactRoute,routeFor} from '../creative/engine.mjs';
 import {confirmKey,discoveryModes,researchProviders} from '../../shared/discovery.ts';
 import {DiscoveryError} from './conversations.mjs';
-import {readReply,replyPrompt,replySchema,researchSchema} from './replies.mjs';
+import {readReply,replyPrompt,replySchema,researchSchema,storyReplySchema,storyResearchSchema,wantsStory} from './replies.mjs';
 
 /** A chat reply is small. The planning limit of twenty minutes would be far too long to leave one running. */
 const replyMinutes=5,researchMinutes=10;
@@ -28,14 +28,18 @@ export function createDiscoveryJobs({store,publish,conversations,creative,adapte
       exactRoute(await creative.catalog(route.provider),route);
       signal.throwIfAborted();
       update(research?'Searching the web with '+route.provider:'Waiting for '+route.provider);
-      const answer=await adapters[route.provider][research?'research':'generate'](route,replyPrompt(conversations.messages(conversation),mode),
-        research?researchSchema:replySchema,route.provider==='OpenRouter Free'?4000:null,signal);
+      const history=conversations.messages(conversation),config=conversations.settings(conversation),full=wantsStory(history,config);
+      // Full stories are several times longer than plain cards, so they get a larger output budget.
+      const answer=await adapters[route.provider][research?'research':'generate'](route,replyPrompt(history,mode,config),
+        full?(research?storyResearchSchema:storyReplySchema):(research?researchSchema:replySchema),route.provider==='OpenRouter Free'?(full?12000:4000):null,signal);
       // Keep the answer before reading it, so a paid reply is never lost to a later fault.
       run('UPDATE discovery_jobs SET result=?,result_meta=?,updated=? WHERE id=?',
         typeof answer.result==='string'?answer.result:JSON.stringify(answer.result??null),
         JSON.stringify({actualModel:answer.actualModel??null,actualReasoning:answer.actualReasoning??null,usage:answer.usage??null,...(research?{sources:answer.sources??[]}:{})}),Date.now(),job);
       signal.throwIfAborted();
       const reply=readReply(answer.result,research?{hits:answer.sources??[]}:{});
+      // The first answer of an Intelligent Discovery holds no more ideas than were asked for.
+      if(config&&history.length===1)reply.cards=reply.cards.slice(0,config.count);
       tx(()=>{
         conversations.addReply(conversation,reply,{origin:'ai',route,usage:answer.usage??null});
         end(job,'completed','Reply saved',reply.plain?'The answer was saved as text.':`${reply.cards.length} story idea${reply.cards.length===1?'':'s'} saved.`,'Story ideas ready');

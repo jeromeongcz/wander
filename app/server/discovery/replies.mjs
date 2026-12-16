@@ -1,10 +1,14 @@
 // What is sent for a Story Discovery reply, and how an answer becomes story cards. Nothing here calls a provider.
-import {findingKinds,storyTypes} from '../../shared/discovery.ts';
+import {findingKinds,storyFields,storyTypes} from '../../shared/discovery.ts';
+import {intelligentBlock,storySchema} from './intelligent.mjs';
 
 const shape=properties=>({type:'object',properties,required:Object.keys(properties),additionalProperties:false});
 const text={type:'string'},links={type:'array',items:text};
 export const cardFields={title:text,premise:text,genre:text,hook:text,type:{type:'string',enum:[...storyTypes]},details:text,durationSeconds:{type:'integer'},revises:{type:'integer'}};
 export const replySchema=shape({reply:text,cards:{type:'array',items:shape(cardFields)}});
+export const storyReplySchema=shape({reply:text,cards:{type:'array',items:shape({...cardFields,story:storySchema})}});
+export const storyResearchSchema=shape({reply:text,findings:{type:'array',items:shape({claim:text,kind:{type:'string',enum:[...findingKinds]},sources:links})},
+  cards:{type:'array',items:shape({...cardFields,story:storySchema,sources:links})}});
 export const researchSchema=shape({reply:text,findings:{type:'array',items:shape({claim:text,kind:{type:'string',enum:[...findingKinds]},sources:links})},
   cards:{type:'array',items:shape({...cardFields,sources:links})}});
 
@@ -53,23 +57,28 @@ export function historyFor(messages){
   return {
     ...(found.length?{latestFindings:found.slice(0,8).map(f=>({claim:clip(f.claim,200),kind:f.kind}))}:{}),
     earlierCards:cards.filter(c=>!focus.includes(c)).slice(-40).map(c=>({number:c.number,title:clip(c.title,80),type:c.type})),
-    cardsInFocus:focus.map(c=>({number:c.number,title:c.title,premise:clip(c.premise,600),genre:c.genre,hook:clip(c.hook,200),type:c.type,details:clip(c.details,400),durationSeconds:c.durationSeconds})),
+    // A story being refined, and any story with full fields, goes whole: a shortened copy would come back with parts missing.
+    cardsInFocus:focus.map(c=>c.story||c.number===request?.refine
+      ?{number:c.number,title:c.title,premise:c.premise,genre:c.genre,hook:c.hook,type:c.type,details:c.details,durationSeconds:c.durationSeconds,...(c.story?{story:c.story}:{})}
+      :{number:c.number,title:c.title,premise:clip(c.premise,600),genre:c.genre,hook:clip(c.hook,200),type:c.type,details:clip(c.details,400),durationSeconds:c.durationSeconds}),
     recentMessages:before.slice(-6).map(m=>({from:m.role==='user'?'user':'you',text:clip(m.content,500)})),
     request:request?.content??'',
     ...(request?.refine?{refining:request.refine}:{}),
   };
 }
 
-const prompt=(messages,mode,web)=>[intro,...(mode==='research'?[web,findings]:[offline]),rules,'Mode: '+modes[mode],JSON.stringify(historyFor(messages))].join('\n');
-export const replyPrompt=(messages,mode)=>prompt(messages,mode,searching);
+/** Full story fields are used in a conversation that was started with Intelligent Discovery, or that already holds such a story. */
+export const wantsStory=(messages,config)=>!!config||messages.some(m=>m.cards.some(c=>c.story));
+const prompt=(messages,mode,web,config)=>[intro,...(mode==='research'?[web,findings]:[offline]),rules,...(wantsStory(messages,config)?intelligentBlock(config):[]),'Mode: '+modes[mode],JSON.stringify(historyFor(messages))].join('\n');
+export const replyPrompt=(messages,mode,config=null)=>prompt(messages,mode,searching,config);
 /** The same request for an assistant outside this app, with the answer format spelled out. */
-export function externalPrompt(messages,mode){
+export function externalPrompt(messages,mode,config=null){
   const research=mode==='research';
-  const source=research?',"sources":["https://…"]':'';
-  return `${prompt(messages,mode,outside)}
+  const source=(wantsStory(messages,config)?',"story":{'+storyFields.map(([key])=>`"${key}":"…"`).join(',')+'}':'')+(research?',"sources":["https://…"]':'');
+  return `${prompt(messages,mode,outside,config)}
 
 Reply with only one JSON object, without any other text, in this shape:
-{"reply":"…",${research?`"findings":[{"claim":"…","kind":"${findingKinds[0]}"${source}}],`:''}"cards":[{"title":"…","premise":"…","genre":"…","hook":"…","type":"${storyTypes[0]}","details":"","durationSeconds":60,"revises":0${source}}]}`;
+{"reply":"…",${research?`"findings":[{"claim":"…","kind":"${findingKinds[0]}","sources":["https://…"]}],`:''}"cards":[{"title":"…","premise":"…","genre":"…","hook":"…","type":"${storyTypes[0]}","details":"","durationSeconds":60,"revises":0${source}}]}`;
 }
 
 const field=(value,max,required=true)=>{
@@ -102,14 +111,31 @@ function linkRules({hits,outside:brought}){
   });
   return state;
 }
+/** The extra fields of an Intelligent Discovery story. false: present but too large to keep whole. */
+function readStory(raw,allow){
+  if(!raw||typeof raw!=='object'||Array.isArray(raw))return null;
+  const story={};
+  for(const [key] of storyFields){
+    const value=field(raw[key],Infinity,false);
+    if(value.length>storyFieldLimit)return false;
+    story[key]=allow.scrub(value);
+  }
+  return story;
+}
+const storyFieldLimit=8000;
 export function readCard(raw,allow=linkRules({})){
   if(!raw||typeof raw!=='object')return null;
-  const title=field(raw.title,120),premise=field(raw.premise,1200),type=storyTypes.find(t=>t.toLowerCase()===String(raw.type??'').trim().toLowerCase());
+  const story=readStory(raw.story,allow);
+  if(story===false)return null;
+  // A full story is kept whole or not at all; a plain card keeps its old, shorter limits.
+  const cap=(value,plain)=>story?Infinity:plain;
+  if(story&&[raw.premise,raw.hook,raw.details].some(v=>typeof v==='string'&&v.length>storyFieldLimit))return null;
+  const title=field(raw.title,120),premise=field(raw.premise,cap(raw.premise,1200)),type=storyTypes.find(t=>t.toLowerCase()===String(raw.type??'').trim().toLowerCase());
   if(!title||!premise||!type)return null;
   const whole=(value,max)=>Number.isInteger(value)&&value>0&&value<=max?value:0;
   const sources=allow.sources(raw.sources);
-  return {title:allow.scrub(title),premise:allow.scrub(premise),type,genre:field(raw.genre,60,false),hook:allow.scrub(field(raw.hook,400,false)),
-    details:allow.scrub(field(raw.details,2000,false)),durationSeconds:whole(raw.durationSeconds,600),revises:whole(raw.revises,100_000),
+  return {title:allow.scrub(title),premise:allow.scrub(premise),type,genre:field(raw.genre,60,false),hook:allow.scrub(field(raw.hook,cap(raw.hook,400),false)),
+    details:allow.scrub(field(raw.details,cap(raw.details,2000),false)),...(story?{story}:{}),durationSeconds:whole(raw.durationSeconds,600),revises:whole(raw.revises,100_000),
     sources,sourcesChecked:allow.checked&&sources.length>0};
 }
 function readFinding(raw,allow){
