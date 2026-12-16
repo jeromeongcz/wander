@@ -62,6 +62,21 @@ export function createSequenceProduction({store,creative,imagegen,publish,media,
     PRIMARY KEY(project_id,shot_id))`);
   // Phase 6, additive: the seconds of the clip where the shot's picture starts (0 for a clip of the exact length).
   if(!all('PRAGMA table_info(shot_video_sources)').some(c=>c.name==='trim_start'))store.exec('ALTER TABLE shot_video_sources ADD COLUMN trim_start REAL NOT NULL DEFAULT 0');
+  // Words changed for one spoken line from the audio screen. They replace the script's words for that line's voice and captions only,
+  // and only while the script still says what it said when they were changed. A draft is a new take waiting to be used or rejected.
+  store.exec(`CREATE TABLE IF NOT EXISTS sequence_narration_words(project_id TEXT NOT NULL REFERENCES projects(id), sequence_id TEXT NOT NULL,
+      script TEXT NOT NULL, words TEXT NOT NULL, PRIMARY KEY(project_id,sequence_id));
+    CREATE TABLE IF NOT EXISTS sequence_narration_drafts(project_id TEXT NOT NULL REFERENCES projects(id), sequence_id TEXT NOT NULL,
+      script TEXT NOT NULL, words TEXT NOT NULL, asset_id TEXT NOT NULL REFERENCES assets(id), duration REAL NOT NULL, metadata TEXT NOT NULL,
+      created INTEGER NOT NULL, PRIMARY KEY(project_id,sequence_id))`);
+  function withNarrationWords(id,shots){
+    const rows=new Map(all('SELECT sequence_id,script,words FROM sequence_narration_words WHERE project_id=?',id).map(row=>[row.sequence_id,row]));
+    if(!rows.size)return shots;
+    return shots.map(shot=>({...shot,sequences:shot.sequences.map(seq=>{
+      const row=rows.get(seq.id);
+      return row&&seq.method==='audio'&&row.script===seq.description?{...seq,description:row.words}:seq;
+    })}));
+  }
   const activeVideoRow=(id,shotId)=>get('SELECT * FROM shot_video_sources WHERE project_id=? AND shot_id=?',id,shotId);
   // Phase 8 intervals: approved clips that own part of a shot (a keyframe interval, or the opening interval).
   store.exec(`CREATE TABLE IF NOT EXISTS shot_interval_sources(project_id TEXT NOT NULL REFERENCES projects(id), shot_id TEXT NOT NULL,
@@ -233,7 +248,7 @@ export function createSequenceProduction({store,creative,imagegen,publish,media,
       if(failures.length)return prepare(row.project_id,{...scope,selections:failures.map(x=>({fingerprint:x.fingerprint,candidateId:x.candidate_id}))});
       return prepare(row.project_id,scope);
     }
-    if(row.kind==='audio')return scope.fit?fitAudio(row.project_id,scope.fit):prepareAudio(row.project_id,scope);
+    if(row.kind==='audio')return scope.fit?fitAudio(row.project_id,scope.fit):scope.words?narrationWords(row.project_id,scope.words):prepareAudio(row.project_id,scope);
     if(row.kind==='landmarks')return analyzeLandmarks(row.project_id,scope);
     throw err(409,'This sequence operation is not supported for retry.');
   }
@@ -350,7 +365,7 @@ export function createSequenceProduction({store,creative,imagegen,publish,media,
       if(currentReview.applicableReview&&(assessment?.status==='accepted'||assessment?.override))visualReviewed.add(frame.fingerprint);
       if(assessment?.status==='needs-correction'&&!assessment.override)visualRejected.set(frame.fingerprint,assessment);
     }
-    const loaded={candidateCounts,project,draft,recovered,plan,shots,byKey,bindings,budget,byVersion,config,adjustments,attachments,fps,staleSources,visualRejected,visualAccepted,visualReviewed};
+    const loaded={candidateCounts,project,draft,recovered,plan,shots:withNarrationWords(id,shots),byKey,bindings,budget,byVersion,config,adjustments,attachments,fps,staleSources,visualRejected,visualAccepted,visualReviewed};
     const saved=all('SELECT * FROM sequence_landmarks WHERE project_id=?',id);
     loaded.landmarks=new Map(saved.map(row=>{
       const frames=currentFrames(loaded,row.sequence_id);
@@ -533,7 +548,7 @@ export function createSequenceProduction({store,creative,imagegen,publish,media,
       const {seq,shot,saved,voice,voiceFrom,key,waiting,overlong,delivery}=row;
       return {
         id:seq.id,title:seq.name,shotId:shot.id,hasAudio:!!saved,kind:seq.kind,voice,voiceFrom,...baseFacts(id,row.identity),language,engine:language==='English'||cloneVersionOf(voice)?englishVoiceEngine(voice):engine,
-        delivery,assetId:saved?.asset_id??null,duration:saved?.duration??null,overlong,fit:fitOf(saved),source:saved?(JSON.parse(saved.metadata).source??null):null,...voiceFacts(voice,saved),mix:cueMix(id,seq,key,saved),versions:audioHistory(id,row),
+        delivery,assetId:saved?.asset_id??null,duration:saved?.duration??null,overlong,fit:fitOf(saved),...narrationFacts(id,loaded,row),source:saved?(JSON.parse(saved.metadata).source??null):null,...voiceFacts(voice,saved),mix:cueMix(id,seq,key,saved),versions:audioHistory(id,row),
         pending:waiting?{assetId:waiting.asset_id,duration:waiting.duration,created:waiting.created,source:JSON.parse(waiting.metadata).source??'saved audio',
           overlong:['narration','dialogue'].includes(seq.kind)&&waiting.duration>row.slot+1/24,slot:row.slot,voiceName:takeVoiceName(waiting)}:null,
       };
@@ -1306,6 +1321,83 @@ export function createSequenceProduction({store,creative,imagegen,publish,media,
       }finally{clearInterval(heartbeat);lock.release(job);active.delete(job);publish();exporter?.kick?.();}
     })();
     return {id:job,total:targets.length};
+  }
+  const scriptOf=(loaded,sequenceId)=>loaded.draft.scenes.flatMap(s=>s.production?.shots??[]).flatMap(q=>q.sequences??[]).find(s=>s.id===sequenceId)?.description;
+  function narrationFacts(id,loaded,row){
+    if(!speechRow(row))return {};
+    const script=scriptOf(loaded,row.seq.id),draft=get('SELECT * FROM sequence_narration_drafts WHERE project_id=? AND sequence_id=? AND script=?',id,row.seq.id,script);
+    return {scriptWords:script!==row.seq.description?script:null,
+      draft:draft?{words:draft.words,assetId:draft.asset_id,duration:draft.duration,overlong:draft.duration>row.slot+1/24}:null};
+  }
+  /**
+   * Change what one spoken line says: speak the new words as a draft, then use or reject it, or go back to the script's words.
+   * The approved plan is never written to, so the script, the artwork and the other lines stay as they are.
+   */
+  async function narrationWords(id,body){
+    const loaded=load(id),row=typeof body?.sequenceId==='string'?audioRows(id,loaded,{sequenceId:body.sequenceId}).find(speechRow):null;
+    if(!row)throw err(404,'That narration line is not part of this video.');
+    const sequenceId=row.seq.id,script=scriptOf(loaded,sequenceId);
+    if(lock.holder())throw err(409,'Wait for the current media job to finish.');
+    if(body.reject===true){run('DELETE FROM sequence_narration_drafts WHERE project_id=? AND sequence_id=?',id,sequenceId);publish();return {sequenceId};}
+    if(body.script===true){run('DELETE FROM sequence_narration_words WHERE project_id=? AND sequence_id=?',id,sequenceId);invalidate(id);publish();return {sequenceId};}
+    if(body.accept===true){
+      const draft=get('SELECT * FROM sequence_narration_drafts WHERE project_id=? AND sequence_id=? AND script=?',id,sequenceId,script);
+      if(!draft||draft.asset_id!==body.assetId)throw err(409,'That recording is no longer waiting. Reload the line.');
+      tx(()=>{
+        if(draft.words===script)run('DELETE FROM sequence_narration_words WHERE project_id=? AND sequence_id=?',id,sequenceId);
+        else run('INSERT INTO sequence_narration_words VALUES (?,?,?,?) ON CONFLICT(project_id,sequence_id) DO UPDATE SET script=excluded.script,words=excluded.words',id,sequenceId,script,draft.words);
+        const next=audioRows(id,load(id),{sequenceId})[0],meta=JSON.parse(draft.metadata);
+        storeAudio(id,sequenceId,next.key,draft.asset_id,draft.duration,JSON.stringify({...meta,spec:next.spec}),next.words);
+        run('DELETE FROM sequence_narration_drafts WHERE project_id=? AND sequence_id=?',id,sequenceId);
+      });
+      invalidate(id);publish();return {sequenceId,assetId:draft.asset_id};
+    }
+    const words=typeof body.words==='string'?body.words.replace(/\s+/g,' ').trim():'';
+    if(!words||words.length>500||/[\u0000-\u001f]/.test(words))throw err(400,'Write what this line should say, in up to 500 characters.');
+    const clone=cloneVersionOf(row.voice),language=loaded.config.language;
+    if(clone&&!cloneSpeech){
+      if(!cloneLanguages[language])throw err(409,'Cloned voices speak English, and Filipino as an experiment. This video is in '+language+'.');
+      const engine=(await cloneVoices.statusAll())[0];
+      if(engine?.state!=='ready')throw err(409,'The voice engine is not ready. '+(engine?.detail??''));
+    }
+    if(clone)try{voices?.forGeneration(clone);}catch(e){throw err(e.status??409,e.message);}
+    const sceneId=get('SELECT scene_id FROM creative_scene_keys WHERE project_id=? AND plan_id=? AND present=1',id,row.shot.sceneId)?.scene_id;
+    if(!sceneId)throw err(409,'The audio scene no longer exists.');
+    const job=randomUUID();
+    if(!lock.acquire('sequence-audio',job))throw err(409,'Wait for the current media job to finish.');
+    try{tx(()=>{
+      run('INSERT INTO jobs(id,scene_id,name,state,stage,done,total,created,updated,detail) VALUES (?,?,?,?,?,?,?,?,?,?)',job,sceneId,'Speak new narration','running',clone?'Loading your voice':'Speaking the line',0,1,Date.now(),Date.now(),null);
+      rememberJob(job,id,'audio',{words:{sequenceId,words}});
+    });}
+    catch(e){lock.release(job);throw e;}
+    const controller=new AbortController(),signal=controller.signal;
+    const task={controller,promise:null};active.set(job,task);publish();
+    const heartbeat=setInterval(()=>lock.beat(job),10_000);heartbeat.unref();
+    task.promise=(async()=>{
+      const assetId=randomUUID();let written=false;
+      try{
+        const seq={...row.seq,description:words};
+        let result;
+        if(clone&&!cloneSpeech)await cloneVoices.speakLines({lines:[{versionId:clone,text:words,language:cloneLanguages[language]}],signal,onLine:async(_index,spoken)=>{result=spoken;}});
+        else result=await buildAudio(seq,language,{voice:row.voice,delivery:row.delivery,cloneSpeech:speakClone,signal});
+        signal.throwIfAborted();
+        if(!result?.bytes)throw err(422,'The voice returned no audio.');
+        await writeFile(join(media,assetId),result.bytes,{mode:0o600,flag:'wx'});written=true;
+        const meta=JSON.stringify({source:result.engine??'local synthesis',transcript:null,phones:result.phones??[],visemes:result.visemes??[],captions:captionCues(words,result.duration,[]),words:result.words??[],
+          spec:{...row.spec,text:words},...(result.provenance?{provenance:result.provenance}:{})});
+        tx(()=>{
+          run('INSERT INTO assets (id,scene_id,name,mime,bytes,created) VALUES (?,?,?,?,?,?)',assetId,sceneId,row.seq.name+'.wav','audio/wav',result.bytes.length,Date.now());
+          run(`INSERT INTO sequence_narration_drafts VALUES (?,?,?,?,?,?,?,?) ON CONFLICT(project_id,sequence_id) DO UPDATE SET script=excluded.script,words=excluded.words,asset_id=excluded.asset_id,duration=excluded.duration,metadata=excluded.metadata,created=excluded.created`,
+            id,sequenceId,script,words,assetId,result.duration,meta,Date.now());
+          run('UPDATE jobs SET state=?,stage=?,done=1,updated=? WHERE id=?','completed','Ready to listen',Date.now(),job);
+          run('INSERT INTO notices VALUES (?,?,?,?,?,0)',randomUUID(),job,'New narration ready','Listen to it, then use it or reject it.',Date.now());
+        });
+      }catch(e){
+        if(written)await rm(join(media,assetId),{force:true}).catch(()=>{});
+        run('UPDATE jobs SET state=?,stage=?,detail=?,updated=? WHERE id=?',signal.aborted||e.cancelled?'cancelled':'failed',signal.aborted||e.cancelled?'Cancelled':'Line not spoken',signal.aborted||e.cancelled?'Nothing was changed.':String(e.message??'The line could not be spoken.').slice(0,200)+' Nothing was changed.',Date.now(),job);
+      }finally{clearInterval(heartbeat);lock.release(job);active.delete(job);publish();exporter?.kick?.();}
+    })();
+    return {id:job,total:1};
   }
   /** Caption word times for a cut take: the script's own words with the times the recogniser heard, only when every word was heard exactly (otherwise the estimate stays). */
   function windowWords(id,source,text,start,end){
@@ -2425,5 +2517,5 @@ export function createSequenceProduction({store,creative,imagegen,publish,media,
     return {openingFrames:approved.filter(x=>openings.has(x)).length,keyframes:approved.filter(x=>!openings.has(x)).length,shotApprovals:shots,
       finalComposition:!!status.compose};
   }
-  return {setVoiceOverride,upgradeVoice,setProfile,setDirection,sourceCoverage,alignSource,fitAudio,fixTiming,saveWindows,applyWindows,clearWindows,setLevel,setDelivery,audition,acceptAudio,discardAudio,videoCoverageTarget,activateShotVideo,deactivateShotVideo,shotVideo,activateShotInterval,deactivateShotInterval,shotIntervals,continuityNotes,pictureReferences,openingCoverage,keyframeCoverage,externalFramePrompt,videoPrompt,approvedPictureImpact,planningBudget,load,isFullFrame,inspect,setOutputRate,retryJob,requiredReferenceList,candidateHistory,saveVisualReview,frameDestination,prepare,approveFrames,prepareAudio,restoreAudio,saveAudioMix,saveCaptionStyle,saveCaptionCues,setVoice,compile,has,approvalStatus,confirmShotMotion,approveShots,preview,adjustMotion,attachLayer,analyzeLandmarks,disableMouth,approveComposition,revokeComposition,composition,saveComposition,exportSnapshot,exportVersion,cancel,close,isSequencePlan};
+  return {setVoiceOverride,upgradeVoice,setProfile,setDirection,sourceCoverage,alignSource,fitAudio,narrationWords,fixTiming,saveWindows,applyWindows,clearWindows,setLevel,setDelivery,audition,acceptAudio,discardAudio,videoCoverageTarget,activateShotVideo,deactivateShotVideo,shotVideo,activateShotInterval,deactivateShotInterval,shotIntervals,continuityNotes,pictureReferences,openingCoverage,keyframeCoverage,externalFramePrompt,videoPrompt,approvedPictureImpact,planningBudget,load,isFullFrame,inspect,setOutputRate,retryJob,requiredReferenceList,candidateHistory,saveVisualReview,frameDestination,prepare,approveFrames,prepareAudio,restoreAudio,saveAudioMix,saveCaptionStyle,saveCaptionCues,setVoice,compile,has,approvalStatus,confirmShotMotion,approveShots,preview,adjustMotion,attachLayer,analyzeLandmarks,disableMouth,approveComposition,revokeComposition,composition,saveComposition,exportSnapshot,exportVersion,cancel,close,isSequencePlan};
 }

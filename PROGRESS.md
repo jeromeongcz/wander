@@ -2,6 +2,13 @@
 
 - Cues in Narration and the other audio sections fold into one toggle per scene and, inside it, one per shot with its status. Only the first shot starts open. Choosing a line on the cue timeline or in the synchronization report opens the toggles around it. Test: `tests/browser-voice-clone-video.mjs` (1280, 390, 320 px).
 
+## Narration fit: edit narration (branch feature/narration-edit, stacked on feature/narration-fit)
+
+- **Edit narration** on each spoken line: change the words, **Regenerate**, listen, then **Use this** or **Reject**. **Use the script's words again** brings back the earlier words and recording.
+- Edited words belong to the line's voice and captions only. The approved plan is not written to, so the script, artwork and other lines are unchanged.
+- Tests: `tests/narration-edit.test.mjs`, `tests/browser-narration-edit.mjs`.
+- Verified on a copy of a real project with the ZONOS3-Mini cloned voice: a line was regenerated in about 10 s, used, then fitted into its 3 s shot with Fix all. One of the takes came out much longer than its words; regenerating is the remedy.
+
 ## Narration fit: trim and speed (branch feature/narration-fit)
 
 - **Fix all Too Long lines** in the synchronization report: cuts measured dead air around each line first, then speeds up by 1.15x at most (same pitch). A line that needs more is left untouched and named.
