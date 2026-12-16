@@ -9,7 +9,7 @@ const groups = {
   'asset-library': 'artwork_job_meta artwork_layers artwork_renders assets library_entries media_candidates'.split(' '),
   'series': 'episodes series'.split(' '),
   'settings': 'audio_production_settings creative_limits creative_routes'.split(' '),
-  'activity': 'jobs notices scene_import_jobs transfer_reports'.split(' '),
+  'activity': 'jobs notices scene_import_jobs transfer_reports transfer_packages'.split(' '),
   'system': 'heavy_lock imagegen_identity_migration'.split(' '),
 };
 export const MODULE_IDS = Object.freeze(Object.keys(groups));
@@ -33,6 +33,7 @@ export function browserOwner(key) {
 export function workspacePolicy(path) {
   if (path === 'wanderer.sqlite' || path === 'wanderer.sqlite-wal' || path === 'wanderer.sqlite-shm') return {module:'system', policy:'sqlite-snapshot'};
   if (path === 'openrouter.key') return {module:'settings', policy:'credential-review'};
+  if (path.startsWith('transfers/')) return {module:'activity', policy:'rebuild'};
   if (path.startsWith('media/')) return {module:'asset-library', policy:'preserve'};
   if (path.startsWith('exports/')) return {module:'video-projects', policy:'preserve'};
   if (path.startsWith('story-dna/')) return {module:'story-dna', policy:'preserve'};

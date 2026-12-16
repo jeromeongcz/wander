@@ -18,6 +18,7 @@ import { readFile as readStaticFile } from 'node:fs/promises';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { createStore } from './store.mjs';
 import { createTransfers } from './transfers/inspection.mjs';
+import { createContentTransfers } from './transfers/content.mjs';
 import { createSeries } from './series.mjs';
 import { createTimeline } from './timeline.mjs';
 import { createExporter } from './export/engine.mjs';
@@ -209,6 +210,7 @@ export async function start({port=4318, dir=join(mainDir,'workspace'), developme
       AND id NOT IN (SELECT job_id FROM sound_jobs);`);
   const getJob = id => get('SELECT * FROM jobs WHERE id=?',id);
   const transfers = createTransfers({store, dir, publish});
+  const contentTransfers = createContentTransfers({store, dir, publish});
   const bootstrap = () => {
     const {jobs,notices,unread,...creativeState}=creative.stats();
     const artIds=artwork.jobIds(), soundIds=sound.jobIds(), exp=exporter.stats(), talk=replies.stats(), dna=storyDna.stats();
@@ -401,6 +403,13 @@ export async function start({port=4318, dir=join(mainDir,'workspace'), developme
     const url=new URL(req.url,'http://127.0.0.1');
     const p=url.pathname;
     const method=req.method;
+    if(!['GET','HEAD'].includes(method)&&contentTransfers.busy()&&!/^\/api\/(transfers|jobs)\//.test(p))throw new Fault(409,'A content transfer is in progress. Wait before changing the workspace.');
+    if(method==='POST'&&p==='/api/transfers/export')return reply(res,202,contentTransfers.export(await jsonBody(req,9_000_000)));
+    if(method==='GET'&&p==='/api/transfers/history')return reply(res,200,contentTransfers.history());
+    const packageResult=idRoute('transfers','/result').exec(p);
+    if(method==='GET'&&packageResult)return reply(res,200,contentTransfers.result(packageResult[1]));
+    const packageDownload=idRoute('transfers','/download').exec(p);
+    if(['GET','HEAD'].includes(method)&&packageDownload){res.setHeader('content-disposition','attachment; filename="WanderHub-'+packageDownload[1]+'.wanderhub"');return rangeResponse(req,res,contentTransfers.file(packageDownload[1]),'application/octet-stream');}
     if(method==='POST'&&p==='/api/transfers/inspect')return reply(res,202,transfers.start(await jsonBody(req,128_000)));
     const transferReport=idRoute('transfers','/report').exec(p);
     if(method==='GET'&&transferReport)return reply(res,200,transfers.report(transferReport[1]));
@@ -1033,7 +1042,7 @@ export async function start({port=4318, dir=join(mainDir,'workspace'), developme
     if(method==='POST'&&match)return reply(res,200,creative.recoverRejected(match[1],await jsonBody(req,2_500_000)));
     match=idRoute('jobs','/cancel').exec(p);
     if (method==='POST'&&match) {
-      if(transfers.cancel(match[1])||sequences.cancel(match[1])||creative.cancel(match[1])||replies.cancel(match[1])||storyDna.cancel(match[1])||artwork.cancel(match[1])||sound.cancel(match[1])||exporter.cancel(match[1])) return reply(res,202,{});
+      if(contentTransfers.cancel(match[1])||transfers.cancel(match[1])||sequences.cancel(match[1])||creative.cancel(match[1])||replies.cancel(match[1])||storyDna.cancel(match[1])||artwork.cancel(match[1])||sound.cancel(match[1])||exporter.cancel(match[1])) return reply(res,202,{});
       const active=uploads.get(match[1]);
       if (!active || getJob(match[1])?.state!=='running') throw new Fault(409,'This import is no longer running.');
       active.cancelled=true;
@@ -1129,7 +1138,7 @@ export async function start({port=4318, dir=join(mainDir,'workspace'), developme
       for (const res of streams) res.end();
       for (const active of uploads.values()) active.req.destroy();
       await new Promise((ok,fail)=>server.close(err=>err?fail(err):ok()));
-      await Promise.all([transfers.close(),creative.close(),replies?.close(),storyDna?.close(),artwork.close(),sound.close(),sequences.close(),exporter.close(),voiceEngines.close(),enhancer.close(),mixer.close(),audioLibrary.close()]);
+      await Promise.all([contentTransfers.close(),transfers.close(),creative.close(),replies?.close(),storyDna?.close(),artwork.close(),sound.close(),sequences.close(),exporter.close(),voiceEngines.close(),enhancer.close(),mixer.close(),audioLibrary.close()]);
       while (uploads.size) await new Promise(ok=>setTimeout(ok,10));
       store.close();
     },
