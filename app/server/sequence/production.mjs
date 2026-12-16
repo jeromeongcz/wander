@@ -111,6 +111,10 @@ export function createSequenceProduction({store,creative,imagegen,publish,media,
     CREATE TABLE IF NOT EXISTS sequence_audio_levels(
       project_id TEXT NOT NULL REFERENCES projects(id), kind TEXT NOT NULL, gain REAL NOT NULL, PRIMARY KEY(project_id,kind)
     );
+    CREATE TABLE IF NOT EXISTS sequence_voice_overrides(
+      project_id TEXT NOT NULL REFERENCES projects(id), scope TEXT NOT NULL CHECK(scope IN ('project','scene','shot','cue')), target TEXT NOT NULL, voice TEXT NOT NULL,
+      PRIMARY KEY(project_id,scope,target)
+    );
     CREATE TABLE IF NOT EXISTS sequence_voice_delivery(
       project_id TEXT NOT NULL REFERENCES projects(id), identity TEXT NOT NULL, pace REAL NOT NULL, pause INTEGER NOT NULL, PRIMARY KEY(project_id,identity)
     );
@@ -523,9 +527,9 @@ export function createSequenceProduction({store,creative,imagegen,publish,media,
     }));
     const language=loaded.config.language,engine=localLanguageRoute(language)?.engine??null;
     const audio=audioRows(id,loaded,{}).map(row=>{
-      const {seq,shot,saved,voice,key,waiting,overlong,delivery}=row;
+      const {seq,shot,saved,voice,voiceFrom,key,waiting,overlong,delivery}=row;
       return {
-        id:seq.id,title:seq.name,shotId:shot.id,hasAudio:!!saved,kind:seq.kind,voice,language,engine:language==='English'?englishVoiceEngine(voice):engine,
+        id:seq.id,title:seq.name,shotId:shot.id,hasAudio:!!saved,kind:seq.kind,voice,voiceFrom,language,engine:language==='English'?englishVoiceEngine(voice):engine,
         delivery,assetId:saved?.asset_id??null,duration:saved?.duration??null,overlong,source:saved?(JSON.parse(saved.metadata).source??null):null,...voiceFacts(voice,saved),mix:cueMix(id,seq,key,saved),versions:audioHistory(id,row),
         pending:waiting?{assetId:waiting.asset_id,duration:waiting.duration,created:waiting.created,source:JSON.parse(waiting.metadata).source??'saved audio',
           overlong:['narration','dialogue'].includes(seq.kind)&&waiting.duration>row.slot+1/24,slot:row.slot,voiceName:takeVoiceName(waiting)}:null,
@@ -593,7 +597,7 @@ export function createSequenceProduction({store,creative,imagegen,publish,media,
     const clipRows=[...all('SELECT shot_id AS shotId,candidate_id AS candidateId,fingerprint,start_seconds AS s,end_seconds AS e FROM shot_video_sources WHERE project_id=?',id).map(r=>({...r,kind:'full-shot',coverage:'shot'})),
       ...all('SELECT shot_id AS shotId,candidate_id AS candidateId,fingerprint,start_seconds AS s,end_seconds AS e FROM shot_interval_sources WHERE project_id=?',id).map(r=>({...r,kind:'interval',coverage:intervalIsOpening(loaded,r.fingerprint)?'opening':'keyframe'}))];
     const staleClips=clipRows.filter(r=>!clipCurrent(id,r.fingerprint,r.coverage,r.s,r.e)).map(r=>({candidateId:r.candidateId,shotId:r.shotId,kind:r.kind}));
-    return {...plan,levels:levelsOf(id),audioPlan:audioPlan(id,loaded),syncReport:syncReport(id,loaded),sources:sources?sources.list(id):[],captions:{enabled:loaded.config.captions!==false,styles:captionStyles(id),cues:captionRows(id,loaded)},preflight,artworkCounts,staleClips,openingFrameApproval:{enabled:openings.length>0,openings,waiting:openingWaiting,readyMissing:opening.ready.length},nativeCutout:process.platform==='darwin',selectedFps:fps,renderingStyle:migrateVisualConfig(loaded.config,loaded.draft.artDirection?.fields).renderingStyle,preparationResults,failedPreparation,artisticDirection:[migrateVisualConfig(loaded.config,loaded.draft.artDirection?.fields).visualTheme,...Object.entries(loaded.draft.artDirection?.fields??{}).filter(([label,value])=>label!=='Art style'&&typeof value==='string'&&value.trim()).map(([label,value])=>label+': '+value.trim().replace(/[.;]+$/,''))].filter(Boolean).join('; '),referenceReadiness,missingReferences,voiceOptions:language==='English'?[...(voices?.offered?.()??[]).map(v=>({id:'clone:'+v.id,label:v.name,quality:'clone'})),...voiceOptions()]:[],recoveredShots:loaded.recovered,referenceCandidates,references:references.map(r=>r.chosen_asset_id?{...r,chosenMime:get('SELECT mime FROM assets WHERE id=?',r.chosen_asset_id)?.mime??null}:r),referenceNeeds,summary:{...plan.summary,missing},shots,audio,approvals,sceneVersions:sceneVersionSummaries(id,loaded,approvals),landmarks:landmarkReport,attachments:Object.fromEntries(attachments),adjustments:Object.fromEntries(adjustments),budget:Number.isFinite(budget)?budget:null,assets:artworkRows.map(row=>({...row,continuityReview:continuityReviews.has(row.fingerprint)}))};
+    return {...plan,levels:levelsOf(id),audioPlan:audioPlan(id,loaded),syncReport:syncReport(id,loaded),sources:sources?sources.list(id):[],captions:{enabled:loaded.config.captions!==false,styles:captionStyles(id),cues:captionRows(id,loaded)},preflight,artworkCounts,staleClips,openingFrameApproval:{enabled:openings.length>0,openings,waiting:openingWaiting,readyMissing:opening.ready.length},nativeCutout:process.platform==='darwin',selectedFps:fps,renderingStyle:migrateVisualConfig(loaded.config,loaded.draft.artDirection?.fields).renderingStyle,preparationResults,failedPreparation,artisticDirection:[migrateVisualConfig(loaded.config,loaded.draft.artDirection?.fields).visualTheme,...Object.entries(loaded.draft.artDirection?.fields??{}).filter(([label,value])=>label!=='Art style'&&typeof value==='string'&&value.trim()).map(([label,value])=>label+': '+value.trim().replace(/[.;]+$/,''))].filter(Boolean).join('; '),referenceReadiness,missingReferences,voiceUpgrades:voiceUpgrades(id),voiceOptions:language==='English'?[...(voices?.offered?.()??[]).map(v=>({id:'clone:'+v.id,label:v.name,quality:'clone'})),...voiceOptions()]:[],recoveredShots:loaded.recovered,referenceCandidates,references:references.map(r=>r.chosen_asset_id?{...r,chosenMime:get('SELECT mime FROM assets WHERE id=?',r.chosen_asset_id)?.mime??null}:r),referenceNeeds,summary:{...plan.summary,missing},shots,audio,approvals,sceneVersions:sceneVersionSummaries(id,loaded,approvals),landmarks:landmarkReport,attachments:Object.fromEntries(attachments),adjustments:Object.fromEntries(adjustments),budget:Number.isFinite(budget)?budget:null,assets:artworkRows.map(row=>({...row,continuityReview:continuityReviews.has(row.fingerprint)}))};
   }
   function candidateHistory(id,fingerprint,before,skip=[]){
     const {plan,byVersion,staleSources}=load(id);
@@ -1375,11 +1379,25 @@ export function createSequenceProduction({store,creative,imagegen,publish,media,
     if(typeof body?.voice!=='string')throw err(400,'Choose a voice.');
     return auditionSpeech(body.voice,text,delivery,AbortSignal.timeout(30_000));
   }
+  const overrideTargets=(q,seq)=>[['cue',seq.id],['shot',q.id],['scene',q.sceneId],['project','*']];
+  /** The voice of one line: its own, then its shot's, its scene's, its character's or the narrator's, then the video's default. */
+  function voiceFor(id,q,seq,identity){
+    const overrides=new Map(all('SELECT scope,target,voice FROM sequence_voice_overrides WHERE project_id=?',id).map(r=>[r.scope+'\n'+r.target,r.voice]));
+    for(const [scope,target] of overrideTargets(q,seq)){
+      if(scope==='project'){
+        const own=get('SELECT voice FROM sequence_voices WHERE project_id=? AND identity=?',id,identity)?.voice;
+        if(own)return {voice:own,from:identity===narrationVoiceKey?'narrator':'character'};
+      }
+      const found=overrides.get(scope+'\n'+target);
+      if(found)return {voice:found,from:scope};
+    }
+    return {voice:localVoices[0],from:'default'};
+  }
   function audioRows(id,loaded,scope){
     const {shots,config}=loaded;
     return shots.filter(q=>(!scope.sceneId||q.sceneId===scope.sceneId)&&(!scope.shotId||q.id===scope.shotId)).flatMap(q=>q.sequences.filter(s=>s.method==='audio'&&(!scope.sequenceId||s.id===scope.sequenceId)).map(seq=>{
       const identity=seq.kind==='narration'?narrationVoiceKey:seq.kind==='dialogue'?seq.subjectId:null;
-      const voice=identity?(get('SELECT voice FROM sequence_voices WHERE project_id=? AND identity=?',id,identity)?.voice??localVoices[0]):localVoices[0];
+      const {voice,from:voiceFrom}=identity?voiceFor(id,q,seq,identity):{voice:localVoices[0],from:null};
       const route=localLanguageRoute(config.language),delivery=identity?deliveryOf(id,identity):defaultDelivery,settingsKey=audioKey(seq,config.language,voice,route,delivery);
       const spec=takeSpec(seq,config.language,voice,route,delivery);
       carryOver(id,seq,config.language,voice,settingsKey,spec,delivery);
@@ -1394,7 +1412,7 @@ export function createSequenceProduction({store,creative,imagegen,publish,media,
       const overlong=!!saved&&spoken&&saved.duration>slot+1/24;
       // Recordings from before this was tracked: what the cue plays today is what was approved.
       if(words&&saved&&!held)holdTake(id,seq.id,words,key);
-      return {seq,shot:q,key,words,saved,voice,identity,spec,waiting,slot,overlong,delivery};
+      return {seq,shot:q,key,words,saved,voice,voiceFrom,identity,spec,waiting,slot,overlong,delivery};
     }));
   }
   // Non-destructive cue mix. Settings belong to this exact compatible recording, not a future replacement.
@@ -1488,16 +1506,61 @@ export function createSequenceProduction({store,creative,imagegen,publish,media,
     if(typeof body?.sequenceId!=='string'||!body.sequenceId)throw err(400,'Select a narration or dialogue sequence.');
     // Read every cue first, so recordings approved under the current settings are remembered before those settings change.
     const item=audioRows(id,loaded,{}).find(x=>x.identity&&x.seq.id===body.sequenceId);
-    const clone=cloneVersionOf(body.voice);
-    if(loaded.config.language!=='English'||!item||!clone&&!voiceOptions().some(v=>v.id===body.voice))throw err(400,'Choose a supported and available local voice.');
-    // A cloned voice can be newly chosen only in its approved version. The version a video already uses stays valid.
-    if(clone&&body.voice!==item.voice){
-      if(!voices)throw err(409,'Narration in a cloned voice is not available here.');
-      try{voices.forNarration(clone);}catch(e){throw err(e.status??409,e.message);}
-    }
+    if(!item)throw err(400,'Choose a supported and available local voice.');
+    checkChoice(loaded,body.voice,get('SELECT voice FROM sequence_voices WHERE project_id=? AND identity=?',id,item.identity)?.voice);
     if(lock.holder())throw err(409,'Wait for the active media job to finish before changing the voice.');
     run('INSERT INTO sequence_voices VALUES (?,?,?) ON CONFLICT(project_id,identity) DO UPDATE SET voice=excluded.voice',id,item.identity,body.voice);
     invalidate(id);publish();return {voice:body.voice};
+  }
+  /** A voice for the whole video, a scene, a shot or one line. null removes it, so the line falls back to the next one. */
+  function setVoiceOverride(id,body){
+    const loaded=load(id),scope=body?.scope,voice=body?.voice;
+    if(!['project','scene','shot','cue'].includes(scope))throw err(400,'Choose whether this voice is for the video, a scene, a shot or one line.');
+    // Reading every line first records what each one plays today as approved, before its voice changes.
+    const item=audioRows(id,loaded,{}).find(x=>x.identity&&x.seq.id===body.sequenceId);
+    if(!item)throw err(400,'Select a narration or dialogue sequence.');
+    const target=overrideTargets(item.shot,item.seq).find(([s])=>s===scope)[1];
+    const current=get('SELECT voice FROM sequence_voice_overrides WHERE project_id=? AND scope=? AND target=?',id,scope,target)?.voice;
+    if(voice!==null){
+      if(typeof voice!=='string'||!voice)throw err(400,'Choose a voice.');
+      checkChoice(loaded,voice,current);
+    }
+    if(lock.holder())throw err(409,'Wait for the active media job to finish before changing the voice.');
+    if(voice===null)run('DELETE FROM sequence_voice_overrides WHERE project_id=? AND scope=? AND target=?',id,scope,target);
+    else run('INSERT INTO sequence_voice_overrides VALUES (?,?,?,?) ON CONFLICT(project_id,scope,target) DO UPDATE SET voice=excluded.voice',id,scope,target,voice);
+    invalidate(id);publish();return {scope,voice};
+  }
+  function checkChoice(loaded,voice,current){
+    const clone=cloneVersionOf(voice);
+    if(loaded.config.language!=='English'||!clone&&!voiceOptions().some(v=>v.id===voice))throw err(400,'Choose a supported and available local voice.');
+    // A cloned voice can be newly chosen only in its approved version. The version a video already uses stays valid.
+    if(clone&&voice!==current){
+      if(!voices)throw err(409,'Narration in a cloned voice is not available here.');
+      try{voices.forNarration(clone);}catch(e){throw err(e.status??409,e.message);}
+    }
+  }
+  /** Older voice versions this video is pinned to for which a newer approved version exists. */
+  function voiceUpgrades(id){
+    if(!voices?.newerThan)return [];
+    const used=all(`SELECT voice FROM sequence_voices WHERE project_id=? UNION SELECT voice FROM sequence_voice_overrides WHERE project_id=?`,id,id).map(r=>cloneVersionOf(r.voice)).filter(Boolean);
+    return used.flatMap(from=>{
+      const to=voices.newerThan(from);if(!to)return [];
+      return [{from,to,name:voices.describe(from).name,fromSampleId:voices.describe(from).sampleId,toSampleId:voices.describe(to).sampleId}];
+    });
+  }
+  /** Move this video from one version of a voice to the newer approved one. Only what future lines are made with changes. */
+  function upgradeVoice(id,body){
+    const loaded=load(id),offer=voiceUpgrades(id).find(o=>o.from===body?.from);
+    if(!offer)throw err(409,'This video has no newer version of that voice to move to.');
+    const before='clone:'+offer.from,after='clone:'+offer.to;
+    const waiting=audioRows(id,loaded,{}).filter(x=>x.waiting&&x.voice===before).length;
+    if(waiting)throw err(409,`${waiting} ${waiting===1?'line is':'lines are'} waiting for review in the current version. Approve or reject ${waiting===1?'it':'them'} first.`);
+    if(lock.holder())throw err(409,'Wait for the active media job to finish before changing the voice.');
+    store.tx(()=>{
+      run('UPDATE sequence_voices SET voice=? WHERE project_id=? AND voice=?',after,id,before);
+      run('UPDATE sequence_voice_overrides SET voice=? WHERE project_id=? AND voice=?',after,id,before);
+    });
+    invalidate(id);publish();return {voice:after};
   }
   function takeVoiceName(take){
     let meta;try{meta=JSON.parse(take.metadata);}catch{return null;}
@@ -2235,5 +2298,5 @@ export function createSequenceProduction({store,creative,imagegen,publish,media,
     return {openingFrames:approved.filter(x=>openings.has(x)).length,keyframes:approved.filter(x=>!openings.has(x)).length,shotApprovals:shots,
       finalComposition:!!status.compose};
   }
-  return {setProfile,setDirection,sourceCoverage,alignSource,fixTiming,saveWindows,applyWindows,clearWindows,setLevel,setDelivery,audition,acceptAudio,discardAudio,videoCoverageTarget,activateShotVideo,deactivateShotVideo,shotVideo,activateShotInterval,deactivateShotInterval,shotIntervals,continuityNotes,pictureReferences,openingCoverage,keyframeCoverage,externalFramePrompt,videoPrompt,approvedPictureImpact,planningBudget,load,isFullFrame,inspect,setOutputRate,retryJob,requiredReferenceList,candidateHistory,saveVisualReview,frameDestination,prepare,approveFrames,prepareAudio,restoreAudio,saveAudioMix,saveCaptionStyle,saveCaptionCues,setVoice,compile,has,approvalStatus,confirmShotMotion,approveShots,preview,adjustMotion,attachLayer,analyzeLandmarks,disableMouth,approveComposition,revokeComposition,composition,saveComposition,exportSnapshot,exportVersion,cancel,close,isSequencePlan};
+  return {setVoiceOverride,upgradeVoice,setProfile,setDirection,sourceCoverage,alignSource,fixTiming,saveWindows,applyWindows,clearWindows,setLevel,setDelivery,audition,acceptAudio,discardAudio,videoCoverageTarget,activateShotVideo,deactivateShotVideo,shotVideo,activateShotInterval,deactivateShotInterval,shotIntervals,continuityNotes,pictureReferences,openingCoverage,keyframeCoverage,externalFramePrompt,videoPrompt,approvedPictureImpact,planningBudget,load,isFullFrame,inspect,setOutputRate,retryJob,requiredReferenceList,candidateHistory,saveVisualReview,frameDestination,prepare,approveFrames,prepareAudio,restoreAudio,saveAudioMix,saveCaptionStyle,saveCaptionCues,setVoice,compile,has,approvalStatus,confirmShotMotion,approveShots,preview,adjustMotion,attachLayer,analyzeLandmarks,disableMouth,approveComposition,revokeComposition,composition,saveComposition,exportSnapshot,exportVersion,cancel,close,isSequencePlan};
 }
