@@ -18,7 +18,7 @@ export const PRESETS = {
   smooth: { label: 'Remove rumble, even out and level', filter: `${RUMBLE[0]},acompressor=threshold=0.089:ratio=2.5:attack=20:release=250`, steps: [RUMBLE[1], 'Gently even out loud and quiet words (2.5:1 above −21 dB)', LEVEL_STEP] },
 };
 
-function run(args, signal) {
+export function run(args, signal) {
   return new Promise((resolve, reject) => {
     const child = spawn(ffmpeg(), ['-nostdin', '-hide_banner', '-v', 'info', ...args], { env: cleanEnvironment(), windowsHide: true, stdio: ['ignore', 'ignore', 'pipe'], signal });
     let log = '';
@@ -28,7 +28,7 @@ function run(args, signal) {
   });
 }
 /** The loudness figures ffmpeg prints as a JSON block at the end of a measuring run. */
-function figures(log) {
+export function figures(log) {
   const json = /\{[^{}]*"input_i"[^{}]*\}/.exec(log);
   if (!json) throw new Error('The loudness of this audio could not be measured.');
   const v = JSON.parse(json[0]);

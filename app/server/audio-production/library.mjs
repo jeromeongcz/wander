@@ -88,6 +88,10 @@ export function createAudioLibrary({ store, media, publish = () => {}, probeFile
   store.exec(`CREATE TABLE IF NOT EXISTS audio_enhancements(
     id TEXT PRIMARY KEY REFERENCES audio_library(id), source_id TEXT NOT NULL, preset TEXT NOT NULL, steps TEXT NOT NULL,
     before_lufs REAL, before_peak REAL, after_lufs REAL, after_peak REAL, created INTEGER NOT NULL)`);
+  // Phase 10: a voice mixed with a music bed, the music the person confirmed they may use, and how the result measured.
+  store.exec(`CREATE TABLE IF NOT EXISTS audio_mixes(
+    id TEXT PRIMARY KEY REFERENCES audio_library(id), voice_id TEXT NOT NULL, music_id TEXT NOT NULL, settings TEXT NOT NULL, steps TEXT NOT NULL,
+    rights_statement TEXT NOT NULL, rights_at INTEGER NOT NULL, lufs REAL, peak REAL, created INTEGER NOT NULL)`);
   run("UPDATE audio_library_analysis SET status='failed', detail='Analysis stopped when WanderHub closed. Analyse again.' WHERE status='running'");
   // Extraction that was running when WanderHub stopped can only be started again: the video is kept, the entry says so.
   run("UPDATE audio_library SET status='failed', detail='Extraction stopped when WanderHub closed. Delete this video and add it again.' WHERE status='extracting'");
@@ -129,12 +133,16 @@ export function createAudioLibrary({ store, media, publish = () => {}, probeFile
       review: g.reviewed_at == null ? null : { naturalness: g.naturalness, similarity: g.similarity, note: g.review_note, reviewedAt: g.reviewed_at } } : null)(get('SELECT * FROM audio_generations WHERE id=?', r.id)),
     analysis: (a => a ? { status: a.status, detail: a.detail, jobId: a.job_id, result: a.result ? JSON.parse(a.result) : null } : null)(get('SELECT * FROM audio_library_analysis WHERE id=?', r.id)),
     note: r.note ?? null,
-    synthetic: r.role === 'generated' || (r.role === 'enhanced' && get("SELECT 1 FROM audio_library WHERE id=? AND role='generated'", r.source_id) != null),
+    synthetic: isSynthetic(r),
+    mix: (m => m ? { voiceId: m.voice_id, musicId: m.music_id, settings: JSON.parse(m.settings), steps: JSON.parse(m.steps), rights: { statement: m.rights_statement, confirmedAt: m.rights_at }, loudness: { lufs: m.lufs, truePeak: m.peak }, created: m.created } : null)(get('SELECT * FROM audio_mixes WHERE id=?', r.id)),
     enhancement: (e => e ? { sourceId: e.source_id, preset: e.preset, steps: JSON.parse(e.steps), created: e.created,
       before: { lufs: e.before_lufs, truePeak: e.before_peak }, after: { lufs: e.after_lufs, truePeak: e.after_peak } } : null)(get('SELECT * FROM audio_enhancements WHERE id=?', r.id)),
     usedIn: { projects: count('SELECT COUNT(*) AS n FROM audio_sources WHERE library_id=?', r.id),
       narrations: names('SELECT DISTINCT n.title AS t FROM narrations n LEFT JOIN narration_segments s ON s.narration_id=n.id WHERE n.final_id=? OR s.clip_id=? ORDER BY n.title', r.id, r.id) },
   });
+  /** Speech made by an engine stays synthetic through every copy made from it: enhanced, mixed or both. */
+  const isSynthetic = (r, depth = 0) => r.role === 'generated' || (['enhanced', 'mix'].includes(r.role) && depth < 4 && r.source_id != null
+    && (up => up != null && isSynthetic(up, depth + 1))(get('SELECT id, role, source_id FROM audio_library WHERE id=?', r.source_id)));
   const count = (sql, ...args) => { try { return get(sql, ...args).n; } catch { return 0; } };
   const names = (sql, ...args) => { try { return all(sql, ...args).map(x => x.t); } catch { return []; } };
   const need = id => row(id) ?? fail(404, 'That file is not in the audio library.');
@@ -222,6 +230,24 @@ export function createAudioLibrary({ store, media, publish = () => {}, probeFile
         if (note !== null && (typeof note !== 'string' || note.length > 500)) fail(400, 'A note can be up to 500 characters.');
         run('UPDATE audio_library SET note=? WHERE id=?', note?.trim() || null, id);
       }
+      publish(); return view(row(id));
+    },
+
+    /** Keep a finished mix (already written to media/<id>) next to the voice it was made from, with its settings, the music permission and its measured level. */
+    async addMix(id, { voiceId, musicId, name, settings, steps, rights, loudness }) {
+      const voice = need(voiceId), path = join(media, id);
+      const info = await probeFile(path), audio = info.streams?.find(x => x.codec_type === 'audio');
+      const duration = Number(info.format?.duration ?? audio?.duration);
+      if (!audio || !Number.isFinite(duration) || duration <= 0) fail(422, 'The mix has no readable audio.');
+      const hash = createHash('sha256'), handle = await open(path, 'r');
+      let bytes = 0;
+      try { for await (const chunk of handle.createReadStream()) { hash.update(chunk); bytes += chunk.length; } } finally { await handle.close().catch(() => {}); }
+      tx(() => {
+        insertEntry(id, { name, mime: 'audio/wav', bytes, kind: 'audio', sourceId: voice.id, role: 'mix', sha: hash.digest('hex'), duration,
+          rate: Number(audio.sample_rate) || null, channels: Number(audio.channels) || null, status: 'ready' });
+        run('INSERT INTO audio_mixes(id,voice_id,music_id,settings,steps,rights_statement,rights_at,lufs,peak,created) VALUES (?,?,?,?,?,?,?,?,?,?)',
+          id, voice.id, musicId, JSON.stringify(settings), JSON.stringify(steps), rights.statement, rights.confirmedAt, loudness.lufs, loudness.truePeak, now());
+      });
       publish(); return view(row(id));
     },
 
@@ -356,7 +382,7 @@ export function createAudioLibrary({ store, media, publish = () => {}, probeFile
       // An analysis that is still measuring one of these files is stopped first, so it cannot write after the file is gone.
       for (const fileId of family) analysing.get(fileId)?.abort();
       await analysisChain;
-      tx(() => { for (const fileId of [...family].reverse()) { run('DELETE FROM audio_library_analysis WHERE id=?', fileId); run('DELETE FROM audio_generations WHERE id=?', fileId); run('DELETE FROM audio_enhancements WHERE id=?', fileId); run('DELETE FROM audio_library WHERE id=?', fileId); run('DELETE FROM assets WHERE id=?', fileId); } });
+      tx(() => { for (const fileId of [...family].reverse()) { run('DELETE FROM audio_library_analysis WHERE id=?', fileId); run('DELETE FROM audio_generations WHERE id=?', fileId); run('DELETE FROM audio_enhancements WHERE id=?', fileId); run('DELETE FROM audio_mixes WHERE id=?', fileId); run('DELETE FROM audio_library WHERE id=?', fileId); run('DELETE FROM assets WHERE id=?', fileId); } });
       for (const fileId of family) await rm(join(media, fileId), { force: true });
       publish(); return { removed: true };
     },

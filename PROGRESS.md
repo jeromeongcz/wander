@@ -1,3 +1,15 @@
+## Audio Production — Phase 10: Music bed and mixing (2026-12-16)
+
+Local ffmpeg only. WanderHub does not supply, download or generate music: the person brings a music file of their own. No new engine, no paid API, nothing visual.
+
+- **Mix with music:** choose a voice (a recording, narration or enhanced copy) and a music file from the library, and settings: music level under the voice (default −20 dB, −40 to 0), fade in (1 s) and fade out (2 s), music kept after the voice ends (2 s), and lowering the music while the voice speaks (on). Short music loops to fit; the result is a stereo 44.1 kHz WAV up to 30 minutes, brought to −16 LUFS with peaks under −1.5 dB (measured before and after).
+- **Ducking:** a side-chain compressor listens to the voice and steps the music down while it speaks (8:1, 15 ms attack, 350 ms release). Tested by measuring the music's pitch: with ducking at least 3 dB quieter while the voice speaks than after, without it at one level.
+- **Permission:** a mix cannot be made until the person confirms they may use the music, with a statement of at least 10 characters. It is saved with the time next to the mix and shown on it. It is a declared permission; WanderHub cannot check it.
+- **Honesty:** the voice and music files are never changed; the mix is a new library file labelled Mix, or Mix, AI voice when the voice is synthetic (kept through enhanced copies and mixes). A mix is removed with its voice, the music stays. One mix at a time with progress and Cancel.
+- The mix works in video projects like any library WAV (Phase 7).
+- Real check through the app: the real 15 s Phase 6 narration with a plain generated three-note tone as the bed (no real music was available): completed in 2.0 s, 16.97 s long (15.0 s voice plus the 2 s tail), −16.2 LUFS, peak −4.1 dB, stereo.
+- Not done: no real music, no music library or music generation, no EQ or reverb, no more than one music bed, no fades timed to the script, no per-scene mixing inside a video (use the existing project sound levels), and no judging of how it sounds. English only.
+
 ## Audio Production — Phase 9: Dialogue (2026-12-16)
 
 Uses the same engine, approved voices and Narration Studio. No new engine, download, paid API or visual generation.

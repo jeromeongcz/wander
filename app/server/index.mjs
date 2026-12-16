@@ -31,6 +31,7 @@ import { createVoiceProfiles, describeResources, AudioProductionError } from './
 import { createAudioLibrary, LibraryError } from './audio-production/library.mjs';
 import { createNarrations } from './audio-production/narration.mjs';
 import { createEnhancer } from './audio-production/enhance.mjs';
+import { createMixer } from './audio-production/mix.mjs';
 import { createVoiceEngines } from './audio-production/engines/index.mjs';
 import { EngineError } from './audio-production/engines/zonos3.mjs';
 import { createMediaCandidates, MediaCandidateError } from './media-candidates.mjs';
@@ -153,6 +154,7 @@ export async function start({port=4318, dir=join(mainDir,'workspace'), developme
   const heavyLock=createHeavyLock({store,lockDir:machineLock?lockDirectory():null});
   const voiceEngines=createVoiceEngines({store,library:audioLibrary,profiles:voiceProfiles,media,lock:heavyLock,publish,...engineOptions});
   const enhancer=createEnhancer({store,library:audioLibrary,media,publish});
+  const mixer=createMixer({store,library:audioLibrary,media,publish});
   const narrations=createNarrations({store,library:audioLibrary,profiles:voiceProfiles,engines:voiceEngines,media,publish});
   const exporter=await createExporter({store,dir,media,publish,motion,sound,creative,timeline,renderer,lock:heavyLock,sequences:sequenceProvider});
   const requirements=createRequirements({store,publish,artwork});
@@ -427,6 +429,8 @@ export async function start({port=4318, dir=join(mainDir,'workspace'), developme
           const saved=await audioLibrary.upload({name,size:Number(req.headers['content-length']),contentType:req.headers['content-type'],stream:req});
           publish();return reply(res,201,saved);
         }
+        if(p==='/api/audio-production/mixes'&&method==='POST')return reply(res,202,mixer.mix(await jsonBody(req,4_000)));
+        if(p==='/api/audio-production/mixes/cancel'&&method==='POST')return reply(res,200,mixer.cancel());
         const enhanceItem=new RegExp(`^/api/audio-production/library/(${uuid})/(enhance|enhance/cancel)$`).exec(p);
         if(enhanceItem&&method==='POST')return enhanceItem[2]==='enhance'?reply(res,202,enhancer.enhance(enhanceItem[1],await jsonBody(req,2_000))):reply(res,200,enhancer.cancel(enhanceItem[1]));
         const libraryItem=new RegExp(`^/api/audio-production/library/(${uuid})(/file|/cancel|/analyse|/samples)?$`).exec(p);
@@ -994,7 +998,7 @@ export async function start({port=4318, dir=join(mainDir,'workspace'), developme
       for (const res of streams) res.end();
       for (const active of uploads.values()) active.req.destroy();
       await new Promise((ok,fail)=>server.close(err=>err?fail(err):ok()));
-      await Promise.all([creative.close(),replies?.close(),artwork.close(),sound.close(),sequences.close(),exporter.close(),voiceEngines.close(),enhancer.close(),audioLibrary.close()]);
+      await Promise.all([creative.close(),replies?.close(),artwork.close(),sound.close(),sequences.close(),exporter.close(),voiceEngines.close(),enhancer.close(),mixer.close(),audioLibrary.close()]);
       while (uploads.size) await new Promise(ok=>setTimeout(ok,10));
       store.close();
     },
