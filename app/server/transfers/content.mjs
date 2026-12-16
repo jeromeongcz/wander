@@ -30,10 +30,10 @@ export function createContentTransfers({store,dir,publish=()=>{}}){
     })();return {jobId:id};
   }
   function exportContent(body){
-    if(!body||body.kind!=='projects')throw new TransferError(400,'Choose a project export.');
+    if(!body||!['projects','discovery'].includes(body.kind))throw new TransferError(400,'Choose Projects or Story Discovery.');
     // Validate capture synchronously before allocating a job. The worker filters the captured keys to its actual closure.
     captureBrowser(body.browser,body,[]);
-    return launch('Exporting Video Projects',body.kind,'export',async({id,temp,signal})=>{
+    return launch(body.kind==='projects'?'Exporting Video Projects':'Exporting Story Discovery',body.kind,'export',async({id,temp,signal})=>{
       stage(id,'Taking a consistent database snapshot');const snapshot=join(temp,'snapshot.sqlite');await store.backup(snapshot);signal.throwIfAborted();
       const db=new DatabaseSync(snapshot,{readOnly:true});let selected;
       try{const s={all:(sql,...args)=>db.prepare(sql).all(...args),get:(sql,...args)=>db.prepare(sql).get(...args)};selected=selectRecords(snapshotRecords(s),body);}finally{db.close();}
@@ -67,7 +67,7 @@ export function createContentTransfers({store,dir,publish=()=>{}}){
       stage(id,'Checking package checksums');const unpacked=join(temp,'unpacked');await mkdir(unpacked);const manifest=await readPackage(file,unpacked,{signal});
       const entry=manifest.files.find(f=>f.path==='data/records.json');if(!entry||entry.bytes>128*1024**2)throw new TransferError(422,'Package record payload is missing or too large.');
       let data;try{data=JSON.parse(await readFile(join(unpacked,'data','records.json'),'utf8'));}catch{throw new TransferError(422,'Invalid package records.');}validateRecords(store,data,manifest);
-      if(manifest.kind!=='projects')throw new TransferError(422,'This phase accepts Video Project packages only.');
+      if(!['projects','discovery'].includes(manifest.kind))throw new TransferError(422,'Unsupported content package.');
       const saved=join(base,'upload-'+id);await rename(unpacked,saved);store.run('INSERT INTO transfer_uploads VALUES (?,?,?)',id,JSON.stringify(manifest),Date.now());
       return {uploadId:id,kind:manifest.kind,items:rootsFor(data,manifest.kind),conflicts:conflicts(store,data).length,message:'Package verified. Choose content to import; nothing has been imported yet.'};
     });const task=active.get(started.jobId);await task.promise;const job=store.get('SELECT * FROM jobs WHERE id=?',started.jobId);if(job.state!=='completed')throw new TransferError(422,job.detail??'Upload did not finish.');return started;

@@ -26,3 +26,14 @@ test('project import restores original IDs, files and pending history; identical
  to.store.run('UPDATE projects SET title=? WHERE id=?','Keep this','project-a');const conflict=run();for(let i=0;i<100&&to.store.get('SELECT state FROM jobs WHERE id=?',conflict.jobId).state==='running';i++)await new Promise(r=>setTimeout(r,5));
  assert.equal(to.store.get('SELECT state FROM jobs WHERE id=?',conflict.jobId).state,'failed');assert.equal(to.store.get('SELECT title FROM projects WHERE id=?','project-a').title,'Keep this');
 });
+
+test('Discovery imports an orphan saved story and Story DNA reference media with preserved revisions',async t=>{
+ const {createDiscovery}=await import('../app/server/discovery/conversations.mjs');const {createStoryDna}=await import('../app/server/story-dna/index.mjs');const {Readable}=await import('node:stream');
+ const a=await fixture(t),b=await fixture(t);for(const f of [a,b]){await createDiscovery({store:f.store,dir:f.dir});await createStoryDna({store:f.store,dir:f.dir,publish:()=>{}});}
+ a.store.run('INSERT INTO discovery_saved VALUES (?,?,?,?,?,?,?,?)','story-a','idea-a','revision-gone','conversation-gone',JSON.stringify({title:'The Empty Bus',premise:'Only missing passengers',type:'folklore'}),1,1,1);
+ a.store.run('INSERT INTO dna_profiles VALUES (?,?,?,?,?,?)','dna-a','Folklore','Original guidance',0,1,1);
+ a.store.run('INSERT INTO dna_references(id,profile_id,seq,title,original,excluded,created) VALUES (?,?,?,?,?,?,?)','ref-a','dna-a',1,'Audio reference','Words',0,1);
+ const hash='b'.repeat(64);a.store.run('INSERT INTO dna_media(reference_id,kind,sha256,bytes,duration,has_file,language,state) VALUES (?,?,?,?,?,?,?,?)','ref-a','audio',hash,5,1,1,'en','ready');await mkdir(join(a.dir,'story-dna'));await writeFile(join(a.dir,'story-dna',hash),'voice');
+ const exp=a.transfers.export({kind:'discovery',selection:'all',browser:{}});await finished(a,exp.jobId);const req=Readable.from([await readFile(a.transfers.file(exp.jobId))]);req.headers={};const up=await b.transfers.upload(req);const imp=b.transfers.import({kind:'discovery',selection:'all',uploadId:up.jobId});await finished(b,imp.jobId);
+ assert.equal(b.store.get('SELECT count(*) AS n FROM discovery_conversations').n,0);assert.equal(JSON.parse(b.store.get('SELECT card FROM discovery_saved').card).title,'The Empty Bus');assert.equal(await readFile(join(b.dir,'story-dna',hash),'utf8'),'voice');assert.equal(b.store.get('SELECT original FROM dna_references').original,'Words');
+});

@@ -21,7 +21,7 @@ export function validateRecords(store,data,manifest){
   const nodes=nodesFor(data);if(nodes.length!==manifest.records.length||nodes.some(n=>!manifest.records.some(m=>m.key===n.key&&m.module===TABLE_MODULE[n.table])))throw new TransferError(422,'Manifest does not describe its payload records.');
   return current;
 }
-export function rootsFor(data,kind){const tables=kind==='projects'?['projects']:kind==='discovery'?['discovery_saved','discovery_conversations','dna_profiles']:[];return tables.flatMap(table=>(data.tables[table]?.rows??[]).map(row=>({id:row.id,title:row.title??row.name??'Saved story',type:table})));}
+export function rootsFor(data,kind){const tables=kind==='projects'?['projects']:kind==='discovery'?['discovery_saved','discovery_conversations','dna_profiles']:[];return tables.flatMap(table=>(data.tables[table]?.rows??[]).map(row=>({id:row.id,title:row.title??row.name??(()=>{try{return JSON.parse(row.card).title??'Saved story';}catch{return 'Saved story';}})(),type:table})));}
 export function conflicts(store,data){const found=[];
   for(const node of nodesFor(data)){const where=node.pk.map(k=>quote(k)+' IS ?').join(' AND '),existing=store.get('SELECT * FROM '+quote(node.table)+' WHERE '+where,...node.pk.map(k=>node.row[k]));if(existing&&stable(existing)!==stable(node.row))found.push(node.key);}
   return found;

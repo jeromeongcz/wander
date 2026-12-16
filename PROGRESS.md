@@ -3268,3 +3268,8 @@ The Scene Editor tab is renamed from "Captions & Caption Styles" to "Caption & S
 - Added bounded streaming upload/checksum inspection before selection, strict schema/value/identity validation, stable-ID merge import, conflict refusal preserving existing content, and identical reimport without duplicates. Browser state returns as a separate validated capture for explicit client application. No automatic approval or ID remapping.
 - Safety database copy, file-promotion journal, deferred-FK SQLite transaction, commit receipt and startup journal recovery protect original content. Staged records/files are checked again before use; missing media and changed existing media block import. Interrupted work does not restart automatically.
 - Project export/import fixture and initialized dispatch tests passed: original IDs/media, selected scope, duplicate handling, existing-content protection and checksum failure. Native restored-video acceptance remains Phase 9.
+
+## Import & Export V1 — Phase 4 Story Discovery (2026-12-17)
+
+- Enabled the shared verified package flow for conversations/messages/research, saved stories, Story DNA profiles/references/revisions, reference media and relevant analysis/transcript caches. Original identities and embedded sources/usage/routing data are preserved. Saved stories can retain a deleted conversation reference, matching the existing library contract.
+- Targeted Discovery round trip passed for an orphan saved story and Story DNA audio reference with exact media bytes and authored text; project round trips remain passing.
