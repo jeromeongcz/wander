@@ -405,6 +405,8 @@ export async function start({port=4318, dir=join(mainDir,'workspace'), developme
     const method=req.method;
     if(!['GET','HEAD'].includes(method)&&contentTransfers.busy()&&!/^\/api\/(transfers|jobs)\//.test(p))throw new Fault(409,'A content transfer is in progress. Wait before changing the workspace.');
     if(method==='POST'&&p==='/api/transfers/export')return reply(res,202,contentTransfers.export(await jsonBody(req,9_000_000)));
+    if(method==='POST'&&p==='/api/transfers/upload')return reply(res,202,await contentTransfers.upload(req));
+    if(method==='POST'&&p==='/api/transfers/import')return reply(res,202,contentTransfers.import(await jsonBody(req,128_000)));
     if(method==='GET'&&p==='/api/transfers/history')return reply(res,200,contentTransfers.history());
     const packageResult=idRoute('transfers','/result').exec(p);
     if(method==='GET'&&packageResult)return reply(res,200,contentTransfers.result(packageResult[1]));
@@ -1125,6 +1127,7 @@ export async function start({port=4318, dir=join(mainDir,'workspace'), developme
     replies.recover();
     storyDna.recover();
     await exporter.recover();
+    await contentTransfers.recover();
     ready=true;
   } catch (err) {
     if (server.listening) await new Promise(ok=>server.close(ok));

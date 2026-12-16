@@ -9,7 +9,7 @@ const groups = {
   'asset-library': 'artwork_job_meta artwork_layers artwork_renders assets library_entries media_candidates'.split(' '),
   'series': 'episodes series'.split(' '),
   'settings': 'audio_production_settings creative_limits creative_routes'.split(' '),
-  'activity': 'jobs notices scene_import_jobs transfer_reports transfer_packages'.split(' '),
+  'activity': 'jobs notices scene_import_jobs transfer_reports transfer_packages transfer_uploads transfer_commits'.split(' '),
   'system': 'heavy_lock imagegen_identity_migration'.split(' '),
 };
 export const MODULE_IDS = Object.freeze(Object.keys(groups));

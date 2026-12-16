@@ -3262,3 +3262,9 @@ The Scene Editor tab is renamed from "Captions & Caption Styles" to "Caption & S
 - Added framed, streaming .wanderhub packages, bounded manifest/header validation, SHA-256 verification, consistent SQLite snapshot collection, project-owned histories and embedded identity dependency closure, copied media and captured per-project browser titles/drafts. Unknown schema and missing required files fail rather than silently producing an incomplete package. Cross-project dependencies require explicit project selection.
 - Shared persistent jobs/notices provide stages, cancel and download history; other workspace mutations are guarded during transfer. Model/software binaries, credentials, working renders and nested prior backup packages are explicitly disclosed exclusions. No image generation or provider calls.
 - Targeted export/corruption test passed: selected project isolation, original media bytes, browser-key scope and checksum rejection. Phase 1 targeted checks remain passing.
+
+## Import & Export V1 — Phase 3 project import (2026-12-17)
+
+- Added bounded streaming upload/checksum inspection before selection, strict schema/value/identity validation, stable-ID merge import, conflict refusal preserving existing content, and identical reimport without duplicates. Browser state returns as a separate validated capture for explicit client application. No automatic approval or ID remapping.
+- Safety database copy, file-promotion journal, deferred-FK SQLite transaction, commit receipt and startup journal recovery protect original content. Staged records/files are checked again before use; missing media and changed existing media block import. Interrupted work does not restart automatically.
+- Project export/import fixture and initialized dispatch tests passed: original IDs/media, selected scope, duplicate handling, existing-content protection and checksum failure. Native restored-video acceptance remains Phase 9.

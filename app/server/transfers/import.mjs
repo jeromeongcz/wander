@@ -1,0 +1,58 @@
+import {mkdir,readFile,writeFile,rm,lstat,realpath} from 'node:fs/promises';
+import {join,dirname,resolve,sep} from 'node:path';
+import {createHash} from 'node:crypto';
+import {open} from 'node:fs/promises';
+import {snapshotRecords,selectRecords,nodesFor,stable,quote} from './records.mjs';
+import {TABLE_MODULE,browserOwner} from './registry.mjs';
+import {TransferError,portablePath} from './package.mjs';
+import {copyChecked} from './archive.mjs';
+export async function digestFile(path){const h=await open(path,'r');try{const hash=createHash('sha256'),b=Buffer.alloc(1024**2);for(;;){const r=await h.read(b,0,b.length,null);if(!r.bytesRead)break;hash.update(b.subarray(0,r.bytesRead));}return hash.digest('hex');}finally{await h.close();}}
+export function validateRecords(store,data,manifest){
+  const current=snapshotRecords(store);
+  if(!data||!Number.isInteger(data.schemaVersion)||data.schemaVersion>current.schemaVersion||!data.tables||typeof data.tables!=='object'||Array.isArray(data.tables)||!data.browser||typeof data.browser!=='object'||Array.isArray(data.browser))throw new TransferError(422,'Package records are incompatible.');
+  let count=0;
+  for(const [table,spec]of Object.entries(data.tables)){
+    const own=current.tables[table];if(!TABLE_MODULE[table]||!own||!spec||!Array.isArray(spec.rows)||stable(spec.columns)!==stable(own.columns)||stable(spec.pk)!==stable(own.pk))throw new TransferError(422,'Package schema differs from this WanderHub version.');
+    count+=spec.rows.length;if(count>100_000)throw new TransferError(413,'Package record limit exceeded.');
+    const identities=new Set();for(const row of spec.rows){if(!row||typeof row!=='object'||Array.isArray(row)||stable(Object.keys(row))!==stable(own.columns)||Object.values(row).some(v=>v!==null&&!['number','string'].includes(typeof v)))throw new TransferError(422,'Invalid package record values.');
+      const key=stable(spec.pk.map(k=>row[k]));if(identities.has(key))throw new TransferError(422,'Duplicate record identity.');identities.add(key);}
+  }
+  for(const [key,value]of Object.entries(data.browser))if(!browserOwner(key)||typeof value!=='string')throw new TransferError(422,'Invalid captured browser state.');
+  const nodes=nodesFor(data);if(nodes.length!==manifest.records.length||nodes.some(n=>!manifest.records.some(m=>m.key===n.key&&m.module===TABLE_MODULE[n.table])))throw new TransferError(422,'Manifest does not describe its payload records.');
+  return current;
+}
+export function rootsFor(data,kind){const tables=kind==='projects'?['projects']:kind==='discovery'?['discovery_saved','discovery_conversations','dna_profiles']:[];return tables.flatMap(table=>(data.tables[table]?.rows??[]).map(row=>({id:row.id,title:row.title??row.name??'Saved story',type:table})));}
+export function conflicts(store,data){const found=[];
+  for(const node of nodesFor(data)){const where=node.pk.map(k=>quote(k)+' IS ?').join(' AND '),existing=store.get('SELECT * FROM '+quote(node.table)+' WHERE '+where,...node.pk.map(k=>node.row[k]));if(existing&&stable(existing)!==stable(node.row))found.push(node.key);}
+  return found;
+}
+export function scopeData(data,body){return selectRecords(data,{kind:body.kind,selection:body.selection,ids:body.ids??[],modules:body.modules}).data;}
+export function belongsFile(path,data){const [folder,file]=path.split('/');if(folder==='data')return false;
+  if(folder==='story-dna')return (data.tables.dna_media?.rows??[]).some(r=>r.sha256===file&&r.has_file);
+  if(folder==='exports')return(data.tables.export_jobs?.rows??[]).some(r=>file===r.id+'.mp4'||file===r.id+'.srt');
+  if(folder==='media'){for(const spec of Object.values(data.tables))for(const row of spec.rows)for(const v of Object.values(row))if(typeof v==='string'&&(file===v||file.startsWith(v+'.')||(/[a-f0-9-]{36}/.test(file)&&v.includes(file.split('.')[0]))))return true;}
+  return false;
+}
+export async function safeDestination(dir,path){portablePath(path);if(!/^(media|exports|story-dna)\/[^/]+$/.test(path))throw new TransferError(422,'Invalid destination content location.');
+  const base=await realpath(dir),folder=join(base,dirname(path));await mkdir(folder,{recursive:true,mode:0o700});if(await realpath(folder)!==resolve(folder))throw new TransferError(409,'Destination contains a symlink.');return join(base,path);
+}
+export async function mergeImport({store,dir,stage,manifest,data,jobId,signal,progress=()=>{},fault=()=>{}}){
+  if(conflicts(store,data).length)throw new TransferError(409,'Some IDs already contain different content. Keep those items and select non-conflicting content.');
+  const files=manifest.files.filter(f=>belongsFile(f.path,data));
+  const paths=new Set(files.map(f=>f.path));for(const table of ['assets','project_music','media_candidates','audio_sources'])for(const row of data.tables[table]?.rows??[])if(!paths.has('media/'+row.id))throw new TransferError(422,'Package omits a required media file.');
+  for(const row of data.tables.dna_media?.rows??[])if(row.has_file&&!paths.has('story-dna/'+row.sha256))throw new TransferError(422,'Package omits Story DNA reference media.');
+  for(const f of files){const target=await safeDestination(dir,f.path),info=await lstat(target).catch(e=>{if(e.code==='ENOENT')return null;throw e;});if(info&&(info.isSymbolicLink()||!info.isFile()||await digestFile(target)!==f.sha256))throw new TransferError(409,'Existing media differs from the imported package.');}
+  const journal=join(dir,'transfers','journal-'+jobId+'.json'),created=[];
+  try{
+    for(const f of files){signal?.throwIfAborted();const target=await safeDestination(dir,f.path);if(await lstat(target).catch(()=>null))continue;created.push(f.path);await writeFile(journal,JSON.stringify({jobId,created}),{mode:0o600});const copied=await copyChecked(join(stage,f.path),target,{signal});if(copied.sha256!==f.sha256||copied.bytes!==f.bytes)throw new TransferError(422,'Staged media changed after inspection.');fault('file-copied');progress(created.length,files.length);}
+    signal?.throwIfAborted();
+    store.tx(()=>{store.exec('PRAGMA defer_foreign_keys=ON');
+      if(conflicts(store,data).length)throw new TransferError(409,'Destination records changed. Inspect the import again.');
+      for(const [table,spec]of Object.entries(data.tables))for(const original of spec.rows){const row={...original};if(['jobs','creative_jobs','export_jobs','discovery_jobs','dna_jobs'].includes(table)&&['running','queued'].includes(row.state)){row.state='interrupted';if('stage'in row)row.stage='Interrupted';}
+        const columns=spec.columns,exists=store.get('SELECT 1 FROM '+quote(table)+' WHERE '+spec.pk.map(k=>quote(k)+' IS ?').join(' AND '),...spec.pk.map(k=>row[k]));if(!exists)store.run('INSERT INTO '+quote(table)+'('+columns.map(quote).join(',')+') VALUES ('+columns.map(()=>'?').join(',')+')',...columns.map(k=>row[k]));}
+      const errors=store.all('PRAGMA foreign_key_check');if(errors.length)throw new TransferError(422,'Package is missing required relational dependencies.');
+      fault('before-commit');store.run('INSERT INTO transfer_commits VALUES (?,?)',jobId,Date.now());
+    });
+    await rm(journal,{force:true}).catch(()=>{});return {committed:true,browser:data.browser,records:nodesFor(data).length,files:files.length,message:'Content imported. Existing items were preserved.'};
+  }catch(e){if(!store.get('SELECT 1 FROM transfer_commits WHERE job_id=?',jobId)){for(const path of created)await rm(await safeDestination(dir,path),{force:true});await rm(journal,{force:true});}throw e;}
+}
