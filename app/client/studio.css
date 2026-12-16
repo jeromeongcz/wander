@@ -2881,3 +2881,8 @@ p.caption-row{display:block}
 .narration-segments li{display:grid;gap:4px;min-width:0}
 .narration-segments li>span:first-child{overflow-wrap:anywhere}
 .narration-segments audio{width:100%;max-width:100%}
+.recording-sources .audio-cue-actions label{display:grid;gap:3px;min-width:0;flex:1 1 200px}
+.recording-sources select{max-width:100%;min-width:0;width:100%}
+.recording-sources .form,.recording-sources .form label{min-width:0;max-width:100%}
+.recording-sources input[type=file]{max-width:100%;min-width:0}
+.recording-sources summary{min-width:0;flex-wrap:wrap}

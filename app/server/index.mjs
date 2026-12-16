@@ -453,11 +453,23 @@ export async function start({port=4318, dir=join(mainDir,'workspace'), developme
       }catch(error){if(error instanceof RecognizerError)throw new Fault(error.status,error.message);throw error;}
     }
     // Project recordings: one uploaded WAV or MP3 for the project or chosen scenes. Metadata is JSON; the upload and the file are streamed.
+    const sourceFromLibrary=idRoute('projects','/audio-sources/from-library').exec(p);
     const sourceFile=idRoute('projects',`/audio-sources/(${uuid})`).exec(p);
     const sourceAnalyse=idRoute('projects',`/audio-sources/(${uuid})/analyse`).exec(p);
     const sourceList=idRoute('projects','/audio-sources').exec(p);
-    if(sourceList||sourceFile||sourceAnalyse){
+    if(sourceList||sourceFile||sourceAnalyse||sourceFromLibrary){
       try{
+        // A recording made or kept in Audio Production is copied into the project, so it is analysed and used exactly like an uploaded recording.
+        if(sourceFromLibrary&&method==='POST'){
+          const body=await jsonBody(req,8_000);
+          if(typeof body.libraryId!=='string')throw new Fault(400,'Choose a recording from the Audio Production library.');
+          const coverage=sequences.sourceCoverage(sourceFromLibrary[1],body.scope,body.scenes??[]);
+          const entry=audioLibrary.entry(body.libraryId),found=audioLibrary.file(body.libraryId);
+          if(entry.kind!=='audio'||entry.status!=='ready'||!['audio/wav','audio/mpeg'].includes(found.mime))throw new Fault(415,'Only a finished WAV or MP3 recording can be used in a video. Choose another file.');
+          const info=await stat(found.path);
+          const saved=await audioSources.upload(sourceFromLibrary[1],{name:found.name,size:info.size,contentType:found.mime,stream:createReadStream(found.path),scope:body.scope,...coverage,libraryId:body.libraryId});
+          publish();return reply(res,201,saved);
+        }
         if(sourceList&&method==='GET')return reply(res,200,audioSources.list(sourceList[1]));
         if(sourceList&&method==='POST'){
           let name,scenes;
@@ -471,7 +483,7 @@ export async function start({port=4318, dir=join(mainDir,'workspace'), developme
         if(sourceFile&&method==='DELETE')return reply(res,200,await audioSources.remove(sourceFile[1],sourceFile[2]));
       }catch(error){
         req.resume();
-        if(error instanceof SourceError)throw new Fault(error.status,error.message);
+        if(error instanceof SourceError||error instanceof LibraryError)throw new Fault(error.status,error.message);
         throw error;
       }
     }

@@ -37,6 +37,8 @@ export function createAudioSources({store,media,publish=()=>{},probeFile=probe,a
   for(const [column,type] of [['method',"TEXT NOT NULL DEFAULT 'manual'"],['confidence','REAL']])
     if(!all('PRAGMA table_info(audio_source_windows)').some(c=>c.name===column))store.exec('ALTER TABLE audio_source_windows ADD COLUMN '+column+' '+type);
   // Analysis that was running when WanderHub stopped can only be started again.
+  // Phase 7: a recording that came from the Audio Production library remembers which file, so people can see where it came from.
+  if(!all('PRAGMA table_info(audio_sources)').some(c=>c.name==='library_id'))store.exec('ALTER TABLE audio_sources ADD COLUMN library_id TEXT');
   run("UPDATE audio_sources SET status='failed',detail='Analysis stopped when WanderHub closed. Analyse again.' WHERE status='analysing'");
 
   const uploading=new Set(),running=new Map();
@@ -47,7 +49,7 @@ export function createAudioSources({store,media,publish=()=>{},probeFile=probe,a
   const windowsOf=id=>all('SELECT sequence_id,start,end,confirmed,applied,text_hash,method,confidence FROM audio_source_windows WHERE source_id=? ORDER BY start',id)
     .map(w=>({sequenceId:w.sequence_id,start:w.start,end:w.end,confirmed:!!w.confirmed,applied:!!w.applied,textHash:w.text_hash,method:w.method,confidence:w.confidence}));
   const view=r=>({id:r.id,scope:r.scope,sceneIds:JSON.parse(r.scene_ids),fileStart:r.file_start,name:r.name,mime:r.mime,bytes:r.bytes,duration:r.duration,sampleRate:r.sample_rate,channels:r.channels,
-    status:r.status,detail:r.detail,analysis:r.analysis?JSON.parse(r.analysis):null,windows:windowsOf(r.id),created:r.created});
+    status:r.status,detail:r.detail,analysis:r.analysis?JSON.parse(r.analysis):null,windows:windowsOf(r.id),created:r.created,libraryId:r.library_id??null});
 
   async function drain(){
     if(working)return;
@@ -84,7 +86,7 @@ export function createAudioSources({store,media,publish=()=>{},probeFile=probe,a
     fileIdsFor:projectId=>all('SELECT id FROM audio_sources WHERE project_id=?',projectId).map(r=>r.id),
     async removeFiles(ids){for(const id of ids)await removeFile(id);},
     /** Stream the body to a temporary file, check it, then store it. The saved bytes are never changed afterwards. */
-    async upload(projectId,{name,size,stream,contentType,scope,sceneIds,fileStart}){
+    async upload(projectId,{name,size,stream,contentType,scope,sceneIds,fileStart,libraryId=null}){
       requireProject(projectId);
       if(!SOURCE_MIMES.includes(contentType))fail(415,'Use a WAV or MP3 file.');
       if(!['project','scenes'].includes(scope))fail(400,'Choose the whole project or chosen scenes.');
@@ -113,8 +115,8 @@ export function createAudioSources({store,media,publish=()=>{},probeFile=probe,a
         if(!audio||!Number.isFinite(duration)||duration<=0)fail(422,'The file has no readable audio.');
         if(duration>3*3600)fail(422,'Use a recording under 3 hours.');
         await rename(temp,saved);
-        run('INSERT INTO audio_sources (id,project_id,scope,scene_ids,file_start,name,mime,bytes,sha256,duration,sample_rate,channels,status,created) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?)',
-          id,projectId,scope,JSON.stringify(sceneIds??[]),fileStart??0,name.trim(),mime,count,sha,duration,Number(audio.sample_rate)||null,Number(audio.channels)||null,'analysing',now());
+        run('INSERT INTO audio_sources (id,project_id,scope,scene_ids,file_start,name,mime,bytes,sha256,duration,sample_rate,channels,status,created,library_id) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)',
+          id,projectId,scope,JSON.stringify(sceneIds??[]),fileStart??0,name.trim(),mime,count,sha,duration,Number(audio.sample_rate)||null,Number(audio.channels)||null,'analysing',now(),libraryId);
         committed=true;
         startAnalysis(id);
         return view(row(projectId,id));

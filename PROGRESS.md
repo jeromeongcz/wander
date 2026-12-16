@@ -1,3 +1,13 @@
+## Audio Production — Phase 7: Video Production integration (2026-12-16)
+
+Reuses the existing project recording pipeline (analysis, windows, alignment, captions). No new engine, no download, no paid API, nothing visual.
+
+- **Use a library recording in a video:** the "Upload a whole recording" card in the scene editor now has "Or use audio from Audio Production". It lists ready WAV and MP3 files from the library (generated narrations first; reference samples are left out) and copies the chosen one into the project as a recording, for the whole project or chosen scenes, exactly like an upload: same duplicate check (409 if the same file is already in the project), same 128 MB and 3 hour limits, same analysis and the same windows, alignment and caption timing afterwards. The recording shows a "From Audio Production" label and the project keeps its own byte-for-byte copy; deleting or changing the library file later never changes a video.
+- **Reuse across projects:** the same library recording or narration can be used in any number of projects, each with its own copy.
+- Refused plainly: an unknown file, a file that is not finished, video files and formats other than WAV or MP3 (the library keeps those; use the audio extracted from a video instead if it is a WAV).
+- **Real check:** the real 15 s narration made in Phase 6 (the user's cloned voice, 4 sentences) went library to project to analysis through the app: ready, 14.97 s, 4 silences found, no clipping, library link recorded.
+- Not done: no one-click "narrate this scene" from the video's script (the narration text is written in Narration Studio), no automatic placement of narration in cues (use the existing window suggestions and alignment), the scene editor itself already scrolls sideways at 320 px (not changed here; the new control was checked at 1280 and 390 px). English only.
+
 ## Audio Production — Phase 6: Narration Studio (2026-12-16)
 
 Uses the Phase 4 engine and an approved Phase 5 voice only. No download, no paid API, no new engine, nothing visual.

@@ -7,6 +7,7 @@ import {clock} from '../../shared/audio-prompt.ts';
 import type {Production} from './use-production.ts';
 
 type Draft={start:number;end:number;confirmed:boolean};
+type LibraryClip={id:string;name:string;mime:string;kind:string;status:string;role:string;duration:number};
 type Speech={engine:{found:boolean;hint:string|null};model:{name:string;file:string;source:string;bytes:number;licence:string;installed:boolean;usesOwnFile:boolean};download:{state:string;done:number;total:number;detail:string|null};languages:string[];ready:boolean};
 const mib=(bytes:number)=>Math.round(bytes/1048576)+' MiB';
 const round=(value:number)=>Math.round(value*1000)/1000;
@@ -59,7 +60,7 @@ function Source({production,source,cues,speech}:{production:Production;source:Au
   }
   async function again(){try{await request('/projects/'+project.id+'/audio-sources/'+source.id+'/analyse',{});await reload();}catch(e){setError(e instanceof Error?e.message:'Could not analyse.');}}
   return <section className="recording-source" aria-label={'Recording '+source.name}>
-    <div className="audio-cue-head"><strong>{source.name}</strong><span className={'vi-pill '+(source.status==='ready'?'approved':source.status==='failed'?'locked':'')}>{source.status==='ready'?'Analysed':source.status==='failed'?'Not analysed':'Analysing…'}</span></div>
+    <div className="audio-cue-head"><strong>{source.name}</strong>{source.libraryId&&<span className="vi-pill">From Audio Production</span>}<span className={'vi-pill '+(source.status==='ready'?'approved':source.status==='failed'?'locked':'')}>{source.status==='ready'?'Analysed':source.status==='failed'?'Not analysed':'Analysing…'}</span></div>
     <small className="muted">{clock(source.duration)} · {source.scope==='project'?'Entire project':`${source.sceneIds.length} scene${source.sceneIds.length===1?'':'s'}`} · {source.mime==='audio/wav'?'WAV':'MP3'}{source.sampleRate?` · ${Math.round(source.sampleRate/1000*10)/10} kHz`:''} · the original is never changed</small>
     {source.status==='analysing'&&<progress aria-label="Analysing recording"/>}
     {source.status==='failed'&&<p role="alert" className="error">{source.detail??'The recording could not be analysed.'} <button type="button" onClick={()=>void again()}>Analyse again</button></p>}
@@ -104,6 +105,14 @@ export function RecordingSourceCard({production}:{production:Production}){
   const [progress,setProgress]=useState<{done:number;total:number}|null>(null),xhr=useRef<XMLHttpRequest|null>(null);
   const analysing=sources.some(source=>source.status==='analysing');
   const [speech,setSpeech]=useState<Speech|null>(null),[agreed,setAgreed]=useState(false);
+  const [library,setLibrary]=useState<LibraryClip[]>([]),[libraryId,setLibraryId]=useState('');
+  useEffect(()=>{request<LibraryClip[]>('/audio-production/library').then(items=>setLibrary(items.filter(item=>item.kind==='audio'&&item.status==='ready'&&['audio/wav','audio/mpeg'].includes(item.mime)&&item.role!=='sample').sort((a,b)=>Number(b.role==='generated')-Number(a.role==='generated')))).catch(()=>setLibrary([]));},[sources.length]);
+  async function useLibrary(){
+    if(!libraryId)return;
+    setError('');
+    try{await request('/projects/'+project.id+'/audio-sources/from-library',{libraryId,scope,scenes:scope==='scenes'?chosen:[]});setLibraryId('');await reload();refresh();setStatus('Recording added from Audio Production. Analysing it now.');}
+    catch(e){setError(e instanceof Error?e.message:'Could not use that recording.');}
+  }
   const loadSpeech=()=>request<Speech>('/speech-recognition').then(setSpeech).catch(()=>setSpeech(null));
   useEffect(()=>{void loadSpeech();},[sources.length]);
   const downloading=speech?.download.state==='downloading';
@@ -132,6 +141,10 @@ export function RecordingSourceCard({production}:{production:Production}){
       <div className="audio-cue-actions"><button type="button" className="primary" disabled={!file||!!progress||busy||(scope==='scenes'&&!chosen.length)} onClick={()=>void upload()}><Upload size={15} aria-hidden="true"/> Upload recording</button>
         {progress&&<button type="button" onClick={()=>xhr.current?.abort()}>Cancel upload</button>}</div>
       {progress&&<progress aria-label="Upload progress" value={progress.done} max={progress.total}/>}
+      {library.length>0&&<div className="audio-cue-actions"><label>Or use audio from Audio Production
+        <select aria-label="Audio Production recording" value={libraryId} disabled={busy||!!progress} onChange={event=>setLibraryId(event.target.value)}><option value="">Choose a recording</option>
+          {library.map(item=><option key={item.id} value={item.id}>{item.name} ({clock(item.duration)})</option>)}</select></label>
+        <button type="button" disabled={!libraryId||busy||!!progress||(scope==='scenes'&&!chosen.length)} onClick={()=>void useLibrary()}>Use this recording</button></div>}
       {speech&&<section className="speech-setup" aria-label="Speech recognition">
         <strong>Place cues by listening (optional)</strong>
         {!speech.engine.found?<small className="muted">{speech.engine.hint}</small>
