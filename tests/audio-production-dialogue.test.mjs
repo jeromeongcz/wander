@@ -37,7 +37,10 @@ const create = (f, versionId, extra = {}) => f.post('/audio-production/narration
 const generate = async (f, id, body = {}) => {
   const started = await f.post(`/audio-production/narrations/${id}/generate`, body);
   assert.equal(started.status, 202, JSON.stringify(started.body));
-  return until(async () => (await f.state()).jobs.find(j => j.id === started.body.jobId && j.state !== 'running'), 'the dialogue did not finish', 40000);
+  const job = await until(async () => (await f.state()).jobs.find(j => j.id === started.body.jobId && j.state !== 'running'), 'the dialogue did not finish', 40000);
+  // A person listens and approves; these tests approve whatever was spoken.
+  if (job.state === 'completed' && (await one(f, id)).segments.some(s => s.pendingClipId)) assert.equal((await f.post(`/audio-production/narrations/${id}/approve`, {})).status, 200);
+  return job;
 };
 
 test('a script with speakers is split by speaker, and a plain narration is never read as dialogue', () => {
@@ -65,16 +68,17 @@ test('each speaker uses the voice chosen for them, and the whole scene is joined
   assert.equal(n.state, 'ready');
 });
 
-test('changing one speaker\'s voice speaks only that speaker\'s lines again', async t => {
+test('changing one speaker\'s voice keeps their approved lines and marks them, and those lines can be spoken again on their own', async t => {
   const { f, a, b } = await setup(t);
   const made = (await create(f, a.version.id)).body;
   await generate(f, made.id);
   const before = await one(f, made.id);
   const changed = await put(f, `/narrations/${made.id}`, { voices: { Anna: b.version.id } });
   assert.equal(changed.status, 200, JSON.stringify(changed.body));
-  assert.deepEqual(changed.body.segments.map(s => s.state), ['ready', 'empty', 'ready', 'empty']);
-  assert.equal(changed.body.state, 'draft');
-  await generate(f, made.id);
+  assert.deepEqual(changed.body.segments.map(s => s.state), ['ready', 'ready', 'ready', 'ready']);
+  assert.deepEqual(changed.body.segments.map(s => s.voiceChanged), [false, true, false, true]);
+  assert.equal(changed.body.state, 'ready');
+  await generate(f, made.id, { segmentIds: changed.body.segments.filter(s => s.voiceChanged).map(s => s.id) });
   const after = await one(f, made.id);
   assert.equal(after.segments[0].clipId, before.segments[0].clipId);
   assert.equal(after.segments[2].clipId, before.segments[2].clipId);

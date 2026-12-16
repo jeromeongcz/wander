@@ -36,7 +36,7 @@ export function createVoiceEngines({ store, library, profiles, media, lock, publ
    * Speak sentences in the voice of a reference clip, as one tracked job in one worker process. Every finished sentence is kept as a library clip
    * labelled generated, with everything that made it, even if a later sentence fails.
    */
-  async function speak({ referenceId, sentences, jobName, versionId = null, batchId = null, seed = 23, onFinished, names = [], onClip, finish, onSettled, references = [], language = 'en' }) {
+  async function speak({ referenceId, sentences, jobName, versionId = null, batchId = null, seed = 23, onFinished, names = [], onClip, finish, onSettled, references = [], language = 'en', provenance = [] }) {
     const state = await zonos3.status();
     if (state.state !== 'ready') fail(409, state.detail);
     const reference = library.entry(referenceId);
@@ -74,7 +74,7 @@ export function createVoiceEngines({ store, library, profiles, media, lock, publ
         try {
           const clipId = basename(item.out);
           await library.addGenerated(clipId, { referenceId: item.referenceId, generation: { engine: 'zonos3-mini', engineVersion: state.version ?? null, text: item.text, language, seed: item.seed,
-            versionId, batchId, name: names[index], metrics: { ...shared, ...(perItem[index] ?? {}) } } });
+            versionId, batchId, name: names[index], settings: provenance[index], metrics: { ...shared, ...(perItem[index] ?? {}) } } });
           kept++; await onClip?.(index, clipId);
         } catch (error) { failure ??= error; await rm(item.out, { force: true }); }
       }

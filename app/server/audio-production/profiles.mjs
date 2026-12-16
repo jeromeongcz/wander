@@ -25,7 +25,7 @@ const text = (value, name, max) => {
 export function createVoiceProfiles({ store, now = () => Date.now() }) {
   const { get, all, run, tx } = store;
   // Voice testing (phase 5): when a version was last tested, and the reason given if it was approved without meeting the checks.
-  for (const [column, type] of [['tested_at', 'INTEGER'], ['approval_note', 'TEXT']])
+  for (const [column, type] of [['tested_at', 'INTEGER'], ['approval_note', 'TEXT'], ['revoked_at', 'INTEGER']])
     if (!all('PRAGMA table_info(voice_profile_versions)').some(c => c.name === column)) store.exec(`ALTER TABLE voice_profile_versions ADD COLUMN ${column} ${type}`);
 
   /** Test clips of one version and how they were rated, with what is still missing before approval. */
@@ -128,6 +128,19 @@ export function createVoiceProfiles({ store, now = () => Date.now() }) {
     if (!/^en(-|$)/.test(profile.language)) fail(400, 'Only English has been checked so far, so only English voices can narrate.');
     return { versionId, profileName: profile.name, version: row.version, sourceAssetIds: JSON.parse(row.source_asset_ids) };
   }
+  /**
+   * What speaking more audio in a version that is already in use needs. A version that was approved keeps working for whatever chose it,
+   * also after a newer version is approved and after the voice is archived. Revoked permission stops it.
+   */
+  function forGeneration(versionId) {
+    const row = get('SELECT * FROM voice_profile_versions WHERE id=?', versionId) ?? fail(404, 'That voice version does not exist.');
+    if (row.revoked_at != null) fail(409, 'Permission to use this voice was revoked, so no new audio can be made with it.');
+    if (row.approved_at == null || !['approved', 'retired'].includes(row.state)) fail(409, 'Choose an approved voice. Test and approve it first.');
+    const profile = get('SELECT * FROM voice_profiles WHERE id=?', row.profile_id);
+    if (!/^en(-|$)/.test(profile.language)) fail(400, 'Only English has been checked so far, so only English voices can narrate.');
+    return { versionId, profileName: profile.name, version: row.version, sourceAssetIds: JSON.parse(row.source_asset_ids) };
+  }
+  const referenceOf = versionId => { const row = get('SELECT source_asset_ids FROM voice_profile_versions WHERE id=?', versionId); return row ? JSON.parse(row.source_asset_ids)[0] ?? null : null; };
   /** A finished test marks a version that was only a draft as tested. */
   function markTested(versionId) { run("UPDATE voice_profile_versions SET state='tested', tested_at=? WHERE id=? AND state IN ('draft','tested')", now(), versionId); }
 
@@ -182,7 +195,7 @@ export function createVoiceProfiles({ store, now = () => Date.now() }) {
   const globalAssets = () => get("SELECT count(*) AS n FROM assets WHERE owner='global'").n;
   const globalJobs = () => get("SELECT count(*) AS n FROM jobs WHERE scope='global'").n;
 
-  return { list, create, addVersion, approve, archive, rename, restore, remove, counts, globalAssets, globalJobs, forTest, forNarration, markTested };
+  return { list, create, addVersion, approve, archive, rename, restore, remove, counts, globalAssets, globalJobs, forTest, forNarration, forGeneration, referenceOf, markTested };
 }
 
 /** What the Audio Production page shows as local resources. It only reports state; nothing is started or downloaded. */

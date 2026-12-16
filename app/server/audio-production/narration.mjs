@@ -99,6 +99,17 @@ export function createNarrations({ store, library, profiles, engines, media, pub
   // Phase 9: a narration can be a scene with several speakers, each with a voice of their own.
   if (!all('PRAGMA table_info(narrations)').some(c => c.name === 'dialogue')) store.exec('ALTER TABLE narrations ADD COLUMN dialogue INTEGER NOT NULL DEFAULT 0');
   if (!all('PRAGMA table_info(narration_segments)').some(c => c.name === 'speaker')) store.exec('ALTER TABLE narration_segments ADD COLUMN speaker TEXT');
+  // A sentence has the clip that was approved (clip_id) and may have one waiting to be approved (pending_clip_id). Each remembers the voice version that spoke it.
+  const tracked = all('PRAGMA table_info(narration_segments)').some(c => c.name === 'clip_version');
+  for (const [column, type] of [['pending_clip_id', 'TEXT'], ['pending_seed', 'INTEGER'], ['clip_version', 'TEXT'], ['pending_version', 'TEXT']])
+    if (!all('PRAGMA table_info(narration_segments)').some(c => c.name === column)) store.exec(`ALTER TABLE narration_segments ADD COLUMN ${column} ${type}`);
+  // Sentences spoken before approvals existed count as approved, in the voice their narration had.
+  if (!tracked) run(`UPDATE narration_segments AS s SET clip_version=COALESCE((SELECT v.version_id FROM narration_voices v WHERE v.narration_id=s.narration_id AND v.speaker=s.speaker), (SELECT version_id FROM narrations WHERE id=s.narration_id)) WHERE s.clip_id IS NOT NULL`);
+  // Clips that were replaced, rejected or belonged to earlier wording. They stay until the narration is deleted. text is null for a joined narration.
+  store.exec(`CREATE TABLE IF NOT EXISTS narration_takes(
+      id TEXT PRIMARY KEY, narration_id TEXT NOT NULL REFERENCES narrations(id) ON DELETE CASCADE,
+      clip_id TEXT NOT NULL, text TEXT, speaker TEXT, language TEXT NOT NULL, seed INTEGER, version_id TEXT, rejected INTEGER NOT NULL DEFAULT 0, created INTEGER NOT NULL
+    );`);
   if (!all('PRAGMA table_info(narrations)').some(c => c.name === 'language')) store.exec("ALTER TABLE narrations ADD COLUMN language TEXT NOT NULL DEFAULT 'en'");
   const language_ = value => LANGUAGES.includes(value) ? value : fail(400, 'Choose English or Tagalog.');
   const exists = id => !!id && !!get('SELECT 1 FROM audio_library WHERE id=?', id);
@@ -111,14 +122,35 @@ export function createNarrations({ store, library, profiles, engines, media, pub
     return v ? { name: v.name, version: v.version, approved: v.state === 'approved' && v.profile_state !== 'archived' } : null;
   };
   const view = row => {
-    const segments = segmentsOf(row.id).map(s => ({ id: s.id, position: s.position, speaker: s.speaker ?? null, text: s.text, paragraph: s.paragraph, clipId: exists(s.clip_id) ? s.clip_id : null, state: exists(s.clip_id) ? 'ready' : 'empty', seed: s.seed }));
+    const mapped = overrides(row.id);
+    const segments = segmentsOf(row.id).map(s => {
+      const clipId = exists(s.clip_id) ? s.clip_id : null, pendingClipId = exists(s.pending_clip_id) ? s.pending_clip_id : null;
+      return { id: s.id, position: s.position, speaker: s.speaker ?? null, text: s.text, paragraph: s.paragraph, clipId, pendingClipId,
+        state: pendingClipId ? 'waiting' : clipId ? 'ready' : 'empty', seed: s.seed, voiceChanged: !!clipId && !!s.clip_version && s.clip_version !== effective(row, mapped, s) };
+    });
     const finalId = exists(row.final_id) ? row.final_id : null;
-    const version = get('SELECT v.version, v.state, p.name, p.state AS profile_state FROM voice_profile_versions v JOIN voice_profiles p ON p.id=v.profile_id WHERE v.id=?', row.version_id);
-    const mapped = overrides(row.id), names = [...new Set(segments.map(x => x.speaker).filter(Boolean))];
+    const names = [...new Set(segments.map(x => x.speaker).filter(Boolean))];
+    const history = all('SELECT * FROM narration_takes WHERE narration_id=? ORDER BY created DESC, rowid DESC', row.id).filter(t => exists(t.clip_id)).map(t => ({ id: t.id, clipId: t.clip_id, text: t.text, speaker: t.speaker,
+      rejected: !!t.rejected, created: t.created, restorable: !!slotFor(row, t) }));
     return { id: row.id, title: row.title, versionId: row.version_id, text: row.text, created: row.created, updated: row.updated, dialogue: !!row.dialogue, language: row.language,
       speakers: names.map(name => ({ name, versionId: mapped[name] ?? row.version_id, custom: !!mapped[name], voice: voiceOf(mapped[name] ?? row.version_id), sentences: segments.filter(x => x.speaker === name).length })),
-      voice: version ? { name: version.name, version: version.version, approved: version.state === 'approved' && version.profile_state !== 'archived' } : null,
-      segments, finalId, state: finalId && segments.length && segments.every(s => s.state === 'ready') ? 'ready' : 'draft', generating: busyId === row.id };
+      voice: voiceOf(row.version_id), history,
+      segments, finalId, state: finalId && segments.length && segments.every(s => s.clipId) ? 'ready' : 'draft', generating: busyId === row.id };
+  };
+  /** The sentence an earlier clip can go back to: same words, same speaker, same language. */
+  function slotFor(row, take) {
+    if (take.text == null || take.language !== row.language) return null;
+    return segmentsOf(row.id).find(s => s.text === take.text && (s.speaker ?? null) === (take.speaker ?? null) && s.clip_id !== take.clip_id) ?? null;
+  }
+  const keepTake = (row, { clip, text = null, speaker = null, seed = null, version = null, rejected = false }) => {
+    if (!exists(clip)) return;
+    run('DELETE FROM narration_takes WHERE narration_id=? AND clip_id=?', row.id, clip);
+    run('INSERT INTO narration_takes(id,narration_id,clip_id,text,speaker,language,seed,version_id,rejected,created) VALUES (?,?,?,?,?,?,?,?,?,?)', randomUUID(), row.id, clip, text, speaker, row.language, seed, version, rejected ? 1 : 0, Date.now());
+  };
+  /** Move what a sentence has (approved and waiting) into the narration's history. */
+  const keepSegment = (row, s) => {
+    keepTake(row, { clip: s.clip_id, text: s.text, speaker: s.speaker, seed: s.seed, version: s.clip_version });
+    keepTake(row, { clip: s.pending_clip_id, text: s.text, speaker: s.speaker, seed: s.pending_seed, version: s.pending_version });
   };
   const need = id => get('SELECT * FROM narrations WHERE id=?', id) ?? fail(404, 'That narration does not exist.');
   const title_ = value => {
@@ -137,22 +169,22 @@ export function createNarrations({ store, library, profiles, engines, media, pub
   }
   const drop = async ids => { for (const id of ids) if (exists(id)) await library.remove(id).catch(() => {}); };
 
-  /** Replace a narration's sentences. A sentence whose words are unchanged keeps its audio; the joined clip is dropped. */
-  async function resegment(row, pieces) {
-    const old = segmentsOf(row.id), pool = old.filter(s => exists(s.clip_id)), kept = [];
+  /** Replace a narration's sentences. A sentence whose words are unchanged keeps its audio; audio for words that are gone moves to the history. */
+  function resegment(row, pieces) {
+    const pool = segmentsOf(row.id);
     const next = pieces.map((piece, position) => {
       const at = pool.findIndex(s => s.text === piece.text && (s.speaker ?? null) === piece.speaker);
       const reuse = at >= 0 ? pool.splice(at, 1)[0] : null;
-      if (reuse) kept.push(reuse.id);
-      return { id: reuse?.id ?? randomUUID(), position, ...piece, clip: reuse?.clip_id ?? null, seed: reuse?.seed ?? null };
+      return { ...(reuse ?? { id: randomUUID() }), position, ...piece };
     });
-    const gone = [...pool.map(s => s.clip_id), row.final_id];
     tx(() => {
+      for (const s of pool) keepSegment(row, s);
+      keepTake(row, { clip: row.final_id });
       run('DELETE FROM narration_segments WHERE narration_id=?', row.id);
-      for (const s of next) run('INSERT INTO narration_segments(id,narration_id,position,text,paragraph,clip_id,seed,speaker) VALUES (?,?,?,?,?,?,?,?)', s.id, row.id, s.position, s.text, s.paragraph, s.clip, s.seed, s.speaker);
+      for (const s of next) run('INSERT INTO narration_segments(id,narration_id,position,text,paragraph,clip_id,seed,speaker,pending_clip_id,pending_seed,clip_version,pending_version) VALUES (?,?,?,?,?,?,?,?,?,?,?,?)',
+        s.id, row.id, s.position, s.text, s.paragraph, s.clip_id ?? null, s.seed ?? null, s.speaker, s.pending_clip_id ?? null, s.pending_seed ?? null, s.clip_version ?? null, s.pending_version ?? null);
       run('UPDATE narrations SET final_id=NULL WHERE id=?', row.id);
     });
-    await drop(gone);
   }
 
   /** Check a speaker-to-voice choice against the speakers in the script and the approved voices. Returns the pairs to save; null clears a choice. */
@@ -179,7 +211,7 @@ export function createNarrations({ store, library, profiles, engines, media, pub
     const id = randomUUID(), at = Date.now();
     run('INSERT INTO narrations(id,title,version_id,text,final_id,created,updated,dialogue,language) VALUES (?,?,?,?,NULL,?,?,?,?)', id, clean, versionId, text, at, at, dialogue ? 1 : 0, language);
     saveVoices(id, pairs);
-    await resegment(need(id), pieces);
+    resegment(need(id), pieces);
     publish(); return view(need(id));
   }
 
@@ -188,7 +220,7 @@ export function createNarrations({ store, library, profiles, engines, media, pub
     if (language !== undefined) language_(language);
     if (busyId === id) fail(409, 'This narration is being spoken. Wait or cancel first.');
     if (dialogue !== undefined && typeof dialogue !== 'boolean') fail(400, 'Dialogue is on or off.');
-    const wasMapped = overrides(id), before = new Map(segmentsOf(id).map(seg => [seg.id, effective(row, wasMapped, seg)]));
+    const wasMapped = overrides(id);
     const nextDialogue = dialogue ?? !!row.dialogue, nextText = text ?? row.text;
     const pieces = (nextText !== row.text || nextDialogue !== !!row.dialogue) ? script(nextText, nextDialogue) : null;
     if (versionId !== undefined && versionId !== row.version_id) profiles.forNarration(versionId);
@@ -196,29 +228,30 @@ export function createNarrations({ store, library, profiles, engines, media, pub
     if (title !== undefined) run('UPDATE narrations SET title=?, updated=? WHERE id=?', title_(title), Date.now(), id);
     if (pieces) {
       run('UPDATE narrations SET text=?, dialogue=?, updated=? WHERE id=?', nextText, nextDialogue ? 1 : 0, Date.now(), id);
-      await resegment(need(id), pieces);
+      resegment(need(id), pieces);
       const present = speakersOf(pieces);
       for (const name of Object.keys(wasMapped)) if (!present.has(name)) run('DELETE FROM narration_voices WHERE narration_id=? AND speaker=?', id, name);
     }
     if (versionId !== undefined && versionId !== row.version_id) run('UPDATE narrations SET version_id=?, updated=? WHERE id=?', versionId, Date.now(), id);
     saveVoices(id, pairs);
     if (language !== undefined && language !== row.language) {
-      // Audio made in the other language is wrong for this one, so every sentence is spoken again.
-      const clips = [...segmentsOf(id).map(seg => seg.clip_id), need(id).final_id];
-      tx(() => { run('UPDATE narration_segments SET clip_id=NULL WHERE narration_id=?', id); run('UPDATE narrations SET final_id=NULL, language=?, updated=? WHERE id=?', language, Date.now(), id); });
-      await drop(clips);
+      // Audio in the other language does not belong to these sentences any more. It moves to the history, where switching back finds it.
+      const now = need(id);
+      tx(() => {
+        for (const seg of segmentsOf(id)) keepSegment(now, seg);
+        keepTake(now, { clip: now.final_id });
+        run('UPDATE narration_segments SET clip_id=NULL, pending_clip_id=NULL WHERE narration_id=?', id);
+        run('UPDATE narrations SET final_id=NULL, language=?, updated=? WHERE id=?', language, Date.now(), id);
+      });
     }
-    // A sentence is spoken again only when the voice it was made in is no longer the voice it should have.
-    const now = need(id), mapped = overrides(id), stale = [];
-    for (const seg of segmentsOf(id)) if (seg.clip_id && before.has(seg.id) && before.get(seg.id) !== effective(now, mapped, seg)) { stale.push(seg.clip_id); run('UPDATE narration_segments SET clip_id=NULL WHERE id=?', seg.id); }
-    if (stale.length) { stale.push(now.final_id); run('UPDATE narrations SET final_id=NULL WHERE id=?', id); await drop(stale); }
     publish(); return view(need(id));
   }
 
   async function remove(id) {
     const row = need(id);
     if (busyId === id) fail(409, 'This narration is being spoken. Wait or cancel first.');
-    const clips = [...segmentsOf(id).map(s => s.clip_id), row.final_id];
+    const clips = [...new Set([...segmentsOf(id).flatMap(s => [s.clip_id, s.pending_clip_id]), row.final_id, ...all('SELECT clip_id FROM narration_takes WHERE narration_id=?', id).map(t => t.clip_id)])];
+    run('DELETE FROM narration_takes WHERE narration_id=?', id);
     run('DELETE FROM narration_segments WHERE narration_id=?', id);
     run('DELETE FROM narrations WHERE id=?', id);
     await drop(clips); publish();
@@ -236,9 +269,10 @@ export function createNarrations({ store, library, profiles, engines, media, pub
       await library.addGenerated(finalId, { referenceId: voice.sourceAssetIds[0], generation: { engine: 'zonos3-mini', engineVersion: null, text: row.text.slice(0, 2000), language: row.language, seed: null,
         name: `Narration: ${row.title}`, settings: { narrationId: row.id, sentences: segs.length } } });
     } catch (error) { await rm(output, { force: true }); throw error; }
-    const previous = row.final_id;
-    run('UPDATE narrations SET final_id=?, updated=? WHERE id=?', finalId, Date.now(), row.id);
-    await drop([previous]);
+    tx(() => {
+      keepTake(row, { clip: need(row.id).final_id });
+      run('UPDATE narrations SET final_id=?, updated=? WHERE id=?', finalId, Date.now(), row.id);
+    });
   }
   const joinWith = (inputs, gaps, output) => join_(inputs, gaps, output);
 
@@ -246,11 +280,11 @@ export function createNarrations({ store, library, profiles, engines, media, pub
   async function generate(id, { segmentIds, seed } = {}) {
     const row = need(id);
     if (busyId) fail(409, 'A narration is already being spoken.');
-    const voice = profiles.forNarration(row.version_id), mapped = overrides(id);
+    const voice = profiles.forGeneration(row.version_id), mapped = overrides(id);
     const reference = voice.sourceAssetIds[0];
     if (!reference) fail(409, 'This voice has no reference sample.');
     const referenceOf = seg => {
-      const chosen = seg.speaker && mapped[seg.speaker] ? profiles.forNarration(mapped[seg.speaker]).sourceAssetIds[0] : reference;
+      const chosen = seg.speaker && mapped[seg.speaker] ? profiles.forGeneration(mapped[seg.speaker]).sourceAssetIds[0] : reference;
       return chosen ?? fail(409, `The voice for ${seg.speaker ?? 'this narration'} has no reference sample.`);
     };
     if (seed !== undefined && (!Number.isInteger(seed) || seed < 0 || seed > 2 ** 31 - 1)) fail(400, 'The seed must be a whole number.');
@@ -259,7 +293,8 @@ export function createNarrations({ store, library, profiles, engines, media, pub
       if (!Array.isArray(segmentIds) || segmentIds.some(s => !segs.some(x => x.id === s))) fail(400, 'Choose sentences from this narration.');
     }
     const redo = new Set(segmentIds ?? []);
-    const todo = segs.filter(s => redo.has(s.id) || !exists(s.clip_id));
+    const todo = segs.filter(s => redo.has(s.id) || !exists(s.clip_id) && !exists(s.pending_clip_id));
+    if (todo.length === 0 && segs.some(s => !exists(s.clip_id))) fail(409, 'Listen to the sentences that are waiting, then approve or reject them.');
     if (todo.length === 0 && exists(row.final_id)) fail(409, 'Every sentence is already spoken and joined. Choose a sentence to speak again.');
     busyId = id;
     try {
@@ -271,20 +306,78 @@ export function createNarrations({ store, library, profiles, engines, media, pub
         return { jobId };
       }
       const started = await engines.speak({
-        referenceId: reference, references: todo.map(referenceOf), language: row.language, jobName: 'Narrating', sentences: todo.map(s => s.text), seed: seed ?? 23,
+        referenceId: reference, references: todo.map(referenceOf), language: row.language, jobName: 'Narrating',
+        provenance: todo.map(s => { const v = profiles.forGeneration(effective(row, mapped, s)); return { narrationId: id, voiceVersionId: v.versionId, voiceName: v.profileName, voiceVersion: v.version }; }), sentences: todo.map(s => s.text), seed: seed ?? 23,
         names: todo.map(s => `Narration: ${row.title}, ${s.speaker ? s.speaker + ', ' : ''}sentence ${s.position + 1}`),
         onClip: async (index, clipId) => {
-          const seg = todo[index], previous = seg.clip_id;
-          run('UPDATE narration_segments SET clip_id=?, seed=? WHERE id=?', clipId, seed ?? 23, seg.id);
-          run('UPDATE narrations SET final_id=NULL WHERE id=?', id);
-          await drop([previous, row.final_id]); row.final_id = null; seg.clip_id = clipId;
+          const seg = segmentsOf(id).find(s => s.id === todo[index].id);
+          tx(() => {
+            keepTake(row, { clip: seg.pending_clip_id, text: seg.text, speaker: seg.speaker, seed: seg.pending_seed, version: seg.pending_version });
+            run('UPDATE narration_segments SET pending_clip_id=?, pending_seed=?, pending_version=? WHERE id=?', clipId, seed ?? 23, effective(row, mapped, seg), seg.id);
+          });
         },
-        finish: () => joinSentences(need(id), voice),
         onSettled: () => { if (busyId === id) busyId = null; },
       });
       return started;
     } catch (error) { busyId = null; throw error; }
   }
 
-  return { list: () => all('SELECT * FROM narrations ORDER BY updated DESC, created DESC').map(view), create, update, remove, generate };
+  /** Join the approved sentences once every one of them has audio. No engine is involved; the previous joined clip is kept in the history. */
+  async function joinIfComplete(id) {
+    const row = need(id);
+    if (!segmentsOf(id).every(s => exists(s.clip_id))) return;
+    const jobId = jobs.startJob('Narrating', 'Joining the narration', 1);
+    busyId = id;
+    try { await joinSentences(row, { sourceAssetIds: [profiles.referenceOf(row.version_id)] }); jobs.endJob(jobId, 'completed', 'Finished', null, 1); }
+    catch (error) { jobs.endJob(jobId, 'failed', 'Joining failed', String(error.message).slice(0, 300)); throw error; }
+    finally { busyId = null; }
+  }
+  function chosen(id, segmentIds) {
+    const segs = segmentsOf(id);
+    if (segmentIds !== undefined && (!Array.isArray(segmentIds) || segmentIds.some(x => !segs.some(s => s.id === x)))) fail(400, 'Choose sentences from this narration.');
+    const waiting = segs.filter(s => exists(s.pending_clip_id) && (segmentIds === undefined || segmentIds.includes(s.id)));
+    if (!waiting.length) fail(409, 'No sentence is waiting for a decision.');
+    return waiting;
+  }
+  async function approve(id, { segmentIds } = {}) {
+    const row = need(id);
+    if (busyId) fail(409, 'A narration is being spoken. Wait or cancel first.');
+    const waiting = chosen(id, segmentIds);
+    tx(() => {
+      for (const s of waiting) {
+        keepTake(row, { clip: s.clip_id, text: s.text, speaker: s.speaker, seed: s.seed, version: s.clip_version });
+        run('UPDATE narration_segments SET clip_id=pending_clip_id, seed=pending_seed, clip_version=pending_version, pending_clip_id=NULL, pending_seed=NULL, pending_version=NULL WHERE id=?', s.id);
+      }
+    });
+    await joinIfComplete(id);
+    publish(); return view(need(id));
+  }
+  async function reject(id, { segmentIds } = {}) {
+    const row = need(id);
+    if (busyId) fail(409, 'A narration is being spoken. Wait or cancel first.');
+    const waiting = chosen(id, segmentIds);
+    tx(() => {
+      for (const s of waiting) {
+        keepTake(row, { clip: s.pending_clip_id, text: s.text, speaker: s.speaker, seed: s.pending_seed, version: s.pending_version, rejected: true });
+        run('UPDATE narration_segments SET pending_clip_id=NULL, pending_seed=NULL, pending_version=NULL WHERE id=?', s.id);
+      }
+    });
+    publish(); return view(need(id));
+  }
+  async function restore(id, { takeId } = {}) {
+    const row = need(id);
+    if (busyId) fail(409, 'A narration is being spoken. Wait or cancel first.');
+    const take = get('SELECT * FROM narration_takes WHERE id=? AND narration_id=?', String(takeId ?? ''), id);
+    if (!take || !exists(take.clip_id)) fail(404, 'That earlier audio does not exist.');
+    const seg = slotFor(row, take) ?? fail(409, 'That audio says different words or is in another language. Change the text or language back first.');
+    tx(() => {
+      run('DELETE FROM narration_takes WHERE id=?', take.id);
+      keepTake(row, { clip: seg.clip_id, text: seg.text, speaker: seg.speaker, seed: seg.seed, version: seg.clip_version });
+      run('UPDATE narration_segments SET clip_id=?, seed=?, clip_version=? WHERE id=?', take.clip_id, take.seed, take.version_id, seg.id);
+    });
+    await joinIfComplete(id);
+    publish(); return view(need(id));
+  }
+
+  return { list: () => all('SELECT * FROM narrations ORDER BY updated DESC, created DESC').map(view), create, update, remove, generate, approve, reject, restore };
 }

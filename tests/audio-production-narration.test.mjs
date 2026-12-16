@@ -36,7 +36,10 @@ const create = (f, versionId, text = 'The tide came in.\n\nThe gulls woke. Then 
 const generate = async (f, id, body = {}) => {
   const started = await f.post(`/audio-production/narrations/${id}/generate`, body);
   assert.equal(started.status, 202, JSON.stringify(started.body));
-  return until(async () => (await f.state()).jobs.find(j => j.id === started.body.jobId && j.state !== 'running'), 'the narration did not finish', 30000);
+  const job = await until(async () => (await f.state()).jobs.find(j => j.id === started.body.jobId && j.state !== 'running'), 'the narration did not finish', 30000);
+  // A person listens and approves; these tests approve whatever was spoken.
+  if (job.state === 'completed' && (await one(f, id)).segments.some(s => s.pendingClipId)) assert.equal((await f.post(`/audio-production/narrations/${id}/approve`, {})).status, 200);
+  return job;
 };
 
 test('text is split into sentences that keep their paragraph breaks and never pass the length the engine takes', () => {
@@ -99,7 +102,8 @@ test('changing one sentence speaks only that sentence again and joins the narrat
   assert.equal(after.segments[0].clipId, firstClip, 'the unchanged sentence was not spoken again');
   assert.notEqual(after.segments[1].clipId, before.segments[1].clipId);
   assert.equal(after.state, 'ready');
-  assert.equal((await generated(f)).length, 4, 'the replaced clip and the old joined clip are gone');
+  assert.equal((await generated(f)).length, 6, 'the replaced clip and the old joined clip are kept as history');
+  assert.equal(after.history.length, 2);
 });
 
 test('one sentence can be spoken again with another seed while the rest is kept', async t => {
@@ -126,14 +130,14 @@ test('a failure keeps the finished sentences and the next try only speaks the re
   assert.equal(job.state, 'failed');
   assert.match(job.detail, /1 of 3/);
   const partial = await one(f, made.id);
-  assert.deepEqual(partial.segments.map(s => s.state), ['ready', 'empty', 'empty']);
+  assert.deepEqual(partial.segments.map(s => s.state), ['waiting', 'empty', 'empty']);
   assert.equal(partial.state, 'draft');
   assert.equal(partial.finalId, null);
   await put(f, `/narrations/${made.id}`, { text: 'First one here.\n\nSecond one fixed.\n\nThird one here.' });
   assert.equal((await generate(f, made.id)).state, 'completed');
   const done = await one(f, made.id);
   assert.equal(done.state, 'ready');
-  assert.equal(done.segments[0].clipId, partial.segments[0].clipId);
+  assert.equal(done.segments[0].clipId, partial.segments[0].pendingClipId);
 });
 
 test('only one voice job runs at a time, and the engine must be ready', async t => {
@@ -169,6 +173,7 @@ test('a narration can be spoken in Tagalog, and its sentences and joined clip ar
   assert.equal(made.body.language, 'tl');
   assert.equal((await f.post(`/audio-production/narrations/${made.body.id}/generate`, {})).status, 202);
   await settled(f);
+  assert.equal((await f.post(`/audio-production/narrations/${made.body.id}/approve`, {})).status, 200);
   const done = await one(f, made.body.id);
   assert.equal(done.state, 'ready');
   const clips = await generated(f);
@@ -183,6 +188,7 @@ test('a narration is English unless said otherwise, only English and Tagalog are
   assert.equal(made.body.language, 'en');
   assert.equal((await f.post(`/audio-production/narrations/${made.body.id}/generate`, {})).status, 202);
   await settled(f);
+  assert.equal((await f.post(`/audio-production/narrations/${made.body.id}/approve`, {})).status, 200);
   assert.equal((await one(f, made.body.id)).state, 'ready');
   assert.equal((await put(f, `/narrations/${made.body.id}`, { language: 'fr' })).status, 400);
   const changed = await put(f, `/narrations/${made.body.id}`, { language: 'tl' });
