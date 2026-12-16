@@ -2,6 +2,14 @@
 
 - Cues in Narration and the other audio sections fold into one toggle per scene and, inside it, one per shot with its status. Only the first shot starts open. Choosing a line on the cue timeline or in the synchronization report opens the toggles around it. Test: `tests/browser-voice-clone-video.mjs` (1280, 390, 320 px).
 
+## Shot video prompt, and copying on a phone (2026-12-16)
+
+- A shot's artwork actions offer Copy Entire Shot Prompt (Image) and, for an animated shot, Copy Entire Shot Prompt (Video).
+- The external prompt popup says Copied or why it could not copy beside the Copy button. It was said at the top of the form, scrolled out of view on a phone. A refused copy leaves the text selected, a loading prompt says so on the button, and a failed load offers Try again.
+- Publish & Export and the audio validation report now copy through `copyText`, which has the phone fallback.
+- A video prompt lists the references its coverage needs: characters, objects, place and frames, and names the ones with no approved picture yet. It also loads the production plan once instead of twice.
+- Verification: typecheck; `npm test` 1356 pass, 4 skipped, 0 fail; `npm run test:browser` 187 of 188 passed, and the one failure asserted the old loading-button label, was updated and passes on its own. Checked at iPhone width in Chrome on a copy of the real workspace. Not run: Safari on a real iPhone.
+
 ## Scene generation: fixes from the failure review (2026-12-16)
 
 - Narration word counts and dialogue line counts that are slightly off are divided again (at sentence ends where one is close). Counts nowhere near the script are still refused.

@@ -32,7 +32,8 @@ function PromptWorkspace({title,kind,contentKey,promptTypes,promptType,onPromptT
 }){
  const defaultProfile=kind==='image'?'universal':'universal-video';
  const [selectedProfile,setSelectedProfile]=useState(()=>savedProfile(kind,profile||defaultProfile)),[appearance,setAppearance]=useState(selectedAppearance),[compiled,setCompiled]=useState<ExternalWorkspaceResult>(()=>editorResult({positive,negative,warnings,attachments,appearanceStates,seconds},profile,kind)),[text,setText]=useState(()=>editorResult({positive,negative},profile,kind).positive),[negativeText,setNegativeText]=useState(()=>editorResult({positive,negative},profile,kind).negative),[busy,setBusy]=useState(loadOnOpen),[copyStatus,setCopyStatus]=useState(initialNotice),[downloadStatus,setDownloadStatus]=useState(''),[downloading,setDownloading]=useState(false),[reviewOpen,setReviewOpen]=useState(false);
- const dialog=useRef<HTMLDialogElement>(null),opening=useRef(false),requestVersion=useRef(0);
+ const [loadFailed,setLoadFailed]=useState(false);
+ const dialog=useRef<HTMLDialogElement>(null),opening=useRef(false),requestVersion=useRef(0),positiveField=useRef<HTMLTextAreaElement>(null),negativeField=useRef<HTMLTextAreaElement>(null);
  const initial=editorResult({positive,negative,warnings,attachments,appearanceStates,seconds},profile,kind);
  const warningsKey=JSON.stringify(warnings),attachmentsKey=JSON.stringify(attachments),appearanceStatesKey=JSON.stringify(appearanceStates);
  useEffect(()=>{dialog.current?.showModal();return()=>{requestVersion.current++;dialog.current?.close();};},[]);
@@ -43,7 +44,7 @@ function PromptWorkspace({title,kind,contentKey,promptTypes,promptType,onPromptT
   if(!isExternalProfileForMedia(nextProfile,kind)||!reload)return;
   if(confirmEdits&&isEdited()&&!window.confirm('Discard your temporary prompt edits and load the selected profile/state?'))return;
   const version=++requestVersion.current;
-  setBusy(true);setCopyStatus('');setDownloadStatus('');
+  setBusy(true);setLoadFailed(false);setCopyStatus('');setDownloadStatus('');
   try{
    const loaded=await reload(nextProfile,nextAppearance);
    if(version!==requestVersion.current)return;
@@ -53,7 +54,8 @@ function PromptWorkspace({title,kind,contentKey,promptTypes,promptType,onPromptT
   }catch(error){
    if(version!==requestVersion.current)return;
    setCompiled(old=>({...old,warnings:[...(old.warnings??[]),{code:'prompt-reload',level:'review',message:(error as Error).message,action:'The previous compiled prompt and attachments are still available.'}]}));
-   setCopyStatus('Could not reload this prompt. Your previous prompt and edits are preserved.');
+   setLoadFailed(true);
+   setCopyStatus(text.trim()?'Could not reload this prompt. Your previous prompt and edits are preserved.':'Could not load this prompt. Check the connection to WanderHub and try again.');
   }finally{if(version===requestVersion.current)setBusy(false);}
  }
  const promptAssetType=compiled.assetType??(kind==='video'?'video':'character-reference');
@@ -90,7 +92,12 @@ function PromptWorkspace({title,kind,contentKey,promptTypes,promptType,onPromptT
   if(busy)return;
   if(blockingFindings.length){setReviewOpen(true);setCopyStatus('Resolve the blocking issue before copying.');return;}
   try{await copyText(value);setCopyStatus(label==='Prompt'?'Copied. Attach references separately.':label+' copied. Attach references separately.');onCopied?.();}
-  catch{setCopyStatus('Clipboard unavailable. Select and copy the prompt text.');}
+  catch{
+   // Nothing can be put on the clipboard for them, so leave the text one tap from the phone’s own Copy.
+   const field=label==='Negative prompt'?negativeField.current:positiveField.current;
+   field?.scrollIntoView({block:'nearest'});field?.focus({preventScroll:true});field?.setSelectionRange(0,field.value.length);
+   setCopyStatus('Your browser didn’t allow copying. The text is selected: tap Copy in the menu, or copy it by hand.');
+  }
  };
  return <dialog className="external-prompt-dialog" ref={dialog} aria-label={title} aria-modal="true" onCancel={event=>{event.preventDefault();onClose();}}>
   <div className="dialog-title"><h2>{title}</h2><button type="button" className="icon" aria-label="Close" onClick={onClose}><X/></button></div>
@@ -99,15 +106,18 @@ function PromptWorkspace({title,kind,contentKey,promptTypes,promptType,onPromptT
    <small>Prompt type: {kind}{compiled.seconds!==undefined?` · Target duration: ${compiled.seconds} seconds`:''}</small>
    <label>Target generator<select value={selectedProfile} disabled={busy} onChange={event=>void load(event.target.value,appearance)}>{externalProfileOptions(kind).map(option=><option key={option.id} value={option.id}>{option.label}</option>)}</select></label>
    {!!compiled.appearanceStates?.length&&<><label>Character appearance state<select value={appearance} disabled={busy} onChange={event=>void load(selectedProfile,event.target.value)}><option value="">Approved reference appearance</option>{compiled.appearanceStates.map(state=><option key={state.sequenceId+'|'+state.stateId} value={state.sequenceId+'|'+state.stateId}>{state.state}</option>)}</select></label>{appearance&&compiled.appearanceStates.find(state=>state.sequenceId+'|'+state.stateId===appearance)?.appearanceDetails&&<small className="external-appearance-details">{compiled.appearanceStates.find(state=>state.sequenceId+'|'+state.stateId===appearance)?.appearanceDetails}</small>}</>}
-   {busy&&<p role="status">Loading prompt…</p>}{copyStatus&&<p role="status">{copyStatus}</p>}{downloadStatus&&<p role="status">{downloadStatus}</p>}
+   {downloadStatus&&<p role="status">{downloadStatus}</p>}
    {reviewFindings.length>0&&<details className="external-review" open={reviewOpen?true:undefined} onToggle={event=>setReviewOpen(event.currentTarget.open)}><summary>Review ({reviewCount})</summary><div className="external-review-items">{reviewFindings.map(warning=><p key={warning.code??warning.message} role={warning.level==='blocking'?'alert':'status'}><strong>{warning.level==='blocking'?'Needs attention':'Review'}:</strong> {warning.message}{warning.action?' '+warning.action:''}</p>)}</div></details>}
-   <label>Prompt instructions<textarea rows={12} aria-label="Complete prompt instructions" value={text} disabled={busy} onChange={event=>setText(event.target.value)}/></label>
-   {separatePromptFields&&<label>Negative instructions<textarea rows={4} aria-label="Negative instructions" value={negativeText} disabled={busy} onChange={event=>setNegativeText(event.target.value)}/></label>}
+   <label>Prompt instructions<textarea ref={positiveField} rows={12} aria-label="Complete prompt instructions" value={text} disabled={busy} onChange={event=>setText(event.target.value)}/></label>
+   {separatePromptFields&&<label>Negative instructions<textarea ref={negativeField} rows={4} aria-label="Negative instructions" value={negativeText} disabled={busy} onChange={event=>setNegativeText(event.target.value)}/></label>}
    <details className="external-final-preview"><summary>Exact text copied</summary><pre>{clipboardText}</pre></details>
    <details className="external-prompt-details"><summary>Details</summary><dl>{compiled.renderingStyle&&<div><dt>Rendering style</dt><dd>{compiled.renderingStyle}</dd></div>}{compiled.aspectRatio&&<div><dt>Aspect ratio</dt><dd>{compiled.aspectRatio}</dd></div>}{compiled.seconds!==undefined&&<div><dt>Resolved duration</dt><dd>{compiled.seconds} seconds</dd></div>}{compiled.compilerVersion&&<div><dt>Compiler</dt><dd>{compiled.compilerVersion}</dd></div>}<div><dt>Profile</dt><dd>{selectedProfile}</dd></div>{(compiled.provenance||compiled.note)&&<div><dt>Prompt source</dt><dd>{compiled.provenance??compiled.note}</dd></div>}{informationalFindings.length>0&&<div><dt>Notes</dt><dd>{informationalFindings.map(warning=><p key={warning.code??warning.message}>{warning.message}{warning.action?' '+warning.action:''}</p>)}</dd></div>}</dl></details>
    <div className="inline"><button type="button" disabled={busy||!isEdited()} onClick={()=>{setText(compiled.positive);setNegativeText(compiled.negative);setCopyStatus('Compiled prompt restored.');}}>Restore compiled prompt</button></div>
    {!!compiled.attachments?.filter(attachmentAvailable).length&&<div className="prompt-references" aria-label="Recommended reference images"><div className="prompt-reference-heading"><strong>Recommended reference images</strong> <button type="button" disabled={busy||downloading} onClick={()=>void downloadAll()}>{downloading?'Preparing ZIP…':'Download all (ZIP)'}</button></div><div className="prompt-reference-grid">{compiled.attachments.filter(attachmentAvailable).map(item=><div key={item.entryId} className="prompt-reference-item"><a href={media(item.assetId)} target="_blank" rel="noreferrer" title={item.title}><img alt={item.title} src={media(item.assetId)}/></a><strong>{item.label}</strong><small>{item.role} · {item.approvalStatus}</small><small>Version {item.versionId}</small><small>{item.purpose}</small><a href={media(item.assetId)} download={item.filename}>Download {item.filename}</a></div>)}</div></div>}
   </div>
-  <div className="dialog-actions">{separatePromptFields?<><button type="button" className="primary" disabled={busy||blockingFindings.length>0} onClick={()=>void copy(text,'Positive prompt')}>Copy Positive</button><button type="button" disabled={busy||blockingFindings.length>0||!negativeText} onClick={()=>void copy(negativeText,'Negative prompt')}>Copy Negative</button><button type="button" disabled={busy||blockingFindings.length>0} onClick={()=>void copy(clipboardText,'Both prompts')}>Copy Both</button></>:<button type="button" className="primary" disabled={busy||blockingFindings.length>0} onClick={()=>void copy()}>Copy Prompt</button>}<button type="button" onClick={onClose}>Close</button></div>
+  <div className="dialog-actions">
+   {/* Said beside the Copy button: the top of the form is usually scrolled out of view on a phone. */}
+   {copyStatus&&<p role="status" className="external-copy-status">{copyStatus}</p>}
+   {busy?<button type="button" className="primary" disabled>Loading prompt…</button>:loadFailed&&!text.trim()?<button type="button" className="primary" onClick={()=>void load(selectedProfile,appearance,false)}>Try again</button>:separatePromptFields?<><button type="button" className="primary" disabled={busy||blockingFindings.length>0} onClick={()=>void copy(text,'Positive prompt')}>Copy Positive</button><button type="button" disabled={busy||blockingFindings.length>0||!negativeText} onClick={()=>void copy(negativeText,'Negative prompt')}>Copy Negative</button><button type="button" disabled={busy||blockingFindings.length>0} onClick={()=>void copy(clipboardText,'Both prompts')}>Copy Both</button></>:<button type="button" className="primary" disabled={busy||blockingFindings.length>0} onClick={()=>void copy()}>Copy Prompt</button>}<button type="button" onClick={onClose}>Close</button></div>
  </dialog>;
 }

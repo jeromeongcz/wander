@@ -1,3 +1,4 @@
+import {frameKind} from './frame-actions.tsx';
 import {PlaybackWorkspace} from './playback-workspace.tsx';
 import type {Production} from './use-production.ts';
 import {BulkArtwork} from './bulk-artwork.tsx';
@@ -8,7 +9,7 @@ import {SceneEditor} from './scene-editor.tsx';
 
 /** Scene Keyframes: one shot with its player and keyframes, or a scene’s player and artwork actions. */
 export function KeyframeSelection({production}:{production:Production}){
-  const {project,actionSlot,base,shotSeek,setShotSeek,motionConfirmation,setMotionConfirmation,sheet,scene,setShotPlaybackRetry,fps,busy,scopedShots,rows,approvedStates,covered,missing,deferred,prepared,unprepared,approved,currentVisuals,acceptedVisuals,correctionVisuals,unreviewedVisuals,outdated,selectedShot,shotStates,shotCoveredStates,entireShotVideo,openingRow,shotFrames,setBatchUploadOpen,shotPromptStates,setShotPromptOpen,shotDecision,currentPlayback,nativeShot,nativeVisual,nativeMotionLabel,stillPreview,motionConfirmationKey,shotVisuals,sceneShots,allShots,setScenePromptOpen,setSceneUploadOpen,sceneRun,focusFrame,refNeeds,referenceStage,scopeHelp,shotAction,act,reviewExistingArtwork}=production;
+  const {project,actionSlot,base,shotSeek,setShotSeek,motionConfirmation,setMotionConfirmation,sheet,scene,setShotPlaybackRetry,fps,busy,scopedShots,rows,approvedStates,covered,missing,deferred,prepared,unprepared,approved,currentVisuals,acceptedVisuals,correctionVisuals,unreviewedVisuals,outdated,selectedShot,shotStates,shotCoveredStates,entireShotVideo,openingRow,shotFrames,setBatchUploadOpen,shotPromptStates,setShotPromptOpen,viewPrompt,shotDecision,currentPlayback,nativeShot,nativeVisual,nativeMotionLabel,stillPreview,motionConfirmationKey,shotVisuals,sceneShots,allShots,setScenePromptOpen,setSceneUploadOpen,sceneRun,focusFrame,refNeeds,referenceStage,scopeHelp,shotAction,act,reviewExistingArtwork}=production;
   if(!sheet)return null;
   const {editing}=production;
   return <>
@@ -20,7 +21,7 @@ export function KeyframeSelection({production}:{production:Production}){
               <p id="sequence-generation-help">{shotAction.help}</p>
               <button type="button" className="primary" aria-describedby="sequence-generation-help" disabled={shotAction.disabled} onClick={shotAction.run}>{shotAction.label}</button>
               <BulkArtwork production={production}/>
-              <ShotExternalButtons ids={{copy:'shot-copy-prompt',upload:'shot-upload-images'}} copy={()=>setShotPromptOpen(true)} upload={()=>setBatchUploadOpen(true)} copyDisabled={!shotPromptStates.length} uploadDisabled={busy||!shotFrames.length}/>
+              <ShotExternalButtons ids={{copy:'shot-copy-prompt',upload:'shot-upload-images'}} copy={()=>setShotPromptOpen(true)} video={frameKind(production,openingRow)==='opening'?{id:'shot-copy-video-prompt',copy:()=>void viewPrompt(selectedShot.title,openingRow.fingerprint,'video','shot')}:undefined} upload={()=>setBatchUploadOpen(true)} copyDisabled={!shotPromptStates.length} uploadDisabled={busy||!shotFrames.length}/>
             </div>
           <MotionReview production={production}/>
         </>:(()=>{const complete=rows.length>0&&approved+covered>=rows.length;const actions=<div className="selection-step selection-artwork" role="group" aria-label="Artwork actions">

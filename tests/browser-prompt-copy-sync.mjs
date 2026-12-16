@@ -44,7 +44,8 @@ test('current image/video editor, exact preview and clipboard stay synchronized 
  // Complete-shot replaces an in-flight interval load; the late interval must not overwrite it.
  delayed='opening';const requestStarted=new Promise(resolve=>{started=resolve;});
  await dialog().getByLabel('Prompt type',{exact:true}).selectOption('opening');await requestStarted;
- assert.equal(await dialog().getByRole('button',{name:'Copy Prompt',exact:true}).isDisabled(),true);
+ assert.equal(await dialog().getByRole('button',{name:'Loading prompt…',exact:true}).isDisabled(),true);
+ assert.equal(await dialog().getByRole('button',{name:'Copy Prompt',exact:true}).count(),0);
  await dialog().getByLabel('Prompt type',{exact:true}).selectOption('shot');await waitText('shot','universal-video');
  const oldResponse=page.waitForResponse(response=>response.url().includes('coverage=opening'));
  release();await oldResponse;await page.waitForTimeout(100);await checkCopy();

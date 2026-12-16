@@ -105,7 +105,7 @@ test('Copy Prompt opens one opaque shared workspace, reformats, restores and cop
   await page.evaluate(()=>{document.execCommand=()=>false;});
   await page.evaluate(()=>Object.defineProperty(navigator,'clipboard',{configurable:true,value:{writeText:async()=>{throw new Error('fixture clipboard denial');},readText:async()=>''}}));
   await dialog.getByRole('button',{name:'Copy Prompt'}).click();
-  await dialog.getByText('Clipboard unavailable. Select and copy the prompt text.',{exact:true}).waitFor();
+  await dialog.getByText('Your browser didn’t allow copying. The text is selected: tap Copy in the menu, or copy it by hand.',{exact:true}).waitFor();
   assert.equal(await dialog.getByText('Character reference',{exact:true}).count(),1,'clipboard failure keeps reference attachments in the same dialog');
   assert.equal(await dialog.isVisible(),true,'clipboard failure does not open another popup');
 

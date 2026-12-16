@@ -3254,3 +3254,5 @@ dialog.fit-popup{width:min(460px,calc(100vw - 24px))}
 .fit-editor textarea{width:100%;min-width:0}
 .narration-changed{display:grid;gap:6px}
 .narration-changed button{min-height:44px}
+
+.external-prompt-dialog .dialog-actions .external-copy-status{flex:1 0 100%;margin:0;font-size:.85rem;line-height:1.35;color:var(--fg)}

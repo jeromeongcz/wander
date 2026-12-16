@@ -1,4 +1,5 @@
 import {motionBudgetFinding} from '../../shared/motion-coverage.ts';
+import {shotReferences,unlistedCast} from '../../shared/shot-references.ts';
 import {needsGeneration} from '../../shared/reference-eligibility.ts';
 import {anonymousImportance} from '../../shared/sequences.ts';
 import {mapSequenceLayerFrames} from '../../shared/sequence-frame.ts';
@@ -740,14 +741,14 @@ export function createSequenceProduction({store,creative,imagegen,publish,media,
    * uses the same interval as the upload check, so the copied length matches what the upload needs. */
   function videoPrompt(id,fingerprint,coverage,profile='universal-video'){
     if(!isExternalProfileForMedia(profile,'video'))throw err(400,'Choose a video prompt profile.');
-    const {plan,shots}=load(id);
+    const loaded=load(id),{plan,shots}=loaded;
     const sequence=openingSequences(plan).find(s=>s.assets.includes(fingerprint));
     const asset=plan.assets.find(x=>x.fingerprint===fingerprint);
     if(!sequence||!asset)throw err(404,'This picture is not an opening frame or a keyframe in the approved plan.');
     const opening=sequence.assets[0]===fingerprint;
     if(opening&&coverage!=='opening'&&coverage!=='shot')throw err(400,'Choose the opening interval or the entire shot.');
     if(!opening&&coverage!=='keyframe')throw err(400,'Keyframe video uses keyframe coverage.');
-    const interval=opening?openingCoverage(id,fingerprint,coverage):keyframeCoverage(id,fingerprint,coverage);
+    const interval=opening?openingCoverage(id,fingerprint,coverage,loaded):keyframeCoverage(id,fingerprint,coverage,loaded);
     const project=get('SELECT format FROM projects WHERE id=?',id);
     const startPrompt=plan.externalPrompts?.get(fingerprint);
     if(!startPrompt?.positive)throw err(409,'This picture has no resolved external visual state.');
@@ -780,16 +781,37 @@ export function createSequenceProduction({store,creative,imagegen,publish,media,
     compile.warnings.push(...validateExternalPrompt({assetType:'video',positive:compile.positive,negative:compile.negative,attachments:compile.attachments,
       durationSeconds:compile.durationSeconds,requiredDurationSeconds:interval.requiredSeconds}));
     const formatted=profileExternalPrompt(compile,profile);
-    const seconds=interval.requiredSeconds,manifest=pictureReferenceManifest(id,plan,asset);
-    const frameAttachments=[asset,endAsset].filter((item,index,array)=>item?.assetId&&array.findIndex(v=>v?.fingerprint===item.fingerprint)===index).flatMap(item=>{
-      const media=get('SELECT mime FROM assets WHERE id=?',item.assetId);
-      if(!media)return [];
-      const role=item.fingerprint===fingerprint?'approved starting frame':'approved ending frame';
+    // Everything the clip needs, not just what its first picture needs: the identities and pictures of every state it covers.
+    const identities=selectedFrames.flatMap(frame=>frame.visualContext?.identities??[]);
+    const libraryReferenceIds=[...new Set(selectedFrames.flatMap(frame=>frame.libraryReferenceIds??[]))];
+    const seconds=interval.requiredSeconds,manifest=pictureReferenceManifest(id,plan,{libraryReferenceIds,visualContext:{identities}});
+    const frameName=item=>{const at=sequence.assets.indexOf(item.fingerprint);return at?'Keyframe '+at:'Opening Frame';};
+    const frameAttachments=[],notReady=[];
+    for(const item of selectedFrames){
+      const media=item.assetId&&get('SELECT mime FROM assets WHERE id=?',item.assetId);
+      if(!media){notReady.push(frameName(item));continue;}
+      if(frameAttachments.some(other=>other.assetId===item.assetId))continue;
+      const role=item.fingerprint===fingerprint?'approved starting frame':item.fingerprint===endFingerprint?'approved ending frame':'approved keyframe '+sequence.assets.indexOf(item.fingerprint);
       const filename=`wanderhub-${role.replaceAll(' ','-')}-${item.assetId.slice(0,8)}.${({ 'image/png':'png','image/jpeg':'jpg','image/webp':'webp' })[media.mime]??'img'}`;
-      return [{assetId:item.assetId,versionId:item.assetId,filename,label:role,subject:asset.name,role,approvalStatus:'approved',purpose:'Use this exact approved frame as a visual state reference.',entryId:item.assetId,available:true,title:role}];
-    });
-    const attachments=[...manifest.attachments,...frameAttachments],warnings=[...formatted.warnings,...manifest.warnings];
-    const attachmentText=attachments.length?'\n\nRecommended reference attachments\nAttach these approved images separately; copying the prompt does not attach files.\n'+attachments.map((item,i)=>`Reference ${i+1} — ${item.label} (${item.filename}): ${item.purpose}`).join('\n'):'';
+      frameAttachments.push({assetId:item.assetId,versionId:item.assetId,filename,label:role,subject:item.name,role,approvalStatus:'approved',purpose:'Use this exact approved frame as a visual state reference.',entryId:item.assetId,available:true,title:role});
+    }
+    // The shot's characters, objects and place, as the image prompt lists them. An approved picture is attached even when no
+    // single state names it; the rest are named, so nothing the clip needs is left out silently.
+    const cast=shot?.cast??[],saved=imagegen.requirements?.list().filter(row=>row.project_id===id)??[];
+    const castAttachments=[],waiting=[];
+    for(const item of shotReferences(cast,saved)){
+      const kind=item.kind==='background'?'environment':item.kind;
+      if(item.need!=='attach'){waiting.push(`${item.name} (${kind})`);continue;}
+      if(manifest.attachments.some(other=>other.assetId===item.assetId))continue;
+      const role={character:'character identity',object:'object appearance',background:'environment design'}[item.kind];
+      castAttachments.push({assetId:item.assetId,versionId:item.assetId,filename:item.file,label:item.name,subject:item.name,role,approvalStatus:'approved',purpose:`Preserve the approved ${kind}’s appearance.`,entryId:item.id,available:true,title:item.name});
+    }
+    for(const name of unlistedCast(cast,saved))waiting.push(name);
+    const attachments=[...manifest.attachments,...castAttachments,...frameAttachments],warnings=[...formatted.warnings,...manifest.warnings];
+    const missingLines=[...new Set([...waiting,...notReady])].map(name=>`- ${name} — no approved picture yet`);
+    const attachmentText=attachments.length||missingLines.length?'\n\nRequired references for this '+(coverage==='shot'?'shot':'interval')
+      +(attachments.length?'\nAttach these approved images separately; copying the prompt does not attach files.\n'+attachments.map((item,i)=>`Reference ${i+1} — ${item.label} (${item.filename}): ${item.purpose}`).join('\n'):'')
+      +(missingLines.length?'\n'+(attachments.length?'\nAlso required, but not ready to attach\n':'')+missingLines.join('\n'):''):'';
     const positive=formatted.positive+attachmentText;
     return {fingerprint,name:asset.name,profile:'video',generatorProfile:profile,assetType:'video',compilerVersion:formatted.compilerVersion,renderingStyle:formatted.renderingStyle,coverage:interval.coverage,startSeconds:interval.startSeconds,endSeconds:interval.endSeconds,requiredSeconds:seconds,
       durationSeconds:seconds,aspectRatio:project?.format??null,positive,negative:formatted.negative,prompt:positive,attachments,warnings,omitted:[],words:positive.split(/\s+/).filter(Boolean).length,

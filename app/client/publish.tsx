@@ -1,3 +1,4 @@
+import {copyText} from './copy-text.ts';
 import { useEffect, useState } from 'react';
 import { Check, Copy, Download } from 'lucide-react';
 import { request } from './api.ts';
@@ -68,7 +69,7 @@ export function PublishKitPanel({project,scenes,assets,saved,plan,exports,refres
       <label>{platform==='tiktok'||platform==='instagram'?'Caption':'Description'} {count(meta.text.length,textMax(platform))}
         <textarea rows={5} value={meta.text} maxLength={textMax(platform)} onChange={e=>setMeta({text:e.target.value})}/></label>
       <div className="inline"><button type="button" onClick={()=>setMeta({title:meta.title||kit.title,text:platformText(kit,platform)})}>Build from description and hashtags</button>
-        <button type="button" onClick={()=>{void navigator.clipboard?.writeText(meta.text).then(()=>setStatus('Copied.'),()=>setError('The browser blocked copying. Select the text instead.'));}}><Copy size={15}/> Copy</button></div>
+        <button type="button" onClick={()=>{void copyText(meta.text).then(()=>setStatus('Copied.'),()=>setError('The browser blocked copying. Select the text instead.'));}}><Copy size={15}/> Copy</button></div>
       {platform==='instagram'&&kit.hashtags.length>limits.hashtags&&<small className="error">Instagram allows at most {limits.hashtags} hashtags.</small>}
     </fieldset>
     <div className="inline"><button className="primary" disabled={!!busy||conflict||!dirty} onClick={()=>void save()}><Check size={16}/> Save publishing kit</button>

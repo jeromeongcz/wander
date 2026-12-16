@@ -1,3 +1,4 @@
+import {copyText} from './copy-text.ts';
 import { useState } from 'react';
 import { request } from './api.ts';
 import { TextDownload } from './audio-download.tsx';
@@ -14,7 +15,7 @@ export function ValidationPanel() {
   const [busy, setBusy] = useState(false);
   const [copied, setCopied] = useState(false);
   const check = async () => { setBusy(true); setError(''); setCopied(false); try { setReport(await request<Report>('/audio-production/validation')); } catch (e) { setError(e instanceof Error ? e.message : 'The check did not work.'); } finally { setBusy(false); } };
-  const copy = async () => { try { await navigator.clipboard.writeText(report!.text); setCopied(true); } catch { setError('The report could not be copied. Select it and copy it by hand.'); } };
+  const copy = async () => { try { await copyText(report!.text); setCopied(true); } catch { setError('The report could not be copied. Select it and copy it by hand.'); } };
 
   return <div className="panel audio-validation" aria-labelledby="audio-validation-title">
     <h2 id="audio-validation-title">This computer</h2>
