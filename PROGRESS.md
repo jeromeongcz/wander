@@ -1,3 +1,14 @@
+## Audio Production — Phase 11: Cross-platform validation and final documents (2026-12-16)
+
+Looking, not assuming. No new engine, download, paid API or visual generation.
+
+- **This computer:** Audio Production → This computer → Check this computer lists FFmpeg and FFprobe (found, version), which features work (recordings and reference samples, enhanced copies, mixing, narration and dialogue, using audio in a video, optional cue placement), which need setup and which are not available, each with a plain reason. A feature that needs an FFmpeg filter this FFmpeg lacks (loudnorm, sidechaincompress, concat and so on) is reported as unavailable by name while the others keep working. Low disk space and low memory are warned about. It says whether this kind of computer is the one that was tested, shows speed and memory measured from the real voice clips made here, and gives a plain-text report to copy that names no folders or user names.
+- **Honest platform reporting:** tested by the author: macOS on Apple silicon (M1, 16 GB, macOS 26). Not tested: Windows, Linux, Macs with an Intel processor. On those the voice engine is reported unavailable with its reason, and every other feature is marked as expected to work but not verified.
+- **Windows CI:** a new "Audio Production tests" step runs the unit tests that do not need the engine on GitHub's Windows runner (soft-failing like the external audio step). Tests that use the shell-script stand-in engine skip on Windows. The step has not been seen to run yet, because it only runs once this pull request is on GitHub.
+- **Real check on this Mac:** the report ran in 0.03 s with the real engine connected. It first reported enhancement, mixing and narration as unavailable although they work here: the FFmpeg 9.1 filter list has two flag columns, not three. That was a real bug the stand-in tests could not catch; the parser now reads both formats (tested) and the real report shows every feature working.
+- **Final document:** `docs/AUDIO-PRODUCTION.md` lists every phase, the rules the program keeps (consent, synthetic labelling, languages, no silent actions, safety, originals never changed), what is verified and what is not, and the known limits.
+- Not done: no Windows or Linux run by a person; no automatic remedy for a missing FFmpeg (it says what to install); no speed benchmark beyond what real clips measured.
+
 ## Audio Production — Phase 10: Music bed and mixing (2026-12-16)
 
 Local ffmpeg only. WanderHub does not supply, download or generate music: the person brings a music file of their own. No new engine, no paid API, nothing visual.

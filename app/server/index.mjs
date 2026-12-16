@@ -32,6 +32,7 @@ import { createAudioLibrary, LibraryError } from './audio-production/library.mjs
 import { createNarrations } from './audio-production/narration.mjs';
 import { createEnhancer } from './audio-production/enhance.mjs';
 import { createMixer } from './audio-production/mix.mjs';
+import { createValidation } from './audio-production/validation.mjs';
 import { createVoiceEngines } from './audio-production/engines/index.mjs';
 import { EngineError } from './audio-production/engines/zonos3.mjs';
 import { createMediaCandidates, MediaCandidateError } from './media-candidates.mjs';
@@ -154,6 +155,7 @@ export async function start({port=4318, dir=join(mainDir,'workspace'), developme
   const heavyLock=createHeavyLock({store,lockDir:machineLock?lockDirectory():null});
   const voiceEngines=createVoiceEngines({store,library:audioLibrary,profiles:voiceProfiles,media,lock:heavyLock,publish,...engineOptions});
   const enhancer=createEnhancer({store,library:audioLibrary,media,publish});
+  const validation=createValidation({store,media,engines:voiceEngines,recognizer});
   const mixer=createMixer({store,library:audioLibrary,media,publish});
   const narrations=createNarrations({store,library:audioLibrary,profiles:voiceProfiles,engines:voiceEngines,media,publish});
   const exporter=await createExporter({store,dir,media,publish,motion,sound,creative,timeline,renderer,lock:heavyLock,sequences:sequenceProvider});
@@ -429,6 +431,7 @@ export async function start({port=4318, dir=join(mainDir,'workspace'), developme
           const saved=await audioLibrary.upload({name,size:Number(req.headers['content-length']),contentType:req.headers['content-type'],stream:req});
           publish();return reply(res,201,saved);
         }
+        if(p==='/api/audio-production/validation'&&method==='GET')return reply(res,200,await validation.report());
         if(p==='/api/audio-production/mixes'&&method==='POST')return reply(res,202,mixer.mix(await jsonBody(req,4_000)));
         if(p==='/api/audio-production/mixes/cancel'&&method==='POST')return reply(res,200,mixer.cancel());
         const enhanceItem=new RegExp(`^/api/audio-production/library/(${uuid})/(enhance|enhance/cancel)$`).exec(p);

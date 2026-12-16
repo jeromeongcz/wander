@@ -6,7 +6,7 @@ import { join } from 'node:path';
 import { createHash } from 'node:crypto';
 import { app, until } from './helpers/app-fixtures.mjs';
 import { wavOf } from './helpers/synthetic-recording.mjs';
-import { fakeEngine } from './helpers/fake-engine.mjs';
+import { fakeEngine, NO_SHELL } from './helpers/fake-engine.mjs';
 
 const recognizer = { status: async () => ({ engine: { found: false }, model: { installed: false }, languages: [], download: { state: 'idle' } }) };
 const settled = f => until(async () => (await f.state()).jobs.every(j => j.state !== 'running'), 'work did not finish', 40000);
@@ -72,7 +72,7 @@ test('enhancement refuses what it cannot do and says why', async t => {
   assert.equal((await f.post(`/audio-production/library/${made.id}/enhance/cancel`, {})).status, 409, 'nothing to cancel');
 });
 
-test('an enhanced copy of an AI voice stays marked as synthetic, and goes when its original goes', async t => {
+test('an enhanced copy of an AI voice stays marked as synthetic, and goes when its original goes', { skip: NO_SHELL }, async t => {
   const root = await mkdtemp(join(tmpdir(), 'enhance-')); t.after(() => rm(root, { recursive: true, force: true }));
   const fake = await fakeEngine(root);
   const f = await app(t, { recognizer, engine: { readMachine: async () => ({ pressure: 1, swapMb: 100 }), pollMs: 20 } });

@@ -5,7 +5,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { app, until } from './helpers/app-fixtures.mjs';
 import { wavOf } from './helpers/synthetic-recording.mjs';
-import { fakeEngine } from './helpers/fake-engine.mjs';
+import { fakeEngine, NO_SHELL } from './helpers/fake-engine.mjs';
 
 const recognizer = { status: async () => ({ engine: { found: false }, model: { installed: false }, languages: [], download: { state: 'idle' } }) };
 const rights = { confirmed: true, statement: 'I made this music and may use it.' };
@@ -84,7 +84,7 @@ test('a mix needs a voice, music, a confirmation of the music rights and sensibl
   await settled(f);
 });
 
-test('a mix of an AI voice stays marked as synthetic, and goes when its voice goes', async t => {
+test('a mix of an AI voice stays marked as synthetic, and goes when its voice goes', { skip: NO_SHELL }, async t => {
   const root = await mkdtemp(join(tmpdir(), 'mixing-')); t.after(() => rm(root, { recursive: true, force: true }));
   const fake = await fakeEngine(root);
   const f = await app(t, { recognizer, engine: { readMachine: async () => ({ pressure: 1, swapMb: 100 }), pollMs: 20 } });
