@@ -15,6 +15,7 @@ export function SyncReportCard({production}:{production:Production}){
   const [only,setOnly]=useState(true),[index,setIndex]=useState(0);
   if(!report||!report.rows.length)return null;
   const rows=only?report.rows.filter(row=>attention(row.status)):report.rows,{summary}=report,fixable=summary.trimmable;
+  const long=summary['too-long']+summary.trimmable;
   const go=(cueId:string)=>{setAudioEditId(cueId);revealCue(project.id,cueId,'center');};
   const next=()=>{const list=report.rows.filter(row=>attention(row.status));if(!list.length)return;const at=index%list.length;setIndex(at+1);go(list[at]!.cueId);};
   return <details className="audio-group sync-report"><summary><strong>Synchronization report</strong>
@@ -22,7 +23,8 @@ export function SyncReportCard({production}:{production:Production}){
     <div className="form">
       <ul className="sync-counts" aria-label="Report summary">{(Object.keys(label) as SyncStatus[]).filter(status=>summary[status]>0).map(status=><li key={status} data-status={status}>{label[status]}: {summary[status]}</li>)}</ul>
       <div className="audio-cue-actions">
-        <button type="button" className="primary" disabled={busy||!fixable} title={fixable?undefined:'Nothing can be shortened safely'} onClick={()=>void act('Fixing safe timing','/fix-timing',{})}><Wrench size={15} aria-hidden="true"/> Fix all safe timing issues ({fixable})</button>
+        <button type="button" className="primary" disabled={busy||!long} title={long?undefined:'No line is too long'} onClick={()=>void act('Fitting narration','/audio-fit',{auto:true})}><Wrench size={15} aria-hidden="true"/> Fix all Too Long lines ({long})</button>
+        {fixable>0&&<button type="button" disabled={busy} onClick={()=>void act('Fixing safe timing','/fix-timing',{})}>Only cut silence, and let me approve each ({fixable})</button>}
         <button type="button" disabled={summary.total===summary['in-sync']} onClick={next}>Review next cue to look at</button>
         <label className="audio-enabled"><input type="checkbox" checked={only} onChange={event=>setOnly(event.target.checked)}/> Only cues to look at</label>
       </div>
@@ -37,7 +39,7 @@ export function SyncReportCard({production}:{production:Production}){
         </div>)}
         {!rows.length&&<p className="muted">Every cue fits its slot.</p>}
       </div>
-      <small className="muted">The report compares each recording with the time its shot gives it. Only silence is ever removed, never a word, and new takes wait until you use them. Longer lines need a shorter line, a longer shot or another recording.</small>
+      <small className="muted">The report compares each recording with the time its shot gives it. Fix all cuts the dead air around a line first, then speeds it up by 15% at most. A line that needs more is left alone. You can undo any line from Trim and speed.</small>
     </div>
   </details>;
 }

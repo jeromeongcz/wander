@@ -249,7 +249,7 @@ test('the synchronization report lists every cue, disables the fix when nothing 
   const ui=await open(t);
   const report=ui.audio.locator('details.sync-report');await report.locator('summary').click();
   await report.getByText('No recording:',{exact:false}).first().waitFor();
-  assert.equal(await report.getByRole('button',{name:/Fix all safe timing issues \(0\)/}).isDisabled(),true);
+  assert.equal(await report.getByRole('button',{name:/Fix all Too Long lines \(0\)/}).isDisabled(),true);
   const table=report.getByRole('table',{name:'Synchronization report'});
   await table.getByText('No recording',{exact:true}).first().waitFor();
   await report.getByRole('button',{name:'Review next cue to look at'}).click();

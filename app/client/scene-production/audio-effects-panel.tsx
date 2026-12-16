@@ -2,6 +2,7 @@ import type {ReactNode} from 'react';
 import {AudioLines,MessageCircle,Music,Sparkles,Trees,Volume2} from 'lucide-react';
 import type {Production} from './use-production.ts';
 import {AudioCueCard} from './audio-cue-card.tsx';
+import {SceneFit} from './narration-fit.tsx';
 import {VisualEffectCard} from './visual-effect-card.tsx';
 import {NarratorVoiceCard} from './narrator-voice-card.tsx';
 import {ClonedNarrationCard} from './cloned-narration-card.tsx';
@@ -38,6 +39,7 @@ export function AudioEffectsPanel({production}:{production:Production}){
       const inScene=shots.filter(shot=>shot.sceneId===sceneId);
       return <details className="cue-scene" key={sceneId} open>
         <summary><strong>Scene {sceneNumber(sceneId)}</strong><span>{inScene.length} {inScene.length===1?'shot':'shots'}</span></summary>
+        {cues.some(cue=>(cue.kind==='narration'||cue.kind==='dialogue')&&cue.assetId&&inScene.some(shot=>shot.id===cue.shotId))&&<SceneFit production={production} sceneId={sceneId} number={sceneNumber(sceneId)}/>}
         {inScene.map(shot=>{
           const own=cues.filter(cue=>cue.shotId===shot.id),long=own.some(cue=>cue.overlong),ready=own.every(cue=>cue.hasAudio);
           return <details className="cue-shot" key={shot.id} open={shot.id===shots[0]!.id}>

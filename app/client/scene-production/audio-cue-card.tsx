@@ -4,6 +4,7 @@ import {media,shotLabel,type Sheet,type Shot} from './production-types.ts';
 import type {Production} from './use-production.ts';
 import {CueMixEditor} from '../production-timelines.tsx';
 import {Popup} from '../popup.tsx';
+import {LineFit,fitWords} from './narration-fit.tsx';
 import {uploadSound} from '../api.ts';
 import {copyText} from '../copy-text.ts';
 import {audioPrompt,cuePrompt} from '../../shared/audio-prompt.ts';
@@ -90,6 +91,7 @@ export function AudioCueCard({production,cue,shot,sequence}:{production:Producti
       <span>{sequence.start}–{sequence.end}s</span>
       <span>{planned.toFixed(1)}s planned</span>
       {cue.duration!=null&&<span data-over={cue.overlong||undefined}>{cue.duration.toFixed(2)}s recording{cue.overlong?` · ${over.toFixed(1)}s over`:''}</span>}
+      {cue.fit&&fitWords(cue.fit)&&<span>{fitWords(cue.fit)}</span>}
       {speech&&<span>{cue.language}</span>}
       {speech&&cue.hasAudio&&cue.source==='imported recording'?<span>Uploaded recording</span>:speech&&cue.engine?<span>{cue.engine} local speech</span>:null}
     </div>
@@ -109,6 +111,7 @@ export function AudioCueCard({production,cue,shot,sequence}:{production:Producti
       {!speech&&<button type="button" disabled={busy} onClick={()=>saveGain(cue.mix.gain===0?1:0)}>{cue.mix.gain===0?<Volume2 size={15} aria-hidden="true"/>:<VolumeX size={15} aria-hidden="true"/>} {cue.mix.gain===0?'Unmute':'Mute'}</button>}
     </div>}
     <div className="audio-cue-actions">
+      {speech&&cue.assetId&&<LineFit production={production} cue={cue}/>}
       {localScene&&<label className="audio-upload"><Upload size={15} aria-hidden="true"/> Upload recording<input type="file" accept=".wav,.mp3,audio/wav,audio/mpeg" aria-label={'Upload recording for '+cue.title} disabled={busy||!!upload}
         onChange={event=>{const file=event.target.files?.[0];event.target.value='';if(file)void addRecording(file);}}/></label>}
       <button type="button" onClick={()=>{setCopied('');setPrompt((speech&&sheet?.audioPlan?cuePrompt(sheet.audioPlan,cue.id):'')||audioPrompt({kind:cue.kind,words:sequence.description||cue.title,language:cue.language,speaker,direction:speech?sequence.action:undefined,seconds:planned}));}}><Copy size={15} aria-hidden="true"/> Copy Audio Prompt</button>
