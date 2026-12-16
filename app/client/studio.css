@@ -2854,7 +2854,7 @@ p.caption-row{display:block}
 .voice-clips{list-style:none;margin:0;padding:0;display:grid;gap:10px}
 .voice-clip{border:1px solid var(--border);border-radius:var(--radius-card);padding:8px 10px;display:grid;gap:8px;min-width:0}
 .voice-clip-text{margin:0;overflow-wrap:anywhere}
-.voice-ab{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:8px}
+.voice-ab{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(220px,100%),1fr));gap:8px}
 .voice-ab>div{display:grid;gap:3px;min-width:0}
 .voice-ab audio{width:100%;max-width:100%}
 .voice-rate{display:flex;flex-wrap:wrap;gap:10px;align-items:end}
