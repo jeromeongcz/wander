@@ -3,6 +3,7 @@ import { request } from './api.ts';
 import { Progress } from './progress.tsx';
 import type { Job } from '../shared/model.ts';
 import type { LibraryEntry } from './audio-library.tsx';
+import { DownloadLink, TextDownload } from './audio-download.tsx';
 
 type Tests = { clips: number; reviewed: number; naturalness: number | null; similarity: number | null; ready: boolean; reasons: string[] };
 type Version = { id: string; version: number; state: 'draft' | 'tested' | 'approved' | 'retired'; engine: string; sourceAssetIds: string[]; consent: { confirmedAt: number; statement: string } | null;
@@ -33,7 +34,7 @@ function ClipReview({ clip, original, onSaved, onError }: { clip: LibraryEntry; 
   return <li className="voice-clip">
     <p className="voice-clip-text">“{clip.generation?.text}”</p>
     <div className="voice-ab">
-      <div><span className="muted">Generated</span><audio controls preload="none" src={file(clip.id)} aria-label={`Play generated: ${clip.generation?.text}`} /></div>
+      <div><span className="muted">Generated</span><audio controls preload="none" src={file(clip.id)} aria-label={`Play generated: ${clip.generation?.text}`} /><DownloadLink id={clip.id} label="Download clip" /></div>
       {original && <div><span className="muted">Original reference</span><audio controls preload="none" src={file(original.id)} aria-label={`Play original: ${original.name}`} /></div>}
     </div>
     <div className="voice-rate">
@@ -92,6 +93,11 @@ function VersionCard({ profile, version, entries, jobs, engineReady, onChange, o
   </li>;
 }
 
+/** What is kept about a profile, saved on request: its versions, permission statements and test results. */
+const recordOf = (p: Profile) => ({ name: p.name, language: p.language, state: p.state, versions: p.versions.map(v => ({ version: v.version, state: v.state, engine: v.engine, sources: v.sourceAssetIds.length,
+  permission: v.consent && { confirmedAt: new Date(v.consent.confirmedAt).toISOString(), statement: v.consent.statement, note: 'Declared by the person. WanderHub cannot verify who is speaking.' },
+  testedClips: v.tests.clips, ratedClips: v.tests.reviewed, averageNaturalness: v.tests.naturalness, averageSimilarity: v.tests.similarity, approvedAt: v.approvedAt && new Date(v.approvedAt).toISOString(), approvalNote: v.approvalNote })) });
+
 /** Voice profiles: create one, add a version from chosen samples with a permission confirmation, then test, rate and approve it. */
 export function VoiceProfiles({ jobs, onChange }: { jobs: Job[]; onChange: () => void }) {
   const [profiles, setProfiles] = useState<Profile[]>([]);
@@ -105,6 +111,9 @@ export function VoiceProfiles({ jobs, onChange }: { jobs: Job[]; onChange: () =>
   const [chosen, setChosen] = useState<string[]>([]);
   const [agreed, setAgreed] = useState(false);
   const [statement, setStatement] = useState(STATEMENT);
+  const [renaming, setRenaming] = useState('');
+  const [newName, setNewName] = useState('');
+  const [deleting, setDeleting] = useState('');
 
   const load = useCallback(async () => {
     try {
@@ -131,8 +140,22 @@ export function VoiceProfiles({ jobs, onChange }: { jobs: Job[]; onChange: () =>
     {error && <p role="alert" className="audio-error">{error}</p>}
     {profiles.length === 0 ? <p className="muted">No voice profiles yet.</p> :
       <ul className="audio-profile-list">{profiles.map(p => <li key={p.id} data-state={p.state}>
-        <div><strong>{p.name}</strong><span className="pill">{p.language}</span><span className="pill">{p.state}</span>
-          {p.state !== 'archived' && <button type="button" disabled={busy} onClick={() => void act(() => request(`/audio-production/profiles/${p.id}/archive`, {}))}>Archive</button>}</div>
+        <div className="voice-head">
+          {renaming === p.id ? <form className="inline voice-rename" onSubmit={e => { e.preventDefault(); void act(async () => { await request(`/audio-production/profiles/${p.id}`, { name: newName }, 'PUT'); setRenaming(''); }); }}>
+            <label>New name<input autoFocus value={newName} maxLength={80} onChange={e => setNewName(e.target.value)} /></label>
+            <button type="submit" className="primary" disabled={busy || !newName.trim()}>Save name</button><button type="button" onClick={() => setRenaming('')}>Cancel</button></form>
+            : <><strong>{p.name}</strong><span className="pill">{p.language}</span><span className="pill" data-state={p.state}>{p.state}</span></>}
+          <span className="voice-head-actions">
+            {renaming !== p.id && <button type="button" disabled={busy} onClick={() => { setRenaming(p.id); setNewName(p.name); }}>Rename</button>}
+            {p.state === 'archived'
+              ? <button type="button" disabled={busy} onClick={() => void act(() => request(`/audio-production/profiles/${p.id}/restore`, {}))}>Restore</button>
+              : <button type="button" disabled={busy} onClick={() => void act(() => request(`/audio-production/profiles/${p.id}/archive`, {}))}>Archive</button>}
+            <TextDownload filename={`${p.name.replace(/[^\w.-]+/g, '-')}-voice-record.json`} type="application/json" label="Download record" text={() => JSON.stringify(recordOf(p), null, 2)} />
+            {deleting === p.id
+              ? <><button type="button" className="danger" disabled={busy} onClick={() => void act(async () => { await request(`/audio-production/profiles/${p.id}`, undefined, 'DELETE'); setDeleting(''); })}>Confirm delete</button><button type="button" onClick={() => setDeleting('')}>Keep</button></>
+              : <button type="button" disabled={busy} onClick={() => setDeleting(p.id)}>Delete</button>}
+          </span></div>
+        {deleting === p.id && <p className="audio-error" role="alert">Delete “{p.name}” for good, with its {p.versions.length} {p.versions.length === 1 ? 'version' : 'versions'} and permission records? Your recordings, samples and test clips stay in the library. This cannot be undone.</p>}
         {p.versions.length === 0 ? <p className="muted">No versions yet.</p> : <ul className="voice-versions">{p.versions.map(v =>
           <VersionCard key={v.id} profile={p} version={v} entries={entries} jobs={jobs} engineReady={engine?.state === 'ready'} onChange={refresh} onError={setError} />)}</ul>}
         {p.state !== 'archived' && (adding === p.id ? <form className="voice-add" onSubmit={e => { e.preventDefault(); void act(async () => {
