@@ -171,7 +171,7 @@ export async function start({port=4318, dir=join(mainDir,'workspace'), developme
   const requirements=createRequirements({store,publish,artwork});
   const imagegen=createPictures({store,publish,requirements});
   const referenceUpload=createReferenceUpload({store,media,publish,requirements});
-  sequences=createSequenceProduction({store,creative,imagegen,publish,media,lock:heavyLock,exporter,sources:audioSources,recognizer,cloneSpeech,voices:voiceProfiles});
+  sequences=createSequenceProduction({store,creative,imagegen,publish,media,lock:heavyLock,exporter,sources:audioSources,recognizer,cloneSpeech,voices:voiceProfiles,cloneVoices:voiceEngines});
   const artworkReview=createArtworkReview({store,media,creative,sequences,requirements,imagegen,publish});
   store.exec(`CREATE TABLE IF NOT EXISTS scene_import_jobs(job_id TEXT PRIMARY KEY REFERENCES jobs(id));
     INSERT OR IGNORE INTO scene_import_jobs SELECT id FROM jobs WHERE stage IN ('Receiving file','Saving asset','Import failed','Import cancelled','Import interrupted')

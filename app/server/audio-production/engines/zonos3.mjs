@@ -66,7 +66,7 @@ export function createZonos3({ settings, env = process.env, platform = process.p
   async function findAgain() { settings.set(KEY, null); settings.set(AUTO_OFF, null); return status(); }
 
   /** Run the worker on the given items. onEvent receives each JSON line the worker prints. Rejects with a plain reason; resolves with every event. */
-  async function synthesize({ ref, items, onEvent = () => {}, signal }) {
+  async function synthesize({ ref, items, onEvent = () => {}, signal, timeoutMs: limit = timeoutMs }) {
     const current = await status();
     if (current.state !== 'ready') fail(409, current.detail);
     const job = { gguf: join(current.dir, 'gguf'), ref, items: items.map(i => ({ text: i.text, language: LANGUAGES[i.language] ?? fail(400, 'That language is not available.'), seed: i.seed ?? 23, max_tokens: i.maxTokens, out: i.out, ...(i.ref ? { ref: i.ref } : {}) })) };
@@ -76,7 +76,7 @@ export function createZonos3({ settings, env = process.env, platform = process.p
     const events = [];
     let tail = '', buffer = '', stoppedFor = null, cancelled = false, killTimer = null;
     const stop = () => { if (child.exitCode === null && child.signalCode === null) { child.kill('SIGTERM'); killTimer = setTimeout(() => child.kill('SIGKILL'), 3000); } };
-    const guard = guardMachine({ read: () => readMachine({ platform }), intervalMs: pollMs, timeoutMs, onStop: reason => { stoppedFor = reason; stop(); } });
+    const guard = guardMachine({ read: () => readMachine({ platform }), intervalMs: pollMs, timeoutMs: limit, onStop: reason => { stoppedFor = reason; stop(); } });
     const onAbort = () => { cancelled = true; stop(); };
     if (signal?.aborted) onAbort(); else signal?.addEventListener('abort', onAbort, { once: true });
     child.stdout.on('data', chunk => {

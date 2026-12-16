@@ -1,5 +1,6 @@
 import { randomUUID } from 'node:crypto';
-import { rm, stat } from 'node:fs/promises';
+import { readFile, rm, stat } from 'node:fs/promises';
+import { probe } from '../../export/native.mjs';
 import { join } from 'node:path';
 import { createGlobalJobs } from '../jobs.mjs';
 import { createZonos3, EngineError } from './zonos3.mjs';
@@ -92,6 +93,49 @@ export function createVoiceEngines({ store, library, profiles, media, lock, revo
     return { jobId };
   }
 
+  /**
+   * Speak the lines of a video in approved voice versions, in one worker process. The caller owns the job and the heavy-job lock.
+   * Each finished line is handed to onLine as it is ready, so a cancelled or failed run keeps what was already spoken.
+   */
+  async function speakLines({ lines, signal, onLine }) {
+    if (active) fail(409, 'A voice engine job is already running.');
+    const voices = lines.map(line => profiles.forGeneration(line.versionId));
+    const controller = new AbortController(), stop = () => controller.abort();
+    if (signal?.aborted) stop(); else signal?.addEventListener('abort', stop, { once: true });
+    const items = lines.map((line, i) => ({ text: line.text, language: 'en', seed: 23, maxTokens: Math.min(1500, Math.max(120, Math.ceil(line.text.length * 2.2))),
+      out: join(media, randomUUID()), ref: library.file(voices[i].sourceAssetIds[0]).path }));
+    active = { controller, jobId: null, name: 'Narrating a video', versionIds: [...new Set(lines.map(l => l.versionId))], referenceIds: [...new Set(voices.map(v => v.sourceAssetIds[0]))] };
+    const handed = new Set();
+    let chain = Promise.resolve();
+    const hand = index => {
+      if (index < 0 || handed.has(index)) return;
+      handed.add(index);
+      chain = chain.then(async () => {
+        const item = items[index];
+        if (!(await stat(item.out).then(s => s.size > 44, () => false))) return;
+        const info = await probe(item.out), duration = Number(info.format?.duration);
+        if (!Number.isFinite(duration) || duration <= 0) throw new EngineError(422, 'The generated line has no readable audio.');
+        await onLine(index, { bytes: await readFile(item.out), duration, phones: [], visemes: [], engine: 'ZONOS3-Mini',
+          provenance: { voiceVersionId: lines[index].versionId, voiceName: voices[index].profileName, voiceVersion: voices[index].version, referenceId: voices[index].sourceAssetIds[0], engine: 'zonos3-mini', language: 'en' } });
+      });
+      chain.catch(() => {});
+    };
+    try {
+      let failure = null;
+      try {
+        await zonos3.synthesize({ ref: items[0].ref, items, signal: controller.signal, timeoutMs: Math.max(10, items.length * 2) * 60_000,
+          onEvent: event => { if (event.event === 'done') hand(items.findIndex(i => i.out === event.out)); } });
+      } catch (error) { failure = error; }
+      items.forEach((_, index) => hand(index));
+      try { await chain; } catch (error) { failure ??= error; }
+      if (failure) throw failure;
+    } finally {
+      signal?.removeEventListener('abort', stop);
+      for (const item of items) { await rm(item.out, { force: true }); await rm(item.out + '.part', { force: true }); }
+      active = null;
+    }
+  }
+
   const basename = path => path.slice(path.lastIndexOf('/') + 1);
   const phrase = (value, label = 'Write the sentence to speak.') => {
     const clean = typeof value === 'string' ? value.trim() : '';
@@ -165,7 +209,7 @@ export function createVoiceEngines({ store, library, profiles, media, lock, revo
     installing.controller.abort(); return { cancelling: true };
   }
 
-  return { cloneScript: TEST_SCRIPT.slice(0, 3), zonos3, speak, statusAll, check, testVersion, cancel, install, cancelInstall, busy: () => !!active,
+  return { speakLines, cloneScript: TEST_SCRIPT.slice(0, 3), zonos3, speak, statusAll, check, testVersion, cancel, install, cancelInstall, busy: () => !!active,
     running: () => active ? { name: active.name, versionIds: active.versionIds, referenceIds: active.referenceIds } : null,
     async close() { active?.controller.abort(); installing?.controller.abort(); while (active || installing) await new Promise(r => setTimeout(r, 20)); } };
 }
