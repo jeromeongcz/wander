@@ -157,6 +157,16 @@ export function createVoiceProfiles({ store, now = () => Date.now(), dependencie
     return { versionId, profileName: profile.name, version: row.version, sourceAssetIds: JSON.parse(row.source_asset_ids) };
   }
   const referenceOf = versionId => { const row = get('SELECT source_asset_ids FROM voice_profile_versions WHERE id=?', versionId); return row ? JSON.parse(row.source_asset_ids)[0] ?? null : null; };
+  /** The voices a video can newly be narrated in: the approved version of each English voice that is neither archived nor revoked. */
+  const offered = () => all(`SELECT v.id, p.name FROM voice_profile_versions v JOIN voice_profiles p ON p.id=v.profile_id
+      WHERE v.state='approved' AND v.revoked_at IS NULL AND p.state='approved' AND (p.language='en' OR p.language LIKE 'en-%') ORDER BY p.name, p.created`);
+  /** How a version that something already chose is doing now. Null when it no longer exists. */
+  function describe(versionId) {
+    const row = get(`SELECT v.*, p.name, p.state AS profile_state FROM voice_profile_versions v JOIN voice_profiles p ON p.id=v.profile_id WHERE v.id=?`, versionId);
+    if (!row) return null;
+    const state = row.revoked_at != null ? 'revoked' : row.profile_state === 'archived' ? 'archived' : row.state === 'retired' ? 'historical' : row.state === 'approved' ? 'ready' : 'unfinished';
+    return { name: row.name, version: row.version, state, sampleId: JSON.parse(row.source_asset_ids)[0] ?? null };
+  }
   /** A finished test marks a version that was only a draft as tested. */
   function markTested(versionId) { run("UPDATE voice_profile_versions SET state='tested', tested_at=? WHERE id=? AND state IN ('draft','tested')", now(), versionId); }
 
@@ -217,7 +227,7 @@ export function createVoiceProfiles({ store, now = () => Date.now(), dependencie
   const globalAssets = () => get("SELECT count(*) AS n FROM assets WHERE owner='global'").n;
   const globalJobs = () => get("SELECT count(*) AS n FROM jobs WHERE scope='global'").n;
 
-  return { list, create, addVersion, approve, approveHeard, discardVersion, archive, rename, restore, revoke, remove, counts, globalAssets, globalJobs, forTest, forNarration, forGeneration, referenceOf, markTested };
+  return { list, create, addVersion, approve, approveHeard, discardVersion, archive, rename, restore, revoke, remove, counts, globalAssets, globalJobs, forTest, forNarration, forGeneration, referenceOf, offered, describe, markTested };
 }
 
 /** What the Audio Production page shows as local resources. It only reports state; nothing is started or downloaded. */

@@ -3082,3 +3082,17 @@ button.danger{border-color:var(--bad);color:var(--bad)}
 .voice-details{display:grid;gap:10px;min-width:0}
 .voice-details-back{justify-self:start}
 @media (max-width:520px){.clone-steps li{font-size:11px}.clone-actions .clone-main{margin-left:0}}
+
+/* A cloned voice in Audio & Effects: generate, then review. */
+.cloned-card{display:grid;grid-template-columns:minmax(0,1fr);gap:10px;min-width:0;margin:10px 0;padding:12px;border:1px solid var(--border);border-radius:var(--radius-card)}
+.cloned-card h4,.cloned-card p{margin:0}
+.cloned-review-head{display:flex;flex-wrap:wrap;gap:8px;align-items:center;justify-content:space-between}
+.cloned-review{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:minmax(0,1fr);gap:10px}
+.cloned-review>li{display:grid;grid-template-columns:minmax(0,1fr);gap:10px;min-width:0;padding:10px;border:1px solid var(--border);border-radius:var(--radius-card);overflow-wrap:anywhere}
+.cloned-take{display:grid;grid-template-columns:minmax(0,1fr);gap:4px;min-width:0;font-size:12px}
+.cloned-take audio,.narrator-card audio{width:100%;max-width:100%;min-width:0}
+.cloned-take[data-new]{padding:8px;border:1px solid var(--accent);border-radius:var(--radius-control)}
+.cloned-long{font-size:12px;color:var(--warn)}
+.cloned-note,.cue-revoked{font-size:12px;margin:0}
+.clone-use{display:grid;grid-template-columns:minmax(0,1fr);gap:8px;border-top:1px solid var(--border);padding-top:10px}
+.clone-use p{margin:0}

@@ -48,7 +48,7 @@ import {timingBlockedShotIds} from '../../shared/creative-readiness.ts';
 const err=(code,text)=>new CreativeError(code,text);
 export const isSequencePlan=draft=>!!draft?.scenes?.some(s=>s.production?.shots?.some(q=>q.sequences?.length));
 
-export function createSequenceProduction({store,creative,imagegen,publish,media,lock,exporter,sources,recognizer,cloneSpeech=null,voices=null,phonetic=phoneticTiming}){
+export function createSequenceProduction({store,creative,imagegen,publish,media,lock,exporter,sources,recognizer,cloneSpeech=null,voices=null,cloneVoices=null,phonetic=phoneticTiming}){
   // Permission and approval of the pinned voice version are checked at the moment audio is made, not when it was chosen.
   const speakClone=cloneSpeech&&(async input=>{voices?.forGeneration(input.versionId);return cloneSpeech(input);});
   const {get,all,run,tx}=store;
@@ -526,9 +526,9 @@ export function createSequenceProduction({store,creative,imagegen,publish,media,
       const {seq,shot,saved,voice,key,waiting,overlong,delivery}=row;
       return {
         id:seq.id,title:seq.name,shotId:shot.id,hasAudio:!!saved,kind:seq.kind,voice,language,engine:language==='English'?englishVoiceEngine(voice):engine,
-        delivery,assetId:saved?.asset_id??null,duration:saved?.duration??null,overlong,source:saved?(JSON.parse(saved.metadata).source??null):null,mix:cueMix(id,seq,key,saved),versions:audioHistory(id,row),
+        delivery,assetId:saved?.asset_id??null,duration:saved?.duration??null,overlong,source:saved?(JSON.parse(saved.metadata).source??null):null,...voiceFacts(voice,saved),mix:cueMix(id,seq,key,saved),versions:audioHistory(id,row),
         pending:waiting?{assetId:waiting.asset_id,duration:waiting.duration,created:waiting.created,source:JSON.parse(waiting.metadata).source??'saved audio',
-          overlong:['narration','dialogue'].includes(seq.kind)&&waiting.duration>row.slot+1/24}:null,
+          overlong:['narration','dialogue'].includes(seq.kind)&&waiting.duration>row.slot+1/24,slot:row.slot,voiceName:takeVoiceName(waiting)}:null,
       };
     });
     const approvals=approvalStatus(id,fps);
@@ -593,7 +593,7 @@ export function createSequenceProduction({store,creative,imagegen,publish,media,
     const clipRows=[...all('SELECT shot_id AS shotId,candidate_id AS candidateId,fingerprint,start_seconds AS s,end_seconds AS e FROM shot_video_sources WHERE project_id=?',id).map(r=>({...r,kind:'full-shot',coverage:'shot'})),
       ...all('SELECT shot_id AS shotId,candidate_id AS candidateId,fingerprint,start_seconds AS s,end_seconds AS e FROM shot_interval_sources WHERE project_id=?',id).map(r=>({...r,kind:'interval',coverage:intervalIsOpening(loaded,r.fingerprint)?'opening':'keyframe'}))];
     const staleClips=clipRows.filter(r=>!clipCurrent(id,r.fingerprint,r.coverage,r.s,r.e)).map(r=>({candidateId:r.candidateId,shotId:r.shotId,kind:r.kind}));
-    return {...plan,levels:levelsOf(id),audioPlan:audioPlan(id,loaded),syncReport:syncReport(id,loaded),sources:sources?sources.list(id):[],captions:{enabled:loaded.config.captions!==false,styles:captionStyles(id),cues:captionRows(id,loaded)},preflight,artworkCounts,staleClips,openingFrameApproval:{enabled:openings.length>0,openings,waiting:openingWaiting,readyMissing:opening.ready.length},nativeCutout:process.platform==='darwin',selectedFps:fps,renderingStyle:migrateVisualConfig(loaded.config,loaded.draft.artDirection?.fields).renderingStyle,preparationResults,failedPreparation,artisticDirection:[migrateVisualConfig(loaded.config,loaded.draft.artDirection?.fields).visualTheme,...Object.entries(loaded.draft.artDirection?.fields??{}).filter(([label,value])=>label!=='Art style'&&typeof value==='string'&&value.trim()).map(([label,value])=>label+': '+value.trim().replace(/[.;]+$/,''))].filter(Boolean).join('; '),referenceReadiness,missingReferences,voiceOptions:language==='English'?voiceOptions():[],recoveredShots:loaded.recovered,referenceCandidates,references:references.map(r=>r.chosen_asset_id?{...r,chosenMime:get('SELECT mime FROM assets WHERE id=?',r.chosen_asset_id)?.mime??null}:r),referenceNeeds,summary:{...plan.summary,missing},shots,audio,approvals,sceneVersions:sceneVersionSummaries(id,loaded,approvals),landmarks:landmarkReport,attachments:Object.fromEntries(attachments),adjustments:Object.fromEntries(adjustments),budget:Number.isFinite(budget)?budget:null,assets:artworkRows.map(row=>({...row,continuityReview:continuityReviews.has(row.fingerprint)}))};
+    return {...plan,levels:levelsOf(id),audioPlan:audioPlan(id,loaded),syncReport:syncReport(id,loaded),sources:sources?sources.list(id):[],captions:{enabled:loaded.config.captions!==false,styles:captionStyles(id),cues:captionRows(id,loaded)},preflight,artworkCounts,staleClips,openingFrameApproval:{enabled:openings.length>0,openings,waiting:openingWaiting,readyMissing:opening.ready.length},nativeCutout:process.platform==='darwin',selectedFps:fps,renderingStyle:migrateVisualConfig(loaded.config,loaded.draft.artDirection?.fields).renderingStyle,preparationResults,failedPreparation,artisticDirection:[migrateVisualConfig(loaded.config,loaded.draft.artDirection?.fields).visualTheme,...Object.entries(loaded.draft.artDirection?.fields??{}).filter(([label,value])=>label!=='Art style'&&typeof value==='string'&&value.trim()).map(([label,value])=>label+': '+value.trim().replace(/[.;]+$/,''))].filter(Boolean).join('; '),referenceReadiness,missingReferences,voiceOptions:language==='English'?[...(voices?.offered?.()??[]).map(v=>({id:'clone:'+v.id,label:v.name,quality:'clone'})),...voiceOptions()]:[],recoveredShots:loaded.recovered,referenceCandidates,references:references.map(r=>r.chosen_asset_id?{...r,chosenMime:get('SELECT mime FROM assets WHERE id=?',r.chosen_asset_id)?.mime??null}:r),referenceNeeds,summary:{...plan.summary,missing},shots,audio,approvals,sceneVersions:sceneVersionSummaries(id,loaded,approvals),landmarks:landmarkReport,attachments:Object.fromEntries(attachments),adjustments:Object.fromEntries(adjustments),budget:Number.isFinite(budget)?budget:null,assets:artworkRows.map(row=>({...row,continuityReview:continuityReviews.has(row.fingerprint)}))};
   }
   function candidateHistory(id,fingerprint,before,skip=[]){
     const {plan,byVersion,staleSources}=load(id);
@@ -1488,11 +1488,32 @@ export function createSequenceProduction({store,creative,imagegen,publish,media,
     if(typeof body?.sequenceId!=='string'||!body.sequenceId)throw err(400,'Select a narration or dialogue sequence.');
     // Read every cue first, so recordings approved under the current settings are remembered before those settings change.
     const item=audioRows(id,loaded,{}).find(x=>x.identity&&x.seq.id===body.sequenceId);
-    if(loaded.config.language!=='English'||!item||!voiceOptions().some(v=>v.id===body.voice))throw err(400,'Choose a supported and available local voice.');
+    const clone=cloneVersionOf(body.voice);
+    if(loaded.config.language!=='English'||!item||!clone&&!voiceOptions().some(v=>v.id===body.voice))throw err(400,'Choose a supported and available local voice.');
+    // A cloned voice can be newly chosen only in its approved version. The version a video already uses stays valid.
+    if(clone&&body.voice!==item.voice){
+      if(!voices)throw err(409,'Narration in a cloned voice is not available here.');
+      try{voices.forNarration(clone);}catch(e){throw err(e.status??409,e.message);}
+    }
     if(lock.holder())throw err(409,'Wait for the active media job to finish before changing the voice.');
     run('INSERT INTO sequence_voices VALUES (?,?,?) ON CONFLICT(project_id,identity) DO UPDATE SET voice=excluded.voice',id,item.identity,body.voice);
     invalidate(id);publish();return {voice:body.voice};
   }
+  function takeVoiceName(take){
+    let meta;try{meta=JSON.parse(take.metadata);}catch{return null;}
+    if(meta.source==='imported recording')return 'Uploaded recording';
+    const voice=meta.spec?.voice,version=cloneVersionOf(voice);
+    if(version)return meta.provenance?.voiceName??voices?.describe(version)?.name??'Cloned voice';
+    return voiceOptions().find(v=>v.id===voice)?.label??meta.source??null;
+  }
+  function voiceFacts(voice,saved){
+    const version=cloneVersionOf(voice);
+    const made=saved?cloneVersionOf(spokenBy(saved.metadata)):null;
+    return {voiceName:saved?takeVoiceName(saved):null,consentRevoked:!!made&&voices?.describe(made)?.state==='revoked',
+      clone:version?voices?.describe(version)??{name:'Deleted voice',version:0,state:'missing',sampleId:null}:null};
+  }
+  /** The voice that generated a take. An uploaded recording was made by no voice here, whatever was selected when it arrived. */
+  const spokenBy=metadata=>{try{const meta=JSON.parse(metadata);return meta.source==='imported recording'?null:meta.spec?.voice??null;}catch{return null;}};
   const takeSpecOf=metadata=>{try{return JSON.parse(metadata).spec??null;}catch{return null;}};
   /** Every take saved for this cue, and, while the cue has none, matching takes saved under another cue id after a replan. Each says why it could not be used as it is. */
   function audioHistory(id,row){
@@ -1568,7 +1589,12 @@ export function createSequenceProduction({store,creative,imagegen,publish,media,
     publish();return {sequenceId:row.seq.id};
   }
   async function prepareAudio(id,scope){
-    const loaded=load(id),rows=audioRows(id,loaded,scope??{});
+    let rows=audioRows(id,load(id),scope??{});
+    const loaded=load(id);
+    if(scope?.cloned===true){
+      rows=rows.filter(x=>x.identity&&cloneVersionOf(x.voice));
+      if(!rows.length)throw err(409,'No line here uses a cloned voice. Choose your cloned voice as the narrator first.');
+    }
     const source=scope?.sourceId?get(`SELECT a.* FROM assets a JOIN scenes s ON s.id=a.scene_id WHERE a.id=? AND s.project_id=? AND a.mime IN ('audio/wav','audio/mpeg')`,scope.sourceId,id):null;
     if(scope?.sourceId&&(!source||!scope.sequenceId||rows.length!==1))throw err(400,'Choose one audio sequence and a WAV or MP3 from this project.');
     const transcript=scope?.transcript;
@@ -1577,10 +1603,21 @@ export function createSequenceProduction({store,creative,imagegen,publish,media,
     if(scope?.analyse===true&&(!source||rows[0]?.seq.kind!=='dialogue'))throw err(400,'Select one dialogue recording for phonetic analysis.');
     if(scope?.replaceSpeech===true&&(!scope.sequenceId||rows.length!==1||!['dialogue','narration'].includes(rows[0].seq.kind)))
       throw err(400,'Select one speech sequence to replace.');
-    const todo=rows.filter(x=>source||scope?.replaceSpeech===true||!x.saved&&!(x.waiting&&cloneVersionOf(x.voice)));
+    // Generating in the cloned voice skips lines that wait for review and lines that already play this exact voice.
+    const todo=rows.filter(x=>scope?.cloned===true?!x.waiting&&(scope.missingOnly===true?!x.saved:!(x.saved&&spokenBy(x.saved.metadata)===x.voice))
+      :source||scope?.replaceSpeech===true||!x.saved&&!(x.waiting&&cloneVersionOf(x.voice)));
     if(todo.some(x=>x.saved&&x.waiting))throw err(409,'A new recording is already waiting for this cue. Accept or discard it first.');
     if(!todo.length)throw err(409,'No new timed audio needs preparation.');
     if(todo.length>100)throw err(409,'Prepare audio for up to 100 cues at a time.');
+    // Lines in a cloned voice are spoken together, so the engine loads once for the whole job.
+    const spokenByClone=x=>!source&&!cloneSpeech&&cloneVoices&&!!x.identity&&!!cloneVersionOf(x.voice);
+    const cloneLines=todo.filter(spokenByClone);
+    if(cloneLines.length){
+      if(loaded.config.language!=='English')throw err(409,'Only English has been checked so far for cloned voices.');
+      const engine=(await cloneVoices.statusAll())[0];
+      if(engine?.state!=='ready')throw err(409,'The voice engine is not ready. '+(engine?.detail??''));
+      try{for(const x of cloneLines)voices.forGeneration(cloneVersionOf(x.voice));}catch(e){throw err(e.status??409,e.message);}
+    }
     const owner=get('SELECT scene_id FROM creative_scene_keys WHERE project_id=? AND plan_id=? AND present=1',id,todo[0].shot.sceneId);
     if(!owner)throw err(409,'The audio scene no longer exists.');
     const job=randomUUID();
@@ -1595,14 +1632,9 @@ export function createSequenceProduction({store,creative,imagegen,publish,media,
     const heartbeat=setInterval(()=>lock.beat(job),10_000);heartbeat.unref();
     task.promise=(async()=>{
       const failures=[];let done=0,saved=0;
-      try{
-        for(const {seq,shot,key,words,voice,spec,delivery} of todo){
-          signal.throwIfAborted();
-          run('UPDATE jobs SET stage=?,updated=? WHERE id=?','Audio · '+seq.name,Date.now(),job);lock.beat(job);publish();
+      async function keep({seq,shot,key,words,voice,spec},result){
           let assetId=source?.id, staged=null;
           try{
-            const result=await buildAudio(seq,loaded.config.language,{input:source?join(media,source.id):null,mime:source?.mime,analyse:scope?.analyse===true,transcript:transcript?.trim(),voice,delivery,cloneSpeech:speakClone,signal});
-            signal.throwIfAborted();
             if(result.bytes){
               assetId=randomUUID();staged=join(media,assetId+'.part');
               await writeFile(staged,result.bytes,{mode:0o600,flag:'wx'});
@@ -1613,7 +1645,7 @@ export function createSequenceProduction({store,creative,imagegen,publish,media,
               tx(()=>{
                 if(result.bytes)run('INSERT INTO assets (id,scene_id,name,mime,bytes,created) VALUES (?,?,?,?,?,?)',assetId,sceneId,seq.name+'.wav','audio/wav',result.bytes.length,Date.now());
                 const meta=JSON.stringify({
-                  source:source?'imported recording':result.engine??'local synthesis',transcript:transcript?.trim()??null,phones:result.phones??[],visemes:result.visemes??[],captions:result.captions??[],words:result.words??[],spec,
+                  source:source?'imported recording':result.engine??'local synthesis',transcript:transcript?.trim()??null,phones:result.phones??[],visemes:result.visemes??[],captions:result.captions??[],words:result.words??[],spec,...(result.provenance?{provenance:result.provenance}:{}),
                 });
                 // A cue's first recording is accepted at once. A later one, and every take in a cloned voice, waits for approval.
                 const cloned=!source&&!!cloneVersionOf(voice);
@@ -1622,11 +1654,38 @@ export function createSequenceProduction({store,creative,imagegen,publish,media,
               });
             }catch(e){if(result.bytes)await rm(join(media,assetId),{force:true});throw e;}
             invalidate(id);saved++;
+          }finally{if(staged)await rm(staged,{force:true}).catch(()=>{});}
+      }
+      const step=()=>{run('UPDATE jobs SET done=?,updated=? WHERE id=?',++done,Date.now(),job);publish();};
+      try{
+        for(const item of todo.filter(x=>!spokenByClone(x))){
+          signal.throwIfAborted();
+          const {seq,voice,delivery}=item;
+          run('UPDATE jobs SET stage=?,updated=? WHERE id=?','Audio · '+seq.name,Date.now(),job);lock.beat(job);publish();
+          try{
+            const result=await buildAudio(seq,loaded.config.language,{input:source?join(media,source.id):null,mime:source?.mime,analyse:scope?.analyse===true,transcript:transcript?.trim(),voice,delivery,cloneSpeech:speakClone,signal});
+            signal.throwIfAborted();
+            await keep(item,result);
           }catch(e){
             if(signal.aborted)throw e;
             failures.push(String(e.message??'Unable to create local audio.').slice(0,175));
-          }finally{if(staged)await rm(staged,{force:true}).catch(()=>{});}
-          run('UPDATE jobs SET done=?,updated=? WHERE id=?',++done,Date.now(),job);publish();
+          }
+          step();
+        }
+        if(cloneLines.length){
+          run('UPDATE jobs SET stage=?,updated=? WHERE id=?','Loading your voice',Date.now(),job);lock.beat(job);publish();
+          let spoken=0;
+          try{
+            await cloneVoices.speakLines({lines:cloneLines.map(x=>({versionId:cloneVersionOf(x.voice),text:x.seq.description})),signal,onLine:async(index,result)=>{
+              const item=cloneLines[index];
+              await keep(item,{...result,captions:captionCues(item.seq.description,result.duration,[]),overlong:result.duration>item.slot+1/24});
+              spoken++;
+              run('UPDATE jobs SET stage=?,updated=? WHERE id=?',spoken<cloneLines.length?'Speaking line '+(spoken+1)+' of '+cloneLines.length:'Saving lines',Date.now(),job);lock.beat(job);step();
+            }});
+          }catch(e){
+            if(signal.aborted||e.cancelled)throw e;
+            failures.push(String(e.message??'The voice engine stopped.').slice(0,175));
+          }
         }
         const detail=failures.length?saved+' ready, '+failures.length+' need attention. '+failures.slice(0,2).join('; '):null;
         tx(()=>{
@@ -1634,7 +1693,7 @@ export function createSequenceProduction({store,creative,imagegen,publish,media,
           run('INSERT INTO notices VALUES (?,?,?,?,?,0)',randomUUID(),job,saved?'Sequence audio prepared':'Audio preparation failed',detail??saved+' timed audio cues are ready.',Date.now());
         });
       }catch(e){
-        run('UPDATE jobs SET state=?,stage=?,detail=?,updated=? WHERE id=?',signal.aborted?'cancelled':'failed',signal.aborted?'Cancelled':'Audio stopped','Completed audio was preserved.',Date.now(),job);
+        run('UPDATE jobs SET state=?,stage=?,detail=?,updated=? WHERE id=?',signal.aborted||e.cancelled?'cancelled':'failed',signal.aborted||e.cancelled?'Cancelled':'Audio stopped','Completed audio was preserved.',Date.now(),job);
       }finally{clearInterval(heartbeat);lock.release(job);active.delete(job);publish();exporter?.kick?.();}
     })();
     return {id:job};

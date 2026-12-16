@@ -59,6 +59,7 @@ export function AudioCueCard({production,cue,shot,sequence,shotNumber}:{producti
     {sequence.description&&<p className={speech?'audio-words':'muted'}>{sequence.description}</p>}
     <small className="muted">Shot {shotNumber} · {sequence.start}–{sequence.end}s{cue.duration!=null?` · recording ${cue.duration.toFixed(2)}s`:''}{speech?` · ${cue.language}`:''}{speech&&cue.hasAudio&&cue.source==='imported recording'?' · Uploaded recording':speech&&cue.engine?' · '+cue.engine+' local speech':''}</small>
     {cue.overlong&&<p role="alert" className="error">This recording is longer than the {planned.toFixed(1)}s planned for this cue. It is kept, but preview and approval wait until you shorten the line, extend the sequence or choose another recording.</p>}
+    {cue.consentRevoked&&<p className="muted cue-revoked"><span className="vi-pill locked">Permission revoked</span> This recording was made in a voice whose permission was later revoked. It still plays.</p>}
     {cue.assetId&&<audio controls preload="none" src={media(cue.assetId)} aria-label={cue.title+' recording'}/>}
     {cue.pending&&<div className="form audio-pending" role="group" aria-label={cue.title+' new recording'}>
       <strong>New recording waiting</strong>
