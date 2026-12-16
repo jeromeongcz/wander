@@ -1,3 +1,13 @@
+## Audio Production — Phase 8: Library management and enhancement (2026-12-16)
+
+Local processing with ffmpeg only. No new engine, no download, no paid API, nothing visual.
+
+- **Library tools:** every file can be renamed (1 to 200 characters) and given a note (up to 500), is searchable by name and note, can be filtered (everything, my recordings and videos, AI-generated, enhanced copies), and says where it is used (video projects and narrations). Renaming never changes bytes, measurements or links.
+- **Enhanced copies:** three presets, each a new file next to the original: "Level only" (loudness to −16 LUFS with peaks under −1.5 dB), "Remove rumble and level" (adds a 70 Hz high-pass), "Remove rumble, even out and level" (adds a gentle 2.5:1 compressor above −21 dB). Done in four ffmpeg passes (measure the original, measure the effect, apply with the measured values, measure the result), as one tracked job with progress and Cancel. The loudness before and after is measured, not assumed, and shown on the copy together with the steps. The original is never changed. One enhancement of a file at a time; the same preset is not made twice; a copy cannot be enhanced again, so copies never pile up.
+- **Honesty rules:** it does not remove noise, change the voice or remove any watermark, and a copy of an AI voice stays marked "AI voice" (synthetic) all the way. Deleting an original deletes its copies; deleting a copy leaves the original.
+- Real check through the app on the real Phase 6 narration (uploaded as an ordinary recording, so it shows as a recording, not synthetic): measured −17.7 LUFS, peak −1.8 dB before; −16.6 (clean) and −16.2 (smooth) after, peak −1.5 dB; 1.2 s each; length unchanged at 14.97 s. This voice was already near speech level, so the change is about 1 dB. Level and rumble processing cannot fix an artificial or uneven sound, and it does not make the cloned voice sound more like you: that depends on the reference sample and the engine, not on this phase.
+- Not done: noise removal, de-essing, EQ matching, restoration of the voice, batch enhancement, and automatic enhancement before a narration is joined. English only.
+
 ## Audio Production — Phase 7: Video Production integration (2026-12-16)
 
 Reuses the existing project recording pipeline (analysis, windows, alignment, captions). No new engine, no download, no paid API, nothing visual.

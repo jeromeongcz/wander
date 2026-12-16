@@ -30,6 +30,7 @@ import { createRecognizer, RecognizerError } from './audio/recognizer.mjs';
 import { createVoiceProfiles, describeResources, AudioProductionError } from './audio-production/profiles.mjs';
 import { createAudioLibrary, LibraryError } from './audio-production/library.mjs';
 import { createNarrations } from './audio-production/narration.mjs';
+import { createEnhancer } from './audio-production/enhance.mjs';
 import { createVoiceEngines } from './audio-production/engines/index.mjs';
 import { EngineError } from './audio-production/engines/zonos3.mjs';
 import { createMediaCandidates, MediaCandidateError } from './media-candidates.mjs';
@@ -151,6 +152,7 @@ export async function start({port=4318, dir=join(mainDir,'workspace'), developme
   // CR-002: the machine-wide lock file is used by the real launchers only (machineLock), so tests keep their own locks.
   const heavyLock=createHeavyLock({store,lockDir:machineLock?lockDirectory():null});
   const voiceEngines=createVoiceEngines({store,library:audioLibrary,profiles:voiceProfiles,media,lock:heavyLock,publish,...engineOptions});
+  const enhancer=createEnhancer({store,library:audioLibrary,media,publish});
   const narrations=createNarrations({store,library:audioLibrary,profiles:voiceProfiles,engines:voiceEngines,media,publish});
   const exporter=await createExporter({store,dir,media,publish,motion,sound,creative,timeline,renderer,lock:heavyLock,sequences:sequenceProvider});
   const requirements=createRequirements({store,publish,artwork});
@@ -425,7 +427,10 @@ export async function start({port=4318, dir=join(mainDir,'workspace'), developme
           const saved=await audioLibrary.upload({name,size:Number(req.headers['content-length']),contentType:req.headers['content-type'],stream:req});
           publish();return reply(res,201,saved);
         }
+        const enhanceItem=new RegExp(`^/api/audio-production/library/(${uuid})/(enhance|enhance/cancel)$`).exec(p);
+        if(enhanceItem&&method==='POST')return enhanceItem[2]==='enhance'?reply(res,202,enhancer.enhance(enhanceItem[1],await jsonBody(req,2_000))):reply(res,200,enhancer.cancel(enhanceItem[1]));
         const libraryItem=new RegExp(`^/api/audio-production/library/(${uuid})(/file|/cancel|/analyse|/samples)?$`).exec(p);
+        if(libraryItem&&method==='PUT'&&!libraryItem[2])return reply(res,200,audioLibrary.describe(libraryItem[1],await jsonBody(req,4_000)));
         if(libraryItem&&method==='GET'&&libraryItem[2]==='/file'){const f=audioLibrary.file(libraryItem[1]);return rangeResponse(req,res,f.path,f.mime);}
         if(libraryItem&&method==='POST'&&libraryItem[2]==='/cancel')return reply(res,202,audioLibrary.cancel(libraryItem[1]));
         if(libraryItem&&method==='POST'&&libraryItem[2]==='/analyse')return reply(res,202,audioLibrary.analyse(libraryItem[1]));
@@ -989,7 +994,7 @@ export async function start({port=4318, dir=join(mainDir,'workspace'), developme
       for (const res of streams) res.end();
       for (const active of uploads.values()) active.req.destroy();
       await new Promise((ok,fail)=>server.close(err=>err?fail(err):ok()));
-      await Promise.all([creative.close(),replies?.close(),artwork.close(),sound.close(),sequences.close(),exporter.close(),voiceEngines.close(),audioLibrary.close()]);
+      await Promise.all([creative.close(),replies?.close(),artwork.close(),sound.close(),sequences.close(),exporter.close(),voiceEngines.close(),enhancer.close(),audioLibrary.close()]);
       while (uploads.size) await new Promise(ok=>setTimeout(ok,10));
       store.close();
     },

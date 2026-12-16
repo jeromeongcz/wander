@@ -83,6 +83,11 @@ export function createAudioLibrary({ store, media, publish = () => {}, probeFile
     reference_id TEXT NOT NULL, settings TEXT NOT NULL DEFAULT '{}', metrics TEXT NOT NULL DEFAULT '{}', created INTEGER NOT NULL)`);
   for (const [column, type] of [['version_id', 'TEXT'], ['batch_id', 'TEXT'], ['naturalness', 'INTEGER'], ['similarity', 'INTEGER'], ['review_note', 'TEXT'], ['reviewed_at', 'INTEGER']])
     if (!all('PRAGMA table_info(audio_generations)').some(c => c.name === column)) store.exec(`ALTER TABLE audio_generations ADD COLUMN ${column} ${type}`);
+  // Phase 8: a note on any file, and the record of what an enhanced copy was made from and how it measured.
+  if (!all('PRAGMA table_info(audio_library)').some(c => c.name === 'note')) store.exec('ALTER TABLE audio_library ADD COLUMN note TEXT');
+  store.exec(`CREATE TABLE IF NOT EXISTS audio_enhancements(
+    id TEXT PRIMARY KEY REFERENCES audio_library(id), source_id TEXT NOT NULL, preset TEXT NOT NULL, steps TEXT NOT NULL,
+    before_lufs REAL, before_peak REAL, after_lufs REAL, after_peak REAL, created INTEGER NOT NULL)`);
   run("UPDATE audio_library_analysis SET status='failed', detail='Analysis stopped when WanderHub closed. Analyse again.' WHERE status='running'");
   // Extraction that was running when WanderHub stopped can only be started again: the video is kept, the entry says so.
   run("UPDATE audio_library SET status='failed', detail='Extraction stopped when WanderHub closed. Delete this video and add it again.' WHERE status='extracting'");
@@ -123,7 +128,15 @@ export function createAudioLibrary({ store, media, publish = () => {}, probeFile
     generation: (g => g ? { engine: g.engine, engineVersion: g.engine_version, text: g.text, language: g.language, seed: g.seed, referenceId: g.reference_id, settings: JSON.parse(g.settings), metrics: JSON.parse(g.metrics), created: g.created, versionId: g.version_id, batchId: g.batch_id,
       review: g.reviewed_at == null ? null : { naturalness: g.naturalness, similarity: g.similarity, note: g.review_note, reviewedAt: g.reviewed_at } } : null)(get('SELECT * FROM audio_generations WHERE id=?', r.id)),
     analysis: (a => a ? { status: a.status, detail: a.detail, jobId: a.job_id, result: a.result ? JSON.parse(a.result) : null } : null)(get('SELECT * FROM audio_library_analysis WHERE id=?', r.id)),
+    note: r.note ?? null,
+    synthetic: r.role === 'generated' || (r.role === 'enhanced' && get("SELECT 1 FROM audio_library WHERE id=? AND role='generated'", r.source_id) != null),
+    enhancement: (e => e ? { sourceId: e.source_id, preset: e.preset, steps: JSON.parse(e.steps), created: e.created,
+      before: { lufs: e.before_lufs, truePeak: e.before_peak }, after: { lufs: e.after_lufs, truePeak: e.after_peak } } : null)(get('SELECT * FROM audio_enhancements WHERE id=?', r.id)),
+    usedIn: { projects: count('SELECT COUNT(*) AS n FROM audio_sources WHERE library_id=?', r.id),
+      narrations: names('SELECT DISTINCT n.title AS t FROM narrations n LEFT JOIN narration_segments s ON s.narration_id=n.id WHERE n.final_id=? OR s.clip_id=? ORDER BY n.title', r.id, r.id) },
   });
+  const count = (sql, ...args) => { try { return get(sql, ...args).n; } catch { return 0; } };
+  const names = (sql, ...args) => { try { return all(sql, ...args).map(x => x.t); } catch { return []; } };
   const need = id => row(id) ?? fail(404, 'That file is not in the audio library.');
 
   const insertEntry = (id, { name, mime, bytes, kind, sourceId = null, sha, duration, rate, channels, width = null, height = null, status, jobId = null, role = 'original', from = null, to = null }) => {
@@ -195,6 +208,40 @@ export function createAudioLibrary({ store, media, publish = () => {}, probeFile
     list: () => all('SELECT id FROM audio_library ORDER BY created DESC').map(r => view(row(r.id))),
     file(id) { const r = need(id); return { path: join(media, r.id), mime: r.mime, name: r.name }; },
     entry: id => view(need(id)),
+
+    /** Rename a file or change its note. The bytes and everything measured about them stay as they were. */
+    describe(id, { name, note } = {}) {
+      need(id);
+      if (name === undefined && note === undefined) fail(400, 'Change the name or the note.');
+      if (name !== undefined) {
+        const clean = typeof name === 'string' ? name.trim() : '';
+        if (!clean || clean.length > 200) fail(400, 'Use a name of 1 to 200 characters.');
+        run('UPDATE assets SET name=? WHERE id=?', clean, id);
+      }
+      if (note !== undefined) {
+        if (note !== null && (typeof note !== 'string' || note.length > 500)) fail(400, 'A note can be up to 500 characters.');
+        run('UPDATE audio_library SET note=? WHERE id=?', note?.trim() || null, id);
+      }
+      publish(); return view(row(id));
+    },
+
+    /** Keep an enhanced copy (already written to media/<id>) next to its original, with how it was made and measured. */
+    async addEnhanced(id, { sourceId, name, preset, steps, before, after }) {
+      const source = need(sourceId), path = join(media, id);
+      const info = await probeFile(path), audio = info.streams?.find(x => x.codec_type === 'audio');
+      const duration = Number(info.format?.duration ?? audio?.duration);
+      if (!audio || !Number.isFinite(duration) || duration <= 0) fail(422, 'The enhanced copy has no readable audio.');
+      const hash = createHash('sha256'), handle = await open(path, 'r');
+      let bytes = 0;
+      try { for await (const chunk of handle.createReadStream()) { hash.update(chunk); bytes += chunk.length; } } finally { await handle.close().catch(() => {}); }
+      tx(() => {
+        insertEntry(id, { name, mime: 'audio/wav', bytes, kind: 'audio', sourceId: source.id, role: 'enhanced', sha: hash.digest('hex'), duration,
+          rate: Number(audio.sample_rate) || null, channels: Number(audio.channels) || null, status: 'ready' });
+        run('INSERT INTO audio_enhancements(id,source_id,preset,steps,before_lufs,before_peak,after_lufs,after_peak,created) VALUES (?,?,?,?,?,?,?,?,?)',
+          id, source.id, preset, JSON.stringify(steps), before.lufs, before.truePeak, after.lufs, after.truePeak, now());
+      });
+      publish(); return view(row(id));
+    },
 
     /** A person's rating of a test clip: how natural it sounds and how much it sounds like the reference, 1 to 5. */
     review(id, { naturalness, similarity, note } = {}) {
@@ -309,7 +356,7 @@ export function createAudioLibrary({ store, media, publish = () => {}, probeFile
       // An analysis that is still measuring one of these files is stopped first, so it cannot write after the file is gone.
       for (const fileId of family) analysing.get(fileId)?.abort();
       await analysisChain;
-      tx(() => { for (const fileId of [...family].reverse()) { run('DELETE FROM audio_library_analysis WHERE id=?', fileId); run('DELETE FROM audio_generations WHERE id=?', fileId); run('DELETE FROM audio_library WHERE id=?', fileId); run('DELETE FROM assets WHERE id=?', fileId); } });
+      tx(() => { for (const fileId of [...family].reverse()) { run('DELETE FROM audio_library_analysis WHERE id=?', fileId); run('DELETE FROM audio_generations WHERE id=?', fileId); run('DELETE FROM audio_enhancements WHERE id=?', fileId); run('DELETE FROM audio_library WHERE id=?', fileId); run('DELETE FROM assets WHERE id=?', fileId); } });
       for (const fileId of family) await rm(join(media, fileId), { force: true });
       publish(); return { removed: true };
     },
