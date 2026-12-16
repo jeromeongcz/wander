@@ -33,7 +33,7 @@ export function SamplesList({ jobs, onChange, onGo }: { jobs: Job[]; onChange: (
     <p className="muted">Short, clean parts of your recordings. A voice profile is made from these.</p>
     {error && <p role="alert" className="audio-error">{error}</p>}
     {entries && samples.length === 0 && <div className="audio-empty"><p>You have not saved any samples yet. Open a recording, open “Suggested samples” and press “Save as reference sample”.</p>
-      <button type="button" className="primary" onClick={() => onGo('recordings')}>Go to Recordings</button></div>}
+      <button type="button" className="primary" onClick={() => onGo('recordings')}>Add a recording</button></div>}
     {samples.length > 0 && <><ul className="audio-sample-cards">{samples.map(s => {
       const source = entries!.find(e => e.id === s.sourceId), users = usedBy(s.id);
       return <li key={s.id}>

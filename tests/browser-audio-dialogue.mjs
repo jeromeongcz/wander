@@ -34,7 +34,7 @@ test('a scene with two speakers is written, given two voices and spoken, at ever
     page.on('pageerror', e => errors.push(e.message));
     await page.goto(f.url() + '/', { waitUntil: 'domcontentloaded' });
     await page.getByRole('navigation', { name: 'Main navigation' }).getByRole('button', { name: 'Audio Production' }).click();
-    await page.getByRole('tab', { name: 'Narration', exact: true }).click();
+    await page.getByRole('tab', { name: 'Narration Studio', exact: true }).click();
     const studio = page.locator('.audio-narration');
     const fits = async where => assert.ok(await page.evaluate(() => document.documentElement.scrollWidth) <= width, `${where} overflows at ${width}px: ${await page.evaluate(w => [...document.querySelectorAll('.audio-narration *')].filter(e => e.getBoundingClientRect().right > w + 1).slice(0, 4).map(e => e.tagName + '.' + e.className).join(' | '), width)}`);
     const title = `Scene ${width}`;

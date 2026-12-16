@@ -29,6 +29,7 @@ test('a voice is made, tested, rated and approved, at every width', async t => {
     const fits = async where => assert.ok(await page.evaluate(() => document.documentElement.scrollWidth) <= width, `${where} overflows at ${width}px: ${await page.evaluate(w => [...document.querySelectorAll('.audio-production *')].filter(e => e.getBoundingClientRect().right > w + 1).slice(0, 4).map(e => e.tagName + '.' + e.className + ' ' + Math.round(e.getBoundingClientRect().right)).join(' | '), width)}`);
 
     // A recording and a saved sample to copy.
+    await page.getByRole('tab', { name: 'Audio Library', exact: true }).click(); await page.locator('.audio-tabpanel:visible .audio-views').getByRole('button', { name: 'Recordings', exact: true }).click();
     const name = `me ${width}.wav`;
     await library.getByLabel('Choose a recording or video').setInputFiles({ name, mimeType: 'audio/wav', buffer: wavOf([['quiet', 1], ['tone', 7 + round * 0.1], ['quiet', 1.2], ['tone', 8], ['quiet', 1]]) });
     const row = library.locator('.audio-entries > li').filter({ hasText: name });
@@ -38,9 +39,9 @@ test('a voice is made, tested, rated and approved, at every width', async t => {
     await library.getByText('Reference sample').first().waitFor({ timeout: 10000 });
 
     // The saved sample has its own tab, and the voice is made in the Voices tab.
-    await page.getByRole('tab', { name: 'Samples', exact: true }).click();
+    await page.getByRole('tab', { name: 'Audio Library', exact: true }).click(); await page.locator('.audio-tabpanel:visible .audio-views').getByRole('button', { name: 'Voice samples', exact: true }).click();
     await page.locator('.audio-sample-cards li').filter({ hasText: name.replace('.wav', '') }).first().waitFor();
-    await page.getByRole('tab', { name: 'Voices', exact: true }).click();
+    await page.getByRole('tab', { name: 'My Voices', exact: true }).click();
     if (round === 1 || !(await voices.isVisible())) await page.getByRole('button', { name: /^All voice settings/ }).click();
     // A profile and a version: permission must be confirmed.
     const profileName = `Voice ${width}`;

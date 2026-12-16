@@ -1,3 +1,13 @@
+## Voice clone redesign, Phase 5: the Audio Production workspace (2026-12-16)
+
+Branch `feature/voice-clone-workspace`. Client only; no server or data changes.
+
+- Audio Production has five sections: **Overview**, **My Voices**, **Narration Studio**, **Audio Library**, **Settings**. It opens on Overview, with four starting actions and any unfinished voice.
+- Music mixing is a view of Narration Studio, voice samples are a view of Audio Library, and the voice engine, local resources and computer check are under Settings.
+- A voice card shows its engine, languages and current version.
+- On a computer that cannot run the voice engine, Overview says which tools still work, and cloning and narrating a script are disabled with the reason.
+- Tests: `tests/browser-audio-workspace.mjs` (every earlier tool reachable, no sideways scrolling at 1280, 768, 390 and 320 px, Windows state). Existing browser tests only had their navigation retargeted. The Windows state is tested by simulating the platform; it has not been run on a Windows machine.
+
 ## Voice clone redesign, Phase 4: voice overrides and version upgrade (2026-12-16)
 
 Branch `feature/voice-clone-overrides`.

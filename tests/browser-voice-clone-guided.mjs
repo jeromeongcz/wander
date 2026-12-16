@@ -38,7 +38,7 @@ test('a voice is cloned from a WAV, an MP3 and a video, at every width, resuming
       page.on('pageerror', e => errors.push(e.message));
       await page.goto(f.url() + '/', { waitUntil: 'domcontentloaded' });
       await page.getByRole('navigation', { name: 'Main navigation' }).getByRole('button', { name: 'Audio Production' }).click();
-      await page.getByRole('tab', { name: 'Voices', exact: true }).click();
+      await page.getByRole('tab', { name: 'My Voices', exact: true }).click();
     };
     const fits = async where => assert.ok(await page.evaluate(() => document.documentElement.scrollWidth) <= width, `${where} overflows at ${width}px: ${await page.evaluate(w => [...document.querySelectorAll('.audio-production *')].filter(e => e.getBoundingClientRect().right > w + 1).slice(0, 4).map(e => e.tagName + '.' + e.className + ' ' + Math.round(e.getBoundingClientRect().right)).join(' | '), width)}`);
     const current = () => page.locator('.clone-steps li[aria-current=step]').innerText().then(s => s.replace(/[\d✓\s]+/, '').trim());
@@ -91,7 +91,7 @@ test('a voice is cloned from a WAV, an MP3 and a video, at every width, resuming
     assert.equal(await details.locator('.audio-profile-list > li').count(), 1, 'only this voice');
     await page.getByRole('button', { name: '← My Voices' }).click();
     await page.locator('.my-voice-list > li').filter({ hasText: name }).getByRole('button', { name: 'Generate narration' }).click();
-    assert.equal(await page.getByRole('tab', { name: 'Narration', exact: true }).getAttribute('aria-selected'), 'true');
+    assert.equal(await page.getByRole('tab', { name: 'Narration Studio', exact: true }).getAttribute('aria-selected'), 'true');
     const select = page.locator('.narration-new select').first();
     await select.waitFor();
     assert.match(await select.evaluate(e => e.selectedOptions[0]?.textContent ?? ''), new RegExp(name));
@@ -114,7 +114,7 @@ test('an improvement can be discarded without touching the approved voice', asyn
   const page = await chrome.newPage();
   await page.goto(f.url() + '/', { waitUntil: 'domcontentloaded' });
   await page.getByRole('navigation', { name: 'Main navigation' }).getByRole('button', { name: 'Audio Production' }).click();
-  await page.getByRole('tab', { name: 'Voices', exact: true }).click();
+  await page.getByRole('tab', { name: 'My Voices', exact: true }).click();
   const row = page.locator('.my-voice-list > li').filter({ hasText: 'Me' });
   await row.getByRole('button', { name: 'Improve voice' }).click();
   const wizard = page.locator('.clone-wizard');

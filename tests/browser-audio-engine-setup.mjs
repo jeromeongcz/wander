@@ -18,7 +18,7 @@ test('the engine is only downloaded after the person confirms, with progress and
     page.on('pageerror', e => errors.push(e.message));
     await page.goto(f.url() + '/', { waitUntil: 'domcontentloaded' });
     await page.getByRole('navigation', { name: 'Main navigation' }).getByRole('button', { name: 'Audio Production' }).click();
-    await page.getByRole('tab', { name: 'Setup', exact: true }).click();
+    await page.getByRole('tab', { name: 'Settings', exact: true }).click();
     const card = page.locator('.audio-engine'), before = runs;
     await card.getByText(/was not found on this Mac/).waitFor();
     await card.getByRole('button', { name: 'Find it on this Mac' }).waitFor();

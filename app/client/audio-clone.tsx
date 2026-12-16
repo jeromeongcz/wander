@@ -7,8 +7,8 @@ import type { LibraryEntry } from './audio-library.tsx';
 type Brief = { id: string; name: string; kind: string; status: string; detail: string | null; duration: number; jobId: string | null };
 type Clone = { id: string; step: 'upload' | 'sample' | 'test' | 'approve'; profileId: string | null; name: string; improving: boolean;
   recording: Brief | null; audio: Brief | null; versionId: string | null; sample: Brief | null; clips: { id: string; text: string }[] };
-type Version = { id: string; state: string; revokedAt: number | null; sourceAssetIds: string[] };
-type Profile = { id: string; name: string; state: 'draft' | 'approved' | 'archived'; versions: Version[] };
+type Version = { id: string; version: number; state: string; revokedAt: number | null; sourceAssetIds: string[] };
+type Profile = { id: string; name: string; language: string; state: 'draft' | 'approved' | 'archived'; versions: Version[] };
 type Engine = { state: 'ready' | 'setup' | 'unsupported' };
 type Limits = { audioMaxBytes: number; videoMaxBytes: number };
 
@@ -175,7 +175,7 @@ function UseInVideo({ versionId, name, onClose }: { versionId: string; name: str
 }
 
 /** My Voices: the voices that are ready, the ones still being made, and the guided way to make one. Everything else about a voice is under Voice Details. */
-export function MyVoices({ jobs, files, onChange, onSetup, onNarrate, onDetails }: { jobs: Job[]; files: number; onChange: () => void; onSetup: () => void; onNarrate: (versionId: string) => void; onDetails: (profileId: string | null) => void }) {
+export function MyVoices({ jobs, files, start = 0, onStarted, onChange, onSetup, onNarrate, onDetails }: { jobs: Job[]; files: number; /** Above zero: open the guided flow for a new voice, once. */ start?: number; onStarted?: () => void; onChange: () => void; onSetup: () => void; onNarrate: (versionId: string) => void; onDetails: (profileId: string | null) => void }) {
   const [profiles, setProfiles] = useState<Profile[] | null>(null);
   const [clones, setClones] = useState<Clone[]>([]);
   const [entries, setEntries] = useState<LibraryEntry[]>([]);
@@ -202,6 +202,13 @@ export function MyVoices({ jobs, files, onChange, onSetup, onNarrate, onDetails 
     const made = await request<Clone>('/audio-production/clones', profileId ? { profileId } : {});
     setClones(list => [made, ...list.filter(c => c.id !== made.id)]); setOpen(made.id);
   }); };
+  const asked = useRef(0);
+  useEffect(() => {
+    if (!start) { asked.current = 0; return; }
+    if (asked.current === start) return;
+    asked.current = start; onStarted?.(); begin();
+  });
+  const unsupported = engine?.state === 'unsupported';
   const clone = clones.find(c => c.id === open);
   const alert = error && <p role="alert" className="audio-error">{error}</p>;
   if (clone) return <div className="my-voices">{alert}<Wizard key={clone.id} clone={clone} jobs={jobs} entries={entries} engine={engine} busy={busy} act={act}
@@ -213,8 +220,9 @@ export function MyVoices({ jobs, files, onChange, onSetup, onNarrate, onDetails 
   const fresh = profiles.find(p => p.id === done);
   return <div className="my-voices panel" aria-labelledby="my-voices-title">
     <div className="clone-head"><h2 id="my-voices-title">My Voices</h2>
-      <button type="button" className="primary" disabled={busy} onClick={() => begin()}>Clone a voice</button></div>
+      <button type="button" className="primary" disabled={busy || unsupported} onClick={() => begin()}>Clone a voice</button></div>
     {alert}
+    {unsupported && <p className="muted">Cloning a voice, and making new speech in one, needs a Mac with Apple silicon.</p>}
     {fresh?.state === 'approved' && <p role="status" className="audio-note">“{fresh.name}” is ready to use.</p>}
     {shown.length + unnamed.length === 0 && <p className="muted">No voices yet. Clone one from a short recording of someone talking.</p>}
     <ul className="my-voice-list">
@@ -228,6 +236,7 @@ export function MyVoices({ jobs, files, onChange, onSetup, onNarrate, onDetails 
         return <li key={p.id} data-state={revoked ? 'revoked' : p.state}>
           <div className="my-voice-head"><strong>{p.name}</strong>
             <span className="pill" data-state={revoked ? 'revoked' : p.state}>{revoked ? 'Permission revoked' : approved ? 'Ready to use' : `Unfinished${pending ? ': ' + WAITING[pending.step] : ''}`}</span></div>
+          {approved && <p className="muted my-voice-facts">ZONOS3-Mini · {/^en(-|$)/.test(p.language) ? 'English · Tagalog (experimental)' : p.language} · Version {approved.version}</p>}
           {reference && entries.some(e => e.id === reference) && <audio controls preload="none" src={file(reference)} aria-label={`Hear ${p.name}`} />}
           {approved && pending && <p className="muted">A newer version is unfinished: {WAITING[pending.step]}. This one keeps working.</p>}
           <div className="clone-actions">
