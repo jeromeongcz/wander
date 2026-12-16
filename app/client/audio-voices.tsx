@@ -103,7 +103,7 @@ const recordOf = (p: Profile) => ({ name: p.name, language: p.language, state: p
   testedClips: v.tests.clips, ratedClips: v.tests.reviewed, averageNaturalness: v.tests.naturalness, averageSimilarity: v.tests.similarity, approvedAt: v.approvedAt && new Date(v.approvedAt).toISOString(), approvalNote: v.approvalNote })) });
 
 /** Voice profiles: create one, add a version from chosen samples with a permission confirmation, then test, rate and approve it. */
-export function VoiceProfiles({ jobs, onChange, onGo, files }: { jobs: Job[]; onChange: () => void; onGo: (tab: 'recordings') => void; files: number }) {
+export function VoiceProfiles({ jobs, onChange, onGo, files, only = null }: { jobs: Job[]; onChange: () => void; onGo: (tab: 'recordings') => void; files: number; only?: string | null }) {
   const [profiles, setProfiles] = useState<Profile[]>([]);
   const [entries, setEntries] = useState<LibraryEntry[]>([]);
   const [engine, setEngine] = useState<Engine | null>(null);
@@ -137,16 +137,17 @@ export function VoiceProfiles({ jobs, onChange, onGo, files }: { jobs: Job[]; on
   const toggle = (id: string) => setChosen(list => list.includes(id) ? list.filter(x => x !== id) : [...list, id].slice(0, 5));
 
   return <div className="panel audio-profiles" aria-labelledby="audio-profiles-title">
-    <h2 id="audio-profiles-title">Voice profiles</h2>
+    <h2 id="audio-profiles-title">{only ? 'Voice Details' : 'All voice settings'}</h2>
     <p className="muted">A voice profile names a voice and keeps its versions, the samples it was made from, and a record of the permission you confirmed. Only voices you own or have permission to copy.</p>
-    <form className="inline" onSubmit={e => { e.preventDefault(); void act(async () => { await request('/audio-production/profiles', { name, language }); setName(''); }); }}>
+    {!only && <form className="inline" onSubmit={e => { e.preventDefault(); void act(async () => { await request('/audio-production/profiles', { name, language }); setName(''); }); }}>
       <label>Name<input value={name} maxLength={80} onChange={e => setName(e.target.value)} required /></label>
       <label>Language code<input value={language} maxLength={12} onChange={e => setLanguage(e.target.value)} required /></label>
       <button type="submit" className="primary" disabled={busy || !name.trim()}>{busy ? 'Saving…' : 'Create profile'}</button>
-    </form>
+    </form>}
     {error && <p role="alert" className="audio-error">{error}</p>}
+    {only && profiles.length > 0 && !profiles.some(p => p.id === only) && <p className="muted">This voice was deleted.</p>}
     {profiles.length === 0 ? <p className="muted">No voice profiles yet.</p> :
-      <ul className="audio-profile-list">{profiles.map(p => <li key={p.id} data-state={p.state}>
+      <ul className="audio-profile-list">{profiles.filter(p => !only || p.id === only).map(p => <li key={p.id} data-state={p.state}>
         <div className="voice-head">
           {renaming === p.id ? <form className="inline voice-rename" onSubmit={e => { e.preventDefault(); void act(async () => { await request(`/audio-production/profiles/${p.id}`, { name: newName }, 'PUT'); setRenaming(''); }); }}>
             <label>New name<input autoFocus value={newName} maxLength={80} onChange={e => setNewName(e.target.value)} /></label>

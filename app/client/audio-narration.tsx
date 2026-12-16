@@ -73,13 +73,14 @@ function NarrationCard({ n, voices, jobs, jobId, onJob, onChange, onError }: { n
 }
 
 /** Narration Studio: write or paste a script, choose an approved voice, and speak it. Everything stays on this computer. */
-export function NarrationStudio({ jobs, onChange }: { jobs: Job[]; onChange: () => void }) {
+export function NarrationStudio({ jobs, onChange, voices: approvedVoices = 0, preselect = null }: { jobs: Job[]; onChange: () => void; voices?: number; preselect?: { versionId: string } | null }) {
   const [items, setItems] = useState<Narration[]>([]);
   const [profiles, setProfiles] = useState<Profile[]>([]);
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
   const [title, setTitle] = useState('');
   const [versionId, setVersionId] = useState('');
+  useEffect(() => { if (preselect) setVersionId(preselect.versionId); }, [preselect]);
   const [text, setText] = useState('');
   const [dialogue, setDialogue] = useState(false);
   const [language, setLanguage] = useState('en');
@@ -90,7 +91,7 @@ export function NarrationStudio({ jobs, onChange }: { jobs: Job[]; onChange: () 
     catch (e) { setError(e instanceof Error ? e.message : 'The narrations could not load.'); }
   }, []);
   const signature = jobs.filter(j => j.scene_id === null).map(j => j.id + j.state + j.stage).join('|');
-  useEffect(() => { void load(); }, [load, signature]);
+  useEffect(() => { void load(); }, [load, signature, approvedVoices]);
 
   const voices = profiles.flatMap(p => p.state === 'archived' ? [] : p.versions.filter(v => v.state === 'approved').map(v => ({ id: v.id, label: `${p.name}, version ${v.version}` })));
   const chosen = versionId || voices[0]?.id || '';

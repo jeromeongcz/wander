@@ -26,13 +26,14 @@ test('the page is split into tabs, voices can be renamed, archived, restored and
     assert.deepEqual(await page.getByRole('tab').evaluateAll(tabs => tabs.map(e => e.getAttribute('aria-label'))), ['Recordings', 'Samples', 'Voices', 'Narration', 'Mix music', 'Setup']);
     assert.equal(await page.locator('.audio-tabpanel:visible').count(), 1);
     await page.locator('.audio-library').waitFor();
-    for (const [name, shows] of [['Samples', '.audio-sample-list'], ['Narration', '.audio-narration'], ['Mix music', '.audio-mix'], ['Setup', '.audio-engine'], ['Voices', '.audio-profiles']]) {
+    for (const [name, shows] of [['Samples', '.audio-sample-list'], ['Narration', '.audio-narration'], ['Mix music', '.audio-mix'], ['Setup', '.audio-engine'], ['Voices', '.my-voices']]) {
       await page.getByRole('tab', { name, exact: true }).click();
       await page.locator(shows).waitFor();
       assert.equal(await page.locator('.audio-tabpanel:visible').count(), 1, `${name} shows alone`);
       assert.ok(await page.evaluate(w => document.documentElement.scrollWidth <= w, width), `${name} overflows at ${width}px`);
     }
 
+    await page.getByRole('button', { name: /^All voice settings/ }).click();
     const list = page.locator('.audio-profile-list > li');
     if (round === 1) {
       // download a library file with its own name

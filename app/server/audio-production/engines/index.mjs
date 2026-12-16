@@ -109,7 +109,7 @@ export function createVoiceEngines({ store, library, profiles, media, lock, revo
   }
 
   /** Test one voice version: speak several sentences in its reference voice, so a person can listen, rate and decide. */
-  async function testVersion(versionId, { sentences, seed } = {}) {
+  async function testVersion(versionId, { sentences, seed } = {}, onSpoken) {
     const found = profiles.forTest(versionId);
     const list = sentences === undefined ? TEST_SCRIPT : Array.isArray(sentences) ? sentences : fail(400, 'Send the sentences as a list.');
     if (list.length < 1 || list.length > MAX_SENTENCES) fail(400, `Test with 1 to ${MAX_SENTENCES} sentences.`);
@@ -118,7 +118,7 @@ export function createVoiceEngines({ store, library, profiles, media, lock, revo
     const referenceId = found.sourceAssetIds[0];
     if (!referenceId) fail(409, 'Add a reference sample to this voice before testing it.');
     const batchId = randomUUID();
-    const started = await speak({ referenceId, sentences: clean, jobName: 'Testing voice', versionId, batchId, seed: seed ?? 23, onFinished: () => profiles.markTested(versionId) });
+    const started = await speak({ referenceId, sentences: clean, jobName: 'Testing voice', versionId, batchId, seed: seed ?? 23, onFinished: () => { profiles.markTested(versionId); onSpoken?.(batchId); } });
     return { ...started, batchId };
   }
 
@@ -165,7 +165,7 @@ export function createVoiceEngines({ store, library, profiles, media, lock, revo
     installing.controller.abort(); return { cancelling: true };
   }
 
-  return { zonos3, speak, statusAll, check, testVersion, cancel, install, cancelInstall, busy: () => !!active,
+  return { cloneScript: TEST_SCRIPT.slice(0, 3), zonos3, speak, statusAll, check, testVersion, cancel, install, cancelInstall, busy: () => !!active,
     running: () => active ? { name: active.name, versionIds: active.versionIds, referenceIds: active.referenceIds } : null,
     async close() { active?.controller.abort(); installing?.controller.abort(); while (active || installing) await new Promise(r => setTimeout(r, 20)); } };
 }

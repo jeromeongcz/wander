@@ -41,6 +41,7 @@ test('a voice is made, tested, rated and approved, at every width', async t => {
     await page.getByRole('tab', { name: 'Samples', exact: true }).click();
     await page.locator('.audio-sample-cards li').filter({ hasText: name.replace('.wav', '') }).first().waitFor();
     await page.getByRole('tab', { name: 'Voices', exact: true }).click();
+    if (round === 1 || !(await voices.isVisible())) await page.getByRole('button', { name: /^All voice settings/ }).click();
     // A profile and a version: permission must be confirmed.
     const profileName = `Voice ${width}`;
     await voices.getByLabel('Name', { exact: true }).fill(profileName);

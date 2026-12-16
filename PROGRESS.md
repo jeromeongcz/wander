@@ -1,3 +1,11 @@
+## Voice clone redesign, Phase 2 — guided clone (2026-12-16)
+
+- The Voices tab opens on My Voices. Clone a voice is one flow: Upload (WAV, MP3, M4A or a video), Sample (a suggested part or your own, with the permission confirmation), Test voice, Approve voice (Sounds right). No other tab is needed.
+- A clone in progress survives closing the page or the app and resumes at the same step. An unfinished voice cannot be selected for narration. Improve voice runs the same flow for a new version and leaves the approved one working.
+- One-click approval needs a completed test; ratings are optional, and a rating that marks a fault still blocks it. Manual profiles, versions, ratings, approve with a reason, revoke and dependencies are under Voice Details and All voice settings.
+- Verified once with the real ZONOS3-Mini on this Mac, from a computer-generated speaker: three test sentences in about 10 seconds, then approved.
+- Not in this phase: selecting a cloned voice in Audio & Effects (3), overrides and Upgrade Voice Version (4), workspace redesign (5).
+
 ## Voice clone redesign, Phase 1 — safeguards (2026-12-16)
 
 - Approved speech belongs to what a cue says, not to the voice selected now. Changing the narrator, pace or pauses leaves it playing, previewing and exporting. A later take waits to be approved; a take in a cloned voice always waits, also the first one. Rejected takes go to the cue's history and can be restored.

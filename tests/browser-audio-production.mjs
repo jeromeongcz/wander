@@ -26,13 +26,14 @@ test('the Audio Production page shows local resources and keeps voice profiles a
     // A profile is created, listed, and still there after a reload.
     const name=`My voice ${width}`;
     await page.getByRole('tab',{name:'Voices',exact:true}).click();
+    await page.getByRole('button',{name:/^All voice settings/}).click();
     await page.getByLabel('Name').fill(name);
     await page.getByRole('button',{name:'Create profile'}).click();
     await page.getByText(name,{exact:true}).waitFor();
     await page.reload({waitUntil:'domcontentloaded'});
     await nav.getByRole('button',{name:'Audio Production'}).click();
     await page.getByRole('tab',{name:'Voices',exact:true}).click();
-    await page.getByText(name,{exact:true}).waitFor();
+    await page.locator('.my-voice-list').getByText(name,{exact:true}).waitFor();
     // Nothing overflows sideways and no navigation label is clipped.
     assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth)<=width,`the page overflows at ${width}px`);
     assert.deepEqual(await nav.getByRole('button').evaluateAll(buttons=>buttons.filter(b=>b.scrollWidth>b.clientWidth+1).map(b=>b.title)),[],`navigation is clipped at ${width}px`);

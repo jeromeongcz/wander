@@ -31,6 +31,7 @@ import { createRecognizer, RecognizerError } from './audio/recognizer.mjs';
 import { createVoiceProfiles, describeResources, AudioProductionError } from './audio-production/profiles.mjs';
 import { createAudioLibrary, LibraryError } from './audio-production/library.mjs';
 import { createDependencies } from './audio-production/dependencies.mjs';
+import { createVoiceClones } from './audio-production/clone.mjs';
 import { createNarrations } from './audio-production/narration.mjs';
 import { createEnhancer } from './audio-production/enhance.mjs';
 import { createMixer } from './audio-production/mix.mjs';
@@ -161,6 +162,7 @@ export async function start({port=4318, dir=join(mainDir,'workspace'), developme
     // Places an existing ZONOS3-Mini is looked for. Tests name their own places, so they never pick up the real one.
     searchRoots:process.env.NODE_TEST_CONTEXT?[]:[join(dir,'engines'),join(homedir(),'Desktop','WanderHub','voice-lab'),join(homedir(),'WanderHub','voice-lab'),join(homedir(),'voice-lab')],
     ...engineOptions});
+  const voiceClones=createVoiceClones({store,library:audioLibrary,profiles:voiceProfiles,engines:voiceEngines,publish});
   const enhancer=createEnhancer({store,library:audioLibrary,media,publish});
   const validation=createValidation({store,media,engines:voiceEngines,recognizer});
   const mixer=createMixer({store,library:audioLibrary,media,publish});
@@ -428,6 +430,18 @@ export async function start({port=4318, dir=join(mainDir,'workspace'), developme
         if(narration&&!narration[2]&&method==='PUT')return reply(res,200,await narrations.update(narration[1],await jsonBody(req,32_000)));
         if(narration&&!narration[2]&&method==='DELETE')return reply(res,200,await narrations.remove(narration[1]));
         if(narration&&narration[2]&&method==='POST')return reply(res,202,await narrations.generate(narration[1],await jsonBody(req,8_000)));
+        if(p==='/api/audio-production/clones'&&method==='GET')return reply(res,200,voiceClones.list());
+        if(p==='/api/audio-production/clones'&&method==='POST')return reply(res,201,voiceClones.start(await jsonBody(req,2_000)));
+        const cloneItem=new RegExp(`^/api/audio-production/clones/(${uuid})(/sample|/test|/approve|/back)?$`).exec(p);
+        if(cloneItem){
+          const [,id,step]=cloneItem;
+          if(method==='PUT'&&!step)return reply(res,200,voiceClones.choose(id,await jsonBody(req,2_000)));
+          if(method==='DELETE'&&!step)return reply(res,200,voiceClones.discard(id));
+          if(method==='POST'&&step==='/sample')return reply(res,201,await voiceClones.sample(id,await jsonBody(req,4_000)));
+          if(method==='POST'&&step==='/test')return reply(res,202,await voiceClones.test(id));
+          if(method==='POST'&&step==='/approve')return reply(res,200,voiceClones.approve(id));
+          if(method==='POST'&&step==='/back')return reply(res,200,voiceClones.back(id));
+        }
         if(p==='/api/audio-production/engines'&&method==='GET')return reply(res,200,await voiceEngines.statusAll());
         if(p==='/api/audio-production/engines/zonos3'&&method==='PUT')return reply(res,200,await voiceEngines.zonos3.setDir((await jsonBody(req,4_000)).dir??null));
         if(p==='/api/audio-production/engines/zonos3/detect'&&method==='POST')return reply(res,200,await voiceEngines.zonos3.findAgain());
