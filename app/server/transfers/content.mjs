@@ -9,15 +9,15 @@ import {TransferError,portablePath} from './package.mjs';
 import {sha256,copyChecked,writePackage,readPackage} from './archive.mjs';
 
 import {inspectWorkspace} from './inspection.mjs';
-import {validateRecords, rootsFor, conflicts, scopeData, mergeImport} from './import.mjs';
+import {validateRecords, rootsFor, conflicts, scopeData, mergeImport, restoreWorkspace, rollbackJournal} from './import.mjs';
 
 export function createContentTransfers({store,dir,publish=()=>{}}){
   store.exec(`CREATE TABLE IF NOT EXISTS transfer_packages(job_id TEXT PRIMARY KEY REFERENCES jobs(id), direction TEXT NOT NULL, kind TEXT NOT NULL, result TEXT, created INTEGER NOT NULL)`);
   store.exec(`CREATE TABLE IF NOT EXISTS transfer_uploads(id TEXT PRIMARY KEY REFERENCES jobs(id), manifest TEXT NOT NULL, created INTEGER NOT NULL); CREATE TABLE IF NOT EXISTS transfer_commits(job_id TEXT PRIMARY KEY, created INTEGER NOT NULL)`);
-  const base=join(dir,'transfers'), jobs=createGlobalJobs({store,publish}),active=new Map();let closed=false;
+  const base=join(dir,'transfers'), jobs=createGlobalJobs({store,publish}),active=new Map();let closed=false, needsRestart=false;
   const note=(id,title,detail)=>store.run('INSERT INTO notices VALUES (?,?,?,?,?,0)',randomUUID(),id,title,detail,Date.now());
   function busy(){return active.size>0;}
-  function ensureIdle(){if(closed)throw new TransferError(503,'Transfers are shutting down.');if(busy()||['jobs','creative_jobs','export_jobs','discovery_jobs','dna_jobs'].some(t=>store.get("SELECT 1 FROM sqlite_master WHERE name=?",t)&&store.get('SELECT 1 FROM "'+t+'" WHERE state IN (\'running\',\'queued\') LIMIT 1')))throw new TransferError(409,'Wait for running or queued jobs to finish before transferring content.');}
+  function ensureIdle(){if(needsRestart)throw new TransferError(409,'Restart WanderHub to use the restored workspace.');if(closed)throw new TransferError(503,'Transfers are shutting down.');if(busy()||['jobs','creative_jobs','export_jobs','discovery_jobs','dna_jobs'].some(t=>store.get("SELECT 1 FROM sqlite_master WHERE name=?",t)&&store.get('SELECT 1 FROM "'+t+'" WHERE state IN (\'running\',\'queued\') LIMIT 1')))throw new TransferError(409,'Wait for running or queued jobs to finish before transferring content.');}
   const stage=(id,label,done=0,total=1)=>jobs.stageJob(id,label,done,total);
   function launch(name,kind,direction,work){
     ensureIdle();const id=jobs.startJob(name,'Preparing transfer',1),controller=new AbortController(),task={controller,promise:null};active.set(id,task);
@@ -74,6 +74,10 @@ export function createContentTransfers({store,dir,publish=()=>{}}){
       return {uploadId:id,kind:manifest.kind,items:rootsFor(data,manifest.kind),conflicts:conflicts(store,data).length,message:'Package verified. Choose content to import; nothing has been imported yet.'};
     });const task=active.get(started.jobId);await task.promise;const job=store.get('SELECT * FROM jobs WHERE id=?',started.jobId);if(job.state!=='completed')throw new TransferError(422,job.detail??'Upload did not finish.');return started;
   }
+  function previewImport(body){
+    if(!body||typeof body.uploadId!=='string'||!/^[a-f0-9-]{36}$/.test(body.uploadId))throw new TransferError(400,'Choose a verified package.');
+    return launch('Reviewing content import',body.kind,'preview',async()=>{const upload=store.get('SELECT * FROM transfer_uploads WHERE id=?',body.uploadId);if(!upload)throw new TransferError(404,'Package no longer exists.');const manifest=JSON.parse(upload.manifest);if(body.kind!==manifest.kind)throw new TransferError(400,'Package type does not match this section.');const raw=await readFile(join(base,'upload-'+body.uploadId,'data','records.json'));if(sha256(raw)!==manifest.files.find(f=>f.path==='data/records.json')?.sha256)throw new TransferError(422,'Package records changed.');const data=JSON.parse(raw);validateRecords(store,data,manifest);const scoped=scopeData(data,body),different=conflicts(store,scoped),full=body.kind==='workspace'&&body.selection==='all';return {records:Object.values(scoped.tables).reduce((n,s)=>n+s.rows.length,0),conflicts:different.length,canImport:full||!different.length,replaceWorkspace:full,browserKeys:Object.keys(scoped.browser),message:full?'Replace all workspace records. A safety database and original media copy will be retained. Restart is required.':different.length?'Some selected IDs already contain different content. Keep those items and choose other content.':'Original IDs and saved approval data will be retained; identical existing records will be reused.'};});
+  }
   function importContent(body){
     if(!body||typeof body.uploadId!=='string'||!/^[a-f0-9-]{36}$/.test(body.uploadId))throw new TransferError(400,'Choose a verified package.');
     const upload=store.get('SELECT * FROM transfer_uploads WHERE id=?',body.uploadId);if(!upload)throw new TransferError(404,'Upload no longer exists.');const manifest=JSON.parse(upload.manifest);if(body.kind!==manifest.kind)throw new TransferError(400,'Package type does not match this section.');
@@ -81,8 +85,9 @@ export function createContentTransfers({store,dir,publish=()=>{}}){
       const path=join(base,'upload-'+body.uploadId),raw=await readFile(join(path,'data','records.json'));if(sha256(raw)!==manifest.files.find(f=>f.path==='data/records.json')?.sha256)throw new TransferError(422,'Staged records changed after inspection.');const data=JSON.parse(raw);validateRecords(store,data,manifest);
       const chosen=scopeData(data,body);stage(id,'Checking selected dependencies and conflicts');
       await store.backup(join(base,'before-'+id+'.sqlite'));
-      const result=await mergeImport({store,dir,stage:path,manifest,data:chosen,jobId:id,signal,progress:(done,total)=>stage(id,'Restoring files',done,total)});
-      return result;
+      const full=body.kind==='workspace'&&body.selection==='all';if(full&&body.confirmReplace!==true)throw new TransferError(400,'Review and confirm complete workspace replacement.');
+      const result=await (full?restoreWorkspace:mergeImport)({store,dir,stage:path,manifest,data:chosen,jobId:id,signal,progress:(done,total)=>stage(id,'Restoring files',done,total)});
+      if(result.needsRestart)needsRestart=true;return result;
     });
   }
   function catalog(kind){
@@ -92,8 +97,8 @@ export function createContentTransfers({store,dir,publish=()=>{}}){
     throw new TransferError(400,'Unknown transfer section.');
   }
   function result(id){const row=store.get('SELECT * FROM transfer_packages WHERE job_id=?',id);if(!row)throw new TransferError(404,'Transfer not found.');return {...row,result:row.result?JSON.parse(row.result):null};}
-  async function recover(){await mkdir(base,{recursive:true,mode:0o700});for(const name of await readdir(base)){if(!/^journal-[a-f0-9-]{36}\.json$/.test(name))continue;const journal=join(base,name),value=JSON.parse(await readFile(journal,'utf8'));if(!Array.isArray(value.created)||value.created.length>20_000)throw new TransferError(409,'Transfer recovery journal needs inspection.');if(!store.get('SELECT 1 FROM transfer_commits WHERE job_id=?',value.jobId)){const {safeDestination}=await import('./import.mjs');for(const path of value.created)await rm(await safeDestination(dir,path),{force:true});}await rm(journal,{force:true});}}
-  return {busy,recover,catalog,export:exportContent,upload,import:importContent,result,history:()=>store.all('SELECT p.*,j.state,j.stage,j.done,j.total,j.detail FROM transfer_packages p JOIN jobs j ON j.id=p.job_id ORDER BY p.created DESC LIMIT 100').map(r=>({...r,result:r.result?JSON.parse(r.result):null})),
+  async function recover(){await mkdir(base,{recursive:true,mode:0o700});for(const name of await readdir(base)){if(!/^journal-[a-f0-9-]{36}\.json$/.test(name))continue;const journal=join(base,name),value=JSON.parse(await readFile(journal,'utf8'));if(!Array.isArray(value.created)||value.created.length>20_000)throw new TransferError(409,'Transfer recovery journal needs inspection.');await rollbackJournal(store,dir,value);await rm(journal,{force:true});}}
+  return {busy,needsRestart:()=>needsRestart,recover,catalog,export:exportContent,upload,preview:previewImport,import:importContent,result,history:()=>store.all('SELECT p.*,j.state,j.stage,j.done,j.total,j.detail FROM transfer_packages p JOIN jobs j ON j.id=p.job_id ORDER BY p.created DESC LIMIT 100').map(r=>({...r,result:r.result?JSON.parse(r.result):null})),
     file(id){const item=result(id);if(item.direction!=='export'||!item.result?.file)throw new TransferError(404,'Package is not ready.');return join(base,id+'.wanderhub');},
     cancel(id){const task=active.get(id);if(!task)return false;task.controller.abort();return true;},async close(){closed=true;for(const task of active.values())task.controller.abort();await Promise.all([...active.values()].map(t=>t.promise));},
   };
