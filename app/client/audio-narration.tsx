@@ -6,8 +6,9 @@ import type { Job } from '../shared/model.ts';
 
 type Speaker = { name: string; versionId: string; custom: boolean; voice: { name: string; version: number; approved: boolean } | null; sentences: number };
 type Voice = { id: string; label: string };
-type Segment = { id: string; position: number; speaker: string | null; text: string; paragraph: number; clipId: string | null; state: 'ready' | 'empty'; seed: number | null };
-type Narration = { id: string; title: string; versionId: string; language: string; dialogue: boolean; speakers: Speaker[]; text: string; state: 'draft' | 'ready'; finalId: string | null; generating: boolean; voice: { name: string; version: number; approved: boolean } | null; segments: Segment[] };
+type Segment = { id: string; position: number; speaker: string | null; text: string; paragraph: number; clipId: string | null; pendingClipId: string | null; state: 'ready' | 'waiting' | 'empty'; seed: number | null; voiceChanged: boolean };
+type Take = { id: string; clipId: string; text: string | null; speaker: string | null; rejected: boolean; restorable: boolean };
+type Narration = { id: string; title: string; history: Take[]; versionId: string; language: string; dialogue: boolean; speakers: Speaker[]; text: string; state: 'draft' | 'ready'; finalId: string | null; generating: boolean; voice: { name: string; version: number; approved: boolean } | null; segments: Segment[] };
 type Profile = { id: string; name: string; language: string; state: string; versions: { id: string; version: number; state: string }[] };
 
 const file = (id: string) => `/api/audio-production/library/${id}/file`;
@@ -21,12 +22,13 @@ function NarrationCard({ n, voices, jobs, jobId, onJob, onChange, onError }: { n
   const job = jobId ? jobs.find(j => j.id === jobId) : undefined, running = n.generating || job?.state === 'running';
   const act = async (work: () => Promise<unknown>) => { setBusy(true); onError(''); try { await work(); onChange(); } catch (e) { onError(e instanceof Error ? e.message : 'That did not work.'); } finally { setBusy(false); } };
   const speak = (body: object) => act(async () => { const started = await request<{ jobId: string }>(`/audio-production/narrations/${n.id}/generate`, body); onJob(started.jobId); });
-  const missing = n.segments.filter(s => s.state === 'empty').length;
+  const missing = n.segments.filter(s => s.state === 'empty').length, waiting = n.segments.filter(s => s.state === 'waiting').length;
+  const decide = (what: 'approve' | 'reject' | 'restore', body: object) => act(() => request(`/audio-production/narrations/${n.id}/${what}`, body));
   const changed = text !== n.text;
   const paragraphs = new Set(n.segments.map(s => s.paragraph)).size;
 
   return <li className="narration" data-state={n.state}>
-    <div className="narration-head"><strong>{n.title}</strong><span className="pill" data-state={n.state}>{n.state === 'ready' ? 'Ready' : 'Not finished'}</span>
+    <div className="narration-head"><strong>{n.title}</strong><span className="pill" data-state={n.state}>{waiting ? 'Waiting for approval' : n.state === 'ready' ? 'Ready' : 'Not finished'}</span>
       <span className="muted">{n.voice ? `${n.voice.name}, version ${n.voice.version}${n.voice.approved ? '' : ' (no longer approved)'}` : 'voice removed'} · {n.segments.length} sentences, {paragraphs} paragraph{paragraphs === 1 ? '' : 's'}</span></div>
     {n.dialogue && n.speakers.length > 0 && <fieldset className="narration-speakers"><legend>Who speaks, and in which voice</legend>
       {n.speakers.map(sp => <label key={sp.name}>{sp.name} <span className="muted">({sp.sentences} sentence{sp.sentences === 1 ? '' : 's'})</span>
@@ -35,27 +37,38 @@ function NarrationCard({ n, voices, jobs, jobId, onJob, onChange, onError }: { n
           {voices.map(v => <option key={v.id} value={v.id}>{v.label}</option>)}</select></label>)}
       {n.speakers.length > 1 && new Set(n.speakers.map(sp => sp.versionId)).size === 1 && <p className="muted">All speakers use the same voice. Choose a different voice for each if you want them to sound different.</p>}
     </fieldset>}
-    <label className="narration-language">Language<select value={n.language} disabled={busy || running} aria-label={`Language of ${n.title}`} onChange={e => { const language = e.target.value; if (n.segments.every(s => s.state === 'empty') || window.confirm('Changing the language removes the audio already spoken for this narration. Change it?')) void act(() => request(`/audio-production/narrations/${n.id}`, { language }, 'PUT')); }}>{options}</select></label>
+    <label className="narration-language">Language<select value={n.language} disabled={busy || running} aria-label={`Language of ${n.title}`} onChange={e => { const language = e.target.value; if (n.segments.every(s => s.state === 'empty') || window.confirm('The sentences will need speaking again in the new language. The audio you have now is kept under Earlier audio. Change the language?')) void act(() => request(`/audio-production/narrations/${n.id}`, { language }, 'PUT')); }}>{options}</select></label>
     <label>Text<textarea rows={5} value={text} maxLength={6000} onChange={e => setText(e.target.value)} disabled={running} aria-label={`Text of ${n.title}`} /></label>
     <div className="inline">
       {changed && <button type="button" disabled={busy || running || !text.trim()} onClick={() => void act(() => request(`/audio-production/narrations/${n.id}`, { text }, 'PUT'))}>Save text</button>}
       {running ? <button type="button" onClick={() => void act(() => request('/audio-production/engines/zonos3/cancel', {}))}>Cancel</button>
-        : <button type="button" className="primary" disabled={busy || changed || (missing === 0 && n.state === 'ready')} onClick={() => void speak({})}>
-          {n.state === 'ready' ? 'Speak again' : missing === n.segments.length ? 'Speak the narration' : `Speak ${missing || 'the'} missing sentence${missing === 1 ? '' : 's'}`}</button>}
+        : (missing > 0 || !waiting) && <button type="button" className={waiting ? '' : 'primary'} disabled={busy || changed || (missing === 0 && n.state === 'ready')} onClick={() => void speak({})}>
+          {n.state === 'ready' ? 'Spoken' : missing === n.segments.length ? 'Speak the narration' : `Speak ${missing || 'the'} missing sentence${missing === 1 ? '' : 's'}`}</button>}
+      {!running && waiting > 0 && <button type="button" className="primary" disabled={busy || changed} onClick={() => void decide('approve', {})}>{waiting === 1 ? 'Approve the new sentence' : `Approve all ${waiting} sentences`}</button>}
       <button type="button" disabled={busy || running} onClick={() => { if (window.confirm(`Delete “${n.title}” and its audio? The voice and its samples stay.`)) void act(() => request(`/audio-production/narrations/${n.id}`, {}, 'DELETE')); }}>Delete</button>
     </div>
+    {!running && waiting > 0 && <p className="audio-note">Listen below before you approve. {n.finalId ? 'The narration keeps playing as it is until you do.' : 'The whole narration is put together once every sentence is approved.'}</p>}
     {running && <div role="status"><Progress label={job?.stage ?? 'Working'} done={job?.done} total={job?.total} /></div>}
     {!running && job?.state === 'failed' && <p role="alert" className="audio-error">{job.detail ?? 'The narration failed.'} The sentences that finished were kept.</p>}
     {!running && job?.state === 'cancelled' && <p role="status" className="muted">Cancelled. The sentences that finished were kept.</p>}
     {n.finalId && <div className="narration-final"><h4>Whole narration</h4><audio controls preload="none" src={file(n.finalId)} aria-label={`Play ${n.title}`} />
       <a className="download-link" href={file(n.finalId)} download={`${n.title}.wav`}>Download WAV</a></div>}
     <div className="narration-script-download"><TextDownload filename={`${n.title.replace(/[^\w.-]+/g, '-')}-script.txt`} text={n.text} label="Download script" /></div>
-    <details><summary>Sentences ({n.segments.filter(s => s.state === 'ready').length} of {n.segments.length} spoken)</summary>
+    <details className="narration-sentences"><summary>Sentences ({n.segments.filter(s => s.clipId).length} of {n.segments.length} approved{waiting ? `, ${waiting} waiting` : ''})</summary>
       <ol className="narration-segments">{n.segments.map(s => <li key={s.id} data-state={s.state}>
         <span>{s.speaker && <strong>{s.speaker}: </strong>}{s.text}</span>
-        {s.clipId ? <audio controls preload="none" src={file(s.clipId)} aria-label={`Play sentence ${s.position + 1}`} /> : <span className="muted">Not spoken yet</span>}
+        {s.clipId && <div className="narration-take"><span className="muted">{s.pendingClipId ? 'Approved now' : 'Approved'}{s.voiceChanged ? ', in the earlier voice' : ''}</span><audio controls preload="none" src={file(s.clipId)} aria-label={`Play sentence ${s.position + 1}`} /></div>}
+        {s.pendingClipId ? <div className="narration-take" data-waiting><span className="muted">New, waiting for you</span><audio controls preload="none" src={file(s.pendingClipId)} aria-label={`Play new sentence ${s.position + 1}`} />
+          <div className="inline"><button type="button" className="primary" disabled={busy || running} onClick={() => void decide('approve', { segmentIds: [s.id] })}>Approve</button><button type="button" disabled={busy || running} onClick={() => void decide('reject', { segmentIds: [s.id] })}>Reject</button></div></div>
+          : !s.clipId && <span className="muted">Not spoken yet</span>}
         <button type="button" disabled={busy || running || changed} onClick={() => void speak({ segmentIds: [s.id], seed: Math.floor(Math.random() * 1_000_000) })}>Speak this one again</button>
       </li>)}</ol></details>
+    {n.history.length > 0 && <details className="narration-history"><summary>Earlier audio ({n.history.length})</summary>
+      <ul className="narration-segments">{n.history.map(h => <li key={h.id}>
+        <span>{h.text ? <>{h.speaker && <strong>{h.speaker}: </strong>}{h.text}</> : 'The whole narration, as it was'}{h.rejected && <span className="pill">Rejected</span>}</span>
+        <audio controls preload="none" src={file(h.clipId)} aria-label={h.text ? `Play earlier audio: ${h.text}` : 'Play the earlier narration'} />
+        {h.restorable ? <button type="button" disabled={busy || running || changed} onClick={() => void decide('restore', { takeId: h.id })}>Restore</button> : h.text && <span className="muted">These words are not in the script now.</span>}
+      </li>)}</ul></details>}
   </li>;
 }
 

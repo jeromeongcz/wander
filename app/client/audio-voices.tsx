@@ -7,7 +7,9 @@ import { DownloadLink, TextDownload } from './audio-download.tsx';
 
 type Tests = { clips: number; reviewed: number; naturalness: number | null; similarity: number | null; ready: boolean; reasons: string[] };
 type Version = { id: string; version: number; state: 'draft' | 'tested' | 'approved' | 'retired'; engine: string; sourceAssetIds: string[]; consent: { confirmedAt: number; statement: string } | null;
-  approvedAt: number | null; testedAt: number | null; approvalNote: string | null; tests: Tests };
+  approvedAt: number | null; revokedAt: number | null; testedAt: number | null; approvalNote: string | null; tests: Tests };
+type Dependency = { kind: string; where: string; detail: string };
+const stateLabel = (v: Version) => v.revokedAt ? 'revoked' : v.state === 'retired' && v.approvedAt ? 'historical' : v.state;
 type Profile = { id: string; name: string; language: string; state: 'draft' | 'approved' | 'archived'; versions: Version[] };
 type Engine = { state: 'ready' | 'setup' | 'unsupported' };
 
@@ -58,16 +60,18 @@ function VersionCard({ profile, version, entries, jobs, engineReady, onChange, o
   const reference = entries.find(e => e.id === version.sourceAssetIds[0]);
   const clips = entries.filter(e => e.role === 'generated' && e.generation?.versionId === version.id).sort((a, b) => b.created - a.created);
   const act = async (work: () => Promise<unknown>) => { setBusy(true); onError(''); try { await work(); onChange(); } catch (e) { onError(e instanceof Error ? e.message : 'That did not work.'); } finally { setBusy(false); } };
-  const testable = (version.state === 'draft' || version.state === 'tested') && profile.state !== 'archived';
+  const testable = (version.state === 'draft' || version.state === 'tested') && profile.state !== 'archived' && !version.revokedAt;
   const lines = sentences.split('\n').map(s => s.trim()).filter(Boolean);
   const problems = version.state === 'tested' ? version.tests.reasons : ['Test the voice first: speak a few sentences in it and rate them.'];
 
   return <li className="voice-version" data-state={version.state}>
-    <div className="voice-version-head"><strong>Version {version.version}</strong><span className="pill" data-state={version.state}>{version.state}</span><span className="pill">{version.engine}</span>
+    <div className="voice-version-head"><strong>Version {version.version}</strong><span className="pill" data-state={stateLabel(version)}>{stateLabel(version)}</span><span className="pill">{version.engine}</span>
       {version.consent && <span className="muted">Permission confirmed {when(version.consent.confirmedAt)}</span>}</div>
     <p className="muted">Reference voice: {reference ? reference.name : version.sourceAssetIds.length ? 'a deleted file' : 'none chosen'}.
       {version.tests.clips > 0 && ` ${version.tests.clips} test clip${version.tests.clips === 1 ? '' : 's'}, ${version.tests.reviewed} rated${version.tests.naturalness !== null ? `, average naturalness ${version.tests.naturalness}, similarity ${version.tests.similarity}` : ''}.`}</p>
-    {version.state === 'approved' && <p className="audio-note">Approved {version.approvedAt ? when(version.approvedAt) : ''}.{version.approvalNote ? ` ${version.approvalNote}` : ''}</p>}
+    {version.revokedAt ? <p className="audio-error">Permission was revoked {when(version.revokedAt)}. No new audio can be made with this voice.</p>
+      : version.state === 'retired' && version.approvedAt ? <p className="muted">A newer version is approved. Narrations and videos that chose this one keep using it.</p> : null}
+    {version.state === 'approved' && !version.revokedAt && <p className="audio-note">Approved {version.approvedAt ? when(version.approvedAt) : ''}.{version.approvalNote ? ` ${version.approvalNote}` : ''}</p>}
 
     {testable && <div className="voice-test">
       <h4>Test this voice</h4>
@@ -114,6 +118,9 @@ export function VoiceProfiles({ jobs, onChange, onGo, files }: { jobs: Job[]; on
   const [renaming, setRenaming] = useState('');
   const [newName, setNewName] = useState('');
   const [deleting, setDeleting] = useState('');
+  const [revoking, setRevoking] = useState('');
+  const [usage, setUsage] = useState<{ id: string; items: Dependency[] } | null>(null);
+  const showUsage = (id: string) => act(async () => { const r = await request<{ items: Dependency[] }>(`/audio-production/profiles/${id}/dependencies`); setUsage({ id, items: r.items }); });
 
   const load = useCallback(async () => {
     try {
@@ -150,11 +157,20 @@ export function VoiceProfiles({ jobs, onChange, onGo, files }: { jobs: Job[]; on
             {p.state === 'archived'
               ? <button type="button" disabled={busy} onClick={() => void act(() => request(`/audio-production/profiles/${p.id}/restore`, {}))}>Restore</button>
               : <button type="button" disabled={busy} onClick={() => void act(() => request(`/audio-production/profiles/${p.id}/archive`, {}))}>Archive</button>}
+            <button type="button" disabled={busy} aria-expanded={usage?.id === p.id} onClick={() => usage?.id === p.id ? setUsage(null) : void showUsage(p.id)}>View dependencies</button>
+            {p.versions.some(v => !v.revokedAt) && <button type="button" disabled={busy} onClick={() => setRevoking(p.id)}>Revoke permission…</button>}
             <TextDownload filename={`${p.name.replace(/[^\w.-]+/g, '-')}-voice-record.json`} type="application/json" label="Download record" text={() => JSON.stringify(recordOf(p), null, 2)} />
             {deleting === p.id
               ? <><button type="button" className="danger" disabled={busy} onClick={() => void act(async () => { await request(`/audio-production/profiles/${p.id}`, undefined, 'DELETE'); setDeleting(''); })}>Confirm delete</button><button type="button" onClick={() => setDeleting('')}>Keep</button></>
               : <button type="button" disabled={busy} onClick={() => setDeleting(p.id)}>Delete</button>}
           </span></div>
+        {usage?.id === p.id && <div className="voice-usage" role="region" aria-label={`What uses ${p.name}`}>
+          {usage.items.length === 0 ? <p className="muted">Nothing uses this voice. It can be deleted.</p> : <><p>This voice can’t be deleted while these use it. Archive it to keep them working and hide it from new work.</p>
+            <ul>{usage.items.map((i, at) => <li key={at}><strong>{i.where}</strong><span className="muted">{i.detail}</span></li>)}</ul></>}</div>}
+        {revoking === p.id && <div className="voice-revoke" role="alertdialog" aria-label={`Revoke permission for ${p.name}`}>
+          <p>No new audio will be made with “{p.name}”, in any video or narration, and this can’t be undone. Audio you already approved keeps playing.</p>
+          <div className="inline"><button type="button" className="danger" disabled={busy} onClick={() => void act(async () => { await request(`/audio-production/profiles/${p.id}/revoke`, { confirm: true }); setRevoking(''); })}>Revoke permission</button>
+            <button type="button" onClick={() => setRevoking('')}>Cancel</button></div></div>}
         {deleting === p.id && <p className="audio-error" role="alert">Delete “{p.name}” for good, with its {p.versions.length} {p.versions.length === 1 ? 'version' : 'versions'} and permission records? Your recordings, samples and test clips stay in the library. This cannot be undone.</p>}
         {p.versions.length === 0 ? <p className="muted">No versions yet.</p> : <ul className="voice-versions">{p.versions.map(v =>
           <VersionCard key={v.id} profile={p} version={v} entries={entries} jobs={jobs} engineReady={engine?.state === 'ready'} onChange={refresh} onError={setError} />)}</ul>}

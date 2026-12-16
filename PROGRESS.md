@@ -1,3 +1,12 @@
+## Voice clone redesign, Phase 1 — safeguards (2026-12-16)
+
+- Approved speech belongs to what a cue says, not to the voice selected now. Changing the narrator, pace or pauses leaves it playing, previewing and exporting. A later take waits to be approved; a take in a cloned voice always waits, also the first one. Rejected takes go to the cue's history and can be restored.
+- Narration Studio: spoken sentences wait to be heard and approved. Speaking a sentence again, editing the text, changing the voice or changing the language deletes no audio; earlier clips are under Earlier audio and go only with the narration.
+- A voice version that was approved keeps speaking for whatever chose it after a newer version is approved or the voice is archived. Permission for a voice can be revoked: nothing new is made with it, approved audio is untouched.
+- A voice cannot be deleted while a video, take, narration or running job depends on it, and a clip a narration holds cannot be deleted from the library. View dependencies shows the same list that blocks deletion.
+- Existing recordings and sentences count as approved. Additive schema changes; the database is copied once to `wanderer.sqlite.before-voice-safeguards` first.
+- Not in this phase: the guided clone wizard (2), selecting a cloned voice in Audio & Effects (3), overrides and Upgrade Voice Version (4), workspace redesign (5).
+
 ## Audio Production — Tagalog narration, experimental (2026-12-16)
 
 - Each narration has a Language choice: English (default) or Tagalog (experimental). Tagalog uses ZONOS3-Mini's own Tagalog mode with the same approved voice. Changing the language of a spoken narration asks first and speaks it again.

@@ -23,6 +23,7 @@ Independent Audio Production Studio: upload your own recordings, choose clean re
 - **Languages.** English only is checked. Tagalog can be chosen for narration and is labelled experimental; Cebuano and Taglish are not offered. Malay is never used as a substitute.
 - **No silent actions.** No installs, downloads or deletions happen without a person confirming exactly what. The engine is found automatically in a few known folders (the app's data folder and `voice-lab`), or connected by pointing at a folder that already exists; nothing is copied or moved. If it is not there, a Download button fetches it into the app's data folder, only after a confirmation that names the size and the sources, with the code pinned to the tested commit and each model file checked by SHA-256.
 - **Safety.** One heavy voice job at a time under the machine lock; the memory guard stops the engine on critical pressure, sustained warning pressure, 2 GB of swap growth or the time limit; cancel always works; the model is unloaded when the worker exits.
+- **Approved audio stays until a person approves something else.** Regenerating, editing or switching voices never deletes or replaces it. A voice or clip that something depends on cannot be deleted, and revoking permission for a voice stops new audio without touching what was approved.
 - **Originals are never changed.** Enhanced copies and mixes are new files with the steps and measured levels recorded.
 
 ## Verified and not verified

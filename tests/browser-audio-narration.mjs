@@ -45,6 +45,10 @@ test('a narration is written, spoken, edited and one sentence redone, at every w
     const card = studio.locator('.narration').filter({ hasText: title });
     await card.getByText('3 sentences, 2 paragraphs').waitFor();
     await card.getByRole('button', { name: 'Speak the narration' }).click();
+    // Spoken sentences wait to be heard and approved; only then is there a narration clip.
+    await card.getByText('Waiting for approval').waitFor({ timeout: 30000 });
+    assert.equal(await card.locator('.narration-final audio').count(), 0);
+    await card.getByRole('button', { name: 'Approve all 3 sentences' }).click();
     await card.getByText('Ready', { exact: true }).waitFor({ timeout: 30000 });
     assert.equal(await card.locator('.narration-final audio').count(), 1, 'the whole narration plays');
     assert.equal(await card.getByRole('link', { name: 'Download WAV' }).count(), 1);
@@ -56,13 +60,28 @@ test('a narration is written, spoken, edited and one sentence redone, at every w
     await card.getByRole('button', { name: 'Speak 1 missing sentence' }).waitFor();
     await card.getByText('Not finished').waitFor();
     await card.getByRole('button', { name: 'Speak 1 missing sentence' }).click();
+    await card.getByRole('button', { name: 'Approve the new sentence' }).click();
     await card.getByText('Ready', { exact: true }).waitFor({ timeout: 30000 });
 
     // One sentence spoken again alone.
-    await card.locator('summary').click();
-    await card.getByRole('button', { name: 'Speak this one again' }).nth(1).click();
+    await card.locator('.narration-sentences summary').click();
+    const sentences = card.locator('.narration-sentences');
+    const approvedSrc = await sentences.locator('li').nth(1).locator('audio').getAttribute('src');
+    await sentences.getByRole('button', { name: 'Speak this one again' }).nth(1).click();
+    const fresh = sentences.locator('.narration-take[data-waiting]');
+    await fresh.waitFor({ timeout: 30000 });
+    assert.equal(await sentences.locator('li').nth(1).locator('audio').first().getAttribute('src'), approvedSrc, 'the approved sentence is still there beside the new one');
+    assert.equal(await card.locator('.narration-final audio').count(), 1, 'the narration still plays');
+    await fits('a sentence waiting for approval');
+    // Rejected, it goes to the earlier audio and can be restored from there.
+    await fresh.getByRole('button', { name: 'Reject' }).click();
+    await fresh.waitFor({ state: 'detached' });
+    assert.equal(await sentences.locator('.narration-segments audio').count(), 3);
+    await card.locator('.narration-history summary').click();
+    const rejected = card.locator('.narration-history li').filter({ hasText: 'Rejected' });
+    await rejected.getByRole('button', { name: 'Restore' }).click();
+    await card.locator('.narration-history li').filter({ hasText: 'Rejected' }).waitFor({ state: 'detached' });
     await card.getByText('Ready', { exact: true }).waitFor({ timeout: 30000 });
-    assert.equal(await card.locator('.narration-segments audio').count(), 3);
     await fits('the sentence list');
     assert.deepEqual(errors, []);
     await page.close();
