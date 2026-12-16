@@ -1,11 +1,12 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { request, uploadLibraryFile } from './api.ts';
 import { Progress } from './progress.tsx';
+import { LibraryItemTools } from './audio-library-tools.tsx';
 import { AnalysisPanel, type Analysis } from './audio-analysis.tsx';
 import type { Job } from '../shared/model.ts';
 
 export type LibraryEntry = { id: string; kind: 'audio' | 'video'; name: string; mime: string; bytes: number; duration: number; sampleRate: number | null; channels: number | null;
-  width: number | null; height: number | null; status: 'ready' | 'extracting' | 'failed'; detail: string | null; sourceId: string | null; derivedId: string | null; jobId: string | null; created: number; role: 'original' | 'extracted' | 'sample' | 'generated'; generation: { engine: string; engineVersion: string | null; text: string; language: string; seed: number | null; referenceId: string; created: number; versionId: string | null; batchId: string | null; review: { naturalness: number; similarity: number; note: string | null; reviewedAt: number } | null } | null; window: { start: number; end: number } | null;
+  width: number | null; height: number | null; status: 'ready' | 'extracting' | 'failed'; detail: string | null; sourceId: string | null; derivedId: string | null; jobId: string | null; created: number; role: 'original' | 'extracted' | 'sample' | 'generated' | 'enhanced'; note: string | null; synthetic: boolean; usedIn: { projects: number; narrations: string[] }; enhancement: { sourceId: string; preset: string; steps: string[]; created: number; before: { lufs: number | null; truePeak: number | null }; after: { lufs: number | null; truePeak: number | null } } | null; generation: { engine: string; engineVersion: string | null; text: string; language: string; seed: number | null; referenceId: string; created: number; versionId: string | null; batchId: string | null; review: { naturalness: number; similarity: number; note: string | null; reviewedAt: number } | null } | null; window: { start: number; end: number } | null;
   samples: { id: string; start: number; end: number }[]; analysis: { status: 'running' | 'ready' | 'failed'; detail: string | null; jobId: string | null; result: Analysis | null } | null };
 type Limits = { audioMaxBytes: number; videoMaxBytes: number; maxDurationSeconds: number };
 
@@ -18,6 +19,8 @@ const clock = (seconds: number) => `${Math.floor(seconds / 60)}:${String(Math.ro
 /** The audio library: add a recording or a video, watch it arrive, and keep or remove it. Files stay on this computer and are never changed. */
 export function AudioLibrary({ jobs, onChange }: { jobs: Job[]; onChange: () => void }) {
   const [entries, setEntries] = useState<LibraryEntry[]>([]);
+  const [search, setSearch] = useState('');
+  const [show, setShow] = useState<'all' | 'recordings' | 'ai' | 'enhanced'>('all');
   const [limits, setLimits] = useState<Limits | null>(null);
   const [draft, setDraft] = useState({ audio: '', video: '', minutes: '' });
   const [error, setError] = useState('');
@@ -65,6 +68,9 @@ export function AudioLibrary({ jobs, onChange }: { jobs: Job[]; onChange: () => 
   };
   const cancel = async (id: string) => { try { await request('/audio-production/library/' + id + '/cancel', {}); } catch (e) { setError(e instanceof Error ? e.message : 'Nothing to cancel.'); } };
 
+  const matches = (e: LibraryEntry) => (show === 'all' || (show === 'recordings' ? ['original', 'extracted'].includes(e.role) : show === 'ai' ? e.synthetic : e.role === 'enhanced'))
+    && (!search.trim() || `${e.name} ${e.note ?? ''}`.toLowerCase().includes(search.trim().toLowerCase()));
+  const shown = entries.filter(e => e.role !== 'sample' && matches(e));
   const sourceName = (id: string | null) => entries.find(e => e.id === id)?.name;
   return <div className="panel audio-library" aria-labelledby="audio-library-title">
     <h2 id="audio-library-title">Recordings and videos</h2>
@@ -77,11 +83,16 @@ export function AudioLibrary({ jobs, onChange }: { jobs: Job[]; onChange: () => 
       <button type="button" onClick={() => xhr.current?.abort()}>Cancel upload</button></div>}
     {error && <p role="alert" className="audio-error">{error}</p>}
     {note && <p role="status" className="audio-note">{note}</p>}
-    {entries.filter(e => e.role !== 'sample').length === 0 ? <p className="muted">No recordings yet.</p> : <ul className="audio-entries">{entries.filter(e => e.role !== 'sample').map(e => {
+    {entries.filter(e => e.role !== 'sample').length > 1 && <div className="library-filter inline">
+      <label>Find<input type="search" value={search} placeholder="Name or note" onChange={ev => setSearch(ev.target.value)} /></label>
+      <label>Show<select value={show} onChange={ev => setShow(ev.target.value as typeof show)}><option value="all">Everything</option><option value="recordings">My recordings and videos</option><option value="ai">AI-generated</option><option value="enhanced">Enhanced copies</option></select></label>
+    </div>}
+    {shown.length === 0 && entries.some(e => e.role !== 'sample') && <p className="muted">Nothing matches. Clear the search or choose Everything.</p>}
+    {entries.filter(e => e.role !== 'sample').length === 0 ? <p className="muted">No recordings yet.</p> : <ul className="audio-entries">{shown.map(e => {
       const job = e.jobId ? jobs.find(j => j.id === e.jobId) : undefined;
       return <li key={e.id} data-status={e.status}>
         <div className="audio-entry-head"><strong>{e.name}</strong>
-          <span className="pill">{e.kind === 'video' ? 'Video' : e.role === 'extracted' ? 'Extracted audio' : e.role === 'generated' ? 'Generated by AI' : 'Audio'}</span>
+          <span className="pill">{e.kind === 'video' ? 'Video' : e.role === 'extracted' ? 'Extracted audio' : e.role === 'generated' ? 'Generated by AI' : e.role === 'enhanced' ? (e.synthetic ? 'Enhanced copy, AI voice' : 'Enhanced copy') : 'Audio'}</span>
           <span className="pill">{clock(e.duration)}</span><span className="pill">{size(e.bytes)}</span>
           {e.status === 'failed' && <span className="pill" data-state="setup">Failed</span>}</div>
         {e.sourceId && <p className="muted">Extracted from “{sourceName(e.sourceId) ?? 'a video'}”. The original video is unchanged.</p>}
@@ -91,6 +102,7 @@ export function AudioLibrary({ jobs, onChange }: { jobs: Job[]; onChange: () => 
         {e.status === 'failed' && e.detail && <p className="audio-error">{e.detail}</p>}
         {e.kind === 'audio' && e.status === 'ready' && <audio controls preload="none" src={'/api/audio-production/library/' + e.id + '/file'} aria-label={`Play ${e.name}`} />}
         {e.kind === 'audio' && e.status === 'ready' && (e.role === 'original' || e.role === 'extracted') && <AnalysisPanel entry={e} jobs={jobs} samples={entries.filter(x => x.role === 'sample' && x.sourceId === e.id).sort((a, b) => (a.window?.start ?? 0) - (b.window?.start ?? 0))} onChange={() => { void load(); onChange(); }} onError={setError} />}
+        <LibraryItemTools entry={e} jobs={jobs} copies={entries.filter(x => x.role === 'enhanced' && x.enhancement?.sourceId === e.id)} onChange={() => { void load(); onChange(); }} onError={setError} />
         <div className="audio-entry-actions">{confirming === e.id
           ? <><button type="button" className="danger" onClick={() => void remove(e.id)}>Confirm delete</button><button type="button" onClick={() => setConfirming('')}>Keep</button></>
           : <button type="button" disabled={e.status === 'extracting'} onClick={() => setConfirming(e.id)}>Delete</button>}</div>
