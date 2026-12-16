@@ -2,6 +2,9 @@ import { chmod, mkdir, truncate, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { EXPECTED_FILES } from '../../app/server/audio-production/engines/zonos3.mjs';
 
+/** The stand-in "python" is a shell script, so tests that use it are skipped on Windows (where the real engine is unavailable anyway). */
+export const NO_SHELL = process.platform === 'win32' ? 'the stand-in voice engine is a shell script' : false;
+
 /** A stand-in for the engine folder: the three model files at their real sizes (sparse), and a "python" that runs a fake worker with the real protocol. */
 export async function fakeEngine(root) {
   const dir = join(root, 'zonos3');

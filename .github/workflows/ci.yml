@@ -59,6 +59,10 @@ jobs:
       - name: External audio tests
         continue-on-error: true
         run: node --test --test-timeout=180000 tests/audio-prompts.test.mjs tests/audio-plan.test.mjs tests/audio-profile-server.test.mjs tests/source-windows.test.mjs tests/source-analysis.test.mjs tests/audio-sources.test.mjs tests/word-align.test.mjs tests/recognizer.test.mjs tests/audio-align.test.mjs tests/sync-report.test.mjs tests/audio-sync.test.mjs tests/audio-upgrade.test.mjs
+      # Audio Production: every test that does not need the Apple-silicon voice engine. The engine itself is unavailable on Windows and says so (see the validation report in the app).
+      - name: Audio Production tests
+        continue-on-error: true
+        run: node --test --test-timeout=180000 tests/audio-production-foundation.test.mjs tests/audio-production-api.test.mjs tests/audio-production-library.test.mjs tests/audio-production-analysis.test.mjs tests/audio-production-video.test.mjs tests/audio-production-enhance.test.mjs tests/audio-production-mixing.test.mjs tests/audio-production-validation.test.mjs
       # A per-test timeout keeps one stalled test from using the whole job; the stalled test is reported as a failure instead of the job being cancelled.
       - name: Unit tests
         run: npm test -- --test-timeout=300000
