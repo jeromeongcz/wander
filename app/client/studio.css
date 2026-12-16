@@ -2692,10 +2692,19 @@ details.vi-card>summary{flex-wrap:wrap}details.vi-card>summary .vi-title{flex:1 
 .caption-presets canvas{width:100%;height:auto;border-radius:4px}
 .caption-presets button[aria-pressed=true]{border-color:var(--accent);background:color-mix(in srgb,var(--accent) 24%,var(--control))}
 .caption-cues{display:grid;gap:8px;min-width:0;padding:8px 0;border-top:1px solid var(--border)}
-.caption-row{display:grid;grid-template-columns:repeat(2,minmax(0,120px));gap:8px;align-items:end;margin:0}
-.caption-row label{min-width:0}
-.caption-row input,.caption-row textarea{width:100%;min-width:0}
-.caption-row .caption-text,.caption-row .motion-actions{grid-column:1/-1}
+/* One caption is one line: start, end, text, then two small icon buttons. */
+.caption-columns,.caption-row{display:grid;grid-template-columns:68px 68px minmax(0,1fr) auto;gap:6px;align-items:center;margin:0}
+.caption-columns{font-size:11px;color:var(--muted);padding:0 2px}
+.caption-row input{width:100%;min-width:0;min-height:32px;padding:3px 8px}
+.caption-row .caption-text{text-overflow:ellipsis}
+.caption-row-actions{display:flex;gap:4px}
+.caption-row-actions button{min-width:32px;min-height:32px;padding:0;display:grid;place-items:center}
+@media(max-width:520px){
+  .caption-columns{display:none}
+  .caption-row{grid-template-columns:minmax(0,1fr) minmax(0,1fr) auto}
+  .caption-row .caption-text{grid-column:1/-1;grid-row:2}
+  .caption-row-actions{grid-column:3;grid-row:1}
+}
 p.caption-row{display:block}
 .shot-reviews{list-style:none;margin:0;padding:0;display:grid;gap:8px}
 .shot-reviews li{display:grid;gap:6px;min-width:0;padding:10px;border:1px solid var(--border);border-radius:var(--radius-control)}
@@ -2907,3 +2916,45 @@ p.caption-row{display:block}
 .validation-list li{border:1px solid var(--border);border-radius:var(--radius-card);padding:8px 10px;min-width:0}
 .validation-list li>div{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
 .validation-list p{margin:4px 0 0;overflow-wrap:anywhere}
+
+/* Scene Editor tabs (Motion, Audio & Effects, Captions): tighter spacing, smaller cards and controls, on a roomy screen. */
+.scene-editor-panel{display:grid;gap:8px;align-content:start}
+.scene-editor-panel>p.muted{margin:0;font-size:12px}
+.scene-editor-panel h4{margin:2px 0 0;font-size:13px}
+.scene-editor-panel h5{margin:2px 0 0;font-size:12px}
+.scene-editor-panel .narrator-card,.scene-editor-panel .recording-source,.scene-editor-panel .audio-group,.scene-editor-panel .audio-timing,.scene-editor-panel .caption-style{padding:8px 10px;gap:6px;border-radius:10px}
+.scene-editor-panel .audio-group>summary,.scene-editor-panel .audio-timing>summary,.scene-editor-panel .caption-style>summary{min-height:28px;gap:8px}
+.scene-editor-panel .caption-style>summary{display:flex;justify-content:space-between;align-items:center;cursor:pointer}
+.scene-editor-panel .caption-style>summary span{color:var(--muted);font-size:12px}
+.scene-editor-panel .caption-style[open]{display:grid}
+.scene-editor-panel .audio-cue{padding:6px 0;gap:4px}
+.scene-editor-panel .audio-cue-actions,.scene-editor-panel .motion-actions{gap:6px}
+.scene-editor-panel .direction-grid,.scene-editor-panel .form{gap:6px 10px}
+.scene-editor-panel label{gap:2px;font-size:12px}
+.scene-editor-panel .camera-presets{grid-template-columns:repeat(auto-fit,minmax(112px,1fr));gap:4px}
+.scene-editor-panel .caption-presets{grid-template-columns:repeat(auto-fit,minmax(92px,1fr));gap:4px}
+.scene-editor-panel .caption-presets button{padding:4px;font-size:11px}
+.scene-editor-panel .caption-modes{display:flex;flex-wrap:wrap;gap:2px 16px;padding:6px 10px}
+.scene-editor-panel .caption-modes legend{font-size:12px}
+.scene-editor-panel .caption-modes small{display:block}
+.scene-editor-panel .caption-modes>small{flex-basis:100%}
+.scene-editor-panel .caption-cues{padding:6px 0;gap:4px}
+@media(min-width:761px){
+  .scene-editor-panel button{min-height:32px;padding:4px 10px;font-size:12.5px}
+  .scene-editor-panel .camera-presets button{min-height:38px}
+  .scene-editor-panel input:not([type=checkbox]):not([type=radio]):not([type=range]):not([type=color]),.scene-editor-panel select{min-height:32px;padding:3px 8px}
+}
+.scene-editor-panel input[type=radio],.scene-editor-panel input[type=checkbox]{width:16px;height:16px;min-height:0;flex:none;margin:0;padding:0}
+.scene-editor-panel .audio-enabled{gap:8px;align-items:center;flex-wrap:wrap}
+.scene-editor-panel .audio-enabled small{flex-basis:100%;margin-left:24px}
+.scene-editor-panel label:has(>input[type=range]){display:grid;grid-template-columns:auto minmax(80px,1fr) 44px;gap:8px;align-items:center}
+.scene-editor-panel .narrator-card{grid-template-columns:repeat(auto-fit,minmax(min(100%,220px),1fr))}
+.scene-editor-panel .narrator-card>:is(h4,small,.audio-cue-actions,audio,.error,p){grid-column:1/-1}
+.scene-editor-panel .caption-modes{align-items:center}
+.scene-editor-panel .caption-modes .audio-enabled{flex:1 1 150px}
+.scene-editor-panel .caption-modes .audio-enabled small{flex-basis:100%;margin-left:24px;line-height:1.25}
+.scene-editor-panel .caption-style>.direction-grid,.scene-editor-panel .caption-style>label{margin-top:2px}
+.scene-editor-panel .caption-modes .audio-enabled{display:grid;grid-template-columns:16px minmax(0,1fr);column-gap:8px;align-items:start}
+.scene-editor-panel .caption-modes .audio-enabled input{margin-top:2px}
+.scene-editor-panel .caption-modes .audio-enabled small{grid-column:2;margin:0;flex-basis:auto}
+.scene-editor-panel .direction-grid{grid-template-columns:repeat(auto-fit,minmax(min(100%,140px),1fr))}

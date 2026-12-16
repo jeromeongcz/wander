@@ -1,4 +1,4 @@
-import {Play} from 'lucide-react';
+import {Play,X} from 'lucide-react';
 import {useEffect,useRef,useState} from 'react';
 import type {Production} from './use-production.ts';
 import {captionModes} from '../../shared/caption-words.ts';
@@ -28,9 +28,9 @@ function lookAt(sheet:Sheet,level:Level,shot:Shot){
   return resolveCaptionLook(order.slice(0,order.indexOf(level)+1).map(item=>styleAt(sheet,item,shot)?.style));
 }
 
-function CaptionStylePanel({production,shot}:{production:Production;shot:Shot}){
+function CaptionStylePanel({production,shot,initial='shot'}:{production:Production;shot:Shot;initial?:Level}){
   const {sheet,busy,act,setPreview,captionDraft,setCaptionDraft,project}=production;
-  const [level,setLevel]=useState<Level>('shot');
+  const [level,setLevel]=useState<Level>(initial);
   const draft=captionDraft?.shotId===shot.id?captionDraft:undefined;
   const look=draft?.look??lookAt(sheet!,level,shot),preset=captionPreset(look.preset),saved=styleAt(sheet!,level,shot);
   const change=(part:Partial<CaptionLook>)=>setCaptionDraft({shotId:shot.id,look:{...look,...part}});
@@ -95,12 +95,13 @@ function CueRows({production,shot,row}:{production:Production;shot:Shot;row:Shee
     {row.estimated?<><p className="muted">Estimated timing from the script. Add a recording in Audio &amp; Effects to correct it.</p>
       {row.cues.map((cue,i)=><p className="caption-row" key={i}><small>{round(row.offset+cue.start)}–{round(row.offset+cue.end)}s</small> {cue.text}</p>)}</>
     :<>
+      <div className="caption-columns" aria-hidden="true"><span>Start</span><span>End</span><span>Text</span><span/></div>
       {cues.map((cue,i)=><div className="caption-row" key={i}>
-        <label>Start (s)<input aria-label="Start (s)" type="number" step={.05} value={round(row.offset+cue.start)} disabled={busy} onChange={event=>change(i,{start:Number(event.target.value)-row.offset})}/></label>
-        <label>End (s)<input aria-label="End (s)" type="number" step={.05} value={round(row.offset+cue.end)} disabled={busy} onChange={event=>change(i,{end:Number(event.target.value)-row.offset})}/></label>
-        <label className="caption-text">Text<textarea aria-label="Text" rows={2} maxLength={200} value={cue.text} disabled={busy} onChange={event=>change(i,{text:event.target.value})}/></label>
-        <div className="motion-actions"><button type="button" onClick={()=>seekPreview(row.offset+cue.start+.01)}><Play size={14} aria-hidden="true"/> Go to</button>
-          <button type="button" disabled={busy||cues.length<2} onClick={()=>setDraft(cues.filter((_,at)=>at!==i))}>Remove</button></div>
+        <input aria-label="Start (s)" type="number" step={.05} value={round(row.offset+cue.start)} disabled={busy} onChange={event=>change(i,{start:Number(event.target.value)-row.offset})}/>
+        <input aria-label="End (s)" type="number" step={.05} value={round(row.offset+cue.end)} disabled={busy} onChange={event=>change(i,{end:Number(event.target.value)-row.offset})}/>
+        <input className="caption-text" aria-label="Text" type="text" maxLength={200} value={cue.text} title={cue.text} disabled={busy} onChange={event=>change(i,{text:event.target.value})}/>
+        <div className="caption-row-actions"><button type="button" aria-label="Go to" title="Go to this caption in the preview" onClick={()=>seekPreview(row.offset+cue.start+.01)}><Play size={14} aria-hidden="true"/></button>
+          <button type="button" aria-label="Remove" title="Remove this caption" disabled={busy||cues.length<2} onClick={()=>setDraft(cues.filter((_,at)=>at!==i))}><X size={14} aria-hidden="true"/></button></div>
       </div>)}
       {errors.map(text=><p key={text} className="warn-text" role="alert">{text}</p>)}
       {[...warnings,...long].map(text=><p key={text} className="warn-text">{text}</p>)}
@@ -124,6 +125,8 @@ export function CaptionsPanel({production}:{production:Production}){
   // Without a chosen shot the list shows the scene, or every scene; a chosen shot shows itself unless another view is picked.
   const view=chosen&&(chosen!=='shot'||shot)&&(chosen!=='scene'||sceneId)?chosen:shot?'shot':sceneId?'scene':'all';
   const shown=sheet.shots.filter(item=>view==='shot'?item.id===shot?.id:view==='scene'?item.sceneId===sceneId:true);
+  // With a scene chosen and no shot, the style is edited at scene level through the scene's first shot.
+  const styleShot=shot??sheet.shots.find(item=>item.sceneId===sceneId);
   const rowsOf=(item:Shot)=>sheet.captions.cues.filter(row=>row.shotId===item.id);
   return <>
     <label>Show captions for<select aria-label="Show captions for" value={view} onChange={event=>setChosen(event.target.value as 'shot'|'scene'|'all')}>
@@ -133,7 +136,9 @@ export function CaptionsPanel({production}:{production:Production}){
     </select></label>
     {!sheet.captions.enabled&&<p role="status" className="warn-text">Captions are switched off for this project in Creative Studio.</p>}
     <p className="muted">Corrections here change the captions only. The approved script stays as it is.</p>
-    {shot?<CaptionStylePanel key={shot.id} production={production} shot={shot}/>:<p className="muted">Choose a shot to change its caption style. Use Apply to Scene or Project default to style more than one shot.</p>}
+    {styleShot?<details className="caption-style" open><summary><strong>Caption style</strong><span>{shot?'This shot':'This scene'}</span></summary>
+      <CaptionStylePanel key={shot?shot.id:'scene:'+sceneId} production={production} shot={styleShot} initial={shot?'shot':'scene'}/></details>
+      :<p className="muted">Choose a scene or a shot to change its caption style.</p>}
     <h4>Caption text and timing</h4>
     {shown.every(item=>!rowsOf(item).length)?<p className="muted">{view==='shot'?'This shot has':view==='scene'?'This scene has':'No scene has'} no narration or dialogue.</p>
       :shown.map(item=>{const rows=rowsOf(item);return rows.length?<div key={item.id} className="caption-shot-group">
