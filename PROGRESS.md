@@ -1,3 +1,14 @@
+## Voice clone redesign, Phase 3: a cloned voice narrates a video (2026-12-16)
+
+Branch `feature/voice-clone-video`.
+
+- An approved cloned voice is offered by name under **My cloned voices** in Audio & Effects, and **Use in Video Production** on a My Voices card makes it a video's narrator. Unapproved, archived and revoked voices cannot be newly chosen; the version a video already uses stays valid.
+- **Generate narration**: This shot, This scene, Whole project, Missing only. Lines that already play this voice or wait for review are skipped. All lines of a job are spoken in one engine load, under the existing heavy-job lock, with universal progress and cancel. Lines finished before a cancel or failure are kept.
+- Every generated line waits for review beside what the video plays now: Approve, Reject, or Approve all that fit. A take longer than its line is flagged with the seconds over and kept at full length.
+- After permission is revoked, approved audio keeps playing and is marked; no new lines are offered.
+- Verified on this Mac with ZONOS3-Mini and a synthetic speaker (macOS voice Daniel): clone, 4 lines in 8 s, approve, export of a 32 s 720p MP4 with the speech at each shot start. Tests: `tests/voice-clone-video.test.mjs`, `tests/browser-voice-clone-video.mjs` (1280, 390, 320 px).
+- Not done here: per-character/scene/shot/line voices, upgrading a video to a newer voice version, Tagalog (Phase 4).
+
 ## Voice clone redesign, Phase 2 — guided clone (2026-12-16)
 
 - The Voices tab opens on My Voices. Clone a voice is one flow: Upload (WAV, MP3, M4A or a video), Sample (a suggested part or your own, with the permission confirmation), Test voice, Approve voice (Sounds right). No other tab is needed.

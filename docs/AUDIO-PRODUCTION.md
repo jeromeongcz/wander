@@ -25,6 +25,7 @@ Independent Audio Production Studio: upload your own recordings, choose clean re
 - **Safety.** One heavy voice job at a time under the machine lock; the memory guard stops the engine on critical pressure, sustained warning pressure, 2 GB of swap growth or the time limit; cancel always works; the model is unloaded when the worker exits.
 - **Approved audio stays until a person approves something else.** Regenerating, editing or switching voices never deletes or replaces it. A voice or clip that something depends on cannot be deleted, and revoking permission for a voice stops new audio without touching what was approved.
 - **Cloning a voice** is one flow in the Voices tab: upload, choose a sample and confirm permission, hear three test sentences, approve. Nothing is spoken before permission is confirmed, and a voice cannot be used until it is approved.
+- **Narrating a video in a cloned voice.** Choose the voice as the narrator in Audio & Effects (or with Use in Video Production on the voice), then generate for a shot, a scene, the project or only the missing lines. One engine load serves the whole job. Every line waits for approval, a take longer than its line is flagged and never cut or sped up, and a video stays on the voice version it chose.
 - **Originals are never changed.** Enhanced copies and mixes are new files with the steps and measured levels recorded.
 
 ## Verified and not verified
