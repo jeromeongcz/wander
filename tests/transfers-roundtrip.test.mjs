@@ -57,3 +57,8 @@ test('failed file/database promotion restores original destination content befor
  await assert.rejects(restoreWorkspace({store:f.store,dir:f.dir,stage,jobId:'00000000-0000-0000-0000-000000000001',data:{...data,browser:{}},manifest:{files:[{path:'media/same',bytes:7,sha256:sha256(Buffer.from('changed'))}]},fault:point=>{if(point==='file-promoted')throw Error('injected failure');}}),/injected failure/);
  assert.equal(await readFile(join(f.dir,'media','same'),'utf8'),'original');assert.equal(f.store.get('SELECT count(*) AS n FROM projects').n,1);
 });
+
+test('All on a selected-module backup merges its package rather than replacing unrelated projects',async t=>{
+ const {Readable}=await import('node:stream');const a=await fixture(t),b=await fixture(t);project(b,'keep-project');a.store.run('INSERT INTO voice_profiles VALUES (?,?,?,?,?,?)','voice-only','Voice','en','draft',1,1);
+ const ex=a.transfers.export({kind:'workspace',selection:'specific',modules:['audio-production'],browser:{}});await finished(a,ex.jobId);const req=Readable.from([await readFile(a.transfers.file(ex.jobId))]);req.headers={};const upload=await b.transfers.upload(req);const preview=b.transfers.preview({kind:'workspace',selection:'all',uploadId:upload.jobId});const checked=await finished(b,preview.jobId);assert.equal(checked.replaceWorkspace,false);const imp=b.transfers.import({kind:'workspace',selection:'all',uploadId:upload.jobId});const done=await finished(b,imp.jobId);assert.ok(!done.needsRestart);assert.equal(b.store.get('SELECT title FROM projects WHERE id=?','keep-project').title,'Village');assert.equal(b.store.get('SELECT name FROM voice_profiles').name,'Voice');
+});

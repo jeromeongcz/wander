@@ -16,7 +16,7 @@ export const MODULE_IDS = Object.freeze(Object.keys(groups));
 export const TABLE_MODULE = Object.freeze(Object.fromEntries(Object.entries(groups).flatMap(([module, names]) => names.map(name => [name, module]))));
 export function inspectTables(store) {
   const rows = store.all("SELECT name FROM sqlite_master WHERE type='table' AND name NOT GLOB 'sqlite_*' ORDER BY name");
-  const tables = rows.map(({name}) => ({name, module: TABLE_MODULE[name] ?? null, policy: name === 'heavy_lock' ? 'rebuild' : 'preserve'}));
+  const tables = rows.map(({name}) => ({name, module: Object.hasOwn(TABLE_MODULE,name) ? TABLE_MODULE[name] : null, policy: name === 'heavy_lock' ? 'rebuild' : 'preserve'}));
   return {tables, unknown: tables.filter(t => !t.module).map(t => t.name)};
 }
 
@@ -27,6 +27,7 @@ export function workspacePolicy(path) {
   if (path === 'wanderer.sqlite' || path === 'wanderer.sqlite-wal' || path === 'wanderer.sqlite-shm') return {module:'system', policy:'sqlite-snapshot'};
   if (path === 'openrouter.key') return {module:'settings', policy:'credential-review'};
   if (path.startsWith('transfers/')) return {module:'activity', policy:'rebuild'};
+  if (/^(media|exports|story-dna)\/.*\.(incoming|restore|recovery)-[a-f0-9-]{36}$/.test(path)) return {module:'system',policy:'rebuild'};
   if (path.startsWith('media/')) return {module:'asset-library', policy:'preserve'};
   if (path.startsWith('exports/')) return {module:'video-projects', policy:'preserve'};
   if (path.startsWith('story-dna/')) return {module:'story-dna', policy:'preserve'};
