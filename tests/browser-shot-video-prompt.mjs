@@ -54,16 +54,14 @@ test('a phone that refuses to copy leaves the prompt selected and says how to co
   assert.deepEqual(selection,{focused:true,all:true});
 });
 
-test('while the prompt loads there is only a short message, and a failed load can be tried again',async t=>{
+test('the popup says the prompt is loading, and a failed load can be tried again',async t=>{
   let release,calls=0;
   const held=new Promise(resolve=>{release=resolve;});
   const {dialog}=await open(t,{route:page=>page.route('**/sequences/video-prompt/**',async route=>{
     if(++calls===1){await held;return route.abort();}
     return route.continue();
   })});
-  // Until there is something to copy or to report, there is only the short message and no popup.
-  await dialog.page().locator('.copy-flash').filter({hasText:'Copying prompt…'}).waitFor();
-  assert.equal(await dialog.isVisible(),false);
+  await dialog.locator('.dialog-actions').getByRole('button',{name:'Loading prompt…'}).waitFor();
   release();
   await dialog.locator('.dialog-actions').getByRole('button',{name:'Try again'}).tap();
   await dialog.locator('.dialog-actions').getByRole('button',{name:'Copy Prompt'}).waitFor();
