@@ -3096,3 +3096,9 @@ button.danger{border-color:var(--bad);color:var(--bad)}
 .cloned-note,.cue-revoked{font-size:12px;margin:0}
 .clone-use{display:grid;grid-template-columns:minmax(0,1fr);gap:8px;border-top:1px solid var(--border);padding-top:10px}
 .clone-use p{margin:0}
+
+/* Voices per line, shot and scene, and moving a video to a newer voice version. */
+.line-voice .form{display:grid;grid-template-columns:minmax(0,1fr);gap:8px;min-width:0}
+.line-voice select{max-width:100%;min-width:0;width:100%}
+.line-voice summary{overflow-wrap:anywhere}
+.cloned-upgrade{display:grid;grid-template-columns:minmax(0,1fr);gap:8px;min-width:0;padding:10px;border:1px solid var(--accent);border-radius:var(--radius-card)}

@@ -102,7 +102,7 @@ export function createVoiceEngines({ store, library, profiles, media, lock, revo
     const voices = lines.map(line => profiles.forGeneration(line.versionId));
     const controller = new AbortController(), stop = () => controller.abort();
     if (signal?.aborted) stop(); else signal?.addEventListener('abort', stop, { once: true });
-    const items = lines.map((line, i) => ({ text: line.text, language: 'en', seed: 23, maxTokens: Math.min(1500, Math.max(120, Math.ceil(line.text.length * 2.2))),
+    const items = lines.map((line, i) => ({ text: line.text, language: line.language ?? 'en', seed: 23, maxTokens: Math.min(1500, Math.max(120, Math.ceil(line.text.length * 2.2))),
       out: join(media, randomUUID()), ref: library.file(voices[i].sourceAssetIds[0]).path }));
     active = { controller, jobId: null, name: 'Narrating a video', versionIds: [...new Set(lines.map(l => l.versionId))], referenceIds: [...new Set(voices.map(v => v.sourceAssetIds[0]))] };
     const handed = new Set();
@@ -116,7 +116,7 @@ export function createVoiceEngines({ store, library, profiles, media, lock, revo
         const info = await probe(item.out), duration = Number(info.format?.duration);
         if (!Number.isFinite(duration) || duration <= 0) throw new EngineError(422, 'The generated line has no readable audio.');
         await onLine(index, { bytes: await readFile(item.out), duration, phones: [], visemes: [], engine: 'ZONOS3-Mini',
-          provenance: { voiceVersionId: lines[index].versionId, voiceName: voices[index].profileName, voiceVersion: voices[index].version, referenceId: voices[index].sourceAssetIds[0], engine: 'zonos3-mini', language: 'en' } });
+          provenance: { voiceVersionId: lines[index].versionId, voiceName: voices[index].profileName, voiceVersion: voices[index].version, referenceId: voices[index].sourceAssetIds[0], engine: 'zonos3-mini', language: items[index].language } });
       });
       chain.catch(() => {});
     };

@@ -167,6 +167,13 @@ export function createVoiceProfiles({ store, now = () => Date.now(), dependencie
     const state = row.revoked_at != null ? 'revoked' : row.profile_state === 'archived' ? 'archived' : row.state === 'retired' ? 'historical' : row.state === 'approved' ? 'ready' : 'unfinished';
     return { name: row.name, version: row.version, state, sampleId: JSON.parse(row.source_asset_ids)[0] ?? null };
   }
+  /** The approved version that a video pinned to this one could move to. Null when there is none, or the voice is archived or revoked. */
+  function newerThan(versionId) {
+    const row = get('SELECT * FROM voice_profile_versions WHERE id=?', versionId);
+    if (!row || row.revoked_at != null) return null;
+    return get(`SELECT v.id FROM voice_profile_versions v JOIN voice_profiles p ON p.id=v.profile_id
+      WHERE v.profile_id=? AND v.version>? AND v.state='approved' AND v.revoked_at IS NULL AND p.state='approved'`, row.profile_id, row.version)?.id ?? null;
+  }
   /** A finished test marks a version that was only a draft as tested. */
   function markTested(versionId) { run("UPDATE voice_profile_versions SET state='tested', tested_at=? WHERE id=? AND state IN ('draft','tested')", now(), versionId); }
 
@@ -227,7 +234,7 @@ export function createVoiceProfiles({ store, now = () => Date.now(), dependencie
   const globalAssets = () => get("SELECT count(*) AS n FROM assets WHERE owner='global'").n;
   const globalJobs = () => get("SELECT count(*) AS n FROM jobs WHERE scope='global'").n;
 
-  return { list, create, addVersion, approve, approveHeard, discardVersion, archive, rename, restore, revoke, remove, counts, globalAssets, globalJobs, forTest, forNarration, forGeneration, referenceOf, offered, describe, markTested };
+  return { list, create, addVersion, approve, approveHeard, discardVersion, archive, rename, restore, revoke, remove, counts, globalAssets, globalJobs, forTest, forNarration, forGeneration, referenceOf, offered, describe, newerThan, markTested };
 }
 
 /** What the Audio Production page shows as local resources. It only reports state; nothing is started or downloaded. */

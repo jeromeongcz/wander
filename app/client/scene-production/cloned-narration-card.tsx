@@ -8,7 +8,8 @@ export function ClonedNarrationCard({production}:{production:Production}){
   const speech=sheet.audio.filter(cue=>cue.kind==='narration'||cue.kind==='dialogue');
   const cloned=speech.filter(cue=>cue.voice.startsWith('clone:'));
   const waiting=speech.filter(cue=>cue.pending);
-  if(!cloned.length&&!waiting.length)return null;
+  const upgrades=sheet.voiceUpgrades??[];
+  if(!cloned.length&&!waiting.length&&!upgrades.length)return null;
   const names=[...new Set(cloned.map(cue=>cue.clone?.name).filter(Boolean))];
   const revoked=cloned.find(cue=>cue.clone?.state==='revoked'),missing=cloned.filter(cue=>!cue.hasAudio&&!cue.pending).length;
   const generate=(body:object)=>void act('Generating narration','/audio',{cloned:true,...body});
@@ -16,6 +17,13 @@ export function ClonedNarrationCard({production}:{production:Production}){
   const fits=waiting.filter(cue=>!cue.pending!.overlong);
   const approve=async()=>{for(const cue of fits)await act('Approving narration','/audio-accept',{sequenceId:cue.id,assetId:cue.pending!.assetId});};
   return <section className="cloned-card" aria-label="Cloned narration">
+    {upgrades.map(offer=><div key={offer.from} className="cloned-upgrade" role="group" aria-label={`Newer version of ${offer.name}`}>
+      <h4>You approved a newer {offer.name}</h4>
+      <p className="muted">This video still uses the earlier version. Approved narration will not change if you upgrade. New lines will use the newer voice.</p>
+      {([['Current',offer.fromSampleId],['Newer',offer.toSampleId]] as const).map(([label,id])=>id&&<div key={label} className="cloned-take"><span className="muted">{label} · the recording it copies</span>
+        <audio controls preload="none" src={'/api/audio-production/library/'+id+'/file'} aria-label={`${offer.name}: ${label.toLowerCase()}`}/></div>)}
+      <div className="audio-cue-actions"><button type="button" disabled={busy} onClick={()=>void act('Upgrading voice version','/voice-upgrade',{from:offer.from})}>Upgrade Voice Version</button></div>
+    </div>)}
     {cloned.length>0&&<>
       <h4>Generate narration{names.length===1?` in ${names[0]}`:''}</h4>
       {revoked?<p className="error">Permission to use “{revoked.clone!.name}” was revoked, so no new lines can be made with it. Audio you approved keeps playing. Choose another voice to make new lines.</p>:<>
