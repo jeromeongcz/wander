@@ -21,7 +21,7 @@ for (const item of job.items) {
   if (item.text.includes('MODE:crash')) { console.error('Traceback: the model file is broken'); process.exit(1); }
   if (item.text.includes('MODE:slow')) await new Promise(r => setTimeout(r, 60000));
   if (!item.text.includes('MODE:nofile')) { writeFileSync(item.out + '.part', wavOf([['tone', 2]], 24000)); renameSync(item.out + '.part', item.out); }
-  say('done', { out: item.out, gen_s: 0.5, audio_s: 2, rtf: 0.25, mlx_peak_gb: 1.6, peak_rss_gb: 2.1 });
+  say('done', { out: item.out, ref: item.ref ?? job.ref, gen_s: 0.5, audio_s: 2, rtf: 0.25, mlx_peak_gb: 1.6, peak_rss_gb: 2.1 });
 }
 `);
   const python = join(dir, 'src', '.venv', 'bin', 'python');

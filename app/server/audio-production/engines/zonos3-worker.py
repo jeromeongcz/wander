@@ -20,23 +20,30 @@ say = lambda event, **fields: print(json.dumps({"event": event, **fields}), flus
 started = time.time()
 engine = Engine.load(Path(job["gguf"]) / "backbone-ptq.gguf")
 say("loaded", load_s=round(time.time() - started, 2), mlx_peak_gb=round(mx.get_peak_memory() / 1e9, 2), peak_rss_gb=round(peak_rss(), 2))
-started = time.time()
-embedding = engine.speaker_encoder.embed(decode_pcm(Path(job["ref"]).read_bytes()))
-assert np.isfinite(embedding).all() and np.linalg.norm(embedding) > 0, "the reference voice could not be read"
-say("ref_embedding", seconds=round(time.time() - started, 2))
+embeddings = {}
+def embed(path):
+    # One embedding per reference voice: a dialogue may speak in several voices in one run, and each voice is read once.
+    if path not in embeddings:
+        began = time.time()
+        vector = engine.speaker_encoder.embed(decode_pcm(Path(path).read_bytes()))
+        assert np.isfinite(vector).all() and np.linalg.norm(vector) > 0, "the reference voice could not be read"
+        embeddings[path] = vector
+        say("ref_embedding", seconds=round(time.time() - began, 2))
+    return embeddings[path]
+embed(job["ref"])
 scheduler = Scheduler(engine, batch=1)
 scheduler.start(warmup=False)
 try:
     for item in job["items"]:
         started = time.time()
         result = scheduler.synthesize({"text": item["text"], "language": item["language"], "stream": False, "seed": item.get("seed", 23),
-                                       "speaker_mode": "embedding", "max_tokens": item["max_tokens"]}, Speaker("embedding", embedding=embedding))
+                                       "speaker_mode": "embedding", "max_tokens": item["max_tokens"]}, Speaker("embedding", embedding=embed(item.get("ref") or job["ref"])))
         pcm = np.asarray(result.pcm)
         assert pcm.size > 0 and np.isfinite(pcm).all(), "the engine produced no audio"
         part = item["out"] + ".part"
         sf.write(part, pcm, SAMPLE_RATE, subtype="PCM_16", format="WAV")
         os.replace(part, item["out"])
         spent, length = time.time() - started, len(pcm) / SAMPLE_RATE
-        say("done", out=item["out"], gen_s=round(spent, 2), audio_s=round(length, 2), rtf=round(spent / length, 2), mlx_peak_gb=round(mx.get_peak_memory() / 1e9, 2), peak_rss_gb=round(peak_rss(), 2))
+        say("done", out=item["out"], ref=item.get("ref") or job["ref"], gen_s=round(spent, 2), audio_s=round(length, 2), rtf=round(spent / length, 2), mlx_peak_gb=round(mx.get_peak_memory() / 1e9, 2), peak_rss_gb=round(peak_rss(), 2))
 finally:
     scheduler.stop()

@@ -1,3 +1,13 @@
+## Audio Production — Phase 9: Dialogue (2026-12-16)
+
+Uses the same engine, approved voices and Narration Studio. No new engine, download, paid API or visual generation.
+
+- **Scenes with several speakers:** a narration can be marked "This script has several speakers". A line starting with `Name:` sets the speaker; a line without a name continues the last speaker, starting with "Narrator". Plain narrations are never read as dialogue, so "Note: this is…" stays ordinary text. Up to 6 speakers and the same 6,000 character / 40 sentence limits.
+- **A voice for each speaker:** the narration's main voice is the default; each speaker can be given another approved voice, and the page warns when everyone still shares one. Only approved, unarchived voices can be chosen. Changing a speaker's voice speaks only that speaker's sentences again; editing text keeps the audio of every unchanged line (matched by speaker and words).
+- **One job, several voices:** the engine worker now takes a reference voice per sentence and reads each reference once, so a whole scene is still one tracked job in one worker process with the same lock, memory guard and Cancel. The joined clip pauses 0.35 s between sentences of one speaker, 0.6 s when the speaker changes, and 0.8 s between paragraphs.
+- Real run through the app (temporary instance, machine lock on, the user's .mov): two voices made from two different 20 s samples of the user's own voice, a four-line scene (Narrator and Ben in voice A, Anna in voice B) in one job of 11.6 s to a 10.3 s joined clip; the worker reported the reference each line used and every line used its speaker's own sample. Quality was not judged by software. One earlier attempt was stopped by the memory guard (swap grew over 512 MB; this Mac's swap is about 4.1 of 5.1 GB used) before any line was finished, with nothing kept, which is the guard working; the retry completed. No worker left running.
+- Not done: no different languages per speaker, no per-line emotion or pace, no overlap or interruption between speakers, no automatic speaker detection, and the two voices in the real run were both the user's own voice, so how well the engine keeps clearly different people apart is not tested. English only.
+
 ## Audio Production — Phase 8: Library management and enhancement (2026-12-16)
 
 Local processing with ffmpeg only. No new engine, no download, no paid API, nothing visual.
