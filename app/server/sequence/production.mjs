@@ -48,6 +48,8 @@ import {timingBlockedShotIds} from '../../shared/creative-readiness.ts';
 const err=(code,text)=>new CreativeError(code,text);
 export const isSequencePlan=draft=>!!draft?.scenes?.some(s=>s.production?.shots?.some(q=>q.sequences?.length));
 
+/** The languages a cloned voice can narrate in, with the code the voice engine uses. Anything but English is an experiment. */
+const cloneLanguages={English:'en',Filipino:'tl'};
 export function createSequenceProduction({store,creative,imagegen,publish,media,lock,exporter,sources,recognizer,cloneSpeech=null,voices=null,cloneVoices=null,phonetic=phoneticTiming}){
   // Permission and approval of the pinned voice version are checked at the moment audio is made, not when it was chosen.
   const speakClone=cloneSpeech&&(async input=>{voices?.forGeneration(input.versionId);return cloneSpeech(input);});
@@ -597,7 +599,7 @@ export function createSequenceProduction({store,creative,imagegen,publish,media,
     const clipRows=[...all('SELECT shot_id AS shotId,candidate_id AS candidateId,fingerprint,start_seconds AS s,end_seconds AS e FROM shot_video_sources WHERE project_id=?',id).map(r=>({...r,kind:'full-shot',coverage:'shot'})),
       ...all('SELECT shot_id AS shotId,candidate_id AS candidateId,fingerprint,start_seconds AS s,end_seconds AS e FROM shot_interval_sources WHERE project_id=?',id).map(r=>({...r,kind:'interval',coverage:intervalIsOpening(loaded,r.fingerprint)?'opening':'keyframe'}))];
     const staleClips=clipRows.filter(r=>!clipCurrent(id,r.fingerprint,r.coverage,r.s,r.e)).map(r=>({candidateId:r.candidateId,shotId:r.shotId,kind:r.kind}));
-    return {...plan,levels:levelsOf(id),audioPlan:audioPlan(id,loaded),syncReport:syncReport(id,loaded),sources:sources?sources.list(id):[],captions:{enabled:loaded.config.captions!==false,styles:captionStyles(id),cues:captionRows(id,loaded)},preflight,artworkCounts,staleClips,openingFrameApproval:{enabled:openings.length>0,openings,waiting:openingWaiting,readyMissing:opening.ready.length},nativeCutout:process.platform==='darwin',selectedFps:fps,renderingStyle:migrateVisualConfig(loaded.config,loaded.draft.artDirection?.fields).renderingStyle,preparationResults,failedPreparation,artisticDirection:[migrateVisualConfig(loaded.config,loaded.draft.artDirection?.fields).visualTheme,...Object.entries(loaded.draft.artDirection?.fields??{}).filter(([label,value])=>label!=='Art style'&&typeof value==='string'&&value.trim()).map(([label,value])=>label+': '+value.trim().replace(/[.;]+$/,''))].filter(Boolean).join('; '),referenceReadiness,missingReferences,voiceUpgrades:voiceUpgrades(id),voiceOptions:language==='English'?[...(voices?.offered?.()??[]).map(v=>({id:'clone:'+v.id,label:v.name,quality:'clone'})),...voiceOptions()]:[],recoveredShots:loaded.recovered,referenceCandidates,references:references.map(r=>r.chosen_asset_id?{...r,chosenMime:get('SELECT mime FROM assets WHERE id=?',r.chosen_asset_id)?.mime??null}:r),referenceNeeds,summary:{...plan.summary,missing},shots,audio,approvals,sceneVersions:sceneVersionSummaries(id,loaded,approvals),landmarks:landmarkReport,attachments:Object.fromEntries(attachments),adjustments:Object.fromEntries(adjustments),budget:Number.isFinite(budget)?budget:null,assets:artworkRows.map(row=>({...row,continuityReview:continuityReviews.has(row.fingerprint)}))};
+    return {...plan,levels:levelsOf(id),audioPlan:audioPlan(id,loaded),syncReport:syncReport(id,loaded),sources:sources?sources.list(id):[],captions:{enabled:loaded.config.captions!==false,styles:captionStyles(id),cues:captionRows(id,loaded)},preflight,artworkCounts,staleClips,openingFrameApproval:{enabled:openings.length>0,openings,waiting:openingWaiting,readyMissing:opening.ready.length},nativeCutout:process.platform==='darwin',selectedFps:fps,renderingStyle:migrateVisualConfig(loaded.config,loaded.draft.artDirection?.fields).renderingStyle,preparationResults,failedPreparation,artisticDirection:[migrateVisualConfig(loaded.config,loaded.draft.artDirection?.fields).visualTheme,...Object.entries(loaded.draft.artDirection?.fields??{}).filter(([label,value])=>label!=='Art style'&&typeof value==='string'&&value.trim()).map(([label,value])=>label+': '+value.trim().replace(/[.;]+$/,''))].filter(Boolean).join('; '),referenceReadiness,missingReferences,voiceUpgrades:voiceUpgrades(id),voiceOptions:[...(cloneLanguages[language]?(voices?.offered?.()??[]).map(v=>({id:'clone:'+v.id,label:v.name,quality:'clone',...(language==='English'?{}:{experimental:true})})):[]),...(language==='English'?voiceOptions():[])],recoveredShots:loaded.recovered,referenceCandidates,references:references.map(r=>r.chosen_asset_id?{...r,chosenMime:get('SELECT mime FROM assets WHERE id=?',r.chosen_asset_id)?.mime??null}:r),referenceNeeds,summary:{...plan.summary,missing},shots,audio,approvals,sceneVersions:sceneVersionSummaries(id,loaded,approvals),landmarks:landmarkReport,attachments:Object.fromEntries(attachments),adjustments:Object.fromEntries(adjustments),budget:Number.isFinite(budget)?budget:null,assets:artworkRows.map(row=>({...row,continuityReview:continuityReviews.has(row.fingerprint)}))};
   }
   function candidateHistory(id,fingerprint,before,skip=[]){
     const {plan,byVersion,staleSources}=load(id);
@@ -1531,8 +1533,8 @@ export function createSequenceProduction({store,creative,imagegen,publish,media,
     invalidate(id);publish();return {scope,voice};
   }
   function checkChoice(loaded,voice,current){
-    const clone=cloneVersionOf(voice);
-    if(loaded.config.language!=='English'||!clone&&!voiceOptions().some(v=>v.id===voice))throw err(400,'Choose a supported and available local voice.');
+    const clone=cloneVersionOf(voice),language=loaded.config.language;
+    if(clone?!cloneLanguages[language]:language!=='English'||!voiceOptions().some(v=>v.id===voice))throw err(400,'Choose a supported and available local voice.');
     // A cloned voice can be newly chosen only in its approved version. The version a video already uses stays valid.
     if(clone&&voice!==current){
       if(!voices)throw err(409,'Narration in a cloned voice is not available here.');
@@ -1676,7 +1678,7 @@ export function createSequenceProduction({store,creative,imagegen,publish,media,
     const spokenByClone=x=>!source&&!cloneSpeech&&cloneVoices&&!!x.identity&&!!cloneVersionOf(x.voice);
     const cloneLines=todo.filter(spokenByClone);
     if(cloneLines.length){
-      if(loaded.config.language!=='English')throw err(409,'Only English has been checked so far for cloned voices.');
+      if(!cloneLanguages[loaded.config.language])throw err(409,'Cloned voices speak English, and Filipino as an experiment. This video is in '+loaded.config.language+'.');
       const engine=(await cloneVoices.statusAll())[0];
       if(engine?.state!=='ready')throw err(409,'The voice engine is not ready. '+(engine?.detail??''));
       try{for(const x of cloneLines)voices.forGeneration(cloneVersionOf(x.voice));}catch(e){throw err(e.status??409,e.message);}
@@ -1739,7 +1741,7 @@ export function createSequenceProduction({store,creative,imagegen,publish,media,
           run('UPDATE jobs SET stage=?,updated=? WHERE id=?','Loading your voice',Date.now(),job);lock.beat(job);publish();
           let spoken=0;
           try{
-            await cloneVoices.speakLines({lines:cloneLines.map(x=>({versionId:cloneVersionOf(x.voice),text:x.seq.description})),signal,onLine:async(index,result)=>{
+            await cloneVoices.speakLines({lines:cloneLines.map(x=>({versionId:cloneVersionOf(x.voice),text:x.seq.description,language:cloneLanguages[loaded.config.language]})),signal,onLine:async(index,result)=>{
               const item=cloneLines[index];
               await keep(item,{...result,captions:captionCues(item.seq.description,result.duration,[]),overlong:result.duration>item.slot+1/24});
               spoken++;

@@ -14,7 +14,7 @@ const recognizer = { status: async () => ({ engine: { found: false }, model: { i
 const consent = { confirmed: true, statement: 'This is my own voice.' };
 const skip = { skip: NO_SHELL, timeout: 180000 };
 
-async function setup(t, { connect = true } = {}) {
+async function setup(t, { connect = true, language = null } = {}) {
   const root = await mkdtemp(join(tmpdir(), 'clone-video-')); t.after(() => rm(root, { recursive: true, force: true }));
   const fake = await fakeEngine(root);
   const f = await app(t, { recognizer, engine: { readMachine: async () => ({ pressure: 1, swapMb: 100 }), pollMs: 20 } });
@@ -33,7 +33,7 @@ async function setup(t, { connect = true } = {}) {
     if (approve) assert.equal((await f.post(`/audio-production/versions/${v.id}/approve`, { override: true, reason: 'Approved for video tests.' })).status, 200);
     return { profileId: id, id: v.id, key: 'clone:' + v.id, sampleId: sample.id };
   };
-  const s = await sequenceControlFixture(f, { shotLengths: [4, 3, 3, 2], duration: 12, audio: true });
+  const s = await sequenceControlFixture(f, { shotLengths: [4, 3, 3, 2], duration: 12, audio: true, language });
   const sceneRow = (await f.state()).scenes.find(x => x.project_id === s.id);
   const sheet = async () => (await f.get(s.scope)).body;
   const lines = async () => (await sheet()).audio.filter(a => a.kind === 'narration');
@@ -204,3 +204,34 @@ test('there is no upgrade to a revoked version or from a version the video does 
   assert.deepEqual((await x.sheet()).voiceUpgrades, []);
   assert.equal((await x.f.post(x.s.scope + '/voice-upgrade', { from: x.narrator.id })).status, 409);
 });
+
+test('an English video sends its lines to the engine as English', skip, async t => {
+  const x = await cast(t);
+  await x.run({ cloned: true });
+  assert.deepEqual([...new Set(x.fake.languages())], ['en_us']);
+});
+
+test('a Filipino video is offered cloned voices, marked experimental', skip, async t => {
+  const x = await setup(t, { language: 'Filipino' }), me = await x.voice('Jerome');
+  assert.deepEqual((await x.sheet()).voiceOptions, [{ id: me.key, label: 'Jerome', quality: 'clone', experimental: true }]);
+});
+
+test('a Filipino video is narrated in a cloned voice as Tagalog', skip, async t => {
+  const x = await setup(t, { language: 'Filipino' }), me = await x.voice('Jerome');
+  assert.equal((await x.choose(me.key)).status, 200);
+  await x.run({ cloned: true });
+  assert.deepEqual([...new Set(x.fake.languages())], ['tl']);
+  assert.ok((await x.lines()).every(l => l.pending?.voiceName === 'Jerome'));
+});
+
+test('a Filipino video cannot be given an English system voice', skip, async t => {
+  const x = await setup(t, { language: 'Filipino' });
+  assert.equal((await x.choose('cmu_us_slt')).status, 400);
+});
+
+for (const language of ['Cebuano', 'Taglish'])
+  test(`a ${language} video is offered no cloned voices`, skip, async t => {
+    const x = await setup(t, { language }), me = await x.voice('Jerome');
+    assert.deepEqual((await x.sheet()).voiceOptions, []);
+    assert.equal((await x.choose(me.key)).status, 400);
+  });
