@@ -1,3 +1,4 @@
+import {ImportExport} from './import-export';
 import {wantsSequences} from '../shared/sequences.ts';
 import {copyText} from './copy-text.ts';
 import {SequenceProduction} from './sequence-production.tsx';
@@ -231,7 +232,7 @@ export function Studio() {
   const [storyTarget,setStoryTarget]=useState<CardText|null>(null);
   const [focusedJob,setFocusedJob]=useState('');
   const [jobFilter,setJobFilter]=useState('all');
-  const [setting,setSetting]=useState<'appearance'|'ai'>(()=>savedView().setting==='ai'?'ai':'appearance');
+  const [setting,setSetting]=useState<'appearance'|'ai'|'transfer'>(()=>savedView().setting==='transfer'?'transfer':savedView().setting==='ai'?'ai':'appearance');
   const [sequenceWork,setSequenceWork]=useState<Work>(null);
   const [sceneActionSlot,setSceneActionSlot]=useState<HTMLDivElement|null>(null);
   const [pending,setPending]=useState('');
@@ -505,8 +506,8 @@ export function Studio() {
       {page==='Audio Production'&&<AudioProduction jobs={state.jobs}/>}
       {page==='Series'&&<SeriesStudio shows={state.series} projects={state.projects} library={state.library}
         refresh={()=>refresh.current()} openProject={open} createProject={()=>create('Original series')} canCreateProject={!pending}/>}
-      {page==='Settings'&&<section><h1>Settings</h1><div className="segments settings-tabs"><button aria-pressed={setting==='appearance'} onClick={()=>setSetting('appearance')}>Appearance</button><button aria-pressed={setting==='ai'} onClick={()=>setSetting('ai')}>AI providers</button></div>
-        {setting==='appearance'?<Settings look={look} change={setLook}/>:<AiSettings routes={state.aiRoutes} limited={state.aiLimits} refresh={()=>refresh.current()}/>}</section>}
+      {page==='Settings'&&<section><h1>Settings</h1><div className="segments settings-tabs"><button aria-pressed={setting==='appearance'} onClick={()=>setSetting('appearance')}>Appearance</button><button aria-pressed={setting==='ai'} onClick={()=>setSetting('ai')}>AI providers</button><button aria-pressed={setting==='transfer'} onClick={()=>setSetting('transfer')}>Import &amp; Export</button></div>
+        {setting==='transfer'?<ImportExport online={online}/>:setting==='appearance'?<Settings look={look} change={setLook}/>:<AiSettings routes={state.aiRoutes} limited={state.aiLimits} refresh={()=>refresh.current()}/>}</section>}
 
       {page==='Workspace'&&!project&&online&&!pending&&<section className="panel form"><h1>Opening project</h1><p>If this project was not saved on this device, choose another one from Projects.</p><button onClick={()=>goto('Projects')}>All projects</button></section>}
       {page==='Workspace'&&project&&<section className="work">
