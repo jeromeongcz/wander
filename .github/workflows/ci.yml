@@ -25,6 +25,8 @@ jobs:
           sudo apt-get install -y ffmpeg python3 libflite1 espeak-ng iproute2 util-linux
           npx --no-install playwright-core install --with-deps chromium
           node --input-type=module -e 'import {chromium} from "playwright-core"; console.log("WANDERER_BROWSER=" + chromium.executablePath()); console.log("HYPERFRAMES_BROWSER_PATH=" + chromium.executablePath())' >> "$GITHUB_ENV"
+      - name: Portable import and export tests
+        run: node --test --test-timeout=180000 tests/transfers-foundation.test.mjs tests/transfers-roundtrip.test.mjs tests/transfers-api.test.mjs tests/transfer-browser.test.mjs tests/transfers-integrity.test.mjs
       - run: npm run typecheck
       - run: npm run build
       - name: Run unit and mocked browser suites with loopback only
@@ -53,6 +55,8 @@ jobs:
       - run: npm ci
       - name: Install FFmpeg
         run: choco install ffmpeg -y --no-progress
+      - name: Portable import and export tests
+        run: node --test --test-timeout=180000 tests/transfers-foundation.test.mjs tests/transfers-roundtrip.test.mjs tests/transfers-api.test.mjs tests/transfer-browser.test.mjs tests/transfers-integrity.test.mjs
       - run: npm run typecheck
       - run: npm run build
       # The external audio tests run first and on their own, so their Windows result is reported even when another test stalls the full suite.

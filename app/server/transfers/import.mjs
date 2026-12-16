@@ -1,8 +1,8 @@
-import {mkdir,readFile,writeFile,rm,lstat,realpath} from 'node:fs/promises';
+import {mkdir,readFile,writeFile,rm,lstat,realpath,link,rename} from 'node:fs/promises';
 import {join,dirname,resolve,sep} from 'node:path';
 import {createHash} from 'node:crypto';
 import {open} from 'node:fs/promises';
-import {snapshotRecords,selectRecords,nodesFor,stable,quote} from './records.mjs';
+import {snapshotRecords,selectRecords,nodesFor,stable,quote,contentIdentityTokens} from './records.mjs';
 import {TABLE_MODULE,browserOwner} from './registry.mjs';
 import {TransferError,portablePath} from './package.mjs';
 import {copyChecked} from './archive.mjs';
@@ -12,13 +12,14 @@ export function validateRecords(store,data,manifest){
   if(!data||!Number.isInteger(data.schemaVersion)||data.schemaVersion>current.schemaVersion||!data.tables||typeof data.tables!=='object'||Array.isArray(data.tables)||!data.browser||typeof data.browser!=='object'||Array.isArray(data.browser))throw new TransferError(422,'Package records are incompatible.');
   let count=0;
   for(const [table,spec]of Object.entries(data.tables)){
-    const own=current.tables[table];if(!TABLE_MODULE[table]||!own||!spec||!Array.isArray(spec.rows)||stable(spec.columns)!==stable(own.columns)||stable(spec.pk)!==stable(own.pk))throw new TransferError(422,'Package schema differs from this WanderHub version.');
+    const own=current.tables[table];if(!Object.hasOwn(TABLE_MODULE,table)||!Object.hasOwn(current.tables,table)||!own||!spec||!Array.isArray(spec.rows)||stable(spec.columns)!==stable(own.columns)||stable(spec.pk)!==stable(own.pk))throw new TransferError(422,'Package schema differs from this WanderHub version.');
     count+=spec.rows.length;if(count>100_000)throw new TransferError(413,'Package record limit exceeded.');
-    const identities=new Set();for(const row of spec.rows){if(!row||typeof row!=='object'||Array.isArray(row)||stable(Object.keys(row))!==stable(own.columns)||Object.values(row).some(v=>v!==null&&!['number','string'].includes(typeof v)))throw new TransferError(422,'Invalid package record values.');
+    const identities=new Set();for(const row of spec.rows){if(!row||typeof row!=='object'||Array.isArray(row)||stable(Object.keys(row))!==stable(own.columns)||Object.values(row).some(v=>v!==null&&(!['number','string'].includes(typeof v)||(typeof v==='number'&&(!Number.isFinite(v)||Math.abs(v)>Number.MAX_SAFE_INTEGER))))||spec.pk.some(k=>row[k]===null))throw new TransferError(422,'Invalid package record values.');
+      if(['assets','project_music','media_candidates','audio_sources'].includes(table)&&!['image/png','image/jpeg','image/webp','audio/wav','audio/x-wav','audio/mpeg','audio/mp4','audio/flac','audio/ogg','video/mp4','video/webm','video/quicktime'].includes(row.mime))throw new TransferError(422,'Package contains an unsupported or active media MIME type.');
       const key=stable(spec.pk.map(k=>row[k]));if(identities.has(key))throw new TransferError(422,'Duplicate record identity.');identities.add(key);}
   }
   for(const [key,value]of Object.entries(data.browser))if(!browserOwner(key)||typeof value!=='string')throw new TransferError(422,'Invalid captured browser state.');
-  const nodes=nodesFor(data);if(nodes.length!==manifest.records.length||nodes.some(n=>!manifest.records.some(m=>m.key===n.key&&m.module===TABLE_MODULE[n.table])))throw new TransferError(422,'Manifest does not describe its payload records.');
+  const nodes=nodesFor(data),declared=new Map(manifest.records.map(n=>[n.key,n.module]));if(nodes.length!==manifest.records.length||nodes.some(n=>declared.get(n.key)!==TABLE_MODULE[n.table]))throw new TransferError(422,'Manifest does not describe its payload records.');
   return current;
 }
 export function rootsFor(data,kind){const tables=kind==='projects'?['projects']:kind==='discovery'?['discovery_saved','discovery_conversations','dna_profiles']:[];return tables.flatMap(table=>(data.tables[table]?.rows??[]).map(row=>({id:row.id,title:row.title??row.name??(()=>{try{return JSON.parse(row.card).title??'Saved story';}catch{return 'Saved story';}})(),type:table})));}
@@ -27,24 +28,28 @@ export function conflicts(store,data){const found=[];
   return found;
 }
 export function scopeData(data,body){const scoped=selectRecords(data,{kind:body.kind,selection:body.selection,ids:body.ids??[],modules:body.modules}).data;return {...scoped,selection:body,browser:Object.fromEntries(Object.entries(data.browser).filter(([key])=>body.kind==='workspace'?(body.selection==='all'||body.modules?.includes(browserOwner(key))):body.kind==='projects'?(scoped.tables.projects?.rows??[]).some(p=>key==='wanderer.titles.'+p.id||key==='wanderer.planEdits.'+p.id||key.startsWith('wanderer.view.'+p.id+'.')):false))};}
+const fileTokens=new WeakMap();
 export function belongsFile(path,data){const [folder,file]=path.split('/');if(folder==='data')return false;
-  if(folder==='story-dna')return (data.tables.dna_media?.rows??[]).some(r=>r.sha256===file&&r.has_file);
-  if(folder==='exports')return(data.tables.export_jobs?.rows??[]).some(r=>file===r.id+'.mp4'||file===r.id+'.srt');
-  if(folder==='media'){for(const spec of Object.values(data.tables))for(const row of spec.rows)for(const v of Object.values(row))if(typeof v==='string'&&(file===v||file.startsWith(v+'.')||(/[a-f0-9-]{36}/.test(file)&&v.includes(file.split('.')[0]))))return true;}
-  return false;
+ if(folder==='story-dna')return(data.tables.dna_media?.rows??[]).some(r=>r.sha256===file&&r.has_file);
+ if(folder==='exports')return(data.tables.export_jobs?.rows??[]).some(r=>file===r.id+'.mp4'||file===r.id+'.srt');
+ if(folder==='media'){if(!fileTokens.has(data))fileTokens.set(data,contentIdentityTokens(data));const ids=fileTokens.get(data);return ids.has(file)||ids.has(file.split('.')[0]);}return false;
 }
 export async function safeDestination(dir,path){portablePath(path);if(!/^(media|exports|story-dna)\/[^/]+$/.test(path))throw new TransferError(422,'Invalid destination content location.');
   const base=await realpath(dir),folder=join(base,dirname(path));await mkdir(folder,{recursive:true,mode:0o700});if(await realpath(folder)!==resolve(folder))throw new TransferError(409,'Destination contains a symlink.');return join(base,path);
 }
 export async function mergeImport({store,dir,stage,manifest,data,jobId,signal,progress=()=>{},fault=()=>{}}){
   if(conflicts(store,data).length)throw new TransferError(409,'Some IDs already contain different content. Keep those items and select non-conflicting content.');
-  const files=manifest.files.filter(f=>belongsFile(f.path,data)||(manifest.kind==='workspace'&&data.selection?.selection==='all'&&f.path!=='data/records.json'));
+  const files=manifest.files.filter(f=>belongsFile(f.path,data)||(manifest.kind==='workspace'&&(data.selection?.selection==='all'||data.selection?.modules?.includes(f.module))&&f.path!=='data/records.json'));
   const paths=new Set(files.map(f=>f.path));for(const table of ['assets','project_music','media_candidates','audio_sources'])for(const row of data.tables[table]?.rows??[])if(!paths.has('media/'+row.id))throw new TransferError(422,'Package omits a required media file.');
   for(const row of data.tables.dna_media?.rows??[])if(row.has_file&&!paths.has('story-dna/'+row.sha256))throw new TransferError(422,'Package omits Story DNA reference media.');
   for(const f of files){const target=await safeDestination(dir,f.path),info=await lstat(target).catch(e=>{if(e.code==='ENOENT')return null;throw e;});if(info&&(info.isSymbolicLink()||!info.isFile()||await digestFile(target)!==f.sha256))throw new TransferError(409,'Existing media differs from the imported package.');}
   const journal=join(dir,'transfers','journal-'+jobId+'.json'),created=[];
   try{
-    for(const f of files){signal?.throwIfAborted();const target=await safeDestination(dir,f.path);if(await lstat(target).catch(()=>null))continue;created.push(f.path);await writeFile(journal,JSON.stringify({jobId,created}),{mode:0o600});const copied=await copyChecked(join(stage,f.path),target,{signal});if(copied.sha256!==f.sha256||copied.bytes!==f.bytes)throw new TransferError(422,'Staged media changed after inspection.');fault('file-copied');progress(created.length,files.length);}
+    for(const f of files){signal?.throwIfAborted();const target=await safeDestination(dir,f.path);if(await lstat(target).catch(()=>null))continue;
+      const temp=target+'.incoming-'+jobId;await rm(temp,{force:true});const copied=await copyChecked(join(stage,f.path),temp,{signal});if(copied.sha256!==f.sha256||copied.bytes!==f.bytes){await rm(temp,{force:true});throw new TransferError(422,'Staged media changed after inspection.');}
+      const identity=await lstat(temp,{bigint:true});created.push({path:f.path,ino:String(identity.ino),dev:String(identity.dev)});const journalTemp=journal+'.part',handle=await open(journalTemp,'w',0o600);try{await handle.writeFile(JSON.stringify({jobId,created}));await handle.sync();}finally{await handle.close();}await rename(journalTemp,journal);
+      await link(temp,target);await rm(temp,{force:true});fault('file-copied');progress(created.length,files.length);
+    }
     signal?.throwIfAborted();
     store.tx(()=>{store.exec('PRAGMA defer_foreign_keys=ON');
       if(conflicts(store,data).length)throw new TransferError(409,'Destination records changed. Inspect the import again.');
@@ -54,14 +59,16 @@ export async function mergeImport({store,dir,stage,manifest,data,jobId,signal,pr
       fault('before-commit');store.run('INSERT INTO transfer_commits VALUES (?,?)',jobId,Date.now());
     });
     await rm(journal,{force:true}).catch(()=>{});return {committed:true,browser:data.browser,records:nodesFor(data).length,files:files.length,message:'Content imported. Existing items were preserved.'};
-  }catch(e){if(!store.get('SELECT 1 FROM transfer_commits WHERE job_id=?',jobId)){for(const path of created)await rm(await safeDestination(dir,path),{force:true});await rm(journal,{force:true});}throw e;}
+  }catch(e){if(!store.get('SELECT 1 FROM transfer_commits WHERE job_id=?',jobId)){await rollbackJournal(store,dir,{jobId,created});await rm(journal,{force:true});}throw e;}
 }
 
 export async function rollbackJournal(store,dir,value){
+ if(typeof value.jobId!=='string'||!/^[a-f0-9-]{36}$/.test(value.jobId))throw new TransferError(409,'Invalid recovery identity.');
  if(store.get('SELECT 1 FROM transfer_commits WHERE job_id=?',value.jobId))return;
  if(!Array.isArray(value.created)||value.created.length>20_000||!Array.isArray(value.replaced??[])||(value.replaced??[]).length>20_000)throw new TransferError(409,'Invalid recovery journal.');
- for(const path of value.created)await rm(await safeDestination(dir,path),{force:true});
- for(const path of value.replaced??[]){const source=join(dir,'transfers','safety-'+value.jobId,path),target=await safeDestination(dir,path),temp=target+'.recovery-'+value.jobId;await rm(temp,{force:true});await copyChecked(source,temp);const {rename}=await import('node:fs/promises');await rename(temp,target);}
+ for(const item of value.created){const path=typeof item==='string'?item:item.path,target=await safeDestination(dir,path);const info=await lstat(target,{bigint:true}).catch(e=>{if(e.code==='ENOENT')return null;throw e;});if(info&&(typeof item==='string'||(String(info.ino)===item.ino&&String(info.dev)===item.dev)))await rm(target,{force:true});await rm(target+'.incoming-'+value.jobId,{force:true});}
+ for(const path of value.replaced??[]){const source=join(dir,'transfers','safety-'+value.jobId,path),target=await safeDestination(dir,path),temp=target+'.recovery-'+value.jobId;await rm(temp,{force:true});await copyChecked(source,temp);const {rename}=await import('node:fs/promises');await rename(temp,target);await rm(target+'.restore-'+value.jobId,{force:true});}
+ for(const item of value.created){const target=await safeDestination(dir,typeof item==='string'?item:item.path);await rm(target+'.restore-'+value.jobId,{force:true});}
 }
 export async function restoreWorkspace({store,dir,stage,manifest,data,jobId,signal,progress=()=>{},fault=()=>{}}){
  const current=snapshotRecords(store);if(stable(Object.keys(current.tables).sort())!==stable(Object.keys(data.tables).sort()))throw new TransferError(422,'Complete restore requires the same initialized application schema.');
