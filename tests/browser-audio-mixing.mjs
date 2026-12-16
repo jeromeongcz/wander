@@ -21,6 +21,7 @@ test('a voice and music are mixed with a confirmed permission, and the mix expla
     page.on('pageerror', e => errors.push(e.message));
     await page.goto(f.url() + '/', { waitUntil: 'domcontentloaded' });
     await page.getByRole('navigation', { name: 'Main navigation' }).getByRole('button', { name: 'Audio Production' }).click();
+    await page.getByRole('tab', { name: 'Mix music', exact: true }).click();
     const panel = page.locator('.audio-mix');
     await panel.getByRole('heading', { name: 'Mix with music' }).waitFor();
     const fits = async where => assert.ok(await page.evaluate(() => document.documentElement.scrollWidth) <= width, `${where} overflows at ${width}px: ${await page.evaluate(w => [...document.querySelectorAll('.audio-mix *, .audio-library *')].filter(e => e.getBoundingClientRect().right > w + 1).slice(0, 4).map(e => e.tagName + '.' + e.className).join(' | '), width)}`);
@@ -39,6 +40,7 @@ test('a voice and music are mixed with a confirmed permission, and the mix expla
       await make.click();
       await panel.getByText(/^Done\. The mix is in Recordings and videos/).waitFor({ timeout: 40000 });
     }
+    await page.getByRole('tab', { name: 'Recordings', exact: true }).click();
     const mixRow = page.locator('.audio-library .audio-entries > li').filter({ hasText: 'Mix: my voice with my music' });
     await mixRow.getByText(/music at -18 dB/).waitFor();
     await mixRow.getByText(/Music permission confirmed on/).waitFor();

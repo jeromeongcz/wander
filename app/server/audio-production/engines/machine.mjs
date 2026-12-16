@@ -16,7 +16,7 @@ export async function readMachine({ platform = process.platform } = {}) {
  * Watches the machine while a heavy engine runs and stops it before the Mac struggles: critical memory pressure at once, warning pressure that
  * lasts, swap growing well past where it started, or too much time. Returns the reason it stopped the work, if it did.
  */
-export function guardMachine({ read = readMachine, intervalMs = 2000, warnMs = 10_000, swapGrowthMb = 512, timeoutMs = 10 * 60_000, onStop }) {
+export function guardMachine({ read = readMachine, intervalMs = 2000, warnMs = 10_000, swapGrowthMb = 2048, timeoutMs = 10 * 60_000, onStop }) {
   let stopped = null, timer = null, baseline = null, warnSince = null, busy = false;
   const started = Date.now();
   const stop = reason => { if (stopped) return; stopped = reason; onStop(reason); };
@@ -30,7 +30,7 @@ export function guardMachine({ read = readMachine, intervalMs = 2000, warnMs = 1
       baseline ??= now.swapMb;
       if (now.pressure >= 4) return stop('the Mac reached critical memory pressure');
       if (now.pressure >= 2) { warnSince ??= Date.now(); if (Date.now() - warnSince >= warnMs) return stop('memory pressure stayed at warning'); } else warnSince = null;
-      if (now.swapMb - baseline > swapGrowthMb) stop(`swap use grew by more than ${swapGrowthMb} MB`);
+      if (now.swapMb - baseline > swapGrowthMb) stop(`swap use grew by more than ${swapGrowthMb >= 1024 ? Math.round(swapGrowthMb / 102.4) / 10 + ' GB' : swapGrowthMb + ' MB'}`);
     } finally { busy = false; }
   };
   timer = setInterval(() => void tick(), intervalMs);

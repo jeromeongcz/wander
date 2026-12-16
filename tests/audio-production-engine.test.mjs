@@ -147,3 +147,14 @@ test('an engine job does not start while another heavy job holds the machine loc
   assert.deepEqual(store.all("SELECT id FROM jobs WHERE name='Testing voice engine'"), [], 'no job was created while the lock was held');
   await library.close(); store.close();
 });
+
+test('the memory guard allows up to 2 GB of swap growth and stops the engine beyond it', async () => {
+  const { guardMachine } = await import('../app/server/audio-production/engines/machine.mjs');
+  const run = async growth => {
+    let reads = 0, stopped = null;
+    const guard = guardMachine({ intervalMs: 5, read: async () => ({ pressure: 1, swapMb: 1000 + (reads++ ? growth : 0) }), onStop: reason => { stopped = reason; } });
+    await new Promise(r => setTimeout(r, 200)); guard.end(); return stopped;
+  };
+  assert.equal(await run(1900), null);
+  assert.match(await run(2100), /swap use grew by more than 2 GB/);
+});

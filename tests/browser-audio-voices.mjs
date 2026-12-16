@@ -33,9 +33,14 @@ test('a voice is made, tested, rated and approved, at every width', async t => {
     await library.getByLabel('Choose a recording or video').setInputFiles({ name, mimeType: 'audio/wav', buffer: wavOf([['quiet', 1], ['tone', 7 + round * 0.1], ['quiet', 1.2], ['tone', 8], ['quiet', 1]]) });
     const row = library.locator('.audio-entries > li').filter({ hasText: name });
     await row.locator('.audio-verdict .pill[data-quality]').waitFor({ timeout: 20000 });
-    await row.getByRole('button', { name: /^Save/ }).first().click();
+    await row.getByText('Suggested samples').click();
+    await row.getByRole('button', { name: 'Save as reference sample' }).first().click();
     await library.getByText('Reference sample').first().waitFor({ timeout: 10000 });
 
+    // The saved sample has its own tab, and the voice is made in the Voices tab.
+    await page.getByRole('tab', { name: 'Samples', exact: true }).click();
+    await page.locator('.audio-sample-cards li').filter({ hasText: name.replace('.wav', '') }).first().waitFor();
+    await page.getByRole('tab', { name: 'Voices', exact: true }).click();
     // A profile and a version: permission must be confirmed.
     const profileName = `Voice ${width}`;
     await voices.getByLabel('Name', { exact: true }).fill(profileName);

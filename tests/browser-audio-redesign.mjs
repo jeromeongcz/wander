@@ -1,4 +1,4 @@
-// The redesigned page: sections and columns on a wide screen, one column on a phone, and managing voices (rename, archive, restore, delete) and downloading files.
+// The page in tabs: one job per tab at every width, and managing voices (rename, archive, restore, delete) and downloading files.
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { chromium } from 'playwright-core';
@@ -7,7 +7,7 @@ import { wavOf } from './helpers/synthetic-recording.mjs';
 
 const recognizer = { status: async () => ({ engine: { found: false }, model: { installed: false }, languages: [], download: { state: 'idle' } }) };
 
-test('sections and columns follow the width, voices can be renamed, archived, restored and deleted, and files can be downloaded', async t => {
+test('the page is split into tabs, voices can be renamed, archived, restored and deleted, and files can be downloaded', async t => {
   const f = await app(t, { recognizer });
   await fetch(f.url() + '/api/audio-production/library', { method: 'POST', headers: { 'x-wanderer': '1', 'content-type': 'audio/wav', 'x-file-name': 'my voice.wav' }, body: wavOf([['tone', 4]]) });
   await until(async () => (await f.state()).jobs.every(j => j.state !== 'running'), 'analysis did not finish', 30000);
@@ -22,19 +22,25 @@ test('sections and columns follow the width, voices can be renamed, archived, re
     await page.goto(f.url() + '/', { waitUntil: 'domcontentloaded' });
     await page.getByRole('navigation', { name: 'Main navigation' }).getByRole('button', { name: 'Audio Production' }).click();
     await page.locator('.audio-hero').waitFor();
-    for (const name of ['Library', 'Voices', 'Narration and mixing', 'This computer']) await page.getByRole('region', { name, exact: true }).waitFor();
-    const left = await page.locator('#audio-sec-voices .audio-col.wide').boundingBox(), right = await page.locator('#audio-sec-voices .audio-col.narrow').boundingBox();
-    if (width >= 1100) assert.ok(right.x > left.x + left.width - 2 && Math.abs(right.y - left.y) < 8, 'voices and the engine sit side by side on a wide screen');
-    else assert.ok(right.y >= left.y + left.height - 2, 'one column on a narrow screen');
-    assert.ok(await page.evaluate(w => document.documentElement.scrollWidth <= w, width), `the page overflows at ${width}px`);
-    await page.getByRole('button', { name: 'This computer', exact: true }).click();
+    // One tab at a time, in the order the work is done.
+    assert.deepEqual(await page.getByRole('tab').evaluateAll(tabs => tabs.map(e => e.getAttribute('aria-label'))), ['Recordings', 'Samples', 'Voices', 'Narration', 'Mix music', 'Setup']);
+    assert.equal(await page.locator('.audio-tabpanel:visible').count(), 1);
+    await page.locator('.audio-library').waitFor();
+    for (const [name, shows] of [['Samples', '.audio-sample-list'], ['Narration', '.audio-narration'], ['Mix music', '.audio-mix'], ['Setup', '.audio-engine'], ['Voices', '.audio-profiles']]) {
+      await page.getByRole('tab', { name, exact: true }).click();
+      await page.locator(shows).waitFor();
+      assert.equal(await page.locator('.audio-tabpanel:visible').count(), 1, `${name} shows alone`);
+      assert.ok(await page.evaluate(w => document.documentElement.scrollWidth <= w, width), `${name} overflows at ${width}px`);
+    }
 
     const list = page.locator('.audio-profile-list > li');
     if (round === 1) {
       // download a library file with its own name
+      await page.getByRole('tab', { name: 'Recordings', exact: true }).click();
       const row = page.locator('.audio-entries > li').filter({ hasText: 'my voice.wav' });
       const [download] = await Promise.all([page.waitForEvent('download'), row.getByRole('link', { name: /Download/ }).click()]);
       assert.equal(download.suggestedFilename(), 'my voice.wav');
+      await page.getByRole('tab', { name: 'Voices', exact: true }).click();
       // the permission record is made in the page and saved
       const [record] = await Promise.all([page.waitForEvent('download'), list.first().getByRole('button', { name: 'Download record' }).click()]);
       assert.match(record.suggestedFilename(), /^Narrator-voice-record\.json$/);
@@ -59,6 +65,7 @@ test('sections and columns follow the width, voices can be renamed, archived, re
       await page.getByText('No voice profiles yet.').waitFor();
       assert.equal((await f.get('/audio-production/library')).body.filter(e => e.role === 'original').length, 1, 'the recording stays');
       // the report can be saved
+      await page.getByRole('tab', { name: 'Setup', exact: true }).click();
       await page.getByRole('button', { name: 'Check this computer' }).click();
       const [report] = await Promise.all([page.waitForEvent('download'), page.getByRole('button', { name: 'Download report' }).click()]);
       assert.equal(report.suggestedFilename(), 'audio-production-report.txt');
