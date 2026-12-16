@@ -29,6 +29,7 @@ import { createAudioSources, SourceError } from './audio-sources.mjs';
 import { createRecognizer, RecognizerError } from './audio/recognizer.mjs';
 import { createVoiceProfiles, describeResources, AudioProductionError } from './audio-production/profiles.mjs';
 import { createAudioLibrary, LibraryError } from './audio-production/library.mjs';
+import { createNarrations } from './audio-production/narration.mjs';
 import { createVoiceEngines } from './audio-production/engines/index.mjs';
 import { EngineError } from './audio-production/engines/zonos3.mjs';
 import { createMediaCandidates, MediaCandidateError } from './media-candidates.mjs';
@@ -150,6 +151,7 @@ export async function start({port=4318, dir=join(mainDir,'workspace'), developme
   // CR-002: the machine-wide lock file is used by the real launchers only (machineLock), so tests keep their own locks.
   const heavyLock=createHeavyLock({store,lockDir:machineLock?lockDirectory():null});
   const voiceEngines=createVoiceEngines({store,library:audioLibrary,profiles:voiceProfiles,media,lock:heavyLock,publish,...engineOptions});
+  const narrations=createNarrations({store,library:audioLibrary,profiles:voiceProfiles,engines:voiceEngines,media,publish});
   const exporter=await createExporter({store,dir,media,publish,motion,sound,creative,timeline,renderer,lock:heavyLock,sequences:sequenceProvider});
   const requirements=createRequirements({store,publish,artwork});
   const imagegen=createPictures({store,publish,requirements});
@@ -405,6 +407,12 @@ export async function start({port=4318, dir=join(mainDir,'workspace'), developme
         if(p==='/api/audio-production'&&method==='GET')return reply(res,200,{profiles:voiceProfiles.counts(),globalAssets:voiceProfiles.globalAssets(),globalJobs:voiceProfiles.globalJobs(),resources:await describeResources({recognizer,engines:voiceEngines})});
         if(p==='/api/audio-production/profiles'&&method==='GET')return reply(res,200,voiceProfiles.list());
         if(p==='/api/audio-production/profiles'&&method==='POST'){const made=voiceProfiles.create(await jsonBody(req,8_000));publish();return reply(res,201,made);}
+        if(p==='/api/audio-production/narrations'&&method==='GET')return reply(res,200,narrations.list());
+        if(p==='/api/audio-production/narrations'&&method==='POST')return reply(res,201,await narrations.create(await jsonBody(req,32_000)));
+        const narration=new RegExp(`^/api/audio-production/narrations/(${uuid})(/generate)?$`).exec(p);
+        if(narration&&!narration[2]&&method==='PUT')return reply(res,200,await narrations.update(narration[1],await jsonBody(req,32_000)));
+        if(narration&&!narration[2]&&method==='DELETE')return reply(res,200,await narrations.remove(narration[1]));
+        if(narration&&narration[2]&&method==='POST')return reply(res,202,await narrations.generate(narration[1],await jsonBody(req,8_000)));
         if(p==='/api/audio-production/engines'&&method==='GET')return reply(res,200,await voiceEngines.statusAll());
         if(p==='/api/audio-production/engines/zonos3'&&method==='PUT')return reply(res,200,await voiceEngines.zonos3.setDir((await jsonBody(req,4_000)).dir??null));
         if(p==='/api/audio-production/engines/zonos3/check'&&method==='POST')return reply(res,202,await voiceEngines.check(await jsonBody(req,4_000)));

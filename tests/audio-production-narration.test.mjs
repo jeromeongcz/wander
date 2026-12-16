@@ -1,0 +1,163 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { mkdtemp, rm } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { app, until } from './helpers/app-fixtures.mjs';
+import { wavOf } from './helpers/synthetic-recording.mjs';
+import { fakeEngine } from './helpers/fake-engine.mjs';
+import { splitNarration } from '../app/server/audio-production/narration.mjs';
+
+const recognizer = { status: async () => ({ engine: { found: false }, model: { installed: false }, languages: [], download: { state: 'idle' } }) };
+const calm = async () => ({ pressure: 1, swapMb: 100 });
+const consent = { confirmed: true, statement: 'This is my own voice.' };
+const send = (f, bytes) => fetch(f.url() + '/api/audio-production/library', { method: 'POST', headers: { 'x-wanderer': '1', 'content-type': 'audio/wav', 'x-file-name': 'voice.wav' }, body: bytes }).then(r => r.json());
+const settled = f => until(async () => (await f.state()).jobs.every(j => j.state !== 'running'), 'work did not finish', 30000);
+const del = (f, path) => fetch(f.url() + '/api/audio-production' + path, { method: 'DELETE', headers: { 'x-wanderer': '1' } }).then(async r => ({ status: r.status, body: await r.json().catch(() => null) }));
+const put = (f, path, body) => fetch(f.url() + '/api/audio-production' + path, { method: 'PUT', headers: { 'x-wanderer': '1', 'content-type': 'application/json' }, body: JSON.stringify(body) }).then(async r => ({ status: r.status, body: await r.json() }));
+const one = async (f, id) => (await f.get('/audio-production/narrations')).body.find(n => n.id === id);
+const generated = async f => (await f.get('/audio-production/library')).body.filter(e => e.role === 'generated');
+
+/** An app with a ready (stand-in) engine and an approved voice version. */
+async function setup(t, { approve = true, engine = true } = {}) {
+  const root = await mkdtemp(join(tmpdir(), 'narration-')); t.after(() => rm(root, { recursive: true, force: true }));
+  const fake = await fakeEngine(root);
+  const f = await app(t, { recognizer, engine: { readMachine: calm, pollMs: 20 } });
+  if (engine) assert.equal((await put(f, '/engines/zonos3', { dir: fake.dir })).status, 200);
+  const made = await send(f, wavOf([['quiet', 1], ['tone', 7], ['quiet', 1]]));
+  await settled(f);
+  const sample = (await f.post(`/audio-production/library/${made.id}/samples`, { start: 1, end: 7 })).body;
+  const profile = (await f.post('/audio-production/profiles', { name: 'Me', language: 'en' })).body;
+  const version = (await f.post(`/audio-production/profiles/${profile.id}/versions`, { engine: 'zonos3-mini', sourceAssetIds: [sample.id], consent })).body;
+  if (approve) assert.equal((await f.post(`/audio-production/versions/${version.id}/approve`, { override: true, reason: 'Approved for narration tests.' })).status, 200);
+  return { f, version, sample };
+}
+const create = (f, versionId, text = 'The tide came in.\n\nThe gulls woke. Then the village did.', title = 'Opening') => f.post('/audio-production/narrations', { title, versionId, text });
+const generate = async (f, id, body = {}) => {
+  const started = await f.post(`/audio-production/narrations/${id}/generate`, body);
+  assert.equal(started.status, 202, JSON.stringify(started.body));
+  return until(async () => (await f.state()).jobs.find(j => j.id === started.body.jobId && j.state !== 'running'), 'the narration did not finish', 30000);
+};
+
+test('text is split into sentences that keep their paragraph breaks and never pass the length the engine takes', () => {
+  assert.deepEqual(splitNarration('One. Two!\n\nThree?').map(s => [s.text, s.paragraph]), [['One.', 0], ['Two!', 0], ['Three?', 1]]);
+  assert.deepEqual(splitNarration('  \n\n  '), []);
+  const long = Array.from({ length: 80 }, (_, i) => `word${i}`).join(' ') + '.';
+  const parts = splitNarration(long);
+  assert.ok(parts.length > 1 && parts.every(p => p.text.length <= 300), 'a very long sentence is cut at spaces');
+  assert.equal(parts.map(p => p.text).join(' '), long);
+  assert.deepEqual(splitNarration('Mr. Cruz arrived at 3.5 miles. Done.').map(s => s.text), ['Mr. Cruz arrived at 3.5 miles.', 'Done.']);
+});
+
+test('a narration needs an approved voice, a title and sensible text', async t => {
+  const { f, version } = await setup(t);
+  assert.equal((await create(f, version.id, '   ')).status, 400);
+  assert.equal((await create(f, version.id, 'x. '.repeat(3000))).status, 400);
+  assert.equal((await create(f, version.id, 'Fine.', '')).status, 400);
+  assert.equal((await create(f, '11111111-1111-4111-8111-111111111111')).status, 404);
+  const draft = await setup(t, { approve: false });
+  const refused = await create(draft.f, draft.version.id);
+  assert.equal(refused.status, 409);
+  assert.match(refused.body.error, /approved/i);
+  const ok = await create(f, version.id);
+  assert.equal(ok.status, 201);
+  assert.equal(ok.body.segments.length, 3);
+  assert.deepEqual(ok.body.segments.map(s => s.state), ['empty', 'empty', 'empty']);
+  assert.equal(ok.body.state, 'draft');
+});
+
+test('generating speaks every sentence in one job and joins them into one narration clip', async t => {
+  const { f, version } = await setup(t);
+  const made = (await create(f, version.id)).body;
+  const job = await generate(f, made.id);
+  assert.equal(job.state, 'completed');
+  assert.equal(job.name, 'Narrating');
+  assert.equal(job.done, job.total);
+  const n = await one(f, made.id);
+  assert.equal(n.state, 'ready');
+  assert.deepEqual(n.segments.map(s => s.state), ['ready', 'ready', 'ready']);
+  const library = await generated(f);
+  const final = library.find(e => e.id === n.finalId);
+  assert.ok(final, 'the joined clip is in the library');
+  assert.equal(final.generation.versionId, null, 'narration clips are not voice test clips');
+  assert.ok(final.duration > 6 && final.duration < 8.5, `3 two-second sentences with pauses, got ${final.duration}`);
+  assert.equal(library.length, 4, 'three sentences and the joined clip');
+  assert.equal((await f.file(`/audio-production/library/${final.id}/file`)).subarray(0, 4).toString(), 'RIFF');
+});
+
+test('changing one sentence speaks only that sentence again and joins the narration again', async t => {
+  const { f, version } = await setup(t);
+  const made = (await create(f, version.id)).body;
+  await generate(f, made.id);
+  const before = await one(f, made.id), firstClip = before.segments[0].clipId;
+  const edited = await put(f, `/narrations/${made.id}`, { text: 'The tide came in.\n\nThe gulls woke up early. Then the village did.' });
+  assert.equal(edited.status, 200);
+  assert.deepEqual(edited.body.segments.map(s => s.state), ['ready', 'empty', 'ready'], 'unchanged sentences keep their audio');
+  assert.equal(edited.body.state, 'draft', 'the joined clip is out of date');
+  await generate(f, made.id);
+  const after = await one(f, made.id);
+  assert.equal(after.segments[0].clipId, firstClip, 'the unchanged sentence was not spoken again');
+  assert.notEqual(after.segments[1].clipId, before.segments[1].clipId);
+  assert.equal(after.state, 'ready');
+  assert.equal((await generated(f)).length, 4, 'the replaced clip and the old joined clip are gone');
+});
+
+test('one sentence can be spoken again with another seed while the rest is kept', async t => {
+  const { f, version } = await setup(t);
+  const made = (await create(f, version.id)).body;
+  await generate(f, made.id);
+  const before = await one(f, made.id);
+  const again = await generate(f, made.id, { segmentIds: [before.segments[1].id], seed: 99 });
+  assert.equal(again.state, 'completed');
+  const after = await one(f, made.id);
+  assert.equal(after.segments[0].clipId, before.segments[0].clipId);
+  assert.equal(after.segments[2].clipId, before.segments[2].clipId);
+  assert.notEqual(after.segments[1].clipId, before.segments[1].clipId);
+  const clip = (await generated(f)).find(e => e.id === after.segments[1].clipId);
+  assert.equal(clip.generation.seed, 99);
+  assert.equal((await f.post(`/audio-production/narrations/${made.id}/generate`, { segmentIds: ['11111111-1111-4111-8111-111111111111'] })).status, 400);
+  assert.equal((await f.post(`/audio-production/narrations/${made.id}/generate`, { seed: -1 })).status, 400);
+});
+
+test('a failure keeps the finished sentences and the next try only speaks the rest', async t => {
+  const { f, version } = await setup(t);
+  const made = (await create(f, version.id, 'First one here.\n\nMODE:crash second one.\n\nThird one here.')).body;
+  const job = await generate(f, made.id);
+  assert.equal(job.state, 'failed');
+  assert.match(job.detail, /1 of 3/);
+  const partial = await one(f, made.id);
+  assert.deepEqual(partial.segments.map(s => s.state), ['ready', 'empty', 'empty']);
+  assert.equal(partial.state, 'draft');
+  assert.equal(partial.finalId, null);
+  await put(f, `/narrations/${made.id}`, { text: 'First one here.\n\nSecond one fixed.\n\nThird one here.' });
+  assert.equal((await generate(f, made.id)).state, 'completed');
+  const done = await one(f, made.id);
+  assert.equal(done.state, 'ready');
+  assert.equal(done.segments[0].clipId, partial.segments[0].clipId);
+});
+
+test('only one voice job runs at a time, and the engine must be ready', async t => {
+  const { f, version } = await setup(t);
+  const made = (await create(f, version.id, 'MODE:slow one.\n\nTwo.')).body;
+  const started = await f.post(`/audio-production/narrations/${made.id}/generate`, {});
+  assert.equal(started.status, 202);
+  const second = await f.post(`/audio-production/narrations/${made.id}/generate`, {});
+  assert.equal(second.status, 409);
+  assert.equal((await f.post('/audio-production/engines/zonos3/cancel', {})).status, 200);
+  await settled(f);
+  assert.equal((await one(f, made.id)).state, 'draft');
+  const off = await setup(t, { engine: false });
+  const n = (await create(off.f, off.version.id)).body;
+  assert.equal((await off.f.post(`/audio-production/narrations/${n.id}/generate`, {})).status, 409);
+});
+
+test('deleting a narration removes its sentences and joined clip, not the voice or its reference', async t => {
+  const { f, version, sample } = await setup(t);
+  const made = (await create(f, version.id)).body;
+  await generate(f, made.id);
+  assert.equal((await del(f, `/narrations/${made.id}`)).status, 200);
+  assert.equal((await f.get('/audio-production/narrations')).body.length, 0);
+  assert.equal((await generated(f)).length, 0);
+  assert.ok((await f.get('/audio-production/library')).body.some(e => e.id === sample.id), 'the reference sample stays');
+  assert.equal((await del(f, `/narrations/${made.id}`)).status, 404);
+});

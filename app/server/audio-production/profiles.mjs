@@ -120,6 +120,14 @@ export function createVoiceProfiles({ store, now = () => Date.now() }) {
     if (!/^en(-|$)/.test(profile.language)) fail(400, 'Only English has been checked so far, so only English voices can be tested.');
     return { versionId, profileId: profile.id, language: 'en', sourceAssetIds: JSON.parse(row.source_asset_ids), state: row.state };
   }
+  /** What narrating needs from a version: it must be the approved one of an English voice. */
+  function forNarration(versionId) {
+    const row = get('SELECT * FROM voice_profile_versions WHERE id=?', versionId) ?? fail(404, 'That voice version does not exist.');
+    const profile = get('SELECT * FROM voice_profiles WHERE id=?', row.profile_id);
+    if (row.state !== 'approved' || profile.state === 'archived') fail(409, 'Choose an approved voice. Test and approve it first.');
+    if (!/^en(-|$)/.test(profile.language)) fail(400, 'Only English has been checked so far, so only English voices can narrate.');
+    return { versionId, profileName: profile.name, version: row.version, sourceAssetIds: JSON.parse(row.source_asset_ids) };
+  }
   /** A finished test marks a version that was only a draft as tested. */
   function markTested(versionId) { run("UPDATE voice_profile_versions SET state='tested', tested_at=? WHERE id=? AND state IN ('draft','tested')", now(), versionId); }
 
@@ -137,7 +145,7 @@ export function createVoiceProfiles({ store, now = () => Date.now() }) {
   const globalAssets = () => get("SELECT count(*) AS n FROM assets WHERE owner='global'").n;
   const globalJobs = () => get("SELECT count(*) AS n FROM jobs WHERE scope='global'").n;
 
-  return { list, create, addVersion, approve, archive, counts, globalAssets, globalJobs, forTest, markTested };
+  return { list, create, addVersion, approve, archive, counts, globalAssets, globalJobs, forTest, forNarration, markTested };
 }
 
 /** What the Audio Production page shows as local resources. It only reports state; nothing is started or downloaded. */
