@@ -1,0 +1,211 @@
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { request, uploadLibraryFile } from './api.ts';
+import { Progress } from './progress.tsx';
+import type { Job } from '../shared/model.ts';
+import type { LibraryEntry } from './audio-library.tsx';
+
+type Brief = { id: string; name: string; kind: string; status: string; detail: string | null; duration: number; jobId: string | null };
+type Clone = { id: string; step: 'upload' | 'sample' | 'test' | 'approve'; profileId: string | null; name: string; improving: boolean;
+  recording: Brief | null; audio: Brief | null; versionId: string | null; sample: Brief | null; clips: { id: string; text: string }[] };
+type Version = { id: string; state: string; revokedAt: number | null; sourceAssetIds: string[] };
+type Profile = { id: string; name: string; state: 'draft' | 'approved' | 'archived'; versions: Version[] };
+type Engine = { state: 'ready' | 'setup' | 'unsupported' };
+type Limits = { audioMaxBytes: number; videoMaxBytes: number };
+
+const STEPS = [['upload', 'Upload'], ['sample', 'Sample'], ['test', 'Test voice'], ['approve', 'Approve voice']] as const;
+const WAITING = { upload: 'add a recording', sample: 'choose a sample', test: 'test the voice', approve: 'listen and approve' };
+const STATEMENT = 'I confirm this is my own voice, or I have the speaker’s permission to copy it.';
+const kinds: Record<string, string> = { wav: 'audio/wav', mp3: 'audio/mpeg', m4a: 'audio/mp4', flac: 'audio/flac', ogg: 'audio/ogg', mp4: 'video/mp4', mov: 'video/quicktime', webm: 'video/webm' };
+const file = (id: string) => '/api/audio-production/library/' + id + '/file';
+const clock = (t: number) => `${Math.floor(t / 60)}:${String(Math.floor(t % 60)).padStart(2, '0')}`;
+const message = (e: unknown) => e instanceof Error ? e.message : 'That did not work.';
+
+type Common = { jobs: Job[]; entries: LibraryEntry[]; busy: boolean; act: (work: () => Promise<unknown>) => Promise<void> };
+
+function UploadStep({ clone, jobs, entries, busy, act }: Common & { clone: Clone }) {
+  const [sending, setSending] = useState<{ name: string; done: number; total: number } | null>(null);
+  const xhr = useRef<XMLHttpRequest | null>(null);
+  const pick = (chosen: File | undefined) => {
+    if (!chosen) return;
+    void act(async () => {
+      const mime = kinds[chosen.name.split('.').pop()?.toLowerCase() ?? ''] ?? chosen.type;
+      if (!/^(audio|video)\//.test(mime)) throw new Error('Choose an audio file (WAV, MP3, M4A, FLAC, OGG) or a video file (MP4, MOV, WebM).');
+      const limits = await request<Limits>('/audio-production/limits');
+      setSending({ name: chosen.name, done: 0, total: chosen.size });
+      try {
+        const saved = await uploadLibraryFile(chosen, mime, Math.max(limits.audioMaxBytes, limits.videoMaxBytes), (done, total) => setSending({ name: chosen.name, done, total }), x => { xhr.current = x; }) as { id: string };
+        await request(`/audio-production/clones/${clone.id}`, { recordingId: saved.id }, 'PUT');
+      } finally { setSending(null); xhr.current = null; }
+    });
+  };
+  const r = clone.recording, job = r?.jobId ? jobs.find(j => j.id === r.jobId) : undefined;
+  const existing = entries.filter(e => e.status === 'ready' && ['original', 'extracted'].includes(e.role) && e.kind === 'audio');
+  return <div className="clone-step">
+    <h3>Add a recording of the voice</h3>
+    <p className="muted">One person talking, without music, for 15 seconds or more. Audio or video both work. The file stays on this computer and is never changed.</p>
+    {r?.status === 'extracting' ? <div role="status"><Progress label={`Taking the audio out of “${r.name}”`} done={job?.done} total={job?.total} />
+      <button type="button" onClick={() => void act(() => request(`/audio-production/library/${r.id}/cancel`, {}))}>Cancel</button></div>
+    : sending ? <div role="status"><Progress label={`Uploading “${sending.name}”`} done={sending.done} total={sending.total} />
+      <button type="button" onClick={() => xhr.current?.abort()}>Cancel upload</button></div>
+    : <>
+      {r?.status === 'failed' && <p className="audio-error" role="alert">{r.detail ?? 'That file could not be read.'} Choose another one.</p>}
+      <label className="file-button">Choose a recording or video
+        <input type="file" aria-label="Recording or video of the voice" disabled={busy} accept="audio/*,video/*,.wav,.mp3,.m4a,.flac,.ogg,.mp4,.mov,.webm" onChange={e => { pick(e.target.files?.[0]); e.target.value = ''; }} /></label>
+      {existing.length > 0 && <label className="clone-field">Or use one you already added
+        <select value="" disabled={busy} onChange={e => { const id = e.target.value; if (id) void act(() => request(`/audio-production/clones/${clone.id}`, { recordingId: id }, 'PUT')); }}>
+          <option value="">Choose a recording</option>{existing.map(e => <option key={e.id} value={e.id}>{e.name}</option>)}</select></label>}
+    </>}
+  </div>;
+}
+
+function SampleStep({ clone, jobs, entries, busy, act }: Common & { clone: Clone }) {
+  const audio = entries.find(e => e.id === clone.audio?.id), analysis = audio?.analysis;
+  const candidates = analysis?.status === 'ready' ? analysis.result?.candidates ?? [] : [];
+  const [choice, setChoice] = useState<number | 'own' | null>(null);
+  const [from, setFrom] = useState(''), [to, setTo] = useState('');
+  const [name, setName] = useState(clone.name);
+  const [agreed, setAgreed] = useState(false);
+  const picked = choice ?? (candidates.length ? 0 : 'own');
+  const window_ = picked === 'own' ? (from && to ? { start: Number(from), end: Number(to) } : null) : candidates[picked] ?? null;
+  const job = analysis?.jobId ? jobs.find(j => j.id === analysis.jobId) : undefined;
+  const save = () => window_ && void act(() => request(`/audio-production/clones/${clone.id}/sample`, { start: window_.start, end: window_.end, name, consent: { confirmed: agreed, statement: STATEMENT } }));
+  return <form className="clone-step" onSubmit={e => { e.preventDefault(); save(); }}>
+    <h3>Choose the part to copy</h3>
+    <p className="muted">From “{clone.recording?.name}”. Listen, and pick a part where only this person is talking.</p>
+    {clone.audio && <audio controls preload="none" src={file(clone.audio.id)} aria-label="The whole recording" />}
+    {analysis?.status === 'running' && <div role="status"><Progress label="Looking for good parts" done={job?.done} total={job?.total} /></div>}
+    <fieldset className="clone-parts"><legend className="visually-hidden">Part of the recording</legend>
+      {candidates.map((c, i) => <div key={c.start} className="clone-part" data-chosen={picked === i}>
+        <label><input type="radio" name="clone-part" checked={picked === i} onChange={() => setChoice(i)} />
+          <span><strong>{i === 0 ? 'Best part' : `Part ${i + 1}`}</strong> <span className="muted">{clock(c.start)} to {clock(c.end)}, {c.seconds} s</span></span></label>
+        {clone.audio && <audio controls preload="none" src={`${file(clone.audio.id)}#t=${c.start},${c.end}`} aria-label={`Play part ${i + 1}`} />}
+      </div>)}
+      <div className="clone-part" data-chosen={picked === 'own'}>
+        <label><input type="radio" name="clone-part" checked={picked === 'own'} onChange={() => setChoice('own')} /><span><strong>Choose the part myself</strong></span></label>
+        {picked === 'own' && <div className="clone-times">
+          <label className="clone-field">Start, seconds<input inputMode="decimal" value={from} onChange={e => setFrom(e.target.value)} /></label>
+          <label className="clone-field">End, seconds<input inputMode="decimal" value={to} onChange={e => setTo(e.target.value)} /></label>
+          <p className="muted">Between 3 and 60 seconds. This recording is {clock(clone.audio?.duration ?? 0)} long.</p></div>}
+      </div>
+    </fieldset>
+    {!clone.profileId && <label className="clone-field">Name of this voice<input value={name} maxLength={80} placeholder="For example, Jerome" onChange={e => setName(e.target.value)} /></label>}
+    <label className="clone-consent"><input type="checkbox" checked={agreed} onChange={e => setAgreed(e.target.checked)} />
+      <span>{STATEMENT}<small className="muted">WanderHub saves this with the time. It cannot check who is speaking.</small></span></label>
+    <div className="clone-actions"><button type="submit" className="primary" disabled={busy || !agreed || !window_ || (!clone.profileId && !name.trim())}>{busy ? 'Saving…' : 'Continue'}</button></div>
+  </form>;
+}
+
+function ListenStep({ clone, jobs, busy, act, engine, onSetup, onApproved }: Common & { clone: Clone; engine: Engine | null; onSetup: () => void; onApproved: () => void }) {
+  const [jobId, setJobId] = useState('');
+  const job = jobs.find(j => j.id === jobId) ?? jobs.find(j => j.scene_id === null && j.state === 'running' && (j as { name?: string }).name === 'Testing voice');
+  const running = job?.state === 'running';
+  const speak = () => void act(async () => { const started = await request<{ jobId: string }>(`/audio-production/clones/${clone.id}/test`, {}); setJobId(started.jobId); });
+  const another = () => void act(() => request(`/audio-production/clones/${clone.id}/back`, {}));
+  const heard = clone.step === 'approve';
+  return <div className="clone-step">
+    <h3>{heard ? 'Does it sound like the voice?' : 'Hear the voice speak'}</h3>
+    {clone.sample && <div className="clone-clip"><span className="muted">Your recording</span><audio controls preload="none" src={file(clone.sample.id)} aria-label="Your recording" /></div>}
+    {heard && <ul className="clone-clips">{clone.clips.map(c => <li key={c.id} className="clone-clip">
+      <span>“{c.text}”</span><audio controls preload="none" src={file(c.id)} aria-label={`Your clone says: ${c.text}`} /></li>)}</ul>}
+    {engine && engine.state !== 'ready' ? <div className="clone-notice"><p>The voice engine is not set up on this computer yet.</p><button type="button" onClick={onSetup}>Open Setup</button></div>
+      : !heard && !running && <p className="muted">WanderHub speaks three short English sentences in this voice. It runs on this computer and can take a minute or two.</p>}
+    {running && <div role="status"><Progress label={job.stage || 'Working'} done={job.done} total={job.total} />
+      <button type="button" onClick={() => void act(() => request('/audio-production/engines/zonos3/cancel', {}))}>Cancel</button></div>}
+    {job && !running && job.state !== 'completed' && <p role="alert" className="audio-error">{job.state === 'cancelled' ? 'Cancelled. Nothing was lost.' : job.detail ?? 'The voice could not be spoken. Try again.'}</p>}
+    <div className="clone-actions">
+      {heard ? <>
+        <button type="button" disabled={busy || running || engine?.state !== 'ready'} onClick={speak}>Generate again</button>
+        <button type="button" disabled={busy || running} onClick={another}>Try another sample</button>
+        <button type="button" className="primary clone-main" disabled={busy || running} onClick={() => void act(async () => { await request(`/audio-production/clones/${clone.id}/approve`, {}); onApproved(); })}>Sounds right</button>
+      </> : <>
+        <button type="button" disabled={busy || running} onClick={another}>Try another sample</button>
+        <button type="button" className="primary clone-main" disabled={busy || running || engine?.state !== 'ready'} onClick={speak}>Hear my clone</button>
+      </>}
+    </div>
+  </div>;
+}
+
+function Wizard({ clone, onClose, onSetup, onApproved, ...common }: Common & { clone: Clone; engine: Engine | null; onClose: () => void; onSetup: () => void; onApproved: () => void }) {
+  const [discarding, setDiscarding] = useState(false);
+  const at = STEPS.findIndex(s => s[0] === clone.step);
+  return <div className="panel clone-wizard" aria-labelledby="clone-title">
+    <div className="clone-head"><h2 id="clone-title">{clone.improving ? `Improve ${clone.name}` : clone.name ? `Clone a voice: ${clone.name}` : 'Clone a voice'}</h2>
+      <button type="button" onClick={onClose}>Finish later</button></div>
+    <ol className="clone-steps" aria-label="Steps">{STEPS.map(([id, label], i) => <li key={id} data-state={i < at ? 'done' : i === at ? 'current' : 'next'} aria-current={i === at ? 'step' : undefined}>
+      <span className="clone-dot" aria-hidden="true">{i < at ? '✓' : i + 1}</span><span>{label}</span></li>)}</ol>
+    {clone.step === 'upload' && <UploadStep clone={clone} {...common} />}
+    {clone.step === 'sample' && <SampleStep clone={clone} {...common} />}
+    {(clone.step === 'test' || clone.step === 'approve') && <ListenStep clone={clone} {...common} onSetup={onSetup} onApproved={onApproved} />}
+    <div className="clone-discard">{discarding
+      ? <><p>{clone.improving ? `Stop improving “${clone.name}”? The voice you already approved is not touched.` : 'Discard this unfinished voice?'} Your recordings stay in the library.</p>
+        <div className="clone-actions"><button type="button" className="danger" disabled={common.busy} onClick={() => void common.act(async () => { await request(`/audio-production/clones/${clone.id}`, undefined, 'DELETE'); onClose(); })}>Discard</button>
+          <button type="button" onClick={() => setDiscarding(false)}>Keep</button></div></>
+      : <button type="button" className="clone-link" onClick={() => setDiscarding(true)}>Discard…</button>}</div>
+  </div>;
+}
+
+/** My Voices: the voices that are ready, the ones still being made, and the guided way to make one. Everything else about a voice is under Voice Details. */
+export function MyVoices({ jobs, files, onChange, onSetup, onNarrate, onDetails }: { jobs: Job[]; files: number; onChange: () => void; onSetup: () => void; onNarrate: (versionId: string) => void; onDetails: (profileId: string | null) => void }) {
+  const [profiles, setProfiles] = useState<Profile[] | null>(null);
+  const [clones, setClones] = useState<Clone[]>([]);
+  const [entries, setEntries] = useState<LibraryEntry[]>([]);
+  const [engine, setEngine] = useState<Engine | null>(null);
+  const [open, setOpen] = useState('');
+  const [done, setDone] = useState('');
+  const [error, setError] = useState('');
+  const [busy, setBusy] = useState(false);
+  const load = useCallback(async () => {
+    try {
+      const [p, c, l, e] = await Promise.all([request<Profile[]>('/audio-production/profiles'), request<Clone[]>('/audio-production/clones'), request<LibraryEntry[]>('/audio-production/library'), request<Engine[]>('/audio-production/engines')]);
+      setProfiles(p); setClones(c); setEntries(l); setEngine(e[0] ?? null);
+    } catch (e) { setError(message(e)); }
+  }, []);
+  const signature = useMemo(() => jobs.filter(j => j.scene_id === null).map(j => j.id + j.state + j.stage + j.done).join('|'), [jobs]);
+  useEffect(() => { void load(); }, [load, signature, files]);
+  const act = async (work: () => Promise<unknown>) => {
+    setBusy(true); setError('');
+    try { await work(); } catch (e) { setError(message(e)); }
+    finally { await load(); onChange(); setBusy(false); }
+  };
+  const begin = (profileId?: string) => { setDone(''); void act(async () => {
+    const made = await request<Clone>('/audio-production/clones', profileId ? { profileId } : {});
+    setClones(list => [made, ...list.filter(c => c.id !== made.id)]); setOpen(made.id);
+  }); };
+  const clone = clones.find(c => c.id === open);
+  const alert = error && <p role="alert" className="audio-error">{error}</p>;
+  if (clone) return <div className="my-voices">{alert}<Wizard key={clone.id} clone={clone} jobs={jobs} entries={entries} engine={engine} busy={busy} act={act}
+    onClose={() => setOpen('')} onSetup={onSetup} onApproved={() => { setDone(clone.profileId ?? ''); setOpen(''); }} /></div>;
+  if (!profiles) return <div className="my-voices">{alert || <p role="status">Loading your voices…</p>}</div>;
+  const unfinishedFor = (id: string) => clones.find(c => c.profileId === id);
+  const unnamed = clones.filter(c => !c.profileId);
+  const shown = profiles.filter(p => p.state !== 'archived'), archived = profiles.length - shown.length;
+  const fresh = profiles.find(p => p.id === done);
+  return <div className="my-voices panel" aria-labelledby="my-voices-title">
+    <div className="clone-head"><h2 id="my-voices-title">My Voices</h2>
+      <button type="button" className="primary" disabled={busy} onClick={() => begin()}>Clone a voice</button></div>
+    {alert}
+    {fresh?.state === 'approved' && <p role="status" className="audio-note">“{fresh.name}” is ready to use.</p>}
+    {shown.length + unnamed.length === 0 && <p className="muted">No voices yet. Clone one from a short recording of someone talking.</p>}
+    <ul className="my-voice-list">
+      {unnamed.map(c => <li key={c.id} data-state="unfinished">
+        <div className="my-voice-head"><strong>New voice</strong><span className="pill">Unfinished: {WAITING[c.step]}</span></div>
+        {c.recording && <p className="muted">{c.recording.name}</p>}
+        <div className="clone-actions"><button type="button" disabled={busy} onClick={() => setOpen(c.id)}>Continue</button></div></li>)}
+      {shown.map(p => {
+        const approved = p.versions.find(v => v.state === 'approved'), revoked = p.versions.some(v => v.revokedAt), pending = unfinishedFor(p.id);
+        const reference = approved?.sourceAssetIds[0];
+        return <li key={p.id} data-state={revoked ? 'revoked' : p.state}>
+          <div className="my-voice-head"><strong>{p.name}</strong>
+            <span className="pill" data-state={revoked ? 'revoked' : p.state}>{revoked ? 'Permission revoked' : approved ? 'Ready to use' : `Unfinished${pending ? ': ' + WAITING[pending.step] : ''}`}</span></div>
+          {reference && entries.some(e => e.id === reference) && <audio controls preload="none" src={file(reference)} aria-label={`Hear ${p.name}`} />}
+          {approved && pending && <p className="muted">A newer version is unfinished: {WAITING[pending.step]}. This one keeps working.</p>}
+          <div className="clone-actions">
+            {approved && !revoked && <button type="button" className="primary" onClick={() => onNarrate(approved.id)}>Generate narration</button>}
+            {!revoked && <button type="button" disabled={busy} onClick={() => begin(p.id)}>{approved && !pending ? 'Improve voice' : 'Continue'}</button>}
+            <button type="button" onClick={() => onDetails(p.id)}>Voice Details</button>
+          </div></li>;
+      })}
+    </ul>
+    <div className="my-voices-more"><button type="button" className="clone-link" onClick={() => onDetails(null)}>All voice settings{archived ? ` (${archived} archived)` : ''}</button></div>
+  </div>;
+}

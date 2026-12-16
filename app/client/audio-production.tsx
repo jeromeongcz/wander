@@ -3,6 +3,7 @@ import { request } from './api.ts';
 import { AudioLibrary } from './audio-library.tsx';
 import { EngineCard } from './audio-engines.tsx';
 import { VoiceProfiles } from './audio-voices.tsx';
+import { MyVoices } from './audio-clone.tsx';
 import { NarrationStudio } from './audio-narration.tsx';
 import { MixPanel } from './audio-mix.tsx';
 import { ValidationPanel } from './audio-validation.tsx';
@@ -20,6 +21,9 @@ export function AudioProduction({ jobs }: { jobs: Job[] }) {
   const [overview, setOverview] = useState<Overview | null>(null);
   const [error, setError] = useState('');
   const [tab, setTab] = useState<TabId>('recordings');
+  // Voice Details: one voice, or all of them with the manual tools. Null shows My Voices.
+  const [details, setDetails] = useState<{ profileId: string | null } | null>(null);
+  const [narrateWith, setNarrateWith] = useState<{ versionId: string } | null>(null);
 
   const load = useCallback(async () => {
     try { setOverview(await request<Overview>('/audio-production')); setError(''); }
@@ -27,7 +31,7 @@ export function AudioProduction({ jobs }: { jobs: Job[] }) {
   }, []);
   useEffect(() => { void load(); }, [load]);
 
-  const tabs = [['recordings', 'Recordings', 'Add a recording or video'], ['samples', 'Samples', 'Short clean parts to copy a voice from'], ['voices', 'Voices', 'Create, test and approve a voice'],
+  const tabs = [['recordings', 'Recordings', 'Add a recording or video'], ['samples', 'Samples', 'Short clean parts to copy a voice from'], ['voices', 'Voices', 'Clone a voice and manage yours'],
     ['narration', 'Narration', 'Speak a script in your voice'], ['mix', 'Mix music', 'Put music under a voice'], ['setup', 'Setup', 'Voice engine and this computer']] as const;
   const onKey = (event: React.KeyboardEvent) => {
     const at = tabs.findIndex(t => t[0] === tab);
@@ -56,8 +60,12 @@ export function AudioProduction({ jobs }: { jobs: Job[] }) {
           <span className="audio-tab-step" aria-hidden="true">{id === 'setup' ? '⚙' : i + 1}</span><span className="audio-tab-text"><strong>{label}</strong><small>{help}</small></span></button>)}</div>
       {panel('recordings', <AudioLibrary jobs={jobs} onChange={refresh} />)}
       {panel('samples', <SamplesList key={overview.globalAssets} jobs={jobs} onChange={refresh} onGo={setTab} />)}
-      {panel('voices', <VoiceProfiles jobs={jobs} onChange={refresh} onGo={setTab} files={overview.globalAssets} />)}
-      {panel('narration', <NarrationStudio jobs={jobs} onChange={refresh} />)}
+      {panel('voices', details
+        ? <div className="voice-details"><button type="button" className="voice-details-back" onClick={() => setDetails(null)}>← My Voices</button>
+          <VoiceProfiles jobs={jobs} onChange={refresh} onGo={setTab} files={overview.globalAssets} only={details.profileId} /></div>
+        : <MyVoices jobs={jobs} files={overview.globalAssets} onChange={refresh} onSetup={() => setTab('setup')} onDetails={profileId => setDetails({ profileId })}
+          onNarrate={versionId => { setNarrateWith({ versionId }); setTab('narration'); }} />)}
+      {panel('narration', <NarrationStudio jobs={jobs} voices={overview.profiles.approved} onChange={refresh} preselect={narrateWith} />)}
       {panel('mix', <MixPanel jobs={jobs} onChange={refresh} />)}
       {panel('setup', <div className="audio-cols">
         <div className="audio-col"><EngineCard jobs={jobs} onChange={refresh} />
