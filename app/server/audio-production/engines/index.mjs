@@ -32,7 +32,7 @@ export function createVoiceEngines({ store, library, profiles, media, lock, publ
    * Speak sentences in the voice of a reference clip, as one tracked job in one worker process. Every finished sentence is kept as a library clip
    * labelled generated, with everything that made it, even if a later sentence fails.
    */
-  async function speak({ referenceId, sentences, jobName, versionId = null, batchId = null, seed = 23, onFinished }) {
+  async function speak({ referenceId, sentences, jobName, versionId = null, batchId = null, seed = 23, onFinished, names = [], onClip, finish, onSettled }) {
     const state = await zonos3.status();
     if (state.state !== 'ready') fail(409, state.detail);
     const reference = library.entry(referenceId);
@@ -41,7 +41,7 @@ export function createVoiceEngines({ store, library, profiles, media, lock, publ
     const owner = randomUUID();
     if (!lock.acquire('voice-engine', owner)) fail(409, 'Wait for the active media job to finish.');
     const count = sentences.length, one = count === 1;
-    const jobId = jobs.startJob(jobName, 'Loading voice engine', count + 3);
+    const jobId = jobs.startJob(jobName, 'Loading voice engine', count + 3 + (finish ? 1 : 0));
     const controller = new AbortController(), beat = setInterval(() => lock.beat(owner), 10_000);
     const items = sentences.map(text => ({ text, language: 'en', seed, maxTokens: Math.min(1500, Math.max(120, Math.ceil(text.length * 2.2))), out: join(media, randomUUID()) }));
     active = { controller, jobId };
@@ -67,17 +67,22 @@ export function createVoiceEngines({ store, library, profiles, media, lock, publ
       for (const [index, item] of items.entries()) {
         if (!(await stat(item.out).then(s => s.size > 44, () => false))) { await rm(item.out, { force: true }); await rm(item.out + '.part', { force: true }); continue; }
         try {
-          await library.addGenerated(basename(item.out), { referenceId, generation: { engine: 'zonos3-mini', engineVersion: state.version ?? null, text: item.text, language: 'en', seed: item.seed,
-            versionId, batchId, metrics: { ...shared, ...(perItem[index] ?? {}) } } });
-          kept++;
+          const clipId = basename(item.out);
+          await library.addGenerated(clipId, { referenceId, generation: { engine: 'zonos3-mini', engineVersion: state.version ?? null, text: item.text, language: 'en', seed: item.seed,
+            versionId, batchId, name: names[index], metrics: { ...shared, ...(perItem[index] ?? {}) } } });
+          kept++; await onClip?.(index, clipId);
         } catch (error) { failure ??= error; await rm(item.out, { force: true }); }
       }
       if (!failure && kept < count) failure = new EngineError(502, 'The voice engine did not finish every sentence.');
+      if (!failure && finish) {
+        jobs.stageJob(jobId, 'Joining the narration', count + 3);
+        try { await finish(); } catch (error) { failure = error; }
+      }
       try {
-        if (!failure) { onFinished?.(); jobs.endJob(jobId, 'completed', 'Finished', null, count + 3); }
+        if (!failure) { onFinished?.(); jobs.endJob(jobId, 'completed', 'Finished', null, count + 3 + (finish ? 1 : 0)); }
         else if (failure.cancelled) jobs.endJob(jobId, 'cancelled', 'Cancelled', null);
         else jobs.endJob(jobId, 'failed', 'Test failed', `${count > 1 ? `Only ${kept} of ${count} sentences were finished. ` : ''}${String(failure.message ?? 'The test failed.')}`.slice(0, 400));
-      } finally { clearInterval(beat); lock.release(owner); active = null; publish(); }
+      } finally { clearInterval(beat); lock.release(owner); active = null; onSettled?.(); publish(); }
     })();
     return { jobId };
   }
@@ -115,6 +120,6 @@ export function createVoiceEngines({ store, library, profiles, media, lock, publ
     if (!active) fail(409, 'No voice engine job is running.');
     active.controller.abort(); return { cancelling: true };
   }
-  return { zonos3, statusAll: async () => [await zonos3.status()], check, testVersion, cancel, busy: () => !!active,
+  return { zonos3, speak, statusAll: async () => [await zonos3.status()], check, testVersion, cancel, busy: () => !!active,
     async close() { active?.controller.abort(); while (active) await new Promise(r => setTimeout(r, 20)); } };
 }

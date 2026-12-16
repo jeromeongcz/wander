@@ -2867,3 +2867,17 @@ p.caption-row{display:block}
 .voice-source{display:flex!important;gap:8px;align-items:flex-start;color:var(--fg)!important;font-size:13px!important}
 .voice-source span{overflow-wrap:anywhere}
 .voice-override{display:grid;gap:6px;max-width:420px}
+.narration-new{display:grid;gap:10px;margin:10px 0}
+.narration-new label,.narration label{display:grid;gap:3px;font-size:12px;color:var(--muted)}
+.narration-new textarea,.narration textarea{max-width:100%;min-width:0;width:100%}
+.narration-list{list-style:none;margin:10px 0 0;padding:0;display:grid;gap:12px}
+.narration{border:1px solid var(--border);border-radius:var(--radius-card);padding:10px 12px;display:grid;gap:8px;min-width:0}
+.narration-head{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.narration .pill[data-state=ready]{color:var(--good);border-color:var(--good)}
+.narration h4{margin:0;font-size:13px}
+.narration-final{display:grid;gap:4px}
+.narration-final audio{width:100%;max-width:100%}
+.narration-segments{margin:8px 0 0;padding-left:20px;display:grid;gap:10px}
+.narration-segments li{display:grid;gap:4px;min-width:0}
+.narration-segments li>span:first-child{overflow-wrap:anywhere}
+.narration-segments audio{width:100%;max-width:100%}

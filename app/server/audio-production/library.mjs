@@ -216,7 +216,7 @@ export function createAudioLibrary({ store, media, publish = () => {}, probeFile
       let bytes = 0;
       try { for await (const chunk of handle.createReadStream()) { hash.update(chunk); bytes += chunk.length; } } finally { await handle.close().catch(() => {}); }
       tx(() => {
-        insertEntry(id, { name: `Generated test clip from ${reference.name}`, mime: 'audio/wav', bytes, kind: 'audio', sourceId: referenceId, role: 'generated', sha: hash.digest('hex'), duration,
+        insertEntry(id, { name: generation.name ?? `Generated test clip from ${reference.name}`, mime: 'audio/wav', bytes, kind: 'audio', sourceId: referenceId, role: 'generated', sha: hash.digest('hex'), duration,
           rate: Number(audio.sample_rate) || null, channels: Number(audio.channels) || null, status: 'ready' });
         run('INSERT INTO audio_generations(id,engine,engine_version,text,language,seed,reference_id,settings,metrics,created,version_id,batch_id) VALUES (?,?,?,?,?,?,?,?,?,?,?,?)', id, generation.engine, generation.engineVersion ?? null,
           generation.text, generation.language, generation.seed ?? null, referenceId, JSON.stringify(generation.settings ?? {}), JSON.stringify(generation.metrics ?? {}), now(), generation.versionId ?? null, generation.batchId ?? null);
