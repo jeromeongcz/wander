@@ -339,7 +339,7 @@ export function compileScene(result,draft,scene,p,config,namespace,notes=[]){
  if(shots.some(s=>s.sequences!==undefined||s.actions!==undefined||s.production!==undefined||s.shots!==undefined))fail('Return compact independent shot records; do not nest complete production sequences or shots inside a shot.');
  const {environment:env,characters:chars,props,visible:registry}=sceneIdentityIds(draft,scene);
  // Fix what can be fixed without inventing anything (cast lists, durations, state times), and say what changed.
- const names=new Map([...draft.characters.map(x=>[x.identity.id,x.name]),...(draft.props??[]).map(x=>[x.id,x.name])]);
+ const names=new Map([...draft.characters.map(x=>[x.identity.id,x.name]),...(draft.props??[]).map(x=>[x.id,x.name]),...draft.environments.map(x=>[x.identity?.id,x.name])]);
  shots=shots.map(s=>({...s,
   characterIds:Array.isArray(s.characterIds)?s.characterIds.map(x=>correctId(x,chars)):s.characterIds,
   objectIds:Array.isArray(s.objectIds)?s.objectIds.map(x=>correctId(x,props)):s.objectIds,
@@ -355,7 +355,7 @@ export function compileScene(result,draft,scene,p,config,namespace,notes=[]){
    ...(typeof st.primaryConditioningId==='string'?{primaryConditioningId:correctId(st.primaryConditioningId,registry)}:{}),
    ...(Array.isArray(st.subjectStates)?{subjectStates:st.subjectStates.map(x=>x&&typeof x==='object'?{...x,identityId:correctId(x.identityId,registry)}:x)}:{})}:st):s.states,
  }));
- const repaired=repairShotPlan(shots,{sceneSeconds:scene.seconds,characterIds:chars,propIds:props,nameOf:id=>names.get(id)??id});
+ const repaired=repairShotPlan(shots,{sceneSeconds:scene.seconds,characterIds:chars,propIds:props,environmentId:env,nameOf:id=>names.get(id)??id});
  shots=repaired.shots;notes.push(...repaired.notes);
  if(!shots.length||shots.some(s=>!Number.isSafeInteger(s.seconds)||s.seconds<1)||shots.reduce((n,s)=>n+s.seconds,0)!==scene.seconds)fail('Shot lengths must exactly cover the approved scene duration. No missing story content was invented.');
  const localId=scene.production.id;
@@ -408,9 +408,6 @@ export function compileScene(result,draft,scene,p,config,namespace,notes=[]){
    const dirs=states.map((x,i)=>{
      const visibleSubjectIds=list(x.visibleSubjectIds,24,'visible identities');
      if(visibleSubjectIds.some(x=>!allowed.has(x)))fail('Shot '+s.title+': visible identities must belong to this shot.');
-     // The state is built around its main reference, so that reference is shown. A reference the list leaves out is a slip in the list, not new content.
-     const primary=typeof x.primaryConditioningId==='string'?x.primaryConditioningId:null;
-     if(primary&&allowed.has(primary)&&!visibleSubjectIds.includes(primary)){visibleSubjectIds.push(primary);notes.push(`${s.title}: added ${names.get(primary)??primary} to the visible subjects because it is this state's main reference.`);}
      const overrides=Object.fromEntries(list(x.overrides??[],overrideKeys.length,'state overrides').map(v=>{if(!overrideKeys.includes(v.key))fail('Unknown state override.');return [v.key,compactText(v.value,creativeTextSafetyMax,'state override',true)];}));
      const matches=oldStates.filter(st=>!usedStateIds.has(st.stateId)&&st.state===descriptions[i]);
      const existing=matches.find(st=>st.at===x.at)??(matches.length===1&&descriptions.filter(d=>d===descriptions[i]).length===1?matches[0]:undefined);

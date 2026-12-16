@@ -697,3 +697,74 @@ test('shot allocation copies approved narration and dialogue in order, including
  assert.throws(()=>compileScene(invalid,draft,scene,p,config,namespace),/Shot 2: assign dialogue lines using a whole number/);
  assert.equal(proposeSceneSpeechAllocations({...saved,shots:[saved.shots[0]]},scene),null);
 });
+
+// The two reported "Draft not saved" shapes: an AI state names a registered identity in one of its lists and leaves it out of another.
+test('a state that directs a subject its visible list left out saves with that subject shown, and says so',()=>{
+ const draft=approveNarrative(compileNarrative(raw,null,p,config,namespace),p,config,namespace);
+ const scene=draft.scenes[0],slipped=plan(draft,scene),mateo=draft.characters[0].identity.id;
+ const target=slipped.shots[0].states[1];
+ target.visibleSubjectIds=target.visibleSubjectIds.filter(x=>x!==mateo);
+ target.subjectStates=[{identityId:mateo,pose:'Stopped a pace from the doors'}];
+ const notes=[];
+ const saved=compileScene(slipped,draft,scene,p,config,namespace,notes);
+ const direction=saved.scenes[0].production.shots[0].sequences.find(x=>x.fullFrame).stateDirections[1];
+ assert.ok(direction.visibleSubjectIds.includes(mateo));
+ assert.deepEqual(direction.subjectStates,[{identityId:mateo,pose:'Stopped a pace from the doors'}]);
+ assert.match(notes.join(' '),/Walk: added Mateo to the visible subjects of visual state 2/);
+});
+
+test('a main reference that the shot never listed joins the shot and is shown',()=>{
+ const draft=approveNarrative(compileNarrative(raw,null,p,config,namespace),p,config,namespace);
+ const scene=draft.scenes[0],slipped=plan(draft,scene),phone=draft.props[0].id;
+ slipped.shots[0].objectIds=[];
+ for(const state of slipped.shots[0].states)state.visibleSubjectIds=state.visibleSubjectIds.filter(x=>x!==phone);
+ slipped.shots[0].states[1].primaryConditioningId=phone;
+ const notes=[];
+ const shot=compileScene(slipped,draft,scene,p,config,namespace,notes).scenes[0].production.shots[0];
+ assert.deepEqual(shot.objectIds,[phone]);
+ assert.ok(shot.sequences.find(x=>x.fullFrame).stateDirections[1].visibleSubjectIds.includes(phone));
+ assert.match(notes.join(' '),/added Phone to the shot's props/);
+});
+
+test('no way of splitting registered identities between shot lists, visible list, main reference and subject directions blocks a draft',()=>{
+ const draft=approveNarrative(compileNarrative(raw,null,p,config,namespace),p,config,namespace);
+ const scene=draft.scenes[0],valid=plan(draft,scene);
+ const mateo=draft.characters[0].identity.id,phone=draft.props[0].id,env=draft.environments[0].identity.id,ids=[mateo,phone,env];
+ const subsets=list=>list.reduce((all,x)=>[...all,...all.map(s=>[...s,x])],[[]]);
+ const failures=new Map();let tried=0;
+ for(const cast of subsets([mateo]))for(const props of subsets([phone]))for(const visible of subsets(ids))for(const primary of [null,...ids])for(const directed of subsets(ids)){
+  const input=structuredClone(valid),shot=input.shots[2];
+  shot.characterIds=[...cast];shot.objectIds=[...props];
+  for(const state of shot.states)state.visibleSubjectIds=cast.includes(mateo)?[env]:[];
+  Object.assign(shot.states[1],{visibleSubjectIds:[...visible],primaryConditioningId:primary,subjectStates:directed.map(identityId=>({identityId,pose:'Still'}))});
+  tried++;
+  try{
+   const out=compileScene(input,draft,scene,p,config,namespace).scenes[0].production.shots[2];
+   const d=out.sequences.find(x=>x.fullFrame).stateDirections[1];
+   const expected=[...new Set([...visible,...(primary?[primary]:[]),...directed])].sort();
+   assert.deepEqual([...d.visibleSubjectIds].sort(),expected,'exactly the referenced identities are shown');
+   assert.deepEqual((d.subjectStates??[]).map(x=>x.identityId),directed,'every authored direction is kept');
+  }catch(e){const key=e.message.replace(/.*: /,'');failures.set(key,(failures.get(key)??0)+1);}
+ }
+ assert.equal(tried,2*2*8*4*8);
+ assert.deepEqual(Object.fromEntries(failures),{});
+});
+
+test('an identity listed twice in one state is one identity, but two different directions for it still need a person',()=>{
+ const draft=approveNarrative(compileNarrative(raw,null,p,config,namespace),p,config,namespace);
+ const scene=draft.scenes[0],valid=plan(draft,scene),mateo=draft.characters[0].identity.id;
+ const twice=structuredClone(valid);
+ Object.assign(twice.shots[0].states[0],{visibleSubjectIds:[mateo,mateo],subjectStates:[{identityId:mateo,pose:'Walking',expression:null},{identityId:mateo,pose:'Walking',expression:'Tired'}]});
+ const d=compileScene(twice,draft,scene,p,config,namespace).scenes[0].production.shots[0].sequences.find(x=>x.fullFrame).stateDirections[0];
+ assert.deepEqual(d.visibleSubjectIds,[mateo]);
+ assert.deepEqual(d.subjectStates,[{identityId:mateo,pose:'Walking',expression:'Tired'}]);
+ const conflicting=structuredClone(twice);conflicting.shots[0].states[0].subjectStates[1].pose='Sitting';
+ assert.throws(()=>compileScene(conflicting,draft,scene,p,config,namespace),/distinct visible registered identities/);
+});
+
+test('an identity that is not registered for the scene is still refused',()=>{
+ const draft=approveNarrative(compileNarrative(raw,null,p,config,namespace),p,config,namespace);
+ const scene=draft.scenes[0],invented=plan(draft,scene);
+ invented.shots[0].states[0].subjectStates=[{identityId:'a-stranger',pose:'Waving'}];
+ assert.throws(()=>compileScene(invented,draft,scene,p,config,namespace),/distinct visible registered identities/);
+});

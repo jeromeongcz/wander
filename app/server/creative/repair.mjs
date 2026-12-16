@@ -92,12 +92,14 @@ export function repairShot(raw,{cast=[],props=[],environment='',complete=false,s
       if(a.category==='object'&&props.includes(subjectId))objectIds.add(subjectId);
       return {...scaleAction(a),subjectId};
     }):s.actions;
-    // A state that conditions on a registered primary identity, but whose visible list leaves that identity out, is a slip in the list:
-    // the identity is what the state is built around, so it is added to the visible subjects. Other problems stay for the checks.
+    // A state that conditions on, or directs, a registered identity its visible list leaves out has a slip in the list: that identity
+    // is added to the visible subjects. Other problems stay for the checks.
     const stateDirections=Array.isArray(s.stateDirections)?s.stateDirections.map(d=>{
-      const primary=d?.primaryConditioningId;
-      if(typeof primary!=='string'||!registered.includes(primary)||!Array.isArray(d.visibleSubjectIds)||d.visibleSubjectIds.includes(primary)||d.visibleSubjectIds.length>=32)return d;
-      return {...d,visibleSubjectIds:[...d.visibleSubjectIds,primary]};
+      if(!Array.isArray(d?.visibleSubjectIds))return d;
+      const used=[d.primaryConditioningId,...(Array.isArray(d.subjectStates)?d.subjectStates.map(x=>x?.identityId):[])];
+      const missing=[...new Set(used)].filter(id=>registered.includes(id)&&!d.visibleSubjectIds.includes(id));
+      if(!missing.length||d.visibleSubjectIds.length+missing.length>32)return d;
+      return {...d,visibleSubjectIds:[...d.visibleSubjectIds,...missing]};
     }):s.stateDirections;
     return {...s,subjectId,...(actions===undefined?{}:{actions}),...(Object.hasOwn(s,'stateDirections')?{stateDirections}:{}),...(s.actionCycle&&typeof s.actionCycle==='object'?{actionCycle:{...s.actionCycle,duration:scaleTime(s.actionCycle.duration),phase:scaleTime(s.actionCycle.phase)}}:{})};
   }):raw.sequences;

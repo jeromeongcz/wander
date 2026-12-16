@@ -469,3 +469,10 @@ test('V5.2 specification reports invisible conditioning as a blocking structured
  const row=planAssets(draft,{config:{renderingStyle:'Illustrated'}}).assets[0];
  assert.ok(row.compiler.conflicts.some(c=>c.code==='invisible-primary'&&c.severity==='blocking'));
 });
+
+test('an AI state that directs a registered subject its visible list leaves out keeps that subject as a visible subject',async()=>{
+ const {repairShot}=await import('../app/server/creative/repair.mjs');
+ const direction={state:'Static composition',change:'new-composition',preserve:'Same room',visibleSubjectIds:[],subjectStates:[{identityId:'traveler',pose:'Waiting by the door'},{identityId:'nobody-registered',pose:'Waving'}]};
+ const repaired=repairShot({id:'s',seconds:4,characterIds:['traveler'],objectIds:[],sequences:[fullFrame({stateDirections:[direction]})]},{cast:['traveler'],props:[],environment:''});
+ assert.deepEqual(repaired.sequences[0].stateDirections[0].visibleSubjectIds,['traveler']);
+});
