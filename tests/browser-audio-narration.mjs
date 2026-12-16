@@ -34,7 +34,7 @@ test('a narration is written, spoken, edited and one sentence redone, at every w
     page.on('dialog', d => void d.accept());
     await page.goto(f.url() + '/', { waitUntil: 'domcontentloaded' });
     await page.getByRole('navigation', { name: 'Main navigation' }).getByRole('button', { name: 'Audio Production' }).click();
-    await page.getByRole('tab', { name: 'Narration', exact: true }).click();
+    await page.getByRole('tab', { name: 'Narration Studio', exact: true }).click();
     const studio = page.locator('.audio-narration');
     await studio.getByRole('heading', { name: 'Narration Studio' }).waitFor();
     const fits = async where => assert.ok(await page.evaluate(() => document.documentElement.scrollWidth) <= width, `${where} overflows at ${width}px: ${await page.evaluate(w => [...document.querySelectorAll('.audio-narration *')].filter(e => e.getBoundingClientRect().right > w + 1).slice(0, 4).map(e => e.tagName + '.' + e.className).join(' | '), width)}`);

@@ -18,6 +18,7 @@ test('a recording is analysed and reference samples are chosen, saved and remove
     page.on('pageerror', e => errors.push(e.message));
     await page.goto(f.url() + '/', { waitUntil: 'domcontentloaded' });
     await page.getByRole('navigation', { name: 'Main navigation' }).getByRole('button', { name: 'Audio Production' }).click();
+    await page.getByRole('tab', { name: 'Audio Library', exact: true }).click();
     const library = page.locator('.audio-library');
     await library.getByRole('heading', { name: 'Recordings and videos' }).waitFor();
     const fits = async where => assert.ok(await page.evaluate(() => document.documentElement.scrollWidth) <= width, `${where} overflows at ${width}px`);

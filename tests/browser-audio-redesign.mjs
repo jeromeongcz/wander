@@ -22,11 +22,11 @@ test('the page is split into tabs, voices can be renamed, archived, restored and
     await page.goto(f.url() + '/', { waitUntil: 'domcontentloaded' });
     await page.getByRole('navigation', { name: 'Main navigation' }).getByRole('button', { name: 'Audio Production' }).click();
     await page.locator('.audio-hero').waitFor();
-    // One tab at a time, in the order the work is done.
-    assert.deepEqual(await page.getByRole('tab').evaluateAll(tabs => tabs.map(e => e.getAttribute('aria-label'))), ['Recordings', 'Samples', 'Voices', 'Narration', 'Mix music', 'Setup']);
+    // One section at a time, opening on Overview.
+    assert.deepEqual(await page.getByRole('tab').evaluateAll(tabs => tabs.map(e => e.getAttribute('aria-label'))), ['Overview', 'My Voices', 'Narration Studio', 'Audio Library', 'Settings']);
     assert.equal(await page.locator('.audio-tabpanel:visible').count(), 1);
-    await page.locator('.audio-library').waitFor();
-    for (const [name, shows] of [['Samples', '.audio-sample-list'], ['Narration', '.audio-narration'], ['Mix music', '.audio-mix'], ['Setup', '.audio-engine'], ['Voices', '.my-voices']]) {
+    await page.locator('.audio-overview').waitFor();
+    for (const [name, shows] of [['Audio Library', '.audio-library'], ['Narration Studio', '.audio-narration'], ['Settings', '.audio-engine'], ['My Voices', '.my-voices']]) {
       await page.getByRole('tab', { name, exact: true }).click();
       await page.locator(shows).waitFor();
       assert.equal(await page.locator('.audio-tabpanel:visible').count(), 1, `${name} shows alone`);
@@ -37,11 +37,11 @@ test('the page is split into tabs, voices can be renamed, archived, restored and
     const list = page.locator('.audio-profile-list > li');
     if (round === 1) {
       // download a library file with its own name
-      await page.getByRole('tab', { name: 'Recordings', exact: true }).click();
+      await page.getByRole('tab', { name: 'Audio Library', exact: true }).click(); await page.locator('.audio-tabpanel:visible .audio-views').getByRole('button', { name: 'Recordings', exact: true }).click();
       const row = page.locator('.audio-entries > li').filter({ hasText: 'my voice.wav' });
       const [download] = await Promise.all([page.waitForEvent('download'), row.getByRole('link', { name: /Download/ }).click()]);
       assert.equal(download.suggestedFilename(), 'my voice.wav');
-      await page.getByRole('tab', { name: 'Voices', exact: true }).click();
+      await page.getByRole('tab', { name: 'My Voices', exact: true }).click();
       // the permission record is made in the page and saved
       const [record] = await Promise.all([page.waitForEvent('download'), list.first().getByRole('button', { name: 'Download record' }).click()]);
       assert.match(record.suggestedFilename(), /^Narrator-voice-record\.json$/);
@@ -66,7 +66,7 @@ test('the page is split into tabs, voices can be renamed, archived, restored and
       await page.getByText('No voice profiles yet.').waitFor();
       assert.equal((await f.get('/audio-production/library')).body.filter(e => e.role === 'original').length, 1, 'the recording stays');
       // the report can be saved
-      await page.getByRole('tab', { name: 'Setup', exact: true }).click();
+      await page.getByRole('tab', { name: 'Settings', exact: true }).click();
       await page.getByRole('button', { name: 'Check this computer' }).click();
       const [report] = await Promise.all([page.waitForEvent('download'), page.getByRole('button', { name: 'Download report' }).click()]);
       assert.equal(report.suggestedFilename(), 'audio-production-report.txt');

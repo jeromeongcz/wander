@@ -28,7 +28,7 @@ test('a voice shows what uses it and its permission can be revoked, at every wid
     page.on('pageerror', e => errors.push(e.message));
     await page.goto(f.url() + '/', { waitUntil: 'domcontentloaded' });
     await page.getByRole('navigation', { name: 'Main navigation' }).getByRole('button', { name: 'Audio Production' }).click();
-    await page.getByRole('tab', { name: 'Voices', exact: true }).click();
+    await page.getByRole('tab', { name: 'My Voices', exact: true }).click();
     await page.getByRole('button', { name: /^All voice settings/ }).click();
     const fits = async where => assert.ok(await page.evaluate(() => document.documentElement.scrollWidth) <= width, `${where} overflows at ${width}px`);
     const row = page.locator('.audio-profile-list > li').filter({ hasText: name });

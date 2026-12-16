@@ -41,7 +41,7 @@ for (const [width, height] of [[1280, 900], [390, 844], [320, 700]])
     // My Voices: make it the narrator of the video.
     await page.goto(f.url() + '/', { waitUntil: 'domcontentloaded' });
     await page.getByRole('navigation', { name: 'Main navigation' }).getByRole('button', { name: 'Audio Production' }).click();
-    await page.getByRole('tab', { name: 'Voices', exact: true }).click();
+    await page.getByRole('tab', { name: 'My Voices', exact: true }).click();
     await page.getByRole('button', { name: 'Use in Video Production' }).click();
     const use = page.getByRole('group', { name: 'Use Jerome in a video' });
     await use.getByLabel('Video').selectOption({ label: 'Sequence controls' });
