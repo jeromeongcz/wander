@@ -7,7 +7,7 @@ export const CONSENT_RECORD_VERSION = 1;
 export const MIN_REVIEWED = 3, MIN_AVERAGE = 3.5;
 
 export class AudioProductionError extends Error {
-  constructor(status, message) { super(message); this.status = status; }
+  constructor(status, message, dependencies) { super(message); this.status = status; if (dependencies) this.dependencies = dependencies; }
 }
 const fail = (status, message) => { throw new AudioProductionError(status, message); };
 
@@ -22,10 +22,10 @@ const text = (value, name, max) => {
  * Global voice profiles: a named voice, its versions, the library files it was made from, and a consent record.
  * The consent record is a declared permission with a server time stamp. It does not verify who is speaking.
  */
-export function createVoiceProfiles({ store, now = () => Date.now() }) {
+export function createVoiceProfiles({ store, now = () => Date.now(), dependencies = () => [] }) {
   const { get, all, run, tx } = store;
   // Voice testing (phase 5): when a version was last tested, and the reason given if it was approved without meeting the checks.
-  for (const [column, type] of [['tested_at', 'INTEGER'], ['approval_note', 'TEXT']])
+  for (const [column, type] of [['tested_at', 'INTEGER'], ['approval_note', 'TEXT'], ['revoked_at', 'INTEGER']])
     if (!all('PRAGMA table_info(voice_profile_versions)').some(c => c.name === column)) store.exec(`ALTER TABLE voice_profile_versions ADD COLUMN ${column} ${type}`);
 
   /** Test clips of one version and how they were rated, with what is still missing before approval. */
@@ -48,7 +48,7 @@ export function createVoiceProfiles({ store, now = () => Date.now() }) {
     settings: JSON.parse(row.settings), sourceAssetIds: JSON.parse(row.source_asset_ids),
     consent: row.consent_confirmed_at == null ? null
       : { confirmedAt: row.consent_confirmed_at, statement: row.consent_statement, recordVersion: row.consent_record_version },
-    created: row.created, approvedAt: row.approved_at, testedAt: row.tested_at ?? null, approvalNote: row.approval_note ?? null, tests: testsOf(row.id),
+    created: row.created, approvedAt: row.approved_at, revokedAt: row.revoked_at ?? null, testedAt: row.tested_at ?? null, approvalNote: row.approval_note ?? null, tests: testsOf(row.id),
   });
   const profileOut = row => ({
     id: row.id, name: row.name, language: row.language, state: row.state, created: row.created, updated: row.updated,
@@ -94,6 +94,7 @@ export function createVoiceProfiles({ store, now = () => Date.now() }) {
     const row = get('SELECT * FROM voice_profile_versions WHERE id=?', versionId) ?? fail(404, 'That voice version does not exist.');
     if (!['draft', 'tested'].includes(row.state)) fail(409, `This version is already ${row.state}.`);
     if (row.consent_confirmed_at == null) fail(409, 'This version has no consent record.');
+    if (row.revoked_at != null) fail(409, 'Permission to use this voice was revoked.');
     const tests = testsOf(versionId), problems = row.state === 'tested' ? tests.reasons : ['Test the voice first: speak a few sentences in it and rate them.'];
     let note = null;
     if (problems.length) {
@@ -116,6 +117,7 @@ export function createVoiceProfiles({ store, now = () => Date.now() }) {
     const row = get('SELECT * FROM voice_profile_versions WHERE id=?', versionId) ?? fail(404, 'That voice version does not exist.');
     const profile = get('SELECT * FROM voice_profiles WHERE id=?', row.profile_id);
     if (profile.state === 'archived') fail(409, 'This voice profile is archived.');
+    if (row.revoked_at != null) fail(409, 'Permission to use this voice was revoked, so no new audio can be made with it.');
     if (!['draft', 'tested'].includes(row.state)) fail(409, `This version is already ${row.state}.`);
     if (!/^en(-|$)/.test(profile.language)) fail(400, 'Only English has been checked so far, so only English voices can be tested.');
     return { versionId, profileId: profile.id, language: 'en', sourceAssetIds: JSON.parse(row.source_asset_ids), state: row.state };
@@ -124,10 +126,24 @@ export function createVoiceProfiles({ store, now = () => Date.now() }) {
   function forNarration(versionId) {
     const row = get('SELECT * FROM voice_profile_versions WHERE id=?', versionId) ?? fail(404, 'That voice version does not exist.');
     const profile = get('SELECT * FROM voice_profiles WHERE id=?', row.profile_id);
+    if (row.revoked_at != null) fail(409, 'Permission to use this voice was revoked, so no new audio can be made with it.');
     if (row.state !== 'approved' || profile.state === 'archived') fail(409, 'Choose an approved voice. Test and approve it first.');
     if (!/^en(-|$)/.test(profile.language)) fail(400, 'Only English has been checked so far, so only English voices can narrate.');
     return { versionId, profileName: profile.name, version: row.version, sourceAssetIds: JSON.parse(row.source_asset_ids) };
   }
+  /**
+   * What speaking more audio in a version that is already in use needs. A version that was approved keeps working for whatever chose it,
+   * also after a newer version is approved and after the voice is archived. Revoked permission stops it.
+   */
+  function forGeneration(versionId) {
+    const row = get('SELECT * FROM voice_profile_versions WHERE id=?', versionId) ?? fail(404, 'That voice version does not exist.');
+    if (row.revoked_at != null) fail(409, 'Permission to use this voice was revoked, so no new audio can be made with it.');
+    if (row.approved_at == null || !['approved', 'retired'].includes(row.state)) fail(409, 'Choose an approved voice. Test and approve it first.');
+    const profile = get('SELECT * FROM voice_profiles WHERE id=?', row.profile_id);
+    if (!/^en(-|$)/.test(profile.language)) fail(400, 'Only English has been checked so far, so only English voices can narrate.');
+    return { versionId, profileName: profile.name, version: row.version, sourceAssetIds: JSON.parse(row.source_asset_ids) };
+  }
+  const referenceOf = versionId => { const row = get('SELECT source_asset_ids FROM voice_profile_versions WHERE id=?', versionId); return row ? JSON.parse(row.source_asset_ids)[0] ?? null : null; };
   /** A finished test marks a version that was only a draft as tested. */
   function markTested(versionId) { run("UPDATE voice_profile_versions SET state='tested', tested_at=? WHERE id=? AND state IN ('draft','tested')", now(), versionId); }
 
@@ -155,23 +171,29 @@ export function createVoiceProfiles({ store, now = () => Date.now() }) {
 
   /**
    * Delete a profile for good, with its versions and consent records. Recordings, samples and test clips stay in the library.
-   * Refused while a narration still speaks in one of its versions: that narration would lose its voice.
+   * Refused while anything depends on one of its versions: a video, a narration, a take or a running job.
    */
   function remove(profileId) {
     const row = need(profileId), versions = all('SELECT id FROM voice_profile_versions WHERE profile_id=?', profileId).map(v => v.id);
-    const marks = versions.map(() => '?').join(',');
-    let users = [];
-    if (versions.length) try {
-      users = all(`SELECT DISTINCT title FROM narrations WHERE version_id IN (${marks})
-        UNION SELECT DISTINCT n.title FROM narration_voices v JOIN narrations n ON n.id=v.narration_id WHERE v.version_id IN (${marks})`, ...versions, ...versions).map(r => r.title);
-    } catch { /* narrations have not been set up, so none use this voice */ }
-    if (users.length) fail(409, `This voice is used by ${users.length === 1 ? 'the narration' : 'the narrations'} ${users.map(t => `“${t}”`).join(', ')}. Delete ${users.length === 1 ? 'it' : 'them'} or give ${users.length === 1 ? 'it' : 'them'} another voice first.`);
+    const items = dependencies(profileId);
+    if (items.length) {
+      const names = [...new Set(items.map(i => `“${i.where}”`))];
+      throw new AudioProductionError(409, `This voice is still used by ${names.join(', ')}. Archive it instead, or remove what uses it first.`, items);
+    }
     tx(() => {
-      if (versions.length) try { run(`UPDATE audio_generations SET version_id=NULL WHERE version_id IN (${marks})`, ...versions); } catch { /* the library has not made its tables yet */ }
       run('DELETE FROM voice_profile_versions WHERE profile_id=?', profileId);
       run('DELETE FROM voice_profiles WHERE id=?', profileId);
     });
     return { removed: row.id, versions: versions.length };
+  }
+
+  /** Withdraw permission for a voice: none of its versions makes new audio again. Audio already approved is not touched. */
+  function revoke(profileId, { confirm } = {}) {
+    need(profileId);
+    if (confirm !== true) fail(400, 'Confirm that you want to revoke permission for this voice. It cannot be undone.');
+    run('UPDATE voice_profile_versions SET revoked_at=COALESCE(revoked_at, ?) WHERE profile_id=?', now(), profileId);
+    run('UPDATE voice_profiles SET updated=? WHERE id=?', now(), profileId);
+    return profileOut(get('SELECT * FROM voice_profiles WHERE id=?', profileId));
   }
 
   const counts = () => {
@@ -182,7 +204,7 @@ export function createVoiceProfiles({ store, now = () => Date.now() }) {
   const globalAssets = () => get("SELECT count(*) AS n FROM assets WHERE owner='global'").n;
   const globalJobs = () => get("SELECT count(*) AS n FROM jobs WHERE scope='global'").n;
 
-  return { list, create, addVersion, approve, archive, rename, restore, remove, counts, globalAssets, globalJobs, forTest, forNarration, markTested };
+  return { list, create, addVersion, approve, archive, rename, restore, revoke, remove, counts, globalAssets, globalJobs, forTest, forNarration, forGeneration, referenceOf, markTested };
 }
 
 /** What the Audio Production page shows as local resources. It only reports state; nothing is started or downloaded. */

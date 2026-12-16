@@ -49,6 +49,7 @@ test('a scene with two speakers is written, given two voices and spoken, at ever
     await card.getByText('All speakers use the same voice.').waitFor({ state: 'detached' });
     await fits('the speakers');
     await card.getByRole('button', { name: 'Speak the narration' }).click();
+    await card.getByRole('button', { name: 'Approve all 3 sentences' }).click({ timeout: 30000 });
     await card.getByText('Ready', { exact: true }).waitFor({ timeout: 30000 });
     await card.locator('summary').click();
     await card.locator('.narration-segments strong', { hasText: 'Anna:' }).waitFor();

@@ -74,24 +74,25 @@ test('a new recording over an existing one waits for acceptance, and is not made
   assert.equal(item.assetId,accepted.body.assetId);
 });
 
-test('after a voice change the earlier take can be kept on purpose, and only on purpose',async t=>{
+test('after a voice change the approved take keeps playing, and a new take replaces it only when accepted',async t=>{
   const {f,setup,cue,narration,assign}=await cueSetup(t);
   const id=narration[0].id;
   await assign(id,1);
   const before=await cue(id);
   assert.equal((await f.post(setup.scope+'/voice',{sequenceId:id,voice:'cmu_us_kal'})).status,200);
   const changed=await cue(id);
-  assert.equal(changed.hasAudio,false,'the take no longer matches the new voice');
-  const take=changed.versions.find(v=>v.assetId===before.assetId);
-  assert.ok(take,'the earlier take is listed');
-  assert.deepEqual(take.differences,['voice']);
-  assert.equal(take.blocked,null);
-  assert.equal((await f.post(setup.scope+'/audio-restore',{sequenceId:id,assetId:take.assetId})).status,409,'differences need explicit acceptance');
-  const kept=await f.post(setup.scope+'/audio-restore',{sequenceId:id,assetId:take.assetId,acceptDifferences:true});
-  assert.equal(kept.status,200,JSON.stringify(kept.body));
+  assert.equal(changed.hasAudio,true);
+  assert.equal(changed.assetId,before.assetId);
+  await assign(id,1.2);
+  const waiting=await cue(id);
+  assert.equal(waiting.assetId,before.assetId);
+  assert.equal((await f.post(setup.scope+'/audio-accept',{sequenceId:id,assetId:waiting.pending.assetId})).status,200);
   const after=await cue(id);
-  assert.equal(after.hasAudio,true);
-  assert.equal(after.assetId,before.assetId);
+  assert.notEqual(after.assetId,before.assetId);
+  const earlier=after.versions.find(v=>v.assetId===before.assetId);
+  assert.ok(earlier,'the earlier take is listed');
+  assert.equal((await f.post(setup.scope+'/audio-restore',{sequenceId:id,versionId:earlier.id})).status,200);
+  assert.equal((await cue(id)).assetId,before.assetId);
 });
 
 test('a take for other words is refused for another cue, whatever the request says',async t=>{

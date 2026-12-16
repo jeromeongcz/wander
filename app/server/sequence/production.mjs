@@ -18,7 +18,7 @@ import {attachEngineWords,captionModes} from '../../shared/caption-words.ts';
 import {buildAudioPlan,narratorKey,normalizeDirection,normalizeProfile} from './audio-plan.mjs';
 import {captionSizes} from '../../shared/export-look.ts';
 import {normalizeDelivery,defaultDelivery} from '../audio/delivery.mjs';
-import {audioKey,legacyAudioKey,takeSpec,compareTake,buildAudio,auditionSpeech,bindMouth,mixTracks,localVoices,narrationVoiceKey,voiceOptions,englishVoiceEngine} from './audio.mjs';
+import {audioKey,wordsKey,cloneVersionOf,legacyAudioKey,takeSpec,compareTake,buildAudio,auditionSpeech,bindMouth,mixTracks,localVoices,narrationVoiceKey,voiceOptions,englishVoiceEngine} from './audio.mjs';
 import {compileShots} from './assemble.mjs';
 import {createHash,randomUUID} from 'node:crypto';
 import {readFile,writeFile,rename,rm,stat} from 'node:fs/promises';
@@ -48,7 +48,9 @@ import {timingBlockedShotIds} from '../../shared/creative-readiness.ts';
 const err=(code,text)=>new CreativeError(code,text);
 export const isSequencePlan=draft=>!!draft?.scenes?.some(s=>s.production?.shots?.some(q=>q.sequences?.length));
 
-export function createSequenceProduction({store,creative,imagegen,publish,media,lock,exporter,sources,recognizer,phonetic=phoneticTiming}){
+export function createSequenceProduction({store,creative,imagegen,publish,media,lock,exporter,sources,recognizer,cloneSpeech=null,voices=null,phonetic=phoneticTiming}){
+  // Permission and approval of the pinned voice version are checked at the moment audio is made, not when it was chosen.
+  const speakClone=cloneSpeech&&(async input=>{voices?.forGeneration(input.versionId);return cloneSpeech(input);});
   const {get,all,run,tx}=store;
   // Phase 3C: the approved full-shot video a shot uses in export. One row per shot; absent means the native picture is used.
   store.exec(`CREATE TABLE IF NOT EXISTS shot_video_sources(project_id TEXT NOT NULL REFERENCES projects(id), shot_id TEXT NOT NULL,
@@ -120,6 +122,10 @@ export function createSequenceProduction({store,creative,imagegen,publish,media,
       project_id TEXT NOT NULL REFERENCES projects(id), sequence_id TEXT NOT NULL, key TEXT NOT NULL,
       asset_id TEXT NOT NULL REFERENCES assets(id), duration REAL NOT NULL, metadata TEXT NOT NULL,
       created INTEGER NOT NULL, PRIMARY KEY(project_id,sequence_id,key)
+    );
+    CREATE TABLE IF NOT EXISTS sequence_audio_held(
+      project_id TEXT NOT NULL REFERENCES projects(id) ON DELETE CASCADE, sequence_id TEXT NOT NULL, words TEXT NOT NULL, key TEXT NOT NULL,
+      PRIMARY KEY(project_id,sequence_id,words)
     );
     CREATE TABLE IF NOT EXISTS sequence_audio_history(
       id TEXT PRIMARY KEY, project_id TEXT NOT NULL REFERENCES projects(id), sequence_id TEXT NOT NULL, key TEXT NOT NULL,
@@ -1301,7 +1307,7 @@ export function createSequenceProduction({store,creative,imagegen,publish,media,
     task.promise=(async()=>{
       const failures=[];let done=0,made=0,noMouth=0;
       try{
-        for(const {seq,shot,key,spec} of rows){
+        for(const {seq,shot,key,words:cueWordsKey,spec} of rows){
           signal.throwIfAborted();
           run('UPDATE jobs SET stage=?,updated=? WHERE id=?','Window · '+seq.name,Date.now(),job);lock.beat(job);publish();
           const w=saved.get(seq.id),assetId=randomUUID(),staged=join(media,assetId+'.part');
@@ -1319,10 +1325,8 @@ export function createSequenceProduction({store,creative,imagegen,publish,media,
                 const words=windowWords(id,source.id,seq.description,w.start,w.end);
                 const meta=JSON.stringify({source:'recording window',recordingId:source.id,recordingName:source.name,window:{start:w.start,end:w.end,confirmed:w.confirmed},
                   transcript:seq.description,phones:[],visemes:mouth.visemes,captions:windowCaptions(seq.description,duration,words),words,spec});
-                if(get('SELECT 1 FROM sequence_audio WHERE project_id=? AND sequence_id=? AND key=?',id,seq.id,key))
-                  run(`INSERT INTO sequence_audio_pending VALUES (?,?,?,?,?,?,?) ON CONFLICT(project_id,sequence_id) DO UPDATE SET key=excluded.key,asset_id=excluded.asset_id,duration=excluded.duration,metadata=excluded.metadata,created=excluded.created`,
-                    id,seq.id,key,assetId,duration,meta,Date.now());
-                else storeAudio(id,seq.id,key,assetId,duration,meta);
+                if(get('SELECT 1 FROM sequence_audio WHERE project_id=? AND sequence_id=? AND key=?',id,seq.id,key))offerTake(id,seq.id,key,assetId,duration,meta);
+                else storeAudio(id,seq.id,key,assetId,duration,meta,cueWordsKey);
                 sources.setApplied(id,source.id,[seq.id],()=>cueHash(cues.get(seq.id)));
               });
             }catch(e){await rm(join(media,assetId),{force:true});throw e;}
@@ -1357,7 +1361,8 @@ export function createSequenceProduction({store,creative,imagegen,publish,media,
     const loaded=load(id);
     if(typeof body?.sequenceId!=='string'||!body.sequenceId)throw err(400,'Select a narration or dialogue sequence.');
     const delivery=normalizeDelivery({pace:body.pace,pause:body.pause});
-    const item=audioRows(id,loaded,{sequenceId:body.sequenceId}).find(x=>x.identity);
+    // Read every cue first, so recordings approved under the current settings are remembered before those settings change.
+    const item=audioRows(id,loaded,{}).find(x=>x.identity&&x.seq.id===body.sequenceId);
     if(!item)throw err(400,'Select a narration or dialogue sequence.');
     if(lock.holder())throw err(409,'Wait for the active media job to finish before changing the delivery.');
     run('INSERT INTO sequence_voice_delivery (project_id,identity,pace,pause) VALUES (?,?,?,?) ON CONFLICT(project_id,identity) DO UPDATE SET pace=excluded.pace,pause=excluded.pause',id,item.identity,delivery.pace,delivery.pause);
@@ -1375,14 +1380,21 @@ export function createSequenceProduction({store,creative,imagegen,publish,media,
     return shots.filter(q=>(!scope.sceneId||q.sceneId===scope.sceneId)&&(!scope.shotId||q.id===scope.shotId)).flatMap(q=>q.sequences.filter(s=>s.method==='audio'&&(!scope.sequenceId||s.id===scope.sequenceId)).map(seq=>{
       const identity=seq.kind==='narration'?narrationVoiceKey:seq.kind==='dialogue'?seq.subjectId:null;
       const voice=identity?(get('SELECT voice FROM sequence_voices WHERE project_id=? AND identity=?',id,identity)?.voice??localVoices[0]):localVoices[0];
-      const route=localLanguageRoute(config.language),delivery=identity?deliveryOf(id,identity):defaultDelivery,key=audioKey(seq,config.language,voice,route,delivery);
+      const route=localLanguageRoute(config.language),delivery=identity?deliveryOf(id,identity):defaultDelivery,settingsKey=audioKey(seq,config.language,voice,route,delivery);
       const spec=takeSpec(seq,config.language,voice,route,delivery);
-      carryOver(id,seq,config.language,voice,key,spec,delivery);
+      carryOver(id,seq,config.language,voice,settingsKey,spec,delivery);
+      // Speech that was approved for these words stays the cue's recording when the voice, pace or pauses change.
+      const words=identity?wordsKey(seq,config.language):null;
+      const held=words?get(`SELECT h.key FROM sequence_audio_held h JOIN sequence_audio a ON a.project_id=h.project_id AND a.sequence_id=h.sequence_id AND a.key=h.key
+        WHERE h.project_id=? AND h.sequence_id=? AND h.words=?`,id,seq.id,words):null;
+      const key=held?.key??settingsKey;
       const saved=get('SELECT * FROM sequence_audio WHERE project_id=? AND sequence_id=? AND key=?',id,seq.id,key);
       const waiting=get('SELECT * FROM sequence_audio_pending WHERE project_id=? AND sequence_id=? AND key=?',id,seq.id,key);
       const slot=seq.end-seq.start,spoken=['narration','dialogue'].includes(seq.kind);
       const overlong=!!saved&&spoken&&saved.duration>slot+1/24;
-      return {seq,shot:q,key,saved,voice,identity,spec,waiting,slot,overlong,delivery};
+      // Recordings from before this was tracked: what the cue plays today is what was approved.
+      if(words&&saved&&!held)holdTake(id,seq.id,words,key);
+      return {seq,shot:q,key,words,saved,voice,identity,spec,waiting,slot,overlong,delivery};
     }));
   }
   // Non-destructive cue mix. Settings belong to this exact compatible recording, not a future replacement.
@@ -1474,7 +1486,8 @@ export function createSequenceProduction({store,creative,imagegen,publish,media,
   function setVoice(id,body){
     const loaded=load(id);
     if(typeof body?.sequenceId!=='string'||!body.sequenceId)throw err(400,'Select a narration or dialogue sequence.');
-    const item=audioRows(id,loaded,{sequenceId:body.sequenceId}).find(x=>x.identity);
+    // Read every cue first, so recordings approved under the current settings are remembered before those settings change.
+    const item=audioRows(id,loaded,{}).find(x=>x.identity&&x.seq.id===body.sequenceId);
     if(loaded.config.language!=='English'||!item||!voiceOptions().some(v=>v.id===body.voice))throw err(400,'Choose a supported and available local voice.');
     if(lock.holder())throw err(409,'Wait for the active media job to finish before changing the voice.');
     run('INSERT INTO sequence_voices VALUES (?,?,?) ON CONFLICT(project_id,identity) DO UPDATE SET voice=excluded.voice',id,item.identity,body.voice);
@@ -1495,10 +1508,24 @@ export function createSequenceProduction({store,creative,imagegen,publish,media,
       if(elsewhere&&(check.blocked||v.key!==key&&!takeSpecOf(v.metadata)))return [];
       seen.add(v.asset_id);
       return [{id:v.id,assetId:v.asset_id,duration:v.duration,created:v.created,compatible:v.key===key&&!elsewhere,source:JSON.parse(v.metadata).source??'saved audio',
-        differences:check.differences,blocked:check.blocked,moved:elsewhere}];
+        differences:check.differences,blocked:check.blocked,moved:elsewhere,rejected:JSON.parse(v.metadata).rejected===true}];
     }).slice(0,500);
   }
-  function storeAudio(id,sequenceId,key,assetId,duration,meta){
+  function holdTake(id,sequenceId,words,key){
+    run('INSERT INTO sequence_audio_held VALUES (?,?,?,?) ON CONFLICT(project_id,sequence_id,words) DO UPDATE SET key=excluded.key',id,sequenceId,words,key);
+  }
+  function retireTake(id,sequenceId,take,extra={}){
+    run('INSERT INTO sequence_audio_history VALUES (?,?,?,?,?,?,?,?)',randomUUID(),id,sequenceId,take.key,take.asset_id,take.duration,JSON.stringify({...JSON.parse(take.metadata),...extra}),Date.now());
+  }
+  /** Put a new take beside the cue's recording to be approved or rejected. A take already waiting is kept in history. */
+  function offerTake(id,sequenceId,key,assetId,duration,meta){
+    const earlier=get('SELECT * FROM sequence_audio_pending WHERE project_id=? AND sequence_id=?',id,sequenceId);
+    if(earlier&&earlier.asset_id!==assetId)retireTake(id,sequenceId,earlier);
+    run(`INSERT INTO sequence_audio_pending VALUES (?,?,?,?,?,?,?) ON CONFLICT(project_id,sequence_id) DO UPDATE SET key=excluded.key,asset_id=excluded.asset_id,duration=excluded.duration,metadata=excluded.metadata,created=excluded.created`,
+      id,sequenceId,key,assetId,duration,meta,Date.now());
+  }
+  function storeAudio(id,sequenceId,key,assetId,duration,meta,words=null){
+    if(words)holdTake(id,sequenceId,words,key);
     const previous=get('SELECT * FROM sequence_audio WHERE project_id=? AND sequence_id=? AND key=?',id,sequenceId,key);
     if(previous)run('INSERT INTO sequence_audio_history VALUES (?,?,?,?,?,?,?,?)',randomUUID(),id,sequenceId,key,
       previous.asset_id,previous.duration,previous.metadata,previous.created);
@@ -1521,7 +1548,7 @@ export function createSequenceProduction({store,creative,imagegen,publish,media,
     if(check.differences.length&&acceptDifferences!==true)throw err(409,'This recording was made with a different '+check.differences.join(' and ')+'. Confirm to keep it for this cue.');
     if(row.saved?.asset_id===take.asset_id&&row.saved?.metadata===take.metadata)return {sequenceId,assetId:take.asset_id};
     const metadata=JSON.stringify({...JSON.parse(take.metadata),spec:takeSpecOf(take.metadata)??row.spec});
-    tx(()=>storeAudio(id,sequenceId,row.key,take.asset_id,take.duration,metadata));invalidate(id);publish();
+    tx(()=>storeAudio(id,sequenceId,row.key,take.asset_id,take.duration,metadata,row.words));invalidate(id);publish();
     return {sequenceId,assetId:take.asset_id};
   }
   /** A recording made while the cue already had one waits here until it is accepted. */
@@ -1529,14 +1556,15 @@ export function createSequenceProduction({store,creative,imagegen,publish,media,
     if(lock.holder())throw err(409,'Wait for the current media job before changing audio versions.');
     const row=audioRows(id,load(id),{sequenceId:body?.sequenceId})[0];
     if(!row?.waiting||row.waiting.asset_id!==body.assetId)throw err(409,'That recording is no longer waiting. Reload the cue.');
-    tx(()=>{storeAudio(id,row.seq.id,row.key,row.waiting.asset_id,row.waiting.duration,row.waiting.metadata);
+    tx(()=>{storeAudio(id,row.seq.id,row.key,row.waiting.asset_id,row.waiting.duration,row.waiting.metadata,row.words);
       run('DELETE FROM sequence_audio_pending WHERE project_id=? AND sequence_id=?',id,row.seq.id);});
     invalidate(id);publish();return {sequenceId:row.seq.id,assetId:row.waiting.asset_id};
   }
   function discardAudio(id,body){
     const row=audioRows(id,load(id),{sequenceId:body?.sequenceId})[0];
     if(!row?.waiting||row.waiting.asset_id!==body.assetId)throw err(409,'That recording is no longer waiting. Reload the cue.');
-    run('DELETE FROM sequence_audio_pending WHERE project_id=? AND sequence_id=?',id,row.seq.id);
+    tx(()=>{retireTake(id,row.seq.id,row.waiting,{rejected:true});
+      run('DELETE FROM sequence_audio_pending WHERE project_id=? AND sequence_id=?',id,row.seq.id);});
     publish();return {sequenceId:row.seq.id};
   }
   async function prepareAudio(id,scope){
@@ -1549,7 +1577,7 @@ export function createSequenceProduction({store,creative,imagegen,publish,media,
     if(scope?.analyse===true&&(!source||rows[0]?.seq.kind!=='dialogue'))throw err(400,'Select one dialogue recording for phonetic analysis.');
     if(scope?.replaceSpeech===true&&(!scope.sequenceId||rows.length!==1||!['dialogue','narration'].includes(rows[0].seq.kind)))
       throw err(400,'Select one speech sequence to replace.');
-    const todo=rows.filter(x=>source||!x.saved||scope?.replaceSpeech===true);
+    const todo=rows.filter(x=>source||scope?.replaceSpeech===true||!x.saved&&!(x.waiting&&cloneVersionOf(x.voice)));
     if(todo.some(x=>x.saved&&x.waiting))throw err(409,'A new recording is already waiting for this cue. Accept or discard it first.');
     if(!todo.length)throw err(409,'No new timed audio needs preparation.');
     if(todo.length>100)throw err(409,'Prepare audio for up to 100 cues at a time.');
@@ -1568,12 +1596,12 @@ export function createSequenceProduction({store,creative,imagegen,publish,media,
     task.promise=(async()=>{
       const failures=[];let done=0,saved=0;
       try{
-        for(const {seq,shot,key,voice,spec,delivery} of todo){
+        for(const {seq,shot,key,words,voice,spec,delivery} of todo){
           signal.throwIfAborted();
           run('UPDATE jobs SET stage=?,updated=? WHERE id=?','Audio · '+seq.name,Date.now(),job);lock.beat(job);publish();
           let assetId=source?.id, staged=null;
           try{
-            const result=await buildAudio(seq,loaded.config.language,{input:source?join(media,source.id):null,mime:source?.mime,analyse:scope?.analyse===true,transcript:transcript?.trim(),voice,delivery,signal});
+            const result=await buildAudio(seq,loaded.config.language,{input:source?join(media,source.id):null,mime:source?.mime,analyse:scope?.analyse===true,transcript:transcript?.trim(),voice,delivery,cloneSpeech:speakClone,signal});
             signal.throwIfAborted();
             if(result.bytes){
               assetId=randomUUID();staged=join(media,assetId+'.part');
@@ -1587,11 +1615,10 @@ export function createSequenceProduction({store,creative,imagegen,publish,media,
                 const meta=JSON.stringify({
                   source:source?'imported recording':result.engine??'local synthesis',transcript:transcript?.trim()??null,phones:result.phones??[],visemes:result.visemes??[],captions:result.captions??[],words:result.words??[],spec,
                 });
-                // The first recording is accepted at once; a later one waits to replace it.
-                if(get('SELECT 1 FROM sequence_audio WHERE project_id=? AND sequence_id=? AND key=?',id,seq.id,key))
-                  run(`INSERT INTO sequence_audio_pending VALUES (?,?,?,?,?,?,?) ON CONFLICT(project_id,sequence_id) DO UPDATE SET key=excluded.key,asset_id=excluded.asset_id,duration=excluded.duration,metadata=excluded.metadata,created=excluded.created`,
-                    id,seq.id,key,assetId,result.duration,meta,Date.now());
-                else storeAudio(id,seq.id,key,assetId,result.duration,meta);
+                // A cue's first recording is accepted at once. A later one, and every take in a cloned voice, waits for approval.
+                const cloned=!source&&!!cloneVersionOf(voice);
+                if(cloned||get('SELECT 1 FROM sequence_audio WHERE project_id=? AND sequence_id=? AND key=?',id,seq.id,key))offerTake(id,seq.id,key,assetId,result.duration,meta);
+                else storeAudio(id,seq.id,key,assetId,result.duration,meta,words);
               });
             }catch(e){if(result.bytes)await rm(join(media,assetId),{force:true});throw e;}
             invalidate(id);saved++;

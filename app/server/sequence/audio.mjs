@@ -13,9 +13,13 @@ const speechKinds=new Set(['narration','dialogue']);
 export const localVoices=['cmu_us_slt','cmu_us_kal','cmu_us_awb','cmu_us_rms'];
 export const narrationVoiceKey='@narrator';
 export const voiceOptions=()=>[...localVoices.map(id=>({id,label:'Flite '+id.slice(7).toUpperCase()+' (must be installed)'})),...installedMacVoices(),...installedWindowsVoices()];
-export const englishVoiceEngine=id=>id.startsWith('mac:')?'macOS system voice':id.startsWith('win:')?'Windows system voice':'Flite';
+/** A voice cloned in Audio Production, pinned to the exact approved version that was chosen. */
+export const cloneVersionOf=voice=>typeof voice==='string'&&voice.startsWith('clone:')?voice.slice(6):null;
+export const englishVoiceEngine=id=>id.startsWith('clone:')?'ZONOS3-Mini':id.startsWith('mac:')?'macOS system voice':id.startsWith('win:')?'Windows system voice':'Flite';
 const routeId=route=>route?JSON.stringify([route.engine,route.voice??null,route.model??null]):null;
 /** The key of earlier versions, kept so recordings saved under it can be carried over. */
+/** What a cue says: its kind, speaker, words and language. An approved take belongs to this, whichever voice is selected now. */
+export const wordsKey=(seq,language)=>createHash('sha256').update(JSON.stringify(['seq-words-v1',seq.kind,seq.subjectId??'',seq.description,language])).digest('hex');
 export const legacyAudioKey=(seq,language,voice=localVoices[0])=>createHash('sha256').update(JSON.stringify(['seq-audio-v1',
   seq.kind,seq.subjectId,seq.description,seq.action,seq.end-seq.start,language,...(voice===localVoices[0]?[]:[voice])])).digest('hex');
 /** What a take is: the spoken words, the speaker, the language and the engine. Direction text and the slot are not part of it. */
@@ -38,7 +42,7 @@ export function compareTake(spec,current,takeSeconds,slotSeconds){
   if((spec.pause??0)!==(current.pause??0))differences.push('pauses');
   return {differences,blocked:null};
 }
-export async function buildAudio(seq,language,{input=null,mime=null,analyse=false,transcript=null,voice=localVoices[0],route=localLanguageRoute(language),delivery=defaultDelivery,signal}={}){
+export async function buildAudio(seq,language,{input=null,mime=null,analyse=false,transcript=null,voice=localVoices[0],route=localLanguageRoute(language),delivery=defaultDelivery,cloneSpeech=null,signal}={}){
   const seconds=seq.end-seq.start, line=seq.description, spoken=speechKinds.has(seq.kind);
   let data;
   if(input){
@@ -51,6 +55,10 @@ export async function buildAudio(seq,language,{input=null,mime=null,analyse=fals
       if(seq.kind!=='dialogue')throw err(400,'Choose a character dialogue recording for phonetic analysis.');
       data.visemes=await phoneticTiming(input,mime,duration,signal);
     }
+  }else if(spoken&&cloneVersionOf(voice)){
+    if(!cloneSpeech)throw err(409,'Narration in a cloned voice is not available here yet.');
+    data=await cloneSpeech({versionId:cloneVersionOf(voice),text:line,language,signal});
+    data.captions=captionCues(line,data.duration,[]);
   }else if(spoken){
     data=language==='English'?(voice.startsWith('mac:')?await runMacSpeech(line,voice,signal,delivery):voice.startsWith('win:')?await runWindowsSpeech(line,voice,signal,delivery):await runSpeech(line,signal,voice)):await synthesizeLanguage(line,language,route,signal);
     if(language!=='English'||data.engine==='macOS system voice'||data.engine==='Windows system voice')data.captions=captionCues(line,data.duration,[]);

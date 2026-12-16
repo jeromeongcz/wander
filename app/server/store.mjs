@@ -1,7 +1,12 @@
 import { DatabaseSync, backup } from 'node:sqlite';
+import { existsSync } from 'node:fs';
 
 export function createStore(file) {
   const db = new DatabaseSync(file);
+  // Before the update that tracks approved speech first touches an existing workspace, keep one copy of the database as it was.
+  const has = name => !!db.prepare("SELECT 1 FROM sqlite_master WHERE type='table' AND name=?").get(name);
+  const safetyCopy = file + '.before-voice-safeguards';
+  if (file !== ':memory:' && has('sequence_audio') && !has('sequence_audio_held') && !existsSync(safetyCopy)) db.prepare('VACUUM INTO ?').run(safetyCopy);
   db.exec(`
     PRAGMA journal_mode = WAL;
     PRAGMA foreign_keys = ON;

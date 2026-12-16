@@ -65,7 +65,7 @@ export function AudioCueCard({production,cue,shot,sequence,shotNumber}:{producti
       <small>{cue.pending.source} · {cue.pending.duration.toFixed(2)}s{cue.pending.overlong?' · longer than the planned '+planned.toFixed(1)+'s':''}. The current recording stays in use until you accept it.</small>
       <audio controls preload="none" src={media(cue.pending.assetId)} aria-label={cue.title+' new recording preview'}/>
       <div className="audio-cue-actions"><button type="button" disabled={busy} onClick={()=>void act('Accepting new recording','/audio-accept',{sequenceId:cue.id,assetId:cue.pending!.assetId})}>Use this recording</button>
-        <button type="button" disabled={busy} onClick={()=>void act('Discarding new recording','/audio-discard',{sequenceId:cue.id,assetId:cue.pending!.assetId})}>Discard</button></div>
+        <button type="button" disabled={busy} onClick={()=>void act('Discarding new recording','/audio-discard',{sequenceId:cue.id,assetId:cue.pending!.assetId})}>Reject</button></div>
     </div>}
     {cue.assetId&&<div className="audio-volume">
       <label>Volume<input type="range" aria-label={cue.title+' volume'} min={speech?5:0} max={100} step={1} value={shown} disabled={busy} onChange={event=>setVolume(Number(event.target.value))}/><output>{shown}%</output></label>
@@ -82,7 +82,7 @@ export function AudioCueCard({production,cue,shot,sequence,shotNumber}:{producti
     </div>
     {speech&&!cue.engine&&<small className="muted">No local {cue.language} voice is set up. Upload a recording.</small>}
     {!!cue.versions.length&&<details><summary>Recording history ({cue.versions.length})</summary>{cue.versions.map((version,i)=><div key={version.id??version.assetId+i} className="form">
-      <small>{version.source} · {version.duration.toFixed(2)}s · {version.moved?'Saved for this line before the plan changed':version.compatible?'Matches current cue':version.blocked?'Cannot be used here. '+version.blocked:version.differences?.length?'Made with a different '+version.differences.join(' and '):'Earlier script, voice or timing'}</small>
+      <small>{version.rejected?'Rejected · ':''}{version.source} · {version.duration.toFixed(2)}s · {version.moved?'Saved for this line before the plan changed':version.compatible?'Matches current cue':version.blocked?'Cannot be used here. '+version.blocked:version.differences?.length?'Made with a different '+version.differences.join(' and '):'Earlier script, voice or timing'}</small>
       <audio controls preload="none" src={media(version.assetId)} aria-label={cue.title+' earlier recording'}/>
       {version.compatible&&version.id&&<button type="button" disabled={busy} onClick={()=>void act('Restoring previous recording','/audio-restore',{sequenceId:cue.id,versionId:version.id})}>Restore recording</button>}
       {!version.compatible&&!version.blocked&&<button type="button" disabled={busy} onClick={()=>void act('Keeping earlier recording','/audio-restore',{sequenceId:cue.id,assetId:version.assetId,acceptDifferences:true})}>Keep this recording for this cue</button>}

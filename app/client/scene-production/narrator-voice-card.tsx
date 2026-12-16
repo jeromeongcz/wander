@@ -46,6 +46,6 @@ export function NarratorVoiceCard({production}:{production:Production}){
       <button type="button" disabled={busy||!changed} onClick={()=>{setVoice(cue.voice);setPace(Math.round(cue.delivery.pace*100));setPause(cue.delivery.pause);}}>Discard</button>
     </div>
     {sample&&<audio ref={player} controls src={sample} aria-label="Narrator voice sample"/>}
-    <small className="muted">Changing the voice, pace or pauses does not touch recordings already made. They stay in each cue's history, and you can keep one on purpose.</small>
+    <small className="muted">Changing the voice, pace or pauses does not touch recordings already made. They keep playing until you make a new take and approve it.</small>
   </section>;
 }
