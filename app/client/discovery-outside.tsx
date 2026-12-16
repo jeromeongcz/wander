@@ -1,13 +1,15 @@
-import {useRef,useState} from 'react';
+import {useEffect,useRef,useState} from 'react';
 import {request} from './api.ts';
-import {copyText} from './copy-text.ts';
+import {copyArmed,copyIsArmed,copyText} from './copy-text.ts';
 import {Dialog} from './dialog.tsx';
 import {Progress} from './progress.tsx';
 import type {StoryCard} from '../shared/discovery.ts';
 
 /** The prompt is shown as well as copied, so it can still be selected by hand where the clipboard is refused. */
 export function PromptDialog({prompt,close}:{prompt:string;close:()=>void}){
-  const [done,setDone]=useState('');
+  const [done,setDone]=useState(''),[quiet,setQuiet]=useState(copyIsArmed);
+  useEffect(()=>{void copyArmed(prompt)?.then(copied=>{if(copied){close();return;}setQuiet(false);setDone('Tap Copy to copy it.');});},[prompt]);
+  if(quiet)return null;
   return <Dialog title="Discovery prompt" close={close}>
     <div className="form dialog-form">
       <p>Paste this into any assistant, then bring its answer back with Import AI Response. No AI request is made here.</p>

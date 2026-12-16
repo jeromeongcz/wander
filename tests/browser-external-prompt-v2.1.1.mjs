@@ -1,3 +1,4 @@
+import {keepCopyPopups} from './helpers/popup-copy.mjs';
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import {chromium} from 'playwright-core';
@@ -21,7 +22,7 @@ test('appearance Copy Prompt stays internally within mobile widths and Review de
   const context=await browser.newContext({viewport:{width:1280,height:900},acceptDownloads:true});await context.grantPermissions(['clipboard-read','clipboard-write'],{origin:f.url()});
   await context.route('**/asset-list/*/external-prompt*',route=>{const state=new URL(route.request().url()).searchParams.get('stateId');return route.fulfill({status:200,contentType:'application/json',body:JSON.stringify({...response,positive:response.positive+(state?'\nSelected appearance '+state:'')})});});
   await context.route('**/api/assets/sato-reference-asset',route=>route.fulfill({status:200,contentType:'image/png',body:png(2,2)}));
-  const page=await context.newPage();page.setDefaultTimeout(15000);await page.goto(f.url()+'/#project='+setup.id,{waitUntil:'domcontentloaded'});
+  const page=await context.newPage();await keepCopyPopups(page);page.setDefaultTimeout(15000);await page.goto(f.url()+'/#project='+setup.id,{waitUntil:'domcontentloaded'});
   const panel=page.getByRole('region',{name:'Automatic sequence production'});await panel.getByRole('button',{name:'Scene References',exact:true}).click();
   await panel.locator('.reference-review-card').first().getByRole('button',{name:'Copy Prompt',exact:true}).click();
   const dialog=page.getByRole('dialog',{name:/^External prompt/});await dialog.getByRole('textbox',{name:'Prompt instructions'}).waitFor();

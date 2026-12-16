@@ -1,3 +1,4 @@
+import {keepCopyPopups} from './helpers/popup-copy.mjs';
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import {readFileSync,readdirSync} from 'node:fs';
@@ -13,7 +14,7 @@ async function open(t,{init,route}={}){
   t.after(()=>browser.close());
   const context=await browser.newContext({viewport:{width:390,height:640},hasTouch:true,isMobile:true});
   await context.grantPermissions(['clipboard-read','clipboard-write'],{origin:f.url()});
-  const page=await context.newPage();
+  const page=await context.newPage();await keepCopyPopups(page);
   if(init)await page.addInitScript(init);
   if(route)await route(page);
   await page.goto(f.url()+'/#project='+setup.id);
@@ -34,7 +35,7 @@ test('a shot offers its video prompt below its image prompt, and copying says so
   const image=page.locator('#shot-copy-prompt'),video=page.locator('#shot-copy-video-prompt');
   assert.equal(await image.getAttribute('aria-label'),'Copy Entire Shot Prompt (Image)');
   assert.equal(await video.getAttribute('aria-label'),'Copy Entire Shot Prompt (Video)');
-  assert.deepEqual(await page.locator('.shot-external-buttons').first().locator('button').evaluateAll(all=>all.map(b=>b.id)),['shot-copy-prompt','shot-copy-video-prompt','shot-upload-images']);
+  assert.deepEqual(await page.locator('.shot-external-buttons').first().locator('button').evaluateAll(all=>all.map(b=>b.id)),['shot-copy-prompt','shot-copy-video-prompt','shot-upload-images','shot-upload-video']);
   assert.equal(await dialog.getByLabel('Prompt type').inputValue(),'shot');
   const copy=dialog.locator('.dialog-actions').getByRole('button',{name:'Copy Prompt'});
   await dialog.locator('.dialog-actions button.primary:enabled').waitFor();
@@ -53,16 +54,16 @@ test('a phone that refuses to copy leaves the prompt selected and says how to co
   assert.deepEqual(selection,{focused:true,all:true});
 });
 
-test('while the prompt loads the button says so, and a failed load can be tried again',async t=>{
+test('while the prompt loads there is only a short message, and a failed load can be tried again',async t=>{
   let release,calls=0;
   const held=new Promise(resolve=>{release=resolve;});
   const {dialog}=await open(t,{route:page=>page.route('**/sequences/video-prompt/**',async route=>{
     if(++calls===1){await held;return route.abort();}
     return route.continue();
   })});
-  const primary=dialog.locator('.dialog-actions button.primary');
-  await dialog.locator('.dialog-actions').getByRole('button',{name:'Loading prompt…'}).waitFor();
-  assert.ok(await primary.isDisabled());
+  // Until there is something to copy or to report, there is only the short message and no popup.
+  await dialog.page().locator('.copy-flash').filter({hasText:'Copying prompt…'}).waitFor();
+  assert.equal(await dialog.isVisible(),false);
   release();
   await dialog.locator('.dialog-actions').getByRole('button',{name:'Try again'}).tap();
   await dialog.locator('.dialog-actions').getByRole('button',{name:'Copy Prompt'}).waitFor();

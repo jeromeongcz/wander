@@ -1,3 +1,4 @@
+import {keepCopyPopups} from './helpers/popup-copy.mjs';
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import {chromium} from 'playwright-core';
@@ -11,7 +12,7 @@ test('reference Copy Prompt opens the shared editable workspace',async t=>{
   const f=await app(t),setup=await sequenceControlFixture(f,{prepare:false,reference:true});
   const browser=await chromium.launch({executablePath:process.env.WANDERER_BROWSER,args:['--no-sandbox','--disable-dev-shm-usage']});t.after(()=>browser.close());
   const context=await browser.newContext({viewport:{width:1280,height:900}});await context.grantPermissions(['clipboard-read','clipboard-write'],{origin:f.url()});
-  const page=await context.newPage();await page.goto(f.url()+'/#project='+setup.id,{waitUntil:'domcontentloaded'});
+  const page=await context.newPage();await keepCopyPopups(page);await page.goto(f.url()+'/#project='+setup.id,{waitUntil:'domcontentloaded'});
   const panel=page.getByRole('region',{name:'Automatic sequence production'});await panel.getByRole('button',{name:'Scene References',exact:true}).click();
   const card=panel.locator('.reference-review-card').first();
   assert.equal(await card.getByRole('button',{name:'Copy Prompt',exact:true}).count(),1,'each reference has one external prompt control');
@@ -39,7 +40,7 @@ for(const width of [1280,390]){
     const setup=await sequenceControlFixture(f,{prepare:false,reference:true});
     const browser=await chromium.launch({executablePath:process.env.WANDERER_BROWSER,args:['--no-sandbox']});
     t.after(()=>browser.close());
-    const page=await browser.newPage({viewport:{width,height:844}});
+    const page=await browser.newPage({viewport:{width,height:844}});await keepCopyPopups(page);
     await page.goto(f.url()+'/#project='+setup.id);
     await page.getByRole('button',{name:'Copy Missing Reference Prompts (1)'}).first().click();
     await page.getByRole('dialog').waitFor();
@@ -63,7 +64,7 @@ test('a completed AI reference review is visible in the draft layout',async t=>{
   assert.equal(route.status,200,JSON.stringify(route.body));
   const browser=await chromium.launch({executablePath:process.env.WANDERER_BROWSER,args:['--no-sandbox','--disable-dev-shm-usage']});
   t.after(()=>browser.close());
-  const page=await browser.newPage({viewport:{width:1280,height:900}});
+  const page=await browser.newPage({viewport:{width:1280,height:900}});await keepCopyPopups(page);
   await page.goto(f.url()+'/#project='+setup.id,{waitUntil:'domcontentloaded'});
   const panel=page.getByRole('region',{name:'Automatic sequence production'});
   await panel.getByRole('button',{name:'Scene References',exact:true}).click();
@@ -112,7 +113,7 @@ test('a redo review offers its suggested wording to copy, never a regeneration',
   assert.equal(route.status,200,JSON.stringify(route.body));
   const browser=await chromium.launch({executablePath:process.env.WANDERER_BROWSER,args:['--no-sandbox','--disable-dev-shm-usage']});
   t.after(()=>browser.close());
-  const page=await browser.newPage({viewport:{width:1280,height:900}});
+  const page=await browser.newPage({viewport:{width:1280,height:900}});await keepCopyPopups(page);
   await page.goto(f.url()+'/#project='+setup.id,{waitUntil:'domcontentloaded'});
   const panel=page.getByRole('region',{name:'Automatic sequence production'});
   await panel.getByRole('button',{name:'Scene References',exact:true}).click();
@@ -144,7 +145,7 @@ for(const width of [1280,390])test('the recorded evidence is readable where the 
   store.close();
   const browser=await chromium.launch({executablePath:process.env.WANDERER_BROWSER,args:['--no-sandbox','--disable-dev-shm-usage']});
   t.after(()=>browser.close());
-  const page=await browser.newPage({viewport:{width,height:900}});
+  const page=await browser.newPage({viewport:{width,height:900}});await keepCopyPopups(page);
   await page.goto(f.url()+'/#project='+setup.id,{waitUntil:'domcontentloaded'});
   const panel=page.getByRole('region',{name:'Automatic sequence production'});
   await panel.getByRole('button',{name:'Scene References',exact:true}).click();
@@ -166,7 +167,7 @@ test('the missing-reference prompt asks for exactly the references the button co
   assert.ok(rows.length>1,'the plan has more than one reference');
   const browser=await chromium.launch({executablePath:process.env.WANDERER_BROWSER,args:['--no-sandbox']});
   t.after(()=>browser.close());
-  const page=await browser.newPage({viewport:{width:1280,height:844}});
+  const page=await browser.newPage({viewport:{width:1280,height:844}});await keepCopyPopups(page);
   await page.goto(f.url()+'/#project='+setup.id);
   const button=page.getByRole('button',{name:/^Copy Missing Reference Prompts \(\d+\)$/}).first();
   const counted=Number((await button.innerText()).match(/\((\d+)\)/)[1]);
@@ -188,7 +189,7 @@ test('an uploaded reference version shows no empty seed label',async t=>{
   assert.equal(approved.status,200,JSON.stringify(approved.body));
   const browser=await chromium.launch({executablePath:process.env.WANDERER_BROWSER,args:['--no-sandbox']});
   t.after(()=>browser.close());
-  const page=await browser.newPage({viewport:{width:1280,height:844}});
+  const page=await browser.newPage({viewport:{width:1280,height:844}});await keepCopyPopups(page);
   await page.goto(f.url()+'/#project='+setup.id);
   const panel=page.getByRole('region',{name:'Automatic sequence production'});
   await panel.getByRole('button',{name:'Scene References',exact:true}).click();
@@ -201,7 +202,7 @@ for(const width of [1280,390])test('the interactive prompt button takes its own 
   const f=await app(t),setup=await sequenceControlFixture(f,{prepare:false,reference:true});
   const browser=await chromium.launch({executablePath:process.env.WANDERER_BROWSER,args:['--no-sandbox']});
   t.after(()=>browser.close());
-  const page=await browser.newPage({viewport:{width,height:844}});
+  const page=await browser.newPage({viewport:{width,height:844}});await keepCopyPopups(page);
   await page.goto(f.url()+'/#project='+setup.id);
   const card=page.locator('.reference-review-card').first();
   const button=card.getByRole('button',{name:'Copy interactive prompt'});

@@ -1,3 +1,4 @@
+import {armCopy} from './copy-text.ts';
 import {useEffect,useRef,useState} from 'react';
 import {Bookmark,Dna,MessagesSquare,Plus,Trash2} from 'lucide-react';
 import {StoryDna} from './story-dna.tsx';
@@ -221,7 +222,7 @@ export function StoryDiscovery({online,route,limits,jobs,dnaJobs,openSettings,cr
               {running&&!writing?' · Another reply is being written.':''}</small>
             <button type="submit" className="primary" disabled={!online||!!busy||!draft.text.trim()||!!route&&(!!running||blocked)}>{route?<><AiMark/>Send</>:'Save idea'}</button></div>
           <div className="inline discovery-outside">
-            <button type="button" className="text-button" disabled={!online||!!busy} onClick={copyPrompt}>Copy Discovery Prompt</button>
+            <button type="button" className="text-button" disabled={!online||!!busy} onClick={()=>{armCopy();copyPrompt();}}>Copy Discovery Prompt</button>
             <button type="button" className="text-button" disabled={!online||!!busy||!!writing} onClick={()=>setOutside('import')}>Import AI Response</button></div>
         </form>}
       </div>}
