@@ -153,7 +153,8 @@ try {
   const {job,creative}=failed;
   const receiptDb=new DatabaseSync(join(dir,'wanderer.sqlite'),{readOnly:true});
   try{
-    const receipts=receiptDb.prepare('SELECT ordinal,result,spec,prompt_hash,schema_hash,result_meta FROM creative_response_receipts WHERE job_id=? ORDER BY ordinal').all(job.id);
+    const receipts=receiptDb.prepare("SELECT r.ordinal,r.job_id,r.result,r.spec,r.prompt_hash,r.schema_hash,r.result_meta,j.state FROM creative_response_receipts r JOIN creative_jobs j ON j.id=r.job_id WHERE j.process='scene-shots' ORDER BY r.ordinal").all();
+    assert.deepEqual(receipts.map(x=>[x.ordinal,x.state,x.job_id===job.id]),[[1,'completed',false],[2,'failed',true]],'the answer that could not be saved belongs to the failed scene');
     assert.equal(receipts.length,2,'each individual batch answer is durable before validation');
     assert.deepEqual(receipts.map(x=>JSON.parse(x.result).shots[0].seconds),[15,9]);
     assert.ok(receipts.every(x=>x.prompt_hash.length===64&&x.schema_hash.length===64&&JSON.parse(x.result_meta).usage.input===210));
@@ -177,9 +178,9 @@ try {
   },job.project_id);
   assert.equal(historyCheck.history.total,3);
   assert.equal(JSON.parse(historyCheck.detail.result).shots[0].seconds,9);
-  assert.equal(historyCheck.preview.count,1);
-  assert.equal(historyCheck.applied.count,1);
-  assert.equal(historyCheck.after.total,2);
+  assert.equal(historyCheck.preview.count,2);
+  assert.equal(historyCheck.applied.count,2);
+  assert.equal(historyCheck.after.total,1);
   assert.ok(historyCheck.after.items.every(x=>x.state==='failed'));
   await page.evaluate(()=>Object.defineProperty(navigator,'clipboard',{configurable:true,value:{
     writeText:async text=>{window.__copiedResponse=text;},

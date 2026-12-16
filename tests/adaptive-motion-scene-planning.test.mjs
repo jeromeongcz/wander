@@ -99,7 +99,11 @@ test('protected manual directions survive policy regeneration and cannot be sile
  const next=compile(draft,true),current=next.scenes[0].production.shots[0].sequences.find(s=>s.fullFrame);
  assert.equal(current.stateDirections[0].manualOverride,true);assert.equal(current.stateDirections[0].framing,'Full body, low angle');
  const changed=response(draft,true);changed.shots[0].states[0].description='Mateo starts from a different composition';
- assert.throws(()=>compileScene(changed,draft,draft.scenes[0],p,config,'adaptive-scene'),/manually protected/);
+ // A regeneration that words the protected frame differently used to be refused whole. The protected frame now replaces the AI's version of it.
+ const notes=[],reworded=compileScene(changed,draft,draft.scenes[0],p,config,'adaptive-scene',notes).scenes[0].production.shots[0].sequences.find(s=>s.fullFrame);
+ assert.doesNotMatch(JSON.stringify(reworded),/Mateo starts from a different composition/);
+ assert.deepEqual(reworded.stateDirections.filter(d=>d.manualOverride).map(d=>d.framing),['Full body, low angle']);
+ assert.match(notes.join(' '),/kept the visual state you edited by hand/);
 });
 
 test('concurrency uses actual half-open interval overlap instead of counting every action in the shot',()=>{

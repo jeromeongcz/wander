@@ -767,24 +767,33 @@ test('four-scene planning batches preserve saved work, resume missing scenes and
   const ids=doc.staging.scenes.map(x=>x.id);
   const all=await f.doc(id,'generate',{version:doc.version,stage:'scene-shots',sceneBatch:'all',sceneIds:ids,force:true});
   assert.equal(all.status,202,JSON.stringify(all.body));
-  await f.wait(all.body.id,'failed');
+  // One scene that cannot be saved does not stop the others. It gets its own failed job, holding its paid answer.
+  await f.wait(all.body.id,'completed');
   doc=await current();
-  assert.deepEqual(requests,['Scene 1','Scene 2','Scene 3']);
-  assert.deepEqual(doc.staging.scenes.map(x=>x.planned),[true,true,false,false]);
-  const saved=structuredClone(doc.draft.scenes.slice(0,2));
+  assert.deepEqual(requests,['Scene 1','Scene 2','Scene 3','Scene 4']);
+  assert.deepEqual(doc.staging.scenes.map(x=>x.planned),[true,true,false,true]);
+  const jobs=(await f.state()).jobs,batchJob=jobs.find(job=>job.id===all.body.id);
+  assert.equal(batchJob.stage,'3 of 4 scenes saved');
+  assert.match(batchJob.detail,/Scene 3.*Shot lengths/);
+  const sceneJobs=jobs.filter(job=>job.state==='failed'&&job.process==='scene-shots');
+  assert.equal(sceneJobs.length,1);
+  assert.match(sceneJobs[0].detail,/^Scene 3: Shot lengths/);
+  assert.equal(sceneJobs[0].creativeRecoveryReview,true);
+  const saved=structuredClone(doc.draft.scenes.slice(0,2)),fourth=structuredClone(doc.draft.scenes[3]);
   const rejected=await f.doc(id,'generate',{version:doc.version,stage:'scene-shots',sceneBatch:'missing',sceneIds:ids,force:true});
   assert.equal(rejected.status,400);
-  const missing=await f.doc(id,'generate',{version:doc.version,stage:'scene-shots',sceneBatch:'missing',sceneIds:ids.slice(2),force:true});
+  const missing=await f.doc(id,'generate',{version:doc.version,stage:'scene-shots',sceneBatch:'missing',sceneIds:[ids[2]],force:true});
   assert.equal(missing.status,202,JSON.stringify(missing.body));
   await f.wait(missing.body.id,'completed');
   doc=await current();
   assert.deepEqual(doc.draft.scenes.slice(0,2),saved);
+  assert.deepEqual(doc.draft.scenes[3],fourth);
   assert.equal(doc.staging.complete,true);
   assert.equal(doc.approved,null);
   const repeat=await f.doc(id,'generate',{version:doc.version,stage:'scene-shots',sceneBatch:'all',sceneIds:ids,force:true});
   assert.equal(repeat.status,202,JSON.stringify(repeat.body));
   await f.wait(repeat.body.id,'completed');
-  assert.deepEqual(requests,['Scene 1','Scene 2','Scene 3','Scene 3','Scene 4','Scene 1','Scene 2','Scene 3','Scene 4']);
+  assert.deepEqual(requests,['Scene 1','Scene 2','Scene 3','Scene 4','Scene 3','Scene 1','Scene 2','Scene 3','Scene 4']);
   assert.equal((await current()).staging.complete,true);
 
   legacySpeech=true;
@@ -804,6 +813,91 @@ test('four-scene planning batches preserve saved work, resume missing scenes and
   assert.equal(used.status,200,JSON.stringify(used.body));
   assert.equal((await current()).draft.scenes[0].production.shots[0].fields.Narration,doc.draft.scenes[0].narration);
   assert.deepEqual((await current()).draft.scenes.slice(1),doc.draft.scenes.slice(1));
+});
+
+async function stagedScenes(t,answer){
+  const raw=plan();
+  const scenes=Array.from({length:4},(_,i)=>({...raw.scenes[0],title:'Scene '+(i+1),seconds:[8,7,8,7][i]}));
+  const requests=[];
+  const f=await setup(t,async(_route,prompt,schema)=>{
+    let result;
+    if(schema.properties?.scenes&&!schema.properties.scenes.items.properties.production){
+      result={title:raw.title,logline:raw.logline,storyArc:raw.storyArc,script:[],characters:raw.characters.map(({name,description})=>({name,description})),environments:raw.environments.map(({name,description})=>({name,description})),props:[],scenes:scenes.map(({title,seconds,beat,narration,dialogue,characters,environment,sourceIds})=>({title,seconds,beat,narration,dialogue,characters,environment,sourceIds}))};
+    }else{
+      const brief=JSON.parse(prompt.slice(prompt.lastIndexOf('\n')+1)),s=brief.scene;
+      requests.push(s.title);
+      result={objective:s.beat,emotion:'Quiet',style:[],shots:[{title:s.title+' wide',seconds:s.seconds-(answer(s.title,requests)?0:4),fields:[{key:'Objective',value:s.beat},{key:'Framing',value:'Wide view'}],characterIds:brief.characters.map(x=>x.id),objectIds:[],camera:'Static',narrationWords:s.narration.trim().split(/\s+/).length,dialogueLines:s.dialogue.length,states:[{at:0,description:'Complete forest view',change:'new-composition',preserve:'Same forest',visibleSubjectIds:[brief.environment[0].id],focus:'Forest',framing:'Wide view',visibleText:''}],movements:[]}]};
+    }
+    return {result,actualModel:'fixture',usage:{input:210,output:300,reasoning:null}};
+  });
+  const cfg={...configDefault,sceneCount:4,duration:30,renderingStyle:'Photorealistic',details:{research:'disabled',fields:{'Production plan format':'Sequences'}}};
+  const created=await f.call('/projects',{title:'Four scenes',kind:'Original short story',format:'16:9',premise:'Mira crosses the grove.',config:cfg});
+  const id=created.body.id;
+  assert.equal((await f.call('/ai/routes',routes)).status,200);
+  const current=async()=>(await f.state()).creative[id];
+  const script=await f.doc(id,'generate',{version:(await current()).version,stage:'script'});
+  await f.wait(script.body.id,'completed');
+  assert.equal((await f.doc(id,'approve-script',{version:(await current()).version,confirmSources:true})).status,200);
+  const ids=(await current()).staging.scenes.map(x=>x.id);
+  const run=async(body,state)=>{
+    const job=await f.doc(id,'generate',{version:(await current()).version,stage:'scene-shots',force:true,...body});
+    assert.equal(job.status,202,JSON.stringify(job.body));
+    await f.wait(job.body.id,state);return job.body.id;
+  };
+  return {f,id,ids,current,run,requests};
+}
+
+test('generate all stops after two scenes in a row cannot be saved',async t=>{
+  const {f,ids,current,run,requests}=await stagedScenes(t,title=>title==='Scene 1');
+  const job=await run({sceneBatch:'all',sceneIds:ids},'completed');
+  assert.deepEqual(requests,['Scene 1','Scene 2','Scene 3']);
+  assert.deepEqual((await current()).staging.scenes.map(x=>x.planned),[true,false,false,false]);
+  const row=(await f.state()).jobs.find(x=>x.id===job);
+  assert.equal(row.stage,'1 of 4 scenes saved');
+  assert.match(row.detail,/two scenes in a row.*1 scene was not attempted/);
+});
+
+test('generate all reports a failure when no scene could be saved',async t=>{
+  const {f,ids,run,requests}=await stagedScenes(t,()=>false);
+  const job=await run({sceneBatch:'all',sceneIds:ids},'failed');
+  assert.deepEqual(requests,['Scene 1','Scene 2']);
+  const jobs=(await f.state()).jobs;
+  assert.equal(jobs.find(x=>x.id===job).creativeRetry,false);
+  assert.equal(jobs.filter(x=>x.id!==job&&x.state==='failed'&&x.creativeRecoveryReview).length,2);
+});
+
+test('a failed scene answer can still be recovered after other scenes are saved',async t=>{
+  let ok=false;
+  const {f,ids,current,run}=await stagedScenes(t,title=>title!=='Scene 1'||ok);
+  const failed=await run({sceneId:ids[0]},'failed');
+  const before=(await current()).version;
+  await run({sceneId:ids[1]},'completed');
+  assert.ok((await current()).version>before);
+  const other=structuredClone((await current()).draft.scenes[1]);
+  const db=new DatabaseSync(join(f.workspace,'wanderer.sqlite'));
+  try{
+    const stored=JSON.parse(db.prepare('SELECT result FROM creative_rejected WHERE job=?').get(failed).result);
+    stored.shots[0].seconds+=4;
+    db.prepare('UPDATE creative_rejected SET result=? WHERE job=?').run(JSON.stringify(stored),failed);
+  }finally{db.close();}
+  const preview=await f.call('/jobs/'+failed+'/creative-recover-preview',{});
+  assert.equal(preview.status,200,JSON.stringify(preview.body));
+  assert.deepEqual(preview.body.issues,[]);
+  const saved=await f.call('/jobs/'+failed+'/creative-recover',{token:preview.body.token});
+  assert.equal(saved.status,200,JSON.stringify(saved.body));
+  const doc=await current();
+  assert.deepEqual(doc.staging.scenes.map(x=>x.planned),[true,true,false,false]);
+  assert.deepEqual(doc.draft.scenes[1],other);
+});
+
+test('a failed scene answer is not offered over a newer plan for the same scene',async t=>{
+  let calls=0;
+  const {f,ids,current,run}=await stagedScenes(t,()=>++calls>1);
+  const failed=await run({sceneId:ids[0]},'failed');
+  await run({sceneId:ids[0]},'completed');
+  const newer=(await current()).draft;
+  assert.equal((await f.call('/jobs/'+failed+'/creative-recover-preview',{})).status,409);
+  assert.deepEqual((await current()).draft,newer);
 });
 
 test('creative approval needs the approved script and scene outlines, not every scene shot plan',async t=>{

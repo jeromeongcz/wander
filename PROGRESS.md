@@ -2,6 +2,18 @@
 
 - Cues in Narration and the other audio sections fold into one toggle per scene and, inside it, one per shot with its status. Only the first shot starts open. Choosing a line on the cue timeline or in the synchronization report opens the toggles around it. Test: `tests/browser-voice-clone-video.mjs` (1280, 390, 320 px).
 
+## Scene generation: fixes from the failure review (2026-12-16)
+
+- Narration word counts and dialogue line counts that are slightly off are divided again (at sentence ends where one is close). Counts nowhere near the script are still refused.
+- A registered character or prop that moves joins the shot. Movement intervals are fitted inside their shot.
+- Over-long titles and shot directions are shortened, a direction written twice is merged, a frame that only says "Unchanged" is dropped, and frames with one repeated description become a still.
+- More than 500 characters of narration in a shot becomes several narration lines in that shot. The request asks for a new visual state about every sentence or two, and a long narrated still is noted on the draft.
+- Regenerating a scene keeps frames that were edited by hand, including their shot's title and ID.
+- Generate all continues past a scene that cannot be saved (stops after two in a row). Each such scene gets its own failed job with its paid answer and response receipt.
+- A failed scene answer stays recoverable after other saves in the project, as long as that scene and its request are unchanged.
+- Three existing tests asserted the old behavior (off-by-one refusal, batch stopping, reworded protected frame refused) and were updated.
+- Verification: typecheck; `npm test` 1354 pass, 4 skipped, 0 fail; `npm run test:browser` passes. Not run: a live provider request.
+
 ## Scene & shot planning: identity list mismatches no longer block a draft (2026-12-16)
 
 Reported: "Subject state overrides require distinct visible registered identities." and, on the previous attempt at the same scene, "Primary conditioning identity must be visible in this state." A visual state names its people and props in three places (visible list, main reference, per-subject directions), and the shot lists them again. The AI filled in one and left another out. The 2026-12-09 fixes covered one of these combinations.
