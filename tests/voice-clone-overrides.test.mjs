@@ -88,6 +88,7 @@ test('a shot voice changes that shot only', skip, async t => {
   const x = await cast(t);
   assert.equal((await x.over('shot', x.a.key)).status, 200);
   for (const l of await x.lines()) assert.deepEqual([l.voice, l.voiceFrom], l.shotId === x.all[0].shotId ? [x.a.key, 'shot'] : [x.narrator.key, 'narrator']);
+  assert.ok((await x.lines()).every(l => l.baseVoice === x.narrator.key && l.baseClone.name === 'Narrator'), 'the narrator itself is unchanged');
 });
 
 test('a line beats its shot, a shot beats its scene, and a scene beats the narrator', skip, async t => {
@@ -221,7 +222,7 @@ test('a Filipino video is narrated in a cloned voice as Tagalog', skip, async t 
   assert.equal((await x.choose(me.key)).status, 200);
   await x.run({ cloned: true });
   assert.deepEqual([...new Set(x.fake.languages())], ['tl']);
-  assert.ok((await x.lines()).every(l => l.pending?.voiceName === 'Jerome'));
+  assert.ok((await x.lines()).every(l => l.pending?.voiceName === 'Jerome' && l.engine === 'ZONOS3-Mini'));
 });
 
 test('a Filipino video cannot be given an English system voice', skip, async t => {

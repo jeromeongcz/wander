@@ -31,6 +31,33 @@ function DirectionEditor({production,cue}:{production:Production;cue:Cue}){
   </details>;
 }
 
+const scopeNames={cue:'This line',shot:'This shot',scene:'This scene',project:'Whole video, where no narrator or character voice is chosen'};
+const fromNames={cue:'set for this line',shot:'set for this shot',scene:'set for this scene',project:'the default for this video',narrator:'the narrator',character:'this character’s voice',default:'no voice chosen yet'};
+
+/** Which voice this line speaks in and why, with a way to give the line, its shot, its scene or the video another one. */
+function LineVoice({production,cue}:{production:Production;cue:Cue}){
+  const {sheet,busy,act}=production,options=sheet?.voiceOptions??[];
+  const [scope,setScope]=useState<keyof typeof scopeNames>('cue'),[voice,setVoice]=useState('');
+  if(!options.length||!cue.voiceFrom)return null;
+  const from=cue.voiceFrom,name=cue.clone?.name??options.find(option=>option.id===cue.voice)?.label;
+  const own=from==='cue'||from==='shot'||from==='scene'||from==='project'?from:null;
+  const save=(target:string,value:string|null)=>void act(value?'Saving voice':'Removing voice','/voice-override',{sequenceId:cue.id,scope:target,voice:value}).then(()=>setVoice(''));
+  return <details className="line-voice"><summary>Voice: {name?`${name} (${fromNames[from]})`:fromNames[from]}</summary>
+    <div className="form">
+      <label>Use a different voice for<select value={scope} disabled={busy} onChange={event=>setScope(event.target.value as keyof typeof scopeNames)}>
+        {Object.entries(scopeNames).map(([value,label])=><option key={value} value={value}>{label}</option>)}</select></label>
+      <label>Voice<select value={voice} disabled={busy} onChange={event=>setVoice(event.target.value)}>
+        <option value="">Choose a voice</option>{options.map(option=><option key={option.id} value={option.id}>{option.label}</option>)}</select></label>
+      {(scope==='shot'||scope==='scene')&&<small className="muted">Every line in it will speak in this voice, characters included, except lines with a voice of their own.</small>}
+      <small className="muted">A line’s own voice comes first, then its shot’s, its scene’s, its character’s or the narrator’s. Recordings you approved keep playing until you approve new ones.</small>
+      <div className="audio-cue-actions">
+        <button type="button" className="primary" disabled={busy||!voice} onClick={()=>save(scope,voice)}>Use this voice</button>
+        {own&&<button type="button" disabled={busy} onClick={()=>save(own,null)}>Remove the voice {fromNames[own].replace('the default','set as default')}</button>}
+      </div>
+    </div>
+  </details>;
+}
+
 /** One cue: what it says, when it plays, its recording and its mix. Exact settings stay folded away. */
 export function AudioCueCard({production,cue,shot,sequence,shotNumber}:{production:Production;cue:Cue;shot:Shot;sequence:Sequence;shotNumber:number}){
   const {project,scenes,assets,sheet,refresh,setError,setStatus,setWork,upload,setUpload,busy,waveformWork,setWaveformWork,setAsking,audioEditId,sceneIds,act}=production;
@@ -88,12 +115,13 @@ export function AudioCueCard({production,cue,shot,sequence,shotNumber}:{producti
       {version.compatible&&version.id&&<button type="button" disabled={busy} onClick={()=>void act('Restoring previous recording','/audio-restore',{sequenceId:cue.id,versionId:version.id})}>Restore recording</button>}
       {!version.compatible&&!version.blocked&&<button type="button" disabled={busy} onClick={()=>void act('Keeping earlier recording','/audio-restore',{sequenceId:cue.id,assetId:version.assetId,acceptDifferences:true})}>Keep this recording for this cue</button>}
     </div>)}</details>}
+    {speech&&<LineVoice production={production} cue={cue}/>}
     {speech&&<DirectionEditor key={cue.id+JSON.stringify(planned_cue(sheet,cue.id))} production={production} cue={cue}/>}
     <details><summary>Advanced</summary>
       {cue.assetId&&<CueMixEditor key={cue.id+':'+cue.assetId+':'+cue.mix.revision} src={media(cue.assetId)} title={cue.title} duration={cue.duration} mix={cue.mix} speech={speech} disabled={busy||!!waveformWork} onWaveformWork={setWaveformWork}
         onSave={edit=>void act('Saving cue mix','/audio-mix',{sequenceId:cue.id,assetId:cue.assetId,revision:cue.mix.revision,...edit})} onReset={()=>void act('Resetting cue mix','/audio-mix',{sequenceId:cue.id,assetId:cue.assetId,revision:cue.mix.revision,gain:1,trimStart:0,trimEnd:null,fadeIn:0,fadeOut:0})}/>}
-      {speech&&cue.language==='English'&&<label>{cue.kind==='narration'?'Project narration voice':'Voice for this character'}<select disabled={busy} value={cue.voice} onChange={event=>void act('Saving local voice','/voice',{sequenceId:cue.id,voice:event.target.value})}>
-        {!sheet!.voiceOptions?.some(option=>option.id===cue.voice)&&<option value={cue.voice}>Saved voice (not currently available)</option>}
+      {speech&&cue.language==='English'&&<label>{cue.kind==='narration'?'Project narration voice':'Voice for this character'}<select disabled={busy} value={cue.baseVoice} onChange={event=>void act('Saving local voice','/voice',{sequenceId:cue.id,voice:event.target.value})}>
+        {!sheet!.voiceOptions?.some(option=>option.id===cue.baseVoice)&&<option value={cue.baseVoice}>Saved voice (not currently available)</option>}
         {sheet!.voiceOptions?.map(option=><option key={option.id} value={option.id}>{option.label}</option>)}
       </select></label>}
       {speech&&cue.engine==='macOS system voice'&&<small>Local speech without phoneme timing. Captions use the measured audio duration.</small>}

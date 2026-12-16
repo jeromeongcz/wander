@@ -531,7 +531,7 @@ export function createSequenceProduction({store,creative,imagegen,publish,media,
     const audio=audioRows(id,loaded,{}).map(row=>{
       const {seq,shot,saved,voice,voiceFrom,key,waiting,overlong,delivery}=row;
       return {
-        id:seq.id,title:seq.name,shotId:shot.id,hasAudio:!!saved,kind:seq.kind,voice,voiceFrom,language,engine:language==='English'?englishVoiceEngine(voice):engine,
+        id:seq.id,title:seq.name,shotId:shot.id,hasAudio:!!saved,kind:seq.kind,voice,voiceFrom,...baseFacts(id,row.identity),language,engine:language==='English'||cloneVersionOf(voice)?englishVoiceEngine(voice):engine,
         delivery,assetId:saved?.asset_id??null,duration:saved?.duration??null,overlong,source:saved?(JSON.parse(saved.metadata).source??null):null,...voiceFacts(voice,saved),mix:cueMix(id,seq,key,saved),versions:audioHistory(id,row),
         pending:waiting?{assetId:waiting.asset_id,duration:waiting.duration,created:waiting.created,source:JSON.parse(waiting.metadata).source??'saved audio',
           overlong:['narration','dialogue'].includes(seq.kind)&&waiting.duration>row.slot+1/24,slot:row.slot,voiceName:takeVoiceName(waiting)}:null,
@@ -1563,6 +1563,11 @@ export function createSequenceProduction({store,creative,imagegen,publish,media,
       run('UPDATE sequence_voice_overrides SET voice=? WHERE project_id=? AND voice=?',after,id,before);
     });
     invalidate(id);publish();return {voice:after};
+  }
+  /** The narrator's or character's own voice, whatever a scene, shot or line says instead. */
+  function baseFacts(id,identity){
+    const baseVoice=identity?(get('SELECT voice FROM sequence_voices WHERE project_id=? AND identity=?',id,identity)?.voice??localVoices[0]):localVoices[0],version=cloneVersionOf(baseVoice);
+    return {baseVoice,baseClone:version?voices?.describe(version)??{name:'Deleted voice',version:0,state:'missing',sampleId:null}:null};
   }
   function takeVoiceName(take){
     let meta;try{meta=JSON.parse(take.metadata);}catch{return null;}

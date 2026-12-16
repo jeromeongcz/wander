@@ -11,18 +11,18 @@ const groups=[['clone','My cloned voices'],['premium','Premium voices'],['enhanc
 export function NarratorVoiceCard({production}:{production:Production}){
   const {sheet,base,busy,act,setError}=production;
   const cue=sheet?.audio.find(item=>item.kind==='narration');
-  const [voice,setVoice]=useState(cue?.voice??''),[pace,setPace]=useState(Math.round((cue?.delivery.pace??1)*100)),[pause,setPause]=useState(cue?.delivery.pause??0);
+  const [voice,setVoice]=useState(cue?.baseVoice??''),[pace,setPace]=useState(Math.round((cue?.delivery.pace??1)*100)),[pause,setPause]=useState(cue?.delivery.pause??0);
   const [sample,setSample]=useState(''),[hearing,setHearing]=useState(false),player=useRef<HTMLAudioElement>(null);
   // A saved change (or another tab) updates the card; unsaved edits stay until saved or reset.
-  useEffect(()=>{if(cue){setVoice(cue.voice);setPace(Math.round(cue.delivery.pace*100));setPause(cue.delivery.pause);}},[cue?.voice,cue?.delivery.pace,cue?.delivery.pause]);
+  useEffect(()=>{if(cue){setVoice(cue.baseVoice);setPace(Math.round(cue.delivery.pace*100));setPause(cue.delivery.pause);}},[cue?.baseVoice,cue?.delivery.pace,cue?.delivery.pause]);
   useEffect(()=>()=>{if(sample)URL.revokeObjectURL(sample);},[sample]);
   if(!sheet||!cue)return null;
-  if(cue.language!=='English')return <section className="narrator-card" aria-label="Narrator voice"><h4>Narrator voice</h4>
+  const options=sheet.voiceOptions??[],english=cue.language==='English',cloned=voice.startsWith('clone:'),pinned=voice===cue.baseVoice?cue.baseClone:null;
+  if(!english&&!options.length&&!cue.baseClone)return <section className="narrator-card" aria-label="Narrator voice"><h4>Narrator voice</h4>
     <p className="muted">{cue.engine?`${cue.language} narration uses ${cue.engine} on this computer.`:`No local ${cue.language} voice is set up. Upload a recording for each narration cue.`}</p></section>;
-  const options=sheet.voiceOptions??[],cloned=voice.startsWith('clone:'),pinned=voice===cue.voice?cue.clone:null;
   // The version a video already uses stays selected even when it is no longer offered for new videos.
-  const offered=options.some(item=>item.id===voice),installed=offered||(cloned&&voice===cue.voice);
-  const changed=voice!==cue.voice||pace!==Math.round(cue.delivery.pace*100)||pause!==cue.delivery.pause;
+  const offered=options.some(item=>item.id===voice),installed=offered||(cloned&&voice===cue.baseVoice);
+  const changed=voice!==cue.baseVoice||pace!==Math.round(cue.delivery.pace*100)||pause!==cue.delivery.pause;
   const hear=async()=>{
     setHearing(true);setError('');
     try{const url=await requestAudio(base+'/voice-audition',{voice,pace:pace/100,pause});setSample(url);setTimeout(()=>void player.current?.play(),50);}
@@ -30,16 +30,17 @@ export function NarratorVoiceCard({production}:{production:Production}){
     finally{setHearing(false);}
   };
   const save=async()=>{
-    if(voice!==cue.voice)await act('Saving narrator voice','/voice',{sequenceId:cue.id,voice});
+    if(voice!==cue.baseVoice)await act('Saving narrator voice','/voice',{sequenceId:cue.id,voice});
     if(!cloned)await act('Saving narrator delivery','/voice-delivery',{sequenceId:cue.id,pace:pace/100,pause});
   };
   return <section className="narrator-card" aria-label="Narrator voice">
     <h4>Narrator voice</h4>
     <label>Voice<select value={voice} disabled={busy} onChange={event=>setVoice(event.target.value)}>
-      {!offered&&<option value={voice}>{pinned?pinned.name+(pinned.state==='historical'?' (earlier version)':pinned.state==='ready'?'':` (${pinned.state})`):voice.startsWith('cmu_us_')?'Default Flite voice (choose another if it is not installed)':'Saved voice (not currently available)'}</option>}
+      {!offered&&<option value={voice}>{pinned?pinned.name+(pinned.state==='historical'?' (earlier version)':pinned.state==='ready'?'':` (${pinned.state})`):voice.startsWith('cmu_us_')?(english?'Default Flite voice (choose another if it is not installed)':'Choose a cloned voice'):'Saved voice (not currently available)'}</option>}
       {groups.map(([quality,name])=>{const list=options.filter(item=>item.quality===quality);return list.length?<optgroup key={quality} label={name}>{list.map(item=><option key={item.id} value={item.id}>{item.label}</option>)}</optgroup>:null;})}
       {options.some(item=>!item.quality)&&<optgroup label="Flite">{options.filter(item=>!item.quality).map(item=><option key={item.id} value={item.id}>{item.label}</option>)}</optgroup>}
     </select></label>
+    {!english&&<p className="muted cloned-note">{cue.language} in a cloned voice is experimental. Listen to each line closely before you approve it.</p>}
     {!options.some(item=>item.quality==='premium'||item.quality==='enhanced')&&options.some(item=>item.quality)&&<small className="muted">Only standard voices are installed. Enhanced and Premium voices sound more natural; add them in macOS System Settings, then reload.</small>}
     {cloned?<>
       {pinned&&notes[pinned.state]&&<p className="muted cloned-note">{notes[pinned.state]}</p>}
@@ -51,7 +52,7 @@ export function NarratorVoiceCard({production}:{production:Production}){
     <div className="audio-cue-actions">
       {!cloned&&<button type="button" disabled={busy||hearing||!installed} onClick={()=>void hear()}><Play size={15} aria-hidden="true"/> {hearing?'Making sample…':'Hear a sample'}</button>}
       <button type="button" className="primary" disabled={busy||!changed||!installed} onClick={()=>void save()}>Save narrator voice</button>
-      <button type="button" disabled={busy||!changed} onClick={()=>{setVoice(cue.voice);setPace(Math.round(cue.delivery.pace*100));setPause(cue.delivery.pause);}}>Discard</button>
+      <button type="button" disabled={busy||!changed} onClick={()=>{setVoice(cue.baseVoice);setPace(Math.round(cue.delivery.pace*100));setPause(cue.delivery.pause);}}>Discard</button>
     </div>
     {sample&&<audio ref={player} controls src={sample} aria-label="Narrator voice sample"/>}
     <small className="muted">Changing the voice, pace or pauses does not touch recordings already made. They keep playing until you make a new take and approve it.</small>
