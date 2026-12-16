@@ -151,7 +151,7 @@ export function buildPrompt(project,config,plan,index,change,continuity,baseline
   const brief={
     renderingTechnique:resolveRenderingStyle(migrateVisualConfig(config).renderingStyle)?.positive,
     stylePriority:'Keep the explicitly selected rendering technique across character, environment, object and shot direction. Art direction refines the technique; genre and visual theme do not replace it.',
-    project:project.title,kind:project.kind,format:project.format,idea:project.premise.slice(0,3600),
+    project:project.title,kind:project.kind,format:project.format,idea:project.premise,
     genre:config.genre,style:migrateVisualConfig(config).renderingStyle,visualTheme:migrateVisualConfig(config).visualTheme,renderingStyle:migrateVisualConfig(config).renderingStyle,language:config.language,quality:config.quality,plannedSeconds:config.duration,...(config.sceneCount>0?{requiredSceneCount:config.sceneCount}:{}),
     ...(config.details?{productionBrief:config.details.fields}:{}),useDialogue:config.dialogue,captions:config.captions,sources:sourceInput,
     ...(baseline?{existingIdentities:[...baseline.characters,...baseline.environments,...baseline.props].map(x=>({id:(x.identity??x).id,name:x.name,approved:(x.identity??x).approved})),existingScenes:baseline.scenes.map(s=>({id:s.production.id,title:s.title})),approvedStyle:baseline.artDirection?.approved?baseline.artDirection.fields:null}:{}),

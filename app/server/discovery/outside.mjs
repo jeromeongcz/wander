@@ -11,7 +11,7 @@ export function createOutside({store,conversations}){
       const mode=body.mode??'auto';
       if(!discoveryModes.includes(mode))throw new DiscoveryError(400,'Choose a supported mode.');
       if(body.conversationId)conversations.found(body.conversationId);
-      return {prompt:externalPrompt(body.conversationId?conversations.messages(body.conversationId):[],mode)};
+      return {prompt:externalPrompt(body.conversationId?conversations.messages(body.conversationId):[],mode,body.conversationId?conversations.settings(body.conversationId):null)};
     },
     /** Checks a pasted answer. It is saved only when `apply` is true, after the user has seen what will be kept. */
     bring(body){

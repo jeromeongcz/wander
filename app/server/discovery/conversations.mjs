@@ -1,6 +1,7 @@
 import {randomUUID} from 'node:crypto';
 import {mkdir} from 'node:fs/promises';
 import {join} from 'node:path';
+import {publicConfig} from './intelligent.mjs';
 
 export const messageLimit=4000;
 export {firstLine,clientKey};
@@ -68,7 +69,7 @@ export async function createDiscovery({store,dir}){
   `);
   // Columns added after the first version of these tables.
   for(const [table,column,type] of [['discovery_conversations','confirmed_route',"TEXT NOT NULL DEFAULT ''"],
-    ['discovery_messages','origin',"TEXT NOT NULL DEFAULT 'user'"],['discovery_messages','note',"TEXT NOT NULL DEFAULT ''"],
+    ['discovery_conversations','intelligent','TEXT'],['discovery_messages','origin',"TEXT NOT NULL DEFAULT 'user'"],['discovery_messages','note',"TEXT NOT NULL DEFAULT ''"],
     ['discovery_messages','route','TEXT'],['discovery_messages','usage','TEXT'],['discovery_messages','refine','INTEGER'],['discovery_messages','research','TEXT']])
     if(!all(`PRAGMA table_info(${table})`).some(c=>c.name===column))store.exec(`ALTER TABLE ${table} ADD COLUMN ${column} ${type}`);
   const found=id=>{
@@ -100,6 +101,14 @@ export async function createDiscovery({store,dir}){
         savedId:saved.get(r.id)?.id??null,savedEdited:!!saved.get(r.id)?.edited}))}));
   };
   /** An answer and its cards. A card that revises an earlier one joins that idea as a new version; nothing is overwritten. */
+  const settings=id=>{const value=get('SELECT intelligent FROM discovery_conversations WHERE id=?',id)?.intelligent;return value?JSON.parse(value):null;};
+  /** A new version of a full story keeps whatever the answer left out: an omission is never a deletion. */
+  const keep=(card,parent)=>{
+    const before=JSON.parse(parent.card);
+    if(!before.story)return card;
+    const story=Object.fromEntries(Object.entries(before.story).map(([key,value])=>[key,card.story?.[key]||value]));
+    return {...card,hook:card.hook||before.hook,details:card.details||before.details,genre:card.genre||before.genre,durationSeconds:card.durationSeconds||before.durationSeconds,story};
+  };
   const addReply=(conversation,{reply,cards,note,research=null},{origin,route=null,usage=null,key=null,ideaId=null,now=Date.now()})=>{
     // An answer to "refine #n" with one card is a new version of #n, whether or not the answer says so.
     const asked=get('SELECT role,refine FROM discovery_messages WHERE conversation_id=? ORDER BY seq DESC LIMIT 1',conversation);
@@ -107,13 +116,32 @@ export async function createDiscovery({store,dir}){
     const message=append(conversation,reply,key,now,{role:'assistant',origin,note,route,usage,research});
     let number=get('SELECT coalesce(max(number),0) AS n FROM discovery_revisions WHERE conversation_id=?',conversation).n;
     for(const {revises,...card} of cards){
-      const parent=revises?get('SELECT id,idea_id FROM discovery_revisions WHERE conversation_id=? AND number=?',conversation,revises):null;
-      run('INSERT INTO discovery_revisions VALUES (?,?,?,?,?,?,?,?)',randomUUID(),parent?.idea_id??ideaId??randomUUID(),parent?.id??null,conversation,message,++number,JSON.stringify(card),now);
+      const parent=revises?get('SELECT id,idea_id,card FROM discovery_revisions WHERE conversation_id=? AND number=?',conversation,revises):null;
+      run('INSERT INTO discovery_revisions VALUES (?,?,?,?,?,?,?,?)',randomUUID(),parent?.idea_id??ideaId??randomUUID(),parent?.id??null,conversation,message,++number,JSON.stringify(parent&&origin!=='restored'&&origin!=='saved'?keep(card,parent):card),now);
     }
     return message;
   };
   return {
-    found,create,messages,addReply,sent,
+    found,create,messages,addReply,sent,settings,
+    /** Intelligent Discovery: a new conversation that remembers its settings and starts with them as the first message. */
+    startIntelligent(config,text,title,body){
+      const key=clientKey(body.clientKey),before=sent(key);
+      if(before)return {id:before.conversation_id,created:false};
+      const now=Date.now();
+      const id=tx(()=>{const made=create(title,now);run('UPDATE discovery_conversations SET intelligent=? WHERE id=?',JSON.stringify(config),made);append(made,text,key,now);return made;});
+      return {id,created:true};
+    },
+    /** An earlier version of a story, brought back as its newest version. The versions in between stay. */
+    restore(id,revisionId){
+      found(id);
+      const row=get('SELECT * FROM discovery_revisions WHERE id=? AND conversation_id=?',String(revisionId??''),id);
+      if(!row)throw new DiscoveryError(404,'That version is not in this conversation.');
+      if(get("SELECT 1 FROM discovery_jobs WHERE conversation_id=? AND state='running'",id))throw new DiscoveryError(409,'A reply is being written. Wait for it or cancel it first.');
+      const latest=get('SELECT number FROM discovery_revisions WHERE conversation_id=? AND idea_id=? ORDER BY number DESC LIMIT 1',id,row.idea_id).number;
+      if(latest===row.number)throw new DiscoveryError(409,'That is already the newest version.');
+      tx(()=>addReply(id,{reply:`Version #${row.number}, restored.`,cards:[{...JSON.parse(row.card),revises:latest}],note:''},{origin:'restored'}));
+      return {id};
+    },
     /** Newest first. A search matches the title, any message or any card, as plain text. */
     list(query=''){
       const words=String(query).trim().slice(0,200);
@@ -124,9 +152,9 @@ export async function createDiscovery({store,dir}){
         ORDER BY c.updated DESC,c.rowid DESC`,words);
     },
     read(id){
-      const {confirmed_route:confirmedRoute,...row}=found(id);
+      const {confirmed_route:confirmedRoute,intelligent,...row}=found(id);
       const job=get('SELECT id,message_id AS messageId,state,stage,detail FROM discovery_jobs WHERE conversation_id=? ORDER BY created DESC,rowid DESC LIMIT 1',id)??null;
-      return {...row,confirmedRoute,messages:messages(id),job};
+      return {...row,confirmedRoute,intelligent:intelligent?publicConfig(JSON.parse(intelligent)):null,messages:messages(id),job};
     },
     /** A conversation exists only once it has a first message. */
     start(body){

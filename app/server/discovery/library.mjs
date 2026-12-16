@@ -34,8 +34,9 @@ export function createLibrary({store,conversations}){
     },
     /** Changes the saved copy only. The conversation it came from keeps what was written there. */
     edit(id,body){
-      const {sources=[],sourcesChecked=false}=JSON.parse(found(id).card);
-      const card=readCard(body);
+      const {sources=[],sourcesChecked=false,story}=JSON.parse(found(id).card);
+      // The form edits the main fields; the rest of a full story stays as it was.
+      const card=readCard(story?{...body,story}:body);
       if(!card)throw new DiscoveryError(400,`A story needs a title, a premise and a type (${storyTypes.join(', ')}).`);
       run('UPDATE discovery_saved SET card=?,edited=1,updated=? WHERE id=?',JSON.stringify({...cardOnly(card),sources,sourcesChecked}),Date.now(),id);
       return {id};

@@ -46,6 +46,7 @@ import { createDiscoveryJobs } from './discovery/jobs.mjs';
 import { createOutside } from './discovery/outside.mjs';
 import { createLibrary } from './discovery/library.mjs';
 import { createStoryDna, StoryDnaError } from './story-dna/index.mjs';
+import { openingMessage, readConfig } from './discovery/intelligent.mjs';
 import { createRequirements } from './references/requirements.mjs';
 import { createReferenceUpload } from './references/reference-upload.mjs';
 import { createProviders } from './creative/providers.mjs';
@@ -79,6 +80,12 @@ function member(x, values, name) {
 function expect(row, name) {
   if (!row) throw new Fault(404, `${name} not found.`);
   return row;
+}
+/** A project's story idea may be long. Everything else in the request keeps the ordinary size limit. */
+async function projectBody(req) {
+  const body=await jsonBody(req,200_000);
+  if(body&&typeof body==='object'&&Buffer.byteLength(JSON.stringify({...body,premise:undefined}))>16_384)throw new Fault(413,'Request is too large.');
+  return body;
 }
 async function jsonBody(req,max=16_384) {
   if (req.headers['content-type'] !== 'application/json') throw new Fault(415, 'Expected JSON.');
@@ -371,7 +378,7 @@ export async function start({port=4318, dir=join(mainDir,'workspace'), developme
     const p=url.pathname;
     const method=req.method;
     // Story Discovery: conversations that belong to no project. They are read here, never through the polled state.
-    const talk=new RegExp(`^/api/discovery/conversations(?:/(${uuid})(/messages|/reply)?)?$`).exec(p);
+    const talk=new RegExp(`^/api/discovery/conversations(?:/(${uuid})(/messages|/reply|/restore)?)?$`).exec(p);
     if(talk){
       const [,id,part]=talk,messages=part==='/messages';
       try{
@@ -380,6 +387,12 @@ export async function start({port=4318, dir=join(mainDir,'workspace'), developme
         if(method==='POST'){
           const body=await jsonBody(req,32_000);
           if(part==='/reply')return reply(res,202,replies.ask(id,body));
+          if(part==='/restore')return reply(res,201,discovery.restore(id,body.revisionId));
+          if(!id&&body.intelligent!==undefined){
+            const config=readConfig(body.intelligent,storyDna);
+            const {created,...saved}=discovery.startIntelligent(config,openingMessage(config),config.direction+(config.genre?' · '+config.genre:''),body);
+            return reply(res,created?201:200,saved);
+          }
           if(id&&!part)return reply(res,200,discovery.rename(id,body));
           const {created,...saved}=messages?discovery.say(id,body):discovery.start(body);
           return reply(res,created?201:200,saved);
@@ -873,9 +886,9 @@ export async function start({port=4318, dir=join(mainDir,'workspace'), developme
       return reply(res,op==='generate'?202:200,await creative[map[op]](id,b));
     }
     if (method==='POST'&&p==='/api/projects') {
-      const b=await jsonBody(req), id=randomUUID();
+      const b=await projectBody(req), id=randomUUID();
       const typed=typeof b.title==='string'&&b.title.trim()!=='';
-      if (b.premise!==undefined&&(typeof b.premise!=='string'||b.premise.length>8000))
+      if (b.premise!==undefined&&(typeof b.premise!=='string'||b.premise.length>40_000))
         throw new Fault(400,'The production notes may not exceed 8,000 characters.');
       const insert=()=>run('INSERT INTO projects (id,title,format,kind,premise,step,updated,title_custom) VALUES (?,?,?,?,?,?,?,?)',id,
         typed?required(b.title,100,'title'):'Untitled video',
@@ -894,14 +907,14 @@ export async function start({port=4318, dir=join(mainDir,'workspace'), developme
     }
     let match=idRoute('projects').exec(p);
     if (method==='POST'&&match) {
-      const b=await jsonBody(req);
+      const b=await projectBody(req);
       const project=expect(get('SELECT * FROM projects WHERE id=?',match[1]),'Project');
       if (b.step!==undefined && (!Number.isInteger(b.step) || b.step<0 || b.step>3))
         throw new Fault(400,'Invalid workflow step.');
       if (b.step!==undefined) gates.requireStep(project.id,b.step);
       if ((['premise','kind','format'].some(k=>b[k]!==undefined&&b[k]!==project[k]))&&creative.read(project.id).approved)
         throw new Fault(409,'Unlock the approved creative plan before changing the concept, content type or aspect ratio.');
-      if (b.premise!==undefined && (typeof b.premise!=='string'||b.premise.length>8000))
+      if (b.premise!==undefined && (typeof b.premise!=='string'||b.premise.length>40_000))
         throw new Fault(400,'The production notes may not exceed 8,000 characters.');
       let title=project.title,custom=project.title_custom;
       if (b.title!==undefined) {

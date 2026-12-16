@@ -170,9 +170,14 @@ export async function createStoryDna({store,dir,publish,creative,adapters,recogn
   }
 
   return {
+    /** The newest finished DNA of a profile, for Intelligent Discovery, or null. */
+    ready(id){
+      const row=get('SELECT * FROM dna_profiles WHERE id=? AND archived=0',id),revision=row&&current(id);
+      return revision?{id,name:row.name,version:revision.number,guidance:revision.guidance,doNotCopy:JSON.parse(revision.do_not_copy)}:null;
+    },
     list(){
       return {profiles:all('SELECT * FROM dna_profiles ORDER BY archived,updated DESC,rowid DESC').map(row=>({id:row.id,name:row.name,description:row.description,
-        references:get('SELECT count(*) AS n FROM dna_references WHERE profile_id=?',row.id).n,status:statusOf(row,current(row.id),lastJob(row.id))}))};
+        references:get('SELECT count(*) AS n FROM dna_references WHERE profile_id=?',row.id).n,version:current(row.id)?.number??null,status:statusOf(row,current(row.id),lastJob(row.id))}))};
     },
     read(id){
       const row=found(id),revision=current(id),job=lastJob(id);

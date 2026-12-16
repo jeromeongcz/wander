@@ -2,6 +2,15 @@
 
 - Cues in Narration and the other audio sections fold into one toggle per scene and, inside it, one per shot with its status. Only the first shot starts open. Choosing a line on the cue timeline or in the synchronization report opens the toggles around it. Test: `tests/browser-voice-clone-video.mjs` (1280, 390, 320 px).
 
+## Story DNA Phase 3: Intelligent Discovery (branch feature/intelligent-discovery, stacked on feature/story-dna-media)
+
+- A new discovery has two modes, **Quick** (unchanged, the default) and **Intelligent**: genre, six creative directions, optional Story DNA (up to 3 profiles, Light / Balanced / Strong), 1–6 ideas, length and free instructions. **Discover Stories** opens an ordinary conversation, so refining, saving and Create Project are the existing ones.
+- Ideas carry a full `story` object (synopsis, world rules, characters, conflict, foreshadowing, revelation, ending, payoff, strengths, concerns and more). The DNA version used is pinned to the conversation; reference texts are never sent.
+- No field is dropped: refinements send the whole story and omitted fields are kept from the previous version; saving, saved edits, restore and Create Project keep everything. An over-large answer is rejected instead of cut. Earlier versions have **Restore this version**.
+- Story ideas on a project now hold 40,000 characters (was 8,000), and script planning reads the whole idea (was the first 3,600 characters). A story over 40,000 is reported, not shortened.
+- Tests: `tests/intelligent-discovery.test.mjs`, `tests/browser-intelligent-discovery.mjs`.
+- Verified with real requests (Codex gpt-6-luna medium, DNA built from the user's 10 transcripts): three ideas in 37 s; **Change ending** took 18 s, changed ending, payoff, strengths and concerns and left the other 14 story fields identical.
+
 ## Story DNA Phase 2b: video and audio references (branch feature/story-dna-media, stacked on feature/story-dna-text)
 
 - A Story DNA profile takes MP4, MOV, WebM, MP3, WAV and M4A files. The person picks English or Filipino; the file is checked, stored once by fingerprint and transcribed on this computer with the existing whisper.cpp recognizer, one file at a time under the heavy-job lock.

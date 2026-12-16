@@ -1,7 +1,7 @@
 /** Story DNA: what the server and the screen share. */
 export const dnaLimits={name:80,description:500,title:200,text:100_000,guidance:10_000,doNotCopy:60,references:100} as const;
 export type DnaStatus='draft'|'processing'|'ready'|'needs-update'|'failed'|'archived';
-export type DnaSummary={id:string;name:string;description:string;references:number;status:DnaStatus};
+export type DnaSummary={id:string;name:string;description:string;references:number;version:number|null;status:DnaStatus};
 /** The only languages local transcription offers. */
 export const dnaLanguages=['English','Filipino'] as const;
 export type DnaLanguage=typeof dnaLanguages[number];

@@ -341,7 +341,8 @@ export function Studio() {
   };
   /** A story only fills the new-video screen. Creating, generating and approving stay the user's own steps. */
   const fillFromStory=(card:CardText)=>{
-    const {title,kind,premise,config,skippedSources}=projectFromStory(card);
+    const {title,kind,premise,tooLong,config,skippedSources}=projectFromStory(card);
+    if(tooLong){window.alert(`“${card.title}” is too long to hand over in one piece (${premise.length.toLocaleString('en-US')} characters). Nothing was cut. Refine it with Simplify, then try again.`);return;}
     setNewProject(p=>({...newVideo,format:p.format,title,kind,premise}));
     draftConfig[1]({...newVideoConfigDefault,...config});
     setStoryTarget(null);create();
@@ -414,7 +415,7 @@ export function Studio() {
                 save={title=>update({title},'Saving title')} followPlan={()=>update({followPlan:true},'Saving title')}/>}
               notes={<div className="project-title-field story-notes">
                 {state.series.some(s=>s.episodes.some(e=>e.project_id===project.id))&&<small>Series-linked: an explicit AI draft request includes selected Bible details and approved earlier episodes, never media files.</small>}
-                <label>Describe the idea. Your notes feed the plan.<textarea aria-label="Story idea" name="premise" maxLength={8000} rows={1} value={draft} disabled={isNew&&!!pending} onChange={e=>{const value=e.target.value;if(isNew)setNewProject(p=>({...p,premise:value}));else setNotes({project:project.id,value});}} placeholder="A young witch hears her name whispered by an ancient tree…"/></label>
+                <label>Describe the idea. Your notes feed the plan.<textarea aria-label="Story idea" name="premise" maxLength={40000} rows={1} value={draft} disabled={isNew&&!!pending} onChange={e=>{const value=e.target.value;if(isNew)setNewProject(p=>({...p,premise:value}));else setNotes({project:project.id,value});}} placeholder="A young witch hears her name whispered by an ancient tree…"/></label>
                 {!isNew&&<div className="inline"><button type="button" className="primary" disabled={!online||!!pending||!dirty} onClick={()=>update({premise:draft})}>Save notes</button>{!dirty&&!!project.premise&&<small>Saved</small>}</div>}
                 {pending==='Saving project'&&<Progress label={pending}/>}
               </div>}/>

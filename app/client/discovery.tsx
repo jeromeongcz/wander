@@ -10,6 +10,7 @@ import {AiConfirmDialog,AiMark,type AiAsk} from './ai-confirm.tsx';
 import {ResearchNotes,StoryCards} from './discovery-cards.tsx';
 import {ImportDialog,PromptDialog} from './discovery-outside.tsx';
 import {SavedStories} from './discovery-library.tsx';
+import {IntelligentForm,type IntelligentRequest} from './discovery-intelligent.tsx';
 import {confirmKey,refinements,researchProviders,type DiscoveryConversation,type CardText,type DiscoveryMessage,type DiscoveryMode,type StoryCard} from '../shared/discovery.ts';
 import type {Provider,Route} from '../shared/creative.ts';
 import type {Job} from '../shared/model.ts';
@@ -21,7 +22,7 @@ type Draft={text:string;key:string};
 const path='/discovery/conversations';
 const date=(ms:number)=>new Date(ms).toLocaleString([], {dateStyle:'medium',timeStyle:'short'});
 const surpriseText='Surprise me with some story ideas.';
-const meta=(m:DiscoveryMessage)=>m.role==='user'?'':m.origin==='imported'?'Imported':m.origin==='saved'?'From Saved Stories':
+const meta=(m:DiscoveryMessage)=>m.role==='user'?'':m.origin==='imported'?'Imported':m.origin==='saved'?'From Saved Stories':m.origin==='restored'?'Restored':
   [m.route?.provider,m.route?.model,m.usage?`${m.usage.input??'?'} tokens in, ${m.usage.output??'?'} out`:''].filter(Boolean).join(' · ');
 const isDrafts=(value:unknown)=>!!value&&typeof value==='object'&&Object.values(value).every(d=>typeof d?.text==='string'&&typeof d?.key==='string');
 
@@ -32,6 +33,7 @@ export function StoryDiscovery({online,route,limits,jobs,dnaJobs,openSettings,cr
   const [list,setList]=useState<Summary[]|null>(null);
   const [talk,setTalk]=useState<DiscoveryConversation|null>(null);
   const [mode,setMode]=useRemembered<'auto'|'brainstorm'|'research'>('discovery.mode','auto',oneOf('auto','brainstorm','research'));
+  const [kind,setKind]=useRemembered<'quick'|'intelligent'>('discovery.kind','quick',oneOf('quick','intelligent'));
   const [asking,setAsking]=useState<{ask:AiAsk;go:()=>void}|null>(null);
   const [outside,setOutside]=useState<{prompt:string}|'import'|null>(null);
   const [version,setVersion]=useState(0);
@@ -110,12 +112,12 @@ export function StoryDiscovery({online,route,limits,jobs,dnaJobs,openSettings,cr
   };
   const save=()=>{if(online&&draft.text.trim())void act('Saving your idea',async()=>{await store(draft.text,draft.key);});};
   /** Asks before the first request of a conversation, after a change of route, and after a usage limit. */
-  const confirmed=(how:DiscoveryMode,go:(confirmLimit:boolean)=>void)=>{
+  const confirmed=(how:DiscoveryMode,go:(confirmLimit:boolean)=>void,sent='Your message and a short summary of this conversation are sent. Nothing else from your projects.')=>{
     if(!route)return;
     const limited=limits.includes(route.provider),web=how==='research';
     if(!limited&&talk?.id===selected&&selected&&talk.confirmedRoute===confirmKey(route,how)){go(false);return;}
     setAsking({ask:{title:'Send to AI?',route:[route.provider,route.model,route.reasoning].join(' · '),provider:route.provider,
-      lines:['Your message and a short summary of this conversation are sent. Nothing else from your projects.',
+      lines:[sent,
         ...(web?[route.provider+' will search the web, so words from your idea go into search queries. This uses more of your allowance.']:[]),
         'You are asked again only if the provider, model or Research mode changes.'],
       ...(limited?{warn:route.provider+' reported a usage limit. Confirm to try again.'}:{}),confirm:'Send'},go:()=>go(limited)});
@@ -127,6 +129,17 @@ export function StoryDiscovery({online,route,limits,jobs,dnaJobs,openSettings,cr
       await request(path+'/'+id+'/reply',{mode:how,confirmRoute:confirmKey(route,how),confirmLimit});
     }));
   };
+  /** A new conversation with the form's settings, then an ordinary reply in it. */
+  const discover=(settings:IntelligentRequest)=>{
+    if(!online||!route||running)return;
+    confirmed('auto',confirmLimit=>void act('Starting discovery',async()=>{
+      const {id}=await request<{id:string}>(path,{intelligent:settings,clientKey:crypto.randomUUID()});
+      setSelected(id);
+      await request(path+'/'+id+'/reply',{mode:'auto',confirmRoute:confirmKey(route,'auto'),confirmLimit});
+    }),settings.profiles.length?'Your settings and the Story DNA of the profiles you ticked are sent. Your reference texts and recordings are not.':'Your settings are sent. Nothing from your projects.');
+  };
+  const restore=(card:StoryCard)=>void act('Restoring the version',async()=>{await request(path+'/'+selected+'/restore',{revisionId:card.id});});
+  const superseded=(card:StoryCard)=>messages.some(m=>m.cards.some(c=>c.ideaId===card.ideaId&&c.number>card.number));
   const send=()=>{if(!route)save();else if(draft.text.trim()&&!blocked)reply(mode,draft);};
   const surprise=()=>reply('surprise',draft.text.trim()?draft:{text:surpriseText,key:crypto.randomUUID()});
   /** A quick change or the user's own words about one card. Without an AI it is only saved, ready for Copy Discovery Prompt. */
@@ -172,11 +185,15 @@ export function StoryDiscovery({online,route,limits,jobs,dnaJobs,openSettings,cr
       :<div className="panel discovery-talk">
         <h2>{shown?shown.title:selected?'Opening conversation':'New discovery'}</h2>
         {selected&&!shown&&!error&&<Progress label="Opening conversation"/>}
-        {!selected&&<p className="muted">Start with a half-formed idea, a place, a character or a question. No project is needed.</p>}
+        {!selected&&<div className="segments discovery-kind" role="group" aria-label="Discovery type">{([['quick','Quick'],['intelligent','Intelligent']] as const).map(([id,label])=>
+          <button key={id} type="button" aria-pressed={kind===id} onClick={()=>setKind(id)}>{label}</button>)}</div>}
+        {!selected&&<p className="muted">{kind==='quick'?'Start with a half-formed idea, a place, a character or a question. No project is needed.':'Choose a direction, add your Story DNA if you like, and get fully developed ideas. You keep talking to them in the chat.'}</p>}
+        {!selected&&kind==='intelligent'&&<>{busy&&<Progress label={busy}/>}
+          <IntelligentForm disabled={!online||!!busy||!!running} hasRoute={!!route} version={version} discover={discover} manage={()=>{setView('dna');setError('');}}/></>}
         {shown&&<ol className="discovery-messages">{messages.map((m,i)=><li key={m.id} className={m.role} ref={i===messages.length-1?last:undefined}>
           {m.content&&<p>{m.content}</p>}
           {m.research&&<ResearchNotes research={m.research}/>}
-          {!!m.cards.length&&<StoryCards cards={m.cards} disabled={!online||!!busy} canRefine={!running}
+          {!!m.cards.length&&<StoryCards cards={m.cards} disabled={!online||!!busy} canRefine={!running} superseded={superseded} onRestore={restore}
             onSave={toggleSave} onRefine={card=>{setCustom('');setRefining(card);}} onCreate={createProject}/>}
           {m.note&&<p className="muted">{m.note}</p>}
           <small>{[meta(m),date(m.created)].filter(Boolean).join(' · ')}</small></li>)}</ol>}
@@ -185,7 +202,7 @@ export function StoryDiscovery({online,route,limits,jobs,dnaJobs,openSettings,cr
         {waiting&&!writing&&route&&<div className="discovery-status">
           {failed&&<p className="error" role="alert">{failed.detail}</p>}
           <button type="button" disabled={!online||!!busy||!!running||blocked} onClick={()=>reply(mode)}><AiMark/>{failed?'Try again':'Get reply'}</button></div>}
-        <form className="discovery-composer" onSubmit={e=>{e.preventDefault();send();}}>
+        {(selected||kind==='quick')&&<form className="discovery-composer" onSubmit={e=>{e.preventDefault();send();}}>
           {busy&&<Progress label={busy}/>}
           <div className="line">
             <div className="segments" role="group" aria-label="Mode">{([['auto','Automatic'],['brainstorm','Brainstorm'],['research','Research']] as const).map(([id,label])=>
@@ -206,7 +223,7 @@ export function StoryDiscovery({online,route,limits,jobs,dnaJobs,openSettings,cr
           <div className="inline discovery-outside">
             <button type="button" className="text-button" disabled={!online||!!busy} onClick={copyPrompt}>Copy Discovery Prompt</button>
             <button type="button" className="text-button" disabled={!online||!!busy||!!writing} onClick={()=>setOutside('import')}>Import AI Response</button></div>
-        </form>
+        </form>}
       </div>}
     </div>
     {refining&&<Dialog title={`Refine #${refining.number}: ${refining.title}`} close={()=>setRefining(null)}>
