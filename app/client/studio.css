@@ -3115,3 +3115,35 @@ button.danger{border-color:var(--bad);color:var(--bad)}
 .line-voice select{max-width:100%;min-width:0;width:100%}
 .line-voice summary{overflow-wrap:anywhere}
 .cloned-upgrade{display:grid;grid-template-columns:minmax(0,1fr);gap:8px;min-width:0;padding:10px;border:1px solid var(--accent);border-radius:var(--radius-card)}
+
+/* Audio & Effects: cue cards that read at a glance. Scene and shot first, then the words, then how the recording fits its time. */
+.scene-editor-panel .audio-group,.scene-editor-panel .audio-timing{padding:10px 12px;border-radius:14px;background:var(--surface)}
+.scene-editor-panel .audio-group[open]{gap:12px}
+.scene-editor-panel .audio-group>summary{min-height:40px;justify-content:flex-start;gap:10px}
+.scene-editor-panel .audio-group>summary strong{font-size:15px}
+.scene-editor-panel .audio-group>summary span{margin-left:auto;padding:3px 10px;border-radius:999px;background:var(--control);border:1px solid var(--border);text-align:right}
+.audio-group-icon{flex:none;display:grid;place-items:center;width:32px;height:32px;border-radius:10px;color:var(--accent);background:color-mix(in srgb,var(--accent) 16%,transparent)}
+.scene-editor-panel .audio-cue{display:grid;grid-template-columns:minmax(0,1fr);gap:10px;padding:14px;border:1px solid var(--border);border-left:3px solid var(--border);border-radius:14px;background:var(--surface-top)}
+.scene-editor-panel .audio-cue[data-state=ready]{border-left-color:var(--good)}
+.scene-editor-panel .audio-cue[data-state=long]{border-left-color:var(--warn)}
+.scene-editor-panel .audio-cue[data-selected=true]{border-color:var(--accent)}
+.audio-cue-head{justify-content:flex-start;flex-wrap:wrap}
+.audio-cue-head>.vi-pill{margin-left:auto}
+.audio-cue-head>strong{min-width:0;overflow-wrap:anywhere;font-size:12px;letter-spacing:.06em;text-transform:uppercase;color:var(--muted)}
+.cue-where{justify-self:start;display:inline-flex;align-items:center;padding:5px 11px;border-radius:999px;font-size:12px;font-weight:700;color:var(--text);background:color-mix(in srgb,var(--accent) 20%,transparent);border:1px solid color-mix(in srgb,var(--accent) 55%,transparent);font-variant-numeric:tabular-nums}
+.scene-editor-panel .audio-cue>.audio-words,.cloned-review .audio-words{font-size:15px;line-height:1.55;color:var(--text);padding:10px 12px;border-radius:10px;background:color-mix(in srgb,var(--accent) 7%,transparent);overflow-wrap:anywhere}
+.cue-fit{display:flex;height:6px;border-radius:999px;overflow:hidden;background:var(--control)}
+.cue-fit i{background:var(--good)}
+.cue-fit b{flex:1;background:var(--warn)}
+.audio-cue[data-state=long] .cue-fit i{background:var(--accent)}
+.cue-facts{display:flex;flex-wrap:wrap;gap:6px}
+.cue-facts span{padding:3px 9px;border-radius:8px;font-size:12px;color:var(--muted);background:var(--control);font-variant-numeric:tabular-nums}
+.cue-facts span[data-over]{color:var(--warn);background:color-mix(in srgb,var(--warn) 13%,transparent)}
+.scene-editor-panel .audio-cue>.error[role=alert]{margin:0;padding:10px 12px;border-radius:10px;font-size:13px;line-height:1.5;color:var(--warn);background:color-mix(in srgb,var(--warn) 10%,transparent);border:1px solid color-mix(in srgb,var(--warn) 35%,transparent)}
+.scene-editor-panel .audio-cue audio{max-width:100%}
+.scene-editor-panel .narrator-card,.scene-editor-panel .cloned-card{padding:14px;border-radius:14px;background:var(--surface-top)}
+.cloned-card{gap:12px}
+.cloned-card h4,.narrator-card h4{font-size:15px}
+.cloned-again{display:grid;gap:8px;padding-top:12px;border-top:1px solid var(--border)}
+.cloned-again>span{display:flex;gap:6px;align-items:center;font-size:12px;font-weight:700;color:var(--muted)}
+.cloned-review>li{padding:12px;background:var(--surface)}

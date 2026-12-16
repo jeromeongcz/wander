@@ -1673,8 +1673,8 @@ export function createSequenceProduction({store,creative,imagegen,publish,media,
     if(scope?.analyse===true&&(!source||rows[0]?.seq.kind!=='dialogue'))throw err(400,'Select one dialogue recording for phonetic analysis.');
     if(scope?.replaceSpeech===true&&(!scope.sequenceId||rows.length!==1||!['dialogue','narration'].includes(rows[0].seq.kind)))
       throw err(400,'Select one speech sequence to replace.');
-    // Generating in the cloned voice skips lines that wait for review and lines that already play this exact voice.
-    const todo=rows.filter(x=>scope?.cloned===true?!x.waiting&&(scope.missingOnly===true?!x.saved:!(x.saved&&spokenBy(x.saved.metadata)===x.voice))
+    // Generating in the cloned voice skips lines that wait for review and, unless asked to regenerate, lines that already play this exact voice.
+    const todo=rows.filter(x=>scope?.cloned===true?!x.waiting&&(scope.missingOnly===true?!x.saved:scope.regenerate===true||!(x.saved&&spokenBy(x.saved.metadata)===x.voice))
       :source||scope?.replaceSpeech===true||!x.saved&&!(x.waiting&&cloneVersionOf(x.voice)));
     if(todo.some(x=>x.saved&&x.waiting))throw err(409,'A new recording is already waiting for this cue. Accept or discard it first.');
     if(!todo.length)throw err(409,'No new timed audio needs preparation.');

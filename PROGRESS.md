@@ -1,3 +1,9 @@
+## Audio & Effects readability and narration Regenerate (2026-12-16)
+
+- Each cue card shows **Scene N · Shot N** first, then the words, a bar showing how the recording fits its planned time, and the details as chips. Ready and Too long have their own colors. Sections have icons.
+- The Generate narration card has **Regenerate** for this shot, this scene or the whole project. It asks first, includes lines that already play the voice, and the new takes wait for review while the current recordings keep playing. Lines already waiting for review are skipped.
+- Tests: `tests/voice-clone-video.test.mjs`, `tests/browser-voice-clone-video.mjs` (1280, 390, 320 px).
+
 ## Approve all narration lines, including the ones that run long (2026-12-16)
 
 - The review list in Audio & Effects has **Approve all N**. When some lines run longer than their time it asks first, saying how many and that export waits until they are fixed. **Approve all N that fit** stays. Test: `tests/browser-voice-clone-video.mjs` (1280, 390, 320 px).

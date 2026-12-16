@@ -1,4 +1,5 @@
 import type {ReactNode} from 'react';
+import {AudioLines,MessageCircle,Music,Sparkles,Trees,Volume2} from 'lucide-react';
 import type {Production} from './use-production.ts';
 import {AudioCueCard} from './audio-cue-card.tsx';
 import {VisualEffectCard} from './visual-effect-card.tsx';
@@ -12,6 +13,7 @@ import {SyncReportCard} from './sync-report-card.tsx';
 import {effectKind} from '../../shared/sequence-readiness.ts';
 
 const audioGroups=[['narration','Narration'],['dialogue','Character Dialogue'],['ambience','Ambience'],['sound','Sound Effects'],['music','Scene Music']] as const;
+const groupIcons:Record<string,typeof Music>={'Narration':AudioLines,'Character Dialogue':MessageCircle,'Ambience':Trees,'Sound Effects':Volume2,'Scene Music':Music,'Visual Effects':Sparkles};
 const timelineLabels={narration:'Narration',dialogue:'Dialogue',ambience:'Ambience',sound:'Sound FX',music:'Scene music'};
 
 /** Scene Editor's Audio & Effects tab: cues and effects in compact groups, the cue timing folded away. */
@@ -24,9 +26,9 @@ export function AudioEffectsPanel({production}:{production:Production}){
     return kind?[{item,kind,shotId:shot.id}]:[];
   }));
   const editPlan=onPlanShots&&<button type="button" disabled={busy} onClick={()=>{const index=planning?.scenes.findIndex(item=>item.id===scene)??-1;onPlanShots(index>=0?index:undefined);}}>Edit Shot Plan</button>;
-  const group=(name:string,count:number,summary:string,children:ReactNode)=><details className="audio-group" aria-label={name} key={name} open={count>0}>
-    <summary><strong>{name}</strong><span>{summary}</span></summary>{children}
-  </details>;
+  const group=(name:string,count:number,summary:string,children:ReactNode)=>{const Icon=groupIcons[name];return <details className="audio-group" aria-label={name} key={name} open={count>0}>
+    <summary>{Icon&&<i className="audio-group-icon" aria-hidden="true"><Icon size={17}/></i>}<strong>{name}</strong><span>{summary}</span></summary>{children}
+  </details>;};
   const duration=scopedShots.reduce((n,q)=>n+q.seconds,0);
   const empty=audioGroups.filter(([kind])=>!displayAudio.some(cue=>cue.kind===kind)).map(([,name])=>name);
   return <>
@@ -48,7 +50,7 @@ export function AudioEffectsPanel({production}:{production:Production}){
       return group(name,cues.length,cues.length?`${cues.length} ${cues.length===1?'cue':'cues'} · ${ready} ready`:'None planned',<>
         {cues.map(cue=>{
           const shot=sheet.shots.find(q=>q.id===cue.shotId),item=shot?.sequences.find(q=>q.id===cue.id);
-          return shot&&item?<AudioCueCard key={cue.id} production={production} cue={cue} shot={shot} sequence={item} shotNumber={numberOf(shot.id)}/>:null;
+          return shot&&item?<AudioCueCard key={cue.id} production={production} cue={cue} shot={shot} sequence={item}/>:null;
         })}
         {kind==='sound'&&<><small className="muted">Sound effects come from the shot plan.</small>{editPlan}</>}
         {kind==='music'&&<small className="muted">Music for the whole project is set in Video Production, so it is not mixed twice.</small>}

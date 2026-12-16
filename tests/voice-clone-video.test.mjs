@@ -228,3 +228,32 @@ test('the sheet says which voice made the recording a line plays', skip, async t
   await x.approve(first);
   assert.equal((await x.cue(first)).voiceName, 'Jerome');
 });
+
+test('regenerating speaks lines that already play this voice again, and they wait for approval', skip, async t => {
+  const x = await narrated(t);
+  await x.run({ cloned: true });
+  for (const l of x.all) await x.approve(l.id);
+  const before = (await x.lines()).map(l => l.assetId);
+  await x.run({ cloned: true, regenerate: true });
+  assert.deepEqual(x.fake.loads(), [x.all.length, x.all.length]);
+  const after = await x.lines();
+  assert.deepEqual(after.map(l => l.assetId), before, 'what the video plays is unchanged until approval');
+  assert.ok(after.every(l => l.pending));
+});
+
+test('regenerating one shot leaves the other shots alone', skip, async t => {
+  const x = await narrated(t), shotId = x.all[0].shotId;
+  await x.run({ cloned: true });
+  for (const l of x.all) await x.approve(l.id);
+  await x.run({ cloned: true, regenerate: true, shotId });
+  for (const l of await x.lines()) assert.equal(!!l.pending, l.shotId === shotId, l.id);
+});
+
+test('regenerating skips lines that are still waiting for review', skip, async t => {
+  const x = await narrated(t), shotId = x.all[0].shotId;
+  await x.run({ cloned: true });
+  const waiting = (await x.lines()).filter(l => l.shotId !== shotId);
+  for (const l of await x.lines()) if (l.shotId === shotId) await x.approve(l.id);
+  await x.run({ cloned: true, regenerate: true });
+  assert.deepEqual(x.fake.loads(), [x.all.length, x.all.length - waiting.length]);
+});

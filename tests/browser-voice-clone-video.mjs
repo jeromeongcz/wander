@@ -66,7 +66,7 @@ for (const [width, height] of [[1280, 900], [390, 844], [320, 700]])
     assert.equal(await audio.locator('.narrator-card input[type=range]').count(), 0, 'pace belongs to system voices');
 
     // This shot only.
-    await card().getByRole('button', { name: 'This shot' }).click();
+    await card().getByRole('button', { name: 'This shot', exact: true }).click();
     await until(async () => (await lines()).filter(l => l.pending).length === inShot, 'the shot was not spoken', 40000);
     await card().getByRole('heading', { name: new RegExp(`^${inShot} lines? waiting for review$`) }).waitFor();
     assert.ok((await lines()).every(l => !l.hasAudio), 'nothing is in the video before it is approved');
@@ -138,5 +138,23 @@ for (const [width, height] of [[1280, 900], [390, 844], [320, 700]])
     await ask.getByRole('button', { name: `Approve all ${total}`, exact: true }).click();
     await until(async () => (await lines()).every(l => l.hasAudio && !l.pending), 'the lines were not all approved', 40000);
     await card.locator('.cloned-review').waitFor({ state: 'detached' });
+
+    // Every line says which scene and shot it belongs to, and the panel fits the screen.
+    const label = panel.locator('.audio-cue .cue-where').first();
+    await label.waitFor();
+    assert.equal(await label.innerText(), 'Scene 1 · Shot 1');
+    assert.deepEqual(await panel.locator('.audio-cue').first().evaluate(root => [root, ...root.querySelectorAll('*')].filter(e => e.getClientRects().length && !e.closest('details:not([open]) > :not(summary)') && e.getBoundingClientRect().right > root.getBoundingClientRect().right + 1).slice(0, 4).map(e => e.tagName + '.' + e.className)), []);
+
+    // Regenerate asks first, then makes new takes to review while the approved ones keep playing.
+    const playing = (await lines()).map(l => l.assetId);
+    await engine.force('seconds:1');
+    await card.getByRole('button', { name: 'Regenerate this scene' }).click();
+    const again = page.getByRole('dialog');
+    await again.getByText('keep playing until you approve', { exact: false }).waitFor();
+    assert.ok((await lines()).every(l => !l.pending), 'nothing is made before confirming');
+    await again.getByRole('button', { name: 'Regenerate', exact: true }).click();
+    await until(async () => (await lines()).every(l => l.pending), 'the lines were not made again', 40000);
+    assert.deepEqual((await lines()).map(l => l.assetId), playing);
+    await card.locator('.cloned-review .cue-where').first().waitFor();
     assert.deepEqual(errors, []);
   });
