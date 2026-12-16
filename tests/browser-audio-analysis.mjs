@@ -29,6 +29,8 @@ test('a recording is analysed and reference samples are chosen, saved and remove
     assert.match(await row.locator('.audio-verdict .pill[data-quality]').innerText(), /Good|Usable/);
     await row.locator('svg.audio-wave').waitFor();
     assert.ok(await row.locator('.audio-candidates > li').count() >= 1, 'suggested samples are listed');
+    assert.equal(await row.locator('.audio-candidates').isVisible(), false, 'suggested samples start folded away');
+    await row.getByText('Suggested samples').click();
     assert.match(await row.locator('.audio-candidates audio').first().getAttribute('src'), /#t=[\d.]+,[\d.]+$/, 'a suggestion plays only its own part');
     await fits('the analysis');
 

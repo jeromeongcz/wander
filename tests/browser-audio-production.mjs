@@ -18,17 +18,20 @@ test('the Audio Production page shows local resources and keeps voice profiles a
     await nav.getByRole('button',{name:'Audio Production'}).click();
     await page.getByRole('heading',{name:'Audio Production',level:1}).waitFor();
     // Local Resources reports state only: whisper is ready, and no voice engine is connected.
+    await page.getByRole('tab',{name:'Setup',exact:true}).click();
     const resources=page.getByRole('region',{name:'Local Resources'}).or(page.locator('.audio-resources'));
     await resources.getByText('Speech recognition (whisper.cpp)').waitFor();
     assert.equal(await resources.locator('li[data-state=ready]').count(),1);
     assert.match(await resources.locator('li[data-state=none]').innerText(),/No voice-cloning engine is connected/);
     // A profile is created, listed, and still there after a reload.
     const name=`My voice ${width}`;
+    await page.getByRole('tab',{name:'Voices',exact:true}).click();
     await page.getByLabel('Name').fill(name);
     await page.getByRole('button',{name:'Create profile'}).click();
     await page.getByText(name,{exact:true}).waitFor();
     await page.reload({waitUntil:'domcontentloaded'});
     await nav.getByRole('button',{name:'Audio Production'}).click();
+    await page.getByRole('tab',{name:'Voices',exact:true}).click();
     await page.getByText(name,{exact:true}).waitFor();
     // Nothing overflows sideways and no navigation label is clipped.
     assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth)<=width,`the page overflows at ${width}px`);

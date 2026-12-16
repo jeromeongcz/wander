@@ -54,7 +54,7 @@ export function AnalysisPanel({ entry, jobs, samples, onChange, onError }: { ent
       {result.warnings.length > 0 && <ul className="audio-warnings">{result.warnings.map(w => <li key={w.code} data-severity={w.severity}>{w.message}</li>)}</ul>}
       <Waveform analysis={result} duration={entry.duration} />
       <p className="muted audio-method">{result.method} Make sure only the person you are cloning speaks in the parts you keep.</p>
-      <h3>Suggested samples</h3>
+      <details className="audio-suggested"><summary><span>Suggested samples</span><span className="pill">{result.candidates.length}</span></summary>
       {result.candidates.length === 0 ? <p className="muted">No stretch was clear and long enough to suggest. You can still choose a part yourself below.</p> :
         <ul className="audio-candidates">{result.candidates.map((c, i) => <li key={c.start}>
           <div><strong>Part {i + 1}</strong> {clock(c.start)} to {clock(c.end)} <span className="pill">{c.seconds} s</span> <span className="muted">{c.note}</span></div>
@@ -66,6 +66,7 @@ export function AnalysisPanel({ entry, jobs, samples, onChange, onError }: { ent
         <label>End, seconds<input inputMode="decimal" value={to} onChange={e => setTo(e.target.value)} /></label>
         <button type="button" disabled={busy || !from || !to} onClick={() => void save(Number(from), Number(to))}>Save this part as a sample</button></div>
       <p className="muted">A sample is 3 to 60 seconds. The recording itself is never changed.</p>
+      </details>
       <button type="button" disabled={busy} onClick={() => void act(() => request(`/audio-production/library/${entry.id}/analyse`, {}))}>Analyse again</button>
     </>}
     {samples.length > 0 && <><h3>Reference samples</h3><ul className="audio-samples">{samples.map(s => <li key={s.id}>

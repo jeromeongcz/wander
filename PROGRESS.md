@@ -1,3 +1,10 @@
+## Audio Production — tabs, samples, and a higher memory limit (2026-12-16)
+
+- The page is split into six tabs in the order the work is done: Recordings, Samples, Voices, Narration, Mix music, Setup (engine, local resources, computer check). Tabs stay mounted, so uploads and jobs carry on.
+- Suggested samples are folded away under a toggle on each recording. A new Samples tab lists every saved sample with what it was cut from and which voices use it.
+- Adding a voice version groups the choices into saved samples and whole recordings, each with a player, and says what to do when there are no samples yet.
+- At the person's request the memory guard now allows 2 GB of swap growth before it stops the voice engine (was 512 MB). Critical memory pressure, sustained warning pressure and the time limit still stop it.
+
 ## Audio Production — voice engine found automatically, or downloaded on request (2026-12-16)
 
 - **Found automatically:** when no engine folder was chosen, WanderHub looks in its own data folder and in `voice-lab` for a complete ZONOS3-Mini (the three model files at their known sizes plus its Python) and uses it. A folder the person chose always wins; Disconnect stays disconnected until "Find it on this Mac" is pressed.
