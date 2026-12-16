@@ -180,7 +180,7 @@ export function VoiceProfiles({ jobs, onChange, onGo, files, only = null }: { jo
           setAdding(''); setChosen([]); setAgreed(false); }); }}>
           <fieldset><legend>Choose the samples this voice is made from. The first one you choose is the reference voice.</legend>
             {!sources.some(s => s.role === 'sample') && <div className="audio-empty"><p>You have no saved samples yet. A voice copies best from a clean sample of 10 to 20 seconds.</p>
-              <button type="button" onClick={() => onGo('recordings')}>Go to Recordings to save one</button></div>}
+              <button type="button" onClick={() => onGo('recordings')}>Open Audio Library to save one</button></div>}
             {([['Your saved samples', sources.filter(s => s.role === 'sample')], ['Whole recordings (less precise)', sources.filter(s => s.role !== 'sample')]] as const).map(([group, list]) => list.length > 0 && <div key={group} className="voice-source-group">
               <h4>{group}</h4>{list.map(s => <div key={s.id} className="voice-source-row"><label className="voice-source">
               <input type="checkbox" checked={chosen.includes(s.id)} onChange={() => toggle(s.id)} /><span>{s.name} <span className="muted">({s.duration.toFixed(1)} s{chosen.includes(s.id) ? `, choice ${chosen.indexOf(s.id) + 1}` : ''})</span>{s.window && s.sourceId ? <small className="muted"> from “{entries.find(e => e.id === s.sourceId)?.name ?? 'a deleted recording'}”, {Math.floor(s.window.start / 60)}:{String(Math.floor(s.window.start % 60)).padStart(2, '0')} to {Math.floor(s.window.end / 60)}:{String(Math.floor(s.window.end % 60)).padStart(2, '0')}</small> : null}</span></label>
