@@ -1,6 +1,11 @@
-/** Copies text. A clipboard item first, the way a one-tap copy does: that is what works on the owner's iPhone.
- * Then writeText, then the selection method. */
+/** Copies text and shows the Copied alert. */
 export async function copyText(text:string):Promise<void>{
+  await write(text);
+  say('Copied');
+}
+
+/** A clipboard item first, the way a one-tap copy does: that is what works on the owner's iPhone. Then writeText, then the selection method. */
+async function write(text:string):Promise<void>{
   try{await navigator.clipboard.write([new ClipboardItem({'text/plain':new Blob([text],{type:'text/plain'})})]);return;}
   catch{ /* try the other ways */ }
   try{await navigator.clipboard.writeText(text);return;}
@@ -60,6 +65,7 @@ export function armCopy():void{
 export function copyArmed(text:string):Promise<boolean>|null{
   const waiting=armed;armed=null;
   waiting?.supply(text);
+  void waiting?.done.then(copied=>{if(copied)say(COPIED);});
   return waiting?waiting.done:null;
 }
 

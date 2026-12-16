@@ -11,18 +11,29 @@ import {Popup} from './popup.tsx';
 import {ArtworkThumbnail} from './frame-viewer.tsx';
 import {ExternalPromptWorkspace,type ExternalAppearanceChoice,type ExternalWorkspaceResult} from './external-prompt-workspace.tsx';
 import type {ImageGenRequirement,ImageGenResult} from '../shared/model.ts';
-function ReferenceExternalPromptDialog({item,close,media}:{item:ImageGenRequirement;close:()=>void;media:(id:string)=>string}){
+import {referenceRequestFile,referenceSetPrompt,referenceType} from '../shared/reference-request.ts';
+import {referenceFileName} from '../shared/shot-references.ts';
+type Brief={name:string;aspectRatio:string;renderingStyle?:string;artisticDirection?:string};
+/** One reference's prompt: the same interactive prompt as a batch of references, with this one request in it. */
+function ReferenceExternalPromptDialog({item,rows,projectId,brief,close,media}:{item:ImageGenRequirement;rows:ImageGenRequirement[];projectId:string;brief:Brief;close:()=>void;media:(id:string)=>string}){
+ const interactive=(prompt:string,aspectRatio?:string|null)=>{
+  if(!prompt.trim())return prompt;
+  const type=referenceType(item),body=item.face_of?rows.find(other=>other.id===item.face_of):undefined;
+  return referenceSetPrompt([{id:item.id,name:item.name,type,file:referenceRequestFile(projectId,{id:item.id,name:item.name,type}),prompt,aspectRatio:aspectRatio??undefined,
+   dependencies:body?`Match the approved picture of ${body.name}.`:undefined}],{projectId,projectName:brief.name,aspectRatio:brief.aspectRatio,renderingStyle:brief.renderingStyle,artisticDirection:brief.artisticDirection,
+   approved:rows.filter(row=>row.id!==item.id&&!row.identity_source&&row.referenceStatus==='approved'&&!!row.chosen_asset_id).map(row=>({file:referenceFileName(row.name,(row as {chosenMime?:string|null}).chosenMime),name:row.name,type:referenceType(row)}))});
+ };
  const reload=async(profile:string,appearance:string)=>{
   const params=new URLSearchParams({profile});
   if(appearance){const [sequenceId,stateId]=appearance.split('|');params.set('sequenceId',sequenceId??'');params.set('stateId',stateId??'');}
   const result=await request<ExternalWorkspaceResult&{appearanceStates:ExternalAppearanceChoice[]}>('/asset-list/'+item.id+'/external-prompt?'+params);
-  return {...result,appearanceStates:result.appearanceStates};
+  return {...result,positive:interactive(result.positive,result.aspectRatio),appearanceStates:result.appearanceStates};
  };
  return <ExternalPromptWorkspace contentKey={'reference:'+item.id} title={'External prompt · '+item.name} kind="image" positive="" negative="" initialNotice="Preparing prompt…" reload={reload} loadOnOpen onClose={close} media={media}/>;
 }
-export function ReferenceWorkspace({onInteractivePrompt,projectId,rows,focusIds=[],results,onChange,busy,reviewBusy=busy,saved,onWorkChange}:{
- /** Opens the chat-generation prompt for one reference. */
- onInteractivePrompt?:(id:string)=>void;saved:ReturnType<typeof useSavedReviews>;reviewBusy?:boolean;projectId:string;rows:ImageGenRequirement[];focusIds?:string[];results:{id:string;requirement_id?:string|null;meta:{seed:number;positive?:string;negative?:string;model?:string;quality?:string;width?:number;height?:number;steps?:number;cfg?:number;sampler?:string;scheduler?:string;label:string;flags:string[];alpha?:boolean;matteMethod?:string;identityRevision?:string;renderingStyle?:string;inspection?:{blocking?:string[]}}}[];onChange:()=>Promise<void>;busy:boolean;onWorkChange?:(label:string)=>void}){
+export function ReferenceWorkspace({brief,projectId,rows,focusIds=[],results,onChange,busy,reviewBusy=busy,saved,onWorkChange}:{
+ /** What every copied prompt says about the project. */
+ brief:Brief;saved:ReturnType<typeof useSavedReviews>;reviewBusy?:boolean;projectId:string;rows:ImageGenRequirement[];focusIds?:string[];results:{id:string;requirement_id?:string|null;meta:{seed:number;positive?:string;negative?:string;model?:string;quality?:string;width?:number;height?:number;steps?:number;cfg?:number;sampler?:string;scheduler?:string;label:string;flags:string[];alpha?:boolean;matteMethod?:string;identityRevision?:string;renderingStyle?:string;inspection?:{blocking?:string[]}}}[];onChange:()=>Promise<void>;busy:boolean;onWorkChange?:(label:string)=>void}){
  const [work,setWork]=useState(''),[error,setError]=useState(''),[note,setNote]=useState('');
  const barLabel=/^(Approving|Restoring approved)/.test(work)?work:'';
  useEffect(()=>{onWorkChange?.(barLabel);},[barLabel,onWorkChange]);
@@ -96,7 +107,6 @@ export function ReferenceWorkspace({onInteractivePrompt,projectId,rows,focusIds=
           upload={(file,onProgress,onXhr)=>uploadReference(r.id,file,onProgress,onXhr)}
           close={async uploaded=>{setUploadFor(null);if(uploaded){await onChange();setNote(r.name+': uploaded as a candidate. Review it, then approve the version you want to use.');}}}/>}
         <button type="button" disabled={busy||!!work} onClick={()=>{armCopy();setPromptWorkspace(r);}}>Copy Prompt</button>
-        {onInteractivePrompt&&<button type="button" disabled={busy||!!work} title="A prompt for making this one reference step by step in an AI chat" onClick={()=>{armCopy();onInteractivePrompt(r.id);}}>Copy interactive prompt</button>}
       </div>}
       {ready&&!owner&&r.kind==='character'&&!r.face_of&&!rows.some(x=>x.face_of===r.id)&&<button type="button" disabled={busy||!!work} title="Used for close-up and portrait pictures. Its prompt attaches this approved reference, and it is approved separately." onClick={()=>void act('Adding face reference','/asset-list/'+r.id+'/face',{})}>Add face reference</button>}
       <button type="button" aria-haspopup="dialog" onClick={()=>setPopup({id:r.id,kind:'versions'})}>Version history{r.versions?.length?` (${r.versions.length})`:''}</button>
@@ -104,6 +114,6 @@ export function ReferenceWorkspace({onInteractivePrompt,projectId,rows,focusIds=
         {popup?.id===r.id&&popup.kind==='versions'&&<Popup title={r.name+' · version history'} onClose={()=>setPopup(null)}>{r.description&&<p>{r.description}</p>}<label>Share physical identity with<select disabled={busy||!!work} value={r.identity_source??''} onChange={e=>void act('Saving shared identity','/asset-list/'+r.id+'/update',{identitySource:e.target.value||null})}><option value="">Own identity</option>{rows.filter(x=>x.id!==r.id&&x.kind===r.kind&&!x.identity_source&&!x.face_of&&!r.face_of).map(x=><option key={x.id} value={x.id}>{x.name}</option>)}</select></label><div className="version-history">{(r.versions??[]).map(v=><div className="version-item" key={v.version}><ArtworkThumbnail frame={{key:v.asset_id,src:media(v.asset_id),title:r.name+' reference version '+v.version,note:'Saved reference version',alpha:false}}/><small>v{v.version}{Number.isInteger(v.metadata.seed)?' · seed '+v.metadata.seed:''}</small><StyleLine meta={v.metadata} selected={r.renderingStyle}/><RecordedGeneration meta={v.metadata} selectedStyle={r.renderingStyle} approval={v.asset_id===r.chosen_asset_id?'Approved reference':'Earlier approval'}/><button type="button" disabled={busy||!!work||!!owner||r.chosen_asset_id===v.asset_id&&!r.referenceStale||styleOf(v.metadata.renderingStyle)==='other'} onClick={()=>void act('Restoring approved reference','/asset-list/'+r.id+'/approve',{resultId:v.asset_id,confirmCurrentIdentity:r.referenceStale===true})}>{r.referenceStale?'Confirm this version matches the current identity':'Restore this reference'}</button></div>)}</div>{!!earlier.length&&<><p className="muted">Identity history: older and invalid candidates</p><div className="pending-candidates">{earlier.map(c=>candidateCard(c,false))}</div></>}</Popup>}
     </article>;
   })}</div>
-  {promptWorkspace&&<ReferenceExternalPromptDialog item={promptWorkspace} close={()=>setPromptWorkspace(null)} media={media}/>}
+  {promptWorkspace&&<ReferenceExternalPromptDialog item={promptWorkspace} rows={rows} projectId={projectId} brief={brief} close={()=>setPromptWorkspace(null)} media={media}/>}
  </section>;
 }

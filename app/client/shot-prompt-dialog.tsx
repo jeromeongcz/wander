@@ -8,7 +8,7 @@ import {zipFiles,type ZipFile} from './zip.ts';
 import {externalClipboardText} from '../shared/external-prompts/profiles.ts';
 import {referenceRequestFile,referenceType} from '../shared/reference-request.ts';
 import {type ShotReference} from '../shared/shot-references.ts';
-import {requestedImages,shotBatchPrompt,shotImageBlock,shotPromptTitle,SHOT_PROMPT_HEADINGS,type ShotBatchOptions,type ShotBatchState,type ShotPromptMode} from '../shared/shot-batch-prompt.ts';
+import {requestedImages,shotBatchPrompt,shotImageBlock,shotPromptTitle,SHOT_PROMPT_HEADINGS,type ShotBatchOptions,type ShotBatchState} from '../shared/shot-batch-prompt.ts';
 import {shotFileStem,type ShotFileId} from '../shared/shot-file-names.ts';
 
 type Props={title:string;seconds:number;aspectRatio:string;style:string;states:ShotBatchState[];options:ShotBatchOptions&{files:ShotFileId};
@@ -44,8 +44,6 @@ function usePhone(){
 }
 
 export function ShotPromptDialog({title,seconds,aspectRatio,style,states,options,missing,openingApproved,references,unlisted,close,onCopied,scene=false}:Props){
-  const [mode,setMode]=useState<ShotPromptMode>('interactive');
-  const interactive=mode==='interactive';
   const [selected,setSelected]=useState<number[]>(()=>states.map((_,index)=>index));
   const wanted=requestedImages(states,openingApproved,selected);
   const reused=(state:ShotBatchState)=>state.opening&&(state.reused??openingApproved);
@@ -83,7 +81,7 @@ export function ShotPromptDialog({title,seconds,aspectRatio,style,states,options
   const toMake=references.filter(item=>item.need==='generate');
   const unavailable=references.filter(item=>item.need==='request');
   const usable=(item:ShotReference)=>!!prompts[item.id]&&details[item.id]?.authored!==false&&!details[item.id]?.failed;
-  const loading=interactive&&toMake.some(item=>!prompts[item.id]&&!details[item.id]?.failed);
+  const loading=toMake.some(item=>!prompts[item.id]&&!details[item.id]?.failed);
   const unknown=[
     ...toMake.flatMap(item=>details[item.id]?.failed?[`${item.name}: its reference prompt could not be loaded`]:details[item.id]?.authored===false?[`${item.name}: no authored reference description`]:[]),
     ...unlisted.map(name=>`${name}: no reference entry in the project`),
@@ -92,9 +90,9 @@ export function ShotPromptDialog({title,seconds,aspectRatio,style,states,options
     return {...reference,file:referenceRequestFile(options.files.projectId,reference),prompt:prompts[item.id]!,aspectRatio:details[item.id]?.aspectRatio};});
   // Only approved pictures are named as attachments; a background is the shot's environment.
   const attached=references.filter(item=>item.ready).map(item=>({file:item.file,name:item.name.replace(/ · Opening Frame$/,''),kind:item.kind==='background'?'environment':item.kind}));
-  const prompt=loading?'':shotBatchPrompt(states,{...options,scope:scene?'scene':'shot',references:attached,openingApproved,mode,selected,missingReferences,missingInformation:unknown,
+  const prompt=loading?'':shotBatchPrompt(states,{...options,scope:scene?'scene':'shot',references:attached,openingApproved,selected,missingReferences,missingInformation:unknown,
     unavailableReferences:unavailable.map(item=>({name:item.name,kind:KIND[item.kind].toLowerCase()}))});
-  const making=interactive?missingReferences.length:0;
+  const making=missingReferences.length;
   const total=wanted.length+making;
   const keyframes=wanted.filter(index=>!states[index]?.opening).length;
   const written=references.filter(item=>!item.prompt&&prompts[item.id]);
@@ -113,7 +111,7 @@ export function ShotPromptDialog({title,seconds,aspectRatio,style,states,options
   const copyEntire=async()=>{
     try{await copyText(prompt);}
     catch{setStatus('The clipboard is not available here. Use Raw Text and copy it by hand.');setTab('raw');return;}
-    const said=`Copied the ${interactive?'interactive':'batch'} prompt for ${count(total,'picture')}.`;
+    const said=`Copied the prompt for ${count(total,'picture')}.`;
     onCopied(said);close();sayAfterClose(said);
   };
   const download=async(items:ShotReference[],zip:boolean)=>{
@@ -130,7 +128,7 @@ export function ShotPromptDialog({title,seconds,aspectRatio,style,states,options
   const stat=(icon:React.ReactNode,label:string,value:string)=><div className="shot-stat">{icon}<span><small>{label}</small><strong>{value}</strong></span></div>;
 
   const requestList=<>
-    {interactive&&toMake.length>0&&<ul className="shot-reference-queue" aria-label="References generated first">
+    {toMake.length>0&&<ul className="shot-reference-queue" aria-label="References generated first">
       {toMake.map((item,index)=><li key={item.id}><b>R{index+1}</b><span><strong>{item.name}</strong> — {KIND[item.kind].toLowerCase()} reference{usable(item)?'':details[item.id]?.authored===false?', no authored description':''}</span></li>)}
     </ul>}
     <div className="shot-scope">
@@ -175,8 +173,7 @@ export function ShotPromptDialog({title,seconds,aspectRatio,style,states,options
           :<div className="shot-panel-head"><h3>Required References ({references.length})</h3>{readyPill}</div>}
         {showRefs&&<>
         {ready.length===references.length&&<p className="muted">Download and attach these images to your external AI provider.</p>}
-        {interactive&&toMake.length>0&&<p className="warn-text">Generated first: {toMake.map(item=>item.name).join(', ')}.</p>}
-        {!interactive&&toMake.length>0&&<p role="alert" className="warn-text">Not approved, so left out of the prompt: {toMake.map(item=>item.name).join(', ')}. Interactive Sequential generates them.</p>}
+        {toMake.length>0&&<p className="warn-text">Generated first: {toMake.map(item=>item.name).join(', ')}.</p>}
         {unavailable.length>0&&<p role="alert" className="warn-text">Approved but not downloadable: {unavailable.map(item=>item.name).join(', ')}. Attach it yourself; it is not regenerated.</p>}
         {unknown.length>0&&<p role="alert" className="warn-text">Missing information. {unknown.join('; ')}.</p>}
         {(scene?references.some(item=>item.kind==='opening'&&!item.ready):!openingApproved&&references.some(item=>item.kind==='opening'))&&<p className="muted">{scene?'Unapproved opening frames are generated again, not attached.':'The unapproved opening frame is generated again, not attached.'}</p>}
@@ -200,17 +197,13 @@ export function ShotPromptDialog({title,seconds,aspectRatio,style,states,options
       </section>
       <section className="shot-prompt-panel" aria-label="Generation prompt">
         <div className="shot-panel-head"><h3>Generation Prompt</h3><span className="shot-requests-count">{count(total,'request')}</span></div>
-        <div className="shot-mode" role="radiogroup" aria-label="Generation mode">
-          {([['interactive','Interactive Sequential'],['batch','Automatic Batch']] as const).map(([id,label])=>
-            <label key={id}><input type="radio" name="shot-mode" checked={mode===id} onChange={()=>setMode(id)}/>{label}</label>)}
-        </div>
         <div className="shot-prompt-tabs" role="tablist">
           {([['overview','Overview',<LayoutList aria-hidden="true"/>],['full','Full Prompt',<FileText aria-hidden="true"/>],['raw','Raw Text',<Code2 aria-hidden="true"/>]] as const).map(([id,label,icon])=>
             <button key={id} type="button" role="tab" aria-selected={tab===id} onClick={()=>setTab(id)}>{icon}{label}</button>)}
         </div>
         {tab==='overview'&&phone&&<div className="shot-compact">
           <button type="button" className="shot-compact-card" onClick={()=>setTab('full')}>
-            <span><strong>{shotPromptTitle(interactive,scene)}</strong><small>{interactive?'One image at a time. It waits for your reply before making the next one.':'All requested images in one run, then a ZIP.'}</small></span><ChevronRight aria-hidden="true"/>
+            <span><strong>{shotPromptTitle(scene)}</strong><small>One image at a time. It waits for your reply before making the next one.</small></span><ChevronRight aria-hidden="true"/>
           </button>
           <button type="button" className="shot-compact-requests" aria-expanded={requestsOpen} onClick={()=>setRequestsOpen(!requestsOpen)}>
             <Images aria-hidden="true"/><span>Image Requests ({wanted.length})</span>{requestsOpen?<ChevronUp aria-hidden="true"/>:<ChevronDown aria-hidden="true"/>}
@@ -218,9 +211,9 @@ export function ShotPromptDialog({title,seconds,aspectRatio,style,states,options
           {requestsOpen&&requestList}
         </div>}
         {(tab==='overview'&&!phone||tab==='full'&&phone)&&<div className="shot-overview">
-          <h4>{shotPromptTitle(interactive,scene)}</h4>
+          <h4>{shotPromptTitle(scene)}</h4>
           <div className="shot-overview-block"><FileText aria-hidden="true"/><div><strong>Generation Rules</strong>
-            <p>{interactive?'One image at a time, waiting for your reply. NEXT or 👍 accepts and continues, RETRY redoes it, CORRECT: changes it, EXPORT makes the ZIP.':'All requested images in one run, in chronological order, then packaged as a ZIP.'}</p></div></div>
+            <p>One image at a time, waiting for your reply. NEXT or 👍 accepts and continues, RETRY redoes it, CORRECT: changes it, EXPORT makes the ZIP.</p></div></div>
           <div className="shot-overview-block"><Settings aria-hidden="true"/><div><strong>Global Output Requirements</strong>
             <p>Aspect ratio: {aspectRatio}. Style: {style}. One standalone, full-frame picture per request. No storyboards, grids, borders or text.</p></div></div>
           <div className="shot-overview-block"><Images aria-hidden="true"/><div><strong>Image Requests ({wanted.length})</strong></div></div>
@@ -233,7 +226,7 @@ export function ShotPromptDialog({title,seconds,aspectRatio,style,states,options
     </div>
     <div className="shot-how">
       <span><Info aria-hidden="true"/><strong>How it works</strong></span>
-      <ol><li>Attach references, paste the prompt.</li><li>{interactive?'Reply NEXT 👍, RETRY or CORRECT:.':'Let it make every image.'}</li><li>{making?'Download both ZIPs.':'Download the ZIP.'}</li><li>{scene?'Upload Scene Artwork.':'Upload Images to This Shot.'}</li></ol>
+      <ol><li>Attach references, paste the prompt.</li><li>Reply NEXT 👍, RETRY or CORRECT:.</li><li>{making?'Download both ZIPs.':'Download the ZIP.'}</li><li>{scene?'Upload Scene Artwork.':'Upload Images to This Shot.'}</li></ol>
     </div>
     </div>
     <footer className="shot-prompt-foot">

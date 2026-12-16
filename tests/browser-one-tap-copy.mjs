@@ -21,15 +21,59 @@ async function open(t,{init,fixture={},tab='Scene Keyframes',before}={}){
   return {page,setup,read:()=>page.evaluate(()=>navigator.clipboard.readText())};
 }
 const said=(page,text)=>page.getByRole('dialog').getByRole('status').filter({hasText:text}).first().waitFor({timeout:15000});
+/** The alert that says so, on top of the popup. */
+const alerted=page=>page.locator('.copy-flash').filter({hasText:/^Copied/}).waitFor({timeout:2500});
 /** The popup is open and says the prompt is already on the clipboard. */
 async function copied(page){
   await said(page,/^Copied\. Paste it into your AI tool\.$/);
+  await alerted(page);
   assert.equal(await page.locator('dialog[open]').count(),1,'the popup stays open');
 }
 /** What the owner’s iPhone did: writing a clipboard item works, the other ways of copying do not. */
 const onlyItems=()=>{window.__realWriteText=navigator.clipboard.writeText.bind(navigator.clipboard);
   navigator.clipboard.writeText=text=>text==='nothing yet'?window.__realWriteText(text):new Promise(()=>{});
   document.execCommand=()=>false;};
+
+/** What every prompt for making a picture or a clip has to say. */
+function whole(text){
+  for(const part of [/^Project Settings$/m,/^Artistic Direction$/m,/^(Reference Requirements|Required Approved References)$/m,/^Visual Continuity( Rules)?$/m,/^Output (Specifications|Requirements)$/m,/^Interactive Execution$/m])assert.match(text,part);
+}
+
+test('one reference’s Copy Prompt copies the complete interactive prompt',async t=>{
+  const {page,read}=await open(t,{tab:'Scene References',fixture:{reference:true,character:true},
+    before:async(f,setup)=>{assert.equal((await f.post('/projects/'+setup.id+'/asset-list/sync',{})).status,200);}});
+  await page.getByRole('button',{name:'Copy Prompt',exact:true}).first().tap();
+  await copied(page);
+  const text=await read();
+  whole(text);
+  assert.match(text,/^Reference Artwork — Interactive Sequential Generation\n/);
+  assert.equal(text.match(/^REFERENCE \d+ —/gm).length,1,'only this reference is requested');
+});
+
+test('All References copies the same complete interactive prompt',async t=>{
+  const {page,read}=await open(t,{tab:'Scene References',fixture:{reference:true,character:true},
+    before:async(f,setup)=>{assert.equal((await f.post('/projects/'+setup.id+'/asset-list/sync',{})).status,200);}});
+  await page.locator('#ref-copy-all').tap();
+  await copied(page);
+  whole(await read());
+});
+
+for(const [name,id] of [['image','#shot-copy-prompt'],['video','#shot-copy-video-prompt']])test('the shot’s '+name+' prompt is interactive and complete',async t=>{
+  const {page,read}=await open(t);
+  await page.locator(id).tap();
+  await copied(page);
+  whole(await read());
+  assert.equal(await page.getByText('Automatic Batch').count(),0);
+});
+
+test('one frame’s Copy Image Prompt is interactive and complete',async t=>{
+  const {page,read}=await open(t);
+  const menu=page.locator('.frame-copy-menu').first();
+  await menu.locator('summary').tap();
+  await menu.getByRole('menuitem',{name:'Copy Image Prompt'}).tap();
+  await copied(page);
+  whole(await read());
+});
 
 test('one tap on Copy Entire Shot Prompt (Video) copies the video prompt',async t=>{
   const {page,read}=await open(t);
@@ -103,8 +147,10 @@ test('Copy Prompt inside the popup copies on a phone where only clipboard items 
   await page.locator('#shot-copy-video-prompt').tap();
   await copied(page);
   await page.evaluate(()=>window.__realWriteText('something else'));
+  await page.locator('.copy-flash').waitFor({state:'detached',timeout:8000});
   await page.getByRole('dialog').getByRole('button',{name:'Copy Prompt',exact:true}).tap();
   await said(page,/^Copied\. Attach references separately\.$/);
+  await alerted(page);
   assert.match(await read(),/continuous 7 second video/);
 });
 
@@ -113,7 +159,9 @@ test('Copy Entire Prompt inside the popup copies there too, and says so after th
   await page.locator('#shot-copy-prompt').tap();
   await copied(page);
   await page.evaluate(()=>window.__realWriteText('something else'));
+  await page.locator('.copy-flash').waitFor({state:'detached',timeout:8000});
   await page.getByRole('dialog').getByRole('button',{name:'Copy Entire Prompt'}).tap();
+  await page.locator('dialog[open]').waitFor({state:'detached'});
   await page.locator('.copy-flash').filter({hasText:/^Copied/}).waitFor({timeout:15000});
   assert.equal(await page.locator('dialog[open]').count(),0);
   assert.ok((await read()).length>500);

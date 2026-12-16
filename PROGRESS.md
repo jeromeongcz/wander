@@ -2,6 +2,13 @@
 
 - Cues in Narration and the other audio sections fold into one toggle per scene and, inside it, one per shot with its status. Only the first shot starts open. Choosing a line on the cue timeline or in the synchronization report opens the toggles around it. Test: `tests/browser-voice-clone-video.mjs` (1280, 390, 320 px).
 
+## One interactive Copy Prompt; reconnecting by itself (2026-12-17)
+
+- A reference has one Copy Prompt button. Prompts for a reference, all references, a frame, a shot, a scene and a video are interactive and carry project settings, artistic direction, reference requirements, visual continuity rules and output specifications. Automatic Batch is removed.
+- A Copied alert shows after a prompt is copied.
+- The page reconnects by itself: a live-update stream the browser gave up on is replaced, and a failed workspace load is retried. A stopping server no longer keeps a connection open for those retries (it would otherwise never finish stopping).
+- Verification: `npm test` 1367 pass, 4 skipped, 0 fail; `npm run test:browser` 206 of 207, the remaining test hit a Chrome launch timeout and passes when run alone. Not run: Safari on a real iPhone.
+
 ## Prompt popup restored, with copy on open (2026-12-16)
 
 - The owner wants the Copy … Prompt popups back. A tap opens the popup again and still copies the prompt as it opens.

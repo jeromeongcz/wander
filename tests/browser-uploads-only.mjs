@@ -185,7 +185,7 @@ for(const refused of [false,true])test(refused?'the shot popup stays open when c
   }
   await dialog.waitFor({state:'detached',timeout:5000});
   const flash=page.locator('.copy-flash');
-  assert.match(await flash.innerText(),/^Copied the interactive prompt for \d+ pictures?\.$/);
+  assert.match(await flash.innerText(),/^Copied the prompt for \d+ pictures?\.$/);
   assert.ok((await page.evaluate(()=>navigator.clipboard.readText())).length>500);
   await flash.waitFor({state:'detached',timeout:6000});
 });

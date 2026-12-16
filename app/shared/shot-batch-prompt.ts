@@ -5,12 +5,9 @@ import {referenceBlock,type ReferenceRequest} from './reference-request.ts';
 export type ShotBatchState={opening:boolean;at:number;description:string;framing?:string;focus?:string;subjects?:string[];preserve?:string;
   /** In a run over a whole scene: the shot, the picture's number and filename in it, and whether an opening picture is approved. */
   shot?:{number:number;title:string};number?:number;file?:string;reused?:boolean};
-export type ShotPromptMode='interactive'|'batch';
 export type ShotBatchOptions={
   aspectRatio?:string;renderingStyle?:string;artisticDirection?:string;references?:{file:string;name:string;kind:string}[];
   projectName?:string;sceneTitle?:string;shotTitle?:string;seconds?:number;files?:ShotFileId;
-  /** Interactive unless said otherwise. */
-  mode?:ShotPromptMode;
   /** 'scene' when the pictures of several shots are asked for in one run. */
   scope?:'shot'|'scene';
   /** True only when the shot's opening picture is approved: it is then attached and not requested. */
@@ -30,10 +27,10 @@ const clean=(value?:string)=>(value??'').replace(/\s+/g,' ').trim();
 const sentence=(value:string)=>value.replace(/[.!?]+$/,'')+'.';
 const list=(items:string[])=>items.map(item=>'- '+item);
 
-/** Section titles of either mode, so a screen showing the whole text can set them apart. */
+/** Section titles, so a screen showing the whole text can set them apart. */
 export const SHOT_PROMPT_HEADINGS=[
-  'Entire Shot — Interactive Sequential Image Generation','Entire Shot — Sequential Image Generation','Generation Rules','Reference Roles','Visual Continuity',
-  'Project Settings','Artistic Direction','Required Approved References','Missing Reference Requests','Missing Information','Image Requests','Interactive Execution','Quality Review','Validation','Output Requirements','ZIP Packaging','Begin Execution',
+  'Entire Shot — Interactive Sequential Image Generation','Generation Rules','Reference Roles','Visual Continuity',
+  'Project Settings','Artistic Direction','Required Approved References','Missing Reference Requests','Missing Information','Image Requests','Interactive Execution','Quality Review','Output Requirements','ZIP Packaging','Begin Execution',
 ] as const;
 
 const INTRO='Generate the requested opening frame and keyframes as separate images representing consecutive moments within the same continuous cinematic shot.';
@@ -114,73 +111,8 @@ const OUTPUT=[
   'Preserve original image numbering, including when generating only missing or selected keyframes.',
 ];
 
-const BATCH_INTRO='Generate the requested opening frame and keyframes as separate images representing consecutive moments within the same continuous cinematic shot.';
-
-const BATCH_RULES=list([
-  'Reuse all attached approved environment, character, and object references.',
-  'Generate the opening frame first unless an approved opening frame is already attached.',
-  'Use the opening frame as the permanent master editing foundation for every keyframe.',
-  'Use the preceding accepted keyframe as a secondary motion continuity reference.',
-  'Apply the complete target visual state of the current image.',
-  'Execute one independent image generation or editing operation per requested visual state, in chronological order.',
-  'Submit only the current image instructions and relevant references to each operation.',
-  'Never regenerate approved references or create additional environment images.',
-  'Never combine multiple visual states into a single image.',
-]);
-
-const BATCH_ROLES=[
-  ...list([
-    'Environment: Preserve location identity, architecture, layout, and environmental appearance.',
-    'Characters: Preserve facial identities, body proportions, costumes, and accessories.',
-    'Objects: Preserve appearance, proportions, materials, and distinguishing features.',
-    'Opening frame: Establish and preserve the master shot composition.',
-    'Previous accepted keyframe: Guide movement and interaction continuity.',
-    'Current visual state: Determine the required positions, poses, expressions, actions, and camera framing.',
-  ]),
-  '',
-  'Explicitly authored positions, poses, and appearance states take precedence over those depicted in the approved references.',
-];
-
-const BATCH_CONTINUITY=[
-  'Preserve all unaffected surroundings, architecture, stationary objects, character identities, costumes, accessories, lighting, and rendering style.',
-  'Modify only what the current visual state requires.',
-  'Restore previously obstructed surroundings using the approved environment reference and established opening-frame composition.',
-  'Use masked editing whenever supported.',
-  'Maintain natural movement progression, readable actions, anatomically plausible poses, and consistent character-object interactions.',
-  'Apply only explicitly authored camera changes while preserving physical spatial relationships. If no camera change is requested, retain the preceding accepted frame\'s camera composition.',
-  'Do not repeat earlier poses when movement is required or introduce unrequested visual changes.',
-];
-
-const BATCH_VALIDATION=[
-  'Before proceeding to the next image, verify:',
-  '',
-  ...list([
-    'Correct visual state and intended action.',
-    'Character identities, costumes, and accessories.',
-    'Object appearance, placement, and interactions.',
-    'Environment and spatial continuity.',
-    'Camera framing and perspective.',
-    'Lighting and rendering consistency.',
-    'Required aspect ratio.',
-  ]),
-  '',
-  'Compare each result against the approved references, opening frame, preceding accepted image, and current visual-state instructions.',
-  'Accept minor texture variations that do not materially affect continuity.',
-  'Reject significant continuity errors.',
-  'Retry only the affected image, with a maximum of two additional attempts.',
-  'Never use rejected images as continuity references or regenerate previously accepted images.',
-  'If material continuity cannot be maintained, stop and report the failed request and remaining images.',
-];
-
-const BATCH_BEGIN=[
-  'Execute the actual image generation or editing operations.',
-  'Generate each requested image individually and chronologically.',
-  'Do not submit this entire instruction package to the image generator as a single artwork request.',
-  'Begin with the first requested visual state.',
-];
-
 const SCENE_INTRO='Generate the requested opening frames and keyframes as separate images, shot by shot, for one continuous scene. Images within a shot represent consecutive moments.';
-export const shotPromptTitle=(interactive:boolean,scene:boolean)=>`Entire ${scene?'Scene':'Shot'} — ${interactive?'Interactive Sequential':'Sequential'} Image Generation`;
+export const shotPromptTitle=(scene:boolean)=>`Entire ${scene?'Scene':'Shot'} — Interactive Sequential Image Generation`;
 
 /** Which pictures are asked for. An approved opening frame is never asked for; an unapproved one always is, because the keyframes are built on it. */
 export function requestedImages(states:readonly ShotBatchState[],openingApproved:boolean,selected?:readonly number[]):number[]{
@@ -202,12 +134,11 @@ export function shotImageBlock(state:ShotBatchState,index:number,file?:string):s
 
 /** The whole-shot prompt, built from saved data only. Empty when there is nothing to ask for. */
 export function shotBatchPrompt(states:readonly ShotBatchState[],options:ShotBatchOptions={}):string{
-  const interactive=(options.mode??'interactive')==='interactive';
   const approved=!!options.openingApproved;
   const wanted=requestedImages(states,approved,options.selected);
-  const missing=interactive?options.missingReferences??[]:[];
-  const unavailable=interactive?options.unavailableReferences??[]:[];
-  const unknown=interactive?options.missingInformation??[]:[];
+  const missing=options.missingReferences??[];
+  const unavailable=options.unavailableReferences??[];
+  const unknown=options.missingInformation??[];
   if(!wanted.length&&!missing.length)return '';
   // The extra reference rules are added only when something has to be made or asked for first.
   const queued=missing.length+unavailable.length+unknown.length>0;
@@ -221,17 +152,16 @@ export function shotBatchPrompt(states:readonly ShotBatchState[],options:ShotBat
   const opening=references.find(item=>item.kind==='opening');
   const status=approved
     ?`Approved. Reuse ${opening?.file??'the approved opening frame'} as the permanent master composition anchor. Do not generate it. If it is not attached, ask me for it; do not regenerate it.`
-    :`Not approved yet. Generate IMAGE 1 first${interactive?' and wait for my acceptance':''}.`;
+    :'Not approved yet. Generate IMAGE 1 first and wait for my acceptance.';
   const settings=[
     `Project: ${set(options.projectName)}`,`Project suffix: ${options.files?projectSuffix(options.files.projectId):'Not set in the project'}`,
     `Scene: ${options.files?.scene??'?'} — ${set(options.sceneTitle)}`,...(scene?[`Shots: ${shots.length}`]:[`Shot: ${options.files?.shot??'?'} — ${set(options.shotTitle)}`]),
     `${scene?'Scene':'Shot'} duration: ${options.seconds===undefined?'Not set in the project':options.seconds.toFixed(2)+'s'}`,
     `Aspect ratio: ${clean(options.aspectRatio)||'16:9'}`,`Rendering style: ${set(options.renderingStyle)}`,
-    ...(scene?openings.map(state=>`Shot ${state.shot!.number} opening frame: ${state.reused?'Approved, attached. Do not generate it.':`Not approved yet. Generate it first${interactive?' and wait for my acceptance':''}.`}`)
+    ...(scene?openings.map(state=>`Shot ${state.shot!.number} opening frame: ${state.reused?'Approved, attached. Do not generate it.':'Not approved yet. Generate it first and wait for my acceptance.'}`)
       :[`Opening frame status: ${status}`]),
-    ...(interactive?[`Reference generation status: ${queued?`${missing.length} to generate before the shot`+(unavailable.length?`, ${unavailable.length} approved but not attached`:'')+(unknown.length?`, ${unknown.length} missing information`:''):'All required references are approved'}`,
-      `Total requested reference images: ${missing.length}`,`Total requested shot images: ${wanted.length}`,`Total generation operations: ${missing.length+wanted.length}`]
-      :[`Requested images: ${wanted.length}`]),
+    ...[`Reference generation status: ${queued?`${missing.length} to generate before the shot`+(unavailable.length?`, ${unavailable.length} approved but not attached`:'')+(unknown.length?`, ${unknown.length} missing information`:''):'All required references are approved'}`,
+      `Total requested reference images: ${missing.length}`,`Total requested shot images: ${wanted.length}`,`Total generation operations: ${missing.length+wanted.length}`],
   ];
   const attachments=references.length?references.map(item=>item.kind==='opening'
     ?scene?`- ${item.file} — approved opening frame of ${clean(item.name)}: that shot's master composition anchor, not to be generated again`
@@ -252,7 +182,7 @@ export function shotBatchPrompt(states:readonly ShotBatchState[],options:ShotBat
       'Accepting a picture in this chat does not approve it in WanderHub.']:[]),
     'Do not generate the opening frame or any keyframe until every required reference is attached or has been accepted in this chat.',
   ]);
-  const sections:[string,readonly string[]][]=interactive?[
+  const sections:[string,readonly string[]][]=[
     ['Generation Rules',[...RULES,...sceneRules,...(queued?queueRules:[])]],['Reference Roles',ROLES],['Visual Continuity',CONTINUITY],['Project Settings',settings],
     ['Artistic Direction',[set(options.artisticDirection),'Apply only artistic instructions relevant to the current shot.']],
     ['Required Approved References',[...(references.length||!queued?attachments:['None are attached.']),
@@ -282,27 +212,7 @@ export function shotBatchPrompt(states:readonly ShotBatchState[],options:ShotBat
       :['Execute the actual image generation operation for the first requested visual state only.',
       'If the opening frame is missing, begin with IMAGE 1.','Otherwise, begin with the first requested keyframe.',
       'Display the result and wait for my command.','Begin now.']],
-  ]:[
-    ['Generation Rules',[...BATCH_RULES,...sceneRules]],['Reference Roles',BATCH_ROLES],['Visual Continuity',BATCH_CONTINUITY],['Project Settings',settings],
-    ['Artistic Direction',[set(options.artisticDirection),'Apply only artistic instructions relevant to the current shot.','Maintain consistent visual style, color palette, lighting, shading, textures, and rendering quality.']],
-    ['Required Approved References',[...attachments,'','Use the attached references for their assigned purposes.',
-      'Do not reproduce reference-sheet compositions, poses, or neutral backgrounds unless explicitly requested.',
-      'If any required reference or approved opening frame is missing, stop and request it. Do not invent substitutes.']],
-    ['Image Requests',[...requests,...follow,'Do not generate additional visual states.']],
-    ['Validation',BATCH_VALIDATION],
-    ['Output Requirements',['Generate one standalone, full-canvas, opaque PNG image per requested visual state.',
-      'Preserve the required aspect ratio and original generated dimensions.',
-      'No storyboards, collages, grids, split screens, borders, timestamps, unwanted text, or watermarks.',
-      'Use the exact filename assigned to each image request.',
-      'Preserve original image numbering, including when generating only missing or selected keyframes.']],
-    ['ZIP Packaging',['After all requested images have been successfully generated and validated, package them into:',zip,
-      'Include only the final accepted images requested in this batch.',
-      'Do not include approved references, a previously approved opening frame, rejected candidates, unrequested images, or validation reports.',
-      'Do not resize, crop, combine, or modify images during packaging.',
-      'Provide the ZIP download link when packaging is supported.',
-      'If packaging is unavailable, provide the accepted images individually using their assigned filenames.']],
-    ['Begin Execution',BATCH_BEGIN],
   ];
-  return [shotPromptTitle(interactive,scene),scene?SCENE_INTRO:interactive?INTRO:BATCH_INTRO,'',
+  return [shotPromptTitle(scene),scene?SCENE_INTRO:INTRO,'',
     ...sections.flatMap(([title,lines])=>[title,...lines,''])].join('\n').trimEnd()+'\n';
 }

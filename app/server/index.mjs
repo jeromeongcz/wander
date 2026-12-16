@@ -1068,6 +1068,9 @@ export async function start({port=4318, dir=join(mainDir,'workspace'), developme
   const server=createServer((req,res)=>{
     res.setHeader('x-content-type-options','nosniff');
     res.setHeader('referrer-policy','no-referrer');
+    // A stopping server must not keep a connection for the next retry of a page that is still open, or it never finishes stopping.
+    if (closing) res.shouldKeepAlive=false;
+    res.once('finish',()=>{if(closing)setImmediate(()=>server.closeIdleConnections());});
     dispatch(req,res).catch(err=>{
       if (res.destroyed) return;
       if (res.headersSent) { res.destroy(); return; }

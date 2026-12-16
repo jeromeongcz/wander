@@ -26,7 +26,7 @@ export function referenceBlock(item:ReferenceRequest,index:number):string[]{
     ...(item.aspectRatio?[`Aspect ratio: ${item.aspectRatio}`]:[]),'Generation instructions:',item.prompt.trim(),'Dependencies:',item.dependencies?.trim()||'None.'];
 }
 
-export type ReferenceSetOptions={projectId:string;projectName?:string;renderingStyle?:string;artisticDirection?:string;approved?:readonly {file:string;name:string;type:ReferenceType}[]};
+export type ReferenceSetOptions={projectId:string;projectName?:string;aspectRatio?:string;renderingStyle?:string;artisticDirection?:string;approved?:readonly {file:string;name:string;type:ReferenceType}[]};
 export const REFERENCE_PROMPT_TITLE='Reference Artwork — Interactive Sequential Generation';
 
 const clean=(value?:string)=>(value??'').replace(/\s+/g,' ').trim();
@@ -39,9 +39,9 @@ export function referenceSetPrompt(requests:readonly ReferenceRequest[],options:
   const zip=`${projectSuffix(options.projectId)}-references.zip`;
   const approved=options.approved??[];
   const sections:[string,readonly string[]][]=[
-    ['Project Settings',[`Project: ${set(options.projectName)}`,`Project suffix: ${projectSuffix(options.projectId)}`,`Rendering style: ${set(options.renderingStyle)}`,`Requested references: ${requests.length}`]],
+    ['Project Settings',[`Project: ${set(options.projectName)}`,`Project suffix: ${projectSuffix(options.projectId)}`,`Aspect ratio: ${clean(options.aspectRatio)||clean(requests.find(item=>item.aspectRatio)?.aspectRatio)||'Not set in the project'}`,`Rendering style: ${set(options.renderingStyle)}`,`Requested references: ${requests.length}`]],
     ['Artistic Direction',[set(options.artisticDirection)]],
-    ['Existing Approved References',[...(approved.length?approved.map(item=>`- ${item.file} — ${clean(item.name)} (${item.type} reference)`):['None.']),'',
+    ['Reference Requirements',['Existing approved references:',...(approved.length?approved.map(item=>`- ${item.file} — ${clean(item.name)} (${item.type} reference)`):['None.']),'',
       'Reuse relevant approved references to maintain appearance and identity consistency.',
       'Do not regenerate existing approved references unless explicitly included in the generation requests.',
       ...(approved.length?['If a relevant approved reference is not attached, ask me for it.']:[])]],
@@ -55,10 +55,11 @@ export function referenceSetPrompt(requests:readonly ReferenceRequest[],options:
         'ACCEPT — Accept without advancing.','RETRY / 👎 — Regenerate the current reference.','CORRECT: [instructions] — Correct the current reference.',
         'STATUS — Report accepted and remaining references.','EXPORT — Package accepted references into the ZIP.']),'',
       'Never advance or retry automatically.','Never regenerate accepted references without authorization.','Use previously accepted references as consistency anchors where relevant.']],
-    ['Quality Requirements',['Preserve authored character identities, costumes, accessories, environmental designs, object appearances, and project artistic direction.',
+    ['Visual Continuity Rules',['Keep one character, place or object identical across every picture it appears in.',
+      'Keep lighting, color palette and rendering style consistent across the set.','Preserve authored character identities, costumes, accessories, environmental designs, object appearances, and project artistic direction.',
       'Follow each reference\'s required composition, aspect ratio, and background requirements.',
       'Do not introduce unrelated characters, objects, text, borders, or watermarks.']],
-    ['Output',['Generate one standalone image per requested reference.','Use each request\'s exact assigned filename.','Preserve generated dimensions and required transparency settings.',
+    ['Output Specifications',['Generate one standalone image per requested reference.','Use each request\'s exact assigned filename.','Preserve generated dimensions and required transparency settings.',
       'Package accepted references into:',zip,'Include only accepted requested reference images.','Exclude rejected candidates and unrelated assets.','Provide the ZIP download link when packaging is supported.']],
     ['Begin Execution',['Generate the first requested reference only.','Display the result and wait for my command.','Begin now.']],
   ];

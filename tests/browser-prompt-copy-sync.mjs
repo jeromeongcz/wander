@@ -1,3 +1,4 @@
+import {interactivePrompt} from '../app/shared/interactive-prompt.ts';
 import {keepCopyPopups} from './helpers/popup-copy.mjs';
 import assert from 'node:assert/strict';
 import test from 'node:test';
@@ -28,7 +29,7 @@ test('current image/video editor, exact preview and clipboard stay synchronized 
  const menu=page.locator('#gallery-frame-'+opening+' .frame-copy-menu');await menu.locator('summary').click();await menu.getByRole('menuitem',{name:'Copy Image Prompt'}).click();
  const dialog=()=>page.getByRole('dialog',{name:/^External prompt/});
  const editor=()=>dialog().getByRole('textbox',{name:'Complete prompt instructions'});
- const waitText=async(type,profile)=>{await page.waitForFunction(expected=>document.querySelector('textarea[aria-label="Complete prompt instructions"]')?.value===expected,marker(type,profile)+'\n\nAvoid\nwatermarks');};
+ const waitText=async(type,profile)=>{await page.waitForFunction(expected=>document.querySelector('textarea[aria-label="Complete prompt instructions"]')?.value===expected,interactivePrompt(marker(type,profile),{kind:type==='image'?'image':'video',project:{name:'Sequence controls',aspectRatio:'9:16',renderingStyle:sheet.renderingStyle,artisticDirection:sheet.artisticDirection},references:[]})+'\n\nAvoid\nwatermarks');};
  const checkCopy=async()=>{
   const text=await editor().inputValue();assert.equal(await dialog().locator('.external-final-preview pre').textContent(),text);
   await dialog().getByRole('button',{name:'Copy Prompt',exact:true}).click();

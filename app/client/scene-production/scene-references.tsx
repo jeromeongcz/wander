@@ -24,7 +24,7 @@ export function SceneReferences({production}:{production:Production}){
             {scene&&!showAllReferences&&!galleryReferences.length&&<small>No linked reference images in this scene. Check any unresolved requirements above.</small>}
             <ArtworkReview projectId={project.id} scene="" jobs={jobs} busy={reviewBusy} version={sheet} only="references" toolbarOnly labels={false}/>
           </div>
-          <ReferenceWorkspace onInteractivePrompt={id=>setReferencePrompt({mode:'all',group:'all',id})} projectId={project.id} rows={galleryReferences} focusIds={referenceFocus} results={sheet.referenceCandidates} busy={busy} reviewBusy={reviewBusy} saved={savedReviews} onWorkChange={onWorkChange?setReferenceAction:undefined} onChange={async()=>{setStatus('');await reload();refresh();}}/>
+          <ReferenceWorkspace brief={{name:project.title,aspectRatio:project.format,renderingStyle:sheet.renderingStyle,artisticDirection:sheet.artisticDirection}} projectId={project.id} rows={galleryReferences} focusIds={referenceFocus} results={sheet.referenceCandidates} busy={busy} reviewBusy={reviewBusy} saved={savedReviews} onWorkChange={onWorkChange?setReferenceAction:undefined} onChange={async()=>{setStatus('');await reload();refresh();}}/>
         </>}
       </>}
     </>;
