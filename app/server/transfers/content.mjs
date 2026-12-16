@@ -6,10 +6,13 @@ import {createGlobalJobs} from '../audio-production/jobs.mjs';
 import {snapshotRecords,selectRecords,captureBrowser} from './records.mjs';
 import {MODULE_IDS,workspacePolicy,inspectTables} from './registry.mjs';
 import {TransferError,portablePath} from './package.mjs';
-import {sha256,copyChecked,writePackage} from './archive.mjs';
+import {sha256,copyChecked,writePackage,readPackage} from './archive.mjs';
+
+import {validateRecords, rootsFor, conflicts, scopeData, mergeImport} from './import.mjs';
 
 export function createContentTransfers({store,dir,publish=()=>{}}){
   store.exec(`CREATE TABLE IF NOT EXISTS transfer_packages(job_id TEXT PRIMARY KEY REFERENCES jobs(id), direction TEXT NOT NULL, kind TEXT NOT NULL, result TEXT, created INTEGER NOT NULL)`);
+  store.exec(`CREATE TABLE IF NOT EXISTS transfer_uploads(id TEXT PRIMARY KEY REFERENCES jobs(id), manifest TEXT NOT NULL, created INTEGER NOT NULL); CREATE TABLE IF NOT EXISTS transfer_commits(job_id TEXT PRIMARY KEY, created INTEGER NOT NULL)`);
   const base=join(dir,'transfers'), jobs=createGlobalJobs({store,publish}),active=new Map();let closed=false;
   const note=(id,title,detail)=>store.run('INSERT INTO notices VALUES (?,?,?,?,?,0)',randomUUID(),id,title,detail,Date.now());
   function busy(){return active.size>0;}
@@ -20,7 +23,7 @@ export function createContentTransfers({store,dir,publish=()=>{}}){
     store.run('INSERT INTO transfer_packages VALUES (?,?,?,?,?)',id,direction,kind,null,Date.now());
     task.promise=(async()=>{let temp;
       try{await mkdir(base,{recursive:true,mode:0o700});temp=await mkdtemp(join(base,'.work-'));await new Promise(r=>setImmediate(r));controller.signal.throwIfAborted();
-        const result=await work({id,temp,signal:controller.signal});controller.signal.throwIfAborted();
+        const result=await work({id,temp,signal:controller.signal});if(!result.committed)controller.signal.throwIfAborted();
         store.run('UPDATE transfer_packages SET result=? WHERE job_id=?',JSON.stringify(result),id);jobs.endJob(id,'completed','Transfer completed',null,1);note(id,'Content '+direction+' completed',result.message??'Open Settings → Import & Export for the result.');
       }catch(e){jobs.endJob(id,controller.signal.aborted?'cancelled':'failed',controller.signal.aborted?'Cancelled':'Transfer failed',controller.signal.aborted?null:e instanceof TransferError?e.message:'Transfer failed. Original content was kept.');note(id,'Content transfer '+(controller.signal.aborted?'cancelled':'failed'),'Open Jobs for details.');}
       finally{if(temp)await rm(temp,{recursive:true,force:true});active.delete(id);publish();}
@@ -56,8 +59,33 @@ export function createContentTransfers({store,dir,publish=()=>{}}){
       await rename(pending,join(base,id+'.wanderhub'));return {file:id+'.wanderhub',kind:body.kind,projects:projects.length,records:manifest.records.length,files:files.length,bytes:files.reduce((n,f)=>n+f.bytes,0),exclusions:metadata.exclusions,message:'Portable package is ready to download.'};
     });
   }
+  async function upload(req){
+    const started=launch('Inspecting imported package','projects','inspect',async({id,temp,signal})=>{
+      const file=join(temp,'incoming.wanderhub'),handle=await import('node:fs/promises').then(fs=>fs.open(file,'wx',0o600));let received=0;
+      const abort=()=>req.destroy();signal.addEventListener('abort',abort,{once:true});
+      try{const limit=50*1024**3,available=await statfs(dir);for await(const chunk of req){signal.throwIfAborted();received+=chunk.length;if(received>limit||received>available.bavail*available.bsize/2)throw new TransferError(413,'Package exceeds the upload limit or available disk space.');await handle.writeFile(chunk);stage(id,'Receiving package',received,Number(req.headers['content-length'])||null);}await handle.sync();}finally{signal.removeEventListener('abort',abort);await handle.close();}
+      stage(id,'Checking package checksums');const unpacked=join(temp,'unpacked');await mkdir(unpacked);const manifest=await readPackage(file,unpacked,{signal});
+      const entry=manifest.files.find(f=>f.path==='data/records.json');if(!entry||entry.bytes>128*1024**2)throw new TransferError(422,'Package record payload is missing or too large.');
+      let data;try{data=JSON.parse(await readFile(join(unpacked,'data','records.json'),'utf8'));}catch{throw new TransferError(422,'Invalid package records.');}validateRecords(store,data,manifest);
+      if(manifest.kind!=='projects')throw new TransferError(422,'This phase accepts Video Project packages only.');
+      const saved=join(base,'upload-'+id);await rename(unpacked,saved);store.run('INSERT INTO transfer_uploads VALUES (?,?,?)',id,JSON.stringify(manifest),Date.now());
+      return {uploadId:id,kind:manifest.kind,items:rootsFor(data,manifest.kind),conflicts:conflicts(store,data).length,message:'Package verified. Choose content to import; nothing has been imported yet.'};
+    });const task=active.get(started.jobId);await task.promise;const job=store.get('SELECT * FROM jobs WHERE id=?',started.jobId);if(job.state!=='completed')throw new TransferError(422,job.detail??'Upload did not finish.');return started;
+  }
+  function importContent(body){
+    if(!body||typeof body.uploadId!=='string'||!/^[a-f0-9-]{36}$/.test(body.uploadId))throw new TransferError(400,'Choose a verified package.');
+    const upload=store.get('SELECT * FROM transfer_uploads WHERE id=?',body.uploadId);if(!upload)throw new TransferError(404,'Upload no longer exists.');const manifest=JSON.parse(upload.manifest);if(body.kind!==manifest.kind)throw new TransferError(400,'Package type does not match this section.');
+    return launch('Importing content',manifest.kind,'import',async({id,signal})=>{
+      const path=join(base,'upload-'+body.uploadId),raw=await readFile(join(path,'data','records.json'));if(sha256(raw)!==manifest.files.find(f=>f.path==='data/records.json')?.sha256)throw new TransferError(422,'Staged records changed after inspection.');const data=JSON.parse(raw);validateRecords(store,data,manifest);
+      const chosen=scopeData(data,body);stage(id,'Checking selected dependencies and conflicts');
+      await store.backup(join(base,'before-'+id+'.sqlite'));
+      const result=await mergeImport({store,dir,stage:path,manifest,data:chosen,jobId:id,signal,progress:(done,total)=>stage(id,'Restoring files',done,total)});
+      return result;
+    });
+  }
   function result(id){const row=store.get('SELECT * FROM transfer_packages WHERE job_id=?',id);if(!row)throw new TransferError(404,'Transfer not found.');return {...row,result:row.result?JSON.parse(row.result):null};}
-  return {busy,export:exportContent,result,history:()=>store.all('SELECT p.*,j.state,j.stage,j.done,j.total,j.detail FROM transfer_packages p JOIN jobs j ON j.id=p.job_id ORDER BY p.created DESC LIMIT 100').map(r=>({...r,result:r.result?JSON.parse(r.result):null})),
+  async function recover(){await mkdir(base,{recursive:true,mode:0o700});for(const name of await readdir(base)){if(!/^journal-[a-f0-9-]{36}\.json$/.test(name))continue;const journal=join(base,name),value=JSON.parse(await readFile(journal,'utf8'));if(!Array.isArray(value.created)||value.created.length>20_000)throw new TransferError(409,'Transfer recovery journal needs inspection.');if(!store.get('SELECT 1 FROM transfer_commits WHERE job_id=?',value.jobId)){const {safeDestination}=await import('./import.mjs');for(const path of value.created)await rm(await safeDestination(dir,path),{force:true});}await rm(journal,{force:true});}}
+  return {busy,recover,export:exportContent,upload,import:importContent,result,history:()=>store.all('SELECT p.*,j.state,j.stage,j.done,j.total,j.detail FROM transfer_packages p JOIN jobs j ON j.id=p.job_id ORDER BY p.created DESC LIMIT 100').map(r=>({...r,result:r.result?JSON.parse(r.result):null})),
     file(id){const item=result(id);if(item.direction!=='export'||!item.result?.file)throw new TransferError(404,'Package is not ready.');return join(base,id+'.wanderhub');},
     cancel(id){const task=active.get(id);if(!task)return false;task.controller.abort();return true;},async close(){closed=true;for(const task of active.values())task.controller.abort();await Promise.all([...active.values()].map(t=>t.promise));},
   };
