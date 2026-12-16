@@ -3273,3 +3273,8 @@ The Scene Editor tab is renamed from "Captions & Caption Styles" to "Caption & S
 
 - Enabled the shared verified package flow for conversations/messages/research, saved stories, Story DNA profiles/references/revisions, reference media and relevant analysis/transcript caches. Original identities and embedded sources/usage/routing data are preserved. Saved stories can retain a deleted conversation reference, matching the existing library contract.
 - Targeted Discovery round trip passed for an orphan saved story and Story DNA audio reference with exact media bytes and authored text; project round trips remain passing.
+
+## Import & Export V1 — Phase 5 complete workspace backup (2026-12-17)
+
+- Enabled All/selected-module workspace exports with ten registered module groups, global/retained/unlinked media, all persisted module records, browser settings/drafts and explicit exclusions. Unknown/non-portable persistent content blocks a completeness claim. Catalog exposes actual Projects, Discovery records and all module groups for the shared popup.
+- Complete-backup fixture passed for global approved voice metadata, retained and unlinked media, browser draft/preferences and explicit credential/model exclusion; existing project/Discovery round trips remain passing. Installed software and models are not removed or opened.
