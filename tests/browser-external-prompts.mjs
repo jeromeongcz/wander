@@ -5,6 +5,7 @@ import {readFile} from 'node:fs/promises';
 import {chromium} from 'playwright-core';
 import {app,png} from './helpers/app-fixtures.mjs';
 import {sequenceControlFixture} from './helpers/sequence-control-fixture.mjs';
+import {interactivePrompt} from '../app/shared/interactive-prompt.ts';
 
 test('Copy Prompt opens one opaque shared workspace, reformats, restores and copies exact text on desktop and mobile',async t=>{
   const f=await app(t);
@@ -21,6 +22,9 @@ test('Copy Prompt opens one opaque shared workspace, reformats, restores and cop
   const attachment={entryId:'fixture-reference-v1',assetId:'fixture-reference-asset',versionId:'v1',filename:'approved-character-reference.png',label:'Character reference',subject:'Traveler',role:'identity reference',approvalStatus:'approved',purpose:'Preserve the approved character identity while following the requested composition.',title:'Approved character reference',available:true};
   const attachmentText='\n\nRecommended reference attachments\nAttach these approved images separately. Copying the prompt does not attach image files.\nReference 1 — Character reference (approved-character-reference.png): Preserve the approved character identity while following the requested composition.';
   const withAttachment=result=>({...result,positive:result.positive+attachmentText,prompt:result.positive+attachmentText});
+  const brief={kind:'image',project:{name:'Sequence controls',aspectRatio:'9:16',renderingStyle:report.renderingStyle,artisticDirection:report.artisticDirection},references:[{file:attachment.filename,name:attachment.label}]};
+  /** What the workspace shows: the compiler’s text and manifest, inside the interactive brief. */
+  const shown=result=>interactivePrompt(withAttachment(result).positive,brief);
   let failProfile='';
   await context.route('**/sequences/prompt/**',route=>{
     const requested=new URL(route.request().url()).searchParams.get('profile');
@@ -49,7 +53,7 @@ test('Copy Prompt opens one opaque shared workspace, reformats, restores and cop
   await prompt.waitFor({timeout:15000});
   // The box is shown before its text has loaded.
   for(let n=0;!(await prompt.inputValue())&&n<100;n++)await page.waitForTimeout(100);
-  assert.equal(await prompt.inputValue(),withAttachment(universal).positive,'preview matches the deterministic compiler response and manifest');
+  assert.equal(await prompt.inputValue(),shown(universal),'preview matches the deterministic compiler response and manifest');
   await dialog.getByText('Character reference',{exact:true}).waitFor();
   assert.equal(await dialog.getByText('Version v1',{exact:true}).count(),1,'the exact attachment version is visible');
   const [archiveDownload]=await Promise.all([page.waitForEvent('download'),dialog.getByRole('button',{name:'Download all (ZIP)'}).click()]);
@@ -72,24 +76,24 @@ test('Copy Prompt opens one opaque shared workspace, reformats, restores and cop
   assert.notEqual(backdrop,'rgba(0, 0, 0, 0)','the area outside the dialog is dimmed');
   const profile=dialog.getByLabel('Target generator');
   await profile.selectOption('gemini');
-  await page.waitForFunction(({selector,value})=>document.querySelector(selector)?.value===value,{selector:'textarea[aria-label="Complete prompt instructions"]',value:withAttachment(gemini).positive});
-  assert.equal(await prompt.inputValue(),withAttachment(gemini).positive,'profile changes only formatting and retains the attachment manifest');
+  await page.waitForFunction(({selector,value})=>document.querySelector(selector)?.value===value,{selector:'textarea[aria-label="Complete prompt instructions"]',value:shown(gemini)});
+  assert.equal(await prompt.inputValue(),shown(gemini),'profile changes only formatting and retains the attachment manifest');
   assert.equal(await profile.locator('option[value="actual-comfyui"]').count(),0,'no generator of its own is offered');
   await profile.selectOption('stable-diffusion');
-  await page.waitForFunction(({selector,value})=>document.querySelector(selector)?.value===value,{selector:'textarea[aria-label="Complete prompt instructions"]',value:withAttachment(stableDiffusion).positive});
-  const stableBoth=`Positive prompt:\n${withAttachment(stableDiffusion).positive}\n\nNegative prompt:\n${stableDiffusion.negative}`;
+  await page.waitForFunction(({selector,value})=>document.querySelector(selector)?.value===value,{selector:'textarea[aria-label="Complete prompt instructions"]',value:shown(stableDiffusion)});
+  const stableBoth=`Positive prompt:\n${shown(stableDiffusion)}\n\nNegative prompt:\n${stableDiffusion.negative}`;
   assert.equal(await dialog.locator('.external-final-preview pre').textContent(),stableBoth,'Stable Diffusion profile preview preserves both prompt strings verbatim');
   assert.equal(await dialog.getByRole('button',{name:'Copy Positive'}).count(),1,'separate-field profiles expose a positive-only action');
   assert.equal(await dialog.getByRole('button',{name:'Copy Negative'}).count(),1,'separate-field profiles expose a negative-only action');
   await dialog.getByRole('button',{name:'Copy Positive'}).click();
-  assert.equal(await page.evaluate(()=>navigator.clipboard.readText()),withAttachment(stableDiffusion).positive,'Copy Positive contains raw positive text');
+  assert.equal(await page.evaluate(()=>navigator.clipboard.readText()),shown(stableDiffusion),'Copy Positive contains raw positive text');
   await dialog.getByRole('button',{name:'Copy Negative'}).click();
   assert.equal(await page.evaluate(()=>navigator.clipboard.readText()),stableDiffusion.negative,'Copy Negative contains raw negative text');
   await dialog.getByRole('button',{name:'Copy Both'}).click();
   assert.equal(await page.evaluate(()=>navigator.clipboard.readText()),stableBoth,'Stable Diffusion clipboard contains the exact labeled format');
   await profile.selectOption('gemini');
-  await page.waitForFunction(({selector,value})=>document.querySelector(selector)?.value===value,{selector:'textarea[aria-label="Complete prompt instructions"]',value:withAttachment(gemini).positive});
-  assert.equal(await dialog.locator('.external-final-preview pre').textContent(),withAttachment(gemini).positive,'inline profile preview has no unnecessary positive label');
+  await page.waitForFunction(({selector,value})=>document.querySelector(selector)?.value===value,{selector:'textarea[aria-label="Complete prompt instructions"]',value:shown(gemini)});
+  assert.equal(await dialog.locator('.external-final-preview pre').textContent(),shown(gemini),'inline profile preview has no unnecessary positive label');
   await prompt.waitFor();
   await prompt.fill('Temporary user edit');
   page.once('dialog',nativeDialog=>nativeDialog.dismiss());
@@ -97,7 +101,7 @@ test('Copy Prompt opens one opaque shared workspace, reformats, restores and cop
   assert.equal(await profile.inputValue(),'gemini','cancelled profile switch preserves the compiled profile');
   assert.equal(await prompt.inputValue(),'Temporary user edit','cancelled profile switch preserves temporary text');
   await dialog.getByRole('button',{name:'Restore compiled prompt'}).click();
-  assert.equal(await prompt.inputValue(),withAttachment(gemini).positive,'restore discards only the temporary edit');
+  assert.equal(await prompt.inputValue(),shown(gemini),'restore discards only the temporary edit');
   const expectedClipboard=await dialog.locator('.external-final-preview pre').textContent();
   await dialog.getByRole('button',{name:'Copy Prompt'}).click();
   await dialog.getByText('Copied. Attach references separately.',{exact:true}).waitFor();
@@ -114,12 +118,12 @@ test('Copy Prompt opens one opaque shared workspace, reformats, restores and cop
   page.once('dialog',nativeDialog=>nativeDialog.dismiss());
   await profile.selectOption('flux');
   assert.equal(await profile.inputValue(),'gemini','temporary edit cancellation keeps the last successful profile');
-  await prompt.fill(withAttachment(gemini).positive);
+  await prompt.fill(shown(gemini));
   failProfile='flux';
   await profile.selectOption('flux');
   await dialog.getByText(/Could not reload this prompt/).waitFor();
   assert.equal(await profile.inputValue(),'gemini','failed profile reload does not change the selected profile');
-  assert.equal(await prompt.inputValue(),withAttachment(gemini).positive,'failed profile reload preserves the last good prompt');
+  assert.equal(await prompt.inputValue(),shown(gemini),'failed profile reload preserves the last good prompt');
   assert.equal(await dialog.getByText('Version v1',{exact:true}).count(),1,'failed profile reload preserves attachment versions');
   failProfile='';
 

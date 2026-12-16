@@ -34,6 +34,47 @@ const onlyItems=()=>{window.__realWriteText=navigator.clipboard.writeText.bind(n
   navigator.clipboard.writeText=text=>text==='nothing yet'?window.__realWriteText(text):new Promise(()=>{});
   document.execCommand=()=>false;};
 
+/** What every prompt for making a picture or a clip has to say. */
+function whole(text){
+  for(const part of [/^Project Settings$/m,/^Artistic Direction$/m,/^(Reference Requirements|Required Approved References)$/m,/^Visual Continuity( Rules)?$/m,/^Output (Specifications|Requirements)$/m,/^Interactive Execution$/m])assert.match(text,part);
+}
+
+test('one reference’s Copy Prompt copies the complete interactive prompt',async t=>{
+  const {page,read}=await open(t,{tab:'Scene References',fixture:{reference:true,character:true},
+    before:async(f,setup)=>{assert.equal((await f.post('/projects/'+setup.id+'/asset-list/sync',{})).status,200);}});
+  await page.getByRole('button',{name:'Copy Prompt',exact:true}).first().tap();
+  await copied(page);
+  const text=await read();
+  whole(text);
+  assert.match(text,/^Reference Artwork — Interactive Sequential Generation\n/);
+  assert.equal(text.match(/^REFERENCE \d+ —/gm).length,1,'only this reference is requested');
+});
+
+test('All References copies the same complete interactive prompt',async t=>{
+  const {page,read}=await open(t,{tab:'Scene References',fixture:{reference:true,character:true},
+    before:async(f,setup)=>{assert.equal((await f.post('/projects/'+setup.id+'/asset-list/sync',{})).status,200);}});
+  await page.locator('#ref-copy-all').tap();
+  await copied(page);
+  whole(await read());
+});
+
+for(const [name,id] of [['image','#shot-copy-prompt'],['video','#shot-copy-video-prompt']])test('the shot’s '+name+' prompt is interactive and complete',async t=>{
+  const {page,read}=await open(t);
+  await page.locator(id).tap();
+  await copied(page);
+  whole(await read());
+  assert.equal(await page.getByText('Automatic Batch').count(),0);
+});
+
+test('one frame’s Copy Image Prompt is interactive and complete',async t=>{
+  const {page,read}=await open(t);
+  const menu=page.locator('.frame-copy-menu').first();
+  await menu.locator('summary').tap();
+  await menu.getByRole('menuitem',{name:'Copy Image Prompt'}).tap();
+  await copied(page);
+  whole(await read());
+});
+
 test('one tap on Copy Entire Shot Prompt (Video) copies the video prompt',async t=>{
   const {page,read}=await open(t);
   await page.locator('#shot-copy-video-prompt').tap();

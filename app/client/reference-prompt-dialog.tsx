@@ -12,7 +12,7 @@ import type {ImageGenRequirement} from '../shared/model.ts';
 
 /** 'counted' is exactly the references named in `ids`: what the button that opened the dialog counted. */
 export type ReferencePromptScope={mode:'all'|'missing'|'counted';group:'all'|ReferenceType;id?:string;ids?:string[]};
-type Props={project:{id:string;title:string};rows:ImageGenRequirement[];renderingStyle?:string;artisticDirection?:string;scope:ReferencePromptScope;close:()=>void};
+type Props={project:{id:string;title:string;format?:string};rows:ImageGenRequirement[];renderingStyle?:string;artisticDirection?:string;scope:ReferencePromptScope;close:()=>void};
 type Fetched={prompt:string;aspectRatio?:string;authored?:boolean;failed?:boolean};
 
 const GROUPS=[['all','All types'],['environment','Environments'],['character','Characters'],['object','Objects'],['face','Faces']] as const;
@@ -60,7 +60,7 @@ export function ReferencePromptDialog({project,rows,renderingStyle,artisticDirec
     return {id:row.id,name:row.name,type:referenceType(row),file:file(row),prompt:fetched[row.id]!.prompt,aspectRatio:fetched[row.id]!.aspectRatio,
       dependencies:body?after>=0?`Generate after REFERENCE ${after+1} and match that accepted picture of ${body.name}.`:`Match the approved picture of ${body.name}.`:undefined};
   });
-  const prompt=loading?'':referenceSetPrompt(requests,{projectId:project.id,projectName:project.title,renderingStyle,artisticDirection,
+  const prompt=loading?'':referenceSetPrompt(requests,{projectId:project.id,projectName:project.title,aspectRatio:project.format,renderingStyle,artisticDirection,
     approved:approved.map(item=>({file:item.name,name:item.row.name,type:item.type}))});
 
   useEffect(()=>dropArmedCopy,[]);

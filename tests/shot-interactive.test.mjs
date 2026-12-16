@@ -50,16 +50,13 @@ test('D: a partial run asks only for the chosen pictures and keeps their numbers
   assert.equal(shotBatchPrompt(states,{files,openingApproved:true,selected:[]}),'');
 });
 
-test('E: the interactive prompt, the default, has every command and ends in a ZIP; batch keeps its own run',()=>{
+test('E: the interactive prompt, the only one, has every command and ends in a ZIP',()=>{
   const text=shotBatchPrompt(states,{files});
   assert.match(text,/^Entire Shot — Interactive Sequential Image Generation\n/);
   for(const command of ['NEXT','MOVE ON','👍','ACCEPT','RETRY','👎','CORRECT','STATUS','EXPORT'])assert.ok(text.includes(command),command);
   assert.match(text,/If it is the final requested image, accept it and export the ZIP\./);
   assert.match(text,/when I issue EXPORT, package all accepted requested images into:\nb2cae-scene1-shot1\.zip\n/);
-  const batch=shotBatchPrompt(states,{files,mode:'batch'});
-  assert.match(batch,/^Entire Shot — Sequential Image Generation\n/);
-  assert.match(batch,/Begin with the first requested visual state\./);
-  assert.doesNotMatch(batch,/wait for my command|👍/);
+
 });
 
 test('F: five-character names, earlier longer names, and refusal of wrong or doubled numbers',()=>{
@@ -139,10 +136,9 @@ test('an approved picture that cannot be attached is asked for, and unwritten de
   assert.doesNotMatch(text,/REFERENCE 1/);
 });
 
-test('with everything approved nothing extra is added, and batch never makes references',()=>{
+test('with everything approved nothing extra is added',()=>{
   const text=shotBatchPrompt(states,{files,references:[lane]});
   assert.doesNotMatch(text,/REFERENCE 1|references\.zip|Missing Reference Requests|Production order/);
-  assert.doesNotMatch(shotBatchPrompt(states,{files,mode:'batch',missingReferences:[ren]}),/REFERENCE 1|Sato-Ren/);
 });
 
 test('reference pictures go to their reference by name and never take a frame number',()=>{

@@ -111,7 +111,9 @@ test('one prompt covers the whole project, one scene or chosen scenes, and profi
   await cue.getByRole('button',{name:'Save direction',exact:true}).click();
   await until(async()=>(await ui.f.get(ui.setup.scope)).body.audioPlan.scenes[0].shots.flatMap(q=>q.cues)[0].emotion==='Calm curiosity','direction not saved');
   await card.getByRole('button',{name:'Copy Entire Project Audio Prompt',exact:true}).click();
-  const after=await ui.page.evaluate(()=>navigator.clipboard.readText());
+  // Copying finishes a moment after the tap.
+  let after='';
+  await until(async()=>/Warm, steady adult voice/.test(after=await ui.page.evaluate(()=>navigator.clipboard.readText())),'the new prompt was not copied');
   assert.match(after,/Warm, steady adult voice/);assert.match(after,/Emotion: Calm curiosity/);assert.match(after,/Mizunoe — say it as "mee-zoo-no-eh"/);
   assert.deepEqual(ui.errors,[]);
 });

@@ -23,7 +23,7 @@ async function open(t,{init,route}={}){
   return {page,dialog:page.locator('.external-prompt-dialog')};
 }
 async function seen(dialog,text){
-  const message=dialog.getByRole('status').filter({hasText:text});
+  const message=dialog.locator('.dialog-actions').getByRole('status').filter({hasText:text});
   await message.waitFor({timeout:10000});
   const box=await message.boundingBox();
   const footer=await dialog.locator('.dialog-actions').boundingBox();

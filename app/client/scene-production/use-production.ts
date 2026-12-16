@@ -1,3 +1,4 @@
+import {interactivePrompt} from '../../shared/interactive-prompt.ts';
 import {armCopy} from '../copy-text.ts';
 import {type Use,type Candidate,type Frame,type Sheet,type Preview,type Scope,type PromptView,type SceneShot,media,frameVersions,isApprovedVersion,versionStatus,type EditorTab} from './production-types.ts';
 import type {CaptionLook} from '../../shared/caption-look.ts';
@@ -98,7 +99,8 @@ export function useSequenceProduction({project,scenes,assets,jobs,savedImagesKey
     const load=async(selected:string)=>{
       const p:any=kind==='image'?await openingPrompt(project.id,fingerprint,selected):await videoPrompt(project.id,fingerprint,coverage!,selected);
       const refs=kind==='image'?await pictureReferences(project.id,fingerprint).catch(()=>({attachments:[],warnings:[]})):{attachments:(p as Awaited<ReturnType<typeof videoPrompt>>).attachments??[],warnings:[]};
-      return {positive:p.positive,negative:p.negative,seconds:kind==='video'?(p as Awaited<ReturnType<typeof videoPrompt>>).requiredSeconds:undefined,
+      return {positive:interactivePrompt(p.positive,{kind,project:{name:project.title,aspectRatio:project.format,renderingStyle:sheet?.renderingStyle,artisticDirection:sheet?.artisticDirection},
+        references:(refs.attachments as {filename:string;label:string;available:boolean}[]).filter(item=>item.available!==false).map(item=>({file:item.filename,name:item.label}))}),negative:p.negative,seconds:kind==='video'?(p as Awaited<ReturnType<typeof videoPrompt>>).requiredSeconds:undefined,
         warnings:[...(p.warnings??[]),...refs.warnings],attachments:refs.attachments,
         assetType:(kind==='video'?'video':(p as Awaited<ReturnType<typeof openingPrompt>>).assetType) as ExternalAssetType|undefined,
         compilerVersion:(p as Awaited<ReturnType<typeof openingPrompt>>).compilerVersion,
