@@ -1,4 +1,4 @@
-# WanderHub — Enforced Adaptive Motion Planning V1
+# WanderHub — Enforced Adaptive Motion Planning V1 (with World Physics & Observable Motion)
 
 > **Status (2026-12-17): planned, not started.** Do not begin any phase until the owner says so.
 >
@@ -7,6 +7,7 @@
 > 2. Motion states are separated from required artwork before any state counts are raised.
 > 3. Balanced targets about 2 states per second of sustained movement.
 > 4. Review is required for a missing movement or a long stretch with no change, not for the state count alone.
+> 5. "World Physics & Observable Motion Enhancement V1" is merged into this roadmap (section 16). It is one build on one branch, `feature/enforced-adaptive-motion-v1`; there is no separate `ROADMAP-WORLD-PHYSICS-V1.md` or `feature/world-physics-v1`.
 
 ## 1. Objective
 
@@ -303,6 +304,7 @@ Do not create new screens, dashboards, timelines, settings panels or separate mo
 
 ### Phase 0 — Existing Implementation Review
 
+- Trace where a story's world rules live today (story brief, discovery `worldRules`, series `world`, art direction) and whether they reach scene planning and the video prompt.
 - Read required documentation and re-verify the findings above against the latest main (other work is landing in parallel).
 - Review motion policy, AI planning, validation, repair, approval, artwork requirements and external prompt compilation.
 - Propose how a visual state is marked as motion-only versus a keyframe to draw, without a database schema redesign. Report a blocker if that is not possible.
@@ -311,7 +313,9 @@ Do not create new screens, dashboards, timelines, settings panels or separate mo
 ### Phase 1 — Timed External Video Prompt
 
 - Include the existing intermediate visual states with timestamps relative to the requested interval.
-- Include significant character and environmental movements; preserve custom physical rules.
+- Include significant character and environmental movements, story-critical first.
+- Include the relevant world rule, with what it affects and what it does not (section 16).
+- Resolve the conflict with the copied prompt's "preserve the environment" continuity rules for affected subjects (section 16).
 - Support opening-frame, keyframe-interval and entire-shot prompts.
 - Avoid unnecessary repetition. No new AI request.
 - Works on existing projects without replanning.
@@ -327,6 +331,7 @@ Do not create new screens, dashboards, timelines, settings panels or separate mo
 
 - Only after Phase 2.
 - Improve existing AI planning instructions to identify all significant movements (walking, environment, head turns and so on) and describe meaningful intermediate states.
+- Identify fictional physical rules from the approved story, keep them scoped to the affected subjects, and write movements as observable evidence with direction and destination (section 16).
 - Apply the density targets from section 4. Handle simultaneous movements in shared states.
 - Preserve approved scripts, durations, references and story intentions.
 - Check the effect on scene-generation output size, time and failure rate.
@@ -335,6 +340,7 @@ Do not create new screens, dashboards, timelines, settings panels or separate mo
 
 - Require review for missing movements and for continuous movement with no change for about a second; keep state counts as warnings.
 - Extend existing repair functionality to add missing movements and progression.
+- Add story-specific movement review questions and motion suggestions to the existing visual review's copyable corrections (section 16).
 - Allow explicit acceptance of intentional limited animation.
 - Preserve existing technical blockers, approval hierarchy, unaffected shots and approved artwork.
 
@@ -357,6 +363,8 @@ Test:
 - Existing approved projects.
 - Existing repair and approval workflow.
 - External video prompt compilation.
+- Uphill water, reverse gravity, floating objects and reversed events, including that unaffected subjects stay normal.
+- A story with no fictional rule produces no world-physics text.
 - macOS and Windows compatibility.
 
 Update the relevant existing documentation and `PROGRESS.md`.
@@ -426,3 +434,54 @@ The objective is not simply to increase visual-state counts.
 The objective is to ensure sufficient meaningful physical progression for the intended movement, while keeping WanderHub simple, efficient and suitable for external video generation.
 
 Reuse what already exists. Change only what is necessary.
+
+## 16. World Physics & Observable Motion
+
+World physics says how movement behaves. The sections above decide how much visual progression represents it. This is built inside the same phases; it is not a separate system.
+
+### Rules
+
+- Take fictional physical rules only from the approved story and direction. Never invent one. A story without one gets no extra text.
+- Use existing project, story and shot direction fields. No world-physics database, module or settings screen.
+- Every rule has a scope: what it affects and what it does not. If water flows uphill, the canal water, foam and leaves climb; characters, buildings and bridges behave normally.
+- A fictional rule by itself never increases the number of states or pictures.
+
+### Observable movement
+
+Describe what the audience sees, with direction and destination where they matter.
+
+| Weak | Observable |
+|---|---|
+| Water flows uphill | Floating leaves drift from the lower pool up into the higher canal |
+| Character walks | Boots alternate contact with the path as the character advances |
+| Object floats | The object rises off the table and the gap beneath it grows |
+| Time reverses | Scattered fragments slide together and rebuild the cup |
+| Character is frightened | Eyes widen, shoulders rise, the body pulls back |
+
+Screen direction and physical elevation are different. Keep both when relevant: moving toward the top of the frame is not the same as climbing uphill.
+
+### Video prompt
+
+- Put the world rule and the primary movement in the first lines, then the timed progression, then what stays unaffected.
+- Keep it short. Fold these into the existing prompt sections where possible; do not add six new sections or repeat the same instruction.
+- Compile deterministically from existing creative data. No extra AI request.
+- **Known conflict on current main:** the interactive brief (`app/shared/interactive-prompt.ts`) tells the generator to preserve the environment, architecture, layout and stationary objects. When an approved rule moves one of those (buildings that move, furniture that floats), the prompt must except the affected subjects from that line, or it contradicts itself.
+
+### Review and correction
+
+- Offer review questions from the authored direction, for example: "Do the leaves move toward the higher terraces?", "Does Sela walk normally?", "Does the bridge stay still?"
+- Keep three things distinct: the movement is planned, the video file is technically valid, the generated movement looks right. Only a person confirms the last. No pixel analysis.
+- There is no "Request Motion Correction" feature on main. Add motion suggestions (wrong direction, not enough displacement, walking, surroundings should stay still, world rule not followed) to the existing visual review's copyable suggested corrections. Do not build a new correction workflow.
+- Never regenerate or replace approved artwork automatically.
+
+### Deferred
+
+- **Motion-reference illustrations** (arrows, paths, pose diagrams). Copied prompts currently treat every attached image as an appearance reference, so a diagram could be drawn into the video. This needs its own design and is not part of this roadmap.
+
+### Acceptance
+
+- A rule such as "rivers climb to the mountains" appears in the video prompt of every relevant shot, as observable movement, without affecting unrelated subjects.
+- A shot whose rule moves architecture or stationary objects does not tell the generator to keep those still.
+- Movement direction stays consistent across the timed states.
+- Projects without fictional rules get the same prompts they would get without this section.
+- Do not claim external generators will reliably follow unconventional physics because the prompt says so.
