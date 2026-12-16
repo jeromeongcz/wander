@@ -172,7 +172,7 @@ for(const refused of [false,true])test(refused?'the shot popup stays open when c
   const context=await browser.newContext({viewport:{width:390,height:844}});
   await context.grantPermissions(['clipboard-read','clipboard-write'],{origin:f.url()});
   const page=await context.newPage();await keepCopyPopups(page);
-  if(refused)await page.addInitScript(()=>{navigator.clipboard.writeText=()=>Promise.reject(new Error('no'));document.execCommand=()=>false;});
+  if(refused)await page.addInitScript(()=>{navigator.clipboard.write=navigator.clipboard.writeText=()=>Promise.reject(new Error('no'));document.execCommand=()=>false;});
   await page.goto(f.url()+'/#project='+setup.id);
   await page.getByRole('button',{name:'Scene Keyframes'}).first().click();
   await page.locator('#shot-copy-prompt').click();

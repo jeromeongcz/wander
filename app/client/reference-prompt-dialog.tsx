@@ -1,5 +1,5 @@
 import {useEffect,useState} from 'react';
-import {copyArmed,copyIsArmed,copyText,dropArmedCopy} from './copy-text.ts';
+import {COPIED,copyArmed,copyText,dropArmedCopy} from './copy-text.ts';
 import {request} from './api.ts';
 import {Popup} from './popup.tsx';
 import {Progress} from './progress.tsx';
@@ -27,7 +27,7 @@ export const referenceTargets=(rows:readonly ImageGenRequirement[])=>ownReferenc
 export function ReferencePromptDialog({project,rows,renderingStyle,artisticDirection,scope,close}:Props){
   const [mode,setMode]=useState(scope.mode),[group,setGroup]=useState(scope.group);
   const [fetched,setFetched]=useState<Record<string,Fetched>>({});
-  const [status,setStatus]=useState(''),[quiet,setQuiet]=useState(copyIsArmed);
+  const [status,setStatus]=useState('');
   const own=ownReferences(rows);
   const single=scope.id?own.find(row=>row.id===scope.id):undefined;
   const chosen=single?[single]:own.filter(row=>(group==='all'||referenceType(row)===group)&&(mode==='counted'?!!scope.ids?.includes(row.id):mode==='all'||missingApproval(row)));
@@ -67,11 +67,8 @@ export function ReferencePromptDialog({project,rows,renderingStyle,artisticDirec
   const requested=requests.length;
   useEffect(()=>{
     if(loading)return;
-    if(!requested){dropArmedCopy();setQuiet(false);return;}
-    void copyArmed(prompt)?.then(copied=>{
-      if(copied){close();return;}
-      setQuiet(false);setStatus('Tap Copy prompt to copy it.');
-    });
+    if(!requested){dropArmedCopy();return;}
+    void copyArmed(prompt)?.then(copied=>setStatus(copied?COPIED:'Tap Copy prompt to copy it.'));
   },[loading,requested,prompt]);
   async function copy(){
     try{await copyText(prompt);setStatus(`Copied the prompt for ${requests.length} ${requests.length===1?'reference':'references'}.`);}
@@ -91,7 +88,6 @@ export function ReferencePromptDialog({project,rows,renderingStyle,artisticDirec
     }catch(e){setStatus((e as Error).message);}
   }
 
-  if(quiet)return null;
   return <Popup title={single?'Reference prompt · '+single.name:'Reference prompt'} onClose={close}>
     <div className="reference-prompt-dialog">
       {!single&&<div className="reference-prompt-scope">

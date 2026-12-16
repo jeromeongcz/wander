@@ -46,7 +46,7 @@ test('a shot offers its video prompt below its image prompt, and copying says so
 });
 
 test('a phone that refuses to copy leaves the prompt selected and says how to copy it',async t=>{
-  const {page,dialog}=await open(t,{init:()=>{navigator.clipboard.writeText=()=>Promise.reject(new Error('no'));document.execCommand=()=>false;}});
+  const {page,dialog}=await open(t,{init:()=>{navigator.clipboard.write=navigator.clipboard.writeText=()=>Promise.reject(new Error('no'));document.execCommand=()=>false;}});
   await dialog.locator('.dialog-actions button.primary:enabled').waitFor();
   await dialog.locator('.dialog-actions').getByRole('button',{name:'Copy Prompt'}).tap();
   await seen(dialog,/selected.*tap Copy/i);
