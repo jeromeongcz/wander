@@ -91,13 +91,26 @@ export function createVoiceProfiles({ store, now = () => Date.now(), dependencie
   }
 
   function approve(versionId, { override = false, reason } = {}) {
+    return decide(versionId, { override, reason });
+  }
+  /** Approval from the guided clone: the person listened to the test clips and said they sound right. Ratings are optional, but a rating that says it sounds wrong still counts. */
+  function approveHeard(versionId) { return decide(versionId, { heard: true }); }
+  function discardVersion(versionId) {
+    run("DELETE FROM voice_profile_versions WHERE id=? AND approved_at IS NULL", versionId);
+  }
+
+  function decide(versionId, { override = false, reason, heard = false } = {}) {
     const row = get('SELECT * FROM voice_profile_versions WHERE id=?', versionId) ?? fail(404, 'That voice version does not exist.');
     if (!['draft', 'tested'].includes(row.state)) fail(409, `This version is already ${row.state}.`);
     if (row.consent_confirmed_at == null) fail(409, 'This version has no consent record.');
     if (row.revoked_at != null) fail(409, 'Permission to use this voice was revoked.');
     const tests = testsOf(versionId), problems = row.state === 'tested' ? tests.reasons : ['Test the voice first: speak a few sentences in it and rate them.'];
     let note = null;
-    if (problems.length) {
+    if (heard && row.state === 'tested') {
+      const faults = tests.reviewed ? tests.reasons.filter(r => !r.startsWith('Listen to and rate')) : [];
+      if (faults.length) fail(409, faults.join(' '));
+      note = 'Approved after listening to the test sentences.';
+    } else if (problems.length) {
       if (override !== true) fail(409, problems.join(' '));
       const why = typeof reason === 'string' ? reason.trim() : '';
       if (why.length < 10 || why.length > 300) fail(400, 'Explain in 10 to 300 characters why this voice is approved without meeting the checks.');
@@ -204,7 +217,7 @@ export function createVoiceProfiles({ store, now = () => Date.now(), dependencie
   const globalAssets = () => get("SELECT count(*) AS n FROM assets WHERE owner='global'").n;
   const globalJobs = () => get("SELECT count(*) AS n FROM jobs WHERE scope='global'").n;
 
-  return { list, create, addVersion, approve, archive, rename, restore, revoke, remove, counts, globalAssets, globalJobs, forTest, forNarration, forGeneration, referenceOf, markTested };
+  return { list, create, addVersion, approve, approveHeard, discardVersion, archive, rename, restore, revoke, remove, counts, globalAssets, globalJobs, forTest, forNarration, forGeneration, referenceOf, markTested };
 }
 
 /** What the Audio Production page shows as local resources. It only reports state; nothing is started or downloaded. */
