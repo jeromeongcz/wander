@@ -2,6 +2,16 @@
 
 - Cues in Narration and the other audio sections fold into one toggle per scene and, inside it, one per shot with its status. Only the first shot starts open. Choosing a line on the cue timeline or in the synchronization report opens the toggles around it. Test: `tests/browser-voice-clone-video.mjs` (1280, 390, 320 px).
 
+## Scene & shot planning: identity list mismatches no longer block a draft (2026-12-16)
+
+Reported: "Subject state overrides require distinct visible registered identities." and, on the previous attempt at the same scene, "Primary conditioning identity must be visible in this state." A visual state names its people and props in three places (visible list, main reference, per-subject directions), and the shot lists them again. The AI filled in one and left another out. The 2026-12-09 fixes covered one of these combinations.
+
+- `repairShotPlan` now reconciles all of them before strict validation: a registered identity used as the main reference or in a subject direction is shown in that state, anything shown joins the shot's cast or props, a repeated ID counts once, and two agreeing directions for one identity merge. Each addition is a note on the draft. The same visible-list rule applies on the non-staged path (`repair.mjs`).
+- Still refused: an identity not registered for the scene, and two conflicting directions for one identity. Saved and hand-written plans keep the blocking rules.
+- Regression tests in `tests/staged-creative.test.mjs`, including all 512 combinations of shot lists, visible list, main reference and subject directions for one cast member, one prop and the environment.
+- Both reported responses pass the app's recovery preview on a copy of the workspace, with no provider request.
+- Verification: typecheck; `npm test` 1311 pass, 5 skipped, 0 fail. Not run: browser suite (no client changes), live provider request.
+
 ## Narration fit: edit narration (branch feature/narration-edit, stacked on feature/narration-fit)
 
 - **Edit narration** on each spoken line: change the words, **Regenerate**, listen, then **Use this** or **Reject**. **Use the script's words again** brings back the earlier words and recording.

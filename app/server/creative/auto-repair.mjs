@@ -30,17 +30,48 @@ export function fitStateTimes(times,seconds,rates=creativeExportRates){
   return visualStateTimingProblem(spread,0,seconds,rates)?null:spread;
 }
 
+/** Two entries for one identity become one when they agree wherever both say something. Entries that disagree stay, for the checks to report. */
+function mergeSubjectStates(subjects){
+  const out=[];
+  for(const subject of subjects){
+    const same=subject&&typeof subject==='object'?out.find(x=>x?.identityId===subject.identityId):undefined;
+    const given=Object.entries(same?subject:{}).filter(([,value])=>value!==null&&value!==undefined);
+    if(same&&given.every(([key,value])=>same[key]===null||same[key]===undefined||same[key]===value))Object.assign(same,Object.fromEntries(given));
+    else out.push(subject);
+  }
+  return out;
+}
+
 /**
  * @param shots   decoded shot records from the AI answer
- * @param ctx     {sceneSeconds, characterIds, propIds, nameOf(id)} for the scene being planned
+ * @param ctx     {sceneSeconds, characterIds, propIds, environmentId, nameOf(id)} for the scene being planned
  * @returns {{shots:object[],notes:string[]}} a repaired copy and what was changed
  */
-export function repairShotPlan(shots,{sceneSeconds,characterIds=[],propIds=[],nameOf=id=>id}){
+export function repairShotPlan(shots,{sceneSeconds,characterIds=[],propIds=[],environmentId,nameOf=id=>id}){
   const notes=[];
   if(!Array.isArray(shots)||shots.some(s=>!s||typeof s!=='object'||Array.isArray(s)))return {shots,notes};
   let plan=shots.map(s=>structuredClone(s));
 
-  // 1. Someone or something a visual state shows belongs in that shot's cast.
+  // 1. A visual state names the same people and things in three places: its visible list, its main reference and its
+  // per-subject directions. The AI often fills in one and forgets another. Every registered identity the state uses is shown.
+  const registered=new Set([...characterIds,...propIds,...(environmentId?[environmentId]:[])]);
+  for(const shot of plan){
+    if(!Array.isArray(shot.states))continue;
+    for(const [index,state] of shot.states.entries()){
+      if(!state||typeof state!=='object'||!Array.isArray(state.visibleSubjectIds))continue;
+      state.visibleSubjectIds=[...new Set(state.visibleSubjectIds)];
+      if(Array.isArray(state.subjectStates))state.subjectStates=mergeSubjectStates(state.subjectStates);
+      const show=(id,why)=>{
+        if(!registered.has(id)||state.visibleSubjectIds.includes(id))return;
+        state.visibleSubjectIds.push(id);
+        notes.push(`${shot.title}: added ${nameOf(id)} to the visible subjects of visual state ${index+1} because ${why}.`);
+      };
+      show(state.primaryConditioningId,"it is this state's main reference");
+      for(const subject of Array.isArray(state.subjectStates)?state.subjectStates:[])show(subject?.identityId,'the state directs how they appear');
+    }
+  }
+
+  // Someone or something a visual state shows belongs in that shot's cast.
   for(const shot of plan){
     if(!Array.isArray(shot.states)||!Array.isArray(shot.characterIds)||!Array.isArray(shot.objectIds))continue;
     const shown=[...new Set(shot.states.flatMap(s=>Array.isArray(s?.visibleSubjectIds)?s.visibleSubjectIds:[]))];
