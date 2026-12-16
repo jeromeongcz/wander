@@ -1,0 +1,56 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>WanderHub — Import & Export design reference</title>
+<link rel="stylesheet" href="prototype.css">
+</head>
+<body>
+<main class="reference">
+<h1 class="reference-label">Approved design references</h1>
+<section class="settings-panel" aria-labelledby="page-title">
+<h2 id="page-title">Import &amp; Export</h2>
+<div class="sections">
+<section class="transfer-section" aria-labelledby="projects-title">
+<h3 id="projects-title"><span data-icon="film"></span>Video Projects</h3>
+<p>Projects, production progress and associated assets.</p>
+<div class="actions"><button data-open="projects:export">Export Projects</button><button data-open="projects:import">Import Projects</button></div>
+</section>
+<section class="transfer-section" aria-labelledby="stories-title">
+<h3 id="stories-title"><span data-icon="book"></span>Story Discovery</h3>
+<p>Stories, conversations, research, Story DNA and reference media.</p>
+<div class="actions"><button data-open="discovery:export">Export Stories</button><button data-open="discovery:import">Import Stories</button></div>
+</section>
+<section class="transfer-section" aria-labelledby="backup-title">
+<h3 id="backup-title"><span data-icon="database"></span>Complete WanderHub Backup &amp; Restore</h3>
+<p>Your entire WanderHub workspace, including content, libraries, assets, settings and history.</p>
+<div class="actions"><button data-open="workspace:export">Export Backup</button><button data-open="workspace:import">Import Backup</button></div>
+</section>
+</div>
+<details class="history"><summary><span data-icon="history"></span>Import &amp; Export History<span class="chevron">›</span></summary><p>No transfers yet. This design reference uses sample records.</p></details>
+</section>
+<p class="prototype-note">Interactive design reference. Sample records only; no workspace content is read or changed.</p>
+</main>
+<dialog id="scope-dialog" aria-labelledby="dialog-title" aria-describedby="dialog-description">
+<form method="dialog" class="popup">
+<header><h2 id="dialog-title">Export Projects</h2><button class="close" type="button" aria-label="Close popup">×</button></header>
+<p id="dialog-description">Choose the projects you want to export.</p>
+<fieldset class="scope-choices"><legend class="visually-hidden">Choose a scope</legend>
+<label><input type="radio" name="scope" value="all"><strong id="all-label">Export All</strong><span id="all-description">Include all projects and associated assets.</span></label>
+<label><input type="radio" name="scope" value="specific" checked><strong>Select Specific</strong><span id="specific-description">Choose individual projects to export.</span></label>
+</fieldset>
+<section class="selection" aria-label="Available content">
+<label class="visually-hidden" for="search">Search projects</label><input id="search" type="search" placeholder="Search projects…" autocomplete="off">
+<div class="select-summary"><label><input id="select-all" type="checkbox"><span>Select All</span></label><span id="selected-count" aria-live="polite">2 of 4 selected</span></div>
+<div id="record-list" class="record-list"></div>
+<p id="empty" hidden>No matches. Try another search.</p>
+</section>
+<footer>
+<p class="dependency"><span data-icon="check"></span>Required assets and dependencies included automatically.</p>
+<div class="footer-actions"><button class="reset" type="button">Reset</button><button class="confirm" type="button">Export 2 Projects</button></div>
+<p class="dialog-note" id="feedback" role="status">Interactive design reference.</p>
+</footer>
+</form>
+</dialog>
+<script src="prototype.js"></script>
+</body></html>
