@@ -1,8 +1,8 @@
 # WanderHub Unified Import & Export V1
 
-Status: **Phase 0 prototype and Phase 1 transfer foundation prepared for review. Rendered screenshot acceptance remains open.** Actual package import/export is not implemented. See [Phase 1 evidence](docs/IMPORT-EXPORT-V1-PHASE-1.md).
+Status: **Phases 0–9 implementation prepared; final environment acceptance remains open.** Project, Discovery and workspace transfers, restore, Settings UI and targeted validation are implemented. See [final acceptance](docs/IMPORT-EXPORT-V1-ACCEPTANCE.md). Native MP4, rendered visual comparison and real Windows acceptance are not claimed.
 Baseline: `main` / `origin/main` at `affe6add4754f71273159e70af7a9816399ff90e`, fetched December 17, 2026 (Asia/Manila).
-Branch: `feature/import-export-v1-phase-0`.
+Branches: `feature/import-export-v1-phase-0` through `feature/import-export-v1-phase-9`, merged only after explicit final approval.
 
 ## Authorization and phase gates
 
@@ -27,14 +27,14 @@ The original approved Phases 0–9 text and interactive design references are no
 | --- | --- | --- | --- |
 | 0 | Baseline storage map, source provenance, complete scope contract, roadmap, approved-source interactive prototype, visual acceptance and screenshot comparisons | Source-linked scope; approved illustrations inspected; responsive interaction checks; source/candidate screenshots reviewed | Baseline and interactive prototype prepared; rendered comparison pending |
 | 1 | Versioned package and module registry, dependency closure, path/ID/approval policies, universal progress job foundation | Every initialized table and persistent file classified; unknown module blocks complete backup; no live writes in validation | Foundation implemented for review; actual snapshot/semantic export resolution remains later work |
-| 2 | Video Project export, all/specific, media and history collection, manifest/checksums | Independent package verification, full and partial exports, shared-asset closure, progress/cancel/interruption checks | Not started |
-| 3 | Video Project import, preview, conflict decisions, staged atomic commit and recovery | Empty and populated workspace round trips; approval and production-fingerprint preservation; failure leaves destination unchanged | Not started |
-| 4 | Story Discovery export/import with saved stories, conversations, revisions, research, Story DNA and linked media | Full and selected round trips; saved stories survive missing/deleted conversations; no duplication or broken links | Not started |
-| 5 | Complete workspace backup covering every registered persistent application module | Coverage manifest reconciles actual schema/files/browser state; all and selected backup validated | Not started |
-| 6 | Complete restore and selective module import with dependency/conflict preview and recovery | Quiesced restore, automatic safety snapshot, injected failures, restart recovery, settings and approvals validated | Not started |
-| 7 | Settings integration using approved design and the shared popup; existing Jobs/notifications/progress integration | Exactly three sections/six primary buttons; all six paths use one dialog; keyboard/mobile/theme checks and approved visual comparisons | Not started |
-| 8 | Integrity and macOS/Windows portability acceptance | Cross-OS package round trips; malformed/oversized/traversal packages rejected; changed-file/low-disk/cancel cases; no unwanted execution | Not started |
-| 9 | End-to-end production continuation, actual video acceptance, documentation and release review | Restored approved project continues production and renders native HyperFrames output; measured file/hash/link/approval comparison; platform evidence | Not started |
+| 2 | Video Project export, all/specific, media and history collection, manifest/checksums | Independent package verification, full and partial exports, shared-asset closure, progress/cancel/interruption checks | Implemented; fixture exports/checksums passed |
+| 3 | Video Project import, preview, conflict decisions, staged atomic commit and recovery | Empty and populated workspace round trips; approval and production-fingerprint preservation; failure leaves destination unchanged | Implemented; conflict/rollback/reimport checks passed |
+| 4 | Story Discovery export/import with saved stories, conversations, revisions, research, Story DNA and linked media | Full and selected round trips; saved stories survive missing/deleted conversations; no duplication or broken links | Implemented; orphan-story and reference-media round trip passed |
+| 5 | Complete workspace backup covering every registered persistent application module | Coverage manifest reconciles actual schema/files/browser state; all and selected backup validated | Implemented; all-module/global/retained/browser coverage checks passed |
+| 6 | Complete restore and selective module import with dependency/conflict preview and recovery | Quiesced restore, automatic safety snapshot, injected failures, restart recovery, settings and approvals validated | Implemented; replacement/safety/recovery/restart checks passed |
+| 7 | Settings integration using approved design and the shared popup; existing Jobs/notifications/progress integration | Exactly three sections/six primary buttons; all six paths use one dialog; keyboard/mobile/theme checks and approved visual comparisons | Implemented; typecheck/build passed, browser visual acceptance pending |
+| 8 | Integrity and macOS/Windows portability acceptance | Cross-OS package round trips; malformed/oversized/traversal packages rejected; changed-file/low-disk/cancel cases; no unwanted execution | Targeted integrity checks passed; CI/real cross-OS acceptance pending |
+| 9 | End-to-end production continuation, actual video acceptance, documentation and release review | Restored approved project continues production and renders native HyperFrames output; measured file/hash/link/approval comparison; platform evidence | Production approval/preview continuation passed; native Chromium rendering blocked locally |
 
 The user subsequently authorized all phases back to back. Keep one phase per branch/commit and perform targeted checks; present the ordered merge set for explicit approval only after all phases are prepared. Never merge automatically.
 
@@ -74,4 +74,4 @@ Source files are `image.webp` (Library ID `libfile_fde3_f-a6fcba1290288191b1d3ba
 
 The full original phase roadmap and additional unshown states are still unrecovered; the phase mapping remains explicitly proposed. Mobile reflow and import/backup content are adaptations of the two supplied desktop references and require review.
 
-Rendered screenshots and comparisons are not claimed: Chrome could not launch under the shell restrictions, and the in-app browser blocked local-file URLs. Static structure, source labels, local links, JavaScript syntax and whitespace are checked. See [design acceptance](docs/design/import-export-v1/ACCEPTANCE.md). Stop for phase review; no merge is authorized.
+Rendered screenshots and comparisons are not claimed: Chrome could not launch under the shell restrictions, and the in-app browser blocked local-file URLs. Static structure, source labels, local links, JavaScript syntax and whitespace are checked. See [design acceptance](docs/design/import-export-v1/ACCEPTANCE.md). Final implementation evidence is in docs/IMPORT-EXPORT-V1-ACCEPTANCE.md. No merge is authorized until the user approves the ordered set.

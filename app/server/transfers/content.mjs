@@ -6,7 +6,7 @@ import {join} from 'node:path';
 import {createGlobalJobs} from '../audio-production/jobs.mjs';
 import {snapshotRecords,selectRecords,captureBrowser,contentIdentityTokens} from './records.mjs';
 import {MODULE_IDS,workspacePolicy,inspectTables} from './registry.mjs';
-import {TransferError,portablePath} from './package.mjs';
+import {TransferError,portablePath,PACKAGE_LIMIT} from './package.mjs';
 import {sha256,copyChecked,writePackage,readPackage} from './archive.mjs';
 
 import {inspectWorkspace} from './inspection.mjs';
@@ -17,7 +17,7 @@ export function createContentTransfers({store,dir,publish=()=>{}}){
   store.exec(`CREATE TABLE IF NOT EXISTS transfer_uploads(id TEXT PRIMARY KEY REFERENCES jobs(id), manifest TEXT NOT NULL, created INTEGER NOT NULL); CREATE TABLE IF NOT EXISTS transfer_commits(job_id TEXT PRIMARY KEY, created INTEGER NOT NULL)`);
   const base=join(dir,'transfers'), jobs=createGlobalJobs({store,publish}),active=new Map();let closed=false, needsRestart=false;
   const note=(id,title,detail)=>store.run('INSERT INTO notices VALUES (?,?,?,?,?,0)',randomUUID(),id,title,detail,Date.now());
-  function busy(){return active.size>0;}
+  function busy(){return [...active.keys()].some(id=>store.get('SELECT state FROM jobs WHERE id=?',id)?.state==='running');}
   function ensureIdle(){if(needsRestart)throw new TransferError(409,'Restart WanderHub to use the restored workspace.');if(closed)throw new TransferError(503,'Transfers are shutting down.');if(busy()||['jobs','creative_jobs','export_jobs','discovery_jobs','dna_jobs'].some(t=>store.get("SELECT 1 FROM sqlite_master WHERE name=?",t)&&store.get('SELECT 1 FROM "'+t+'" WHERE state IN (\'running\',\'queued\') LIMIT 1')))throw new TransferError(409,'Wait for running or queued jobs to finish before transferring content.');}
   const stage=(id,label,done=0,total=1)=>jobs.stageJob(id,label,done,total);
   function launch(name,kind,direction,work){
@@ -44,7 +44,7 @@ export function createContentTransfers({store,dir,publish=()=>{}}){
       const browser=captureBrowser(body.browser,body,projects.map(p=>p.id)),root=join(temp,'payload');await mkdir(join(root,'data'),{recursive:true});
       const metadata={...selected.data,selection:{kind:body.kind,selection:body.selection,ids:body.ids??[],modules:body.modules??[]},browser,roots:selected.roots,
         exclusions:['Connection credentials and installed software/model binaries stay on their device.','Working render files, previous transfer packages and emergency database copies are not nested in portable backups.']};
-      const payload=Buffer.from(JSON.stringify(metadata));await writeFile(join(root,'data','records.json'),payload,{mode:0o600});
+      const payload=Buffer.from(JSON.stringify(metadata));if(payload.length>128*1024**2)throw new TransferError(413,'Records and browser state exceed the 128 MiB payload limit.');await writeFile(join(root,'data','records.json'),payload,{mode:0o600});
       const files=[{path:'data/records.json',bytes:payload.length,sha256:sha256(payload),module:'system'}],needed=new Set();
       const tables=selected.data.tables;
       if(body.kind==='workspace'){const coverage=await inspectWorkspace({store,dir,signal});if(coverage.unknown.length||coverage.schema.unknown.length)throw new TransferError(409,'Complete backup found unclassified or non-portable workspace content. Run coverage inspection for details.');for(const file of coverage.files)if(file.policy==='preserve'&&(body.selection==='all'||body.modules?.includes(file.module)))needed.add(file.path);}
@@ -66,7 +66,7 @@ export function createContentTransfers({store,dir,publish=()=>{}}){
     const started=launch('Inspecting imported package','projects','inspect',async({id,temp,signal})=>{
       const file=join(temp,'incoming.wanderhub'),handle=await import('node:fs/promises').then(fs=>fs.open(file,'wx',0o600));let received=0;
       const onAborted=()=>active.get(id)?.controller.abort();req.once('aborted',onAborted);const abort=()=>req.destroy();signal.addEventListener('abort',abort,{once:true});
-      try{const limit=50*1024**3,available=await statfs(dir);for await(const chunk of req){signal.throwIfAborted();received+=chunk.length;if(received>limit||received>available.bavail*available.bsize/2)throw new TransferError(413,'Package exceeds the upload limit or available disk space.');await handle.writeFile(chunk);stage(id,'Receiving package',received,Number(req.headers['content-length'])||null);}await handle.sync();}finally{signal.removeEventListener('abort',abort);req.removeListener('aborted',onAborted);await handle.close();}
+      try{const limit=PACKAGE_LIMIT,available=await statfs(dir);for await(const chunk of req){signal.throwIfAborted();received+=chunk.length;if(received>limit||received>available.bavail*available.bsize/2)throw new TransferError(413,'Package exceeds the upload limit or available disk space.');await handle.writeFile(chunk);stage(id,'Receiving package',received,Number(req.headers['content-length'])||null);}await handle.sync();}finally{signal.removeEventListener('abort',abort);req.removeListener('aborted',onAborted);await handle.close();}
       stage(id,'Checking package checksums');const unpacked=join(temp,'unpacked');await mkdir(unpacked);const manifest=await readPackage(file,unpacked,{signal});
       const entry=manifest.files.find(f=>f.path==='data/records.json');if(!entry||entry.bytes>128*1024**2)throw new TransferError(422,'Package record payload is missing or too large.');
       let data;try{data=JSON.parse(await readFile(join(unpacked,'data','records.json'),'utf8'));}catch{throw new TransferError(422,'Invalid package records.');}validateRecords(store,data,manifest);
@@ -99,8 +99,8 @@ export function createContentTransfers({store,dir,publish=()=>{}}){
   }
   function result(id){const row=store.get('SELECT * FROM transfer_packages WHERE job_id=?',id);if(!row)throw new TransferError(404,'Transfer not found.');return {...row,result:row.result?JSON.parse(row.result):null};}
   async function recover(){await mkdir(base,{recursive:true,mode:0o700});for(const name of await readdir(base)){if(!/^journal-[a-f0-9-]{36}\.json$/.test(name))continue;const journal=join(base,name),value=JSON.parse(await readFile(journal,'utf8'));if(name!=='journal-'+value.jobId+'.json')throw new TransferError(409,'Recovery journal identity mismatch.');if(!Array.isArray(value.created)||value.created.length>20_000)throw new TransferError(409,'Transfer recovery journal needs inspection.');await rollbackJournal(store,dir,value);await rm(journal,{force:true});}}
-  return {busy,needsRestart:()=>needsRestart,recover,catalog,export:exportContent,upload,preview:previewImport,import:importContent,result,history:()=>store.all('SELECT p.*,j.state,j.stage,j.done,j.total,j.detail FROM transfer_packages p JOIN jobs j ON j.id=p.job_id ORDER BY p.created DESC LIMIT 100').map(r=>({...r,result:r.result?JSON.parse(r.result):null})),
+  return {busy,needsRestart:()=>needsRestart,recover,catalog,export:exportContent,upload,preview:previewImport,import:importContent,result,history:()=>store.all('SELECT p.*,j.state,j.stage,j.done,j.total,j.detail FROM transfer_packages p JOIN jobs j ON j.id=p.job_id ORDER BY p.created DESC LIMIT 100').map(r=>({...r,result:r.result?JSON.parse(r.result):null,downloadAvailable:r.direction==='export'&&!!r.result&&existsSync(join(base,r.job_id+'.wanderhub'))})),
     file(id){const item=result(id);if(item.direction!=='export'||!item.result?.file||!existsSync(join(base,id+'.wanderhub')))throw new TransferError(404,'Package is not ready.');return join(base,id+'.wanderhub');},
-    cancel(id){const task=active.get(id);if(!task)return false;task.controller.abort();return true;},async close(){closed=true;for(const task of active.values())task.controller.abort();await Promise.all([...active.values()].map(t=>t.promise));},
+    cancel(id){const task=active.get(id);if(!task||store.get('SELECT state FROM jobs WHERE id=?',id)?.state!=='running')return false;task.controller.abort();return true;},async close(){closed=true;for(const task of active.values())task.controller.abort();await Promise.all([...active.values()].map(t=>t.promise));},
   };
 }
