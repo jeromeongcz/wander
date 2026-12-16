@@ -7,7 +7,7 @@ import {recordCue} from './helpers/narration-recording.mjs';
 
 // Scene Production V3, Phase 6: caption style and text, drawn on the shared preview the way the export draws them.
 const launch=()=>chromium.launch({executablePath:process.env.WANDERER_BROWSER,args:['--no-sandbox','--disable-dev-shm-usage']});
-async function open(t,{viewport={width:1280,height:900},record=true}={}){
+async function open(t,{viewport={width:1280,height:900},record=true,pickShot=true}={}){
   const f=await app(t,{creativeAdapters:{}}),setup=await sequenceControlFixture(f,{fullFrame:true,distinct:true,audio:true});
   const sheet=async()=>(await f.get(setup.scope)).body;
   const voice=(await sheet()).audio.find(a=>a.kind==='narration'&&a.shotId===setup.shot.id);
@@ -19,7 +19,7 @@ async function open(t,{viewport={width:1280,height:900},record=true}={}){
   await page.goto(f.url()+'/#project='+setup.id,{waitUntil:'domcontentloaded'});
   const panel=page.getByRole('region',{name:'Automatic sequence production'});
   await page.locator('[data-scene-id="'+setup.sceneId+'"]').click();
-  await page.locator('[data-shot-id="'+setup.shot.id+'"]').click();
+  if(pickShot)await page.locator('[data-shot-id="'+setup.shot.id+'"]').click();
   await panel.getByRole('button',{name:'Scene Editor',exact:true}).click();
   await panel.getByRole('tab',{name:'Caption & Style',exact:true}).click();
   const captions=panel.getByRole('tabpanel',{name:'Caption & Style'});
@@ -110,4 +110,20 @@ test('without a recording the timing is labelled as estimated and cannot be edit
   await ui.captions.getByText(/Estimated timing/).waitFor();
   assert.equal(await ui.captions.getByRole('button',{name:'Save captions',exact:true}).count(),0);
   assert.equal(await ui.captions.locator('.caption-row input').count(),0);
+});
+
+test('with only a scene chosen the style and the caption text and timing are both there, on one line per caption',async t=>{
+  const ui=await open(t,{pickShot:false});
+  await ui.captions.getByText('Caption style',{exact:true}).waitFor();
+  assert.equal(await ui.captions.getByLabel('Apply to',{exact:true}).inputValue(),'scene');
+  await ui.captions.getByRole('heading',{name:'Caption text and timing'}).waitFor();
+  const row=ui.captions.locator('.caption-row').first();
+  await row.waitFor();
+  const boxes=await row.locator('input,button').evaluateAll(list=>list.map(e=>{const r=e.getBoundingClientRect();return [Math.round(r.top),Math.round(r.height)];}));
+  assert.ok(boxes.length>=5&&boxes.every(([top])=>Math.abs(top-boxes[0][0])<=4),'start, end, text and both buttons share one line: '+JSON.stringify(boxes));
+  await ui.captions.getByRole('button',{name:'Boxed',exact:true}).click();
+  await ui.captions.getByText(/Affects \d+ shots?/).waitFor();
+  await ui.captions.getByRole('button',{name:'Save style',exact:true}).click();
+  await until(async()=>(await ui.sheet()).captions.styles.some(x=>x.scope==='scene'&&x.style.preset==='boxed'),'scene style not saved');
+  assert.deepEqual(ui.errors,[]);
 });
