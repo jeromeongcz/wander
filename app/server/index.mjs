@@ -404,6 +404,7 @@ export async function start({port=4318, dir=join(mainDir,'workspace'), developme
     const p=url.pathname;
     const method=req.method;
     if(!['GET','HEAD'].includes(method)&&contentTransfers.busy()&&!/^\/api\/(transfers|jobs)\//.test(p))throw new Fault(409,'A content transfer is in progress. Wait before changing the workspace.');
+    if(method==='GET'&&p==='/api/transfers/catalog')return reply(res,200,contentTransfers.catalog(url.searchParams.get('kind')));
     if(method==='POST'&&p==='/api/transfers/export')return reply(res,202,contentTransfers.export(await jsonBody(req,9_000_000)));
     if(method==='POST'&&p==='/api/transfers/upload')return reply(res,202,await contentTransfers.upload(req));
     if(method==='POST'&&p==='/api/transfers/import')return reply(res,202,contentTransfers.import(await jsonBody(req,128_000)));

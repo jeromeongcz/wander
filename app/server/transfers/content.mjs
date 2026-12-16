@@ -8,6 +8,7 @@ import {MODULE_IDS,workspacePolicy,inspectTables} from './registry.mjs';
 import {TransferError,portablePath} from './package.mjs';
 import {sha256,copyChecked,writePackage,readPackage} from './archive.mjs';
 
+import {inspectWorkspace} from './inspection.mjs';
 import {validateRecords, rootsFor, conflicts, scopeData, mergeImport} from './import.mjs';
 
 export function createContentTransfers({store,dir,publish=()=>{}}){
@@ -30,10 +31,10 @@ export function createContentTransfers({store,dir,publish=()=>{}}){
     })();return {jobId:id};
   }
   function exportContent(body){
-    if(!body||!['projects','discovery'].includes(body.kind))throw new TransferError(400,'Choose Projects or Story Discovery.');
+    if(!body||!['projects','discovery','workspace'].includes(body.kind))throw new TransferError(400,'Choose a transfer section.');
     // Validate capture synchronously before allocating a job. The worker filters the captured keys to its actual closure.
     captureBrowser(body.browser,body,[]);
-    return launch(body.kind==='projects'?'Exporting Video Projects':'Exporting Story Discovery',body.kind,'export',async({id,temp,signal})=>{
+    return launch(body.kind==='projects'?'Exporting Video Projects':body.kind==='discovery'?'Exporting Story Discovery':'Backing up WanderHub',body.kind,'export',async({id,temp,signal})=>{
       stage(id,'Taking a consistent database snapshot');const snapshot=join(temp,'snapshot.sqlite');await store.backup(snapshot);signal.throwIfAborted();
       const db=new DatabaseSync(snapshot,{readOnly:true});let selected;
       try{const s={all:(sql,...args)=>db.prepare(sql).all(...args),get:(sql,...args)=>db.prepare(sql).get(...args)};selected=selectRecords(snapshotRecords(s),body);}finally{db.close();}
@@ -45,6 +46,7 @@ export function createContentTransfers({store,dir,publish=()=>{}}){
       const payload=Buffer.from(JSON.stringify(metadata));await writeFile(join(root,'data','records.json'),payload,{mode:0o600});
       const files=[{path:'data/records.json',bytes:payload.length,sha256:sha256(payload),module:'system'}],needed=new Set();
       const tables=selected.data.tables;
+      if(body.kind==='workspace'){const coverage=await inspectWorkspace({store,dir,signal});if(coverage.unknown.length||coverage.schema.unknown.length)throw new TransferError(409,'Complete backup found unclassified or non-portable workspace content. Run coverage inspection for details.');for(const file of coverage.files)if(file.policy==='preserve'&&(body.selection==='all'||body.modules?.includes(file.module)))needed.add(file.path);}
       for(const name of ['assets','project_music','media_candidates','audio_sources'])for(const row of tables[name]?.rows??[])if(row.id)needed.add('media/'+row.id);
       // Candidate source/video/thumb names and external recordings are not always asset rows.
       const tokens=new Set();for(const spec of Object.values(tables))for(const row of spec.rows)for(const value of Object.values(row))if(typeof value==='string'){tokens.add(value);for(const m of value.matchAll(/[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}/gi))tokens.add(m[0]);}
@@ -67,7 +69,7 @@ export function createContentTransfers({store,dir,publish=()=>{}}){
       stage(id,'Checking package checksums');const unpacked=join(temp,'unpacked');await mkdir(unpacked);const manifest=await readPackage(file,unpacked,{signal});
       const entry=manifest.files.find(f=>f.path==='data/records.json');if(!entry||entry.bytes>128*1024**2)throw new TransferError(422,'Package record payload is missing or too large.');
       let data;try{data=JSON.parse(await readFile(join(unpacked,'data','records.json'),'utf8'));}catch{throw new TransferError(422,'Invalid package records.');}validateRecords(store,data,manifest);
-      if(!['projects','discovery'].includes(manifest.kind))throw new TransferError(422,'Unsupported content package.');
+      if(!['projects','discovery','workspace'].includes(manifest.kind))throw new TransferError(422,'Unsupported content package.');
       const saved=join(base,'upload-'+id);await rename(unpacked,saved);store.run('INSERT INTO transfer_uploads VALUES (?,?,?)',id,JSON.stringify(manifest),Date.now());
       return {uploadId:id,kind:manifest.kind,items:rootsFor(data,manifest.kind),conflicts:conflicts(store,data).length,message:'Package verified. Choose content to import; nothing has been imported yet.'};
     });const task=active.get(started.jobId);await task.promise;const job=store.get('SELECT * FROM jobs WHERE id=?',started.jobId);if(job.state!=='completed')throw new TransferError(422,job.detail??'Upload did not finish.');return started;
@@ -83,9 +85,15 @@ export function createContentTransfers({store,dir,publish=()=>{}}){
       return result;
     });
   }
+  function catalog(kind){
+    if(kind==='projects')return {items:store.all('SELECT id,title FROM projects ORDER BY updated DESC').map(r=>({...r,type:'Video Project'}))};
+    if(kind==='discovery'){const data=snapshotRecords(store);return {items:rootsFor(data,kind)};}
+    if(kind==='workspace')return {items:MODULE_IDS.map(id=>({id,title:({'video-projects':'Video Projects','references-artwork':'Reference Artwork','audio-production':'Audio Production','story-discovery':'Story Discovery','story-dna':'Story DNA','asset-library':'Asset Library',series:'Series',settings:'Settings',activity:'Jobs, Notifications & Transfer History',system:'Workspace Metadata'})[id],type:'Workspace Module'}))};
+    throw new TransferError(400,'Unknown transfer section.');
+  }
   function result(id){const row=store.get('SELECT * FROM transfer_packages WHERE job_id=?',id);if(!row)throw new TransferError(404,'Transfer not found.');return {...row,result:row.result?JSON.parse(row.result):null};}
   async function recover(){await mkdir(base,{recursive:true,mode:0o700});for(const name of await readdir(base)){if(!/^journal-[a-f0-9-]{36}\.json$/.test(name))continue;const journal=join(base,name),value=JSON.parse(await readFile(journal,'utf8'));if(!Array.isArray(value.created)||value.created.length>20_000)throw new TransferError(409,'Transfer recovery journal needs inspection.');if(!store.get('SELECT 1 FROM transfer_commits WHERE job_id=?',value.jobId)){const {safeDestination}=await import('./import.mjs');for(const path of value.created)await rm(await safeDestination(dir,path),{force:true});}await rm(journal,{force:true});}}
-  return {busy,recover,export:exportContent,upload,import:importContent,result,history:()=>store.all('SELECT p.*,j.state,j.stage,j.done,j.total,j.detail FROM transfer_packages p JOIN jobs j ON j.id=p.job_id ORDER BY p.created DESC LIMIT 100').map(r=>({...r,result:r.result?JSON.parse(r.result):null})),
+  return {busy,recover,catalog,export:exportContent,upload,import:importContent,result,history:()=>store.all('SELECT p.*,j.state,j.stage,j.done,j.total,j.detail FROM transfer_packages p JOIN jobs j ON j.id=p.job_id ORDER BY p.created DESC LIMIT 100').map(r=>({...r,result:r.result?JSON.parse(r.result):null})),
     file(id){const item=result(id);if(item.direction!=='export'||!item.result?.file)throw new TransferError(404,'Package is not ready.');return join(base,id+'.wanderhub');},
     cancel(id){const task=active.get(id);if(!task)return false;task.controller.abort();return true;},async close(){closed=true;for(const task of active.values())task.controller.abort();await Promise.all([...active.values()].map(t=>t.promise));},
   };
