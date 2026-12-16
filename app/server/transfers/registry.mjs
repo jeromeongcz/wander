@@ -20,14 +20,7 @@ export function inspectTables(store) {
   return {tables, unknown: tables.filter(t => !t.module).map(t => t.name)};
 }
 
-/** These are capture rules, not permission to read arbitrary origin storage. */
-export function browserOwner(key) {
-  if (['wanderer.appearance','wanderer.creative-brief-presets','wanderer.view'].includes(key) || /^wanderer\.external-profile\.(image|video)$/.test(key)) return 'settings';
-  if (['wanderer.newVideo','wanderer.newVideo.config'].includes(key)) return 'video-projects';
-  if (/^wanderer\.(planEdits|titles)\.[^\x00-\x20/\\]{1,200}$/.test(key)) return 'video-projects';
-  if (/^wanderer\.view\.[^\x00-\x20/\\]{1,300}$/.test(key)) return 'settings';
-  return null;
-}
+export {browserOwner} from '../../shared/transfer-browser.ts';
 
 /** No bytes from credentials, engine/model installations or recovery databases enter an ordinary package implicitly. */
 export function workspacePolicy(path) {

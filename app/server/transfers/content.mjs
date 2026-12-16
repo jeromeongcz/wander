@@ -64,14 +64,14 @@ export function createContentTransfers({store,dir,publish=()=>{}}){
   async function upload(req){
     const started=launch('Inspecting imported package','projects','inspect',async({id,temp,signal})=>{
       const file=join(temp,'incoming.wanderhub'),handle=await import('node:fs/promises').then(fs=>fs.open(file,'wx',0o600));let received=0;
-      const abort=()=>req.destroy();signal.addEventListener('abort',abort,{once:true});
-      try{const limit=50*1024**3,available=await statfs(dir);for await(const chunk of req){signal.throwIfAborted();received+=chunk.length;if(received>limit||received>available.bavail*available.bsize/2)throw new TransferError(413,'Package exceeds the upload limit or available disk space.');await handle.writeFile(chunk);stage(id,'Receiving package',received,Number(req.headers['content-length'])||null);}await handle.sync();}finally{signal.removeEventListener('abort',abort);await handle.close();}
+      const onAborted=()=>active.get(id)?.controller.abort();req.once('aborted',onAborted);const abort=()=>req.destroy();signal.addEventListener('abort',abort,{once:true});
+      try{const limit=50*1024**3,available=await statfs(dir);for await(const chunk of req){signal.throwIfAborted();received+=chunk.length;if(received>limit||received>available.bavail*available.bsize/2)throw new TransferError(413,'Package exceeds the upload limit or available disk space.');await handle.writeFile(chunk);stage(id,'Receiving package',received,Number(req.headers['content-length'])||null);}await handle.sync();}finally{signal.removeEventListener('abort',abort);req.removeListener('aborted',onAborted);await handle.close();}
       stage(id,'Checking package checksums');const unpacked=join(temp,'unpacked');await mkdir(unpacked);const manifest=await readPackage(file,unpacked,{signal});
       const entry=manifest.files.find(f=>f.path==='data/records.json');if(!entry||entry.bytes>128*1024**2)throw new TransferError(422,'Package record payload is missing or too large.');
       let data;try{data=JSON.parse(await readFile(join(unpacked,'data','records.json'),'utf8'));}catch{throw new TransferError(422,'Invalid package records.');}validateRecords(store,data,manifest);
       if(!['projects','discovery','workspace'].includes(manifest.kind))throw new TransferError(422,'Unsupported content package.');
       const saved=join(base,'upload-'+id);await rename(unpacked,saved);store.run('INSERT INTO transfer_uploads VALUES (?,?,?)',id,JSON.stringify(manifest),Date.now());
-      return {uploadId:id,kind:manifest.kind,items:rootsFor(data,manifest.kind),conflicts:conflicts(store,data).length,message:'Package verified. Choose content to import; nothing has been imported yet.'};
+      return {uploadId:id,kind:manifest.kind,items:manifest.kind==='workspace'?catalog('workspace').items.filter(i=>manifest.modules.includes(i.id)):rootsFor(data,manifest.kind),conflicts:conflicts(store,data).length,message:'Package verified. Choose content to import; nothing has been imported yet.'};
     });const task=active.get(started.jobId);await task.promise;const job=store.get('SELECT * FROM jobs WHERE id=?',started.jobId);if(job.state!=='completed')throw new TransferError(422,job.detail??'Upload did not finish.');return started;
   }
   function previewImport(body){
@@ -92,7 +92,7 @@ export function createContentTransfers({store,dir,publish=()=>{}}){
   }
   function catalog(kind){
     if(kind==='projects')return {items:store.all('SELECT id,title FROM projects ORDER BY updated DESC').map(r=>({...r,type:'Video Project'}))};
-    if(kind==='discovery'){const data=snapshotRecords(store);return {items:rootsFor(data,kind)};}
+    if(kind==='discovery'){const data={tables:Object.fromEntries(['discovery_saved','discovery_conversations','dna_profiles'].map(t=>[t,{rows:store.all('SELECT * FROM '+t)}]))};return {items:rootsFor(data,kind)};}
     if(kind==='workspace')return {items:MODULE_IDS.map(id=>({id,title:({'video-projects':'Video Projects','references-artwork':'Reference Artwork','audio-production':'Audio Production','story-discovery':'Story Discovery','story-dna':'Story DNA','asset-library':'Asset Library',series:'Series',settings:'Settings',activity:'Jobs, Notifications & Transfer History',system:'Workspace Metadata'})[id],type:'Workspace Module'}))};
     throw new TransferError(400,'Unknown transfer section.');
   }
