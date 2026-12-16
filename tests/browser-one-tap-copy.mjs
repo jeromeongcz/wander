@@ -4,7 +4,7 @@ import {chromium} from 'playwright-core';
 import {app} from './helpers/app-fixtures.mjs';
 import {sequenceControlFixture} from './helpers/sequence-control-fixture.mjs';
 
-// A button that says Copy copies when it is tapped. Each test taps once and reads the clipboard.
+// A button that says Copy copies when it is tapped. It also opens its popup, which says the prompt is copied.
 async function open(t,{init,fixture={},tab='Scene Keyframes',before}={}){
   const f=await app(t);
   const setup=await sequenceControlFixture(f,{prepare:false,fullFrame:true,animated:true,shotLengths:[7,3],duration:10,...fixture});
@@ -21,11 +21,15 @@ async function open(t,{init,fixture={},tab='Scene Keyframes',before}={}){
   return {page,setup,read:()=>page.evaluate(()=>navigator.clipboard.readText())};
 }
 const said=(page,text)=>page.getByRole('dialog').getByRole('status').filter({hasText:text}).first().waitFor({timeout:15000});
-/** A short "Copied" message, and no popup to dismiss. */
+/** The popup is open and says the prompt is already on the clipboard. */
 async function copied(page){
-  await page.locator('.copy-flash').filter({hasText:/^Copied/}).waitFor({timeout:15000});
-  assert.equal(await page.locator('dialog[open]').count(),0,'no popup is left open');
+  await said(page,/^Copied\. Paste it into your AI tool\.$/);
+  assert.equal(await page.locator('dialog[open]').count(),1,'the popup stays open');
 }
+/** What the owner’s iPhone did: writing a clipboard item works, the other ways of copying do not. */
+const onlyItems=()=>{window.__realWriteText=navigator.clipboard.writeText.bind(navigator.clipboard);
+  navigator.clipboard.writeText=text=>text==='nothing yet'?window.__realWriteText(text):new Promise(()=>{});
+  document.execCommand=()=>false;};
 
 test('one tap on Copy Entire Shot Prompt (Video) copies the video prompt',async t=>{
   const {page,read}=await open(t);
@@ -38,8 +42,7 @@ test('it still copies when the prompt takes a few seconds to arrive',async t=>{
   const {page,read}=await open(t);
   await page.route('**/sequences/video-prompt/**',async route=>{await new Promise(r=>setTimeout(r,3000));await route.continue();});
   await page.locator('#shot-copy-video-prompt').tap();
-  await page.locator('.copy-flash').filter({hasText:'Copying'}).waitFor();
-  assert.equal(await page.locator('dialog[open]').count(),0,'no popup while it loads either');
+  await page.getByRole('dialog').getByRole('button',{name:'Loading prompt…'}).waitFor({timeout:2500});
   await copied(page);
   assert.match(await read(),/continuous 7 second video/);
 });
@@ -93,7 +96,27 @@ test('a prompt that cannot be loaded opens the popup with Try again, and copies 
   await page.locator('#shot-copy-video-prompt').tap();
   await page.getByRole('dialog',{name:/^External prompt/}).getByRole('button',{name:'Try again'}).waitFor();
   assert.equal(await read(),'nothing yet');
-  assert.equal(await page.locator('.copy-flash').count(),0);
+});
+
+test('Copy Prompt inside the popup copies on a phone where only clipboard items work',async t=>{
+  const {page,read}=await open(t,{init:onlyItems});
+  await page.locator('#shot-copy-video-prompt').tap();
+  await copied(page);
+  await page.evaluate(()=>window.__realWriteText('something else'));
+  await page.getByRole('dialog').getByRole('button',{name:'Copy Prompt',exact:true}).tap();
+  await said(page,/^Copied\. Attach references separately\.$/);
+  assert.match(await read(),/continuous 7 second video/);
+});
+
+test('Copy Entire Prompt inside the popup copies there too, and says so after the popup closes',async t=>{
+  const {page,read}=await open(t,{init:onlyItems});
+  await page.locator('#shot-copy-prompt').tap();
+  await copied(page);
+  await page.evaluate(()=>window.__realWriteText('something else'));
+  await page.getByRole('dialog').getByRole('button',{name:'Copy Entire Prompt'}).tap();
+  await page.locator('.copy-flash').filter({hasText:/^Copied/}).waitFor({timeout:15000});
+  assert.equal(await page.locator('dialog[open]').count(),0);
+  assert.ok((await read()).length>500);
 });
 
 test('a shot takes its video from Upload Video to This Shot',async t=>{

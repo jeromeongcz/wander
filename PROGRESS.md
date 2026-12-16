@@ -2,6 +2,12 @@
 
 - Cues in Narration and the other audio sections fold into one toggle per scene and, inside it, one per shot with its status. Only the first shot starts open. Choosing a line on the cue timeline or in the synchronization report opens the toggles around it. Test: `tests/browser-voice-clone-video.mjs` (1280, 390, 320 px).
 
+## Prompt popup restored, with copy on open (2026-12-16)
+
+- The owner wants the Copy … Prompt popups back. A tap opens the popup again and still copies the prompt as it opens.
+- The popup's own Copy buttons now write a clipboard item first (the method that works on the owner's iPhone), then fall back to `writeText` and the selection method. That this was why they failed on the phone is inferred, not reproduced.
+- Verification before merge: typecheck; `tests/browser-one-tap-copy.mjs` 12 pass. Merged at the owner's request before the full suites finished. Not run: Safari on a real iPhone.
+
 ## Loading WanderHub on a slow phone connection (2026-12-16)
 
 - Over Tailscale on 5G the app stayed white, then kept reconnecting: nothing was compressed or cached.

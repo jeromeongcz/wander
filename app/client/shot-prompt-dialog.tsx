@@ -1,5 +1,5 @@
 import {useEffect,useRef,useState} from 'react';
-import {copyArmed,copyIsArmed,copyText,dropArmedCopy} from './copy-text.ts';
+import {COPIED,copyArmed,copyText,dropArmedCopy,sayAfterClose} from './copy-text.ts';
 import {createPortal} from 'react-dom';
 import {ChevronDown,ChevronRight,ChevronUp,CircleCheck,Clapperboard,Code2,Copy,Crop,Download,Eye,FileText,Images,Info,Layers,LayoutList,Palette,Settings,Timer,TriangleAlert,X} from 'lucide-react';
 import {request} from './api.ts';
@@ -66,9 +66,7 @@ export function ShotPromptDialog({title,seconds,aspectRatio,style,states,options
   const [details,setDetails]=useState<Record<string,{aspectRatio?:string;authored?:boolean;failed?:boolean}>>({});
   const prompts:Record<string,string>={...fetched};
   for(const item of references)if(item.prompt)prompts[item.id]=item.prompt;
-  const [quiet,setQuiet]=useState(copyIsArmed);
-  useEffect(()=>{const el=dialog.current;return()=>el?.close();},[]);
-  useEffect(()=>{if(!quiet&&dialog.current&&!dialog.current.open)dialog.current.showModal();},[quiet]);
+  useEffect(()=>{const el=dialog.current;if(el&&!el.open)el.showModal();return()=>el?.close();},[]);
   const ids=references.map(item=>item.id).join('|');
   useEffect(()=>{
     let live=true;
@@ -104,8 +102,7 @@ export function ShotPromptDialog({title,seconds,aspectRatio,style,states,options
   useEffect(()=>{
     if(!prompt)return;
     void copyArmed(prompt)?.then(copied=>{
-      if(copied){close();return;}
-      setQuiet(false);setStatus('Tap Copy Entire Prompt to copy it.');
+      setStatus(copied?COPIED:'Tap Copy Entire Prompt to copy it.');
     });
   },[prompt]);
   const copy=async(text:string,done:string)=>{
@@ -116,7 +113,8 @@ export function ShotPromptDialog({title,seconds,aspectRatio,style,states,options
   const copyEntire=async()=>{
     try{await copyText(prompt);}
     catch{setStatus('The clipboard is not available here. Use Raw Text and copy it by hand.');setTab('raw');return;}
-    onCopied(`Copied the ${interactive?'interactive':'batch'} prompt for ${count(total,'picture')}.`);close();
+    const said=`Copied the ${interactive?'interactive':'batch'} prompt for ${count(total,'picture')}.`;
+    onCopied(said);close();sayAfterClose(said);
   };
   const download=async(items:ShotReference[],zip:boolean)=>{
     setBusy(true);setStatus('Preparing download…');
@@ -153,7 +151,7 @@ export function ShotPromptDialog({title,seconds,aspectRatio,style,states,options
   </>;
   const readyPill=<span className={'shot-ready'+(ready.length===references.length?'':' warn')}>{ready.length===references.length?<CircleCheck aria-hidden="true"/>:<TriangleAlert aria-hidden="true"/>}{ready.length} / {references.length} Ready</span>;
 
-  return createPortal(<dialog ref={dialog} style={quiet?{display:'none'}:undefined} className="shot-prompt-dialog" aria-labelledby="shot-prompt-title" onCancel={event=>{event.preventDefault();if(event.target===event.currentTarget)close();}}>
+  return createPortal(<dialog ref={dialog} className="shot-prompt-dialog" aria-labelledby="shot-prompt-title" onCancel={event=>{event.preventDefault();if(event.target===event.currentTarget)close();}}>
     <header className="shot-prompt-head">
       <Clapperboard aria-hidden="true"/>
       <div><h2 id="shot-prompt-title">{scene?'Copy Entire Scene':'Copy Entire Shot'}</h2><p>{title}</p></div>
