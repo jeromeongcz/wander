@@ -690,9 +690,11 @@ test('shot allocation copies approved narration and dialogue in order, including
  assert.equal(compiled.scenes[0].narration,source.scenes[0].narration);
 
  const invalid=structuredClone(candidate);
- invalid.shots[0].narrationWords-=1;
- assert.throws(()=>compileScene(invalid,draft,scene,p,config,namespace),/After Hours: shots assign 7 of 8 approved narration words/);
- invalid.shots[0].narrationWords+=1;
+ // A near miss is divided again (scene-generation-resilience.test.mjs). Counts that are nowhere near are refused.
+ const counted=invalid.shots.map(shot=>shot.narrationWords);
+ invalid.shots.forEach(shot=>{shot.narrationWords=0;});invalid.shots[0].narrationWords=1;
+ assert.throws(()=>compileScene(invalid,draft,scene,p,config,namespace),/After Hours: shots assign 1 of 8 approved narration words/);
+ invalid.shots.forEach((shot,i)=>{shot.narrationWords=counted[i];});
  invalid.shots[1].dialogueLines=-1;
  assert.throws(()=>compileScene(invalid,draft,scene,p,config,namespace),/Shot 2: assign dialogue lines using a whole number/);
  assert.equal(proposeSceneSpeechAllocations({...saved,shots:[saved.shots[0]]},scene),null);

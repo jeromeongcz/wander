@@ -1,5 +1,6 @@
 import {motionSceneGuidance} from '../../shared/motion-scene-planning.ts';
 import {motionPlanningDirective} from '../../shared/motion-planning.ts';
+import {creativeTextSafetyMax} from '../../shared/creative-text.ts';
 import {hasConfirmedStill} from '../../shared/motion-coverage.ts';
 import {validateMotionIntents} from './motion-intent.mjs';
 import {visualStateDescription,visualStateId,stateDirectionAt,staticVisualState} from '../../shared/sequences.ts';
@@ -22,7 +23,7 @@ const bool=(value,label)=>{if(typeof value!=='boolean')bad('Invalid '+label+'.')
 const fields=(raw,keys,label)=>{
   const entries=Object.entries(obj(raw,label));
   if(entries.length>keys.length)bad('Too many fields in '+label+'.');
-  return Object.fromEntries(entries.map(([k,value])=>[pick(k,keys,label+' field'),text(value,800,k)]).filter(([,v])=>v));
+  return Object.fromEntries(entries.map(([k,value])=>[pick(k,keys,label+' field'),text(value,k==='Narration'?creativeTextSafetyMax:800,k)]).filter(([,v])=>v));
 };
 const ids=(value,label,allowed)=>[...new Set(list(value,24,label,id=>{
   if(allowed&&!allowed.includes(id))bad('Unknown '+label+': '+String(id).slice(0,80)+'.');return ident(id,label);
