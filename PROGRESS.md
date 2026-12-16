@@ -1,3 +1,13 @@
+## Voice clone redesign, Phase 4: voice overrides and version upgrade (2026-12-16)
+
+Branch `feature/voice-clone-overrides`.
+
+- A voice can be set for one line, a shot, a scene, or as the video's default. Priority: line, shot, scene, character or narrator, then the video's default. Each line shows which voice it speaks in and why, and an override can be removed.
+- Lines in different voices are still spoken in one engine load per job. Overrides count as uses of a voice and block deleting it.
+- **Upgrade Voice Version** appears when a newer version of a voice the video uses is approved. It moves the narrator, characters and overrides to the new version and changes no approved line. It waits while lines made with the older version are waiting for review.
+- **Experimental:** a Filipino video can be narrated in a cloned voice, spoken as Tagalog. Cebuano and Taglish are not offered.
+- Verified on this Mac with ZONOS3-Mini and synthetic speakers: a 32 s export with two cloned voices, and a Tagalog sentence (6.7 s of audio in 9 s). Tagalog pronunciation has not been judged by a listener. Tests: `tests/voice-clone-overrides.test.mjs`, `tests/browser-voice-clone-overrides.mjs` (1280, 390, 320 px).
+
 ## Voice clone redesign, Phase 3: a cloned voice narrates a video (2026-12-16)
 
 Branch `feature/voice-clone-video`.
