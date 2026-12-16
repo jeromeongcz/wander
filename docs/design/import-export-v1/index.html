@@ -1,0 +1,78 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Import & Export V1 — source review</title>
+<style>
+/* Documentation viewer only. These styles are not the proposed product interface. */
+:root { color-scheme: light dark; font-family: system-ui, sans-serif; }
+body { max-width: 72rem; margin: auto; padding: clamp(1rem,4vw,3rem); line-height: 1.6; }
+h1 { line-height: 1.2; } button,input { font: inherit; } button { padding: .5rem 1rem; }
+nav { display: flex; flex-wrap: wrap; gap: 1rem; } article { margin-block: 2rem; }
+img { display:block; max-width:100%; height:auto; } .views { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,20rem),1fr)); gap:1rem; }
+figure { margin:0; border:1px solid GrayText; padding:1rem; min-width:0; }
+label { display:block; margin-block:1rem; } [hidden] { display:none; }
+</style>
+<header>
+<p>Phase 0 · Design sources pending</p>
+<h1>WanderHub Unified Import & Export V1</h1>
+<p>This is a responsive source review viewer, <strong>not an approved product prototype</strong>. The source illustration could not be downloaded, and the original interactive references and full roadmap were not recovered. No substitute layout has been designed.</p>
+<nav aria-label="Documentation">
+<a href="../../../ROADMAP-IMPORT-EXPORT-V1.md">Roadmap and scope</a>
+<a href="BASELINE.md">Storage baseline</a>
+<a href="ACCEPTANCE.md">Design acceptance</a>
+<a href="persistence-sources.json">Persistence source candidates</a>
+</nav>
+</header>
+<main>
+<article>
+<h2>Approved source</h2>
+<p>Known saved filename: <code>image(20261216-222640).webp</code> · 12,456 bytes · version 0. Pixels unavailable after a DNS download failure.</p>
+<p><a href="https://chatgpt.com/library?file_id=libfile_fde3_f-a807ffc299008191b338f95ee4b1e1a9_8148f499d4b481918f1f01589260f4ad&amp;account_id=personal">Open saved source</a></p>
+<p>The viewer below can display local source and candidate screenshots for review without uploading them or changing application data. Local files are temporary previews and are not saved. Viewing a pair does not mark it accepted.</p>
+<div class="views">
+<figure><figcaption>Approved source preview</figcaption><label>Choose approved source image <input id="source" type="file" accept="image/png,image/jpeg,image/webp"></label><img id="source-image" alt="Selected approved source" hidden></figure>
+<figure><figcaption>Candidate screenshot preview</figcaption><label>Choose candidate screenshot <input id="candidate" type="file" accept="image/png,image/jpeg,image/webp"></label><img id="candidate-image" alt="Selected candidate screenshot" hidden></figure>
+</div>
+<p id="status" role="status">Comparison blocked: approved source and candidate are not loaded.</p>
+<button id="clear" type="button">Clear local previews</button>
+</article>
+<article>
+<h2>Confirmed interaction requirements</h2>
+<ul>
+<li>Settings → Import & Export, three sections, six primary buttons.</li>
+<li>One reusable All / Select Specific popup for every import/export action.</li>
+<li>Complete backup covers all persistent application modules, with dependencies.</li>
+<li>Preserve assets, history, settings, valid approvals and production progress.</li>
+</ul>
+<p>Original design sources must be inspected before building the responsive product prototype. Use the acceptance document to track actual screenshot comparisons.</p>
+</article>
+</main>
+<script>
+const previews = new Map();
+const status = document.getElementById('status');
+for (const name of ['source','candidate']) {
+  document.getElementById(name).addEventListener('change', event => {
+    const input = event.currentTarget, picture = document.getElementById(name+'-image');
+    const previous = previews.get(name); if (previous) URL.revokeObjectURL(previous);
+    previews.delete(name); picture.hidden = true; picture.removeAttribute('src');
+    const file = input.files[0];
+    if (file && ['image/png','image/jpeg','image/webp'].includes(file.type)) {
+      const url = URL.createObjectURL(file); previews.set(name,url);
+      picture.onload = () => { picture.hidden = false; status.textContent = 'Local preview loaded. Visual acceptance is pending a documented comparison.'; };
+      picture.onerror = () => { picture.hidden = true; previews.delete(name); URL.revokeObjectURL(url); status.textContent = 'Image could not be read. Choose a valid PNG, JPEG or WebP.'; };
+      picture.src = url;
+    } else status.textContent = 'Choose a PNG, JPEG or WebP image.';
+  });
+}
+document.getElementById('clear').onclick = () => {
+  for (const [name,url] of previews) {
+    URL.revokeObjectURL(url); const picture = document.getElementById(name+'-image');
+    picture.hidden=true; picture.removeAttribute('src'); document.getElementById(name).value='';
+  }
+  previews.clear(); status.textContent='Comparison blocked: approved source and candidate are not loaded.';
+};
+window.addEventListener('pagehide', () => { for (const url of previews.values()) URL.revokeObjectURL(url); });
+</script>
+</html>
+

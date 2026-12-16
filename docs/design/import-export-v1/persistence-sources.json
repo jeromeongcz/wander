@@ -1,0 +1,1022 @@
+{
+  "baseline": "affe6add4754f71273159e70af7a9816399ff90e",
+  "method": "Static literal CREATE TABLE scan; includes migration-only and potentially retired tables. Not a live schema inventory or an implemented export allowlist. Phase 1 must reconcile the initialized schema and all persistence files before claiming complete coverage.",
+  "tables": [
+    {
+      "name": "artwork_job_meta",
+      "definitions": [
+        {
+          "path": "app/server/artwork/library.mjs",
+          "line": 43
+        }
+      ]
+    },
+    {
+      "name": "artwork_layers",
+      "definitions": [
+        {
+          "path": "app/server/artwork/library.mjs",
+          "line": 39
+        }
+      ]
+    },
+    {
+      "name": "artwork_renders",
+      "definitions": [
+        {
+          "path": "app/server/artwork/library.mjs",
+          "line": 44
+        }
+      ]
+    },
+    {
+      "name": "artwork_reviews",
+      "definitions": [
+        {
+          "path": "app/server/creative/artwork-review.mjs",
+          "line": 41
+        }
+      ]
+    },
+    {
+      "name": "asset_requirements",
+      "definitions": [
+        {
+          "path": "app/server/references/requirements.mjs",
+          "line": 25
+        }
+      ]
+    },
+    {
+      "name": "assets",
+      "definitions": [
+        {
+          "path": "app/server/store.mjs",
+          "line": 22
+        }
+      ]
+    },
+    {
+      "name": "assets_new",
+      "definitions": [
+        {
+          "path": "app/server/store.mjs",
+          "line": 59
+        },
+        {
+          "path": "app/server/store.mjs",
+          "line": 110
+        }
+      ]
+    },
+    {
+      "name": "audio_enhancements",
+      "definitions": [
+        {
+          "path": "app/server/audio-production/library.mjs",
+          "line": 88
+        }
+      ]
+    },
+    {
+      "name": "audio_generations",
+      "definitions": [
+        {
+          "path": "app/server/audio-production/library.mjs",
+          "line": 81
+        }
+      ]
+    },
+    {
+      "name": "audio_library",
+      "definitions": [
+        {
+          "path": "app/server/audio-production/library.mjs",
+          "line": 65
+        }
+      ]
+    },
+    {
+      "name": "audio_library_analysis",
+      "definitions": [
+        {
+          "path": "app/server/audio-production/library.mjs",
+          "line": 79
+        }
+      ]
+    },
+    {
+      "name": "audio_mixes",
+      "definitions": [
+        {
+          "path": "app/server/audio-production/library.mjs",
+          "line": 92
+        }
+      ]
+    },
+    {
+      "name": "audio_production_settings",
+      "definitions": [
+        {
+          "path": "app/server/audio-production/engines/index.mjs",
+          "line": 22
+        },
+        {
+          "path": "app/server/audio-production/library.mjs",
+          "line": 73
+        }
+      ]
+    },
+    {
+      "name": "audio_source_windows",
+      "definitions": [
+        {
+          "path": "app/server/audio-sources.mjs",
+          "line": 27
+        }
+      ]
+    },
+    {
+      "name": "audio_source_words",
+      "definitions": [
+        {
+          "path": "app/server/audio-sources.mjs",
+          "line": 32
+        }
+      ]
+    },
+    {
+      "name": "audio_sources",
+      "definitions": [
+        {
+          "path": "app/server/audio-sources.mjs",
+          "line": 21
+        }
+      ]
+    },
+    {
+      "name": "caption_edits",
+      "definitions": [
+        {
+          "path": "app/server/sequence/production.mjs",
+          "line": 123
+        }
+      ]
+    },
+    {
+      "name": "caption_styles",
+      "definitions": [
+        {
+          "path": "app/server/sequence/production.mjs",
+          "line": 119
+        }
+      ]
+    },
+    {
+      "name": "compose_approvals",
+      "definitions": [
+        {
+          "path": "app/server/gates.mjs",
+          "line": 14
+        }
+      ]
+    },
+    {
+      "name": "creative_cache",
+      "definitions": [
+        {
+          "path": "app/server/creative/engine.mjs",
+          "line": 70
+        }
+      ]
+    },
+    {
+      "name": "creative_history",
+      "definitions": [
+        {
+          "path": "app/server/creative/engine.mjs",
+          "line": 64
+        }
+      ]
+    },
+    {
+      "name": "creative_job_inputs",
+      "definitions": [
+        {
+          "path": "app/server/creative/engine.mjs",
+          "line": 82
+        }
+      ]
+    },
+    {
+      "name": "creative_jobs",
+      "definitions": [
+        {
+          "path": "app/server/creative/engine.mjs",
+          "line": 77
+        }
+      ]
+    },
+    {
+      "name": "creative_limits",
+      "definitions": [
+        {
+          "path": "app/server/creative/engine.mjs",
+          "line": 69
+        }
+      ]
+    },
+    {
+      "name": "creative_links",
+      "definitions": [
+        {
+          "path": "app/server/creative/engine.mjs",
+          "line": 54
+        }
+      ]
+    },
+    {
+      "name": "creative_notices",
+      "definitions": [
+        {
+          "path": "app/server/creative/engine.mjs",
+          "line": 104
+        }
+      ]
+    },
+    {
+      "name": "creative_plans",
+      "definitions": [
+        {
+          "path": "app/server/creative/engine.mjs",
+          "line": 50
+        }
+      ]
+    },
+    {
+      "name": "creative_rejected",
+      "definitions": [
+        {
+          "path": "app/server/creative/engine.mjs",
+          "line": 99
+        }
+      ]
+    },
+    {
+      "name": "creative_repair_attempts",
+      "definitions": [
+        {
+          "path": "app/server/creative/engine.mjs",
+          "line": 86
+        }
+      ]
+    },
+    {
+      "name": "creative_response_receipts",
+      "definitions": [
+        {
+          "path": "app/server/creative/engine.mjs",
+          "line": 91
+        }
+      ]
+    },
+    {
+      "name": "creative_routes",
+      "definitions": [
+        {
+          "path": "app/server/creative/engine.mjs",
+          "line": 68
+        }
+      ]
+    },
+    {
+      "name": "creative_scene_keys",
+      "definitions": [
+        {
+          "path": "app/server/creative/engine.mjs",
+          "line": 59
+        }
+      ]
+    },
+    {
+      "name": "creative_stage_cache",
+      "definitions": [
+        {
+          "path": "app/server/creative/engine.mjs",
+          "line": 73
+        }
+      ]
+    },
+    {
+      "name": "discovery_conversations",
+      "definitions": [
+        {
+          "path": "app/server/discovery/conversations.mjs",
+          "line": 42
+        }
+      ]
+    },
+    {
+      "name": "discovery_jobs",
+      "definitions": [
+        {
+          "path": "app/server/discovery/conversations.mjs",
+          "line": 55
+        }
+      ]
+    },
+    {
+      "name": "discovery_messages",
+      "definitions": [
+        {
+          "path": "app/server/discovery/conversations.mjs",
+          "line": 45
+        }
+      ]
+    },
+    {
+      "name": "discovery_notices",
+      "definitions": [
+        {
+          "path": "app/server/discovery/conversations.mjs",
+          "line": 65
+        }
+      ]
+    },
+    {
+      "name": "discovery_revisions",
+      "definitions": [
+        {
+          "path": "app/server/discovery/conversations.mjs",
+          "line": 50
+        }
+      ]
+    },
+    {
+      "name": "discovery_saved",
+      "definitions": [
+        {
+          "path": "app/server/discovery/conversations.mjs",
+          "line": 61
+        }
+      ]
+    },
+    {
+      "name": "dna_analyses",
+      "definitions": [
+        {
+          "path": "app/server/story-dna/index.mjs",
+          "line": 65
+        }
+      ]
+    },
+    {
+      "name": "dna_jobs",
+      "definitions": [
+        {
+          "path": "app/server/story-dna/index.mjs",
+          "line": 71
+        }
+      ]
+    },
+    {
+      "name": "dna_media",
+      "definitions": [
+        {
+          "path": "app/server/story-dna/media.mjs",
+          "line": 30
+        }
+      ]
+    },
+    {
+      "name": "dna_notices",
+      "definitions": [
+        {
+          "path": "app/server/story-dna/index.mjs",
+          "line": 76
+        }
+      ]
+    },
+    {
+      "name": "dna_profiles",
+      "definitions": [
+        {
+          "path": "app/server/story-dna/index.mjs",
+          "line": 57
+        }
+      ]
+    },
+    {
+      "name": "dna_references",
+      "definitions": [
+        {
+          "path": "app/server/story-dna/index.mjs",
+          "line": 61
+        }
+      ]
+    },
+    {
+      "name": "dna_revisions",
+      "definitions": [
+        {
+          "path": "app/server/story-dna/index.mjs",
+          "line": 66
+        }
+      ]
+    },
+    {
+      "name": "dna_transcripts",
+      "definitions": [
+        {
+          "path": "app/server/story-dna/media.mjs",
+          "line": 34
+        }
+      ]
+    },
+    {
+      "name": "episodes",
+      "definitions": [
+        {
+          "path": "app/server/series.mjs",
+          "line": 30
+        }
+      ]
+    },
+    {
+      "name": "export_jobs",
+      "definitions": [
+        {
+          "path": "app/server/export/engine.mjs",
+          "line": 45
+        }
+      ]
+    },
+    {
+      "name": "export_notices",
+      "definitions": [
+        {
+          "path": "app/server/export/engine.mjs",
+          "line": 55
+        }
+      ]
+    },
+    {
+      "name": "export_plans",
+      "definitions": [
+        {
+          "path": "app/server/export/engine.mjs",
+          "line": 50
+        }
+      ]
+    },
+    {
+      "name": "heavy_lock",
+      "definitions": [
+        {
+          "path": "app/server/heavy-lock.mjs",
+          "line": 21
+        }
+      ]
+    },
+    {
+      "name": "imagegen_identity_migration",
+      "definitions": [
+        {
+          "path": "app/server/references/requirements.mjs",
+          "line": 116
+        }
+      ]
+    },
+    {
+      "name": "imagegen_reference_versions",
+      "definitions": [
+        {
+          "path": "app/server/references/requirements.mjs",
+          "line": 32
+        }
+      ]
+    },
+    {
+      "name": "imagegen_results",
+      "definitions": [
+        {
+          "path": "app/server/references/pictures.mjs",
+          "line": 8
+        }
+      ]
+    },
+    {
+      "name": "jobs",
+      "definitions": [
+        {
+          "path": "app/server/store.mjs",
+          "line": 26
+        }
+      ]
+    },
+    {
+      "name": "jobs_new",
+      "definitions": [
+        {
+          "path": "app/server/store.mjs",
+          "line": 101
+        }
+      ]
+    },
+    {
+      "name": "library_entries",
+      "definitions": [
+        {
+          "path": "app/server/artwork/library.mjs",
+          "line": 32
+        }
+      ]
+    },
+    {
+      "name": "media_candidates",
+      "definitions": [
+        {
+          "path": "app/server/media-candidates.mjs",
+          "line": 66
+        }
+      ]
+    },
+    {
+      "name": "narration_segments",
+      "definitions": [
+        {
+          "path": "app/server/audio-production/narration.mjs",
+          "line": 90
+        }
+      ]
+    },
+    {
+      "name": "narration_takes",
+      "definitions": [
+        {
+          "path": "app/server/audio-production/narration.mjs",
+          "line": 109
+        }
+      ]
+    },
+    {
+      "name": "narration_voices",
+      "definitions": [
+        {
+          "path": "app/server/audio-production/narration.mjs",
+          "line": 94
+        }
+      ]
+    },
+    {
+      "name": "narrations",
+      "definitions": [
+        {
+          "path": "app/server/audio-production/narration.mjs",
+          "line": 86
+        }
+      ]
+    },
+    {
+      "name": "notices",
+      "definitions": [
+        {
+          "path": "app/server/store.mjs",
+          "line": 33
+        }
+      ]
+    },
+    {
+      "name": "project_music",
+      "definitions": [
+        {
+          "path": "app/server/store.mjs",
+          "line": 72
+        }
+      ]
+    },
+    {
+      "name": "projects",
+      "definitions": [
+        {
+          "path": "app/server/store.mjs",
+          "line": 13
+        }
+      ]
+    },
+    {
+      "name": "publish_kits",
+      "definitions": [
+        {
+          "path": "app/server/publish.mjs",
+          "line": 11
+        }
+      ]
+    },
+    {
+      "name": "scene_import_jobs",
+      "definitions": [
+        {
+          "path": "app/server/index.mjs",
+          "line": 206
+        }
+      ]
+    },
+    {
+      "name": "scene_motion",
+      "definitions": [
+        {
+          "path": "app/server/motion.mjs",
+          "line": 20
+        }
+      ]
+    },
+    {
+      "name": "scene_sound",
+      "definitions": [
+        {
+          "path": "app/server/audio/engine.mjs",
+          "line": 85
+        }
+      ]
+    },
+    {
+      "name": "scenes",
+      "definitions": [
+        {
+          "path": "app/server/store.mjs",
+          "line": 18
+        }
+      ]
+    },
+    {
+      "name": "sequence_attachments",
+      "definitions": [
+        {
+          "path": "app/server/sequence/production.mjs",
+          "line": 204
+        }
+      ]
+    },
+    {
+      "name": "sequence_audio",
+      "definitions": [
+        {
+          "path": "app/server/sequence/production.mjs",
+          "line": 144
+        }
+      ]
+    },
+    {
+      "name": "sequence_audio_held",
+      "definitions": [
+        {
+          "path": "app/server/sequence/production.mjs",
+          "line": 149
+        }
+      ]
+    },
+    {
+      "name": "sequence_audio_history",
+      "definitions": [
+        {
+          "path": "app/server/sequence/production.mjs",
+          "line": 153
+        }
+      ]
+    },
+    {
+      "name": "sequence_audio_levels",
+      "definitions": [
+        {
+          "path": "app/server/sequence/production.mjs",
+          "line": 130
+        }
+      ]
+    },
+    {
+      "name": "sequence_audio_mix",
+      "definitions": [
+        {
+          "path": "app/server/sequence/production.mjs",
+          "line": 163
+        }
+      ]
+    },
+    {
+      "name": "sequence_audio_pending",
+      "definitions": [
+        {
+          "path": "app/server/sequence/production.mjs",
+          "line": 157
+        }
+      ]
+    },
+    {
+      "name": "sequence_compose_approvals",
+      "definitions": [
+        {
+          "path": "app/server/sequence/production.mjs",
+          "line": 193
+        }
+      ]
+    },
+    {
+      "name": "sequence_composition_edits",
+      "definitions": [
+        {
+          "path": "app/server/sequence/production.mjs",
+          "line": 190
+        }
+      ]
+    },
+    {
+      "name": "sequence_continuity_reviews",
+      "definitions": [
+        {
+          "path": "app/server/sequence/production.mjs",
+          "line": 176
+        }
+      ]
+    },
+    {
+      "name": "sequence_cue_direction",
+      "definitions": [
+        {
+          "path": "app/server/sequence/production.mjs",
+          "line": 140
+        }
+      ]
+    },
+    {
+      "name": "sequence_frame_versions",
+      "definitions": [
+        {
+          "path": "app/server/sequence/production.mjs",
+          "line": 113
+        }
+      ]
+    },
+    {
+      "name": "sequence_frames",
+      "definitions": [
+        {
+          "path": "app/server/sequence/production.mjs",
+          "line": 103
+        }
+      ]
+    },
+    {
+      "name": "sequence_job_items",
+      "definitions": [
+        {
+          "path": "app/server/sequence/production.mjs",
+          "line": 98
+        }
+      ]
+    },
+    {
+      "name": "sequence_job_requests",
+      "definitions": [
+        {
+          "path": "app/server/sequence/production.mjs",
+          "line": 94
+        }
+      ]
+    },
+    {
+      "name": "sequence_landmarks",
+      "definitions": [
+        {
+          "path": "app/server/sequence/production.mjs",
+          "line": 200
+        }
+      ]
+    },
+    {
+      "name": "sequence_motion_adjustments",
+      "definitions": [
+        {
+          "path": "app/server/sequence/production.mjs",
+          "line": 208
+        }
+      ]
+    },
+    {
+      "name": "sequence_motion_reviews",
+      "definitions": [
+        {
+          "path": "app/server/sequence/production.mjs",
+          "line": 172
+        }
+      ]
+    },
+    {
+      "name": "sequence_narration_drafts",
+      "definitions": [
+        {
+          "path": "app/server/sequence/production.mjs",
+          "line": 70
+        }
+      ]
+    },
+    {
+      "name": "sequence_narration_words",
+      "definitions": [
+        {
+          "path": "app/server/sequence/production.mjs",
+          "line": 68
+        }
+      ]
+    },
+    {
+      "name": "sequence_output_settings",
+      "definitions": [
+        {
+          "path": "app/server/sequence/production.mjs",
+          "line": 212
+        }
+      ]
+    },
+    {
+      "name": "sequence_scene_heads",
+      "definitions": [
+        {
+          "path": "app/server/sequence/production.mjs",
+          "line": 185
+        }
+      ]
+    },
+    {
+      "name": "sequence_scene_versions",
+      "definitions": [
+        {
+          "path": "app/server/sequence/production.mjs",
+          "line": 180
+        }
+      ]
+    },
+    {
+      "name": "sequence_shot_approvals",
+      "definitions": [
+        {
+          "path": "app/server/sequence/production.mjs",
+          "line": 168
+        }
+      ]
+    },
+    {
+      "name": "sequence_timing_overrides",
+      "definitions": [
+        {
+          "path": "app/server/sequence/production.mjs",
+          "line": 196
+        }
+      ]
+    },
+    {
+      "name": "sequence_visual_reviews",
+      "definitions": [
+        {
+          "path": "app/server/sequence/production.mjs",
+          "line": 108
+        }
+      ]
+    },
+    {
+      "name": "sequence_voice_delivery",
+      "definitions": [
+        {
+          "path": "app/server/sequence/production.mjs",
+          "line": 137
+        }
+      ]
+    },
+    {
+      "name": "sequence_voice_overrides",
+      "definitions": [
+        {
+          "path": "app/server/sequence/production.mjs",
+          "line": 133
+        }
+      ]
+    },
+    {
+      "name": "sequence_voices",
+      "definitions": [
+        {
+          "path": "app/server/sequence/production.mjs",
+          "line": 127
+        }
+      ]
+    },
+    {
+      "name": "series",
+      "definitions": [
+        {
+          "path": "app/server/series.mjs",
+          "line": 28
+        }
+      ]
+    },
+    {
+      "name": "shot_interval_sources",
+      "definitions": [
+        {
+          "path": "app/server/sequence/production.mjs",
+          "line": 83
+        }
+      ]
+    },
+    {
+      "name": "shot_video_sources",
+      "definitions": [
+        {
+          "path": "app/server/sequence/production.mjs",
+          "line": 60
+        }
+      ]
+    },
+    {
+      "name": "sound_jobs",
+      "definitions": [
+        {
+          "path": "app/server/audio/engine.mjs",
+          "line": 91
+        }
+      ]
+    },
+    {
+      "name": "sound_tracks",
+      "definitions": [
+        {
+          "path": "app/server/audio/engine.mjs",
+          "line": 87
+        }
+      ]
+    },
+    {
+      "name": "timeline_cursor",
+      "definitions": [
+        {
+          "path": "app/server/timeline.mjs",
+          "line": 13
+        }
+      ]
+    },
+    {
+      "name": "timeline_history",
+      "definitions": [
+        {
+          "path": "app/server/timeline.mjs",
+          "line": 16
+        }
+      ]
+    },
+    {
+      "name": "timeline_managed",
+      "definitions": [
+        {
+          "path": "app/server/timeline.mjs",
+          "line": 20
+        }
+      ]
+    },
+    {
+      "name": "timing_notices",
+      "definitions": [
+        {
+          "path": "app/server/creative/engine.mjs",
+          "line": 100
+        }
+      ]
+    },
+    {
+      "name": "voice_clones",
+      "definitions": [
+        {
+          "path": "app/server/audio-production/clone.mjs",
+          "line": 12
+        }
+      ]
+    },
+    {
+      "name": "voice_profile_versions",
+      "definitions": [
+        {
+          "path": "app/server/store.mjs",
+          "line": 133
+        }
+      ]
+    },
+    {
+      "name": "voice_profiles",
+      "definitions": [
+        {
+          "path": "app/server/store.mjs",
+          "line": 129
+        }
+      ]
+    }
+  ]
+}
