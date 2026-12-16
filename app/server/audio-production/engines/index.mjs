@@ -3,6 +3,7 @@ import { rm, stat } from 'node:fs/promises';
 import { join } from 'node:path';
 import { createGlobalJobs } from '../jobs.mjs';
 import { createZonos3, EngineError } from './zonos3.mjs';
+import { createZonos3Installer } from './zonos3-install.mjs';
 
 export const CHECK_PHRASE = 'This is a short test of the voice engine, speaking in the reference voice.';
 /** The sentences a voice is tested with by default: plain, numbers and a name, a question, and a longer one with a pause. */
@@ -16,14 +17,17 @@ export const TEST_SCRIPT = [
 const MAX_SENTENCES = 6, MAX_LENGTH = 400;
 
 /** Optional local voice engines and the jobs that run them. One engine job at a time, under the machine's heavy-job lock. */
-export function createVoiceEngines({ store, library, profiles, media, lock, publish = () => {}, env = process.env, platform = process.platform, arch = process.arch, readMachine, pollMs, timeoutMs, spawnFn }) {
+export function createVoiceEngines({ store, library, profiles, media, lock, publish = () => {}, env = process.env, platform = process.platform, arch = process.arch, readMachine, pollMs, timeoutMs, spawnFn, searchRoots = [], home, installer: installerOptions = {} }) {
   store.exec('CREATE TABLE IF NOT EXISTS audio_production_settings(key TEXT PRIMARY KEY, value TEXT NOT NULL)');
   const settings = {
     get: key => { const row = store.get('SELECT value FROM audio_production_settings WHERE key=?', key); try { return row ? JSON.parse(row.value) : null; } catch { return null; } },
     set: (key, value) => value === null ? store.run('DELETE FROM audio_production_settings WHERE key=?', key)
       : store.run('INSERT INTO audio_production_settings(key,value) VALUES (?,?) ON CONFLICT(key) DO UPDATE SET value=excluded.value', key, JSON.stringify(value)),
   };
-  const zonos3 = createZonos3({ settings, env, platform, arch, readMachine, pollMs, timeoutMs, spawnFn });
+  const zonos3 = createZonos3({ settings, env, platform, arch, readMachine, pollMs, timeoutMs, spawnFn, searchRoots,
+    ...(installerOptions.files ? { expected: Object.fromEntries(Object.entries(installerOptions.files).map(([name, f]) => [name, f.size])) } : {}) });
+  const installer = home ? createZonos3Installer({ home, env, ...installerOptions }) : null;
+  let installing = null;
   const jobs = createGlobalJobs({ store, publish });
   let active = null;
   const fail = (status, message) => { throw new EngineError(status, message); };
@@ -121,6 +125,45 @@ export function createVoiceEngines({ store, library, profiles, media, lock, publ
     if (!active) fail(409, 'No voice engine job is running.');
     active.controller.abort(); return { cancelling: true };
   }
-  return { zonos3, speak, statusAll: async () => [await zonos3.status()], check, testVersion, cancel, busy: () => !!active,
-    async close() { active?.controller.abort(); while (active) await new Promise(r => setTimeout(r, 20)); } };
+  async function statusAll() {
+    const status = await zonos3.status();
+    if (!installer || status.state !== 'setup') return [status];
+    const { available, reason, dir, size } = await installer.availability();
+    return [{ ...status, download: { available, reason, dir, size, running: !!installing } }];
+  }
+
+  /** Download the engine into the app's own folder, as one tracked job under the heavy-job lock. Only ever with an explicit confirmation. */
+  async function install({ confirm } = {}) {
+    if (confirm !== true) fail(400, 'Confirm the download first. It is about 2.5 GB.');
+    if (!installer || platform !== 'darwin' || arch !== 'arm64') fail(409, 'The voice engine can only be downloaded on a Mac with Apple silicon.');
+    if (installing || active) fail(409, installing ? 'The voice engine is already downloading.' : 'Wait for the voice job to finish first.');
+    const controller = new AbortController();
+    installing = { controller };
+    let ready;
+    try { ready = await installer.availability(); } catch (error) { installing = null; throw error; }
+    if (!ready.available) { installing = null; fail(409, ready.reason); }
+    const owner = randomUUID();
+    if (!lock.acquire('voice-engine-download', owner)) { installing = null; fail(409, 'Wait for the active media job to finish.'); }
+    const beat = setInterval(() => lock.beat(owner), 10_000);
+    const jobId = jobs.startJob('Downloading voice engine', 'Preparing', 100);
+    void (async () => {
+      try {
+        const dir = await installer.install({ signal: controller.signal, stage: (text, percent) => jobs.stageJob(jobId, text, percent) });
+        const result = await zonos3.setDir(dir);
+        if (result.state !== 'ready') throw new Error(result.detail);
+        jobs.endJob(jobId, 'completed', 'Finished', null, 100);
+      } catch (error) {
+        if (controller.signal.aborted) jobs.endJob(jobId, 'cancelled', 'Cancelled', null);
+        else jobs.endJob(jobId, 'failed', 'Download failed', String(error.message ?? 'The download did not finish.').slice(0, 300));
+      } finally { clearInterval(beat); lock.release(owner); installing = null; publish(); }
+    })();
+    return { jobId };
+  }
+  function cancelInstall() {
+    if (!installing) fail(409, 'No download is running.');
+    installing.controller.abort(); return { cancelling: true };
+  }
+
+  return { zonos3, speak, statusAll, check, testVersion, cancel, install, cancelInstall, busy: () => !!active,
+    async close() { active?.controller.abort(); installing?.controller.abort(); while (active || installing) await new Promise(r => setTimeout(r, 20)); } };
 }

@@ -75,13 +75,17 @@ test('recordings and videos are added, limited, extracted and removed from the A
   }
   const entries = await (await fetch(f.url() + '/api/audio-production/library')).json();
   assert.equal(entries.length, 5, 'three recordings, one video and its extracted audio');
-  // Removing a video removes its audio too.
+  // Removing a video says, and means, that its audio stays.
   const page = await chrome.newPage({ viewport: { width: 1280, height: 900 } });
   await page.goto(f.url() + '/', { waitUntil: 'domcontentloaded' });
   await page.getByRole('navigation', { name: 'Main navigation' }).getByRole('button', { name: 'Audio Production' }).click();
   const row = page.locator('.audio-library .audio-entries > li').filter({ has: page.locator('.pill', { hasText: /^Video$/ }) });
   await row.getByRole('button', { name: 'Delete' }).click();
+  await row.getByText('Only the video is deleted. The audio extracted from it stays in your library.').waitFor();
   await row.getByRole('button', { name: 'Confirm delete' }).click();
-  await page.locator('.audio-library .audio-entries > li').filter({ hasText: 'Extracted audio' }).waitFor({ state: 'detached' });
-  assert.equal((await (await fetch(f.url() + '/api/audio-production/library')).json()).length, 3);
+  await row.waitFor({ state: 'detached' });
+  await page.locator('.audio-library .audio-entries > li').filter({ hasText: 'Extracted audio' }).waitFor();
+  const left = await (await fetch(f.url() + '/api/audio-production/library')).json();
+  assert.equal(left.length, 4, 'three recordings and the extracted audio');
+  assert.ok(left.some(e => e.role === 'extracted') && !left.some(e => e.kind === 'video'));
 });
