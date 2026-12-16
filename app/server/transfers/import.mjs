@@ -26,7 +26,7 @@ export function conflicts(store,data){const found=[];
   for(const node of nodesFor(data)){const where=node.pk.map(k=>quote(k)+' IS ?').join(' AND '),existing=store.get('SELECT * FROM '+quote(node.table)+' WHERE '+where,...node.pk.map(k=>node.row[k]));if(existing&&stable(existing)!==stable(node.row))found.push(node.key);}
   return found;
 }
-export function scopeData(data,body){return selectRecords(data,{kind:body.kind,selection:body.selection,ids:body.ids??[],modules:body.modules}).data;}
+export function scopeData(data,body){const scoped=selectRecords(data,{kind:body.kind,selection:body.selection,ids:body.ids??[],modules:body.modules}).data;return {...scoped,selection:body,browser:Object.fromEntries(Object.entries(data.browser).filter(([key])=>body.kind==='workspace'?(body.selection==='all'||body.modules?.includes(browserOwner(key))):body.kind==='projects'?(scoped.tables.projects?.rows??[]).some(p=>key==='wanderer.titles.'+p.id||key==='wanderer.planEdits.'+p.id||key.startsWith('wanderer.view.'+p.id+'.')):false))};}
 export function belongsFile(path,data){const [folder,file]=path.split('/');if(folder==='data')return false;
   if(folder==='story-dna')return (data.tables.dna_media?.rows??[]).some(r=>r.sha256===file&&r.has_file);
   if(folder==='exports')return(data.tables.export_jobs?.rows??[]).some(r=>file===r.id+'.mp4'||file===r.id+'.srt');
@@ -38,7 +38,7 @@ export async function safeDestination(dir,path){portablePath(path);if(!/^(media|
 }
 export async function mergeImport({store,dir,stage,manifest,data,jobId,signal,progress=()=>{},fault=()=>{}}){
   if(conflicts(store,data).length)throw new TransferError(409,'Some IDs already contain different content. Keep those items and select non-conflicting content.');
-  const files=manifest.files.filter(f=>belongsFile(f.path,data));
+  const files=manifest.files.filter(f=>belongsFile(f.path,data)||(manifest.kind==='workspace'&&data.selection?.selection==='all'&&f.path!=='data/records.json'));
   const paths=new Set(files.map(f=>f.path));for(const table of ['assets','project_music','media_candidates','audio_sources'])for(const row of data.tables[table]?.rows??[])if(!paths.has('media/'+row.id))throw new TransferError(422,'Package omits a required media file.');
   for(const row of data.tables.dna_media?.rows??[])if(row.has_file&&!paths.has('story-dna/'+row.sha256))throw new TransferError(422,'Package omits Story DNA reference media.');
   for(const f of files){const target=await safeDestination(dir,f.path),info=await lstat(target).catch(e=>{if(e.code==='ENOENT')return null;throw e;});if(info&&(info.isSymbolicLink()||!info.isFile()||await digestFile(target)!==f.sha256))throw new TransferError(409,'Existing media differs from the imported package.');}
@@ -55,4 +55,35 @@ export async function mergeImport({store,dir,stage,manifest,data,jobId,signal,pr
     });
     await rm(journal,{force:true}).catch(()=>{});return {committed:true,browser:data.browser,records:nodesFor(data).length,files:files.length,message:'Content imported. Existing items were preserved.'};
   }catch(e){if(!store.get('SELECT 1 FROM transfer_commits WHERE job_id=?',jobId)){for(const path of created)await rm(await safeDestination(dir,path),{force:true});await rm(journal,{force:true});}throw e;}
+}
+
+export async function rollbackJournal(store,dir,value){
+ if(store.get('SELECT 1 FROM transfer_commits WHERE job_id=?',value.jobId))return;
+ if(!Array.isArray(value.created)||value.created.length>20_000||!Array.isArray(value.replaced??[])||(value.replaced??[]).length>20_000)throw new TransferError(409,'Invalid recovery journal.');
+ for(const path of value.created)await rm(await safeDestination(dir,path),{force:true});
+ for(const path of value.replaced??[]){const source=join(dir,'transfers','safety-'+value.jobId,path),target=await safeDestination(dir,path),temp=target+'.recovery-'+value.jobId;await rm(temp,{force:true});await copyChecked(source,temp);const {rename}=await import('node:fs/promises');await rename(temp,target);}
+}
+export async function restoreWorkspace({store,dir,stage,manifest,data,jobId,signal,progress=()=>{},fault=()=>{}}){
+ const current=snapshotRecords(store);if(stable(Object.keys(current.tables).sort())!==stable(Object.keys(data.tables).sort()))throw new TransferError(422,'Complete restore requires the same initialized application schema.');
+ const {rename}=await import('node:fs/promises'),base=join(dir,'transfers'),safety=join(base,'safety-'+jobId),journal=join(base,'journal-'+jobId+'.json'),state={jobId,created:[],replaced:[]};
+ await mkdir(safety,{recursive:true,mode:0o700});const savedJob=store.get('SELECT * FROM jobs WHERE id=?',jobId),savedPackage=store.get('SELECT * FROM transfer_packages WHERE job_id=?',jobId);
+ async function journalSync(){const temp=journal+'.part',handle=await open(temp,'w',0o600);try{await handle.writeFile(stable(state));await handle.sync();}finally{await handle.close();}await rename(temp,journal);}
+ const {inspectWorkspace}=await import('./inspection.mjs'),coverage=await inspectWorkspace({store,dir,signal});if(coverage.unknown.length)throw new TransferError(409,'Unclassified destination files must be resolved before complete restore.');
+ // Keep original content even if normal app startup later cleans files no longer referenced by the restored database.
+ for(const file of coverage.files.filter(f=>f.policy==='preserve')){signal?.throwIfAborted();await copyChecked(join(dir,file.path),join(safety,file.path),{signal});}
+ const files=manifest.files.filter(f=>f.path!=='data/records.json');
+ try{
+  for(let i=0;i<files.length;i++){signal?.throwIfAborted();const f=files[i],target=await safeDestination(dir,f.path),existing=await lstat(target).catch(e=>{if(e.code==='ENOENT')return null;throw e;});
+    if(existing&&(existing.isSymbolicLink()||!existing.isFile()))throw new TransferError(409,'Destination content is not a regular file.');
+    if(existing&&await digestFile(target)===f.sha256)continue;
+    if(existing)state.replaced.push(f.path);else state.created.push(f.path);await journalSync();const temp=target+'.restore-'+jobId;await rm(temp,{force:true});const check=await copyChecked(join(stage,f.path),temp,{signal});if(check.sha256!==f.sha256||check.bytes!==f.bytes)throw new TransferError(422,'Staged content changed.');await rename(temp,target);fault('file-promoted');progress(i+1,files.length);
+  }
+  signal?.throwIfAborted();
+  store.tx(()=>{store.exec('PRAGMA defer_foreign_keys=ON');for(const table of Object.keys(current.tables))store.run('DELETE FROM '+quote(table));
+    for(const [table,spec]of Object.entries(data.tables))for(const original of spec.rows){const row={...original};if(['jobs','creative_jobs','export_jobs','discovery_jobs','dna_jobs'].includes(table)&&['queued','running'].includes(row.state)){row.state='interrupted';if('stage'in row)row.stage='Interrupted';}
+      store.run('INSERT INTO '+quote(table)+'('+spec.columns.map(quote).join(',')+') VALUES ('+spec.columns.map(()=>'?').join(',')+')',...spec.columns.map(k=>row[k]));}
+    for(const [table,row]of [['jobs',savedJob],['transfer_packages',savedPackage]])if(row&&!store.get('SELECT 1 FROM '+quote(table)+' WHERE '+(table==='jobs'?'id':'job_id')+'=?',jobId)){const cols=Object.keys(row);store.run('INSERT INTO '+quote(table)+'('+cols.map(quote).join(',')+') VALUES ('+cols.map(()=>'?').join(',')+')',...cols.map(k=>row[k]));}
+    if(store.all('PRAGMA foreign_key_check').length)throw new TransferError(422,'Restore contains broken relational dependencies.');fault('before-commit');store.run('INSERT OR REPLACE INTO transfer_commits VALUES (?,?)',jobId,Date.now());
+  });await rm(journal,{force:true}).catch(()=>{});return {committed:true,needsRestart:true,browser:data.browser,records:nodesFor(data).length,files:files.length,safetyCopy:'transfers/safety-'+jobId,message:'Workspace restored. Restart WanderHub before continuing. Original content and the safety database copy are retained in the transfers folder.'};
+ }catch(e){await rollbackJournal(store,dir,state);await rm(journal,{force:true});throw e;}
 }

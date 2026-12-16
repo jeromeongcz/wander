@@ -43,3 +43,17 @@ test('Complete backup includes global audio voices, settings, retained media and
  const exp=f.transfers.export({kind:'workspace',selection:'all',browser:{'wanderer.appearance':'{"theme":"light"}','wanderer.newVideo':'{"title":"Unsaved"}'}});await finished(f,exp.jobId);const out=join(f.dir,'all-unpacked');await mkdir(out);const m=await readPackage(f.transfers.file(exp.jobId),out),data=JSON.parse(await readFile(join(out,'data/records.json')));
  assert.equal(data.tables.voice_profiles.rows[0].name,'Ren');assert.equal(data.browser['wanderer.newVideo'],'{"title":"Unsaved"}');assert.ok(m.files.some(f=>f.path==='media/unlinked-art'));assert.ok(!m.files.some(f=>/openrouter|model.bin/.test(f.path)));assert.ok(data.exclusions.some(x=>x.includes('credentials')));assert.equal(m.modules.length,10);
 });
+
+test('complete restore replaces workspace records and media, preserves safety copies and requires restart',async t=>{
+ const {Readable}=await import('node:stream');const source=await fixture(t),target=await fixture(t);project(source);project(target,'old-project');
+ for(const [f,content,pid]of [[source,'source-bytes','project-a'],[target,'original-target','old-project']]){f.store.run('INSERT INTO assets(id,scene_id,project_id,name,mime,bytes,created,owner) VALUES (?,?,?,?,?,?,?,?)','shared-name','scene-'+pid,pid,'Image','image/png',content.length,1,'linked');await writeFile(join(f.dir,'media','shared-name'),content);}
+ const exp=source.transfers.export({kind:'workspace',selection:'all',browser:{'wanderer.appearance':'{"theme":"light"}'}});await finished(source,exp.jobId);const req=Readable.from([await readFile(source.transfers.file(exp.jobId))]);req.headers={};const up=await target.transfers.upload(req);
+ const imp=target.transfers.import({kind:'workspace',selection:'all',uploadId:up.jobId,confirmReplace:true});const result=await finished(target,imp.jobId);
+ assert.equal(result.needsRestart,true);assert.equal(target.store.get('SELECT title FROM projects WHERE id=?','project-a').title,'Village');assert.equal(target.store.get('SELECT id FROM projects WHERE id=?','old-project'),undefined);assert.equal(await readFile(join(target.dir,'media','shared-name'),'utf8'),'source-bytes');assert.equal(await readFile(join(target.dir,result.safetyCopy,'media','shared-name'),'utf8'),'original-target');assert.throws(()=>target.transfers.export({kind:'projects',selection:'all',browser:{}}),/Restart/);
+});
+
+test('failed file/database promotion restores original destination content before commit',async t=>{
+ const {restoreWorkspace}=await import('../app/server/transfers/import.mjs');const {snapshotRecords}=await import('../app/server/transfers/records.mjs');const f=await fixture(t);project(f,'original');const data=snapshotRecords(f.store),stage=join(f.dir,'transfers','test-stage');await mkdir(join(stage,'media'),{recursive:true});await writeFile(join(stage,'media','same'),'changed');await writeFile(join(f.dir,'media','same'),'original');const {sha256}=await import('../app/server/transfers/archive.mjs');
+ await assert.rejects(restoreWorkspace({store:f.store,dir:f.dir,stage,jobId:'00000000-0000-0000-0000-000000000001',data:{...data,browser:{}},manifest:{files:[{path:'media/same',bytes:7,sha256:sha256(Buffer.from('changed'))}]},fault:point=>{if(point==='file-promoted')throw Error('injected failure');}}),/injected failure/);
+ assert.equal(await readFile(join(f.dir,'media','same'),'utf8'),'original');assert.equal(f.store.get('SELECT count(*) AS n FROM projects').n,1);
+});

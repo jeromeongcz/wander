@@ -3278,3 +3278,9 @@ The Scene Editor tab is renamed from "Captions & Caption Styles" to "Caption & S
 
 - Enabled All/selected-module workspace exports with ten registered module groups, global/retained/unlinked media, all persisted module records, browser settings/drafts and explicit exclusions. Unknown/non-portable persistent content blocks a completeness claim. Catalog exposes actual Projects, Discovery records and all module groups for the shared popup.
 - Complete-backup fixture passed for global approved voice metadata, retained and unlinked media, browser draft/preferences and explicit credential/model exclusion; existing project/Discovery round trips remain passing. Installed software and models are not removed or opened.
+
+## Import & Export V1 — Phase 6 restore and recovery (2026-12-17)
+
+- Added a non-writing import review job, selected-module merge and explicit confirmed complete replacement. Full restore retains the pre-import SQLite snapshot and copies original persistent media into a safety folder, promotes incoming files, commits records with deferred FK validation, records a commit marker and requires a server restart before production changes continue.
+- File/database failure recovery and startup journal handling retain committed data and roll back uncommitted file promotion. Current transfer progress survives workspace record replacement. Existing-content conflicts block selective merge; full replacement is a separate reviewed choice.
+- 15 targeted checks passed, including complete replacement, saved source IDs/media, safety originals, restart gate and an injected post-file-promotion failure restoring original destination bytes. Live native render and Windows execution remain unverified.
