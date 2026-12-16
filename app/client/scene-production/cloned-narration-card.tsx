@@ -1,4 +1,5 @@
-import {media} from './production-types.ts';
+import {RefreshCw} from 'lucide-react';
+import {media,shotLabel} from './production-types.ts';
 import type {Production} from './use-production.ts';
 
 /** Speaking a video's lines in a cloned voice, and deciding on what comes back. Nothing here plays in the video until it is approved. */
@@ -13,6 +14,9 @@ export function ClonedNarrationCard({production}:{production:Production}){
   const names=[...new Set(cloned.map(cue=>cue.clone?.name).filter(Boolean))];
   const revoked=cloned.find(cue=>cue.clone?.state==='revoked'),missing=cloned.filter(cue=>!cue.hasAudio&&!cue.pending).length;
   const generate=(body:object)=>void act('Generating narration','/audio',{cloned:true,...body});
+  const regenerate=(where:string,body:{shotId?:string;sceneId?:string})=>setAsking({title:`Regenerate the narration for ${where}?`,confirm:'Regenerate',
+    lines:['Every line here in a cloned voice is spoken again, including lines that already play this voice. Lines waiting for your review are skipped.','Your current recordings keep playing until you approve the new ones.'],
+    run:()=>generate({regenerate:true,...body})});
   const words=(id:string)=>sheet.shots.flatMap(shot=>shot.sequences).find(item=>item.id===id)?.description??'';
   const fits=waiting.filter(cue=>!cue.pending!.overlong);
   const approve=async(cues:typeof waiting)=>{for(const cue of cues)await act('Approving narration','/audio-accept',{sequenceId:cue.id,assetId:cue.pending!.assetId});};
@@ -37,7 +41,13 @@ export function ClonedNarrationCard({production}:{production:Production}){
           <button type="button" disabled={busy} onClick={()=>generate({})}>Whole project</button>
           <button type="button" className="primary" disabled={busy||!missing} onClick={()=>generate({missingOnly:true})}>Missing only ({missing})</button>
         </div>
-        <small className="muted">Spoken on this computer. Lines that already play this voice, or are waiting for your review, are skipped.</small></>}
+        <small className="muted">Spoken on this computer. Lines that already play this voice, or are waiting for your review, are skipped.</small>
+        <div className="cloned-again"><span><RefreshCw size={14} aria-hidden="true"/> Make them again</span>
+          <div className="audio-cue-actions">
+            {scope.shotId&&<button type="button" disabled={busy} onClick={()=>regenerate('this shot',{shotId:scope.shotId})}>Regenerate this shot</button>}
+            {scope.sceneId&&<button type="button" disabled={busy} onClick={()=>regenerate('this scene',{sceneId:scope.sceneId})}>Regenerate this scene</button>}
+            <button type="button" disabled={busy} onClick={()=>regenerate('the whole project',{})}>Regenerate whole project</button>
+          </div></div></>}
     </>}
     {waiting.length>0&&<>
       <div className="cloned-review-head"><h4>{waiting.length} {waiting.length===1?'line':'lines'} waiting for review</h4>
@@ -48,6 +58,7 @@ export function ClonedNarrationCard({production}:{production:Production}){
       <ul className="cloned-review">{waiting.map(cue=>{
         const take=cue.pending!,over=take.slot!==undefined?take.duration-take.slot:0;
         return <li key={cue.id} data-cue={cue.id}>
+          <span className="cue-where">{shotLabel(sheet,cue.shotId)}</span>
           <p className="audio-words">“{words(cue.id)||cue.title}”</p>
           <div className="cloned-take"><span className="muted">In the video{cue.assetId?` · ${cue.duration?.toFixed(1)} s${cue.voiceName?` · ${cue.voiceName}`:''}`:''}</span>
             {cue.assetId?<audio controls preload="none" src={media(cue.assetId)} aria-label={`${cue.title}: in the video`}/>:<span className="muted">Nothing yet</span>}</div>

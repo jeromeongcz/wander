@@ -1,6 +1,6 @@
 import {Copy,Upload,Volume2,VolumeX} from 'lucide-react';
 import {useState} from 'react';
-import {media,type Sheet,type Shot} from './production-types.ts';
+import {media,shotLabel,type Sheet,type Shot} from './production-types.ts';
 import type {Production} from './use-production.ts';
 import {CueMixEditor} from '../production-timelines.tsx';
 import {Popup} from '../popup.tsx';
@@ -59,7 +59,7 @@ function LineVoice({production,cue}:{production:Production;cue:Cue}){
 }
 
 /** One cue: what it says, when it plays, its recording and its mix. Exact settings stay folded away. */
-export function AudioCueCard({production,cue,shot,sequence,shotNumber}:{production:Production;cue:Cue;shot:Shot;sequence:Sequence;shotNumber:number}){
+export function AudioCueCard({production,cue,shot,sequence}:{production:Production;cue:Cue;shot:Shot;sequence:Sequence}){
   const {project,scenes,assets,sheet,refresh,setError,setStatus,setWork,upload,setUpload,busy,waveformWork,setWaveformWork,setAsking,audioEditId,sceneIds,act}=production;
   const speech=cue.kind==='narration'||cue.kind==='dialogue';
   const localScene=scenes.find(item=>item.id===shot.localSceneId);
@@ -81,10 +81,18 @@ export function AudioCueCard({production,cue,shot,sequence,shotNumber}:{producti
     }catch(e){setError(e instanceof Error?e.message:'Could not import audio.');}
     finally{setUpload(null);setWork('');}
   }
-  return <div className="v2-cue-card audio-cue" id={'cue-'+project.id+'-'+cue.id} data-selected={audioEditId===cue.id}>
-    <div className="audio-cue-head"><strong>{speaker??cue.title}</strong><span className={'vi-pill '+(cue.hasAudio&&!cue.overlong?'approved':'locked')}>{cue.overlong?'Too long':cue.hasAudio?'Ready':'Not prepared'}</span></div>
+  const state=cue.overlong?'long':cue.hasAudio?'ready':'empty',over=(cue.duration??0)-planned;
+  return <div className="v2-cue-card audio-cue" data-state={state} id={'cue-'+project.id+'-'+cue.id} data-selected={audioEditId===cue.id}>
+    <div className="audio-cue-head"><span className="cue-where">{sheet?shotLabel(sheet,shot.id):''}</span><strong>{speaker??cue.title}</strong><span className={'vi-pill '+(cue.hasAudio&&!cue.overlong?'approved':'locked')}>{cue.overlong?'Too long':cue.hasAudio?'Ready':'Not prepared'}</span></div>
     {sequence.description&&<p className={speech?'audio-words':'muted'}>{sequence.description}</p>}
-    <small className="muted">Shot {shotNumber} · {sequence.start}–{sequence.end}s{cue.duration!=null?` · recording ${cue.duration.toFixed(2)}s`:''}{speech?` · ${cue.language}`:''}{speech&&cue.hasAudio&&cue.source==='imported recording'?' · Uploaded recording':speech&&cue.engine?' · '+cue.engine+' local speech':''}</small>
+    {speech&&cue.duration!=null&&<div className="cue-fit" aria-hidden="true"><i style={{width:`${Math.min(100,100*Math.min(cue.duration,planned)/Math.max(cue.duration,planned))}%`}}/>{over>1/24&&<b/>}</div>}
+    <div className="cue-facts">
+      <span>{sequence.start}–{sequence.end}s</span>
+      <span>{planned.toFixed(1)}s planned</span>
+      {cue.duration!=null&&<span data-over={cue.overlong||undefined}>{cue.duration.toFixed(2)}s recording{cue.overlong?` · ${over.toFixed(1)}s over`:''}</span>}
+      {speech&&<span>{cue.language}</span>}
+      {speech&&cue.hasAudio&&cue.source==='imported recording'?<span>Uploaded recording</span>:speech&&cue.engine?<span>{cue.engine} local speech</span>:null}
+    </div>
     {cue.overlong&&<p role="alert" className="error">This recording is longer than the {planned.toFixed(1)}s planned for this cue. It is kept, but preview and approval wait until you shorten the line, extend the sequence or choose another recording.</p>}
     {cue.consentRevoked&&<p className="muted cue-revoked"><span className="vi-pill locked">Permission revoked</span> This recording was made in a voice whose permission was later revoked. It still plays.</p>}
     {cue.assetId&&<audio controls preload="none" src={media(cue.assetId)} aria-label={cue.title+' recording'}/>}
