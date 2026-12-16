@@ -2,6 +2,15 @@
 
 - Cues in Narration and the other audio sections fold into one toggle per scene and, inside it, one per shot with its status. Only the first shot starts open. Choosing a line on the cue timeline or in the synchronization report opens the toggles around it. Test: `tests/browser-voice-clone-video.mjs` (1280, 390, 320 px).
 
+## Narration fit: trim and speed (branch feature/narration-fit)
+
+- **Fix all Too Long lines** in the synchronization report: cuts measured dead air around each line first, then speeds up by 1.15x at most (same pitch). A line that needs more is left untouched and named.
+- **Trim and speed** on each spoken line: start, end, speed 0.9x–1.3x, listen first, warning when the cut reaches into the voice, **Back to original**.
+- Each scene has **Cut the dead air from every line** and **Set speed** for all its lines.
+- Every adjustment is rendered from the original recording, so adjustments do not stack. Captions and mouth timing move with it; volume and corrected captions are kept.
+- Tests: `tests/narration-fit.test.mjs`, `tests/browser-narration-fit.mjs`.
+- Verified on a copy of a real project (ZONOS3-Mini narration, 13 lines too long): Fix all fitted 10 in 10 s and named the 3 that need shorter words or a longer shot.
+
 ## Story DNA Phase 3: Intelligent Discovery (branch feature/intelligent-discovery, stacked on feature/story-dna-media)
 
 - A new discovery has two modes, **Quick** (unchanged, the default) and **Intelligent**: genre, six creative directions, optional Story DNA (up to 3 profiles, Light / Balanced / Strong), 1–6 ideas, length and free instructions. **Discover Stories** opens an ordinary conversation, so refining, saving and Create Project are the existing ones.
