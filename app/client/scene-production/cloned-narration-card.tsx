@@ -3,7 +3,7 @@ import type {Production} from './use-production.ts';
 
 /** Speaking a video's lines in a cloned voice, and deciding on what comes back. Nothing here plays in the video until it is approved. */
 export function ClonedNarrationCard({production}:{production:Production}){
-  const {sheet,busy,act,scope,scopedShots}=production;
+  const {sheet,busy,act,scope,scopedShots,setAsking}=production;
   if(!sheet)return null;
   const speech=sheet.audio.filter(cue=>cue.kind==='narration'||cue.kind==='dialogue');
   const cloned=speech.filter(cue=>cue.voice.startsWith('clone:'));
@@ -15,7 +15,11 @@ export function ClonedNarrationCard({production}:{production:Production}){
   const generate=(body:object)=>void act('Generating narration','/audio',{cloned:true,...body});
   const words=(id:string)=>sheet.shots.flatMap(shot=>shot.sequences).find(item=>item.id===id)?.description??'';
   const fits=waiting.filter(cue=>!cue.pending!.overlong);
-  const approve=async()=>{for(const cue of fits)await act('Approving narration','/audio-accept',{sequenceId:cue.id,assetId:cue.pending!.assetId});};
+  const approve=async(cues:typeof waiting)=>{for(const cue of cues)await act('Approving narration','/audio-accept',{sequenceId:cue.id,assetId:cue.pending!.assetId});};
+  const long=waiting.length-fits.length;
+  const approveAll=()=>setAsking({title:`Approve all ${waiting.length} lines?`,confirm:`Approve all ${waiting.length}`,
+    lines:[`${long} of them ${long===1?'runs':'run'} longer than their time. They are kept at their full length, and the video can’t be exported until you give those lines more time or shorten their words.`,'The recordings they replace stay in each line’s history.'],
+    run:()=>void approve(waiting)});
   return <section className="cloned-card" aria-label="Cloned narration">
     {upgrades.map(offer=><div key={offer.from} className="cloned-upgrade" role="group" aria-label={`Newer version of ${offer.name}`}>
       <h4>You approved a newer {offer.name}</h4>
@@ -37,7 +41,10 @@ export function ClonedNarrationCard({production}:{production:Production}){
     </>}
     {waiting.length>0&&<>
       <div className="cloned-review-head"><h4>{waiting.length} {waiting.length===1?'line':'lines'} waiting for review</h4>
-        {fits.length>1&&<button type="button" disabled={busy} onClick={()=>void approve()}>Approve all {fits.length} that fit</button>}</div>
+        <div className="audio-cue-actions">
+          {waiting.length>1&&long>0&&<button type="button" className="primary" disabled={busy} onClick={approveAll}>Approve all {waiting.length}</button>}
+          {fits.length>1&&<button type="button" disabled={busy} onClick={()=>void approve(fits)}>Approve all {fits.length} that fit</button>}
+        </div></div>
       <ul className="cloned-review">{waiting.map(cue=>{
         const take=cue.pending!,over=take.slot!==undefined?take.duration-take.slot:0;
         return <li key={cue.id} data-cue={cue.id}>

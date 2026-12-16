@@ -95,3 +95,48 @@ for (const [width, height] of [[1280, 900], [390, 844], [320, 700]])
     assert.ok((await lines()).every(l => l.hasAudio && l.consentRevoked));
     assert.deepEqual(errors, []);
   });
+
+for (const [width, height] of [[1280, 900], [390, 844], [320, 700]])
+  test(`lines that run too long are approved together after a warning, at ${width}px`, async t => {
+    const root = await mkdtemp(join(tmpdir(), 'clone-approve-all-')); t.after(() => rm(root, { recursive: true, force: true }));
+    const engine = await fakeEngine(root);
+    await engine.force('seconds:20');
+    const f = await app(t, { creativeAdapters: {}, recognizer, engine: { readMachine: async () => ({ pressure: 1, swapMb: 100 }), pollMs: 50 } });
+    const call = (path, method, body) => fetch(f.url() + '/api/audio-production' + path, { method, headers: { 'x-wanderer': '1', 'content-type': 'application/json' }, body: JSON.stringify(body) }).then(r => r.json());
+    await call('/engines/zonos3', 'PUT', { dir: engine.dir });
+    const up = await (await fetch(f.url() + '/api/audio-production/library', { method: 'POST', headers: { 'x-wanderer': '1', 'content-type': 'audio/wav', 'x-file-name': 'voice.wav' }, body: wavOf([['quiet', 1], ['tone', 7], ['quiet', 1]]) })).json();
+    await until(async () => (await f.state()).jobs.every(j => j.state !== 'running'));
+    const sample = await call(`/library/${up.id}/samples`, 'POST', { start: 1, end: 7 });
+    const profile = await call('/profiles', 'POST', { name: 'Jerome', language: 'en' });
+    const version = await call(`/profiles/${profile.id}/versions`, 'POST', { engine: 'zonos3-mini', sourceAssetIds: [sample.id], consent: { confirmed: true, statement: 'My own voice.' } });
+    await call(`/versions/${version.id}/approve`, 'POST', { override: true, reason: 'Approved for the browser test.' });
+    const s = await sequenceControlFixture(f, { fullFrame: true, distinct: true, audio: true, shotLengths: [4, 3, 3, 2], duration: 12 });
+    const lines = async () => (await f.get(s.scope)).body.audio.filter(a => a.kind === 'narration');
+    assert.equal((await f.post(s.scope + '/voice', { sequenceId: (await lines())[0].id, voice: 'clone:' + version.id })).status, 200);
+    const made = await f.post(s.scope + '/audio', { cloned: true });
+    assert.equal(made.status, 202);
+    await until(async () => (await lines()).every(l => l.pending?.overlong), 'the long lines were not made', 40000);
+    const total = (await lines()).length;
+
+    const chrome = await chromium.launch({ executablePath: process.env.WANDERER_BROWSER, args: ['--no-sandbox', '--disable-dev-shm-usage'] });
+    t.after(() => chrome.close());
+    const page = await chrome.newPage({ viewport: { width, height } }), errors = [];
+    page.setDefaultTimeout(30000);
+    page.on('pageerror', e => errors.push(e.message));
+    await page.goto(f.url() + '/#project=' + s.id, { waitUntil: 'domcontentloaded' });
+    const panel = page.getByRole('region', { name: 'Automatic sequence production' });
+    await page.locator('[data-scene-id="' + s.sceneId + '"]').click();
+    await page.locator('[data-shot-id="' + s.shot.id + '"]').click();
+    await panel.getByRole('button', { name: 'Scene Editor', exact: true }).click();
+    await panel.getByRole('tab', { name: 'Audio & Effects', exact: true }).click();
+    const card = panel.locator('.cloned-card');
+    const all = card.getByRole('button', { name: `Approve all ${total}`, exact: true });
+    await all.click();
+    const ask = page.getByRole('dialog');
+    await ask.getByText(`${total} of them run longer than their time`, { exact: false }).waitFor();
+    assert.ok((await lines()).every(l => !l.hasAudio && l.pending), 'nothing is approved before confirming');
+    await ask.getByRole('button', { name: `Approve all ${total}`, exact: true }).click();
+    await until(async () => (await lines()).every(l => l.hasAudio && !l.pending), 'the lines were not all approved', 40000);
+    await card.locator('.cloned-review').waitFor({ state: 'detached' });
+    assert.deepEqual(errors, []);
+  });

@@ -1,3 +1,7 @@
+## Approve all narration lines, including the ones that run long (2026-12-16)
+
+- The review list in Audio & Effects has **Approve all N**. When some lines run longer than their time it asks first, saying how many and that export waits until they are fixed. **Approve all N that fit** stays. Test: `tests/browser-voice-clone-video.mjs` (1280, 390, 320 px).
+
 ## Voice clone redesign, Phase 5: the Audio Production workspace (2026-12-16)
 
 Branch `feature/voice-clone-workspace`. Client only; no server or data changes.
