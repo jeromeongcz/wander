@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import {app} from './helpers/app-fixtures.mjs';
+import {app,png,until,job} from './helpers/app-fixtures.mjs';
 import {sequenceControlFixture} from './helpers/sequence-control-fixture.mjs';
 
 // Phase 5: the complete external prompt for opening frames and keyframes (same identity, style and composition as generation,
@@ -115,4 +115,39 @@ test('native and external full-frame prompts retain long approved direction with
  assert.deepEqual(external.compiler.requiredOmissions,[]);
  for(const part of ['View into opened aperture','Open aperture','Visible text: 7','Blue coat','Illustrated'])assert.match(external.positive,new RegExp(part));
  assert.equal(external.negative,native.negative,'the negative guidance is the same in both');
+});
+
+test('an entire-shot video prompt lists every picture the shot needs, before and after they are approved',async t=>{
+  const f=await app(t);
+  const made=await sequenceControlFixture(f,{prepare:false,fullFrame:true,animated:true,shotLengths:[7,3],duration:10});
+  const base='/projects/'+made.id;
+  const frames=(await f.get(base+'/sequences')).body.assets.filter(a=>a.uses[0].shotId===made.shot.id).sort((a,b)=>a.uses[0].frame-b.uses[0].frame);
+  assert.equal(frames.length,3);
+  const path=base+'/sequences/video-prompt/'+frames[0].fingerprint+'?coverage=shot';
+  const before=(await f.get(path)).body.positive;
+  assert.match(before,/Required references for this shot/);
+  for(const name of ['Opening Frame','Keyframe 1','Keyframe 2'])assert.match(before,new RegExp('- '+name+' — no approved picture yet'));
+  for(const [n,frame] of frames.entries()){
+    const uploaded=await fetch(f.url()+'/api'+made.scope+'/import/'+frame.fingerprint,{method:'POST',headers:{'Content-Type':'image/png','X-Wanderer':'1','X-File-Name':'state.png'},body:png(576,1024,{salt:n+1})});
+    assert.equal(uploaded.status,201);
+  }
+  const prep=await f.post(made.scope+'/prepare',{});assert.equal(prep.status,202);
+  await until(async()=>(await job(f,prep.body.id))?.state==='completed');
+  assert.equal((await f.post(made.scope+'/approve-frames',{})).status,200);
+  const after=(await f.get(path)).body;
+  assert.doesNotMatch(after.positive,/(Opening Frame|Keyframe \d+) — no approved picture yet/);
+  assert.match(after.positive,/Also required, but not ready to attach\n- Traveler \(character\) — no approved picture yet/);
+  assert.deepEqual(after.attachments.filter(item=>/frame|keyframe/i.test(item.role)).map(item=>item.role),['approved starting frame','approved keyframe 1','approved ending frame']);
+  for(const [index,item] of after.attachments.entries())assert.ok(after.positive.includes(`Reference ${index+1} — ${item.label} (${item.filename})`));
+});
+
+test('a shot’s video prompt names a character whose reference is not approved yet',async t=>{
+  const f=await app(t);
+  const made=await sequenceControlFixture(f,{prepare:false,reference:true,character:true,fullFrame:true,animated:true,shotLengths:[7,3],duration:10});
+  const base='/projects/'+made.id;
+  const report=(await f.get(base+'/sequences')).body;
+  const opening=report.openingFrameApproval.openings[0].fingerprint;
+  const prompt=await f.get(base+'/sequences/video-prompt/'+opening+'?coverage=shot');
+  assert.equal(prompt.status,200,JSON.stringify(prompt.body).slice(0,300));
+  assert.match(prompt.body.positive,/- .+ \(character\) — no approved picture yet/);
 });
