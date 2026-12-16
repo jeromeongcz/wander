@@ -48,7 +48,9 @@ import {timingBlockedShotIds} from '../../shared/creative-readiness.ts';
 const err=(code,text)=>new CreativeError(code,text);
 export const isSequencePlan=draft=>!!draft?.scenes?.some(s=>s.production?.shots?.some(q=>q.sequences?.length));
 
-export function createSequenceProduction({store,creative,imagegen,publish,media,lock,exporter,sources,recognizer,cloneSpeech=null,phonetic=phoneticTiming}){
+export function createSequenceProduction({store,creative,imagegen,publish,media,lock,exporter,sources,recognizer,cloneSpeech=null,voices=null,phonetic=phoneticTiming}){
+  // Permission and approval of the pinned voice version are checked at the moment audio is made, not when it was chosen.
+  const speakClone=cloneSpeech&&(async input=>{voices?.forGeneration(input.versionId);return cloneSpeech(input);});
   const {get,all,run,tx}=store;
   // Phase 3C: the approved full-shot video a shot uses in export. One row per shot; absent means the native picture is used.
   store.exec(`CREATE TABLE IF NOT EXISTS shot_video_sources(project_id TEXT NOT NULL REFERENCES projects(id), shot_id TEXT NOT NULL,
@@ -1599,7 +1601,7 @@ export function createSequenceProduction({store,creative,imagegen,publish,media,
           run('UPDATE jobs SET stage=?,updated=? WHERE id=?','Audio · '+seq.name,Date.now(),job);lock.beat(job);publish();
           let assetId=source?.id, staged=null;
           try{
-            const result=await buildAudio(seq,loaded.config.language,{input:source?join(media,source.id):null,mime:source?.mime,analyse:scope?.analyse===true,transcript:transcript?.trim(),voice,delivery,cloneSpeech,signal});
+            const result=await buildAudio(seq,loaded.config.language,{input:source?join(media,source.id):null,mime:source?.mime,analyse:scope?.analyse===true,transcript:transcript?.trim(),voice,delivery,cloneSpeech:speakClone,signal});
             signal.throwIfAborted();
             if(result.bytes){
               assetId=randomUUID();staged=join(media,assetId+'.part');

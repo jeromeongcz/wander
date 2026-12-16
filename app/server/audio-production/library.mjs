@@ -58,7 +58,7 @@ function extractAudio(source, destination, { signal, onSeconds }) {
   });
 }
 
-export function createAudioLibrary({ store, media, publish = () => {}, probeFile = probe, extract = extractAudio, analyse = analyseRecording, cut = cutWindow, now = () => Date.now(),
+export function createAudioLibrary({ store, media, publish = () => {}, dependencies = () => [], probeFile = probe, extract = extractAudio, analyse = analyseRecording, cut = cutWindow, now = () => Date.now(),
   freeBytes = async () => { const s = await statfs(media); return s.bavail * s.bsize; } }) {
   const { get, all, run, tx } = store;
   store.exec(`
@@ -381,6 +381,8 @@ export function createAudioLibrary({ store, media, publish = () => {}, probeFile
       const family = [r.id, ...all('SELECT id FROM audio_library WHERE source_id=?', r.id).map(x => x.id).filter(x => !kept.includes(x))];
       if ([...family, ...kept].some(fileId => running.has(fileId))) fail(409, 'This video is still being processed. Cancel that first.');
       if (family.some(usedByProfile)) fail(409, 'A voice profile was made from this file. Archive or change that voice profile first.');
+      const inUse = [...new Set(family.flatMap(fileId => dependencies(fileId).map(i => `“${i.where}”`)))];
+      if (inUse.length) fail(409, `This file is still used by ${inUse.join(', ')}. Delete that first.`);
       // An analysis that is still measuring one of these files is stopped first, so it cannot write after the file is gone.
       for (const fileId of family) analysing.get(fileId)?.abort();
       await analysisChain;

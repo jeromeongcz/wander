@@ -17,7 +17,7 @@ export const TEST_SCRIPT = [
 const MAX_SENTENCES = 6, MAX_LENGTH = 400;
 
 /** Optional local voice engines and the jobs that run them. One engine job at a time, under the machine's heavy-job lock. */
-export function createVoiceEngines({ store, library, profiles, media, lock, publish = () => {}, env = process.env, platform = process.platform, arch = process.arch, readMachine, pollMs, timeoutMs, spawnFn, searchRoots = [], home, installer: installerOptions = {} }) {
+export function createVoiceEngines({ store, library, profiles, media, lock, revokedReference = () => false, publish = () => {}, env = process.env, platform = process.platform, arch = process.arch, readMachine, pollMs, timeoutMs, spawnFn, searchRoots = [], home, installer: installerOptions = {} }) {
   store.exec('CREATE TABLE IF NOT EXISTS audio_production_settings(key TEXT PRIMARY KEY, value TEXT NOT NULL)');
   const settings = {
     get: key => { const row = store.get('SELECT value FROM audio_production_settings WHERE key=?', key); try { return row ? JSON.parse(row.value) : null; } catch { return null; } },
@@ -49,7 +49,7 @@ export function createVoiceEngines({ store, library, profiles, media, lock, publ
     const controller = new AbortController(), beat = setInterval(() => lock.beat(owner), 10_000);
     const items = sentences.map((text, i) => ({ text, language, seed, maxTokens: Math.min(1500, Math.max(120, Math.ceil(text.length * 2.2))), out: join(media, randomUUID()),
       referenceId: references[i] ?? referenceId, ref: references[i] ? library.file(references[i]).path : undefined }));
-    active = { controller, jobId };
+    active = { controller, jobId, name: jobName, versionIds: [versionId, ...provenance.map(p => p?.voiceVersionId)].filter(Boolean), referenceIds: [referenceId, ...references].filter(Boolean) };
     void (async () => {
       const shared = {}, perItem = [];
       let failure = null;
@@ -103,6 +103,7 @@ export function createVoiceEngines({ store, library, profiles, media, lock, publ
   /** Speak one short phrase in the voice of a reference. A quick check that the engine works at all. */
   async function check({ referenceId, text } = {}) {
     if (typeof referenceId !== 'string') fail(400, 'Choose a reference sample.');
+    if (revokedReference(referenceId)) fail(409, 'This sample belongs to a voice whose permission was revoked.');
     const sentence = text === undefined ? CHECK_PHRASE : phrase(text);
     return speak({ referenceId, sentences: [sentence], jobName: 'Testing voice engine' });
   }
@@ -165,5 +166,6 @@ export function createVoiceEngines({ store, library, profiles, media, lock, publ
   }
 
   return { zonos3, speak, statusAll, check, testVersion, cancel, install, cancelInstall, busy: () => !!active,
+    running: () => active ? { name: active.name, versionIds: active.versionIds, referenceIds: active.referenceIds } : null,
     async close() { active?.controller.abort(); installing?.controller.abort(); while (active || installing) await new Promise(r => setTimeout(r, 20)); } };
 }

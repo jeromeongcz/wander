@@ -30,6 +30,7 @@ import { createAudioSources, SourceError } from './audio-sources.mjs';
 import { createRecognizer, RecognizerError } from './audio/recognizer.mjs';
 import { createVoiceProfiles, describeResources, AudioProductionError } from './audio-production/profiles.mjs';
 import { createAudioLibrary, LibraryError } from './audio-production/library.mjs';
+import { createDependencies } from './audio-production/dependencies.mjs';
 import { createNarrations } from './audio-production/narration.mjs';
 import { createEnhancer } from './audio-production/enhance.mjs';
 import { createMixer } from './audio-production/mix.mjs';
@@ -148,13 +149,15 @@ export async function start({port=4318, dir=join(mainDir,'workspace'), developme
   const music=createMusic({store,media});
   const audioSources=createAudioSources({store,media,publish});
   const recognizer=recognizerOverride??createRecognizer({dir,publish});
-  const voiceProfiles=createVoiceProfiles({store});
-  const audioLibrary=createAudioLibrary({store,media,publish});
+  let voiceEngines;
+  const voiceUse=createDependencies({store,running:()=>voiceEngines?.running()});
+  const voiceProfiles=createVoiceProfiles({store,dependencies:voiceUse.forProfile});
+  const audioLibrary=createAudioLibrary({store,media,publish,dependencies:voiceUse.forFile});
   // Coverage is resolved from the approved plan at the time of each request, so the sequence service is reached lazily.
   const mediaCandidates=createMediaCandidates({store,media,resolveCoverageTarget:(projectId,fingerprint,mode)=>sequences.videoCoverageTarget(projectId,fingerprint,mode),resolveCoverage:(projectId,fingerprint,coverage)=>coverage==='keyframe'?sequences.keyframeCoverage(projectId,fingerprint,coverage):sequences.openingCoverage(projectId,fingerprint,coverage)});
   // CR-002: the machine-wide lock file is used by the real launchers only (machineLock), so tests keep their own locks.
   const heavyLock=createHeavyLock({store,lockDir:machineLock?lockDirectory():null});
-  const voiceEngines=createVoiceEngines({store,library:audioLibrary,profiles:voiceProfiles,media,lock:heavyLock,publish,home:join(dir,'engines','zonos3'),
+  voiceEngines=createVoiceEngines({store,library:audioLibrary,profiles:voiceProfiles,media,lock:heavyLock,revokedReference:voiceUse.revokedReference,publish,home:join(dir,'engines','zonos3'),
     // Places an existing ZONOS3-Mini is looked for. Tests name their own places, so they never pick up the real one.
     searchRoots:process.env.NODE_TEST_CONTEXT?[]:[join(dir,'engines'),join(homedir(),'Desktop','WanderHub','voice-lab'),join(homedir(),'WanderHub','voice-lab'),join(homedir(),'voice-lab')],
     ...engineOptions});
@@ -166,7 +169,7 @@ export async function start({port=4318, dir=join(mainDir,'workspace'), developme
   const requirements=createRequirements({store,publish,artwork});
   const imagegen=createPictures({store,publish,requirements});
   const referenceUpload=createReferenceUpload({store,media,publish,requirements});
-  sequences=createSequenceProduction({store,creative,imagegen,publish,media,lock:heavyLock,exporter,sources:audioSources,recognizer,cloneSpeech});
+  sequences=createSequenceProduction({store,creative,imagegen,publish,media,lock:heavyLock,exporter,sources:audioSources,recognizer,cloneSpeech,voices:voiceProfiles});
   const artworkReview=createArtworkReview({store,media,creative,sequences,requirements,imagegen,publish});
   store.exec(`CREATE TABLE IF NOT EXISTS scene_import_jobs(job_id TEXT PRIMARY KEY REFERENCES jobs(id));
     INSERT OR IGNORE INTO scene_import_jobs SELECT id FROM jobs WHERE stage IN ('Receiving file','Saving asset','Import failed','Import cancelled','Import interrupted')
@@ -455,6 +458,14 @@ export async function start({port=4318, dir=join(mainDir,'workspace'), developme
         const profileOne=new RegExp(`^/api/audio-production/profiles/(${uuid})$`).exec(p);
         if(profileOne&&method==='PUT'){const done=voiceProfiles.rename(profileOne[1],await jsonBody(req,2_000));publish();return reply(res,200,done);}
         if(profileOne&&method==='DELETE'){const done=voiceProfiles.remove(profileOne[1]);publish();return reply(res,200,done);}
+        const profileUse=new RegExp(`^/api/audio-production/profiles/(${uuid})/dependencies$`).exec(p);
+        if(profileUse&&method==='GET')return reply(res,200,{items:voiceUse.forProfile(profileUse[1])});
+        const profileRevoke=new RegExp(`^/api/audio-production/profiles/(${uuid})/revoke$`).exec(p);
+        if(profileRevoke&&method==='POST'){
+          const done=voiceProfiles.revoke(profileRevoke[1],await jsonBody(req,2_000)),job=voiceEngines.running();
+          if(job&&done.versions.some(v=>job.versionIds.includes(v.id)))voiceEngines.cancel();
+          publish();return reply(res,200,done);
+        }
         const profileTail=new RegExp(`^/api/audio-production/profiles/(${uuid})/(versions|archive|restore)$`).exec(p);
         if(profileTail&&method==='POST'){
           const made=profileTail[2]==='versions'?voiceProfiles.addVersion(profileTail[1],await jsonBody(req,16_000)):profileTail[2]==='restore'?voiceProfiles.restore(profileTail[1]):voiceProfiles.archive(profileTail[1]);
@@ -466,7 +477,7 @@ export async function start({port=4318, dir=join(mainDir,'workspace'), developme
         if(versionTest&&method==='POST')return reply(res,202,await voiceEngines.testVersion(versionTest[1],await jsonBody(req,16_000)));
         const clipReview=new RegExp(`^/api/audio-production/clips/(${uuid})/review$`).exec(p);
         if(clipReview&&method==='POST'){const done=audioLibrary.review(clipReview[1],await jsonBody(req,4_000));return reply(res,200,done);}
-      }catch(error){await drain(req);if(error instanceof AudioProductionError||error instanceof LibraryError||error instanceof EngineError)throw new Fault(error.status,error.message);throw error;}
+      }catch(error){await drain(req);if(error.dependencies)return reply(res,409,{error:error.message,dependencies:error.dependencies});if(error instanceof AudioProductionError||error instanceof LibraryError||error instanceof EngineError)throw new Fault(error.status,error.message);throw error;}
     }
     // Optional local speech recognition: status, a consent-gated model download and its cancel. Nothing downloads on its own.
     if(p==='/api/speech-recognition'||p==='/api/speech-recognition/install'||p==='/api/speech-recognition/cancel'){

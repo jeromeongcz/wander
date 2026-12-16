@@ -30,9 +30,11 @@ async function setup(t,{cloneSpeech}={}){
     return r.body.id;
   }
   const voice=async v=>{const r=await f.post(s.scope+'/voice',{sequenceId:id,voice:v});assert.equal(r.status,200,JSON.stringify(r.body));};
-  async function useClone(){
+  async function useClone({revoked=false}={}){
     await f.stop();
     const db=new DatabaseSync(join(f.dir,'wanderer.sqlite'));
+    db.prepare("INSERT INTO voice_profiles VALUES ('test-profile','Jerome','en','approved',1,1)").run();
+    db.prepare("INSERT INTO voice_profile_versions(id,profile_id,version,state,engine,created,approved_at,revoked_at) VALUES ('test-version','test-profile',1,'approved','zonos3-mini',1,1,?)").run(revoked?1:null);
     db.prepare("INSERT INTO sequence_voices VALUES (?,'@narrator','clone:test-version') ON CONFLICT(project_id,identity) DO UPDATE SET voice=excluded.voice").run(s.id);
     db.close();
     await f.restart();
@@ -145,6 +147,18 @@ test('failed cloned generation leaves the approved take unchanged',async t=>{
   const after=await cue(id);
   assert.equal(after.assetId,before.assetId);
   assert.equal(after.pending,null);
+});
+
+test('a cue whose cloned voice had its permission revoked generates nothing, and keeps its approved take',async t=>{
+  let called=0;
+  const {f,cue,id,assign,run,useClone}=await setup(t,{cloneSpeech:async()=>{called++;return clone();}});
+  await assign(1);
+  const before=(await cue(id)).assetId;
+  await useClone({revoked:true});
+  const jobId=await run({sequenceId:id,replaceSpeech:true},'failed');
+  assert.equal(called,0);
+  assert.match((await job(f,jobId)).detail,/revoked/i);
+  assert.equal((await cue(id)).assetId,before);
 });
 
 test('cancelled cloned generation leaves the approved take unchanged',async t=>{
