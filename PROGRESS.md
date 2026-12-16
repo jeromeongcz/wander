@@ -3255,3 +3255,10 @@ The Scene Editor tab is renamed from "Captions & Caption Styles" to "Caption & S
 - A completed inspection is explicitly not backup-ready: coherent snapshots, semantic JSON dependencies, checksum verification, archive payloads, approval/fingerprint remapping and browser value capture remain later work. Unknown tables/files/keys and credential/model/recovery policy decisions are visible blockers. No content/secret/model file is read by inspection.
 - Verification: 9 targeted tests passed, including actual initialized schema and dispatch through a stand-in HTTP transport; typecheck, syntax and diff whitespace passed. Live network attempt blocked by `listen EPERM`; no real-network, browser, Windows, round-trip backup or restored-video acceptance claimed. Details in `docs/IMPORT-EXPORT-V1-PHASE-1.md`.
 - Actual output: code, persisted fixture inspection reports and sample-only design reference; no real package or video. No provider calls, AI/image generation, installations or production workspace changes. Stop at this phase boundary for review.
+
+## Import & Export V1 — Phase 2 project export (2026-12-17)
+
+- User now authorizes all remaining phases back to back, with final merge approval after completion. No intermediate merge is authorized.
+- Added framed, streaming .wanderhub packages, bounded manifest/header validation, SHA-256 verification, consistent SQLite snapshot collection, project-owned histories and embedded identity dependency closure, copied media and captured per-project browser titles/drafts. Unknown schema and missing required files fail rather than silently producing an incomplete package. Cross-project dependencies require explicit project selection.
+- Shared persistent jobs/notices provide stages, cancel and download history; other workspace mutations are guarded during transfer. Model/software binaries, credentials, working renders and nested prior backup packages are explicitly disclosed exclusions. No image generation or provider calls.
+- Targeted export/corruption test passed: selected project isolation, original media bytes, browser-key scope and checksum rejection. Phase 1 targeted checks remain passing.

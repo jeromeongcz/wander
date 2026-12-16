@@ -1,0 +1,48 @@
+import {createHash} from 'node:crypto';
+import {TABLE_MODULE, MODULE_IDS, inspectTables, browserOwner} from './registry.mjs';
+import {TransferError} from './package.mjs';
+export const quote=name=>'"'+String(name).replaceAll('"','""')+'"';
+export const stable=value=>JSON.stringify(value);
+export function snapshotRecords(store){
+  const coverage=inspectTables(store);if(coverage.unknown.length)throw new TransferError(409,'Unclassified persistent tables: '+coverage.unknown.join(', '));
+  const tables={};let count=0,bytes=0;
+  for(const {name}of coverage.tables){if(name==='heavy_lock')continue;const columns=store.all('PRAGMA table_info('+quote(name)+')');const pk=columns.filter(c=>c.pk).sort((a,b)=>a.pk-b.pk).map(c=>c.name);
+    if(!pk.length)throw new TransferError(409,'Table has no portable identity: '+name);
+    const rows=store.all('SELECT * FROM '+quote(name));count+=rows.length;bytes+=Buffer.byteLength(stable(rows));
+    if(count>100_000||bytes>128*1024**2)throw new TransferError(413,'Workspace records exceed V1 limits (100,000 rows / 128 MiB).');
+    tables[name]={columns:columns.map(c=>c.name),pk,rows};
+  }return {schemaVersion:store.get('PRAGMA user_version').user_version,tables};
+}
+export function nodesFor(data){const nodes=[];
+  for(const [table,spec]of Object.entries(data.tables))for(const row of spec.rows){const identity=spec.pk.map(k=>row[k]);const key=table+':'+createHash('sha256').update(stable(identity)).digest('hex');nodes.push({key,table,row,pk:spec.pk,dependencies:new Set()});}
+  return nodes;
+}
+const tokens=value=>{const out=new Set();function visit(v){if(typeof v==='string'){out.add(v);for(const m of v.matchAll(/[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}/gi))out.add(m[0]);if(/^[\[{]/.test(v))try{visit(JSON.parse(v));}catch{}}else if(Array.isArray(v))v.forEach(visit);else if(v&&typeof v==='object')Object.values(v).forEach(visit);}visit(value);return out;};
+/** Preserve original IDs/JSON/fingerprints. Resolve FK-shaped and embedded identity links, plus explicit ownership histories. */
+export function selectRecords(data,{kind,selection,ids=[],modules=MODULE_IDS}){
+  if(!['projects','discovery','workspace'].includes(kind)||!['all','specific'].includes(selection)||!Array.isArray(ids)||ids.some(id=>typeof id!=='string')||!Array.isArray(modules)||modules.some(m=>!MODULE_IDS.includes(m)))throw new TransferError(400,'Invalid transfer selection.');
+  const nodes=nodesFor(data),byKey=new Map(nodes.map(n=>[n.key,n])),identities=new Map(),owners=new Map();
+  const ownColumns=new Set(['project_id','scene_id','job_id','profile_id','conversation_id','message_id','reference_id','requirement_id','narration_id']);
+  for(const n of nodes){if(n.pk.length===1){const v=n.row[n.pk[0]];if(typeof v==='string'){if(!identities.has(v))identities.set(v,[]);identities.get(v).push(n);}}
+    for(const [column,v]of Object.entries(n.row))if(ownColumns.has(column)&&typeof v==='string'){if(!owners.has(v))owners.set(v,[]);owners.get(v).push(n);}}
+  const requested=new Set(ids),roots=nodes.filter(n=>kind==='projects'?n.table==='projects'&&(selection==='all'||requested.has(n.row.id)):kind==='discovery'?['discovery_saved','discovery_conversations','dna_profiles'].includes(n.table)&&(selection==='all'||requested.has(n.row.id)):selection==='all'||modules.includes(TABLE_MODULE[n.table]));
+  if(!roots.length)throw new TransferError(400,'Select at least one available item.');
+  if(kind!=='workspace'&&selection==='specific'&&[...requested].some(id=>!roots.some(n=>n.row.id===id)))throw new TransferError(409,'Selected content changed. Refresh the list.');
+  const selected=new Set(),queue=[...roots];
+  for(let i=0;i<queue.length;i++){const n=queue[i];if(selected.has(n.key))continue;selected.add(n.key);
+    for(const value of tokens(n.row))for(const dep of identities.get(value)??[])if(dep.key!==n.key){n.dependencies.add(dep.key);if(!selected.has(dep.key))queue.push(dep);}
+    if(n.pk.length===1){const value=n.row[n.pk[0]];for(const child of owners.get(value)??[]){n.dependencies.add(child.key);if(!selected.has(child.key))queue.push(child);}}
+    if(queue.length>1_000_000)throw new TransferError(413,'Dependency graph exceeds V1 limits.');
+  }
+  const kept=nodes.filter(n=>selected.has(n.key)),tables={};
+  for(const [name,spec]of Object.entries(data.tables))tables[name]={...spec,rows:kept.filter(n=>n.table===name).map(n=>n.row)};
+  return {data:{...data,tables},roots:roots.map(n=>n.key),nodes:kept.map(n=>({key:n.key,module:TABLE_MODULE[n.table],dependencies:[...n.dependencies].filter(k=>byKey.has(k)&&selected.has(k))}))};
+}
+export function captureBrowser(value,selection,projectIds){
+  if(!value||typeof value!=='object'||Array.isArray(value))throw new TransferError(400,'Browser state must be captured before exporting.');
+  if(Buffer.byteLength(stable(value))>8*1024**2)throw new TransferError(413,'Browser state exceeds 8 MiB.');const kept={};
+  for(const [key,v]of Object.entries(value)){const owner=browserOwner(key);if(!owner||typeof v!=='string')throw new TransferError(400,'Unclassified browser state. Save or remove the affected draft before exporting.');
+    if(selection.kind==='workspace'&&(selection.selection==='all'||selection.modules?.includes(owner)))kept[key]=v;
+    else if(selection.kind==='projects'&&projectIds.some(id=>key==='wanderer.titles.'+id||key==='wanderer.planEdits.'+id||key.startsWith('wanderer.view.'+id+'.')))kept[key]=v;
+  }return kept;
+}

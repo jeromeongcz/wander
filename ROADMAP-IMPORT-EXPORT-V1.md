@@ -6,7 +6,7 @@ Branch: `feature/import-export-v1-phase-0`.
 
 ## Authorization and phase gates
 
-Implementation is authorized by the December 17 request. Work remains one phase at a time, single agent, dedicated branch, PR to main, no merge without explicit approval. The user subsequently authorized proceeding with the source-independent Phase 1 foundation. Stop at the Phase 1 boundary. Wander Studio, installed software and models remain untouched.
+Implementation is authorized by the December 17 request. Work remains one phase at a time, single agent, dedicated branch, PR to main, no merge without explicit approval. The user subsequently authorized all remaining phases back to back, with explicit approval required before merging the finished phase branches in order. Wander Studio, installed software and models remain untouched.
 
 The original approved Phases 0–9 text and interactive design references are not present in the supplied conversation or repository. Retrieval did not recover them. The phase mapping below is a **proposed mapping of the visible requirements**, not a recovered or approved copy. The user then said “proceed”; the source-independent foundation follows the visible scope below. The original roadmap is not claimed recovered.
 
@@ -36,7 +36,7 @@ The original approved Phases 0–9 text and interactive design references are no
 | 8 | Integrity and macOS/Windows portability acceptance | Cross-OS package round trips; malformed/oversized/traversal packages rejected; changed-file/low-disk/cancel cases; no unwanted execution | Not started |
 | 9 | End-to-end production continuation, actual video acceptance, documentation and release review | Restored approved project continues production and renders native HyperFrames output; measured file/hash/link/approval comparison; platform evidence | Not started |
 
-Every row is its own review boundary. Implement no later row before the required phase review.
+The user subsequently authorized all phases back to back. Keep one phase per branch/commit and perform targeted checks; present the ordered merge set for explicit approval only after all phases are prepared. Never merge automatically.
 
 ## Scope and preservation contract
 
