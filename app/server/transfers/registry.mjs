@@ -1,0 +1,43 @@
+/** Explicit persistence ownership. Unknown runtime tables fail coverage; prefix matching is deliberately not used. */
+export const REGISTRY_VERSION = 1;
+const groups = {
+  'video-projects': 'caption_edits caption_styles compose_approvals creative_cache creative_history creative_job_inputs creative_jobs creative_links creative_notices creative_plans creative_rejected creative_repair_attempts creative_response_receipts creative_scene_keys creative_stage_cache export_jobs export_notices export_plans project_music projects publish_kits scene_motion scenes sequence_attachments sequence_compose_approvals sequence_composition_edits sequence_continuity_reviews sequence_frame_versions sequence_frames sequence_job_items sequence_job_requests sequence_landmarks sequence_motion_adjustments sequence_motion_reviews sequence_output_settings sequence_scene_heads sequence_scene_versions sequence_shot_approvals sequence_timing_overrides sequence_visual_reviews shot_interval_sources shot_video_sources timeline_cursor timeline_history timeline_managed timing_notices'.split(' '),
+  'references-artwork': 'artwork_reviews asset_requirements imagegen_reference_versions imagegen_results'.split(' '),
+  'audio-production': 'audio_enhancements audio_generations audio_library audio_library_analysis audio_mixes audio_source_windows audio_source_words audio_sources narration_segments narration_takes narration_voices narrations scene_sound sequence_audio sequence_audio_held sequence_audio_history sequence_audio_levels sequence_audio_mix sequence_audio_pending sequence_cue_direction sequence_narration_drafts sequence_narration_words sequence_voice_delivery sequence_voice_overrides sequence_voices sound_jobs sound_tracks voice_clones voice_profile_versions voice_profiles'.split(' '),
+  'story-discovery': 'discovery_conversations discovery_jobs discovery_messages discovery_notices discovery_revisions discovery_saved'.split(' '),
+  'story-dna': 'dna_analyses dna_jobs dna_media dna_notices dna_profiles dna_references dna_revisions dna_transcripts'.split(' '),
+  'asset-library': 'artwork_job_meta artwork_layers artwork_renders assets library_entries media_candidates'.split(' '),
+  'series': 'episodes series'.split(' '),
+  'settings': 'audio_production_settings creative_limits creative_routes'.split(' '),
+  'activity': 'jobs notices scene_import_jobs transfer_reports'.split(' '),
+  'system': 'heavy_lock imagegen_identity_migration'.split(' '),
+};
+export const MODULE_IDS = Object.freeze(Object.keys(groups));
+export const TABLE_MODULE = Object.freeze(Object.fromEntries(Object.entries(groups).flatMap(([module, names]) => names.map(name => [name, module]))));
+export function inspectTables(store) {
+  const rows = store.all("SELECT name FROM sqlite_master WHERE type='table' AND name NOT GLOB 'sqlite_*' ORDER BY name");
+  const tables = rows.map(({name}) => ({name, module: TABLE_MODULE[name] ?? null, policy: name === 'heavy_lock' ? 'rebuild' : 'preserve'}));
+  return {tables, unknown: tables.filter(t => !t.module).map(t => t.name)};
+}
+
+/** These are capture rules, not permission to read arbitrary origin storage. */
+export function browserOwner(key) {
+  if (['wanderer.appearance','wanderer.creative-brief-presets','wanderer.view'].includes(key) || /^wanderer\.external-profile\.(image|video)$/.test(key)) return 'settings';
+  if (['wanderer.newVideo','wanderer.newVideo.config'].includes(key)) return 'video-projects';
+  if (/^wanderer\.(planEdits|titles)\.[^\x00-\x20/\\]{1,200}$/.test(key)) return 'video-projects';
+  if (/^wanderer\.view\.[^\x00-\x20/\\]{1,300}$/.test(key)) return 'settings';
+  return null;
+}
+
+/** No bytes from credentials, engine/model installations or recovery databases enter an ordinary package implicitly. */
+export function workspacePolicy(path) {
+  if (path === 'wanderer.sqlite' || path === 'wanderer.sqlite-wal' || path === 'wanderer.sqlite-shm') return {module:'system', policy:'sqlite-snapshot'};
+  if (path === 'openrouter.key') return {module:'settings', policy:'credential-review'};
+  if (path.startsWith('media/')) return {module:'asset-library', policy:'preserve'};
+  if (path.startsWith('exports/')) return {module:'video-projects', policy:'preserve'};
+  if (path.startsWith('story-dna/')) return {module:'story-dna', policy:'preserve'};
+  if (path.startsWith('native-render/')) return {module:'video-projects', policy:'rebuild'};
+  if (path.startsWith('engines/') || path.startsWith('models/')) return {module:'audio-production', policy:'installation-review'};
+  if (path.startsWith('db-backups/') || path.startsWith('plan-repair-backups/') || path === 'wanderer.sqlite.before-voice-safeguards') return {module:'system', policy:'recovery-review'};
+  return {module:null, policy:'unclassified'};
+}
