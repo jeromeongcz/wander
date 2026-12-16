@@ -158,3 +158,38 @@ for (const [width, height] of [[1280, 900], [390, 844], [320, 700]])
     await card.locator('.cloned-review .cue-where').first().waitFor();
     assert.deepEqual(errors, []);
   });
+
+for (const [width, height] of [[1280, 900], [390, 844], [320, 700]])
+  test(`narration is grouped into scene and shot toggles at ${width}px`, async t => {
+    const f = await app(t, { creativeAdapters: {}, recognizer });
+    const s = await sequenceControlFixture(f, { fullFrame: true, distinct: true, audio: true, shotLengths: [4, 3, 3, 2], duration: 12 });
+    const chrome = await chromium.launch({ executablePath: process.env.WANDERER_BROWSER, args: ['--no-sandbox', '--disable-dev-shm-usage'] });
+    t.after(() => chrome.close());
+    const page = await chrome.newPage({ viewport: { width, height } }), errors = [];
+    page.setDefaultTimeout(30000);
+    page.on('pageerror', e => errors.push(e.message));
+    await page.goto(f.url() + '/#project=' + s.id, { waitUntil: 'domcontentloaded' });
+    const panel = page.getByRole('region', { name: 'Automatic sequence production' });
+    await page.locator('[data-scene-id="' + s.sceneId + '"]').click();
+    await panel.getByRole('button', { name: 'Scene Editor', exact: true }).click();
+    await panel.getByRole('tab', { name: 'Audio & Effects', exact: true }).click();
+    const group = panel.getByRole('group', { name: 'Narration', exact: true });
+    const scene = group.locator('details.cue-scene'), shots = group.locator('details.cue-shot');
+    await shots.nth(3).waitFor({ state: 'attached' });
+    assert.equal(await scene.count(), 1);
+    assert.match(await scene.locator(':scope > summary').innerText(), /Scene 1\s+4 shots/);
+    assert.deepEqual(await shots.evaluateAll(list => list.map(d => d.open)), [true, false, false, false], 'only the first shot starts open');
+    assert.match(await shots.nth(1).locator(':scope > summary').innerText(), /Shot 2\s+Not prepared/i);
+    const second = shots.nth(1).locator('.audio-cue');
+    assert.equal(await second.isVisible(), false);
+    await shots.nth(1).locator(':scope > summary').click();
+    await second.waitFor();
+    await scene.locator(':scope > summary').click();
+    assert.equal(await second.isVisible(), false, 'closing the scene hides its shots');
+    // Picking a line on the cue timeline opens whatever it is folded inside.
+    await panel.locator('.audio-timing > summary').click();
+    await panel.locator('.audio-timing .v2-audio-lane').first().locator('.v2-timeline-clip').nth(2).click();
+    await shots.nth(2).locator('.audio-cue').waitFor();
+    assert.ok(await page.evaluate(() => document.documentElement.scrollWidth) <= width + 1 || width === 320, `the page overflows at ${width}px`);
+    assert.deepEqual(errors, []);
+  });
