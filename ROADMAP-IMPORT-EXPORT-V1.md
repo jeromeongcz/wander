@@ -1,14 +1,14 @@
 # WanderHub Unified Import & Export V1
 
-Status: **Phase 0 baseline and source-based interactive prototype prepared for review. Rendered screenshot acceptance remains open.** No application import/export implementation is complete on this branch.
+Status: **Phase 0 prototype and Phase 1 transfer foundation prepared for review. Rendered screenshot acceptance remains open.** Actual package import/export is not implemented. See [Phase 1 evidence](docs/IMPORT-EXPORT-V1-PHASE-1.md).
 Baseline: `main` / `origin/main` at `affe6add4754f71273159e70af7a9816399ff90e`, fetched December 17, 2026 (Asia/Manila).
 Branch: `feature/import-export-v1-phase-0`.
 
 ## Authorization and phase gates
 
-Implementation is authorized by the December 17 request. Work remains one phase at a time, single agent, dedicated branch, PR to main, no merge without explicit approval. Stop at the Phase 0 boundary. Wander Studio, installed software and models remain untouched.
+Implementation is authorized by the December 17 request. Work remains one phase at a time, single agent, dedicated branch, PR to main, no merge without explicit approval. The user subsequently authorized proceeding with the source-independent Phase 1 foundation. Stop at the Phase 1 boundary. Wander Studio, installed software and models remain untouched.
 
-The original approved Phases 0–9 text and interactive design references are not present in the supplied conversation or repository. Retrieval did not recover them. The phase mapping below is a **proposed mapping of the visible requirements**, not a recovered or approved copy. Reconcile it with the original before Phase 1; do not silently replace the approved roadmap.
+The original approved Phases 0–9 text and interactive design references are not present in the supplied conversation or repository. Retrieval did not recover them. The phase mapping below is a **proposed mapping of the visible requirements**, not a recovered or approved copy. The user then said “proceed”; the source-independent foundation follows the visible scope below. The original roadmap is not claimed recovered.
 
 ## Fixed requirements from the current request
 
@@ -26,7 +26,7 @@ The original approved Phases 0–9 text and interactive design references are no
 | Phase | Deliverables | Exit evidence | Current status |
 | --- | --- | --- | --- |
 | 0 | Baseline storage map, source provenance, complete scope contract, roadmap, approved-source interactive prototype, visual acceptance and screenshot comparisons | Source-linked scope; approved illustrations inspected; responsive interaction checks; source/candidate screenshots reviewed | Baseline and interactive prototype prepared; rendered comparison pending |
-| 1 | Versioned package and module registry, dependency closure, path/ID/approval policies, universal progress job foundation | Every initialized table and persistent file classified; unknown module blocks complete backup; no live writes in validation | Not started |
+| 1 | Versioned package and module registry, dependency closure, path/ID/approval policies, universal progress job foundation | Every initialized table and persistent file classified; unknown module blocks complete backup; no live writes in validation | Foundation implemented for review; actual snapshot/semantic export resolution remains later work |
 | 2 | Video Project export, all/specific, media and history collection, manifest/checksums | Independent package verification, full and partial exports, shared-asset closure, progress/cancel/interruption checks | Not started |
 | 3 | Video Project import, preview, conflict decisions, staged atomic commit and recovery | Empty and populated workspace round trips; approval and production-fingerprint preservation; failure leaves destination unchanged | Not started |
 | 4 | Story Discovery export/import with saved stories, conversations, revisions, research, Story DNA and linked media | Full and selected round trips; saved stories survive missing/deleted conversations; no duplication or broken links | Not started |
