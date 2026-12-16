@@ -32,7 +32,7 @@ export function createVoiceEngines({ store, library, profiles, media, lock, publ
    * Speak sentences in the voice of a reference clip, as one tracked job in one worker process. Every finished sentence is kept as a library clip
    * labelled generated, with everything that made it, even if a later sentence fails.
    */
-  async function speak({ referenceId, sentences, jobName, versionId = null, batchId = null, seed = 23, onFinished, names = [], onClip, finish, onSettled }) {
+  async function speak({ referenceId, sentences, jobName, versionId = null, batchId = null, seed = 23, onFinished, names = [], onClip, finish, onSettled, references = [] }) {
     const state = await zonos3.status();
     if (state.state !== 'ready') fail(409, state.detail);
     const reference = library.entry(referenceId);
@@ -43,7 +43,8 @@ export function createVoiceEngines({ store, library, profiles, media, lock, publ
     const count = sentences.length, one = count === 1;
     const jobId = jobs.startJob(jobName, 'Loading voice engine', count + 3 + (finish ? 1 : 0));
     const controller = new AbortController(), beat = setInterval(() => lock.beat(owner), 10_000);
-    const items = sentences.map(text => ({ text, language: 'en', seed, maxTokens: Math.min(1500, Math.max(120, Math.ceil(text.length * 2.2))), out: join(media, randomUUID()) }));
+    const items = sentences.map((text, i) => ({ text, language: 'en', seed, maxTokens: Math.min(1500, Math.max(120, Math.ceil(text.length * 2.2))), out: join(media, randomUUID()),
+      referenceId: references[i] ?? referenceId, ref: references[i] ? library.file(references[i]).path : undefined }));
     active = { controller, jobId };
     void (async () => {
       const shared = {}, perItem = [];
@@ -58,7 +59,7 @@ export function createVoiceEngines({ store, library, profiles, media, lock, publ
             } else {
               Object.assign(shared, fields);
               if (kind === 'loaded') jobs.stageJob(jobId, 'Reading the reference voice', 1);
-              else if (kind === 'ref_embedding') jobs.stageJob(jobId, one ? 'Speaking' : `Speaking sentence 1 of ${count}`, 2);
+              else if (kind === 'ref_embedding' && perItem.length === 0) jobs.stageJob(jobId, one ? 'Speaking' : `Speaking sentence 1 of ${count}`, 2);
             }
           } });
       } catch (error) { failure = error; }
@@ -68,7 +69,7 @@ export function createVoiceEngines({ store, library, profiles, media, lock, publ
         if (!(await stat(item.out).then(s => s.size > 44, () => false))) { await rm(item.out, { force: true }); await rm(item.out + '.part', { force: true }); continue; }
         try {
           const clipId = basename(item.out);
-          await library.addGenerated(clipId, { referenceId, generation: { engine: 'zonos3-mini', engineVersion: state.version ?? null, text: item.text, language: 'en', seed: item.seed,
+          await library.addGenerated(clipId, { referenceId: item.referenceId, generation: { engine: 'zonos3-mini', engineVersion: state.version ?? null, text: item.text, language: 'en', seed: item.seed,
             versionId, batchId, name: names[index], metrics: { ...shared, ...(perItem[index] ?? {}) } } });
           kept++; await onClip?.(index, clipId);
         } catch (error) { failure ??= error; await rm(item.out, { force: true }); }

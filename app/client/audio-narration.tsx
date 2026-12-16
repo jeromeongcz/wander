@@ -3,14 +3,16 @@ import { request } from './api.ts';
 import { Progress } from './progress.tsx';
 import type { Job } from '../shared/model.ts';
 
-type Segment = { id: string; position: number; text: string; paragraph: number; clipId: string | null; state: 'ready' | 'empty'; seed: number | null };
-type Narration = { id: string; title: string; versionId: string; text: string; state: 'draft' | 'ready'; finalId: string | null; generating: boolean; voice: { name: string; version: number; approved: boolean } | null; segments: Segment[] };
+type Speaker = { name: string; versionId: string; custom: boolean; voice: { name: string; version: number; approved: boolean } | null; sentences: number };
+type Voice = { id: string; label: string };
+type Segment = { id: string; position: number; speaker: string | null; text: string; paragraph: number; clipId: string | null; state: 'ready' | 'empty'; seed: number | null };
+type Narration = { id: string; title: string; versionId: string; dialogue: boolean; speakers: Speaker[]; text: string; state: 'draft' | 'ready'; finalId: string | null; generating: boolean; voice: { name: string; version: number; approved: boolean } | null; segments: Segment[] };
 type Profile = { id: string; name: string; language: string; state: string; versions: { id: string; version: number; state: string }[] };
 
 const file = (id: string) => `/api/audio-production/library/${id}/file`;
 
 /** One narration: its text, the spoken sentences, and the joined clip. A sentence can be spoken again alone. */
-function NarrationCard({ n, jobs, jobId, onJob, onChange, onError }: { n: Narration; jobs: Job[]; jobId: string; onJob: (id: string) => void; onChange: () => void; onError: (m: string) => void }) {
+function NarrationCard({ n, voices, jobs, jobId, onJob, onChange, onError }: { n: Narration; voices: Voice[]; jobs: Job[]; jobId: string; onJob: (id: string) => void; onChange: () => void; onError: (m: string) => void }) {
   const [text, setText] = useState(n.text);
   const [busy, setBusy] = useState(false);
   const job = jobId ? jobs.find(j => j.id === jobId) : undefined, running = n.generating || job?.state === 'running';
@@ -23,6 +25,13 @@ function NarrationCard({ n, jobs, jobId, onJob, onChange, onError }: { n: Narrat
   return <li className="narration" data-state={n.state}>
     <div className="narration-head"><strong>{n.title}</strong><span className="pill" data-state={n.state}>{n.state === 'ready' ? 'Ready' : 'Not finished'}</span>
       <span className="muted">{n.voice ? `${n.voice.name}, version ${n.voice.version}${n.voice.approved ? '' : ' (no longer approved)'}` : 'voice removed'} · {n.segments.length} sentences, {paragraphs} paragraph{paragraphs === 1 ? '' : 's'}</span></div>
+    {n.dialogue && n.speakers.length > 0 && <fieldset className="narration-speakers"><legend>Who speaks, and in which voice</legend>
+      {n.speakers.map(sp => <label key={sp.name}>{sp.name} <span className="muted">({sp.sentences} sentence{sp.sentences === 1 ? '' : 's'})</span>
+        <select value={sp.versionId} disabled={busy || running} aria-label={`Voice for ${sp.name}`} onChange={e => void act(() => request(`/audio-production/narrations/${n.id}`, { voices: { [sp.name]: e.target.value } }, 'PUT'))}>
+          {voices.some(v => v.id === sp.versionId) ? null : <option value={sp.versionId}>{sp.voice ? `${sp.voice.name}, version ${sp.voice.version} (no longer approved)` : 'Voice removed'}</option>}
+          {voices.map(v => <option key={v.id} value={v.id}>{v.label}</option>)}</select></label>)}
+      {n.speakers.length > 1 && new Set(n.speakers.map(sp => sp.versionId)).size === 1 && <p className="muted">All speakers use the same voice. Choose a different voice for each if you want them to sound different.</p>}
+    </fieldset>}
     <label>Text<textarea rows={5} value={text} maxLength={6000} onChange={e => setText(e.target.value)} disabled={running} aria-label={`Text of ${n.title}`} /></label>
     <div className="inline">
       {changed && <button type="button" disabled={busy || running || !text.trim()} onClick={() => void act(() => request(`/audio-production/narrations/${n.id}`, { text }, 'PUT'))}>Save text</button>}
@@ -38,7 +47,7 @@ function NarrationCard({ n, jobs, jobId, onJob, onChange, onError }: { n: Narrat
       <a href={file(n.finalId)} download={`${n.title}.wav`}>Download WAV</a></div>}
     <details><summary>Sentences ({n.segments.filter(s => s.state === 'ready').length} of {n.segments.length} spoken)</summary>
       <ol className="narration-segments">{n.segments.map(s => <li key={s.id} data-state={s.state}>
-        <span>{s.text}</span>
+        <span>{s.speaker && <strong>{s.speaker}: </strong>}{s.text}</span>
         {s.clipId ? <audio controls preload="none" src={file(s.clipId)} aria-label={`Play sentence ${s.position + 1}`} /> : <span className="muted">Not spoken yet</span>}
         <button type="button" disabled={busy || running || changed} onClick={() => void speak({ segmentIds: [s.id], seed: Math.floor(Math.random() * 1_000_000) })}>Speak this one again</button>
       </li>)}</ol></details>
@@ -54,6 +63,7 @@ export function NarrationStudio({ jobs, onChange }: { jobs: Job[]; onChange: () 
   const [title, setTitle] = useState('');
   const [versionId, setVersionId] = useState('');
   const [text, setText] = useState('');
+  const [dialogue, setDialogue] = useState(false);
   const [jobIds, setJobIds] = useState<Record<string, string>>({});
 
   const load = useCallback(async () => {
@@ -73,15 +83,16 @@ export function NarrationStudio({ jobs, onChange }: { jobs: Job[]; onChange: () 
     {error && <p role="alert" className="audio-error">{error}</p>}
     {voices.length === 0 ? <p className="muted">Approve a voice first. Add a version above, test it and approve it.</p> :
       <form className="narration-new" onSubmit={e => { e.preventDefault(); setBusy(true); setError('');
-        void request('/audio-production/narrations', { title, versionId: chosen, text }).then(() => { setTitle(''); setText(''); refresh(); }, e2 => setError(e2 instanceof Error ? e2.message : 'That did not work.')).finally(() => setBusy(false)); }}>
+        void request('/audio-production/narrations', { title, versionId: chosen, text, dialogue }).then(() => { setTitle(''); setText(''); setDialogue(false); refresh(); }, e2 => setError(e2 instanceof Error ? e2.message : 'That did not work.')).finally(() => setBusy(false)); }}>
         <div className="inline">
           <label>Title<input value={title} maxLength={120} onChange={e => setTitle(e.target.value)} required /></label>
           <label>Voice<select value={chosen} onChange={e => setVersionId(e.target.value)}>{voices.map(v => <option key={v.id} value={v.id}>{v.label}</option>)}</select></label>
         </div>
-        <label>Narration text<textarea rows={5} value={text} maxLength={6000} onChange={e => setText(e.target.value)} placeholder="Paste or write the script. A blank line starts a new paragraph." required /></label>
+        <label className="narration-check"><input type="checkbox" checked={dialogue} onChange={e => setDialogue(e.target.checked)} />This script has several speakers. Start each line with the speaker’s name and a colon, for example “Anna: Who is there?”. Up to 6 speakers; you choose a voice for each after creating it.</label>
+        <label>Narration text<textarea rows={5} value={text} maxLength={6000} onChange={e => setText(e.target.value)} placeholder={dialogue ? 'Narrator: The door opened.\nAnna: Who is there?\nBen: Only me.' : 'Paste or write the script. A blank line starts a new paragraph.'} required /></label>
         <button type="submit" className="primary" disabled={busy || !title.trim() || !text.trim()}>Create narration</button>
       </form>}
     {items.length === 0 ? <p className="muted">No narrations yet.</p> :
-      <ul className="narration-list">{items.map(n => <NarrationCard key={n.id} n={n} jobs={jobs} jobId={jobIds[n.id] ?? ''} onJob={id => setJobIds(j => ({ ...j, [n.id]: id }))} onChange={refresh} onError={setError} />)}</ul>}
+      <ul className="narration-list">{items.map(n => <NarrationCard key={n.id} n={n} voices={voices} jobs={jobs} jobId={jobIds[n.id] ?? ''} onJob={id => setJobIds(j => ({ ...j, [n.id]: id }))} onChange={refresh} onError={setError} />)}</ul>}
   </div>;
 }

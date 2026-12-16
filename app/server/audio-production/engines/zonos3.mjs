@@ -54,7 +54,7 @@ export function createZonos3({ settings, env = process.env, platform = process.p
   async function synthesize({ ref, items, onEvent = () => {}, signal }) {
     const current = await status();
     if (current.state !== 'ready') fail(409, current.detail);
-    const job = { gguf: join(current.dir, 'gguf'), ref, items: items.map(i => ({ text: i.text, language: LANGUAGES[i.language] ?? fail(400, 'That language is not available.'), seed: i.seed ?? 23, max_tokens: i.maxTokens, out: i.out })) };
+    const job = { gguf: join(current.dir, 'gguf'), ref, items: items.map(i => ({ text: i.text, language: LANGUAGES[i.language] ?? fail(400, 'That language is not available.'), seed: i.seed ?? 23, max_tokens: i.maxTokens, out: i.out, ...(i.ref ? { ref: i.ref } : {}) })) };
     // The worker gets only what it needs, never the app's secrets or keys.
     const environment = { PATH: env.PATH ?? '/usr/bin:/bin', HOME: env.HOME ?? '', TMPDIR: env.TMPDIR ?? '/tmp', LANG: env.LANG ?? 'en_US.UTF-8', HF_HUB_OFFLINE: '1', TRANSFORMERS_OFFLINE: '1', UV_OFFLINE: '1', OMP_NUM_THREADS: '2' };
     const child = spawnFn(python(current.dir), [WORKER, JSON.stringify(job)], { cwd: current.dir, env: environment, stdio: ['ignore', 'pipe', 'pipe'], windowsHide: true });
