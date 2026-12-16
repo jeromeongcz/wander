@@ -5,6 +5,7 @@ import type {Production} from './use-production.ts';
 import {CueMixEditor} from '../production-timelines.tsx';
 import {Popup} from '../popup.tsx';
 import {LineFit,fitWords} from './narration-fit.tsx';
+import {EditNarration,NarrationDraft} from './narration-edit.tsx';
 import {uploadSound} from '../api.ts';
 import {copyText} from '../copy-text.ts';
 import {audioPrompt,cuePrompt} from '../../shared/audio-prompt.ts';
@@ -96,6 +97,7 @@ export function AudioCueCard({production,cue,shot,sequence}:{production:Producti
       {speech&&cue.hasAudio&&cue.source==='imported recording'?<span>Uploaded recording</span>:speech&&cue.engine?<span>{cue.engine} local speech</span>:null}
     </div>
     {cue.overlong&&<p role="alert" className="error">This recording is longer than the {planned.toFixed(1)}s planned for this cue. It is kept, but preview and approval wait until you shorten the line, extend the sequence or choose another recording.</p>}
+    {speech&&<NarrationDraft production={production} cue={cue} planned={planned}/>}
     {cue.consentRevoked&&<p className="muted cue-revoked"><span className="vi-pill locked">Permission revoked</span> This recording was made in a voice whose permission was later revoked. It still plays.</p>}
     {cue.assetId&&<audio controls preload="none" src={media(cue.assetId)} aria-label={cue.title+' recording'}/>}
     {cue.pending&&<div className="form audio-pending" role="group" aria-label={cue.title+' new recording'}>
@@ -112,6 +114,7 @@ export function AudioCueCard({production,cue,shot,sequence}:{production:Producti
     </div>}
     <div className="audio-cue-actions">
       {speech&&cue.assetId&&<LineFit production={production} cue={cue}/>}
+      {speech&&cue.engine&&<EditNarration production={production} cue={cue} words={sequence.description}/>}
       {localScene&&<label className="audio-upload"><Upload size={15} aria-hidden="true"/> Upload recording<input type="file" accept=".wav,.mp3,audio/wav,audio/mpeg" aria-label={'Upload recording for '+cue.title} disabled={busy||!!upload}
         onChange={event=>{const file=event.target.files?.[0];event.target.value='';if(file)void addRecording(file);}}/></label>}
       <button type="button" onClick={()=>{setCopied('');setPrompt((speech&&sheet?.audioPlan?cuePrompt(sheet.audioPlan,cue.id):'')||audioPrompt({kind:cue.kind,words:sequence.description||cue.title,language:cue.language,speaker,direction:speech?sequence.action:undefined,seconds:planned}));}}><Copy size={15} aria-hidden="true"/> Copy Audio Prompt</button>

@@ -3250,3 +3250,7 @@ dialog.fit-popup{width:min(460px,calc(100vw - 24px))}
 .scene-fit{border:1px solid var(--border);border-radius:12px;padding:0 12px;margin:6px 0}
 .scene-fit summary{display:flex;gap:8px;align-items:center;min-height:44px;cursor:pointer;font-size:13px}
 .scene-fit .fit-editor{padding:6px 0 12px}
+
+.fit-editor textarea{width:100%;min-width:0}
+.narration-changed{display:grid;gap:6px}
+.narration-changed button{min-height:44px}

@@ -838,7 +838,7 @@ export async function start({port=4318, dir=join(mainDir,'workspace'), developme
     if(method==='GET'&&planningBudget)return reply(res,200,sequences.planningBudget(planningBudget[1],{shotId:url.searchParams.get('shotId')||undefined,sceneId:url.searchParams.get('sceneId')||undefined}));
     const seqRoute=idRoute('projects','/sequences').exec(p);
     if(method==='GET'&&seqRoute)return reply(res,200,sequences.inspect(seqRoute[1],{fps:url.searchParams.has('fps')?Number(url.searchParams.get('fps')):undefined}));
-    const seqAction=idRoute('projects','/sequences/(prepare|approve-frames|audio|audio-restore|audio-accept|audio-discard|audio-fit|voice-delivery|voice-audition|voice-profile|cue-direction|fix-timing|source-align|source-windows|source-apply|source-clear|audio-levels|audio-mix|caption-style|caption-cues|voice|voice-override|voice-upgrade|preview|confirm-shot-motion|approve-shots|adjust-motion|attach-layer|landmarks|disable-mouth|production-assets|output-rate|visual-review)').exec(p);
+    const seqAction=idRoute('projects','/sequences/(prepare|approve-frames|audio|audio-restore|audio-accept|audio-discard|audio-fit|narration-words|voice-delivery|voice-audition|voice-profile|cue-direction|fix-timing|source-align|source-windows|source-apply|source-clear|audio-levels|audio-mix|caption-style|caption-cues|voice|voice-override|voice-upgrade|preview|confirm-shot-motion|approve-shots|adjust-motion|attach-layer|landmarks|disable-mouth|production-assets|output-rate|visual-review)').exec(p);
     if(method==='POST'&&seqAction){
       const body=await jsonBody(req,seqAction[2]==='approve-shots'?104_000:16_384);
       if(seqAction[2]==='visual-review')return reply(res,200,sequences.saveVisualReview(seqAction[1],body));
@@ -858,6 +858,7 @@ export async function start({port=4318, dir=join(mainDir,'workspace'), developme
       if(seqAction[2]==='voice-upgrade')return reply(res,200,sequences.upgradeVoice(seqAction[1],body));
       if(seqAction[2]==='audio-restore')return reply(res,200,sequences.restoreAudio(seqAction[1],body));
       if(seqAction[2]==='audio-fit'){const out=await sequences.fitAudio(seqAction[1],body);return reply(res,out.total?202:200,out);}
+      if(seqAction[2]==='narration-words'){const out=await sequences.narrationWords(seqAction[1],body);return reply(res,out.total?202:200,out);}
       if(seqAction[2]==='fix-timing')return reply(res,202,await sequences.fixTiming(seqAction[1],body));
       if(seqAction[2]==='source-align')return reply(res,202,await sequences.alignSource(seqAction[1],body));
       if(seqAction[2]==='source-windows')return reply(res,200,sequences.saveWindows(seqAction[1],body));
