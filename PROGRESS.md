@@ -2,6 +2,14 @@
 
 - Cues in Narration and the other audio sections fold into one toggle per scene and, inside it, one per shot with its status. Only the first shot starts open. Choosing a line on the cue timeline or in the synchronization report opens the toggles around it. Test: `tests/browser-voice-clone-video.mjs` (1280, 390, 320 px).
 
+## Loading WanderHub on a slow phone connection (2026-12-16)
+
+- Over Tailscale on 5G the app stayed white, then kept reconnecting: nothing was compressed or cached.
+- The app's files and large API answers are gzipped for browsers that accept it. Files under `/assets/` are cached as immutable; the page is rechecked on every visit. The page shows "Loading WanderHub…" until the app has downloaded.
+- Measured on a copy of the real workspace: first load 3.6 MB to 0.9 MB. The Scene Production data of the largest open project goes from 3.9 MB to about 0.47 MB.
+- Not changed: that Scene Production data still takes 8 to 19 seconds to prepare on the server.
+- Verification: `npm test` 1361 pass, 4 skipped, 0 fail; `npm run test:browser` 198 pass.
+
 ## One-tap prompt copying and shot video upload (2026-12-16)
 
 - The Copy … Prompt buttons opened a popup and copied nothing until a second Copy button inside it was tapped. They now copy on the first tap, show a short "Copied" message and open no popup. The tap starts the clipboard write and the popup, kept out of sight, supplies the text once it has loaded. The popup opens only if the prompt cannot load or the browser refuses to copy.

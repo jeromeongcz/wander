@@ -12,6 +12,9 @@ import { execFile } from 'node:child_process';
 import { probe } from './export/native.mjs';
 import { randomUUID } from 'node:crypto';
 import { extname, join, resolve, sep } from 'node:path';
+import { gzip, gzipSync } from 'node:zlib';
+import { promisify } from 'node:util';
+import { readFile as readStaticFile } from 'node:fs/promises';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { createStore } from './store.mjs';
 import { createSeries } from './series.mjs';
@@ -103,9 +106,28 @@ async function jsonBody(req,max=16_384) {
   if (!body || typeof body !== 'object' || Array.isArray(body)) throw new Fault(400, 'Expected a JSON object.');
   return body;
 }
+// WanderHub is also opened from a phone over a slow link: text goes compressed where the browser accepts it.
+const acceptsGzip = req => /(^|,)\s*gzip\s*(,|;(?!\s*q=0(\.0*)?\s*(,|$))|$)/i.test(String(req?.headers['accept-encoding'] ?? ''));
 function reply(res, status, value) {
-  res.writeHead(status, {'content-type':'application/json; charset=utf-8','cache-control':'no-store'});
-  res.end(JSON.stringify(value));
+  const headers = {'content-type':'application/json; charset=utf-8','cache-control':'no-store',vary:'Accept-Encoding'};
+  let body = JSON.stringify(value);
+  if (body !== undefined && body.length > 4096 && acceptsGzip(res.req)) {
+    body = gzipSync(body, {level:4});
+    headers['content-encoding'] = 'gzip';
+    headers['content-length'] = body.length;
+  }
+  res.writeHead(status, headers);
+  res.end(body);
+}
+/** A built file, compressed once and kept until the file changes. */
+const compressedFiles = new Map();
+async function compressedFile(file, info) {
+  const version = info.mtimeMs + ':' + info.size, kept = compressedFiles.get(file);
+  if (kept?.version === version) return kept.body;
+  const body = await promisify(gzip)(await readStaticFile(file));
+  if (compressedFiles.size > 64) compressedFiles.clear();
+  compressedFiles.set(file, {version, body});
+  return body;
 }
 function validSignature(header, mime) {
   return ({
@@ -1028,8 +1050,16 @@ export async function start({port=4318, dir=join(mainDir,'workspace'), developme
     if (!file.startsWith(dist+sep) || !staticTypes[extname(file)]) throw new Fault(404,'Not found.');
     const info=await stat(file).catch(()=>null);
     if (!info?.isFile()) throw new Fault(404,'Run npm run build, or open the Vite development address.');
-    res.writeHead(200,{'content-type':staticTypes[extname(file)],'content-length':info.size,
-      'content-security-policy':"default-src 'self'; img-src 'self' data: blob:; media-src 'self' blob:; style-src 'self' 'unsafe-inline'; object-src 'none'; frame-ancestors 'none'; base-uri 'none'"});
+    // Files under /assets/ are named after their contents, so a browser can keep them; the page that names them is always rechecked.
+    const headers={'content-type':staticTypes[extname(file)],vary:'Accept-Encoding',
+      'cache-control':file.startsWith(join(dist,'assets')+sep)?'public, max-age=31536000, immutable':'no-cache',
+      'content-security-policy':"default-src 'self'; img-src 'self' data: blob:; media-src 'self' blob:; style-src 'self' 'unsafe-inline'; object-src 'none'; frame-ancestors 'none'; base-uri 'none'"};
+    if (acceptsGzip(req)) {
+      const body=await compressedFile(file,info);
+      res.writeHead(200,{...headers,'content-encoding':'gzip','content-length':body.length});
+      return res.end(body);
+    }
+    res.writeHead(200,{...headers,'content-length':info.size});
     const fileStream=createReadStream(file);
     fileStream.once('error',()=>res.destroy());
     res.once('close',()=>fileStream.destroy());

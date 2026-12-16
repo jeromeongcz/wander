@@ -7,7 +7,13 @@
   <title>WanderHub • AI Cinematic Studio</title>
 </head>
 <body>
-  <div id="root"></div>
+  <div id="root">
+    <!-- Replaced as soon as the app has downloaded. On a slow connection this is what shows instead of a blank page. -->
+    <div style="min-height:100vh;display:grid;place-content:center;gap:8px;text-align:center;padding:24px;background:#121222;color:#f4f1ff;font:16px/1.5 system-ui,sans-serif">
+      <strong style="font-size:20px">Loading WanderHub…</strong>
+      <span style="opacity:.7">This can take a moment on a slow connection.</span>
+    </div>
+  </div>
   <script type="module" src="/app/client/main.tsx"></script>
 </body>
 </html>
