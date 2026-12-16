@@ -21,9 +21,12 @@ async function open(t,{init,fixture={},tab='Scene Keyframes',before}={}){
   return {page,setup,read:()=>page.evaluate(()=>navigator.clipboard.readText())};
 }
 const said=(page,text)=>page.getByRole('dialog').getByRole('status').filter({hasText:text}).first().waitFor({timeout:15000});
+/** The alert that says so, on top of the popup. */
+const alerted=page=>page.locator('.copy-flash').filter({hasText:/^Copied/}).waitFor({timeout:2500});
 /** The popup is open and says the prompt is already on the clipboard. */
 async function copied(page){
   await said(page,/^Copied\. Paste it into your AI tool\.$/);
+  await alerted(page);
   assert.equal(await page.locator('dialog[open]').count(),1,'the popup stays open');
 }
 /** What the owner’s iPhone did: writing a clipboard item works, the other ways of copying do not. */
@@ -103,8 +106,10 @@ test('Copy Prompt inside the popup copies on a phone where only clipboard items 
   await page.locator('#shot-copy-video-prompt').tap();
   await copied(page);
   await page.evaluate(()=>window.__realWriteText('something else'));
+  await page.locator('.copy-flash').waitFor({state:'detached',timeout:8000});
   await page.getByRole('dialog').getByRole('button',{name:'Copy Prompt',exact:true}).tap();
   await said(page,/^Copied\. Attach references separately\.$/);
+  await alerted(page);
   assert.match(await read(),/continuous 7 second video/);
 });
 
@@ -113,7 +118,9 @@ test('Copy Entire Prompt inside the popup copies there too, and says so after th
   await page.locator('#shot-copy-prompt').tap();
   await copied(page);
   await page.evaluate(()=>window.__realWriteText('something else'));
+  await page.locator('.copy-flash').waitFor({state:'detached',timeout:8000});
   await page.getByRole('dialog').getByRole('button',{name:'Copy Entire Prompt'}).tap();
+  await page.locator('dialog[open]').waitFor({state:'detached'});
   await page.locator('.copy-flash').filter({hasText:/^Copied/}).waitFor({timeout:15000});
   assert.equal(await page.locator('dialog[open]').count(),0);
   assert.ok((await read()).length>500);

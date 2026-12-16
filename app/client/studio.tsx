@@ -243,27 +243,38 @@ export function Studio() {
   const ai=state.aiRoutes.default;
 
   useEffect(()=>{
-    let alive=true, working=false, again=false;
+    let alive=true, working=false, again=false, reload=0, reopen=0;
     const load=async()=>{
       if(working){again=true;return;}
-      working=true;
+      working=true;window.clearTimeout(reload);
       do{
         again=false;try{
           const data=await request<State>('/state');
           if(alive){setState(data);setConnected(true);}
-        }catch{if(alive)setConnected(false);}
+        }catch{if(alive){setConnected(false);reload=window.setTimeout(()=>void load(),3000);}}
         finally{if(alive)setFetching(false);}
       }while(alive&&again);
       working=false;
     };
     refresh.current=()=>void load();
-    const events=new EventSource('/api/events');
     // Server progress events arrive in bursts; one state reload per quiet moment is enough.
     const burst=coalesce(()=>void load(),250);
-    events.addEventListener('change',()=>burst.call());
-    events.onerror=()=>{if(alive)setConnected(false);};
+    let events:EventSource;
+    // A browser retries a dropped stream by itself, but gives up for good when a retry is answered with an error. So a closed one is replaced.
+    const listen=()=>{
+      window.clearTimeout(reopen);events?.close();
+      events=new EventSource('/api/events');
+      events.addEventListener('change',()=>burst.call());
+      events.onerror=()=>{if(!alive)return;setConnected(false);
+        if(events.readyState===EventSource.CLOSED){window.clearTimeout(reopen);reopen=window.setTimeout(listen,3000);}};
+    };
+    listen();
+    // A phone freezes the page in the background and its connection may be dead on return.
+    const wake=()=>{if(document.visibilityState!=='visible')return;listen();void load();};
+    document.addEventListener('visibilitychange',wake);window.addEventListener('online',wake);
     void load();
-    return()=>{alive=false;burst.cancel();events.close();refresh.current=()=>{};};
+    return()=>{alive=false;burst.cancel();window.clearTimeout(reload);window.clearTimeout(reopen);events.close();
+      document.removeEventListener('visibilitychange',wake);window.removeEventListener('online',wake);refresh.current=()=>{};};
   },[]);
   useEffect(()=>{
     const changed=()=>{const id=projectFromHash();const creating=id===unsavedId||isCreateVideoRoute();setSelected(creating?unsavedId:id);setPage(id&&id!==unsavedId&&!creating?'Workspace':creating?'Workspace':'Home');};
