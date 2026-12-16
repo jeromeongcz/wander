@@ -211,3 +211,10 @@ test('a build interrupted by a restart is reported as interrupted',async t=>{
   assert.ok(['interrupted','cancelled'].includes(job.state),job.state);
   assert.equal((await s.read()).references.length,2);
 });
+
+test('reading all references again sends every one and makes a new version',async t=>{
+  const s=await setup(t);await s.built();
+  assert.equal((await s.built({reanalyze:true})).state,'completed');
+  assert.equal(s.p.prompts.length,6);
+  assert.equal((await s.read()).revision.number,2);
+});

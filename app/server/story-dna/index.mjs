@@ -7,6 +7,7 @@ import {CreativeError} from '../creative/providers.mjs';
 import {exactRoute,routeFor} from '../creative/engine.mjs';
 import {routeKey} from '../../shared/discovery.ts';
 import {dnaLimits as limits} from '../../shared/story-dna.ts';
+import {createReferenceMedia} from './media.mjs';
 import {analysisPrompt,analysisSchema,analysisVersion,combinePrompt,combineSchema} from './prompts.mjs';
 
 export class StoryDnaError extends Error{constructor(status,message){super(message);this.status=status;}}
@@ -45,7 +46,7 @@ function read(answer,schema){
   return Object.fromEntries(Object.keys(schema.properties).map(k=>[k,value[k]]));
 }
 
-export async function createStoryDna({store,dir,publish,creative,adapters}){
+export async function createStoryDna({store,dir,publish,creative,adapters,recognizer,lock,limits:mediaLimits}){
   const {get,all,run,tx}=store;
   if(!get("SELECT 1 FROM sqlite_master WHERE type='table' AND name='dna_profiles'")&&get('SELECT 1 FROM projects LIMIT 1')){
     const folder=join(dir,'db-backups');
@@ -77,12 +78,13 @@ export async function createStoryDna({store,dir,publish,creative,adapters}){
       title TEXT NOT NULL, detail TEXT NOT NULL, created INTEGER NOT NULL, seen INTEGER NOT NULL DEFAULT 0
     );
   `);
+  const media=createReferenceMedia({store,dir,recognizer,lock,limits:mediaLimits,publish,fail});
   const active=new Map();
   const found=id=>get('SELECT * FROM dna_profiles WHERE id=?',id)??fail(404,'Story DNA profile not found.');
   const reference=(id,ref)=>get('SELECT * FROM dna_references WHERE id=? AND profile_id=?',ref,id)??fail(404,'That reference is no longer in this profile.');
   const touch=id=>run('UPDATE dna_profiles SET updated=? WHERE id=?',Date.now(),id);
   const references=id=>all('SELECT * FROM dna_references WHERE profile_id=? ORDER BY seq',id);
-  const included=id=>references(id).filter(r=>!r.excluded).map(r=>({...r,key:keyOf(r.edited??r.original)}));
+  const included=id=>references(id).filter(r=>!r.excluded&&(r.edited??r.original)).map(r=>({...r,key:keyOf(r.edited??r.original)}));
   const fingerprint=id=>hash(JSON.stringify(included(id).map(r=>r.key).sort()));
   const analysisFor=key=>get('SELECT analysis FROM dna_analyses WHERE key=?',key)?.analysis;
   const current=id=>get('SELECT * FROM dna_revisions WHERE profile_id=? ORDER BY number DESC LIMIT 1',id);
@@ -175,7 +177,7 @@ export async function createStoryDna({store,dir,publish,creative,adapters}){
     read(id){
       const row=found(id),revision=current(id),job=lastJob(id);
       return {id,name:row.name,description:row.description,status:statusOf(row,revision,job),job,
-        references:references(id).map(r=>({id:r.id,title:r.title,text:r.edited??r.original,original:r.original,edited:r.edited!==null,excluded:!!r.excluded,error:r.error,analyzed:!!analysisFor(keyOf(r.edited??r.original))})),
+        references:references(id).map(r=>({id:r.id,title:r.title,text:r.edited??r.original,original:r.original,edited:r.edited!==null,excluded:!!r.excluded,error:r.error,analyzed:!!analysisFor(keyOf(r.edited??r.original)),media:media.view(r.id)})),
         revision:revision?view(revision):null,
         revisions:all('SELECT * FROM dna_revisions WHERE profile_id=? ORDER BY number DESC',id).map(view)};
     },
@@ -197,18 +199,20 @@ export async function createStoryDna({store,dir,publish,creative,adapters}){
       found(id);
       if(get("SELECT 1 FROM dna_jobs WHERE profile_id=? AND state='running'",id))fail(409,'This profile is being built. Cancel that before deleting it.');
       tx(()=>{
+        media.forget(references(id).map(r=>r.id));
         run('DELETE FROM dna_notices WHERE job_id IN (SELECT id FROM dna_jobs WHERE profile_id=?)',id);
         for(const table of ['dna_jobs','dna_revisions','dna_references'])run(`DELETE FROM ${table} WHERE profile_id=?`,id);
         run('DELETE FROM dna_profiles WHERE id=?',id);
         forgetUnused();
       });
+      media.sweep();
       return {id};
     },
     duplicate(id){
       const row=found(id),copy=randomUUID(),now=Date.now();
       tx(()=>{
         run('INSERT INTO dna_profiles(id,name,description,created,updated) VALUES (?,?,?,?,?)',copy,(row.name+' copy').slice(0,limits.name),row.description,now,now);
-        for(const r of references(id))run('INSERT INTO dna_references VALUES (?,?,?,?,?,?,?,NULL,?)',randomUUID(),copy,r.seq,r.title,r.original,r.edited,r.excluded,now);
+        for(const r of references(id)){const twin=randomUUID();run('INSERT INTO dna_references VALUES (?,?,?,?,?,?,?,NULL,?)',twin,copy,r.seq,r.title,r.original,r.edited,r.excluded,now);media.copy(r.id,twin);}
         const revision=current(id);
         if(revision)addRevision(copy,{guidance:revision.guidance,doNotCopy:JSON.parse(revision.do_not_copy)},revision.origin,revision.fingerprint);
       });
@@ -226,6 +230,18 @@ export async function createStoryDna({store,dir,publish,creative,adapters}){
       });
       return {id};
     },
+    upload(id,input){
+      found(id);
+      return media.upload(id,{...input,add:title=>{
+        if(references(id).length>=limits.references)fail(400,`A profile can hold up to ${limits.references} references.`);
+        const ref=randomUUID();
+        run("INSERT INTO dna_references(id,profile_id,seq,title,original,created) VALUES (?,?,(SELECT coalesce(max(seq),0)+1 FROM dna_references WHERE profile_id=?),?,'',?)",ref,id,id,title,Date.now());
+        touch(id);return ref;
+      }});
+    },
+    transcribe(id,ref,input){return media.transcribe(ref,input,reference(id,ref).edited!==null);},
+    cancelReference(id,ref){reference(id,ref);return media.cancel(ref);},
+    deleteMedia(id,ref){reference(id,ref);return media.deleteFile(ref);},
     changeReference(id,ref,input){
       const row=reference(id,ref);
       const title=input.title===undefined?row.title:line(input.title,'a title',limits.title);
@@ -238,7 +254,8 @@ export async function createStoryDna({store,dir,publish,creative,adapters}){
     },
     removeReference(id,ref){
       reference(id,ref);
-      tx(()=>{run('DELETE FROM dna_references WHERE id=?',ref);touch(id);forgetUnused();});
+      tx(()=>{media.forget([ref]);run('DELETE FROM dna_references WHERE id=?',ref);touch(id);forgetUnused();});
+      media.sweep();
       return {id};
     },
     edit(id,input){
@@ -262,7 +279,7 @@ export async function createStoryDna({store,dir,publish,creative,adapters}){
       const inputs=included(id);
       if(!inputs.length)fail(400,'Add at least one reference, or include one that is switched off.');
       const revision=current(id),print=fingerprint(id);
-      let todo=[...new Map(inputs.filter(r=>!analysisFor(r.key)).map(r=>[r.key,r])).values()];
+      let todo=[...new Map(inputs.filter(r=>input.reanalyze===true||!analysisFor(r.key)).map(r=>[r.key,r])).values()];
       if(input.referenceId)todo=[...todo].sort((a,b)=>(b.id===input.referenceId)-(a.id===input.referenceId));
       if(!todo.length&&revision?.fingerprint===print&&input.recombine!==true)fail(409,'This profile is already up to date.');
       if(input.confirmRoute!==routeKey(route))fail(409,`Confirm sending these references to ${route.provider} · ${route.model}.`);
@@ -277,7 +294,7 @@ export async function createStoryDna({store,dir,publish,creative,adapters}){
       state.promise=work(job,id,route,todo,{fingerprint:print,revision:revision?.id??null},controller);
       return {jobId:job};
     },
-    cancel(job){const state=active.get(job);if(!state)return false;state.controller.abort();return true;},
+    cancel(job){if(media.cancelJob(job))return true;const state=active.get(job);if(!state)return false;state.controller.abort();return true;},
     stats(){
       return {
         jobs:all('SELECT * FROM dna_jobs ORDER BY created DESC LIMIT 50').map(j=>({id:j.id,scene_id:null,process:'story-dna',name:'Story DNA',state:j.state,stage:j.stage,route:JSON.parse(j.route),
@@ -288,12 +305,13 @@ export async function createStoryDna({store,dir,publish,creative,adapters}){
     },
     mark(id){if(id)run('UPDATE dna_notices SET seen=1 WHERE id=?',id);else run('UPDATE dna_notices SET seen=1');},
     recover(){
+      media.recover();
       tx(()=>{for(const {id} of all("SELECT id FROM dna_jobs WHERE state='running'"))end(id,'interrupted','Interrupted','WanderHub stopped while this profile was being built. References that were already read are kept. Build it again to finish.','Story DNA interrupted');});
     },
     async close(){
       const running=[...active.values()];
       for(const state of running)state.controller.abort();
-      await Promise.allSettled(running.map(state=>state.promise));
+      await Promise.allSettled([media.close(),...running.map(state=>state.promise)]);
     },
   };
 }
