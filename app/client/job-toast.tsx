@@ -18,6 +18,7 @@ export function JobToasts({jobs,projects,onOpen,onDiscovery}:{jobs:Job[];project
       const before=seen.current.get(job.id);seen.current.set(job.id,job.state);
       if(before!=='running'||job.state==='running'||job.state==='cancelled')continue;
       if(job.process==='discovery'){if(onDiscovery)fresh.push({id:job.id,ok:job.state==='completed',discovery:true,title:job.state==='completed'?'Story ideas ready':'Story reply failed',text:job.detail??'See Jobs for detail.'});continue;}
+      if(job.process==='story-dna'){if(onDiscovery)fresh.push({id:job.id,ok:job.state==='completed',discovery:true,title:job.state==='completed'?'Story DNA ready':'Story DNA not finished',text:job.detail??'See Jobs for detail.'});continue;}
       const project=projects.find(p=>p.id===job.project_id),ok=job.state==='completed',what=names[job.process??'plan']??'AI draft';
       const reviewed=job.process==='review';
       fresh.push({id:job.id,ok,project,reviewed,title:ok?`${what} ${reviewed?'finished':'ready'}`:`${what} failed`,

@@ -2,6 +2,16 @@
 
 - Cues in Narration and the other audio sections fold into one toggle per scene and, inside it, one per shot with its status. Only the first shot starts open. Choosing a line on the cue timeline or in the synchronization report opens the toggles around it. Test: `tests/browser-voice-clone-video.mjs` (1280, 390, 320 px).
 
+## Story DNA Phase 2a: profiles from text references (branch feature/story-dna-text)
+
+- Story Discovery has a **Story DNA** view. Create a profile, add references by pasting text or choosing .txt/.md files (a file with `## ` headings can be added as one reference per story), then **Build DNA**.
+- Building is confirmed first (route, how many references are sent, how many requests). Each reference is read once and cached by its text; a final request combines the readings into a numbered version. No automatic retry or fallback; a usage limit stops the job; a result is not applied if the references changed while it ran.
+- References can be corrected (original kept), left out or removed. DNA can be edited; every edit and restore is a new version. Profiles can be renamed, duplicated, archived and deleted.
+- The combining prompt puts premise scale first, the fix from the Phase 1 experiment (DNA had made ideas smaller).
+- New additive `dna_*` tables, database backed up before they are first created. Server: `app/server/story-dna/`; tests: `tests/story-dna.test.mjs`, `tests/browser-story-dna.mjs`.
+- Verified with a real run in a throwaway data folder: 10 transcripts, Codex gpt-6-luna medium, 11 requests, 192 s, 117k tokens in, 7.6k out.
+- Not included: video/audio upload and transcription (Phase 2b), and using a profile when generating ideas (Phase 3).
+
 ## Audio & Effects readability and narration Regenerate (2026-12-16)
 
 - Each cue card shows **Scene N · Shot N** first, then the words, a bar showing how the recording fits its planned time, and the details as chips. Ready and Too long have their own colors. Sections have icons.

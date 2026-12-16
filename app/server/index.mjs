@@ -45,6 +45,7 @@ import { createDiscovery, DiscoveryError } from './discovery/conversations.mjs';
 import { createDiscoveryJobs } from './discovery/jobs.mjs';
 import { createOutside } from './discovery/outside.mjs';
 import { createLibrary } from './discovery/library.mjs';
+import { createStoryDna, StoryDnaError } from './story-dna/index.mjs';
 import { createRequirements } from './references/requirements.mjs';
 import { createReferenceUpload } from './references/reference-upload.mjs';
 import { createProviders } from './creative/providers.mjs';
@@ -179,7 +180,7 @@ export async function start({port=4318, dir=join(mainDir,'workspace'), developme
   const getJob = id => get('SELECT * FROM jobs WHERE id=?',id);
   const bootstrap = () => {
     const {jobs,notices,unread,...creativeState}=creative.stats();
-    const artIds=artwork.jobIds(), soundIds=sound.jobIds(), exp=exporter.stats(), talk=replies.stats();
+    const artIds=artwork.jobIds(), soundIds=sound.jobIds(), exp=exporter.stats(), talk=replies.stats(), dna=storyDna.stats();
     return ({
     ...creativeState,
     motion:motion.list(),sound:sound.list(),exports:exp.items,timelines:timeline.list(),publish:publishKits.list(),gates:gates.list(),imagegen:{results:imagegen.stateResults(),requirements:requirements.list()},series:series.listAll(),
@@ -187,12 +188,12 @@ export async function start({port=4318, dir=join(mainDir,'workspace'), developme
     projects: all('SELECT * FROM projects ORDER BY updated DESC'),
     scenes: timeline.allScenes(),
     assets: all('SELECT * FROM assets ORDER BY created DESC'),
-    jobs: [...jobs,...talk.jobs,...exp.jobs,...all('SELECT j.*,r.kind AS sequence_operation,i.job_id AS scene_import FROM jobs j LEFT JOIN sequence_job_requests r ON r.job_id=j.id LEFT JOIN scene_import_jobs i ON i.job_id=j.id ORDER BY j.created DESC LIMIT 150').map(j=>({...j,sequenceRetry:!!j.sequence_operation,importRetry:!!j.scene_import,localArtwork:artIds.has(j.id)||soundIds.has(j.id)}))].sort((a,b)=>b.created-a.created),
-    notices: [...notices,...talk.notices,...exp.notices,...all('SELECT * FROM notices ORDER BY created DESC LIMIT 100')].sort((a,b)=>b.created-a.created),
-    unread: unread+talk.unread+exp.unread+get('SELECT count(*) AS count FROM notices WHERE seen=0').count,
+    jobs: [...jobs,...talk.jobs,...dna.jobs,...exp.jobs,...all('SELECT j.*,r.kind AS sequence_operation,i.job_id AS scene_import FROM jobs j LEFT JOIN sequence_job_requests r ON r.job_id=j.id LEFT JOIN scene_import_jobs i ON i.job_id=j.id ORDER BY j.created DESC LIMIT 150').map(j=>({...j,sequenceRetry:!!j.sequence_operation,importRetry:!!j.scene_import,localArtwork:artIds.has(j.id)||soundIds.has(j.id)}))].sort((a,b)=>b.created-a.created),
+    notices: [...notices,...talk.notices,...dna.notices,...exp.notices,...all('SELECT * FROM notices ORDER BY created DESC LIMIT 100')].sort((a,b)=>b.created-a.created),
+    unread: unread+talk.unread+dna.unread+exp.unread+get('SELECT count(*) AS count FROM notices WHERE seen=0').count,
   });};
   let addr;
-  let discovery,replies,outside,library;
+  let discovery,replies,outside,library,storyDna;
   let closing = false;
   let ready = false;
 
@@ -413,6 +414,29 @@ export async function start({port=4318, dir=join(mainDir,'workspace'), developme
         }
       }catch(error){
         if(error instanceof DiscoveryError)throw new Fault(error.status,error.message);
+        throw error;
+      }
+    }
+    const dna=new RegExp(`^/api/discovery/dna(?:/(${uuid})(?:/(duplicate|build|dna|references(?:/(${uuid}))?|revisions/(${uuid})/restore))?)?$`).exec(p);
+    if(dna){
+      const [,id,part,ref,revision]=dna;
+      try{
+        if(method==='GET'&&!part)return reply(res,200,id?storyDna.read(id):storyDna.list());
+        if(method==='DELETE'&&id&&!part)return reply(res,200,storyDna.remove(id));
+        if(method==='DELETE'&&ref)return reply(res,200,storyDna.removeReference(id,ref));
+        if(method==='POST'){
+          const body=await jsonBody(req,part==='references'?12_000_000:700_000);
+          if(!id)return reply(res,201,storyDna.create(body));
+          if(!part)return reply(res,200,storyDna.change(id,body));
+          if(part==='duplicate')return reply(res,201,storyDna.duplicate(id));
+          if(part==='build')return reply(res,202,storyDna.build(id,body));
+          if(part==='dna')return reply(res,200,storyDna.edit(id,body));
+          if(part==='references')return reply(res,201,storyDna.addReferences(id,body));
+          if(ref)return reply(res,200,storyDna.changeReference(id,ref,body));
+          if(revision)return reply(res,200,storyDna.restore(id,revision));
+        }
+      }catch(error){
+        if(error instanceof StoryDnaError)throw new Fault(error.status,error.message);
         throw error;
       }
     }
@@ -957,7 +981,7 @@ export async function start({port=4318, dir=join(mainDir,'workspace'), developme
     if(method==='POST'&&match)return reply(res,200,creative.recoverRejected(match[1],await jsonBody(req,2_500_000)));
     match=idRoute('jobs','/cancel').exec(p);
     if (method==='POST'&&match) {
-      if(sequences.cancel(match[1])||creative.cancel(match[1])||replies.cancel(match[1])||artwork.cancel(match[1])||sound.cancel(match[1])||exporter.cancel(match[1])) return reply(res,202,{});
+      if(sequences.cancel(match[1])||creative.cancel(match[1])||replies.cancel(match[1])||storyDna.cancel(match[1])||artwork.cancel(match[1])||sound.cancel(match[1])||exporter.cancel(match[1])) return reply(res,202,{});
       const active=uploads.get(match[1]);
       if (!active || getJob(match[1])?.state!=='running') throw new Fault(409,'This import is no longer running.');
       active.cancelled=true;
@@ -968,7 +992,7 @@ export async function start({port=4318, dir=join(mainDir,'workspace'), developme
       const b=await jsonBody(req);
       if (b.id) run('UPDATE notices SET seen=1 WHERE id=?',b.id);
       else run('UPDATE notices SET seen=1');
-      creative.mark(b.id);exporter.mark(b.id);replies.mark(b.id);
+      creative.mark(b.id);exporter.mark(b.id);replies.mark(b.id);storyDna.mark(b.id);
       publish(); return reply(res,200,{});
     }
     match=idRoute('assets').exec(p);
@@ -1008,6 +1032,7 @@ export async function start({port=4318, dir=join(mainDir,'workspace'), developme
     replies=createDiscoveryJobs({store,publish,conversations:discovery,creative,adapters});
     outside=createOutside({store,conversations:discovery});
     library=createLibrary({store,conversations:discovery});
+    storyDna=await createStoryDna({store,dir,publish,creative,adapters});
     tx(() => {
       for (const job of all("SELECT j.id,j.name,r.kind AS sequence_operation,i.job_id AS scene_import FROM jobs j LEFT JOIN sequence_job_requests r ON r.job_id=j.id LEFT JOIN scene_import_jobs i ON i.job_id=j.id WHERE j.state='running'")) {
         const detail=job.sequence_operation?'WanderHub stopped during this sequence operation. Completed work was kept; retry the saved operation.':
@@ -1026,6 +1051,7 @@ export async function start({port=4318, dir=join(mainDir,'workspace'), developme
     }
     creative.recover();
     replies.recover();
+    storyDna.recover();
     await exporter.recover();
     ready=true;
   } catch (err) {
@@ -1040,7 +1066,7 @@ export async function start({port=4318, dir=join(mainDir,'workspace'), developme
       for (const res of streams) res.end();
       for (const active of uploads.values()) active.req.destroy();
       await new Promise((ok,fail)=>server.close(err=>err?fail(err):ok()));
-      await Promise.all([creative.close(),replies?.close(),artwork.close(),sound.close(),sequences.close(),exporter.close(),voiceEngines.close(),enhancer.close(),mixer.close(),audioLibrary.close()]);
+      await Promise.all([creative.close(),replies?.close(),storyDna?.close(),artwork.close(),sound.close(),sequences.close(),exporter.close(),voiceEngines.close(),enhancer.close(),mixer.close(),audioLibrary.close()]);
       while (uploads.size) await new Promise(ok=>setTimeout(ok,10));
       store.close();
     },

@@ -1,5 +1,6 @@
 import {useEffect,useRef,useState} from 'react';
-import {Bookmark,MessagesSquare,Plus,Trash2} from 'lucide-react';
+import {Bookmark,Dna,MessagesSquare,Plus,Trash2} from 'lucide-react';
+import {StoryDna} from './story-dna.tsx';
 import {request} from './api.ts';
 import {Dialog} from './dialog.tsx';
 import {Elapsed,Progress} from './progress.tsx';
@@ -24,7 +25,7 @@ const meta=(m:DiscoveryMessage)=>m.role==='user'?'':m.origin==='imported'?'Impor
   [m.route?.provider,m.route?.model,m.usage?`${m.usage.input??'?'} tokens in, ${m.usage.output??'?'} out`:''].filter(Boolean).join(' · ');
 const isDrafts=(value:unknown)=>!!value&&typeof value==='object'&&Object.values(value).every(d=>typeof d?.text==='string'&&typeof d?.key==='string');
 
-export function StoryDiscovery({online,route,limits,jobs,openSettings,createProject}:{online:boolean;route:Route|null;limits:Provider[];jobs:Job[];openSettings:()=>void;createProject:(card:CardText)=>void}){
+export function StoryDiscovery({online,route,limits,jobs,dnaJobs,openSettings,createProject}:{online:boolean;route:Route|null;limits:Provider[];jobs:Job[];dnaJobs:Job[];openSettings:()=>void;createProject:(card:CardText)=>void}){
   const [selected,setSelected]=useRemembered('discovery.conversation','',value=>typeof value==='string');
   const [drafts,setDrafts]=useRemembered<Record<string,Draft>>('discovery.drafts',{},isDrafts);
   const [query,setQuery]=useState('');
@@ -34,7 +35,7 @@ export function StoryDiscovery({online,route,limits,jobs,openSettings,createProj
   const [asking,setAsking]=useState<{ask:AiAsk;go:()=>void}|null>(null);
   const [outside,setOutside]=useState<{prompt:string}|'import'|null>(null);
   const [version,setVersion]=useState(0);
-  const [view,setView]=useRemembered<'talk'|'saved'>('discovery.view','talk',oneOf('talk','saved'));
+  const [view,setView]=useRemembered<'talk'|'saved'|'dna'>('discovery.view','talk',oneOf('talk','saved','dna'));
   const [refining,setRefining]=useState<Target|null>(null);
   const [custom,setCustom]=useState('');
   const [unsaving,setUnsaving]=useState<StoryCard|null>(null);
@@ -157,6 +158,7 @@ export function StoryDiscovery({online,route,limits,jobs,openSettings,createProj
       <aside id="discovery-list" className={'panel discovery-list'+(listOpen?' open':'')} aria-label="Conversations">
         <button type="button" className="primary" disabled={!!busy} onClick={()=>choose('')}><Plus size={16}/> New Discovery</button>
         <button type="button" aria-pressed={view==='saved'} onClick={()=>{setView(view==='saved'?'talk':'saved');setListOpen(false);setError('');}}><Bookmark size={16}/> Saved Stories</button>
+        <button type="button" aria-pressed={view==='dna'} onClick={()=>{setView(view==='dna'?'talk':'dna');setListOpen(false);setError('');}}><Dna size={16}/> Story DNA</button>
         <input type="search" aria-label="Search conversations" placeholder="Search conversations" maxLength={200} value={query} onChange={e=>setQuery(e.target.value)}/>
         {list===null?(error?null:<Progress label="Loading conversations"/>)
           :list.length?<ul>{list.map(c=><li key={c.id} className={c.id===selected&&view==='talk'?'selected':undefined}>
@@ -165,7 +167,8 @@ export function StoryDiscovery({online,route,limits,jobs,openSettings,createProj
             </li>)}</ul>
           :<p className="muted">{query.trim()?'No conversation matches.':'No conversations yet.'}</p>}
       </aside>
-      {view==='saved'?<SavedStories online={online} createProject={createProject} openSource={choose} keepRefining={(id,card)=>{choose(id);setVersion(v=>v+1);setRefining(card);}}/>
+      {view==='dna'?<StoryDna online={online} route={route} limits={limits} jobs={dnaJobs} openSettings={openSettings}/>
+      :view==='saved'?<SavedStories online={online} createProject={createProject} openSource={choose} keepRefining={(id,card)=>{choose(id);setVersion(v=>v+1);setRefining(card);}}/>
       :<div className="panel discovery-talk">
         <h2>{shown?shown.title:selected?'Opening conversation':'New discovery'}</h2>
         {selected&&!shown&&!error&&<Progress label="Opening conversation"/>}
