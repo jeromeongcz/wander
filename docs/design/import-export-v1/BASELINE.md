@@ -53,5 +53,5 @@ A server-only backup misses these. Export must capture validated known keys from
 
 ## Open source dependencies
 
-The original approved roadmap and visual reference bundle are missing. The one known saved illustration has metadata but no downloaded pixels (DNS). No independent product mockup was substituted. Phase 0 is not signed off.
+The original full roadmap is unrecovered. The user subsequently supplied two visible UI/UX screenshots; those govern the implemented sample prototype. Local source bytes and rendered screenshot comparison remain unavailable. See ACCEPTANCE.md for source provenance and remaining checks. Phase 0 is not signed off.
 

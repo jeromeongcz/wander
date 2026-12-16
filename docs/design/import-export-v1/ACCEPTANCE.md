@@ -1,48 +1,64 @@
 # Design acceptance and comparison record
 
-Status: blocked on the approved illustration pixels, original interactive references and complete approved roadmap.
+Status: source-based interactive prototype ready for review; rendered acceptance pending.
 
-## Source authority
+## Authoritative sources
 
-Use the original approved illustrations and interaction references as the visual oracle. Retain each source filename, source link/ID, version, dimensions and SHA-256 alongside screenshots. Do not use current app screenshots, an AI-generated substitute or a newly designed mockup as a replacement oracle. Record how the latest “two buttons and All / Select Specific popup” decision amends earlier illustrations.
+The user supplied these screenshots on December 17, 2026. Their visible images were inspected in the conversation; local-byte reads were unavailable. No image hash is asserted.
 
-Known illustration metadata: image(20261216-222640).webp; Library ID libfile_fde3_f-a807ffc299008191b338f95ee4b1e1a9_8148f499d4b481918f1f01589260f4ad; 12,456 bytes; version 0. Pixels/dimensions/hash unavailable; authorized download failed with DNS.
+| Source | Saved identity | Governs |
+| --- | --- | --- |
+| image.webp | libfile_fde3_f-a6fcba1290288191b1d3ba23a971f6ba_8148f499d4b481918f1f01589260f4ad | Landing: labels, section descriptions, icons, card outlines, two buttons per section and History disclosure |
+| image(1).webp | libfile_fde3_f-146d1c1e19b081919c949044e39bb559_8148f499d4b481918f1f01589260f4ad | Shared popup: All/Select Specific, search, Select All/count, four project rows, circular choices, dependencies, Reset and white confirmation |
 
-## Acceptance checklist
+Exact labels supersede the earlier “Everything” wording. Other unshown states and the full original roadmap were not recovered. Additional original design sources are not necessary to implement these two visible states; mobile adaptation and new module labels still require review.
 
-- [ ] Three sections under Settings → Import & Export; exactly six primary buttons.
-- [ ] Exact source labels, section illustrations, icon shapes, colors, spacing, typography, borders, alignment and button order preserved. Record source measurements rather than inventing token values.
-- [ ] One shared dialog implementation for all six buttons; context changes data/title only.
-- [ ] All and Select Specific are visible and accurately named for the selected content/module scope.
-- [ ] Import file inspection occurs before presenting the package's selectable contents; export selections come from the local workspace.
-- [ ] Selection uses stable IDs, search and select-all semantics clear for filtered results; selected count and mandatory dependency reasons stay visible.
-- [ ] Empty selection disables continuation; source/package errors keep choices available for correction.
-- [ ] Complete backup includes every registered persistent module and browser-state disclosure, not only two content categories.
-- [ ] Conflict/dependency/approval preview is reviewable before writing; supported cancel/back preserve choices.
-- [ ] Dialog has labelled heading, keyboard focus containment/return, Escape behavior safe for the current stage, focus visibility and screen-reader selection/progress feedback.
-- [ ] Async stages use existing Jobs/header/notices, real progress and retry; no invented percentages or demo transfer success.
-- [ ] Desktop/tablet/phone and short-height layouts retain source hierarchy with no clipped controls, horizontal page overflow or inaccessible footer.
-- [ ] Dark/light/custom appearance and reduced motion respect approved tokens. No unapproved icon/layout substitutions.
+## Source-to-prototype comparison
 
-## Screenshot comparison protocol
+This table compares the visible source specification with the authored structure/styles. It is **not** a rendered screenshot comparison or a pixel-accuracy claim.
 
-Capture source and candidate at matching viewport, browser scale, font availability, theme and state. Keep unmodified originals; use separate comparison output. Report visible deviations with coordinates/measurements and pass/fail per state. Responsive widths below are proposed test viewports, not claims about approved source dimensions: 1440×1000, 1024×768, 390×844, 375×667. Verify final sizes against the supplied references.
+| Visible source feature | Candidate implementation | Verification |
+| --- | --- | --- |
+| Three sections; two equal buttons each | Three .transfer-section elements; six data-open controls, two-column actions | Static count/labels verified |
+| Exact titles/descriptions, including full workspace scope | Source wording copied into index.html; Backup labels retained | Text verified |
+| Dark panel, subtle outlines, rounded cards | #181818 background, #343434 panel, #484848 outlines, 16/12 px radii | Authored approximation from visible source; render review pending |
+| Heading/body hierarchy and compact spacing | System font, 28 px page title, 24 px popup title, 14/13 px content, 12–16 px section spacing | Authored from visible source; exact font metrics unverified |
+| Film/book/database/history line icons | Embedded local icons sized 16 px | Source shapes followed; rendered comparison pending |
+| Popup starts with Village/Empty Bus selected | Two of four matching sample Projects initially selected | Code inspected; browser execution pending |
+| One popup for all six buttons | One native dialog; context supplies title, labels and sample rows | Static structure verified |
+| Circular selection, search/count and asset note | Custom-styled real checkbox/radio inputs and filtered selection count | Code inspected; keyboard/browser execution pending |
+| Right-aligned Reset and white confirmation | Matching footer hierarchy and dependency note | Styles inspected; render review pending |
+| History beneath three cards | Expandable details/summary, no extra primary transfer section | Static structure verified |
 
-| State | Source | Candidate screenshot | Comparison |
+## Interactive prototype behavior
+
+- All / Select Specific; searches preserve selected records hidden by the filter.
+- Select All affects visible search matches and exposes mixed state; accessible label states the filtered scope.
+- Counts include every selected sample record; confirmation is disabled for an empty specific selection.
+- Reset clears selections/search and returns to Select Specific.
+- Escape/close use a native modal and return focus to the opener; rebuilding a checked row preserves its keyboard focus.
+- Import contexts show a labelled sample package rather than uploading a file. Confirmation reports a design preview, never fabricated transfer success.
+- Desktop hierarchy follows the sources. Below 600 px, help text wraps beneath each radio option; below 360 px, action buttons stack. These mobile adaptations have no supplied mobile screenshot oracle.
+
+## Screenshot acceptance still required
+
+Capture source and candidate with matching viewport, scale, font and state; retain originals and separate comparisons. Report measured deviations, not invented percentages. Proposed acceptance viewports: 1440×1000, 1024×768, 390×844 and 375×667; match supplied source sizes for the two desktop comparisons.
+
+| State | Source | Candidate capture | Comparison |
 | --- | --- | --- | --- |
-| Settings landing, desktop | Missing approved pixels | Not captured | BLOCKED |
-| Settings landing, phone | Missing approved responsive reference | Not captured | BLOCKED |
-| All / Select Specific, six contexts | Missing interaction reference | Not captured | BLOCKED |
-| Selected records/module dependencies | Missing interaction reference | Not captured | BLOCKED |
-| Import inspection/conflicts | Missing interaction reference | Not captured | BLOCKED |
-| Progress, completion, failure/cancel | Missing interaction reference | Not captured | BLOCKED |
+| Desktop landing | Supplied and visually inspected | Not captured | Pending |
+| Export Projects, two of four selected | Supplied and visually inspected | Not captured | Pending |
+| Other five contexts | Shared popup reference | Not captured | Pending adaptation review |
+| Phone/short-height layouts | No mobile oracle supplied | Not captured | Pending adaptation review |
+| Actual transfer inspection/conflicts/progress | Later runtime phases | Not implemented here | Pending |
 
-No comparison images have been fabricated. The evidence viewer's screenshots, if captured, cannot establish product visual acceptance. The requested approved-source responsive product prototype and screenshot comparisons remain unfinished until these sources are available.
+The shell browser launch was blocked. The in-app browser rejected local-file navigation under its URL policy; no workaround was attempted. No screenshots/comparison images were fabricated.
 
-## Phase 0 verification performed
+## Checks performed
 
-- Passed: 112 table candidate names resolve to the recorded source lines; all four local HTML documentation links resolve; git diff whitespace check.
-- Passed: inline HTML script parses with installed Node 24 (syntax only).
-- Not run successfully: browser responsiveness, image preview/clear and runtime JavaScript checks. The default Node binary could not start (missing Homebrew libsimdjson.29.dylib). The installed Node 24 binary starts, but Chrome exits during headless launch under the session restrictions. No browser assertion ran and no screenshots were captured.
-- Not verified: approved product design, all six product dialogs, package import/export, production continuation, native video output or Windows behavior. No application source was changed, so no app build/full suite was run.
+- Passed: six exact entry-button labels, one native dialog, three primary sections and local resource/documentation links.
+- Passed: JavaScript syntax using installed Node 24 and diff whitespace checks.
+- Earlier baseline: 112 static table source locations and documentation links verified.
+- Not verified: browser execution, focus/accessibility behavior, responsive overflow, pixel comparison, real import/export, production continuation, native video output or Windows behavior.
 
+Do not mark visual acceptance or the complete V1 implementation finished on the strength of static checks.

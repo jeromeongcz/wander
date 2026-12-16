@@ -1,6 +1,6 @@
 # WanderHub Unified Import & Export V1
 
-Status: **Phase 0 baseline prepared; design gate blocked.** No application import/export implementation is complete.
+Status: **Phase 0 baseline and source-based interactive prototype prepared for review. Rendered screenshot acceptance remains open.** No application import/export implementation is complete on this branch.
 Baseline: `main` / `origin/main` at `affe6add4754f71273159e70af7a9816399ff90e`, fetched December 17, 2026 (Asia/Manila).
 Branch: `feature/import-export-v1-phase-0`.
 
@@ -14,7 +14,7 @@ The original approved Phases 0–9 text and interactive design references are no
 
 - Settings → Import & Export owns this feature.
 - Exactly three sections: Video Projects; Story Discovery; Complete WanderHub Backup & Restore.
-- Exactly two primary buttons per section, six total. The earlier excerpt explicitly specifies Export Projects / Import Projects and Export Everything / Import Everything. Exact Story Discovery labels and final backup labels must be checked against the authoritative design.
+- Exactly two primary buttons per section, six total. The supplied December 17 design references fix the labels: Export Projects / Import Projects; Export Stories / Import Stories; Export Backup / Import Backup. These replace the earlier Export Everything / Import Everything wording.
 - One reusable All / Select Specific popup system for all six entry points.
 - Project and Discovery exports support all records or specific records. Complete backup supports all persistent modules or selected modules/records, including required dependencies.
 - Preserve media, version histories, settings, valid approvals and production progress. All does not mean only Projects and Discovery.
@@ -25,7 +25,7 @@ The original approved Phases 0–9 text and interactive design references are no
 
 | Phase | Deliverables | Exit evidence | Current status |
 | --- | --- | --- | --- |
-| 0 | Baseline storage map, source provenance, complete scope contract, roadmap, approved-source interactive prototype, visual acceptance and screenshot comparisons | Source-linked scope; approved illustrations inspected; responsive interaction checks; source/candidate screenshots reviewed | Baseline and criteria prepared; visual sources blocked |
+| 0 | Baseline storage map, source provenance, complete scope contract, roadmap, approved-source interactive prototype, visual acceptance and screenshot comparisons | Source-linked scope; approved illustrations inspected; responsive interaction checks; source/candidate screenshots reviewed | Baseline and interactive prototype prepared; rendered comparison pending |
 | 1 | Versioned package and module registry, dependency closure, path/ID/approval policies, universal progress job foundation | Every initialized table and persistent file classified; unknown module blocks complete backup; no live writes in validation | Not started |
 | 2 | Video Project export, all/specific, media and history collection, manifest/checksums | Independent package verification, full and partial exports, shared-asset closure, progress/cancel/interruption checks | Not started |
 | 3 | Video Project import, preview, conflict decisions, staged atomic commit and recovery | Empty and populated workspace round trips; approval and production-fingerprint preservation; failure leaves destination unchanged | Not started |
@@ -64,11 +64,14 @@ Cross-platform checks cover Windows/macOS path semantics, case sensitivity, Unic
 
 Final acceptance includes independent round-trip comparison of records, file hashes, dependency links, valid approvals and production progress; realistic large streamed packages; cancellation/failure recovery; exact visual comparison; and a restored approved project rendered through native HyperFrames with playable MP4 verified. Phase 0 changes no renderer and produces no video.
 
-## Design evidence and blockers
+## Design evidence and remaining acceptance
 
-[Design review entry](docs/design/import-export-v1/index.html) is a responsive **source/evidence viewer**, not an approved product prototype. It intentionally contains no invented product layout.
+The user supplied two authoritative UI/UX screenshots on December 17: the three-section landing panel and reusable selection popup. They have been visually inspected in chat. The [responsive interactive prototype](docs/design/import-export-v1/index.html), [styles](docs/design/import-export-v1/prototype.css) and [interactions](docs/design/import-export-v1/prototype.js) follow these references, including the six exact button labels, section descriptions, outline cards, circular choices, thumbnails, count, dependency message and footer controls. Import & Export History is a disclosure row, not a fourth transfer section.
 
-Known source: `image(20261216-222640).webp`, Library ID `libfile_fde3_f-a807ffc299008191b338f95ee4b1e1a9_8148f499d4b481918f1f01589260f4ad`, 12,456 bytes, version 0. Its metadata was retrieved, but Library could not return pixels and the authorized download failed with DNS. No local source image was obtained. No original interactive design reference or full roadmap was recovered. Source/candidate comparisons remain blocked; do not mark the design gate complete.
+The prototype uses labelled sample data for all six contexts. It does not read a workspace, upload a file, perform a transfer or fake a completed job. Direct popup review: append `?popup=projects:export`, `?popup=projects:import`, `?popup=discovery:export`, `?popup=discovery:import`, `?popup=workspace:export` or `?popup=workspace:import` to the local HTML URL.
 
-See [design acceptance](docs/design/import-export-v1/ACCEPTANCE.md). Resume with the exact approved source files/links, complete visual prototypes and comparisons, then stop for Phase 0 review.
+Source files are `image.webp` (Library ID `libfile_fde3_f-a6fcba1290288191b1d3ba23a971f6ba_8148f499d4b481918f1f01589260f4ad`) and `image(1).webp` (`libfile_fde3_f-146d1c1e19b081919c949044e39bb559_8148f499d4b481918f1f01589260f4ad`). Their local-byte reads remain unavailable, but their visible chat images resolve the design direction; no further source upload is required for these states.
 
+The full original phase roadmap and additional unshown states are still unrecovered; the phase mapping remains explicitly proposed. Mobile reflow and import/backup content are adaptations of the two supplied desktop references and require review.
+
+Rendered screenshots and comparisons are not claimed: Chrome could not launch under the shell restrictions, and the in-app browser blocked local-file URLs. Static structure, source labels, local links, JavaScript syntax and whitespace are checked. See [design acceptance](docs/design/import-export-v1/ACCEPTANCE.md). Stop for phase review; no merge is authorized.
