@@ -70,10 +70,11 @@ test('only a draft or tested version with a consent record can be approved, once
   const f = await app(t, { recognizer });
   const { body: profile } = await f.post('/audio-production/profiles', { name: 'My voice', language: 'en' });
   const { body: version } = await f.post(`/audio-production/profiles/${profile.id}/versions`, { engine: 'zonos3-mini', sourceAssetIds: [], consent });
-  const approved = await f.post(`/audio-production/versions/${version.id}/approve`);
+  assert.equal((await f.post(`/audio-production/versions/${version.id}/approve`)).status, 409, 'an untested voice is not approved without a reason');
+  const approved = await f.post(`/audio-production/versions/${version.id}/approve`, { override: true, reason: 'Approved without testing for this test.' });
   assert.equal(approved.status, 200);
   assert.equal(approved.body.state, 'approved');
   assert.ok(approved.body.approvedAt);
   assert.equal((await f.get('/audio-production')).body.profiles.approved, 1);
-  assert.equal((await f.post(`/audio-production/versions/${version.id}/approve`)).status, 409, 'already approved');
+  assert.equal((await f.post(`/audio-production/versions/${version.id}/approve`, { override: true, reason: 'Approving it a second time.' })).status, 409, 'already approved');
 });

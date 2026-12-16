@@ -1,13 +1,22 @@
 import { randomUUID } from 'node:crypto';
-import { rm } from 'node:fs/promises';
+import { rm, stat } from 'node:fs/promises';
 import { join } from 'node:path';
 import { createGlobalJobs } from '../jobs.mjs';
 import { createZonos3, EngineError } from './zonos3.mjs';
 
 export const CHECK_PHRASE = 'This is a short test of the voice engine, speaking in the reference voice.';
+/** The sentences a voice is tested with by default: plain, numbers and a name, a question, and a longer one with a pause. */
+export const TEST_SCRIPT = [
+  'The tide came in slowly, and the village woke to the sound of gulls.',
+  'Please call me at half past six, and bring the green folder.',
+  'Where did the old lighthouse keeper go when the storm was over?',
+  'It was the best summer of my life, and nobody wanted it to end.',
+  'In the morning, we walked down to the harbour, bought warm bread from the baker, and sat on the wall to watch the boats come in.',
+];
+const MAX_SENTENCES = 6, MAX_LENGTH = 400;
 
 /** Optional local voice engines and the jobs that run them. One engine job at a time, under the machine's heavy-job lock. */
-export function createVoiceEngines({ store, library, media, lock, publish = () => {}, env = process.env, platform = process.platform, arch = process.arch, readMachine, pollMs, timeoutMs, spawnFn }) {
+export function createVoiceEngines({ store, library, profiles, media, lock, publish = () => {}, env = process.env, platform = process.platform, arch = process.arch, readMachine, pollMs, timeoutMs, spawnFn }) {
   store.exec('CREATE TABLE IF NOT EXISTS audio_production_settings(key TEXT PRIMARY KEY, value TEXT NOT NULL)');
   const settings = {
     get: key => { const row = store.get('SELECT value FROM audio_production_settings WHERE key=?', key); try { return row ? JSON.parse(row.value) : null; } catch { return null; } },
@@ -19,12 +28,11 @@ export function createVoiceEngines({ store, library, media, lock, publish = () =
   let active = null;
   const fail = (status, message) => { throw new EngineError(status, message); };
 
-  /** Speak a short phrase in the voice of a reference sample and keep the clip, labelled as generated, with everything that made it. */
-  async function check({ referenceId, text } = {}) {
-    if (typeof referenceId !== 'string') fail(400, 'Choose a reference sample.');
-    const phrase = text === undefined ? CHECK_PHRASE : typeof text === 'string' ? text.trim() : '';
-    if (!phrase) fail(400, 'Write the sentence to speak.');
-    if (phrase.length > 400) fail(400, 'Use 400 characters or fewer for a test.');
+  /**
+   * Speak sentences in the voice of a reference clip, as one tracked job in one worker process. Every finished sentence is kept as a library clip
+   * labelled generated, with everything that made it, even if a later sentence fails.
+   */
+  async function speak({ referenceId, sentences, jobName, versionId = null, batchId = null, seed = 23, onFinished }) {
     const state = await zonos3.status();
     if (state.state !== 'ready') fail(409, state.detail);
     const reference = library.entry(referenceId);
@@ -32,35 +40,81 @@ export function createVoiceEngines({ store, library, media, lock, publish = () =
     if (active) fail(409, 'A voice engine job is already running.');
     const owner = randomUUID();
     if (!lock.acquire('voice-engine', owner)) fail(409, 'Wait for the active media job to finish.');
-    const jobId = jobs.startJob('Testing voice engine', 'Loading voice engine', 4);
-    const controller = new AbortController(), beat = setInterval(() => lock.beat(owner), 10_000), outId = randomUUID(), out = join(media, outId);
+    const count = sentences.length, one = count === 1;
+    const jobId = jobs.startJob(jobName, 'Loading voice engine', count + 3);
+    const controller = new AbortController(), beat = setInterval(() => lock.beat(owner), 10_000);
+    const items = sentences.map(text => ({ text, language: 'en', seed, maxTokens: Math.min(1500, Math.max(120, Math.ceil(text.length * 2.2))), out: join(media, randomUUID()) }));
     active = { controller, jobId };
     void (async () => {
+      const shared = {}, perItem = [];
+      let failure = null;
       try {
-        const metrics = {};
-        const events = await zonos3.synthesize({ ref: library.file(referenceId).path, signal: controller.signal,
-          items: [{ text: phrase, language: 'en', seed: 23, maxTokens: Math.min(1500, Math.max(120, Math.ceil(phrase.length * 2.2))), out }],
+        await zonos3.synthesize({ ref: library.file(referenceId).path, signal: controller.signal, items,
           onEvent: event => {
-            Object.assign(metrics, Object.fromEntries(Object.entries(event).filter(([key]) => key !== 'event' && key !== 'out')));
-            if (event.event === 'loaded') jobs.stageJob(jobId, 'Reading the reference voice', 1);
-            else if (event.event === 'ref_embedding') jobs.stageJob(jobId, 'Speaking', 2);
-            else if (event.event === 'done') jobs.stageJob(jobId, 'Saving the clip', 3);
+            const { event: kind, out, ...fields } = event;
+            if (kind === 'done') {
+              perItem.push(fields);
+              jobs.stageJob(jobId, perItem.length < count ? (one ? 'Speaking' : `Speaking sentence ${perItem.length + 1} of ${count}`) : 'Saving the clips', 2 + perItem.length);
+            } else {
+              Object.assign(shared, fields);
+              if (kind === 'loaded') jobs.stageJob(jobId, 'Reading the reference voice', 1);
+              else if (kind === 'ref_embedding') jobs.stageJob(jobId, one ? 'Speaking' : `Speaking sentence 1 of ${count}`, 2);
+            }
           } });
-        if (!events.some(e => e.event === 'done')) fail(502, 'The voice engine finished without reporting a result.');
-        await library.addGenerated(outId, { referenceId, generation: { engine: 'zonos3-mini', engineVersion: state.version ?? null, text: phrase, language: 'en', seed: 23, metrics } });
-        jobs.endJob(jobId, 'completed', 'Finished', null, 4);
-      } catch (error) {
-        await rm(out, { force: true }); await rm(out + '.part', { force: true });
-        const stopped = error.cancelled;
-        jobs.endJob(jobId, stopped ? 'cancelled' : 'failed', stopped ? 'Cancelled' : 'Test failed', stopped ? null : String(error.message ?? 'The test failed.').slice(0, 300));
+      } catch (error) { failure = error; }
+      // Whatever the worker finished is kept, whether or not the whole job did.
+      let kept = 0;
+      for (const [index, item] of items.entries()) {
+        if (!(await stat(item.out).then(s => s.size > 44, () => false))) { await rm(item.out, { force: true }); await rm(item.out + '.part', { force: true }); continue; }
+        try {
+          await library.addGenerated(basename(item.out), { referenceId, generation: { engine: 'zonos3-mini', engineVersion: state.version ?? null, text: item.text, language: 'en', seed: item.seed,
+            versionId, batchId, metrics: { ...shared, ...(perItem[index] ?? {}) } } });
+          kept++;
+        } catch (error) { failure ??= error; await rm(item.out, { force: true }); }
+      }
+      if (!failure && kept < count) failure = new EngineError(502, 'The voice engine did not finish every sentence.');
+      try {
+        if (!failure) { onFinished?.(); jobs.endJob(jobId, 'completed', 'Finished', null, count + 3); }
+        else if (failure.cancelled) jobs.endJob(jobId, 'cancelled', 'Cancelled', null);
+        else jobs.endJob(jobId, 'failed', 'Test failed', `${count > 1 ? `Only ${kept} of ${count} sentences were finished. ` : ''}${String(failure.message ?? 'The test failed.')}`.slice(0, 400));
       } finally { clearInterval(beat); lock.release(owner); active = null; publish(); }
     })();
     return { jobId };
   }
+
+  const basename = path => path.slice(path.lastIndexOf('/') + 1);
+  const phrase = (value, label = 'Write the sentence to speak.') => {
+    const clean = typeof value === 'string' ? value.trim() : '';
+    if (!clean) fail(400, label);
+    if (clean.length > MAX_LENGTH) fail(400, `Use ${MAX_LENGTH} characters or fewer for each sentence.`);
+    return clean;
+  };
+
+  /** Speak one short phrase in the voice of a reference. A quick check that the engine works at all. */
+  async function check({ referenceId, text } = {}) {
+    if (typeof referenceId !== 'string') fail(400, 'Choose a reference sample.');
+    const sentence = text === undefined ? CHECK_PHRASE : phrase(text);
+    return speak({ referenceId, sentences: [sentence], jobName: 'Testing voice engine' });
+  }
+
+  /** Test one voice version: speak several sentences in its reference voice, so a person can listen, rate and decide. */
+  async function testVersion(versionId, { sentences, seed } = {}) {
+    const found = profiles.forTest(versionId);
+    const list = sentences === undefined ? TEST_SCRIPT : Array.isArray(sentences) ? sentences : fail(400, 'Send the sentences as a list.');
+    if (list.length < 1 || list.length > MAX_SENTENCES) fail(400, `Test with 1 to ${MAX_SENTENCES} sentences.`);
+    const clean = list.map(s => phrase(s));
+    if (seed !== undefined && (!Number.isInteger(seed) || seed < 0 || seed > 2 ** 31 - 1)) fail(400, 'The seed must be a whole number.');
+    const referenceId = found.sourceAssetIds[0];
+    if (!referenceId) fail(409, 'Add a reference sample to this voice before testing it.');
+    const batchId = randomUUID();
+    const started = await speak({ referenceId, sentences: clean, jobName: 'Testing voice', versionId, batchId, seed: seed ?? 23, onFinished: () => profiles.markTested(versionId) });
+    return { ...started, batchId };
+  }
+
   function cancel() {
     if (!active) fail(409, 'No voice engine job is running.');
     active.controller.abort(); return { cancelling: true };
   }
-  return { zonos3, statusAll: async () => [await zonos3.status()], check, cancel, busy: () => !!active,
+  return { zonos3, statusAll: async () => [await zonos3.status()], check, testVersion, cancel, busy: () => !!active,
     async close() { active?.controller.abort(); while (active) await new Promise(r => setTimeout(r, 20)); } };
 }

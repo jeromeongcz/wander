@@ -5,7 +5,7 @@ import { AnalysisPanel, type Analysis } from './audio-analysis.tsx';
 import type { Job } from '../shared/model.ts';
 
 export type LibraryEntry = { id: string; kind: 'audio' | 'video'; name: string; mime: string; bytes: number; duration: number; sampleRate: number | null; channels: number | null;
-  width: number | null; height: number | null; status: 'ready' | 'extracting' | 'failed'; detail: string | null; sourceId: string | null; derivedId: string | null; jobId: string | null; created: number; role: 'original' | 'extracted' | 'sample' | 'generated'; generation: { engine: string; engineVersion: string | null; text: string; language: string; seed: number | null; referenceId: string; created: number } | null; window: { start: number; end: number } | null;
+  width: number | null; height: number | null; status: 'ready' | 'extracting' | 'failed'; detail: string | null; sourceId: string | null; derivedId: string | null; jobId: string | null; created: number; role: 'original' | 'extracted' | 'sample' | 'generated'; generation: { engine: string; engineVersion: string | null; text: string; language: string; seed: number | null; referenceId: string; created: number; versionId: string | null; batchId: string | null; review: { naturalness: number; similarity: number; note: string | null; reviewedAt: number } | null } | null; window: { start: number; end: number } | null;
   samples: { id: string; start: number; end: number }[]; analysis: { status: 'running' | 'ready' | 'failed'; detail: string | null; jobId: string | null; result: Analysis | null } | null };
 type Limits = { audioMaxBytes: number; videoMaxBytes: number; maxDurationSeconds: number };
 
