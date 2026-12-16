@@ -11,6 +11,7 @@ import {ExternalAudioPromptCard} from './external-audio-prompt-card.tsx';
 import {RecordingSourceCard} from './recording-source-card.tsx';
 import {SyncReportCard} from './sync-report-card.tsx';
 import {effectKind} from '../../shared/sequence-readiness.ts';
+import {revealCue} from './production-types.ts';
 
 const audioGroups=[['narration','Narration'],['dialogue','Character Dialogue'],['ambience','Ambience'],['sound','Sound Effects'],['music','Scene Music']] as const;
 const groupIcons:Record<string,typeof Music>={'Narration':AudioLines,'Character Dialogue':MessageCircle,'Ambience':Trees,'Sound Effects':Volume2,'Scene Music':Music,'Visual Effects':Sparkles};
@@ -29,6 +30,27 @@ export function AudioEffectsPanel({production}:{production:Production}){
   const group=(name:string,count:number,summary:string,children:ReactNode)=>{const Icon=groupIcons[name];return <details className="audio-group" aria-label={name} key={name} open={count>0}>
     <summary>{Icon&&<i className="audio-group-icon" aria-hidden="true"><Icon size={17}/></i>}<strong>{name}</strong><span>{summary}</span></summary>{children}
   </details>;};
+  /** Cues folded into one toggle per scene, and inside it one per shot. Only the first shot starts open, so a long video stays short. */
+  const folded=(cues:typeof displayAudio)=>{
+    const shots=sheet.shots.filter(shot=>cues.some(cue=>cue.shotId===shot.id)),scenes=[...new Set(shots.map(shot=>shot.sceneId))];
+    const sceneNumber=(id:string)=>[...new Set(sheet.shots.map(shot=>shot.sceneId))].indexOf(id)+1;
+    return scenes.map(sceneId=>{
+      const inScene=shots.filter(shot=>shot.sceneId===sceneId);
+      return <details className="cue-scene" key={sceneId} open>
+        <summary><strong>Scene {sceneNumber(sceneId)}</strong><span>{inScene.length} {inScene.length===1?'shot':'shots'}</span></summary>
+        {inScene.map(shot=>{
+          const own=cues.filter(cue=>cue.shotId===shot.id),long=own.some(cue=>cue.overlong),ready=own.every(cue=>cue.hasAudio);
+          return <details className="cue-shot" key={shot.id} open={shot.id===shots[0]!.id}>
+            <summary><strong>Shot {numberOf(shot.id)}</strong><span className={'vi-pill '+(ready&&!long?'approved':'locked')}>{long?'Too long':ready?'Ready':'Not prepared'}</span></summary>
+            {own.map(cue=>{
+              const item=shot.sequences.find(q=>q.id===cue.id);
+              return item?<AudioCueCard key={cue.id} production={production} cue={cue} shot={shot} sequence={item}/>:null;
+            })}
+          </details>;
+        })}
+      </details>;
+    });
+  };
   const duration=scopedShots.reduce((n,q)=>n+q.seconds,0);
   const empty=audioGroups.filter(([kind])=>!displayAudio.some(cue=>cue.kind===kind)).map(([,name])=>name);
   return <>
@@ -48,10 +70,7 @@ export function AudioEffectsPanel({production}:{production:Production}){
       const cues=displayAudio.filter(cue=>cue.kind===kind),ready=cues.filter(cue=>cue.hasAudio).length;
       if(!cues.length&&kind!=='sound')return null;
       return group(name,cues.length,cues.length?`${cues.length} ${cues.length===1?'cue':'cues'} · ${ready} ready`:'None planned',<>
-        {cues.map(cue=>{
-          const shot=sheet.shots.find(q=>q.id===cue.shotId),item=shot?.sequences.find(q=>q.id===cue.id);
-          return shot&&item?<AudioCueCard key={cue.id} production={production} cue={cue} shot={shot} sequence={item}/>:null;
-        })}
+        {folded(cues)}
         {kind==='sound'&&<><small className="muted">Sound effects come from the shot plan.</small>{editPlan}</>}
         {kind==='music'&&<small className="muted">Music for the whole project is set in Video Production, so it is not mixed twice.</small>}
       </>);
@@ -68,7 +87,7 @@ export function AudioEffectsPanel({production}:{production:Production}){
           let offset=0;
           const clips=scopedShots.flatMap(q=>{const start=offset;offset+=q.seconds;return q.sequences.filter(s=>s.kind===kind&&s.method==='audio'&&(!sequence||sequence===s.id)).map(s=>{const a=displayAudio.find(a=>a.id===s.id),length=a?.duration!=null?Math.max(0,(a.mix.trimEnd??a.duration)-a.mix.trimStart):s.end-s.start;return {id:s.id,title:s.name,start:start+s.start,end:start+s.start+length,ready:a?.hasAudio};});});
           return <div className="v2-audio-lane" key={kind}><strong>{timelineLabels[kind]}</strong><div className="v2-audio-track">
-            {clips.map(c=><button type="button" className={'v2-timeline-clip'+(c.ready?' is-ready':'')} key={c.id} aria-pressed={audioEditId===c.id} title={c.title+' · '+c.start.toFixed(2)+'–'+c.end.toFixed(2)+'s · '+(c.ready?'Ready':'Not prepared')} style={{left:duration?100*c.start/duration+'%':'0%',width:duration?100*Math.max(0,c.end-c.start)/duration+'%':'0%'}} onClick={()=>{setAudioEditId(c.id);if(preview)seekPreview(c.start);const card=document.getElementById('cue-'+project.id+'-'+c.id);card?.closest('details')?.setAttribute('open','');card?.scrollIntoView({block:'nearest'});}}>{c.title}</button>)}
+            {clips.map(c=><button type="button" className={'v2-timeline-clip'+(c.ready?' is-ready':'')} key={c.id} aria-pressed={audioEditId===c.id} title={c.title+' · '+c.start.toFixed(2)+'–'+c.end.toFixed(2)+'s · '+(c.ready?'Ready':'Not prepared')} style={{left:duration?100*c.start/duration+'%':'0%',width:duration?100*Math.max(0,c.end-c.start)/duration+'%':'0%'}} onClick={()=>{setAudioEditId(c.id);if(preview)seekPreview(c.start);revealCue(project.id,c.id);}}>{c.title}</button>)}
             {preview&&duration>0&&<span className="v2-playhead" aria-hidden="true" style={{left:100*Math.min(timelinePosition,duration)/duration+'%'}}/>}
           </div></div>;
         })}

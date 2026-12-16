@@ -1,3 +1,4 @@
+import {revealCue} from './production-types.ts';
 import {useState} from 'react';
 import {Wrench} from 'lucide-react';
 import {clock} from '../../shared/audio-prompt.ts';
@@ -14,7 +15,7 @@ export function SyncReportCard({production}:{production:Production}){
   const [only,setOnly]=useState(true),[index,setIndex]=useState(0);
   if(!report||!report.rows.length)return null;
   const rows=only?report.rows.filter(row=>attention(row.status)):report.rows,{summary}=report,fixable=summary.trimmable;
-  const go=(cueId:string)=>{setAudioEditId(cueId);document.getElementById('cue-'+project.id+'-'+cueId)?.scrollIntoView({block:'center',behavior:'smooth'});};
+  const go=(cueId:string)=>{setAudioEditId(cueId);revealCue(project.id,cueId,'center');};
   const next=()=>{const list=report.rows.filter(row=>attention(row.status));if(!list.length)return;const at=index%list.length;setIndex(at+1);go(list[at]!.cueId);};
   return <details className="audio-group sync-report"><summary><strong>Synchronization report</strong>
     <span>{summary['in-sync']} of {summary.total} in sync{summary.total-summary['in-sync']?` · ${summary.total-summary['in-sync']} to look at`:''}</span></summary>

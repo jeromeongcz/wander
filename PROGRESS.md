@@ -1,3 +1,7 @@
+## Audio & Effects: scene and shot toggles (2026-12-16)
+
+- Cues in Narration and the other audio sections fold into one toggle per scene and, inside it, one per shot with its status. Only the first shot starts open. Choosing a line on the cue timeline or in the synchronization report opens the toggles around it. Test: `tests/browser-voice-clone-video.mjs` (1280, 390, 320 px).
+
 ## Audio & Effects readability and narration Regenerate (2026-12-16)
 
 - Each cue card shows **Scene N · Shot N** first, then the words, a bar showing how the recording fits its planned time, and the details as chips. Ready and Too long have their own colors. Sections have icons.

@@ -25,6 +25,12 @@ export const shotLabel=(sheet:Pick<Sheet,'shots'>,shotId:string)=>{
   const scenes=[...new Set(sheet.shots.map(item=>item.sceneId))];
   return `Scene ${scenes.indexOf(shot.sceneId)+1} · Shot ${sheet.shots.filter(item=>item.sceneId===shot.sceneId).indexOf(shot)+1}`;
 };
+/** Opens every toggle a cue is folded inside, then brings the cue into view. */
+export function revealCue(projectId:string,cueId:string,block:ScrollLogicalPosition='nearest'){
+  const card=document.getElementById('cue-'+projectId+'-'+cueId);
+  for(let box=card?.closest('details');box;box=box.parentElement?.closest('details'))box.open=true;
+  card?.scrollIntoView({block});
+}
 // Master audio timed on the whole-project clock: scene sound (sound effects and beds) and background music (D3, D4).
 export type MasterCue={src:string;start:number;duration:number;mediaStart:number;volume:number};
 export type Preview={missingAudio?:{id:string;title:string}[];seconds:number;fps?:24|30;titles?:{intro:{text:string;seconds:number};outro:{text:string;seconds:number};leadSeconds:number;sceneEnd:number};actionWarnings?:{actionId:string;state:string;fps:number;detail:string}[];reviewVersions?:Record<string,string>|null;motionReviewVersions?:Record<string,string>;shots:(SequenceShot&{stills?:Still[];playStart:number;playEnd:number;title:string;cues:{start:number;end:number;text:string}[];audio:{src:string;start:number;duration:number;offset:number;gain:number;fade?:CueFade}[];sourceVideo?:{candidateId:string;mime:string;src:string}|null;sourceIntervals?:{candidateId:string;startSeconds:number;endSeconds:number;trimStartSeconds:number;mime:string;src:string}[]})[]; master?:{sceneCues:MasterCue[];music:MasterCue[]}};
