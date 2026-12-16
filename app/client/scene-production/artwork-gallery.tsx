@@ -1,3 +1,4 @@
+import {armCopy} from '../copy-text.ts';
 import {type Use,type Frame,media,modelLabel,frameVersions,isApprovedVersion,reviewLabel,versionStatus} from './production-types.ts';
 import {OpeningVideos} from './opening-videos.tsx';
 import type {Production} from './use-production.ts';
@@ -37,7 +38,7 @@ export function ArtworkGallery({production}:{production:Production}){
                 copyPrompt={<details className="copy-menu frame-copy-menu">
                   <summary aria-haspopup="menu"><Images size={15}/> Copy Prompt <ChevronDown size={15}/></summary>
                   <div className="copy-menu-items" role="menu">
-                    {promptOptions(frameKind(production,row)).map(option=><button type="button" role="menuitem" key={option.label} disabled={busy||!!upload} onClick={e=>{closeMenu(e);void viewPrompt(name,row.fingerprint,option.kind,option.coverage);}}>{option.label}</button>)}
+                    {promptOptions(frameKind(production,row)).map(option=><button type="button" role="menuitem" key={option.label} disabled={busy||!!upload} onClick={e=>{armCopy();closeMenu(e);void viewPrompt(name,row.fingerprint,option.kind,option.coverage);}}>{option.label}</button>)}
                   </div>
                 </details>}
               />

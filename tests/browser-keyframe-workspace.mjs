@@ -1,3 +1,4 @@
+import {keepCopyPopups} from './helpers/popup-copy.mjs';
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import {execFileSync} from 'node:child_process';
@@ -27,7 +28,7 @@ async function open(t,{viewport={width:1440,height:900},before}={}){
   const f=await app(t,{creativeAdapters:{}}),setup=await seed(f);
   await before?.(f,setup);
   const browser=await launch();t.after(()=>browser.close());
-  const page=await browser.newPage({viewport});page.setDefaultTimeout(15000);
+  const page=await browser.newPage({viewport});await keepCopyPopups(page);page.setDefaultTimeout(15000);
   const errors=[],posts=[];page.on('pageerror',e=>errors.push(e.message));
   await page.goto(f.url()+'/#project='+setup.id,{waitUntil:'domcontentloaded'});
   const panel=page.getByRole('region',{name:'Automatic sequence production'});
@@ -220,7 +221,7 @@ test('on a phone the workspace stacks, the list folds away and every action stay
 for(const height of [700,900])test(`Display Layout sizes a wide video's picture itself, within a ${height}px window`,async t=>{
   const f=await app(t,{creativeAdapters:{}}),setup=await sequenceControlFixture(f,{fullFrame:true,distinct:true});
   const browser=await launch();t.after(()=>browser.close());
-  const page=await browser.newPage({viewport:{width:1440,height}});page.setDefaultTimeout(15000);
+  const page=await browser.newPage({viewport:{width:1440,height}});await keepCopyPopups(page);page.setDefaultTimeout(15000);
   const errors=[];page.on('pageerror',e=>errors.push(e.message));
   await page.goto(f.url()+'/#project='+setup.id,{waitUntil:'domcontentloaded'});
   const panel=page.getByRole('region',{name:'Automatic sequence production'});

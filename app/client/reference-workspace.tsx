@@ -1,3 +1,4 @@
+import {armCopy} from './copy-text.ts';
 import {RecordedGeneration} from './visual-review.tsx';
 import {StyleLine} from './style-line.tsx';
 import {styleMatch} from '../shared/style-compatibility.ts';
@@ -94,8 +95,8 @@ export function ReferenceWorkspace({onInteractivePrompt,projectId,rows,focusIds=
         {uploadFor===r.id&&<ImageUploadDialog title={'Upload Image · '+r.name} subtitle="Character/environment reference"
           upload={(file,onProgress,onXhr)=>uploadReference(r.id,file,onProgress,onXhr)}
           close={async uploaded=>{setUploadFor(null);if(uploaded){await onChange();setNote(r.name+': uploaded as a candidate. Review it, then approve the version you want to use.');}}}/>}
-        <button type="button" disabled={busy||!!work} onClick={()=>setPromptWorkspace(r)}>Copy Prompt</button>
-        {onInteractivePrompt&&<button type="button" disabled={busy||!!work} title="A prompt for making this one reference step by step in an AI chat" onClick={()=>onInteractivePrompt(r.id)}>Copy interactive prompt</button>}
+        <button type="button" disabled={busy||!!work} onClick={()=>{armCopy();setPromptWorkspace(r);}}>Copy Prompt</button>
+        {onInteractivePrompt&&<button type="button" disabled={busy||!!work} title="A prompt for making this one reference step by step in an AI chat" onClick={()=>{armCopy();onInteractivePrompt(r.id);}}>Copy interactive prompt</button>}
       </div>}
       {ready&&!owner&&r.kind==='character'&&!r.face_of&&!rows.some(x=>x.face_of===r.id)&&<button type="button" disabled={busy||!!work} title="Used for close-up and portrait pictures. Its prompt attaches this approved reference, and it is approved separately." onClick={()=>void act('Adding face reference','/asset-list/'+r.id+'/face',{})}>Add face reference</button>}
       <button type="button" aria-haspopup="dialog" onClick={()=>setPopup({id:r.id,kind:'versions'})}>Version history{r.versions?.length?` (${r.versions.length})`:''}</button>

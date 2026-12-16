@@ -1,0 +1,108 @@
+import assert from 'node:assert/strict';
+import test from 'node:test';
+import {chromium} from 'playwright-core';
+import {app} from './helpers/app-fixtures.mjs';
+import {sequenceControlFixture} from './helpers/sequence-control-fixture.mjs';
+
+// A button that says Copy copies when it is tapped. Each test taps once and reads the clipboard.
+async function open(t,{init,fixture={},tab='Scene Keyframes',before}={}){
+  const f=await app(t);
+  const setup=await sequenceControlFixture(f,{prepare:false,fullFrame:true,animated:true,shotLengths:[7,3],duration:10,...fixture});
+  await before?.(f,setup);
+  const browser=await chromium.launch({executablePath:process.env.WANDERER_BROWSER,args:['--no-sandbox']});
+  t.after(()=>browser.close());
+  const context=await browser.newContext({viewport:{width:390,height:844},hasTouch:true,isMobile:true});
+  await context.grantPermissions(['clipboard-read','clipboard-write'],{origin:f.url()});
+  const page=await context.newPage();
+  if(init)await page.addInitScript(init);
+  await page.goto(f.url()+'/#project='+setup.id);
+  await page.getByRole('button',{name:tab}).first().click();
+  await page.evaluate(()=>navigator.clipboard.writeText('nothing yet'));
+  return {page,setup,read:()=>page.evaluate(()=>navigator.clipboard.readText())};
+}
+const said=(page,text)=>page.getByRole('dialog').getByRole('status').filter({hasText:text}).first().waitFor({timeout:15000});
+/** A short "Copied" message, and no popup to dismiss. */
+async function copied(page){
+  await page.locator('.copy-flash').filter({hasText:/^Copied/}).waitFor({timeout:15000});
+  assert.equal(await page.locator('dialog[open]').count(),0,'no popup is left open');
+}
+
+test('one tap on Copy Entire Shot Prompt (Video) copies the video prompt',async t=>{
+  const {page,read}=await open(t);
+  await page.locator('#shot-copy-video-prompt').tap();
+  await copied(page);
+  assert.match(await read(),/continuous 7 second video/);
+});
+
+test('it still copies when the prompt takes a few seconds to arrive',async t=>{
+  const {page,read}=await open(t);
+  await page.route('**/sequences/video-prompt/**',async route=>{await new Promise(r=>setTimeout(r,3000));await route.continue();});
+  await page.locator('#shot-copy-video-prompt').tap();
+  await page.locator('.copy-flash').filter({hasText:'Copying'}).waitFor();
+  assert.equal(await page.locator('dialog[open]').count(),0,'no popup while it loads either');
+  await copied(page);
+  assert.match(await read(),/continuous 7 second video/);
+});
+
+test('one tap on Copy Entire Shot Prompt (Image) copies the image prompt',async t=>{
+  const {page,read}=await open(t);
+  await page.locator('#shot-copy-prompt').tap();
+  await copied(page);
+  assert.ok((await read()).length>500);
+});
+
+test('one tap on Copy entire scene prompt copies it',async t=>{
+  const {page,read}=await open(t);
+  const scene=page.locator('#scene-copy-prompt');
+  await page.locator('#shot-copy-prompt').waitFor();
+  const item=page.locator('[data-scene-id]').first();
+  if(!await item.isVisible())await page.getByRole('button',{name:/scene list|Scenes/}).first().click();
+  await item.click();
+  await scene.tap();
+  await copied(page);
+  assert.ok((await read()).length>500);
+});
+
+for(const label of ['Copy Image Prompt','Copy Video Prompt · Entire Shot'])test('one tap on a frame’s '+label+' copies it',async t=>{
+  const {page,read}=await open(t);
+  const menu=page.locator('.frame-copy-menu').first();
+  await menu.locator('summary').tap();
+  await menu.getByRole('menuitem',{name:label}).tap();
+  await copied(page);
+  assert.ok((await read()).length>100);
+});
+
+test('one tap on Copy All References Prompt copies it',async t=>{
+  const {page,read}=await open(t,{tab:'Scene References',fixture:{reference:true,character:true},
+    before:async(f,setup)=>{assert.equal((await f.post('/projects/'+setup.id+'/asset-list/sync',{})).status,200);}});
+  await page.locator('#ref-copy-all').tap();
+  await copied(page);
+  assert.ok((await read()).length>200);
+});
+
+test('a browser that cannot copy while the prompt loads says which button to tap',async t=>{
+  const {page,read}=await open(t,{init:()=>{navigator.clipboard.write=()=>Promise.reject(new Error('no'));}});
+  await page.locator('#shot-copy-video-prompt').tap();
+  await said(page,/Tap Copy Prompt/);
+  assert.equal(await read(),'nothing yet');
+});
+
+test('a prompt that cannot be loaded opens the popup with Try again, and copies nothing',async t=>{
+  const {page,read}=await open(t);
+  await page.route('**/sequences/video-prompt/**',route=>route.abort());
+  await page.locator('#shot-copy-video-prompt').tap();
+  await page.getByRole('dialog',{name:/^External prompt/}).getByRole('button',{name:'Try again'}).waitFor();
+  assert.equal(await read(),'nothing yet');
+  assert.equal(await page.locator('.copy-flash').count(),0);
+});
+
+test('a shot takes its video from Upload Video to This Shot',async t=>{
+  const {page}=await open(t);
+  assert.deepEqual(await page.locator('.shot-external-buttons').first().locator('button').evaluateAll(all=>all.map(b=>b.id)),['shot-copy-prompt','shot-copy-video-prompt','shot-upload-images','shot-upload-video']);
+  const button=page.locator('#shot-upload-video');
+  assert.equal(await button.getAttribute('aria-label'),'Upload Video to This Shot');
+  await button.tap();
+  const dialog=page.getByRole('dialog',{name:'Upload Video'});
+  assert.equal(await dialog.getByLabel('Coverage').inputValue(),'shot');
+  await dialog.getByText(/Required 7\.00 s/).waitFor();
+});

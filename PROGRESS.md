@@ -2,6 +2,13 @@
 
 - Cues in Narration and the other audio sections fold into one toggle per scene and, inside it, one per shot with its status. Only the first shot starts open. Choosing a line on the cue timeline or in the synchronization report opens the toggles around it. Test: `tests/browser-voice-clone-video.mjs` (1280, 390, 320 px).
 
+## One-tap prompt copying and shot video upload (2026-12-16)
+
+- The Copy … Prompt buttons opened a popup and copied nothing until a second Copy button inside it was tapped. They now copy on the first tap, show a short "Copied" message and open no popup. The tap starts the clipboard write and the popup, kept out of sight, supplies the text once it has loaded. The popup opens only if the prompt cannot load or the browser refuses to copy.
+- Added Upload Video to This Shot to an animated shot's artwork actions.
+- Older browser tests about the popup's contents run with the one-tap copy refused (`tests/helpers/popup-copy.mjs`).
+- Verification: typecheck; `npm test` 1356 pass, 4 skipped, 0 fail; `npm run test:browser` 182 of 198 passed on the first run, the 16 failures expected the popup to open and their files all pass after updating them. Not run: Safari or Chrome on a real iPhone.
+
 ## Shot video prompt, and copying on a phone (2026-12-16)
 
 - A shot's artwork actions offer Copy Entire Shot Prompt (Image) and, for an animated shot, Copy Entire Shot Prompt (Video).

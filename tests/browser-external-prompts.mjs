@@ -1,3 +1,4 @@
+import {keepCopyPopups} from './helpers/popup-copy.mjs';
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import {readFile} from 'node:fs/promises';
@@ -29,7 +30,7 @@ test('Copy Prompt opens one opaque shared workspace, reformats, restores and cop
   });
   await context.route('**/sequences/references/**',route=>route.fulfill({status:200,contentType:'application/json',body:JSON.stringify({attachments:[attachment],warnings:[],references:[]})}));
   await context.route('**/api/assets/fixture-reference-asset',route=>route.fulfill({status:200,contentType:'image/png',body:png(2,2)}));
-  const page=await context.newPage();page.setDefaultTimeout(15000);
+  const page=await context.newPage();await keepCopyPopups(page);page.setDefaultTimeout(15000);
   await context.grantPermissions(['clipboard-read','clipboard-write'],{origin:f.url()});
   await page.goto(f.url()+'/#project='+setup.id,{waitUntil:'domcontentloaded'});
   const panel=page.getByRole('region',{name:'Automatic sequence production'});

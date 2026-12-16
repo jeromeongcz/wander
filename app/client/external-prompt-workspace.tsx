@@ -1,5 +1,5 @@
 import {useEffect,useRef,useState} from 'react';
-import {copyText} from './copy-text.ts';
+import {copyArmed,copyIsArmed,copyText,dropArmedCopy} from './copy-text.ts';
 import {X} from 'lucide-react';
 import {zipFiles,type ZipFile} from './zip.ts';
 import {externalClipboardText,externalProfileHasSeparateNegative,externalProfileOptions,isExternalProfileForMedia} from '../shared/external-prompts/profiles.ts';
@@ -32,11 +32,12 @@ function PromptWorkspace({title,kind,contentKey,promptTypes,promptType,onPromptT
 }){
  const defaultProfile=kind==='image'?'universal':'universal-video';
  const [selectedProfile,setSelectedProfile]=useState(()=>savedProfile(kind,profile||defaultProfile)),[appearance,setAppearance]=useState(selectedAppearance),[compiled,setCompiled]=useState<ExternalWorkspaceResult>(()=>editorResult({positive,negative,warnings,attachments,appearanceStates,seconds},profile,kind)),[text,setText]=useState(()=>editorResult({positive,negative},profile,kind).positive),[negativeText,setNegativeText]=useState(()=>editorResult({positive,negative},profile,kind).negative),[busy,setBusy]=useState(loadOnOpen),[copyStatus,setCopyStatus]=useState(initialNotice),[downloadStatus,setDownloadStatus]=useState(''),[downloading,setDownloading]=useState(false),[reviewOpen,setReviewOpen]=useState(false);
- const [loadFailed,setLoadFailed]=useState(false);
+ const [loadFailed,setLoadFailed]=useState(false),[quiet,setQuiet]=useState(copyIsArmed);
  const dialog=useRef<HTMLDialogElement>(null),opening=useRef(false),requestVersion=useRef(0),positiveField=useRef<HTMLTextAreaElement>(null),negativeField=useRef<HTMLTextAreaElement>(null);
  const initial=editorResult({positive,negative,warnings,attachments,appearanceStates,seconds},profile,kind);
  const warningsKey=JSON.stringify(warnings),attachmentsKey=JSON.stringify(attachments),appearanceStatesKey=JSON.stringify(appearanceStates);
- useEffect(()=>{dialog.current?.showModal();return()=>{requestVersion.current++;dialog.current?.close();};},[]);
+ useEffect(()=>()=>{requestVersion.current++;dialog.current?.close();},[]);
+ useEffect(()=>{if(!quiet&&dialog.current&&!dialog.current.open)dialog.current.showModal();},[quiet]);
  useEffect(()=>{if(loadOnOpen&&reload&&!opening.current){opening.current=true;void load(savedProfile(kind,profile||defaultProfile),selectedAppearance,false);}},[]);
  useEffect(()=>{if(loadOnOpen)return;setSelectedProfile(savedProfile(kind,profile||defaultProfile));setAppearance(selectedAppearance);requestVersion.current++;setCompiled(initial);setText(initial.positive);setNegativeText(initial.negative);setCopyStatus(initialNotice);},[profile,positive,negative,seconds,warningsKey,attachmentsKey,appearanceStatesKey,selectedAppearance,initialNotice,loadOnOpen,kind,defaultProfile]);
  const isEdited=()=>text!==compiled.positive||negativeText!==compiled.negative;
@@ -71,6 +72,15 @@ function PromptWorkspace({title,kind,contentKey,promptTypes,promptType,onPromptT
  const informationalFindings=findings.filter(warning=>warning.level==='info');
  const blockingKey=blockingFindings.map(warning=>warning.code??warning.message).join('|');
  useEffect(()=>{if(blockingFindings.length)setReviewOpen(true);},[blockingKey]);
+ useEffect(()=>dropArmedCopy,[]);
+ useEffect(()=>{
+  if(busy)return;
+  if(loadFailed||blockingFindings.length||!text.trim()){dropArmedCopy();setQuiet(false);return;}
+  void copyArmed(clipboardText)?.then(copied=>{
+   if(copied){onCopied?.();onClose();return;}
+   setQuiet(false);setCopyStatus('Tap Copy Prompt to copy it.');
+  });
+ },[busy,loadFailed,blockingKey,clipboardText]);
  const downloadAll=async()=>{
   const available=(compiled.attachments??[]).filter(attachmentAvailable);
   if(!available.length){setDownloadStatus('No available references to download.');return;}
@@ -99,7 +109,7 @@ function PromptWorkspace({title,kind,contentKey,promptTypes,promptType,onPromptT
    setCopyStatus('Your browser didn’t allow copying. The text is selected: tap Copy in the menu, or copy it by hand.');
   }
  };
- return <dialog className="external-prompt-dialog" ref={dialog} aria-label={title} aria-modal="true" onCancel={event=>{event.preventDefault();onClose();}}>
+ return <dialog className="external-prompt-dialog" style={quiet?{display:'none'}:undefined} ref={dialog} aria-label={title} aria-modal="true" onCancel={event=>{event.preventDefault();onClose();}}>
   <div className="dialog-title"><h2>{title}</h2><button type="button" className="icon" aria-label="Close" onClick={onClose}><X/></button></div>
   <div className="form dialog-form external-prompt-content">
    {promptTypes&&onPromptTypeChange&&<label>Prompt type<select aria-label="Prompt type" value={promptType} onChange={event=>{if(isEdited()&&!window.confirm('Discard your temporary prompt edits and load the selected prompt type?'))return;onPromptTypeChange(event.target.value);}}>{promptTypes.map(type=><option key={type.id} value={type.id}>{type.label}</option>)}</select></label>}

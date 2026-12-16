@@ -1,3 +1,4 @@
+import {keepCopyPopups} from './helpers/popup-copy.mjs';
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import {chromium} from 'playwright-core';
@@ -9,7 +10,7 @@ test('current image/video editor, exact preview and clipboard stay synchronized 
  const sheet=(await f.get(setup.scope)).body,opening=sheet.openingFrameApproval.openings[0].fingerprint,keyframe=sheet.assets.find(row=>row.fullFrame&&row.fingerprint!==opening).fingerprint;
  const browser=await chromium.launch({executablePath:process.env.WANDERER_BROWSER,args:['--no-sandbox','--disable-dev-shm-usage']});t.after(()=>browser.close());
  const context=await browser.newContext({viewport:{width:390,height:844}});await context.grantPermissions(['clipboard-read','clipboard-write'],{origin:f.url()});
- const page=await context.newPage();page.setDefaultTimeout(10000);
+ const page=await context.newPage();await keepCopyPopups(page);page.setDefaultTimeout(10000);
  let delayed='',delayedProfile='',release,started;
  const marker=(type,profile)=>`Current ${type} prompt for ${profile}. A traveler stands beside the stone doorway.`;
  await page.route('**/sequences/prompt/**',async route=>{

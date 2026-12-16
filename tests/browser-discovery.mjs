@@ -1,4 +1,5 @@
 // Story Discovery: the tab, saving without a project, and the conversation list at desktop, tablet and phone widths.
+import {keepCopyPopups} from './helpers/popup-copy.mjs';
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import {chromium} from 'playwright-core';
@@ -12,7 +13,7 @@ test('ideas are saved, found, renamed, deleted and kept across a reload',async t
   const shot=async(page,name)=>{if(process.env.WANDERER_DISCOVERY_SCREENSHOT)await page.screenshot({path:`${process.env.WANDERER_DISCOVERY_SCREENSHOT}-${name}.png`});};
   for(const [width,height] of [[1280,900],[800,900],[390,844],[375,667],[320,700]]){
     const phone=width<=870,idea=`A lighthouse at ${width} hears the sea`;
-    const page=await chrome.newPage({viewport:{width,height}}),errors=[];
+    const page=await chrome.newPage({viewport:{width,height}}),errors=[];await keepCopyPopups(page);
     page.on('pageerror',e=>errors.push(e.message));
     await page.goto(f.url()+'/',{waitUntil:'domcontentloaded'});
     const nav=page.getByRole('navigation',{name:'Main navigation'});
@@ -101,7 +102,7 @@ test('a reply is confirmed, shown as cards, cancelled, retried, copied and impor
   for(const [width,height] of [[1280,900],[390,844]]){
     const p=provider(),f=await app(t,{creativeAdapters:p.adapters});
     assert.equal((await f.post('/ai/routes',{default:{provider:'Codex',model:'fixture-model',reasoning:'default'},overrides:{}})).status,200);
-    const page=await chrome.newPage({viewport:{width,height}}),errors=[];
+    const page=await chrome.newPage({viewport:{width,height}}),errors=[];await keepCopyPopups(page);
     page.on('pageerror',e=>errors.push(e.message));
     const shot=async name=>{if(process.env.WANDERER_DISCOVERY_SCREENSHOT)await page.screenshot({path:`${process.env.WANDERER_DISCOVERY_SCREENSHOT}-${width}-${name}.png`});};
     const fits=async()=>assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth)<=width,`overflow at ${width}px`);
@@ -167,7 +168,7 @@ test('stories are saved, refined, copied, edited, found again and kept after the
     const p=provider(),f=await app(t,{creativeAdapters:p.adapters});
     await f.post('/ai/routes',{default:{provider:'Codex',model:'fixture-model',reasoning:'default'},overrides:{}});
     const context=await chrome.newContext({viewport:{width,height},permissions:['clipboard-read','clipboard-write']});
-    const page=await context.newPage(),errors=[];
+    const page=await context.newPage(),errors=[];await keepCopyPopups(page);
     page.on('pageerror',e=>errors.push(e.message));
     const shot=async name=>{if(process.env.WANDERER_DISCOVERY_SCREENSHOT)await page.screenshot({path:`${process.env.WANDERER_DISCOVERY_SCREENSHOT}-${width}-${name}.png`});};
     const fits=async()=>assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth)<=width,`overflow at ${width}px`);
@@ -246,7 +247,7 @@ test('research shows findings and searched sources, and says when a provider can
         cards:[{title:'The Daily Log',premise:'A log with one extra entry.',genre:'Mystery',hook:'',type:'Fact-based',details:'',durationSeconds:60,revises:0,sources:[page1.url]}]}};}}}});
     const route=provider=>f.post('/ai/routes',{default:{provider,model:'fixture-model',reasoning:'default'},overrides:{}});
     await route('Codex');
-    const page=await chrome.newPage({viewport:{width,height}}),errors=[];
+    const page=await chrome.newPage({viewport:{width,height}}),errors=[];await keepCopyPopups(page);
     page.on('pageerror',e=>errors.push(e.message));
     const shot=async name=>{if(process.env.WANDERER_DISCOVERY_SCREENSHOT)await page.screenshot({path:`${process.env.WANDERER_DISCOVERY_SCREENSHOT}-${width}-${name}.png`});};
     const fits=async()=>assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth)<=width,`overflow at ${width}px`);
@@ -286,7 +287,7 @@ test('a story fills the normal new-video screen, asks before replacing a draft, 
   for(const [width,height] of [[1280,900],[390,844]]){
     const p=provider(),f=await app(t,{creativeAdapters:p.adapters});
     await f.post('/ai/routes',{default:{provider:'Codex',model:'fixture-model',reasoning:'default'},overrides:{}});
-    const page=await chrome.newPage({viewport:{width,height}}),errors=[];
+    const page=await chrome.newPage({viewport:{width,height}}),errors=[];await keepCopyPopups(page);
     page.on('pageerror',e=>errors.push(e.message));
     const shot=async name=>{if(process.env.WANDERER_DISCOVERY_SCREENSHOT)await page.screenshot({path:`${process.env.WANDERER_DISCOVERY_SCREENSHOT}-${width}-${name}.png`});};
     const discover=()=>page.getByRole('navigation',{name:'Main navigation'}).getByRole('button',{name:'Story Discovery'}).click();
@@ -332,7 +333,7 @@ test('keyboard focus stays visible and in place, and a reply is announced',async
   t.after(()=>chrome.close());
   const p=provider(),f=await app(t,{creativeAdapters:p.adapters});
   await f.post('/ai/routes',{default:{provider:'Codex',model:'fixture-model',reasoning:'default'},overrides:{}});
-  const page=await chrome.newPage({viewport:{width:1280,height:800}});
+  const page=await chrome.newPage({viewport:{width:1280,height:800}});await keepCopyPopups(page);
   await page.goto(f.url()+'/',{waitUntil:'domcontentloaded'});
   await page.getByRole('navigation',{name:'Main navigation'}).getByRole('button',{name:'Story Discovery'}).click();
   await page.getByRole('textbox',{name:'Your story idea'}).fill('Ideas about a lighthouse');
@@ -365,7 +366,7 @@ test('seven tab labels fit narrow phones even in a wide font',async t=>{
   t.after(()=>chrome.close());
   const f=await app(t,{creativeAdapters:{}});
   for(const width of [320,360,390]){
-    const page=await chrome.newPage({viewport:{width,height:700}});
+    const page=await chrome.newPage({viewport:{width,height:700}});await keepCopyPopups(page);
     await page.goto(f.url()+'/',{waitUntil:'domcontentloaded'});
     await page.addStyleTag({content:'.sidebar nav button,.sidebar nav button *{font-family:Verdana,sans-serif!important;letter-spacing:.2px!important}'});
     const nav=page.getByRole('navigation',{name:'Main navigation'});

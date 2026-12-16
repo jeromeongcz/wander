@@ -1,3 +1,4 @@
+import {keepCopyPopups} from './helpers/popup-copy.mjs';
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import {chromium} from 'playwright-core';
@@ -18,7 +19,7 @@ for(const width of [1280,390]){
 
     const browser=await chromium.launch({executablePath:process.env.WANDERER_BROWSER,args:['--no-sandbox']});
     t.after(()=>browser.close());
-    const page=await (await browser.newContext({viewport:{width,height:844}})).newPage();
+    const page=await (await browser.newContext({viewport:{width,height:844}})).newPage();await keepCopyPopups(page);
     const errors=[],generations=[];
     page.on('pageerror',error=>errors.push(error.message));
     page.on('request',request=>{if(/\/imagegen\/(plan|batch|generate)$/.test(new URL(request.url()).pathname))generations.push(request.url());});
@@ -123,7 +124,7 @@ test('a keyframe can be compared with the state before it',async t=>{
   }
   const browser=await chromium.launch({executablePath:process.env.WANDERER_BROWSER,args:['--no-sandbox']});
   t.after(()=>browser.close());
-  const page=await browser.newPage({viewport:{width:1280,height:844}});
+  const page=await browser.newPage({viewport:{width:1280,height:844}});await keepCopyPopups(page);
   await page.goto(f.url()+'/#project='+setup.id);
   await page.getByRole('button',{name:'Scene Keyframes'}).first().click();
   await page.locator('#gallery-frame-'+keyframe.fingerprint).getByRole('button',{name:/^Version history/}).click();
@@ -145,7 +146,7 @@ for(const width of [1280,390])test('a shot’s pictures are prepared and approve
   }
   const browser=await chromium.launch({executablePath:process.env.WANDERER_BROWSER,args:['--no-sandbox']});
   t.after(()=>browser.close());
-  const page=await browser.newPage({viewport:{width,height:844}});
+  const page=await browser.newPage({viewport:{width,height:844}});await keepCopyPopups(page);
   await page.goto(f.url()+'/#project='+setup.id);
   await page.getByRole('button',{name:'Scene Keyframes'}).first().click();
   const actions=page.getByRole('group',{name:'Artwork actions'});
@@ -170,7 +171,7 @@ for(const refused of [false,true])test(refused?'the shot popup stays open when c
   t.after(()=>browser.close());
   const context=await browser.newContext({viewport:{width:390,height:844}});
   await context.grantPermissions(['clipboard-read','clipboard-write'],{origin:f.url()});
-  const page=await context.newPage();
+  const page=await context.newPage();await keepCopyPopups(page);
   if(refused)await page.addInitScript(()=>{navigator.clipboard.writeText=()=>Promise.reject(new Error('no'));document.execCommand=()=>false;});
   await page.goto(f.url()+'/#project='+setup.id);
   await page.getByRole('button',{name:'Scene Keyframes'}).first().click();
@@ -194,7 +195,7 @@ for(const width of [1280,390])test('the upload progress bar stays in view beside
   const setup=await sequenceControlFixture(f,{prepare:false,fullFrame:true,animated:true,shotLengths:[7,3],duration:10});
   const browser=await chromium.launch({executablePath:process.env.WANDERER_BROWSER,args:['--no-sandbox']});
   t.after(()=>browser.close());
-  const height=560,page=await browser.newPage({viewport:{width,height}});
+  const height=560,page=await browser.newPage({viewport:{width,height}});await keepCopyPopups(page);
   // Each upload waits to be let through, so the bar can be read part way.
   const held=[];
   await page.route('**/sequences/import/**',route=>{held.push(route);});
@@ -229,7 +230,7 @@ test('approving after the upload has its own measured progress bar',async t=>{
   const setup=await sequenceControlFixture(f,{prepare:false,fullFrame:true,animated:true,shotLengths:[7,3],duration:10});
   const browser=await chromium.launch({executablePath:process.env.WANDERER_BROWSER,args:['--no-sandbox']});
   t.after(()=>browser.close());
-  const page=await browser.newPage({viewport:{width:390,height:844}});
+  const page=await browser.newPage({viewport:{width:390,height:844}});await keepCopyPopups(page);
   const held=[];
   await page.route('**/sequences/approve-frames',route=>{held.push(route);});
   const release=async()=>{for(let n=0;!held.length&&n<600;n++)await page.waitForTimeout(25);await held.shift().continue();};
@@ -255,7 +256,7 @@ for(const width of [1280,390])test('shot preview has its keyframe dots on the pr
   const setup=await sequenceControlFixture(f,{prepare:false,fullFrame:true,animated:true,shotLengths:[7,3],duration:10});
   const browser=await chromium.launch({executablePath:process.env.WANDERER_BROWSER,args:['--no-sandbox']});
   t.after(()=>browser.close());
-  const page=await browser.newPage({viewport:{width,height:900}});
+  const page=await browser.newPage({viewport:{width,height:900}});await keepCopyPopups(page);
   await page.goto(f.url()+'/#project='+setup.id);
   await page.getByRole('button',{name:'Scene Keyframes'}).first().click();
   await page.locator('#shot-upload-images').click();
@@ -297,7 +298,7 @@ for(const [ready,width] of [[true,1280],[false,390]])test('a scene plays all its
   const setup=await sequenceControlFixture(f,{prepare:ready,distinct:true,fullFrame:true,animated:true,shotLengths:[7,3],duration:10});
   const browser=await chromium.launch({executablePath:process.env.WANDERER_BROWSER,args:['--no-sandbox']});
   t.after(()=>browser.close());
-  const page=await browser.newPage({viewport:{width,height:900}});
+  const page=await browser.newPage({viewport:{width,height:900}});await keepCopyPopups(page);
   const errors=[];page.on('pageerror',error=>errors.push(error.message));
   await page.goto(f.url()+'/#project='+setup.id);
   await page.getByRole('button',{name:'Scene Keyframes'}).first().click();
@@ -343,7 +344,7 @@ test('a scene shows its pictures at once and is not rebuilt when opened again',a
   const setup=await sequenceControlFixture(f,{prepare:true,distinct:true,fullFrame:true,animated:true,shotLengths:[7,3],duration:10});
   const browser=await chromium.launch({executablePath:process.env.WANDERER_BROWSER,args:['--no-sandbox']});
   t.after(()=>browser.close());
-  const page=await browser.newPage({viewport:{width:1280,height:900}});
+  const page=await browser.newPage({viewport:{width:1280,height:900}});await keepCopyPopups(page);
   // Scene-wide requests wait until let through, so what shows meanwhile can be seen.
   const held=[];let asked=0,open=false;
   await page.route('**/sequences/preview',route=>{
@@ -376,7 +377,7 @@ for(const width of [1280,390])test('a scene copies one prompt for all its shots 
   const browser=await chromium.launch({executablePath:process.env.WANDERER_BROWSER,args:['--no-sandbox']});
   t.after(()=>browser.close());
   const context=await browser.newContext({viewport:{width,height:900},permissions:['clipboard-read','clipboard-write']});
-  const page=await context.newPage();
+  const page=await context.newPage();await keepCopyPopups(page);
   const errors=[];page.on('pageerror',error=>errors.push(error.message));
   await page.goto(f.url()+'/#project='+setup.id);
   await page.getByRole('button',{name:'Scene Keyframes'}).first().click();
@@ -413,7 +414,7 @@ for(const [ready,width] of [[true,1280],[false,390]])test('all scenes plays ever
   const setup=await sequenceControlFixture(f,{prepare:ready,distinct:true,fullFrame:true,animated:true,shotLengths:[7,3],duration:10});
   const browser=await chromium.launch({executablePath:process.env.WANDERER_BROWSER,args:['--no-sandbox']});
   t.after(()=>browser.close());
-  const page=await browser.newPage({viewport:{width,height:900}});
+  const page=await browser.newPage({viewport:{width,height:900}});await keepCopyPopups(page);
   const errors=[];page.on('pageerror',error=>errors.push(error.message));
   let asked=0;page.on('request',request=>{if(request.url().endsWith('/sequences/preview'))asked++;});
   await page.goto(f.url()+'/#project='+setup.id);
