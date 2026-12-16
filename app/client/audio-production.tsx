@@ -24,39 +24,52 @@ export function AudioProduction({ jobs }: { jobs: Job[] }) {
   }, []);
   useEffect(() => { void load(); }, [load]);
 
+  const go = (id: string) => document.getElementById(id)?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  const sections = [['audio-sec-library', 'Library'], ['audio-sec-voices', 'Voices'], ['audio-sec-studio', 'Narration and mixing'], ['audio-sec-system', 'This computer']] as const;
+  const tiles = overview && [[overview.profiles.draft + overview.profiles.approved, 'Voice profiles'], [overview.profiles.approved, 'Approved voices'], [overview.profiles.archived, 'Archived'], [overview.globalAssets, 'Library files'], [overview.globalJobs, 'Audio jobs']] as const;
+
   return <section className="audio-production">
-    <div className="line"><div><span className="eyebrow">VOICES AND RECORDINGS</span><h1>Audio Production</h1></div></div>
-    <p className="muted">Voices and recordings that belong to WanderHub, not to one video. Add your recordings, choose clean samples, then create a voice, test it and approve it. Everything stays on this computer.</p>
+    <header className="audio-hero">
+      <div><span className="eyebrow">VOICES AND RECORDINGS</span><h1>Audio Production</h1>
+        <p className="muted">Voices and recordings that belong to WanderHub, not to one video. Add your recordings, choose clean samples, create a voice, test and approve it, then narrate and mix. Everything stays on this computer.</p></div>
+      {tiles && <div className="audio-summary" aria-label="Overview">{tiles.map(([n, label]) => <div className="audio-tile" key={label}><strong>{n}</strong><span>{label}</span></div>)}</div>}
+    </header>
     {error && <p role="alert" className="audio-error">{error}</p>}
     {!overview && !error && <p role="status">Loading the audio workspace…</p>}
     {overview && <>
-      <div className="audio-summary" aria-label="Overview">
-        <div className="panel"><strong>{overview.profiles.draft + overview.profiles.approved}</strong><span>Voice profiles</span></div>
-        <div className="panel"><strong>{overview.profiles.approved}</strong><span>Approved</span></div>
-        <div className="panel"><strong>{overview.globalAssets}</strong><span>Library files</span></div>
-        <div className="panel"><strong>{overview.globalJobs}</strong><span>Audio jobs</span></div>
-      </div>
+      <nav className="audio-nav" aria-label="Audio Production sections">{sections.map(([id, label]) => <button type="button" key={id} onClick={() => go(id)}>{label}</button>)}</nav>
 
-      <div className="panel audio-resources" aria-labelledby="audio-resources-title">
-        <h2 id="audio-resources-title">Local Resources</h2>
-        <p className="muted">Optional tools on this computer. Nothing here installs or downloads on its own.</p>
-        <ul>{overview.resources.map(r => <li key={r.id} data-state={r.state}>
-          <div><strong>{r.name}</strong><span className="pill" data-state={r.state}>{stateText[r.state]}</span></div>
-          <p>{r.detail}</p>
-        </li>)}</ul>
-      </div>
+      <section id="audio-sec-library" className="audio-section" aria-label="Library">
+        <p className="audio-eyebrow">1 · Library</p>
+        <AudioLibrary jobs={jobs} onChange={() => void load()} />
+      </section>
 
-      <EngineCard jobs={jobs} onChange={() => void load()} />
+      <section id="audio-sec-voices" className="audio-section audio-cols" aria-label="Voices">
+        <p className="audio-eyebrow">2 · Voices</p>
+        <div className="audio-col wide"><VoiceProfiles jobs={jobs} onChange={() => void load()} /></div>
+        <div className="audio-col narrow"><EngineCard jobs={jobs} onChange={() => void load()} /></div>
+      </section>
 
-      <AudioLibrary jobs={jobs} onChange={() => void load()} />
+      <section id="audio-sec-studio" className="audio-section audio-cols" aria-label="Narration and mixing">
+        <p className="audio-eyebrow">3 · Narration and mixing</p>
+        <div className="audio-col wide"><NarrationStudio jobs={jobs} onChange={() => void load()} /></div>
+        <div className="audio-col narrow"><MixPanel jobs={jobs} onChange={() => void load()} /></div>
+      </section>
 
-      <VoiceProfiles jobs={jobs} onChange={() => void load()} />
-
-      <NarrationStudio jobs={jobs} onChange={() => void load()} />
-
-      <MixPanel jobs={jobs} onChange={() => void load()} />
-
-      <ValidationPanel />
+      <section id="audio-sec-system" className="audio-section audio-cols even" aria-label="This computer">
+        <p className="audio-eyebrow">4 · This computer</p>
+        <div className="audio-col">
+          <div className="panel audio-resources" aria-labelledby="audio-resources-title">
+            <h2 id="audio-resources-title">Local Resources</h2>
+            <p className="muted">Optional tools on this computer. Nothing here installs or downloads on its own.</p>
+            <ul>{overview.resources.map(r => <li key={r.id} data-state={r.state}>
+              <div><strong>{r.name}</strong><span className="pill" data-state={r.state}>{stateText[r.state]}</span></div>
+              <p>{r.detail}</p>
+            </li>)}</ul>
+          </div>
+        </div>
+        <div className="audio-col"><ValidationPanel /></div>
+      </section>
     </>}
   </section>;
 }

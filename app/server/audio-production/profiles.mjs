@@ -137,6 +137,43 @@ export function createVoiceProfiles({ store, now = () => Date.now() }) {
     return profileOut(get('SELECT * FROM voice_profiles WHERE id=?', profileId));
   }
 
+  /** Rename a profile. Its versions, consent records and tests are not touched. */
+  function rename(profileId, { name } = {}) {
+    need(profileId);
+    run('UPDATE voice_profiles SET name=?, updated=? WHERE id=?', text(name, 'A name', 80), now(), profileId);
+    return profileOut(get('SELECT * FROM voice_profiles WHERE id=?', profileId));
+  }
+
+  /** Bring an archived profile back: approved when one of its versions is approved, otherwise a draft. */
+  function restore(profileId) {
+    const row = need(profileId);
+    if (row.state !== 'archived') fail(409, 'Only an archived voice profile can be restored.');
+    const approved = !!get("SELECT 1 FROM voice_profile_versions WHERE profile_id=? AND state='approved'", profileId);
+    run('UPDATE voice_profiles SET state=?, updated=? WHERE id=?', approved ? 'approved' : 'draft', now(), profileId);
+    return profileOut(get('SELECT * FROM voice_profiles WHERE id=?', profileId));
+  }
+
+  /**
+   * Delete a profile for good, with its versions and consent records. Recordings, samples and test clips stay in the library.
+   * Refused while a narration still speaks in one of its versions: that narration would lose its voice.
+   */
+  function remove(profileId) {
+    const row = need(profileId), versions = all('SELECT id FROM voice_profile_versions WHERE profile_id=?', profileId).map(v => v.id);
+    const marks = versions.map(() => '?').join(',');
+    let users = [];
+    if (versions.length) try {
+      users = all(`SELECT DISTINCT title FROM narrations WHERE version_id IN (${marks})
+        UNION SELECT DISTINCT n.title FROM narration_voices v JOIN narrations n ON n.id=v.narration_id WHERE v.version_id IN (${marks})`, ...versions, ...versions).map(r => r.title);
+    } catch { /* narrations have not been set up, so none use this voice */ }
+    if (users.length) fail(409, `This voice is used by ${users.length === 1 ? 'the narration' : 'the narrations'} ${users.map(t => `“${t}”`).join(', ')}. Delete ${users.length === 1 ? 'it' : 'them'} or give ${users.length === 1 ? 'it' : 'them'} another voice first.`);
+    tx(() => {
+      if (versions.length) try { run(`UPDATE audio_generations SET version_id=NULL WHERE version_id IN (${marks})`, ...versions); } catch { /* the library has not made its tables yet */ }
+      run('DELETE FROM voice_profile_versions WHERE profile_id=?', profileId);
+      run('DELETE FROM voice_profiles WHERE id=?', profileId);
+    });
+    return { removed: row.id, versions: versions.length };
+  }
+
   const counts = () => {
     const out = { draft: 0, approved: 0, archived: 0 };
     for (const row of all('SELECT state, count(*) AS n FROM voice_profiles GROUP BY state')) out[row.state] = row.n;
@@ -145,7 +182,7 @@ export function createVoiceProfiles({ store, now = () => Date.now() }) {
   const globalAssets = () => get("SELECT count(*) AS n FROM assets WHERE owner='global'").n;
   const globalJobs = () => get("SELECT count(*) AS n FROM jobs WHERE scope='global'").n;
 
-  return { list, create, addVersion, approve, archive, counts, globalAssets, globalJobs, forTest, forNarration, markTested };
+  return { list, create, addVersion, approve, archive, rename, restore, remove, counts, globalAssets, globalJobs, forTest, forNarration, markTested };
 }
 
 /** What the Audio Production page shows as local resources. It only reports state; nothing is started or downloaded. */

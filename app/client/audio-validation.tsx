@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { request } from './api.ts';
+import { TextDownload } from './audio-download.tsx';
 
 type Item = { id: string; name: string; state: 'works' | 'needs-setup' | 'unavailable'; detail: string };
 type Report = { computer: { osName: string; osRelease: string; arch: string; memoryGb: number; diskFreeGb: number | null }; tools: { id: string; name: string; state: 'ready' | 'missing'; detail: string }[]; features: Item[];
@@ -27,7 +28,7 @@ export function ValidationPanel() {
         <li key={f.id} data-state={f.state}><div><strong>{f.name}</strong><span className="pill" data-state={f.state}>{label[f.state]}</span></div><p>{f.detail}</p></li>)}</ul>
       <p className={report.verified.matchesThisComputer ? 'audio-note' : 'audio-error'}>{report.verified.matchesThisComputer ? 'This kind of computer is the one the features were tested on.' : 'This kind of computer has not been tested.'} Tested: {report.verified.tested.join('; ')}. Not tested: {report.verified.notTested.join(', ')}.</p>
       {report.measured.engine && <p className="muted">Measured on this computer from {report.measured.engine.clips} voice clips: the engine loads in {report.measured.engine.loadSeconds} s, speaks at {report.measured.engine.realTimeFactor}× real time, and used up to {report.measured.engine.peakMemoryGb} GB.</p>}
-      <div className="inline"><button type="button" onClick={() => void copy()}>Copy report</button>{copied && <span role="status" className="audio-note">Copied.</span>}</div>
+      <div className="inline"><button type="button" onClick={() => void copy()}>Copy report</button><TextDownload filename="audio-production-report.txt" text={report.text} label="Download report" />{copied && <span role="status" className="audio-note">Copied.</span>}</div>
       <textarea readOnly rows={6} value={report.text} aria-label="Report text" />
     </>}
   </div>;

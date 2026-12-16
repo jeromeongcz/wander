@@ -329,9 +329,9 @@ export async function start({port=4318, dir=join(mainDir,'workspace'), developme
     const a=get('SELECT * FROM assets WHERE id=?',id)??expect(audioSources.lookup(id),'Asset');
     return rangeResponse(req,res,join(media,a.id),a.mime);
   }
-  async function rangeResponse(req,res,file,mime) {
+  async function rangeResponse(req,res,file,mime,downloadName=null) {
     const {size}=await stat(file);
-    const baseHeaders={'content-type':mime,'accept-ranges':'bytes','cache-control':'private, max-age=3600'};
+    const baseHeaders={'content-type':mime,'accept-ranges':'bytes','cache-control':'private, max-age=3600',...(downloadName?{'content-disposition':`attachment; filename*=UTF-8''${encodeURIComponent(downloadName)}`}:{})};
     const range=req.headers.range;
     let startByte=0,endByte=size-1;
     if (range) {
@@ -438,14 +438,17 @@ export async function start({port=4318, dir=join(mainDir,'workspace'), developme
         if(enhanceItem&&method==='POST')return enhanceItem[2]==='enhance'?reply(res,202,enhancer.enhance(enhanceItem[1],await jsonBody(req,2_000))):reply(res,200,enhancer.cancel(enhanceItem[1]));
         const libraryItem=new RegExp(`^/api/audio-production/library/(${uuid})(/file|/cancel|/analyse|/samples)?$`).exec(p);
         if(libraryItem&&method==='PUT'&&!libraryItem[2])return reply(res,200,audioLibrary.describe(libraryItem[1],await jsonBody(req,4_000)));
-        if(libraryItem&&method==='GET'&&libraryItem[2]==='/file'){const f=audioLibrary.file(libraryItem[1]);return rangeResponse(req,res,f.path,f.mime);}
+        if(libraryItem&&method==='GET'&&libraryItem[2]==='/file'){const f=audioLibrary.file(libraryItem[1]);return rangeResponse(req,res,f.path,f.mime,url.searchParams.get('download')==='1'?f.name:null);}
         if(libraryItem&&method==='POST'&&libraryItem[2]==='/cancel')return reply(res,202,audioLibrary.cancel(libraryItem[1]));
         if(libraryItem&&method==='POST'&&libraryItem[2]==='/analyse')return reply(res,202,audioLibrary.analyse(libraryItem[1]));
         if(libraryItem&&method==='POST'&&libraryItem[2]==='/samples'){const made=await audioLibrary.createSample(libraryItem[1],await jsonBody(req,2_000));publish();return reply(res,201,made);}
         if(libraryItem&&method==='DELETE'&&!libraryItem[2])return reply(res,200,await audioLibrary.remove(libraryItem[1]));
-        const profileTail=new RegExp(`^/api/audio-production/profiles/(${uuid})/(versions|archive)$`).exec(p);
+        const profileOne=new RegExp(`^/api/audio-production/profiles/(${uuid})$`).exec(p);
+        if(profileOne&&method==='PUT'){const done=voiceProfiles.rename(profileOne[1],await jsonBody(req,2_000));publish();return reply(res,200,done);}
+        if(profileOne&&method==='DELETE'){const done=voiceProfiles.remove(profileOne[1]);publish();return reply(res,200,done);}
+        const profileTail=new RegExp(`^/api/audio-production/profiles/(${uuid})/(versions|archive|restore)$`).exec(p);
         if(profileTail&&method==='POST'){
-          const made=profileTail[2]==='versions'?voiceProfiles.addVersion(profileTail[1],await jsonBody(req,16_000)):voiceProfiles.archive(profileTail[1]);
+          const made=profileTail[2]==='versions'?voiceProfiles.addVersion(profileTail[1],await jsonBody(req,16_000)):profileTail[2]==='restore'?voiceProfiles.restore(profileTail[1]):voiceProfiles.archive(profileTail[1]);
           publish();return reply(res,profileTail[2]==='versions'?201:200,made);
         }
         const versionApprove=new RegExp(`^/api/audio-production/versions/(${uuid})/approve$`).exec(p);

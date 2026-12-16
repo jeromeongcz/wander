@@ -1,3 +1,13 @@
+## Audio Production — page redesign, voice management and downloads (2026-12-16)
+
+No new engine, download, paid API or visual generation.
+
+- **Page:** Audio Production uses the whole width. A banner with the totals (voice profiles, approved, archived, library files, jobs), a section bar (Library, Voices, Narration and mixing, This computer) and four sections: the library with its recordings in two or three columns on a wide screen, voices beside the engine, narration beside mixing, and the local resources beside the computer check. One column below 1100 px. Checked at 1600, 900, 390 and 320 px with no sideways scrolling.
+- **Voice profiles:** rename, archive, **restore** an archived one, and **delete for good**. Delete asks first, names what goes (the profile, its versions and permission records) and what stays (recordings, samples and test clips stay in the library). It is refused with the narration names when a narration still uses the voice. Models and engine files are never touched.
+- **Downloads:** any ready library file (recordings, extracted audio, samples' sources, generated clips, enhanced copies and mixes) under its own name; each generated test clip; a narration's script as text (the whole narration was already downloadable); a voice's permission and test record as JSON; and the computer report as text. Text files are made in the page; nothing is sent anywhere.
+- Checks: unit 5 new tests (rename, restore, delete, delete refused while used, download header); browser test `browser-audio-redesign.mjs` (4 widths, download, rename, archive, restore, delete with Keep, report download).
+- Not done: no bulk download as one archive, no undo for a deleted profile, no drag and drop reordering, no change to what the engine can do.
+
 ## Audio Production — Phase 11: Cross-platform validation and final documents (2026-12-16)
 
 Looking, not assuming. No new engine, download, paid API or visual generation.

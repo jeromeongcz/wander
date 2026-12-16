@@ -1,3 +1,4 @@
+import { TextDownload } from './audio-download.tsx';
 import { useCallback, useEffect, useState } from 'react';
 import { request } from './api.ts';
 import { Progress } from './progress.tsx';
@@ -44,7 +45,8 @@ function NarrationCard({ n, voices, jobs, jobId, onJob, onChange, onError }: { n
     {!running && job?.state === 'failed' && <p role="alert" className="audio-error">{job.detail ?? 'The narration failed.'} The sentences that finished were kept.</p>}
     {!running && job?.state === 'cancelled' && <p role="status" className="muted">Cancelled. The sentences that finished were kept.</p>}
     {n.finalId && <div className="narration-final"><h4>Whole narration</h4><audio controls preload="none" src={file(n.finalId)} aria-label={`Play ${n.title}`} />
-      <a href={file(n.finalId)} download={`${n.title}.wav`}>Download WAV</a></div>}
+      <a className="download-link" href={file(n.finalId)} download={`${n.title}.wav`}>Download WAV</a></div>}
+    <div className="narration-script-download"><TextDownload filename={`${n.title.replace(/[^\w.-]+/g, '-')}-script.txt`} text={n.text} label="Download script" /></div>
     <details><summary>Sentences ({n.segments.filter(s => s.state === 'ready').length} of {n.segments.length} spoken)</summary>
       <ol className="narration-segments">{n.segments.map(s => <li key={s.id} data-state={s.state}>
         <span>{s.speaker && <strong>{s.speaker}: </strong>}{s.text}</span>
