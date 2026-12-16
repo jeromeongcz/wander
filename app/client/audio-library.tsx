@@ -6,7 +6,7 @@ import { AnalysisPanel, type Analysis } from './audio-analysis.tsx';
 import type { Job } from '../shared/model.ts';
 
 export type LibraryEntry = { id: string; kind: 'audio' | 'video'; name: string; mime: string; bytes: number; duration: number; sampleRate: number | null; channels: number | null;
-  width: number | null; height: number | null; status: 'ready' | 'extracting' | 'failed'; detail: string | null; sourceId: string | null; derivedId: string | null; jobId: string | null; created: number; role: 'original' | 'extracted' | 'sample' | 'generated' | 'enhanced'; note: string | null; synthetic: boolean; usedIn: { projects: number; narrations: string[] }; enhancement: { sourceId: string; preset: string; steps: string[]; created: number; before: { lufs: number | null; truePeak: number | null }; after: { lufs: number | null; truePeak: number | null } } | null; generation: { engine: string; engineVersion: string | null; text: string; language: string; seed: number | null; referenceId: string; created: number; versionId: string | null; batchId: string | null; review: { naturalness: number; similarity: number; note: string | null; reviewedAt: number } | null } | null; window: { start: number; end: number } | null;
+  width: number | null; height: number | null; status: 'ready' | 'extracting' | 'failed'; detail: string | null; sourceId: string | null; derivedId: string | null; jobId: string | null; created: number; role: 'original' | 'extracted' | 'sample' | 'generated' | 'enhanced' | 'mix'; mix: { voiceId: string; musicId: string; settings: { musicDb: number; duck: boolean; fadeIn: number; fadeOut: number; tail: number }; steps: string[]; rights: { statement: string; confirmedAt: number }; loudness: { lufs: number | null; truePeak: number | null }; created: number } | null; note: string | null; synthetic: boolean; usedIn: { projects: number; narrations: string[] }; enhancement: { sourceId: string; preset: string; steps: string[]; created: number; before: { lufs: number | null; truePeak: number | null }; after: { lufs: number | null; truePeak: number | null } } | null; generation: { engine: string; engineVersion: string | null; text: string; language: string; seed: number | null; referenceId: string; created: number; versionId: string | null; batchId: string | null; review: { naturalness: number; similarity: number; note: string | null; reviewedAt: number } | null } | null; window: { start: number; end: number } | null;
   samples: { id: string; start: number; end: number }[]; analysis: { status: 'running' | 'ready' | 'failed'; detail: string | null; jobId: string | null; result: Analysis | null } | null };
 type Limits = { audioMaxBytes: number; videoMaxBytes: number; maxDurationSeconds: number };
 
@@ -68,7 +68,7 @@ export function AudioLibrary({ jobs, onChange }: { jobs: Job[]; onChange: () => 
   };
   const cancel = async (id: string) => { try { await request('/audio-production/library/' + id + '/cancel', {}); } catch (e) { setError(e instanceof Error ? e.message : 'Nothing to cancel.'); } };
 
-  const matches = (e: LibraryEntry) => (show === 'all' || (show === 'recordings' ? ['original', 'extracted'].includes(e.role) : show === 'ai' ? e.synthetic : e.role === 'enhanced'))
+  const matches = (e: LibraryEntry) => (show === 'all' || (show === 'recordings' ? ['original', 'extracted'].includes(e.role) : show === 'ai' ? e.synthetic : ['enhanced', 'mix'].includes(e.role)))
     && (!search.trim() || `${e.name} ${e.note ?? ''}`.toLowerCase().includes(search.trim().toLowerCase()));
   const shown = entries.filter(e => e.role !== 'sample' && matches(e));
   const sourceName = (id: string | null) => entries.find(e => e.id === id)?.name;
@@ -85,14 +85,14 @@ export function AudioLibrary({ jobs, onChange }: { jobs: Job[]; onChange: () => 
     {note && <p role="status" className="audio-note">{note}</p>}
     {entries.filter(e => e.role !== 'sample').length > 1 && <div className="library-filter inline">
       <label>Find<input type="search" value={search} placeholder="Name or note" onChange={ev => setSearch(ev.target.value)} /></label>
-      <label>Show<select value={show} onChange={ev => setShow(ev.target.value as typeof show)}><option value="all">Everything</option><option value="recordings">My recordings and videos</option><option value="ai">AI-generated</option><option value="enhanced">Enhanced copies</option></select></label>
+      <label>Show<select value={show} onChange={ev => setShow(ev.target.value as typeof show)}><option value="all">Everything</option><option value="recordings">My recordings and videos</option><option value="ai">AI-generated</option><option value="enhanced">Enhanced copies and mixes</option></select></label>
     </div>}
     {shown.length === 0 && entries.some(e => e.role !== 'sample') && <p className="muted">Nothing matches. Clear the search or choose Everything.</p>}
     {entries.filter(e => e.role !== 'sample').length === 0 ? <p className="muted">No recordings yet.</p> : <ul className="audio-entries">{shown.map(e => {
       const job = e.jobId ? jobs.find(j => j.id === e.jobId) : undefined;
       return <li key={e.id} data-status={e.status}>
         <div className="audio-entry-head"><strong>{e.name}</strong>
-          <span className="pill">{e.kind === 'video' ? 'Video' : e.role === 'extracted' ? 'Extracted audio' : e.role === 'generated' ? 'Generated by AI' : e.role === 'enhanced' ? (e.synthetic ? 'Enhanced copy, AI voice' : 'Enhanced copy') : 'Audio'}</span>
+          <span className="pill">{e.kind === 'video' ? 'Video' : e.role === 'extracted' ? 'Extracted audio' : e.role === 'generated' ? 'Generated by AI' : e.role === 'enhanced' ? (e.synthetic ? 'Enhanced copy, AI voice' : 'Enhanced copy') : e.role === 'mix' ? (e.synthetic ? 'Mix, AI voice' : 'Mix') : 'Audio'}</span>
           <span className="pill">{clock(e.duration)}</span><span className="pill">{size(e.bytes)}</span>
           {e.status === 'failed' && <span className="pill" data-state="setup">Failed</span>}</div>
         {e.sourceId && <p className="muted">Extracted from “{sourceName(e.sourceId) ?? 'a video'}”. The original video is unchanged.</p>}

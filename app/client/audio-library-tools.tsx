@@ -27,13 +27,14 @@ export function LibraryItemTools({ entry, jobs, copies, onChange, onError }: { e
   return <div className="library-tools">
     {entry.note && !editing && <p className="library-note">{entry.note}</p>}
     <p className="muted">{used.length ? `Used in ${used.join(', ')}.` : 'Not used in a video or narration yet.'}</p>
+    {entry.mix && <p className="audio-note">Mixed from a voice and a music bed{entry.mix.settings.duck ? ', the music lowered while the voice speaks' : ''}, music at {entry.mix.settings.musicDb} dB, fade out {entry.mix.settings.fadeOut} s. Level {lufs(entry.mix.loudness.lufs)}, peak {entry.mix.loudness.truePeak ?? '?'} dB. Music permission confirmed on {new Date(entry.mix.rights.confirmedAt).toLocaleDateString()}: “{entry.mix.rights.statement}”{entry.synthetic ? '. The voice is AI-generated.' : '.'}</p>}
     {e && <p className="audio-note">Enhanced copy ({e.steps.join('; ')}). Level changed from {lufs(e.before.lufs)} to {lufs(e.after.lufs)}, peak {e.after.truePeak ?? '?'} dB. The original is unchanged{entry.synthetic ? '. The voice is still AI-generated.' : '.'}</p>}
     {editing ? <form className="library-edit" onSubmit={ev => { ev.preventDefault(); void act(async () => { await request('/audio-production/library/' + entry.id, { name, note: note.trim() || null }, 'PUT'); setEditing(false); }); }}>
       <label>Name<input value={name} maxLength={200} onChange={ev => setName(ev.target.value)} required /></label>
       <label>Note<input value={note} maxLength={500} placeholder="For example: best take, noisy ending" onChange={ev => setNote(ev.target.value)} /></label>
       <div className="inline"><button type="submit" className="primary" disabled={busy || !name.trim()}>Save</button><button type="button" onClick={() => { setEditing(false); setName(entry.name); setNote(entry.note ?? ''); }}>Cancel</button></div>
     </form> : <button type="button" onClick={() => setEditing(true)}>Rename or add a note</button>}
-    {entry.kind === 'audio' && entry.status === 'ready' && entry.role !== 'enhanced' && entry.role !== 'sample' && <div className="library-enhance">
+    {entry.kind === 'audio' && entry.status === 'ready' && entry.role !== 'enhanced' && entry.role !== 'mix' && entry.role !== 'sample' && <div className="library-enhance">
       <label>Enhance a copy<select value={preset} disabled={running} onChange={ev => setPreset(ev.target.value as typeof preset)}>{PRESETS.map(p => <option key={p.id} value={p.id}>{p.label}</option>)}</select></label>
       <span className="muted">{PRESETS.find(p => p.id === preset)?.help} Makes a new file; the original stays. It does not remove noise or change the voice.</span>
       {running ? <div role="status"><Progress label={job?.stage ?? 'Working'} done={job?.done} total={job?.total} />

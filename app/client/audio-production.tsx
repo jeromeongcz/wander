@@ -4,6 +4,7 @@ import { AudioLibrary } from './audio-library.tsx';
 import { EngineCard } from './audio-engines.tsx';
 import { VoiceProfiles } from './audio-voices.tsx';
 import { NarrationStudio } from './audio-narration.tsx';
+import { MixPanel } from './audio-mix.tsx';
 import type { Job } from '../shared/model.ts';
 
 type Resource = { id: string; name: string; optional: boolean; state: 'ready' | 'setup' | 'none' | 'unknown'; detail: string };
@@ -51,6 +52,8 @@ export function AudioProduction({ jobs }: { jobs: Job[] }) {
       <VoiceProfiles jobs={jobs} onChange={() => void load()} />
 
       <NarrationStudio jobs={jobs} onChange={() => void load()} />
+
+      <MixPanel jobs={jobs} onChange={() => void load()} />
     </>}
   </section>;
 }
