@@ -417,10 +417,20 @@ export async function start({port=4318, dir=join(mainDir,'workspace'), developme
         throw error;
       }
     }
-    const dna=new RegExp(`^/api/discovery/dna(?:/(${uuid})(?:/(duplicate|build|dna|references(?:/(${uuid}))?|revisions/(${uuid})/restore))?)?$`).exec(p);
+    const dna=new RegExp(`^/api/discovery/dna(?:/(${uuid})(?:/(duplicate|build|dna|media|references(?:/(${uuid})(/transcribe|/cancel|/media)?)?|revisions/(${uuid})/restore))?)?$`).exec(p);
     if(dna){
-      const [,id,part,ref,revision]=dna;
+      const [,id,part,ref,refAction,revision]=dna;
       try{
+        if(part==='media'&&method==='POST'){
+          let name;try{name=decodeURIComponent(req.headers['x-file-name']??'');}catch{throw new Fault(400,'Invalid upload headers.');}
+          return reply(res,201,await storyDna.upload(id,{name,language:req.headers['x-language'],size:Number(req.headers['content-length']),stream:req}));
+        }
+        if(ref&&refAction){
+          if(method==='DELETE'&&refAction==='/media')return reply(res,200,storyDna.deleteMedia(id,ref));
+          if(method==='POST'&&refAction==='/cancel')return reply(res,200,storyDna.cancelReference(id,ref));
+          if(method==='POST'&&refAction==='/transcribe')return reply(res,202,await storyDna.transcribe(id,ref,await jsonBody(req,2_000)));
+          throw new Fault(405,'Method not allowed.');
+        }
         if(method==='GET'&&!part)return reply(res,200,id?storyDna.read(id):storyDna.list());
         if(method==='DELETE'&&id&&!part)return reply(res,200,storyDna.remove(id));
         if(method==='DELETE'&&ref)return reply(res,200,storyDna.removeReference(id,ref));
@@ -1032,7 +1042,7 @@ export async function start({port=4318, dir=join(mainDir,'workspace'), developme
     replies=createDiscoveryJobs({store,publish,conversations:discovery,creative,adapters});
     outside=createOutside({store,conversations:discovery});
     library=createLibrary({store,conversations:discovery});
-    storyDna=await createStoryDna({store,dir,publish,creative,adapters});
+    storyDna=await createStoryDna({store,dir,publish,creative,adapters,recognizer,lock:heavyLock,limits:audioLibrary.limits});
     tx(() => {
       for (const job of all("SELECT j.id,j.name,r.kind AS sequence_operation,i.job_id AS scene_import FROM jobs j LEFT JOIN sequence_job_requests r ON r.job_id=j.id LEFT JOIN scene_import_jobs i ON i.job_id=j.id WHERE j.state='running'")) {
         const detail=job.sequence_operation?'WanderHub stopped during this sequence operation. Completed work was kept; retry the saved operation.':

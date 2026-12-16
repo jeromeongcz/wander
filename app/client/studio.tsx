@@ -487,7 +487,7 @@ export function Studio() {
             <ProjectMenu title={p.title} onEdit={()=>{setError('');setEditTarget(p);}} onDelete={()=>{setError('');setDeleteTarget({type:'project',id:p.id,name:p.title});}}/>
           </article>;
         })}</div>:<div className="projects-empty"><span><Clapperboard size={24}/></span><h2>No projects yet</h2><p>Create a video project to start planning your story.</p><button className="primary" disabled={!!pending} onClick={()=>create()}><Plus size={17}/> Create Video</button></div>}</section>}
-      {page==='Story Discovery'&&<StoryDiscovery online={online} route={routeFor(state.aiRoutes,'discovery')} limits={state.aiLimits} jobs={state.jobs.filter(j=>j.process==='discovery')} dnaJobs={state.jobs.filter(j=>j.process==='story-dna')}
+      {page==='Story Discovery'&&<StoryDiscovery online={online} route={routeFor(state.aiRoutes,'discovery')} limits={state.aiLimits} jobs={state.jobs.filter(j=>j.process==='discovery')} dnaJobs={state.jobs.filter(j=>j.process==='story-dna'||j.name==='Transcribing reference'||j.name==='Receiving reference')}
         openSettings={()=>{goto('Settings');setSetting('ai');}} createProject={createFromStory}/>}
       {page==='Assets'&&<section><h1>Assets</h1><ArtworkLibrary entries={state.library} refresh={()=>refresh.current()} onDelete={entry=>setDeleteTarget({type:'asset',id:entry.asset_id,name:entry.title})}/></section>}
       {page==='Audio Production'&&<AudioProduction jobs={state.jobs}/>}

@@ -2,6 +2,15 @@
 
 - Cues in Narration and the other audio sections fold into one toggle per scene and, inside it, one per shot with its status. Only the first shot starts open. Choosing a line on the cue timeline or in the synchronization report opens the toggles around it. Test: `tests/browser-voice-clone-video.mjs` (1280, 390, 320 px).
 
+## Story DNA Phase 2b: video and audio references (branch feature/story-dna-media, stacked on feature/story-dna-text)
+
+- A Story DNA profile takes MP4, MOV, WebM, MP3, WAV and M4A files. The person picks English or Filipino; the file is checked, stored once by fingerprint and transcribed on this computer with the existing whisper.cpp recognizer, one file at a time under the heavy-job lock.
+- Transcripts have timed lines, can be corrected, retried or cancelled, and are cached by file + language + model. Transcribing again never replaces corrections without an explicit choice. The file can be deleted while the transcript stays.
+- Without the speech model the dialog shows the size, source, licence and a Download button (the existing installer). Nothing downloads on its own.
+- Also: Saved Stories can be added as references, and a ready profile has **Read all again**.
+- New tables `dna_media`, `dna_transcripts`; files in `workspace/story-dna/`. Tests: `tests/story-dna-media.test.mjs`, `tests/browser-story-dna-media.mjs`.
+- Verified on the Mac (M1, 16 GB) with ggml-small.bin (sha256 1be3a9b2…987b, installed with the user's approval): an 86 s English video made with `say` transcribed in 56 s, 1.9% word error against the source text. Filipino accuracy on real speech and Windows are not verified.
+
 ## Story DNA Phase 2a: profiles from text references (branch feature/story-dna-text)
 
 - Story Discovery has a **Story DNA** view. Create a profile, add references by pasting text or choosing .txt/.md files (a file with `## ` headings can be added as one reference per story), then **Build DNA**.
