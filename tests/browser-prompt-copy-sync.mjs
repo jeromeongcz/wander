@@ -26,7 +26,7 @@ test('current image/video editor, exact preview and clipboard stay synchronized 
   await route.fulfill({json:{positive:marker(type,profile),negative:'watermarks',requiredSeconds:type==='shot'?7:2.4,warnings:[],attachments:[],assetType:'video'}});
  });
  await page.goto(f.url()+'/#project='+setup.id,{waitUntil:'domcontentloaded'});
- const menu=page.locator('#gallery-frame-'+opening+' .frame-copy-menu');await menu.locator('summary').click();await menu.getByRole('menuitem',{name:'Copy Image Prompt'}).click();
+ const menu=page.locator('#gallery-frame-'+opening+' .frame-copy-direct');await menu.click();
  const dialog=()=>page.getByRole('dialog',{name:/^External prompt/});
  const editor=()=>dialog().getByRole('textbox',{name:'Complete prompt instructions'});
  const waitText=async(type,profile)=>{await page.waitForFunction(expected=>document.querySelector('textarea[aria-label="Complete prompt instructions"]')?.value===expected,interactivePrompt(marker(type,profile),{kind:type==='image'?'image':'video',project:{name:'Sequence controls',aspectRatio:'9:16',renderingStyle:sheet.renderingStyle,artisticDirection:sheet.artisticDirection},references:[]})+'\n\nAvoid\nwatermarks');};
@@ -64,6 +64,6 @@ test('current image/video editor, exact preview and clipboard stay synchronized 
  assert.match(await editor().inputValue(),/Current shot prompt/);
  assert.equal(await page.evaluate(()=>localStorage.getItem('wanderer.external-profile.image')),'gemini','a stale image load cannot change the saved profile');
  await dialog().getByLabel('Close',{exact:true}).click();
- const keyMenu=page.locator('#gallery-frame-'+keyframe+' .frame-copy-menu');await keyMenu.locator('summary').click();await keyMenu.getByRole('menuitem',{name:'Copy Video Prompt · Keyframe Interval'}).click();
+ const keyMenu=page.locator('#gallery-frame-'+keyframe+' .frame-copy-direct');await keyMenu.click();await dialog().getByLabel('Prompt type',{exact:true}).selectOption('keyframe');
  await waitText('keyframe','universal-video');await checkCopy();
 });
