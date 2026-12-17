@@ -162,7 +162,24 @@ export function createCreative({store,publish,adapters=createProviders(),seriesC
   function requireVersion(body,c){
     if(body.version!==c.version)throw conflict();
   }
-  function stats(){
+  // One damaged plan must not hide every other project. Import verification asks for `strict` and still fails on it.
+  const readForState=(id,strict)=>{
+    try{return read(id);}
+    catch(e){
+      if(strict)throw e;
+      console.error('[WanderHub] Unreadable creative plan:',id,e.name);
+      return {config:configDefault,draft:null,approved:null,version:0,unreadable:true};
+    }
+  };
+  // For projects that are not open, the studio only needs to know a plan exists and whether it is approved.
+  const summaryForState=id=>{
+    const row=get('SELECT config,approved,version FROM creative_plans WHERE project_id=?',id);
+    try{
+      const config=parse(row.config);delete config.minActionsPerShot;
+      return {config,draft:null,approved:row.approved,version:row.version,summary:true};
+    }catch{return readForState(id,false);}
+  };
+  function stats({strict=false,project=null}={}){
     const recoveryStatus=j=>{
       if(!j.rejected||!['plan','scene-shots'].includes(j.process)||!['failed','interrupted','cancelled'].includes(j.state)||j.current_approval!==null||parse(j.spec)?.version!==j.current_version&&parse(j.spec)?.stage!=='scene-shots')return null;
       if(get("SELECT id FROM creative_jobs WHERE state='running'"))return {eligible:false,reason:'Wait for the active creative job to finish.'};
@@ -179,7 +196,7 @@ export function createCreative({store,publish,adapters=createProviders(),seriesC
     };
     return {
       aiRoutes:routes(),aiLimits:all('SELECT provider FROM creative_limits').map(x=>x.provider),
-      creative: Object.fromEntries(all('SELECT project_id FROM creative_plans').map(x=>[x.project_id,read(x.project_id)])),
+      creative: Object.fromEntries(all('SELECT project_id FROM creative_plans').map(x=>[x.project_id,project===null||x.project_id===project?readForState(x.project_id,strict):summaryForState(x.project_id)])),
       jobs:all('SELECT j.*, i.job_id IS NOT NULL AS retryable, i.spec, r.job IS NOT NULL AS rejected, p.version AS current_version, p.approved AS current_approval, project.updated AS project_updated FROM creative_jobs j LEFT JOIN creative_job_inputs i ON i.job_id=j.id LEFT JOIN creative_rejected r ON r.job=j.id LEFT JOIN creative_plans p ON p.project_id=j.project_id LEFT JOIN projects project ON project.id=j.project_id ORDER BY j.created DESC LIMIT 150').map(j=>({
         id:j.id,scene_id:null,project_id:j.project_id,name:processNames.get(j.process)||'Creative Studio',
         process:j.process,state:j.state,stage:j.stage,done:active.get(j.id)?.done??null,total:active.get(j.id)?.total??null,created:j.created,updated:j.updated,detail:j.detail,

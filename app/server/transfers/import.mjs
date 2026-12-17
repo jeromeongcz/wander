@@ -2,7 +2,7 @@ import {mkdir,readFile,writeFile,rm,lstat,realpath,link,rename} from 'node:fs/pr
 import {join,dirname,resolve,sep} from 'node:path';
 import {createHash} from 'node:crypto';
 import {open} from 'node:fs/promises';
-import {snapshotRecords,selectRecords,nodesFor,stable,quote,contentIdentityTokens} from './records.mjs';
+import {snapshotRecords,selectRecords,nodesFor,stable,quote,contentIdentityTokens,portableSetting} from './records.mjs';
 import {TABLE_MODULE,browserOwner,workspacePolicy} from './registry.mjs';
 /** One row per setting on every computer, so a different value is a choice to make and never a conflict. */
 const SETTINGS_TABLES=new Set(['creative_routes','audio_production_settings']);
@@ -204,6 +204,10 @@ export async function restoreWorkspace({store,dir,stage,manifest,data,jobId,sign
     if(existing)state.replaced.push(f.path);else state.created.push(f.path);await journalSync();const temp=target+'.restore-'+jobId;await rm(temp,{force:true});const check=await copyChecked(join(stage,f.path),temp,{signal});if(check.sha256!==f.sha256||check.bytes!==f.bytes)throw new TransferError(422,'Staged content changed.');await rename(temp,target);fault('file-promoted');progress(i+1,files.length);
   }
   signal?.throwIfAborted();
+  // Settings that belong to this computer survive the replacement, whatever the package says about them.
+  data={...data,tables:{...data.tables}};
+  const local=current.tables.audio_production_settings;
+  if(local)data.tables.audio_production_settings={...local,rows:[...(data.tables.audio_production_settings?.rows??[]).filter(row=>portableSetting('audio_production_settings',row)),...local.rows.filter(row=>!portableSetting('audio_production_settings',row))]};
   store.tx(()=>{store.exec('PRAGMA defer_foreign_keys=ON');for(const table of Object.keys(current.tables))store.run('DELETE FROM '+quote(table));
     for(const [table,spec]of Object.entries(data.tables))for(const original of spec.rows){const row=importedRow(table,original);
       store.run('INSERT INTO '+quote(table)+'('+spec.columns.map(quote).join(',')+') VALUES ('+spec.columns.map(()=>'?').join(',')+')',...spec.columns.map(k=>row[k]));}

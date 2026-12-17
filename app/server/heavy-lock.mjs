@@ -1,4 +1,5 @@
-import {closeSync,existsSync,mkdirSync,openSync,readFileSync,renameSync,unlinkSync,writeFileSync,writeSync} from 'node:fs';
+import {existsSync,mkdirSync,readFileSync,renameSync,unlinkSync,writeFileSync} from 'node:fs';
+import {DatabaseSync} from 'node:sqlite';
 import {hostname} from 'node:os';
 import {join} from 'node:path';
 
@@ -8,8 +9,10 @@ import {join} from 'node:path';
  * Two layers (CR-002):
  * - The database row (owner + heartbeat) keeps one project's jobs apart inside this workspace and survives restarts.
  * - When `lockDir` is set, a machine-wide lock file in that folder also gates the job, so other WanderHub workspaces on the
- *   same Mac see it. The file is created exclusively, records owner, kind, pid, host and heartbeat, and a stale or dead
- *   holder is replaced. Project databases stay separate; only this file is shared.
+ *   same Mac see it. It records owner, kind, pid, host and heartbeat, and a stale or dead holder is replaced. Reading the
+ *   file and acting on what it says happens under an OS-released mutex (a write transaction on `<file>.guard`), and new
+ *   content arrives by rename, so no process sees a half-written lock or acts on an outdated read. Project databases stay
+ *   separate; only these files are shared.
  * Limitation: the original Wanderer application does not read this file, so it can still start a heavy job alongside a
  * WanderHub job. Until it participates, that combination is not prevented.
  */
@@ -38,20 +41,28 @@ export function createHeavyLock({store,staleMs=60_000,now=()=>Date.now(),lockDir
     writeFileSync(temp,data,{mode:0o600});
     renameSync(temp,file);
   };
+  const BUSY=Symbol('busy');
+  // Runs `fn` while no other process is changing the lock file, or returns BUSY. The OS drops the mutex if its holder dies.
+  const guarded=(waitMs,fn)=>{
+    if(!file)return fn();
+    const db=new DatabaseSync(file+'.guard');
+    try{
+      try{db.exec(`PRAGMA busy_timeout=${waitMs}; BEGIN IMMEDIATE`);}
+      catch(e){if((e.errcode&0xff)===5)return BUSY;throw e;}
+      try{return fn();}finally{db.exec('ROLLBACK');}
+    }finally{db.close();}
+  };
   const claim=(kind,owner)=>{
     if(!file)return true;
-    for(let attempt=0;attempt<2;attempt++){
-      try{
-        const fd=openSync(file,'wx',0o600);
-        try{writeSync(fd,payload(kind,owner));}finally{closeSync(fd);}
-        return true;
-      }catch(e){if(e.code!=='EEXIST')throw e;}
+    return guarded(250,()=>{
       const current=read();
-      if(current&&current.owner===owner){replace(payload(kind,owner));return true;}
-      if(isLive(current))return false;
-      try{unlinkSync(file);}catch{/* another process removed it first; retry */}
-    }
-    return false;
+      if(current&&current.owner!==owner){
+        if(isLive(current))return false;
+        try{unlinkSync(file);}catch(e){if(e.code!=='ENOENT')throw e;}
+      }
+      replace(payload(kind,owner));
+      return true;
+    })===true;
   };
   return {
     /** True when this owner now holds the lock (or already did). */
@@ -66,30 +77,37 @@ export function createHeavyLock({store,staleMs=60_000,now=()=>Date.now(),lockDir
     },
     beat(owner){
       run('UPDATE heavy_lock SET heartbeat=? WHERE id=1 AND owner=?',now(),owner);
-      const current=read();
-      if(file&&current&&current.owner===owner)replace(JSON.stringify({...current,heartbeat:now()}));
+      if(file)guarded(2000,()=>{
+        const current=read();
+        if(current&&current.owner===owner)replace(JSON.stringify({...current,heartbeat:now()}));
+      });
     },
     release(owner){
       run('DELETE FROM heavy_lock WHERE id=1 AND owner=?',owner);
-      const current=read();
-      if(file&&current&&current.owner===owner)try{unlinkSync(file);}catch{/* already gone */}
+      // If the mutex cannot be had, the file is left alone: it goes stale by itself, which is safer than removing someone else's.
+      if(file)guarded(2000,()=>{
+        if(read()?.owner===owner)try{unlinkSync(file);}catch{/* already gone */}
+      });
     },
     releaseKind(kind){
       run('DELETE FROM heavy_lock WHERE id=1 AND kind=?',kind);
-      const current=read();
       // Recovery removes this kind when it is stale or left by this process; a live holder elsewhere keeps it.
-      if(file&&current&&current.kind===kind&&(!isLive(current)||current.pid===process.pid))try{unlinkSync(file);}catch{/* already gone */}
+      if(file)guarded(2000,()=>{
+        const current=read();
+        if(current&&current.kind===kind&&(!isLive(current)||current.pid===process.pid))try{unlinkSync(file);}catch{/* already gone */}
+      });
     },
     /** Hand the lock from one owner to another atomically; false when `owner` does not hold it. */
     transfer(owner,next){
       return tx(()=>{
         const row=live();
         if(!row||row.owner!==owner)return false;
-        if(file){
+        if(file&&guarded(2000,()=>{
           const current=read();
           if(!current||current.owner!==owner)return false;
           replace(JSON.stringify({...current,owner:next,heartbeat:now()}));
-        }
+          return true;
+        })!==true)return false;
         run('UPDATE heavy_lock SET owner=?,heartbeat=? WHERE id=1',next,now());
         return true;
       });

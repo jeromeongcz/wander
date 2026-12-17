@@ -1,6 +1,6 @@
 import { homedir } from 'node:os';
 import {lockDirectory} from './platform.mjs';
-import {loadLocalEnvironment,readPort,readRemoteAccess,requestAccess} from './remote-access.mjs';
+import {createRemoteLogin,loadLocalEnvironment,readPort,readRemoteAccess,requestAccess,trustedLocalRequest} from './remote-access.mjs';
 import {validatePng} from './images/png.mjs';
 import {hasTransparency} from './sequence/prepare.mjs';
 import {parseTextLayer} from '../shared/text-layer.ts';
@@ -145,6 +145,7 @@ function validSignature(header, mime) {
 
 export async function start({port=4318, dir=join(mainDir,'workspace'), development=false, creativeAdapters, renderer, remoteEnvironment=process.env, machineLock=false, requestLimits={total:5*60_000,idle:2*60_000,check:5_000}, recognizer: recognizerOverride, engine: engineOptions={}, cloneSpeech=null} = {}) {
   const remoteAccess=readRemoteAccess(remoteEnvironment);
+  const remoteLogin=createRemoteLogin(remoteEnvironment,remoteAccess);
   const media = join(dir,'media');
   await mkdir(media, {recursive:true, mode:0o700});
   const store = createStore(join(dir,'wanderer.sqlite'));
@@ -211,9 +212,9 @@ export async function start({port=4318, dir=join(mainDir,'workspace'), developme
       AND id NOT IN (SELECT job_id FROM sound_jobs);`);
   const getJob = id => get('SELECT * FROM jobs WHERE id=?',id);
   const transfers = createTransfers({store, dir, publish});
-  const contentTransfers = createContentTransfers({store, dir, publish, isWriting:()=>workspaceWrites.size>0, verify:()=>bootstrap()});
-  const bootstrap = () => {
-    const {jobs,notices,unread,...creativeState}=creative.stats();
+  const contentTransfers = createContentTransfers({store, dir, publish, isWriting:()=>workspaceWrites.size>0, verify:()=>bootstrap({strict:true})});
+  const bootstrap = ({strict=false,project=null}={}) => {
+    const {jobs,notices,unread,...creativeState}=creative.stats({strict,project});
     const artIds=artwork.jobIds(), soundIds=sound.jobIds(), exp=exporter.stats(), talk=replies.stats(), dna=storyDna.stats();
     return ({
     ...creativeState,
@@ -402,6 +403,7 @@ export async function start({port=4318, dir=join(mainDir,'workspace'), developme
     if (!ready || closing) throw new Fault(503,'Studio is shutting down.');
     const access=requestAccess(req,addr.port,development,remoteAccess);
     if(access==='host')throw new Fault(403,'Use the local WanderHub address or a configured private HTTPS address.');
+    if(await remoteLogin(req,res,addr.port))return;
     if(access==='origin')throw new Fault(403,'Request is not from WanderHub.');
     const url=new URL(req.url,'http://127.0.0.1');
     const p=url.pathname;
@@ -544,6 +546,9 @@ export async function start({port=4318, dir=join(mainDir,'workspace'), developme
           if(method==='POST'&&step==='/back')return reply(res,200,voiceClones.back(id));
         }
         if(p==='/api/audio-production/engines'&&method==='GET')return reply(res,200,await voiceEngines.statusAll());
+        const configureEngine=(p==='/api/audio-production/engines/zonos3'&&method==='PUT')||
+          (['/api/audio-production/engines/zonos3/detect','/api/audio-production/engines/zonos3/install'].includes(p)&&method==='POST');
+        if(configureEngine&&!trustedLocalRequest(req,addr.port))throw new Fault(403,'Configure or authorize an engine on this computer using the localhost WanderHub address. Remote access cannot change executable folders or install engines.');
         if(p==='/api/audio-production/engines/zonos3'&&method==='PUT')return reply(res,200,await voiceEngines.zonos3.setDir((await jsonBody(req,4_000)).dir??null));
         if(p==='/api/audio-production/engines/zonos3/detect'&&method==='POST')return reply(res,200,await voiceEngines.zonos3.findAgain());
         if(p==='/api/audio-production/engines/zonos3/install'&&method==='POST')return reply(res,202,await voiceEngines.install(await jsonBody(req,2_000)));
@@ -706,6 +711,7 @@ export async function start({port=4318, dir=join(mainDir,'workspace'), developme
       const references=new Map(tables.map(table=>[table,all('PRAGMA foreign_key_list("'+table.replaceAll('"','""')+'")')]));
       const musicIds=music.fileIdsFor(id),sourceIds=audioSources.fileIdsFor(id);
       const mediaIds=mediaCandidates.fileIdsFor(id);
+      const exportIds=all('SELECT id FROM export_jobs WHERE project_id=?',id).map(row=>row.id);
       tx(()=>{
         store.exec('PRAGMA defer_foreign_keys=ON');
         run('DELETE FROM creative_rejected WHERE job IN (SELECT id FROM creative_jobs WHERE project_id=?)',id);
@@ -744,6 +750,7 @@ export async function start({port=4318, dir=join(mainDir,'workspace'), developme
       await music.removeFiles(musicIds);
       await audioSources.removeFiles(sourceIds);
       await mediaCandidates.removeFiles(mediaIds);
+      await Promise.all(exportIds.flatMap(job=>['.mp4','.srt'].map(ext=>rm(join(dir,'exports',job+ext),{force:true}))));
       publish();return reply(res,200,{id});
     }
     let deleteAsset=idRoute('assets').exec(p);
@@ -752,27 +759,38 @@ export async function start({port=4318, dir=join(mainDir,'workspace'), developme
       // CR-009: artwork that an approved composition still holds cannot be deleted; the snapshot is JSON, so foreign keys do not see it.
       if(all('SELECT snapshot FROM sequence_compose_approvals WHERE snapshot IS NOT NULL').some(row=>row.snapshot.includes(id)))throw new Fault(409,'This artwork is part of an approved composition. Revoke or replace that composition before deleting it.');
       if(get('SELECT 1 FROM sequence_scene_versions WHERE instr(snapshot,?)>0 LIMIT 1',JSON.stringify(id)))throw new Fault(409,'This media is retained by an approved scene version. Keep the historical version or delete the owning project explicitly.');
-      const tables=all("SELECT name FROM sqlite_master WHERE type='table' AND name NOT LIKE 'sqlite_%'").map(row=>row.name);
-      const references=new Map(tables.map(table=>[table,all('PRAGMA foreign_key_list("'+table.replaceAll('"','""')+'")')]));
+      // Only the explicitly disposable records are removed. Unknown dependencies fail closed.
+      // Keep this check and its mutations in one transaction: no awaited operation may separate them.
       tx(()=>{
-        run('UPDATE scenes SET asset_id=NULL WHERE asset_id=?',id);
-        const removed=new Map(),processed=new Map(),pending=[{table:'assets',values:[id]}];
-        while(pending.length){
-          const parent=pending.shift(),seen=processed.get(parent.table)??new Set(),values=parent.values.filter(value=>!seen.has(value));
-          for(const value of values)seen.add(value);processed.set(parent.table,seen);
-          for(const child of tables){if(child==='assets')continue;for(const fk of references.get(child)??[]){if(fk.table!==parent.table||!values.length)continue;
-            const childKey=all('PRAGMA table_info("'+child+'")').find(column=>column.pk)?.name||'rowid';
-            const rows=all('SELECT rowid,"'+childKey+'" AS value FROM "'+child+'" WHERE "'+fk.from+'" IN ('+values.map(()=>'?').join(',')+')',...values);
-            if(!rows.length)continue;const ids=removed.get(child)??new Set();for(const row of rows)ids.add(row.rowid);removed.set(child,ids);
-            const next=rows.map(row=>row.value).filter(value=>value!=null);if(next.length)pending.push({table:child,values:next});
-          }}
+        const asset=get('SELECT scene_id FROM assets WHERE id=?',id);
+        const shared=all('SELECT s.title,p.title AS project FROM scenes s JOIN projects p ON p.id=s.project_id WHERE s.asset_id=? AND s.id IS NOT ?',id,asset.scene_id);
+        if(shared.length)throw new Fault(409,'This file is used by '+shared.map(x=>'“'+x.title+'” in “'+x.project+'”').join(', ')+'. Replace those scene references before deleting it.');
+        const saved=all('SELECT id,title,approved FROM library_entries WHERE asset_id=?',id);
+        const approved=saved.filter(x=>x.approved!==null);
+        if(approved.length)throw new Fault(409,'Approved Asset Library items are protected: '+approved.map(x=>'“'+x.title+'”').join(', ')+'. Keep their file and use the Library version workflow to replace them.');
+        for(const item of saved){
+          if(get('SELECT 1 FROM artwork_layers WHERE item_id=?',item.id)||get('SELECT 1 FROM library_entries WHERE parent_id=? AND asset_id!=?',item.id,id))
+            throw new Fault(409,'The Asset Library item “'+item.title+'” is in use. Remove it from scenes and dependent Library versions before deleting its file.');
         }
-        for(const [table,ids] of removed){const values=[...ids];if(values.length)run('DELETE FROM "'+table+'" WHERE rowid IN ('+values.map(()=>'?').join(',')+')',...values);}
+        // Schema inspection detects dependencies; it never decides to cascade-delete them.
+        const tables=all("SELECT name FROM sqlite_master WHERE type='table' AND name NOT LIKE 'sqlite_%'");
+        const quote=name=>'"'+name.replaceAll('"','""')+'"';
+        for(const {name} of tables){
+          for(const fk of all('PRAGMA foreign_key_list('+quote(name)+')')){
+            if(fk.table!=='assets'||['scenes','library_entries'].includes(name))continue;
+            if(get('SELECT 1 FROM '+quote(name)+' WHERE '+quote(fk.from)+'=? LIMIT 1',id))
+              throw new Fault(409,'This file is retained by '+name.replaceAll('_',' ')+'. Remove or replace it through that feature before deleting it.');
+          }
+        }
+        run('UPDATE scenes SET asset_id=NULL WHERE id=? AND asset_id=?',asset.scene_id,id);
+        // Same-file unapproved versions can reference one another; defer their FK check until all are removed.
+        store.exec('PRAGMA defer_foreign_keys=ON');
+        run('DELETE FROM library_entries WHERE asset_id=?',id);
         run('DELETE FROM assets WHERE id=?',id);
       });
       await rm(join(media,id),{force:true});publish();return reply(res,200,{id});
     }
-    if (method==='GET'&&p==='/api/state') return reply(res,200,bootstrap());
+    if (method==='GET'&&p==='/api/state') return reply(res,200,bootstrap({project:new URL(req.url,'http://127.0.0.1').searchParams.get('project')}));
     if (method==='GET'&&p==='/api/events') {
       res.writeHead(200,{'content-type':'text/event-stream','cache-control':'no-cache','connection':'keep-alive'});
       res.write('event: change\ndata: {}\n\n');
@@ -945,7 +963,7 @@ export async function start({port=4318, dir=join(mainDir,'workspace'), developme
       const b=await projectBody(req), id=randomUUID();
       const typed=typeof b.title==='string'&&b.title.trim()!=='';
       if (b.premise!==undefined&&(typeof b.premise!=='string'||b.premise.length>40_000))
-        throw new Fault(400,'The production notes may not exceed 8,000 characters.');
+        throw new Fault(400,'The production notes may not exceed 40,000 characters.');
       const insert=()=>run('INSERT INTO projects (id,title,format,kind,premise,step,updated,title_custom) VALUES (?,?,?,?,?,?,?,?)',id,
         typed?required(b.title,100,'title'):'Untitled video',
         member(b.format,formats,'aspect ratio'),member(b.kind,kinds,'content type'),b.premise??'',0,Date.now(),typed?1:0);
@@ -971,7 +989,7 @@ export async function start({port=4318, dir=join(mainDir,'workspace'), developme
       if ((['premise','kind','format'].some(k=>b[k]!==undefined&&b[k]!==project[k]))&&creative.read(project.id).approved)
         throw new Fault(409,'Unlock the approved creative plan before changing the concept, content type or aspect ratio.');
       if (b.premise!==undefined && (typeof b.premise!=='string'||b.premise.length>40_000))
-        throw new Fault(400,'The production notes may not exceed 8,000 characters.');
+        throw new Fault(400,'The production notes may not exceed 40,000 characters.');
       let title=project.title,custom=project.title_custom;
       if (b.title!==undefined) {
         const next=required(b.title,100,'title');
@@ -1122,7 +1140,10 @@ export async function start({port=4318, dir=join(mainDir,'workspace'), developme
     res.once('finish',()=>{if(closing)setImmediate(()=>server.closeIdleConnections());});
     // Hold a write lease across body reads, uploads and every awaited mutation.
     // A transfer must not start while a previously admitted write can still commit.
-    const path=new URL(req.url,'http://127.0.0.1').pathname;
+    // This runs outside dispatch's error handling: a target such as `//` is not a URL, and a throw here would end the process.
+    let path;
+    try{path=new URL(req.url,'http://127.0.0.1').pathname;}
+    catch{res.writeHead(400,{connection:'close'});res.end();return;}
     limitArrival(req,res,path);
     const transferRoute=['/api/transfers/export','/api/transfers/upload/start','/api/transfers/upload','/api/transfers/preview','/api/transfers/import'].includes(path);
     const write=path.startsWith('/api/')&&!['GET','HEAD'].includes(req.method)&&!transferRoute&&!new RegExp('^/api/jobs/'+uuid+'/cancel$').test(path);

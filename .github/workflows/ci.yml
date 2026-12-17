@@ -101,3 +101,21 @@ jobs:
       # A per-test timeout keeps one stalled test from using the whole job; the stalled test is reported as a failure instead of the job being cancelled.
       - name: Unit tests
         run: npm test -- --test-timeout=300000
+
+  security-portable:
+    name: Security regressions (${{ matrix.os }})
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-24.04, macos-14, windows-2025]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-node@v6
+        with:
+          node-version: '24'
+          cache: npm
+      - run: npm ci
+      - name: Offline security, transfer-boundary and process-lock checks
+        run: node --test --test-force-exit --test-timeout=90000 tests/security-stability-hardening.test.mjs tests/review-critical.test.mjs tests/review-low.test.mjs tests/review-medium.test.mjs tests/heavy-lock-machine.test.mjs tests/remote-access.test.mjs

@@ -1,5 +1,5 @@
 import { spawn } from 'node:child_process';
-import { access, constants, readdir, readFile, stat } from 'node:fs/promises';
+import { access, constants, readdir, readFile, realpath, stat } from 'node:fs/promises';
 import { isAbsolute, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { guardMachine, readMachine as defaultRead } from './machine.mjs';
@@ -8,7 +8,7 @@ import { guardMachine, readMachine as defaultRead } from './machine.mjs';
 // engine only when the person confirms that (see zonos3-install.mjs). Each job runs in its own worker process, so the model is unloaded, and its memory returned to the Mac, when the job ends.
 export const EXPECTED_FILES = Object.freeze({ 'backbone-ptq.gguf': 663150624, 'spk-encoder.gguf': 45385728, 'zac-keep2.gguf': 452325440 });
 const WORKER = fileURLToPath(new URL('./zonos3-worker.py', import.meta.url));
-const KEY = 'zonos3Dir', AUTO_OFF = 'zonos3AutoOff';
+const KEY = 'zonos3Dir', AUTO_OFF = 'zonos3AutoOff', AUTHORIZED = 'zonos3AuthorizedDir';
 const LANGUAGES = { en: 'en_us', tl: 'tl' };
 
 export class EngineError extends Error { constructor(status, message, extra = {}) { super(message); this.status = status; Object.assign(this, extra); } }
@@ -44,7 +44,10 @@ export function createZonos3({ settings, env = process.env, platform = process.p
     if (!dir) return { ...base, state: 'setup', configured: false, detected, dir: null, detail: 'ZONOS3-Mini was not found on this Mac. Download it below, or enter the folder that already holds it.' };
     const problems = await problemsIn(dir);
     if (problems.length) return { ...base, state: 'setup', configured: true, detected, dir, detail: `The folder is not complete: ${problems.join('; ')}.` };
-    return { ...base, state: 'ready', configured: true, detected, dir, version: await version(dir), detail: (detected ? 'Found on this Mac and connected automatically.' : 'Connected.') + ' Runs on this Mac only, loads when a job starts and unloads when it ends.' };
+    const canonical=await realpath(dir);
+    if(settings.get(AUTHORIZED)!==canonical)return { ...base, state: 'setup', configured: !!chosen, detected, dir, authorizationRequired: true,
+      detail: 'Found a complete engine folder. On this computer, use Authorize this folder before running it. Remote access cannot authorize executable folders.' };
+    return { ...base, state: 'ready', configured: true, detected, dir, version: await version(dir), detail: 'Authorized on this computer.' + ' Runs on this Mac only, loads when a job starts and unloads when it ends.' };
   }
   async function version(dir) {
     try {
@@ -54,16 +57,17 @@ export function createZonos3({ settings, env = process.env, platform = process.p
     } catch { return null; }
   }
   async function setDir(path) {
-    if (path === null || path === '') { settings.set(KEY, null); settings.set(AUTO_OFF, true); return status(); }
-    if (typeof path !== 'string' || !isAbsolute(path) || path.includes('\0')) fail(400, 'Use the full path of the folder, starting with /.');
+    if (path === null || path === '') { settings.set(KEY, null); settings.set(AUTO_OFF, true); settings.set(AUTHORIZED, null); return status(); }
+    if (typeof path !== 'string' || !isAbsolute(path) || path.includes('\0')) fail(400, 'Use the full path of the engine folder (an absolute path).');
     const found = await stat(path).catch(() => null);
     if (!found) fail(404, 'That folder was not found.');
     if (!found.isDirectory()) fail(400, 'That is a file, not a folder.');
-    settings.set(KEY, path); settings.set(AUTO_OFF, null);
+    const canonical=await realpath(path);
+    settings.set(KEY, path); settings.set(AUTO_OFF, null); settings.set(AUTHORIZED, canonical);
     return status();
   }
   /** Forget a disconnect and look in the known places again. */
-  async function findAgain() { settings.set(KEY, null); settings.set(AUTO_OFF, null); return status(); }
+  async function findAgain() { settings.set(KEY, null); settings.set(AUTO_OFF, null); settings.set(AUTHORIZED, null); return status(); }
 
   /** Run the worker on the given items. onEvent receives each JSON line the worker prints. Rejects with a plain reason; resolves with every event. */
   async function synthesize({ ref, items, onEvent = () => {}, signal, timeoutMs: limit = timeoutMs }) {

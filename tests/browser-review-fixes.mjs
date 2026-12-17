@@ -1,0 +1,60 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { chromium } from 'playwright-core';
+import { join } from 'node:path';
+import { DatabaseSync } from 'node:sqlite';
+import { app, until } from './helpers/app-fixtures.mjs';
+import { kinds } from '../app/shared/model.ts';
+import { configDefault } from '../app/shared/creative.ts';
+
+async function open(t, plans) {
+  const f = await app(t), ids = {};
+  const db = new DatabaseSync(join(f.dir, 'wanderer.sqlite'));
+  for (const [title, config] of Object.entries(plans)) {
+    ids[title] = (await f.post('/projects', { title, format: '16:9', kind: kinds[0] })).body.id;
+    db.prepare('INSERT INTO creative_plans(project_id,config,draft,version) VALUES (?,?,null,1)').run(ids[title], config);
+  }
+  db.close();
+  const browser = await chromium.launch({ executablePath: process.env.WANDERER_BROWSER, args: ['--no-sandbox'] });
+  t.after(() => browser.close());
+  const page = await browser.newPage(), seen = [];
+  page.on('response', async r => {
+    const url = new URL(r.url());
+    if (url.pathname === '/api/state') seen.push({ project: url.searchParams.get('project'), body: await r.json().catch(() => null) });
+  });
+  return { f, ids, page, seen };
+}
+const good = JSON.stringify({ ...configDefault, details: { fields: { 'Production plan format': 'sequences' } } });
+
+test('the studio asks for the open project\u2019s plan only, and again when another project is opened', async t => {
+  const { f, ids, page, seen } = await open(t, { First: good, Second: good });
+  await page.goto(f.url() + '/#project=' + ids.First);
+  await page.locator('.creative-studio').waitFor();
+  assert.ok(seen.length && seen.every(x => x.project === ids.First), 'every state request names the open project');
+  assert.ok(seen.at(-1).body.creative[ids.Second].summary);
+  await page.evaluate(id => { location.hash = 'project=' + id; }, ids.Second);
+  await until(() => seen.find(x => x.project === ids.Second && x.body && !x.body.creative[ids.Second].summary), 'the second plan was never loaded', 10000);
+  await page.locator('.creative-studio').waitFor();
+});
+
+test('a project whose plan cannot be read says so instead of opening an empty editor', async t => {
+  const { f, ids, page } = await open(t, { Broken: '{ nope', Fine: good });
+  await page.goto(f.url() + '/#project=' + ids.Broken);
+  await page.getByRole('alert').filter({ hasText: 'creative plan could not be read' }).waitFor({ timeout: 10000 });
+  assert.equal(await page.locator('.creative-studio').count(), 0);
+  await page.evaluate(id => { location.hash = 'project=' + id; }, ids.Fine);
+  await page.locator('.creative-studio').waitFor();
+});
+
+test('the delete dialog says that the file\u2019s Asset Library item goes with it', async t => {
+  const { f, page } = await open(t, {});
+  const project = (await f.post('/projects', { title: 'A', format: '16:9', kind: kinds[0] })).body.id;
+  const scene = (await f.post(`/projects/${project}/scenes`, { title: 's' })).body.id;
+  const bytes = Buffer.concat([Buffer.from([137,80,78,71,13,10,26,10]), Buffer.alloc(64, 1)]);
+  const asset = (await (await fetch(`${f.url()}/api/scenes/${scene}/import`, { method: 'POST', headers: { 'x-wanderer': '1', 'content-type': 'image/png', 'x-file-name': 'hero.png' }, body: bytes })).json()).id;
+  await f.post(`/assets/${asset}/library`, { title: 'Hero', role: 'Character', license: 'mine', tags: [] });
+  await page.goto(f.url());
+  await page.getByRole('button', { name: 'Assets', exact: true }).first().click();
+  await page.getByRole('button', { name: 'Delete Hero' }).click();
+  await page.getByText('This also removes “Hero” from the Asset Library.').waitFor({ timeout: 8000 });
+});

@@ -8,7 +8,7 @@ import {app} from './helpers/app-fixtures.mjs';
 async function open(t){
   const f=await app(t),port=new URL(f.url()).port,live=new Set(),net={down:false,stateFails:false};
   const proxy=http.createServer((req,res)=>{
-    if(net.down||net.stateFails&&req.url==='/api/state'){res.writeHead(502);return res.end('bad gateway');}
+    if(net.down||net.stateFails&&req.url.split('?')[0]==='/api/state'){res.writeHead(502);return res.end('bad gateway');}
     const headers={...req.headers,host:'127.0.0.1:'+port};delete headers.origin;
     const up=http.request({host:'127.0.0.1',port,path:req.url,method:req.method,headers},r=>{res.writeHead(r.statusCode,r.headers);r.pipe(res);});
     up.on('error',()=>res.destroy());live.add(res);

@@ -1,0 +1,51 @@
+# Security & Stability V1: patch follow-up fixes
+
+Base: `3a8fe54` (PR #306). Branch: `feature/security-stability-v1`. This incorporates the supplied five-commit Claude patch and fixes all four issues raised in the independent patch review. It is not a claim that the original numbered 14-finding review or all Release 1 acceptance gates have been completed. The original review text is still unavailable. Release 2 is not started; merge is not authorized.
+
+## Resolution matrix
+
+| Patch-review finding | Implementation | Verification |
+| --- | --- | --- |
+| Cross-project asset deletion | Removed recursive consumer deletion. Generic file deletion only clears the owning scene and removes unused, unapproved same-file Library entries. Other scene references return 409 with scene/project names. Other asset FK consumers fail closed. | Real API tests preserve the other project's reference and file; an unknown future consumer also returns 409. Existing detached unused-file deletion still passes. |
+| Approved Library deletion | Any approved Library item protects its file, even if unused. Dependency checks and SQL mutations run in the same transaction. | Unused approved item, used item, scene references, Library rows and bytes remain unchanged after refusal. An injected SQL failure rolls back the owning-scene and unapproved-Library changes. |
+| Remote session expiry | Random session nonce, signed expiry, HTTPS-host binding and server-side 30-day validation replace the constant cookie. Token rotation invalidates sessions. | Boundary-expiry, tampered-expiry, wrong-host, unique-session, legacy-cookie and rotated-token tests. Existing authenticated API/event-stream tests pass. |
+| Local engine authorization | Engine configuration/discovery/install routes reject remote and proxy requests. Discovered, legacy-settings and environment folders cannot synthesize until locally authorized. Authorization binds the canonical folder; disconnect/discovery resets it. The existing Engine card supplies the local action. | Signed-in remote requests cannot configure/install/discover; no execution before authorization; local authorization persists across restart. Imports cannot introduce authorization settings. Desktop/mobile browser tests authorize without executing a worker. |
+
+## Supplied fixes retained
+
+Malformed request targets return 400 outside dispatch without terminating the server. Portable audio settings use an explicit key allowlist; runtime engine paths and authorization remain machine-local across merge/restore. Corrupt creative plans are isolated for ordinary state reads while strict restore verification still fails. The open project alone receives its full plan; stale responses cannot replace a newly selected project. Machine locks use an OS-released SQLite guard. Project deletion removes its export/subtitle files. Credential redaction, accurate validation wording, development proxy port and Vite 7.3.8 fixes are retained.
+
+The added process-lock test starts two independent Node processes, verifies only one claims the shared lock, kills the winner, and verifies the other recovers ownership. This supplements the supplied single-process interleaving tests.
+
+## Verification
+
+- Targeted server, API, engine and supplied review tests: **59 passed, 0 failed** (`node --test --test-force-exit --test-timeout=90000` with the targeted file list).
+- Transfer, remote-access, process-lock and new security regressions: **114 passed, 0 failed**. These overlap the targeted set; do not sum them as unique tests.
+- Chromium review/reconnect/engine-setup/engine-authorization suites: **8 passed, 0 failed**, including 390px and 1280px authorization checks. Captured and inspected `/tmp/security-engine-before-390.png` and `/tmp/security-engine-after-390.png`; desktop captures also produced. Browser screenshots use synthetic temporary folders.
+- Typecheck and production build passed; existing bundle-size advisory remains. Dependency audit reports **zero vulnerabilities**.
+- Full unit suite: running; final result must be recorded before claiming full-suite acceptance. Initial serial attempt was stopped and restarted with four file workers. `--test-force-exit` is explicit because existing engine-setup test processes retain handles after their assertions complete; no assertion was weakened.
+- Added required security CI matrix on Linux, macOS 14 and Windows 2025. Those native CI results are pending. Linux tests that simulate Apple Silicon use fake workers/files; no actual MLX/native Mac acceptance is claimed.
+
+## Synthetic state benchmark
+
+Run `node scripts/benchmarks/security-state.mjs /path/to/worktree` against each revision. Each temporary project contains a synthetic approximately 32.5KB creative draft; one selected project, no media/jobs. Two warmups, five measured HTTP reads, median round-trip time, raw JSON bytes. Both runs used this Linux Cloud machine with other local regression work active; timings and process RSS are indicative, not isolated hardware benchmarks or Mac mini predictions. RSS is an observation after each case in one process, not an allocation delta or peak.
+
+| Projects | Before bytes | After bytes | Before median ms | After median ms | Before RSS MiB | After RSS MiB |
+| ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| 1 | 36,205 | 36,205 | 3.64 | 3.37 | 100.4 | 105.8 |
+| 25 | 896,860 | 51,340 | 24.08 | 12.02 | 116.5 | 121.5 |
+| 100 | 3,586,435 | 98,665 | 117.05 | 35.76 | 211.5 | 126.6 |
+| 250 | 8,965,735 | 193,465 | 217.67 | 97.18 | 338.2 | 158.7 |
+| 500 | 17,931,235 | 351,465 | 412.30 | 179.28 | 402.2 | 179.5 |
+
+The selected-project response at 500 projects is about 98% smaller in this fixture. Legacy unscoped `/api/state` intentionally remains compatible and still loads full plans. No claim that every workspace/state cost is eliminated.
+
+## Behavior changes and limits
+
+- Existing engine folders require one-time authorization on the local computer. Existing media, approvals and histories are retained. No engines/models were downloaded or real AI generation performed; tests use offline fakes and local media fixtures.
+- Authorization binds the resolved folder, not executable content hashes. Trusted local users can change files there; keep installation folders protected. Existing engine authorization survives a complete restore on that same computer, never travels in a package.
+- Existing constant remote cookies require a fresh sign-in. Remote auth remains opt-in via the documented environment setting; without it, the private Tailscale trust boundary is unchanged. Public exposure is not supported.
+- Generic deletion intentionally refuses retained production consumers and approved Library items rather than deleting their histories. A conflict explains which feature owns the dependency.
+- The exact original 14-finding matrix, native macOS/Windows execution and full Release 1 acceptance remain separate gates. Do not merge or begin Release 2 without explicit approval.
+
+Claude attribution is retained alongside Codex for the supplied patch work.
