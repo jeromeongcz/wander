@@ -1,8 +1,8 @@
 # Security, Stability & Architecture Enhancement V1
 
-Repository: `jeromeongcz/wanderhub`  
-Audited baseline: `3a8fe54ae51bf793d315e41f3674ae401dfbf424` (PR #306)  
-Release 1 branch: `feature/security-stability-v1`  
+Repository: `jeromeongcz/wanderhub`
+Audited baseline: `3a8fe54ae51bf793d315e41f3674ae401dfbf424` (PR #306)
+Release 1 branch: `feature/security-stability-v1`
 Status: **The supplied patch and its four review follow-ups are implemented on the feature branch; verification is in progress. The original numbered review remains missing, so complete Release 1 acceptance is not claimed. No merge.**
 
 ## Required input and patch inventory
