@@ -1,0 +1,30 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {mkdtemp,mkdir,writeFile,chmod,rm} from 'node:fs/promises';
+import {join} from 'node:path';
+import {tmpdir} from 'node:os';
+import {chromium} from 'playwright-core';
+import {app} from './helpers/app-fixtures.mjs';
+
+for(const width of [390,1280])test(`discovered engine needs explicit local authorization at ${width}px`,async t=>{
+  const dir=await mkdtemp(join(tmpdir(),'browser-engine-authorization-'));t.after(()=>rm(dir,{recursive:true,force:true}));
+  await mkdir(join(dir,'src','.venv','bin'),{recursive:true});
+  const python=join(dir,'src','.venv','bin','python');await writeFile(python,'not an executable engine');await chmod(python,0o755);
+  let executions=0;
+  const f=await app(t,{engine:{platform:'darwin',arch:'arm64',env:{},searchRoots:[dir],installer:{files:{}},spawnFn:()=>{executions++;throw new Error('must not run');}}});
+  const browser=await chromium.launch({executablePath:process.env.WANDERER_BROWSER,args:['--no-sandbox']});t.after(()=>browser.close());
+  const page=await browser.newPage({viewport:{width,height:900}});
+  await page.goto(f.url());
+  await page.getByRole('navigation',{name:'Main navigation'}).getByRole('button',{name:'Audio Production',exact:true}).click();
+  await page.getByRole('tab',{name:'Settings',exact:true}).click();
+  const card=page.locator('.audio-engine');
+  await card.getByRole('button',{name:'Authorize this folder',exact:true}).waitFor();
+  assert.equal(await card.getByRole('button',{name:'Speak a test',exact:true}).count(),0);
+  assert.equal(await card.getByRole('button',{name:'Download voice engine',exact:true}).count(),0);
+  await card.screenshot({path:`/tmp/security-engine-before-${width}.png`});
+  await card.getByRole('button',{name:'Authorize this folder',exact:true}).click();
+  await card.getByText('Ready',{exact:true}).waitFor();
+  await card.screenshot({path:`/tmp/security-engine-after-${width}.png`});
+  assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
+  assert.equal(executions,0,'inspection and authorization do not execute an engine');
+});

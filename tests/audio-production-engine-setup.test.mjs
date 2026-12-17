@@ -23,11 +23,13 @@ const call = (f, method, path, body) => fetch(f.url() + '/api/audio-production/e
 const status = async f => (await f.get('/audio-production/engines')).body[0];
 const start = (t, engine) => app(t, { recognizer, engine: { ...mac, env: {}, ...engine } });
 
-test('an engine folder inside a searched place is found and used without being typed', { skip }, async t => {
+test('a discovered engine folder needs local authorization before it can be used', { skip }, async t => {
   const root = await temp(t), dir = await engineAt(join(root, 'voice-lab', 'zonos3-audition.abc'));
   const f = await start(t, { searchRoots: [join(root, 'nothing-here'), join(root, 'voice-lab')] });
   const s = await status(f);
-  assert.equal(s.state, 'ready'); assert.equal(s.dir, dir); assert.equal(s.detected, true);
+  assert.equal(s.state, 'setup'); assert.equal(s.dir, dir); assert.equal(s.detected, true); assert.equal(s.authorizationRequired,true);
+  assert.equal((await call(f, 'PUT', '/zonos3', { dir })).body.state, 'ready');
+  await f.restart(); assert.equal((await status(f)).state,'ready','local authorization survives restart');
 });
 
 test('an incomplete folder is not picked, and a folder the person chose wins over a found one', { skip }, async t => {
@@ -45,10 +47,11 @@ test('an incomplete folder is not picked, and a folder the person chose wins ove
 test('disconnecting stays disconnected, until the person asks to find it again', { skip }, async t => {
   const root = await temp(t); await engineAt(join(root, 'found'));
   const f = await start(t, { searchRoots: [root] });
-  assert.equal((await status(f)).state, 'ready');
+  assert.equal((await status(f)).authorizationRequired, true);
+  assert.equal((await call(f, 'PUT', '/zonos3', { dir: join(root,'found') })).body.state,'ready');
   assert.equal((await call(f, 'PUT', '/zonos3', { dir: null })).body.state, 'setup');
   assert.equal((await status(f)).state, 'setup');
-  assert.equal((await call(f, 'POST', '/zonos3/detect', {})).body.state, 'ready');
+  assert.equal((await call(f, 'POST', '/zonos3/detect', {})).body.authorizationRequired, true);
 });
 
 const contents = Object.fromEntries(Object.keys(EXPECTED_FILES).map(name => [name, Buffer.from('model ' + name)]));

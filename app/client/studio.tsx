@@ -240,6 +240,8 @@ export function Studio() {
   const [feedback,setFeedback]=useState('');
   const pendingRef=useRef(false);
   const refresh=useRef(()=>{});
+  // State carries the full creative plan of the open project only.
+  const openId=useRef('');openId.current=selected===unsavedId?'':selected;
   const {look,setLook}=useSettings();
   const ai=state.aiRoutes.default;
 
@@ -250,7 +252,9 @@ export function Studio() {
       working=true;window.clearTimeout(reload);
       do{
         again=false;try{
-          const data=await request<State>('/state');
+          const wanted=openId.current;
+          const data=await request<State>('/state?project='+encodeURIComponent(wanted));
+          if(wanted!==openId.current){again=true;continue;}
           if(alive){setState(data);setConnected(true);}
         }catch{if(alive){setConnected(false);reload=window.setTimeout(()=>void load(),3000);}}
         finally{if(alive)setFetching(false);}
@@ -277,6 +281,7 @@ export function Studio() {
     return()=>{alive=false;burst.cancel();window.clearTimeout(reload);window.clearTimeout(reopen);events.close();
       document.removeEventListener('visibilitychange',wake);window.removeEventListener('online',wake);refresh.current=()=>{};};
   },[]);
+  useEffect(()=>{refresh.current();},[selected]);
   useEffect(()=>{
     const changed=()=>{const id=projectFromHash();const creating=id===unsavedId||isCreateVideoRoute();setSelected(creating?unsavedId:id);setPage(id&&id!==unsavedId&&!creating?'Workspace':creating?'Workspace':'Home');};
     addEventListener('hashchange',changed);
@@ -327,7 +332,9 @@ export function Studio() {
   const planVersion=creativeDoc?`${creativeDoc.version}:${creativeDoc.approved?'approved':'draft'}`:'none';
   const openCreativeScene=(index?:number)=>{if(project){try{const target=typeof index==='number'?creativeDoc?.draft?.scenes[index]:undefined;if(target)localStorage.setItem('wanderer.view.'+project.id+'.planSceneKey',JSON.stringify(sceneKey(target)));localStorage.setItem('wanderer.view.'+project.id+'.planTab',JSON.stringify('scenes'));}catch{/* storage unavailable: the planner opens on its default scene */}}jump(0);};
   const sequenceWorkspace=wantsSequences(state.creative[project?.id??'']?.config.details?.fields);
-  const legacyArchived=!!project&&!isNew&&!sequenceWorkspace;
+  const planUnreadable=!!creativeDoc?.unreadable, planLoading=!!creativeDoc?.summary;
+  const legacyArchived=!!project&&!isNew&&!sequenceWorkspace&&!planUnreadable&&!planLoading;
+  const workspaceReady=!legacyArchived&&!planUnreadable&&!planLoading;
   const composeApprove=(on:boolean)=>{if(project)void action(on?'Approving composition':'Withdrawing approval',()=>request('/projects/'+project.id+'/compose/'+(on?'approve':'revoke'),{version:state.timelines[project.id]?.version??0}));};
   const online=connected&&!fetching;
   const closeDrop=useCallback(()=>setDialog(d=>d==='jobs'||d==='notices'?null:d),[]);
@@ -526,13 +533,20 @@ export function Studio() {
           <p>The source application is preserved on the <code>backup/legacy-production</code> branch. Existing exported videos remain available from Projects.</p>
           <button type="button" onClick={()=>goto('Projects')}>Back to Projects</button>
         </section>}
+        {planLoading&&<p role="status" className="muted">Loading this project…</p>}
+        {planUnreadable&&<section className="panel form" role="alert">
+          <h2>This project’s creative plan could not be read</h2>
+          <p>Its saved data is damaged, so WanderHub is not opening it for editing. Nothing has been changed or deleted, and your other projects are unaffected.</p>
+          <p>If you have a backup, restore it from Settings. Otherwise keep a copy of the workspace folder before you try to repair it.</p>
+          <button type="button" onClick={()=>goto('Projects')}>Back to Projects</button>
+        </section>}
         {(gate.issue||stageOutdated)&&<p role="status" className="muted">{gate.issue??gateMessages[gate.max]} Saved assets and earlier renders are kept.</p>}
-        {project.step===0&&!legacyArchived&&<div className="creative-studio">
+        {project.step===0&&workspaceReady&&<div className="creative-studio">
           <div className="studio-col">
           {renderPlanner()}
           </div>
         </div>}
-        {project.step>=1&&!legacyArchived&&<>
+        {project.step>=1&&workspaceReady&&<>
           {project.step===1&&<div className="production seq-layout production-v2-layout">
             <SequenceProduction key={project.id} project={project} scenes={scenes} assets={state.assets} jobs={state.jobs} savedImagesKey={savedImagesKey} planVersion={planVersion} refresh={()=>refresh.current()} online={online} actionSlot={sceneActionSlot} onWorkChange={setSequenceWork} onPlanShots={openCreativeScene} planning={creativeDoc?(creativeDoc.staging?{approvable:true,scenes:creativeDoc.staging.scenes.map(s=>({...s,seconds:creativeDoc.draft?.scenes.find(d=>d.production?.id===s.id)?.seconds}))}:creativeDoc.draft?{approvable:false,scenes:creativeDoc.draft.scenes.map(s=>({id:s.production?.id??'',title:s.title,planned:(s.production?.shots??[]).some(q=>(q.sequences??[]).length>0),approved:!!creativeDoc.approved}))}:undefined):undefined}/>
             <div className="production-side"><details className="production-jobs" open={projectJobs.some(j=>j.state==='running'||j.state==='queued')||undefined}><summary>Jobs and progress</summary>{queuePanel}</details></div>
@@ -595,7 +609,7 @@ export function Studio() {
         {error&&<p className="error" role="alert">{error}</p>}
       </Dialog>}
       {deleteTarget&&<Dialog title={deleteTarget.type==='project'?'Delete project?':'Delete asset?'} close={()=>setDeleteTarget(null)}>
-        <div className="form dialog-form"><p>{deleteTarget.type==='project'?<>Delete <strong>{deleteTarget.name}</strong> and its project data? Its assets will remain in the Assets library. Projects linked to a Series or with active jobs cannot be deleted.</>:<>Delete <strong>{deleteTarget.name}</strong> and its stored file? Scene references to this asset will be cleared.</>}</p>
+        <div className="form dialog-form"><p>{deleteTarget.type==='project'?<>Delete <strong>{deleteTarget.name}</strong> and its project data? Its assets will remain in the Assets library. Projects linked to a Series or with active jobs cannot be deleted.</>:<>Delete <strong>{deleteTarget.name}</strong> and its stored file? Scene references to this asset will be cleared.{state.library.some(e=>e.asset_id===deleteTarget.id)&&' This also removes '+state.library.filter(e=>e.asset_id===deleteTarget.id).map(e=>'“'+e.title+'”').join(', ')+' from the Asset Library.'}</>}</p>
           <div className="inline"><button type="button" onClick={()=>setDeleteTarget(null)}>Cancel</button><button type="button" className="danger" disabled={!!pending} onClick={()=>void action(deleteTarget.type==='project'?'Deleting project':'Deleting asset',()=>request('/'+(deleteTarget.type==='project'?'projects/':'assets/')+deleteTarget.id,undefined,'DELETE'),()=>{if(deleteTarget.type==='project'){planStash.drop(deleteTarget.id);if(selected===deleteTarget.id)goto('Projects');}setDeleteTarget(null);},deleteTarget.type==='project'?'Project deleted.':'Asset deleted.')}> <Trash2 size={16}/> Delete</button></div>
           {error&&<p className="error" role="alert">{error}</p>}
         </div>

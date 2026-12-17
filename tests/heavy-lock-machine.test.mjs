@@ -70,3 +70,28 @@ test('a damaged lock file is replaced rather than blocking the Mac',async t=>{
   await writeFile(join(s.lockDir,'heavy-job.lock'),'{not json');
   assert.equal(s.B.acquire('image','image-job'),true);
 });
+
+// A real second process exercises SQLite's OS-released guard, not just mocked fs interleavings.
+test('machine lock serializes independent processes and recovers after a holder is killed',async t=>{
+  const {spawn}=await import('node:child_process');
+  const {mkdtemp,rm}=await import('node:fs/promises');
+  const {tmpdir}=await import('node:os');
+  const root=await mkdtemp(join(tmpdir(),'machine-process-lock-'));
+  const children=[];t.after(async()=>{for(const child of children){if(child.exitCode===null&&child.signalCode===null){child.kill('SIGKILL');await new Promise(r=>child.once('exit',r));}}await rm(root,{recursive:true,force:true});});
+  const storeURL=new URL('../app/server/store.mjs',import.meta.url).href,lockURL=new URL('../app/server/heavy-lock.mjs',import.meta.url).href;
+  const launch=owner=>{
+    const source=`import {createStore} from ${JSON.stringify(storeURL)};import {createHeavyLock} from ${JSON.stringify(lockURL)};
+      const store=createStore(':memory:');const lock=createHeavyLock({store,lockDir:${JSON.stringify(root)}});
+      process.on('message',message=>{if(message==='claim')process.send({acquired:lock.acquire('test',${JSON.stringify(owner)})});});process.send({ready:true});`;
+    const child=spawn(process.execPath,['--input-type=module','-e',source],{stdio:['ignore','ignore','pipe','ipc']});children.push(child);
+    let error='';child.stderr.on('data',data=>error+=data);
+    const message=()=>new Promise((resolve,reject)=>{const timer=setTimeout(()=>reject(new Error('child lock response timed out: '+error)),10000);child.once('message',value=>{clearTimeout(timer);resolve(value);});});
+    return{child,message};
+  };
+  const a=launch('process-A'),b=launch('process-B');await Promise.all([a.message(),b.message()]);
+  const answers=[a.message(),b.message()];a.child.send('claim');b.child.send('claim');
+  const result=await Promise.all(answers);assert.equal(result.filter(x=>x.acquired).length,1);
+  const winner=result[0].acquired?a:b,loser=result[0].acquired?b:a;
+  const died=new Promise(r=>winner.child.once('exit',r));winner.child.kill('SIGKILL');await died;
+  const retry=loser.message();loser.child.send('claim');assert.equal((await retry).acquired,true,'dead process ownership is recovered without waiting for the stale heartbeat');
+});

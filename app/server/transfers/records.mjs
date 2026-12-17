@@ -2,6 +2,9 @@ import {createHash} from 'node:crypto';
 import {TABLE_MODULE, MODULE_IDS, inspectTables, browserOwner} from './registry.mjs';
 import {analysisVersion} from '../story-dna/prompts.mjs';
 import {TransferError} from './package.mjs';
+import {DEFAULT_LIMITS} from '../audio-production/library.mjs';
+/** The only audio settings that travel. Everything else in that table belongs to this computer: it holds the folder of the voice engine, whose interpreter WanderHub runs. New keys stay local until they are named here. */
+export const portableSetting=(table,row)=>table!=='audio_production_settings'||Object.hasOwn(DEFAULT_LIMITS,row.key);
 export const quote=name=>'"'+String(name).replaceAll('"','""')+'"';
 export const stable=value=>JSON.stringify(value);
 export function snapshotRecords(store){
@@ -24,7 +27,7 @@ export function contentIdentityTokens(data){const out=new Set();for(const spec o
 export function selectRecords(data,{kind,selection,ids=[],modules=MODULE_IDS}){
   if(!['projects','discovery','workspace'].includes(kind)||!['all','specific'].includes(selection)||!Array.isArray(ids)||ids.some(id=>typeof id!=='string')||!Array.isArray(modules)||modules.some(m=>!MODULE_IDS.includes(m)))throw new TransferError(400,'Invalid transfer selection.');
   // Rate-limit flags describe this computer's accounts, and settings are not part of a project or a story.
-  const travels=n=>n.table!=='creative_limits'&&(kind==='workspace'||!['settings','system'].includes(TABLE_MODULE[n.table]));
+  const travels=n=>n.table!=='creative_limits'&&portableSetting(n.table,n.row)&&(kind==='workspace'||!['settings','system'].includes(TABLE_MODULE[n.table]));
   const nodes=nodesFor(data).filter(travels),byKey=new Map(nodes.map(n=>[n.key,n])),identities=new Map(),owners=new Map();
   // Reverse traversal is ownership, not every consumer of a shared identity.
   // In particular audio_generations.reference_id consumes an asset; it does not belong to it.

@@ -44,10 +44,10 @@ const effortPattern=/^[a-z][a-z-]{0,19}$/;
 const envBase=()=>Object.fromEntries(Object.entries(process.env).filter(([key])=>
   /^(PATH|HOME|USERPROFILE|LOCALAPPDATA|APPDATA|USER|LOGNAME|LANG|LC_[A-Z]+|TMPDIR|TMP|TEMP|SYSTEMROOT|SystemRoot|XDG_(CONFIG|CACHE|DATA)_HOME)$/.test(key)));
 const cliFailure=(message)=>/rate.?limit|quota|usage.?limit|too many requests|overloaded|\b429\b|out of credits/i.test(message)?limit():fail();
-function safeProviderDetail(value){
+export function safeProviderDetail(value){
   if(typeof value!=='string')return '';
   return value.replaceAll(process.env.HOME??'\u0000','~')
-    .replace(/\b(?:sk|rk|ghp|github_pat)_[A-Za-z0-9_-]{12,}\b/gi,'[redacted credential]')
+    .replace(/\b(?:sk|rk|ghp|github_pat)[-_][A-Za-z0-9_-]{12,}\b/gi,'[redacted credential]')
     .replace(/\b(?:bearer|authorization)\s+[^\s,;]+/gi,'[redacted credential]')
     .replace(/\b(?:api[_ -]?key)\s*[:=]\s*[^\s,;]+/gi,'[redacted credential]')
     .replace(/[\r\n\t]+/g,' ').replace(/\s+/g,' ').trim().slice(0,220);
@@ -75,7 +75,7 @@ export function claudeFailure(source){
   const whole=source?.type==='result'?JSON.stringify(source):text;
   const base=cliFailure(whole);
   if(base.code==='limit')return base;
-  const reason=text.replaceAll(process.env.HOME??'\u0000','~').replace(/\s+/g,' ').trim().slice(0,220);
+  const reason=safeProviderDetail(text);
   console.error('[creative] Claude Code failed:',reason||'no reason given');
   return reason?fail(`Claude Code did not return a usable result (${reason}).`):base;
 }

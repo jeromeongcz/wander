@@ -58,7 +58,7 @@ WanderHub listens on `127.0.0.1` only. By default it accepts localhost requests 
 1. Copy `.env.example` to `.env` in the repository root. Set `WANDERER_PORT=4318`, `WANDERER_ALLOWED_HOSTS=studio.example-tailnet.ts.net` and `WANDERER_ALLOWED_ORIGINS=https://studio.example-tailnet.ts.net`. Replace the placeholders with the exact hostname shown by Tailscale Serve. Do not include a path, trailing slash or wildcard. Multiple host/origin pairs can be separated by commas.
 2. Build the app with `npm run build`, then start or restart `npm run server`. The server reads the root `.env` at startup even when launched directly with Node; existing process environment values take precedence. Keep `.env` private and out of Git.
 3. On the WanderHub computer, use [Tailscale Serve](https://tailscale.com/docs/reference/tailscale-cli/serve): `tailscale serve --bg http://127.0.0.1:4318`. Use the matching port if you changed it. Check `tailscale serve status`, then open the printed HTTPS URL from an allowed device on the tailnet. Serve can keep its proxy running in the background, but WanderHub must also be running.
-4. Restrict Serve access with your tailnet policy to devices and people you trust with your entire WanderHub workspace. WanderHub does not add an application login in this mode. Do **not** use Tailscale Funnel, a public proxy, or router port forwarding.
+4. Restrict Serve access with your tailnet policy to devices and people you trust with your entire WanderHub workspace. To also require a sign-in, set `WANDERER_REMOTE_TOKEN` in `.env` to a long random value (at least 16 characters, for example from `openssl rand -base64 24`) and restart WanderHub. Each remote browser is asked for it once and stays signed in for 30 days; changing the token signs every device out. Without it, anyone who can reach the Serve address has full access. Do **not** use Tailscale Funnel, a public proxy, or router port forwarding.
 
 Remote write requests must use the same configured HTTPS origin and the usual X-Wanderer request marker. This is not cross-origin API access: open the app at its configured HTTPS URL, not from a different site. Use the built app rather than exposing the Vite dev server.
 
@@ -66,3 +66,11 @@ Remote write requests must use the same configured HTTPS origin and the usual X-
 
 - **Heavy-job lock across apps.** WanderHub's video rendering and export use a lock file in `~/Library/Application Support/WanderHub/locks`, so two WanderHub workspaces on the same Mac do not run heavy jobs together. The original WanderHub application does not read this file, so it can still start a heavy job while a WanderHub job runs. Until it participates, run one of the two apps at a time.
 - **Shot approval.** A shot with no background is a warning in the plan, and it blocks that shot's approval and export until a background or full-frame sequence covers the whole shot.
+
+### Local engine authorization
+
+Engine folders are executable code. Connect or authorize an engine only from the WanderHub computer using its `http://127.0.0.1:4318` or `http://localhost:4318` address (adjust the port if configured). Remote browsers, including signed-in Tailscale browsers, cannot change executable folders, discover a replacement engine or install one. They can use an engine after it has been authorized locally.
+
+Discovered folders, older saved folders and `WANDERHUB_ZONOS3_DIR` paths need a one-time **Authorize this folder** action before execution. Existing artwork, voices and approvals are retained. Disconnecting or asking to find the engine again removes that authorization; a new folder needs authorization. Engine paths and authorizations are machine-local settings: exports omit them, imports cannot grant them, and complete restore retains this computer’s existing values. Authorization binds the resolved folder, not a cryptographic checksum of every installed executable; keep that folder accessible only to trusted local users.
+
+Remote sign-in sessions have a server-enforced 30-day expiry and are bound to their HTTPS host. Changing `WANDERER_REMOTE_TOKEN` invalidates them. Sessions from older versions must sign in again.

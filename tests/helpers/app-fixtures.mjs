@@ -19,7 +19,9 @@ export function png(width,height,{color=2,salt=0}={}){
   return Buffer.concat([Buffer.from([0x89,0x50,0x4e,0x47,0x0d,0x0a,0x1a,0x0a]),chunk('IHDR',header),chunk('IDAT',deflateSync(raw)),chunk('IEND',Buffer.alloc(0))]);
 }
 export const sleep=ms=>new Promise(r=>setTimeout(r,ms));
-export async function app(t,{dir:given,creativeAdapters,recognizer,engine,cloneSpeech}={}){
+export async function app(t,{dir:given,creativeAdapters,recognizer,engine:engineOptions,cloneSpeech}={}){
+  // The voice engine is Apple Silicon only. Tests stub the engine itself, so pin the platform and the suite runs the same on any machine.
+  const engine={platform:'darwin',arch:'arm64',...engineOptions};
   const dir=given??await mkdtemp(join(tmpdir(),'wanderer-imagegen-'));
   let server=await start({port:0,dir,creativeAdapters,recognizer,engine,cloneSpeech});
   const api=()=>`http://127.0.0.1:${server.port}/api`;
@@ -27,7 +29,7 @@ export async function app(t,{dir:given,creativeAdapters,recognizer,engine,cloneS
   const post=async(path,body)=>{const r=await fetch(api()+path,{method:'POST',headers:{'x-wanderer':'1','content-type':'application/json'},body:JSON.stringify(body??{})});return {status:r.status,body:await r.json()};};
   const state=()=>fetch(api()+'/state').then(r=>r.json());
   const f={dir,post,state,url:()=>api().slice(0,-4),file:path=>fetch(api()+path).then(async r=>{assert.equal(r.status,200);return Buffer.from(await r.arrayBuffer());}),get:path=>fetch(api()+path).then(async r=>({status:r.status,body:await r.json()})),
-    stop:async()=>{await server.close();server=null;},restart:async()=>{server=await start({port:0,dir,creativeAdapters,recognizer,engine,cloneSpeech});}};
+    stop:async()=>{await server.close();server=null;},restart:async()=>{await server?.close();server=await start({port:0,dir,creativeAdapters,recognizer,engine,cloneSpeech});}};
   return f;
 }
 export async function sceneFor(f,format='16:9'){

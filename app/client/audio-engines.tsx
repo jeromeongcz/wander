@@ -5,7 +5,7 @@ import type { Job } from '../shared/model.ts';
 import type { LibraryEntry } from './audio-library.tsx';
 
 type Engine = { id: string; name: string; state: 'ready' | 'setup' | 'unsupported'; configured: boolean; dir: string | null; detail: string; version?: string | null;
-  download?: { available: boolean; reason: string | null; dir: string; size: string; running: boolean }; detected?: boolean;
+  download?: { available: boolean; reason: string | null; dir: string; size: string; running: boolean }; detected?: boolean; authorizationRequired?: boolean;
   languages: { verified: string[]; untested: string[] }; licence: { code: string; weights: string }; verification: string };
 const PHRASE = 'This is a short test of the voice engine, speaking in the reference voice.';
 const names: Record<string, string> = { en: 'English', tl: 'Filipino (Tagalog)' };
@@ -50,7 +50,7 @@ export function EngineCard({ jobs, onChange }: { jobs: Job[]; onChange: () => vo
     <p><span className="pill" data-state={engine.state === 'ready' ? 'ready' : engine.state === 'setup' ? 'setup' : 'none'}>{engine.state === 'ready' ? 'Ready' : engine.state === 'setup' ? 'Needs setup' : 'Not available here'}</span> {engine.detail}</p>
     <p className="muted">Checked languages: {engine.languages.verified.map(l => names[l] ?? l).join(', ')}. Not yet checked: {engine.languages.untested.map(l => names[l] ?? l).join(', ')}.
       {' '}Licence: code {engine.licence.code}, model {engine.licence.weights}. {engine.verification}{engine.version ? ` Version ${engine.version}.` : ''}</p>
-    {engine.state === 'setup' && (engine.download || downloading) && <div className="audio-engine-download">
+    {engine.state === 'setup' && !engine.authorizationRequired && (engine.download || downloading) && <div className="audio-engine-download">
       {downloading ? <div role="status"><Progress label={download.stage ?? 'Downloading'} done={download.done} total={download.total} />
         <button type="button" onClick={() => void act(() => request('/audio-production/engines/zonos3/install/cancel', {}))}>Cancel download</button></div>
       : !engine.download?.available ? <><button type="button" className="primary" disabled>Download voice engine</button><p className="muted">{engine.download?.reason}</p></>
@@ -60,9 +60,9 @@ export function EngineCard({ jobs, onChange }: { jobs: Job[]; onChange: () => vo
       : <button type="button" className="primary" disabled={busy} onClick={() => setConfirming(true)}>Download voice engine</button>}
       {!downloading && download?.state === 'failed' && <p role="alert" className="audio-error">{download.detail}</p>}
     </div>}
-    {engine.state !== 'unsupported' && <form className="inline audio-engine-folder" onSubmit={e => { e.preventDefault(); void act(() => request('/audio-production/engines/zonos3', { dir: folder.trim() }, 'PUT')); }}>
+    {engine.state !== 'unsupported' && <form className="inline audio-engine-folder" onSubmit={e => { e.preventDefault(); void act(() => request('/audio-production/engines/zonos3', { dir: folder.trim() || (engine.authorizationRequired ? engine.dir : '') }, 'PUT')); }}>
       <label>Engine folder<input value={folder} placeholder={engine.dir ?? '/full/path/to/the/folder'} onChange={e => setFolder(e.target.value)} /></label>
-      <button type="submit" disabled={busy || !folder.trim()}>Connect folder</button>
+      <button type="submit" disabled={busy || (!folder.trim() && !(engine.authorizationRequired && engine.dir))}>{engine.authorizationRequired ? 'Authorize this folder' : 'Connect folder'}</button>
       {engine.configured && <button type="button" disabled={busy || running} onClick={() => void act(() => request('/audio-production/engines/zonos3', { dir: null }, 'PUT'))}>Disconnect</button>}
       {engine.state !== 'ready' && !downloading && <button type="button" disabled={busy} onClick={() => void act(() => request('/audio-production/engines/zonos3/detect', {}))}>Find it on this Mac</button>}</form>}
     {engine.state === 'ready' && engine.dir && <p className="muted audio-engine-path">Folder: <code>{engine.dir}</code></p>}
