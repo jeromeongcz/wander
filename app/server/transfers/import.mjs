@@ -7,6 +7,28 @@ import {TABLE_MODULE,browserOwner} from './registry.mjs';
 import {TransferError,portablePath} from './package.mjs';
 import {copyChecked} from './archive.mjs';
 export async function digestFile(path){const h=await open(path,'r');try{const hash=createHash('sha256'),b=Buffer.alloc(1024**2);for(;;){const r=await h.read(b,0,b.length,null);if(!r.bytesRead)break;hash.update(b.subarray(0,r.bytesRead));}return hash.digest('hex');}finally{await h.close();}}
+/** Columns the app parses as JSON when it reads a row back. `object` columns must also hold an object. */
+const JSON_COLUMNS={creative_plans:{config:'object',draft:'object'},creative_history:{draft:'object'},creative_routes:{prefs:'object'},creative_jobs:{route:'json',result_meta:'json'},creative_job_inputs:{spec:'json'},
+ library_entries:{tags:'json'},asset_requirements:{scenes:'json'},imagegen_reference_versions:{metadata:'json'},imagegen_results:{meta:'json'},sequence_job_requests:{scope:'json'},sequence_visual_reviews:{review:'json'},sequence_frame_versions:{geometry:'json'},
+ sequence_audio:{metadata:'json'},sequence_audio_history:{metadata:'json'},artwork_reviews:{reasons:'json',route:'json',detail:'json'},media_candidates:{provenance:'json',coverage:'json',receipt:'json'},
+ discovery_conversations:{intelligent:'json'},discovery_messages:{route:'json',usage:'json'},discovery_revisions:{card:'object'},discovery_jobs:{route:'json',result:'json',result_meta:'json'},discovery_saved:{card:'object'},
+ voice_profile_versions:{settings:'json',source_asset_ids:'json'},audio_library_analysis:{result:'json'},audio_generations:{settings:'json',metrics:'json'},dna_analyses:{analysis:'json'},dna_revisions:{do_not_copy:'json'},dna_jobs:{route:'json',usage:'json'}};
+function validateStructured(table,row){
+ if(!Object.hasOwn(JSON_COLUMNS,table))return;
+ for(const [column,kind]of Object.entries(JSON_COLUMNS[table])){const raw=row[column];if(raw===null||raw===undefined||raw==='')continue;
+  let value,valid=typeof raw==='string';if(valid)try{value=JSON.parse(raw);}catch{valid=false;}
+  if(!valid||(kind==='object'&&value!==null&&(typeof value!=='object'||Array.isArray(value))))throw new TransferError(422,'Package contains damaged content ('+table+'.'+column+'). Nothing was imported.');
+ }
+}
+/** A job that was running when its backup was made is not running here. */
+function importedRow(table,original){const row={...original};if(['jobs','creative_jobs','export_jobs','discovery_jobs','dna_jobs'].includes(table)&&['running','queued'].includes(row.state)){row.state='interrupted';if('stage'in row)row.stage='Interrupted';}return row;}
+function ensureReadable(verify){try{verify();}catch{throw new TransferError(422,'This package contains content WanderHub cannot open. Nothing was imported.');}}
+export class RecoveryRequiredError extends TransferError{
+ constructor(cause){super(409,'Recovery is incomplete. The import failed and WanderHub could not finish putting the original files back, so the workspace is locked. Free up disk space, then restart WanderHub to finish the recovery.');this.cause=cause;}
+}
+async function undo(store,dir,journal,state){
+ try{await rollbackJournal(store,dir,state);await rm(journal,{force:true});}catch(error){throw new RecoveryRequiredError(error);}
+}
 export function validateRecords(store,data,manifest){
   const current=snapshotRecords(store);
   if(!data||!Number.isInteger(data.schemaVersion)||data.schemaVersion>current.schemaVersion||!data.tables||typeof data.tables!=='object'||Array.isArray(data.tables)||!data.browser||typeof data.browser!=='object'||Array.isArray(data.browser))throw new TransferError(422,'Package records are incompatible.');
@@ -15,6 +37,7 @@ export function validateRecords(store,data,manifest){
     const own=current.tables[table];if(!Object.hasOwn(TABLE_MODULE,table)||!Object.hasOwn(current.tables,table)||!own||!spec||!Array.isArray(spec.rows)||stable(spec.columns)!==stable(own.columns)||stable(spec.pk)!==stable(own.pk))throw new TransferError(422,'Package schema differs from this WanderHub version.');
     count+=spec.rows.length;if(count>100_000)throw new TransferError(413,'Package record limit exceeded.');
     const identities=new Set();for(const row of spec.rows){if(!row||typeof row!=='object'||Array.isArray(row)||stable(Object.keys(row))!==stable(own.columns)||Object.values(row).some(v=>v!==null&&(!['number','string'].includes(typeof v)||(typeof v==='number'&&(!Number.isFinite(v)||Math.abs(v)>Number.MAX_SAFE_INTEGER))))||spec.pk.some(k=>row[k]===null))throw new TransferError(422,'Invalid package record values.');
+      validateStructured(table,row);
       if(['assets','project_music','media_candidates','audio_sources'].includes(table)&&!['image/png','image/jpeg','image/webp','audio/wav','audio/x-wav','audio/mpeg','audio/mp4','audio/flac','audio/ogg','video/mp4','video/webm','video/quicktime'].includes(row.mime))throw new TransferError(422,'Package contains an unsupported or active media MIME type.');
       const key=stable(spec.pk.map(k=>row[k]));if(identities.has(key))throw new TransferError(422,'Duplicate record identity.');identities.add(key);}
   }
@@ -37,7 +60,7 @@ function retainUnlinkedMedia(store,files){
 }
 export function rootsFor(data,kind){const tables=kind==='projects'?['projects']:kind==='discovery'?['discovery_saved','discovery_conversations','dna_profiles']:[];return tables.flatMap(table=>(data.tables[table]?.rows??[]).map(row=>({id:row.id,title:row.title??row.name??(()=>{try{return JSON.parse(row.card).title??'Saved story';}catch{return 'Saved story';}})(),type:table})));}
 export function conflicts(store,data){const found=[];
-  for(const node of nodesFor(data)){const where=node.pk.map(k=>quote(k)+' IS ?').join(' AND '),existing=store.get('SELECT * FROM '+quote(node.table)+' WHERE '+where,...node.pk.map(k=>node.row[k]));if(existing&&stable(existing)!==stable(node.row))found.push(node.key);}
+  for(const node of nodesFor(data)){const where=node.pk.map(k=>quote(k)+' IS ?').join(' AND '),existing=store.get('SELECT * FROM '+quote(node.table)+' WHERE '+where,...node.pk.map(k=>node.row[k]));if(existing&&stable(existing)!==stable(node.row)&&stable(existing)!==stable(importedRow(node.table,node.row)))found.push(node.key);}
   return found;
 }
 export function scopeData(data,body){const scoped=selectRecords(data,{kind:body.kind,selection:body.selection,ids:body.ids??[],modules:body.modules}).data;return {...scoped,selection:body,browser:Object.fromEntries(Object.entries(data.browser).filter(([key])=>body.kind==='workspace'?(body.selection==='all'||body.modules?.includes(browserOwner(key))):body.kind==='projects'?(scoped.tables.projects?.rows??[]).some(p=>key==='wanderer.titles.'+p.id||key==='wanderer.planEdits.'+p.id||key.startsWith('wanderer.view.'+p.id+'.')):false))};}
@@ -50,7 +73,7 @@ export function belongsFile(path,data){const [folder,file]=path.split('/');if(fo
 export async function safeDestination(dir,path){portablePath(path);if(!/^(media|exports|story-dna)\/[^/]+$/.test(path))throw new TransferError(422,'Invalid destination content location.');
   const base=await realpath(dir),folder=join(base,dirname(path));await mkdir(folder,{recursive:true,mode:0o700});if(await realpath(folder)!==resolve(folder))throw new TransferError(409,'Destination contains a symlink.');return join(base,path);
 }
-export async function mergeImport({store,dir,stage,manifest,data,jobId,signal,progress=()=>{},fault=()=>{}}){
+export async function mergeImport({store,dir,stage,manifest,data,jobId,signal,progress=()=>{},fault=()=>{},verify=()=>{}}){
   if(conflicts(store,data).length)throw new TransferError(409,'Some IDs already contain different content. Keep those items and select non-conflicting content.');
   const files=manifest.files.filter(f=>belongsFile(f.path,data)||(manifest.kind==='workspace'&&(data.selection?.selection==='all'||data.selection?.modules?.includes(f.module))&&f.path!=='data/records.json'));
   validateRequiredFiles(data,files);
@@ -65,13 +88,14 @@ export async function mergeImport({store,dir,stage,manifest,data,jobId,signal,pr
     signal?.throwIfAborted();
     store.tx(()=>{store.exec('PRAGMA defer_foreign_keys=ON');
       if(conflicts(store,data).length)throw new TransferError(409,'Destination records changed. Inspect the import again.');
-      for(const [table,spec]of Object.entries(data.tables))for(const original of spec.rows){const row={...original};if(['jobs','creative_jobs','export_jobs','discovery_jobs','dna_jobs'].includes(table)&&['running','queued'].includes(row.state)){row.state='interrupted';if('stage'in row)row.stage='Interrupted';}
+      for(const [table,spec]of Object.entries(data.tables))for(const original of spec.rows){const row=importedRow(table,original);
         const columns=spec.columns,exists=store.get('SELECT 1 FROM '+quote(table)+' WHERE '+spec.pk.map(k=>quote(k)+' IS ?').join(' AND '),...spec.pk.map(k=>row[k]));if(!exists)store.run('INSERT INTO '+quote(table)+'('+columns.map(quote).join(',')+') VALUES ('+columns.map(()=>'?').join(',')+')',...columns.map(k=>row[k]));}
       const errors=store.all('PRAGMA foreign_key_check');if(errors.length)throw new TransferError(422,'Package is missing required relational dependencies.');
+      ensureReadable(verify);
       retainUnlinkedMedia(store,files);fault('before-commit');store.run('INSERT INTO transfer_commits VALUES (?,?)',jobId,Date.now());
     });
     await rm(journal,{force:true}).catch(()=>{});return {committed:true,browser:data.browser,records:nodesFor(data).length,files:files.length,message:'Content imported. Existing items were preserved.'};
-  }catch(e){if(!store.get('SELECT 1 FROM transfer_commits WHERE job_id=?',jobId)){await rollbackJournal(store,dir,{jobId,created});await rm(journal,{force:true});}throw e;}
+  }catch(e){if(!store.get('SELECT 1 FROM transfer_commits WHERE job_id=?',jobId))await undo(store,dir,journal,{jobId,created});throw e;}
 }
 
 export async function rollbackJournal(store,dir,value){
@@ -82,7 +106,7 @@ export async function rollbackJournal(store,dir,value){
  for(const path of value.replaced??[]){const source=join(dir,'transfers','safety-'+value.jobId,path),target=await safeDestination(dir,path),temp=target+'.recovery-'+value.jobId;await rm(temp,{force:true});await copyChecked(source,temp);const {rename}=await import('node:fs/promises');await rename(temp,target);await rm(target+'.restore-'+value.jobId,{force:true});}
  for(const item of value.created){const target=await safeDestination(dir,typeof item==='string'?item:item.path);await rm(target+'.restore-'+value.jobId,{force:true});}
 }
-export async function restoreWorkspace({store,dir,stage,manifest,data,jobId,signal,progress=()=>{},fault=()=>{}}){
+export async function restoreWorkspace({store,dir,stage,manifest,data,jobId,signal,progress=()=>{},fault=()=>{},verify=()=>{}}){
  const current=snapshotRecords(store);
  // V1 backups made before retained-file tracking have no rows/table for this additive registry.
  const expected=Object.keys(current.tables),provided=Object.keys(data.tables);
@@ -103,10 +127,10 @@ export async function restoreWorkspace({store,dir,stage,manifest,data,jobId,sign
   }
   signal?.throwIfAborted();
   store.tx(()=>{store.exec('PRAGMA defer_foreign_keys=ON');for(const table of Object.keys(current.tables))store.run('DELETE FROM '+quote(table));
-    for(const [table,spec]of Object.entries(data.tables))for(const original of spec.rows){const row={...original};if(['jobs','creative_jobs','export_jobs','discovery_jobs','dna_jobs'].includes(table)&&['queued','running'].includes(row.state)){row.state='interrupted';if('stage'in row)row.stage='Interrupted';}
+    for(const [table,spec]of Object.entries(data.tables))for(const original of spec.rows){const row=importedRow(table,original);
       store.run('INSERT INTO '+quote(table)+'('+spec.columns.map(quote).join(',')+') VALUES ('+spec.columns.map(()=>'?').join(',')+')',...spec.columns.map(k=>row[k]));}
     for(const [table,row]of [['jobs',savedJob],['transfer_packages',savedPackage]])if(row&&!store.get('SELECT 1 FROM '+quote(table)+' WHERE '+(table==='jobs'?'id':'job_id')+'=?',jobId)){const cols=Object.keys(row);store.run('INSERT INTO '+quote(table)+'('+cols.map(quote).join(',')+') VALUES ('+cols.map(()=>'?').join(',')+')',...cols.map(k=>row[k]));}
-    if(store.all('PRAGMA foreign_key_check').length)throw new TransferError(422,'Restore contains broken relational dependencies.');retainUnlinkedMedia(store,files);fault('before-commit');store.run('INSERT OR REPLACE INTO transfer_commits VALUES (?,?)',jobId,Date.now());
+    if(store.all('PRAGMA foreign_key_check').length)throw new TransferError(422,'Restore contains broken relational dependencies.');ensureReadable(verify);retainUnlinkedMedia(store,files);fault('before-commit');store.run('INSERT OR REPLACE INTO transfer_commits VALUES (?,?)',jobId,Date.now());
   });await rm(journal,{force:true}).catch(()=>{});return {committed:true,needsRestart:true,browser:data.browser,records:nodesFor(data).length,files:files.length,safetyCopy:'transfers/safety-'+jobId,message:'Workspace restored. Restart WanderHub before continuing. Original content and the safety database copy are retained in the transfers folder.'};
- }catch(e){await rollbackJournal(store,dir,state);await rm(journal,{force:true});throw e;}
+ }catch(e){await undo(store,dir,journal,state);throw e;}
 }
