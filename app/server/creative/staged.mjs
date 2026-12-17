@@ -529,7 +529,7 @@ export function compileScene(result,draft,scene,p,config,namespace,notes=[]){
    const sequence={id:seqId,name:'Complete shot',kind:'background',fullFrame:true,subjectId:env,track:'full-frame',start:0,end:s.seconds,speed:1,loop:false,hold:true,method,perspective:compactText((fields['Camera angle']??'').trim().slice(0,160),160,'camera perspective',true),description:method==='static'?descriptions[0]:compactText(s.title,100,'shot title'),action:'',positive:'',negative:'',alpha:false,poses:method==='frames'?states.map((x,i)=>x.at+'s: '+descriptions[i]):[],frameHint:states.length,continuity:compactText(fields.Continuity??'',creativeTextSafetyMax,'continuity',true),reuseKey:'',visualStateIds:dirs.map(x=>x.stateId),stateDirections:dirs};
    const motionIntents=list(s.movements,32,'motion intents').map((m,i)=>{
     const planned=sanitizeSteps(m.steps,m.start,m.end);
-    if(planned.dropped)notes.push(`${s.title}: dropped ${planned.dropped} movement ${planned.dropped===1?'step':'steps'} that did not fit the movement.`);
+    if(planned.dropped){const note=`${s.title}: dropped ${planned.dropped} movement ${planned.dropped===1?'step':'steps'} that did not fit the movement.`;if(!notes.includes(note))notes.push(note);}
     return {id:id(shotId,'intent',i),subjectId:m.subjectId,type:m.type,visible:m.visible,start:m.start,end:m.end,evidence:scene.beat,importance:m.importance,...(m.planning!=null?{planning:m.planning}:{}),...(planned.steps.length?{steps:planned.steps}:{}),actionIds:[],sequenceIds:[seqId]};});
    // Camera instructions are retained as creative direction; do not invent an
    // executable camera path or claim support for a real 3D movement.

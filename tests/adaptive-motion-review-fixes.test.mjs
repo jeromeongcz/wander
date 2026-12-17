@@ -62,3 +62,12 @@ test('a bad planner step through the real compile path is dropped with a note, n
   assert.deepEqual(next.scenes[0].production.shots[0].motionIntents[0].steps.map(s=>s.visible),['left foot lands','weight shifts']);
   assert.match(notes.join(' '),/dropped 2 movement steps/);
 });
+
+test('compiling the same scene twice with one notes list says a dropped step once',()=>{
+  const draft=fixture(),scene=draft.scenes[0],reply=response(draft,true),m=reply.shots[0].movements[0];
+  m.steps=[{at:m.start+0.5,visible:'left foot lands'},{at:m.end,visible:'at the very end'}];
+  const notes=[];
+  compileScene(reply,draft,scene,p,config,'adaptive-scene',notes);
+  compileScene(reply,draft,scene,p,config,'adaptive-scene',notes);
+  assert.equal(notes.filter(n=>/dropped 1 movement step/.test(n)).length,1);
+});

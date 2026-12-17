@@ -1,3 +1,9 @@
+## Review round 5: retry message match, dropped-step note (2026-12-17)
+
+- The approval retry carries on when the "nothing to prepare" message arrives with extra text around it, not only on an exact match.
+- The "dropped N movement steps" planning note is added once per scene, however many times the scene is compiled.
+- Verification: `npm test` 1490 pass, 0 fail, 4 skipped; typecheck passes; frame upload browser tests pass (3 of 3). Full browser suite not rerun.
+
 ## Review round 4: planner steps on the real compile path, retry wording, popup test (2026-12-17)
 
 - Correction: the previous fix for invalid planner steps only applied when validation was marked as AI output, and the scene compile step is not. A bad step still failed the whole scene. A shared `sanitizeSteps` now drops invalid steps where the planner output is compiled, and says so in the planning notes.
