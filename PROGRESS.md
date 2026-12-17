@@ -1,3 +1,11 @@
+## Review round 4: planner steps on the real compile path, retry wording, popup test (2026-12-17)
+
+- Correction: the previous fix for invalid planner steps only applied when validation was marked as AI output, and the scene compile step is not. A bad step still failed the whole scene. A shared `sanitizeSteps` now drops invalid steps where the planner output is compiled, and says so in the planning notes.
+- A person's invalid step text again gets its specific error message.
+- The server and the approval helper share one constant for "nothing left to prepare", so rewording it cannot silently break the retry.
+- Popups return focus without scrolling the page; browser tests cover three popups.
+- Verification: `npm test` 1488 pass, 0 fail, 4 skipped; typecheck passes; popup, import/export and frame upload browser tests pass (8 of 8). Full browser suite not rerun.
+
 ## Review round 3: planner steps, popup focus, approval retry, stale tests (2026-12-17)
 
 - Planner steps that are invalid (out of range, repeated, empty, not a list) are dropped when the plan comes from the AI, so one slip no longer rejects the whole scene. A person's invalid step is still refused.

@@ -1,4 +1,5 @@
 import {motionStepStates} from '../../shared/motion-intent.ts';
+import {nothingToPrepare} from '../../shared/approve-uploaded.ts';
 import {motionBudgetFinding} from '../../shared/motion-coverage.ts';
 import {shotReferences,unlistedCast} from '../../shared/shot-references.ts';
 import {needsGeneration} from '../../shared/reference-eligibility.ts';
@@ -929,7 +930,7 @@ export function createSequenceProduction({store,creative,imagegen,publish,media,
       if(candidate&&(asset.referenceOutdated||!currentCandidate(candidate))){if(candidateId)throw err(409,'This artwork has an outdated source or reference. Upload a current picture instead.');return [];}
       return candidate&&!byVersion.has(asset.fingerprint+':'+candidate.id)?[{asset,candidate}]:[];
     });
-    if(!items.length)throw err(409,'No generated frames in this scope need preparation.');
+    if(!items.length)throw err(409,nothingToPrepare);
     if(items.length>120)throw err(409,'Prepare up to 120 frames at a time. Choose a smaller scope.');
     const job=randomUUID(),sceneId=items[0].candidate.sceneId;
     // Preparing waits for a video render, another preparation, and any other job in this scene.

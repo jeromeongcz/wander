@@ -10,7 +10,7 @@ export function Popup({title,onClose,children,className=''}:{title:string;onClos
     // The dialog is already out of the page when this cleanup runs, so the browser cannot return focus. Do it explicitly.
     const el=ref.current,opener=document.activeElement instanceof HTMLElement?document.activeElement:null;
     el?.showModal();
-    return()=>{el?.close();if(opener?.isConnected)opener.focus();};
+    return()=>{el?.close();if(opener?.isConnected)opener.focus({preventScroll:true});};
   },[]);
   return createPortal(<dialog ref={ref} className={'artwork-results popup '+className} aria-label={title} onCancel={e=>{e.preventDefault();if(e.target===e.currentTarget)onClose();}}>
     <div className="dialog-title"><h2>{title}</h2><button type="button" className="icon" aria-label="Close" onClick={onClose}><X/></button></div>

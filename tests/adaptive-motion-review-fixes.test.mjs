@@ -52,3 +52,13 @@ test('a movement without visible text cannot break step timing, and step text is
   const walk=motionStepStates([{start:0,end:4,visible:'Sela walks along the canal path toward the gate',type:'walk',steps:[{at:1,visible:'left foot lands'}]}],0,4);
   assert.deepEqual(walk,[{at:1,text:'walk: left foot lands'}]);
 });
+
+// Round 4: the planner's steps go through compileScene, whose validation is not marked as AI output.
+test('a bad planner step through the real compile path is dropped with a note, not fatal',()=>{
+  const draft=fixture(),scene=draft.scenes[0],reply=response(draft,true),m=reply.shots[0].movements[0];
+  m.steps=[{at:m.start+0.5,visible:'left foot lands'},{at:m.end,visible:'at the very end'},{at:m.start+0.5,visible:'same time'},{at:m.start+1,visible:'weight shifts'}];
+  const notes=[];
+  const next=compileScene(reply,draft,scene,p,config,'adaptive-scene',notes);
+  assert.deepEqual(next.scenes[0].production.shots[0].motionIntents[0].steps.map(s=>s.visible),['left foot lands','weight shifts']);
+  assert.match(notes.join(' '),/dropped 2 movement steps/);
+});

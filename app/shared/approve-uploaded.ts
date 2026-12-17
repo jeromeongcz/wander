@@ -13,6 +13,8 @@ export type ApproveOptions={projectId:string;openingKey?:string;
 type Job={id:string;state:string;detail?:string|null;done?:number|null};
 
 const reason=(error:unknown)=>(error as Error)?.message||'Not approved';
+/** What the server says when every picture was already prepared. A retried approval carries on from there. */
+export const nothingToPrepare='No generated frames in this scope need preparation.';
 
 export async function approveUploaded(pictures:readonly UploadedPicture[],{projectId,openingKey,openings,request,report,progress=()=>{},wait=()=>new Promise(resolve=>setTimeout(resolve,500))}:ApproveOptions){
   let approved=0,failed=0;
@@ -48,7 +50,7 @@ export async function approveUploaded(pictures:readonly UploadedPicture[],{proje
     }
   }catch(error){
     // The server has nothing left to prepare when an earlier attempt already did: carry on to approval.
-    if(!/need preparation/i.test(reason(error))){for(const {key} of frames)fail(key,reason(error));return finished();}
+    if(reason(error)!==nothingToPrepare){for(const {key} of frames)fail(key,reason(error));return finished();}
   }
   for(const {key} of frames)report(key,'Waiting');
   const missed=new Set<string>();
