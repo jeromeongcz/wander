@@ -217,6 +217,7 @@ export async function start({port=4318, dir=join(mainDir,'workspace'), developme
     const artIds=artwork.jobIds(), soundIds=sound.jobIds(), exp=exporter.stats(), talk=replies.stats(), dna=storyDna.stats();
     return ({
     ...creativeState,
+    recoveryRequired:contentTransfers.recoveryRequired(),
     motion:motion.list(),sound:sound.list(),exports:exp.items,timelines:timeline.list(),publish:publishKits.list(),gates:gates.list(),imagegen:{results:imagegen.stateResults(),requirements:requirements.list()},series:series.listAll(),
     library:artwork.list(),artLayers:artwork.layers(),
     projects: all('SELECT * FROM projects ORDER BY updated DESC'),
@@ -415,6 +416,8 @@ export async function start({port=4318, dir=join(mainDir,'workspace'), developme
     if(method==='POST'&&p==='/api/transfers/preview')return reply(res,202,contentTransfers.preview(await jsonBody(req,128_000)));
     if(method==='POST'&&p==='/api/transfers/import')return reply(res,202,contentTransfers.import(await jsonBody(req,128_000)));
     if(method==='GET'&&p==='/api/transfers/history')return reply(res,200,contentTransfers.history());
+    if(method==='GET'&&p==='/api/transfers/safety')return reply(res,200,await contentTransfers.safetyCopies());
+    if(method==='POST'&&p==='/api/transfers/safety/delete')return reply(res,200,await contentTransfers.deleteSafetyCopy(await jsonBody(req,2_000)));
     const packageResult=idRoute('transfers','/result').exec(p);
     if(method==='GET'&&packageResult)return reply(res,200,contentTransfers.result(packageResult[1]));
     const packageDownload=idRoute('transfers','/download').exec(p);

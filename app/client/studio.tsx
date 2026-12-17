@@ -475,6 +475,7 @@ export function Studio() {
       <div className="sidebar-art" aria-hidden="true"><div/><div/><div/></div>
     </aside>
     <main>
+      {state?.recoveryRequired&&<div className="message" role="alert"><p><strong>Your workspace is locked.</strong> An import failed and WanderHub could not finish putting your original files back. Nothing can be opened or changed until it does. Free up some disk space on the computer running WanderHub, then restart WanderHub.</p></div>}
       {!online&&<div className="message" role="status"><Progress label={fetching?'Connecting to local workspace…':'Local server unavailable. Reconnecting…'}/></div>}
       {error&&<div className="message error" role="alert"><CircleAlert size={18}/>{error}<button className="icon" aria-label="Dismiss error" onClick={()=>setError('')}><X size={16}/></button></div>}
       {pending==='Starting creative job'&&<Progress label={pending}/>}

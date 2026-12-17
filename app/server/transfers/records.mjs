@@ -23,7 +23,9 @@ export function contentIdentityTokens(data){const out=new Set();for(const spec o
 /** Preserve original IDs/JSON/fingerprints. Resolve FK-shaped and embedded identity links, plus explicit ownership histories. */
 export function selectRecords(data,{kind,selection,ids=[],modules=MODULE_IDS}){
   if(!['projects','discovery','workspace'].includes(kind)||!['all','specific'].includes(selection)||!Array.isArray(ids)||ids.some(id=>typeof id!=='string')||!Array.isArray(modules)||modules.some(m=>!MODULE_IDS.includes(m)))throw new TransferError(400,'Invalid transfer selection.');
-  const nodes=nodesFor(data),byKey=new Map(nodes.map(n=>[n.key,n])),identities=new Map(),owners=new Map();
+  // Rate-limit flags describe this computer's accounts, and settings are not part of a project or a story.
+  const travels=n=>n.table!=='creative_limits'&&(kind==='workspace'||!['settings','system'].includes(TABLE_MODULE[n.table]));
+  const nodes=nodesFor(data).filter(travels),byKey=new Map(nodes.map(n=>[n.key,n])),identities=new Map(),owners=new Map();
   // Reverse traversal is ownership, not every consumer of a shared identity.
   // In particular audio_generations.reference_id consumes an asset; it does not belong to it.
   const parents={project_id:['projects'],scene_id:['scenes'],job_id:['jobs','creative_jobs','export_jobs','discovery_jobs','dna_jobs'],profile_id:['voice_profiles','dna_profiles'],conversation_id:['discovery_conversations'],message_id:['discovery_messages'],reference_id:['dna_references'],requirement_id:['asset_requirements'],narration_id:['narrations']};
