@@ -1,3 +1,9 @@
+## Unified Prompt & Upload UI/UX V1 — Phase 6 verification checkpoint (2026-12-17)
+
+- Synchronized the dedicated feature branch with main through `376b82d` using two merge commits on the feature branch only. Preserved both PROGRESS histories and all parallel adaptive-motion changes.
+- Fixed image upload retries and stale preview responses. Added browser regression coverage of refused single-image approval (exact returned candidate, no duplicate upload, no approval bypass) and live narration summaries. CI captures fresh prompt/upload/summary screenshots as an artifact.
+- Actual verification: inspected GitHub CI, which remained queued; no executable checkout, dependency install, runtime browser execution, or actual screenshot comparison performed here. Original seven design references are accessible. Typecheck/build/test results and visual acceptance remain outstanding, including macOS/Windows. Do not mark Phase 6 complete or merge into main.
+
 ## Unified Prompt & Upload UI/UX V1 — Phases 2–6 (2026-12-17)
 
 - Source implementation: unified upload controls and batch drop area; exact-candidate approval via existing gates; direct Copy Prompt; duplicate opening upload action removed; theme-based keyframe hover/focus; authored scene/shot summaries in audio and effects.
