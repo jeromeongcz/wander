@@ -37,6 +37,17 @@ test('steps of overlapping movements are timed from the start of the video inter
   const intents=[{start:0,end:4,visible:'Sela walks',steps:[{at:0.5,visible:'left foot lands'},{at:2,visible:'right foot lands'}]},
     {start:6,end:8,visible:'Niko turns',steps:[{at:6.5,visible:'head turns'}]}];
   const out=motionStepStates(intents,1,5);
-  // The step at 0.5s is before this interval (1s to 5s) and is left out. The step at 2s is 1s into the interval.
-  assert.deepEqual(out,[{at:1,text:'Sela walks: right foot lands'}]);
+  // The step at 0.5s is before this interval (1s to 5s) and is left out. Times stay absolute: the step at 2s is still 2s.
+  assert.deepEqual(out,[{at:2,text:'Sela walks: right foot lands'}]);
+});
+
+// Regression: a keyframe interval starts after 0s. Steps must keep their absolute times until the video compiler subtracts the start once.
+import {compileExternalVideo} from '../app/shared/external-prompts/video.ts';
+test('steps in a keyframe interval appear at the right time, measured from that interval',()=>{
+  const intents=[{start:0,end:8,visible:'Sela walks',steps:[{at:5,visible:'left foot lands'},{at:6,visible:'weight shifts'}]}];
+  const timedStates=motionStepStates(intents,4,8);
+  const out=compileExternalVideo({coverage:'keyframe',renderingStyle:'Stylized 3D',aspectRatio:'9:16',durationSeconds:4,startSeconds:4,endSeconds:8,
+    startState:'a',endingState:'b',subjectMovements:[],environmentMovements:[],cameraDirection:[],continuity:[],dialogueDirection:[],still:false,timedStates});
+  assert.match(out.positive,/At 1\.0s: Sela walks: left foot lands/);
+  assert.match(out.positive,/At 2\.0s: Sela walks: weight shifts/);
 });

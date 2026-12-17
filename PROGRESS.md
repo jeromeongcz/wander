@@ -1,3 +1,9 @@
+## Motion steps: keyframe timing fix (2026-12-17)
+
+- Found in the review of the merged Phase 2–4 changes: movement steps in a keyframe video prompt were shifted by the interval start twice, so they showed at the wrong time or were dropped.
+- Fixed: the helper now returns absolute times, as the frame states do. The regression test compiles a keyframe interval starting at 4s through the video compiler.
+- Verification: `tests/motion-steps.test.mjs` (7 tests, 1 new, written failing first); the prompt and adaptive-motion tests pass (29 of 29). Typecheck passes. Full `npm test` not rerun for this fix.
+
 ## Adaptive motion Phases 2–5: summary and verification (2026-12-17)
 
 - Phase 2: optional text-only `steps` on movements, in the timed video prompt. No pictures added (#299).
