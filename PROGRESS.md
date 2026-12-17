@@ -1,3 +1,9 @@
+## Adaptive motion Phase 3: planner lists every movement and its steps (2026-12-17)
+
+- With motion planning on, the scene planner is asked to list every significant visible movement (not minor incidental motion), and to give each movement optional text-only `steps`. Steps are stored on the movement and reach the video prompt (Phase 2).
+- Legacy projects keep their exact schema and prompt.
+- Verification: `tests/adaptive-motion-phase-3.test.mjs` (3 tests, written failing first). The existing adaptive-motion, motion-settings, motion-steps and scene-generation-resilience tests pass (67 of 67).
+- Not verified: whether a real provider lists more movements or uses the density targets. That needs a live planning run, which I did not do. The run would also use paid provider calls.
 ## Adaptive motion Phase 2: text-only movement steps (2026-12-17)
 
 - A movement can carry optional `steps`: a time and a physical change, text only. Validated to lie inside the movement, in order, at most 16, each up to 200 characters.
