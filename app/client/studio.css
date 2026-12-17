@@ -3298,3 +3298,17 @@ dialog.shot-prompt-dialog.unified-prompt-dialog .dialog-actions .primary{min-wid
   dialog.shot-prompt-dialog.unified-prompt-dialog .dialog-actions .external-copy-status{flex-basis:100%;text-align:center;order:-1}
   dialog.shot-prompt-dialog.unified-prompt-dialog .dialog-actions .primary{margin-left:0;min-height:40px}
 }
+
+/* Unified upload and prompt controls; keep existing theme and compact row density. */
+.frame-card-secondary-actions .frame-copy-direct{grid-column:1/-1;width:100%;min-width:0;display:flex;align-items:center;justify-content:center;gap:8px}
+.keyframe-row{border-radius:8px}
+.keyframe-row:hover,.keyframe-row:focus-within{background:color-mix(in srgb,var(--accent) 7%,var(--surface-top))}
+.keyframe-row button.shot-state-link,.keyframe-row button.shot-state-link:hover{background:transparent;border-color:transparent;box-shadow:none}
+.keyframe-row button.shot-state-link:focus-visible{outline:2px solid var(--accent);outline-offset:-2px}
+.unified-upload-dialog .dialog-actions{display:flex;flex-wrap:wrap;align-items:center;justify-content:flex-end;gap:8px}
+.unified-upload-dialog .dialog-actions>p{flex-basis:100%;margin:0}
+.unified-upload-dialog .upload-dropzone{min-height:96px;align-content:center}
+@media(max-width:520px){.unified-upload-dialog .dialog-actions>button{flex:1 1 auto;min-width:0;white-space:normal}}
+.cue-scene>summary .cue-plan-summary,.cue-shot>summary .cue-plan-summary{flex:1 1 160px;min-width:0;margin-left:0;font-size:12px;color:var(--muted);line-height:1.4;overflow-wrap:anywhere}
+.cue-shot>summary>.vi-pill{flex:none}
+@media(max-width:520px){.cue-scene>summary,.cue-shot>summary{flex-wrap:wrap;gap:5px 8px;padding-block:6px}.cue-scene>summary .cue-plan-summary,.cue-shot>summary .cue-plan-summary{order:2;flex-basis:100%;padding-left:19px}}
