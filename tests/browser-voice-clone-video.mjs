@@ -177,9 +177,9 @@ for (const [width, height] of [[1280, 900], [390, 844], [320, 700]])
     const scene = group.locator('details.cue-scene'), shots = group.locator('details.cue-shot');
     await shots.nth(3).waitFor({ state: 'attached' });
     assert.equal(await scene.count(), 1);
-    assert.match(await scene.locator(':scope > summary').innerText(), /Scene 1\s+4 shots/);
+    assert.match(await scene.locator(':scope > summary').innerText(), /Scene 1\s+.*4 shots/);
     assert.deepEqual(await shots.evaluateAll(list => list.map(d => d.open)), [true, false, false, false], 'only the first shot starts open');
-    assert.match(await shots.nth(1).locator(':scope > summary').innerText(), /Shot 2\s+Not prepared/i);
+    assert.match(await shots.nth(1).locator(':scope > summary').innerText(), /Shot 2\s+.*Not prepared/is);
     const second = shots.nth(1).locator('.audio-cue');
     assert.equal(await second.isVisible(), false);
     await shots.nth(1).locator(':scope > summary').click();

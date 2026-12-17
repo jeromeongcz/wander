@@ -1,3 +1,12 @@
+## Review round 3: planner steps, popup focus, approval retry, stale tests (2026-12-17)
+
+- Planner steps that are invalid (out of range, repeated, empty, not a list) are dropped when the plan comes from the AI, so one slip no longer rejects the whole scene. A person's invalid step is still refused.
+- Popups return focus to what opened them when they close. This fixes the Settings import/export browser test that kept CI `verify` red on main.
+- Retrying a refused upload approval works: the approval helper no longer treats "nothing left to prepare" as a failure when the picture was already prepared. Found by the new browser test of the Approve Saved Candidate button.
+- Updated tests that still expected the old UI after the unified prompt merge: scene summary text, the hidden shot-card "Upload Opening Frame" button, the shot summary line.
+- Left as is: gallery frame cards open the image prompt directly while keyframe rows keep the image/video choice. Many tests depend on the direct button; one behaviour should be chosen for both.
+- Verification: `npm test` 1487 pass, 0 fail, 4 skipped. Browser suite: 202 of 208 passed before the stale tests were updated; those files, the import/export test and the frame upload tests were rerun and pass.
+
 ## Unified Prompt & Upload: review fixes (2026-12-17)
 
 - Reference Copy Prompt follows the target generator chosen in the dialog (image generators); video generators use the universal image format. Helper `referencePromptProfile` with a unit test.

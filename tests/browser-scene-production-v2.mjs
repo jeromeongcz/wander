@@ -26,7 +26,8 @@ test('V2 execution workspace layout, real missing frames and sticky primary acti
     assert.equal(await sticky.isVisible(),true);
     await stage('Scene Keyframes').click();
     await panel.locator('.v2-missing-frame').first().waitFor();
-    await panel.getByRole('button',{name:'Upload Opening Frame',exact:true}).waitFor();
+    // The shot card points to the keyframe row instead of repeating the upload button.
+    await panel.getByText(/upload the opening image from its keyframe row/i).waitFor();
     assert.equal(await sticky.count(),0,'the shot card owns the primary artwork action');
     const player=panel.getByRole('region',{name:'Shot preview',exact:true});
     await player.waitFor();

@@ -47,7 +47,8 @@ for(const viewport of [{width:1280,height:900},{width:390,height:844}]){
       assert.equal(uploaded.status,201,await uploaded.clone().text());
     };
 
-    await action('Upload Opening Frame').click();
+    // The shot card no longer repeats this action; the opening frame is uploaded from its own gallery card.
+    await page.locator('#gallery-frame-'+keys[0]).getByRole('button',{name:'Upload Image',exact:true}).click();
     const chooser=page.getByRole('dialog',{name:/^Upload Image/});
     await chooser.locator('input[type=file]').setInputFiles({name:'opening.png',mimeType:'image/png',buffer:png(90,160,{salt:7})});
     await chooser.getByRole('button',{name:'Upload',exact:true}).click();

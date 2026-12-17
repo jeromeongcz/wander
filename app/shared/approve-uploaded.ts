@@ -46,7 +46,10 @@ export async function approveUploaded(pictures:readonly UploadedPicture[],{proje
       if(tries>=600)throw new Error('Preparation is taking too long. See Jobs, then approve on the frame’s card.');
       await wait();
     }
-  }catch(error){for(const {key} of frames)fail(key,reason(error));return finished();}
+  }catch(error){
+    // The server has nothing left to prepare when an earlier attempt already did: carry on to approval.
+    if(!/need preparation/i.test(reason(error))){for(const {key} of frames)fail(key,reason(error));return finished();}
+  }
   for(const {key} of frames)report(key,'Waiting');
   const missed=new Set<string>();
   for(const [index,{key,id}] of frames.entries()){
