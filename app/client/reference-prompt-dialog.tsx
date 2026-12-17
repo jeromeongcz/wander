@@ -39,10 +39,12 @@ export function ReferencePromptDialog({project,rows,renderingStyle,artisticDirec
   const chosen=single?[single]:own.filter(row=>(group==='all'||referenceType(row)===group)&&(mode==='counted'?!!scope.ids?.includes(row.id):mode==='all'||missingApproval(row)));
   // A face is made from its character, so it comes after everything else.
   chosen.sort((a,b)=>Number(!!a.face_of)-Number(!!b.face_of));
-  const ids=chosen.map(row=>row.id).join('|');
+  const approvedRows=own.filter(row=>!missingApproval(row)&&!!row.chosen_asset_id&&!chosen.includes(row));
+  const fetchRows=[...chosen,...approvedRows];
+  const ids=fetchRows.map(row=>row.id).join('|');
   useEffect(()=>{
     let live=true;
-    for(const row of chosen)if(!fetched[row.id])void request<{positive:string;negative:string;aspectRatio?:string;authored?:boolean}>('/asset-list/'+row.id+'/external-prompt?profile=universal')
+    for(const row of fetchRows)if(!fetched[row.id])void request<{positive:string;negative:string;aspectRatio?:string;authored?:boolean}>('/asset-list/'+row.id+'/external-prompt?profile=universal')
       .then(result=>{if(live)setFetched(old=>({...old,[row.id]:{prompt:externalClipboardText(result.positive,result.negative,'universal'),aspectRatio:result.aspectRatio,authored:result.authored}}));})
       .catch(()=>{if(live)setFetched(old=>({...old,[row.id]:{prompt:'',failed:true}}));});
     return()=>{live=false;};
@@ -54,7 +56,7 @@ export function ReferencePromptDialog({project,rows,renderingStyle,artisticDirec
   const file=(row:ImageGenRequirement)=>referenceRequestFile(project.id,{id:row.id,name:row.name,type:referenceType(row)});
   // Approved pictures that are not being remade are offered as consistency attachments, each under its own filename.
   const used=new Set<string>();
-  const approved=own.filter(row=>!missingApproval(row)&&!!row.chosen_asset_id&&!chosen.includes(row)).map(row=>{
+  const approved=approvedRows.map(row=>{
     const base=referenceFileName(row.name,(row as {chosenMime?:string|null}).chosenMime);
     let name=base;for(let n=2;used.has(name.toLowerCase());n++)name=base.replace(/(\.[^.]+)$/,`-${n}$1`);
     used.add(name.toLowerCase());
@@ -80,6 +82,11 @@ export function ReferencePromptDialog({project,rows,renderingStyle,artisticDirec
     try{await copyText(prompt);setStatus(`Copied the prompt for ${requests.length} ${requests.length===1?'reference':'references'}.`);}
     catch{setTab('raw');setStatus('The clipboard is not available here. Select the raw text and copy it by hand.');}
   }
+  async function copyReference(text:string,label:string){
+    try{await copyText(text);setStatus(label+' copied.');}
+    catch{setStatus('Clipboard unavailable. Open the individual reference prompt to copy it manually.');}
+  }
+  const copyable=approved.filter(item=>usable(item.row));
   async function download(){
     if(downloading)return;
     setDownloading(true);setStatus('Preparing download…');
@@ -115,9 +122,9 @@ export function ReferencePromptDialog({project,rows,renderingStyle,artisticDirec
             <ul className="shot-references">{approved.map(item=><li key={item.row.id}>
               <img src={media(item.row.chosen_asset_id!)} alt="" loading="lazy"/>
               <div className="shot-reference-name"><strong>{item.row.name}</strong><small>{item.type}</small><span className="shot-ready"><CircleCheck aria-hidden="true"/>Approved</span></div>
-              <div className="shot-reference-actions"><a className="unified-reference-action" href={media(item.row.chosen_asset_id!)} target="_blank" rel="noreferrer" aria-label={'Preview '+item.row.name} title="Preview"><Eye aria-hidden="true"/></a><a className="unified-reference-action" href={media(item.row.chosen_asset_id!)} download={item.name} aria-label={'Download '+item.row.name} title="Download"><Download aria-hidden="true"/></a></div>
+              <div className="shot-reference-actions"><a className="unified-reference-action" href={media(item.row.chosen_asset_id!)} target="_blank" rel="noreferrer" aria-label={'Preview '+item.row.name} title="Preview"><Eye aria-hidden="true"/></a><a className="unified-reference-action" href={media(item.row.chosen_asset_id!)} download={item.name} aria-label={'Download '+item.row.name} title="Download"><Download aria-hidden="true"/></a><button type="button" title="Copy reference prompt" aria-label={'Copy prompt for '+item.row.name} disabled={!usable(item.row)} onClick={()=>void copyReference(fetched[item.row.id]!.prompt,item.row.name+' reference prompt')}><Copy aria-hidden="true"/></button></div>
             </li>)}</ul>
-            <div className="shot-reference-all"><button type="button" className="primary" disabled={downloading} aria-label={'Download approved references ('+approved.length+')'} onClick={()=>void download()}><Download aria-hidden="true"/><span>{downloading?'Preparing ZIP…':'Download All References'}<small>{approved.length} images · ZIP</small></span></button></div>
+            <div className="shot-reference-all"><button type="button" className="primary" disabled={downloading} aria-label={'Download approved references ('+approved.length+')'} onClick={()=>void download()}><Download aria-hidden="true"/><span>{downloading?'Preparing ZIP…':'Download All References'}<small>{approved.length} images · ZIP</small></span></button><button type="button" disabled={!copyable.length} onClick={()=>void copyReference(copyable.map(item=>item.row.name+'\n'+fetched[item.row.id]!.prompt).join('\n\n'),'Reference prompts')}><Copy aria-hidden="true"/><span>Copy All Reference Prompts<small>{copyable.length} prompts</small></span></button></div>
           </>}
         </section>
         <section className="shot-prompt-panel unified-generation-panel" aria-label="Generation prompt">
