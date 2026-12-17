@@ -126,8 +126,8 @@ test('a row seeks the preview; its icons open the preview, prompt, upload and hi
   await unchanged();
 
   await ui.action('Copy prompt for',second).click();
-  const prompts=ui.page.getByRole('dialog',{name:'Copy prompt · '+second});
-  await prompts.getByRole('button',{name:'Copy Image Prompt',exact:true}).click();
+  const prompts=ui.page.getByRole('dialog',{name:/^External prompt/});
+  await prompts.getByLabel('Prompt type',{exact:true}).waitFor();
   const prompt=ui.page.getByRole('dialog').filter({hasText:'Traveler crosses the trail'});
   await prompt.waitFor();
   assert.equal(await prompt.getByText('Traveler reaches the clearing',{exact:false}).count(),0,'no other frame');
