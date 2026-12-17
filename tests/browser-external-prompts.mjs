@@ -68,7 +68,7 @@ test('Copy Prompt opens one opaque shared workspace, reformats, restores and cop
   const archive=await readFile(await archiveDownload.path());
   assert.equal(archive.readUInt32LE(0),0x04034b50,'batch download is a ZIP local-file archive');
   assert.ok(archive.includes(Buffer.from('approved-character-reference.png')),'the archive contains the manifest filename');
-  await page.screenshot({path:'docs/EXTERNAL-PROMPT-V2.1-after-desktop.png'});
+  await page.screenshot({path:process.env.UNIFIED_UI_SCREENSHOTS?process.env.UNIFIED_UI_SCREENSHOTS+'/prompt-desktop.png':'docs/EXTERNAL-PROMPT-V2.1-after-desktop.png'});
   assert.equal(await page.getByText('Inspect Image Prompt & Attachments',{exact:true}).count(),0,'redundant external inspect action is absent');
   assert.equal(await page.getByText('Inspect Opening Video Prompt',{exact:true}).count(),0,'opening video inspect action is absent');
   assert.equal(await page.getByText('Inspect Keyframe Video Prompt',{exact:true}).count(),0,'keyframe video inspect action is absent');
@@ -207,7 +207,7 @@ test('Copy Prompt opens one opaque shared workspace, reformats, restores and cop
   const bounds=await mobileDialog.boundingBox();
   assert.ok(bounds.x>=0&&bounds.x+bounds.width<=390,'the prompt workspace stays within a 390px viewport');
   assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth),390,'the page has no horizontal overflow');
-  await page.screenshot({path:'docs/EXTERNAL-PROMPT-V2.1-after-mobile.png'});
+  await page.screenshot({path:process.env.UNIFIED_UI_SCREENSHOTS?process.env.UNIFIED_UI_SCREENSHOTS+'/prompt-mobile.png':'docs/EXTERNAL-PROMPT-V2.1-after-mobile.png'});
   await mobileDialog.getByLabel('Close',{exact:true}).click();
   await page.evaluate(()=>localStorage.setItem('wanderer.appearance',JSON.stringify({theme:'light',accent:'#2eafc5',compact:false,sidebar:false,reduced:false})));
   await page.reload({waitUntil:'domcontentloaded'});
@@ -225,6 +225,6 @@ test('Copy Prompt opens one opaque shared workspace, reformats, restores and cop
   });
   assert.ok(lightSurfaces.every(color=>color&&color!=='rgba(0, 0, 0, 0)'),`light theme surfaces are solid: ${JSON.stringify(lightSurfaces)}`);
   assert.equal(await lightDialog.getByRole('button',{name:'Copy Prompt'}).evaluate(button=>getComputedStyle(button).backgroundColor),'rgb(46, 175, 197)','custom accent is applied to the copy action');
-  await page.screenshot({path:'docs/EXTERNAL-PROMPT-V2.1-after-light.png'});
+  await page.screenshot({path:process.env.UNIFIED_UI_SCREENSHOTS?process.env.UNIFIED_UI_SCREENSHOTS+'/prompt-light.png':'docs/EXTERNAL-PROMPT-V2.1-after-light.png'});
   await lightDialog.getByLabel('Close',{exact:true}).click();
 });
