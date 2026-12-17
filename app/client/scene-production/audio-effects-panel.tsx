@@ -12,7 +12,8 @@ import {ExternalAudioPromptCard} from './external-audio-prompt-card.tsx';
 import {RecordingSourceCard} from './recording-source-card.tsx';
 import {SyncReportCard} from './sync-report-card.tsx';
 import {effectKind} from '../../shared/sequence-readiness.ts';
-import {revealCue} from './production-types.ts';
+import {revealCue,type Shot} from './production-types.ts';
+import {motionSummaryLabel,shotMotionSummary} from '../../shared/motion-coverage.ts';
 
 const audioGroups=[['narration','Narration'],['dialogue','Character Dialogue'],['ambience','Ambience'],['sound','Sound Effects'],['music','Scene Music']] as const;
 const groupIcons:Record<string,typeof Music>={'Narration':AudioLines,'Character Dialogue':MessageCircle,'Ambience':Trees,'Sound Effects':Volume2,'Scene Music':Music,'Visual Effects':Sparkles};
@@ -22,6 +23,22 @@ const timelineLabels={narration:'Narration',dialogue:'Dialogue',ambience:'Ambien
 export function AudioEffectsPanel({production}:{production:Production}){
   const {project,sheet,sequence,audioEditId,setAudioEditId,timelinePosition,seekPreview,preview,busy,scope,scopedShots,displayAudio,act,openStep,makePreview,work,onPlanShots,planning,scene}=production;
   if(!sheet)return null;
+  const planStatus=(sceneId:string)=>{
+    const planned=planning?.scenes.find(item=>item.id===sceneId);
+    if(planned?.approved!==undefined)return planned.approved?'Approved':'Draft';
+    const decisions=sheet.approvals.shots.filter(item=>item.sceneId===sceneId);
+    return decisions.length?decisions.every(item=>item.scenePlanApproved)?'Approved':'Draft':'Draft';
+  };
+  const durationLabel=(seconds:number)=>Number(seconds.toFixed(3))+'s';
+  const shotSummary=(shot:Shot)=>{
+    const motion=shotMotionSummary([shot]);
+    return [durationLabel(shot.seconds),planStatus(shot.sceneId),motion.animated?'Animated shot':motion.still?'Still shot':undefined,motionSummaryLabel([shot])].filter(Boolean).join(' · ');
+  };
+  const sceneSummary=(sceneId:string)=>{
+    const all=sheet.shots.filter(item=>item.sceneId===sceneId);
+    const seconds=all.reduce((sum,item)=>sum+item.seconds,0);
+    return [durationLabel(seconds),planStatus(sceneId),all.length+' '+(all.length===1?'shot':'shots'),motionSummaryLabel(all)].join(' · ');
+  };
   const numberOf=(shotId:string)=>{const shot=sheet.shots.find(q=>q.id===shotId)!;return sheet.shots.filter(q=>q.sceneId===shot.sceneId).indexOf(shot)+1;};
   const effects=scopedShots.flatMap(shot=>shot.sequences.flatMap(item=>{
     const kind=item.method==='procedural'&&item.kind!=='camera'&&(!sequence||sequence===item.id)?effectKind(item):null;
@@ -38,12 +55,12 @@ export function AudioEffectsPanel({production}:{production:Production}){
     return scenes.map(sceneId=>{
       const inScene=shots.filter(shot=>shot.sceneId===sceneId);
       return <details className="cue-scene" key={sceneId} open>
-        <summary><strong>Scene {sceneNumber(sceneId)}</strong><span>{inScene.length} {inScene.length===1?'shot':'shots'}</span></summary>
+        <summary><strong>Scene {sceneNumber(sceneId)}</strong><span className="cue-plan-summary">{sceneSummary(sceneId)}</span></summary>
         {cues.some(cue=>(cue.kind==='narration'||cue.kind==='dialogue')&&cue.assetId&&inScene.some(shot=>shot.id===cue.shotId))&&<SceneFit production={production} sceneId={sceneId} number={sceneNumber(sceneId)}/>}
         {inScene.map(shot=>{
           const own=cues.filter(cue=>cue.shotId===shot.id),long=own.some(cue=>cue.overlong),ready=own.every(cue=>cue.hasAudio);
           return <details className="cue-shot" key={shot.id} open={shot.id===shots[0]!.id}>
-            <summary><strong>Shot {numberOf(shot.id)}</strong><span className={'vi-pill '+(ready&&!long?'approved':'locked')}>{long?'Too long':ready?'Ready':'Not prepared'}</span></summary>
+            <summary><strong>Shot {numberOf(shot.id)}</strong><span className="cue-plan-summary">{shotSummary(shot)}</span><span className={'vi-pill '+(ready&&!long?'approved':'locked')}>{long?'Too long':ready?'Ready':'Not prepared'}</span></summary>
             {own.map(cue=>{
               const item=shot.sequences.find(q=>q.id===cue.id);
               return item?<AudioCueCard key={cue.id} production={production} cue={cue} shot={shot} sequence={item}/>:null;
