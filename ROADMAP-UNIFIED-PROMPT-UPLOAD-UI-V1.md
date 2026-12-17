@@ -1,6 +1,6 @@
 # Unified Prompt & Upload UI/UX Enhancement V1
 
-Status: Phase 0 source review; implementation pending phase approval. Baseline main: `0618f3bd0cd73687127efad4b26b94588a84a4e0`. Follow AGENTS.md; work only on this dedicated feature branch in an isolated checkout. Never modify the other agent's worktree or branch. Merge only after explicit user approval and integration review.
+Status: Phase 1 source implementation committed; runtime verification and visual acceptance pending. Phase 2 not started. Baseline main: `0618f3bd0cd73687127efad4b26b94588a84a4e0`. Follow AGENTS.md; work only on this dedicated feature branch in an isolated checkout. Never modify the other agent's worktree or branch. Merge only after explicit user approval and integration review.
 
 ## Authoritative visual contract
 
@@ -36,8 +36,8 @@ Other upload entry points must be inventoried in Phase 2; do not assume all file
 
 ## Implementation phases
 
-- [x] Phase 0: source review and roadmap, pending user review. No runtime implementation/test claims.
-- [ ] Phase 1: shared prompt layout and responsive styles; migrate batch and individual image/video/reference prompt surfaces; preserve underlying compilation and state.
+- [x] Phase 0: source review and roadmap, user authorized Phase 1. No runtime implementation/test claims.
+- [ ] Phase 1: shared prompt layout and responsive styles; source implementation committed for whole-shot/scene, individual image/video, and batch/single reference prompts. Pending typecheck, browser and screenshot verification before marking complete.
 - [ ] Phase 2: common upload layout; route supported single/batch image/reference/video Upload & Approve through existing validation, progress, candidate identity and approval actions. Keep plain upload. Retain saved coverage, trim and ZIP controls.
 - [ ] Phase 3: simplify direct Copy Prompt and redundant opening upload CTA; update help and preserve gates.
 - [ ] Phase 4: keyframe row visual styling and accessibility.
@@ -45,6 +45,14 @@ Other upload entry points must be inventoried in Phase 2; do not assume all file
 - [ ] Phase 6: targeted regression tests, visual comparison at desktop/mobile sizes and light/dark themes; macOS/Windows verification where available; update UI-UX.md and PROGRESS.md.
 
 Stop at each phase boundary unless the user explicitly changes the execution instruction. Before integration, synchronize with latest main and preserve Claude's independent changes. No merge without approval.
+
+## Phase 1 implementation notes
+
+- `prompt-dialog-layout.tsx` shares the approved whole-shot header, metadata, columns, tabs, instructions and footer across the existing prompt surfaces. Existing whole-shot and scene request selection/behavior remains in its original component.
+- Individual prompts retain Full Prompt as the default (existing editable text opens immediately); batch reference prompts retain immediate read-only text in Full Prompt. Overview and Raw Text are available without recompilation. Whole-shot/scene retain their existing Overview default.
+- The left column shows available reference attachments with preview, downloads and ZIP actions. Reference-prompt copying is enabled only when a usable authored library prompt is available; shot-picture attachments are not treated as library IDs.
+- Existing prompt types, target generator profiles, appearance state, validation, clipboard behavior, and scoped reference generation are retained. No compiler or motion policy changes. CSS uses the original whole-shot layout and theme, with mobile stacking.
+- Source-only review and commits via GitHub. Added focused browser assertions; CI and actual visual comparison are not yet confirmed. No merge; Phase 2 remains untouched.
 
 ## Verification
 
