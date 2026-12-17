@@ -115,7 +115,8 @@ test('frame Copy Prompt opens directly and video is selected in the dialog',asyn
   await dialog.getByLabel('Prompt type',{exact:true}).selectOption('shot');
   await dialog.getByRole('button',{name:'Copy Prompt',exact:true}).waitFor();
   await dialog.getByRole('button',{name:'Copy Prompt',exact:true}).tap();
-  await copied(page);
+  // The external prompt dialog reports the copy with its own wording: references are attached separately.
+  await dialog.getByText('Copied. Attach references separately.',{exact:true}).waitFor();
 });
 
 test('one tap on Copy All References Prompt copies it',async t=>{

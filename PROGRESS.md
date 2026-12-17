@@ -1,3 +1,10 @@
+## Unified Prompt & Upload UI/UX V1: test fix after checking the branch (2026-12-17)
+
+- Checked the branch in a clean worktree. Earlier browser failures were caused by a stray nested `node_modules` in the scratch worktree (a duplicate React), not by the branch.
+- One real stale expectation: the frame Copy Prompt test expected the generic copy message in the external prompt dialog. The dialog now says "Copied. Attach references separately.", as its other tests already expect. Test updated; no app change.
+- Verification: typecheck passes; the six browser files the branch changed pass 41 of 42 before this one test was corrected, and that test passes alone; `npm test` 1482 pass, 0 fail, 4 skipped.
+- Branch is up to date with main (376b82d). Still a draft; no merge.
+
 ## Unified Prompt & Upload UI/UX V1 — Phase 6 verification checkpoint (2026-12-17)
 
 - Synchronized the dedicated feature branch with main through `376b82d` using two merge commits on the feature branch only. Preserved both PROGRESS histories and all parallel adaptive-motion changes.
