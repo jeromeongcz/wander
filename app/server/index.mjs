@@ -143,7 +143,7 @@ function validSignature(header, mime) {
   })[mime]?.() ?? false;
 }
 
-export async function start({port=4318, dir=join(mainDir,'workspace'), development=false, creativeAdapters, renderer, remoteEnvironment=process.env, machineLock=false, recognizer: recognizerOverride, engine: engineOptions={}, cloneSpeech=null} = {}) {
+export async function start({port=4318, dir=join(mainDir,'workspace'), development=false, creativeAdapters, renderer, remoteEnvironment=process.env, machineLock=false, requestLimits={total:5*60_000,idle:2*60_000,check:5_000}, recognizer: recognizerOverride, engine: engineOptions={}, cloneSpeech=null} = {}) {
   const remoteAccess=readRemoteAccess(remoteEnvironment);
   const media = join(dir,'media');
   await mkdir(media, {recursive:true, mode:0o700});
@@ -218,6 +218,7 @@ export async function start({port=4318, dir=join(mainDir,'workspace'), developme
     return ({
     ...creativeState,
     recoveryRequired:contentTransfers.recoveryRequired(),
+    needsRestart:contentTransfers.needsRestart(),
     motion:motion.list(),sound:sound.list(),exports:exp.items,timelines:timeline.list(),publish:publishKits.list(),gates:gates.list(),imagegen:{results:imagegen.stateResults(),requirements:requirements.list()},series:series.listAll(),
     library:artwork.list(),artLayers:artwork.layers(),
     projects: all('SELECT * FROM projects ORDER BY updated DESC'),
@@ -407,7 +408,7 @@ export async function start({port=4318, dir=join(mainDir,'workspace'), developme
     const method=req.method;
     // A half-undone import can pair old records with new files. Only status stays readable until a restart finishes it.
     if(contentTransfers.recoveryRequired()&&p.startsWith('/api/')&&!(['GET','HEAD'].includes(method)&&(['/api/state','/api/events','/api/transfers/history'].includes(p)||idRoute('transfers','/result').test(p))))throw new Fault(409,'Recovery is incomplete. A failed import could not be fully undone, so the workspace is locked. Free up disk space, then restart WanderHub to finish the recovery.');
-    if(contentTransfers.needsRestart()&&!p.startsWith('/api/transfers/')&&p!=='/api/state'&&p.startsWith('/api/'))throw new Fault(409,'Workspace restored. Restart WanderHub before continuing.');
+    if(contentTransfers.needsRestart()&&!p.startsWith('/api/transfers/')&&!(['GET','HEAD'].includes(method)&&['/api/state','/api/events'].includes(p))&&p.startsWith('/api/'))throw new Fault(409,'Workspace restored. Restart WanderHub before continuing.');
     if(!['GET','HEAD'].includes(method)&&contentTransfers.busy()&&!p.startsWith('/api/transfers/')&&!new RegExp('^/api/jobs/'+uuid+'/cancel$').test(p))throw new Fault(409,'A content transfer is in progress. Wait before changing the workspace.');
     if(method==='GET'&&p==='/api/transfers/catalog')return reply(res,200,contentTransfers.catalog(url.searchParams.get('kind')));
     if(method==='POST'&&p==='/api/transfers/export')return reply(res,202,contentTransfers.export(await jsonBody(req,9_000_000)));
@@ -418,6 +419,8 @@ export async function start({port=4318, dir=join(mainDir,'workspace'), developme
     if(method==='GET'&&p==='/api/transfers/history')return reply(res,200,contentTransfers.history());
     if(method==='GET'&&p==='/api/transfers/safety')return reply(res,200,await contentTransfers.safetyCopies());
     if(method==='POST'&&p==='/api/transfers/safety/delete')return reply(res,200,await contentTransfers.deleteSafetyCopy(await jsonBody(req,2_000)));
+    if(method==='GET'&&p==='/api/transfers/exports')return reply(res,200,await contentTransfers.savedExports());
+    if(method==='POST'&&p==='/api/transfers/exports/delete')return reply(res,200,await contentTransfers.deleteSavedExport(await jsonBody(req,2_000)));
     const packageResult=idRoute('transfers','/result').exec(p);
     if(method==='GET'&&packageResult)return reply(res,200,contentTransfers.result(packageResult[1]));
     const packageDownload=idRoute('transfers','/download').exec(p);
@@ -1094,6 +1097,23 @@ export async function start({port=4318, dir=join(mainDir,'workspace'), developme
     res.once('close',()=>fileStream.destroy());
     fileStream.pipe(res);
   }
+  // A request has to arrive within a fixed time, except a package upload: that may take as long as it keeps arriving.
+  function limitArrival(req,res,path){
+    if(!req.socket)return;
+    const upload=req.method==='POST'&&path==='/api/transfers/upload',began=Date.now();
+    let seen=req.socket.bytesRead,moved=began;
+    const timer=setInterval(()=>{
+      if(req.complete){clearInterval(timer);return;}
+      const now=Date.now(),read=req.socket.bytesRead;
+      if(read!==seen){seen=read;moved=now;}
+      if(upload?now-moved<requestLimits.idle:now-began<requestLimits.total)return;
+      clearInterval(timer);
+      const socket=req.socket;
+      if(!res.headersSent){res.shouldKeepAlive=false;res.writeHead(408,{connection:'close'});res.end(()=>socket.destroy());}
+      else socket.destroy();
+    },requestLimits.check);
+    timer.unref();res.once('close',()=>clearInterval(timer));
+  }
   const server=createServer((req,res)=>{
     res.setHeader('x-content-type-options','nosniff');
     res.setHeader('referrer-policy','no-referrer');
@@ -1103,6 +1123,7 @@ export async function start({port=4318, dir=join(mainDir,'workspace'), developme
     // Hold a write lease across body reads, uploads and every awaited mutation.
     // A transfer must not start while a previously admitted write can still commit.
     const path=new URL(req.url,'http://127.0.0.1').pathname;
+    limitArrival(req,res,path);
     const transferRoute=['/api/transfers/export','/api/transfers/upload/start','/api/transfers/upload','/api/transfers/preview','/api/transfers/import'].includes(path);
     const write=path.startsWith('/api/')&&!['GET','HEAD'].includes(req.method)&&!transferRoute&&!new RegExp('^/api/jobs/'+uuid+'/cancel$').test(path);
     if(write)workspaceWrites.add(req);
@@ -1113,7 +1134,8 @@ export async function start({port=4318, dir=join(mainDir,'workspace'), developme
       reply(res,err.status ?? 500,{error: err.status?err.message:'WanderHub could not complete the request.',...(err.status&&err.choices?{choices:err.choices}:{})});
     }).finally(()=>workspaceWrites.delete(req));
   });
-  server.requestTimeout=5*60_000;
+  // Node's own limit cannot tell an upload from anything else. limitArrival replaces it; the header timeout still applies.
+  server.requestTimeout=0;
   try {
     await new Promise((ok,fail)=>{
       server.once('error',fail);

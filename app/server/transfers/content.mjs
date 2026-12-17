@@ -10,7 +10,7 @@ import {TransferError,portablePath,PACKAGE_LIMIT} from './package.mjs';
 import {sha256,copyChecked,writePackage,readPackage} from './archive.mjs';
 
 import {inspectWorkspace} from './inspection.mjs';
-import {validateRecords, rootsFor, conflicts, scopeData, mergeImport, restoreWorkspace, rollbackJournal, RecoveryRequiredError} from './import.mjs';
+import {validateRecords, rootsFor, conflicts, scopeData, reuseExisting, trialImport, mergeImport, restoreWorkspace, rollbackJournal, RecoveryRequiredError} from './import.mjs';
 
 export function createContentTransfers({store,dir,publish=()=>{},isWriting=()=>false,verify=()=>{},fault=()=>{}}){
   // Set while a failed import still has files to put back. The journal on disk carries it across restarts.
@@ -100,7 +100,29 @@ export function createContentTransfers({store,dir,publish=()=>{},isWriting=()=>f
   async function sweepUploads(){
     for(const name of await readdir(base).catch(()=>[])){const match=/^upload-([a-f0-9-]{36})$/.exec(name);if(!match||active.has(match[1]))continue;
       const info=await lstat(join(base,name)).catch(()=>null);if(!info?.isDirectory()||Date.now()-info.mtimeMs<86400_000)continue;
-      await rm(join(base,name),{recursive:true,force:true});store.run('DELETE FROM transfer_uploads WHERE id=?',match[1]);}
+      // Housekeeping. A folder that will not go away must not stop startup or the next import.
+      try{await rm(join(base,name),{recursive:true,force:true});store.run('DELETE FROM transfer_uploads WHERE id=?',match[1]);}
+      catch(error){console.error('[WanderHub] An old import folder could not be removed:',name,error.code??error.message);}}
+  }
+  // An export or upload that was killed never reached its own cleanup. Nothing is running yet when this is called.
+  async function sweepWork(){
+    for(const name of await readdir(base).catch(()=>[])){if(!name.startsWith('.work-'))continue;
+      try{await rm(join(base,name),{recursive:true,force:true});}
+      catch(error){console.error('[WanderHub] An unfinished transfer folder could not be removed:',name,error.code??error.message);}}
+  }
+  async function savedExports(){
+    const saved=[];
+    for(const name of await readdir(base).catch(()=>[])){const match=/^([a-f0-9-]{36})\.wanderhub$/.exec(name);if(!match)continue;
+      const info=await lstat(join(base,name)).catch(()=>null);if(!info?.isFile())continue;
+      const row=store.get('SELECT kind,created FROM transfer_packages WHERE job_id=?',match[1]);
+      saved.push({id:match[1],kind:row?.kind??null,created:row?.created??Math.round(info.mtimeMs),bytes:info.size});}
+    return saved.sort((a,b)=>b.created-a.created);
+  }
+  async function deleteSavedExport(body){
+    const id=body?.id;if(typeof id!=='string'||!/^[a-f0-9-]{36}$/.test(id))throw new TransferError(400,'Choose a saved backup.');
+    if(active.size)throw new TransferError(409,'Wait for the current transfer to finish.');
+    const path=join(base,id+'.wanderhub');if(!(await lstat(path).catch(()=>null))?.isFile())throw new TransferError(404,'That backup file is no longer here.');
+    await rm(path,{force:true});return {deleted:id};
   }
   async function sizeOf(path){const info=await lstat(path).catch(()=>null);if(!info)return 0;if(!info.isDirectory())return info.isFile()?info.size:0;
     let total=0;for(const name of await readdir(path))total+=await sizeOf(join(path,name));return total;}
@@ -152,7 +174,11 @@ export function createContentTransfers({store,dir,publish=()=>{},isWriting=()=>f
   }
   function previewImport(body){
     if(!body||typeof body.uploadId!=='string'||!/^[a-f0-9-]{36}$/.test(body.uploadId))throw new TransferError(400,'Choose a verified package.');
-    return launch('Reviewing content import',body.kind,'preview',async()=>{const upload=store.get('SELECT * FROM transfer_uploads WHERE id=?',body.uploadId);if(!upload)throw new TransferError(404,'Package no longer exists.');const manifest=JSON.parse(upload.manifest);if(body.kind!==manifest.kind)throw new TransferError(400,'Package type does not match this section.');const raw=await readFile(join(base,'upload-'+body.uploadId,'data','records.json'));if(sha256(raw)!==manifest.files.find(f=>f.path==='data/records.json')?.sha256)throw new TransferError(422,'Package records changed.');const data=JSON.parse(raw);validateRecords(store,data,manifest);const scoped=scopeData(data,body),different=conflicts(store,scoped),full=body.kind==='workspace'&&body.selection==='all'&&manifest.selection==='all';return {records:Object.values(scoped.tables).reduce((n,s)=>n+s.rows.length,0),conflicts:different.length,canImport:full||!different.length,replaceWorkspace:full,browserKeys:Object.keys(scoped.browser),message:full?'Replace all workspace records. A safety database and original media copy will be retained. Restart is required.':different.length?'Some selected IDs already contain different content. Keep those items and choose other content.':'Original IDs and saved approval data will be retained; identical existing records will be reused.'};});
+    return launch('Reviewing content import',body.kind,'preview',async()=>{const upload=store.get('SELECT * FROM transfer_uploads WHERE id=?',body.uploadId);if(!upload)throw new TransferError(404,'Package no longer exists.');const manifest=JSON.parse(upload.manifest);if(body.kind!==manifest.kind)throw new TransferError(400,'Package type does not match this section.');const raw=await readFile(join(base,'upload-'+body.uploadId,'data','records.json'));if(sha256(raw)!==manifest.files.find(f=>f.path==='data/records.json')?.sha256)throw new TransferError(422,'Package records changed.');const data=JSON.parse(raw);validateRecords(store,data,manifest);const full=body.kind==='workspace'&&body.selection==='all'&&manifest.selection==='all';
+      let scoped=scopeData(data,body);if(!full)scoped=reuseExisting(store,scoped).data;
+      const different=full?[]:conflicts(store,scoped);let blocked=different.length?'Some selected IDs already contain different content. Keep those items and choose other content.':null;
+      if(!full&&!blocked)try{trialImport(store,scoped);}catch(error){if(!(error instanceof TransferError))throw error;blocked=error.message;}
+      return {records:Object.values(scoped.tables).reduce((n,s)=>n+s.rows.length,0),conflicts:different.length,canImport:!blocked,replaceWorkspace:full,browserKeys:Object.keys(scoped.browser),message:full?'Replace all workspace records. A safety database and original media copy will be retained. Restart is required.':blocked??'Original IDs and saved approval data will be retained; identical existing records will be reused.'};});
   }
   function importContent(body){
     if(!body||typeof body.uploadId!=='string'||!/^[a-f0-9-]{36}$/.test(body.uploadId))throw new TransferError(400,'Choose a verified package.');
@@ -182,8 +208,9 @@ export function createContentTransfers({store,dir,publish=()=>{},isWriting=()=>f
   async function recover(){await mkdir(base,{recursive:true,mode:0o700});for(const name of await readdir(base)){if(!/^journal-[a-f0-9-]{36}\.json$/.test(name))continue;const journal=join(base,name);
     try{const value=JSON.parse(await readFile(journal,'utf8'));if(name!=='journal-'+value.jobId+'.json')throw new TransferError(409,'Recovery journal identity mismatch.');if(!Array.isArray(value.created)||value.created.length>20_000)throw new TransferError(409,'Transfer recovery journal needs inspection.');await rollbackJournal(store,dir,value);await rm(journal,{force:true});}
     catch(error){recoveryRequired=true;console.error('[WanderHub] Import recovery is incomplete:',error.code??error.message);}}
+    await sweepWork();
     if(!recoveryRequired)await sweepUploads();}
-  return {busy,needsRestart:()=>needsRestart,recoveryRequired:()=>recoveryRequired,recover,safetyCopies,deleteSafetyCopy,catalog,export:exportContent,reserveUpload,upload,preview:previewImport,import:importContent,result,history:()=>store.all('SELECT p.*,j.state,j.stage,j.done,j.total,j.detail FROM transfer_packages p JOIN jobs j ON j.id=p.job_id ORDER BY p.created DESC LIMIT 100').map(r=>({...r,result:r.result?JSON.parse(r.result):null,downloadAvailable:r.direction==='export'&&!!r.result&&existsSync(join(base,r.job_id+'.wanderhub'))})),
+  return {busy,needsRestart:()=>needsRestart,recoveryRequired:()=>recoveryRequired,recover,safetyCopies,deleteSafetyCopy,savedExports,deleteSavedExport,catalog,export:exportContent,reserveUpload,upload,preview:previewImport,import:importContent,result,history:()=>store.all('SELECT p.*,j.state,j.stage,j.done,j.total,j.detail FROM transfer_packages p JOIN jobs j ON j.id=p.job_id ORDER BY p.created DESC LIMIT 100').map(r=>({...r,result:r.result?JSON.parse(r.result):null,downloadAvailable:r.direction==='export'&&!!r.result&&existsSync(join(base,r.job_id+'.wanderhub'))})),
     file(id){const item=result(id);if(item.direction!=='export'||!item.result?.file||!existsSync(join(base,id+'.wanderhub')))throw new TransferError(404,'Package is not ready.');return join(base,id+'.wanderhub');},
     cancel(id){const task=active.get(id);if(!task||store.get('SELECT state FROM jobs WHERE id=?',id)?.state!=='running')return false;task.controller.abort();return true;},async close(){closed=true;for(const task of active.values())task.controller.abort();await Promise.all([...active.values()].map(t=>t.promise));},
   };
