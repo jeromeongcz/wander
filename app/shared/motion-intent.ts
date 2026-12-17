@@ -12,8 +12,9 @@ export type MotionIntent={
 };
 export type MotionStep={at:number;visible:string};
 /** The steps of movements overlapping a video interval, at their absolute shot times (like the frame states). The video compiler measures them from the interval's start. Text only: no picture is required for these. */
-export function motionStepStates(intents:readonly {start:number;end:number;visible:string;steps?:readonly MotionStep[]}[],startSeconds:number,endSeconds:number){
- return intents.filter(intent=>intent.start<endSeconds&&intent.end>startSeconds).flatMap(intent=>(intent.steps??[])
+export function motionStepStates(intents:readonly {start:number;end:number;type?:string;visible?:string;steps?:readonly MotionStep[]}[],startSeconds:number,endSeconds:number){
+ return intents.filter(intent=>intent.start<endSeconds&&intent.end>startSeconds&&typeof intent.visible==='string'&&intent.visible.trim()).flatMap(intent=>(intent.steps??[])
   .filter(step=>step.at>=startSeconds-1e-6&&step.at<endSeconds-1e-6)
-  .map(step=>({at:step.at,text:intent.visible.trim()+': '+step.visible.trim()})));
+  // A short label from the movement type: the full movement description is already listed once in the prompt.
+  .map(step=>({at:step.at,text:(intent.type?.trim()||'movement')+': '+step.visible.trim()})));
 }

@@ -15,6 +15,14 @@
 - Dedicated branch based on main `0618f3b`; read-only source review and [roadmap](ROADMAP-UNIFIED-PROMPT-UPLOAD-UI-V1.md) recorded. Existing whole-shot prompt layout, external prompt selector, upload dialogs, batch approval helper, keyframe controls and audio grouping identified for reuse.
 - No runtime changes, no provider requests, no dependency installation, no merge. Phase 1 awaits review per AGENTS.md. GitHub-only source review; local executable checkout, browser screenshots, tests and macOS/Windows acceptance remain unverified. Preserve the parallel adaptive-motion work and existing approval/activation gates.
 
+## Adaptive motion: fixes from the review of main (2026-12-17)
+
+- Shot refinement keeps the steps of a movement it retains, when the reply has none. Before, refining a shot dropped them silently.
+- The planner prompt says step times are seconds from the start of the shot, the same clock as movement start and end.
+- The world-rule correction appears only when the caller says the project has an approved rule. Projects without one get no world-physics text.
+- Step text uses the movement type as a short label, so the full description is not repeated on every step. Movements without visible text are skipped.
+- Verification: `tests/adaptive-motion-review-fixes.test.mjs` (5 tests; the refinement test confirmed to fail without the fix). Related motion, prompt and planning tests pass (38 of 38). Typecheck passes. Full `npm test` not rerun.
+
 ## Motion steps: keyframe timing fix (2026-12-17)
 
 - Found in the review of the merged Phase 2–4 changes: movement steps in a keyframe video prompt were shifted by the interval start twice, so they showed at the wrong time or were dropped.
