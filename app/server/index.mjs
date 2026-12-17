@@ -151,6 +151,7 @@ export async function start({port=4318, dir=join(mainDir,'workspace'), developme
   const { get, all, run, tx } = store;
   const streams = new Set();
   const uploads = new Map();
+  const workspaceWrites = new Set();
   const publish = () => {
     for (const res of streams) {
       if (res.writableLength > 65_536) res.end();
@@ -210,7 +211,7 @@ export async function start({port=4318, dir=join(mainDir,'workspace'), developme
       AND id NOT IN (SELECT job_id FROM sound_jobs);`);
   const getJob = id => get('SELECT * FROM jobs WHERE id=?',id);
   const transfers = createTransfers({store, dir, publish});
-  const contentTransfers = createContentTransfers({store, dir, publish});
+  const contentTransfers = createContentTransfers({store, dir, publish, isWriting:()=>workspaceWrites.size>0});
   const bootstrap = () => {
     const {jobs,notices,unread,...creativeState}=creative.stats();
     const artIds=artwork.jobIds(), soundIds=sound.jobIds(), exp=exporter.stats(), talk=replies.stats(), dna=storyDna.stats();
@@ -407,7 +408,8 @@ export async function start({port=4318, dir=join(mainDir,'workspace'), developme
     if(!['GET','HEAD'].includes(method)&&contentTransfers.busy()&&!p.startsWith('/api/transfers/')&&!new RegExp('^/api/jobs/'+uuid+'/cancel$').test(p))throw new Fault(409,'A content transfer is in progress. Wait before changing the workspace.');
     if(method==='GET'&&p==='/api/transfers/catalog')return reply(res,200,contentTransfers.catalog(url.searchParams.get('kind')));
     if(method==='POST'&&p==='/api/transfers/export')return reply(res,202,contentTransfers.export(await jsonBody(req,9_000_000)));
-    if(method==='POST'&&p==='/api/transfers/upload')return reply(res,202,await contentTransfers.upload(req));
+    if(method==='POST'&&p==='/api/transfers/upload/start')return reply(res,202,contentTransfers.reserveUpload(await jsonBody(req,2_000)));
+    if(method==='POST'&&p==='/api/transfers/upload')return reply(res,202,await contentTransfers.upload(req,url.searchParams.get('jobId')??undefined));
     if(method==='POST'&&p==='/api/transfers/preview')return reply(res,202,contentTransfers.preview(await jsonBody(req,128_000)));
     if(method==='POST'&&p==='/api/transfers/import')return reply(res,202,contentTransfers.import(await jsonBody(req,128_000)));
     if(method==='GET'&&p==='/api/transfers/history')return reply(res,200,contentTransfers.history());
@@ -415,7 +417,10 @@ export async function start({port=4318, dir=join(mainDir,'workspace'), developme
     if(method==='GET'&&packageResult)return reply(res,200,contentTransfers.result(packageResult[1]));
     const packageDownload=idRoute('transfers','/download').exec(p);
     if(['GET','HEAD'].includes(method)&&packageDownload){res.setHeader('content-disposition','attachment; filename="WanderHub-'+packageDownload[1]+'.wanderhub"');return rangeResponse(req,res,contentTransfers.file(packageDownload[1]),'application/octet-stream');}
-    if(method==='POST'&&p==='/api/transfers/inspect')return reply(res,202,transfers.start(await jsonBody(req,128_000)));
+    if(method==='POST'&&p==='/api/transfers/inspect'){
+      if(contentTransfers.busy()||contentTransfers.needsRestart())throw new Fault(409,'Wait for the transfer and any required restart before inspecting coverage.');
+      return reply(res,202,transfers.start(await jsonBody(req,128_000)));
+    }
     const transferReport=idRoute('transfers','/report').exec(p);
     if(method==='GET'&&transferReport)return reply(res,200,transfers.report(transferReport[1]));
     // Story Discovery: conversations that belong to no project. They are read here, never through the polled state.
@@ -1090,12 +1095,18 @@ export async function start({port=4318, dir=join(mainDir,'workspace'), developme
     // A stopping server must not keep a connection for the next retry of a page that is still open, or it never finishes stopping.
     if (closing) res.shouldKeepAlive=false;
     res.once('finish',()=>{if(closing)setImmediate(()=>server.closeIdleConnections());});
+    // Hold a write lease across body reads, uploads and every awaited mutation.
+    // A transfer must not start while a previously admitted write can still commit.
+    const path=new URL(req.url,'http://127.0.0.1').pathname;
+    const transferRoute=['/api/transfers/export','/api/transfers/upload/start','/api/transfers/upload','/api/transfers/preview','/api/transfers/import'].includes(path);
+    const write=path.startsWith('/api/')&&!['GET','HEAD'].includes(req.method)&&!transferRoute&&!new RegExp('^/api/jobs/'+uuid+'/cancel$').test(path);
+    if(write)workspaceWrites.add(req);
     dispatch(req,res).catch(err=>{
       if (res.destroyed) return;
       if (res.headersSent) { res.destroy(); return; }
       if (!err.status) console.error('[WanderHub]',err.code ?? err.name);
       reply(res,err.status ?? 500,{error: err.status?err.message:'WanderHub could not complete the request.',...(err.status&&err.choices?{choices:err.choices}:{})});
-    });
+    }).finally(()=>workspaceWrites.delete(req));
   });
   server.requestTimeout=5*60_000;
   try {
@@ -1119,8 +1130,10 @@ export async function start({port=4318, dir=join(mainDir,'workspace'), developme
         notice(job.id,job.scene_import?'Import interrupted':'Local operation interrupted',detail);
       }
     });
-    // Orphans can remain if the process died between file staging/rename and the SQLite commit.
+    await contentTransfers.recover();
+    // Recover transfer journals before sweeping files, and retain imported unlinked media.
     for (const file of await readdir(media)) {
+      if (get('SELECT 1 FROM transfer_retained_files WHERE path=?','media/'+file))continue;
       if (new RegExp(`^${uuid}\\.part$`).test(file) || (new RegExp(`^${uuid}$`).test(file) && !get('SELECT id FROM assets WHERE id=?',file) && !mediaCandidates.isKnownFile(file) && !audioSources.isKnownFile(file) && !get('SELECT id FROM project_music WHERE id=?',file)))
         await rm(join(media,file),{force:true});
       else if (new RegExp(`^${uuid}\\.thumb\\.png$`).test(file) && !mediaCandidates.isKnownFile(file))
@@ -1130,7 +1143,6 @@ export async function start({port=4318, dir=join(mainDir,'workspace'), developme
     replies.recover();
     storyDna.recover();
     await exporter.recover();
-    await contentTransfers.recover();
     ready=true;
   } catch (err) {
     if (server.listening) await new Promise(ok=>server.close(ok));

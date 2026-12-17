@@ -6,7 +6,7 @@ const groups = {
   'audio-production': 'audio_enhancements audio_generations audio_library audio_library_analysis audio_mixes audio_source_windows audio_source_words audio_sources narration_segments narration_takes narration_voices narrations scene_sound sequence_audio sequence_audio_held sequence_audio_history sequence_audio_levels sequence_audio_mix sequence_audio_pending sequence_cue_direction sequence_narration_drafts sequence_narration_words sequence_voice_delivery sequence_voice_overrides sequence_voices sound_jobs sound_tracks voice_clones voice_profile_versions voice_profiles'.split(' '),
   'story-discovery': 'discovery_conversations discovery_jobs discovery_messages discovery_notices discovery_revisions discovery_saved'.split(' '),
   'story-dna': 'dna_analyses dna_jobs dna_media dna_notices dna_profiles dna_references dna_revisions dna_transcripts'.split(' '),
-  'asset-library': 'artwork_job_meta artwork_layers artwork_renders assets library_entries media_candidates'.split(' '),
+  'asset-library': 'artwork_job_meta artwork_layers artwork_renders assets library_entries media_candidates transfer_retained_files'.split(' '),
   'series': 'episodes series'.split(' '),
   'settings': 'audio_production_settings creative_limits creative_routes'.split(' '),
   'activity': 'jobs notices scene_import_jobs transfer_reports transfer_packages transfer_uploads transfer_commits'.split(' '),

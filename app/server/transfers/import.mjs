@@ -20,7 +20,20 @@ export function validateRecords(store,data,manifest){
   }
   for(const [key,value]of Object.entries(data.browser))if(!browserOwner(key)||typeof value!=='string')throw new TransferError(422,'Invalid captured browser state.');
   const nodes=nodesFor(data),declared=new Map(manifest.records.map(n=>[n.key,n.module]));if(nodes.length!==manifest.records.length||nodes.some(n=>declared.get(n.key)!==TABLE_MODULE[n.table]))throw new TransferError(422,'Manifest does not describe its payload records.');
+  validateRequiredFiles(data,manifest.files);
   return current;
+}
+export function validateRequiredFiles(data,files){
+ const paths=new Set(files.map(f=>f.path));
+ for(const table of ['assets','project_music','media_candidates','audio_sources'])for(const row of data.tables[table]?.rows??[])if(!paths.has('media/'+row.id))throw new TransferError(422,'Package omits a required media file.');
+ for(const row of data.tables.dna_media?.rows??[])if(row.has_file&&!paths.has('story-dna/'+row.sha256))throw new TransferError(422,'Package omits Story DNA reference media.');
+ for(const row of data.tables.transfer_retained_files?.rows??[])if(!paths.has(row.path))throw new TransferError(422,'Package omits retained media.');
+}
+function retainUnlinkedMedia(store,files){
+ for(const f of files){if(!/^media\/[^/]+$/.test(f.path))continue;const id=f.path.slice(6),candidate=id.endsWith('.thumb.png')?id.slice(0,-10):id;
+  const known=['assets','project_music','media_candidates','audio_sources'].some(table=>store.get('SELECT 1 FROM sqlite_master WHERE name=?',table)&&store.get('SELECT 1 FROM '+quote(table)+' WHERE id=?',table==='media_candidates'?candidate:id));
+  if(!known)store.run('INSERT OR REPLACE INTO transfer_retained_files VALUES (?,?,?)',f.path,f.bytes,f.sha256);
+ }
 }
 export function rootsFor(data,kind){const tables=kind==='projects'?['projects']:kind==='discovery'?['discovery_saved','discovery_conversations','dna_profiles']:[];return tables.flatMap(table=>(data.tables[table]?.rows??[]).map(row=>({id:row.id,title:row.title??row.name??(()=>{try{return JSON.parse(row.card).title??'Saved story';}catch{return 'Saved story';}})(),type:table})));}
 export function conflicts(store,data){const found=[];
@@ -40,8 +53,7 @@ export async function safeDestination(dir,path){portablePath(path);if(!/^(media|
 export async function mergeImport({store,dir,stage,manifest,data,jobId,signal,progress=()=>{},fault=()=>{}}){
   if(conflicts(store,data).length)throw new TransferError(409,'Some IDs already contain different content. Keep those items and select non-conflicting content.');
   const files=manifest.files.filter(f=>belongsFile(f.path,data)||(manifest.kind==='workspace'&&(data.selection?.selection==='all'||data.selection?.modules?.includes(f.module))&&f.path!=='data/records.json'));
-  const paths=new Set(files.map(f=>f.path));for(const table of ['assets','project_music','media_candidates','audio_sources'])for(const row of data.tables[table]?.rows??[])if(!paths.has('media/'+row.id))throw new TransferError(422,'Package omits a required media file.');
-  for(const row of data.tables.dna_media?.rows??[])if(row.has_file&&!paths.has('story-dna/'+row.sha256))throw new TransferError(422,'Package omits Story DNA reference media.');
+  validateRequiredFiles(data,files);
   for(const f of files){const target=await safeDestination(dir,f.path),info=await lstat(target).catch(e=>{if(e.code==='ENOENT')return null;throw e;});if(info&&(info.isSymbolicLink()||!info.isFile()||await digestFile(target)!==f.sha256))throw new TransferError(409,'Existing media differs from the imported package.');}
   const journal=join(dir,'transfers','journal-'+jobId+'.json'),created=[];
   try{
@@ -56,7 +68,7 @@ export async function mergeImport({store,dir,stage,manifest,data,jobId,signal,pr
       for(const [table,spec]of Object.entries(data.tables))for(const original of spec.rows){const row={...original};if(['jobs','creative_jobs','export_jobs','discovery_jobs','dna_jobs'].includes(table)&&['running','queued'].includes(row.state)){row.state='interrupted';if('stage'in row)row.stage='Interrupted';}
         const columns=spec.columns,exists=store.get('SELECT 1 FROM '+quote(table)+' WHERE '+spec.pk.map(k=>quote(k)+' IS ?').join(' AND '),...spec.pk.map(k=>row[k]));if(!exists)store.run('INSERT INTO '+quote(table)+'('+columns.map(quote).join(',')+') VALUES ('+columns.map(()=>'?').join(',')+')',...columns.map(k=>row[k]));}
       const errors=store.all('PRAGMA foreign_key_check');if(errors.length)throw new TransferError(422,'Package is missing required relational dependencies.');
-      fault('before-commit');store.run('INSERT INTO transfer_commits VALUES (?,?)',jobId,Date.now());
+      retainUnlinkedMedia(store,files);fault('before-commit');store.run('INSERT INTO transfer_commits VALUES (?,?)',jobId,Date.now());
     });
     await rm(journal,{force:true}).catch(()=>{});return {committed:true,browser:data.browser,records:nodesFor(data).length,files:files.length,message:'Content imported. Existing items were preserved.'};
   }catch(e){if(!store.get('SELECT 1 FROM transfer_commits WHERE job_id=?',jobId)){await rollbackJournal(store,dir,{jobId,created});await rm(journal,{force:true});}throw e;}
@@ -71,7 +83,11 @@ export async function rollbackJournal(store,dir,value){
  for(const item of value.created){const target=await safeDestination(dir,typeof item==='string'?item:item.path);await rm(target+'.restore-'+value.jobId,{force:true});}
 }
 export async function restoreWorkspace({store,dir,stage,manifest,data,jobId,signal,progress=()=>{},fault=()=>{}}){
- const current=snapshotRecords(store);if(stable(Object.keys(current.tables).sort())!==stable(Object.keys(data.tables).sort()))throw new TransferError(422,'Complete restore requires the same initialized application schema.');
+ const current=snapshotRecords(store);
+ // V1 backups made before retained-file tracking have no rows/table for this additive registry.
+ const expected=Object.keys(current.tables),provided=Object.keys(data.tables);
+ if(provided.some(t=>!expected.includes(t))||expected.some(t=>t!=='transfer_retained_files'&&!provided.includes(t)))throw new TransferError(422,'Complete restore requires the same initialized application schema.');
+ validateRequiredFiles(data,manifest.files);
  const {rename}=await import('node:fs/promises'),base=join(dir,'transfers'),safety=join(base,'safety-'+jobId),journal=join(base,'journal-'+jobId+'.json'),state={jobId,created:[],replaced:[]};
  await mkdir(safety,{recursive:true,mode:0o700});const savedJob=store.get('SELECT * FROM jobs WHERE id=?',jobId),savedPackage=store.get('SELECT * FROM transfer_packages WHERE job_id=?',jobId);
  async function journalSync(){const temp=journal+'.part',handle=await open(temp,'w',0o600);try{await handle.writeFile(stable(state));await handle.sync();}finally{await handle.close();}await rename(temp,journal);}
@@ -90,7 +106,7 @@ export async function restoreWorkspace({store,dir,stage,manifest,data,jobId,sign
     for(const [table,spec]of Object.entries(data.tables))for(const original of spec.rows){const row={...original};if(['jobs','creative_jobs','export_jobs','discovery_jobs','dna_jobs'].includes(table)&&['queued','running'].includes(row.state)){row.state='interrupted';if('stage'in row)row.stage='Interrupted';}
       store.run('INSERT INTO '+quote(table)+'('+spec.columns.map(quote).join(',')+') VALUES ('+spec.columns.map(()=>'?').join(',')+')',...spec.columns.map(k=>row[k]));}
     for(const [table,row]of [['jobs',savedJob],['transfer_packages',savedPackage]])if(row&&!store.get('SELECT 1 FROM '+quote(table)+' WHERE '+(table==='jobs'?'id':'job_id')+'=?',jobId)){const cols=Object.keys(row);store.run('INSERT INTO '+quote(table)+'('+cols.map(quote).join(',')+') VALUES ('+cols.map(()=>'?').join(',')+')',...cols.map(k=>row[k]));}
-    if(store.all('PRAGMA foreign_key_check').length)throw new TransferError(422,'Restore contains broken relational dependencies.');fault('before-commit');store.run('INSERT OR REPLACE INTO transfer_commits VALUES (?,?)',jobId,Date.now());
+    if(store.all('PRAGMA foreign_key_check').length)throw new TransferError(422,'Restore contains broken relational dependencies.');retainUnlinkedMedia(store,files);fault('before-commit');store.run('INSERT OR REPLACE INTO transfer_commits VALUES (?,?)',jobId,Date.now());
   });await rm(journal,{force:true}).catch(()=>{});return {committed:true,needsRestart:true,browser:data.browser,records:nodesFor(data).length,files:files.length,safetyCopy:'transfers/safety-'+jobId,message:'Workspace restored. Restart WanderHub before continuing. Original content and the safety database copy are retained in the transfers folder.'};
  }catch(e){await rollbackJournal(store,dir,state);await rm(journal,{force:true});throw e;}
 }
