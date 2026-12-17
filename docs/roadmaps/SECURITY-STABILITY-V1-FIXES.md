@@ -24,7 +24,7 @@ The added process-lock test starts two independent Node processes, verifies only
 - Chromium review/reconnect/engine-setup/engine-authorization suites: **8 passed, 0 failed**, including 390px and 1280px authorization checks. Captured and inspected `/tmp/security-engine-before-390.png` and `/tmp/security-engine-after-390.png`; desktop captures also produced. Browser screenshots use synthetic temporary folders.
 - Typecheck and production build passed; existing bundle-size advisory remains. Dependency audit reports **zero vulnerabilities**.
 - Full unit suite: running; final result must be recorded before claiming full-suite acceptance. Initial serial attempt was stopped and restarted with four file workers. `--test-force-exit` is explicit because existing engine-setup test processes retain handles after their assertions complete; no assertion was weakened.
-- Added required security CI matrix on Linux, macOS 14 and Windows 2025. Those native CI results are pending. Linux tests that simulate Apple Silicon use fake workers/files; no actual MLX/native Mac acceptance is claimed.
+- Added required security CI matrix on Linux, macOS 15 and Windows 2025. Those native CI results are pending. Linux tests that simulate Apple Silicon use fake workers/files; no actual MLX/native Mac acceptance is claimed.
 
 ## Synthetic state benchmark
 
@@ -49,3 +49,7 @@ The selected-project response at 500 projects is about 98% smaller in this fixtu
 - The exact original 14-finding matrix, native macOS/Windows execution and full Release 1 acceptance remain separate gates. Do not merge or begin Release 2 without explicit approval.
 
 Claude attribution is retained alongside Codex for the supplied patch work.
+
+### CI setup follow-up
+
+The first new Linux security job ran 46/47 checks successfully; its existing remote upload/approval check failed because FFmpeg was not installed in that new job. Added FFmpeg installation on each matrix OS. GitHub rejected `macos-14` as unsupported, so the matrix now uses `macos-15` and records actual OS/architecture. These are corrected job setup failures, not waived application assertions. Updated native results remain pending.
