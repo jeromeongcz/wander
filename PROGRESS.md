@@ -1,3 +1,9 @@
+## Unified Prompt & Upload UI/UX V1 — Phases 2–6 (2026-12-17)
+
+- Source implementation: unified upload controls and batch drop area; exact-candidate approval via existing gates; direct Copy Prompt; duplicate opening upload action removed; theme-based keyframe hover/focus; authored scene/shot summaries in audio and effects.
+- Updated browser regression tests for the unified prompt entry and type selector, clipboard synchronization, and disabled combined upload actions with no file. No compiler, database, motion policy, video activation or new provider changes.
+- Verification: GitHub CI was queued on the inspected commit; no local checkout or browser/screenshot execution in this session. Runtime, macOS/Windows checks and visual acceptance remain outstanding. The feature branch is not merged; all changes require integration review before merging.
+
 ## Unified Prompt & Upload UI/UX V1 — Phase 1 (2026-12-17)
 
 - Source implementation committed: shared whole-shot prompt layout primitives, individual image/video and reference dialog migration, responsive theme styles, reference preview/download/copy actions, exact raw text and existing editable prompt workflow.
