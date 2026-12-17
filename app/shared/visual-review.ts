@@ -59,9 +59,11 @@ const suggestionFor:Record<string,string>={
  reference:'Remove the unwanted reference pose or background.',
  cropping:'Keep required subjects inside the frame.',
  text:'Correct the required visible text.',
- playback:'Make the change larger so it reads at playback speed. Check that the world rule is followed: movement must go the way the approved rule says, for the subjects it affects only.',
+ playback:'Make the change larger so it reads at playback speed.',
 };
 /** Deterministic suggested corrections for each criterion marked as an issue, in criteria order. The user edits them before use. */
-export function correctionSuggestions(checks:Partial<Record<string,VisualReviewChoice>>){
- return visualReviewCriteria.filter(c=>checks[c.id]==='issue').map(c=>({criterion:c.id,label:c.label,text:suggestionFor[c.id]??'Correct '+c.label.toLowerCase()+'.'}));
+/** Added only when the project has an approved fictional rule. Without one, no world-physics text is offered. */
+const worldRuleNote='Check that the approved world rule is followed: movement must go the way the rule says, for the subjects it affects only.';
+export function correctionSuggestions(checks:Partial<Record<string,VisualReviewChoice>>,{worldRule=false}:{worldRule?:boolean}={}){
+ return visualReviewCriteria.filter(c=>checks[c.id]==='issue').map(c=>({criterion:c.id,label:c.label,text:[suggestionFor[c.id]??'Correct '+c.label.toLowerCase()+'.',...(worldRule&&c.id==='playback'?[worldRuleNote]:[])].join(' ')}));
 }
