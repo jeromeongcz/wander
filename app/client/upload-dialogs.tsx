@@ -23,6 +23,7 @@ export function ImageUploadDialog({title,subtitle,accept='image/png,image/jpeg,i
   const [file,setFile]=useState<File|null>(null);
   const [previewUrl,setPreviewUrl]=useState<string|null>(null);
   const [dims,setDims]=useState<{width:number;height:number}|null>(null);
+  const imagePick=useRef(0);
   const [dragOver,setDragOver]=useState(false);
   const [uploading,setUploading]=useState(false);
   const [progress,setProgress]=useState<{done:number;total:number}|null>(null);
@@ -35,14 +36,15 @@ export function ImageUploadDialog({title,subtitle,accept='image/png,image/jpeg,i
     setError('');setDims(null);setFile(f);
     const url=URL.createObjectURL(f);
     setPreviewUrl(prev=>{if(prev)URL.revokeObjectURL(prev);return url;});
+    const pickVersion=++imagePick.current;
     const img=new Image();
-    img.onload=()=>setDims({width:img.naturalWidth,height:img.naturalHeight});
-    img.onerror=()=>setError('This file is not a readable image.');
+    img.onload=()=>{if(pickVersion===imagePick.current)setDims({width:img.naturalWidth,height:img.naturalHeight});};
+    img.onerror=()=>{if(pickVersion===imagePick.current)setError('This file is not a readable image.');};
     img.src=url;
   }
   const finish=()=>{if(uploading)return;close(savedCandidate,false);};
   async function submit(andApprove:boolean){
-    if(!file||uploading||savedCandidate||error)return;
+    if(!file||!dims||uploading||savedCandidate)return;
     setUploading(true);setError('');setProgress({done:0,total:file.size});
     let saved=false;
     try{
@@ -72,8 +74,8 @@ export function ImageUploadDialog({title,subtitle,accept='image/png,image/jpeg,i
       <div className="dialog-actions">
         {approving&&<p role="status">{approving}</p>}
         <button type="button" disabled={uploading} onClick={finish}>{savedCandidate?'Done':'Cancel'}</button>
-        <button type="button" className={approve?undefined:'primary'} disabled={!file||uploading||savedCandidate||!!error} onClick={()=>void submit(false)}>Upload</button>
-        {approve&&<button type="button" className="primary" disabled={!file||uploading||savedCandidate||!!error} onClick={()=>void submit(true)}>Upload &amp; Approve</button>}
+        <button type="button" className={approve?undefined:'primary'} disabled={!file||!dims||uploading||savedCandidate} onClick={()=>void submit(false)}>Upload</button>
+        {approve&&<button type="button" className="primary" disabled={!file||!dims||uploading||savedCandidate} onClick={()=>void submit(true)}>Upload &amp; Approve</button>}
       </div>
     </div>
   </dialog>,document.body);
@@ -182,7 +184,7 @@ export function VideoUploadDialog({target,close,saved}:{target:VideoTarget;close
         onDragOver={e=>{e.preventDefault();setDragOver(true);}} onDragLeave={()=>setDragOver(false)}
         onDrop={e=>{e.preventDefault();setDragOver(false);if(!saved)pick(e.dataTransfer.files?.[0]);}}>
         {previewUrl?<video ref={videoRef} className="upload-preview" controls={validRange&&speedSupported} muted={mute} playsInline src={previewUrl} onLoadedMetadata={e=>{const stored=saved?savedSources.find(item=>item.id===sourceId)?.duration:undefined;const d=stored??e.currentTarget.duration;setSourceSeconds(d);setEnd(d);}}/>:<p>Drag and drop a video here</p>}
-        {!saved&&<label className="upload-browse"><input type="file" aria-label="Browse Files" accept="video/mp4,video/webm" disabled={uploading} onChange={e=>{pick(e.target.files?.[0]);e.target.value='';}}/>Browse Files</label>}
+        {!saved&&<label className="upload-browse"><input type="file" aria-label="Browse Files" accept="video/mp4,video/webm" disabled={uploading||savedCandidate} onChange={e=>{pick(e.target.files?.[0]);e.target.value='';}}/>Browse Files</label>}
       </div>
       <small className="dialog-meta">Required {required!==null?required.toFixed(2)+' s':requiredError||'—'} · Source {sourceSeconds!==null?sourceSeconds.toFixed(2)+' s':'—'}</small>
       {sourceSeconds!==null&&<>
