@@ -195,7 +195,7 @@ export function scenePlanningPrompt(draft,scene,p,config,legacyBasis=false){
   'Include state overrides and subjectStates only for meaningful changes. Describe required movement using the subject ID, visible action and shot-relative interval.',
   'Give each story-critical physical movement a distinct state transition strictly inside its interval, with the subject visible on at least one side. Leave enough time for each state at 24 and 30 fps.',
   ...(config.motionPlanning?['List every significant visible physical movement in the shot (walking, head turns, gestures, object motion, environment motion such as water), not minor incidental motion such as clothing or hair.',
-  'For each movement, give steps: short timed physical changes inside its interval, in order (for example a foot landing, a weight shift). Steps are text only. They do not need a picture and do not replace visual states.']:[]),
+  'For each movement, give steps: short timed physical changes, in order (for example a foot landing, a weight shift). Each step\u2019s at is seconds from the start of the shot, on the same clock as the movement start and end, and falls inside the movement. Steps are text only. They do not need a picture and do not replace visual states.']:[]),
   'A single state is a deliberate still. Describe its visible result. Keep the approved story beat intact.',
   'Write what a camera would see, not the intention: body position, hands, weight, object positions. Say who does what, and never repeat one generic action across states.',
   'For each visible subject, give its screen position (depth: foreground, midground or background), facing, pose, its action, its interaction target and whether it changes in this state. A subject that stays put has changes false. Crowds and anonymous extras are described as a group and need no identity.',
@@ -702,7 +702,7 @@ export function plannedShotRefinement(request,draft,p,config,namespace){
   return {title:q.title,seconds:q.seconds,fields:Object.entries(q.fields).filter(([key])=>key!=='Narration').map(([key,value])=>({key,value})),characterIds:q.characterIds,objectIds:q.objectIds,camera:q.camera,
    narrationWords:speechWords(q.fields.Narration??'').length,dialogueLines:q.dialogue.length,
    states:states.map(st=>{const d=stateDirectionAt(seq,st.index);return {at:st.at,description:st.state,change:d?.change??'unknown',preserve:d?.preserve??'',visibleSubjectIds:d?.visibleSubjectIds??[...q.characterIds,...q.objectIds],focus:d?.focus??'',framing:d?.framing??q.fields.Framing??'',visibleText:d?.visibleText??'',overrides:overrideKeys.filter(k=>d?.[k]!==undefined).map(key=>({key,value:d[key]})),...(d?.primaryConditioningId?{primaryConditioningId:d.primaryConditioningId}:{}),...(d?.subjectStates?{subjectStates:d.subjectStates}:{}),...(d?.faceImportance?{faceImportance:d.faceImportance}:{})};}),
-   movements:(q.motionIntents??[]).map(m=>({subjectId:m.subjectId,type:m.type,visible:m.visible,start:m.start,end:m.end,importance:m.importance,...(m.planning?{planning:m.planning}:{})})),...(q.planningReview?{planningReview:q.planningReview}:{})};
+   movements:(q.motionIntents??[]).map(m=>({subjectId:m.subjectId,type:m.type,visible:m.visible,start:m.start,end:m.end,importance:m.importance,...(m.planning?{planning:m.planning}:{}),...(m.steps?.length?{steps:m.steps}:{})})),...(q.planningReview?{planningReview:q.planningReview}:{})};
  };
  const instruction=compactText(request.instruction??'',500,'shot refinement instruction',true);
  const schema=scenePlanningSchema(draft,scene,config).properties.shots.items;
@@ -716,6 +716,12 @@ export function plannedShotRefinement(request,draft,p,config,namespace){
    if(matches.length!==1)fail('Preserve required movement or review an explicit alternative; shot refinement cannot silently remove or retime it.');
    if(matches[0].visible!==movement.visible||matches[0].importance!=='required')notes.push(shot.title+': retained the authored required movement wording and priority for the unchanged subject/type/interval.');
    matches[0].visible=movement.visible;matches[0].importance='required';
+  }
+  // A reply that omits steps must not erase the steps of a movement it keeps unchanged (same subject, type and interval).
+  for(const m of movements){
+   if(m.steps?.length)continue;
+   const old=(shot.motionIntents??[]).find(i=>i.subjectId===m.subjectId&&i.type===m.type&&i.start===m.start&&i.end===m.end);
+   if(old?.steps?.length)m.steps=old.steps.map(step=>({...step}));
   }
   const shots=scene.production.shots.map(q=>q===shot?{...raw,movements,title:shot.title}:compact(q));
   const compiled=compileScene({objective:scene.production.objective,emotion:scene.production.emotion,style:Object.entries(scene.production.style??{}).map(([key,value])=>({key,value})),shots},draft,scene,p,config,namespace,notes);
