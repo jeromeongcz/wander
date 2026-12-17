@@ -18,8 +18,8 @@ export function KeyframeSelection({production}:{production:Production}){
         <PlaybackWorkspace production={production} extras={editing?<SceneEditor production={production}/>:shotAction&&openingRow&&selectedShot?<>
             <div className="selection-step selection-artwork" role="group" aria-label="Artwork actions">
               <h4>Artwork Actions</h4>
-              <p id="sequence-generation-help">{shotAction.help}</p>
-              <button type="button" className="primary" aria-describedby="sequence-generation-help" disabled={shotAction.disabled} onClick={shotAction.run}>{shotAction.label}</button>
+              <p id="sequence-generation-help">{shotAction.label==='Upload Opening Frame'?'Copy the prompt and upload the opening image from its keyframe row. Approve it before preparing the remaining artwork.':shotAction.help}</p>
+              {shotAction.label!=='Upload Opening Frame'&&<button type="button" className="primary" aria-describedby="sequence-generation-help" disabled={shotAction.disabled} onClick={shotAction.run}>{shotAction.label}</button>}
               <BulkArtwork production={production}/>
               <ShotExternalButtons ids={{copy:'shot-copy-prompt',upload:'shot-upload-images'}} copy={()=>setShotPromptOpen(true)} video={frameKind(production,openingRow)==='opening'?{id:'shot-copy-video-prompt',uploadId:'shot-upload-video',upload:()=>setVideoDialogFor(openingRow.fingerprint),copy:()=>void viewPrompt(selectedShot.title,openingRow.fingerprint,'video','shot')}:undefined} upload={()=>setBatchUploadOpen(true)} copyDisabled={!shotPromptStates.length} uploadDisabled={busy||!shotFrames.length}/>
             </div>
