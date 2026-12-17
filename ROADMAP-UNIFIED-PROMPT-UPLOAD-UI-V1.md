@@ -1,6 +1,6 @@
 # Unified Prompt & Upload UI/UX Enhancement V1
 
-Status: Phase 1 source implementation committed; runtime verification and visual acceptance pending. Phase 2 not started. Baseline main: `0618f3bd0cd73687127efad4b26b94588a84a4e0`. Follow AGENTS.md; work only on this dedicated feature branch in an isolated checkout. Never modify the other agent's worktree or branch. Merge only after explicit user approval and integration review.
+Status: Phases 1–5 source changes committed; Phase 6 regression test updates and documentation committed, runtime and visual acceptance outstanding. Baseline main: `0618f3bd0cd73687127efad4b26b94588a84a4e0`. Follow AGENTS.md; work only on this dedicated feature branch in an isolated checkout. Never modify the other agent's worktree or branch. Merge only after explicit user approval and integration review.
 
 ## Authoritative visual contract
 
@@ -38,10 +38,10 @@ Other upload entry points must be inventoried in Phase 2; do not assume all file
 
 - [x] Phase 0: source review and roadmap, user authorized Phase 1. No runtime implementation/test claims.
 - [ ] Phase 1: shared prompt layout and responsive styles; source implementation committed for whole-shot/scene, individual image/video, and batch/single reference prompts. Pending typecheck, browser and screenshot verification before marking complete.
-- [ ] Phase 2: common upload layout; route supported single/batch image/reference/video Upload & Approve through existing validation, progress, candidate identity and approval actions. Keep plain upload. Retain saved coverage, trim and ZIP controls.
-- [ ] Phase 3: simplify direct Copy Prompt and redundant opening upload CTA; update help and preserve gates.
-- [ ] Phase 4: keyframe row visual styling and accessibility.
-- [ ] Phase 5: shared live scene/shot header summary for audio/effects grouping and equivalent headers where relevant.
+- [x] Phase 2 (source implementation; runtime verification pending): common upload layout; route supported single/batch image/reference/video Upload & Approve through existing validation, progress, candidate identity and approval actions. Keep plain upload. Retain saved coverage, trim and ZIP controls.
+- [x] Phase 3 (source implementation; runtime verification pending): simplify direct Copy Prompt and redundant opening upload CTA; update help and preserve gates.
+- [x] Phase 4 (source implementation; runtime verification pending): keyframe row visual styling and accessibility.
+- [x] Phase 5 (source implementation; runtime verification pending): shared live scene/shot header summary for audio/effects grouping and equivalent headers where relevant.
 - [ ] Phase 6: targeted regression tests, visual comparison at desktop/mobile sizes and light/dark themes; macOS/Windows verification where available; update UI-UX.md and PROGRESS.md.
 
 Stop at each phase boundary unless the user explicitly changes the execution instruction. Before integration, synchronize with latest main and preserve Claude's independent changes. No merge without approval.
@@ -52,7 +52,15 @@ Stop at each phase boundary unless the user explicitly changes the execution ins
 - Individual prompts retain Full Prompt as the default (existing editable text opens immediately); batch reference prompts retain immediate read-only text in Full Prompt. Overview and Raw Text are available without recompilation. Whole-shot/scene retain their existing Overview default.
 - The left column shows available reference attachments with preview, downloads and ZIP actions. Reference-prompt copying is enabled only when a usable authored library prompt is available; shot-picture attachments are not treated as library IDs.
 - Existing prompt types, target generator profiles, appearance state, validation, clipboard behavior, and scoped reference generation are retained. No compiler or motion policy changes. CSS uses the original whole-shot layout and theme, with mobile stacking.
-- Source-only review and commits via GitHub. Added focused browser assertions; CI and actual visual comparison are not yet confirmed. No merge; Phase 2 remains untouched.
+- Source-only review and commits via GitHub. Added focused browser assertions; CI and actual visual comparison are not yet confirmed. No merge; later phases are recorded below.
+
+## Phases 2–6 implementation notes
+
+- Single image/reference and video dialogs expose Upload and Upload & Approve. The image route uses existing prepare/approval requests against the returned candidate ID, the reference route approves the returned reference candidate, and video approval targets the uploaded or retimed candidate. Approval failures leave the saved candidate available for review; video activation remains separate.
+- Batch upload retains its existing mapping and per-file results and uses the common drop area and footer styling. Saved coverage retains its distinct switch action. Non-artwork uploads are unchanged.
+- Gallery and keyframe Copy Prompt directly open the image prompt; valid video choices are inside the selector. The redundant opening-frame upload CTA is removed from Artwork Actions, not the keyframe row.
+- Keyframe row hover uses theme tokens with separate accessible controls. Audio and effects scene headers count all planned shots; shot headers use authored motion/state counts and creative scene-plan approval, separate from audio readiness.
+- Regression assertions updated for direct prompt entry, selector options, and disabled combined upload actions without files. Existing prompt synchronization and responsive tests are retained. No local test run or actual screenshot comparison was possible through the GitHub-only editing session. GitHub CI was queued at the time of inspection. Phase 6 remains open until execution and visual acceptance.
 
 ## Verification
 
