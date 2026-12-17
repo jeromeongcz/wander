@@ -29,7 +29,7 @@ export async function app(t,{dir:given,creativeAdapters,recognizer,engine:engine
   const post=async(path,body)=>{const r=await fetch(api()+path,{method:'POST',headers:{'x-wanderer':'1','content-type':'application/json'},body:JSON.stringify(body??{})});return {status:r.status,body:await r.json()};};
   const state=()=>fetch(api()+'/state').then(r=>r.json());
   const f={dir,post,state,url:()=>api().slice(0,-4),file:path=>fetch(api()+path).then(async r=>{assert.equal(r.status,200);return Buffer.from(await r.arrayBuffer());}),get:path=>fetch(api()+path).then(async r=>({status:r.status,body:await r.json()})),
-    stop:async()=>{await server.close();server=null;},restart:async()=>{server=await start({port:0,dir,creativeAdapters,recognizer,engine,cloneSpeech});}};
+    stop:async()=>{await server.close();server=null;},restart:async()=>{await server?.close();server=await start({port:0,dir,creativeAdapters,recognizer,engine,cloneSpeech});}};
   return f;
 }
 export async function sceneFor(f,format='16:9'){

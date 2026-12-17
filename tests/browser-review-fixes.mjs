@@ -88,3 +88,15 @@ for(const brokenField of ['dialogue','sourceIds','incomplete-shot'])test(`missin
   await page.locator('.creative-studio').waitFor();assert.deepEqual(errors,[]);
   const verify=new DatabaseSync(join(f.dir,'wanderer.sqlite'));try{assert.equal(verify.prepare('SELECT draft FROM creative_plans WHERE project_id=?').get(ids.Broken).draft,damaged);}finally{verify.close();}
 });
+
+for(const damagedField of ['sources','production-format'])test(`malformed saved ${damagedField} configuration shows recovery and permits healthy navigation`,async t=>{
+  const {f,ids,page}=await open(t,{Broken:good,Fine:good});
+  const config=JSON.parse(good);if(damagedField==='sources')config.sources=5;else config.details.fields['Production plan format']=5;
+  const bytes=JSON.stringify(config),db=new DatabaseSync(join(f.dir,'wanderer.sqlite'));db.prepare('UPDATE creative_plans SET config=? WHERE project_id=?').run(bytes,ids.Broken);db.close();
+  const errors=[];page.on('pageerror',e=>errors.push(e.message));
+  await page.goto(f.url()+'/#project='+ids.Broken);
+  await page.getByRole('alert').filter({hasText:'creative plan could not be read'}).waitFor();assert.equal(await page.locator('.creative-studio').count(),0);
+  await page.evaluate(id=>{location.hash='project='+id;},ids.Fine);
+  await page.locator('.creative-studio').waitFor();assert.deepEqual(errors,[]);
+  const verify=new DatabaseSync(join(f.dir,'wanderer.sqlite'));try{assert.equal(verify.prepare('SELECT config FROM creative_plans WHERE project_id=?').get(ids.Broken).config,bytes);}finally{verify.close();}
+});

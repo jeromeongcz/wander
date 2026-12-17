@@ -12,6 +12,7 @@ import { app, until } from './helpers/app-fixtures.mjs';
 import { readPackage, writePackage, sha256 } from '../app/server/transfers/archive.mjs';
 import { nodesFor } from '../app/server/transfers/records.mjs';
 import { TABLE_MODULE } from '../app/server/transfers/registry.mjs';
+import {configDefault} from '../app/shared/creative.ts';
 import { kinds } from '../app/shared/model.ts';
 
 test('a request target that is not a valid URL is refused and the server keeps running', async t => {
@@ -143,15 +144,21 @@ test(`one project with a ${name} does not take down /api/state`, async t => {
   assert.ok(r.body.projects.some(p => p.id === good.id));
 });
 
-test('complete restore rejects malformed current-schema plans and rolls back the destination',async t=>{
+const validRestoredDraft={schemaVersion:2,title:'Source plan',logline:'',storyArc:'',characters:[],environments:[],scenes:[]};
+for(const [name,sourceConfig,sourceDraft] of [
+  ['current-schema plans',configDefault,{...validRestoredDraft,scenes:5}],
+  ['source collections',{...configDefault,sources:5},null],
+  ['production format settings',{...configDefault,details:{fields:{'Production plan format':5}}},null],
+])test(`complete restore rejects malformed ${name} and rolls back the destination`,async t=>{
   const a=await app(t),b=await app(t),broken=await project(a,'Damaged source'),healthy=await project(b,'Healthy destination');
-  const damaged=JSON.stringify({schemaVersion:2,title:'Damaged',characters:[],environments:[],scenes:5});
-  sql(a,db=>db.prepare('INSERT INTO creative_plans(project_id,config,draft,version) VALUES (?,?,?,1)').run(broken.id,'{}',damaged));
-  const before=(await b.state()).projects;
+  sql(a,db=>db.prepare('INSERT INTO creative_plans(project_id,config,draft,version) VALUES (?,?,?,1)').run(broken.id,JSON.stringify(sourceConfig),sourceDraft===null?null:JSON.stringify(sourceDraft)));
+  sql(b,db=>db.prepare('INSERT INTO creative_plans(project_id,config,draft,version,approved) VALUES (?,?,?,3,42)').run(healthy.id,JSON.stringify(configDefault),JSON.stringify(validRestoredDraft)));
+  const before=(await b.state()).projects,receipt=sql(b,db=>({...db.prepare('SELECT * FROM creative_plans WHERE project_id=?').get(healthy.id)}));
   const bytes=await readFile(await exported(a,{selection:'all'}));
   const r=await fetch(b.url()+'/api/transfers/upload',{method:'POST',headers:{'x-wanderer':'1','content-type':'application/octet-stream'},body:bytes});
   const uploaded=await wait(b,(await r.json()).jobId);assert.equal(uploaded.job.state,'completed',uploaded.job.detail);
   const started=await b.post('/transfers/import',{uploadId:uploaded.result.uploadId,kind:'workspace',selection:'all',confirmReplace:true});assert.equal(started.status,202);
   const done=await wait(b,started.body.jobId);assert.equal(done.job.state,'failed');assert.match(done.job.detail,/cannot open|Nothing was imported/);
-  assert.deepEqual((await b.state()).projects,before);assert.ok((await b.state()).projects.some(p=>p.id===healthy.id));
+  assert.deepEqual((await b.state()).projects,before);
+  sql(b,db=>assert.deepEqual({...db.prepare('SELECT * FROM creative_plans WHERE project_id=?').get(healthy.id)},receipt));
 });

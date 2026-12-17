@@ -85,3 +85,21 @@ const plan=shape({
 
 /** Never normalize, truncate or write saved data, including unknown additive fields. */
 export function assertReadablePlan(draft){plan(draft);}
+
+// Saved settings use the same non-mutating boundary as saved drafts. Legacy
+// configurations may omit later optional features or hold partial generation
+// preferences; authoring validation/default application stays in settingsInput.
+const source=shape({...names(string,'id title url excerpt'),verified:boolean});
+const generation=shape({},{
+  checkpoint:nullable(string),referenceConditioning:nullable(shape({weight:number,startAt:number,endAt:number})),
+  ...names(boolean,'characterConsistency environmentConsistency frameContinuity approveOpeningFrameFirst inspection'),
+  ...names(string,'productionMode poseGuidance referenceGeneration quality seedMode referenceStrength'),maxRetries:number,seed:number,
+});
+const config=shape({
+  genre:strings,...names(string,'style language quality mode'),duration:number,dialogue:boolean,captions:boolean,sources:list(source),
+},{
+  sceneCount:number,shotsPerScene:number,visualTheme:string,renderingStyle:string,generation,
+  details:shape({fields},{research:string}),
+  motionPlanning:shape({version:number,...names(string,'detail stateMode facialPriority multiCharacterPriority')}),
+});
+export function assertReadableConfig(value){config(value);}

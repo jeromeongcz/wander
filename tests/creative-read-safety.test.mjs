@@ -5,7 +5,7 @@ import {join} from 'node:path';
 import {app} from './helpers/app-fixtures.mjs';
 import {configDefault} from '../app/shared/creative.ts';
 import {newScene,newIdentity,emptyVisual} from '../app/shared/creative-v2.ts';
-import {assertReadablePlan} from '../app/server/creative/readable-plan.mjs';
+import {assertReadablePlan,assertReadableConfig} from '../app/server/creative/readable-plan.mjs';
 
 const completeScene=()=>({title:'Scene',seconds:5,beat:'',narration:'',dialogue:[],characters:[],environment:'',shot:'',art:'',motion:'',transition:'Cut',audio:'',sourceIds:[],production:newScene(5,true)});
 const valid=()=>({schemaVersion:2,title:'Saved plan',logline:'',storyArc:'',characters:[],environments:[],scenes:[]});
@@ -68,4 +68,46 @@ test('historical derived-hint omission stays readable for the existing repair wo
   delete draft.scenes[0].production.shots[0].sequences[0].frameHint;
   const before=JSON.stringify(draft);assert.doesNotThrow(()=>assertReadablePlan(draft));assert.equal(JSON.stringify(draft),before);
   draft.scenes[0].production.shots[0].sequences[0].frameHint='damaged';assert.throws(()=>assertReadablePlan(draft),TypeError);
+});
+
+const badConfigs=[
+  ['numeric sources',c=>c.sources=5],
+  ['numeric production format',c=>c.details.fields['Production plan format']=5],
+  ['missing genre',c=>delete c.genre],
+  ['missing sources',c=>delete c.sources],
+  ['null source entry',c=>c.sources=[null]],
+  ['incomplete source',c=>c.sources=[{id:'S1'}]],
+  ['invalid generation field',c=>c.generation={frameContinuity:'yes'}],
+  ['invalid details fields',c=>c.details.fields=[]],
+  ['incomplete motion preferences',c=>c.motionPlanning={version:1}],
+];
+for(const [name,change] of badConfigs)test(`saved config with ${name} is isolated in full and summary reads`,async t=>{
+  const f=await app(t),bad=await project(f,'Damaged config'),healthy=await project(f,'Healthy');
+  const damaged=structuredClone(config);change(damaged);const bytes=JSON.stringify(damaged);
+  sql(f,db=>{db.prepare('INSERT INTO creative_plans(project_id,config,draft,version,approved) VALUES (?,?,null,4,42)').run(bad,bytes);db.prepare('INSERT INTO creative_plans(project_id,config,draft,version) VALUES (?,?,null,1)').run(healthy,JSON.stringify(configDefault));});
+  for(const path of ['/state','/state?project='+bad,'/state?project='+healthy,'/state?project=']){
+    const r=await f.get(path);assert.equal(r.status,200);assert.equal(r.body.creative[bad].unreadable,true);assert.deepEqual(r.body.creative[bad].config,configDefault);assert.ok(r.body.projects.some(p=>p.id===healthy));
+  }
+  assert.equal((await f.get('/state?project='+healthy)).body.creative[healthy].unreadable,undefined);
+  sql(f,db=>assert.deepEqual({...db.prepare('SELECT config,version,approved FROM creative_plans WHERE project_id=?').get(bad)},{config:bytes,version:4,approved:42}));
+});
+
+test('legacy optional settings and partial generation preferences stay readable without defaulting or rewriting',async t=>{
+  const f=await app(t),id=await project(f,'Legacy settings');
+  const legacy={...configDefault,style:'Historical custom look',generation:{quality:'project'},futureSetting:{preserve:true},sources:[{id:'legacy-id',title:'Old evidence',url:'http://legacy.example',excerpt:'',verified:false}],minActionsPerShot:'retired and ignored'};delete legacy.sceneCount;
+  const bytes=JSON.stringify(legacy);assert.doesNotThrow(()=>assertReadableConfig(legacy));assert.equal(JSON.stringify(legacy),bytes);
+  sql(f,db=>db.prepare('INSERT INTO creative_plans(project_id,config,draft,version) VALUES (?,?,null,1)').run(id,bytes));
+  const expected={...legacy};delete expected.minActionsPerShot;
+  for(const path of ['/state?project='+id,'/state?project=']){const r=await f.get(path);assert.equal(r.status,200);assert.deepEqual(r.body.creative[id].config,expected);assert.equal(r.body.creative[id].unreadable,undefined);}
+  sql(f,db=>assert.equal(db.prepare('SELECT config FROM creative_plans WHERE project_id=?').get(id).config,bytes));
+});
+
+test('every required core config and source field is enforced',t=>{
+  const base={...configDefault,sources:[{id:'S1',title:'Source',url:'https://example.test',excerpt:'',verified:true}]};
+  const before=JSON.stringify(base);assert.doesNotThrow(()=>assertReadableConfig(base));let count=0;
+  for(const [select,keys] of [[c=>c,['genre','style','duration','language','quality','mode','dialogue','captions','sources']],[c=>c.sources[0],Object.keys(base.sources[0])]])for(const key of keys){
+    const original=select(base)[key],wrong=Array.isArray(original)?{}:typeof original==='string'?0:'wrong type';
+    for(const value of ['missing',null,wrong]){const c=structuredClone(base),record=select(c);if(value==='missing')delete record[key];else record[key]=value;assert.throws(()=>assertReadableConfig(c),TypeError,key);count++;}
+  }
+  assert.equal(JSON.stringify(base),before);t.diagnostic(`Checked ${count} required-config deletion/type cases`);
 });

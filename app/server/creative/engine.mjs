@@ -1,4 +1,4 @@
-import {assertReadablePlan} from './readable-plan.mjs';
+import {assertReadablePlan,assertReadableConfig} from './readable-plan.mjs';
 import {withStyle,withoutStyle} from './style-directive.mjs';
 import {speechWarnings} from '../../shared/speech-duration.ts';
 import {invalidArtworkStates} from '../../shared/artwork-planning.ts';
@@ -138,6 +138,7 @@ export function createCreative({store,publish,adapters=createProviders(),seriesC
     const draft=parse(row?.draft);
     if(draft?.schemaVersion)assertReadablePlan(draft);
     const config=row?parse(row.config):null;
+    if(row)assertReadableConfig(config);
     // Retired preference: ignore historical values without rewriting saved drafts or receipts.
     if(config)delete config.minActionsPerShot;
     const baseline=row?get('SELECT draft FROM creative_history WHERE project_id=? AND approved IS NOT NULL AND version<? ORDER BY version DESC LIMIT 1',id,row.version):null;
@@ -179,7 +180,7 @@ export function createCreative({store,publish,adapters=createProviders(),seriesC
   const summaryForState=id=>{
     const row=get('SELECT config,approved,version FROM creative_plans WHERE project_id=?',id);
     try{
-      const config=parse(row.config);delete config.minActionsPerShot;
+      const config=parse(row.config);assertReadableConfig(config);delete config.minActionsPerShot;
       return {config,draft:null,approved:row.approved,version:row.version,summary:true};
     }catch{return readForState(id,false);}
   };
