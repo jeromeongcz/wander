@@ -1,10 +1,3 @@
-## Enforced Adaptive Motion Planning V1: Phase 0 review (2026-12-17)
-
-- Reviewed the current implementation against the roadmap; findings and proposed design are in `ADAPTIVE-MOTION-PHASE-0.md`. No app code changed.
-- Found: the video prompt does not read movement records or timestamps, and always compiles with the Illustrated rendering style. Neither is fixed yet (Phase 1).
-- Phase 2 has no blocker: in-between steps on movement records left all 71 required pictures of a real project unchanged in a test on a copy.
-- Stopped at the phase boundary for review. Phase 1 not started.
-
 ## Import & Export: eleven fixes from the full review (2026-12-17)
 
 - Package file ids, export ids and `missingFiles` entries must be plain file names on every OS. Closes a path that could make a later project deletion remove a file outside the workspace on Windows.
