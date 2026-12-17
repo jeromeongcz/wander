@@ -1,3 +1,12 @@
+## Adaptive motion Phases 2–5: summary and verification (2026-12-17)
+
+- Phase 2: optional text-only `steps` on movements, in the timed video prompt. No pictures added (#299).
+- Phase 3: the planner lists every significant visible movement and gives steps, when motion planning is on (#300).
+- Phase 4: motion suggestions in visual review (#301).
+- Phase 5: full `npm test` on the stacked branch: 1470 pass, 0 fail, 4 skipped. Typecheck passes.
+- Not verified: how real providers plan with the new prompt, and whether generated video follows the timed prompts. Needs live provider runs that were not done.
+- Not built: explicit acceptance of intentionally limited animation, a missing-movement review question, a motion correction button on video clips, the world rule in prompts (from Phase 1), and the interactive brief's environment conflict.
+
 ## Adaptive motion Phase 4: motion suggestions in visual review (2026-12-17)
 
 - The existing copyable corrections for motion criteria (progression, action, preservation, playback) now name the direction, the displacement, walking, surroundings that should stay still, and the approved world rule.
