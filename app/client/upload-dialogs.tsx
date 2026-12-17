@@ -6,16 +6,17 @@ import {mediaTiming} from '../shared/media-validation.ts';
 import {useEffect,useRef,useState} from 'react';
 import {createPortal} from 'react-dom';
 import {X} from 'lucide-react';
-import {videoPrompt,timedCopy,savedVideoCoverage,type OpeningVideo} from './api.ts';
+import {videoPrompt,timedCopy,savedVideoCoverage,approveOpeningVideo,type OpeningVideo} from './api.ts';
 
 function sizeText(n:number){return n<1024*1024?(n/1024).toFixed(0)+' KB':(n/(1024*1024)).toFixed(1)+' MB';}
 
 /** Phase 6.1: a shared image upload dialog. `upload` performs the actual request (the caller knows the route and limits);
  * this component only handles the file, the preview, progress and cancellation. */
-export function ImageUploadDialog({title,subtitle,accept='image/png,image/jpeg,image/webp',note,upload,close}:{
+export function ImageUploadDialog({title,subtitle,accept='image/png,image/jpeg,image/webp',note,upload,approve,close}:{
   title:string;subtitle?:string;accept?:string;note?:string;
   upload:(file:File,onProgress:(done:number,total:number)=>void,onXhr:(xhr:XMLHttpRequest)=>void)=>Promise<unknown>;
-  close:(uploaded:boolean)=>void;
+  approve?:(candidate:unknown,progress:(label:string)=>void)=>Promise<void>;
+  close:(uploaded:boolean,approved?:boolean)=>void;
 }){
   const ref=useRef<HTMLDialogElement>(null);
   useEffect(()=>{const el=ref.current;el?.showModal();return()=>el?.close();},[]);
@@ -26,11 +27,12 @@ export function ImageUploadDialog({title,subtitle,accept='image/png,image/jpeg,i
   const [uploading,setUploading]=useState(false);
   const [progress,setProgress]=useState<{done:number;total:number}|null>(null);
   const [error,setError]=useState('');
+  const [savedCandidate,setSavedCandidate]=useState(false),[approving,setApproving]=useState('');
   const xhrRef=useRef<XMLHttpRequest|null>(null);
   useEffect(()=>()=>{if(previewUrl)URL.revokeObjectURL(previewUrl);},[previewUrl]);
   function pick(f:File|undefined){
-    if(!f)return;
-    setError('');setFile(f);
+    if(!f||uploading||savedCandidate)return;
+    setError('');setDims(null);setFile(f);
     const url=URL.createObjectURL(f);
     setPreviewUrl(prev=>{if(prev)URL.revokeObjectURL(prev);return url;});
     const img=new Image();
@@ -38,15 +40,27 @@ export function ImageUploadDialog({title,subtitle,accept='image/png,image/jpeg,i
     img.onerror=()=>setError('This file is not a readable image.');
     img.src=url;
   }
-  return createPortal(<dialog ref={ref} aria-labelledby="image-upload-title" onCancel={e=>{e.preventDefault();xhrRef.current?.abort();close(false);}}>
-    <div className="dialog-title"><h2 id="image-upload-title">{title}</h2><button className="icon" aria-label="Close" onClick={()=>{xhrRef.current?.abort();close(false);}}><X/></button></div>
+  const finish=()=>{if(uploading)return;close(savedCandidate,false);};
+  async function submit(andApprove:boolean){
+    if(!file||uploading||savedCandidate||error)return;
+    setUploading(true);setError('');setProgress({done:0,total:file.size});
+    let saved=false;
+    try{
+      const candidate=await upload(file,(done,total)=>setProgress({done,total}),xhr=>{xhrRef.current=xhr;});
+      saved=true;setSavedCandidate(true);
+      if(andApprove&&approve){setApproving('Approving uploaded artwork…');await approve(candidate,setApproving);}
+      close(true,andApprove&&!!approve);
+    }catch(e){setError((saved?'Uploaded as a candidate, not approved: ':'')+(e as Error).message);setUploading(false);setApproving('');}
+  }
+  return createPortal(<dialog ref={ref} className="video-upload-dialog unified-upload-dialog" aria-labelledby="image-upload-title" onCancel={e=>{e.preventDefault();finish();}}>
+    <div className="dialog-title"><h2 id="image-upload-title">{title}</h2><button className="icon" aria-label="Close" disabled={uploading} onClick={finish}><X/></button></div>
     <div className="form dialog-form upload-dialog">
       {subtitle&&<small>{subtitle}</small>}
       <div className={'upload-dropzone'+(dragOver?' is-drag':'')}
         onDragOver={e=>{e.preventDefault();setDragOver(true);}} onDragLeave={()=>setDragOver(false)}
         onDrop={e=>{e.preventDefault();setDragOver(false);pick(e.dataTransfer.files?.[0]);}}>
         {previewUrl?<img className="upload-preview" alt="Selected image" src={previewUrl}/>:<p>Drag and drop an image here</p>}
-        <label className="upload-browse"><input type="file" aria-label="Browse Files" accept={accept} disabled={uploading} onChange={e=>{pick(e.target.files?.[0]);e.target.value='';}}/>Browse Files</label>
+        <label className="upload-browse"><input type="file" aria-label="Browse Files" accept={accept} disabled={uploading||savedCandidate} onChange={e=>{pick(e.target.files?.[0]);e.target.value='';}}/>Browse Files</label>
       </div>
       {file&&<small>{dims?`${dims.width}×${dims.height} · `:''}{file.type.replace('image/','').toUpperCase()} · {sizeText(file.size)}</small>}
       {error&&<p role="status" className="warn-text">{error}</p>}
@@ -56,13 +70,10 @@ export function ImageUploadDialog({title,subtitle,accept='image/png,image/jpeg,i
       </details>
       <small>A new candidate will be created. Existing approved artwork will be preserved.</small>
       <div className="dialog-actions">
-        <button type="button" onClick={()=>{xhrRef.current?.abort();close(false);}}>Cancel</button>
-        <button type="button" className="primary" disabled={!file||uploading} onClick={async()=>{
-          if(!file)return;
-          setUploading(true);setError('');setProgress({done:0,total:file.size});
-          try{await upload(file,(done,total)=>setProgress({done,total}),xhr=>{xhrRef.current=xhr;});close(true);}
-          catch(e){setError((e as Error).message);setUploading(false);}
-        }}>Upload</button>
+        {approving&&<p role="status">{approving}</p>}
+        <button type="button" disabled={uploading} onClick={finish}>{savedCandidate?'Done':'Cancel'}</button>
+        <button type="button" className={approve?undefined:'primary'} disabled={!file||uploading||savedCandidate||!!error} onClick={()=>void submit(false)}>Upload</button>
+        {approve&&<button type="button" className="primary" disabled={!file||uploading||savedCandidate||!!error} onClick={()=>void submit(true)}>Upload &amp; Approve</button>}
       </div>
     </div>
   </dialog>,document.body);
@@ -75,7 +86,7 @@ type VideoTarget={project:string;fingerprint:string;kind:'opening'|'keyframe';co
 /** Phase 6.2: a shared video upload dialog. Shows the required, source and effective duration, lets the user trim and set a
  * playback speed before confirming, and mutes source audio by default. If the trim/speed are not the identity (the whole clip
  * at 1x), the upload is made and then retimed in one step, so the candidate that lands already fits when the source allows it. */
-export function VideoUploadDialog({target,close,saved}:{target:VideoTarget;close:(uploaded:boolean)=>void;saved?:{video:OpeningVideo;save:(timing:{sourceId:string;mode:'frame'|'shot';startSeconds:number;endSeconds:number;speed:number;keepAudio:boolean})=>Promise<void>}}){
+export function VideoUploadDialog({target,close,saved}:{target:VideoTarget;close:(uploaded:boolean,approved?:boolean)=>void;saved?:{video:OpeningVideo;save:(timing:{sourceId:string;mode:'frame'|'shot';startSeconds:number;endSeconds:number;speed:number;keepAudio:boolean})=>Promise<void>}}){
   const ref=useRef<HTMLDialogElement>(null);
   useEffect(()=>{const el=ref.current;el?.showModal();return()=>el?.close();},[]);
   const videoRef=useRef<HTMLVideoElement>(null),customSpeedRef=useRef<HTMLInputElement>(null);
@@ -95,6 +106,7 @@ export function VideoUploadDialog({target,close,saved}:{target:VideoTarget;close
   const [uploading,setUploading]=useState(false);
   const [progress,setProgress]=useState<{done:number;total:number}|null>(null);
   const [error,setError]=useState('');
+  const [savedCandidate,setSavedCandidate]=useState(false),[approving,setApproving]=useState(false);
   const xhrRef=useRef<XMLHttpRequest|null>(null);
   useEffect(()=>{
     let live=true;setRequired(null);setRequiredError('');
@@ -103,7 +115,7 @@ export function VideoUploadDialog({target,close,saved}:{target:VideoTarget;close
   },[target.project,target.fingerprint,coverage,saved?.video.id]);
   useEffect(()=>()=>{if(previewUrl?.startsWith('blob:'))URL.revokeObjectURL(previewUrl);},[previewUrl]);
   function pick(f:File|undefined){
-    if(!f)return;
+    if(!f||uploading||savedCandidate)return;
     setError('');setFile(f);setSourceSeconds(null);setStart(0);setEnd(0);setSpeed(1);
     const url=URL.createObjectURL(f);
     setPreviewUrl(prev=>{if(prev)URL.revokeObjectURL(prev);return url;});
@@ -139,8 +151,23 @@ export function VideoUploadDialog({target,close,saved}:{target:VideoTarget;close
     return()=>{cancelAnimationFrame(frame);video.pause();video.removeEventListener('play',play);video.removeEventListener('seeking',clamp);video.removeEventListener('timeupdate',clamp);};
   },[previewUrl,start,end,speed,validRange,speedSupported]);
   const trimmed=!(start<=1e-6&&sourceSeconds!==null&&Math.abs(end-sourceSeconds)<1e-6&&speed===1);
-  return createPortal(<dialog ref={ref} className="video-upload-dialog" aria-labelledby="video-upload-title" onCancel={e=>{e.preventDefault();if(saved&&uploading)return;xhrRef.current?.abort();close(false);}}>
-    <div className="dialog-title"><h2 id="video-upload-title">{saved?'Switch Video Coverage':'Upload Video'}</h2><button className="icon" aria-label="Close" disabled={!!saved&&uploading} onClick={()=>{xhrRef.current?.abort();close(false);}}><X/></button></div>
+  const finish=()=>{if(uploading)return;close(savedCandidate,false);};
+  const canSubmit=!!(file||saved)&&!uploading&&!savedCandidate&&validRange&&speedSupported&&required!==null&&fitStatus==='fits';
+  async function submit(andApprove:boolean){
+    if(!canSubmit||sourceSeconds===null)return;
+    setUploading(true);setError('');setProgress({done:0,total:file?.size??0});
+    let candidateSaved=false;
+    try{
+      if(saved){await saved.save({sourceId,mode:coverage==='shot'?'shot':'frame',startSeconds:start,endSeconds:Math.min(end,sourceSeconds),speed,keepAudio:!mute});close(true);return;}
+      const uploaded=await target.upload(file!,coverage,!trimmed&&!mute,(done,total)=>setProgress({done,total}),xhr=>{xhrRef.current=xhr;});
+      candidateSaved=true;setSavedCandidate(true);
+      const candidate=trimmed?await timedCopy(target.project,uploaded.id,{startSeconds:start,endSeconds:Math.min(end,sourceSeconds),speed,keepAudio:!mute}):uploaded;
+      if(andApprove){setApproving(true);const approved=await approveOpeningVideo(target.project,candidate.id);if(!approved.approved)throw new Error('Video still requires review.');}
+      close(true,andApprove);
+    }catch(e){setError((candidateSaved?'Video saved; review or approve the candidate before use. ':'')+(e as Error).message);setUploading(false);setApproving(false);}
+  }
+  return createPortal(<dialog ref={ref} className="video-upload-dialog unified-upload-dialog" aria-labelledby="video-upload-title" onCancel={e=>{e.preventDefault();finish();}}>
+    <div className="dialog-title"><h2 id="video-upload-title">{saved?'Switch Video Coverage':'Upload Video'}</h2><button className="icon" aria-label="Close" disabled={uploading} onClick={finish}><X/></button></div>
     {error&&<p role="alert" className="warn-text dialog-error">{error}</p>}
     <div className="form dialog-form upload-dialog">
       {(target.coverageChoice||saved)&&<label>Coverage<select aria-label="Coverage" value={coverage} onChange={e=>{setRequired(null);setCoverage(e.target.value as 'shot'|'opening'|'keyframe');}} disabled={uploading}>
@@ -176,18 +203,10 @@ export function VideoUploadDialog({target,close,saved}:{target:VideoTarget;close
       {saved&&uploading&&<p role="status">Saving and switching video coverage…</p>}
       {uploading&&progress&&progress.total>0&&<progress value={progress.done} max={progress.total}/>}
       <div className="dialog-actions">
-        <button type="button" disabled={!!saved&&uploading} onClick={()=>{xhrRef.current?.abort();close(false);}}>Cancel</button>
-        {/* Gate (6.3): if the selected video does not fit, the user must resolve the mismatch (trim/speed) before it can be used. */}
-        <button type="button" className="primary" disabled={(!file&&!saved)||uploading||!validRange||!speedSupported||required===null||fitStatus!=='fits'} onClick={async()=>{
-          if((!file&&!saved)||sourceSeconds===null||!validRange||!speedSupported||required===null||fitStatus!=='fits')return;
-          setUploading(true);setError('');setProgress({done:0,total:file?.size??0});
-          try{
-            if(saved){await saved.save({sourceId,mode:coverage==='shot'?'shot':'frame',startSeconds:start,endSeconds:Math.min(end,sourceSeconds),speed,keepAudio:!mute});close(true);return;}
-            const uploaded=await target.upload(file!,coverage,!trimmed&&!mute,(done,total)=>setProgress({done,total}),xhr=>{xhrRef.current=xhr;});
-            if(trimmed)await timedCopy(target.project,uploaded.id,{startSeconds:start,endSeconds:Math.min(end,sourceSeconds),speed,keepAudio:!mute});
-            close(true);
-          }catch(e){setError((e as Error).message);setUploading(false);}
-        }}>{saved?'Approve & switch':'Upload'}</button>
+        {approving&&<p role="status">Approving uploaded video…</p>}
+        <button type="button" disabled={uploading} onClick={finish}>{savedCandidate?'Done':'Cancel'}</button>
+        <button type="button" className={saved?'primary':undefined} disabled={!canSubmit} onClick={()=>void submit(false)}>{saved?'Approve & switch':'Upload'}</button>
+        {!saved&&<button type="button" className="primary" disabled={!canSubmit} onClick={()=>void submit(true)}>Upload &amp; Approve</button>}
       </div>
     </div>
   </dialog>,document.body);
