@@ -133,3 +133,16 @@ test(`one project with a ${name} does not take down /api/state`, async t => {
   assert.equal(r.body.creative[bad.id].unreadable, true);
   assert.ok(r.body.projects.some(p => p.id === good.id));
 });
+
+test('complete restore rejects malformed current-schema plans and rolls back the destination',async t=>{
+  const a=await app(t),b=await app(t),broken=await project(a,'Damaged source'),healthy=await project(b,'Healthy destination');
+  const damaged=JSON.stringify({schemaVersion:2,title:'Damaged',characters:[],environments:[],scenes:5});
+  sql(a,db=>db.prepare('INSERT INTO creative_plans(project_id,config,draft,version) VALUES (?,?,?,1)').run(broken.id,'{}',damaged));
+  const before=(await b.state()).projects;
+  const bytes=await readFile(await exported(a,{selection:'all'}));
+  const r=await fetch(b.url()+'/api/transfers/upload',{method:'POST',headers:{'x-wanderer':'1','content-type':'application/octet-stream'},body:bytes});
+  const uploaded=await wait(b,(await r.json()).jobId);assert.equal(uploaded.job.state,'completed',uploaded.job.detail);
+  const started=await b.post('/transfers/import',{uploadId:uploaded.result.uploadId,kind:'workspace',selection:'all',confirmReplace:true});assert.equal(started.status,202);
+  const done=await wait(b,started.body.jobId);assert.equal(done.job.state,'failed');assert.match(done.job.detail,/cannot open|Nothing was imported/);
+  assert.deepEqual((await b.state()).projects,before);assert.ok((await b.state()).projects.some(p=>p.id===healthy.id));
+});

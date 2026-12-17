@@ -129,4 +129,4 @@ jobs:
       - name: Record native test platform
         run: node -p "JSON.stringify({platform:process.platform,arch:process.arch,node:process.version})"
       - name: Offline security, transfer-boundary and process-lock checks
-        run: node --test --test-force-exit --test-timeout=90000 tests/security-stability-hardening.test.mjs tests/review-critical.test.mjs tests/review-low.test.mjs tests/review-medium.test.mjs tests/heavy-lock-machine.test.mjs tests/remote-access.test.mjs
+        run: node --test --test-force-exit --test-timeout=90000 tests/security-stability-hardening.test.mjs tests/creative-read-safety.test.mjs tests/claude-failure.test.mjs tests/review-critical.test.mjs tests/review-low.test.mjs tests/review-medium.test.mjs tests/heavy-lock-machine.test.mjs tests/remote-access.test.mjs

@@ -75,7 +75,7 @@ export function claudeFailure(source){
   const whole=source?.type==='result'?JSON.stringify(source):text;
   const base=cliFailure(whole);
   if(base.code==='limit')return base;
-  const reason=text.replaceAll(process.env.HOME??'\u0000','~').replace(/\s+/g,' ').trim().slice(0,220);
+  const reason=safeProviderDetail(text);
   console.error('[creative] Claude Code failed:',reason||'no reason given');
   return reason?fail(`Claude Code did not return a usable result (${reason}).`):base;
 }

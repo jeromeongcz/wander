@@ -58,3 +58,18 @@ test('the delete dialog says that the file\u2019s Asset Library item goes with i
   await page.getByRole('button', { name: 'Delete Hero' }).click();
   await page.getByText('This also removes “Hero” from the Asset Library.').waitFor({ timeout: 8000 });
 });
+
+test('a corrupt current-schema draft shows the recovery notice and lets another project open',async t=>{
+  const {f,ids,page}=await open(t,{Broken:good,Fine:good});
+  const damaged=JSON.stringify({schemaVersion:2,title:'Damaged',characters:[],environments:[],scenes:5});
+  const db=new DatabaseSync(join(f.dir,'wanderer.sqlite'));
+  db.prepare('UPDATE creative_plans SET draft=? WHERE project_id=?').run(damaged,ids.Broken);db.close();
+  const errors=[];page.on('pageerror',e=>errors.push(e.message));
+  await page.goto(f.url()+'/#project='+ids.Broken);
+  await page.getByRole('alert').filter({hasText:'creative plan could not be read'}).waitFor();
+  assert.equal(await page.locator('.creative-studio').count(),0);
+  await page.evaluate(id=>{location.hash='project='+id;},ids.Fine);
+  await page.locator('.creative-studio').waitFor();assert.deepEqual(errors,[]);
+  const verify=new DatabaseSync(join(f.dir,'wanderer.sqlite'));
+  try{assert.equal(verify.prepare('SELECT draft FROM creative_plans WHERE project_id=?').get(ids.Broken).draft,damaged);}finally{verify.close();}
+});

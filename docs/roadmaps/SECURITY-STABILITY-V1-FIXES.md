@@ -53,3 +53,12 @@ Claude attribution is retained alongside Codex for the supplied patch work.
 ### CI setup follow-up
 
 The first new Linux security job ran 46/47 checks successfully; its existing remote upload/approval check failed because FFmpeg was not installed in that new job. Added FFmpeg installation on each matrix OS. GitHub rejected `macos-14` as unsupported, so the matrix now uses `macos-15` and records actual OS/architecture. These are corrected job setup failures, not waived application assertions. Corrected Ubuntu and Windows security jobs each pass all 47 checks. macOS remains queued.
+
+## PR #307 follow-up: two incomplete hardening paths
+
+- **Claude credential redaction:** use the same `safeProviderDetail` function as Codex before logging or returning Claude failure details. Regression cases use only synthetic credentials and exercise SDK errors, result bodies and Error objects; ordinary errors and usage-limit behavior remain intact. The HOME-redaction test uses a temporary synthetic HOME value and restores it, so it does not depend on Unix environment layout.
+- **Versioned-plan structural safety:** `creative/readable-plan.mjs` checks core collections, records and known scalar/container types before a current or previously approved versioned plan is used. The check does not transform data, remove fields, change IDs or apply artistic/approval constraints. A negative duration can still be reviewed; a numeric scene collection cannot reach React. Existing legacy normalization remains unchanged. Unreadable projects show the existing recovery notice; strict restore refuses a malformed versioned draft and rolls back destination records.
+
+Follow-up verification: **133** creative/provider/staged checks, **141** overlapping transfer/security/provider checks, **5** Chromium browser checks, typecheck and production build all passed. The browser regression verifies the reported `schemaVersion:2, scenes:5` case, no JavaScript errors, navigation to a healthy project and unchanged saved draft bytes. Server regressions also verify unchanged approval/version/history and rollback of a rejected complete restore. No real provider, engine or model operations were used.
+
+The earlier full-suite and native security CI results above belong to the pre-follow-up application revision. These focused changes were not followed by a second complete local suite; fresh CI is pending. The read-safety and Claude failure suites are now included in required portable security CI. No merge or Release 2 work authorized or performed.
