@@ -68,9 +68,7 @@ for(const [name,id] of [['image','#shot-copy-prompt'],['video','#shot-copy-video
 
 test('one frame’s Copy Image Prompt is interactive and complete',async t=>{
   const {page,read}=await open(t);
-  const menu=page.locator('.frame-copy-menu').first();
-  await menu.locator('summary').tap();
-  await menu.getByRole('menuitem',{name:'Copy Image Prompt'}).tap();
+  await page.locator('.frame-copy-direct').first().tap();
   await copied(page);
   whole(await read());
 });
@@ -110,13 +108,15 @@ test('one tap on Copy entire scene prompt copies it',async t=>{
   assert.ok((await read()).length>500);
 });
 
-for(const label of ['Copy Image Prompt','Copy Video Prompt · Entire Shot'])test('one tap on a frame’s '+label+' copies it',async t=>{
-  const {page,read}=await open(t);
-  const menu=page.locator('.frame-copy-menu').first();
-  await menu.locator('summary').tap();
-  await menu.getByRole('menuitem',{name:label}).tap();
-  await copied(page);
-  assert.ok((await read()).length>100);
+test('frame Copy Prompt opens directly and video is selected in the dialog',async t=>{
+  const {page}=await open(t);
+  await page.locator('.frame-copy-direct').first().tap();
+  const dialog=page.getByRole('dialog',{name:/^External prompt/});
+  await dialog.getByLabel('Prompt type',{exact:true}).selectOption('shot');
+  await dialog.getByRole('button',{name:'Copy Prompt',exact:true}).waitFor();
+  await dialog.getByRole('button',{name:'Copy Prompt',exact:true}).tap();
+  // The external prompt dialog reports the copy with its own wording: references are attached separately.
+  await dialog.getByText('Copied. Attach references separately.',{exact:true}).waitFor();
 });
 
 test('one tap on Copy All References Prompt copies it',async t=>{

@@ -30,6 +30,10 @@ export function formatExternalProfile(positive:string,negative:string,profile:Ex
 }
 
 /** Clipboard presentation follows the selected profile's field model. Prompt bodies stay byte-for-byte intact. */
+/** The generator a reference's prompt is written for: the chosen one when it makes images, otherwise the universal image format. */
+export function referencePromptProfile(selected:string):ExternalGeneratorProfile{
+  return isExternalProfileForMedia(selected,'image')?selected:'universal';
+}
 export function externalClipboardText(positive:string,negative:string,profile:ExternalGeneratorProfile){
   const settings=externalProfileCatalog[profile];
   if(settings.negative==='inline'){

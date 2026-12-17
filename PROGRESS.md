@@ -1,3 +1,40 @@
+## Unified Prompt & Upload: review fixes (2026-12-17)
+
+- Reference Copy Prompt follows the target generator chosen in the dialog (image generators); video generators use the universal image format. Helper `referencePromptProfile` with a unit test.
+- Keyframe rows again offer the image and video prompt choice; the direct-open behaviour is reverted for these rows, and its browser test is back to the menu.
+- Failed "Upload & Approve" keeps the saved candidate and offers "Approve Saved Candidate", so approval can be retried without uploading again. Not covered by a browser test.
+- Verification: typecheck passes; `npm test` 1484 pass, 0 fail, 4 skipped; browser tests for keyframe workspace, external prompts, one-tap copy, prompt copy sync and frame upload picker pass (30 of 30).
+
+## Unified Prompt & Upload UI/UX V1: test fix after checking the branch (2026-12-17)
+
+- Checked the branch in a clean worktree. Earlier browser failures were caused by a stray nested `node_modules` in the scratch worktree (a duplicate React), not by the branch.
+- One real stale expectation: the frame Copy Prompt test expected the generic copy message in the external prompt dialog. The dialog now says "Copied. Attach references separately.", as its other tests already expect. Test updated; no app change.
+- Verification: typecheck passes; the six browser files the branch changed pass 41 of 42 before this one test was corrected, and that test passes alone; `npm test` 1482 pass, 0 fail, 4 skipped.
+- Branch is up to date with main (376b82d). Still a draft; no merge.
+
+## Unified Prompt & Upload UI/UX V1 — Phase 6 verification checkpoint (2026-12-17)
+
+- Synchronized the dedicated feature branch with main through `376b82d` using two merge commits on the feature branch only. Preserved both PROGRESS histories and all parallel adaptive-motion changes.
+- Fixed image upload retries and stale preview responses. Added browser regression coverage of refused single-image approval (exact returned candidate, no duplicate upload, no approval bypass) and live narration summaries. CI captures fresh prompt/upload/summary screenshots as an artifact.
+- Actual verification: inspected GitHub CI, which remained queued; no executable checkout, dependency install, runtime browser execution, or actual screenshot comparison performed here. Original seven design references are accessible. Typecheck/build/test results and visual acceptance remain outstanding, including macOS/Windows. Do not mark Phase 6 complete or merge into main.
+
+## Unified Prompt & Upload UI/UX V1 — Phases 2–6 (2026-12-17)
+
+- Source implementation: unified upload controls and batch drop area; exact-candidate approval via existing gates; direct Copy Prompt; duplicate opening upload action removed; theme-based keyframe hover/focus; authored scene/shot summaries in audio and effects.
+- Updated browser regression tests for the unified prompt entry and type selector, clipboard synchronization, and disabled combined upload actions with no file. No compiler, database, motion policy, video activation or new provider changes.
+- Verification: GitHub CI was queued on the inspected commit; no local checkout or browser/screenshot execution in this session. Runtime, macOS/Windows checks and visual acceptance remain outstanding. The feature branch is not merged; all changes require integration review before merging.
+
+## Unified Prompt & Upload UI/UX V1 — Phase 1 (2026-12-17)
+
+- Source implementation committed: shared whole-shot prompt layout primitives, individual image/video and reference dialog migration, responsive theme styles, reference preview/download/copy actions, exact raw text and existing editable prompt workflow.
+- Added focused browser assertions for two-panel layout and lossless Overview / Full Prompt / Raw Text switching. No prompt compiler, motion policy, database or upload changes. Individual and reference dialogs initially display Full Prompt to preserve immediate access to the existing text editor/viewer; whole-shot/scene keep Overview.
+- Verification pending: GitHub Actions runs requested by the branch commits; no local executable checkout, browser visual comparison, or macOS/Windows acceptance performed here. Phase 1 is not marked fully verified. Phase 2 not started; no merge.
+
+## Unified Prompt & Upload UI/UX V1 — Phase 0 (2026-12-17)
+
+- Dedicated branch based on main `0618f3b`; read-only source review and [roadmap](ROADMAP-UNIFIED-PROMPT-UPLOAD-UI-V1.md) recorded. Existing whole-shot prompt layout, external prompt selector, upload dialogs, batch approval helper, keyframe controls and audio grouping identified for reuse.
+- No runtime changes, no provider requests, no dependency installation, no merge. Phase 1 awaits review per AGENTS.md. GitHub-only source review; local executable checkout, browser screenshots, tests and macOS/Windows acceptance remain unverified. Preserve the parallel adaptive-motion work and existing approval/activation gates.
+
 ## Adaptive motion: fixes from the review of main (2026-12-17)
 
 - Shot refinement keeps the steps of a movement it retains, when the reply has none. Before, refining a shot dropped them silently.

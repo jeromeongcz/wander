@@ -29,7 +29,7 @@ export function BatchImageUploadDialog({frames,shot,scene,projectId=shot?.projec
   const [results,setResults]=useState<Record<string,string>>({});
   const [running,setRunning]=useState(false);
   const [done,setDone]=useState(0);
-  const [reading,setReading]=useState(false),[pickError,setPickError]=useState('');
+  const [reading,setReading]=useState(false),[pickError,setPickError]=useState(''),[dragOver,setDragOver]=useState(false);
   // Set once an upload has run and left something to read, so the dialog stays until it is closed.
   const [saved,setSaved]=useState<{uploaded:number;approved:number}|null>(null);
   const [approving,setApproving]=useState<{done:number;total:number;label:string}|null>(null);
@@ -47,7 +47,7 @@ export function BatchImageUploadDialog({frames,shot,scene,projectId=shot?.projec
   const replacing=assignments.filter(item=>frames.some(frame=>frame.key===item.frameKey&&frame.approved)).length;
   const finish=()=>close(saved?.uploaded??0,saved?.approved??0);
   async function pick(chosen:File[]){
-    if(!chosen.length)return;
+    if(!chosen.length||running||reading||saved!==null)return;
     setReading(true);setPickError('');setFiles([]);setOverrides({});setResults({});setDone(0);setSaved(null);
     try{
       const pictures:File[]=[];
@@ -91,10 +91,13 @@ export function BatchImageUploadDialog({frames,shot,scene,projectId=shot?.projec
     setRunning(false);
     if(failed)setSaved({uploaded:count,approved});else close(count,approved);
   }
-  return createPortal(<dialog ref={ref} className="video-upload-dialog batch-upload-dialog" aria-labelledby="batch-upload-title" onCancel={e=>{e.preventDefault();if(!running)finish();}}>
+  return createPortal(<dialog ref={ref} className="video-upload-dialog batch-upload-dialog unified-upload-dialog" aria-labelledby="batch-upload-title" onCancel={e=>{e.preventDefault();if(!running)finish();}}>
     <div className="dialog-title"><h2 id="batch-upload-title">{referencesOnly?'Upload References':scene?'Upload Scene Artwork':'Upload Images to This Shot'}</h2><button type="button" className="icon" aria-label="Close" disabled={running} onClick={finish}><X/></button></div>
     <div className="form dialog-form upload-dialog">
-      <label>Choose images or a ZIP<input type="file" multiple accept={[...batchAcceptTypes,'.zip','application/zip'].join(',')} disabled={running||reading} onChange={e=>{const chosen=Array.from(e.target.files??[]);e.target.value='';void pick(chosen);}}/></label>
+      <div className={'upload-dropzone'+(dragOver?' is-drag':'')} onDragOver={e=>{e.preventDefault();if(!running&&!reading&&saved===null)setDragOver(true);}} onDragLeave={()=>setDragOver(false)} onDrop={e=>{e.preventDefault();setDragOver(false);void pick(Array.from(e.dataTransfer.files));}}>
+        <p>{files.length?files.length+' images selected':'Drag and drop images or a ZIP here'}</p>
+        <label className="upload-browse"><input type="file" aria-label="Choose images or a ZIP" multiple accept={[...batchAcceptTypes,'.zip','application/zip'].join(',')} disabled={running||reading||saved!==null} onChange={e=>{const chosen=Array.from(e.target.files??[]);e.target.value='';void pick(chosen);}}/>Browse Files</label>
+      </div>
       <small className="dialog-meta">{referencesOnly
         ?'A file goes to a reference by its assigned filename, or by the reference’s exact name. Upload saves candidates for you to review and leaves approved artwork in place.'
         :scene?'Each picture goes to the shot and frame its filename names, as the scene prompt names it. A picture named for one of the scene’s references goes to that reference. Upload saves candidates for you to review and leaves approved artwork in place.'
@@ -116,7 +119,7 @@ export function BatchImageUploadDialog({frames,shot,scene,projectId=shot?.projec
         </li>;
       })}</ul>}
       {problems.map(problem=><p key={problem.fileName+problem.message} role="alert" className="warn-text dialog-error">{problem.fileName}: {problem.message}</p>)}
-      {files.length>0&&saved===null&&<small className="dialog-meta">Upload &amp; Approve All also approves these pictures without a separate review.{replacing>0?` ${replacing} of them ${replacing===1?'replaces an approved picture':'replace approved pictures'}.`:''}</small>}
+      {files.length>0&&saved===null&&<small className="dialog-meta">Upload &amp; Approve All requests approval for the uploaded candidates using the existing review and approval rules.{replacing>0?` ${replacing} of them ${replacing===1?'replaces an approved picture':'replace approved pictures'}.`:''}</small>}
     </div>
     <div className="dialog-actions">
       {/* Beside the buttons, which stay in view however far the list is scrolled. */}

@@ -1,9 +1,10 @@
 import {useEffect,useRef,useState} from 'react';
 import {COPIED,copyArmed,copyText,dropArmedCopy,sayAfterClose} from './copy-text.ts';
 import {createPortal} from 'react-dom';
-import {ChevronDown,ChevronRight,ChevronUp,CircleCheck,Clapperboard,Code2,Copy,Crop,Download,Eye,FileText,Images,Info,Layers,LayoutList,Palette,Settings,Timer,TriangleAlert,X} from 'lucide-react';
+import {ChevronDown,ChevronRight,ChevronUp,CircleCheck,Clapperboard,Copy,Crop,Download,Eye,FileText,Images,Layers,Palette,Settings,Timer,TriangleAlert} from 'lucide-react';
 import {request} from './api.ts';
 import {Popup} from './popup.tsx';
+import {PromptHeader,PromptStat,PromptColumns,PromptTabs,PromptHow,PromptFooter} from './prompt-dialog-layout.tsx';
 import {zipFiles,type ZipFile} from './zip.ts';
 import {externalClipboardText} from '../shared/external-prompts/profiles.ts';
 import {referenceRequestFile,referenceType} from '../shared/reference-request.ts';
@@ -125,7 +126,7 @@ export function ShotPromptDialog({title,seconds,aspectRatio,style,states,options
     }catch(error){setStatus((error as Error).message);}
     finally{setBusy(false);}
   };
-  const stat=(icon:React.ReactNode,label:string,value:string)=><div className="shot-stat">{icon}<span><small>{label}</small><strong>{value}</strong></span></div>;
+  const stat=(icon:React.ReactNode,label:string,value:string)=><PromptStat icon={icon} label={label} value={value}/>;
 
   const requestList=<>
     {toMake.length>0&&<ul className="shot-reference-queue" aria-label="References generated first">
@@ -150,11 +151,7 @@ export function ShotPromptDialog({title,seconds,aspectRatio,style,states,options
   const readyPill=<span className={'shot-ready'+(ready.length===references.length?'':' warn')}>{ready.length===references.length?<CircleCheck aria-hidden="true"/>:<TriangleAlert aria-hidden="true"/>}{ready.length} / {references.length} Ready</span>;
 
   return createPortal(<dialog ref={dialog} className="shot-prompt-dialog" aria-labelledby="shot-prompt-title" onCancel={event=>{event.preventDefault();if(event.target===event.currentTarget)close();}}>
-    <header className="shot-prompt-head">
-      <Clapperboard aria-hidden="true"/>
-      <div><h2 id="shot-prompt-title">{scene?'Copy Entire Scene':'Copy Entire Shot'}</h2><p>{title}</p></div>
-      <button type="button" className="icon" aria-label="Close" onClick={close}><X/></button>
-    </header>
+    <PromptHeader title={scene?'Copy Entire Scene':'Copy Entire Shot'} subtitle={title} close={close} id="shot-prompt-title"/>
     <div className="shot-prompt-body">
     <div className="shot-stats">
       {stat(<Timer aria-hidden="true"/>,'Duration',`${seconds.toFixed(2)}s`)}
@@ -165,7 +162,7 @@ export function ShotPromptDialog({title,seconds,aspectRatio,style,states,options
       {stat(<Crop aria-hidden="true"/>,'Aspect Ratio',aspectRatio)}
       {stat(<Palette aria-hidden="true"/>,'Style',style)}
     </div>
-    <div className="shot-prompt-columns">
+    <PromptColumns>
       <section className="shot-prompt-panel" aria-label="Required references">
         {phone?<button type="button" className="shot-refs-toggle" aria-expanded={refsOpen} onClick={()=>setRefsOpen(!refsOpen)}>
             {!refsOpen&&<Layers aria-hidden="true"/>}<span>Required References ({references.length})</span>{readyPill}{!refsOpen&&<ChevronDown aria-hidden="true"/>}{refsOpen&&<ChevronUp aria-hidden="true"/>}
@@ -197,10 +194,7 @@ export function ShotPromptDialog({title,seconds,aspectRatio,style,states,options
       </section>
       <section className="shot-prompt-panel" aria-label="Generation prompt">
         <div className="shot-panel-head"><h3>Generation Prompt</h3><span className="shot-requests-count">{count(total,'request')}</span></div>
-        <div className="shot-prompt-tabs" role="tablist">
-          {([['overview','Overview',<LayoutList aria-hidden="true"/>],['full','Full Prompt',<FileText aria-hidden="true"/>],['raw','Raw Text',<Code2 aria-hidden="true"/>]] as const).map(([id,label,icon])=>
-            <button key={id} type="button" role="tab" aria-selected={tab===id} onClick={()=>setTab(id)}>{icon}{label}</button>)}
-        </div>
+        <PromptTabs tab={tab} onChange={setTab}/>
         {tab==='overview'&&phone&&<div className="shot-compact">
           <button type="button" className="shot-compact-card" onClick={()=>setTab('full')}>
             <span><strong>{shotPromptTitle(scene)}</strong><small>One image at a time. It waits for your reply before making the next one.</small></span><ChevronRight aria-hidden="true"/>
@@ -223,17 +217,12 @@ export function ShotPromptDialog({title,seconds,aspectRatio,style,states,options
         {tab==='full'&&!phone&&<div className="shot-full">{prompt.split('\n').map((line,at)=>HEADINGS.has(line)||at===0?<h4 key={at}>{line}</h4>:line?<p key={at}>{line}</p>:<br key={at}/>)}</div>}
         {tab==='raw'&&<textarea className="shot-raw" readOnly aria-label="Raw prompt text" value={prompt} onFocus={event=>event.currentTarget.select()}/>}
       </section>
+    </PromptColumns>
+    <PromptHow steps={['Attach references, paste the prompt.','Reply NEXT 👍, RETRY or CORRECT:.',making?'Download both ZIPs.':'Download the ZIP.',scene?'Upload Scene Artwork.':'Upload Images to This Shot.']}/>
     </div>
-    <div className="shot-how">
-      <span><Info aria-hidden="true"/><strong>How it works</strong></span>
-      <ol><li>Attach references, paste the prompt.</li><li>Reply NEXT 👍, RETRY or CORRECT:.</li><li>{making?'Download both ZIPs.':'Download the ZIP.'}</li><li>{scene?'Upload Scene Artwork.':'Upload Images to This Shot.'}</li></ol>
-    </div>
-    </div>
-    <footer className="shot-prompt-foot">
-      <button type="button" className="shot-cancel" onClick={close}>Cancel</button>
-      <p role="status">{status}</p>
+    <PromptFooter close={close} status={status}>
       <button type="button" className="primary" disabled={!prompt} onClick={()=>void copyEntire()}><Copy aria-hidden="true"/>Copy Entire Prompt</button>
-    </footer>
+    </PromptFooter>
     {preview?.assetId&&<Popup title={preview.name} className="shot-reference-preview" onClose={()=>setPreview(null)}><img src={media(preview.assetId)} alt={preview.name}/></Popup>}
   </dialog>,document.body);
 }

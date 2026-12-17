@@ -56,12 +56,21 @@ jobs:
         # neither Node nor Chromium can reach a provider or download a model.
         # Dependency/browser installation above is the only networked setup.
         run: |
-          sudo env "PATH=$PATH" "WANDERER_BROWSER=$WANDERER_BROWSER" "HYPERFRAMES_BROWSER_PATH=$HYPERFRAMES_BROWSER_PATH" \
+          mkdir -p "$GITHUB_WORKSPACE/unified-ui-screenshots"
+          sudo env "PATH=$PATH" "WANDERER_BROWSER=$WANDERER_BROWSER" "HYPERFRAMES_BROWSER_PATH=$HYPERFRAMES_BROWSER_PATH" "UNIFIED_UI_SCREENSHOTS=$GITHUB_WORKSPACE/unified-ui-screenshots" \
             unshare --net bash -euo pipefail -c '
               ip link set lo up
               npm test
               npm run test:browser
             '
+
+      - name: Save unified prompt and upload UI evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: unified-prompt-upload-ui
+          path: unified-ui-screenshots/
+          if-no-files-found: ignore
 
   # Windows is being brought up in stages. This job reports what works on Windows without blocking merges until it is green.
   windows:

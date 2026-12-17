@@ -20,6 +20,8 @@ test('frame image and video Browse Files opens the native chooser at mobile and 
    await card.getByRole('button',{name:'Upload '+kind,exact:true}).click();
    const dialog=page.getByRole('dialog',{name:new RegExp('^Upload '+kind)});await dialog.waitFor();
    assert.equal(await page.locator('dialog[open]').count(),1,'one active upload modal');
+   assert.equal(await dialog.getByRole('button',{name:'Upload & Approve',exact:true}).isDisabled(),true,'no approval before a file is chosen');
+   if(process.env.UNIFIED_UI_SCREENSHOTS)await page.screenshot({path:process.env.UNIFIED_UI_SCREENSHOTS+'/'+kind.toLowerCase()+'-upload-'+frame.slice(0,12)+'-'+width+'.png'});
    const hit=await dialog.locator('.upload-browse').evaluate(label=>{const r=label.getBoundingClientRect();return document.elementFromPoint(r.x+r.width/2,r.y+r.height/2)?.tagName;});
    assert.equal(hit,'INPUT','the native file input directly receives the Browse Files tap');
    const [picker]=await Promise.all([page.waitForEvent('filechooser'),width===390?dialog.locator('.upload-browse').tap():dialog.locator('.upload-browse').click()]);
@@ -31,4 +33,35 @@ test('frame image and video Browse Files opens the native chooser at mobile and 
    assert.equal(await page.locator('dialog[open]').count(),0);
   }
  }
+});
+
+test('a refused single-image approval retains the exact uploaded candidate without a second upload',async t=>{
+ const f=await app(t),setup=await sequenceControlFixture(f,{prepare:false,fullFrame:true,animated:true,productionMode:'guided',shotLengths:[7,3],duration:10});
+ const sheet=(await f.get(setup.scope)).body,opening=sheet.openingFrameApproval.openings[0].fingerprint;
+ const browser=await chromium.launch({executablePath:process.env.WANDERER_BROWSER,args:['--no-sandbox','--disable-dev-shm-usage']});t.after(()=>browser.close());
+ const page=await browser.newPage({viewport:{width:1280,height:900}});page.setDefaultTimeout(20000);
+ let uploadedId,uploadCount=0;const approvals=[];
+ await page.route('**/sequences/import/**',async route=>{
+  const response=await route.fetch();const body=await response.json();
+  uploadCount++;uploadedId=body.id;await route.fulfill({response});
+ });
+ await page.route('**/sequences/approve-frames',async route=>{
+  approvals.push(route.request().postDataJSON());await route.fulfill({status:409,json:{error:'Fixture: artwork review required'}});
+ });
+ await page.goto(f.url()+'/#project='+setup.id,{waitUntil:'domcontentloaded'});
+ const card=page.locator('#gallery-frame-'+opening);
+ await card.getByRole('button',{name:'Upload Image',exact:true}).click();
+ const dialog=page.getByRole('dialog',{name:/^Upload Image/});
+ await dialog.locator('input[type=file]').setInputFiles({name:'opening.png',mimeType:'image/png',buffer:png(576,1024,{salt:61})});
+ await dialog.getByRole('button',{name:'Upload & Approve',exact:true}).click();
+ await dialog.getByText(/Uploaded as a candidate, not approved:.*Fixture: artwork review required/).waitFor({timeout:60000});
+ assert.ok(uploadedId,'the upload returned its candidate ID');
+ assert.deepEqual(approvals,[{fingerprint:opening,candidateId:uploadedId}]);
+ assert.equal(await dialog.getByRole('button',{name:'Upload & Approve',exact:true}).isDisabled(),true);
+ assert.equal(await dialog.getByRole('button',{name:'Upload',exact:true}).isDisabled(),true);
+ await dialog.getByRole('button',{name:'Done',exact:true}).click();
+ assert.equal(uploadCount,1,'approval refusal cannot cause another upload');
+ const saved=(await f.get(setup.scope)).body.assets.find(row=>row.fingerprint===opening);
+ assert.ok(saved.candidates.some(candidate=>candidate.id===uploadedId));
+ assert.equal(saved.lifecycle.approved,false,'the server approval gate was not bypassed');
 });

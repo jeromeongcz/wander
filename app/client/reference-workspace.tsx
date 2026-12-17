@@ -105,7 +105,8 @@ export function ReferenceWorkspace({brief,projectId,rows,focusIds=[],results,onC
         <button type="button" className={!ready&&!pending.length?'primary':undefined} disabled={busy||!!work} onClick={()=>setUploadFor(r.id)}>Upload image</button>
         {uploadFor===r.id&&<ImageUploadDialog title={'Upload Image · '+r.name} subtitle="Character/environment reference"
           upload={(file,onProgress,onXhr)=>uploadReference(r.id,file,onProgress,onXhr)}
-          close={async uploaded=>{setUploadFor(null);if(uploaded){await onChange();setNote(r.name+': uploaded as a candidate. Review it, then approve the version you want to use.');}}}/>}
+          approve={async(candidate,progress)=>{const id=(candidate as {resultId?:string;id?:string}|undefined)?.resultId??(candidate as {id?:string}|undefined)?.id;if(!id)throw new Error('Upload did not return a candidate ID. Review the saved reference before approving.');progress('Approving uploaded reference…');await request('/asset-list/'+r.id+'/approve',{resultId:id});}}
+          close={async (uploaded,approved)=>{setUploadFor(null);if(uploaded){await onChange();setNote(r.name+(approved?': uploaded and approved.':': uploaded as a candidate. Review it, then approve the version you want to use.'));}}}/>}
         <button type="button" disabled={busy||!!work} onClick={()=>{armCopy();setPromptWorkspace(r);}}>Copy Prompt</button>
       </div>}
       {ready&&!owner&&r.kind==='character'&&!r.face_of&&!rows.some(x=>x.face_of===r.id)&&<button type="button" disabled={busy||!!work} title="Used for close-up and portrait pictures. Its prompt attaches this approved reference, and it is approved separately." onClick={()=>void act('Adding face reference','/asset-list/'+r.id+'/face',{})}>Add face reference</button>}

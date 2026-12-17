@@ -34,6 +34,18 @@ async function open(t,{viewport={width:1280,height:900},prepareAmbience=false,re
 test('only groups with cues are shown, with the approved words and a prompt for outside tools',async t=>{
   const ui=await open(t);
   await ui.group('Narration').waitFor();
+  const planned=(await ui.f.get(ui.setup.scope)).body.shots;
+  const selected=planned.find(shot=>shot.id===ui.setup.shot.id);
+  const allScene=planned.filter(shot=>shot.sceneId===selected.sceneId);
+  const sceneSummary=ui.group('Narration').locator('.cue-scene>summary .cue-plan-summary').first();
+  const shotSummary=ui.group('Narration').locator('.cue-shot>summary .cue-plan-summary').first();
+  await sceneSummary.waitFor();
+  assert.ok((await sceneSummary.textContent()).startsWith(Number(allScene.reduce((n,shot)=>n+shot.seconds,0).toFixed(3))+'s · '));
+  assert.ok((await sceneSummary.textContent()).includes(allScene.length+' '+(allScene.length===1?'shot':'shots')),'scene total includes every planned shot, even when one shot is selected');
+  assert.ok((await shotSummary.textContent()).startsWith(Number(selected.seconds.toFixed(3))+'s · '));
+  assert.match(await shotSummary.textContent(),/Approved|Draft/);
+  assert.match(await shotSummary.textContent(),/visual state|action state/);
+  if(process.env.UNIFIED_UI_SCREENSHOTS)await ui.page.screenshot({path:process.env.UNIFIED_UI_SCREENSHOTS+'/audio-scene-shot-summaries.png'});
   assert.deepEqual(await ui.audio.locator('.audio-group>summary strong').allTextContents(),
     ['Voice profiles','Prompt for an outside audio tool','Upload a whole recording','Synchronization report','Sound levels','Narration','Ambience','Sound Effects','Visual Effects']);
   await ui.audio.getByText(/Nothing planned for: Character Dialogue, Scene Music/).waitFor();

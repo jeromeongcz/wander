@@ -2,13 +2,13 @@ import {armCopy} from '../copy-text.ts';
 import {type Use,type Frame,media,modelLabel,frameVersions,isApprovedVersion,reviewLabel,versionStatus} from './production-types.ts';
 import {OpeningVideos} from './opening-videos.tsx';
 import type {Production} from './use-production.ts';
-import {CandidateActions,frameKind,promptOptions} from './frame-actions.tsx';
+import {CandidateActions} from './frame-actions.tsx';
 import {StyleLine} from '../style-line.tsx';
 import {currentCandidate,artworkStatusText} from '../../shared/artwork-lifecycle.ts';
 import {ArtworkReview,AiAssessment} from '../artwork-review.tsx';
 import {requiredText} from '../../shared/text-layer.ts';
 import {ArtworkThumbnail} from '../frame-viewer.tsx';
-import {ChevronDown,Image as ImageIcon,Images,Maximize2} from 'lucide-react';
+import {Image as ImageIcon,Images,Maximize2} from 'lucide-react';
 import type {ReactNode} from 'react';
 
 function FrameCardActions({uploadImage,uploadVideo,copyPrompt}:{uploadImage:ReactNode;uploadVideo:ReactNode;copyPrompt:ReactNode}){
@@ -21,7 +21,7 @@ function FrameCardActions({uploadImage,uploadVideo,copyPrompt}:{uploadImage:Reac
 
 /** Saved versions of every frame in the selection. */
 export function ArtworkGallery({production}:{production:Production}){
-  const {project,jobs,refresh,sheet,setWork,assetStatus,setAssetStatus,selectedCandidates,contactSheet,setContactSheet,showOriginal,setShowOriginal,scene,shot,sequence,view,isSceneAssets,history,setViewing,setLookReview,setLettering,savedReviews,closeMenu,viewPrompt,upload,setImageDialogFor,setVideoDialogFor,videoRefresh,setVideoRefresh,reload,setVersions,openVersionHistory,busy,reviewBusy,prepareBusy,scope,scopedShots,rows,chosenShot,selectedAction,selectedActionStatus,covered,waitingKeys,approved,scopeTitle,assetEntries,stateSeconds,frameTime,videoPreviews,setVideoPreviews,openingRow,openingCurrent,openingApproved,shownAssets,galleryEntries,selectedNeedPreparation,hiddenVersionRows,selectCandidate,prepareSelected,retryPreparation,previewSelectedMovement,inspectShotComposition,refNeeds,act,approveArtwork}=production;
+  const {project,jobs,refresh,sheet,setWork,assetStatus,setAssetStatus,selectedCandidates,contactSheet,setContactSheet,showOriginal,setShowOriginal,scene,shot,sequence,view,isSceneAssets,history,setViewing,setLookReview,setLettering,savedReviews,viewPrompt,upload,setImageDialogFor,setVideoDialogFor,videoRefresh,setVideoRefresh,reload,setVersions,openVersionHistory,busy,reviewBusy,prepareBusy,scope,scopedShots,rows,chosenShot,selectedAction,selectedActionStatus,covered,waitingKeys,approved,scopeTitle,assetEntries,stateSeconds,frameTime,videoPreviews,setVideoPreviews,openingRow,openingCurrent,openingApproved,shownAssets,galleryEntries,selectedNeedPreparation,hiddenVersionRows,selectCandidate,prepareSelected,retryPreparation,previewSelectedMovement,inspectShotComposition,refNeeds,act,approveArtwork}=production;
   if(!sheet)return null;
   function galleryFrameActions(row:Frame,use:Use,name:string){
     const isOpeningRow=!!sheet?.openingFrameApproval?.openings?.some(item=>item.fingerprint===row.fingerprint);
@@ -35,12 +35,7 @@ export function ArtworkGallery({production}:{production:Production}){
               <FrameCardActions
                 uploadImage={<button type="button" className={!shown?'primary':undefined} disabled={busy||!!upload} onClick={()=>setImageDialogFor(row.fingerprint)}>Upload Image</button>}
                 uploadVideo={(isOpeningRow||isKeyframeRow)&&<button type="button" disabled={busy||!!upload} onClick={()=>setVideoDialogFor(row.fingerprint)}>Upload Video</button>}
-                copyPrompt={<details className="copy-menu frame-copy-menu">
-                  <summary aria-haspopup="menu"><Images size={15}/> Copy Prompt <ChevronDown size={15}/></summary>
-                  <div className="copy-menu-items" role="menu">
-                    {promptOptions(frameKind(production,row)).map(option=><button type="button" role="menuitem" key={option.label} disabled={busy||!!upload} onClick={e=>{armCopy();closeMenu(e);void viewPrompt(name,row.fingerprint,option.kind,option.coverage);}}>{option.label}</button>)}
-                  </div>
-                </details>}
+                copyPrompt={<button type="button" className="frame-copy-direct" aria-haspopup="dialog" disabled={busy||!!upload} onClick={()=>{armCopy();void viewPrompt(name,row.fingerprint,'image');}}><Images size={15}/> Copy Prompt</button>}
               />
 
       <button type="button" aria-haspopup="dialog" onClick={()=>openVersionHistory(row,use,name)}>Version history{row.candidateCount?` (${row.candidateCount})`:""}</button>

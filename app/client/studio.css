@@ -3256,3 +3256,59 @@ dialog.fit-popup{width:min(460px,calc(100vw - 24px))}
 .narration-changed button{min-height:44px}
 
 .external-prompt-dialog .dialog-actions .external-copy-status{flex:1 0 100%;margin:0;font-size:.85rem;line-height:1.35;color:var(--fg)}
+
+/* Unified prompt dialogs use the whole-shot popup's layout and theme tokens.
+   Individual prompts retain their editor, batch reference prompts retain scope selection. */
+dialog.shot-prompt-dialog.unified-prompt-dialog{box-sizing:border-box;min-width:0;max-width:calc(100vw - 24px);margin:auto;background:var(--surface);color:var(--fg)}
+dialog.shot-prompt-dialog.unified-prompt-dialog .dialog-title{padding:0;border:0;background:var(--surface)}
+dialog.shot-prompt-dialog.unified-prompt-dialog .dialog-title h2{font-size:17px;line-height:1.25}
+dialog.shot-prompt-dialog.unified-prompt-dialog .dialog-form{display:flex;flex-direction:column;gap:8px;padding:0;overflow:hidden;background:var(--surface)}
+dialog.shot-prompt-dialog.unified-prompt-dialog .shot-prompt-panel{min-height:0;min-width:0}
+.unified-prompt-dialog .unified-generation-panel>*+*{margin-top:8px}
+.unified-prompt-controls,.unified-prompt-editor{display:grid;gap:8px;min-width:0}
+.unified-prompt-editor[hidden]{display:none}
+.unified-prompt-dialog .unified-prompt-controls label,.unified-prompt-dialog .unified-prompt-editor label{display:grid;gap:4px;min-width:0}
+.unified-prompt-dialog .unified-prompt-controls select,.unified-prompt-dialog .unified-prompt-editor textarea,.unified-reference-text{width:100%;max-width:100%;min-width:0;box-sizing:border-box}
+.unified-prompt-dialog .unified-prompt-editor textarea,.unified-reference-text{background:var(--control);color:var(--fg);border:1px solid var(--border);border-radius:8px;padding:8px;resize:vertical;min-height:140px;font:12px/1.45 ui-monospace,SFMono-Regular,Menlo,monospace}
+.unified-prompt-dialog .shot-references li.prompt-reference-item{display:grid;grid-template-columns:auto minmax(0,1fr) auto;align-content:initial;align-items:center;gap:8px;padding:6px 0;border:0;border-top:1px solid var(--border);border-radius:0}
+.unified-prompt-dialog .shot-references li.prompt-reference-item img{width:44px;height:44px;object-fit:cover;border-radius:7px}
+.unified-prompt-dialog .unified-reference-purpose,.unified-prompt-dialog .unified-reference-file{flex-basis:100%;overflow-wrap:anywhere;font-size:11px}
+.unified-prompt-dialog .unified-reference-action{display:inline-grid;place-items:center;box-sizing:border-box;width:32px;min-height:32px;border:1px solid var(--border);border-radius:8px;background:var(--control);color:var(--fg)}
+.unified-prompt-dialog .unified-reference-action:hover{background:var(--surface)}
+.unified-prompt-dialog .shot-reference-all>button:only-child{grid-column:1/-1}
+.unified-prompt-dialog .shot-reference-name strong{overflow-wrap:anywhere}
+.unified-prompt-dialog .unified-reference-requests{padding-left:22px;margin:5px 0 10px;font-size:12px}
+.unified-prompt-dialog .unified-reference-requests li+li{margin-top:5px}
+.unified-prompt-dialog .unified-reference-requests p{margin:2px 0}
+dialog.shot-prompt-dialog.unified-prompt-dialog .dialog-actions{padding:8px 0 0;justify-content:flex-end;background:var(--surface);gap:8px}
+dialog.shot-prompt-dialog.unified-prompt-dialog .dialog-actions .shot-cancel{margin-right:auto}
+dialog.shot-prompt-dialog.unified-prompt-dialog .dialog-actions .external-copy-status{flex:1 1 130px;margin:0;text-align:right;color:var(--muted);font-size:12px}
+dialog.shot-prompt-dialog.unified-prompt-dialog .dialog-actions .primary{min-width:0}
+.unified-prompt-dialog .external-final-preview pre{white-space:pre-wrap;overflow-wrap:anywhere}
+@media(max-width:760px){
+  dialog.shot-prompt-dialog.unified-prompt-dialog .dialog-form{display:block;overflow:auto}
+  .unified-prompt-dialog .shot-prompt-panel{overflow:visible}
+  .unified-prompt-dialog .shot-stats{margin-bottom:8px}
+}
+@media(max-width:560px){
+  dialog.shot-prompt-dialog.unified-prompt-dialog{width:100vw;max-width:100vw;height:auto;max-height:92dvh;margin:auto 0 0}
+  .unified-prompt-dialog .shot-reference-actions .unified-reference-action{width:36px;min-height:36px}
+  .unified-prompt-dialog .shot-reference-all{grid-template-columns:1fr}
+  dialog.shot-prompt-dialog.unified-prompt-dialog .dialog-actions{padding:6px 0 calc(8px + env(safe-area-inset-bottom));flex-wrap:wrap}
+  dialog.shot-prompt-dialog.unified-prompt-dialog .dialog-actions .external-copy-status{flex-basis:100%;text-align:center;order:-1}
+  dialog.shot-prompt-dialog.unified-prompt-dialog .dialog-actions .primary{margin-left:0;min-height:40px}
+}
+
+/* Unified upload and prompt controls; keep existing theme and compact row density. */
+.frame-card-secondary-actions .frame-copy-direct{grid-column:1/-1;width:100%;min-width:0;display:flex;align-items:center;justify-content:center;gap:8px}
+.keyframe-row{border-radius:8px}
+.keyframe-row:hover,.keyframe-row:focus-within{background:color-mix(in srgb,var(--accent) 7%,var(--surface-top))}
+.keyframe-row button.shot-state-link,.keyframe-row button.shot-state-link:hover{background:transparent;border-color:transparent;box-shadow:none}
+.keyframe-row button.shot-state-link:focus-visible{outline:2px solid var(--accent);outline-offset:-2px}
+.unified-upload-dialog .dialog-actions{display:flex;flex-wrap:wrap;align-items:center;justify-content:flex-end;gap:8px}
+.unified-upload-dialog .dialog-actions>p{flex-basis:100%;margin:0}
+.unified-upload-dialog .upload-dropzone{min-height:96px;align-content:center}
+@media(max-width:520px){.unified-upload-dialog .dialog-actions>button{flex:1 1 auto;min-width:0;white-space:normal}}
+.cue-scene>summary .cue-plan-summary,.cue-shot>summary .cue-plan-summary{flex:1 1 160px;min-width:0;margin-left:0;font-size:12px;color:var(--muted);line-height:1.4;overflow-wrap:anywhere}
+.cue-shot>summary>.vi-pill{flex:none}
+@media(max-width:520px){.cue-scene>summary,.cue-shot>summary{flex-wrap:wrap;gap:5px 8px;padding-block:6px}.cue-scene>summary .cue-plan-summary,.cue-shot>summary .cue-plan-summary{order:2;flex-basis:100%;padding-left:19px}}

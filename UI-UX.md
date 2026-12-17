@@ -1,5 +1,9 @@
 # Simplified UI/UX
 
+## Unified Prompt & Upload UI/UX V1 (2026-12-17)
+
+Source changes on the dedicated feature branch follow [the seven-screen design contract](ROADMAP-UNIFIED-PROMPT-UPLOAD-UI-V1.md). Whole-shot and individual prompt dialogs share metadata, reference and generation panels, tabs, and footer; individual editable prompts open in Full Prompt. Keyframe Copy Prompt directly opens the dialog, with video choices inside. Upload dialogs share drop-area and footer styling; supported media offer Upload or Upload & Approve against the new candidate, without bypassing review gates or activating video. Artwork Actions retains batch preparation/approval without a duplicate opening upload button. Keyframe rows have full-row hover, independent controls and focus indication. Audio and Effects headers show live creative-plan summaries separately from cue readiness. Runtime verification and comparison to the approved screenshots remain pending.
+
 ## Scene Production V3 — editor tabs and review (2026-12-15)
 
 - **Motion & Animation:** shot name, actual motion source, planned movement, camera presets and intensity, motion review. Exact settings are behind Advanced motion settings.

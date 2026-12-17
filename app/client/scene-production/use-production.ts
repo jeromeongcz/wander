@@ -108,7 +108,8 @@ export function useSequenceProduction({project,scenes,assets,jobs,savedImagesKey
         provenance:(p as Awaited<ReturnType<typeof openingPrompt>>).provenance,note:p.note};
     };
     const opening=sheet?.openingFrameApproval?.openings?.some(item=>item.fingerprint===fingerprint);
-    const promptTypes=[{id:'image',label:'Opening / keyframe image'},...(opening?[{id:'opening',label:'Video — Opening Interval'},{id:'shot',label:'Video — Entire Shot'}]:[{id:'keyframe',label:'Video — Keyframe Interval'}])];
+    const keyframe=sheet?.assets.some(row=>row.fingerprint===fingerprint&&row.fullFrame);
+    const promptTypes=[{id:'image',label:'Opening / keyframe image'},...(opening?[{id:'opening',label:'Video — Opening Interval'},{id:'shot',label:'Video — Entire Shot'}]:keyframe?[{id:'keyframe',label:'Video — Keyframe Interval'}]:[])];
     setPromptDialog({contentKey:fingerprint+':'+kind+':'+(coverage??'image'),promptTypes,promptType:kind==='image'?'image':coverage,onPromptTypeChange:type=>{void viewPrompt(name,fingerprint,type==='image'?'image':'video',type==='image'?undefined:type as 'shot'|'opening'|'keyframe');},label:'External prompt · '+name,kind,profile,positive:'',negative:'',loadOnOpen:true,reloadProfile:async selected=>load(selected)});
   }
   const [shotPlayback,setShotPlayback]=useState<{key:string;loading:boolean;snapshot?:Sheet;data?:Preview;error?:string}>({key:'',loading:false});
