@@ -1,3 +1,15 @@
+## Import & Export: eleven fixes from the full review (2026-12-17)
+
+- Package file ids, export ids and `missingFiles` entries must be plain file names on every OS. Closes a path that could make a later project deletion remove a file outside the workspace on Windows.
+- Cleanup of old upload folders can fail without stopping startup or imports; unfinished `.work-*` folders are removed at startup.
+- A project can be imported back after being deleted: its kept pictures are linked again.
+- An audio file or Asset Library item that already exists here under another id is reused. A clash that cannot be merged is named at the review step, which now tries the import and rolls it back.
+- A notification's read state is not a conflict, and foreign-key problems that existed before an import do not block it.
+- A package upload may take as long as it keeps arriving (closed after 2 minutes of silence). Other requests keep the 5-minute limit.
+- The import screen keeps waiting through dropped progress checks, and the app shows a banner when a restore needs a restart.
+- Saved exports are listed in Settings with their size and can be deleted there.
+- Verification: `tests/transfers-review-eleven.test.mjs`, `tests/transfers-upload-timeout.test.mjs`, `tests/browser-transfer-review-eleven.mjs`; `npm test` 1461 pass, 0 fail, 5 skipped; typecheck passes; each video in a copy of a real workspace was exported, deleted and imported back, and a complete backup of it restored. Windows was not run.
+
 ## Import & Export: seven review fixes (2026-12-17)
 
 - `.DS_Store`, `Thumbs.db` and `desktop.ini` are ignored, so they no longer block Complete Backup or Restore.

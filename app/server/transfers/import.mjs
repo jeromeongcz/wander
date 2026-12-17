@@ -34,12 +34,25 @@ export class RecoveryRequiredError extends TransferError{
 async function undo(store,dir,journal,state){
  try{await rollbackJournal(store,dir,state);await rm(journal,{force:true});}catch(error){throw new RecoveryRequiredError(error);}
 }
+/** Columns whose value the server later joins into a file path, so each must be a plain file name on every OS. */
+const FILE_NAMES={assets:['media','id'],project_music:['media','id'],media_candidates:['media','id'],audio_sources:['media','id'],export_jobs:['exports','id'],dna_media:['story-dna','sha256']};
+function contentPath(path){
+ if(typeof path!=='string'||!/^(media|exports|story-dna)\/[^/]+$/.test(path))return false;
+ try{portablePath(path);return true;}catch{return false;}
+}
+function validateFileNames(table,row){
+ if(table==='transfer_retained_files'&&!contentPath(row.path))throw new TransferError(422,'Package contains a file name WanderHub does not accept. Nothing was imported.');
+ if(!Object.hasOwn(FILE_NAMES,table))return;
+ const [folder,column]=FILE_NAMES[table],name=row[column];
+ if(table==='dna_media'&&(name===null||name===''))return;
+ if(!contentPath(folder+'/'+name))throw new TransferError(422,'Package contains a file name WanderHub does not accept. Nothing was imported.');
+}
 export function validateRecords(store,data,manifest){
   const current=snapshotRecords(store);
   if(Number.isInteger(data?.schemaVersion)&&data.schemaVersion>current.schemaVersion)throw new TransferError(422,NEWER);
   if(!data||!Number.isInteger(data.schemaVersion)||!data.tables||typeof data.tables!=='object'||Array.isArray(data.tables)||!data.browser||typeof data.browser!=='object'||Array.isArray(data.browser))throw new TransferError(422,'Package records are incompatible.');
   let count=0;
-  if(data.missingFiles!==undefined&&(!Array.isArray(data.missingFiles)||data.missingFiles.some(p=>typeof p!=='string'||!/^(media|exports|story-dna)\/[^/]+$/.test(p))))throw new TransferError(422,'Package records are incompatible.');
+  if(data.missingFiles!==undefined&&(!Array.isArray(data.missingFiles)||data.missingFiles.some(p=>!contentPath(p))))throw new TransferError(422,'Package records are incompatible.');
   for(const [table,spec]of Object.entries(data.tables)){
     const own=Object.hasOwn(current.tables,table)?current.tables[table]:null;
     if(!own||!Object.hasOwn(TABLE_MODULE,table))throw new TransferError(422,NEWER);
@@ -51,6 +64,7 @@ export function validateRecords(store,data,manifest){
     count+=spec.rows.length;if(count>100_000)throw new TransferError(413,'Package record limit exceeded.');
     const identities=new Set();for(const row of spec.rows){if(!row||typeof row!=='object'||Array.isArray(row)||stable(Object.keys(row))!==stable(spec.columns)||Object.values(row).some(v=>v!==null&&(!['number','string'].includes(typeof v)||(typeof v==='number'&&(!Number.isFinite(v)||Math.abs(v)>Number.MAX_SAFE_INTEGER))))||spec.pk.some(k=>row[k]===null))throw new TransferError(422,'Invalid package record values.');
       validateStructured(table,row);
+      validateFileNames(table,row);
       if(['assets','project_music','media_candidates','audio_sources'].includes(table)&&!['image/png','image/jpeg','image/webp','audio/wav','audio/x-wav','audio/mpeg','audio/mp4','audio/flac','audio/ogg','video/mp4','video/webm','video/quicktime'].includes(row.mime))throw new TransferError(422,'Package contains an unsupported or active media MIME type.');
       const key=stable(spec.pk.map(k=>row[k]));if(identities.has(key))throw new TransferError(422,'Duplicate record identity.');identities.add(key);}
   }
@@ -73,12 +87,60 @@ function retainUnlinkedMedia(store,files){
  }
 }
 export function rootsFor(data,kind){const tables=kind==='projects'?['projects']:kind==='discovery'?['discovery_saved','discovery_conversations','dna_profiles']:[];return tables.flatMap(table=>(data.tables[table]?.rows??[]).map(row=>({id:row.id,title:row.title??row.name??(()=>{try{return JSON.parse(row.card).title??'Saved story';}catch{return 'Saved story';}})(),type:table})));}
+/** Whether a notification has been read is this computer's business. */
+const localColumns=table=>/(^|_)notices$/.test(table)?['seen']:[];
+/** Deleting a project keeps its pictures and unlinks them. Importing that project again links them back. */
+const LINK_COLUMNS=['scene_id','project_id','owner'];
+function reattachable(table,row,existing){return table==='assets'&&existing.owner==='retained'&&row.owner==='linked'&&Object.keys(row).every(k=>LINK_COLUMNS.includes(k)||existing[k]===row[k]);}
+/** The same file or library item can exist on both computers under different ids. The package is pointed at the one already here. */
+const SAME_CONTENT=[
+ {table:'audio_library',owns:['assets','audio_library','audio_library_analysis'],find:(store,row)=>row.source_id===null?store.get('SELECT id FROM audio_library WHERE source_id IS NULL AND sha256=?',row.sha256):null},
+ {table:'library_entries',owns:['library_entries'],find:(store,row)=>store.get('SELECT id FROM library_entries WHERE digest=? AND role=?',row.digest,row.role)},
+];
+export function reuseExisting(store,data){
+ const ids=new Map(),dropped=new Set(),skippedFiles=new Set();
+ for(const rule of SAME_CONTENT)for(const row of data.tables[rule.table]?.rows??[]){const found=rule.find(store,row);if(!found||found.id===row.id)continue;
+  ids.set(row.id,found.id);for(const table of rule.owns)dropped.add(table+':'+row.id);if(rule.owns.includes('assets'))skippedFiles.add(row.id);}
+ if(!ids.size)return {data,skippedFiles};
+ const point=value=>{if(typeof value!=='string')return value;if(ids.has(value))return ids.get(value);let out=value;for(const [from,to]of ids)if(from.length>=32&&out.includes(from))out=out.replaceAll(from,to);return out;};
+ const tables=Object.fromEntries(Object.entries(data.tables).map(([name,spec])=>[name,{...spec,rows:spec.rows.filter(row=>!dropped.has(name+':'+row.id)).map(row=>Object.fromEntries(Object.entries(row).map(([k,v])=>[k,point(v)])))}]));
+ return {data:{...data,tables},skippedFiles};
+}
+const CLASH_NAMES={episodes:'series episode',voice_profile_versions:'voice version',discovery_revisions:'story revision',library_entries:'Asset Library item',audio_library:'audio file',asset_requirements:'reference item'};
+function violations(store){const found=new Map();for(const r of store.all('PRAGMA foreign_key_check')){const key=stable([r.table,r.rowid,r.parent,r.fkid]);found.set(key,(found.get(key)??0)+1);}return found;}
+/** Writes the package's rows inside the caller's transaction. */
+function applyRows(store,data,replaceSettings){
+ store.exec('PRAGMA defer_foreign_keys=ON');
+ if(conflicts(store,data).length)throw new TransferError(409,'Destination records changed. Inspect the import again.');
+ const before=violations(store);
+ for(const [table,spec]of Object.entries(data.tables))for(const original of spec.rows){
+  const row=importedRow(table,original),where=spec.pk.map(k=>quote(k)+' IS ?').join(' AND '),key=spec.pk.map(k=>row[k]);
+  const existing=store.get('SELECT * FROM '+quote(table)+' WHERE '+where,...key);
+  let set=[];
+  if(!existing){
+   try{store.run('INSERT INTO '+quote(table)+'('+spec.columns.map(quote).join(',')+') VALUES ('+spec.columns.map(()=>'?').join(',')+')',...spec.columns.map(k=>row[k]));}
+   catch(error){if(!/UNIQUE constraint failed/.test(String(error.message)))throw error;
+    throw new TransferError(409,'This WanderHub already has a different '+(CLASH_NAMES[table]??'item')+' in the same place as one in this package, so it cannot be imported. Nothing was changed. Remove the one here, or choose other content.');}
+  }
+  else if(replaceSettings&&SETTINGS_TABLES.has(table))set=spec.columns.filter(k=>!spec.pk.includes(k));
+  else if(reattachable(table,row,existing))set=LINK_COLUMNS.filter(k=>spec.columns.includes(k));
+  if(set.length)store.run('UPDATE '+quote(table)+' SET '+set.map(k=>quote(k)+'=?').join(',')+' WHERE '+where,...set.map(k=>row[k]),...key);
+ }
+ // Only what this import breaks counts. An orphan row left behind by an old bug is not the package's fault.
+ for(const [key,count]of violations(store))if(count>(before.get(key)??0))throw new TransferError(422,'Package is missing required relational dependencies.');
+}
+/** Tries the import and rolls it back, so the review step reports what Confirm Import would run into. */
+export function trialImport(store,data){
+ const rollback=Symbol('trial');
+ try{store.tx(()=>{applyRows(store,data,false);throw rollback;});}catch(error){if(error!==rollback)throw error;}
+}
 export function conflicts(store,data){const found=[];
   for(const node of nodesFor(data)){if(SETTINGS_TABLES.has(node.table))continue;
     const where=node.pk.map(k=>quote(k)+' IS ?').join(' AND '),existing=store.get('SELECT * FROM '+quote(node.table)+' WHERE '+where,...node.pk.map(k=>node.row[k]));if(!existing)continue;
     // Compare what the package knows about. Columns added by a later update are not differences.
-    const known=stable(Object.fromEntries(Object.keys(node.row).map(k=>[k,existing[k]])));
-    if(known!==stable(node.row)&&known!==stable(importedRow(node.table,node.row)))found.push(node.key);}
+    if(reattachable(node.table,node.row,existing))continue;
+    const keys=Object.keys(node.row).filter(k=>!localColumns(node.table).includes(k)),of=row=>stable(keys.map(k=>row[k]));
+    if(of(existing)!==of(node.row)&&of(existing)!==of(importedRow(node.table,node.row)))found.push(node.key);}
   return found;
 }
 export function scopeData(data,body){const scoped=selectRecords(data,{kind:body.kind,selection:body.selection,ids:body.ids??[],modules:body.modules}).data;return {...scoped,selection:body,browser:Object.fromEntries(Object.entries(data.browser).filter(([key])=>body.kind==='workspace'?(body.selection==='all'||body.modules?.includes(browserOwner(key))):body.kind==='projects'?(scoped.tables.projects?.rows??[]).some(p=>key==='wanderer.titles.'+p.id||key==='wanderer.planEdits.'+p.id||key.startsWith('wanderer.view.'+p.id+'.')):false))};}
@@ -92,8 +154,10 @@ export async function safeDestination(dir,path){portablePath(path);if(!/^(media|
   const base=await realpath(dir),folder=join(base,dirname(path));await mkdir(folder,{recursive:true,mode:0o700});if(await realpath(folder)!==resolve(folder))throw new TransferError(409,'Destination contains a symlink.');return join(base,path);
 }
 export async function mergeImport({store,dir,stage,manifest,data,jobId,signal,progress=()=>{},fault=()=>{},verify=()=>{},replaceSettings=false}){
+  let skippedFiles;({data,skippedFiles}=reuseExisting(store,data));
   if(conflicts(store,data).length)throw new TransferError(409,'Some IDs already contain different content. Keep those items and select non-conflicting content.');
-  const files=manifest.files.filter(f=>workspacePolicy(f.path).policy!=='os-file'&&(belongsFile(f.path,data)||(manifest.kind==='workspace'&&(data.selection?.selection==='all'||data.selection?.modules?.includes(f.module))&&f.path!=='data/records.json')));
+  trialImport(store,data);
+  const files=manifest.files.filter(f=>workspacePolicy(f.path).policy!=='os-file'&&!(f.path.startsWith('media/')&&skippedFiles.has(f.path.slice(6).split('.')[0]))&&(belongsFile(f.path,data)||(manifest.kind==='workspace'&&(data.selection?.selection==='all'||data.selection?.modules?.includes(f.module))&&f.path!=='data/records.json')));
   validateRequiredFiles(data,files);
   for(const f of files){const target=await safeDestination(dir,f.path),info=await lstat(target).catch(e=>{if(e.code==='ENOENT')return null;throw e;});if(info&&(info.isSymbolicLink()||!info.isFile()||await digestFile(target)!==f.sha256))throw new TransferError(409,'Existing media differs from the imported package.');}
   const journal=join(dir,'transfers','journal-'+jobId+'.json'),created=[];
@@ -104,12 +168,7 @@ export async function mergeImport({store,dir,stage,manifest,data,jobId,signal,pr
       await link(temp,target);await rm(temp,{force:true});fault('file-copied');progress(created.length,files.length);
     }
     signal?.throwIfAborted();
-    store.tx(()=>{store.exec('PRAGMA defer_foreign_keys=ON');
-      if(conflicts(store,data).length)throw new TransferError(409,'Destination records changed. Inspect the import again.');
-      for(const [table,spec]of Object.entries(data.tables))for(const original of spec.rows){const row=importedRow(table,original);
-        const columns=spec.columns,exists=store.get('SELECT 1 FROM '+quote(table)+' WHERE '+spec.pk.map(k=>quote(k)+' IS ?').join(' AND '),...spec.pk.map(k=>row[k]));if(!exists)store.run('INSERT INTO '+quote(table)+'('+columns.map(quote).join(',')+') VALUES ('+columns.map(()=>'?').join(',')+')',...columns.map(k=>row[k]));
-        else if(replaceSettings&&SETTINGS_TABLES.has(table)){const set=columns.filter(k=>!spec.pk.includes(k));if(set.length)store.run('UPDATE '+quote(table)+' SET '+set.map(k=>quote(k)+'=?').join(',')+' WHERE '+spec.pk.map(k=>quote(k)+' IS ?').join(' AND '),...set.map(k=>row[k]),...spec.pk.map(k=>row[k]));}}
-      const errors=store.all('PRAGMA foreign_key_check');if(errors.length)throw new TransferError(422,'Package is missing required relational dependencies.');
+    store.tx(()=>{applyRows(store,data,replaceSettings);
       ensureReadable(verify);
       retainUnlinkedMedia(store,files);fault('before-commit');store.run('INSERT INTO transfer_commits VALUES (?,?)',jobId,Date.now());
     });
