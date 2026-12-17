@@ -13,7 +13,8 @@ import {TextOverlayDialog} from '../text-overlay.tsx';
 import {FrameViewer} from '../frame-viewer.tsx';
 import {ComputeConfirmDialog} from '../ai-confirm.tsx';
 import {Check} from 'lucide-react';
-import {uploadOpeningImage,uploadReference,uploadFrameVideo} from '../api.ts';
+import {uploadOpeningImage,uploadReference,uploadFrameVideo,request} from '../api.ts';
+import {approveUploaded} from '../../shared/approve-uploaded.ts';
 
 /** Upload, prompt, review and picture dialogs opened from any workspace. */
 export function ProductionDialogs({production}:{production:Production}){
@@ -27,11 +28,12 @@ export function ProductionDialogs({production}:{production:Production}){
     return <>
               {imageDialogFor===row.fingerprint&&<ImageUploadDialog title={'Upload Image · '+name} subtitle={isOpeningRow?'Opening frame':row.fullFrame?'Keyframe':'Frame'}
                 upload={(file,onProgress,onXhr)=>uploadOpeningImage(project.id,row.fingerprint,file,onProgress,onXhr)}
-                close={async uploaded=>{setImageDialogFor(null);if(uploaded){await reload();refresh();setStatus(isOpeningRow?'Opening image saved as a candidate. Prepare and approve it before use. The original file is kept.':'Frame imported as a candidate. Prepare and approve it before use.');}}}/>}
+                approve={async(candidate,progress)=>{const id=(candidate as {id?:string}|undefined)?.id;if(!id)throw new Error('Upload did not return a candidate ID. Review the saved image before approving.');let detail='Review required.';const outcome=await approveUploaded([{key:row.fingerprint,id}],{projectId:project.id,request,report:(_key,message)=>{detail=message;progress(message);},progress:(_done,_total,label)=>progress(label)});if(outcome.approved!==1)throw new Error(detail);}}
+                close={async (uploaded,approved)=>{setImageDialogFor(null);if(uploaded){await reload();refresh();setStatus(approved?'Image uploaded and approved.':isOpeningRow?'Opening image saved as a candidate. Prepare and approve it before use. The original file is kept.':'Frame imported as a candidate. Prepare and approve it before use.');}}}/>}
               {videoDialogFor===row.fingerprint&&<VideoUploadDialog target={{project:project.id,fingerprint:row.fingerprint,kind:isOpeningRow?'opening':'keyframe',coverageChoice:isOpeningRow,
                 hasDialogue:scopedShots.find(q=>q.id===row.uses?.[0]?.shotId)?.sequences.some(s=>(s.kind==='dialogue'||s.kind==='narration')&&s.method==='audio')??false,
                 upload:(file,coverage,keepAudio,onProgress,onXhr)=>uploadFrameVideo(project.id,row.fingerprint,isOpeningRow?'opening':'keyframe',coverage,file,onProgress,keepAudio,onXhr)}}
-                close={uploaded=>{setVideoDialogFor(null);if(uploaded){setVideoRefresh(v=>({...v,[row.fingerprint]:(v[row.fingerprint]??0)+1}));setStatus('Video saved as a candidate. Approve it to record it; approval does not change production.');}}}/>}
+                close={(uploaded,approved)=>{setVideoDialogFor(null);if(uploaded){setVideoRefresh(v=>({...v,[row.fingerprint]:(v[row.fingerprint]??0)+1}));setStatus(approved?'Video uploaded and approved. Choose it for production separately.':'Video saved as a candidate. Approve it to record it; approval does not change production.');}}}/>}
     </>;
   }
   return <>
