@@ -70,3 +70,8 @@ test('with several shots, only the keyframes of a refused opening frame wait',as
   assert.match(s.notes.a2,/opening frame was not approved/);
   assert.equal(s.notes.b2,'Approved');
 });
+test('a picture that was already prepared is still approved when approval is retried',async()=>{
+  const s=server({refuse:{p:'No generated frames in this scope need preparation.'}});
+  assert.deepEqual(await approveUploaded([{key:'open',id:'a'}],s.options),{approved:1,failed:0});
+  assert.equal(s.notes.open,'Approved');
+});

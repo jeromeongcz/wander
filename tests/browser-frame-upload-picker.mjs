@@ -65,3 +65,31 @@ test('a refused single-image approval retains the exact uploaded candidate witho
  assert.ok(saved.candidates.some(candidate=>candidate.id===uploadedId));
  assert.equal(saved.lifecycle.approved,false,'the server approval gate was not bypassed');
 });
+
+test('a refused approval can be retried from the dialog on the saved candidate, without uploading again',async t=>{
+ const f=await app(t),setup=await sequenceControlFixture(f,{prepare:false,fullFrame:true,animated:true,productionMode:'guided',shotLengths:[7,3],duration:10});
+ const sheet=(await f.get(setup.scope)).body,opening=sheet.openingFrameApproval.openings[0].fingerprint;
+ const browser=await chromium.launch({executablePath:process.env.WANDERER_BROWSER,args:['--no-sandbox','--disable-dev-shm-usage']});t.after(()=>browser.close());
+ const page=await browser.newPage({viewport:{width:1280,height:900}});page.setDefaultTimeout(20000);
+ let uploadedId,uploadCount=0;const approvals=[];
+ await page.route('**/sequences/import/**',async route=>{
+  const response=await route.fetch();const body=await response.json();
+  uploadCount++;uploadedId=body.id;await route.fulfill({response});
+ });
+ // The first approval is refused; the second is accepted.
+ await page.route('**/sequences/approve-frames',async route=>{
+  approvals.push(route.request().postDataJSON());
+  if(approvals.length===1)await route.fulfill({status:409,json:{error:'Fixture: artwork review required'}});
+  else await route.fulfill({status:200,json:{approved:1}});
+ });
+ await page.goto(f.url()+'/#project='+setup.id,{waitUntil:'domcontentloaded'});
+ await page.locator('#gallery-frame-'+opening).getByRole('button',{name:'Upload Image',exact:true}).click();
+ const dialog=page.getByRole('dialog',{name:/^Upload Image/});
+ await dialog.locator('input[type=file]').setInputFiles({name:'opening.png',mimeType:'image/png',buffer:png(576,1024,{salt:62})});
+ await dialog.getByRole('button',{name:'Upload & Approve',exact:true}).click();
+ await dialog.getByText(/Uploaded as a candidate, not approved:.*Fixture: artwork review required/).waitFor({timeout:60000});
+ await dialog.getByRole('button',{name:'Approve Saved Candidate',exact:true}).click();
+ await dialog.waitFor({state:'detached',timeout:60000});
+ assert.equal(uploadCount,1,'the retry does not upload the picture again');
+ assert.deepEqual(approvals,[{fingerprint:opening,candidateId:uploadedId},{fingerprint:opening,candidateId:uploadedId}],'both approvals name the same saved candidate');
+});

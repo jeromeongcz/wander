@@ -37,13 +37,20 @@ export function validateMotionIntents(input,{sequences=[],seconds,subjects,actio
     const actionIds=[...new Set(raw.actionIds.map(x=>ai?(actionRefs.get(x)??x):x))];
     let steps;
     if(raw.steps!==undefined&&raw.steps!==null){
-      if(!Array.isArray(raw.steps)||raw.steps.length>16)bad('steps');
-      let last=-Infinity;
-      steps=raw.steps.map(step=>{
-        if(!step||typeof step!=='object'||!Number.isFinite(step.at)||step.at<=last||step.at<raw.start||step.at>=raw.end||typeof step.visible!=='string'||!step.visible.trim()||step.visible.length>200)bad('steps');
-        checkText(step.visible,'Movement step');last=step.at;
-        return {at:step.at,visible:step.visible.trim()};
-      });
+      const valid=(step,last)=>!!step&&typeof step==='object'&&Number.isFinite(step.at)&&step.at>last&&step.at>=raw.start&&step.at<raw.end&&typeof step.visible==='string'&&!!step.visible.trim()&&step.visible.length<=200&&!creativeTextProblem(step.visible,'Movement step');
+      if(ai){
+        // Steps are optional text the model adds. A slip in one is dropped; it must not reject the whole scene plan.
+        let last=-Infinity;
+        steps=(Array.isArray(raw.steps)?raw.steps.slice(0,16):[]).filter(step=>{if(!valid(step,last))return false;last=step.at;return true;}).map(step=>({at:step.at,visible:step.visible.trim()}));
+      }else{
+        if(!Array.isArray(raw.steps)||raw.steps.length>16)bad('steps');
+        let last=-Infinity;
+        steps=raw.steps.map(step=>{
+          if(!valid(step,last))bad('steps');
+          checkText(step.visible,'Movement step');last=step.at;
+          return {at:step.at,visible:step.visible.trim()};
+        });
+      }
     }
     const {sequenceIds,coverage,reason}=evaluateMotionAtExportRates({...raw,subjectId,type,actionIds,sequenceIds:rawSequenceIds},sequences,true,{seconds,subjects});
     return {...(planning&&Object.keys(planning).length?{planning}:{}),id:raw.id,subjectId,type,visible:raw.visible.trim(),start:raw.start,end:raw.end,evidence:raw.evidence.trim(),

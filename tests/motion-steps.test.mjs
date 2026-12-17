@@ -51,3 +51,13 @@ test('steps in a keyframe interval appear at the right time, measured from that 
   assert.match(out.positive,/At 1\.0s: walk: left foot lands/);
   assert.match(out.positive,/At 2\.0s: walk: weight shifts/);
 });
+
+// A planner's slip in an optional step must not reject the whole scene; a person's mistake still does.
+test('planner steps that are invalid are dropped and the movement is kept',()=>{
+  const [m]=validateMotionIntents([raw({steps:[{at:1,visible:'ok'},{at:1,visible:'same time'},{at:4,visible:'at the end'},{at:2,visible:'  '},{at:3,visible:'later ok'}]})],{sequences:[],seconds:6,subjects:['sela'],ai:true,aliases:{}});
+  assert.deepEqual(m.steps,[{at:1,visible:'ok'},{at:3,visible:'later ok'}]);
+});
+test('planner steps that are not a list are dropped, not fatal',()=>{
+  const [m]=validateMotionIntents([raw({steps:'walks'})],{sequences:[],seconds:6,subjects:['sela'],ai:true,aliases:{}});
+  assert.equal(Object.hasOwn(m,'steps'),false);
+});
