@@ -4,7 +4,7 @@ import {useEffect,useState} from 'react';
 import {Popup} from '../popup.tsx';
 import {StyleLine} from '../style-line.tsx';
 import {frameVideos} from '../api.ts';
-import {frameKind,promptOptions} from './frame-actions.tsx';
+import {frameKind} from './frame-actions.tsx';
 import {KeyframePreview} from './keyframe-preview.tsx';
 import type {ShotPreviewState} from '../shot-preview.tsx';
 import type {Frame,Use} from './production-types.ts';
@@ -12,7 +12,7 @@ import type {Production} from './use-production.ts';
 
 export type KeyItem=Omit<ShotPreviewState,'seek'>&{seek?:number;row:Frame;use:Use;label:string;shotTitle:string};
 export type KeyGroup={id:string;scene:string;name:string;items:KeyItem[]};
-type Menu={item:KeyItem;kind:'prompt'|'upload'|'more'};
+type Menu={item:KeyItem;kind:'upload'|'more'};
 
 const coveredByVideo=(item:KeyItem)=>!!item.row.covered;
 const approved=(item:KeyItem)=>!coveredByVideo(item)&&item.approved;
@@ -49,8 +49,7 @@ export function KeyframePanel({production,groups,listName,single=false,onSeek,on
   useEffect(()=>onPopup(!!viewing||!!menu),[viewing,menu]);
   const locked=busy||!!upload;
   const prompt=(item:KeyItem)=>{
-    const options=promptOptions(frameKind(production,item.row));
-    if(options.length>1)setMenu({item,kind:'prompt'});else{armCopy();setMenu(null);void viewPrompt(item.label,item.row.fingerprint,'image');}
+    armCopy();setMenu(null);void viewPrompt(item.label,item.row.fingerprint,'image');
   };
   const addFile=(item:KeyItem)=>{
     if(frameKind(production,item.row))setMenu({item,kind:'upload'});else{setMenu(null);setImageDialogFor(item.row.fingerprint);}
@@ -90,8 +89,7 @@ export function KeyframePanel({production,groups,listName,single=false,onSeek,on
       </li>)}</ol>}
     </details>
     {viewing&&<KeyframePreview production={production} items={items} at={viewing} change={setViewing}/>}
-    {menu&&<Popup className="keyframe-menu" title={(menu.kind==='prompt'?'Copy prompt':menu.kind==='upload'?'Upload':'Actions')+' · '+menu.item.label} onClose={()=>setMenu(null)}>
-      {menu.kind==='prompt'&&promptOptions(frameKind(production,menu.item.row)).map(option=><button type="button" key={option.label} disabled={locked} onClick={()=>{armCopy();const item=menu.item;setMenu(null);void viewPrompt(item.label,item.row.fingerprint,option.kind,option.coverage);}}>{option.label}</button>)}
+    {menu&&<Popup className="keyframe-menu" title={(menu.kind==='upload'?'Upload':'Actions')+' · '+menu.item.label} onClose={()=>setMenu(null)}>
       {menu.kind==='upload'&&<>
         <button type="button" disabled={locked} onClick={()=>{setMenu(null);setImageDialogFor(menu.item.row.fingerprint);}}>Upload Image</button>
         <button type="button" disabled={locked} onClick={()=>{setMenu(null);setVideoDialogFor(menu.item.row.fingerprint);}}>Upload Video</button>
