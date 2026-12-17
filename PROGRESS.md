@@ -1,3 +1,10 @@
+## Unified Prompt & Upload: review fixes (2026-12-17)
+
+- Reference Copy Prompt follows the target generator chosen in the dialog (image generators); video generators use the universal image format. Helper `referencePromptProfile` with a unit test.
+- Keyframe rows again offer the image and video prompt choice; the direct-open behaviour is reverted for these rows, and its browser test is back to the menu.
+- Failed "Upload & Approve" keeps the saved candidate and offers "Approve Saved Candidate", so approval can be retried without uploading again. Not covered by a browser test.
+- Verification: typecheck passes; `npm test` 1484 pass, 0 fail, 4 skipped; browser tests for keyframe workspace, external prompts, one-tap copy, prompt copy sync and frame upload picker pass (30 of 30).
+
 ## Unified Prompt & Upload UI/UX V1: test fix after checking the branch (2026-12-17)
 
 - Checked the branch in a clean worktree. Earlier browser failures were caused by a stray nested `node_modules` in the scratch worktree (a duplicate React), not by the branch.

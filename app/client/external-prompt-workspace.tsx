@@ -4,7 +4,7 @@ import {CircleCheck,Copy,Crop,Download,Eye,FileText,Images,Palette,Settings,Time
 import {PromptHeader,PromptStat,PromptColumns,PromptTabs,PromptHow,PromptFooter,type PromptTab} from './prompt-dialog-layout.tsx';
 import {request} from './api.ts';
 import {zipFiles,type ZipFile} from './zip.ts';
-import {externalClipboardText,externalProfileHasSeparateNegative,externalProfileOptions,isExternalProfileForMedia} from '../shared/external-prompts/profiles.ts';
+import {externalClipboardText,externalProfileHasSeparateNegative,externalProfileOptions,isExternalProfileForMedia,referencePromptProfile} from '../shared/external-prompts/profiles.ts';
 import {validateExternalPrompt} from '../shared/external-prompts/validation.ts';
 import {dedupeExternalWarnings,isRevalidatedPromptWarning} from '../shared/external-prompts/warnings.ts';
 import type {ExternalAssetType} from '../shared/external-prompts/types.ts';
@@ -69,14 +69,16 @@ function PromptWorkspace({title,kind,contentKey,promptTypes,promptType,onPromptT
  // The attachment manifest uses library IDs for identity/style references, not for shot-picture attachments.
  const referenceEntries=availableAttachments.filter(item=>['character identity','object appearance','environment design','visual style','approved identity reference'].includes(item.role));
  const referenceKeys=JSON.stringify(referenceEntries.map(item=>item.entryId));
+ // The chosen generator decides each reference's prompt, so the copied text matches the main prompt.
+ const referenceProfile=referencePromptProfile(selectedProfile);
  useEffect(()=>{
   let live=true;
   setReferencePrompts({});
-  for(const id of new Set(JSON.parse(referenceKeys) as string[]))void request<{positive:string;negative:string;authored?:boolean}>('/asset-list/'+encodeURIComponent(id)+'/external-prompt?profile=universal')
-   .then(result=>{if(live&&result.authored!==false&&result.positive.trim())setReferencePrompts(old=>({...old,[id]:externalClipboardText(result.positive,result.negative,'universal')}));})
+  for(const id of new Set(JSON.parse(referenceKeys) as string[]))void request<{positive:string;negative:string;authored?:boolean}>('/asset-list/'+encodeURIComponent(id)+'/external-prompt?profile='+encodeURIComponent(referenceProfile))
+   .then(result=>{if(live&&result.authored!==false&&result.positive.trim())setReferencePrompts(old=>({...old,[id]:externalClipboardText(result.positive,result.negative,referenceProfile)}));})
    .catch(()=>{}); // Attachment downloads are still available if a library prompt cannot be resolved.
   return()=>{live=false;};
- },[referenceKeys]);
+ },[referenceKeys,referenceProfile]);
  const copyReference=async(value:string,label:string)=>{
   try{await copyText(value);setCopyStatus(label+' copied.');}
   catch{setCopyStatus('Clipboard unavailable. Open the reference’s own Copy Prompt to copy its text manually.');}

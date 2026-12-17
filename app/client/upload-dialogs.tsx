@@ -29,6 +29,8 @@ export function ImageUploadDialog({title,subtitle,accept='image/png,image/jpeg,i
   const [progress,setProgress]=useState<{done:number;total:number}|null>(null);
   const [error,setError]=useState('');
   const [savedCandidate,setSavedCandidate]=useState(false),[approving,setApproving]=useState('');
+  // The candidate that was saved, kept so a failed approval can be retried without uploading the picture again.
+  const [pendingCandidate,setPendingCandidate]=useState<{value:unknown}|null>(null);
   const xhrRef=useRef<XMLHttpRequest|null>(null);
   useEffect(()=>()=>{if(previewUrl)URL.revokeObjectURL(previewUrl);},[previewUrl]);
   function pick(f:File|undefined){
@@ -49,10 +51,16 @@ export function ImageUploadDialog({title,subtitle,accept='image/png,image/jpeg,i
     let saved=false;
     try{
       const candidate=await upload(file,(done,total)=>setProgress({done,total}),xhr=>{xhrRef.current=xhr;});
-      saved=true;setSavedCandidate(true);
+      saved=true;setSavedCandidate(true);setPendingCandidate({value:candidate});
       if(andApprove&&approve){setApproving('Approving uploaded artwork…');await approve(candidate,setApproving);}
       close(true,andApprove&&!!approve);
     }catch(e){setError((saved?'Uploaded as a candidate, not approved: ':'')+(e as Error).message);setUploading(false);setApproving('');}
+  }
+  async function retryApprove(){
+    if(!approve||!pendingCandidate||uploading)return;
+    setUploading(true);setError('');setApproving('Approving uploaded artwork…');
+    try{await approve(pendingCandidate.value,setApproving);close(true,true);}
+    catch(e){setError('Uploaded as a candidate, not approved: '+(e as Error).message);setUploading(false);setApproving('');}
   }
   return createPortal(<dialog ref={ref} className="video-upload-dialog unified-upload-dialog" aria-labelledby="image-upload-title" onCancel={e=>{e.preventDefault();finish();}}>
     <div className="dialog-title"><h2 id="image-upload-title">{title}</h2><button className="icon" aria-label="Close" disabled={uploading} onClick={finish}><X/></button></div>
@@ -76,6 +84,7 @@ export function ImageUploadDialog({title,subtitle,accept='image/png,image/jpeg,i
         <button type="button" disabled={uploading} onClick={finish}>{savedCandidate?'Done':'Cancel'}</button>
         <button type="button" className={approve?undefined:'primary'} disabled={!file||!dims||uploading||savedCandidate} onClick={()=>void submit(false)}>Upload</button>
         {approve&&<button type="button" className="primary" disabled={!file||!dims||uploading||savedCandidate} onClick={()=>void submit(true)}>Upload &amp; Approve</button>}
+        {approve&&pendingCandidate&&!uploading&&<button type="button" className="primary" onClick={()=>void retryApprove()}>Approve Saved Candidate</button>}
       </div>
     </div>
   </dialog>,document.body);
