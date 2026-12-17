@@ -1,3 +1,10 @@
+## Import & Export: three restore safety fixes (2026-12-17)
+
+- A rollback that cannot finish (for example, the disk is full) now locks the workspace, reports "Recovery is incomplete" and keeps its journal. The next start retries it and unlocks only when the original files are back.
+- A package is rejected at inspection when a column the app parses as JSON is damaged, and an import or restore is not committed if the app cannot build its state from the result.
+- An export no longer contains its own running job, and a job that was running when an older package was made compares as interrupted, so the same activity backup imports twice.
+- Verification: 10 new tests in `tests/transfers-import-safety.test.mjs`; `npm test` 1410 pass, 0 fail, 6 skipped; typecheck passes. `tests/browser-import-export.mjs` fails the same way on unmodified main (focus does not return to Export Projects after Escape) and is not changed here. Disk-full was simulated; Windows was not run.
+
 ## Audio & Effects: scene and shot toggles (2026-12-16)
 
 - Cues in Narration and the other audio sections fold into one toggle per scene and, inside it, one per shot with its status. Only the first shot starts open. Choosing a line on the cue timeline or in the synchronization report opens the toggles around it. Test: `tests/browser-voice-clone-video.mjs` (1280, 390, 320 px).

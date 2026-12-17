@@ -10,16 +10,18 @@ import {TransferError,portablePath,PACKAGE_LIMIT} from './package.mjs';
 import {sha256,copyChecked,writePackage,readPackage} from './archive.mjs';
 
 import {inspectWorkspace} from './inspection.mjs';
-import {validateRecords, rootsFor, conflicts, scopeData, mergeImport, restoreWorkspace, rollbackJournal} from './import.mjs';
+import {validateRecords, rootsFor, conflicts, scopeData, mergeImport, restoreWorkspace, rollbackJournal, RecoveryRequiredError} from './import.mjs';
 
-export function createContentTransfers({store,dir,publish=()=>{},isWriting=()=>false}){
+export function createContentTransfers({store,dir,publish=()=>{},isWriting=()=>false,verify=()=>{},fault=()=>{}}){
+  // Set while a failed import still has files to put back. The journal on disk carries it across restarts.
+  let recoveryRequired=false;
   store.exec(`CREATE TABLE IF NOT EXISTS transfer_packages(job_id TEXT PRIMARY KEY REFERENCES jobs(id), direction TEXT NOT NULL, kind TEXT NOT NULL, result TEXT, created INTEGER NOT NULL)`);
   store.exec(`CREATE TABLE IF NOT EXISTS transfer_uploads(id TEXT PRIMARY KEY REFERENCES jobs(id), manifest TEXT NOT NULL, created INTEGER NOT NULL); CREATE TABLE IF NOT EXISTS transfer_commits(job_id TEXT PRIMARY KEY, created INTEGER NOT NULL)`);
   store.exec('CREATE TABLE IF NOT EXISTS transfer_retained_files(path TEXT PRIMARY KEY, bytes INTEGER NOT NULL, sha256 TEXT NOT NULL)');
   const base=join(dir,'transfers'), jobs=createGlobalJobs({store,publish}),active=new Map(),pendingUploads=new Map();let closed=false, needsRestart=false;
   const note=(id,title,detail)=>store.run('INSERT INTO notices VALUES (?,?,?,?,?,0)',randomUUID(),id,title,detail,Date.now());
   function busy(){return [...active.keys()].some(id=>store.get('SELECT state FROM jobs WHERE id=?',id)?.state==='running');}
-  function ensureIdle(){if(needsRestart)throw new TransferError(409,'Restart WanderHub to use the restored workspace.');if(closed)throw new TransferError(503,'Transfers are shutting down.');if(isWriting()||busy()||['jobs','creative_jobs','export_jobs','discovery_jobs','dna_jobs'].some(t=>store.get("SELECT 1 FROM sqlite_master WHERE name=?",t)&&store.get('SELECT 1 FROM "'+t+'" WHERE state IN (\'running\',\'queued\') LIMIT 1')))throw new TransferError(409,'Wait for running or queued jobs to finish before transferring content.');}
+  function ensureIdle(){if(recoveryRequired)throw new RecoveryRequiredError();if(needsRestart)throw new TransferError(409,'Restart WanderHub to use the restored workspace.');if(closed)throw new TransferError(503,'Transfers are shutting down.');if(isWriting()||busy()||['jobs','creative_jobs','export_jobs','discovery_jobs','dna_jobs'].some(t=>store.get("SELECT 1 FROM sqlite_master WHERE name=?",t)&&store.get('SELECT 1 FROM "'+t+'" WHERE state IN (\'running\',\'queued\') LIMIT 1')))throw new TransferError(409,'Wait for running or queued jobs to finish before transferring content.');}
   const stage=(id,label,done=0,total=1)=>jobs.stageJob(id,label,done,total);
   function launch(name,kind,direction,work){
     ensureIdle();const id=jobs.startJob(name,'Preparing transfer',1),controller=new AbortController(),task={controller,promise:null};active.set(id,task);
@@ -28,7 +30,8 @@ export function createContentTransfers({store,dir,publish=()=>{},isWriting=()=>f
       try{await mkdir(base,{recursive:true,mode:0o700});temp=await mkdtemp(join(base,'.work-'));await new Promise(r=>setImmediate(r));controller.signal.throwIfAborted();
         const result=await work({id,temp,signal:controller.signal});if(!result.committed)controller.signal.throwIfAborted();
         store.run('UPDATE transfer_packages SET result=? WHERE job_id=?',JSON.stringify(result),id);jobs.endJob(id,'completed','Transfer completed',null,1);note(id,'Content '+direction+' completed',result.message??'Open Settings → Import & Export for the result.');
-      }catch(e){jobs.endJob(id,controller.signal.aborted?'cancelled':'failed',controller.signal.aborted?'Cancelled':'Transfer failed',controller.signal.aborted?null:e instanceof TransferError?e.message:'Transfer failed. Original content was kept.');note(id,'Content transfer '+(controller.signal.aborted?'cancelled':'failed'),'Open Jobs for details.');}
+      }catch(e){const locked=e instanceof RecoveryRequiredError,cancelled=controller.signal.aborted&&!locked;if(locked)recoveryRequired=true;
+        jobs.endJob(id,cancelled?'cancelled':'failed',cancelled?'Cancelled':locked?'Recovery needed':'Transfer failed',cancelled?null:e instanceof TransferError?e.message:'Transfer failed. Original content was kept.');note(id,locked?'Recovery is incomplete':'Content transfer '+(cancelled?'cancelled':'failed'),locked?e.message:'Open Jobs for details.');}
       finally{if(temp)await rm(temp,{recursive:true,force:true});active.delete(id);publish();}
     })();return {jobId:id};
   }
@@ -39,7 +42,10 @@ export function createContentTransfers({store,dir,publish=()=>{},isWriting=()=>f
     return launch(body.kind==='projects'?'Exporting Video Projects':body.kind==='discovery'?'Exporting Story Discovery':'Backing up WanderHub',body.kind,'export',async({id,temp,signal})=>{
       stage(id,'Taking a consistent database snapshot');const snapshot=join(temp,'snapshot.sqlite');await store.backup(snapshot);signal.throwIfAborted();
       const db=new DatabaseSync(snapshot,{readOnly:true});let selected;
-      try{const s={all:(sql,...args)=>db.prepare(sql).all(...args),get:(sql,...args)=>db.prepare(sql).get(...args)};selected=selectRecords(snapshotRecords(s),body);}finally{db.close();}
+      try{const s={all:(sql,...args)=>db.prepare(sql).all(...args),get:(sql,...args)=>db.prepare(sql).get(...args)},records=snapshotRecords(s);
+        // This export's own job is still running in the snapshot. It is not content.
+        for(const [table,key]of [['jobs','id'],['transfer_packages','job_id']])if(records.tables[table])records.tables[table].rows=records.tables[table].rows.filter(row=>row[key]!==id);
+        selected=selectRecords(records,body);}finally{db.close();}
       const projects=selected.data.tables.projects?.rows??[];
       if(body.kind==='projects'&&body.selection==='specific'&&projects.some(p=>!body.ids.includes(p.id)))throw new TransferError(409,'A required asset belongs to another project. Include that project explicitly to export its dependency.');
       const browser=captureBrowser(body.browser,body,projects.map(p=>p.id)),root=join(temp,'payload');await mkdir(join(root,'data'),{recursive:true});
@@ -125,7 +131,7 @@ export function createContentTransfers({store,dir,publish=()=>{},isWriting=()=>f
       const chosen=scopeData(data,body);stage(id,'Checking selected dependencies and conflicts');
       await store.backup(join(base,'before-'+id+'.sqlite'));
       const full=body.kind==='workspace'&&body.selection==='all'&&manifest.selection==='all';if(full&&body.confirmReplace!==true)throw new TransferError(400,'Review and confirm complete workspace replacement.');
-      const result=await (full?restoreWorkspace:mergeImport)({store,dir,stage:path,manifest,data:chosen,jobId:id,signal,progress:(done,total)=>stage(id,'Restoring files',done,total)});
+      const result=await (full?restoreWorkspace:mergeImport)({store,dir,stage:path,manifest,data:chosen,jobId:id,signal,verify,fault,progress:(done,total)=>stage(id,'Restoring files',done,total)});
       if(result.needsRestart)needsRestart=true;return result;
     });
   }
@@ -136,8 +142,10 @@ export function createContentTransfers({store,dir,publish=()=>{},isWriting=()=>f
     throw new TransferError(400,'Unknown transfer section.');
   }
   function result(id){const row=store.get('SELECT * FROM transfer_packages WHERE job_id=?',id);if(!row)throw new TransferError(404,'Transfer not found.');return {...row,result:row.result?JSON.parse(row.result):null};}
-  async function recover(){await mkdir(base,{recursive:true,mode:0o700});for(const name of await readdir(base)){if(!/^journal-[a-f0-9-]{36}\.json$/.test(name))continue;const journal=join(base,name),value=JSON.parse(await readFile(journal,'utf8'));if(name!=='journal-'+value.jobId+'.json')throw new TransferError(409,'Recovery journal identity mismatch.');if(!Array.isArray(value.created)||value.created.length>20_000)throw new TransferError(409,'Transfer recovery journal needs inspection.');await rollbackJournal(store,dir,value);await rm(journal,{force:true});}}
-  return {busy,needsRestart:()=>needsRestart,recover,catalog,export:exportContent,reserveUpload,upload,preview:previewImport,import:importContent,result,history:()=>store.all('SELECT p.*,j.state,j.stage,j.done,j.total,j.detail FROM transfer_packages p JOIN jobs j ON j.id=p.job_id ORDER BY p.created DESC LIMIT 100').map(r=>({...r,result:r.result?JSON.parse(r.result):null,downloadAvailable:r.direction==='export'&&!!r.result&&existsSync(join(base,r.job_id+'.wanderhub'))})),
+  async function recover(){await mkdir(base,{recursive:true,mode:0o700});for(const name of await readdir(base)){if(!/^journal-[a-f0-9-]{36}\.json$/.test(name))continue;const journal=join(base,name);
+    try{const value=JSON.parse(await readFile(journal,'utf8'));if(name!=='journal-'+value.jobId+'.json')throw new TransferError(409,'Recovery journal identity mismatch.');if(!Array.isArray(value.created)||value.created.length>20_000)throw new TransferError(409,'Transfer recovery journal needs inspection.');await rollbackJournal(store,dir,value);await rm(journal,{force:true});}
+    catch(error){recoveryRequired=true;console.error('[WanderHub] Import recovery is incomplete:',error.code??error.message);}}}
+  return {busy,needsRestart:()=>needsRestart,recoveryRequired:()=>recoveryRequired,recover,catalog,export:exportContent,reserveUpload,upload,preview:previewImport,import:importContent,result,history:()=>store.all('SELECT p.*,j.state,j.stage,j.done,j.total,j.detail FROM transfer_packages p JOIN jobs j ON j.id=p.job_id ORDER BY p.created DESC LIMIT 100').map(r=>({...r,result:r.result?JSON.parse(r.result):null,downloadAvailable:r.direction==='export'&&!!r.result&&existsSync(join(base,r.job_id+'.wanderhub'))})),
     file(id){const item=result(id);if(item.direction!=='export'||!item.result?.file||!existsSync(join(base,id+'.wanderhub')))throw new TransferError(404,'Package is not ready.');return join(base,id+'.wanderhub');},
     cancel(id){const task=active.get(id);if(!task||store.get('SELECT state FROM jobs WHERE id=?',id)?.state!=='running')return false;task.controller.abort();return true;},async close(){closed=true;for(const task of active.values())task.controller.abort();await Promise.all([...active.values()].map(t=>t.promise));},
   };

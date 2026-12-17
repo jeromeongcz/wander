@@ -211,7 +211,7 @@ export async function start({port=4318, dir=join(mainDir,'workspace'), developme
       AND id NOT IN (SELECT job_id FROM sound_jobs);`);
   const getJob = id => get('SELECT * FROM jobs WHERE id=?',id);
   const transfers = createTransfers({store, dir, publish});
-  const contentTransfers = createContentTransfers({store, dir, publish, isWriting:()=>workspaceWrites.size>0});
+  const contentTransfers = createContentTransfers({store, dir, publish, isWriting:()=>workspaceWrites.size>0, verify:()=>bootstrap()});
   const bootstrap = () => {
     const {jobs,notices,unread,...creativeState}=creative.stats();
     const artIds=artwork.jobIds(), soundIds=sound.jobIds(), exp=exporter.stats(), talk=replies.stats(), dna=storyDna.stats();
@@ -404,6 +404,8 @@ export async function start({port=4318, dir=join(mainDir,'workspace'), developme
     const url=new URL(req.url,'http://127.0.0.1');
     const p=url.pathname;
     const method=req.method;
+    // A half-undone import can pair old records with new files. Only status stays readable until a restart finishes it.
+    if(contentTransfers.recoveryRequired()&&p.startsWith('/api/')&&!(['GET','HEAD'].includes(method)&&(['/api/state','/api/events','/api/transfers/history'].includes(p)||idRoute('transfers','/result').test(p))))throw new Fault(409,'Recovery is incomplete. A failed import could not be fully undone, so the workspace is locked. Free up disk space, then restart WanderHub to finish the recovery.');
     if(contentTransfers.needsRestart()&&!p.startsWith('/api/transfers/')&&p!=='/api/state'&&p.startsWith('/api/'))throw new Fault(409,'Workspace restored. Restart WanderHub before continuing.');
     if(!['GET','HEAD'].includes(method)&&contentTransfers.busy()&&!p.startsWith('/api/transfers/')&&!new RegExp('^/api/jobs/'+uuid+'/cancel$').test(p))throw new Fault(409,'A content transfer is in progress. Wait before changing the workspace.');
     if(method==='GET'&&p==='/api/transfers/catalog')return reply(res,200,contentTransfers.catalog(url.searchParams.get('kind')));
@@ -1132,7 +1134,7 @@ export async function start({port=4318, dir=join(mainDir,'workspace'), developme
     });
     await contentTransfers.recover();
     // Recover transfer journals before sweeping files, and retain imported unlinked media.
-    for (const file of await readdir(media)) {
+    for (const file of contentTransfers.recoveryRequired()?[]:await readdir(media)) {
       if (get('SELECT 1 FROM transfer_retained_files WHERE path=?','media/'+file))continue;
       if (new RegExp(`^${uuid}\\.part$`).test(file) || (new RegExp(`^${uuid}$`).test(file) && !get('SELECT id FROM assets WHERE id=?',file) && !mediaCandidates.isKnownFile(file) && !audioSources.isKnownFile(file) && !get('SELECT id FROM project_music WHERE id=?',file)))
         await rm(join(media,file),{force:true});
@@ -1142,7 +1144,7 @@ export async function start({port=4318, dir=join(mainDir,'workspace'), developme
     creative.recover();
     replies.recover();
     storyDna.recover();
-    await exporter.recover();
+    if(!contentTransfers.recoveryRequired())await exporter.recover();
     ready=true;
   } catch (err) {
     if (server.listening) await new Promise(ok=>server.close(ok));
