@@ -24,19 +24,22 @@ export function contentIdentityTokens(data){const out=new Set();for(const spec o
 export function selectRecords(data,{kind,selection,ids=[],modules=MODULE_IDS}){
   if(!['projects','discovery','workspace'].includes(kind)||!['all','specific'].includes(selection)||!Array.isArray(ids)||ids.some(id=>typeof id!=='string')||!Array.isArray(modules)||modules.some(m=>!MODULE_IDS.includes(m)))throw new TransferError(400,'Invalid transfer selection.');
   const nodes=nodesFor(data),byKey=new Map(nodes.map(n=>[n.key,n])),identities=new Map(),owners=new Map();
-  const ownColumns=new Set(['project_id','scene_id','job_id','profile_id','conversation_id','message_id','reference_id','requirement_id','narration_id']);
+  // Reverse traversal is ownership, not every consumer of a shared identity.
+  // In particular audio_generations.reference_id consumes an asset; it does not belong to it.
+  const parents={project_id:['projects'],scene_id:['scenes'],job_id:['jobs','creative_jobs','export_jobs','discovery_jobs','dna_jobs'],profile_id:['voice_profiles','dna_profiles'],conversation_id:['discovery_conversations'],message_id:['discovery_messages'],reference_id:['dna_references'],requirement_id:['asset_requirements'],narration_id:['narrations']};
   for(const n of nodes){if(n.pk.length===1){const v=n.row[n.pk[0]];if(typeof v==='string'){if(!identities.has(v))identities.set(v,[]);identities.get(v).push(n);}}
     if(n.table==='dna_transcripts'&&n.row.sha256){if(!identities.has(n.row.sha256))identities.set(n.row.sha256,[]);identities.get(n.row.sha256).push(n);}
-    for(const [column,v]of Object.entries(n.row))if((ownColumns.has(column)||(n.table==='library_entries'&&column==='asset_id'))&&typeof v==='string'){if(!owners.has(v))owners.set(v,[]);owners.get(v).push(n);}}
+    for(const [column,v]of Object.entries(n.row))if(typeof v==='string')for(const parent of (n.table==='library_entries'&&column==='asset_id'?['assets']:parents[column]??[])){const key=parent+':'+v;if(!owners.has(key))owners.set(key,[]);owners.get(key).push(n);}}
   const requested=new Set(ids),roots=nodes.filter(n=>kind==='projects'?n.table==='projects'&&(selection==='all'||requested.has(n.row.id)):kind==='discovery'?['discovery_saved','discovery_conversations','dna_profiles'].includes(n.table)&&(selection==='all'||requested.has(n.row.id)):selection==='all'||modules.includes(TABLE_MODULE[n.table]));
   if(kind==='discovery'&&selection==='all')roots.push(...nodes.filter(n=>['dna_analyses','dna_transcripts'].includes(n.table)));
-  if(!roots.length)throw new TransferError(400,'Select at least one available item.');
+  // A selected workspace module can contain browser state or unlinked files without any DB rows.
+  if(!roots.length&&!(kind==='workspace'&&(selection==='all'||modules.length)))throw new TransferError(400,'Select at least one available item.');
   if(kind!=='workspace'&&selection==='specific'&&[...requested].some(id=>!roots.some(n=>n.row.id===id)))throw new TransferError(409,'Selected content changed. Refresh the list.');
   const selected=new Set(),queue=[...roots];
   for(let i=0;i<queue.length;i++){const n=queue[i];if(selected.has(n.key))continue;selected.add(n.key);
     const links=tokens(n.row);if(n.table==='dna_references')for(const text of [n.row.original,n.row.edited])if(typeof text==='string')links.add(createHash('sha256').update(analysisVersion+'\0'+text).digest('hex'));
     for(const value of links)for(const dep of identities.get(value)??[])if(dep.key!==n.key){n.dependencies.add(dep.key);if(!selected.has(dep.key))queue.push(dep);}
-    if(n.pk.length===1){const value=n.row[n.pk[0]];for(const child of owners.get(value)??[]){n.dependencies.add(child.key);if(!selected.has(child.key))queue.push(child);}}
+    if(n.pk.length===1){const value=n.row[n.pk[0]];for(const child of owners.get(n.table+':'+value)??[]){n.dependencies.add(child.key);if(!selected.has(child.key))queue.push(child);}}
     if(queue.length>1_000_000)throw new TransferError(413,'Dependency graph exceeds V1 limits.');
   }
   const kept=nodes.filter(n=>selected.has(n.key)),tables={};

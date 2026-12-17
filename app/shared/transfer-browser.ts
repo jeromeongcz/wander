@@ -8,6 +8,15 @@ export function captureTransferBrowser(storage:Storage):Record<string,string>{co
 export function applyTransferBrowser(storage:Storage,incoming:Record<string,string>,replace:boolean,complete=false){
  const previous=captureTransferBrowser(storage),next=complete?incoming:replace?{...previous,...incoming}:{...incoming,...previous};
  for(const [key,value]of Object.entries(next))if(!browserOwner(key)||typeof value!=='string')throw Error('Invalid browser settings in this package.');
+ const affected=[...new Set([...Object.keys(previous),...Object.keys(next)])];
  try{if(complete)storage.setItem('wanderhub.restore.browserSafety',JSON.stringify(previous));if(complete)for(const key of Object.keys(previous))storage.removeItem(key);for(const [key,value]of Object.entries(next))storage.setItem(key,value);}
- catch(error){for(const key of Object.keys(next))if(!(key in previous))storage.removeItem(key);for(const [key,value]of Object.entries(previous))storage.setItem(key,value);throw Error('Content was imported, but this browser could not restore settings. Existing browser values were recovered. Keep the package and retry on a browser with enough storage.');}
+ catch{
+  // Remove changed values before restoring originals, so larger imported drafts cannot block rollback.
+  // If the initial safety write failed, the original values are still intact and need no writes.
+  const intact=()=>affected.every(key=>storage.getItem(key)===(previous[key]??null));
+  let recovered=false;
+  try{if(!intact()){for(const key of affected)storage.removeItem(key);for(const [key,value]of Object.entries(previous))storage.setItem(key,value);}recovered=intact();}catch{/* Storage can remain unavailable; never claim rollback succeeded in that case. */}
+  throw Error(recovered?'Content was imported, but this browser could not restore settings. Existing browser values were recovered. Keep the package and retry on a browser with enough storage.':'Content was imported, but browser settings could not be recovered completely. Keep the package. For a complete restore, the previous values may be available in wanderhub.restore.browserSafety.');
+ }
+ return affected.filter(key=>previous[key]!==next[key]);
 }

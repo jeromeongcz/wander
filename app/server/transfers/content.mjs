@@ -12,13 +12,14 @@ import {sha256,copyChecked,writePackage,readPackage} from './archive.mjs';
 import {inspectWorkspace} from './inspection.mjs';
 import {validateRecords, rootsFor, conflicts, scopeData, mergeImport, restoreWorkspace, rollbackJournal} from './import.mjs';
 
-export function createContentTransfers({store,dir,publish=()=>{}}){
+export function createContentTransfers({store,dir,publish=()=>{},isWriting=()=>false}){
   store.exec(`CREATE TABLE IF NOT EXISTS transfer_packages(job_id TEXT PRIMARY KEY REFERENCES jobs(id), direction TEXT NOT NULL, kind TEXT NOT NULL, result TEXT, created INTEGER NOT NULL)`);
   store.exec(`CREATE TABLE IF NOT EXISTS transfer_uploads(id TEXT PRIMARY KEY REFERENCES jobs(id), manifest TEXT NOT NULL, created INTEGER NOT NULL); CREATE TABLE IF NOT EXISTS transfer_commits(job_id TEXT PRIMARY KEY, created INTEGER NOT NULL)`);
-  const base=join(dir,'transfers'), jobs=createGlobalJobs({store,publish}),active=new Map();let closed=false, needsRestart=false;
+  store.exec('CREATE TABLE IF NOT EXISTS transfer_retained_files(path TEXT PRIMARY KEY, bytes INTEGER NOT NULL, sha256 TEXT NOT NULL)');
+  const base=join(dir,'transfers'), jobs=createGlobalJobs({store,publish}),active=new Map(),pendingUploads=new Map();let closed=false, needsRestart=false;
   const note=(id,title,detail)=>store.run('INSERT INTO notices VALUES (?,?,?,?,?,0)',randomUUID(),id,title,detail,Date.now());
   function busy(){return [...active.keys()].some(id=>store.get('SELECT state FROM jobs WHERE id=?',id)?.state==='running');}
-  function ensureIdle(){if(needsRestart)throw new TransferError(409,'Restart WanderHub to use the restored workspace.');if(closed)throw new TransferError(503,'Transfers are shutting down.');if(busy()||['jobs','creative_jobs','export_jobs','discovery_jobs','dna_jobs'].some(t=>store.get("SELECT 1 FROM sqlite_master WHERE name=?",t)&&store.get('SELECT 1 FROM "'+t+'" WHERE state IN (\'running\',\'queued\') LIMIT 1')))throw new TransferError(409,'Wait for running or queued jobs to finish before transferring content.');}
+  function ensureIdle(){if(needsRestart)throw new TransferError(409,'Restart WanderHub to use the restored workspace.');if(closed)throw new TransferError(503,'Transfers are shutting down.');if(isWriting()||busy()||['jobs','creative_jobs','export_jobs','discovery_jobs','dna_jobs'].some(t=>store.get("SELECT 1 FROM sqlite_master WHERE name=?",t)&&store.get('SELECT 1 FROM "'+t+'" WHERE state IN (\'running\',\'queued\') LIMIT 1')))throw new TransferError(409,'Wait for running or queued jobs to finish before transferring content.');}
   const stage=(id,label,done=0,total=1)=>jobs.stageJob(id,label,done,total);
   function launch(name,kind,direction,work){
     ensureIdle();const id=jobs.startJob(name,'Preparing transfer',1),controller=new AbortController(),task={controller,promise:null};active.set(id,task);
@@ -52,28 +53,65 @@ export function createContentTransfers({store,dir,publish=()=>{}}){
       // Candidate source/video/thumb names and external recordings are not always asset rows.
       const tokens=contentIdentityTokens(selected.data);
       for(const name of await readdir(join(dir,'media')).catch(e=>{if(e.code==='ENOENT')return [];throw e;}))if(tokens.has(name)||tokens.has(name.split('.')[0]))needed.add('media/'+name);
+      for(const row of tables.transfer_retained_files?.rows??[])needed.add(row.path);
       for(const row of tables.dna_media?.rows??[])if(row.has_file)needed.add('story-dna/'+row.sha256);
       for(const row of tables.export_jobs?.rows??[])for(const suffix of ['.mp4','.srt'])if(await lstat(join(dir,'exports',row.id+suffix)).catch(()=>null))needed.add('exports/'+row.id+suffix);
       let done=0;for(const path of needed){signal.throwIfAborted();portablePath(path);stage(id,'Copying content',done,needed.size||1);
         const space=await statfs(dir),size=(await lstat(join(dir,path))).size;if(size+1024**2>space.bavail*space.bsize)throw new TransferError(413,'Not enough disk space to stage this export.');const info=await copyChecked(join(dir,path),join(root,path),{signal});files.push({path,...info,module:workspacePolicy(path).module});done++;}
-      const modules=body.kind==='workspace'&&body.selection==='all'?[...MODULE_IDS]:[...new Set(['system',...selected.nodes.map(n=>n.module),...files.map(f=>f.module)])];
+      const modules=body.kind==='workspace'&&body.selection==='all'?[...MODULE_IDS]:[...new Set(['system',...(body.kind==='workspace'?body.modules??[]:[]),...selected.nodes.map(n=>n.module),...files.map(f=>f.module)])];
       const manifest={format:'wanderhub',version:1,registryVersion:1,kind:body.kind,selection:body.selection,createdAt:new Date().toISOString(),modules,files,records:selected.nodes,approvals:[]};
       stage(id,'Writing portable package');const pending=join(temp,'package.part');await writePackage(pending,manifest,root,{signal});signal.throwIfAborted();
       await rename(pending,join(base,id+'.wanderhub'));return {file:id+'.wanderhub',kind:body.kind,projects:projects.length,records:manifest.records.length,files:files.length,bytes:files.reduce((n,f)=>n+f.bytes,0),exclusions:metadata.exclusions,message:'Portable package is ready to download.'};
     });
   }
-  async function upload(req){
-    const started=launch('Inspecting imported package','projects','inspect',async({id,temp,signal})=>{
+  async function inspectUpload(req,{id,temp,signal}){
+    const onAborted=()=>active.get(id)?.controller.abort(),abort=()=>req.destroy();
+    let saved=null,recorded=false;
+    req.once('aborted',onAborted);signal.addEventListener('abort',abort,{once:true});
+    try{
+      if(req.aborted)onAborted();
+      signal.throwIfAborted();
       const file=join(temp,'incoming.wanderhub'),handle=await import('node:fs/promises').then(fs=>fs.open(file,'wx',0o600));let received=0;
-      const onAborted=()=>active.get(id)?.controller.abort();req.once('aborted',onAborted);const abort=()=>req.destroy();signal.addEventListener('abort',abort,{once:true});
-      try{const limit=PACKAGE_LIMIT,available=await statfs(dir);for await(const chunk of req){signal.throwIfAborted();received+=chunk.length;if(received>limit||received>available.bavail*available.bsize/2)throw new TransferError(413,'Package exceeds the upload limit or available disk space.');await handle.writeFile(chunk);stage(id,'Receiving package',received,Number(req.headers['content-length'])||null);}await handle.sync();}finally{signal.removeEventListener('abort',abort);req.removeListener('aborted',onAborted);await handle.close();}
-      stage(id,'Checking package checksums');const unpacked=join(temp,'unpacked');await mkdir(unpacked);const manifest=await readPackage(file,unpacked,{signal});
+      try{const limit=PACKAGE_LIMIT,available=await statfs(dir);for await(const chunk of req){signal.throwIfAborted();received+=chunk.length;if(received>limit||received>available.bavail*available.bsize/2)throw new TransferError(413,'Package exceeds the upload limit or available disk space.');await handle.writeFile(chunk);stage(id,'Receiving package',received,Number(req.headers['content-length'])||null);}await handle.sync();}finally{await handle.close();}
+      stage(id,'Checking package checksums');signal.throwIfAborted();const unpacked=join(temp,'unpacked');await mkdir(unpacked);const manifest=await readPackage(file,unpacked,{signal});
       const entry=manifest.files.find(f=>f.path==='data/records.json');if(!entry||entry.bytes>128*1024**2)throw new TransferError(422,'Package record payload is missing or too large.');
-      let data;try{data=JSON.parse(await readFile(join(unpacked,'data','records.json'),'utf8'));}catch{throw new TransferError(422,'Invalid package records.');}validateRecords(store,data,manifest);
+      let data;try{data=JSON.parse(await readFile(join(unpacked,'data','records.json'),'utf8'));}catch{throw new TransferError(422,'Invalid package records.');}validateRecords(store,data,manifest);signal.throwIfAborted();
       if(!['projects','discovery','workspace'].includes(manifest.kind))throw new TransferError(422,'Unsupported content package.');
-      const saved=join(base,'upload-'+id);await rename(unpacked,saved);store.run('INSERT INTO transfer_uploads VALUES (?,?,?)',id,JSON.stringify(manifest),Date.now());
+      saved=join(base,'upload-'+id);await rename(unpacked,saved);signal.throwIfAborted();store.run('INSERT INTO transfer_uploads VALUES (?,?,?)',id,JSON.stringify(manifest),Date.now());recorded=true;
       return {uploadId:id,kind:manifest.kind,items:manifest.kind==='workspace'?catalog('workspace').items.filter(i=>manifest.modules.includes(i.id)):rootsFor(data,manifest.kind),conflicts:conflicts(store,data).length,message:'Package verified. Choose content to import; nothing has been imported yet.'};
-    });const task=active.get(started.jobId);await task.promise;const job=store.get('SELECT * FROM jobs WHERE id=?',started.jobId);if(job.state!=='completed')throw new TransferError(422,job.detail??'Upload did not finish.');return started;
+    }finally{req.removeListener('aborted',onAborted);signal.removeEventListener('abort',abort);if(saved&&!recorded)await rm(saved,{recursive:true,force:true});}
+  }
+  // Reserve the job before sending bytes, so verification can always be cancelled by ID.
+  function reserveUpload(body){
+    if(!body||!['projects','discovery','workspace'].includes(body.kind))throw new TransferError(400,'Choose a transfer section.');
+    const slot={request:null,receive:null,taken:false};
+    const started=launch('Inspecting imported package',body.kind,'inspect',async context=>{
+      stage(context.id,'Waiting for package upload');
+      const req=await new Promise((resolve,reject)=>{
+        let timer;const cleanup=()=>{clearTimeout(timer);context.signal.removeEventListener('abort',abort);};
+        const abort=()=>{cleanup();reject(context.signal.reason);};
+        slot.receive=req=>{cleanup();resolve(req);};
+        timer=setTimeout(()=>{cleanup();reject(new TransferError(408,'No package was received. Choose the file again.'));},120_000);timer.unref?.();
+        context.signal.addEventListener('abort',abort,{once:true});
+        if(context.signal.aborted)abort();else if(slot.request)slot.receive(slot.request);
+      });
+      return inspectUpload(req,context);
+    });
+    pendingUploads.set(started.jobId,slot);
+    const clean=()=>pendingUploads.delete(started.jobId);active.get(started.jobId).promise.then(clean,clean);
+    return started;
+  }
+  async function upload(req,reservedId){
+    let started;
+    if(reservedId!==undefined){
+      const slot=pendingUploads.get(reservedId),task=active.get(reservedId);
+      if(!slot||!task||task.controller.signal.aborted)throw new TransferError(404,'Upload job is no longer available. Choose the file again.');
+      if(slot.taken)throw new TransferError(409,'This upload job already received a file.');
+      slot.taken=true;slot.request=req;slot.receive?.(req);started={jobId:reservedId};
+    }else started=launch('Inspecting imported package','projects','inspect',context=>inspectUpload(req,context));
+    const task=active.get(started.jobId),abort=()=>req.destroy();task.controller.signal.addEventListener('abort',abort,{once:true});
+    try{await task.promise;const job=store.get('SELECT * FROM jobs WHERE id=?',started.jobId);if(job.state!=='completed')throw new TransferError(422,job.detail??'Upload did not finish.');return started;}
+    finally{task.controller.signal.removeEventListener('abort',abort);}
   }
   function previewImport(body){
     if(!body||typeof body.uploadId!=='string'||!/^[a-f0-9-]{36}$/.test(body.uploadId))throw new TransferError(400,'Choose a verified package.');
@@ -99,7 +137,7 @@ export function createContentTransfers({store,dir,publish=()=>{}}){
   }
   function result(id){const row=store.get('SELECT * FROM transfer_packages WHERE job_id=?',id);if(!row)throw new TransferError(404,'Transfer not found.');return {...row,result:row.result?JSON.parse(row.result):null};}
   async function recover(){await mkdir(base,{recursive:true,mode:0o700});for(const name of await readdir(base)){if(!/^journal-[a-f0-9-]{36}\.json$/.test(name))continue;const journal=join(base,name),value=JSON.parse(await readFile(journal,'utf8'));if(name!=='journal-'+value.jobId+'.json')throw new TransferError(409,'Recovery journal identity mismatch.');if(!Array.isArray(value.created)||value.created.length>20_000)throw new TransferError(409,'Transfer recovery journal needs inspection.');await rollbackJournal(store,dir,value);await rm(journal,{force:true});}}
-  return {busy,needsRestart:()=>needsRestart,recover,catalog,export:exportContent,upload,preview:previewImport,import:importContent,result,history:()=>store.all('SELECT p.*,j.state,j.stage,j.done,j.total,j.detail FROM transfer_packages p JOIN jobs j ON j.id=p.job_id ORDER BY p.created DESC LIMIT 100').map(r=>({...r,result:r.result?JSON.parse(r.result):null,downloadAvailable:r.direction==='export'&&!!r.result&&existsSync(join(base,r.job_id+'.wanderhub'))})),
+  return {busy,needsRestart:()=>needsRestart,recover,catalog,export:exportContent,reserveUpload,upload,preview:previewImport,import:importContent,result,history:()=>store.all('SELECT p.*,j.state,j.stage,j.done,j.total,j.detail FROM transfer_packages p JOIN jobs j ON j.id=p.job_id ORDER BY p.created DESC LIMIT 100').map(r=>({...r,result:r.result?JSON.parse(r.result):null,downloadAvailable:r.direction==='export'&&!!r.result&&existsSync(join(base,r.job_id+'.wanderhub'))})),
     file(id){const item=result(id);if(item.direction!=='export'||!item.result?.file||!existsSync(join(base,id+'.wanderhub')))throw new TransferError(404,'Package is not ready.');return join(base,id+'.wanderhub');},
     cancel(id){const task=active.get(id);if(!task||store.get('SELECT state FROM jobs WHERE id=?',id)?.state!=='running')return false;task.controller.abort();return true;},async close(){closed=true;for(const task of active.values())task.controller.abort();await Promise.all([...active.values()].map(t=>t.promise));},
   };

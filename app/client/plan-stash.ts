@@ -36,6 +36,12 @@ export function createPlanStash(storage:()=>Storage|undefined){
       memory.delete(project);unstored.delete(project);
       try{storage()?.removeItem(name(project));}catch{/* storage unavailable */}
     },
+    /** Forget only cached values; imported browser values must remain on disk. */
+    invalidateBrowserKeys(keys:string[]){
+      for(const key of keys)if(key.startsWith('wanderer.planEdits.')){
+        const project=key.slice('wanderer.planEdits.'.length);memory.delete(project);unstored.delete(project);
+      }
+    },
     /** True when a reload would lose edits because the browser could not store them. */
     atRisk:()=>unstored.size>0,
   };
