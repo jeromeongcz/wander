@@ -1,3 +1,9 @@
+## Unified Prompt & Upload UI/UX V1 — Phase 1 (2026-12-17)
+
+- Source implementation committed: shared whole-shot prompt layout primitives, individual image/video and reference dialog migration, responsive theme styles, reference preview/download/copy actions, exact raw text and existing editable prompt workflow.
+- Added focused browser assertions for two-panel layout and lossless Overview / Full Prompt / Raw Text switching. No prompt compiler, motion policy, database or upload changes. Individual and reference dialogs initially display Full Prompt to preserve immediate access to the existing text editor/viewer; whole-shot/scene keep Overview.
+- Verification pending: GitHub Actions runs requested by the branch commits; no local executable checkout, browser visual comparison, or macOS/Windows acceptance performed here. Phase 1 is not marked fully verified. Phase 2 not started; no merge.
+
 ## Unified Prompt & Upload UI/UX V1 — Phase 0 (2026-12-17)
 
 - Dedicated branch based on main `0618f3b`; read-only source review and [roadmap](ROADMAP-UNIFIED-PROMPT-UPLOAD-UI-V1.md) recorded. Existing whole-shot prompt layout, external prompt selector, upload dialogs, batch approval helper, keyframe controls and audio grouping identified for reuse.
