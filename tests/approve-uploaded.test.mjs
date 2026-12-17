@@ -75,3 +75,7 @@ test('a picture that was already prepared is still approved when approval is ret
   assert.deepEqual(await approveUploaded([{key:'open',id:'a'}],s.options),{approved:1,failed:0});
   assert.equal(s.notes.open,'Approved');
 });
+test('the retry also carries on when the message arrives with extra text around it',async()=>{
+  const s=server({refuse:{p:'Request failed: No generated frames in this scope need preparation. (409)'}});
+  assert.deepEqual(await approveUploaded([{key:'open',id:'a'}],s.options),{approved:1,failed:0});
+});

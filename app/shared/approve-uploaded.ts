@@ -50,7 +50,7 @@ export async function approveUploaded(pictures:readonly UploadedPicture[],{proje
     }
   }catch(error){
     // The server has nothing left to prepare when an earlier attempt already did: carry on to approval.
-    if(reason(error)!==nothingToPrepare){for(const {key} of frames)fail(key,reason(error));return finished();}
+    if(!reason(error).includes(nothingToPrepare)){for(const {key} of frames)fail(key,reason(error));return finished();}
   }
   for(const {key} of frames)report(key,'Waiting');
   const missed=new Set<string>();
