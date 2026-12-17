@@ -58,7 +58,7 @@ const sql = (f, fn) => { const db = new DatabaseSync(join(f.dir, 'wanderer.sqlit
 test('/api/state?project= carries the full creative plan of that project only', async t => {
   const f = await app(t);
   const a = await project(f, 'a'), b = await project(f, 'b');
-  sql(f, db => { for (const id of [a, b]) db.prepare('INSERT INTO creative_plans(project_id,config,draft,version) VALUES (?,?,?,3)').run(id, JSON.stringify(configDefault), JSON.stringify({ schemaVersion: 2, title: 'plan', characters: [], environments: [], scenes: [], marker: 'draft-of-' + id })); });
+  sql(f, db => { for (const id of [a, b]) db.prepare('INSERT INTO creative_plans(project_id,config,draft,version) VALUES (?,?,?,3)').run(id, JSON.stringify(configDefault), JSON.stringify({ schemaVersion: 2, title: 'plan', logline: '', storyArc: '', characters: [], environments: [], scenes: [], marker: 'draft-of-' + id })); });
   const open = (await f.get('/state?project=' + a)).body;
   assert.equal(open.creative[a].draft.marker, 'draft-of-' + a);
   assert.equal(open.creative[a].summary, undefined);

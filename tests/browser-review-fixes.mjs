@@ -73,3 +73,18 @@ test('a corrupt current-schema draft shows the recovery notice and lets another 
   const verify=new DatabaseSync(join(f.dir,'wanderer.sqlite'));
   try{assert.equal(verify.prepare('SELECT draft FROM creative_plans WHERE project_id=?').get(ids.Broken).draft,damaged);}finally{verify.close();}
 });
+
+for(const brokenField of ['dialogue','sourceIds','incomplete-shot'])test(`missing ${brokenField} cannot crash the plan workspace`,async t=>{
+  const {newScene}=await import('../app/shared/creative-v2.ts');
+  const {f,ids,page}=await open(t,{Broken:good,Fine:good});
+  const scene={title:'Scene',seconds:5,beat:'',narration:'',dialogue:[],characters:[],environment:'',shot:'',art:'',motion:'',transition:'Cut',audio:'',sourceIds:[],production:newScene(5)};
+  if(brokenField==='incomplete-shot')scene.production.shots=[{id:'shot',title:'Shot',seconds:5}];else delete scene[brokenField];
+  const damaged=JSON.stringify({schemaVersion:2,title:'Damaged',logline:'',storyArc:'',characters:[],environments:[],scenes:[scene]});
+  const db=new DatabaseSync(join(f.dir,'wanderer.sqlite'));db.prepare('UPDATE creative_plans SET draft=? WHERE project_id=?').run(damaged,ids.Broken);db.close();
+  const errors=[];page.on('pageerror',error=>errors.push(error.message));
+  await page.goto(f.url()+'/#project='+ids.Broken);
+  await page.getByRole('alert').filter({hasText:'creative plan could not be read'}).waitFor();
+  await page.evaluate(id=>{location.hash='project='+id;},ids.Fine);
+  await page.locator('.creative-studio').waitFor();assert.deepEqual(errors,[]);
+  const verify=new DatabaseSync(join(f.dir,'wanderer.sqlite'));try{assert.equal(verify.prepare('SELECT draft FROM creative_plans WHERE project_id=?').get(ids.Broken).draft,damaged);}finally{verify.close();}
+});

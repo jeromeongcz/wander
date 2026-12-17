@@ -4,23 +4,27 @@ import {DatabaseSync} from 'node:sqlite';
 import {join} from 'node:path';
 import {app} from './helpers/app-fixtures.mjs';
 import {configDefault} from '../app/shared/creative.ts';
+import {newScene,newIdentity,emptyVisual} from '../app/shared/creative-v2.ts';
 import {assertReadablePlan} from '../app/server/creative/readable-plan.mjs';
 
+const completeScene=()=>({title:'Scene',seconds:5,beat:'',narration:'',dialogue:[],characters:[],environment:'',shot:'',art:'',motion:'',transition:'Cut',audio:'',sourceIds:[],production:newScene(5,true)});
 const valid=()=>({schemaVersion:2,title:'Saved plan',logline:'',storyArc:'',characters:[],environments:[],scenes:[]});
 const sql=(f,fn)=>{const db=new DatabaseSync(join(f.dir,'wanderer.sqlite'));try{return fn(db);}finally{db.close();}};
 const project=async(f,title)=>(await f.post('/projects',{title,kind:'Folklore',format:'16:9'})).body.id;
 const config={...configDefault,details:{fields:{'Production plan format':'sequences'}}};
 
 test('read safety checks preserve unfinished creative choices, receipts and additive metadata byte-for-byte',()=>{
-  const draft={...valid(),characters:[{name:'Hero',description:'',identity:{id:'stable-id',fields:{Age:''},referenceIds:[],referenceUses:[],approved:true}}],props:[{name:'Prop',description:'',fields:{Materials:''}}],artDirection:{fields:{},approved:true},stagedPlanning:{approvedScript:'existing-receipt',planned:{scene:'existing-basis'}},extraFutureField:{keep:true},scenes:[{title:'',seconds:-1,narration:'',characters:[],dialogue:[],production:{id:'stable-scene',shots:[]}}]};
+  const draft={...valid(),characters:[{name:'Hero',description:'',identity:{...newIdentity(),id:'stable-id',fields:{Age:''},approved:true}}],props:[{...newIdentity(),name:'Prop',description:'',fields:{Materials:''}}],artDirection:{...emptyVisual(),approved:true},stagedPlanning:{approvedScript:'existing-receipt',planned:{scene:'existing-basis'}},extraFutureField:{keep:true},scenes:[{...completeScene(),seconds:-1}]};
   const before=JSON.stringify(draft);assert.doesNotThrow(()=>assertReadablePlan(draft));assert.equal(JSON.stringify(draft),before,'structural checks neither normalize nor enforce creative approval');
 });
 
 for(const [name,change] of [
   ['numeric scene collection',d=>d.scenes=5],['missing character collection',d=>delete d.characters],
   ['null scene member',d=>d.scenes=[null]],['non-object profile',d=>d.characters=['hero']],
-  ['non-string identity field',d=>d.characters=[{name:'Hero',identity:{fields:{Age:75}}}]],
-  ['non-array shot collection',d=>d.scenes=[{production:{shots:5}}]],
+  ['non-string identity field',d=>d.characters=[{name:'Hero',description:'',identity:{...newIdentity(),fields:{Age:75}}}]],
+  ['non-array shot collection',d=>{d.scenes=[completeScene()];d.scenes[0].production.shots=5;}],
+  ...['dialogue','sourceIds','characters'].map(key=>['missing scene '+key,d=>{d.scenes=[completeScene()];delete d.scenes[0][key];}]),
+  ['incomplete shot',d=>{d.scenes=[completeScene()];d.scenes[0].production.shots=[{id:'shot-id',title:'Shot',seconds:5}];}],
 ])test(`current-schema ${name} is isolated without changing stored data or other projects`,async t=>{
   const f=await app(t),bad=await project(f,'Damaged'),healthy=await project(f,'Healthy');
   const draft=valid();change(draft);const bytes=JSON.stringify(draft);
@@ -35,4 +39,33 @@ test('malformed current-schema approved history is isolated without rewriting th
   sql(f,db=>{db.prepare('INSERT INTO creative_plans(project_id,config,draft,version) VALUES (?,?,?,2)').run(id,JSON.stringify(config),JSON.stringify(valid()));db.prepare('INSERT INTO creative_history(project_id,version,draft,approved,created) VALUES (?,1,?,42,1)').run(id,damaged);});
   assert.equal((await f.get('/state?project='+id)).body.creative[id].unreadable,true);
   sql(f,db=>assert.equal(db.prepare('SELECT draft FROM creative_history WHERE project_id=?').get(id).draft,damaged));
+});
+
+// Use the app's public constructors to exercise every required core field, not just the reported examples.
+test('every required Draft, scene, production, shot, identity and sequence field is enforced',t=>{
+  const base={...valid(),characters:[{name:'Hero',description:'',identity:newIdentity()}],scenes:[completeScene()]};
+  const contracts=[
+    ['plan',d=>d,['schemaVersion','title','logline','storyArc','characters','environments','scenes']],
+    ['scene',d=>d.scenes[0],['title','seconds','beat','narration','dialogue','characters','environment','shot','art','motion','transition','audio','sourceIds']],
+    ['production',d=>d.scenes[0].production,Object.keys(base.scenes[0].production)],
+    ['shot',d=>d.scenes[0].production.shots[0],Object.keys(base.scenes[0].production.shots[0]).filter(key=>key!=='sequences')],
+    ['identity',d=>d.characters[0].identity,Object.keys(base.characters[0].identity)],
+    ['sequence',d=>d.scenes[0].production.shots[0].sequences[0],Object.keys(base.scenes[0].production.shots[0].sequences[0]).filter(key=>!['fullFrame','frameHint'].includes(key))],
+  ];
+  assert.doesNotThrow(()=>assertReadablePlan(base));let count=0;
+  for(const [name,select,keys] of contracts)for(const key of keys){
+    const original=select(base)[key],wrongType=Array.isArray(original)?{}:typeof original==='object'?[]:typeof original==='string'?0:'wrong type';
+    for(const wrong of ['missing',null,wrongType]){
+      const draft=structuredClone(base),record=select(draft);if(wrong==='missing')delete record[key];else record[key]=wrong;
+      assert.throws(()=>assertReadablePlan(draft),TypeError,`${name}.${key} must reject ${String(wrong)}`);count++;
+    }
+  }
+  t.diagnostic(`Checked ${count} required-field deletion/type cases`);
+});
+
+test('historical derived-hint omission stays readable for the existing repair workflow',()=>{
+  const draft={...valid(),scenes:[completeScene()]};
+  delete draft.scenes[0].production.shots[0].sequences[0].frameHint;
+  const before=JSON.stringify(draft);assert.doesNotThrow(()=>assertReadablePlan(draft));assert.equal(JSON.stringify(draft),before);
+  draft.scenes[0].production.shots[0].sequences[0].frameHint='damaged';assert.throws(()=>assertReadablePlan(draft),TypeError);
 });

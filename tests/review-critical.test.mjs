@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import net from 'node:net';
+import {once} from 'node:events';
 import { spawn } from 'node:child_process';
 import { mkdtemp, rm, readFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
@@ -20,7 +21,15 @@ test('a request target that is not a valid URL is refused and the server keeps r
   // A child process: the bug is an uncaught exception, which would take the test runner with it.
   const child = spawn(process.execPath, [fileURLToPath(new URL('../app/server/index.mjs', import.meta.url))],
     { env: { ...process.env, WANDERER_DATA_DIR: dir, WANDERER_PORT: String(port), WANDERER_LOCK_DIR: join(dir, 'locks') }, stdio: 'ignore' });
-  t.after(async () => { child.kill(); await rm(dir, { recursive: true, force: true }); });
+  t.after(async () => {
+    if(child.exitCode===null&&child.signalCode===null){
+      const closed=once(child,'close');
+      child.kill();
+      const force=setTimeout(()=>child.kill('SIGKILL'),5000);
+      try{await closed;}finally{clearTimeout(force);}
+    }
+    await rm(dir,{recursive:true,force:true,maxRetries:5,retryDelay:100});
+  });
   const ok = () => fetch(`http://127.0.0.1:${port}/api/state`).then(r => r.status === 200, () => false);
   await until(ok, 'server did not start', 20000);
   const answer = await new Promise((resolve, reject) => {
