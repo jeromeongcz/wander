@@ -47,10 +47,10 @@ const suggestionFor:Record<string,string>={
  anatomy:'Correct the body pose and anatomy, including hands.',
  count:'Correct the number of characters to match this state.',
  framing:'Correct character position and framing to match this state.',
- action:'Increase movement visibility: show each character’s assigned action clearly.',
- progression:'Increase movement visibility compared with the preceding state.',
+ action:'Increase movement visibility: show each character’s assigned action clearly. Walking characters should show stride and feet changing position.',
+ progression:'Increase movement visibility compared with the preceding state. Match the planned direction of movement, and show enough displacement to read it.',
  object:'Correct the object appearance and interaction so the object is in its state for this moment.',
- preservation:'Preserve stationary characters in their preceding positions.',
+ preservation:'Preserve stationary characters in their preceding positions. Surroundings and architecture should stay still unless the planned movement moves them.',
  continuity:'Improve continuity with the preceding keyframe.',
  environment:'Improve environment continuity with the preceding state.',
  style:'Match the project rendering style.',
@@ -59,7 +59,7 @@ const suggestionFor:Record<string,string>={
  reference:'Remove the unwanted reference pose or background.',
  cropping:'Keep required subjects inside the frame.',
  text:'Correct the required visible text.',
- playback:'Make the change larger so it reads at playback speed.',
+ playback:'Make the change larger so it reads at playback speed. Check that the world rule is followed: movement must go the way the approved rule says, for the subjects it affects only.',
 };
 /** Deterministic suggested corrections for each criterion marked as an issue, in criteria order. The user edits them before use. */
 export function correctionSuggestions(checks:Partial<Record<string,VisualReviewChoice>>){

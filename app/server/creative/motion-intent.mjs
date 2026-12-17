@@ -35,8 +35,18 @@ export function validateMotionIntents(input,{sequences=[],seconds,subjects,actio
     const rawSequenceIds=raw.sequenceIds??[];
     if(!Array.isArray(rawSequenceIds)||rawSequenceIds.length>32||rawSequenceIds.some(x=>!key(x)))bad('sequence references');
     const actionIds=[...new Set(raw.actionIds.map(x=>ai?(actionRefs.get(x)??x):x))];
+    let steps;
+    if(raw.steps!==undefined&&raw.steps!==null){
+      if(!Array.isArray(raw.steps)||raw.steps.length>16)bad('steps');
+      let last=-Infinity;
+      steps=raw.steps.map(step=>{
+        if(!step||typeof step!=='object'||!Number.isFinite(step.at)||step.at<=last||step.at<raw.start||step.at>=raw.end||typeof step.visible!=='string'||!step.visible.trim()||step.visible.length>200)bad('steps');
+        checkText(step.visible,'Movement step');last=step.at;
+        return {at:step.at,visible:step.visible.trim()};
+      });
+    }
     const {sequenceIds,coverage,reason}=evaluateMotionAtExportRates({...raw,subjectId,type,actionIds,sequenceIds:rawSequenceIds},sequences,true,{seconds,subjects});
     return {...(planning&&Object.keys(planning).length?{planning}:{}),id:raw.id,subjectId,type,visible:raw.visible.trim(),start:raw.start,end:raw.end,evidence:raw.evidence.trim(),
-      importance:raw.importance,actionIds,sequenceIds,coverage,reason};
+      importance:raw.importance,actionIds,sequenceIds,coverage,reason,...(steps?.length?{steps}:{})};
   });
 }

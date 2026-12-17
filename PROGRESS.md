@@ -15,6 +15,42 @@
 - Dedicated branch based on main `0618f3b`; read-only source review and [roadmap](ROADMAP-UNIFIED-PROMPT-UPLOAD-UI-V1.md) recorded. Existing whole-shot prompt layout, external prompt selector, upload dialogs, batch approval helper, keyframe controls and audio grouping identified for reuse.
 - No runtime changes, no provider requests, no dependency installation, no merge. Phase 1 awaits review per AGENTS.md. GitHub-only source review; local executable checkout, browser screenshots, tests and macOS/Windows acceptance remain unverified. Preserve the parallel adaptive-motion work and existing approval/activation gates.
 
+## Motion steps: keyframe timing fix (2026-12-17)
+
+- Found in the review of the merged Phase 2–4 changes: movement steps in a keyframe video prompt were shifted by the interval start twice, so they showed at the wrong time or were dropped.
+- Fixed: the helper now returns absolute times, as the frame states do. The regression test compiles a keyframe interval starting at 4s through the video compiler.
+- Verification: `tests/motion-steps.test.mjs` (7 tests, 1 new, written failing first); the prompt and adaptive-motion tests pass (29 of 29). Typecheck passes. Full `npm test` not rerun for this fix.
+
+## Adaptive motion Phases 2–5: summary and verification (2026-12-17)
+
+- Phase 2: optional text-only `steps` on movements, in the timed video prompt. No pictures added (#299).
+- Phase 3: the planner lists every significant visible movement and gives steps, when motion planning is on (#300).
+- Phase 4: motion suggestions in visual review (#301).
+- Phase 5: full `npm test` on the stacked branch: 1470 pass, 0 fail, 4 skipped. Typecheck passes.
+- Not verified: how real providers plan with the new prompt, and whether generated video follows the timed prompts. Needs live provider runs that were not done.
+- Not built: explicit acceptance of intentionally limited animation, a missing-movement review question, a motion correction button on video clips, the world rule in prompts (from Phase 1), and the interactive brief's environment conflict.
+
+## Adaptive motion Phase 4: motion suggestions in visual review (2026-12-17)
+
+- The existing copyable corrections for motion criteria (progression, action, preservation, playback) now name the direction, the displacement, walking, surroundings that should stay still, and the approved world rule.
+- Already in place before this phase, not changed: the "continuous movement holds too long" warning (new and old plans alike, gated by continuous movement), and scoped repair for shots with a required movement.
+- Not built in this phase: an explicit "accept intentionally limited animation" control, a separate review question for missing movements in a shot, and a motion correction button on a video clip. Each needs UI and is left for review.
+- Verification: `tests/visual-review-motion-suggestions.test.mjs` (1 test, written failing first); the visual review tests pass (5 of 5).
+
+## Adaptive motion Phase 3: planner lists every movement and its steps (2026-12-17)
+
+- With motion planning on, the scene planner is asked to list every significant visible movement (not minor incidental motion), and to give each movement optional text-only `steps`. Steps are stored on the movement and reach the video prompt (Phase 2).
+- Legacy projects keep their exact schema and prompt.
+- Verification: `tests/adaptive-motion-phase-3.test.mjs` (3 tests, written failing first). The existing adaptive-motion, motion-settings, motion-steps and scene-generation-resilience tests pass (67 of 67).
+- Not verified: whether a real provider lists more movements or uses the density targets. That needs a live planning run, which I did not do. The run would also use paid provider calls.
+## Adaptive motion Phase 2: text-only movement steps (2026-12-17)
+
+- A movement can carry optional `steps`: a time and a physical change, text only. Validated to lie inside the movement, in order, at most 16, each up to 200 characters.
+- The timed video prompt includes them, timed from the start of the interval.
+- Steps never create pictures. Existing movements and projects have no steps and are unchanged.
+- Verification: `tests/motion-steps.test.mjs` (6 tests, written failing first), prompt tests (19 pass). Typecheck passes.
+- Not yet: the planner writing steps (Phase 3).
+
 ## Adaptive motion Phase 1: timed external video prompt (2026-12-17)
 
 - Copy Video Prompt now includes the intermediate visual states with times from the start of the requested interval, and the planned movements that overlap the interval with their timing. Before, neither reached the prompt.
