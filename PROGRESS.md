@@ -1,3 +1,8 @@
+## Unified Prompt & Upload UI/UX V1 — Phase 0 (2026-12-17)
+
+- Dedicated branch based on main `0618f3b`; read-only source review and [roadmap](ROADMAP-UNIFIED-PROMPT-UPLOAD-UI-V1.md) recorded. Existing whole-shot prompt layout, external prompt selector, upload dialogs, batch approval helper, keyframe controls and audio grouping identified for reuse.
+- No runtime changes, no provider requests, no dependency installation, no merge. Phase 1 awaits review per AGENTS.md. GitHub-only source review; local executable checkout, browser screenshots, tests and macOS/Windows acceptance remain unverified. Preserve the parallel adaptive-motion work and existing approval/activation gates.
+
 ## Adaptive motion Phase 1: timed external video prompt (2026-12-17)
 
 - Copy Video Prompt now includes the intermediate visual states with times from the start of the requested interval, and the planned movements that overlap the interval with their timing. Before, neither reached the prompt.
