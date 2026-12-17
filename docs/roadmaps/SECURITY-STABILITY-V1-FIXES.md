@@ -70,3 +70,11 @@ The earlier full-suite and native security CI results above belong to the pre-fo
 3. The child-server malformed-request test awaits process `close` before deleting the SQLite files, escalates termination after five seconds if needed, and uses bounded filesystem retries. This addresses the observed Windows EBUSY cleanup race; it does not skip or soften the security assertion.
 
 Current verification: 160 creative/security/staged checks, 33 overlapping focused checks, eight Chromium browser checks, typecheck, build and whitespace checks passed. Full-suite and current native CI results are still pending at this implementation commit. Earlier aggregates above are historical results, not claims about this revision.
+
+### Final verification of the three further-review fixes
+
+Application revision `e12d725` passed the complete local unit suite: **1,552 total; 1,547 passed; 0 failed; 0 cancelled; 5 legitimate native/model skips**, 383.78 seconds. Command: `WANDERER_BROWSER=/usr/bin/chromium HYPERFRAMES_BROWSER_PATH=/usr/bin/chromium node --test --test-force-exit --test-concurrency=4 --test-timeout=120000 tests/*.test.mjs`. The five skips remain the two real whisper/macOS-model checks, two installed-macOS-voice checks and one Windows-only voice check on Linux.
+
+Eight Chromium browser checks pass. The original missing-dialogue, missing-sourceIds and incomplete-shot probes now each report `accepted:false`, `unreadable:true` and no JavaScript errors. Required-field tests exercise 192 deletion/wrong-type cases without weakening semantic/local-repair regression assertions. Typecheck, build (existing bundle advisory) and whitespace checks pass.
+
+Actual security CI at this application revision: **70/70 Ubuntu 24.04, 70/70 Windows 2025 x64**, no failures/skips. The Windows malformed-request fixture that previously failed with EBUSY now passes after waiting for process shutdown. Dotenv-only port, exported override, default and invalid-port tests also execute in that portable matrix. macOS 15 and the broader existing CI remain pending; actual MLX/M1 voice-engine or performance acceptance is not claimed. No merge or Release 2 work has occurred.
