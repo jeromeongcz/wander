@@ -1,3 +1,11 @@
+## Adaptive motion Phase 1: timed external video prompt (2026-12-17)
+
+- Copy Video Prompt now includes the intermediate visual states with times from the start of the requested interval, and the planned movements that overlap the interval with their timing. Before, neither reached the prompt.
+- Fixed: the video prompt compiled every project with the Illustrated style. It now uses the project's rendering style. The picture prompt's metadata gets the same fix.
+- Not in this phase: the world rule (section 16) and the "preserve the environment" conflict in the interactive brief. Both still open.
+- Verification: `tests/external-video-timed.test.mjs` (4 tests), the existing external prompt tests, the four browser prompt tests (23 pass), typecheck, and `npm test` 1466 pass, 0 fail, 4 skipped. On a copy of a real workspace the boat shot's prompt lists its ten timed states and two movements.
+- Not verified: how external generators respond to these prompts. Windows not run.
+
 ## Import & Export: eleven fixes from the full review (2026-12-17)
 
 - Package file ids, export ids and `missingFiles` entries must be plain file names on every OS. Closes a path that could make a later project deletion remove a file outside the workspace on Windows.

@@ -647,7 +647,7 @@ export function createSequenceProduction({store,creative,imagegen,publish,media,
    * A picture without the compiled record (not a full-frame picture) falls back to the authored prompt, copied unchanged. */
   function externalFramePrompt(id,fingerprint,profile='universal'){
     if(!isExternalProfileForMedia(profile,'image'))throw err(400,'Choose an image prompt profile.');
-    const {plan}=load(id);
+    const loaded=load(id),{plan}=loaded;
     const asset=plan.assets.find(x=>x.fingerprint===fingerprint);
     if(!asset)throw err(404,'This picture is no longer part of the approved plan.');
     const external=plan.externalPrompts?.get(fingerprint);
@@ -660,7 +660,7 @@ export function createSequenceProduction({store,creative,imagegen,publish,media,
       const result={assetType:external.assetType??'keyframe',positive,negative,attachments:manifest.attachments,warnings:[...(external.warnings??[]),...manifest.warnings],manualOverride:external.manualOverride===true};
       result.warnings.push(...validateExternalPrompt(result));
       const formatted=profileExternalPrompt(result,profile);
-      return {fingerprint,name:asset.name,...formatted,profile:'external',compilerVersion:external.compilerVersion,renderingStyle:plan.renderingStyle??'Illustrated',omitted:external.omissions.map(o=>o.field),
+      return {fingerprint,name:asset.name,...formatted,profile:'external',compilerVersion:external.compilerVersion,renderingStyle:renderingStyleOf(loaded),omitted:external.omissions.map(o=>o.field),
         words:positive.split(/\s+/).filter(Boolean).length,
         aspectRatio:external.aspectRatio,stateAt:external.stateAt,compilerVersion:external.compilerVersion,
         note:'A structured external prompt built from the approved shot and visual state. Download the listed references separately; copying the prompt does not attach files.'};
@@ -767,13 +767,22 @@ export function createSequenceProduction({store,creative,imagegen,publish,media,
         if(detail)subjectMovements.push(`${subject}: ${detail}`);
       }
     }
+    // The planned movements that overlap this interval, with their timing from the start of the interval. They were planned but never reached the prompt.
+    for(const intent of shot?.motionIntents??[]){
+      if(!(intent.start<interval.endSeconds&&intent.end>interval.startSeconds)||!intent.visible?.trim())continue;
+      const startAt=Math.max(0,intent.start-interval.startSeconds),endAt=Math.min(intent.end,interval.endSeconds)-interval.startSeconds;
+      subjectMovements.push(`${intent.visible.trim()} (from ${startAt.toFixed(1)}s to ${endAt.toFixed(1)}s)`);
+    }
     if(from&&to&&from!==to)subjectMovements.unshift(`Progress from the approved starting state “${from}” to the approved ending state “${to}”.`);
     const environmentMovements=(shot?.sequences??[]).filter(item=>item.id!==sequence.sequenceId&&['environment','object','lighting','background','midground','foreground'].includes(item.kind)&&item.action?.trim()).map(item=>`${item.kind}: ${item.action.trim()}`);
     const cameraDirection=[...(shot?.camera?.trim()?[`Approved shot camera direction: ${shot.camera.trim()}`]:[]),...(shot?.sequences??[]).filter(item=>item.kind==='camera'&&item.action?.trim()).map(item=>item.action.trim())];
     const dialogueDirection=(shot?.sequences??[]).filter(item=>['dialogue','narration'].includes(item.kind)).flatMap(item=>[item.description,item.action].filter(value=>value?.trim()).map(value=>`${item.kind}: ${value.trim()}`));
     const continuity=[asset.visualContext?.preserve,frameSequence?.continuity,shot?.fields?.Continuity].filter(value=>value?.trim()).map(value=>value.trim());
     const still=typeof shot?.intentionalStill?.reason==='string'&&!!shot.intentionalStill.reason.trim();
-    const compile=compileExternalVideo({coverage:interval.coverage,renderingStyle:plan.renderingStyle??'Illustrated',aspectRatio:project?.format??null,
+    // The intermediate states, timed from the start of this interval. The first and last states are already given as the starting and ending states.
+    const timedStates=selectedFrames.map(item=>({at:plan.externalPrompts?.get(item.fingerprint)?.stateAt,text:String(item.visualContext?.state??'').trim()}))
+      .filter(item=>Number.isFinite(item.at)&&item.text&&item.text!==from&&item.text!==to);
+    const compile=compileExternalVideo({coverage:interval.coverage,renderingStyle:renderingStyleOf(loaded),aspectRatio:project?.format??null,timedStates,
       subjectHasPeople:asset.visualContext?.identities?.some(item=>item.kind==='character')??false,
       durationSeconds:interval.requiredSeconds,startSeconds:interval.startSeconds,endSeconds:interval.endSeconds,startState:from,endingState:to,
       subjectMovements:[...new Set(subjectMovements)],environmentMovements:[...new Set(environmentMovements)],cameraDirection:[...new Set(cameraDirection)],continuity:[...new Set(continuity)],dialogueDirection,still,
@@ -817,6 +826,8 @@ export function createSequenceProduction({store,creative,imagegen,publish,media,
       durationSeconds:seconds,aspectRatio:project?.format??null,positive,negative:formatted.negative,prompt:positive,attachments,warnings,omitted:[],words:positive.split(/\s+/).filter(Boolean).length,
       note:'This deterministic prompt uses the approved movement and exact resolved coverage duration. Attach listed images separately; copying does not attach files.'};
   }
+  /** The project's rendering style. A plan without its own copy used to fall back to 'Illustrated' for every prompt. */
+  const renderingStyleOf=loaded=>migrateVisualConfig(loaded.config,loaded.draft.artDirection?.fields).renderingStyle;
   const isFullFrame=(id,fingerprint)=>load(id).plan.assets.find(x=>x.fingerprint===fingerprint)?.fullFrame===true;
   const requirementKind=role=>['character','expression','face','mouth'].includes(role)?'character':role==='object'?'object':'background';
   function requiredReferences(id,loaded,frames,references,candidates,missingOnly=false,includeApproved=false,conditioningOnly=false){

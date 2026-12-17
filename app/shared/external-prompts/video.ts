@@ -6,6 +6,8 @@ export type ExternalVideoInput={
   coverage:ExternalVideoCoverage; renderingStyle:string; approvedStyleDirection?:string; aspectRatio:string|null; subjectHasPeople?:boolean;
   durationSeconds:number; startSeconds:number; endSeconds:number; startState:string; endingState:string;
   subjectMovements:string[]; environmentMovements:string[];
+  /** Intermediate visual states with their times in seconds from the start of the video, in order. */
+  timedStates?:{at:number;text:string}[];
   cameraDirection:string[]; continuity:string[]; dialogueDirection:string[]; still:boolean;
   negativeInstructions?:string; warnings?:ExternalPromptWarning[]; generatorProfile?:ExternalGeneratorProfile;
 };
@@ -32,6 +34,8 @@ export function compileExternalVideo(input:ExternalVideoInput):ExternalPromptRes
     section('Required subject movement',input.subjectMovements),
     section('Environmental movement',input.environmentMovements),
     section('Camera direction',input.cameraDirection),
+    section('Timed progression',(input.timedStates??[]).filter(state=>state.text.trim()&&state.at>=input.startSeconds-1e-6&&state.at<input.endSeconds-1e-6)
+      .map(state=>`At ${(state.at-input.startSeconds).toFixed(1)}s: ${state.text.trim()}`)),
     section('Ending state',input.endingState),
     section('Continuity',input.continuity),
     section('Dialogue context',input.dialogueDirection),
