@@ -1,3 +1,10 @@
+## Adaptive motion Phase 4: motion suggestions in visual review (2026-12-17)
+
+- The existing copyable corrections for motion criteria (progression, action, preservation, playback) now name the direction, the displacement, walking, surroundings that should stay still, and the approved world rule.
+- Already in place before this phase, not changed: the "continuous movement holds too long" warning (new and old plans alike, gated by continuous movement), and scoped repair for shots with a required movement.
+- Not built in this phase: an explicit "accept intentionally limited animation" control, a separate review question for missing movements in a shot, and a motion correction button on a video clip. Each needs UI and is left for review.
+- Verification: `tests/visual-review-motion-suggestions.test.mjs` (1 test, written failing first); the visual review tests pass (5 of 5).
+
 ## Adaptive motion Phase 3: planner lists every movement and its steps (2026-12-17)
 
 - With motion planning on, the scene planner is asked to list every significant visible movement (not minor incidental motion), and to give each movement optional text-only `steps`. Steps are stored on the movement and reach the video prompt (Phase 2).
