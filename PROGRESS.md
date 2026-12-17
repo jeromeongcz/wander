@@ -1,3 +1,11 @@
+## Adaptive motion Phase 2: text-only movement steps (2026-12-17)
+
+- A movement can carry optional `steps`: a time and a physical change, text only. Validated to lie inside the movement, in order, at most 16, each up to 200 characters.
+- The timed video prompt includes them, timed from the start of the interval.
+- Steps never create pictures. Existing movements and projects have no steps and are unchanged.
+- Verification: `tests/motion-steps.test.mjs` (6 tests, written failing first), prompt tests (19 pass). Typecheck passes.
+- Not yet: the planner writing steps (Phase 3).
+
 ## Adaptive motion Phase 1: timed external video prompt (2026-12-17)
 
 - Copy Video Prompt now includes the intermediate visual states with times from the start of the requested interval, and the planned movements that overlap the interval with their timing. Before, neither reached the prompt.
