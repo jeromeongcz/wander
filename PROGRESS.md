@@ -1,3 +1,14 @@
+## Import & Export: seven review fixes (2026-12-17)
+
+- `.DS_Store`, `Thumbs.db` and `desktop.ini` are ignored, so they no longer block Complete Backup or Restore.
+- A package made before an update added a column or a non-core table still imports. A package from a newer version is refused with a message to update.
+- AI rate-limit flags stay on their computer, and settings are not pulled into project or story packages.
+- A media file that is already missing from disk is named in the result and the rest is backed up.
+- Settings import keeps the current values unless "Replace my current settings" is ticked.
+- A merge keeps no database copy, a finished restore keeps no unpacked package, and unpacked packages are cleared after a day. Safety copies of complete restores are listed in Settings and deleted only on request.
+- A workspace locked for recovery shows a banner with what to do.
+- Verification: `tests/transfers-review-seven.test.mjs` and `tests/browser-transfer-recovery.mjs`; `npm test` 1431 pass, 0 fail, 5 skipped; typecheck passes; full backup, restore and per-project round trips re-run on a copy of a real workspace. Windows was not run.
+
 ## Import & Export: three restore safety fixes (2026-12-17)
 
 - A rollback that cannot finish (for example, the disk is full) now locks the workspace, reports "Recovery is incomplete" and keeps its journal. The next start retries it and unlocks only when the original files are back.

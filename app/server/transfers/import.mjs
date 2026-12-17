@@ -3,7 +3,12 @@ import {join,dirname,resolve,sep} from 'node:path';
 import {createHash} from 'node:crypto';
 import {open} from 'node:fs/promises';
 import {snapshotRecords,selectRecords,nodesFor,stable,quote,contentIdentityTokens} from './records.mjs';
-import {TABLE_MODULE,browserOwner} from './registry.mjs';
+import {TABLE_MODULE,browserOwner,workspacePolicy} from './registry.mjs';
+/** One row per setting on every computer, so a different value is a choice to make and never a conflict. */
+const SETTINGS_TABLES=new Set(['creative_routes','audio_production_settings']);
+/** Present in every backup WanderHub has ever made. Other tables may have been added by a later update. */
+const CORE_TABLES=['projects','scenes','assets','jobs'];
+const NEWER='This package was made by a newer version of WanderHub. Update WanderHub, then try again.';
 import {TransferError,portablePath} from './package.mjs';
 import {copyChecked} from './archive.mjs';
 export async function digestFile(path){const h=await open(path,'r');try{const hash=createHash('sha256'),b=Buffer.alloc(1024**2);for(;;){const r=await h.read(b,0,b.length,null);if(!r.bytesRead)break;hash.update(b.subarray(0,r.bytesRead));}return hash.digest('hex');}finally{await h.close();}}
@@ -31,12 +36,20 @@ async function undo(store,dir,journal,state){
 }
 export function validateRecords(store,data,manifest){
   const current=snapshotRecords(store);
-  if(!data||!Number.isInteger(data.schemaVersion)||data.schemaVersion>current.schemaVersion||!data.tables||typeof data.tables!=='object'||Array.isArray(data.tables)||!data.browser||typeof data.browser!=='object'||Array.isArray(data.browser))throw new TransferError(422,'Package records are incompatible.');
+  if(Number.isInteger(data?.schemaVersion)&&data.schemaVersion>current.schemaVersion)throw new TransferError(422,NEWER);
+  if(!data||!Number.isInteger(data.schemaVersion)||!data.tables||typeof data.tables!=='object'||Array.isArray(data.tables)||!data.browser||typeof data.browser!=='object'||Array.isArray(data.browser))throw new TransferError(422,'Package records are incompatible.');
   let count=0;
+  if(data.missingFiles!==undefined&&(!Array.isArray(data.missingFiles)||data.missingFiles.some(p=>typeof p!=='string'||!/^(media|exports|story-dna)\/[^/]+$/.test(p))))throw new TransferError(422,'Package records are incompatible.');
   for(const [table,spec]of Object.entries(data.tables)){
-    const own=current.tables[table];if(!Object.hasOwn(TABLE_MODULE,table)||!Object.hasOwn(current.tables,table)||!own||!spec||!Array.isArray(spec.rows)||stable(spec.columns)!==stable(own.columns)||stable(spec.pk)!==stable(own.pk))throw new TransferError(422,'Package schema differs from this WanderHub version.');
+    const own=Object.hasOwn(current.tables,table)?current.tables[table]:null;
+    if(!own||!Object.hasOwn(TABLE_MODULE,table))throw new TransferError(422,NEWER);
+    if(!spec||!Array.isArray(spec.rows)||!Array.isArray(spec.columns)||new Set(spec.columns).size!==spec.columns.length||spec.columns.some(c=>typeof c!=='string'))throw new TransferError(422,'Package schema differs from this WanderHub version.');
+    if(spec.columns.some(c=>!own.columns.includes(c)))throw new TransferError(422,NEWER);
+    // An older package lacks the columns added since. SQLite fills them in, provided each one can be empty or has a default.
+    const absent=own.columns.filter(c=>!spec.columns.includes(c));
+    if(stable(spec.pk)!==stable(own.pk)||(absent.length&&store.all('PRAGMA table_info('+quote(table)+')').some(c=>absent.includes(c.name)&&c.notnull&&c.dflt_value===null)))throw new TransferError(422,'Package schema differs from this WanderHub version.');
     count+=spec.rows.length;if(count>100_000)throw new TransferError(413,'Package record limit exceeded.');
-    const identities=new Set();for(const row of spec.rows){if(!row||typeof row!=='object'||Array.isArray(row)||stable(Object.keys(row))!==stable(own.columns)||Object.values(row).some(v=>v!==null&&(!['number','string'].includes(typeof v)||(typeof v==='number'&&(!Number.isFinite(v)||Math.abs(v)>Number.MAX_SAFE_INTEGER))))||spec.pk.some(k=>row[k]===null))throw new TransferError(422,'Invalid package record values.');
+    const identities=new Set();for(const row of spec.rows){if(!row||typeof row!=='object'||Array.isArray(row)||stable(Object.keys(row))!==stable(spec.columns)||Object.values(row).some(v=>v!==null&&(!['number','string'].includes(typeof v)||(typeof v==='number'&&(!Number.isFinite(v)||Math.abs(v)>Number.MAX_SAFE_INTEGER))))||spec.pk.some(k=>row[k]===null))throw new TransferError(422,'Invalid package record values.');
       validateStructured(table,row);
       if(['assets','project_music','media_candidates','audio_sources'].includes(table)&&!['image/png','image/jpeg','image/webp','audio/wav','audio/x-wav','audio/mpeg','audio/mp4','audio/flac','audio/ogg','video/mp4','video/webm','video/quicktime'].includes(row.mime))throw new TransferError(422,'Package contains an unsupported or active media MIME type.');
       const key=stable(spec.pk.map(k=>row[k]));if(identities.has(key))throw new TransferError(422,'Duplicate record identity.');identities.add(key);}
@@ -47,7 +60,8 @@ export function validateRecords(store,data,manifest){
   return current;
 }
 export function validateRequiredFiles(data,files){
- const paths=new Set(files.map(f=>f.path));
+ // Files that were already gone when the package was made are listed as such, and are not expected in it.
+ const paths=new Set([...files.map(f=>f.path),...(data.missingFiles??[])]);
  for(const table of ['assets','project_music','media_candidates','audio_sources'])for(const row of data.tables[table]?.rows??[])if(!paths.has('media/'+row.id))throw new TransferError(422,'Package omits a required media file.');
  for(const row of data.tables.dna_media?.rows??[])if(row.has_file&&!paths.has('story-dna/'+row.sha256))throw new TransferError(422,'Package omits Story DNA reference media.');
  for(const row of data.tables.transfer_retained_files?.rows??[])if(!paths.has(row.path))throw new TransferError(422,'Package omits retained media.');
@@ -60,7 +74,11 @@ function retainUnlinkedMedia(store,files){
 }
 export function rootsFor(data,kind){const tables=kind==='projects'?['projects']:kind==='discovery'?['discovery_saved','discovery_conversations','dna_profiles']:[];return tables.flatMap(table=>(data.tables[table]?.rows??[]).map(row=>({id:row.id,title:row.title??row.name??(()=>{try{return JSON.parse(row.card).title??'Saved story';}catch{return 'Saved story';}})(),type:table})));}
 export function conflicts(store,data){const found=[];
-  for(const node of nodesFor(data)){const where=node.pk.map(k=>quote(k)+' IS ?').join(' AND '),existing=store.get('SELECT * FROM '+quote(node.table)+' WHERE '+where,...node.pk.map(k=>node.row[k]));if(existing&&stable(existing)!==stable(node.row)&&stable(existing)!==stable(importedRow(node.table,node.row)))found.push(node.key);}
+  for(const node of nodesFor(data)){if(SETTINGS_TABLES.has(node.table))continue;
+    const where=node.pk.map(k=>quote(k)+' IS ?').join(' AND '),existing=store.get('SELECT * FROM '+quote(node.table)+' WHERE '+where,...node.pk.map(k=>node.row[k]));if(!existing)continue;
+    // Compare what the package knows about. Columns added by a later update are not differences.
+    const known=stable(Object.fromEntries(Object.keys(node.row).map(k=>[k,existing[k]])));
+    if(known!==stable(node.row)&&known!==stable(importedRow(node.table,node.row)))found.push(node.key);}
   return found;
 }
 export function scopeData(data,body){const scoped=selectRecords(data,{kind:body.kind,selection:body.selection,ids:body.ids??[],modules:body.modules}).data;return {...scoped,selection:body,browser:Object.fromEntries(Object.entries(data.browser).filter(([key])=>body.kind==='workspace'?(body.selection==='all'||body.modules?.includes(browserOwner(key))):body.kind==='projects'?(scoped.tables.projects?.rows??[]).some(p=>key==='wanderer.titles.'+p.id||key==='wanderer.planEdits.'+p.id||key.startsWith('wanderer.view.'+p.id+'.')):false))};}
@@ -73,9 +91,9 @@ export function belongsFile(path,data){const [folder,file]=path.split('/');if(fo
 export async function safeDestination(dir,path){portablePath(path);if(!/^(media|exports|story-dna)\/[^/]+$/.test(path))throw new TransferError(422,'Invalid destination content location.');
   const base=await realpath(dir),folder=join(base,dirname(path));await mkdir(folder,{recursive:true,mode:0o700});if(await realpath(folder)!==resolve(folder))throw new TransferError(409,'Destination contains a symlink.');return join(base,path);
 }
-export async function mergeImport({store,dir,stage,manifest,data,jobId,signal,progress=()=>{},fault=()=>{},verify=()=>{}}){
+export async function mergeImport({store,dir,stage,manifest,data,jobId,signal,progress=()=>{},fault=()=>{},verify=()=>{},replaceSettings=false}){
   if(conflicts(store,data).length)throw new TransferError(409,'Some IDs already contain different content. Keep those items and select non-conflicting content.');
-  const files=manifest.files.filter(f=>belongsFile(f.path,data)||(manifest.kind==='workspace'&&(data.selection?.selection==='all'||data.selection?.modules?.includes(f.module))&&f.path!=='data/records.json'));
+  const files=manifest.files.filter(f=>workspacePolicy(f.path).policy!=='os-file'&&(belongsFile(f.path,data)||(manifest.kind==='workspace'&&(data.selection?.selection==='all'||data.selection?.modules?.includes(f.module))&&f.path!=='data/records.json')));
   validateRequiredFiles(data,files);
   for(const f of files){const target=await safeDestination(dir,f.path),info=await lstat(target).catch(e=>{if(e.code==='ENOENT')return null;throw e;});if(info&&(info.isSymbolicLink()||!info.isFile()||await digestFile(target)!==f.sha256))throw new TransferError(409,'Existing media differs from the imported package.');}
   const journal=join(dir,'transfers','journal-'+jobId+'.json'),created=[];
@@ -89,7 +107,8 @@ export async function mergeImport({store,dir,stage,manifest,data,jobId,signal,pr
     store.tx(()=>{store.exec('PRAGMA defer_foreign_keys=ON');
       if(conflicts(store,data).length)throw new TransferError(409,'Destination records changed. Inspect the import again.');
       for(const [table,spec]of Object.entries(data.tables))for(const original of spec.rows){const row=importedRow(table,original);
-        const columns=spec.columns,exists=store.get('SELECT 1 FROM '+quote(table)+' WHERE '+spec.pk.map(k=>quote(k)+' IS ?').join(' AND '),...spec.pk.map(k=>row[k]));if(!exists)store.run('INSERT INTO '+quote(table)+'('+columns.map(quote).join(',')+') VALUES ('+columns.map(()=>'?').join(',')+')',...columns.map(k=>row[k]));}
+        const columns=spec.columns,exists=store.get('SELECT 1 FROM '+quote(table)+' WHERE '+spec.pk.map(k=>quote(k)+' IS ?').join(' AND '),...spec.pk.map(k=>row[k]));if(!exists)store.run('INSERT INTO '+quote(table)+'('+columns.map(quote).join(',')+') VALUES ('+columns.map(()=>'?').join(',')+')',...columns.map(k=>row[k]));
+        else if(replaceSettings&&SETTINGS_TABLES.has(table)){const set=columns.filter(k=>!spec.pk.includes(k));if(set.length)store.run('UPDATE '+quote(table)+' SET '+set.map(k=>quote(k)+'=?').join(',')+' WHERE '+spec.pk.map(k=>quote(k)+' IS ?').join(' AND '),...set.map(k=>row[k]),...spec.pk.map(k=>row[k]));}}
       const errors=store.all('PRAGMA foreign_key_check');if(errors.length)throw new TransferError(422,'Package is missing required relational dependencies.');
       ensureReadable(verify);
       retainUnlinkedMedia(store,files);fault('before-commit');store.run('INSERT INTO transfer_commits VALUES (?,?)',jobId,Date.now());
@@ -110,7 +129,7 @@ export async function restoreWorkspace({store,dir,stage,manifest,data,jobId,sign
  const current=snapshotRecords(store);
  // V1 backups made before retained-file tracking have no rows/table for this additive registry.
  const expected=Object.keys(current.tables),provided=Object.keys(data.tables);
- if(provided.some(t=>!expected.includes(t))||expected.some(t=>t!=='transfer_retained_files'&&!provided.includes(t)))throw new TransferError(422,'Complete restore requires the same initialized application schema.');
+ if(provided.some(t=>!expected.includes(t))||CORE_TABLES.some(t=>!provided.includes(t)))throw new TransferError(422,'Complete restore requires the same initialized application schema.');
  validateRequiredFiles(data,manifest.files);
  const {rename}=await import('node:fs/promises'),base=join(dir,'transfers'),safety=join(base,'safety-'+jobId),journal=join(base,'journal-'+jobId+'.json'),state={jobId,created:[],replaced:[]};
  await mkdir(safety,{recursive:true,mode:0o700});const savedJob=store.get('SELECT * FROM jobs WHERE id=?',jobId),savedPackage=store.get('SELECT * FROM transfer_packages WHERE job_id=?',jobId);
@@ -118,7 +137,7 @@ export async function restoreWorkspace({store,dir,stage,manifest,data,jobId,sign
  const {inspectWorkspace}=await import('./inspection.mjs'),coverage=await inspectWorkspace({store,dir,signal});if(coverage.unknown.length)throw new TransferError(409,'Unclassified destination files must be resolved before complete restore.');
  // Keep original content even if normal app startup later cleans files no longer referenced by the restored database.
  for(const file of coverage.files.filter(f=>f.policy==='preserve')){signal?.throwIfAborted();await copyChecked(join(dir,file.path),join(safety,file.path),{signal});}
- const files=manifest.files.filter(f=>f.path!=='data/records.json');
+ const files=manifest.files.filter(f=>f.path!=='data/records.json'&&workspacePolicy(f.path).policy!=='os-file');
  try{
   for(let i=0;i<files.length;i++){signal?.throwIfAborted();const f=files[i],target=await safeDestination(dir,f.path),existing=await lstat(target).catch(e=>{if(e.code==='ENOENT')return null;throw e;});
     if(existing&&(existing.isSymbolicLink()||!existing.isFile()))throw new TransferError(409,'Destination content is not a regular file.');

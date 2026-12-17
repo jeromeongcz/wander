@@ -24,6 +24,8 @@ export {browserOwner} from '../../shared/transfer-browser.ts';
 
 /** No bytes from credentials, engine/model installations or recovery databases enter an ordinary package implicitly. */
 export function workspacePolicy(path) {
+  // Finder and Explorer leave these in any folder they open. They are not content and belong to their computer.
+  if (/(^|\/)(\.DS_Store|Thumbs\.db|desktop\.ini)$/i.test(path)) return {module:'system', policy:'os-file'};
   if (path === 'wanderer.sqlite' || path === 'wanderer.sqlite-wal' || path === 'wanderer.sqlite-shm') return {module:'system', policy:'sqlite-snapshot'};
   if (path === 'openrouter.key') return {module:'settings', policy:'credential-review'};
   if (path.startsWith('transfers/')) return {module:'activity', policy:'rebuild'};

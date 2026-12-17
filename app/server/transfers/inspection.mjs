@@ -32,6 +32,7 @@ export async function inspectWorkspace({store, dir, browserKeys = null, signal, 
         continue;
       }
       if (info.isDirectory()) { await walk(path); continue; }
+      if (policy.policy === 'os-file') continue;
       const item = {path, bytes:info.size, ...policy}; files.push(item);
       if (!policy.module) unknown.push({path, reason:'unclassified'});
       else if (!['preserve','sqlite-snapshot'].includes(policy.policy)) review.push(item);
