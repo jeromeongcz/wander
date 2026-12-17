@@ -56,6 +56,14 @@ test('Copy Prompt opens one opaque shared workspace, reformats, restores and cop
   assert.equal(await prompt.inputValue(),shown(universal),'preview matches the deterministic compiler response and manifest');
   await dialog.getByText('Character reference',{exact:true}).waitFor();
   assert.equal(await dialog.getByText('Version v1',{exact:true}).count(),1,'the exact attachment version is visible');
+  assert.equal(await dialog.locator('.shot-prompt-columns > .shot-prompt-panel').count(),2,'individual prompts share the whole-shot two-panel layout');
+  assert.equal(await dialog.getByRole('tab',{name:'Full Prompt'}).getAttribute('aria-selected'),'true');
+  await dialog.getByRole('tab',{name:'Overview'}).click();
+  await dialog.getByRole('heading',{name:'Image Generation',exact:true}).waitFor();
+  await dialog.getByRole('tab',{name:'Raw Text'}).click();
+  assert.equal(await dialog.getByRole('textbox',{name:'Raw prompt text'}).inputValue(),shown(universal),'raw tab contains exact clipboard text');
+  await dialog.getByRole('tab',{name:'Full Prompt'}).click();
+  assert.equal(await prompt.inputValue(),shown(universal),'changing the view does not change the compiled prompt');
   const [archiveDownload]=await Promise.all([page.waitForEvent('download'),dialog.getByRole('button',{name:'Download all (ZIP)'}).click()]);
   assert.equal(archiveDownload.suggestedFilename(),'wanderhub-prompt-references.zip');
   const archive=await readFile(await archiveDownload.path());
