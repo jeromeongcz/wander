@@ -7,4 +7,13 @@ export type MotionIntent={
   id:string; subjectId:string; type:string; visible:string; start:number; end:number;
   evidence:string; importance:'required'|'optional'; actionIds:string[]; sequenceIds?:string[];
   coverage:'covered'|'unresolved'; reason:string;
+  /** Optional text-only physical progression inside the movement. It is never a picture. */
+  steps?:MotionStep[];
 };
+export type MotionStep={at:number;visible:string};
+/** The steps of movements overlapping a video interval, timed from the interval's start. Text only: no picture is required for these. */
+export function motionStepStates(intents:readonly {start:number;end:number;visible:string;steps?:readonly MotionStep[]}[],startSeconds:number,endSeconds:number){
+ return intents.filter(intent=>intent.start<endSeconds&&intent.end>startSeconds).flatMap(intent=>(intent.steps??[])
+  .filter(step=>step.at>=startSeconds-1e-6&&step.at<endSeconds-1e-6)
+  .map(step=>({at:step.at-startSeconds,text:intent.visible.trim()+': '+step.visible.trim()})));
+}

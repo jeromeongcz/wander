@@ -1,3 +1,4 @@
+import {motionStepStates} from '../../shared/motion-intent.ts';
 import {motionBudgetFinding} from '../../shared/motion-coverage.ts';
 import {shotReferences,unlistedCast} from '../../shared/shot-references.ts';
 import {needsGeneration} from '../../shared/reference-eligibility.ts';
@@ -767,6 +768,8 @@ export function createSequenceProduction({store,creative,imagegen,publish,media,
         if(detail)subjectMovements.push(`${subject}: ${detail}`);
       }
     }
+    // Movement steps are text-only progression, timed from the start of the interval. They add no picture requirement.
+    const stepStates=motionStepStates(shot?.motionIntents??[],interval.startSeconds,interval.endSeconds);
     // The planned movements that overlap this interval, with their timing from the start of the interval. They were planned but never reached the prompt.
     for(const intent of shot?.motionIntents??[]){
       if(!(intent.start<interval.endSeconds&&intent.end>interval.startSeconds)||!intent.visible?.trim())continue;
@@ -780,8 +783,9 @@ export function createSequenceProduction({store,creative,imagegen,publish,media,
     const continuity=[asset.visualContext?.preserve,frameSequence?.continuity,shot?.fields?.Continuity].filter(value=>value?.trim()).map(value=>value.trim());
     const still=typeof shot?.intentionalStill?.reason==='string'&&!!shot.intentionalStill.reason.trim();
     // The intermediate states, timed from the start of this interval. The first and last states are already given as the starting and ending states.
-    const timedStates=selectedFrames.map(item=>({at:plan.externalPrompts?.get(item.fingerprint)?.stateAt,text:String(item.visualContext?.state??'').trim()}))
+    const frameStates=selectedFrames.map(item=>({at:plan.externalPrompts?.get(item.fingerprint)?.stateAt,text:String(item.visualContext?.state??'').trim()}))
       .filter(item=>Number.isFinite(item.at)&&item.text&&item.text!==from&&item.text!==to);
+    const timedStates=[...frameStates,...stepStates];
     const compile=compileExternalVideo({coverage:interval.coverage,renderingStyle:renderingStyleOf(loaded),aspectRatio:project?.format??null,timedStates,
       subjectHasPeople:asset.visualContext?.identities?.some(item=>item.kind==='character')??false,
       durationSeconds:interval.requiredSeconds,startSeconds:interval.startSeconds,endSeconds:interval.endSeconds,startState:from,endingState:to,
