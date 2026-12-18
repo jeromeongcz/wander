@@ -26,7 +26,7 @@ test('the Audio Production page shows local resources and keeps voice profiles a
     assert.match(await resources.locator('li[data-state=none]').innerText(),/No voice-cloning engine is connected/);
     await page.getByRole('tab', { name: 'Storage', exact: true }).click();
     await page.getByRole('heading',{name:'Managed model storage'}).waitFor();
-    await page.getByText(/relocation and cache cleanup are unavailable/i).waitFor();
+    await page.getByText(/Safe shared-cache cleanup is unavailable/i).waitFor();
     await page.getByRole('tab', { name: 'Speech Recognition', exact: true }).click();
     for(const filter of ['All','Installed','Available','Compatible','Incompatible','Benchmark required']) await page.getByRole('group',{name:'Speech model filter'}).getByRole('button',{name:filter,exact:true}).waitFor();
     // A profile is created, listed, and still there after a reload.

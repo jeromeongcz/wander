@@ -1,7 +1,7 @@
 import { createHash, randomUUID } from 'node:crypto';
 import { createReadStream, createWriteStream } from 'node:fs';
-import { mkdir, rename, rm, stat, lstat, realpath, statfs } from 'node:fs/promises';
-import { join, resolve, sep } from 'node:path';
+import { copyFile, mkdir, readFile, rename, rm, stat, lstat, realpath, statfs, writeFile } from 'node:fs/promises';
+import { basename, dirname, isAbsolute, join, resolve, sep } from 'node:path';
 import { Transform, Readable } from 'node:stream';
 import { pipeline } from 'node:stream/promises';
 import { createGlobalJobs } from '../../audio-production/jobs.mjs';
@@ -27,7 +27,11 @@ async function fetchPinned(url,fetchFile,signal){
 
 /** Local Whisper weight lifecycle. Catalog is code-pinned; install records and active preference are separate. */
 export function createWhisperModelManager({ store, dir, fetchFile=fetch, publish=()=>{}, resourceManager=null, externalModelPath=null, platform=process.platform, architecture=process.arch, memoryBytes=null, catalog=WHISPER_MODELS, now=()=>Date.now() }) {
-  const root=join(dir,'models','whisper');
+  store.exec('CREATE TABLE IF NOT EXISTS audio_production_settings(key TEXT PRIMARY KEY,value TEXT NOT NULL)');
+  const defaultRoot=join(dir,'models','whisper');
+  const storedRoot=store.get("SELECT value FROM audio_production_settings WHERE key='whisperModelStorageRoot'");
+  let root=defaultRoot;
+  try { const selectedRoot=storedRoot?JSON.parse(storedRoot.value):null;if(typeof selectedRoot==='string'&&isAbsolute(selectedRoot))root=resolve(selectedRoot); } catch { /* a damaged machine-local preference falls back to the default root */ }
   const jobs=createGlobalJobs({store,publish,now});
   store.exec(`CREATE TABLE IF NOT EXISTS speech_recognition_installations(
     model_id TEXT PRIMARY KEY, installed_version TEXT NOT NULL, actual_path TEXT, installed_bytes INTEGER NOT NULL,
@@ -82,7 +86,8 @@ export function createWhisperModelManager({ store, dir, fetchFile=fetch, publish
     const latest=[...operations.values()].sort((a,b)=>b.created_at-a.created_at)[0]??store.get("SELECT model_id,job_id,state,done,total,detail,action FROM speech_recognition_operations ORDER BY created_at DESC LIMIT 1");
     const download=latest?{state:latest.state==='running'?'downloading':latest.state==='completed'?'done':latest.state,done:latest.done??0,total:latest.total??0,detail:latest.detail??null,modelId:latest.model_id,jobId:latest.job_id}
       :{state:'idle',done:0,total:0,detail:null};
-    return {models,activeModelId:activeId,engine:{name:'whisper.cpp',found:false,hint:'Install whisper.cpp so the “whisper-cli” command is available, or set WANDERHUB_WHISPER_PATH.'},
+    const storageInfo=await statfs(root).catch(()=>null);
+    return {models,activeModelId:activeId,storage:{root,availableBytes:storageInfo?Number(storageInfo.bavail)*Number(storageInfo.bsize):null,relocationSupported:true},engine:{name:'whisper.cpp',found:false,hint:'Install whisper.cpp so the “whisper-cli” command is available, or set WANDERHUB_WHISPER_PATH.'},
       model:{...(active??catalog.find(x=>x.id===activeId)??catalog.find(x=>x.id==='whisper-small')??catalog[0]),installed:!!active?.installed,usesOwnFile:!!active?.external},
       download,languages:Object.keys(catalog.find(x=>x.id==='whisper-small')?.languages??{}),ready:false};
   }
@@ -205,5 +210,74 @@ export function createWhisperModelManager({ store, dir, fetchFile=fetch, publish
     if(verify&&verified.get(modelId)!==fingerprint){const digest=await digestFile(path);if(digest!==item.sha256)throw Object.assign(new Error('The selected speech model failed its SHA-256 check. Reinstall it before use.'),{status:409});verified.set(modelId,fingerprint);}
     return {path,bytes:info.size,model:item};
   }
-  return { root, list, status, plan, install, remove, activate, cancel, wait, file, selected, active:()=>[...operations.values()].map(({controller,promise,...op})=>op) };
+  async function storagePlan(destination){
+    if(typeof destination!=='string'||!isAbsolute(destination))throw Object.assign(new Error('Enter an absolute folder path on the WanderHub computer.'),{status:400});
+    let target=resolve(destination);
+    if(target===resolve(root)||contained(root,target)||contained(target,root))throw Object.assign(new Error('Choose a separate folder outside the current Whisper model directory.'),{status:400});
+    const parent=dirname(target),parentInfo=await stat(parent).catch(()=>null);
+    if(!parentInfo?.isDirectory())throw Object.assign(new Error('The destination’s parent folder does not exist or is not available.'),{status:409});
+    target=join(await realpath(parent),basename(target));
+    if(target===resolve(root)||contained(root,target)||contained(target,root))throw Object.assign(new Error('Choose a separate folder outside the current Whisper model directory.'),{status:400});
+    const destinationInfo=await lstat(target).catch(error=>error.code==='ENOENT'?null:Promise.reject(error));
+    if(destinationInfo)throw Object.assign(new Error('The destination folder already exists. Choose a new, unused folder so WanderHub cannot overwrite files.'),{status:409});
+    const files=[];
+    for(const item of catalog){
+      const record=installRow(item.id);if(!record?.actual_path)continue;
+      if(record.actual_path!==modelPath(item))throw Object.assign(new Error(`${item.name} is registered outside the current managed folder; it cannot be moved as WanderHub-owned storage.`),{status:409});
+      const info=await lstat(record.actual_path).catch(()=>null);
+      if(!info?.isFile()||info.isSymbolicLink()||info.size!==item.bytes)throw Object.assign(new Error(`${item.name} is missing or is not a regular verified file. Repair it before relocating storage.`),{status:409});
+      const digest=await digestFile(record.actual_path);if(digest!==item.sha256)throw Object.assign(new Error(`${item.name} failed SHA-256 verification. Repair it before relocating storage.`),{status:409});
+      files.push({modelId:item.id,name:item.name,file:item.file,bytes:info.size,sha256:digest,source:record.actual_path});
+    }
+    if(!files.length)throw Object.assign(new Error('There are no managed Whisper model files to relocate.'),{status:409});
+    const availableBytes=await freeBytes(parent).catch(()=>null),requiredBytes=files.reduce((sum,file)=>sum+file.bytes,0);
+    if(availableBytes===null)throw Object.assign(new Error('Free space on the destination volume could not be checked.'),{status:409});
+    if(availableBytes<requiredBytes)throw Object.assign(new Error('The destination volume does not have enough free space for the verified model files.'),{status:409});
+    const activeRecognition=store.get("SELECT id FROM jobs WHERE state IN ('running','queued') AND name LIKE 'Recognizing audio with %' LIMIT 1");
+    const material={source:resolve(root),destination:target,files:files.map(({modelId,bytes,sha256})=>({modelId,bytes,sha256})),activeRecognition:activeRecognition?.id??null};
+    const planId=createHash('sha256').update(JSON.stringify(material)).digest('hex');
+    return {planId,sourceRoot:root,destination:target,files,bytes:requiredBytes,availableBytes,active:!!activeRecognition,
+      consequence:`Copy and verify ${files.length} managed model file${files.length===1?'':'s'} at the destination, switch WanderHub’s local model directory, then remove only the verified source model files. The permanent catalog, active-model preference, transcripts, captions, projects, voices and approvals are preserved.`};
+  }
+  async function relocateStorage({destination,planId,confirm}={}){
+    if(confirm!==true)throw Object.assign(new Error('Confirm the current storage relocation plan first.'),{status:400});
+    const p=await storagePlan(destination);
+    if(p.planId!==planId)throw Object.assign(new Error('The storage plan changed. Review the current source, destination and file list.'),{status:409,plan:p});
+    if(p.active||operations.size)throw Object.assign(new Error('A recognition or model operation is active. Wait for it to finish before relocating model storage.'),{status:409});
+    const owner=randomUUID(),lease=resourceManager?.acquire('model-installation',owner,{estimatedMemoryBytes:0})??{acquired:true};
+    if(!lease.acquired)throw Object.assign(new Error('Wait for active inference or media work before relocating model storage.'),{status:409});
+    const jobId=jobs.startJob('Relocate Whisper models','Checking model files',p.bytes),staging=p.destination+'.wanderhub-'+owner+'.partial',marker=join(p.destination,'.wanderhub-relocation-owner');let destinationCreated=false,committed=false;
+    try{
+      await mkdir(staging,{recursive:false,mode:0o700});
+      let done=0;const fingerprints=new Map();
+      for(const file of p.files){
+        const output=join(staging,file.file);await copyFile(file.source,output);const info=await lstat(output);
+        if(!info.isFile()||info.size!==file.bytes||await digestFile(output)!==file.sha256)throw new Error(`${file.name} did not match its verified size and SHA-256 after copying.`);
+        fingerprints.set(file.modelId,`${info.size}:${info.mtimeMs}`);
+        done+=file.bytes;jobs.stageJob(jobId,'Verifying copied models',done,p.bytes);
+      }
+      // Exclusive mkdir claims the final path without replacing a folder another process created after the plan was reviewed.
+      await mkdir(p.destination,{recursive:false,mode:0o700});destinationCreated=true;
+      await writeFile(marker,owner,{flag:'wx',mode:0o600});
+      for(const file of p.files)await rename(join(staging,file.file),join(p.destination,file.file));
+      for(const file of p.files){const info=await lstat(join(p.destination,file.file));if(!info.isFile()||info.size!==file.bytes||await digestFile(join(p.destination,file.file))!==file.sha256)throw new Error(`${file.name} failed final destination verification.`);}
+      store.tx(()=>{
+        for(const file of p.files)store.run('UPDATE speech_recognition_installations SET actual_path=?,updated_at=? WHERE model_id=? AND actual_path=?',join(p.destination,file.file),now(),file.modelId,file.source);
+        store.run("INSERT INTO audio_production_settings(key,value) VALUES ('whisperModelStorageRoot',?) ON CONFLICT(key) DO UPDATE SET value=excluded.value",JSON.stringify(p.destination));
+      });
+      committed=true;const previousRoot=root;root=p.destination;verified.clear();for(const [modelId,fingerprint]of fingerprints)verified.set(modelId,fingerprint);
+      await rm(marker,{force:true}).catch(()=>{});await rm(staging,{recursive:true,force:true}).catch(()=>{});
+      jobs.stageJob(jobId,'Removing verified source copies',p.bytes,p.bytes);
+      let sourceCleanupComplete=true;
+      for(const file of p.files)try{await rm(file.source,{force:true});}catch{sourceCleanupComplete=false;}
+      jobs.endJob(jobId,'completed',sourceCleanupComplete?'Storage relocated and verified':'Models relocated; some old source copies remain',sourceCleanupComplete?null:'The verified destination is active, but one or more old source files could not be removed.',p.bytes);
+      publish();return {destination:root,files:p.files.length,bytes:p.bytes,sourceCleanupComplete,previousRoot:sourceCleanupComplete?previousRoot:null};
+    }catch(error){
+      await rm(staging,{recursive:true,force:true}).catch(()=>{});
+      if(destinationCreated&&!committed){const ownsDestination=await readFile(marker,'utf8').then(value=>value===owner,()=>false);if(ownsDestination)await rm(p.destination,{recursive:true,force:true}).catch(()=>{});}
+      jobs.endJob(jobId,'failed','Storage relocation failed',String(error.message??'Relocation failed.').slice(0,300));throw Object.assign(new Error(String(error.message??'Storage relocation failed.')),{status:409});
+    }
+    finally{if(resourceManager)resourceManager.release(owner);}
+  }
+  return { get root(){return root;}, list, status, plan, install, remove, activate, cancel, wait, file, selected, storagePlan, relocateStorage, active:()=>[...operations.values()].map(({controller,promise,...op})=>op) };
 }

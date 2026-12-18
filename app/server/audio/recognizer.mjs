@@ -72,7 +72,7 @@ export function createRecognizer({dir,store:providedStore,exec:runCommand=exec,f
     const command=await findBinary();if(!command)fail(409,'Speech recognition is not installed. Install whisper.cpp first.');
     const selected=manager.selected();if(!selected)fail(409,'Choose an active speech-recognition model first.');
     const item=whisperModel(selected);if(!item)fail(409,'The selected speech model is no longer in the catalog.');
-    const external=selected==='whisper-small'&&env.WANDERHUB_WHISPER_MODEL&&env.WANDERHUB_WHISPER_MODEL!==join(dir,'models','whisper',item.file)?env.WANDERHUB_WHISPER_MODEL:null;
+    const external=selected==='whisper-small'&&env.WANDERHUB_WHISPER_MODEL&&env.WANDERHUB_WHISPER_MODEL!==join(manager.root,item.file)?env.WANDERHUB_WHISPER_MODEL:null;
     let model;
     if(external){const info=await stat(external).catch(()=>null);if(!info?.isFile()||info.size<1_000_000)fail(409,'The configured external Whisper model is missing or unreadable.');model={path:external};}
     else model=await manager.file(selected,{verify:true});
@@ -93,5 +93,7 @@ export function createRecognizer({dir,store:providedStore,exec:runCommand=exec,f
   const modelPlan=(...args)=>{try{return manager.plan(...args);}catch(error){throw managerError(error);}};
   const removeModel=async options=>{try{return await manager.remove(options);}catch(error){throw managerError(error);}};
   const activateModel=async modelId=>{try{return await manager.activate(modelId);}catch(error){throw managerError(error);}};
-  return {status,install,cancelInstall,recognize,models:manager.list,modelPlan,removeModel,activateModel,cancelModel:manager.cancel,waitModel:manager.wait,close(){for(const op of manager.active())manager.cancel(op.model_id);ownedStore?.close();}};
+  const storagePlan=async destination=>{try{return await manager.storagePlan(destination);}catch(error){throw managerError(error);}};
+  const relocateStorage=async options=>{try{return await manager.relocateStorage(options);}catch(error){throw managerError(error);}};
+  return {status,install,cancelInstall,recognize,models:manager.list,modelPlan,removeModel,activateModel,storagePlan,relocateStorage,cancelModel:manager.cancel,waitModel:manager.wait,close(){for(const op of manager.active())manager.cancel(op.model_id);ownedStore?.close();}};
 }
