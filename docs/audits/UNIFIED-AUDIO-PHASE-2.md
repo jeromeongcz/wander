@@ -1,8 +1,8 @@
 # Unified Audio V1 — Phase 2 implementation report
 
-**Branch:** `feature/unified-audio-intelligence-v1`  
-**Base:** `main` at `75e8af325d42781683cd38c1a3622a777231a9f8`  
-**VoiceStudio source reviewed:** `a9855fc026b9344b87f33d2ed39dc3a520329451`  
+**Branch:** `feature/unified-audio-intelligence-v1`<br>
+**Base:** `main` at `75e8af325d42781683cd38c1a3622a777231a9f8`<br>
+**VoiceStudio source reviewed:** `a9855fc026b9344b87f33d2ed39dc3a520329451`<br>
 **Status:** implemented remotely; awaiting Phase 2 review. No merge performed.
 
 ## What changed

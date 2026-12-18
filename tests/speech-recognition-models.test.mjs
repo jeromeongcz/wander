@@ -72,4 +72,3 @@ test('a connected resource manager can block model installation during active in
   const {manager}=await setup(t,{resourceManager:{acquire:()=>({acquired:false}),release(){}}});
   await assert.rejects(manager.install({modelId:'fixture-tiny',...await confirmed(manager,'fixture-tiny','install')}),/active inference or media job/);
 });
-
