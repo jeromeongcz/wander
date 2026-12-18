@@ -10,4 +10,6 @@ The persistent banner identifies the environment as a preview and displays safe 
 
 Phase 2 created the `wanderhub-preview` project in the **Wanderer** team and linked it to `jeromeongcz/wanderhub`. Project settings use Node 24, `npm ci`, `npm run build:preview`, and `dist-preview/` as the static output. Vercel Authentication is confirmed enabled for **all** deployments (`ssoProtection.deploymentType: all`). The project is on the Hobby plan; no paid service or billing setting was changed.
 
-GitHub pull-request deployments are enabled after confirming all-deployment protection. The first PR is draft #310. No Vercel deployment existed immediately after project setup; the PR preview is being built and checked separately. Keep the project static and do not add Vercel Functions, local backend URLs, production workspace data, credentials, or secrets.
+The GitHub repository is linked and the first PR is draft #310. Vercel classified the first feature-branch build as **Production**, so that build was canceled before completion and automatic deployments were disabled again. The project has no ready deployment or assigned domain. Do not resume automatic deployments until **Settings → Git → Production Branch** is set to `main`; then re-enable PR previews, push a new commit, and verify that its target is Preview and that unauthenticated access is blocked.
+
+Keep the project static and do not add Vercel Functions, local backend URLs, production workspace data, credentials, or secrets.
