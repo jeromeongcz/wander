@@ -29,12 +29,15 @@ jobs:
         run: node --test --test-timeout=180000 tests/transfers-foundation.test.mjs tests/transfers-roundtrip.test.mjs tests/transfers-api.test.mjs tests/transfer-browser.test.mjs tests/transfers-integrity.test.mjs tests/transfers-production.test.mjs tests/transfers-review-regressions.test.mjs
       - run: npm run typecheck
       - run: npm run build
+      - name: Isolated preview browser acceptance
+        run: npm run test:preview
       - name: Import and export browser acceptance
         run: |
           sudo env "PATH=$PATH" "WANDERER_BROWSER=$WANDERER_BROWSER" "TRANSFER_SCREENSHOTS=$GITHUB_WORKSPACE/transfer-screenshots" \
             unshare --net bash -euo pipefail -c 'ip link set lo up; node --test tests/browser-import-export.mjs'
       - name: Restored project native video acceptance
         run: |
+          df -h / "$RUNNER_TEMP" "$GITHUB_WORKSPACE"
           sudo env "PATH=$PATH" "HYPERFRAMES_BROWSER_PATH=$HYPERFRAMES_BROWSER_PATH" "WANDERHUB_TRANSFER_NATIVE_ACCEPTANCE=1" "TRANSFER_NATIVE_OUTPUT=$GITHUB_WORKSPACE/transfer-output" \
             unshare --net bash -euo pipefail -c 'ip link set lo up; node --test tests/transfers-production.test.mjs'
       - name: Save restored video evidence

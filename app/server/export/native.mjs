@@ -44,6 +44,7 @@ export function operation(bin,args,{cwd,signal,onLine,environment=env(),timeout=
       stop.removeEventListener('abort',abort);clearTimeout(timer);
       if(stop.aborted)reject(fail(signal?.aborted?'Rendering cancelled.':'Local export exceeded its time limit.'));
       else if(code===0)resolve(withLog?{out,log:lines}:out);
+      else if(/low disk space|ENOSPC|no space left on device/i.test(out+lines))reject(fail('Not enough free disk space for rendering. Free space on the workspace and temporary-file drives, then retry. HyperFrames requires at least 1 GB free before rendering.'));
       else if(/browser|chrome|chromium/i.test(out+lines))reject(fail('HyperFrames could not use Chromium. Check HYPERFRAMES_BROWSER_PATH on the server.'));
       else reject(fail('Native HyperFrames or media validation did not finish. Verify that local media is playable and within scene timing.'));
     });
