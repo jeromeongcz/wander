@@ -1,3 +1,4 @@
+import {openProductionSettings} from './helpers/production-settings-page.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {mkdtemp,mkdir,writeFile,chmod,rm} from 'node:fs/promises';
@@ -16,11 +17,11 @@ for(const width of [390,1280])test(`discovered engine needs explicit local autho
   const page=await browser.newPage({viewport:{width,height:900}});
   await page.goto(f.url());
   await page.getByRole('navigation',{name:'Main navigation'}).getByRole('button',{name:'Audio Production',exact:true}).click();
-  await page.getByRole('tab',{name:'Engines',exact:true}).click();
+  await openProductionSettings(page);
   const card=page.locator('.audio-engine');
   await card.getByRole('button',{name:'Authorize this folder',exact:true}).waitFor();
   assert.equal(await card.getByRole('button',{name:'Speak a test',exact:true}).count(),0);
-  assert.equal(await card.getByRole('button',{name:'Download voice engine',exact:true}).count(),0);
+  assert.equal(await card.getByRole('button',{name:'Download & install Zonos3-Mini',exact:true}).count(),0);
   await card.screenshot({path:`/tmp/security-engine-before-${width}.png`});
   await card.getByRole('button',{name:'Authorize this folder',exact:true}).click();
   await card.getByText('Ready',{exact:true}).waitFor();

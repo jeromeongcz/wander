@@ -36,7 +36,7 @@ export type MasterCue={src:string;start:number;duration:number;mediaStart:number
 export type Preview={missingAudio?:{id:string;title:string}[];seconds:number;fps?:24|30;titles?:{intro:{text:string;seconds:number};outro:{text:string;seconds:number};leadSeconds:number;sceneEnd:number};actionWarnings?:{actionId:string;state:string;fps:number;detail:string}[];reviewVersions?:Record<string,string>|null;motionReviewVersions?:Record<string,string>;shots:(SequenceShot&{stills?:Still[];playStart:number;playEnd:number;title:string;cues:{start:number;end:number;text:string}[];audio:{src:string;start:number;duration:number;offset:number;gain:number;fade?:CueFade}[];sourceVideo?:{candidateId:string;mime:string;src:string}|null;sourceIntervals?:{candidateId:string;startSeconds:number;endSeconds:number;trimStartSeconds:number;mime:string;src:string}[]})[]; master?:{sceneCues:MasterCue[];music:MasterCue[]}};
 export type EditorTab='motion'|'audio'|'captions';
 export type Scope={sceneId?:string;shotId?:string;sequenceId?:string;actionId?:string;actionFrame?:number;frame?:number};
-export const media=(id:string)=>'/api/assets/'+encodeURIComponent(id);
+export const media=(id:string)=>typeof __WANDERHUB_PREVIEW__!=='undefined'&&__WANDERHUB_PREVIEW__?'/demo-media/preview-scene.svg':'/api/assets/'+encodeURIComponent(id);
 export const modelLabel=(id:string)=>id==='sdxl'?'Stable Diffusion XL':id==='animagine'?'Animagine XL':id==='local-import'?'Imported artwork':id;
 export const frameVersions=(row:Frame,earlier:Candidate[]=[])=>[...new Map([...row.candidates,...earlier].map(c=>[c.id,c])).values()]
   .sort((a,b)=>Number(b.id===row.binding?.original_id)-Number(a.id===row.binding?.original_id));

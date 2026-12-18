@@ -3591,3 +3591,68 @@ No real model download/inference, physical machine validation, merge, or Phase 5
 Added optional SAM 2.1 checkpoint management, project-scoped image segmentation, point-prompt mask refinement, and video-predictor propagation across ordered saved visual states. New masks are preserved as separate assets and remain pending review; every tracked mask must be approved before the time-indexed subject mask can drive a deterministic visual effect. Phase 2 reuses the verified installer, local authorization, shared heavy-work resource lease, and safe managed uninstall behavior. The permanent model catalog survives uninstall. See `docs/audits/INTELLIGENT-MOTION-VFX-PHASE-2.md`.
 
 Validation is limited to fixture-based lifecycle, tracking, mask review, transfer, renderer-input and engine-manager tests, plus typecheck/build/whitespace checks. No SAM runtime or checkpoint was installed, no inference was run, and no physical hardware was available. Full uploaded-video frame extraction/tracking and browser/physical validation remain Phase 3 work. Phase 3 has not started; this branch remains unmerged.
+## Vercel UI Preview Mode V1 — Phase 1 (2026-12-18)
+
+- Added a dedicated static preview build (`npm run build:preview`) that reuses the real React frontend while avoiding the local `.env` loader and API proxy. The preview build is isolated in `dist-preview/` and excluded from Git.
+- Added browser-only synthetic demo state/API, safe project creation/edit/delete, demo persistence and Reset Demo Data. Preview mode blocks all API uploads and external requests, replaces the event stream with a local stub, and displays a persistent simulation banner with branch, commit and PR metadata.
+- Added browser integration/security coverage for mobile rendering, navigation, project creation, reset, blocked API XHR and external fetch; documented the preview boundary in `docs/deployment/VERCEL-UI-PREVIEW.md`.
+- Validation: `npm run typecheck`, `npm run build`, `npm run test:preview`, and `git diff --check` pass. The production and preview builds retain Vite's existing large JavaScript chunk advisory (~1.34 MB minified / ~403 KB gzip). No Vercel project, deployment, authentication setting, paid service, backend, inference dependency, or model download was created or used.
+- Phase 1 is complete and awaits review. Phase 2 (Vercel Authentication for All Deployments, project setup, automatic PR previews, and protected deployment validation) has not started; merge to main was not performed.
+## WanderHub Vercel UI Preview V1 — Phase 2 status (2026-12-18)
+
+- Created the `wanderhub-preview` Vercel project in team Wanderer (`wanderer19`) and linked the repository. Vercel Authentication is verified for **all deployments**. Settings use Node 24, `npm ci`, `npm run build:preview`, and static output `dist-preview/`.
+- Team plan is Hobby. No paid service or billing setting was changed. The project has no ready deployment; its default Vercel domain aliases exist and remain protected by Vercel Authentication.
+- Pushed commits `318aad8` and `4120c73` on `feature/vercel-ui-preview` and opened draft PR [#310](https://github.com/jeromeongcz/wanderhub/pull/310). The first branch build was incorrectly classified as Production and was canceled before completion. Automatic deployments are disabled again.
+- Blocker: the Vercel project’s Production Branch must be set to `main` in **Settings → Git → Production Branch**. The available Vercel project API tool does not expose that setting, and the cloud browser could not initialize. After `main` is set, automatic PR previews can be re-enabled and verified as Preview before resuming. No merge performed.
+
+### Phase 2 correction and resumed validation
+
+- The user confirmed with a dashboard screenshot that Production already tracks `main` under Settings → Environments → Production → Branch Tracking. The previous Git-settings blocker diagnosis was incorrect; the cause of the initial Production classification remains unconfirmed.
+- Re-enabled automatic previews and requested an explicit Preview deployment (`staging` in Vercel's API). Automatic feature-branch deployment and access protection remain under validation. No merge performed.
+
+### Protected automatic preview verified
+
+- Git push `25b8a9a` automatically created READY deployment `dpl_9gD7g65Bb3UkT86rRbkQV8YUEhT8` with the normal Preview target and feature-branch alias. Unauthenticated HTTP returns 302 to Vercel sign-in. Authenticated HTML/JavaScript fetches returned 200 and confirmed branch, SHA, PR 310 and simulation banner metadata.
+- Vercel Authentication remains enabled for all deployments. No billing changes or merge. Local browser interactions were tested in Phase 1; deployed browser/visual acceptance remains outstanding.
+
+## Production settings clarity and engine access
+
+- Consolidated access to existing voice generation, Whisper recognition and SAM 2.1 model managers under Settings → Production. Purpose cards explain narration/dialogue, transcription/caption timestamps, and subject segmentation/tracking. Overview links switch local tabs instead of taking users to Audio Production. Existing Audio Production entry points remain available.
+- Added preview-only catalog fixtures copied from the pinned Whisper and SAM 2 metadata. These show available entries without claiming installations, runtime availability or hardware compatibility. Preview runtime/download actions remain unavailable. Replaced the misleading preview host-loading message with an explicit unavailable explanation.
+- Validation: typecheck, production build, preview build and browser regression pass. Added mobile coverage proving navigation stays in Settings, all eight recognition entries and three SAM 2 entries appear, and preview downloads/runtime checks are disabled. Inspected mobile overview screenshot. Build retains the existing large bundle advisory. No model downloads, inference, data migrations or merge.
+
+### SAM 2 model lifecycle labels and host tools
+
+- SAM 2 now names checkpoint actions Download & install, Delete installed files, and Download & reinstall after removal. Descriptions and the delete confirmation explain that only managed checkpoint files are removed; catalog entries, masks, tracking results, effects, projects and approvals remain. Added pinned manual runtime installation guidance; web preview runtime and download actions remain unavailable.
+- Source inspection confirmed the host's resource list reports voice engines and recognition only. Renamed Detected tools to Audio tools on this host and described generation versus transcription, with SAM 2 runtime status in its own tab.
+- Typecheck, preview build/browser regression and the SAM 2 fixture lifecycle test pass. Extended the fixture test to verify the checkpoint file is deleted, the permanent catalog stays, and the same model can be reinstalled. No real model download, runtime installation, inference or merge.
+
+### Zonos and VoiceStudio model lifecycle
+
+- Exposed Zonos Download & install and Delete installed model files controls with explicit preview/platform limitations. Added exact-plan, localhost-only Zonos model removal for installations carrying a new WanderHub ownership receipt. Only the fixed checkpoint allowlist can be removed after size/digest, symlink and hard-link checks; runtime/dependencies, voices, reference recordings, generated/approved audio and project assignments remain. The permanent Zonos entry remains and its existing installer restores the missing weights. Older/external installations without a matching receipt remain disconnect-only. No database migration.
+- Removal uses the shared resource lease and Jobs reporting. Status checks avoid hashing weights; the confirmation plan and removal verify them using streamed hashes. Files are staged and verified before removal, with rollback if staging or verification fails. Filesystem deletion failures remain reported as failures; repair/reinstallation may be needed after a partial cleanup.
+- Clarified VoiceStudio model Download & install / Delete installed model labels and disconnected-catalog guidance. Model operations continue through the existing external API and preserve local production assets.
+- Validation: 11 engine setup/removal fixture tests passed; the enhanced integration test additionally verified remote deletion requests return 403 and reinstallation reaches Ready. Typecheck, preview browser regression, production/preview builds and whitespace checks pass. Existing bundle-size advisory remains. No real installation, AI model download, inference, user-device operation or merge.
+
+### Audio Production navigation cleanup
+
+- Removed Engines from Audio Production's subnav and its duplicate manager panel. The five production sections remain. Voice setup/legacy engine shortcuts now open Settings → Production → Voice generation; engine, recognition and SAM 2 controls stay in Settings.
+- Updated historical browser navigation selectors to reach the current Settings tabs and five-section keyboard behavior. Normal production browser verification exposed an existing undefined preview flag in network-guard initialization; changed the entry guard to the safe `isPreview()` check so non-preview builds start correctly.
+- Validation: typecheck, production/preview builds, preview browser regression, two normal-production navigation/keyboard checks, and the engine setup/cancel and host validation browser checks pass. Those browser checks cover desktop and phone widths. Other historical browser scenarios were updated for the navigation move but not all rerun. Existing bundle-size advisory remains. No model operation or merge.
+
+### Import & Export theme consistency
+
+- Replaced the transfer panel and popup's fixed gray/white palette with shared WanderHub surface, border, foreground, muted, accent, button, success and backdrop colors. Preserved the existing layout and transfer behavior; both light and dark themes now inherit the same app palette.
+- Preview build and whitespace checks pass. Manually exercised the landing panel and export popup at 390px in dark/light themes, compared computed panel/dialog surface colors, checked horizontal fit and captured screenshots. No transfer operation, backend change or merge.
+
+### Assets → Audio
+
+- Added an Audio category under Assets with Voice profiles, Cloned voices, Recordings & audio, Reference samples and Generated audio sections. Reuses existing profile/version, cloning, recording and sample components against the same server records. Existing dependency checks, consent, reviews and approval rules remain server-controlled; no new schema or asset copies.
+- Recordings includes uploaded music, extracted tracks, enhanced copies and mixes through the existing library. Generated audio opens the AI-generated filter. Voice setup links reach Settings → Production; Generate narration opens Audio Production with the selected approved voice version.
+- Added normal-production browser coverage creating a profile from Assets and finding that same record in cloned voices and Audio Production. Registered it in the browser suite. Typecheck, production/preview builds, shared-profile browser check, five-section preview navigation, whitespace check and phone screenshot inspection passed. No live voice generation, import, model download, migration or merge.
+
+### PR #310 merge validation — render blocker
+
+- Reproduced the native restored-project failure locally and captured HyperFrames' underlying cause: less than 1 GB free disk space. Cleared disposable npm and duplicate Playwright browser caches using their supported cleanup commands, retained system Chromium and all source/project data, and reran the real native acceptance successfully (about 16.5 seconds).
+- Added a bounded disk-exhaustion error classification to the native renderer, preserving credential/path redaction, plus a portable subprocess regression. CI now reports disk space before native acceptance and runs the isolated preview browser checks explicitly.
+- Native restored-project acceptance and the new error regression pass locally. Full unit and affected browser suites plus updated CI are under validation before the authorized merge.

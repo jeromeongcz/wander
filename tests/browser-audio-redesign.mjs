@@ -1,3 +1,4 @@
+import {openProductionSettings} from './helpers/production-settings-page.mjs';
 // The page in tabs: one job per tab at every width, and managing voices (rename, archive, restore, delete) and downloading files.
 import assert from 'node:assert/strict';
 import test from 'node:test';
@@ -22,11 +23,12 @@ test('the page is split into tabs, voices can be renamed, archived, restored and
     await page.goto(f.url() + '/', { waitUntil: 'domcontentloaded' });
     await page.getByRole('navigation', { name: 'Main navigation' }).getByRole('button', { name: 'Audio Production' }).click();
     await page.locator('.audio-hero').waitFor();
+    await page.getByRole('tablist', { name: 'Audio Production sections' }).waitFor();
     // One section at a time, opening on Overview.
-    assert.deepEqual(await page.getByRole('tab').evaluateAll(tabs => tabs.map(e => e.getAttribute('aria-label'))), ['Overview', 'My Voices', 'Voice Cloning', 'Narration', 'Audio Intelligence', 'Engines']);
+    assert.deepEqual(await page.getByRole('tab').evaluateAll(tabs => tabs.map(e => e.getAttribute('aria-label'))), ['Overview', 'My Voices', 'Voice Cloning', 'Narration', 'Audio Intelligence']);
     assert.equal(await page.locator('.audio-tabpanel:visible').count(), 1);
     await page.locator('.audio-overview').waitFor();
-    for (const [name, shows] of [['Audio Intelligence', '.audio-library'], ['Narration', '.audio-narration'], ['Engines', '.audio-engine'], ['My Voices', '.my-voices']]) {
+    for (const [name, shows] of [['Audio Intelligence', '.audio-library'], ['Narration', '.audio-narration'], ['My Voices', '.my-voices']]) {
       await page.getByRole('tab', { name, exact: true }).click();
       await page.locator(shows).waitFor();
       assert.equal(await page.locator('.audio-tabpanel:visible').count(), 1, `${name} shows alone`);
@@ -66,8 +68,8 @@ test('the page is split into tabs, voices can be renamed, archived, restored and
       await page.getByText('No voice profiles yet.').waitFor();
       assert.equal((await f.get('/audio-production/library')).body.filter(e => e.role === 'original').length, 1, 'the recording stays');
       // the report can be saved
-      await page.getByRole('tab', { name: 'Engines', exact: true }).click();
-      await page.getByRole('tab', { name: 'Dependencies', exact: true }).click();
+      await openProductionSettings(page);
+      await page.getByRole('tab', { name: 'Host & resources', exact: true }).click();
       await page.getByRole('button', { name: 'Check this computer' }).click();
       const [report] = await Promise.all([page.waitForEvent('download'), page.getByRole('button', { name: 'Download report' }).click()]);
       assert.equal(report.suggestedFilename(), 'audio-production-report.txt');

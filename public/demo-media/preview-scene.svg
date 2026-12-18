@@ -1,0 +1,22 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 675" role="img" aria-labelledby="title desc">
+  <title id="title">Synthetic WanderHub preview artwork</title>
+  <desc id="desc">An illustrated village lantern at dusk. This is synthetic preview media, not a user upload.</desc>
+  <defs>
+    <linearGradient id="sky" x2="0" y2="1"><stop stop-color="#101a32"/><stop offset="1" stop-color="#49364a"/></linearGradient>
+    <radialGradient id="glow"><stop stop-color="#ffe7a0" stop-opacity=".9"/><stop offset="1" stop-color="#ffc15a" stop-opacity="0"/></radialGradient>
+  </defs>
+  <rect width="1200" height="675" fill="url(#sky)"/>
+  <circle cx="870" cy="205" r="150" fill="#d7d1c6" opacity=".72"/>
+  <path d="M0 410 210 260l160 135 190-190 230 220 190-165 220 160v255H0Z" fill="#202941"/>
+  <path d="M0 505 160 400l170 120 200-160 150 120 190-130 210 135 120-70v260H0Z" fill="#172033"/>
+  <path d="M0 545h1200v130H0Z" fill="#111821"/>
+  <path d="M200 550V335l150-115 150 115v215m-250-145h200m-155 0v145m110-145v145" fill="#302b36" stroke="#80634d" stroke-width="15"/>
+  <path d="m200 335 150-115 150 115" fill="none" stroke="#a47a54" stroke-width="19"/>
+  <path d="M830 555V315l145-100 145 100v240m-245-145h200m-150 0v145m105-145v145" fill="#282934" stroke="#80634d" stroke-width="14"/>
+  <path d="m830 315 145-100 145 100" fill="none" stroke="#a47a54" stroke-width="18"/>
+  <circle cx="590" cy="390" r="125" fill="url(#glow)"/>
+  <path d="M560 345h60v92h-60z" fill="#ffcf70" stroke="#f8e7b9" stroke-width="8"/><path d="M550 345h80l-10-20h-60zM570 437h40l10 18h-60z" fill="#8f6548"/>
+  <path d="M0 585q300-70 600 0t600 0" fill="none" stroke="#be9a72" stroke-opacity=".25" stroke-width="8"/>
+  <rect x="30" y="30" width="330" height="48" rx="24" fill="#090d18" fill-opacity=".78"/>
+  <text x="52" y="62" fill="#f5f1e8" font-family="system-ui,sans-serif" font-size="23">SYNTHETIC PREVIEW ARTWORK</text>
+</svg>

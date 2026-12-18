@@ -30,10 +30,12 @@ import { generationDefaults } from '../shared/image-generation-v2.ts';
 import type { CreativeConfig } from '../shared/creative.ts';
 import { CreativePlanner } from './creative.tsx';
 import { Settings, useSettings } from './settings.tsx';
-import { ProductionSettings } from './production-settings.tsx';
+import { AudioAssets } from './audio-assets.tsx';
+import { ProductionSettings, type ProductionSettingTab } from './production-settings.tsx';
 import { formats, gateMessages, kinds, steps } from '../shared/model.ts';
 import type { Job, Project, Scene, State } from '../shared/model.ts';
 import {coalesce} from '../shared/coalesce.ts';
+import {getPreviewBuildInfo,isPreview,resetPreviewData} from './preview/demo-api.ts';
 
 const initial:State={projects:[],scenes:[],assets:[],jobs:[],notices:[],unread:0,aiRoutes:{default:null,overrides:{}},aiLimits:[],creative:{},library:[],artLayers:[],motion:{},sound:{},exports:[],timelines:{},publish:{},gates:{},imagegen:{results:[],requirements:[]},series:[]};
 const nav=[['Home',House],['Create Video',Sparkles],['Projects',Folder],['Story Discovery',Compass],['Assets',Image],['Series',Layers],['Audio Production',AudioLines],['Settings',Gear]] as const;
@@ -235,8 +237,9 @@ export function Studio() {
   const [focusedJob,setFocusedJob]=useState('');
   const [jobFilter,setJobFilter]=useState('all');
   const [setting,setSetting]=useState<'appearance'|'ai'|'transfer'|'production'>(()=>savedView().setting==='production'?'production':savedView().setting==='transfer'?'transfer':savedView().setting==='ai'?'ai':'appearance');
-  const [productionSettingTab,setProductionSettingTab]=useState<'overview'|'host'|'storage'>('overview');
-  const [assetTab,setAssetTab]=useState<'artwork'|'motion-effects'>('artwork');
+  const [productionSettingTab,setProductionSettingTab]=useState<ProductionSettingTab>('overview');
+  const [audioNarrationVoice,setAudioNarrationVoice]=useState<string|null>(null);
+  const [assetTab,setAssetTab]=useState<'artwork'|'motion-effects'|'audio'>('artwork');
   const [sequenceWork,setSequenceWork]=useState<Work>(null);
   const [sceneActionSlot,setSceneActionSlot]=useState<HTMLDivElement|null>(null);
   const [pending,setPending]=useState('');
@@ -344,7 +347,7 @@ export function Studio() {
   const closeDrop=useCallback(()=>setDialog(d=>d==='jobs'||d==='notices'?null:d),[]);
   const goto=(p:Page)=>{
     history.replaceState(null,'',location.pathname+location.search);
-    setPage(p);setDialog(null);setError('');setFeedback('');
+    setAudioNarrationVoice(null);setPage(p);setDialog(null);setError('');setFeedback('');
   };
   function open(p:Project) {
     history.replaceState(null,'','#project='+p.id);
@@ -445,6 +448,7 @@ export function Studio() {
   ):null;
 
   return <div className={'shell'+(look.sidebar?' narrow':'')}>
+    {isPreview()&&<div className="preview-banner" role="status"><div><strong>Interactive preview</strong><span>Demo data only · external operations unavailable</span><small>{[getPreviewBuildInfo().branch,getPreviewBuildInfo().commit&&getPreviewBuildInfo().commit.slice(0,8),getPreviewBuildInfo().pullRequest&&`PR #${getPreviewBuildInfo().pullRequest}`].filter(Boolean).join(' · ')||'Preview build'}</small></div><button type="button" onClick={resetPreviewData}>Reset Demo Data</button></div>}
     <JobToasts jobs={state.jobs} projects={state.projects} onDiscovery={page==='Story Discovery'?undefined:()=>goto('Story Discovery')} onOpen={p=>{open(p);void action('Opening plan',()=>request('/projects/'+p.id,{step:0}));}}/>
     {creativeRetry?.route&&<AiConfirmDialog ask={{title:'Retry this creative request?',route:[creativeRetry.route.provider,creativeRetry.route.model,creativeRetry.route.reasoning].join(' · '),provider:creativeRetry.route.provider,
       lines:['Retries only the saved operation. If the plan or route changed, nothing is sent.','The previous attempt may have used tokens. Check provider usage before retrying.'],confirm:'Retry saved request'}}
@@ -518,13 +522,14 @@ export function Studio() {
       {page==='Assets'&&<section><h1>Assets</h1><div className="segments settings-tabs" role="tablist" aria-label="Asset categories">
         <button type="button" role="tab" aria-selected={assetTab==='artwork'} onClick={()=>setAssetTab('artwork')}>Artwork &amp; Media</button>
         <button type="button" role="tab" aria-selected={assetTab==='motion-effects'} onClick={()=>setAssetTab('motion-effects')}>Motion &amp; Effects</button>
-      </div>{assetTab==='artwork'?<ArtworkLibrary entries={state.library} refresh={()=>refresh.current()} onDelete={entry=>setDeleteTarget({type:'asset',id:entry.asset_id,name:entry.title})}/>:<MotionEffectLibrary/>}</section>}
-      {page==='Audio Production'&&<AudioProduction jobs={state.jobs} openProductionSettings={()=>{goto('Settings');setSetting('production');setProductionSettingTab('overview');}}/>}
+        <button type="button" role="tab" aria-selected={assetTab==='audio'} onClick={()=>setAssetTab('audio')}>Audio</button>
+      </div>{assetTab==='audio'?<AudioAssets jobs={state.jobs} onChange={()=>refresh.current()} onSetup={()=>{goto('Settings');setSetting('production');setProductionSettingTab('voice');}} onNarrate={versionId=>{goto('Audio Production');setAudioNarrationVoice(versionId);}}/>:assetTab==='artwork'?<ArtworkLibrary entries={state.library} refresh={()=>refresh.current()} onDelete={entry=>setDeleteTarget({type:'asset',id:entry.asset_id,name:entry.title})}/>:<MotionEffectLibrary/>}</section>}
+      {page==='Audio Production'&&<AudioProduction initialNarrationVoice={audioNarrationVoice} jobs={state.jobs} openProductionSettings={()=>{goto('Settings');setSetting('production');setProductionSettingTab('voice');}}/>}
       {page==='Series'&&<SeriesStudio shows={state.series} projects={state.projects} library={state.library}
         refresh={()=>refresh.current()} openProject={open} createProject={()=>create('Original series')} canCreateProject={!pending}/>}
       {page==='Settings'&&<section className="settings-page"><header className="settings-heading"><span className="eyebrow">PREFERENCES AND WORKSPACE</span><h1>Settings</h1><p className="muted">Shape your WanderHub workspace and manage how local production tools use this computer.</p></header>
         <div className="segments settings-tabs" role="group" aria-label="Settings sections"><button aria-pressed={setting==='appearance'} onClick={()=>setSetting('appearance')}>Appearance</button><button aria-pressed={setting==='ai'} onClick={()=>setSetting('ai')}>AI providers</button><button aria-pressed={setting==='production'} onClick={()=>setSetting('production')}>Production</button><button aria-pressed={setting==='transfer'} onClick={()=>setSetting('transfer')}>Import &amp; Export</button></div>
-        {setting==='transfer'?<ImportExport online={online}/>:setting==='appearance'?<Settings look={look} change={setLook}/>:setting==='production'?<ProductionSettings jobs={state.jobs} tab={productionSettingTab} setTab={setProductionSettingTab} onChange={()=>refresh.current()} openEngines={()=>{goto('Audio Production');}}/>:<AiSettings routes={state.aiRoutes} limited={state.aiLimits} refresh={()=>refresh.current()}/>}</section>}
+        {setting==='transfer'?<ImportExport online={online}/>:setting==='appearance'?<Settings look={look} change={setLook}/>:setting==='production'?<ProductionSettings jobs={state.jobs} tab={productionSettingTab} setTab={setProductionSettingTab} onChange={()=>refresh.current()}/>:<AiSettings routes={state.aiRoutes} limited={state.aiLimits} refresh={()=>refresh.current()}/>}</section>}
 
       {page==='Workspace'&&!project&&online&&!pending&&<section className="panel form"><h1>Opening project</h1><p>If this project was not saved on this device, choose another one from Projects.</p><button onClick={()=>goto('Projects')}>All projects</button></section>}
       {page==='Workspace'&&project&&<section className="work">

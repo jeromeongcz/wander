@@ -1,0 +1,445 @@
+{
+  "recognition": [
+    {
+      "id": "whisper-tiny",
+      "name": "Whisper Tiny",
+      "file": "ggml-tiny.bin",
+      "bytes": 77691713,
+      "sha256": "be07e048e1e599ad46341c8d2a135645097a538221678b7acdd1b1919c6e1b21",
+      "source": "https://huggingface.co/ggerganov/whisper.cpp/resolve/5359861c739e955e79d9a303bcbc70fb988958b1/ggml-tiny.bin",
+      "revision": "5359861c739e955e79d9a303bcbc70fb988958b1",
+      "repository": "ggerganov/whisper.cpp",
+      "description": "Smallest multilingual model.",
+      "license": "MIT (upstream model card)",
+      "commercialEligibility": "review-required",
+      "languages": {
+        "English": "en",
+        "Filipino": "tl",
+        "Tagalog": "tl"
+      },
+      "runtime": "whisper.cpp CLI",
+      "acceleration": "CPU path validated by CLI; GPU acceleration unknown until host validation",
+      "compatibility": {
+        "label": "Benchmark required",
+        "reason": "Host compatibility cannot be assessed in this static preview.",
+        "hostCompatible": false
+      },
+      "installed": false,
+      "managed": false,
+      "external": false,
+      "installedBytes": null,
+      "integrity": "Not installed",
+      "state": "available",
+      "active": false
+    },
+    {
+      "id": "whisper-base",
+      "name": "Whisper Base",
+      "file": "ggml-base.bin",
+      "bytes": 147951465,
+      "sha256": "60ed5bc3dd14eea856493d334349b405782ddcaf0028d4b5df4088345fba2efe",
+      "source": "https://huggingface.co/ggerganov/whisper.cpp/resolve/5359861c739e955e79d9a303bcbc70fb988958b1/ggml-base.bin",
+      "revision": "5359861c739e955e79d9a303bcbc70fb988958b1",
+      "repository": "ggerganov/whisper.cpp",
+      "description": "Compact multilingual model.",
+      "license": "MIT (upstream model card)",
+      "commercialEligibility": "review-required",
+      "languages": {
+        "English": "en",
+        "Filipino": "tl",
+        "Tagalog": "tl"
+      },
+      "runtime": "whisper.cpp CLI",
+      "acceleration": "CPU path validated by CLI; GPU acceleration unknown until host validation",
+      "compatibility": {
+        "label": "Benchmark required",
+        "reason": "Host compatibility cannot be assessed in this static preview.",
+        "hostCompatible": false
+      },
+      "installed": false,
+      "managed": false,
+      "external": false,
+      "installedBytes": null,
+      "integrity": "Not installed",
+      "state": "available",
+      "active": false
+    },
+    {
+      "id": "whisper-small",
+      "name": "Whisper Small",
+      "file": "ggml-small.bin",
+      "bytes": 487601967,
+      "sha256": "1be3a9b2063867b937e64e2ec7483364a79917e157fa98c5d94b5c1fffea987b",
+      "source": "https://huggingface.co/ggerganov/whisper.cpp/resolve/5359861c739e955e79d9a303bcbc70fb988958b1/ggml-small.bin",
+      "revision": "5359861c739e955e79d9a303bcbc70fb988958b1",
+      "repository": "ggerganov/whisper.cpp",
+      "description": "Existing multilingual baseline.",
+      "license": "MIT (upstream model card)",
+      "commercialEligibility": "review-required",
+      "languages": {
+        "English": "en",
+        "Filipino": "tl",
+        "Tagalog": "tl"
+      },
+      "runtime": "whisper.cpp CLI",
+      "acceleration": "CPU path validated by CLI; GPU acceleration unknown until host validation",
+      "compatibility": {
+        "label": "Benchmark required",
+        "reason": "Host compatibility cannot be assessed in this static preview.",
+        "hostCompatible": false
+      },
+      "installed": false,
+      "managed": false,
+      "external": false,
+      "installedBytes": null,
+      "integrity": "Not installed",
+      "state": "available",
+      "active": false
+    },
+    {
+      "id": "whisper-medium",
+      "name": "Whisper Medium",
+      "file": "ggml-medium.bin",
+      "bytes": 1533763059,
+      "sha256": "6c14d5adee5f86394037b4e4e8b59f1673b6cee10e3cf0b11bbdbee79c156208",
+      "source": "https://huggingface.co/ggerganov/whisper.cpp/resolve/5359861c739e955e79d9a303bcbc70fb988958b1/ggml-medium.bin",
+      "revision": "5359861c739e955e79d9a303bcbc70fb988958b1",
+      "repository": "ggerganov/whisper.cpp",
+      "description": "Larger multilingual model.",
+      "license": "MIT (upstream model card)",
+      "commercialEligibility": "review-required",
+      "languages": {
+        "English": "en",
+        "Filipino": "tl",
+        "Tagalog": "tl"
+      },
+      "runtime": "whisper.cpp CLI",
+      "acceleration": "CPU path validated by CLI; GPU acceleration unknown until host validation",
+      "compatibility": {
+        "label": "Benchmark required",
+        "reason": "Host compatibility cannot be assessed in this static preview.",
+        "hostCompatible": false
+      },
+      "installed": false,
+      "managed": false,
+      "external": false,
+      "installedBytes": null,
+      "integrity": "Not installed",
+      "state": "available",
+      "active": false
+    },
+    {
+      "id": "whisper-turbo-q5",
+      "name": "Whisper Turbo Q5",
+      "file": "ggml-large-v3-turbo-q5_0.bin",
+      "bytes": 574041195,
+      "sha256": "394221709cd5ad1f40c46e6031ca61bce88931e6e088c188294c6d5a55ffa7e2",
+      "source": "https://huggingface.co/ggerganov/whisper.cpp/resolve/5359861c739e955e79d9a303bcbc70fb988958b1/ggml-large-v3-turbo-q5_0.bin",
+      "revision": "5359861c739e955e79d9a303bcbc70fb988958b1",
+      "repository": "ggerganov/whisper.cpp",
+      "description": "Quantized multilingual Turbo candidate.",
+      "license": "MIT (upstream model card)",
+      "commercialEligibility": "review-required",
+      "languages": {
+        "English": "en",
+        "Filipino": "tl",
+        "Tagalog": "tl"
+      },
+      "runtime": "whisper.cpp CLI",
+      "acceleration": "CPU path validated by CLI; GPU acceleration unknown until host validation",
+      "compatibility": {
+        "label": "Benchmark required",
+        "reason": "Host compatibility cannot be assessed in this static preview.",
+        "hostCompatible": false
+      },
+      "installed": false,
+      "managed": false,
+      "external": false,
+      "installedBytes": null,
+      "integrity": "Not installed",
+      "state": "available",
+      "active": false
+    },
+    {
+      "id": "whisper-large-v3-q5",
+      "name": "Whisper Large V3 Q5",
+      "file": "ggml-large-v3-q5_0.bin",
+      "bytes": 1081140203,
+      "sha256": "d75795ecff3f83b5faa89d1900604ad8c780abd5739fae406de19f23ecd98ad1",
+      "source": "https://huggingface.co/ggerganov/whisper.cpp/resolve/5359861c739e955e79d9a303bcbc70fb988958b1/ggml-large-v3-q5_0.bin",
+      "revision": "5359861c739e955e79d9a303bcbc70fb988958b1",
+      "repository": "ggerganov/whisper.cpp",
+      "description": "Quantized multilingual Large V3 candidate.",
+      "license": "MIT (upstream model card)",
+      "commercialEligibility": "review-required",
+      "languages": {
+        "English": "en",
+        "Filipino": "tl",
+        "Tagalog": "tl"
+      },
+      "runtime": "whisper.cpp CLI",
+      "acceleration": "CPU path validated by CLI; GPU acceleration unknown until host validation",
+      "compatibility": {
+        "label": "Benchmark required",
+        "reason": "Host compatibility cannot be assessed in this static preview.",
+        "hostCompatible": false
+      },
+      "installed": false,
+      "managed": false,
+      "external": false,
+      "installedBytes": null,
+      "integrity": "Not installed",
+      "state": "available",
+      "active": false
+    },
+    {
+      "id": "whisper-turbo",
+      "name": "Whisper Turbo",
+      "file": "ggml-large-v3-turbo.bin",
+      "bytes": 1624555275,
+      "sha256": "1fc70f774d38eb169993ac391eea357ef47c88757ef72ee5943879b7e8e2bc69",
+      "source": "https://huggingface.co/ggerganov/whisper.cpp/resolve/5359861c739e955e79d9a303bcbc70fb988958b1/ggml-large-v3-turbo.bin",
+      "revision": "5359861c739e955e79d9a303bcbc70fb988958b1",
+      "repository": "ggerganov/whisper.cpp",
+      "description": "Multilingual Turbo model.",
+      "license": "MIT (upstream model card)",
+      "commercialEligibility": "review-required",
+      "languages": {
+        "English": "en",
+        "Filipino": "tl",
+        "Tagalog": "tl"
+      },
+      "runtime": "whisper.cpp CLI",
+      "acceleration": "CPU path validated by CLI; GPU acceleration unknown until host validation",
+      "compatibility": {
+        "label": "Benchmark required",
+        "reason": "Host compatibility cannot be assessed in this static preview.",
+        "hostCompatible": false
+      },
+      "installed": false,
+      "managed": false,
+      "external": false,
+      "installedBytes": null,
+      "integrity": "Not installed",
+      "state": "available",
+      "active": false
+    },
+    {
+      "id": "whisper-large-v3",
+      "name": "Whisper Large V3",
+      "file": "ggml-large-v3.bin",
+      "bytes": 3095033483,
+      "sha256": "64d182b440b98d5203c4f9bd541544d84c605196c4f7b845dfa11fb23594d1e2",
+      "source": "https://huggingface.co/ggerganov/whisper.cpp/resolve/5359861c739e955e79d9a303bcbc70fb988958b1/ggml-large-v3.bin",
+      "revision": "5359861c739e955e79d9a303bcbc70fb988958b1",
+      "repository": "ggerganov/whisper.cpp",
+      "description": "Largest multilingual model in this catalog.",
+      "license": "MIT (upstream model card)",
+      "commercialEligibility": "review-required",
+      "languages": {
+        "English": "en",
+        "Filipino": "tl",
+        "Tagalog": "tl"
+      },
+      "runtime": "whisper.cpp CLI",
+      "acceleration": "CPU path validated by CLI; GPU acceleration unknown until host validation",
+      "compatibility": {
+        "label": "Benchmark required",
+        "reason": "Host compatibility cannot be assessed in this static preview.",
+        "hostCompatible": false
+      },
+      "installed": false,
+      "managed": false,
+      "external": false,
+      "installedBytes": null,
+      "integrity": "Not installed",
+      "state": "available",
+      "active": false
+    }
+  ],
+  "sam2": {
+    "runtime": {
+      "state": "unavailable",
+      "validated": false,
+      "detail": "Runtime checks and inference are unavailable in this web preview."
+    },
+    "entries": [
+      {
+        "id": "sam2.1-hiera-tiny",
+        "name": "SAM 2.1 Hiera Tiny",
+        "description": "SAM 2.1 subject segmentation checkpoint. Inference requires a separately installed SAM2 runtime.",
+        "classification": "model",
+        "supportedVersions": [
+          "de431c4043854a71d8101e17995dfe596bf101a5"
+        ],
+        "upstream": "https://github.com/facebookresearch/sam2",
+        "artifactSource": "https://huggingface.co/facebook/sam2.1-hiera-tiny/resolve/de431c4043854a71d8101e17995dfe596bf101a5/sam2.1_hiera_tiny.pt",
+        "artifact": {
+          "version": "de431c4043854a71d8101e17995dfe596bf101a5",
+          "url": "https://huggingface.co/facebook/sam2.1-hiera-tiny/resolve/de431c4043854a71d8101e17995dfe596bf101a5/sam2.1_hiera_tiny.pt",
+          "filename": "sam2.1_hiera_tiny.pt",
+          "bytes": 156008466,
+          "sha256": "7402e0d864fa82708a20fbd15bc84245c2f26dff0eb43a4b5b93452deb34be69"
+        },
+        "downloadBytes": 156008466,
+        "installedBytes": 156008466,
+        "temporaryBytes": 156008466,
+        "dependencies": [
+          "sam2-runtime-manual"
+        ],
+        "operatingSystems": [
+          "darwin",
+          "linux"
+        ],
+        "architectures": [
+          "arm64",
+          "x64"
+        ],
+        "cpuRequirements": "Unknown; benchmark required",
+        "gpuRequirements": "Optional accelerator support depends on the installed PyTorch build.",
+        "minimumRamBytes": null,
+        "minimumVramBytes": null,
+        "requiredAcceleration": null,
+        "capabilities": [
+          "image-segmentation",
+          "video-object-tracking"
+        ],
+        "languages": [],
+        "license": "Apache-2.0 (SAM2 code and listed model card)",
+        "commercialEligibility": "Apache-2.0; verify rights for input media",
+        "installationMethod": "verified-checkpoint-download",
+        "maintenance": "supported",
+        "available": true,
+        "version": "de431c4043854a71d8101e17995dfe596bf101a5",
+        "source": "https://huggingface.co/facebook/sam2.1-hiera-tiny/resolve/de431c4043854a71d8101e17995dfe596bf101a5/sam2.1_hiera_tiny.pt",
+        "sha256": "7402e0d864fa82708a20fbd15bc84245c2f26dff0eb43a4b5b93452deb34be69",
+        "compatibility": {
+          "label": "Unknown",
+          "explanation": "Host compatibility requires local WanderHub."
+        },
+        "installation": null
+      },
+      {
+        "id": "sam2.1-hiera-small",
+        "name": "SAM 2.1 Hiera Small",
+        "description": "SAM 2.1 subject segmentation checkpoint. Inference requires a separately installed SAM2 runtime.",
+        "classification": "model",
+        "supportedVersions": [
+          "ee5bba1d82bb8749febdf90f45e84b687142ba03"
+        ],
+        "upstream": "https://github.com/facebookresearch/sam2",
+        "artifactSource": "https://huggingface.co/facebook/sam2.1-hiera-small/resolve/ee5bba1d82bb8749febdf90f45e84b687142ba03/sam2.1_hiera_small.pt",
+        "artifact": {
+          "version": "ee5bba1d82bb8749febdf90f45e84b687142ba03",
+          "url": "https://huggingface.co/facebook/sam2.1-hiera-small/resolve/ee5bba1d82bb8749febdf90f45e84b687142ba03/sam2.1_hiera_small.pt",
+          "filename": "sam2.1_hiera_small.pt",
+          "bytes": 184416285,
+          "sha256": "6d1aa6f30de5c92224f8172114de081d104bbd23dd9dc5c58996f0cad5dc4d38"
+        },
+        "downloadBytes": 184416285,
+        "installedBytes": 184416285,
+        "temporaryBytes": 184416285,
+        "dependencies": [
+          "sam2-runtime-manual"
+        ],
+        "operatingSystems": [
+          "darwin",
+          "linux"
+        ],
+        "architectures": [
+          "arm64",
+          "x64"
+        ],
+        "cpuRequirements": "Unknown; benchmark required",
+        "gpuRequirements": "Optional accelerator support depends on the installed PyTorch build.",
+        "minimumRamBytes": null,
+        "minimumVramBytes": null,
+        "requiredAcceleration": null,
+        "capabilities": [
+          "image-segmentation",
+          "video-object-tracking"
+        ],
+        "languages": [],
+        "license": "Apache-2.0 (SAM2 code and listed model card)",
+        "commercialEligibility": "Apache-2.0; verify rights for input media",
+        "installationMethod": "verified-checkpoint-download",
+        "maintenance": "supported",
+        "available": true,
+        "version": "ee5bba1d82bb8749febdf90f45e84b687142ba03",
+        "source": "https://huggingface.co/facebook/sam2.1-hiera-small/resolve/ee5bba1d82bb8749febdf90f45e84b687142ba03/sam2.1_hiera_small.pt",
+        "sha256": "6d1aa6f30de5c92224f8172114de081d104bbd23dd9dc5c58996f0cad5dc4d38",
+        "compatibility": {
+          "label": "Unknown",
+          "explanation": "Host compatibility requires local WanderHub."
+        },
+        "installation": null
+      },
+      {
+        "id": "sam2.1-hiera-large",
+        "name": "SAM 2.1 Hiera Large",
+        "description": "SAM 2.1 subject segmentation checkpoint. Inference requires a separately installed SAM2 runtime.",
+        "classification": "model",
+        "supportedVersions": [
+          "665f8e2ad61cf5f53d65644ff27c8ee525124610"
+        ],
+        "upstream": "https://github.com/facebookresearch/sam2",
+        "artifactSource": "https://huggingface.co/facebook/sam2.1-hiera-large/resolve/665f8e2ad61cf5f53d65644ff27c8ee525124610/sam2.1_hiera_large.pt",
+        "artifact": {
+          "version": "665f8e2ad61cf5f53d65644ff27c8ee525124610",
+          "url": "https://huggingface.co/facebook/sam2.1-hiera-large/resolve/665f8e2ad61cf5f53d65644ff27c8ee525124610/sam2.1_hiera_large.pt",
+          "filename": "sam2.1_hiera_large.pt",
+          "bytes": 898083611,
+          "sha256": "2647878d5dfa5098f2f8649825738a9345572bae2d4350a2468587ece47dd318"
+        },
+        "downloadBytes": 898083611,
+        "installedBytes": 898083611,
+        "temporaryBytes": 898083611,
+        "dependencies": [
+          "sam2-runtime-manual"
+        ],
+        "operatingSystems": [
+          "darwin",
+          "linux"
+        ],
+        "architectures": [
+          "arm64",
+          "x64"
+        ],
+        "cpuRequirements": "Unknown; benchmark required",
+        "gpuRequirements": "Optional accelerator support depends on the installed PyTorch build.",
+        "minimumRamBytes": null,
+        "minimumVramBytes": null,
+        "requiredAcceleration": null,
+        "capabilities": [
+          "image-segmentation",
+          "video-object-tracking"
+        ],
+        "languages": [],
+        "license": "Apache-2.0 (SAM2 code and listed model card)",
+        "commercialEligibility": "Apache-2.0; verify rights for input media",
+        "installationMethod": "verified-checkpoint-download",
+        "maintenance": "supported",
+        "available": true,
+        "version": "665f8e2ad61cf5f53d65644ff27c8ee525124610",
+        "source": "https://huggingface.co/facebook/sam2.1-hiera-large/resolve/665f8e2ad61cf5f53d65644ff27c8ee525124610/sam2.1_hiera_large.pt",
+        "sha256": "2647878d5dfa5098f2f8649825738a9345572bae2d4350a2468587ece47dd318",
+        "compatibility": {
+          "label": "Unknown",
+          "explanation": "Host compatibility requires local WanderHub."
+        },
+        "installation": null
+      }
+    ],
+    "operations": [],
+    "upstream": {
+      "repository": "https://github.com/facebookresearch/sam2",
+      "revision": "2b90b9f5ceec907a1c18123530e92e794ad901a4",
+      "license": "Apache-2.0",
+      "python": ">=3.10",
+      "torch": ">=2.5.1",
+      "torchvision": ">=0.20.1",
+      "windows": "Upstream recommends WSL with Ubuntu; native Windows support is not claimed.",
+      "install": "Manual only. Upstream documents installing PyTorch/TorchVision then SAM2 from its repository. WanderHub does not run pip or execute upstream scripts."
+    }
+  }
+}

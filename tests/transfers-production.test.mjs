@@ -1,3 +1,4 @@
+import './helpers/native-render-diagnostics.mjs';
 import test from 'node:test';import assert from 'node:assert/strict';import {readFile,writeFile,mkdir,copyFile} from 'node:fs/promises';import {join} from 'node:path';import {DatabaseSync} from 'node:sqlite';
 import {transferAppHarness} from './helpers/transfers-app.mjs';import {sequenceControlFixture} from './helpers/sequence-control-fixture.mjs';import {until,job} from './helpers/app-fixtures.mjs';
 async function complete(f,id){await until(async()=>{const row=await job(f,id);if(row?.state==='failed')assert.fail(row.detail);return row?.state==='completed';},'transfer',10000);return (await f.get('/transfers/'+id+'/result')).body.result;}

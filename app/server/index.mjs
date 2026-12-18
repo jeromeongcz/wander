@@ -608,11 +608,13 @@ export async function start({port=4318, dir=join(mainDir,'workspace'), developme
         }
         if(p==='/api/audio-production/engines'&&method==='GET')return reply(res,200,await voiceEngines.statusAll());
         const configureEngine=(p==='/api/audio-production/engines/zonos3'&&method==='PUT')||
-          (['/api/audio-production/engines/zonos3/detect','/api/audio-production/engines/zonos3/install'].includes(p)&&method==='POST');
+          (['/api/audio-production/engines/zonos3/detect','/api/audio-production/engines/zonos3/install','/api/audio-production/engines/zonos3/remove/plan','/api/audio-production/engines/zonos3/remove'].includes(p)&&method==='POST');
         if(configureEngine&&!trustedLocalRequest(req,addr.port))throw new Fault(403,'Configure or authorize an engine on this computer using the localhost WanderHub address. Remote access cannot change executable folders or install engines.');
         if(p==='/api/audio-production/engines/zonos3'&&method==='PUT')return reply(res,200,await voiceEngines.zonos3.setDir((await jsonBody(req,4_000)).dir??null));
         if(p==='/api/audio-production/engines/zonos3/detect'&&method==='POST')return reply(res,200,await voiceEngines.zonos3.findAgain());
         if(p==='/api/audio-production/engines/zonos3/install'&&method==='POST')return reply(res,202,await voiceEngines.install(await jsonBody(req,2_000)));
+        if(p==='/api/audio-production/engines/zonos3/remove/plan'&&method==='POST')return reply(res,200,await voiceEngines.removalPlan());
+        if(p==='/api/audio-production/engines/zonos3/remove'&&method==='POST')return reply(res,200,await voiceEngines.removeModels(await jsonBody(req,2_000)));
         if(p==='/api/audio-production/engines/zonos3/install/cancel'&&method==='POST')return reply(res,200,voiceEngines.cancelInstall());
         if(p==='/api/audio-production/engines/zonos3/check'&&method==='POST')return reply(res,202,await voiceEngines.check(await jsonBody(req,4_000)));
         if(p==='/api/audio-production/engines/zonos3/cancel'&&method==='POST')return reply(res,200,voiceEngines.cancel());
