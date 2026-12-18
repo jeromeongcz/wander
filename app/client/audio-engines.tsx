@@ -1,10 +1,12 @@
 import { useCallback, useEffect, useState } from 'react';
+import { isPreview } from './preview/demo-api.ts';
 import { request } from './api.ts';
 import { Progress } from './progress.tsx';
 import type { Job } from '../shared/model.ts';
 import type { LibraryEntry } from './audio-library.tsx';
 
 type Engine = { id: string; name: string; state: 'ready' | 'setup' | 'unsupported'; configured: boolean; dir: string | null; detail: string; version?: string | null;
+  removal?:{available:boolean;reason:string|null;bytes?:number};
   download?: { available: boolean; reason: string | null; dir: string; size: string; running: boolean }; detected?: boolean; authorizationRequired?: boolean;
   languages: { verified: string[]; untested: string[] }; licence: { code: string; weights: string }; verification: string };
 type VoiceModel = { repo_id: string; name?: string; supported?: boolean; incomplete?: boolean; installed?: boolean; catalog_available?: boolean; size_on_disk_bytes?: number; size_bytes?: number; download_size_bytes?: number; license_info?: unknown; license_acceptance?: unknown; license_dependencies?: string[] };
@@ -16,6 +18,7 @@ const message = (error: unknown) => error instanceof Error ? error.message : 'Th
 
 /** The optional voice engine: where it is, whether it is ready, and a short spoken test. The engine only runs when a test starts, then unloads. */
 export function EngineCard({ jobs, onChange }: { jobs: Job[]; onChange: () => void }) {
+  const [removePlan,setRemovePlan]=useState<{planId:string;bytes:number;preserve:string[]}|null>(null);
   const [engine, setEngine] = useState<Engine | null>(null);
   const [entries, setEntries] = useState<LibraryEntry[]>([]);
   const [folder, setFolder] = useState('');
@@ -75,16 +78,16 @@ export function EngineCard({ jobs, onChange }: { jobs: Job[]; onChange: () => vo
     <p className="muted">Creates spoken narration, dialogue and voice samples from text. Zonos3-Mini runs locally on supported Apple Silicon Macs; VoiceStudio is an optional independent voice service. Installation requires your confirmation.</p>
     <p><span className="pill" data-state={engine.state === 'ready' ? 'ready' : engine.state === 'setup' ? 'setup' : 'none'}>{engine.state === 'ready' ? 'Ready' : engine.state === 'setup' ? 'Needs setup' : 'Not available here'}</span> {engine.detail}</p>
     <section className="audio-engine-test" aria-labelledby="voicestudio-models-title">
-      <h3 id="voicestudio-models-title">VoiceStudio models</h3>
-      <p className="muted">Models remain listed after removal. Installing a model does not activate it or change an existing voice assignment.</p>
+      <h3 id="voicestudio-models-title">VoiceStudio models · optional voice service</h3>
+      <p className="muted">Download and install voice models through a connected VoiceStudio service. Uninstall removes its model weights while the catalog entry remains available for reinstallation. Voice profiles, reference recordings and generated audio are preserved. Installing does not activate a model or change voice assignments.</p>
       {models.length ? <ul className="audio-model-list">{models.map(model => <li key={model.repo_id}>
         <div><strong>{model.name ?? model.repo_id}</strong><small className="muted">{model.repo_id} · {model.installed ? 'Installed' : model.catalog_available === false ? 'Unavailable upstream' : 'Available'}{model.size_on_disk_bytes ? ` · ${Math.round(model.size_on_disk_bytes/1024/1024)} MB installed` : ''}</small>
           <small className="muted">License: {typeof model.license_info === 'string' ? model.license_info : model.license_info ? JSON.stringify(model.license_info) : 'Unknown; review upstream terms'}{model.license_acceptance ? ` · Acceptance: ${JSON.stringify(model.license_acceptance)}` : ''}</small></div>
         {(() => { const operation=modelOperations.find(op=>op.catalog_id==='voicestudio:'+model.repo_id&&op.state==='running'); const job=operation?.job_id?jobs.find(j=>j.id===operation.job_id):undefined;
-          return job ? <div role="status"><Progress label={job.stage ?? 'Working'} done={job.done} total={job.total} />{operation?.kind==='external-install'&&<button type="button" disabled={modelBusy} onClick={() => void cancelModel(model.repo_id)}>Cancel install</button>}</div> : model.installed ? <button type="button" disabled={modelBusy} onClick={() => void prepareModel(model,'remove')}>Uninstall</button>
-          : <button type="button" disabled={modelBusy || model.catalog_available === false || model.supported === false} onClick={() => void prepareModel(model,'install')}>{model.incomplete ? 'Repair…' : 'Install…'}</button>
+          return job ? <div role="status"><Progress label={job.stage ?? 'Working'} done={job.done} total={job.total} />{operation?.kind==='external-install'&&<button type="button" disabled={modelBusy} onClick={() => void cancelModel(model.repo_id)}>Cancel install</button>}</div> : model.installed ? <button type="button" disabled={modelBusy} onClick={() => void prepareModel(model,'remove')}>Delete installed model</button>
+          : <button type="button" disabled={modelBusy || model.catalog_available === false || model.supported === false} onClick={() => void prepareModel(model,'install')}>{model.incomplete ? 'Repair installation…' : 'Download & install…'}</button>
         })()}
-      </li>)}</ul> : <p className="muted">{engine.state === 'ready' ? 'VoiceStudio is connected, but its model catalog is unavailable.' : 'Connect VoiceStudio to browse its model catalog.'}</p>}
+      </li>)}</ul> : <p className="muted">{isPreview()?'VoiceStudio is not connected in this web preview. Open local WanderHub and connect the service to discover its models.':'No VoiceStudio model catalog is available. Connect the independent service locally to discover models and supported installation actions.'}</p>}
       {modelError && <p role="alert" className="audio-error">{modelError}</p>}
       {modelPlan && <div className="audio-model-backdrop"><div className="audio-model-confirm" role="dialog" aria-modal="true" aria-labelledby="voice-model-confirm-title">
         <h4 id="voice-model-confirm-title">Confirm {modelPlan.action}: {modelPlan.name}</h4>
@@ -106,14 +109,20 @@ export function EngineCard({ jobs, onChange }: { jobs: Job[]; onChange: () => vo
     </section>
     <p className="muted">Checked languages: {engine.languages.verified.map(l => names[l] ?? l).join(', ')}. Not yet checked: {engine.languages.untested.map(l => names[l] ?? l).join(', ')}.
       {' '}Licence: code {engine.licence.code}, model {engine.licence.weights}. {engine.verification}{engine.version ? ` Version ${engine.version}.` : ''}</p>
+    <section className="audio-engine-download" aria-label="Zonos installation controls"><h3>Zonos3-Mini installation</h3><p className="muted">Download and install sets up the engine and its model files. Delete installed model files keeps the engine runtime, saved voices, recordings, project assignments and Zonos catalog entry. Download again to restore generation.</p>
+      {(isPreview()||engine.state==='unsupported')&&<><button type="button" disabled>Download &amp; install Zonos3-Mini</button><p className="muted">{isPreview()?'Installation requires local WanderHub on a supported Apple Silicon Mac.':'Zonos3-Mini installation requires an Apple Silicon Mac.'}</p></>}
+      <button type="button" disabled={busy||isPreview()||!engine.removal?.available} onClick={()=>void act(async()=>setRemovePlan(await request('/audio-production/engines/zonos3/remove/plan',{})))}>Delete installed model files</button>
+      {!engine.removal?.available&&<p className="muted">{isPreview()?'Deletion is unavailable in this web preview.':engine.removal?.reason??'Only verified WanderHub-managed model files can be deleted. External installations can be disconnected below.'}</p>}
+    </section>
+    {removePlan&&<div className="audio-model-backdrop"><div className="audio-model-confirm" role="dialog" aria-modal="true" aria-labelledby="zonos-remove-title"><h3 id="zonos-remove-title">Delete Zonos3-Mini model files?</h3><p>Deletes only verified managed checkpoint files ({Math.round(removePlan.bytes/1024**2)} MB). The Zonos entry remains available to reinstall. Generation is unavailable until its model files are restored.</p><p>Preserved: {removePlan.preserve.join(', ')}.</p>{error&&<p role="alert">{error}</p>}<button type="button" disabled={busy} onClick={()=>void act(async()=>{await request('/audio-production/engines/zonos3/remove',{planId:removePlan.planId,confirm:true});setRemovePlan(null);})}>Delete installed model files</button><button type="button" disabled={busy} onClick={()=>setRemovePlan(null)}>Cancel</button></div></div>}
     {engine.state === 'setup' && !engine.authorizationRequired && (engine.download || downloading) && <div className="audio-engine-download">
       {downloading ? <div role="status"><Progress label={download.stage ?? 'Downloading'} done={download.done} total={download.total} />
         <button type="button" onClick={() => void act(() => request('/audio-production/engines/zonos3/install/cancel', {}))}>Cancel download</button></div>
-      : !engine.download?.available ? <><button type="button" className="primary" disabled>Download voice engine</button><p className="muted">{engine.download?.reason}</p></>
+      : !engine.download?.available ? <><button type="button" className="primary" disabled>Download &amp; install Zonos3-Mini</button><p className="muted">{engine.download?.reason}</p></>
       : confirming ? <><p>This downloads ZONOS3-Mini from github.com and huggingface.co, and Python with its packages: {engine.download.size}. It goes into <code>{engine.download.dir}</code> and nothing else on your Mac is changed. It can take a while, and you can cancel.</p>
-        <div className="inline"><button type="button" className="primary" disabled={busy} onClick={() => { setConfirming(false); void act(() => request('/audio-production/engines/zonos3/install', { confirm: true })); }}>Start download</button>
+        <div className="inline"><button type="button" className="primary" disabled={busy} onClick={() => { setConfirming(false); void act(() => request('/audio-production/engines/zonos3/install', { confirm: true })); }}>Download &amp; install</button>
           <button type="button" onClick={() => setConfirming(false)}>Not now</button></div></>
-      : <button type="button" className="primary" disabled={busy} onClick={() => setConfirming(true)}>Download voice engine</button>}
+      : <button type="button" className="primary" disabled={busy} onClick={() => setConfirming(true)}>Download &amp; install Zonos3-Mini</button>}
       {!downloading && download?.state === 'failed' && <p role="alert" className="audio-error">{download.detail}</p>}
     </div>}
     {engine.state !== 'unsupported' && <form className="inline audio-engine-folder" onSubmit={e => { e.preventDefault(); void act(() => request('/audio-production/engines/zonos3', { dir: folder.trim() || (engine.authorizationRequired ? engine.dir : '') }, 'PUT')); }}>

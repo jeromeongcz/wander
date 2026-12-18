@@ -69,6 +69,9 @@ test('preview is interactive, isolated, resettable and displays build metadata',
   await page.screenshot({path:'/tmp/wanderhub-production-sam2-mobile.png',fullPage:true});
   await production.getByRole('tab',{name:'Voice generation',exact:true}).click();
   await production.getByRole('heading',{name:'Voice engine: Zonos3-Mini'}).waitFor();
+  assert.equal(await production.getByRole('button',{name:'Download & install Zonos3-Mini',exact:true}).isDisabled(),true);
+  assert.equal(await production.getByRole('button',{name:'Delete installed model files',exact:true}).isDisabled(),true);
+  await production.getByRole('heading',{name:'VoiceStudio models · optional voice service'}).waitFor();
   await production.getByRole('tab',{name:'Overview',exact:true}).click();
   await page.screenshot({path:'/tmp/wanderhub-production-overview-mobile.png',fullPage:true});
   assert.equal(await page.getByRole('heading',{name:'Production settings',exact:true}).count(),1,'engine navigation stays in Settings');

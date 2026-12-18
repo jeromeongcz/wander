@@ -111,3 +111,17 @@ test('without uv the download is not offered and the reason says what to install
   assert.equal(s.download.available, false); assert.match(s.download.reason, /brew install uv/);
   assert.equal((await call(f, 'POST', '/zonos3/install', { confirm: true })).status, 409);
 });
+
+
+test('managed model deletion preserves the engine entry and can be reinstalled', {skip}, async t=>{
+ const fake=fakes(),f=await start(t,{searchRoots:[],installer:fake.options});
+ await call(f,'POST','/zonos3/install',{confirm:true});assert.equal((await finished(f)).state,'completed');
+ assert.equal((await status(f)).removal.available,true);
+ const plan=await call(f,'POST','/zonos3/remove/plan',{});assert.equal(plan.status,200);
+ for(const suffix of ['/remove/plan','/remove']){const response=await fetch(f.url()+'/api/audio-production/engines/zonos3'+suffix,{method:'POST',headers:{'x-wanderer':'1','content-type':'application/json','x-forwarded-for':'100.64.0.5'},body:'{}'});assert.equal(response.status,403,'remote deletion is refused');}
+ assert.equal((await call(f,'POST','/zonos3/remove',{planId:plan.body.planId})).status,400);
+ assert.equal((await call(f,'POST','/zonos3/remove',{planId:plan.body.planId,confirm:true})).status,200);
+ assert.equal((await status(f)).state,'setup');assert.equal((await status(f)).removal.available,false);
+ assert.equal((await call(f,'POST','/zonos3/install',{confirm:true})).status,202);
+ await until(async()=>(await status(f)).state==='ready','reinstallation did not finish',15000);
+});

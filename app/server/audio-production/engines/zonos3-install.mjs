@@ -1,6 +1,7 @@
 import { spawn } from 'node:child_process';
-import { createHash } from 'node:crypto';
-import { access, constants, mkdir, open, rename, rm, stat, statfs } from 'node:fs/promises';
+import { createHash, randomUUID } from 'node:crypto';
+import { access, constants, mkdir, open, rename, rm, stat, statfs, writeFile } from 'node:fs/promises';
+import { RECEIPT } from './zonos3-removal.mjs';
 import { delimiter, join } from 'node:path';
 
 // Downloading ZONOS3-Mini, only ever after the person confirms it. The code is pinned to the commit this integration was tested with, the Python packages
@@ -84,6 +85,9 @@ export function createZonos3Installer({ home, env = process.env, run = defaultRu
       const percent = 40 + Math.floor(done / total * 58);
       if (percent !== shown) { shown = percent; stage(`Downloading the voice model (${Math.floor(done / total * 100)}%)`, Math.min(98, percent)); }
     });
+    const receiptTemp=join(dir,RECEIPT+'.'+randomUUID()+'.tmp');
+    await writeFile(receiptTemp,JSON.stringify({owner:'wanderhub-zonos3',files}),{mode:0o600,flag:'wx'});
+    await rename(receiptTemp,join(dir,RECEIPT));
     return dir;
   }
   return { availability, install };

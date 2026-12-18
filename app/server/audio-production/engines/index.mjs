@@ -4,7 +4,8 @@ import { probe } from '../../export/native.mjs';
 import { join } from 'node:path';
 import { createGlobalJobs } from '../jobs.mjs';
 import { createZonos3, EngineError } from './zonos3.mjs';
-import { createZonos3Installer } from './zonos3-install.mjs';
+import {modelRemovalPlan,removeManagedModels} from './zonos3-removal.mjs';
+import { MODEL_FILES, createZonos3Installer } from './zonos3-install.mjs';
 
 export const CHECK_PHRASE = 'This is a short test of the voice engine, speaking in the reference voice.';
 /** The sentences a voice is tested with by default: plain, numbers and a name, a question, and a longer one with a pause. */
@@ -173,6 +174,9 @@ export function createVoiceEngines({ store, library, profiles, media, lock, reso
   }
   async function statusAll() {
     const status = await zonos3.status();
+    let removal={available:false,reason:'Only model files with a matching WanderHub installation receipt can be deleted. External or older installations can be disconnected.'};
+    if(home)try{const p=await modelRemovalPlan(home,installerOptions.files??MODEL_FILES,{verify:false});removal={available:true,reason:null,bytes:p.bytes};}catch{}
+    status.removal=removal;
     if (!installer || status.state !== 'setup') return [status];
     const { available, reason, dir, size } = await installer.availability();
     return [{ ...status, download: { available, reason, dir, size, running: !!installing } }];
@@ -206,12 +210,27 @@ export function createVoiceEngines({ store, library, profiles, media, lock, reso
     })();
     return { jobId };
   }
+  async function removalPlan(){
+    if(!home||platform!=='darwin'||arch!=='arm64')fail(409,'Managed Zonos model deletion requires its supported local host.');
+    if(active||installing)fail(409,'Wait for the active voice or installation job to finish.');
+    return modelRemovalPlan(home,installerOptions.files??MODEL_FILES);
+  }
+  async function removeModels({confirm,planId}={}){
+    if(confirm!==true)fail(400,'Confirm deletion of the installed model files.');
+    await removalPlan();
+    const owner=randomUUID(),lease=resourceManager?.acquire('model-removal',owner)??{acquired:lock.acquire('voice-engine-removal',owner)};
+    if(!lease.acquired)fail(409,'Wait for active media work before deleting model files.');
+    const jobId=jobs.startJob('Deleting Zonos model files','Verifying installed files',1);
+    try{const result=await removeManagedModels(home,installerOptions.files??MODEL_FILES,planId);jobs.endJob(jobId,'completed','Model files deleted',null,1);publish();return {...result,jobId};}
+    catch(error){jobs.endJob(jobId,'failed','Deletion failed',String(error.message).slice(0,300));throw error;}
+    finally{resourceManager?resourceManager.release(owner):lock.release(owner);}
+  }
   function cancelInstall() {
     if (!installing) fail(409, 'No download is running.');
     installing.controller.abort(); return { cancelling: true };
   }
 
-  return { speakLines, cloneScript: TEST_SCRIPT.slice(0, 3), zonos3, resourceManager, speak, statusAll, check, testVersion, cancel, install, cancelInstall, busy: () => !!active,
+  return { speakLines, cloneScript: TEST_SCRIPT.slice(0, 3), zonos3, resourceManager, speak, statusAll, check, testVersion, cancel, install, cancelInstall, removalPlan, removeModels, busy: () => !!active,
     running: () => active ? { name: active.name, versionIds: active.versionIds, referenceIds: active.referenceIds } : null,
     async close() { active?.controller.abort(); installing?.controller.abort(); while (active || installing) await new Promise(r => setTimeout(r, 20)); } };
 }
