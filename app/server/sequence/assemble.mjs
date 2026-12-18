@@ -63,7 +63,10 @@ export function compileShots(draft,plan,frames,{sceneId,shotId,allowAudio=false,
       for(const saved of visualEffects.filter(row=>row.shotId===shot.id)){
         const preset=motionEffectById.get(saved.presetId);
         if(!preset)fail('A saved visual effect is no longer supported. Remove it from '+shot.title+' before previewing.');
-        effects.push({id:saved.id,presetId:preset.id,kind:preset.kind,start:saved.start,end:saved.end,intensity:saved.intensity,direction:saved.direction,speed:saved.speed});
+        if(saved.maskId&&saved.maskStatus!=='approved')fail('A saved subject mask needs fresh approval before it can be rendered in '+shot.title+'.');
+        effects.push({id:saved.id,presetId:preset.id,kind:preset.kind,start:saved.start,end:saved.end,intensity:saved.intensity,direction:saved.direction,speed:saved.speed,
+          ...(saved.maskFrames?.length?{maskFrames:saved.maskFrames.map(frame=>({src:'/api/assets/'+encodeURIComponent(frame.assetId),at:frame.at}))}:
+            saved.maskAssetId?{maskSrc:'/api/assets/'+encodeURIComponent(saved.maskAssetId)}:{})});
       }
       const actionEvents=[],actionWarnings=[];
       shot.sequences=layers.flatMap(s=>{

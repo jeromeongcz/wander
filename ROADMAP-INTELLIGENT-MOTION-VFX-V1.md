@@ -22,7 +22,9 @@ Phase 1 deliberately supports full-frame overlays only. It does not generate or 
 
 ## Phase 2 — SAM 2 & Subject-Aware Motion
 
-Only after Phase 1 review and approval, reconcile the proposed narrow visual post-processing exception with the current image-engine restrictions. Audit the exact pinned SAM 2.1 source, license, supported installation, memory requirements and model artifacts. Implement optional segmentation, reviewed masks, mask refinement and video object tracking only if approved. Mask/tracking results and subject/region effects must remain pending review. SAM is segmentation/tracking support, not a motion generator or physical simulator. No model is downloaded or installed without explicit confirmation.
+Reconcile the proposed narrow visual post-processing exception with current image-engine restrictions. Use the pinned Apache-2.0 SAM 2.1 source and verified checkpoint metadata. Provide optional install/remove, image segmentation, refinement through a new prompted mask version, and video-predictor propagation across selected saved visual states. All mask/tracking results remain pending review; every member of a tracked set must be approved before use. SAM is segmentation/tracking support, not a motion generator or physical simulator. No model or inference dependency is installed without explicit confirmation.
+
+Phase 2 implementation and test report: `docs/audits/INTELLIGENT-MOTION-VFX-PHASE-2.md`. Dense frame extraction and tracking from uploaded full-motion clips, physical inference validation, hardware benchmarking, and final responsive/browser integration remain Phase 3 work.
 
 ## Phase 3 — Complete Integration & Final Validation
 

@@ -6,6 +6,7 @@ import type {MotionEffectPreset} from '../../shared/motion-effects.ts';
 import {motionEffectById} from '../../shared/motion-effects.ts';
 import {MotionEffectLibrary} from '../motion-effect-library.tsx';
 import type {Production} from './use-production.ts';
+import {Sam2ModelsPanel,Sam2SubjectMaskPanel} from './sam2-models-panel.tsx';
 
 type Proposal={jobId:string;version:number;request:string;shotIds:string[];stale:boolean;applied:boolean;proposal:{shots:{shotId:string;effects:{presetId:string;start:number;end:number;intensity:number;direction:number;speed:number}[]}[]}};
 const wait=()=>new Promise(resolve=>window.setTimeout(resolve,900));
@@ -27,6 +28,7 @@ export function MotionEffectsPanel({production:p}:{production:Production}){
   },[sheet,scope,shot,selectedScenes,selectedScene]);
   const currentInstances=scopedShots.flatMap(q=>(q.visualEffects??[]).map(effect=>({shot:q,effect})));
   const targetIds=targetShots.map(q=>q.id);
+  const subjectShotId=shot&&shot!=='auto'&&targetShots.some(q=>q.id===shot)?shot:targetShots.length===1?targetShots[0]?.id:undefined;
   useEffect(()=>{live.current=true;const id=localStorage.getItem('wanderhub.motion-effects.'+project.id);if(id){request<Proposal|null>(base+'/effects/proposals/'+id).then(value=>{if(live.current&&value){setProposal(value);setJob(id);setChosen(value.proposal.shots.flatMap(row=>row.effects.map((_,index)=>row.shotId+':'+index)));}}).catch(()=>{});}return()=>{live.current=false;};},[project.id,base]);
   async function suggest(){
     if(!requestText.trim()||!targetIds.length||busy)return;
@@ -59,6 +61,9 @@ export function MotionEffectsPanel({production:p}:{production:Production}){
   };
   const remove=(instanceId:string)=>void act('Removing motion effect','/effects/remove',{instanceId});
   return <section className="motion-effects-workflow" aria-label="Visual motion effects">
+    <Sam2ModelsPanel/>
+    <Sam2SubjectMaskPanel projectId={project.id} shotId={subjectShotId} frames={sheet?.assets??[]}
+      onApply={(maskId,presetId)=>{if(subjectShotId)void act('Applying subject effect','/effects/library',{confirm:true,shotIds:[subjectShotId],presetId,intensity:.55,maskId});}}/>
     <section className="panel motion-effects-request">
       <div className="line"><h2><Sparkles size={18}/> Describe the effect</h2><small>AI suggestion · local rendering</small></div>
       <p className="muted">Describe the look you want. WanderHub will suggest allowlisted effects; review them before applying. Existing artwork, script, movement, camera, and shot duration stay unchanged.</p>

@@ -8,6 +8,23 @@ import { pipeline } from 'node:stream/promises';
 const allowedHosts = new Set(['huggingface.co', 'cdn-lfs.huggingface.co', 'cdn-lfs-us-1.hf.co', 'cas-bridge.xethub.hf.co']);
 const safeName = name => typeof name === 'string' && name.length > 0 && name.length <= 160 && name === name.split(/[\\/]/).at(-1) && !name.includes('..') && !/[\x00-\x1f]/.test(name);
 
+async function fetchPinnedArtifact(url,fetchFn,signal,hosts){
+  let current=url;
+  for(let hop=0;hop<=5;hop++){
+    const response=await fetchFn(current,{signal,redirect:'manual',headers:{accept:'application/octet-stream'}});
+    if(![301,302,303,307,308].includes(response.status))return response;
+    if(hop===5)throw new Error('Artifact source exceeded the approved redirect limit.');
+    const location=response.headers?.get?.('location');
+    if(!location)throw new Error('Artifact source returned a redirect without a destination.');
+    let next;try{next=new URL(location,current);}catch{throw new Error('Artifact source returned an invalid redirect.');}
+    if(next.protocol!=='https:'||next.username||next.password||!hosts.has(next.hostname.toLowerCase()))
+      throw new Error('Artifact source redirected to an unapproved host.');
+    await response.body?.cancel().catch(()=>{});
+    current=next;
+  }
+  throw new Error('Artifact source exceeded the approved redirect limit.');
+}
+
 /** Bounded, non-resuming download. Resumability is deliberately unavailable until source range semantics are validated. */
 export async function downloadVerifiedArtifact({ artifact, destination, fetchFn = fetch, signal, onProgress = () => {}, maxBytes = artifact?.bytes, hosts = allowedHosts }) {
   if (!artifact || !safeName(artifact.filename) || !Number.isSafeInteger(artifact.bytes) || artifact.bytes < 1 ||
@@ -20,7 +37,7 @@ export async function downloadVerifiedArtifact({ artifact, destination, fetchFn 
   const target = join(destination, artifact.filename), part = target + '.part';
   await rm(part, { force: true });
   try {
-    const response = await fetchFn(url, { signal, redirect: 'error', headers: { accept: 'application/octet-stream' } });
+    const response = await fetchPinnedArtifact(url,fetchFn,signal,hosts);
     if (!response.ok || !response.body) throw new Error(`Artifact source returned HTTP ${response.status}.`);
     const announced = Number(response.headers?.get?.('content-length'));
     if (Number.isFinite(announced) && announced > maxBytes) throw new Error('Artifact source exceeded the allowed size.');
