@@ -4,6 +4,7 @@ import { app, until } from './helpers/app-fixtures.mjs';
 import { DatabaseSync } from 'node:sqlite';
 import { join } from 'node:path';
 import { createVoiceStudioConnection } from '../app/server/audio-production/engines/voicestudio/connection.mjs';
+import { wavOf } from './helpers/synthetic-recording.mjs';
 
 function voiceStudioMock() {
   const state = { installed: false, actions: [] };
@@ -118,4 +119,41 @@ test('voice-version provenance fields migrate additively and are returned withou
   assert.equal(version.modelId, 'model/repo');
   assert.equal(version.modelVersion, 'revision-1');
   assert.equal(version.externalProfileId, 'external-profile');
+});
+
+test('a VoiceStudio clone step serializes concurrent requests before checking the remote model', async t => {
+  const repoId = 'OpenMOSS-Team/MOSS-TTS-Nano-100M', modelEngine = 'moss_tts_nano';
+  let enterModelCheck, releaseModelCheck, profileCreates = 0;
+  const modelCheckEntered = new Promise(resolve => { enterModelCheck = resolve; });
+  const modelCheckGate = new Promise(resolve => { releaseModelCheck = resolve; });
+  let firstModelCheck = true;
+  const fetchFn = async (url, init = {}) => {
+    const path = new URL(url).pathname;
+    const json = value => new Response(JSON.stringify(value), { headers: { 'content-type': 'application/json' } });
+    if (path === '/models') {
+      if (firstModelCheck) { firstModelCheck = false; enterModelCheck(); await modelCheckGate; }
+      return json({ models: [{ repo_id: repoId, installed: true, engines: [modelEngine] }] });
+    }
+    if (path === '/engines') return json({ tts: { active: modelEngine, active_model: repoId } });
+    if (path === '/profiles' && init.method === 'POST') { profileCreates++; return json({ id: 'profile_123' }); }
+    return json({ status: 'ok' });
+  };
+  const f = await app(t, { engineManager: { voiceStudio: { fetchFn } } });
+  const recording = await fetch(f.url() + '/api/audio-production/library', { method: 'POST',
+    headers: { 'x-wanderer': '1', 'content-type': 'audio/wav', 'x-file-name': 'reference.wav' }, body: wavOf([['quiet', 1], ['tone', 7], ['quiet', 1]]) }).then(r => r.json());
+  await until(async () => (await f.state()).jobs.every(job => job.state !== 'running'), 'reference audio analysis did not finish');
+  const clone = (await f.post('/audio-production/clones', {})).body;
+  const chosen = await fetch(f.url() + `/api/audio-production/clones/${clone.id}`, { method: 'PUT', headers: { 'x-wanderer': '1', 'content-type': 'application/json' }, body: JSON.stringify({ recordingId: recording.id }) });
+  assert.equal(chosen.status, 200);
+  const body = { start: 1, end: 7, name: 'External Voice', consent: { confirmed: true, statement: 'I have permission to use this voice.' },
+    engine: 'voicestudio', modelId: repoId, modelEngine, modelVersion: 'revision-1', transcript: 'Hello there.', language: 'en' };
+  const first = f.post(`/audio-production/clones/${clone.id}/sample`, body);
+  await modelCheckEntered;
+  const second = f.post(`/audio-production/clones/${clone.id}/sample`, body);
+  await new Promise(resolve => setTimeout(resolve, 30));
+  releaseModelCheck();
+  const [a, b] = await Promise.all([first, second]);
+  assert.deepEqual([a.status, b.status].sort(), [201, 409]);
+  assert.equal(profileCreates, 1, 'only one external VoiceStudio profile was created');
+  assert.equal((await f.get('/audio-production/profiles')).body[0].versions.length, 1, 'no duplicate orphaned voice version was left behind');
 });

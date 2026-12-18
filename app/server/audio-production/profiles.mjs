@@ -161,7 +161,10 @@ export function createVoiceProfiles({ store, now = () => Date.now(), dependencie
     if (row.approved_at == null || !['approved', 'retired'].includes(row.state)) fail(409, 'Choose an approved voice. Test and approve it first.');
     const profile = get('SELECT * FROM voice_profiles WHERE id=?', row.profile_id);
     if (!/^en(-|$)/.test(profile.language)) fail(400, 'Only English has been checked so far, so only English voices can narrate.');
-    return { versionId, profileName: profile.name, version: row.version, sourceAssetIds: JSON.parse(row.source_asset_ids) };
+    return { versionId, profileId: profile.id, profileName: profile.name, version: row.version,
+      engine: row.engine, engineVersion: row.engine_version, modelId: row.model_id ?? null,
+      modelVersion: row.model_version ?? null, externalProfileId: row.external_profile_id ?? null,
+      settings: JSON.parse(row.settings), sourceAssetIds: JSON.parse(row.source_asset_ids) };
   }
   const referenceOf = versionId => { const row = get('SELECT source_asset_ids FROM voice_profile_versions WHERE id=?', versionId); return row ? JSON.parse(row.source_asset_ids)[0] ?? null : null; };
   /** The voices a video can newly be narrated in: the approved version of each English voice that is neither archived nor revoked. */

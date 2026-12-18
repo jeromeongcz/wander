@@ -94,9 +94,9 @@ export function createVoiceClones({ store, library, profiles, engines, voiceStud
     if (profile?.state === 'archived') fail(409, 'This voice is archived. Restore it first.');
     if (!['zonos3-mini','voicestudio'].includes(engine)) fail(400, 'Choose a supported voice engine.');
     if (engine === 'voicestudio' && (!voiceStudio || !modelId || !modelEngine || !transcript?.trim())) fail(400, 'For VoiceStudio cloning, choose an installed model engine and include the reference transcript.');
-    if (engine === 'voicestudio') await voiceStudio.assertModelActive({ repoId: modelId, engineId: modelEngine });
     busy.add(id);
     try {
+      if (engine === 'voicestudio') await voiceStudio.assertModelActive({ repoId: modelId, engineId: modelEngine });
       const round = t => Math.round(t * 100) / 100;
       const saved = Number.isFinite(from) && Number.isFinite(end)
         ? library.entry(now_.audio.id).samples.find(s => s.start === round(from) && s.end === round(end)) : null;

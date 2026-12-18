@@ -153,7 +153,7 @@ export function createAudioSources({store,media,publish=()=>{},probeFile=probe,a
       const r=require(projectId,id);
       if(get('SELECT 1 FROM audio_source_windows WHERE source_id=? AND applied=1',r.id))fail(409,'Some cues play from this recording. Stop using it for those cues first.');
       running.get(r.id)?.abort();
-      tx(()=>{run('DELETE FROM audio_source_windows WHERE source_id=?',r.id);run('DELETE FROM audio_source_words WHERE source_id=?',r.id);run('DELETE FROM audio_sources WHERE id=?',r.id);});
+      tx(()=>{run('DELETE FROM audio_source_windows WHERE source_id=?',r.id);run('DELETE FROM audio_source_words WHERE source_id=?',r.id);run('DELETE FROM audio_source_transcript_corrections WHERE source_id=?',r.id);run('DELETE FROM audio_sources WHERE id=?',r.id);});
       await removeFile(r.id);publish();return {removed:true};
     },
     /** Replace the saved windows of one recording. Applied windows that are not in the new list stay applied only if unchanged. */

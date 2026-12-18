@@ -88,6 +88,43 @@ test('generating speaks every sentence in one job and joins them into one narrat
   assert.equal((await f.file(`/audio-production/library/${final.id}/file`)).subarray(0, 4).toString(), 'RIFF');
 });
 
+test('an approved VoiceStudio version generates narration with its pinned external model', async t => {
+  const repoId = 'OpenMOSS-Team/MOSS-TTS-Nano-100M', modelEngine = 'moss_tts_nano', externalProfileId = 'profile_123';
+  const referenceTranscript = 'Hello from my reference voice.';
+  const bytes = wavOf([['tone', 0.3]]);
+  const fetchFn = async (url, init = {}) => {
+    const path = new URL(url).pathname;
+    const json = value => new Response(JSON.stringify(value), { headers: { 'content-type': 'application/json' } });
+    if (path === '/health') return json({ status: 'ok' });
+    if (path === '/models') return json({ models: [{ repo_id: repoId, installed: true, engines: [modelEngine] }] });
+    if (path === '/engines') return json({ tts: { active: modelEngine, active_model: repoId } });
+    if (path === '/profiles') return json([{ id: externalProfileId, name: 'External Voice', ref_text: referenceTranscript }]);
+    if (path === '/v1/audio/speech' && init.method === 'POST') return new Response(bytes, { headers: { 'content-type': 'audio/wav' } });
+    return new Response('{}', { status: 404, headers: { 'content-type': 'application/json' } });
+  };
+  const f = await app(t, { recognizer, engineManager: { voiceStudio: { fetchFn } } });
+  const reference = await send(f, wavOf([['quiet', 1], ['tone', 7], ['quiet', 1]]));
+  await settled(f);
+  const profile = (await f.post('/audio-production/profiles', { name: 'External Voice', language: 'en' })).body;
+  const version = await f.post(`/audio-production/profiles/${profile.id}/versions`, { engine: 'voicestudio', engineVersion: 'external',
+    modelId: repoId, modelVersion: 'revision-1', externalProfileId, settings: { modelEngine, profileName: 'External Voice', transcript: referenceTranscript },
+    sourceAssetIds: [reference.id], consent });
+  assert.equal(version.status, 201, JSON.stringify(version.body));
+  assert.equal((await f.post(`/audio-production/versions/${version.body.id}/approve`, { override: true, reason: 'Approved for VoiceStudio routing test.' })).status, 200);
+  const narration = await f.post('/audio-production/narrations', { title: 'External narration', versionId: version.body.id, text: 'Hello there.' });
+  assert.equal(narration.status, 201, JSON.stringify(narration.body));
+  const started = await f.post(`/audio-production/narrations/${narration.body.id}/generate`, {});
+  assert.equal(started.status, 202, JSON.stringify(started.body));
+  const job = await until(async () => (await f.state()).jobs.find(item => item.id === started.body.jobId && item.state !== 'running'), 'VoiceStudio narration did not finish');
+  assert.equal(job.name, 'Narrating with VoiceStudio');
+  assert.equal(job.state, 'completed', job.detail);
+  const updated = (await f.get('/audio-production/narrations')).body.find(item => item.id === narration.body.id);
+  assert.ok(updated.segments[0].pendingClipId, 'the generated recording enters the pending-take workflow');
+  const clip = (await generated(f)).find(item => item.id === updated.segments[0].pendingClipId);
+  assert.equal(clip.generation.engine, 'voicestudio');
+  assert.equal(clip.generation.settings.modelId, repoId);
+});
+
 test('changing one sentence speaks only that sentence again and joins the narration again', { skip: NO_SHELL }, async t => {
   const { f, version } = await setup(t);
   const made = (await create(f, version.id)).body;
