@@ -20,15 +20,15 @@ type Place = TabId | 'recordings' | 'samples' | 'engines';
 const tabs = [['overview', 'Overview', LayoutGrid], ['voices', 'My Voices', Mic], ['cloning', 'Voice Cloning', Sparkles], ['narration', 'Narration', AudioLines], ['intelligence', 'Audio Intelligence', FolderOpen]] as const;
 
 /** Audio Production: voices and recordings that belong to the app, not to one video. Everything runs on this computer. */
-export function AudioProduction({ jobs, openProductionSettings }: { jobs: Job[]; openProductionSettings: () => void }) {
+export function AudioProduction({ jobs, openProductionSettings, initialNarrationVoice=null }: { initialNarrationVoice?:string|null; jobs: Job[]; openProductionSettings: () => void }) {
   const [overview, setOverview] = useState<Overview | null>(null);
   const [error, setError] = useState('');
-  const [tab, setTab] = useState<TabId>('overview');
+  const [tab, setTab] = useState<TabId>(initialNarrationVoice?'narration':'overview');
   const [libraryView, setLibraryView] = useState<'recordings' | 'samples'>('recordings');
   const [studioView, setStudioView] = useState<'narrate' | 'music'>('narrate');
   // Voice Details: one voice, or all of them with the manual tools. Null shows My Voices.
   const [details, setDetails] = useState<{ profileId: string | null } | null>(null);
-  const [narrateWith, setNarrateWith] = useState<{ versionId: string } | null>(null);
+  const [narrateWith, setNarrateWith] = useState<{ versionId: string } | null>(initialNarrationVoice?{versionId:initialNarrationVoice}:null);
   const [startClone, setStartClone] = useState(0);
   const cloneStarted = useCallback(() => {}, []);
 

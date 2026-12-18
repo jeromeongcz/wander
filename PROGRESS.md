@@ -3644,3 +3644,9 @@ Validation is limited to fixture-based lifecycle, tracking, mask review, transfe
 
 - Replaced the transfer panel and popup's fixed gray/white palette with shared WanderHub surface, border, foreground, muted, accent, button, success and backdrop colors. Preserved the existing layout and transfer behavior; both light and dark themes now inherit the same app palette.
 - Preview build and whitespace checks pass. Manually exercised the landing panel and export popup at 390px in dark/light themes, compared computed panel/dialog surface colors, checked horizontal fit and captured screenshots. No transfer operation, backend change or merge.
+
+### Assets → Audio
+
+- Added an Audio category under Assets with Voice profiles, Cloned voices, Recordings & audio, Reference samples and Generated audio sections. Reuses existing profile/version, cloning, recording and sample components against the same server records. Existing dependency checks, consent, reviews and approval rules remain server-controlled; no new schema or asset copies.
+- Recordings includes uploaded music, extracted tracks, enhanced copies and mixes through the existing library. Generated audio opens the AI-generated filter. Voice setup links reach Settings → Production; Generate narration opens Audio Production with the selected approved voice version.
+- Added normal-production browser coverage creating a profile from Assets and finding that same record in cloned voices and Audio Production. Registered it in the browser suite. Typecheck, production/preview builds, shared-profile browser check, five-section preview navigation, whitespace check and phone screenshot inspection passed. No live voice generation, import, model download, migration or merge.

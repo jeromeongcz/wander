@@ -53,6 +53,17 @@ test('preview is interactive, isolated, resettable and displays build metadata',
     await page.waitForTimeout(100);
     assert.deepEqual(await page.locator('main [role=alert]').allTextContents(),[],`${label} opens without demo API errors`);
   }
+  await page.getByRole('navigation',{name:'Main navigation'}).getByRole('button',{name:'Assets',exact:true}).click();
+  await page.getByRole('tablist',{name:'Asset categories'}).getByRole('tab',{name:'Audio',exact:true}).click();
+  const audioAssets=page.getByRole('region',{name:'Audio assets',exact:true});
+  await audioAssets.getByRole('heading',{name:'All voice settings',exact:true}).waitFor();
+  for(const category of ['Cloned voices','Recordings & audio','Reference samples','Generated audio','Voice profiles']){
+    await audioAssets.getByRole('tab',{name:category,exact:true}).click();
+    if(category==='Cloned voices')await audioAssets.getByRole('heading',{name:'My Voices',exact:true}).waitFor();
+    if(category==='Generated audio')await audioAssets.getByRole('heading',{name:'Generated audio',exact:true}).waitFor();
+    assert.deepEqual(await audioAssets.getByRole('alert').allTextContents(),[]);
+  }
+  await page.screenshot({path:'/tmp/wanderhub-audio-assets-mobile.png',fullPage:true});
   await page.getByRole('navigation',{name:'Main navigation'}).getByRole('button',{name:'Settings'}).click();
   await page.getByRole('button',{name:'Production',exact:true}).click();
   const production=page.getByRole('region',{name:'Production settings',exact:true});

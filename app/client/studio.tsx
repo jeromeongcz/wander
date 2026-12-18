@@ -30,6 +30,7 @@ import { generationDefaults } from '../shared/image-generation-v2.ts';
 import type { CreativeConfig } from '../shared/creative.ts';
 import { CreativePlanner } from './creative.tsx';
 import { Settings, useSettings } from './settings.tsx';
+import { AudioAssets } from './audio-assets.tsx';
 import { ProductionSettings, type ProductionSettingTab } from './production-settings.tsx';
 import { formats, gateMessages, kinds, steps } from '../shared/model.ts';
 import type { Job, Project, Scene, State } from '../shared/model.ts';
@@ -237,7 +238,8 @@ export function Studio() {
   const [jobFilter,setJobFilter]=useState('all');
   const [setting,setSetting]=useState<'appearance'|'ai'|'transfer'|'production'>(()=>savedView().setting==='production'?'production':savedView().setting==='transfer'?'transfer':savedView().setting==='ai'?'ai':'appearance');
   const [productionSettingTab,setProductionSettingTab]=useState<ProductionSettingTab>('overview');
-  const [assetTab,setAssetTab]=useState<'artwork'|'motion-effects'>('artwork');
+  const [audioNarrationVoice,setAudioNarrationVoice]=useState<string|null>(null);
+  const [assetTab,setAssetTab]=useState<'artwork'|'motion-effects'|'audio'>('artwork');
   const [sequenceWork,setSequenceWork]=useState<Work>(null);
   const [sceneActionSlot,setSceneActionSlot]=useState<HTMLDivElement|null>(null);
   const [pending,setPending]=useState('');
@@ -345,7 +347,7 @@ export function Studio() {
   const closeDrop=useCallback(()=>setDialog(d=>d==='jobs'||d==='notices'?null:d),[]);
   const goto=(p:Page)=>{
     history.replaceState(null,'',location.pathname+location.search);
-    setPage(p);setDialog(null);setError('');setFeedback('');
+    setAudioNarrationVoice(null);setPage(p);setDialog(null);setError('');setFeedback('');
   };
   function open(p:Project) {
     history.replaceState(null,'','#project='+p.id);
@@ -520,8 +522,9 @@ export function Studio() {
       {page==='Assets'&&<section><h1>Assets</h1><div className="segments settings-tabs" role="tablist" aria-label="Asset categories">
         <button type="button" role="tab" aria-selected={assetTab==='artwork'} onClick={()=>setAssetTab('artwork')}>Artwork &amp; Media</button>
         <button type="button" role="tab" aria-selected={assetTab==='motion-effects'} onClick={()=>setAssetTab('motion-effects')}>Motion &amp; Effects</button>
-      </div>{assetTab==='artwork'?<ArtworkLibrary entries={state.library} refresh={()=>refresh.current()} onDelete={entry=>setDeleteTarget({type:'asset',id:entry.asset_id,name:entry.title})}/>:<MotionEffectLibrary/>}</section>}
-      {page==='Audio Production'&&<AudioProduction jobs={state.jobs} openProductionSettings={()=>{goto('Settings');setSetting('production');setProductionSettingTab('voice');}}/>}
+        <button type="button" role="tab" aria-selected={assetTab==='audio'} onClick={()=>setAssetTab('audio')}>Audio</button>
+      </div>{assetTab==='audio'?<AudioAssets jobs={state.jobs} onChange={()=>refresh.current()} onSetup={()=>{goto('Settings');setSetting('production');setProductionSettingTab('voice');}} onNarrate={versionId=>{goto('Audio Production');setAudioNarrationVoice(versionId);}}/>:assetTab==='artwork'?<ArtworkLibrary entries={state.library} refresh={()=>refresh.current()} onDelete={entry=>setDeleteTarget({type:'asset',id:entry.asset_id,name:entry.title})}/>:<MotionEffectLibrary/>}</section>}
+      {page==='Audio Production'&&<AudioProduction initialNarrationVoice={audioNarrationVoice} jobs={state.jobs} openProductionSettings={()=>{goto('Settings');setSetting('production');setProductionSettingTab('voice');}}/>}
       {page==='Series'&&<SeriesStudio shows={state.series} projects={state.projects} library={state.library}
         refresh={()=>refresh.current()} openProject={open} createProject={()=>create('Original series')} canCreateProject={!pending}/>}
       {page==='Settings'&&<section className="settings-page"><header className="settings-heading"><span className="eyebrow">PREFERENCES AND WORKSPACE</span><h1>Settings</h1><p className="muted">Shape your WanderHub workspace and manage how local production tools use this computer.</p></header>

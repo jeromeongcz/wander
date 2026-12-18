@@ -18,10 +18,10 @@ const size = (bytes: number) => bytes >= 1024 ** 3 ? `${(bytes / 1024 ** 3).toFi
 const clock = (seconds: number) => `${Math.floor(seconds / 60)}:${String(Math.round(seconds % 60)).padStart(2, '0')}`;
 
 /** The audio library: add a recording or a video, watch it arrive, and keep or remove it. Files stay on this computer and are never changed. */
-export function AudioLibrary({ jobs, onChange }: { jobs: Job[]; onChange: () => void }) {
+export function AudioLibrary({ jobs, onChange, initialShow='all' }: { jobs: Job[]; onChange: () => void; initialShow?:'all'|'recordings'|'ai'|'enhanced' }) {
   const [entries, setEntries] = useState<LibraryEntry[]>([]);
   const [search, setSearch] = useState('');
-  const [show, setShow] = useState<'all' | 'recordings' | 'ai' | 'enhanced'>('all');
+  const [show, setShow] = useState<'all' | 'recordings' | 'ai' | 'enhanced'>(initialShow);
   const [limits, setLimits] = useState<Limits | null>(null);
   const [draft, setDraft] = useState({ audio: '', video: '', minutes: '' });
   const [error, setError] = useState('');
@@ -74,7 +74,7 @@ export function AudioLibrary({ jobs, onChange }: { jobs: Job[]; onChange: () => 
   const shown = entries.filter(e => e.role !== 'sample' && matches(e));
   const sourceName = (id: string | null) => entries.find(e => e.id === id)?.name;
   return <div className="panel audio-library" aria-labelledby="audio-library-title">
-    <h2 id="audio-library-title">Recordings and videos</h2>
+    <h2 id="audio-library-title">{initialShow==='ai'?'Generated audio':'Recordings and videos'}</h2>
     <p className="muted">Add your own recordings or videos. They are kept untouched on this computer. A video also gets its audio extracted as a separate file.{limits && ` Up to ${size(limits.audioMaxBytes)} for audio, ${size(limits.videoMaxBytes)} for video, ${Math.round(limits.maxDurationSeconds / 60)} minutes long.`}</p>
     <div className="audio-pick">
       <label className="file-button">Choose a recording or video
@@ -89,7 +89,7 @@ export function AudioLibrary({ jobs, onChange }: { jobs: Job[]; onChange: () => 
       <label>Show<select value={show} onChange={ev => setShow(ev.target.value as typeof show)}><option value="all">Everything</option><option value="recordings">My recordings and videos</option><option value="ai">AI-generated</option><option value="enhanced">Enhanced copies and mixes</option></select></label>
     </div>}
     {shown.length === 0 && entries.some(e => e.role !== 'sample') && <p className="muted">Nothing matches. Clear the search or choose Everything.</p>}
-    {entries.filter(e => e.role !== 'sample').length === 0 ? <p className="muted">No recordings yet.</p> : <ul className="audio-entries">{shown.map(e => {
+    {entries.filter(e => e.role !== 'sample').length === 0 ? <p className="muted">{initialShow==='ai'?'No generated audio yet. Generated narration, dialogue and voice test clips appear here after production.':'No recordings yet.'}</p> : <ul className="audio-entries">{shown.map(e => {
       const job = e.jobId ? jobs.find(j => j.id === e.jobId) : undefined;
       return <li key={e.id} data-status={e.status}>
         <div className="audio-entry-head"><strong>{e.name}</strong>
