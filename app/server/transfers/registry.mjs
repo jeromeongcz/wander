@@ -3,13 +3,13 @@ export const REGISTRY_VERSION = 1;
 const groups = {
   'video-projects': 'caption_edits caption_styles compose_approvals creative_cache creative_history creative_job_inputs creative_jobs creative_links creative_notices creative_plans creative_rejected creative_repair_attempts creative_response_receipts creative_scene_keys creative_stage_cache export_jobs export_notices export_plans project_music projects publish_kits scene_motion scenes sequence_attachments sequence_compose_approvals sequence_composition_edits sequence_continuity_reviews sequence_frame_versions sequence_frames sequence_job_items sequence_job_requests sequence_landmarks sequence_motion_adjustments sequence_motion_reviews sequence_output_settings sequence_scene_heads sequence_scene_versions sequence_shot_approvals sequence_timing_overrides sequence_visual_reviews shot_interval_sources shot_video_sources timeline_cursor timeline_history timeline_managed timing_notices'.split(' '),
   'references-artwork': 'artwork_reviews asset_requirements imagegen_reference_versions imagegen_results'.split(' '),
-  'audio-production': 'audio_enhancements audio_generations audio_library audio_library_analysis audio_mixes audio_source_windows audio_source_words audio_sources narration_segments narration_takes narration_voices narrations scene_sound sequence_audio sequence_audio_held sequence_audio_history sequence_audio_levels sequence_audio_mix sequence_audio_pending sequence_cue_direction sequence_narration_drafts sequence_narration_words sequence_voice_delivery sequence_voice_overrides sequence_voices sound_jobs sound_tracks voice_clones voice_profile_versions voice_profiles'.split(' '),
+  'audio-production': 'audio_enhancements audio_generations audio_library audio_library_analysis audio_mixes audio_source_transcript_corrections audio_source_windows audio_source_words audio_sources engine_installations external_model_catalog speech_recognition_installations narration_segments narration_takes narration_voices narrations scene_sound sequence_audio sequence_audio_held sequence_audio_history sequence_audio_levels sequence_audio_mix sequence_audio_pending sequence_cue_direction sequence_narration_drafts sequence_narration_words sequence_voice_delivery sequence_voice_overrides sequence_voices sound_jobs sound_tracks voice_clones voice_profile_versions voice_profiles'.split(' '),
   'story-discovery': 'discovery_conversations discovery_jobs discovery_messages discovery_notices discovery_revisions discovery_saved'.split(' '),
   'story-dna': 'dna_analyses dna_jobs dna_media dna_notices dna_profiles dna_references dna_revisions dna_transcripts'.split(' '),
   'asset-library': 'artwork_job_meta artwork_layers artwork_renders assets library_entries media_candidates transfer_retained_files'.split(' '),
   'series': 'episodes series'.split(' '),
   'settings': 'audio_production_settings creative_limits creative_routes'.split(' '),
-  'activity': 'jobs notices scene_import_jobs transfer_reports transfer_packages transfer_uploads transfer_commits'.split(' '),
+  'activity': 'engine_operations speech_recognition_operations jobs notices scene_import_jobs transfer_reports transfer_packages transfer_uploads transfer_commits'.split(' '),
   'system': 'heavy_lock imagegen_identity_migration'.split(' '),
 };
 export const MODULE_IDS = Object.freeze(Object.keys(groups));
@@ -35,6 +35,7 @@ export function workspacePolicy(path) {
   if (path.startsWith('story-dna/')) return {module:'story-dna', policy:'preserve'};
   if (path.startsWith('native-render/')) return {module:'video-projects', policy:'rebuild'};
   if (path.startsWith('engines/') || path.startsWith('models/')) return {module:'audio-production', policy:'installation-review'};
+  if (path.startsWith('managed-models/')) return {module:'audio-production', policy:'installation-review'};
   if (path.startsWith('db-backups/') || path.startsWith('plan-repair-backups/') || path === 'wanderer.sqlite.before-voice-safeguards') return {module:'system', policy:'recovery-review'};
   return {module:null, policy:'unclassified'};
 }

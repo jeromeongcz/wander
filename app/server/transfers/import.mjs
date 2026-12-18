@@ -4,6 +4,7 @@ import {createHash} from 'node:crypto';
 import {open} from 'node:fs/promises';
 import {snapshotRecords,selectRecords,nodesFor,stable,quote,contentIdentityTokens,portableSetting} from './records.mjs';
 import {TABLE_MODULE,browserOwner,workspacePolicy} from './registry.mjs';
+import {restoredInstallationRow} from '../engine-management/installation-registry.mjs';
 /** One row per setting on every computer, so a different value is a choice to make and never a conflict. */
 const SETTINGS_TABLES=new Set(['creative_routes','audio_production_settings']);
 /** Present in every backup WanderHub has ever made. Other tables may have been added by a later update. */
@@ -26,7 +27,7 @@ function validateStructured(table,row){
  }
 }
 /** A job that was running when its backup was made is not running here. */
-function importedRow(table,original){const row={...original};if(['jobs','creative_jobs','export_jobs','discovery_jobs','dna_jobs'].includes(table)&&['running','queued'].includes(row.state)){row.state='interrupted';if('stage'in row)row.stage='Interrupted';}return row;}
+function importedRow(table,original){let row={...original};if(['jobs','creative_jobs','export_jobs','discovery_jobs','dna_jobs','engine_operations','speech_recognition_operations'].includes(table)&&['running','queued'].includes(row.state)){row.state='interrupted';if('stage'in row)row.stage='Interrupted';}if(table==='engine_installations')row=restoredInstallationRow(row);if(table==='speech_recognition_installations')row={...row,actual_path:null,integrity_status:'unknown',state:'missing-files',last_error:'Restored model metadata must be checked against files on this computer.'};return row;}
 function ensureReadable(verify){try{verify();}catch{throw new TransferError(422,'This package contains content WanderHub cannot open. Nothing was imported.');}}
 export class RecoveryRequiredError extends TransferError{
  constructor(cause){super(409,'Recovery is incomplete. The import failed and WanderHub could not finish putting the original files back, so the workspace is locked. Free up disk space, then restart WanderHub to finish the recovery.');this.cause=cause;}

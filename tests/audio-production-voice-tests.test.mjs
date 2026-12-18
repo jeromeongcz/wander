@@ -5,7 +5,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { app, until } from './helpers/app-fixtures.mjs';
 import { wavOf } from './helpers/synthetic-recording.mjs';
-import { fakeEngine } from './helpers/fake-engine.mjs';
+import { fakeEngine, NO_SHELL } from './helpers/fake-engine.mjs';
 
 const recognizer = { status: async () => ({ engine: { found: false }, model: { installed: false }, languages: [], download: { state: 'idle' } }) };
 const calm = async () => ({ pressure: 1, swapMb: 100 });
@@ -37,7 +37,7 @@ const runTests = async (f, versionId, sentences) => {
 };
 const review = (f, clipId, body) => f.post(`/audio-production/clips/${clipId}/review`, body);
 
-test('a voice version is tested with several sentences in one job, and each clip is traceable to the version and batch', async t => {
+test('a voice version is tested with several sentences in one job, and each clip is traceable to the version and batch', { skip: NO_SHELL }, async t => {
   const { f, sample, version: v } = await setup(t);
   const sentences = ['The tide came in slowly.', 'Please call me at six thirty.', 'Where did the old lighthouse go?'];
   const run = await runTests(f, v.id, sentences);
@@ -82,7 +82,7 @@ test('a test needs a reference sample, an English profile, sensible sentences an
   assert.equal((await off.f.post(`/audio-production/versions/${off.version.id}/tests`, {})).status, 409);
 });
 
-test('reviews score naturalness and similarity from 1 to 5, belong to version tests, and can be changed', async t => {
+test('reviews score naturalness and similarity from 1 to 5, belong to version tests, and can be changed', { skip: NO_SHELL }, async t => {
   const { f, version: v } = await setup(t);
   await runTests(f, v.id, ['One sentence here.']);
   const [clip] = await clips(f);
@@ -103,7 +103,7 @@ test('reviews score naturalness and similarity from 1 to 5, belong to version te
   assert.equal((await review(f, check.id, { naturalness: 3, similarity: 3 })).status, 400, 'a self-check clip belongs to no voice');
 });
 
-test('a version is approved only after it was tested and enough clips were reviewed well, unless the person explains why not', async t => {
+test('a version is approved only after it was tested and enough clips were reviewed well, unless the person explains why not', { skip: NO_SHELL }, async t => {
   const { f, version: v } = await setup(t);
   const approve = body => f.post(`/audio-production/versions/${v.id}/approve`, body);
   const untested = await approve({});
@@ -133,7 +133,7 @@ test('a version is approved only after it was tested and enough clips were revie
   assert.equal(done.body.approvalNote, null);
 });
 
-test('averages below the bar need an explained override, which is recorded with the approval', async t => {
+test('averages below the bar need an explained override, which is recorded with the approval', { skip: NO_SHELL }, async t => {
   const { f, version: v } = await setup(t);
   await runTests(f, v.id, ['First.', 'Second one here.', 'Third sentence now.']);
   for (const c of await clips(f)) await review(f, c.id, { naturalness: 2, similarity: 3 });
@@ -147,7 +147,7 @@ test('averages below the bar need an explained override, which is recorded with 
   assert.equal(forced.body.state, 'approved');
 });
 
-test('a test that stops part-way keeps the finished clips and says how many were done; an archived voice cannot be tested', async t => {
+test('a test that stops part-way keeps the finished clips and says how many were done; an archived voice cannot be tested', { skip: NO_SHELL }, async t => {
   const { f, version: v, profile } = await setup(t);
   const run = await runTests(f, v.id, ['Fine one.', 'MODE:crash second', 'Never reached.']);
   assert.equal(run.job.state, 'failed');

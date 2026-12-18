@@ -1,4 +1,4 @@
-// Audio Production as five sections: Overview, My Voices, Narration Studio, Audio Library and Settings. Everything that was reachable before still is.
+// Audio Production's six approved sections keep the existing voice, narration, intelligence and engine workflows reachable.
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { mkdtemp, rm } from 'node:fs/promises';
@@ -10,7 +10,7 @@ import { fakeEngine } from './helpers/fake-engine.mjs';
 import { wavOf } from './helpers/synthetic-recording.mjs';
 
 const recognizer = { status: async () => ({ engine: { found: false }, model: { installed: false }, languages: [], download: { state: 'idle' } }) };
-const SECTIONS = ['Overview', 'My Voices', 'Narration Studio', 'Audio Library', 'Settings'];
+const SECTIONS = ['Overview', 'My Voices', 'Voice Cloning', 'Narration', 'Audio Intelligence', 'Engines'];
 
 async function open(t, { viewport = { width: 1280, height: 900 }, windows = false } = {}) {
   const root = await mkdtemp(join(tmpdir(), 'audio-workspace-')); t.after(() => rm(root, { recursive: true, force: true }));
@@ -38,7 +38,7 @@ async function sampleFor(x) {
   return x.call(`/library/${up.id}/samples`, 'POST', { start: 1, end: 7 });
 }
 
-test('the page has five sections and opens on Overview', async t => {
+test('the page has six sections and opens on Overview', async t => {
   const x = await open(t); await x.go();
   assert.deepEqual(await x.page.getByRole('tab').evaluateAll(tabs => tabs.map(e => e.getAttribute('aria-label'))), SECTIONS);
   assert.equal(await x.page.getByRole('tab', { name: 'Overview', exact: true }).getAttribute('aria-selected'), 'true');
@@ -46,24 +46,24 @@ test('the page has five sections and opens on Overview', async t => {
   assert.deepEqual(x.errors, []);
 });
 
-test('arrow keys move between the sections', async t => {
+test('arrow keys move between the six sections', async t => {
   const x = await open(t); await x.go();
   await x.page.getByRole('tab', { name: 'Overview', exact: true }).focus();
   await x.page.keyboard.press('ArrowRight');
   assert.equal(await x.page.getByRole('tab', { name: 'My Voices', exact: true }).getAttribute('aria-selected'), 'true');
   await x.page.keyboard.press('End');
-  assert.equal(await x.page.getByRole('tab', { name: 'Settings', exact: true }).getAttribute('aria-selected'), 'true');
+  assert.equal(await x.page.getByRole('tab', { name: 'Engines', exact: true }).getAttribute('aria-selected'), 'true');
 });
 
 test('Overview starts a clone in one click', async t => {
   const x = await open(t); await x.go();
   await x.overview.getByRole('button', { name: /^Clone a voice/ }).click();
   await x.page.getByLabel(/recording or video/i).locator('visible=true').first().waitFor({ state: 'attached' });
-  assert.equal(await x.page.getByRole('tab', { name: 'My Voices', exact: true }).getAttribute('aria-selected'), 'true');
+  assert.equal(await x.page.getByRole('tab', { name: 'Voice Cloning', exact: true }).getAttribute('aria-selected'), 'true');
   assert.equal((await (await fetch(x.f.url() + '/api/audio-production/clones')).json()).length, 1);
 });
 
-for (const [action, sectionName, shows] of [['Narrate a script', 'Narration Studio', '.audio-narration'], ['Add music under a voice', 'Narration Studio', '.audio-mix'], ['Add a recording', 'Audio Library', '.audio-library']])
+for (const [action, sectionName, shows] of [['Narrate a script', 'Narration', '.audio-narration'], ['Add music under a voice', 'Narration', '.audio-mix'], ['Add a recording', 'Audio Intelligence', '.audio-library']])
   test(`Overview: ${action} opens the right tool`, async t => {
     const x = await open(t); await x.go();
     await x.overview.getByRole('button', { name: new RegExp('^' + action) }).click();
@@ -103,16 +103,23 @@ for (const [width, height] of [[1280, 900], [768, 1024], [390, 844], [320, 700]]
     await x.section('My Voices'); await check('.my-voices', 'My Voices');
     await x.page.getByRole('button', { name: /^All voice settings/ }).click();
     await check('.voice-details', 'All voice settings');
-    await x.section('Narration Studio'); await check('.audio-narration', 'Narrate');
+    await x.section('Voice Cloning'); await check('.audio-cloning-entry', 'Voice Cloning');
+    await x.page.getByRole('button', { name: 'Start voice cloning' }).click(); await check('.my-voices', 'Clone a voice');
+    await x.section('Narration'); await check('.audio-narration', 'Narrate');
     await x.view('Add music'); await check('.audio-mix', 'Add music');
     assert.equal(await x.page.locator('.audio-narration').isVisible(), false);
-    await x.section('Audio Library'); await check('.audio-library', 'Recordings');
+    await x.section('Audio Intelligence'); await check('.audio-library', 'Recordings');
     await x.view('Voice samples'); await check('.audio-sample-list', 'Voice samples');
     assert.equal(await x.page.locator('.audio-library').isVisible(), false);
-    await x.section('Settings');
+    await x.section('Engines');
     await check('.audio-engine', 'Voice engine');
-    await check('.audio-resources', 'Local Resources');
-    await x.page.getByRole('button', { name: 'Check this computer' }).waitFor();
+    await x.page.getByRole('tab', { name: 'Speech Recognition', exact: true }).click();
+    await check('.recognition-models', 'Speech recognition models');
+    await x.page.getByRole('button', { name: 'Production settings', exact: true }).click();
+    await x.page.getByRole('navigation', { name: 'Main navigation' }).getByRole('button', { name: 'Settings', exact: true }).waitFor();
+    await x.page.getByRole('tab', { name: 'Host & resources', exact: true }).waitFor();
+    await x.page.getByRole('tab', { name: 'Storage', exact: true }).click();
+    await check('.production-storage-card', 'Production storage settings');
     assert.deepEqual(x.errors, []);
   });
 

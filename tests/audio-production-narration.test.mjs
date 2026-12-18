@@ -5,7 +5,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { app, until } from './helpers/app-fixtures.mjs';
 import { wavOf } from './helpers/synthetic-recording.mjs';
-import { fakeEngine } from './helpers/fake-engine.mjs';
+import { fakeEngine, NO_SHELL } from './helpers/fake-engine.mjs';
 import { splitNarration } from '../app/server/audio-production/narration.mjs';
 
 const recognizer = { status: async () => ({ engine: { found: false }, model: { installed: false }, languages: [], download: { state: 'idle' } }) };
@@ -69,7 +69,7 @@ test('a narration needs an approved voice, a title and sensible text', async t =
   assert.equal(ok.body.state, 'draft');
 });
 
-test('generating speaks every sentence in one job and joins them into one narration clip', async t => {
+test('generating speaks every sentence in one job and joins them into one narration clip', { skip: NO_SHELL }, async t => {
   const { f, version } = await setup(t);
   const made = (await create(f, version.id)).body;
   const job = await generate(f, made.id);
@@ -88,7 +88,44 @@ test('generating speaks every sentence in one job and joins them into one narrat
   assert.equal((await f.file(`/audio-production/library/${final.id}/file`)).subarray(0, 4).toString(), 'RIFF');
 });
 
-test('changing one sentence speaks only that sentence again and joins the narration again', async t => {
+test('an approved VoiceStudio version generates narration with its pinned external model', async t => {
+  const repoId = 'OpenMOSS-Team/MOSS-TTS-Nano-100M', modelEngine = 'moss_tts_nano', externalProfileId = 'profile_123';
+  const referenceTranscript = 'Hello from my reference voice.';
+  const bytes = wavOf([['tone', 0.3]]);
+  const fetchFn = async (url, init = {}) => {
+    const path = new URL(url).pathname;
+    const json = value => new Response(JSON.stringify(value), { headers: { 'content-type': 'application/json' } });
+    if (path === '/health') return json({ status: 'ok' });
+    if (path === '/models') return json({ models: [{ repo_id: repoId, installed: true, engines: [modelEngine] }] });
+    if (path === '/engines') return json({ tts: { active: modelEngine, active_model: repoId } });
+    if (path === '/profiles') return json([{ id: externalProfileId, name: 'External Voice', ref_text: referenceTranscript }]);
+    if (path === '/v1/audio/speech' && init.method === 'POST') return new Response(bytes, { headers: { 'content-type': 'audio/wav' } });
+    return new Response('{}', { status: 404, headers: { 'content-type': 'application/json' } });
+  };
+  const f = await app(t, { recognizer, engineManager: { voiceStudio: { fetchFn } } });
+  const reference = await send(f, wavOf([['quiet', 1], ['tone', 7], ['quiet', 1]]));
+  await settled(f);
+  const profile = (await f.post('/audio-production/profiles', { name: 'External Voice', language: 'en' })).body;
+  const version = await f.post(`/audio-production/profiles/${profile.id}/versions`, { engine: 'voicestudio', engineVersion: 'external',
+    modelId: repoId, modelVersion: 'revision-1', externalProfileId, settings: { modelEngine, profileName: 'External Voice', transcript: referenceTranscript },
+    sourceAssetIds: [reference.id], consent });
+  assert.equal(version.status, 201, JSON.stringify(version.body));
+  assert.equal((await f.post(`/audio-production/versions/${version.body.id}/approve`, { override: true, reason: 'Approved for VoiceStudio routing test.' })).status, 200);
+  const narration = await f.post('/audio-production/narrations', { title: 'External narration', versionId: version.body.id, text: 'Hello there.' });
+  assert.equal(narration.status, 201, JSON.stringify(narration.body));
+  const started = await f.post(`/audio-production/narrations/${narration.body.id}/generate`, {});
+  assert.equal(started.status, 202, JSON.stringify(started.body));
+  const job = await until(async () => (await f.state()).jobs.find(item => item.id === started.body.jobId && item.state !== 'running'), 'VoiceStudio narration did not finish');
+  assert.equal(job.name, 'Narrating with VoiceStudio');
+  assert.equal(job.state, 'completed', job.detail);
+  const updated = (await f.get('/audio-production/narrations')).body.find(item => item.id === narration.body.id);
+  assert.ok(updated.segments[0].pendingClipId, 'the generated recording enters the pending-take workflow');
+  const clip = (await generated(f)).find(item => item.id === updated.segments[0].pendingClipId);
+  assert.equal(clip.generation.engine, 'voicestudio');
+  assert.equal(clip.generation.settings.modelId, repoId);
+});
+
+test('changing one sentence speaks only that sentence again and joins the narration again', { skip: NO_SHELL }, async t => {
   const { f, version } = await setup(t);
   const made = (await create(f, version.id)).body;
   await generate(f, made.id);
@@ -106,7 +143,7 @@ test('changing one sentence speaks only that sentence again and joins the narrat
   assert.equal(after.history.length, 2);
 });
 
-test('one sentence can be spoken again with another seed while the rest is kept', async t => {
+test('one sentence can be spoken again with another seed while the rest is kept', { skip: NO_SHELL }, async t => {
   const { f, version } = await setup(t);
   const made = (await create(f, version.id)).body;
   await generate(f, made.id);
@@ -123,7 +160,7 @@ test('one sentence can be spoken again with another seed while the rest is kept'
   assert.equal((await f.post(`/audio-production/narrations/${made.id}/generate`, { seed: -1 })).status, 400);
 });
 
-test('a failure keeps the finished sentences and the next try only speaks the rest', async t => {
+test('a failure keeps the finished sentences and the next try only speaks the rest', { skip: NO_SHELL }, async t => {
   const { f, version } = await setup(t);
   const made = (await create(f, version.id, 'First one here.\n\nMODE:crash second one.\n\nThird one here.')).body;
   const job = await generate(f, made.id);
@@ -140,7 +177,7 @@ test('a failure keeps the finished sentences and the next try only speaks the re
   assert.equal(done.segments[0].clipId, partial.segments[0].pendingClipId);
 });
 
-test('only one voice job runs at a time, and the engine must be ready', async t => {
+test('only one voice job runs at a time, and the engine must be ready', { skip: NO_SHELL }, async t => {
   const { f, version } = await setup(t);
   const made = (await create(f, version.id, 'MODE:slow one.\n\nTwo.')).body;
   const started = await f.post(`/audio-production/narrations/${made.id}/generate`, {});
@@ -166,7 +203,7 @@ test('deleting a narration removes its sentences and joined clip, not the voice 
   assert.equal((await del(f, `/narrations/${made.id}`)).status, 404);
 });
 
-test('a narration can be spoken in Tagalog, and its sentences and joined clip are recorded as Tagalog', async t => {
+test('a narration can be spoken in Tagalog, and its sentences and joined clip are recorded as Tagalog', { skip: NO_SHELL }, async t => {
   const { f, version } = await setup(t);
   const made = await f.post('/audio-production/narrations', { title: 'Kapehan', versionId: version.id, language: 'tl', text: 'Nakaupo si Mia sa isang sulok ng kapehan habang naghihintay. Darating si Leo na may dalang dalawang kape.' });
   assert.equal(made.status, 201);
@@ -181,7 +218,7 @@ test('a narration can be spoken in Tagalog, and its sentences and joined clip ar
   assert.ok(clips.every(c => c.generation.language === 'tl'));
 });
 
-test('a narration is English unless said otherwise, only English and Tagalog are accepted, and changing the language means speaking again', async t => {
+test('a narration is English unless said otherwise, only English and Tagalog are accepted, and changing the language means speaking again', { skip: NO_SHELL }, async t => {
   const { f, version } = await setup(t);
   assert.equal((await f.post('/audio-production/narrations', { title: 'X', versionId: version.id, language: 'ceb', text: 'Maayong buntag.' })).status, 400);
   const made = await create(f, version.id);

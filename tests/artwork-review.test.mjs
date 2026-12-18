@@ -3,7 +3,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {mkdtemp,mkdir,rm,writeFile} from 'node:fs/promises';
 import {tmpdir} from 'node:os';
-import {join} from 'node:path';
+import {basename,join} from 'node:path';
 import {createStore} from '../app/server/store.mjs';
 import {createCreative} from '../app/server/creative/engine.mjs';
 import {createProviders,CreativeError} from '../app/server/creative/providers.mjs';
@@ -155,7 +155,7 @@ test('a reference that cannot be sent is left out of the prompt, so the others k
   const job=await h.finished(h.start({scope:'one',key:'frame:f1'}).id);
   assert.equal(job.state,'completed');
   assert.equal(h.sent.length,1);
-  assert.deepEqual(h.sent[0].images.map(i=>i.path.split('/').pop()),['one','ref2'],'the frame and the reference that was sent');
+  assert.deepEqual(h.sent[0].images.map(i=>basename(i.path)),['one','ref2'],'the frame and the reference that was sent');
   assert.match(h.sent[0].prompt,/"picture":2,"name":"Kael"/,'Kael is picture 2, as he is in the images');
   assert.doesNotMatch(h.sent[0].prompt,/"name":"Bell","kind":"object"/,'the unsent reference is not listed');
   assert.match(job.detail,/1 picture not sent \(missing or over 5 MB\)/);

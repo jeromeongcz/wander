@@ -21,7 +21,7 @@ test('a file is renamed, found, enhanced and the copy explains itself, at every 
     page.on('pageerror', e => errors.push(e.message));
     await page.goto(f.url() + '/', { waitUntil: 'domcontentloaded' });
     await page.getByRole('navigation', { name: 'Main navigation' }).getByRole('button', { name: 'Audio Production' }).click();
-    await page.getByRole('tab', { name: 'Audio Library', exact: true }).click();
+    await page.getByRole('tab', { name: 'Audio Intelligence', exact: true }).click();
     const library = page.locator('.audio-library');
     const fits = async where => assert.ok(await page.evaluate(() => document.documentElement.scrollWidth) <= width, `${where} overflows at ${width}px`);
     const row = name => library.locator('.audio-entries > li').filter({ has: page.locator('.audio-entry-head strong', { hasText: new RegExp('^' + name.replace('.', '\\.')) }) });

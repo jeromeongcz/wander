@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import {readdir,stat} from 'node:fs/promises';
 import {join} from 'node:path';
+import {DatabaseSync} from 'node:sqlite';
 import {app,until,job} from './helpers/app-fixtures.mjs';
 import {sequenceControlFixture} from './helpers/sequence-control-fixture.mjs';
 import {multiSpeakerRecording,wavOf} from './helpers/synthetic-recording.mjs';
@@ -101,6 +102,19 @@ test('deleting the project removes its recordings; an unrelated file is left alo
   assert.ok((await readdir(join(f.dir,'media'))).includes(id));
   const del=await fetch(f.url()+'/api/projects/'+s.id,{method:'DELETE',headers:{'x-wanderer':'1'}});
   assert.ok(del.status<300,String(del.status));
+  assert.ok(!(await readdir(join(f.dir,'media'))).includes(id));
+});
+
+test('deleting a recording also removes its transcript corrections',async t=>{
+  const {f,s,cues,upload,settle}=await setup(t);
+  const plan=await cues(),{id}=await (await upload(multiSpeakerRecording(plan,12,pitch))).json();
+  await settle();
+  const db=new DatabaseSync(join(f.dir,'wanderer.sqlite'));
+  try{db.prepare('INSERT INTO audio_source_transcript_corrections(id,source_id,transcript_sha256,corrected_words,created) VALUES (?,?,?,?,?)')
+    .run('correction-test',id,'a'.repeat(64),'["corrected"]',Date.now());}finally{db.close();}
+  const removed=await fetch(f.url()+'/api/projects/'+s.id+'/audio-sources/'+id,{method:'DELETE',headers:{'x-wanderer':'1'}});
+  assert.equal(removed.status,200,await removed.text());
+  assert.equal((await f.get('/projects/'+s.id+'/audio-sources')).body.some(source=>source.id===id),false);
   assert.ok(!(await readdir(join(f.dir,'media'))).includes(id));
 });
 

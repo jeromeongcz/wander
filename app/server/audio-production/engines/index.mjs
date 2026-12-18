@@ -18,7 +18,7 @@ export const TEST_SCRIPT = [
 const MAX_SENTENCES = 6, MAX_LENGTH = 400;
 
 /** Optional local voice engines and the jobs that run them. One engine job at a time, under the machine's heavy-job lock. */
-export function createVoiceEngines({ store, library, profiles, media, lock, revokedReference = () => false, publish = () => {}, env = process.env, platform = process.platform, arch = process.arch, readMachine, pollMs, timeoutMs, spawnFn, searchRoots = [], home, installer: installerOptions = {} }) {
+export function createVoiceEngines({ store, library, profiles, media, lock, resourceManager = null, revokedReference = () => false, publish = () => {}, env = process.env, platform = process.platform, arch = process.arch, readMachine, pollMs, timeoutMs, spawnFn, searchRoots = [], home, installer: installerOptions = {} }) {
   store.exec('CREATE TABLE IF NOT EXISTS audio_production_settings(key TEXT PRIMARY KEY, value TEXT NOT NULL)');
   const settings = {
     get: key => { const row = store.get('SELECT value FROM audio_production_settings WHERE key=?', key); try { return row ? JSON.parse(row.value) : null; } catch { return null; } },
@@ -44,10 +44,11 @@ export function createVoiceEngines({ store, library, profiles, media, lock, revo
     if (reference.kind !== 'audio' || reference.status !== 'ready' || reference.role === 'generated') fail(400, 'Choose a reference sample or a recording, not a generated clip.');
     if (active) fail(409, 'A voice engine job is already running.');
     const owner = randomUUID();
-    if (!lock.acquire('voice-engine', owner)) fail(409, 'Wait for the active media job to finish.');
+    const lease = resourceManager?.acquire('voice-inference', owner) ?? { acquired: lock.acquire('voice-engine', owner) };
+    if (!lease.acquired) fail(409, 'Wait for the active media job to finish.');
     const count = sentences.length, one = count === 1;
     const jobId = jobs.startJob(jobName, 'Loading voice engine', count + 3 + (finish ? 1 : 0));
-    const controller = new AbortController(), beat = setInterval(() => lock.beat(owner), 10_000);
+    const controller = new AbortController(), beat = setInterval(() => resourceManager ? resourceManager.heartbeat(owner) : lock.beat(owner), 10_000);
     const items = sentences.map((text, i) => ({ text, language, seed, maxTokens: Math.min(1500, Math.max(120, Math.ceil(text.length * 2.2))), out: join(media, randomUUID()),
       referenceId: references[i] ?? referenceId, ref: references[i] ? library.file(references[i]).path : undefined }));
     active = { controller, jobId, name: jobName, versionIds: [versionId, ...provenance.map(p => p?.voiceVersionId)].filter(Boolean), referenceIds: [referenceId, ...references].filter(Boolean) };
@@ -88,7 +89,7 @@ export function createVoiceEngines({ store, library, profiles, media, lock, revo
         if (!failure) { onFinished?.(); jobs.endJob(jobId, 'completed', 'Finished', null, count + 3 + (finish ? 1 : 0)); }
         else if (failure.cancelled) jobs.endJob(jobId, 'cancelled', 'Cancelled', null);
         else jobs.endJob(jobId, 'failed', 'Test failed', `${count > 1 ? `Only ${kept} of ${count} sentences were finished. ` : ''}${String(failure.message ?? 'The test failed.')}`.slice(0, 400));
-      } finally { clearInterval(beat); lock.release(owner); active = null; onSettled?.(); publish(); }
+      } finally { clearInterval(beat); resourceManager ? resourceManager.release(owner) : lock.release(owner); active = null; onSettled?.(); publish(); }
     })();
     return { jobId };
   }
@@ -188,8 +189,9 @@ export function createVoiceEngines({ store, library, profiles, media, lock, revo
     try { ready = await installer.availability(); } catch (error) { installing = null; throw error; }
     if (!ready.available) { installing = null; fail(409, ready.reason); }
     const owner = randomUUID();
-    if (!lock.acquire('voice-engine-download', owner)) { installing = null; fail(409, 'Wait for the active media job to finish.'); }
-    const beat = setInterval(() => lock.beat(owner), 10_000);
+    const lease = resourceManager?.acquire('model-installation', owner) ?? { acquired: lock.acquire('voice-engine-download', owner) };
+    if (!lease.acquired) { installing = null; fail(409, 'Wait for the active media job to finish.'); }
+    const beat = setInterval(() => resourceManager ? resourceManager.heartbeat(owner) : lock.beat(owner), 10_000);
     const jobId = jobs.startJob('Downloading voice engine', 'Preparing', 100);
     void (async () => {
       try {
@@ -200,7 +202,7 @@ export function createVoiceEngines({ store, library, profiles, media, lock, revo
       } catch (error) {
         if (controller.signal.aborted) jobs.endJob(jobId, 'cancelled', 'Cancelled', null);
         else jobs.endJob(jobId, 'failed', 'Download failed', String(error.message ?? 'The download did not finish.').slice(0, 300));
-      } finally { clearInterval(beat); lock.release(owner); installing = null; publish(); }
+      } finally { clearInterval(beat); resourceManager ? resourceManager.release(owner) : lock.release(owner); installing = null; publish(); }
     })();
     return { jobId };
   }
@@ -209,7 +211,7 @@ export function createVoiceEngines({ store, library, profiles, media, lock, revo
     installing.controller.abort(); return { cancelling: true };
   }
 
-  return { speakLines, cloneScript: TEST_SCRIPT.slice(0, 3), zonos3, speak, statusAll, check, testVersion, cancel, install, cancelInstall, busy: () => !!active,
+  return { speakLines, cloneScript: TEST_SCRIPT.slice(0, 3), zonos3, resourceManager, speak, statusAll, check, testVersion, cancel, install, cancelInstall, busy: () => !!active,
     running: () => active ? { name: active.name, versionIds: active.versionIds, referenceIds: active.referenceIds } : null,
     async close() { active?.controller.abort(); installing?.controller.abort(); while (active || installing) await new Promise(r => setTimeout(r, 20)); } };
 }

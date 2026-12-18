@@ -16,7 +16,7 @@ for(const width of [390,1280])test(`discovered engine needs explicit local autho
   const page=await browser.newPage({viewport:{width,height:900}});
   await page.goto(f.url());
   await page.getByRole('navigation',{name:'Main navigation'}).getByRole('button',{name:'Audio Production',exact:true}).click();
-  await page.getByRole('tab',{name:'Settings',exact:true}).click();
+  await page.getByRole('tab',{name:'Engines',exact:true}).click();
   const card=page.locator('.audio-engine');
   await card.getByRole('button',{name:'Authorize this folder',exact:true}).waitFor();
   assert.equal(await card.getByRole('button',{name:'Speak a test',exact:true}).count(),0);
