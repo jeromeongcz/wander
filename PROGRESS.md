@@ -3639,3 +3639,8 @@ Validation is limited to fixture-based lifecycle, tracking, mask review, transfe
 - Removed Engines from Audio Production's subnav and its duplicate manager panel. The five production sections remain. Voice setup/legacy engine shortcuts now open Settings → Production → Voice generation; engine, recognition and SAM 2 controls stay in Settings.
 - Updated historical browser navigation selectors to reach the current Settings tabs and five-section keyboard behavior. Normal production browser verification exposed an existing undefined preview flag in network-guard initialization; changed the entry guard to the safe `isPreview()` check so non-preview builds start correctly.
 - Validation: typecheck, production/preview builds, preview browser regression, two normal-production navigation/keyboard checks, and the engine setup/cancel and host validation browser checks pass. Those browser checks cover desktop and phone widths. Other historical browser scenarios were updated for the navigation move but not all rerun. Existing bundle-size advisory remains. No model operation or merge.
+
+### Import & Export theme consistency
+
+- Replaced the transfer panel and popup's fixed gray/white palette with shared WanderHub surface, border, foreground, muted, accent, button, success and backdrop colors. Preserved the existing layout and transfer behavior; both light and dark themes now inherit the same app palette.
+- Preview build and whitespace checks pass. Manually exercised the landing panel and export popup at 390px in dark/light themes, compared computed panel/dialog surface colors, checked horizontal fit and captured screenshots. No transfer operation, backend change or merge.
