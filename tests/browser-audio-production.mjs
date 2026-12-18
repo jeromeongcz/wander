@@ -1,4 +1,4 @@
-// Audio Production: the navigation entry, the overview, Local Resources and the voice profile list at desktop, tablet and phone widths.
+// Audio Production: the navigation entry, the six sections, detected tools and voice profiles at desktop, tablet and phone widths.
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import {chromium} from 'playwright-core';
@@ -18,11 +18,17 @@ test('the Audio Production page shows local resources and keeps voice profiles a
     await nav.getByRole('button',{name:'Audio Production'}).click();
     await page.getByRole('heading',{name:'Audio Production',level:1}).waitFor();
     // Local Resources reports state only: whisper is ready, and no voice engine is connected.
-    await page.getByRole('tab', { name: 'Settings', exact: true }).click();
-    const resources=page.getByRole('region',{name:'Local Resources'}).or(page.locator('.audio-resources'));
+    await page.getByRole('tab', { name: 'Engines', exact: true }).click();
+    await page.getByRole('tab', { name: 'Dependencies', exact: true }).click();
+    const resources=page.locator('.audio-resources');
     await resources.getByText('Speech recognition (whisper.cpp)').waitFor();
     assert.equal(await resources.locator('li[data-state=ready]').count(),1);
     assert.match(await resources.locator('li[data-state=none]').innerText(),/No voice-cloning engine is connected/);
+    await page.getByRole('tab', { name: 'Storage', exact: true }).click();
+    await page.getByRole('heading',{name:'Managed model storage'}).waitFor();
+    await page.getByText(/relocation and cache cleanup are unavailable/i).waitFor();
+    await page.getByRole('tab', { name: 'Speech Recognition', exact: true }).click();
+    for(const filter of ['All','Installed','Available','Compatible','Incompatible','Benchmark required']) await page.getByRole('group',{name:'Speech model filter'}).getByRole('button',{name:filter,exact:true}).waitFor();
     // A profile is created, listed, and still there after a reload.
     const name=`My voice ${width}`;
     await page.getByRole('tab', { name: 'My Voices', exact: true }).click();

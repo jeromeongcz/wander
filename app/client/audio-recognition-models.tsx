@@ -5,7 +5,7 @@ import { Progress } from './progress.tsx';
 import type { Job } from '../shared/model.ts';
 
 type Model={id:string;name:string;description:string;bytes:number;installed:boolean;managed:boolean;external:boolean;installedBytes:number|null;integrity:string;state:string;active:boolean;source:string;revision:string;license:string;commercialEligibility:string;compatibility:{label:string;reason:string;hostCompatible:boolean};runtime:string;acceleration:string};
-type Status={engine:{found:boolean;hint:string|null};activeModelId:string|null;models:Model[];download:{state:string;done:number;total:number;detail:string|null;modelId?:string;jobId?:string}};
+type Status={engine:{found:boolean;hint:string|null};activeModelId:string|null;models?:Model[];download:{state:string;done:number;total:number;detail:string|null;modelId?:string;jobId?:string}};
 type Plan={planId:string;modelId:string;name:string;action:'install'|'remove';version:string;source:string;filename:string;downloadBytes:number;installedBytes:number|null;sha256:string;license:string;commercialEligibility:string;minimumRamBytes:number|null;temporaryBytes:number;requiredFreeBytes:number;installLocation:string;compatibility:{label:string;reason:string;hostCompatible:boolean};active:boolean;activeJob:boolean;recordedTranscripts:number;consequence:string};
 const size=(bytes:number|null)=>bytes==null?'Unknown':bytes>=1024**3?`${(bytes/1024**3).toFixed(2)} GB`:`${Math.round(bytes/1024**2)} MB`;
 const errorText=(error:unknown)=>error instanceof Error?error.message:'The recognition model action failed.';
@@ -23,13 +23,17 @@ export function InstallRecognitionModel({modelId='whisper-small',buttonLabel='Re
 
 /** Permanent, searchable Whisper model catalog and managed lifecycle controls. */
 export function RecognitionModels({jobs,onChange}:{jobs:Job[];onChange:()=>void}){
-  const [status,setStatus]=useState<Status|null>(null),[plan,setPlan]=useState<Plan|null>(null),[ack,setAck]=useState(false),[filter,setFilter]=useState<'All'|'Installed'|'Available'>('All'),[query,setQuery]=useState(''),[error,setError]=useState(''),[busy,setBusy]=useState(false);
+  const [status,setStatus]=useState<Status|null>(null),[plan,setPlan]=useState<Plan|null>(null),[ack,setAck]=useState(false),[filter,setFilter]=useState<'All'|'Installed'|'Available'|'Compatible'|'Incompatible'|'Benchmark required'>('All'),[query,setQuery]=useState(''),[error,setError]=useState(''),[busy,setBusy]=useState(false);
   const load=async()=>{try{setStatus(await request<Status>('/speech-recognition'));setError('');}catch(e){setError(errorText(e));}};
   useEffect(()=>{void load();},[]);
   const running=status?.download.state==='downloading';
   useEffect(()=>{if(!running)return;const timer=setInterval(()=>void load(),1200);return()=>clearInterval(timer);},[running]);
   useEffect(()=>{if(!status?.download.jobId)return;const row=jobs.find(j=>j.id===status.download.jobId);if(row&&row.state!=='running')void load();},[jobs,status?.download.jobId]);
-  const models=useMemo(()=>status?.models.filter(m=>(filter==='All'||(filter==='Installed'?m.installed:!m.installed))&&(m.name+' '+m.description+' '+m.id).toLowerCase().includes(query.toLowerCase()))??[],[status,filter,query]);
+  const models=useMemo(()=>(status?.models??[]).filter(m=>{
+    const label=m.compatibility.label.toLowerCase();
+    const matches=filter==='All'||(filter==='Installed'?m.installed:filter==='Available'?!m.installed:filter==='Incompatible'?label==='incompatible':filter==='Compatible'?['compatible','recommended','likely compatible'].includes(label):label.includes('benchmark'));
+    return matches&&(m.name+' '+m.description+' '+m.id).toLowerCase().includes(query.toLowerCase());
+  })??[],[status,filter,query]);
   const planAction=async(model:Model,action:'install'|'remove')=>{setBusy(true);setError('');try{setPlan(await request<Plan>('/speech-recognition/models/plan',{modelId:model.id,action}));setAck(false);}catch(e){setError(errorText(e));}finally{setBusy(false);}};
   const runPlan=async()=>{if(!plan)return;setBusy(true);setError('');try{if(plan.action==='install')await request('/speech-recognition/models/install',{modelId:plan.modelId,planId:plan.planId,confirm:true,licenseAcknowledged:ack});else await request('/speech-recognition/models/remove',{modelId:plan.modelId,planId:plan.planId,confirm:true});setPlan(null);await load();onChange();}catch(e){setError(errorText(e));}finally{setBusy(false);}};
   const activate=async(modelId:string|null)=>{setBusy(true);setError('');try{await request('/speech-recognition/models/activate',{modelId});await load();onChange();}catch(e){setError(errorText(e));}finally{setBusy(false);}};
@@ -38,11 +42,11 @@ export function RecognitionModels({jobs,onChange}:{jobs:Job[];onChange:()=>void}
     <h2 id="recognition-models-title">Speech Recognition Models</h2>
     <p className="muted">Pinned multilingual whisper.cpp models. Installing never selects a model automatically. Hardware suitability and recognition quality remain unvalidated until measured on this host.</p>
     {status&&<p className="recognition-runtime"><span className="pill" data-state={status.engine.found?'ready':'none'}>{status.engine.found?'whisper.cpp found':'CLI not found'}</span> {status.engine.found?'Existing command-line recognition is available.':status.engine.hint}</p>}
-    <div className="recognition-filters" role="group" aria-label="Speech model filter">{(['All','Installed','Available'] as const).map(value=><button type="button" key={value} aria-pressed={filter===value} onClick={()=>setFilter(value)}>{value}</button>)}</div>
+    <div className="recognition-filters" role="group" aria-label="Speech model filter">{(['All','Installed','Available','Compatible','Incompatible','Benchmark required'] as const).map(value=><button type="button" key={value} aria-pressed={filter===value} onClick={()=>setFilter(value)}>{value}</button>)}</div>
     <label className="recognition-search">Search models<input type="search" value={query} onChange={e=>setQuery(e.target.value)} placeholder="Tiny, Turbo, Large V3…"/></label>
-    <div className="recognition-active"><span>Active model</span><strong>{status?.models.find(m=>m.id===status.activeModelId)?.name??'None selected'}</strong></div>
-    {status?.activeModelId&& !status.models.find(m=>m.id===status.activeModelId)?.installed&&<p className="muted" role="status">The selected model is unavailable on this computer. Install that exact model or choose another installed model; WanderHub will not switch it automatically.</p>}
-    {running&&<div className="recognition-progress" role="status"><Progress label={job?.stage??`Downloading ${status?.models.find(m=>m.id===status.download.modelId)?.name??'model'}`} done={job?.done??status?.download.done} total={(job?.total??status?.download.total)||undefined}/>
+    <div className="recognition-active"><span>Active model</span><strong>{status?.models?.find(m=>m.id===status.activeModelId)?.name??'None selected'}</strong></div>
+    {status?.activeModelId&& !status.models?.find(m=>m.id===status.activeModelId)?.installed&&<p className="muted" role="status">The selected model is unavailable on this computer. Install that exact model or choose another installed model; WanderHub will not switch it automatically.</p>}
+    {running&&<div className="recognition-progress" role="status"><Progress label={job?.stage??`Downloading ${status?.models?.find(m=>m.id===status.download.modelId)?.name??'model'}`} done={job?.done??status?.download.done} total={(job?.total??status?.download.total)||undefined}/>
       <button type="button" onClick={()=>void request('/speech-recognition/models/cancel',{modelId:status?.download.modelId})}>Cancel download</button></div>}
     {status?.download.state==='failed'&&status.download.detail&&<p className="audio-error" role="alert">{status.download.detail}</p>}
     <ul className="recognition-model-list">{models.map(model=><li key={model.id}>
@@ -55,7 +59,7 @@ export function RecognitionModels({jobs,onChange}:{jobs:Job[];onChange:()=>void}
       </div>
     </li>)}</ul>
     {status?.activeModelId&&<button type="button" className="text-button" disabled={busy||running} onClick={()=>void activate(null)}>Deactivate recognition model</button>}
-    {status?.models.length===0&&<p className="muted">No verified models are available in the catalog.</p>}
+    {status?.models?.length===0&&<p className="muted">No verified models are available in the catalog.</p>}
     {error&&<p role="alert" className="audio-error">{error}</p>}
     {plan&&<div className="audio-model-backdrop"><div className="audio-model-confirm" role="dialog" aria-modal="true" aria-labelledby="recognition-plan-title">
       <h3 id="recognition-plan-title">{plan.action==='install'?'Install':'Uninstall'} {plan.name}?</h3>
