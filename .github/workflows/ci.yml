@@ -42,7 +42,7 @@ jobs:
       - name: Restored project native video acceptance
         run: |
           df -h / "$RUNNER_TEMP" "$GITHUB_WORKSPACE"
-          sudo env "PATH=$PATH" "HYPERFRAMES_BROWSER_PATH=$HYPERFRAMES_BROWSER_PATH" "WANDERHUB_TRANSFER_NATIVE_ACCEPTANCE=1" "TRANSFER_NATIVE_OUTPUT=$GITHUB_WORKSPACE/transfer-output" \
+          sudo env "PATH=$PATH" "HYPERFRAMES_BROWSER_PATH=$HYPERFRAMES_BROWSER_PATH" "WANDERHUB_TRANSFER_NATIVE_ACCEPTANCE=1" "WANDERHUB_NATIVE_DIAGNOSTICS=1" "TRANSFER_NATIVE_OUTPUT=$GITHUB_WORKSPACE/transfer-output" \
             unshare --net bash -euo pipefail -c 'ip link set lo up; node --test tests/transfers-production.test.mjs'
       - name: Save restored video evidence
         if: always()
