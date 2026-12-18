@@ -24,10 +24,10 @@ test('the page is split into tabs, voices can be renamed, archived, restored and
     await page.getByRole('navigation', { name: 'Main navigation' }).getByRole('button', { name: 'Audio Production' }).click();
     await page.locator('.audio-hero').waitFor();
     // One section at a time, opening on Overview.
-    assert.deepEqual(await page.getByRole('tab').evaluateAll(tabs => tabs.map(e => e.getAttribute('aria-label'))), ['Overview', 'My Voices', 'Voice Cloning', 'Narration', 'Audio Intelligence', 'Engines']);
+    assert.deepEqual(await page.getByRole('tab').evaluateAll(tabs => tabs.map(e => e.getAttribute('aria-label'))), ['Overview', 'My Voices', 'Voice Cloning', 'Narration', 'Audio Intelligence']);
     assert.equal(await page.locator('.audio-tabpanel:visible').count(), 1);
     await page.locator('.audio-overview').waitFor();
-    for (const [name, shows] of [['Audio Intelligence', '.audio-library'], ['Narration', '.audio-narration'], ['Engines', '.audio-engine'], ['My Voices', '.my-voices']]) {
+    for (const [name, shows] of [['Audio Intelligence', '.audio-library'], ['Narration', '.audio-narration'], ['My Voices', '.my-voices']]) {
       await page.getByRole('tab', { name, exact: true }).click();
       await page.locator(shows).waitFor();
       assert.equal(await page.locator('.audio-tabpanel:visible').count(), 1, `${name} shows alone`);
