@@ -2,15 +2,19 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {spawn} from 'node:child_process';
 import {existsSync} from 'node:fs';
+import {mkdtemp,rm} from 'node:fs/promises';
+import {tmpdir} from 'node:os';
+import {join} from 'node:path';
 import {chromium} from 'playwright-core';
 import {createServer} from 'node:net';
 
 const executable=process.env.WANDERER_BROWSER||['/usr/bin/chromium','/usr/bin/google-chrome'].find(existsSync);
 const port=async()=>{const s=createServer();await new Promise(r=>s.listen(0,'127.0.0.1',r));const p=s.address().port;await new Promise(r=>s.close(r));return p;};
 test('preview is interactive, isolated, resettable and displays build metadata', {skip:!executable}, async t=>{
+  const screenshots=await mkdtemp(join(tmpdir(),'wanderhub-preview-screenshots-'));
   const listen=await port(),child=spawn(process.execPath,['node_modules/vite/bin/vite.js','preview','--config','vite.preview.config.ts','--host','127.0.0.1','--port',String(listen),'--strictPort'],{stdio:'ignore'});
   let browser;
-  t.after(async()=>{browser?.close();child.kill();});
+  t.after(async()=>{await browser?.close();child.kill();await rm(screenshots,{recursive:true,force:true});});
   let ready=false;for(let i=0;i<80&&!ready;i++){try{ready=(await fetch(`http://127.0.0.1:${listen}`)).ok;}catch{}if(!ready)await new Promise(r=>setTimeout(r,100));}
   assert.ok(ready,'preview static server starts');
   browser=await chromium.launch({executablePath:executable,args:['--no-sandbox','--disable-dev-shm-usage']});
@@ -63,7 +67,7 @@ test('preview is interactive, isolated, resettable and displays build metadata',
     if(category==='Generated audio')await audioAssets.getByRole('heading',{name:'Generated audio',exact:true}).waitFor();
     assert.deepEqual(await audioAssets.getByRole('alert').allTextContents(),[]);
   }
-  await page.screenshot({path:'/tmp/wanderhub-audio-assets-mobile.png',fullPage:true});
+  await page.screenshot({path:join(screenshots,'audio-assets-mobile.png'),fullPage:true});
   await page.getByRole('navigation',{name:'Main navigation'}).getByRole('button',{name:'Settings'}).click();
   await page.getByRole('button',{name:'Production',exact:true}).click();
   const production=page.getByRole('region',{name:'Production settings',exact:true});
@@ -77,14 +81,14 @@ test('preview is interactive, isolated, resettable and displays build metadata',
   await production.getByText('SAM 2.1 Hiera Tiny',{exact:true}).waitFor();
   assert.equal(await production.getByRole('button',{name:'Check local SAM 2 runtime'}).isDisabled(),true);
   assert.equal(await production.getByRole('button',{name:'Download & install'}).count(),3);
-  await page.screenshot({path:'/tmp/wanderhub-production-sam2-mobile.png',fullPage:true});
+  await page.screenshot({path:join(screenshots,'production-sam2-mobile.png'),fullPage:true});
   await production.getByRole('tab',{name:'Voice generation',exact:true}).click();
   await production.getByRole('heading',{name:'Voice engine: Zonos3-Mini'}).waitFor();
   assert.equal(await production.getByRole('button',{name:'Download & install Zonos3-Mini',exact:true}).isDisabled(),true);
   assert.equal(await production.getByRole('button',{name:'Delete installed model files',exact:true}).isDisabled(),true);
   await production.getByRole('heading',{name:'VoiceStudio models · optional voice service'}).waitFor();
   await production.getByRole('tab',{name:'Overview',exact:true}).click();
-  await page.screenshot({path:'/tmp/wanderhub-production-overview-mobile.png',fullPage:true});
+  await page.screenshot({path:join(screenshots,'production-overview-mobile.png'),fullPage:true});
   assert.equal(await page.getByRole('heading',{name:'Production settings',exact:true}).count(),1,'engine navigation stays in Settings');
   await page.getByRole('navigation',{name:'Main navigation'}).getByRole('button',{name:'Audio Production'}).click();
   await page.getByRole('tablist',{name:'Audio Production sections'}).waitFor();
