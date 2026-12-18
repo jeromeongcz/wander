@@ -521,7 +521,7 @@ export function Studio() {
         <button type="button" role="tab" aria-selected={assetTab==='artwork'} onClick={()=>setAssetTab('artwork')}>Artwork &amp; Media</button>
         <button type="button" role="tab" aria-selected={assetTab==='motion-effects'} onClick={()=>setAssetTab('motion-effects')}>Motion &amp; Effects</button>
       </div>{assetTab==='artwork'?<ArtworkLibrary entries={state.library} refresh={()=>refresh.current()} onDelete={entry=>setDeleteTarget({type:'asset',id:entry.asset_id,name:entry.title})}/>:<MotionEffectLibrary/>}</section>}
-      {page==='Audio Production'&&<AudioProduction jobs={state.jobs} openProductionSettings={()=>{goto('Settings');setSetting('production');setProductionSettingTab('overview');}}/>}
+      {page==='Audio Production'&&<AudioProduction jobs={state.jobs} openProductionSettings={()=>{goto('Settings');setSetting('production');setProductionSettingTab('voice');}}/>}
       {page==='Series'&&<SeriesStudio shows={state.series} projects={state.projects} library={state.library}
         refresh={()=>refresh.current()} openProject={open} createProject={()=>create('Original series')} canCreateProject={!pending}/>}
       {page==='Settings'&&<section className="settings-page"><header className="settings-heading"><span className="eyebrow">PREFERENCES AND WORKSPACE</span><h1>Settings</h1><p className="muted">Shape your WanderHub workspace and manage how local production tools use this computer.</p></header>

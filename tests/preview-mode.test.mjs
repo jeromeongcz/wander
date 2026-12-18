@@ -76,9 +76,9 @@ test('preview is interactive, isolated, resettable and displays build metadata',
   await page.screenshot({path:'/tmp/wanderhub-production-overview-mobile.png',fullPage:true});
   assert.equal(await page.getByRole('heading',{name:'Production settings',exact:true}).count(),1,'engine navigation stays in Settings');
   await page.getByRole('navigation',{name:'Main navigation'}).getByRole('button',{name:'Audio Production'}).click();
-  await page.getByRole('tab',{name:'Engines'}).click();
-  await page.getByRole('tab',{name:'Speech Recognition'}).click();
-  await page.getByRole('heading',{name:'Speech Recognition Models'}).waitFor();
+  await page.getByRole('tablist',{name:'Audio Production sections'}).waitFor();
+  assert.equal(await page.getByRole('tab',{name:'Engines',exact:true}).count(),0,'Audio Production no longer has an Engines subnav');
+  assert.equal(await page.getByRole('tablist',{name:'Audio Production sections'}).getByRole('tab').count(),5);
   await page.setViewportSize({width:1280,height:900});
   assert.ok(await page.locator('.preview-banner').isVisible());
   await page.setViewportSize({width:360,height:780});

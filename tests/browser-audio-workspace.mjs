@@ -1,4 +1,5 @@
-// Audio Production's six approved sections keep the existing voice, narration, intelligence and engine workflows reachable.
+import {openProductionSettings} from './helpers/production-settings-page.mjs';
+// Audio Production's five production sections keep the existing voice, narration, intelligence and engine workflows reachable.
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { mkdtemp, rm } from 'node:fs/promises';
@@ -10,7 +11,7 @@ import { fakeEngine } from './helpers/fake-engine.mjs';
 import { wavOf } from './helpers/synthetic-recording.mjs';
 
 const recognizer = { status: async () => ({ engine: { found: false }, model: { installed: false }, languages: [], download: { state: 'idle' } }) };
-const SECTIONS = ['Overview', 'My Voices', 'Voice Cloning', 'Narration', 'Audio Intelligence', 'Engines'];
+const SECTIONS = ['Overview', 'My Voices', 'Voice Cloning', 'Narration', 'Audio Intelligence'];
 
 async function open(t, { viewport = { width: 1280, height: 900 }, windows = false } = {}) {
   const root = await mkdtemp(join(tmpdir(), 'audio-workspace-')); t.after(() => rm(root, { recursive: true, force: true }));
@@ -27,7 +28,7 @@ async function open(t, { viewport = { width: 1280, height: 900 }, windows = fals
     await page.getByRole('navigation', { name: 'Main navigation' }).getByRole('button', { name: 'Audio Production' }).click();
     await page.locator('.audio-tabs').waitFor();
   };
-  const section = name => page.getByRole('tab', { name, exact: true }).click();
+  const section = async name => {if(name==='Engines')return openProductionSettings(page);await page.getByRole('navigation',{name:'Main navigation'}).getByRole('button',{name:'Audio Production'}).click();await page.getByRole('tab', { name, exact: true }).click();};
   const view = name => page.locator('.audio-tabpanel:visible .audio-views').getByRole('button', { name, exact: true }).click();
   const overview = page.locator('.audio-overview');
   return { f, call, page, errors, go, section, view, overview };
@@ -38,7 +39,7 @@ async function sampleFor(x) {
   return x.call(`/library/${up.id}/samples`, 'POST', { start: 1, end: 7 });
 }
 
-test('the page has six sections and opens on Overview', async t => {
+test('the page has five sections and opens on Overview', async t => {
   const x = await open(t); await x.go();
   assert.deepEqual(await x.page.getByRole('tab').evaluateAll(tabs => tabs.map(e => e.getAttribute('aria-label'))), SECTIONS);
   assert.equal(await x.page.getByRole('tab', { name: 'Overview', exact: true }).getAttribute('aria-selected'), 'true');
@@ -46,13 +47,13 @@ test('the page has six sections and opens on Overview', async t => {
   assert.deepEqual(x.errors, []);
 });
 
-test('arrow keys move between the six sections', async t => {
+test('arrow keys move between the five sections', async t => {
   const x = await open(t); await x.go();
   await x.page.getByRole('tab', { name: 'Overview', exact: true }).focus();
   await x.page.keyboard.press('ArrowRight');
   assert.equal(await x.page.getByRole('tab', { name: 'My Voices', exact: true }).getAttribute('aria-selected'), 'true');
   await x.page.keyboard.press('End');
-  assert.equal(await x.page.getByRole('tab', { name: 'Engines', exact: true }).getAttribute('aria-selected'), 'true');
+  assert.equal(await x.page.getByRole('tab', { name: 'Audio Intelligence', exact: true }).getAttribute('aria-selected'), 'true');
 });
 
 test('Overview starts a clone in one click', async t => {

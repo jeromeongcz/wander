@@ -75,7 +75,7 @@ export async function previewFetch(input:RequestInfo|URL,init?:RequestInit):Prom
 }
 
 export function installPreviewNetworkGuard(){
-  if(!__WANDERHUB_PREVIEW__||window.__wanderhubPreviewGuardInstalled)return;
+  if(!isPreview()||window.__wanderhubPreviewGuardInstalled)return;
   window.__wanderhubPreviewGuardInstalled=true;window.__wanderhubPreviewOriginalFetch=window.fetch.bind(window);window.fetch=previewFetch;
   const open:any=XMLHttpRequest.prototype.open,send=XMLHttpRequest.prototype.send;
   XMLHttpRequest.prototype.open=function(method:string,url:string|URL,...rest:any[]){(this as any).__previewBlocked=new URL(String(url),location.href).pathname.startsWith('/api/')||new URL(String(url),location.href).origin!==location.origin;return open.call(this,method,url,...rest);};
