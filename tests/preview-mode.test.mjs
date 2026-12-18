@@ -1,0 +1,65 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {spawn} from 'node:child_process';
+import {existsSync} from 'node:fs';
+import {chromium} from 'playwright-core';
+import {createServer} from 'node:net';
+
+const executable=process.env.WANDERER_BROWSER||['/usr/bin/chromium','/usr/bin/google-chrome'].find(existsSync);
+const port=async()=>{const s=createServer();await new Promise(r=>s.listen(0,'127.0.0.1',r));const p=s.address().port;await new Promise(r=>s.close(r));return p;};
+test('preview is interactive, isolated, resettable and displays build metadata', {skip:!executable}, async t=>{
+  const listen=await port(),child=spawn(process.execPath,['node_modules/vite/bin/vite.js','preview','--config','vite.preview.config.ts','--host','127.0.0.1','--port',String(listen),'--strictPort'],{stdio:'ignore'});
+  let browser;
+  t.after(async()=>{browser?.close();child.kill();});
+  let ready=false;for(let i=0;i<80&&!ready;i++){try{ready=(await fetch(`http://127.0.0.1:${listen}`)).ok;}catch{}if(!ready)await new Promise(r=>setTimeout(r,100));}
+  assert.ok(ready,'preview static server starts');
+  browser=await chromium.launch({executablePath:executable,args:['--no-sandbox','--disable-dev-shm-usage']});
+  const page=await browser.newPage({viewport:{width:390,height:844}}),network=[],errors=[];
+  page.on('request',r=>network.push(r.url()));
+  page.on('pageerror',e=>errors.push(e.message));
+  await page.goto(`http://127.0.0.1:${listen}`);
+  await page.getByText('Interactive preview',{exact:true}).waitFor();
+  await page.getByText('Demo data only · external operations unavailable',{exact:true}).waitFor();
+  await page.getByRole('navigation',{name:'Main navigation'}).getByRole('button',{name:'Projects'}).click();
+  await page.getByRole('heading',{name:'Projects',exact:true}).waitFor();
+  assert.ok(await page.getByText('The Lantern Keeper').count());
+  const state=await page.evaluate(async()=> (await fetch('/api/state')).json());
+  assert.equal(state.projects.length,2);
+  const sampleMedia=await page.evaluate(async()=>{const r=await fetch('/demo-media/preview-scene.svg');return {status:r.status,svg:await r.text()};});
+  assert.equal(sampleMedia.status,200);assert.match(sampleMedia.svg,/SYNTHETIC PREVIEW ARTWORK/);
+  await page.getByRole('navigation',{name:'Main navigation'}).getByRole('button',{name:'Create Video'}).click();
+  await page.getByRole('heading',{name:'New video',exact:true}).waitFor();
+  await page.getByLabel('Project title').fill('Preview interaction project');
+  await page.getByRole('button',{name:'Save Brief'}).click();
+  await page.getByRole('heading',{name:'Preview interaction project',exact:true}).waitFor();
+  const created=await page.evaluate(async()=> (await fetch('/api/state')).json());
+  assert.ok(created.projects.some(p=>p.title==='Preview interaction project'),'ordinary project creation updates demo state');
+  await page.getByRole('navigation',{name:'Main navigation'}).getByRole('button',{name:'Projects'}).click();
+  await page.getByRole('button',{name:'Open Tides of the Old Harbor'}).click();
+  await page.locator('.scene-production').waitFor();
+  const external=await page.evaluate(async()=>{const r=await fetch('https://example.com/');return {status:r.status,body:await r.json()};});
+  assert.equal(external.status,403);
+  const blockedUpload=await page.evaluate(()=>new Promise(resolve=>{const xhr=new XMLHttpRequest();xhr.open('POST','/api/transfers/upload');xhr.onload=()=>resolve({status:xhr.status,text:xhr.responseText});xhr.onerror=()=>resolve({status:xhr.status,error:true});xhr.send(new Blob(['demo']));}));
+  assert.equal(blockedUpload.status,503,'direct XHR uploads fail closed in preview mode');
+  assert.match(blockedUpload.text,/simulated in the preview/);
+  assert.equal(network.some(url=>url.startsWith('https://')),false,'the preview makes no external network request');
+  await page.getByRole('button',{name:'Reset Demo Data'}).click();
+  await page.getByText('Interactive preview',{exact:true}).waitFor();
+  const after=await page.evaluate(async()=> (await fetch('/api/state')).json());
+  assert.equal(after.projects.length,2,'reset restores the synthetic demo projects');
+  assert.equal(after.projects.some(p=>p.title==='Preview interaction project'),false);
+  for(const label of ['Home','Projects','Story Discovery','Assets','Series','Audio Production','Settings']){
+    await page.getByRole('navigation',{name:'Main navigation'}).getByRole('button',{name:label}).click();
+    await page.waitForTimeout(100);
+    assert.deepEqual(await page.locator('main [role=alert]').allTextContents(),[],`${label} opens without demo API errors`);
+  }
+  await page.getByRole('navigation',{name:'Main navigation'}).getByRole('button',{name:'Audio Production'}).click();
+  await page.getByRole('tab',{name:'Engines'}).click();
+  await page.getByRole('tab',{name:'Speech Recognition'}).click();
+  await page.getByRole('heading',{name:'Speech Recognition Models'}).waitFor();
+  await page.setViewportSize({width:1280,height:900});
+  assert.ok(await page.locator('.preview-banner').isVisible());
+  await page.setViewportSize({width:360,height:780});
+  assert.ok(await page.locator('.preview-banner').isVisible());
+  assert.deepEqual(errors,[]);
+});

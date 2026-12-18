@@ -34,6 +34,7 @@ import { ProductionSettings } from './production-settings.tsx';
 import { formats, gateMessages, kinds, steps } from '../shared/model.ts';
 import type { Job, Project, Scene, State } from '../shared/model.ts';
 import {coalesce} from '../shared/coalesce.ts';
+import {getPreviewBuildInfo,isPreview,resetPreviewData} from './preview/demo-api.ts';
 
 const initial:State={projects:[],scenes:[],assets:[],jobs:[],notices:[],unread:0,aiRoutes:{default:null,overrides:{}},aiLimits:[],creative:{},library:[],artLayers:[],motion:{},sound:{},exports:[],timelines:{},publish:{},gates:{},imagegen:{results:[],requirements:[]},series:[]};
 const nav=[['Home',House],['Create Video',Sparkles],['Projects',Folder],['Story Discovery',Compass],['Assets',Image],['Series',Layers],['Audio Production',AudioLines],['Settings',Gear]] as const;
@@ -445,6 +446,7 @@ export function Studio() {
   ):null;
 
   return <div className={'shell'+(look.sidebar?' narrow':'')}>
+    {isPreview()&&<div className="preview-banner" role="status"><div><strong>Interactive preview</strong><span>Demo data only · external operations unavailable</span><small>{[getPreviewBuildInfo().branch,getPreviewBuildInfo().commit&&getPreviewBuildInfo().commit.slice(0,8),getPreviewBuildInfo().pullRequest&&`PR #${getPreviewBuildInfo().pullRequest}`].filter(Boolean).join(' · ')||'Preview build'}</small></div><button type="button" onClick={resetPreviewData}>Reset Demo Data</button></div>}
     <JobToasts jobs={state.jobs} projects={state.projects} onDiscovery={page==='Story Discovery'?undefined:()=>goto('Story Discovery')} onOpen={p=>{open(p);void action('Opening plan',()=>request('/projects/'+p.id,{step:0}));}}/>
     {creativeRetry?.route&&<AiConfirmDialog ask={{title:'Retry this creative request?',route:[creativeRetry.route.provider,creativeRetry.route.model,creativeRetry.route.reasoning].join(' · '),provider:creativeRetry.route.provider,
       lines:['Retries only the saved operation. If the plan or route changed, nothing is sent.','The previous attempt may have used tokens. Check provider usage before retrying.'],confirm:'Retry saved request'}}
