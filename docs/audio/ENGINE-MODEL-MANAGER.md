@@ -1,0 +1,7 @@
+# Engine and model manager foundation
+
+Phase 1 adds read-only manager data at `GET /api/audio-production/catalog`, `GET /api/audio-production/host` and `GET /api/audio-production/installations`. The response includes the permanent catalog, host inventory, conservative compatibility labels, adapter states, optional VoiceStudio discovery, local installation records and persisted generic operation history.
+
+The catalog entries currently cover the already-existing Zonos3-Mini path, Whisper Small multilingual path, and optional VoiceStudio local runtime. They do not claim a new installable weight artifact. A generic artifact install is enabled only for a future catalog entry with a pinned HTTPS source, allowlisted host, version, exact byte length, filename and SHA-256. Confirmation is tied to the exact plan digest. The operation uses the Jobs table, persists operation state, verifies bytes, promotes an artifact atomically and registers it as `installed-unvalidated`. A successful file download is not treated as a validated inference runtime.
+
+Generic removal accepts only managed regular files within WanderHub's managed-model directory and blocks active jobs, dependents and external ownership. Catalog rows persist after removal. VoiceStudio owns its own model files; generic cleanup never traverses or deletes them. User-facing confirmation and full lifecycle controls are Phase 4; automatic VoiceStudio lifecycle control is not claimed by this foundation.

@@ -33,6 +33,8 @@ import { createHeavyLock } from './heavy-lock.mjs';
 import { createMusic, MusicError } from './music.mjs';
 import { createAudioSources, SourceError } from './audio-sources.mjs';
 import { createRecognizer, RecognizerError } from './audio/recognizer.mjs';
+import { createResourceManager } from './engine-management/resource-manager.mjs';
+import { createEngineManager } from './engine-management/index.mjs';
 import { createVoiceProfiles, describeResources, AudioProductionError } from './audio-production/profiles.mjs';
 import { createAudioLibrary, LibraryError } from './audio-production/library.mjs';
 import { createDependencies } from './audio-production/dependencies.mjs';
@@ -143,7 +145,7 @@ function validSignature(header, mime) {
   })[mime]?.() ?? false;
 }
 
-export async function start({port=4318, dir=join(mainDir,'workspace'), development=false, creativeAdapters, renderer, remoteEnvironment=process.env, machineLock=false, requestLimits={total:5*60_000,idle:2*60_000,check:5_000}, recognizer: recognizerOverride, engine: engineOptions={}, cloneSpeech=null} = {}) {
+export async function start({port=4318, dir=join(mainDir,'workspace'), development=false, creativeAdapters, renderer, remoteEnvironment=process.env, machineLock=false, requestLimits={total:5*60_000,idle:2*60_000,check:5_000}, recognizer: recognizerOverride, engine: engineOptions={}, engineManager: engineManagerOptions={}, cloneSpeech=null} = {}) {
   const remoteAccess=readRemoteAccess(remoteEnvironment);
   const remoteLogin=createRemoteLogin(remoteEnvironment,remoteAccess);
   const media = join(dir,'media');
@@ -192,10 +194,14 @@ export async function start({port=4318, dir=join(mainDir,'workspace'), developme
   const mediaCandidates=createMediaCandidates({store,media,resolveCoverageTarget:(projectId,fingerprint,mode)=>sequences.videoCoverageTarget(projectId,fingerprint,mode),resolveCoverage:(projectId,fingerprint,coverage)=>coverage==='keyframe'?sequences.keyframeCoverage(projectId,fingerprint,coverage):sequences.openingCoverage(projectId,fingerprint,coverage)});
   // CR-002: the machine-wide lock file is used by the real launchers only (machineLock), so tests keep their own locks.
   const heavyLock=createHeavyLock({store,lockDir:machineLock?lockDirectory():null});
+  const resourceManager=createResourceManager({lock:heavyLock,profile:'one-heavy-job'});
   voiceEngines=createVoiceEngines({store,library:audioLibrary,profiles:voiceProfiles,media,lock:heavyLock,revokedReference:voiceUse.revokedReference,publish,home:join(dir,'engines','zonos3'),
     // Places an existing ZONOS3-Mini is looked for. Tests name their own places, so they never pick up the real one.
     searchRoots:process.env.NODE_TEST_CONTEXT?[]:[join(dir,'engines'),join(homedir(),'Desktop','WanderHub','voice-lab'),join(homedir(),'WanderHub','voice-lab'),join(homedir(),'voice-lab')],
+    resourceManager,
     ...engineOptions});
+  const engineManager=createEngineManager({store,dir,voiceEngines,recognizer,publish,voiceStudio:{baseUrl:remoteEnvironment.WANDERHUB_VOICESTUDIO_URL,...engineManagerOptions.voiceStudio},...engineManagerOptions});
+  await engineManager.installer.recover();
   const voiceClones=createVoiceClones({store,library:audioLibrary,profiles:voiceProfiles,engines:voiceEngines,publish});
   const enhancer=createEnhancer({store,library:audioLibrary,media,publish});
   const validation=createValidation({store,media,engines:voiceEngines,recognizer});
@@ -523,6 +529,9 @@ export async function start({port=4318, dir=join(mainDir,'workspace'), developme
     if(p==='/api/audio-production'||p.startsWith('/api/audio-production/')){
       try{
         if(p==='/api/audio-production'&&method==='GET')return reply(res,200,{profiles:voiceProfiles.counts(),globalAssets:voiceProfiles.globalAssets(),globalJobs:voiceProfiles.globalJobs(),resources:await describeResources({recognizer,engines:voiceEngines})});
+        if(p==='/api/audio-production/catalog'&&method==='GET')return reply(res,200,await engineManager.list());
+        if(p==='/api/audio-production/host'&&method==='GET')return reply(res,200,await engineManager.host());
+        if(p==='/api/audio-production/installations'&&method==='GET')return reply(res,200,engineManager.installations.list());
         if(p==='/api/audio-production/profiles'&&method==='GET')return reply(res,200,voiceProfiles.list());
         if(p==='/api/audio-production/profiles'&&method==='POST'){const made=voiceProfiles.create(await jsonBody(req,8_000));publish();return reply(res,201,made);}
         if(p==='/api/audio-production/narrations'&&method==='GET')return reply(res,200,narrations.list());
