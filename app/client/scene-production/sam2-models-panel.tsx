@@ -1,4 +1,5 @@
 import {useCallback,useEffect,useRef,useState} from 'react';
+import {isPreview} from '../preview/demo-api.ts';
 import {request} from '../api.ts';
 import {motionEffectCatalog,type MotionEffectPreset} from '../../shared/motion-effects.ts';
 import type {Frame} from './production-types.ts';
@@ -25,13 +26,13 @@ export function Sam2ModelsPanel(){
   return <section className="panel sam2-manager" aria-label="SAM 2 subject tools">
     <div className="line"><div><h3>SAM 2 subject tools</h3><p className="muted">Manage optional SAM 2.1 checkpoints. SAM supports segmentation and tracking; it does not generate motion or simulate physics.</p></div><button type="button" onClick={()=>void refresh()} disabled={busy}>Refresh</button></div>
     <p className="sam2-runtime"><strong>Runtime:</strong> {catalog?.runtime.detail??'Checking catalog…'} <span className="tag">Not inference-validated</span></p>
-    <button type="button" disabled={busy} onClick={()=>void checkRuntime()}>Check local SAM 2 runtime</button>
+    <button type="button" disabled={busy||isPreview()} title={isPreview()?'Runtime checks require local WanderHub':undefined} onClick={()=>void checkRuntime()}>Check local SAM 2 runtime</button>
     {catalog?.entries.map(entry=>{const installed=entry.installation&&entry.installation.state!=='uninstalled';const op=catalog.operations.find(row=>row.catalog_id===entry.id&&(row.state==='running'||row.state==='queued'));
       return <article className="sam2-model" key={entry.id}><div><strong>{entry.name}</strong><small>{entry.compatibility.label} · {entry.compatibility.explanation}</small><small>{size(entry.downloadBytes)} download · {entry.license} · version {entry.version.slice(0,12)}</small>
         {installed&&<small>Checkpoint {entry.installation?.integrityStatus} · {entry.installation?.state}; runtime remains unvalidated</small>}
         {op&&<small role="status">{op.stage}{typeof op.done==='number'&&typeof op.total==='number'&&op.total?` · ${Math.round(op.done/op.total*100)}%`:''}{op.detail?` · ${op.detail}`:''}</small>}
       </div><div className="inline">
-        {!installed&&!op&&<button type="button" disabled={busy||entry.compatibility.label==='Incompatible'} onClick={()=>void review(entry,'install')}>Review installation</button>}
+        {!installed&&!op&&<button type="button" disabled={busy||isPreview()||entry.compatibility.label==='Incompatible'} title={isPreview()?'Downloads require local WanderHub':undefined} onClick={()=>void review(entry,'install')}>Review installation</button>}
         {installed&&!op&&<button type="button" disabled={busy} onClick={()=>void review(entry,'remove')}>Review removal</button>}
         {op&&<button type="button" disabled={busy} onClick={()=>void cancel(entry)}>Cancel download</button>}
       </div></article>;

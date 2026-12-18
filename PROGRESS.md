@@ -3614,3 +3614,9 @@ Validation is limited to fixture-based lifecycle, tracking, mask review, transfe
 
 - Git push `25b8a9a` automatically created READY deployment `dpl_9gD7g65Bb3UkT86rRbkQV8YUEhT8` with the normal Preview target and feature-branch alias. Unauthenticated HTTP returns 302 to Vercel sign-in. Authenticated HTML/JavaScript fetches returned 200 and confirmed branch, SHA, PR 310 and simulation banner metadata.
 - Vercel Authentication remains enabled for all deployments. No billing changes or merge. Local browser interactions were tested in Phase 1; deployed browser/visual acceptance remains outstanding.
+
+## Production settings clarity and engine access
+
+- Consolidated access to existing voice generation, Whisper recognition and SAM 2.1 model managers under Settings → Production. Purpose cards explain narration/dialogue, transcription/caption timestamps, and subject segmentation/tracking. Overview links switch local tabs instead of taking users to Audio Production. Existing Audio Production entry points remain available.
+- Added preview-only catalog fixtures copied from the pinned Whisper and SAM 2 metadata. These show available entries without claiming installations, runtime availability or hardware compatibility. Preview runtime/download actions remain unavailable. Replaced the misleading preview host-loading message with an explicit unavailable explanation.
+- Validation: typecheck, production build, preview build and browser regression pass. Added mobile coverage proving navigation stays in Settings, all eight recognition entries and three SAM 2 entries appear, and preview downloads/runtime checks are disabled. Inspected mobile overview screenshot. Build retains the existing large bundle advisory. No model downloads, inference, data migrations or merge.

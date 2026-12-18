@@ -1,4 +1,5 @@
 import type { State, Project, Scene } from '../../shared/model.ts';
+import catalogs from './catalog-fixtures.json';
 import { configDefault } from '../../shared/creative.ts';
 
 const KEY='wanderhub-preview-data-v1';
@@ -27,12 +28,15 @@ function result(path:string,method:string,body:any):{status:number;value:any}{
   if(parts[0]==='state')return {status:200,value:state};
   if(parts[0]==='events')return {status:200,value:{ok:true}};
   if(parts[0]==='audio-production'&&parts.length===1)return {status:200,value:{profiles:{draft:0,approved:0,archived:0},globalAssets:0,globalJobs:0,resources:[{id:'zonos',name:'Zonos3-Mini',optional:true,state:'unknown',detail:'Runtime details are unavailable in this preview.'},{id:'whisper',name:'Whisper',optional:true,state:'unknown',detail:'Recognition is not connected in this preview.'}]}};
+  if(parts[0]==='motion-effects'&&parts[1]==='sam2'&&parts.length===2&&method==='GET')return {status:200,value:catalogs.sam2};
+  if(parts[0]==='audio-production'&&parts[1]==='host'&&method==='GET')return {status:200,value:{machine:null,platform:null,osVersion:null,architecture:null,cpuModel:null,totalMemoryBytes:null,availableMemoryBytes:null,gpu:null,acceleration:{},storagePath:null,availableDiskBytes:null,validation:'unvalidated'}};
+  if(parts[0]==='audio-production'&&parts[1]==='engines'&&method==='GET')return {status:200,value:[{id:'zonos3',name:'Zonos3-Mini',state:'unsupported',configured:false,dir:null,detail:'Voice generation is unavailable in this web preview. Open local WanderHub to detect or configure an engine.',languages:{verified:[],untested:['en','tl']},licence:{code:'Review upstream license',weights:'Review model license'},verification:'No runtime validation in preview'}]};
   if(parts[0]==='audio-production'&&parts.length>1&&method==='GET'){
     if(parts[1]==='catalog')return {status:200,value:{operations:[],externalDiscovery:{catalog:{models:[]}}}};
     if(['clones','engines','library','profiles','narrations','samples','mixes','voices'].includes(parts[1]!))return {status:200,value:[]};
     return {status:200,value:[]};
   }
-  if(parts[0]==='speech-recognition'&&method==='GET')return {status:200,value:{engine:{found:false,hint:'Recognition is unavailable in this static preview.'},activeModelId:null,models:[],download:{state:'idle',done:0,total:0,detail:null}}};
+  if(parts[0]==='speech-recognition'&&method==='GET')return {status:200,value:{engine:{found:false,hint:'Recognition is unavailable in this static preview.'},activeModelId:null,models:catalogs.recognition,download:{state:'idle',done:0,total:0,detail:null}}};
   if(parts[0]==='discovery'&&parts[1]==='conversations'&&parts.length===2&&method==='GET')return {status:200,value:{conversations:[]}};
   if(parts[0]==='projects'&&parts[2]==='sequences'&&parts.length===3&&method==='GET')return {status:200,value:{sequences:[],references:[],referenceCandidates:[],shots:[],assets:[],summary:{unsupported:0,missing:0,estimatedSeconds:0,estimate:'No rendered media in this preview.',exceedsBudget:false},budget:null,captions:{enabled:false,styles:[],cues:[]},adjustments:{},audio:[],approvals:{visuals:false,compose:false,shots:[]},selectedFps:30}};
   if(parts[0]==='projects'&&parts.length===1&&method==='POST'){

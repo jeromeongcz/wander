@@ -53,6 +53,25 @@ test('preview is interactive, isolated, resettable and displays build metadata',
     await page.waitForTimeout(100);
     assert.deepEqual(await page.locator('main [role=alert]').allTextContents(),[],`${label} opens without demo API errors`);
   }
+  await page.getByRole('navigation',{name:'Main navigation'}).getByRole('button',{name:'Settings'}).click();
+  await page.getByRole('button',{name:'Production',exact:true}).click();
+  const production=page.getByRole('region',{name:'Production settings',exact:true});
+  await production.getByRole('heading',{name:'Preview environment',exact:true}).waitFor();
+  await production.getByRole('button',{name:/Speech recognition Whisper/}).click();
+  assert.equal(await production.getByRole('tab',{name:'Speech recognition',exact:true}).getAttribute('aria-selected'),'true');
+  await production.getByText('Whisper Tiny',{exact:true}).waitFor();
+  assert.equal(await production.getByRole('button',{name:'Download',exact:true}).count(),8);
+  assert.equal(await production.getByRole('button',{name:'Download',exact:true}).first().isDisabled(),true);
+  await production.getByRole('tab',{name:'Subject isolation (SAM 2)',exact:true}).click();
+  await production.getByText('SAM 2.1 Hiera Tiny',{exact:true}).waitFor();
+  assert.equal(await production.getByRole('button',{name:'Check local SAM 2 runtime'}).isDisabled(),true);
+  assert.equal(await production.getByRole('button',{name:'Review installation'}).count(),3);
+  await page.screenshot({path:'/tmp/wanderhub-production-sam2-mobile.png',fullPage:true});
+  await production.getByRole('tab',{name:'Voice generation',exact:true}).click();
+  await production.getByRole('heading',{name:'Voice engine: Zonos3-Mini'}).waitFor();
+  await production.getByRole('tab',{name:'Overview',exact:true}).click();
+  await page.screenshot({path:'/tmp/wanderhub-production-overview-mobile.png',fullPage:true});
+  assert.equal(await page.getByRole('heading',{name:'Production settings',exact:true}).count(),1,'engine navigation stays in Settings');
   await page.getByRole('navigation',{name:'Main navigation'}).getByRole('button',{name:'Audio Production'}).click();
   await page.getByRole('tab',{name:'Engines'}).click();
   await page.getByRole('tab',{name:'Speech Recognition'}).click();

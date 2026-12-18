@@ -72,7 +72,7 @@ export function EngineCard({ jobs, onChange }: { jobs: Job[]; onChange: () => vo
 
   return <div className="panel audio-engine" aria-labelledby="audio-engine-title">
     <h2 id="audio-engine-title">Voice engine: {engine.name}</h2>
-    <p className="muted">An optional engine that runs only on this computer. WanderHub looks for it on this Mac first, downloads it only if you say so, and loads it only while it speaks.</p>
+    <p className="muted">Creates spoken narration, dialogue and voice samples from text. Zonos3-Mini runs locally on supported Apple Silicon Macs; VoiceStudio is an optional independent voice service. Installation requires your confirmation.</p>
     <p><span className="pill" data-state={engine.state === 'ready' ? 'ready' : engine.state === 'setup' ? 'setup' : 'none'}>{engine.state === 'ready' ? 'Ready' : engine.state === 'setup' ? 'Needs setup' : 'Not available here'}</span> {engine.detail}</p>
     <section className="audio-engine-test" aria-labelledby="voicestudio-models-title">
       <h3 id="voicestudio-models-title">VoiceStudio models</h3>
