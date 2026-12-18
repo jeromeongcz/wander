@@ -1,3 +1,11 @@
+## Intelligent Motion & Visual Effects V1 — Phase 1 implementation (2026-12-18)
+
+- Added a permanent built-in effects registry, validated full-frame effect configs, structured AI suggestions through existing creative jobs, explicit pending-review application, shot library presets, real sequence preview/export compilation, and an Assets → Motion & Effects tab.
+- Effect additions are project-scoped and change compiled shot signatures. Existing scripts, artwork, authored motion, camera direction and duration are preserved. No models, installers, masks or paid services were added.
+- Validation: `npm run typecheck` and `npm run build` pass; focused API, renderer, and portable-transfer tests pass (4/4); responsive browser tests pass at 1280 px and 390 px (2/2); `git diff --check` passes. The build retains the repository's existing large JavaScript chunk advisory.
+- Full `npm test` was run. Native HyperFrames export checks failed in this environment with “Native HyperFrames or media validation did not finish”; `tests/export-12s.test.mjs` reproduces on untouched `main` with the same Chromium setting. Physical/native export validation remains an environment limitation. No effect-specific test failed.
+- Phase 2 is not started. The feature branch is based on `main` and remains separate from PR #308.
+
 ## Review round 5: retry message match, dropped-step note (2026-12-17)
 
 - The approval retry carries on when the "nothing to prepare" message arrives with extra text around it, not only on an exact match.

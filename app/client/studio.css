@@ -102,6 +102,27 @@ main{grid-column:2;padding:22px clamp(14px,2.6vw,32px) 38px;min-width:0;width:10
 .asset-open:disabled{opacity:1;cursor:default}
 .asset-delete{margin:8px;color:var(--muted)}
 
+.motion-effects-workflow{display:grid;gap:12px;margin:14px 0}
+.motion-effects-request,.motion-effects-current,.motion-effects-library{display:grid;gap:12px}
+.motion-effects-request h2,.motion-effects-current h3{display:flex;align-items:center;gap:8px}
+.motion-effects-request>label{display:grid;gap:6px;font-weight:650}
+.motion-effects-request textarea{width:100%;min-height:88px;resize:vertical}
+.motion-effects-request select{width:min(100%,340px)}
+.motion-effect-scene-list{display:flex;gap:8px 14px;flex-wrap:wrap;padding:10px;border:1px solid var(--border);border-radius:10px}
+.motion-effect-scene-list label{display:flex;align-items:center;gap:7px;min-height:32px;color:var(--fg)}
+.motion-effect-proposal{display:grid;gap:10px;padding:12px;border:1px solid var(--border);border-radius:12px;background:color-mix(in srgb,var(--surface) 76%,var(--accent))}
+.motion-effect-suggestion,.motion-effect-row{display:flex;align-items:center;gap:10px;min-width:0;padding:10px;border:1px solid var(--border);border-radius:10px;background:var(--surface)}
+.motion-effect-suggestion>span,.motion-effect-row>span{display:grid;gap:3px;min-width:0}
+.motion-effect-suggestion small,.motion-effect-row small{overflow-wrap:anywhere}
+.motion-effect-row{justify-content:space-between}
+.motion-effects-library summary{display:flex;align-items:center;justify-content:space-between;gap:10px;cursor:pointer;list-style:none}
+.motion-effects-library summary::-webkit-details-marker{display:none}
+.motion-effects-library[open] summary{padding-bottom:8px;border-bottom:1px solid var(--border)}
+@media(max-width:620px){
+  .motion-effects-request .inline>*{flex:1 1 100%}
+  .motion-effect-scene-list{display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}
+}
+
 .projects-empty{display:grid;justify-items:center;gap:10px;padding:clamp(32px,8vw,76px) 20px;text-align:center;border:1px dashed var(--border);border-radius:18px;background:color-mix(in srgb,var(--surface) 65%,transparent)}
 .projects-empty>span{display:grid;place-items:center;width:54px;height:54px;border-radius:16px;background:color-mix(in srgb,var(--accent) 16%,var(--surface));color:var(--accent)}
 .projects-empty h2,.projects-empty p{margin:0}

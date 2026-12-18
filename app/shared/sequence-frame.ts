@@ -22,7 +22,7 @@ export function mapSequenceLayerFrames(layer:Layer,map:(frame:PreparedFrame)=>Pr
     transitions:layer.actionSchedule.transitions.map(t=>({...t,from:convert(t.from),to:convert(t.to)}))
   }}:{})};
 }
-export type Effect={start:number;end:number;kind:'fog'|'rain'|'snow'|'embers'|'wind'|'water'|'fire'|'shadow'|'light';intensity:number};
+export type Effect={id?:string;presetId?:string;start:number;end:number;kind:'fog'|'rain'|'snow'|'embers'|'wind'|'water'|'water-flow'|'clouds'|'fire'|'shadow'|'light';intensity:number;direction?:number;speed?:number};
 export type SequenceShot={id:string;seconds:number;start:number;end:number;fps?:number;sourceOffset?:number;captionLook?:import('./caption-look.ts').CaptionLook;transition?:string;layers:Layer[];camera:{pan:number;tilt:number;zoom:number;shake:number;focus?:number;easing?:'smooth'|'linear'|'ease-in'|'ease-out'|'ease-in-out';start:number;end:number};effects:Effect[];actionEvents?:ActionEventCue[];actionWarnings?:{actionId:string;state:string;fps:number;detail:string}[]};
 export type DisplayFrame={frame:PreparedFrame;alpha:number;index:number};
 const easing=(name:string,p:number)=>{const x=Math.max(0,Math.min(1,p));if(name==='ease-in')return x*x;if(name==='ease-out')return 1-(1-x)*(1-x);if(name==='ease-in-out')return x<.5?2*x*x:1-((-2*x+2)**2)/2;return x;};
@@ -133,7 +133,7 @@ export function drawSequence(ctx:CanvasRenderingContext2D,w:number,h:number,shot
   }
   for(const e of shot.effects){
     if(time<e.start||time>=e.end)continue;
-    const elapsed=shot.start+time;
+    const elapsed=(shot.start+time)*(e.speed??1),angle=(e.direction??0)*Math.PI/180;
     ctx.save();
     if(e.kind==='fog'){
       for(let i=0;i<8;i++){
@@ -142,6 +142,14 @@ export function drawSequence(ctx:CanvasRenderingContext2D,w:number,h:number,shot
         const g=ctx.createRadialGradient(0,0,1,0,0,r);
         g.addColorStop(0,'rgba(153,183,197,'+(.18*e.intensity)+')');g.addColorStop(1,'rgba(153,183,197,0)');
         ctx.fillStyle=g;ctx.fillRect(-r,-r,r*2,r*2);ctx.restore();
+      }
+    }else if(e.kind==='water-flow'){
+      ctx.strokeStyle='#a4c9d1';ctx.lineWidth=Math.max(1,w*.002);ctx.globalAlpha=Math.min(.32,e.intensity*.24);
+      ctx.translate(w*.5,h*.74);ctx.rotate(angle);
+      for(let i=0;i<24;i++){
+        const x=wrap(i*w*.17-elapsed*w*.045,w)-w*.5,y=(i%7-3)*h*.055;
+        const length=w*(.035+(i%4)*.012);
+        ctx.beginPath();ctx.moveTo(x,y);ctx.lineTo(x+length,y);ctx.stroke();
       }
     }else if(e.kind==='water'){
       ctx.strokeStyle='#a4c9d1';ctx.lineWidth=Math.max(1,w*.0018);ctx.globalAlpha=Math.min(.30,e.intensity*.20);
@@ -155,8 +163,17 @@ export function drawSequence(ctx:CanvasRenderingContext2D,w:number,h:number,shot
       const g=ctx.createRadialGradient(x,y,0,x,y,r),tint=dark?'0,0,0':warm?'253,139,56':'214,231,240';
       g.addColorStop(0,'rgba('+tint+','+Math.min(.6,pulse*e.intensity)+')');g.addColorStop(1,'rgba('+tint+',0)');
       ctx.globalCompositeOperation=dark?'source-over':'screen';ctx.fillStyle=g;ctx.fillRect(0,0,w,h);
+    }else if(e.kind==='clouds'){
+      ctx.globalAlpha=Math.min(.34,e.intensity*.23);
+      for(let i=0;i<7;i++){
+        const x=wrap(i*w*.39+Math.cos(angle)*elapsed*w*.018,w*1.6)-w*.3,y=wrap(h*(.12+(i%3)*.12)+Math.sin(angle)*elapsed*w*.018,h),r=w*(.19+(i%2)*.07);
+        const g=ctx.createRadialGradient(x,y,1,x,y,r);
+        g.addColorStop(0,'rgba(218,226,235,.58)');g.addColorStop(1,'rgba(218,226,235,0)');
+        ctx.fillStyle=g;ctx.fillRect(x-r,y-r*.34,r*2,r*.68);
+      }
     }else{
       const rain=e.kind==='rain',wind=e.kind==='wind',ember=e.kind==='embers';
+      if(wind){ctx.translate(w*.5,h*.5);ctx.rotate(angle);ctx.translate(-w*.5,-h*.5);}
       ctx.strokeStyle=rain?'#b1c7d7':'#d6e6ed';ctx.fillStyle=ember?'#ff9b43':'#e9effb';ctx.globalAlpha=.43*e.intensity;
       const quantity=rain?160:wind?40:65;
       for(let i=0;i<quantity;i++){

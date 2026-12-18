@@ -3,6 +3,7 @@ import {MotionReview} from './motion-review.tsx';
 import {cameraSequence} from './camera-sequence.ts';
 import {MotionTimeline,CameraControls} from '../production-timelines.tsx';
 import {cameraPresets,presetCamera,savedCameraChoice,type PresetId} from '../../shared/camera-presets.ts';
+import {MotionEffectsPanel} from './motion-effects-panel.tsx';
 
 // What actually moves in the playback, never more than it shows.
 function motionSource(visual:NonNullable<Production['nativeVisual']>|undefined){
@@ -65,6 +66,7 @@ export function MotionAnimationPanel({production}:{production:Production}){
   if(!sheet)return null;
   return <>
         <CameraSimple production={production}/>
+        <MotionEffectsPanel production={production}/>
         <button className={actionSlot?'':'primary'} type="button" disabled={busy||!scopedShots.length} onClick={makePreview}>Generate motion preview</button>
         {!!preview?.actionWarnings?.length&&<div role="alert" className="error">{preview.actionWarnings.map((w,i)=><p key={i}>{w.detail}</p>)}</div>}
         <details className="v2-motion-settings"><summary>Advanced motion settings</summary>
