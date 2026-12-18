@@ -3609,3 +3609,8 @@ Validation is limited to fixture-based lifecycle, tracking, mask review, transfe
 
 - The user confirmed with a dashboard screenshot that Production already tracks `main` under Settings → Environments → Production → Branch Tracking. The previous Git-settings blocker diagnosis was incorrect; the cause of the initial Production classification remains unconfirmed.
 - Re-enabled automatic previews and requested an explicit Preview deployment (`staging` in Vercel's API). Automatic feature-branch deployment and access protection remain under validation. No merge performed.
+
+### Protected automatic preview verified
+
+- Git push `25b8a9a` automatically created READY deployment `dpl_9gD7g65Bb3UkT86rRbkQV8YUEhT8` with the normal Preview target and feature-branch alias. Unauthenticated HTTP returns 302 to Vercel sign-in. Authenticated HTML/JavaScript fetches returned 200 and confirmed branch, SHA, PR 310 and simulation banner metadata.
+- Vercel Authentication remains enabled for all deployments. No billing changes or merge. Local browser interactions were tested in Phase 1; deployed browser/visual acceptance remains outstanding.
