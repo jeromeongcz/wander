@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
-import { AudioLines, Boxes, FolderOpen, LayoutGrid, Mic, Sparkles } from 'lucide-react';
+import { AudioLines, Boxes, FolderOpen, LayoutGrid, Mic, MonitorCog, Sparkles } from 'lucide-react';
 import { AudioOverview, type Action } from './audio-overview.tsx';
 import { request } from './api.ts';
 import { AudioLibrary } from './audio-library.tsx';
@@ -22,13 +22,13 @@ const stateText: Record<Resource['state'], string> = { ready: 'Ready', setup: 'N
 const tabs = [['overview', 'Overview', LayoutGrid], ['voices', 'My Voices', Mic], ['cloning', 'Voice Cloning', Sparkles], ['narration', 'Narration', AudioLines], ['intelligence', 'Audio Intelligence', FolderOpen], ['engines', 'Engines', Boxes]] as const;
 
 /** Audio Production: voices and recordings that belong to the app, not to one video. Everything runs on this computer. */
-export function AudioProduction({ jobs }: { jobs: Job[] }) {
+export function AudioProduction({ jobs, openProductionSettings }: { jobs: Job[]; openProductionSettings: () => void }) {
   const [overview, setOverview] = useState<Overview | null>(null);
   const [error, setError] = useState('');
   const [tab, setTab] = useState<TabId>('overview');
   const [libraryView, setLibraryView] = useState<'recordings' | 'samples'>('recordings');
   const [studioView, setStudioView] = useState<'narrate' | 'music'>('narrate');
-  const [engineView, setEngineView] = useState<'generation' | 'recognition' | 'dependencies' | 'storage'>('generation');
+  const [engineView, setEngineView] = useState<'generation' | 'recognition'>('generation');
   // Voice Details: one voice, or all of them with the manual tools. Null shows My Voices.
   const [details, setDetails] = useState<{ profileId: string | null } | null>(null);
   const [narrateWith, setNarrateWith] = useState<{ versionId: string } | null>(null);
@@ -95,7 +95,7 @@ export function AudioProduction({ jobs }: { jobs: Job[] }) {
         <div hidden={libraryView !== 'recordings'}><AudioLibrary jobs={jobs} onChange={refresh} /></div>
         <div hidden={libraryView !== 'samples'}><SamplesList key={overview.globalAssets} jobs={jobs} onChange={refresh} onGo={go} /></div>
       </>)}
-      {panel('engines', <><h2>Engines &amp; Models</h2><p className="muted">Browse supported local engines and speech models, review this host’s detected resources, and manage verified model files.</p><EngineManagerView view={engineView} setView={setEngineView} jobs={jobs} resources={overview.resources} onChange={refresh} /></>)}
+      {panel('engines', <><div className="audio-engines-heading"><div><h2>Engines &amp; Models</h2><p className="muted">Browse and manage supported local engines and speech models.</p></div><button type="button" onClick={openProductionSettings}><MonitorCog size={16}/>Production settings</button></div><EngineManagerView view={engineView} setView={setEngineView} jobs={jobs} onChange={refresh} /></>)}
     </>}
   </section>;
 }

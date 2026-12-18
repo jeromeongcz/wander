@@ -113,11 +113,13 @@ for (const [width, height] of [[1280, 900], [768, 1024], [390, 844], [320, 700]]
     assert.equal(await x.page.locator('.audio-library').isVisible(), false);
     await x.section('Engines');
     await check('.audio-engine', 'Voice engine');
-    await x.page.getByRole('tab', { name: 'Dependencies', exact: true }).click();
-    await check('.audio-resources', 'Local Resources');
-    await x.page.getByRole('button', { name: 'Check this computer' }).waitFor();
+    await x.page.getByRole('tab', { name: 'Speech Recognition', exact: true }).click();
+    await check('.recognition-models', 'Speech recognition models');
+    await x.page.getByRole('button', { name: 'Production settings', exact: true }).click();
+    await x.page.getByRole('navigation', { name: 'Main navigation' }).getByRole('button', { name: 'Settings', exact: true }).waitFor();
+    await x.page.getByRole('tab', { name: 'Host & resources', exact: true }).waitFor();
     await x.page.getByRole('tab', { name: 'Storage', exact: true }).click();
-    await check('.audio-storage', 'Storage');
+    await check('.production-storage-card', 'Production storage settings');
     assert.deepEqual(x.errors, []);
   });
 

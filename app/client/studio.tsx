@@ -29,6 +29,7 @@ import { generationDefaults } from '../shared/image-generation-v2.ts';
 import type { CreativeConfig } from '../shared/creative.ts';
 import { CreativePlanner } from './creative.tsx';
 import { Settings, useSettings } from './settings.tsx';
+import { ProductionSettings } from './production-settings.tsx';
 import { formats, gateMessages, kinds, steps } from '../shared/model.ts';
 import type { Job, Project, Scene, State } from '../shared/model.ts';
 import {coalesce} from '../shared/coalesce.ts';
@@ -232,7 +233,8 @@ export function Studio() {
   const [storyTarget,setStoryTarget]=useState<CardText|null>(null);
   const [focusedJob,setFocusedJob]=useState('');
   const [jobFilter,setJobFilter]=useState('all');
-  const [setting,setSetting]=useState<'appearance'|'ai'|'transfer'>(()=>savedView().setting==='transfer'?'transfer':savedView().setting==='ai'?'ai':'appearance');
+  const [setting,setSetting]=useState<'appearance'|'ai'|'transfer'|'production'>(()=>savedView().setting==='production'?'production':savedView().setting==='transfer'?'transfer':savedView().setting==='ai'?'ai':'appearance');
+  const [productionSettingTab,setProductionSettingTab]=useState<'overview'|'host'|'storage'>('overview');
   const [sequenceWork,setSequenceWork]=useState<Work>(null);
   const [sceneActionSlot,setSceneActionSlot]=useState<HTMLDivElement|null>(null);
   const [pending,setPending]=useState('');
@@ -512,11 +514,12 @@ export function Studio() {
       {page==='Story Discovery'&&<StoryDiscovery online={online} route={routeFor(state.aiRoutes,'discovery')} limits={state.aiLimits} jobs={state.jobs.filter(j=>j.process==='discovery')} dnaJobs={state.jobs.filter(j=>j.process==='story-dna'||j.name==='Transcribing reference'||j.name==='Receiving reference')}
         openSettings={()=>{goto('Settings');setSetting('ai');}} createProject={createFromStory}/>}
       {page==='Assets'&&<section><h1>Assets</h1><ArtworkLibrary entries={state.library} refresh={()=>refresh.current()} onDelete={entry=>setDeleteTarget({type:'asset',id:entry.asset_id,name:entry.title})}/></section>}
-      {page==='Audio Production'&&<AudioProduction jobs={state.jobs}/>}
+      {page==='Audio Production'&&<AudioProduction jobs={state.jobs} openProductionSettings={()=>{goto('Settings');setSetting('production');setProductionSettingTab('overview');}}/>}
       {page==='Series'&&<SeriesStudio shows={state.series} projects={state.projects} library={state.library}
         refresh={()=>refresh.current()} openProject={open} createProject={()=>create('Original series')} canCreateProject={!pending}/>}
-      {page==='Settings'&&<section><h1>Settings</h1><div className="segments settings-tabs"><button aria-pressed={setting==='appearance'} onClick={()=>setSetting('appearance')}>Appearance</button><button aria-pressed={setting==='ai'} onClick={()=>setSetting('ai')}>AI providers</button><button aria-pressed={setting==='transfer'} onClick={()=>setSetting('transfer')}>Import &amp; Export</button></div>
-        {setting==='transfer'?<ImportExport online={online}/>:setting==='appearance'?<Settings look={look} change={setLook}/>:<AiSettings routes={state.aiRoutes} limited={state.aiLimits} refresh={()=>refresh.current()}/>}</section>}
+      {page==='Settings'&&<section className="settings-page"><header className="settings-heading"><span className="eyebrow">PREFERENCES AND WORKSPACE</span><h1>Settings</h1><p className="muted">Shape your WanderHub workspace and manage how local production tools use this computer.</p></header>
+        <div className="segments settings-tabs" role="group" aria-label="Settings sections"><button aria-pressed={setting==='appearance'} onClick={()=>setSetting('appearance')}>Appearance</button><button aria-pressed={setting==='ai'} onClick={()=>setSetting('ai')}>AI providers</button><button aria-pressed={setting==='production'} onClick={()=>setSetting('production')}>Production</button><button aria-pressed={setting==='transfer'} onClick={()=>setSetting('transfer')}>Import &amp; Export</button></div>
+        {setting==='transfer'?<ImportExport online={online}/>:setting==='appearance'?<Settings look={look} change={setLook}/>:setting==='production'?<ProductionSettings jobs={state.jobs} tab={productionSettingTab} setTab={setProductionSettingTab} onChange={()=>refresh.current()} openEngines={()=>{goto('Audio Production');}}/>:<AiSettings routes={state.aiRoutes} limited={state.aiLimits} refresh={()=>refresh.current()}/>}</section>}
 
       {page==='Workspace'&&!project&&online&&!pending&&<section className="panel form"><h1>Opening project</h1><p>If this project was not saved on this device, choose another one from Projects.</p><button onClick={()=>goto('Projects')}>All projects</button></section>}
       {page==='Workspace'&&project&&<section className="work">
