@@ -63,6 +63,11 @@ test('SAM 2 checkpoint lifecycle requires exact confirmation and retains catalog
   const after=await manager.list();
   assert.equal(after.entries.length,1);assert.equal(after.entries[0].installation.state,'uninstalled');
   assert.equal(after.runtime.validated,false);
+  await assert.rejects(readFile(installed.installation.actual_path),{code:'ENOENT'});
+  const reinstallPlan=manager.plan(fixture[0].id,'install');
+  const reinstalled=await manager.install({catalogId:fixture[0].id,planId:reinstallPlan.planId,confirm:true,licenseAcknowledged:true});
+  assert.deepEqual(await readFile(reinstalled.installation.actual_path),bytes);
+  assert.equal((await manager.list()).entries.length,1,'reinstallation reuses the permanent catalog entry');
   const checked=await manager.checkRuntime({platform:'darwin',run:async(command,args)=>{
     assert.equal(command,'python3');assert.equal(args[0],'-c');
     return JSON.stringify({python:'3.12.1',torch:'2.5.1',torchvision:'0.20.1',sam2:true,cuda:false,mps:true});

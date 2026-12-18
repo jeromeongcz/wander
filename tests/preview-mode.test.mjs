@@ -65,7 +65,7 @@ test('preview is interactive, isolated, resettable and displays build metadata',
   await production.getByRole('tab',{name:'Subject isolation (SAM 2)',exact:true}).click();
   await production.getByText('SAM 2.1 Hiera Tiny',{exact:true}).waitFor();
   assert.equal(await production.getByRole('button',{name:'Check local SAM 2 runtime'}).isDisabled(),true);
-  assert.equal(await production.getByRole('button',{name:'Review installation'}).count(),3);
+  assert.equal(await production.getByRole('button',{name:'Download & install'}).count(),3);
   await page.screenshot({path:'/tmp/wanderhub-production-sam2-mobile.png',fullPage:true});
   await production.getByRole('tab',{name:'Voice generation',exact:true}).click();
   await production.getByRole('heading',{name:'Voice engine: Zonos3-Mini'}).waitFor();
