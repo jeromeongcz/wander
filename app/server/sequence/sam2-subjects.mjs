@@ -1,6 +1,7 @@
-import {randomUUID} from 'node:crypto';
+import {createHash,randomUUID} from 'node:crypto';
 import {spawn} from 'node:child_process';
-import {lstat,mkdir,readFile,realpath,rename,rm} from 'node:fs/promises';
+import {createReadStream} from 'node:fs';
+import {lstat,mkdir,readFile,realpath,rename,rm,writeFile} from 'node:fs/promises';
 import {join,resolve,sep} from 'node:path';
 import {fileURLToPath} from 'node:url';
 import {createGlobalJobs} from '../audio-production/jobs.mjs';
@@ -32,21 +33,22 @@ function runWorker(input,{command=process.platform==='win32'?'python':'python3',
 }
 
 /** SAM output is stored as a new pending asset. Source media and approved artwork are never overwritten. */
-export function createSam2Subjects({store,dir,media,installations,resourceManager,publish=()=>{},shotsFor,runner=runWorker,catalog=SAM2_CATALOG}={}){
-  const {all,run,tx}=store,jobs=createGlobalJobs({store,publish}),workRoot=join(media,'sam2-work');
+export function createSam2Subjects({store,dir,media,installations,resourceManager,publish=()=>{},shotsFor,videoForShot,extractVideoFrames,runner=runWorker,catalog=SAM2_CATALOG}={}){
+  const {all,get,run,tx}=store,jobs=createGlobalJobs({store,publish}),workRoot=join(media,'sam2-work');
   store.exec(`CREATE TABLE IF NOT EXISTS sequence_subject_masks(
     project_id TEXT NOT NULL REFERENCES projects(id), mask_id TEXT NOT NULL, shot_id TEXT NOT NULL,
     source_asset_id TEXT NOT NULL REFERENCES assets(id), mask_asset_id TEXT NOT NULL REFERENCES assets(id),
     model_id TEXT NOT NULL, model_version TEXT NOT NULL, device TEXT NOT NULL, score REAL NOT NULL,
     status TEXT NOT NULL CHECK(status IN ('pending','approved','rejected')), review TEXT NOT NULL DEFAULT '',
-    created INTEGER NOT NULL, reviewed INTEGER, tracking_id TEXT, track_time REAL,
+    created INTEGER NOT NULL, reviewed INTEGER, tracking_id TEXT, track_time REAL, source_video_id TEXT,
     PRIMARY KEY(project_id,mask_id)
   )`);
   const maskColumns=store.all('PRAGMA table_info(sequence_subject_masks)');
   if(!maskColumns.some(row=>row.name==='tracking_id'))store.exec('ALTER TABLE sequence_subject_masks ADD COLUMN tracking_id TEXT');
   if(!maskColumns.some(row=>row.name==='track_time'))store.exec('ALTER TABLE sequence_subject_masks ADD COLUMN track_time REAL');
+  if(!maskColumns.some(row=>row.name==='source_video_id'))store.exec('ALTER TABLE sequence_subject_masks ADD COLUMN source_video_id TEXT');
   const list=(projectId,shotId=null)=>all(`SELECT m.mask_id AS id,m.shot_id AS shotId,m.source_asset_id AS sourceAssetId,
-    m.mask_asset_id AS maskAssetId,m.model_id AS modelId,m.model_version AS modelVersion,m.device,m.score,m.status,m.review,m.created,m.reviewed,m.tracking_id AS trackingId,m.track_time AS trackTime,
+    m.mask_asset_id AS maskAssetId,m.model_id AS modelId,m.model_version AS modelVersion,m.device,m.score,m.status,m.review,m.created,m.reviewed,m.tracking_id AS trackingId,m.track_time AS trackTime,m.source_video_id AS sourceVideoId,
     a.name AS maskName FROM sequence_subject_masks m JOIN assets a ON a.id=m.mask_asset_id WHERE m.project_id=? ${shotId?'AND m.shot_id=?':''} ORDER BY m.created DESC`,...(shotId?[projectId,shotId]:[projectId]));
   async function segment(projectId,body){
     if(!['darwin','linux'].includes(process.platform))fail(409,'SAM 2 inference is unavailable on native Windows. Run WanderHub inside WSL as recommended by the pinned upstream project.');
@@ -145,6 +147,70 @@ export function createSam2Subjects({store,dir,media,installations,resourceManage
     }catch(error){jobs.endJob(jobId,'failed','SAM 2 video tracking failed',String(error.message??'SAM 2 failed.').slice(0,300));throw error;}
     finally{await rm(work,{recursive:true,force:true}).catch(()=>{});resourceManager.release(owner);}
   }
+  /** Track from an already-approved full-shot clip; the caller can supply IDs/timing, never a filesystem path. */
+  async function trackVideo(projectId,body){
+    if(!['darwin','linux'].includes(process.platform))fail(409,'SAM 2 inference is unavailable on native Windows. Run WanderHub inside WSL as recommended by the pinned upstream project.');
+    if(typeof videoForShot!=='function'||typeof extractVideoFrames!=='function')fail(503,'Uploaded-video tracking is unavailable in this environment.');
+    const {shotId,anchorTime,modelId,device,points}=body??{};
+    if(!uuid(shotId))fail(400,'Choose a shot with an approved full-shot video.');
+    const shots=shotsFor(projectId),shot=shots.find(row=>row.id===shotId);if(!shot)fail(404,'Shot not found in this project.');
+    if(!Number.isFinite(anchorTime)||anchorTime<0||anchorTime>=shot.seconds)fail(400,'Choose a video frame within the shot duration.');
+    if(!['cpu','mps','cuda'].includes(device))fail(400,'Choose CPU, Metal or CUDA explicitly; SAM 2 will not switch devices automatically.');
+    if(!Array.isArray(points)||points.length<1||points.length>24||points.some(p=>!p||!['include','exclude'].includes(p.label)||!Number.isFinite(p.x)||!Number.isFinite(p.y)||p.x<0||p.x>1||p.y<0||p.y>1))fail(400,'Add 1–24 include or exclude points within the video frame.');
+    const entry=catalog.find(item=>item.id===modelId);if(!entry)fail(400,'Choose a supported SAM 2.1 checkpoint.');
+    const installation=installations.list(modelId).find(row=>row.installed_version===entry.supportedVersions[0]&&row.state!=='uninstalled');
+    if(!installation?.actual_path||installation.ownership!=='managed'||installation.integrity_status!=='verified')fail(409,'Install and verify this WanderHub-managed SAM 2.1 checkpoint first.');
+    const managedRoot=await realpath(join(dir,'managed-models')).catch(()=>null),modelLink=await lstat(installation.actual_path).catch(()=>null),modelPath=await realpath(installation.actual_path).catch(()=>null);
+    if(!managedRoot||!modelLink?.isFile()||modelLink.isSymbolicLink()||!modelPath||!within(managedRoot,modelPath))fail(409,'The managed SAM 2 checkpoint is missing or outside WanderHub’s model folder.');
+    const video=await videoForShot(projectId,shotId);
+    if(!video?.active||!video.candidateId||!/^video\//.test(video.mime??'')||!video.path||!video.sha256)fail(409,'The shot no longer has an approved full-shot video source.');
+    const videoLink=await lstat(video.path).catch(()=>null),videoPath=await realpath(video.path).catch(()=>null),mediaRoot=await realpath(media).catch(()=>null);
+    if(!videoLink?.isFile()||videoLink.isSymbolicLink()||!videoPath||!mediaRoot||!within(mediaRoot,videoPath))fail(409,'The approved shot video is missing or unsafe.');
+    const videoHash=createHash('sha256');for await(const chunk of createReadStream(videoPath))videoHash.update(chunk);
+    if(videoHash.digest('hex')!==video.sha256)fail(409,'The approved shot video changed after review. Reapprove the video before tracking it.');
+    const modelInfo=await inspectArtifact(modelPath,entry.artifact);if(!modelInfo.valid)fail(409,'The installed SAM 2.1 checkpoint failed its integrity check.');
+    const owner=randomUUID(),lease=resourceManager.acquire('sam2-video-tracking',owner);if(!lease.acquired)fail(409,'Another heavy inference or media job is running. Wait for it to finish.');
+    const jobId=jobs.startJob('Track subject in shot video','Preparing approved video tracking',null),trackingId=randomUUID(),work=join(workRoot,owner),framesDir=join(work,'video-frames'),outputDir=join(work,'masks');
+    let promoted=[];
+    try{
+      const extracted=await extractVideoFrames({path:videoPath,destination:framesDir,trimStartSeconds:video.trimStartSeconds??0,seconds:shot.seconds});
+      const framePaths=extracted?.frames,rate=extracted?.rate;
+      if(!Array.isArray(framePaths)||framePaths.length<2||framePaths.length>48||!Number.isFinite(rate)||rate<=0)fail(422,'FFmpeg did not produce a bounded frame sequence for this shot.');
+      if(framePaths.some(path=>!within(framesDir,path)||!/^\d{5}\.jpg$/.test(path.slice(framesDir.length+1))))fail(422,'Extracted frame paths did not match the managed tracking workspace.');
+      const anchorIndex=Math.max(0,Math.min(framePaths.length-1,Math.round(anchorTime*rate)));
+      const sceneId=shot.localSceneId??get('SELECT scene_id FROM creative_scene_keys WHERE project_id=? AND plan_id=? AND present=1',projectId,shot.sceneId)?.scene_id??get('SELECT id FROM scenes WHERE project_id=? ORDER BY created LIMIT 1',projectId)?.id;
+      if(!sceneId)fail(409,'The shot has no local scene to store reviewed tracking assets in.');
+      const ownerImage=await lstat(framePaths[anchorIndex]).catch(()=>null);
+      if(!ownerImage?.isFile()||ownerImage.isSymbolicLink())fail(409,'The extracted anchor frame is missing or unsafe.');
+      await mkdir(outputDir,{recursive:true,mode:0o700});jobs.stageJob(jobId,'Running SAM 2 video object tracking',null,null);
+      const config=modelId.endsWith('tiny')?'configs/sam2.1/sam2.1_hiera_t.yaml':modelId.endsWith('small')?'configs/sam2.1/sam2.1_hiera_s.yaml':'configs/sam2.1/sam2.1_hiera_l.yaml';
+      const result=await runner({mode:'track',sourceFrames:framePaths,framesDir,outputDir,checkpoint:modelPath,config,device,points,anchorIndex});
+      if(!Array.isArray(result.frames)||result.frames.length!==framePaths.length)fail(422,'SAM 2 did not return one tracked mask for every extracted video frame.');
+      const anchorBytes=await readFile(framePaths[anchorIndex]);
+      if(anchorBytes.length>16*1024*1024||anchorBytes[0]!==0xff||anchorBytes[1]!==0xd8||anchorBytes.at(-2)!==0xff||anchorBytes.at(-1)!==0xd9)fail(422,'The extracted video anchor frame is not a valid bounded JPEG.');
+      const anchorAssetId=randomUUID(),anchorTarget=join(media,anchorAssetId),now=Date.now(),created=[];
+      await writeFile(anchorTarget,anchorBytes,{flag:'wx',mode:0o600});promoted.push(anchorTarget);
+      for(let i=0;i<result.frames.length;i++){
+        const item=result.frames[i],stagedPath=join(outputDir,`${String(i).padStart(5,'0')}.png`),bytes=await readFile(stagedPath);
+        validatePng(bytes,{maxBytes:32*1024*1024,maxPixels:16_000_000,maxSide:4096});
+        if(!Number.isFinite(item.score)||item.score<0||item.score>1)fail(422,'SAM 2 returned an invalid tracking score.');
+        created.push({id:randomUUID(),shotId,sourceAssetId:anchorAssetId,maskAssetId:randomUUID(),modelId,modelVersion:entry.supportedVersions[0],device,score:item.score,status:'pending',trackingId,trackTime:Math.min(shot.seconds-1e-4,i/rate),sourceVideoId:video.candidateId,bytes:bytes.length,stagedPath});
+      }
+      for(const mask of created){const target=join(media,mask.maskAssetId);await rename(mask.stagedPath,target);promoted.push(target);}
+      tx(()=>{
+        run('INSERT INTO assets(id,scene_id,name,mime,bytes,created) VALUES (?,?,?,?,?,?)',anchorAssetId,sceneId,`SAM 2 tracked video anchor · ${shot.title}`,'image/jpeg',anchorBytes.length,now);
+        for(const [i,mask]of created.entries()){
+          run('INSERT INTO assets(id,scene_id,name,mime,bytes,created) VALUES (?,?,?,?,?,?)',mask.maskAssetId,sceneId,`SAM 2 pending video mask ${i+1} · ${shot.title}`,'image/png',mask.bytes,now+i+1);
+          run(`INSERT INTO sequence_subject_masks(project_id,mask_id,shot_id,source_asset_id,mask_asset_id,model_id,model_version,device,score,status,review,created,reviewed,tracking_id,track_time,source_video_id)
+            VALUES (?,?,?,?,?,?,?,?,?,'pending','',?,NULL,?,?,?)`,projectId,mask.id,shotId,anchorAssetId,mask.maskAssetId,modelId,mask.modelVersion,device,mask.score,now+i+1,trackingId,mask.trackTime,video.candidateId);
+          delete mask.bytes;delete mask.stagedPath;
+        }
+        run('UPDATE projects SET updated=? WHERE id=?',Date.now(),projectId);
+      });
+      jobs.endJob(jobId,'completed',`${created.length} video-tracked masks pending review`,null,1);publish();return {jobId,trackingId,sourceVideoId:video.candidateId,anchorAssetId,masks:created};
+    }catch(error){await Promise.all(promoted.map(path=>rm(path,{force:true}).catch(()=>{})));jobs.endJob(jobId,'failed','SAM 2 video tracking failed',String(error.message??'SAM 2 failed.').slice(0,300));throw error;}
+    finally{await rm(work,{recursive:true,force:true}).catch(()=>{});resourceManager.release(owner);}
+  }
   function review(projectId,maskId,body){
     if(body?.confirm!==true||!['approve','reject'].includes(body.action))fail(400,'Confirm whether this pending mask should be approved or rejected.');
     const row=all('SELECT status FROM sequence_subject_masks WHERE project_id=? AND mask_id=?',projectId,maskId)[0];
@@ -153,5 +219,5 @@ export function createSam2Subjects({store,dir,media,installations,resourceManage
     run('UPDATE sequence_subject_masks SET status=?,review=?,reviewed=? WHERE project_id=? AND mask_id=? AND status=\'pending\'',body.action==='approve'?'approved':'rejected',note,Date.now(),projectId,maskId);
     run('UPDATE projects SET updated=? WHERE id=?',Date.now(),projectId);publish();return list(projectId).find(item=>item.id===maskId);
   }
-  return {list,segment,track,review};
+  return {list,segment,track,trackVideo,review};
 }

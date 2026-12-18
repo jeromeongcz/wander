@@ -37,6 +37,7 @@ import { createResourceManager } from './engine-management/resource-manager.mjs'
 import { createEngineManager } from './engine-management/index.mjs';
 import { createSam2Manager } from './sequence/sam2-manager.mjs';
 import { createSam2Subjects } from './sequence/sam2-subjects.mjs';
+import { extractTrackingFrames } from './sequence/video-frames.mjs';
 import { createVoiceProfiles, describeResources, AudioProductionError } from './audio-production/profiles.mjs';
 import { createAudioLibrary, LibraryError } from './audio-production/library.mjs';
 import { createDependencies } from './audio-production/dependencies.mjs';
@@ -207,7 +208,14 @@ export async function start({port=4318, dir=join(mainDir,'workspace'), developme
   const sam2Manager=createSam2Manager({store,dir,installations:engineManager.installations,resourceManager,
     publish,hostReader:engineManager.host,activeJobs:()=>sam2Manager.active()});
   const sam2Subjects=createSam2Subjects({store,dir,media,installations:engineManager.installations,resourceManager,publish,
-    shotsFor:id=>sequences.load(id).shots});
+    shotsFor:id=>sequences.load(id).shots,
+    videoForShot:(projectId,shotId)=>{
+      const video=sequences.shotVideo(projectId,shotId);
+      if(!video.active)throw new Fault(409,'Approve an uploaded video as the full-shot source before tracking it.');
+      const file=mediaCandidates.file(projectId,video.candidateId);
+      return {...video,...file};
+    },
+    extractVideoFrames:extractTrackingFrames});
   await engineManager.installer.recover();
   await sam2Manager.recover();
   const voiceClones=createVoiceClones({store,library:audioLibrary,profiles:voiceProfiles,engines:voiceEngines,voiceStudio:engineManager.voiceStudio,media,publish});
@@ -433,14 +441,14 @@ export async function start({port=4318, dir=join(mainDir,'workspace'), developme
       if(method==='POST'&&action==='cancel')return reply(res,200,{cancelled:sam2Manager.cancel(body.catalogId)});
       throw new Fault(405,'Method not allowed.');
     }
-    const sam2Project=new RegExp(`^/api/projects/(${uuid})/sequences/sam2/(segment|track|masks(?:/(${uuid})/(approve|reject))?)$`).exec(p);
+    const sam2Project=new RegExp(`^/api/projects/(${uuid})/sequences/sam2/(segment|track|track-video|masks(?:/(${uuid})/(approve|reject))?)$`).exec(p);
     if(sam2Project){
       const [,projectId,action,maskId,decision]=sam2Project;
       if(action==='masks'&&method==='GET')return reply(res,200,sam2Subjects.list(projectId,url.searchParams.get('shotId')));
-      if((action==='segment'||action==='track')&&method==='POST'){
+      if((action==='segment'||action==='track'||action==='track-video')&&method==='POST'){
         if(!trustedLocalRequest(req,addr.port))throw new Fault(403,'SAM 2 inference requires a local action on the WanderHub computer.');
         const body=await jsonBody(req,16_000);
-        return reply(res,200,action==='track'?await sam2Subjects.track(projectId,body):await sam2Subjects.segment(projectId,body));
+        return reply(res,200,action==='track'?await sam2Subjects.track(projectId,body):action==='track-video'?await sam2Subjects.trackVideo(projectId,body):await sam2Subjects.segment(projectId,body));
       }
       if(maskId&&decision&&method==='POST')return reply(res,200,sam2Subjects.review(projectId,maskId,{...await jsonBody(req,2_000),action:decision==='approve'?'approve':'reject'}));
       throw new Fault(405,'Method not allowed.');

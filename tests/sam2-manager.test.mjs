@@ -4,12 +4,14 @@ import {mkdtemp,mkdir,readFile,rm,writeFile} from 'node:fs/promises';
 import {tmpdir} from 'node:os';
 import {join} from 'node:path';
 import {createHash} from 'node:crypto';
+import {execFileSync} from 'node:child_process';
 import {createStore} from '../app/server/store.mjs';
 import {createInstallationRegistry} from '../app/server/engine-management/installation-registry.mjs';
 import {SAM2_CATALOG,SAM2_UPSTREAM} from '../app/server/sequence/sam2-catalog.mjs';
 import {createSam2Manager} from '../app/server/sequence/sam2-manager.mjs';
 import {app} from './helpers/app-fixtures.mjs';
 import {createSam2Subjects} from '../app/server/sequence/sam2-subjects.mjs';
+import {extractTrackingFrames} from '../app/server/sequence/video-frames.mjs';
 import {png} from './helpers/app-fixtures.mjs';
 
 const bytes=Buffer.from('local SAM2 checkpoint fixture; not a model');
@@ -23,6 +25,16 @@ test('SAM 2.1 catalog pins upstream source and checksum while staying benchmark-
   assert.deepEqual(SAM2_CATALOG.map(x=>x.name),['SAM 2.1 Hiera Tiny','SAM 2.1 Hiera Small','SAM 2.1 Hiera Large']);
   assert.ok(SAM2_CATALOG.every(x=>x.artifact.bytes===x.downloadBytes&&/^[a-f0-9]{64}$/.test(x.artifact.sha256)));
   assert.ok(SAM2_CATALOG.every(x=>x.operatingSystems.includes('darwin')&&!x.operatingSystems.includes('win32')));
+});
+
+test('Phase 2 subject-mask schema gains uploaded-video provenance additively',async t=>{
+  const store=createStore(':memory:'),dir=await mkdtemp(join(tmpdir(),'sam2-schema-upgrade-'));
+  t.after(async()=>{store.close();await rm(dir,{recursive:true,force:true});});
+  store.exec(`CREATE TABLE sequence_subject_masks(project_id TEXT NOT NULL,mask_id TEXT NOT NULL,shot_id TEXT NOT NULL,source_asset_id TEXT NOT NULL,mask_asset_id TEXT NOT NULL,
+    model_id TEXT NOT NULL,model_version TEXT NOT NULL,device TEXT NOT NULL,score REAL NOT NULL,status TEXT NOT NULL,review TEXT NOT NULL DEFAULT '',created INTEGER NOT NULL,reviewed INTEGER,tracking_id TEXT,track_time REAL,PRIMARY KEY(project_id,mask_id))`);
+  createSam2Subjects({store,dir,media:join(dir,'media'),installations:{list:()=>[]},resourceManager:{acquire:()=>({acquired:true}),release:()=>true},shotsFor:()=>[]});
+  const columns=store.all('PRAGMA table_info(sequence_subject_masks)').map(row=>row.name);
+  assert.ok(columns.includes('source_video_id'));
 });
 
 test('SAM 2 checkpoint lifecycle requires exact confirmation and retains catalog after safe removal',async t=>{
@@ -125,4 +137,66 @@ test('SAM 2 video tracking creates one pending mask per selected visual state an
   assert.deepEqual(subjects.list(project,shot).map(mask=>mask.status),['approved','approved']);
   for(const id of sourceIds)assert.deepEqual(await readFile(join(media,id)),source);
   assert.equal(store.get('SELECT count(*) AS n FROM assets WHERE scene_id=?',scene).n,4);
+});
+
+test('approved full-shot video tracking samples bounded frames and keeps every result pending with source provenance',async t=>{
+  const store=createStore(':memory:'),dir=await mkdtemp(join(tmpdir(),'sam2-uploaded-video-')),media=join(dir,'media'),modelRoot=join(dir,'managed-models');
+  t.after(async()=>{store.close();await rm(dir,{recursive:true,force:true});});
+  await mkdir(media,{recursive:true});await mkdir(modelRoot,{recursive:true});
+  const project='11111111-1111-4111-8111-111111111111',scene='22222222-2222-4222-8222-222222222222',shot='33333333-3333-4333-8333-333333333333',candidate='44444444-4444-4444-8444-444444444444';
+  store.run('INSERT INTO projects(id,title,format,kind,updated) VALUES (?,?,?,?,?)',project,'Test','16:9','Folklore',1);
+  store.run('INSERT INTO scenes(id,project_id,title,created) VALUES (?,?,?,?)',scene,project,'Scene',1);
+  const videoPath=join(media,candidate),videoBytes=Buffer.from('approved source video bytes');await writeFile(videoPath,videoBytes);
+  const checkpoint=Buffer.from('fixture checkpoint'),entry={...fixture[0],artifact:{...fixture[0].artifact,bytes:checkpoint.length,sha256:createHash('sha256').update(checkpoint).digest('hex')}};
+  const modelDir=join(modelRoot,entry.id,'v1');await mkdir(modelDir,{recursive:true});const checkpointPath=join(modelDir,'model.pt');await writeFile(checkpointPath,checkpoint);
+  const installations=createInstallationRegistry({store});installations.record({catalogId:entry.id,version:'v1',path:checkpointPath,ownership:'managed',integrityStatus:'verified'});
+  let leaseCount=0;
+  const subjects=createSam2Subjects({store,dir,media,installations,catalog:[entry],shotsFor:()=>[{id:shot,title:'Uploaded clip shot',seconds:2,localSceneId:scene}],
+    videoForShot:()=>({active:true,candidateId:candidate,mime:'video/mp4',path:videoPath,sha256:createHash('sha256').update(videoBytes).digest('hex'),trimStartSeconds:.25}),
+    extractVideoFrames:async({path,destination,trimStartSeconds,seconds})=>{
+      assert.equal(path,videoPath);assert.equal(trimStartSeconds,.25);assert.equal(seconds,2);await mkdir(destination,{recursive:true});
+      const frame=Buffer.from([0xff,0xd8,0xff,0xd9]),frames=[];for(let i=0;i<3;i++){const file=join(destination,String(i).padStart(5,'0')+'.jpg');await writeFile(file,frame);frames.push(file);}return {frames,rate:1};
+    },resourceManager:{acquire:()=>{leaseCount++;return {acquired:true};},release:()=>true},runner:async input=>{
+      assert.equal(input.mode,'track');assert.equal(input.anchorIndex,1);assert.equal(input.sourceFrames.length,3);
+      for(let i=0;i<3;i++)await writeFile(join(input.outputDir,String(i).padStart(5,'0')+'.png'),png(2,2));
+      return {frames:[{score:.92},{score:.88},{score:.79}]};
+    }});
+  const tracked=await subjects.trackVideo(project,{shotId:shot,anchorTime:1,modelId:entry.id,device:'cpu',points:[{x:.4,y:.6,label:'include'}]});
+  assert.equal(tracked.sourceVideoId,candidate);assert.equal(tracked.masks.length,3);assert.ok(tracked.masks.every(mask=>mask.status==='pending'&&mask.sourceVideoId===candidate&&mask.sourceAssetId===tracked.anchorAssetId));
+  assert.deepEqual(tracked.masks.map(mask=>mask.trackTime),[0,1,1.9999]);assert.equal(leaseCount,1);
+  assert.equal(subjects.list(project,shot).length,3);assert.ok(subjects.list(project,shot).every(mask=>mask.status==='pending'&&mask.sourceVideoId===candidate));
+  assert.deepEqual(await readFile(videoPath),videoBytes,'tracking never modifies the approved video');
+  assert.equal(store.get('SELECT count(*) AS n FROM assets WHERE scene_id=?',scene).n,4);
+});
+
+test('uploaded-video tracking rejects inactive or changed approved sources before acquiring inference resources',async t=>{
+  const store=createStore(':memory:'),dir=await mkdtemp(join(tmpdir(),'sam2-video-guards-')),media=join(dir,'media'),modelRoot=join(dir,'managed-models');
+  t.after(async()=>{store.close();await rm(dir,{recursive:true,force:true});});
+  await mkdir(media,{recursive:true});await mkdir(modelRoot,{recursive:true});
+  const project='11111111-1111-4111-8111-111111111111',scene='22222222-2222-4222-8222-222222222222',shot='33333333-3333-4333-8333-333333333333',candidate='44444444-4444-4444-8444-444444444444';
+  store.run('INSERT INTO projects(id,title,format,kind,updated) VALUES (?,?,?,?,?)',project,'Test','16:9','Folklore',1);store.run('INSERT INTO scenes(id,project_id,title,created) VALUES (?,?,?,?)',scene,project,'Scene',1);
+  const videoPath=join(media,candidate),videoBytes=Buffer.from('approved source video bytes');await writeFile(videoPath,videoBytes);
+  const checkpoint=Buffer.from('fixture checkpoint'),entry={...fixture[0],artifact:{...fixture[0].artifact,bytes:checkpoint.length,sha256:createHash('sha256').update(checkpoint).digest('hex')}};
+  const modelDir=join(modelRoot,entry.id,'v1');await mkdir(modelDir,{recursive:true});const checkpointPath=join(modelDir,'model.pt');await writeFile(checkpointPath,checkpoint);
+  const installations=createInstallationRegistry({store});installations.record({catalogId:entry.id,version:'v1',path:checkpointPath,ownership:'managed',integrityStatus:'verified'});
+  let acquired=0,video={active:false,candidateId:candidate,mime:'video/mp4',path:videoPath,sha256:createHash('sha256').update(videoBytes).digest('hex')};
+  const subjects=createSam2Subjects({store,dir,media,installations,catalog:[entry],shotsFor:()=>[{id:shot,title:'Shot',seconds:2,localSceneId:scene}],videoForShot:()=>video,
+    extractVideoFrames:async()=>{throw new Error('should not extract');},resourceManager:{acquire:()=>{acquired++;return {acquired:true};},release:()=>true},runner:async()=>{throw new Error('should not run');}});
+  const body={shotId:shot,anchorTime:.5,modelId:entry.id,device:'cpu',points:[{x:.5,y:.5,label:'include'}]};
+  await assert.rejects(subjects.trackVideo(project,body),/approved full-shot video source/);
+  video={...video,active:true,sha256:'0'.repeat(64)};
+  await assert.rejects(subjects.trackVideo(project,body),/changed after review/);
+  assert.equal(acquired,0);assert.equal(store.get('SELECT count(*) AS n FROM sequence_subject_masks').n,0);
+});
+
+const ffmpeg=process.env.HYPERFRAMES_FFMPEG_PATH||'ffmpeg';
+let canExtractVideo=false;try{execFileSync(ffmpeg,['-version'],{stdio:'ignore'});canExtractVideo=true;}catch{}
+test('FFmpeg extraction honors the clip offset, shot duration and 48-frame upper bound',{skip:!canExtractVideo?'FFmpeg is unavailable in this environment':false},async t=>{
+  const dir=await mkdtemp(join(tmpdir(),'sam2-frame-extraction-'));t.after(()=>rm(dir,{recursive:true,force:true}));
+  const source=join(dir,'approved.mp4'),destination=join(dir,'tracking-frames');
+  execFileSync(ffmpeg,['-v','error','-y','-f','lavfi','-i','color=c=blue:s=64x64:r=12:d=2','-c:v','mpeg4',source]);
+  const extracted=await extractTrackingFrames({path:source,destination,trimStartSeconds:.5,seconds:1,ffmpeg});
+  assert.equal(extracted.rate,2);assert.equal(extracted.frames.length,2);
+  assert.deepEqual(extracted.frames.map(path=>path.slice(destination.length+1)),['00000.jpg','00001.jpg']);
+  const first=await readFile(extracted.frames[0]);assert.equal(first[0],0xff);assert.equal(first[1],0xd8);
 });

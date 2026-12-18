@@ -45,4 +45,4 @@ No Python inference runtime or checkpoint was installed in this Cloud environmen
 
 ## Phase 2 boundary
 
-The implementation supports subject segmentation, refinement by creating a new prompted mask version, and SAM 2 video-predictor tracking across ordered saved visual states. Full uploaded-video frame extraction and dense clip tracking remain a Phase 3 integration item. No Phase 3 work is included here. No merge to `main` is authorized.
+At the Phase 2 boundary, tracking was limited to saved visual states. Phase 3 adds bounded frame extraction and tracking from an approved full-shot clip; see `docs/audits/INTELLIGENT-MOTION-VFX-PHASE-3.md` for its implementation and validation. Physical model inference and hardware validation remain deferred. No merge to `main` is authorized.

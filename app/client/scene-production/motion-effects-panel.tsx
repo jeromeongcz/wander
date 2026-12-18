@@ -62,7 +62,7 @@ export function MotionEffectsPanel({production:p}:{production:Production}){
   const remove=(instanceId:string)=>void act('Removing motion effect','/effects/remove',{instanceId});
   return <section className="motion-effects-workflow" aria-label="Visual motion effects">
     <Sam2ModelsPanel/>
-    <Sam2SubjectMaskPanel projectId={project.id} shotId={subjectShotId} frames={sheet?.assets??[]}
+    <Sam2SubjectMaskPanel projectId={project.id} shotId={subjectShotId} shotSeconds={targetShots.find(q=>q.id===subjectShotId)?.seconds} frames={sheet?.assets??[]}
       onApply={(maskId,presetId)=>{if(subjectShotId)void act('Applying subject effect','/effects/library',{confirm:true,shotIds:[subjectShotId],presetId,intensity:.55,maskId});}}/>
     <section className="panel motion-effects-request">
       <div className="line"><h2><Sparkles size={18}/> Describe the effect</h2><small>AI suggestion · local rendering</small></div>

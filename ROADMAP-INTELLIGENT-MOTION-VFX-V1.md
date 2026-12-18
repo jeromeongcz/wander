@@ -24,11 +24,11 @@ Phase 1 deliberately supports full-frame overlays only. It does not generate or 
 
 Reconcile the proposed narrow visual post-processing exception with current image-engine restrictions. Use the pinned Apache-2.0 SAM 2.1 source and verified checkpoint metadata. Provide optional install/remove, image segmentation, refinement through a new prompted mask version, and video-predictor propagation across selected saved visual states. All mask/tracking results remain pending review; every member of a tracked set must be approved before use. SAM is segmentation/tracking support, not a motion generator or physical simulator. No model or inference dependency is installed without explicit confirmation.
 
-Phase 2 implementation and test report: `docs/audits/INTELLIGENT-MOTION-VFX-PHASE-2.md`. Dense frame extraction and tracking from uploaded full-motion clips, physical inference validation, hardware benchmarking, and final responsive/browser integration remain Phase 3 work.
+Phase 2 implementation and test report: `docs/audits/INTELLIGENT-MOTION-VFX-PHASE-2.md`. Phase 3 remote completion report: `docs/audits/INTELLIGENT-MOTION-VFX-PHASE-3.md`.
 
 ## Phase 3 — Complete Integration & Final Validation
 
-Complete responsive UI, supported lifecycle integration, storage/resource safeguards, data portability, security and cross-platform tests. Perform remote mock and fixture validation first. Physical hardware installation, model inference, quality review and Apple Silicon/Windows benchmarking remain deferred until hardware is available. Keep unvalidated configurations clearly experimental.
+Complete responsive UI, supported lifecycle integration, storage/resource safeguards, data portability, security and cross-platform tests. Perform remote mock and fixture validation first. Physical hardware installation, model inference, quality review and Apple Silicon/Windows benchmarking remain deferred until hardware is available. Keep unvalidated configurations clearly experimental. Remote implementation and validation status is recorded in `docs/audits/INTELLIGENT-MOTION-VFX-PHASE-3.md`; no merge is authorized by this roadmap.
 
 ## Merge gate
 
