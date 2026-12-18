@@ -225,6 +225,7 @@ test('a whole recording is uploaded, analysed, cut into windows by the plan and 
 
 const standIn=(installed,box)=>({
   status:async()=>({engine:{found:true,hint:null},model:{id:'whisper-small',name:'Whisper small (multilingual)',file:'ggml-small.bin',source:'https://huggingface.co/ggerganov/whisper.cpp/resolve/main/ggml-small.bin',bytes:487601967,licence:'MIT',installed,usesOwnFile:false},download:{state:'idle',done:0,total:0,detail:null},languages:['English','Filipino'],ready:installed}),
+  modelPlan:(modelId,action)=>({planId:'test-model-plan',modelId,name:'Whisper small (multilingual)',action,version:'test-revision',source:'https://huggingface.co/ggerganov/whisper.cpp/resolve/main/ggml-small.bin',filename:'ggml-small.bin',downloadBytes:487601967,installedBytes:null,sha256:'a'.repeat(64),license:'MIT',commercialEligibility:'Check upstream terms',minimumRamBytes:null,temporaryBytes:487601967,requiredFreeBytes:975203934,installLocation:'/models/whisper/ggml-small.bin',compatibility:{label:'Benchmark required',reason:'This test uses a simulated recognizer.',hostCompatible:true},active:false,activeJob:false,recordedTranscripts:0,consequence:'The fixture does not download anything.'}),
   recognize:async()=>({engine:'stand-in',model:'stand-in',language:'English',words:box.words}),install:async()=>{throw new Error('the test must never download');},cancelInstall:()=>({}),close(){}
 });
 
@@ -235,10 +236,18 @@ test('speech recognition asks before downloading anything and shows exactly what
   await setup.getByText('ggml-small.bin',{exact:false}).first().waitFor();
   await setup.getByText(/huggingface\.co/).waitFor();
   await setup.getByText(/466 MiB|465 MiB/).first().waitFor();
-  const button=setup.getByRole('button',{name:'Download model'});
-  assert.equal(await button.isDisabled(),true,'nothing downloads until the box is ticked');
-  await setup.getByRole('checkbox').check();
-  assert.equal(await button.isDisabled(),false);
+  const button=setup.getByRole('button',{name:'Review model and download'});
+  await button.click();
+  const confirm=ui.page.getByRole('dialog',{name:/Install /});
+  await confirm.getByText('ggml-small.bin',{exact:true}).waitFor();
+  await confirm.getByText(/huggingface\.co/).waitFor();
+  await confirm.getByText(/465 MB|466 MB/).first().waitFor();
+  const install=confirm.getByRole('button',{name:'Download and install'});
+  assert.equal(await install.isDisabled(),true,'installation requires explicit license acknowledgement');
+  await confirm.getByRole('checkbox').check();
+  assert.equal(await install.isDisabled(),false);
+  await confirm.getByRole('button',{name:'Cancel',exact:true}).click();
+  assert.deepEqual(ui.errors,[]);
   assert.deepEqual(ui.errors,[]);
 });
 

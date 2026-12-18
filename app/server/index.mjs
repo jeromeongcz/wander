@@ -33,6 +33,8 @@ import { createHeavyLock } from './heavy-lock.mjs';
 import { createMusic, MusicError } from './music.mjs';
 import { createAudioSources, SourceError } from './audio-sources.mjs';
 import { createRecognizer, RecognizerError } from './audio/recognizer.mjs';
+import { createResourceManager } from './engine-management/resource-manager.mjs';
+import { createEngineManager } from './engine-management/index.mjs';
 import { createVoiceProfiles, describeResources, AudioProductionError } from './audio-production/profiles.mjs';
 import { createAudioLibrary, LibraryError } from './audio-production/library.mjs';
 import { createDependencies } from './audio-production/dependencies.mjs';
@@ -143,7 +145,7 @@ function validSignature(header, mime) {
   })[mime]?.() ?? false;
 }
 
-export async function start({port=4318, dir=join(mainDir,'workspace'), development=false, creativeAdapters, renderer, remoteEnvironment=process.env, machineLock=false, requestLimits={total:5*60_000,idle:2*60_000,check:5_000}, recognizer: recognizerOverride, engine: engineOptions={}, cloneSpeech=null} = {}) {
+export async function start({port=4318, dir=join(mainDir,'workspace'), development=false, creativeAdapters, renderer, remoteEnvironment=process.env, machineLock=false, requestLimits={total:5*60_000,idle:2*60_000,check:5_000}, recognizer: recognizerOverride, engine: engineOptions={}, engineManager: engineManagerOptions={}, cloneSpeech=null} = {}) {
   const remoteAccess=readRemoteAccess(remoteEnvironment);
   const remoteLogin=createRemoteLogin(remoteEnvironment,remoteAccess);
   const media = join(dir,'media');
@@ -183,7 +185,7 @@ export async function start({port=4318, dir=join(mainDir,'workspace'), developme
   const gates=createGates({store,publish,creative,motion,timeline,sequences:sequenceProvider});
   const music=createMusic({store,media});
   const audioSources=createAudioSources({store,media,publish});
-  const recognizer=recognizerOverride??createRecognizer({dir,publish});
+  let recognizer;
   let voiceEngines;
   const voiceUse=createDependencies({store,running:()=>voiceEngines?.running()});
   const voiceProfiles=createVoiceProfiles({store,dependencies:voiceUse.forProfile});
@@ -192,15 +194,20 @@ export async function start({port=4318, dir=join(mainDir,'workspace'), developme
   const mediaCandidates=createMediaCandidates({store,media,resolveCoverageTarget:(projectId,fingerprint,mode)=>sequences.videoCoverageTarget(projectId,fingerprint,mode),resolveCoverage:(projectId,fingerprint,coverage)=>coverage==='keyframe'?sequences.keyframeCoverage(projectId,fingerprint,coverage):sequences.openingCoverage(projectId,fingerprint,coverage)});
   // CR-002: the machine-wide lock file is used by the real launchers only (machineLock), so tests keep their own locks.
   const heavyLock=createHeavyLock({store,lockDir:machineLock?lockDirectory():null});
+  const resourceManager=createResourceManager({lock:heavyLock,profile:'one-heavy-job'});
+  recognizer=recognizerOverride??createRecognizer({dir,store,publish,resourceManager});
   voiceEngines=createVoiceEngines({store,library:audioLibrary,profiles:voiceProfiles,media,lock:heavyLock,revokedReference:voiceUse.revokedReference,publish,home:join(dir,'engines','zonos3'),
     // Places an existing ZONOS3-Mini is looked for. Tests name their own places, so they never pick up the real one.
     searchRoots:process.env.NODE_TEST_CONTEXT?[]:[join(dir,'engines'),join(homedir(),'Desktop','WanderHub','voice-lab'),join(homedir(),'WanderHub','voice-lab'),join(homedir(),'voice-lab')],
+    resourceManager,
     ...engineOptions});
-  const voiceClones=createVoiceClones({store,library:audioLibrary,profiles:voiceProfiles,engines:voiceEngines,publish});
+  const engineManager=createEngineManager({store,dir,voiceEngines,recognizer,publish,voiceStudio:{baseUrl:remoteEnvironment.WANDERHUB_VOICESTUDIO_URL,...engineManagerOptions.voiceStudio},...engineManagerOptions});
+  await engineManager.installer.recover();
+  const voiceClones=createVoiceClones({store,library:audioLibrary,profiles:voiceProfiles,engines:voiceEngines,voiceStudio:engineManager.voiceStudio,media,publish});
   const enhancer=createEnhancer({store,library:audioLibrary,media,publish});
   const validation=createValidation({store,media,engines:voiceEngines,recognizer});
   const mixer=createMixer({store,library:audioLibrary,media,publish});
-  const narrations=createNarrations({store,library:audioLibrary,profiles:voiceProfiles,engines:voiceEngines,media,publish});
+  const narrations=createNarrations({store,library:audioLibrary,profiles:voiceProfiles,engines:voiceEngines,voiceStudio:engineManager.voiceStudio,media,publish});
   const exporter=await createExporter({store,dir,media,publish,motion,sound,creative,timeline,renderer,lock:heavyLock,sequences:sequenceProvider});
   const requirements=createRequirements({store,publish,artwork});
   const imagegen=createPictures({store,publish,requirements});
@@ -523,6 +530,22 @@ export async function start({port=4318, dir=join(mainDir,'workspace'), developme
     if(p==='/api/audio-production'||p.startsWith('/api/audio-production/')){
       try{
         if(p==='/api/audio-production'&&method==='GET')return reply(res,200,{profiles:voiceProfiles.counts(),globalAssets:voiceProfiles.globalAssets(),globalJobs:voiceProfiles.globalJobs(),resources:await describeResources({recognizer,engines:voiceEngines})});
+        if(p==='/api/audio-production/catalog'&&method==='GET')return reply(res,200,await engineManager.list());
+        if(p==='/api/audio-production/voicestudio/models/plan'&&method==='POST'){
+          if(!trustedLocalRequest(req,addr.port))throw new Fault(403,'VoiceStudio model management requires local confirmation on the WanderHub computer.');
+          const body=await jsonBody(req,4_000);return reply(res,200,await engineManager.modelPlan(body.repoId,body.action));
+        }
+        if(p==='/api/audio-production/voicestudio/models'&&method==='POST'){
+          if(!trustedLocalRequest(req,addr.port))throw new Fault(403,'VoiceStudio model management requires local confirmation on the WanderHub computer.');
+          return reply(res,202,await engineManager.modelAction(await jsonBody(req,4_000)));
+        }
+        const vsModelCancel=/^\/api\/audio-production\/voicestudio\/models\/cancel$/.test(p);
+        if(vsModelCancel&&method==='POST'){
+          if(!trustedLocalRequest(req,addr.port))throw new Fault(403,'VoiceStudio model management requires local confirmation on the WanderHub computer.');
+          return reply(res,200,await engineManager.cancelModel((await jsonBody(req,2_000)).repoId));
+        }
+        if(p==='/api/audio-production/host'&&method==='GET')return reply(res,200,await engineManager.host());
+        if(p==='/api/audio-production/installations'&&method==='GET')return reply(res,200,engineManager.installations.list());
         if(p==='/api/audio-production/profiles'&&method==='GET')return reply(res,200,voiceProfiles.list());
         if(p==='/api/audio-production/profiles'&&method==='POST'){const made=voiceProfiles.create(await jsonBody(req,8_000));publish();return reply(res,201,made);}
         if(p==='/api/audio-production/narrations'&&method==='GET')return reply(res,200,narrations.list());
@@ -600,20 +623,31 @@ export async function start({port=4318, dir=join(mainDir,'workspace'), developme
       }catch(error){await drain(req);if(error.dependencies)return reply(res,409,{error:error.message,dependencies:error.dependencies});if(error instanceof AudioProductionError||error instanceof LibraryError||error instanceof EngineError)throw new Fault(error.status,error.message);throw error;}
     }
     // Optional local speech recognition: status, a consent-gated model download and its cancel. Nothing downloads on its own.
-    if(p==='/api/speech-recognition'||p==='/api/speech-recognition/install'||p==='/api/speech-recognition/cancel'){
+    if(['/api/speech-recognition','/api/speech-recognition/install','/api/speech-recognition/cancel','/api/speech-recognition/models/plan','/api/speech-recognition/models/install','/api/speech-recognition/models/remove','/api/speech-recognition/models/activate','/api/speech-recognition/models/cancel','/api/speech-recognition/storage','/api/speech-recognition/storage/plan','/api/speech-recognition/storage/relocate'].includes(p)){
       try{
         if(p==='/api/speech-recognition'&&method==='GET')return reply(res,200,await recognizer.status());
+        if(p==='/api/speech-recognition/storage'&&method==='GET')return reply(res,200,(await recognizer.status()).storage);
+        if(['/api/speech-recognition/storage/plan','/api/speech-recognition/storage/relocate'].includes(p)&&!trustedLocalRequest(req,addr.port))throw new Fault(403,'Model storage changes require confirmation on the local WanderHub computer.');
+        if(p==='/api/speech-recognition/storage/plan'&&method==='POST')return reply(res,200,await recognizer.storagePlan((await jsonBody(req,4_000)).destination));
+        if(p==='/api/speech-recognition/storage/relocate'&&method==='POST')return reply(res,202,await recognizer.relocateStorage(await jsonBody(req,4_000)));
         if(p==='/api/speech-recognition/install'&&method==='POST')return reply(res,202,await recognizer.install(await jsonBody(req,2_000)));
         if(p==='/api/speech-recognition/cancel'&&method==='POST')return reply(res,200,recognizer.cancelInstall());
-      }catch(error){if(error instanceof RecognizerError)throw new Fault(error.status,error.message);throw error;}
+        if(p==='/api/speech-recognition/models/plan'&&method==='POST'){const body=await jsonBody(req,4_000);return reply(res,200,recognizer.modelPlan(body.modelId,body.action));}
+        if(p==='/api/speech-recognition/models/install'&&method==='POST')return reply(res,202,await recognizer.install(await jsonBody(req,4_000)));
+        if(p==='/api/speech-recognition/models/remove'&&method==='POST')return reply(res,200,await recognizer.removeModel(await jsonBody(req,4_000)));
+        if(p==='/api/speech-recognition/models/activate'&&method==='POST'){const body=await jsonBody(req,2_000);return reply(res,200,await recognizer.activateModel(body.modelId));}
+        if(p==='/api/speech-recognition/models/cancel'&&method==='POST'){const body=await jsonBody(req,2_000);return reply(res,200,recognizer.cancelModel(body.modelId));}
+      }catch(error){if(error instanceof RecognizerError||Number.isInteger(error?.status))throw new Fault(error.status,error.message);throw error;}
     }
     // Project recordings: one uploaded WAV or MP3 for the project or chosen scenes. Metadata is JSON; the upload and the file are streamed.
     const sourceFromLibrary=idRoute('projects','/audio-sources/from-library').exec(p);
     const sourceFile=idRoute('projects',`/audio-sources/(${uuid})`).exec(p);
     const sourceAnalyse=idRoute('projects',`/audio-sources/(${uuid})/analyse`).exec(p);
+    const sourceCorrection=idRoute('projects',`/audio-sources/(${uuid})/transcript-corrections`).exec(p);
     const sourceList=idRoute('projects','/audio-sources').exec(p);
-    if(sourceList||sourceFile||sourceAnalyse||sourceFromLibrary){
+    if(sourceList||sourceFile||sourceAnalyse||sourceCorrection||sourceFromLibrary){
       try{
+        if(sourceCorrection&&method==='POST')return reply(res,200,audioSources.putTranscriptCorrection(sourceCorrection[1],sourceCorrection[2],await jsonBody(req,110_000)));
         // A recording made or kept in Audio Production is copied into the project, so it is analysed and used exactly like an uploaded recording.
         if(sourceFromLibrary&&method==='POST'){
           const body=await jsonBody(req,8_000);

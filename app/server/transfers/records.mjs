@@ -4,7 +4,9 @@ import {analysisVersion} from '../story-dna/prompts.mjs';
 import {TransferError} from './package.mjs';
 import {DEFAULT_LIMITS} from '../audio-production/library.mjs';
 /** The only audio settings that travel. Everything else in that table belongs to this computer: it holds the folder of the voice engine, whose interpreter WanderHub runs. New keys stay local until they are named here. */
-export const portableSetting=(table,row)=>table!=='audio_production_settings'||Object.hasOwn(DEFAULT_LIMITS,row.key);
+// The active Whisper model is a safe portable preference (only a catalog ID, never a file path).
+const PORTABLE_AUDIO_PREFERENCES=new Set(['whisperActiveModel']);
+export const portableSetting=(table,row)=>table!=='audio_production_settings'||Object.hasOwn(DEFAULT_LIMITS,row.key)||PORTABLE_AUDIO_PREFERENCES.has(row.key);
 export const quote=name=>'"'+String(name).replaceAll('"','""')+'"';
 export const stable=value=>JSON.stringify(value);
 export function snapshotRecords(store){

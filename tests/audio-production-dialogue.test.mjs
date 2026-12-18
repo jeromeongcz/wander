@@ -5,7 +5,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { app, until } from './helpers/app-fixtures.mjs';
 import { wavOf } from './helpers/synthetic-recording.mjs';
-import { fakeEngine } from './helpers/fake-engine.mjs';
+import { fakeEngine, NO_SHELL } from './helpers/fake-engine.mjs';
 import { splitNarration } from '../app/server/audio-production/narration.mjs';
 
 const recognizer = { status: async () => ({ engine: { found: false }, model: { installed: false }, languages: [], download: { state: 'idle' } }) };
@@ -52,7 +52,7 @@ test('a script with speakers is split by speaker, and a plain narration is never
   assert.deepEqual(splitNarration('Note: this is not a speaker.').map(p => [p.speaker, p.text]), [[null, 'Note: this is not a speaker.']]);
 });
 
-test('each speaker uses the voice chosen for them, and the whole scene is joined with a longer pause at each change of speaker', async t => {
+test('each speaker uses the voice chosen for them, and the whole scene is joined with a longer pause at each change of speaker', { skip: NO_SHELL }, async t => {
   const { f, a, b } = await setup(t);
   const made = await create(f, a.version.id, { voices: { Anna: b.version.id } });
   assert.equal(made.status, 201, JSON.stringify(made.body));
@@ -68,7 +68,7 @@ test('each speaker uses the voice chosen for them, and the whole scene is joined
   assert.equal(n.state, 'ready');
 });
 
-test('changing one speaker\'s voice keeps their approved lines and marks them, and those lines can be spoken again on their own', async t => {
+test('changing one speaker\'s voice keeps their approved lines and marks them, and those lines can be spoken again on their own', { skip: NO_SHELL }, async t => {
   const { f, a, b } = await setup(t);
   const made = (await create(f, a.version.id)).body;
   await generate(f, made.id);

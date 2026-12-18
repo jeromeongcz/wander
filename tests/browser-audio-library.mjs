@@ -28,7 +28,7 @@ test('recordings and videos are added, limited, extracted and removed from the A
     await page.goto(f.url() + '/', { waitUntil: 'domcontentloaded' });
     const nav = page.getByRole('navigation', { name: 'Main navigation' });
     await nav.getByRole('button', { name: 'Audio Production' }).click();
-    await page.getByRole('tab', { name: 'Audio Library', exact: true }).click();
+    await page.getByRole('tab', { name: 'Audio Intelligence', exact: true }).click();
     const library = page.locator('.audio-library');
     await library.getByRole('heading', { name: 'Recordings and videos' }).waitFor();
     const fits = async where => {
@@ -80,7 +80,7 @@ test('recordings and videos are added, limited, extracted and removed from the A
   const page = await chrome.newPage({ viewport: { width: 1280, height: 900 } });
   await page.goto(f.url() + '/', { waitUntil: 'domcontentloaded' });
   await page.getByRole('navigation', { name: 'Main navigation' }).getByRole('button', { name: 'Audio Production' }).click();
-  await page.getByRole('tab', { name: 'Audio Library', exact: true }).click();
+  await page.getByRole('tab', { name: 'Audio Intelligence', exact: true }).click();
   const row = page.locator('.audio-library .audio-entries > li').filter({ has: page.locator('.pill', { hasText: /^Video$/ }) });
   await row.getByRole('button', { name: 'Delete' }).click();
   await row.getByText('Only the video is deleted. The audio extracted from it stays in your library.').waitFor();

@@ -1,9 +1,11 @@
 import {useEffect,useMemo,useRef,useState} from 'react';
-import {Upload,Play,Wand2,Mic,Download} from 'lucide-react';
+import {Upload,Play,Wand2,Mic} from 'lucide-react';
 import {request,uploadAudioSource} from '../api.ts';
+import {InstallRecognitionModel} from '../audio-recognition-models.tsx';
 import {media} from './production-types.ts';
 import {boundaryKind,snapToSilence,suggestWindows,windowState,MIN_WINDOW,type AudioSource,type CueSpan} from '../../shared/source-windows.ts';
 import {clock} from '../../shared/audio-prompt.ts';
+import {alignScript,wordsOf} from '../../shared/word-align.ts';
 import type {Production} from './use-production.ts';
 
 type Draft={start:number;end:number;confirmed:boolean};
@@ -27,6 +29,8 @@ function Waveform({source,drafts,names}:{source:AudioSource;drafts:Record<string
 function Source({production,source,cues,speech}:{production:Production;source:AudioSource;cues:(CueSpan&{speaker:string|null;text:string;sceneId:string})[];speech:Speech|null}){
   const {busy,act,project,setError,setStatus,reload}=production;
   const analysis=source.analysis,audio=useRef<HTMLAudioElement>(null),stop=useRef<(()=>void)|null>(null);
+  const [correction,setCorrection]=useState(''),[reviewed,setReviewed]=useState(false),[savingCorrection,setSavingCorrection]=useState(false);
+  useEffect(()=>{setCorrection((source.heard?.correctedWords??source.heard?.words??[]).map(word=>word.text).join(' '));setReviewed(false);},[source.heard?.created,source.heard?.correctionCreated]);
   const initial=useMemo(()=>Object.fromEntries(source.windows.map(w=>[w.sequenceId,{start:w.start,end:w.end,confirmed:w.confirmed}])) as Record<string,Draft>,[source.windows]);
   const [drafts,setDrafts]=useState<Record<string,Draft>>(initial);
   useEffect(()=>setDrafts(initial),[initial]);
@@ -49,6 +53,14 @@ function Source({production,source,cues,speech}:{production:Production;source:Au
     setStatus('Suggested windows follow the plan and snap to nearby silences. Listen to each one before using it.');
   };
   const windows=Object.entries(drafts).map(([sequenceId,d])=>({sequenceId,...d}));
+  const matchingWords=source.heard?.correctedWords??source.heard?.words??[];
+  let matching:ReturnType<typeof alignScript>|null=null;
+  if(source.heard){try{matching=alignScript(mine.map(cue=>({id:cue.id,text:cue.text})),matchingWords);}catch{/* Large recordings remain playable; matching can be retried in smaller scene scopes. */}}
+  const scriptTokens=mine.flatMap(cue=>wordsOf(cue.text));
+  const missingWords=matching?.pairs.flatMap((pair,index)=>pair?[]:[scriptTokens[index]??'']).filter(Boolean)??[];
+  const spellingDifferences=matching?.pairs.flatMap((pair,index)=>pair&&!pair.exact?[{expected:scriptTokens[index]??'',heard:matchingWords[pair.heard]?.text??''}]:[])??[];
+  const plannedSpan=mine.length?Math.max(0,Math.max(...mine.map(cue=>cue.end))-source.fileStart):0;
+  const extraDuration=Math.max(0,source.duration-plannedSpan);
   const save=()=>act('Saving windows','/source-windows',{sourceId:source.id,windows});
   const ready=mine.filter(cue=>{const w=source.windows.find(x=>x.sequenceId===cue.id);return w&&windowState(w,silences,source.duration)!=='needs-check';});
   const [picked,setPicked]=useState<string[]>([]);
@@ -67,6 +79,23 @@ function Source({production,source,cues,speech}:{production:Production;source:Au
     {analysis&&<><p className="muted">{analysis.silences.length} silences found · average {analysis.meanDb?.toFixed(1)??'—'} dB · peak {analysis.peakDb?.toFixed(1)??'—'} dB</p>
       {analysis.clipping&&<p role="alert" className="warn-text">The recording reaches full scale and may be clipped. Ask the audio tool for a quieter export.</p>}
       <Waveform source={source} drafts={drafts} names={names}/>
+      <section className="source-analysis-report" aria-label="Audio analysis report">
+        <div className="audio-cue-head"><strong>Audio Analysis Report</strong><span className="muted">Measured recording</span></div>
+        <div className="source-analysis-stats"><div><small>Planned cue span</small><strong>{clock(plannedSpan)}</strong></div><div><small>Recorded</small><strong>{clock(source.duration)}</strong></div><div><small>Beyond span</small><strong className={extraDuration>0.05?'warn-text':''}>{clock(extraDuration)}</strong></div></div>
+        <dl className="source-analysis-checks"><div><dt>Script matching</dt><dd>{matching?missingWords.length||spellingDifferences.length||matching.extraWords?'Review recording':'Compared': 'Not run'}</dd></div><div><dt>Clipping</dt><dd>{analysis.clipping?'Detected':'None detected'}</dd></div><div><dt>Silence analysis</dt><dd>{analysis.silences.length} intervals · {analysis.silenceSeconds.toFixed(2)}s total</dd></div><div><dt>Duration comparison</dt><dd>{extraDuration>0.05?'Recording extends beyond cue span':'Within cue span'}</dd></div></dl>
+      </section>
+      {source.heard&&matching&&<section className="script-matching-review" aria-label="Script matching review">
+        <div className="audio-cue-head"><strong>Script Matching Review</strong><span className="muted">Original recognition evidence</span></div>
+        <p className="muted">Approved script</p><blockquote>{mine.map(cue=>cue.text).join(' ')}</blockquote>
+        <p className="muted">Original recognized speech</p><blockquote>{source.heard.words.map(word=>word.text).join(' ')}</blockquote>
+        {source.heard.correctedWords&&<><p className="muted">Listener-reviewed text correction · original timestamps retained</p><blockquote>{source.heard.correctedWords.map(word=>word.text).join(' ')}</blockquote></>}
+        {(missingWords.length>0||spellingDifferences.length>0||matching.extraWords>0)?<p className="warn-text" role="status">Potential discrepancy: {missingWords.length>0?`possibly missing ${[...new Set(missingWords)].map(word=>'“'+word+'”').join(', ')}`:''}{missingWords.length&&spellingDifferences.length?'; ':''}{spellingDifferences.length>0?`${spellingDifferences.length} possible recognition spelling ${spellingDifferences.length===1?'difference':'differences'}`:''}{(missingWords.length||spellingDifferences.length)&&matching.extraWords?'; ':''}{matching.extraWords?`${matching.extraWords} possible extra ${matching.extraWords===1?'word':'words'}`:''}.</p>:<p className="approved">No script discrepancy detected.</p>}
+        {spellingDifferences.length>0&&<ul>{spellingDifferences.slice(0,8).map((item,index)=><li key={index}>Script: {item.expected} · recognition: {item.heard}</li>)}</ul>}
+        <label>Manual transcript correction<textarea value={correction} onChange={event=>{setCorrection(event.target.value);setReviewed(false);}} rows={3}/></label>
+        <label className="audio-enabled"><input type="checkbox" checked={reviewed} onChange={event=>setReviewed(event.target.checked)}/> I listened to the recording and verified this correction</label>
+        <button type="button" disabled={!reviewed||savingCorrection||correction.trim()===source.heard.correctedWords?.map(word=>word.text).join(' ')} onClick={()=>void (async()=>{setSavingCorrection(true);try{const result=await request<typeof source.heard>('/projects/'+project.id+'/audio-sources/'+source.id+'/transcript-corrections',{text:correction,transcriptHash:source.heard!.transcriptHash,confirmReviewed:true});await reload();setStatus('Reviewed text correction saved. The original recognition words and timestamps remain preserved.');setCorrection((result?.correctedWords??[]).map(word=>word.text).join(' '));setReviewed(false);}catch(error){setError(error instanceof Error?error.message:'Could not save the reviewed correction.');}finally{setSavingCorrection(false);}})()}>Save reviewed correction</button>
+        <small className="muted">A correction must keep the recognized word count. It changes text for script comparison only; the original transcript, word order and timestamps are retained. The approved script is unchanged.</small>
+      </section>}
       <audio ref={audio} controls preload="metadata" src={media(source.id)} aria-label={'Recording '+source.name}/>
       <div className="audio-cue-actions"><button type="button" onClick={suggest} disabled={busy}><Wand2 size={15} aria-hidden="true"/> Suggest windows from the plan</button>
         <button type="button" disabled={busy||!speech?.ready} title={speech?.ready?undefined:'Set up speech recognition first'} onClick={()=>void act('Aligning the recording to the script','/source-align',{sourceId:source.id})}><Mic size={15} aria-hidden="true"/> Align to the script by listening</button>
@@ -104,7 +133,7 @@ export function RecordingSourceCard({production}:{production:Production}){
   const [file,setFile]=useState<File|null>(null),[scope,setScope]=useState<'project'|'scenes'>('project'),[chosen,setChosen]=useState<string[]>([]);
   const [progress,setProgress]=useState<{done:number;total:number}|null>(null),xhr=useRef<XMLHttpRequest|null>(null);
   const analysing=sources.some(source=>source.status==='analysing');
-  const [speech,setSpeech]=useState<Speech|null>(null),[agreed,setAgreed]=useState(false);
+  const [speech,setSpeech]=useState<Speech|null>(null);
   const [library,setLibrary]=useState<LibraryClip[]>([]),[libraryId,setLibraryId]=useState('');
   useEffect(()=>{request<LibraryClip[]>('/audio-production/library').then(items=>setLibrary(items.filter(item=>item.kind==='audio'&&item.status==='ready'&&['audio/wav','audio/mpeg'].includes(item.mime)&&item.role!=='sample').sort((a,b)=>Number(b.role==='generated')-Number(a.role==='generated')))).catch(()=>setLibrary([]));},[sources.length]);
   async function useLibrary(){
@@ -117,7 +146,6 @@ export function RecordingSourceCard({production}:{production:Production}){
   useEffect(()=>{void loadSpeech();},[sources.length]);
   const downloading=speech?.download.state==='downloading';
   useEffect(()=>{if(!downloading)return;const timer=setInterval(()=>void loadSpeech(),1000);return()=>clearInterval(timer);},[downloading]);
-  async function install(){setError('');try{await request('/speech-recognition/install',{confirm:speech!.model.file});await loadSpeech();}catch(e){setError(e instanceof Error?e.message:'Could not start the download.');}}
   useEffect(()=>{if(!analysing)return;const timer=setInterval(()=>void reload().catch(()=>{}),1000);return()=>clearInterval(timer);},[analysing]);
   if(!plan||!plan.count)return null;
   const cues=plan.scenes.flatMap(scene=>scene.shots.flatMap(shot=>shot.cues.map(cue=>({id:cue.id,number:cue.number,start:cue.start,end:cue.end,continuesFromPrevious:cue.continuesFromPrevious,continuesNext:cue.continuesNext,speaker:cue.speaker,text:cue.text,sceneId:scene.id}))));
@@ -151,8 +179,7 @@ export function RecordingSourceCard({production}:{production:Production}){
           :speech.model.installed?<small className="muted">Ready: {speech.model.name} runs on this computer only{speech.model.usesOwnFile?' (using your own model file)':''}. English and Filipino.</small>
           :<>
             <small>Needs one model file: <strong>{speech.model.file}</strong> ({speech.model.name}), about {mib(speech.model.bytes)}, from {new URL(speech.model.source).host}. Licence: {speech.model.licence}. After the download, recognition runs on this computer and your recordings are not sent anywhere.</small>
-            <label className="audio-enabled"><input type="checkbox" checked={agreed} disabled={downloading} onChange={event=>setAgreed(event.target.checked)}/> Download {speech.model.file} ({mib(speech.model.bytes)})</label>
-            <div className="audio-cue-actions"><button type="button" className="primary" disabled={!agreed||downloading} onClick={()=>void install()}><Download size={15} aria-hidden="true"/> Download model</button>
+            <div className="audio-cue-actions"><InstallRecognitionModel disabled={downloading} onComplete={()=>void loadSpeech()} buttonLabel="Review model and download"/>
               {downloading&&<button type="button" onClick={()=>void request('/speech-recognition/cancel',{}).then(loadSpeech)}>Cancel download</button>}</div>
             {downloading&&<progress aria-label="Model download" value={speech.download.done} max={speech.download.total||speech.model.bytes}/>}
             {speech.download.state==='failed'&&<p role="alert" className="error">{speech.download.detail}</p>}

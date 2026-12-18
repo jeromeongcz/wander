@@ -1492,7 +1492,7 @@ export function createSequenceProduction({store,creative,imagegen,publish,media,
           sources.saveHeard(source.id,heard);
         }
         step(92,'Fitting the script');
-        const {words:heardWords,loops}=collapseLoops(heard.words,cues.map(cue=>cue.text));
+        const {words:heardWords,loops}=collapseLoops(heard.correctedWords??heard.words,cues.map(cue=>cue.text));
         const placed=alignScript(cues.map(cue=>({id:cue.id,text:cue.text})),heardWords);
         signal.throwIfAborted();
         const order=[...placed.cues].sort((a,b)=>a.start-b.start),byId=new Map(cues.map(cue=>[cue.id,cue]));

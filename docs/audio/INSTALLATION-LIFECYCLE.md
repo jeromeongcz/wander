@@ -1,0 +1,9 @@
+# Installation lifecycle foundation
+
+The generic installer is designed for only exact, code-pinned artifacts. It checks allowlisted HTTPS source, filename/path safety, expected size, SHA-256, available disk space and the exact confirmed plan. Downloads use private temporary files, reject redirects, enforce size limits, clean partial files and only register verified artifacts after atomic promotion. It does not resume interrupted transfers; it discards the partial file safely. Startup marks in-flight operations interrupted and removes abandoned temporary directories.
+
+Installation history is persisted separately from catalog entries and represented in global Jobs. The resulting generic state is `installed-unvalidated`. The verified generic lifecycle is testable with small synthetic fixtures; no model downloads were performed.
+
+The existing Zonos installer and Whisper Small installer retain their prior behavior. VoiceStudio is independently installed and owns its model directory. WanderHub uses its supported `/models/install`, `/models/install/status`, `/models/install/cancel`, and `DELETE /models/{repo_id}` APIs for catalog models. Each operation has a plan fingerprint, explicit local confirmation, license disclosure acknowledgment for downloads, Jobs reporting and resource coordination. VoiceStudio-reported incomplete entries may be repaired through its supported install path. The catalog snapshot remains after removal and is backed up separately from local installed state.
+
+The pinned VoiceStudio API does not expose a resolved immutable model revision or its actual managed model path. WanderHub labels those values unknown/upstream-managed in the confirmation. The API also has no selected-revision update operation; WanderHub does not offer a fabricated update action. Reinstalling after removal uses whatever revision the pinned VoiceStudio server resolves at that time.

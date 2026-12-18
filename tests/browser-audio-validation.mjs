@@ -13,7 +13,8 @@ test('the computer check lists tools and features and gives a report to copy, at
     page.on('pageerror', e => errors.push(e.message));
     await page.goto(f.url() + '/', { waitUntil: 'domcontentloaded' });
     await page.getByRole('navigation', { name: 'Main navigation' }).getByRole('button', { name: 'Audio Production' }).click();
-    await page.getByRole('tab', { name: 'Settings', exact: true }).click();
+    await page.getByRole('tab', { name: 'Engines', exact: true }).click();
+    await page.getByRole('tab', { name: 'Dependencies', exact: true }).click();
     const panel = page.locator('.audio-validation');
     await panel.getByRole('heading', { name: 'This computer' }).waitFor();
     assert.equal(await panel.locator('.validation-list').count(), 0, 'nothing is shown before the person asks');
