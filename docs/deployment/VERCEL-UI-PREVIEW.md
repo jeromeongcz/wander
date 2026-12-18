@@ -6,4 +6,8 @@ In preview builds, the browser uses synthetic sample projects and an in-memory/p
 
 The persistent banner identifies the environment as a preview and displays safe public build metadata (branch, abbreviated commit, and PR number when supplied). The build accepts only these metadata variables: `VERCEL_GIT_COMMIT_REF`, `VERCEL_GIT_COMMIT_SHA`, `VERCEL_GIT_PULL_REQUEST_ID`, `GITHUB_HEAD_REF`, `GITHUB_SHA`, and `GITHUB_PR_NUMBER`. They are syntax-checked and compiled as display strings. Do not add secrets or private workspace values to this allowlist.
 
-Phase 1 is local implementation and validation only. Phase 2 must create/configure the Vercel project and enable Authentication for All Deployments before connecting Git or publishing any deployment. Confirm the account entitlement first; do not enable paid services or alter billing. The deployment root/output configuration must serve `dist-preview/` as static content only.
+## Protected Vercel project status
+
+Phase 2 created the `wanderhub-preview` project in the **Wanderer** team and linked it to `jeromeongcz/wanderhub`. Project settings use Node 24, `npm ci`, `npm run build:preview`, and `dist-preview/` as the static output. Vercel Authentication is confirmed enabled for **all** deployments (`ssoProtection.deploymentType: all`). The project is on the Hobby plan; no paid service or billing setting was changed.
+
+GitHub pull-request deployments are enabled after confirming all-deployment protection. The first PR is draft #310. No Vercel deployment existed immediately after project setup; the PR preview is being built and checked separately. Keep the project static and do not add Vercel Functions, local backend URLs, production workspace data, credentials, or secrets.
