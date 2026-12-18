@@ -1,3 +1,4 @@
+import {resolveMaskFrameTimes} from './mask-timing.mjs';
 import {motionStepStates} from '../../shared/motion-intent.ts';
 import {nothingToPrepare} from '../../shared/approve-uploaded.ts';
 import {motionBudgetFinding} from '../../shared/motion-coverage.ts';
@@ -104,6 +105,12 @@ export function createSequenceProduction({store,creative,imagegen,publish,media,
       const binding=state.bindings.get(a.fingerprint);
       return !!binding?.approved&&(binding.original_id===assetId||binding.asset_id===assetId);
     });
+  }
+  function maskFrameTimes(id,shotId,assetIds){
+    const loaded=load(id);
+    const shot=compile(id,{shotId},loaded,loaded.fps,{allowMissingAudio:true})[0];
+    try{return resolveMaskFrameTimes(shot,assetIds,loaded.fps);}
+    catch(error){throw err(409,error.message);}
   }
   const motionEffects=createMotionEffects({store,creative,publish,shotsFor:id=>load(id).shots,validMaskSource,changed:id=>{invalidate(id);run('UPDATE projects SET updated=? WHERE id=?',Date.now(),id);}});
   store.exec(`
@@ -2568,5 +2575,5 @@ export function createSequenceProduction({store,creative,imagegen,publish,media,
     return {openingFrames:approved.filter(x=>openings.has(x)).length,keyframes:approved.filter(x=>!openings.has(x)).length,shotApprovals:shots,
       finalComposition:!!status.compose};
   }
-  return {validMaskSource,setVoiceOverride,upgradeVoice,setProfile,setDirection,sourceCoverage,alignSource,fitAudio,narrationWords,fixTiming,saveWindows,applyWindows,clearWindows,setLevel,setDelivery,audition,acceptAudio,discardAudio,videoCoverageTarget,activateShotVideo,deactivateShotVideo,shotVideo,activateShotInterval,deactivateShotInterval,shotIntervals,continuityNotes,pictureReferences,openingCoverage,keyframeCoverage,externalFramePrompt,videoPrompt,approvedPictureImpact,planningBudget,load,isFullFrame,inspect,setOutputRate,retryJob,requiredReferenceList,candidateHistory,saveVisualReview,frameDestination,prepare,approveFrames,prepareAudio,restoreAudio,saveAudioMix,saveCaptionStyle,saveCaptionCues,setVoice,compile,has,approvalStatus,confirmShotMotion,approveShots,preview,adjustMotion,attachLayer,analyzeLandmarks,disableMouth,approveComposition,revokeComposition,composition,saveComposition,exportSnapshot,exportVersion,applyEffectProposal:motionEffects.applyProposal,applyLibraryEffect:motionEffects.applyLibrary,removeEffect:motionEffects.remove,cancel,close,isSequencePlan};
+  return {validMaskSource,maskFrameTimes,setVoiceOverride,upgradeVoice,setProfile,setDirection,sourceCoverage,alignSource,fitAudio,narrationWords,fixTiming,saveWindows,applyWindows,clearWindows,setLevel,setDelivery,audition,acceptAudio,discardAudio,videoCoverageTarget,activateShotVideo,deactivateShotVideo,shotVideo,activateShotInterval,deactivateShotInterval,shotIntervals,continuityNotes,pictureReferences,openingCoverage,keyframeCoverage,externalFramePrompt,videoPrompt,approvedPictureImpact,planningBudget,load,isFullFrame,inspect,setOutputRate,retryJob,requiredReferenceList,candidateHistory,saveVisualReview,frameDestination,prepare,approveFrames,prepareAudio,restoreAudio,saveAudioMix,saveCaptionStyle,saveCaptionCues,setVoice,compile,has,approvalStatus,confirmShotMotion,approveShots,preview,adjustMotion,attachLayer,analyzeLandmarks,disableMouth,approveComposition,revokeComposition,composition,saveComposition,exportSnapshot,exportVersion,applyEffectProposal:motionEffects.applyProposal,applyLibraryEffect:motionEffects.applyLibrary,removeEffect:motionEffects.remove,cancel,close,isSequencePlan};
 }

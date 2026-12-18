@@ -3664,3 +3664,11 @@ Validation is limited to fixture-based lifecycle, tracking, mask review, transfe
 - Corrected preview mask URL loading and staged mask files for offline native rendering.
 - Targeted router, SAM 2, effects and VoiceStudio tests passed with fixtures. Real inference and native rendering with masks remain unverified.
 - Remaining phases cover video compositing and timing, preview and resource safeguards, and hardware acceptance.
+
+### Unified Stability & Integration V1 — Phase 2
+
+- Shared visual effects drawing across native artwork and uploaded-video preview and export.
+- Applied artwork crop and camera placement to subject masks. Video masks are restricted to their source clip.
+- Resolved tracked artwork times from visible output frames and reject out-of-order selections.
+- Added compact intensity, direction and speed controls for library and subject effects.
+- Typecheck and targeted tests passed. Native video export tests were skipped because Chrome is unavailable in this environment. Real SAM 2 inference and pixel-level export parity remain unverified.

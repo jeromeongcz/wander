@@ -209,7 +209,7 @@ export async function start({port=4318, dir=join(mainDir,'workspace'), developme
   const sam2Manager=createSam2Manager({store,dir,installations:engineManager.installations,resourceManager,
     publish,hostReader:engineManager.host,activeJobs:()=>sam2Manager.active()});
   const sam2Subjects=createSam2Subjects({store,dir,media,installations:engineManager.installations,resourceManager,publish,
-    shotsFor:id=>sequences.load(id).shots,validMaskSource:(...args)=>sequences.validMaskSource(...args),
+    shotsFor:id=>sequences.load(id).shots,validMaskSource:(...args)=>sequences.validMaskSource(...args),maskFrameTimes:(...args)=>sequences.maskFrameTimes(...args),
     videoForShot:(projectId,shotId)=>{
       const video=sequences.shotVideo(projectId,shotId);
       if(!video.active)throw new Fault(409,'Approve an uploaded video as the full-shot source before tracking it.');

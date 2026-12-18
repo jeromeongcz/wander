@@ -64,9 +64,9 @@ export function compileShots(draft,plan,frames,{sceneId,shotId,allowAudio=false,
         const preset=motionEffectById.get(saved.presetId);
         if(!preset)fail('A saved visual effect is no longer supported. Remove it from '+shot.title+' before previewing.');
         if(saved.maskId&&saved.maskStatus!=='approved')fail('A saved subject mask needs fresh approval before it can be rendered in '+shot.title+'.');
-        effects.push({id:saved.id,presetId:preset.id,kind:preset.kind,start:saved.start,end:saved.end,intensity:saved.intensity,direction:saved.direction,speed:saved.speed,
-          ...(saved.maskFrames?.length?{maskFrames:saved.maskFrames.map(frame=>({src:'/api/assets/'+encodeURIComponent(frame.assetId),at:frame.at}))}:
-            saved.maskAssetId?{maskSrc:'/api/assets/'+encodeURIComponent(saved.maskAssetId)}:{})});
+        effects.push({id:saved.id,presetId:preset.id,kind:preset.kind,start:saved.start,end:saved.end,intensity:saved.intensity,direction:saved.direction,speed:saved.speed,...(saved.sourceVideoId?{maskVideoId:saved.sourceVideoId}:{}),
+          ...(saved.maskFrames?.length?{maskFrames:saved.maskFrames.map(frame=>({src:'/api/assets/'+encodeURIComponent(frame.assetId),at:frame.at,sourceSrc:frame.sourceAssetId}))}:
+            saved.maskAssetId?{maskSrc:'/api/assets/'+encodeURIComponent(saved.maskAssetId),maskSourceSrc:saved.sourceAssetId}:{})});
       }
       const actionEvents=[],actionWarnings=[];
       shot.sequences=layers.flatMap(s=>{

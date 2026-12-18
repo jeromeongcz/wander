@@ -33,7 +33,7 @@ function runWorker(input,{command=process.platform==='win32'?'python':'python3',
 }
 
 /** SAM output is stored as a new pending asset. Source media and approved artwork are never overwritten. */
-export function createSam2Subjects({store,dir,media,installations,resourceManager,publish=()=>{},shotsFor,videoForShot,extractVideoFrames,validMaskSource,runner=runWorker,catalog=SAM2_CATALOG}={}){
+export function createSam2Subjects({store,dir,media,installations,resourceManager,publish=()=>{},shotsFor,videoForShot,extractVideoFrames,validMaskSource,maskFrameTimes,runner=runWorker,catalog=SAM2_CATALOG}={}){
   const {all,get,run,tx}=store,jobs=createGlobalJobs({store,publish}),workRoot=join(media,'sam2-work');
   store.exec(`CREATE TABLE IF NOT EXISTS sequence_subject_masks(
     project_id TEXT NOT NULL REFERENCES projects(id), mask_id TEXT NOT NULL, shot_id TEXT NOT NULL,
@@ -112,6 +112,7 @@ export function createSam2Subjects({store,dir,media,installations,resourceManage
     const placeholders=sourceAssetIds.map(()=>'?').join(','),sources=all(`SELECT a.id,a.scene_id,a.mime,a.bytes,s.project_id FROM assets a JOIN scenes s ON s.id=a.scene_id WHERE a.id IN (${placeholders}) AND s.project_id=?`,...sourceAssetIds,projectId);
     if(sources.length!==sourceAssetIds.length||sources.some(row=>row.scene_id!==sources[0].scene_id||!['image/png','image/jpeg','image/webp'].includes(row.mime)||row.bytes>32*1024*1024))fail(404,'Choose image frames under 32 MB from a single scene in this project.');
     if(validMaskSource&&sourceAssetIds.some(id=>!validMaskSource(projectId,shotId,id)))fail(409,'Choose active approved artwork for this shot.');
+    const times=maskFrameTimes?maskFrameTimes(projectId,shotId,sourceAssetIds):sourceAssetIds.map((_,i)=>shot.seconds*i/sourceAssetIds.length);
     const order=new Map(sourceAssetIds.map((id,i)=>[id,i]));sources.sort((a,b)=>order.get(a.id)-order.get(b.id));
     const framePaths=[];
     for(const source of sources){const path=join(media,source.id),info=await lstat(path).catch(()=>null);if(!info?.isFile()||info.isSymbolicLink())fail(409,'A selected tracking frame is missing or unsafe.');framePaths.push(path);}
@@ -131,7 +132,7 @@ export function createSam2Subjects({store,dir,media,installations,resourceManage
       for(let i=0;i<result.frames.length;i++){
         const item=result.frames[i],bytes=await readFile(join(outputDir,`${String(i).padStart(5,'0')}.png`)),mask=validatePng(bytes,{maxBytes:32*1024*1024,maxPixels:16_000_000,maxSide:4096});
         if(!Number.isFinite(item.score)||item.score<0||item.score>1)fail(422,'SAM 2 returned an invalid tracking confidence.');
-        created.push({id:randomUUID(),shotId,sourceAssetId:sourceAssetIds[i],maskAssetId:randomUUID(),modelId,modelVersion:entry.supportedVersions[0],device,score:item.score,status:'pending',trackingId,trackTime:shot.seconds*i/Math.max(1,sourceAssetIds.length-1),bytes:bytes.length,stagedPath:join(outputDir,`${String(i).padStart(5,'0')}.png`)});
+        created.push({id:randomUUID(),shotId,sourceAssetId:sourceAssetIds[i],maskAssetId:randomUUID(),modelId,modelVersion:entry.supportedVersions[0],device,score:item.score,status:'pending',trackingId,trackTime:times[i],bytes:bytes.length,stagedPath:join(outputDir,`${String(i).padStart(5,'0')}.png`)});
       }
       try{
         for(const mask of created){const target=join(media,mask.maskAssetId);await rename(mask.stagedPath,target);promoted.push(target);}

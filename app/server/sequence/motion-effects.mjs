@@ -27,7 +27,7 @@ export function createMotionEffects({store,creative,publish,shotsFor,changed,val
       if(row.maskStatus==='approved'&&(row.maskShotId!==row.shotId||!validMaskSource(id,row.shotId,row.sourceAssetId,row.sourceVideoId)))return {...row,maskStatus:'outdated'};
       const track=all('SELECT tracking_id AS trackingId FROM sequence_subject_masks WHERE project_id=? AND mask_id=?',id,row.maskId)[0]?.trackingId;
       if(!track)return row;
-      const maskFrames=all(`SELECT mask_asset_id AS assetId,track_time AS at,status FROM sequence_subject_masks WHERE project_id=? AND tracking_id=? ORDER BY track_time`,id,track);
+      const maskFrames=all(`SELECT mask_asset_id AS assetId,source_asset_id AS sourceAssetId,track_time AS at,status FROM sequence_subject_masks WHERE project_id=? AND tracking_id=? ORDER BY track_time`,id,track);
       return {...row,maskFrames};
     });
   };
