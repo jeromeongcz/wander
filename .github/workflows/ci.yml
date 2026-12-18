@@ -39,6 +39,13 @@ jobs:
         run: |
           sudo env "PATH=$PATH" "WANDERER_BROWSER=$WANDERER_BROWSER" "TRANSFER_SCREENSHOTS=$GITHUB_WORKSPACE/transfer-screenshots" \
             unshare --net bash -euo pipefail -c 'ip link set lo up; node --test tests/browser-import-export.mjs'
+      - name: Restore native renderer dependency if missing
+        run: |
+          if [ ! -f node_modules/hyperframes/dist/cli.js ]; then
+            echo "HyperFrames CLI missing after browser acceptance; restoring lockfile dependencies."
+            npm ci
+          fi
+          test -f node_modules/hyperframes/dist/cli.js
       - name: Restored project native video acceptance
         run: |
           df -h / "$RUNNER_TEMP" "$GITHUB_WORKSPACE"
