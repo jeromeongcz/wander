@@ -80,7 +80,7 @@ export function SequencePlayer({data,format,seek,onPosition,states,title='Shot P
     };
     const load=(id:string)=>{
       if(pool.has(id)||pending.has(id)||failed.has(id)||pending.size>=6)return;
-      const image=new Image();pending.set(id,image);image.src=media(id);
+      const image=new Image();pending.set(id,image);image.src=id.startsWith('/api/assets/')?id:media(id);
       void image.decode().then(()=>{if(!gone)pool.set(id,image);},()=>{if(!gone)failed.add(id);}).finally(()=>pending.delete(id));
     };
     const clips=new Map<string,HTMLVideoElement>();

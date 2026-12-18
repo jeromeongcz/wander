@@ -3656,3 +3656,11 @@ Validation is limited to fixture-based lifecycle, tracking, mask review, transfe
 - Reproduced the native restored-project failure locally and captured HyperFrames' underlying cause: less than 1 GB free disk space. Cleared disposable npm and duplicate Playwright browser caches using their supported cleanup commands, retained system Chromium and all source/project data, and reran the real native acceptance successfully (about 16.5 seconds).
 - Added a bounded disk-exhaustion error classification to the native renderer, preserving credential/path redaction, plus a portable subprocess regression. CI now reports disk space before native acceptance and runs the isolated preview browser checks explicitly.
 - Native restored-project acceptance and the new error regression pass locally. Full unit and affected browser suites plus updated CI are under validation before the authorized merge.
+
+### Unified Stability & Integration V1 — Phase 1
+
+- Added explicit video voice routing for approved Zonos3-Mini and VoiceStudio versions, with no fallback.
+- New prepared takes wait for review. Mask application checks the active shot source and rejects outdated masks.
+- Corrected preview mask URL loading and staged mask files for offline native rendering.
+- Targeted router, SAM 2, effects and VoiceStudio tests passed with fixtures. Real inference and native rendering with masks remain unverified.
+- Remaining phases cover video compositing and timing, preview and resource safeguards, and hardware acceptance.

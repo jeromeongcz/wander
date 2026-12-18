@@ -93,7 +93,19 @@ export function createSequenceProduction({store,creative,imagegen,publish,media,
     audio:(r.receipt?JSON.parse(r.receipt).audio:null)??'muted'}));
   const active=new Map(),approvalCache=new Map();
   const invalidate=id=>approvalCache.delete(id);
-  const motionEffects=createMotionEffects({store,creative,publish,shotsFor:id=>load(id).shots,changed:id=>{invalidate(id);run('UPDATE projects SET updated=? WHERE id=?',Date.now(),id);}});
+  function validMaskSource(id,shotId,assetId,videoId=null,loaded=null){
+    if(videoId){
+      const row=activeVideoRow(id,shotId);
+      return !!row&&row.candidate_id===videoId&&clipCurrent(id,row.fingerprint,'shot',row.start_seconds,row.end_seconds);
+    }
+    const state=loaded??load(id);
+    return state.plan.assets.some(a=>{
+      if(!a.uses.some(use=>use.shotId===shotId))return false;
+      const binding=state.bindings.get(a.fingerprint);
+      return !!binding?.approved&&(binding.original_id===assetId||binding.asset_id===assetId);
+    });
+  }
+  const motionEffects=createMotionEffects({store,creative,publish,shotsFor:id=>load(id).shots,validMaskSource,changed:id=>{invalidate(id);run('UPDATE projects SET updated=? WHERE id=?',Date.now(),id);}});
   store.exec(`
     CREATE TABLE IF NOT EXISTS sequence_job_requests(
       job_id TEXT PRIMARY KEY REFERENCES jobs(id), project_id TEXT NOT NULL REFERENCES projects(id),
@@ -1398,8 +1410,7 @@ export function createSequenceProduction({store,creative,imagegen,publish,media,
     const clone=cloneVersionOf(row.voice),language=loaded.config.language;
     if(clone&&!cloneSpeech){
       if(!cloneLanguages[language])throw err(409,'Cloned voices speak English, and Filipino as an experiment. This video is in '+language+'.');
-      const engine=(await cloneVoices.statusAll())[0];
-      if(engine?.state!=='ready')throw err(409,'The voice engine is not ready. '+(engine?.detail??''));
+      await cloneVoices.validate(clone);
     }
     if(clone)try{voices?.forGeneration(clone);}catch(e){throw err(e.status??409,e.message);}
     const sceneId=get('SELECT scene_id FROM creative_scene_keys WHERE project_id=? AND plan_id=? AND present=1',id,row.shot.sceneId)?.scene_id;
@@ -1937,8 +1948,7 @@ export function createSequenceProduction({store,creative,imagegen,publish,media,
     const cloneLines=todo.filter(spokenByClone);
     if(cloneLines.length){
       if(!cloneLanguages[loaded.config.language])throw err(409,'Cloned voices speak English, and Filipino as an experiment. This video is in '+loaded.config.language+'.');
-      const engine=(await cloneVoices.statusAll())[0];
-      if(engine?.state!=='ready')throw err(409,'The voice engine is not ready. '+(engine?.detail??''));
+      for(const x of cloneLines)await cloneVoices.validate(cloneVersionOf(x.voice));
       try{for(const x of cloneLines)voices.forGeneration(cloneVersionOf(x.voice));}catch(e){throw err(e.status??409,e.message);}
     }
     const owner=get('SELECT scene_id FROM creative_scene_keys WHERE project_id=? AND plan_id=? AND present=1',id,todo[0].shot.sceneId);
@@ -1970,10 +1980,10 @@ export function createSequenceProduction({store,creative,imagegen,publish,media,
                 const meta=JSON.stringify({
                   source:source?'imported recording':result.engine??'local synthesis',transcript:transcript?.trim()??null,phones:result.phones??[],visemes:result.visemes??[],captions:result.captions??[],words:result.words??[],spec,...(result.provenance?{provenance:result.provenance}:{}),
                 });
-                // A cue's first recording is accepted at once. A later one, and every take in a cloned voice, waits for approval.
-                const cloned=!source&&!!cloneVersionOf(voice);
-                if(cloned||get('SELECT 1 FROM sequence_audio WHERE project_id=? AND sequence_id=? AND key=?',id,seq.id,key))offerTake(id,seq.id,key,assetId,result.duration,meta);
-                else storeAudio(id,seq.id,key,assetId,result.duration,meta,words);
+                // Generated takes always wait for review. Imported recordings retain their existing first-use behavior.
+                if(source&&!get('SELECT 1 FROM sequence_audio WHERE project_id=? AND sequence_id=? AND key=?',id,seq.id,key))
+                  storeAudio(id,seq.id,key,assetId,result.duration,meta,words);
+                else offerTake(id,seq.id,key,assetId,result.duration,meta);
               });
             }catch(e){if(result.bytes)await rm(join(media,assetId),{force:true});throw e;}
             invalidate(id);saved++;
@@ -2558,5 +2568,5 @@ export function createSequenceProduction({store,creative,imagegen,publish,media,
     return {openingFrames:approved.filter(x=>openings.has(x)).length,keyframes:approved.filter(x=>!openings.has(x)).length,shotApprovals:shots,
       finalComposition:!!status.compose};
   }
-  return {setVoiceOverride,upgradeVoice,setProfile,setDirection,sourceCoverage,alignSource,fitAudio,narrationWords,fixTiming,saveWindows,applyWindows,clearWindows,setLevel,setDelivery,audition,acceptAudio,discardAudio,videoCoverageTarget,activateShotVideo,deactivateShotVideo,shotVideo,activateShotInterval,deactivateShotInterval,shotIntervals,continuityNotes,pictureReferences,openingCoverage,keyframeCoverage,externalFramePrompt,videoPrompt,approvedPictureImpact,planningBudget,load,isFullFrame,inspect,setOutputRate,retryJob,requiredReferenceList,candidateHistory,saveVisualReview,frameDestination,prepare,approveFrames,prepareAudio,restoreAudio,saveAudioMix,saveCaptionStyle,saveCaptionCues,setVoice,compile,has,approvalStatus,confirmShotMotion,approveShots,preview,adjustMotion,attachLayer,analyzeLandmarks,disableMouth,approveComposition,revokeComposition,composition,saveComposition,exportSnapshot,exportVersion,applyEffectProposal:motionEffects.applyProposal,applyLibraryEffect:motionEffects.applyLibrary,removeEffect:motionEffects.remove,cancel,close,isSequencePlan};
+  return {validMaskSource,setVoiceOverride,upgradeVoice,setProfile,setDirection,sourceCoverage,alignSource,fitAudio,narrationWords,fixTiming,saveWindows,applyWindows,clearWindows,setLevel,setDelivery,audition,acceptAudio,discardAudio,videoCoverageTarget,activateShotVideo,deactivateShotVideo,shotVideo,activateShotInterval,deactivateShotInterval,shotIntervals,continuityNotes,pictureReferences,openingCoverage,keyframeCoverage,externalFramePrompt,videoPrompt,approvedPictureImpact,planningBudget,load,isFullFrame,inspect,setOutputRate,retryJob,requiredReferenceList,candidateHistory,saveVisualReview,frameDestination,prepare,approveFrames,prepareAudio,restoreAudio,saveAudioMix,saveCaptionStyle,saveCaptionCues,setVoice,compile,has,approvalStatus,confirmShotMotion,approveShots,preview,adjustMotion,attachLayer,analyzeLandmarks,disableMouth,approveComposition,revokeComposition,composition,saveComposition,exportSnapshot,exportVersion,applyEffectProposal:motionEffects.applyProposal,applyLibraryEffect:motionEffects.applyLibrary,removeEffect:motionEffects.remove,cancel,close,isSequencePlan};
 }

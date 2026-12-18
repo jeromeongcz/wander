@@ -158,6 +158,16 @@ export async function renderNative(snapshot,{dir,media,signal,progress}){
         f.src=await stage(f.asset,prefix+'-seq-'+j+'-'+k);delete f.asset;
       }
       if(isWindow(shot))shot.sequence.audio=shot.sequence.audio.flatMap(t=>{const w=windowTrack(t,shot.animationOffset??0,shot.seconds);return w?[{...t,...w}]:[];});
+      // Mask URLs are local API references in the interactive timeline. Stage them for offline rendering.
+      const stageMask=async (src,name)=>{
+        const match=/^\/api\/assets\/([a-zA-Z0-9_-]+)$/.exec(src);
+        if(!match)throw fail('A subject mask has an invalid asset reference.');
+        return stage({id:match[1],mime:'image/png'},name);
+      };
+      for(const [j,e] of (shot.sequence.effects??[]).entries()){
+        if(e.maskSrc)e.maskSrc=await stageMask(e.maskSrc,prefix+'-mask-'+j);
+        for(const [k,f] of (e.maskFrames??[]).entries())f.src=await stageMask(f.src,prefix+'-mask-'+j+'-'+k);
+      }
       for(const [j,t] of shot.sequence.audio.entries()){
         t.src=await stageFaded(await stage(t.asset,prefix+'-seq-audio-'+j),t.fade,prefix+'-seq-audio-'+j);delete t.asset;
       }

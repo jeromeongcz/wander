@@ -1,3 +1,4 @@
+import { createVoiceRouter } from './audio-production/engines/voice-router.mjs';
 import { homedir } from 'node:os';
 import {lockDirectory} from './platform.mjs';
 import {createRemoteLogin,loadLocalEnvironment,readPort,readRemoteAccess,requestAccess,trustedLocalRequest} from './remote-access.mjs';
@@ -208,7 +209,7 @@ export async function start({port=4318, dir=join(mainDir,'workspace'), developme
   const sam2Manager=createSam2Manager({store,dir,installations:engineManager.installations,resourceManager,
     publish,hostReader:engineManager.host,activeJobs:()=>sam2Manager.active()});
   const sam2Subjects=createSam2Subjects({store,dir,media,installations:engineManager.installations,resourceManager,publish,
-    shotsFor:id=>sequences.load(id).shots,
+    shotsFor:id=>sequences.load(id).shots,validMaskSource:(...args)=>sequences.validMaskSource(...args),
     videoForShot:(projectId,shotId)=>{
       const video=sequences.shotVideo(projectId,shotId);
       if(!video.active)throw new Fault(409,'Approve an uploaded video as the full-shot source before tracking it.');
@@ -227,7 +228,7 @@ export async function start({port=4318, dir=join(mainDir,'workspace'), developme
   const requirements=createRequirements({store,publish,artwork});
   const imagegen=createPictures({store,publish,requirements});
   const referenceUpload=createReferenceUpload({store,media,publish,requirements});
-  sequences=createSequenceProduction({store,creative,imagegen,publish,media,lock:heavyLock,exporter,sources:audioSources,recognizer,cloneSpeech,voices:voiceProfiles,cloneVoices:voiceEngines});
+  sequences=createSequenceProduction({store,creative,imagegen,publish,media,lock:heavyLock,exporter,sources:audioSources,recognizer,cloneSpeech,voices:voiceProfiles,cloneVoices:createVoiceRouter({local:voiceEngines,profiles:voiceProfiles,studio:engineManager.voiceStudio})});
   const artworkReview=createArtworkReview({store,media,creative,sequences,requirements,imagegen,publish});
   store.exec(`CREATE TABLE IF NOT EXISTS scene_import_jobs(job_id TEXT PRIMARY KEY REFERENCES jobs(id));
     INSERT OR IGNORE INTO scene_import_jobs SELECT id FROM jobs WHERE stage IN ('Receiving file','Saving asset','Import failed','Import cancelled','Import interrupted')

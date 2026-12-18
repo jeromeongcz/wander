@@ -33,7 +33,7 @@ function runWorker(input,{command=process.platform==='win32'?'python':'python3',
 }
 
 /** SAM output is stored as a new pending asset. Source media and approved artwork are never overwritten. */
-export function createSam2Subjects({store,dir,media,installations,resourceManager,publish=()=>{},shotsFor,videoForShot,extractVideoFrames,runner=runWorker,catalog=SAM2_CATALOG}={}){
+export function createSam2Subjects({store,dir,media,installations,resourceManager,publish=()=>{},shotsFor,videoForShot,extractVideoFrames,validMaskSource,runner=runWorker,catalog=SAM2_CATALOG}={}){
   const {all,get,run,tx}=store,jobs=createGlobalJobs({store,publish}),workRoot=join(media,'sam2-work');
   store.exec(`CREATE TABLE IF NOT EXISTS sequence_subject_masks(
     project_id TEXT NOT NULL REFERENCES projects(id), mask_id TEXT NOT NULL, shot_id TEXT NOT NULL,
@@ -66,6 +66,7 @@ export function createSam2Subjects({store,dir,media,installations,resourceManage
     if(!managedRoot||!modelLink?.isFile()||modelLink.isSymbolicLink()||!modelPath||!within(managedRoot,modelPath))fail(409,'The managed SAM 2 checkpoint is missing or outside WanderHub’s model folder.');
     const source=all(`SELECT a.id,a.scene_id,a.mime,a.bytes,s.project_id FROM assets a JOIN scenes s ON s.id=a.scene_id WHERE a.id=? AND s.project_id=?`,sourceAssetId,projectId)[0];
     if(!source)fail(404,'The source image is not owned by this project.');
+    if(validMaskSource&&!validMaskSource(projectId,shotId,sourceAssetId))fail(409,'Choose active approved artwork for this shot.');
     if(!['image/png','image/jpeg','image/webp'].includes(source.mime)||source.bytes>32*1024*1024)fail(415,'Choose an image under 32 MB.');
     const sourcePath=join(media,sourceAssetId),sourceInfo=await lstat(sourcePath).catch(()=>null);
     if(!sourceInfo?.isFile()||sourceInfo.isSymbolicLink())fail(409,'The source image is missing or unsafe.');
@@ -110,6 +111,7 @@ export function createSam2Subjects({store,dir,media,installations,resourceManage
     if(!managedRoot||!modelLink?.isFile()||modelLink.isSymbolicLink()||!modelPath||!within(managedRoot,modelPath))fail(409,'The managed SAM 2 checkpoint is missing or outside WanderHub’s model folder.');
     const placeholders=sourceAssetIds.map(()=>'?').join(','),sources=all(`SELECT a.id,a.scene_id,a.mime,a.bytes,s.project_id FROM assets a JOIN scenes s ON s.id=a.scene_id WHERE a.id IN (${placeholders}) AND s.project_id=?`,...sourceAssetIds,projectId);
     if(sources.length!==sourceAssetIds.length||sources.some(row=>row.scene_id!==sources[0].scene_id||!['image/png','image/jpeg','image/webp'].includes(row.mime)||row.bytes>32*1024*1024))fail(404,'Choose image frames under 32 MB from a single scene in this project.');
+    if(validMaskSource&&sourceAssetIds.some(id=>!validMaskSource(projectId,shotId,id)))fail(409,'Choose active approved artwork for this shot.');
     const order=new Map(sourceAssetIds.map((id,i)=>[id,i]));sources.sort((a,b)=>order.get(a.id)-order.get(b.id));
     const framePaths=[];
     for(const source of sources){const path=join(media,source.id),info=await lstat(path).catch(()=>null);if(!info?.isFile()||info.isSymbolicLink())fail(409,'A selected tracking frame is missing or unsafe.');framePaths.push(path);}
