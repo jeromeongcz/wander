@@ -27,7 +27,8 @@ test('a confirmed install streams to a part file, checks the size and keeps noth
   const dir=await tmp(t);
   const small=new Response(new Uint8Array(2000),{headers:{'content-length':'2000'}});
   const r=createRecognizer({dir,exec:async()=>({out:'',err:''}),fetchFile:async()=>small,env:{}});
-  await r.install({confirm:MODEL.file});
+  const plan=r.modelPlan(MODEL.id,'install');
+  await r.install({confirm:MODEL.file,planId:plan.planId,licenseAcknowledged:true});
   for(let i=0;i<50&&(await r.status()).download.state==='downloading';i++)await new Promise(x=>setTimeout(x,50));
   const s=await r.status();
   assert.equal(s.download.state,'failed');assert.match(s.download.detail,/unexpected size/);assert.equal(s.model.installed,false);

@@ -30,9 +30,13 @@ export function createAudioSources({store,media,publish=()=>{},probeFile=probe,a
       PRIMARY KEY(source_id,sequence_id)
     );
     CREATE TABLE IF NOT EXISTS audio_source_words(
-      source_id TEXT PRIMARY KEY REFERENCES audio_sources(id), engine TEXT NOT NULL, model TEXT NOT NULL, language TEXT NOT NULL, words TEXT NOT NULL, created INTEGER NOT NULL
+      source_id TEXT PRIMARY KEY REFERENCES audio_sources(id), engine TEXT NOT NULL, model TEXT NOT NULL, language TEXT NOT NULL, words TEXT NOT NULL, created INTEGER NOT NULL, model_version TEXT NOT NULL DEFAULT ''
+    );
+    CREATE TABLE IF NOT EXISTS audio_source_transcript_corrections(
+      id TEXT PRIMARY KEY, source_id TEXT NOT NULL REFERENCES audio_sources(id), transcript_sha256 TEXT NOT NULL, corrected_words TEXT NOT NULL, created INTEGER NOT NULL
     );
   `);
+  if(!all('PRAGMA table_info(audio_source_words)').some(c=>c.name==='model_version'))store.exec("ALTER TABLE audio_source_words ADD COLUMN model_version TEXT NOT NULL DEFAULT ''");
   // Phase 3: where a window came from. Older rows are manual windows.
   for(const [column,type] of [['method',"TEXT NOT NULL DEFAULT 'manual'"],['confidence','REAL']])
     if(!all('PRAGMA table_info(audio_source_windows)').some(c=>c.name===column))store.exec('ALTER TABLE audio_source_windows ADD COLUMN '+column+' '+type);
@@ -48,8 +52,13 @@ export function createAudioSources({store,media,publish=()=>{},probeFile=probe,a
   const require=(projectId,id)=>{requireProject(projectId);const found=row(projectId,id);if(!found)fail(404,'Recording not found.');return found;};
   const windowsOf=id=>all('SELECT sequence_id,start,end,confirmed,applied,text_hash,method,confidence FROM audio_source_windows WHERE source_id=? ORDER BY start',id)
     .map(w=>({sequenceId:w.sequence_id,start:w.start,end:w.end,confirmed:!!w.confirmed,applied:!!w.applied,textHash:w.text_hash,method:w.method,confidence:w.confidence}));
+  const recognitionHash=w=>createHash('sha256').update(JSON.stringify({engine:w.engine,model:w.model,modelVersion:w.model_version??'',language:w.language,words:w.words})).digest('hex');
+  const heardOf=id=>{const w=get('SELECT * FROM audio_source_words WHERE source_id=?',id);if(!w)return null;const words=JSON.parse(w.words),transcriptHash=recognitionHash(w);
+    const correction=get('SELECT corrected_words,created FROM audio_source_transcript_corrections WHERE source_id=? AND transcript_sha256=? ORDER BY created DESC LIMIT 1',id,transcriptHash);
+    const corrected=correction?JSON.parse(correction.corrected_words):null;
+    return {engine:w.engine,model:w.model,modelVersion:w.model_version??'',language:w.language,words,correctedWords:corrected?corrected.map((text,index)=>({...words[index],text})):null,correctionCreated:correction?.created??null,transcriptHash,created:w.created};};
   const view=r=>({id:r.id,scope:r.scope,sceneIds:JSON.parse(r.scene_ids),fileStart:r.file_start,name:r.name,mime:r.mime,bytes:r.bytes,duration:r.duration,sampleRate:r.sample_rate,channels:r.channels,
-    status:r.status,detail:r.detail,analysis:r.analysis?JSON.parse(r.analysis):null,windows:windowsOf(r.id),created:r.created,libraryId:r.library_id??null});
+    status:r.status,detail:r.detail,analysis:r.analysis?JSON.parse(r.analysis):null,windows:windowsOf(r.id),heard:heardOf(r.id),created:r.created,libraryId:r.library_id??null});
 
   async function drain(){
     if(working)return;
@@ -126,8 +135,18 @@ export function createAudioSources({store,media,publish=()=>{},probeFile=probe,a
         uploading.delete(projectId);
       }
     },
-    heard(projectId,id){const r=require(projectId,id),w=get('SELECT * FROM audio_source_words WHERE source_id=?',r.id);return w?{engine:w.engine,model:w.model,language:w.language,words:JSON.parse(w.words),created:w.created}:null;},
-    saveHeard(id,{engine,model,language,words}){run('INSERT INTO audio_source_words VALUES (?,?,?,?,?,?) ON CONFLICT(source_id) DO UPDATE SET engine=excluded.engine,model=excluded.model,language=excluded.language,words=excluded.words,created=excluded.created',id,engine,model,language,JSON.stringify(words),now());},
+    heard(projectId,id){const r=require(projectId,id);return heardOf(r.id);},
+    putTranscriptCorrection(projectId,id,{text,transcriptHash,confirmReviewed}={}){
+      const r=require(projectId,id),saved=get('SELECT * FROM audio_source_words WHERE source_id=?',r.id);if(!saved)fail(409,'Listen and run speech recognition before correcting a transcript.');
+      if(confirmReviewed!==true)fail(400,'Confirm that you reviewed this correction against the recording.');
+      const currentHash=recognitionHash(saved);if(transcriptHash!==currentHash)fail(409,'Recognition evidence changed. Review the current transcript before saving a correction.');
+      if(typeof text!=='string'||text.length>100_000)fail(400,'Enter a transcript correction under 100,000 characters.');
+      const tokens=text.match(/[\p{L}\p{N}]+(?:['’][\p{L}\p{N}]+)*/gu)??[],original=JSON.parse(saved.words);
+      if(tokens.length!==original.length)fail(422,'A text-only correction must keep the same number of words so original word timestamps remain valid.');
+      const correctionId=randomUUID();run('INSERT INTO audio_source_transcript_corrections(id,source_id,transcript_sha256,corrected_words,created) VALUES (?,?,?,?,?)',correctionId,r.id,currentHash,JSON.stringify(tokens),now());
+      publish();return heardOf(r.id);
+    },
+    saveHeard(id,{engine,model,modelVersion='',language,words}){run('INSERT INTO audio_source_words(source_id,engine,model,language,words,created,model_version) VALUES (?,?,?,?,?,?,?) ON CONFLICT(source_id) DO UPDATE SET engine=excluded.engine,model=excluded.model,language=excluded.language,words=excluded.words,created=excluded.created,model_version=excluded.model_version',id,engine,model,language,JSON.stringify(words),now(),modelVersion);},
     reanalyse(projectId,id){const r=require(projectId,id);if(running.has(r.id))fail(409,'This recording is already being analysed.');startAnalysis(r.id);return view(row(projectId,id));},
     /** A recording can be removed only when no cue is using one of its windows, so nothing the video plays disappears. */
     async remove(projectId,id){

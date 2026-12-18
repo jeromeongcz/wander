@@ -1,6 +1,7 @@
 import {useEffect,useRef,useState} from 'react';
-import {Archive,ArchiveRestore,ArrowLeft,Copy,Dna,Download,FileVideo,Pencil,Plus,Trash2,Upload} from 'lucide-react';
+import {Archive,ArchiveRestore,ArrowLeft,Copy,Dna,FileVideo,Pencil,Plus,Trash2,Upload} from 'lucide-react';
 import {request} from './api.ts';
+import {InstallRecognitionModel} from './audio-recognition-models.tsx';
 import {copyText} from './copy-text.ts';
 import {Dialog} from './dialog.tsx';
 import {Progress} from './progress.tsx';
@@ -230,10 +231,6 @@ function AddMedia({online,profile,close,changed}:{online:boolean;profile:string;
   useEffect(()=>{void load();},[]);
   const downloading=speech?.download.state==='downloading';
   useEffect(()=>{if(!downloading)return;const timer=setInterval(()=>void load(),1000);return()=>clearInterval(timer);},[downloading]);
-  async function install(){
-    setError('');
-    try{await request('/speech-recognition/install',{confirm:speech!.model.file});await load();}catch(e){setError(e instanceof Error?e.message:'Could not start the download.');}
-  }
   async function add(){
     setError('');
     const left=[...files];
@@ -257,11 +254,11 @@ function AddMedia({online,profile,close,changed}:{online:boolean;profile:string;
           <ul>
             <li>{speech.model.name}, {Math.round(speech.model.bytes/1e6)} MB download and disk space</li>
             <li>From {new URL(speech.model.source).hostname}, licence {speech.model.licence}</li>
-            <li>Uses about 1 GB of memory while transcribing</li>
+            <li>Memory requirement has not been measured on this computer</li>
           </ul>
           {downloading?<><Progress label="Downloading speech model" done={speech.download.done} total={speech.download.total}/>
               <button type="button" onClick={()=>void request('/speech-recognition/cancel',{}).then(load)}>Cancel download</button></>
-            :<button type="button" className="primary" disabled={!online} onClick={()=>void install()}><Download size={16}/> Download speech model</button>}
+            :<InstallRecognitionModel disabled={!online} onComplete={()=>void load()} buttonLabel="Review model and download"/>}
           {speech.download.state==='failed'&&speech.download.detail&&<p className="error" role="alert">{speech.download.detail}</p>}
         </div>
       :<>

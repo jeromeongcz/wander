@@ -72,5 +72,6 @@ export function windowProblems(rows:WindowRow[],cues:CueSpan[],duration:number):
 
 export type SourceAnalysis={silences:Silence[];meanDb:number|null;peakDb:number|null;clipping:boolean;peaks:number[];silenceDb:number;silenceSeconds:number};
 export type SourceWindow={sequenceId:string;start:number;end:number;confirmed:boolean;applied:boolean;method?:'manual'|'auto';confidence?:number|null};
+export type SourceHeard={engine:string;model:string;modelVersion?:string;language:string;words:{text:string;start:number;end:number}[];correctedWords?:{text:string;start:number;end:number}[]|null;correctionCreated?:number|null;transcriptHash?:string;created:number};
 export type AudioSource={id:string;scope:'project'|'scenes';sceneIds:string[];fileStart:number;name:string;mime:string;bytes:number;duration:number;sampleRate:number|null;channels:number|null;
-  status:'analysing'|'ready'|'failed';detail:string|null;analysis:SourceAnalysis|null;windows:SourceWindow[];created:number;libraryId?:string|null};
+  status:'analysing'|'ready'|'failed';detail:string|null;analysis:SourceAnalysis|null;windows:SourceWindow[];heard?:SourceHeard|null;created:number;libraryId?:string|null};

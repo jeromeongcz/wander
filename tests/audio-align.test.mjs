@@ -113,3 +113,17 @@ test('a recogniser stuck repeating a phrase leaves the cue beside it flagged for
   assert.ok(by(0).confidence>=.9,'a cue far from the loop is');
   assert.match((await job(f,r.body.id)).detail,/matched the script poorly/,'the finished notice says so');
 });
+
+test('listener-reviewed text corrections preserve original recognition words and timestamps',async t=>{
+  const {f,s,id,list}=await setup(t);
+  await finish(f,(await f.post(s.scope+'/source-align',{sourceId:id})).body.id);
+  const before=(await list()).heard,words=before.words,corrected=words.map(w=>w.text);corrected[0]='corrected';
+  const path=`/projects/${s.id}/audio-sources/${id}/transcript-corrections`;
+  assert.equal((await f.post(path,{text:corrected.join(' '),transcriptHash:before.transcriptHash,confirmReviewed:false})).status,400);
+  assert.equal((await f.post(path,{text:corrected.join(' '),transcriptHash:'stale',confirmReviewed:true})).status,409);
+  const saved=await f.post(path,{text:corrected.join(' '),transcriptHash:before.transcriptHash,confirmReviewed:true});assert.equal(saved.status,200,JSON.stringify(saved.body));
+  const after=(await list()).heard;
+  assert.deepEqual(after.words,words,'the original transcript evidence remains byte-for-byte represented');
+  assert.deepEqual(after.correctedWords.map(w=>[w.text,w.start,w.end]),corrected.map((word,index)=>[word,words[index].start,words[index].end]));
+  const wrongCount=await f.post(path,{text:'one two',transcriptHash:before.transcriptHash,confirmReviewed:true});assert.equal(wrongCount.status,422);
+});

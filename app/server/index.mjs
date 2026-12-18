@@ -185,7 +185,7 @@ export async function start({port=4318, dir=join(mainDir,'workspace'), developme
   const gates=createGates({store,publish,creative,motion,timeline,sequences:sequenceProvider});
   const music=createMusic({store,media});
   const audioSources=createAudioSources({store,media,publish});
-  const recognizer=recognizerOverride??createRecognizer({dir,publish});
+  let recognizer;
   let voiceEngines;
   const voiceUse=createDependencies({store,running:()=>voiceEngines?.running()});
   const voiceProfiles=createVoiceProfiles({store,dependencies:voiceUse.forProfile});
@@ -195,6 +195,7 @@ export async function start({port=4318, dir=join(mainDir,'workspace'), developme
   // CR-002: the machine-wide lock file is used by the real launchers only (machineLock), so tests keep their own locks.
   const heavyLock=createHeavyLock({store,lockDir:machineLock?lockDirectory():null});
   const resourceManager=createResourceManager({lock:heavyLock,profile:'one-heavy-job'});
+  recognizer=recognizerOverride??createRecognizer({dir,store,publish,resourceManager});
   voiceEngines=createVoiceEngines({store,library:audioLibrary,profiles:voiceProfiles,media,lock:heavyLock,revokedReference:voiceUse.revokedReference,publish,home:join(dir,'engines','zonos3'),
     // Places an existing ZONOS3-Mini is looked for. Tests name their own places, so they never pick up the real one.
     searchRoots:process.env.NODE_TEST_CONTEXT?[]:[join(dir,'engines'),join(homedir(),'Desktop','WanderHub','voice-lab'),join(homedir(),'WanderHub','voice-lab'),join(homedir(),'voice-lab')],
@@ -622,20 +623,27 @@ export async function start({port=4318, dir=join(mainDir,'workspace'), developme
       }catch(error){await drain(req);if(error.dependencies)return reply(res,409,{error:error.message,dependencies:error.dependencies});if(error instanceof AudioProductionError||error instanceof LibraryError||error instanceof EngineError)throw new Fault(error.status,error.message);throw error;}
     }
     // Optional local speech recognition: status, a consent-gated model download and its cancel. Nothing downloads on its own.
-    if(p==='/api/speech-recognition'||p==='/api/speech-recognition/install'||p==='/api/speech-recognition/cancel'){
+    if(['/api/speech-recognition','/api/speech-recognition/install','/api/speech-recognition/cancel','/api/speech-recognition/models/plan','/api/speech-recognition/models/install','/api/speech-recognition/models/remove','/api/speech-recognition/models/activate','/api/speech-recognition/models/cancel'].includes(p)){
       try{
         if(p==='/api/speech-recognition'&&method==='GET')return reply(res,200,await recognizer.status());
         if(p==='/api/speech-recognition/install'&&method==='POST')return reply(res,202,await recognizer.install(await jsonBody(req,2_000)));
         if(p==='/api/speech-recognition/cancel'&&method==='POST')return reply(res,200,recognizer.cancelInstall());
-      }catch(error){if(error instanceof RecognizerError)throw new Fault(error.status,error.message);throw error;}
+        if(p==='/api/speech-recognition/models/plan'&&method==='POST'){const body=await jsonBody(req,4_000);return reply(res,200,recognizer.modelPlan(body.modelId,body.action));}
+        if(p==='/api/speech-recognition/models/install'&&method==='POST')return reply(res,202,await recognizer.install(await jsonBody(req,4_000)));
+        if(p==='/api/speech-recognition/models/remove'&&method==='POST')return reply(res,200,await recognizer.removeModel(await jsonBody(req,4_000)));
+        if(p==='/api/speech-recognition/models/activate'&&method==='POST'){const body=await jsonBody(req,2_000);return reply(res,200,await recognizer.activateModel(body.modelId));}
+        if(p==='/api/speech-recognition/models/cancel'&&method==='POST'){const body=await jsonBody(req,2_000);return reply(res,200,recognizer.cancelModel(body.modelId));}
+      }catch(error){if(error instanceof RecognizerError||Number.isInteger(error?.status))throw new Fault(error.status,error.message);throw error;}
     }
     // Project recordings: one uploaded WAV or MP3 for the project or chosen scenes. Metadata is JSON; the upload and the file are streamed.
     const sourceFromLibrary=idRoute('projects','/audio-sources/from-library').exec(p);
     const sourceFile=idRoute('projects',`/audio-sources/(${uuid})`).exec(p);
     const sourceAnalyse=idRoute('projects',`/audio-sources/(${uuid})/analyse`).exec(p);
+    const sourceCorrection=idRoute('projects',`/audio-sources/(${uuid})/transcript-corrections`).exec(p);
     const sourceList=idRoute('projects','/audio-sources').exec(p);
-    if(sourceList||sourceFile||sourceAnalyse||sourceFromLibrary){
+    if(sourceList||sourceFile||sourceAnalyse||sourceCorrection||sourceFromLibrary){
       try{
+        if(sourceCorrection&&method==='POST')return reply(res,200,audioSources.putTranscriptCorrection(sourceCorrection[1],sourceCorrection[2],await jsonBody(req,110_000)));
         // A recording made or kept in Audio Production is copied into the project, so it is analysed and used exactly like an uploaded recording.
         if(sourceFromLibrary&&method==='POST'){
           const body=await jsonBody(req,8_000);

@@ -4,6 +4,7 @@ import { AudioOverview, type Action } from './audio-overview.tsx';
 import { request } from './api.ts';
 import { AudioLibrary } from './audio-library.tsx';
 import { EngineCard } from './audio-engines.tsx';
+import { RecognitionModels } from './audio-recognition-models.tsx';
 import { VoiceProfiles } from './audio-voices.tsx';
 import { MyVoices } from './audio-clone.tsx';
 import { NarrationStudio } from './audio-narration.tsx';
@@ -92,7 +93,7 @@ export function AudioProduction({ jobs }: { jobs: Job[] }) {
         <div hidden={libraryView !== 'samples'}><SamplesList key={overview.globalAssets} jobs={jobs} onChange={refresh} onGo={go} /></div>
       </>)}
       {panel('settings', <div className="audio-cols">
-        <div className="audio-col"><EngineCard jobs={jobs} onChange={refresh} />
+        <div className="audio-col"><EngineCard jobs={jobs} onChange={refresh} /><RecognitionModels jobs={jobs} onChange={refresh} />
           <div className="panel audio-resources" aria-labelledby="audio-resources-title">
             <h2 id="audio-resources-title">Local Resources</h2>
             <p className="muted">Optional tools on this computer. Nothing here installs or downloads on its own.</p>

@@ -9,7 +9,7 @@ This roadmap follows the user-approved phase gates. Phase 0 is recorded in [the 
 | 0 | Read-only WanderHub and upstream feasibility audit | Complete; audit committed with Phase 1 review |
 | 1 | Engine adapters, permanent catalog, host inventory, compatibility, installation foundation, VoiceStudio API, resource coordination | Implemented; validation report pending review |
 | 2 | Voice models, cloning, immutable voice versions and narration improvements | Implemented; [Phase 2 report](docs/audits/UNIFIED-AUDIO-PHASE-2.md) awaits review |
-| 3 | Recognition lifecycle, audio intelligence, alignment and captions | Not started; requires approval |
+| 3 | Recognition lifecycle, audio intelligence, alignment and captions | Implemented on feature branch; validation recorded; persistent inference remains deferred pending timestamp-contract validation |
 | 4 | Complete manager UI, storage UX and backup/restore integration | Not started; requires approval |
 | 5A | Remote integration, security, regression and cross-platform review | Not started; requires approval |
 | 5B | Physical macOS/Windows inference and benchmarks | Deferred until hardware is available |
@@ -23,3 +23,5 @@ Phase 1 adds a server-side engine registry and manager, preserves the existing Z
 See [Phase 1 architecture and limitations](docs/audio/ARCHITECTURE.md), [manager and lifecycle](docs/audio/ENGINE-MODEL-MANAGER.md), [hardware compatibility](docs/audio/HARDWARE-COMPATIBILITY.md), [security](docs/audio/SECURITY.md), and [resource coordination](docs/audio/RESOURCE-MANAGEMENT.md).
 
 Phase 2 adds the VoiceStudio supported model install/cancel/remove path, confirmation plans, permanent local catalog snapshots, immutable model/profile provenance for new voice versions, and VoiceStudio sample/narration generation guarded by exact active model and reference identity checks. VoiceStudio update-to-a-selected-revision is not exposed by the pinned upstream contract; details and remaining limits are in the Phase 2 report.
+
+Phase 3 preserves the whisper.cpp CLI and timed-word output, adds a pinned multilingual model catalog with explicit install/activation/removal controls, SHA-256 verification, restore-time invalidation of machine paths, and recording-based script comparison with reviewed text-only corrections. The recording report reuses measured waveform, clipping and silence analysis. See [speech recognition](docs/audio/SPEECH-RECOGNITION.md) and the [Phase 3 report](docs/audits/UNIFIED-AUDIO-PHASE-3.md). Persistent server inference remains unavailable until its timed-word contract is validated; physical acceleration/performance checks and caption rendering changes remain unvalidated or deferred. Phase 4 is not started.

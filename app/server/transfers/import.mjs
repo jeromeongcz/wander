@@ -27,7 +27,7 @@ function validateStructured(table,row){
  }
 }
 /** A job that was running when its backup was made is not running here. */
-function importedRow(table,original){let row={...original};if(['jobs','creative_jobs','export_jobs','discovery_jobs','dna_jobs','engine_operations'].includes(table)&&['running','queued'].includes(row.state)){row.state='interrupted';if('stage'in row)row.stage='Interrupted';}if(table==='engine_installations')row=restoredInstallationRow(row);return row;}
+function importedRow(table,original){let row={...original};if(['jobs','creative_jobs','export_jobs','discovery_jobs','dna_jobs','engine_operations','speech_recognition_operations'].includes(table)&&['running','queued'].includes(row.state)){row.state='interrupted';if('stage'in row)row.stage='Interrupted';}if(table==='engine_installations')row=restoredInstallationRow(row);if(table==='speech_recognition_installations')row={...row,actual_path:null,integrity_status:'unknown',state:'missing-files',last_error:'Restored model metadata must be checked against files on this computer.'};return row;}
 function ensureReadable(verify){try{verify();}catch{throw new TransferError(422,'This package contains content WanderHub cannot open. Nothing was imported.');}}
 export class RecoveryRequiredError extends TransferError{
  constructor(cause){super(409,'Recovery is incomplete. The import failed and WanderHub could not finish putting the original files back, so the workspace is locked. Free up disk space, then restart WanderHub to finish the recovery.');this.cause=cause;}
