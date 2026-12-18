@@ -3601,6 +3601,6 @@ Validation is limited to fixture-based lifecycle, tracking, mask review, transfe
 ## WanderHub Vercel UI Preview V1 — Phase 2 status (2026-12-18)
 
 - Created the `wanderhub-preview` Vercel project in team Wanderer (`wanderer19`) and linked the repository. Vercel Authentication is verified for **all deployments**. Settings use Node 24, `npm ci`, `npm run build:preview`, and static output `dist-preview/`.
-- Team plan is Hobby. No paid service or billing setting was changed. The project has no ready deployment or assigned domain.
+- Team plan is Hobby. No paid service or billing setting was changed. The project has no ready deployment; its default Vercel domain aliases exist and remain protected by Vercel Authentication.
 - Pushed commits `318aad8` and `4120c73` on `feature/vercel-ui-preview` and opened draft PR [#310](https://github.com/jeromeongcz/wanderhub/pull/310). The first branch build was incorrectly classified as Production and was canceled before completion. Automatic deployments are disabled again.
 - Blocker: the Vercel project’s Production Branch must be set to `main` in **Settings → Git → Production Branch**. The available Vercel project API tool does not expose that setting, and the cloud browser could not initialize. After `main` is set, automatic PR previews can be re-enabled and verified as Preview before resuming. No merge performed.
