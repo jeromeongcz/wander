@@ -160,9 +160,10 @@ test('the module refuses an upload when the disk could not hold it and its extra
   const store = createStore(join(dir, 'library.db'));
   const lib = createAudioLibrary({ store, media: dir, freeBytes: async () => 1000 });
   const bytes = wav(1);
-  await assert.rejects(lib.upload({ name: 'a.wav', size: bytes.length, stream: Readable.from([bytes]), contentType: 'audio/wav' }),
-    e => e instanceof LibraryError && e.status === 507 && /disk space/i.test(e.message));
-  await rm(dir, { recursive: true, force: true });
+  try {
+    await assert.rejects(lib.upload({ name: 'a.wav', size: bytes.length, stream: Readable.from([bytes]), contentType: 'audio/wav' }),
+      e => e instanceof LibraryError && e.status === 507 && /disk space/i.test(e.message));
+  } finally { store.close(); await rm(dir, { recursive: true, force: true }); }
 });
 
 test('an upload that stops part-way leaves no file and a failed global job, not a hung one', async t => {

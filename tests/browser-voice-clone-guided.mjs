@@ -91,7 +91,7 @@ test('a voice is cloned from a WAV, an MP3 and a video, at every width, resuming
     assert.equal(await details.locator('.audio-profile-list > li').count(), 1, 'only this voice');
     await page.getByRole('button', { name: '← My Voices' }).click();
     await page.locator('.my-voice-list > li').filter({ hasText: name }).getByRole('button', { name: 'Generate narration' }).click();
-    assert.equal(await page.getByRole('tab', { name: 'Narration Studio', exact: true }).getAttribute('aria-selected'), 'true');
+    assert.equal(await page.getByRole('tab', { name: 'Narration', exact: true }).getAttribute('aria-selected'), 'true');
     const select = page.locator('.narration-new select').first();
     await select.waitFor();
     assert.match(await select.evaluate(e => e.selectedOptions[0]?.textContent ?? ''), new RegExp(name));

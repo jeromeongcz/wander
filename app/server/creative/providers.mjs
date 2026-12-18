@@ -5,14 +5,16 @@ import { join } from 'node:path';
 import { createInterface } from 'node:readline';
 import { accessSync, constants } from 'node:fs';
 import { homedir } from 'node:os';
-import { delimiter } from 'node:path';
+import { posix, win32 } from 'node:path';
 
 const runnable=path=>{try{accessSync(path,constants.X_OK);return true;}catch{return false;}};
 /** The `codex` command if it is on the PATH; otherwise the copy that ships inside the user's ChatGPT or Codex desktop app. */
 export function codexBin({path=process.env.PATH??'',home=homedir(),exists=runnable,platform=process.platform}={}){
-  if(path.split(delimiter).some(dir=>dir&&exists(join(dir,'codex'))))return 'codex';
+  // `platform` is injectable for tests; use its path rules instead of the host running the test.
+  const paths=platform==='win32'?win32:posix;
+  if(path.split(platform==='win32'?';':':').some(dir=>dir&&exists(paths.join(dir,'codex'))))return 'codex';
   if(platform!=='darwin')return 'codex';
-  const apps=['/Applications',join(home,'Applications')].flatMap(root=>['ChatGPT.app','Codex.app'].map(app=>join(root,app,'Contents/Resources/codex-cli/bin/codex')));
+  const apps=['/Applications',paths.join(home,'Applications')].flatMap(root=>['ChatGPT.app','Codex.app'].map(app=>paths.join(root,app,'Contents/Resources/codex-cli/bin/codex')));
   return apps.find(exists)??'codex';
 }
 

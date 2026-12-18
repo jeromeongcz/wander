@@ -5,7 +5,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { app, until } from './helpers/app-fixtures.mjs';
 import { wavOf } from './helpers/synthetic-recording.mjs';
-import { fakeEngine } from './helpers/fake-engine.mjs';
+import { fakeEngine, NO_SHELL } from './helpers/fake-engine.mjs';
 import { splitNarration } from '../app/server/audio-production/narration.mjs';
 
 const recognizer = { status: async () => ({ engine: { found: false }, model: { installed: false }, languages: [], download: { state: 'idle' } }) };
@@ -69,7 +69,7 @@ test('a narration needs an approved voice, a title and sensible text', async t =
   assert.equal(ok.body.state, 'draft');
 });
 
-test('generating speaks every sentence in one job and joins them into one narration clip', async t => {
+test('generating speaks every sentence in one job and joins them into one narration clip', { skip: NO_SHELL }, async t => {
   const { f, version } = await setup(t);
   const made = (await create(f, version.id)).body;
   const job = await generate(f, made.id);
@@ -88,7 +88,7 @@ test('generating speaks every sentence in one job and joins them into one narrat
   assert.equal((await f.file(`/audio-production/library/${final.id}/file`)).subarray(0, 4).toString(), 'RIFF');
 });
 
-test('changing one sentence speaks only that sentence again and joins the narration again', async t => {
+test('changing one sentence speaks only that sentence again and joins the narration again', { skip: NO_SHELL }, async t => {
   const { f, version } = await setup(t);
   const made = (await create(f, version.id)).body;
   await generate(f, made.id);
@@ -106,7 +106,7 @@ test('changing one sentence speaks only that sentence again and joins the narrat
   assert.equal(after.history.length, 2);
 });
 
-test('one sentence can be spoken again with another seed while the rest is kept', async t => {
+test('one sentence can be spoken again with another seed while the rest is kept', { skip: NO_SHELL }, async t => {
   const { f, version } = await setup(t);
   const made = (await create(f, version.id)).body;
   await generate(f, made.id);
@@ -123,7 +123,7 @@ test('one sentence can be spoken again with another seed while the rest is kept'
   assert.equal((await f.post(`/audio-production/narrations/${made.id}/generate`, { seed: -1 })).status, 400);
 });
 
-test('a failure keeps the finished sentences and the next try only speaks the rest', async t => {
+test('a failure keeps the finished sentences and the next try only speaks the rest', { skip: NO_SHELL }, async t => {
   const { f, version } = await setup(t);
   const made = (await create(f, version.id, 'First one here.\n\nMODE:crash second one.\n\nThird one here.')).body;
   const job = await generate(f, made.id);
@@ -140,7 +140,7 @@ test('a failure keeps the finished sentences and the next try only speaks the re
   assert.equal(done.segments[0].clipId, partial.segments[0].pendingClipId);
 });
 
-test('only one voice job runs at a time, and the engine must be ready', async t => {
+test('only one voice job runs at a time, and the engine must be ready', { skip: NO_SHELL }, async t => {
   const { f, version } = await setup(t);
   const made = (await create(f, version.id, 'MODE:slow one.\n\nTwo.')).body;
   const started = await f.post(`/audio-production/narrations/${made.id}/generate`, {});
@@ -166,7 +166,7 @@ test('deleting a narration removes its sentences and joined clip, not the voice 
   assert.equal((await del(f, `/narrations/${made.id}`)).status, 404);
 });
 
-test('a narration can be spoken in Tagalog, and its sentences and joined clip are recorded as Tagalog', async t => {
+test('a narration can be spoken in Tagalog, and its sentences and joined clip are recorded as Tagalog', { skip: NO_SHELL }, async t => {
   const { f, version } = await setup(t);
   const made = await f.post('/audio-production/narrations', { title: 'Kapehan', versionId: version.id, language: 'tl', text: 'Nakaupo si Mia sa isang sulok ng kapehan habang naghihintay. Darating si Leo na may dalang dalawang kape.' });
   assert.equal(made.status, 201);
@@ -181,7 +181,7 @@ test('a narration can be spoken in Tagalog, and its sentences and joined clip ar
   assert.ok(clips.every(c => c.generation.language === 'tl'));
 });
 
-test('a narration is English unless said otherwise, only English and Tagalog are accepted, and changing the language means speaking again', async t => {
+test('a narration is English unless said otherwise, only English and Tagalog are accepted, and changing the language means speaking again', { skip: NO_SHELL }, async t => {
   const { f, version } = await setup(t);
   assert.equal((await f.post('/audio-production/narrations', { title: 'X', versionId: version.id, language: 'ceb', text: 'Maayong buntag.' })).status, 400);
   const made = await create(f, version.id);

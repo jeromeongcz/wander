@@ -7,7 +7,7 @@ import { join } from 'node:path';
 import { app, until, sleep } from './helpers/app-fixtures.mjs';
 import { wavOf } from './helpers/synthetic-recording.mjs';
 import { createZonos3, EXPECTED_FILES } from '../app/server/audio-production/engines/zonos3.mjs';
-import { fakeEngine } from './helpers/fake-engine.mjs';
+import { fakeEngine, NO_SHELL } from './helpers/fake-engine.mjs';
 
 const recognizer = { status: async () => ({ engine: { found: false }, model: { installed: false }, languages: [], download: { state: 'idle' } }) };
 const calm = async () => ({ pressure: 1, swapMb: 100 });
@@ -54,7 +54,7 @@ test('the engine reports why it is not usable: wrong system, no folder, missing 
   } finally { await rm(root, { recursive: true, force: true }); }
 });
 
-test('a self-check speaks a phrase in the reference voice and saves a labelled, traceable clip as a global job', async t => {
+test('a self-check speaks a phrase in the reference voice and saves a labelled, traceable clip as a global job', { skip: NO_SHELL }, async t => {
   process.env.WANDERHUB_TEST_SECRET = 'must-not-reach-the-worker';
   t.after(() => { delete process.env.WANDERHUB_TEST_SECRET; });
   const { f, sample } = await ready(t);
@@ -90,7 +90,7 @@ test('a check is refused until the engine is ready, for a missing reference, or 
   assert.equal((await check(g, { text: 'hello there' })).status, 400, 'a reference is required');
 });
 
-test('cancelling stops the worker process, releases the machine lock and leaves no clip', async t => {
+test('cancelling stops the worker process, releases the machine lock and leaves no clip', { skip: NO_SHELL }, async t => {
   const { f, engine, sample } = await ready(t);
   const started = await check(f, { referenceId: sample.id, text: 'MODE:slow please wait' });
   const pid = Number(await until(async () => existsSync(engine.pidFile) && (await readFile(engine.pidFile, 'utf8')), 'the worker did not start'));
@@ -104,7 +104,7 @@ test('cancelling stops the worker process, releases the machine lock and leaves 
   assert.equal((await check(f, { referenceId: sample.id })).status, 202, 'the lock was released, so the next check can start');
 });
 
-test('critical memory pressure stops the worker and says why', async t => {
+test('critical memory pressure stops the worker and says why', { skip: NO_SHELL }, async t => {
   let pressure = 1;
   const { f, engine, sample } = await ready(t, { readMachine: async () => ({ pressure, swapMb: 100 }) });
   const started = await check(f, { referenceId: sample.id, text: 'MODE:slow memory' });
@@ -117,7 +117,7 @@ test('critical memory pressure stops the worker and says why', async t => {
   await until(async () => !alive(pid), 'the worker process is still running');
 });
 
-test('a worker that crashes, or finishes without a file, fails the job with a plain reason and nothing is saved', async t => {
+test('a worker that crashes, or finishes without a file, fails the job with a plain reason and nothing is saved', { skip: NO_SHELL }, async t => {
   const { f, sample } = await ready(t);
   for (const [text, reason] of [['MODE:crash now', /model file is broken|stopped/i], ['MODE:nofile please', /no audio file|did not produce/i]]) {
     const started = await check(f, { referenceId: sample.id, text });
@@ -128,7 +128,7 @@ test('a worker that crashes, or finishes without a file, fails the job with a pl
   assert.equal((await f.get('/audio-production/library')).body.some(e => e.role === 'generated'), false);
 });
 
-test('an engine job does not start while another heavy job holds the machine lock', async t => {
+test('an engine job does not start while another heavy job holds the machine lock', { skip: NO_SHELL }, async t => {
   const { createStore } = await import('../app/server/store.mjs');
   const { createAudioLibrary } = await import('../app/server/audio-production/library.mjs');
   const { createVoiceEngines } = await import('../app/server/audio-production/engines/index.mjs');
