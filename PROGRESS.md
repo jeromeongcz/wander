@@ -3604,3 +3604,8 @@ Validation is limited to fixture-based lifecycle, tracking, mask review, transfe
 - Team plan is Hobby. No paid service or billing setting was changed. The project has no ready deployment; its default Vercel domain aliases exist and remain protected by Vercel Authentication.
 - Pushed commits `318aad8` and `4120c73` on `feature/vercel-ui-preview` and opened draft PR [#310](https://github.com/jeromeongcz/wanderhub/pull/310). The first branch build was incorrectly classified as Production and was canceled before completion. Automatic deployments are disabled again.
 - Blocker: the Vercel project’s Production Branch must be set to `main` in **Settings → Git → Production Branch**. The available Vercel project API tool does not expose that setting, and the cloud browser could not initialize. After `main` is set, automatic PR previews can be re-enabled and verified as Preview before resuming. No merge performed.
+
+### Phase 2 correction and resumed validation
+
+- The user confirmed with a dashboard screenshot that Production already tracks `main` under Settings → Environments → Production → Branch Tracking. The previous Git-settings blocker diagnosis was incorrect; the cause of the initial Production classification remains unconfirmed.
+- Re-enabled automatic previews and requested an explicit Preview deployment (`staging` in Vercel's API). Automatic feature-branch deployment and access protection remain under validation. No merge performed.
