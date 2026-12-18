@@ -15,25 +15,29 @@ const fail=(status,message)=>{throw new CreativeError(status,message,'validation
 const uuid=value=>typeof value==='string'&&/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(value);
 const within=(root,path)=>{const rel=resolve(path).slice(resolve(root).length);return rel===''||rel.startsWith(sep);};
 
-function runWorker(input,{command=process.platform==='win32'?'python':'python3',timeoutMs=8*60_000}={}){
+export function runSam2Worker(input,{command=process.platform==='win32'?'python':'python3',timeoutMs=8*60_000,spawnProcess=spawn}={}){
   return new Promise((resolvePromise,reject)=>{
-    const child=spawn(command,[worker],{stdio:['pipe','pipe','pipe'],windowsHide:true});
-    let out='',err='',settled=false;
-    const finish=(error,value)=>{if(settled)return;settled=true;clearTimeout(timer);error?reject(error):resolvePromise(value);};
-    const timer=setTimeout(()=>{child.kill();finish(new Error('SAM 2 segmentation timed out.'))},timeoutMs);
-    child.stdout.on('data',chunk=>{out+=chunk.toString();if(out.length>32_000){child.kill();finish(new Error('SAM 2 worker returned too much output.'));}});
+    const child=spawnProcess(command,[worker],{stdio:['pipe','pipe','pipe'],windowsHide:true});
+    let out='',err='',failure=null,settled=false,killTimer;
+    const finish=(error,value)=>{if(settled)return;settled=true;clearTimeout(timer);clearTimeout(killTimer);error?reject(error):resolvePromise(value);};
+    // Keep the resource lease until close confirms the worker has stopped.
+    const stop=error=>{if(failure)return;failure=error;child.kill();killTimer=setTimeout(()=>child.kill('SIGKILL'),5_000);killTimer.unref?.();};
+    const timer=setTimeout(()=>stop(new Error('SAM 2 segmentation timed out.')),timeoutMs);
+    child.stdout.on('data',chunk=>{if(failure)return;out+=chunk.toString();if(out.length>32_000)stop(new Error('SAM 2 worker returned too much output.'));});
     child.stderr.on('data',chunk=>{err+=chunk.toString();if(err.length>8_000)err=err.slice(-8_000);});
-    child.once('error',error=>finish(new Error('Could not start the local SAM 2 runtime: '+error.message.slice(0,200))));
+    child.once('error',error=>{failure??=new Error('Could not start the local SAM 2 runtime: '+error.message.slice(0,200));});
     child.once('close',code=>{
+      if(failure)return finish(failure);
       if(code!==0)return finish(new Error((err.trim()||'SAM 2 returned an error.').slice(0,500)));
       try{finish(null,JSON.parse(out.trim().split('\n').at(-1)));}catch{finish(new Error('SAM 2 returned invalid result metadata.'));}
     });
+    child.stdin.on('error',()=>{/* close reports worker failure */});
     child.stdin.end(JSON.stringify(input));
   });
 }
 
 /** SAM output is stored as a new pending asset. Source media and approved artwork are never overwritten. */
-export function createSam2Subjects({store,dir,media,installations,resourceManager,publish=()=>{},shotsFor,videoForShot,extractVideoFrames,validMaskSource,maskFrameTimes,runner=runWorker,catalog=SAM2_CATALOG}={}){
+export function createSam2Subjects({store,dir,media,installations,resourceManager,publish=()=>{},shotsFor,videoForShot,extractVideoFrames,validMaskSource,maskFrameTimes,runner=runSam2Worker,catalog=SAM2_CATALOG}={}){
   const {all,get,run,tx}=store,jobs=createGlobalJobs({store,publish}),workRoot=join(media,'sam2-work');
   store.exec(`CREATE TABLE IF NOT EXISTS sequence_subject_masks(
     project_id TEXT NOT NULL REFERENCES projects(id), mask_id TEXT NOT NULL, shot_id TEXT NOT NULL,

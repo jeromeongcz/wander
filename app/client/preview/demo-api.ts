@@ -1,5 +1,6 @@
 import type { State, Project, Scene } from '../../shared/model.ts';
 import catalogs from './catalog-fixtures.json';
+import sceneFixture from './scene-fixture.json';
 import { configDefault } from '../../shared/creative.ts';
 
 const KEY='wanderhub-preview-data-v1';
@@ -10,12 +11,22 @@ const sequenceConfig={...configDefault,details:{...configDefault.details,researc
 const sampleState=():State=>{
   const a:Project={id:'demo-project-1',title:'The Lantern Keeper',title_custom:1,kind:'Original short story',format:'16:9',premise:'A village lantern keeper discovers that the lights guide lost travelers home.',step:0,updated:now(),};
   const b:Project={id:'demo-project-2',title:'Tides of the Old Harbor',title_custom:1,kind:'Folklore',format:'9:16',premise:'A quiet harbor keeps a promise made generations ago.',step:1,updated:now()};
-  const scene:Scene={id:'demo-scene-1',project_id:a.id,title:'The last lantern',asset_id:'demo-asset-1',duration:12,trim_in:0,created:now()};
   const other:Scene={id:'demo-scene-2',project_id:b.id,title:'Before sunrise',asset_id:null,duration:10,trim_in:0,created:now()};
-  return {projects:[a,b],scenes:[scene,other],assets:[{id:'demo-asset-1',scene_id:scene.id,project_id:a.id,name:'synthetic-lantern-scene.svg',mime:'image/svg+xml',bytes:1024,created:now()}],jobs:[{id:'demo-job-1',scene_id:null,project_id:b.id,name:'Sample storyboard',state:'completed',stage:'Complete',done:3,total:3,created:now()-3600000,updated:now()-1800000,detail:'Example preview activity.'}],notices:[],unread:0,aiRoutes:{default:null,overrides:{}},aiLimits:[],creative:{[a.id]:{config:sequenceConfig,draft:null,approved:null,version:0},[b.id]:{config:sequenceConfig,draft:null,approved:now(),version:0}},library:[],artLayers:[],motion:{},sound:{},exports:[],timelines:{},publish:{},imagegen:{results:[],requirements:[]},gates:{[a.id]:{plan:false,visuals:false,compose:false,max:0},[b.id]:{plan:true,visuals:false,compose:false,max:1}},series:[]};
+  return {projects:[a,b],scenes:[sceneFixture.scene as Scene,other],assets:sceneFixture.assets as State['assets'],jobs:[{id:'demo-job-1',scene_id:null,project_id:b.id,name:'Sample storyboard',state:'completed',stage:'Complete',done:3,total:3,created:now()-3600000,updated:now()-1800000,detail:'Example preview activity.'}],notices:[],unread:0,aiRoutes:{default:null,overrides:{}},aiLimits:[],creative:{[a.id]:sceneFixture.creative as unknown as State['creative'][string],[b.id]:{config:sequenceConfig,draft:null,approved:now(),version:0}},library:[],artLayers:[],motion:{},sound:{},exports:[],timelines:{},publish:{},imagegen:{results:[],requirements:[]},gates:{[a.id]:{plan:true,visuals:false,compose:false,max:1},[b.id]:{plan:true,visuals:false,compose:false,max:1}},series:[]};
 };
 let state:State;
-const load=():State=>{try{const value=localStorage.getItem(KEY);return value?JSON.parse(value) as State:sampleState();}catch{return sampleState();}};
+const load=():State=>{try{
+  const value=localStorage.getItem(KEY);if(!value)return sampleState();
+  const saved=JSON.parse(value) as State;
+  // Upgrade the original built-in example without replacing user-created demo projects.
+  if(saved.projects.some(p=>p.id==='demo-project-1')&&!saved.creative['demo-project-1']?.draft){
+    saved.creative['demo-project-1']=sceneFixture.creative as unknown as State['creative'][string];
+    saved.scenes=[...saved.scenes.filter(s=>s.id!=='demo-scene-1'),sceneFixture.scene as Scene];
+    saved.assets=[...saved.assets.filter(a=>!['demo-asset-1','demo-asset-2'].includes(a.id)),...sceneFixture.assets as State['assets']];
+    saved.gates['demo-project-1']={plan:true,visuals:false,compose:false,max:1};
+  }
+  return saved;
+}catch{return sampleState();}};
 state=load();
 const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(state));}catch{/* private browsing storage can be unavailable */}};
 export function resetPreviewData(){localStorage.removeItem(KEY);for(let i=localStorage.length-1;i>=0;i--){const key=localStorage.key(i);if(key?.startsWith('wanderer.'))localStorage.removeItem(key);}state=sampleState();location.reload();}
@@ -39,7 +50,10 @@ function result(path:string,method:string,body:any):{status:number;value:any}{
   }
   if(parts[0]==='speech-recognition'&&method==='GET')return {status:200,value:{engine:{found:false,hint:'Recognition is unavailable in this static preview.'},activeModelId:null,models:catalogs.recognition,download:{state:'idle',done:0,total:0,detail:null}}};
   if(parts[0]==='discovery'&&parts[1]==='conversations'&&parts.length===2&&method==='GET')return {status:200,value:{conversations:[]}};
-  if(parts[0]==='projects'&&parts[2]==='sequences'&&parts.length===3&&method==='GET')return {status:200,value:{sequences:[],references:[],referenceCandidates:[],shots:[],assets:[],summary:{unsupported:0,missing:0,estimatedSeconds:0,estimate:'No rendered media in this preview.',exceedsBudget:false},budget:null,captions:{enabled:false,styles:[],cues:[]},adjustments:{},audio:[],approvals:{visuals:false,compose:false,shots:[]},selectedFps:30}};
+  if(parts[0]==='projects'&&parts[2]==='sequences'&&parts.length===3&&method==='GET'){
+    if(parts[1]==='demo-project-1'&&state.projects.some(p=>p.id===parts[1]))return {status:200,value:sceneFixture.sheet};
+    return {status:200,value:{sequences:[],references:[],referenceCandidates:[],shots:[],assets:[],summary:{unsupported:0,missing:0,estimatedSeconds:0,estimate:'No rendered media in this preview.',exceedsBudget:false},budget:null,captions:{enabled:false,styles:[],cues:[]},adjustments:{},audio:[],approvals:{visuals:false,compose:false,shots:[]},selectedFps:30}};
+  }
   if(parts[0]==='projects'&&parts.length===1&&method==='POST'){
     const project:Project={id:id(),title:typeof body?.title==='string'&&body.title.trim()?body.title.trim():'Untitled demo project',title_custom:1,kind:body?.kind??'Original short story',format:body?.format??'16:9',premise:body?.premise??'',step:0,updated:now()};
     state.projects.unshift(project);state.creative[project.id]={config:body?.config??configDefault,draft:null,approved:null,version:0};save();return {status:201,value:{id:project.id,version:0}};

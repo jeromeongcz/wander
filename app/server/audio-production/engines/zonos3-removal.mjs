@@ -23,15 +23,33 @@ export async function modelRemovalPlan(root,expected,{verify=true}={}){
   const planId=hash(JSON.stringify({root:resolve(root),files}));
   return {planId,files,bytes:files.reduce((n,f)=>n+f.bytes,0),preserve:['Zonos catalog entry','engine runtime and dependencies','voice profiles and versions','reference recordings','generated and approved audio','project assignments and approvals']};
 }
-export async function removeManagedModels(root,expected,planId){
+export async function removeManagedModels(root,expected,planId,{removeFile=rm}={}){
   const plan=await modelRemovalPlan(root,expected);
   if(plan.planId!==planId)fail('The deletion plan changed. Review it again.');
   const staged=[];
   try{
     for(const file of plan.files){const source=join(root,'gguf',file.name),temp=source+'.remove-'+randomUUID();await rename(source,temp);staged.push({source,temp,file});}
     for(const {temp,file} of staged){await regular(temp);if(await fileHash(temp)!==file.sha256)fail('A model changed during deletion. Files will be restored.');}
-  }catch(error){for(const {source,temp} of staged.reverse())await rename(temp,source);throw error;}
-  for(const {temp} of staged)await rm(temp);
-  await rm(join(root,RECEIPT));
+  }catch(error){await restoreStaged(staged);throw error;}
+  try{
+    for(const {temp} of staged)await removeFile(temp);
+    await removeFile(join(root,RECEIPT));
+  }catch(error){
+    const recovery=await restoreStaged(staged);
+    fail('Model deletion was interrupted. '+(recovery.missing?'Some files were already deleted. Reinstall the model to repair it. ':'Remaining files were restored. ')+(recovery.blocked?'Some staged files require manual recovery. ':'')+String(error.message).slice(0,160));
+  }
   return {removed:true,preserved:plan.preserve};
+}
+
+// Never overwrite a file that appeared at the original path during an interrupted removal.
+async function restoreStaged(staged){
+  let missing=0,blocked=0;
+  for(const {source,temp} of [...staged].reverse()){
+    try{
+      await lstat(temp);
+      try{await lstat(source);blocked++;continue;}catch(error){if(error.code!=='ENOENT')throw error;}
+      await rename(temp,source);
+    }catch(error){if(error.code==='ENOENT')missing++;else blocked++;}
+  }
+  return {missing,blocked};
 }

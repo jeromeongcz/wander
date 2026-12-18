@@ -3672,3 +3672,12 @@ Validation is limited to fixture-based lifecycle, tracking, mask review, transfe
 - Resolved tracked artwork times from visible output frames and reject out-of-order selections.
 - Added compact intensity, direction and speed controls for library and subject effects.
 - Typecheck and targeted tests passed. Native video export tests were skipped because Chrome is unavailable in this environment. Real SAM 2 inference and pixel-level export parity remain unverified.
+
+### Unified Stability & Integration V1 — Phase 3
+
+- Added a synthetic populated project scene sheet to the static preview. Preview media is served from the bundled synthetic artwork, and the Vercel build has explicit security headers and no local environment-file loading.
+- Centralized lease heartbeats and exposed the host's resource policy. The memory planning ceiling is half of physical RAM, capped at 8 GiB, and applies only when a job supplies an estimate. Actual inference peak memory remains unmeasured.
+- SAM worker timeouts now wait for process closure before releasing the shared lease. Interrupted managed Zonos removal restores remaining staged files where possible and reports when reinstallation is required.
+- Loaded scene production, discovery, series, audio production and transfer sections on demand. Added a selected-project mask/effect transfer round-trip test.
+- Targeted fixture tests, typecheck, production and preview builds and whitespace checks passed. Browser interaction, native mask export and physical hardware validation remain outstanding. See [Phase 3 report](docs/audits/UNIFIED-STABILITY-PHASE-3.md).
+- Phase 4 has not started. No models or dependencies were installed, and no merge was performed.
