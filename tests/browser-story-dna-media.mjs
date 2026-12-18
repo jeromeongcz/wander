@@ -17,7 +17,8 @@ function recognizer(){
     status:async()=>({engine:{name:'whisper.cpp',found:true,hint:null},
       model:{id:'whisper-small',name:'Whisper small (multilingual)',file:'ggml-small.bin',source:'https://huggingface.co/ggerganov/whisper.cpp/resolve/main/ggml-small.bin',bytes:487_601_967,licence:'MIT',installed:r.installed},
       download:{state:'idle',done:0,total:0,detail:null},languages:['English','Filipino'],ready:r.installed}),
-    install:async({confirm})=>{assert.equal(confirm,'ggml-small.bin');r.installs++;r.installed=true;return r.status();},
+    modelPlan:()=>({planId:'dna-test-plan',modelId:'whisper-small',name:'Whisper small (multilingual)',action:'install',version:'test-revision',source:'https://huggingface.co/ggerganov/whisper.cpp/resolve/main/ggml-small.bin',filename:'ggml-small.bin',downloadBytes:487_601_967,installedBytes:null,sha256:'a'.repeat(64),license:'MIT',commercialEligibility:'Check upstream terms',minimumRamBytes:null,temporaryBytes:487_601_967,requiredFreeBytes:975_203_934,installLocation:'/models/whisper/ggml-small.bin',compatibility:{label:'Benchmark required',reason:'This test uses a simulated recognizer.',hostCompatible:true},active:false,activeJob:false,recordedTranscripts:0,consequence:'The fixture does not download anything.'}),
+    install:async({confirm,licenseAcknowledged})=>{assert.equal(confirm,true);assert.equal(licenseAcknowledged,true);r.installs++;r.installed=true;return r.status();},
     cancelInstall:()=>({}),close(){},
     recognize:async(path,{language,onProgress})=>{
       await new Promise(ok=>setTimeout(ok,300));
@@ -50,7 +51,11 @@ for(const [width,height] of [[1280,900],[390,844]])
     let dialog=page.getByRole('dialog',{name:'Add videos or audio'});
     await dialog.getByText(/488 MB/).waitFor();
     assert.equal(r.installs,0,'nothing downloads until asked');
-    await dialog.getByRole('button',{name:'Download speech model'}).click();
+    await dialog.getByRole('button',{name:'Review model and download'}).click();
+    const install=dialog.getByRole('dialog',{name:/Install /});
+    assert.equal(await install.getByRole('button',{name:'Download and install'}).isDisabled(),true,'the license disclosure must be acknowledged');
+    await install.getByLabel('I reviewed the model license disclosure and understand it does not grant commercial rights.').check();
+    await install.getByRole('button',{name:'Download and install'}).click();
     await dialog.getByLabel('Language spoken').waitFor();
     assert.equal(r.installs,1);
     await dialog.locator('input[type=file]').setInputFiles({name:'Glowing town.wav',mimeType:'audio/wav',buffer:wav()});

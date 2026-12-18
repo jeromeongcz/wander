@@ -34,11 +34,16 @@ These changes are limited to test coverage/fixtures except for the deterministic
 | Dependency audit | Passed; 0 vulnerabilities |
 | Targeted engine, model, recognition, VoiceStudio, alignment, and resource tests | 41 passed, 0 failed |
 | Audio Production/browser regression group at desktop/tablet/phone widths | 39 passed, 0 failed, 1 skip (no installed macOS voice) |
+| Story DNA audio/video reference browser regression after updating its install confirmation | 2 passed, 0 failed |
 | Targeted HyperFrames export acceptance with `HYPERFRAMES_BROWSER_PATH=/usr/bin/chromium` | 3 passed, 0 failed |
 | Full local unit suite without HyperFrames browser configuration | 1,576 passed, 3 failed, 17 skipped; all three failures were native HyperFrames exports unable to locate Chromium |
 | Exact three failed native export tests, rerun with `HYPERFRAMES_BROWSER_PATH=/usr/bin/chromium` | 3 passed, 0 failed |
+| Full local browser suite (system Chromium, before the Story DNA test correction) | 208 passed, 10 failed, 1 skipped |
+| Baseline comparison on a clean, built `origin/main` checkout using the same Playwright Chromium and FFmpeg | Reproduced the export parity, v3 acceptance, interval preview, video shot preview, auto-fit, coverage-switch and thumbnail-player failures; these tests already fail on main |
 
-The full browser suite and refreshed GitHub Actions run are the remaining CI evidence to review on this revision. The previous CI run's Linux unit tests and security matrix passed; its browser suite contained selectors for the old navigation, and its Windows suite failed in POSIX stand-in tests and temporary database cleanup. The present fixes address those identified causes; the refreshed run is required before final Phase 5A acceptance.
+The complete browser suite is not green on this environment. Its known failures were reproduced on the clean `main` baseline: preview/export image differences (5.60 grayscale mean in the parity fixture and 12.57/255 in v3 acceptance), video playback frame checks, and H.264 upload metadata waits. Those are inherited test/environment failures, not regressions from the audio branch. The Story DNA failure was an outdated “Download speech model” selector; the test was corrected to exercise the current explicit plan and license confirmation and passes at desktop and phone widths.
+
+On commit `1ef2881`, all three security regression jobs passed on Ubuntu 24.04, macOS 15, and Windows 2025. The refreshed `verify` job failed on the inherited browser failures; the full Windows and Windows security workflow jobs were still running when this report was prepared. A further PR run is required after the Story DNA fixture correction.
 
 ## Remaining limits and risks
 
@@ -50,4 +55,4 @@ The full browser suite and refreshed GitHub Actions run are the remaining CI evi
 
 ## Phase 5A disposition
 
-Source review and local checks found no confirmed high-severity defect in scope. Phase 5A remains **pending** until the refreshed full browser/unit/security CI results have been reviewed. Do not merge this branch until that evidence is clean and the user explicitly approves merging.
+Source review and local checks found no confirmed critical or high-severity security defect in scope. The audio-specific regressions and cross-platform fixes pass their targeted checks. Full-suite acceptance is **blocked by inherited main-branch browser failures**, with the new commit's full Windows job also pending. The branch remains a draft and must not be merged until the required CI state is resolved and the user explicitly approves merging.
