@@ -1,0 +1,54 @@
+import assert from 'node:assert/strict';
+import test from 'node:test';
+import {chromium} from 'playwright-core';
+import {app} from './helpers/app-fixtures.mjs';
+import {sequenceControlFixture} from './helpers/sequence-control-fixture.mjs';
+
+for(const width of [1280,390])test(`motion effects fit Scene Editor and Assets at ${width}px`,async t=>{
+  const f=await app(t),setup=await sequenceControlFixture(f,{prepare:false,fullFrame:true});
+  const browser=await chromium.launch({executablePath:process.env.WANDERER_BROWSER??'/usr/bin/chromium',args:['--no-sandbox','--disable-dev-shm-usage']});t.after(()=>browser.close());
+  const page=await browser.newPage({viewport:{width,height:900}}),errors=[];page.setDefaultTimeout(10000);page.on('pageerror',error=>errors.push(error.message));
+  await page.goto(f.url()+'/#project='+setup.id,{waitUntil:'domcontentloaded'});
+  const production=page.getByRole('region',{name:'Automatic sequence production'});
+  await production.getByRole('button',{name:'Scene Editor',exact:true}).click();
+  await production.getByRole('tab',{name:'Motion & Animation',exact:true}).click();
+  await page.getByRole('textbox',{name:'Visual effect request'}).waitFor();
+  assert.equal(await page.getByRole('button',{name:'Recommend Suitable Effects'}).isDisabled(),true);
+  await page.getByText('Browse Effect Library',{exact:true}).click();
+  await page.getByRole('textbox',{name:'Search motion effects'}).fill('water');
+  assert.ok(await page.getByText('Directional water flow',{exact:true}).isVisible());
+  assert.ok(await page.getByText('Water ripples',{exact:true}).isVisible());
+  await page.getByRole('button',{name:'Assets',exact:true}).click();
+  await page.getByRole('tab',{name:'Motion & Effects',exact:true}).click();
+  await page.getByRole('textbox',{name:'Search motion effects'}).waitFor();
+  assert.ok(await page.getByText('12 built-in presets',{exact:true}).isVisible());
+  assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth)<=width,'no horizontal overflow');
+  assert.deepEqual(errors,[]);
+});
+
+test('uploaded-video subject tracking controls render and remain usable on mobile',async t=>{
+  const f=await app(t),setup=await sequenceControlFixture(f,{prepare:false,fullFrame:true});
+  const browser=await chromium.launch({executablePath:process.env.WANDERER_BROWSER??'/usr/bin/chromium',args:['--no-sandbox','--disable-dev-shm-usage']});t.after(()=>browser.close());
+  const page=await browser.newPage({viewport:{width:390,height:844}}),posted=[];page.setDefaultTimeout(10000);let acknowledgePost;const postedRequest=new Promise(resolve=>{acknowledgePost=resolve;});
+  const model={id:'sam2.1-hiera-tiny',name:'SAM 2.1 Hiera Tiny',description:'Mocked UI fixture',version:'test-version',source:'https://huggingface.co/facebook/sam2',downloadBytes:100,installedBytes:100,sha256:'0'.repeat(64),license:'Apache-2.0',compatibility:{label:'Benchmark required',explanation:'UI-only test'},installation:{id:'local',version:'test-version',state:'installed-unvalidated',integrityStatus:'verified',installedBytes:100,runtimeStatus:'unvalidated',lastError:null}};
+  await page.route('**/api/motion-effects/sam2',route=>route.fulfill({json:{runtime:{state:'installed-unvalidated',validated:false,detail:'Mocked runtime; inference not tested',acceleration:{}},entries:[model],operations:[],upstream:{revision:'fixture',windows:'WSL required',install:'manual'}}}));
+  await page.route('**/api/projects/*/shots/*/source-video',route=>route.fulfill({json:{active:true,candidateId:'44444444-4444-4444-8444-444444444444',mime:'video/mp4',trimStartSeconds:.2}}));
+  await page.route('**/api/projects/*/sequences/sam2/masks**',route=>route.fulfill({json:[]}));
+  await page.route('**/api/projects/*/media-candidates/*/file',route=>route.fulfill({status:200,contentType:'video/mp4',body:''}));
+  await page.route('**/api/projects/*/sequences/sam2/track-video',async route=>{posted.push(route.request().postDataJSON());acknowledgePost();await route.fulfill({json:{jobId:'fixture-job',trackingId:'fixture-track',masks:[]}});});
+  await page.goto(f.url()+'/#project='+setup.id,{waitUntil:'domcontentloaded'});
+  const production=page.getByRole('region',{name:'Automatic sequence production'});
+  await production.getByRole('button',{name:'Scene Editor',exact:true}).click();
+  await production.getByRole('tab',{name:'Motion & Animation',exact:true}).click();
+  const panel=page.getByRole('region',{name:'Subject segmentation and mask review'});
+  await panel.getByRole('heading',{name:'Track in approved full-shot video'}).waitFor();
+  const track=panel.getByRole('button',{name:'Track subject through uploaded video'});
+  assert.equal(await track.isDisabled(),true);
+  await panel.locator('canvas').click({position:{x:100,y:60}});
+  assert.equal(await track.isDisabled(),false);
+  await track.click();
+  await postedRequest;
+  assert.equal(posted.length,1);
+  assert.equal(posted[0].device,'cpu');assert.equal(posted[0].points.length,1);
+  assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth)<=390,'no horizontal overflow');
+});

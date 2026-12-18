@@ -1,3 +1,25 @@
+## Intelligent Motion & Visual Effects V1 — Phase 3 remote integration (2026-12-18)
+
+- Added approved full-shot upload tracking with server-side clip resolution, source SHA-256 revalidation, bounded FFmpeg sampling (≤2 fps, ≤48 frames, 1024 px wide), and SAM 2 video-predictor integration. Tracked masks are new pending assets tied to the clip, model version and explicit device; original uploads and artwork remain unchanged.
+- Added an uploaded-video prompt/review surface in Scene Editor → Motion & Animation. Include/exclude prompts for video and saved images are separate. The existing effect application path still requires mask review and production review. Updated the SAM mask schema additively and made effects reads tolerate databases/tests without optional SAM tables.
+- Focused validation: SAM, effects, and image-generation regression tests pass 32/32; responsive browser tests pass 3/3 at desktop and mobile widths; typecheck, production build and `git diff --check` pass. A synthetic FFmpeg fixture confirms trim offset, shot duration and bounded output. Build retains the existing large-chunk advisory.
+- Full `npm test`: 1,613 tests, 1,592 passed, 4 failed, 17 skipped. Failures: three native HyperFrames export tests (`audio-recording-acceptance.test.mjs`, `export-12s.test.mjs`, `sequence-audio-acceptance.test.mjs`) and one Whisper installer test. Follow-up diagnostics confirmed the installer refusal was the 165 MB free-space guard and each native export refusal was the low-disk guard reporting about 0.2 GB free in `/tmp`; these did not reach inference/render execution. No uploaded-video tracking test failed. An earlier optional-SAM-table regression was fixed and its tests pass in the final run.
+- Physical SAM installation/inference, M1 16 GB benchmarking, output quality review, and native macOS/Windows validation remain deferred. SAM tracking is sparse (≤2 fps, ≤48 frames); inference is stage-reported, synchronous, and has no in-flight cancel control. No checkpoint was downloaded and no inference dependency was installed. Phase 3 remote work is reported complete; this branch is not merged, and no later phase has started.
+
+## Intelligent Motion & Visual Effects V1 — Phase 1 implementation (2026-12-18)
+
+- Added a permanent built-in effects registry, validated full-frame effect configs, structured AI suggestions through existing creative jobs, explicit pending-review application, shot library presets, real sequence preview/export compilation, and an Assets → Motion & Effects tab.
+- Effect additions are project-scoped and change compiled shot signatures. Existing scripts, artwork, authored motion, camera direction and duration are preserved. No models, installers, masks or paid services were added.
+- Validation: `npm run typecheck` and `npm run build` pass; focused API, renderer, and portable-transfer tests pass (4/4); responsive browser tests pass at 1280 px and 390 px (2/2); `git diff --check` passes. The build retains the repository's existing large JavaScript chunk advisory.
+- Full `npm test` reported failures in native HyperFrames exports in this environment; the 12-second export test also fails on untouched `main` with the same Chromium setting. Physical/native export validation remains an environment limitation. No effect-specific test failed.
+- Phase 2 is not started. This feature branch is synchronized with the PR #308 merge commit; no merge back into `main` was performed.
+
+## Feature branch sync — PR #308 merged into main (2026-12-18)
+
+- Integrated merge commit `0406ae399199a5978ddfbd6b5cb98868188b7e71` from `main` into this feature branch.
+- Preserved the Motion & Effects tab alongside the new Production Settings navigation and kept both progress histories.
+- Validation after synchronization is pending.
+
 ## Unified Audio Intelligence & Production V1 — Phase 3 (2026-12-18)
 
 - Added a permanent Whisper catalog (Tiny, Base, Small, Medium, Turbo Q5, Large V3 Q5, Turbo and Large V3) pinned to verified upstream files and SHA-256 digests. Model installation uses plan-bound confirmations, redirect host allowlists, disk checks, hash/size verification, atomic promotion, Jobs progress and cancellation. Activation is explicit; removal is ownership-checked and blocks the active model. Install records and portable active-model preference are included safely in backup/restore; restored machine paths are invalidated. Existing Whisper CLI and timed-word output remain the production path.
@@ -3563,3 +3585,9 @@ Reviewed the Phase 1–4 engine-management, recognition, VoiceStudio, resource, 
 Phase 5A review findings: Typecheck/build pass (existing 1.30 MB entry-chunk warning); dependency audit has zero advisories; 41 targeted engine/model/recognition/VoiceStudio/alignment/resource tests pass; 39 Audio Production browser checks pass with one expected missing-macOS-voice skip; Story DNA's explicit install confirmation now passes at desktop and mobile; three native export acceptance tests pass with Chromium configured. The full local unit run reported 1,576 passes, 3 missing-Chromium environment failures, and 17 platform/environment skips; the three failed tests passed when rerun with Chromium explicitly configured. The full browser run had 208 passes, 10 failures and one expected skip before the Story DNA correction. All remaining video playback and preview/export parity failures were reproduced on a clean, built latest-main checkout with the same Playwright Chromium and FFmpeg, proving they predate this feature branch. The refreshed Ubuntu, macOS 15, and Windows 2025 security regression jobs pass. The verify CI job remains red on inherited browser failures; the full Windows job is pending. Phase 5A acceptance is blocked by those baseline failures; PR #308 remains draft and must not be merged. See `docs/audits/UNIFIED-AUDIO-FINAL-REVIEW.md`.
 
 No real model download/inference, physical machine validation, merge, or Phase 5B work.
+
+## Intelligent Motion & Visual Effects V1 — Phase 2
+
+Added optional SAM 2.1 checkpoint management, project-scoped image segmentation, point-prompt mask refinement, and video-predictor propagation across ordered saved visual states. New masks are preserved as separate assets and remain pending review; every tracked mask must be approved before the time-indexed subject mask can drive a deterministic visual effect. Phase 2 reuses the verified installer, local authorization, shared heavy-work resource lease, and safe managed uninstall behavior. The permanent model catalog survives uninstall. See `docs/audits/INTELLIGENT-MOTION-VFX-PHASE-2.md`.
+
+Validation is limited to fixture-based lifecycle, tracking, mask review, transfer, renderer-input and engine-manager tests, plus typecheck/build/whitespace checks. No SAM runtime or checkpoint was installed, no inference was run, and no physical hardware was available. Full uploaded-video frame extraction/tracking and browser/physical validation remain Phase 3 work. Phase 3 has not started; this branch remains unmerged.

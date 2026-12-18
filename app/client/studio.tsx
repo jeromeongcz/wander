@@ -15,6 +15,7 @@ import { SeriesStudio } from './series.tsx';
 import { AudioProduction } from './audio-production.tsx';
 import { ExportPanel } from './export.tsx';
 import { ArtworkLibrary } from './artwork.tsx';
+import { MotionEffectLibrary } from './motion-effect-library.tsx';
 import { Dialog } from './dialog.tsx';
 import { StoryDiscovery } from './discovery.tsx';
 import { routeFor, type CardText } from '../shared/discovery.ts';
@@ -235,6 +236,7 @@ export function Studio() {
   const [jobFilter,setJobFilter]=useState('all');
   const [setting,setSetting]=useState<'appearance'|'ai'|'transfer'|'production'>(()=>savedView().setting==='production'?'production':savedView().setting==='transfer'?'transfer':savedView().setting==='ai'?'ai':'appearance');
   const [productionSettingTab,setProductionSettingTab]=useState<'overview'|'host'|'storage'>('overview');
+  const [assetTab,setAssetTab]=useState<'artwork'|'motion-effects'>('artwork');
   const [sequenceWork,setSequenceWork]=useState<Work>(null);
   const [sceneActionSlot,setSceneActionSlot]=useState<HTMLDivElement|null>(null);
   const [pending,setPending]=useState('');
@@ -513,7 +515,10 @@ export function Studio() {
         })}</div>:<div className="projects-empty"><span><Clapperboard size={24}/></span><h2>No projects yet</h2><p>Create a video project to start planning your story.</p><button className="primary" disabled={!!pending} onClick={()=>create()}><Plus size={17}/> Create Video</button></div>}</section>}
       {page==='Story Discovery'&&<StoryDiscovery online={online} route={routeFor(state.aiRoutes,'discovery')} limits={state.aiLimits} jobs={state.jobs.filter(j=>j.process==='discovery')} dnaJobs={state.jobs.filter(j=>j.process==='story-dna'||j.name==='Transcribing reference'||j.name==='Receiving reference')}
         openSettings={()=>{goto('Settings');setSetting('ai');}} createProject={createFromStory}/>}
-      {page==='Assets'&&<section><h1>Assets</h1><ArtworkLibrary entries={state.library} refresh={()=>refresh.current()} onDelete={entry=>setDeleteTarget({type:'asset',id:entry.asset_id,name:entry.title})}/></section>}
+      {page==='Assets'&&<section><h1>Assets</h1><div className="segments settings-tabs" role="tablist" aria-label="Asset categories">
+        <button type="button" role="tab" aria-selected={assetTab==='artwork'} onClick={()=>setAssetTab('artwork')}>Artwork &amp; Media</button>
+        <button type="button" role="tab" aria-selected={assetTab==='motion-effects'} onClick={()=>setAssetTab('motion-effects')}>Motion &amp; Effects</button>
+      </div>{assetTab==='artwork'?<ArtworkLibrary entries={state.library} refresh={()=>refresh.current()} onDelete={entry=>setDeleteTarget({type:'asset',id:entry.asset_id,name:entry.title})}/>:<MotionEffectLibrary/>}</section>}
       {page==='Audio Production'&&<AudioProduction jobs={state.jobs} openProductionSettings={()=>{goto('Settings');setSetting('production');setProductionSettingTab('overview');}}/>}
       {page==='Series'&&<SeriesStudio shows={state.series} projects={state.projects} library={state.library}
         refresh={()=>refresh.current()} openProject={open} createProject={()=>create('Original series')} canCreateProject={!pending}/>}

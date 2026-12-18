@@ -6,6 +6,7 @@ import {CreativeError} from '../creative/providers.mjs';
 import {actionOccurrences} from '../creative/actions.mjs';
 import {evaluateMotionCoverage} from '../../shared/motion-coverage.ts';
 import {actionStateLabels,scheduleActionOccurrence} from '../../shared/action-playback.ts';
+import {motionEffectById} from '../../shared/motion-effects.ts';
 const fail=text=>{throw new CreativeError(409,text);};
 const entity=s=>['character','expression','face','mouth','object'].includes(s.kind);
 const effect=(s,intensity)=>{
@@ -14,7 +15,7 @@ const effect=(s,intensity)=>{
   return {kind,start:s.start,end:s.end,intensity:.7*intensity};
 };
 const mainMove=(t,m)=>t.toLowerCase().includes(m);
-export function compileShots(draft,plan,frames,{sceneId,shotId,allowAudio=false,adjustments=new Map(),attachments=new Map(),fps=30,clipShotIds=new Set()}={}){
+export function compileShots(draft,plan,frames,{sceneId,shotId,allowAudio=false,adjustments=new Map(),attachments=new Map(),fps=30,clipShotIds=new Set(),visualEffects=[]}={}){
   const source=structuredClone(draft);
   // Retain preceding scenes for continuity of loop phase. Validate only the chosen shots as blockers for scene-by-scene work.
   const selected=new Set(source.scenes.flatMap(s=>(s.production?.shots??[]).filter(q=>(!sceneId||s.production.id===sceneId)&&(!shotId||q.id===shotId)).map(q=>q.id)));
@@ -59,6 +60,14 @@ export function compileShots(draft,plan,frames,{sceneId,shotId,allowAudio=false,
       const cameraOverride=adjustments.get(camera?.id)?.camera;
       if(cameraOverride)Object.assign(cam,cameraOverride);
       const effects=[];
+      for(const saved of visualEffects.filter(row=>row.shotId===shot.id)){
+        const preset=motionEffectById.get(saved.presetId);
+        if(!preset)fail('A saved visual effect is no longer supported. Remove it from '+shot.title+' before previewing.');
+        if(saved.maskId&&saved.maskStatus!=='approved')fail('A saved subject mask needs fresh approval before it can be rendered in '+shot.title+'.');
+        effects.push({id:saved.id,presetId:preset.id,kind:preset.kind,start:saved.start,end:saved.end,intensity:saved.intensity,direction:saved.direction,speed:saved.speed,
+          ...(saved.maskFrames?.length?{maskFrames:saved.maskFrames.map(frame=>({src:'/api/assets/'+encodeURIComponent(frame.assetId),at:frame.at}))}:
+            saved.maskAssetId?{maskSrc:'/api/assets/'+encodeURIComponent(saved.maskAssetId)}:{})});
+      }
       const actionEvents=[],actionWarnings=[];
       shot.sequences=layers.flatMap(s=>{
         const r=perSeq.get(s.id), adjustment=adjustments.get(s.id), intensity=adjustment?.intensity??1;

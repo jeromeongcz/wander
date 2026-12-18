@@ -75,7 +75,8 @@ export function SequencePlayer({data,format,seek,onPosition,states,title='Shot P
       if(shot?.sourceVideo)return new Set<string>();
       if(shot?.stills){const src=stillAt(shot.stills,t-shot.playStart)?.src;return new Set(src?[src]:[]);}
       if(shot?.sourceIntervals?.length&&intervalSource(shot,t-shot.playStart).kind==='clip')return new Set<string>();
-      return new Set(shot?.layers.flatMap(l=>sequenceFramesAt(l,t-shot.playStart+(shot.sourceOffset??0),shot.fps??data.fps??30).map(x=>x.frame.src))??[]);
+      return new Set([...(shot?.layers.flatMap(l=>sequenceFramesAt(l,t-shot.playStart+(shot.sourceOffset??0),shot.fps??data.fps??30).map(x=>x.frame.src))??[]),
+        ...(shot?.effects.flatMap(effect=>[...(effect.maskSrc?[effect.maskSrc]:[]),...(effect.maskFrames??[]).map(frame=>frame.src)])??[])]);
     };
     const load=(id:string)=>{
       if(pool.has(id)||pending.has(id)||failed.has(id)||pending.size>=6)return;

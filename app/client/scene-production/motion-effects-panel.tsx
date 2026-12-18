@@ -1,0 +1,98 @@
+import {useEffect,useMemo,useRef,useState} from 'react';
+import {Sparkles,Trash2} from 'lucide-react';
+import {request} from '../api.ts';
+import type {Job} from '../../shared/model.ts';
+import type {MotionEffectPreset} from '../../shared/motion-effects.ts';
+import {motionEffectById} from '../../shared/motion-effects.ts';
+import {MotionEffectLibrary} from '../motion-effect-library.tsx';
+import type {Production} from './use-production.ts';
+import {Sam2ModelsPanel,Sam2SubjectMaskPanel} from './sam2-models-panel.tsx';
+
+type Proposal={jobId:string;version:number;request:string;shotIds:string[];stale:boolean;applied:boolean;proposal:{shots:{shotId:string;effects:{presetId:string;start:number;end:number;intensity:number;direction:number;speed:number}[]}[]}};
+const wait=()=>new Promise(resolve=>window.setTimeout(resolve,900));
+
+/** Natural-language effect design, review, and application to existing deterministic rendering. */
+export function MotionEffectsPanel({production:p}:{production:Production}){
+  const {project,sheet,base,scene,shot,scopedShots,act,busy,work,setWork,setPreview,cancelProductionJob}=p;
+  const [requestText,setRequestText]=useState(''),[scope,setScope]=useState<'selection'|'shot'|'scenes'|'project'>('selection');
+  const [selectedScenes,setSelectedScenes]=useState<string[]>([]),[proposal,setProposal]=useState<Proposal|null>(null),[chosen,setChosen]=useState<string[]>([]),[job,setJob]=useState(''),[error,setError]=useState('');
+  const live=useRef(true),sceneRows=useMemo(()=>[...new Map((sheet?.shots??[]).map(q=>[q.sceneId,{id:q.sceneId,title:q.sceneTitle}])).values()],[sheet]);
+  const selectedScene=scene&&scene!=='auto'?scene:sceneRows[0]?.id??'';
+  const targetShots=useMemo(()=>{
+    const all=sheet?.shots??[];
+    if(scope==='project')return all;
+    if(scope==='shot')return shot?all.filter(q=>q.id===shot):[];
+    if(scope==='scenes')return all.filter(q=>selectedScenes.includes(q.sceneId));
+    if(shot)return all.filter(q=>q.id===shot);
+    return selectedScene?all.filter(q=>q.sceneId===selectedScene):[];
+  },[sheet,scope,shot,selectedScenes,selectedScene]);
+  const currentInstances=scopedShots.flatMap(q=>(q.visualEffects??[]).map(effect=>({shot:q,effect})));
+  const targetIds=targetShots.map(q=>q.id);
+  const subjectShotId=shot&&shot!=='auto'&&targetShots.some(q=>q.id===shot)?shot:targetShots.length===1?targetShots[0]?.id:undefined;
+  useEffect(()=>{live.current=true;const id=localStorage.getItem('wanderhub.motion-effects.'+project.id);if(id){request<Proposal|null>(base+'/effects/proposals/'+id).then(value=>{if(live.current&&value){setProposal(value);setJob(id);setChosen(value.proposal.shots.flatMap(row=>row.effects.map((_,index)=>row.shotId+':'+index)));}}).catch(()=>{});}return()=>{live.current=false;};},[project.id,base]);
+  async function suggest(){
+    if(!requestText.trim()||!targetIds.length||busy)return;
+    setError('');setProposal(null);setWork('Starting effect recommendation');
+    try{
+      const started=await request<{id:string}>(base+'/effects/propose',{request:requestText.trim(),shotIds:targetIds});
+      setJob(started.id);localStorage.setItem('wanderhub.motion-effects.'+project.id,started.id);
+      while(live.current){
+        const state=await request<{jobs:Job[]}>('/state?project='+encodeURIComponent(project.id));
+        const current=state.jobs.find(item=>item.id===started.id);
+        if(!current)throw new Error('The effect request disappeared from Jobs. Check the project Job Queue.');
+        if(current.state==='failed'||current.state==='cancelled'||current.state==='limit'||current.state==='interrupted')throw new Error(current.detail??current.stage);
+        if(current.state==='completed'){
+          const value=await request<Proposal>(base+'/effects/proposals/'+started.id);
+          setProposal(value);setChosen(value.proposal.shots.flatMap(row=>row.effects.map((_,index)=>row.shotId+':'+index)));
+          setWork('');p.setStatus('Effect suggestions are ready to review. Nothing has been applied yet.');return;
+        }
+        setWork(current.stage||'Waiting for AI effect suggestions');await wait();
+      }
+    }catch(e){if(live.current){setError(e instanceof Error?e.message:'Could not request effect suggestions.');setWork('');}}
+  }
+  const proposalChoices=proposal?.proposal.shots.flatMap(row=>row.effects.map((effect,index)=>({shotId:row.shotId,index,key:row.shotId+':'+index,effect,shot:sheet?.shots.find(q=>q.id===row.shotId)})))??[];
+  const applyProposal=()=>{
+    if(!proposal||!chosen.length)return;
+    void act('Applying reviewed effects','/effects/apply',{confirm:true,jobId:proposal.jobId,choices:chosen.map(key=>{const [shotId,index]=key.split(':');return {shotId,index:Number(index)};})}).then(()=>{setProposal(null);localStorage.removeItem('wanderhub.motion-effects.'+project.id);setPreview(null);});
+  };
+  const applyPreset=(preset:MotionEffectPreset)=>{
+    if(!targetIds.length)return;
+    void act('Applying '+preset.name,'/effects/library',{confirm:true,shotIds:targetIds,presetId:preset.id,intensity:.55});
+  };
+  const remove=(instanceId:string)=>void act('Removing motion effect','/effects/remove',{instanceId});
+  return <section className="motion-effects-workflow" aria-label="Visual motion effects">
+    <Sam2ModelsPanel/>
+    <Sam2SubjectMaskPanel projectId={project.id} shotId={subjectShotId} shotSeconds={targetShots.find(q=>q.id===subjectShotId)?.seconds} frames={sheet?.assets??[]}
+      onApply={(maskId,presetId)=>{if(subjectShotId)void act('Applying subject effect','/effects/library',{confirm:true,shotIds:[subjectShotId],presetId,intensity:.55,maskId});}}/>
+    <section className="panel motion-effects-request">
+      <div className="line"><h2><Sparkles size={18}/> Describe the effect</h2><small>AI suggestion · local rendering</small></div>
+      <p className="muted">Describe the look you want. WanderHub will suggest allowlisted effects; review them before applying. Existing artwork, script, movement, camera, and shot duration stay unchanged.</p>
+      <label>Visual effect request<textarea aria-label="Visual effect request" maxLength={1200} rows={3} value={requestText} onChange={event=>setRequestText(event.target.value)} placeholder="Add a gentle mist drifting across the village street, with a few warm embers near the lantern."/></label>
+      <label>Apply suggestions to<select aria-label="Effect scope" value={scope} onChange={event=>setScope(event.target.value as typeof scope)}>
+        <option value="selection">Current scene or shot</option><option value="shot" disabled={!shot}>Selected shot</option><option value="scenes">Selected scenes</option><option value="project">All scenes</option>
+      </select></label>
+      {scope==='scenes'&&<fieldset className="motion-effect-scene-list"><legend>Select scenes</legend>{sceneRows.map(row=><label key={row.id}><input type="checkbox" checked={selectedScenes.includes(row.id)} onChange={event=>setSelectedScenes(old=>event.target.checked?[...new Set([...old,row.id])]:old.filter(id=>id!==row.id))}/>{row.title}</label>)}</fieldset>}
+      <small className="muted">{targetShots.length} shot{targetShots.length===1?'':'s'} selected. Effects currently cover the whole frame; subject and region targeting depends on reviewed masks in Phase 2.</small>
+      <div className="inline"><button type="button" className="primary" disabled={busy||!requestText.trim()||!targetShots.length} onClick={()=>void suggest()}>Recommend Suitable Effects</button>
+        {job&&work&&<button type="button" className="subtle" onClick={()=>void cancelProductionJob(job)}>Cancel request</button>}</div>
+      {error&&<p className="error" role="alert">{error}</p>}
+      {proposal&&<section className="motion-effect-proposal" aria-label="Effect proposal review">
+        <div className="line"><h3>Review suggested effects</h3><span className={proposal.stale?'tag failed':'tag'}>{proposal.stale?'Plan changed':'Pending review'}</span></div>
+        {proposal.stale&&<p className="error" role="alert">The shot plan changed. Request a fresh proposal before applying it.</p>}
+        {proposalChoices.map(({shotId,index,key,effect,shot:target})=>{
+          const preset=motionEffectById.get(effect.presetId as MotionEffectPreset['id']);return <label className="motion-effect-suggestion" key={key}><input type="checkbox" checked={chosen.includes(key)} disabled={proposal.stale||proposal.applied} onChange={event=>setChosen(old=>event.target.checked?[...old,key]:old.filter(x=>x!==key))}/>
+            <span><strong>{preset?.name??effect.presetId}</strong><small>{target?.sceneTitle} · {target?.title} · {effect.start.toFixed(2)}–{effect.end.toFixed(2)}s · {Math.round(effect.intensity*100)}%</small></span></label>;
+        })}
+        {!proposalChoices.length&&<p className="muted">No supported effects were suggested. Try a more specific request or browse the library.</p>}
+        <small className="muted">Applying creates a new pending motion review. It does not overwrite artwork or approve a shot.</small>
+        <button type="button" className="primary" disabled={busy||proposal.stale||proposal.applied||!chosen.length} onClick={applyProposal}>Apply selected effects</button>
+      </section>}
+    </section>
+    <details className="panel motion-effects-library"><summary><strong>Browse Effect Library</strong><small>Built-in reusable presets</small></summary><MotionEffectLibrary onApply={applyPreset} disabled={busy||!targetIds.length}/></details>
+    <section className="panel motion-effects-current"><div className="line"><h3>Effects in current selection</h3><small>{currentInstances.length} active</small></div>
+      {!currentInstances.length&&<p className="muted">No visual effects are applied to the current scene or shot selection.</p>}
+      {currentInstances.map(({shot:target,effect})=><div className="motion-effect-row" key={effect.id}><span><strong>{motionEffectById.get(effect.presetId)?.name??effect.presetId}</strong><small>{target.title} · {effect.start.toFixed(2)}–{effect.end.toFixed(2)}s · Pending motion review</small></span><button className="icon" type="button" aria-label={'Remove '+(motionEffectById.get(effect.presetId)?.name??'effect')+' from '+target.title} disabled={busy} onClick={()=>remove(effect.id)}><Trash2 size={16}/></button></div>)}
+      <small className="muted">Preview and confirm motion review for each affected shot before approving production.</small>
+    </section>
+  </section>;
+}

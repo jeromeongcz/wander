@@ -1,0 +1,129 @@
+import {useCallback,useEffect,useRef,useState} from 'react';
+import {request} from '../api.ts';
+import {motionEffectCatalog,type MotionEffectPreset} from '../../shared/motion-effects.ts';
+import type {Frame} from './production-types.ts';
+
+type Entry={id:string;name:string;description:string;version:string;source:string;downloadBytes:number;installedBytes:number;
+  sha256:string;license:string;compatibility:{label:string;explanation:string};installation:null|{id:string;version:string;state:string;integrityStatus:string;installedBytes:number|null;runtimeStatus:string;lastError:string|null}};
+type Operation={id:string;catalog_id:string;state:string;stage:string;done:number|null;total:number|null;detail:string|null};
+type Catalog={runtime:{state:string;validated:boolean;detail:string;python?:string;torch?:string;torchvision?:string;acceleration?:{mps?:boolean;cuda?:boolean}};entries:Entry[];operations:Operation[];upstream:{revision:string;windows:string;install:string}};
+type Plan={planId:string;catalogId:string;name:string;version:string;action:string;source?:string;downloadBytes?:number;installedBytes?:number;temporaryBytes?:number;
+  recoverableBytes?:number;license?:string;commercialEligibility?:string;installRoot?:string;dependencies?:string[];remove?:string[];preserve?:string[];consequence:string;
+  requirements?:{python:string;torch:string;torchvision:string;runtime:string;windows:string;acceleration:string}};
+const size=(bytes:number|null|undefined)=>bytes==null?'Unknown':bytes>=1024**3?(bytes/1024**3).toFixed(2)+' GB':Math.round(bytes/1024**2)+' MB';
+
+/** Explicit, local-confirmation workflow for pinned SAM2.1 checkpoint files. */
+export function Sam2ModelsPanel(){
+  const [catalog,setCatalog]=useState<Catalog|null>(null),[plan,setPlan]=useState<Plan|null>(null),[ack,setAck]=useState(false),[busy,setBusy]=useState(false),[error,setError]=useState('');
+  const refresh=useCallback(()=>request<Catalog>('/motion-effects/sam2').then(setCatalog).catch(e=>setError(e instanceof Error?e.message:'Could not read the SAM 2 catalog.')) ,[]);
+  useEffect(()=>{void refresh();},[refresh]);
+  useEffect(()=>{if(!catalog?.operations.some(row=>row.state==='running'||row.state==='queued'))return;const timer=window.setInterval(()=>void refresh(),1400);return()=>window.clearInterval(timer);},[catalog,refresh]);
+  const review=async(entry:Entry,action:'install'|'remove')=>{setError('');setBusy(true);try{setPlan(await request<Plan>('/motion-effects/sam2/plan',{catalogId:entry.id,action}));setAck(false);}catch(e){setError(e instanceof Error?e.message:'Could not prepare the SAM 2 operation.');}finally{setBusy(false);}};
+  const confirm=async()=>{if(!plan)return;setBusy(true);setError('');try{if(plan.action==='install')await request('/motion-effects/sam2/install',{catalogId:plan.catalogId,planId:plan.planId,confirm:true,licenseAcknowledged:ack});else await request('/motion-effects/sam2/remove',{catalogId:plan.catalogId,planId:plan.planId,confirm:true});setPlan(null);await refresh();}catch(e){setError(e instanceof Error?e.message:'SAM 2 operation failed.');}finally{setBusy(false);}};
+  const cancel=async(entry:Entry)=>{setBusy(true);try{await request('/motion-effects/sam2/cancel',{catalogId:entry.id});await refresh();}catch(e){setError(e instanceof Error?e.message:'Could not cancel the download.');}finally{setBusy(false);}};
+  const checkRuntime=async()=>{setBusy(true);setError('');try{await request('/motion-effects/sam2/runtime-check',{});await refresh();}catch(e){setError(e instanceof Error?e.message:'Could not check the local runtime.');}finally{setBusy(false);}};
+  return <section className="panel sam2-manager" aria-label="SAM 2 subject tools">
+    <div className="line"><div><h3>SAM 2 subject tools</h3><p className="muted">Manage optional SAM 2.1 checkpoints. SAM supports segmentation and tracking; it does not generate motion or simulate physics.</p></div><button type="button" onClick={()=>void refresh()} disabled={busy}>Refresh</button></div>
+    <p className="sam2-runtime"><strong>Runtime:</strong> {catalog?.runtime.detail??'Checking catalog…'} <span className="tag">Not inference-validated</span></p>
+    <button type="button" disabled={busy} onClick={()=>void checkRuntime()}>Check local SAM 2 runtime</button>
+    {catalog?.entries.map(entry=>{const installed=entry.installation&&entry.installation.state!=='uninstalled';const op=catalog.operations.find(row=>row.catalog_id===entry.id&&(row.state==='running'||row.state==='queued'));
+      return <article className="sam2-model" key={entry.id}><div><strong>{entry.name}</strong><small>{entry.compatibility.label} · {entry.compatibility.explanation}</small><small>{size(entry.downloadBytes)} download · {entry.license} · version {entry.version.slice(0,12)}</small>
+        {installed&&<small>Checkpoint {entry.installation?.integrityStatus} · {entry.installation?.state}; runtime remains unvalidated</small>}
+        {op&&<small role="status">{op.stage}{typeof op.done==='number'&&typeof op.total==='number'&&op.total?` · ${Math.round(op.done/op.total*100)}%`:''}{op.detail?` · ${op.detail}`:''}</small>}
+      </div><div className="inline">
+        {!installed&&!op&&<button type="button" disabled={busy||entry.compatibility.label==='Incompatible'} onClick={()=>void review(entry,'install')}>Review installation</button>}
+        {installed&&!op&&<button type="button" disabled={busy} onClick={()=>void review(entry,'remove')}>Review removal</button>}
+        {op&&<button type="button" disabled={busy} onClick={()=>void cancel(entry)}>Cancel download</button>}
+      </div></article>;
+    })}
+    {error&&<p role="alert" className="error">{error}</p>}
+    {plan&&<div className="audio-model-backdrop"><div className="audio-model-confirm" role="dialog" aria-modal="true" aria-labelledby="sam2-operation-title">
+      <h3 id="sam2-operation-title">{plan.action==='install'?'Install SAM 2.1 checkpoint?':'Remove SAM 2.1 checkpoint?'}</h3><p><strong>{plan.name}</strong> · {plan.version}</p>
+      {plan.action==='install'?<dl><dt>Verified source</dt><dd><a href={plan.source} target="_blank" rel="noreferrer">Pinned Hugging Face artifact</a></dd><dt>Download</dt><dd>{size(plan.downloadBytes)}</dd><dt>Temporary storage</dt><dd>{size(plan.temporaryBytes)}</dd><dt>Managed location</dt><dd>{plan.installRoot}</dd><dt>License</dt><dd>{plan.license} · {plan.commercialEligibility}</dd><dt>Requirements</dt><dd>{plan.requirements?.python}; PyTorch {plan.requirements?.torch}; TorchVision {plan.requirements?.torchvision}</dd><dt>Acceleration</dt><dd>{plan.requirements?.acceleration}</dd></dl>:<><p>Recoverable storage: {size(plan.recoverableBytes)}</p><p>Will remove only the managed checkpoint file. Preserved: {plan.preserve?.join(', ')}.</p></>}
+      <p>{plan.consequence}</p>
+      {plan.action==='install'&&<label className="sam2-license-ack"><input type="checkbox" checked={ack} onChange={event=>setAck(event.target.checked)}/> I have reviewed the Apache-2.0 license and model source.</label>}
+      {error&&<p role="alert" className="error">{error}</p>}
+      <div className="inline"><button type="button" className="primary" disabled={busy||(plan.action==='install'&&!ack)} onClick={()=>void confirm()}>{busy?'Working…':plan.action==='install'?'Confirm download':'Confirm removal'}</button><button type="button" disabled={busy} onClick={()=>setPlan(null)}>Cancel</button></div>
+    </div></div>}
+  </section>;
+}
+
+type Mask={id:string;shotId:string;sourceAssetId:string;maskAssetId:string;modelId:string;modelVersion:string;device:string;score:number;status:'pending'|'approved'|'rejected';review:string;maskName:string;trackingId?:string|null;trackTime?:number|null;sourceVideoId?:string|null};
+type ShotVideo={shotId:string;active:boolean;candidateId?:string;mime?:string;trimStartSeconds?:number};
+/** Point-prompt segmentation creates a new mask asset; every result remains pending until reviewed. */
+export function Sam2SubjectMaskPanel({projectId,shotId,shotSeconds,frames,onApply}:{projectId:string;shotId?:string;shotSeconds?:number;frames:Frame[];onApply:(maskId:string,presetId:MotionEffectPreset['id'])=>void}){
+  const [catalog,setCatalog]=useState<Catalog|null>(null),[masks,setMasks]=useState<Mask[]>([]),[source,setSource]=useState(''),[model,setModel]=useState(''),[device,setDevice]=useState<'cpu'|'mps'|'cuda'>('cpu');
+  const [points,setPoints]=useState<{x:number;y:number;label:'include'|'exclude'}[]>([]),[videoPoints,setVideoPoints]=useState<{x:number;y:number;label:'include'|'exclude'}[]>([]),[label,setLabel]=useState<'include'|'exclude'>('include'),[preset,setPreset]=useState<MotionEffectPreset['id']>('atmosphere.fog'),[error,setError]=useState(''),[busy,setBusy]=useState(false),[trackAssets,setTrackAssets]=useState<string[]>([]),[anchor,setAnchor]=useState(0),[shotVideo,setShotVideo]=useState<ShotVideo|null>(null),[videoAnchor,setVideoAnchor]=useState(0);
+  const videoRef=useRef<HTMLVideoElement>(null),videoCanvas=useRef<HTMLCanvasElement>(null);
+  const choices=frames.filter(frame=>frame.binding?.asset_id&&frame.uses.some(use=>use.shotId===shotId));
+  const installed=catalog?.entries.filter(entry=>entry.installation&&entry.installation.state!=='uninstalled')??[];
+  const refresh=useCallback(async()=>{try{
+    const [info,review,video]=await Promise.all([request<Catalog>('/motion-effects/sam2'),shotId?request<Mask[]>(`/projects/${projectId}/sequences/sam2/masks?shotId=${encodeURIComponent(shotId)}`):Promise.resolve([]),shotId?request<ShotVideo>(`/projects/${projectId}/shots/${encodeURIComponent(shotId)}/source-video`):Promise.resolve(null)]);
+    setCatalog(info);setMasks(review);setShotVideo(video);setModel(current=>info.entries.some(entry=>entry.id===current&&entry.installation&&entry.installation.state!=='uninstalled')?current:info.entries.find(entry=>entry.installation&&entry.installation.state!=='uninstalled')?.id??'');
+  }catch(e){setError(e instanceof Error?e.message:'Could not load subject masks.');}},[projectId,shotId]);
+  useEffect(()=>{setPoints([]);setVideoPoints([]);setSource('');setTrackAssets([]);setAnchor(0);setVideoAnchor(0);void refresh();},[refresh]);
+  const selected=choices.find(frame=>frame.binding?.asset_id===source)??choices[0];
+  const promptFrame=trackAssets.length>1?choices.find(frame=>frame.binding?.asset_id===trackAssets[anchor]):selected;
+  const addPoint=(event:React.MouseEvent<HTMLImageElement>)=>{
+    const image=event.currentTarget,rect=image.getBoundingClientRect(),scale=Math.min(rect.width/image.naturalWidth,rect.height/image.naturalHeight),width=image.naturalWidth*scale,height=image.naturalHeight*scale;
+    const x=(event.clientX-rect.left-(rect.width-width)/2)/width,y=(event.clientY-rect.top-(rect.height-height)/2)/height;
+    if(x>=0&&x<=1&&y>=0&&y<=1)setPoints(old=>[...old,{x,y,label}].slice(-24));
+  };
+  const drawVideoFrame=()=>{const video=videoRef.current,canvas=videoCanvas.current;if(!video||!canvas||!video.videoWidth||!video.videoHeight)return;
+    const scale=Math.min(1,1024/video.videoWidth);canvas.width=Math.round(video.videoWidth*scale);canvas.height=Math.round(video.videoHeight*scale);
+    const context=canvas.getContext('2d');if(context)context.drawImage(video,0,0,canvas.width,canvas.height);
+  };
+  const addVideoPoint=(event:React.MouseEvent<HTMLCanvasElement>)=>{const canvas=event.currentTarget,rect=canvas.getBoundingClientRect(),scale=Math.min(rect.width/canvas.width,rect.height/canvas.height),width=canvas.width*scale,height=canvas.height*scale;
+    const x=(event.clientX-rect.left-(rect.width-width)/2)/width,y=(event.clientY-rect.top-(rect.height-height)/2)/height;
+    if(x>=0&&x<=1&&y>=0&&y<=1)setVideoPoints(old=>[...old,{x,y,label}].slice(-24));
+  };
+  const trackVideo=async()=>{if(!shotId||!shotVideo?.active||!model||!videoPoints.length)return;setBusy(true);setError('');try{
+    await request(`/projects/${projectId}/sequences/sam2/track-video`,{shotId,anchorTime:videoAnchor,modelId:model,device,points:videoPoints});setVideoPoints([]);await refresh();
+  }catch(e){setError(e instanceof Error?e.message:'SAM 2 uploaded-video tracking failed.');}finally{setBusy(false);}};
+  const videoOffset=shotVideo?.trimStartSeconds??0,videoAnchorLimit=Math.max(0,(shotSeconds??Number.MAX_SAFE_INTEGER)-0.001);
+  const updateVideoAnchor=(time:number)=>setVideoAnchor(Math.max(0,Math.min(videoAnchorLimit,time-videoOffset)));
+  const segment=async()=>{if(!shotId||!selected?.binding||!model||!points.length)return;setBusy(true);setError('');try{
+    await request(`/projects/${projectId}/sequences/sam2/segment`,{shotId,sourceAssetId:selected.binding.asset_id,modelId:model,device,points});setPoints([]);await refresh();
+  }catch(e){setError(e instanceof Error?e.message:'SAM 2 segmentation failed.');}finally{setBusy(false);}};
+  const track=async()=>{if(!shotId||trackAssets.length<2||!model||!points.length)return;setBusy(true);setError('');try{
+    await request(`/projects/${projectId}/sequences/sam2/track`,{shotId,sourceAssetIds:trackAssets,anchorIndex:anchor,modelId:model,device,points});setPoints([]);await refresh();
+  }catch(e){setError(e instanceof Error?e.message:'SAM 2 tracking failed.');}finally{setBusy(false);}};
+  const decide=async(mask:Mask,action:'approve'|'reject')=>{setBusy(true);setError('');try{
+    await request(`/projects/${projectId}/sequences/sam2/masks/${mask.id}/${action}`,{confirm:true,note:action==='approve'?'Reviewed in Motion & Animation':''});await refresh();
+  }catch(e){setError(e instanceof Error?e.message:'Could not save the mask review.');}finally{setBusy(false);}};
+  return <section className="sam2-subject-panel" aria-label="Subject segmentation and mask review">
+    <h4>Subject masks · {shotId?'selected shot':'select a shot'}</h4>
+    {!shotId?<p className="muted">Choose one shot in the editor to segment or track a subject.</p>:!choices.length&&!shotVideo?.active?<p className="muted">This shot has no saved image or approved full-shot video. Save an image or approve an uploaded video first.</p>:<>
+      <div className="inline"><label>Checkpoint<select value={model} onChange={event=>setModel(event.target.value)}><option value="">Choose installed checkpoint</option>{installed.map(entry=><option key={entry.id} value={entry.id}>{entry.name} · {entry.installation?.state}</option>)}</select></label>
+        <label>Compute device<select value={device} onChange={event=>setDevice(event.target.value as typeof device)}><option value="cpu">CPU</option>{catalog?.runtime.acceleration?.mps&&<option value="mps">Metal (MPS)</option>}{catalog?.runtime.acceleration?.cuda&&<option value="cuda">CUDA</option>}</select></label></div>
+      <div className="inline"><button type="button" aria-pressed={label==='include'} onClick={()=>setLabel('include')}>Include point</button><button type="button" aria-pressed={label==='exclude'} onClick={()=>setLabel('exclude')}>Exclude point</button></div>
+      {shotVideo?.active&&shotVideo.candidateId&&<div className="sam2-video-track">
+        <h5>Track in approved full-shot video</h5><p className="muted">Choose a frame, add include or exclude points, then track the subject through the shot. Every resulting mask is separate and requires review.</p>
+        <video ref={videoRef} controls muted playsInline preload="metadata" src={`/api/projects/${encodeURIComponent(projectId)}/media-candidates/${encodeURIComponent(shotVideo.candidateId)}/file`} onLoadedData={()=>{const v=videoRef.current;if(v){v.currentTime=videoOffset;}drawVideoFrame();}} onSeeked={()=>{drawVideoFrame();const v=videoRef.current;if(v)updateVideoAnchor(v.currentTime);}} onTimeUpdate={()=>{const v=videoRef.current;if(v){const end=videoOffset+(shotSeconds??Number.MAX_SAFE_INTEGER);if(v.currentTime>=end){v.pause();v.currentTime=end;}updateVideoAnchor(v.currentTime);drawVideoFrame();}}} />
+        <canvas ref={videoCanvas} aria-label="Video frame prompt surface. Click to add an include or exclude point." onClick={addVideoPoint} onPointerUp={drawVideoFrame}/>
+        <small>Anchor at {videoAnchor.toFixed(2)}s of shot · click the frame to add the selected prompt type.</small>
+        <small>{videoPoints.length}/24 video prompt points</small>
+        <button type="button" className="primary" disabled={busy||!installed.length||!model||!videoPoints.length} onClick={()=>void trackVideo()}>{busy?'Tracking…':'Track subject through uploaded video'}</button>
+      </div>}
+      {!!choices.length&&<>
+      <label>Source image<select value={source||choices[0]?.binding?.asset_id||''} onChange={event=>setSource(event.target.value)}>{choices.map(frame=><option key={frame.binding!.asset_id} value={frame.binding!.asset_id}>{frame.role} · {frame.uses[0]?.sequenceId??frame.fingerprint.slice(0,8)}</option>)}</select></label>
+      {promptFrame?.binding&&<div className="sam2-point-image"><img src={'/api/assets/'+encodeURIComponent(promptFrame.binding.asset_id)} alt="Click to add subject include or exclude points" onClick={addPoint}/><small>{trackAssets.length>1?'Add tracking prompts on the selected anchor state.':'Tap the subject to add a point. Add include and exclude points to refine the result.'}</small></div>}
+      <details className="sam2-track-frames"><summary>Track across saved visual states</summary><p className="muted">Select 2–24 saved images from this shot in timeline order. SAM 2 propagates the selected subject and creates a separately reviewed mask for each state.</p>
+        {choices.map((frame,index)=>{const id=frame.binding!.asset_id;return <label key={id}><input type="checkbox" checked={trackAssets.includes(id)} onChange={event=>setTrackAssets(old=>event.target.checked?[...choices.filter(x=>old.includes(x.binding!.asset_id)||x.binding!.asset_id===id).map(x=>x.binding!.asset_id)]:old.filter(x=>x!==id))}/>{index+1}. {frame.role} · {frame.uses[0]?.sequenceId??frame.fingerprint.slice(0,8)}</label>;})}
+        <label>Anchor visual state<select value={anchor} onChange={event=>setAnchor(Number(event.target.value))}>{trackAssets.map((id,index)=><option value={index} key={id}>Selected state {index+1}</option>)}</select></label>
+        <button type="button" disabled={busy||trackAssets.length<2||!points.length||!model||!installed.length} onClick={()=>void track()}>{busy?'Tracking…':'Track subject across selected states'}</button>
+      </details>
+      <div className="inline"><small>{points.length}/24 image prompt points</small></div>
+      <ul className="sam2-points">{points.map((point,index)=><li key={index}>{point.label} · {Math.round(point.x*100)}%, {Math.round(point.y*100)}% <button type="button" onClick={()=>setPoints(old=>old.filter((_,i)=>i!==index))}>Remove</button></li>)}</ul>
+      <button type="button" className="primary" disabled={busy||!installed.length||!model||!points.length} onClick={()=>void segment()}>{busy?'Segmenting…':'Create new mask for review'}</button>
+      <p className="muted">Every run creates separate mask versions. Source images remain unchanged. Device choice is explicit; unavailable devices fail without fallback. Tracking runs only across the visual states you select.</p></>}
+      <h4>Mask review</h4>
+      {!masks.length&&<p className="muted">No subject masks for this shot yet.</p>}
+      {masks.map(mask=><article className="sam2-mask-review" key={mask.id}><img src={'/api/assets/'+encodeURIComponent(mask.maskAssetId)} alt="Generated subject mask"/><div><strong>{mask.status==='pending'?'Pending review':mask.status==='approved'?'Approved mask':'Rejected mask'}{mask.trackingId?` · tracked state at ${mask.trackTime?.toFixed(2)??'unknown'}s`:''}</strong>{mask.sourceVideoId&&<small>Source: approved uploaded video</small>}<small>{mask.modelId} · {mask.device} · model score {Math.round(mask.score*100)}% (review required)</small>{mask.review&&<small>{mask.review}</small>}
+        {mask.status==='pending'&&<div className="inline"><button type="button" disabled={busy} onClick={()=>void decide(mask,'approve')}>Approve mask</button><button type="button" disabled={busy} onClick={()=>void decide(mask,'reject')}>Reject mask</button></div>}
+        {mask.status==='approved'&&<div className="inline"><label>Effect<select value={preset} onChange={event=>setPreset(event.target.value as MotionEffectPreset['id'])}>{motionEffectCatalog.map(item=><option value={item.id} key={item.id}>{item.name}</option>)}</select></label><button type="button" disabled={busy} onClick={()=>onApply(mask.id,preset)}>Apply effect to this subject</button></div>}
+      </div></article>)}
+    </>}
+    {error&&<p className="error" role="alert">{error}</p>}
+  </section>;
+}

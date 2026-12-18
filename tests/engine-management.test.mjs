@@ -10,6 +10,7 @@ import { assessCompatibility } from '../app/server/engine-management/compatibili
 import { detectHardware } from '../app/server/engine-management/hardware-detection.mjs';
 import { createInstallationRegistry, restoredInstallationRow } from '../app/server/engine-management/installation-registry.mjs';
 import { createVerifiedInstaller } from '../app/server/engine-management/installer.mjs';
+import { downloadVerifiedArtifact } from '../app/server/engine-management/download-manager.mjs';
 import { uninstallManaged } from '../app/server/engine-management/uninstaller.mjs';
 import { createResourceManager } from '../app/server/engine-management/resource-manager.mjs';
 import { createEngineRegistry } from '../app/server/audio-production/engines/registry.mjs';
@@ -27,6 +28,23 @@ const fakeCatalog = [{
   license: 'MIT', commercialEligibility: 'eligible', installationMethod: 'verified-artifact', maintenance: 'supported', available: true,
   artifact: { version: 'v1', url: 'https://huggingface.co/example/model/resolve/v1/file.bin', filename: 'fixture.bin', bytes: bytes.length, sha256: digest },
 }];
+
+test('verified artifact downloads follow bounded HTTPS redirects only within approved hosts',async t=>{
+  const root=await mkdtemp(join(tmpdir(),'verified-redirect-'));t.after(()=>rm(root,{recursive:true,force:true}));
+  const calls=[];
+  const artifact={url:'https://huggingface.co/example/model/resolve/pinned/model.bin',filename:'model.bin',bytes:bytes.length,sha256:digest};
+  const result=await downloadVerifiedArtifact({artifact,destination:root,fetchFn:async(url,options)=>{
+    calls.push([String(url),options.redirect]);
+    if(calls.length===1)return new Response(null,{status:302,headers:{location:'https://cas-bridge.xethub.hf.co/opaque/model.bin'}});
+    return new Response(bytes);
+  }});
+  assert.equal(result.sha256,digest);assert.equal(calls.length,2);assert.ok(calls.every(row=>row[1]==='manual'));
+  let requested=0;
+  await assert.rejects(downloadVerifiedArtifact({artifact,destination:root,fetchFn:async()=>{
+    requested++;return new Response(null,{status:302,headers:{location:'http://127.0.0.1/private'}});
+  }}),/unapproved host/);
+  assert.equal(requested,1);
+});
 
 test('permanent catalog and installation records are separate', t => {
   const store = createStore(':memory:'); t.after(() => store.close());
@@ -66,7 +84,7 @@ test('verified artifact lifecycle requires the exact confirmation, verifies byte
   const registry = createInstallationRegistry({ store });
   let fetched = 0;
   const installer = createVerifiedInstaller({ store, root, catalog: fakeCatalog, registry, freeBytes: async () => 1024 * 1024,
-    fetchFn: async (_url, options) => { fetched++; assert.equal(options.redirect, 'error'); return new Response(bytes, { headers: { 'content-type': 'application/octet-stream', 'content-length': String(bytes.length) } }); } });
+    fetchFn: async (_url, options) => { fetched++; assert.equal(options.redirect, 'manual'); return new Response(bytes, { headers: { 'content-type': 'application/octet-stream', 'content-length': String(bytes.length) } }); } });
   const plan = installer.plan('fixture-whisper', 'v1');
   await assert.rejects(installer.install({ catalogId: 'fixture-whisper', version: 'v1', confirmedPlanId: 'old-plan' }), /Confirm the current installation plan/);
   assert.equal(fetched, 0);

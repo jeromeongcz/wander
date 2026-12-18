@@ -247,7 +247,10 @@ export async function renderNative(snapshot,{dir,media,signal,progress}){
       return out;
     }));
     const sequenceImages=new Map<string,HTMLImageElement>();
-    await Promise.all(sceneData.flatMap(s=>(s.sequence?.layers??[]).flatMap(l=>sequenceLayerFrames(l).map(async f=>{sequenceImages.set(f.src,await read(f.src));}))));
+    await Promise.all(sceneData.flatMap(s=>[
+      ...(s.sequence?.layers??[]).flatMap(l=>sequenceLayerFrames(l).map(async f=>{sequenceImages.set(f.src,await read(f.src));})),
+      ...(s.sequence?.effects??[]).flatMap(effect=>[...(effect.maskSrc?[effect.maskSrc]:[]),...(effect.maskFrames??[]).map(frame=>frame.src)].map(src=>read(src).then(image=>{sequenceImages.set(src,image);}))),
+    ]));
     const clock={t:0};
     function frame(){
       const t=Math.max(0,Math.min(clock.t,${timed.duration}-1e-6));
