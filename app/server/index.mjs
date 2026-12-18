@@ -202,11 +202,11 @@ export async function start({port=4318, dir=join(mainDir,'workspace'), developme
     ...engineOptions});
   const engineManager=createEngineManager({store,dir,voiceEngines,recognizer,publish,voiceStudio:{baseUrl:remoteEnvironment.WANDERHUB_VOICESTUDIO_URL,...engineManagerOptions.voiceStudio},...engineManagerOptions});
   await engineManager.installer.recover();
-  const voiceClones=createVoiceClones({store,library:audioLibrary,profiles:voiceProfiles,engines:voiceEngines,publish});
+  const voiceClones=createVoiceClones({store,library:audioLibrary,profiles:voiceProfiles,engines:voiceEngines,voiceStudio:engineManager.voiceStudio,media,publish});
   const enhancer=createEnhancer({store,library:audioLibrary,media,publish});
   const validation=createValidation({store,media,engines:voiceEngines,recognizer});
   const mixer=createMixer({store,library:audioLibrary,media,publish});
-  const narrations=createNarrations({store,library:audioLibrary,profiles:voiceProfiles,engines:voiceEngines,media,publish});
+  const narrations=createNarrations({store,library:audioLibrary,profiles:voiceProfiles,engines:voiceEngines,voiceStudio:engineManager.voiceStudio,media,publish});
   const exporter=await createExporter({store,dir,media,publish,motion,sound,creative,timeline,renderer,lock:heavyLock,sequences:sequenceProvider});
   const requirements=createRequirements({store,publish,artwork});
   const imagegen=createPictures({store,publish,requirements});
@@ -530,6 +530,19 @@ export async function start({port=4318, dir=join(mainDir,'workspace'), developme
       try{
         if(p==='/api/audio-production'&&method==='GET')return reply(res,200,{profiles:voiceProfiles.counts(),globalAssets:voiceProfiles.globalAssets(),globalJobs:voiceProfiles.globalJobs(),resources:await describeResources({recognizer,engines:voiceEngines})});
         if(p==='/api/audio-production/catalog'&&method==='GET')return reply(res,200,await engineManager.list());
+        if(p==='/api/audio-production/voicestudio/models/plan'&&method==='POST'){
+          if(!trustedLocalRequest(req,addr.port))throw new Fault(403,'VoiceStudio model management requires local confirmation on the WanderHub computer.');
+          const body=await jsonBody(req,4_000);return reply(res,200,await engineManager.modelPlan(body.repoId,body.action));
+        }
+        if(p==='/api/audio-production/voicestudio/models'&&method==='POST'){
+          if(!trustedLocalRequest(req,addr.port))throw new Fault(403,'VoiceStudio model management requires local confirmation on the WanderHub computer.');
+          return reply(res,202,await engineManager.modelAction(await jsonBody(req,4_000)));
+        }
+        const vsModelCancel=/^\/api\/audio-production\/voicestudio\/models\/cancel$/.test(p);
+        if(vsModelCancel&&method==='POST'){
+          if(!trustedLocalRequest(req,addr.port))throw new Fault(403,'VoiceStudio model management requires local confirmation on the WanderHub computer.');
+          return reply(res,200,await engineManager.cancelModel((await jsonBody(req,2_000)).repoId));
+        }
         if(p==='/api/audio-production/host'&&method==='GET')return reply(res,200,await engineManager.host());
         if(p==='/api/audio-production/installations'&&method==='GET')return reply(res,200,engineManager.installations.list());
         if(p==='/api/audio-production/profiles'&&method==='GET')return reply(res,200,voiceProfiles.list());

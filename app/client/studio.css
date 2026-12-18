@@ -2997,6 +2997,15 @@ button.danger{border-color:var(--bad);color:var(--bad)}
 .audio-engine-download{display:grid;gap:8px;justify-items:start}
 .audio-engine code{overflow-wrap:anywhere}
 .audio-engine-path{font-size:12px}
+.audio-model-list{list-style:none;padding:0;margin:8px 0;display:grid;gap:8px}
+.audio-model-list li{display:flex;align-items:center;justify-content:space-between;gap:12px;border:1px solid var(--border);border-radius:10px;padding:10px;min-width:0}
+.audio-model-list li>div{display:grid;gap:3px;min-width:0;overflow-wrap:anywhere}
+.audio-model-list small{display:block;font-size:12px}
+.audio-model-backdrop{position:fixed;z-index:1100;inset:0;background:rgb(8 8 17 / 88%);display:grid;place-items:center;padding:12px}
+.audio-model-confirm{width:min(560px,100%);max-height:min(85dvh,720px);overflow:auto;background:var(--surface);border:1px solid var(--border);border-radius:14px;padding:18px;box-shadow:0 16px 60px #0009}
+.audio-model-confirm dl{display:grid;grid-template-columns:minmax(90px,130px) 1fr;gap:6px 12px;overflow-wrap:anywhere}
+.audio-model-confirm dt{color:var(--muted)}.audio-model-confirm dd{margin:0}
+@media(max-width:560px){.audio-model-list li{align-items:flex-start;flex-direction:column}.audio-model-list li button{width:100%}.audio-model-confirm{padding:14px}}
 
 /* Audio Production tabs: one job per tab, numbered in the order the work is done. */
 .audio-tabs{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:6px;padding:6px;border:1px solid var(--border);border-radius:14px;background:var(--surface);position:sticky;top:calc(var(--top,60px) + 4px);z-index:4}

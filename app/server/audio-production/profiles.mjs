@@ -27,6 +27,8 @@ export function createVoiceProfiles({ store, now = () => Date.now(), dependencie
   // Voice testing (phase 5): when a version was last tested, and the reason given if it was approved without meeting the checks.
   for (const [column, type] of [['tested_at', 'INTEGER'], ['approval_note', 'TEXT'], ['revoked_at', 'INTEGER']])
     if (!all('PRAGMA table_info(voice_profile_versions)').some(c => c.name === column)) store.exec(`ALTER TABLE voice_profile_versions ADD COLUMN ${column} ${type}`);
+  for (const [column, type] of [['model_id', 'TEXT'], ['model_version', 'TEXT'], ['external_profile_id', 'TEXT']])
+    if (!all('PRAGMA table_info(voice_profile_versions)').some(c => c.name === column)) store.exec(`ALTER TABLE voice_profile_versions ADD COLUMN ${column} ${type}`);
 
   /** Test clips of one version and how they were rated, with what is still missing before approval. */
   function testsOf(versionId) {
@@ -45,6 +47,7 @@ export function createVoiceProfiles({ store, now = () => Date.now(), dependencie
   const versionOut = row => ({
     id: row.id, profileId: row.profile_id, version: row.version, state: row.state,
     engine: row.engine, engineVersion: row.engine_version,
+    modelId: row.model_id ?? null, modelVersion: row.model_version ?? null, externalProfileId: row.external_profile_id ?? null,
     settings: JSON.parse(row.settings), sourceAssetIds: JSON.parse(row.source_asset_ids),
     consent: row.consent_confirmed_at == null ? null
       : { confirmedAt: row.consent_confirmed_at, statement: row.consent_statement, recordVersion: row.consent_record_version },
@@ -67,7 +70,7 @@ export function createVoiceProfiles({ store, now = () => Date.now(), dependencie
     return profileOut(get('SELECT * FROM voice_profiles WHERE id=?', id));
   }
 
-  function addVersion(profileId, { engine, engineVersion, settings, sourceAssetIds, consent } = {}) {
+  function addVersion(profileId, { engine, engineVersion, modelId = null, modelVersion = null, externalProfileId = null, settings, sourceAssetIds, consent } = {}) {
     const profile = need(profileId);
     if (profile.state === 'archived') fail(409, 'This voice profile is archived.');
     const engineName = text(engine, 'The engine', 60);
@@ -81,9 +84,11 @@ export function createVoiceProfiles({ store, now = () => Date.now(), dependencie
     const id = randomUUID(), at = now();
     tx(() => {
       const next = (get('SELECT max(version) AS v FROM voice_profile_versions WHERE profile_id=?', profileId).v ?? 0) + 1;
-      run(`INSERT INTO voice_profile_versions(id,profile_id,version,state,engine,engine_version,settings,source_asset_ids,
-          consent_confirmed_at,consent_statement,consent_record_version,created) VALUES (?,?,?,?,?,?,?,?,?,?,?,?)`,
+      run(`INSERT INTO voice_profile_versions(id,profile_id,version,state,engine,engine_version,model_id,model_version,external_profile_id,settings,source_asset_ids,
+          consent_confirmed_at,consent_statement,consent_record_version,created) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`,
         id, profileId, next, 'draft', engineName, typeof engineVersion === 'string' ? engineVersion.slice(0, 60) : null,
+        typeof modelId === 'string' ? modelId.slice(0, 200) : null, typeof modelVersion === 'string' ? modelVersion.slice(0, 100) : null,
+        typeof externalProfileId === 'string' ? externalProfileId.slice(0, 200) : null,
         JSON.stringify(settings && typeof settings === 'object' ? settings : {}), JSON.stringify(sources), at, statement, CONSENT_RECORD_VERSION, at);
       run('UPDATE voice_profiles SET updated=? WHERE id=?', at, profileId);
     });
@@ -142,7 +147,9 @@ export function createVoiceProfiles({ store, now = () => Date.now(), dependencie
     if (row.revoked_at != null) fail(409, 'Permission to use this voice was revoked, so no new audio can be made with it.');
     if (row.state !== 'approved' || profile.state === 'archived') fail(409, 'Choose an approved voice. Test and approve it first.');
     if (!/^en(-|$)/.test(profile.language)) fail(400, 'Only English has been checked so far, so only English voices can narrate.');
-    return { versionId, profileName: profile.name, version: row.version, sourceAssetIds: JSON.parse(row.source_asset_ids) };
+    return { versionId, profileName: profile.name, version: row.version, engine: row.engine, engineVersion: row.engine_version,
+      modelId: row.model_id ?? null, modelVersion: row.model_version ?? null, externalProfileId: row.external_profile_id ?? null,
+      settings: JSON.parse(row.settings), sourceAssetIds: JSON.parse(row.source_asset_ids) };
   }
   /**
    * What speaking more audio in a version that is already in use needs. A version that was approved keeps working for whatever chose it,

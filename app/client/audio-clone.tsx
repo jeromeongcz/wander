@@ -6,7 +6,7 @@ import type { LibraryEntry } from './audio-library.tsx';
 
 type Brief = { id: string; name: string; kind: string; status: string; detail: string | null; duration: number; jobId: string | null };
 type Clone = { id: string; step: 'upload' | 'sample' | 'test' | 'approve'; profileId: string | null; name: string; improving: boolean;
-  recording: Brief | null; audio: Brief | null; versionId: string | null; sample: Brief | null; clips: { id: string; text: string }[] };
+  recording: Brief | null; audio: Brief | null; versionId: string | null; engine?: string; modelId?: string|null; sample: Brief | null; clips: { id: string; text: string }[] };
 type Version = { id: string; version: number; state: string; revokedAt: number | null; sourceAssetIds: string[] };
 type Profile = { id: string; name: string; language: string; state: 'draft' | 'approved' | 'archived'; versions: Version[] };
 type Engine = { state: 'ready' | 'setup' | 'unsupported' };
@@ -65,10 +65,16 @@ function SampleStep({ clone, jobs, entries, busy, act }: Common & { clone: Clone
   const [from, setFrom] = useState(''), [to, setTo] = useState('');
   const [name, setName] = useState(clone.name);
   const [agreed, setAgreed] = useState(false);
+  const [backend, setBackend] = useState('zonos3-mini');
+  const [modelId, setModelId] = useState('');
+  const [transcript, setTranscript] = useState('');
+  const [models, setModels] = useState<{repo_id:string;name?:string;installed?:boolean;revision?:string;engines?:string[];supported?:boolean;incomplete?:boolean}[]>([]);
+  useEffect(() => { void request<{externalDiscovery?:{catalog?:{models?:typeof models}}}>('/audio-production/catalog').then(r => setModels((r.externalDiscovery?.catalog?.models ?? []).filter(m => m.installed && m.supported !== false && !m.incomplete)), () => {}); }, []);
   const picked = choice ?? (candidates.length ? 0 : 'own');
   const window_ = picked === 'own' ? (from && to ? { start: Number(from), end: Number(to) } : null) : candidates[picked] ?? null;
   const job = analysis?.jobId ? jobs.find(j => j.id === analysis.jobId) : undefined;
-  const save = () => window_ && void act(() => request(`/audio-production/clones/${clone.id}/sample`, { start: window_.start, end: window_.end, name, consent: { confirmed: agreed, statement: STATEMENT } }));
+  const selectedModel = models.find(m => m.repo_id === modelId);
+  const save = () => window_ && void act(() => request(`/audio-production/clones/${clone.id}/sample`, { start: window_.start, end: window_.end, name, engine: backend, modelId: backend === 'voicestudio' ? modelId : undefined, modelVersion: selectedModel?.revision, modelEngine: selectedModel?.engines?.[0], transcript: backend === 'voicestudio' ? transcript : undefined, language: 'en', consent: { confirmed: agreed, statement: STATEMENT } }));
   return <form className="clone-step" onSubmit={e => { e.preventDefault(); save(); }}>
     <h3>Choose the part to copy</h3>
     <p className="muted">From “{clone.recording?.name}”. Listen, and pick a part where only this person is talking.</p>
@@ -89,9 +95,12 @@ function SampleStep({ clone, jobs, entries, busy, act }: Common & { clone: Clone
       </div>
     </fieldset>
     {!clone.profileId && <label className="clone-field">Name of this voice<input value={name} maxLength={80} placeholder="For example, Jerome" onChange={e => setName(e.target.value)} /></label>}
+    <label className="clone-field">Voice engine and model<select value={backend==='voicestudio' ? 'voicestudio:'+modelId : backend} onChange={e => { const value=e.target.value; if(value==='zonos3-mini')setBackend(value); else {setBackend('voicestudio');setModelId(value.slice('voicestudio:'.length));} }}>
+      <option value="zonos3-mini">ZONOS3-Mini (this computer)</option>{models.flatMap(m => (m.engines ?? []).map(engine => <option key={m.repo_id+engine} value={'voicestudio:'+m.repo_id}>{m.name ?? m.repo_id} · {engine}</option>))}</select></label>
+    {backend === 'voicestudio' && <label className="clone-field">Reference transcript<textarea value={transcript} maxLength={10000} rows={3} onChange={e => setTranscript(e.target.value)} placeholder="Type the words spoken in the selected sample." /></label>}
     <label className="clone-consent"><input type="checkbox" checked={agreed} onChange={e => setAgreed(e.target.checked)} />
       <span>{STATEMENT}<small className="muted">WanderHub saves this with the time. It cannot check who is speaking.</small></span></label>
-    <div className="clone-actions"><button type="submit" className="primary" disabled={busy || !agreed || !window_ || (!clone.profileId && !name.trim())}>{busy ? 'Saving…' : 'Continue'}</button></div>
+    <div className="clone-actions"><button type="submit" className="primary" disabled={busy || !agreed || !window_ || (!clone.profileId && !name.trim()) || (backend === 'voicestudio' && (!selectedModel || !transcript.trim()))}>{busy ? 'Saving…' : 'Continue'}</button></div>
   </form>;
 }
 
@@ -107,19 +116,20 @@ function ListenStep({ clone, jobs, busy, act, engine, onSetup, onApproved }: Com
     {clone.sample && <div className="clone-clip"><span className="muted">Your recording</span><audio controls preload="none" src={file(clone.sample.id)} aria-label="Your recording" /></div>}
     {heard && <ul className="clone-clips">{clone.clips.map(c => <li key={c.id} className="clone-clip">
       <span>“{c.text}”</span><audio controls preload="none" src={file(c.id)} aria-label={`Your clone says: ${c.text}`} /></li>)}</ul>}
-    {engine && engine.state !== 'ready' ? <div className="clone-notice"><p>The voice engine is not set up on this computer yet.</p><button type="button" onClick={onSetup}>Open Setup</button></div>
+    {clone.engine !== 'voicestudio' && engine && engine.state !== 'ready' ? <div className="clone-notice"><p>The voice engine is not set up on this computer yet.</p><button type="button" onClick={onSetup}>Open Setup</button></div>
       : !heard && !running && <p className="muted">WanderHub speaks three short English sentences in this voice. It runs on this computer and can take a minute or two.</p>}
     {running && <div role="status"><Progress label={job.stage || 'Working'} done={job.done} total={job.total} />
-      <button type="button" onClick={() => void act(() => request('/audio-production/engines/zonos3/cancel', {}))}>Cancel</button></div>}
+      {clone.engine !== 'voicestudio' && <button type="button" onClick={() => void act(() => request('/audio-production/engines/zonos3/cancel', {}))}>Cancel</button>}
+      {clone.engine === 'voicestudio' && <p className="muted">VoiceStudio cancellation is not exposed by this generation endpoint. This request is running in the connected service.</p>}</div>}
     {job && !running && job.state !== 'completed' && <p role="alert" className="audio-error">{job.state === 'cancelled' ? 'Cancelled. Nothing was lost.' : job.detail ?? 'The voice could not be spoken. Try again.'}</p>}
     <div className="clone-actions">
       {heard ? <>
-        <button type="button" disabled={busy || running || engine?.state !== 'ready'} onClick={speak}>Generate again</button>
+        <button type="button" disabled={busy || running || (clone.engine !== 'voicestudio' && engine?.state !== 'ready') || clone.engine === 'voicestudio' && !clone.modelId}>Generate again</button>
         <button type="button" disabled={busy || running} onClick={another}>Try another sample</button>
         <button type="button" className="primary clone-main" disabled={busy || running} onClick={() => void act(async () => { await request(`/audio-production/clones/${clone.id}/approve`, {}); onApproved(); })}>Sounds right</button>
       </> : <>
         <button type="button" disabled={busy || running} onClick={another}>Try another sample</button>
-        <button type="button" className="primary clone-main" disabled={busy || running || engine?.state !== 'ready'} onClick={speak}>Hear my clone</button>
+        <button type="button" className="primary clone-main" disabled={busy || running || (clone.engine !== 'voicestudio' && engine?.state !== 'ready') || clone.engine === 'voicestudio' && !clone.modelId} onClick={speak}>Hear my clone</button>
       </>}
     </div>
   </div>;

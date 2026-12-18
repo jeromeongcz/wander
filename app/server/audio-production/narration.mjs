@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import { spawn } from 'node:child_process';
-import { rm } from 'node:fs/promises';
+import { rm, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { cleanEnvironment } from '../platform.mjs';
 import { createGlobalJobs } from './jobs.mjs';
@@ -78,7 +78,7 @@ function join_(inputs, gaps, output, signal) {
 }
 
 /** Narration Studio: a script spoken in an approved voice, sentence by sentence, then joined. Each sentence can be redone alone. */
-export function createNarrations({ store, library, profiles, engines, media, publish = () => {} }) {
+export function createNarrations({ store, library, profiles, engines, voiceStudio = null, media, publish = () => {} }) {
   const { get, all, run, tx } = store;
   const jobs = createGlobalJobs({ store, publish });
   const fail = (status, message) => { throw new EngineError(status, message); };
@@ -303,6 +303,37 @@ export function createNarrations({ store, library, profiles, engines, media, pub
         const jobId = jobs.startJob('Narrating', 'Joining the narration', 1);
         void joinSentences(row, voice).then(() => jobs.endJob(jobId, 'completed', 'Finished', null, 1), error => jobs.endJob(jobId, 'failed', 'Joining failed', String(error.message).slice(0, 300)))
           .finally(() => { busyId = null; publish(); });
+        return { jobId };
+      }
+      const voiceVersions = todo.map(s => profiles.forGeneration(effective(row, mapped, s)));
+      if (voiceVersions.some(v => v.engine === 'voicestudio')) {
+        if (!voiceStudio || voiceVersions.some(v => v.engine !== 'voicestudio')) fail(409, 'This narration mixes VoiceStudio and local voice versions. Generate only one engine type at a time; existing approved audio is preserved.');
+        const batchId = randomUUID();
+        const lease = engines.resourceManager?.acquire('voice-generation', batchId) ?? { acquired: true };
+        if (!lease.acquired) fail(409, 'Wait for the active heavy job to finish before generating this narration.');
+        const heartbeat = setInterval(() => engines.resourceManager?.heartbeat(batchId),10_000);
+        const jobId = jobs.startJob('Narrating with VoiceStudio', 'Checking the pinned model', todo.length);
+        void (async () => {
+          const created = [];
+          try {
+            for (let i=0;i<todo.length;i++) {
+              const seg=todo[i], voice=voiceVersions[i], settings=voice.settings;
+              if (!voice.modelId || !voice.externalProfileId) throw new Error(`The pinned VoiceStudio model or profile for sentence ${seg.position+1} is unavailable. Reinstall the same model before generating; WanderHub did not select another model.`);
+              await voiceStudio.assertProfileMatches({ id: voice.externalProfileId, name: settings.profileName, transcript: settings.transcript });
+              await voiceStudio.assertModelActive({ repoId: voice.modelId, engineId: settings.modelEngine });
+              const audio=await voiceStudio.speak({ model:settings.modelEngine,input:seg.text,voice:voice.externalProfileId,response_format:'wav',language:row.language==='tl'?'Tagalog':'English',seed:(seed??23)+i });
+              const clipId=randomUUID(); await writeFile(join(media,clipId),audio.bytes,{flag:'wx',mode:0o600}); created.push(clipId);
+              await library.addGenerated(clipId,{referenceId:referenceOf(seg),generation:{name:`Narration: ${row.title}, sentence ${seg.position+1}`,engine:'voicestudio',engineVersion:voice.modelVersion,text:seg.text,language:row.language,seed:(seed??23)+i,settings:{modelId:voice.modelId,modelEngine:settings.modelEngine,externalProfileId:voice.externalProfileId},versionId:voice.versionId,batchId}});
+              const current=segmentsOf(id).find(x=>x.id===seg.id);
+              tx(()=>{keepTake(row,{clip:current.pending_clip_id,text:current.text,speaker:current.speaker,seed:current.pending_seed,version:current.pending_version});run('UPDATE narration_segments SET pending_clip_id=?,pending_seed=?,pending_version=? WHERE id=?',clipId,(seed??23)+i,effective(row,mapped,current),current.id);});
+              jobs.stageJob(jobId,'Generating pending takes',i+1,todo.length); publish();
+            }
+            jobs.endJob(jobId,'completed','Pending takes ready',null,todo.length);
+          } catch(error) {
+            for (const clipId of created) if (!get('SELECT 1 FROM assets WHERE id=?',clipId)) await rm(join(media,clipId),{force:true}).catch(()=>{});
+            jobs.endJob(jobId,'failed','Narration failed',String(error.message??'VoiceStudio could not generate the narration.').slice(0,300));
+          } finally { clearInterval(heartbeat); engines.resourceManager?.release(batchId); busyId=null; publish(); }
+        })();
         return { jobId };
       }
       const started = await engines.speak({
