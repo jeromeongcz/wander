@@ -52,7 +52,7 @@ for(const [width,height] of [[1280,900],[390,844],[320,700]])
     await dialog.getByRole('button',{name:'Add 3 references'}).click();
     await dialog.waitFor({state:'detached'});
     const refs=dna.getByRole('list',{name:'References'}).getByRole('listitem');
-    assert.equal(await refs.count(),3);
+    await until(async()=>await refs.count()===3,'references were not added');
     await refs.first().getByText('Not read yet').waitFor();
     await fits('the profile');
 

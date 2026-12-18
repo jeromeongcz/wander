@@ -23,6 +23,7 @@ test('the page is split into tabs, voices can be renamed, archived, restored and
     await page.goto(f.url() + '/', { waitUntil: 'domcontentloaded' });
     await page.getByRole('navigation', { name: 'Main navigation' }).getByRole('button', { name: 'Audio Production' }).click();
     await page.locator('.audio-hero').waitFor();
+    await page.getByRole('tablist', { name: 'Audio Production sections' }).waitFor();
     // One section at a time, opening on Overview.
     assert.deepEqual(await page.getByRole('tab').evaluateAll(tabs => tabs.map(e => e.getAttribute('aria-label'))), ['Overview', 'My Voices', 'Voice Cloning', 'Narration', 'Audio Intelligence']);
     assert.equal(await page.locator('.audio-tabpanel:visible').count(), 1);
