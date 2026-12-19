@@ -1,5 +1,5 @@
 import {randomUUID} from 'node:crypto';
-import {validateMotionEffect} from '../../shared/motion-effects.ts';
+import {validateMotionEffect,isSubjectEffect} from '../../shared/motion-effects.ts';
 import {CreativeError} from '../creative/providers.mjs';
 
 const fail=(status,message)=>{throw new CreativeError(status,message,'validation');};
@@ -48,6 +48,7 @@ export function createMotionEffects({store,creative,publish,shotsFor,changed,val
       selected.forEach((item,ordinal)=>{
         const shot=byId.get(item.shotId);if(!shot)fail(409,'A selected shot no longer exists.');
         const effect=validateMotionEffect(item.effect,shot.seconds),instanceId=randomUUID();
+        if(isSubjectEffect(effect.presetId))fail(400,'Subject effects require an approved mask in Scene Editor.');
         run('INSERT INTO sequence_visual_effects(project_id,instance_id,shot_id,preset_id,start,end,intensity,direction,speed,source_job,request,ordinal,created,mask_id) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,NULL)',
           id,instanceId,shot.id,effect.presetId,effect.start,effect.end,effect.intensity,effect.direction,effect.speed,proposal.jobId,proposal.request,item.index,Date.now());
         inserted.push({id:instanceId,shotId:shot.id,presetId:effect.presetId,start:effect.start,end:effect.end,intensity:effect.intensity,direction:effect.direction,speed:effect.speed});
@@ -61,6 +62,7 @@ export function createMotionEffects({store,creative,publish,shotsFor,changed,val
     const ids=body.shotIds,shots=shotsFor(id),byId=new Map(shots.map(x=>[x.id,x]));
     if(!Array.isArray(ids)||!ids.length||ids.length>150||new Set(ids).size!==ids.length||ids.some(x=>typeof x!=='string'||!byId.has(x)))fail(400,'Select 1–150 shots from this project.');
     let mask=null;
+    if(isSubjectEffect(String(body.presetId??''))&&body.maskId===undefined)fail(400,'Choose an approved subject mask for this effect.');
     if(body.maskId!==undefined){
       if(typeof body.maskId!=='string'||ids.length!==1)fail(400,'A reviewed subject mask can be targeted to one shot at a time.');
       mask=all("SELECT mask_id,shot_id,mask_asset_id,status,source_asset_id,source_video_id FROM sequence_subject_masks WHERE project_id=? AND mask_id=?",id,body.maskId)[0];
