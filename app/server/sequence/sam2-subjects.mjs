@@ -49,7 +49,7 @@ export async function runSam2WslWorker(input, runtime, runWsl){
 }
 
 /** SAM output is stored as a new pending asset. Source media and approved artwork are never overwritten. */
-export function createSam2Subjects({store,dir,media,installations,resourceManager,publish=()=>{},shotsFor,videoForShot,extractVideoFrames,validMaskSource,maskFrameTimes,runtimePython=()=>null,runtimeWsl=()=>null,runtimeNative=()=>null,runWsl,runner=input=>process.platform==='win32'&&runtimeWsl()?runSam2WslWorker(input,runtimeWsl(),runWsl):runSam2Worker(input,{command:runtimePython()??'python3'}),catalog=SAM2_CATALOG}={}){
+export function createSam2Subjects({store,dir,media,installations,resourceManager,publish=()=>{},shotsFor,videoForShot,extractVideoFrames,validMaskSource,maskFrameTimes,changed=()=>{},runtimePython=()=>null,runtimeWsl=()=>null,runtimeNative=()=>null,runWsl,runner=input=>process.platform==='win32'&&runtimeWsl()?runSam2WslWorker(input,runtimeWsl(),runWsl):runSam2Worker(input,{command:runtimePython()??'python3'}),catalog=SAM2_CATALOG}={}){
   const {all,get,run,tx}=store,jobs=createGlobalJobs({store,publish}),workRoot=join(media,'sam2-work');
   function checkPlatform(){
     if(['darwin','linux'].includes(process.platform))return;
@@ -244,11 +244,16 @@ export function createSam2Subjects({store,dir,media,installations,resourceManage
       const row=all('SELECT status FROM sequence_subject_masks WHERE project_id=? AND mask_id=?',projectId,maskId)[0];
       if(!row)fail(404,'Subject mask not found.');
       if(row.status!=='approved')fail(409,'Only approved masks can be unapproved.');
-      const hasEffects=all("SELECT 1 FROM sqlite_master WHERE type='table' AND name='sequence_visual_effects'").length;
-      if(hasEffects&&all('SELECT 1 FROM sequence_visual_effects WHERE project_id=? AND mask_id=? LIMIT 1',projectId,maskId).length)
-        fail(409,'Remove the effects using this mask before unapproving it.');
-      run("UPDATE sequence_subject_masks SET status='rejected',review='Unapproved in Motion & Animation',reviewed=? WHERE project_id=? AND mask_id=?",Date.now(),projectId,maskId);
-      run('UPDATE projects SET updated=? WHERE id=?',Date.now(),projectId);publish();return list(projectId).find(item=>item.id===maskId);
+      let removedEffects=0;
+      tx(()=>{
+        const hasEffects=all("SELECT 1 FROM sqlite_master WHERE type='table' AND name='sequence_visual_effects'").length;
+        const linked=hasEffects?all('SELECT instance_id FROM sequence_visual_effects WHERE project_id=? AND mask_id=?',projectId,maskId):[];
+        if(linked.length&&body.removeEffects!==true)fail(409,'This mask has applied effects. Confirm unapproval to remove those effects from the current shot.');
+        if(linked.length)removedEffects=run('DELETE FROM sequence_visual_effects WHERE project_id=? AND mask_id=?',projectId,maskId).changes;
+        run("UPDATE sequence_subject_masks SET status='rejected',review='Unapproved in Motion & Animation',reviewed=? WHERE project_id=? AND mask_id=?",Date.now(),projectId,maskId);
+      });
+      changed(projectId);
+      run('UPDATE projects SET updated=? WHERE id=?',Date.now(),projectId);publish();return {...list(projectId).find(item=>item.id===maskId),removedEffects};
     }
     if(body?.confirm!==true||!['approve','reject'].includes(body.action))fail(400,'Confirm whether this pending mask should be approved or rejected.');
     const row=all('SELECT status FROM sequence_subject_masks WHERE project_id=? AND mask_id=?',projectId,maskId)[0];

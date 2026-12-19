@@ -1,3 +1,8 @@
+## SAM 2 mask unapproval fix
+
+- Confirming unapproval removes live effect assignments for that mask atomically and clears cached approval status. The mask moves into rejected masks, where deletion remains guarded by saved production versions.
+- Unapproval errors now appear by the selected mask. Typecheck and 14 focused tests passed.
+
 ## Motion & Animation layout
 
 - Target a character or object is the first section and opens by default. Preview follows it, with AI effects and the library below.

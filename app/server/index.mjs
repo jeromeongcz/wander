@@ -210,7 +210,7 @@ export async function start({port=4318, dir=join(mainDir,'workspace'), developme
   const sam2Runtime=createSam2RuntimeInstaller({store,dir,resourceManager,publish});
   const sam2Manager=createSam2Manager({store,dir,installations:engineManager.installations,resourceManager,
     publish,hostReader:engineManager.host,activeJobs:()=>sam2Manager.active(),runtimeInstaller:sam2Runtime});
-  const sam2Subjects=createSam2Subjects({store,dir,media,installations:engineManager.installations,resourceManager,publish,
+  const sam2Subjects=createSam2Subjects({store,dir,media,installations:engineManager.installations,resourceManager,publish,changed:id=>sequences.maskChanged(id),
     runtimePython:()=>sam2Runtime.python(),
     runtimeWsl:()=>sam2Runtime.wslRuntime(),runtimeNative:()=>sam2Runtime.nativeRuntime(),runWsl:sam2Runtime.runWsl,
     shotsFor:id=>sequences.load(id).shots,validMaskSource:(...args)=>sequences.validMaskSource(...args),maskFrameTimes:(...args)=>sequences.maskFrameTimes(...args),
