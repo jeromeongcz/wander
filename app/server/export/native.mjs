@@ -154,10 +154,26 @@ export async function renderNative(snapshot,{dir,media,signal,progress}){
     if(s.sequence){
       // A shot whose picture is an approved clip keeps the clip as its picture; its audio and cues still come from the sequence.
       shot.kind=s.asset?.mime.startsWith('video/')?'video':'sequence';shot.sequence=structuredClone(s.sequence);
+      const sourcePaths=new Map();
       for(const [j,l] of shot.sequence.layers.entries())for(const [k,f] of sequenceLayerFrames(l).entries()){
-        f.src=await stage(f.asset,prefix+'-seq-'+j+'-'+k);delete f.asset;
+        const originalSrc=f.src;
+        f.src=await stage(f.asset,prefix+'-seq-'+j+'-'+k);delete f.asset;sourcePaths.set(originalSrc,f.src);
       }
       if(isWindow(shot))shot.sequence.audio=shot.sequence.audio.flatMap(t=>{const w=windowTrack(t,shot.animationOffset??0,shot.seconds);return w?[{...t,...w}]:[];});
+      // Mask URLs are local API references in the interactive timeline. Stage them for offline rendering.
+      const stageMask=async (src,name)=>{
+        const match=/^\/api\/assets\/([a-zA-Z0-9_-]+)$/.exec(src);
+        if(!match)throw fail('A subject mask has an invalid asset reference.');
+        return stage({id:match[1],mime:'image/png'},name);
+      };
+      for(const [j,e] of (shot.sequence.effects??[]).entries()){
+        if(e.maskSourceSrc)e.maskSourceSrc=sourcePaths.get(e.maskSourceSrc)??e.maskSourceSrc;
+        if(e.maskSrc)e.maskSrc=await stageMask(e.maskSrc,prefix+'-mask-'+j);
+        for(const [k,f] of (e.maskFrames??[]).entries()){
+          if(f.sourceSrc)f.sourceSrc=sourcePaths.get(f.sourceSrc)??f.sourceSrc;
+          f.src=await stageMask(f.src,prefix+'-mask-'+j+'-'+k);
+        }
+      }
       for(const [j,t] of shot.sequence.audio.entries()){
         t.src=await stageFaded(await stage(t.asset,prefix+'-seq-audio-'+j),t.fade,prefix+'-seq-audio-'+j);delete t.asset;
       }
@@ -224,7 +240,7 @@ export async function renderNative(snapshot,{dir,media,signal,progress}){
   progress('Packaging native HyperFrames');
   const {outputFiles}=await build({stdin:{resolveDir:root,loader:'ts',contents:`
     import {drawMotion} from './app/shared/draw-motion.ts';
-    import {drawSequence,sequenceLayerFrames} from './app/shared/sequence-frame.ts';
+    import {drawSequence,drawVisualEffects,sequenceLayerFrames} from './app/shared/sequence-frame.ts';
     import {drawEffects} from './app/shared/draw-effects.ts';
     import {drawTitleCard,titleAlpha} from './app/shared/export-look.ts';
     import {drawCaptionAt as paintCaptionAt,resolveCaptionLook} from './app/shared/caption-look.ts';
@@ -273,6 +289,7 @@ export async function renderNative(snapshot,{dir,media,signal,progress}){
         drawSequence(ctx,${w},${h},s.sequence,sequenceImages,a);
         drawCaption(s.sequence.cues);
       }else if(s.kind==='video'&&s.sequence){
+        drawVisualEffects(ctx,${w},${h},s.sequence,a,sequenceImages,undefined,s.sequence.effectVideoId);
         drawCaption(s.sequence.cues);
       }else if(s.kind==='raster')drawMotion(ctx,${w},${h},s.motion,loaded[index]!,a);
       else drawEffects(ctx,${w},${h},s.sound,a);

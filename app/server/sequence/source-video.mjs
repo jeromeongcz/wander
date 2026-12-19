@@ -13,7 +13,7 @@ export function sourceVideoScene(shot,video,assetFor,audioStart=0){
   return {
     id:shot.id,sceneId:shot.sceneId,seconds:shot.seconds,fixedLength:true,mediaStart:video.trimStartSeconds??0,
     layers:[],asset:{id:video.candidateId,mime:video.mime},motion:{seconds:shot.seconds},sound:null,
-    sequence:{...shot,layers:[],audio:[...shot.audio.map(track=>({...track,asset:assetFor(track.src)})),...keptAudio]},
+    sequence:{...shot,effectVideoId:video.candidateId,layers:[],audio:[...shot.audio.map(track=>({...track,asset:assetFor(track.src)})),...keptAudio]},
   };
 }
 

@@ -16,6 +16,7 @@ export function MotionEffectsPanel({production:p}:{production:Production}){
   const {project,sheet,base,scene,shot,scopedShots,act,busy,work,setWork,setPreview,cancelProductionJob}=p;
   const [requestText,setRequestText]=useState(''),[scope,setScope]=useState<'selection'|'shot'|'scenes'|'project'>('selection');
   const [selectedScenes,setSelectedScenes]=useState<string[]>([]),[proposal,setProposal]=useState<Proposal|null>(null),[chosen,setChosen]=useState<string[]>([]),[job,setJob]=useState(''),[error,setError]=useState('');
+  const [intensity,setIntensity]=useState(.55),[direction,setDirection]=useState(0),[speed,setSpeed]=useState(1);
   const live=useRef(true),sceneRows=useMemo(()=>[...new Map((sheet?.shots??[]).map(q=>[q.sceneId,{id:q.sceneId,title:q.sceneTitle}])).values()],[sheet]);
   const selectedScene=scene&&scene!=='auto'?scene:sceneRows[0]?.id??'';
   const targetShots=useMemo(()=>{
@@ -57,13 +58,13 @@ export function MotionEffectsPanel({production:p}:{production:Production}){
   };
   const applyPreset=(preset:MotionEffectPreset)=>{
     if(!targetIds.length)return;
-    void act('Applying '+preset.name,'/effects/library',{confirm:true,shotIds:targetIds,presetId:preset.id,intensity:.55});
+    void act('Applying '+preset.name,'/effects/library',{confirm:true,shotIds:targetIds,presetId:preset.id,intensity,direction,speed});
   };
   const remove=(instanceId:string)=>void act('Removing motion effect','/effects/remove',{instanceId});
   return <section className="motion-effects-workflow" aria-label="Visual motion effects">
     <Sam2ModelsPanel/>
     <Sam2SubjectMaskPanel projectId={project.id} shotId={subjectShotId} shotSeconds={targetShots.find(q=>q.id===subjectShotId)?.seconds} frames={sheet?.assets??[]}
-      onApply={(maskId,presetId)=>{if(subjectShotId)void act('Applying subject effect','/effects/library',{confirm:true,shotIds:[subjectShotId],presetId,intensity:.55,maskId});}}/>
+      onApply={(maskId,presetId)=>{if(subjectShotId)void act('Applying subject effect','/effects/library',{confirm:true,shotIds:[subjectShotId],presetId,intensity,direction,speed,maskId});}}/>
     <section className="panel motion-effects-request">
       <div className="line"><h2><Sparkles size={18}/> Describe the effect</h2><small>AI suggestion · local rendering</small></div>
       <p className="muted">Describe the look you want. WanderHub will suggest allowlisted effects; review them before applying. Existing artwork, script, movement, camera, and shot duration stay unchanged.</p>
@@ -88,6 +89,12 @@ export function MotionEffectsPanel({production:p}:{production:Production}){
         <button type="button" className="primary" disabled={busy||proposal.stale||proposal.applied||!chosen.length} onClick={applyProposal}>Apply selected effects</button>
       </section>}
     </section>
+    <details className="panel motion-effect-settings"><summary>Effect settings</summary>
+      <label>Intensity · {Math.round(intensity*100)}%<input type="range" min="0" max="1" step=".05" value={intensity} onChange={e=>setIntensity(Number(e.target.value))}/></label>
+      <label>Direction · {direction}°<input type="range" min="0" max="359" step="1" value={direction} onChange={e=>setDirection(Number(e.target.value))}/></label>
+      <label>Speed · {speed.toFixed(2)}×<input type="range" min=".25" max="2" step=".25" value={speed} onChange={e=>setSpeed(Number(e.target.value))}/></label>
+      <small className="muted">These settings apply to the next library effect or subject mask effect.</small>
+    </details>
     <details className="panel motion-effects-library"><summary><strong>Browse Effect Library</strong><small>Built-in reusable presets</small></summary><MotionEffectLibrary onApply={applyPreset} disabled={busy||!targetIds.length}/></details>
     <section className="panel motion-effects-current"><div className="line"><h3>Effects in current selection</h3><small>{currentInstances.length} active</small></div>
       {!currentInstances.length&&<p className="muted">No visual effects are applied to the current scene or shot selection.</p>}

@@ -1,3 +1,4 @@
+import { createVoiceRouter } from './audio-production/engines/voice-router.mjs';
 import { homedir } from 'node:os';
 import {lockDirectory} from './platform.mjs';
 import {createRemoteLogin,loadLocalEnvironment,readPort,readRemoteAccess,requestAccess,trustedLocalRequest} from './remote-access.mjs';
@@ -33,7 +34,7 @@ import { createHeavyLock } from './heavy-lock.mjs';
 import { createMusic, MusicError } from './music.mjs';
 import { createAudioSources, SourceError } from './audio-sources.mjs';
 import { createRecognizer, RecognizerError } from './audio/recognizer.mjs';
-import { createResourceManager } from './engine-management/resource-manager.mjs';
+import { createResourceManager, memoryPlanningLimit } from './engine-management/resource-manager.mjs';
 import { createEngineManager } from './engine-management/index.mjs';
 import { createSam2Manager } from './sequence/sam2-manager.mjs';
 import { createSam2Subjects } from './sequence/sam2-subjects.mjs';
@@ -197,7 +198,7 @@ export async function start({port=4318, dir=join(mainDir,'workspace'), developme
   const mediaCandidates=createMediaCandidates({store,media,resolveCoverageTarget:(projectId,fingerprint,mode)=>sequences.videoCoverageTarget(projectId,fingerprint,mode),resolveCoverage:(projectId,fingerprint,coverage)=>coverage==='keyframe'?sequences.keyframeCoverage(projectId,fingerprint,coverage):sequences.openingCoverage(projectId,fingerprint,coverage)});
   // CR-002: the machine-wide lock file is used by the real launchers only (machineLock), so tests keep their own locks.
   const heavyLock=createHeavyLock({store,lockDir:machineLock?lockDirectory():null});
-  const resourceManager=createResourceManager({lock:heavyLock,profile:'one-heavy-job'});
+  const resourceManager=createResourceManager({lock:heavyLock,profile:'one-heavy-job',maxEstimatedMemoryBytes:memoryPlanningLimit()});
   recognizer=recognizerOverride??createRecognizer({dir,store,publish,resourceManager});
   voiceEngines=createVoiceEngines({store,library:audioLibrary,profiles:voiceProfiles,media,lock:heavyLock,revokedReference:voiceUse.revokedReference,publish,home:join(dir,'engines','zonos3'),
     // Places an existing ZONOS3-Mini is looked for. Tests name their own places, so they never pick up the real one.
@@ -208,7 +209,7 @@ export async function start({port=4318, dir=join(mainDir,'workspace'), developme
   const sam2Manager=createSam2Manager({store,dir,installations:engineManager.installations,resourceManager,
     publish,hostReader:engineManager.host,activeJobs:()=>sam2Manager.active()});
   const sam2Subjects=createSam2Subjects({store,dir,media,installations:engineManager.installations,resourceManager,publish,
-    shotsFor:id=>sequences.load(id).shots,
+    shotsFor:id=>sequences.load(id).shots,validMaskSource:(...args)=>sequences.validMaskSource(...args),maskFrameTimes:(...args)=>sequences.maskFrameTimes(...args),
     videoForShot:(projectId,shotId)=>{
       const video=sequences.shotVideo(projectId,shotId);
       if(!video.active)throw new Fault(409,'Approve an uploaded video as the full-shot source before tracking it.');
@@ -227,7 +228,7 @@ export async function start({port=4318, dir=join(mainDir,'workspace'), developme
   const requirements=createRequirements({store,publish,artwork});
   const imagegen=createPictures({store,publish,requirements});
   const referenceUpload=createReferenceUpload({store,media,publish,requirements});
-  sequences=createSequenceProduction({store,creative,imagegen,publish,media,lock:heavyLock,exporter,sources:audioSources,recognizer,cloneSpeech,voices:voiceProfiles,cloneVoices:voiceEngines});
+  sequences=createSequenceProduction({store,creative,imagegen,publish,media,lock:heavyLock,exporter,sources:audioSources,recognizer,cloneSpeech,voices:voiceProfiles,cloneVoices:createVoiceRouter({local:voiceEngines,profiles:voiceProfiles,studio:engineManager.voiceStudio})});
   const artworkReview=createArtworkReview({store,media,creative,sequences,requirements,imagegen,publish});
   store.exec(`CREATE TABLE IF NOT EXISTS scene_import_jobs(job_id TEXT PRIMARY KEY REFERENCES jobs(id));
     INSERT OR IGNORE INTO scene_import_jobs SELECT id FROM jobs WHERE stage IN ('Receiving file','Saving asset','Import failed','Import cancelled','Import interrupted')
@@ -582,7 +583,7 @@ export async function start({port=4318, dir=join(mainDir,'workspace'), developme
           if(!trustedLocalRequest(req,addr.port))throw new Fault(403,'VoiceStudio model management requires local confirmation on the WanderHub computer.');
           return reply(res,200,await engineManager.cancelModel((await jsonBody(req,2_000)).repoId));
         }
-        if(p==='/api/audio-production/host'&&method==='GET')return reply(res,200,await engineManager.host());
+        if(p==='/api/audio-production/host'&&method==='GET')return reply(res,200,{...await engineManager.host(),resourcePolicy:resourceManager.policy()});
         if(p==='/api/audio-production/installations'&&method==='GET')return reply(res,200,engineManager.installations.list());
         if(p==='/api/audio-production/profiles'&&method==='GET')return reply(res,200,voiceProfiles.list());
         if(p==='/api/audio-production/profiles'&&method==='POST'){const made=voiceProfiles.create(await jsonBody(req,8_000));publish();return reply(res,201,made);}

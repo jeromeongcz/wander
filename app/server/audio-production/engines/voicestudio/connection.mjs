@@ -114,7 +114,7 @@ export function createVoiceStudioConnection({ baseUrl = DEFAULT_BASE, fetchFn = 
       return request(path, { method: 'DELETE' });
     },
     voices: async () => { const value = await request('/v1/audio/voices'); if (!Array.isArray(value.voices)) throw new Error('VoiceStudio voice response did not include a voices list.'); return value.voices; },
-    speak: requestBody => request('/v1/audio/speech', { method: 'POST', body: requestBody, response: 'audio', timeout: 180_000 }),
+    speak: (requestBody, { signal } = {}) => request('/v1/audio/speech', { method: 'POST', body: requestBody, response: 'audio', timeout: 180_000, signal }),
     createProfile: async ({ name, audio, filename, transcript, language = 'Auto', engine = 'omnivoice' }) => {
       if (typeof name !== 'string' || !name.trim() || typeof transcript !== 'string' || !transcript.trim() || !Buffer.isBuffer(audio) || !audio.length || audio.length > MAX_AUDIO_BYTES) throw new TypeError('A named voice, reference recording and transcript are required.');
       const form = new FormData();

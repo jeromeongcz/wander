@@ -5,7 +5,7 @@ import {CreativeError} from '../creative/providers.mjs';
 const fail=(status,message)=>{throw new CreativeError(status,message,'validation');};
 
 /** Persists allowlisted visual effect configurations separately from authored scripts and artwork. */
-export function createMotionEffects({store,creative,publish,shotsFor,changed}){
+export function createMotionEffects({store,creative,publish,shotsFor,changed,validMaskSource}){
   const {all,run,tx}=store;
   store.exec(`CREATE TABLE IF NOT EXISTS sequence_visual_effects(
     project_id TEXT NOT NULL REFERENCES projects(id), instance_id TEXT NOT NULL, shot_id TEXT NOT NULL,
@@ -20,13 +20,14 @@ export function createMotionEffects({store,creative,publish,shotsFor,changed}){
     const base=`SELECT e.instance_id AS id,e.shot_id AS shotId,e.preset_id AS presetId,e.start,e.end,e.intensity,e.direction,e.speed,
       e.source_job AS sourceJob,e.request,e.created,e.mask_id AS maskId`;
     if(!hasMasks)return all(`${base},NULL AS maskAssetId,NULL AS maskStatus FROM sequence_visual_effects e WHERE e.project_id=? ORDER BY e.created,e.instance_id`,id);
-    return all(`${base},m.mask_asset_id AS maskAssetId,m.status AS maskStatus
+    return all(`${base},m.mask_asset_id AS maskAssetId,m.status AS maskStatus,m.source_asset_id AS sourceAssetId,m.source_video_id AS sourceVideoId,m.shot_id AS maskShotId
       FROM sequence_visual_effects e LEFT JOIN sequence_subject_masks m ON m.project_id=e.project_id AND m.mask_id=e.mask_id
       WHERE e.project_id=? ORDER BY e.created,e.instance_id`,id).map(row=>{
       if(!row.maskId)return row;
+      if(row.maskStatus==='approved'&&(row.maskShotId!==row.shotId||!validMaskSource(id,row.shotId,row.sourceAssetId,row.sourceVideoId)))return {...row,maskStatus:'outdated'};
       const track=all('SELECT tracking_id AS trackingId FROM sequence_subject_masks WHERE project_id=? AND mask_id=?',id,row.maskId)[0]?.trackingId;
       if(!track)return row;
-      const maskFrames=all(`SELECT mask_asset_id AS assetId,track_time AS at,status FROM sequence_subject_masks WHERE project_id=? AND tracking_id=? ORDER BY track_time`,id,track);
+      const maskFrames=all(`SELECT mask_asset_id AS assetId,source_asset_id AS sourceAssetId,track_time AS at,status FROM sequence_subject_masks WHERE project_id=? AND tracking_id=? ORDER BY track_time`,id,track);
       return {...row,maskFrames};
     });
   };
@@ -62,8 +63,9 @@ export function createMotionEffects({store,creative,publish,shotsFor,changed}){
     let mask=null;
     if(body.maskId!==undefined){
       if(typeof body.maskId!=='string'||ids.length!==1)fail(400,'A reviewed subject mask can be targeted to one shot at a time.');
-      mask=all("SELECT mask_id,shot_id,mask_asset_id,status FROM sequence_subject_masks WHERE project_id=? AND mask_id=?",id,body.maskId)[0];
+      mask=all("SELECT mask_id,shot_id,mask_asset_id,status,source_asset_id,source_video_id FROM sequence_subject_masks WHERE project_id=? AND mask_id=?",id,body.maskId)[0];
       if(!mask||mask.status!=='approved'||mask.shot_id!==ids[0])fail(409,'Only an approved subject mask for this exact shot can be used.');
+      if(!validMaskSource(id,ids[0],mask.source_asset_id,mask.source_video_id))fail(409,'The mask source changed. Create and review a new mask.');
       const tracking=all('SELECT tracking_id FROM sequence_subject_masks WHERE project_id=? AND mask_id=?',id,mask.mask_id)[0]?.tracking_id;
       if(tracking){
         const members=all('SELECT status,shot_id FROM sequence_subject_masks WHERE project_id=? AND tracking_id=?',id,tracking);

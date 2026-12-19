@@ -137,7 +137,7 @@ test('SAM 2 video tracking creates one pending mask per selected visual state an
     }});
   const tracked=await subjects.track(project,{shotId:shot,sourceAssetIds:sourceIds,anchorIndex:0,modelId:entry.id,device:'cpu',points:[{x:.5,y:.5,label:'include'}]});
   assert.equal(tracked.masks.length,2);assert.ok(tracked.masks.every(mask=>mask.status==='pending'&&mask.trackingId===tracked.trackingId));
-  assert.deepEqual(tracked.masks.map(mask=>mask.trackTime),[0,4]);
+  assert.deepEqual(tracked.masks.map(mask=>mask.trackTime),[0,2]);
   for(const mask of tracked.masks)subjects.review(project,mask.id,{confirm:true,action:'approve'});
   assert.deepEqual(subjects.list(project,shot).map(mask=>mask.status),['approved','approved']);
   for(const id of sourceIds)assert.deepEqual(await readFile(join(media,id)),source);

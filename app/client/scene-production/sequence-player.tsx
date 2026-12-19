@@ -8,7 +8,7 @@ import {useEffect,useRef,useState} from 'react';
 import {shotSourceAt} from '../../shared/shot-source.ts';
 import {sourceAt} from '../../shared/source-timeline.ts';
 import {Progress} from '../progress.tsx';
-import {drawSequence,sequenceFramesAt} from '../../shared/sequence-frame.ts';
+import {drawSequence,drawVisualEffects,sequenceFramesAt} from '../../shared/sequence-frame.ts';
 import {drawTitleCard,titleAlpha} from '../../shared/export-look.ts';
 
 // A shot that cannot play yet shows its keyframe's picture, fitted inside the frame.
@@ -72,15 +72,15 @@ export function SequencePlayer({data,format,seek,onPosition,states,title='Shot P
     const framesAt=(t:number)=>{
       const shot=shotAt(t);
       // A shot whose picture is its clip needs no picture frames; neither does a moment inside one of its interval clips.
-      if(shot?.sourceVideo)return new Set<string>();
+      const masks=shot?.effects.flatMap(effect=>[...(effect.maskSrc?[effect.maskSrc]:[]),...(effect.maskFrames??[]).map(frame=>frame.src)])??[];
+      if(shot?.sourceVideo)return new Set(masks);
       if(shot?.stills){const src=stillAt(shot.stills,t-shot.playStart)?.src;return new Set(src?[src]:[]);}
-      if(shot?.sourceIntervals?.length&&intervalSource(shot,t-shot.playStart).kind==='clip')return new Set<string>();
-      return new Set([...(shot?.layers.flatMap(l=>sequenceFramesAt(l,t-shot.playStart+(shot.sourceOffset??0),shot.fps??data.fps??30).map(x=>x.frame.src))??[]),
-        ...(shot?.effects.flatMap(effect=>[...(effect.maskSrc?[effect.maskSrc]:[]),...(effect.maskFrames??[]).map(frame=>frame.src)])??[])]);
+      if(shot?.sourceIntervals?.length&&intervalSource(shot,t-shot.playStart).kind==='clip')return new Set(masks);
+      return new Set([...(shot?.layers.flatMap(l=>sequenceFramesAt(l,t-shot.playStart+(shot.sourceOffset??0),shot.fps??data.fps??30).map(x=>x.frame.src))??[]),...masks]);
     };
     const load=(id:string)=>{
       if(pool.has(id)||pending.has(id)||failed.has(id)||pending.size>=6)return;
-      const image=new Image();pending.set(id,image);image.src=media(id);
+      const image=new Image();pending.set(id,image);image.src=id.startsWith('/api/assets/')?id:media(id);
       void image.decode().then(()=>{if(!gone)pool.set(id,image);},()=>{if(!gone)failed.add(id);}).finally(()=>pending.delete(id));
     };
     const clips=new Map<string,HTMLVideoElement>();
@@ -137,7 +137,7 @@ export function SequencePlayer({data,format,seek,onPosition,states,title='Shot P
           let clip=clips.get(v.candidateId);
           if(!clip){clip=document.createElement('video');clip.muted=true;clip.playsInline=true;clip.preload='auto';clip.src=v.src;clips.set(v.candidateId,clip);}
           if(!seekClip(clip,interval.sourceSeconds)){pauseAudio();last=now;time.current=next;raf=requestAnimationFrame(render);return;}
-          ctx.clearRect(0,0,w,h);ctx.drawImage(clip,0,0,w,h);drawn=t;
+          ctx.clearRect(0,0,w,h);ctx.drawImage(clip,0,0,w,h);drawVisualEffects(ctx,w,h,shot,local+(shot.sourceOffset??0),pool,undefined,v.candidateId);drawn=t;
         }else if(shot.sourceVideo){
           // The clip is the picture: the same clip time export uses. Seek when the element is out of step.
           const source=shotSourceAt(shot,local);
@@ -145,7 +145,7 @@ export function SequencePlayer({data,format,seek,onPosition,states,title='Shot P
           if(!clip){clip=document.createElement('video');clip.muted=true;clip.playsInline=true;clip.preload='auto';clip.src=shot.sourceVideo.src;clips.set(shot.id,clip);}
           if(source.kind==='clip'){
             if(!seekClip(clip,source.sourceSeconds)){pauseAudio();last=now;time.current=next;raf=requestAnimationFrame(render);return;}
-            ctx.clearRect(0,0,w,h);ctx.drawImage(clip,0,0,w,h);
+            ctx.clearRect(0,0,w,h);ctx.drawImage(clip,0,0,w,h);drawVisualEffects(ctx,w,h,shot,local+(shot.sourceOffset??0),pool,undefined,shot.sourceVideo.candidateId);
           }
           drawn=t;
         }else if(shot.stills){drawStill(ctx,w,h,pool.get(stillAt(shot.stills,local)?.src??''));drawn=t;}

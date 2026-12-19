@@ -10,6 +10,17 @@ const buildInfo={
 // Static-only bundle for the Vercel demo. This deliberately does not import vite.config.ts:
 // the local config reads .env and sets a development API proxy to the user's local server.
 export default defineConfig({
+  envDir:false,
+  envPrefix:[],
+  plugins:[{
+    name:'synthetic-preview-media',
+    configurePreviewServer(server){
+      server.middlewares.use((req,_res,next)=>{
+        if(req.method==='GET'&&/^\/api\/assets\/[^/?]+(?:\?.*)?$/.test(req.url??''))req.url='/demo-media/preview-scene.svg';
+        next();
+      });
+    },
+  }],
   define:{
     __WANDERHUB_PREVIEW__:'true',
     __WANDERHUB_BUILD_INFO__:JSON.stringify(buildInfo),

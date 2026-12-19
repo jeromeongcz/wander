@@ -3656,3 +3656,36 @@ Validation is limited to fixture-based lifecycle, tracking, mask review, transfe
 - Reproduced the native restored-project failure locally and captured HyperFrames' underlying cause: less than 1 GB free disk space. Cleared disposable npm and duplicate Playwright browser caches using their supported cleanup commands, retained system Chromium and all source/project data, and reran the real native acceptance successfully (about 16.5 seconds).
 - Added a bounded disk-exhaustion error classification to the native renderer, preserving credential/path redaction, plus a portable subprocess regression. CI now reports disk space before native acceptance and runs the isolated preview browser checks explicitly.
 - Native restored-project acceptance and the new error regression pass locally. Full unit and affected browser suites plus updated CI are under validation before the authorized merge.
+
+### Unified Stability & Integration V1 — Phase 1
+
+- Added explicit video voice routing for approved Zonos3-Mini and VoiceStudio versions, with no fallback.
+- New prepared takes wait for review. Mask application checks the active shot source and rejects outdated masks.
+- Corrected preview mask URL loading and staged mask files for offline native rendering.
+- Targeted router, SAM 2, effects and VoiceStudio tests passed with fixtures. Real inference and native rendering with masks remain unverified.
+- Remaining phases cover video compositing and timing, preview and resource safeguards, and hardware acceptance.
+
+### Unified Stability & Integration V1 — Phase 2
+
+- Shared visual effects drawing across native artwork and uploaded-video preview and export.
+- Applied artwork crop and camera placement to subject masks. Video masks are restricted to their source clip.
+- Resolved tracked artwork times from visible output frames and reject out-of-order selections.
+- Added compact intensity, direction and speed controls for library and subject effects.
+- Typecheck and targeted tests passed. Native video export tests were skipped because Chrome is unavailable in this environment. Real SAM 2 inference and pixel-level export parity remain unverified.
+
+### Unified Stability & Integration V1 — Phase 3
+
+- Added a synthetic populated project scene sheet to the static preview. Preview media is served from the bundled synthetic artwork, and the Vercel build has explicit security headers and no local environment-file loading.
+- Centralized lease heartbeats and exposed the host's resource policy. The memory planning ceiling is half of physical RAM, capped at 8 GiB, and applies only when a job supplies an estimate. Actual inference peak memory remains unmeasured.
+- SAM worker timeouts now wait for process closure before releasing the shared lease. Interrupted managed Zonos removal restores remaining staged files where possible and reports when reinstallation is required.
+- Loaded scene production, discovery, series, audio production and transfer sections on demand. Added a selected-project mask/effect transfer round-trip test.
+- Targeted fixture tests, typecheck, production and preview builds and whitespace checks passed. Browser interaction, native mask export and physical hardware validation remain outstanding. See [Phase 3 report](docs/audits/UNIFIED-STABILITY-PHASE-3.md).
+- Phase 4 has not started. No models or dependencies were installed, and no merge was performed.
+
+### Unified Stability & Integration V1 — Phase 4
+
+- Added a portable acceptance command and target-hardware checklist in [the Phase 4 report](docs/audits/UNIFIED-STABILITY-PHASE-4.md).
+- Fixed three regression tests to explicitly approve generated takes before using them. The corrected tests pass.
+- Preview browser tests now detect a working executable before launching and report an explicit skip when unavailable.
+- Typecheck and production/preview builds pass. The full suite initially reported 1,604 passed, 7 failed and 17 skipped. Three failures were outdated approval expectations, now corrected and rerun. Four required a working Chromium binary.
+- Physical Apple Silicon/Windows testing, SAM inference, native masked export and deployed Vercel review remain pending. No models were installed or run and no merge was performed.

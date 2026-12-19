@@ -15,25 +15,29 @@ const fail=(status,message)=>{throw new CreativeError(status,message,'validation
 const uuid=value=>typeof value==='string'&&/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(value);
 const within=(root,path)=>{const rel=resolve(path).slice(resolve(root).length);return rel===''||rel.startsWith(sep);};
 
-function runWorker(input,{command=process.platform==='win32'?'python':'python3',timeoutMs=8*60_000}={}){
+export function runSam2Worker(input,{command=process.platform==='win32'?'python':'python3',timeoutMs=8*60_000,spawnProcess=spawn}={}){
   return new Promise((resolvePromise,reject)=>{
-    const child=spawn(command,[worker],{stdio:['pipe','pipe','pipe'],windowsHide:true});
-    let out='',err='',settled=false;
-    const finish=(error,value)=>{if(settled)return;settled=true;clearTimeout(timer);error?reject(error):resolvePromise(value);};
-    const timer=setTimeout(()=>{child.kill();finish(new Error('SAM 2 segmentation timed out.'))},timeoutMs);
-    child.stdout.on('data',chunk=>{out+=chunk.toString();if(out.length>32_000){child.kill();finish(new Error('SAM 2 worker returned too much output.'));}});
+    const child=spawnProcess(command,[worker],{stdio:['pipe','pipe','pipe'],windowsHide:true});
+    let out='',err='',failure=null,settled=false,killTimer;
+    const finish=(error,value)=>{if(settled)return;settled=true;clearTimeout(timer);clearTimeout(killTimer);error?reject(error):resolvePromise(value);};
+    // Keep the resource lease until close confirms the worker has stopped.
+    const stop=error=>{if(failure)return;failure=error;child.kill();killTimer=setTimeout(()=>child.kill('SIGKILL'),5_000);killTimer.unref?.();};
+    const timer=setTimeout(()=>stop(new Error('SAM 2 segmentation timed out.')),timeoutMs);
+    child.stdout.on('data',chunk=>{if(failure)return;out+=chunk.toString();if(out.length>32_000)stop(new Error('SAM 2 worker returned too much output.'));});
     child.stderr.on('data',chunk=>{err+=chunk.toString();if(err.length>8_000)err=err.slice(-8_000);});
-    child.once('error',error=>finish(new Error('Could not start the local SAM 2 runtime: '+error.message.slice(0,200))));
+    child.once('error',error=>{failure??=new Error('Could not start the local SAM 2 runtime: '+error.message.slice(0,200));});
     child.once('close',code=>{
+      if(failure)return finish(failure);
       if(code!==0)return finish(new Error((err.trim()||'SAM 2 returned an error.').slice(0,500)));
       try{finish(null,JSON.parse(out.trim().split('\n').at(-1)));}catch{finish(new Error('SAM 2 returned invalid result metadata.'));}
     });
+    child.stdin.on('error',()=>{/* close reports worker failure */});
     child.stdin.end(JSON.stringify(input));
   });
 }
 
 /** SAM output is stored as a new pending asset. Source media and approved artwork are never overwritten. */
-export function createSam2Subjects({store,dir,media,installations,resourceManager,publish=()=>{},shotsFor,videoForShot,extractVideoFrames,runner=runWorker,catalog=SAM2_CATALOG}={}){
+export function createSam2Subjects({store,dir,media,installations,resourceManager,publish=()=>{},shotsFor,videoForShot,extractVideoFrames,validMaskSource,maskFrameTimes,runner=runSam2Worker,catalog=SAM2_CATALOG}={}){
   const {all,get,run,tx}=store,jobs=createGlobalJobs({store,publish}),workRoot=join(media,'sam2-work');
   store.exec(`CREATE TABLE IF NOT EXISTS sequence_subject_masks(
     project_id TEXT NOT NULL REFERENCES projects(id), mask_id TEXT NOT NULL, shot_id TEXT NOT NULL,
@@ -66,6 +70,7 @@ export function createSam2Subjects({store,dir,media,installations,resourceManage
     if(!managedRoot||!modelLink?.isFile()||modelLink.isSymbolicLink()||!modelPath||!within(managedRoot,modelPath))fail(409,'The managed SAM 2 checkpoint is missing or outside WanderHub’s model folder.');
     const source=all(`SELECT a.id,a.scene_id,a.mime,a.bytes,s.project_id FROM assets a JOIN scenes s ON s.id=a.scene_id WHERE a.id=? AND s.project_id=?`,sourceAssetId,projectId)[0];
     if(!source)fail(404,'The source image is not owned by this project.');
+    if(validMaskSource&&!validMaskSource(projectId,shotId,sourceAssetId))fail(409,'Choose active approved artwork for this shot.');
     if(!['image/png','image/jpeg','image/webp'].includes(source.mime)||source.bytes>32*1024*1024)fail(415,'Choose an image under 32 MB.');
     const sourcePath=join(media,sourceAssetId),sourceInfo=await lstat(sourcePath).catch(()=>null);
     if(!sourceInfo?.isFile()||sourceInfo.isSymbolicLink())fail(409,'The source image is missing or unsafe.');
@@ -110,6 +115,8 @@ export function createSam2Subjects({store,dir,media,installations,resourceManage
     if(!managedRoot||!modelLink?.isFile()||modelLink.isSymbolicLink()||!modelPath||!within(managedRoot,modelPath))fail(409,'The managed SAM 2 checkpoint is missing or outside WanderHub’s model folder.');
     const placeholders=sourceAssetIds.map(()=>'?').join(','),sources=all(`SELECT a.id,a.scene_id,a.mime,a.bytes,s.project_id FROM assets a JOIN scenes s ON s.id=a.scene_id WHERE a.id IN (${placeholders}) AND s.project_id=?`,...sourceAssetIds,projectId);
     if(sources.length!==sourceAssetIds.length||sources.some(row=>row.scene_id!==sources[0].scene_id||!['image/png','image/jpeg','image/webp'].includes(row.mime)||row.bytes>32*1024*1024))fail(404,'Choose image frames under 32 MB from a single scene in this project.');
+    if(validMaskSource&&sourceAssetIds.some(id=>!validMaskSource(projectId,shotId,id)))fail(409,'Choose active approved artwork for this shot.');
+    const times=maskFrameTimes?maskFrameTimes(projectId,shotId,sourceAssetIds):sourceAssetIds.map((_,i)=>shot.seconds*i/sourceAssetIds.length);
     const order=new Map(sourceAssetIds.map((id,i)=>[id,i]));sources.sort((a,b)=>order.get(a.id)-order.get(b.id));
     const framePaths=[];
     for(const source of sources){const path=join(media,source.id),info=await lstat(path).catch(()=>null);if(!info?.isFile()||info.isSymbolicLink())fail(409,'A selected tracking frame is missing or unsafe.');framePaths.push(path);}
@@ -129,7 +136,7 @@ export function createSam2Subjects({store,dir,media,installations,resourceManage
       for(let i=0;i<result.frames.length;i++){
         const item=result.frames[i],bytes=await readFile(join(outputDir,`${String(i).padStart(5,'0')}.png`)),mask=validatePng(bytes,{maxBytes:32*1024*1024,maxPixels:16_000_000,maxSide:4096});
         if(!Number.isFinite(item.score)||item.score<0||item.score>1)fail(422,'SAM 2 returned an invalid tracking confidence.');
-        created.push({id:randomUUID(),shotId,sourceAssetId:sourceAssetIds[i],maskAssetId:randomUUID(),modelId,modelVersion:entry.supportedVersions[0],device,score:item.score,status:'pending',trackingId,trackTime:shot.seconds*i/Math.max(1,sourceAssetIds.length-1),bytes:bytes.length,stagedPath:join(outputDir,`${String(i).padStart(5,'0')}.png`)});
+        created.push({id:randomUUID(),shotId,sourceAssetId:sourceAssetIds[i],maskAssetId:randomUUID(),modelId,modelVersion:entry.supportedVersions[0],device,score:item.score,status:'pending',trackingId,trackTime:times[i],bytes:bytes.length,stagedPath:join(outputDir,`${String(i).padStart(5,'0')}.png`)});
       }
       try{
         for(const mask of created){const target=join(media,mask.maskAssetId);await rename(mask.stagedPath,target);promoted.push(target);}

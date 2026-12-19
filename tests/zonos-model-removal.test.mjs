@@ -23,3 +23,18 @@ test('changed and symlinked models cannot be deleted',async t=>{
  await rm(join(root,'gguf','model.gguf'));await writeFile(join(root,'external.gguf'),bytes);
  await symlink(join(root,'external.gguf'),join(root,'gguf','model.gguf'));await assert.rejects(modelRemovalPlan(root,files),/regular/);assert.deepEqual(await readFile(join(root,'external.gguf')),bytes);
 });
+
+test('interrupted deletion restores remaining staged files without touching production data',async t=>{
+ const root=await fixture(t);
+ const two={...files,'second.gguf':files['model.gguf']};
+ await writeFile(join(root,'gguf','second.gguf'),bytes);
+ await writeFile(join(root,RECEIPT),JSON.stringify({owner:'wanderhub-zonos3',files:two}));
+ await writeFile(join(root,'recording.wav'),'approved');
+ const plan=await modelRemovalPlan(root,two);let calls=0;
+ await assert.rejects(removeManagedModels(root,two,plan.planId,{removeFile:async path=>{
+   if(++calls===2)throw new Error('disk failure');
+   await rm(path);
+ }}),/already deleted.*Reinstall/);
+ assert.deepEqual(await readFile(join(root,'gguf','second.gguf')),bytes);
+ assert.equal(await readFile(join(root,'recording.wav'),'utf8'),'approved');
+});

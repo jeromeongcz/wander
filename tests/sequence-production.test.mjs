@@ -72,7 +72,9 @@ test('selected local dialogue voice is saved, synthesized and reflected in produ
   const bytes=await (await fetch(f.url()+'/api/assets/'+wav.id)).arrayBuffer();
   assert.deepEqual(Buffer.from(bytes),expected.bytes);
   const info=(await f.get(base+'/sequences')).body.audio.find(a=>a.id===sequenceId);
-  assert.equal(info.voice,voice);assert.equal(info.hasAudio,true);
+  assert.equal(info.voice,voice);assert.equal(info.hasAudio,false);assert.ok(info.pending);
+  assert.equal((await f.post(base+'/sequences/audio-accept',{sequenceId,assetId:info.pending.assetId})).status,200);
+  assert.equal((await f.get(base+'/sequences')).body.audio.find(a=>a.id===sequenceId).hasAudio,true);
 });
 
 test('older frame versions remain pageable, preparable and approvable',async t=>{
@@ -141,13 +143,16 @@ test('script narration edits invalidate only the linked audio and keep recording
  await until(async()=>(await job(f,prepared.body.id))?.state!=='running');
  assert.equal((await job(f,prepared.body.id)).state,'completed');
  const first=(await f.get(base+'/sequences')).body.audio.find(a=>a.id===voice);
+ assert.ok(first.pending,'the first generated take also requires review');
+ assert.equal((await f.post(base+'/sequences/audio-accept',{sequenceId:voice,assetId:first.pending.assetId})).status,200);
+ const accepted=(await f.get(base+'/sequences')).body.audio.find(a=>a.id===voice);
  const replacement=await f.post(base+'/sequences/audio',{sequenceId:voice,replaceSpeech:true});
  await until(async()=>(await job(f,replacement.body.id))?.state==='completed');
  const waiting=(await f.get(base+'/sequences')).body.audio.find(a=>a.id===voice).pending;
  assert.ok(waiting,'the new speech waits to replace the recording');
  assert.equal((await f.post(base+'/sequences/audio-accept',{sequenceId:voice,assetId:waiting.assetId})).status,200);
  const version=(await f.get(base+'/sequences')).body.audio.find(a=>a.id===voice).versions[0];
- assert.equal(version.assetId,first.assetId);
+ assert.equal(version.assetId,accepted.assetId);
  const restore=await f.post(base+'/sequences/audio-restore',{sequenceId:voice,versionId:version.id});assert.equal(restore.status,200);
  const unlocked=await f.post(base+'/creative/unlock',{version:ok.body.version});
  assert.equal(unlocked.status,200,JSON.stringify(unlocked.body));
@@ -159,7 +164,7 @@ test('script narration edits invalidate only the linked audio and keep recording
  const approved=await f.post(base+'/creative/approve',{version:save.body.version});assert.equal(approved.status,200);
  const changed=(await f.get(base+'/sequences')).body.audio.find(a=>a.id===voice);
  assert.equal(changed.hasAudio,false);
- assert.ok(changed.versions.some(v=>v.assetId===first.assetId&&!v.compatible));
+ assert.ok(changed.versions.some(v=>v.assetId===accepted.assetId&&!v.compatible));
  assert.equal((await f.post(base+'/sequences/audio-restore',{sequenceId:voice,versionId:version.id})).status,409);
 });
 
