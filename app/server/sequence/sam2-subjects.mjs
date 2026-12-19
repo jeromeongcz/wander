@@ -9,6 +9,7 @@ import {inspectArtifact} from '../engine-management/integrity.mjs';
 import {validatePng} from '../images/png.mjs';
 import {SAM2_CATALOG} from './sam2-catalog.mjs';
 import {CreativeError} from '../creative/providers.mjs';
+import {cleanEnvironment} from '../platform.mjs';
 
 const worker=fileURLToPath(new URL('./sam2-worker.py',import.meta.url));
 const fail=(status,message)=>{throw new CreativeError(status,message,'validation');};
@@ -17,7 +18,7 @@ const within=(root,path)=>{const rel=resolve(path).slice(resolve(root).length);r
 
 export function runSam2Worker(input,{command=process.platform==='win32'?'python':'python3',timeoutMs=8*60_000,spawnProcess=spawn}={}){
   return new Promise((resolvePromise,reject)=>{
-    const child=spawnProcess(command,[worker],{stdio:['pipe','pipe','pipe'],windowsHide:true});
+    const child=spawnProcess(command,[worker],{stdio:['pipe','pipe','pipe'],windowsHide:true,env:cleanEnvironment()});
     let out='',err='',failure=null,settled=false,killTimer;
     const finish=(error,value)=>{if(settled)return;settled=true;clearTimeout(timer);clearTimeout(killTimer);error?reject(error):resolvePromise(value);};
     // Keep the resource lease until close confirms the worker has stopped.
@@ -37,7 +38,7 @@ export function runSam2Worker(input,{command=process.platform==='win32'?'python'
 }
 
 /** SAM output is stored as a new pending asset. Source media and approved artwork are never overwritten. */
-export function createSam2Subjects({store,dir,media,installations,resourceManager,publish=()=>{},shotsFor,videoForShot,extractVideoFrames,validMaskSource,maskFrameTimes,runner=runSam2Worker,catalog=SAM2_CATALOG}={}){
+export function createSam2Subjects({store,dir,media,installations,resourceManager,publish=()=>{},shotsFor,videoForShot,extractVideoFrames,validMaskSource,maskFrameTimes,runtimePython=()=>null,runner=input=>runSam2Worker(input,{command:runtimePython()??(process.platform==='win32'?'python':'python3')}),catalog=SAM2_CATALOG}={}){
   const {all,get,run,tx}=store,jobs=createGlobalJobs({store,publish}),workRoot=join(media,'sam2-work');
   store.exec(`CREATE TABLE IF NOT EXISTS sequence_subject_masks(
     project_id TEXT NOT NULL REFERENCES projects(id), mask_id TEXT NOT NULL, shot_id TEXT NOT NULL,

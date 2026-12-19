@@ -3701,3 +3701,10 @@ Validation is limited to fixture-based lifecycle, tracking, mask review, transfe
 - Restore download controls for missing SAM 2 checkpoints after backup recovery and block deletion of missing records.
 - Add a Whisper runtime recheck and clarify activation, CPU execution and VoiceStudio connection status.
 - Add synthetic lifecycle regression tests. Physical hardware inference and real model downloads remain unverified.
+
+### Whisper confirmation and SAM 2 runtime installation
+
+- Return the requested Whisper action in model plans and keep the confirmation dialog bound to the selected action.
+- Add a confirmed, isolated SAM 2 runtime installer for Apple Silicon macOS and Linux x64, with progress and cancellation. Native Windows requires WanderHub inside WSL.
+- Connect the private runtime to SAM 2 inference and retain separate checkpoint installation.
+- Synthetic tests and typecheck pass. Real package installation and hardware inference remain unverified.

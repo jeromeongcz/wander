@@ -103,7 +103,7 @@ export function createWhisperModelManager({ store, dir, fetchFile=fetch, publish
     const consequence=action==='remove'
       ?'Remove only the managed model file. Recorded transcripts, audio, caption timing, projects and approvals are preserved. The model stays in the catalog and can be downloaded again.'
       :'Download this exact pinned artifact, verify its SHA-256, and register it locally. It will not be selected automatically.';
-    return {planId,modelId,name:item.name,version:item.revision,source:item.source,filename:item.file,downloadBytes:action==='install'?item.bytes:0,
+    return {planId,modelId,action,name:item.name,version:item.revision,source:item.source,filename:item.file,downloadBytes:action==='install'?item.bytes:0,
       installedBytes:record?.installed_bytes??null,sha256:item.sha256,license:item.license,commercialEligibility:item.commercialEligibility,
       minimumRamBytes:null,temporaryBytes:action==='install'?item.bytes:0,requiredFreeBytes:action==='install'?item.bytes*2:0,
       installLocation:file,compatibility:{label:'Benchmark required',reason:`No physical ${platform}/${architecture} inference benchmark is available.`,hostCompatible:['darwin','win32','linux'].includes(platform)&&['arm64','x64'].includes(architecture)},

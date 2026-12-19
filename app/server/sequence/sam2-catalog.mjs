@@ -32,5 +32,5 @@ export const SAM2_UPSTREAM={
   license:'Apache-2.0',
   python:'>=3.10',torch:'>=2.5.1',torchvision:'>=0.20.1',
   windows:'Upstream recommends WSL with Ubuntu; native Windows support is not claimed.',
-  install:'Manual only. Upstream documents installing PyTorch/TorchVision then SAM2 from its repository. WanderHub does not run pip or execute upstream scripts.',
+  install:'Install the private runtime from WanderHub on Apple Silicon macOS or Linux x64. Python 3.10–3.12 and git must be available first. On Windows, run WanderHub inside WSL.',
 };

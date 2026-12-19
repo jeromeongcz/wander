@@ -37,6 +37,7 @@ import { createRecognizer, RecognizerError } from './audio/recognizer.mjs';
 import { createResourceManager, memoryPlanningLimit } from './engine-management/resource-manager.mjs';
 import { createEngineManager } from './engine-management/index.mjs';
 import { createSam2Manager } from './sequence/sam2-manager.mjs';
+import { createSam2RuntimeInstaller } from './sequence/sam2-runtime.mjs';
 import { createSam2Subjects } from './sequence/sam2-subjects.mjs';
 import { extractTrackingFrames } from './sequence/video-frames.mjs';
 import { createVoiceProfiles, describeResources, AudioProductionError } from './audio-production/profiles.mjs';
@@ -206,9 +207,11 @@ export async function start({port=4318, dir=join(mainDir,'workspace'), developme
     resourceManager,
     ...engineOptions});
   const engineManager=createEngineManager({store,dir,voiceEngines,recognizer,publish,voiceStudio:{baseUrl:remoteEnvironment.WANDERHUB_VOICESTUDIO_URL,...engineManagerOptions.voiceStudio},...engineManagerOptions});
+  const sam2Runtime=createSam2RuntimeInstaller({store,dir,resourceManager,publish});
   const sam2Manager=createSam2Manager({store,dir,installations:engineManager.installations,resourceManager,
-    publish,hostReader:engineManager.host,activeJobs:()=>sam2Manager.active()});
+    publish,hostReader:engineManager.host,activeJobs:()=>sam2Manager.active(),runtimeInstaller:sam2Runtime});
   const sam2Subjects=createSam2Subjects({store,dir,media,installations:engineManager.installations,resourceManager,publish,
+    runtimePython:()=>sam2Runtime.python(),
     shotsFor:id=>sequences.load(id).shots,validMaskSource:(...args)=>sequences.validMaskSource(...args),maskFrameTimes:(...args)=>sequences.maskFrameTimes(...args),
     videoForShot:(projectId,shotId)=>{
       const video=sequences.shotVideo(projectId,shotId);
@@ -435,6 +438,9 @@ export async function start({port=4318, dir=join(mainDir,'workspace'), developme
     if(p.startsWith('/api/motion-effects/sam2/')){
       if(!trustedLocalRequest(req,addr.port))throw new Fault(403,'SAM 2 model operations require confirmation from the local WanderHub computer.');
       const action=p.slice('/api/motion-effects/sam2/'.length),body=await jsonBody(req,8_000);
+      if(method==='POST'&&action==='runtime-plan')return reply(res,200,sam2Runtime.plan());
+      if(method==='POST'&&action==='runtime-install')return reply(res,202,await sam2Runtime.install(body));
+      if(method==='POST'&&action==='runtime-cancel')return reply(res,200,sam2Runtime.cancel());
       if(method==='POST'&&action==='runtime-check')return reply(res,200,await sam2Manager.checkRuntime());
       if(method==='POST'&&action==='plan')return reply(res,200,sam2Manager.plan(body.catalogId,body.action));
       if(method==='POST'&&action==='install')return reply(res,202,await sam2Manager.startInstall(body));
@@ -1289,7 +1295,7 @@ export async function start({port=4318, dir=join(mainDir,'workspace'), developme
       for (const res of streams) res.end();
       for (const active of uploads.values()) active.req.destroy();
       await new Promise((ok,fail)=>server.close(err=>err?fail(err):ok()));
-      await Promise.all([contentTransfers.close(),transfers.close(),creative.close(),replies?.close(),storyDna?.close(),artwork.close(),sound.close(),sequences.close(),exporter.close(),voiceEngines.close(),enhancer.close(),mixer.close(),audioLibrary.close()]);
+      await Promise.all([contentTransfers.close(),transfers.close(),creative.close(),replies?.close(),storyDna?.close(),artwork.close(),sound.close(),sequences.close(),exporter.close(),voiceEngines.close(),enhancer.close(),mixer.close(),audioLibrary.close(),sam2Runtime.close()]);
       while (uploads.size) await new Promise(ok=>setTimeout(ok,10));
       store.close();
     },
