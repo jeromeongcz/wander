@@ -1,3 +1,9 @@
+## SAM 2 subject lighting effects
+
+- Added soft subject glow, subject outline, warm subject light and background dimming using approved SAM 2 masks. The same renderer is used for preview and export.
+- Subject effects require a valid approved mask and remain outside full-frame AI suggestions and library presets.
+- Typecheck, browser-renderer bundling and 11 focused tests passed. Live visual playback remains unverified.
+
 ## Visible smoke preview (2026-12-19)
 
 - Give Smoke its own rising-wisp renderer instead of the faint ground-fog treatment. Add a count of effects drawn to the preview player.
