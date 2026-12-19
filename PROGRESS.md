@@ -1,3 +1,9 @@
+## Visible smoke preview (2026-12-19)
+
+- Give Smoke its own rising-wisp renderer instead of the faint ground-fog treatment. Add a count of effects drawn to the preview player.
+- Verified the saved effect reaches the shot preview and tested pixel changes and motion with a software canvas. Typecheck and 13 focused tests passed.
+- Chromium could not launch in this environment because its executable is missing. Windows visual playback remains unverified. Previously approved snapshots retain their stored effect kinds.
+
 ## Scene Preview effects and direct preview (2026-12-19)
 
 - Preserve saved effects in artwork-only scene playback and invalidate preview caches when effects change. Keep unapproved masks out of previews.
