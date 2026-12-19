@@ -47,8 +47,17 @@ export async function runSam2WslWorker(input, runtime, runWsl){
 }
 
 /** SAM output is stored as a new pending asset. Source media and approved artwork are never overwritten. */
-export function createSam2Subjects({store,dir,media,installations,resourceManager,publish=()=>{},shotsFor,videoForShot,extractVideoFrames,validMaskSource,maskFrameTimes,runtimePython=()=>null,runtimeWsl=()=>null,runWsl,runner=input=>process.platform==='win32'&&runtimeWsl()?runSam2WslWorker(input,runtimeWsl(),runWsl):runSam2Worker(input,{command:runtimePython()??'python3'}),catalog=SAM2_CATALOG}={}){
+export function createSam2Subjects({store,dir,media,installations,resourceManager,publish=()=>{},shotsFor,videoForShot,extractVideoFrames,validMaskSource,maskFrameTimes,runtimePython=()=>null,runtimeWsl=()=>null,runtimeNative=()=>null,runWsl,runner=input=>process.platform==='win32'&&runtimeWsl()?runSam2WslWorker(input,runtimeWsl(),runWsl):runSam2Worker(input,{command:runtimePython()??'python3'}),catalog=SAM2_CATALOG}={}){
   const {all,get,run,tx}=store,jobs=createGlobalJobs({store,publish}),workRoot=join(media,'sam2-work');
+  function checkPlatform(){
+    if(['darwin','linux'].includes(process.platform))return;
+    if(process.platform!=='win32'||(!runtimeWsl()&&!runtimeNative()))fail(409,'Set up a SAM 2 Windows runtime in Production settings first.');
+  }
+  function checkDevice(device){
+    if(!['cpu','mps','cuda'].includes(device))fail(400,'Choose CPU, Metal or CUDA explicitly; SAM 2 will not switch devices automatically.');
+    if(process.platform==='win32'&&device!=='cpu'&&!(device==='cuda'&&runtimeNative()?.device==='cuda'))
+      fail(400,'This Windows runtime does not support the selected device. Choose CPU or install the native CUDA runtime explicitly.');
+  }
   store.exec(`CREATE TABLE IF NOT EXISTS sequence_subject_masks(
     project_id TEXT NOT NULL REFERENCES projects(id), mask_id TEXT NOT NULL, shot_id TEXT NOT NULL,
     source_asset_id TEXT NOT NULL REFERENCES assets(id), mask_asset_id TEXT NOT NULL REFERENCES assets(id),
@@ -65,12 +74,11 @@ export function createSam2Subjects({store,dir,media,installations,resourceManage
     m.mask_asset_id AS maskAssetId,m.model_id AS modelId,m.model_version AS modelVersion,m.device,m.score,m.status,m.review,m.created,m.reviewed,m.tracking_id AS trackingId,m.track_time AS trackTime,m.source_video_id AS sourceVideoId,
     a.name AS maskName FROM sequence_subject_masks m JOIN assets a ON a.id=m.mask_asset_id WHERE m.project_id=? ${shotId?'AND m.shot_id=?':''} ORDER BY m.created DESC`,...(shotId?[projectId,shotId]:[projectId]));
   async function segment(projectId,body){
-    if(!['darwin','linux'].includes(process.platform)&&!(process.platform==='win32'&&runtimeWsl()))fail(409,'Set up the SAM 2 Ubuntu WSL runtime in Production settings first.');
+    checkPlatform();
     const {shotId,sourceAssetId,modelId,device,points}=body??{};
     if(!uuid(shotId)||!uuid(sourceAssetId))fail(400,'Choose a shot and source image from this project.');
     const shots=shotsFor(projectId),shot=shots.find(row=>row.id===shotId);if(!shot)fail(404,'Shot not found in this project.');
-    if(!['cpu','mps','cuda'].includes(device))fail(400,'Choose CPU, Metal or CUDA explicitly; SAM 2 will not switch devices automatically.');
-    if(process.platform==='win32'&&device!=='cpu')fail(400,'The SAM 2 WSL runtime supports CPU only.');
+    checkDevice(device);
     if(!Array.isArray(points)||points.length<1||points.length>24||points.some(p=>!p||!['include','exclude'].includes(p.label)||!Number.isFinite(p.x)||!Number.isFinite(p.y)||p.x<0||p.x>1||p.y<0||p.y>1))fail(400,'Add 1–24 include or exclude points within the image.');
     const entry=catalog.find(item=>item.id===modelId);if(!entry)fail(400,'Choose a supported SAM 2.1 checkpoint.');
     const installation=installations.list(modelId).find(row=>row.installed_version===entry.supportedVersions[0]&&row.state!=='uninstalled');
@@ -112,13 +120,12 @@ export function createSam2Subjects({store,dir,media,installations,resourceManage
   }
   /** Track a prompted subject through an ordered set of saved shot images using SAM2's video predictor. */
   async function track(projectId,body){
-    if(!['darwin','linux'].includes(process.platform)&&!(process.platform==='win32'&&runtimeWsl()))fail(409,'Set up the SAM 2 Ubuntu WSL runtime in Production settings first.');
+    checkPlatform();
     const {shotId,sourceAssetIds,anchorIndex,modelId,device,points}=body??{};
     if(!uuid(shotId)||!Array.isArray(sourceAssetIds)||sourceAssetIds.length<2||sourceAssetIds.length>24||sourceAssetIds.some(id=>!uuid(id))||new Set(sourceAssetIds).size!==sourceAssetIds.length)fail(400,'Choose 2–24 distinct saved images in this shot, in timeline order.');
     const shots=shotsFor(projectId),shot=shots.find(row=>row.id===shotId);if(!shot)fail(404,'Shot not found in this project.');
     if(!Number.isSafeInteger(anchorIndex)||anchorIndex<0||anchorIndex>=sourceAssetIds.length)fail(400,'Choose a valid tracking anchor frame.');
-    if(!['cpu','mps','cuda'].includes(device))fail(400,'Choose CPU, Metal or CUDA explicitly; SAM 2 will not switch devices automatically.');
-    if(process.platform==='win32'&&device!=='cpu')fail(400,'The SAM 2 WSL runtime supports CPU only.');
+    checkDevice(device);
     if(!Array.isArray(points)||points.length<1||points.length>24||points.some(p=>!p||!['include','exclude'].includes(p.label)||!Number.isFinite(p.x)||!Number.isFinite(p.y)||p.x<0||p.x>1||p.y<0||p.y>1))fail(400,'Add 1–24 include or exclude points within the image.');
     const entry=catalog.find(item=>item.id===modelId);if(!entry)fail(400,'Choose a supported SAM 2.1 checkpoint.');
     const installation=installations.list(modelId).find(row=>row.installed_version===entry.supportedVersions[0]&&row.state!=='uninstalled');

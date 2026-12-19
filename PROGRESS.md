@@ -3750,3 +3750,8 @@ Validation is limited to fixture-based lifecycle, tracking, mask review, transfe
 - Added explicit Ubuntu WSL discovery, prerequisite checks, reviewed CPU runtime installation, and Windows-to-WSL path translation for image segmentation and video tracking. WanderHub and checkpoints remain on Windows.
 - WSL and Ubuntu are installed by the user. The private Python runtime lives in the selected Ubuntu home and is excluded from portable backups; restore requires setup on the destination.
 - Targeted tests and TypeScript checks pass using mocked WSL commands. Physical Windows/WSL installation, inference and cancellation remain unverified.
+## Experimental native Windows SAM 2 runtime (2026-12-19)
+
+- Added opt-in Windows x64 Python 3.11 runtime setup with separately selected CPU or NVIDIA CUDA 12.1 PyTorch builds. The private environment pins SAM 2 and disables its optional compiled CUDA extension.
+- Added prerequisite checks, explicit installation review and a persistent Windows backend selection. Existing WSL installations remain selected until a replacement is explicitly installed.
+- Targeted tests and TypeScript checks pass with mocked Windows commands. Native Windows installation, GPU inference and cancellation require physical validation. No Python packages or checkpoints were downloaded.

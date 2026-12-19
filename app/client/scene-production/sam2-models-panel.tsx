@@ -7,8 +7,9 @@ import type {Frame} from './production-types.ts';
 type Entry={id:string;name:string;description:string;version:string;source:string;downloadBytes:number;installedBytes:number;
   sha256:string;license:string;compatibility:{label:string;explanation:string};installation:null|{id:string;version:string;state:string;integrityStatus:string;installedBytes:number|null;runtimeStatus:string;lastError:string|null}};
 type Operation={id:string;catalog_id:string;state:string;stage:string;done:number|null;total:number|null;detail:string|null};
-type Catalog={runtime:{state:string;validated:boolean;detail:string;python?:string;torch?:string;torchvision?:string;acceleration?:{mps?:boolean;cuda?:boolean}};runtimeInstall?:{available:boolean;installed:boolean;backend?:string;wsl?:{distro:string}|null;job:null|{id:string;state:string;stage:string;done:number;total:number;detail:string|null}};entries:Entry[];operations:Operation[];upstream:{revision:string;windows:string;install:string}};
-type RuntimePlan={planId:string;available:boolean;root:string;python:string;packages:string;sources:string[];requiredFreeBytes:number;consequence:string;revision:string;distro?:string|null};
+type Catalog={runtime:{state:string;validated:boolean;detail:string;python?:string;torch?:string;torchvision?:string;acceleration?:{mps?:boolean;cuda?:boolean}};runtimeInstall?:{available:boolean;installed:boolean;windows?:boolean;backend?:string;native?:{device:'cpu'|'cuda'}|null;wsl?:{distro:string}|null;job:null|{id:string;state:string;stage:string;done:number;total:number;detail:string|null}};entries:Entry[];operations:Operation[];upstream:{revision:string;windows:string;install:string}};
+type RuntimePlan={planId:string;available:boolean;root:string;python:string;packages:string;sources:string[];requiredFreeBytes:number;consequence:string;revision:string;distro?:string|null;backend?:string;device?:'cpu'|'cuda'};
+type WindowsCheck={ready:boolean;python:string|null;git:boolean;gpu:string|null;detail:string};
 type WslCheck={available:boolean;detail:string;distros:{name:string;ready:boolean;detail:string}[]};
 type Plan={planId:string;catalogId:string;name:string;version:string;action:string;source?:string;downloadBytes?:number;installedBytes?:number;temporaryBytes?:number;
   recoverableBytes?:number;license?:string;commercialEligibility?:string;installRoot?:string;dependencies?:string[];remove?:string[];preserve?:string[];consequence:string;
@@ -21,12 +22,15 @@ export function Sam2ModelsPanel(){
   const [catalog,setCatalog]=useState<Catalog|null>(null),[plan,setPlan]=useState<Plan|null>(null),[ack,setAck]=useState(false),[busy,setBusy]=useState(false),[error,setError]=useState('');
   const [runtimePlan,setRuntimePlan]=useState<RuntimePlan|null>(null);
   const [wsl,setWsl]=useState<WslCheck|null>(null),[distro,setDistro]=useState('');
+  const [windows,setWindows]=useState<WindowsCheck|null>(null),[choice,setChoice]=useState<'native'|'wsl'|null>(null),[device,setDevice]=useState<'cpu'|'cuda'>('cpu');
+  const backend=choice??(catalog?.runtimeInstall?.installed&&catalog.runtimeInstall.backend==='wsl'?'wsl':'native');
   const refresh=useCallback(()=>request<Catalog>('/motion-effects/sam2').then(setCatalog).catch(e=>setError(e instanceof Error?e.message:'Could not read the SAM 2 catalog.')) ,[]);
   useEffect(()=>{void refresh();},[refresh]);
   useEffect(()=>{if(!catalog?.operations.some(row=>row.state==='running'||row.state==='queued')&&catalog?.runtimeInstall?.job?.state!=='running')return;const timer=window.setInterval(()=>void refresh(),1400);return()=>window.clearInterval(timer);},[catalog,refresh]);
   const checkWsl=async()=>{setBusy(true);setError('');try{setWsl(await request<WslCheck>('/motion-effects/sam2/wsl-check',{}));setDistro('');}catch(e){setError(e instanceof Error?e.message:'Could not check WSL.');}finally{setBusy(false);}};
-  const reviewRuntime=async()=>{setBusy(true);setError('');try{setRuntimePlan(await request<RuntimePlan>('/motion-effects/sam2/runtime-plan',{distro}));setAck(false);}catch(e){setError(e instanceof Error?e.message:'Could not review runtime installation.');}finally{setBusy(false);}};
-  const installRuntime=async()=>{if(!runtimePlan)return;setBusy(true);setError('');try{await request('/motion-effects/sam2/runtime-install',{planId:runtimePlan.planId,distro:runtimePlan.distro,confirm:true,licenseAcknowledged:ack});setRuntimePlan(null);await refresh();}catch(e){setError(e instanceof Error?e.message:'Runtime installation failed.');}finally{setBusy(false);}};
+  const checkWindows=async()=>{setBusy(true);setError('');try{setWindows(await request<WindowsCheck>('/motion-effects/sam2/windows-check',{}));}catch(e){setError(e instanceof Error?e.message:'Could not check Windows prerequisites.');}finally{setBusy(false);}};
+  const reviewRuntime=async()=>{setBusy(true);setError('');try{setRuntimePlan(await request<RuntimePlan>('/motion-effects/sam2/runtime-plan',{distro,backend,device}));setAck(false);}catch(e){setError(e instanceof Error?e.message:'Could not review runtime installation.');}finally{setBusy(false);}};
+  const installRuntime=async()=>{if(!runtimePlan)return;setBusy(true);setError('');try{await request('/motion-effects/sam2/runtime-install',{planId:runtimePlan.planId,distro:runtimePlan.distro,backend:runtimePlan.backend??'wsl',device:runtimePlan.device??'cpu',confirm:true,licenseAcknowledged:ack});setRuntimePlan(null);await refresh();}catch(e){setError(e instanceof Error?e.message:'Runtime installation failed.');}finally{setBusy(false);}};
   const review=async(entry:Entry,action:'install'|'remove')=>{setError('');setBusy(true);try{setPlan(await request<Plan>('/motion-effects/sam2/plan',{catalogId:entry.id,action}));setAck(false);}catch(e){setError(e instanceof Error?e.message:'Could not prepare the SAM 2 operation.');}finally{setBusy(false);}};
   const confirm=async()=>{if(!plan)return;setBusy(true);setError('');try{if(plan.action==='install')await request('/motion-effects/sam2/install',{catalogId:plan.catalogId,planId:plan.planId,confirm:true,licenseAcknowledged:ack});else await request('/motion-effects/sam2/remove',{catalogId:plan.catalogId,planId:plan.planId,confirm:true});setPlan(null);await refresh();}catch(e){setError(e instanceof Error?e.message:'SAM 2 operation failed.');}finally{setBusy(false);}};
   const cancel=async(entry:Entry)=>{setBusy(true);try{await request('/motion-effects/sam2/cancel',{catalogId:entry.id});await refresh();}catch(e){setError(e instanceof Error?e.message:'Could not cancel the download.');}finally{setBusy(false);}};
@@ -35,7 +39,20 @@ export function Sam2ModelsPanel(){
     <div className="line"><div><h3>SAM 2 subject tools</h3><p className="muted">Download and install optional SAM 2.1 model checkpoints for subject segmentation and tracking. Deleting installed model files keeps this catalog entry available to download again. Saved masks, tracking results, effects and projects are preserved.</p></div><button type="button" onClick={()=>void refresh()} disabled={busy}>Refresh</button></div>
     <p className="sam2-runtime"><strong>Runtime:</strong> {catalog?.runtimeInstall?.installed&&catalog.runtime.state==='manual-install-required'?'Private runtime installed. Check it to verify imports.':catalog?.runtime.detail??'Checking catalog…'} <span className="tag">Not inference-validated</span></p>
     <button type="button" disabled={busy||isPreview()} title={isPreview()?'Runtime checks require local WanderHub':undefined} onClick={()=>void checkRuntime()}>Check local SAM 2 runtime</button>
-    {catalog?.runtimeInstall?.backend==='wsl'&&<div className="sam2-wsl-setup">
+    {catalog?.runtimeInstall?.windows&&<div className="sam2-wsl-setup">
+      <label>Windows runtime<select value={backend} onChange={e=>setChoice(e.target.value as 'native'|'wsl')} disabled={busy}>
+        <option value="native">Native Windows Python · Experimental</option><option value="wsl">Ubuntu WSL · CPU</option>
+      </select></label>
+      {catalog.runtimeInstall.installed&&<p className="muted">Active runtime · {catalog.runtimeInstall.backend==='native'?'Native Windows':'Ubuntu WSL'}{catalog.runtimeInstall.native?' · '+catalog.runtimeInstall.native.device.toUpperCase():''}</p>}
+      {backend==='native'&&<>
+        <p className="muted">Native Windows is experimental. Install Python 3.11 with the py launcher and Git first. CUDA requires a compatible NVIDIA driver.</p>
+        <button type="button" disabled={busy||isPreview()} onClick={()=>void checkWindows()}>Check native Windows prerequisites</button>
+        {windows&&<><p role="status">{windows.detail} {windows.gpu?' · NVIDIA: '+windows.gpu:''}</p>
+          <label>PyTorch device<select value={device} onChange={e=>setDevice(e.target.value as 'cpu'|'cuda')} disabled={busy}>
+            <option value="cpu">CPU</option><option value="cuda" disabled={!windows.gpu}>NVIDIA CUDA 12.1</option>
+          </select></label></>}
+      </>}
+      {backend==='wsl'&&<>
       <p className="muted">Windows uses Ubuntu WSL for SAM 2 CPU inference. WanderHub and your projects stay on Windows.</p>
       <button type="button" disabled={busy||isPreview()} onClick={()=>void checkWsl()}>Check WSL and Ubuntu</button>
       {wsl&&<><p role="status">{wsl.detail}</p>
@@ -44,10 +61,11 @@ export function Sam2ModelsPanel(){
         {!wsl.distros.length&&<p className="muted">In administrator PowerShell run <code>wsl --install -d Ubuntu-24.04</code>. Restart if prompted, open Ubuntu once, and check again.</p>}
       </>}
       {catalog.runtimeInstall.wsl&&<p className="muted">Configured distribution · {catalog.runtimeInstall.wsl.distro}</p>}
+      </>}
     </div>}
-    <div className="inline"><button type="button" className="primary" disabled={busy||isPreview()||!catalog?.runtimeInstall?.available||catalog.runtimeInstall.job?.state==='running'||(catalog.runtimeInstall.backend==='wsl'&&!wsl?.distros.some(d=>d.name===distro&&d.ready))} onClick={()=>void reviewRuntime()}>{catalog?.runtimeInstall?.installed?'Review runtime reinstall':catalog?.runtimeInstall?.backend==='wsl'?'Set up SAM 2 via WSL':'Install SAM 2 runtime'}</button>
+    <div className="inline"><button type="button" className="primary" disabled={busy||isPreview()||!catalog?.runtimeInstall?.available||catalog.runtimeInstall.job?.state==='running'||(catalog.runtimeInstall.windows&&(backend==='wsl'?!wsl?.distros.some(d=>d.name===distro&&d.ready):!windows?.ready||(device==='cuda'&&!windows.gpu)))} onClick={()=>void reviewRuntime()}>{catalog?.runtimeInstall?.windows?(backend==='native'?'Set up native Windows SAM 2':'Set up SAM 2 via WSL'):catalog?.runtimeInstall?.installed?'Review runtime reinstall':'Install SAM 2 runtime'}</button>
       {catalog?.runtimeInstall?.job?.state==='running'&&<button type="button" disabled={busy} onClick={async()=>{try{await request('/motion-effects/sam2/runtime-cancel',{});await refresh();}catch(e){setError(String(e));}}}>Cancel runtime install</button>}</div>
-    {catalog?.runtimeInstall&&!catalog.runtimeInstall.available&&<p className="muted">Runtime installation requires Apple Silicon macOS, Linux x64 or Windows x64 with Ubuntu WSL.</p>}
+    {catalog?.runtimeInstall&&!catalog.runtimeInstall.available&&<p className="muted">Runtime installation requires Apple Silicon macOS, Linux x64 or Windows x64.</p>}
     {catalog?.runtimeInstall?.job&&<p role="status">{catalog.runtimeInstall.job.stage} · {catalog.runtimeInstall.job.state}{catalog.runtimeInstall.job.detail?' · '+catalog.runtimeInstall.job.detail:''}</p>}
     <details><summary>Runtime requirements and installation</summary><p>The runtime runs the model; checkpoint files contain its learned weights.</p><p>{catalog?.upstream.install??'Check runtime requirements on the local WanderHub computer.'}</p><p>{catalog?.upstream.windows}</p><a href="https://github.com/facebookresearch/sam2/tree/2b90b9f5ceec907a1c18123530e92e794ad901a4#installation" target="_blank" rel="noreferrer">Open pinned installation instructions</a></details>
     {runtimePlan&&<div className="audio-model-backdrop"><div className="audio-model-confirm" role="dialog" aria-modal="true" aria-labelledby="sam-runtime-title">

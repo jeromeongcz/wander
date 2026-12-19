@@ -1,7 +1,7 @@
 /**
  * SAM 2.1's optional subject segmentation catalog. Checkpoint versions pin the
  * Hugging Face model commit and verify its LFS SHA-256; SAM2 runtime code is a
- * separate, manually installed dependency and is never downloaded here.
+ * separate runtime with its own explicit installation review.
  *
  * Upstream code: facebookresearch/sam2 at 2b90b9f5ceec907a1c18123530e92e794ad901a4
  * Model cards: facebook/sam2.1-hiera-{tiny,small,large}; Apache-2.0.
@@ -31,6 +31,6 @@ export const SAM2_UPSTREAM={
   revision:'2b90b9f5ceec907a1c18123530e92e794ad901a4',
   license:'Apache-2.0',
   python:'>=3.10',torch:'>=2.5.1',torchvision:'>=0.20.1',
-  windows:'Windows x64 uses an Ubuntu WSL CPU runtime. Native Windows inference is not used.',
-  install:'Install the private runtime from WanderHub. On Windows, check WSL and select a ready Ubuntu distribution first.',
+  windows:'Windows x64 offers an experimental native Python runtime or Ubuntu WSL CPU. Native inference requires validation on the host.',
+  install:'Install the private runtime from WanderHub. On Windows, check native Python prerequisites or select a ready Ubuntu WSL distribution.',
 };

@@ -17,7 +17,7 @@ export function createSam2Manager({store,dir,installations,resourceManager,publi
     const entry=getEntry(catalogId);
     if(!entry)throw Object.assign(new Error('Choose a SAM 2.1 catalog model.'),{status:404});
     if(action==='install'){
-      if(process.platform==='win32'&&!runtimeInstaller?.wslRuntime())throw Object.assign(new Error('Set up the SAM 2 Ubuntu WSL runtime before installing a checkpoint.'),{status:409});
+      if(process.platform==='win32'&&!runtimeInstaller?.wslRuntime()&&!runtimeInstaller?.nativeRuntime())throw Object.assign(new Error('Set up a SAM 2 Windows runtime before installing a checkpoint.'),{status:409});
       if(!entry.operatingSystems.includes(process.platform))throw Object.assign(new Error('SAM 2 is not supported by this native operating system. On Windows, upstream recommends running WanderHub and SAM 2 inside WSL; this native Windows integration will not install it.'),{status:409});
       return {...installer.plan(catalogId,entry.supportedVersions[0]),action,
       requirements:{python:SAM2_UPSTREAM.python,torch:SAM2_UPSTREAM.torch,torchvision:SAM2_UPSTREAM.torchvision,
@@ -46,8 +46,8 @@ export function createSam2Manager({store,dir,installations,resourceManager,publi
       entries:catalog.map(entry=>({id:entry.id,name:entry.name,description:entry.description,
         version:entry.supportedVersions[0],source:entry.artifact.url,downloadBytes:entry.artifact.bytes,
         installedBytes:entry.installedBytes,sha256:entry.artifact.sha256,license:entry.license,
-        compatibility:host?.platform==='win32'&&(host.architecture!=='x64'||!runtimeInstaller?.wslRuntime())
-          ?{label:'Incompatible',explanation:'Windows x64 requires a configured Ubuntu WSL runtime.'}
+        compatibility:host?.platform==='win32'&&(host.architecture!=='x64'||(!runtimeInstaller?.wslRuntime()&&!runtimeInstaller?.nativeRuntime()))
+          ?{label:'Incompatible',explanation:'Windows x64 requires a configured native or Ubuntu WSL runtime.'}
           :host?assessCompatibility(entry,host):{label:'Unknown',explanation:'Host requirements are unavailable.'},
         installation:(()=>{const saved=installations.list(entry.id).find(row=>row.installed_version===entry.supportedVersions[0]);return saved?{
           id:saved.id,version:saved.installed_version,state:saved.state,integrityStatus:saved.integrity_status,
@@ -59,7 +59,7 @@ export function createSam2Manager({store,dir,installations,resourceManager,publi
     const exec=promisify(execFile);const result=await exec(command,args,{timeout:15_000,maxBuffer:32_000,windowsHide:true});return result.stdout;
   }}={}){
     const wsl=platform==='win32'?runtimeInstaller?.wslRuntime():null;
-    if(!['darwin','linux'].includes(platform)&&!wsl){runtime={state:'manual-install-required',validated:false,detail:'Set up the Ubuntu WSL runtime to use SAM 2 on Windows.'};return runtime;}
+    if(!['darwin','linux'].includes(platform)&&!wsl&&!(platform==='win32'&&runtimeInstaller?.nativeRuntime())){runtime={state:'manual-install-required',validated:false,detail:'Set up a native or Ubuntu WSL runtime to use SAM 2 on Windows.'};return runtime;}
     const command=runtimeInstaller?.python()??(platform==='win32'?'python':'python3');
     const source="import json,sys; d={'python':'.'.join(map(str,sys.version_info[:3]))}; import torch,torchvision,sam2; d.update(torch=torch.__version__,torchvision=torchvision.__version__,sam2=True,cuda=bool(torch.cuda.is_available()),mps=bool(getattr(torch.backends,'mps',None) and torch.backends.mps.is_available())); print(json.dumps(d))";
     try{
