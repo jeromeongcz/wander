@@ -247,5 +247,44 @@ export function createSam2Subjects({store,dir,media,installations,resourceManage
     run('UPDATE sequence_subject_masks SET status=?,review=?,reviewed=? WHERE project_id=? AND mask_id=? AND status=\'pending\'',body.action==='approve'?'approved':'rejected',note,Date.now(),projectId,maskId);
     run('UPDATE projects SET updated=? WHERE id=?',Date.now(),projectId);publish();return list(projectId).find(item=>item.id===maskId);
   }
-  return {list,segment,track,trackVideo,review};
+  /** Delete rejected generated masks only. Tracking groups are removed together to preserve their timing. */
+  async function removeRejected(projectId,maskId,body){
+    if(body?.confirm!==true||!uuid(maskId))fail(400,'Confirm deletion of the rejected mask.');
+    let assetIds=[];
+    tx(()=>{
+      const row=all('SELECT * FROM sequence_subject_masks WHERE project_id=? AND mask_id=?',projectId,maskId)[0];
+      if(!row)fail(404,'Subject mask not found.');
+      const group=row.tracking_id?all('SELECT * FROM sequence_subject_masks WHERE project_id=? AND tracking_id=?',projectId,row.tracking_id):[row];
+      if(group.some(mask=>mask.status!=='rejected'))fail(409,'Only rejected masks can be deleted. Reject every mask in a tracking group before deleting that group.');
+      const tables=all("SELECT name FROM sqlite_master WHERE type='table' AND name NOT LIKE 'sqlite_%'");
+      const exists=name=>tables.some(t=>t.name===name);
+      const quote=name=>'"'+name.replaceAll('"','""')+'"';
+      for(const mask of group){
+        if(exists('sequence_visual_effects')&&all('SELECT 1 FROM sequence_visual_effects WHERE project_id=? AND mask_id=? LIMIT 1',projectId,mask.mask_id).length)
+          fail(409,'This mask is used by an effect. Remove the effect before deleting the mask.');
+        const asset=all('SELECT a.id FROM assets a JOIN scenes s ON s.id=a.scene_id WHERE a.id=? AND s.project_id=?',mask.mask_asset_id,projectId)[0];
+        if(!asset||!uuid(asset.id)||asset.id===mask.source_asset_id)fail(409,'The generated mask asset could not be verified.');
+        if(all('SELECT 1 FROM scenes WHERE asset_id=? LIMIT 1',asset.id).length)
+          fail(409,'This mask asset is used by a scene.');
+        for(const [table,column] of [['sequence_compose_approvals','snapshot'],['sequence_scene_versions','snapshot']]){
+          if(exists(table)&&all('SELECT 1 FROM '+quote(table)+' WHERE instr('+quote(column)+',?)>0 LIMIT 1',asset.id).length)
+            fail(409,'This mask is retained by an approved production version.');
+        }
+      }
+      assetIds=group.map(mask=>mask.mask_asset_id);
+      for(const mask of group)run('DELETE FROM sequence_subject_masks WHERE project_id=? AND mask_id=?',projectId,mask.mask_id);
+      // Any remaining reference, including library items, protects the asset.
+      for(const assetId of assetIds){
+        for(const {name} of tables)for(const fk of all('PRAGMA foreign_key_list('+quote(name)+')')){
+          if(fk.table==='assets'&&all('SELECT 1 FROM '+quote(name)+' WHERE '+quote(fk.from)+'=? LIMIT 1',assetId).length)
+            fail(409,'This mask is retained by '+name.replaceAll('_',' ')+'. Remove that reference first.');
+        }
+        run('DELETE FROM assets WHERE id=?',assetId);
+      }
+      run('UPDATE projects SET updated=? WHERE id=?',Date.now(),projectId);
+    });
+    const cleanup=await Promise.allSettled(assetIds.map(id=>rm(join(media,id),{force:true})));
+    publish();return {removed:assetIds.length,cleanupPending:cleanup.some(result=>result.status==='rejected')};
+  }
+  return {list,segment,track,trackVideo,review,removeRejected};
 }
