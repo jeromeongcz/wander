@@ -83,7 +83,7 @@ test('preview is interactive, isolated, resettable and displays build metadata',
   assert.equal(await production.getByRole('button',{name:'Download',exact:true}).first().isDisabled(),true);
   await production.getByRole('tab',{name:'Subject isolation (SAM 2)',exact:true}).click();
   await production.getByText('SAM 2.1 Hiera Tiny',{exact:true}).waitFor();
-  assert.equal(await production.getByRole('button',{name:'Check local SAM 2 runtime'}).isDisabled(),true);
+  assert.equal(await production.getByRole('button',{name:'Verify runtime'}).isDisabled(),true);
   assert.equal(await production.getByRole('button',{name:'Install SAM 2 checkpoint',exact:true}).count(),3);
   assert.equal(await production.getByRole('button',{name:'Install SAM 2 checkpoint',exact:true}).first().isDisabled(),true);
   await page.screenshot({path:join(screenshots,'production-sam2-mobile.png'),fullPage:true});
