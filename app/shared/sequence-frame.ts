@@ -1,3 +1,5 @@
+import {isSubjectMotion,type SubjectMotionKind,type SubjectMotionOptions} from './subject-motion.ts';
+import {subjectMotionFrame} from './subject-motion-render.ts';
 import {maskEffectBounds} from './mask-effect-bounds.ts';
 import {drawSubjectEffect,isSubjectRenderKind,type SubjectEffectKind} from './subject-effects.ts';
 export type Crop={x:number;y:number;width:number;height:number;w:number;h:number};
@@ -24,7 +26,7 @@ export function mapSequenceLayerFrames(layer:Layer,map:(frame:PreparedFrame)=>Pr
     transitions:layer.actionSchedule.transitions.map(t=>({...t,from:convert(t.from),to:convert(t.to)}))
   }}:{})};
 }
-export type Effect={renderVersion?:2;id?:string;presetId?:string;maskSrc?:string;maskSourceSrc?:string;maskVideoId?:string;maskFrames?:{src:string;at:number;sourceSrc?:string}[];start:number;end:number;kind:SubjectEffectKind|'fog'|'smoke'|'rain'|'snow'|'embers'|'wind'|'water'|'water-flow'|'clouds'|'fire'|'shadow'|'light';intensity:number;direction?:number;speed?:number};
+export type Effect={motionOptions?:SubjectMotionOptions;renderVersion?:2;id?:string;presetId?:string;maskSrc?:string;maskSourceSrc?:string;maskVideoId?:string;maskFrames?:{src:string;at:number;sourceSrc?:string}[];start:number;end:number;kind:SubjectEffectKind|SubjectMotionKind|'fog'|'smoke'|'rain'|'snow'|'embers'|'wind'|'water'|'water-flow'|'clouds'|'fire'|'shadow'|'light';intensity:number;direction?:number;speed?:number};
 export type SequenceShot={id:string;seconds:number;start:number;end:number;fps?:number;sourceOffset?:number;captionLook?:import('./caption-look.ts').CaptionLook;transition?:string;layers:Layer[];camera:{pan:number;tilt:number;zoom:number;shake:number;focus?:number;easing?:'smooth'|'linear'|'ease-in'|'ease-out'|'ease-in-out';start:number;end:number};effects:Effect[];actionEvents?:ActionEventCue[];actionWarnings?:{actionId:string;state:string;fps:number;detail:string}[]};
 export type DisplayFrame={frame:PreparedFrame;alpha:number;index:number};
 const easing=(name:string,p:number)=>{const x=Math.max(0,Math.min(1,p));if(name==='ease-in')return x*x;if(name==='ease-out')return 1-(1-x)*(1-x);if(name==='ease-in-out')return x<.5?2*x*x:1-((-2*x+2)**2)/2;return x;};
@@ -77,6 +79,12 @@ function drawMouthPatch(ctx:CanvasRenderingContext2D,patch:MouthPatch,cue:number
   }
   ctx.restore();
 }
+function subjectFrameFor(image:CanvasImageSource,src:string,shot:SequenceShot,time:number,images:ReadonlyMap<string,CanvasImageSource>,w:number,h:number){
+  const effect=shot.effects.find(e=>isSubjectMotion(e.kind)&&e.maskSourceSrc===src&&e.motionOptions&&e.maskSrc&&time>=e.start&&time<e.end);
+  if(!effect||!isSubjectMotion(effect.kind)||!effect.motionOptions||!effect.maskSrc)return null;
+  const mask=images.get(effect.maskSrc);if(!mask)return null;
+  return subjectMotionFrame(image,mask,effect.kind,effect.motionOptions,time-effect.start,effect.end-effect.start,w,h);
+}
 export function drawSequence(ctx:CanvasRenderingContext2D,w:number,h:number,shot:SequenceShot,images:ReadonlyMap<string,CanvasImageSource>,time:number){
   const localTime=time;
   time+=shot.sourceOffset??0;
@@ -90,7 +98,8 @@ export function drawSequence(ctx:CanvasRenderingContext2D,w:number,h:number,shot
   for(const l of shot.layers){
     const displays=sequenceFramesAt(l,time,shot.fps??30);
     for(const display of displays){
-    const f=display.frame,image=images.get(f.src);
+    const f=display.frame,original=images.get(f.src);
+    const image=original?subjectFrameFor(original,f.src,shot,time,images,f.crop.w,f.crop.h)??original:undefined;
     if(!image)continue;
     const g=f.crop;
     ctx.save();ctx.globalAlpha*=display.alpha;
@@ -136,7 +145,7 @@ export function drawSequence(ctx:CanvasRenderingContext2D,w:number,h:number,shot
     ctx.restore();
     }
   }
-  const effectsDrawn=drawVisualEffects(ctx,w,h,shot, time,images,maskPlacements);
+  const effectsDrawn=drawVisualEffects(ctx,w,h,shot, time,images,maskPlacements,undefined,true);
   if(shot.transition==='Dip to black'){
     const length=Math.min(.22,shot.seconds/3);
     const mask=Math.max(1-localTime/length,1-(shot.seconds-localTime)/length,0);
@@ -146,9 +155,10 @@ export function drawSequence(ctx:CanvasRenderingContext2D,w:number,h:number,shot
 }
 
 /** Draw overlays on either a native shot or a decoded video frame. */
-export function drawVisualEffects(ctx:CanvasRenderingContext2D,w:number,h:number,shot:SequenceShot,time:number,images:ReadonlyMap<string,CanvasImageSource>,placements?:ReadonlyMap<string,{x:number;y:number;width:number;height:number;crop:Crop}>,videoId?:string){
+export function drawVisualEffects(ctx:CanvasRenderingContext2D,w:number,h:number,shot:SequenceShot,time:number,images:ReadonlyMap<string,CanvasImageSource>,placements?:ReadonlyMap<string,{x:number;y:number;width:number;height:number;crop:Crop}>,videoId?:string,layersRendered=false){
   let drawn=0;
-  for(const e of shot.effects){
+  const ordered=layersRendered?shot.effects:[...shot.effects].sort((a,b)=>Number(isSubjectMotion(b.kind))-Number(isSubjectMotion(a.kind)));
+  for(const e of ordered){
     if(e.intensity<=0)continue;
     if(videoId&&((e.maskSrc||e.maskFrames?.length)&&e.maskVideoId!==videoId))continue;
     if(placements&&e.maskVideoId)continue;
@@ -158,6 +168,14 @@ export function drawVisualEffects(ctx:CanvasRenderingContext2D,w:number,h:number
     const maskSource=trackedFrame?.src??e.maskSrc;
     const mask=maskSource?images.get(maskSource):undefined;
     if(maskSource&&!mask)continue;
+    if(isSubjectMotion(e.kind)){
+      if(layersRendered||videoId||!mask||!e.motionOptions||!e.maskSourceSrc)continue;
+      const placement=placements?.get(e.maskSourceSrc),image=images.get(e.maskSourceSrc);
+      if(!placement||!image)continue;
+      const g=placement.crop,frame=subjectMotionFrame(image,mask,e.kind,e.motionOptions,time-e.start,e.end-e.start,g.w,g.h);
+      ctx.drawImage(frame,g.x,g.y,g.width,g.height,placement.x,placement.y,placement.width,placement.height);
+      drawn++;continue;
+    }
     if(isSubjectRenderKind(e.kind)){
       // Subject effects never fall back to a full-frame overlay.
       if(!mask)continue;

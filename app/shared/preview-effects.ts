@@ -13,7 +13,7 @@ export function previewEffects(rows:readonly SavedEffect[]=[]):Effect[]{
     if(!preset||row.maskId&&(row.maskStatus!=='approved'||!row.maskAssetId))return [];
     if(row.maskFrames?.some(frame=>frame.status!=='approved'))return [];
     const effect:Effect={renderVersion:2,id:row.id,presetId:row.presetId,kind:preset.kind,start:row.start,end:row.end,
-      intensity:row.intensity,direction:row.direction,speed:row.speed};
+      intensity:row.intensity,direction:row.direction,speed:row.speed,...(row.motionOptions?{motionOptions:row.motionOptions}:{})};
     if(row.maskId){
       if(row.sourceVideoId)effect.maskVideoId=row.sourceVideoId;
       if(row.maskFrames?.length)effect.maskFrames=row.maskFrames.map(frame=>({src:'/api/assets/'+encodeURIComponent(frame.assetId),at:frame.at,sourceSrc:frame.sourceAssetId}));

@@ -240,6 +240,16 @@ export function createSam2Subjects({store,dir,media,installations,resourceManage
     finally{await rm(work,{recursive:true,force:true}).catch(()=>{});resourceManager.release(owner);}
   }
   function review(projectId,maskId,body){
+    if(body?.confirm===true&&body.action==='unapprove'){
+      const row=all('SELECT status FROM sequence_subject_masks WHERE project_id=? AND mask_id=?',projectId,maskId)[0];
+      if(!row)fail(404,'Subject mask not found.');
+      if(row.status!=='approved')fail(409,'Only approved masks can be unapproved.');
+      const hasEffects=all("SELECT 1 FROM sqlite_master WHERE type='table' AND name='sequence_visual_effects'").length;
+      if(hasEffects&&all('SELECT 1 FROM sequence_visual_effects WHERE project_id=? AND mask_id=? LIMIT 1',projectId,maskId).length)
+        fail(409,'Remove the effects using this mask before unapproving it.');
+      run("UPDATE sequence_subject_masks SET status='rejected',review='Unapproved in Motion & Animation',reviewed=? WHERE project_id=? AND mask_id=?",Date.now(),projectId,maskId);
+      run('UPDATE projects SET updated=? WHERE id=?',Date.now(),projectId);publish();return list(projectId).find(item=>item.id===maskId);
+    }
     if(body?.confirm!==true||!['approve','reject'].includes(body.action))fail(400,'Confirm whether this pending mask should be approved or rejected.');
     const row=all('SELECT status FROM sequence_subject_masks WHERE project_id=? AND mask_id=?',projectId,maskId)[0];
     if(!row)fail(404,'Subject mask not found.');if(row.status!=='pending')fail(409,'This mask has already been reviewed; create a new mask to refine it.');

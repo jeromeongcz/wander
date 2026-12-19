@@ -1,5 +1,6 @@
+import {validateSubjectMotion} from '../../shared/subject-motion.ts';
 import {randomUUID} from 'node:crypto';
-import {validateMotionEffect,isSubjectEffect} from '../../shared/motion-effects.ts';
+import {validateMotionEffect,isSubjectEffect,isSubjectMotionPreset} from '../../shared/motion-effects.ts';
 import {CreativeError} from '../creative/providers.mjs';
 
 const fail=(status,message)=>{throw new CreativeError(status,message,'validation');};
@@ -15,14 +16,16 @@ export function createMotionEffects({store,creative,publish,shotsFor,changed,val
     UNIQUE(project_id,source_job,shot_id,ordinal)
   )`);
   if(!all('PRAGMA table_info(sequence_visual_effects)').some(row=>row.name==='mask_id'))store.exec('ALTER TABLE sequence_visual_effects ADD COLUMN mask_id TEXT');
+  if(!all('PRAGMA table_info(sequence_visual_effects)').some(row=>row.name==='motion_options'))store.exec('ALTER TABLE sequence_visual_effects ADD COLUMN motion_options TEXT');
   const rows=id=>{
     const hasMasks=!!all("SELECT 1 FROM sqlite_master WHERE type='table' AND name='sequence_subject_masks'")[0];
     const base=`SELECT e.instance_id AS id,e.shot_id AS shotId,e.preset_id AS presetId,e.start,e.end,e.intensity,e.direction,e.speed,
-      e.source_job AS sourceJob,e.request,e.created,e.mask_id AS maskId`;
-    if(!hasMasks)return all(`${base},NULL AS maskAssetId,NULL AS maskStatus FROM sequence_visual_effects e WHERE e.project_id=? ORDER BY e.created,e.instance_id`,id);
+      e.source_job AS sourceJob,e.request,e.created,e.mask_id AS maskId,e.motion_options AS motionOptionsJson`;
+    const decode=row=>{const {motionOptionsJson,...rest}=row;return {...rest,...(motionOptionsJson?{motionOptions:JSON.parse(motionOptionsJson)}:{})};};
+    if(!hasMasks)return all(`${base},NULL AS maskAssetId,NULL AS maskStatus FROM sequence_visual_effects e WHERE e.project_id=? ORDER BY e.created,e.instance_id`,id).map(decode);
     return all(`${base},m.mask_asset_id AS maskAssetId,m.status AS maskStatus,m.source_asset_id AS sourceAssetId,m.source_video_id AS sourceVideoId,m.shot_id AS maskShotId
       FROM sequence_visual_effects e LEFT JOIN sequence_subject_masks m ON m.project_id=e.project_id AND m.mask_id=e.mask_id
-      WHERE e.project_id=? ORDER BY e.created,e.instance_id`,id).map(row=>{
+      WHERE e.project_id=? ORDER BY e.created,e.instance_id`,id).map(decode).map(row=>{
       if(!row.maskId)return row;
       if(row.maskStatus==='approved'&&(row.maskShotId!==row.shotId||!validMaskSource(id,row.shotId,row.sourceAssetId,row.sourceVideoId)))return {...row,maskStatus:'outdated'};
       const track=all('SELECT tracking_id AS trackingId FROM sequence_subject_masks WHERE project_id=? AND mask_id=?',id,row.maskId)[0]?.trackingId;
@@ -74,16 +77,24 @@ export function createMotionEffects({store,creative,publish,shotsFor,changed,val
         if(members.some(member=>member.status!=='approved'||member.shot_id!==ids[0]))fail(409,'Review every mask in this tracked subject sequence before applying it.');
       }
     }
+    let motionOptions=null;
+    if(isSubjectMotionPreset(String(body.presetId??''))){
+      if(!mask||mask.source_video_id||all('SELECT tracking_id FROM sequence_subject_masks WHERE project_id=? AND mask_id=?',id,mask.mask_id)[0]?.tracking_id)
+        fail(400,'Subject motion requires one approved still-image mask. Video and tracked masks are not supported yet.');
+      try{motionOptions=validateSubjectMotion(body.motionOptions);}catch(e){fail(400,e.message);}
+      if(all("SELECT 1 FROM sequence_visual_effects WHERE project_id=? AND shot_id=? AND preset_id IN ('subject.swing','subject.sway','subject.rotate','subject.float','subject.bounce','subject.shake','subject.pulse') LIMIT 1",id,ids[0]).length)
+        fail(409,'Remove the existing subject motion from this shot before adding another.');
+    }
     const created=[];
     tx(()=>{
       for(const shotId of ids){
         const shot=byId.get(shotId);let normalized;
         try{normalized=validateMotionEffect({presetId:body.presetId,start:body.start??0,end:body.end??shot.seconds,
-          intensity:body.intensity??.55,direction:body.direction??0,speed:body.speed??1},shot.seconds);}
+          intensity:motionOptions?1:body.intensity??.55,direction:body.direction??0,speed:body.speed??1},shot.seconds);}
         catch(e){fail(400,e instanceof Error?e.message:'Choose a supported effect configuration.');}
         const instanceId=randomUUID();
-        run('INSERT INTO sequence_visual_effects(project_id,instance_id,shot_id,preset_id,start,end,intensity,direction,speed,source_job,request,ordinal,created,mask_id) VALUES (?,?,?,?,?,?,?,?,?,NULL,\'\',0,?,?)',
-          id,instanceId,shotId,normalized.presetId,normalized.start,normalized.end,normalized.intensity,normalized.direction,normalized.speed,Date.now(),mask?.mask_id??null);
+        run('INSERT INTO sequence_visual_effects(project_id,instance_id,shot_id,preset_id,start,end,intensity,direction,speed,source_job,request,ordinal,created,mask_id,motion_options) VALUES (?,?,?,?,?,?,?,?,?,NULL,\'\',0,?,?,?)',
+          id,instanceId,shotId,normalized.presetId,normalized.start,normalized.end,normalized.intensity,normalized.direction,normalized.speed,Date.now(),mask?.mask_id??null,motionOptions?JSON.stringify(motionOptions):null);
         created.push({id:instanceId,shotId,presetId:normalized.presetId});
       }
     });

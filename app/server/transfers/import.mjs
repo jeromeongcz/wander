@@ -1,3 +1,4 @@
+import {validateSubjectMotion} from '../../shared/subject-motion.ts';
 import {mkdir,readFile,writeFile,rm,lstat,realpath,link,rename} from 'node:fs/promises';
 import {join,dirname,resolve,sep} from 'node:path';
 import {createHash} from 'node:crypto';
@@ -15,7 +16,7 @@ import {copyChecked} from './archive.mjs';
 export async function digestFile(path){const h=await open(path,'r');try{const hash=createHash('sha256'),b=Buffer.alloc(1024**2);for(;;){const r=await h.read(b,0,b.length,null);if(!r.bytesRead)break;hash.update(b.subarray(0,r.bytesRead));}return hash.digest('hex');}finally{await h.close();}}
 /** Columns the app parses as JSON when it reads a row back. `object` columns must also hold an object. */
 const JSON_COLUMNS={creative_plans:{config:'object',draft:'object'},creative_history:{draft:'object'},creative_routes:{prefs:'object'},creative_jobs:{route:'json',result_meta:'json'},creative_job_inputs:{spec:'json'},
- library_entries:{tags:'json'},asset_requirements:{scenes:'json'},imagegen_reference_versions:{metadata:'json'},imagegen_results:{meta:'json'},sequence_job_requests:{scope:'json'},sequence_visual_reviews:{review:'json'},sequence_frame_versions:{geometry:'json'},
+ library_entries:{tags:'json'},asset_requirements:{scenes:'json'},imagegen_reference_versions:{metadata:'json'},imagegen_results:{meta:'json'},sequence_job_requests:{scope:'json'},sequence_visual_reviews:{review:'json'},sequence_frame_versions:{geometry:'json'},sequence_visual_effects:{motion_options:'object'},
  sequence_audio:{metadata:'json'},sequence_audio_history:{metadata:'json'},artwork_reviews:{reasons:'json',route:'json',detail:'json'},media_candidates:{provenance:'json',coverage:'json',receipt:'json'},
  discovery_conversations:{intelligent:'json'},discovery_messages:{route:'json',usage:'json'},discovery_revisions:{card:'object'},discovery_jobs:{route:'json',result:'json',result_meta:'json'},discovery_saved:{card:'object'},
  voice_profile_versions:{settings:'json',source_asset_ids:'json'},audio_library_analysis:{result:'json'},audio_generations:{settings:'json',metrics:'json'},dna_analyses:{analysis:'json'},dna_revisions:{do_not_copy:'json'},dna_jobs:{route:'json',usage:'json'}};
@@ -24,6 +25,7 @@ function validateStructured(table,row){
  for(const [column,kind]of Object.entries(JSON_COLUMNS[table])){const raw=row[column];if(raw===null||raw===undefined||raw==='')continue;
   let value,valid=typeof raw==='string';if(valid)try{value=JSON.parse(raw);}catch{valid=false;}
   if(!valid||(kind==='object'&&value!==null&&(typeof value!=='object'||Array.isArray(value))))throw new TransferError(422,'Package contains damaged content ('+table+'.'+column+'). Nothing was imported.');
+  if(table==='sequence_visual_effects'&&column==='motion_options')try{validateSubjectMotion(value);}catch{throw new TransferError(422,'Package contains invalid subject motion settings. Nothing was imported.');}
  }
 }
 /** A job that was running when its backup was made is not running here. */

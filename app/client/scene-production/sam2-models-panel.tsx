@@ -1,9 +1,11 @@
+import {SubjectMotionControls} from './subject-motion-controls.tsx';
+import type {SubjectMotionOptions} from '../../shared/subject-motion.ts';
 import './sam2-settings.css';
 import {Sam2MaskPreview} from './sam2-mask-preview.tsx';
 import {useCallback,useEffect,useRef,useState} from 'react';
 import {isPreview} from '../preview/demo-api.ts';
 import {request} from '../api.ts';
-import {motionEffectCatalog,isSubjectEffect,type MotionEffectPreset} from '../../shared/motion-effects.ts';
+import {motionEffectCatalog,isSubjectEffect,isSubjectMotionPreset,type MotionEffectPreset} from '../../shared/motion-effects.ts';
 import type {Frame} from './production-types.ts';
 
 type Entry={id:string;name:string;description:string;version:string;source:string;downloadBytes:number;installedBytes:number;
@@ -132,7 +134,7 @@ export function Sam2ModelsPanel(){
 type Mask={id:string;shotId:string;sourceAssetId:string;maskAssetId:string;modelId:string;modelVersion:string;device:string;score:number;status:'pending'|'approved'|'rejected';review:string;maskName:string;trackingId?:string|null;trackTime?:number|null;sourceVideoId?:string|null};
 type ShotVideo={shotId:string;active:boolean;candidateId?:string;mime?:string;trimStartSeconds?:number};
 /** Point-prompt segmentation creates a new mask asset; every result remains pending until reviewed. */
-export function Sam2SubjectMaskPanel({projectId,shotId,shotSeconds,frames,onApply}:{projectId:string;shotId?:string;shotSeconds?:number;frames:Frame[];onApply:(maskId:string,presetId:MotionEffectPreset['id'])=>void}){
+export function Sam2SubjectMaskPanel({projectId,shotId,shotSeconds,frames,onApply}:{projectId:string;shotId?:string;shotSeconds?:number;frames:Frame[];onApply:(maskId:string,presetId:MotionEffectPreset['id'],options?:SubjectMotionOptions)=>void}){
   const [catalog,setCatalog]=useState<Catalog|null>(null),[masks,setMasks]=useState<Mask[]>([]),[source,setSource]=useState(''),[model,setModel]=useState(''),[device,setDevice]=useState<'cpu'|'mps'|'cuda'>('cpu');
   const [points,setPoints]=useState<{x:number;y:number;label:'include'|'exclude'}[]>([]),[videoPoints,setVideoPoints]=useState<{x:number;y:number;label:'include'|'exclude'}[]>([]),[label,setLabel]=useState<'include'|'exclude'>('include'),[preset,setPreset]=useState<MotionEffectPreset['id']>('subject.glow'),[error,setError]=useState(''),[busy,setBusy]=useState(false),[trackAssets,setTrackAssets]=useState<string[]>([]),[anchor,setAnchor]=useState(0),[shotVideo,setShotVideo]=useState<ShotVideo|null>(null),[videoAnchor,setVideoAnchor]=useState(0);
   const videoRef=useRef<HTMLVideoElement>(null),videoCanvas=useRef<HTMLCanvasElement>(null);
@@ -201,7 +203,7 @@ export function Sam2SubjectMaskPanel({projectId,shotId,shotSeconds,frames,onAppl
     await runInference('segment',{shotId,sourceAssetId:selected.binding.asset_id,modelId:model,device,points});};
   const track=async()=>{if(!shotId||trackAssets.length<2||!model||!points.length)return;
     await runInference('track',{shotId,sourceAssetIds:trackAssets,anchorIndex:anchor,modelId:model,device,points});};
-  const decide=async(mask:Mask,action:'approve'|'reject')=>{setBusy(true);setError('');try{
+  const decide=async(mask:Mask,action:'approve'|'reject'|'unapprove')=>{setBusy(true);setError('');try{
     await request(`/projects/${projectId}/sequences/sam2/masks/${mask.id}/${action}`,{confirm:true,note:action==='approve'?'Reviewed in Motion & Animation':''});await refresh();
   }catch(e){setError(e instanceof Error?e.message:'Could not save the mask review.');}finally{setBusy(false);}};
   const removeRejected=async(maskId:string)=>{setBusy(true);setDeleteError('');try{
@@ -255,14 +257,17 @@ export function Sam2SubjectMaskPanel({projectId,shotId,shotSeconds,frames,onAppl
       {error&&<p className="error" role="alert">{error}</p>}
       {jobStage&&<p role="status" className="muted">{jobStage}</p>}
       <div className="sam2-guide"><strong>3. Review and apply</strong>
-      <p className="muted">Inspect the selection, approve each required mask, then choose an effect. Subject effects highlight the mask or dim its surroundings. Effects do not move the object itself.</p></div>
+      <p className="muted">Inspect the selection, approve each required mask, then choose an effect. Subject effects highlight the mask or dim its surroundings. Use Move this subject for cutout motion on a still image.</p></div>
       <h4>Mask review</h4>
       {!masks.length&&<p className="muted">No subject masks for this shot yet.</p>}
       {masks.filter(mask=>mask.status!=='rejected').map(mask=><article className="sam2-mask-review" key={mask.id}><img src={'/api/assets/'+encodeURIComponent(mask.maskAssetId)} alt="Generated subject mask"/><div><strong>{mask.status==='pending'?'Pending review':mask.status==='approved'?'Approved mask':'Rejected mask'}{mask.trackingId?` · tracked state at ${mask.trackTime?.toFixed(2)??'unknown'}s`:''}</strong>{mask.sourceVideoId&&<small>Source: approved uploaded video</small>}<small>{mask.modelId} · {mask.device} · model score {Math.round(mask.score*100)}% (review required)</small>{mask.review&&<small>{mask.review}</small>}
         <Sam2MaskPreview mask={mask}/>
         {mask.status==='pending'&&<div className="inline"><button type="button" disabled={busy} onClick={()=>void decide(mask,'approve')}>Approve mask</button><button type="button" disabled={busy} onClick={()=>void decide(mask,'reject')}>Reject mask</button></div>}
+        {mask.status==='approved'&&<button type="button" disabled={busy} onClick={()=>void decide(mask,'unapprove')}>Unapprove mask</button>}
+        {mask.status==='approved'&&!mask.trackingId&&!mask.sourceVideoId&&<SubjectMotionControls sourceId={mask.sourceAssetId} disabled={busy}
+          onApply={(id,options)=>onApply(mask.id,id,options)}/>}
         {mask.status==='approved'&&<div className="inline"><label>Effect<select value={preset} onChange={event=>setPreset(event.target.value as MotionEffectPreset['id'])}>
-          <optgroup label="Subject effects">{motionEffectCatalog.filter(item=>isSubjectEffect(item.id)).map(item=><option value={item.id} key={item.id}>{item.name}</option>)}</optgroup>
+          <optgroup label="Subject effects">{motionEffectCatalog.filter(item=>isSubjectEffect(item.id)&&!isSubjectMotionPreset(item.id)).map(item=><option value={item.id} key={item.id}>{item.name}</option>)}</optgroup>
           <optgroup label="Environmental effects">{motionEffectCatalog.filter(item=>!isSubjectEffect(item.id)).map(item=><option value={item.id} key={item.id}>{item.name}</option>)}</optgroup>
         </select></label><button type="button" disabled={busy} onClick={()=>onApply(mask.id,preset)}>Apply effect to this subject</button>
           <small className="muted">{motionEffectCatalog.find(item=>item.id===preset)?.description} Use Effect settings to adjust intensity and speed, then Preview Effect.</small>

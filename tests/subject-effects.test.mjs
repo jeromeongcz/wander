@@ -1,11 +1,11 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {motionEffectCatalog,isSubjectEffect} from '../app/shared/motion-effects.ts';
+import {motionEffectCatalog,isSubjectEffect,isSubjectMotionPreset} from '../app/shared/motion-effects.ts';
 import {drawVisualEffects} from '../app/shared/sequence-frame.ts';
 import {createMotionEffects} from '../app/server/sequence/motion-effects.mjs';
 import {createStore} from '../app/server/store.mjs';
 
-const presets=motionEffectCatalog.filter(x=>isSubjectEffect(x.id));
+const presets=motionEffectCatalog.filter(x=>isSubjectEffect(x.id)&&!isSubjectMotionPreset(x.id));
 test('subject effects require approved masks and remain project scoped',t=>{
   const store=createStore(':memory:');t.after(()=>store.close());
   store.run('INSERT INTO projects(id,title,format,kind,updated) VALUES (?,?,?,?,?)','p','Test','16:9','Folklore',1);

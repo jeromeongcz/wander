@@ -1,3 +1,11 @@
+## SAM 2 subject motion and mask unapproval
+
+- Added still-image cutout motion with pivot, amount, rate, loop and damping controls. Swing, sway, rotate, float, bounce, shake and pulse use the shared preview/export renderer.
+- Background exposed by movement is reconstructed locally from surrounding pixels. Detailed artwork may need refinement.
+- Approved masks can be unapproved and deleted through the existing rejected-mask flow. Active effect references must be removed first.
+- Motion settings are included in project transfers. Tracked and video masks are not supported for cutout motion.
+- Typecheck, build and 20 focused tests passed. Browser visual playback could not be verified in this environment.
+
 ## Reusable motion effects visibility (2026-12-19)
 
 - Position masked reusable overlays within the selected mask bounds, respecting artwork crops. Increase visibility of fog, weather, water, clouds and lighting presets in the shared preview/export renderer.

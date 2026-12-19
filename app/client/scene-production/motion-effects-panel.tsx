@@ -97,7 +97,7 @@ export function MotionEffectsPanel({production:p}:{production:Production}){
       </select></label>}
       {!targetShots.length&&<p className="muted">Select a scene or shot above to target a subject.</p>}
       <Sam2SubjectMaskPanel projectId={project.id} shotId={subjectShotId} shotSeconds={targetShots.find(q=>q.id===subjectShotId)?.seconds} frames={sheet?.assets??[]}
-        onApply={(maskId,presetId)=>{if(subjectShotId)void act('Applying subject effect','/effects/library',{confirm:true,shotIds:[subjectShotId],presetId,intensity,direction,speed,maskId});}}/>
+        onApply={(maskId,presetId,motionOptions)=>{if(subjectShotId)void act('Applying subject effect','/effects/library',{confirm:true,shotIds:[subjectShotId],presetId,intensity,direction,speed,maskId,motionOptions});}}/>
     </details>
     <details className="panel motion-effect-settings"><summary>Effect settings</summary>
       <label>Intensity · {Math.round(intensity*100)}%<input type="range" min="0" max="1" step=".05" value={intensity} onChange={e=>setIntensity(Number(e.target.value))}/></label>
