@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { isPreview } from './preview/demo-api.ts';
 import { request } from './api.ts';
+import { VoxCpm2Settings } from './voxcpm2-settings.tsx';
 import { Progress } from './progress.tsx';
 import type { Job } from '../shared/model.ts';
 import type { LibraryEntry } from './audio-library.tsx';
@@ -79,6 +80,7 @@ export function EngineCard({ jobs, onChange }: { jobs: Job[]; onChange: () => vo
     <h2 id="audio-engine-title">Voice engine: {engine.name}</h2>
     <p className="muted">Creates spoken narration, dialogue and voice samples from text. Zonos3-Mini runs locally on supported Apple Silicon Macs; VoiceStudio is an optional independent voice service. Installation requires your confirmation.</p>
     <p><span className="pill" data-state={engine.state === 'ready' ? 'ready' : engine.state === 'setup' ? 'setup' : 'none'}>{engine.state === 'ready' ? 'Ready' : engine.state === 'setup' ? 'Needs setup' : 'Not available here'}</span> {engine.detail}</p>
+    <VoxCpm2Settings jobs={jobs} onChange={onChange} />
     <section className="audio-engine-test" aria-labelledby="voicestudio-models-title">
       <h3 id="voicestudio-models-title">VoiceStudio models · optional voice service</h3>
       <p className="muted">Download and install voice models through a connected VoiceStudio service. Uninstall removes its model weights while the catalog entry remains available for reinstallation. Voice profiles, reference recordings and generated audio are preserved. Installing does not activate a model or change voice assignments.</p>

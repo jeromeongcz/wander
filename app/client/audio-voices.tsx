@@ -11,7 +11,7 @@ type Version = { id: string; version: number; state: 'draft' | 'tested' | 'appro
 type Dependency = { kind: string; where: string; detail: string };
 const stateLabel = (v: Version) => v.revokedAt ? 'revoked' : v.state === 'retired' && v.approvedAt ? 'historical' : v.state;
 type Profile = { id: string; name: string; language: string; state: 'draft' | 'approved' | 'archived'; versions: Version[] };
-type Engine = { state: 'ready' | 'setup' | 'unsupported' };
+type Engine = { id: string; state: 'ready' | 'setup' | 'unsupported' };
 
 const SCRIPT = ['The tide came in slowly, and the village woke to the sound of gulls.', 'Please call me at half past six, and bring the green folder.',
   'Where did the old lighthouse keeper go when the storm was over?', 'It was the best summer of my life, and nobody wanted it to end.'];
@@ -106,7 +106,7 @@ const recordOf = (p: Profile) => ({ name: p.name, language: p.language, state: p
 export function VoiceProfiles({ jobs, onChange, onGo, files, only = null }: { jobs: Job[]; onChange: () => void; onGo: (tab: 'recordings') => void; files: number; only?: string | null }) {
   const [profiles, setProfiles] = useState<Profile[]>([]);
   const [entries, setEntries] = useState<LibraryEntry[]>([]);
-  const [engine, setEngine] = useState<Engine | null>(null);
+  const [engines, setEngines] = useState<Engine[]>([]);
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
   const [name, setName] = useState('');
@@ -125,7 +125,7 @@ export function VoiceProfiles({ jobs, onChange, onGo, files, only = null }: { jo
   const load = useCallback(async () => {
     try {
       const [p, library, engines] = await Promise.all([request<Profile[]>('/audio-production/profiles'), request<LibraryEntry[]>('/audio-production/library'), request<Engine[]>('/audio-production/engines')]);
-      setProfiles(p); setEntries(library); setEngine(engines[0] ?? null);
+      setProfiles(p); setEntries(library); setEngines(engines);
     } catch (e) { setError(e instanceof Error ? e.message : 'The voices could not load.'); }
   }, []);
   const signature = jobs.filter(j => j.scene_id === null).map(j => j.id + j.state + j.stage).join('|');
@@ -174,7 +174,7 @@ export function VoiceProfiles({ jobs, onChange, onGo, files, only = null }: { jo
             <button type="button" onClick={() => setRevoking('')}>Cancel</button></div></div>}
         {deleting === p.id && <p className="audio-error" role="alert">Delete “{p.name}” for good, with its {p.versions.length} {p.versions.length === 1 ? 'version' : 'versions'} and permission records? Your recordings, samples and test clips stay in the library. This cannot be undone.</p>}
         {p.versions.length === 0 ? <p className="muted">No versions yet.</p> : <ul className="voice-versions">{p.versions.map(v =>
-          <VersionCard key={v.id} profile={p} version={v} entries={entries} jobs={jobs} engineReady={engine?.state === 'ready'} onChange={refresh} onError={setError} />)}</ul>}
+          <VersionCard key={v.id} profile={p} version={v} entries={entries} jobs={jobs} engineReady={engines.some(e => e.id === (v.engine === 'zonos3-mini' ? 'zonos3' : v.engine) && e.state === 'ready')} onChange={refresh} onError={setError} />)}</ul>}
         {p.state !== 'archived' && (adding === p.id ? <form className="voice-add" onSubmit={e => { e.preventDefault(); void act(async () => {
           await request(`/audio-production/profiles/${p.id}/versions`, { engine: 'zonos3-mini', sourceAssetIds: chosen, consent: { confirmed: agreed, statement } });
           setAdding(''); setChosen([]); setAgreed(false); }); }}>

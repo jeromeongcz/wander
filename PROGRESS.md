@@ -1,3 +1,10 @@
+## VoxCPM2 optional CPU voice engine (2026-12-19)
+
+- Added an opt-in local installer in Settings → Production → Voice generation. It requires local confirmation, Python 3.11 or 3.12 and 15 GB free disk. Model files are pinned to revision 7936080b41163874f38610f46f438e2c0757f9fd and checked against SHA-256. Installation never changes voice assignments.
+- Added VoxCPM2 selection to guided voice cloning, offline inference, pinned model provenance, pending-take review and video narration routing. Existing Zonos and VoiceStudio remain available.
+- An isolated Linux CPU smoke test generated English and Tagalog from a synthetic reference. Model load took about 29 seconds, generation about 51–60 seconds per 3.5–4.2 seconds of audio, and peak RSS was about 7.2 GB. A separate run exercised the actual worker. Listening quality, Windows and macOS installation and inference remain unverified.
+- Focused regression tests passed 60/60, including mocked installation and existing cloning/narration tests. Typecheck passed. No model files or runtime packages are included in the repository.
+
 ## Intelligent Motion & Visual Effects V1 — Phase 3 remote integration (2026-12-18)
 
 - Added approved full-shot upload tracking with server-side clip resolution, source SHA-256 revalidation, bounded FFmpeg sampling (≤2 fps, ≤48 frames, 1024 px wide), and SAM 2 video-predictor integration. Tracked masks are new pending assets tied to the clip, model version and explicit device; original uploads and artwork remain unchanged.

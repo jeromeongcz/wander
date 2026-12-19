@@ -614,6 +614,11 @@ export async function start({port=4318, dir=join(mainDir,'workspace'), developme
           if(method==='POST'&&step==='/back')return reply(res,200,voiceClones.back(id));
         }
         if(p==='/api/audio-production/engines'&&method==='GET')return reply(res,200,await voiceEngines.statusAll());
+        if (['/api/audio-production/engines/voxcpm2/plan','/api/audio-production/engines/voxcpm2/install','/api/audio-production/engines/voxcpm2/install/cancel'].includes(p) && method==='POST' && !trustedLocalRequest(req,addr.port))
+          throw new Fault(403,'VoxCPM2 installation requires confirmation on the local WanderHub computer.');
+        if(p==='/api/audio-production/engines/voxcpm2/plan'&&method==='POST')return reply(res,200,await voiceEngines.vox.plan());
+        if(p==='/api/audio-production/engines/voxcpm2/install'&&method==='POST')return reply(res,202,await voiceEngines.installVox(await jsonBody(req,2_000)));
+        if(p==='/api/audio-production/engines/voxcpm2/install/cancel'&&method==='POST')return reply(res,200,voiceEngines.cancelVoxInstall());
         const configureEngine=(p==='/api/audio-production/engines/zonos3'&&method==='PUT')||
           (['/api/audio-production/engines/zonos3/detect','/api/audio-production/engines/zonos3/install','/api/audio-production/engines/zonos3/remove/plan','/api/audio-production/engines/zonos3/remove'].includes(p)&&method==='POST');
         if(configureEngine&&!trustedLocalRequest(req,addr.port))throw new Fault(403,'Configure or authorize an engine on this computer using the localhost WanderHub address. Remote access cannot change executable folders or install engines.');
