@@ -1,3 +1,8 @@
+## SAM 2 localized lighting fix (2026-12-19)
+
+- Render masked Firelight, Cinematic light and Drifting shadows across the selected mask regardless of screen position. Preserve full-frame lighting behavior and source artwork.
+- Typecheck and 8 focused mask and motion-effects tests passed. Actual Windows playback remains unverified.
+
 ## SAM 2 Motion & Animation workflow review (2026-12-19)
 
 - Reviewed subject selection, tracking, mask review and effect application. Added a guided, collapsible subject workflow and an explicit shot picker.
