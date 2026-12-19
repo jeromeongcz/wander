@@ -212,6 +212,7 @@ export async function start({port=4318, dir=join(mainDir,'workspace'), developme
     publish,hostReader:engineManager.host,activeJobs:()=>sam2Manager.active(),runtimeInstaller:sam2Runtime});
   const sam2Subjects=createSam2Subjects({store,dir,media,installations:engineManager.installations,resourceManager,publish,
     runtimePython:()=>sam2Runtime.python(),
+    runtimeWsl:()=>sam2Runtime.wslRuntime(),runWsl:sam2Runtime.runWsl,
     shotsFor:id=>sequences.load(id).shots,validMaskSource:(...args)=>sequences.validMaskSource(...args),maskFrameTimes:(...args)=>sequences.maskFrameTimes(...args),
     videoForShot:(projectId,shotId)=>{
       const video=sequences.shotVideo(projectId,shotId);
@@ -438,7 +439,8 @@ export async function start({port=4318, dir=join(mainDir,'workspace'), developme
     if(p.startsWith('/api/motion-effects/sam2/')){
       if(!trustedLocalRequest(req,addr.port))throw new Fault(403,'SAM 2 model operations require confirmation from the local WanderHub computer.');
       const action=p.slice('/api/motion-effects/sam2/'.length),body=await jsonBody(req,8_000);
-      if(method==='POST'&&action==='runtime-plan')return reply(res,200,sam2Runtime.plan());
+      if(method==='POST'&&action==='wsl-check')return reply(res,200,await sam2Runtime.checkWsl());
+      if(method==='POST'&&action==='runtime-plan')return reply(res,200,sam2Runtime.plan(body));
       if(method==='POST'&&action==='runtime-install')return reply(res,202,await sam2Runtime.install(body));
       if(method==='POST'&&action==='runtime-cancel')return reply(res,200,sam2Runtime.cancel());
       if(method==='POST'&&action==='runtime-check')return reply(res,200,await sam2Manager.checkRuntime());

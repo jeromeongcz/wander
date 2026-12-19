@@ -36,10 +36,26 @@ test('SAM runtime requires confirmation and installs only into a private environ
   assert.ok(calls.some(call=>call.args.some(arg=>arg.includes('git+https://github.com/facebookresearch/sam2.git@'))));
   assert.equal(calls[0].options.env.SAM2_BUILD_CUDA,'0');await runtime.close();
 });
-test('native Windows runtime installation explains WSL and never runs commands',async t=>{
+test('Windows requires explicit WSL selection and confirmation',async t=>{
   const {dir,store}=await fixture(t);
   const runtime=createSam2RuntimeInstaller({store,dir,platform:'win32',arch:'x64',run:async()=>{throw Error('unexpected command');}});
   const plan=runtime.plan();assert.equal(plan.available,false);assert.match(plan.consequence,/WSL/);
   await assert.rejects(runtime.install({planId:plan.planId,confirm:true,licenseAcknowledged:true}),/WSL/);
   assert.equal(runtime.python(),null);
+});
+test('Windows installs only into a selected ready Ubuntu distribution',async t=>{
+  const {dir,store}=await fixture(t),calls=[];
+  const runtime=createSam2RuntimeInstaller({store,dir,platform:'win32',arch:'x64',
+    runWsl:async args=>args[0]==='--list'?{stdout:Buffer.from('Ubuntu-24.04\r\n','utf16le')}:
+      {stdout:JSON.stringify(['x86_64',[3,12,3],true])},
+    installWsl:async (...args)=>{calls.push(args);}});
+  const check=await runtime.checkWsl();assert.equal(check.distros[0].ready,true);
+  const distro='Ubuntu-24.04',plan=runtime.plan({distro});
+  await assert.rejects(runtime.install({distro,planId:plan.planId,confirm:true}),/confirm/i);
+  assert.equal(calls.length,0);
+  await runtime.install({distro,planId:plan.planId,confirm:true,licenseAcknowledged:true});
+  const job=await finished(runtime);assert.equal(job.state,'completed',job.detail);
+  assert.equal(calls.length,1);assert.equal(calls[0][0],distro);
+  assert.equal(runtime.wslRuntime().distro,distro);assert.equal(runtime.status().installed,true);
+  await runtime.close();
 });

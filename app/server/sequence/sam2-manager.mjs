@@ -5,17 +5,19 @@ import { createVerifiedInstaller } from '../engine-management/installer.mjs';
 import { assessCompatibility } from '../engine-management/compatibility.mjs';
 import { uninstallManaged } from '../engine-management/uninstaller.mjs';
 import { SAM2_CATALOG, SAM2_UPSTREAM } from './sam2-catalog.mjs';
+import { WSL_PYTHON, wslArgs } from './sam2-wsl.mjs';
 
 /** Optional SAM2 checkpoint lifecycle, sharing WanderHub's verified installer and installation registry. */
 export function createSam2Manager({store,dir,installations,resourceManager,publish=()=>{},hostReader,fetchFn,freeBytes,catalog=SAM2_CATALOG,activeJobs=()=>[],runtimeInstaller=null}={}){
   const root=`${dir}/managed-models`;
   const installer=createVerifiedInstaller({store,root,catalog,registry:installations,resourceManager,publish,fetchFn,freeBytes});
-  let runtime={state:'manual-install-required',validated:false,detail:'SAM 2, Python, PyTorch and TorchVision must be installed and validated separately. No subprocess or model inference was run.'};
+  let runtime={state:'manual-install-required',validated:false,detail:process.platform==='win32'?'Set up the Ubuntu WSL runtime, then check it locally.':'Install the private SAM 2 runtime, then check it locally.'};
   const getEntry=id=>catalog.find(item=>item.id===id)??null;
   function plan(catalogId,action='install'){
     const entry=getEntry(catalogId);
     if(!entry)throw Object.assign(new Error('Choose a SAM 2.1 catalog model.'),{status:404});
     if(action==='install'){
+      if(process.platform==='win32'&&!runtimeInstaller?.wslRuntime())throw Object.assign(new Error('Set up the SAM 2 Ubuntu WSL runtime before installing a checkpoint.'),{status:409});
       if(!entry.operatingSystems.includes(process.platform))throw Object.assign(new Error('SAM 2 is not supported by this native operating system. On Windows, upstream recommends running WanderHub and SAM 2 inside WSL; this native Windows integration will not install it.'),{status:409});
       return {...installer.plan(catalogId,entry.supportedVersions[0]),action,
       requirements:{python:SAM2_UPSTREAM.python,torch:SAM2_UPSTREAM.torch,torchvision:SAM2_UPSTREAM.torchvision,
@@ -44,7 +46,9 @@ export function createSam2Manager({store,dir,installations,resourceManager,publi
       entries:catalog.map(entry=>({id:entry.id,name:entry.name,description:entry.description,
         version:entry.supportedVersions[0],source:entry.artifact.url,downloadBytes:entry.artifact.bytes,
         installedBytes:entry.installedBytes,sha256:entry.artifact.sha256,license:entry.license,
-        compatibility:host?assessCompatibility(entry,host):{label:'Unknown',explanation:'Host requirements are unavailable.'},
+        compatibility:host?.platform==='win32'&&(host.architecture!=='x64'||!runtimeInstaller?.wslRuntime())
+          ?{label:'Incompatible',explanation:'Windows x64 requires a configured Ubuntu WSL runtime.'}
+          :host?assessCompatibility(entry,host):{label:'Unknown',explanation:'Host requirements are unavailable.'},
         installation:(()=>{const saved=installations.list(entry.id).find(row=>row.installed_version===entry.supportedVersions[0]);return saved?{
           id:saved.id,version:saved.installed_version,state:saved.state,integrityStatus:saved.integrity_status,
           installedBytes:saved.installed_bytes,runtimeStatus:saved.runtime_status,lastError:saved.last_error,
@@ -54,11 +58,13 @@ export function createSam2Manager({store,dir,installations,resourceManager,publi
   async function checkRuntime({platform=process.platform,run=async(command,args)=>{
     const exec=promisify(execFile);const result=await exec(command,args,{timeout:15_000,maxBuffer:32_000,windowsHide:true});return result.stdout;
   }}={}){
-    if(!['darwin','linux'].includes(platform)){runtime={state:'unsupported-platform',validated:false,detail:'Upstream recommends Windows Subsystem for Linux (WSL); native Windows inference is not supported by this integration.'};return runtime;}
+    const wsl=platform==='win32'?runtimeInstaller?.wslRuntime():null;
+    if(!['darwin','linux'].includes(platform)&&!wsl){runtime={state:'manual-install-required',validated:false,detail:'Set up the Ubuntu WSL runtime to use SAM 2 on Windows.'};return runtime;}
     const command=runtimeInstaller?.python()??(platform==='win32'?'python':'python3');
     const source="import json,sys; d={'python':'.'.join(map(str,sys.version_info[:3]))}; import torch,torchvision,sam2; d.update(torch=torch.__version__,torchvision=torchvision.__version__,sam2=True,cuda=bool(torch.cuda.is_available()),mps=bool(getattr(torch.backends,'mps',None) and torch.backends.mps.is_available())); print(json.dumps(d))";
     try{
-      const result=JSON.parse(await run(command,['-c',source]));
+      const output=wsl?(await runtimeInstaller.runWsl(wslArgs(wsl.distro,['python3','-c',WSL_PYTHON,wsl.id,SAM2_UPSTREAM.revision,'-c',source]),{timeout:120000})).stdout:await run(command,['-c',source]);
+      const result=JSON.parse(output);
       const version=(value)=>String(value??'').split('+')[0].split('.').slice(0,3).map(x=>Number.parseInt(x)||0);
       const atLeast=(value,minimum)=>{const a=version(value),b=version(minimum);for(let i=0;i<3;i++){if(a[i]!==b[i])return a[i]>b[i];}return true;};
       const ready=atLeast(result.python,'3.10')&&atLeast(result.torch,'2.5.1')&&atLeast(result.torchvision,'0.20.1')&&result.sam2===true;

@@ -24,7 +24,7 @@ test('SAM 2.1 catalog pins upstream source and checksum while staying benchmark-
   assert.equal(SAM2_UPSTREAM.license,'Apache-2.0');
   assert.deepEqual(SAM2_CATALOG.map(x=>x.name),['SAM 2.1 Hiera Tiny','SAM 2.1 Hiera Small','SAM 2.1 Hiera Large']);
   assert.ok(SAM2_CATALOG.every(x=>x.artifact.bytes===x.downloadBytes&&/^[a-f0-9]{64}$/.test(x.artifact.sha256)));
-  assert.ok(SAM2_CATALOG.every(x=>x.operatingSystems.includes('darwin')&&!x.operatingSystems.includes('win32')));
+  assert.ok(SAM2_CATALOG.every(x=>x.operatingSystems.includes('darwin')&&x.operatingSystems.includes('win32')));
 });
 
 test('Phase 2 subject-mask schema gains uploaded-video provenance additively',async t=>{
@@ -73,7 +73,7 @@ test('SAM 2 checkpoint lifecycle requires exact confirmation and retains catalog
     return JSON.stringify({python:'3.12.1',torch:'2.5.1',torchvision:'0.20.1',sam2:true,cuda:false,mps:true});
   }});
   assert.equal(checked.state,'installed-unvalidated');assert.equal(checked.validated,false);assert.equal(checked.acceleration.mps,true);
-  assert.equal((await manager.checkRuntime({platform:'win32'})).state,'unsupported-platform');
+  assert.equal((await manager.checkRuntime({platform:'win32'})).state,'manual-install-required');
 });
 
 test('server exposes the SAM 2 catalog and plan without downloading or activating a model',async t=>{
