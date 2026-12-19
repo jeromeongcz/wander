@@ -3775,3 +3775,8 @@ Validation is limited to fixture-based lifecycle, tracking, mask review, transfe
 - Keep runtime management in Production settings. Installed runtimes offer verification without reinstall controls.
 - Scene Editor exposes separate image, keyframe and approved-video workflows with visible image prompts and review instructions.
 - TypeScript, targeted SAM 2 tests and UI structure tests passed. Preview build passed; browser acceptance was skipped because Chromium is unavailable in this environment.
+
+## SAM 2 planned shot identifiers
+
+- Accept both 32-character planned shot IDs and UUIDs for subject masks and tracking, while retaining project ownership and source checks.
+- Move mask errors next to the action. Twelve targeted tests and TypeScript passed with simulated inference.
