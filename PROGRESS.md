@@ -1,3 +1,7 @@
+## SAM 2 settings layout verification
+
+- Updated the preview acceptance selector for the renamed runtime verification control.
+
 ## VoiceStudio guided setup (2026-12-19)
 
 - Added an in-app setup guide with the official installer downloads link and a local API address form. WanderHub verifies the service before saving the address and uses it immediately for discovery and voice operations.

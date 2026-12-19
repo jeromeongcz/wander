@@ -1,3 +1,4 @@
+import './sam2-settings.css';
 import {useCallback,useEffect,useRef,useState} from 'react';
 import {isPreview} from '../preview/demo-api.ts';
 import {request} from '../api.ts';
@@ -35,57 +36,86 @@ export function Sam2ModelsPanel(){
   const confirm=async()=>{if(!plan)return;setBusy(true);setError('');try{if(plan.action==='install')await request('/motion-effects/sam2/install',{catalogId:plan.catalogId,planId:plan.planId,confirm:true,licenseAcknowledged:ack});else await request('/motion-effects/sam2/remove',{catalogId:plan.catalogId,planId:plan.planId,confirm:true});setPlan(null);await refresh();}catch(e){setError(e instanceof Error?e.message:'SAM 2 operation failed.');}finally{setBusy(false);}};
   const cancel=async(entry:Entry)=>{setBusy(true);try{await request('/motion-effects/sam2/cancel',{catalogId:entry.id});await refresh();}catch(e){setError(e instanceof Error?e.message:'Could not cancel the download.');}finally{setBusy(false);}};
   const checkRuntime=async()=>{setBusy(true);setError('');try{await request('/motion-effects/sam2/runtime-check',{});await refresh();}catch(e){setError(e instanceof Error?e.message:'Could not check the local runtime.');}finally{setBusy(false);}};
-  return <section className="panel sam2-manager" aria-label="SAM 2 subject tools">
-    <div className="line"><div><h3>SAM 2 subject tools</h3><p className="muted">Download and install optional SAM 2.1 model checkpoints for subject segmentation and tracking. Deleting installed model files keeps this catalog entry available to download again. Saved masks, tracking results, effects and projects are preserved.</p></div><button type="button" onClick={()=>void refresh()} disabled={busy}>Refresh</button></div>
-    <p className="sam2-runtime"><strong>Runtime:</strong> {catalog?.runtimeInstall?.installed&&catalog.runtime.state==='manual-install-required'?'Private runtime installed. Check it to verify imports.':catalog?.runtime.detail??'Checking catalog…'} <span className="tag">Not inference-validated</span></p>
-    <button type="button" disabled={busy||isPreview()} title={isPreview()?'Runtime checks require local WanderHub':undefined} onClick={()=>void checkRuntime()}>Check local SAM 2 runtime</button>
-    {catalog?.runtimeInstall?.windows&&<div className="sam2-wsl-setup">
-      <label>Windows runtime<select value={backend} onChange={e=>setChoice(e.target.value as 'native'|'wsl')} disabled={busy}>
-        <option value="native">Native Windows Python · Experimental</option><option value="wsl">Ubuntu WSL · CPU</option>
-      </select></label>
-      {catalog.runtimeInstall.installed&&<p className="muted">Active runtime · {catalog.runtimeInstall.backend==='native'?'Native Windows':'Ubuntu WSL'}{catalog.runtimeInstall.native?' · '+catalog.runtimeInstall.native.device.toUpperCase():''}</p>}
-      {backend==='native'&&<>
-        <p className="muted">Native Windows is experimental. Install Python 3.11 with the py launcher and Git first. CUDA requires a compatible NVIDIA driver.</p>
-        <button type="button" disabled={busy||isPreview()} onClick={()=>void checkWindows()}>Check native Windows prerequisites</button>
-        {windows&&<><p role="status">{windows.detail} {windows.gpu?' · NVIDIA: '+windows.gpu:''}</p>
-          <label>PyTorch device<select value={device} onChange={e=>setDevice(e.target.value as 'cpu'|'cuda')} disabled={busy}>
-            <option value="cpu">CPU</option><option value="cuda" disabled={!windows.gpu}>NVIDIA CUDA 12.1</option>
-          </select></label></>}
-      </>}
-      {backend==='wsl'&&<>
-      <p className="muted">Windows uses Ubuntu WSL for SAM 2 CPU inference. WanderHub and your projects stay on Windows.</p>
-      <button type="button" disabled={busy||isPreview()} onClick={()=>void checkWsl()}>Check WSL and Ubuntu</button>
-      {wsl&&<><p role="status">{wsl.detail}</p>
-        {wsl.distros.length>0&&<label>Ubuntu distribution<select value={distro} onChange={e=>setDistro(e.target.value)}><option value="">Select a ready distribution</option>{wsl.distros.map(d=><option key={d.name} value={d.name} disabled={!d.ready}>{d.name} · {d.detail}</option>)}</select></label>}
-        {wsl.distros.some(d=>!d.ready)&&<p className="muted">In Ubuntu 24.04 run <code>sudo apt-get update &amp;&amp; sudo apt-get install python3 python3-venv git</code>, then check again. Python 3.10–3.12 and x64 Ubuntu are required.</p>}
-        {!wsl.distros.length&&<p className="muted">In administrator PowerShell run <code>wsl --install -d Ubuntu-24.04</code>. Restart if prompted, open Ubuntu once, and check again.</p>}
-      </>}
-      {catalog.runtimeInstall.wsl&&<p className="muted">Configured distribution · {catalog.runtimeInstall.wsl.distro}</p>}
-      </>}
-    </div>}
-    <div className="inline"><button type="button" className="primary" disabled={busy||isPreview()||!catalog?.runtimeInstall?.available||catalog.runtimeInstall.job?.state==='running'||(catalog.runtimeInstall.windows&&(backend==='wsl'?!wsl?.distros.some(d=>d.name===distro&&d.ready):!windows?.ready||(device==='cuda'&&!windows.gpu)))} onClick={()=>void reviewRuntime()}>{catalog?.runtimeInstall?.windows?(backend==='native'?'Set up native Windows SAM 2':'Set up SAM 2 via WSL'):catalog?.runtimeInstall?.installed?'Review runtime reinstall':'Install SAM 2 runtime'}</button>
-      {catalog?.runtimeInstall?.job?.state==='running'&&<button type="button" disabled={busy} onClick={async()=>{try{await request('/motion-effects/sam2/runtime-cancel',{});await refresh();}catch(e){setError(String(e));}}}>Cancel runtime install</button>}</div>
-    {catalog?.runtimeInstall&&!catalog.runtimeInstall.available&&<p className="muted">Runtime installation requires Apple Silicon macOS, Linux x64 or Windows x64.</p>}
-    {catalog?.runtimeInstall?.job&&<p role="status">{catalog.runtimeInstall.job.stage} · {catalog.runtimeInstall.job.state}{catalog.runtimeInstall.job.detail?' · '+catalog.runtimeInstall.job.detail:''}</p>}
-    <details><summary>Runtime requirements and installation</summary><p>The runtime runs the model; checkpoint files contain its learned weights.</p><p>{catalog?.upstream.install??'Check runtime requirements on the local WanderHub computer.'}</p><p>{catalog?.upstream.windows}</p><a href="https://github.com/facebookresearch/sam2/tree/2b90b9f5ceec907a1c18123530e92e794ad901a4#installation" target="_blank" rel="noreferrer">Open pinned installation instructions</a></details>
+  const runtimeJob=catalog?.runtimeInstall?.job;
+  const installing=runtimeJob?.state==='running'||runtimeJob?.state==='queued';
+  const runtimeInstalled=!!catalog?.runtimeInstall?.installed;
+  const runtimeChecked=catalog?.runtime.state==='installed-unvalidated';
+  const canSetup=!!catalog?.runtimeInstall?.available&&!installing&&!busy&&!isPreview()&&
+    (!catalog.runtimeInstall.windows||(backend==='wsl'?!!wsl?.distros.some(d=>d.name===distro&&d.ready):!!windows?.ready&&(device!=='cuda'||!!windows.gpu)));
+  const percent=runtimeJob?.total?Math.min(100,Math.max(0,Math.round(runtimeJob.done/runtimeJob.total*100))):null;
+  return <section className="panel sam2-manager sam2-settings" aria-label="SAM 2 subject tools">
+    <header className="sam2-heading">
+      <div><span className="sam2-eyebrow">Subject segmentation & tracking</span><h3>SAM 2 subject tools</h3>
+        <p className="muted">Set up the local runtime, then install a model for use in Scene Editor.</p></div>
+      <button type="button" onClick={()=>void refresh()} disabled={busy}>Refresh</button>
+    </header>
+    {isPreview()&&<p className="sam2-notice">Web preview only. Runtime setup and model downloads require local WanderHub.</p>}
+    <section className="sam2-setup-card" aria-label="Runtime setup">
+      <div className="sam2-section-heading"><div><span className="sam2-eyebrow">Step 1</span><h4>Local runtime</h4></div>
+        <span className="sam2-status">{installing?'Installing':runtimeChecked?'Imports verified':runtimeInstalled?'Needs verification':'Setup required'}</span></div>
+      {catalog?.runtimeInstall?.windows&&<div className="sam2-setup-fields">
+        <label>Windows runtime<select value={backend} onChange={e=>{setChoice(e.target.value as 'native'|'wsl');setError('');}} disabled={busy||installing}>
+          <option value="native">Native Windows Python · Experimental</option><option value="wsl">Ubuntu WSL · CPU</option>
+        </select></label>
+        {backend==='native'?<>
+          <p className="muted">Requires Python 3.11 with the py launcher and Git. CUDA requires a compatible NVIDIA driver.</p>
+          <div className="sam2-actions"><button type="button" disabled={busy||installing||isPreview()} onClick={()=>void checkWindows()}>Check prerequisites</button>
+          {windows&&<span role="status" className="sam2-check-result">{windows.ready?'Python and Git ready':'Prerequisites missing'}{windows.gpu?' · '+windows.gpu:''}</span>}</div>
+          {windows&&!windows.ready&&<p className="sam2-notice">{!windows.python?'Python 3.11 with the py launcher is missing. ':''}{!windows.git?'Git is missing. ':''}Install the missing prerequisites, then check again.</p>}
+          <label>PyTorch device<select value={device} onChange={e=>setDevice(e.target.value as 'cpu'|'cuda')} disabled={busy||installing}>
+            <option value="cpu">CPU</option><option value="cuda" disabled={!windows?.gpu}>NVIDIA CUDA 12.1</option></select></label>
+        </>:<>
+          <p className="muted">Run SAM 2 in Ubuntu WSL while keeping WanderHub and projects on Windows.</p>
+          <button type="button" disabled={busy||installing||isPreview()} onClick={()=>void checkWsl()}>Check WSL and Ubuntu</button>
+          {wsl&&<><p role="status">{wsl.detail}</p>
+            {!!wsl.distros.length&&<label>Ubuntu distribution<select value={distro} onChange={e=>setDistro(e.target.value)}><option value="">Select a ready distribution</option>{wsl.distros.map(d=><option key={d.name} value={d.name} disabled={!d.ready}>{d.name} · {d.detail}</option>)}</select></label>}
+            {wsl.distros.some(d=>!d.ready)&&<p className="muted">In Ubuntu run <code>sudo apt-get update &amp;&amp; sudo apt-get install python3 python3-venv git</code>.</p>}
+            {!wsl.distros.length&&<p className="muted">In administrator PowerShell run <code>wsl --install -d Ubuntu-24.04</code>, then open Ubuntu once.</p>}</>}
+        </>}
+      </div>}
+      <div className="sam2-actions">
+        {!installing&&<button type="button" className="primary" disabled={!canSetup} onClick={()=>void reviewRuntime()}>{runtimeInstalled?'Review runtime reinstall':'Review runtime setup'}</button>}
+        {installing&&<button type="button" disabled={busy} onClick={async()=>{try{await request('/motion-effects/sam2/runtime-cancel',{});await refresh();}catch(e){setError(String(e));}}}>Cancel setup</button>}
+        <button type="button" disabled={busy||installing||isPreview()} onClick={()=>void checkRuntime()}>Verify runtime</button>
+      </div>
+      {runtimeJob&&<div className="sam2-progress" role="status"><strong>{runtimeJob.stage} · {runtimeJob.state}</strong>
+        {installing&&<progress max={100} value={percent??undefined} aria-label="Runtime installation progress"/>}
+        {runtimeJob.detail&&<small>{runtimeJob.detail}</small>}</div>}
+      {runtimeChecked&&<p className="muted">Runtime imports succeeded. Inference still needs validation.</p>}
+      {!catalog?.runtimeInstall?.windows&&<p className="muted">{catalog?.runtime.detail??'Checking runtime…'}</p>}
+      {catalog?.runtimeInstall&&!catalog.runtimeInstall.available&&<p className="sam2-notice">Runtime setup requires Apple Silicon macOS, Linux x64 or Windows x64.</p>}
+      <details className="sam2-help"><summary>Requirements and installation help</summary>
+        <p>The runtime runs the model. Checkpoints contain its learned weights.</p><p>{catalog?.upstream.install}</p><p>{catalog?.upstream.windows}</p>
+        <a href="https://github.com/facebookresearch/sam2/tree/2b90b9f5ceec907a1c18123530e92e794ad901a4#installation" target="_blank" rel="noreferrer">Open pinned installation instructions ↗</a></details>
+    </section>
+    <section className="sam2-catalog" aria-label="Model checkpoints">
+      <div className="sam2-section-heading"><div><span className="sam2-eyebrow">Step 2</span><h4>Model checkpoints</h4></div></div>
+      <p className="muted">Choose a model size. Installed files can be removed and downloaded again. Saved masks and projects stay intact.</p>
+      {!runtimeInstalled&&<p className="sam2-notice">Set up the runtime before installing a checkpoint.</p>}
+    </section>
     {runtimePlan&&<div className="audio-model-backdrop"><div className="audio-model-confirm" role="dialog" aria-modal="true" aria-labelledby="sam-runtime-title">
       <h3 id="sam-runtime-title">Install SAM 2 runtime?</h3><p>{runtimePlan.consequence}</p><dl><dt>Requirements</dt><dd>{runtimePlan.python}</dd><dt>Packages</dt><dd>{runtimePlan.packages}</dd><dt>Free space required</dt><dd>{size(runtimePlan.requiredFreeBytes)}</dd><dt>Location</dt><dd>{runtimePlan.root}</dd><dt>Source revision</dt><dd>{runtimePlan.revision}</dd><dt>Sources</dt><dd>{runtimePlan.sources.join(' · ')}</dd></dl>
       <label className="sam2-license-ack"><input type="checkbox" checked={ack} onChange={e=>setAck(e.target.checked)}/> I approve downloading and installing these runtime dependencies.</label>
       <div className="inline"><button type="button" className="primary" disabled={busy||!ack||!runtimePlan.available} onClick={()=>void installRuntime()}>Confirm runtime install</button><button type="button" disabled={busy} onClick={()=>setRuntimePlan(null)}>Cancel</button></div>
       {error&&<p role="alert">{error}</p>}
     </div></div>}
-    {isPreview()&&<p className="muted">Web preview: model downloads, installation, deletion and runtime checks require local WanderHub.</p>}
+    <div className="sam2-cards">
     {catalog?.entries.map(entry=>{const installed=hasCheckpoint(entry);const op=catalog.operations.find(row=>row.catalog_id===entry.id&&(row.state==='running'||row.state==='queued'));
-      return <article className="sam2-model" key={entry.id}><div><strong>{entry.name}</strong><small>{entry.compatibility.label} · {entry.compatibility.explanation}</small><small>{size(entry.downloadBytes)} download · {entry.license} · version {entry.version.slice(0,12)}</small>
-        {installed&&<small>Checkpoint {entry.installation?.integrityStatus} · {entry.installation?.state}; runtime remains unvalidated</small>}
-        {!installed&&entry.installation?.state==='missing-files'&&<small>Files are missing on this computer. Download again to restore the checkpoint.</small>}
-        {op&&<small role="status">{op.stage}{typeof op.done==='number'&&typeof op.total==='number'&&op.total?` · ${Math.round(op.done/op.total*100)}%`:''}{op.detail?` · ${op.detail}`:''}</small>}
-      </div><div className="inline">
-        {!installed&&!op&&<button type="button" disabled={busy||isPreview()||entry.compatibility.label==='Incompatible'} title={isPreview()?'Downloads require local WanderHub':undefined} onClick={()=>void review(entry,'install')}>{entry.installation?'Reinstall SAM 2 checkpoint':'Install SAM 2 checkpoint'}</button>}
-        {installed&&!op&&<button type="button" disabled={busy} onClick={()=>void review(entry,'remove')}>Delete installed files</button>}
-        {op&&<button type="button" disabled={busy} onClick={()=>void cancel(entry)}>Cancel download</button>}
-      </div></article>;
-    })}
+      return <article className="sam2-checkpoint-card" key={entry.id}>
+        <div className="sam2-section-heading"><strong>{entry.name}</strong><span className="sam2-status">{op?'Working':installed?'Installed':runtimeInstalled?'Available':'Setup required'}</span></div>
+        <p className="muted">{size(entry.downloadBytes)} download · {entry.license}</p>
+        <small className="muted">Version {entry.version.slice(0,12)}</small>
+        {installed&&<small>Checkpoint {entry.installation?.integrityStatus} · {entry.installation?.state}</small>}
+        {!installed&&entry.installation?.state==='missing-files'&&<small>Files missing. Download again to restore.</small>}
+        {op&&<small role="status">{op.stage}{typeof op.done==='number'&&typeof op.total==='number'&&op.total?` · ${Math.round(op.done/op.total*100)}%`:''}{op.detail?' · '+op.detail:''}</small>}
+        <div className="sam2-actions">
+          {!installed&&!op&&<button type="button" className="primary" disabled={busy||isPreview()||entry.compatibility.label==='Incompatible'} title={entry.compatibility.explanation} onClick={()=>void review(entry,'install')}>{entry.installation?'Reinstall checkpoint':'Install checkpoint'}</button>}
+          {installed&&!op&&<button type="button" disabled={busy} onClick={()=>void review(entry,'remove')}>Delete files</button>}
+          {op&&<button type="button" disabled={busy} onClick={()=>void cancel(entry)}>Cancel download</button>}
+        </div>
+        {entry.compatibility.label==='Incompatible'&&<small className="muted">{entry.compatibility.explanation}</small>}
+      </article>;
+    })}</div>
     {error&&<p role="alert" className="error">{error}</p>}
     {plan&&<div className="audio-model-backdrop"><div className="audio-model-confirm" role="dialog" aria-modal="true" aria-labelledby="sam2-operation-title">
       <h3 id="sam2-operation-title">{plan.action==='install'?'Install SAM 2.1 checkpoint?':'Delete installed SAM 2.1 files?'}</h3><p><strong>{plan.name}</strong> · {plan.version}</p>
