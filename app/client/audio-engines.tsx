@@ -34,6 +34,7 @@ export function EngineCard({ jobs, onChange }: { jobs: Job[]; onChange: () => vo
   const [studioAddress, setStudioAddress] = useState('http://127.0.0.1:3900');
   const [setupBusy, setSetupBusy] = useState(false);
   const [setupError, setSetupError] = useState('');
+  const [studioMatches, setStudioMatches] = useState<{baseUrl:string;state:'ready'|'starting'}[]|null>(null);
   const [studioStatus,setStudioStatus]=useState<{state:string;error?:string|null}>({state:'unknown'});
   const [modelPlan, setModelPlan] = useState<ModelPlan|null>(null);
   const [modelError, setModelError] = useState('');
@@ -85,6 +86,13 @@ export function EngineCard({ jobs, onChange }: { jobs: Job[]; onChange: () => vo
     try {
       await request('/audio-production/voicestudio/connection', { baseUrl: studioAddress.trim() });
       await load(); onChange();
+    } catch (e) { setSetupError(message(e)); }
+    finally { setSetupBusy(false); }
+  };
+  const findStudio = async () => {
+    setSetupBusy(true); setSetupError(''); setStudioMatches(null);
+    try {
+      setStudioMatches(await request<{baseUrl:string;state:'ready'|'starting'}[]>('/audio-production/voicestudio/discover', {}));
     } catch (e) { setSetupError(message(e)); }
     finally { setSetupBusy(false); }
   };
@@ -150,6 +158,15 @@ export function EngineCard({ jobs, onChange }: { jobs: Job[]; onChange: () => vo
           <li>Open VoiceStudio and finish its local backend setup.</li>
           <li>Check the address below and connect.</li></ol>
         {!isPreview() && <a className="audio-setup-link" href="https://github.com/debpalash/VoiceStudio/releases/latest" target="_blank" rel="noopener noreferrer">Open official installer downloads ↗</a>}
+        <div>
+          <button type="button" disabled={setupBusy||isPreview()} onClick={()=>void findStudio()}>{setupBusy?'Checking…':'Find local VoiceStudio'}</button>
+          <p className="muted">Checks VoiceStudio’s local fallback ports on this computer.</p>
+          {studioMatches?.length === 0 && <p role="status">No VoiceStudio backend found. Open VoiceStudio, finish its setup, then search again or enter its local API address below.</p>}
+          {!!studioMatches?.length && <ul>{studioMatches.map(match=><li key={match.baseUrl}>
+            {match.baseUrl} · {match.state === 'ready' ? 'Ready' : 'Starting'}
+            {' '}<button type="button" disabled={setupBusy||match.state!=='ready'} onClick={()=>{setStudioAddress(match.baseUrl);setSetupError('');}}>Select address</button>
+          </li>)}</ul>}
+        </div>
         <form onSubmit={e=>{e.preventDefault();void connectStudio();}}>
           <label>Local API address<input type="url" value={studioAddress} onChange={e=>setStudioAddress(e.target.value)} disabled={setupBusy||isPreview()} required /></label>
           <button type="submit" className="primary" disabled={setupBusy||isPreview()||!studioAddress.trim()}>{setupBusy?'Checking…':'Connect & verify'}</button>

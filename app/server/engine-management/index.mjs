@@ -5,7 +5,7 @@ import { detectHardware } from './hardware-detection.mjs';
 import { createVerifiedInstaller } from './installer.mjs';
 import { createEngineRegistry } from '../audio-production/engines/registry.mjs';
 import { zonos3Adapter } from '../audio-production/engines/zonos3-adapter.mjs';
-import { createVoiceStudioConnection } from '../audio-production/engines/voicestudio/connection.mjs';
+import { createVoiceStudioConnection, discoverLocalVoiceStudio } from '../audio-production/engines/voicestudio/connection.mjs';
 import { voiceStudioAdapter } from '../audio-production/engines/voicestudio/adapter.mjs';
 import { createHash, randomUUID } from 'node:crypto';
 import { createGlobalJobs } from '../audio-production/jobs.mjs';
@@ -57,7 +57,10 @@ export function createEngineManager({ store, dir, voiceEngines, recognizer, publ
     catch (error) { throw Object.assign(new Error(error.message), { status: 400 }); }
     let health;
     try { health = await candidate.health(); }
-    catch { throw Object.assign(new Error('VoiceStudio could not be reached. Open VoiceStudio on this computer and check its local API address.'), { status: 409 }); }
+    catch (error) {
+      if (error.status === 503) throw Object.assign(new Error('VoiceStudio is starting. Try again when its local backend is ready.'), { status: 409 });
+      throw Object.assign(new Error('VoiceStudio could not be reached. Open VoiceStudio on this computer and check its local API address.'), { status: 409 });
+    }
     if (!(health.status === 'ok' || health.healthy === true))
       throw Object.assign(new Error('VoiceStudio is starting. Try again when its local backend is ready.'), { status: 409 });
     if (busy()) throw Object.assign(new Error('A voice job started while connecting. Try again when it finishes.'), { status: 409 });
@@ -226,7 +229,9 @@ export function createEngineManager({ store, dir, voiceEngines, recognizer, publ
       operations: store.all('SELECT id,catalog_id,version,kind,state,stage,done,total,detail,created_at,updated_at FROM engine_operations ORDER BY created_at DESC LIMIT 100'),
     };
   }
-  return { list, connectVoiceStudio, connectionSettings, host: () => hostReader({ storagePath: dir }), installations, installer, engines, voiceStudio: connection,
+  return { list, connectVoiceStudio, connectionSettings,
+    discoverVoiceStudio: () => discoverLocalVoiceStudio({ fetchFn: voiceStudio.fetchFn ?? fetch }),
+    host: () => hostReader({ storagePath: dir }), installations, installer, engines, voiceStudio: connection,
     modelPlan: async (repoId, action) => { await refreshExternalModels(); return modelPlan(repoId, action); },
     modelAction: externalModelAction, cancelModel: cancelExternalModel };
 }

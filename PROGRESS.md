@@ -3733,3 +3733,9 @@ Validation is limited to fixture-based lifecycle, tracking, mask review, transfe
 - Add a confirmed, isolated SAM 2 runtime installer for Apple Silicon macOS and Linux x64, with progress and cancellation. Native Windows requires WanderHub inside WSL.
 - Connect the private runtime to SAM 2 inference and retain separate checkpoint installation.
 - Synthetic tests and typecheck pass. Real package installation and hardware inference remain unverified.
+## VoiceStudio local discovery (2026-12-19)
+
+- Added an explicit local search for VoiceStudio's fallback ports. Only marked health responses are listed, and selecting an address still requires Connect & verify before it is saved.
+- Discovery is restricted to the local WanderHub computer. No service, model or voice is installed or switched by searching.
+- Targeted tests and TypeScript checks pass. Discovery has not been verified against a running Windows VoiceStudio installation.
+
