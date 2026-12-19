@@ -3,6 +3,8 @@ import { isPreview } from './preview/demo-api.ts';
 import { request } from './api.ts';
 import { VoxCpm2Settings } from './voxcpm2-settings.tsx';
 import { Progress } from './progress.tsx';
+import { voiceLicenseSummary } from './voice-license.ts';
+import './voice-license.css';
 import type { Job } from '../shared/model.ts';
 import type { LibraryEntry } from './audio-library.tsx';
 
@@ -186,7 +188,15 @@ export function EngineCard({ jobs, onChange }: { jobs: Job[]; onChange: () => vo
       </details>
       {models.length ? <ul className="audio-model-list">{models.map(model => <li key={model.repo_id}>
         <div><strong>{model.name ?? model.repo_id}</strong><small className="muted">{model.repo_id} · {model.installed ? 'Installed' : model.catalog_available === false ? 'Unavailable upstream' : 'Available'}{model.size_on_disk_bytes ? ` · ${Math.round(model.size_on_disk_bytes/1024/1024)} MB installed` : ''}</small>
-          <small className="muted">License: {typeof model.license_info === 'string' ? model.license_info : model.license_info ? JSON.stringify(model.license_info) : 'Unknown; review upstream terms'}{model.license_acceptance ? ` · Acceptance: ${JSON.stringify(model.license_acceptance)}` : ''}</small></div>
+          {(() => { const license=voiceLicenseSummary(model.license_info,model.license_acceptance); return <>
+            <small className="muted">License · {license.name} · Commercial use {license.commercial.toLowerCase()}</small>
+            <details className="voice-license-details"><summary>License details</summary>
+              <p className="muted">Review · {license.review ?? 'Not reported'}{license.acceptance ? ` · ${license.acceptance}` : ''}</p>
+              {license.notes&&<p className="muted">{license.notes}</p>}
+              {!!license.blockers.length&&<p className="muted">Open checks · {license.blockers.join(', ')}</p>}
+              {license.sourceUrl&&<a href={license.sourceUrl} target="_blank" rel="noopener noreferrer">Upstream license evidence ↗</a>}
+            </details>
+          </>; })()}</div>
         {(() => { const operation=modelOperations.find(op=>op.catalog_id==='voicestudio:'+model.repo_id&&op.state==='running'); const job=operation?.job_id?jobs.find(j=>j.id===operation.job_id):undefined;
           return job ? <div role="status"><Progress label={job.stage ?? 'Working'} done={job.done} total={job.total} />{operation?.kind==='external-install'&&<button type="button" disabled={modelBusy} onClick={() => void cancelModel(model.repo_id)}>Cancel install</button>}</div> : model.installed ? <button type="button" disabled={modelBusy||studioStatus.state!=='connected'} onClick={() => void prepareModel(model,'remove')}>Delete installed model</button>
           : <button type="button" disabled={modelBusy || studioStatus.state!=='connected' || model.catalog_available === false || model.supported === false} onClick={() => void prepareModel(model,'install')}>{model.incomplete ? 'Repair installation…' : 'Download & install…'}</button>
@@ -202,8 +212,14 @@ export function EngineCard({ jobs, onChange }: { jobs: Job[]; onChange: () => vo
           <dt>Install location</dt><dd>{modelPlan.installLocation ?? 'VoiceStudio-managed location'}</dd>
           <dt>Compatibility</dt><dd>{modelPlan.compatibility?.supported === true ? `VoiceStudio reports supported${modelPlan.compatibility.platforms ? ` · ${JSON.stringify(modelPlan.compatibility.platforms)}` : ''}` : modelPlan.compatibility?.supported === false ? 'VoiceStudio reports unsupported' : 'Unknown; VoiceStudio did not report compatibility'}</dd>
           <dt>Runtime use</dt><dd>{modelPlan.active ? `Currently selected in VoiceStudio (${modelPlan.activeEngine ?? 'engine unknown'})` : modelPlan.activeKnown ? 'Not currently selected' : 'Unknown; VoiceStudio did not report its active model'}</dd>
-          <dt>License details</dt><dd>{modelPlan.license ? JSON.stringify(modelPlan.license) : 'Unknown. Review the model provider terms before use.'}</dd>
-          <dt>License dependencies</dt><dd>{modelPlan.dependencies?.length ? JSON.stringify(modelPlan.dependencies) : 'None reported'}{modelPlan.licenseDependenciesComplete === false ? ' · dependency disclosure incomplete' : ''}</dd>
+          <dt>License</dt><dd>{voiceLicenseSummary(modelPlan.license).name}</dd>
+          <dt>Review</dt><dd>{voiceLicenseSummary(modelPlan.license).review ?? 'Not reported'}</dd>
+          <dt>Commercial use</dt><dd>{voiceLicenseSummary(modelPlan.license).commercial}</dd>
+          <dt>Acceptance</dt><dd>{voiceLicenseSummary(modelPlan.license,modelPlan.licenseAcceptance).acceptance ?? 'Not reported'}</dd>
+          <dt>License evidence</dt><dd>{voiceLicenseSummary(modelPlan.license).sourceUrl ? <a href={voiceLicenseSummary(modelPlan.license).sourceUrl!} target="_blank" rel="noopener noreferrer">Open upstream evidence ↗</a> : 'Not provided'}
+            {voiceLicenseSummary(modelPlan.license).notes&&<p>{voiceLicenseSummary(modelPlan.license).notes}</p>}
+            {!!voiceLicenseSummary(modelPlan.license).blockers.length&&<p>Open checks · {voiceLicenseSummary(modelPlan.license).blockers.join(', ')}</p>}</dd>
+          <dt>License dependencies</dt><dd>{modelPlan.dependencies?.length ? modelPlan.dependencies.map((item,index)=>typeof item==='string'?item:voiceLicenseSummary(item).name!=='Unknown'?voiceLicenseSummary(item).name:`Dependency ${index+1} · review in VoiceStudio`).join(', ') : 'None reported'}{modelPlan.licenseDependenciesComplete === false ? ' · dependency disclosure incomplete' : ''}</dd>
           <dt>Existing voice versions</dt><dd>{modelPlan.references} retain this model assignment.</dd></dl>
         <p>{modelPlan.consequence}</p><p className="muted">VoiceStudio performs the operation in its managed model directory. WanderHub does not claim unknown or noncommercial rights as commercial permission.</p>
         {modelPlan.action === 'install' && <label className="clone-consent"><input type="checkbox" checked={licenseAcknowledged} onChange={e => setLicenseAcknowledged(e.target.checked)} /><span>I reviewed the model and dependency license disclosures. I understand this is not a grant of commercial rights.</span></label>}
