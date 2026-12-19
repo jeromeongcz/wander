@@ -13,7 +13,7 @@ const wait=()=>new Promise(resolve=>window.setTimeout(resolve,900));
 
 /** Natural-language effect design, review, and application to existing deterministic rendering. */
 export function MotionEffectsPanel({production:p}:{production:Production}){
-  const {project,sheet,base,scene,shot,scopedShots,act,busy,work,setWork,setPreview,cancelProductionJob}=p;
+  const {project,sheet,base,scene,shot,scopedShots,act,busy,work,setWork,setPreview,cancelProductionJob,fps}=p;
   const [requestText,setRequestText]=useState(''),[scope,setScope]=useState<'selection'|'shot'|'scenes'|'project'>('selection');
   const [selectedScenes,setSelectedScenes]=useState<string[]>([]),[proposal,setProposal]=useState<Proposal|null>(null),[chosen,setChosen]=useState<string[]>([]),[job,setJob]=useState(''),[error,setError]=useState('');
   const [intensity,setIntensity]=useState(.55),[direction,setDirection]=useState(0),[speed,setSpeed]=useState(1);
@@ -29,7 +29,8 @@ export function MotionEffectsPanel({production:p}:{production:Production}){
   },[sheet,scope,shot,selectedScenes,selectedScene]);
   const currentInstances=scopedShots.flatMap(q=>(q.visualEffects??[]).map(effect=>({shot:q,effect})));
   const targetIds=targetShots.map(q=>q.id);
-  const [subjectChoice,setSubjectChoice]=useState('');
+  const [subjectChoice,setSubjectChoice]=useState(''),[previewChoice,setPreviewChoice]=useState('');
+  const previewShot=targetIds.includes(previewChoice)?previewChoice:targetIds.length===1?targetIds[0]:'';
   const subjectShotId=subjectChoice&&targetShots.some(q=>q.id===subjectChoice)?subjectChoice:
     shot&&shot!=='auto'&&targetShots.some(q=>q.id===shot)?shot:targetShots.length===1?targetShots[0]?.id:undefined;
   useEffect(()=>{live.current=true;const id=localStorage.getItem('wanderhub.motion-effects.'+project.id);if(id){request<Proposal|null>(base+'/effects/proposals/'+id).then(value=>{if(live.current&&value){setProposal(value);setJob(id);setChosen(value.proposal.shots.flatMap(row=>row.effects.map((_,index)=>row.shotId+':'+index)));}}).catch(()=>{});}return()=>{live.current=false;};},[project.id,base]);
@@ -105,6 +106,14 @@ export function MotionEffectsPanel({production:p}:{production:Production}){
       <small className="muted">These settings apply to the next library effect or subject mask effect.</small>
     </details>
     <details className="panel motion-effects-library"><summary><strong>Browse Effect Library</strong><small>Built-in reusable presets</small></summary><MotionEffectLibrary onApply={applyPreset} disabled={busy||!targetIds.length}/></details>
+    <section className="panel motion-effect-preview">
+      <h3>Preview effects</h3>
+      <p className="muted">Play the saved effects for one shot in the editor preview. Save or apply changes first.</p>
+      {targetShots.length>1&&<label>Shot to preview<select value={previewShot} onChange={event=>setPreviewChoice(event.target.value)}>
+        <option value="">Choose a shot</option>{targetShots.map(q=><option key={q.id} value={q.id}>{q.sceneTitle} · {q.title}</option>)}
+      </select></label>}
+      <button type="button" disabled={busy||!previewShot} onClick={()=>void act('Preparing effect preview','/preview',{shotId:previewShot,fps,visualOnly:true},true)}>Preview Effect</button>
+    </section>
     <section className="panel motion-effects-current"><div className="line"><h3>Effects in current selection</h3><small>{currentInstances.length} active</small></div>
       {!currentInstances.length&&<p className="muted">No visual effects are applied to the current scene or shot selection.</p>}
       {currentInstances.map(({shot:target,effect})=><div className="motion-effect-row" key={effect.id}><span><strong>{motionEffectById.get(effect.presetId)?.name??effect.presetId}</strong><small>{target.title} · {effect.start.toFixed(2)}–{effect.end.toFixed(2)}s · Pending motion review</small></span><button className="icon" type="button" aria-label={'Remove '+(motionEffectById.get(effect.presetId)?.name??'effect')+' from '+target.title} disabled={busy} onClick={()=>remove(effect.id)}><Trash2 size={16}/></button></div>)}

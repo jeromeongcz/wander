@@ -1,3 +1,9 @@
+## Scene Preview effects and direct preview (2026-12-19)
+
+- Preserve saved effects in artwork-only scene playback and invalidate preview caches when effects change. Keep unapproved masks out of previews.
+- Add Preview Effect for a selected shot in Motion & Animation. This uses visual-only playback and does not approve the shot.
+- Typecheck and 12 focused tests passed. Visual playback on Windows remains unverified.
+
 ## SAM 2 Motion & Animation workflow review (2026-12-19)
 
 - Reviewed subject selection, tracking, mask review and effect application. Added a guided, collapsible subject workflow and an explicit shot picker.

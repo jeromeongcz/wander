@@ -9,6 +9,7 @@ import type {Production} from './use-production.ts';
 import {presetCamera,savedCameraChoice,type PresetId} from '../../shared/camera-presets.ts';
 import {cameraSequence} from './camera-sequence.ts';
 import {scenePlayback} from '../../shared/scene-playback.ts';
+import {previewEffects} from '../../shared/preview-effects.ts';
 import {oneOf,useRemembered} from '../remember.ts';
 import {request} from '../api.ts';
 import {Progress} from '../progress.tsx';
@@ -116,7 +117,8 @@ const sceneStills=(shot:SceneShot)=>shot.states.map(state=>({at:state.seek,src:s
 function SceneWorkspace({production,shots,sceneId,extras}:{production:Production;shots:SceneShot[];sceneId?:string;extras?:ReactNode}){
   const {project,sheet,base,fps,timelineSeek,setTimelinePosition,editing}=production;
   const slot=JSON.stringify([base,sceneId??'',fps]);
-  const key=JSON.stringify(shots.map(q=>[q.id,q.seconds,q.basis,q.states.map(s=>[s.key,s.seek,s.asset,s.status])]));
+  const effectsFor=(id:string)=>previewEffects(sheet?.shots.find(q=>q.id===id)?.visualEffects);
+  const key=JSON.stringify(shots.map(q=>[q.id,q.seconds,q.basis,q.states.map(s=>[s.key,s.seek,s.asset,s.status]),effectsFor(q.id)]));
   const latest=useRef(shots);latest.current=shots;
   const [loaded,setLoaded]=useState(()=>scenePreviews.get(slot)),[done,setDone]=useState(0),[popup,setPopup]=useState(false);
   const {seek,goTo}=useSeek(editing?timelineSeek:undefined);
@@ -149,7 +151,7 @@ function SceneWorkspace({production,shots,sceneId,extras}:{production:Production
         if(data)finished++;
         if(!data&&item.basis)failed=true;
         if(!data||data.missingAudio?.length)complete=false;
-        setDone(parts.push({id:item.id,title:item.title,seconds:item.seconds,shot:data?.shots[0],stills:sceneStills(item)}));
+        setDone(parts.push({id:item.id,title:item.title,seconds:item.seconds,shot:data?.shots[0],stills:sceneStills(item),effects:effectsFor(item.id)}));
       }
       const upgraded=complete&&!list.every(item=>item.basis)?await whole():null;
       if(!live)return;
@@ -159,7 +161,7 @@ function SceneWorkspace({production,shots,sceneId,extras}:{production:Production
     })();
     return()=>{live=false;};
   },[slot,key,build]);
-  const pictures=useMemo(()=>({...scenePlayback(shots.map(item=>({id:item.id,title:item.title,seconds:item.seconds,stills:sceneStills(item)}))),fps} as Preview),[key]);
+  const pictures=useMemo(()=>({...scenePlayback(shots.map(item=>({id:item.id,title:item.title,seconds:item.seconds,stills:sceneStills(item),effects:effectsFor(item.id)}))),fps} as Preview),[key]);
   const prepared=editorData(production),data=prepared??current?.data??pictures;
   const groups=shots.map((item,index)=>groupOf(production,item.id,
     {scene:item.scene&&item.scene!==shots[index-1]?.scene?item.scene:'',prefix:item.scene,number:item.number??index+1,title:item.title},

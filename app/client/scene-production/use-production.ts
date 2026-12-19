@@ -309,7 +309,7 @@ export function useSequenceProduction({project,scenes,assets,jobs,savedImagesKey
   const playbackShotId=playShot?.id,playbackFingerprint=playDecision?.fingerprint;
   // Approval readiness can be blocked by missing image reviews even when a full-shot clip can play.
   const playbackSnapshot=playbackShotId&&!playbackFingerprint?sheet:undefined;
-  const playbackKey=playbackShotId?base+':'+playbackShotId+':'+(playbackFingerprint??'unreviewed')+':'+fps:'';
+  const playbackKey=playbackShotId?base+':'+playbackShotId+':'+(playbackFingerprint??'unreviewed')+':'+fps+':'+JSON.stringify(playShot?.visualEffects??[]):'';
   useEffect(()=>{
     if(!playbackKey){setShotPlayback({key:'',loading:false});return;}
     let live=true;
