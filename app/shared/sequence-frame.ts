@@ -1,3 +1,4 @@
+import {drawSubjectEffect,isSubjectRenderKind,type SubjectEffectKind} from './subject-effects.ts';
 export type Crop={x:number;y:number;width:number;height:number;w:number;h:number};
 export type PreparedFrame={src:string;duration:number;crop:Crop;digest:string;anchor?:{x:number;y:number;contactX?:number;contactY?:number}};
 export type ActionFrameState={startFrame:number;endFrame:number;frame:PreparedFrame;anchorIndex:number;state:string;priority?:number};
@@ -22,7 +23,7 @@ export function mapSequenceLayerFrames(layer:Layer,map:(frame:PreparedFrame)=>Pr
     transitions:layer.actionSchedule.transitions.map(t=>({...t,from:convert(t.from),to:convert(t.to)}))
   }}:{})};
 }
-export type Effect={id?:string;presetId?:string;maskSrc?:string;maskSourceSrc?:string;maskVideoId?:string;maskFrames?:{src:string;at:number;sourceSrc?:string}[];start:number;end:number;kind:'fog'|'smoke'|'rain'|'snow'|'embers'|'wind'|'water'|'water-flow'|'clouds'|'fire'|'shadow'|'light';intensity:number;direction?:number;speed?:number};
+export type Effect={id?:string;presetId?:string;maskSrc?:string;maskSourceSrc?:string;maskVideoId?:string;maskFrames?:{src:string;at:number;sourceSrc?:string}[];start:number;end:number;kind:SubjectEffectKind|'fog'|'smoke'|'rain'|'snow'|'embers'|'wind'|'water'|'water-flow'|'clouds'|'fire'|'shadow'|'light';intensity:number;direction?:number;speed?:number};
 export type SequenceShot={id:string;seconds:number;start:number;end:number;fps?:number;sourceOffset?:number;captionLook?:import('./caption-look.ts').CaptionLook;transition?:string;layers:Layer[];camera:{pan:number;tilt:number;zoom:number;shake:number;focus?:number;easing?:'smooth'|'linear'|'ease-in'|'ease-out'|'ease-in-out';start:number;end:number};effects:Effect[];actionEvents?:ActionEventCue[];actionWarnings?:{actionId:string;state:string;fps:number;detail:string}[]};
 export type DisplayFrame={frame:PreparedFrame;alpha:number;index:number};
 const easing=(name:string,p:number)=>{const x=Math.max(0,Math.min(1,p));if(name==='ease-in')return x*x;if(name==='ease-out')return 1-(1-x)*(1-x);if(name==='ease-in-out')return x<.5?2*x*x:1-((-2*x+2)**2)/2;return x;};
@@ -156,6 +157,15 @@ export function drawVisualEffects(ctx:CanvasRenderingContext2D,w:number,h:number
     const maskSource=trackedFrame?.src??e.maskSrc;
     const mask=maskSource?images.get(maskSource):undefined;
     if(maskSource&&!mask)continue;
+    if(isSubjectRenderKind(e.kind)){
+      // Subject effects never fall back to a full-frame overlay.
+      if(!mask)continue;
+      const source=trackedFrame?.sourceSrc??e.maskSourceSrc;
+      const placement=source?placements?.get(source):undefined;
+      if(placements&&source&&!placement)continue;
+      drawSubjectEffect(ctx,w,h,e.kind,e.intensity,(shot.start+time)*(e.speed??1),mask,placement);
+      drawn++;continue;
+    }
     let effectCtx=ctx,maskCanvas:HTMLCanvasElement|null=null;
     if(mask){maskCanvas=document.createElement('canvas');maskCanvas.width=w;maskCanvas.height=h;effectCtx=maskCanvas.getContext('2d')!;}
     const elapsed=(shot.start+time)*(e.speed??1),angle=(e.direction??0)*Math.PI/180;
