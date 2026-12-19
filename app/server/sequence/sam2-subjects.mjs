@@ -16,6 +16,8 @@ import {SAM2_UPSTREAM} from './sam2-catalog.mjs';
 const worker=fileURLToPath(new URL('./sam2-worker.py',import.meta.url));
 const fail=(status,message)=>{throw new CreativeError(status,message,'validation');};
 const uuid=value=>typeof value==='string'&&/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(value);
+// Planned shots use 32 hexadecimal characters; older/manual shots may use UUIDs.
+const shotIdentifier=value=>uuid(value)||(typeof value==='string'&&/^[0-9a-f]{32}$/i.test(value));
 const within=(root,path)=>{const rel=resolve(path).slice(resolve(root).length);return rel===''||rel.startsWith(sep);};
 
 export function runSam2Worker(input,{command=process.platform==='win32'?'python':'python3',args=[worker],timeoutMs=8*60_000,spawnProcess=spawn}={}){
@@ -76,7 +78,7 @@ export function createSam2Subjects({store,dir,media,installations,resourceManage
   async function segment(projectId,body){
     checkPlatform();
     const {shotId,sourceAssetId,modelId,device,points}=body??{};
-    if(!uuid(shotId)||!uuid(sourceAssetId))fail(400,'Choose a shot and source image from this project.');
+    if(!shotIdentifier(shotId)||!uuid(sourceAssetId))fail(400,'Choose a shot and source image from this project.');
     const shots=shotsFor(projectId),shot=shots.find(row=>row.id===shotId);if(!shot)fail(404,'Shot not found in this project.');
     checkDevice(device);
     if(!Array.isArray(points)||points.length<1||points.length>24||points.some(p=>!p||!['include','exclude'].includes(p.label)||!Number.isFinite(p.x)||!Number.isFinite(p.y)||p.x<0||p.x>1||p.y<0||p.y>1))fail(400,'Add 1–24 include or exclude points within the image.');
@@ -122,7 +124,7 @@ export function createSam2Subjects({store,dir,media,installations,resourceManage
   async function track(projectId,body){
     checkPlatform();
     const {shotId,sourceAssetIds,anchorIndex,modelId,device,points}=body??{};
-    if(!uuid(shotId)||!Array.isArray(sourceAssetIds)||sourceAssetIds.length<2||sourceAssetIds.length>24||sourceAssetIds.some(id=>!uuid(id))||new Set(sourceAssetIds).size!==sourceAssetIds.length)fail(400,'Choose 2–24 distinct saved images in this shot, in timeline order.');
+    if(!shotIdentifier(shotId)||!Array.isArray(sourceAssetIds)||sourceAssetIds.length<2||sourceAssetIds.length>24||sourceAssetIds.some(id=>!uuid(id))||new Set(sourceAssetIds).size!==sourceAssetIds.length)fail(400,'Choose 2–24 distinct saved images in this shot, in timeline order.');
     const shots=shotsFor(projectId),shot=shots.find(row=>row.id===shotId);if(!shot)fail(404,'Shot not found in this project.');
     if(!Number.isSafeInteger(anchorIndex)||anchorIndex<0||anchorIndex>=sourceAssetIds.length)fail(400,'Choose a valid tracking anchor frame.');
     checkDevice(device);
@@ -178,7 +180,7 @@ export function createSam2Subjects({store,dir,media,installations,resourceManage
     if(!['darwin','linux'].includes(process.platform))fail(409,'SAM 2 inference is unavailable on native Windows. Run WanderHub inside WSL as recommended by the pinned upstream project.');
     if(typeof videoForShot!=='function'||typeof extractVideoFrames!=='function')fail(503,'Uploaded-video tracking is unavailable in this environment.');
     const {shotId,anchorTime,modelId,device,points}=body??{};
-    if(!uuid(shotId))fail(400,'Choose a shot with an approved full-shot video.');
+    if(!shotIdentifier(shotId))fail(400,'Choose a shot with an approved full-shot video.');
     const shots=shotsFor(projectId),shot=shots.find(row=>row.id===shotId);if(!shot)fail(404,'Shot not found in this project.');
     if(!Number.isFinite(anchorTime)||anchorTime<0||anchorTime>=shot.seconds)fail(400,'Choose a video frame within the shot duration.');
     if(!['cpu','mps','cuda'].includes(device))fail(400,'Choose CPU, Metal or CUDA explicitly; SAM 2 will not switch devices automatically.');
