@@ -113,13 +113,25 @@ test('SAM 2 image masks are project-scoped new assets and stay pending until sep
   await assert.rejects(Promise.resolve().then(()=>subjects.review(project,result.mask.id,{confirm:true,action:'reject'})),/already been reviewed/);
   assert.equal(store.get('SELECT count(*) AS n FROM assets WHERE scene_id=?',scene).n,2);
   assert.ok(store.get('SELECT id FROM projects WHERE id=?',project));
+  const started=subjects.start(project,'segment',{shotId:shot,sourceAssetId:sourceId,modelId:entry.id,device:'cpu',points:[{x:.4,y:.5,label:'include'}]});
+  assert.throws(()=>subjects.jobStatus('other-project',started.jobId),/unavailable/);
+  let status=subjects.jobStatus(project,started.jobId);
+  for(let i=0;i<100&&status.state==='running';i++){await new Promise(r=>setTimeout(r,10));status=subjects.jobStatus(project,started.jobId);}
+  assert.equal(status.state,'completed','background mask job finishes');
+  const invalid=subjects.start(project,'track',{shotId:'../bad'});
+  status=subjects.jobStatus(project,invalid.jobId);
+  for(let i=0;i<100&&status.state==='running';i++){await new Promise(r=>setTimeout(r,10));status=subjects.jobStatus(project,invalid.jobId);}
+  assert.equal(status.state,'failed');assert.match(status.detail,/Choose 2–24/);
+  assert.throws(()=>subjects.start(project,'unknown',{}),/Choose a SAM 2 operation/);
+
   await assert.rejects(subjects.removeRejected(project,result.mask.id,{confirm:true}),/Only rejected masks/);
   const rejected=await subjects.segment(project,{shotId:shot,sourceAssetId:sourceId,modelId:entry.id,device:'cpu',points:[{x:.2,y:.3,label:'include'}]});
   subjects.review(project,rejected.mask.id,{confirm:true,action:'reject'});
   await assert.rejects(subjects.removeRejected(project,rejected.mask.id,{}),/Confirm deletion/);
   const removed=await subjects.removeRejected(project,rejected.mask.id,{confirm:true});
   assert.deepEqual(removed,{removed:1,cleanupPending:false});
-  assert.equal(subjects.list(project).length,1,'approved mask is preserved');
+  assert.ok(subjects.list(project).some(mask=>mask.id===result.mask.id&&mask.status==='approved'),'approved mask is preserved');
+  assert.ok(subjects.list(project).every(mask=>mask.id!==rejected.mask.id),'rejected mask is removed');
   assert.deepEqual(await readFile(join(media,sourceId)),source,'source artwork is preserved');
   await assert.rejects(readFile(join(media,rejected.mask.maskAssetId)),{code:'ENOENT'});
 
