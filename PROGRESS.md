@@ -1,3 +1,8 @@
+## Motion & Animation layout
+
+- Target a character or object is the first section and opens by default. Preview follows it, with AI effects and the library below.
+- Added clearer section headings, spacing and responsive controls. Typecheck and production build passed. Visual browser review remains unverified.
+
 ## Automatic subject motion selection
 
 - Move this subject uses the approved SAM 2 mask directly and derives the pivot from its top center.
