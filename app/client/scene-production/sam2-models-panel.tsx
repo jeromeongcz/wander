@@ -144,12 +144,13 @@ export function Sam2SubjectMaskPanel({projectId,shotId,shotSeconds,frames,onAppl
   const [jobStage,setJobStage]=useState('');
   const runEpoch=useRef(0);
   const [deleteMask,setDeleteMask]=useState<string|null>(null),[deleteError,setDeleteError]=useState('');
+  const [unapproveMask,setUnapproveMask]=useState<string|null>(null),[reviewError,setReviewError]=useState<{id:string;message:string}|null>(null);
   const refresh=useCallback(async()=>{try{
     const [info,review,video]=await Promise.all([request<Catalog>('/motion-effects/sam2'),shotId?request<Mask[]>(`/projects/${projectId}/sequences/sam2/masks?shotId=${encodeURIComponent(shotId)}`):Promise.resolve([]),shotId?request<ShotVideo>(`/projects/${projectId}/shots/${encodeURIComponent(shotId)}/source-video`):Promise.resolve(null)]);
     setCatalog(info);setMasks(review);setShotVideo(video);setModel(current=>info.entries.some(entry=>entry.id===current&&hasCheckpoint(entry))?current:info.entries.find(hasCheckpoint)?.id??'');
   }catch(e){setError(e instanceof Error?e.message:'Could not load subject masks.');}},[projectId,shotId]);
   useEffect(()=>{runEpoch.current++;setJobStage('');setBusy(false);return()=>{runEpoch.current++;};},[projectId,shotId]);
-  useEffect(()=>{setDeleteMask(null);setDeleteError('');setMode('image');setPoints([]);setVideoPoints([]);setSource('');setTrackAssets([]);setAnchor(0);setVideoAnchor(0);void refresh();},[refresh]);
+  useEffect(()=>{setDeleteMask(null);setDeleteError('');setUnapproveMask(null);setReviewError(null);setMode('image');setPoints([]);setVideoPoints([]);setSource('');setTrackAssets([]);setAnchor(0);setVideoAnchor(0);void refresh();},[refresh]);
   useEffect(()=>{if(!choices.length&&shotVideo?.active&&shotVideo.candidateId)setMode('video');},[choices.length,shotVideo?.active,shotVideo?.candidateId]);
   const selected=choices.find(frame=>frame.binding?.asset_id===source)??choices[0];
   const promptFrame=mode==='states'&&trackAssets.length?choices.find(frame=>frame.binding?.asset_id===trackAssets[anchor]):selected;
@@ -203,9 +204,10 @@ export function Sam2SubjectMaskPanel({projectId,shotId,shotSeconds,frames,onAppl
     await runInference('segment',{shotId,sourceAssetId:selected.binding.asset_id,modelId:model,device,points});};
   const track=async()=>{if(!shotId||trackAssets.length<2||!model||!points.length)return;
     await runInference('track',{shotId,sourceAssetIds:trackAssets,anchorIndex:anchor,modelId:model,device,points});};
-  const decide=async(mask:Mask,action:'approve'|'reject'|'unapprove')=>{setBusy(true);setError('');try{
-    await request(`/projects/${projectId}/sequences/sam2/masks/${mask.id}/${action}`,{confirm:true,note:action==='approve'?'Reviewed in Motion & Animation':''});await refresh();
-  }catch(e){setError(e instanceof Error?e.message:'Could not save the mask review.');}finally{setBusy(false);}};
+  const decide=async(mask:Mask,action:'approve'|'reject'|'unapprove')=>{setBusy(true);setReviewError(null);try{
+    await request(`/projects/${projectId}/sequences/sam2/masks/${mask.id}/${action}`,{confirm:true,removeEffects:action==='unapprove',note:action==='approve'?'Reviewed in Motion & Animation':''});
+    setUnapproveMask(null);await refresh();
+  }catch(e){setReviewError({id:mask.id,message:e instanceof Error?e.message:'Could not save the mask review.'});}finally{setBusy(false);}};
   const removeRejected=async(maskId:string)=>{setBusy(true);setDeleteError('');try{
     const result=await request<{removed:number;cleanupPending:boolean}>(`/projects/${projectId}/sequences/sam2/masks/${maskId}/delete`,{confirm:true});
     setDeleteMask(null);await refresh();
@@ -263,7 +265,12 @@ export function Sam2SubjectMaskPanel({projectId,shotId,shotSeconds,frames,onAppl
       {masks.filter(mask=>mask.status!=='rejected').map(mask=><article className="sam2-mask-review" key={mask.id}><img src={'/api/assets/'+encodeURIComponent(mask.maskAssetId)} alt="Generated subject mask"/><div><strong>{mask.status==='pending'?'Pending review':mask.status==='approved'?'Approved mask':'Rejected mask'}{mask.trackingId?` · tracked state at ${mask.trackTime?.toFixed(2)??'unknown'}s`:''}</strong>{mask.sourceVideoId&&<small>Source: approved uploaded video</small>}<small>{mask.modelId} · {mask.device} · model score {Math.round(mask.score*100)}% (review required)</small>{mask.review&&<small>{mask.review}</small>}
         <Sam2MaskPreview mask={mask}/>
         {mask.status==='pending'&&<div className="inline"><button type="button" disabled={busy} onClick={()=>void decide(mask,'approve')}>Approve mask</button><button type="button" disabled={busy} onClick={()=>void decide(mask,'reject')}>Reject mask</button></div>}
-        {mask.status==='approved'&&<button type="button" disabled={busy} onClick={()=>void decide(mask,'unapprove')}>Unapprove mask</button>}
+        {mask.status==='approved'&&(unapproveMask===mask.id
+          ?<div className="sam2-mask-unapprove"><p>Unapprove this mask? Effects using it will be removed from the current shot. Saved production versions and source artwork stay intact. If a saved production version uses the mask, deletion remains protected.</p>
+            <div className="inline"><button type="button" className="primary" disabled={busy} onClick={()=>void decide(mask,'unapprove')}>Confirm unapprove</button>
+              <button type="button" disabled={busy} onClick={()=>setUnapproveMask(null)}>Cancel</button></div></div>
+          :<button type="button" disabled={busy} onClick={()=>{setReviewError(null);setUnapproveMask(mask.id);}}>Unapprove mask</button>)}
+        {reviewError?.id===mask.id&&<p className="error" role="alert">{reviewError.message}</p>}
         {mask.status==='approved'&&!mask.trackingId&&!mask.sourceVideoId&&<SubjectMotionControls sourceId={mask.sourceAssetId} maskAssetId={mask.maskAssetId} disabled={busy}
           onApply={(id,options)=>onApply(mask.id,id,options)}/>}
         {mask.status==='approved'&&<div className="inline"><label>Effect<select value={preset} onChange={event=>setPreset(event.target.value as MotionEffectPreset['id'])}>

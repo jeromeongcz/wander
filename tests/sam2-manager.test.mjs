@@ -134,11 +134,12 @@ test('SAM 2 image masks are project-scoped new assets and stay pending until sep
   assert.ok(subjects.list(project).every(mask=>mask.id!==rejected.mask.id),'rejected mask is removed');
   assert.deepEqual(await readFile(join(media,sourceId)),source,'source artwork is preserved');
   await assert.rejects(readFile(join(media,rejected.mask.maskAssetId)),{code:'ENOENT'});
-  store.exec('CREATE TABLE sequence_visual_effects(project_id TEXT,mask_id TEXT)');
-  store.run('INSERT INTO sequence_visual_effects VALUES (?,?)',project,result.mask.id);
-  assert.throws(()=>subjects.review(project,result.mask.id,{confirm:true,action:'unapprove'}),/Remove the effects/);
-  store.run('DELETE FROM sequence_visual_effects');
-  assert.equal(subjects.review(project,result.mask.id,{confirm:true,action:'unapprove'}).status,'rejected');
+  store.exec('CREATE TABLE sequence_visual_effects(project_id TEXT,mask_id TEXT,instance_id TEXT)');
+  store.run('INSERT INTO sequence_visual_effects VALUES (?,?,?)',project,result.mask.id,'effect');
+  assert.throws(()=>subjects.review(project,result.mask.id,{confirm:true,action:'unapprove'}),/Confirm unapproval/);
+  const unapproved=subjects.review(project,result.mask.id,{confirm:true,action:'unapprove',removeEffects:true});
+  assert.equal(unapproved.status,'rejected');assert.equal(unapproved.removedEffects,1);
+  assert.equal(store.get('SELECT count(*) AS n FROM sequence_visual_effects').n,0);
   assert.equal((await subjects.removeRejected(project,result.mask.id,{confirm:true})).removed,1);
   assert.deepEqual(await readFile(join(media,sourceId)),source);
 
