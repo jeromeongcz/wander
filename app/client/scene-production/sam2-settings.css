@@ -122,3 +122,21 @@
     white-space: normal;
   }
 }
+
+.sam2-image-surface { position: relative; }
+.sam2-image-surface img { display: block; width: 100%; height: auto; max-height: none; }
+.sam2-point-marker {
+  position: absolute;
+  transform: translate(-50%, -50%);
+  pointer-events: none;
+  width: 20px;
+  height: 20px;
+  display: grid;
+  place-items: center;
+  border: 2px solid white;
+  border-radius: 50%;
+  background: #168454;
+  color: white;
+  font-weight: 700;
+}
+.sam2-point-marker.exclude { background: #b62e40; }
