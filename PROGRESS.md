@@ -1,3 +1,7 @@
+## SAM 2 settings layout verification
+
+- Updated the preview acceptance selector for the renamed runtime verification control.
+
 ## VoiceStudio guided setup (2026-12-19)
 
 - Added an in-app setup guide with the official installer downloads link and a local API address form. WanderHub verifies the service before saving the address and uses it immediately for discovery and voice operations.
@@ -3756,7 +3760,12 @@ Validation is limited to fixture-based lifecycle, tracking, mask review, transfe
 - Added prerequisite checks, explicit installation review and a persistent Windows backend selection. Existing WSL installations remain selected until a replacement is explicitly installed.
 - Targeted tests and TypeScript checks pass with mocked Windows commands. Native Windows installation, GPU inference and cancellation require physical validation. No Python packages or checkpoints were downloaded.
 
-## SAM 2 settings layout (2026-12-19)
+## VoiceStudio license display (2026-12-19)
 
-- Separated runtime setup and model checkpoints into responsive sections with visible installation status and prerequisite feedback.
-- TypeScript and 19 targeted SAM 2 tests passed. Windows installation and visual acceptance require a local check.
+- Replaced raw license JSON in model cards and confirmation dialogs with readable license, review, commercial-use and evidence details. Unknown permissions remain unverified.
+- TypeScript and two license-formatting tests passed. Live VoiceStudio visual acceptance remains unverified.
+
+## Creative approval feedback (2026-12-19)
+
+- Review now explains approval gates and offers to save restored edits without discarding them. Both approval actions use the same gate. Factual confirmation remains required.
+- TypeScript and three approval-state tests passed. The reported project was not available for live verification.
