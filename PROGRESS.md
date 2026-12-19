@@ -3780,3 +3780,8 @@ Validation is limited to fixture-based lifecycle, tracking, mask review, transfe
 
 - Accept both 32-character planned shot IDs and UUIDs for subject masks and tracking, while retaining project ownership and source checks.
 - Move mask errors next to the action. Twelve targeted tests and TypeScript passed with simulated inference.
+
+## Rejected SAM 2 mask cleanup
+
+- Hide rejected masks from active review and provide confirmed deletion of unreferenced generated masks. Tracking groups are deleted only when all members are rejected.
+- Preserve source artwork, approved masks and referenced assets. TypeScript and targeted SAM 2 tests passed with simulated inference.
