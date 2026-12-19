@@ -29,7 +29,9 @@ export function MotionEffectsPanel({production:p}:{production:Production}){
   },[sheet,scope,shot,selectedScenes,selectedScene]);
   const currentInstances=scopedShots.flatMap(q=>(q.visualEffects??[]).map(effect=>({shot:q,effect})));
   const targetIds=targetShots.map(q=>q.id);
-  const subjectShotId=shot&&shot!=='auto'&&targetShots.some(q=>q.id===shot)?shot:targetShots.length===1?targetShots[0]?.id:undefined;
+  const [subjectChoice,setSubjectChoice]=useState('');
+  const subjectShotId=subjectChoice&&targetShots.some(q=>q.id===subjectChoice)?subjectChoice:
+    shot&&shot!=='auto'&&targetShots.some(q=>q.id===shot)?shot:targetShots.length===1?targetShots[0]?.id:undefined;
   useEffect(()=>{live.current=true;const id=localStorage.getItem('wanderhub.motion-effects.'+project.id);if(id){request<Proposal|null>(base+'/effects/proposals/'+id).then(value=>{if(live.current&&value){setProposal(value);setJob(id);setChosen(value.proposal.shots.flatMap(row=>row.effects.map((_,index)=>row.shotId+':'+index)));}}).catch(()=>{});}return()=>{live.current=false;};},[project.id,base]);
   async function suggest(){
     if(!requestText.trim()||!targetIds.length||busy)return;
@@ -62,8 +64,6 @@ export function MotionEffectsPanel({production:p}:{production:Production}){
   };
   const remove=(instanceId:string)=>void act('Removing motion effect','/effects/remove',{instanceId});
   return <section className="motion-effects-workflow" aria-label="Visual motion effects">
-    <Sam2SubjectMaskPanel projectId={project.id} shotId={subjectShotId} shotSeconds={targetShots.find(q=>q.id===subjectShotId)?.seconds} frames={sheet?.assets??[]}
-      onApply={(maskId,presetId)=>{if(subjectShotId)void act('Applying subject effect','/effects/library',{confirm:true,shotIds:[subjectShotId],presetId,intensity,direction,speed,maskId});}}/>
     <section className="panel motion-effects-request">
       <div className="line"><h2><Sparkles size={18}/> Describe the effect</h2><small>AI suggestion · local rendering</small></div>
       <p className="muted">Describe the look you want. WanderHub will suggest allowlisted effects; review them before applying. Existing artwork, script, movement, camera, and shot duration stay unchanged.</p>
@@ -72,7 +72,7 @@ export function MotionEffectsPanel({production:p}:{production:Production}){
         <option value="selection">Current scene or shot</option><option value="shot" disabled={!shot}>Selected shot</option><option value="scenes">Selected scenes</option><option value="project">All scenes</option>
       </select></label>
       {scope==='scenes'&&<fieldset className="motion-effect-scene-list"><legend>Select scenes</legend>{sceneRows.map(row=><label key={row.id}><input type="checkbox" checked={selectedScenes.includes(row.id)} onChange={event=>setSelectedScenes(old=>event.target.checked?[...new Set([...old,row.id])]:old.filter(id=>id!==row.id))}/>{row.title}</label>)}</fieldset>}
-      <small className="muted">{targetShots.length} shot{targetShots.length===1?'':'s'} selected. Effects currently cover the whole frame; subject and region targeting depends on reviewed masks in Phase 2.</small>
+      <small className="muted">{targetShots.length} shot{targetShots.length===1?'':'s'} selected. AI suggestions and library presets cover the whole frame. Use Target a character or object for a reviewed subject mask.</small>
       <div className="inline"><button type="button" className="primary" disabled={busy||!requestText.trim()||!targetShots.length} onClick={()=>void suggest()}>Recommend Suitable Effects</button>
         {job&&work&&<button type="button" className="subtle" onClick={()=>void cancelProductionJob(job)}>Cancel request</button>}</div>
       {error&&<p className="error" role="alert">{error}</p>}
@@ -88,6 +88,16 @@ export function MotionEffectsPanel({production:p}:{production:Production}){
         <button type="button" className="primary" disabled={busy||proposal.stale||proposal.applied||!chosen.length} onClick={applyProposal}>Apply selected effects</button>
       </section>}
     </section>
+    <details className="panel sam2-workflow">
+      <summary><strong>Target a character or object</strong><small>SAM 2 · optional subject masks and tracking</small></summary>
+      <p className="muted">Choose one shot, mark the subject, and inspect its mask. Apply an effect after approval. Set up the runtime and checkpoints in Settings → Production.</p>
+      {targetShots.length>1&&<label>Shot to target<select value={subjectShotId??''} onChange={event=>setSubjectChoice(event.target.value)}>
+        <option value="">Choose a shot</option>{targetShots.map(q=><option key={q.id} value={q.id}>{q.sceneTitle} · {q.title}</option>)}
+      </select></label>}
+      {!targetShots.length&&<p className="muted">Select a scene or shot above to target a subject.</p>}
+      <Sam2SubjectMaskPanel projectId={project.id} shotId={subjectShotId} shotSeconds={targetShots.find(q=>q.id===subjectShotId)?.seconds} frames={sheet?.assets??[]}
+        onApply={(maskId,presetId)=>{if(subjectShotId)void act('Applying subject effect','/effects/library',{confirm:true,shotIds:[subjectShotId],presetId,intensity,direction,speed,maskId});}}/>
+    </details>
     <details className="panel motion-effect-settings"><summary>Effect settings</summary>
       <label>Intensity · {Math.round(intensity*100)}%<input type="range" min="0" max="1" step=".05" value={intensity} onChange={e=>setIntensity(Number(e.target.value))}/></label>
       <label>Direction · {direction}°<input type="range" min="0" max="359" step="1" value={direction} onChange={e=>setDirection(Number(e.target.value))}/></label>

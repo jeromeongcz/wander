@@ -1,3 +1,9 @@
+## SAM 2 Motion & Animation workflow review (2026-12-19)
+
+- Reviewed subject selection, tracking, mask review and effect application. Added a guided, collapsible subject workflow and an explicit shot picker.
+- Added mask overlay inspection, original and mask-only views, and undo/clear for prompt points. Effects remain visual overlays; object deformation and physical motion are not implemented.
+- Typecheck and 13 focused SAM 2 tests passed. Native inference and visual browser acceptance remain unverified in this environment.
+
 ## SAM 2 settings layout verification
 
 - Updated the preview acceptance selector for the renamed runtime verification control.

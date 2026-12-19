@@ -22,3 +22,15 @@ test('subject workflows expose image, keyframe and video actions', () => {
   assert.match(panel, /Track through approved video/);
   assert.match(panel, /Track subject through uploaded video/);
 });
+
+test('subject workflow offers guided selection, reversible points and mask inspection', () => {
+  const inspector = read('app/client/scene-production/sam2-mask-preview.tsx');
+  assert.match(editor, /Shot to target/);
+  assert.match(editor, /Target a character or object/);
+  assert.match(panel, /Undo point/);
+  assert.match(panel, /Clear points/);
+  assert.match(panel, /Sam2MaskPreview mask=\{mask\}/);
+  assert.match(inspector, /maskImage/);
+  assert.match(inspector, /sourceVideoId/);
+  assert.match(inspector, /aria-pressed/);
+});
