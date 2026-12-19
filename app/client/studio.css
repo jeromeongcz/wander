@@ -3406,3 +3406,7 @@ dialog.shot-prompt-dialog.unified-prompt-dialog .dialog-actions .primary{min-wid
 .audio-card-notice p{margin:4px 0 8px;color:var(--muted)}
 .audio-card-notice strong{color:var(--danger,#f58d91)}
 @media(max-width:560px){.audio-engine-cards>.audio-engine-card{padding:12px}.audio-engine-cards{gap:10px}}
+.audio-studio-setup ol{padding-left:20px;display:grid;gap:5px;color:var(--muted);font-size:13px}
+.audio-studio-setup form{display:grid;gap:8px;margin:10px 0}
+.audio-studio-setup form button,.audio-setup-link{width:fit-content;max-width:100%}
+.audio-setup-link{display:inline-flex;padding:8px 10px;border:1px solid var(--border);border-radius:8px;color:var(--accent);text-decoration:none;font-size:13px}

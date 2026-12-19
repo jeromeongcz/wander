@@ -13,11 +13,23 @@ import { createGlobalJobs } from '../audio-production/jobs.mjs';
 export function createEngineManager({ store, dir, voiceEngines, recognizer, publish = () => {}, hostReader = detectHardware, voiceStudio = {} }) {
   const installations = createInstallationRegistry({ store });
   const installer = createVerifiedInstaller({ store, root: `${dir}/managed-models`, catalog: ENGINE_CATALOG, registry: installations, resourceManager: voiceEngines.resourceManager ?? null, publish });
-  let connection, connectionError = null;
-  try { connection = createVoiceStudioConnection(voiceStudio); }
+  const savedValue = store.get("SELECT value FROM audio_production_settings WHERE key='voicestudioBaseUrl'")?.value;
+  let savedAddress;
+  try { savedAddress = savedValue ? JSON.parse(savedValue) : null; } catch { savedAddress = null; }
+  let currentConnection, connectionError = null;
+  try { currentConnection = createVoiceStudioConnection({ ...voiceStudio, ...(savedAddress ? { baseUrl: savedAddress } : {}) }); }
   catch (error) { connectionError = String(error.message ?? 'Invalid VoiceStudio address.'); }
-  const adapters = [zonos3Adapter(voiceEngines.zonos3)];
-  if (connection) adapters.push(voiceStudioAdapter(connection));
+  // Keep this object stable for the voice and narration services when the local address changes.
+  const methods = ['health','models','modelCatalog','installStatus','engineStatus','profiles','assertProfileMatches',
+    'assertModelActive','installModel','cancelModelInstall','removeModel','voices','speak','createProfile','deleteProfile'];
+  const connection = Object.freeze({
+    get baseUrl() { return currentConnection?.baseUrl ?? null; },
+    ...Object.fromEntries(methods.map(method => [method, (...args) => {
+      if (!currentConnection) throw Object.assign(new Error(connectionError ?? 'VoiceStudio is not configured.'), { status: 409 });
+      return currentConnection[method](...args);
+    }]))
+  });
+  const adapters = [zonos3Adapter(voiceEngines.zonos3), voiceStudioAdapter(connection)];
   const engines = createEngineRegistry(adapters);
   const jobs = createGlobalJobs({ store, publish });
   store.exec(`CREATE TABLE IF NOT EXISTS external_model_catalog(
@@ -32,6 +44,29 @@ export function createEngineManager({ store, dir, voiceEngines, recognizer, publ
     if (!(state.status === 'ok' || state.healthy === true)) throw Object.assign(new Error('VoiceStudio is not ready.'), { status: 409 });
     return (await connection.modelCatalog()).models;
   };
+  function connectionSettings() {
+    return { baseUrl: connection.baseUrl, configured: !!savedAddress, detail: connectionError };
+  }
+  async function connectVoiceStudio(baseUrl) {
+    if (typeof baseUrl !== 'string' || !baseUrl.trim() || baseUrl.length > 200)
+      throw Object.assign(new Error('Enter a loopback VoiceStudio address.'), { status: 400 });
+    const busy = () => externalOperations.size || store.get("SELECT 1 FROM jobs WHERE state IN ('running','queued') AND (name LIKE '%voice%' OR name LIKE '%VoiceStudio%' OR name LIKE '%Narrat%') LIMIT 1");
+    if (busy()) throw Object.assign(new Error('Wait for active voice jobs before changing VoiceStudio.'), { status: 409 });
+    let candidate;
+    try { candidate = createVoiceStudioConnection({ ...voiceStudio, baseUrl: baseUrl.trim() }); }
+    catch (error) { throw Object.assign(new Error(error.message), { status: 400 }); }
+    let health;
+    try { health = await candidate.health(); }
+    catch { throw Object.assign(new Error('VoiceStudio could not be reached. Open VoiceStudio on this computer and check its local API address.'), { status: 409 }); }
+    if (!(health.status === 'ok' || health.healthy === true))
+      throw Object.assign(new Error('VoiceStudio is starting. Try again when its local backend is ready.'), { status: 409 });
+    if (busy()) throw Object.assign(new Error('A voice job started while connecting. Try again when it finishes.'), { status: 409 });
+    store.run("INSERT INTO audio_production_settings(key,value) VALUES('voicestudioBaseUrl',?) ON CONFLICT(key) DO UPDATE SET value=excluded.value", JSON.stringify(candidate.baseUrl));
+    savedAddress = candidate.baseUrl; currentConnection = candidate; connectionError = null;
+    externalModelsCache = []; externalEngineStatus = null;
+    publish();
+    return { baseUrl: candidate.baseUrl, configured: true, detail: null };
+  }
   const repoIdOf = item => typeof item.repo_id === 'string' ? item.repo_id : '';
   function rememberExternalModels(models) {
     const at = Date.now(), seen = new Set();
@@ -173,6 +208,7 @@ export function createEngineManager({ store, dir, voiceEngines, recognizer, publ
     }
     return {
       host,
+      voiceStudioConnection: connectionSettings(),
       externalDiscovery: { state: localStatus?.state ?? 'unknown', models: externalModels, voices: externalVoices,
         catalog: externalCatalog ?? { target: 'local', models: permanentExternalCatalog(), total_installed_bytes: null }, installStatus: externalInstallStatus, error: externalDiscoveryError },
       engines: engineStates,
@@ -190,7 +226,7 @@ export function createEngineManager({ store, dir, voiceEngines, recognizer, publ
       operations: store.all('SELECT id,catalog_id,version,kind,state,stage,done,total,detail,created_at,updated_at FROM engine_operations ORDER BY created_at DESC LIMIT 100'),
     };
   }
-  return { list, host: () => hostReader({ storagePath: dir }), installations, installer, engines, voiceStudio: connection,
+  return { list, connectVoiceStudio, connectionSettings, host: () => hostReader({ storagePath: dir }), installations, installer, engines, voiceStudio: connection,
     modelPlan: async (repoId, action) => { await refreshExternalModels(); return modelPlan(repoId, action); },
     modelAction: externalModelAction, cancelModel: cancelExternalModel };
 }

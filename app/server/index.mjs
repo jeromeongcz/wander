@@ -576,6 +576,10 @@ export async function start({port=4318, dir=join(mainDir,'workspace'), developme
       try{
         if(p==='/api/audio-production'&&method==='GET')return reply(res,200,{profiles:voiceProfiles.counts(),globalAssets:voiceProfiles.globalAssets(),globalJobs:voiceProfiles.globalJobs(),resources:await describeResources({recognizer,engines:voiceEngines})});
         if(p==='/api/audio-production/catalog'&&method==='GET')return reply(res,200,await engineManager.list());
+        if(p==='/api/audio-production/voicestudio/connection'&&method==='POST'){
+          if(!trustedLocalRequest(req,addr.port))throw new Fault(403,'VoiceStudio setup requires confirmation on the local WanderHub computer.');
+          const body=await jsonBody(req,2_000);return reply(res,200,await engineManager.connectVoiceStudio(body.baseUrl));
+        }
         if(p==='/api/audio-production/voicestudio/models/plan'&&method==='POST'){
           if(!trustedLocalRequest(req,addr.port))throw new Fault(403,'VoiceStudio model management requires local confirmation on the WanderHub computer.');
           const body=await jsonBody(req,4_000);return reply(res,200,await engineManager.modelPlan(body.repoId,body.action));
