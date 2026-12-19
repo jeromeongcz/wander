@@ -3755,3 +3755,8 @@ Validation is limited to fixture-based lifecycle, tracking, mask review, transfe
 - Added opt-in Windows x64 Python 3.11 runtime setup with separately selected CPU or NVIDIA CUDA 12.1 PyTorch builds. The private environment pins SAM 2 and disables its optional compiled CUDA extension.
 - Added prerequisite checks, explicit installation review and a persistent Windows backend selection. Existing WSL installations remain selected until a replacement is explicitly installed.
 - Targeted tests and TypeScript checks pass with mocked Windows commands. Native Windows installation, GPU inference and cancellation require physical validation. No Python packages or checkpoints were downloaded.
+
+## VoiceStudio license display (2026-12-19)
+
+- Replaced raw license JSON in model cards and confirmation dialogs with readable license, review, commercial-use and evidence details. Unknown permissions remain unverified.
+- TypeScript and two license-formatting tests passed. Live VoiceStudio visual acceptance remains unverified.
