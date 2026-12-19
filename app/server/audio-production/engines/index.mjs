@@ -1,8 +1,9 @@
 import { randomUUID } from 'node:crypto';
 import { readFile, rm, stat } from 'node:fs/promises';
 import { probe } from '../../export/native.mjs';
-import { join } from 'node:path';
+import { join, basename } from 'node:path';
 import { createGlobalJobs } from '../jobs.mjs';
+import { createVoxCpm2, VOX_REVISION } from './voxcpm2.mjs';
 import { createZonos3, EngineError } from './zonos3.mjs';
 import {modelRemovalPlan,removeManagedModels} from './zonos3-removal.mjs';
 import { MODEL_FILES, createZonos3Installer } from './zonos3-install.mjs';
@@ -28,6 +29,7 @@ export function createVoiceEngines({ store, library, profiles, media, lock, reso
   };
   const zonos3 = createZonos3({ settings, env, platform, arch, readMachine, pollMs, timeoutMs, spawnFn, searchRoots,
     ...(installerOptions.files ? { expected: Object.fromEntries(Object.entries(installerOptions.files).map(([name, f]) => [name, f.size])) } : {}) });
+  const vox = createVoxCpm2({ home, env, platform, arch });
   const installer = home ? createZonos3Installer({ home, env, ...installerOptions }) : null;
   let installing = null;
   const jobs = createGlobalJobs({ store, publish });
@@ -38,8 +40,10 @@ export function createVoiceEngines({ store, library, profiles, media, lock, reso
    * Speak sentences in the voice of a reference clip, as one tracked job in one worker process. Every finished sentence is kept as a library clip
    * labelled generated, with everything that made it, even if a later sentence fails.
    */
-  async function speak({ referenceId, sentences, jobName, versionId = null, batchId = null, seed = 23, onFinished, names = [], onClip, finish, onSettled, references = [], language = 'en', provenance = [] }) {
-    const state = await zonos3.status();
+  async function speak({ referenceId, sentences, jobName, engine = 'zonos3-mini', versionId = null, batchId = null, seed = 23, onFinished, names = [], onClip, finish, onSettled, references = [], language = 'en', provenance = [] }) {
+    if (!['zonos3-mini', 'voxcpm2'].includes(engine)) fail(409, 'Unsupported local voice engine.');
+    const backend = engine === 'voxcpm2' ? vox : zonos3;
+    const state = await backend.status();
     if (state.state !== 'ready') fail(409, state.detail);
     const reference = library.entry(referenceId);
     if (reference.kind !== 'audio' || reference.status !== 'ready' || reference.role === 'generated') fail(400, 'Choose a reference sample or a recording, not a generated clip.');
@@ -57,7 +61,7 @@ export function createVoiceEngines({ store, library, profiles, media, lock, reso
       const shared = {}, perItem = [];
       let failure = null;
       try {
-        await zonos3.synthesize({ ref: library.file(referenceId).path, signal: controller.signal, items,
+        await backend.synthesize({ ref: library.file(referenceId).path, signal: controller.signal, items,
           onEvent: event => {
             const { event: kind, out, ...fields } = event;
             if (kind === 'done') {
@@ -76,7 +80,7 @@ export function createVoiceEngines({ store, library, profiles, media, lock, reso
         if (!(await stat(item.out).then(s => s.size > 44, () => false))) { await rm(item.out, { force: true }); await rm(item.out + '.part', { force: true }); continue; }
         try {
           const clipId = basename(item.out);
-          await library.addGenerated(clipId, { referenceId: item.referenceId, generation: { engine: 'zonos3-mini', engineVersion: state.version ?? null, text: item.text, language, seed: item.seed,
+          await library.addGenerated(clipId, { referenceId: item.referenceId, generation: { engine, engineVersion: state.version ?? null, text: item.text, language, seed: item.seed,
             versionId, batchId, name: names[index], settings: provenance[index], metrics: { ...shared, ...(perItem[index] ?? {}) } } });
           kept++; await onClip?.(index, clipId);
         } catch (error) { failure ??= error; await rm(item.out, { force: true }); }
@@ -102,6 +106,10 @@ export function createVoiceEngines({ store, library, profiles, media, lock, reso
   async function speakLines({ lines, signal, onLine }) {
     if (active) fail(409, 'A voice engine job is already running.');
     const voices = lines.map(line => profiles.forGeneration(line.versionId));
+    const engine = voices[0]?.engine;
+    if (!['zonos3-mini', 'voxcpm2'].includes(engine) || voices.some(v => v.engine !== engine)) fail(409, 'Use one local engine per voice batch.');
+    if (engine === 'voxcpm2' && voices.some(v => v.modelVersion !== VOX_REVISION)) fail(409, 'This voice requires a different VoxCPM2 model revision.');
+    const backend = engine === 'voxcpm2' ? vox : zonos3;
     const controller = new AbortController(), stop = () => controller.abort();
     if (signal?.aborted) stop(); else signal?.addEventListener('abort', stop, { once: true });
     const items = lines.map((line, i) => ({ text: line.text, language: line.language ?? 'en', seed: 23, maxTokens: Math.min(1500, Math.max(120, Math.ceil(line.text.length * 2.2))),
@@ -117,15 +125,15 @@ export function createVoiceEngines({ store, library, profiles, media, lock, reso
         if (!(await stat(item.out).then(s => s.size > 44, () => false))) return;
         const info = await probe(item.out), duration = Number(info.format?.duration);
         if (!Number.isFinite(duration) || duration <= 0) throw new EngineError(422, 'The generated line has no readable audio.');
-        await onLine(index, { bytes: await readFile(item.out), duration, phones: [], visemes: [], engine: 'ZONOS3-Mini',
-          provenance: { voiceVersionId: lines[index].versionId, voiceName: voices[index].profileName, voiceVersion: voices[index].version, referenceId: voices[index].sourceAssetIds[0], engine: 'zonos3-mini', language: items[index].language } });
+        await onLine(index, { bytes: await readFile(item.out), duration, phones: [], visemes: [], engine: engine === 'voxcpm2' ? 'VoxCPM2' : 'ZONOS3-Mini',
+          provenance: { voiceVersionId: lines[index].versionId, voiceName: voices[index].profileName, voiceVersion: voices[index].version, referenceId: voices[index].sourceAssetIds[0], engine, language: items[index].language } });
       });
       chain.catch(() => {});
     };
     try {
       let failure = null;
       try {
-        await zonos3.synthesize({ ref: items[0].ref, items, signal: controller.signal, timeoutMs: Math.max(10, items.length * 2) * 60_000,
+        await backend.synthesize({ ref: items[0].ref, items, signal: controller.signal, timeoutMs: Math.max(10, items.length * 2) * 60_000,
           onEvent: event => { if (event.event === 'done') hand(items.findIndex(i => i.out === event.out)); } });
       } catch (error) { failure = error; }
       items.forEach((_, index) => hand(index));
@@ -138,7 +146,6 @@ export function createVoiceEngines({ store, library, profiles, media, lock, reso
     }
   }
 
-  const basename = path => path.slice(path.lastIndexOf('/') + 1);
   const phrase = (value, label = 'Write the sentence to speak.') => {
     const clean = typeof value === 'string' ? value.trim() : '';
     if (!clean) fail(400, label);
@@ -161,10 +168,12 @@ export function createVoiceEngines({ store, library, profiles, media, lock, reso
     if (list.length < 1 || list.length > MAX_SENTENCES) fail(400, `Test with 1 to ${MAX_SENTENCES} sentences.`);
     const clean = list.map(s => phrase(s));
     if (seed !== undefined && (!Number.isInteger(seed) || seed < 0 || seed > 2 ** 31 - 1)) fail(400, 'The seed must be a whole number.');
+    if (!['zonos3-mini', 'voxcpm2'].includes(found.engine)) fail(409, 'This voice uses another engine.');
+    if (found.engine === 'voxcpm2' && found.modelVersion !== VOX_REVISION) fail(409, 'This voice requires a different VoxCPM2 model revision.');
     const referenceId = found.sourceAssetIds[0];
     if (!referenceId) fail(409, 'Add a reference sample to this voice before testing it.');
     const batchId = randomUUID();
-    const started = await speak({ referenceId, sentences: clean, jobName: 'Testing voice', versionId, batchId, seed: seed ?? 23, onFinished: () => { profiles.markTested(versionId); onSpoken?.(batchId); } });
+    const started = await speak({ referenceId, sentences: clean, engine: found.engine, jobName: 'Testing voice', versionId, batchId, seed: seed ?? 23, onFinished: () => { profiles.markTested(versionId); onSpoken?.(batchId); } });
     return { ...started, batchId };
   }
 
@@ -172,21 +181,49 @@ export function createVoiceEngines({ store, library, profiles, media, lock, reso
     if (!active) fail(409, 'No voice engine job is running.');
     active.controller.abort(); return { cancelling: true };
   }
+  let voxInstall = null;
+  async function installVox({ confirm } = {}) {
+    if (confirm !== true) fail(400, 'Confirm the VoxCPM2 download first.');
+    if (voxInstall || active || installing) fail(409, 'Wait for the active voice job to finish.');
+    const owner = randomUUID(), lease = resourceManager?.acquire('model-installation', owner) ?? { acquired: lock.acquire('voice-engine-download', owner) };
+    if (!lease.acquired) fail(409, 'Wait for the active media job to finish.');
+    const controller = new AbortController();
+    voxInstall = { controller };
+    const jobId = jobs.startJob('Installing VoxCPM2', 'Preparing', 100);
+    const beat = setInterval(() => resourceManager ? resourceManager.heartbeat(owner) : lock.beat(owner), 10_000);
+    void (async () => {
+      try {
+        await vox.install({ signal: controller.signal, stage: (stage, percent) => jobs.stageJob(jobId, stage, percent) });
+        jobs.endJob(jobId, 'completed', 'VoxCPM2 installed', null, 100);
+      } catch (error) {
+        jobs.endJob(jobId, controller.signal.aborted ? 'cancelled' : 'failed', 'Installation stopped', String(error.message).slice(0, 300));
+      } finally {
+        clearInterval(beat); resourceManager ? resourceManager.release(owner) : lock.release(owner);
+        voxInstall = null; publish();
+      }
+    })();
+    return { jobId };
+  }
+  function cancelVoxInstall() {
+    if (!voxInstall) fail(409, 'No VoxCPM2 installation is running.');
+    voxInstall.controller.abort(); return { cancelling: true };
+  }
   async function statusAll() {
     const status = await zonos3.status();
     let removal={available:false,reason:'Only model files with a matching WanderHub installation receipt can be deleted. External or older installations can be disconnected.'};
     if(home)try{const p=await modelRemovalPlan(home,installerOptions.files??MODEL_FILES,{verify:false});removal={available:true,reason:null,bytes:p.bytes};}catch{}
     status.removal=removal;
-    if (!installer || status.state !== 'setup') return [status];
+    const voxStatus = await vox.status();
+    if (!installer || status.state !== 'setup') return [status, voxStatus];
     const { available, reason, dir, size } = await installer.availability();
-    return [{ ...status, download: { available, reason, dir, size, running: !!installing } }];
+    return [{ ...status, download: { available, reason, dir, size, running: !!installing } }, voxStatus];
   }
 
   /** Download the engine into the app's own folder, as one tracked job under the heavy-job lock. Only ever with an explicit confirmation. */
   async function install({ confirm } = {}) {
     if (confirm !== true) fail(400, 'Confirm the download first. It is about 2.5 GB.');
     if (!installer || platform !== 'darwin' || arch !== 'arm64') fail(409, 'The voice engine can only be downloaded on a Mac with Apple silicon.');
-    if (installing || active) fail(409, installing ? 'The voice engine is already downloading.' : 'Wait for the voice job to finish first.');
+    if (installing || active || voxInstall) fail(409, installing ? 'The voice engine is already downloading.' : 'Wait for the voice job to finish first.');
     const controller = new AbortController();
     installing = { controller };
     let ready;
@@ -230,7 +267,7 @@ export function createVoiceEngines({ store, library, profiles, media, lock, reso
     installing.controller.abort(); return { cancelling: true };
   }
 
-  return { speakLines, cloneScript: TEST_SCRIPT.slice(0, 3), zonos3, resourceManager, speak, statusAll, check, testVersion, cancel, install, cancelInstall, removalPlan, removeModels, busy: () => !!active,
+  return { vox, installVox, cancelVoxInstall, speakLines, cloneScript: TEST_SCRIPT.slice(0, 3), zonos3, resourceManager, speak, statusAll, check, testVersion, cancel, install, cancelInstall, removalPlan, removeModels, busy: () => !!active,
     running: () => active ? { name: active.name, versionIds: active.versionIds, referenceIds: active.referenceIds } : null,
-    async close() { active?.controller.abort(); installing?.controller.abort(); while (active || installing) await new Promise(r => setTimeout(r, 20)); } };
+    async close() { active?.controller.abort(); installing?.controller.abort(); voxInstall?.controller.abort(); while (active || installing || voxInstall) await new Promise(r => setTimeout(r, 20)); } };
 }

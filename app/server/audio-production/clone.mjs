@@ -1,3 +1,4 @@
+import { VOX_REVISION, VOX_VERSION } from './engines/voxcpm2.mjs';
 import { randomUUID } from 'node:crypto';
 import { readFile, writeFile, rm } from 'node:fs/promises';
 import { join } from 'node:path';
@@ -92,10 +93,11 @@ export function createVoiceClones({ store, library, profiles, engines, voiceStud
     if (!profile && !clean) fail(400, 'Give the voice a name.');
     if (clean.length > 80) fail(400, 'A name must be 80 characters or fewer.');
     if (profile?.state === 'archived') fail(409, 'This voice is archived. Restore it first.');
-    if (!['zonos3-mini','voicestudio'].includes(engine)) fail(400, 'Choose a supported voice engine.');
+    if (!['zonos3-mini','voxcpm2','voicestudio'].includes(engine)) fail(400, 'Choose a supported voice engine.');
     if (engine === 'voicestudio' && (!voiceStudio || !modelId || !modelEngine || !transcript?.trim())) fail(400, 'For VoiceStudio cloning, choose an installed model engine and include the reference transcript.');
     busy.add(id);
     try {
+      if (engine === 'voxcpm2' && (await engines.vox.status()).state !== 'ready') fail(409, 'Install VoxCPM2 first.');
       if (engine === 'voicestudio') await voiceStudio.assertModelActive({ repoId: modelId, engineId: modelEngine });
       const round = t => Math.round(t * 100) / 100;
       const saved = Number.isFinite(from) && Number.isFinite(end)
@@ -109,8 +111,8 @@ export function createVoiceClones({ store, library, profiles, engines, voiceStud
         const external = await voiceStudio.createProfile({ name: clean || profile.name, audio: await readFile(join(media, sampleId)), filename: ref?.name ?? 'reference.wav', transcript, language: language === 'fil' ? 'Filipino' : language === 'tl' ? 'Tagalog' : 'English', engine: modelEngine });
         externalProfileId = external.id;
       }
-      const version = profiles.addVersion(profile.id, { engine, engineVersion: engine === 'voicestudio' ? 'external' : null,
-        modelId: engine === 'voicestudio' ? modelId : null, modelVersion: engine === 'voicestudio' ? modelVersion : null, externalProfileId,
+      const version = profiles.addVersion(profile.id, { engine, engineVersion: engine === 'voicestudio' ? 'external' : engine === 'voxcpm2' ? VOX_VERSION : null,
+        modelId: engine === 'voicestudio' ? modelId : engine === 'voxcpm2' ? 'openbmb/VoxCPM2' : null, modelVersion: engine === 'voicestudio' ? modelVersion : engine === 'voxcpm2' ? VOX_REVISION : null, externalProfileId,
         settings: engine === 'voicestudio' ? { modelEngine, transcript: transcript.trim(), profileName: clean || profile.name, language } : {}, sourceAssetIds: [sampleId], consent });
       set(id, { profile_id: profile.id, owns_profile: owns, version_id: version.id, owns_version: 1, heard_batch: null });
     } finally { busy.delete(id); }

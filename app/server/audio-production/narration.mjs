@@ -266,7 +266,7 @@ export function createNarrations({ store, library, profiles, engines, voiceStudi
     const gaps = segs.map((s, i) => i === segs.length - 1 ? 0 : segs[i + 1].paragraph !== s.paragraph ? PARAGRAPH_GAP : segs[i + 1].speaker !== s.speaker ? TURN_GAP : SENTENCE_GAP);
     try {
       await joinWith(segs.map(s => library.file(s.clip_id).path), gaps, output);
-      await library.addGenerated(finalId, { referenceId: voice.sourceAssetIds[0], generation: { engine: 'zonos3-mini', engineVersion: null, text: row.text.slice(0, 2000), language: row.language, seed: null,
+      await library.addGenerated(finalId, { referenceId: voice.sourceAssetIds[0], generation: { engine: voice.engine, engineVersion: voice.engineVersion ?? null, text: row.text.slice(0, 2000), language: row.language, seed: null,
         name: `Narration: ${row.title}`, settings: { narrationId: row.id, sentences: segs.length } } });
     } catch (error) { await rm(output, { force: true }); throw error; }
     tx(() => {
@@ -336,8 +336,11 @@ export function createNarrations({ store, library, profiles, engines, voiceStudi
         })();
         return { jobId };
       }
+      if (voiceVersions.some(v => v.engine !== voiceVersions[0].engine)) fail(409, 'Generate one local voice engine type at a time.');
+      if (voiceVersions.some(v => v.engine === 'voxcpm2' && v.modelVersion !== voiceVersions[0].modelVersion)) fail(409, 'The pinned model revisions differ.');
+      if (voiceVersions[0].engine === 'voxcpm2' && voiceVersions[0].modelVersion !== (await import('./engines/voxcpm2.mjs')).VOX_REVISION) fail(409, 'The pinned VoxCPM2 revision is unavailable.');
       const started = await engines.speak({
-        referenceId: reference, references: todo.map(referenceOf), language: row.language, jobName: 'Narrating',
+        engine: voiceVersions[0].engine, referenceId: reference, references: todo.map(referenceOf), language: row.language, jobName: 'Narrating',
         provenance: todo.map(s => { const v = profiles.forGeneration(effective(row, mapped, s)); return { narrationId: id, voiceVersionId: v.versionId, voiceName: v.profileName, voiceVersion: v.version }; }), sentences: todo.map(s => s.text), seed: seed ?? 23,
         names: todo.map(s => `Narration: ${row.title}, ${s.speaker ? s.speaker + ', ' : ''}sentence ${s.position + 1}`),
         onClip: async (index, clipId) => {
@@ -359,7 +362,9 @@ export function createNarrations({ store, library, profiles, engines, voiceStudi
     if (!segmentsOf(id).every(s => exists(s.clip_id))) return;
     const jobId = jobs.startJob('Narrating', 'Joining the narration', 1);
     busyId = id;
-    try { await joinSentences(row, { sourceAssetIds: [profiles.referenceOf(row.version_id)] }); jobs.endJob(jobId, 'completed', 'Finished', null, 1); }
+    try {
+      const pinned = get('SELECT engine, engine_version FROM voice_profile_versions WHERE id=?', row.version_id);
+      await joinSentences(row, { sourceAssetIds: [profiles.referenceOf(row.version_id)], engine: pinned.engine, engineVersion: pinned.engine_version }); jobs.endJob(jobId, 'completed', 'Finished', null, 1); }
     catch (error) { jobs.endJob(jobId, 'failed', 'Joining failed', String(error.message).slice(0, 300)); throw error; }
     finally { busyId = null; }
   }

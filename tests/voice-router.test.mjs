@@ -26,3 +26,14 @@ test('missing or mismatched external voice never falls back to local',async()=>{
   await assert.rejects(router.speakLines({lines:[{versionId:'studio',text:'hello'}],onLine:async()=>{}}),/Model changed/);
   assert.equal(localCalls,0);
 });
+
+test('VoxCPM2 requires the pinned revision and never falls back to Zonos',async()=>{
+  const {VOX_REVISION}=await import('../app/server/audio-production/engines/voxcpm2.mjs');
+  const calls=[];
+  const local={vox:{status:async()=>({state:'ready'})},speakLines:async({onLine})=>{calls.push('vox');await onLine(0,{engine:'VoxCPM2'});}};
+  const profiles={forGeneration:id=>({engine:'voxcpm2',modelVersion:id==='good'?VOX_REVISION:'other'})};
+  const router=createVoiceRouter({local,profiles});
+  await router.speakLines({lines:[{versionId:'good',text:'Hello'}],onLine:async()=>{}});
+  await assert.rejects(router.speakLines({lines:[{versionId:'bad',text:'Hello'}],onLine:async()=>{}}),/pinned VoxCPM2/);
+  assert.deepEqual(calls,['vox']);
+});

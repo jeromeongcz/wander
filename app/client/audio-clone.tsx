@@ -9,7 +9,7 @@ type Clone = { id: string; step: 'upload' | 'sample' | 'test' | 'approve'; profi
   recording: Brief | null; audio: Brief | null; versionId: string | null; engine?: string; modelId?: string|null; sample: Brief | null; clips: { id: string; text: string }[] };
 type Version = { id: string; version: number; state: string; revokedAt: number | null; sourceAssetIds: string[] };
 type Profile = { id: string; name: string; language: string; state: 'draft' | 'approved' | 'archived'; versions: Version[] };
-type Engine = { state: 'ready' | 'setup' | 'unsupported' };
+type Engine = { id: string; state: 'ready' | 'setup' | 'unsupported' };
 type Limits = { audioMaxBytes: number; videoMaxBytes: number };
 
 const STEPS = [['upload', 'Upload'], ['sample', 'Sample'], ['test', 'Test voice'], ['approve', 'Approve voice']] as const;
@@ -66,6 +66,14 @@ function SampleStep({ clone, jobs, entries, busy, act }: Common & { clone: Clone
   const [name, setName] = useState(clone.name);
   const [agreed, setAgreed] = useState(false);
   const [backend, setBackend] = useState('zonos3-mini');
+  const [voxReady, setVoxReady] = useState(false);
+  const [zonosSupported, setZonosSupported] = useState(true);
+  useEffect(() => { void request<Engine[]>('/audio-production/engines').then(es => {
+    setVoxReady(es.some(e => e.id === 'voxcpm2' && e.state === 'ready'));
+    const supported = es.some(e => e.id === 'zonos3' && e.state !== 'unsupported');
+    setZonosSupported(supported);
+    if (!supported) setBackend('');
+  }, () => {}); }, []);
   const [modelId, setModelId] = useState('');
   const [transcript, setTranscript] = useState('');
   const [models, setModels] = useState<{repo_id:string;name?:string;installed?:boolean;revision?:string;engines?:string[];supported?:boolean;incomplete?:boolean}[]>([]);
@@ -95,12 +103,12 @@ function SampleStep({ clone, jobs, entries, busy, act }: Common & { clone: Clone
       </div>
     </fieldset>
     {!clone.profileId && <label className="clone-field">Name of this voice<input value={name} maxLength={80} placeholder="For example, Jerome" onChange={e => setName(e.target.value)} /></label>}
-    <label className="clone-field">Voice engine and model<select value={backend==='voicestudio' ? 'voicestudio:'+modelId : backend} onChange={e => { const value=e.target.value; if(value==='zonos3-mini')setBackend(value); else {setBackend('voicestudio');setModelId(value.slice('voicestudio:'.length));} }}>
-      <option value="zonos3-mini">ZONOS3-Mini (this computer)</option>{models.flatMap(m => (m.engines ?? []).map(engine => <option key={m.repo_id+engine} value={'voicestudio:'+m.repo_id}>{m.name ?? m.repo_id} · {engine}</option>))}</select></label>
+    <label className="clone-field">Voice engine and model<select value={backend==='voicestudio' ? 'voicestudio:'+modelId : backend} onChange={e => { const value=e.target.value; if(value===''||value==='zonos3-mini'||value==='voxcpm2')setBackend(value); else {setBackend('voicestudio');setModelId(value.slice('voicestudio:'.length));} }}>
+      <option value="">Choose an engine</option><option value="zonos3-mini" disabled={!zonosSupported}>ZONOS3-Mini {zonosSupported ? "(this computer)" : "(Apple Silicon only)"}</option><option value="voxcpm2" disabled={!voxReady}>VoxCPM2 CPU {voxReady ? "(this computer)" : "(install in Production settings)"}</option>{models.flatMap(m => (m.engines ?? []).map(engine => <option key={m.repo_id+engine} value={'voicestudio:'+m.repo_id}>{m.name ?? m.repo_id} · {engine}</option>))}</select></label>
     {backend === 'voicestudio' && <label className="clone-field">Reference transcript<textarea value={transcript} maxLength={10000} rows={3} onChange={e => setTranscript(e.target.value)} placeholder="Type the words spoken in the selected sample." /></label>}
     <label className="clone-consent"><input type="checkbox" checked={agreed} onChange={e => setAgreed(e.target.checked)} />
       <span>{STATEMENT}<small className="muted">WanderHub saves this with the time. It cannot check who is speaking.</small></span></label>
-    <div className="clone-actions"><button type="submit" className="primary" disabled={busy || !agreed || !window_ || (!clone.profileId && !name.trim()) || (backend === 'voicestudio' && (!selectedModel || !transcript.trim()))}>{busy ? 'Saving…' : 'Continue'}</button></div>
+    <div className="clone-actions"><button type="submit" className="primary" disabled={busy || !backend || !agreed || !window_ || (!clone.profileId && !name.trim()) || (backend === 'voicestudio' && (!selectedModel || !transcript.trim()))}>{busy ? 'Saving…' : 'Continue'}</button></div>
   </form>;
 }
 
@@ -190,6 +198,7 @@ export function MyVoices({ jobs, files, start = 0, onStarted, onChange, onSetup,
   const [clones, setClones] = useState<Clone[]>([]);
   const [entries, setEntries] = useState<LibraryEntry[]>([]);
   const [engine, setEngine] = useState<Engine | null>(null);
+  const [engines, setEngines] = useState<Engine[]>([]);
   const [open, setOpen] = useState('');
   const [done, setDone] = useState('');
   const [using, setUsing] = useState('');
@@ -198,7 +207,7 @@ export function MyVoices({ jobs, files, start = 0, onStarted, onChange, onSetup,
   const load = useCallback(async () => {
     try {
       const [p, c, l, e] = await Promise.all([request<Profile[]>('/audio-production/profiles'), request<Clone[]>('/audio-production/clones'), request<LibraryEntry[]>('/audio-production/library'), request<Engine[]>('/audio-production/engines')]);
-      setProfiles(p); setClones(c); setEntries(l); setEngine(e[0] ?? null);
+      setProfiles(p); setClones(c); setEntries(l); setEngines(e); setEngine(e[0] ?? null);
     } catch (e) { setError(message(e)); }
   }, []);
   const signature = useMemo(() => jobs.filter(j => j.scene_id === null).map(j => j.id + j.state + j.stage + j.done).join('|'), [jobs]);
@@ -218,10 +227,10 @@ export function MyVoices({ jobs, files, start = 0, onStarted, onChange, onSetup,
     if (asked.current === start) return;
     asked.current = start; onStarted?.(); begin();
   });
-  const unsupported = engine?.state === 'unsupported';
+  const unsupported = engine?.state === 'unsupported' && !engines.some(e => e.id === 'voxcpm2' && e.state === 'ready');
   const clone = clones.find(c => c.id === open);
   const alert = error && <p role="alert" className="audio-error">{error}</p>;
-  if (clone) return <div className="my-voices">{alert}<Wizard key={clone.id} clone={clone} jobs={jobs} entries={entries} engine={engine} busy={busy} act={act}
+  if (clone) return <div className="my-voices">{alert}<Wizard key={clone.id} clone={clone} jobs={jobs} entries={entries} engine={clone.engine === 'voxcpm2' ? engines.find(e => e.id === 'voxcpm2') ?? null : engine} busy={busy} act={act}
     onClose={() => setOpen('')} onSetup={onSetup} onApproved={() => { setDone(clone.profileId ?? ''); setOpen(''); }} /></div>;
   if (!profiles) return <div className="my-voices">{alert || <p role="status">Loading your voices…</p>}</div>;
   const unfinishedFor = (id: string) => clones.find(c => c.profileId === id);
@@ -230,9 +239,9 @@ export function MyVoices({ jobs, files, start = 0, onStarted, onChange, onSetup,
   const fresh = profiles.find(p => p.id === done);
   return <div className="my-voices panel" aria-labelledby="my-voices-title">
     <div className="clone-head"><h2 id="my-voices-title">My Voices</h2>
-      <button type="button" className="primary" disabled={busy || unsupported} onClick={() => begin()}>Clone a voice</button></div>
+      <button type="button" className="primary" disabled={busy} onClick={() => begin()}>Clone a voice</button></div>
     {alert}
-    {unsupported && <p className="muted">Cloning a voice, and making new speech in one, needs a Mac with Apple silicon.</p>}
+    {unsupported && <p className="muted">ZONOS3-Mini requires Apple Silicon. Install VoxCPM2 in Production settings to try local CPU cloning on this computer.</p>}
     {fresh?.state === 'approved' && <p role="status" className="audio-note">“{fresh.name}” is ready to use.</p>}
     {shown.length + unnamed.length === 0 && <p className="muted">No voices yet. Clone one from a short recording of someone talking.</p>}
     <ul className="my-voice-list">

@@ -9,6 +9,10 @@ export function createVoiceRouter({ local, profiles, studio, probeAudio = probe 
     if (voice.engine === 'zonos3-mini') {
       const status = (await local.statusAll())[0];
       if (status?.state !== 'ready') throw Object.assign(new Error('Zonos3-Mini is unavailable. ' + (status?.detail ?? '')), { status: 409 });
+    } else if (voice.engine === 'voxcpm2') {
+      const status = await local.vox.status();
+      if (status.state !== 'ready' || voice.modelVersion !== (await import('./voxcpm2.mjs')).VOX_REVISION)
+        throw Object.assign(new Error('The pinned VoxCPM2 model is unavailable.'), { status: 409 });
     } else if (voice.engine === 'voicestudio') {
       if (!studio || !voice.modelId || !voice.externalProfileId) throw Object.assign(new Error('The pinned VoiceStudio model or profile is unavailable.'), { status: 409 });
       await studio.assertProfileMatches({ id: voice.externalProfileId, name: voice.settings.profileName, transcript: voice.settings.transcript });
@@ -21,9 +25,9 @@ export function createVoiceRouter({ local, profiles, studio, probeAudio = probe 
     for (let i = 0; i < lines.length;) {
       signal?.throwIfAborted();
       const voice = await validate(lines[i].versionId);
-      if (voice.engine === 'zonos3-mini') {
+      if (['zonos3-mini', 'voxcpm2'].includes(voice.engine)) {
         let end = i + 1;
-        while (end < lines.length && profiles.forGeneration(lines[end].versionId).engine === 'zonos3-mini') end++;
+        while (end < lines.length && profiles.forGeneration(lines[end].versionId).engine === voice.engine) end++;
         const offset = i;
         await local.speakLines({ lines: lines.slice(i, end), signal, onLine: (index, result) => onLine(offset + index, result) });
         i = end;

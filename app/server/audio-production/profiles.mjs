@@ -138,7 +138,7 @@ export function createVoiceProfiles({ store, now = () => Date.now(), dependencie
     if (row.revoked_at != null) fail(409, 'Permission to use this voice was revoked, so no new audio can be made with it.');
     if (!['draft', 'tested'].includes(row.state)) fail(409, `This version is already ${row.state}.`);
     if (!/^en(-|$)/.test(profile.language)) fail(400, 'Only English has been checked so far, so only English voices can be tested.');
-    return { versionId, profileId: profile.id, language: 'en', sourceAssetIds: JSON.parse(row.source_asset_ids), state: row.state };
+    return { versionId, profileId: profile.id, language: 'en', engine: row.engine, modelVersion: row.model_version ?? null, sourceAssetIds: JSON.parse(row.source_asset_ids), state: row.state };
   }
   /** What narrating needs from a version: it must be the approved one of an English voice. */
   function forNarration(versionId) {
