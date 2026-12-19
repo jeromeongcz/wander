@@ -74,7 +74,7 @@ export function SequencePlayer({data,format,seek,onPosition,states,title='Shot P
       // A shot whose picture is its clip needs no picture frames; neither does a moment inside one of its interval clips.
       const masks=shot?.effects.flatMap(effect=>[...(effect.maskSrc?[effect.maskSrc]:[]),...(effect.maskFrames??[]).map(frame=>frame.src)])??[];
       if(shot?.sourceVideo)return new Set(masks);
-      if(shot?.stills){const src=stillAt(shot.stills,t-shot.playStart)?.src;return new Set(src?[src]:[]);}
+      if(shot?.stills){const src=stillAt(shot.stills,t-shot.playStart)?.src;return new Set([...(src?[src]:[]),...masks]);}
       if(shot?.sourceIntervals?.length&&intervalSource(shot,t-shot.playStart).kind==='clip')return new Set(masks);
       return new Set([...(shot?.layers.flatMap(l=>sequenceFramesAt(l,t-shot.playStart+(shot.sourceOffset??0),shot.fps??data.fps??30).map(x=>x.frame.src))??[]),...masks]);
     };
@@ -148,7 +148,16 @@ export function SequencePlayer({data,format,seek,onPosition,states,title='Shot P
             ctx.clearRect(0,0,w,h);ctx.drawImage(clip,0,0,w,h);drawVisualEffects(ctx,w,h,shot,local+(shot.sourceOffset??0),pool,undefined,shot.sourceVideo.candidateId);
           }
           drawn=t;
-        }else if(shot.stills){drawStill(ctx,w,h,pool.get(stillAt(shot.stills,local)?.src??''));drawn=t;}
+        }else if(shot.stills){
+          const src=stillAt(shot.stills,local)?.src??'',image=pool.get(src);
+          drawStill(ctx,w,h,image);
+          if(image?.naturalWidth&&image.naturalHeight){
+            const scale=Math.min(w/image.naturalWidth,h/image.naturalHeight),width=image.naturalWidth*scale,height=image.naturalHeight*scale;
+            const crop={x:0,y:0,width:image.naturalWidth,height:image.naturalHeight,w:image.naturalWidth,h:image.naturalHeight};
+            drawVisualEffects(ctx,w,h,shot,local,pool,new Map([[src,{x:(w-width)/2,y:(h-height)/2,width,height,crop}]]));
+          }
+          drawn=t;
+        }
         else{drawSequence(ctx,w,h,shot,pool,local);drawn=t;}
         // Captions are drawn on the picture by the same code as the export. Only over a picture drawn this frame.
         if(drawn===t){
