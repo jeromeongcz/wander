@@ -451,7 +451,7 @@ export async function start({port=4318, dir=join(mainDir,'workspace'), developme
       if(method==='POST'&&action==='cancel')return reply(res,200,{cancelled:sam2Manager.cancel(body.catalogId)});
       throw new Fault(405,'Method not allowed.');
     }
-    const sam2Project=new RegExp(`^/api/projects/(${uuid})/sequences/sam2/(start|jobs/(${uuid})|segment|track|track-video|masks(?:/(${uuid})/(approve|reject|delete))?)$`).exec(p);
+    const sam2Project=new RegExp(`^/api/projects/(${uuid})/sequences/sam2/(start|jobs/(${uuid})|segment|track|track-video|masks(?:/(${uuid})/(approve|reject|delete|delete-approved))?)$`).exec(p);
     if(sam2Project){
       const [,projectId,action,jobId,maskId,decision]=sam2Project;
       if(jobId&&method==='GET')return reply(res,200,sam2Subjects.jobStatus(projectId,jobId));
@@ -465,6 +465,7 @@ export async function start({port=4318, dir=join(mainDir,'workspace'), developme
         const body=await jsonBody(req,16_000);
         return reply(res,200,action==='track'?await sam2Subjects.track(projectId,body):action==='track-video'?await sam2Subjects.trackVideo(projectId,body):await sam2Subjects.segment(projectId,body));
       }
+      if(maskId&&decision==='delete-approved'&&method==='POST')return reply(res,200,await sam2Subjects.removeApproved(projectId,maskId,await jsonBody(req,2_000)));
       if(maskId&&decision==='delete'&&method==='POST')return reply(res,200,await sam2Subjects.removeRejected(projectId,maskId,await jsonBody(req,2_000)));
       if(maskId&&['approve','reject'].includes(decision)&&method==='POST')return reply(res,200,sam2Subjects.review(projectId,maskId,{...await jsonBody(req,2_000),action:decision==='approve'?'approve':'reject'}));
       throw new Fault(405,'Method not allowed.');
