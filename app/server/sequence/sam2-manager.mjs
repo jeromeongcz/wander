@@ -7,7 +7,7 @@ import { uninstallManaged } from '../engine-management/uninstaller.mjs';
 import { SAM2_CATALOG, SAM2_UPSTREAM } from './sam2-catalog.mjs';
 
 /** Optional SAM2 checkpoint lifecycle, sharing WanderHub's verified installer and installation registry. */
-export function createSam2Manager({store,dir,installations,resourceManager,publish=()=>{},hostReader,fetchFn,freeBytes,catalog=SAM2_CATALOG,activeJobs=()=>[]}={}){
+export function createSam2Manager({store,dir,installations,resourceManager,publish=()=>{},hostReader,fetchFn,freeBytes,catalog=SAM2_CATALOG,activeJobs=()=>[],runtimeInstaller=null}={}){
   const root=`${dir}/managed-models`;
   const installer=createVerifiedInstaller({store,root,catalog,registry:installations,resourceManager,publish,fetchFn,freeBytes});
   let runtime={state:'manual-install-required',validated:false,detail:'SAM 2, Python, PyTorch and TorchVision must be installed and validated separately. No subprocess or model inference was run.'};
@@ -19,9 +19,9 @@ export function createSam2Manager({store,dir,installations,resourceManager,publi
       if(!entry.operatingSystems.includes(process.platform))throw Object.assign(new Error('SAM 2 is not supported by this native operating system. On Windows, upstream recommends running WanderHub and SAM 2 inside WSL; this native Windows integration will not install it.'),{status:409});
       return {...installer.plan(catalogId,entry.supportedVersions[0]),action,
       requirements:{python:SAM2_UPSTREAM.python,torch:SAM2_UPSTREAM.torch,torchvision:SAM2_UPSTREAM.torchvision,
-        runtime:'Must be installed separately from the pinned upstream source; WanderHub will not run pip or install CUDA.',
-        windows:SAM2_UPSTREAM.windows,acceleration:'Unknown until the local runtime is manually validated.'},
-      consequence:'Downloads only this pinned model checkpoint. It does not install Python, PyTorch, SAM 2 code or an accelerator runtime, and does not activate inference.'};
+        runtime:'Install the private runtime separately using Install SAM 2 runtime in Production settings.',
+        windows:SAM2_UPSTREAM.windows,acceleration:'Unknown until the local runtime is validated.'},
+      consequence:'Downloads only this pinned model checkpoint. It does not install Python, PyTorch or SAM 2 code. Runtime installation is a separate confirmed action. This does not activate inference.'};
     }
     if(action!=='remove')throw Object.assign(new Error('Choose install or remove.'),{status:400});
     const installation=installations.list(catalogId).find(row=>row.installed_version===entry.supportedVersions[0]&&row.actual_path&&['installed-unvalidated','ready','running','stopped','update-available'].includes(row.state));
@@ -37,7 +37,7 @@ export function createSam2Manager({store,dir,installations,resourceManager,publi
   }
   async function list(){
     const host=await hostReader?.({storagePath:root})??null;
-    return {upstream:SAM2_UPSTREAM,host:host?{platform:host.platform,osVersion:host.osVersion,architecture:host.architecture,
+    return {upstream:SAM2_UPSTREAM,runtimeInstall:runtimeInstaller?.status()??null,host:host?{platform:host.platform,osVersion:host.osVersion,architecture:host.architecture,
       totalMemoryBytes:host.totalMemoryBytes,availableMemoryBytes:host.availableMemoryBytes,availableDiskBytes:host.availableDiskBytes,
       fingerprint:host.fingerprint}:null,
       runtime,
@@ -55,7 +55,7 @@ export function createSam2Manager({store,dir,installations,resourceManager,publi
     const exec=promisify(execFile);const result=await exec(command,args,{timeout:15_000,maxBuffer:32_000,windowsHide:true});return result.stdout;
   }}={}){
     if(!['darwin','linux'].includes(platform)){runtime={state:'unsupported-platform',validated:false,detail:'Upstream recommends Windows Subsystem for Linux (WSL); native Windows inference is not supported by this integration.'};return runtime;}
-    const command=platform==='win32'?'python':'python3';
+    const command=runtimeInstaller?.python()??(platform==='win32'?'python':'python3');
     const source="import json,sys; d={'python':'.'.join(map(str,sys.version_info[:3]))}; import torch,torchvision,sam2; d.update(torch=torch.__version__,torchvision=torchvision.__version__,sam2=True,cuda=bool(torch.cuda.is_available()),mps=bool(getattr(torch.backends,'mps',None) and torch.backends.mps.is_available())); print(json.dumps(d))";
     try{
       const result=JSON.parse(await run(command,['-c',source]));
