@@ -1,7 +1,7 @@
 /** Allowlisted, deterministic effects supported by the shared preview and HyperFrames renderer. */
 export const motionEffectCatalog = [
   {id:'atmosphere.fog',name:'Drifting fog',kind:'fog',description:'Soft ground-level fog drifting across the frame.',category:'Atmosphere',directional:false},
-  {id:'atmosphere.smoke',name:'Smoke',kind:'fog',description:'A restrained smoke haze for an existing scene.',category:'Atmosphere',directional:false},
+  {id:'atmosphere.smoke',name:'Smoke',kind:'smoke',description:'Rising, drifting wisps of smoke across the frame.',category:'Atmosphere',directional:false},
   {id:'atmosphere.clouds',name:'Moving clouds',kind:'clouds',description:'Slow cloud bands moving across the sky.',category:'Atmosphere',directional:true},
   {id:'precipitation.rain',name:'Rain',kind:'rain',description:'Falling rain streaks.',category:'Weather',directional:true},
   {id:'precipitation.snow',name:'Snow',kind:'snow',description:'Floating snow particles.',category:'Weather',directional:false},
