@@ -70,6 +70,9 @@ test('non-speech source trim and mute preserve the planned cue window and origin
     assert.equal(prepared.status,202,JSON.stringify(prepared.body));
     await until(async()=>(await job(f,prepared.body.id))?.state!=='running','ambience did not finish',60000);
     assert.equal((await job(f,prepared.body.id)).state,'completed');
+    const take=(await f.get(scope)).body.audio.find(a=>a.id===sequenceId);
+    assert.ok(take.pending,'generated ambience waits for review');
+    assert.equal((await f.post(scope+'/audio-accept',{sequenceId,assetId:take.pending.assetId})).status,200);
   }
   const cue=(await f.get(scope)).body.audio[0];
   const review=await f.post(scope+'/preview',{shotId:cue.shotId,fps:30});

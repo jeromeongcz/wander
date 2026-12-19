@@ -3681,3 +3681,11 @@ Validation is limited to fixture-based lifecycle, tracking, mask review, transfe
 - Loaded scene production, discovery, series, audio production and transfer sections on demand. Added a selected-project mask/effect transfer round-trip test.
 - Targeted fixture tests, typecheck, production and preview builds and whitespace checks passed. Browser interaction, native mask export and physical hardware validation remain outstanding. See [Phase 3 report](docs/audits/UNIFIED-STABILITY-PHASE-3.md).
 - Phase 4 has not started. No models or dependencies were installed, and no merge was performed.
+
+### Unified Stability & Integration V1 — Phase 4
+
+- Added a portable acceptance command and target-hardware checklist in [the Phase 4 report](docs/audits/UNIFIED-STABILITY-PHASE-4.md).
+- Fixed three regression tests to explicitly approve generated takes before using them. The corrected tests pass.
+- Preview browser tests now detect a working executable before launching and report an explicit skip when unavailable.
+- Typecheck and production/preview builds pass. The full suite initially reported 1,604 passed, 7 failed and 17 skipped. Three failures were outdated approval expectations, now corrected and rerun. Four required a working Chromium binary.
+- Physical Apple Silicon/Windows testing, SAM inference, native masked export and deployed Vercel review remain pending. No models were installed or run and no merge was performed.

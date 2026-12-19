@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {spawn} from 'node:child_process';
+import {spawn,spawnSync} from 'node:child_process';
 import {existsSync} from 'node:fs';
 import {mkdtemp,rm} from 'node:fs/promises';
 import {tmpdir} from 'node:os';
@@ -8,9 +8,13 @@ import {join} from 'node:path';
 import {chromium} from 'playwright-core';
 import {createServer} from 'node:net';
 
-const executable=process.env.WANDERER_BROWSER||['/usr/bin/chromium','/usr/bin/google-chrome'].find(existsSync);
+const executable=[process.env.WANDERER_BROWSER,'/usr/bin/chromium','/usr/bin/google-chrome']
+  .filter(path=>path&&existsSync(path)).find(path=>{
+    const result=spawnSync(path,['--version'],{timeout:5000,encoding:'utf8'});
+    return !result.error&&result.status===0;
+  });
 const port=async()=>{const s=createServer();await new Promise(r=>s.listen(0,'127.0.0.1',r));const p=s.address().port;await new Promise(r=>s.close(r));return p;};
-test('preview is interactive, isolated, resettable and displays build metadata', {skip:!executable}, async t=>{
+test('preview is interactive, isolated, resettable and displays build metadata', {skip:!executable?'Working browser unavailable':false}, async t=>{
   const screenshots=await mkdtemp(join(tmpdir(),'wanderhub-preview-screenshots-'));
   const listen=await port(),child=spawn(process.execPath,['node_modules/vite/bin/vite.js','preview','--config','vite.preview.config.ts','--host','127.0.0.1','--port',String(listen),'--strictPort'],{stdio:'ignore'});
   let browser;
