@@ -31,6 +31,30 @@ function safeBase(value = DEFAULT_BASE) {
   return url.origin;
 }
 
+/** Probe the same loopback ports used by the VoiceStudio desktop backend. */
+export async function discoverLocalVoiceStudio({ fetchFn = fetch, timeoutMs = 1200 } = {}) {
+  const results = await Promise.all(Array.from({ length: 17 }, async (_, index) => {
+    const baseUrl = `http://127.0.0.1:${3900 + index * 1000}`;
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), timeoutMs);
+    try {
+      const res = await fetchFn(baseUrl + '/health', {
+        headers: { accept: 'application/json' }, redirect: 'error', signal: controller.signal,
+      });
+      if (!res.headers.get('x-omnivoice-backend') || ![200, 503].includes(res.status)) {
+        await res.body?.cancel().catch(() => {});
+        return null;
+      }
+      const health = JSON.parse((await readBounded(res, 16 * 1024, 'health')).toString('utf8'));
+      if (res.status === 200 && health.status === 'ok') return { baseUrl, state: 'ready' };
+      if (res.status === 503 && health.status === 'starting') return { baseUrl, state: 'starting' };
+      return null;
+    } catch { return null; }
+    finally { clearTimeout(timer); }
+  }));
+  return results.filter(Boolean);
+}
+
 /** Local-only VoiceStudio API client. Auth is injected by the caller; this module never reads browser cookies or stores credentials. */
 export function createVoiceStudioConnection({ baseUrl = DEFAULT_BASE, fetchFn = fetch, timeoutMs = 5_000, authorization = null } = {}) {
   const base = safeBase(baseUrl);
