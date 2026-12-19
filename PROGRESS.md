@@ -1,3 +1,8 @@
+## Delete approved SAM 2 masks (2026-12-19)
+
+- Added confirmed deletion for approved masks. Tracking groups are deleted together after confirmation. Effects, production snapshots and other asset references protect masks from deletion.
+- Added regression coverage for confirmation, referenced masks, tracking groups and preservation of source artwork. Typecheck and 14 focused tests passed.
+
 ## SAM 2 Motion & Animation workflow review (2026-12-19)
 
 - Reviewed subject selection, tracking, mask review and effect application. Added a guided, collapsible subject workflow and an explicit shot picker.
