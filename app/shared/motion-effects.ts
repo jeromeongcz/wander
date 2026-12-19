@@ -1,5 +1,14 @@
+import type {SubjectMotionOptions} from './subject-motion.ts';
 /** Allowlisted, deterministic effects supported by the shared preview and HyperFrames renderer. */
 export const motionEffectCatalog = [
+  {id:'subject.swing',name:'Swing',kind:'motion-swing',description:'Rotate around a hanging pivot.',category:'Subject Motion',directional:false},
+  {id:'subject.sway',name:'Sway',kind:'motion-sway',description:'A gentle side-to-side rotation.',category:'Subject Motion',directional:false},
+  {id:'subject.rotate',name:'Rotate',kind:'motion-rotate',description:'Turn around the selected pivot.',category:'Subject Motion',directional:false},
+  {id:'subject.float',name:'Float',kind:'motion-float',description:'Drift gently up and down.',category:'Subject Motion',directional:false},
+  {id:'subject.bounce',name:'Bounce',kind:'motion-bounce',description:'Bounce upward and settle back.',category:'Subject Motion',directional:false},
+  {id:'subject.shake',name:'Shake',kind:'motion-shake',description:'Small rapid movements.',category:'Subject Motion',directional:false},
+  {id:'subject.pulse',name:'Pulse',kind:'motion-pulse',description:'Expand and contract around the pivot.',category:'Subject Motion',directional:false},
+
   {id:'subject.glow',name:'Soft subject glow',kind:'subject-glow',description:'A pulsing halo around the approved subject mask.',category:'Subject',directional:false},
   {id:'subject.outline',name:'Subject outline',kind:'subject-outline',description:'A crisp golden outline around the selected silhouette.',category:'Subject',directional:false},
   {id:'subject.warm-light',name:'Warm subject light',kind:'subject-warm',description:'A warm light pulse confined to the selected subject.',category:'Subject',directional:false},
@@ -18,9 +27,10 @@ export const motionEffectCatalog = [
   {id:'shadow.drift',name:'Drifting shadows',kind:'shadow',description:'A slow, subtle shadow wash.',category:'Light',directional:false},
 ] as const;
 
+export const isSubjectMotionPreset=(id:string)=>id.startsWith('subject.')&&['swing','sway','rotate','float','bounce','shake','pulse'].includes(id.slice(8));
 export type MotionEffectPreset=typeof motionEffectCatalog[number];
 export type MotionEffectConfig={id:string;presetId:MotionEffectPreset['id'];start:number;end:number;intensity:number;direction:number;speed:number};
-export type MotionEffectInstance=MotionEffectConfig&{shotId:string;name:string;sourceJob?:string;request?:string};
+export type MotionEffectInstance=MotionEffectConfig&{shotId:string;name:string;motionOptions?:SubjectMotionOptions;sourceJob?:string;request?:string};
 export const isSubjectEffect=(id:string)=>id.startsWith('subject.');
 export const motionEffectById=new Map(motionEffectCatalog.map(item=>[item.id,item]));
 
