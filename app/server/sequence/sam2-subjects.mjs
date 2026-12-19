@@ -273,15 +273,17 @@ export function createSam2Subjects({store,dir,media,installations,resourceManage
     if(!job)fail(404,'SAM 2 job not found.');
     return job;
   }
-  /** Delete rejected generated masks only. Tracking groups are removed together to preserve their timing. */
-  async function removeRejected(projectId,maskId,body){
-    if(body?.confirm!==true||!uuid(maskId))fail(400,'Confirm deletion of the rejected mask.');
+  /** Remove generated masks only. Tracking groups require explicit confirmation as a unit. */
+  async function removeMasks(projectId,maskId,body,status){
+    if(body?.confirm!==true||!uuid(maskId))fail(400,'Confirm deletion of the '+status+' mask.');
     let assetIds=[];
     tx(()=>{
       const row=all('SELECT * FROM sequence_subject_masks WHERE project_id=? AND mask_id=?',projectId,maskId)[0];
       if(!row)fail(404,'Subject mask not found.');
       const group=row.tracking_id?all('SELECT * FROM sequence_subject_masks WHERE project_id=? AND tracking_id=?',projectId,row.tracking_id):[row];
-      if(group.some(mask=>mask.status!=='rejected'))fail(409,'Only rejected masks can be deleted. Reject every mask in a tracking group before deleting that group.');
+      if(row.status!==status)fail(409,'Only '+status+' masks can be deleted through this action.');
+      if(status==='rejected'&&group.some(mask=>mask.status!=='rejected'))fail(409,'Only rejected masks can be deleted. Reject every mask in a tracking group before deleting that group.');
+      if(status==='approved'&&group.length>1&&body.confirmGroup!==true)fail(409,'Confirm deletion of the entire tracking group first.');
       const tables=all("SELECT name FROM sqlite_master WHERE type='table' AND name NOT LIKE 'sqlite_%'");
       const exists=name=>tables.some(t=>t.name===name);
       const quote=name=>'"'+name.replaceAll('"','""')+'"';
@@ -293,7 +295,7 @@ export function createSam2Subjects({store,dir,media,installations,resourceManage
         if(all('SELECT 1 FROM scenes WHERE asset_id=? LIMIT 1',asset.id).length)
           fail(409,'This mask asset is used by a scene.');
         for(const [table,column] of [['sequence_compose_approvals','snapshot'],['sequence_scene_versions','snapshot']]){
-          if(exists(table)&&all('SELECT 1 FROM '+quote(table)+' WHERE instr('+quote(column)+',?)>0 LIMIT 1',asset.id).length)
+          if(exists(table)&&all('SELECT 1 FROM '+quote(table)+' WHERE instr('+quote(column)+',?)>0 OR instr('+quote(column)+',?)>0 LIMIT 1',asset.id,mask.mask_id).length)
             fail(409,'This mask is retained by an approved production version.');
         }
       }
@@ -312,5 +314,7 @@ export function createSam2Subjects({store,dir,media,installations,resourceManage
     const cleanup=await Promise.allSettled(assetIds.map(id=>rm(join(media,id),{force:true})));
     publish();return {removed:assetIds.length,cleanupPending:cleanup.some(result=>result.status==='rejected')};
   }
-  return {list,segment,track,trackVideo,review,removeRejected,start,jobStatus};
+  const removeRejected=(projectId,maskId,body)=>removeMasks(projectId,maskId,body,'rejected');
+  const removeApproved=(projectId,maskId,body)=>removeMasks(projectId,maskId,body,'approved');
+  return {list,segment,track,trackVideo,review,removeRejected,removeApproved,start,jobStatus};
 }
