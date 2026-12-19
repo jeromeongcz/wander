@@ -3755,3 +3755,8 @@ Validation is limited to fixture-based lifecycle, tracking, mask review, transfe
 - Added opt-in Windows x64 Python 3.11 runtime setup with separately selected CPU or NVIDIA CUDA 12.1 PyTorch builds. The private environment pins SAM 2 and disables its optional compiled CUDA extension.
 - Added prerequisite checks, explicit installation review and a persistent Windows backend selection. Existing WSL installations remain selected until a replacement is explicitly installed.
 - Targeted tests and TypeScript checks pass with mocked Windows commands. Native Windows installation, GPU inference and cancellation require physical validation. No Python packages or checkpoints were downloaded.
+
+## SAM 2 settings layout (2026-12-19)
+
+- Separated runtime setup and model checkpoints into responsive sections with visible installation status and prerequisite feedback.
+- TypeScript and 19 targeted SAM 2 tests passed. Windows installation and visual acceptance require a local check.
