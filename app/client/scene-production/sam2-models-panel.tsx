@@ -204,11 +204,11 @@ export function Sam2SubjectMaskPanel({projectId,shotId,shotSeconds,frames,onAppl
   const decide=async(mask:Mask,action:'approve'|'reject')=>{setBusy(true);setError('');try{
     await request(`/projects/${projectId}/sequences/sam2/masks/${mask.id}/${action}`,{confirm:true,note:action==='approve'?'Reviewed in Motion & Animation':''});await refresh();
   }catch(e){setError(e instanceof Error?e.message:'Could not save the mask review.');}finally{setBusy(false);}};
-  const removeRejected=async(maskId:string)=>{setBusy(true);setDeleteError('');try{
-    const result=await request<{removed:number;cleanupPending:boolean}>(`/projects/${projectId}/sequences/sam2/masks/${maskId}/delete`,{confirm:true});
+  const removeMask=async(maskId:string,status:'approved'|'rejected')=>{setBusy(true);setDeleteError('');try{
+    const result=await request<{removed:number;cleanupPending:boolean}>(`/projects/${projectId}/sequences/sam2/masks/${maskId}/${status==='approved'?'delete-approved':'delete'}`,{confirm:true,confirmGroup:true});
     setDeleteMask(null);await refresh();
     if(result.cleanupPending)setDeleteError('Mask records were removed, but a file could not be cleaned up.');
-  }catch(e){setDeleteError(e instanceof Error?e.message:'Could not delete the rejected mask.');}finally{setBusy(false);}};
+  }catch(e){setDeleteError(e instanceof Error?e.message:'Could not delete the mask.');}finally{setBusy(false);}};
   return <section className="sam2-subject-panel" aria-label="Subject segmentation and mask review">
     <h4>Target a subject · SAM 2</h4>
     {!shotId?<p className="muted">Select a specific shot in Scene Editor to mark and track a subject.</p>:!choices.length&&!shotVideo?.active?<p className="muted">This shot has no saved image or approved full-shot video. Save an image or approve an uploaded video first.</p>:<>
@@ -261,7 +261,13 @@ export function Sam2SubjectMaskPanel({projectId,shotId,shotSeconds,frames,onAppl
       {masks.filter(mask=>mask.status!=='rejected').map(mask=><article className="sam2-mask-review" key={mask.id}><img src={'/api/assets/'+encodeURIComponent(mask.maskAssetId)} alt="Generated subject mask"/><div><strong>{mask.status==='pending'?'Pending review':mask.status==='approved'?'Approved mask':'Rejected mask'}{mask.trackingId?` · tracked state at ${mask.trackTime?.toFixed(2)??'unknown'}s`:''}</strong>{mask.sourceVideoId&&<small>Source: approved uploaded video</small>}<small>{mask.modelId} · {mask.device} · model score {Math.round(mask.score*100)}% (review required)</small>{mask.review&&<small>{mask.review}</small>}
         <Sam2MaskPreview mask={mask}/>
         {mask.status==='pending'&&<div className="inline"><button type="button" disabled={busy} onClick={()=>void decide(mask,'approve')}>Approve mask</button><button type="button" disabled={busy} onClick={()=>void decide(mask,'reject')}>Reject mask</button></div>}
-        {mask.status==='approved'&&<div className="inline"><label>Effect<select value={preset} onChange={event=>setPreset(event.target.value as MotionEffectPreset['id'])}>{motionEffectCatalog.map(item=><option value={item.id} key={item.id}>{item.name}</option>)}</select></label><button type="button" disabled={busy} onClick={()=>onApply(mask.id,preset)}>Apply effect to this subject</button></div>}
+        {mask.status==='approved'&&<>
+          <div className="inline"><label>Effect<select value={preset} onChange={event=>setPreset(event.target.value as MotionEffectPreset['id'])}>{motionEffectCatalog.map(item=><option value={item.id} key={item.id}>{item.name}</option>)}</select></label><button type="button" disabled={busy} onClick={()=>onApply(mask.id,preset)}>Apply effect to this subject</button></div>
+          {deleteMask===mask.id?<div className="sam2-delete-confirm"><p>Delete this approved mask{mask.trackingId?' and every mask in its tracking group':''}? This removes generated mask files. Original artwork stays intact. Masks used by effects or production history cannot be deleted.</p>
+            <div className="inline"><button type="button" className="primary" disabled={busy} onClick={()=>void removeMask(mask.id,'approved')}>Confirm delete</button>
+              <button type="button" disabled={busy} onClick={()=>setDeleteMask(null)}>Cancel</button></div></div>
+            :<button type="button" disabled={busy} onClick={()=>{setDeleteError('');setDeleteMask(mask.id);}}>Delete approved mask</button>}
+        </>}
       </div></article>)}
       {masks.some(mask=>mask.status==='rejected')&&<details className="sam2-rejected">
         <summary>Rejected masks ({masks.filter(mask=>mask.status==='rejected').length})</summary>
@@ -270,7 +276,7 @@ export function Sam2SubjectMaskPanel({projectId,shotId,shotSeconds,frames,onAppl
           <img src={'/api/assets/'+encodeURIComponent(mask.maskAssetId)} alt="Rejected subject mask"/>
           <div><strong>Rejected mask</strong><small>{mask.modelId} · {mask.device}</small>
             {deleteMask===mask.id?<><p>Delete this generated mask? For tracked masks, the entire rejected tracking group is removed. Source artwork stays intact.</p>
-              <div className="inline"><button type="button" className="primary" disabled={busy} onClick={()=>void removeRejected(mask.id)}>Confirm delete</button>
+              <div className="inline"><button type="button" className="primary" disabled={busy} onClick={()=>void removeMask(mask.id,'rejected')}>Confirm delete</button>
                 <button type="button" disabled={busy} onClick={()=>setDeleteMask(null)}>Cancel</button></div></>
               :<button type="button" disabled={busy} onClick={()=>{setDeleteError('');setDeleteMask(mask.id);}}>Delete rejected mask</button>}
           </div></article>)}
