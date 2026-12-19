@@ -1,3 +1,8 @@
+## VoxCPM2 download redirect fix (2026-12-19)
+
+- Verified that the pinned VoxCPM2 model files redirect from Hugging Face to `us.aws.cdn.hf.co`. Added that exact HTTPS host to the verified download allowlist. Size and SHA-256 checks remain mandatory.
+- Added regression coverage for the CDN and rejected lookalike, insecure and credential-bearing redirects.
+
 ## VoxCPM2 optional CPU voice engine (2026-12-19)
 
 - Added an opt-in local installer in Settings → Production → Voice generation. It requires local confirmation, Python 3.11 or 3.12 and 15 GB free disk. Model files are pinned to revision 7936080b41163874f38610f46f438e2c0757f9fd and checked against SHA-256. Installation never changes voice assignments.

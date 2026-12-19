@@ -46,6 +46,19 @@ test('verified artifact downloads follow bounded HTTPS redirects only within app
   assert.equal(requested,1);
 });
 
+test('VoxCPM2 model redirects to the exact Hugging Face AWS CDN host',async t=>{
+  const root=await mkdtemp(join(tmpdir(),'vox-cdn-'));t.after(()=>rm(root,{recursive:true,force:true}));
+  const artifact={url:'https://huggingface.co/openbmb/VoxCPM2/resolve/pinned/model.safetensors',filename:'model.safetensors',bytes:bytes.length,sha256:digest};
+  const calls=[];
+  const result=await downloadVerifiedArtifact({artifact,destination:root,fetchFn:async(url,options)=>{
+    calls.push(String(url));assert.equal(options.redirect,'manual');
+    return calls.length===1 ? new Response(null,{status:302,headers:{location:'https://us.aws.cdn.hf.co/opaque/model.safetensors?signature=test'}}) : new Response(bytes);
+  }});
+  assert.equal(result.sha256,digest);assert.equal(calls.length,2);
+  for(const location of ['https://us.aws.cdn.hf.co.evil.example/file','http://us.aws.cdn.hf.co/file','https://user@us.aws.cdn.hf.co/file'])
+    await assert.rejects(downloadVerifiedArtifact({artifact,destination:root,fetchFn:async()=>new Response(null,{status:302,headers:{location}})}),/unapproved host/);
+});
+
 test('permanent catalog and installation records are separate', t => {
   const store = createStore(':memory:'); t.after(() => store.close());
   const registry = createInstallationRegistry({ store, now: () => 10 });

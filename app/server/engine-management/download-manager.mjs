@@ -5,7 +5,7 @@ import { createHash } from 'node:crypto';
 import { Readable } from 'node:stream';
 import { pipeline } from 'node:stream/promises';
 
-const allowedHosts = new Set(['huggingface.co', 'cdn-lfs.huggingface.co', 'cdn-lfs-us-1.hf.co', 'cas-bridge.xethub.hf.co']);
+const allowedHosts = new Set(['huggingface.co', 'cdn-lfs.huggingface.co', 'cdn-lfs-us-1.hf.co', 'us.aws.cdn.hf.co', 'cas-bridge.xethub.hf.co']);
 const safeName = name => typeof name === 'string' && name.length > 0 && name.length <= 160 && name === name.split(/[\\/]/).at(-1) && !name.includes('..') && !/[\x00-\x1f]/.test(name);
 
 async function fetchPinnedArtifact(url,fetchFn,signal,hosts){
