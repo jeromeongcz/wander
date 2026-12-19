@@ -34,3 +34,9 @@ test('subject workflow offers guided selection, reversible points and mask inspe
   assert.match(inspector, /sourceVideoId/);
   assert.match(inspector, /aria-pressed/);
 });
+
+test('approved masks have a separate confirmed deletion action', () => {
+  assert.match(panel, /Delete approved mask/);
+  assert.match(panel, /delete-approved/);
+  assert.match(panel, /confirmGroup:true/);
+});
