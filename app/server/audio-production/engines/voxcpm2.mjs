@@ -138,6 +138,16 @@ export function createVoxCpm2({ home, platform = process.platform, arch = proces
     if (canonical(await realpath(model)) !== canonical(resolve(model))) fail(409, 'The managed model folder must not be a symbolic link.');
     let done = 0, shown = -1;
     for (const [filename, file] of Object.entries(files)) {
+      signal.throwIfAborted();
+      const target = join(model, filename);
+      const existing = await lstat(target).catch(error => { if (error.code === 'ENOENT') return null; throw error; });
+      if (existing && (!existing.isFile() || existing.isSymbolicLink() || existing.nlink !== 1))
+        fail(409, 'A managed model file is not a regular unshared file. It was left untouched.');
+      if (existing?.size === file.size && await digest(target) === file.sha256) {
+        done += file.size;
+        stage('Reusing verified model files', Math.min(98, 25 + Math.floor(done / modelBytes * 73)));
+        continue;
+      }
       const artifact = { filename, bytes: file.size, sha256: file.sha256,
         url: 'https://huggingface.co/openbmb/VoxCPM2/resolve/' + VOX_REVISION + '/' + filename };
       const result = await downloadVerifiedArtifact({ artifact, destination: model, fetchFn, signal,

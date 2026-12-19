@@ -26,12 +26,13 @@ test('the voice engine is connected, tested, cancelled and its clip labelled, at
     await page.goto(f.url() + '/', { waitUntil: 'domcontentloaded' });
     await page.getByRole('navigation', { name: 'Main navigation' }).getByRole('button', { name: 'Audio Production' }).click();
     await openProductionSettings(page);
-    const card = page.locator('.audio-engine'), library = page.locator('.audio-library');
-    await card.getByRole('heading', { name: /Voice engine: ZONOS3-Mini/ }).waitFor();
+    const card = page.getByRole('region', {name:'ZONOS3-Mini'}), library = page.locator('.audio-library');
+    await card.getByRole('heading', { name: /ZONOS3-Mini/ }).waitFor();
     const fits = async where => assert.ok(await page.evaluate(() => document.documentElement.scrollWidth) <= width, `${where} overflows at ${width}px`);
     if (round === 1) {
       // Nothing is claimed until a folder is connected, and only English is called checked.
       await card.getByText('Needs setup').waitFor();
+      await card.getByText('Engine details and licenses').click();
       assert.match(await card.innerText(), /Checked languages: English\. Not yet checked: Filipino/);
       await card.getByLabel('Engine folder').fill('relative/folder');
       await card.getByRole('button', { name: 'Connect folder' }).click();
