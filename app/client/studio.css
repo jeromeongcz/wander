@@ -3410,3 +3410,6 @@ dialog.shot-prompt-dialog.unified-prompt-dialog .dialog-actions .primary{min-wid
 .audio-studio-setup form{display:grid;gap:8px;margin:10px 0}
 .audio-studio-setup form button,.audio-setup-link{width:fit-content;max-width:100%}
 .audio-setup-link{display:inline-flex;padding:8px 10px;border:1px solid var(--border);border-radius:8px;color:var(--accent);text-decoration:none;font-size:13px}
+.audio-studio-download{display:grid;gap:6px;justify-items:start;padding:12px;border:1px solid var(--border);border-radius:10px;margin:10px 0}
+.audio-studio-download p{margin:0}
+.audio-studio-download code{display:block;overflow-wrap:anywhere;font-size:11px}
