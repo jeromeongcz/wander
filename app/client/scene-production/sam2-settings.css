@@ -140,3 +140,28 @@
   font-weight: 700;
 }
 .sam2-point-marker.exclude { background: #b62e40; }
+
+.sam2-workflow { display: grid; gap: 12px; min-width: 0; }
+.sam2-workflow:not([open]) { display: block; }
+.sam2-workflow > summary { cursor: pointer; }
+.sam2-workflow > summary small { display: block; margin: 4px 0 0 18px; color: var(--muted); }
+.sam2-workflow > label { display: grid; gap: 5px; }
+.sam2-workflow > p { margin: 0; }
+.sam2-guide { display: grid; gap: 4px; padding: 10px 12px; border-left: 3px solid var(--accent); background: color-mix(in srgb, var(--accent) 7%, transparent); border-radius: 5px; }
+.sam2-guide p { margin: 0; }
+.sam2-view-switch { display: flex; flex-wrap: wrap; gap: 6px; }
+.sam2-view-switch button[aria-pressed="true"] { border-color: var(--accent); background: color-mix(in srgb, var(--accent) 16%, transparent); }
+.sam2-point-image .sam2-image-surface { width: min(100%, 520px); }
+.sam2-inspector { display: grid; gap: 8px; justify-items: start; min-width: 0; }
+.sam2-inspector-body { display: grid; gap: 8px; width: min(100%, 520px); }
+.sam2-inspector-image { position: relative; overflow: hidden; border-radius: 6px; }
+.sam2-inspector-image img, .sam2-inspector-mask { display: block; width: 100%; height: auto; }
+.sam2-inspector-mask { max-height: 300px; object-fit: contain; background: #30343a; }
+.sam2-inspector-tint { position: absolute; inset: 0; background: rgba(168, 85, 247, .55); mask-size: 100% 100%; -webkit-mask-size: 100% 100%; mask-repeat: no-repeat; -webkit-mask-repeat: no-repeat; pointer-events: none; }
+.sam2-mask-review > div { min-width: 0; flex: 1; }
+@media (max-width: 600px) {
+  .sam2-mask-review { flex-direction: column; }
+  .sam2-workflow { padding: 12px; }
+}
+/* Keep prompt coordinates aligned with the displayed image at every width. */
+.sam2-point-image .sam2-image-surface img { display: block; width: 100%; height: auto; max-height: none; object-fit: fill; }
