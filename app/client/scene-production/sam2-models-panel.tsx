@@ -1,4 +1,5 @@
 import './sam2-settings.css';
+import {Sam2MaskPreview} from './sam2-mask-preview.tsx';
 import {useCallback,useEffect,useRef,useState} from 'react';
 import {isPreview} from '../preview/demo-api.ts';
 import {request} from '../api.ts';
@@ -146,7 +147,6 @@ export function Sam2SubjectMaskPanel({projectId,shotId,shotSeconds,frames,onAppl
     setCatalog(info);setMasks(review);setShotVideo(video);setModel(current=>info.entries.some(entry=>entry.id===current&&hasCheckpoint(entry))?current:info.entries.find(hasCheckpoint)?.id??'');
   }catch(e){setError(e instanceof Error?e.message:'Could not load subject masks.');}},[projectId,shotId]);
   useEffect(()=>{runEpoch.current++;setJobStage('');setBusy(false);return()=>{runEpoch.current++;};},[projectId,shotId]);
-  useEffect(()=>{setMode('image');setPoints([]);setVideoPoints([]);setSource('');setTrackAssets([]);setAnchor(0);setVideoAnchor(0);void refresh();},[refresh]);
   useEffect(()=>{setDeleteMask(null);setDeleteError('');setMode('image');setPoints([]);setVideoPoints([]);setSource('');setTrackAssets([]);setAnchor(0);setVideoAnchor(0);void refresh();},[refresh]);
   useEffect(()=>{if(!choices.length&&shotVideo?.active&&shotVideo.candidateId)setMode('video');},[choices.length,shotVideo?.active,shotVideo?.candidateId]);
   const selected=choices.find(frame=>frame.binding?.asset_id===source)??choices[0];
@@ -210,9 +210,10 @@ export function Sam2SubjectMaskPanel({projectId,shotId,shotSeconds,frames,onAppl
     if(result.cleanupPending)setDeleteError('Mask records were removed, but a file could not be cleaned up.');
   }catch(e){setDeleteError(e instanceof Error?e.message:'Could not delete the rejected mask.');}finally{setBusy(false);}};
   return <section className="sam2-subject-panel" aria-label="Subject segmentation and mask review">
-    <h4>Subject masks · {shotId?'selected shot':'select a shot'}</h4>
+    <h4>Target a subject · SAM 2</h4>
     {!shotId?<p className="muted">Select a specific shot in Scene Editor to mark and track a subject.</p>:!choices.length&&!shotVideo?.active?<p className="muted">This shot has no saved image or approved full-shot video. Save an image or approve an uploaded video first.</p>:<>
-      <p className="muted">Choose how to select the subject. A single image creates a mask; tracking follows the subject across saved keyframes or an approved video.</p>
+      <div className="sam2-guide"><strong>1. Choose a workflow</strong>
+        <p className="muted">Use one image for a still subject. Track across keyframes or video when the subject moves. Each result needs your review.</p></div>
       {!installed.length&&<p className="sam2-notice">Install a SAM 2 checkpoint in Settings → Production → Subject tools first.</p>}
       <label>Subject workflow<select value={mode} onChange={event=>{setMode(event.target.value as typeof mode);setPoints([]);setVideoPoints([]);}}>
         <option value="image" disabled={!choices.length}>Create mask from one image</option>
@@ -221,14 +222,18 @@ export function Sam2SubjectMaskPanel({projectId,shotId,shotSeconds,frames,onAppl
       </select></label>
       <div className="inline"><label>Checkpoint<select value={model} onChange={event=>setModel(event.target.value)}><option value="">Choose installed checkpoint</option>{installed.map(entry=><option key={entry.id} value={entry.id}>{entry.name} · {entry.installation?.state}</option>)}</select></label>
         <label>Compute device<select value={device} onChange={event=>setDevice(event.target.value as typeof device)}><option value="cpu">CPU</option>{catalog?.runtime.acceleration?.mps&&<option value="mps">Metal (MPS)</option>}{catalog?.runtime.acceleration?.cuda&&<option value="cuda">CUDA</option>}</select></label></div>
-      <div className="inline"><button type="button" aria-pressed={label==='include'} onClick={()=>setLabel('include')}>Include point</button><button type="button" aria-pressed={label==='exclude'} onClick={()=>setLabel('exclude')}>Exclude point</button></div>
+      <div className="sam2-guide"><strong>2. Mark the subject</strong>
+      <p className="muted">Choose Include, then click inside the object. Use Exclude on nearby areas you want left out.</p></div>
+      <div className="sam2-view-switch"><button type="button" aria-pressed={label==='include'} onClick={()=>setLabel('include')}>Include point</button><button type="button" aria-pressed={label==='exclude'} onClick={()=>setLabel('exclude')}>Exclude point</button></div>
       {mode==='video'&&shotVideo?.active&&shotVideo.candidateId&&<div className="sam2-video-track">
         <h5>Track in approved full-shot video</h5><p className="muted">Choose a frame, add include or exclude points, then track the subject through the shot. Every resulting mask is separate and requires review.</p>
         <video ref={videoRef} controls muted playsInline preload="metadata" src={`/api/projects/${encodeURIComponent(projectId)}/media-candidates/${encodeURIComponent(shotVideo.candidateId)}/file`} onLoadedData={()=>{const v=videoRef.current;if(v){v.currentTime=videoOffset;}drawVideoFrame();}} onSeeked={()=>{drawVideoFrame();const v=videoRef.current;if(v)updateVideoAnchor(v.currentTime);}} onTimeUpdate={()=>{const v=videoRef.current;if(v){const end=videoOffset+(shotSeconds??Number.MAX_SAFE_INTEGER);if(v.currentTime>=end){v.pause();v.currentTime=end;}updateVideoAnchor(v.currentTime);drawVideoFrame();}}} />
         <canvas ref={videoCanvas} aria-label="Video frame prompt surface. Click to add an include or exclude point." onClick={addVideoPoint} onPointerUp={drawVideoFrame}/>
         <small>Anchor at {videoAnchor.toFixed(2)}s of shot · click the frame to add the selected prompt type.</small>
         <small>{videoPoints.length}/24 video prompt points</small>
-        <button type="button" className="primary" disabled={busy||!installed.length||!model||!videoPoints.length} onClick={()=>void trackVideo()}>{busy?'Tracking…':'Track subject through uploaded video'}</button>
+        <div className="inline"><button type="button" disabled={!videoPoints.length} onClick={()=>setVideoPoints(old=>old.slice(0,-1))}>Undo point</button>
+        <button type="button" disabled={!videoPoints.length} onClick={()=>setVideoPoints([])}>Clear points</button></div>
+        <button type="button" className="primary" disabled={busy||!installed.length||!model||!videoPoints.some(p=>p.label==='include')} onClick={()=>void trackVideo()}>{busy?'Tracking…':'Track subject through uploaded video'}</button>
       </div>}
       {mode!=='video'&&!!choices.length&&<>
       {mode==='image'&&<label>Source image<select value={source||choices[0]?.binding?.asset_id||''} onChange={event=>{setSource(event.target.value);setPoints([]);}}>{choices.map(frame=><option key={frame.binding!.asset_id} value={frame.binding!.asset_id}>{frame.role} · {frame.uses[0]?.sequenceId??frame.fingerprint.slice(0,8)}</option>)}</select></label>}
@@ -236,20 +241,25 @@ export function Sam2SubjectMaskPanel({projectId,shotId,shotSeconds,frames,onAppl
         {choices.map((frame,index)=>{const id=frame.binding!.asset_id;return <label key={id}><input type="checkbox" checked={trackAssets.includes(id)} onChange={event=>{const checked=event.target.checked;setTrackAssets(old=>checked?[...choices.filter(x=>old.includes(x.binding!.asset_id)||x.binding!.asset_id===id).map(x=>x.binding!.asset_id)].slice(0,24):old.filter(x=>x!==id));setAnchor(0);setPoints([]);}}/>{index+1}. {frame.role} · Frame {(frame.uses.find(u=>u.shotId===shotId)?.frame??0)+1}</label>;})}
         <label>Anchor keyframe<select value={anchor} disabled={!trackAssets.length} onChange={event=>{setAnchor(Number(event.target.value));setPoints([]);}}>{trackAssets.map((id,index)=><option value={index} key={id}>Selected state {index+1}</option>)}</select></label>
       </div>}
-      {promptFrame?.binding&&<div className="sam2-point-image"><strong>{mode==='states'?'2. Mark the subject on the anchor keyframe':'Mark the subject on the image'}</strong>
+      {promptFrame?.binding&&<div className="sam2-point-image"><strong>{mode==='states'?'Anchor keyframe':'Source image'}</strong>
         <div className="sam2-image-surface"><img src={'/api/assets/'+encodeURIComponent(promptFrame.binding.asset_id)} alt="Click to add subject include or exclude points" onClick={addPoint}/>
           {points.map((point,index)=><span key={index} className={'sam2-point-marker '+point.label} style={{left:point.x*100+'%',top:point.y*100+'%'}} aria-hidden="true">{point.label==='include'?'+':'−'}</span>)}</div>
         <small>Click the subject with Include point. Switch to Exclude point and click unwanted areas.</small></div>}
-      <div className="inline"><small>{points.length}/24 image prompt points</small></div>
+      <div className="inline"><small>{points.length}/24 image prompt points</small>
+        <button type="button" disabled={!points.length} onClick={()=>setPoints(old=>old.slice(0,-1))}>Undo point</button>
+        <button type="button" disabled={!points.length} onClick={()=>setPoints([])}>Clear points</button></div>
       <ul className="sam2-points">{points.map((point,index)=><li key={index}>{point.label} · {Math.round(point.x*100)}%, {Math.round(point.y*100)}% <button type="button" onClick={()=>setPoints(old=>old.filter((_,i)=>i!==index))}>Remove</button></li>)}</ul>
-      {mode==='states'?<button type="button" className="primary" disabled={busy||trackAssets.length<2||!points.length||!model||!installed.length} onClick={()=>void track()}>{busy?'Tracking…':'Track subject across selected keyframes'}</button>
-        :<button type="button" className="primary" disabled={busy||!installed.length||!model||!points.length} onClick={()=>void segment()}>{busy?'Segmenting…':'Create new mask for review'}</button>}
+      {mode==='states'?<button type="button" className="primary" disabled={busy||trackAssets.length<2||!points.some(p=>p.label==='include')||!model||!installed.length} onClick={()=>void track()}>{busy?'Tracking…':'Track subject across selected keyframes'}</button>
+        :<button type="button" className="primary" disabled={busy||!installed.length||!model||!points.some(p=>p.label==='include')} onClick={()=>void segment()}>{busy?'Segmenting…':'Create new mask for review'}</button>}
       <p className="muted">Review and approve the resulting masks below. Use Apply effect to this subject on an approved mask. Source images remain unchanged.</p></>}
       {error&&<p className="error" role="alert">{error}</p>}
       {jobStage&&<p role="status" className="muted">{jobStage}</p>}
+      <div className="sam2-guide"><strong>3. Review and apply</strong>
+      <p className="muted">Inspect the selection, approve each required mask, then choose an effect. Effects add a visual overlay within the mask. They do not move the object itself.</p></div>
       <h4>Mask review</h4>
       {!masks.length&&<p className="muted">No subject masks for this shot yet.</p>}
       {masks.filter(mask=>mask.status!=='rejected').map(mask=><article className="sam2-mask-review" key={mask.id}><img src={'/api/assets/'+encodeURIComponent(mask.maskAssetId)} alt="Generated subject mask"/><div><strong>{mask.status==='pending'?'Pending review':mask.status==='approved'?'Approved mask':'Rejected mask'}{mask.trackingId?` · tracked state at ${mask.trackTime?.toFixed(2)??'unknown'}s`:''}</strong>{mask.sourceVideoId&&<small>Source: approved uploaded video</small>}<small>{mask.modelId} · {mask.device} · model score {Math.round(mask.score*100)}% (review required)</small>{mask.review&&<small>{mask.review}</small>}
+        <Sam2MaskPreview mask={mask}/>
         {mask.status==='pending'&&<div className="inline"><button type="button" disabled={busy} onClick={()=>void decide(mask,'approve')}>Approve mask</button><button type="button" disabled={busy} onClick={()=>void decide(mask,'reject')}>Reject mask</button></div>}
         {mask.status==='approved'&&<div className="inline"><label>Effect<select value={preset} onChange={event=>setPreset(event.target.value as MotionEffectPreset['id'])}>{motionEffectCatalog.map(item=><option value={item.id} key={item.id}>{item.name}</option>)}</select></label><button type="button" disabled={busy} onClick={()=>onApply(mask.id,preset)}>Apply effect to this subject</button></div>}
       </div></article>)}
