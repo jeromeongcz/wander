@@ -59,6 +59,13 @@ test('VoxCPM2 model redirects to the exact Hugging Face AWS CDN host',async t=>{
     await assert.rejects(downloadVerifiedArtifact({artifact,destination:root,fetchFn:async()=>new Response(null,{status:302,headers:{location}})}),/unapproved host/);
 });
 
+test('rejected redirect diagnostics omit signed URL parameters',async t=>{
+  const root=await mkdtemp(join(tmpdir(),'redirect-diagnostics-'));t.after(()=>rm(root,{recursive:true,force:true}));
+  const artifact={url:'https://huggingface.co/example/model/resolve/v1/file.bin',filename:'file.bin',bytes:bytes.length,sha256:digest};
+  await assert.rejects(downloadVerifiedArtifact({artifact,destination:root,fetchFn:async()=>new Response(null,{status:302,headers:{location:'https://unknown.example/file?secret=token'}})}),
+    error=>error.message.includes('unknown.example')&&!error.message.includes('secret')&&!error.message.includes('token'));
+});
+
 test('permanent catalog and installation records are separate', t => {
   const store = createStore(':memory:'); t.after(() => store.close());
   const registry = createInstallationRegistry({ store, now: () => 10 });

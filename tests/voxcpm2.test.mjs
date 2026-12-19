@@ -55,3 +55,14 @@ test('unsupported hosts cannot install', async () => {
   assert.equal((await vox.status()).state, 'unsupported');
   assert.equal((await vox.plan()).available, false);
 });
+
+test('a retry reuses verified model files without downloading them again', async t => {
+  const { root, vox, requests } = await fixture(t);
+  const options = { signal: new AbortController().signal, stage() {} };
+  await vox.install(options);
+  await rm(join(root, 'engines', 'voxcpm2', 'wanderhub-voxcpm2.json'));
+  const stages = [];
+  await vox.install({ ...options, stage: s => stages.push(s) });
+  assert.equal(requests.length, 1);
+  assert.ok(stages.includes('Reusing verified model files'));
+});

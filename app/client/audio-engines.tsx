@@ -76,51 +76,25 @@ export function EngineCard({ jobs, onChange }: { jobs: Job[]; onChange: () => vo
     catch (e) { setModelError(message(e)); } finally { setModelBusy(false); }
   };
 
-  return <div className="panel audio-engine" aria-labelledby="audio-engine-title">
-    <h2 id="audio-engine-title">Voice engine: {engine.name}</h2>
-    <p className="muted">Creates spoken narration, dialogue and voice samples from text. Zonos3-Mini runs locally on supported Apple Silicon Macs; VoiceStudio is an optional independent voice service. Installation requires your confirmation.</p>
-    <p><span className="pill" data-state={engine.state === 'ready' ? 'ready' : engine.state === 'setup' ? 'setup' : 'none'}>{engine.state === 'ready' ? 'Ready' : engine.state === 'setup' ? 'Needs setup' : 'Not available here'}</span> {engine.detail}</p>
-    <VoxCpm2Settings jobs={jobs} onChange={onChange} />
-    <section className="audio-engine-test" aria-labelledby="voicestudio-models-title">
-      <h3 id="voicestudio-models-title">VoiceStudio models · optional voice service</h3>
-      <p className="muted">Download and install voice models through a connected VoiceStudio service. Uninstall removes its model weights while the catalog entry remains available for reinstallation. Voice profiles, reference recordings and generated audio are preserved. Installing does not activate a model or change voice assignments.</p>
-      <p role="status"><span className="pill" data-state={studioStatus.state==='connected'?'ready':'none'}>{studioStatus.state==='connected'?'Connected':'Not connected'}</span> {studioStatus.error??''}</p>
-      <button type="button" disabled={busy||isPreview()} onClick={()=>void act(async()=>{})}>Refresh VoiceStudio status</button>
-      <details><summary>Connect VoiceStudio</summary><p>Run the independent VoiceStudio service on the WanderHub computer. The default address is http://127.0.0.1:3900. For a different loopback address, set WANDERHUB_VOICESTUDIO_URL in the WanderHub server environment and restart WanderHub, then refresh status.</p></details>
-      {models.length ? <ul className="audio-model-list">{models.map(model => <li key={model.repo_id}>
-        <div><strong>{model.name ?? model.repo_id}</strong><small className="muted">{model.repo_id} · {model.installed ? 'Installed' : model.catalog_available === false ? 'Unavailable upstream' : 'Available'}{model.size_on_disk_bytes ? ` · ${Math.round(model.size_on_disk_bytes/1024/1024)} MB installed` : ''}</small>
-          <small className="muted">License: {typeof model.license_info === 'string' ? model.license_info : model.license_info ? JSON.stringify(model.license_info) : 'Unknown; review upstream terms'}{model.license_acceptance ? ` · Acceptance: ${JSON.stringify(model.license_acceptance)}` : ''}</small></div>
-        {(() => { const operation=modelOperations.find(op=>op.catalog_id==='voicestudio:'+model.repo_id&&op.state==='running'); const job=operation?.job_id?jobs.find(j=>j.id===operation.job_id):undefined;
-          return job ? <div role="status"><Progress label={job.stage ?? 'Working'} done={job.done} total={job.total} />{operation?.kind==='external-install'&&<button type="button" disabled={modelBusy} onClick={() => void cancelModel(model.repo_id)}>Cancel install</button>}</div> : model.installed ? <button type="button" disabled={modelBusy||studioStatus.state!=='connected'} onClick={() => void prepareModel(model,'remove')}>Delete installed model</button>
-          : <button type="button" disabled={modelBusy || studioStatus.state!=='connected' || model.catalog_available === false || model.supported === false} onClick={() => void prepareModel(model,'install')}>{model.incomplete ? 'Repair installation…' : 'Download & install…'}</button>
-        })()}
-      </li>)}</ul> : <p className="muted">{isPreview()?'VoiceStudio is not connected in this web preview. Open local WanderHub and connect the service to discover its models.':'No VoiceStudio model catalog is available. Connect the independent service locally to discover models and supported installation actions.'}</p>}
-      {modelError && <p role="alert" className="audio-error">{modelError}</p>}
-      {modelPlan && <div className="audio-model-backdrop"><div className="audio-model-confirm" role="dialog" aria-modal="true" aria-labelledby="voice-model-confirm-title">
-        <h4 id="voice-model-confirm-title">Confirm {modelPlan.action}: {modelPlan.name}</h4>
-        <dl><dt>Model</dt><dd>{modelPlan.repoId}</dd><dt>Version</dt><dd>{modelPlan.version ?? 'Unknown; resolved by VoiceStudio at installation'}</dd>
-          <dt>Verified source</dt><dd>{modelPlan.source ?? 'VoiceStudio catalog'}</dd>
-          <dt>Download</dt><dd>{modelPlan.action === 'install' ? modelPlan.downloadBytes == null ? 'Unknown' : `${modelPlan.downloadSizeApproximate ? 'About ' : ''}${(modelPlan.downloadBytes/1024/1024).toFixed(1)} MB` : 'None'}</dd>
-          <dt>Installed size</dt><dd>{modelPlan.action === 'remove' ? modelPlan.installedBytes == null ? 'Unknown' : `${(modelPlan.installedBytes/1024/1024).toFixed(1)} MB` : 'Unknown until installed'}</dd>
-          <dt>Install location</dt><dd>{modelPlan.installLocation ?? 'VoiceStudio-managed location'}</dd>
-          <dt>Compatibility</dt><dd>{modelPlan.compatibility?.supported === true ? `VoiceStudio reports supported${modelPlan.compatibility.platforms ? ` · ${JSON.stringify(modelPlan.compatibility.platforms)}` : ''}` : modelPlan.compatibility?.supported === false ? 'VoiceStudio reports unsupported' : 'Unknown; VoiceStudio did not report compatibility'}</dd>
-          <dt>Runtime use</dt><dd>{modelPlan.active ? `Currently selected in VoiceStudio (${modelPlan.activeEngine ?? 'engine unknown'})` : modelPlan.activeKnown ? 'Not currently selected' : 'Unknown; VoiceStudio did not report its active model'}</dd>
-          <dt>License details</dt><dd>{modelPlan.license ? JSON.stringify(modelPlan.license) : 'Unknown. Review the model provider terms before use.'}</dd>
-          <dt>License dependencies</dt><dd>{modelPlan.dependencies?.length ? JSON.stringify(modelPlan.dependencies) : 'None reported'}{modelPlan.licenseDependenciesComplete === false ? ' · dependency disclosure incomplete' : ''}</dd>
-          <dt>Existing voice versions</dt><dd>{modelPlan.references} retain this model assignment.</dd></dl>
-        <p>{modelPlan.consequence}</p><p className="muted">VoiceStudio performs the operation in its managed model directory. WanderHub does not claim unknown or noncommercial rights as commercial permission.</p>
-        {modelPlan.action === 'install' && <label className="clone-consent"><input type="checkbox" checked={licenseAcknowledged} onChange={e => setLicenseAcknowledged(e.target.checked)} /><span>I reviewed the model and dependency license disclosures. I understand this is not a grant of commercial rights.</span></label>}
-        {modelPlan.action === 'remove' && (modelPlan.active || !modelPlan.activeKnown) && <p role="alert" className="audio-error">{modelPlan.active ? 'Switch away from this model in VoiceStudio before uninstalling it.' : 'VoiceStudio did not report its active model, so removal is paused.'}</p>}
-        <div className="inline"><button type="button" className="primary" disabled={modelBusy || modelPlan.action === 'install' && !licenseAcknowledged || modelPlan.action === 'remove' && (!modelPlan.activeKnown || modelPlan.active)} onClick={() => void runModelPlan()}>{modelBusy ? 'Working…' : 'Confirm and continue'}</button><button type="button" disabled={modelBusy} onClick={() => setModelPlan(null)}>Cancel</button></div>
-      </div></div>}
-    </section>
-    <p className="muted">Checked languages: {engine.languages.verified.map(l => names[l] ?? l).join(', ')}. Not yet checked: {engine.languages.untested.map(l => names[l] ?? l).join(', ')}.
-      {' '}Licence: code {engine.licence.code}, model {engine.licence.weights}. {engine.verification}{engine.version ? ` Version ${engine.version}.` : ''}</p>
-    <section className="audio-engine-download" aria-label="Zonos installation controls"><h3>Zonos3-Mini installation</h3><p className="muted">Download and install sets up the engine and its model files. Delete installed model files keeps the engine runtime, saved voices, recordings, project assignments and Zonos catalog entry. Download again to restore generation.</p>
-      {(isPreview()||engine.state==='unsupported')&&<><button type="button" disabled>Download &amp; install Zonos3-Mini</button><p className="muted">{isPreview()?'Installation requires local WanderHub on a supported Apple Silicon Mac.':'Zonos3-Mini installation requires an Apple Silicon Mac.'}</p></>}
+  return <div className="audio-engine audio-engine-catalog" aria-labelledby="audio-engine-title">
+    <header className="audio-catalog-heading">
+      <div><span className="eyebrow">VOICE GENERATION</span><h2 id="audio-engine-title">Voice engines</h2>
+        <p className="muted">Choose and manage local voice engines. Your saved voices keep their original engine and model.</p></div>
+    </header>
+    <div className="audio-engine-cards">
+      <VoxCpm2Settings jobs={jobs} onChange={onChange} />
+      <section className="panel audio-engine-card" aria-labelledby="zonos-card-title">
+        <div className="audio-card-heading"><span className="eyebrow">APPLE SILICON</span><h3 id="zonos-card-title">{engine.name}</h3></div>
+        <p className="muted">Local voice cloning and narration on supported Apple Silicon Macs.</p>
+        <p><span className="pill" data-state={engine.state === 'ready' ? 'ready' : engine.state === 'setup' ? 'setup' : 'none'}>{engine.state === 'ready' ? 'Ready' : engine.state === 'setup' ? 'Needs setup' : 'Not available here'}</span></p>
+        <p className="muted">{engine.detail}</p>
+    <details><summary>Engine details and licenses</summary><p className="muted">Checked languages: {engine.languages.verified.map(l => names[l] ?? l).join(', ')}. Not yet checked: {engine.languages.untested.map(l => names[l] ?? l).join(', ')}.
+      {' '}Licence: code {engine.licence.code}, model {engine.licence.weights}. {engine.verification}{engine.version ? ` Version ${engine.version}.` : ''}</p></details>
+    {engine.state !== 'unsupported' && <section className="audio-engine-download" aria-label="Zonos installation controls"><h3>Zonos3-Mini installation</h3><p className="muted">Download and install sets up the engine and its model files. Delete installed model files keeps the engine runtime, saved voices, recordings, project assignments and Zonos catalog entry. Download again to restore generation.</p>
+      {isPreview()&&<><button type="button" disabled>Download &amp; install Zonos3-Mini</button><p className="muted">{isPreview()?'Installation requires local WanderHub on a supported Apple Silicon Mac.':'Zonos3-Mini installation requires an Apple Silicon Mac.'}</p></>}
       <button type="button" disabled={busy||isPreview()||!engine.removal?.available} onClick={()=>void act(async()=>setRemovePlan(await request('/audio-production/engines/zonos3/remove/plan',{})))}>Delete installed model files</button>
       {!engine.removal?.available&&<p className="muted">{isPreview()?'Deletion is unavailable in this web preview.':engine.removal?.reason??'Only verified WanderHub-managed model files can be deleted. External installations can be disconnected below.'}</p>}
-    </section>
+    </section>}
     {removePlan&&<div className="audio-model-backdrop"><div className="audio-model-confirm" role="dialog" aria-modal="true" aria-labelledby="zonos-remove-title"><h3 id="zonos-remove-title">Delete Zonos3-Mini model files?</h3><p>Deletes only verified managed checkpoint files ({Math.round(removePlan.bytes/1024**2)} MB). The Zonos entry remains available to reinstall. Generation is unavailable until its model files are restored.</p><p>Preserved: {removePlan.preserve.join(', ')}.</p>{error&&<p role="alert">{error}</p>}<button type="button" disabled={busy} onClick={()=>void act(async()=>{await request('/audio-production/engines/zonos3/remove',{planId:removePlan.planId,confirm:true});setRemovePlan(null);})}>Delete installed model files</button><button type="button" disabled={busy} onClick={()=>setRemovePlan(null)}>Cancel</button></div></div>}
     {engine.state === 'setup' && !engine.authorizationRequired && (engine.download || downloading) && <div className="audio-engine-download">
       {downloading ? <div role="status"><Progress label={download.stage ?? 'Downloading'} done={download.done} total={download.total} />
@@ -151,5 +125,40 @@ export function EngineCard({ jobs, onChange }: { jobs: Job[]; onChange: () => vo
         {job && job.state !== 'running' && <p role="status" className={job.state === 'completed' ? 'audio-note' : 'audio-error'}>{job.state === 'completed' ? 'Done. The clip is in Recordings and videos below.' : job.state === 'cancelled' ? 'The test was cancelled.' : job.detail ?? 'The test failed.'}</p>}
         {generated > 0 && <p className="muted">{generated} generated clip{generated === 1 ? '' : 's'} in the library.</p>}</>}
     </div>}
+    </section>
+    <section className="panel audio-engine-card audio-studio-card" aria-labelledby="voicestudio-models-title">
+      <div className="audio-card-heading"><span className="eyebrow">EXTERNAL SERVICE</span><h3 id="voicestudio-models-title">VoiceStudio</h3></div>
+      <p className="muted">Manage models through the optional local VoiceStudio service. Installing preserves saved voices and assignments.</p>
+      <p role="status"><span className="pill" data-state={studioStatus.state==='connected'?'ready':'none'}>{studioStatus.state==='connected'?'Connected':'Not connected'}</span> {studioStatus.error??''}</p>
+      <button type="button" disabled={busy||isPreview()} onClick={()=>void act(async()=>{})}>Refresh VoiceStudio status</button>
+      <details><summary>Connect VoiceStudio</summary><p>Run the independent VoiceStudio service on the WanderHub computer. The default address is http://127.0.0.1:3900. For a different loopback address, set WANDERHUB_VOICESTUDIO_URL in the WanderHub server environment and restart WanderHub, then refresh status.</p></details>
+      {models.length ? <ul className="audio-model-list">{models.map(model => <li key={model.repo_id}>
+        <div><strong>{model.name ?? model.repo_id}</strong><small className="muted">{model.repo_id} · {model.installed ? 'Installed' : model.catalog_available === false ? 'Unavailable upstream' : 'Available'}{model.size_on_disk_bytes ? ` · ${Math.round(model.size_on_disk_bytes/1024/1024)} MB installed` : ''}</small>
+          <small className="muted">License: {typeof model.license_info === 'string' ? model.license_info : model.license_info ? JSON.stringify(model.license_info) : 'Unknown; review upstream terms'}{model.license_acceptance ? ` · Acceptance: ${JSON.stringify(model.license_acceptance)}` : ''}</small></div>
+        {(() => { const operation=modelOperations.find(op=>op.catalog_id==='voicestudio:'+model.repo_id&&op.state==='running'); const job=operation?.job_id?jobs.find(j=>j.id===operation.job_id):undefined;
+          return job ? <div role="status"><Progress label={job.stage ?? 'Working'} done={job.done} total={job.total} />{operation?.kind==='external-install'&&<button type="button" disabled={modelBusy} onClick={() => void cancelModel(model.repo_id)}>Cancel install</button>}</div> : model.installed ? <button type="button" disabled={modelBusy||studioStatus.state!=='connected'} onClick={() => void prepareModel(model,'remove')}>Delete installed model</button>
+          : <button type="button" disabled={modelBusy || studioStatus.state!=='connected' || model.catalog_available === false || model.supported === false} onClick={() => void prepareModel(model,'install')}>{model.incomplete ? 'Repair installation…' : 'Download & install…'}</button>
+        })()}
+      </li>)}</ul> : <p className="muted">{isPreview()?'VoiceStudio is not connected in this web preview. Open local WanderHub and connect the service to discover its models.':'No VoiceStudio model catalog is available. Connect the independent service locally to discover models and supported installation actions.'}</p>}
+      {modelError && <p role="alert" className="audio-error">{modelError}</p>}
+      {modelPlan && <div className="audio-model-backdrop"><div className="audio-model-confirm" role="dialog" aria-modal="true" aria-labelledby="voice-model-confirm-title">
+        <h4 id="voice-model-confirm-title">Confirm {modelPlan.action}: {modelPlan.name}</h4>
+        <dl><dt>Model</dt><dd>{modelPlan.repoId}</dd><dt>Version</dt><dd>{modelPlan.version ?? 'Unknown; resolved by VoiceStudio at installation'}</dd>
+          <dt>Verified source</dt><dd>{modelPlan.source ?? 'VoiceStudio catalog'}</dd>
+          <dt>Download</dt><dd>{modelPlan.action === 'install' ? modelPlan.downloadBytes == null ? 'Unknown' : `${modelPlan.downloadSizeApproximate ? 'About ' : ''}${(modelPlan.downloadBytes/1024/1024).toFixed(1)} MB` : 'None'}</dd>
+          <dt>Installed size</dt><dd>{modelPlan.action === 'remove' ? modelPlan.installedBytes == null ? 'Unknown' : `${(modelPlan.installedBytes/1024/1024).toFixed(1)} MB` : 'Unknown until installed'}</dd>
+          <dt>Install location</dt><dd>{modelPlan.installLocation ?? 'VoiceStudio-managed location'}</dd>
+          <dt>Compatibility</dt><dd>{modelPlan.compatibility?.supported === true ? `VoiceStudio reports supported${modelPlan.compatibility.platforms ? ` · ${JSON.stringify(modelPlan.compatibility.platforms)}` : ''}` : modelPlan.compatibility?.supported === false ? 'VoiceStudio reports unsupported' : 'Unknown; VoiceStudio did not report compatibility'}</dd>
+          <dt>Runtime use</dt><dd>{modelPlan.active ? `Currently selected in VoiceStudio (${modelPlan.activeEngine ?? 'engine unknown'})` : modelPlan.activeKnown ? 'Not currently selected' : 'Unknown; VoiceStudio did not report its active model'}</dd>
+          <dt>License details</dt><dd>{modelPlan.license ? JSON.stringify(modelPlan.license) : 'Unknown. Review the model provider terms before use.'}</dd>
+          <dt>License dependencies</dt><dd>{modelPlan.dependencies?.length ? JSON.stringify(modelPlan.dependencies) : 'None reported'}{modelPlan.licenseDependenciesComplete === false ? ' · dependency disclosure incomplete' : ''}</dd>
+          <dt>Existing voice versions</dt><dd>{modelPlan.references} retain this model assignment.</dd></dl>
+        <p>{modelPlan.consequence}</p><p className="muted">VoiceStudio performs the operation in its managed model directory. WanderHub does not claim unknown or noncommercial rights as commercial permission.</p>
+        {modelPlan.action === 'install' && <label className="clone-consent"><input type="checkbox" checked={licenseAcknowledged} onChange={e => setLicenseAcknowledged(e.target.checked)} /><span>I reviewed the model and dependency license disclosures. I understand this is not a grant of commercial rights.</span></label>}
+        {modelPlan.action === 'remove' && (modelPlan.active || !modelPlan.activeKnown) && <p role="alert" className="audio-error">{modelPlan.active ? 'Switch away from this model in VoiceStudio before uninstalling it.' : 'VoiceStudio did not report its active model, so removal is paused.'}</p>}
+        <div className="inline"><button type="button" className="primary" disabled={modelBusy || modelPlan.action === 'install' && !licenseAcknowledged || modelPlan.action === 'remove' && (!modelPlan.activeKnown || modelPlan.active)} onClick={() => void runModelPlan()}>{modelBusy ? 'Working…' : 'Confirm and continue'}</button><button type="button" disabled={modelBusy} onClick={() => setModelPlan(null)}>Cancel</button></div>
+      </div></div>}
+    </section>
+    </div>
   </div>;
 }

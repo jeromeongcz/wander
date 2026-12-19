@@ -18,7 +18,7 @@ async function fetchPinnedArtifact(url,fetchFn,signal,hosts){
     if(!location)throw new Error('Artifact source returned a redirect without a destination.');
     let next;try{next=new URL(location,current);}catch{throw new Error('Artifact source returned an invalid redirect.');}
     if(next.protocol!=='https:'||next.username||next.password||!hosts.has(next.hostname.toLowerCase()))
-      throw new Error('Artifact source redirected to an unapproved host.');
+      throw new Error(`Artifact source redirected to an unapproved host (${next.hostname}). The download was stopped.`);
     await response.body?.cancel().catch(()=>{});
     current=next;
   }

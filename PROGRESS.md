@@ -1,3 +1,10 @@
+## Voice engine layout and installer feedback (2026-12-19)
+
+- Reorganized Voice generation into responsive VoxCPM2, ZONOS3-Mini and VoiceStudio cards. Unsupported Zonos controls are hidden and technical details are expandable.
+- Fixed selection of the latest VoxCPM2 installation job. Historical failures are collapsed and dismissible; current failures remain visible. Retries reuse verified model files.
+- Rejected redirects now report only the hostname, omitting signed URL parameters. HTTPS allowlisting and model integrity checks remain in force.
+- Targeted server tests and TypeScript checks pass. Browser tests were added for desktop and mobile widths but could not run here because the Chromium executable is missing.
+
 ## VoxCPM2 download redirect fix (2026-12-19)
 
 - Verified that the pinned VoxCPM2 model files redirect from Hugging Face to `us.aws.cdn.hf.co`. Added that exact HTTPS host to the verified download allowlist. Size and SHA-256 checks remain mandatory.
