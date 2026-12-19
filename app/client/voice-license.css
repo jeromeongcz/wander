@@ -1,0 +1,4 @@
+/* VoiceStudio license disclosures stay compact in the model catalog. */
+.voice-license-details { font-size: 12px; overflow-wrap: anywhere; }
+.voice-license-details summary { cursor: pointer; color: var(--accent); }
+.voice-license-details p { margin: 6px 0; }
