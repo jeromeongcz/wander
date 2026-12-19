@@ -1,5 +1,9 @@
 /** Allowlisted, deterministic effects supported by the shared preview and HyperFrames renderer. */
 export const motionEffectCatalog = [
+  {id:'subject.glow',name:'Soft subject glow',kind:'subject-glow',description:'A pulsing halo around the approved subject mask.',category:'Subject',directional:false},
+  {id:'subject.outline',name:'Subject outline',kind:'subject-outline',description:'A crisp golden outline around the selected silhouette.',category:'Subject',directional:false},
+  {id:'subject.warm-light',name:'Warm subject light',kind:'subject-warm',description:'A warm light pulse confined to the selected subject.',category:'Subject',directional:false},
+  {id:'subject.focus',name:'Dim background',kind:'subject-focus',description:'Darkens the surroundings while leaving the selected subject clear.',category:'Subject',directional:false},
   {id:'atmosphere.fog',name:'Drifting fog',kind:'fog',description:'Soft ground-level fog drifting across the frame.',category:'Atmosphere',directional:false},
   {id:'atmosphere.smoke',name:'Smoke',kind:'smoke',description:'Rising, drifting wisps of smoke across the frame.',category:'Atmosphere',directional:false},
   {id:'atmosphere.clouds',name:'Moving clouds',kind:'clouds',description:'Slow cloud bands moving across the sky.',category:'Atmosphere',directional:true},
@@ -17,6 +21,7 @@ export const motionEffectCatalog = [
 export type MotionEffectPreset=typeof motionEffectCatalog[number];
 export type MotionEffectConfig={id:string;presetId:MotionEffectPreset['id'];start:number;end:number;intensity:number;direction:number;speed:number};
 export type MotionEffectInstance=MotionEffectConfig&{shotId:string;name:string;sourceJob?:string;request?:string};
+export const isSubjectEffect=(id:string)=>id.startsWith('subject.');
 export const motionEffectById=new Map(motionEffectCatalog.map(item=>[item.id,item]));
 
 export function validateMotionEffect(value:unknown,seconds:number):MotionEffectConfig {
