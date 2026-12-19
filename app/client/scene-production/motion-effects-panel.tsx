@@ -65,8 +65,26 @@ export function MotionEffectsPanel({production:p}:{production:Production}){
   };
   const remove=(instanceId:string)=>void act('Removing motion effect','/effects/remove',{instanceId});
   return <section className="motion-effects-workflow" aria-label="Visual motion effects">
+    <details className="panel sam2-workflow" open>
+      <summary><span className="motion-workflow-heading"><span className="motion-step-number">1</span><span><strong>Target a character or object</strong><small>Mark, review and move a subject in the selected shot</small></span></span></summary>
+      <p className="muted">Choose one shot, mark the subject, and inspect its mask. Apply an effect after approval. Set up the runtime and checkpoints in Settings → Production.</p>
+      {targetShots.length>1&&<label>Shot to target<select value={subjectShotId??''} onChange={event=>setSubjectChoice(event.target.value)}>
+        <option value="">Choose a shot</option>{targetShots.map(q=><option key={q.id} value={q.id}>{q.sceneTitle} · {q.title}</option>)}
+      </select></label>}
+      {!targetShots.length&&<p className="muted">Select a scene or shot above to target a subject.</p>}
+      <Sam2SubjectMaskPanel projectId={project.id} shotId={subjectShotId} shotSeconds={targetShots.find(q=>q.id===subjectShotId)?.seconds} frames={sheet?.assets??[]}
+        onApply={(maskId,presetId,motionOptions)=>{if(subjectShotId)void act('Applying subject effect','/effects/library',{confirm:true,shotIds:[subjectShotId],presetId,intensity,direction,speed,maskId,motionOptions});}}/>
+    </details>
+    <section className="panel motion-effect-preview">
+      <h3>Preview the selected shot</h3>
+      <p className="muted">Check the motion in the scene preview after applying it. This does not approve the shot.</p>
+      {targetShots.length>1&&<label>Shot to preview<select value={previewShot} onChange={event=>setPreviewChoice(event.target.value)}>
+        <option value="">Choose a shot</option>{targetShots.map(q=><option key={q.id} value={q.id}>{q.sceneTitle} · {q.title}</option>)}
+      </select></label>}
+      <button type="button" disabled={busy||!previewShot} onClick={()=>void act('Preparing effect preview','/preview',{shotId:previewShot,fps,visualOnly:true},true)}>Preview Effect</button>
+    </section>
     <section className="panel motion-effects-request">
-      <div className="line"><h2><Sparkles size={18}/> Describe the effect</h2><small>AI suggestion · local rendering</small></div>
+      <div className="line"><h2><span className="motion-step-number">2</span><Sparkles size={18}/> Describe the effect</h2><small>AI suggestion · local rendering</small></div>
       <p className="muted">Describe the look you want. WanderHub will suggest allowlisted effects; review them before applying. Existing artwork, script, movement, camera, and shot duration stay unchanged.</p>
       <label>Visual effect request<textarea aria-label="Visual effect request" maxLength={1200} rows={3} value={requestText} onChange={event=>setRequestText(event.target.value)} placeholder="Add a gentle mist drifting across the village street, with a few warm embers near the lantern."/></label>
       <label>Apply suggestions to<select aria-label="Effect scope" value={scope} onChange={event=>setScope(event.target.value as typeof scope)}>
@@ -89,31 +107,13 @@ export function MotionEffectsPanel({production:p}:{production:Production}){
         <button type="button" className="primary" disabled={busy||proposal.stale||proposal.applied||!chosen.length} onClick={applyProposal}>Apply selected effects</button>
       </section>}
     </section>
-    <details className="panel sam2-workflow">
-      <summary><strong>Target a character or object</strong><small>SAM 2 · optional subject masks and tracking</small></summary>
-      <p className="muted">Choose one shot, mark the subject, and inspect its mask. Apply an effect after approval. Set up the runtime and checkpoints in Settings → Production.</p>
-      {targetShots.length>1&&<label>Shot to target<select value={subjectShotId??''} onChange={event=>setSubjectChoice(event.target.value)}>
-        <option value="">Choose a shot</option>{targetShots.map(q=><option key={q.id} value={q.id}>{q.sceneTitle} · {q.title}</option>)}
-      </select></label>}
-      {!targetShots.length&&<p className="muted">Select a scene or shot above to target a subject.</p>}
-      <Sam2SubjectMaskPanel projectId={project.id} shotId={subjectShotId} shotSeconds={targetShots.find(q=>q.id===subjectShotId)?.seconds} frames={sheet?.assets??[]}
-        onApply={(maskId,presetId,motionOptions)=>{if(subjectShotId)void act('Applying subject effect','/effects/library',{confirm:true,shotIds:[subjectShotId],presetId,intensity,direction,speed,maskId,motionOptions});}}/>
-    </details>
-    <details className="panel motion-effect-settings"><summary>Effect settings</summary>
+    <details className="panel motion-effect-settings"><summary>Preset settings <small>Intensity, direction and speed</small></summary>
       <label>Intensity · {Math.round(intensity*100)}%<input type="range" min="0" max="1" step=".05" value={intensity} onChange={e=>setIntensity(Number(e.target.value))}/></label>
       <label>Direction · {direction}°<input type="range" min="0" max="359" step="1" value={direction} onChange={e=>setDirection(Number(e.target.value))}/></label>
       <label>Speed · {speed.toFixed(2)}×<input type="range" min=".25" max="2" step=".25" value={speed} onChange={e=>setSpeed(Number(e.target.value))}/></label>
       <small className="muted">These settings apply to the next library effect or subject mask effect.</small>
     </details>
     <details className="panel motion-effects-library"><summary><strong>Browse Effect Library</strong><small>Built-in reusable presets</small></summary><MotionEffectLibrary onApply={applyPreset} disabled={busy||!targetIds.length}/></details>
-    <section className="panel motion-effect-preview">
-      <h3>Preview effects</h3>
-      <p className="muted">Play the saved effects for one shot in the editor preview. Save or apply changes first.</p>
-      {targetShots.length>1&&<label>Shot to preview<select value={previewShot} onChange={event=>setPreviewChoice(event.target.value)}>
-        <option value="">Choose a shot</option>{targetShots.map(q=><option key={q.id} value={q.id}>{q.sceneTitle} · {q.title}</option>)}
-      </select></label>}
-      <button type="button" disabled={busy||!previewShot} onClick={()=>void act('Preparing effect preview','/preview',{shotId:previewShot,fps,visualOnly:true},true)}>Preview Effect</button>
-    </section>
     <section className="panel motion-effects-current"><div className="line"><h3>Effects in current selection</h3><small>{currentInstances.length} active</small></div>
       {!currentInstances.length&&<p className="muted">No visual effects are applied to the current scene or shot selection.</p>}
       {currentInstances.map(({shot:target,effect})=><div className="motion-effect-row" key={effect.id}><span><strong>{motionEffectById.get(effect.presetId)?.name??effect.presetId}</strong><small>{target.title} · {effect.start.toFixed(2)}–{effect.end.toFixed(2)}s · Pending motion review</small></span><button className="icon" type="button" aria-label={'Remove '+(motionEffectById.get(effect.presetId)?.name??'effect')+' from '+target.title} disabled={busy} onClick={()=>remove(effect.id)}><Trash2 size={16}/></button></div>)}
