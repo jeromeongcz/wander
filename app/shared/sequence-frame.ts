@@ -179,6 +179,14 @@ export function drawVisualEffects(ctx:CanvasRenderingContext2D,w:number,h:number
         const x=wrap(i*w*.283+elapsed*w*.013,w),y=h*(.69+i%6*.043),r=w*(.024+.014*Math.sin(i+elapsed*2));
         effectCtx.beginPath();effectCtx.ellipse(x,y,r,r*.09,0,Math.PI,Math.PI*2);effectCtx.stroke();
       }
+    }else if(maskCanvas&&['fire','shadow','light'].includes(e.kind)){
+      // A subject mask can be anywhere in the image. Paint across the offscreen
+      // surface before masking so a fixed screen-space light cannot miss it.
+      const dark=e.kind==='shadow',warm=e.kind==='fire';
+      const pulse=warm?.42+.13*Math.sin(elapsed*16)+.05*Math.sin(elapsed*9):.28+.07*Math.sin(elapsed*3);
+      const tint=dark?'0,0,0':warm?'253,139,56':'214,231,240';
+      effectCtx.fillStyle='rgba('+tint+','+Math.max(0,Math.min(.7,pulse*e.intensity))+')';
+      effectCtx.fillRect(0,0,w,h);
     }else if(['fire','shadow','light'].includes(e.kind)){
       const dark=e.kind==='shadow',warm=e.kind==='fire',x=w*(warm?.60:.50),y=h*(warm?.73:.44),r=w*(warm?.22:.51);
       const pulse=warm?.21+.06*Math.sin(elapsed*16)+.026*Math.sin(elapsed*9):.14+.04*Math.sin(elapsed*3);
@@ -213,7 +221,10 @@ export function drawVisualEffects(ctx:CanvasRenderingContext2D,w:number,h:number
       if(placements&&source&&!placement)continue;
       if(placement){const g=placement.crop;effectCtx.drawImage(mask,g.x,g.y,g.width,g.height,placement.x,placement.y,placement.width,placement.height);}
       else effectCtx.drawImage(mask,0,0,w,h);
+      ctx.save();
+      if(e.kind==='fire'||e.kind==='light')ctx.globalCompositeOperation='screen';
       ctx.drawImage(maskCanvas,0,0);
+      ctx.restore();
     }
   }
 }
