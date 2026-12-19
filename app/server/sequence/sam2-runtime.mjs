@@ -8,11 +8,28 @@ import { join, resolve } from 'node:path';
 import { cleanEnvironment } from '../platform.mjs';
 import { createGlobalJobs } from '../audio-production/jobs.mjs';
 import { SAM2_UPSTREAM } from './sam2-catalog.mjs';
+import { inspectSam2Wsl, validSam2Distro, wslArgs, wslExec, WSL_INSTALL, WSL_CANCEL } from './sam2-wsl.mjs';
 
 const exec=promisify(execFile);
 const uuid=/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const fail=(message,status=409)=>Object.assign(new Error(message),{status});
 const supported=(platform,arch)=>(platform==='darwin'&&arch==='arm64')||(platform==='linux'&&arch==='x64');
+
+function runWslInstall(distro,id,{signal,runWsl=wslExec}){
+  return new Promise((resolve,reject)=>{
+    const child=spawn('wsl.exe',wslArgs(distro,['python3','-c',WSL_INSTALL,id,SAM2_UPSTREAM.revision]),{windowsHide:true,env:cleanEnvironment(process.env,'win32'),stdio:['ignore','ignore','pipe']});
+    let errorText='';
+    const cancel=()=>{void runWsl(wslArgs(distro,['python3','-c',WSL_CANCEL,id]),{timeout:20000}).catch(()=>{});};
+    if(signal.aborted)cancel();else signal.addEventListener('abort',cancel,{once:true});
+    child.stderr.on('data',chunk=>{errorText=(errorText+chunk).slice(-1500);});
+    child.once('error',reject);
+    child.once('close',code=>{
+      signal.removeEventListener('abort',cancel);
+      if(code===0)resolve();
+      else reject(new Error(signal.aborted?'Runtime installation cancelled.':errorText.slice(-500)||'WSL runtime installation failed.'));
+    });
+  });
+}
 
 function runStep(command,args,{env,signal}){
   return new Promise((resolve,reject)=>{
@@ -30,9 +47,10 @@ function runStep(command,args,{env,signal}){
 
 /** Installs an isolated, explicitly confirmed Python environment. Never changes system Python. */
 export function createSam2RuntimeInstaller({store,dir,publish=()=>{},resourceManager,platform=process.platform,arch=process.arch,
-  env=process.env,run=runStep,checkGit=async()=>exec('git',['--version'],{env:cleanEnvironment(env,platform),timeout:10000}),probe=async command=>(await exec(command,['-c','import sys; print(".".join(map(str,sys.version_info[:3])))'],{env:cleanEnvironment(env,platform),timeout:10000})).stdout.trim(),
+  env=process.env,run=runStep,runWsl=wslExec,installWsl=runWslInstall,checkGit=async()=>exec('git',['--version'],{env:cleanEnvironment(env,platform),timeout:10000}),probe=async command=>(await exec(command,['-c','import sys; print(".".join(map(str,sys.version_info[:3])))'],{env:cleanEnvironment(env,platform),timeout:10000})).stdout.trim(),
   freeBytes=async root=>{const s=await statfs(root);return Number(s.bavail)*Number(s.bsize);}}){
   const root=resolve(dir,'runtimes','sam2'), pointer=join(root,'current.json');
+  const wslPointer=join(root,'current-wsl.json');
   const jobs=createGlobalJobs({store,publish});let active=null;
   store.run("UPDATE jobs SET state='interrupted',stage='Interrupted',detail='SAM 2 runtime installation stopped when WanderHub closed.' WHERE name='Install SAM 2 runtime' AND state='running'");
   function python(){
@@ -47,18 +65,34 @@ export function createSam2RuntimeInstaller({store,dir,publish=()=>{},resourceMan
       const command=join(folder,'venv','bin','python');accessSync(command,constants.X_OK);return command;
     }catch{return null;}
   }
-  function plan(){
-    const available=supported(platform,arch);
+  function wslRuntime(){
+    if(platform!=='win32')return null;
+    try{
+      if(realpathSync(root)!==root||!lstatSync(wslPointer).isFile()||lstatSync(wslPointer).isSymbolicLink())return null;
+      const receipt=JSON.parse(readFileSync(wslPointer,'utf8'));
+      return uuid.test(receipt.id)&&validSam2Distro(receipt.distro)&&receipt.revision===SAM2_UPSTREAM.revision?receipt:null;
+    }catch{return null;}
+  }
+  async function checkWsl(){
+    if(platform!=='win32'||arch!=='x64')return {available:false,distros:[],detail:'WSL integration requires Windows x64.'};
+    return inspectSam2Wsl(runWsl);
+  }
+  function plan({distro}={}){
+    const windows=platform==='win32'&&arch==='x64';
+    const available=supported(platform,arch)||(windows&&validSam2Distro(distro));
     const details={platform,arch,revision:SAM2_UPSTREAM.revision,available,root,
       python:'Python 3.10–3.12 and git must already be available on PATH.',
       packages:platform==='linux'?'PyTorch 2.5.1 CPU, TorchVision 0.20.1 CPU, SAM 2 pinned source':'PyTorch 2.5.1, TorchVision 0.20.1, SAM 2 pinned source',
       sources:['https://pypi.org','https://github.com/facebookresearch/sam2',...(platform==='linux'?['https://download.pytorch.org/whl/cpu']:[])],
       requiredFreeBytes:8_000_000_000,
-      consequence:available?'Creates a private Python environment and downloads packages and pinned SAM 2 code. Model checkpoints are installed separately.':'Runtime installation supports Apple Silicon macOS or Linux x64. On Windows run WanderHub and SAM 2 inside WSL.'};
+      consequence:available?'Creates a private Python environment and downloads packages and pinned SAM 2 code. Model checkpoints are installed separately.':windows?'Check WSL and select a ready Ubuntu distribution first.':'Runtime installation requires Apple Silicon macOS or Linux x64.'};
+    if(windows)Object.assign(details,{distro:validSam2Distro(distro)?distro:null,python:'Ubuntu x64 with Python 3.10–3.12, python3-venv and git.',root:'Ubuntu home · ~/.local/share/wanderhub/sam2',packages:'PyTorch 2.5.1 CPU, TorchVision 0.20.1 CPU, pinned SAM 2 source',
+      sources:['https://pypi.org','https://download.pytorch.org/whl/cpu','https://github.com/facebookresearch/sam2'],
+      consequence:available?'Installs a private CPU runtime in the selected Ubuntu WSL distribution. Models remain in WanderHub on Windows.':'Check WSL and select a ready Ubuntu distribution first.'});
     return {...details,planId:createHash('sha256').update(JSON.stringify(details)).digest('hex')};
   }
-  async function install({confirm,planId,licenseAcknowledged}={}){
-    const p=plan();
+  async function install({confirm,planId,licenseAcknowledged,distro}={}){
+    const p=plan({distro});
     if(!p.available)throw fail(p.consequence);
     if(confirm!==true||licenseAcknowledged!==true||planId!==p.planId)throw fail('Review and confirm the SAM 2 runtime installation first.',400);
     if(active)throw fail('A SAM 2 runtime installation is already running.');
@@ -70,6 +104,20 @@ export function createSam2RuntimeInstaller({store,dir,publish=()=>{},resourceMan
       let folder=null;
       const beat=setInterval(()=>resourceManager?.heartbeat(owner),10000);
       try{
+        if(platform==='win32'){
+          const info=await checkWsl();
+          if(!info.distros.some(item=>item.name===distro&&item.ready))throw new Error('Select a ready Ubuntu WSL distribution and check its prerequisites.');
+          await mkdir(root,{recursive:true,mode:0o700});
+          if(await realpath(root)!==root)throw new Error('The managed runtime folder cannot be a symbolic link.');
+          const id=randomUUID();
+          jobs.stageJob(jobId,'Installing CPU runtime in '+distro,1,5);
+          await installWsl(distro,id,{signal:controller.signal,runWsl});
+          const temp=join(root,'current-wsl-'+randomUUID()+'.json');
+          await writeFile(temp,JSON.stringify({id,distro,revision:SAM2_UPSTREAM.revision}),{mode:0o600,flag:'wx'});
+          await rename(temp,wslPointer);
+          jobs.endJob(jobId,'completed','WSL runtime installed — inference unvalidated',null,5);
+          return;
+        }
         const version=await probe('python3');
         if(!/^3\.(10|11|12)\./.test(version))throw new Error('Install Python 3.10–3.12 and make python3 available on PATH.');
         await checkGit();
@@ -103,8 +151,8 @@ export function createSam2RuntimeInstaller({store,dir,publish=()=>{},resourceMan
   function cancel(){if(!active)return {cancelled:false};active.controller.abort();return {cancelled:true,jobId:active.jobId};}
   function status(){
     const job=store.get("SELECT id,state,stage,done,total,detail FROM jobs WHERE name='Install SAM 2 runtime' ORDER BY created DESC LIMIT 1");
-    return {available:supported(platform,arch),installed:!!python(),job:job??null};
+    return {available:supported(platform,arch)||platform==='win32'&&arch==='x64',installed:!!(python()||wslRuntime()),backend:platform==='win32'?'wsl':'native',wsl:wslRuntime(),job:job??null};
   }
   async function close(){const current=active;if(current){current.controller.abort();await current.promise;}}
-  return {plan,install,cancel,python,status,close};
+  return {plan,install,cancel,python,wslRuntime,checkWsl,runWsl,status,close};
 }

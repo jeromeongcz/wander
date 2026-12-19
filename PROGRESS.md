@@ -3745,3 +3745,8 @@ Validation is limited to fixture-based lifecycle, tracking, mask review, transfe
 - Pinned release filenames, sizes and SHA-256 values match GitHub release metadata. Checksums are displayed for manual verification. The browser download is not verified by WanderHub.
 - Clarified the local server requirement and corrected outdated preview test selectors. Targeted tests and typecheck passed. The preview build passed, but the browser test was skipped because a working Chromium executable was unavailable here. Windows connection remains unverified.
 
+## SAM 2 Windows WSL bridge (2026-12-19)
+
+- Added explicit Ubuntu WSL discovery, prerequisite checks, reviewed CPU runtime installation, and Windows-to-WSL path translation for image segmentation and video tracking. WanderHub and checkpoints remain on Windows.
+- WSL and Ubuntu are installed by the user. The private Python runtime lives in the selected Ubuntu home and is excluded from portable backups; restore requires setup on the destination.
+- Targeted tests and TypeScript checks pass using mocked WSL commands. Physical Windows/WSL installation, inference and cancellation remain unverified.

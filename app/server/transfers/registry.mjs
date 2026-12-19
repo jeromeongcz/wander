@@ -36,6 +36,7 @@ export function workspacePolicy(path) {
   if (path.startsWith('native-render/')) return {module:'video-projects', policy:'rebuild'};
   if (path.startsWith('engines/') || path.startsWith('models/')) return {module:'audio-production', policy:'installation-review'};
   if (path.startsWith('managed-models/')) return {module:'audio-production', policy:'installation-review'};
+  if (path.startsWith('runtimes/')) return {module:'audio-production', policy:'installation-review'};
   if (path.startsWith('db-backups/') || path.startsWith('plan-repair-backups/') || path === 'wanderer.sqlite.before-voice-safeguards') return {module:'system', policy:'recovery-review'};
   return {module:null, policy:'unclassified'};
 }

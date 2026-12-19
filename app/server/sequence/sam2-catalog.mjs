@@ -12,7 +12,7 @@ const entry=(id,name,revision,filename,bytes,sha256)=>Object.freeze({
   artifactSource:`https://huggingface.co/facebook/${id}/resolve/${revision}/${filename}`,
   artifact:Object.freeze({version:revision,url:`https://huggingface.co/facebook/${id}/resolve/${revision}/${filename}`,filename,bytes,sha256}),
   downloadBytes:bytes,installedBytes:bytes,temporaryBytes:bytes,dependencies:Object.freeze(['sam2-runtime-manual']),
-  operatingSystems:Object.freeze(['darwin','linux']),architectures:Object.freeze(['arm64','x64']),
+  operatingSystems:Object.freeze(['darwin','linux','win32']),architectures:Object.freeze(['arm64','x64']),
   cpuRequirements:'Unknown; benchmark required',gpuRequirements:'Optional accelerator support depends on the installed PyTorch build.',
   minimumRamBytes:null,minimumVramBytes:null,requiredAcceleration:null,
   capabilities:Object.freeze(['image-segmentation','video-object-tracking']),languages:Object.freeze([]),
@@ -31,6 +31,6 @@ export const SAM2_UPSTREAM={
   revision:'2b90b9f5ceec907a1c18123530e92e794ad901a4',
   license:'Apache-2.0',
   python:'>=3.10',torch:'>=2.5.1',torchvision:'>=0.20.1',
-  windows:'Upstream recommends WSL with Ubuntu; native Windows support is not claimed.',
-  install:'Install the private runtime from WanderHub on Apple Silicon macOS or Linux x64. Python 3.10–3.12 and git must be available first. On Windows, run WanderHub inside WSL.',
+  windows:'Windows x64 uses an Ubuntu WSL CPU runtime. Native Windows inference is not used.',
+  install:'Install the private runtime from WanderHub. On Windows, check WSL and select a ready Ubuntu distribution first.',
 };
