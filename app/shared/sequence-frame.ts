@@ -22,7 +22,7 @@ export function mapSequenceLayerFrames(layer:Layer,map:(frame:PreparedFrame)=>Pr
     transitions:layer.actionSchedule.transitions.map(t=>({...t,from:convert(t.from),to:convert(t.to)}))
   }}:{})};
 }
-export type Effect={id?:string;presetId?:string;maskSrc?:string;maskSourceSrc?:string;maskVideoId?:string;maskFrames?:{src:string;at:number;sourceSrc?:string}[];start:number;end:number;kind:'fog'|'rain'|'snow'|'embers'|'wind'|'water'|'water-flow'|'clouds'|'fire'|'shadow'|'light';intensity:number;direction?:number;speed?:number};
+export type Effect={id?:string;presetId?:string;maskSrc?:string;maskSourceSrc?:string;maskVideoId?:string;maskFrames?:{src:string;at:number;sourceSrc?:string}[];start:number;end:number;kind:'fog'|'smoke'|'rain'|'snow'|'embers'|'wind'|'water'|'water-flow'|'clouds'|'fire'|'shadow'|'light';intensity:number;direction?:number;speed?:number};
 export type SequenceShot={id:string;seconds:number;start:number;end:number;fps?:number;sourceOffset?:number;captionLook?:import('./caption-look.ts').CaptionLook;transition?:string;layers:Layer[];camera:{pan:number;tilt:number;zoom:number;shake:number;focus?:number;easing?:'smooth'|'linear'|'ease-in'|'ease-out'|'ease-in-out';start:number;end:number};effects:Effect[];actionEvents?:ActionEventCue[];actionWarnings?:{actionId:string;state:string;fps:number;detail:string}[]};
 export type DisplayFrame={frame:PreparedFrame;alpha:number;index:number};
 const easing=(name:string,p:number)=>{const x=Math.max(0,Math.min(1,p));if(name==='ease-in')return x*x;if(name==='ease-out')return 1-(1-x)*(1-x);if(name==='ease-in-out')return x<.5?2*x*x:1-((-2*x+2)**2)/2;return x;};
@@ -134,17 +134,20 @@ export function drawSequence(ctx:CanvasRenderingContext2D,w:number,h:number,shot
     ctx.restore();
     }
   }
-  drawVisualEffects(ctx,w,h,shot, time,images,maskPlacements);
+  const effectsDrawn=drawVisualEffects(ctx,w,h,shot, time,images,maskPlacements);
   if(shot.transition==='Dip to black'){
     const length=Math.min(.22,shot.seconds/3);
     const mask=Math.max(1-localTime/length,1-(shot.seconds-localTime)/length,0);
     if(mask>0){ctx.fillStyle='rgba(0,0,0,'+mask+')';ctx.fillRect(0,0,w,h);}
   }
+  return effectsDrawn;
 }
 
 /** Draw overlays on either a native shot or a decoded video frame. */
 export function drawVisualEffects(ctx:CanvasRenderingContext2D,w:number,h:number,shot:SequenceShot,time:number,images:ReadonlyMap<string,CanvasImageSource>,placements?:ReadonlyMap<string,{x:number;y:number;width:number;height:number;crop:Crop}>,videoId?:string){
+  let drawn=0;
   for(const e of shot.effects){
+    if(e.intensity<=0)continue;
     if(videoId&&((e.maskSrc||e.maskFrames?.length)&&e.maskVideoId!==videoId))continue;
     if(placements&&e.maskVideoId)continue;
     if(time<e.start||time>=e.end)continue;
@@ -157,7 +160,25 @@ export function drawVisualEffects(ctx:CanvasRenderingContext2D,w:number,h:number
     if(mask){maskCanvas=document.createElement('canvas');maskCanvas.width=w;maskCanvas.height=h;effectCtx=maskCanvas.getContext('2d')!;}
     const elapsed=(shot.start+time)*(e.speed??1),angle=(e.direction??0)*Math.PI/180;
     effectCtx.save();
-    if(e.kind==='fog'){
+    if(e.kind==='smoke'){
+      // Three overlapping, rising billows. Soft dark edges and pale centers keep
+      // the wisps visible against both light and dark artwork.
+      for(let plume=0;plume<3;plume++)for(let i=0;i<8;i++){
+        const p=wrap(i/8+elapsed*.065+plume*.19,1);
+        const fade=Math.sin(Math.PI*p),r=w*(.045+.115*p);
+        const x=w*(.16+plume*.34)+Math.cos(angle)*w*.13*p+Math.sin(p*9+plume*2)*w*.035;
+        const y=h*(.96-.82*p)+Math.sin(angle)*h*.12*p;
+        effectCtx.save();effectCtx.translate(x,y);effectCtx.scale(1,.48);
+        const edge=effectCtx.createRadialGradient(0,0,0,0,0,r);
+        edge.addColorStop(0,'rgba(72,80,91,'+(.48*e.intensity*fade)+')');
+        edge.addColorStop(1,'rgba(72,80,91,0)');
+        effectCtx.fillStyle=edge;effectCtx.fillRect(-r,-r,2*r,2*r);
+        const core=effectCtx.createRadialGradient(-r*.12,-r*.12,0,0,0,r*.78);
+        core.addColorStop(0,'rgba(206,214,220,'+(.68*e.intensity*fade)+')');
+        core.addColorStop(1,'rgba(206,214,220,0)');
+        effectCtx.fillStyle=core;effectCtx.fillRect(-r,-r,2*r,2*r);effectCtx.restore();
+      }
+    }else if(e.kind==='fog'){
       for(let i=0;i<8;i++){
         const x=wrap(i*w*.33+elapsed*w*.025,w*1.8)-w*.4,y=h*(.51+i%4*.095),r=w*.24;
         effectCtx.save();effectCtx.translate(x,y);effectCtx.scale(1,.16);
@@ -215,5 +236,7 @@ export function drawVisualEffects(ctx:CanvasRenderingContext2D,w:number,h:number
       else effectCtx.drawImage(mask,0,0,w,h);
       ctx.drawImage(maskCanvas,0,0);
     }
+    drawn++;
   }
+  return drawn;
 }
