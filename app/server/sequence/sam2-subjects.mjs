@@ -75,7 +75,7 @@ export function createSam2Subjects({store,dir,media,installations,resourceManage
   const list=(projectId,shotId=null)=>all(`SELECT m.mask_id AS id,m.shot_id AS shotId,m.source_asset_id AS sourceAssetId,
     m.mask_asset_id AS maskAssetId,m.model_id AS modelId,m.model_version AS modelVersion,m.device,m.score,m.status,m.review,m.created,m.reviewed,m.tracking_id AS trackingId,m.track_time AS trackTime,m.source_video_id AS sourceVideoId,
     a.name AS maskName FROM sequence_subject_masks m JOIN assets a ON a.id=m.mask_asset_id WHERE m.project_id=? ${shotId?'AND m.shot_id=?':''} ORDER BY m.created DESC`,...(shotId?[projectId,shotId]:[projectId]));
-  async function segment(projectId,body){
+  async function segment(projectId,body,existingJobId=null){
     checkPlatform();
     const {shotId,sourceAssetId,modelId,device,points}=body??{};
     if(!shotIdentifier(shotId)||!uuid(sourceAssetId))fail(400,'Choose a shot and source image from this project.');
@@ -99,7 +99,7 @@ export function createSam2Subjects({store,dir,media,installations,resourceManage
     if(!modelInfo.valid)fail(409,'The installed SAM 2.1 checkpoint failed its integrity check.');
     const owner=randomUUID(),lease=resourceManager.acquire('sam2-segmentation',owner);
     if(!lease.acquired)fail(409,'Another heavy inference or media job is running. Wait for it to finish.');
-    const jobId=jobs.startJob('Segment subject with SAM 2','Preparing local image segmentation',null),maskId=randomUUID(),assetId=randomUUID(),work=join(workRoot,owner),output=join(work,'mask.png'),temp=join(work,'mask.promote');
+    const jobId=existingJobId??jobs.startJob('Segment subject with SAM 2','Preparing local image segmentation',null),maskId=randomUUID(),assetId=randomUUID(),work=join(workRoot,owner),output=join(work,'mask.png'),temp=join(work,'mask.promote');
     try{
       await mkdir(work,{recursive:true,mode:0o700});
       jobs.stageJob(jobId,'Running SAM 2 image segmentation',null,null);
@@ -121,7 +121,7 @@ export function createSam2Subjects({store,dir,media,installations,resourceManage
     finally{await rm(work,{recursive:true,force:true}).catch(()=>{});resourceManager.release(owner);}
   }
   /** Track a prompted subject through an ordered set of saved shot images using SAM2's video predictor. */
-  async function track(projectId,body){
+  async function track(projectId,body,existingJobId=null){
     checkPlatform();
     const {shotId,sourceAssetIds,anchorIndex,modelId,device,points}=body??{};
     if(!shotIdentifier(shotId)||!Array.isArray(sourceAssetIds)||sourceAssetIds.length<2||sourceAssetIds.length>24||sourceAssetIds.some(id=>!uuid(id))||new Set(sourceAssetIds).size!==sourceAssetIds.length)fail(400,'Choose 2–24 distinct saved images in this shot, in timeline order.');
@@ -144,7 +144,7 @@ export function createSam2Subjects({store,dir,media,installations,resourceManage
     if(!Number.isFinite(shot.seconds)||shot.seconds<=0)fail(400,'The selected shot has no valid duration.');
     const modelInfo=await inspectArtifact(modelPath,entry.artifact);if(!modelInfo.valid)fail(409,'The installed SAM 2.1 checkpoint failed its integrity check.');
     const owner=randomUUID(),lease=resourceManager.acquire('sam2-video-tracking',owner);if(!lease.acquired)fail(409,'Another heavy inference or media job is running. Wait for it to finish.');
-    const jobId=jobs.startJob('Track subject with SAM 2','Preparing local video tracking',null),trackingId=randomUUID(),work=join(workRoot,owner),framesDir=join(work,'frames'),outputDir=join(work,'masks');
+    const jobId=existingJobId??jobs.startJob('Track subject with SAM 2','Preparing local video tracking',null),trackingId=randomUUID(),work=join(workRoot,owner),framesDir=join(work,'frames'),outputDir=join(work,'masks');
     try{
       await mkdir(framesDir,{recursive:true,mode:0o700});await mkdir(outputDir,{recursive:true,mode:0o700});
       // SAM2's video predictor consumes a numbered image sequence. Encode the selected saved states as a local sequence;
@@ -176,7 +176,7 @@ export function createSam2Subjects({store,dir,media,installations,resourceManage
     finally{await rm(work,{recursive:true,force:true}).catch(()=>{});resourceManager.release(owner);}
   }
   /** Track from an already-approved full-shot clip; the caller can supply IDs/timing, never a filesystem path. */
-  async function trackVideo(projectId,body){
+  async function trackVideo(projectId,body,existingJobId=null){
     if(!['darwin','linux'].includes(process.platform))fail(409,'SAM 2 inference is unavailable on native Windows. Run WanderHub inside WSL as recommended by the pinned upstream project.');
     if(typeof videoForShot!=='function'||typeof extractVideoFrames!=='function')fail(503,'Uploaded-video tracking is unavailable in this environment.');
     const {shotId,anchorTime,modelId,device,points}=body??{};
@@ -198,7 +198,7 @@ export function createSam2Subjects({store,dir,media,installations,resourceManage
     if(videoHash.digest('hex')!==video.sha256)fail(409,'The approved shot video changed after review. Reapprove the video before tracking it.');
     const modelInfo=await inspectArtifact(modelPath,entry.artifact);if(!modelInfo.valid)fail(409,'The installed SAM 2.1 checkpoint failed its integrity check.');
     const owner=randomUUID(),lease=resourceManager.acquire('sam2-video-tracking',owner);if(!lease.acquired)fail(409,'Another heavy inference or media job is running. Wait for it to finish.');
-    const jobId=jobs.startJob('Track subject in shot video','Preparing approved video tracking',null),trackingId=randomUUID(),work=join(workRoot,owner),framesDir=join(work,'video-frames'),outputDir=join(work,'masks');
+    const jobId=existingJobId??jobs.startJob('Track subject in shot video','Preparing approved video tracking',null),trackingId=randomUUID(),work=join(workRoot,owner),framesDir=join(work,'video-frames'),outputDir=join(work,'masks');
     let promoted=[];
     try{
       const extracted=await extractVideoFrames({path:videoPath,destination:framesDir,trimStartSeconds:video.trimStartSeconds??0,seconds:shot.seconds});
@@ -247,6 +247,32 @@ export function createSam2Subjects({store,dir,media,installations,resourceManage
     run('UPDATE sequence_subject_masks SET status=?,review=?,reviewed=? WHERE project_id=? AND mask_id=? AND status=\'pending\'',body.action==='approve'?'approved':'rejected',note,Date.now(),projectId,maskId);
     run('UPDATE projects SET updated=? WHERE id=?',Date.now(),projectId);publish();return list(projectId).find(item=>item.id===maskId);
   }
+  // Inference can take minutes on CPU. Return a job ID immediately so browser and proxy
+  // timeouts cannot discard a successful result or hide a worker failure.
+  const owners=new Map();
+  function start(projectId,action,body){
+    const handlers={segment,track,'track-video':trackVideo};
+    const handler=Object.hasOwn(handlers,action)?handlers[action]:null;
+    if(!handler||!body||typeof body!=='object'||Array.isArray(body))fail(400,'Choose a SAM 2 operation.');
+    const jobId=jobs.startJob(action==='segment'?'Segment subject with SAM 2':'Track subject with SAM 2','Preparing SAM 2 request',null);
+    owners.set(jobId,projectId);
+    setImmediate(async()=>{
+      try{await handler(projectId,body,jobId);}
+      catch(error){
+        const current=all('SELECT state FROM jobs WHERE id=?',jobId)[0];
+        if(current?.state==='running')jobs.endJob(jobId,'failed','SAM 2 operation failed',String(error?.message??'SAM 2 failed.').slice(0,500));
+      }finally{
+        const expiry=setTimeout(()=>owners.delete(jobId),60*60_000);expiry.unref?.();
+      }
+    });
+    return {jobId};
+  }
+  function jobStatus(projectId,jobId){
+    if(owners.get(jobId)!==projectId)fail(404,'SAM 2 job is unavailable. Check Jobs and refresh mask review.');
+    const job=all('SELECT id,state,stage,detail,done,total FROM jobs WHERE id=?',jobId)[0];
+    if(!job)fail(404,'SAM 2 job not found.');
+    return job;
+  }
   /** Delete rejected generated masks only. Tracking groups are removed together to preserve their timing. */
   async function removeRejected(projectId,maskId,body){
     if(body?.confirm!==true||!uuid(maskId))fail(400,'Confirm deletion of the rejected mask.');
@@ -286,5 +312,5 @@ export function createSam2Subjects({store,dir,media,installations,resourceManage
     const cleanup=await Promise.allSettled(assetIds.map(id=>rm(join(media,id),{force:true})));
     publish();return {removed:assetIds.length,cleanupPending:cleanup.some(result=>result.status==='rejected')};
   }
-  return {list,segment,track,trackVideo,review,removeRejected};
+  return {list,segment,track,trackVideo,review,removeRejected,start,jobStatus};
 }
