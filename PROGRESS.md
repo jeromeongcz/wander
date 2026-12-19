@@ -1,3 +1,9 @@
+## VoiceStudio guided setup (2026-12-19)
+
+- Added an in-app setup guide with the official installer downloads link and a local API address form. WanderHub verifies the service before saving the address and uses it immediately for discovery and voice operations.
+- Connection addresses remain local to the computer. Remote requests and non-loopback addresses are rejected. The separate VoiceStudio installer still requires user interaction.
+- Typecheck and 20 targeted setup, connection and engine-management tests passed.
+
 ## Voice engine layout and installer feedback (2026-12-19)
 
 - Reorganized Voice generation into responsive VoxCPM2, ZONOS3-Mini and VoiceStudio cards. Unsupported Zonos controls are hidden and technical details are expandable.
