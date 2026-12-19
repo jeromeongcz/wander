@@ -3769,3 +3769,9 @@ Validation is limited to fixture-based lifecycle, tracking, mask review, transfe
 
 - Review now explains approval gates and offers to save restored edits without discarding them. Both approval actions use the same gate. Factual confirmation remains required.
 - TypeScript and three approval-state tests passed. The reported project was not available for live verification.
+
+## SAM 2 guided subject tracking
+
+- Keep runtime management in Production settings. Installed runtimes offer verification without reinstall controls.
+- Scene Editor exposes separate image, keyframe and approved-video workflows with visible image prompts and review instructions.
+- TypeScript, targeted SAM 2 tests and UI structure tests passed. Preview build passed; browser acceptance was skipped because Chromium is unavailable in this environment.
