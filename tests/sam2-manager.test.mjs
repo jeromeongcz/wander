@@ -113,6 +113,16 @@ test('SAM 2 image masks are project-scoped new assets and stay pending until sep
   await assert.rejects(Promise.resolve().then(()=>subjects.review(project,result.mask.id,{confirm:true,action:'reject'})),/already been reviewed/);
   assert.equal(store.get('SELECT count(*) AS n FROM assets WHERE scene_id=?',scene).n,2);
   assert.ok(store.get('SELECT id FROM projects WHERE id=?',project));
+  await assert.rejects(subjects.removeRejected(project,result.mask.id,{confirm:true}),/Only rejected masks/);
+  const rejected=await subjects.segment(project,{shotId:shot,sourceAssetId:sourceId,modelId:entry.id,device:'cpu',points:[{x:.2,y:.3,label:'include'}]});
+  subjects.review(project,rejected.mask.id,{confirm:true,action:'reject'});
+  await assert.rejects(subjects.removeRejected(project,rejected.mask.id,{}),/Confirm deletion/);
+  const removed=await subjects.removeRejected(project,rejected.mask.id,{confirm:true});
+  assert.deepEqual(removed,{removed:1,cleanupPending:false});
+  assert.equal(subjects.list(project).length,1,'approved mask is preserved');
+  assert.deepEqual(await readFile(join(media,sourceId)),source,'source artwork is preserved');
+  await assert.rejects(readFile(join(media,rejected.mask.maskAssetId)),{code:'ENOENT'});
+
 });
 
 test('SAM 2 video tracking creates one pending mask per selected visual state and preserves the source assets',async t=>{
@@ -143,6 +153,13 @@ test('SAM 2 video tracking creates one pending mask per selected visual state an
   assert.deepEqual(subjects.list(project,shot).map(mask=>mask.status),['approved','approved']);
   for(const id of sourceIds)assert.deepEqual(await readFile(join(media,id)),source);
   assert.equal(store.get('SELECT count(*) AS n FROM assets WHERE scene_id=?',scene).n,4);
+  const another=await subjects.track(project,{shotId:shot,sourceAssetIds:sourceIds,anchorIndex:0,modelId:entry.id,device:'cpu',points:[{x:.5,y:.5,label:'include'}]});
+  subjects.review(project,another.masks[0].id,{confirm:true,action:'reject'});
+  await assert.rejects(subjects.removeRejected(project,another.masks[0].id,{confirm:true}),/Reject every mask/);
+  subjects.review(project,another.masks[1].id,{confirm:true,action:'reject'});
+  assert.equal((await subjects.removeRejected(project,another.masks[0].id,{confirm:true})).removed,2);
+  assert.equal(subjects.list(project,shot).length,2,'approved tracking group is preserved');
+
 });
 
 test('approved full-shot video tracking samples bounded frames and keeps every result pending with source provenance',async t=>{
@@ -173,6 +190,8 @@ test('approved full-shot video tracking samples bounded frames and keeps every r
   assert.equal(subjects.list(project,shot).length,3);assert.ok(subjects.list(project,shot).every(mask=>mask.status==='pending'&&mask.sourceVideoId===candidate));
   assert.deepEqual(await readFile(videoPath),videoBytes,'tracking never modifies the approved video');
   assert.equal(store.get('SELECT count(*) AS n FROM assets WHERE scene_id=?',scene).n,4);
+
+
 });
 
 test('uploaded-video tracking rejects inactive or changed approved sources before acquiring inference resources',async t=>{
