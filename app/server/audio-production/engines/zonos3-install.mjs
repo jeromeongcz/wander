@@ -1,8 +1,9 @@
 import { spawn } from 'node:child_process';
 import { createHash, randomUUID } from 'node:crypto';
-import { access, constants, mkdir, open, rename, rm, stat, statfs, writeFile } from 'node:fs/promises';
+import { access, constants, lstat, mkdir, open, realpath, rename, rm, stat, statfs, writeFile } from 'node:fs/promises';
 import { RECEIPT } from './zonos3-removal.mjs';
-import { delimiter, join } from 'node:path';
+import { matchesCheckpoint } from './zonos3-integrity.mjs';
+import { delimiter, join, resolve } from 'node:path';
 
 // Downloading ZONOS3-Mini, only ever after the person confirms it. The code is pinned to the commit this integration was tested with, the Python packages
 // come from that commit's lock file, and every model file is checked against its SHA-256 before it is kept.
@@ -46,20 +47,25 @@ export function createZonos3Installer({ home, env = process.env, run = defaultRu
   }
 
   async function fetchModel(name, expected, signal, onBytes) {
-    const target = join(dir, 'gguf', name), part = target + '.part';
-    if ((await stat(target).catch(() => null))?.size === expected.size) { onBytes(expected.size); return; }
+    const target = join(dir, 'gguf', name), part = target + '.' + randomUUID() + '.part';
+    const existing = await lstat(target).catch(error => { if (error.code === 'ENOENT') return null; throw error; });
+    if (existing && (!existing.isFile() || existing.isSymbolicLink() || existing.nlink !== 1))
+      throw new Error('The existing checkpoint is not a regular unshared file. It was left untouched.');
+    if (await matchesCheckpoint(target, expected)) { onBytes(expected.size); return; }
     const response = await fetchFn(MODEL_BASE + name, { signal, redirect: 'follow' });
     if (!response.ok || !response.body) throw new Error(`${name} could not be downloaded (the server answered ${response.status}).`);
-    const hash = createHash('sha256'), handle = await open(part, 'w');
+    const hash = createHash('sha256'), handle = await open(part, 'wx', 0o600);
     let size = 0;
     try {
-      for await (const chunk of response.body) {
-        signal.throwIfAborted();
-        size += chunk.length;
-        if (size > expected.size) break;
-        hash.update(chunk); await handle.write(chunk); onBytes(chunk.length);
-      }
-    } finally { await handle.close(); }
+      try {
+        for await (const chunk of response.body) {
+          signal.throwIfAborted();
+          size += chunk.length;
+          if (size > expected.size) break;
+          hash.update(chunk); await handle.write(chunk); onBytes(chunk.length);
+        }
+      } finally { await handle.close(); }
+    } catch (error) { await rm(part, { force: true }); throw error; }
     if (size !== expected.size || hash.digest('hex') !== expected.sha256) { await rm(part, { force: true }); throw new Error(`${name} is not the expected file, so it was thrown away. Try again later.`); }
     await rename(part, target);
   }
@@ -69,6 +75,8 @@ export function createZonos3Installer({ home, env = process.env, run = defaultRu
     const { git, uv } = await availability();
     const src = join(dir, 'src');
     await mkdir(join(dir, 'gguf'), { recursive: true });
+    if (await realpath(dir) !== resolve(dir) || await realpath(join(dir, 'gguf')) !== resolve(dir, 'gguf'))
+      throw new Error('The managed engine and checkpoint folders cannot be symbolic links.');
     if (await freeBytes(dir) < NEEDED_BYTES) throw new Error('There is not enough free disk space. The voice engine needs about 6 GB free while it installs.');
     const base = { PATH: env.PATH ?? '/usr/bin:/bin:/opt/homebrew/bin:/usr/local/bin', HOME: env.HOME ?? '', TMPDIR: env.TMPDIR ?? '/tmp', LANG: env.LANG ?? 'en_US.UTF-8', GIT_TERMINAL_PROMPT: '0', GIT_LFS_SKIP_SMUDGE: '1' };
     const step = (command, args, cwd, extra = {}) => { signal.throwIfAborted(); return run(command, args, { cwd, env: { ...base, ...extra }, signal }); };

@@ -12,6 +12,7 @@ type Plan={planId:string;catalogId:string;name:string;version:string;action:stri
   recoverableBytes?:number;license?:string;commercialEligibility?:string;installRoot?:string;dependencies?:string[];remove?:string[];preserve?:string[];consequence:string;
   requirements?:{python:string;torch:string;torchvision:string;runtime:string;windows:string;acceleration:string}};
 const size=(bytes:number|null|undefined)=>bytes==null?'Unknown':bytes>=1024**3?(bytes/1024**3).toFixed(2)+' GB':Math.round(bytes/1024**2)+' MB';
+const hasCheckpoint=(entry:Entry)=>!!entry.installation&&['installed-unvalidated','ready','running','stopped','update-available'].includes(entry.installation.state);
 
 /** Explicit, local-confirmation workflow for pinned SAM2.1 checkpoint files. */
 export function Sam2ModelsPanel(){
@@ -29,12 +30,13 @@ export function Sam2ModelsPanel(){
     <button type="button" disabled={busy||isPreview()} title={isPreview()?'Runtime checks require local WanderHub':undefined} onClick={()=>void checkRuntime()}>Check local SAM 2 runtime</button>
     <details><summary>Install the SAM 2 runtime</summary><p>The runtime runs the model; checkpoint files contain its learned weights. Checkpoint download does not install Python, PyTorch or SAM 2 runtime code.</p><p>{catalog?.upstream.install??'Install the runtime manually using the pinned upstream instructions, then check it here.'}</p><p>{catalog?.upstream.windows}</p><a href="https://github.com/facebookresearch/sam2/tree/2b90b9f5ceec907a1c18123530e92e794ad901a4#installation" target="_blank" rel="noreferrer">Open pinned installation instructions</a></details>
     {isPreview()&&<p className="muted">Web preview: model downloads, installation, deletion and runtime checks require local WanderHub.</p>}
-    {catalog?.entries.map(entry=>{const installed=entry.installation&&entry.installation.state!=='uninstalled';const op=catalog.operations.find(row=>row.catalog_id===entry.id&&(row.state==='running'||row.state==='queued'));
+    {catalog?.entries.map(entry=>{const installed=hasCheckpoint(entry);const op=catalog.operations.find(row=>row.catalog_id===entry.id&&(row.state==='running'||row.state==='queued'));
       return <article className="sam2-model" key={entry.id}><div><strong>{entry.name}</strong><small>{entry.compatibility.label} · {entry.compatibility.explanation}</small><small>{size(entry.downloadBytes)} download · {entry.license} · version {entry.version.slice(0,12)}</small>
         {installed&&<small>Checkpoint {entry.installation?.integrityStatus} · {entry.installation?.state}; runtime remains unvalidated</small>}
+        {!installed&&entry.installation?.state==='missing-files'&&<small>Files are missing on this computer. Download again to restore the checkpoint.</small>}
         {op&&<small role="status">{op.stage}{typeof op.done==='number'&&typeof op.total==='number'&&op.total?` · ${Math.round(op.done/op.total*100)}%`:''}{op.detail?` · ${op.detail}`:''}</small>}
       </div><div className="inline">
-        {!installed&&!op&&<button type="button" disabled={busy||isPreview()||entry.compatibility.label==='Incompatible'} title={isPreview()?'Downloads require local WanderHub':undefined} onClick={()=>void review(entry,'install')}>{entry.installation?.state==='uninstalled'?'Download & reinstall':'Download & install'}</button>}
+        {!installed&&!op&&<button type="button" disabled={busy||isPreview()||entry.compatibility.label==='Incompatible'} title={isPreview()?'Downloads require local WanderHub':undefined} onClick={()=>void review(entry,'install')}>{entry.installation?'Download & reinstall':'Download & install'}</button>}
         {installed&&!op&&<button type="button" disabled={busy} onClick={()=>void review(entry,'remove')}>Delete installed files</button>}
         {op&&<button type="button" disabled={busy} onClick={()=>void cancel(entry)}>Cancel download</button>}
       </div></article>;
@@ -59,7 +61,7 @@ export function Sam2SubjectMaskPanel({projectId,shotId,shotSeconds,frames,onAppl
   const [points,setPoints]=useState<{x:number;y:number;label:'include'|'exclude'}[]>([]),[videoPoints,setVideoPoints]=useState<{x:number;y:number;label:'include'|'exclude'}[]>([]),[label,setLabel]=useState<'include'|'exclude'>('include'),[preset,setPreset]=useState<MotionEffectPreset['id']>('atmosphere.fog'),[error,setError]=useState(''),[busy,setBusy]=useState(false),[trackAssets,setTrackAssets]=useState<string[]>([]),[anchor,setAnchor]=useState(0),[shotVideo,setShotVideo]=useState<ShotVideo|null>(null),[videoAnchor,setVideoAnchor]=useState(0);
   const videoRef=useRef<HTMLVideoElement>(null),videoCanvas=useRef<HTMLCanvasElement>(null);
   const choices=frames.filter(frame=>frame.binding?.asset_id&&frame.uses.some(use=>use.shotId===shotId));
-  const installed=catalog?.entries.filter(entry=>entry.installation&&entry.installation.state!=='uninstalled')??[];
+  const installed=catalog?.entries.filter(hasCheckpoint)??[];
   const refresh=useCallback(async()=>{try{
     const [info,review,video]=await Promise.all([request<Catalog>('/motion-effects/sam2'),shotId?request<Mask[]>(`/projects/${projectId}/sequences/sam2/masks?shotId=${encodeURIComponent(shotId)}`):Promise.resolve([]),shotId?request<ShotVideo>(`/projects/${projectId}/shots/${encodeURIComponent(shotId)}/source-video`):Promise.resolve(null)]);
     setCatalog(info);setMasks(review);setShotVideo(video);setModel(current=>info.entries.some(entry=>entry.id===current&&entry.installation&&entry.installation.state!=='uninstalled')?current:info.entries.find(entry=>entry.installation&&entry.installation.state!=='uninstalled')?.id??'');

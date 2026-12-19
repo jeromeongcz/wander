@@ -42,6 +42,8 @@ export function RecognitionModels({jobs,onChange}:{jobs:Job[];onChange:()=>void}
     <h2 id="recognition-models-title">Speech Recognition Models</h2>
     <p className="muted">Pinned multilingual whisper.cpp models. Installing never selects a model automatically. Hardware suitability and recognition quality remain unvalidated until measured on this host.</p>
     {status&&<p className="recognition-runtime"><span className="pill" data-state={status.engine.found?'ready':'none'}>{status.engine.found?'whisper.cpp found':'CLI not found'}</span> {status.engine.found?'Existing command-line recognition is available.':status.engine.hint}</p>}
+    <button type="button" disabled={busy} onClick={async()=>{setBusy(true);setError('');try{setStatus(await request<Status>('/speech-recognition/runtime-check',{}));}catch(e){setError(errorText(e));}finally{setBusy(false);}}}>Recheck whisper.cpp runtime</button>
+    <p className="muted">Runtime and model installation are separate. After downloading a model, choose Use model to activate it. Recognition currently runs on CPU.</p>
     <div className="recognition-filters" role="group" aria-label="Speech model filter">{(['All','Installed','Available','Compatible','Incompatible','Benchmark required'] as const).map(value=><button type="button" key={value} aria-pressed={filter===value} onClick={()=>setFilter(value)}>{value}</button>)}</div>
     <label className="recognition-search">Search models<input type="search" value={query} onChange={e=>setQuery(e.target.value)} placeholder="Tiny, Turbo, Large V3…"/></label>
     <div className="recognition-active"><span>Active model</span><strong>{status?.models?.find(m=>m.id===status.activeModelId)?.name??'None selected'}</strong></div>
@@ -55,7 +57,7 @@ export function RecognitionModels({jobs,onChange}:{jobs:Job[];onChange:()=>void}
         <small>License: {model.license}; commercial eligibility: review required.</small></div>
       <div className="recognition-model-actions">{model.active?<span className="pill" data-state="ready">Active</span>:model.installed?<button type="button" disabled={busy||running} onClick={()=>void activate(model.id)}><Check size={15}/> Use model</button>:null}
         {model.installed&&model.managed&&<button type="button" disabled={busy||running} onClick={()=>void planAction(model,'remove')}><Trash2 size={15}/> Uninstall</button>}
-        {!model.installed&&<button type="button" disabled={busy||running||!model.compatibility.hostCompatible} onClick={()=>void planAction(model,'install')}><Download size={15}/> Download</button>}
+        {!model.installed&&<button type="button" disabled={busy||running||!model.compatibility.hostCompatible} onClick={()=>void planAction(model,'install')}><Download size={15}/> {model.state==='repair-required'||model.state==='missing-files'?'Reinstall':'Download'}</button>}
       </div>
     </li>)}</ul>
     {status?.activeModelId&&<button type="button" className="text-button" disabled={busy||running} onClick={()=>void activate(null)}>Deactivate recognition model</button>}

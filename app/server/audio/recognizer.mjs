@@ -49,7 +49,7 @@ export function createRecognizer({dir,store:providedStore,exec:runCommand=exec,f
     const [found,modelState]=await Promise.all([findBinary(),manager.status()]);
     const selected=modelState.models.find(item=>item.id===modelState.activeModelId);
     const model=selected??{...MODEL,installed:false};
-    const engine={name:'whisper.cpp',found:!!found,hint:found?null:'Install whisper.cpp so the “whisper-cli” command is available, or set WANDERHUB_WHISPER_PATH.'};
+    const engine={name:'whisper.cpp',found:!!found,hint:found?null:'Install whisper.cpp so the “whisper-cli” command is available, or set WANDERHUB_WHISPER_PATH on the WanderHub computer, then recheck the runtime.'};
     return {...modelState,engine,model:{...model,file:model.file,source:model.source??model.url,bytes:model.bytes??model.approxBytes,licence:model.license??model.licence,usesOwnFile:!!model.external},
       languages:Object.keys(MODEL.languages),ready:!!found&&!!model.installed};
   }
@@ -95,5 +95,6 @@ export function createRecognizer({dir,store:providedStore,exec:runCommand=exec,f
   const activateModel=async modelId=>{try{return await manager.activate(modelId);}catch(error){throw managerError(error);}};
   const storagePlan=async destination=>{try{return await manager.storagePlan(destination);}catch(error){throw managerError(error);}};
   const relocateStorage=async options=>{try{return await manager.relocateStorage(options);}catch(error){throw managerError(error);}};
-  return {status,install,cancelInstall,recognize,models:manager.list,modelPlan,removeModel,activateModel,storagePlan,relocateStorage,cancelModel:manager.cancel,waitModel:manager.wait,close(){for(const op of manager.active())manager.cancel(op.model_id);ownedStore?.close();}};
+  async function recheckRuntime(){binary=undefined;return status();}
+  return {status,recheckRuntime,install,cancelInstall,recognize,models:manager.list,modelPlan,removeModel,activateModel,storagePlan,relocateStorage,cancelModel:manager.cancel,waitModel:manager.wait,close(){for(const op of manager.active())manager.cancel(op.model_id);ownedStore?.close();}};
 }

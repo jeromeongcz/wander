@@ -664,9 +664,10 @@ export async function start({port=4318, dir=join(mainDir,'workspace'), developme
       }catch(error){await drain(req);if(error.dependencies)return reply(res,409,{error:error.message,dependencies:error.dependencies});if(error instanceof AudioProductionError||error instanceof LibraryError||error instanceof EngineError)throw new Fault(error.status,error.message);throw error;}
     }
     // Optional local speech recognition: status, a consent-gated model download and its cancel. Nothing downloads on its own.
-    if(['/api/speech-recognition','/api/speech-recognition/install','/api/speech-recognition/cancel','/api/speech-recognition/models/plan','/api/speech-recognition/models/install','/api/speech-recognition/models/remove','/api/speech-recognition/models/activate','/api/speech-recognition/models/cancel','/api/speech-recognition/storage','/api/speech-recognition/storage/plan','/api/speech-recognition/storage/relocate'].includes(p)){
+    if(['/api/speech-recognition','/api/speech-recognition/runtime-check','/api/speech-recognition/install','/api/speech-recognition/cancel','/api/speech-recognition/models/plan','/api/speech-recognition/models/install','/api/speech-recognition/models/remove','/api/speech-recognition/models/activate','/api/speech-recognition/models/cancel','/api/speech-recognition/storage','/api/speech-recognition/storage/plan','/api/speech-recognition/storage/relocate'].includes(p)){
       try{
         if(p==='/api/speech-recognition'&&method==='GET')return reply(res,200,await recognizer.status());
+        if(p==='/api/speech-recognition/runtime-check'&&method==='POST')return reply(res,200,await (recognizer.recheckRuntime?.()??recognizer.status()));
         if(p==='/api/speech-recognition/storage'&&method==='GET')return reply(res,200,(await recognizer.status()).storage);
         if(['/api/speech-recognition/storage/plan','/api/speech-recognition/storage/relocate'].includes(p)&&!trustedLocalRequest(req,addr.port))throw new Fault(403,'Model storage changes require confirmation on the local WanderHub computer.');
         if(p==='/api/speech-recognition/storage/plan'&&method==='POST')return reply(res,200,await recognizer.storagePlan((await jsonBody(req,4_000)).destination));

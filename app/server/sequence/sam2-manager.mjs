@@ -24,7 +24,7 @@ export function createSam2Manager({store,dir,installations,resourceManager,publi
       consequence:'Downloads only this pinned model checkpoint. It does not install Python, PyTorch, SAM 2 code or an accelerator runtime, and does not activate inference.'};
     }
     if(action!=='remove')throw Object.assign(new Error('Choose install or remove.'),{status:400});
-    const installation=installations.list(catalogId).find(row=>row.installed_version===entry.supportedVersions[0]&&row.state!=='uninstalled');
+    const installation=installations.list(catalogId).find(row=>row.installed_version===entry.supportedVersions[0]&&row.actual_path&&['installed-unvalidated','ready','running','stopped','update-available'].includes(row.state));
     if(!installation)throw Object.assign(new Error('This SAM 2.1 checkpoint is not installed.'),{status:409});
     const active=activeJobs().filter(job=>job.catalogId===catalogId);
     if(active.length)throw Object.assign(new Error('Wait for the active model operation to finish before removal.'),{status:409});
