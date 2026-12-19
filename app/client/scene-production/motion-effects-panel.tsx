@@ -6,7 +6,7 @@ import type {MotionEffectPreset} from '../../shared/motion-effects.ts';
 import {motionEffectById} from '../../shared/motion-effects.ts';
 import {MotionEffectLibrary} from '../motion-effect-library.tsx';
 import type {Production} from './use-production.ts';
-import {Sam2ModelsPanel,Sam2SubjectMaskPanel} from './sam2-models-panel.tsx';
+import {Sam2SubjectMaskPanel} from './sam2-models-panel.tsx';
 
 type Proposal={jobId:string;version:number;request:string;shotIds:string[];stale:boolean;applied:boolean;proposal:{shots:{shotId:string;effects:{presetId:string;start:number;end:number;intensity:number;direction:number;speed:number}[]}[]}};
 const wait=()=>new Promise(resolve=>window.setTimeout(resolve,900));
@@ -62,7 +62,6 @@ export function MotionEffectsPanel({production:p}:{production:Production}){
   };
   const remove=(instanceId:string)=>void act('Removing motion effect','/effects/remove',{instanceId});
   return <section className="motion-effects-workflow" aria-label="Visual motion effects">
-    <Sam2ModelsPanel/>
     <Sam2SubjectMaskPanel projectId={project.id} shotId={subjectShotId} shotSeconds={targetShots.find(q=>q.id===subjectShotId)?.seconds} frames={sheet?.assets??[]}
       onApply={(maskId,presetId)=>{if(subjectShotId)void act('Applying subject effect','/effects/library',{confirm:true,shotIds:[subjectShotId],presetId,intensity,direction,speed,maskId});}}/>
     <section className="panel motion-effects-request">

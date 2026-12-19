@@ -53,7 +53,7 @@ export function Sam2ModelsPanel(){
     <section className="sam2-setup-card" aria-label="Runtime setup">
       <div className="sam2-section-heading"><div><span className="sam2-eyebrow">Step 1</span><h4>Local runtime</h4></div>
         <span className="sam2-status">{installing?'Installing':runtimeChecked?'Imports verified':runtimeInstalled?'Needs verification':'Setup required'}</span></div>
-      {catalog?.runtimeInstall?.windows&&<div className="sam2-setup-fields">
+      {catalog?.runtimeInstall?.windows&&!runtimeInstalled&&<div className="sam2-setup-fields">
         <label>Windows runtime<select value={backend} onChange={e=>{setChoice(e.target.value as 'native'|'wsl');setError('');}} disabled={busy||installing}>
           <option value="native">Native Windows Python · Experimental</option><option value="wsl">Ubuntu WSL · CPU</option>
         </select></label>
@@ -74,11 +74,11 @@ export function Sam2ModelsPanel(){
         </>}
       </div>}
       <div className="sam2-actions">
-        {!installing&&<button type="button" className="primary" disabled={!canSetup} onClick={()=>void reviewRuntime()}>{runtimeInstalled?'Review runtime reinstall':'Review runtime setup'}</button>}
+        {!installing&&!runtimeInstalled&&<button type="button" className="primary" disabled={!canSetup} onClick={()=>void reviewRuntime()}>Review runtime setup</button>}
         {installing&&<button type="button" disabled={busy} onClick={async()=>{try{await request('/motion-effects/sam2/runtime-cancel',{});await refresh();}catch(e){setError(String(e));}}}>Cancel setup</button>}
-        <button type="button" disabled={busy||installing||isPreview()} onClick={()=>void checkRuntime()}>Verify runtime</button>
+        <button type="button" disabled={busy||installing||isPreview()} onClick={()=>void checkRuntime()}>Verify SAM 2 Runtime</button>
       </div>
-      {runtimeJob&&<div className="sam2-progress" role="status"><strong>{runtimeJob.stage} · {runtimeJob.state}</strong>
+      {runtimeJob&&(installing||runtimeJob.state==='failed')&&<div className="sam2-progress" role="status"><strong>{runtimeJob.stage} · {runtimeJob.state}</strong>
         {installing&&<progress max={100} value={percent??undefined} aria-label="Runtime installation progress"/>}
         {runtimeJob.detail&&<small>{runtimeJob.detail}</small>}</div>}
       {runtimeChecked&&<p className="muted">Runtime imports succeeded. Inference still needs validation.</p>}
@@ -137,13 +137,15 @@ export function Sam2SubjectMaskPanel({projectId,shotId,shotSeconds,frames,onAppl
   const videoRef=useRef<HTMLVideoElement>(null),videoCanvas=useRef<HTMLCanvasElement>(null);
   const choices=frames.filter(frame=>frame.binding?.asset_id&&frame.uses.some(use=>use.shotId===shotId));
   const installed=catalog?.entries.filter(hasCheckpoint)??[];
+  const [mode,setMode]=useState<'image'|'states'|'video'>('image');
   const refresh=useCallback(async()=>{try{
     const [info,review,video]=await Promise.all([request<Catalog>('/motion-effects/sam2'),shotId?request<Mask[]>(`/projects/${projectId}/sequences/sam2/masks?shotId=${encodeURIComponent(shotId)}`):Promise.resolve([]),shotId?request<ShotVideo>(`/projects/${projectId}/shots/${encodeURIComponent(shotId)}/source-video`):Promise.resolve(null)]);
     setCatalog(info);setMasks(review);setShotVideo(video);setModel(current=>info.entries.some(entry=>entry.id===current&&hasCheckpoint(entry))?current:info.entries.find(hasCheckpoint)?.id??'');
   }catch(e){setError(e instanceof Error?e.message:'Could not load subject masks.');}},[projectId,shotId]);
-  useEffect(()=>{setPoints([]);setVideoPoints([]);setSource('');setTrackAssets([]);setAnchor(0);setVideoAnchor(0);void refresh();},[refresh]);
+  useEffect(()=>{setMode('image');setPoints([]);setVideoPoints([]);setSource('');setTrackAssets([]);setAnchor(0);setVideoAnchor(0);void refresh();},[refresh]);
+  useEffect(()=>{if(!choices.length&&shotVideo?.active&&shotVideo.candidateId)setMode('video');},[choices.length,shotVideo?.active,shotVideo?.candidateId]);
   const selected=choices.find(frame=>frame.binding?.asset_id===source)??choices[0];
-  const promptFrame=trackAssets.length>1?choices.find(frame=>frame.binding?.asset_id===trackAssets[anchor]):selected;
+  const promptFrame=mode==='states'&&trackAssets.length?choices.find(frame=>frame.binding?.asset_id===trackAssets[anchor]):selected;
   const addPoint=(event:React.MouseEvent<HTMLImageElement>)=>{
     const image=event.currentTarget,rect=image.getBoundingClientRect(),scale=Math.min(rect.width/image.naturalWidth,rect.height/image.naturalHeight),width=image.naturalWidth*scale,height=image.naturalHeight*scale;
     const x=(event.clientX-rect.left-(rect.width-width)/2)/width,y=(event.clientY-rect.top-(rect.height-height)/2)/height;
@@ -173,11 +175,18 @@ export function Sam2SubjectMaskPanel({projectId,shotId,shotSeconds,frames,onAppl
   }catch(e){setError(e instanceof Error?e.message:'Could not save the mask review.');}finally{setBusy(false);}};
   return <section className="sam2-subject-panel" aria-label="Subject segmentation and mask review">
     <h4>Subject masks · {shotId?'selected shot':'select a shot'}</h4>
-    {!shotId?<p className="muted">Choose one shot in the editor to segment or track a subject.</p>:!choices.length&&!shotVideo?.active?<p className="muted">This shot has no saved image or approved full-shot video. Save an image or approve an uploaded video first.</p>:<>
+    {!shotId?<p className="muted">Select a specific shot in Scene Editor to mark and track a subject.</p>:!choices.length&&!shotVideo?.active?<p className="muted">This shot has no saved image or approved full-shot video. Save an image or approve an uploaded video first.</p>:<>
+      <p className="muted">Choose how to select the subject. A single image creates a mask; tracking follows the subject across saved keyframes or an approved video.</p>
+      {!installed.length&&<p className="sam2-notice">Install a SAM 2 checkpoint in Settings → Production → Subject tools first.</p>}
+      <label>Subject workflow<select value={mode} onChange={event=>{setMode(event.target.value as typeof mode);setPoints([]);setVideoPoints([]);}}>
+        <option value="image" disabled={!choices.length}>Create mask from one image</option>
+        <option value="states" disabled={choices.length<2}>Track across saved keyframes</option>
+        <option value="video" disabled={!shotVideo?.active||!shotVideo.candidateId}>Track through approved video</option>
+      </select></label>
       <div className="inline"><label>Checkpoint<select value={model} onChange={event=>setModel(event.target.value)}><option value="">Choose installed checkpoint</option>{installed.map(entry=><option key={entry.id} value={entry.id}>{entry.name} · {entry.installation?.state}</option>)}</select></label>
         <label>Compute device<select value={device} onChange={event=>setDevice(event.target.value as typeof device)}><option value="cpu">CPU</option>{catalog?.runtime.acceleration?.mps&&<option value="mps">Metal (MPS)</option>}{catalog?.runtime.acceleration?.cuda&&<option value="cuda">CUDA</option>}</select></label></div>
       <div className="inline"><button type="button" aria-pressed={label==='include'} onClick={()=>setLabel('include')}>Include point</button><button type="button" aria-pressed={label==='exclude'} onClick={()=>setLabel('exclude')}>Exclude point</button></div>
-      {shotVideo?.active&&shotVideo.candidateId&&<div className="sam2-video-track">
+      {mode==='video'&&shotVideo?.active&&shotVideo.candidateId&&<div className="sam2-video-track">
         <h5>Track in approved full-shot video</h5><p className="muted">Choose a frame, add include or exclude points, then track the subject through the shot. Every resulting mask is separate and requires review.</p>
         <video ref={videoRef} controls muted playsInline preload="metadata" src={`/api/projects/${encodeURIComponent(projectId)}/media-candidates/${encodeURIComponent(shotVideo.candidateId)}/file`} onLoadedData={()=>{const v=videoRef.current;if(v){v.currentTime=videoOffset;}drawVideoFrame();}} onSeeked={()=>{drawVideoFrame();const v=videoRef.current;if(v)updateVideoAnchor(v.currentTime);}} onTimeUpdate={()=>{const v=videoRef.current;if(v){const end=videoOffset+(shotSeconds??Number.MAX_SAFE_INTEGER);if(v.currentTime>=end){v.pause();v.currentTime=end;}updateVideoAnchor(v.currentTime);drawVideoFrame();}}} />
         <canvas ref={videoCanvas} aria-label="Video frame prompt surface. Click to add an include or exclude point." onClick={addVideoPoint} onPointerUp={drawVideoFrame}/>
@@ -185,18 +194,21 @@ export function Sam2SubjectMaskPanel({projectId,shotId,shotSeconds,frames,onAppl
         <small>{videoPoints.length}/24 video prompt points</small>
         <button type="button" className="primary" disabled={busy||!installed.length||!model||!videoPoints.length} onClick={()=>void trackVideo()}>{busy?'Tracking…':'Track subject through uploaded video'}</button>
       </div>}
-      {!!choices.length&&<>
-      <label>Source image<select value={source||choices[0]?.binding?.asset_id||''} onChange={event=>setSource(event.target.value)}>{choices.map(frame=><option key={frame.binding!.asset_id} value={frame.binding!.asset_id}>{frame.role} · {frame.uses[0]?.sequenceId??frame.fingerprint.slice(0,8)}</option>)}</select></label>
-      {promptFrame?.binding&&<div className="sam2-point-image"><img src={'/api/assets/'+encodeURIComponent(promptFrame.binding.asset_id)} alt="Click to add subject include or exclude points" onClick={addPoint}/><small>{trackAssets.length>1?'Add tracking prompts on the selected anchor state.':'Tap the subject to add a point. Add include and exclude points to refine the result.'}</small></div>}
-      <details className="sam2-track-frames"><summary>Track across saved visual states</summary><p className="muted">Select 2–24 saved images from this shot in timeline order. SAM 2 propagates the selected subject and creates a separately reviewed mask for each state.</p>
-        {choices.map((frame,index)=>{const id=frame.binding!.asset_id;return <label key={id}><input type="checkbox" checked={trackAssets.includes(id)} onChange={event=>setTrackAssets(old=>event.target.checked?[...choices.filter(x=>old.includes(x.binding!.asset_id)||x.binding!.asset_id===id).map(x=>x.binding!.asset_id)]:old.filter(x=>x!==id))}/>{index+1}. {frame.role} · {frame.uses[0]?.sequenceId??frame.fingerprint.slice(0,8)}</label>;})}
-        <label>Anchor visual state<select value={anchor} onChange={event=>setAnchor(Number(event.target.value))}>{trackAssets.map((id,index)=><option value={index} key={id}>Selected state {index+1}</option>)}</select></label>
-        <button type="button" disabled={busy||trackAssets.length<2||!points.length||!model||!installed.length} onClick={()=>void track()}>{busy?'Tracking…':'Track subject across selected states'}</button>
-      </details>
+      {mode!=='video'&&!!choices.length&&<>
+      {mode==='image'&&<label>Source image<select value={source||choices[0]?.binding?.asset_id||''} onChange={event=>{setSource(event.target.value);setPoints([]);}}>{choices.map(frame=><option key={frame.binding!.asset_id} value={frame.binding!.asset_id}>{frame.role} · {frame.uses[0]?.sequenceId??frame.fingerprint.slice(0,8)}</option>)}</select></label>}
+      {mode==='states'&&<div className="sam2-track-frames"><strong>1. Select keyframes in timeline order</strong><p className="muted">Select 2–24 saved images from this shot. They are listed in timeline order. Choose the anchor, mark the subject below, then track. Each resulting mask requires review.</p>
+        {choices.map((frame,index)=>{const id=frame.binding!.asset_id;return <label key={id}><input type="checkbox" checked={trackAssets.includes(id)} onChange={event=>{const checked=event.target.checked;setTrackAssets(old=>checked?[...choices.filter(x=>old.includes(x.binding!.asset_id)||x.binding!.asset_id===id).map(x=>x.binding!.asset_id)].slice(0,24):old.filter(x=>x!==id));setAnchor(0);setPoints([]);}}/>{index+1}. {frame.role} · {frame.uses[0]?.sequenceId??frame.fingerprint.slice(0,8)}</label>;})}
+        <label>Anchor keyframe<select value={anchor} disabled={!trackAssets.length} onChange={event=>{setAnchor(Number(event.target.value));setPoints([]);}}>{trackAssets.map((id,index)=><option value={index} key={id}>Selected state {index+1}</option>)}</select></label>
+      </div>}
+      {promptFrame?.binding&&<div className="sam2-point-image"><strong>{mode==='states'?'2. Mark the subject on the anchor keyframe':'Mark the subject on the image'}</strong>
+        <div className="sam2-image-surface"><img src={'/api/assets/'+encodeURIComponent(promptFrame.binding.asset_id)} alt="Click to add subject include or exclude points" onClick={addPoint}/>
+          {points.map((point,index)=><span key={index} className={'sam2-point-marker '+point.label} style={{left:point.x*100+'%',top:point.y*100+'%'}} aria-hidden="true">{point.label==='include'?'+':'−'}</span>)}</div>
+        <small>Click the subject with Include point. Switch to Exclude point and click unwanted areas.</small></div>}
       <div className="inline"><small>{points.length}/24 image prompt points</small></div>
       <ul className="sam2-points">{points.map((point,index)=><li key={index}>{point.label} · {Math.round(point.x*100)}%, {Math.round(point.y*100)}% <button type="button" onClick={()=>setPoints(old=>old.filter((_,i)=>i!==index))}>Remove</button></li>)}</ul>
-      <button type="button" className="primary" disabled={busy||!installed.length||!model||!points.length} onClick={()=>void segment()}>{busy?'Segmenting…':'Create new mask for review'}</button>
-      <p className="muted">Every run creates separate mask versions. Source images remain unchanged. Device choice is explicit; unavailable devices fail without fallback. Tracking runs only across the visual states you select.</p></>}
+      {mode==='states'?<button type="button" className="primary" disabled={busy||trackAssets.length<2||!points.length||!model||!installed.length} onClick={()=>void track()}>{busy?'Tracking…':'Track subject across selected keyframes'}</button>
+        :<button type="button" className="primary" disabled={busy||!installed.length||!model||!points.length} onClick={()=>void segment()}>{busy?'Segmenting…':'Create new mask for review'}</button>}
+      <p className="muted">Review and approve the resulting masks below. Use Apply effect to this subject on an approved mask. Source images remain unchanged.</p></>}
       <h4>Mask review</h4>
       {!masks.length&&<p className="muted">No subject masks for this shot yet.</p>}
       {masks.map(mask=><article className="sam2-mask-review" key={mask.id}><img src={'/api/assets/'+encodeURIComponent(mask.maskAssetId)} alt="Generated subject mask"/><div><strong>{mask.status==='pending'?'Pending review':mask.status==='approved'?'Approved mask':'Rejected mask'}{mask.trackingId?` · tracked state at ${mask.trackTime?.toFixed(2)??'unknown'}s`:''}</strong>{mask.sourceVideoId&&<small>Source: approved uploaded video</small>}<small>{mask.modelId} · {mask.device} · model score {Math.round(mask.score*100)}% (review required)</small>{mask.review&&<small>{mask.review}</small>}
