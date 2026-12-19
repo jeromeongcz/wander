@@ -1,3 +1,8 @@
+## Restore Studio styles
+
+- Restored the complete stylesheet after a truncated command output was accidentally committed as source in the Motion & Animation layout change. Retained the new layout rules.
+- Static preview build passes and emits a 304 KB stylesheet. Browser visual review remains pending.
+
 ## SAM 2 mask unapproval fix
 
 - Confirming unapproval removes live effect assignments for that mask atomically and clears cached approval status. The mask moves into rejected masks, where deletion remains guarded by saved production versions.
