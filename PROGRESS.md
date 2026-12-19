@@ -3760,3 +3760,8 @@ Validation is limited to fixture-based lifecycle, tracking, mask review, transfe
 
 - Replaced raw license JSON in model cards and confirmation dialogs with readable license, review, commercial-use and evidence details. Unknown permissions remain unverified.
 - TypeScript and two license-formatting tests passed. Live VoiceStudio visual acceptance remains unverified.
+
+## Creative approval feedback (2026-12-19)
+
+- Review now explains approval gates and offers to save restored edits without discarding them. Both approval actions use the same gate. Factual confirmation remains required.
+- TypeScript and three approval-state tests passed. The reported project was not available for live verification.

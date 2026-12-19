@@ -13,6 +13,7 @@ import { splitRepairBatches } from '../shared/repair-batches.ts';
 import { indexOfSceneKey, resolveSceneIndex, sceneKey } from '../shared/scene-selection.ts';
 import { creativeGenerationBlockers } from './creative-generation.ts';
 import { planStash } from './plan-stash.ts';
+import { creativeApprovalReasons } from './creative-approval-state.ts';
 import { motionSummaryLabel,shotMotionSummary } from '../shared/motion-coverage.ts';
 import { wantsSequences,plannedFrames } from '../shared/sequences.ts';
 import type { BriefDetails } from '../shared/creative-v2.ts';
@@ -746,6 +747,28 @@ export function CreativePlanner({project,document,routes,limits,active,jobs=[],o
       finally{setBusy('');refresh();}
     })();
   };
+  const approvalReasons=creativeApprovalReasons({unavailable:disabled,stale,configDirty,draftDirty,
+    hasSavedDraft:!!persisted.draft,blocked:!!blocked,stagePending,speechOverflow:readiness.sceneSpeech.length>0,
+    needsSources:fact,sourcesConfirmed:confirmed});
+  const savePendingEdits=async()=>{
+    setBusy('Saving pending edits');setError('');setFeedback('');
+    let version=seenVersion;
+    try{
+      let saved:Creative|null=null;
+      let result:Draft|string=draft as Draft;
+      if(editJson!==null){try{result=JSON.parse(editJson);}catch{throw new Error('Fix the draft JSON before saving.');}}
+      if(configDirty){
+        saved=await request<Creative>(`/projects/${project.id}/creative/config`,{version,config});
+        version=saved.version;
+        // Keep the unsaved draft in the editor if the subsequent draft save fails.
+        setBaseline(saved);setSeenVersion(version);setConfig(saved.config);
+      }
+      if(draftDirty)saved=await request<Creative>(`/projects/${project.id}/creative/draft`,{version,draft:result});
+      if(saved)reset(saved);
+      setFeedback('Pending edits saved. Review the updated plan before approving.');
+    }catch(e){setError(e instanceof Error?e.message:'Could not save pending edits.');}
+    finally{setBusy('');refresh();}
+  };
   const saveDraftOff=disabled||locked||stale||configDirty||!draftDirty;
   const needDraft=<p className="muted">No script yet. Generate a creative plan in Research & Ideas or start a manual draft in Script Writing.</p>;
   // An approved creative plan still allows the server-supported single-scene planning path.
@@ -1129,6 +1152,12 @@ export function CreativePlanner({project,document,routes,limits,active,jobs=[],o
       {persisted.draft?.scenes.length?<SpeechTimingWorkspace key={seenVersion} focus={timingFocus} lastTiming={persisted.lastTiming} projectId={project.id} scenes={persisted.draft.scenes} plannedFlags={staging?staging.scenes.map(x=>x.planned):persisted.draft.scenes.map(x=>!!x.production?.id)} version={seenVersion} scriptApproved={!!staging?.scriptApproved} disabled={disabled||stale||configDirty||draftDirty||busy!==''} onOpenPlanning={()=>setTab('scenes')} onKeep={stagePending?undefined:()=>setTab('review')} onSaved={message=>{setFeedback(message);refresh();}}/>:<p className="muted">Generate scenes first; the timing workspace opens once a plan has scenes.</p>}
     </div>
     <div hidden={tab!=='review'} className="form">
+      {!locked&&draft&&<section className="message" aria-label="Approval requirements">
+        <strong>{approvalReasons.length?'Before approving':'Ready for approval'}</strong>
+        {approvalReasons.length>0&&<ul>{approvalReasons.map(reason=><li key={reason}>{reason}</li>)}</ul>}
+        {(configDirty||draftDirty)&&<button type="button" className="primary" disabled={disabled||stale} onClick={()=>void savePendingEdits()}><Check size={15}/> Save pending edits</button>}
+        {fact&&<label className="checkline"><input type="checkbox" checked={confirmed} onChange={e=>setConfirmed(e.target.checked)}/> I checked these factual claims against the cited sources.</label>}
+      </section>}
       {persisted.draft?.scenes.length?<TimingReviewSummary lastTiming={persisted.lastTiming} scenes={persisted.draft.scenes} plannedFlags={staging?staging.scenes.map(x=>x.planned):persisted.draft.scenes.map(x=>!!x.production?.id)} onOpen={()=>setTab('timing')}/>:null}
       {!draft?needDraft:<>
         {(()=>{const shots=draft.scenes.flatMap((s,i)=>staging&&!staging.scenes[i]?.planned?[]:s.production?.shots??[]);const summary=shotMotionSummary(shots);const quality=effectiveGenerationQuality(config.quality);const images=shots.flatMap(q=>q.sequences??[]).reduce((n,s)=>n+(s.method==='frames'&&s.actions?.some(a=>a.productionMethod==='frames'&&a.visualStates?.length)?s.actions.reduce((sum,a)=>sum+(a.productionMethod==='frames'?a.visualStates?.length??0:0),0):plannedFrames(s,quality).count),0);return <section className="panel form" aria-label="Creative production summary"><h3>Creative production summary</h3><div className="stat-row"><span className="chip">{staging?plannedCount+' of '+staging.scenes.length:draft.scenes.length} {(staging?staging.scenes.length:draft.scenes.length)===1?'scene':'scenes'}{staging?' planned':''}</span><span className="chip">{shots.length} {shots.length===1?'shot':'shots'}</span><span className="chip">{shots.filter(q=>shotMotionSummary([q]).animated).length} animated compositions</span><span className="chip">{shots.filter(q=>shotMotionSummary([q]).still).length} still compositions</span><span className="chip">{summary.movements} movements</span><span className="chip">{images} planned images</span></div><p>{locked?'Creative plan approved':stagePending?'Complete script approval and all scene plans before approving.':blocked?'Resolve creative blockers before approval.':'Review the creative plan before approval.'}</p><small>Planned images and scheduled motion are not proof of generated artwork quality or playback. Verify those in Visuals &amp; Animation.</small></section>;})()}
@@ -1210,9 +1239,6 @@ export function CreativePlanner({project,document,routes,limits,active,jobs=[],o
             </div>
           </div>:undefined}
           go={(area,id,shotId)=>{setTab(area);if(id){const i=draft.scenes.findIndex(s=>s.production?.id===id);if(i>=0)setSelected(i);}showShot(shotId);}}/>}
-        {fact&&!locked&&<section className="approve-banner">
-          <label className="checkline"><input type="checkbox" checked={confirmed} onChange={e=>setConfirmed(e.target.checked)}/> I checked these factual claims against the cited sources.</label>
-        </section>}
       </>}
     </div>
     {draft&&!locked&&tab!=='research'&&<section className="form">
@@ -1290,10 +1316,10 @@ export function CreativePlanner({project,document,routes,limits,active,jobs=[],o
       {tab==='script'&&draft&&!locked&&!!persisted.draft&&speechWarnings(persisted.draft.scenes).length>0&&<SpeechRebalance className="plan-bar-save" projectId={project.id} version={seenVersion} disabled={disabled||stale||configDirty||draftDirty||busy!==''} label="Review timing fixes · No AI" onSaved={message=>{setFeedback(message);refresh();}}/>}
       {tab==='review'&&draft&&(locked
         ?<button type="button" className="plan-bar-save" disabled={disabled||stale} onClick={()=>void send('unlock','Unlocking draft',{version:seenVersion})}>Unlock draft for editing</button>
-        :<button type="button" className="primary approve-button plan-bar-approve" disabled={disabled||stale||configDirty||draftDirty||!persisted.draft||!!blocked||stagePending||(fact&&!confirmed)||readiness.sceneSpeech.length>0} title={readiness.sceneSpeech.length?'Speech overflows a scene’s duration. Fix the timing first.':undefined}
+        :<button type="button" className="primary approve-button plan-bar-approve" disabled={approvalReasons.length>0} title={approvalReasons.join(' ')||undefined}
           onClick={()=>void send('approve','Approving plan',{version:seenVersion,confirmSources:confirmed})}><Check size={16}/> Approve plan</button>)}
       {tab==='review'&&draft&&!locked&&pendingScenePlans>0&&<button type="button" className="plan-bar-save" disabled={disabled||stale} title="Re-checks saved scene plans locally. Scenes that still fail are listed; nothing is regenerated or approved." onClick={()=>saveThenRun('Confirming saved scene plans','confirm-scene-plans',{confirm:true})}>Confirm all valid saved scenes · No AI</button>}
-      {tab==='review'&&draft&&!locked&&<button type="button" className="primary plan-bar-forward" disabled={disabled||stale||configDirty||draftDirty||!persisted.draft||!!blocked||stagePending||(fact&&!confirmed)}
+      {tab==='review'&&draft&&!locked&&<button type="button" className="primary plan-bar-forward" disabled={approvalReasons.length>0} title={approvalReasons.join(' ')||undefined}
         onClick={()=>void send('approve','Approving plan',{version:seenVersion,confirmSources:confirmed,continue:true})}>Approve &amp; Continue to Scene Production</button>}
       {tab==='research'&&<>
         <button type="button" className="plan-bar-icon" aria-label="AI settings" title="AI settings" onClick={openAI}><Settings2 size={16}/></button>
