@@ -12,7 +12,7 @@ export function previewEffects(rows:readonly SavedEffect[]=[]):Effect[]{
     const preset=motionEffectById.get(row.presetId);
     if(!preset||row.maskId&&(row.maskStatus!=='approved'||!row.maskAssetId))return [];
     if(row.maskFrames?.some(frame=>frame.status!=='approved'))return [];
-    const effect:Effect={id:row.id,presetId:row.presetId,kind:preset.kind,start:row.start,end:row.end,
+    const effect:Effect={renderVersion:2,id:row.id,presetId:row.presetId,kind:preset.kind,start:row.start,end:row.end,
       intensity:row.intensity,direction:row.direction,speed:row.speed};
     if(row.maskId){
       if(row.sourceVideoId)effect.maskVideoId=row.sourceVideoId;

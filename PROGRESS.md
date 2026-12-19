@@ -1,3 +1,15 @@
+## Reusable motion effects visibility (2026-12-19)
+
+- Position masked reusable overlays within the selected mask bounds, respecting artwork crops. Increase visibility of fog, weather, water, clouds and lighting presets in the shared preview/export renderer.
+- Version the updated rendering for newly compiled effects while retaining the legacy rendering of stored snapshots without a version.
+- Typecheck, production build and 13 focused tests passed. Real browser playback on Windows and macOS remains unverified.
+
+## SAM 2 subject lighting effects
+
+- Added soft subject glow, subject outline, warm subject light and background dimming using approved SAM 2 masks. The same renderer is used for preview and export.
+- Subject effects require a valid approved mask and remain outside full-frame AI suggestions and library presets.
+- Typecheck, browser-renderer bundling and 11 focused tests passed. Live visual playback remains unverified.
+
 ## Visible smoke preview (2026-12-19)
 
 - Give Smoke its own rising-wisp renderer instead of the faint ground-fog treatment. Add a count of effects drawn to the preview player.
