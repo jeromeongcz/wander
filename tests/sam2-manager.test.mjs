@@ -134,6 +134,17 @@ test('SAM 2 image masks are project-scoped new assets and stay pending until sep
   assert.ok(subjects.list(project).every(mask=>mask.id!==rejected.mask.id),'rejected mask is removed');
   assert.deepEqual(await readFile(join(media,sourceId)),source,'source artwork is preserved');
   await assert.rejects(readFile(join(media,rejected.mask.maskAssetId)),{code:'ENOENT'});
+  await assert.rejects(subjects.removeApproved(project,result.mask.id,{}),/Confirm deletion/);
+  await assert.rejects(subjects.removeApproved('other-project',result.mask.id,{confirm:true}),/not found/);
+  store.exec('CREATE TABLE IF NOT EXISTS sequence_visual_effects(project_id TEXT, mask_id TEXT)');
+  store.run('INSERT INTO sequence_visual_effects(project_id,mask_id) VALUES (?,?)',project,result.mask.id);
+  await assert.rejects(subjects.removeApproved(project,result.mask.id,{confirm:true}),/used by an effect/);
+  assert.ok(subjects.list(project).some(mask=>mask.id===result.mask.id),'referenced mask survives');
+  store.run('DELETE FROM sequence_visual_effects WHERE project_id=? AND mask_id=?',project,result.mask.id);
+  assert.deepEqual(await subjects.removeApproved(project,result.mask.id,{confirm:true}),{removed:1,cleanupPending:false});
+  assert.ok(subjects.list(project).every(mask=>mask.id!==result.mask.id));
+  assert.deepEqual(await readFile(join(media,sourceId)),source,'original artwork remains');
+  await assert.rejects(readFile(join(media,result.mask.maskAssetId)),{code:'ENOENT'});
 
 });
 
@@ -171,6 +182,10 @@ test('SAM 2 video tracking creates one pending mask per selected visual state an
   subjects.review(project,another.masks[1].id,{confirm:true,action:'reject'});
   assert.equal((await subjects.removeRejected(project,another.masks[0].id,{confirm:true})).removed,2);
   assert.equal(subjects.list(project,shot).length,2,'approved tracking group is preserved');
+  await assert.rejects(subjects.removeApproved(project,tracked.masks[0].id,{confirm:true}),/entire tracking group/);
+  assert.equal((await subjects.removeApproved(project,tracked.masks[0].id,{confirm:true,confirmGroup:true})).removed,2);
+  assert.equal(subjects.list(project,shot).length,0);
+  for(const id of sourceIds)assert.deepEqual(await readFile(join(media,id)),source);
 
 });
 
