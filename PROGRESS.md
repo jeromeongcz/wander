@@ -3689,3 +3689,8 @@ Validation is limited to fixture-based lifecycle, tracking, mask review, transfe
 - Preview browser tests now detect a working executable before launching and report an explicit skip when unavailable.
 - Typecheck and production/preview builds pass. The full suite initially reported 1,604 passed, 7 failed and 17 skipped. Three failures were outdated approval expectations, now corrected and rerun. Four required a working Chromium binary.
 - Physical Apple Silicon/Windows testing, SAM inference, native masked export and deployed Vercel review remain pending. No models were installed or run and no merge was performed.
+### Windows AI provider launcher fix
+
+- Resolve Windows npm provider entry points without passing prompts or arguments through a shell. Preserve case-insensitive Windows environment variables needed by provider subprocesses.
+- Avoid masking provider errors when Windows temporarily locks the scratch directory or the Claude SDK closes an already-stopped stream.
+- Added simulated Windows launcher and environment tests. Native Windows provider discovery and sign-in require validation on the user's computer.

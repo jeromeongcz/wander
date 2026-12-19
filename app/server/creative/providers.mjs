@@ -6,6 +6,7 @@ import { createInterface } from 'node:readline';
 import { accessSync, constants } from 'node:fs';
 import { homedir } from 'node:os';
 import { posix, win32 } from 'node:path';
+import {providerLaunch,providerEnvironment} from './provider-launch.mjs';
 
 const runnable=path=>{try{accessSync(path,constants.X_OK);return true;}catch{return false;}};
 /** The `codex` command if it is on the PATH; otherwise the copy that ships inside the user's ChatGPT or Codex desktop app. */
@@ -43,8 +44,8 @@ export const providers=['Codex','Claude Code','OpenRouter Free'];
 const modelPattern=/^[a-z0-9][a-z0-9._:/-]{0,159}$/i;
 const slugPattern=/^[a-z0-9_.:-]+\/[a-z0-9_.:-]+:free$/i;
 const effortPattern=/^[a-z][a-z-]{0,19}$/;
-const envBase=()=>Object.fromEntries(Object.entries(process.env).filter(([key])=>
-  /^(PATH|HOME|USERPROFILE|LOCALAPPDATA|APPDATA|USER|LOGNAME|LANG|LC_[A-Z]+|TMPDIR|TMP|TEMP|SYSTEMROOT|SystemRoot|XDG_(CONFIG|CACHE|DATA)_HOME)$/.test(key)));
+const envBase=()=>providerEnvironment();
+const codexLaunch=()=>process.platform==='win32'?providerLaunch('codex'):{bin:codexBin(),args:[]};
 const cliFailure=(message)=>/rate.?limit|quota|usage.?limit|too many requests|overloaded|\b429\b|out of credits/i.test(message)?limit():fail();
 export function safeProviderDetail(value){
   if(typeof value!=='string')return '';
@@ -94,7 +95,7 @@ function catalogRow(id,label,levels){
 
 async function inScratch(fn){
   const dir=await mkdtemp(join(tmpdir(),'wanderer-plan-'));
-  try{return await fn(dir);}finally{await rm(dir,{recursive:true,force:true});}
+  try{return await fn(dir);}finally{await rm(dir,{recursive:true,force:true,maxRetries:5,retryDelay:100}).catch(()=>{});}
 }
 // Writing a whole plan with shots and sequences takes several minutes, and longer with higher reasoning. Three minutes cut
 // good runs off, so a generation now gets twenty. It can be cancelled from Jobs at any time.
@@ -128,7 +129,8 @@ const codexGuards=['-c','approval_policy="never"','-c','sandbox_mode="read-only"
 async function readCodexCatalog(){
   return inScratch(cwd=>new Promise((resolve,reject)=>{
     const signal=AbortSignal.timeout(12_000);
-    const child=spawn(codexBin(),[...codexGuards,'app-server','--listen','stdio://'],
+    const launch=codexLaunch();
+    const child=spawn(launch.bin,[...launch.args,...codexGuards,'app-server','--listen','stdio://'],
       {cwd,env:envBase(),signal,shell:false,stdio:['pipe','pipe','ignore']});
     const lines=createInterface({input:child.stdout});
     let ended=false,cursor=null,page=0;
@@ -176,7 +178,8 @@ async function codexGenerate(route,prompt,schema,maxOutput,signal,images=[]){
       const name=`picture${i+1}.${extensions[image.mime]}`;
       await copyFile(image.path,join(cwd,name));attached.push('--image='+name);
     }
-    const {out}=await command(codexBin(),[...codexGuards,...explicit,
+    const launch=codexLaunch();
+    const {out}=await command(launch.bin,[...launch.args,...codexGuards,...explicit,
       'exec','--ignore-user-config','--json','--ephemeral','--skip-git-repo-check','--output-schema',shape,'--model',route.model,...attached,'-'],
       {cwd,env:envBase(),input:prompt,signal,name:'Codex',failure:codexFailure});
     let result,used=null;
@@ -228,7 +231,7 @@ async function claudeCatalog(){
       }
       return [...exact.values()];
     }catch{throw unavailable('Claude Code could not start capability discovery. Check your local sign-in.');}
-    finally{clearTimeout(timer);ac.abort();stream?.close();}
+    finally{clearTimeout(timer);ac.abort();try{stream?.close();}catch{/* already closed */}}
   });
 }
 export const planTurns=4;
@@ -349,9 +352,9 @@ function startSignIn(bin,args,missing){
 export function createProviders({fetcher=fetch,getKey=()=>process.env.OPENROUTER_API_KEY,loadSdk=sdk}={}){
   return {
     Codex:{catalog:readCodexCatalog,generate:codexGenerate,
-      signIn:()=>startSignIn(codexBin(),['login'],'Install a supported Codex CLI first (the codex command was not found).')},
+      signIn:()=>{const launch=codexLaunch();return startSignIn(launch.bin,[...launch.args,'login'],'Install a supported Codex CLI first (the codex command was not found).');}},
     'Claude Code':{catalog:claudeCatalog,generate:(...args)=>claudeRun(loadSdk,false,...args),research:(...args)=>claudeRun(loadSdk,true,...args),
-      signIn:()=>startSignIn('claude',['auth','login'],'Install Claude Code first (the claude command was not found).')},
+      signIn:()=>{const launch=providerLaunch('claude');return startSignIn(launch.bin,[...launch.args,'auth','login'],'Install Claude Code first (the claude command was not found).');}},
     'OpenRouter Free':{
       catalog:()=>routerCatalog(fetcher),
       connect:async(candidate)=>{
