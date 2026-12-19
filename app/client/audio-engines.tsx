@@ -30,6 +30,7 @@ export function EngineCard({ jobs, onChange }: { jobs: Job[]; onChange: () => vo
   const [confirming, setConfirming] = useState(false);
   const [models, setModels] = useState<VoiceModel[]>([]);
   const [modelOperations, setModelOperations] = useState<ModelOperation[]>([]);
+  const [studioStatus,setStudioStatus]=useState<{state:string;error?:string|null}>({state:'unknown'});
   const [modelPlan, setModelPlan] = useState<ModelPlan|null>(null);
   const [modelError, setModelError] = useState('');
   const [modelBusy, setModelBusy] = useState(false);
@@ -37,8 +38,9 @@ export function EngineCard({ jobs, onChange }: { jobs: Job[]; onChange: () => vo
 
   const load = useCallback(async () => {
     try {
-      const [engines, library, catalog] = await Promise.all([request<Engine[]>('/audio-production/engines'), request<LibraryEntry[]>('/audio-production/library'), request<{externalDiscovery?:{catalog?:{models?:VoiceModel[]}};operations?:ModelOperation[]}>('/audio-production/catalog')]);
+      const [engines, library, catalog] = await Promise.all([request<Engine[]>('/audio-production/engines'), request<LibraryEntry[]>('/audio-production/library'), request<{externalDiscovery?:{state:string;error?:string|null;catalog?:{models?:VoiceModel[]}};operations?:ModelOperation[]}>('/audio-production/catalog')]);
       setEngine(engines[0] ?? null); setEntries(library); setModels(catalog.externalDiscovery?.catalog?.models ?? []); setModelOperations(catalog.operations ?? []);
+      setStudioStatus({state:catalog.externalDiscovery?.state??'unknown',error:catalog.externalDiscovery?.error});
     } catch (e) { setError(e instanceof Error ? e.message : 'The engine status could not load.'); }
   }, []);
   const signature = jobs.filter(j => j.scene_id === null).map(j => j.id + j.state + j.stage).join('|');
@@ -80,12 +82,15 @@ export function EngineCard({ jobs, onChange }: { jobs: Job[]; onChange: () => vo
     <section className="audio-engine-test" aria-labelledby="voicestudio-models-title">
       <h3 id="voicestudio-models-title">VoiceStudio models · optional voice service</h3>
       <p className="muted">Download and install voice models through a connected VoiceStudio service. Uninstall removes its model weights while the catalog entry remains available for reinstallation. Voice profiles, reference recordings and generated audio are preserved. Installing does not activate a model or change voice assignments.</p>
+      <p role="status"><span className="pill" data-state={studioStatus.state==='connected'?'ready':'none'}>{studioStatus.state==='connected'?'Connected':'Not connected'}</span> {studioStatus.error??''}</p>
+      <button type="button" disabled={busy||isPreview()} onClick={()=>void act(async()=>{})}>Refresh VoiceStudio status</button>
+      <details><summary>Connect VoiceStudio</summary><p>Run the independent VoiceStudio service on the WanderHub computer. The default address is http://127.0.0.1:3900. For a different loopback address, set WANDERHUB_VOICESTUDIO_URL in the WanderHub server environment and restart WanderHub, then refresh status.</p></details>
       {models.length ? <ul className="audio-model-list">{models.map(model => <li key={model.repo_id}>
         <div><strong>{model.name ?? model.repo_id}</strong><small className="muted">{model.repo_id} · {model.installed ? 'Installed' : model.catalog_available === false ? 'Unavailable upstream' : 'Available'}{model.size_on_disk_bytes ? ` · ${Math.round(model.size_on_disk_bytes/1024/1024)} MB installed` : ''}</small>
           <small className="muted">License: {typeof model.license_info === 'string' ? model.license_info : model.license_info ? JSON.stringify(model.license_info) : 'Unknown; review upstream terms'}{model.license_acceptance ? ` · Acceptance: ${JSON.stringify(model.license_acceptance)}` : ''}</small></div>
         {(() => { const operation=modelOperations.find(op=>op.catalog_id==='voicestudio:'+model.repo_id&&op.state==='running'); const job=operation?.job_id?jobs.find(j=>j.id===operation.job_id):undefined;
-          return job ? <div role="status"><Progress label={job.stage ?? 'Working'} done={job.done} total={job.total} />{operation?.kind==='external-install'&&<button type="button" disabled={modelBusy} onClick={() => void cancelModel(model.repo_id)}>Cancel install</button>}</div> : model.installed ? <button type="button" disabled={modelBusy} onClick={() => void prepareModel(model,'remove')}>Delete installed model</button>
-          : <button type="button" disabled={modelBusy || model.catalog_available === false || model.supported === false} onClick={() => void prepareModel(model,'install')}>{model.incomplete ? 'Repair installation…' : 'Download & install…'}</button>
+          return job ? <div role="status"><Progress label={job.stage ?? 'Working'} done={job.done} total={job.total} />{operation?.kind==='external-install'&&<button type="button" disabled={modelBusy} onClick={() => void cancelModel(model.repo_id)}>Cancel install</button>}</div> : model.installed ? <button type="button" disabled={modelBusy||studioStatus.state!=='connected'} onClick={() => void prepareModel(model,'remove')}>Delete installed model</button>
+          : <button type="button" disabled={modelBusy || studioStatus.state!=='connected' || model.catalog_available === false || model.supported === false} onClick={() => void prepareModel(model,'install')}>{model.incomplete ? 'Repair installation…' : 'Download & install…'}</button>
         })()}
       </li>)}</ul> : <p className="muted">{isPreview()?'VoiceStudio is not connected in this web preview. Open local WanderHub and connect the service to discover its models.':'No VoiceStudio model catalog is available. Connect the independent service locally to discover models and supported installation actions.'}</p>}
       {modelError && <p role="alert" className="audio-error">{modelError}</p>}

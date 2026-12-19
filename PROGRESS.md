@@ -3694,3 +3694,10 @@ Validation is limited to fixture-based lifecycle, tracking, mask review, transfe
 - Resolve Windows npm provider entry points without passing prompts or arguments through a shell. Preserve case-insensitive Windows environment variables needed by provider subprocesses.
 - Avoid masking provider errors when Windows temporarily locks the scratch directory or the Claude SDK closes an already-stopped stream.
 - Added simulated Windows launcher and environment tests. Native Windows provider discovery and sign-in require validation on the user's computer.
+
+### Production engine and model lifecycle fixes
+
+- Verify existing managed Zonos checkpoints before reuse and check receipted checkpoints against pinned hashes.
+- Restore download controls for missing SAM 2 checkpoints after backup recovery and block deletion of missing records.
+- Add a Whisper runtime recheck and clarify activation, CPU execution and VoiceStudio connection status.
+- Add synthetic lifecycle regression tests. Physical hardware inference and real model downloads remain unverified.

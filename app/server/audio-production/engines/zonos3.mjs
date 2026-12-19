@@ -3,6 +3,9 @@ import { access, constants, readdir, readFile, realpath, stat } from 'node:fs/pr
 import { isAbsolute, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { guardMachine, readMachine as defaultRead } from './machine.mjs';
+import { MODEL_FILES } from './zonos3-install.mjs';
+import { RECEIPT } from './zonos3-removal.mjs';
+import { matchesCheckpoint } from './zonos3-integrity.mjs';
 
 // ZONOS3-Mini (MLX) as an optional local voice engine. WanderHub uses the folder the person chose, or one it finds in a few known places, and downloads the
 // engine only when the person confirms that (see zonos3-install.mjs). Each job runs in its own worker process, so the model is unloaded, and its memory returned to the Mac, when the job ends.
@@ -16,12 +19,21 @@ const fail = (status, message) => { throw new EngineError(status, message); };
 
 export function createZonos3({ settings, env = process.env, platform = process.platform, arch = process.arch, readMachine = defaultRead, spawnFn = spawn, pollMs = 2000, timeoutMs = 10 * 60_000, searchRoots = [], expected = EXPECTED_FILES }) {
   const folder = () => settings.get(KEY) ?? env.WANDERHUB_ZONOS3_DIR ?? null;
+  const verified = new Map();
   const python = dir => join(dir, 'src', '.venv', 'bin', 'python');
   async function problemsIn(dir) {
     const problems = [];
     for (const [name, size] of Object.entries(expected)) {
       const found = await stat(join(dir, 'gguf', name)).catch(() => null);
       if (!found) problems.push(`${name} is missing`); else if (found.size !== size) problems.push(`${name} has the wrong size`);
+      else if (expected === EXPECTED_FILES && MODEL_FILES[name] && await stat(join(dir, RECEIPT)).catch(() => null)) {
+        const key = [found.dev, found.ino, found.size, found.mtimeMs, found.ctimeMs].join(':');
+        const path = join(dir, 'gguf', name);
+        if (verified.get(path) !== key) {
+          if (await matchesCheckpoint(path, MODEL_FILES[name])) verified.set(path, key);
+          else { verified.delete(path); problems.push(`${name} failed its integrity check; reinstall the managed model`); }
+        }
+      }
     }
     if (!(await access(python(dir), constants.X_OK).then(() => true, () => false))) problems.push('src/.venv/bin/python was not found');
     return problems;
@@ -37,7 +49,7 @@ export function createZonos3({ settings, env = process.env, platform = process.p
 
   async function status() {
     const base = { id: 'zonos3', name: 'ZONOS3-Mini', optional: true, licence: { code: 'MIT', weights: 'Apache-2.0' }, languages: { verified: ['en'], untested: ['tl'] },
-      verification: 'File sizes are checked. Nothing is downloaded until you confirm it.' };
+      verification: 'Managed checkpoints are checked against SHA-256. External folders are checked by file size only. Nothing is downloaded until you confirm it.' };
     if (platform !== 'darwin' || arch !== 'arm64') return { ...base, state: 'unsupported', configured: false, dir: null, detail: 'ZONOS3-Mini runs through MLX, which needs a Mac with Apple silicon. This computer cannot run it.' };
     const chosen = folder(), dir = chosen ?? (settings.get(AUTO_OFF) ? null : await detect());
     const detected = !chosen && !!dir;

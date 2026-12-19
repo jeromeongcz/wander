@@ -52,7 +52,7 @@ export function createWhisperModelManager({ store, dir, fetchFile=fetch, publish
     if(await digestFile(path)!==small.sha256)return;
     store.run(`INSERT OR IGNORE INTO speech_recognition_installations(model_id,installed_version,actual_path,installed_bytes,integrity_status,installed_at,last_error,state,updated_at)
       VALUES (?,?,?,?, 'verified',?,NULL,'installed-unvalidated',?)`,small.id,small.revision,path,info.size,now(),now());
-    verified.set(small.id,`${info.size}:${info.mtimeMs}`);
+    verified.set(small.id,`${info.size}:${info.mtimeMs}:${info.ctimeMs}`);
   })();
   void mkdir(root,{recursive:true,mode:0o700}).then(async()=>{
     for(const item of catalog)await rm(join(root,item.file+'.part'),{force:true}).catch(()=>{});
@@ -175,7 +175,7 @@ export function createWhisperModelManager({ store, dir, fetchFile=fetch, publish
     const item=catalog.find(candidate=>candidate.id===modelId);if(!item)throw Object.assign(new Error('Choose a listed recognition model.'),{status:404});
     const record=installRow(modelId),path=modelPath(item),info=await stat(path).catch(()=>null);
     if(!info?.isFile()||info.size!==item.bytes||record?.integrity_status!=='verified')throw Object.assign(new Error('This model is not installed and verified on this computer.'),{status:409});
-    const fingerprint=`${info.size}:${info.mtimeMs}`;
+    const fingerprint=`${info.size}:${info.mtimeMs}:${info.ctimeMs}`;
     if(verified.get(modelId)!==fingerprint){
       const digest=await digestFile(path);if(digest!==item.sha256){store.run("UPDATE speech_recognition_installations SET integrity_status='failed',state='repair-required',last_error='SHA-256 verification failed.',updated_at=? WHERE model_id=?",now(),modelId);throw Object.assign(new Error('This model no longer matches its verified SHA-256. Reinstall it before use.'),{status:409});}
       verified.set(modelId,fingerprint);
@@ -206,8 +206,17 @@ export function createWhisperModelManager({ store, dir, fetchFile=fetch, publish
     const item=catalog.find(candidate=>candidate.id===modelId);if(!item)throw Object.assign(new Error('Unknown Whisper model.'),{status:404});
     const record=installRow(modelId),path=modelPath(item),info=await stat(path).catch(()=>null);
     if(!record?.actual_path||!info?.isFile()||info.size!==item.bytes||record.integrity_status!=='verified')throw Object.assign(new Error('The selected speech model is not installed and verified.'),{status:409});
-    const fingerprint=`${info.size}:${info.mtimeMs}`;
-    if(verify&&verified.get(modelId)!==fingerprint){const digest=await digestFile(path);if(digest!==item.sha256)throw Object.assign(new Error('The selected speech model failed its SHA-256 check. Reinstall it before use.'),{status:409});verified.set(modelId,fingerprint);}
+    const fingerprint=`${info.size}:${info.mtimeMs}:${info.ctimeMs}`;
+    if(verify&&verified.get(modelId)!==fingerprint){
+      const digest=await digestFile(path);
+      if(digest!==item.sha256){
+        verified.delete(modelId);
+        store.run("UPDATE speech_recognition_installations SET integrity_status='failed',state='repair-required',last_error='SHA-256 verification failed.',updated_at=? WHERE model_id=?",now(),modelId);
+        publish();
+        throw Object.assign(new Error('The selected speech model failed its SHA-256 check. Reinstall it before use.'),{status:409});
+      }
+      verified.set(modelId,fingerprint);
+    }
     return {path,bytes:info.size,model:item};
   }
   async function storagePlan(destination){
@@ -253,7 +262,7 @@ export function createWhisperModelManager({ store, dir, fetchFile=fetch, publish
       for(const file of p.files){
         const output=join(staging,file.file);await copyFile(file.source,output);const info=await lstat(output);
         if(!info.isFile()||info.size!==file.bytes||await digestFile(output)!==file.sha256)throw new Error(`${file.name} did not match its verified size and SHA-256 after copying.`);
-        fingerprints.set(file.modelId,`${info.size}:${info.mtimeMs}`);
+        fingerprints.set(file.modelId,`${info.size}:${info.mtimeMs}:${info.ctimeMs}`);
         done+=file.bytes;jobs.stageJob(jobId,'Verifying copied models',done,p.bytes);
       }
       // Exclusive mkdir claims the final path without replacing a folder another process created after the plan was reviewed.
