@@ -50,7 +50,7 @@ export function SequencePlayer({data,format,seek,onPosition,states,title='Shot P
   const time=useRef(0), playing=useRef(false);
   const audio=useRef(new Map<string,HTMLAudioElement>());
   const [isPlaying,setPlaying]=useState(false),[buffering,setBuffering]=useState(true),[failure,setFailure]=useState('');
-  const [at,setAt]=useState(0),[caption,setCaption]=useState(''),[retry,setRetry]=useState(0);
+  const [at,setAt]=useState(0),[caption,setCaption]=useState(''),[retry,setRetry]=useState(0),[effectsDrawn,setEffectsDrawn]=useState(0);
 
   useEffect(()=>{onPosition?.(at);},[at,onPosition]);
   const [w,h]=format==='9:16'?[360,640]:format==='1:1'?[540,540]:[768,432];
@@ -63,7 +63,7 @@ export function SequencePlayer({data,format,seek,onPosition,states,title='Shot P
     const ctx=canvas.current?.getContext('2d');if(!ctx)return;
     const pool=new Map<string,HTMLImageElement>(),pending=new Map<string,HTMLImageElement>(),failed=new Set<string>();
     const activeAudio=audio.current,startingAudio=new Set<HTMLAudioElement>();
-    let raf=0,last=0,lastText=0,drawn=-1,gone=false,waiting=true;
+    let raf=0,last=0,lastText=0,drawn=-1,gone=false,waiting=true,lastEffectCount=-1;
     setFailure('');setBuffering(true);
     const shotAt=(t:number)=>data.shots.find(q=>t>=q.playStart&&t<q.playEnd)??data.shots[0];
     // Phase 8 intervals: the source of a shot at its own time, from its interval clips (native animation elsewhere).
@@ -121,6 +121,7 @@ export function SequencePlayer({data,format,seek,onPosition,states,title='Shot P
       }
       last=now;time.current=next;
       const shot=shotAt(t);
+      let frameEffects=0;
       const tl=data.titles;
       if(tl&&(t<tl.leadSeconds-1e-7||t>=tl.sceneEnd-1e-7)){
         // Title card: the intro before the scenes, the outro after them. No scene or scene audio plays here.
@@ -137,7 +138,7 @@ export function SequencePlayer({data,format,seek,onPosition,states,title='Shot P
           let clip=clips.get(v.candidateId);
           if(!clip){clip=document.createElement('video');clip.muted=true;clip.playsInline=true;clip.preload='auto';clip.src=v.src;clips.set(v.candidateId,clip);}
           if(!seekClip(clip,interval.sourceSeconds)){pauseAudio();last=now;time.current=next;raf=requestAnimationFrame(render);return;}
-          ctx.clearRect(0,0,w,h);ctx.drawImage(clip,0,0,w,h);drawVisualEffects(ctx,w,h,shot,local+(shot.sourceOffset??0),pool,undefined,v.candidateId);drawn=t;
+          ctx.clearRect(0,0,w,h);ctx.drawImage(clip,0,0,w,h);frameEffects=drawVisualEffects(ctx,w,h,shot,local+(shot.sourceOffset??0),pool,undefined,v.candidateId);drawn=t;
         }else if(shot.sourceVideo){
           // The clip is the picture: the same clip time export uses. Seek when the element is out of step.
           const source=shotSourceAt(shot,local);
@@ -145,7 +146,7 @@ export function SequencePlayer({data,format,seek,onPosition,states,title='Shot P
           if(!clip){clip=document.createElement('video');clip.muted=true;clip.playsInline=true;clip.preload='auto';clip.src=shot.sourceVideo.src;clips.set(shot.id,clip);}
           if(source.kind==='clip'){
             if(!seekClip(clip,source.sourceSeconds)){pauseAudio();last=now;time.current=next;raf=requestAnimationFrame(render);return;}
-            ctx.clearRect(0,0,w,h);ctx.drawImage(clip,0,0,w,h);drawVisualEffects(ctx,w,h,shot,local+(shot.sourceOffset??0),pool,undefined,shot.sourceVideo.candidateId);
+            ctx.clearRect(0,0,w,h);ctx.drawImage(clip,0,0,w,h);frameEffects=drawVisualEffects(ctx,w,h,shot,local+(shot.sourceOffset??0),pool,undefined,shot.sourceVideo.candidateId);
           }
           drawn=t;
         }else if(shot.stills){
@@ -154,11 +155,11 @@ export function SequencePlayer({data,format,seek,onPosition,states,title='Shot P
           if(image?.naturalWidth&&image.naturalHeight){
             const scale=Math.min(w/image.naturalWidth,h/image.naturalHeight),width=image.naturalWidth*scale,height=image.naturalHeight*scale;
             const crop={x:0,y:0,width:image.naturalWidth,height:image.naturalHeight,w:image.naturalWidth,h:image.naturalHeight};
-            drawVisualEffects(ctx,w,h,shot,local,pool,new Map([[src,{x:(w-width)/2,y:(h-height)/2,width,height,crop}]]));
+            frameEffects=drawVisualEffects(ctx,w,h,shot,local,pool,new Map([[src,{x:(w-width)/2,y:(h-height)/2,width,height,crop}]]));
           }
           drawn=t;
         }
-        else{drawSequence(ctx,w,h,shot,pool,local);drawn=t;}
+        else{frameEffects=drawSequence(ctx,w,h,shot,pool,local);drawn=t;}
         // Captions are drawn on the picture by the same code as the export. Only over a picture drawn this frame.
         if(drawn===t){
           drawCaptionAt(ctx,w,h,shot.cues,local,shot.captionLook??resolveCaptionLook([]));
@@ -203,6 +204,7 @@ export function SequencePlayer({data,format,seek,onPosition,states,title='Shot P
           setAt(next);setCaption(shot.cues.filter(c=>local>=c.start&&local<c.end).map(c=>c.text).join(' · '));lastText=now;
         }
       }
+      if(frameEffects!==lastEffectCount){lastEffectCount=frameEffects;setEffectsDrawn(frameEffects);}
       if(isDraft){drawn=t;setAt(next);}
       if(playing.current&&next>=data.seconds){playing.current=false;setPlaying(false);}
       raf=requestAnimationFrame(render);
@@ -240,6 +242,7 @@ export function SequencePlayer({data,format,seek,onPosition,states,title='Shot P
         </div>
       </div>
     </div>
+    {data.shots.some(q=>q.effects.length>0)&&<small className="muted" role="status">Effects drawn in current frame · {effectsDrawn}</small>}
     {fullscreenError&&<small role="status">{fullscreenError}</small>}
     {caption&&<p className="visually-hidden sequence-caption">{caption}</p>}
   </section>;
