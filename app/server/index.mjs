@@ -451,16 +451,22 @@ export async function start({port=4318, dir=join(mainDir,'workspace'), developme
       if(method==='POST'&&action==='cancel')return reply(res,200,{cancelled:sam2Manager.cancel(body.catalogId)});
       throw new Fault(405,'Method not allowed.');
     }
-    const sam2Project=new RegExp(`^/api/projects/(${uuid})/sequences/sam2/(segment|track|track-video|masks(?:/(${uuid})/(approve|reject))?)$`).exec(p);
+    const sam2Project=new RegExp(`^/api/projects/(${uuid})/sequences/sam2/(start|jobs/(${uuid})|segment|track|track-video|masks(?:/(${uuid})/(approve|reject|delete))?)$`).exec(p);
     if(sam2Project){
-      const [,projectId,action,maskId,decision]=sam2Project;
+      const [,projectId,action,jobId,maskId,decision]=sam2Project;
+      if(jobId&&method==='GET')return reply(res,200,sam2Subjects.jobStatus(projectId,jobId));
+      if(action==='start'&&method==='POST'){
+        if(!trustedLocalRequest(req,addr.port))throw new Fault(403,'SAM 2 inference requires a local action on the WanderHub computer.');
+        const body=await jsonBody(req,16_000);return reply(res,202,sam2Subjects.start(projectId,body.action,body.payload));
+      }
       if(action==='masks'&&method==='GET')return reply(res,200,sam2Subjects.list(projectId,url.searchParams.get('shotId')));
       if((action==='segment'||action==='track'||action==='track-video')&&method==='POST'){
         if(!trustedLocalRequest(req,addr.port))throw new Fault(403,'SAM 2 inference requires a local action on the WanderHub computer.');
         const body=await jsonBody(req,16_000);
         return reply(res,200,action==='track'?await sam2Subjects.track(projectId,body):action==='track-video'?await sam2Subjects.trackVideo(projectId,body):await sam2Subjects.segment(projectId,body));
       }
-      if(maskId&&decision&&method==='POST')return reply(res,200,sam2Subjects.review(projectId,maskId,{...await jsonBody(req,2_000),action:decision==='approve'?'approve':'reject'}));
+      if(maskId&&decision==='delete'&&method==='POST')return reply(res,200,await sam2Subjects.removeRejected(projectId,maskId,await jsonBody(req,2_000)));
+      if(maskId&&['approve','reject'].includes(decision)&&method==='POST')return reply(res,200,sam2Subjects.review(projectId,maskId,{...await jsonBody(req,2_000),action:decision==='approve'?'approve':'reject'}));
       throw new Fault(405,'Method not allowed.');
     }
     // A half-undone import can pair old records with new files. Only status stays readable until a restart finishes it.

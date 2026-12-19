@@ -138,11 +138,16 @@ export function Sam2SubjectMaskPanel({projectId,shotId,shotSeconds,frames,onAppl
   const choices=frames.filter(frame=>frame.binding?.asset_id&&frame.uses.some(use=>use.shotId===shotId));
   const installed=catalog?.entries.filter(hasCheckpoint)??[];
   const [mode,setMode]=useState<'image'|'states'|'video'>('image');
+  const [jobStage,setJobStage]=useState('');
+  const runEpoch=useRef(0);
+  const [deleteMask,setDeleteMask]=useState<string|null>(null),[deleteError,setDeleteError]=useState('');
   const refresh=useCallback(async()=>{try{
     const [info,review,video]=await Promise.all([request<Catalog>('/motion-effects/sam2'),shotId?request<Mask[]>(`/projects/${projectId}/sequences/sam2/masks?shotId=${encodeURIComponent(shotId)}`):Promise.resolve([]),shotId?request<ShotVideo>(`/projects/${projectId}/shots/${encodeURIComponent(shotId)}/source-video`):Promise.resolve(null)]);
     setCatalog(info);setMasks(review);setShotVideo(video);setModel(current=>info.entries.some(entry=>entry.id===current&&hasCheckpoint(entry))?current:info.entries.find(hasCheckpoint)?.id??'');
   }catch(e){setError(e instanceof Error?e.message:'Could not load subject masks.');}},[projectId,shotId]);
+  useEffect(()=>{runEpoch.current++;setJobStage('');setBusy(false);return()=>{runEpoch.current++;};},[projectId,shotId]);
   useEffect(()=>{setMode('image');setPoints([]);setVideoPoints([]);setSource('');setTrackAssets([]);setAnchor(0);setVideoAnchor(0);void refresh();},[refresh]);
+  useEffect(()=>{setDeleteMask(null);setDeleteError('');setMode('image');setPoints([]);setVideoPoints([]);setSource('');setTrackAssets([]);setAnchor(0);setVideoAnchor(0);void refresh();},[refresh]);
   useEffect(()=>{if(!choices.length&&shotVideo?.active&&shotVideo.candidateId)setMode('video');},[choices.length,shotVideo?.active,shotVideo?.candidateId]);
   const selected=choices.find(frame=>frame.binding?.asset_id===source)??choices[0];
   const promptFrame=mode==='states'&&trackAssets.length?choices.find(frame=>frame.binding?.asset_id===trackAssets[anchor]):selected;
@@ -159,20 +164,51 @@ export function Sam2SubjectMaskPanel({projectId,shotId,shotSeconds,frames,onAppl
     const x=(event.clientX-rect.left-(rect.width-width)/2)/width,y=(event.clientY-rect.top-(rect.height-height)/2)/height;
     if(x>=0&&x<=1&&y>=0&&y<=1)setVideoPoints(old=>[...old,{x,y,label}].slice(-24));
   };
-  const trackVideo=async()=>{if(!shotId||!shotVideo?.active||!model||!videoPoints.length)return;setBusy(true);setError('');try{
-    await request(`/projects/${projectId}/sequences/sam2/track-video`,{shotId,anchorTime:videoAnchor,modelId:model,device,points:videoPoints});setVideoPoints([]);await refresh();
-  }catch(e){setError(e instanceof Error?e.message:'SAM 2 uploaded-video tracking failed.');}finally{setBusy(false);}};
+  type SamJob={id:string;state:string;stage:string;detail:string|null;done:number|null;total:number|null};
+  const runInference=async(action:'segment'|'track'|'track-video',payload:Record<string,unknown>)=>{
+    const epoch=++runEpoch.current;
+    setBusy(true);setError('');setJobStage('Starting SAM 2 job…');
+    try{
+      const {jobId}=await request<{jobId:string}>(`/projects/${projectId}/sequences/sam2/start`,{action,payload});
+      let reconnects=0;
+      while(epoch===runEpoch.current){
+        let job:SamJob;
+        try{
+          job=await request<SamJob>(`/projects/${projectId}/sequences/sam2/jobs/${jobId}`);
+          reconnects=0;
+        }catch(e){
+          if(e instanceof TypeError&&++reconnects<=4){setJobStage('Reconnecting to SAM 2 job…');await new Promise(r=>setTimeout(r,2000));continue;}
+          throw e;
+        }
+        if(epoch!==runEpoch.current)return;
+        if(job.state==='completed'){
+          if(action==='track-video')setVideoPoints([]);else setPoints([]);
+          await refresh();setJobStage('Masks are ready for review.');return;
+        }
+        if(!['running','queued'].includes(job.state))throw new Error(job.detail??job.stage??'SAM 2 job did not complete.');
+        setJobStage(job.stage+(job.total&&job.done!=null?` · ${Math.round(job.done/job.total*100)}%`:''));
+        await new Promise(r=>setTimeout(r,1500));
+      }
+    }catch(e){
+      if(epoch===runEpoch.current){setError(e instanceof TypeError?'Connection lost. Check Jobs before retrying; the SAM 2 job may still be running.':e instanceof Error?e.message:'SAM 2 could not complete.');setJobStage('');}
+    }finally{if(epoch===runEpoch.current)setBusy(false);}
+  };
+  const trackVideo=async()=>{if(!shotId||!shotVideo?.active||!model||!videoPoints.length)return;
+    await runInference('track-video',{shotId,anchorTime:videoAnchor,modelId:model,device,points:videoPoints});};
   const videoOffset=shotVideo?.trimStartSeconds??0,videoAnchorLimit=Math.max(0,(shotSeconds??Number.MAX_SAFE_INTEGER)-0.001);
   const updateVideoAnchor=(time:number)=>setVideoAnchor(Math.max(0,Math.min(videoAnchorLimit,time-videoOffset)));
-  const segment=async()=>{if(!shotId||!selected?.binding||!model||!points.length)return;setBusy(true);setError('');try{
-    await request(`/projects/${projectId}/sequences/sam2/segment`,{shotId,sourceAssetId:selected.binding.asset_id,modelId:model,device,points});setPoints([]);await refresh();
-  }catch(e){setError(e instanceof Error?e.message:'SAM 2 segmentation failed.');}finally{setBusy(false);}};
-  const track=async()=>{if(!shotId||trackAssets.length<2||!model||!points.length)return;setBusy(true);setError('');try{
-    await request(`/projects/${projectId}/sequences/sam2/track`,{shotId,sourceAssetIds:trackAssets,anchorIndex:anchor,modelId:model,device,points});setPoints([]);await refresh();
-  }catch(e){setError(e instanceof Error?e.message:'SAM 2 tracking failed.');}finally{setBusy(false);}};
+  const segment=async()=>{if(!shotId||!selected?.binding||!model||!points.length)return;
+    await runInference('segment',{shotId,sourceAssetId:selected.binding.asset_id,modelId:model,device,points});};
+  const track=async()=>{if(!shotId||trackAssets.length<2||!model||!points.length)return;
+    await runInference('track',{shotId,sourceAssetIds:trackAssets,anchorIndex:anchor,modelId:model,device,points});};
   const decide=async(mask:Mask,action:'approve'|'reject')=>{setBusy(true);setError('');try{
     await request(`/projects/${projectId}/sequences/sam2/masks/${mask.id}/${action}`,{confirm:true,note:action==='approve'?'Reviewed in Motion & Animation':''});await refresh();
   }catch(e){setError(e instanceof Error?e.message:'Could not save the mask review.');}finally{setBusy(false);}};
+  const removeRejected=async(maskId:string)=>{setBusy(true);setDeleteError('');try{
+    const result=await request<{removed:number;cleanupPending:boolean}>(`/projects/${projectId}/sequences/sam2/masks/${maskId}/delete`,{confirm:true});
+    setDeleteMask(null);await refresh();
+    if(result.cleanupPending)setDeleteError('Mask records were removed, but a file could not be cleaned up.');
+  }catch(e){setDeleteError(e instanceof Error?e.message:'Could not delete the rejected mask.');}finally{setBusy(false);}};
   return <section className="sam2-subject-panel" aria-label="Subject segmentation and mask review">
     <h4>Subject masks · {shotId?'selected shot':'select a shot'}</h4>
     {!shotId?<p className="muted">Select a specific shot in Scene Editor to mark and track a subject.</p>:!choices.length&&!shotVideo?.active?<p className="muted">This shot has no saved image or approved full-shot video. Save an image or approve an uploaded video first.</p>:<>
@@ -197,7 +233,7 @@ export function Sam2SubjectMaskPanel({projectId,shotId,shotSeconds,frames,onAppl
       {mode!=='video'&&!!choices.length&&<>
       {mode==='image'&&<label>Source image<select value={source||choices[0]?.binding?.asset_id||''} onChange={event=>{setSource(event.target.value);setPoints([]);}}>{choices.map(frame=><option key={frame.binding!.asset_id} value={frame.binding!.asset_id}>{frame.role} · {frame.uses[0]?.sequenceId??frame.fingerprint.slice(0,8)}</option>)}</select></label>}
       {mode==='states'&&<div className="sam2-track-frames"><strong>1. Select keyframes in timeline order</strong><p className="muted">Select 2–24 saved images from this shot. They are listed in timeline order. Choose the anchor, mark the subject below, then track. Each resulting mask requires review.</p>
-        {choices.map((frame,index)=>{const id=frame.binding!.asset_id;return <label key={id}><input type="checkbox" checked={trackAssets.includes(id)} onChange={event=>{const checked=event.target.checked;setTrackAssets(old=>checked?[...choices.filter(x=>old.includes(x.binding!.asset_id)||x.binding!.asset_id===id).map(x=>x.binding!.asset_id)].slice(0,24):old.filter(x=>x!==id));setAnchor(0);setPoints([]);}}/>{index+1}. {frame.role} · {frame.uses[0]?.sequenceId??frame.fingerprint.slice(0,8)}</label>;})}
+        {choices.map((frame,index)=>{const id=frame.binding!.asset_id;return <label key={id}><input type="checkbox" checked={trackAssets.includes(id)} onChange={event=>{const checked=event.target.checked;setTrackAssets(old=>checked?[...choices.filter(x=>old.includes(x.binding!.asset_id)||x.binding!.asset_id===id).map(x=>x.binding!.asset_id)].slice(0,24):old.filter(x=>x!==id));setAnchor(0);setPoints([]);}}/>{index+1}. {frame.role} · Frame {(frame.uses.find(u=>u.shotId===shotId)?.frame??0)+1}</label>;})}
         <label>Anchor keyframe<select value={anchor} disabled={!trackAssets.length} onChange={event=>{setAnchor(Number(event.target.value));setPoints([]);}}>{trackAssets.map((id,index)=><option value={index} key={id}>Selected state {index+1}</option>)}</select></label>
       </div>}
       {promptFrame?.binding&&<div className="sam2-point-image"><strong>{mode==='states'?'2. Mark the subject on the anchor keyframe':'Mark the subject on the image'}</strong>
@@ -210,12 +246,26 @@ export function Sam2SubjectMaskPanel({projectId,shotId,shotSeconds,frames,onAppl
         :<button type="button" className="primary" disabled={busy||!installed.length||!model||!points.length} onClick={()=>void segment()}>{busy?'Segmenting…':'Create new mask for review'}</button>}
       <p className="muted">Review and approve the resulting masks below. Use Apply effect to this subject on an approved mask. Source images remain unchanged.</p></>}
       {error&&<p className="error" role="alert">{error}</p>}
+      {jobStage&&<p role="status" className="muted">{jobStage}</p>}
       <h4>Mask review</h4>
       {!masks.length&&<p className="muted">No subject masks for this shot yet.</p>}
-      {masks.map(mask=><article className="sam2-mask-review" key={mask.id}><img src={'/api/assets/'+encodeURIComponent(mask.maskAssetId)} alt="Generated subject mask"/><div><strong>{mask.status==='pending'?'Pending review':mask.status==='approved'?'Approved mask':'Rejected mask'}{mask.trackingId?` · tracked state at ${mask.trackTime?.toFixed(2)??'unknown'}s`:''}</strong>{mask.sourceVideoId&&<small>Source: approved uploaded video</small>}<small>{mask.modelId} · {mask.device} · model score {Math.round(mask.score*100)}% (review required)</small>{mask.review&&<small>{mask.review}</small>}
+      {masks.filter(mask=>mask.status!=='rejected').map(mask=><article className="sam2-mask-review" key={mask.id}><img src={'/api/assets/'+encodeURIComponent(mask.maskAssetId)} alt="Generated subject mask"/><div><strong>{mask.status==='pending'?'Pending review':mask.status==='approved'?'Approved mask':'Rejected mask'}{mask.trackingId?` · tracked state at ${mask.trackTime?.toFixed(2)??'unknown'}s`:''}</strong>{mask.sourceVideoId&&<small>Source: approved uploaded video</small>}<small>{mask.modelId} · {mask.device} · model score {Math.round(mask.score*100)}% (review required)</small>{mask.review&&<small>{mask.review}</small>}
         {mask.status==='pending'&&<div className="inline"><button type="button" disabled={busy} onClick={()=>void decide(mask,'approve')}>Approve mask</button><button type="button" disabled={busy} onClick={()=>void decide(mask,'reject')}>Reject mask</button></div>}
         {mask.status==='approved'&&<div className="inline"><label>Effect<select value={preset} onChange={event=>setPreset(event.target.value as MotionEffectPreset['id'])}>{motionEffectCatalog.map(item=><option value={item.id} key={item.id}>{item.name}</option>)}</select></label><button type="button" disabled={busy} onClick={()=>onApply(mask.id,preset)}>Apply effect to this subject</button></div>}
       </div></article>)}
+      {masks.some(mask=>mask.status==='rejected')&&<details className="sam2-rejected">
+        <summary>Rejected masks ({masks.filter(mask=>mask.status==='rejected').length})</summary>
+        <p className="muted">Rejected masks are excluded from effects. Delete them here to remove their generated files.</p>
+        {masks.filter(mask=>mask.status==='rejected').map(mask=><article className="sam2-mask-review" key={mask.id}>
+          <img src={'/api/assets/'+encodeURIComponent(mask.maskAssetId)} alt="Rejected subject mask"/>
+          <div><strong>Rejected mask</strong><small>{mask.modelId} · {mask.device}</small>
+            {deleteMask===mask.id?<><p>Delete this generated mask? For tracked masks, the entire rejected tracking group is removed. Source artwork stays intact.</p>
+              <div className="inline"><button type="button" className="primary" disabled={busy} onClick={()=>void removeRejected(mask.id)}>Confirm delete</button>
+                <button type="button" disabled={busy} onClick={()=>setDeleteMask(null)}>Cancel</button></div></>
+              :<button type="button" disabled={busy} onClick={()=>{setDeleteError('');setDeleteMask(mask.id);}}>Delete rejected mask</button>}
+          </div></article>)}
+      </details>}
+      {deleteError&&<p className="error" role="alert">{deleteError}</p>}
     </>}
     {!shotId&&error&&<p className="error" role="alert">{error}</p>}
   </section>;
