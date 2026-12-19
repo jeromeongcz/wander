@@ -93,7 +93,7 @@ test('SAM 2 image masks are project-scoped new assets and stay pending until sep
   const store=createStore(':memory:'),dir=await mkdtemp(join(tmpdir(),'sam2-mask-')),media=join(dir,'media'),modelRoot=join(dir,'managed-models');
   t.after(async()=>{store.close();await rm(dir,{recursive:true,force:true});});
   const source=png(2,2),checkpoint=Buffer.from('fixture checkpoint');await mkdir(media,{recursive:true});await mkdir(modelRoot,{recursive:true});
-  const project='11111111-1111-4111-8111-111111111111',scene='22222222-2222-4222-8222-222222222222',shot='33333333-3333-4333-8333-333333333333',sourceId='44444444-4444-4444-8444-444444444444';
+  const project='11111111-1111-4111-8111-111111111111',scene='22222222-2222-4222-8222-222222222222',shot='0123456789abcdef0123456789abcdef',sourceId='44444444-4444-4444-8444-444444444444';
   store.run('INSERT INTO projects(id,title,format,kind,updated) VALUES (?,?,?,?,?)',project,'Test','16:9','Folklore',1);
   store.run('INSERT INTO scenes(id,project_id,title,created) VALUES (?,?,?,?)',scene,project,'Scene',1);
   store.run('INSERT INTO assets(id,scene_id,name,mime,bytes,created) VALUES (?,?,?,?,?,?)',sourceId,scene,'source.png','image/png',source.length,1);
@@ -103,6 +103,7 @@ test('SAM 2 image masks are project-scoped new assets and stay pending until sep
   const installations=createInstallationRegistry({store});installations.record({catalogId:entry.id,version:'v1',path:checkpointPath,ownership:'managed',integrityStatus:'verified'});
   const subjects=createSam2Subjects({store,dir,media,installations,catalog:[entry],shotsFor:()=>[{id:shot,title:'Masked shot',seconds:3}],
     resourceManager:{acquire:()=>({acquired:true}),release:()=>true},runner:async input=>{assert.equal(input.device,'cpu');await writeFile(input.output,png(2,2));return {width:2,height:2,score:.91};}});
+  await assert.rejects(subjects.segment(project,{shotId:'../unsafe',sourceAssetId:sourceId,modelId:entry.id,device:'cpu',points:[{x:.4,y:.5,label:'include'}]}),/Choose a shot and source image/);
   const result=await subjects.segment(project,{shotId:shot,sourceAssetId:sourceId,modelId:entry.id,device:'cpu',points:[{x:.4,y:.5,label:'include'}]});
   assert.equal(result.mask.status,'pending');assert.equal(result.mask.sourceAssetId,sourceId);
   assert.equal(subjects.list(project)[0].status,'pending');
@@ -118,7 +119,7 @@ test('SAM 2 video tracking creates one pending mask per selected visual state an
   const store=createStore(':memory:'),dir=await mkdtemp(join(tmpdir(),'sam2-track-')),media=join(dir,'media'),modelRoot=join(dir,'managed-models');
   t.after(async()=>{store.close();await rm(dir,{recursive:true,force:true});});
   const source=png(2,2),checkpoint=Buffer.from('fixture checkpoint');await mkdir(media,{recursive:true});await mkdir(modelRoot,{recursive:true});
-  const project='11111111-1111-4111-8111-111111111111',scene='22222222-2222-4222-8222-222222222222',shot='33333333-3333-4333-8333-333333333333';
+  const project='11111111-1111-4111-8111-111111111111',scene='22222222-2222-4222-8222-222222222222',shot='0123456789abcdef0123456789abcdef';
   const sourceIds=['44444444-4444-4444-8444-444444444444','55555555-5555-4555-8555-555555555555'];
   store.run('INSERT INTO projects(id,title,format,kind,updated) VALUES (?,?,?,?,?)',project,'Test','16:9','Folklore',1);
   store.run('INSERT INTO scenes(id,project_id,title,created) VALUES (?,?,?,?)',scene,project,'Scene',1);
@@ -148,7 +149,7 @@ test('approved full-shot video tracking samples bounded frames and keeps every r
   const store=createStore(':memory:'),dir=await mkdtemp(join(tmpdir(),'sam2-uploaded-video-')),media=join(dir,'media'),modelRoot=join(dir,'managed-models');
   t.after(async()=>{store.close();await rm(dir,{recursive:true,force:true});});
   await mkdir(media,{recursive:true});await mkdir(modelRoot,{recursive:true});
-  const project='11111111-1111-4111-8111-111111111111',scene='22222222-2222-4222-8222-222222222222',shot='33333333-3333-4333-8333-333333333333',candidate='44444444-4444-4444-8444-444444444444';
+  const project='11111111-1111-4111-8111-111111111111',scene='22222222-2222-4222-8222-222222222222',shot='0123456789abcdef0123456789abcdef',candidate='44444444-4444-4444-8444-444444444444';
   store.run('INSERT INTO projects(id,title,format,kind,updated) VALUES (?,?,?,?,?)',project,'Test','16:9','Folklore',1);
   store.run('INSERT INTO scenes(id,project_id,title,created) VALUES (?,?,?,?)',scene,project,'Scene',1);
   const videoPath=join(media,candidate),videoBytes=Buffer.from('approved source video bytes');await writeFile(videoPath,videoBytes);

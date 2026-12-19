@@ -209,6 +209,7 @@ export function Sam2SubjectMaskPanel({projectId,shotId,shotSeconds,frames,onAppl
       {mode==='states'?<button type="button" className="primary" disabled={busy||trackAssets.length<2||!points.length||!model||!installed.length} onClick={()=>void track()}>{busy?'Tracking…':'Track subject across selected keyframes'}</button>
         :<button type="button" className="primary" disabled={busy||!installed.length||!model||!points.length} onClick={()=>void segment()}>{busy?'Segmenting…':'Create new mask for review'}</button>}
       <p className="muted">Review and approve the resulting masks below. Use Apply effect to this subject on an approved mask. Source images remain unchanged.</p></>}
+      {error&&<p className="error" role="alert">{error}</p>}
       <h4>Mask review</h4>
       {!masks.length&&<p className="muted">No subject masks for this shot yet.</p>}
       {masks.map(mask=><article className="sam2-mask-review" key={mask.id}><img src={'/api/assets/'+encodeURIComponent(mask.maskAssetId)} alt="Generated subject mask"/><div><strong>{mask.status==='pending'?'Pending review':mask.status==='approved'?'Approved mask':'Rejected mask'}{mask.trackingId?` · tracked state at ${mask.trackTime?.toFixed(2)??'unknown'}s`:''}</strong>{mask.sourceVideoId&&<small>Source: approved uploaded video</small>}<small>{mask.modelId} · {mask.device} · model score {Math.round(mask.score*100)}% (review required)</small>{mask.review&&<small>{mask.review}</small>}
@@ -216,6 +217,6 @@ export function Sam2SubjectMaskPanel({projectId,shotId,shotSeconds,frames,onAppl
         {mask.status==='approved'&&<div className="inline"><label>Effect<select value={preset} onChange={event=>setPreset(event.target.value as MotionEffectPreset['id'])}>{motionEffectCatalog.map(item=><option value={item.id} key={item.id}>{item.name}</option>)}</select></label><button type="button" disabled={busy} onClick={()=>onApply(mask.id,preset)}>Apply effect to this subject</button></div>}
       </div></article>)}
     </>}
-    {error&&<p className="error" role="alert">{error}</p>}
+    {!shotId&&error&&<p className="error" role="alert">{error}</p>}
   </section>;
 }
