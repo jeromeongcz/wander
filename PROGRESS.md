@@ -3739,3 +3739,9 @@ Validation is limited to fixture-based lifecycle, tracking, mask review, transfe
 - Discovery is restricted to the local WanderHub computer. No service, model or voice is installed or switched by searching.
 - Targeted tests and TypeScript checks pass. Discovery has not been verified against a running Windows VoiceStudio installation.
 
+## VoiceStudio direct installer downloads (2026-12-19)
+
+- Added platform-specific links in VoiceStudio setup to the official v0.6.1 desktop release assets. The browser downloads the installer; users run it and finish VoiceStudio setup themselves.
+- Pinned release filenames, sizes and SHA-256 values match GitHub release metadata. Checksums are displayed for manual verification. The browser download is not verified by WanderHub.
+- Clarified the local server requirement and corrected outdated preview test selectors. Targeted tests and typecheck passed. The preview build passed, but the browser test was skipped because a working Chromium executable was unavailable here. Windows connection remains unverified.
+

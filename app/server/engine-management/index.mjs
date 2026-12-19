@@ -3,6 +3,7 @@ import { createInstallationRegistry } from './installation-registry.mjs';
 import { assessCompatibility } from './compatibility.mjs';
 import { detectHardware } from './hardware-detection.mjs';
 import { createVerifiedInstaller } from './installer.mjs';
+import { voiceStudioInstaller } from './voicestudio-installers.mjs';
 import { createEngineRegistry } from '../audio-production/engines/registry.mjs';
 import { zonos3Adapter } from '../audio-production/engines/zonos3-adapter.mjs';
 import { createVoiceStudioConnection, discoverLocalVoiceStudio } from '../audio-production/engines/voicestudio/connection.mjs';
@@ -211,6 +212,7 @@ export function createEngineManager({ store, dir, voiceEngines, recognizer, publ
     }
     return {
       host,
+      voiceStudioInstaller: voiceStudioInstaller(host.platform, host.architecture),
       voiceStudioConnection: connectionSettings(),
       externalDiscovery: { state: localStatus?.state ?? 'unknown', models: externalModels, voices: externalVoices,
         catalog: externalCatalog ?? { target: 'local', models: permanentExternalCatalog(), total_installed_bytes: null }, installStatus: externalInstallStatus, error: externalDiscoveryError },

@@ -11,6 +11,7 @@ type Engine = { id: string; name: string; state: 'ready' | 'setup' | 'unsupporte
   download?: { available: boolean; reason: string | null; dir: string; size: string; running: boolean }; detected?: boolean; authorizationRequired?: boolean;
   languages: { verified: string[]; untested: string[] }; licence: { code: string; weights: string }; verification: string };
 type VoiceModel = { repo_id: string; name?: string; supported?: boolean; incomplete?: boolean; installed?: boolean; catalog_available?: boolean; size_on_disk_bytes?: number; size_bytes?: number; download_size_bytes?: number; license_info?: unknown; license_acceptance?: unknown; license_dependencies?: string[] };
+type StudioInstaller = { version:string; filename:string; url:string; bytes:number; sha256:string; platformLabel:string; signed:boolean };
 type ModelOperation = { job_id?: string; catalog_id: string; kind: string; state: string };
 type ModelPlan = { planId: string; action: 'install'|'remove'; repoId: string; name: string; version: string|null; downloadBytes: number|null; downloadSizeApproximate?: boolean; installedBytes?: number|null; source?: string; installLocation?: string; compatibility?: { platforms?: unknown; supported?: boolean|null }; active?: boolean; activeKnown?: boolean; activeEngine?: string|null; incomplete?: boolean; license: unknown; licenseAcceptance: unknown; licenseDependenciesComplete?: boolean|null; dependencies: unknown[]; references: number; consequence: string };
 const PHRASE = 'This is a short test of the voice engine, speaking in the reference voice.';
@@ -35,6 +36,7 @@ export function EngineCard({ jobs, onChange }: { jobs: Job[]; onChange: () => vo
   const [setupBusy, setSetupBusy] = useState(false);
   const [setupError, setSetupError] = useState('');
   const [studioMatches, setStudioMatches] = useState<{baseUrl:string;state:'ready'|'starting'}[]|null>(null);
+  const [studioInstaller, setStudioInstaller] = useState<StudioInstaller|null>(null);
   const [studioStatus,setStudioStatus]=useState<{state:string;error?:string|null}>({state:'unknown'});
   const [modelPlan, setModelPlan] = useState<ModelPlan|null>(null);
   const [modelError, setModelError] = useState('');
@@ -43,9 +45,10 @@ export function EngineCard({ jobs, onChange }: { jobs: Job[]; onChange: () => vo
 
   const load = useCallback(async () => {
     try {
-      const [engines, library, catalog] = await Promise.all([request<Engine[]>('/audio-production/engines'), request<LibraryEntry[]>('/audio-production/library'), request<{voiceStudioConnection?:{baseUrl:string|null};externalDiscovery?:{state:string;error?:string|null;catalog?:{models?:VoiceModel[]}};operations?:ModelOperation[]}>('/audio-production/catalog')]);
+      const [engines, library, catalog] = await Promise.all([request<Engine[]>('/audio-production/engines'), request<LibraryEntry[]>('/audio-production/library'), request<{voiceStudioInstaller?:StudioInstaller|null;voiceStudioConnection?:{baseUrl:string|null};externalDiscovery?:{state:string;error?:string|null;catalog?:{models?:VoiceModel[]}};operations?:ModelOperation[]}>('/audio-production/catalog')]);
       setEngine(engines[0] ?? null); setEntries(library); setModels(catalog.externalDiscovery?.catalog?.models ?? []); setModelOperations(catalog.operations ?? []);
       setStudioStatus({state:catalog.externalDiscovery?.state??'unknown',error:catalog.externalDiscovery?.error});
+      setStudioInstaller(catalog.voiceStudioInstaller ?? null);
       if (catalog.voiceStudioConnection?.baseUrl) setStudioAddress(catalog.voiceStudioConnection.baseUrl);
     } catch (e) { setError(e instanceof Error ? e.message : 'The engine status could not load.'); }
   }, []);
@@ -154,10 +157,17 @@ export function EngineCard({ jobs, onChange }: { jobs: Job[]; onChange: () => vo
       <button type="button" disabled={busy||isPreview()} onClick={()=>void act(async()=>{})}>Refresh VoiceStudio status</button>
       <details className="audio-studio-setup" open={studioStatus.state !== 'connected'}>
         <summary>Set up VoiceStudio</summary>
-        <ol><li>Download and install the official VoiceStudio app on this computer.</li>
-          <li>Open VoiceStudio and finish its local backend setup.</li>
-          <li>Check the address below and connect.</li></ol>
-        {!isPreview() && <a className="audio-setup-link" href="https://github.com/debpalash/VoiceStudio/releases/latest" target="_blank" rel="noopener noreferrer">Open official installer downloads ↗</a>}
+        {!isPreview() && studioInstaller && <div className="audio-studio-download">
+          <a className="audio-setup-link" href={studioInstaller.url} download={studioInstaller.filename}>
+            Download VoiceStudio for {studioInstaller.platformLabel} ↗
+          </a>
+          <p className="muted">v{studioInstaller.version} · {Math.round(studioInstaller.bytes / 1024 / 1024)} MB · {studioInstaller.signed ? 'Signed per upstream' : 'Unsigned per upstream'}. Your browser saves the installer to Downloads.</p>
+          <details><summary>Release checksum (SHA-256)</summary><code>{studioInstaller.sha256}</code></details>
+        </div>}
+        {!isPreview() && <a className="audio-setup-link" href="https://github.com/debpalash/VoiceStudio/releases/latest" target="_blank" rel="noopener noreferrer">Other platforms and releases ↗</a>}
+        <ol><li>Run the downloaded installer on the computer running WanderHub.</li>
+          <li>Open VoiceStudio and finish its first-run runtime setup. This can take several minutes and may download dependencies.</li>
+          <li>Keep VoiceStudio open, then select Find local VoiceStudio below.</li></ol>
         <div>
           <button type="button" disabled={setupBusy||isPreview()} onClick={()=>void findStudio()}>{setupBusy?'Checking…':'Find local VoiceStudio'}</button>
           <p className="muted">Checks VoiceStudio’s local fallback ports on this computer.</p>
@@ -172,7 +182,7 @@ export function EngineCard({ jobs, onChange }: { jobs: Job[]; onChange: () => vo
           <button type="submit" className="primary" disabled={setupBusy||isPreview()||!studioAddress.trim()}>{setupBusy?'Checking…':'Connect & verify'}</button>
         </form>
         {setupError&&<p role="alert" className="audio-error">{setupError}</p>}
-        <p className="muted">WanderHub saves the verified address on this computer. VoiceStudio installation is completed by its official installer.</p>
+        <p className="muted">The local API runs on the WanderHub server computer. If you use Vercel or a remote WanderHub address, install and connect on the computer running the local server. WanderHub saves the address only after verification.</p>
       </details>
       {models.length ? <ul className="audio-model-list">{models.map(model => <li key={model.repo_id}>
         <div><strong>{model.name ?? model.repo_id}</strong><small className="muted">{model.repo_id} · {model.installed ? 'Installed' : model.catalog_available === false ? 'Unavailable upstream' : 'Available'}{model.size_on_disk_bytes ? ` · ${Math.round(model.size_on_disk_bytes/1024/1024)} MB installed` : ''}</small>
