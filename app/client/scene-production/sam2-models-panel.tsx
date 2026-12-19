@@ -264,7 +264,7 @@ export function Sam2SubjectMaskPanel({projectId,shotId,shotSeconds,frames,onAppl
         <Sam2MaskPreview mask={mask}/>
         {mask.status==='pending'&&<div className="inline"><button type="button" disabled={busy} onClick={()=>void decide(mask,'approve')}>Approve mask</button><button type="button" disabled={busy} onClick={()=>void decide(mask,'reject')}>Reject mask</button></div>}
         {mask.status==='approved'&&<button type="button" disabled={busy} onClick={()=>void decide(mask,'unapprove')}>Unapprove mask</button>}
-        {mask.status==='approved'&&!mask.trackingId&&!mask.sourceVideoId&&<SubjectMotionControls sourceId={mask.sourceAssetId} disabled={busy}
+        {mask.status==='approved'&&!mask.trackingId&&!mask.sourceVideoId&&<SubjectMotionControls sourceId={mask.sourceAssetId} maskAssetId={mask.maskAssetId} disabled={busy}
           onApply={(id,options)=>onApply(mask.id,id,options)}/>}
         {mask.status==='approved'&&<div className="inline"><label>Effect<select value={preset} onChange={event=>setPreset(event.target.value as MotionEffectPreset['id'])}>
           <optgroup label="Subject effects">{motionEffectCatalog.filter(item=>isSubjectEffect(item.id)&&!isSubjectMotionPreset(item.id)).map(item=><option value={item.id} key={item.id}>{item.name}</option>)}</optgroup>

@@ -1,3 +1,9 @@
+## Automatic subject motion selection
+
+- Move this subject uses the approved SAM 2 mask directly and derives the pivot from its top center.
+- A live cutout preview shows motion without a second artwork selection.
+- Typecheck and four focused pivot/motion tests passed. Browser playback remains unverified.
+
 ## SAM 2 subject motion and mask unapproval
 
 - Added still-image cutout motion with pivot, amount, rate, loop and damping controls. Swing, sway, rotate, float, bounce, shake and pulse use the shared preview/export renderer.
