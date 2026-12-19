@@ -1,3 +1,4 @@
+import {maskEffectBounds} from './mask-effect-bounds.ts';
 import {drawSubjectEffect,isSubjectRenderKind,type SubjectEffectKind} from './subject-effects.ts';
 export type Crop={x:number;y:number;width:number;height:number;w:number;h:number};
 export type PreparedFrame={src:string;duration:number;crop:Crop;digest:string;anchor?:{x:number;y:number;contactX?:number;contactY?:number}};
@@ -23,7 +24,7 @@ export function mapSequenceLayerFrames(layer:Layer,map:(frame:PreparedFrame)=>Pr
     transitions:layer.actionSchedule.transitions.map(t=>({...t,from:convert(t.from),to:convert(t.to)}))
   }}:{})};
 }
-export type Effect={id?:string;presetId?:string;maskSrc?:string;maskSourceSrc?:string;maskVideoId?:string;maskFrames?:{src:string;at:number;sourceSrc?:string}[];start:number;end:number;kind:SubjectEffectKind|'fog'|'smoke'|'rain'|'snow'|'embers'|'wind'|'water'|'water-flow'|'clouds'|'fire'|'shadow'|'light';intensity:number;direction?:number;speed?:number};
+export type Effect={renderVersion?:2;id?:string;presetId?:string;maskSrc?:string;maskSourceSrc?:string;maskVideoId?:string;maskFrames?:{src:string;at:number;sourceSrc?:string}[];start:number;end:number;kind:SubjectEffectKind|'fog'|'smoke'|'rain'|'snow'|'embers'|'wind'|'water'|'water-flow'|'clouds'|'fire'|'shadow'|'light';intensity:number;direction?:number;speed?:number};
 export type SequenceShot={id:string;seconds:number;start:number;end:number;fps?:number;sourceOffset?:number;captionLook?:import('./caption-look.ts').CaptionLook;transition?:string;layers:Layer[];camera:{pan:number;tilt:number;zoom:number;shake:number;focus?:number;easing?:'smooth'|'linear'|'ease-in'|'ease-out'|'ease-in-out';start:number;end:number};effects:Effect[];actionEvents?:ActionEventCue[];actionWarnings?:{actionId:string;state:string;fps:number;detail:string}[]};
 export type DisplayFrame={frame:PreparedFrame;alpha:number;index:number};
 const easing=(name:string,p:number)=>{const x=Math.max(0,Math.min(1,p));if(name==='ease-in')return x*x;if(name==='ease-out')return 1-(1-x)*(1-x);if(name==='ease-in-out')return x<.5?2*x*x:1-((-2*x+2)**2)/2;return x;};
@@ -169,7 +170,14 @@ export function drawVisualEffects(ctx:CanvasRenderingContext2D,w:number,h:number
     let effectCtx=ctx,maskCanvas:HTMLCanvasElement|null=null;
     if(mask){maskCanvas=document.createElement('canvas');maskCanvas.width=w;maskCanvas.height=h;effectCtx=maskCanvas.getContext('2d')!;}
     const elapsed=(shot.start+time)*(e.speed??1),angle=(e.direction??0)*Math.PI/180;
+    const source=trackedFrame?.sourceSrc??e.maskSourceSrc;
+    const placement=source?placements?.get(source):undefined;
+    if(placements&&source&&!placement&&mask)continue;
+    const bounds=mask&&e.renderVersion===2?maskEffectBounds(mask,w,h,placement):undefined;
+    if(bounds===null)continue;
     effectCtx.save();
+    // Render reusable overlays within the selected subject's bounds before masking.
+    if(bounds){effectCtx.translate(bounds.x,bounds.y);effectCtx.scale(bounds.width/w,bounds.height/h);}
     if(e.kind==='smoke'){
       // Three overlapping, rising billows. Soft dark edges and pale centers keep
       // the wisps visible against both light and dark artwork.
@@ -193,11 +201,11 @@ export function drawVisualEffects(ctx:CanvasRenderingContext2D,w:number,h:number
         const x=wrap(i*w*.33+elapsed*w*.025,w*1.8)-w*.4,y=h*(.51+i%4*.095),r=w*.24;
         effectCtx.save();effectCtx.translate(x,y);effectCtx.scale(1,.16);
         const g=effectCtx.createRadialGradient(0,0,1,0,0,r);
-        g.addColorStop(0,'rgba(153,183,197,'+(.18*e.intensity)+')');g.addColorStop(1,'rgba(153,183,197,0)');
+        g.addColorStop(0,'rgba(153,183,197,'+((e.renderVersion===2?.34:.18)*e.intensity)+')');g.addColorStop(1,'rgba(153,183,197,0)');
         effectCtx.fillStyle=g;effectCtx.fillRect(-r,-r,r*2,r*2);effectCtx.restore();
       }
     }else if(e.kind==='water-flow'){
-      effectCtx.strokeStyle='#a4c9d1';effectCtx.lineWidth=Math.max(1,w*.002);effectCtx.globalAlpha=Math.min(.32,e.intensity*.24);
+      effectCtx.strokeStyle='#a4c9d1';effectCtx.lineWidth=Math.max(1,w*(e.renderVersion===2?.0035:.002));effectCtx.globalAlpha=Math.min(e.renderVersion===2?.65:.32,e.intensity*(e.renderVersion===2?.50:.24));
       effectCtx.translate(w*.5,h*.74);effectCtx.rotate(angle);
       for(let i=0;i<24;i++){
         const x=wrap(i*w*.17-elapsed*w*.045,w)-w*.5,y=(i%7-3)*h*.055;
@@ -205,19 +213,20 @@ export function drawVisualEffects(ctx:CanvasRenderingContext2D,w:number,h:number
         effectCtx.beginPath();effectCtx.moveTo(x,y);effectCtx.lineTo(x+length,y);effectCtx.stroke();
       }
     }else if(e.kind==='water'){
-      effectCtx.strokeStyle='#a4c9d1';effectCtx.lineWidth=Math.max(1,w*.0018);effectCtx.globalAlpha=Math.min(.30,e.intensity*.20);
+      effectCtx.strokeStyle='#a4c9d1';effectCtx.lineWidth=Math.max(1,w*(e.renderVersion===2?.003:.0018));effectCtx.globalAlpha=Math.min(e.renderVersion===2?.65:.30,e.intensity*(e.renderVersion===2?.48:.20));
       for(let i=0;i<12;i++){
         const x=wrap(i*w*.283+elapsed*w*.013,w),y=h*(.69+i%6*.043),r=w*(.024+.014*Math.sin(i+elapsed*2));
         effectCtx.beginPath();effectCtx.ellipse(x,y,r,r*.09,0,Math.PI,Math.PI*2);effectCtx.stroke();
       }
     }else if(['fire','shadow','light'].includes(e.kind)){
-      const dark=e.kind==='shadow',warm=e.kind==='fire',x=w*(warm?.60:.50),y=h*(warm?.73:.44),r=w*(warm?.22:.51);
-      const pulse=warm?.21+.06*Math.sin(elapsed*16)+.026*Math.sin(elapsed*9):.14+.04*Math.sin(elapsed*3);
+      const dark=e.kind==='shadow',warm=e.kind==='fire',v2=e.renderVersion===2;
+      const x=w*(v2?.5+.24*Math.sin(elapsed*.7):warm?.60:.50),y=h*(v2?.46+.12*Math.cos(elapsed*.7):warm?.73:.44),r=w*(warm?(v2?.38:.22):.51);
+      const pulse=(warm?.21+.06*Math.sin(elapsed*16)+.026*Math.sin(elapsed*9):.14+.04*Math.sin(elapsed*3))*(v2?1.9:1);
       const g=effectCtx.createRadialGradient(x,y,0,x,y,r),tint=dark?'0,0,0':warm?'253,139,56':'214,231,240';
       g.addColorStop(0,'rgba('+tint+','+Math.min(.6,pulse*e.intensity)+')');g.addColorStop(1,'rgba('+tint+',0)');
       effectCtx.globalCompositeOperation=dark?'source-over':'screen';effectCtx.fillStyle=g;effectCtx.fillRect(0,0,w,h);
     }else if(e.kind==='clouds'){
-      effectCtx.globalAlpha=Math.min(.34,e.intensity*.23);
+      effectCtx.globalAlpha=Math.min(e.renderVersion===2?.65:.34,e.intensity*(e.renderVersion===2?.52:.23));
       for(let i=0;i<7;i++){
         const x=wrap(i*w*.39+Math.cos(angle)*elapsed*w*.018,w*1.6)-w*.3,y=wrap(h*(.12+(i%3)*.12)+Math.sin(angle)*elapsed*w*.018,h),r=w*(.19+(i%2)*.07);
         const g=effectCtx.createRadialGradient(x,y,1,x,y,r);
@@ -227,7 +236,8 @@ export function drawVisualEffects(ctx:CanvasRenderingContext2D,w:number,h:number
     }else{
       const rain=e.kind==='rain',wind=e.kind==='wind',ember=e.kind==='embers';
       if(wind){effectCtx.translate(w*.5,h*.5);effectCtx.rotate(angle);effectCtx.translate(-w*.5,-h*.5);}
-      effectCtx.strokeStyle=rain?'#b1c7d7':'#d6e6ed';effectCtx.fillStyle=ember?'#ff9b43':'#e9effb';effectCtx.globalAlpha=.43*e.intensity;
+      effectCtx.strokeStyle=rain?'#b1c7d7':'#d6e6ed';effectCtx.fillStyle=ember?'#ff9b43':'#e9effb';effectCtx.globalAlpha=(e.renderVersion===2?.8:.43)*e.intensity;
+      if(rain&&e.renderVersion===2)effectCtx.lineWidth=Math.max(1,w*.0025);
       const quantity=rain?160:wind?40:65;
       for(let i=0;i<quantity;i++){
         const x=wrap(i*163.287+elapsed*(wind?w*.17:-w*.021)+Math.sin(i+elapsed*1.4)*w*.015,w);
@@ -239,9 +249,6 @@ export function drawVisualEffects(ctx:CanvasRenderingContext2D,w:number,h:number
     effectCtx.restore();
     if(mask&&maskCanvas){
       effectCtx.globalCompositeOperation='destination-in';
-      const source=trackedFrame?.sourceSrc??e.maskSourceSrc;
-      const placement=source?placements?.get(source):undefined;
-      if(placements&&source&&!placement)continue;
       if(placement){const g=placement.crop;effectCtx.drawImage(mask,g.x,g.y,g.width,g.height,placement.x,placement.y,placement.width,placement.height);}
       else effectCtx.drawImage(mask,0,0,w,h);
       ctx.drawImage(maskCanvas,0,0);
