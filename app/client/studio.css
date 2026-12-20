@@ -3435,3 +3435,20 @@ dialog.shot-prompt-dialog.unified-prompt-dialog .dialog-actions .primary{min-wid
   .motion-effects-workflow .motion-workflow-heading{align-items:flex-start}
   .motion-effect-settings summary small{display:block;margin:4px 0 0}
 }
+/* One speech line at a time in Scene Editor; the saved cue remains the source of truth. */
+.voice-generator-card{display:grid;gap:14px;min-width:0;padding:18px;border:1px solid var(--border);border-radius:var(--radius-card);background:var(--surface-top)}
+.voice-generator-head{display:flex;align-items:flex-start;gap:12px;min-width:0}
+.voice-generator-head h3,.voice-generator-head p,.voice-generator-line p{margin:0}
+.voice-generator-head h3{font-size:18px}
+.voice-generator-icon{flex:none;display:grid;place-items:center;width:38px;height:38px;border-radius:12px;color:var(--accent);background:color-mix(in srgb,var(--accent) 17%,transparent)}
+.voice-generator-card label{display:grid;gap:5px;min-width:0}
+.voice-generator-card select{width:100%;min-width:0}
+.voice-generator-line,.voice-generator-review{display:grid;gap:12px;min-width:0}
+.voice-generator-line{padding:14px;border:1px solid var(--border);border-radius:12px;background:var(--surface)}
+.voice-generator-line .audio-words{overflow-wrap:anywhere}
+.voice-generator-facts{display:flex;flex-wrap:wrap;gap:6px}
+.voice-generator-facts span{max-width:100%;padding:4px 9px;border:1px solid var(--border);border-radius:999px;background:var(--control);font-size:12px;overflow-wrap:anywhere}
+.voice-generator-review{padding:12px;border:1px solid var(--border);border-radius:10px}
+.voice-generator-review audio{width:100%;min-width:0}
+.voice-generator-card>.muted,.voice-generator-line>.muted{font-size:13px}
+@media(max-width:600px){.voice-generator-card{padding:14px}.voice-generator-line{padding:12px}.voice-generator-head h3{font-size:16px}}
