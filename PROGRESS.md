@@ -1,3 +1,8 @@
+## Reference download filenames
+
+- Download All References now includes the project identifier, scene number and shot number in its ZIP filename. Scene downloads use the scene's first shot as the identifier.
+- Individual reference downloads and generated frame filenames remain unchanged.
+
 ## Review and Approval batch repair layout
 
 - Grouped batch selection, selection counts and proposal requests in a responsive panel. Added clear action icons and a separate scene selection control.

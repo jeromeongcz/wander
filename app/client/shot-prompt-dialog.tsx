@@ -10,7 +10,7 @@ import {externalClipboardText} from '../shared/external-prompts/profiles.ts';
 import {referenceRequestFile,referenceType} from '../shared/reference-request.ts';
 import {type ShotReference} from '../shared/shot-references.ts';
 import {requestedImages,shotBatchPrompt,shotImageBlock,shotPromptTitle,SHOT_PROMPT_HEADINGS,type ShotBatchOptions,type ShotBatchState} from '../shared/shot-batch-prompt.ts';
-import {shotFileStem,type ShotFileId} from '../shared/shot-file-names.ts';
+import {shotFileStem,referenceBundleFileName,type ShotFileId} from '../shared/shot-file-names.ts';
 
 type Props={title:string;seconds:number;aspectRatio:string;style:string;states:ShotBatchState[];options:ShotBatchOptions&{files:ShotFileId};
   /** Positions of the pictures that have no artwork yet. */
@@ -120,7 +120,7 @@ export function ShotPromptDialog({title,seconds,aspectRatio,style,states,options
     try{
       const files:ZipFile[]=[];
       for(const item of items)files.push(await pictureFile(item));
-      if(zip)save(zipFiles(files),scene?'scene-references.zip':'shot-references.zip');
+      if(zip)save(zipFiles(files),referenceBundleFileName(options.files));
       else for(const file of files)save(new Blob([file.bytes]),file.name);
       setStatus(`Downloaded ${count(files.length,'reference image')}${zip?' in one ZIP':''}.`);
     }catch(error){setStatus((error as Error).message);}

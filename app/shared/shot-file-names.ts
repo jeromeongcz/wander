@@ -10,6 +10,10 @@ const SUFFIX_LENGTH=5;
 export const projectSuffix=(projectId:string)=>compact(projectId).slice(-SUFFIX_LENGTH);
 export const shotFileStem=({projectId,scene,shot}:ShotFileId)=>`${projectSuffix(projectId)}-scene${scene}-shot${shot}`;
 
+/** Reference bundles use a longer project identifier to distinguish downloads. */
+export const referenceBundleFileName=({projectId,scene,shot}:ShotFileId)=>
+  `${compact(projectId).slice(-12)}-scene${scene}-shot${shot}-references.zip`;
+
 /** True for this project's short suffix, and for the longer endings of its ID that earlier prompts used. */
 export const suffixMatches=(projectId:string,suffix:string)=>suffix.length>=SUFFIX_LENGTH&&compact(projectId).endsWith(suffix.toLowerCase());
 
