@@ -2017,7 +2017,9 @@ export function createSequenceProduction({store,creative,imagegen,publish,media,
           run('UPDATE jobs SET stage=?,updated=? WHERE id=?','Loading your voice',Date.now(),job);lock.beat(job);publish();
           let spoken=0;
           try{
-            await cloneVoices.speakLines({lines:cloneLines.map(x=>({versionId:cloneVersionOf(x.voice),text:x.seq.description,language:cloneLanguages[loaded.config.language]})),signal,onLine:async(index,result)=>{
+            await cloneVoices.speakLines({lines:cloneLines.map(x=>({versionId:cloneVersionOf(x.voice),text:x.seq.description,language:cloneLanguages[loaded.config.language]})),signal,onProgress:({stage})=>{
+              run('UPDATE jobs SET stage=?,updated=? WHERE id=?',stage,Date.now(),job);lock.beat(job);publish();
+            },onLine:async(index,result)=>{
               const item=cloneLines[index];
               await keep(item,{...result,captions:captionCues(item.seq.description,result.duration,[]),overlong:result.duration>item.slot+1/24});
               spoken++;
