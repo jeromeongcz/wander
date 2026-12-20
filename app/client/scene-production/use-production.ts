@@ -509,7 +509,8 @@ export function useSequenceProduction({project,scenes,assets,jobs,savedImagesKey
     return [{key:row.fingerprint,src:media(shown.prepared?.asset_id??shown.id),originalSrc:media(shown.id),preparedSrc:shown.prepared?media(shown.prepared.asset_id):undefined,title:`${name} · frame ${use.frame+1}`,note:versionStatus(row,shown),alpha:row.alpha}];
   });
   async function act(name:string,path:string,params:unknown,previewMode=false){
-    if(operation.current)return;
+    if(operation.current)return false;
+    let succeeded=false;
     const reportArtwork=path==='/prepare'||path==='/approve-frames'||path==='/approve-shots'||path.endsWith('/sequence-retry');
     // CR-SP-006: the same lifecycle as Creative Studio (runLifecycle). The request body below is unchanged.
     await runLifecycle({
@@ -526,7 +527,9 @@ export function useSequenceProduction({project,scenes,assets,jobs,savedImagesKey
         refresh();await reload();
         setStatus(result.message??name+' submitted. See Jobs for any background work.');
       }
+      succeeded=true;
     },'The sequence action did not finish.');
+    return succeeded;
   }
   async function cancelProductionJob(id:string){
     if(operation.current)return;

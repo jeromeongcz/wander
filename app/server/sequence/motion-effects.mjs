@@ -6,7 +6,7 @@ import {CreativeError} from '../creative/providers.mjs';
 const fail=(status,message)=>{throw new CreativeError(status,message,'validation');};
 
 /** Persists allowlisted visual effect configurations separately from authored scripts and artwork. */
-export function createMotionEffects({store,creative,publish,shotsFor,changed,validMaskSource}){
+export function createMotionEffects({store,creative,publish,shotsFor,changed,validMaskSource,subjectMotionRange}){
   const {all,run,tx}=store;
   store.exec(`CREATE TABLE IF NOT EXISTS sequence_visual_effects(
     project_id TEXT NOT NULL REFERENCES projects(id), instance_id TEXT NOT NULL, shot_id TEXT NOT NULL,
@@ -85,11 +85,17 @@ export function createMotionEffects({store,creative,publish,shotsFor,changed,val
       if(all("SELECT 1 FROM sequence_visual_effects WHERE project_id=? AND shot_id=? AND preset_id IN ('subject.swing','subject.sway','subject.rotate','subject.float','subject.bounce','subject.shake','subject.pulse') LIMIT 1",id,ids[0]).length)
         fail(409,'Remove the existing subject motion from this shot before adding another.');
     }
+    let motionRange=null;
+    if(motionOptions){
+      motionRange=subjectMotionRange?.(id,ids[0],mask.source_asset_id);
+      if(!motionRange)fail(409,'This mask has no continuous visible range in the native shot. Choose a displayed still or remove the imported video.');
+      if((body.start!==undefined&&body.start<motionRange.start)||(body.end!==undefined&&body.end>motionRange.end))fail(400,'Subject motion must stay inside the visible mask range.');
+    }
     const created=[];
     tx(()=>{
       for(const shotId of ids){
         const shot=byId.get(shotId);let normalized;
-        try{normalized=validateMotionEffect({presetId:body.presetId,start:body.start??0,end:body.end??shot.seconds,
+        try{normalized=validateMotionEffect({presetId:body.presetId,start:body.start??motionRange?.start??0,end:body.end??motionRange?.end??shot.seconds,
           intensity:motionOptions?1:body.intensity??.55,direction:body.direction??0,speed:body.speed??1},shot.seconds);}
         catch(e){fail(400,e instanceof Error?e.message:'Choose a supported effect configuration.');}
         const instanceId=randomUUID();
@@ -98,7 +104,7 @@ export function createMotionEffects({store,creative,publish,shotsFor,changed,val
         created.push({id:instanceId,shotId,presetId:normalized.presetId});
       }
     });
-    changed(id);publish();return {applied:created.length,instances:created,message:'Library effect added as a pending motion review. Preview and review the affected shots before approving them.'};
+    changed(id);publish();return {applied:created.length,instances:created,message:motionRange?'Subject motion added for '+motionRange.start.toFixed(2)+' to '+motionRange.end.toFixed(2)+' seconds. Review the preview before approval.':'Library effect added as a pending motion review. Preview and review the affected shots before approving them.'};
   }
   function remove(id,body){
     if(typeof body?.instanceId!=='string')fail(400,'Choose a saved effect.');

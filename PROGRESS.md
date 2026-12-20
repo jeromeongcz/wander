@@ -1,3 +1,10 @@
+## Motion and audio review fixes
+
+- Effect recommendations reconnect to their server job without holding the editor busy. Failed applications retain the proposal for retry.
+- Subject motion uses the longest continuous matching still range and rejects outdated ranges after plan changes. Looped rotation returns to its starting orientation.
+- Composition trims shift caption word timestamps. Audio jobs distinguish ready recordings, pending reviews and failures, with partial failures marked for retry.
+- Focused regression tests and TypeScript checking passed. Live browser interaction, local voice inference and native video export remain unverified in this environment.
+
 ## Sequence voice generation timeout
 
 - Give cloned sequence speech a finite budget based on engine, startup and text length. Show reference loading and line speaking in the job stage.
