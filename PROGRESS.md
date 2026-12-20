@@ -1,3 +1,9 @@
+## Planning-time motion review
+
+- New scene plans annotate clearly described subject changes and link a movement only when one executable composition matches at both export rates. Manual planning and explicit links remain untouched.
+- The main creative review no longer repeats advisory motion coverage findings. Detailed guidance remains in the Action-aware motion plan. Required execution failures remain visible.
+- Focused planning and motion coverage tests pass. Live provider planning, browser review and video playback remain unverified.
+
 ## Motion and audio review fixes
 
 - Effect recommendations reconnect to their server job without holding the editor busy. Failed applications retain the proposal for retry.
