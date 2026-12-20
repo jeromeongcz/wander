@@ -3462,3 +3462,38 @@ dialog.shot-prompt-dialog.unified-prompt-dialog .dialog-actions .primary{min-wid
 .voice-generator-cue small{margin-top:3px;color:var(--muted)}
 .voice-generator-pending{display:grid;gap:8px;padding:10px 0;border-top:1px solid var(--border)}
 .scene-editor-panel .voice-generator-card>.narrator-card{margin:0;padding:14px;background:var(--surface)}
+
+
+/* Review and Approval batch selection */
+.repair-toolbar-actions,.batch-repair-actions,.scene-batch-action{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.repair-toolbar-actions{justify-content:flex-start}
+.repair-tag{font-size:10px;font-weight:700;letter-spacing:.035em;text-transform:uppercase;border:1px solid var(--border);border-radius:20px;padding:2px 7px;color:var(--muted);white-space:nowrap}
+.repair-mode-button{border-color:color-mix(in srgb,var(--accent) 55%,var(--border));color:var(--fg)}
+.repair-mode-button[aria-pressed="true"]{background:color-mix(in srgb,var(--accent) 19%,var(--surface));border-color:var(--accent)}
+.batch-repair-panel{display:grid;gap:12px;min-width:0;padding:clamp(12px,2vw,20px);border:1px solid color-mix(in srgb,var(--accent) 55%,var(--border));border-radius:14px;background:linear-gradient(115deg,color-mix(in srgb,var(--accent) 12%,var(--surface)),var(--surface));box-shadow:0 8px 22px -16px var(--shadow)}
+.batch-repair-heading{display:flex;align-items:center;gap:12px;min-width:0;flex-wrap:wrap}
+.batch-repair-icon{display:grid;place-items:center;flex:none;width:40px;height:40px;border-radius:12px;color:var(--fg);background:color-mix(in srgb,var(--accent) 24%,var(--surface))}
+.batch-repair-heading>div{flex:1;min-width:min(180px,100%)}
+.batch-repair-heading h4{margin:0;font-size:16px!important;color:var(--fg)}
+.batch-repair-heading p{color:var(--muted);font-size:13px;margin-top:2px}
+.batch-repair-count{border:1px solid color-mix(in srgb,var(--accent) 55%,var(--border));border-radius:20px;padding:5px 11px;font-weight:700;font-size:12px;color:var(--fg);white-space:nowrap}
+.batch-repair-meter{height:5px;border-radius:8px;background:var(--progress);overflow:hidden}
+.batch-repair-meter span{display:block;height:100%;border-radius:inherit;background:var(--accent)}
+.batch-repair-actions button,.scene-batch-button{border-color:color-mix(in srgb,var(--accent) 35%,var(--border));background:var(--surface-top)}
+.batch-repair-submit{display:flex;align-items:center;gap:10px;flex-wrap:wrap;border-top:1px solid var(--border);padding-top:12px}
+.batch-repair-submit small{flex:1;min-width:min(180px,100%)}
+.scene-batch-action{justify-content:flex-start}
+.scene-batch-button svg,.batch-repair-actions svg,.repair-toolbar-actions svg{flex:none}
+.repair-row-check{border:1px solid var(--border);border-radius:9px;padding:5px 9px;cursor:pointer}
+.repair-row-check:has(input:checked){border-color:var(--accent);background:color-mix(in srgb,var(--accent) 16%,var(--surface))}
+@media(max-width:600px){
+ .repair-toolbar-actions>button,.batch-repair-submit>button,.batch-repair-actions>button{flex:1 1 145px;min-height:42px;white-space:normal}
+ .batch-repair-heading{gap:8px}
+ .batch-repair-count{margin-left:0}
+ .scene-batch-action{align-items:flex-start;flex-direction:column}
+}
+
+.repair-section-heading{display:flex;align-items:center;gap:11px;min-width:0}
+.repair-section-icon{display:grid;place-items:center;width:38px;height:38px;flex:none;border:1px solid color-mix(in srgb,var(--accent) 40%,var(--border));border-radius:11px;background:color-mix(in srgb,var(--accent) 16%,var(--surface))}
+.repair-section-heading h4{margin:0}
+.repair-section-heading p{font-size:13px;color:var(--muted);margin-top:2px}

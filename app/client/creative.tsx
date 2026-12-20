@@ -30,7 +30,7 @@ import type { Dispatch, ReactNode, SetStateAction } from 'react';
 import { SampleGrid, genreArt, styleArt } from './concept-samples.tsx';
 import { AiConfirmDialog, AiMark } from './ai-confirm.tsx';
 import type { AiAsk } from './ai-confirm.tsx';
-import { AlertTriangle, ArrowLeft, ArrowRight, BookOpen, Camera, Check, ClipboardCheck, Film, Languages, LockOpen, MapPin, Move, Palette, Quote, Route, Shuffle, Users, Volume2, Wrench, Clapperboard, Lightbulb, PenLine, Settings2, Sparkles, SwatchBook, Clock3, Wand2, OctagonAlert } from 'lucide-react';
+import { AlertTriangle, ArrowLeft, ArrowRight, BookOpen, Camera, Check, ClipboardCheck, Film, Languages, LockOpen, MapPin, Move, Palette, Quote, Route, Shuffle, Users, Volume2, Wrench, Clapperboard, Lightbulb, PenLine, Settings2, Sparkles, SwatchBook, Clock3, Wand2, OctagonAlert, ListChecks, CheckSquare, X } from 'lucide-react';
 import type { FormEvent } from 'react';
 import { request } from './api.ts';
 import { Progress, JobProgress, workProps, type Work } from './progress.tsx';
@@ -1204,7 +1204,7 @@ export function CreativePlanner({project,document,routes,limits,active,jobs=[],o
           proposals={proposals} skipped={skipped} shotChecks={shotChecks}
           approveAll={<>{repairVisible&&!!blocked&&<button type="button" className="primary" disabled={repairUnavailable||!timingCount} onClick={()=>void previewTimingRepair()}><Wrench size={14}/> Fix All Blockers ({timingCount} safe)</button>}</>}
           repairToolbar={showMotionReview?<div id="scoped-motion-repair" tabIndex={-1} className="ready-repair-toolbar form" role="region" aria-label="Motion planning review">
-            <h4>Motion planning review</h4><div className="stat-row"><span className="chip">{motionConcerns.length} open concerns</span><span className="chip">{pending.length} ready to approve</span><span className="chip">{rejectedShots.length} rejected shots</span><span className="chip">{safeMotionCount} safe local repairs</span></div>
+            <div className="repair-section-heading"><span className="repair-section-icon" aria-hidden="true"><Wrench size={19}/></span><div><h4>Motion repair workspace</h4><p>Preview local fixes or prepare repair proposals for selected shots.</p></div></div><div className="stat-row"><span className="chip">{motionConcerns.length} open concerns</span><span className="chip">{pending.length} ready to approve</span><span className="chip">{rejectedShots.length} rejected shots</span><span className="chip">{safeMotionCount} safe local repairs</span></div>
              {pending.length>0?<p role="status">Review and approve pending changes before requesting another batch.</p>:rejectedShots.length>0?<p role="status">Some proposals were rejected. No changes were applied to those shots. Review the reasons before retrying.</p>:null}
             <div className="soft-details form"><strong>Safe local repairs · No AI tokens</strong><small>{safeMotionCount?safeMotionCount+' unambiguous link repairs available. Preview the changes before applying.':'No safe automatic fixes available. Use the individual scene controls for creative repairs.'}</small>{safeMotionCount>0&&<button type="button" disabled={repairUnavailable} onClick={()=>void previewTimingRepair('motion')}><Wrench size={14}/> Preview safe local repairs ({safeMotionCount})</button>}</div>
             <div className="soft-details form"><strong>Repair proposals</strong><small>Use the repair button on a scene warning for one shot. Reviewing and approving proposals is free; generating or retrying uses AI.</small>
@@ -1220,21 +1220,33 @@ export function CreativePlanner({project,document,routes,limits,active,jobs=[],o
             {viewRepair?.attempt&&!pending.length&&!allResults.length&&repairJob&&['failed','cancelled','interrupted'].includes(repairJob.state)&&<p role="status">No proposal was saved. {repairJob.detail??repairJob.stage}</p>}
             {rejectedShots.length>0&&<div className="soft-details form"><strong>Rejected proposals — review before retrying</strong><small>A retry is optional, uses AI tokens, and includes the previous rejection reasons. It does not guarantee success.</small><ul>{rejectedShots.map(q=><li key={q.id}><strong>{q.scene} · {q.title}</strong>{q.sequences.filter(s=>skipped.has(s.id)).map(s=><p key={s.id}>{skipped.get(s.id)}</p>)}</li>)}</ul><button type="button" disabled={repairUnavailable||pending.length>0} onClick={()=>{setBatchRepairMode(true);setRepairShots(rejectedShots.slice(0,9).map(q=>q.id));}}>Select rejected shots for batch retry ({Math.min(9,rejectedShots.length)})</button></div>}
                {!!manualMotion.length&&<div className="soft-details form"><strong>Manual review required ({manualMotion.length})</strong><small>Open the affected shot using the warning below. For missing movement intentions, add the subject, intended movement and timing, then link distinct complete-shot states. For an intentional still, document the intended static result instead of an action.</small></div>}
-            <div className="inline ready-issue-actions">
-              <button type="button" disabled={resultsUnavailable||!!busy} onClick={()=>void inspectAiRepair()}>{viewRepair?'Refresh saved results · No AI':'Check available repairs · No AI'}</button>
-              {!!viewRepair?.candidates.length&&<button type="button" aria-pressed={batchRepairMode} disabled={repairUnavailable||pending.length>0} onClick={()=>{setBatchRepairMode(on=>!on);setRepairShots([]);}}>{batchRepairMode?'Exit batch repair':'Batch repair mode'}</button>}
-              {batchRepairMode&&!!viewRepair?.candidates.length&&<>
-                <button type="button" disabled={repairUnavailable||pending.length>0||!freshMotion.length} onClick={()=>setRepairShots(freshMotion.slice(0,9).map(s=>s.id))}>{freshMotion.length>9?'Select first 9 new shots':'Select all eligible'}</button>
-                {repairShots.length>0&&<button type="button" disabled={repairUnavailable} onClick={()=>setRepairShots([])}>Clear ({repairShots.length})</button>}
-                <button type="button" disabled={repairUnavailable||repairRouteLimited||pending.length>0||!selectedRepairShots.length||!viewRepair.route||config.mode==='Manual'}
+            <div className="repair-toolbar-actions">
+              <button type="button" className="repair-check-button" disabled={resultsUnavailable||!!busy} onClick={()=>void inspectAiRepair()}><Wrench size={15}/>{viewRepair?'Refresh saved results':'Check available repairs'} <span className="repair-tag">No AI</span></button>
+              {!!viewRepair?.candidates.length&&<button type="button" className="repair-mode-button" aria-pressed={batchRepairMode} disabled={repairUnavailable||pending.length>0} onClick={()=>{setBatchRepairMode(on=>!on);setRepairShots([]);}}>{batchRepairMode?<X size={16}/>:<ListChecks size={16}/>} {batchRepairMode?'Exit batch repair':'Batch repair mode'}</button>}
+            </div>
+            {viewRepair&&batchRepairMode&&viewRepair.candidates.length>0&&<section className="batch-repair-panel" aria-label="Batch repair mode">
+              <div className="batch-repair-heading">
+                <span className="batch-repair-icon" aria-hidden="true"><ListChecks size={20}/></span>
+                <div><h4>Select shots for repair</h4><p>Choose shots using the checkboxes in each scene.</p></div>
+                <span className="batch-repair-count" role="status">{selectedRepairShots.length} / 9 selected</span>
+              </div>
+              <div className="batch-repair-meter" aria-hidden="true"><span style={{width:(selectedRepairShots.length/9*100)+'%'}}/></div>
+              <div className="batch-repair-actions">
+                <button type="button" disabled={repairUnavailable||pending.length>0||!freshMotion.length} onClick={()=>setRepairShots(freshMotion.slice(0,9).map(s=>s.id))}><CheckSquare size={16}/>{freshMotion.length>9?'Select first 9 new shots':'Select all eligible'}</button>
+                <button type="button" disabled={repairUnavailable||!repairShots.length} onClick={()=>setRepairShots([])}><X size={15}/> Clear selection</button>
+              </div>
+              <div className="batch-repair-submit">
+                <button type="button" className="primary" disabled={repairUnavailable||repairRouteLimited||pending.length>0||!selectedRepairShots.length||!viewRepair.route||config.mode==='Manual'}
                    onClick={()=>void checkRepairSize(selectedRepairShots.map(s=>s.id),jobId??null,()=>confirmAi(viewRepair.route,selectedRejected.length?'Retry rejected AI repairs?':'Request a repair proposal?',selectedRepairShots.flatMap(s=>[s.scene+' · '+s.title,...s.sequences.flatMap(seq=>skipped.has(seq.id)?[skipped.get(seq.id)!]:[])]),
                      selectedRejected.length?'Retry with AI':'Request proposal',()=>void startAiRepair(viewRepair.route,jobId??null,selectedRepairShots.map(s=>s.id),selectedRejected.length>0),selectedRejected.length?'This is a new AI request, not an approval. Previous rejection reasons are included.':undefined))}><AiMark/>{selectedRejected.length?'Retry selected shots with AI':'Request AI repair proposals ('+selectedRepairShots.length+')'}</button>
-                {waitingForRepair&&repairRun&&<p role="status">Repairing {repairRun.count} shot{repairRun.count===1?'':'s'} in one request, started {new Date(repairRun.at).toLocaleTimeString()}. Proposals appear here when the job finishes.</p>}
-                {repairNote&&<p className="error" role="alert">{repairNote}</p>}
-                {!!repairRemainder.length&&!waitingForRepair&&!pending.length&&<button type="button" disabled={repairUnavailable} onClick={()=>void checkRepairSize(repairRemainder,jobId??null,()=>confirmAi(viewRepair.route,'Request the remaining shots?',repairRemainder.map(shotTitleOf),'Request remaining',()=>{setRepairRemainder([]);void startAiRepair(viewRepair.route,jobId??null,repairRemainder,false);}))}>Request the remaining {repairRemainder.length} shot{repairRemainder.length===1?'':'s'}</button>}
-              </>}
-            </div>
-            {batchRepairMode&&<small role="status">{selectedRepairShots.length} of 9 shots selected. Use the checkboxes inside scenes to choose shots; only the explicit AI request uses tokens.</small>}
+                <small>Only requesting proposals uses AI tokens. Changes require your approval.</small>
+              </div>
+            </section>}
+            {(waitingForRepair&&repairRun)&&<p role="status">Repairing {repairRun.count} shot{repairRun.count===1?'':'s'} in one request, started {new Date(repairRun.at).toLocaleTimeString()}. Proposals appear here when the job finishes.</p>}
+            {repairNote&&<p className="error" role="alert">{repairNote}</p>}
+            {viewRepair&&!!repairRemainder.length&&!waitingForRepair&&!pending.length&&<div className="repair-toolbar-actions">
+                <button type="button" disabled={repairUnavailable} onClick={()=>void checkRepairSize(repairRemainder,jobId??null,()=>confirmAi(viewRepair.route,'Request the remaining shots?',repairRemainder.map(shotTitleOf),'Request remaining',()=>{setRepairRemainder([]);void startAiRepair(viewRepair.route,jobId??null,repairRemainder,false);}))}>Request the remaining {repairRemainder.length} shot{repairRemainder.length===1?'':'s'}</button>
+            </div>}
             {repairRouteLimited&&<small>The configured provider is paused after a usage limit. Check AI Settings.</small>}
             </div>
           </div>:undefined}

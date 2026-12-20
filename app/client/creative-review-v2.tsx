@@ -1,7 +1,7 @@
 import {canConfirmStill,shotMotionSummary} from '../shared/motion-coverage.ts';
 import { AiMark } from './ai-confirm.tsx';
 import { useMemo, type ReactNode } from 'react';
-import { AlertTriangle, ArrowRight, Ban, CircleCheck, Clapperboard, ClipboardCheck, Clock3, HardDrive, Info, Layers, Camera, MapPin, Move, Palette, Volume2, Link2, OctagonAlert, Smile, Users, Wrench } from 'lucide-react';
+import { AlertTriangle, ArrowRight, Ban, CircleCheck, Clapperboard, ClipboardCheck, Clock3, HardDrive, Info, Layers, Camera, MapPin, Move, Palette, Volume2, Link2, OctagonAlert, Smile, Users, Wrench, ListChecks } from 'lucide-react';
 import { plannedFrames,stateProgression } from '../shared/sequences.ts';
 import { inspectProduction } from '../shared/creative-review.ts';
 import type { Area,Repairability } from '../shared/creative-review.ts';
@@ -175,7 +175,7 @@ export function ReviewV2({report,draft,go,repair,repairDisabled,repairToolbar,ap
             {local('blockers')>0&&<button type="button" disabled={repairDisabled} onClick={()=>localRepair('blockers',id)}>Preview scene blocker fixes ({local('blockers')}) · No AI</button>}
             {local('motion')>0&&<button type="button" disabled={repairDisabled} onClick={()=>localRepair('motion',id)}>Preview scene motion fixes ({local('motion')}) · No AI</button>}
           </div>}
-          {id&&sceneRepair&&sceneAi&&<button type="button" disabled={repairDisabled} onClick={()=>sceneRepair(id)}>Select scene shots for batch repair · No AI</button>}
+          {id&&sceneRepair&&sceneAi&&<div className="scene-batch-action"><button type="button" className="scene-batch-button" disabled={repairDisabled} onClick={()=>sceneRepair(id)}><ListChecks size={16}/> Select scene shots <span className="repair-tag">No AI</span></button><small>Select eligible shots in this scene.</small></div>}
           {sections.map(({severity,tone,Icon,label,items,content})=>items.length?<details key={severity} className={'soft-details ready-more '+tone} open={severity==='Blocking'||severity==='Warning'}><summary><Icon size={15}/> {label} · {items.length}</summary>{content}</details>:null)}
           {!issues.length&&planned&&<small>No scene-specific findings. Artwork and playback still require verification.</small>}
           {!!pending.length&&<ul className="ready-issues">{pending.map(([key,p])=><li key={key} className="ready-issue"><span className="ready-issue-text">{p.title}<small>Ready for approval</small></span>{p.button}<div className="ready-proposal-details">{p.details}</div></li>)}</ul>}

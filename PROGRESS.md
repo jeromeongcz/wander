@@ -1,3 +1,9 @@
+## Review and Approval batch repair layout
+
+- Grouped batch selection, selection counts and proposal requests in a responsive panel. Added clear action icons and a separate scene selection control.
+- Existing repair requests, approval safeguards and selection limits remain unchanged.
+- TypeScript checking passed. Visual browser verification remains pending.
+
 ## Planning-time motion review
 
 - New scene plans annotate clearly described subject changes and link a movement only when one executable composition matches at both export rates. Manual planning and explicit links remain untouched.
