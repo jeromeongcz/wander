@@ -20,7 +20,7 @@ export function createVoiceRouter({ local, profiles, studio, probeAudio = probe 
     } else throw Object.assign(new Error('This voice engine is unsupported for video generation.'), { status: 409 });
     return voice;
   }
-  async function speakLines({ lines, signal, onLine }) {
+  async function speakLines({ lines, signal, onLine, onProgress = () => {} }) {
     // Preserve the local engine's batch loading while routing mixed voices individually.
     for (let i = 0; i < lines.length;) {
       signal?.throwIfAborted();
@@ -29,7 +29,7 @@ export function createVoiceRouter({ local, profiles, studio, probeAudio = probe 
         let end = i + 1;
         while (end < lines.length && profiles.forGeneration(lines[end].versionId).engine === voice.engine) end++;
         const offset = i;
-        await local.speakLines({ lines: lines.slice(i, end), signal, onLine: (index, result) => onLine(offset + index, result) });
+        await local.speakLines({ lines: lines.slice(i, end), signal, onProgress, onLine: (index, result) => onLine(offset + index, result) });
         i = end;
       } else {
         const audio = await studio.speak({ model: voice.settings.modelEngine, input: lines[i].text,

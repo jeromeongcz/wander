@@ -28,6 +28,7 @@ event("loaded", load_s=round(time.monotonic() - started, 2))
 event("ref_embedding")
 for item in job["items"]:
     started = time.monotonic()
+    event("speaking", out=item["out"])
     torch.manual_seed(item.get("seed", 23))
     wav = model.generate(text=item["text"], reference_wav_path=item.get("ref") or job["ref"],
                          max_len=min(1500, max(180, item.get("max_tokens", 180))),

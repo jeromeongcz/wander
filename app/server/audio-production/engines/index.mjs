@@ -7,6 +7,7 @@ import { createVoxCpm2, VOX_REVISION } from './voxcpm2.mjs';
 import { createZonos3, EngineError } from './zonos3.mjs';
 import {modelRemovalPlan,removeManagedModels} from './zonos3-removal.mjs';
 import { MODEL_FILES, createZonos3Installer } from './zonos3-install.mjs';
+import { sequenceVoiceBudget } from './sequence-voice-budget.mjs';
 
 export const CHECK_PHRASE = 'This is a short test of the voice engine, speaking in the reference voice.';
 /** The sentences a voice is tested with by default: plain, numbers and a name, a question, and a longer one with a pause. */
@@ -103,7 +104,7 @@ export function createVoiceEngines({ store, library, profiles, media, lock, reso
    * Speak the lines of a video in approved voice versions, in one worker process. The caller owns the job and the heavy-job lock.
    * Each finished line is handed to onLine as it is ready, so a cancelled or failed run keeps what was already spoken.
    */
-  async function speakLines({ lines, signal, onLine }) {
+  async function speakLines({ lines, signal, onLine, onProgress = () => {} }) {
     if (active) fail(409, 'A voice engine job is already running.');
     const voices = lines.map(line => profiles.forGeneration(line.versionId));
     const engine = voices[0]?.engine;
@@ -133,9 +134,19 @@ export function createVoiceEngines({ store, library, profiles, media, lock, reso
     try {
       let failure = null;
       try {
-        await backend.synthesize({ ref: items[0].ref, items, signal: controller.signal, timeoutMs: Math.max(10, items.length * 2) * 60_000,
-          onEvent: event => { if (event.event === 'done') hand(items.findIndex(i => i.out === event.out)); } });
-      } catch (error) { failure = error; }
+        const timeoutMs = sequenceVoiceBudget(engine, lines);
+        await backend.synthesize({ ref: items[0].ref, items, signal: controller.signal, timeoutMs,
+          onEvent: event => {
+            if (event.event === 'loaded') onProgress({ stage: 'Reading the reference voice', engine });
+            const index = items.findIndex(i => i.out === event.out);
+            if (event.event === 'speaking' && index >= 0) onProgress({ stage: 'Speaking line ' + (index + 1) + ' of ' + items.length, engine });
+            if (event.event === 'done') hand(items.findIndex(i => i.out === event.out));
+          } });
+      } catch (error) {
+        failure = /because it took longer than the time limit/.test(error.message ?? '')
+          ? new EngineError(507, (engine === 'voxcpm2' ? 'VoxCPM2' : 'ZONOS3-Mini') + ' exceeded its ' + Math.round(sequenceVoiceBudget(engine, lines) / 60_000) + '-minute generation budget. Completed takes were preserved. Try a shorter line or generate it separately.')
+          : error;
+      }
       items.forEach((_, index) => hand(index));
       try { await chain; } catch (error) { failure ??= error; }
       if (failure) throw failure;

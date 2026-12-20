@@ -36,6 +36,7 @@ scheduler.start(warmup=False)
 try:
     for item in job["items"]:
         started = time.time()
+        say("speaking", out=item["out"])
         result = scheduler.synthesize({"text": item["text"], "language": item["language"], "stream": False, "seed": item.get("seed", 23),
                                        "speaker_mode": "embedding", "max_tokens": item["max_tokens"]}, Speaker("embedding", embedding=embed(item.get("ref") or job["ref"])))
         pcm = np.asarray(result.pcm)

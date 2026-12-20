@@ -1,3 +1,9 @@
+## Sequence voice generation timeout
+
+- Give cloned sequence speech a finite budget based on engine, startup and text length. Show reference loading and line speaking in the job stage.
+- Preserve completed takes and report the engine and budget when generation times out. No voice or model fallback is added.
+- Budget and voice routing tests and typecheck pass. Real inference on the affected computer remains unverified.
+
 ## Narrator voice inside Voice Generator
 
 - Moved the existing project narrator voice, sample, pace and pause controls into the Scene Editor Voice Generator. The separate Narrator voice card below it is removed; saved assignments and pending take review use the same endpoints.
