@@ -134,7 +134,7 @@ export function Sam2ModelsPanel(){
 type Mask={id:string;shotId:string;sourceAssetId:string;maskAssetId:string;modelId:string;modelVersion:string;device:string;score:number;status:'pending'|'approved'|'rejected';review:string;maskName:string;trackingId?:string|null;trackTime?:number|null;sourceVideoId?:string|null};
 type ShotVideo={shotId:string;active:boolean;candidateId?:string;mime?:string;trimStartSeconds?:number};
 /** Point-prompt segmentation creates a new mask asset; every result remains pending until reviewed. */
-export function Sam2SubjectMaskPanel({projectId,shotId,shotSeconds,frames,onApply}:{projectId:string;shotId?:string;shotSeconds?:number;frames:Frame[];onApply:(maskId:string,presetId:MotionEffectPreset['id'],options?:SubjectMotionOptions)=>void}){
+export function Sam2SubjectMaskPanel({projectId,shotId,shotSeconds,frames,onApply,onChanged}:{projectId:string;shotId?:string;shotSeconds?:number;frames:Frame[];onApply:(maskId:string,presetId:MotionEffectPreset['id'],options?:SubjectMotionOptions)=>void;onChanged:()=>Promise<void>}){
   const [catalog,setCatalog]=useState<Catalog|null>(null),[masks,setMasks]=useState<Mask[]>([]),[source,setSource]=useState(''),[model,setModel]=useState(''),[device,setDevice]=useState<'cpu'|'mps'|'cuda'>('cpu');
   const [points,setPoints]=useState<{x:number;y:number;label:'include'|'exclude'}[]>([]),[videoPoints,setVideoPoints]=useState<{x:number;y:number;label:'include'|'exclude'}[]>([]),[label,setLabel]=useState<'include'|'exclude'>('include'),[preset,setPreset]=useState<MotionEffectPreset['id']>('subject.glow'),[error,setError]=useState(''),[busy,setBusy]=useState(false),[trackAssets,setTrackAssets]=useState<string[]>([]),[anchor,setAnchor]=useState(0),[shotVideo,setShotVideo]=useState<ShotVideo|null>(null),[videoAnchor,setVideoAnchor]=useState(0);
   const videoRef=useRef<HTMLVideoElement>(null),videoCanvas=useRef<HTMLCanvasElement>(null);
@@ -206,11 +206,11 @@ export function Sam2SubjectMaskPanel({projectId,shotId,shotSeconds,frames,onAppl
     await runInference('track',{shotId,sourceAssetIds:trackAssets,anchorIndex:anchor,modelId:model,device,points});};
   const decide=async(mask:Mask,action:'approve'|'reject'|'unapprove')=>{setBusy(true);setReviewError(null);try{
     await request(`/projects/${projectId}/sequences/sam2/masks/${mask.id}/${action}`,{confirm:true,removeEffects:action==='unapprove',note:action==='approve'?'Reviewed in Motion & Animation':''});
-    setUnapproveMask(null);await refresh();
+    setUnapproveMask(null);await Promise.all([refresh(),onChanged()]);
   }catch(e){setReviewError({id:mask.id,message:e instanceof Error?e.message:'Could not save the mask review.'});}finally{setBusy(false);}};
   const removeRejected=async(maskId:string)=>{setBusy(true);setDeleteError('');try{
     const result=await request<{removed:number;cleanupPending:boolean}>(`/projects/${projectId}/sequences/sam2/masks/${maskId}/delete`,{confirm:true});
-    setDeleteMask(null);await refresh();
+    setDeleteMask(null);await Promise.all([refresh(),onChanged()]);
     if(result.cleanupPending)setDeleteError('Mask records were removed, but a file could not be cleaned up.');
   }catch(e){setDeleteError(e instanceof Error?e.message:'Could not delete the rejected mask.');}finally{setBusy(false);}};
   return <section className="sam2-subject-panel" aria-label="Subject segmentation and mask review">

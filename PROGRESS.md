@@ -1,3 +1,9 @@
+## SAM 2 effect cleanup after mask deletion
+
+- Mask review and deletion now reload the parent sequence sheet, so Effects in current selection immediately reflects removed mask effects and invalidates the previous preview.
+- Deleting a rejected mask or tracking group also removes any remaining effects explicitly linked to those masks in the same database transaction. Independent scene effects remain untouched.
+- SAM 2 lifecycle tests (9/9) and TypeScript typecheck pass. Live Windows inference and visual browser review were not run.
+
 ## Restore Studio styles
 
 - Restored the complete stylesheet after a truncated command output was accidentally committed as source in the Motion & Animation layout change. Retained the new layout rules.
