@@ -1,3 +1,9 @@
+## Narrator voice inside Voice Generator
+
+- Moved the existing project narrator voice, sample, pace and pause controls into the Scene Editor Voice Generator. The separate Narrator voice card below it is removed; saved assignments and pending take review use the same endpoints.
+- Clarified that this is the project default and scene, shot or line overrides take priority. Standard-only guidance no longer appears when approved cloned voices are available.
+- Typecheck and preview build pass. Live speech generation and visual review on a local computer remain unverified.
+
 ## Voice Generator scopes and approved engines
 
 - Voice Generator now defaults to the current selection and can generate missing speech for all scenes, one scene, one shot or one line. It lists pending takes for individual review and skips approved or waiting takes.
