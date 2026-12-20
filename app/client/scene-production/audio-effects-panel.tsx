@@ -4,7 +4,6 @@ import type {Production} from './use-production.ts';
 import {AudioCueCard} from './audio-cue-card.tsx';
 import {SceneFit} from './narration-fit.tsx';
 import {VisualEffectCard} from './visual-effect-card.tsx';
-import {NarratorVoiceCard} from './narrator-voice-card.tsx';
 import {ClonedNarrationCard} from './cloned-narration-card.tsx';
 import {VoiceGeneratorCard} from './voice-generator-card.tsx';
 import {SoundLevelsCard} from './sound-levels-card.tsx';
@@ -80,7 +79,6 @@ export function AudioEffectsPanel({production}:{production:Production}){
       <button type="button" disabled={busy||!scopedShots.length} onClick={makePreview}>Preview scene audio mix</button>
     </div>
     <VoiceGeneratorCard production={production}/>
-    <NarratorVoiceCard production={production}/>
     <ClonedNarrationCard production={production}/>
     <VoiceProfilesCard production={production}/>
     <ExternalAudioPromptCard production={production}/>

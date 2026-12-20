@@ -18,7 +18,7 @@ export function NarratorVoiceCard({production}:{production:Production}){
   useEffect(()=>()=>{if(sample)URL.revokeObjectURL(sample);},[sample]);
   if(!sheet||!cue)return null;
   const options=sheet.voiceOptions??[],english=cue.language==='English',cloned=voice.startsWith('clone:'),pinned=voice===cue.baseVoice?cue.baseClone:null;
-  if(!english&&!options.length&&!cue.baseClone)return <section className="narrator-card" aria-label="Narrator voice"><h4>Narrator voice</h4>
+  if(!english&&!options.length&&!cue.baseClone)return <section className="narrator-card" aria-label="Narrator voice"><h4>Default narrator voice</h4>
     <p className="muted">{cue.engine?`${cue.language} narration uses ${cue.engine} on this computer.`:`No local ${cue.language} voice is set up. Upload a recording for each narration cue.`}</p></section>;
   // The version a video already uses stays selected even when it is no longer offered for new videos.
   const offered=options.some(item=>item.id===voice),installed=offered||(cloned&&voice===cue.baseVoice);
@@ -34,14 +34,15 @@ export function NarratorVoiceCard({production}:{production:Production}){
     if(!cloned)await act('Saving narrator delivery','/voice-delivery',{sequenceId:cue.id,pace:pace/100,pause});
   };
   return <section className="narrator-card" aria-label="Narrator voice">
-    <h4>Narrator voice</h4>
+    <h4>Default narrator voice</h4>
+    <small className="muted">Applies across the project unless a scene, shot or line has its own voice below.</small>
     <label>Voice<select value={voice} disabled={busy} onChange={event=>setVoice(event.target.value)}>
       {!offered&&<option value={voice}>{pinned?pinned.name+(pinned.state==='historical'?' (earlier version)':pinned.state==='ready'?'':` (${pinned.state})`):voice.startsWith('cmu_us_')?(english?'Default Flite voice (choose another if it is not installed)':'Choose a cloned voice'):'Saved voice (not currently available)'}</option>}
       {groups.map(([quality,name])=>{const list=options.filter(item=>item.quality===quality);return list.length?<optgroup key={quality} label={name}>{list.map(item=><option key={item.id} value={item.id}>{item.label}</option>)}</optgroup>:null;})}
       {options.some(item=>!item.quality)&&<optgroup label="Flite">{options.filter(item=>!item.quality).map(item=><option key={item.id} value={item.id}>{item.label}</option>)}</optgroup>}
     </select></label>
     {!english&&<p className="muted cloned-note">{cue.language} in a cloned voice is experimental. Listen to each line closely before you approve it.</p>}
-    {!options.some(item=>item.quality==='premium'||item.quality==='enhanced')&&options.some(item=>item.quality)&&<small className="muted">Only standard voices are installed. Enhanced and Premium voices sound more natural; add them in macOS System Settings, then reload.</small>}
+    {!options.some(item=>['clone','premium','enhanced'].includes(item.quality??''))&&options.some(item=>item.quality==='standard')&&<small className="muted">Only standard system voices are available. Add enhanced voices in your computer’s voice settings, then reload.</small>}
     {cloned?<>
       {pinned&&notes[pinned.state]&&<p className="muted cloned-note">{notes[pinned.state]}</p>}
       {pinned?.sampleId&&<audio controls preload="none" src={'/api/audio-production/library/'+pinned.sampleId+'/file'} aria-label="The recording this voice copies"/>}
