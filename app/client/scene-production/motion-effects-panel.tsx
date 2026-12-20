@@ -73,6 +73,7 @@ export function MotionEffectsPanel({production:p}:{production:Production}){
       </select></label>}
       {!targetShots.length&&<p className="muted">Select a scene or shot above to target a subject.</p>}
       <Sam2SubjectMaskPanel projectId={project.id} shotId={subjectShotId} shotSeconds={targetShots.find(q=>q.id===subjectShotId)?.seconds} frames={sheet?.assets??[]}
+        onChanged={async()=>{setPreview(null);p.refresh();await p.reload();}}
         onApply={(maskId,presetId,motionOptions)=>{if(subjectShotId)void act('Applying subject effect','/effects/library',{confirm:true,shotIds:[subjectShotId],presetId,intensity,direction,speed,maskId,motionOptions});}}/>
     </details>
     <section className="panel motion-effect-preview">

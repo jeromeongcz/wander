@@ -129,7 +129,7 @@ test('SAM 2 image masks are project-scoped new assets and stay pending until sep
   subjects.review(project,rejected.mask.id,{confirm:true,action:'reject'});
   await assert.rejects(subjects.removeRejected(project,rejected.mask.id,{}),/Confirm deletion/);
   const removed=await subjects.removeRejected(project,rejected.mask.id,{confirm:true});
-  assert.deepEqual(removed,{removed:1,cleanupPending:false});
+  assert.deepEqual(removed,{removed:1,removedEffects:0,cleanupPending:false});
   assert.ok(subjects.list(project).some(mask=>mask.id===result.mask.id&&mask.status==='approved'),'approved mask is preserved');
   assert.ok(subjects.list(project).every(mask=>mask.id!==rejected.mask.id),'rejected mask is removed');
   assert.deepEqual(await readFile(join(media,sourceId)),source,'source artwork is preserved');
@@ -140,7 +140,10 @@ test('SAM 2 image masks are project-scoped new assets and stay pending until sep
   const unapproved=subjects.review(project,result.mask.id,{confirm:true,action:'unapprove',removeEffects:true});
   assert.equal(unapproved.status,'rejected');assert.equal(unapproved.removedEffects,1);
   assert.equal(store.get('SELECT count(*) AS n FROM sequence_visual_effects').n,0);
-  assert.equal((await subjects.removeRejected(project,result.mask.id,{confirm:true})).removed,1);
+  store.run('INSERT INTO sequence_visual_effects VALUES (?,?,?)',project,result.mask.id,'legacy-linked-effect');
+  store.run('INSERT INTO sequence_visual_effects VALUES (?,?,?)',project,null,'independent-effect');
+  assert.deepEqual(await subjects.removeRejected(project,result.mask.id,{confirm:true}),{removed:1,removedEffects:1,cleanupPending:false});
+  assert.deepEqual(store.all('SELECT instance_id FROM sequence_visual_effects').map(row=>row.instance_id),['independent-effect']);
   assert.deepEqual(await readFile(join(media,sourceId)),source);
 
 });
