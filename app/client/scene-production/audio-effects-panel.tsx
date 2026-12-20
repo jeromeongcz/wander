@@ -75,7 +75,7 @@ export function AudioEffectsPanel({production}:{production:Production}){
   return <>
     <p className="muted">Prepare and review the selected scene or shot’s sound and effects. Approved script wording stays in Creative Studio.</p>
     <div className="audio-cue-actions">
-      <button type="button" className="primary" disabled={busy||!displayAudio.some(a=>!a.hasAudio)} onClick={()=>void act('Preparing timed audio','/audio',scope)}>Prepare timed audio</button>
+      <button type="button" className="primary" disabled={busy||!displayAudio.some(a=>!a.hasAudio&&!a.pending)} onClick={()=>void act('Preparing timed audio','/audio',scope)}>Prepare timed audio</button>
       <button type="button" disabled={busy||!scopedShots.length} onClick={makePreview}>Preview scene audio mix</button>
     </div>
     <VoiceGeneratorCard production={production}/>

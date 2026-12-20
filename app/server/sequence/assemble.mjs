@@ -1,3 +1,4 @@
+import {visibleMaskRange} from './mask-timing.mjs';
 import {fullFrameCompositionIssue,hasBackgroundCoverage,sequenceCameraCapability} from '../../shared/production-capabilities.ts';
 import {effectKind} from '../../shared/sequence-readiness.ts';
 import {poseDurations} from '../../shared/image-generation-v2.ts';
@@ -165,6 +166,12 @@ export function compileShots(draft,plan,frames,{sceneId,shotId,allowAudio=false,
   const timeline=assembleShots(source,prepared,{fps});
   return timeline.filter(q=>selected.has(q.id)).map(q=>{
     const spec=config.get(q.id);
+    for(const effect of spec.effects){
+      if(!effect.motionOptions||!effect.maskSourceSrc)continue;
+      const range=visibleMaskRange(q,effect.maskSourceSrc,fps);
+      if(!range||effect.start<range.start-1e-6||effect.end>range.end+1e-6)
+        fail('Subject motion no longer matches the displayed still in '+spec.title+'. Remove it and apply it again.');
+    }
     const actionEvents=spec.actionEvents??[];
     return {...q,title:spec.title,sceneId:spec.sceneId,transition:spec.transition,camera:spec.cam,effects:spec.effects,
       actionEvents:actionEvents.sort((a,b)=>a.atMs-b.atMs),actionWarnings:spec.actionWarnings??[]};

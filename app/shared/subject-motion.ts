@@ -15,11 +15,18 @@ export function validateSubjectMotion(value:unknown):SubjectMotionOptions{
 export function subjectMotionTransform(kind:SubjectMotionKind,o:SubjectMotionOptions,seconds:number,duration:number,w:number,h:number){
   if(seconds<=0||seconds>=duration)return {angle:0,dx:0,dy:0,scale:1};
   const t=Math.max(0,Math.min(seconds,duration)),cycle=t*o.rate,phase=cycle*Math.PI*2;
-  const envelope=Math.exp(-o.damping*t*2)*(o.loop?1:Math.sin(Math.PI*Math.min(1,t/Math.max(.001,duration))));
+  const edge=Math.min(1,t/.08,(duration-t)/.08);
+  const envelope=Math.exp(-o.damping*t*2)*(o.loop?Math.max(0,edge):Math.sin(Math.PI*Math.min(1,t/Math.max(.001,duration))));
   const wave=Math.sin(phase)*o.amount*envelope;
   let angle=0,dx=0,dy=0,scale=1;
   if(kind==='motion-swing'||kind==='motion-sway')angle=wave*(kind==='motion-swing'?Math.PI/4:Math.PI/8);
-  if(kind==='motion-rotate')angle=(o.loop?cycle:envelope)*Math.PI*2*o.amount;
+  if(kind==='motion-rotate'){
+    if(o.loop&&o.amount>0){
+      const turns=Math.max(1,Math.round(duration*o.rate*o.amount)),k=o.damping*2;
+      const progress=k>0?(1-Math.exp(-k*t))/(1-Math.exp(-k*duration)):t/duration;
+      angle=turns*Math.PI*2*progress;
+    }else if(!o.loop)angle=envelope*Math.PI*2*o.amount;
+  }
   if(kind==='motion-float')dy=wave*h*.06;
   if(kind==='motion-bounce')dy=-Math.abs(wave)*h*.07;
   if(kind==='motion-shake'){dx=wave*w*.012;dy=Math.sin(phase*1.7)*o.amount*envelope*h*.008;}

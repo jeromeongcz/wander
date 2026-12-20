@@ -1,4 +1,4 @@
-import {useEffect,useMemo,useRef,useState} from 'react';
+import {useEffect,useMemo,useState} from 'react';
 import {Sparkles,Trash2} from 'lucide-react';
 import {request} from '../api.ts';
 import type {Job} from '../../shared/model.ts';
@@ -13,11 +13,12 @@ const wait=()=>new Promise(resolve=>window.setTimeout(resolve,900));
 
 /** Natural-language effect design, review, and application to existing deterministic rendering. */
 export function MotionEffectsPanel({production:p}:{production:Production}){
-  const {project,sheet,base,scene,shot,scopedShots,act,busy,work,setWork,setPreview,cancelProductionJob,fps}=p;
+  const {project,sheet,base,scene,shot,scopedShots,act,busy,setPreview,cancelProductionJob,fps}=p;
   const [requestText,setRequestText]=useState(''),[scope,setScope]=useState<'selection'|'shot'|'scenes'|'project'>('selection');
   const [selectedScenes,setSelectedScenes]=useState<string[]>([]),[proposal,setProposal]=useState<Proposal|null>(null),[chosen,setChosen]=useState<string[]>([]),[job,setJob]=useState(''),[error,setError]=useState('');
   const [intensity,setIntensity]=useState(.55),[direction,setDirection]=useState(0),[speed,setSpeed]=useState(1);
-  const live=useRef(true),sceneRows=useMemo(()=>[...new Map((sheet?.shots??[]).map(q=>[q.sceneId,{id:q.sceneId,title:q.sceneTitle}])).values()],[sheet]);
+  const [starting,setStarting]=useState(false),[watching,setWatching]=useState(false),[watchAttempt,setWatchAttempt]=useState(0);
+  const sceneRows=useMemo(()=>[...new Map((sheet?.shots??[]).map(q=>[q.sceneId,{id:q.sceneId,title:q.sceneTitle}])).values()],[sheet]);
   const selectedScene=scene&&scene!=='auto'?scene:sceneRows[0]?.id??'';
   const targetShots=useMemo(()=>{
     const all=sheet?.shots??[];
@@ -33,31 +34,52 @@ export function MotionEffectsPanel({production:p}:{production:Production}){
   const previewShot=targetIds.includes(previewChoice)?previewChoice:targetIds.length===1?targetIds[0]:'';
   const subjectShotId=subjectChoice&&targetShots.some(q=>q.id===subjectChoice)?subjectChoice:
     shot&&shot!=='auto'&&targetShots.some(q=>q.id===shot)?shot:targetShots.length===1?targetShots[0]?.id:undefined;
-  useEffect(()=>{live.current=true;const id=localStorage.getItem('wanderhub.motion-effects.'+project.id);if(id){request<Proposal|null>(base+'/effects/proposals/'+id).then(value=>{if(live.current&&value){setProposal(value);setJob(id);setChosen(value.proposal.shots.flatMap(row=>row.effects.map((_,index)=>row.shotId+':'+index)));}}).catch(()=>{});}return()=>{live.current=false;};},[project.id,base]);
+  // Jobs continue on the server when the editor closes. Reattach without holding the shared busy state.
+  useEffect(()=>{
+    setProposal(null);setError('');setWatching(false);
+    setJob(localStorage.getItem('wanderhub.motion-effects.'+project.id)??'');
+  },[project.id,base]);
+  useEffect(()=>{
+    if(!job||localStorage.getItem('wanderhub.motion-effects.'+project.id)!==job)return;
+    let cancelled=false;
+    setWatching(true);
+    async function watch(){
+      try{
+        while(!cancelled){
+          const state=await request<{jobs:Job[]}>('/state?project='+encodeURIComponent(project.id));
+          if(cancelled)return;
+          const current=state.jobs.find(item=>item.id===job);
+          if(!current)throw new Error('The effect request disappeared from Jobs. Check the project Job Queue.');
+          if(['failed','cancelled','limit','interrupted'].includes(current.state)){localStorage.removeItem('wanderhub.motion-effects.'+project.id);throw new Error(current.detail??current.stage);}
+          if(current.state==='completed'){
+            const value=await request<Proposal|null>(base+'/effects/proposals/'+job);
+            if(cancelled)return;
+            if(!value)throw new Error('The effect proposal is unavailable. Request a new suggestion.');
+            if(value.applied){localStorage.removeItem('wanderhub.motion-effects.'+project.id);setProposal(null);}
+            else{setProposal(value);setChosen(value.proposal.shots.flatMap(row=>row.effects.map((_,index)=>row.shotId+':'+index)));p.setStatus('Effect suggestions are ready to review. Nothing has been applied yet.');}
+            return;
+          }
+          await wait();
+        }
+      }catch(e){if(!cancelled)setError(e instanceof Error?e.message:'Could not request effect suggestions.');}
+      finally{if(!cancelled)setWatching(false);}
+    }
+    void watch();
+    return()=>{cancelled=true;};
+  },[job,base,project.id,watchAttempt]);
   async function suggest(){
-    if(!requestText.trim()||!targetIds.length||busy)return;
-    setError('');setProposal(null);setWork('Starting effect recommendation');
+    if(!requestText.trim()||!targetIds.length||busy||starting||watching)return;
+    setError('');setProposal(null);setStarting(true);
     try{
       const started=await request<{id:string}>(base+'/effects/propose',{request:requestText.trim(),shotIds:targetIds});
-      setJob(started.id);localStorage.setItem('wanderhub.motion-effects.'+project.id,started.id);
-      while(live.current){
-        const state=await request<{jobs:Job[]}>('/state?project='+encodeURIComponent(project.id));
-        const current=state.jobs.find(item=>item.id===started.id);
-        if(!current)throw new Error('The effect request disappeared from Jobs. Check the project Job Queue.');
-        if(current.state==='failed'||current.state==='cancelled'||current.state==='limit'||current.state==='interrupted')throw new Error(current.detail??current.stage);
-        if(current.state==='completed'){
-          const value=await request<Proposal>(base+'/effects/proposals/'+started.id);
-          setProposal(value);setChosen(value.proposal.shots.flatMap(row=>row.effects.map((_,index)=>row.shotId+':'+index)));
-          setWork('');p.setStatus('Effect suggestions are ready to review. Nothing has been applied yet.');return;
-        }
-        setWork(current.stage||'Waiting for AI effect suggestions');await wait();
-      }
-    }catch(e){if(live.current){setError(e instanceof Error?e.message:'Could not request effect suggestions.');setWork('');}}
+      localStorage.setItem('wanderhub.motion-effects.'+project.id,started.id);setJob(started.id);
+    }catch(e){setError(e instanceof Error?e.message:'Could not request effect suggestions.');}
+    finally{setStarting(false);}
   }
   const proposalChoices=proposal?.proposal.shots.flatMap(row=>row.effects.map((effect,index)=>({shotId:row.shotId,index,key:row.shotId+':'+index,effect,shot:sheet?.shots.find(q=>q.id===row.shotId)})))??[];
   const applyProposal=()=>{
     if(!proposal||!chosen.length)return;
-    void act('Applying reviewed effects','/effects/apply',{confirm:true,jobId:proposal.jobId,choices:chosen.map(key=>{const [shotId,index]=key.split(':');return {shotId,index:Number(index)};})}).then(()=>{setProposal(null);localStorage.removeItem('wanderhub.motion-effects.'+project.id);setPreview(null);});
+    void act('Applying reviewed effects','/effects/apply',{confirm:true,jobId:proposal.jobId,choices:chosen.map(key=>{const [shotId,index]=key.split(':');return {shotId,index:Number(index)};})}).then(ok=>{if(ok){setProposal(null);localStorage.removeItem('wanderhub.motion-effects.'+project.id);setPreview(null);}});
   };
   const applyPreset=(preset:MotionEffectPreset)=>{
     if(!targetIds.length)return;
@@ -93,9 +115,10 @@ export function MotionEffectsPanel({production:p}:{production:Production}){
       </select></label>
       {scope==='scenes'&&<fieldset className="motion-effect-scene-list"><legend>Select scenes</legend>{sceneRows.map(row=><label key={row.id}><input type="checkbox" checked={selectedScenes.includes(row.id)} onChange={event=>setSelectedScenes(old=>event.target.checked?[...new Set([...old,row.id])]:old.filter(id=>id!==row.id))}/>{row.title}</label>)}</fieldset>}
       <small className="muted">{targetShots.length} shot{targetShots.length===1?'':'s'} selected. AI suggestions and library presets cover the whole frame. Use Target a character or object for a reviewed subject mask.</small>
-      <div className="inline"><button type="button" className="primary" disabled={busy||!requestText.trim()||!targetShots.length} onClick={()=>void suggest()}>Recommend Suitable Effects</button>
-        {job&&work&&<button type="button" className="subtle" onClick={()=>void cancelProductionJob(job)}>Cancel request</button>}</div>
-      {error&&<p className="error" role="alert">{error}</p>}
+      <div className="inline"><button type="button" className="primary" disabled={busy||starting||watching||!requestText.trim()||!targetShots.length} onClick={()=>void suggest()}>Recommend Suitable Effects</button>
+        {watching&&<small role="status">Waiting for effect suggestions. See Jobs for progress.</small>}
+        {job&&watching&&<button type="button" className="subtle" onClick={()=>void cancelProductionJob(job)}>Cancel request</button>}</div>
+      {error&&<p className="error" role="alert">{error} {job&&localStorage.getItem('wanderhub.motion-effects.'+project.id)===job&&<button type="button" onClick={()=>{setError('');setWatchAttempt(n=>n+1);}}>Retry loading</button>}</p>}
       {proposal&&<section className="motion-effect-proposal" aria-label="Effect proposal review">
         <div className="line"><h3>Review suggested effects</h3><span className={proposal.stale?'tag failed':'tag'}>{proposal.stale?'Plan changed':'Pending review'}</span></div>
         {proposal.stale&&<p className="error" role="alert">The shot plan changed. Request a fresh proposal before applying it.</p>}

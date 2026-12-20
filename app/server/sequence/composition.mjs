@@ -63,7 +63,7 @@ export function applyComposition(shots,edits){
         const [s,e]=a(t.start,t.start+t.duration),gain=t.gain*(audio[t.id]??1);
         return e>s&&gain>0?[{...t,start:s-start,duration:e-s,offset:t.offset+s-t.start,gain}]:[];
       }),
-      cues:q.cues.flatMap(c=>{const [s,e]=a(c.start,c.end);return e>s?[{...c,start:s-start,end:e-start}]:[];}),
+      cues:q.cues.flatMap(c=>{const [s,e]=a(c.start,c.end);return e>s?[{...c,start:s-start,end:e-start,...(c.words?{words:c.words.map(w=>({...w,start:w.start-start,end:w.end-start}))}:{})}]:[];}),
     };
     if(result.sourceIntervals===undefined)delete result.sourceIntervals;
     return result;

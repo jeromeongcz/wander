@@ -16,3 +16,25 @@ export function resolveMaskFrameTimes(shot, assetIds, fps=30){
   if(times.some((t,i)=>t===undefined||(i>0&&t<=times[i-1])))throw new Error('Choose distinct visible states in their actual timeline order.');
   return times;
 }
+
+
+/** Longest continuous interval where one still mask matches the displayed frame without a blend. */
+export function visibleMaskRange(shot,assetId,fps=30){
+  if(!assetId||!Number.isInteger(fps)||fps<=0||!Number.isFinite(shot?.seconds)||shot.seconds<=0)return null;
+  const layers=(shot.layers??[]).filter(layer=>layer.frames?.some(frame=>frame.src===assetId)||
+    layer.actionSchedule?.states?.some(state=>state.frame.src===assetId));
+  let best=null,run=null;
+  for(let i=0;i<Math.ceil(shot.seconds*fps);i++){
+    const at=i/fps;
+    const visible=layers.some(layer=>{
+      const frames=sequenceFramesAt(layer,at,fps);
+      return frames.length===1&&frames[0].frame.src===assetId&&frames[0].alpha===1;
+    });
+    if(visible){
+      if(!run)run={start:at,end:at};
+      run.end=Math.min(shot.seconds,(i+1)/fps);
+      if(!best||run.end-run.start>best.end-best.start+1e-8)best={...run};
+    }else run=null;
+  }
+  return best;
+}

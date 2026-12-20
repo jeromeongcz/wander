@@ -1,4 +1,4 @@
-import {resolveMaskFrameTimes} from './mask-timing.mjs';
+import {resolveMaskFrameTimes,visibleMaskRange} from './mask-timing.mjs';
 import {motionStepStates} from '../../shared/motion-intent.ts';
 import {nothingToPrepare} from '../../shared/approve-uploaded.ts';
 import {motionBudgetFinding} from '../../shared/motion-coverage.ts';
@@ -112,7 +112,10 @@ export function createSequenceProduction({store,creative,imagegen,publish,media,
     try{return resolveMaskFrameTimes(shot,assetIds,loaded.fps);}
     catch(error){throw err(409,error.message);}
   }
-  const motionEffects=createMotionEffects({store,creative,publish,shotsFor:id=>load(id).shots,validMaskSource,changed:id=>{invalidate(id);run('UPDATE projects SET updated=? WHERE id=?',Date.now(),id);}});
+  const motionEffects=createMotionEffects({store,creative,publish,shotsFor:id=>load(id).shots,validMaskSource,subjectMotionRange:(id,shotId,assetId)=>{
+    const shot=compile(id,{shotId},load(id),outputRate(id),{allowMissingAudio:true})[0];
+    return shot&&!shot.sourceVideo&&!shot.sourceIntervals?.length?visibleMaskRange(shot,assetId,shot.fps??30):null;
+  },changed:id=>{invalidate(id);run('UPDATE projects SET updated=? WHERE id=?',Date.now(),id);}});
   store.exec(`
     CREATE TABLE IF NOT EXISTS sequence_job_requests(
       job_id TEXT PRIMARY KEY REFERENCES jobs(id), project_id TEXT NOT NULL REFERENCES projects(id),
@@ -1972,7 +1975,7 @@ export function createSequenceProduction({store,creative,imagegen,publish,media,
     const task={controller,promise:null};active.set(job,task);publish();
     const heartbeat=setInterval(()=>lock.beat(job),10_000);heartbeat.unref();
     task.promise=(async()=>{
-      const failures=[];let done=0,saved=0;
+      const failures=[];let done=0,saved=0,pending=0,ready=0;
       async function keep({seq,shot,key,words,voice,spec},result){
           let assetId=source?.id, staged=null;
           try{
@@ -1994,7 +1997,7 @@ export function createSequenceProduction({store,creative,imagegen,publish,media,
                 else offerTake(id,seq.id,key,assetId,result.duration,meta);
               });
             }catch(e){if(result.bytes)await rm(join(media,assetId),{force:true});throw e;}
-            invalidate(id);saved++;
+            invalidate(id);saved++;if(source&&!get('SELECT 1 FROM sequence_audio_pending WHERE project_id=? AND sequence_id=? AND key=?',id,seq.id,key))ready++;else pending++;
           }finally{if(staged)await rm(staged,{force:true}).catch(()=>{});}
       }
       const step=()=>{run('UPDATE jobs SET done=?,updated=? WHERE id=?',++done,Date.now(),job);publish();};
@@ -2030,10 +2033,12 @@ export function createSequenceProduction({store,creative,imagegen,publish,media,
             failures.push(String(e.message??'The voice engine stopped.').slice(0,175));
           }
         }
-        const detail=failures.length?saved+' ready, '+failures.length+' need attention. '+failures.slice(0,2).join('; '):null;
+        const remaining=todo.length-saved;
+        const summary=ready+' ready, '+pending+' awaiting review, '+remaining+' need attention.';
+        const detail=remaining?summary+' '+failures.slice(0,2).join('; '):null;
         tx(()=>{
-          run('UPDATE jobs SET state=?,stage=?,detail=?,updated=? WHERE id=?',saved?'completed':'failed',saved?'Audio prepared':'Audio not prepared',detail,Date.now(),job);
-          run('INSERT INTO notices VALUES (?,?,?,?,?,0)',randomUUID(),job,saved?'Sequence audio prepared':'Audio preparation failed',detail??saved+' timed audio cues are ready.',Date.now());
+          run('UPDATE jobs SET state=?,stage=?,detail=?,updated=? WHERE id=?',remaining?'failed':'completed',remaining?'Audio preparation needs attention':pending?'Audio awaiting take review':'Audio prepared',detail,Date.now(),job);
+          run('INSERT INTO notices VALUES (?,?,?,?,?,0)',randomUUID(),job,remaining?'Audio preparation needs attention':pending?'Audio takes awaiting review':'Sequence audio prepared',detail??summary,Date.now());
         });
       }catch(e){
         run('UPDATE jobs SET state=?,stage=?,detail=?,updated=? WHERE id=?',signal.aborted||e.cancelled?'cancelled':'failed',signal.aborted||e.cancelled?'Cancelled':'Audio stopped','Completed audio was preserved.',Date.now(),job);

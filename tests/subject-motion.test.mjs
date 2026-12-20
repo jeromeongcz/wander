@@ -22,12 +22,12 @@ test('subject motion persists settings and requires a single approved still mask
   store.run('INSERT INTO projects(id,title,format,kind,updated) VALUES (?,?,?,?,?)','p','Test','16:9','Folklore',1);
   store.exec('CREATE TABLE sequence_subject_masks(project_id TEXT,mask_id TEXT,shot_id TEXT,mask_asset_id TEXT,status TEXT,source_asset_id TEXT,source_video_id TEXT,tracking_id TEXT)');
   store.run('INSERT INTO sequence_subject_masks VALUES (?,?,?,?,?,?,?,?)','p','m','s','a','approved','source',null,null);
-  const effects=createMotionEffects({store,creative:{},publish(){},changed(){},shotsFor:()=>[{id:'s',seconds:4}],validMaskSource:()=>true});
+  const effects=createMotionEffects({store,creative:{},publish(){},changed(){},shotsFor:()=>[{id:'s',seconds:4}],validMaskSource:()=>true,subjectMotionRange:()=>({start:1,end:2})});
   const body={confirm:true,shotIds:['s'],presetId:'subject.swing',maskId:'m',motionOptions:defaults};
   assert.throws(()=>effects.applyLibrary('p',{...body,motionOptions:{}}));
   assert.throws(()=>effects.applyLibrary('p',{...body,maskId:undefined}),/approved subject mask/);
   effects.applyLibrary('p',body);
-  const [row]=effects.rows('p');assert.deepEqual(row.motionOptions,defaults);
+  const [row]=effects.rows('p');assert.deepEqual(row.motionOptions,defaults);assert.equal(row.start,1);assert.equal(row.end,2);
   const [effect]=previewEffects([{...row,maskStatus:'approved',maskAssetId:'a',name:'Swing'}]);
   assert.equal(effect.kind,'motion-swing');assert.deepEqual(effect.motionOptions,defaults);
   assert.throws(()=>effects.applyLibrary('p',body),/existing subject motion/);
@@ -54,4 +54,23 @@ test('cutout renderer caches the repair and moves the cutout around the selected
     assert.ok(output.some(c=>c[0]==='translate'&&c[1]===40&&c[2]===16));
     assert.ok(output.some(c=>c[0]==='rotate'&&c[1]>0));
   }finally{globalThis.document=old;}
+});
+
+
+test('subject motion stays inside the continuous matching still',async()=>{
+  const {visibleMaskRange}=await import('../app/server/sequence/mask-timing.mjs');
+  const frame=src=>({src,duration:1});
+  const layer={start:0,end:3,speed:1,phase:0,loop:false,hold:true,frames:[frame('a'),frame('b'),frame('c')]};
+  assert.deepEqual(visibleMaskRange({seconds:3,layers:[layer]},'b',30),{start:1,end:2});
+  assert.equal(visibleMaskRange({seconds:3,layers:[layer]},'missing',30),null);
+});
+
+
+test('looped rotation returns to the starting orientation even for fractional durations',()=>{
+  for(const damping of [0,.6]){
+    const o={...defaults,damping};
+    const end=subjectMotionTransform('motion-rotate',o,1.37-1e-7,1.37,640,360).angle;
+    assert.ok(Math.abs(Math.sin(end))<1e-5);
+    assert.ok(Math.abs(Math.cos(end)-1)<1e-5);
+  }
 });

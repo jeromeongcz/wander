@@ -71,7 +71,7 @@ export function SubjectMotionControls({sourceId,maskAssetId,disabled,onApply}:{s
     <label>Cycles per second · {options.rate.toFixed(2)}<input type="range" min=".25" max="2" step=".25" value={options.rate} onChange={e=>update('rate',Number(e.target.value))}/></label>
     <label>Damping · {Math.round(options.damping*100)}%<input type="range" min="0" max="1" step=".05" value={options.damping} onChange={e=>update('damping',Number(e.target.value))}/></label>
     <label><input type="checkbox" checked={options.loop} onChange={e=>update('loop',e.target.checked)}/> Loop motion</label>
-    <small className="muted">Still-image masks only. One subject motion per shot.</small>
+    <small className="muted">Still-image masks only. Motion plays during the longest continuous display of the masked artwork. One subject motion per shot.</small>
     <button type="button" className="primary" disabled={disabled||!images||!!error||options.amount===0} onClick={()=>onApply(preset,options)}>Apply subject motion</button>
   </details>;
 }
