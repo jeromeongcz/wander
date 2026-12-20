@@ -1,3 +1,9 @@
+## Voice Generator scopes and approved engines
+
+- Voice Generator now defaults to the current selection and can generate missing speech for all scenes, one scene, one shot or one line. It lists pending takes for individual review and skips approved or waiting takes.
+- Approved cloned voices expose their pinned engine (VoxCPM2, VoiceStudio or Zonos3-Mini) and can be explicitly assigned to a scene, shot or line. VoiceStudio still requires its selected model and profile to be available; no engine fallback or implicit assignment occurs.
+- The server restricts voice-only batch jobs to narration and dialogue. Fifteen focused voice safeguard tests, typecheck and preview build pass. Live local engine inference and visual browser review remain unverified.
+
 ## Scene Editor Voice Generator
 
 - Added a Voice Generator card to Scene Editor → Audio & Effects for the selected narration or dialogue cue. It shows the saved script, voice, engine and recording state; generates a new local take for that cue; and lets the user approve or reject a pending take. Existing approved recordings continue playing until approval.

@@ -1,42 +1,69 @@
-import {useState} from 'react';
+import {useEffect,useState} from 'react';
 import {AudioLines} from 'lucide-react';
 import type {Production} from './use-production.ts';
 import {media,shotLabel} from './production-types.ts';
 
-/** Generate a reviewed take for one authored speech cue without changing its words or selected voice. */
+type Scope='all'|'scene'|'shot'|'line';
+const engineName=(engine:string|null|undefined)=>({voxcpm2:'VoxCPM2',voicestudio:'VoiceStudio','zonos3-mini':'Zonos3-Mini'}[engine??'']??engine??'Not available');
+
+/** Sequence audio generates pending takes; scope and voice changes remain explicit. */
 export function VoiceGeneratorCard({production}:{production:Production}){
-  const {sheet,displayAudio,busy,act}=production;
-  const [selected,setSelected]=useState('');
+  const {sheet,scene,shot,busy,act}=production;
+  const [mode,setMode]=useState<Scope>(shot?'shot':scene&&scene!=='auto'?'scene':'all');
+  const [sceneChoice,setSceneChoice]=useState(''),[shotChoice,setShotChoice]=useState(''),[cueChoice,setCueChoice]=useState(''),[voiceChoice,setVoiceChoice]=useState('');
+  useEffect(()=>{setMode(shot?'shot':scene&&scene!=='auto'?'scene':'all');setSceneChoice('');setShotChoice('');setCueChoice('');setVoiceChoice('');},[scene,shot]);
   if(!sheet)return null;
-  const cues=displayAudio.filter(cue=>cue.kind==='narration'||cue.kind==='dialogue');
-  const cue=cues.find(item=>item.id===selected)??cues.find(item=>!item.hasAudio&&!item.pending)??cues[0];
-  const sequence=cue&&sheet.shots.flatMap(shot=>shot.sequences).find(item=>item.id===cue.id);
-  const voice=cue&&(cue.clone?.name??sheet.voiceOptions?.find(option=>option.id===cue.voice)?.label??cue.voiceName??cue.voice);
-  const unavailable=cue&&(cue.consentRevoked||['revoked','missing','unfinished'].includes(cue.clone?.state??''));
-  const canGenerate=!!cue&&!!sequence?.description?.trim()&&!!cue.engine&&!cue.pending&&!unavailable;
+  const scenes=[...new Map(sheet.shots.map(item=>[item.sceneId,item.sceneTitle])).entries()];
+  const sceneId=scenes.some(([id])=>id===sceneChoice)?sceneChoice:scenes.some(([id])=>id===scene)?scene:scenes[0]?.[0]??'';
+  const shots=sheet.shots.filter(item=>item.sceneId===sceneId);
+  const shotId=shots.some(item=>item.id===shotChoice)?shotChoice:shots.some(item=>item.id===shot)?shot:shots[0]?.id??'';
+  const speech=sheet.audio.filter(cue=>cue.kind==='narration'||cue.kind==='dialogue');
+  const inShot=speech.filter(cue=>cue.shotId===shotId);
+  const cue=inShot.find(item=>item.id===cueChoice)??inShot.find(item=>!item.hasAudio&&!item.pending)??inShot[0];
+  const target=mode==='all'?speech:mode==='scene'?speech.filter(item=>sheet.shots.some(q=>q.id===item.shotId&&q.sceneId===sceneId)):
+    mode==='shot'?inShot:cue?[cue]:[];
+  const pending=target.filter(item=>item.pending),missing=target.filter(item=>!item.hasAudio&&!item.pending);
+  const words=(id:string)=>sheet.shots.flatMap(item=>item.sequences).find(item=>item.id===id)?.description?.trim()??'';
+  const unavailable=(item:typeof speech[number])=>item.consentRevoked||['revoked','missing','unfinished'].includes(item.clone?.state??'');
+  const blocked=missing.filter(item=>!words(item.id)||!item.engine||unavailable(item));
+  const options=sheet.voiceOptions??[];
+  const anchor=mode==='all'?null:mode==='scene'?target[0]:mode==='shot'?inShot[0]:cue;
+  const assignment=mode==='scene'?'scene':mode==='shot'?'shot':'cue';
+  const saveVoice=()=>{if(anchor&&voiceChoice)void act('Assigning voice','/voice-override',{sequenceId:anchor.id,scope:assignment,voice:voiceChoice}).then(()=>setVoiceChoice(''));};
   const generate=()=>{
-    if(!cue||!canGenerate)return;
-    void act('Generating voice take','/audio',{sequenceId:cue.id,...(cue.hasAudio?{replaceSpeech:true}:{})});
+    if(!missing.length||blocked.length)return;
+    const scope=mode==='scene'?{sceneId}:mode==='shot'?{shotId}:mode==='line'?{sequenceId:cue!.id}:{};
+    void act('Generating voice takes','/audio',{...scope,speechOnly:true});
   };
   return <section className="voice-generator-card" aria-label="Voice Generator">
-    <div className="voice-generator-head"><span className="voice-generator-icon"><AudioLines size={20} aria-hidden="true"/></span><div><h3>Voice Generator</h3><p className="muted">Create a local narration or dialogue take for the selected line. Listen and approve it before it plays in the video.</p></div></div>
-    {!cues.length?<p className="muted">No narration or dialogue is planned in this selection. Add speech in the shot plan first.</p>:<>
-      <label>Line to speak<select value={cue?.id??''} disabled={busy} onChange={event=>setSelected(event.target.value)}>
-        {cues.map(item=><option key={item.id} value={item.id}>{shotLabel(sheet,item.shotId)} · {item.kind==='narration'?'Narration':'Dialogue'} · {item.title}</option>)}
+    <div className="voice-generator-head"><span className="voice-generator-icon"><AudioLines size={20} aria-hidden="true"/></span><div><h3>Voice Generator</h3><p className="muted">Generate narration and dialogue with each line’s assigned voice. Every new take waits for your review.</p></div></div>
+    {!speech.length?<p className="muted">No narration or dialogue is planned. Add speech to the shot plan first.</p>:<>
+      <div className="voice-generator-targets"><label>Generate for<select value={mode} disabled={busy} onChange={event=>{setMode(event.target.value as Scope);setVoiceChoice('');}}>
+        <option value="all">All scenes</option><option value="scene">One scene</option><option value="shot">One shot</option><option value="line">One line</option>
       </select></label>
-      {cue&&<div className="voice-generator-line">
-        <p className="audio-words">“{sequence?.description||cue.title}”</p>
-        <div className="voice-generator-facts"><span>Voice: {voice||'Not set'}</span><span>Engine: {cue.engine||'Not available'}</span><span>{cue.language}</span><span>{cue.hasAudio?'Recording in use':cue.pending?'Awaiting review':'No recording yet'}</span></div>
-        {!sequence?.description?.trim()&&<p className="muted">This line has no approved words to speak. Update its script in Creative Studio.</p>}
-        {!cue.engine&&<p className="muted">Set up a compatible voice engine in Settings → Production or upload a recording on this cue below.</p>}
-        {unavailable&&<p className="muted">This voice is unavailable for new takes. Choose an approved voice on the cue below.</p>}
-        {cue.pending?<div className="voice-generator-review"><strong>New take · pending review</strong><small>{cue.pending.duration.toFixed(2)}s{cue.pending.overlong?' · longer than planned':''}. Your current recording stays in use until you approve this take.</small>
-          <audio controls preload="none" src={media(cue.pending.assetId)} aria-label={'New voice take for '+cue.title}/>
-          <div className="audio-cue-actions"><button type="button" className="primary" disabled={busy} onClick={()=>void act('Approving voice take','/audio-accept',{sequenceId:cue.id,assetId:cue.pending!.assetId})}>Approve take</button>
-            <button type="button" disabled={busy} onClick={()=>void act('Rejecting voice take','/audio-discard',{sequenceId:cue.id,assetId:cue.pending!.assetId})}>Reject take</button></div>
-        </div>:<button type="button" className="primary" disabled={busy||!canGenerate} onClick={generate}>{cue.hasAudio?'Generate new take':'Generate voice take'}</button>}
-        <small className="muted">Uses this line’s saved voice and exact script. New takes enter review; existing recordings and history are preserved.</small>
-      </div>}
+        {mode!=='all'&&<label>Scene<select value={sceneId} disabled={busy} onChange={event=>{setSceneChoice(event.target.value);setShotChoice('');setCueChoice('');setVoiceChoice('');}}>
+          {scenes.map(([id,name])=><option value={id} key={id}>{name}</option>)}</select></label>}
+        {(mode==='shot'||mode==='line')&&<label>Shot<select value={shotId} disabled={busy} onChange={event=>{setShotChoice(event.target.value);setCueChoice('');setVoiceChoice('');}}>
+          {shots.map((item,index)=><option value={item.id} key={item.id}>Shot {index+1} · {item.title}</option>)}</select></label>}
+        {mode==='line'&&inShot.length>0&&<label>Line to speak<select value={cue?.id??''} disabled={busy} onChange={event=>setCueChoice(event.target.value)}>
+          {inShot.map(item=><option key={item.id} value={item.id}>{item.kind==='narration'?'Narration':'Dialogue'} · {item.title}</option>)}</select></label>}
+      </div>
+      {mode!=='all'&&anchor&&<div className="voice-generator-assign"><label>Voice for {mode==='scene'?'this scene':mode==='shot'?'this shot':'this line'}<select value={voiceChoice} disabled={busy} onChange={event=>setVoiceChoice(event.target.value)}>
+        <option value="">Keep assigned voices</option>{options.map(option=><option value={option.id} key={option.id}>{option.label}{option.engine?' · '+engineName(option.engine):''}</option>)}
+      </select></label><button type="button" disabled={busy||!voiceChoice} onClick={saveVoice}>Use selected voice</button></div>}
+      <small className="muted">VoxCPM2 and VoiceStudio appear through approved cloned voice profiles. Set them up in Settings → Production and approve a voice in Audio Production first. VoiceStudio requires its pinned model to be active. Choosing a voice never changes an assignment until you save it.</small>
+      {target.length?<div className="voice-generator-line"><strong>{target.length} speech {target.length===1?'line':'lines'} · {missing.length} missing · {pending.length} pending review</strong>
+        {mode==='line'&&cue&&<p className="audio-words">“{words(cue.id)||cue.title}”</p>}
+        <div className="voice-generator-cues">{target.map(item=><div className="voice-generator-cue" key={item.id}><span><strong>{shotLabel(sheet,item.shotId)} · {item.title}</strong><small>{item.clone?.name??options.find(option=>option.id===item.voice)?.label??item.voice} · {engineName(item.engine)} · {item.pending?'Pending review':item.hasAudio?'Recording in use':unavailable(item)?'Voice unavailable':!item.engine?'Engine unavailable':'Missing take'}</small></span></div>)}</div>
+        {blocked.length>0&&<p className="muted" role="status">{blocked.length} missing {blocked.length===1?'line needs':'lines need'} an available voice engine or approved script. Set the voice above or review the cue below; no engine will be substituted.</p>}
+        <button type="button" className="primary" disabled={busy||!missing.length||!!blocked.length} onClick={generate}>Generate {missing.length} missing voice {missing.length===1?'take':'takes'}</button>
+        {pending.length>0&&<div className="voice-generator-review"><strong>New takes waiting for review</strong>{pending.map(item=><div className="voice-generator-pending" key={item.id}><span>{shotLabel(sheet,item.shotId)} · {item.title} · {item.pending!.duration.toFixed(2)}s{item.pending!.overlong?' · longer than planned':''}</span>
+          <audio controls preload="none" src={media(item.pending!.assetId)} aria-label={'New voice take for '+item.title}/>
+          <div className="audio-cue-actions"><button type="button" disabled={busy} onClick={()=>void act('Approving voice take','/audio-accept',{sequenceId:item.id,assetId:item.pending!.assetId})}>Approve take</button>
+            <button type="button" disabled={busy} onClick={()=>void act('Rejecting voice take','/audio-discard',{sequenceId:item.id,assetId:item.pending!.assetId})}>Reject take</button></div>
+        </div>)}</div>}
+        <small className="muted">Only missing lines generate. Pending lines and approved recordings are preserved. Change script wording in Creative Studio; review each new take before it plays.</small>
+      </div>:<p className="muted">No narration or dialogue lines are planned for this selection.</p>}
     </>}
   </section>;
 }

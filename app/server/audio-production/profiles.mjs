@@ -168,14 +168,14 @@ export function createVoiceProfiles({ store, now = () => Date.now(), dependencie
   }
   const referenceOf = versionId => { const row = get('SELECT source_asset_ids FROM voice_profile_versions WHERE id=?', versionId); return row ? JSON.parse(row.source_asset_ids)[0] ?? null : null; };
   /** The voices a video can newly be narrated in: the approved version of each English voice that is neither archived nor revoked. */
-  const offered = () => all(`SELECT v.id, p.name FROM voice_profile_versions v JOIN voice_profiles p ON p.id=v.profile_id
+  const offered = () => all(`SELECT v.id, p.name, v.engine, v.model_id AS modelId FROM voice_profile_versions v JOIN voice_profiles p ON p.id=v.profile_id
       WHERE v.state='approved' AND v.revoked_at IS NULL AND p.state='approved' AND (p.language='en' OR p.language LIKE 'en-%') ORDER BY p.name, p.created`);
   /** How a version that something already chose is doing now. Null when it no longer exists. */
   function describe(versionId) {
     const row = get(`SELECT v.*, p.name, p.state AS profile_state FROM voice_profile_versions v JOIN voice_profiles p ON p.id=v.profile_id WHERE v.id=?`, versionId);
     if (!row) return null;
     const state = row.revoked_at != null ? 'revoked' : row.profile_state === 'archived' ? 'archived' : row.state === 'retired' ? 'historical' : row.state === 'approved' ? 'ready' : 'unfinished';
-    return { name: row.name, version: row.version, state, sampleId: JSON.parse(row.source_asset_ids)[0] ?? null };
+    return { name: row.name, version: row.version, state, engine: row.engine, modelId: row.model_id ?? null, sampleId: JSON.parse(row.source_asset_ids)[0] ?? null };
   }
   /** The approved version that a video pinned to this one could move to. Null when there is none, or the voice is archived or revoked. */
   function newerThan(versionId) {
