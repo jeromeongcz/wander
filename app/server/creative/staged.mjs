@@ -1,3 +1,4 @@
+import {annotatePlannedMotion} from '../../shared/planned-motion-preflight.ts';
 import {motionSceneGuidance} from '../../shared/motion-scene-planning.ts';
 import {sanitizeSteps} from './motion-intent.mjs';
 import {motionPlanningDirective} from '../../shared/motion-planning.ts';
@@ -533,7 +534,8 @@ export function compileScene(result,draft,scene,p,config,namespace,notes=[]){
     return {id:id(shotId,'intent',i),subjectId:m.subjectId,type:m.type,visible:m.visible,start:m.start,end:m.end,evidence:scene.beat,importance:m.importance,...(m.planning!=null?{planning:m.planning}:{}),...(planned.steps.length?{steps:planned.steps}:{}),actionIds:[],sequenceIds:[seqId]};});
    // Camera instructions are retained as creative direction; do not invent an
    // executable camera path or claim support for a real 3D movement.
-   return {...(s.planningReview!=null?{planningReview:s.planningReview}:{}),id:shotId,title:s.title,seconds:s.seconds,fields,characterIds,objectIds,camera:s.camera,dialogue:s.dialogue,motions:[],assets:[],reuseIds:[],style:{},sequences:[sequence,...cuesFor(s,shotId,characterIds)],motionIntents};
+   const shot={...(s.planningReview!=null?{planningReview:s.planningReview}:{}),id:shotId,title:s.title,seconds:s.seconds,fields,characterIds,objectIds,camera:s.camera,dialogue:s.dialogue,motions:[],assets:[],reuseIds:[],style:{},sequences:[sequence,...cuesFor(s,shotId,characterIds)],motionIntents};
+   return config.motionPlanning&&config.motionPlanning.stateMode!=='manual'?annotatePlannedMotion(shot):shot;
  }catch(e){if(e instanceof CreativeError){problems.push(e.message);return null;}throw e;}});
  if(problems.length)fail(problems.length===1?problems[0]:problems.length+' problems to fix: '+problems.map((m,i)=>(i+1)+') '+m).join(' '));
  const production={id:localId,objective:raw.objective,emotion:raw.emotion,style:raw.style,shots:compiled};

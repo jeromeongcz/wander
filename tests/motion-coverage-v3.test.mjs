@@ -10,6 +10,7 @@ import {app} from './helpers/app-fixtures.mjs';
 const setup=(expanded=false)=>{const draft=compile(fixture(),expanded),q=draft.scenes[0].production.shots[0];return {draft,q,seq:q.sequences.find(s=>s.fullFrame),intent:q.motionIntents[0]};};
 const report=q=>shotMotionPlanning(q,config).movements[0].coverage;
 const codes=r=>r.findings.map(f=>f.code);
+const reportMotionFindings=q=>codes(report(q));
 
 test('sparse walking is temporally valid but has limited physical progression, never artistic completion',()=>{
  const {q}=setup(),r=report(q);
@@ -75,12 +76,12 @@ test('free-text alternative notes cannot bypass required movement execution chec
  const plan=planAssets(draft,{config}),geometry={x:0,y:0,width:100,height:100,w:100,h:100},frames=new Map(plan.assets.map(a=>[a.fingerprint,{assetId:a.fingerprint+'.png',geometry,digest:a.fingerprint}]));
  for(const fps of [24,30])assert.throws(()=>compileShots(draft,plan,frames,{fps}),/Required movement/);
 });
-test('review findings group by shot and root cause, remain advisory, and do not modify historical data',()=>{
+test('advisory findings stay in the motion plan without flooding the main review',()=>{
  const {draft,q,intent}=setup(),before=structuredClone(draft);
  q.motionIntents.push({...intent,id:'second-intent'});const input=structuredClone(draft);
  const report=inspectProduction({draft,config,kind:p.kind,concept:p.premise,library:[]});
  const findings=report.issues.filter(f=>f.text.startsWith('Motion coverage review:'));
- assert.ok(findings.length);assert.equal(new Set(findings.map(f=>f.id)).size,findings.length);assert.equal(findings.some(f=>f.severity==='Blocking'),false);assert.deepEqual(draft,input);
+ assert.equal(findings.length,0);assert.ok(reportMotionFindings(q).includes('missing-intermediate-progression'));assert.deepEqual(draft,input);
  const legacy={...config};delete legacy.motionPlanning;
  assert.equal(shotMotionPlanning(before.scenes[0].production.shots[0],legacy),null);
 });

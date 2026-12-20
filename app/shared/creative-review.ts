@@ -1,4 +1,3 @@
-import {shotMotionPlanning} from './motion-scene-planning.ts';
 import {missingAppearance,invalidArtworkStates} from './artwork-planning.ts';
 import {safeBackground} from './scene-plan-repair.ts';
 import {poseRepairId} from './pose-timing-repair.ts';
@@ -157,20 +156,9 @@ export function inspectProduction(input:Inputs){
             issues.push({id:finding,repairability:safe?'local':'creative',...(safe?{repairId:finding}:{}),severity:required.importance==='required'?'Warning':'Unverified',area:'scenes',text:'Animation readiness: '+tag+q.title+' · '+required.visible+' — '+unresolved.reason,sceneId:id,shotId:q.id,...(safe?{sequenceId:safe}:required.sequenceIds?.length===1?{sequenceId:required.sequenceIds[0],repair:'motion' as const}:{})});
           }
         }
-        const motionPlan=shotMotionPlanning(q,config,{subjects:[...q.characterIds,...q.objectIds,draft.environments.find(e=>e.name===scene.environment)?.identity?.id??'']});
-        const grouped=new Map<string,{details:Set<string>;movements:Set<string>}>();
-        // A movement whose planned coverage asks for more states is repairable: its shot joins Repair all and the motion review.
-        const repairSequence=(motionPlan?.movements??[]).flatMap(m=>{
-          if(m.coverage.planned.status!=='needs-additional-states')return [];
-          const intent=(q.motionIntents??[]).find(i=>i.id===m.intentId);
-          return (intent?.sequenceIds??[]).filter(id=>(q.sequences??[]).some(s=>s.id===id&&s.fullFrame&&s.method==='frames'));
-        })[0];
-        for(const movement of motionPlan?.movements??[])for(const finding of movement.coverage.findings){
-          if(finding.code.startsWith('technical-'))continue; // Existing animation-readiness findings already expose these blockers.
-          const group=grouped.get(finding.code)??{details:new Set<string>(),movements:new Set<string>()};
-          group.details.add(finding.detail);group.movements.add(movement.visible);grouped.set(finding.code,group);
-        }
-        for(const [code,group] of grouped)issues.push({...(repairSequence?{repair:'motion' as const,sequenceId:repairSequence,repairability:'creative' as const}:{repairability:'review' as const}),id:JSON.stringify(['planned-motion',id,q.id,code]),severity:'Warning',area:'scenes',sceneId:id,shotId:q.id,text:'Motion coverage review: '+tag+q.title+' · '+[...group.movements].join('; ')+' — '+[...group.details].join(' ')});
+        // Detailed artistic and advisory findings remain available in the
+        // Action-aware motion plan. The review list reports execution problems
+        // above, without repeating advisory phase and state-count suggestions.
         if(hasConfirmedStill(q))add('Info','scenes','Intentional still: '+tag+q.title+' — '+q.intentionalStill!.reason,id,q.id);
         if(missingMotionDirection([q])){
           const summary=shotMotionSummary([q]);
