@@ -1,3 +1,9 @@
+## Scene Editor Voice Generator
+
+- Added a Voice Generator card to Scene Editor → Audio & Effects for the selected narration or dialogue cue. It shows the saved script, voice, engine and recording state; generates a new local take for that cue; and lets the user approve or reject a pending take. Existing approved recordings continue playing until approval.
+- The card uses the existing sequence audio job and pending-take workflow, with no model installation, engine switching or script changes. It is responsive on narrow screens.
+- Typecheck and preview build pass; 12 voice safeguard tests pass. The sequence audio export test is blocked in this environment by missing Chromium for HyperFrames, unrelated to the card. Live local voice generation and visual browser review remain unverified.
+
 ## SAM 2 effect cleanup after mask deletion
 
 - Mask review and deletion now reload the parent sequence sheet, so Effects in current selection immediately reflects removed mask effects and invalidates the previous preview.
