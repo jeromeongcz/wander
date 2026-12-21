@@ -4,6 +4,21 @@ import {forestPlan} from '../../benchmarks/sequence-v3/plan.mjs';
 import {encodePng} from '../../app/server/images/codec.mjs';
 import {until,job} from './app-fixtures.mjs';
 
+// Drawn shots need their motion reviewed before approval; the tests here are about what happens after.
+function confirmsMotion(f){
+  if(f.confirmsMotion)return;
+  const post=f.post;f.confirmsMotion=true;
+  f.post=async(path,body,...rest)=>{
+    if(path.endsWith('/sequences/approve-shots')&&body?.expectedVersions){
+      const scope=path.slice(0,-'/approve-shots'.length),fps=body.fps??30;
+      for(const row of (await f.get(scope)).body.approvals.shots){
+        if(!row.motionBasis||row.motionReviewed||body.shotId&&row.id!==body.shotId||body.sceneId&&row.sceneId!==body.sceneId)continue;
+        await post(scope+'/confirm-shot-motion',{shotId:row.id,fps,basis:row.motionBasis,confirmed:true});
+      }
+    }
+    return post(path,body,...rest);
+  };
+}
 export async function sequenceControlFixture(f,{prepare=true,reference=false,budget,character=false,audio=false,ambience=false,distinct=false,fullFrame=false,objects=false,shotLengths=null,duration=8,language=null,effects=false,animated=false,productionMode='fast',renderingStyle,artworkDescription,visualStates}={}){
   const result=await f.post('/projects',{title:'Sequence controls',kind:'Folklore',format:animated?'9:16':'16:9',premise:'A quiet forest.'});
   assert.equal(result.status,201);
@@ -13,6 +28,8 @@ export async function sequenceControlFixture(f,{prepare=true,reference=false,bud
   if(!objects)for(const q of draft.scenes[0].production.shots)q.objectIds=[];
   for(const q of draft.scenes[0].production.shots){
     q.fields.Narration='';
+    // Shots are drawn; the picture sequences only carry the tracks these tests are about.
+    q.stage={environment:'forest',effect:'none',camera:'static',actors:[],actions:[],props:[],objects:[],comic:[]};
     const background=q.sequences.find(s=>s.kind==='background'),camera=q.sequences.find(s=>s.kind==='camera');
     if(artworkDescription)background.description=artworkDescription;
     if(fullFrame){background.fullFrame=true;background.alpha=false;background.method='static';background.poses=[];background.frameHint=1;}
@@ -29,6 +46,7 @@ export async function sequenceControlFixture(f,{prepare=true,reference=false,bud
   const saved=await f.post(base+'/creative/draft',{draft,version:config.body.version});assert.equal(saved.status,200,JSON.stringify(saved.body));
   assert.equal((await f.post(base+'/creative/approve',{continue:true,version:saved.body.version})).status,200);
   const scope=base+'/sequences';
+  confirmsMotion(f);
   const sheet=await f.get(scope);
   if(prepare){
     for(const [index,requirement] of sheet.body.assets.entries()){
