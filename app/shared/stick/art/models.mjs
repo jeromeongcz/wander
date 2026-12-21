@@ -38,7 +38,8 @@ export function Props({ models = [], props = [], t = 0, duration = 1, poses = []
     if (!model) return null;
     return propCopies(p, n, t, duration, poses).map((at, copy) => jsx("group", { key: n + "-" + copy, position: [at.x, at.y, at.z], rotation: [0, 0, at.rotation], scale: [p.scale, p.scale, 1] }, model.shapes.map((s, i) => {
       const z = i * 7e-4;
-      return s.glow ? jsx(ArtworkTreatmentContext.Provider, { key: i, value: defaultTreatment }, jsx(Glow, { shape: s, z, strength: at.glow }), jsx(Shape, { shape: s, z: z + 3e-4 })) : jsx(Shape, { key: i, shape: s, z });
+      const element = s.glow ? jsx(ArtworkTreatmentContext.Provider, { key: i, value: defaultTreatment }, jsx(Glow, { shape: s, z, strength: at.glow }), jsx(Shape, { shape: s, z: z + 3e-4 })) : jsx(Shape, { key: i, shape: s, z });
+      return s.ambient || s.depth ? jsx("group", { key: i, ambient: s.ambient, depth: s.depth }, element) : element;
     })));
   });
 }

@@ -1,7 +1,7 @@
 import {characterTypes} from './movements.mjs';
 // AI-made objects and settings: flat shapes as data, drawn with three.js. Never code.
 // Invalid shapes, models and placements are dropped: they are cosmetic and must not lose a whole plan.
-const types=['rect','ellipse','line','polygon'],minimum={rect:4,ellipse:4,line:4,polygon:6};
+const ambientKinds=['sway','ripple','drift','flicker','smoke','spin','bob'],types=['rect','ellipse','line','polygon'],minimum={rect:4,ellipse:4,line:4,polygon:6};
 const list=(v,max)=>Array.isArray(v)?v.slice(0,max):[];
 const clamp=(v,lo,hi,fallback)=>Number.isFinite(v)?Math.min(hi,Math.max(lo,v)):fallback;
 const name=v=>typeof v==='string'?v.trim().slice(0,80):'';
@@ -11,7 +11,7 @@ function cleanShapes(input,max=60){
   let points=list(s?.points,48);
   if(!types.includes(s?.type)||!/^#[0-9a-f]{6}$/i.test(s.color)||points.length<minimum[s.type]||!points.every(Number.isFinite))return [];
   points=points.slice(0,points.length-points.length%2).map(n=>clamp(n,-20,20,0));
-  return [{type:s.type,color:s.color,points,width:clamp(s.width,.02,2,.1),glow:s.glow===true}];
+  return [{type:s.type,color:s.color,points,width:clamp(s.width,.02,2,.1),glow:s.glow===true,...(ambientKinds.includes(s.ambient)?{ambient:s.ambient}:{}),...(s.depth>0?{depth:clamp(s.depth,0,1,0)}:{})}];
  });
 }
 // A character design is dropped whole when it has no head or torso; the built-in figure is used instead.
@@ -50,7 +50,7 @@ export function cleanProps(input,models){
 }
 const string={type:'string'},number={type:'number'},boolean={type:'boolean'};
 const object=properties=>({type:'object',additionalProperties:false,required:Object.keys(properties),properties});
-export const shapesSchema={type:'array',items:object({type:{type:'string',enum:types},color:string,points:{type:'array',items:number},width:number,glow:boolean})};
+export const shapesSchema={type:'array',items:object({type:{type:'string',enum:types},color:string,points:{type:'array',items:number},width:number,glow:boolean,ambient:{type:'string',enum:['none',...ambientKinds]},depth:number})};
 export const modelsSchema={type:'array',items:object({id:string,name:string,shapes:shapesSchema})};
 export const propsSchema={type:'array',items:object({model:string,x:number,y:number,scale:number,front:boolean,motion:{type:'string',enum:propMotions},toX:number,holder:string,repeat:number})};
 const limbSchema=object({color:string,width:number});
@@ -60,5 +60,5 @@ export const characterSchema=object({id:string,type:{type:'string',enum:characte
  hairBack:shapesSchema,head:shapesSchema,hairFront:shapesSchema,torso:shapesSchema});
 export const charactersSchema={type:'array',items:characterSchema};
 export const characterRules='type is human, or for an animal quadruped, bird, fish or legless. Animals face right: torso is the body around (0,0) at its middle (about 2 wide), head is around its own centre (about 0.6 radius, eyes forward), hairBack is the tail drawn from its root at (0,0) toward the left, hairFront is ears on a four-legged animal (around the head centre), wings on a bird or fins on a fish (around the body centre); limbs give leg colour and width. The following describes humans. Design every cast member in characters, using the actor id, so their gender, age, face, hair, body and clothing match the story (a girl looks like a girl, a mother like a woman; no moustache unless the story gives one). The engine adds outlines, eyes, brows, mouth and movement, so never draw those. head: shapes around origin (0,0) at the head centre, about 1 unit in radius. hairBack is drawn behind the body, hairFront over the face; keep hairFront above y 0.3 or outside x -0.6..0.6 so the eyes stay visible. torso: clothing and neck with origin (0,0) between the hips, shoulders at y 0.75 about 0.5 either side, neck reaching y 1.0; a skirt or long dress extends below y 0. eyes x is half the eye spacing. limbs give colour (sleeve, skin or trousers) and width 0.07-0.4. Keep each part under 12 shapes.';
-export const shapeRules='Shapes are flat and drawn in order, later ones on top, in world units with y up and the origin at the bottom centre of the object; a standing character is about 4.5 tall and the frame about 6 wide. points: rect = two opposite corners [x1,y1,x2,y2]; ellipse = [centreX,centreY,radiusX,radiusY]; line = a path [x1,y1,x2,y2,...] drawn with width; polygon = 3 or more corners. color is #rrggbb. glow true adds a soft light around a shape.';
+export const shapeRules='Shapes are flat and drawn in order, later ones on top, in world units with y up and the origin at the bottom centre of the object; a standing character is about 4.5 tall and the frame about 6 wide. points: rect = two opposite corners [x1,y1,x2,y2]; ellipse = [centreX,centreY,radiusX,radiusY]; line = a path [x1,y1,x2,y2,...] drawn with width; polygon = 3 or more corners. color is #rrggbb. glow true adds a soft light around a shape. ambient moves a shape on its own (sway for leaves and cloth, ripple for water, drift for clouds, flicker for flames and lamps, smoke, spin, bob), else none. depth 0 is near, up to 1 for far scenery.';
 export const modelRules='Draw every object, vehicle or setting the story needs that the built-in environments lack (for example a lamp, boat, pier, net or night sky) as a model in models, then place it in that scene\'s props: x and y position its bottom centre (ground is y 0), front true draws it over the characters. A backdrop is one model listed first in props, placed at x 0 y 0 scale 1, and it must fill the whole frame: its sky and ground shapes span x -20 to 20 and y -12 to 18, with the ground meeting the sky at y 0. Reuse the same model across scenes for continuity; at most 12 models of 60 shapes. A prop can move (motion: bob, sway, move to toX, flicker for flames and lamps, appear for copies that show one by one to mark passing time), be carried (holder: actor id, else ""), and be repeated in a row from x to toX (repeat 2-40, else 1). '+shapeRules;

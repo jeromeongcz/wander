@@ -11,6 +11,7 @@ import {VariantEnvironment,VariantPerson} from './art/art-variant.mjs';
 import {objectPose,objectBounds,objectElements,seatPoint} from './objects.mjs';
 import {Mood} from './mood.mjs';
 import {interact} from './interactions.mjs';
+import {ambientNodes,decor} from './ambient.mjs';
 import {rigPose} from './rig.mjs';
 
 export const styles=['Bold Line Stickman','Soft Illustrated Stickman','Minimal Line Stickman','Hand-Drawn Stickman','Graphic Novel Stickman','Monochrome Stickman'];
@@ -59,9 +60,11 @@ export function buildStage(stage,designs,style,t,seconds,cues,w,h){
   });
   const {background,nodes}=resolve(treated(environmentLook,
     variant&&stage.environment!=='stage'?jsx(VariantEnvironment,{style,scene}):jsx(Environment,{effect:stage.effect}),
+    stage.environment!=='village'||soft||variant?decor(stage.environment,environmentLook):decor('village',environmentLook),
     jsx(Props,{models:designs.models,props:stage.props?.map(prop=>holders[prop.model]?{...prop,holder:holders[prop.model]}:prop),t,duration:seconds,poses}),
     people,
     over&&treated(actorLook,jsx(Shoulder,{view:{x,y,zoom},w,h,color:over.color,side:over.x<=(actors.find(a=>a.id===stage.focus)?.x??0)?-1:1})),
     objects.map(({object,model,pose},n)=>objectElements(object,model,pose,n))));
-  return {view:{x,y,zoom,background},nodes};
+  const wind=['rain','wind','snow'].includes(stage.effect)?1:0;
+  return {view:{x,y,zoom,background},nodes:ambientNodes(nodes,t,{life:stage.life,wind,seed:actors.length},{x,y,zoom})};
 }
