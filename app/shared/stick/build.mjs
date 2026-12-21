@@ -3,6 +3,7 @@ import {actorPose} from './motion.mjs';
 import {dressPlace} from './dressing.mjs';
 import {spread,setDown,dine} from './placement.mjs';
 import {resolveProps} from './props.mjs';
+import {findOpening,lidAt,lidShape,Lid,Grip} from './opening.mjs';
 import {cameraPose} from './camera.mjs';
 import {artTreatment,variantStyleIds} from './treatment.mjs';
 import {jsx,resolve,ArtworkTreatmentContext,Oval,Poly,Rect} from './art/runtime.mjs';
@@ -56,6 +57,8 @@ export function buildStage(stage,designs,style,t,seconds,cues,w,h){
   const actors=spread((stage.actors??[]).map((actor,i)=>({seed:i+1,...actor,look:designs.looks?.[actor.id]??designs.cast?.indexOf(actor.id)??-1,riding:seated.has(actor.id),head:heads[designs.characters?.find(c=>c.id===actor.id)?.type]})),actions);
   const scene={duration:seconds,actors,actions,cues,objects:objects.map(({object,model})=>({id:object.id,...objectBounds(object,model,actions)})),camera:stage.camera,shot:stage.shot,focus:stage.focus,environment:stage.environment,effect:stage.effect};
   const things=resolveProps(stage.props??[],designs.models);
+  const opening=findOpening(things.props,things.models,actors,actions);
+  if(opening)things.props=opening.props;
   const meal=dine(setDown(things.props,things.models,stage.environment),things.models,actors,actions);
   const {poses,holders}=interact(meal.actors.map(actor=>{
     const pose=actorPose(actor,scene,t,designs.movements),seat=seated.get(actor.id);
@@ -64,6 +67,19 @@ export function buildStage(stage,designs,style,t,seconds,cues,w,h){
     return seat?{...pose,x:seat[0],sitting:1,stride:0,movement:null,actor:{...actor,y:seat[1]-1*actor.scale}}:pose;
   }),actions,t,{});
   const placedProps=setDown(things.props.map((prop,i)=>{const holder=holders[stage.props[i].model];return holder?{...prop,holder}:prop}),things.models,stage.environment);
+  let lid=null,grips=[];
+  if(opening){
+    const prop=placedProps.props[opening.at],model=things.models.find(m=>m.id===prop.model),pose=poses.find(p=>p.actor.id===opening.actor),state=lidAt(opening.action,t);
+    lid=lidShape(prop,model,state.open);
+    if(state.grip>0){
+      const size=pose.actor.scale,lift=pose.actor.y??0;
+      pose.reach={x:(prop.x-pose.x)/size,y:(lid.edge-lift)/size,spread:(lid.hi-lid.lo)/2/size,weight:state.grip,both:true};
+      const rig=rigPose(pose),skin=designs.characters?.find(c=>c.id===opening.actor)?.skin??'#fffdf5';
+      grips=[rig.left,rig.right].map(arm=>({x:pose.x+arm.hand[0]*size,y:lift+arm.hand[1]*size,size,skin}));
+    }
+    // Once fully open the lid stands behind the food rather than over it.
+    if(state.open>=1)lid={...lid,edge:lid.hinge+(lid.edge-lid.hinge)*.6};
+  }
   const environmentLook=daylight(stage.time,style,artTreatment(style,'environment')),actorLook=artTreatment(style,'actor');
   const set=soft?settings.soft:settings.bold,Environment=set[stage.environment]??set.village;
   const Person=soft?Soft.StickPerson:Bold.StickPerson;
@@ -93,6 +109,7 @@ export function buildStage(stage,designs,style,t,seconds,cues,w,h){
     designs.models?.some(m=>m.id===stage.place)&&jsx(Props,{models:designs.models.map(m=>m.id===stage.place?{...m,shapes:dressPlace(m.shapes,stage.environment)}:m),props:[{model:stage.place,x:0,y:0,scale:1}],t,duration:seconds,poses}),
     (meal.tables[0]?.cloth?meal.tables:placedProps.tables).map(table=>treated(environmentLook,jsx(Table,table))),
     jsx(Props,{models:things.models,props:placedProps.props,t,duration:seconds,poses}),
+    lid&&treated(environmentLook,jsx(Lid,lid),grips.map((grip,i)=>jsx(Grip,{key:i,...grip}))),
     stage.crowd&&treated(environmentLook,crowdElements(stage.crowd,t,actors.length+1,style)),
     poses.map(pose=>pose.sitting>.6&&!pose.actor.riding&&!heads[designs.characters?.find(c=>c.id===pose.actor.id)?.type]&&pose.actor.id!==over?.id&&
       treated(environmentLook,jsx(Seat,{x:pose.x-(pose.face<0?-1:1)*.08*pose.actor.scale,y:pose.actor.y??0,size:pose.actor.scale}))),

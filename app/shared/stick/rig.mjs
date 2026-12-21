@@ -29,7 +29,8 @@ export function rigPose(poseState){
  const aimed=poseState.reach;
  if(aimed?.weight)for(const [arm,side] of [[left,-1],[right,1]]){
   if(!aimed.both&&side!==(aimed.x<0?-1:1))continue;
-  const target=[aimed.x,aimed.y],elbow=kneeFor(arm.shoulder,target,.55,.49,target[0]<arm.shoulder[0]?1:-1),d=Math.hypot(target[0]-elbow[0],target[1]-elbow[1])||1;
+  // Spread sends each hand to its own side of the point.
+  const target=[aimed.x+side*(aimed.spread??0),aimed.y],elbow=kneeFor(arm.shoulder,target,.55,.49,target[0]<arm.shoulder[0]?1:-1),d=Math.hypot(target[0]-elbow[0],target[1]-elbow[1])||1;
   const hand=[elbow[0]+(target[0]-elbow[0])/d*.49,elbow[1]+(target[1]-elbow[1])/d*.49];
   arm.elbow=arm.elbow.map((v,i)=>mix(v,elbow[i],aimed.weight));arm.hand=arm.hand.map((v,i)=>mix(v,hand[i],aimed.weight));
  }
