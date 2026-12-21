@@ -10,6 +10,7 @@ import {GeneratedPerson,PlainStage} from './art/person.mjs';
 import {VariantEnvironment,VariantPerson} from './art/art-variant.mjs';
 import {objectPose,objectBounds,objectElements,seatPoint} from './objects.mjs';
 import {Mood} from './mood.mjs';
+import {interact} from './interactions.mjs';
 import {rigPose} from './rig.mjs';
 
 export const styles=['Bold Line Stickman','Soft Illustrated Stickman','Minimal Line Stickman','Hand-Drawn Stickman','Graphic Novel Stickman','Monochrome Stickman'];
@@ -34,11 +35,11 @@ export function buildStage(stage,designs,style,t,seconds,cues,w,h){
   const seated=new Map(objects.flatMap(({object,model,pose})=>(object.riders??[]).map(r=>[r.actor,seatPoint(object,model,pose,r.seat)])));
   const actors=(stage.actors??[]).map((actor,i)=>({seed:i+1,...actor,riding:seated.has(actor.id),head:heads[designs.characters?.find(c=>c.id===actor.id)?.type]}));
   const scene={duration:seconds,actors,actions,cues,objects:objects.map(({object,model})=>({id:object.id,...objectBounds(object,model,actions)})),camera:stage.camera,shot:stage.shot,focus:stage.focus,environment:stage.environment,effect:stage.effect};
-  const poses=actors.map(actor=>{
+  const {poses,holders}=interact(actors.map(actor=>{
     const pose=actorPose(actor,scene,t,designs.movements),seat=seated.get(actor.id);
     // A rider sits with their hips on the seat, wherever the vehicle is.
     return seat?{...pose,x:seat[0],sitting:1,stride:0,movement:null,actor:{...actor,y:seat[1]-1*actor.scale}}:pose;
-  });
+  }),actions,t,{});
   const environmentLook=artTreatment(style,'environment'),actorLook=artTreatment(style,'actor');
   const set=soft?settings.soft:settings.bold,Environment=set[stage.environment]??set.village;
   const Person=soft?Soft.StickPerson:Bold.StickPerson;
@@ -58,7 +59,7 @@ export function buildStage(stage,designs,style,t,seconds,cues,w,h){
   });
   const {background,nodes}=resolve(treated(environmentLook,
     variant&&stage.environment!=='stage'?jsx(VariantEnvironment,{style,scene}):jsx(Environment,{effect:stage.effect}),
-    jsx(Props,{models:designs.models,props:stage.props,t,duration:seconds,poses}),
+    jsx(Props,{models:designs.models,props:stage.props?.map(prop=>holders[prop.model]?{...prop,holder:holders[prop.model]}:prop),t,duration:seconds,poses}),
     people,
     over&&treated(actorLook,jsx(Shoulder,{view:{x,y,zoom},w,h,color:over.color,side:over.x<=(actors.find(a=>a.id===stage.focus)?.x??0)?-1:1})),
     objects.map(({object,model,pose},n)=>objectElements(object,model,pose,n))));

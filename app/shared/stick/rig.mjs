@@ -23,6 +23,14 @@ export function rigPose(poseState){
  const waveDir=directions.wave??(face<0?-1:1),pointDir=directions.point??(face<0?-1:1);const leftW=Math.max(waveDir<0?wave:0,pointDir<0?point:0),rightW=Math.max(waveDir>0?wave:0,pointDir>0?point:0);
  const left=armPose(Lsh,blend(mix(normalL,-2.05+point*.40-shrug*.1,leftW),'leftUpper'),blend(mix(normalL+mix(-.12,.24,stride)-shrug*.8,-2.88+wag*wave+point*1.1,leftW),'leftLower'));
  const right=armPose(Rsh,mix(blend(mix(normalR,2.05-point*.40+shrug*.1,rightW),'rightUpper'),.3,think),mix(blend(mix(normalR+mix(.12,.30,stride)+shrug*.8,2.88+wag*wave-point*1.1,rightW),'rightLower'),-2.36,think));
+ // Arms aimed at a point, for actions that touch another character: the near arm, or both.
+ const aimed=poseState.reach;
+ if(aimed?.weight)for(const [arm,side] of [[left,-1],[right,1]]){
+  if(!aimed.both&&side!==(aimed.x<0?-1:1))continue;
+  const target=[aimed.x,aimed.y],elbow=kneeFor(arm.shoulder,target,.55,.49,target[0]<arm.shoulder[0]?1:-1),d=Math.hypot(target[0]-elbow[0],target[1]-elbow[1])||1;
+  const hand=[elbow[0]+(target[0]-elbow[0])/d*.49,elbow[1]+(target[1]-elbow[1])/d*.49];
+  arm.elbow=arm.elbow.map((v,i)=>mix(v,elbow[i],aimed.weight));arm.hand=arm.hand.map((v,i)=>mix(v,hand[i],aimed.weight));
+ }
  const hipL=[-hipSpread,hipY],hipR=[hipSpread,hipY],ankL=[p1.x,p1.y],ankR=[p2.x,p2.y];
  const kneeL=kneeFor(hipL,ankL,.72,.69,1),kneeR=kneeFor(hipR,ankR,.72,.69,1);
  const head=pose(0,3.35);
