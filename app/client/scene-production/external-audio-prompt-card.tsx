@@ -20,7 +20,7 @@ export function ExternalAudioPromptCard({production}:{production:Production}){
     try{await copyText(prompts[index]!.text);setError('');setCopied(prompts.length>1?`Copied part ${index+1} of ${prompts.length}.`:'Copied.');setStatus('Prompt copied. Paste it into your audio tool, then upload the recording.');}
     catch{setError('Could not copy. Open “Review prompt” and copy the text.');}
   };
-  return <details className="audio-group external-prompt" open><summary><strong>Prompt for an outside audio tool</strong><span>{plan.count} cues · {plan.seconds.toFixed(1)}s</span></summary>
+  return <details className="audio-group external-prompt"><summary><strong>Prompt for an outside audio tool</strong><span>{plan.count} cues · {plan.seconds.toFixed(1)}s</span></summary>
     <div className="form">
       <fieldset className="caption-modes"><legend>Scenes</legend>
         <label className="audio-enabled"><input type="checkbox" checked={everything&&!known.length} onChange={()=>setChosen([])}/> All scenes</label>
