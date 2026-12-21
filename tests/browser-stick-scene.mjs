@@ -60,6 +60,13 @@ test('a drawn shot is staged, played, reviewed and approved in Scene Production'
   await tabs.getByRole('button',{name:'Motion & Animation'}).click();
   const canvas=page.locator('.stick-player canvas').first();
   await canvas.waitFor({timeout:20000});await page.waitForTimeout(600);
+  const every=page.getByRole('button',{name:/^All scenes/}).first();
+  await every.click();await page.waitForTimeout(500);
+  assert.equal(await every.getAttribute('aria-pressed'),'true','All scenes stays selected');
+  const scope=page.getByRole('group',{name:'Playback scope'});
+  assert.equal(await scope.getByRole('button',{name:'All scenes'}).getAttribute('aria-pressed'),'true');
+  await canvas.waitFor({timeout:20000});
+  await scope.getByRole('button',{name:'This shot'}).click();await page.waitForTimeout(600);
   const before=await canvas.screenshot();
   const player=page.locator('.stick-player section.shot-player');
   await player.getByRole('button',{name:'Full screen'}).click();

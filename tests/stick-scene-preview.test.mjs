@@ -7,5 +7,6 @@ test('a whole scene can be watched silently before its voices are prepared',asyn
   const played=await f.call(base,{sceneId:f.sceneId,fps:30,visualOnly:true});
   assert.equal(played.status,200,JSON.stringify(played.body).slice(0,200));
   assert.ok(played.body.shots.length);
-  assert.equal((await f.call(base,{all:true,fps:30,visualOnly:true})).status,400,'the whole film still needs its audio');
+  assert.equal((await f.call(base,{all:true,fps:30,visualOnly:true})).status,200,'all scenes too');
+  assert.equal((await f.call(base,{all:true,composition:true,fps:30,visualOnly:true})).status,400,'the composed film still needs its audio');
 });

@@ -27,14 +27,14 @@ export function StickProduction({production,references}:{production:Production;r
   const inScene=shots.filter(q=>!scene||scene==='auto'||q.sceneId===scene);
   const current=inScene.find(q=>q.id===shot)??inScene[0];
   const decision=sheet?.approvals.shots.find(row=>row.id===current?.id);
-  // The hook's panels act on the selected shot, so one is always selected.
-  useEffect(()=>{if(current&&(current.id!==shot||current.sceneId!==scene)){setScene(current.sceneId);setShot(current.id);}},[current?.id,shot,scene]);
+  // The hook's panels act on the selected shot, so one is always selected. All scenes stays chosen.
+  useEffect(()=>{if(current&&(current.id!==shot||scene&&current.sceneId!==scene)){if(scene)setScene(current.sceneId);setShot(current.id);}},[current?.id,shot,scene]);
   const sceneId=current?.sceneId;
-  const key=current?JSON.stringify([whole?sceneId:current.id,fps,whole?inScene.map(q=>[q.id,q.stage]):current.stage,decision?.fingerprint]):'';
+  const key=current?JSON.stringify([whole?sceneId:current.id,fps,whole?[scene,inScene.map(q=>[q.id,q.stage])]:current.stage,decision?.fingerprint]):'';
   const load=()=>{
     let live=true;
     void runLifecycle({begin:()=>setPlay({key}),fail:message=>{if(live)setPlay({key,error:message});},end:()=>{}},async()=>{
-      const data=await request<Preview>(base+'/preview',whole?{sceneId,fps,visualOnly:tab!=='Approval'}:{shotId:current!.id,fps,visualOnly:true});
+      const data=await request<Preview>(base+'/preview',whole?{...(scene?{sceneId}:{all:true}),fps,visualOnly:tab!=='Approval'}:{shotId:current!.id,fps,visualOnly:true});
       if(live)setPlay({key,data});
     },'The preview could not be built.');
     return()=>{live=false;};
@@ -60,7 +60,7 @@ export function StickProduction({production,references}:{production:Production;r
   const player=<div className="stick-player">
     <div className="audio-cue-actions" role="group" aria-label="Playback scope">
       <button type="button" aria-pressed={!whole} onClick={()=>setWhole(false)}>This shot</button>
-      <button type="button" aria-pressed={whole} onClick={()=>setWhole(true)}>Whole scene</button>
+      <button type="button" aria-pressed={whole} onClick={()=>setWhole(true)}>{scene?'Whole scene':'All scenes'}</button>
     </div>
     {edited.failure&&tab!=='Approval'&&<p role="alert" className="error">{edited.failure}</p>}
     {play.error?<div role="alert"><p className="error">{play.error}</p><button type="button" onClick={()=>void load()}>Retry preview</button></div>
@@ -69,8 +69,8 @@ export function StickProduction({production,references}:{production:Production;r
   const approval=!decision?'':decision.approved?'Approved':decision.ready?(decision.motionReviewed?'Ready to approve':'Needs motion review'):'Blocked';
 
   return <div className="scene-production scene-production-v2">
-    {(shots.length>0||(planning?.scenes.length??0)>0)&&<SceneNavigator shots={shots.map(q=>({...q,note:((q.stage as {actions?:unknown[]}|undefined)?.actions?.length??0)+' actions',approved:!!sheet.approvals.shots.find(a=>a.id===q.id)?.approved}))} scenes={planning?.scenes} composed={!!sheet.approvals.compose} scene={sceneId??scene} shot={current?.id??''} disabled={!!work}
-      onScene={id=>{setScene(id);setShot('');resetScopeFeedback();}} onShot={id=>{setShot(id);resetScopeFeedback();}}/>}
+    {(shots.length>0||(planning?.scenes.length??0)>0)&&<SceneNavigator shots={shots.map(q=>({...q,note:((q.stage as {actions?:unknown[]}|undefined)?.actions?.length??0)+' actions',approved:!!sheet.approvals.shots.find(a=>a.id===q.id)?.approved}))} scenes={planning?.scenes} composed={!!sheet.approvals.compose} scene={scene} shot={current?.id??''} disabled={!!work}
+      onScene={id=>{setScene(id);setShot('');setWhole(!id);resetScopeFeedback();}} onShot={id=>{setShot(id);setWhole(false);resetScopeFeedback();}}/>}
     <section className="panel form seq sequence-production-panel" aria-label="Scene production">
       <header className="seq-head"><span className="shots-head-icon" aria-hidden="true"><Film size={20}/></span>
         <div><h2>Scene Production</h2><p className="muted">Every shot is drawn and animated here from its plan.</p></div>
