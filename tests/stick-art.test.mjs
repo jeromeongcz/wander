@@ -1,4 +1,4 @@
-import {cleanDesigns} from '../app/shared/stick/designs.mjs';
+import {cleanDesigns,settingOf} from '../app/shared/stick/designs.mjs';
 import assert from 'node:assert/strict';
 import {test} from 'node:test';
 import {buildStage,styles} from '../app/shared/stick/build.mjs';
@@ -66,4 +66,26 @@ test('a chosen ready-made look is kept with the plan and decides how the built-i
   const drawn=looks=>JSON.stringify(buildStage({environment:'stage',effect:'none',camera:'static',actors:[person('lina',0)],actions:[],props:[]},{...none,cast:['lina'],looks},styles[0],1,4,[],1280,720).nodes);
   assert.notEqual(drawn({lina:2}),drawn({}));
   assert.equal(drawn({lina:0}),drawn({}),'first in the cast already has the first look');
+});
+
+const box=(color,at=[-.1,-.1,.1,.1])=>({type:'rect',color,points:at,width:0,glow:false});
+const designed=extra=>cleanDesigns({characters:[{id:'lina',type:'human',head:[box('#d9a982',[-1,-1,1,1])],torso:[box('#654321')],...extra}]}).characters;
+const drawnDesign=characters=>JSON.stringify(buildStage({environment:'stage',effect:'none',camera:'static',actors:[person('lina',0)],actions:[],props:[]},{...none,characters},styles[0],1,4,[],1280,720).nodes).toLowerCase();
+
+test('face details a plan names are part of a design, and old designs keep their approval key',()=>{
+  assert.ok(drawnDesign(designed({face:[box('#123456')]})).includes('#123456'));
+  assert.ok(!('face' in designed({})[0]),'no new empty field on a design that has none');
+});
+test('a designed person is the Bold Line figure wearing the design: its own head, eyes and hands, the planned hair and clothes',()=>{
+  const characters=designed({skin:'#d9a982',head:[box('#d9a982',[-.8,-.8,.8,.8]),box('#112233')],hairFront:[box('#445566')]});
+  const drawn=drawnDesign(characters);
+  assert.ok(drawn.includes('#fffdf8'),'the Bold Line eyes');
+  for(const color of ['#112233','#445566','#654321','#d9a982'])assert.ok(drawn.includes(color),color);
+  assert.equal(drawn,drawnDesign(designed({skin:'#d9a982',head:[box('#112233')],hairFront:[box('#445566')],eyes:{x:.5,y:.3,size:.06}})),'a face circle or eyes of its own change nothing');
+});
+test('a character is previewed where the story first puts them',()=>{
+  const draft={scenes:[{production:{shots:[{stage:{environment:'room',place:'place-k',actors:[{id:'mara'}]}},{stage:{environment:'village',actors:[{id:'lina'}]}}]}}]};
+  assert.deepEqual(settingOf(draft,'mara'),{environment:'room',place:'place-k'});
+  assert.deepEqual(settingOf(draft,'lina'),{environment:'village'});
+  assert.deepEqual(settingOf(draft,'nobody'),{environment:'stage'});
 });

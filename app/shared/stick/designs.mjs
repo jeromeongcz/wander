@@ -19,6 +19,12 @@ export function unapprovedDesigns(designs,shots){
   const effects=cleanEffects(designs?.effects).filter(e=>shots.some(s=>s?.stage&&(s.stage.effect===e.id||s.stage.effect===e.kind)));
   return [...(designs?.characters??[]),...(designs?.models??[]),...effects].filter(d=>used.has(d.id)&&designs.approved?.[d.id]!==designKey(d)).map(d=>d.id);
 }
+/** Where the story first puts a character, so their picture shows them there. */
+export function settingOf(draft,id){
+  const shot=(draft?.scenes??[]).flatMap(scene=>scene.production?.shots??[]).find(s=>s.stage?.actors?.some(a=>a.id===id));
+  const {environment='stage',place}=shot?.stage??{};
+  return {environment,...(place?{place}:{})};
+}
 /** What the stage check needs to know from the designs. An undesigned character may be any body type. */
 export const stageFacts=(designs,characterIds)=>({
   characterTypes:Object.fromEntries(characterIds.map(id=>[id,designs?.characters?.find(c=>c.id===id)?.type??'any'])),
