@@ -4,6 +4,8 @@ import {cleanMovements} from './movements.mjs';
 import {cleanEffects} from './effects.mjs';
 
 export const cleanDesigns=input=>({characters:cleanCharacters(input?.characters),models:cleanModels(input?.models),movements:cleanMovements(input?.movements),effects:cleanEffects(input?.effects),
+  // Which ready-made look a character was given instead of a design of its own.
+  looks:Object.fromEntries(Object.entries(input?.looks??{}).filter(([id,n])=>/^[\w-]+$/.test(id)&&Number.isInteger(n)&&n>=0&&n<6).slice(0,80)),
   approved:Object.fromEntries(Object.entries(input?.approved??{}).filter(([id,key])=>/^[\w-]+$/.test(id)&&typeof key==='string'&&key.length<20).slice(0,80))});
 /** An approval holds the look it approved, so any later change to the design drops it without bookkeeping. */
 export function designKey(design){

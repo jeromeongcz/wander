@@ -168,7 +168,7 @@ export function compileShots(draft,plan,frames,{sceneId,shotId,allowAudio=false,
   const shots=source.scenes.flatMap(scene=>scene.production.shots),all=source.stickDesigns??{},cast=(source.characters??[]).map(c=>c.identity?.id);
   const stickOf=shot=>{
     const {stage}=shot,actors=new Set((stage.actors??[]).map(a=>a.id)),used=new Set([...[...(stage.objects??[]),...(stage.props??[])].map(o=>o.model),stage.place]);
-    return {stage,style,designs:{cast,characters:(all.characters??[]).filter(c=>actors.has(c.id)),models:(all.models??[]).filter(m=>used.has(m.id)),movements:all.movements??[],effects:all.effects??[]}};
+    return {stage,style,designs:{cast,looks:all.looks??{},characters:(all.characters??[]).filter(c=>actors.has(c.id)),models:(all.models??[]).filter(m=>used.has(m.id)),movements:all.movements??[],effects:all.effects??[]}};
   };
   const stick=id=>{
     const at=shots.findIndex(s=>s.id===id),shot=shots[at],before=shots[at-1];

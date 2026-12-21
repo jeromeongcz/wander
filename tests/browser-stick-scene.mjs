@@ -31,8 +31,19 @@ test('a drawn shot is staged, played, reviewed and approved in Scene Production'
   assert.ok((await popup.locator('canvas').evaluate(c=>c.width))>320);
   await popup.getByRole('button',{name:'Close'}).click();
   await popup.waitFor({state:'detached'});
-  await references.getByRole('group',{name:'Forest'}).getByText('Environment',{exact:true}).waitFor();
   await card.getByRole('button',{name:'Revoke'}).click();
+  // Under the picture: take a ready-made look, or a character saved in the asset library.
+  await card.getByRole('button',{name:'Save to library'}).click();
+  await references.getByText(/Mira saved to the library/).waitFor();
+  const picker=page.getByRole('dialog',{name:'Choose for Mira'});
+  await card.getByRole('button',{name:'Choose for Mira'}).click();
+  page.once('dialog',d=>d.accept());
+  await picker.getByRole('button',{name:'Use Bun'}).click();
+  await card.getByText('ready-made',{exact:true}).waitFor();
+  await card.getByRole('button',{name:'Choose for Mira'}).click();
+  await picker.getByRole('button',{name:'Use saved Mira'}).click();
+  await card.getByText('draft',{exact:true}).waitFor();
+  await references.getByRole('group',{name:'Forest'}).getByText('Environment',{exact:true}).waitFor();
   await references.getByText('draft',{exact:true}).first().waitFor({timeout:10000});
   await references.getByRole('button',{name:'Approve',exact:true}).click();
   await references.getByText('approved',{exact:true}).first().waitFor({timeout:10000});

@@ -5,7 +5,7 @@ import {drawTransition} from './transitions.mjs';
 import {effectFor,effectNodes} from './effects.mjs';
 import type {SequenceShot} from '../sequence-frame.ts';
 
-export type Designs={characters:{id:string}[];models:{id:string}[];movements:object[];effects:object[];approved?:Record<string,string>};
+export type Designs={characters:{id:string}[];models:{id:string}[];movements:object[];effects:object[];approved?:Record<string,string>;looks?:Record<string,number>;cast?:(string|undefined)[]};
 export type StickData={stage:{effect?:string;transition?:string};designs:Designs;style:string;speech?:object[];previous?:Omit<StickData,'previous'>&{seconds:number}};
 const TRANSITION_SECONDS=.6;
 const limit=(v:number,lo:number,hi:number)=>Math.max(lo,Math.min(hi,v));

@@ -11,6 +11,10 @@ import { Progress } from './progress.tsx';
 
 type Kind='character'|'object'|'place'|'effect';
 type Design={id:string};
+type Saved={id:string;kind:'character'|'object'|'location'|'effect';name:string;design:{id:string}};
+const libraryKind={character:'character',object:'object',place:'location',effect:'effect'} as const;
+const readyMade=['Short hair','Long hair','Bun','Ponytail','Cap','Glasses'];
+const onlyDesign=(kind:Kind,design:{id:string}|null)=>({characters:design&&kind==='character'?[design]:[],models:design&&(kind==='object'||kind==='place')?[design]:[],effects:[],movements:[],approved:{}});
 const kindLabel:Record<Kind,string>={character:'Character',object:'Object',place:'Environment',effect:'Effect'};
 export function StickPreview({kind,designs,id,style,label,width=320}:{kind:Kind;designs:NonNullable<Draft['stickDesigns']>;id:string;style:string;label:string;width?:number}){
   const canvas=useRef<HTMLCanvasElement>(null),[failed,setFailed]=useState('');
@@ -38,11 +42,25 @@ export function StickReferences({draft,change,style,design,projectId}:{projectId
   const shownDesigns=useMemo(()=>({...designs,cast:draft.characters.map(c=>c.identity?.id)}),[draft]);
   const effects=designs.effects as {id:string;name:string;kind:string}[];
   const found=(id:string):Design|undefined=>[...designs.characters,...designs.models,...effects].find(d=>d.id===id);
-  const [busy,setBusy]=useState(''),[message,setMessage]=useState(''),[enlarged,setEnlarged]=useState('');
+  const [busy,setBusy]=useState(''),[message,setMessage]=useState(''),[enlarged,setEnlarged]=useState(''),[picking,setPicking]=useState(''),[library,setLibrary]=useState<Saved[]|null>(null);
   const save=(id:string,name:string)=>void runLifecycle({begin:()=>{setBusy('Saving '+name+' to the library');setMessage('');},fail:setMessage,end:()=>setBusy('')},async()=>{
     await request('/stick-library',{projectId,designId:id});
     setMessage(name+' saved to the library, as last saved in the plan.');
   },'The design could not be saved to the library.');
+  const openPicker=(id:string)=>{
+    setPicking(id);setLibrary(null);
+    void request<Saved[]>('/stick-library').then(setLibrary,()=>{setLibrary([]);setMessage('The asset library could not be read.');});
+  };
+  // A choice replaces this reference's own design, so say so first. It needs approval again.
+  const give=(t:{id:string;name:string;kind:Kind},choice:{look:number}|{design:{id:string}})=>{
+    if(found(t.id)&&!window.confirm(`Replace ${t.name}’s current design? Save it to the library first to keep it.`))return;
+    const key=t.kind==='character'?'characters':'models',looks={...designs.looks},approved={...designs.approved};
+    delete looks[t.id];delete approved[t.id];
+    const list=(designs[key] as {id:string}[]).filter(d=>d.id!==t.id);
+    if('look' in choice)looks[t.id]=choice.look;else list.push({...choice.design,id:t.id});
+    change({...draft,stickDesigns:{...designs,looks,approved,[key]:list}});
+    setPicking('');
+  };
   const removeEffect=(id:string)=>change({...draft,stickDesigns:{...designs,effects:effects.filter(e=>e.id!==id)}});
   const missing=targets.filter(t=>!found(t.id)).map(t=>t.id);
   const approve=(id:string,key:string|null)=>{
@@ -61,16 +79,30 @@ export function StickReferences({draft,change,style,design,projectId}:{projectId
       // An undesigned character is drawn anyway, as the built-in figure; other things have nothing to show yet.
       return <div className="ref-tile" key={t.id} role="group" aria-label={t.name}>
         {current||t.kind==='character'?<button type="button" className="ref-zoom" aria-label={'Enlarge '+t.name} onClick={()=>setEnlarged(t.id)}><StickPreview kind={t.kind} designs={shownDesigns} id={t.id} style={style} label={t.name}/></button>:<span className="ref-blank" aria-hidden="true"><Package size={28}/></span>}
-        <span className="ref-kind">{kindLabel[t.kind]}</span><strong>{t.name}</strong><span className={'vi-pill '+(approved?'approved':'draft')}>{current?(approved?'approved':'draft'):'not designed'}</span>
+        <span className="ref-kind">{kindLabel[t.kind]}</span><strong>{t.name}</strong><span className={'vi-pill '+(approved?'approved':'draft')}>{current?(approved?'approved':'draft'):designs.looks?.[t.id]!==undefined?'ready-made':'not designed'}</span>
         <div className="ref-actions">
           {current&&<input maxLength={500} value={notes[t.id]??''} aria-label={'Change request for '+t.name} placeholder="Change request" onChange={e=>setNotes({...notes,[t.id]:e.target.value})}/>}
           <button type="button" className="ai-button" onClick={()=>design([t.id],current?notes[t.id]??'':'')}><Sparkles size={15}/> {!current?'Design':notes[t.id]?.trim()?'Refine':'Regenerate'}</button>
           {current&&<button type="button" className={approved?'subtle':'primary'} onClick={()=>approve(t.id,approved?null:designKey(current))}><Check size={15}/> {approved?'Revoke':'Approve'}</button>}
           {current&&<button type="button" disabled={!!busy} onClick={()=>save(t.id,t.name)}>Save to library</button>}
+          {t.kind!=='effect'&&<button type="button" aria-label={'Choose for '+t.name} onClick={()=>openPicker(t.id)}><Package size={15}/> Choose</button>}
           {t.kind==='effect'&&<button type="button" className="subtle" onClick={()=>removeEffect(t.id)}>Remove</button>}
         </div>
       </div>;
     })}</div>
+    {targets.filter(t=>t.id===picking).map(t=>{
+      const saved=(library??[]).filter(item=>item.kind===libraryKind[t.kind]);
+      return <Popup key={t.id} title={'Choose for '+t.name} onClose={()=>setPicking('')}>
+        {t.kind==='character'&&<><h3>Ready-made</h3><div className="ref-gallery">{readyMade.map((name,n)=><div className="ref-tile" key={name}>
+          <StickPreview kind="character" designs={{...onlyDesign(t.kind,null),looks:{[t.id]:n}} as unknown as NonNullable<Draft['stickDesigns']>} id={t.id} style={style} label={name}/>
+          <div className="ref-actions"><button type="button" onClick={()=>give(t,{look:n})}>Use {name}</button></div></div>)}</div></>}
+        <h3>From your asset library</h3>
+        {!library?<Progress label="Reading the library"/>:!saved.length?<p className="muted">Nothing saved yet. “Save to library” on a designed reference puts it here.</p>:
+        <div className="ref-gallery">{saved.map(item=><div className="ref-tile" key={item.id}>
+          <StickPreview kind={t.kind} designs={onlyDesign(t.kind,item.design) as unknown as NonNullable<Draft['stickDesigns']>} id={item.design.id} style={style} label={item.name}/>
+          <strong>{item.name}</strong><div className="ref-actions"><button type="button" aria-label={'Use saved '+item.name} onClick={()=>give(t,{design:item.design})}>Use</button></div></div>)}</div>}
+      </Popup>;
+    })}
     {targets.concat(effects.map(e=>({id:e.id,name:e.name,kind:'effect' as Kind}))).filter(t=>t.id===enlarged).map(t=><Popup key={t.id} title={t.name} onClose={()=>setEnlarged('')}>
       <div className="ref-large"><StickPreview kind={t.kind} designs={shownDesigns} id={t.id} style={style} label={t.name} width={1280}/></div>
     </Popup>)}
