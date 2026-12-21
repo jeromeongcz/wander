@@ -26,6 +26,11 @@ test('a drawn shot is staged, played, reviewed and approved in Scene Production'
   const card=references.getByRole('group',{name:'Mira'});
   await card.locator('canvas').waitFor();
   await card.getByText('Character',{exact:true}).waitFor();
+  await card.getByRole('button',{name:'Enlarge Mira'}).click();
+  const popup=page.getByRole('dialog',{name:'Mira'});
+  assert.ok((await popup.locator('canvas').evaluate(c=>c.width))>320);
+  await popup.getByRole('button',{name:'Close'}).click();
+  await popup.waitFor({state:'detached'});
   await references.getByRole('group',{name:'Forest'}).getByText('Environment',{exact:true}).waitFor();
   await card.getByRole('button',{name:'Revoke'}).click();
   await references.getByText('draft',{exact:true}).first().waitFor({timeout:10000});
