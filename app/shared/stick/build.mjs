@@ -69,6 +69,8 @@ export function buildStage(stage,designs,style,t,seconds,cues,w,h){
     variant&&stage.environment!=='stage'?jsx(VariantEnvironment,{style,scene,look:environmentLook}):jsx(Environment,{effect:stage.effect}),
     stage.time==='night'&&stage.environment!=='room'&&nightSky(),
     stage.environment!=='village'||soft||variant?decor(stage.environment,environmentLook):decor('village',environmentLook),
+    // The project's own design of this location stands behind everything placed in it.
+    designs.models?.some(m=>m.id===stage.place)&&jsx(Props,{models:designs.models,props:[{model:stage.place,x:0,y:0,scale:1}],t,duration:seconds,poses}),
     jsx(Props,{models:designs.models,props:stage.props?.map(prop=>holders[prop.model]?{...prop,holder:holders[prop.model]}:prop),t,duration:seconds,poses}),
     stage.crowd&&treated(environmentLook,crowdElements(stage.crowd,t,actors.length+1,style)),
     people,

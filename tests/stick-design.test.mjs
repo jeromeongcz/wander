@@ -1,0 +1,88 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {mkdtemp,rm} from 'node:fs/promises';
+import {tmpdir} from 'node:os';
+import {join} from 'node:path';
+import {start} from '../app/server/index.mjs';
+import {configDefault} from '../app/server/creative/schema.mjs';
+import {designTargets,stickDesignPrompt,stickDesignSchema,compileStickDesigns} from '../app/server/creative/stick-design.mjs';
+import {cleanDesigns,designKey,unapprovedDesigns} from '../app/shared/stick/designs.mjs';
+
+const identity=id=>({id,fields:{}});
+const draft={characters:[{name:'Mira',description:'A tall gardener',identity:identity('mira')}],environments:[{name:'Grove',description:'Old trees',identity:identity('grove')}],props:[{id:'lamp',name:'Lamp',description:'Brass'}],scenes:[]};
+const box=color=>({type:'rect',color,points:[-1,0,1,2],width:.1,glow:false});
+const person=(id,color='#aa8866')=>({id,type:'human',head:[box(color)],torso:[box('#335577')]});
+const answer={characters:[person('mira')],models:[{id:'lamp',name:'Lamp',category:'object',shapes:[box('#c9a227'),{type:'star'}],parts:[],seats:[]},{id:'place-grove',name:'Grove',category:'object',shapes:[box('#2f6b3a')],parts:[],seats:[]},{id:'stranger',name:'x',shapes:[box('#000000')]}]};
+
+test('every character, prop and place is a design target, and the request names them',()=>{
+  const targets=designTargets(draft);
+  assert.deepEqual([targets.characters.map(x=>x.id),targets.models.map(x=>x.id)],[['mira'],['lamp','place-grove']]);
+  const prompt=stickDesignPrompt(draft,{ids:['mira'],instruction:'Red scarf'});
+  assert.match(prompt,/A tall gardener/);assert.match(prompt,/Red scarf/);assert.doesNotMatch(prompt,/Brass/);
+  assert.deepEqual(stickDesignSchema(['mira']).properties.characters.items.properties.id.enum,['mira']);
+});
+test('invalid shapes and uninvited designs are dropped, the valid ones kept',()=>{
+  const next=compileStickDesigns(answer,draft,['mira','lamp','place-grove']);
+  assert.deepEqual(next.stickDesigns.models.map(m=>m.id),['lamp','place-grove']);
+  assert.equal(next.stickDesigns.models[0].shapes.length,1);
+  assert.throws(()=>compileStickDesigns({characters:[],models:[]},draft,['mira']),/no usable/i);
+});
+test('regenerating one leaves the others, and their approval, unchanged; the changed one needs approval again',()=>{
+  const first=compileStickDesigns(answer,draft,['mira','lamp','place-grove']);
+  for(const d of [...first.stickDesigns.characters,...first.stickDesigns.models])first.stickDesigns.approved[d.id]=designKey(d);
+  const shots=[{stage:{actors:[{id:'mira'}],objects:[],props:[{model:'lamp'}],place:'place-grove'}}];
+  assert.deepEqual(unapprovedDesigns(first.stickDesigns,shots),[]);
+  const next=compileStickDesigns({characters:[person('mira','#112233')],models:[]},first,['mira']);
+  assert.deepEqual(next.stickDesigns.models,first.stickDesigns.models);
+  assert.deepEqual(unapprovedDesigns(next.stickDesigns,shots),['mira']);
+  assert.deepEqual(cleanDesigns(next.stickDesigns),next.stickDesigns,'survives save and reload');
+});
+test('a character with no design does not block a shot',()=>{
+  assert.deepEqual(unapprovedDesigns(undefined,[{stage:{actors:[{id:'mira'}]}}]),[]);
+});
+
+test('references are designed through the server, saved, approved by hand, and gate the scene plan',async t=>{
+  const dir=await mkdtemp(join(tmpdir(),'stick-design-'));
+  const routes={default:{provider:'Codex',model:'fixture',reasoning:'default'},overrides:{}};
+  const adapter={catalog:async()=>[{id:'fixture',label:'Offline fixture',reasoning:['default']}],generate:async(_route,prompt,schema)=>{
+    const reply=result=>({result,actualModel:'fixture',usage:{input:1,output:1,reasoning:null}});
+    if(schema.properties.scenes)return reply({title:'Grove',logline:'Mira walks.',storyArc:'She walks on.',script:[],characters:[{name:'Mira',description:'Green coat'}],environments:[{name:'Forest',description:'Cedars'}],props:[],
+      scenes:[{title:'Walk',seconds:8,beat:'Mira walks.',narration:'Quietly she walks.',dialogue:[],characters:['Mira'],environment:'Forest',sourceIds:[]}]});
+    if(schema.properties.characters){
+      const ids=schema.properties.characters.items.properties.id.enum;
+      return reply({characters:[person(ids[0])],models:[]});
+    }
+    const brief=JSON.parse(prompt.slice(prompt.lastIndexOf('\n')+1));
+    return reply({objective:'Walk',emotion:'Calm',style:[],movements:[],shots:[{title:'Walk',seconds:8,fields:[],characterIds:brief.characters.map(c=>c.id),objectIds:[],camera:'Static',narrationWords:3,dialogueLines:0,
+      stage:{environment:'forest',effect:'none',camera:'static',actors:[{id:brief.characters[0].id,x:0,face:1,scale:1,color:'#d5a64e'}],actions:[],props:[],objects:[],comic:[],crowd:null}}]});
+  }};
+  const server=await start({port:0,dir,creativeAdapters:{Codex:adapter}});
+  t.after(async()=>{await server.close();await rm(dir,{recursive:true,force:true})});
+  const api=`http://127.0.0.1:${server.port}/api`;
+  const call=async(path,body)=>{const r=await fetch(api+path,body===undefined?undefined:{method:'POST',headers:{'x-wanderer':'1','content-type':'application/json'},body:JSON.stringify(body)});return {status:r.status,body:await r.json()}};
+  const state=async()=>(await call('/state')).body;
+  const created=await call('/projects',{title:'Grove',kind:'Original short story',format:'16:9',premise:'Mira walks.',config:{...configDefault,duration:8,sceneCount:1,details:{research:'disabled',fields:{'Production plan format':'Sequences'}}}});
+  const id=created.body.id,doc=async()=>(await state()).creative[id];
+  assert.equal((await call('/ai/routes',routes)).status,200);
+  const run=async body=>{
+    const started=await call(`/projects/${id}/creative/generate`,{version:(await doc()).version,...body});
+    assert.equal(started.status,202,JSON.stringify(started.body).slice(0,300));
+    for(let i=0;i<400;i++){const job=(await state()).jobs.find(x=>x.id===started.body.id);if(['failed','completed'].includes(job?.state)){assert.equal(job.state,'completed',JSON.stringify(job).slice(0,400));return}await new Promise(r=>setTimeout(r,25))}
+    assert.fail('job timed out');
+  };
+  await run({stage:'script'});
+  assert.equal((await call(`/projects/${id}/creative/approve-script`,{version:(await doc()).version,confirmSources:true})).status,200);
+  const who=(await doc()).draft.characters[0].identity.id;
+  await run({stage:'stick-design',designIds:[who]});
+  assert.equal((await doc()).draft.stickDesigns.characters[0].id,who);
+  const sceneId=(await doc()).staging.scenes[0].id;
+  await run({stage:'scene-shots',sceneId});
+  const approve=async()=>call(`/projects/${id}/creative/approve-scene`,{version:(await doc()).version,sceneId});
+  const refused=await approve();
+  assert.equal(refused.status,409);assert.match(JSON.stringify(refused.body),/Approve these references first: Mira/);
+  const draft=(await doc()).draft;
+  draft.stickDesigns.approved[who]=designKey(draft.stickDesigns.characters[0]);
+  const saved=await call(`/projects/${id}/creative/draft`,{version:(await doc()).version,draft});
+  assert.equal(saved.status,200,JSON.stringify(saved.body).slice(0,300));
+  assert.equal((await approve()).status,200);
+});

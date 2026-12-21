@@ -1,3 +1,5 @@
+import {designNames} from '../creative/stick-design.mjs';
+import {unapprovedDesigns} from '../../shared/stick/designs.mjs';
 import {loudness} from '../audio/envelope.mjs';
 import {resolveMaskFrameTimes,visibleMaskRange} from './mask-timing.mjs';
 import {motionStepStates} from '../../shared/motion-intent.ts';
@@ -2117,6 +2119,8 @@ export function createSequenceProduction({store,creative,imagegen,publish,media,
       try{
         const compiled=compile(id,{shotId:q.id},loaded,fps)[0];
         const fingerprint=shotSignature(compiled);
+        const pending=unapprovedDesigns(creativeState.draft.stickDesigns,[compiled.stick]);
+        if(pending.length)throw new CreativeError(409,'Approve these references before approving the shot: '+designNames(creativeState.draft,pending)+'.');
         // Phase 4 (D2): a shot whose speech overflows its duration cannot be newly approved. Its historical approval is kept as recorded.
         if(timingBlocked.has(q.id))return {id:q.id,sceneId:q.sceneId,approved:prior.get(q.id)?.fingerprint===fingerprint,ready:false,timingBlocked:true,fingerprint,
           reason:'Speech overflows this shot’s duration. Fix the shot timing in Speech & Timing before approving it.',scenePlanApproved:scenePlanApproved(creativeState.draft,q.sceneId)};

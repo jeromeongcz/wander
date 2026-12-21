@@ -4,7 +4,7 @@ import {renderNodes,type View} from './render.ts';
 import {drawTransition} from './transitions.mjs';
 import type {SequenceShot} from '../sequence-frame.ts';
 
-export type Designs={characters:{id:string}[];models:{id:string}[];movements:object[];effects:object[]};
+export type Designs={characters:{id:string}[];models:{id:string}[];movements:object[];effects:object[];approved?:Record<string,string>};
 export type StickData={stage:{effect?:string;transition?:string};designs:Designs;style:string;speech?:object[];previous?:Omit<StickData,'previous'>&{seconds:number}};
 const TRANSITION_SECONDS=.6;
 const drops=Array.from({length:65},(_,i)=>({x:(i*73.83)%100,y:(i*41.73)%100,len:20+(i*19)%45,op:.12+(i%4)*.045}));

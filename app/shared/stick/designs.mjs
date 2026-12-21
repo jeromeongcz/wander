@@ -2,7 +2,19 @@
 import {cleanCharacters,cleanModels} from './models.mjs';
 import {cleanMovements} from './movements.mjs';
 
-export const cleanDesigns=input=>({characters:cleanCharacters(input?.characters),models:cleanModels(input?.models),movements:cleanMovements(input?.movements),effects:[]});
+export const cleanDesigns=input=>({characters:cleanCharacters(input?.characters),models:cleanModels(input?.models),movements:cleanMovements(input?.movements),effects:[],
+  approved:Object.fromEntries(Object.entries(input?.approved??{}).filter(([id,key])=>/^[\w-]+$/.test(id)&&typeof key==='string'&&key.length<20).slice(0,80))});
+/** An approval holds the look it approved, so any later change to the design drops it without bookkeeping. */
+export function designKey(design){
+  let hash=2166136261;
+  for(const char of JSON.stringify(design))hash=Math.imul(hash^char.charCodeAt(0),16777619);
+  return (hash>>>0).toString(16);
+}
+/** IDs of designs these shots draw that are not approved as they look now. A character with no design uses the built-in figure. */
+export function unapprovedDesigns(designs,shots){
+  const used=new Set(shots.flatMap(shot=>{const stage=shot?.stage;return stage?[...(stage.actors??[]).map(a=>a.id),...[...(stage.objects??[]),...(stage.props??[])].map(o=>o.model),stage.place]:[]}));
+  return [...(designs?.characters??[]),...(designs?.models??[])].filter(d=>used.has(d.id)&&designs.approved?.[d.id]!==designKey(d)).map(d=>d.id);
+}
 /** What the stage check needs to know from the designs. An undesigned character may be any body type. */
 export const stageFacts=(designs,characterIds)=>({
   characterTypes:Object.fromEntries(characterIds.map(id=>[id,designs?.characters?.find(c=>c.id===id)?.type??'any'])),

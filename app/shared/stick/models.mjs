@@ -32,7 +32,7 @@ export function cleanCharacters(input){
 export const objectCategories=['object','land','water','air'],spins=['wheel','propeller'];
 export function cleanModels(input){
  const seen=new Set();
- return list(input,16).flatMap(m=>{
+ return list(input,40).flatMap(m=>{
   const id=name(m?.id);if(!/^[\w-]+$/.test(id)||seen.has(id))return [];
   const shapes=cleanShapes(m.shapes);
   if(!shapes.length)return [];
@@ -51,7 +51,8 @@ export function cleanProps(input,models){
 const string={type:'string'},number={type:'number'},boolean={type:'boolean'};
 const object=properties=>({type:'object',additionalProperties:false,required:Object.keys(properties),properties});
 export const shapesSchema={type:'array',items:object({type:{type:'string',enum:types},color:string,points:{type:'array',items:number},width:number,glow:boolean,ambient:{type:'string',enum:['none',...ambientKinds]},depth:number})};
-export const modelsSchema={type:'array',items:object({id:string,name:string,shapes:shapesSchema})};
+export const modelsSchema={type:'array',items:object({id:string,name:string,category:{type:'string',enum:objectCategories},shapes:shapesSchema,
+ parts:{type:'array',items:object({shapes:shapesSchema,pivot:{type:'array',items:number},spin:{type:'string',enum:spins}})},seats:{type:'array',items:{type:'array',items:number}}})};
 export const propsSchema={type:'array',items:object({model:string,x:number,y:number,scale:number,front:boolean,motion:{type:'string',enum:propMotions},toX:number,holder:string,repeat:number})};
 const limbSchema=object({color:string,width:number});
 export const characterSchema=object({id:string,type:{type:'string',enum:characterTypes},description:string,skin:string,footColor:string,browColor:string,

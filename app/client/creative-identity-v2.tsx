@@ -7,6 +7,7 @@ import type { IdentityKind, PlanHistory, Prop, VisualSpec } from '../shared/crea
 import type { LibraryEntry } from '../shared/model.ts';
 import { Fields, ReusePicker, Selection } from './creative-story-v2.tsx';
 import type { RefineTarget } from './creative-story-v2.tsx';
+import { StickReferences } from './stick-references.tsx';
 
 function VisualFields({spec,keys,library,change}:{spec:VisualSpec;keys:readonly string[];library:LibraryEntry[];change:(next:VisualSpec)=>void}){
   return <>
@@ -41,7 +42,7 @@ function VisualHistory({history,restore,locked}:{history:PlanHistory[];restore:(
   </details>;
 }
 const dispatchRestore=(value:string,restore:(v:number)=>void)=>{if(value)restore(Number(value));};
-export function VisualIdentity({draft,change,library,disabled,refine,history,restore,instruction,setInstruction}:{instruction:string;setInstruction:(value:string)=>void;draft:Draft;change:(next:Draft)=>void;library:LibraryEntry[];disabled:boolean;refine:(x:RefineTarget)=>void;history:PlanHistory[];restore:(v:number,key:VisualKey,id?:string)=>void}){
+export function VisualIdentity({style,design,draft,change,library,disabled,refine,history,restore,instruction,setInstruction}:{style:string;design:(ids:string[],instruction:string)=>void;instruction:string;setInstruction:(value:string)=>void;draft:Draft;change:(next:Draft)=>void;library:LibraryEntry[];disabled:boolean;refine:(x:RefineTarget)=>void;history:PlanHistory[];restore:(v:number,key:VisualKey,id?:string)=>void}){
   const [confirm,setConfirm]=useState('');
   const art=draft.artDirection??emptyVisual();
   const groups=[['character','characters','Character Bible'],['environment','environments','Environment Bible'],['object','props','Object & Prop Bible']] as const;
@@ -60,6 +61,7 @@ export function VisualIdentity({draft,change,library,disabled,refine,history,res
     <div className="shots-head"><span className="shots-head-icon" aria-hidden="true"><SwatchBook size={18}/></span><div><h3>Visual Identity</h3><small>Define reusable visual references here. Artwork is added in Scene Production.</small></div>
       <span className="vi-spacer"/><span className="chip">{specs.filter(s=>s.approved).length} of {specs.length} approved</span></div>
     <label className="vi-ai"><span><Sparkles size={15}/> Visual refinement instruction <small>(optional, used only when you request AI)</small></span><input maxLength={500} value={instruction} placeholder="For example: warmer colours, older face, heavier cloak" onChange={e=>setInstruction(e.target.value)}/></label>
+    <StickReferences draft={draft} change={change} style={style} design={design}/>
     {groups.map(([kind,key,title])=>{
       const roster=draft[key]??[];
       const Icon=groupIcons[kind];
