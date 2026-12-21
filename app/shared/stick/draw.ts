@@ -50,6 +50,14 @@ function picture(ctx:CanvasRenderingContext2D,w:number,h:number,stick:StickData,
   if(stick.stage.effect==='flicker'){ctx.save();ctx.globalAlpha=.04+.025*Math.sin(time*7);ctx.fillStyle='#dca360';ctx.fillRect(0,0,w,h);ctx.restore();}
   if(stick.style==='Hand-Drawn Stickman')paper(ctx,w,h);
   if(stick.style==='Graphic Novel Stickman')halftone(ctx,w,h);
+  // Warm lamp light indoors and darkened corners, so the frame has depth. The two plainest styles stay flat.
+  if(!mono&&stick.style!=='Minimal Line Stickman'){
+    const inside=['room','school'].includes((stick.stage as {environment?:string}).environment??'');
+    const light=ctx.createRadialGradient(w/2,h*.36,0,w/2,h*.5,Math.hypot(w,h)*.55);
+    light.addColorStop(0,inside?'rgba(255,184,84,.16)':'rgba(255,214,150,.05)');light.addColorStop(.55,'rgba(255,184,84,0)');
+    light.addColorStop(1,inside?'rgba(52,26,8,.38)':'rgba(10,20,34,.26)');
+    ctx.fillStyle=light;ctx.fillRect(0,0,w,h);
+  }
   const shade=ctx.createLinearGradient(0,0,0,h);
   shade.addColorStop(0,mono?'rgba(25,25,25,.10)':'rgba(32,51,59,.08)');shade.addColorStop(.25,'rgba(0,0,0,0)');
   shade.addColorStop(.68,'rgba(0,0,0,0)');shade.addColorStop(1,mono?'rgba(15,15,15,.24)':'rgba(20,37,44,.20)');

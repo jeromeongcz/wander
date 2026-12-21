@@ -1,5 +1,6 @@
 /** One moment of a shot as flat shapes plus the view. Pure: same inputs, same drawing. */
 import {actorPose} from './motion.mjs';
+import {dressPlace} from './dressing.mjs';
 import {cameraPose} from './camera.mjs';
 import {artTreatment,variantStyleIds} from './treatment.mjs';
 import {jsx,resolve,ArtworkTreatmentContext,Oval,Poly,Rect} from './art/runtime.mjs';
@@ -76,7 +77,7 @@ export function buildStage(stage,designs,style,t,seconds,cues,w,h){
     stage.time==='night'&&stage.environment!=='room'&&nightSky(),
     stage.environment!=='village'||soft||variant?decor(stage.environment,environmentLook):decor('village',environmentLook),
     // The project's own design of this location stands behind everything placed in it.
-    designs.models?.some(m=>m.id===stage.place)&&jsx(Props,{models:designs.models,props:[{model:stage.place,x:0,y:0,scale:1}],t,duration:seconds,poses}),
+    designs.models?.some(m=>m.id===stage.place)&&jsx(Props,{models:designs.models.map(m=>m.id===stage.place?{...m,shapes:dressPlace(m.shapes,stage.environment)}:m),props:[{model:stage.place,x:0,y:0,scale:1}],t,duration:seconds,poses}),
     jsx(Props,{models:designs.models,props:stage.props?.map(prop=>holders[prop.model]?{...prop,holder:holders[prop.model]}:prop),t,duration:seconds,poses}),
     stage.crowd&&treated(environmentLook,crowdElements(stage.crowd,t,actors.length+1,style)),
     poses.map(pose=>pose.sitting>.6&&!pose.actor.riding&&!heads[designs.characters?.find(c=>c.id===pose.actor.id)?.type]&&pose.actor.id!==over?.id&&

@@ -21,7 +21,7 @@ export function unapprovedDesigns(designs,shots){
 }
 /** Where the story first puts a character, so their picture shows them there. */
 export function settingOf(draft,id){
-  const shot=(draft?.scenes??[]).flatMap(scene=>scene.production?.shots??[]).find(s=>s.stage?.actors?.some(a=>a.id===id));
+  const shot=(draft?.scenes??[]).flatMap(scene=>scene.production?.shots??[]).find(s=>s.stage?.actors?.some(a=>a.id===id)||s.stage?.place===id);
   const {environment='stage',place}=shot?.stage??{};
   return {environment,...(place?{place}:{})};
 }

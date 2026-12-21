@@ -1,0 +1,61 @@
+/** Makes a designed place look lived in: wall and floor patterns, small things on free wall space, a lamp and shadows.
+ * Drawing only, added when the picture is made, so saved designs and their approvals are untouched. */
+const indoor=['room','school'];
+export const boxOf=({type,points:p})=>{
+  if(type==='ellipse')return [p[0]-Math.abs(p[2]),p[1]-Math.abs(p[3]),p[0]+Math.abs(p[2]),p[1]+Math.abs(p[3])];
+  const xs=p.filter((_,i)=>i%2===0),ys=p.filter((_,i)=>i%2===1);
+  return [Math.min(...xs),Math.min(...ys),Math.max(...xs),Math.max(...ys)];
+};
+const shade=(color,by)=>'#'+[1,3,5].map(i=>Math.round(parseInt(color.slice(i,i+2),16)*by).toString(16).padStart(2,'0')).join('');
+const rect=(color,x1,y1,x2,y2)=>({type:'rect',color,points:[x1,y1,x2,y2],width:0,glow:false});
+const oval=(color,x,y,rx,ry,glow=false)=>({type:'ellipse',color,points:[x,y,rx,ry],width:0,glow});
+const line=(color,width,...points)=>({type:'line',color,points,width,glow:false});
+
+// Each thing is [half width, height, shapes around its bottom centre].
+const things=[
+  [.45,1.05,(x,y)=>[rect('#fffdf5',x-.45,y,x+.45,y+1.05),rect('#c8453c',x-.45,y+.78,x+.45,y+1.05),
+    ...[.18,.4,.62].map(h=>line('#8a8178',.035,x-.3,y+h,x+.3,y+h))]],
+  [.5,1,(x,y)=>[rect('#8a5a34',x-.5,y,x+.5,y+1),rect('#f7e6c4',x-.39,y+.11,x+.39,y+.89),oval('#d98f86',x,y+.3,.25,.16),oval('#5a3b2a',x,y+.62,.19,.19)]],
+  [.85,.7,(x,y)=>[rect('#8a5a34',x-.85,y,x+.85,y+.12),...['#c8453c','#3f7f6a','#d9a441'].map((c,i)=>rect(c,x-.62+i*.45,y+.12,x-.3+i*.45,y+.58-i%2*.12))]],
+  [.4,.62,(x,y)=>[rect('#8a5a34',x-.4,y,x+.4,y+.62),rect('#cfe3da',x-.3,y+.09,x+.3,y+.53),oval('#5a8f6a',x,y+.2,.2,.1)]]
+];
+const slots=[3.4,-3.2,1.6,-1.4,5.2,-5,0,7,-6.8];
+
+export function dressPlace(shapes,environment){
+  const wide=s=>s.type==='rect'&&Math.abs(s.points[2]-s.points[0])>=20;
+  const last=shapes.findLastIndex(wide);
+  if(last<0)return shapes;
+  const back=shapes.slice(0,last+1),front=shapes.slice(last+1);
+  const wall=back.filter(wide).find(s=>boxOf(s)[3]>4),floor=back.filter(wide).find(s=>boxOf(s)[3]<=.3);
+  const added=[],taken=front.map(boxOf);
+  if(indoor.includes(environment)&&wall){
+    const weave=shade(wall.color,.93);
+    for(let x=-10;x<=10;x+=.8)added.push(line(weave,.05,x,0,x,8));
+    for(let y=.8;y<8;y+=.8)added.push(line(weave,.05,-10,y,10,y));
+    if(floor){
+      const seam=shade(floor.color,.86);
+      for(const y of [-.45,-1.1,-2])added.push(line(seam,.06,-12,y,12,y));
+      for(let x=-12;x<=12;x+=1.5)added.push(line(seam,.05,x,0,x*1.35,-3));
+    }
+    const free=box=>!taken.some(o=>box[0]<o[2]+.15&&box[2]>o[0]-.15&&box[1]<o[3]+.15&&box[3]>o[1]-.15);
+    // The lamp hangs from the first clear spot near the top, then each thing takes the next clear stretch of wall.
+    const lamp=[.9,-2.2,2.6,-.4,4.4,-4].find(x=>free([x-.5,4.1,x+.5,5]));
+    if(lamp!==undefined){
+      added.push(line('#1a1723',.06,lamp,9,lamp,4.75),{type:'polygon',color:'#3f6f66',points:[lamp-.5,4.3,lamp+.5,4.3,lamp+.22,4.8,lamp-.22,4.8],width:0,glow:false},
+        oval('#ffe29a',lamp,4.22,.42,.3,true));
+      taken.push([lamp-.5,3.9,lamp+.5,5]);
+    }
+    for(const [half,height,draw] of things){
+      for(const y of [2.6,1.9,3.2]){
+        const x=slots.find(x=>free([x-half,y,x+half,y+height]));
+        if(x===undefined)continue;
+        added.push(...draw(x,y));taken.push([x-half,y,x+half,y+height]);break;
+      }
+    }
+  }
+  if(floor){
+    const dark=shade(floor.color,.72);
+    for(const [x1,y1,x2] of front.map(boxOf))if(y1>=-.1&&y1<=.15&&x2-x1<14)added.push(line(dark,.16,x1,-.04,x2,-.04));
+  }
+  return [...back,...added,...front];
+}
