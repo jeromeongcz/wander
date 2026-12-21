@@ -1,3 +1,4 @@
+import {cleanDesigns} from '../app/shared/stick/designs.mjs';
 import assert from 'node:assert/strict';
 import {test} from 'node:test';
 import {buildStage,styles} from '../app/shared/stick/build.mjs';
@@ -49,4 +50,13 @@ test('everyone in one cast gets their own look, kept in shots that show fewer of
   // The background and weather are the same each time, so what differs is the person.
   const look=id=>{const out=buildStage({environment:'stage',effect:'none',camera:'static',actors:[person(id,0)],actions:[],props:[]},{...none,cast},styles[0],1,4,[],1280,720);return JSON.stringify(out.nodes).replaceAll(/"x":-?[\d.]+/g,'')};
   assert.equal(new Set(cast.map(look)).size,6);
+});
+
+test('a designed person still has thin black stick limbs, whatever limbs the design asks for',()=>{
+  const part={color:'#123456',width:.3},box=color=>({type:'rect',color,points:[-.5,0,.5,1],width:0,glow:false});
+  const design={id:'lina',type:'human',skin:'#d9a982',head:[box('#d9a982')],torso:[box('#654321')],limbs:{upperArm:part,forearm:part,thigh:part,shin:part}};
+  for(const style of styles){
+    const drawn=JSON.stringify(buildStage({environment:'stage',effect:'none',camera:'static',actors:[person('lina',0)],actions:[],props:[]},{...none,characters:cleanDesigns({characters:[design]}).characters},style,1,4,[],1280,720).nodes).toLowerCase();
+    assert.ok(!drawn.includes('#123456'),style);
+  }
 });

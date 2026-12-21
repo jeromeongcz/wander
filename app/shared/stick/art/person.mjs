@@ -4,6 +4,8 @@ import {Shape} from './models.mjs';
 import {rigPose} from '../rig.mjs';
 import {Animal} from './animal.mjs';
 const INK = "#1a1723";
+// Every style is a stickman, so a designed person keeps thin black limbs; the design dresses the body and head.
+const stick = { color: INK, width: 0.09 }, limbs = { upperArm: stick, forearm: stick, thigh: stick, shin: stick };
 function Outline({ shape: { type, points: p, width }, z }) {
   if (type === "ellipse") return jsx(Oval, { x: p[0], y: p[1], rx: Math.abs(p[2]) + 0.05, ry: Math.abs(p[3]) + 0.05, c: INK, z });
   const q = type === "rect" ? [p[0], p[1], p[2], p[1], p[2], p[3], p[0], p[3]] : p, at = (i) => [q[i * 2], q[i * 2 + 1]], n = q.length / 2;
@@ -25,7 +27,7 @@ export function Face({ design: { eyes, mouth, browColor }, pose, z }) {
 }
 export function GeneratedPerson({ poseState, design, z = 0.8 }) {
   if (design.type && design.type !== "human") return jsx(Animal, { pose: rigPose(poseState), design, z });
-  const pose = rigPose(poseState), { x, face, scale, p1, p2, left, right, hipL, hipR, ankL, ankR, kneeL, kneeR, head, bodyS, torsoX, hipY, nod, actor } = pose, { limbs } = design;
+  const pose = rigPose(poseState), { x, face, scale, p1, p2, left, right, hipL, hipR, ankL, ankR, kneeL, kneeR, head, bodyS, torsoX, hipY, nod, actor } = pose;
   const leg = (hip, knee, ankle, foot, at) => jsx(Fragment, null, jsx(Bone, { a: hip, b: knee, part: limbs.thigh, z: at }), jsx(Bone, { a: knee, b: ankle, part: limbs.shin, z: at + 0.011 }), jsx(Foot, { at: ankle, angle: foot.rotation, face, c: design.footColor, z: at + 0.023 }));
   const arm = (a, at) => jsx(Fragment, null, jsx(Bone, { a: a.shoulder, b: a.elbow, part: limbs.upperArm, z: at }), jsx(Bone, { a: a.elbow, b: a.hand, part: limbs.forearm, z: at + 0.011 }), jsx("group", { position: [a.hand[0], a.hand[1], at + 0.03] }, jsx(Oval, { rx: 0.13, ry: 0.14, c: INK }), jsx(Oval, { rx: 0.095, ry: 0.105, c: design.skin, z: 4e-3 })));
   const behind = actor.view === "back";
