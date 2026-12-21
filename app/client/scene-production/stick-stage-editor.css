@@ -34,3 +34,4 @@
 .stage-action>summary strong{font-size:1rem}
 .stage-action>:is(.stage-fields,.stage-remove){margin:0 12px 12px}
 .stage-remove{display:inline-flex;align-items:center;gap:6px}
+.stage-action .stage-fields{grid-template-columns:repeat(2,minmax(0,1fr))}
