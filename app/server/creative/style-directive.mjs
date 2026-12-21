@@ -7,21 +7,13 @@ import {resolveRenderingStyle,renderingStyles} from '../../shared/rendering-styl
 
 const start='Rendering technique chosen by the user (authoritative): ';
 
-// A technique the user actually chose, or one named in art direction they approved. The built-in default is not a choice.
-function chosen(config,approvedArtFields){
-  if(!config)return null;
-  const visual=migrateVisualConfig(config,approvedArtFields);
-  if(visual.requiresStyleConfirmation)return null;
-  const explicit=renderingStyles.includes(config.renderingStyle)||renderingStyles.includes(config.style)||config.style==='Realistic';
-  return explicit||visual.renderingStyle!=='Illustrated'?visual:null;
-}
+const chosen=config=>config?migrateVisualConfig(config):null;
 
 export function styleDirective(config,approvedArtFields){
-  const visual=chosen(config,approvedArtFields),style=visual&&resolveRenderingStyle(visual.renderingStyle);
+  const visual=chosen(config),style=visual&&resolveRenderingStyle(visual.renderingStyle);
   if(!style)return '';
-  const theme=String(visual.visualTheme??'').replace(/\s+/g,' ').trim();
   return start+style.name+'. Use: '+style.positive+'. Avoid: '+style.negative+'. Write every visual direction for this technique and never name or imply another one, even if other art direction does. '+
-    'Mood and atmosphere are separate from technique'+(theme?'; the visual theme is: '+theme:'')+'. This is visual direction only: it never changes narration or dialogue.\n';
+    'Mood and atmosphere are separate from technique. This is visual direction only: it never changes narration or dialogue.\n';
 }
 export const withStyle=(prompt,config,approvedArtFields)=>styleDirective(config,approvedArtFields)+prompt;
 /** The same request as worded before the directive, to recognise answers saved by an earlier release. */

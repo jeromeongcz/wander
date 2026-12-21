@@ -10,21 +10,10 @@ export type ReferenceConditioning={weight:number;startAt:number;endAt:number};
 export type GenerationPreferences={checkpoint:string|null;referenceConditioning?:ReferenceConditioning|null;characterConsistency:boolean;environmentConsistency:boolean;frameContinuity:boolean;approveOpeningFrameFirst:boolean;productionMode?:'guided'|'fast';poseGuidance:'auto'|'off';referenceGeneration:'auto'|'manual';quality:'project'|'Draft'|'Cinematic'|'Premium';inspection:boolean;maxRetries:number;seedMode:'auto'|'sequence'|'manual';seed:number;referenceStrength?:'standard'|'stronger'};
 export const generationDefaults:GenerationPreferences={checkpoint:null,referenceConditioning:null,characterConsistency:true,environmentConsistency:true,frameContinuity:true,approveOpeningFrameFirst:false,productionMode:'fast',poseGuidance:'auto',referenceGeneration:'auto',quality:'project',inspection:true,maxRetries:1,seedMode:'auto',seed:1};
 type VisualConfig={style?:string;visualTheme?:string;renderingStyle?:string;generation?:Partial<GenerationPreferences>};
-export function migrateVisualConfig(c:VisualConfig,approvedArtDirection?:Record<string,string>){
-  const legacy=c.style??'AI decides';
+/** A style saved by an earlier version, including every picture style, is drawn as the default stickman. */
+export function migrateVisualConfig(c:VisualConfig){
   const recognized=(value:string|undefined)=>renderingStyles.includes(value as RenderingStyle)?value as RenderingStyle:undefined;
-  const explicit=recognized(c.renderingStyle)??recognized(legacy)??(legacy==='Realistic'?'Photorealistic':undefined);
-  // Only explicitly named techniques in approved, positive art-direction fields are reliable.
-  const guidance=['Art style','Illustration technique','Rendering style'].map(k=>approvedArtDirection?.[k]??'').join(' ');
-  const matches:RenderingStyle[]=(Object.entries({
-    Photorealistic:/\b(?:photorealis(?:m|tic)|live[- ]action|photographic)\b/i,Anime:/\banime\b/i,
-    'Stylized 3D':/\bstylized 3d\b/i,Painterly:/\bpainterly\b/i,
-    Illustrated:/\b(?:illustrated|illustration)\b/i,Documentary:/\bdocumentary photography\b/i,
-  }) as [RenderingStyle,RegExp][]).filter(([,re])=>re.test(guidance)).map(([style])=>style);
-  const inferred=!/\b(?:no|not|avoid|without)\b/i.test(guidance)&&matches.length===1?matches[0]:undefined;
-  const requiresStyleConfirmation=!explicit&&!inferred&&legacy!=='AI decides';
-  return {visualTheme:c.visualTheme??(recognized(legacy)||legacy==='Realistic'||legacy==='AI decides'?'':legacy),
-    renderingStyle:explicit??inferred??'Illustrated',requiresStyleConfirmation,generation:{...generationDefaults,...c.generation}};
+  return {renderingStyle:recognized(c.renderingStyle)??recognized(c.style)??renderingStyles[0]!,generation:{...generationDefaults,...c.generation}};
 }
 const qualityLevels=['Draft','Cinematic','Premium'];
 /** The production quality target decides. Projects may still hold an image quality saved while WanderHub generated pictures; it no longer applies. */

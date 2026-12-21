@@ -4,18 +4,6 @@ import {renderingStyles,resolveRenderingStyle} from '../app/shared/rendering-sty
 import {compileReferencePrompt} from '../app/shared/reference-prompt.ts';
 import {compileImagePrompt} from '../app/shared/image-generation-v2.ts';
 
-test('every registered visual style keeps its shared signature and accepts asset refinements',()=>{
- assert.equal(renderingStyles.length,18);
- for(const style of renderingStyles){
-  const object=resolveRenderingStyle(style,{assetType:'object'});
-  assert.ok(object.positivePhrases.length,style+' has shared style guidance');
-  assert.equal(object.assetGuidance,'clear object silhouette and authored construction');
-  assert.match(object.positive, new RegExp(object.positivePhrases[0].replace(/[.*+?^${}()|[\]\\]/g,'\\$&'),'i'));
-  const frame=resolveRenderingStyle(style,{assetType:'frame'});
-  assert.equal(frame.assetGuidance,'coherent composition and readable subject relationships');
-  assert.equal(frame.name,style,'selected style is not automatically converted');
- }
-});
 test('reference and full-frame prompts combine the selected shared style with relevant asset guidance',()=>{
  const object=compileReferencePrompt({kind:'object',name:'Walking Staff',description:'Long carved wooden staff.',style:'Watercolor',budget:'unlimited'});
  assert.match(object.positive,/watercolor pigment washes/i);

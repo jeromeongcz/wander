@@ -1,6 +1,5 @@
-import {MotionPlanningSettings,type MotionBudget} from './motion-planning-settings.tsx';
 import {styleImpactMessage,type StyleImpact} from '../shared/style-compatibility.ts';
-import {renderingStyleRegistry,renderingStyleByName,type RenderingStyle} from '../shared/rendering-styles.ts';
+import {renderingStyles,renderingStyleByName} from '../shared/rendering-styles.ts';
 import {migrateVisualConfig,effectiveGenerationQuality} from '../shared/image-generation-v2.ts';
 import { ReviewV2, useProductionReview } from './creative-review-v2.tsx';
 import { TabBlockers } from './creative-blockers.tsx';
@@ -27,14 +26,14 @@ import { emptyVisual, newScene } from '../shared/creative-v2.ts';
 import { EnhancedBrief } from './creative-brief-v2.tsx';
 import { useEffect, useId, useRef, useState } from 'react';
 import type { Dispatch, ReactNode, SetStateAction } from 'react';
-import { SampleGrid, genreArt, styleArt } from './concept-samples.tsx';
+import { SampleGrid } from './concept-samples.tsx';
 import { AiConfirmDialog, AiMark } from './ai-confirm.tsx';
 import type { AiAsk } from './ai-confirm.tsx';
 import { AlertTriangle, ArrowLeft, ArrowRight, BookOpen, Camera, Check, ClipboardCheck, Film, Languages, LockOpen, MapPin, Move, Palette, Quote, Route, Shuffle, Users, Volume2, Wrench, Clapperboard, Lightbulb, PenLine, Settings2, Sparkles, SwatchBook, Clock3, Wand2, OctagonAlert, ListChecks, CheckSquare, X } from 'lucide-react';
 import type { FormEvent } from 'react';
 import { request } from './api.ts';
 import { Progress, JobProgress, workProps, type Work } from './progress.tsx';
-import { configDefault, factualKinds, genres, looks, languages, sceneCounts } from '../shared/creative.ts';
+import { configDefault, factualKinds, looks, languages, sceneCounts } from '../shared/creative.ts';
 import type { Creative, CreativeConfig, Draft, Provider, Routes, Shot, Source } from '../shared/creative.ts';
 import { formats, kinds } from '../shared/model.ts';
 import type { ImageGenRequirement, ImageGenResult, Job, LibraryEntry, Project } from '../shared/model.ts';
@@ -116,9 +115,8 @@ export function CreativePlanner({project,document,routes,limits,active,jobs=[],o
       return {...x,draft:next,[direction]:x[direction].slice(0,-1),[opposite]:[...x[opposite].slice(-29),x.draft]};
     });
   }
-  const [motionBudget,setMotionBudget]=useState<MotionBudget|null>(null);
   const report=useProductionReview(draft,persisted.previousApproved,config,project,library,requirements,images,persisted.existingSceneAssets??{});
-  const visual=migrateVisualConfig(config,(persisted.approved||draft?.artDirection?.approved?draft?.artDirection:persisted.previousApproved?.artDirection)?.fields);
+  const visual=migrateVisualConfig(config);
   const blocked=report?.issues.some(x=>x.severity==='Blocking');
   const sceneBlocks=report?.issues.filter(x=>x.severity==='Blocking'&&x.area==='scenes')??[];
   const [timingPreview,setTimingPreview]=useState<TimingRepairPreview|null>(null);
@@ -143,8 +141,6 @@ export function CreativePlanner({project,document,routes,limits,active,jobs=[],o
   useEffect(()=>{setBatchRepairMode(false);setRepairShots([]);},[project.id]);
   const [stillReview,setStillReview]=useState<{shotId:string;reason:string}|null>(null);
   const [seenVersion,setSeenVersion]=useState(restored?.version??persisted.version);
-  const motionBudgetEpoch=useRef(0);
-  useEffect(()=>{motionBudgetEpoch.current++;setMotionBudget(null);return ()=>{motionBudgetEpoch.current++;};},[project.id,seenVersion,config,draft]);
   // Restored edits keep the version they started from, so a plan saved since then is reported instead of overwritten.
   const [baseline,setBaseline]=useState(()=>restored?{...persisted,version:restored.version,config:restored.baseConfig,draft:restored.baseDraft}:persisted);
   const [busy,setBusy]=useState('');
@@ -173,9 +169,6 @@ export function CreativePlanner({project,document,routes,limits,active,jobs=[],o
   const [confirmed,setConfirmed]=useState(false);
   const [rememberedTab,setRememberedTab]=useRemembered<Tab>(project.id+'.planTab','research',oneOf(...tabs.map(t=>t[0])));
   const [refineOpen,setRefineOpen]=useState(false);
-  const [allRenderingStyles,setAllRenderingStyles]=useState(false);
-  const suggestedStyles:RenderingStyle[]=['Anime','Graphic Novel','Semi-realistic','Stylized 3D','Painterly','2D Cartoon'];
-  const otherSelectedStyle=!visual.requiresStyleConfirmation&&!suggestedStyles.includes(visual.renderingStyle)?visual.renderingStyle:null;
   const [asking,setAsking]=useState<{ask:AiAsk;run:()=>void;opener?:HTMLElement|null;generationKey?:string}|null>(null);
   const generationBlockersId=useId();
   const [replacement,setReplacement]=useState<{id:string;version:number;draft:Draft|null}|null>(null);
@@ -190,11 +183,11 @@ export function CreativePlanner({project,document,routes,limits,active,jobs=[],o
   const savedStyle=migrateVisualConfig(baseline.config).renderingStyle;
   useEffect(()=>{
     setStyleNotice('');
-    if(newVideo||visual.requiresStyleConfirmation||visual.renderingStyle===savedStyle)return;
+    if(newVideo||visual.renderingStyle===savedStyle)return;
     let live=true;
     request<StyleImpact>('/projects/'+project.id+'/style-impact?style='+encodeURIComponent(visual.renderingStyle)).then(x=>{if(live)setStyleNotice(styleImpactMessage(x));}).catch(()=>{if(live)setStyleNotice('The affected artwork could not be counted. Saving a new style marks artwork made in the old one as outdated; nothing is deleted.');});
     return()=>{live=false;};
-  },[!!newVideo,project.id,visual.renderingStyle,savedStyle,visual.requiresStyleConfirmation]);
+  },[!!newVideo,project.id,visual.renderingStyle,savedStyle]);
   const draftDirty=JSON.stringify(draft)!==JSON.stringify(baseline.draft)||editJson!==null;
   useEffect(()=>{
     if(newVideo)return;
@@ -302,13 +295,6 @@ export function CreativePlanner({project,document,routes,limits,active,jobs=[],o
   }
   const pendingScenePlans=staging?.scenes.filter(x=>!x.planned&&!!x.id&&(draft?.scenes.find(s=>s.production?.id===x.id)?.production?.shots.length??0)>0).length??0;
   // CR-SP-006: the same lifecycle as Scene Production (runLifecycle). Busy state and messages are this studio's own.
-  async function checkMotionBudget(){
-    const epoch=++motionBudgetEpoch.current;
-    await runLifecycle({begin:()=>{setBusy('Checking saved artwork requirements');setError('');setMotionBudget(null);},fail:setError,end:()=>setBusy('')},async()=>{
-      const saved=await request<MotionBudget>(`/projects/${project.id}/sequences/planning-budget`);
-      if(epoch===motionBudgetEpoch.current)setMotionBudget(saved);
-    },'Could not check saved artwork requirements.');
-  }
   async function send(action:string,label:string,body:unknown,updates=true,onSaved?:()=>void){
     if(newVideo)return;
     await runLifecycle({begin:()=>{setBusy(label);setError('');setFeedback('');},fail:setError,end:()=>{setBusy('');refresh();}},async()=>{
@@ -944,37 +930,13 @@ export function CreativePlanner({project,document,routes,limits,active,jobs=[],o
         <fieldset className="brief-card concept-card" disabled={disabled||locked||stale}>
           <legend><SwatchBook size={15}/> Concept</legend>
           <label>Content type<select value={project.kind} disabled={!setKind} onChange={e=>setKind?.(e.target.value as Project['kind'])}>{select(kinds)}</select></label>
-          <div className="concept-block"><div className="line"><strong>Genre</strong><small className="muted">Pick up to two. The first is the primary genre.</small></div>
-            <SampleGrid label="Genre" items={genres} art={genreArt} max={2} selected={config.genre}
-              onPick={name=>{
-                const cur=config.genre;
-                if(name==='AI decides'){patch('genre',['AI decides']);return;}
-                const base=cur.filter(g=>g!=='AI decides');
-                if(base.includes(name)){const rest=base.filter(g=>g!==name);patch('genre',rest.length?rest:['AI decides']);}
-                else patch('genre',[...base,name].slice(-2));
-              }}/></div>
-          <div className="concept-block"><div className="line"><strong>Visual theme</strong><small className="muted">The visual atmosphere and mood.</small></div>
-            <SampleGrid label="Visual theme" items={['AI decides','Cinematic fantasy','Dark folklore','Minimalist']} art={styleArt} selected={[migrateVisualConfig(config).visualTheme||'AI decides']} onPick={name=>patch('visualTheme',name==='AI decides'?'':name)}/></div>
-          <label>Visual atmosphere<input value={migrateVisualConfig(config).visualTheme} maxLength={300} onChange={e=>patch('visualTheme',e.target.value)}/></label>
           <div className="concept-block rendering-style-selector">
-            <strong>Rendering Style</strong><p>Choose how your video’s artwork should look.</p>
-            {!allRenderingStyles?<div className="rendering-style-suggestions">
-              <h4>Suggested rendering art styles</h4>
-              <small className="muted">Suggested for local M1 / 16 GB production. These are workflow recommendations, not measured speed or memory guarantees.</small>
-              <SampleGrid label="Rendering Style" items={otherSelectedStyle?[...suggestedStyles,otherSelectedStyle]:suggestedStyles} art={name=>renderingStyleByName(name)!.thumbnail}
-                selected={visual.requiresStyleConfirmation?[]:[visual.renderingStyle]} onPick={name=>patch('renderingStyle',name)}/>
-              {otherSelectedStyle&&<small className="muted">Current selection: {otherSelectedStyle} (outside suggested styles).</small>}
-              </div>:
-              ['Realistic and Cinematic','Illustration and Animation','Artistic and Specialized'].map(category=><div key={category}><h4>{category}</h4>
-                <SampleGrid label={category+' rendering styles'} items={renderingStyleRegistry.filter(s=>s.category===category).map(s=>s.name)}
-                  art={name=>renderingStyleByName(name)!.thumbnail} selected={visual.requiresStyleConfirmation?[]:[visual.renderingStyle]} onPick={name=>patch('renderingStyle',name)}/></div>)}
-            <button type="button" aria-expanded={allRenderingStyles} onClick={()=>setAllRenderingStyles(v=>!v)}>{allRenderingStyles?'Show suggested styles':'View all 18 rendering styles'}</button>
-            {!visual.requiresStyleConfirmation&&<p><strong>{visual.renderingStyle}</strong> · {renderingStyleByName(visual.renderingStyle)?.description}</p>}
+            <strong>Artwork style</strong><p>Choose how your video is drawn. Genre and mood come from your idea notes, or the AI chooses them.</p>
+            <SampleGrid label="Artwork style" items={renderingStyles} art={name=>renderingStyleByName(name)!.thumbnail}
+              selected={[visual.renderingStyle]} onPick={name=>patch('renderingStyle',name)}/>
+            <p><strong>{visual.renderingStyle}</strong> · {renderingStyleByName(visual.renderingStyle)?.description}</p>
             {styleNotice&&<p role="status" className="warn-text">{styleNotice}</p>}
-            {!visual.requiresStyleConfirmation&&<small className="style-line">Included in planning and copied prompts. The look is checked by you.</small>}
-            <small>Licensed visual examples. Pictures from your image tool may differ from them. <a href="/rendering-styles/credits.html" target="_blank" rel="noreferrer">Thumbnail credits</a></small>
           </div>
-          {visual.requiresStyleConfirmation&&<small className="muted">Your old theme specifies atmosphere, not rendering technique. Pick a style before making new artwork. Existing artwork is kept.</small>}
         </fieldset>
         </div>
         <div className="brief-column">
@@ -1013,8 +975,6 @@ export function CreativePlanner({project,document,routes,limits,active,jobs=[],o
             {fact&&<small className="muted">Factual plans always need reviewed sources before approval.</small>}</label>
         </fieldset>
           </div>
-        <MotionPlanningSettings config={config} disabled={disabled||locked||stale} onChange={value=>patch('motionPlanning',value)} budget={motionBudget}
-          canCheck={!newVideo&&!!draft&&!draftDirty&&!configDirty&&!stale&&online} checking={busy==='Checking saved artwork requirements'} checkBudget={()=>void checkMotionBudget()}/>
         </div>
       </div>
       <EnhancedBrief value={config.details} factual={fact} disabled={disabled||locked||stale} onChange={v=>patch('details',v)}/>

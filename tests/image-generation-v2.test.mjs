@@ -38,30 +38,7 @@ async function harness(t,{nodes=true,styleTransfer=false,style='Photorealistic',
  return {id,store,sequences,draft};
 }
 
-test('all 18 rendering techniques validate and compile with local previews and explicit guidance',async()=>{
- assert.equal(renderingStyles.length,18);
- assert.equal(new Set(renderingStyleRegistry.map(s=>s.id)).size,18);
- for(const style of renderingStyleRegistry){
-  assert.ok((await readFile(join(process.cwd(),'public',style.thumbnail))).length>0);
-  const config=settingsInput({...configDefault,renderingStyle:style.name});
-  assert.equal(config.renderingStyle,style.name);
-  const prompt=compileImagePrompt({style:style.name,subject:'A traveler',pose:'raising a lantern',kind:'character',role:'character-reference'});
-  assert.ok(prompt.positive.includes(style.name));
-  assert.ok(prompt.positive.toLowerCase().includes(style.positive.split(',')[0].toLowerCase()));
-  assert.equal(prompt.compiler.styleRegistryVersion,renderingStyleRegistryVersion);
- }
- assert.doesNotMatch(compileImagePrompt({style:'Watercolor'}).negative,/\bblurry\b/);
- assert.match(compileImagePrompt({style:'Pixel Art'}).negative,/smooth interpolation/);
- assert.equal(migrateVisualConfig({renderingStyle:'Illustrated'}).renderingStyle,'Illustrated');
-});
 
-test('V2 preferences migrate old styles without mutating legacy inputs and validate saved choices',()=>{
- const old={style:'Dark folklore',approved:['asset']},before=structuredClone(old);
- const c=migrateVisualConfig(old);assert.equal(c.visualTheme,'Dark folklore');assert.equal(c.renderingStyle,'Illustrated');assert.deepEqual(old,before);
- assert.equal(migrateVisualConfig({style:'Realistic'}).renderingStyle,'Photorealistic');
- assert.throws(()=>settingsInput({...configDefault,generation:{seed:-1}}));
- assert.equal(effectiveGenerationQuality('Premium'),'Premium');
-});
 test('compiler selects one subject, strips operational/style conflicts, retains long visual details and stays deterministic',()=>{
  const input={subject:'Mara blue shirt',fields:{Hair:'black hair',Dialogue:'Lola speaks',Clothing:'blue shirt','Required poses':'laughing, crying, lying down',Personality:'talkative',Texture:'fine handwoven fabric '.repeat(30)},pose:'eyes lift',positive:'Anime. animate at 30 fps. captions. 00:01. export video. detailed face',style:'Photorealistic',theme:'anime rural dread',negative:'blurry, blurry'};
  const a=compileImagePrompt(input);assert.deepEqual(a,compileImagePrompt(input));
@@ -114,18 +91,6 @@ test('photo prompts retain explicit style exclusions without imposing them on an
  assert.doesNotMatch(compileImagePrompt({style:'Anime'}).negative,/\banime\b|manga/i);
 });
 
-test('legacy atmosphere does not silently become an explicit illustration preference',()=>{
- const legacy={...configDefault,style:'Dark folklore'};
- delete legacy.renderingStyle;
- const saved=settingsInput(legacy);
- assert.equal(saved.visualTheme,'Dark folklore');
- assert.equal(saved.renderingStyle,undefined);
- assert.equal(migrateVisualConfig(saved).requiresStyleConfirmation,true);
- assert.equal(migrateVisualConfig(saved,{'Art style':'Photorealistic horror'}).renderingStyle,'Photorealistic');
- assert.equal(migrateVisualConfig(saved,{'Art style':'Photorealistic horror'}).requiresStyleConfirmation,false);
- assert.equal(migrateVisualConfig(saved,{'Art style':'Not anime'}).requiresStyleConfirmation,true);
- assert.equal(migrateVisualConfig({...saved,renderingStyle:'Illustrated'},{'Art style':'Photorealistic horror'}).renderingStyle,'Illustrated');
-});
 
 test('asset-aware prompts preserve long identity alongside pose and framing',()=>{
  const subject='A fictional traveler in a wool coat '.repeat(30);

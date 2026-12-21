@@ -41,7 +41,7 @@ export function settingsInput(value){
   if(v.generation!==undefined)object(v.generation);
   if(v.motionPlanning!==undefined&&!validMotionPlanning(v.motionPlanning))throw bad('Invalid Motion & Animation settings. Use version 1 and the listed planning options.');
   const visual=migrateVisualConfig(v);
-  if(v.renderingStyle!==undefined&&!renderingStyles.includes(v.renderingStyle))throw bad('Invalid rendering style.');
+  if(v.renderingStyle!==undefined&&typeof v.renderingStyle!=='string')throw bad('Invalid rendering style.');
   const g=visual.generation;
   for(const k of ['characterConsistency','environmentConsistency','frameContinuity','approveOpeningFrameFirst','inspection'])if(typeof g[k]!=='boolean')throw bad('Invalid generation preference '+k);
   for(const [k,allowed] of Object.entries({productionMode:['guided','fast'],poseGuidance:['auto','off'],referenceGeneration:['auto','manual'],quality:['project','Draft','Cinematic','Premium'],seedMode:['auto','sequence','manual']}))if(!allowed.includes(g[k]))throw bad('Invalid generation preference '+k);
@@ -52,7 +52,7 @@ export function settingsInput(value){
     const r=object(g.referenceConditioning);
     if(Object.keys(r).some(k=>!['weight','startAt','endAt'].includes(k))||!Number.isFinite(r.weight)||r.weight<.05||r.weight>1||!Number.isFinite(r.startAt)||!Number.isFinite(r.endAt)||r.startAt<0||r.endAt>1||r.startAt>=r.endAt)throw bad('Reference conditioning needs weight 0.05–1 and sampling start/end between 0 and 1, with end after start.');
   }
-  const result={...(v.motionPlanning!==undefined?{motionPlanning:{...v.motionPlanning}}:{}),generation:visual.generation,...(visual.requiresStyleConfirmation?{}:{renderingStyle:visual.renderingStyle}),visualTheme:string(visual.visualTheme,300,'visual theme',true),
+  const result={...(v.motionPlanning!==undefined?{motionPlanning:{...v.motionPlanning}}:{}),generation:visual.generation,renderingStyle:visual.renderingStyle,visualTheme:string(v.visualTheme??'',300,'visual theme',true),
     ...(v.details!==undefined?{details:briefInput(v.details)}:{}),
     genre:[...new Set(list(v.genre,3,'genres',g=>choice(g,genres,'genre'),1))],
     style:choice(v.style,looks,'look'),duration:integer(v.duration,3,600,'duration'),
@@ -140,19 +140,21 @@ const shotRule=config=>(config.shotsPerScene
 /** Keep approved source facts in the existing typed identity/shot/state records.
  * This is planning guidance only: it adds no required fields or inferred defaults. */
 const visualSourceDirective='Visual source data: Keep narrative role, personality, history and story events in narrative description. In each character identity, put only stable canonical physical identity in existing identity fields; put an explicitly authored age, hair, clothing, injury or condition change in that visible occurrence’s subjectStates override, changing only the affected attributes. Keep recognizable unaffected identity details. For environments, keep reusable architecture and layout in the environment identity; put scene/state occupancy, damage, weather, illumination, atmosphere and visibility in the applicable shot fields or stateDirection. For objects, use the existing object identity description and fields for shape, construction, materials, essential components, condition, emission and authored lettering; use shot/state placement and visibility for whether an object is installed, standalone, visible or concealed. Keep component relationships together. Use visibleSubjectIds only for explicitly authored visibility of registered identities, including required characters, props or environment where applicable. Use existing Lighting, Atmosphere, Visible text, composition and continuity fields when they carry real approved direction. Separate explicit requirements from optional description in meaning, not by adding empty or duplicate fields. Do not infer absent appearances, occupants, object components, visibility, lighting or style. Leave unsupported distinctions unresolved rather than choosing a state. Keep unused fields empty and descriptions concise; do not repeat the same fact across identity, shot and state prose. ';
+export const genreAndMood='Take genre and mood from the idea notes; if the notes do not say, choose them.';
 export function buildPrompt(project,config,plan,index,change,continuity,baseline=null){
   const fact=factualKinds.has(project.kind);
-  const visualTheme=migrateVisualConfig(config).visualTheme;
-  const horrorFocused=(config.genre??[]).includes('Horror')||/\bdark\s*folklore\b/i.test([visualTheme,config.style??''].join(' '));
+  // Horror pacing is asked for only when the idea notes ask for horror.
+  const horrorFocused=/\bhorror\b|\bdark\s*folklore\b/i.test(project.premise??'');
   const horrorDirection=horrorFocused?'Make the scenes feel like horror through story events, not just dark visual styling. Shape the progression to fit the video length: an unsettling hook, mounting unease and clues, a clear escalation or encounter, a climax or reveal, and a memorable aftermath or final sting. Give each scene a distinct dramatic purpose and make the threat, mystery, or consequence advance; use suspense, anticipation, vulnerability, uncanny details, and character reactions. Give each shot a specific unsettling visual beat, not just a dark setting. Vary the techniques and leave room for quiet tension; do not rely on a jump scare in every scene. Let the brief determine whether horror is supernatural, folkloric, psychological, or human. Keep violence and gore within the requested tone. For folklore, ground details in the supplied culture or sources and do not invent real-world customs or present legends as verified facts. ':'';
   const cinematicDirection='Avoid slideshow pacing: vary shot framing, rhythm and motivated movement. Use a deliberate camera move on shots that benefit from it, and reserve locked shots for intentional stillness; do not repeat the same move across every adjacent shot. Make movement and transitions serve the story. Use hard cuts by default and “Dip to black” only for a purposeful pause, passage or ending; do not request generic dissolves, wipes or slides that the renderer does not support. ';
   const sourceInput=config.sources.filter(s=>s.verified).map(({id,title,excerpt})=>({id,title,excerpt}));
   if(fact&&!sourceInput.length)throw bad('Add and check at least one source in Research & Ideas before planning factual content.');
   const brief={
     renderingTechnique:resolveRenderingStyle(migrateVisualConfig(config).renderingStyle)?.positive,
-    stylePriority:'Keep the explicitly selected rendering technique across character, environment, object and shot direction. Art direction refines the technique; genre and visual theme do not replace it.',
+    stylePriority:'Keep the explicitly selected rendering technique across character, environment, object and shot direction. Art direction refines the technique; it is never replaced.',
+    genreAndMood,
     project:project.title,kind:project.kind,format:project.format,idea:project.premise,
-    genre:config.genre,style:migrateVisualConfig(config).renderingStyle,visualTheme:migrateVisualConfig(config).visualTheme,renderingStyle:migrateVisualConfig(config).renderingStyle,language:config.language,quality:config.quality,plannedSeconds:config.duration,...(config.sceneCount>0?{requiredSceneCount:config.sceneCount}:{}),
+    style:migrateVisualConfig(config).renderingStyle,renderingStyle:migrateVisualConfig(config).renderingStyle,language:config.language,quality:config.quality,plannedSeconds:config.duration,...(config.sceneCount>0?{requiredSceneCount:config.sceneCount}:{}),
     ...(config.details?{productionBrief:config.details.fields}:{}),useDialogue:config.dialogue,captions:config.captions,sources:sourceInput,
     ...(baseline?{existingIdentities:[...baseline.characters,...baseline.environments,...baseline.props].map(x=>({id:(x.identity??x).id,name:x.name,approved:(x.identity??x).approved})),existingScenes:baseline.scenes.map(s=>({id:s.production.id,title:s.title})),approvedStyle:baseline.artDirection?.approved?baseline.artDirection.fields:null}:{}),
     ...(continuity?{seriesContinuity:JSON.parse(continuity)}:{}),

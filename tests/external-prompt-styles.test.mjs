@@ -4,20 +4,6 @@ import {compileExternalPrompt} from '../app/shared/external-prompts/index.ts';
 import {renderingStyleRegistry} from '../app/shared/rendering-styles.ts';
 import {resolveExternalStyleDirection} from '../app/shared/external-prompts/styles.ts';
 
-test('all registered rendering styles receive their own direction without exposing registry terminology',()=>{
-  assert.equal(renderingStyleRegistry.length,18);
-  for(const style of renderingStyleRegistry){
-    const direction=resolveExternalStyleDirection(style.name);
-    assert.equal(direction.styleName,style.name);
-    assert.equal(direction.registryGuidance,style.positive);
-    assert.equal(direction.source,'style-registry-default');
-    assert.equal(direction.registryVersion,1);
-    const compiled=compileExternalPrompt({assetType:'object-reference',renderingStyle:style.name,subjectHasPeople:false,objective:'Create one object.',sections:[]});
-    assert.equal(compiled.styleDirection.styleName,style.name,`${style.name} was not retained in compiler details`);
-    assert.ok(compiled.prompt.includes('as the rendering direction.'),`${style.name} did not produce direct artistic guidance`);
-    assert.doesNotMatch(compiled.prompt,/style registry|registry defaults|internal rendering registry/i);
-  }
-});
 
 test('approved style direction is included directly and object guidance excludes people-only style phrases',()=>{
   const direction=resolveExternalStyleDirection('Illustrated',{people:false,approvedDirection:'Use the approved warm ochre palette.'});

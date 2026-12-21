@@ -14,7 +14,7 @@ test('only missing and failed references count as needing a picture',()=>{
 });
 
 test('a reference moves from missing to draft to approved to outdated, and only missing ones are listed as missing',async t=>{
-  const f=await app(t),setup=await sequenceControlFixture(f,{prepare:false,reference:true,renderingStyle:'Anime'});
+  const f=await app(t),setup=await sequenceControlFixture(f,{prepare:false,reference:true,renderingStyle:'Graphic Novel Stickman'});
   const [row]=(await f.get(setup.scope)).body.references,base='/projects/'+setup.id;
   const status=async()=>(await f.get(setup.scope)).body.references.find(r=>r.id===row.id).referenceStatus;
   assert.equal(await status(),'missing');
@@ -30,7 +30,7 @@ test('a reference moves from missing to draft to approved to outdated, and only 
 // Imports, prepares and approves a picture for every frame, then every shot and the final composition.
 async function approvedProject(t){
   // Not pre-prepared: that variant gives each shot its own background, so the shots do not share artwork.
-  const f=await app(t),setup=await sequenceControlFixture(f,{prepare:false,renderingStyle:'Anime'});
+  const f=await app(t),setup=await sequenceControlFixture(f,{prepare:false,renderingStyle:'Graphic Novel Stickman'});
   for(const [i,asset] of (await f.get(setup.scope)).body.assets.entries()){
     const imported=await fetch(f.url()+'/api'+setup.scope+'/import/'+asset.fingerprint,{method:'POST',headers:{'Content-Type':'image/png','X-Wanderer':'1','X-File-Name':'plate.png'},
       body:encodePng({width:32,height:32,rgba:Buffer.alloc(32*32*4,60+i*50)})});
@@ -46,14 +46,14 @@ async function approvedProject(t){
 
 test('the style-change warning names the affected pictures and approvals, and export needs current artwork',async t=>{
   const {f,setup}=await approvedProject(t);
-  const impact=(await f.get('/projects/'+setup.id+'/style-impact?style=Watercolor')).body;
+  const impact=(await f.get('/projects/'+setup.id+'/style-impact?style=Monochrome Stickman')).body;
   assert.ok(impact.details.openingFrames+impact.details.keyframes>0);
   assert.equal(impact.details.shotApprovals,2);assert.equal(impact.details.finalComposition,true);
   assert.match(styleImpactMessage(impact),/Approved in shots: .*To review again: 2 shot approvals and the final composition\./);
   const base='/projects/'+setup.id,plan=async()=>(await f.state()).creative[setup.id];
   assert.equal((await f.post(base+'/creative/unlock',{version:(await plan()).version})).status,200);
   const current=await plan();
-  assert.equal((await f.post(base+'/creative/config',{version:current.version,config:{...current.config,renderingStyle:'Watercolor'}})).status,200);
+  assert.equal((await f.post(base+'/creative/config',{version:current.version,config:{...current.config,renderingStyle:'Monochrome Stickman'}})).status,200);
   assert.equal((await f.post(base+'/creative/approve',{version:(await plan()).version,continue:true})).status,200);
   const sceneId=(await f.state()).scenes.find(s=>s.project_id===setup.id).id;
   const refused=await f.post(base+'/export',{sceneId,resolution:'720p',fps:30,quality:'draft',captions:'off',transition:'Cut'});

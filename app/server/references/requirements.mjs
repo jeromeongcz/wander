@@ -49,7 +49,7 @@ export function createRequirements({store,publish,artwork}){
   const selectedStyle=id=>{
     const row=get('SELECT config,draft FROM creative_plans WHERE project_id=?',id);if(!row?.config)return null;
     const visual=migrateVisualConfig(JSON.parse(row.config),(row.draft?JSON.parse(row.draft):null)?.artDirection?.fields);
-    return visual.requiresStyleConfirmation?null:visual.renderingStyle;
+    return visual.renderingStyle;
   };
   const madeIn=resultId=>{const row=resultId&&get('SELECT meta FROM imagegen_results WHERE id=?',resultId);return row?JSON.parse(row.meta).renderingStyle??null:null;};
   const physical={

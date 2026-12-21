@@ -8,14 +8,14 @@ import {createStore} from '../app/server/store.mjs';
 import {sequenceControlFixture} from './helpers/sequence-control-fixture.mjs';
 
 for(const width of [1440,390])test('a style change reports the pictures it outdates at '+width+'px',async t=>{
-  const f=await app(t),setup=await sequenceControlFixture(f,{prepare:false,fullFrame:true,renderingStyle:'Anime'});
+  const f=await app(t),setup=await sequenceControlFixture(f,{prepare:false,fullFrame:true,renderingStyle:'Graphic Novel Stickman'});
   // Pictures made before WanderHub stopped generating them carry their style; an upload does not. These are stamped that way.
   for(const row of (await f.get(setup.scope)).body.assets){
     const uploaded=await fetch(f.url()+'/api'+setup.scope+'/import/'+row.fingerprint,{method:'POST',headers:{'Content-Type':'image/png','X-Wanderer':'1','X-File-Name':'art.png'},body:png(32,32,{salt:row.fingerprint.charCodeAt(0)})});
     assert.equal(uploaded.status,201,await uploaded.clone().text());
   }
   const store=createStore(join(f.dir,'wanderer.sqlite'));
-  for(const row of store.all('SELECT id,meta FROM imagegen_results'))store.run('UPDATE imagegen_results SET meta=? WHERE id=?',JSON.stringify({...JSON.parse(row.meta),renderingStyle:'Anime'}),row.id);
+  for(const row of store.all('SELECT id,meta FROM imagegen_results'))store.run('UPDATE imagegen_results SET meta=? WHERE id=?',JSON.stringify({...JSON.parse(row.meta),renderingStyle:'Graphic Novel Stickman'}),row.id);
   store.close();
   for(const [path,body] of [['/prepare',{}],['/approve-frames',{}]]){
     const done=await f.post(setup.scope+path,body);assert.ok(done.status<300,path+': '+JSON.stringify(done.body));
@@ -34,11 +34,13 @@ for(const width of [1440,390])test('a style change reports the pictures it outda
   await page.addInitScript(id=>localStorage.setItem('wanderer.view.'+id+'.planTab','"research"'),setup.id);
   await page.reload({waitUntil:'domcontentloaded'});
   await page.getByRole('navigation',{name:'Production steps'}).getByRole('button',{name:/Creative Studio/}).click();
-  await page.getByRole('button',{name:'View all 18 rendering styles'}).click();
-  await page.getByRole('group',{name:'Artistic and Specialized rendering styles'}).getByRole('button',{name:/^Watercolor/}).click();
+  await page.getByRole('button',{name:/^Bold Line Stickman/}).waitFor();
+  assert.equal(await page.getByRole('group',{name:'Artwork style'}).getByRole('button').count(),6);
+  for(const gone of ['Genre','Visual theme'])assert.equal(await page.getByRole('group',{name:gone}).count(),0);
+  await page.getByRole('group',{name:'Artwork style'}).getByRole('button',{name:/^Monochrome Stickman/}).click();
   const notice=page.getByRole('status').filter({hasText:/Everything stays in history|could not be counted/});
   await notice.waitFor({timeout:10000});
-  assert.match(await notice.innerText(),/Changing to Watercolor marks .*shot picture.* as outdated/);
+  assert.match(await notice.innerText(),/Changing to Monochrome Stickman marks .*shot picture.* as outdated/);
   await notice.scrollIntoViewIfNeeded();
   if(process.env.WANDERER_STYLE_SCREENSHOT)await page.screenshot({path:process.env.WANDERER_STYLE_SCREENSHOT+'-change-'+width+'.png'});
   await fits();

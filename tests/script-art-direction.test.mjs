@@ -21,8 +21,8 @@ test('script writing asks the AI for art direction',()=>{
 });
 
 test('the art direction the script returns is saved in the draft, unknown keys dropped',()=>{
- const draft=compileNarrative(withArt([{key:'Art style',value:'Painted watercolor'},{key:'Color palette',value:'Muted teal and amber'},{key:'Favourite food',value:'Pizza'}]),null,p,config,namespace);
- assert.deepEqual(draft.artDirection.fields,{'Art style':'Painted watercolor','Color palette':'Muted teal and amber'});
+ const draft=compileNarrative(withArt([{key:'Art style',value:'Soft painted shading'},{key:'Color palette',value:'Muted teal and amber'},{key:'Favourite food',value:'Pizza'}]),null,p,config,namespace);
+ assert.deepEqual(draft.artDirection.fields,{'Art style':'Soft painted shading','Color palette':'Muted teal and amber'});
  assert.equal(draft.artDirection.approved,false);
  assert.equal(draft.artDirection.revision,1);
 });
@@ -36,39 +36,34 @@ test('without art direction in the response the draft keeps an empty direction, 
 test('an approved direction is never overwritten by a new script',()=>{
  const first=compileNarrative(base,null,p,config,namespace);
  const previous={...first,artDirection:{fields:{'Art style':'Locked by the user'},referenceIds:[],approved:true,locked:false,revision:2}};
- const draft=compileNarrative(withArt([{key:'Art style',value:'Painted watercolor'}]),previous,p,config,namespace);
+ const draft=compileNarrative(withArt([{key:'Art style',value:'Soft painted shading'}]),previous,p,config,namespace);
  assert.deepEqual(draft.artDirection.fields,{'Art style':'Locked by the user'});
  assert.equal(draft.artDirection.approved,true);
 });
 
 test('a salvaged script response keeps the art direction the AI returned',()=>{
- const draft=recoverNarrativeOutline(withArt([{key:'Art style',value:'Painted watercolor'}]),null,p,config,namespace);
- assert.equal(draft.artDirection.fields['Art style'],'Painted watercolor');
+ const draft=recoverNarrativeOutline(withArt([{key:'Art style',value:'Soft painted shading'}]),null,p,config,namespace);
+ assert.equal(draft.artDirection.fields['Art style'],'Soft painted shading');
 });
 
-const visualConfig={...config,renderingStyle:'Stylized 3D',visualTheme:'Warm dusk over a quiet city',details:{...config.details,fields:{...config.details.fields,'Illustration technique':'Soft digital painting','Color palette':'Muted teal and amber','Lighting direction':'Low sun from the left','Cinematic style':'Handheld documentary','Camera preferences':'Eye-level medium shots','Character design preferences':'Round, friendly silhouettes','Environment design preferences':'Dense, cluttered offices'}}};
+const visualConfig={...config,renderingStyle:'Hand-Drawn Stickman',visualTheme:'Warm dusk over a quiet city',details:{...config.details,fields:{...config.details.fields,'Illustration technique':'Soft digital painting','Color palette':'Muted teal and amber','Lighting direction':'Low sun from the left','Cinematic style':'Handheld documentary','Camera preferences':'Eye-level medium shots','Character design preferences':'Round, friendly silhouettes','Environment design preferences':'Dense, cluttered offices'}}};
 
 test('chosen visual settings carry into the art direction when the script returns none',()=>{
  const draft=compileNarrative(base,null,p,visualConfig,namespace);
- assert.deepEqual(draft.artDirection.fields,{'Art style':'Stylized 3D','Illustration technique':'Soft digital painting','Color palette':'Muted teal and amber','Lighting style':'Low sun from the left','Camera aesthetic':'Handheld documentary','Composition preferences':'Eye-level medium shots','Character design rules':'Round, friendly silhouettes','Environment design rules':'Dense, cluttered offices'});
+ assert.deepEqual(draft.artDirection.fields,{'Art style':'Hand-Drawn Stickman','Illustration technique':'Soft digital painting','Color palette':'Muted teal and amber','Lighting style':'Low sun from the left','Camera aesthetic':'Handheld documentary','Composition preferences':'Eye-level medium shots','Character design rules':'Round, friendly silhouettes','Environment design rules':'Dense, cluttered offices'});
 });
 
 test('a chosen visual setting wins over the script answer; the script fills the rest',()=>{
  const draft=compileNarrative(withArt([{key:'Art style',value:'Painterly'},{key:'Texture preferences',value:'Soft grain'}]),null,p,visualConfig,namespace);
- assert.equal(draft.artDirection.fields['Art style'],'Stylized 3D');
+ assert.equal(draft.artDirection.fields['Art style'],'Hand-Drawn Stickman');
  assert.equal(draft.artDirection.fields['Texture preferences'],'Soft grain');
 });
 
-test('no chosen rendering style means no Art style is invented',()=>{
- const draft=compileNarrative(base,null,p,{...visualConfig,renderingStyle:undefined},namespace);
- assert.equal(draft.artDirection.fields['Art style'],undefined);
- assert.equal(draft.artDirection.fields['Color palette'],'Muted teal and amber');
-});
 
 test('the script prompt receives the Create Video and Research & Ideas visual choices',()=>{
  const prompt=narrativePrompt(p,visualConfig,'',null);
- assert.match(prompt,/"renderingStyle":"Stylized 3D"/);
- assert.match(prompt,/Warm dusk over a quiet city/);
+ assert.match(prompt,/"renderingStyle":"Hand-Drawn Stickman"/);
+ assert.doesNotMatch(prompt,/Warm dusk over a quiet city/);
  assert.match(prompt,/Lighting direction/);
 });
 

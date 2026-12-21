@@ -20,7 +20,7 @@ const plan={title:'Ember',logline:'L',storyArc:'A',
 async function project(f,{withPlan=true}={}){
   const {body:{id}}=await f.post('/projects',{title:'Ember',kind:'Folklore',format:'16:9'});
   if(withPlan){
-    await f.post(`/projects/${id}/creative/config`,{version:0,config:{...configDefault,renderingStyle:'Illustrated',generation:{...generationDefaults,maxRetries:0}}});
+    await f.post(`/projects/${id}/creative/config`,{version:0,config:{...configDefault,renderingStyle:'Minimal Line Stickman',generation:{...generationDefaults,maxRetries:0}}});
     const d=await f.post(`/projects/${id}/creative/draft`,{version:1,draft:plan});
     assert.equal((await f.post(`/projects/${id}/creative/approve`,{version:d.body.version})).status,200);
     await f.post(`/projects/${id}/asset-list/sync`);
@@ -50,7 +50,7 @@ test('an uploaded reference becomes a candidate, can be approved, and shows in h
   assert.equal(candidate.meta.source,'upload');
   assert.equal(candidate.meta.model,'local-upload');
   assert.equal(candidate.meta.renderingStyle,null,'the style actually used is not claimed');
-  assert.equal(candidate.meta.intendedStyle,'Illustrated');
+  assert.equal(candidate.meta.intendedStyle,'Minimal Line Stickman');
   assert.equal(candidate.meta.seed,null);
   assert.equal(candidate.meta.checkpoint,null);
   assert.equal(candidate.meta.externalPrompt,null);

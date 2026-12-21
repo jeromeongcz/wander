@@ -7,7 +7,7 @@ import {sequenceControlFixture} from './helpers/sequence-control-fixture.mjs';
 // Phase 1: the copied video prompt carries the intermediate visual states with times relative to the requested interval,
 // and the project's own rendering style (not the Illustrated fallback).
 
-const base={coverage:'shot',renderingStyle:'Stylized 3D',aspectRatio:'9:16',durationSeconds:5,startSeconds:0,endSeconds:5,
+const base={coverage:'shot',renderingStyle:'Hand-Drawn Stickman',aspectRatio:'9:16',durationSeconds:5,startSeconds:0,endSeconds:5,
   startState:'Sela walks beside the canal.',endingState:'Sela reaches the gate.',subjectMovements:[],environmentMovements:[],
   cameraDirection:[],continuity:[],dialogueDirection:[],still:false};
 
@@ -34,14 +34,14 @@ test('no timed states means no timed section',()=>{
   assert.doesNotMatch(out.positive,/Timed progression/);
 });
 
-test('a project in Stylized 3D gets the Stylized 3D direction in its video prompt',async t=>{
+test('a project in Hand-Drawn Stickman gets the Hand-Drawn Stickman direction in its video prompt',async t=>{
   const f=await app(t);
-  const setup=await sequenceControlFixture(f,{prepare:false,fullFrame:true,animated:true,productionMode:'guided',shotLengths:[7,3],duration:10,renderingStyle:'Stylized 3D'});
+  const setup=await sequenceControlFixture(f,{prepare:false,fullFrame:true,animated:true,productionMode:'guided',shotLengths:[7,3],duration:10,renderingStyle:'Hand-Drawn Stickman'});
   const report=(await f.get('/projects/'+setup.id+'/sequences')).body;
   const opening=report.openingFrameApproval.openings[0].fingerprint;
   const shot=await f.get('/projects/'+setup.id+'/sequences/video-prompt/'+opening+'?coverage=shot');
   assert.equal(shot.status,200,JSON.stringify(shot.body).slice(0,200));
-  assert.match(shot.body.positive,/animated-film aesthetic/);
+  assert.match(shot.body.positive,/hand-drawn ink/);
   assert.doesNotMatch(shot.body.positive,/digital illustration/);
-  assert.equal(shot.body.renderingStyle,'Stylized 3D');
+  assert.equal(shot.body.renderingStyle,'Hand-Drawn Stickman');
 });

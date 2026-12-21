@@ -1,35 +1,4 @@
-import {Move} from 'lucide-react';
-import {motionPlanningDefaults,motionPlanningOptions,advancedMotionPreferences,motionPlanningPrecedence,type MotionPlanning,type MotionPlanningKey} from '../shared/motion-planning.ts';
-import type {CreativeConfig} from '../shared/creative.ts';
 export type MotionBudget={budgetCheck?:{requested:number;remaining:number|null;exceeds:boolean};motionFindings?:{code:string;severity:string;detail:string}[];assets:{fingerprint:string}[];referenceReadiness?:{key:string;stage:string}[];summary:{missing:number;reusable:number};budget:number|null};
-const titles:Record<MotionPlanningKey,string>={detail:'Animation detail',stateMode:'Visual-state planning mode',facialPriority:'Facial animation priority',multiCharacterPriority:'Multi-character priority'};
-export function MotionPlanningSettings({config,disabled,onChange,budget,canCheck,checking,checkBudget}:{config:CreativeConfig;disabled:boolean;onChange:(value:MotionPlanning|undefined)=>void;budget:MotionBudget|null;canCheck:boolean;checking:boolean;checkBudget:()=>void}){
- const value=config.motionPlanning,advanced=advancedMotionPreferences(config);
- return <fieldset className="brief-card" disabled={disabled}>
-  <legend><Move size={15}/> Motion &amp; Animation</legend>
-  <label><input type="checkbox" checked={!!value} onChange={e=>onChange(e.target.checked?{...motionPlanningDefaults}:undefined)}/> Use structured motion settings</label>
-  <small>Guides future planning and regeneration. Existing scripts, scene plans and artwork stay unchanged until you explicitly replan. Turning this off keeps the existing advanced brief behavior.</small>
-  {value&&<>{(Object.keys(motionPlanningOptions) as MotionPlanningKey[]).map(key=>{
-   const options=motionPlanningOptions[key],selected=options.find(o=>o.value===value[key]);
-   return <label key={key}>{titles[key]}<select value={value[key]} onChange={e=>onChange({...value,[key]:e.target.value})}>
-    {options.map(option=><option value={option.value} key={option.value}>{option.label}</option>)}
-   </select><small>{selected?.description}</small></label>;
-  })}
-  <small>Facial priority does not enable lip-sync or facial rigging. Review unresolved required movement before approval; intentional stillness or another creative alternative must be explicit.</small>
-  <details className="soft-details"><summary>Advanced preference precedence{Object.keys(advanced).length?' — review overlapping instructions':''}</summary>
-   <p>{motionPlanningPrecedence}</p>{Object.keys(advanced).length>0&&<dl>{Object.entries(advanced).map(([key,text])=><div key={key}><dt>{key}</dt><dd>{text}</dd></div>)}</dl>}
-   <p>No advanced text is deleted. Resolve conflicting directions before starting a planning request.</p>
-  </details></>}
-  <details className="soft-details"><summary>Picture budget and artwork</summary>
-   <p>Uses the existing Asset generation budget and Maximum unique assets in the advanced production brief. No additional budget is created.</p>
-   <p>Unique pictures differ from repeated visual-state occurrences and exported video frames. Settings alone do not calculate an adaptive state range yet.</p>
-   <button type="button" disabled={!canCheck||checking} onClick={checkBudget}>{checking?'Checking saved artwork requirements…':'Check saved artwork requirements'}</button>
-   {!canCheck&&<small>Save the brief and a scene plan to check its actual requirements. Unsaved planning changes are not estimated.</small>}
-   {budget&&<MotionBudgetSummary budget={budget}/>}
-  </details>
- </fieldset>;
-}
-
 export function MotionBudgetSummary({budget}:{budget:MotionBudget}){return <div role="status">
     {budget.motionFindings?.map(f=><p key={f.code}>{f.detail}</p>)}
     <p>{budget.assets.length} unique shot artwork requirements · {budget.summary.reusable} compatible approved artwork slots · {budget.summary.missing} new shot images required.</p>
