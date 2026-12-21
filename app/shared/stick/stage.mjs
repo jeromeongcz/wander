@@ -56,7 +56,8 @@ export function validateStage(raw,{characterIds=[],characterTypes={},categories,
       riders:list(o.riders).filter(r=>cast.has(r.actor)).map(r=>({actor:r.actor,seat:Math.round(within(r.seat,0,5,0))}))};
   });
   const objects=new Map(out.objects.map(o=>[o.id,o]));
-  out.actions=list(stage.actions).map(a=>{
+  // A look only turns a head toward someone, so one aimed at a thing or at oneself is dropped, not worth losing the scene over.
+  out.actions=list(stage.actions).filter(a=>a?.kind!=='look'||(cast.has(a.at)&&a.at!==a.subject)).map(a=>{
     if(!actionKinds.includes(a.kind))fail(`unknown action "${a.kind}".`);
     if(!(a.start>=0&&a.duration>0&&a.start+a.duration<=seconds+1e-6))fail(`${a.kind} must start and end inside the ${seconds}s shot.`);
     if(a.duration<(minimum[a.kind]??0)-1e-6)fail(`${a.kind} needs at least ${minimum[a.kind]}s.`);
@@ -71,7 +72,7 @@ export function validateStage(raw,{characterIds=[],characterTypes={},categories,
     }
     if(['walk','run','drive','sail'].includes(a.kind)&&!Number.isFinite(a.targetX))fail(`${a.kind} needs targetX.`);
     if(a.kind==='path'&&!(list(a.points).length>=2&&a.points.length<=8&&a.points.every(p=>list(p).length===2&&p.every(Number.isFinite))))fail('path needs 2 to 8 points.');
-    for(const partner of [['give','hug','holdhands','push'].includes(a.kind)?a.with??'':null,a.kind==='look'?a.at??'':null])
+    for(const partner of [['give','hug','holdhands','push'].includes(a.kind)?a.with??'':null])
       if(partner!==null&&(!cast.has(partner)||partner===a.subject))fail(`${a.kind} needs another character in the shot, not "${partner}".`);
     if(a.kind==='custom'&&!movementIds.includes(a.movement))fail(`unknown movement "${a.movement}".`);
     return {...a,...(a.targetX!==undefined?{targetX:within(a.targetX,-12,12,0)}:{}),...(a.height!==undefined?{height:within(a.height,a.kind==='jump'?.2:0,a.kind==='jump'?2:6,1)}:{}),
