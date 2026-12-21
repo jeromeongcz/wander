@@ -1,0 +1,44 @@
+// Ported from wanderer engine/models.jsx; numbers and colours are unchanged.
+import {jsx,Fragment,ArtworkTreatmentContext,useArtworkTreatment,Oval,Rect,Poly,Path,Capsule,Sky,Label} from './runtime.mjs';
+import {defaultTreatment} from '../treatment.mjs';
+import {rigPose} from '../rig.mjs';
+const pairs = (points) => Array.from({ length: points.length / 2 }, (_, i) => [points[i * 2], points[i * 2 + 1]]);
+export function Shape({ shape: { type, color: c, points: p, width }, z }) {
+  if (type === "rect") return jsx(Rect, { x: (p[0] + p[2]) / 2, y: (p[1] + p[3]) / 2, w: Math.abs(p[2] - p[0]), h: Math.abs(p[3] - p[1]), c, z });
+  if (type === "ellipse") return jsx(Oval, { x: p[0], y: p[1], rx: Math.abs(p[2]), ry: Math.abs(p[3]), c, z });
+  if (type === "polygon") return jsx(Poly, { points: pairs(p), c, z });
+  return jsx(Fragment, null, pairs(p).slice(1).map((b, i) => jsx(Capsule, { key: i, a: pairs(p)[i], b, width, c, z })));
+}
+function Glow({ shape: { type, color, points: p }, z, strength = 1 }) {
+  const corners = type === "ellipse" ? [[p[0] - p[2], p[1] - p[3]], [p[0] + p[2], p[1] + p[3]]] : pairs(p), xs = corners.map((a) => a[0]), ys = corners.map((a) => a[1]);
+  const x = (Math.min(...xs) + Math.max(...xs)) / 2, y = (Math.min(...ys) + Math.max(...ys)) / 2, r = Math.max(Math.max(...xs) - Math.min(...xs), Math.max(...ys) - Math.min(...ys)) / 2;
+  return jsx(Fragment, null, [3.2, 2.3, 1.6].map((k) => jsx(Oval, { key: k, x, y, rx: r * k, c: color, opacity: 0.11 * strength, z })));
+}
+export function propCopies(prop, n, t, duration, poses = []) {
+  const progress = duration > 0 ? Math.min(1, Math.max(0, t / duration)) : 0, held = prop.holder && poses.find((p) => p.actor.id === prop.holder);
+  if (held) {
+    const { right, scale } = rigPose(held), lift = (held.actor.y ?? 0) + (held.custom ? held.custom.lift * held.custom.weight : 0);
+    return [{ x: held.x + right.hand[0] * scale, y: right.hand[1] * scale + lift, z: 1.2, rotation: 0, glow: 1 }];
+  }
+  const count = prop.repeat ?? 1, shown = prop.motion === "appear" ? Math.ceil(progress * count) : count;
+  return Array.from({ length: shown }, (_, i) => {
+    const phase = t * 2 + n + i * 0.7, end = prop.toX ?? prop.x;
+    return {
+      x: count > 1 ? prop.x + (end - prop.x) * i / (count - 1) : prop.motion === "move" ? prop.x + (end - prop.x) * progress : prop.x,
+      y: prop.y + (prop.motion === "bob" ? 0.12 * Math.sin(phase) : 0),
+      z: (prop.front ? 1.6 : -0.15) + n * 0.05 + i * 1e-4,
+      rotation: prop.motion === "sway" ? 0.07 * Math.sin(phase * 0.8) : 0,
+      glow: prop.motion === "flicker" ? 1 + 0.45 * Math.sin(t * 17 + i) * Math.sin(t * 7.3 + n) : 1
+    };
+  });
+}
+export function Props({ models = [], props = [], t = 0, duration = 1, poses = [] }) {
+  return props.map((p, n) => {
+    const model = models.find((m) => m.id === p.model);
+    if (!model) return null;
+    return propCopies(p, n, t, duration, poses).map((at, copy) => jsx("group", { key: n + "-" + copy, position: [at.x, at.y, at.z], rotation: [0, 0, at.rotation], scale: [p.scale, p.scale, 1] }, model.shapes.map((s, i) => {
+      const z = i * 7e-4;
+      return s.glow ? jsx(ArtworkTreatmentContext.Provider, { key: i, value: defaultTreatment }, jsx(Glow, { shape: s, z, strength: at.glow }), jsx(Shape, { shape: s, z: z + 3e-4 })) : jsx(Shape, { key: i, shape: s, z });
+    })));
+  });
+}

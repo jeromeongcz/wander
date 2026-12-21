@@ -1,0 +1,37 @@
+// Ported from wanderer engine/person.jsx; numbers and colours are unchanged.
+import {jsx,Fragment,ArtworkTreatmentContext,useArtworkTreatment,Oval,Rect,Poly,Path,Capsule,Sky,Label} from './runtime.mjs';
+import {Shape} from './models.mjs';
+import {rigPose} from '../rig.mjs';
+import {Animal} from './animal.mjs';
+const INK = "#1a1723";
+function Outline({ shape: { type, points: p, width }, z }) {
+  if (type === "ellipse") return jsx(Oval, { x: p[0], y: p[1], rx: Math.abs(p[2]) + 0.05, ry: Math.abs(p[3]) + 0.05, c: INK, z });
+  const q = type === "rect" ? [p[0], p[1], p[2], p[1], p[2], p[3], p[0], p[3]] : p, at = (i) => [q[i * 2], q[i * 2 + 1]], n = q.length / 2;
+  return jsx(Fragment, null, Array.from({ length: type === "line" ? n - 1 : n }, (_, i) => jsx(Capsule, { key: i, a: at(i), b: at((i + 1) % n), width: (type === "line" ? width : 0) + 0.09, c: INK, z })));
+}
+export function Part({ shapes = [], z }) {
+  return shapes.map((s, i) => jsx(Fragment, { key: i }, jsx(Outline, { shape: s, z: z + i * 7e-4 }), jsx(Shape, { shape: s, z: z + i * 7e-4 + 35e-5 })));
+}
+export function Bone({ a, b, part, z }) {
+  return jsx(Fragment, null, jsx(Capsule, { a, b, width: part.width + 0.07, c: INK, z }), jsx(Capsule, { a, b, width: part.width, c: part.color, z: z + 8e-3 }));
+}
+export function Foot({ at, angle, face, c, z }) {
+  return jsx("group", { position: [at[0], at[1] - 0.085, z], rotation: [0, 0, angle] }, jsx(Oval, { x: face * 0.1, rx: 0.26, ry: 0.13, c: INK }), jsx(Oval, { x: face * 0.1, y: 0.01, rx: 0.21, ry: 0.09, c, z: 6e-3 }));
+}
+export function Face({ design: { eyes, mouth, browColor }, pose, z }) {
+  const { t, face, talk, blink, gesture } = pose, turn = Math.max(pose.stride, gesture.turn), emotion = gesture.smile - gesture.sad - gesture.fear * 0.5;
+  const shift = face * (0.08 + 0.12 * turn), open = talk * (0.06 + 0.15 * Math.abs(Math.sin(t * 13) * Math.sin(t * 5.4 + 0.7))), s = eyes.size, y = mouth.y, w = mouth.width, curve = 0.04 + emotion * 0.12;
+  return jsx("group", { position: [shift, 0, z] }, [-1, 1].map((side) => jsx("group", { key: side, position: [side * eyes.x, eyes.y, 0] }, jsx(Capsule, { a: [-s, s * 1.55 + side * emotion * 0.06], b: [s, s * 1.55 - side * emotion * 0.06], width: 0.06, c: browColor }), blink > 0.7 ? jsx(Capsule, { a: [-s, 0], b: [s, 0], width: 0.06, c: INK, z: 2e-3 }) : jsx(Fragment, null, jsx(Oval, { rx: s, ry: s * 1.2 * (1 - 0.95 * blink), c: INK }), jsx(Oval, { rx: s * 0.75, ry: s * 0.95 * (1 - 0.95 * blink), c: "#fffdf8", z: 2e-3 }), jsx(Oval, { x: face * s * 0.2, rx: s * 0.45, ry: s * 0.6 * (1 - 0.95 * blink), c: INK, z: 4e-3 })))), talk > 0.065 ? jsx(Oval, { y, rx: w * 0.6, ry: open + 0.03, c: INK, z: 5e-3 }) : jsx(Fragment, null, jsx(Capsule, { a: [-w, y + curve], b: [0, y - curve], width: 0.05, c: INK, z: 5e-3 }), jsx(Capsule, { a: [0, y - curve], b: [w, y + curve], width: 0.05, c: INK, z: 5e-3 })));
+}
+export function GeneratedPerson({ poseState, design, z = 0.8 }) {
+  if (design.type && design.type !== "human") return jsx(Animal, { pose: rigPose(poseState), design, z });
+  const pose = rigPose(poseState), { x, face, scale, p1, p2, left, right, hipL, hipR, ankL, ankR, kneeL, kneeR, head, bodyS, torsoX, hipY, nod, actor } = pose, { limbs } = design;
+  const leg = (hip, knee, ankle, foot, at) => jsx(Fragment, null, jsx(Bone, { a: hip, b: knee, part: limbs.thigh, z: at }), jsx(Bone, { a: knee, b: ankle, part: limbs.shin, z: at + 0.011 }), jsx(Foot, { at: ankle, angle: foot.rotation, face, c: design.footColor, z: at + 0.023 }));
+  const arm = (a, at) => jsx(Fragment, null, jsx(Bone, { a: a.shoulder, b: a.elbow, part: limbs.upperArm, z: at }), jsx(Bone, { a: a.elbow, b: a.hand, part: limbs.forearm, z: at + 0.011 }), jsx("group", { position: [a.hand[0], a.hand[1], at + 0.03] }, jsx(Oval, { rx: 0.13, ry: 0.14, c: INK }), jsx(Oval, { rx: 0.095, ry: 0.105, c: design.skin, z: 4e-3 })));
+  const behind = actor.view === "back";
+  const headAt = (depth) => ({ position: [head[0], head[1], depth], rotation: [0, 0, nod + bodyS] });
+  return jsx("group", { position: [x, 0, z], scale }, jsx(Oval, { y: 0.04, rx: 0.74, ry: 0.13, c: "#4b524f", opacity: 0.28, z: -0.015 }), leg(hipL, kneeL, ankL, p1, 0.02), arm(left, 0.05), leg(hipR, kneeR, ankR, p2, 0.055), jsx("group", { ...headAt(0.092) }, jsx(Part, { shapes: design.hairBack, z: 0 })), jsx("group", { position: [torsoX, hipY, 0.14], rotation: [0, 0, bodyS] }, jsx(Part, { shapes: design.torso, z: 0 }), actor.prop === "bag" && jsx(Fragment, null, jsx(Capsule, { a: [-0.3, 0.82], b: [0.34, 0.05], width: 0.08, c: INK, z: 0.05 }), jsx(Rect, { x: 0.4, y: 0, w: 0.42, h: 0.38, c: "#b47d62", z: 0.052 }))), arm(right, 0.21), jsx("group", { ...headAt(0.29) }, jsx(Part, { shapes: design.head, z: 0 }), behind ? jsx(Part, { shapes: design.hairBack, z: 0.05 }) : jsx(Fragment, null, jsx(Face, { design, pose, z: 0.05 }), jsx(Part, { shapes: design.hairFront, z: 0.07 }))));
+}
+export function PlainStage() {
+  return jsx(Fragment, null, jsx(Sky, { c: "#b9d3df" }), jsx(Rect, { x: 0, y: 7, w: 60, h: 20, c: "#b9d3df", z: -2 }), jsx(Rect, { x: 0, y: -5, w: 60, h: 10.1, c: "#9a9184", z: -1 }));
+}
