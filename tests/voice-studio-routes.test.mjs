@@ -40,7 +40,7 @@ async function setup(t, studio = fakeStudio()) {
 test('an upload becomes a draft with a transcript and saves nothing in the library', skip, async t => {
   const { call, upload, ready } = await setup(t);
   const started = await upload();
-  assert.equal(started.status, 202, JSON.stringify(await started.clone().json()));
+  assert.equal(started.status, 201, JSON.stringify(await started.clone().json()));
   const { draftId, jobId, seconds } = await started.json();
   assert.ok(draftId && jobId && seconds > 8);
   const status = await ready(draftId);

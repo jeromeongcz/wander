@@ -67,6 +67,10 @@ function transfer(path:string,file:File,mime:string,allowed:string[],message:str
 }
 
 /** Audio Production library: any audio or video the server's own limits allow. The server checks the contents; this only avoids sending a file it will refuse. */
+/** A recording or video for Voice Cloning. The server keeps only a short sample, never the file. */
+export function uploadVoiceSample(file:File,mime:string,maxBytes:number,onProgress:(done:number,total:number)=>void,onXhr?:(xhr:XMLHttpRequest)=>void){
+  return transfer('/audio-production/voice-studio/intake',file,mime,[mime],'Choose an audio file (WAV, MP3, M4A, FLAC, OGG) or a video file (MP4, MOV, WebM), under 500 MB.',onProgress,{},onXhr,maxBytes);
+}
 export function uploadLibraryFile(file:File,mime:string,maxBytes:number,onProgress:(done:number,total:number)=>void,onXhr?:(xhr:XMLHttpRequest)=>void){
   return transfer('/audio-production/library',file,mime,[mime],'Choose an audio or video file.',onProgress,{},onXhr,maxBytes);
 }

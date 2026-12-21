@@ -578,7 +578,7 @@ export async function start({port=4318, dir=join(mainDir,'workspace'), developme
           const jobId=intakeJobs.startJob('Listening to a recording','Transcribing the sample',1);
           void voiceStudioIntake.whenReady(draft.draftId).then(()=>{const now=voiceStudioIntake.status(draft.draftId);
             if(now?.state==='ready')intakeJobs.endJob(jobId,'completed','Transcript ready',null,1);else intakeJobs.endJob(jobId,'failed','Could not listen',now?.error??'The sample was discarded.');});
-          return reply(res,202,{...draft,jobId});
+          return reply(res,201,{...draft,jobId});
         }
         if(vsIntake&&vsIntake[1]&&!vsIntake[2]&&method==='GET'){
           const found=voiceStudioIntake.status(vsIntake[1]);if(!found)throw new Fault(404,'This sample is no longer available. Upload it again.');return reply(res,200,found);
