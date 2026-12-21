@@ -23,7 +23,7 @@ test('a scene or all scenes shows every shot, and a shot can be picked alone',as
   const open=list=>list.evaluateAll(l=>l.map(d=>d.open));
   await scenes.first().waitFor({timeout:20000});
   assert.deepEqual(await open(scenes),[false],'all scenes starts with one closed toggle per scene');
-  assert.match(await scenes.first().locator(':scope>summary').innerText(),/8s · 2 shots/);
+  assert.match(await scenes.first().locator(':scope>summary').innerText(),/8s · 2 shots · 2 actions/);
   await scenes.first().locator(':scope>summary').click();
   await folds.nth(1).waitFor();
   await scene.click();

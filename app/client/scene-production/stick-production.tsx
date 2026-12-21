@@ -70,10 +70,11 @@ export function StickProduction({production,references}:{production:Production;r
     {play.error?<div role="alert"><p className="error">{play.error}</p><button type="button" onClick={()=>void load()}>Retry preview</button></div>
       :edited.data&&play.key===key?<SequencePlayer data={tab==='Approval'?play.data!:edited.data} format={project.format} title={showWhole?'Scene Preview':'Shot Preview'}/>:<Progress label="Loading preview"/>}
   </div>;
-  const actionCount=(stage:unknown)=>{const n=(stage as {actions?:unknown[]}|undefined)?.actions?.length??0;return n+(n===1?' action':' actions');};
+  const actionsIn=(stage:unknown)=>(stage as {actions?:unknown[]}|undefined)?.actions?.length??0;
+  const counted=(n:number,word:string)=>n+' '+word+(n===1?'':'s');
   const foldHead=(over:string,title:string,meta:string)=><><span><small>{over}</small><strong>{title}</strong><small>{meta}</small></span><ChevronDown size={24} aria-hidden="true"/></>;
   const shotFold=(q:(typeof inScene)[number])=><details key={q.id} className="stage-fold stage-shot">
-    <summary>{foldHead(shotLabel(sheet,q.id),q.title,q.seconds+'s · '+actionCount(q.stage))}</summary>
+    <summary>{foldHead(shotLabel(sheet,q.id),q.title,q.seconds+'s · '+counted(actionsIn(q.stage),'action'))}</summary>
     <StickStageEditor production={production} shot={q} onPreview={preview_}/></details>;
   const approval=!decision?'':decision.approved?'Approved':decision.ready?(decision.motionReviewed?'Ready to approve':'Needs motion review'):'Blocked';
 
@@ -98,7 +99,7 @@ export function StickProduction({production,references}:{production:Production;r
         {tab==='Motion & Animation'&&<>{player}{picked?<StickStageEditor key={picked.id} production={production} shot={picked} onPreview={preview_} openActions/>
             :scene?inScene.map(shotFold)
             :[...new Set(inScene.map(q=>q.sceneId))].map((id,at)=>{const own=inScene.filter(q=>q.sceneId===id);
-              return <details key={id} className="stage-fold stage-scene"><summary>{foldHead('Scene '+(at+1),own[0]!.sceneTitle,own.reduce((n,q)=>n+q.seconds,0)+'s · '+own.length+(own.length===1?' shot':' shots'))}</summary>
+              return <details key={id} className="stage-fold stage-scene"><summary>{foldHead('Scene '+(at+1),own[0]!.sceneTitle,own.reduce((n,q)=>n+q.seconds,0)+'s · '+counted(own.length,'shot')+' · '+counted(own.reduce((n,q)=>n+actionsIn(q.stage),0),'action'))}</summary>
                 <div className="stage-fold-body">{own.map(shotFold)}</div></details>;})}
           {planShots&&(picked||scene)&&<button type="button" disabled={!online||!!work} onClick={()=>planShots(current.sceneId)}>Regenerate or refine shots in Creative Studio</button>}</>}
         {tab==='Audio & Effects'&&<>{preview&&<SequencePlayer data={preview} format={project.format} seek={timelineSeek} onPosition={setTimelinePosition}/>}<AudioEffectsPanel production={production}/><CaptionsPanel production={production}/></>}
