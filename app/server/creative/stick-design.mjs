@@ -1,4 +1,5 @@
 /** The design step: AI draws each character, prop and place as flat shapes. Data only, and cleaned before it is kept. */
+import {decodePlan} from './schema.mjs';
 import {charactersSchema,modelsSchema,characterRules,shapeRules,characterSchema} from '../../shared/stick/models.mjs';
 import {cleanDesigns} from '../../shared/stick/designs.mjs';
 import {effectKinds} from '../../shared/stick/effects.mjs';
@@ -41,7 +42,8 @@ export function stickDesignSchema(ids){
   return {type:'object',additionalProperties:false,required:['characters','models','effects'],properties:{effects:{type:'array',items:effect,maxItems:9},
     characters:{...charactersSchema,items:named(characterSchema),maxItems:24},models:{...modelsSchema,items:named(modelsSchema.items),maxItems:40}}};
 }
-export function compileStickDesigns(raw,draft,ids,notes=[]){
+export function compileStickDesigns(result,draft,ids,notes=[]){
+  const raw=decodePlan(result);
   const targets=chosen(draft,ids),clean=cleanDesigns({characters:raw?.characters,models:raw?.models,
     // The kind comes from the id that was asked for, never from the answer.
     effects:(Array.isArray(raw?.effects)?raw.effects:[]).map(e=>({...e,kind:targets.effects.find(t=>t.id===e?.id)?.kind,name:undefined}))});

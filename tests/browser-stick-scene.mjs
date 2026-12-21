@@ -25,6 +25,8 @@ test('a drawn shot is staged, played, reviewed and approved in Scene Production'
   // A gallery: each card shows its picture with its buttons underneath, with nothing to open first.
   const card=references.getByRole('group',{name:'Mira'});
   await card.locator('canvas').waitFor();
+  await card.getByText('Character',{exact:true}).waitFor();
+  await references.getByRole('group',{name:'Forest'}).getByText('Environment',{exact:true}).waitFor();
   await card.getByRole('button',{name:'Revoke'}).click();
   await references.getByText('draft',{exact:true}).first().waitFor({timeout:10000});
   await references.getByRole('button',{name:'Approve',exact:true}).click();

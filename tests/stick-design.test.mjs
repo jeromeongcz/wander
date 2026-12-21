@@ -119,3 +119,8 @@ test('references are designed through the server, saved, approved by hand, and g
   const gone=await fetch(api+'/stick-library/'+kept.body.id,{method:'DELETE',headers:{'x-wanderer':'1'}});
   assert.equal(gone.status,200);
 });
+
+test('an answer that arrives as JSON text, as Codex sends it, is read like any other',()=>{
+  const next=compileStickDesigns(JSON.stringify(answer),draft,['mira','lamp','place-grove']);
+  assert.deepEqual([next.stickDesigns.characters.length,next.stickDesigns.models.length],[1,2]);
+});

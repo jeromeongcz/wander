@@ -10,6 +10,7 @@ import { Progress } from './progress.tsx';
 
 type Kind='character'|'object'|'place'|'effect';
 type Design={id:string};
+const kindLabel:Record<Kind,string>={character:'Character',object:'Object',place:'Environment',effect:'Effect'};
 export function StickPreview({kind,designs,id,style,label}:{kind:Kind;designs:NonNullable<Draft['stickDesigns']>;id:string;style:string;label:string}){
   const canvas=useRef<HTMLCanvasElement>(null),[failed,setFailed]=useState('');
   useEffect(()=>{
@@ -59,7 +60,7 @@ export function StickReferences({draft,change,style,design,projectId}:{projectId
       // An undesigned character is drawn anyway, as the built-in figure; other things have nothing to show yet.
       return <div className="ref-tile" key={t.id} role="group" aria-label={t.name}>
         {current||t.kind==='character'?<StickPreview kind={t.kind} designs={shownDesigns} id={t.id} style={style} label={t.name}/>:<span className="ref-blank" aria-hidden="true"><Package size={28}/></span>}
-        <strong>{t.name}</strong><span className={'vi-pill '+(approved?'approved':'draft')}>{current?(approved?'approved':'draft'):'not designed'}</span>
+        <span className="ref-kind">{kindLabel[t.kind]}</span><strong>{t.name}</strong><span className={'vi-pill '+(approved?'approved':'draft')}>{current?(approved?'approved':'draft'):'not designed'}</span>
         <div className="ref-actions">
           {current&&<input maxLength={500} value={notes[t.id]??''} aria-label={'Change request for '+t.name} placeholder="Change request" onChange={e=>setNotes({...notes,[t.id]:e.target.value})}/>}
           <button type="button" className="ai-button" onClick={()=>design([t.id],current?notes[t.id]??'':'')}><Sparkles size={15}/> {!current?'Design':notes[t.id]?.trim()?'Refine':'Regenerate'}</button>
