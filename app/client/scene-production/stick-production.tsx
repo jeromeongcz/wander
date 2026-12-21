@@ -79,6 +79,7 @@ export function StickProduction({production}:{production:Production}){
       {statsSlot?createPortal(<ProductionStats production={production}/>,statsSlot):null}
       {work&&<Progress label={work}/>}
       {status&&<p role="status">{status}</p>}
+      {sheet.needsRegeneration&&<p role="status" className="message">Some scenes were planned with pictures. Regenerate them in Creative Studio to draw them as stickman. Your files are kept.</p>}
       {error&&<p role="alert" className="error" data-production-error>{error}</p>}
       {!current?<div><p className="muted">This scene has no shots yet.</p>
         {planShots&&<button type="button" className="primary" disabled={!online||!!work} onClick={()=>planShots(scene)}>Generate shots in Creative Studio</button>}</div>:<>

@@ -57,6 +57,7 @@ import {timingBlockedShotIds} from '../../shared/creative-readiness.ts';
 import {createMotionEffects} from './motion-effects.mjs';
 
 const err=(code,text)=>new CreativeError(code,text);
+const regenerate='Regenerate this scene to draw it as stickman.';
 export const isSequencePlan=draft=>!!draft?.scenes?.some(s=>s.production?.shots?.some(q=>q.sequences?.length||q.stage));
 
 /** The languages a cloned voice can narrate in, with the code the voice engine uses. Anything but English is an experiment. */
@@ -1140,8 +1141,8 @@ export function createSequenceProduction({store,creative,imagegen,publish,media,
   const stickChoices=id=>Object.fromEntries(all('SELECT s.kind,s.asset_id,s.gain FROM sequence_stick_sounds s JOIN audio_library l ON l.id=s.asset_id WHERE s.project_id=?',id).map(r=>[r.kind,{assetId:r.asset_id,gain:r.gain}]));
   const stickSoundSheet=(id,draft)=>draft.scenes?.some(s=>s.production?.shots.some(q=>q.stage))?{choices:stickChoices(id),
     library:all("SELECT l.id,a.name FROM audio_library l JOIN assets a ON a.id=l.id WHERE a.mime LIKE 'audio/%' ORDER BY l.created DESC")}:undefined;
-  const stickSheet=draft=>draft.scenes?.some(s=>s.production?.shots.some(q=>q.stage))?{stickDesigns:draft.stickDesigns??{characters:[],models:[],movements:[],effects:[],approved:{}},
-    stickCast:draft.characters.map(c=>({id:c.identity?.id,name:c.name}))}:{};
+  const stickSheet=draft=>({stickDesigns:draft.stickDesigns??{characters:[],models:[],movements:[],effects:[],approved:{}},
+    stickCast:draft.characters.map(c=>({id:c.identity?.id,name:c.name})),needsRegeneration:!!draft.scenes?.some(s=>s.production?.shots.some(q=>!q.stage))});
   function setStickSound(id,body){
     load(id);
     const {kind,assetId,gain=1}=body??{};
@@ -2110,6 +2111,8 @@ export function createSequenceProduction({store,creative,imagegen,publish,media,
     }
     const clipShotIds=new Set(all('SELECT shot_id,fingerprint,start_seconds,end_seconds FROM shot_video_sources WHERE project_id=?',id)
       .filter(row=>clipCurrent(id,row.fingerprint,'shot',row.start_seconds,row.end_seconds)).map(row=>row.shot_id));
+    // Shots planned as pictures cannot be drawn; their files and records are left alone.
+    if(loaded.draft.scenes.some(s=>(s.production?.shots??[]).some(q=>!q.stage&&(!scope.shotId||q.id===scope.shotId)&&(!scope.sceneId||s.production.id===scope.sceneId))))throw new CreativeError(409,regenerate);
     const shots=compileShots(loaded.draft,loaded.plan,alphaVersions(loaded),{...scope,allowAudio:true,adjustments:loaded.adjustments,attachments,fps,clipShotIds,visualEffects:motionEffects.rows(id),style:migrateVisualConfig(loaded.config,loaded.draft.artDirection?.fields).renderingStyle});
     const audio=audioRows(id,loaded,scope);
     const styles=captionStyles(id),kindLevels=levelsOf(id),sounds=stickChoices(id);
@@ -2340,6 +2343,7 @@ export function createSequenceProduction({store,creative,imagegen,publish,media,
     return {message:'Motion and continuity review saved.'};
   }
   function approveShots(id,body){
+    if(load(id).draft.scenes.some(s=>(s.production?.shots??[]).some(q=>!q.stage&&(!body?.shotId||q.id===body.shotId)&&(!body?.sceneId||s.production.id===body.sceneId))))throw err(409,regenerate);
     const fps=body?.fps??outputRate(id),status=approvalStatus(id,fps),rows=status.shots.filter(s=>(!body?.sceneId||body.sceneId===s.sceneId)&&(!body?.shotId||body.shotId===s.id));
     if(!rows.length)throw err(404,'Choose a saved scene or shot.');
     const hasScope=body?.shotId||body?.sceneId;

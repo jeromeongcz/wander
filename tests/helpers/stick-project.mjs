@@ -50,5 +50,5 @@ export async function stickProject(t){
   await run({stage:'scene-shots',sceneId});
   await ok(creative+'approve-scene',{version:(await doc()).version,sceneId});
   await ok(creative+'approve',{version:(await doc()).version,continue:true,confirmSources:true});
-  return {url,call,ok,id,sceneId,who,doc};
+  return {url,dir,call,ok,id,sceneId,who,doc};
 }
