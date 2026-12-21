@@ -1,3 +1,13 @@
+## Three.js stickman drawing: phase C (branch feature/threejs-stickman)
+
+- Scene planning now asks the AI for a stage per shot (cast, timed actions, camera, weather, comic marks, crowd) instead of picture states. Speech allocation is unchanged. Impossible actions are refused with the shot named.
+- Visual Identity has Three.js references: design, refine, regenerate and approve characters, props, locations and atmosphere effects. A scene plan or shot using an unapproved design cannot be approved.
+- Stickman design library (Assets, Stickman Designs): save from a project, add a copy to another, delete. New additive tables stick_library and sequence_stick_sounds.
+- Automatic footsteps, vehicle engines and rain use recordings chosen from the audio library (Audio & Effects, Automatic sounds). None are shipped. A recording shorter than its event ends early; it is not looped.
+- Tests of the removed picture-state planning were deleted or rewritten. Stored motion planning settings are accepted but no longer change the planning request.
+- The full suite has no failures on this Windows machine that main lacks, apart from backup and transfer tests that failed until the two new tables were registered; those 66 files were rerun and add none.
+- Not checked: a live AI provider, the Automatic sounds card on screen, and listening to an exported video with these sounds.
+
 ## Three.js stickman drawing: phases A and B (branch feature/threejs-stickman)
 
 - Shots that carry a stage are drawn with Three.js in both preview and MP4 export: six stickman styles, animal flight and jumps, vehicles, living settings, shot sizes, expressions, mouth movement from recordings, interactions, time of day, transitions, comic marks and crowds.
