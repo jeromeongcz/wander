@@ -1,6 +1,7 @@
 /** One moment of a shot as flat shapes plus the view. Pure: same inputs, same drawing. */
 import {actorPose} from './motion.mjs';
 import {dressPlace} from './dressing.mjs';
+import {spread,setDown} from './placement.mjs';
 import {cameraPose} from './camera.mjs';
 import {artTreatment,variantStyleIds} from './treatment.mjs';
 import {jsx,resolve,ArtworkTreatmentContext,Oval,Poly,Rect} from './art/runtime.mjs';
@@ -32,6 +33,11 @@ function Shoulder({view,w,h,side,color}){
     jsx(Oval,{x,y,rx:r*1.08,ry:r,c:ink,z:3.01}),jsx(Oval,{x,y:y+r*.04,rx:r*.98,ry:r*.9,c:'#292332',z:3.02})];
 }
 // A stool under a sitting person, so the pose never looks like floating.
+function Table({lo,hi,top}){
+ const wood='#a5713f',ink='#1a1723',x=(lo+hi)/2,w=hi-lo;
+ return [jsx(Rect,{x,y:top-.1,w:w+.1,h:.24,c:ink,z:1.55}),jsx(Rect,{x,y:top-.09,w,h:.14,c:wood,z:1.551}),
+  [lo+.2,hi-.2].map(leg=>jsx(Rect,{key:leg,x:leg,y:(top-.2)/2,w:.16,h:top-.2,c:ink,z:1.549}))];
+}
 function Seat({x,y,size}){
  const wood='#8a6a4b',ink='#3a3038';
  return [jsx(Rect,{x,y:y+.86*size,w:.96*size,h:.2*size,c:ink,z:.66}),jsx(Rect,{x,y:y+.86*size,w:.86*size,h:.11*size,c:wood,z:.661}),
@@ -44,13 +50,14 @@ export function buildStage(stage,designs,style,t,seconds,cues,w,h){
   const actions=stage.actions??[];
   const objects=(stage.objects??[]).flatMap(object=>{const model=designs.models?.find(m=>m.id===object.model);return model?[{object,model,pose:objectPose(object,model,actions,t)}]:[]});
   const seated=new Map(objects.flatMap(({object,model,pose})=>(object.riders??[]).map(r=>[r.actor,seatPoint(object,model,pose,r.seat)])));
-  const actors=(stage.actors??[]).map((actor,i)=>({seed:i+1,...actor,look:designs.looks?.[actor.id]??designs.cast?.indexOf(actor.id)??-1,riding:seated.has(actor.id),head:heads[designs.characters?.find(c=>c.id===actor.id)?.type]}));
+  const actors=spread((stage.actors??[]).map((actor,i)=>({seed:i+1,...actor,look:designs.looks?.[actor.id]??designs.cast?.indexOf(actor.id)??-1,riding:seated.has(actor.id),head:heads[designs.characters?.find(c=>c.id===actor.id)?.type]})),actions);
   const scene={duration:seconds,actors,actions,cues,objects:objects.map(({object,model})=>({id:object.id,...objectBounds(object,model,actions)})),camera:stage.camera,shot:stage.shot,focus:stage.focus,environment:stage.environment,effect:stage.effect};
   const {poses,holders}=interact(actors.map(actor=>{
     const pose=actorPose(actor,scene,t,designs.movements),seat=seated.get(actor.id);
     // A rider sits with their hips on the seat, wherever the vehicle is.
     return seat?{...pose,x:seat[0],sitting:1,stride:0,movement:null,actor:{...actor,y:seat[1]-1*actor.scale}}:pose;
   }),actions,t,{});
+  const placedProps=setDown((stage.props??[]).map(prop=>holders[prop.model]?{...prop,holder:holders[prop.model]}:prop),designs.models??[],stage.environment);
   const environmentLook=daylight(stage.time,style,artTreatment(style,'environment')),actorLook=artTreatment(style,'actor');
   const set=soft?settings.soft:settings.bold,Environment=set[stage.environment]??set.village;
   const Person=soft?Soft.StickPerson:Bold.StickPerson;
@@ -78,7 +85,8 @@ export function buildStage(stage,designs,style,t,seconds,cues,w,h){
     stage.environment!=='village'||soft||variant?decor(stage.environment,environmentLook):decor('village',environmentLook),
     // The project's own design of this location stands behind everything placed in it.
     designs.models?.some(m=>m.id===stage.place)&&jsx(Props,{models:designs.models.map(m=>m.id===stage.place?{...m,shapes:dressPlace(m.shapes,stage.environment)}:m),props:[{model:stage.place,x:0,y:0,scale:1}],t,duration:seconds,poses}),
-    jsx(Props,{models:designs.models,props:stage.props?.map(prop=>holders[prop.model]?{...prop,holder:holders[prop.model]}:prop),t,duration:seconds,poses}),
+    placedProps.tables.map(table=>treated(environmentLook,jsx(Table,table))),
+    jsx(Props,{models:designs.models,props:placedProps.props,t,duration:seconds,poses}),
     stage.crowd&&treated(environmentLook,crowdElements(stage.crowd,t,actors.length+1,style)),
     poses.map(pose=>pose.sitting>.6&&!pose.actor.riding&&!heads[designs.characters?.find(c=>c.id===pose.actor.id)?.type]&&pose.actor.id!==over?.id&&
       treated(environmentLook,jsx(Seat,{x:pose.x-(pose.face<0?-1:1)*.08*pose.actor.scale,y:pose.actor.y??0,size:pose.actor.scale}))),
