@@ -29,13 +29,16 @@ export function cleanCharacters(input){
    hairBack:cleanShapes(c.hairBack,20),head,hairFront:cleanShapes(c.hairFront,20),torso}];
  });
 }
+export const objectCategories=['object','land','water','air'],spins=['wheel','propeller'];
 export function cleanModels(input){
  const seen=new Set();
  return list(input,16).flatMap(m=>{
   const id=name(m?.id);if(!/^[\w-]+$/.test(id)||seen.has(id))return [];
   const shapes=cleanShapes(m.shapes);
   if(!shapes.length)return [];
-  seen.add(id);return [{id,name:name(m.name)||id,shapes}];
+  const parts=list(m.parts,8).flatMap(p=>{const moving=cleanShapes(p?.shapes,20),pivot=list(p?.pivot,2);return moving.length&&pivot.length===2&&spins.includes(p.spin)?[{shapes:moving,pivot:pivot.map(n=>clamp(n,-20,20,0)),spin:p.spin}]:[]});
+  const seats=list(m.seats,6).filter(s=>Array.isArray(s)&&s.length===2&&s.every(Number.isFinite)).map(s=>s.map(n=>clamp(n,-20,20,0)));
+  seen.add(id);return [{id,name:name(m.name)||id,shapes,...(objectCategories.includes(m.category)?{category:m.category}:{}),...(parts.length?{parts}:{}),...(seats.length?{seats}:{})}];
  });
 }
 export const propMotions=['none','bob','sway','move','flicker','appear'];

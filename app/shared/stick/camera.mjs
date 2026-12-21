@@ -2,17 +2,18 @@ import {actorPose,ease} from './motion.mjs';
 /** Calculate safe bounds for all actor routes, not just the current root. A locked camera stays locked. */
 export function sceneBounds(scene){
  let lo=Infinity,hi=-Infinity,top=0;
- for(const a of scene.actors){const positions=[a.x,...scene.actions.filter(m=>m.subject===a.id&&['walk','run'].includes(m.kind)).map(m=>m.targetX)];
+ for(const a of scene.actors.filter(a=>!a.riding)){const positions=[a.x,...scene.actions.filter(m=>m.subject===a.id&&['walk','run'].includes(m.kind)).map(m=>m.targetX)];
   const air=scene.actions.filter(m=>m.subject===a.id&&['fly','jump'].includes(m.kind));
   positions.push(...air.map(m=>m.targetX??a.x));
   for(const m of air)top=Math.max(top,(m.height??1)+2.5*a.scale);
   const margin=1.55*a.scale+.28;lo=Math.min(lo,...positions.map(x=>x-margin));hi=Math.max(hi,...positions.map(x=>x+margin));top=Math.max(top,4.5*a.scale+.4);}
+ for(const o of scene.objects??[]){lo=Math.min(lo,o.lo);hi=Math.max(hi,o.hi);top=Math.max(top,o.top);}
  return Number.isFinite(lo)?{lo,hi,top}:{lo:-2.9,hi:2.9,top:4.9};
 }
 export function cameraPose(scene,t,width,height){
  const b=sceneBounds(scene),center=(b.lo+b.hi)/2,span=Math.max(5.8,b.hi-b.lo);
  const aspect=width/height,viewHeight=Math.max(7.1,b.top+2.7,span/aspect),base=height/viewHeight;
- const current=scene.actors.map(a=>({...actorPose(a,scene,t),margin:1.55*a.scale+.28}));
+ const current=[...scene.actors.filter(a=>!a.riding).map(a=>({...actorPose(a,scene,t),margin:1.55*a.scale+.28})),...(scene.objects??[]).map(o=>o.at(t))];
  const lo=current.length?Math.min(...current.map(a=>a.x-a.margin)):b.lo,hi=current.length?Math.max(...current.map(a=>a.x+a.margin)):b.hi;
  let zoom=base,x=center;
  if(scene.camera==='track'&&current.length)x=(lo+hi)/2;
