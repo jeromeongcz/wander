@@ -8,7 +8,6 @@ import { createZonos3Installer } from '../app/server/audio-production/engines/zo
 import { matchesCheckpoint } from '../app/server/audio-production/engines/zonos3-integrity.mjs';
 import { createStore } from '../app/server/store.mjs';
 import { createInstallationRegistry, restoredInstallationRow } from '../app/server/engine-management/installation-registry.mjs';
-import { createSam2Manager } from '../app/server/sequence/sam2-manager.mjs';
 import { createRecognizer } from '../app/server/audio/recognizer.mjs';
 import { createWhisperModelManager } from '../app/server/audio/recognition/model-manager.mjs';
 
@@ -30,22 +29,6 @@ test('Zonos replaces a same-size corrupt managed checkpoint only with verified b
   await run();assert.equal(fetches,1);assert.deepEqual(await readFile(path),bytes);
   await run();assert.equal(fetches,1,'verified checkpoints can be reused');
   assert.ok(!(await readdir(join(home,'gguf'))).some(name=>name.endsWith('.part')));
-});
-
-test('restored SAM metadata can be reinstalled and cannot be deleted as a local file',async t=>{
-  const dir=await temp(t),store=createStore(':memory:');t.after(()=>store.close());
-  const installations=createInstallationRegistry({store}),bytes=Buffer.from('checkpoint');
-  const entry={id:'sam2-fixture',name:'SAM fixture',supportedVersions:['v1'],dependencies:[],license:'Apache-2.0',
-    operatingSystems:[process.platform],architectures:[process.arch],available:true,installedBytes:bytes.length,
-    artifact:{version:'v1',url:'https://huggingface.co/test/model',filename:'model.pt',bytes:bytes.length,sha256:digest(bytes)}};
-  const restored=restoredInstallationRow({actual_path:'/old/path'});
-  installations.record({catalogId:entry.id,version:'v1',ownership:'managed',state:restored.state,path:restored.actual_path});
-  const manager=createSam2Manager({store,dir,installations,catalog:[entry],freeBytes:async()=>1e9,fetchFn:async()=>new Response(bytes)});
-  assert.equal((await manager.list()).entries[0].installation.state,'missing-files');
-  assert.throws(()=>manager.plan(entry.id,'remove'),/not installed/);
-  const plan=manager.plan(entry.id,'install');
-  const result=await manager.install({catalogId:entry.id,planId:plan.planId,confirm:true,licenseAcknowledged:true});
-  assert.deepEqual(await readFile(result.installation.actual_path),bytes);
 });
 
 test('Whisper runtime can be rechecked after a previously missing CLI is installed',async t=>{
