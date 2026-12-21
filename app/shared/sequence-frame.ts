@@ -1,5 +1,6 @@
 import {isSubjectMotion,type SubjectMotionKind,type SubjectMotionOptions} from './subject-motion.ts';
 import {subjectMotionFrame} from './subject-motion-render.ts';
+import {renderNodes} from './stick/render.ts';
 import {maskEffectBounds} from './mask-effect-bounds.ts';
 import {drawSubjectEffect,isSubjectRenderKind,type SubjectEffectKind} from './subject-effects.ts';
 export type Crop={x:number;y:number;width:number;height:number;w:number;h:number};
@@ -86,6 +87,8 @@ function subjectFrameFor(image:CanvasImageSource,src:string,shot:SequenceShot,ti
   return subjectMotionFrame(image,mask,effect.kind,effect.motionOptions,time-effect.start,effect.end-effect.start,w,h);
 }
 export function drawSequence(ctx:CanvasRenderingContext2D,w:number,h:number,shot:SequenceShot,images:ReadonlyMap<string,CanvasImageSource>,time:number){
+  // Phase A proof only: a moving circle. Task 4 replaces it with the real stage drawing.
+  if((shot as {stage?:unknown}).stage){renderNodes(ctx,w,h,{x:0,y:0,zoom:h/10,background:'#b3c7c8'},[{kind:'oval',x:-5+10*time/shot.seconds,y:0,rx:1.5,ry:1.5,color:'#1a1723',z:0}]);return 0;}
   const localTime=time;
   time+=shot.sourceOffset??0;
   ctx.fillStyle='#101922';ctx.fillRect(0,0,w,h);

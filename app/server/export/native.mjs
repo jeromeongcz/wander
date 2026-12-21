@@ -318,12 +318,13 @@ export async function renderNative(snapshot,{dir,media,signal,progress}){
     }
   }
   mediaMarkup+=masterAudio;
+  // The bundle is over HyperFrames' 1 MB lint limit (Three.js), so the page declares the timeline registry itself.
   await writeFile(join(dir,'index.html'),`<!doctype html><html lang="en"><head><meta charset="utf-8">
 <style>body{margin:0;background:#101019}#root{position:relative;width:${w}px;height:${h}px;overflow:hidden}.picture,#preview{position:absolute;inset:0;width:100%;height:100%;object-fit:contain}#preview{z-index:2;pointer-events:none}</style><title>WanderHub export</title></head>
 <body><div id="root" data-composition-id="wanderer" data-start="0" data-duration="${sec(timed.duration)}" data-width="${w}" data-height="${h}">
 ${mediaMarkup}
 <canvas id="preview" class="clip" data-start="0" data-duration="${sec(timed.duration)}" data-track-index="0" width="${w}" height="${h}"></canvas>
-</div><script src="gsap.js"></script><script type="module" src="scene.js"></script></body></html>`);
+</div><script src="gsap.js"></script><script>window.__timelines={}</script><script type="module" src="scene.js"></script></body></html>`);
   const destination=join(dir,'result.mp4');
   const environment={...env(),HYPERFRAMES_NO_TELEMETRY:'1',DO_NOT_TRACK:'1',
     XDG_CACHE_HOME:join(dir,'cache'),HYPERFRAMES_RENDER_LOCK_DIR:join(dirname(dir),'locks')};
