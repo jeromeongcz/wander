@@ -37,3 +37,11 @@ export function setDown(props,models,environment){
   }
   return {props:out,tables:tables.map(t=>({lo:t.lo-.2,hi:t.hi+.2,top}))};
 }
+
+// Plates set out mean a meal: everyone sits at one table with a cloth, turned towards it.
+export function dine({props,tables},models,actors,actions){
+  const served=props.some(p=>p.y>.5&&!p.holder&&/plate|bowl/i.test(models.find(m=>m.id===p.model)?.name??''));
+  if(!served||!tables.length||!actors.length||actions.some(a=>placed.includes(a.kind)||a.kind==='stand'||a.kind==='lie'))return {actors,tables};
+  const lo=Math.min(...tables.map(t=>t.lo),...actors.map(a=>a.x-.6)),hi=Math.max(...tables.map(t=>t.hi),...actors.map(a=>a.x+.6)),middle=(lo+hi)/2;
+  return {actors:actors.map(a=>a.riding?a:{...a,seated:true,face:a.x>middle+.1?-1:1}),tables:[{lo,hi,top,cloth:true}]};
+}

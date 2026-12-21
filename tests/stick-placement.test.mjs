@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {spread,setDown} from '../app/shared/stick/placement.mjs';
+import {spread,setDown,dine} from '../app/shared/stick/placement.mjs';
 
 const actor=(id,x,scale=1)=>({id,x,scale});
 const model=(id,name,w,h)=>({id,name,shapes:[{type:'rect',color:'#888888',points:[-w/2,0,w/2,h],width:0}]});
@@ -28,4 +28,17 @@ test('furniture stays as designed, and nothing gets a table outdoors or in a han
   const out=setDown([prop('tin',0)],models,'village');
   assert.equal(out.props[0].y,0);assert.ok(out.props[0].scale<1);assert.equal(out.tables.length,0);
   assert.equal(setDown([prop('tin',0,{y:.8,holder:'a'})],models,'room').tables.length,0);
+});
+
+test('plates set out indoors seat everyone at one table, facing each other',()=>{
+  const plates=[model('pl','plate',1.6,.3)],two=[actor('a',-1.4),actor('b',1.4)];
+  const meal=dine(setDown([prop('pl',-.8),prop('pl',.8)],plates,'room'),plates,two,[]);
+  assert.deepEqual(meal.actors.map(a=>[a.seated,a.face]),[[true,1],[true,-1]]);
+  assert.equal(meal.tables.length,1);assert.ok(meal.tables[0].lo<-1.4&&meal.tables[0].hi>1.4);assert.ok(meal.tables[0].cloth);
+});
+test('nobody is sat down without plates, or while walking or standing up',()=>{
+  const plates=[model('pl','plate',1.6,.3)],one=[actor('a',-1)],set=setDown([prop('pl',0)],plates,'room');
+  for(const kind of ['walk','stand','hug'])assert.ok(!dine(set,plates,one,[{subject:'a',kind}]).actors[0].seated,kind);
+  assert.ok(!dine(setDown([prop('tin',0)],models,'room'),models,one,[]).actors[0].seated);
+  assert.ok(!dine(setDown([prop('pl',0)],plates,'village'),plates,one,[]).actors[0].seated);
 });
