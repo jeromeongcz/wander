@@ -4,7 +4,6 @@ import {createPortal} from 'react-dom';
 import {request} from '../api.ts';
 import {runLifecycle} from '../action-lifecycle.ts';
 import {Progress} from '../progress.tsx';
-import {oneOf,useRemembered} from '../remember.ts';
 import {SceneNavigator} from '../scene-navigator.tsx';
 import {StickPreview} from '../stick-references.tsx';
 import {designKey} from '../../shared/stick/designs.mjs';
@@ -15,15 +14,11 @@ import {ProductionStats} from './production-stats.tsx';
 import {ProductionDialogs} from './production-dialogs.tsx';
 import {StickStageEditor} from './stick-stage-editor.tsx';
 import {shotLabel,type Preview} from './production-types.ts';
-import type {Production} from './use-production.ts';
-
-const tabs=['Plan','References','Motion & Animation','Audio & Effects','Approval'] as const;
-type Tab=typeof tabs[number];
+import {stickTabs,type Production} from './use-production.ts';
 
 /** Scene Production for drawn shots: the pictures are the animation itself, so there is nothing to upload or approve frame by frame. */
 export function StickProduction({production}:{production:Production}){
-  const {project,sheet,base,fps,busy,act,work,error,status,scene,shot,setScene,setShot,resetScopeFeedback,planning,onPlanShots,statsSlot,online}=production;
-  const [tab,setTab]=useRemembered<Tab>(project.id+'.stickTab','Plan',oneOf(...tabs));
+  const {project,sheet,base,fps,busy,act,work,error,status,scene,shot,setScene,setShot,resetScopeFeedback,planning,onPlanShots,statsSlot,online,tab,setTab,preview,timelineSeek,setTimelinePosition}=production;
   const [whole,setWhole]=useState(false);
   const [play,setPlay]=useState<{key:string;data?:Preview;error?:string}>({key:''});
   const [confirmed,setConfirmed]=useState('');
@@ -75,7 +70,7 @@ export function StickProduction({production}:{production:Production}){
         <div><h2>Scene Production</h2><p className="muted">Every shot is drawn and animated here from its plan.</p></div>
         <label>Output frame rate<select aria-label="Output frame rate" value={fps} disabled={!!work} onChange={e=>void act('Revalidating shots','/output-rate',{fps:Number(e.target.value)})}><option value={24}>24 fps</option><option value={30}>30 fps</option></select></label>
       </header>
-      <div className="seq-views" role="group" aria-label="Production workspaces">{tabs.map(item=><button type="button" key={item} aria-pressed={tab===item} onClick={()=>setTab(item)}>{item}</button>)}</div>
+      <div className="seq-views" role="group" aria-label="Production workspaces">{stickTabs.map(item=><button type="button" key={item} aria-pressed={tab===item} onClick={()=>setTab(item)}>{item}</button>)}</div>
       {statsSlot?createPortal(<ProductionStats production={production}/>,statsSlot):null}
       {work&&<Progress label={work}/>}
       {status&&<p role="status">{status}</p>}
@@ -98,7 +93,7 @@ export function StickProduction({production}:{production:Production}){
           {onPlanShots&&<p className="muted">Design and approve references in Creative Studio, Visual Identity.</p>}
         </div>}
         {tab==='Motion & Animation'&&<>{player}<StickStageEditor production={production} shot={current}/></>}
-        {tab==='Audio & Effects'&&<><AudioEffectsPanel production={production}/><CaptionsPanel production={production}/></>}
+        {tab==='Audio & Effects'&&<>{preview&&<SequencePlayer data={preview} format={project.format} seek={timelineSeek} onPosition={setTimelinePosition}/>}<AudioEffectsPanel production={production}/><CaptionsPanel production={production}/></>}
         {tab==='Approval'&&<>{player}
           <section aria-label="Shot approval">
             <p role="status"><strong>{approval}</strong>{decision?.reason?' · '+decision.reason:''}</p>

@@ -14,7 +14,6 @@ import {RecordingSourceCard} from './recording-source-card.tsx';
 import {SyncReportCard} from './sync-report-card.tsx';
 import {effectKind} from '../../shared/sequence-readiness.ts';
 import {revealCue,type Shot} from './production-types.ts';
-import {motionSummaryLabel,shotMotionSummary} from '../../shared/motion-coverage.ts';
 
 const audioGroups=[['narration','Narration'],['dialogue','Character Dialogue'],['ambience','Ambience'],['sound','Sound Effects'],['music','Scene Music']] as const;
 const groupIcons:Record<string,typeof Music>={'Narration':AudioLines,'Character Dialogue':MessageCircle,'Ambience':Trees,'Sound Effects':Volume2,'Scene Music':Music,'Visual Effects':Sparkles};
@@ -22,7 +21,7 @@ const timelineLabels={narration:'Narration',dialogue:'Dialogue',ambience:'Ambien
 
 /** Scene Editor's Audio & Effects tab: cues and effects in compact groups, the cue timing folded away. */
 export function AudioEffectsPanel({production}:{production:Production}){
-  const {project,sheet,sequence,audioEditId,setAudioEditId,timelinePosition,seekPreview,preview,busy,scope,scopedShots,displayAudio,act,openStep,makePreview,work,onPlanShots,planning,scene}=production;
+  const {project,sheet,sequence,audioEditId,setAudioEditId,timelinePosition,seekPreview,preview,busy,scope,scopedShots,displayAudio,act,makePreview,onPlanShots,planning,scene}=production;
   if(!sheet)return null;
   const planStatus=(sceneId:string)=>{
     const planned=planning?.scenes.find(item=>item.id===sceneId);
@@ -31,14 +30,11 @@ export function AudioEffectsPanel({production}:{production:Production}){
     return decisions.length?decisions.every(item=>item.scenePlanApproved)?'Approved':'Draft':'Draft';
   };
   const durationLabel=(seconds:number)=>Number(seconds.toFixed(3))+'s';
-  const shotSummary=(shot:Shot)=>{
-    const motion=shotMotionSummary([shot]);
-    return [durationLabel(shot.seconds),planStatus(shot.sceneId),motion.animated?'Animated shot':motion.still?'Still shot':undefined,motionSummaryLabel([shot])].filter(Boolean).join(' · ');
-  };
+  const shotSummary=(shot:Shot)=>durationLabel(shot.seconds)+' · '+planStatus(shot.sceneId);
   const sceneSummary=(sceneId:string)=>{
     const all=sheet.shots.filter(item=>item.sceneId===sceneId);
     const seconds=all.reduce((sum,item)=>sum+item.seconds,0);
-    return [durationLabel(seconds),planStatus(sceneId),all.length+' '+(all.length===1?'shot':'shots'),motionSummaryLabel(all)].join(' · ');
+    return [durationLabel(seconds),planStatus(sceneId),all.length+' '+(all.length===1?'shot':'shots')].join(' · ');
   };
   const numberOf=(shotId:string)=>{const shot=sheet.shots.find(q=>q.id===shotId)!;return sheet.shots.filter(q=>q.sceneId===shot.sceneId).indexOf(shot)+1;};
   const effects=scopedShots.flatMap(shot=>shot.sequences.flatMap(item=>{
@@ -115,6 +111,5 @@ export function AudioEffectsPanel({production}:{production:Production}){
         <small>Saved cue timing and source trim. Select a clip to find its recording and mix controls.</small>
       </div>
     </details>
-    <button type="button" disabled={!!work} onClick={()=>openStep('Scene Preview')}>Open Scene Preview</button>
   </>;
 }

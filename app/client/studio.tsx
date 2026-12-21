@@ -244,7 +244,6 @@ export function Studio() {
   const [audioNarrationVoice,setAudioNarrationVoice]=useState<string|null>(null);
   const [assetTab,setAssetTab]=useState<'artwork'|'motion-effects'|'audio'|'stick'>('artwork');
   const [sequenceWork,setSequenceWork]=useState<Work>(null);
-  const [sceneActionSlot,setSceneActionSlot]=useState<HTMLDivElement|null>(null);
   const [pending,setPending]=useState('');
   const [error,setError]=useState('');
   const [feedback,setFeedback]=useState('');
@@ -319,7 +318,6 @@ export function Studio() {
   const waiting=state.jobs.filter(j=>j.state==='queued');
   const work=workOf(pending,running);
   const projectJobs=state.jobs.filter(j=>j.project_id===project?.id||scenes.some(s=>s.id===j.scene_id));
-  const savedImagesKey=state.imagegen.results.filter(result=>result.project_id===project?.id).map(result=>result.id).sort().join('|');
   const activeAI=running.find(j=>j.route);
   const activeRoute=activeAI?.route;
   // With no AI request running, the chip describes the local work instead of the saved AI model, which isn't being used.
@@ -565,16 +563,16 @@ export function Studio() {
         </div>}
         {project.step>=1&&workspaceReady&&<>
           {project.step===1&&<div className="production seq-layout production-v2-layout">
-            <Suspense fallback={panelLoading}><SequenceProduction key={project.id} project={project} scenes={scenes} assets={state.assets} jobs={state.jobs} savedImagesKey={savedImagesKey} planVersion={planVersion} refresh={()=>refresh.current()} online={online} actionSlot={sceneActionSlot} onWorkChange={setSequenceWork} onPlanShots={openCreativeScene} planning={creativeDoc?(creativeDoc.staging?{approvable:true,scenes:creativeDoc.staging.scenes.map(s=>({...s,seconds:creativeDoc.draft?.scenes.find(d=>d.production?.id===s.id)?.seconds}))}:creativeDoc.draft?{approvable:false,scenes:creativeDoc.draft.scenes.map(s=>({id:s.production?.id??'',title:s.title,planned:(s.production?.shots??[]).some(q=>(q.sequences??[]).length>0),approved:!!creativeDoc.approved}))}:undefined):undefined}/></Suspense>
+            <Suspense fallback={panelLoading}><SequenceProduction key={project.id} project={project} scenes={scenes} assets={state.assets} jobs={state.jobs} planVersion={planVersion} refresh={()=>refresh.current()} online={online} onWorkChange={setSequenceWork} onPlanShots={openCreativeScene} planning={creativeDoc?(creativeDoc.staging?{approvable:true,scenes:creativeDoc.staging.scenes.map(s=>({...s,seconds:creativeDoc.draft?.scenes.find(d=>d.production?.id===s.id)?.seconds}))}:creativeDoc.draft?{approvable:false,scenes:creativeDoc.draft.scenes.map(s=>({id:s.production?.id??'',title:s.title,planned:!!s.production?.shots?.length,approved:!!creativeDoc.approved}))}:undefined):undefined}/></Suspense>
             <div className="production-side"><details className="production-jobs" open={projectJobs.some(j=>j.state==='running'||j.state==='queued')||undefined}><summary>Jobs and progress</summary>{queuePanel}</details></div>
           </div>}
-          {project.step===2&&<Suspense fallback={panelLoading}><SequenceProduction key={project.id+':compose'} reviewOnly onWorkChange={setSequenceWork} project={project} scenes={scenes} assets={state.assets} jobs={state.jobs} savedImagesKey={savedImagesKey} planVersion={planVersion} refresh={()=>refresh.current()} online={online}/></Suspense>}
+          {project.step===2&&<Suspense fallback={panelLoading}><SequenceProduction key={project.id+':compose'} reviewOnly onWorkChange={setSequenceWork} project={project} scenes={scenes} assets={state.assets} jobs={state.jobs} planVersion={planVersion} refresh={()=>refresh.current()} online={online}/></Suspense>}
           {project.step>=2&&<ExportPanel key={project.id+':'+project.step} project={project} scenes={scenes} exports={state.exports}
             globalBusy={!online} refresh={()=>refresh.current()} timelineVersion={state.timelines[project.id]?.version} previewOnly={project.step===2} sequenceProduction onWorkChange={setSequenceWork}/>}
           {project.step===3&&<PublishKitPanel key={project.id} project={project} scenes={scenes} assets={state.assets} saved={state.publish[project.id]}
             plan={state.creative[project.id]} exports={state.exports} refresh={()=>refresh.current()}/>}
           {project.step===1&&<StepBar icon={Film} step={2} title="Scene Production" work={sequenceWork??work}
-            status={gate.visuals?'Sequence shots approved':'Review sequence artwork and shots'} actions={<div className="scene-primary-action" ref={setSceneActionSlot}/>}
+            status={gate.visuals?'Sequence shots approved':'Review sequence artwork and shots'}
             back={{label:'Creative Studio',onClick:()=>jump(0)}}
             next={{label:'Continue to Video Production',onClick:()=>jump(2),disabled:!!pending||!online||!canOpen(2),title:canOpen(2)?undefined:gateMessages[1]}}/>}
           {project.step===2&&<StepBar icon={Layers} step={3} title="Video Production" work={sequenceWork??work}
