@@ -1,3 +1,12 @@
+## Three.js stickman drawing: phase D (branch feature/threejs-stickman)
+
+- Creative Studio has six stickman artwork styles, with thumbnails drawn by the app's own renderer. Genre, Visual theme, Content type and the motion settings are gone; the AI takes genre, mood and kind of video from the idea notes. Older styles are drawn as Bold Line Stickman.
+- Content type is still stored. New projects cannot be marked factual by hand, so they do not require checked sources; existing factual projects and "Fact-based" Story Discovery cards still do. Any project can be a series episode.
+- Drawn projects have their own Scene Production screen: Plan, References, Motion & Animation, Audio & Effects, Approval. Shots can be staged by hand and returned to the plan; each needs a motion review before approval. AI refinement of shots stays in Creative Studio.
+- Departure from the plan: the old Scene Production screen still serves picture projects and is removed in Task 9. Camera presets and intensity are replaced by the shot's camera and shot size.
+- Thumbnail maker in Publish: any moment of a shot, a title, PNG at the video's size.
+- Not checked: a live AI provider, the Whole scene preview button, the narrow-screen layout of the new screens.
+
 ## Three.js stickman drawing: phase C (branch feature/threejs-stickman)
 
 - Scene planning now asks the AI for a stage per shot (cast, timed actions, camera, weather, comic marks, crowd) instead of picture states. Speech allocation is unchanged. Impossible actions are refused with the shot named.
