@@ -9,6 +9,8 @@ import {Props} from './art/models.mjs';
 import {GeneratedPerson,PlainStage} from './art/person.mjs';
 import {VariantEnvironment,VariantPerson} from './art/art-variant.mjs';
 import {objectPose,objectBounds,objectElements,seatPoint} from './objects.mjs';
+import {Mood} from './mood.mjs';
+import {rigPose} from './rig.mjs';
 
 export const styles=['Bold Line Stickman','Soft Illustrated Stickman','Minimal Line Stickman','Hand-Drawn Stickman','Graphic Novel Stickman','Monochrome Stickman'];
 const settings={
@@ -48,7 +50,11 @@ export function buildStage(stage,designs,style,t,seconds,cues,w,h){
     const lift=(pose.actor.y??0)+(pose.custom?pose.custom.lift*pose.custom.weight:0);
     const figure=design?jsx(GeneratedPerson,{poseState:pose,design,z:.8+i*.01})
       :variant?jsx(VariantPerson,{style,poseState:pose,z:.7+i*.04}):jsx(Person,{poseState:pose,z:.7+i*.04});
-    return treated(actorLook,jsx('group',{position:[0,lift,0]},figure));
+    // The marks sit on the head: the rig's for people, the body type's own place for animals.
+    const animal=heads[design?.type],size=pose.actor.scale,face=pose.face<0?-1:1,[dx,dy]=animal??rigPose(pose).head;
+    const moody=['angry','surprised','cry','laugh','think','confused'].some(k=>pose.gesture[k]>0),airborne=['quadruped','bird'].includes(design?.type)?pose.altitude:0;
+    const marks=moody&&jsx('group',{position:[pose.x+dx*size*(animal?face:1),lift+airborne+dy*size,1.3],scale:size*(animal?.6:1)},jsx(Mood,{gesture:pose.gesture,t,face}));
+    return treated(actorLook,jsx('group',{position:[0,lift,0]},figure),marks);
   });
   const {background,nodes}=resolve(treated(environmentLook,
     variant&&stage.environment!=='stage'?jsx(VariantEnvironment,{style,scene}):jsx(Environment,{effect:stage.effect}),

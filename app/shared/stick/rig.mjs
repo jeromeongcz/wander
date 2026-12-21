@@ -3,8 +3,8 @@ import {kneeFor,mix} from './motion.mjs';
 function armPose(shoulder,upperAngle,lowerAngle,len=.55){const elbow=[shoulder[0]+Math.sin(upperAngle)*len,shoulder[1]-Math.cos(upperAngle)*len];const hand=[elbow[0]+Math.sin(lowerAngle)*.49,elbow[1]-Math.cos(lowerAngle)*.49];return {shoulder,elbow,hand}}
 export function rigPose(poseState){
  const {actor,t,x,face,feet,stride,gait,running,gesture,directions={},blink,sitting,lying=0,altitude=0,flap=0,custom}=poseState,w=custom?.weight??0,blend=(value,key)=>w?mix(value,custom[key],w):value;
- const {old,scale}=actor, p1=feet[0],p2=feet[1],wave=gesture.wave,point=gesture.point,shrug=gesture.shrug,talk=gesture.talk,nod=gesture.nod*.085*Math.sin(t*7)+talk*.042*Math.sin(t*6)+(w?custom.head*w:0);
- const breathing=.013*Math.sin(t*3.0+(old?1.8:0));
+ const {old,scale}=actor, p1=feet[0],p2=feet[1],wave=gesture.wave,point=gesture.point,shrug=gesture.shrug,talk=gesture.talk,nod=gesture.nod*.085*Math.sin(t*7)+talk*.042*Math.sin(t*6)+(w?custom.head*w:0)+(gesture.confused??0)*.2;
+ const think=gesture.think??0,breathing=.013*Math.sin(t*3.0+(old?1.8:0))-(gesture.laugh??0)*.07*Math.abs(Math.sin(t*12));
  const desiredHip=1.55-.075*stride+.045*stride*(1-Math.cos(gait*2))+breathing+(running?.09*stride*Math.max(0,Math.sin(gait*2)):0)-sitting*.55;
  const hipSpread=mix(.17,.075,stride);
  const reach=(p,hx)=>p.y+Math.sqrt(Math.max(.25,1.40**2-(p.x-hx)**2))-.016;
@@ -22,7 +22,7 @@ export function rigPose(poseState){
  const wag=.23*Math.sin(t*9.5)+.055*Math.sin(t*19);
  const waveDir=directions.wave??(face<0?-1:1),pointDir=directions.point??(face<0?-1:1);const leftW=Math.max(waveDir<0?wave:0,pointDir<0?point:0),rightW=Math.max(waveDir>0?wave:0,pointDir>0?point:0);
  const left=armPose(Lsh,blend(mix(normalL,-2.05+point*.40-shrug*.1,leftW),'leftUpper'),blend(mix(normalL+mix(-.12,.24,stride)-shrug*.8,-2.88+wag*wave+point*1.1,leftW),'leftLower'));
- const right=armPose(Rsh,blend(mix(normalR,2.05-point*.40+shrug*.1,rightW),'rightUpper'),blend(mix(normalR+mix(.12,.30,stride)+shrug*.8,2.88+wag*wave-point*1.1,rightW),'rightLower'));
+ const right=armPose(Rsh,mix(blend(mix(normalR,2.05-point*.40+shrug*.1,rightW),'rightUpper'),.3,think),mix(blend(mix(normalR+mix(.12,.30,stride)+shrug*.8,2.88+wag*wave-point*1.1,rightW),'rightLower'),-2.36,think));
  const hipL=[-hipSpread,hipY],hipR=[hipSpread,hipY],ankL=[p1.x,p1.y],ankR=[p2.x,p2.y];
  const kneeL=kneeFor(hipL,ankL,.72,.69,1),kneeR=kneeFor(hipR,ankR,.72,.69,1);
  const head=pose(0,3.35);
