@@ -2,7 +2,7 @@
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
-**Goal:** A **Voice Studio** tab inside Settings → Production (next to Overview, Voice generation, Speech recognition, Host & resources and Storage) where you upload a video or audio file (mp3, wav, mp4, mov…), review what was heard, and get a cloned voice profile in WanderHub, with the uploaded file never saved.
+**Goal:** The **Audio Production** page is cut down to two tabs, **Voice Cloning** and **Voice Profiles**. In Voice Cloning you upload a video or audio file (mp3, wav, mp4, mov…), review what was heard, and get a cloned voice profile in WanderHub, with the uploaded file never saved.
 
 **Architecture:** The server streams the upload to a temp folder, extracts and cleans one speech sample (about 18 s) with FFmpeg, keeps only that sample in memory, deletes the temp folder at once, and transcribes the sample through the running VoiceStudio. After you confirm the transcript, language and permission, the sample is sent to VoiceStudio to create its voice profile, and WanderHub records a voice profile + version that points at it. Nothing from the upload is written to the audio library, the media folder or the database.
 
@@ -41,8 +41,8 @@
 - Create `app/server/audio-production/voice-studio-intake.mjs`: sample picking, extraction, in-memory drafts, creation.
 - Modify `app/server/audio-production/engines/voicestudio/connection.mjs`: add `transcribe`.
 - Modify `app/server/index.mjs`: three routes and wiring.
-- Create `app/client/voice-studio-clone.tsx` (+ `.css`): the tab.
-- Modify `app/client/production-settings.tsx`: add the tab. `studio.tsx` is not touched.
+- Create `app/client/voice-studio-clone.tsx` (+ `.css`): the Voice Cloning tab. Create `app/client/voice-profile-list.tsx`: the Voice Profiles tab (list of cloned voices, playable).
+- Modify `app/client/audio-production.tsx`: keep only the Voice Cloning and Voice Profiles tabs (Overview, My Voices, Narration Studio and Audio Library screens are no longer reachable from the page; their data and code stay).
 - Modify any code that assumes a voice version has a library sample (found in Task 3).
 - Tests: `tests/voice-studio-intake.test.mjs`, `tests/voice-studio-transcribe.test.mjs`, `tests/browser-voice-studio-settings.mjs`.
 - Modify `PROGRESS.md`.
@@ -134,28 +134,30 @@
 - [ ] **Step 4: Run** the same command plus `npm run typecheck`. Expected: PASS, 0 errors.
 - [ ] **Step 5: Commit** `git commit -m "voice studio: intake routes"`.
 
-### Task 5: The Production settings tab
+### Task 5: Audio Production becomes Voice Cloning + Voice Profiles
+
+*Changed after the plan was approved: you asked to reuse the Audio Production page instead of adding a Settings tab. Answers given: two tabs only; Voice Cloning is the new upload flow replacing the library-based one; Voice Profiles is the list of cloned voices and each one is playable.*
 
 **Files:**
-- Create: `app/client/voice-studio-clone.tsx`, `app/client/voice-studio-clone.css`
-- Modify: `app/client/production-settings.tsx` (add `['voice-studio','Voice Studio']` to `labels`, render `<VoiceStudioClone jobs={jobs} onChange={onChange}/>` in its own `tabpanel` like the existing tabs)
-- Test: `tests/browser-voice-studio-settings.mjs` (and add it to the `test:browser` script)
+- Create: `app/client/voice-studio-clone.tsx`, `app/client/voice-profile-list.tsx`, `app/client/voice-studio-clone.css`
+- Modify: `app/client/audio-production.tsx` (tabs array reduced to `['cloning','Voice Cloning']` and `['voices','Voice Profiles']`; the page opens on Voice Cloning; remove the Overview/Narration/Library panels, the summary tiles that count library files and the old `MyVoices` clone panel)
+- Modify: `app/client/studio.tsx` only where it passes `initialNarrationVoice` to `AudioProduction` (the prop is dropped; scene-editor narration is unaffected)
+- Modify: `app/server/index.mjs`: `GET /api/audio-production/voice-studio/profiles/:id/sample` streams the voice's reference sample from VoiceStudio (`/profiles/<id>/audio`)
+- Test: `tests/browser-voice-studio-settings.mjs` (renamed content: Audio Production page); update or remove browser tests that open the removed tabs (listed in `package.json` `test:browser`), each change ledgered
 
 **Interfaces:**
-- Consumes: Task 4 routes; `request`, `runLifecycle`, `<Progress>`; the existing `GET /api/audio-production/profiles` (filter `engine === 'voicestudio'`).
-- Produces: `export function VoiceStudioClone({ jobs, onChange }: { jobs: Job[]; onChange: () => void })`.
+- Consumes: Task 4 routes; `request`, `runLifecycle`, `<Progress>`; `GET /api/audio-production/profiles`.
+- Produces: `VoiceStudioClone({ jobs, onChange })`, `VoiceProfileList({ jobs, onChange })`.
 
-Screen, top to bottom (compact, phone first, toggles closed by default):
-1. **Status line:** VoiceStudio connected / not found (button **Find local VoiceStudio** reuses the existing discover call) and the speed note: "Cloned voices take several minutes per sentence on this computer."
-2. **Upload:** one file button, accepts `audio/*,video/*`, shows the progress bar. Text: "Your file is not saved. VoiceStudio keeps a short sample inside the voice."
-3. **Review** (after the draft): sample length, editable transcript, language select (English, Tagalog), voice name, permission checkbox + statement field ("This is my own voice."), licence line (OmniVoice is non-commercial), **Create voice** and **Cancel**.
-4. **My Voice Studio voices:** list with name, language, created date, **Play test line** (explains it will take minutes, uses the universal progress).
+Voice Cloning tab: status line (VoiceStudio connected or not, **Find local VoiceStudio**, the speed note), upload button (`audio/*,video/*`, "Your file is not saved. VoiceStudio keeps a short sample inside the voice."), then review (sample length, editable transcript, language English/Tagalog, voice name, permission checkbox + statement, OmniVoice non-commercial licence line, **Create voice**, **Cancel**).
 
-- [ ] **Step 1: Write the failing browser test** (pattern from `tests/browser-voxcpm2-settings.mjs`): open Settings → Production → Voice Studio; with a fake VoiceStudio served by the test harness, upload a small wav, see the transcript, tick permission, create, and see the voice listed; assert the audio library list is unchanged and the page shows "Your file is not saved."; second test `no VoiceStudio shows the setup message and a disabled upload`.
-- [ ] **Step 2: Run** `node tests/browser-voice-studio-settings.mjs` with `WANDERER_BROWSER` set to Chrome. Expected: FAIL, tab not found.
-- [ ] **Step 3: Implement** the component with the existing styles (toggles, 44 px controls); the Create button is disabled until name, transcript, language and the checkbox are set; errors are shown inline with what to do.
+Voice Profiles tab: every voice as a compact card (name, language, engine, status, created) with **Play sample** (instant, plays the stored reference clip) and **Speak a test line** (minutes on this PC, shown with the universal progress). Existing voices made earlier keep working; those with a library sample play it from the library.
+
+- [ ] **Step 1: Write the failing browser test:** open Audio Production; assert exactly two tabs (Voice Cloning, Voice Profiles); upload a small wav against a fake VoiceStudio, see the transcript, tick permission, create, switch to Voice Profiles, see the voice, press Play sample and see audio loaded; audio library list unchanged; second test `no VoiceStudio shows the setup message and a disabled upload`.
+- [ ] **Step 2: Run** `node tests/browser-voice-studio-settings.mjs` with `WANDERER_BROWSER` set to Chrome. Expected: FAIL.
+- [ ] **Step 3: Implement** the page and components using the existing styles (toggles, 44 px controls).
 - [ ] **Step 4: Run** the browser test, `npm run typecheck`, `npm run build`. Expected: PASS, 0 errors, build OK.
-- [ ] **Step 5: Commit** `git commit -m "settings: Voice Studio tab"`.
+- [ ] **Step 5: Commit** `git commit -m "audio production: Voice Cloning and Voice Profiles only"`.
 
 ### Task 6: Use the voice and record the result
 
