@@ -42,21 +42,22 @@ export function AudioEffectsPanel({production}:{production:Production}){
     return kind?[{item,kind,shotId:shot.id}]:[];
   }));
   const editPlan=onPlanShots&&<button type="button" disabled={busy} onClick={()=>{const index=planning?.scenes.findIndex(item=>item.id===scene)??-1;onPlanShots(index>=0?index:undefined);}}>Edit Shot Plan</button>;
-  const group=(name:string,count:number,summary:string,children:ReactNode)=>{const Icon=groupIcons[name];return <details className="audio-group" aria-label={name} key={name} open={count>0}>
+  const one=!!production.shot;
+  const group=(name:string,count:number,summary:string,children:ReactNode)=>{const Icon=groupIcons[name];return <details className="audio-group" aria-label={name} key={name} open={one&&count>0}>
     <summary>{Icon&&<i className="audio-group-icon" aria-hidden="true"><Icon size={17}/></i>}<strong>{name}</strong><span>{summary}</span></summary>{children}
   </details>;};
-  /** Cues folded into one toggle per scene, and inside it one per shot. Only the first shot starts open, so a long video stays short. */
+  /** Cues folded into one toggle per scene, and inside it one per shot. Closed unless one shot is picked, so a long video stays short. */
   const folded=(cues:typeof displayAudio)=>{
     const shots=sheet.shots.filter(shot=>cues.some(cue=>cue.shotId===shot.id)),scenes=[...new Set(shots.map(shot=>shot.sceneId))];
     const sceneNumber=(id:string)=>[...new Set(sheet.shots.map(shot=>shot.sceneId))].indexOf(id)+1;
     return scenes.map(sceneId=>{
       const inScene=shots.filter(shot=>shot.sceneId===sceneId);
-      return <details className="cue-scene" key={sceneId} open>
+      return <details className="cue-scene" key={sceneId} open={one}>
         <summary><strong>Scene {sceneNumber(sceneId)}</strong><span className="cue-plan-summary">{sceneSummary(sceneId)}</span></summary>
         {cues.some(cue=>(cue.kind==='narration'||cue.kind==='dialogue')&&cue.assetId&&inScene.some(shot=>shot.id===cue.shotId))&&<SceneFit production={production} sceneId={sceneId} number={sceneNumber(sceneId)}/>}
         {inScene.map(shot=>{
           const own=cues.filter(cue=>cue.shotId===shot.id),long=own.some(cue=>cue.overlong),ready=own.every(cue=>cue.hasAudio);
-          return <details className="cue-shot" key={shot.id} open={shot.id===shots[0]!.id}>
+          return <details className="cue-shot" key={shot.id} open={one}>
             <summary><strong>Shot {numberOf(shot.id)}</strong><span className="cue-plan-summary">{shotSummary(shot)}</span><span className={'vi-pill '+(ready&&!long?'approved':'locked')}>{long?'Too long':ready?'Ready':'Not prepared'}</span></summary>
             {own.map(cue=>{
               const item=shot.sequences.find(q=>q.id===cue.id);
