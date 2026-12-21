@@ -43,8 +43,8 @@ const silencesIn = log => {
  * Turns an uploaded recording or video into one short, level-matched speech sample that lives only in memory.
  * The upload goes to a temporary folder that is always removed before this returns; nothing is kept in the library or the database.
  */
-export function createVoiceStudioIntake({ voiceStudio, tmpRoot = tmpdir(), ttlMs = 15 * 60_000, now = Date.now, maxBytes = 500 * 1024 * 1024 }) {
-  const drafts = new Map(), working = new Set();
+export function createVoiceStudioIntake({ voiceStudio, profiles, tmpRoot = tmpdir(), ttlMs = 15 * 60_000, now = Date.now, maxBytes = 500 * 1024 * 1024 }) {
+  const drafts = new Map(), working = new Set(), creating = new Set();
 
   async function prepare(stream, { name = 'recording', size = 0, signal } = {}) {
     if (Number.isFinite(size) && size > maxBytes) fail(413, `This file is larger than ${Math.round(maxBytes / 1024 / 1024)} MB. Use a shorter recording.`);
@@ -91,5 +91,59 @@ export function createVoiceStudioIntake({ voiceStudio, tmpRoot = tmpdir(), ttlMs
     return readdir(tmpRoot).then(names => Promise.all(names.filter(n => n.startsWith(FOLDER) && !working.has(join(tmpRoot, n)))
       .map(n => rm(join(tmpRoot, n), { recursive: true, force: true })))).catch(() => {});
   }
-  return { prepare, sample, discard, sweep };
+  const LANGUAGES = { en: 'English', tl: 'Tagalog' };
+
+  /**
+   * Make the voice: VoiceStudio gets the sample and its transcript, WanderHub records a profile and an approved version that points at it.
+   * No library file is made. If the WanderHub record fails, the VoiceStudio profile just made is removed again and the draft is kept for a retry.
+   */
+  async function create(draftId, { name, language, transcript, consent } = {}) {
+    const draft = live(draftId) ?? fail(404, 'This sample is no longer available. Upload it again.');
+    const clean = typeof name === 'string' ? name.trim() : '';
+    if (!clean || clean.length > 80) fail(400, 'Give the voice a name of 1 to 80 characters.');
+    if (!LANGUAGES[language]) fail(400, 'Choose English or Tagalog.');
+    const words = typeof transcript === 'string' ? transcript.trim() : '';
+    if (!words || words.length > 10_000) fail(400, 'The transcript is empty. Type what is said in the sample.');
+    if (!consent || consent.confirmed !== true || typeof consent.statement !== 'string' || !consent.statement.trim()) fail(400, 'Confirm that you have permission to use this voice first.');
+    if (creating.has(draftId)) fail(409, 'This voice is already being created.');
+    creating.add(draftId);
+    let external = null, profile = null;
+    try {
+      const [catalog, engines] = await Promise.all([voiceStudio.modelCatalog(), voiceStudio.engineStatus()]);
+      const active = engines.tts?.active;
+      const model = (catalog.models ?? []).find(item => item.installed && (item.engines ?? []).includes(active));
+      if (!active || !model) fail(409, 'VoiceStudio has no installed voice model. Open VoiceStudio, install its voice model, then try again.');
+      if (model.license_acceptance?.accepted !== true) fail(409, 'Accept the licence of the VoiceStudio voice model in VoiceStudio first. WanderHub does not accept licences for you.');
+      await voiceStudio.assertModelActive({ repoId: model.repo_id, engineId: active });
+      external = await voiceStudio.createProfile({ name: clean, audio: draft.sample, filename: 'sample.wav', transcript: words, language: LANGUAGES[language], engine: active });
+      profile = profiles.create({ name: clean, language });
+      const version = profiles.addVersion(profile.id, { engine: 'voicestudio', engineVersion: 'external', modelId: model.repo_id, modelVersion: model.runtime_revision ?? null,
+        externalProfileId: external.id, settings: { modelEngine: active, transcript: words, profileName: clean, language }, sourceAssetIds: [], consent });
+      profiles.approve(version.id, { override: true, reason: 'Added in Audio Production from a recording; not listened to yet.' });
+      drafts.delete(draftId);
+      return profiles.list().find(item => item.id === profile.id);
+    } catch (error) {
+      if (profile) try { profiles.remove(profile.id); } catch { /* it has no versions, so nothing depends on it */ }
+      if (external) await voiceStudio.deleteProfile(external.id).catch(() => {});
+      throw error;
+    } finally { creating.delete(draftId); }
+  }
+
+  /** Rename the voice in WanderHub. VoiceStudio keeps the name it was created with, which is what generation checks. */
+  const rename = async (profileId, { name } = {}) => profiles.rename(profileId, { name });
+
+  /** Delete the voice from WanderHub (refused while a video uses it), then the profile it made in VoiceStudio. */
+  async function remove(profileId) {
+    const voice = profiles.list().find(item => item.id === profileId) ?? fail(404, 'That voice profile does not exist.');
+    const ids = voice.versions.filter(v => v.engine === 'voicestudio' && v.externalProfileId).map(v => v.externalProfileId);
+    const done = profiles.remove(profileId);
+    let note = null;
+    for (const id of ids) {
+      try { await voiceStudio.deleteProfile(id); }
+      catch { note = 'The voice was removed from WanderHub, but VoiceStudio could not be reached, so its copy of the sample is still inside VoiceStudio. Delete that profile in VoiceStudio.'; }
+    }
+    return { ...done, note };
+  }
+
+  return { prepare, sample, discard, sweep, create, rename, remove };
 }

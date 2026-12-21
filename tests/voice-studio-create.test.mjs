@@ -1,0 +1,127 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { mkdtemp, rm } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { Readable } from 'node:stream';
+import { createStore } from '../app/server/store.mjs';
+import { createVoiceProfiles } from '../app/server/audio-production/profiles.mjs';
+import { createVoiceStudioIntake } from '../app/server/audio-production/voice-studio-intake.mjs';
+import { wavOf } from './helpers/synthetic-recording.mjs';
+
+// Creating a voice from a reviewed sample: VoiceStudio gets the sample, WanderHub keeps a record, and no file is saved.
+const consent = { confirmed: true, statement: 'This is my own voice.' };
+const body = { name: 'My voice', language: 'en', transcript: 'Hello there, this is my edited transcript.', consent };
+
+async function setup(t, { studio = {}, uses = () => [] } = {}) {
+  const dir = await mkdtemp(join(tmpdir(), 'vs-create-'));
+  const store = createStore(join(dir, 'test.sqlite'));
+  t.after(async () => { store.close?.(); await rm(dir, { recursive: true, force: true }); });
+  const profiles = createVoiceProfiles({ store, dependencies: () => uses() });
+  const calls = { created: [], deleted: [] };
+  const voiceStudio = {
+    transcribe: async () => ({ text: 'heard text' }),
+    createProfile: async args => { calls.created.push(args); return { id: 'ext' + calls.created.length }; },
+    deleteProfile: async id => { calls.deleted.push(id); return {}; },
+    assertModelActive: async () => ({ activeModel: 'k2-fsa/OmniVoice' }),
+    modelCatalog: async () => ({ models: [{ repo_id: 'k2-fsa/OmniVoice', installed: true, engines: ['omnivoice'], runtime_revision: 'rev123', license_acceptance: { accepted: true } }] }),
+    engineStatus: async () => ({ tts: { active: 'omnivoice', active_model: 'k2-fsa/OmniVoice' } }),
+    ...studio,
+  };
+  const intake = createVoiceStudioIntake({ voiceStudio, profiles, tmpRoot: dir });
+  const draft = async () => (await intake.prepare(Readable.from([wavOf([['quiet', 1], ['tone', 10], ['quiet', 1]])]), { name: 'v.wav', size: 500_000 })).draftId;
+  const rows = sql => store.all(sql);
+  return { intake, profiles, calls, draft, rows, dir, voiceStudio };
+}
+
+test('create makes a VoiceStudio profile, an approved WanderHub voice and saves no file', async t => {
+  const { intake, profiles, calls, draft, rows } = await setup(t);
+  const made = await intake.create(await draft(), body);
+  assert.equal(calls.created.length, 1);
+  assert.ok(Buffer.isBuffer(calls.created[0].audio));
+  assert.equal(calls.created[0].transcript, body.transcript);
+  assert.equal(calls.created[0].engine, 'omnivoice');
+  const listed = profiles.list().find(p => p.id === made.id);
+  assert.equal(listed.name, 'My voice');
+  assert.equal(listed.language, 'en');
+  const version = profiles.forGeneration(rows('SELECT id FROM voice_profile_versions')[0].id);
+  assert.equal(version.engine, 'voicestudio');
+  assert.equal(version.externalProfileId, 'ext1');
+  assert.equal(version.settings.transcript, body.transcript);
+  assert.equal(version.settings.modelEngine, 'omnivoice');
+  assert.equal(version.modelVersion, 'rev123');
+  assert.equal(rows("SELECT count(*) AS n FROM assets")[0].n, 0, 'no library asset');
+  assert.equal(rows("SELECT state FROM voice_profile_versions")[0].state, 'approved');
+});
+
+test('create refuses without permission, with an empty transcript, a bad name or an unknown draft', async t => {
+  const { intake, draft, calls } = await setup(t);
+  const id = await draft();
+  await assert.rejects(intake.create(id, { ...body, consent: { confirmed: false, statement: 'x' } }), e => e.status === 400);
+  await assert.rejects(intake.create(id, { ...body, transcript: '   ' }), e => e.status === 400);
+  await assert.rejects(intake.create(id, { ...body, name: ' ' }), e => e.status === 400);
+  await assert.rejects(intake.create(id, { ...body, language: 'xx' }), e => e.status === 400);
+  await assert.rejects(intake.create('missing', body), e => e.status === 404 && /upload it again/i.test(e.message));
+  assert.equal(calls.created.length, 0);
+});
+
+test('create undoes the VoiceStudio profile when the WanderHub record fails and keeps the draft', async t => {
+  const { intake, profiles, calls, draft } = await setup(t);
+  const id = await draft();
+  const original = profiles.addVersion;
+  profiles.addVersion = () => { throw new Error('disk full'); };
+  await assert.rejects(intake.create(id, body), /disk full/);
+  assert.deepEqual(calls.deleted, ['ext1']);
+  assert.equal(profiles.list().length, 0, 'no half-made voice');
+  profiles.addVersion = original;
+  assert.ok(intake.sample(id), 'the draft can be retried');
+  await intake.create(id, body);
+  assert.equal(profiles.list().length, 1);
+});
+
+test('create refuses when the OmniVoice model is missing or its licence is not accepted', async t => {
+  const missing = await setup(t, { studio: { modelCatalog: async () => ({ models: [] }) } });
+  await assert.rejects(missing.intake.create(await missing.draft(), body), e => e.status === 409);
+  const unaccepted = await setup(t, { studio: { modelCatalog: async () => ({ models: [{ repo_id: 'k2-fsa/OmniVoice', installed: true, engines: ['omnivoice'], runtime_revision: 'r', license_acceptance: { accepted: false } }] }) } });
+  await assert.rejects(unaccepted.intake.create(await unaccepted.draft(), body), /licen[cs]e/i);
+  assert.equal(missing.calls.created.length + unaccepted.calls.created.length, 0);
+});
+
+test('creating the same draft twice makes one voice', async t => {
+  const { intake, profiles, draft } = await setup(t);
+  const id = await draft();
+  await intake.create(id, body);
+  await assert.rejects(intake.create(id, body), e => e.status === 404);
+  assert.equal(profiles.list().length, 1);
+});
+
+test('rename changes the WanderHub name only', async t => {
+  const { intake, profiles, calls, draft } = await setup(t);
+  const made = await intake.create(await draft(), body);
+  assert.equal((await intake.rename(made.id, { name: 'Narrator' })).name, 'Narrator');
+  assert.equal(profiles.list()[0].name, 'Narrator');
+  assert.deepEqual(calls.deleted, []);
+});
+
+test('delete removes the voice and its VoiceStudio profile, and is refused while a video uses it', async t => {
+  let used = [{ where: 'Beach story' }];
+  const { intake, profiles, calls, draft } = await setup(t, { uses: () => used });
+  const made = await intake.create(await draft(), body);
+  await assert.rejects(intake.remove(made.id), e => e.status === 409 && /Beach story/.test(e.message));
+  assert.equal(profiles.list().length, 1);
+  assert.deepEqual(calls.deleted, []);
+  used = [];
+  const done = await intake.remove(made.id);
+  assert.equal(done.removed, made.id);
+  assert.equal(profiles.list().length, 0);
+  assert.deepEqual(calls.deleted, ['ext1']);
+});
+
+test('delete still removes the WanderHub voice when VoiceStudio is closed and says so', async t => {
+  const { intake, profiles, draft, voiceStudio } = await setup(t);
+  const made = await intake.create(await draft(), body);
+  voiceStudio.deleteProfile = async () => { throw new Error('VoiceStudio request timed out.'); };
+  const done = await intake.remove(made.id);
+  assert.equal(profiles.list().length, 0);
+  assert.match(done.note, /VoiceStudio/);
+});
