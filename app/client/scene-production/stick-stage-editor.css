@@ -50,3 +50,7 @@
 .stage-fold>summary{min-height:56px;padding:8px 12px}
 .stage-fold>summary span{gap:0}
 .stage-action>summary{min-height:48px;padding:6px 12px}
+:is(.stage-scene,.stage-shot)>summary span{display:flex;flex-wrap:wrap;column-gap:5px}
+:is(.stage-scene,.stage-shot)>summary strong{order:-1;flex-basis:100%;font-size:1rem}
+:is(.stage-scene,.stage-shot)>summary small{font-size:.8rem}
+:is(.stage-scene,.stage-shot)>summary small:last-child::before{content:"· "}
