@@ -15,16 +15,21 @@ test('a drawn shot is staged, played, reviewed and approved in Scene Production'
   await open();
   const tabs=page.getByRole('group',{name:'Production workspaces'});
   await tabs.waitFor({timeout:20000});
-  assert.deepEqual(await tabs.getByRole('button').allInnerTexts(),['Plan','References','Motion & Animation','Audio & Effects','Approval']);
+  assert.deepEqual(await tabs.getByRole('button').allInnerTexts(),['References','Motion & Animation','Audio & Effects','Approval']);
   const shot=async name=>process.env.WANDERER_STICK_SCREENSHOT&&page.screenshot({path:process.env.WANDERER_STICK_SCREENSHOT+'-'+name+'.png'});
 
   await tabs.getByRole('button',{name:'References'}).click();
   await page.getByRole('img',{name:/Mira/}).or(page.locator('canvas[aria-label*="Mira"]')).first().waitFor();
   const references=page.locator('.stick-references');
   await references.getByRole('heading',{name:'Three.js references'}).waitFor();
-  await references.getByRole('button',{name:'Revoke'}).first().click();
+  // A gallery: each reference is a picture tile that opens its own actions.
+  const tile=references.getByRole('button',{name:/Mira/}).first();
+  await tile.locator('canvas').waitFor();
+  assert.equal(await references.getByRole('button',{name:'Revoke'}).count(),0);
+  await tile.click();
+  await references.getByRole('button',{name:'Revoke'}).click();
   await references.getByText('draft',{exact:true}).first().waitFor({timeout:10000});
-  await references.getByRole('button',{name:'Approve'}).first().click();
+  await references.getByRole('button',{name:'Approve',exact:true}).click();
   await references.getByText('approved',{exact:true}).first().waitFor({timeout:10000});
   await references.getByRole('button',{name:/Regenerate Mira/}).click();
   await page.getByRole('dialog').getByRole('button',{name:/use AI/}).waitFor();
@@ -62,7 +67,7 @@ test('a drawn shot is staged, played, reviewed and approved in Scene Production'
   await approve.click();
   await page.getByRole('region',{name:'Shot approval'}).getByText('Approved',{exact:true}).waitFor({timeout:10000});
   await shot('approval');
-  for(const item of ['Plan','References','Motion & Animation','Approval']){
+  for(const item of ['References','Motion & Animation','Approval']){
     await tabs.getByRole('button',{name:item}).click();
     assert.doesNotMatch(await page.locator('section.sequence-production-panel').innerText(),/keyframe|upload/i,item);
   }

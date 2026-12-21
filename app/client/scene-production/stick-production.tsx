@@ -41,7 +41,6 @@ export function StickProduction({production,references}:{production:Production;r
   if(!sheet)return error?<p role="alert" className="error">{error}</p>:<Progress label="Reading approved sequence plan"/>;
 
   const planShots=onPlanShots&&((id:string)=>{const at=planning?.scenes.findIndex(item=>item.id===id)??-1;onPlanShots(at>=0?at:undefined);});
-  const nameOf=(id:string)=>sheet.stickCast?.find(c=>c.id===id)?.name??id;
   const basis=decision?.motionBasis,reviewShown=!whole&&play.key===key&&play.data?.motionReviewVersions?.[current?.id??'']===basis;
   const player=<div className="stick-player">
     <div className="audio-cue-actions" role="group" aria-label="Playback scope">
@@ -70,13 +69,9 @@ export function StickProduction({production,references}:{production:Production;r
       {!current?<div><p className="muted">This scene has no shots yet.</p>
         {planShots&&<button type="button" className="primary" disabled={!online||!!work} onClick={()=>planShots(scene)}>Generate shots in Creative Studio</button>}</div>:<>
         <h3>{shotLabel(sheet,current.id)} · {current.title}</h3>
-        {tab==='Plan'&&<div>
-          <p>{current.seconds}s · {(current.stage as {environment?:string}|undefined)?.environment} · {current.cast?.map(c=>c.name).join(', ')}</p>
-          <ul>{((current.stage as {actions?:{subject:string;kind:string;start:number;duration:number}[]}|undefined)?.actions??[]).map((a,i)=><li key={i}>{a.start}–{a.start+a.duration}s: {nameOf(a.subject)} {a.kind}</li>)}</ul>
-          {planShots&&<button type="button" disabled={!online||!!work} onClick={()=>planShots(current.sceneId)}>Regenerate or refine shots in Creative Studio</button>}
-        </div>}
         {tab==='References'&&(references?<ProductionReferences project={project} desk={references} style={sheet.renderingStyle??'Bold Line Stickman'} online={online}/>:<Progress label="Loading references"/>)}
-        {tab==='Motion & Animation'&&<>{player}<StickStageEditor production={production} shot={current}/></>}
+        {tab==='Motion & Animation'&&<>{player}<StickStageEditor production={production} shot={current}/>
+          {planShots&&<button type="button" disabled={!online||!!work} onClick={()=>planShots(current.sceneId)}>Regenerate or refine shots in Creative Studio</button>}</>}
         {tab==='Audio & Effects'&&<>{preview&&<SequencePlayer data={preview} format={project.format} seek={timelineSeek} onPosition={setTimelinePosition}/>}<AudioEffectsPanel production={production}/><CaptionsPanel production={production}/></>}
         {tab==='Approval'&&<>{player}
           <section aria-label="Shot approval">
