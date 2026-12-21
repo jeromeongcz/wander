@@ -3,6 +3,7 @@ import { useEffect, useState } from 'react';
 import { Check, Copy, Download } from 'lucide-react';
 import { request } from './api.ts';
 import { Progress } from './progress.tsx';
+import { ThumbnailMaker } from './thumbnail-maker.tsx';
 import { blankKit, limits, localDraft, parseTags, platformNames, platformText, platforms } from '../shared/publish.ts';
 import type { Platform, PublishKit } from '../shared/publish.ts';
 import type { Asset, Project, Scene } from '../shared/model.ts';
@@ -31,7 +32,7 @@ export function PublishKitPanel({project,scenes,assets,saved,plan,exports,refres
   function fromPlan(){
     const d=localDraft(project.title,plan?.draft?.logline??'',project.kind,plan?.config.genre??[]);
     setKit({...d,version:kit.version,thumbnailAssetId:kit.thumbnailAssetId});setTagText(d.hashtags.join(' '));
-    setStatus('Filled from your plan and content type. Review, edit, then save. No AI request was made.');
+    setStatus('Filled from your plan. Review, edit, then save. No AI request was made.');
   }
   async function save(){
     setBusy('Saving publishing kit');setError('');setStatus('');
@@ -42,7 +43,7 @@ export function PublishKitPanel({project,scenes,assets,saved,plan,exports,refres
     finally{setBusy('');refresh();}
   }
   const count=(n:number,max:number)=><small className={n>max?'error':'muted'}>{n}/{max}</small>;
-  return <section className="panel form publish-kit" aria-label="Publishing kit">
+  return <><section className="panel form publish-kit" aria-label="Publishing kit">
     <div className="line"><div><h2>Publishing kit</h2><p className="muted">Title, description, hashtags, thumbnail and platform text. WanderHub doesn’t publish for you: download the video and files, then upload them yourself.</p></div>
       <button disabled={!!busy} onClick={fromPlan}>Fill from plan</button></div>
     {busy&&<Progress label={busy}/>}
@@ -75,5 +76,5 @@ export function PublishKitPanel({project,scenes,assets,saved,plan,exports,refres
     <div className="inline"><button className="primary" disabled={!!busy||conflict||!dirty} onClick={()=>void save()}><Check size={16}/> Save publishing kit</button>
       {dirty&&<small>Unsaved changes</small>}</div>
     <small className="muted">AI generation of this metadata isn’t built yet. The “Publishing metadata” route can already be configured in Settings. Direct posting to YouTube, TikTok, Facebook or Instagram needs a supported, authenticated integration and your explicit authorization; none exists here.</small>
-  </section>;
+  </section><ThumbnailMaker key={project.id} projectId={project.id} format={project.format}/></>;
 }
