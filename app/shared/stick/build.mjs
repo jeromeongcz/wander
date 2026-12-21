@@ -12,6 +12,7 @@ import {objectPose,objectBounds,objectElements,seatPoint} from './objects.mjs';
 import {Mood} from './mood.mjs';
 import {interact} from './interactions.mjs';
 import {ambientNodes,decor} from './ambient.mjs';
+import {daylight,nightSky} from './daylight.mjs';
 import {rigPose} from './rig.mjs';
 
 export const styles=['Bold Line Stickman','Soft Illustrated Stickman','Minimal Line Stickman','Hand-Drawn Stickman','Graphic Novel Stickman','Monochrome Stickman'];
@@ -41,7 +42,7 @@ export function buildStage(stage,designs,style,t,seconds,cues,w,h){
     // A rider sits with their hips on the seat, wherever the vehicle is.
     return seat?{...pose,x:seat[0],sitting:1,stride:0,movement:null,actor:{...actor,y:seat[1]-1*actor.scale}}:pose;
   }),actions,t,{});
-  const environmentLook=artTreatment(style,'environment'),actorLook=artTreatment(style,'actor');
+  const environmentLook=daylight(stage.time,style,artTreatment(style,'environment')),actorLook=artTreatment(style,'actor');
   const set=soft?settings.soft:settings.bold,Environment=set[stage.environment]??set.village;
   const Person=soft?Soft.StickPerson:Bold.StickPerson;
   const over=stage.shot==='shoulder'?actors.find(a=>a.id===stage.over&&a.id!==stage.focus):null;
@@ -59,12 +60,14 @@ export function buildStage(stage,designs,style,t,seconds,cues,w,h){
     return treated(actorLook,jsx('group',{position:[0,lift,0]},figure),marks);
   });
   const {background,nodes}=resolve(treated(environmentLook,
-    variant&&stage.environment!=='stage'?jsx(VariantEnvironment,{style,scene}):jsx(Environment,{effect:stage.effect}),
+    variant&&stage.environment!=='stage'?jsx(VariantEnvironment,{style,scene,look:environmentLook}):jsx(Environment,{effect:stage.effect}),
+    stage.time==='night'&&stage.environment!=='room'&&nightSky(),
     stage.environment!=='village'||soft||variant?decor(stage.environment,environmentLook):decor('village',environmentLook),
     jsx(Props,{models:designs.models,props:stage.props?.map(prop=>holders[prop.model]?{...prop,holder:holders[prop.model]}:prop),t,duration:seconds,poses}),
     people,
     over&&treated(actorLook,jsx(Shoulder,{view:{x,y,zoom},w,h,color:over.color,side:over.x<=(actors.find(a=>a.id===stage.focus)?.x??0)?-1:1})),
     objects.map(({object,model,pose},n)=>objectElements(object,model,pose,n))));
   const wind=['rain','wind','snow'].includes(stage.effect)?1:0;
-  return {view:{x,y,zoom,background},nodes:ambientNodes(nodes,t,{life:stage.life,wind,seed:actors.length},{x,y,zoom})};
+  // A few settings give the sky colour directly, so it is tinted here as well.
+  return {view:{x,y,zoom,background:soft?daylight(stage.time,style,artTreatment(style,'environment')).color(background):background},nodes:ambientNodes(nodes,t,{life:stage.life,wind,seed:actors.length},{x,y,zoom})};
 }

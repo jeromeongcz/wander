@@ -1,0 +1,20 @@
+/** Time of day: a tint over the style's scenery colours. Lit windows and lamps stay bright. */
+import {jsx,Oval} from './art/runtime.mjs';
+
+const tints={morning:[1.04,.97,.92],sunset:[1.02,.74,.6],night:[.36,.41,.62]};
+const lit=new Set(['#ffdc87','#efbd67','#f6d39b','#f1d38e','#ebc17c','#fff1c4','#fff1d3','#fff3ce','#f6dfab']);
+
+export function daylight(time,style,treatment){
+  if(!tints[time])return treatment;
+  // Monochrome stays grey: only brightness changes.
+  const tint=style==='Monochrome Stickman'?tints[time].map(()=>({morning:.97,sunset:.78,night:.42})[time]):tints[time];
+  return {...treatment,color:c=>{
+    const out=treatment.color(c);
+    if(!/^#[a-f\d]{6}$/i.test(out??'')||(time!=='morning'&&lit.has(c.toLowerCase())))return out;
+    return '#'+[1,3,5].map((i,n)=>Math.min(255,Math.round(parseInt(out.slice(i,i+2),16)*tint[n])).toString(16).padStart(2,'0')).join('');
+  }};
+}
+export function nightSky(){
+  return [jsx(Oval,{x:4.6,y:6.3,rx:.42,c:'#f4efd8',z:-1.97}),
+    Array.from({length:40},(_,i)=>jsx(Oval,{key:i,x:-11+(i*7.31)%22,y:4.6+(i*3.77)%4.4,rx:.025+(i%3)*.012,c:'#ffffff',z:-1.975}))];
+}
