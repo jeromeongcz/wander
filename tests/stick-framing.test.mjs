@@ -34,3 +34,8 @@ test('over the shoulder puts the other character in the near foreground',()=>{
   const out=build({shot:'shoulder',focus:'b',over:'a'}),front=out.nodes.filter(node=>node.z>=3);
   assert.ok(front.length>0);assert.ok(out.view.zoom>build({}).view.zoom);
 });
+test('a medium shot of two people side by side centres the pair, not the one in focus',()=>{
+  const near=[{...actors[0],x:-1.4},{...actors[1],x:1.4}];
+  assert.equal(build({actors:near,shot:'medium',focus:'b'}).view.x,0);
+  assert.equal(build({actors:near,shot:'close',focus:'b'}).view.x>.5,true,'a close-up still follows the focus');
+});
