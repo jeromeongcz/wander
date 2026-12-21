@@ -125,3 +125,22 @@ test('delete still removes the WanderHub voice when VoiceStudio is closed and sa
   assert.equal(profiles.list().length, 0);
   assert.match(done.note, /VoiceStudio/);
 });
+
+test('a voice made here passes the voice router and speaks', async t => {
+  const { intake, profiles, draft, voiceStudio } = await setup(t);
+  const made = await intake.create(await draft(), body);
+  const versionId = profiles.list().find(p => p.id === made.id).versions[0].id;
+  const spoken = [];
+  voiceStudio.assertProfileMatches = async args => { spoken.push(['match', args]); return args; };
+  voiceStudio.speak = async request => { spoken.push(['speak', request]); return { bytes: wavOf([['tone', 1]]), contentType: 'audio/wav' }; };
+  const { createVoiceRouter } = await import('../app/server/audio-production/engines/voice-router.mjs');
+  const router = createVoiceRouter({ local: {}, profiles, studio: voiceStudio, probeAudio: async () => ({ format: { duration: 1 } }) });
+  const voice = await router.validate(versionId);
+  assert.equal(voice.engine, 'voicestudio');
+  assert.deepEqual(spoken[0][1], { id: 'ext1', name: 'My voice', transcript: body.transcript });
+  const lines = [];
+  await router.speakLines({ lines: [{ versionId, text: 'Kumusta ka?', language: 'tl' }], onLine: (i, r) => lines.push(r) });
+  assert.equal(spoken.at(-1)[1].voice, 'ext1');
+  assert.equal(spoken.at(-1)[1].language, 'Tagalog');
+  assert.equal(lines[0].provenance.engine, 'voicestudio');
+});

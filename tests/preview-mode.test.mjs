@@ -98,7 +98,7 @@ test('preview is interactive, isolated, resettable and displays build metadata',
   await page.getByRole('navigation',{name:'Main navigation'}).getByRole('button',{name:'Audio Production'}).click();
   await page.getByRole('tablist',{name:'Audio Production sections'}).waitFor();
   assert.equal(await page.getByRole('tab',{name:'Engines',exact:true}).count(),0,'Audio Production no longer has an Engines subnav');
-  assert.equal(await page.getByRole('tablist',{name:'Audio Production sections'}).getByRole('tab').count(),5);
+  assert.equal(await page.getByRole('tablist',{name:'Audio Production sections'}).getByRole('tab').count(),2);
   await page.setViewportSize({width:1280,height:900});
   assert.ok(await page.locator('.preview-banner').isVisible());
   await page.setViewportSize({width:360,height:780});
