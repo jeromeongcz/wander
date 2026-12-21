@@ -2,7 +2,7 @@ import {kneeFor,mix} from './motion.mjs';
 // Shared articulation for all artwork styles. Only geometry and fills differ.
 function armPose(shoulder,upperAngle,lowerAngle,len=.55){const elbow=[shoulder[0]+Math.sin(upperAngle)*len,shoulder[1]-Math.cos(upperAngle)*len];const hand=[elbow[0]+Math.sin(lowerAngle)*.49,elbow[1]-Math.cos(lowerAngle)*.49];return {shoulder,elbow,hand}}
 export function rigPose(poseState){
- const {actor,t,x,face,feet,stride,gait,running,gesture,directions={},blink,sitting,custom}=poseState,w=custom?.weight??0,blend=(value,key)=>w?mix(value,custom[key],w):value;
+ const {actor,t,x,face,feet,stride,gait,running,gesture,directions={},blink,sitting,lying=0,altitude=0,flap=0,custom}=poseState,w=custom?.weight??0,blend=(value,key)=>w?mix(value,custom[key],w):value;
  const {old,scale}=actor, p1=feet[0],p2=feet[1],wave=gesture.wave,point=gesture.point,shrug=gesture.shrug,talk=gesture.talk,nod=gesture.nod*.085*Math.sin(t*7)+talk*.042*Math.sin(t*6)+(w?custom.head*w:0);
  const breathing=.013*Math.sin(t*3.0+(old?1.8:0));
  const desiredHip=1.55-.075*stride+.045*stride*(1-Math.cos(gait*2))+breathing+(running?.09*stride*Math.max(0,Math.sin(gait*2)):0)-sitting*.55;
@@ -27,5 +27,5 @@ export function rigPose(poseState){
  const kneeL=kneeFor(hipL,ankL,.72,.69,1),kneeR=kneeFor(hipR,ankR,.72,.69,1);
  const head=pose(0,3.35);
 
- return {custom,actor,t,x,face,feet,stride,gait,running,gesture,directions,blink,sitting,old,scale,p1,p2,wave,point,shrug,talk,nod,left,right,hipL,hipR,ankL,ankR,kneeL,kneeR,head,bodyS,torsoX,hipY,waveDir,wag,shirt,tone};
+ return {custom,actor,t,x,face,feet,stride,gait,running,gesture,directions,blink,sitting,lying,altitude,flap,old,scale,p1,p2,wave,point,shrug,talk,nod,left,right,hipL,hipR,ankL,ankR,kneeL,kneeR,head,bodyS,torsoX,hipY,waveDir,wag,shirt,tone};
 }

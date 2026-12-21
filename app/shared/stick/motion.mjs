@@ -48,7 +48,7 @@ export function locomotion(t,duration,distance,kind='walk',scale=1){
 }
 const gestureKinds=new Set(['wave','point','nod','shrug','talk','blink','smile','sad','fear','idle','sit','stand','turn']);
 export function actorPose(actor,scene,t,movements){
- let x=actor.x,face=actor.face??1,movement=null;const a=scene.actions.filter(a=>a.subject===actor.id).sort((a,b)=>a.start-b.start);
+ let x=actor.x,face=actor.face??1,movement=null,altitude=0,flap=0;const a=scene.actions.filter(a=>a.subject===actor.id).sort((a,b)=>a.start-b.start);
  for(const action of a){
   if(action.kind==='walk'||action.kind==='run'){
    if(t<action.start)continue;
@@ -56,6 +56,14 @@ export function actorPose(actor,scene,t,movements){
    if(t>=action.start+action.duration){x=action.targetX;face=Math.sign(dist)||face;continue;}
    const state=locomotion(t-action.start,action.duration,dist,action.kind,actor.scale||1);
    x+=state.root;movement=state;face=mix(face,state.face,ease((t-action.start)/Math.min(.25,action.duration/2)));break;
+  }
+  // Flight holds its height until an action says to land; a jump is one arc.
+  if((action.kind==='fly'||action.kind==='jump')&&t>=action.start){
+   const p=clamp((t-action.start)/action.duration),from=x,dist=(action.targetX??from)-from,height=action.height??1;
+   x=from+dist*ease(p);face=mix(face,Math.sign(dist)||face,ease((t-action.start)/.25));
+   if(action.kind==='jump')altitude=height*4*p*(1-p);
+   else altitude=height*ease(p/.3)*(action.land?ease((1-p)/.3):1);
+   flap=action.kind==='fly'&&altitude>0?Math.sin(t*14):0;
   }
   if(action.kind==='turn'&&t>=action.start){const dest=action.direction==='left'?-1:1;face=mix(face,dest,ease((t-action.start)/action.duration));}
  }
@@ -67,10 +75,10 @@ export function actorPose(actor,scene,t,movements){
   if(weight>active[g.kind]){active[g.kind]=weight;directions[g.kind]=g.direction==='left'?-1:1;}
  }
  // A sitting pose persists until a stand action; walking plans cannot overlap it.
- let sitting=0;
- for(const g of a.filter(i=>i.kind==='sit'||i.kind==='stand')){
+ let sitting=0,lying=0;
+ for(const g of a.filter(i=>i.kind==='sit'||i.kind==='stand'||i.kind==='lie')){
   if(t<g.start)break;
-  const target=g.kind==='sit'?1:0;sitting=mix(sitting,target,ease((t-g.start)/g.duration));
+  const q=ease((t-g.start)/g.duration);sitting=mix(sitting,g.kind==='sit'?1:0,q);lying=mix(lying,g.kind==='lie'?1:0,q);
  }
  // Mouth opens only for an active dialogue cue; optional animated talk action is a visual-only rehearsal.
  const cue=scene.cues.find(c=>c.speaker===actor.id&&t>=c.start&&t<c.start+c.duration);
@@ -84,5 +92,5 @@ export function actorPose(actor,scene,t,movements){
  // An added movement blends in over the built-in pose.
  let custom=null;const added=a.find(g=>g.kind==='custom'&&t>=g.start&&t<g.start+g.duration),definition=added&&movements?.find(m=>m.id===added.movement);
  if(definition){custom={weight:envelope(t-added.start,added.duration,.25),...sampleMovement(definition,t-added.start)};x+=custom.shift*custom.weight;}
- return {custom,x,face,movement,feet:movement?.feet??[idleFoot(0),idleFoot(1)],stride:movement?.stride??0,gait:movement?.phase??0,running:movement?.running??false,blink,gesture:active,directions,sitting,t,actor};
+ return {custom,x,face,movement,feet:movement?.feet??[idleFoot(0),idleFoot(1)],stride:movement?.stride??0,gait:movement?.phase??0,running:movement?.running??false,blink,gesture:active,directions,sitting,lying,altitude,flap,t,actor};
 }

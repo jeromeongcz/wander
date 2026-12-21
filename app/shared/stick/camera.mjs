@@ -3,6 +3,9 @@ import {actorPose,ease} from './motion.mjs';
 export function sceneBounds(scene){
  let lo=Infinity,hi=-Infinity,top=0;
  for(const a of scene.actors){const positions=[a.x,...scene.actions.filter(m=>m.subject===a.id&&['walk','run'].includes(m.kind)).map(m=>m.targetX)];
+  const air=scene.actions.filter(m=>m.subject===a.id&&['fly','jump'].includes(m.kind));
+  positions.push(...air.map(m=>m.targetX??a.x));
+  for(const m of air)top=Math.max(top,(m.height??1)+2.5*a.scale);
   const margin=1.55*a.scale+.28;lo=Math.min(lo,...positions.map(x=>x-margin));hi=Math.max(hi,...positions.map(x=>x+margin));top=Math.max(top,4.5*a.scale+.4);}
  return Number.isFinite(lo)?{lo,hi,top}:{lo:-2.9,hi:2.9,top:4.9};
 }
