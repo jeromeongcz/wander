@@ -19,7 +19,7 @@ const JSON_COLUMNS={creative_plans:{config:'object',draft:'object'},creative_his
  library_entries:{tags:'json'},asset_requirements:{scenes:'json'},imagegen_reference_versions:{metadata:'json'},imagegen_results:{meta:'json'},sequence_job_requests:{scope:'json'},sequence_visual_reviews:{review:'json'},sequence_frame_versions:{geometry:'json'},sequence_visual_effects:{motion_options:'object'},
  sequence_audio:{metadata:'json'},sequence_audio_history:{metadata:'json'},artwork_reviews:{reasons:'json',route:'json',detail:'json'},media_candidates:{provenance:'json',coverage:'json',receipt:'json'},
  discovery_conversations:{intelligent:'json'},discovery_messages:{route:'json',usage:'json'},discovery_revisions:{card:'object'},discovery_jobs:{route:'json',result:'json',result_meta:'json'},discovery_saved:{card:'object'},
- voice_profile_versions:{settings:'json',source_asset_ids:'json'},audio_library_analysis:{result:'json'},audio_generations:{settings:'json',metrics:'json'},dna_analyses:{analysis:'json'},dna_revisions:{do_not_copy:'json'},dna_jobs:{route:'json',usage:'json'},stick_library:{data:'json'}};
+ voice_profile_versions:{settings:'json',source_asset_ids:'json'},audio_library_analysis:{result:'json'},audio_generations:{settings:'json',metrics:'json'},dna_analyses:{analysis:'json'},dna_revisions:{do_not_copy:'json'},dna_jobs:{route:'json',usage:'json'},stick_library:{data:'json'},sequence_stick_stages:{stage:'json'}};
 function validateStructured(table,row){
  if(!Object.hasOwn(JSON_COLUMNS,table))return;
  for(const [column,kind]of Object.entries(JSON_COLUMNS[table])){const raw=row[column];if(raw===null||raw===undefined||raw==='')continue;

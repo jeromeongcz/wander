@@ -16,11 +16,13 @@ import {CircleAlert,Clapperboard,Film} from 'lucide-react';
 import {SceneLibrary} from './scene-library.tsx';
 import {Progress} from './progress.tsx';
 import {ExternalPromptWorkspace} from './external-prompt-workspace.tsx';
+import {StickProduction} from './scene-production/stick-production.tsx';
 
 // Scene Production: the coordinator. State lives in the hook; each workspace is its own component.
 export function SequenceProduction(props:SequenceProductionProps){
   const production=useSequenceProduction(props);
   const {project,refresh,online,reviewOnly,statsSlot,actionSlot,onPlanShots,planning,base,setTimelineDirty,sheet,error,setError,status,work,setWork,setActionId,setActionFrame,setSelectedCandidates,scene,setScene,shot,setShot,setSequence,referenceGate,referenceGateReason,productionRoot,promptDialog,setPromptDialog,upload,active,reload,fps,busy,resetScopeFeedback,shotAction,act,cancelProductionJob,workspaceSteps,openStep,activeWorkspace,activeStep,stageSummary,primaryAction,setPreview,view}=production;
+  if(!reviewOnly&&sheet?.stickDesigns)return <StickProduction production={production}/>;
   // Scene Production: scene navigator on the left, the workspace on the right. Composition review keeps its single column.
   return <div ref={productionRoot} className={reviewOnly?undefined:'scene-production scene-production-v2'} data-workspace={reviewOnly?undefined:activeWorkspace}>
     {promptDialog&&<ExternalPromptWorkspace contentKey={promptDialog.contentKey} promptTypes={promptDialog.promptTypes} promptType={promptDialog.promptType} onPromptTypeChange={promptDialog.onPromptTypeChange} title={promptDialog.label} kind={promptDialog.kind} profile={promptDialog.profile} positive={promptDialog.positive} negative={promptDialog.negative} seconds={promptDialog.seconds} warnings={promptDialog.warnings} attachments={promptDialog.references} reload={promptDialog.reloadProfile} loadOnOpen={promptDialog.loadOnOpen} onClose={()=>setPromptDialog(null)} media={media}/>}

@@ -1,6 +1,7 @@
 import {soundEvents,soundKinds,soundTracks} from '../../shared/stick/sound-events.mjs';
 import {designNames} from '../creative/stick-design.mjs';
-import {unapprovedDesigns} from '../../shared/stick/designs.mjs';
+import {unapprovedDesigns,stageFacts} from '../../shared/stick/designs.mjs';
+import {validateStage} from '../../shared/stick/stage.mjs';
 import {loudness} from '../audio/envelope.mjs';
 import {resolveMaskFrameTimes,visibleMaskRange} from './mask-timing.mjs';
 import {motionStepStates} from '../../shared/motion-intent.ts';
@@ -56,7 +57,7 @@ import {timingBlockedShotIds} from '../../shared/creative-readiness.ts';
 import {createMotionEffects} from './motion-effects.mjs';
 
 const err=(code,text)=>new CreativeError(code,text);
-export const isSequencePlan=draft=>!!draft?.scenes?.some(s=>s.production?.shots?.some(q=>q.sequences?.length));
+export const isSequencePlan=draft=>!!draft?.scenes?.some(s=>s.production?.shots?.some(q=>q.sequences?.length||q.stage));
 
 /** The languages a cloned voice can narrate in, with the code the voice engine uses. Anything but English is an experiment. */
 const cloneLanguages={English:'en',Filipino:'tl'};
@@ -162,6 +163,9 @@ export function createSequenceProduction({store,creative,imagegen,publish,media,
     );
     CREATE TABLE IF NOT EXISTS sequence_stick_sounds(
       project_id TEXT NOT NULL REFERENCES projects(id), kind TEXT NOT NULL, asset_id TEXT NOT NULL, gain REAL NOT NULL, PRIMARY KEY(project_id,kind)
+    );
+    CREATE TABLE IF NOT EXISTS sequence_stick_stages(
+      project_id TEXT NOT NULL REFERENCES projects(id), shot_id TEXT NOT NULL, base TEXT NOT NULL, stage TEXT NOT NULL, PRIMARY KEY(project_id,shot_id)
     );
     CREATE TABLE IF NOT EXISTS sequence_voice_overrides(
       project_id TEXT NOT NULL REFERENCES projects(id), scope TEXT NOT NULL CHECK(scope IN ('project','scene','shot','cue')), target TEXT NOT NULL, voice TEXT NOT NULL,
@@ -286,6 +290,28 @@ export function createSequenceProduction({store,creative,imagegen,publish,media,
     if(row.kind==='landmarks')return analyzeLandmarks(row.project_id,scope);
     throw err(409,'This sequence operation is not supported for retry.');
   }
+  // A shot staged by hand stays so until the plan itself changes that shot.
+  function stagedByHand(id,draft){
+    const edits=new Map(all('SELECT shot_id,base,stage FROM sequence_stick_stages WHERE project_id=?',id).map(r=>[r.shot_id,r]));
+    if(!edits.size||!draft?.scenes)return draft;
+    return {...draft,scenes:draft.scenes.map(scene=>scene.production?{...scene,production:{...scene.production,shots:scene.production.shots.map(shot=>{
+      const edit=shot.stage&&edits.get(shot.id);
+      return edit&&edit.base===hash(shot.stage)?{...shot,stage:JSON.parse(edit.stage),stageEdited:true}:shot;
+    })}}:scene)};
+  }
+  function setStickStage(id,body){
+    load(id);
+    const draft=creative.read(id).draft,shot=draft.scenes.flatMap(s=>s.production?.shots??[]).find(q=>q.id===body?.shotId&&q.stage);
+    if(!shot)throw err(404,'Choose a drawn shot.');
+    if(body.stage===null)run('DELETE FROM sequence_stick_stages WHERE project_id=? AND shot_id=?',id,shot.id);
+    else{
+      const characterIds=shot.characterIds??[];let stage;
+      try{stage=validateStage({...body.stage,...(shot.stage.place?{place:shot.stage.place}:{})},{characterIds,...stageFacts(draft.stickDesigns,characterIds),seconds:shot.seconds,title:shot.title});}
+      catch(e){throw err(400,e.message);}
+      run('INSERT INTO sequence_stick_stages VALUES (?,?,?,?) ON CONFLICT(project_id,shot_id) DO UPDATE SET base=excluded.base,stage=excluded.stage',id,shot.id,hash(shot.stage),JSON.stringify(stage));
+    }
+    invalidate(id);publish();return {message:'Shot saved. Review its motion again before approval.'};
+  }
   function load(id,{candidateId,fps,planningPreview=false}={}){
     fps??=outputRate(id);
     const project=get('SELECT id,format FROM projects WHERE id=?',id);
@@ -293,7 +319,7 @@ export function createSequenceProduction({store,creative,imagegen,publish,media,
     const {draft:savedDraft,approved,config}=creative.read(id);
     // CR-003: an approved plan with its scene outline opens Scene Production even before any shot is planned.
     if((!approved&&!planningPreview)||!wantsSequences(config.details?.fields)||!(isSequencePlan(savedDraft)||savedDraft?.scenes?.length>0))throw err(409,'Approve a Creative Studio plan first.');
-    const {draft,recovered}=recoverArtwork(savedDraft);
+    const {draft,recovered}=recoverArtwork(stagedByHand(id,savedDraft));
     const budgetText=config.details?.fields['Asset generation budget'];
     const budget=budgetText?.trim()?Number(budgetText):Infinity;
     const stored=all('SELECT * FROM sequence_frames WHERE project_id=?',id);
@@ -368,7 +394,7 @@ export function createSequenceProduction({store,creative,imagegen,publish,media,
       if(!bindings.get(asset.fingerprint)?.approved)asset.assetId=null;
     }
     const links=new Map(all("SELECT plan_id,scene_id FROM creative_scene_keys WHERE project_id=? AND present=1",id).map(x=>[x.plan_id,x.scene_id]));
-    const shots=draft.scenes.flatMap(s=>s.production.shots.map(q=>({id:q.id,sceneId:s.production.id,localSceneId:links.get(s.production.id)??null,sceneTitle:s.title,title:q.title,seconds:q.seconds,sequences:q.sequences??[],motionIntents:q.motionIntents??[],
+    const shots=draft.scenes.flatMap(s=>s.production.shots.map(q=>({id:q.id,sceneId:s.production.id,localSceneId:links.get(s.production.id)??null,sceneTitle:s.title,title:q.title,seconds:q.seconds,sequences:q.sequences??[],motionIntents:q.motionIntents??[],...(q.stage?{stage:q.stage,characterIds:q.characterIds??[],stageEdited:!!q.stageEdited}:{}),
       cast:[...draft.characters.filter(c=>q.characterIds?.includes(c.identity?.id)).map(c=>({kind:'character',name:c.name})),...(draft.props??[]).filter(o=>q.objectIds?.includes(o.id)).map(o=>({kind:'object',name:o.name})),...(s.environment?[{kind:'background',name:s.environment}]:[])]})));
     const versions=all('SELECT * FROM sequence_frame_versions WHERE project_id=? ORDER BY rowid DESC',id);
     const byVersion=new Map(versions.map(v=>[v.fingerprint+':'+v.original_id,{...v,geometry:JSON.parse(v.geometry)}]));
@@ -650,7 +676,7 @@ export function createSequenceProduction({store,creative,imagegen,publish,media,
       ...all('SELECT shot_id AS shotId,candidate_id AS candidateId,fingerprint,start_seconds AS s,end_seconds AS e FROM shot_interval_sources WHERE project_id=?',id).map(r=>({...r,kind:'interval',coverage:intervalIsOpening(loaded,r.fingerprint)?'opening':'keyframe'}))];
     const staleClips=clipRows.filter(r=>!clipCurrent(id,r.fingerprint,r.coverage,r.s,r.e)).map(r=>({candidateId:r.candidateId,shotId:r.shotId,kind:r.kind}));
     const visualEffects=motionEffects.rows(id),shotsWithEffects=shots.map(q=>({...q,visualEffects:visualEffects.filter(effect=>effect.shotId===q.id)}));
-    return {...plan,levels:levelsOf(id),stickSounds:stickSoundSheet(id,loaded.draft),audioPlan:audioPlan(id,loaded),syncReport:syncReport(id,loaded),sources:sources?sources.list(id):[],captions:{enabled:loaded.config.captions!==false,styles:captionStyles(id),cues:captionRows(id,loaded)},preflight,artworkCounts,staleClips,openingFrameApproval:{enabled:openings.length>0,openings,waiting:openingWaiting,readyMissing:opening.ready.length},nativeCutout:process.platform==='darwin',selectedFps:fps,renderingStyle:migrateVisualConfig(loaded.config,loaded.draft.artDirection?.fields).renderingStyle,preparationResults,failedPreparation,artisticDirection:[migrateVisualConfig(loaded.config,loaded.draft.artDirection?.fields).visualTheme,...Object.entries(loaded.draft.artDirection?.fields??{}).filter(([label,value])=>label!=='Art style'&&typeof value==='string'&&value.trim()).map(([label,value])=>label+': '+value.trim().replace(/[.;]+$/,''))].filter(Boolean).join('; '),referenceReadiness,missingReferences,voiceUpgrades:voiceUpgrades(id),voiceOptions:[...(cloneLanguages[language]?(voices?.offered?.()??[]).map(v=>({id:'clone:'+v.id,label:v.name,quality:'clone',engine:v.engine,modelId:v.modelId,...(language==='English'?{}:{experimental:true})})):[]),...(language==='English'?voiceOptions():[])],recoveredShots:loaded.recovered,referenceCandidates,references:references.map(r=>r.chosen_asset_id?{...r,chosenMime:get('SELECT mime FROM assets WHERE id=?',r.chosen_asset_id)?.mime??null}:r),referenceNeeds,summary:{...plan.summary,missing},shots:shotsWithEffects,audio,approvals,sceneVersions:sceneVersionSummaries(id,loaded,approvals),landmarks:landmarkReport,attachments:Object.fromEntries(attachments),adjustments:Object.fromEntries(adjustments),budget:Number.isFinite(budget)?budget:null,assets:artworkRows.map(row=>({...row,continuityReview:continuityReviews.has(row.fingerprint)}))};
+    return {...plan,levels:levelsOf(id),stickSounds:stickSoundSheet(id,loaded.draft),...stickSheet(loaded.draft),audioPlan:audioPlan(id,loaded),syncReport:syncReport(id,loaded),sources:sources?sources.list(id):[],captions:{enabled:loaded.config.captions!==false,styles:captionStyles(id),cues:captionRows(id,loaded)},preflight,artworkCounts,staleClips,openingFrameApproval:{enabled:openings.length>0,openings,waiting:openingWaiting,readyMissing:opening.ready.length},nativeCutout:process.platform==='darwin',selectedFps:fps,renderingStyle:migrateVisualConfig(loaded.config,loaded.draft.artDirection?.fields).renderingStyle,preparationResults,failedPreparation,artisticDirection:[migrateVisualConfig(loaded.config,loaded.draft.artDirection?.fields).visualTheme,...Object.entries(loaded.draft.artDirection?.fields??{}).filter(([label,value])=>label!=='Art style'&&typeof value==='string'&&value.trim()).map(([label,value])=>label+': '+value.trim().replace(/[.;]+$/,''))].filter(Boolean).join('; '),referenceReadiness,missingReferences,voiceUpgrades:voiceUpgrades(id),voiceOptions:[...(cloneLanguages[language]?(voices?.offered?.()??[]).map(v=>({id:'clone:'+v.id,label:v.name,quality:'clone',engine:v.engine,modelId:v.modelId,...(language==='English'?{}:{experimental:true})})):[]),...(language==='English'?voiceOptions():[])],recoveredShots:loaded.recovered,referenceCandidates,references:references.map(r=>r.chosen_asset_id?{...r,chosenMime:get('SELECT mime FROM assets WHERE id=?',r.chosen_asset_id)?.mime??null}:r),referenceNeeds,summary:{...plan.summary,missing},shots:shotsWithEffects,audio,approvals,sceneVersions:sceneVersionSummaries(id,loaded,approvals),landmarks:landmarkReport,attachments:Object.fromEntries(attachments),adjustments:Object.fromEntries(adjustments),budget:Number.isFinite(budget)?budget:null,assets:artworkRows.map(row=>({...row,continuityReview:continuityReviews.has(row.fingerprint)}))};
   }
   function candidateHistory(id,fingerprint,before,skip=[]){
     const {plan,byVersion,staleSources}=load(id);
@@ -1114,6 +1140,8 @@ export function createSequenceProduction({store,creative,imagegen,publish,media,
   const stickChoices=id=>Object.fromEntries(all('SELECT s.kind,s.asset_id,s.gain FROM sequence_stick_sounds s JOIN audio_library l ON l.id=s.asset_id WHERE s.project_id=?',id).map(r=>[r.kind,{assetId:r.asset_id,gain:r.gain}]));
   const stickSoundSheet=(id,draft)=>draft.scenes?.some(s=>s.production?.shots.some(q=>q.stage))?{choices:stickChoices(id),
     library:all("SELECT l.id,a.name FROM audio_library l JOIN assets a ON a.id=l.id WHERE a.mime LIKE 'audio/%' ORDER BY l.created DESC")}:undefined;
+  const stickSheet=draft=>draft.scenes?.some(s=>s.production?.shots.some(q=>q.stage))?{stickDesigns:draft.stickDesigns??{characters:[],models:[],movements:[],effects:[],approved:{}},
+    stickCast:draft.characters.map(c=>({id:c.identity?.id,name:c.name}))}:{};
   function setStickSound(id,body){
     load(id);
     const {kind,assetId,gain=1}=body??{};
@@ -2152,8 +2180,8 @@ export function createSequenceProduction({store,creative,imagegen,publish,media,
         if(compiled.actionWarnings?.length)throw new CreativeError(409,compiled.actionWarnings[0].detail+' Adjust the action timing or select a frame rate where every state is visible.');
         const boundArtwork=activeArtwork
           .map(row=>[row.fingerprint,loaded.bindings.get(row.fingerprint)?.original_id??null]);
-        const motionBasis=q.sequences.some(seq=>seq.fullFrame)?hash(['shot-motion-review-v1',loaded.project.format,compiled.fps,compiled.seconds,
-          boundArtwork,compiled.layers,compiled.camera,compiled.effects,q.motionIntents??[],q.sequences.filter(seq=>seq.method!=='audio').map(seq=>[seq.id,seq.start,seq.end,seq.poses]),...(compiled.sourceVideo||compiled.sourceIntervals?.length?[{sourceVideo:compiled.sourceVideo,sourceIntervals:compiled.sourceIntervals}]:[])]):null;
+        const motionBasis=compiled.stick||q.sequences.some(seq=>seq.fullFrame)?hash(['shot-motion-review-v1',loaded.project.format,compiled.fps,compiled.seconds,
+          boundArtwork,compiled.layers,compiled.camera,compiled.effects,q.motionIntents??[],q.sequences.filter(seq=>seq.method!=='audio').map(seq=>[seq.id,seq.start,seq.end,seq.poses]),...(compiled.sourceVideo||compiled.sourceIntervals?.length?[{sourceVideo:compiled.sourceVideo,sourceIntervals:compiled.sourceIntervals}]:[]),...(compiled.stick?[compiled.stick]:[])]):null;
         const saved=prior.get(q.id);
         return {id:q.id,sceneId:q.sceneId,approved:saved?.fingerprint===fingerprint&&(saved.motion_basis==null||saved.motion_basis===motionBasis),ready:true,fingerprint,motionBasis,
           motionReviewed:!!motionBasis&&reviews.get(q.id)===motionBasis,scenePlanApproved:scenePlanApproved(creativeState.draft,q.sceneId)};
@@ -2612,5 +2640,5 @@ export function createSequenceProduction({store,creative,imagegen,publish,media,
     return {openingFrames:approved.filter(x=>openings.has(x)).length,keyframes:approved.filter(x=>!openings.has(x)).length,shotApprovals:shots,
       finalComposition:!!status.compose};
   }
-  return {validMaskSource,maskChanged:invalidate,maskFrameTimes,setVoiceOverride,upgradeVoice,setProfile,setDirection,sourceCoverage,alignSource,fitAudio,narrationWords,fixTiming,saveWindows,applyWindows,clearWindows,setLevel,setStickSound,setDelivery,audition,acceptAudio,discardAudio,videoCoverageTarget,activateShotVideo,deactivateShotVideo,shotVideo,activateShotInterval,deactivateShotInterval,shotIntervals,continuityNotes,pictureReferences,openingCoverage,keyframeCoverage,externalFramePrompt,videoPrompt,approvedPictureImpact,planningBudget,load,isFullFrame,inspect,setOutputRate,retryJob,requiredReferenceList,candidateHistory,saveVisualReview,frameDestination,prepare,approveFrames,prepareAudio,restoreAudio,saveAudioMix,saveCaptionStyle,saveCaptionCues,setVoice,compile,has,approvalStatus,confirmShotMotion,approveShots,preview,adjustMotion,attachLayer,analyzeLandmarks,disableMouth,approveComposition,revokeComposition,composition,saveComposition,exportSnapshot,exportVersion,applyEffectProposal:motionEffects.applyProposal,applyLibraryEffect:motionEffects.applyLibrary,removeEffect:motionEffects.remove,cancel,close,isSequencePlan};
+  return {validMaskSource,maskChanged:invalidate,maskFrameTimes,setVoiceOverride,upgradeVoice,setProfile,setDirection,sourceCoverage,alignSource,fitAudio,narrationWords,fixTiming,saveWindows,applyWindows,clearWindows,setLevel,setStickSound,setStickStage,setDelivery,audition,acceptAudio,discardAudio,videoCoverageTarget,activateShotVideo,deactivateShotVideo,shotVideo,activateShotInterval,deactivateShotInterval,shotIntervals,continuityNotes,pictureReferences,openingCoverage,keyframeCoverage,externalFramePrompt,videoPrompt,approvedPictureImpact,planningBudget,load,isFullFrame,inspect,setOutputRate,retryJob,requiredReferenceList,candidateHistory,saveVisualReview,frameDestination,prepare,approveFrames,prepareAudio,restoreAudio,saveAudioMix,saveCaptionStyle,saveCaptionCues,setVoice,compile,has,approvalStatus,confirmShotMotion,approveShots,preview,adjustMotion,attachLayer,analyzeLandmarks,disableMouth,approveComposition,revokeComposition,composition,saveComposition,exportSnapshot,exportVersion,applyEffectProposal:motionEffects.applyProposal,applyLibraryEffect:motionEffects.applyLibrary,removeEffect:motionEffects.remove,cancel,close,isSequencePlan};
 }

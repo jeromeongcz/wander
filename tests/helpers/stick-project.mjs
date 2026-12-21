@@ -1,0 +1,54 @@
+/** A real server holding an approved one-shot stickman project, planned by an offline fixture AI. */
+import assert from 'node:assert/strict';
+import {mkdtemp,rm} from 'node:fs/promises';
+import {tmpdir} from 'node:os';
+import {join} from 'node:path';
+import {start} from '../../app/server/index.mjs';
+import {configDefault} from '../../app/server/creative/schema.mjs';
+import {designKey} from '../../app/shared/stick/designs.mjs';
+
+const box=color=>({type:'rect',color,points:[-1,0,1,2],width:.1,glow:false});
+const person=id=>({id,type:'human',head:[box('#aa8866')],torso:[box('#335577')]});
+
+export async function stickProject(t){
+  const dir=await mkdtemp(join(tmpdir(),'stick-project-'));
+  const routes={default:{provider:'Codex',model:'fixture',reasoning:'default'},overrides:{}};
+  const adapter={catalog:async()=>[{id:'fixture',label:'Offline fixture',reasoning:['default']}],generate:async(_route,prompt,schema)=>{
+    const reply=result=>({result,actualModel:'fixture',usage:{input:1,output:1,reasoning:null}});
+    if(schema.properties.scenes)return reply({title:'Grove',logline:'Mira walks.',storyArc:'She walks on.',script:[],characters:[{name:'Mira',description:'Green coat'}],environments:[{name:'Forest',description:'Cedars'}],props:[],
+      scenes:[{title:'Walk',seconds:8,beat:'Mira walks.',narration:'',dialogue:[],characters:['Mira'],environment:'Forest',sourceIds:[]}]});
+    if(schema.properties.characters)return reply({characters:[person(schema.properties.characters.items.properties.id.enum[0])],models:[]});
+    const brief=JSON.parse(prompt.slice(prompt.lastIndexOf('\n')+1));
+    return reply({objective:'Walk',emotion:'Calm',style:[],movements:[],shots:[{title:'Walk',seconds:8,fields:[],characterIds:brief.characters.map(c=>c.id),objectIds:[],camera:'Static',narrationWords:0,dialogueLines:0,
+      stage:{environment:'forest',effect:'none',camera:'static',actors:[{id:brief.characters[0].id,x:-2,face:1,scale:1,color:'#d5a64e'}],actions:[{subject:brief.characters[0].id,kind:'walk',start:1,duration:4,targetX:2}],props:[],objects:[],comic:[],crowd:null}}]});
+  }};
+  const server=await start({port:0,dir,creativeAdapters:{Codex:adapter}});
+  t.after(async()=>{await server.close();await rm(dir,{recursive:true,force:true})});
+  const url=`http://127.0.0.1:${server.port}`,api=url+'/api';
+  const call=async(path,body)=>{const r=await fetch(api+path,body===undefined?undefined:{method:'POST',headers:{'x-wanderer':'1','content-type':'application/json'},body:JSON.stringify(body)});return {status:r.status,body:await r.json()}};
+  const ok=async(path,body,status=200)=>{const r=await call(path,body);assert.equal(r.status,status,path+' '+JSON.stringify(r.body).slice(0,300));return r.body};
+  const state=()=>ok('/state');
+  const id=(await ok('/projects',{title:'Grove',kind:'Original short story',format:'16:9',premise:'Mira walks.',config:{...configDefault,duration:8,sceneCount:1,details:{research:'disabled',fields:{'Production plan format':'Sequences'}}}},201)).id;
+  const doc=async()=>(await state()).creative[id],creative=`/projects/${id}/creative/`;
+  await ok('/ai/routes',routes);
+  const run=async body=>{
+    const started=await ok(creative+'generate',{version:(await doc()).version,...body},202);
+    for(let i=0;i<400;i++){const job=(await state()).jobs.find(x=>x.id===started.id);if(['failed','completed'].includes(job?.state)){assert.equal(job.state,'completed',JSON.stringify(job).slice(0,400));return}await new Promise(r=>setTimeout(r,25))}
+    assert.fail('job timed out');
+  };
+  await run({stage:'script'});
+  await ok(creative+'approve-script',{version:(await doc()).version,confirmSources:true});
+  const filled=(await doc()).draft;
+  filled.characters[0].identity.fields={Age:'Adult',Hair:'Black',Clothing:'Coat','Physical appearance':'Tall'};
+  await ok(creative+'draft',{version:(await doc()).version,draft:filled});
+  const who=(await doc()).draft.characters[0].identity.id;
+  await run({stage:'stick-design',designIds:[who]});
+  const draft=(await doc()).draft;
+  draft.stickDesigns.approved[who]=designKey(draft.stickDesigns.characters[0]);
+  await ok(creative+'draft',{version:(await doc()).version,draft});
+  const sceneId=(await doc()).staging.scenes[0].id;
+  await run({stage:'scene-shots',sceneId});
+  await ok(creative+'approve-scene',{version:(await doc()).version,sceneId});
+  await ok(creative+'approve',{version:(await doc()).version,continue:true,confirmSources:true});
+  return {url,call,ok,id,sceneId,who,doc};
+}

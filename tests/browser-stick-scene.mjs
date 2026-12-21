@@ -1,0 +1,61 @@
+// Scene Production for drawn shots, against a real server and an offline fixture AI.
+import assert from 'node:assert/strict';
+import test from 'node:test';
+import {chromium} from 'playwright-core';
+import {stickProject} from './helpers/stick-project.mjs';
+
+test('a drawn shot is staged, played, reviewed and approved in Scene Production',async t=>{
+  const f=await stickProject(t);
+  const browser=await chromium.launch({executablePath:process.env.WANDERER_BROWSER,args:['--no-sandbox','--disable-dev-shm-usage']});
+  t.after(()=>browser.close());
+  const page=await browser.newPage({viewport:{width:1440,height:900}});
+  const errors=[];page.on('pageerror',e=>errors.push(e.message));
+  await page.goto(f.url+'/#project='+f.id,{waitUntil:'domcontentloaded'});
+  const open=async()=>page.getByRole('navigation',{name:'Production steps'}).getByRole('button',{name:/Scene Production/}).click();
+  await open();
+  const tabs=page.getByRole('group',{name:'Production workspaces'});
+  await tabs.waitFor({timeout:20000});
+  assert.deepEqual(await tabs.getByRole('button').allInnerTexts(),['Plan','References','Motion & Animation','Audio & Effects','Approval']);
+  const shot=async name=>process.env.WANDERER_STICK_SCREENSHOT&&page.screenshot({path:process.env.WANDERER_STICK_SCREENSHOT+'-'+name+'.png'});
+
+  await tabs.getByRole('button',{name:'References'}).click();
+  await page.getByRole('img',{name:/Mira/}).or(page.locator('canvas[aria-label*="Mira"]')).first().waitFor();
+  await shot('references');
+
+  await tabs.getByRole('button',{name:'Motion & Animation'}).click();
+  const canvas=page.locator('.stick-player canvas').first();
+  await canvas.waitFor({timeout:20000});await page.waitForTimeout(600);
+  const before=await canvas.screenshot();
+  const staging=page.getByRole('region',{name:'Shot staging'});
+  await staging.getByLabel('Effect').selectOption('rain');
+  await staging.getByLabel('Location').selectOption('room');
+  await staging.getByRole('button',{name:'Save shot'}).click();
+  await staging.getByRole('button',{name:'Return to the planned shot'}).waitFor({timeout:10000});
+  await canvas.waitFor({timeout:20000});await page.waitForTimeout(600);
+  assert.notDeepEqual(await canvas.screenshot(),before,'the edit changes the picture');
+  await shot('motion');
+  await page.reload({waitUntil:'domcontentloaded'});
+  await open();
+  assert.equal(await staging.getByLabel('Location').inputValue(),'room');
+
+  await tabs.getByRole('button',{name:'Audio & Effects'}).click();
+  await page.getByText('Automatic sounds').waitFor();
+  await shot('audio');
+
+  await tabs.getByRole('button',{name:'Approval'}).click();
+  const approve=page.getByRole('button',{name:'Approve shot'});
+  assert.equal(await approve.isDisabled(),true);
+  const reviewed=page.getByLabel(/I watched this shot/);
+  await page.waitForFunction(()=>{const box=document.querySelector('[aria-label="Shot approval"] input');return box&&!box.disabled},null,{timeout:20000});
+  await reviewed.check();
+  await page.getByRole('button',{name:'Confirm motion review'}).click();
+  await page.getByText('Ready to approve').waitFor({timeout:10000});
+  await approve.click();
+  await page.getByRole('region',{name:'Shot approval'}).getByText('Approved',{exact:true}).waitFor({timeout:10000});
+  await shot('approval');
+  for(const item of ['Plan','References','Motion & Animation','Approval']){
+    await tabs.getByRole('button',{name:item}).click();
+    assert.doesNotMatch(await page.locator('section.sequence-production-panel').innerText(),/keyframe|upload/i,item);
+  }
+  assert.deepEqual(errors,[]);
+});
