@@ -4,7 +4,7 @@ import {Shape} from './art/models.mjs';
 import {Rect} from './art/runtime.mjs';
 import {clamp,ease} from './motion.mjs';
 
-export const objectMoves={object:['path'],land:['drive','path'],water:['sail','path'],air:['fly','path']};
+import {objectMoves} from './moves.mjs';
 const extent=shapes=>{
   const xs=[],ys=[];
   for(const {type,points:p} of shapes){

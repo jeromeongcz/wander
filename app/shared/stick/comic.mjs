@@ -1,7 +1,7 @@
 /** Comic marks around a character: flat shapes that follow the head while their time runs. */
 import {jsx,Poly,Capsule,Oval} from './art/runtime.mjs';
 
-export const comicKinds=['speedlines','impact','sweat','exclaim','question'];
+import {comicKinds} from './kinds.mjs';
 function Mark({kind,t,ink,accent,water,face}){
   if(kind==='speedlines')return [-.5,0,.5].map((y,i)=>jsx(Capsule,{key:i,a:[-face*(1.3+i%2*.3),y],b:[-face*(2.3+.15*Math.sin(t*20+i)),y],width:.07,c:ink}));
   if(kind==='impact')return Array.from({length:8},(_,i)=>{const a=i*Math.PI/4,r=1.6+.1*Math.sin(t*30);return jsx(Capsule,{key:i,a:[Math.cos(a)*1.2,Math.sin(a)*1.2],b:[Math.cos(a)*r,Math.sin(a)*r],width:.09,c:accent})});

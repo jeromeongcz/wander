@@ -1,3 +1,5 @@
+import {validateStage} from '../../shared/stick/stage.mjs';
+import {cleanDesigns,stageFacts} from '../../shared/stick/designs.mjs';
 import {motionSceneGuidance} from '../../shared/motion-scene-planning.ts';
 import {motionPlanningDirective} from '../../shared/motion-planning.ts';
 import {creativeTextSafetyMax} from '../../shared/creative-text.ts';
@@ -77,11 +79,14 @@ export function validateShot(raw,cast,props,options={}){
   if(!Number.isInteger(seconds))bad('Shot duration must be a whole number of seconds.');
   const characterIds=ids(v.characterIds??[],'shot character',cast),objectIds=ids(v.objectIds??[],'shot prop',props);
   const actionRefs=new Map();
-  const sequences=validateSequences(v.sequences,{seconds,characters:characterIds,objects:objectIds,...options,actionRefs});
+  // A stage-drawn shot needs no picture sequences; only its speech is scheduled.
+  const sequences=validateSequences(v.sequences,{seconds,characters:characterIds,objects:objectIds,...options,...(v.stage?{complete:false}:{}),actionRefs});
+  let stage;
+  if(v.stage)try{stage=validateStage(v.stage,{characterIds,...stageFacts(options.designs,characterIds),seconds,title:v.title})}catch(e){bad(e.message)}
   const motionIntents=validateMotionIntents(v.motionIntents,{sequences,seconds,subjects:[...characterIds,...objectIds,options.environment].filter(Boolean),actionRefs,aliases:options.subjectAliases,ai:options.ai});
   const actionCompatibility=sequences?analyzeActionCompatibility(sequences):[];
   if(actionCompatibility.some(x=>x.status==='conflicting'))bad('Overlapping actions conflict on the same movement channel.');
-  const shot={...(v.planningReview!=null?{planningReview:text(v.planningReview,800,'planning review',true)}:{}),...(sequences===undefined?{}:{sequences}),...(motionIntents===undefined?{}:{motionIntents}),id:ident(v.id,'shot'),title:text(v.title,100,'shot title',true),seconds,fields:asFields(v.fields,shotFields,'shot'),
+  const shot={...(stage?{stage}:{}),...(v.planningReview!=null?{planningReview:text(v.planningReview,800,'planning review',true)}:{}),...(sequences===undefined?{}:{sequences}),...(motionIntents===undefined?{}:{motionIntents}),id:ident(v.id,'shot'),title:text(v.title,100,'shot title',true),seconds,fields:asFields(v.fields,shotFields,'shot'),
     characterIds,objectIds,camera:pick(v.camera??'Static',cameraMoves,'camera movement'),
     dialogue:list(v.dialogue??[],12,'shot dialogue',x=>({speakerId:ids([obj(x,'dialogue').speakerId],'dialogue speaker',characterIds)[0],line:text(x.line,500,'shot dialogue',true)})),
     motions:list(v.motions??[],16,'motions',x=>motion(x,seconds,[...characterIds,...objectIds])),
@@ -101,6 +106,8 @@ export function validateProduction(raw,plan,{namespace='legacy',sceneLinks=[],ba
   const props=list(raw.props??[],24,'props',x=>({...identity(x,'object',ai),name:text(x.name,70,'prop name',true),description:text(x.description,600,'prop appearance')}));
   distinct([...characters.map(x=>x.identity.id),...environments.map(x=>x.identity.id),...props.map(x=>x.id)],'identity');
   const subjectAliases={character:identityAliases(characters,true),object:identityAliases(props,true),environment:identityAliases(environments,true)};
+  // An AI answer never replaces the project's designs.
+  const saved=ai?baseline?.stickDesigns:raw.stickDesigns??baseline?.stickDesigns,designs=saved?cleanDesigns(saved):undefined;
   const issues=[];
   const scenes=plan.scenes.map((s,i)=>collectValidation(issues,`Scene ${i+1} (${s.title})`,()=>{
     const legacy=raw.scenes[i].production==null;
@@ -126,7 +133,7 @@ export function validateProduction(raw,plan,{namespace='legacy',sceneLinks=[],ba
     }]:originalShots;
     const shotIssues=[];
     const shotRows=list(ai?repairPlanLengths(shotsForValidation,s.seconds):v.shots,24,'shots',(x,index)=>collectValidation(shotIssues,`Shot ${index+1} (${String(x?.title??'').slice(0,100)})`,()=>validateShot(x,cast,props.map(p=>p.id),
-      {ai,subjectAliases,editing:allowTimingMismatch,complete:requireSceneSequences,environment:environments.find(e=>e.name===s.environment)?.identity.id,
+      {ai,subjectAliases,designs,editing:allowTimingMismatch,complete:requireSceneSequences,environment:environments.find(e=>e.name===s.environment)?.identity.id,
         ...(ai&&Number.isFinite(shotsForValidation[index]?.seconds)?{sourceSeconds:shotsForValidation[index].seconds}:{})})),1);
     throwValidation(shotIssues);
     const shots=shotRows;
@@ -140,7 +147,7 @@ export function validateProduction(raw,plan,{namespace='legacy',sceneLinks=[],ba
   distinct(scenes.flatMap(s=>s.production.shots.map(x=>x.id)),'shot');
   distinct(scenes.flatMap(s=>s.production.shots.flatMap(x=>x.sequences?.map(q=>q.id)??[])),'sequence');
   distinct(scenes.flatMap(s=>s.production.shots.flatMap(x=>x.sequences?.flatMap(q=>q.actions?.map(a=>a.id)??[])??[])),'action');
-  return {...plan,characters,environments,schemaVersion:2,script:asFields(raw.script,scriptFields,'script structure'),props,
+  return {...plan,characters,environments,schemaVersion:2,...(designs?{stickDesigns:designs}:{}),script:asFields(raw.script,scriptFields,'script structure'),props,
     artDirection:raw.artDirection?spec(raw.artDirection,artFields,ai):blank(),continuity:text(raw.continuity??'',1800,'continuity'),scenes};
 }
 const snapshot=x=>JSON.stringify(Object.fromEntries(Object.entries(x).filter(([key])=>!['locked','approved','revision'].includes(key))));

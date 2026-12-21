@@ -160,7 +160,7 @@ export function repairShotPlan(shots,{sceneSeconds,characterIds=[],propIds=[],en
     if(balanced){
       const refit=plan.map((shot,i)=>{
         const times=fitStateTimes((shot.states??[]).map(s=>s?.at),balanced[i]);
-        return times?{...shot,seconds:balanced[i],states:shot.states.map((s,k)=>({...s,at:times[k]})),
+        return times?{...shot,seconds:balanced[i],...(shot.states?{states:shot.states.map((s,k)=>({...s,at:times[k]}))}:{}),
           movements:Array.isArray(shot.movements)?shot.movements.map(m=>({...m,start:Math.min(round(m.start*balanced[i]/shot.seconds),balanced[i]),end:Math.min(round(m.end*balanced[i]/shot.seconds),balanced[i])})):shot.movements}:null;
       });
       if(refit.every(Boolean)){

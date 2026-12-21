@@ -338,8 +338,8 @@ test('scene guidance changes do not invalidate already planned scenes; expected 
  const result=plan(draft,draft.scenes[0]);result.shots[0].camera='Dolly';
  draft=compileScene(result,draft,draft.scenes[0],p,config,namespace);
  const scene=draft.scenes[0];
- assert.match(scenePlanningPrompt(draft,scene,p,config),/story-critical physical movement/);
- assert.doesNotMatch(scenePlanningPrompt(draft,scene,p,config,true),/story-critical physical movement/);
+ assert.match(scenePlanningPrompt(draft,scene,p,config),/drawn and animated from its stage/);
+ assert.doesNotMatch(scenePlanningPrompt(draft,scene,p,config,true),/drawn and animated from its stage/);
  assert.equal(draft.stagedPlanning.planned[scene.production.id],sceneBasis(draft,scene,p,config));
  assert.ok(inspectProduction({draft,config,kind:p.kind,concept:p.premise,library:[]}).issues.some(i=>i.severity==='Info'&&i.text.includes('Dolly')));
 });
@@ -642,30 +642,27 @@ test('a mistyped internal ID is corrected to the one registered ID it matches, a
 });
 
 
-test('scene generation schema limits every identity reference to the approved scene registry',()=>{
+test('scene generation schema limits identities to the scene registry and asks for a stage',()=>{
  const draft=compileNarrative(raw,null,p,config,namespace);
  const scene=draft.scenes[0];
  const character=draft.characters[0].identity.id,prop=draft.props[0].id,environment=draft.environments[0].identity.id;
  const shot=scenePlanningSchema(draft,scene).properties.shots.items.properties;
- const state=shot.states.items.properties;
- const visible=[character,prop,environment];
  assert.deepEqual(shot.characterIds.items.enum,[character]);
  assert.deepEqual(shot.objectIds.items.enum,[prop]);
  assert.equal(shot.narration,undefined);
  assert.equal(shot.dialogue,undefined);
  assert.equal(shot.narrationWords.maximum,4);
  assert.equal(shot.dialogueLines.maximum,1);
- assert.deepEqual(state.visibleSubjectIds.items.enum,visible);
- assert.deepEqual(state.primaryConditioningId.anyOf,[{type:'string',enum:visible},{type:'null'}]);
- assert.deepEqual(state.subjectStates.items.properties.identityId.enum,visible);
- assert.deepEqual(shot.movements.items.properties.subjectId.enum,visible);
+ // Picture states and movement intents are replaced by one stage.
+ assert.equal(shot.states,undefined);
+ assert.equal(shot.movements,undefined);
+ assert.ok(shot.stage.properties.actors);
 
  const withoutCast={...scene,characters:[],dialogue:[]};
  const empty=scenePlanningSchema({...draft,props:[]},withoutCast).properties.shots.items.properties;
  assert.equal(empty.characterIds.maxItems,0);
  assert.equal(empty.objectIds.maxItems,0);
  assert.equal(empty.dialogueLines.maximum,0);
- assert.deepEqual(empty.states.items.properties.visibleSubjectIds.items.enum,[environment]);
 });
 
 
