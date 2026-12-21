@@ -1,3 +1,10 @@
+## Three.js stickman drawing: phases A and B (branch feature/threejs-stickman)
+
+- Shots that carry a stage are drawn with Three.js in both preview and MP4 export: six stickman styles, animal flight and jumps, vehicles, living settings, shot sizes, expressions, mouth movement from recordings, interactions, time of day, transitions, comic marks and crowds.
+- Nothing creates a stage yet. AI planning (Task 5) and references (Task 6) come next, so the app looks unchanged to a user.
+- Departures from the plan: drawing modules are .mjs under app/shared/stick (compiled once from the wanderer JSX, rendered by a small runtime) instead of figures.ts and scenery.ts; loudness() is synchronous and cached because shots compile synchronously; recordings are attached to the shot as speech, separate from captions.
+- Typecheck passes. The 53 stick tests pass. A 30-person crowd added 19% to a 10 second export. All six styles were compared by eye in preview and export. The full suite's failures on this Windows machine match main.
+
 ## Review and Approval batch repair layout
 
 - Grouped batch selection, selection counts and proposal requests in a responsive panel. Added clear action icons and a separate scene selection control.
