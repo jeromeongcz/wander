@@ -89,3 +89,9 @@ test('a character is previewed where the story first puts them',()=>{
   assert.deepEqual(settingOf(draft,'lina'),{environment:'village'});
   assert.deepEqual(settingOf(draft,'nobody'),{environment:'stage'});
 });
+
+test('a designed person with hair gets the Bold Line crown in that colour, so no bare patches show',()=>{
+  const count=text=>text.split('#445566').length-1;
+  assert.ok(count(drawnDesign(designed({hairBack:[box('#445566')]})))>1);
+  assert.equal(count(drawnDesign(designed({}))),0,'no hair designed, none added');
+});

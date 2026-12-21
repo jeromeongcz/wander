@@ -36,8 +36,10 @@ export function GeneratedPerson({ poseState, design, z = 0.8 }) {
   return jsx("group", { position: [x, 0, z], scale }, jsx(Oval, { y: 0.04, rx: 0.74, ry: 0.13, c: "#4b524f", opacity: 0.28, z: -0.015 }), leg(hipL, kneeL, ankL, p1, 0.02), arm(left, 0.05), leg(hipR, kneeR, ankR, p2, 0.055), jsx("group", { ...headAt(0.092) }, jsx(Part, { shapes: design.hairBack, z: 0 })), jsx("group", { position: [torsoX, hipY, 0.14], rotation: [0, 0, bodyS] }, jsx(Part, { shapes: design.torso, z: 0 }), actor.prop === "bag" && jsx(Fragment, null, jsx(Capsule, { a: [-0.3, 0.82], b: [0.34, 0.05], width: 0.08, c: INK, z: 0.05 }), jsx(Rect, { x: 0.4, y: 0, w: 0.42, h: 0.38, c: "#b47d62", z: 0.052 }))), arm(right, 0.21), behind ? jsx("group", { ...headAt(0.29) }, jsx(Oval, { rx: 1.14, ry: 0.95, c: INK }), jsx(Oval, { rx: 1.03, ry: 0.84, c: design.skin, z: 4e-3 }), jsx(Part, { shapes: design.hairBack, z: 0.05 }))
     : jsx(Head, { x: head[0], y: head[1], z: 0.29, t: pose.t, talking: pose.talk, face, nod: nod + bodyS, blink: pose.blink, turn: Math.max(pose.stride, pose.gesture.turn), emotion: pose.gesture.smile - pose.gesture.sad - pose.gesture.fear * 0.5, fear: pose.gesture.fear, bare: {
       skin: design.skin,
+      // The figure's own crown of hair, in the designed colour, so AI hair shapes never leave the head patchy.
+      hair: (design.hairBack[0] ?? design.hairFront[0])?.color,
       // Hats and streaks, then the hair, then the face details. A face circle of its own is dropped: the figure has one.
-      over: jsx(Fragment, null, jsx(Part, { shapes: design.head.filter((shape) => shape.color !== design.skin), z: 0.01 }), jsx(Part, { shapes: design.hairFront, z: 0.02 }), (design.face ?? []).map((shape, i) => jsx(Shape, { key: i, shape, z: 0.036 })))
+      over: jsx(Fragment, null, jsx(Part, { shapes: design.hairFront, z: 0.024 }), jsx(Part, { shapes: design.head.filter((shape) => shape.color !== design.skin), z: 0.033 }), (design.face ?? []).map((shape, i) => jsx(Shape, { key: i, shape, z: 0.036 })))
     } }));
 }
 export function PlainStage() {
