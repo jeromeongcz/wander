@@ -36,10 +36,6 @@ import { createAudioSources, SourceError } from './audio-sources.mjs';
 import { createRecognizer, RecognizerError } from './audio/recognizer.mjs';
 import { createResourceManager, memoryPlanningLimit } from './engine-management/resource-manager.mjs';
 import { createEngineManager } from './engine-management/index.mjs';
-import { createSam2Manager } from './sequence/sam2-manager.mjs';
-import { createSam2RuntimeInstaller } from './sequence/sam2-runtime.mjs';
-import { createSam2Subjects } from './sequence/sam2-subjects.mjs';
-import { extractTrackingFrames } from './sequence/video-frames.mjs';
 import { createVoiceProfiles, describeResources, AudioProductionError } from './audio-production/profiles.mjs';
 import { createAudioLibrary, LibraryError } from './audio-production/library.mjs';
 import { createDependencies } from './audio-production/dependencies.mjs';
@@ -209,22 +205,7 @@ export async function start({port=4318, dir=join(mainDir,'workspace'), developme
     resourceManager,
     ...engineOptions});
   const engineManager=createEngineManager({store,dir,voiceEngines,recognizer,publish,voiceStudio:{baseUrl:remoteEnvironment.WANDERHUB_VOICESTUDIO_URL,...engineManagerOptions.voiceStudio},...engineManagerOptions});
-  const sam2Runtime=createSam2RuntimeInstaller({store,dir,resourceManager,publish});
-  const sam2Manager=createSam2Manager({store,dir,installations:engineManager.installations,resourceManager,
-    publish,hostReader:engineManager.host,activeJobs:()=>sam2Manager.active(),runtimeInstaller:sam2Runtime});
-  const sam2Subjects=createSam2Subjects({store,dir,media,installations:engineManager.installations,resourceManager,publish,changed:id=>sequences.maskChanged(id),
-    runtimePython:()=>sam2Runtime.python(),
-    runtimeWsl:()=>sam2Runtime.wslRuntime(),runtimeNative:()=>sam2Runtime.nativeRuntime(),runWsl:sam2Runtime.runWsl,
-    shotsFor:id=>sequences.load(id).shots,validMaskSource:(...args)=>sequences.validMaskSource(...args),maskFrameTimes:(...args)=>sequences.maskFrameTimes(...args),
-    videoForShot:(projectId,shotId)=>{
-      const video=sequences.shotVideo(projectId,shotId);
-      if(!video.active)throw new Fault(409,'Approve an uploaded video as the full-shot source before tracking it.');
-      const file=mediaCandidates.file(projectId,video.candidateId);
-      return {...video,...file};
-    },
-    extractVideoFrames:extractTrackingFrames});
   await engineManager.installer.recover();
-  await sam2Manager.recover();
   const voiceClones=createVoiceClones({store,library:audioLibrary,profiles:voiceProfiles,engines:voiceEngines,voiceStudio:engineManager.voiceStudio,media,publish});
   const enhancer=createEnhancer({store,library:audioLibrary,media,publish});
   const validation=createValidation({store,media,engines:voiceEngines,recognizer});
@@ -437,40 +418,6 @@ export async function start({port=4318, dir=join(mainDir,'workspace'), developme
     const url=new URL(req.url,'http://127.0.0.1');
     const p=url.pathname;
     const method=req.method;
-    if(p==='/api/motion-effects/sam2'&&method==='GET')return reply(res,200,await sam2Manager.list());
-    if(p.startsWith('/api/motion-effects/sam2/')){
-      if(!trustedLocalRequest(req,addr.port))throw new Fault(403,'SAM 2 model operations require confirmation from the local WanderHub computer.');
-      const action=p.slice('/api/motion-effects/sam2/'.length),body=await jsonBody(req,8_000);
-      if(method==='POST'&&action==='wsl-check')return reply(res,200,await sam2Runtime.checkWsl());
-      if(method==='POST'&&action==='windows-check')return reply(res,200,await sam2Runtime.checkWindows());
-      if(method==='POST'&&action==='runtime-plan')return reply(res,200,sam2Runtime.plan(body));
-      if(method==='POST'&&action==='runtime-install')return reply(res,202,await sam2Runtime.install(body));
-      if(method==='POST'&&action==='runtime-cancel')return reply(res,200,sam2Runtime.cancel());
-      if(method==='POST'&&action==='runtime-check')return reply(res,200,await sam2Manager.checkRuntime());
-      if(method==='POST'&&action==='plan')return reply(res,200,sam2Manager.plan(body.catalogId,body.action));
-      if(method==='POST'&&action==='install')return reply(res,202,await sam2Manager.startInstall(body));
-      if(method==='POST'&&action==='remove')return reply(res,200,await sam2Manager.remove(body));
-      if(method==='POST'&&action==='cancel')return reply(res,200,{cancelled:sam2Manager.cancel(body.catalogId)});
-      throw new Fault(405,'Method not allowed.');
-    }
-    const sam2Project=new RegExp(`^/api/projects/(${uuid})/sequences/sam2/(start|jobs/(${uuid})|segment|track|track-video|masks(?:/(${uuid})/(approve|reject|unapprove|delete))?)$`).exec(p);
-    if(sam2Project){
-      const [,projectId,action,jobId,maskId,decision]=sam2Project;
-      if(jobId&&method==='GET')return reply(res,200,sam2Subjects.jobStatus(projectId,jobId));
-      if(action==='start'&&method==='POST'){
-        if(!trustedLocalRequest(req,addr.port))throw new Fault(403,'SAM 2 inference requires a local action on the WanderHub computer.');
-        const body=await jsonBody(req,16_000);return reply(res,202,sam2Subjects.start(projectId,body.action,body.payload));
-      }
-      if(action==='masks'&&method==='GET')return reply(res,200,sam2Subjects.list(projectId,url.searchParams.get('shotId')));
-      if((action==='segment'||action==='track'||action==='track-video')&&method==='POST'){
-        if(!trustedLocalRequest(req,addr.port))throw new Fault(403,'SAM 2 inference requires a local action on the WanderHub computer.');
-        const body=await jsonBody(req,16_000);
-        return reply(res,200,action==='track'?await sam2Subjects.track(projectId,body):action==='track-video'?await sam2Subjects.trackVideo(projectId,body):await sam2Subjects.segment(projectId,body));
-      }
-      if(maskId&&decision==='delete'&&method==='POST')return reply(res,200,await sam2Subjects.removeRejected(projectId,maskId,await jsonBody(req,2_000)));
-      if(maskId&&['approve','reject','unapprove'].includes(decision)&&method==='POST')return reply(res,200,sam2Subjects.review(projectId,maskId,{...await jsonBody(req,2_000),action:decision}));
-      throw new Fault(405,'Method not allowed.');
-    }
     // A half-undone import can pair old records with new files. Only status stays readable until a restart finishes it.
     if(contentTransfers.recoveryRequired()&&p.startsWith('/api/')&&!(['GET','HEAD'].includes(method)&&(['/api/state','/api/events','/api/transfers/history'].includes(p)||idRoute('transfers','/result').test(p))))throw new Fault(409,'Recovery is incomplete. A failed import could not be fully undone, so the workspace is locked. Free up disk space, then restart WanderHub to finish the recovery.');
     if(contentTransfers.needsRestart()&&!p.startsWith('/api/transfers/')&&!(['GET','HEAD'].includes(method)&&['/api/state','/api/events'].includes(p))&&p.startsWith('/api/'))throw new Fault(409,'Workspace restored. Restart WanderHub before continuing.');
@@ -1330,7 +1277,7 @@ export async function start({port=4318, dir=join(mainDir,'workspace'), developme
       for (const res of streams) res.end();
       for (const active of uploads.values()) active.req.destroy();
       await new Promise((ok,fail)=>server.close(err=>err?fail(err):ok()));
-      await Promise.all([contentTransfers.close(),transfers.close(),creative.close(),replies?.close(),storyDna?.close(),artwork.close(),sound.close(),sequences.close(),exporter.close(),voiceEngines.close(),enhancer.close(),mixer.close(),audioLibrary.close(),sam2Runtime.close()]);
+      await Promise.all([contentTransfers.close(),transfers.close(),creative.close(),replies?.close(),storyDna?.close(),artwork.close(),sound.close(),sequences.close(),exporter.close(),voiceEngines.close(),enhancer.close(),mixer.close(),audioLibrary.close()]);
       while (uploads.size) await new Promise(ok=>setTimeout(ok,10));
       store.close();
     },
