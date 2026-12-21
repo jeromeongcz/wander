@@ -3929,3 +3929,9 @@ Validation is limited to fixture-based lifecycle, tracking, mask review, transfe
 
 - The Three.js references panel now lives in Scene Production, References. An approved plan accepts reference designs and approvals; scene plans no longer wait for them, shot approval still does.
 - Checked: stick and scene approval tests 103/103, stick browser tests 2/2, typecheck, build, a 390px screenshot. Not checked: a live AI provider; the full suite.
+
+## 2026-12-21: stickman branch merged to main
+
+- Added since the last entry: per-action camera and shot size; All scenes selection, playback and shot settings; scene, shot and action toggles (closed unless one shot is picked).
+- Full `npm test`: 1696 tests, 1514 pass, 34 fail, 148 skipped. Four hung test files were stopped by hand. Each failing file was rerun on the previous main and failed there too.
+- Not run: the older browser tests (`npm run test:browser`). Not checked: an exported video.
