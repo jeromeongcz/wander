@@ -14,7 +14,7 @@ import {Clapperboard} from 'lucide-react';
 export function SequenceProduction(props:SequenceProductionProps){
   const production=useSequenceProduction(props);
   const {project,refresh,online,reviewOnly,statsSlot,planning,base,setTimelineDirty,timelineDirty,sheet,error,setError,status,work,setWork,scene,setScene,shot,setShot,fps,busy,preview,setPreview,reload,act,active,cancelProductionJob,makePreview,scopedShots,productionRoot}=production;
-  if(!reviewOnly)return <StickProduction production={production}/>;
+  if(!reviewOnly)return <StickProduction production={production} references={props.references}/>;
   return <div ref={productionRoot}>
   <section className="panel form seq sequence-production-panel" aria-label="Automatic composition">
     <header className="seq-head"><span className="shots-head-icon" aria-hidden="true"><Clapperboard size={20}/></span>

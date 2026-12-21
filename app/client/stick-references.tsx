@@ -51,7 +51,7 @@ export function StickReferences({draft,change,style,design,projectId}:{projectId
     <label>Add atmosphere effect<select value="" onChange={e=>{const added=effectFor(e.target.value);if(added)change({...draft,stickDesigns:{...designs,effects:[...effects,added]}});}}>
       <option value="" disabled>Choose an effect</option>{effectKinds.filter(k=>!effects.some(e=>e.kind===k)).map(k=><option key={k} value={k}>{k}</option>)}</select></label>
     {busy&&<Progress label={busy}/>}{message&&<p className="message" role="status">{message}</p>}
-    <small className="muted">Drawn from shapes in the project’s artwork style. Approve each one, then save the plan. An undesigned character uses the built-in stickman.</small>
+    <small className="muted">Drawn from shapes in the project’s artwork style. Approve each one before you approve the shots that use it. An undesigned character uses the built-in stickman.</small>
     <div className="vi-grid">{[...targets,...effects.map(e=>({id:e.id,name:e.name,kind:'effect' as Kind}))].map(t=>{
       const current=found(t.id),approved=!!current&&designs.approved[t.id]===designKey(current);
       return <div className="vi-card" key={t.id}><strong>{t.name}</strong> <span className={'vi-pill '+(approved?'approved':'draft')}>{current?(approved?'approved':'draft'):'not designed'}</span>

@@ -676,7 +676,8 @@ export function scenePlanFingerprint(scene){
  */
 export function sceneScopedChange(before,after){
   if(!before||!after)return null;
-  const outside=d=>{const {scenes,stagedPlanning,...rest}=d;return JSON.stringify(rest);};
+  // Reference designs are approved in Scene Production, so they stay editable on an approved plan.
+  const outside=d=>{const {scenes,stagedPlanning,stickDesigns,...rest}=d;return JSON.stringify(rest);};
   if(outside(before)!==outside(after))return null;
   if(!Array.isArray(before.scenes)||!Array.isArray(after.scenes)||before.scenes.length!==after.scenes.length)return null;
   const changed=[];

@@ -5,8 +5,7 @@ import {request} from '../api.ts';
 import {runLifecycle} from '../action-lifecycle.ts';
 import {Progress} from '../progress.tsx';
 import {SceneNavigator} from '../scene-navigator.tsx';
-import {StickPreview} from '../stick-references.tsx';
-import {designKey} from '../../shared/stick/designs.mjs';
+import {ProductionReferences,type ReferenceDesk} from '../production-references.tsx';
 import {SequencePlayer} from './sequence-player.tsx';
 import {AudioEffectsPanel} from './audio-effects-panel.tsx';
 import {CaptionsPanel} from './captions-panel.tsx';
@@ -17,7 +16,7 @@ import {shotLabel,type Preview} from './production-types.ts';
 import {stickTabs,type Production} from './use-production.ts';
 
 /** Scene Production for drawn shots: the pictures are the animation itself, so there is nothing to upload or approve frame by frame. */
-export function StickProduction({production}:{production:Production}){
+export function StickProduction({production,references}:{production:Production;references?:ReferenceDesk}){
   const {project,sheet,base,fps,busy,act,work,error,status,scene,shot,setScene,setShot,resetScopeFeedback,planning,onPlanShots,statsSlot,online,tab,setTab,preview,timelineSeek,setTimelinePosition}=production;
   const [whole,setWhole]=useState(false);
   const [play,setPlay]=useState<{key:string;data?:Preview;error?:string}>({key:''});
@@ -41,15 +40,7 @@ export function StickProduction({production}:{production:Production}){
   useEffect(()=>{if(current&&(tab==='Motion & Animation'||tab==='Approval'))return load();},[key,tab]);
   if(!sheet)return error?<p role="alert" className="error">{error}</p>:<Progress label="Reading approved sequence plan"/>;
 
-  const designs=sheet.stickDesigns;
-  const effects=(designs?.effects??[]) as {id:string}[];
   const planShots=onPlanShots&&((id:string)=>{const at=planning?.scenes.findIndex(item=>item.id===id)??-1;onPlanShots(at>=0?at:undefined);});
-  const used=current?.stage&&designs?[
-    ...designs.characters.filter(d=>current.characterIds?.includes(d.id)),
-    ...designs.models.filter(d=>JSON.stringify(current.stage).includes('"'+d.id+'"')),
-    ...effects.filter(d=>(current.stage as {effect?:string}).effect===d.id),
-  ]:[];
-  const kindOf=(id:string)=>designs?.characters.some(d=>d.id===id)?'character':effects.some(d=>d.id===id)?'effect':id.startsWith('place-')?'place':'object';
   const nameOf=(id:string)=>sheet.stickCast?.find(c=>c.id===id)?.name??id;
   const basis=decision?.motionBasis,reviewShown=!whole&&play.key===key&&play.data?.motionReviewVersions?.[current?.id??'']===basis;
   const player=<div className="stick-player">
@@ -84,14 +75,7 @@ export function StickProduction({production}:{production:Production}){
           <ul>{((current.stage as {actions?:{subject:string;kind:string;start:number;duration:number}[]}|undefined)?.actions??[]).map((a,i)=><li key={i}>{a.start}–{a.start+a.duration}s: {nameOf(a.subject)} {a.kind}</li>)}</ul>
           {planShots&&<button type="button" disabled={!online||!!work} onClick={()=>planShots(current.sceneId)}>Regenerate or refine shots in Creative Studio</button>}
         </div>}
-        {tab==='References'&&<div>
-          {!used.length&&<p className="muted">This shot uses the built-in drawings only.</p>}
-          <div className="vi-grid">{used.map(d=><div className="vi-card" key={d.id}>
-            <strong>{nameOf(d.id)}</strong> <span className="badge">{designs!.approved[d.id]===designKey(d)?'Approved':'Draft'}</span>
-            <StickPreview kind={kindOf(d.id)} designs={designs!} id={d.id} style={sheet.renderingStyle??'Bold Line Stickman'} label={nameOf(d.id)}/>
-          </div>)}</div>
-          {onPlanShots&&<p className="muted">Design and approve references in Creative Studio, Visual Identity.</p>}
-        </div>}
+        {tab==='References'&&(references?<ProductionReferences project={project} desk={references} style={sheet.renderingStyle??'Bold Line Stickman'} online={online}/>:<Progress label="Loading references"/>)}
         {tab==='Motion & Animation'&&<>{player}<StickStageEditor production={production} shot={current}/></>}
         {tab==='Audio & Effects'&&<>{preview&&<SequencePlayer data={preview} format={project.format} seek={timelineSeek} onPosition={setTimelinePosition}/>}<AudioEffectsPanel production={production}/><CaptionsPanel production={production}/></>}
         {tab==='Approval'&&<>{player}

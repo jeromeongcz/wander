@@ -20,6 +20,15 @@ test('a drawn shot is staged, played, reviewed and approved in Scene Production'
 
   await tabs.getByRole('button',{name:'References'}).click();
   await page.getByRole('img',{name:/Mira/}).or(page.locator('canvas[aria-label*="Mira"]')).first().waitFor();
+  const references=page.locator('.stick-references');
+  await references.getByRole('heading',{name:'Three.js references'}).waitFor();
+  await references.getByRole('button',{name:'Revoke'}).first().click();
+  await references.getByText('draft',{exact:true}).first().waitFor({timeout:10000});
+  await references.getByRole('button',{name:'Approve'}).first().click();
+  await references.getByText('approved',{exact:true}).first().waitFor({timeout:10000});
+  await references.getByRole('button',{name:/Regenerate Mira/}).click();
+  await page.getByRole('dialog').getByRole('button',{name:/use AI/}).waitFor();
+  await page.keyboard.press('Escape');
   await shot('references');
 
   await tabs.getByRole('button',{name:'Motion & Animation'}).click();

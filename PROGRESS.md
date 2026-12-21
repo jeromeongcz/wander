@@ -3924,3 +3924,8 @@ Validation is limited to fixture-based lifecycle, tracking, mask review, transfe
 
 - The six styles now differ in palette, line weight and finish (near-white line art, sepia wobbly pencil, high-contrast comic with halftone, hard black and white). Built-in characters get hair, hat or glasses and trousers from their id. Medium shots show the whole figure; sitting has a seat and bent knees; oversized AI-designed heads are scaled back.
 - Checked: stick unit tests 83/83, stick browser tests 4/4, typecheck, sample sheets viewed. Not checked: designs from a live AI provider; export time (parked).
+
+## 2026-12-21 — References moved to Scene Production
+
+- The Three.js references panel now lives in Scene Production, References. An approved plan accepts reference designs and approvals; scene plans no longer wait for them, shot approval still does.
+- Checked: stick and scene approval tests 103/103, stick browser tests 2/2, typecheck, build, a 390px screenshot. Not checked: a live AI provider; the full suite.

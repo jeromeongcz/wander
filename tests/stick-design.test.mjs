@@ -81,8 +81,8 @@ test('references are designed through the server, saved, approved by hand, and g
   const sceneId=(await doc()).staging.scenes[0].id;
   await run({stage:'scene-shots',sceneId});
   const approve=async()=>call(`/projects/${id}/creative/approve-scene`,{version:(await doc()).version,sceneId});
-  const refused=await approve();
-  assert.equal(refused.status,409);assert.match(JSON.stringify(refused.body),/Approve these references first: Mira/);
+  // Scene plans no longer wait for reference approval: that happens in Scene Production, before a shot is approved.
+  {const r=await approve();assert.equal(r.status,200,JSON.stringify(r.body));}
   const draft=(await doc()).draft;
   draft.stickDesigns.approved[who]=designKey(draft.stickDesigns.characters[0]);
   const saved=await call(`/projects/${id}/creative/draft`,{version:(await doc()).version,draft});

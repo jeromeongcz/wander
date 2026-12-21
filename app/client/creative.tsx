@@ -429,12 +429,6 @@ export function CreativePlanner({project,document,routes,limits,active,jobs=[],o
       ()=>void send('generate','Starting targeted refinement',{version:seenVersion,target},false));
   }
   const refineLimited=refinement&&limits.includes(refinement.provider);
-  function designReferences(designIds:string[],instruction:string){
-    const model=routes.overrides.identity??routes.default;
-    if(genDisabled||!model||limits.includes(model.provider)){setError('Save the plan and choose an available AI route first.');return;}
-    confirmAi(model,designIds.length===1?'Design this reference with AI?':`Design ${designIds.length} references with AI?`,['Only the names and descriptions of the chosen characters, props and places are sent.','Each design needs your approval before a shot that uses it can be approved.'],'Design references',
-      ()=>void send('generate','Designing three.js references',{version:seenVersion,stage:'stick-design',designIds,instruction},false));
-  }
   async function inspectBackgrounds(shotId?:string){
     setBusy('Checking visual coverage repairs');setError('');setBackgroundProposal(null);
     try{
@@ -1107,7 +1101,7 @@ export function CreativePlanner({project,document,routes,limits,active,jobs=[],o
         </div>
       </>}
     </div>
-    <div hidden={tab!=='identity'} className="form"><TabBlockers issues={report?.issues??[]} area="identity" tab="Visual Identity"/>{draft&&<p className="muted">Review reusable characters, locations, props and art direction before scene planning. Save any edits, then continue to Scene &amp; Shot Planning.</p>}{draft?<VisualIdentity draft={draft} change={setDraft} style={config.renderingStyle??'Bold Line Stickman'} design={designReferences} projectId={project.id} library={library} instruction={visualInstruction} setInstruction={setVisualInstruction} disabled={disabled||locked||stale} refine={refineTarget} history={persisted.history??[]} restore={(restoreVersion,key,id)=>{
+    <div hidden={tab!=='identity'} className="form"><TabBlockers issues={report?.issues??[]} area="identity" tab="Visual Identity"/>{draft&&<p className="muted">Review reusable characters, locations, props and art direction before scene planning. Save any edits, then continue to Scene &amp; Shot Planning.</p>}{draft?<VisualIdentity draft={draft} change={setDraft} library={library} instruction={visualInstruction} setInstruction={setVisualInstruction} disabled={disabled||locked||stale} refine={refineTarget} history={persisted.history??[]} restore={(restoreVersion,key,id)=>{
       if(draftDirty||configDirty){setError('Save or undo your unsaved changes before restoring visual guidance.');return;}
       void send('restore','Restoring visual specification',{version:seenVersion,restoreVersion,scope:{key,id}});
     }}/>:needDraft}</div>

@@ -1,5 +1,4 @@
-import {compileStickDesigns,designNames,designTargets,stickDesignPrompt,stickDesignSchema} from './stick-design.mjs';
-import {unapprovedDesigns} from '../../shared/stick/designs.mjs';
+import {compileStickDesigns,designTargets,stickDesignPrompt,stickDesignSchema} from './stick-design.mjs';
 import {assertReadablePlan,assertReadableConfig} from './readable-plan.mjs';
 import {withStyle,withoutStyle} from './style-directive.mjs';
 import {speechWarnings} from '../../shared/speech-duration.ts';
@@ -709,8 +708,6 @@ export function createCreative({store,publish,adapters=createProviders(),seriesC
     stage.approvedScenes={...(stage.approvedScenes??{})};
     if(body.approved===false)delete stage.approvedScenes[body.sceneId];
     else{
-      const pending=unapprovedDesigns(c.draft.stickDesigns,scene.production.shots);
-      if(pending.length)throw error(409,'Approve these references first: '+designNames(c.draft,pending)+'.');
       stage.approvedScenes[body.sceneId]=scenePlanFingerprint(scene);
     }
     tx(()=>{persist(id,{...c,draft:next,version:c.version+1});});publish();return read(id);
@@ -895,7 +892,7 @@ export function createCreative({store,publish,adapters=createProviders(),seriesC
     const singleSceneRegeneration=(body.stage??null)==='scene-shots'&&body.sceneIds===undefined&&typeof body.sceneId==='string'&&!!c.staging?.scriptApproved&&!!c.staging.scenes.find(s=>s.id===body.sceneId);
     if(c.approved&&singleSceneRegeneration&&stagedStatus(c.draft,p,c.config).scenes.find(s=>s.id===body.sceneId)?.approved&&body.confirmRegenerate!==true)
       throw error(409,'Confirm regenerating this approved scene. Nothing changes until a valid replacement is saved, and its approval stays only if the new plan is identical.');
-    if(c.approved&&!openSceneRequest&&!singleSceneRegeneration)throw error(409,'Unlock the approved plan before making a new draft.');
+    if(c.approved&&body.stage!=='stick-design'&&!openSceneRequest&&!singleSceneRegeneration)throw error(409,'Unlock the approved plan before making a new draft.');
     if(c.config.mode==='Manual'&&body.reuseSaved!==true)throw error(409,'Manual mode does not call an AI provider. Edit or import a draft locally.');
     const sourcesMode=body.sources===true;
     const stage=body.stage??null;
@@ -1142,7 +1139,7 @@ export function createCreative({store,publish,adapters=createProviders(),seriesC
         const latest=read(id),current=projectBy(id);
         // Scene planning for unplanned scenes may land while the creative plan stays approved (CR-003).
         const openSceneWrite=stage==='scene-shots'&&(singleSceneRegeneration||(batchIds??[stageScene?.production?.id]).every(sid=>!c.staging?.scenes.find(s=>s.id===sid)?.planned));
-        if(latest.version!==c.version||current.premise!==p.premise||current.title!==p.title||current.kind!==p.kind||current.format!==p.format||(latest.approved&&!openSceneWrite)||seriesContext(current)!==continuity)
+        if(latest.version!==c.version||current.premise!==p.premise||current.title!==p.title||current.kind!==p.kind||current.format!==p.format||(latest.approved&&!openSceneWrite&&stage!=='stick-design')||seriesContext(current)!==continuity)
           throw error(409,'Project changed while the provider was working. The current plan was preserved.');
         tx(()=>{
           persist(id,{...c,draft,version:c.version+1});
