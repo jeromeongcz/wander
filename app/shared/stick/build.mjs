@@ -2,7 +2,7 @@
 import {actorPose} from './motion.mjs';
 import {cameraPose} from './camera.mjs';
 import {artTreatment,variantStyleIds} from './treatment.mjs';
-import {jsx,resolve,ArtworkTreatmentContext} from './art/runtime.mjs';
+import {jsx,resolve,ArtworkTreatmentContext,Oval,Poly} from './art/runtime.mjs';
 import * as Soft from './art/art.mjs';
 import * as Bold from './art/bold-art.mjs';
 import {Props} from './art/models.mjs';
@@ -15,6 +15,14 @@ const settings={
   bold:{village:Bold.Village,room:Bold.Room,forest:Bold.Forest,school:Bold.School,stage:PlainStage},
   soft:{village:Soft.Village,room:Soft.SoftRoom,forest:Soft.SoftForest,school:Soft.SoftSchool,stage:PlainStage}
 };
+// Where each body type carries its head, and its height above the ground.
+const heads={quadruped:[1.05,1.75],bird:[.45,1.4],fish:[.8,1.6],legless:[1.3,.5]};
+// The nearer character in an over-the-shoulder shot: the back of a head and a shoulder at the frame's edge.
+function Shoulder({view,w,h,side,color}){
+  const height=h/view.zoom,x=view.x+side*w/view.zoom*.36,y=view.y-height*.12,r=height*.2,ink='#1a1723';
+  return [jsx(Poly,{points:[[x-r*1.9,y-height],[x+r*1.9,y-height],[x+r*1.5,y-r*1.15],[x-r*1.5,y-r*1.15]],c:color,z:3}),
+    jsx(Oval,{x,y,rx:r*1.08,ry:r,c:ink,z:3.01}),jsx(Oval,{x,y:y+r*.04,rx:r*.98,ry:r*.9,c:'#292332',z:3.02})];
+}
 const treated=(value,...children)=>jsx(ArtworkTreatmentContext.Provider,{value},...children);
 
 export function buildStage(stage,designs,style,t,seconds,cues,w,h){
@@ -22,8 +30,8 @@ export function buildStage(stage,designs,style,t,seconds,cues,w,h){
   const actions=stage.actions??[];
   const objects=(stage.objects??[]).flatMap(object=>{const model=designs.models?.find(m=>m.id===object.model);return model?[{object,model,pose:objectPose(object,model,actions,t)}]:[]});
   const seated=new Map(objects.flatMap(({object,model,pose})=>(object.riders??[]).map(r=>[r.actor,seatPoint(object,model,pose,r.seat)])));
-  const actors=(stage.actors??[]).map((actor,i)=>({seed:i+1,...actor,riding:seated.has(actor.id)}));
-  const scene={duration:seconds,actors,actions,cues,objects:objects.map(({object,model})=>objectBounds(object,model,actions)),camera:stage.camera,environment:stage.environment,effect:stage.effect};
+  const actors=(stage.actors??[]).map((actor,i)=>({seed:i+1,...actor,riding:seated.has(actor.id),head:heads[designs.characters?.find(c=>c.id===actor.id)?.type]}));
+  const scene={duration:seconds,actors,actions,cues,objects:objects.map(({object,model})=>({id:object.id,...objectBounds(object,model,actions)})),camera:stage.camera,shot:stage.shot,focus:stage.focus,environment:stage.environment,effect:stage.effect};
   const poses=actors.map(actor=>{
     const pose=actorPose(actor,scene,t,designs.movements),seat=seated.get(actor.id);
     // A rider sits with their hips on the seat, wherever the vehicle is.
@@ -32,7 +40,10 @@ export function buildStage(stage,designs,style,t,seconds,cues,w,h){
   const environmentLook=artTreatment(style,'environment'),actorLook=artTreatment(style,'actor');
   const set=soft?settings.soft:settings.bold,Environment=set[stage.environment]??set.village;
   const Person=soft?Soft.StickPerson:Bold.StickPerson;
+  const over=stage.shot==='shoulder'?actors.find(a=>a.id===stage.over&&a.id!==stage.focus):null;
+  const {x,y,zoom}=cameraPose(scene,t,w,h);
   const people=poses.map((pose,i)=>{
+    if(pose.actor.id===over?.id)return null;
     const design=designs.characters?.find(c=>c.id===pose.actor.id);
     const lift=(pose.actor.y??0)+(pose.custom?pose.custom.lift*pose.custom.weight:0);
     const figure=design?jsx(GeneratedPerson,{poseState:pose,design,z:.8+i*.01})
@@ -43,7 +54,7 @@ export function buildStage(stage,designs,style,t,seconds,cues,w,h){
     variant&&stage.environment!=='stage'?jsx(VariantEnvironment,{style,scene}):jsx(Environment,{effect:stage.effect}),
     jsx(Props,{models:designs.models,props:stage.props,t,duration:seconds,poses}),
     people,
+    over&&treated(actorLook,jsx(Shoulder,{view:{x,y,zoom},w,h,color:over.color,side:over.x<=(actors.find(a=>a.id===stage.focus)?.x??0)?-1:1})),
     objects.map(({object,model,pose},n)=>objectElements(object,model,pose,n))));
-  const {x,y,zoom}=cameraPose(scene,t,w,h);
   return {view:{x,y,zoom,background},nodes};
 }

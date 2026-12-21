@@ -10,7 +10,23 @@ export function sceneBounds(scene){
  for(const o of scene.objects??[]){lo=Math.min(lo,o.lo);hi=Math.max(hi,o.hi);top=Math.max(top,o.top);}
  return Number.isFinite(lo)?{lo,hi,top}:{lo:-2.9,hi:2.9,top:4.9};
 }
+/** The framed character or object at this time: where it is and where its head is. */
+function focused(scene,t){
+ const object=scene.objects?.find(o=>o.id===scene.focus);
+ if(object){const {x,margin}=object.at(t);return {x,top:object.top,head:[x,object.top*.7],size:Math.max(margin,object.top/3)}}
+ const actor=scene.actors.find(a=>a.id===scene.focus)??scene.actors[0];if(!actor)return null;
+ const pose=actorPose(actor,scene,t),[dx,dy]=actor.head??[0,3.35],s=actor.scale,lift=(actor.y??0)+pose.altitude;
+ return {x:pose.x,head:[pose.x+dx*s*(pose.face<0?-1:1),lift+dy*s],size:s,top:lift+4.5*s};
+}
 export function cameraPose(scene,t,width,height){
+ const target=scene.shot&&scene.shot!=='wide'?focused(scene,t):null;
+ if(target){
+  const close=scene.shot==='close',{size,head}=target,progress=ease(t/scene.duration);
+  let zoom=height/(size*(close?3:4.2)),x=close?head[0]:target.x,y=close?head[1]:head[1]-.8*size;
+  if(scene.camera==='zoom')zoom*=1+.1*progress;
+  if(scene.camera==='pan')x+=(progress-.5)*.6*size;
+  return {x,y,zoom,visibleWidth:width/zoom,visibleHeight:height/zoom};
+ }
  const b=sceneBounds(scene),center=(b.lo+b.hi)/2,span=Math.max(5.8,b.hi-b.lo);
  const aspect=width/height,viewHeight=Math.max(7.1,b.top+2.7,span/aspect),base=height/viewHeight;
  const current=[...scene.actors.filter(a=>!a.riding).map(a=>({...actorPose(a,scene,t),margin:1.55*a.scale+.28})),...(scene.objects??[]).map(o=>o.at(t))];
