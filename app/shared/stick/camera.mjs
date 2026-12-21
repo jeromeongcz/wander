@@ -1,0 +1,22 @@
+import {actorPose,ease} from './motion.mjs';
+/** Calculate safe bounds for all actor routes, not just the current root. A locked camera stays locked. */
+export function sceneBounds(scene){
+ let lo=Infinity,hi=-Infinity,top=0;
+ for(const a of scene.actors){const positions=[a.x,...scene.actions.filter(m=>m.subject===a.id&&['walk','run'].includes(m.kind)).map(m=>m.targetX)];
+  const margin=1.55*a.scale+.28;lo=Math.min(lo,...positions.map(x=>x-margin));hi=Math.max(hi,...positions.map(x=>x+margin));top=Math.max(top,4.5*a.scale+.4);}
+ return Number.isFinite(lo)?{lo,hi,top}:{lo:-2.9,hi:2.9,top:4.9};
+}
+export function cameraPose(scene,t,width,height){
+ const b=sceneBounds(scene),center=(b.lo+b.hi)/2,span=Math.max(5.8,b.hi-b.lo);
+ const aspect=width/height,viewHeight=Math.max(7.1,b.top+2.7,span/aspect),base=height/viewHeight;
+ const current=scene.actors.map(a=>({...actorPose(a,scene,t),margin:1.55*a.scale+.28}));
+ const lo=current.length?Math.min(...current.map(a=>a.x-a.margin)):b.lo,hi=current.length?Math.max(...current.map(a=>a.x+a.margin)):b.hi;
+ let zoom=base,x=center;
+ if(scene.camera==='track'&&current.length)x=(lo+hi)/2;
+ if(scene.camera==='pan')x=center+(ease(t/scene.duration)-.5)*1.2;
+ if(scene.camera==='zoom')zoom=Math.min(base*(1+.10*ease(t/scene.duration)),width/Math.max(5.8,hi-lo),height/Math.max(7.1,b.top+2.7));
+ // Clamp the moving camera so all current character silhouettes remain inside the viewport.
+ if(scene.camera!=='static'){const half=width/(2*zoom);x=Math.max(hi-half,Math.min(lo+half,x));}
+ const y=Math.max(1.4,b.top/2-.35);
+ return {x,y,zoom,visibleWidth:width/zoom,visibleHeight:height/zoom};
+}
