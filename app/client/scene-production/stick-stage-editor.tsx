@@ -49,10 +49,9 @@ export function StickStageEditor({production,shot,onPreview,openActions=false}:{
       {chips('Time of day',stage.time??'day',['morning','day','sunset','night'],time=>setStage({...stage,time}))}
     </section>
     <section className="stage-card">
-      <h4><Users size={16} aria-hidden="true"/>Cast positions</h4>
+      <h4><Users size={16} aria-hidden="true"/>Cast positions <small className="muted">left to right</small></h4>
       {shown.map((a,i)=><label className="stage-position" key={a.id}><span>{name(a.id)}<output>{a.x.toFixed(2)}</output></span>
         <input type="range" aria-label={name(a.id)+' position'} min={-5} max={5} step={.25} value={a.x} disabled={busy} onChange={e=>actor(i,Number(e.target.value))}/></label>)}
-      <small className="muted">Left to right across the scene.</small>
     </section>
     <section className="stage-card">
       <h4><Zap size={16} aria-hidden="true"/>Actions</h4>

@@ -35,3 +35,18 @@
 .stage-action>:is(.stage-fields,.stage-remove){margin:0 12px 12px}
 .stage-remove{display:inline-flex;align-items:center;gap:6px}
 .stage-action .stage-fields{grid-template-columns:repeat(2,minmax(0,1fr))}
+/* Compact: a shot's settings should fit about one phone screen. */
+.stick-stage-editor{gap:8px}
+.stage-card{gap:8px;padding:10px}
+.stage-fields{gap:8px}
+.stage-fields label{gap:2px}
+.stick-stage-editor :is(select,input[type="number"]){min-height:38px;padding-block:4px}
+.stage-chips{grid-template-columns:4.2rem minmax(0,1fr);align-items:center;gap:6px}
+.stage-chips>span{font-size:.8rem;line-height:1.15}
+.stage-chips>div{gap:4px}
+.stage-chips button{min-height:36px;padding:2px;font-size:.8rem}
+.stage-position{grid-template-columns:6.5rem minmax(0,1fr);align-items:center;gap:10px}
+.stage-position input{min-height:32px;margin:0}
+.stage-fold>summary{min-height:56px;padding:8px 12px}
+.stage-fold>summary span{gap:0}
+.stage-action>summary{min-height:48px;padding:6px 12px}
