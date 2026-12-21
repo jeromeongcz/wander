@@ -146,6 +146,9 @@ export function shotMotionSummary(shots:Pick<import('./creative-v2.ts').ShotSpec
     still:fullFrames.length>0&&fullFrames.every(s=>s.method==='static')};
 }
 export function motionSummaryLabel(shots:Pick<import('./creative-v2.ts').ShotSpec,'sequences'|'motionIntents'>[]){
+  // A drawn shot animates what its stage lists; it has no sequences or action states.
+  const stages=shots.flatMap(shot=>(shot as {stage?:{actions?:unknown[]}}).stage??[]);
+  if(stages.length){const n=stages.reduce((sum,stage)=>sum+(stage.actions?.length??0),0);return n+' action'+(n===1?'':'s');}
   const s=shotMotionSummary(shots);
   const legacy=s.actions+' action'+(s.actions===1?'':'s')+' · '+s.actionStates+' action state'+(s.actionStates===1?'':'s');
   if(!s.fullFrame&&!s.movements)return legacy;

@@ -1,4 +1,4 @@
-import {canConfirmStill,shotMotionSummary} from '../shared/motion-coverage.ts';
+import {canConfirmStill,motionSummaryLabel,shotMotionSummary} from '../shared/motion-coverage.ts';
 import { AiMark } from './ai-confirm.tsx';
 import { useMemo, type ReactNode } from 'react';
 import { AlertTriangle, ArrowRight, Ban, CircleCheck, Clapperboard, ClipboardCheck, Clock3, HardDrive, Info, Layers, Camera, MapPin, Move, Palette, Volume2, Link2, OctagonAlert, Smile, Users, Wrench, ListChecks } from 'lucide-react';
@@ -157,7 +157,7 @@ export function ReviewV2({report,draft,go,repair,repairDisabled,repairToolbar,ap
                 const cues=(q.sequences??[]).filter(seq=>seq.method==='audio');
                 const visual=(q.sequences??[]).filter(seq=>seq.fullFrame&&['static','frames'].includes(seq.method));
                 const plannedImages=(q.sequences??[]).reduce((n,seq)=>n+(seq.method==='frames'&&seq.actions?.some(a=>a.productionMethod==='frames'&&a.visualStates?.length)?seq.actions.reduce((sum,a)=>sum+(a.productionMethod==='frames'?a.visualStates?.length??0:0),0):plannedFrames(seq,quality).count),0);
-                return <li key={q.id}><div className="ready-issue-text"><strong>Shot {j+1} · {q.title}</strong><small>{q.seconds}s · {q.camera} · {plannedImages} planned {plannedImages===1?'image':'images'} · {motion.movements} movements · {motion.fullFrameStates} full-frame states{motion.actions?' · '+motion.actions+' structured actions':''} · {cues.length} audio cues</small>
+                return <li key={q.id}><div className="ready-issue-text"><strong>Shot {j+1} · {q.title}</strong><small>{q.seconds}s · {q.camera} · {(q as {stage?:unknown}).stage?motionSummaryLabel([q]):<>{plannedImages} planned {plannedImages===1?'image':'images'} · {motion.movements} movements · {motion.fullFrameStates} full-frame states{motion.actions?' · '+motion.actions+' structured actions':''}</>} · {cues.length} audio cues</small>
                   {q.fields.Framing&&<small>Framing: {q.fields.Framing}</small>}
                   {q.fields.Objective&&<small>Objective: {q.fields.Objective}</small>}
                   {visual.map(seq=><details key={seq.id} className="soft-details"><summary>{seq.method==='static'?'Still artwork':'Visual progression · '+seq.poses.length+' states'}</summary>{seq.method==='static'?<p>{seq.description}</p>:<ol>{stateProgression(seq).map(state=><li key={state.stateId}>{state.at}s · {state.state}</li>)}</ol>}</details>)}
