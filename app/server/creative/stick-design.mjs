@@ -32,7 +32,7 @@ export function stickDesignPrompt(draft,{ids,instruction='',style=''}){
     'Characters: '+characterRules,
     'Models: '+shapeRules,
     'A model has category object, land, water or air. parts are wheels or propellers that spin around their pivot; seats are [x,y] points where a rider sits. Use empty arrays when there are none.',
-    'A model whose use is place is the backdrop of that location: it must fill the frame, sky and ground spanning x -20 to 20 and y -12 to 18 with the ground line at y 0.',
+    'A model whose use is place is the backdrop of that location: it must fill the frame, sky and ground spanning x -20 to 20 and y -12 to 18 with the ground line at y 0. Make it look lived in and specific to the story: a patterned wall or floor, furniture, and at least five small things on the walls and shelves, such as a calendar, framed photos or jars. The app draws the bold outlines.',
     'Follow the plan: its art direction (palette, design rules, lighting, restrictions) applies to every design, and a reference\'s own description and fields win where they differ. Draw what they name, such as a kitchen\'s stove, shelves and table.',
     style?`Artwork style: ${style}. A person is the app\'s stickman figure: it already has its round head, large eyes, brows, mouth, ears, hands and thin black arms and legs. Design only their hair (flat shapes that cover the crown and leave the eyes clear), clothing on the body, skin and shoe colours and face details; make head one skin-coloured circle plus any hat. Draw no sleeves or trouser legs.`:'',
     instruction?`Follow this change request: ${instruction}`:'',

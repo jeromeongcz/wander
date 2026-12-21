@@ -95,3 +95,11 @@ test('a designed person with hair gets the Bold Line crown in that colour, so no
   assert.ok(count(drawnDesign(designed({hairBack:[box('#445566')]})))>1);
   assert.equal(count(drawnDesign(designed({}))),0,'no hair designed, none added');
 });
+
+test('designed places and objects get the same bold outline as the figures',()=>{
+  const models=[{id:'place-k',name:'Kitchen',shapes:[box('#123456',[-3,0,3,4])],parts:[],seats:[]}];
+  const out=JSON.stringify(buildStage({environment:'room',place:'place-k',effect:'none',camera:'static',actors:[],actions:[],props:[]},{...none,models},styles[0],1,4,[],1280,720).nodes);
+  const bare=JSON.stringify(buildStage({environment:'room',place:'place-k',effect:'none',camera:'static',actors:[],actions:[],props:[]},{...none,models:[{...models[0],shapes:[{...box('#123456',[-3,0,3,4]),glow:true}]}]},styles[0],1,4,[],1280,720).nodes);
+  const ink=text=>text.split('#1a1723').length-1;
+  assert.ok(ink(out)>=ink(bare)+4,'an ink edge on each side');
+});

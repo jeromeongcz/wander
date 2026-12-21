@@ -9,6 +9,14 @@ export function Shape({ shape: { type, color: c, points: p, width }, z }) {
   if (type === "polygon") return jsx(Poly, { points: pairs(p), c, z });
   return jsx(Fragment, null, pairs(p).slice(1).map((b, i) => jsx(Capsule, { key: i, a: pairs(p)[i], b, width, c, z })));
 }
+// The ink edge that makes a designed place or object match the figures. Lines and glows are details and get none.
+function Edge({ shape: { type, points: p }, z }) {
+  const art = useArtworkTreatment(), width = 0.08 * art.outline;
+  if (type === "line") return null;
+  if (type === "ellipse") return jsx(Oval, { x: p[0], y: p[1], rx: Math.abs(p[2]) + width / 2, ry: Math.abs(p[3]) + width / 2, c: "#1a1723", z });
+  const corners = type === "rect" ? [[p[0], p[1]], [p[2], p[1]], [p[2], p[3]], [p[0], p[3]]] : pairs(p);
+  return jsx(Fragment, null, corners.map((a, i) => jsx(Capsule, { key: i, a, b: corners[(i + 1) % corners.length], width, c: "#1a1723", z })));
+}
 function Glow({ shape: { type, color, points: p }, z, strength = 1 }) {
   const corners = type === "ellipse" ? [[p[0] - p[2], p[1] - p[3]], [p[0] + p[2], p[1] + p[3]]] : pairs(p), xs = corners.map((a) => a[0]), ys = corners.map((a) => a[1]);
   const x = (Math.min(...xs) + Math.max(...xs)) / 2, y = (Math.min(...ys) + Math.max(...ys)) / 2, r = Math.max(Math.max(...xs) - Math.min(...xs), Math.max(...ys) - Math.min(...ys)) / 2;
@@ -38,7 +46,7 @@ export function Props({ models = [], props = [], t = 0, duration = 1, poses = []
     if (!model) return null;
     return propCopies(p, n, t, duration, poses).map((at, copy) => jsx("group", { key: n + "-" + copy, position: [at.x, at.y, at.z], rotation: [0, 0, at.rotation], scale: [p.scale, p.scale, 1] }, model.shapes.map((s, i) => {
       const z = i * 7e-4;
-      const element = s.glow ? jsx(ArtworkTreatmentContext.Provider, { key: i, value: defaultTreatment }, jsx(Glow, { shape: s, z, strength: at.glow }), jsx(Shape, { shape: s, z: z + 3e-4 })) : jsx(Shape, { key: i, shape: s, z });
+      const element = s.glow ? jsx(ArtworkTreatmentContext.Provider, { key: i, value: defaultTreatment }, jsx(Glow, { shape: s, z, strength: at.glow }), jsx(Shape, { shape: s, z: z + 3e-4 })) : jsx(Fragment, { key: i }, jsx(Edge, { shape: s, z }), jsx(Shape, { shape: s, z: z + 35e-5 }));
       return s.ambient || s.depth ? jsx("group", { key: i, ambient: s.ambient, depth: s.depth }, element) : element;
     })));
   });
