@@ -40,6 +40,8 @@ import { createVoiceProfiles, describeResources, AudioProductionError } from './
 import { createAudioLibrary, LibraryError } from './audio-production/library.mjs';
 import { createDependencies } from './audio-production/dependencies.mjs';
 import { createVoiceClones } from './audio-production/clone.mjs';
+import { createVoiceStudioIntake } from './audio-production/voice-studio-intake.mjs';
+import { createGlobalJobs } from './audio-production/jobs.mjs';
 import { createNarrations } from './audio-production/narration.mjs';
 import { createEnhancer } from './audio-production/enhance.mjs';
 import { createMixer } from './audio-production/mix.mjs';
@@ -207,6 +209,11 @@ export async function start({port=4318, dir=join(mainDir,'workspace'), developme
   const engineManager=createEngineManager({store,dir,voiceEngines,recognizer,publish,voiceStudio:{baseUrl:remoteEnvironment.WANDERHUB_VOICESTUDIO_URL,...engineManagerOptions.voiceStudio},...engineManagerOptions});
   await engineManager.installer.recover();
   const voiceClones=createVoiceClones({store,library:audioLibrary,profiles:voiceProfiles,engines:voiceEngines,voiceStudio:engineManager.voiceStudio,media,publish});
+  // Voice Cloning from an upload: the file is never kept, only a short sample in memory until the voice is made or the draft expires.
+  const voiceStudioIntake=createVoiceStudioIntake({voiceStudio:engineManager.voiceStudio,profiles:voiceProfiles});
+  const intakeJobs=createGlobalJobs({store,publish});
+  void voiceStudioIntake.sweep();
+  const intakeSweep=setInterval(()=>void voiceStudioIntake.sweep(),5*60_000);intakeSweep.unref();
   const enhancer=createEnhancer({store,library:audioLibrary,media,publish});
   const validation=createValidation({store,media,engines:voiceEngines,recognizer});
   const mixer=createMixer({store,library:audioLibrary,media,publish});
@@ -563,6 +570,29 @@ export async function start({port=4318, dir=join(mainDir,'workspace'), developme
         if(vsModelCancel&&method==='POST'){
           if(!trustedLocalRequest(req,addr.port))throw new Fault(403,'VoiceStudio model management requires local confirmation on the WanderHub computer.');
           return reply(res,200,await engineManager.cancelModel((await jsonBody(req,2_000)).repoId));
+        }
+        const vsIntake=new RegExp(`^/api/audio-production/voice-studio/intake(?:/(${uuid}))?(/create)?$`).exec(p);
+        if(vsIntake&&!vsIntake[1]&&method==='POST'){
+          let name;try{name=decodeURIComponent(req.headers['x-file-name']??'');}catch{throw new Fault(400,'Invalid upload headers.');}
+          const draft=await voiceStudioIntake.prepare(req,{name,size:Number(req.headers['content-length']),wait:false});
+          const jobId=intakeJobs.startJob('Listening to a recording','Transcribing the sample',1);
+          void voiceStudioIntake.whenReady(draft.draftId).then(()=>{const now=voiceStudioIntake.status(draft.draftId);
+            if(now?.state==='ready')intakeJobs.endJob(jobId,'completed','Transcript ready',null,1);else intakeJobs.endJob(jobId,'failed','Could not listen',now?.error??'The sample was discarded.');});
+          return reply(res,202,{...draft,jobId});
+        }
+        if(vsIntake&&vsIntake[1]&&!vsIntake[2]&&method==='GET'){
+          const found=voiceStudioIntake.status(vsIntake[1]);if(!found)throw new Fault(404,'This sample is no longer available. Upload it again.');return reply(res,200,found);
+        }
+        if(vsIntake&&vsIntake[1]&&!vsIntake[2]&&method==='DELETE'){voiceStudioIntake.discard(vsIntake[1]);return reply(res,200,{removed:vsIntake[1]});}
+        if(vsIntake&&vsIntake[1]&&vsIntake[2]&&method==='POST'){const made=await voiceStudioIntake.create(vsIntake[1],await jsonBody(req,12_000));publish();return reply(res,201,made);}
+        const vsVoice=new RegExp(`^/api/audio-production/voice-studio/profiles/(${uuid})(/sample)?$`).exec(p);
+        if(vsVoice&&!vsVoice[2]&&method==='DELETE'){const done=await voiceStudioIntake.remove(vsVoice[1]);publish();return reply(res,200,done);}
+        if(vsVoice&&vsVoice[2]&&method==='GET'){
+          const voice=voiceProfiles.list().find(item=>item.id===vsVoice[1]);
+          const external=voice?.versions.find(v=>v.engine==='voicestudio'&&v.externalProfileId)?.externalProfileId;
+          if(!external)throw new Fault(404,'This voice has no stored sample to play.');
+          const audio=await engineManager.voiceStudio.profileAudio(external);
+          res.writeHead(200,{'content-type':audio.contentType.split(';')[0],'content-length':audio.bytes.length,'cache-control':'no-store'});res.end(audio.bytes);return;
         }
         if(p==='/api/audio-production/host'&&method==='GET')return reply(res,200,{...await engineManager.host(),resourcePolicy:resourceManager.policy()});
         if(p==='/api/audio-production/installations'&&method==='GET')return reply(res,200,engineManager.installations.list());
@@ -1273,7 +1303,7 @@ export async function start({port=4318, dir=join(mainDir,'workspace'), developme
   return {
     port:addr.port,
     close: async () => {
-      closing=true;
+      closing=true;clearInterval(intakeSweep);
       for (const res of streams) res.end();
       for (const active of uploads.values()) active.req.destroy();
       await new Promise((ok,fail)=>server.close(err=>err?fail(err):ok()));

@@ -159,6 +159,11 @@ export function createVoiceStudioConnection({ baseUrl = DEFAULT_BASE, fetchFn = 
       if (typeof value.text !== 'string') throw new Error('VoiceStudio did not return text for this sample.');
       return { text: value.text.trim() };
     },
+    /** The reference sample a voice was made from, as VoiceStudio holds it. */
+    profileAudio: id => {
+      if (typeof id !== 'string' || !/^[A-Za-z0-9_-]{1,64}$/.test(id)) throw new TypeError('Invalid VoiceStudio profile identity.');
+      return request('/profiles/' + id + '/audio', { response: 'audio' });
+    },
     deleteProfile: id => { if (typeof id !== 'string' || !/^[A-Za-z0-9_-]{1,64}$/.test(id)) throw new TypeError('Invalid VoiceStudio profile identity.'); return request('/profiles/' + id, { method: 'DELETE' }); },
   });
 }

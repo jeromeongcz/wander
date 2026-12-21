@@ -46,7 +46,7 @@ const silencesIn = log => {
 export function createVoiceStudioIntake({ voiceStudio, profiles, tmpRoot = tmpdir(), ttlMs = 15 * 60_000, now = Date.now, maxBytes = 500 * 1024 * 1024 }) {
   const drafts = new Map(), working = new Set(), creating = new Set();
 
-  async function prepare(stream, { name = 'recording', size = 0, signal } = {}) {
+  async function prepare(stream, { name = 'recording', size = 0, signal, wait = true } = {}) {
     if (Number.isFinite(size) && size > maxBytes) fail(413, `This file is larger than ${Math.round(maxBytes / 1024 / 1024)} MB. Use a shorter recording.`);
     const dir = await mkdtemp(join(tmpRoot, FOLDER));
     working.add(dir);
@@ -71,11 +71,19 @@ export function createVoiceStudioIntake({ voiceStudio, profiles, tmpRoot = tmpdi
       working.delete(dir);
       await rm(dir, { recursive: true, force: true }).catch(() => {});
     }
-    const { text } = await voiceStudio.transcribe({ audio: sample.bytes, filename: 'sample.wav', signal });
+    // With wait=false the draft is returned at once and the transcript arrives later (see status); the request's own signal is not used then.
     const draftId = randomUUID(), expiresAt = now() + ttlMs;
-    drafts.set(draftId, { sample: sample.bytes, name: String(name).slice(0, 120), expiresAt });
-    return { draftId, seconds: sample.seconds, transcript: text, language: 'unknown', expiresAt };
+    const draft = { sample: sample.bytes, name: String(name).slice(0, 120), expiresAt, seconds: sample.seconds, state: 'listening', transcript: '', error: null, failure: null };
+    draft.done = voiceStudio.transcribe({ audio: sample.bytes, filename: 'sample.wav', signal: wait ? signal : undefined })
+      .then(({ text }) => { draft.transcript = text; draft.state = 'ready'; }, error => { draft.state = 'failed'; draft.failure = error; draft.error = friendly(error); });
+    drafts.set(draftId, draft);
+    if (!wait) return { draftId, seconds: draft.seconds, state: draft.state, expiresAt };
+    await draft.done;
+    if (draft.state === 'failed') { drafts.delete(draftId); throw draft.failure; }
+    return { draftId, seconds: draft.seconds, transcript: draft.transcript, language: 'unknown', expiresAt };
   }
+  const friendly = error => /ECONNREFUSED|fetch failed|timed out|not configured/i.test(String(error?.message))
+    ? 'VoiceStudio could not be reached. Open VoiceStudio, let it finish starting, then upload the file again.' : String(error?.message ?? 'The sample could not be transcribed.');
 
   function live(draftId) {
     const draft = drafts.get(draftId);
@@ -84,6 +92,9 @@ export function createVoiceStudioIntake({ voiceStudio, profiles, tmpRoot = tmpdi
   }
   /** The cleaned sample for a draft, or null once it has expired or been discarded. */
   const sample = draftId => live(draftId)?.sample ?? null;
+  /** Where a draft is: listening, ready (with the transcript) or failed (with why). Null when it has expired or was discarded. */
+  const status = draftId => { const d = live(draftId); return d ? { state: d.state, transcript: d.transcript, error: d.error, seconds: d.seconds, expiresAt: d.expiresAt } : null; };
+  const whenReady = draftId => drafts.get(draftId)?.done ?? Promise.resolve();
   const discard = draftId => { drafts.delete(draftId); };
   /** Drops expired drafts and any intake folder a crash left behind. A folder in use is never touched. */
   function sweep() {
@@ -99,6 +110,7 @@ export function createVoiceStudioIntake({ voiceStudio, profiles, tmpRoot = tmpdi
    */
   async function create(draftId, { name, language, transcript, consent } = {}) {
     const draft = live(draftId) ?? fail(404, 'This sample is no longer available. Upload it again.');
+    if (draft.state !== 'ready') fail(409, draft.state === 'listening' ? 'Wait until the sample has been transcribed.' : 'The sample could not be transcribed. Upload it again.');
     const clean = typeof name === 'string' ? name.trim() : '';
     if (!clean || clean.length > 80) fail(400, 'Give the voice a name of 1 to 80 characters.');
     if (!LANGUAGES[language]) fail(400, 'Choose English or Tagalog.');
@@ -145,5 +157,5 @@ export function createVoiceStudioIntake({ voiceStudio, profiles, tmpRoot = tmpdi
     return { ...done, note };
   }
 
-  return { prepare, sample, discard, sweep, create, rename, remove };
+  return { prepare, sample, status, whenReady, discard, sweep, create, rename, remove };
 }

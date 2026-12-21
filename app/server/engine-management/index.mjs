@@ -22,7 +22,7 @@ export function createEngineManager({ store, dir, voiceEngines, recognizer, publ
   catch (error) { connectionError = String(error.message ?? 'Invalid VoiceStudio address.'); }
   // Keep this object stable for the voice and narration services when the local address changes.
   const methods = ['health','models','modelCatalog','installStatus','engineStatus','profiles','assertProfileMatches',
-    'assertModelActive','installModel','cancelModelInstall','removeModel','voices','speak','createProfile','deleteProfile'];
+    'assertModelActive','installModel','cancelModelInstall','removeModel','voices','speak','createProfile','deleteProfile','transcribe','profileAudio'];
   const connection = Object.freeze({
     get baseUrl() { return currentConnection?.baseUrl ?? null; },
     ...Object.fromEntries(methods.map(method => [method, (...args) => {
