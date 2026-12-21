@@ -1,3 +1,12 @@
+## Audio Production: Voice Cloning and Voice Profiles (branch feature/voice-studio-settings, 2026-12-22)
+
+- Audio Production has two tabs. **Voice Cloning**: upload a video or audio file, VoiceStudio picks about 18 clear seconds and transcribes them, you check the words, choose English or Tagalog, confirm permission, and a voice is made. **Voice Profiles**: the cloned voices, each playable (its stored sample), renamable and deletable. Overview, My Voices, Narration Studio, Audio Intelligence and the library-based clone steps are no longer reachable from this page; their code, saved voices, recordings and narration stay.
+- The uploaded file is never saved: it goes to a temp folder that is removed before the transcript step, only the cleaned sample (about 0.9 MB) stays in memory for up to 15 minutes, and nothing is written to the audio library or database. VoiceStudio keeps its own copy of the sample inside the voice. Deleting a voice here removes it from WanderHub (refused while a video uses it) and its profile from VoiceStudio.
+- A voice made this way is approved at once with the note "not listened to yet"; it passes the existing voice router checks and speaks through VoiceStudio.
+- Checked: new tests 4 + 9 + 8 + 5 pass (transcribe, create, intake, routes) and 3 browser tests at 1280 px and 390 px; `npm run typecheck` and build pass. Real run on this PC with your own recording and the real VoiceStudio: upload accepted in 1 s, transcript in 63 s, voice created in 6 s, sample played back (864 KB), library stayed empty, no temp folder left, delete removed the VoiceStudio profile.
+- Not checked: speaking a new line in a made voice from this page (about 5.5 minutes per short line on this PC, so there is no test-line button), the full test suite, other browsers, a real phone.
+- 16 older browser tests that open the removed Audio Production screens were taken out of `npm run test:browser` (files kept); `tests/preview-mode.test.mjs` now expects 2 tabs but already failed earlier on an unrelated Settings tab.
+
 ## Three.js stickman drawing: phase D (branch feature/threejs-stickman)
 
 - Creative Studio has six stickman artwork styles, with thumbnails drawn by the app's own renderer. Genre, Visual theme, Content type and the motion settings are gone; the AI takes genre, mood and kind of video from the idea notes. Older styles are drawn as Bold Line Stickman.
