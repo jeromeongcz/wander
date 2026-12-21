@@ -3,9 +3,11 @@ import {kneeFor,mix} from './motion.mjs';
 function armPose(shoulder,upperAngle,lowerAngle,len=.55){const elbow=[shoulder[0]+Math.sin(upperAngle)*len,shoulder[1]-Math.cos(upperAngle)*len];const hand=[elbow[0]+Math.sin(lowerAngle)*.49,elbow[1]-Math.cos(lowerAngle)*.49];return {shoulder,elbow,hand}}
 export function rigPose(poseState){
  const {actor,t,x,face,feet,stride,gait,running,gesture,directions={},blink,sitting,lying=0,altitude=0,flap=0,custom}=poseState,w=custom?.weight??0,blend=(value,key)=>w?mix(value,custom[key],w):value;
- const {old,scale}=actor, p1=feet[0],p2=feet[1],wave=gesture.wave,point=gesture.point,shrug=gesture.shrug,talk=gesture.talk,nod=gesture.nod*.085*Math.sin(t*7)+talk*.042*Math.sin(t*6)+(w?custom.head*w:0)+(gesture.confused??0)*.2;
+ // Sitting puts the feet out in front, so the bent knees read as a seat.
+ const reachOut=(face<0?-1:1)*.62*sitting*(1-lying),[p1,p2]=feet.map(p=>reachOut?{...p,x:p.x+reachOut}:p);
+ const {old,scale}=actor,wave=gesture.wave,point=gesture.point,shrug=gesture.shrug,talk=gesture.talk,nod=gesture.nod*.085*Math.sin(t*7)+talk*.042*Math.sin(t*6)+(w?custom.head*w:0)+(gesture.confused??0)*.2;
  const think=gesture.think??0,breathing=.013*Math.sin(t*3.0+(old?1.8:0))-(gesture.laugh??0)*.07*Math.abs(Math.sin(t*12));
- const desiredHip=1.55-.075*stride+.045*stride*(1-Math.cos(gait*2))+breathing+(running?.09*stride*Math.max(0,Math.sin(gait*2)):0)-sitting*.55;
+ const desiredHip=1.55-.075*stride+.045*stride*(1-Math.cos(gait*2))+breathing+(running?.09*stride*Math.max(0,Math.sin(gait*2)):0)-sitting*.62;
  const hipSpread=mix(.17,.075,stride);
  const reach=(p,hx)=>p.y+Math.sqrt(Math.max(.25,1.40**2-(p.x-hx)**2))-.016;
  const limit=Math.min(reach(p1,-hipSpread),reach(p2,hipSpread));
@@ -32,7 +34,7 @@ export function rigPose(poseState){
   arm.elbow=arm.elbow.map((v,i)=>mix(v,elbow[i],aimed.weight));arm.hand=arm.hand.map((v,i)=>mix(v,hand[i],aimed.weight));
  }
  const hipL=[-hipSpread,hipY],hipR=[hipSpread,hipY],ankL=[p1.x,p1.y],ankR=[p2.x,p2.y];
- const kneeL=kneeFor(hipL,ankL,.72,.69,1),kneeR=kneeFor(hipR,ankR,.72,.69,1);
+ const bend=sitting>.3&&face<0?-1:1,kneeL=kneeFor(hipL,ankL,.72,.69,bend),kneeR=kneeFor(hipR,ankR,.72,.69,bend);
  const head=pose(0,3.35);
 
  return {custom,actor,t,x,face,feet,stride,gait,running,gesture,directions,blink,sitting,lying,altitude,flap,old,scale,p1,p2,wave,point,shrug,talk,nod,left,right,hipL,hipR,ankL,ankR,kneeL,kneeR,head,bodyS,torsoX,hipY,waveDir,wag,shirt,tone};

@@ -2,7 +2,7 @@
 import {actorPose} from './motion.mjs';
 import {cameraPose} from './camera.mjs';
 import {artTreatment,variantStyleIds} from './treatment.mjs';
-import {jsx,resolve,ArtworkTreatmentContext,Oval,Poly} from './art/runtime.mjs';
+import {jsx,resolve,ArtworkTreatmentContext,Oval,Poly,Rect} from './art/runtime.mjs';
 import * as Soft from './art/art.mjs';
 import * as Bold from './art/bold-art.mjs';
 import {Props} from './art/models.mjs';
@@ -29,6 +29,12 @@ function Shoulder({view,w,h,side,color}){
   const height=h/view.zoom,x=view.x+side*w/view.zoom*.36,y=view.y-height*.12,r=height*.2,ink='#1a1723';
   return [jsx(Poly,{points:[[x-r*1.9,y-height],[x+r*1.9,y-height],[x+r*1.5,y-r*1.15],[x-r*1.5,y-r*1.15]],c:color,z:3}),
     jsx(Oval,{x,y,rx:r*1.08,ry:r,c:ink,z:3.01}),jsx(Oval,{x,y:y+r*.04,rx:r*.98,ry:r*.9,c:'#292332',z:3.02})];
+}
+// A stool under a sitting person, so the pose never looks like floating.
+function Seat({x,y,size}){
+ const wood='#8a6a4b',ink='#3a3038';
+ return [jsx(Rect,{x,y:y+.86*size,w:.96*size,h:.2*size,c:ink,z:.66}),jsx(Rect,{x,y:y+.86*size,w:.86*size,h:.11*size,c:wood,z:.661}),
+  [-.32,.32].map(leg=>jsx(Rect,{key:leg,x:x+leg*size,y:y+.4*size,w:.11*size,h:.8*size,c:ink,z:.659}))];
 }
 const treated=(value,...children)=>jsx(ArtworkTreatmentContext.Provider,{value},...children);
 
@@ -58,7 +64,7 @@ export function buildStage(stage,designs,style,t,seconds,cues,w,h){
     // The marks sit on the head: the rig's for people, the body type's own place for animals.
     const animal=heads[design?.type],size=pose.actor.scale,face=pose.face<0?-1:1,[dx,dy]=animal??rigPose(pose).head;
     const moody=['angry','surprised','cry','laugh','think','confused'].some(k=>pose.gesture[k]>0),airborne=['quadruped','bird'].includes(design?.type)?pose.altitude:0;
-    const marks=moody&&jsx('group',{position:[pose.x+dx*size*(animal?face:1),lift+airborne+dy*size,1.3],scale:size*(animal?.6:1)},jsx(Mood,{gesture:pose.gesture,t,face}));
+    const marks=moody&&jsx('group',{position:[pose.x+dx*size*(animal?face:1),lift+airborne+dy*size,1.3],scale:size*(animal?.6:1)},jsx(Mood,{gesture:pose.gesture,t,face,brows:!!design}));
     return treated(actorLook,jsx('group',{position:[0,lift,0]},figure),marks);
   });
   const faces=poses.map(pose=>{
@@ -73,8 +79,10 @@ export function buildStage(stage,designs,style,t,seconds,cues,w,h){
     designs.models?.some(m=>m.id===stage.place)&&jsx(Props,{models:designs.models,props:[{model:stage.place,x:0,y:0,scale:1}],t,duration:seconds,poses}),
     jsx(Props,{models:designs.models,props:stage.props?.map(prop=>holders[prop.model]?{...prop,holder:holders[prop.model]}:prop),t,duration:seconds,poses}),
     stage.crowd&&treated(environmentLook,crowdElements(stage.crowd,t,actors.length+1,style)),
+    poses.map(pose=>pose.sitting>.6&&!pose.actor.riding&&!heads[designs.characters?.find(c=>c.id===pose.actor.id)?.type]&&pose.actor.id!==over?.id&&
+      treated(environmentLook,jsx(Seat,{x:pose.x-(pose.face<0?-1:1)*.08*pose.actor.scale,y:pose.actor.y??0,size:pose.actor.scale}))),
     people,
-    comicElements(stage.comic,faces,t,style),
+comicElements(stage.comic,faces,t,style),
     over&&treated(actorLook,jsx(Shoulder,{view:{x,y,zoom},w,h,color:over.color,side:over.x<=(actors.find(a=>a.id===stage.focus)?.x??0)?-1:1})),
     objects.map(({object,model,pose},n)=>objectElements(object,model,pose,n))));
   const wind=['rain','wind','snow'].includes(stage.effect)?1:0;

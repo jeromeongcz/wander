@@ -3919,3 +3919,8 @@ Validation is limited to fixture-based lifecycle, tracking, mask review, transfe
 
 - Hide rejected masks from active review and provide confirmed deletion of unreferenced generated masks. Tracking groups are deleted only when all members are rejected.
 - Preserve source artwork, approved masks and referenced assets. TypeScript and targeted SAM 2 tests passed with simulated inference.
+
+## 2026-12-21 — Artwork: distinct styles, character looks, framing, sitting
+
+- The six styles now differ in palette, line weight and finish (near-white line art, sepia wobbly pencil, high-contrast comic with halftone, hard black and white). Built-in characters get hair, hat or glasses and trousers from their id. Medium shots show the whole figure; sitting has a seat and bent knees; oversized AI-designed heads are scaled back.
+- Checked: stick unit tests 83/83, stick browser tests 4/4, typecheck, sample sheets viewed. Not checked: designs from a live AI provider; export time (parked).

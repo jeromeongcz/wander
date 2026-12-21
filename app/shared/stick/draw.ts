@@ -10,7 +10,17 @@ export type StickData={stage:{effect?:string;transition?:string};designs:Designs
 const TRANSITION_SECONDS=.6;
 const limit=(v:number,lo:number,hi:number)=>Math.max(lo,Math.min(hi,v));
 
-let grain:HTMLCanvasElement|null=null;
+let grain:HTMLCanvasElement|null=null,dots:HTMLCanvasElement|null=null;
+// Comic halftone, heavier toward the lower edge.
+function halftone(ctx:CanvasRenderingContext2D,w:number,h:number){
+  if(!dots){
+    dots=document.createElement('canvas');dots.width=dots.height=8;
+    const tile=dots.getContext('2d')!;tile.fillStyle='rgba(8,12,30,.55)';tile.beginPath();tile.arc(4,4,1.5,0,Math.PI*2);tile.fill();
+  }
+  ctx.save();ctx.fillStyle=ctx.createPattern(dots,'repeat')!;
+  for(const {top,alpha} of [{top:0,alpha:.18},{top:.55,alpha:.25},{top:.8,alpha:.4}]){ctx.globalAlpha=alpha;ctx.fillRect(0,h*top,w,h*(1-top));}
+  ctx.restore();
+}
 // A fixed, seeded paper tile: it never jitters, whatever order frames are drawn in.
 function paper(ctx:CanvasRenderingContext2D,w:number,h:number){
   if(!grain){
@@ -39,6 +49,7 @@ function picture(ctx:CanvasRenderingContext2D,w:number,h:number,stick:StickData,
   renderNodes(ctx,w,h,framed,[...nodes,...over]);
   if(stick.stage.effect==='flicker'){ctx.save();ctx.globalAlpha=.04+.025*Math.sin(time*7);ctx.fillStyle='#dca360';ctx.fillRect(0,0,w,h);ctx.restore();}
   if(stick.style==='Hand-Drawn Stickman')paper(ctx,w,h);
+  if(stick.style==='Graphic Novel Stickman')halftone(ctx,w,h);
   const shade=ctx.createLinearGradient(0,0,0,h);
   shade.addColorStop(0,mono?'rgba(25,25,25,.10)':'rgba(32,51,59,.08)');shade.addColorStop(.25,'rgba(0,0,0,0)');
   shade.addColorStop(.68,'rgba(0,0,0,0)');shade.addColorStop(1,mono?'rgba(15,15,15,.24)':'rgba(20,37,44,.20)');

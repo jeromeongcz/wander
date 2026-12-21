@@ -36,11 +36,16 @@ export function Oval({x=0,y=0,z=0,rx=1,ry=rx,c,angle=0,opacity=1}){
   const points=Array.from({length:64},(_,i)=>{const a=i/64*Math.PI*2,r=sketchRadius(i,64),[px,py]=turn(Math.cos(a)*r*rx,Math.sin(a)*r*ry,angle);return [x+px,y+py]});
   return node({kind:'poly',points,color,z,opacity});
 }
+// Hand-drawn edges: long sides bend a little, the same way every frame.
+const wobble=points=>points.flatMap(([ax,ay],i)=>{
+  const [bx,by]=points[(i+1)%points.length],length=Math.hypot(bx-ax,by-ay),steps=Math.min(24,Math.floor(length/.45));
+  return Array.from({length:steps||1},(_,k)=>{const f=k/(steps||1),push=k?.035*Math.sin((ax+by)*7+k*2.3):0;return [ax+(bx-ax)*f-(by-ay)/length*push,ay+(by-ay)*f+(bx-ax)/length*push]});
+});
 export function Rect({x=0,y=0,z=0,w,h,c,r=0,opacity=1}){
   const points=[[-w/2,-h/2],[w/2,-h/2],[w/2,h/2],[-w/2,h/2]].map(([px,py])=>{const [a,b]=turn(px,py,r);return [x+a,y+b]});
-  return node({kind:'poly',points,color:treatment.color(c),z,opacity});
+  return node({kind:'poly',points:treatment.rough?wobble(points):points,color:treatment.color(c),z,opacity});
 }
-export function Poly({points,c,z=0,opacity=1}){return node({kind:'poly',points,color:treatment.color(c),z,opacity})}
+export function Poly({points,c,z=0,opacity=1}){return node({kind:'poly',points:treatment.rough?wobble(points):points,color:treatment.color(c),z,opacity})}
 export function Path({cmd,c,z=0}){
   const points=[];
   for(const [type,...a] of cmd){

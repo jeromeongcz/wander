@@ -11,12 +11,15 @@ export function treatmentColor(style,color,region='environment'){
  if(region==='environment'&&style==='Graphic Novel Stickman'&&color==='#283c5b')return '#23494d';
  const rgb=[1,3,5].map(i=>parseInt(color.slice(i,i+2),16)),l=.2126*rgb[0]+.7152*rgb[1]+.0722*rgb[2];
  switch(style){
-  case 'Minimal Line Stickman':if(region==='environment'&&color==='#364d68')return '#dce4df';if(region==='environment'&&color==='#1e3047')return '#8da9a4';return hex(rgb.map(v=>l<60?mix(v,54,.45):mix(mix(v,l,.29),240,region==='environment'?.17:.06)));
-  case 'Hand-Drawn Stickman':if(region==='environment'&&color==='#364d68')return '#e5dfc9';if(region==='environment'&&color==='#1e3047')return '#9fae92';return hex(rgb.map((v,i)=>l<65?mix(v,[65,51,40][i],.55):mix(mix(v,l,.22),[243,224,188][i],.22)));
-  case 'Graphic Novel Stickman':return hex(rgb.map((v,i)=>l<62?mix(v,[18,29,35][i],.59):l<158?mix(v,[32,91,92][i],region==='environment'?.22:.08):mix(v,[255,230,179][i],.10)));
+  // Line art on near-white paper: scenery keeps only a hint of its colour.
+  case 'Minimal Line Stickman':return hex(rgb.map((v,i)=>l<60?mix(v,region==='environment'?120:54,.6):region==='environment'?mix(mix(v,l,.6),[249,247,242][i],.8):mix(mix(v,l,.45),240,.12)));
+  // Sepia pencil on cream paper.
+  case 'Hand-Drawn Stickman':return hex(rgb.map((v,i)=>l<65?mix(v,[96,70,48][i],.75):mix(mix(v,l,.55),[244,230,196][i],region==='environment'?.45:.25)));
+  // Comic ink: hard contrast, strong colour, deep blue shadows.
+  case 'Graphic Novel Stickman':return hex(rgb.map((v,i)=>{const punchy=(l+(v-l)*1.45-128)*1.35+120;return l<62?mix(v,[10,14,24][i],.7):l<158&&region==='environment'?mix(punchy,[24,44,82][i],.4):punchy}));
   case 'Monochrome Stickman':{
    if(region==='environment'&&amber.has(color.toLowerCase()))return hex([l*1.13,l*.89,l*.54]);
-   const gray=region==='environment'?mix(l,92,.34):l<60?mix(l,20,.4):mix(l,211,.08);
+   const gray=region==='environment'?(l-135)*1.55+128:l<60?mix(l,0,.6):mix(l,245,.35);
    return hex([gray,gray,gray]);
   }
   default:return color;
@@ -25,9 +28,9 @@ export function treatmentColor(style,color,region='environment'){
 const base={id:'Bold Line Stickman',color:c=>c,outline:1,limbs:1,head:1,rough:false,dotEyes:false,shade:false};
 export const defaultTreatment=Object.freeze(base);
 const profiles={
- 'Minimal Line Stickman':{outline:.52,limbs:.66,head:.91,dotEyes:true},
+ 'Minimal Line Stickman':{outline:.3,limbs:.55,head:.86,dotEyes:true},
  'Hand-Drawn Stickman':{outline:.72,limbs:.82,head:.98,rough:true},
- 'Graphic Novel Stickman':{outline:1,limbs:.9,head:.98,shade:true},
+ 'Graphic Novel Stickman':{outline:1.8,limbs:1.3,head:.98,shade:true},
  'Monochrome Stickman':{outline:.96,limbs:.82,head:.96,shade:true}
 };
 const variants=Object.fromEntries(variantStyleIds.map(id=>[id,Object.fromEntries(['actor','environment'].map(region=>[region,Object.freeze({...base,...profiles[id],id,color:c=>treatmentColor(id,c,region)})]))]));

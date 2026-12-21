@@ -19,10 +19,14 @@ function focused(scene,t){
  return {x:pose.x,head:[pose.x+dx*s*(pose.face<0?-1:1),lift+dy*s],size:s,top:lift+4.5*s};
 }
 export function cameraPose(scene,t,width,height){
- const target=scene.shot&&scene.shot!=='wide'?focused(scene,t):null;
+ // A medium shot with nobody singled out keeps the whole group in frame.
+ const group=scene.shot==='medium'&&scene.actors.length>1&&![...scene.actors,...scene.objects??[]].some(a=>a.id===scene.focus);
+ const target=scene.shot&&scene.shot!=='wide'&&!group?focused(scene,t):null;
  if(target){
   const close=scene.shot==='close',{size,head}=target,progress=ease(t/scene.duration);
-  let zoom=height/(size*(close?3:4.2)),x=close?head[0]:target.x,y=close?head[1]:head[1]-.8*size;
+  // Medium shows the whole figure; over-the-shoulder stays tighter.
+  const medium=scene.shot==='medium';
+  let zoom=height/(size*(close?3:medium?5.6:4.2)),x=close?head[0]:target.x,y=close?head[1]:head[1]-(medium?size:.8*size);
   if(scene.camera==='zoom')zoom*=1+.1*progress;
   if(scene.camera==='pan')x+=(progress-.5)*.6*size;
   return {x,y,zoom,visibleWidth:width/zoom,visibleHeight:height/zoom};
@@ -31,6 +35,10 @@ export function cameraPose(scene,t,width,height){
  const aspect=width/height,viewHeight=Math.max(7.1,b.top+2.7,span/aspect),base=height/viewHeight;
  const current=[...scene.actors.filter(a=>!a.riding).map(a=>({...actorPose(a,scene,t),margin:1.55*a.scale+.28})),...(scene.objects??[]).map(o=>o.at(t))];
  const lo=current.length?Math.min(...current.map(a=>a.x-a.margin)):b.lo,hi=current.length?Math.max(...current.map(a=>a.x+a.margin)):b.hi;
+ if(group){
+  const size=Math.max(...scene.actors.map(a=>a.scale)),zoom=Math.min(height/(5.6*size),width/(hi-lo)),x=(lo+hi)/2;
+  return {x,y:2.35*size,zoom,visibleWidth:width/zoom,visibleHeight:height/zoom};
+ }
  let zoom=base,x=center;
  if(scene.camera==='track'&&current.length)x=(lo+hi)/2;
  if(scene.camera==='pan')x=center+(ease(t/scene.duration)-.5)*1.2;
