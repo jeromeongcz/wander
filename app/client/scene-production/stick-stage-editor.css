@@ -19,3 +19,6 @@
 .stage-save{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
 .stage-save small{flex-basis:100%;color:var(--accent)}
 .stage-save button{flex:1 1 140px}
+.stage-shot{display:grid;gap:12px}
+.stage-shot>summary{padding:10px 12px;border:1px solid var(--border);border-radius:10px;font-weight:700;cursor:pointer}
+.stage-shot[open]>summary{margin-bottom:12px}

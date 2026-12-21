@@ -14,13 +14,13 @@ const title=(text:string)=>text.charAt(0).toUpperCase()+text.slice(1);
 const sameAsShot=(text:string)=>text?title(text):'Same as shot';
 
 /** Location, camera, effect, positions and actions of one drawn shot. Every change is previewed at once; the server checks it on save. */
-export function StickStageEditor({production,shot,onPreview}:{production:Production;shot:{id:string;seconds:number;stage?:unknown;stageEdited?:boolean};onPreview:(stage:Stage|null)=>void}){
+export function StickStageEditor({production,shot,onPreview}:{production:Production;shot:{id:string;seconds:number;stage?:unknown;stageEdited?:boolean};onPreview:(id:string,stage:Stage|null)=>void}){
   const {sheet,act,busy}=production;
   const saved=JSON.stringify(shot.stage);
   const [stage,setStage]=useState<Stage>(()=>JSON.parse(saved));
   useEffect(()=>setStage(JSON.parse(saved)),[saved]);
   const current=JSON.stringify(stage),dirty=current!==saved;
-  useEffect(()=>{onPreview(dirty?JSON.parse(current):null);return()=>onPreview(null);},[current,dirty]);
+  useEffect(()=>{onPreview(shot.id,dirty?JSON.parse(current):null);return()=>onPreview(shot.id,null);},[current,dirty]);
   const name=(id:string)=>sheet?.stickCast?.find(c=>c.id===id)?.name??id;
   const effects=['none',...effectKinds,...((sheet?.stickDesigns?.effects??[]) as {id:string}[]).map(e=>e.id)];
   const subjects=[...stage.actors.map(a=>a.id),...(stage.objects??[]).map(o=>o.id)];

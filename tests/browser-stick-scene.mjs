@@ -66,7 +66,8 @@ test('a drawn shot is staged, played, reviewed and approved in Scene Production'
   const scope=page.getByRole('group',{name:'Playback scope'});
   assert.equal(await scope.getByRole('button',{name:'All scenes'}).getAttribute('aria-pressed'),'true');
   await canvas.waitFor({timeout:20000});
-  await scope.getByRole('button',{name:'This shot'}).click();await page.waitForTimeout(600);
+  await page.getByRole('button',{name:'Open scene Walk'}).click();
+  await page.getByRole('button',{name:'Open shot Walk'}).click();await page.waitForTimeout(600);
   const before=await canvas.screenshot();
   const player=page.locator('.stick-player section.shot-player');
   await player.getByRole('button',{name:'Full screen'}).click();

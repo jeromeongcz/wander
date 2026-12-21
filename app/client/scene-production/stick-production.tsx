@@ -22,19 +22,22 @@ export function StickProduction({production,references}:{production:Production;r
   const [whole,setWhole]=useState(false);
   const [play,setPlay]=useState<{key:string;data?:Preview;error?:string}>({key:''});
   const [confirmed,setConfirmed]=useState('');
-  const [draft,setDraft]=useState<Stage|null>(null);
+  const [drafts,setDrafts]=useState<Record<string,Stage>>({});
+  const preview_=(id:string,stage:Stage|null)=>setDrafts(all=>{const {[id]:_,...rest}=all;return stage?{...rest,[id]:stage}:rest;});
   const shots=sheet?.shots??[];
   const inScene=shots.filter(q=>!scene||scene==='auto'||q.sceneId===scene);
-  const current=inScene.find(q=>q.id===shot)??inScene[0];
+  // With no shot picked, the whole scene (or every scene) is shown; the panels that need one shot use the first.
+  const picked=inScene.find(q=>q.id===shot),current=picked??inScene[0];
+  const showWhole=whole||!picked&&tab!=='Approval',edit=picked?[picked]:inScene;
   const decision=sheet?.approvals.shots.find(row=>row.id===current?.id);
-  // The hook's panels act on the selected shot, so one is always selected. All scenes stays chosen.
-  useEffect(()=>{if(current&&(current.id!==shot||scene&&current.sceneId!==scene)){if(scene)setScene(current.sceneId);setShot(current.id);}},[current?.id,shot,scene]);
+  // A remembered shot or scene that no longer exists is let go.
+  useEffect(()=>{if(!shots.length)return;if(scene&&scene!=='auto'&&!inScene.length)setScene('');else if(shot&&!picked)setShot('');},[shots.length,shot,scene]);
   const sceneId=current?.sceneId;
-  const key=current?JSON.stringify([whole?sceneId:current.id,fps,whole?[scene,inScene.map(q=>[q.id,q.stage])]:current.stage,decision?.fingerprint]):'';
+  const key=current?JSON.stringify([showWhole?sceneId:current.id,fps,showWhole?[scene,inScene.map(q=>[q.id,q.stage])]:current.stage,decision?.fingerprint]):'';
   const load=()=>{
     let live=true;
     void runLifecycle({begin:()=>setPlay({key}),fail:message=>{if(live)setPlay({key,error:message});},end:()=>{}},async()=>{
-      const data=await request<Preview>(base+'/preview',whole?{...(scene?{sceneId}:{all:true}),fps,visualOnly:tab!=='Approval'}:{shotId:current!.id,fps,visualOnly:true});
+      const data=await request<Preview>(base+'/preview',showWhole?{...(scene?{sceneId}:{all:true}),fps,visualOnly:tab!=='Approval'}:{shotId:current!.id,fps,visualOnly:true});
       if(live)setPlay({key,data});
     },'The preview could not be built.');
     return()=>{live=false;};
@@ -43,33 +46,34 @@ export function StickProduction({production,references}:{production:Production;r
   // Unsaved edits are drawn over the loaded preview, so the picture follows every input. A combination that cannot be drawn keeps the saved one.
   const edited=useMemo(()=>{
     const data=play.data;
-    if(!data||!draft||!current)return {data,failure:''};
-    try{
-      return {failure:'',data:{...data,shots:data.shots.map(q=>{
-        const stick=(q as {stick?:{style:string;stage:unknown;designs:unknown}}).stick;
-        if(q.id!==current.id||!stick)return q;
-        for(const at of [0,q.seconds/2])buildStage(draft as never,stick.designs as never,stick.style,at,q.seconds,q.cues as never,768,432);
-        return {...q,stick:{...stick,stage:draft}};
-      })}};
-    }catch(e){return {data,failure:e instanceof Error?e.message:'This change cannot be drawn.'};}
-  },[play.data,draft,current?.id]);
+    if(!data)return {data,failure:''};
+    let failure='';
+    const next=data.shots.map(q=>{
+      const stick=(q as {stick?:{style:string;stage:unknown;designs:unknown}}).stick,draft=drafts[q.id];
+      if(!draft||!stick)return q;
+      try{for(const at of [0,q.seconds/2])buildStage(draft as never,stick.designs as never,stick.style,at,q.seconds,q.cues as never,768,432);}
+      catch(e){failure=e instanceof Error?e.message:'This change cannot be drawn.';return q;}
+      return {...q,stick:{...stick,stage:draft}};
+    });
+    return {failure,data:{...data,shots:next}};
+  },[play.data,drafts]);
   if(!sheet)return error?<p role="alert" className="error">{error}</p>:<Progress label="Reading approved sequence plan"/>;
 
   const planShots=onPlanShots&&((id:string)=>{const at=planning?.scenes.findIndex(item=>item.id===id)??-1;onPlanShots(at>=0?at:undefined);});
-  const basis=decision?.motionBasis,reviewShown=!whole&&play.key===key&&play.data?.motionReviewVersions?.[current?.id??'']===basis;
+  const basis=decision?.motionBasis,reviewShown=!showWhole&&play.key===key&&play.data?.motionReviewVersions?.[current?.id??'']===basis;
   const player=<div className="stick-player">
     <div className="audio-cue-actions" role="group" aria-label="Playback scope">
-      <button type="button" aria-pressed={!whole} onClick={()=>setWhole(false)}>This shot</button>
-      <button type="button" aria-pressed={whole} onClick={()=>setWhole(true)}>{scene?'Whole scene':'All scenes'}</button>
+      {(picked||tab==='Approval')&&<button type="button" aria-pressed={!showWhole} onClick={()=>setWhole(false)}>This shot</button>}
+      <button type="button" aria-pressed={showWhole} onClick={()=>setWhole(true)}>{scene?'Whole scene':'All scenes'}</button>
     </div>
     {edited.failure&&tab!=='Approval'&&<p role="alert" className="error">{edited.failure}</p>}
     {play.error?<div role="alert"><p className="error">{play.error}</p><button type="button" onClick={()=>void load()}>Retry preview</button></div>
-      :edited.data&&play.key===key?<SequencePlayer data={tab==='Approval'?play.data!:edited.data} format={project.format} title={whole?'Scene Preview':'Shot Preview'}/>:<Progress label="Loading preview"/>}
+      :edited.data&&play.key===key?<SequencePlayer data={tab==='Approval'?play.data!:edited.data} format={project.format} title={showWhole?'Scene Preview':'Shot Preview'}/>:<Progress label="Loading preview"/>}
   </div>;
   const approval=!decision?'':decision.approved?'Approved':decision.ready?(decision.motionReviewed?'Ready to approve':'Needs motion review'):'Blocked';
 
   return <div className="scene-production scene-production-v2">
-    {(shots.length>0||(planning?.scenes.length??0)>0)&&<SceneNavigator shots={shots.map(q=>({...q,note:((q.stage as {actions?:unknown[]}|undefined)?.actions?.length??0)+' actions',approved:!!sheet.approvals.shots.find(a=>a.id===q.id)?.approved}))} scenes={planning?.scenes} composed={!!sheet.approvals.compose} scene={scene} shot={current?.id??''} disabled={!!work}
+    {(shots.length>0||(planning?.scenes.length??0)>0)&&<SceneNavigator shots={shots.map(q=>({...q,note:((q.stage as {actions?:unknown[]}|undefined)?.actions?.length??0)+' actions',approved:!!sheet.approvals.shots.find(a=>a.id===q.id)?.approved}))} scenes={planning?.scenes} composed={!!sheet.approvals.compose} scene={scene} shot={picked?.id??''} disabled={!!work}
       onScene={id=>{setScene(id);setShot('');setWhole(!id);resetScopeFeedback();}} onShot={id=>{setShot(id);setWhole(false);resetScopeFeedback();}}/>}
     <section className="panel form seq sequence-production-panel" aria-label="Scene production">
       <header className="seq-head"><span className="shots-head-icon" aria-hidden="true"><Film size={20}/></span>
@@ -84,10 +88,11 @@ export function StickProduction({production,references}:{production:Production;r
       {error&&<p role="alert" className="error" data-production-error>{error}</p>}
       {!current?<div><p className="muted">This scene has no shots yet.</p>
         {planShots&&<button type="button" className="primary" disabled={!online||!!work} onClick={()=>planShots(scene)}>Generate shots in Creative Studio</button>}</div>:<>
-        <h3>{shotLabel(sheet,current.id)} · {current.title}</h3>
+        <h3>{picked||tab==='Approval'||tab==='References'?shotLabel(sheet,current.id)+' · '+current.title:(scene?current.sceneTitle:'All scenes')+' · '+inScene.length+' shots'}</h3>
         {tab==='References'&&(references?<ProductionReferences project={project} desk={references} style={sheet.renderingStyle??'Bold Line Stickman'} online={online}/>:<Progress label="Loading references"/>)}
-        {tab==='Motion & Animation'&&<>{player}<StickStageEditor key={current.id} production={production} shot={current} onPreview={setDraft}/>
-          {planShots&&<button type="button" disabled={!online||!!work} onClick={()=>planShots(current.sceneId)}>Regenerate or refine shots in Creative Studio</button>}</>}
+        {tab==='Motion & Animation'&&<>{player}{edit.map(q=>picked?<StickStageEditor key={q.id} production={production} shot={q} onPreview={preview_}/>
+            :<details key={q.id} className="stage-shot" open><summary>{shotLabel(sheet,q.id)} · {q.title}</summary><StickStageEditor production={production} shot={q} onPreview={preview_}/></details>)}
+          {planShots&&(picked||scene)&&<button type="button" disabled={!online||!!work} onClick={()=>planShots(current.sceneId)}>Regenerate or refine shots in Creative Studio</button>}</>}
         {tab==='Audio & Effects'&&<>{preview&&<SequencePlayer data={preview} format={project.format} seek={timelineSeek} onPosition={setTimelinePosition}/>}<AudioEffectsPanel production={production}/><CaptionsPanel production={production}/></>}
         {tab==='Approval'&&<>{player}
           <section aria-label="Shot approval">
