@@ -1,6 +1,6 @@
 import {useEffect,useMemo,useState} from 'react';
 import {buildStage} from '../../shared/stick/build.mjs';
-import {Film} from 'lucide-react';
+import {ChevronDown,Film} from 'lucide-react';
 import {createPortal} from 'react-dom';
 import {request} from '../api.ts';
 import {runLifecycle} from '../action-lifecycle.ts';
@@ -70,6 +70,11 @@ export function StickProduction({production,references}:{production:Production;r
     {play.error?<div role="alert"><p className="error">{play.error}</p><button type="button" onClick={()=>void load()}>Retry preview</button></div>
       :edited.data&&play.key===key?<SequencePlayer data={tab==='Approval'?play.data!:edited.data} format={project.format} title={showWhole?'Scene Preview':'Shot Preview'}/>:<Progress label="Loading preview"/>}
   </div>;
+  const actionCount=(stage:unknown)=>{const n=(stage as {actions?:unknown[]}|undefined)?.actions?.length??0;return n+(n===1?' action':' actions');};
+  const foldHead=(over:string,title:string,meta:string)=><><span><small>{over}</small><strong>{title}</strong><small>{meta}</small></span><ChevronDown size={24} aria-hidden="true"/></>;
+  const shotFold=(q:(typeof inScene)[number])=><details key={q.id} className="stage-fold stage-shot">
+    <summary>{foldHead(shotLabel(sheet,q.id),q.title,q.seconds+'s · '+actionCount(q.stage))}</summary>
+    <StickStageEditor production={production} shot={q} onPreview={preview_}/></details>;
   const approval=!decision?'':decision.approved?'Approved':decision.ready?(decision.motionReviewed?'Ready to approve':'Needs motion review'):'Blocked';
 
   return <div className="scene-production scene-production-v2">
@@ -90,8 +95,11 @@ export function StickProduction({production,references}:{production:Production;r
         {planShots&&<button type="button" className="primary" disabled={!online||!!work} onClick={()=>planShots(scene)}>Generate shots in Creative Studio</button>}</div>:<>
         <h3>{picked||tab==='Approval'||tab==='References'?shotLabel(sheet,current.id)+' · '+current.title:(scene?current.sceneTitle:'All scenes')+' · '+inScene.length+' shots'}</h3>
         {tab==='References'&&(references?<ProductionReferences project={project} desk={references} style={sheet.renderingStyle??'Bold Line Stickman'} online={online}/>:<Progress label="Loading references"/>)}
-        {tab==='Motion & Animation'&&<>{player}{edit.map(q=>picked?<StickStageEditor key={q.id} production={production} shot={q} onPreview={preview_}/>
-            :<details key={q.id} className="stage-shot" open><summary>{shotLabel(sheet,q.id)} · {q.title}</summary><StickStageEditor production={production} shot={q} onPreview={preview_}/></details>)}
+        {tab==='Motion & Animation'&&<>{player}{picked?<StickStageEditor key={picked.id} production={production} shot={picked} onPreview={preview_} openActions/>
+            :scene?inScene.map(shotFold)
+            :[...new Set(inScene.map(q=>q.sceneId))].map((id,at)=>{const own=inScene.filter(q=>q.sceneId===id);
+              return <details key={id} className="stage-fold stage-scene"><summary>{foldHead('Scene '+(at+1),own[0]!.sceneTitle,own.length+' shots')}</summary>
+                <div className="stage-fold-body">{own.map(shotFold)}</div></details>;})}
           {planShots&&(picked||scene)&&<button type="button" disabled={!online||!!work} onClick={()=>planShots(current.sceneId)}>Regenerate or refine shots in Creative Studio</button>}</>}
         {tab==='Audio & Effects'&&<>{preview&&<SequencePlayer data={preview} format={project.format} seek={timelineSeek} onPosition={setTimelinePosition}/>}<AudioEffectsPanel production={production}/><CaptionsPanel production={production}/></>}
         {tab==='Approval'&&<>{player}

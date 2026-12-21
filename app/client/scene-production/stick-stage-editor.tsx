@@ -1,5 +1,5 @@
 import {useEffect,useState} from 'react';
-import {MapPin,Plus,Trash2,Users,Zap} from 'lucide-react';
+import {ChevronDown,MapPin,Plus,Trash2,Users,Zap} from 'lucide-react';
 import {actionKinds,environments} from '../../shared/stick/stage.mjs';
 import {effectKinds} from '../../shared/stick/effects.mjs';
 import {resolveProps} from '../../shared/stick/props.mjs';
@@ -14,7 +14,7 @@ const title=(text:string)=>text.charAt(0).toUpperCase()+text.slice(1);
 const sameAsShot=(text:string)=>text?title(text):'Same as shot';
 
 /** Location, camera, effect, positions and actions of one drawn shot. Every change is previewed at once; the server checks it on save. */
-export function StickStageEditor({production,shot,onPreview}:{production:Production;shot:{id:string;seconds:number;stage?:unknown;stageEdited?:boolean};onPreview:(id:string,stage:Stage|null)=>void}){
+export function StickStageEditor({production,shot,onPreview,openActions=false}:{openActions?:boolean;production:Production;shot:{id:string;seconds:number;stage?:unknown;stageEdited?:boolean};onPreview:(id:string,stage:Stage|null)=>void}){
   const {sheet,act,busy}=production;
   const saved=JSON.stringify(shot.stage);
   const [stage,setStage]=useState<Stage>(()=>JSON.parse(saved));
@@ -56,9 +56,8 @@ export function StickStageEditor({production,shot,onPreview}:{production:Product
     </section>
     <section className="stage-card">
       <h4><Zap size={16} aria-hidden="true"/>Actions</h4>
-      {stage.actions.map((a,i)=><div className="stage-action" key={i}>
-        <div className="stage-action-head"><strong>{name(a.subject)} · {title(a.kind)}</strong>
-          <button type="button" aria-label={'Remove action '+(i+1)} title="Remove action" disabled={busy} onClick={()=>setStage({...stage,actions:stage.actions.filter((_,at)=>at!==i)})}><Trash2 size={15}/></button></div>
+      {stage.actions.map((a,i)=><details className="stage-fold stage-action" key={i} open={openActions}>
+        <summary><span><strong>{name(a.subject)} · {title(a.kind)}</strong><small>{a.start}s to {a.start+a.duration}s</small></span><ChevronDown size={20} aria-hidden="true"/></summary>
         <div className="stage-fields">
           {select('Who',a.subject,subjects,subject=>action(i,{subject}),name)}
           {select('Action',a.kind,actionKinds,kind=>action(i,{kind,...(travels.includes(kind)?{targetX:a.targetX??0}:{})}))}
@@ -68,7 +67,8 @@ export function StickStageEditor({production,shot,onPreview}:{production:Product
           {select('Camera',a.camera??'',['','static','track','pan','zoom'],camera=>action(i,{camera:camera||undefined}),sameAsShot)}
           {select('Shot size',a.shot??'',['','wide','medium','close','shoulder'],size=>action(i,{shot:size||undefined}),sameAsShot)}
         </div>
-      </div>)}
+        <button type="button" className="stage-remove" aria-label={'Remove action '+(i+1)} disabled={busy} onClick={()=>setStage({...stage,actions:stage.actions.filter((_,at)=>at!==i)})}><Trash2 size={15} aria-hidden="true"/>Remove action</button>
+      </details>)}
       <button type="button" className="stage-add" disabled={busy||!subjects.length} onClick={()=>setStage({...stage,actions:[...stage.actions,{subject:subjects[0]!,kind:'wave',start:0,duration:Math.min(1,shot.seconds)}]})}><Plus size={15} aria-hidden="true"/>Add action</button>
     </section>
     <div className="stage-save">
