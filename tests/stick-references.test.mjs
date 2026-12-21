@@ -17,3 +17,9 @@ test('an approved plan takes reference approvals and redesigns, and stays approv
   const changed=(await f.doc()).draft;changed.title='Another title';
   assert.equal((await f.call(path+'draft',{version:(await f.doc()).version,draft:changed})).status,409);
 });
+
+test('a compiled shot carries the cast order, so looks stay distinct in preview and export',async t=>{
+  const f=await stickProject(t);
+  const out=await f.ok(`/projects/${f.id}/sequences/preview`,{shotId:(await f.doc()).draft.scenes[0].production.shots[0].id,visualOnly:true});
+  assert.deepEqual(out.shots[0].stick.designs.cast,[f.who]);
+});

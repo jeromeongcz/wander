@@ -43,7 +43,7 @@ export function buildStage(stage,designs,style,t,seconds,cues,w,h){
   const actions=stage.actions??[];
   const objects=(stage.objects??[]).flatMap(object=>{const model=designs.models?.find(m=>m.id===object.model);return model?[{object,model,pose:objectPose(object,model,actions,t)}]:[]});
   const seated=new Map(objects.flatMap(({object,model,pose})=>(object.riders??[]).map(r=>[r.actor,seatPoint(object,model,pose,r.seat)])));
-  const actors=(stage.actors??[]).map((actor,i)=>({seed:i+1,...actor,riding:seated.has(actor.id),head:heads[designs.characters?.find(c=>c.id===actor.id)?.type]}));
+  const actors=(stage.actors??[]).map((actor,i)=>({seed:i+1,...actor,look:designs.cast?.indexOf(actor.id)??-1,riding:seated.has(actor.id),head:heads[designs.characters?.find(c=>c.id===actor.id)?.type]}));
   const scene={duration:seconds,actors,actions,cues,objects:objects.map(({object,model})=>({id:object.id,...objectBounds(object,model,actions)})),camera:stage.camera,shot:stage.shot,focus:stage.focus,environment:stage.environment,effect:stage.effect};
   const {poses,holders}=interact(actors.map(actor=>{
     const pose=actorPose(actor,scene,t,designs.movements),seat=seated.get(actor.id);

@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { Check, Package, Sparkles } from 'lucide-react';
 import type { Draft } from '../shared/creative.ts';
 import { drawStage } from '../shared/stick/draw.ts';
@@ -32,6 +32,8 @@ export function StickReferences({draft,change,style,design,projectId}:{projectId
     ...draft.environments.flatMap(e=>e.identity?[{id:'place-'+e.identity.id,name:e.name,kind:'place' as Kind}]:[]),
   ];
   const designs=draft.stickDesigns??{characters:[],models:[],movements:[],effects:[],approved:{}};
+  // The cast order picks each built-in look, the same way the shots do. It is for drawing only and is never saved.
+  const shownDesigns=useMemo(()=>({...designs,cast:draft.characters.map(c=>c.identity?.id)}),[draft]);
   const effects=designs.effects as {id:string;name:string;kind:string}[];
   const found=(id:string):Design|undefined=>[...designs.characters,...designs.models,...effects].find(d=>d.id===id);
   const [busy,setBusy]=useState(''),[message,setMessage]=useState('');
@@ -56,7 +58,7 @@ export function StickReferences({draft,change,style,design,projectId}:{projectId
       const current=found(t.id),approved=!!current&&designs.approved[t.id]===designKey(current);
       // An undesigned character is drawn anyway, as the built-in figure; other things have nothing to show yet.
       return <div className="ref-tile" key={t.id} role="group" aria-label={t.name}>
-        {current||t.kind==='character'?<StickPreview kind={t.kind} designs={designs} id={t.id} style={style} label={t.name}/>:<span className="ref-blank" aria-hidden="true"><Package size={28}/></span>}
+        {current||t.kind==='character'?<StickPreview kind={t.kind} designs={shownDesigns} id={t.id} style={style} label={t.name}/>:<span className="ref-blank" aria-hidden="true"><Package size={28}/></span>}
         <strong>{t.name}</strong><span className={'vi-pill '+(approved?'approved':'draft')}>{current?(approved?'approved':'draft'):'not designed'}</span>
         <div className="ref-actions">
           {current&&<input maxLength={500} value={notes[t.id]??''} aria-label={'Change request for '+t.name} placeholder="Change request" onChange={e=>setNotes({...notes,[t.id]:e.target.value})}/>}

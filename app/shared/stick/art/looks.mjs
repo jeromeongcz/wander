@@ -1,9 +1,11 @@
-// What tells built-in characters apart: hair, hair colour, trousers and glasses, chosen by the actor's id so it holds across shots.
+// What tells built-in characters apart: hair, hair colour, trousers and glasses. A character's place in the cast gives everyone
+// their own; without a cast it comes from the id. Either way it holds across shots.
 import {jsx,Fragment,Oval,Poly,Capsule} from './runtime.mjs';
 const hairColors=['#292332','#5a3b2a','#8a4a24','#3d2b4f','#1f2a33'];
 const trousers=['#334f78','#7a4b52','#3f6650','#5b5470','#8a6a3f'];
 export const hairStyles=['short','long','bun','ponytail','cap','glasses'];
-export function lookFor(id=''){
+export function lookFor(id='',place=-1){
+  if(place>=0)return {style:hairStyles[place%hairStyles.length],hair:hairColors[place%hairColors.length],trousers:trousers[place%trousers.length]};
   let h=2166136261;
   for(const char of String(id))h=Math.imul(h^char.charCodeAt(0),16777619)>>>0;
   return {style:hairStyles[h%hairStyles.length],hair:hairColors[(h>>>8)%hairColors.length],trousers:trousers[(h>>>16)%trousers.length]};

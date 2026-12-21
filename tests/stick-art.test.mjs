@@ -43,3 +43,10 @@ test('an oversized designed head is brought back to a person-sized one',()=>{
   assert.ok(Math.max(...c.head[0].points.map(Math.abs))<=1.7);
   assert.deepEqual(c.torso[0].points,[-.5,0,.5,1.2]);
 });
+
+test('everyone in one cast gets their own look, kept in shots that show fewer of them',()=>{
+  const cast=['c3','c126','c193','c199','c249','c274'];
+  // The background and weather are the same each time, so what differs is the person.
+  const look=id=>{const out=buildStage({environment:'stage',effect:'none',camera:'static',actors:[person(id,0)],actions:[],props:[]},{...none,cast},styles[0],1,4,[],1280,720);return JSON.stringify(out.nodes).replaceAll(/"x":-?[\d.]+/g,'')};
+  assert.equal(new Set(cast.map(look)).size,6);
+});
