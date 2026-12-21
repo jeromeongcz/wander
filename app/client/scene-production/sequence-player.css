@@ -1,0 +1,14 @@
+/* One row of controls: play, position, full screen, time. */
+.shot-player.compact{gap:6px}
+.shot-player.compact .shot-viewer{padding:6px}
+.shot-player.compact .sequence-preview{max-height:38vh;justify-self:center;width:auto;max-width:100%}
+.shot-player.compact .shot-viewer-controls{display:flex;align-items:center;gap:8px}
+.shot-player.compact .sequence-preview-seek{order:2;flex:1;min-width:0;width:auto;margin:0;padding:0}
+.shot-player.compact .shot-player-buttons{display:contents}
+.shot-player.compact .shot-player-buttons button{order:1}
+.shot-player.compact .shot-player-buttons .player-size{order:3}
+.shot-player.compact .shot-playback-time{order:4;margin:0}
+.shot-player.player-full{position:fixed;inset:0;z-index:1000;margin:0;max-width:none;background:#0b0e12;padding:env(safe-area-inset-top) 6px env(safe-area-inset-bottom);grid-template-rows:minmax(0,1fr);align-content:stretch}
+.shot-player.player-full .shot-viewer{border:0;grid-template-rows:minmax(0,1fr) auto;align-content:center;height:100%;box-sizing:border-box}
+.shot-player.player-full .sequence-preview{max-height:100%;width:100%;height:100%;object-fit:contain}
+.shot-player.player-full>small{display:none}

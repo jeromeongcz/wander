@@ -3,7 +3,8 @@ import {drawCaptionAt,resolveCaptionLook} from '../../shared/caption-look.ts';
 import type {ShotPreviewState} from '../shot-preview.tsx';
 import {stillAt} from '../../shared/scene-playback.ts';
 import {cueEnvelopeGain} from '../../shared/cue-envelope.ts';
-import {Play,Pause,SkipBack,SkipForward,Repeat,Maximize} from 'lucide-react';
+import {Play,Pause,SkipBack,SkipForward,Repeat,Maximize,Minimize} from 'lucide-react';
+import './sequence-player.css';
 import {useEffect,useRef,useState} from 'react';
 import {shotSourceAt} from '../../shared/shot-source.ts';
 import {sourceAt} from '../../shared/source-timeline.ts';
@@ -26,6 +27,14 @@ export function drawStill(ctx:CanvasRenderingContext2D,w:number,h:number,image?:
 export function SequencePlayer({data,format,seek,onPosition,states,title='Shot Preview',hold=false}:{hold?:boolean;data:Preview;format:string;seek?:{at:number;serial:number};onPosition?:(at:number)=>void;states?:ShotPreviewState[];title?:'Shot Preview'|'Scene Preview'|'All Scenes Preview'}){
   const region=useRef<HTMLElement>(null);
   const settings=useRef({speed:1,loop:false});
+  // Full screen is drawn by the page itself: phones such as the iPhone only allow the browser's own for video.
+  const [big,setBig]=useState(false);
+  useEffect(()=>{
+    if(!big)return;
+    const close=(event:KeyboardEvent)=>{if(event.key==='Escape')setBig(false);};
+    document.addEventListener('keydown',close);document.body.style.overflow='hidden';
+    return()=>{document.removeEventListener('keydown',close);document.body.style.overflow='';};
+  },[big]);
   const [fullscreenError,setFullscreenError]=useState('');
   const isDraft=!!states&&!data.shots.length;
   const pause=()=>{playing.current=false;setPlaying(false);};
@@ -215,7 +224,7 @@ export function SequencePlayer({data,format,seek,onPosition,states,title='Shot P
   const activeState=states?.reduce((index,state,i)=>state.seek<=at+1e-7?i:index,-1)??-1;
   const current=states?.[activeState];
   const picture=(state:ShotPreviewState|undefined)=>state?.src?<img src={state.src} alt={state.title}/>:<span>{state?.title??'State'} · Artwork missing</span>;
-  return <section ref={region} className={states?'form shot-player':'form'} aria-label={states?title.replace('Preview','preview'):'Sequence preview'}>
+  return <section ref={region} className={states?'form shot-player':'form shot-player compact'+(big?' player-full':'')} aria-label={states?title.replace('Preview','preview'):'Sequence preview'}>
     {states&&<h4>{title}</h4>}
     <div className="shot-viewer">
       <canvas ref={canvas} width={w} height={h} hidden={isDraft} className="sequence-preview" style={{['--ratio' as string]:w/h}} aria-label="Animated sequence"/>
@@ -230,7 +239,7 @@ export function SequencePlayer({data,format,seek,onPosition,states,title='Shot P
             <div className="shot-timeline-markers" role="group" aria-label="Keyframe positions">{states.map((state,index)=><button key={state.key} type="button" style={{['--at' as string]:Math.max(0,Math.min(1,state.seek/data.seconds))}} title={state.title+' · '+state.at+' s'} aria-label={state.title+' at '+state.at+' seconds'} aria-current={index===activeState?'step':undefined} onClick={()=>{pause();go(state.seek);}}><span aria-hidden="true"/></button>)}</div>
           </div>
           <div className="shot-timeline-scale" aria-hidden="true"><span>0 s</span><span>{data.seconds} s</span></div>
-        </div>:<label className="sequence-preview-seek">Position<input type="range" aria-label="Preview position" min={0} max={data.seconds} step={.01} value={at} onChange={e=>go(+e.target.value)}/></label>}
+        </div>:<input className="sequence-preview-seek" type="range" aria-label="Preview position" min={0} max={data.seconds} step={.01} value={at} onChange={e=>go(+e.target.value)}/>}
         <div className="shot-player-buttons">
           {states&&<button type="button" aria-label="Previous keyframe" title="Previous keyframe" onClick={()=>step(-1)}><SkipBack size={16}/></button>}
           <button type="button" aria-label={isPlaying?'Pause':'Play'} title={isPlaying?'Pause':'Play'} disabled={!!failure||buffering&&!isPlaying} onClick={()=>{if(!playing.current)for(const element of document.querySelectorAll('audio,video'))(element as HTMLMediaElement).pause();if(!playing.current&&time.current>=data.seconds)go(0);playing.current=!playing.current;setPlaying(playing.current);}}>{isPlaying?<Pause size={16}/>:<Play size={16}/>}</button>
@@ -238,6 +247,7 @@ export function SequencePlayer({data,format,seek,onPosition,states,title='Shot P
           {states&&<button type="button" aria-label="Loop" title="Loop" aria-pressed={settings.current.loop} onClick={event=>{settings.current.loop=!settings.current.loop;event.currentTarget.setAttribute('aria-pressed',String(settings.current.loop));}}><Repeat size={16}/></button>}
           {states&&<select aria-label="Playback speed" title="Playback speed" defaultValue={1} onChange={e=>{settings.current.speed=+e.target.value;}}>{[.5,.75,1,1.25,1.5,2].map(speed=><option key={speed} value={speed}>{speed}×</option>)}</select>}
           {states&&<button type="button" aria-label="Fullscreen" title="Fullscreen" onClick={()=>{const change=document.fullscreenElement?document.exitFullscreen():region.current?.requestFullscreen?.();if(!change)setFullscreenError('Fullscreen is unavailable.');else void change.then(()=>setFullscreenError(''),()=>setFullscreenError('Fullscreen is unavailable.'));}}><Maximize size={16}/></button>}
+          {!states&&<button type="button" className="player-size" aria-label={big?'Exit full screen':'Full screen'} title={big?'Exit full screen':'Full screen'} onClick={()=>setBig(!big)}>{big?<Minimize size={16}/>:<Maximize size={16}/>}</button>}
           <small className="shot-playback-time" aria-label="Playback time">{at.toFixed(2)} / {data.seconds.toFixed(2)}s</small>
         </div>
       </div>

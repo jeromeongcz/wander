@@ -61,6 +61,12 @@ test('a drawn shot is staged, played, reviewed and approved in Scene Production'
   const canvas=page.locator('.stick-player canvas').first();
   await canvas.waitFor({timeout:20000});await page.waitForTimeout(600);
   const before=await canvas.screenshot();
+  const player=page.locator('.stick-player section.shot-player');
+  await player.getByRole('button',{name:'Full screen'}).click();
+  const full=await player.boundingBox(),view=page.viewportSize();
+  assert.ok(full.width>=view.width-1&&full.height>=view.height-1,'the player fills the screen');
+  await page.keyboard.press('Escape');
+  assert.ok((await player.boundingBox()).height<view.height-1,'and Escape puts it back');
   const staging=page.getByRole('region',{name:'Shot staging'});
   await staging.getByLabel('Effect').selectOption('rain');
   await staging.getByLabel('Location').selectOption('room');
