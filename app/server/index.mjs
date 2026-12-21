@@ -57,6 +57,7 @@ import { createDiscovery, DiscoveryError } from './discovery/conversations.mjs';
 import { createDiscoveryJobs } from './discovery/jobs.mjs';
 import { createOutside } from './discovery/outside.mjs';
 import { createLibrary } from './discovery/library.mjs';
+import { createStickLibrary } from './stick/library.mjs';
 import { createStoryDna, StoryDnaError } from './story-dna/index.mjs';
 import { openingMessage, readConfig } from './discovery/intelligent.mjs';
 import { createRequirements } from './references/requirements.mjs';
@@ -180,6 +181,7 @@ export async function start({port=4318, dir=join(mainDir,'workspace'), developme
     await mkdir(backups,{recursive:true,mode:0o700});
     await store.backup(join(backups,randomUUID()+'.sqlite'));
   }});
+  const stickLibrary=createStickLibrary({store,creative});
   const artwork=createArtwork({store,media,publish});
   const motion=createMotion({store,publish});
   const sound=createSound({store,media,publish});
@@ -529,6 +531,15 @@ export async function start({port=4318, dir=join(mainDir,'workspace'), developme
         if(error instanceof DiscoveryError)throw new Fault(error.status,error.message);
         throw error;
       }
+    }
+    const design=new RegExp(`^/api/stick-library(?:/(${uuid})(/use)?)?$`).exec(p);
+    if(design){
+      const [,id,use]=design;
+      if(method==='GET'&&!id)return reply(res,200,stickLibrary.list());
+      if(method==='POST'&&!id)return reply(res,201,stickLibrary.save(await jsonBody(req,2_000)));
+      if(method==='POST'&&use)return reply(res,200,stickLibrary.use(id,await jsonBody(req,2_000)));
+      if(method==='DELETE'&&id&&!use)return reply(res,200,stickLibrary.remove(id));
+      throw new Fault(405,'Method not allowed.');
     }
     const story=new RegExp(`^/api/discovery/stories(?:/(${uuid})(/refine)?)?$`).exec(p);
     if(story){

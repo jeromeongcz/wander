@@ -85,4 +85,13 @@ test('references are designed through the server, saved, approved by hand, and g
   const saved=await call(`/projects/${id}/creative/draft`,{version:(await doc()).version,draft});
   assert.equal(saved.status,200,JSON.stringify(saved.body).slice(0,300));
   assert.equal((await approve()).status,200);
+  const kept=await call('/stick-library',{projectId:id,designId:who});
+  assert.equal(kept.status,201,JSON.stringify(kept.body));
+  assert.equal((await call('/stick-library')).body[0].name,'Mira');
+  assert.equal((await call('/stick-library',{projectId:id,designId:'nobody'})).status,404);
+  const used=await call(`/stick-library/${kept.body.id}/use`,{projectId:id,targetId:who,version:(await doc()).version});
+  assert.equal(used.status,200,JSON.stringify(used.body).slice(0,200));
+  assert.equal((await doc()).draft.stickDesigns.approved[who],undefined,'the added copy needs approval');
+  const gone=await fetch(api+'/stick-library/'+kept.body.id,{method:'DELETE',headers:{'x-wanderer':'1'}});
+  assert.equal(gone.status,200);
 });

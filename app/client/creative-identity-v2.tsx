@@ -42,7 +42,7 @@ function VisualHistory({history,restore,locked}:{history:PlanHistory[];restore:(
   </details>;
 }
 const dispatchRestore=(value:string,restore:(v:number)=>void)=>{if(value)restore(Number(value));};
-export function VisualIdentity({style,design,draft,change,library,disabled,refine,history,restore,instruction,setInstruction}:{style:string;design:(ids:string[],instruction:string)=>void;instruction:string;setInstruction:(value:string)=>void;draft:Draft;change:(next:Draft)=>void;library:LibraryEntry[];disabled:boolean;refine:(x:RefineTarget)=>void;history:PlanHistory[];restore:(v:number,key:VisualKey,id?:string)=>void}){
+export function VisualIdentity({projectId,style,design,draft,change,library,disabled,refine,history,restore,instruction,setInstruction}:{projectId:string;style:string;design:(ids:string[],instruction:string)=>void;instruction:string;setInstruction:(value:string)=>void;draft:Draft;change:(next:Draft)=>void;library:LibraryEntry[];disabled:boolean;refine:(x:RefineTarget)=>void;history:PlanHistory[];restore:(v:number,key:VisualKey,id?:string)=>void}){
   const [confirm,setConfirm]=useState('');
   const art=draft.artDirection??emptyVisual();
   const groups=[['character','characters','Character Bible'],['environment','environments','Environment Bible'],['object','props','Object & Prop Bible']] as const;
@@ -61,7 +61,7 @@ export function VisualIdentity({style,design,draft,change,library,disabled,refin
     <div className="shots-head"><span className="shots-head-icon" aria-hidden="true"><SwatchBook size={18}/></span><div><h3>Visual Identity</h3><small>Define reusable visual references here. Artwork is added in Scene Production.</small></div>
       <span className="vi-spacer"/><span className="chip">{specs.filter(s=>s.approved).length} of {specs.length} approved</span></div>
     <label className="vi-ai"><span><Sparkles size={15}/> Visual refinement instruction <small>(optional, used only when you request AI)</small></span><input maxLength={500} value={instruction} placeholder="For example: warmer colours, older face, heavier cloak" onChange={e=>setInstruction(e.target.value)}/></label>
-    <StickReferences draft={draft} change={change} style={style} design={design}/>
+    <StickReferences projectId={projectId} draft={draft} change={change} style={style} design={design}/>
     {groups.map(([kind,key,title])=>{
       const roster=draft[key]??[];
       const Icon=groupIcons[kind];

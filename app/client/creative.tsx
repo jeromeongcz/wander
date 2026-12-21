@@ -1150,7 +1150,7 @@ export function CreativePlanner({project,document,routes,limits,active,jobs=[],o
         </div>
       </>}
     </div>
-    <div hidden={tab!=='identity'} className="form"><TabBlockers issues={report?.issues??[]} area="identity" tab="Visual Identity"/>{draft&&<p className="muted">Review reusable characters, locations, props and art direction before scene planning. Save any edits, then continue to Scene &amp; Shot Planning.</p>}{draft?<VisualIdentity draft={draft} change={setDraft} style={config.renderingStyle??'Bold Line Stickman'} design={designReferences} library={library} instruction={visualInstruction} setInstruction={setVisualInstruction} disabled={disabled||locked||stale} refine={refineTarget} history={persisted.history??[]} restore={(restoreVersion,key,id)=>{
+    <div hidden={tab!=='identity'} className="form"><TabBlockers issues={report?.issues??[]} area="identity" tab="Visual Identity"/>{draft&&<p className="muted">Review reusable characters, locations, props and art direction before scene planning. Save any edits, then continue to Scene &amp; Shot Planning.</p>}{draft?<VisualIdentity draft={draft} change={setDraft} style={config.renderingStyle??'Bold Line Stickman'} design={designReferences} projectId={project.id} library={library} instruction={visualInstruction} setInstruction={setVisualInstruction} disabled={disabled||locked||stale} refine={refineTarget} history={persisted.history??[]} restore={(restoreVersion,key,id)=>{
       if(draftDirty||configDirty){setError('Save or undo your unsaved changes before restoring visual guidance.');return;}
       void send('restore','Restoring visual specification',{version:seenVersion,restoreVersion,scope:{key,id}});
     }}/>:needDraft}</div>
