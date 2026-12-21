@@ -98,7 +98,7 @@ export function StickProduction({production,references}:{production:Production;r
         {tab==='Motion & Animation'&&<>{player}{picked?<StickStageEditor key={picked.id} production={production} shot={picked} onPreview={preview_} openActions/>
             :scene?inScene.map(shotFold)
             :[...new Set(inScene.map(q=>q.sceneId))].map((id,at)=>{const own=inScene.filter(q=>q.sceneId===id);
-              return <details key={id} className="stage-fold stage-scene"><summary>{foldHead('Scene '+(at+1),own[0]!.sceneTitle,own.length+' shots')}</summary>
+              return <details key={id} className="stage-fold stage-scene"><summary>{foldHead('Scene '+(at+1),own[0]!.sceneTitle,own.reduce((n,q)=>n+q.seconds,0)+'s · '+own.length+(own.length===1?' shot':' shots'))}</summary>
                 <div className="stage-fold-body">{own.map(shotFold)}</div></details>;})}
           {planShots&&(picked||scene)&&<button type="button" disabled={!online||!!work} onClick={()=>planShots(current.sceneId)}>Regenerate or refine shots in Creative Studio</button>}</>}
         {tab==='Audio & Effects'&&<>{preview&&<SequencePlayer data={preview} format={project.format} seek={timelineSeek} onPosition={setTimelinePosition}/>}<AudioEffectsPanel production={production}/><CaptionsPanel production={production}/></>}
