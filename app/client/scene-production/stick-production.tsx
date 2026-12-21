@@ -34,7 +34,7 @@ export function StickProduction({production,references}:{production:Production;r
   const load=()=>{
     let live=true;
     void runLifecycle({begin:()=>setPlay({key}),fail:message=>{if(live)setPlay({key,error:message});},end:()=>{}},async()=>{
-      const data=await request<Preview>(base+'/preview',whole?{sceneId,fps}:{shotId:current!.id,fps,visualOnly:true});
+      const data=await request<Preview>(base+'/preview',whole?{sceneId,fps,visualOnly:tab!=='Approval'}:{shotId:current!.id,fps,visualOnly:true});
       if(live)setPlay({key,data});
     },'The preview could not be built.');
     return()=>{live=false;};

@@ -2279,7 +2279,7 @@ export function createSequenceProduction({store,creative,imagegen,publish,media,
     if(!body?.shotId&&!body?.sceneId&&body?.all!==true)throw err(400,'Select a shot, scene or the whole project for preview.');
     const {shotId,sceneId}=body,fps=body.fps??outputRate(id);
     const visualOnly=body.visualOnly===true;
-    if(visualOnly&&(!shotId||sceneId||body.all===true||body.composition===true))throw err(400,'Visual-only preview requires one shot without composition.');
+    if(visualOnly&&((!shotId&&!sceneId)||body.all===true||body.composition===true))throw err(400,'Visual-only preview requires one shot or scene without composition.');
     if(![24,30].includes(fps))throw err(400,'Choose an output frame rate of 24 or 30 fps.');
     const loaded=load(id,{fps});
     const shots=body.composition===true?composed(id,loaded,fps).filter(q=>(!shotId||q.id===shotId)&&(!sceneId||loaded.shots.find(s=>s.id===q.id)?.sceneId===sceneId)):
@@ -2293,7 +2293,7 @@ export function createSequenceProduction({store,creative,imagegen,publish,media,
     const sceneSeconds=seconds;
     const timeline=sceneTimeline.map(s=>({...s,playStart:s.playStart+lead,playEnd:s.playEnd+lead}));
     seconds=lead+sceneSeconds+tail;
-    const missingAudio=visualOnly?audioRows(id,loaded,{shotId}).filter(row=>!row.saved||row.overlong).map(({seq})=>({id:seq.id,title:seq.name})):[];
+    const missingAudio=visualOnly?audioRows(id,loaded,{shotId,sceneId}).filter(row=>!row.saved||row.overlong).map(({seq})=>({id:seq.id,title:seq.name})):[];
     const reviewVersions=body.composition===true||missingAudio.length?null:Object.fromEntries(shots.map(q=>[q.id,shotSignature(q)]));
     // Master audio for the preview: the same plan as the export, so the browser hears what the export will mix. Shot-level previews have none.
     let master=null;
