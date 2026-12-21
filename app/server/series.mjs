@@ -95,7 +95,7 @@ export function createSeries({store,publish}){
   function link(id,body){
     seriesBy(id);
     const project=get('SELECT id,kind,title FROM projects WHERE id=?',body.projectId);
-    if(project?.kind!=='Original series')throw err(400,'Choose an existing Original series project.');
+    if(!project)throw err(400,'Choose an existing project.');
     if(get('SELECT id FROM episodes WHERE project_id=?',project.id))throw err(409,'That project already belongs to an episode.');
     const n=(v,max)=>{if(!Number.isSafeInteger(v)||v<1||v>max)throw err(400,'Use valid season and episode numbers.');return v;};
     const season=n(body.season,99),number=n(body.number,999);

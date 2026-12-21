@@ -26,6 +26,7 @@ import { emptyVisual, newScene } from '../shared/creative-v2.ts';
 import { EnhancedBrief } from './creative-brief-v2.tsx';
 import { useEffect, useId, useRef, useState } from 'react';
 import type { Dispatch, ReactNode, SetStateAction } from 'react';
+import {styleThumbnail} from './style-thumbnail.ts';
 import { SampleGrid } from './concept-samples.tsx';
 import { AiConfirmDialog, AiMark } from './ai-confirm.tsx';
 import type { AiAsk } from './ai-confirm.tsx';
@@ -35,7 +36,7 @@ import { request } from './api.ts';
 import { Progress, JobProgress, workProps, type Work } from './progress.tsx';
 import { configDefault, factualKinds, looks, languages, sceneCounts } from '../shared/creative.ts';
 import type { Creative, CreativeConfig, Draft, Provider, Routes, Shot, Source } from '../shared/creative.ts';
-import { formats, kinds } from '../shared/model.ts';
+import { formats } from '../shared/model.ts';
 import type { ImageGenRequirement, ImageGenResult, Job, LibraryEntry, Project } from '../shared/model.ts';
 
 type Tab='research'|'script'|'scenes'|'identity'|'timing'|'review';
@@ -95,10 +96,10 @@ function ShotRepairDialog({title,label,close,children}:{title:string;label:strin
   </dialog>;
 }
 
-export function CreativePlanner({project,document,routes,limits,active,jobs=[],online,dirtyNotes,refresh,openAI,titleField,notes,setFormat,setKind,onContinue,onApproved,work,newVideo,library=[],requirements=[],images=[],scopedTab,sceneIndex,onSceneChange}:{
+export function CreativePlanner({project,document,routes,limits,active,jobs=[],online,dirtyNotes,refresh,openAI,titleField,notes,setFormat,onContinue,onApproved,work,newVideo,library=[],requirements=[],images=[],scopedTab,sceneIndex,onSceneChange}:{
   newVideo?:{config:[CreativeConfig,Dispatch<SetStateAction<CreativeConfig>>];generate:(config:CreativeConfig)=>void;save:()=>void};
   project:Project;document:Creative|undefined;routes:Routes;limits:Provider[];active:Job|undefined;jobs?:readonly Job[];
-  online:boolean;dirtyNotes:boolean;refresh:()=>void;openAI:()=>void;titleField?:ReactNode;notes?:ReactNode;setFormat?:(format:Project['format'])=>void;setKind?:(kind:Project['kind'])=>void;onContinue?:()=>void;onApproved?:()=>void;work?:Work;library?:LibraryEntry[];requirements?:ImageGenRequirement[];images?:ImageGenResult[];
+  online:boolean;dirtyNotes:boolean;refresh:()=>void;openAI:()=>void;titleField?:ReactNode;notes?:ReactNode;setFormat?:(format:Project['format'])=>void;onContinue?:()=>void;onApproved?:()=>void;work?:Work;library?:LibraryEntry[];requirements?:ImageGenRequirement[];images?:ImageGenResult[];
   // CR-004: embedded in Scene Production, the planner shows only one section (the scene and shot plan) for the scene it is given.
   scopedTab?:Tab;sceneIndex?:number;onSceneChange?:(index:number)=>void;
 }){
@@ -929,10 +930,9 @@ export function CreativePlanner({project,document,routes,limits,active,jobs=[],o
           </fieldset>
         <fieldset className="brief-card concept-card" disabled={disabled||locked||stale}>
           <legend><SwatchBook size={15}/> Concept</legend>
-          <label>Content type<select value={project.kind} disabled={!setKind} onChange={e=>setKind?.(e.target.value as Project['kind'])}>{select(kinds)}</select></label>
           <div className="concept-block rendering-style-selector">
             <strong>Artwork style</strong><p>Choose how your video is drawn. Genre and mood come from your idea notes, or the AI chooses them.</p>
-            <SampleGrid label="Artwork style" items={renderingStyles} art={name=>renderingStyleByName(name)!.thumbnail}
+            <SampleGrid label="Artwork style" items={renderingStyles} art={styleThumbnail}
               selected={[visual.renderingStyle]} onPick={name=>patch('renderingStyle',name)}/>
             <p><strong>{visual.renderingStyle}</strong> · {renderingStyleByName(visual.renderingStyle)?.description}</p>
             {styleNotice&&<p role="status" className="warn-text">{styleNotice}</p>}

@@ -437,7 +437,7 @@ export function Studio() {
               limits={state.aiLimits} active={activeAI?.project_id===project.id?activeAI:undefined} jobs={state.jobs}
               newVideo={isNew?{config:draftConfig,generate:generateNewProject,save:saveNewPlan}:undefined}
               online={online&&(!isNew||!pending)} dirtyNotes={dirty} refresh={()=>refresh.current()} openAI={()=>{goto('Settings');setSetting('ai');}}
-              work={work} library={state.library} requirements={state.imagegen.requirements.filter(x=>x.project_id===project.id)} images={state.imagegen.results} onApproved={()=>{refresh.current();}} setKind={kind=>isNew?setNewProject(p=>({...p,kind})):update({kind},'Saving content type')} setFormat={format=>isNew?setNewProject(p=>({...p,format})):update({format},'Saving aspect ratio')} onContinue={()=>{if(!pending)jump(1);}}
+              work={work} library={state.library} requirements={state.imagegen.requirements.filter(x=>x.project_id===project.id)} images={state.imagegen.results} onApproved={()=>{refresh.current();}} setFormat={format=>isNew?setNewProject(p=>({...p,format})):update({format},'Saving aspect ratio')} onContinue={()=>{if(!pending)jump(1);}}
               titleField={isNew?<div className="project-title-field"><label><span>Project title <small>(optional)</small></span>
                 <input maxLength={100} value={project.title} placeholder="Named from your creative plan" disabled={!!pending}
                   onChange={e=>setNewProject(p=>({...p,title:e.target.value}))}/></label></div>:<ProjectTitle key={JSON.stringify([project.title,project.title_custom])} project={project} busy={!online||!!pending}
@@ -505,7 +505,7 @@ export function Studio() {
           <div className="inline"><button className="primary" disabled={!!pending} onClick={()=>create()}><Plus size={19}/> Create Video</button>
           {state.projects[0]&&<button onClick={()=>open(state.projects[0]!)}>Continue latest project <ArrowRight size={17}/></button>}</div></div>
         <h2 className="section-title">Recent projects</h2>
-        {state.projects.length? <div className="cards">{state.projects.slice(0,6).map(p=><button className="panel project-card" key={p.id} onClick={()=>open(p)}><Clapperboard size={21}/><strong>{p.title}</strong><small>{p.kind} · {p.format}</small></button>)}</div>:<p className="muted">No projects yet. Start with a story or bring your own video.</p>}
+        {state.projects.length? <div className="cards">{state.projects.slice(0,6).map(p=><button className="panel project-card" key={p.id} onClick={()=>open(p)}><Clapperboard size={21}/><strong>{p.title}</strong><small>{p.format}</small></button>)}</div>:<p className="muted">No projects yet. Start with a story or bring your own video.</p>}
       </section>}
       {page==='Projects'&&<section className="projects-page"><div className="line"><div><span className="eyebrow">YOUR LIBRARY</span><h1>Projects</h1></div><button className="primary" disabled={!!pending} onClick={()=>create()}><Plus size={17}/> Create Video</button></div>
         {state.projects.length?<div className="project-gallery">{state.projects.map(p=>{
@@ -514,7 +514,7 @@ export function Studio() {
           const current=p.step<=0?'Creative Studio':p.step===1?'Scene Production':p.step===2?'Video Production':'Publish & Export';
           return <article className="project-tile" key={p.id}>
             <span className="project-tile-art"><Clapperboard size={25}/></span>
-            <span className="project-tile-body"><span className="project-tile-status">{current}</span><strong>{p.title}</strong><span className="project-tile-meta">{p.kind} · {p.format}</span>
+            <span className="project-tile-body"><span className="project-tile-status">{current}</span><strong>{p.title}</strong><span className="project-tile-meta">{p.format}</span>
               <span className="project-tile-footer"><small>{projectScenes.length?`${completed} of ${projectScenes.length} scenes with visuals`:'No scenes yet'}</small><small>Updated {date(p.updated)}</small></span>
             </span><button className="project-tile-open" aria-label={'Open '+p.title} onClick={()=>open(p)}><ArrowRight size={18}/></button>
             <ProjectMenu title={p.title} onEdit={()=>{setError('');setEditTarget(p);}} onDelete={()=>{setError('');setDeleteTarget({type:'project',id:p.id,name:p.title});}}/>
@@ -539,7 +539,7 @@ export function Studio() {
       {page==='Workspace'&&project&&<section className="work">
         <div className="project-title">
           <button className="icon" title="All projects" aria-label="All projects" onClick={()=>goto('Projects')}><ArrowLeft size={18}/></button>
-          <div className="project-info">{isNew?<h1>New video</h1>:<button className="title-button" title="Rename project" onClick={()=>setDialog('rename')}><h1>{project.title}</h1></button>}<small>{project.kind} · {project.format}</small></div>
+          <div className="project-info">{isNew?<h1>New video</h1>:<button className="title-button" title="Rename project" onClick={()=>setDialog('rename')}><h1>{project.title}</h1></button>}<small>{project.format}</small></div>
           <span className={'saved'+(dirty?' unsaved':'')}>{!dirty&&!isNew&&<Check size={14}/>} {pending?'Saving…':isNew?'Unsaved video':dirty?'Unsaved notes':'Saved locally'}</span>
         </div>
         <nav className="stepper" aria-label="Production steps">{steps.map((name,i)=><button key={name} aria-current={i===project.step?'step':undefined} data-done={stepDone[i]||undefined}

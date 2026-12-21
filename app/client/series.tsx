@@ -115,7 +115,7 @@ export function SeriesStudio({shows,projects,library,refresh,openProject,createP
   const [busy,setBusy]=useState(''),[error,setError]=useState('');
   const active=shows.find(s=>s.id===show)??shows[0];
   const selected=active?.episodes.find(e=>e.id===episode)??active?.episodes[0];
-  const available=projects.filter(p=>p.kind==='Original series'&&!shows.some(s=>s.episodes.some(e=>e.project_id===p.id)));
+  const available=projects.filter(p=>!shows.some(s=>s.episodes.some(e=>e.project_id===p.id)));
   async function perform(label:string,path:string,body:unknown,done:(id:string)=>void){
     setBusy(label);setError('');
     try{done((await request<{id:string}>(path,body)).id);refresh();}
@@ -142,10 +142,10 @@ export function SeriesStudio({shows,projects,library,refresh,openProject,createP
         <form className="panel form" onSubmit={e=>{e.preventDefault();void perform('Linking the episode','/series/'+active.id+'/episodes',
           {projectId:project,season,number},id=>{setEpisode(id);setProject('');setNumber(n=>n+1);});}}>
           <h2>Link episode project</h2>
-          <label>Original series project<select aria-label="Original series project" required value={project} onChange={e=>setProject(e.target.value)}>
+          <label>Project<select aria-label="Episode project" required value={project} onChange={e=>setProject(e.target.value)}>
             <option value="">Select project</option>{available.map(p=><option key={p.id} value={p.id}>{p.title}</option>)}
           </select></label>
-          {!available.length&&<button type="button" disabled={!canCreateProject} onClick={createProject}>Create an Original series project</button>}
+          {!available.length&&<button type="button" disabled={!canCreateProject} onClick={createProject}>Create a project for this episode</button>}
           <label>Season number<input type="number" min={1} max={99} value={season} required onChange={e=>setSeason(Number(e.target.value))}/></label>
           <label>Episode number<input type="number" min={1} max={999} value={number} required onChange={e=>setNumber(Number(e.target.value))}/></label>
           <button disabled={!!busy||!project}>Link episode</button>

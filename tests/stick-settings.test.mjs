@@ -8,7 +8,7 @@ import {buildPrompt,settingsInput} from '../app/server/creative/schema.mjs';
 import {narrativePrompt} from '../app/server/creative/staged.mjs';
 
 const six=['Bold Line Stickman','Soft Illustrated Stickman','Minimal Line Stickman','Hand-Drawn Stickman','Graphic Novel Stickman','Monochrome Stickman'];
-const sentence='Take genre and mood from the idea notes; if the notes do not say, choose them.';
+const sentence='Take genre, mood and the kind of video from the idea notes; if the notes do not say, choose them.';
 
 test('the artwork styles are the six the drawing knows, in order',()=>{
   assert.deepEqual([...renderingStyles],six);
@@ -27,5 +27,6 @@ test('planning prompts leave genre and mood to the idea notes',()=>{
   for(const prompt of [buildPrompt(project,config),narrativePrompt(project,config)]){
     assert.doesNotMatch(prompt,/Isekai|velvet-gloom/);
     assert.ok(prompt.includes(sentence));
+    assert.doesNotMatch(prompt,/Original short story/);
   }
 });

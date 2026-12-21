@@ -51,7 +51,6 @@ try {
   await page.goto(url);
   await page.getByRole('navigation',{name:'Main navigation'}).getByRole('button',{name:'Create Video'}).click();
   await page.getByRole('heading',{name:'New video',exact:true}).waitFor();
-  assert.equal(await page.getByLabel('Content type').inputValue(),'Original short story');
   assert.equal(await page.getByLabel('Aspect ratio').inputValue(),'16:9');
   const styleSelector=page.locator('.rendering-style-selector');
   const suggested=styleSelector.getByRole('group',{name:'Rendering Style',exact:true});
@@ -93,7 +92,6 @@ try {
   assert.equal(await page.getByLabel('Actions per shot',{exact:true}).count(),0,'retired action quota is not shown');
   assert.equal(await page.getByLabel('Production plan format').count(),0,'new projects cannot select the retired production mode');
   await page.getByLabel('Project title').fill('Forest at Dusk');
-  await page.getByLabel('Content type').selectOption('Folklore');
   await page.getByLabel('Story idea').fill('A traveler pauses when the forest whispers.');
   await page.evaluate(async()=>{
     const response=await fetch('/api/ai/routes',{method:'POST',headers:{'content-type':'application/json','x-wanderer':'1'},

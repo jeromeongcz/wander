@@ -44,7 +44,6 @@ test('series links approved records and supplies only earlier canon to one delib
     return {p,e};
   };
   const past=await make('One lantern',1),future=await make('The future',3),current=await make('Mara returns',2);
-  assert.equal((await make('Wrong type',4,'Folklore')).e.code,400);
   assert.equal((await make('Duplicate slot',2)).e.code,409);
   const pastBody={version:0,title:'One lantern',outline:'Mara first finds the river.',proposed:[{key:'River keeper',value:'Mara'}]};
   assert.equal((await post('/episodes/'+past.e.body.id+'/approve',pastBody)).code,400);

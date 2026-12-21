@@ -73,7 +73,7 @@ const allowed = ['image/jpeg', 'image/png', 'image/webp', 'video/mp4', 'video/we
 // Production frames take PNG, or JPEG and WebP that are converted to a PNG of the same size (Phase 3A).
 const frameMimes = ['image/png', 'image/jpeg', 'image/webp'];
 const mainDir = fileURLToPath(new URL('../../', import.meta.url));
-const staticTypes = {'.html':'text/html; charset=utf-8','.js':'text/javascript; charset=utf-8','.css':'text/css; charset=utf-8','.svg':'image/svg+xml','.jpg':'image/jpeg'};
+const staticTypes = {'.html':'text/html; charset=utf-8','.js':'text/javascript; charset=utf-8','.css':'text/css; charset=utf-8','.svg':'image/svg+xml'};
 /** Let a refused upload's remaining bytes arrive (up to a cap), so the browser receives the refusal instead of a reset connection. */
 const drain=(req,limit=16*1024*1024,ms=3000)=>new Promise(resolve=>{
   let seen=0;const finish=()=>{clearTimeout(timer);req.off('data',onData);req.off('end',finish);req.off('close',finish);resolve();};
