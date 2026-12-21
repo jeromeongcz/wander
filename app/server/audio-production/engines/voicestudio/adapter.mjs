@@ -17,5 +17,6 @@ export function voiceStudioAdapter(connection) {
     removeModel: request => connection.removeModel(request),
     voices: () => connection.voices(),
     generate: request => connection.speak(request),
+    transcribe: request => connection.transcribe(request),
   });
 }

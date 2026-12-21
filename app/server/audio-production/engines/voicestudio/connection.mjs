@@ -59,7 +59,7 @@ export async function discoverLocalVoiceStudio({ fetchFn = fetch, timeoutMs = 12
 export function createVoiceStudioConnection({ baseUrl = DEFAULT_BASE, fetchFn = fetch, timeoutMs = 5_000, authorization = null } = {}) {
   const base = safeBase(baseUrl);
   async function request(path, { method = 'GET', body, signal, response = 'json', timeout: requestTimeoutMs = timeoutMs } = {}) {
-    const fixed = /^\/(health|models|models\/install\/status|models\/install|models\/install\/cancel|v1\/models|v1\/audio\/voices|v1\/audio\/speech|profiles|engines)$/.test(path);
+    const fixed = /^\/(health|models|models\/install\/status|models\/install|models\/install\/cancel|v1\/models|v1\/audio\/voices|v1\/audio\/speech|v1\/audio\/transcriptions|profiles|engines)$/.test(path);
     const profilePath = /^\/profiles\/[A-Za-z0-9_-]{1,64}(?:\/audio)?$/.test(path);
     const deleting = /^\/models\/[A-Za-z0-9][A-Za-z0-9_.-]*\/[A-Za-z0-9][A-Za-z0-9_.-]*(?::[A-Za-z0-9_.-]+)?$/.test(path);
     if (!fixed && !(deleting && method === 'DELETE') && !(profilePath && ['GET','DELETE'].includes(method))) throw new TypeError('Unsupported VoiceStudio API path.');
@@ -147,6 +147,17 @@ export function createVoiceStudioConnection({ baseUrl = DEFAULT_BASE, fetchFn = 
       const value = await request('/profiles', { method: 'POST', body: form, timeout: 120_000 });
       if (typeof value.id !== 'string' || !/^[A-Za-z0-9_-]{1,64}$/.test(value.id)) throw new Error('VoiceStudio returned an invalid profile identity.');
       return value;
+    },
+    /** Speech to text for one short sample. Slow on a computer without a graphics card, so it waits up to five minutes. */
+    transcribe: async ({ audio, filename = 'sample.wav', language, signal } = {}) => {
+      if (!Buffer.isBuffer(audio) || !audio.length || audio.length > MAX_AUDIO_BYTES) throw new TypeError('A sample recording is required.');
+      const form = new FormData();
+      form.set('model', 'whisper-1');
+      if (typeof language === 'string' && /^[a-z]{2,3}$/.test(language)) form.set('language', language);
+      form.set('file', new Blob([audio], { type: 'audio/wav' }), String(filename).replace(/[\\/\r\n]/g, '_').slice(0, 120));
+      const value = await request('/v1/audio/transcriptions', { method: 'POST', body: form, timeout: 300_000, signal });
+      if (typeof value.text !== 'string') throw new Error('VoiceStudio did not return text for this sample.');
+      return { text: value.text.trim() };
     },
     deleteProfile: id => { if (typeof id !== 'string' || !/^[A-Za-z0-9_-]{1,64}$/.test(id)) throw new TypeError('Invalid VoiceStudio profile identity.'); return request('/profiles/' + id, { method: 'DELETE' }); },
   });
