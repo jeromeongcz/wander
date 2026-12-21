@@ -1,5 +1,14 @@
 # Architecture
 
+## Stickman drawing (2026-12-21) — current
+
+Sections below that describe uploaded artwork, keyframes, SAM 2 or picture prompts are history.
+
+- The AI returns data: designs (`app/shared/stick/designs.mjs`) and one stage per shot (`stage.mjs`), both validated. It never returns code.
+- `app/shared/stick/draw.ts` draws a frame from a stage and a time. It is pure and shared by preview, export, reference previews, style thumbnails and the thumbnail maker.
+- Scene Production is `app/client/scene-production/stick-production.tsx` over `use-production.ts`; Automatic composition is `app/client/sequence-production.tsx`.
+- A shot without a stage was planned with pictures. Preview and approval answer 409 and ask for the scene to be regenerated; its files and database rows are kept.
+
 ## Scene Production V3 (2026-12-15)
 
 - Client: `app/client/scene-production/` holds one module per workspace and editor tab over `use-production.ts`; the shared player is `sequence-player.tsx`.

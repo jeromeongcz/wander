@@ -1,5 +1,14 @@
 # Four-step production workflow
 
+## Current workflow (2026-12-21)
+
+Sections below that describe uploaded artwork, keyframes or picture prompts are history.
+
+1. **Creative Studio**: idea notes, one of six stickman styles, script, scenes and shots, and the drawn designs, which you approve. Genre, mood and kind of video come from the notes.
+2. **Scene Production**: Plan, References, Motion & Animation (staging by hand), Audio & Effects, Approval. Watch a shot, confirm its motion, approve it.
+3. **Video Production**: assembles the approved shots with music and title cards.
+4. **Publish & Export**: render, publishing kit and thumbnail maker.
+
 ## Scene Production V3 — editing and review (2026-12-15)
 
 References → Keyframes → Scene Editor (motion, audio and effects, captions; any order) → Scene Preview → approve. A change to camera, cue mix, effects or captions changes the shot's fingerprint, so that shot needs review and approval again; other shots and saved approved versions are untouched. Captions corrections never rewrite the approved script. Embedded, subtitle-file or no captions is still chosen at export.

@@ -6,7 +6,7 @@ AI Cinematic Video Studio — a separate, video-first project focused on high-qu
 
 Create → Creative Studio → Scene Production → Video Production → Export.
 
-Support original short stories and series, magic and superpowers, folklore, mysteries, facts, history, science and custom videos. Prioritize cinematic raster/hybrid artwork, living characters, dialogue, effects and reusable assets. HyperFrames is the proposed composition engine; native rendering must be validated. No mandatory SVG or paid external API. Codex, Claude Code and OpenRouter Free are proposed creative providers through supported integrations.
+Support original short stories and series, magic and superpowers, folklore, mysteries, facts, history, science and custom videos. Every picture is drawn and animated by the app with Three.js in six stickman styles, with living characters, dialogue, effects and reusable designs. HyperFrames renders the video. No pictures to upload and no paid external API is required. Codex, Claude Code and OpenRouter Free are proposed creative providers through supported integrations.
 
 ## Planning documents
 - [Roadmap](ROADMAP.md)
