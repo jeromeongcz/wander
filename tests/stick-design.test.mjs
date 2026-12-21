@@ -124,3 +124,11 @@ test('an answer that arrives as JSON text, as Codex sends it, is read like any o
   const next=compileStickDesigns(JSON.stringify(answer),draft,['mira','lamp','place-grove']);
   assert.deepEqual([next.stickDesigns.characters.length,next.stickDesigns.models.length],[1,2]);
 });
+
+test('the request carries the Creative Studio plan: art direction, the story, and what happens in each place',()=>{
+  const planned={...draft,title:'Two Eggs',logline:'A mother and daughter share the last egg.',artDirection:{fields:{'Color palette':'Warm cream and teal','Environment design rules':'Detailed Filipino interiors','Contrast':''}},
+    scenes:[{title:'Dawn',beat:'Lina packs rice before sunrise.',environment:'Grove'},{title:'Elsewhere',beat:'A bus ride.',environment:'Road'}]};
+  const prompt=stickDesignPrompt(planned,{ids:['mira','place-grove']});
+  for(const text of ['Warm cream and teal','Detailed Filipino interiors','share the last egg','Lina packs rice before sunrise'])assert.ok(prompt.includes(text),text);
+  assert.ok(!prompt.includes('A bus ride')&&!prompt.includes('Contrast'),'only what applies, and no empty fields');
+});
