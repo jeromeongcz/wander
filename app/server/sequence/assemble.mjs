@@ -16,7 +16,7 @@ const effect=(s,intensity)=>{
   return {kind,start:s.start,end:s.end,intensity:.7*intensity};
 };
 const mainMove=(t,m)=>t.toLowerCase().includes(m);
-export function compileShots(draft,plan,frames,{sceneId,shotId,allowAudio=false,adjustments=new Map(),attachments=new Map(),fps=30,clipShotIds=new Set(),visualEffects=[]}={}){
+export function compileShots(draft,plan,frames,{sceneId,shotId,allowAudio=false,adjustments=new Map(),attachments=new Map(),fps=30,clipShotIds=new Set(),visualEffects=[],style='Bold Line Stickman'}={}){
   const source=structuredClone(draft);
   // Retain preceding scenes for continuity of loop phase. Validate only the chosen shots as blockers for scene-by-scene work.
   const selected=new Set(source.scenes.flatMap(s=>(s.production?.shots??[]).filter(q=>(!sceneId||s.production.id===sceneId)&&(!shotId||q.id===shotId)).map(q=>q.id)));
@@ -30,7 +30,7 @@ export function compileShots(draft,plan,frames,{sceneId,shotId,allowAudio=false,
       }),ready=selected.has(shot.id);
       // Phase 8: a shot whose picture is an approved clip does not need its native artwork to be ready.
       const clipShot=clipShotIds.has(shot.id);
-      if(ready&&!clipShot&&!hasBackgroundCoverage(shot.seconds,layers))
+      if(ready&&!clipShot&&!shot.stage&&!hasBackgroundCoverage(shot.seconds,layers))
         fail('Add a complete shot image or background sequence covering the entire shot: '+shot.title+'.');
       const compositionIssue=fullFrameCompositionIssue(layers);
       if(ready&&compositionIssue)fail(compositionIssue);
@@ -39,7 +39,7 @@ export function compileShots(draft,plan,frames,{sceneId,shotId,allowAudio=false,
       const cast=layers.filter(entity).filter(s=>s.kind==='character'||s.kind==='object');
       const ids=[...new Set(cast.filter(s=>s.kind==='character').map(s=>s.subjectId))];
       const camera=layers.find(s=>s.kind==='camera'&&s.method==='procedural');
-      if(ready&&!camera&&sequenceCameraCapability(shot.camera).state==='unsupported')
+      if(ready&&!shot.stage&&!camera&&sequenceCameraCapability(shot.camera).state==='unsupported')
         fail('No local camera implementation is available for '+shot.camera+'. Preserve the direction and choose an executable camera treatment before animation.');
       const camText=[camera?.action,shot.camera].filter(Boolean).join(' '), amount=adjustments.get(camera?.id)?.intensity??1;
       const close=/close.up|upper.body/i.test(shot.fields.Framing??'');
@@ -164,6 +164,17 @@ export function compileShots(draft,plan,frames,{sceneId,shotId,allowAudio=false,
     }
   }
   const timeline=assembleShots(source,prepared,{fps});
+  // What a stage-drawn shot needs on its own: only the designs it uses, and the shot before it for transitions.
+  const shots=source.scenes.flatMap(scene=>scene.production.shots),all=source.stickDesigns??{};
+  const stickOf=shot=>{
+    const {stage}=shot,actors=new Set((stage.actors??[]).map(a=>a.id)),used=new Set([...(stage.objects??[]),...(stage.props??[])].map(o=>o.model));
+    return {stage,style,designs:{characters:(all.characters??[]).filter(c=>actors.has(c.id)),models:(all.models??[]).filter(m=>used.has(m.id)),movements:all.movements??[],effects:all.effects??[]}};
+  };
+  const stick=id=>{
+    const at=shots.findIndex(s=>s.id===id),shot=shots[at],before=shots[at-1];
+    if(!shot?.stage)return {};
+    return {stick:{...stickOf(shot),...(before?.stage?{previous:{...stickOf(before),seconds:before.seconds}}:{})}};
+  };
   return timeline.filter(q=>selected.has(q.id)).map(q=>{
     const spec=config.get(q.id);
     for(const effect of spec.effects){
@@ -174,6 +185,6 @@ export function compileShots(draft,plan,frames,{sceneId,shotId,allowAudio=false,
     }
     const actionEvents=spec.actionEvents??[];
     return {...q,title:spec.title,sceneId:spec.sceneId,transition:spec.transition,camera:spec.cam,effects:spec.effects,
-      actionEvents:actionEvents.sort((a,b)=>a.atMs-b.atMs),actionWarnings:spec.actionWarnings??[]};
+      actionEvents:actionEvents.sort((a,b)=>a.atMs-b.atMs),actionWarnings:spec.actionWarnings??[],...stick(q.id)};
   });
 }
