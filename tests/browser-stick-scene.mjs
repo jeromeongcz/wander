@@ -22,16 +22,14 @@ test('a drawn shot is staged, played, reviewed and approved in Scene Production'
   await page.getByRole('img',{name:/Mira/}).or(page.locator('canvas[aria-label*="Mira"]')).first().waitFor();
   const references=page.locator('.stick-references');
   await references.getByRole('heading',{name:'Three.js references'}).waitFor();
-  // A gallery: each reference is a picture tile that opens its own actions.
-  const tile=references.getByRole('button',{name:/Mira/}).first();
-  await tile.locator('canvas').waitFor();
-  assert.equal(await references.getByRole('button',{name:'Revoke'}).count(),0);
-  await tile.click();
-  await references.getByRole('button',{name:'Revoke'}).click();
+  // A gallery: each card shows its picture with its buttons underneath, with nothing to open first.
+  const card=references.getByRole('group',{name:'Mira'});
+  await card.locator('canvas').waitFor();
+  await card.getByRole('button',{name:'Revoke'}).click();
   await references.getByText('draft',{exact:true}).first().waitFor({timeout:10000});
   await references.getByRole('button',{name:'Approve',exact:true}).click();
   await references.getByText('approved',{exact:true}).first().waitFor({timeout:10000});
-  await references.getByRole('button',{name:/Regenerate Mira/}).click();
+  await card.getByRole('button',{name:'Regenerate'}).click();
   await page.getByRole('dialog').getByRole('button',{name:/use AI/}).waitFor();
   await page.keyboard.press('Escape');
   await shot('references');

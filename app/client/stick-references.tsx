@@ -1,4 +1,4 @@
-import { Fragment, useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Check, Package, Sparkles } from 'lucide-react';
 import type { Draft } from '../shared/creative.ts';
 import { drawStage } from '../shared/stick/draw.ts';
@@ -34,7 +34,7 @@ export function StickReferences({draft,change,style,design,projectId}:{projectId
   const designs=draft.stickDesigns??{characters:[],models:[],movements:[],effects:[],approved:{}};
   const effects=designs.effects as {id:string;name:string;kind:string}[];
   const found=(id:string):Design|undefined=>[...designs.characters,...designs.models,...effects].find(d=>d.id===id);
-  const [busy,setBusy]=useState(''),[message,setMessage]=useState(''),[open,setOpen]=useState('');
+  const [busy,setBusy]=useState(''),[message,setMessage]=useState('');
   const save=(id:string,name:string)=>void runLifecycle({begin:()=>{setBusy('Saving '+name+' to the library');setMessage('');},fail:setMessage,end:()=>setBusy('')},async()=>{
     await request('/stick-library',{projectId,designId:id});
     setMessage(name+' saved to the library, as last saved in the plan.');
@@ -53,23 +53,19 @@ export function StickReferences({draft,change,style,design,projectId}:{projectId
     {busy&&<Progress label={busy}/>}{message&&<p className="message" role="status">{message}</p>}
     <small className="muted">Drawn from shapes in the project’s artwork style. Approve each one before you approve the shots that use it. An undesigned character uses the built-in stickman.</small>
     <div className="ref-gallery">{[...targets,...effects.map(e=>({id:e.id,name:e.name,kind:'effect' as Kind}))].map(t=>{
-      const current=found(t.id),approved=!!current&&designs.approved[t.id]===designKey(current),shown=open===t.id;
+      const current=found(t.id),approved=!!current&&designs.approved[t.id]===designKey(current);
       // An undesigned character is drawn anyway, as the built-in figure; other things have nothing to show yet.
-      const picture=current||t.kind==='character'?<StickPreview kind={t.kind} designs={designs} id={t.id} style={style} label={t.name}/>:<span className="ref-blank" aria-hidden="true"><Package size={28}/></span>;
-      return <Fragment key={t.id}>
-        <button type="button" className="ref-tile" aria-expanded={shown} onClick={()=>setOpen(shown?'':t.id)}>
-          {picture}<strong>{t.name}</strong><span className={'vi-pill '+(approved?'approved':'draft')}>{current?(approved?'approved':'draft'):'not designed'}</span>
-        </button>
-        {shown&&<div className="ref-detail" role="group" aria-label={t.name}>
-          {current&&<label>Change request<input maxLength={500} value={notes[t.id]??''} placeholder="For example: taller, red scarf" onChange={e=>setNotes({...notes,[t.id]:e.target.value})}/></label>}
-          <div className="vi-controls">
-            <button type="button" className="ai-button" onClick={()=>design([t.id],current?notes[t.id]??'':'')}><Sparkles size={15}/> {!current?'Design':notes[t.id]?.trim()?'Refine':'Regenerate'} {t.name}</button>
-            {current&&<button type="button" className={approved?'subtle':'primary'} onClick={()=>approve(t.id,approved?null:designKey(current))}><Check size={15}/> {approved?'Revoke':'Approve'}</button>}
-            {current&&<button type="button" disabled={!!busy} onClick={()=>save(t.id,t.name)}>Save to library</button>}
-            {t.kind==='effect'&&<button type="button" className="subtle" onClick={()=>removeEffect(t.id)}>Remove</button>}
-          </div>
-        </div>}
-      </Fragment>;
+      return <div className="ref-tile" key={t.id} role="group" aria-label={t.name}>
+        {current||t.kind==='character'?<StickPreview kind={t.kind} designs={designs} id={t.id} style={style} label={t.name}/>:<span className="ref-blank" aria-hidden="true"><Package size={28}/></span>}
+        <strong>{t.name}</strong><span className={'vi-pill '+(approved?'approved':'draft')}>{current?(approved?'approved':'draft'):'not designed'}</span>
+        <div className="ref-actions">
+          {current&&<input maxLength={500} value={notes[t.id]??''} aria-label={'Change request for '+t.name} placeholder="Change request" onChange={e=>setNotes({...notes,[t.id]:e.target.value})}/>}
+          <button type="button" className="ai-button" onClick={()=>design([t.id],current?notes[t.id]??'':'')}><Sparkles size={15}/> {!current?'Design':notes[t.id]?.trim()?'Refine':'Regenerate'}</button>
+          {current&&<button type="button" className={approved?'subtle':'primary'} onClick={()=>approve(t.id,approved?null:designKey(current))}><Check size={15}/> {approved?'Revoke':'Approve'}</button>}
+          {current&&<button type="button" disabled={!!busy} onClick={()=>save(t.id,t.name)}>Save to library</button>}
+          {t.kind==='effect'&&<button type="button" className="subtle" onClick={()=>removeEffect(t.id)}>Remove</button>}
+        </div>
+      </div>;
     })}</div>
   </section>;
 }
