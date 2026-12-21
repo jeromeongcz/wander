@@ -4,7 +4,7 @@ import {transitionKinds} from './transitions.mjs';
 import {comicKinds} from './kinds.mjs';
 
 export const environments=['village','room','forest','school','stage'];
-export const expressions=['smile','sad','fear','angry','surprised','cry','laugh','think','confused'];
+export const expressions=['smile','sad','fear','angry','surprised','cry','laugh','think','confused','tired','worried'];
 export const actionKinds=['idle','walk','run','turn','wave','point','nod','shrug','talk','blink',...expressions,'sit','stand','fly','jump','lie','give','hug','holdhands','push','look','drive','sail','path','custom'];
 const choices={environment:environments,camera:['static','track','pan','zoom'],shot:['wide','medium','close','shoulder'],time:['morning','day','sunset','night'],life:['still','gentle','lively'],transition:transitionKinds};
 const minimum={walk:.45,run:.35,turn:.3,sit:.4,stand:.4,wave:.25,point:.2,shrug:.2,nod:.2};

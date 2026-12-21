@@ -1,3 +1,4 @@
+import {Eye,Wavy} from '../mood.mjs';
 // Ported from wanderer engine/person.jsx; numbers and colours are unchanged.
 import {jsx,Fragment,ArtworkTreatmentContext,useArtworkTreatment,Oval,Rect,Poly,Path,Capsule,Sky,Label} from './runtime.mjs';
 import {Shape} from './models.mjs';
@@ -19,11 +20,12 @@ export function Bone({ a, b, part, z }) {
 export function Foot({ at, angle, face, c, z }) {
   return jsx("group", { position: [at[0], at[1] - 0.085, z], rotation: [0, 0, angle] }, jsx(Oval, { x: face * 0.1, rx: 0.26, ry: 0.13, c: INK }), jsx(Oval, { x: face * 0.1, y: 0.01, rx: 0.21, ry: 0.09, c, z: 6e-3 }));
 }
-export function Face({ design: { eyes, mouth, browColor }, pose, z }) {
+export function Face({ design: { eyes, mouth, browColor, skin }, pose, z }) {
+  const worry = pose.gesture.worried || 0;
   const { t, face, talk, blink, gesture } = pose, turn = Math.max(pose.stride, gesture.turn), emotion = gesture.smile - gesture.sad - gesture.fear * 0.5;
   const shift = face * (0.08 + 0.12 * turn), open = talk * (0.06 + 0.15 * Math.abs(Math.sin(t * 13) * Math.sin(t * 5.4 + 0.7))),
   s = eyes.size, y = mouth.y, w = mouth.width, curve = 0.04 + emotion * 0.12;
-  return jsx("group", { position: [shift, 0, z] }, [-1, 1].map((side) => jsx("group", { key: side, position: [side * eyes.x, eyes.y, 0] }, jsx(Capsule, { a: [-s, s * 1.55 + side * emotion * 0.06], b: [s, s * 1.55 - side * emotion * 0.06], width: 0.06, c: browColor }), blink > 0.7 ? jsx(Capsule, { a: [-s, 0], b: [s, 0], width: 0.06, c: INK, z: 2e-3 }) : jsx(Fragment, null, jsx(Oval, { rx: s, ry: s * 1.2 * (1 - 0.95 * blink), c: INK }), jsx(Oval, { rx: s * 0.75, ry: s * 0.95 * (1 - 0.95 * blink), c: "#fffdf8", z: 2e-3 }), jsx(Oval, { x: face * s * 0.2, rx: s * 0.45, ry: s * 0.6 * (1 - 0.95 * blink), c: INK, z: 4e-3 })))), talk > 0.065 ? jsx(Oval, { y, rx: w * 0.6, ry: open + 0.03, c: INK, z: 5e-3 }) : jsx(Fragment, null, jsx(Capsule, { a: [-w, y + curve], b: [0, y - curve], width: 0.05, c: INK, z: 5e-3 }), jsx(Capsule, { a: [0, y - curve], b: [w, y + curve], width: 0.05, c: INK, z: 5e-3 })));
+  return jsx("group", { position: [shift, 0, z] }, [-1, 1].map((side) => jsx("group", { key: side, position: [side * eyes.x, eyes.y, 0] }, jsx(Capsule, { a: [-s, s * 1.55 + side * emotion * 0.06 + (side === 1 ? worry * s * 0.8 : 0)], b: [s, s * 1.55 - side * emotion * 0.06 + (side === -1 ? worry * s * 0.8 : 0)], width: 0.06, c: browColor }), jsx(Eye, { gesture, r: s * 1.1, skin: skin, ink: INK, children: blink > 0.7 ? jsx(Capsule, { a: [-s, 0], b: [s, 0], width: 0.06, c: INK, z: 2e-3 }) : jsx(Fragment, null, jsx(Oval, { rx: s, ry: s * 1.2 * (1 - 0.95 * blink), c: INK }), jsx(Oval, { rx: s * 0.75, ry: s * 0.95 * (1 - 0.95 * blink), c: "#fffdf8", z: 2e-3 }), jsx(Oval, { x: face * s * 0.2, rx: s * 0.45, ry: s * 0.6 * (1 - 0.95 * blink), c: INK, z: 4e-3 })) }))), talk > 0.065 ? jsx(Oval, { y, rx: w * 0.6, ry: open + 0.03, c: INK, z: 5e-3 }) : worry > 0.3 ? jsx(Wavy, { y, w, c: INK, z: 5e-3 }) : jsx(Fragment, null, jsx(Capsule, { a: [-w, y + curve], b: [0, y - curve], width: 0.05, c: INK, z: 5e-3 }), jsx(Capsule, { a: [0, y - curve], b: [w, y + curve], width: 0.05, c: INK, z: 5e-3 })));
 }
 export function GeneratedPerson({ poseState, design, z = 0.8 }) {
   if (design.type && design.type !== "human") return jsx(Animal, { pose: rigPose(poseState), design, z });
@@ -34,7 +36,7 @@ export function GeneratedPerson({ poseState, design, z = 0.8 }) {
   const behind = actor.view === "back";
   const headAt = (depth) => ({ position: [head[0], head[1], depth], rotation: [0, 0, nod + bodyS] });
   return jsx("group", { position: [x, 0, z], scale }, jsx(Oval, { y: 0.04, rx: 0.74, ry: 0.13, c: "#4b524f", opacity: 0.28, z: -0.015 }), leg(hipL, kneeL, ankL, p1, 0.02), arm(left, 0.05), leg(hipR, kneeR, ankR, p2, 0.055), jsx("group", { ...headAt(0.092) }, jsx(Part, { shapes: design.hairBack, z: 0 })), jsx("group", { position: [torsoX, hipY, 0.14], rotation: [0, 0, bodyS] }, jsx(Part, { shapes: design.torso, z: 0 }), actor.prop === "bag" && jsx(Fragment, null, jsx(Capsule, { a: [-0.3, 0.82], b: [0.34, 0.05], width: 0.08, c: INK, z: 0.05 }), jsx(Rect, { x: 0.4, y: 0, w: 0.42, h: 0.38, c: "#b47d62", z: 0.052 }))), arm(right, 0.21), behind ? jsx("group", { ...headAt(0.29) }, jsx(Oval, { rx: 1.14, ry: 0.95, c: INK }), jsx(Oval, { rx: 1.03, ry: 0.84, c: design.skin, z: 4e-3 }), jsx(Part, { shapes: design.hairBack, z: 0.05 }))
-    : jsx(Head, { x: head[0], y: head[1], z: 0.29, t: pose.t, talking: pose.talk, face, nod: nod + bodyS, blink: pose.blink, turn: Math.max(pose.stride, pose.gesture.turn), emotion: pose.gesture.smile - pose.gesture.sad - pose.gesture.fear * 0.5, fear: pose.gesture.fear, bare: {
+    : jsx(Head, { x: head[0], y: head[1], z: 0.29, t: pose.t, talking: pose.talk, face, nod: nod + bodyS, blink: pose.blink, turn: Math.max(pose.stride, pose.gesture.turn), gesture: pose.gesture, emotion: pose.gesture.smile - pose.gesture.sad - pose.gesture.fear * 0.5, fear: pose.gesture.fear, bare: {
       skin: design.skin,
       // The figure's own crown of hair, in the designed colour, so AI hair shapes never leave the head patchy.
       hair: (design.hairBack[0] ?? design.hairFront[0])?.color,

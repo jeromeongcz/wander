@@ -52,7 +52,7 @@ export function locomotion(t,duration,distance,kind='walk',scale=1){
  const stride=envelope(t,duration,Math.min(.32,period)),phase=Math.PI*(t/period-.9);
  return {root:root*dir*scale,feet:dir<0?feet.reverse():feet,stride,phase,running,face:dir,period};
 }
-const gestureKinds=new Set(['wave','point','nod','shrug','talk','blink','smile','sad','fear','angry','surprised','cry','laugh','think','confused','idle','sit','stand','turn']);
+const gestureKinds=new Set(['wave','point','nod','shrug','talk','blink','smile','sad','fear','angry','surprised','cry','laugh','think','confused','tired','worried','idle','sit','stand','turn']);
 export function actorPose(actor,scene,t,movements){
  let x=actor.x,face=actor.face??1,movement=null,altitude=0,flap=0;const a=scene.actions.filter(a=>a.subject===actor.id).sort((a,b)=>a.start-b.start);
  for(const action of a){
@@ -73,7 +73,7 @@ export function actorPose(actor,scene,t,movements){
   }
   if(action.kind==='turn'&&t>=action.start){const dest=action.direction==='left'?-1:1;face=mix(face,dest,ease((t-action.start)/action.duration));}
  }
- const directions={};const active={wave:0,point:0,nod:0,shrug:0,talk:0,blink:0,smile:0,sad:0,fear:0,angry:0,surprised:0,cry:0,laugh:0,think:0,confused:0,sit:0,stand:0,turn:0};
+ const directions={};const active={wave:0,point:0,nod:0,shrug:0,talk:0,blink:0,smile:0,sad:0,fear:0,angry:0,surprised:0,cry:0,laugh:0,think:0,confused:0,tired:0,worried:0,sit:0,stand:0,turn:0};
  for(const g of a){
   if(!gestureKinds.has(g.kind)||t<g.start||t>=g.start+g.duration)continue;
   const local=t-g.start,weight=envelope(local,g.duration,.22)*(g.intensity??1);
@@ -96,8 +96,8 @@ export function actorPose(actor,scene,t,movements){
  const phase=(t+actor.seed*.71)%2.7;
  const blink=Math.max(active.blink*(1-Math.abs(Math.sin(t*8))),Math.max(0,1-Math.abs(phase-1.8)/.105),active.laugh>.5?1:0);
  // The newer expressions reuse the face's smile, fear and mouth; their own marks are added when drawing.
- const {angry,surprised,cry,laugh,confused,smile,sad,fear}=active;
- active.smile=smile+laugh;active.sad=sad+angry*.8+cry+confused*.25;active.fear=fear+surprised*.9;
+ const {angry,surprised,cry,laugh,confused,tired,worried,smile,sad,fear}=active;
+ active.smile=smile+laugh;active.sad=sad+angry*.8+cry+confused*.25+worried*.4+tired*.25;active.fear=fear+surprised*.9;
  active.talk=Math.max(active.talk,surprised*.55,laugh*(.5+.5*Math.abs(Math.sin(t*9))),cry*.2);
  // An added movement blends in over the built-in pose.
  let custom=null;const added=a.find(g=>g.kind==='custom'&&t>=g.start&&t<g.start+g.duration),definition=added&&movements?.find(m=>m.id===added.movement);
