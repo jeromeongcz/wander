@@ -1,10 +1,11 @@
 import {useEffect,useState} from 'react';
 import {actionKinds,environments} from '../../shared/stick/stage.mjs';
 import {effectKinds} from '../../shared/stick/effects.mjs';
+import {resolveProps} from '../../shared/stick/props.mjs';
 import type {Production} from './use-production.ts';
 
 type Action={subject:string;kind:string;start:number;duration:number;targetX?:number};
-type Stage={environment:string;effect:string;camera:string;shot?:string;time?:string;actors:{id:string;x:number}[];actions:Action[];objects?:{id:string}[]};
+type Stage={environment:string;effect:string;camera:string;shot?:string;time?:string;actors:{id:string;x:number}[];actions:Action[];objects?:{id:string}[];props?:{model:string}[]};
 const travels=['walk','run','drive','sail'];
 
 /** Location, camera, effect, positions and actions of one drawn shot. The server checks the result before keeping it. */
@@ -17,12 +18,14 @@ export function StickStageEditor({production,shot}:{production:Production;shot:{
   const name=(id:string)=>sheet?.stickCast?.find(c=>c.id===id)?.name??id;
   const effects=['none',...effectKinds,...((sheet?.stickDesigns?.effects??[]) as {id:string}[]).map(e=>e.id)];
   const subjects=[...stage.actors.map(a=>a.id),...(stage.objects??[]).map(o=>o.id)];
+  const missing=[...new Set(resolveProps(stage.props??[],(sheet?.stickDesigns?.models??[]) as unknown[]).missing)];
   const select=(label:string,value:string,options:string[],set:(value:string)=>void,text=(option:string)=>option)=><label>{label}<select value={value} disabled={busy} onChange={e=>set(e.target.value)}>
     {[...new Set([value,...options])].map(option=><option key={option} value={option}>{text(option)}</option>)}</select></label>;
   const number=(label:string,value:number|undefined,set:(value:number)=>void,step=.25)=><label>{label}<input type="number" step={step} value={value??0} disabled={busy} onChange={e=>set(Number(e.target.value))}/></label>;
   const actor=(at:number,x:number)=>setStage({...stage,actors:stage.actors.map((a,i)=>i===at?{...a,x}:a)});
   const action=(at:number,change:Partial<Action>)=>setStage({...stage,actions:stage.actions.map((a,i)=>i===at?{...a,...change}:a)});
   return <section className="stick-stage-editor" aria-label="Shot staging">
+    {missing.length>0&&<p role="status">Not drawn in this shot, because there is no design for it: {missing.join(', ')}. Regenerate the scenes, or design it in References.</p>}
     <div className="audio-cue-actions">
       {select('Location',stage.environment,environments,environment=>setStage({...stage,environment}))}
       {select('Camera',stage.camera,['static','track','pan','zoom'],camera=>setStage({...stage,camera}))}

@@ -2,6 +2,7 @@
 import {cleanCharacters,cleanModels} from './models.mjs';
 import {cleanMovements} from './movements.mjs';
 import {cleanEffects} from './effects.mjs';
+import {resolveProps} from './props.mjs';
 
 export const cleanDesigns=input=>({characters:cleanCharacters(input?.characters),models:cleanModels(input?.models),movements:cleanMovements(input?.movements),effects:cleanEffects(input?.effects),
   // Which ready-made look a character was given instead of a design of its own.
@@ -15,7 +16,7 @@ export function designKey(design){
 }
 /** IDs of designs these shots draw that are not approved as they look now. A character with no design uses the built-in figure. */
 export function unapprovedDesigns(designs,shots){
-  const used=new Set(shots.flatMap(shot=>{const stage=shot?.stage;return stage?[...(stage.actors??[]).map(a=>a.id),...[...(stage.objects??[]),...(stage.props??[])].map(o=>o.model),stage.place]:[]}));
+  const used=new Set(shots.flatMap(shot=>{const stage=shot?.stage;return stage?[...(stage.actors??[]).map(a=>a.id),...[...(stage.objects??[]),...resolveProps(stage.props??[],designs?.models).props].map(o=>o.model),stage.place]:[]}));
   const effects=cleanEffects(designs?.effects).filter(e=>shots.some(s=>s?.stage&&(s.stage.effect===e.id||s.stage.effect===e.kind)));
   return [...(designs?.characters??[]),...(designs?.models??[]),...effects].filter(d=>used.has(d.id)&&designs.approved?.[d.id]!==designKey(d)).map(d=>d.id);
 }
