@@ -1,4 +1,3 @@
-import {MotionPlanningReadout,type MovementRepair} from './motion-planning-readout.tsx';
 import {creativeTextSafetyMax} from '../shared/creative-text.ts';
 import { AiMark } from './ai-confirm.tsx';
 import {motionTypes} from '../shared/motion-intent.ts';
@@ -9,7 +8,7 @@ import { sceneSpeechSeconds, speechWarnings } from '../shared/speech-duration.ts
 import { SequencePlan } from './sequence-plan.tsx';
 import { useEffect, useRef, useState } from 'react';
 import { useRemembered } from './remember.ts';
-import type { CreativeConfig, Draft, Shot } from '../shared/creative.ts';
+import type { Draft, Shot } from '../shared/creative.ts';
 import { artFields, assetKinds, cameraMoves, capabilities, motionFields, newId, newScene, newShot, resolvedStyle, scriptFields, shotFields, speakingSeconds, subjectActions, timedShots, wordCount } from '../shared/creative-v2.ts';
 import type { DirectionFields, PlanScene, ShotSpec, SubjectMotion } from '../shared/creative-v2.ts';
 import type { LibraryEntry } from '../shared/model.ts';
@@ -152,7 +151,7 @@ function ShotSummary({shot,scene,draft,quality}:{shot:ShotSpec;scene:Shot;draft:
     {lines.map(([label,value])=><p key={label}><b>{label}:</b> {value}</p>)}
   </section>;
 }
-export function ShotEditor({movementRepair,motionConfig,motionProjectId,motionBudgetAvailable,quality,scene,draft,library,change,disabled,refine,dialogueOn,sequenceMode=false,blocks=[],focus,repair,repairDisabled,repairResults,resultsDisabled}:{movementRepair?:MovementRepair;motionConfig?:CreativeConfig;motionProjectId?:string;motionBudgetAvailable?:boolean;repairResults?:(shotId:string,opener:HTMLElement)=>void;resultsDisabled?:boolean;quality:string;blocks?:Issue[];repair?:(kind:NonNullable<Issue['repair']>,shotId:string,opener?:HTMLElement)=>void;repairDisabled?:boolean;focus?:{id:string;n:number};scene:Shot;draft:Draft;library:LibraryEntry[];change:(p:Partial<Shot>)=>void;disabled:boolean;refine?:(t:RefineTarget)=>void;dialogueOn:boolean;sequenceMode?:boolean}){
+export function ShotEditor({quality,scene,draft,library,change,disabled,refine,dialogueOn,sequenceMode=false,blocks=[],focus,repair,repairDisabled,repairResults,resultsDisabled}:{repairResults?:(shotId:string,opener:HTMLElement)=>void;resultsDisabled?:boolean;quality:string;blocks?:Issue[];repair?:(kind:NonNullable<Issue['repair']>,shotId:string,opener?:HTMLElement)=>void;repairDisabled?:boolean;focus?:{id:string;n:number};scene:Shot;draft:Draft;library:LibraryEntry[];change:(p:Partial<Shot>)=>void;disabled:boolean;refine?:(t:RefineTarget)=>void;dialogueOn:boolean;sequenceMode?:boolean}){
   const dragging=useRef<number|null>(null);
   const [confirm,setConfirm]=useState('');
   const [instruction,setInstruction]=useState('');
@@ -202,8 +201,6 @@ export function ShotEditor({movementRepair,motionConfig,motionProjectId,motionBu
           <label>Shot duration<input type="number" min={1} max={600} value={q.seconds} onChange={e=>{const seconds=Math.max(1,Math.min(600,Math.round(Number(e.target.value)||1)));edit(q.id,{seconds,motions:trimMotion(q,seconds),sequences:cutSequences(q.sequences,0,seconds)});}}/></label>
           <label>Camera movement<select value={q.camera} onChange={e=>edit(q.id,{camera:e.target.value as ShotSpec['camera']})}>{cameraMoves.map(a=><option key={a}>{a}</option>)}</select></label></div>
         <ShotSummary shot={q} scene={scene} draft={draft} quality={quality}/>
-        {motionConfig&&<MotionPlanningReadout movementRepair={movementRepair} shot={q} config={motionConfig} projectId={motionProjectId} environmentId={draft.environments.find(e=>e.name===scene.environment)?.identity?.id} saved={motionBudgetAvailable} onShotChange={patch=>edit(q.id,patch)}/>}
-        {motionConfig?.motionPlanning&&<label>Planning alternative for review<textarea maxLength={800} value={q.planningReview??''} onChange={e=>edit(q.id,{planningReview:e.target.value})}/></label>}
         <details className="soft-details"><summary><Camera size={15}/> Composition and camera direction</summary><Fields keys={shotFields.filter(k=>!['Narration','Ambient audio','Sound effects','Music','Dialogue'].includes(k))} value={q.fields} onChange={fields=>edit(q.id,{fields})}/>
           <Selection label="Shot characters" options={cast.filter(c=>scene.characters.includes(c.name))} value={q.characterIds} onChange={characterIds=>edit(q.id,{characterIds,sequences:q.sequences?.filter(x=>!q.characterIds.includes(x.subjectId)||characterIds.includes(x.subjectId)),dialogue:q.dialogue.filter(x=>characterIds.includes(x.speakerId)),motions:q.motions.filter(x=>characterIds.includes(x.subjectId)||q.objectIds.includes(x.subjectId))})}/>
           <Selection label="Shot props" options={props} value={q.objectIds} onChange={objectIds=>edit(q.id,{objectIds,sequences:q.sequences?.filter(x=>!q.objectIds.includes(x.subjectId)||objectIds.includes(x.subjectId)),motions:q.motions.filter(x=>objectIds.includes(x.subjectId)||q.characterIds.includes(x.subjectId))})}/>
