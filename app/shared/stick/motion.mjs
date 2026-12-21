@@ -17,6 +17,12 @@ function rootFraction(p){ // integrated trapezoidal velocity; smooth ease at bot
  if(p<=1-a)return (p-a/2)/b;
  return 1-((1-p)*(1-p)/(2*a))/b;
 }
+/** Seconds into a walk or run at which each foot comes down, on the same clock as locomotion(). */
+export function footfalls(duration,distance,kind='walk',scale=1){
+ if(!(duration>0)||!Number.isFinite(distance)||Math.abs(distance)<1e-6)return [];
+ const running=kind==='run',count=Math.max(2,Math.ceil(Math.abs(distance)/scale/(running?.87:.56))+1),period=duration/count;
+ return [...new Set(Array.from({length:count},(_,i)=>Math.min(duration,(i+(running?1.12:1))*period)))];
+}
 export function locomotion(t,duration,distance,kind='walk',scale=1){
  if(!Number.isFinite(duration)||duration<=0||!Number.isFinite(distance)||!Number.isFinite(scale)||scale<.1)throw Error('Invalid locomotion');
  if(Math.abs(distance)<1e-6)return {root:0,feet:[idleFoot(0),idleFoot(1)],stride:0,phase:0,running:false,face:1,period:duration};

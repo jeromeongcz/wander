@@ -47,13 +47,13 @@ test('references are designed through the server, saved, approved by hand, and g
   const adapter={catalog:async()=>[{id:'fixture',label:'Offline fixture',reasoning:['default']}],generate:async(_route,prompt,schema)=>{
     const reply=result=>({result,actualModel:'fixture',usage:{input:1,output:1,reasoning:null}});
     if(schema.properties.scenes)return reply({title:'Grove',logline:'Mira walks.',storyArc:'She walks on.',script:[],characters:[{name:'Mira',description:'Green coat'}],environments:[{name:'Forest',description:'Cedars'}],props:[],
-      scenes:[{title:'Walk',seconds:8,beat:'Mira walks.',narration:'Quietly she walks.',dialogue:[],characters:['Mira'],environment:'Forest',sourceIds:[]}]});
+      scenes:[{title:'Walk',seconds:8,beat:'Mira walks.',narration:'',dialogue:[],characters:['Mira'],environment:'Forest',sourceIds:[]}]});
     if(schema.properties.characters){
       const ids=schema.properties.characters.items.properties.id.enum;
       return reply({characters:[person(ids[0])],models:[]});
     }
     const brief=JSON.parse(prompt.slice(prompt.lastIndexOf('\n')+1));
-    return reply({objective:'Walk',emotion:'Calm',style:[],movements:[],shots:[{title:'Walk',seconds:8,fields:[],characterIds:brief.characters.map(c=>c.id),objectIds:[],camera:'Static',narrationWords:3,dialogueLines:0,
+    return reply({objective:'Walk',emotion:'Calm',style:[],movements:[],shots:[{title:'Walk',seconds:8,fields:[],characterIds:brief.characters.map(c=>c.id),objectIds:[],camera:'Static',narrationWords:0,dialogueLines:0,
       stage:{environment:'forest',effect:'none',camera:'static',actors:[{id:brief.characters[0].id,x:0,face:1,scale:1,color:'#d5a64e'}],actions:[],props:[],objects:[],comic:[],crowd:null}}]});
   }};
   const server=await start({port:0,dir,creativeAdapters:{Codex:adapter}});
@@ -72,6 +72,9 @@ test('references are designed through the server, saved, approved by hand, and g
   };
   await run({stage:'script'});
   assert.equal((await call(`/projects/${id}/creative/approve-script`,{version:(await doc()).version,confirmSources:true})).status,200);
+  const filled=(await doc()).draft;
+  filled.characters[0].identity.fields={Age:'Adult',Hair:'Black',Clothing:'Coat','Physical appearance':'Tall'};
+  assert.equal((await call(`/projects/${id}/creative/draft`,{version:(await doc()).version,draft:filled})).status,200);
   const who=(await doc()).draft.characters[0].identity.id;
   await run({stage:'stick-design',designIds:[who]});
   assert.equal((await doc()).draft.stickDesigns.characters[0].id,who);
@@ -84,7 +87,28 @@ test('references are designed through the server, saved, approved by hand, and g
   draft.stickDesigns.approved[who]=designKey(draft.stickDesigns.characters[0]);
   const saved=await call(`/projects/${id}/creative/draft`,{version:(await doc()).version,draft});
   assert.equal(saved.status,200,JSON.stringify(saved.body).slice(0,300));
-  assert.equal((await approve()).status,200);
+  {const r=await approve();assert.equal(r.status,200,JSON.stringify(r.body));}
+  // A walking, raining shot plays the chosen library sounds; with none chosen it adds no track.
+  const walking=structuredClone((await doc()).draft),shot=walking.scenes[0].production.shots[0];
+  shot.stage.effect='rain';shot.stage.actions=[{subject:who,kind:'walk',start:1,duration:2,targetX:2}];
+  assert.equal((await call(`/projects/${id}/creative/draft`,{version:(await doc()).version,draft:walking})).status,200);
+  {const r=await approve();assert.equal(r.status,200,JSON.stringify(r.body));}
+  const ok=await call(`/projects/${id}/creative/approve`,{version:(await doc()).version,continue:true,confirmSources:true});assert.equal(ok.status,200,JSON.stringify(ok.body));
+  const sheet=async()=>{const r=await call(`/projects/${id}/sequences`);assert.equal(r.status,200,JSON.stringify(r.body).slice(0,300));return r.body};
+  const silent=await sheet();
+  assert.deepEqual(silent.stickSounds.choices,{});
+  const wav=Buffer.alloc(44+16000);wav.write('RIFF',0);wav.writeUInt32LE(wav.length-8,4);wav.write('WAVEfmt ',8);wav.writeUInt32LE(16,16);wav.writeUInt16LE(1,20);wav.writeUInt16LE(1,22);wav.writeUInt32LE(8000,24);wav.writeUInt32LE(16000,28);wav.writeUInt16LE(2,32);wav.writeUInt16LE(16,34);wav.write('data',36);wav.writeUInt32LE(16000,40);
+  const up=await fetch(api+'/audio-production/library',{method:'POST',headers:{'x-wanderer':'1','content-type':'audio/wav','x-file-name':'step.wav'},body:wav});
+  assert.equal(up.status,201,await up.clone().text());
+  const sound=(await sheet()).stickSounds.library[0].id;
+  for(const kind of ['footstep','rain'])assert.equal((await call(`/projects/${id}/sequences/stick-sounds`,{kind,assetId:sound,gain:.5})).status,200);
+  assert.equal((await call(`/projects/${id}/sequences/stick-sounds`,{kind:'rain',assetId:'nope',gain:1})).status,404);
+  assert.deepEqual((await sheet()).stickSounds.choices.rain,{assetId:sound,gain:.5});
+  const played=await call(`/projects/${id}/sequences/preview`,{sceneId});
+  assert.equal(played.status,200,JSON.stringify(played.body).slice(0,300));
+  assert.ok(played.body.shots[0].audio.filter(t=>t.src===sound).length>1,JSON.stringify(played.body.shots[0].audio));
+  assert.equal((await call(`/projects/${id}/sequences/stick-sounds`,{kind:'rain',assetId:null})).status,200);
+  assert.equal((await call(`/projects/${id}/creative/unlock`,{version:(await doc()).version})).status,200);
   const kept=await call('/stick-library',{projectId:id,designId:who});
   assert.equal(kept.status,201,JSON.stringify(kept.body));
   assert.equal((await call('/stick-library')).body[0].name,'Mira');

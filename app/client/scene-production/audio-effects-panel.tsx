@@ -7,6 +7,7 @@ import {VisualEffectCard} from './visual-effect-card.tsx';
 import {ClonedNarrationCard} from './cloned-narration-card.tsx';
 import {VoiceGeneratorCard} from './voice-generator-card.tsx';
 import {SoundLevelsCard} from './sound-levels-card.tsx';
+import {StickSoundsCard} from './stick-sounds-card.tsx';
 import {VoiceProfilesCard} from './voice-profiles-card.tsx';
 import {ExternalAudioPromptCard} from './external-audio-prompt-card.tsx';
 import {RecordingSourceCard} from './recording-source-card.tsx';
@@ -85,6 +86,7 @@ export function AudioEffectsPanel({production}:{production:Production}){
     <RecordingSourceCard production={production}/>
     <SyncReportCard production={production}/>
     <SoundLevelsCard production={production}/>
+    <StickSoundsCard production={production}/>
     {audioGroups.map(([kind,name])=>{
       const cues=displayAudio.filter(cue=>cue.kind===kind),ready=cues.filter(cue=>cue.hasAudio).length;
       if(!cues.length&&kind!=='sound')return null;

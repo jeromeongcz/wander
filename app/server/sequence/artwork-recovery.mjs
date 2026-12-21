@@ -14,6 +14,8 @@ export function recoverArtwork(draft){
     if(!scene.production||!scene.art?.trim())return scene;
     const shots=scene.production.shots.map(shot=>{
       const source=shot.sequences??[];
+      // A stage-drawn shot is its own picture; its sequences are only speech.
+      if(shot.stage)return shot;
       if(!source.length||source.some(s=>imageKinds.has(s.kind)&&['static','frames','rig','layered','unsupported'].includes(s.method)))return shot;
       const fallback=source.map(s=>s.method==='procedural'&&imageKinds.has(s.kind)?still(s):s);
       if(!fallback.some(s=>s.kind==='background'&&s.method==='static'&&s.start===0&&s.end===shot.seconds)){
