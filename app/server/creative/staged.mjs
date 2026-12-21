@@ -190,7 +190,7 @@ export function scenePlanningPrompt(draft,scene,p,config,legacyBasis=false){
   `Use positive whole-second shot durations totaling exactly ${scene.seconds}s.`,
   config.shotsPerScene?`Use ${config.shotsPerScene} shots if feasible.`:'Choose a small number of shots.',
   'Each shot is drawn and animated from its stage: data for a stickman scene. No pictures are generated.',
-  'environment is village, room, forest, school or stage (a plain stage for the project\u2019s own location design). effect is none, rain, snow, fog, smoke, wind, water, fire, embers or flicker.',
+  'environment is village, room, forest, school or stage (a plain stage for the project\u2019s own location design). effect is none, rain, snow, fog, smoke, wind, water, fire, embers, clouds or flicker.',
   'actors lists who is on screen with x from -5 to 5 (0 is the middle), face 1 (right) or -1 (left), scale (adult 1, child 0.75) and a clothing colour #rrggbb. Use only the character IDs in characterIds.',
   'actions are timed in seconds from the start of the shot and must end inside it. Minimum lengths: walk .45, run .35, turn .3, sit .4, stand .4, wave .25, point .2, shrug .2, nod .2. walk and run need targetX and never overlap each other or a sit for one character.',
   'Also: idle, talk, blink; expressions smile, sad, fear, angry, surprised, cry, laugh, think, confused (intensity 0-1); give (with, object), hug, holdhands, push (with, distance), look (at). Animals only: fly (birds, height, targetX, land), jump and lie (four-legged and birds).',

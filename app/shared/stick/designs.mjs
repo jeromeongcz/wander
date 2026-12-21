@@ -1,8 +1,9 @@
 /** Everything drawn for one project, cleaned: AI and saved data alike are only ever shapes and numbers. */
 import {cleanCharacters,cleanModels} from './models.mjs';
 import {cleanMovements} from './movements.mjs';
+import {cleanEffects} from './effects.mjs';
 
-export const cleanDesigns=input=>({characters:cleanCharacters(input?.characters),models:cleanModels(input?.models),movements:cleanMovements(input?.movements),effects:[],
+export const cleanDesigns=input=>({characters:cleanCharacters(input?.characters),models:cleanModels(input?.models),movements:cleanMovements(input?.movements),effects:cleanEffects(input?.effects),
   approved:Object.fromEntries(Object.entries(input?.approved??{}).filter(([id,key])=>/^[\w-]+$/.test(id)&&typeof key==='string'&&key.length<20).slice(0,80))});
 /** An approval holds the look it approved, so any later change to the design drops it without bookkeeping. */
 export function designKey(design){
@@ -13,7 +14,8 @@ export function designKey(design){
 /** IDs of designs these shots draw that are not approved as they look now. A character with no design uses the built-in figure. */
 export function unapprovedDesigns(designs,shots){
   const used=new Set(shots.flatMap(shot=>{const stage=shot?.stage;return stage?[...(stage.actors??[]).map(a=>a.id),...[...(stage.objects??[]),...(stage.props??[])].map(o=>o.model),stage.place]:[]}));
-  return [...(designs?.characters??[]),...(designs?.models??[])].filter(d=>used.has(d.id)&&designs.approved?.[d.id]!==designKey(d)).map(d=>d.id);
+  const effects=cleanEffects(designs?.effects).filter(e=>shots.some(s=>s?.stage&&(s.stage.effect===e.id||s.stage.effect===e.kind)));
+  return [...(designs?.characters??[]),...(designs?.models??[]),...effects].filter(d=>used.has(d.id)&&designs.approved?.[d.id]!==designKey(d)).map(d=>d.id);
 }
 /** What the stage check needs to know from the designs. An undesigned character may be any body type. */
 export const stageFacts=(designs,characterIds)=>({

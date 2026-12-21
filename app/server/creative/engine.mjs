@@ -913,8 +913,8 @@ export function createCreative({store,publish,adapters=createProviders(),seriesC
     }
     let design=null;
     if(stage==='stick-design'){
-      const targets=designTargets(c.draft),known=[...targets.characters,...targets.models].map(t=>t.id);
-      const ids=body.designIds??known.filter(id=>![...(c.draft?.stickDesigns?.characters??[]),...(c.draft?.stickDesigns?.models??[])].some(d=>d.id===id));
+      const targets=designTargets(c.draft),known=[...targets.characters,...targets.models,...targets.effects].map(t=>t.id);
+      const ids=body.designIds??[...targets.characters,...targets.models].map(t=>t.id).filter(id=>![...(c.draft?.stickDesigns?.characters??[]),...(c.draft?.stickDesigns?.models??[])].some(d=>d.id===id));
       if(!Array.isArray(ids)||!ids.length||ids.length>24||ids.some(id=>!known.includes(id)))throw error(400,'Choose up to 24 saved characters, props or places to design.');
       design={ids,instruction:typeof body.instruction==='string'?body.instruction.trim().slice(0,500):''};
     }
