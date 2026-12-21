@@ -79,6 +79,7 @@ test('a drawn shot is staged, played, reviewed and approved in Scene Production'
   await staging.getByLabel('Location').selectOption('room');
   await page.waitForTimeout(600);
   assert.notDeepEqual(await canvas.screenshot(),before,'the preview follows the inputs before saving');
+  await staging.getByLabel('Shot size for this action').first().selectOption('close');
   await staging.getByRole('button',{name:'Save shot'}).click();
   await staging.getByRole('button',{name:'Return to the planned shot'}).waitFor({timeout:10000});
   await canvas.waitFor({timeout:20000});await page.waitForTimeout(600);
@@ -87,6 +88,7 @@ test('a drawn shot is staged, played, reviewed and approved in Scene Production'
   await page.reload({waitUntil:'domcontentloaded'});
   await open();
   assert.equal(await staging.getByLabel('Location').inputValue(),'room');
+  assert.equal(await staging.getByLabel('Shot size for this action').first().inputValue(),'close');
 
   await tabs.getByRole('button',{name:'Audio & Effects'}).click();
   await page.getByText('Automatic sounds').waitFor();

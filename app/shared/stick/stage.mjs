@@ -21,7 +21,7 @@ export const stageSchema=object({
   time:choice(choices.time),life:choice(choices.life),transition:choice(choices.transition),
   actors:array(object({id:string,x:number,face:number,scale:number,color:string})),
   actions:array(object({subject:string,kind:choice(actionKinds),start:number,duration:number,targetX:optional(number),height:optional(number),land:optional(boolean),
-    direction:optional(choice(['left','right'])),movement:optional(string),intensity:optional(number),with:optional(string),object:optional(string),at:optional(string),
+    direction:optional(choice(['left','right'])),camera:optional(choice(choices.camera)),shot:optional(choice(choices.shot)),movement:optional(string),intensity:optional(number),with:optional(string),object:optional(string),at:optional(string),
     distance:optional(number),points:optional(array(array(number))),spin:optional(boolean)})),
   props:array(object({model:string,x:number,y:number,scale:number,front:boolean,motion:choice(['none','bob','sway','move','flicker','appear']),holder:optional(string)})),
   objects:array(object({id:string,model:string,x:number,y:number,scale:number,face:number,riders:array(object({actor:string,seat:number}))})),
@@ -59,6 +59,7 @@ export function validateStage(raw,{characterIds=[],characterTypes={},categories,
   // A look only turns a head toward someone, so one aimed at a thing or at oneself is dropped, not worth losing the scene over.
   out.actions=list(stage.actions).filter(a=>a?.kind!=='look'||(cast.has(a.at)&&a.at!==a.subject)).map(a=>{
     if(!actionKinds.includes(a.kind))fail(`unknown action "${a.kind}".`);
+    for(const key of ['camera','shot'])if(a[key]!==undefined&&!choices[key].includes(a[key]))fail(`unknown ${key} "${a[key]}".`);
     if(!(a.start>=0&&a.duration>0&&a.start+a.duration<=seconds+1e-6))fail(`${a.kind} must start and end inside the ${seconds}s shot.`);
     if(a.duration<(minimum[a.kind]??0)-1e-6)fail(`${a.kind} needs at least ${minimum[a.kind]}s.`);
     const thing=objects.get(a.subject);

@@ -4,7 +4,7 @@ import {dressPlace} from './dressing.mjs';
 import {spread,setDown,dine} from './placement.mjs';
 import {resolveProps} from './props.mjs';
 import {findOpening,lidAt,lidShape,Lid,Grip} from './opening.mjs';
-import {cameraPose} from './camera.mjs';
+import {cameraPose,framing} from './camera.mjs';
 import {artTreatment,variantStyleIds} from './treatment.mjs';
 import {jsx,resolve,ArtworkTreatmentContext,Oval,Poly,Rect} from './art/runtime.mjs';
 import * as Soft from './art/art.mjs';
@@ -83,7 +83,7 @@ export function buildStage(stage,designs,style,t,seconds,cues,w,h){
   const environmentLook=daylight(stage.time,style,artTreatment(style,'environment')),actorLook=artTreatment(style,'actor');
   const set=soft?settings.soft:settings.bold,Environment=set[stage.environment]??set.village;
   const Person=soft?Soft.StickPerson:Bold.StickPerson;
-  const over=stage.shot==='shoulder'?actors.find(a=>a.id===stage.over&&a.id!==stage.focus):null;
+  const framed=framing(scene,t),over=framed.shot==='shoulder'?actors.find(a=>a.id===stage.over&&a.id!==framed.focus):null;
   const {x,y,zoom}=cameraPose(scene,t,w,h);
   const people=poses.map((pose,i)=>{
     if(pose.actor.id===over?.id)return null;
@@ -115,7 +115,7 @@ export function buildStage(stage,designs,style,t,seconds,cues,w,h){
       treated(environmentLook,jsx(Seat,{x:pose.x-(pose.face<0?-1:1)*.08*pose.actor.scale,y:pose.actor.y??0,size:pose.actor.scale}))),
     people,
 comicElements(stage.comic,faces,t,style),
-    over&&treated(actorLook,jsx(Shoulder,{view:{x,y,zoom},w,h,color:over.color,side:over.x<=(actors.find(a=>a.id===stage.focus)?.x??0)?-1:1})),
+    over&&treated(actorLook,jsx(Shoulder,{view:{x,y,zoom},w,h,color:over.color,side:over.x<=(actors.find(a=>a.id===framed.focus)?.x??0)?-1:1})),
     objects.map(({object,model,pose},n)=>objectElements(object,model,pose,n))));
   const wind=['rain','wind','snow'].includes(stage.effect)?1:0;
   // A few settings give the sky colour directly, so it is tinted here as well.

@@ -18,12 +18,19 @@ function focused(scene,t){
  const pose=actorPose(actor,scene,t),[dx,dy]=actor.head??[0,3.35],s=actor.scale,lift=(actor.y??0)+pose.altitude;
  return {x:pose.x,head:[pose.x+dx*s*(pose.face<0?-1:1),lift+dy*s],size:s,top:lift+4.5*s};
 }
-export function cameraPose(scene,t,width,height){
+/** An action may bring its own camera and shot size, used while it runs and aimed at whoever does it. */
+export function framing(scene,t){
+ const own=scene.actions.filter(a=>(a.shot||a.camera)&&t>=a.start&&t<a.start+a.duration).sort((a,b)=>a.start-b.start).at(-1);
+ if(!own)return {...scene,from:0,span:scene.duration};
+ return {...scene,shot:own.shot??scene.shot,camera:own.camera??scene.camera,focus:own.shot&&own.shot!=='wide'?own.subject:scene.focus,from:own.start,span:own.duration};
+}
+export function cameraPose(full,t,width,height){
+ const scene=framing(full,t),moved=ease((t-scene.from)/scene.span);
  // A medium shot with nobody singled out keeps the whole group in frame.
  const group=scene.shot==='medium'&&scene.actors.length>1&&![...scene.actors,...scene.objects??[]].some(a=>a.id===scene.focus);
  const target=scene.shot&&scene.shot!=='wide'&&!group?focused(scene,t):null;
  if(target){
-  const close=scene.shot==='close',{size,head}=target,progress=ease(t/scene.duration);
+  const close=scene.shot==='close',{size,head}=target,progress=moved;
   // Medium shows the whole figure; over-the-shoulder stays tighter.
   const medium=scene.shot==='medium';
   let zoom=height/(size*(close?3:medium?5.6:4.2)),x=close?head[0]:target.x,y=close?head[1]:head[1]-(medium?size:.8*size);
@@ -44,8 +51,8 @@ export function cameraPose(scene,t,width,height){
  }
  let zoom=base,x=center;
  if(scene.camera==='track'&&current.length)x=(lo+hi)/2;
- if(scene.camera==='pan')x=center+(ease(t/scene.duration)-.5)*1.2;
- if(scene.camera==='zoom')zoom=Math.min(base*(1+.10*ease(t/scene.duration)),width/Math.max(5.8,hi-lo),height/Math.max(7.1,b.top+2.7));
+ if(scene.camera==='pan')x=center+(moved-.5)*1.2;
+ if(scene.camera==='zoom')zoom=Math.min(base*(1+.10*moved),width/Math.max(5.8,hi-lo),height/Math.max(7.1,b.top+2.7));
  // Clamp the moving camera so all current character silhouettes remain inside the viewport.
  if(scene.camera!=='static'){const half=width/(2*zoom);x=Math.max(hi-half,Math.min(lo+half,x));}
  const y=Math.max(1.4,b.top/2-.35);

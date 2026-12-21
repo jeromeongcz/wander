@@ -7,10 +7,11 @@ import {spread} from '../../shared/stick/placement.mjs';
 import type {Production} from './use-production.ts';
 import './stick-stage-editor.css';
 
-type Action={subject:string;kind:string;start:number;duration:number;targetX?:number};
+type Action={subject:string;kind:string;start:number;duration:number;targetX?:number;camera?:string;shot?:string};
 export type Stage={environment:string;effect:string;camera:string;shot?:string;time?:string;place?:string;actors:{id:string;x:number;scale?:number;fixed?:boolean}[];actions:Action[];objects?:{id:string}[];props?:{model:string}[]};
 const travels=['walk','run','drive','sail'];
 const title=(text:string)=>text.charAt(0).toUpperCase()+text.slice(1);
+const sameAsShot=(text:string)=>text?title(text):'Same as shot';
 
 /** Location, camera, effect, positions and actions of one drawn shot. Every change is previewed at once; the server checks it on save. */
 export function StickStageEditor({production,shot,onPreview}:{production:Production;shot:{id:string;seconds:number;stage?:unknown;stageEdited?:boolean};onPreview:(stage:Stage|null)=>void}){
@@ -64,6 +65,8 @@ export function StickStageEditor({production,shot,onPreview}:{production:Product
           {number('Starts (s)',a.start,start=>action(i,{start}))}
           {number('Lasts (s)',a.duration,duration=>action(i,{duration}))}
           {travels.includes(a.kind)&&number('Goes to',a.targetX,targetX=>action(i,{targetX}))}
+          {select('Camera for this action',a.camera??'',['','static','track','pan','zoom'],camera=>action(i,{camera:camera||undefined}),sameAsShot)}
+          {select('Shot size for this action',a.shot??'',['','wide','medium','close','shoulder'],size=>action(i,{shot:size||undefined}),sameAsShot)}
         </div>
       </div>)}
       <button type="button" className="stage-add" disabled={busy||!subjects.length} onClick={()=>setStage({...stage,actions:[...stage.actions,{subject:subjects[0]!,kind:'wave',start:0,duration:Math.min(1,shot.seconds)}]})}><Plus size={15} aria-hidden="true"/>Add action</button>
