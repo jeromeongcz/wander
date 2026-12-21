@@ -81,7 +81,7 @@ export function actorPose(actor,scene,t,movements){
   const q=ease((t-g.start)/g.duration);sitting=mix(sitting,g.kind==='sit'?1:0,q);lying=mix(lying,g.kind==='lie'?1:0,q);
  }
  // Mouth opens only for an active dialogue cue; optional animated talk action is a visual-only rehearsal.
- const cue=scene.cues.find(c=>c.speaker===actor.id&&t>=c.start&&t<c.start+c.duration);
+ const cue=scene.cues.find(c=>(c.speakerId??c.speaker)===actor.id&&t>=c.start&&t<c.start+c.duration);
  if(cue){
   const local=t-cue.start;
   if(cue.envelope?.length){let a=Math.min(cue.envelope.length-1,Math.floor(local*20));active.talk=clamp(cue.envelope[a]*3);}
