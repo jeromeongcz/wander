@@ -24,14 +24,14 @@ export function ProductionReferences({project,desk,style,online}:{project:Projec
     if(!online||!route||desk.limits.includes(route.provider)){setError('Choose an available AI route first.');return;}
     setAsking({ask:{title:designIds.length===1?'Design this reference with AI?':`Design ${designIds.length} references with AI?`,
       route:`${route.provider} · ${route.model} · ${route.reasoning==='default'?'provider default':route.reasoning}`,provider:route.provider,confirm:'Design',
-      lines:['Only the names and descriptions of the chosen characters, props and places are sent.','The designs come back as drawing shapes. Nothing is uploaded and no image is generated.']},
-      run:()=>send('Starting reference design','generate',{stage:'stick-design',designIds,instruction})});
+      lines:[...(designIds.length>1?[`${designIds.length} AI requests, run one after another. A design that already exists is replaced and needs approval again.`]:[]),...(job?['This waits its turn behind the design now running.']:[]),'Only the names and descriptions of the chosen characters, props and places are sent.','The designs come back as drawing shapes. Nothing is uploaded and no image is generated.']},
+      run:()=>send('Starting reference design','generate',{stage:'stick-design',designIds,instruction,each:true})});
   };
   if(!document.draft)return null;
   return <div className="form vi stick-references">
     {busy&&<Progress label={busy}/>}{job&&<Progress label={job.stage||'Working'}/>}
     {error&&<p role="alert" className="error">{error}</p>}
-    <StickReferences projectId={project.id} draft={document.draft} style={style} design={design} change={draft=>send('Saving references','draft',{draft})}/>
+    <StickReferences designing={document.designing} projectId={project.id} draft={document.draft} style={style} design={design} change={draft=>send('Saving references','draft',{draft})}/>
     {asking&&<AiConfirmDialog ask={asking.ask} onCancel={()=>setAsking(undefined)} onConfirm={()=>{const {run}=asking;setAsking(undefined);run();}}/>}
   </div>;
 }

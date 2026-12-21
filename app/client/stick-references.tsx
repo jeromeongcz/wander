@@ -30,7 +30,7 @@ export function StickPreview({kind,designs,id,style,label,width=320,setting}:{se
   },[kind,designs,id,style,JSON.stringify(setting)]);
   return <><canvas ref={canvas} width={width} height={width*3/4} role="img" aria-label={label+' reference'} style={{width:'100%',maxWidth:width,borderRadius:8}}/>{failed&&<p className="message" role="alert">{failed}</p>}</>;
 }
-export function StickReferences({draft,change,style,design,projectId}:{projectId:string;draft:Draft;change:(next:Draft)=>void;style:string;design:(ids:string[],instruction:string)=>void}){
+export function StickReferences({draft,change,style,design,projectId,designing}:{designing?:{running:string[];queued:string[]};projectId:string;draft:Draft;change:(next:Draft)=>void;style:string;design:(ids:string[],instruction:string)=>void}){
   const [notes,setNotes]=useState<Record<string,string>>({});
   const targets=[
     ...draft.characters.flatMap(c=>c.identity?[{id:c.identity.id,name:c.name,kind:'character' as Kind}]:[]),
@@ -62,14 +62,23 @@ export function StickReferences({draft,change,style,design,projectId}:{projectId
     setPicking('');
   };
   const removeEffect=(id:string)=>change({...draft,stickDesigns:{...designs,effects:effects.filter(e=>e.id!==id)}});
-  const missing=targets.filter(t=>!found(t.id)).map(t=>t.id);
+  // A ready-made look counts as chosen, so "design missing" leaves it alone.
+  const missing=targets.filter(t=>!found(t.id)&&designs.looks?.[t.id]===undefined).map(t=>t.id);
+  const all=[...targets.map(t=>t.id),...effects.map(e=>e.id)];
+  const pending=all.map(found).filter((d):d is Design=>!!d&&designs.approved[d.id]!==designKey(d));
+  const approveAll=()=>change({...draft,stickDesigns:{...designs,approved:{...designs.approved,...Object.fromEntries(pending.map(d=>[d.id,designKey(d)]))}}});
+  const waiting=(id:string)=>designing?.running.includes(id)?'designing':designing?.queued.includes(id)?'queued':'';
   const approve=(id:string,key:string|null)=>{
     const approved={...designs.approved};
     if(key)approved[id]=key;else delete approved[id];
     change({...draft,stickDesigns:{...designs,approved}});
   };
   return <section className="vi-group"><div className="vi-group-head"><h3>Three.js references</h3><span className="chip">{targets.length-missing.length} of {targets.length} designed</span><span className="vi-spacer"/>
-    {!!missing.length&&<button type="button" className="ai-button" onClick={()=>design(missing.slice(0,24),'')}><Sparkles size={15}/> Design missing references</button>}</div>
+    <div className="vi-controls">
+      {!!missing.length&&<button type="button" className="ai-button" onClick={()=>design(missing.slice(0,24),'')}><Sparkles size={15}/> {missing.length===targets.length?'Design all':'Design missing references'}</button>}
+      {all.some(found)&&<button type="button" className="ai-button" onClick={()=>design(all.slice(0,24),'')}><Sparkles size={15}/> Redesign all</button>}
+      {!!pending.length&&<button type="button" className="primary" onClick={approveAll}><Check size={15}/> Approve all</button>}
+    </div></div>
     <label>Add atmosphere effect<select value="" onChange={e=>{const added=effectFor(e.target.value);if(added)change({...draft,stickDesigns:{...designs,effects:[...effects,added]}});}}>
       <option value="" disabled>Choose an effect</option>{effectKinds.filter(k=>!effects.some(e=>e.kind===k)).map(k=><option key={k} value={k}>{k}</option>)}</select></label>
     {busy&&<Progress label={busy}/>}{message&&<p className="message" role="status">{message}</p>}
@@ -79,10 +88,10 @@ export function StickReferences({draft,change,style,design,projectId}:{projectId
       // An undesigned character is drawn anyway, as the built-in figure; other things have nothing to show yet.
       return <div className="ref-tile" key={t.id} role="group" aria-label={t.name}>
         {current||t.kind==='character'?<button type="button" className="ref-zoom" aria-label={'Enlarge '+t.name} onClick={()=>setEnlarged(t.id)}><StickPreview kind={t.kind} designs={shownDesigns} id={t.id} style={style} label={t.name} setting={settingOf(draft,t.id)}/></button>:<span className="ref-blank" aria-hidden="true"><Package size={28}/></span>}
-        <span className="ref-kind">{kindLabel[t.kind]}</span><strong>{t.name}</strong><span className={'vi-pill '+(approved?'approved':'draft')}>{current?(approved?'approved':'draft'):designs.looks?.[t.id]!==undefined?'ready-made':'not designed'}</span>
+        <span className="ref-kind">{kindLabel[t.kind]}</span><strong>{t.name}</strong><span className={'vi-pill '+(approved&&!waiting(t.id)?'approved':'draft')}>{waiting(t.id)||(current?(approved?'approved':'draft'):designs.looks?.[t.id]!==undefined?'ready-made':'not designed')}</span>
         <div className="ref-actions">
           {current&&<input maxLength={500} value={notes[t.id]??''} aria-label={'Change request for '+t.name} placeholder="Change request" onChange={e=>setNotes({...notes,[t.id]:e.target.value})}/>}
-          <button type="button" className="ai-button" onClick={()=>design([t.id],current?notes[t.id]??'':'')}><Sparkles size={15}/> {!current?'Design':notes[t.id]?.trim()?'Refine':'Regenerate'}</button>
+          <button type="button" className="ai-button" disabled={!!waiting(t.id)} onClick={()=>design([t.id],current?notes[t.id]??'':'')}><Sparkles size={15}/> {!current?'Design':notes[t.id]?.trim()?'Refine':'Regenerate'}</button>
           {current&&<button type="button" className={approved?'subtle':'primary'} onClick={()=>approve(t.id,approved?null:designKey(current))}><Check size={15}/> {approved?'Revoke':'Approve'}</button>}
           {current&&<button type="button" disabled={!!busy} onClick={()=>save(t.id,t.name)}>Save to library</button>}
           {t.kind!=='effect'&&<button type="button" aria-label={'Choose for '+t.name} onClick={()=>openPicker(t.id)}><Package size={15}/> Choose</button>}

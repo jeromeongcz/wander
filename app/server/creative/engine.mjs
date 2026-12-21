@@ -118,6 +118,16 @@ export function createCreative({store,publish,adapters=createProviders(),seriesC
   const catalogs=new Map();
   const probes=new Map();
   const active=new Map();
+  // Reference designs run one at a time per project; the rest wait here. Each was confirmed when it was asked for.
+  // shortcut: the wait list lives in memory, so a server restart drops it; store it in the database if that matters.
+  const designing=new Map(); // project id -> {running:[ids], waiting:[{ids,instruction}]}
+  async function nextDesign(id,stopped){
+    const entry=designing.get(id),next=stopped?null:entry?.waiting.shift();
+    if(!next){designing.delete(id);publish();return;}
+    entry.running=next.ids;
+    try{await generate(id,{version:read(id).version,stage:'stick-design',designIds:next.ids,instruction:next.instruction,queuedRun:true});}
+    catch(e){designing.delete(id);notice(randomUUID(),'Reference design stopped',e.message);publish();}
+  }
   const recoveryChecks=new Map();
   const recoveryPreviews=new Map();
   const previewReceipt=(inputToken,draft,mode)=>{
@@ -153,7 +163,8 @@ export function createCreative({store,publish,adapters=createProviders(),seriesC
     if(previousApproved?.schemaVersion)assertReadablePlan(previousApproved);
     const existingSceneAssets=Object.fromEntries(all('SELECT k.plan_id FROM creative_scene_keys k JOIN scenes s ON s.id=k.scene_id WHERE k.project_id=? AND s.asset_id IS NOT NULL',id).map(x=>[x.plan_id,true]));
     const lastTiming=row?get('SELECT title,detail,created FROM timing_notices WHERE project_id=? ORDER BY created DESC,rowid DESC LIMIT 1',id)??null:null;
-    return row?{lastTiming,staging:stagedStatus(draft,projectBy(id),config),config,draft:draft&&!draft.schemaVersion?validateProduction(draft,draft,validation(id,{sceneLinks:links(id)})):draft,approved:row.approved,version:row.version,approvedVersion:row.approved?row.version:null,previousApproved,existingSceneAssets,
+    const queue=designing.get(id);
+    return row?{lastTiming,...(queue?{designing:{running:queue.running,queued:queue.waiting.flatMap(w=>w.ids)}}:{}),staging:stagedStatus(draft,projectBy(id),config),config,draft:draft&&!draft.schemaVersion?validateProduction(draft,draft,validation(id,{sceneLinks:links(id)})):draft,approved:row.approved,version:row.version,approvedVersion:row.approved?row.version:null,previousApproved,existingSceneAssets,
       history:all('SELECT version,created,approved IS NOT NULL AS approved FROM creative_history WHERE project_id=? ORDER BY version DESC LIMIT 30',id).map(x=>({...x,approved:!!x.approved}))}:
       {config:configDefault,draft:null,approved:null,version:0};
   };
@@ -914,6 +925,13 @@ export function createCreative({store,publish,adapters=createProviders(),seriesC
       const ids=body.designIds??[...targets.characters,...targets.models].map(t=>t.id).filter(id=>![...(c.draft?.stickDesigns?.characters??[]),...(c.draft?.stickDesigns?.models??[])].some(d=>d.id===id));
       if(!Array.isArray(ids)||!ids.length||ids.length>24||ids.some(id=>!known.includes(id)))throw error(400,'Choose up to 24 saved characters, props or places to design.');
       design={ids,instruction:typeof body.instruction==='string'?body.instruction.trim().slice(0,500):''};
+      const entry=designing.get(id),single=ids.map(one=>({ids:[one],instruction:design.instruction}));
+      if(entry&&body.queuedRun!==true){
+        const asked=[...entry.running,...entry.waiting.flatMap(w=>w.ids)];
+        entry.waiting.push(...single.filter(w=>!asked.includes(w.ids[0])));publish();
+        return {cached:false,queued:true};
+      }
+      if(body.each===true&&ids.length>1){design.ids=[ids[0]];design.rest=single.slice(1);}
     }
     const stageScene=stage==='scene-shots'?c.draft?.scenes.find(s=>s.production?.id===(batchIds?.[0]??body.sceneId)):null;
     if(stage==='scene-shots'&&(!c.staging?.scriptApproved||!stageScene))throw error(409,'Approve the current script and select a scene before planning shots.');
@@ -977,6 +995,7 @@ export function createCreative({store,publish,adapters=createProviders(),seriesC
         ON CONFLICT(project_id,version) DO UPDATE SET job_id=excluded.job_id,proposal=excluded.proposal`,id,c.version,job,repairQueueBase?stringify(repairQueueBase):null);
       else run('INSERT INTO creative_job_inputs VALUES (?,?,?)',job,stringify({version:c.version,context:hash(projectContext(p,continuity)),includeExisting:referToExisting,...(stage?{stage,...(design?{design}:{}),...(stageScene?{sceneId:stageScene.production.id,sceneHash:hash(stageScene.production)}:{})}:target?{target:target.payload}:sourcesMode?{sources:true}:scene!==null?{scene,change}:{})}),key);
     });
+    if(design){designing.set(id,{running:design.ids,waiting:[...(designing.get(id)?.waiting??[]),...(design.rest??[])]});delete design.rest;}
     const state={controller,promise:null};
     active.set(job,state);publish();
     state.promise=(async()=>{
@@ -1134,15 +1153,17 @@ export function createCreative({store,publish,adapters=createProviders(),seriesC
         const partial=!!rawPlan&&rawPlan.schemaVersion===undefined;
         const recoveredPlanGaps=!!rawPlan&&Array.isArray(rawPlan.scenes)&&rawPlan.scenes.some(s=>
           !Number.isSafeInteger(s?.seconds)||s.seconds<1||!Array.isArray(s?.production?.shots)||s.production.shots.length===0);
-        const draft=stage?compileStage(parsed,c,stageScene):retainStaging(c.draft,target?guardVisual(c.draft,target.apply(parsed,repairNotes),true):scene===null?guardVisual(c.draft,validatePlan(rawPlan,c.config,p.kind,true,validation(id,{ai:true,baseline:c.draft,requireV2:requireSequences||!partial,requireSequences})),true):
+        // A design is merged into the plan as it is now, so anything saved while it was drawn is kept.
+        const base=stage==='stick-design'?read(id):c;
+        const draft=stage?compileStage(parsed,base,stageScene):retainStaging(c.draft,target?guardVisual(c.draft,target.apply(parsed,repairNotes),true):scene===null?guardVisual(c.draft,validatePlan(rawPlan,c.config,p.kind,true,validation(id,{ai:true,baseline:c.draft,requireV2:requireSequences||!partial,requireSequences})),true):
           validateScene(result.result,c.draft,scene,c.config,p.kind));
         const latest=read(id),current=projectBy(id);
         // Scene planning for unplanned scenes may land while the creative plan stays approved (CR-003).
         const openSceneWrite=stage==='scene-shots'&&(singleSceneRegeneration||(batchIds??[stageScene?.production?.id]).every(sid=>!c.staging?.scenes.find(s=>s.id===sid)?.planned));
-        if(latest.version!==c.version||current.premise!==p.premise||current.title!==p.title||current.kind!==p.kind||current.format!==p.format||(latest.approved&&!openSceneWrite&&stage!=='stick-design')||seriesContext(current)!==continuity)
+        if(latest.version!==base.version||current.premise!==p.premise||current.title!==p.title||current.kind!==p.kind||current.format!==p.format||(latest.approved&&!openSceneWrite&&stage!=='stick-design')||seriesContext(current)!==continuity)
           throw error(409,'Project changed while the provider was working. The current plan was preserved.');
         tx(()=>{
-          persist(id,{...c,draft,version:c.version+1});
+          persist(id,{...base,draft,version:base.version+1});
           run('DELETE FROM creative_rejected WHERE job=?',job);
           if(stage)run('INSERT OR REPLACE INTO creative_stage_cache VALUES (?,?,?,?,?)',key,id,stage,typeof parsed==='string'?parsed:stringify(parsed),now());
           else run('INSERT OR REPLACE INTO creative_cache VALUES (?,?,?)',key,stringify(target?parsed:scene===null?draft:draft.scenes[scene]),now());
@@ -1166,7 +1187,11 @@ export function createCreative({store,publish,adapters=createProviders(),seriesC
             status==='limit'?'Usage limit reached':status==='cancelled'?'Cancelled':'Draft not saved',detail,resultMeta?stringify(resultMeta):null,now(),job);
           notice(job,status==='limit'?'Provider limit reached':status==='cancelled'?'Creative job cancelled':'Creative job failed',detail);
         });
-      }finally{active.delete(job);publish();}
+      }finally{
+        active.delete(job);publish();
+        // Cancelling or hitting a usage limit stops the queue; one unusable answer does not.
+        if(stage==='stick-design')void nextDesign(id,controller.signal.aborted||!!get('SELECT 1 FROM creative_limits WHERE provider=?',route.provider));
+      }
     })();
     return {id:job,cached:false};
   }

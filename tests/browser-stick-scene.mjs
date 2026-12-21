@@ -45,7 +45,12 @@ test('a drawn shot is staged, played, reviewed and approved in Scene Production'
   await card.getByText('draft',{exact:true}).waitFor();
   await references.getByRole('group',{name:'Forest'}).getByText('Environment',{exact:true}).waitFor();
   await references.getByText('draft',{exact:true}).first().waitFor({timeout:10000});
-  await references.getByRole('button',{name:'Approve',exact:true}).click();
+  await references.getByRole('button',{name:'Approve all'}).click();
+  await card.getByText('approved',{exact:true}).waitFor();
+  await references.getByRole('button',{name:'Redesign all'}).click();
+  const asked=page.getByRole('dialog',{name:'Design 2 references with AI?'});
+  await asked.getByText(/one after another/).waitFor();
+  await asked.getByRole('button',{name:'Cancel'}).click();
   await references.getByText('approved',{exact:true}).first().waitFor({timeout:10000});
   await card.getByRole('button',{name:'Regenerate'}).click();
   await page.getByRole('dialog').getByRole('button',{name:/use AI/}).waitFor();
