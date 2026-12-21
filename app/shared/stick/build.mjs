@@ -13,6 +13,8 @@ import {Mood} from './mood.mjs';
 import {interact} from './interactions.mjs';
 import {ambientNodes,decor} from './ambient.mjs';
 import {daylight,nightSky} from './daylight.mjs';
+import {comicElements} from './comic.mjs';
+import {crowdElements} from './crowd.mjs';
 import {rigPose} from './rig.mjs';
 
 export const styles=['Bold Line Stickman','Soft Illustrated Stickman','Minimal Line Stickman','Hand-Drawn Stickman','Graphic Novel Stickman','Monochrome Stickman'];
@@ -59,12 +61,18 @@ export function buildStage(stage,designs,style,t,seconds,cues,w,h){
     const marks=moody&&jsx('group',{position:[pose.x+dx*size*(animal?face:1),lift+airborne+dy*size,1.3],scale:size*(animal?.6:1)},jsx(Mood,{gesture:pose.gesture,t,face}));
     return treated(actorLook,jsx('group',{position:[0,lift,0]},figure),marks);
   });
+  const faces=poses.map(pose=>{
+    const animal=heads[designs.characters?.find(c=>c.id===pose.actor.id)?.type],size=pose.actor.scale,face=pose.face<0?-1:1,[dx,dy]=animal??rigPose(pose).head;
+    return {id:pose.actor.id,x:pose.x+dx*size*(animal?face:1),y:(pose.actor.y??0)+dy*size,size,face};
+  });
   const {background,nodes}=resolve(treated(environmentLook,
     variant&&stage.environment!=='stage'?jsx(VariantEnvironment,{style,scene,look:environmentLook}):jsx(Environment,{effect:stage.effect}),
     stage.time==='night'&&stage.environment!=='room'&&nightSky(),
     stage.environment!=='village'||soft||variant?decor(stage.environment,environmentLook):decor('village',environmentLook),
     jsx(Props,{models:designs.models,props:stage.props?.map(prop=>holders[prop.model]?{...prop,holder:holders[prop.model]}:prop),t,duration:seconds,poses}),
+    stage.crowd&&treated(environmentLook,crowdElements(stage.crowd,t,actors.length+1,style)),
     people,
+    comicElements(stage.comic,faces,t,style),
     over&&treated(actorLook,jsx(Shoulder,{view:{x,y,zoom},w,h,color:over.color,side:over.x<=(actors.find(a=>a.id===stage.focus)?.x??0)?-1:1})),
     objects.map(({object,model,pose},n)=>objectElements(object,model,pose,n))));
   const wind=['rain','wind','snow'].includes(stage.effect)?1:0;
