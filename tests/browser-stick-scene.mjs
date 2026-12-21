@@ -64,6 +64,8 @@ test('a drawn shot is staged, played, reviewed and approved in Scene Production'
   const staging=page.getByRole('region',{name:'Shot staging'});
   await staging.getByLabel('Effect').selectOption('rain');
   await staging.getByLabel('Location').selectOption('room');
+  await page.waitForTimeout(600);
+  assert.notDeepEqual(await canvas.screenshot(),before,'the preview follows the inputs before saving');
   await staging.getByRole('button',{name:'Save shot'}).click();
   await staging.getByRole('button',{name:'Return to the planned shot'}).waitFor({timeout:10000});
   await canvas.waitFor({timeout:20000});await page.waitForTimeout(600);

@@ -1,4 +1,5 @@
-import {useEffect,useState} from 'react';
+import {useEffect,useMemo,useState} from 'react';
+import {buildStage} from '../../shared/stick/build.mjs';
 import {Film} from 'lucide-react';
 import {createPortal} from 'react-dom';
 import {request} from '../api.ts';
@@ -11,7 +12,7 @@ import {AudioEffectsPanel} from './audio-effects-panel.tsx';
 import {CaptionsPanel} from './captions-panel.tsx';
 import {ProductionStats} from './production-stats.tsx';
 import {ProductionDialogs} from './production-dialogs.tsx';
-import {StickStageEditor} from './stick-stage-editor.tsx';
+import {StickStageEditor,type Stage} from './stick-stage-editor.tsx';
 import {shotLabel,type Preview} from './production-types.ts';
 import {stickTabs,type Production} from './use-production.ts';
 
@@ -21,6 +22,7 @@ export function StickProduction({production,references}:{production:Production;r
   const [whole,setWhole]=useState(false);
   const [play,setPlay]=useState<{key:string;data?:Preview;error?:string}>({key:''});
   const [confirmed,setConfirmed]=useState('');
+  const [draft,setDraft]=useState<Stage|null>(null);
   const shots=sheet?.shots??[];
   const inScene=shots.filter(q=>!scene||scene==='auto'||q.sceneId===scene);
   const current=inScene.find(q=>q.id===shot)??inScene[0];
@@ -38,6 +40,19 @@ export function StickProduction({production,references}:{production:Production;r
     return()=>{live=false;};
   };
   useEffect(()=>{if(current&&(tab==='Motion & Animation'||tab==='Approval'))return load();},[key,tab]);
+  // Unsaved edits are drawn over the loaded preview, so the picture follows every input. A combination that cannot be drawn keeps the saved one.
+  const edited=useMemo(()=>{
+    const data=play.data;
+    if(!data||!draft||!current)return {data,failure:''};
+    try{
+      return {failure:'',data:{...data,shots:data.shots.map(q=>{
+        const stick=(q as {stick?:{style:string;stage:unknown;designs:unknown}}).stick;
+        if(q.id!==current.id||!stick)return q;
+        for(const at of [0,q.seconds/2])buildStage(draft as never,stick.designs as never,stick.style,at,q.seconds,q.cues as never,768,432);
+        return {...q,stick:{...stick,stage:draft}};
+      })}};
+    }catch(e){return {data,failure:e instanceof Error?e.message:'This change cannot be drawn.'};}
+  },[play.data,draft,current?.id]);
   if(!sheet)return error?<p role="alert" className="error">{error}</p>:<Progress label="Reading approved sequence plan"/>;
 
   const planShots=onPlanShots&&((id:string)=>{const at=planning?.scenes.findIndex(item=>item.id===id)??-1;onPlanShots(at>=0?at:undefined);});
@@ -47,8 +62,9 @@ export function StickProduction({production,references}:{production:Production;r
       <button type="button" aria-pressed={!whole} onClick={()=>setWhole(false)}>This shot</button>
       <button type="button" aria-pressed={whole} onClick={()=>setWhole(true)}>Whole scene</button>
     </div>
+    {edited.failure&&tab!=='Approval'&&<p role="alert" className="error">{edited.failure}</p>}
     {play.error?<div role="alert"><p className="error">{play.error}</p><button type="button" onClick={()=>void load()}>Retry preview</button></div>
-      :play.data&&play.key===key?<SequencePlayer data={play.data} format={project.format} title={whole?'Scene Preview':'Shot Preview'}/>:<Progress label="Loading preview"/>}
+      :edited.data&&play.key===key?<SequencePlayer data={tab==='Approval'?play.data!:edited.data} format={project.format} title={whole?'Scene Preview':'Shot Preview'}/>:<Progress label="Loading preview"/>}
   </div>;
   const approval=!decision?'':decision.approved?'Approved':decision.ready?(decision.motionReviewed?'Ready to approve':'Needs motion review'):'Blocked';
 
@@ -70,7 +86,7 @@ export function StickProduction({production,references}:{production:Production;r
         {planShots&&<button type="button" className="primary" disabled={!online||!!work} onClick={()=>planShots(scene)}>Generate shots in Creative Studio</button>}</div>:<>
         <h3>{shotLabel(sheet,current.id)} · {current.title}</h3>
         {tab==='References'&&(references?<ProductionReferences project={project} desk={references} style={sheet.renderingStyle??'Bold Line Stickman'} online={online}/>:<Progress label="Loading references"/>)}
-        {tab==='Motion & Animation'&&<>{player}<StickStageEditor production={production} shot={current}/>
+        {tab==='Motion & Animation'&&<>{player}<StickStageEditor key={current.id} production={production} shot={current} onPreview={setDraft}/>
           {planShots&&<button type="button" disabled={!online||!!work} onClick={()=>planShots(current.sceneId)}>Regenerate or refine shots in Creative Studio</button>}</>}
         {tab==='Audio & Effects'&&<>{preview&&<SequencePlayer data={preview} format={project.format} seek={timelineSeek} onPosition={setTimelinePosition}/>}<AudioEffectsPanel production={production}/><CaptionsPanel production={production}/></>}
         {tab==='Approval'&&<>{player}

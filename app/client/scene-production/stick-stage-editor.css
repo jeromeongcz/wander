@@ -1,0 +1,21 @@
+.stick-stage-editor{display:grid;gap:12px}
+.stage-card{display:grid;gap:12px;padding:14px;border:1px solid var(--border);border-radius:14px;background:color-mix(in srgb,var(--surface) 92%,var(--accent))}
+.stage-card h4{display:flex;align-items:center;gap:8px;margin:0}
+.stage-card h4 svg{color:var(--accent)}
+.stage-fields{display:grid;grid-template-columns:repeat(auto-fit,minmax(120px,1fr));gap:10px}
+.stage-fields label{display:grid;gap:4px;min-width:0}
+.stage-fields :is(select,input){width:100%;min-width:0}
+.stage-chips{display:grid;gap:6px}
+.stage-chips>div{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px}
+.stage-chips button{min-width:0;padding-inline:4px;border-radius:999px}
+.stage-chips button[aria-pressed="true"]{border-color:var(--accent);background:color-mix(in srgb,var(--accent) 34%,var(--surface));font-weight:700}
+.stage-position{display:grid;gap:4px}
+.stage-position span{display:flex;justify-content:space-between}
+.stage-position output{font-variant-numeric:tabular-nums;color:var(--accent)}
+.stage-position input{width:100%;accent-color:var(--accent)}
+.stage-action{display:grid;gap:8px;padding:10px;border:1px solid var(--border);border-left:3px solid var(--accent);border-radius:10px;background:var(--surface)}
+.stage-action-head{display:flex;justify-content:space-between;align-items:center;gap:8px}
+.stage-add{display:flex;justify-content:center;align-items:center;gap:6px;border-style:dashed}
+.stage-save{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.stage-save small{flex-basis:100%;color:var(--accent)}
+.stage-save button{flex:1 1 140px}

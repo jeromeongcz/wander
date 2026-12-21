@@ -45,7 +45,7 @@ export function validateStage(raw,{characterIds=[],characterTypes={},categories,
   out.actors=list(stage.actors).map(a=>{
     if(!characterIds.includes(a.id))fail(`unknown character "${a.id}".`);
     if(!(a.x>=-5&&a.x<=5))fail(`${a.id} must stand between -5 and 5.`);
-    return {id:a.id,x:a.x,face:a.face<0?-1:1,scale:within(a.scale,.4,1.6,1),color:/^#[0-9a-f]{6}$/i.test(a.color)?a.color:'#d5a64e',...(Number.isFinite(a.y)?{y:within(a.y,0,4,0)}:{}),...(a.view==='back'||a.view==='silhouette'?{view:a.view}:{})};
+    return {id:a.id,x:a.x,face:a.face<0?-1:1,scale:within(a.scale,.4,1.6,1),color:/^#[0-9a-f]{6}$/i.test(a.color)?a.color:'#d5a64e',...(Number.isFinite(a.y)?{y:within(a.y,0,4,0)}:{}),...(a.view==='back'||a.view==='silhouette'?{view:a.view}:{}),...(a.fixed===true?{fixed:true}:{})};
   });
   if(new Set(out.actors.map(a=>a.id)).size!==out.actors.length)fail('a character appears twice.');
   const cast=new Set(out.actors.map(a=>a.id)),type=id=>characterTypes[id]??'human',fits=(kind,body)=>body==='any'||!allowed[kind]||allowed[kind].includes(body);

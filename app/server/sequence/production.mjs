@@ -307,7 +307,7 @@ export function createSequenceProduction({store,creative,imagegen,publish,media,
     if(body.stage===null)run('DELETE FROM sequence_stick_stages WHERE project_id=? AND shot_id=?',id,shot.id);
     else{
       const characterIds=shot.characterIds??[];let stage;
-      try{stage=validateStage({...body.stage,...(shot.stage.place?{place:shot.stage.place}:{})},{characterIds,...stageFacts(draft.stickDesigns,characterIds),seconds:shot.seconds,title:shot.title});}
+      try{stage=validateStage({...body.stage,...(shot.stage.place&&body.stage?.environment===shot.stage.environment?{place:shot.stage.place}:{})},{characterIds,...stageFacts(draft.stickDesigns,characterIds),seconds:shot.seconds,title:shot.title});}
       catch(e){throw err(400,e.message);}
       run('INSERT INTO sequence_stick_stages VALUES (?,?,?,?) ON CONFLICT(project_id,shot_id) DO UPDATE SET base=excluded.base,stage=excluded.stage',id,shot.id,hash(shot.stage),JSON.stringify(stage));
     }

@@ -6,7 +6,7 @@ import {boxOf} from './dressing.mjs';
 const placed=['walk','run','jump','fly','hug','holdhands','give','push'];
 const gap=2.75;
 export function spread(actors,actions){
-  if(actions.some(a=>placed.includes(a.kind)))return actors;
+  if(actions.some(a=>placed.includes(a.kind))||actors.some(a=>a.fixed))return actors;
   const order=actors.filter(a=>!a.riding).sort((a,b)=>a.x-b.x);
   if(order.length<2)return actors;
   const x=order.map(a=>a.x),middle=list=>list.reduce((sum,v)=>sum+v,0)/list.length,before=middle(x);

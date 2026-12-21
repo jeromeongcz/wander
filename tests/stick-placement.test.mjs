@@ -1,5 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import {validateStage} from '../app/shared/stick/stage.mjs';
 import {spread,setDown,dine} from '../app/shared/stick/placement.mjs';
 
 const actor=(id,x,scale=1)=>({id,x,scale});
@@ -41,4 +42,11 @@ test('nobody is sat down without plates, or while walking or standing up',()=>{
   for(const kind of ['walk','stand','hug'])assert.ok(!dine(set,plates,one,[{subject:'a',kind}]).actors[0].seated,kind);
   assert.ok(!dine(setDown([prop('tin',0)],models,'room'),models,one,[]).actors[0].seated);
   assert.ok(!dine(setDown([prop('pl',0)],plates,'village'),plates,one,[]).actors[0].seated);
+});
+
+test('positions the user set by hand are kept, even when close',()=>{
+  const close=[{...actor('a',-.5),fixed:true},actor('b',.5)];
+  assert.deepEqual(spread(close,[]).map(x=>x.x),[-.5,.5]);
+  const saved=validateStage({environment:'room',actors:[{id:'a',x:0,face:1,scale:1,color:'#d5a64e',fixed:true}]},{characterIds:['a'],seconds:4});
+  assert.equal(saved.actors[0].fixed,true);
 });

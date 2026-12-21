@@ -1,51 +1,75 @@
 import {useEffect,useState} from 'react';
+import {MapPin,Plus,Trash2,Users,Zap} from 'lucide-react';
 import {actionKinds,environments} from '../../shared/stick/stage.mjs';
 import {effectKinds} from '../../shared/stick/effects.mjs';
 import {resolveProps} from '../../shared/stick/props.mjs';
+import {spread} from '../../shared/stick/placement.mjs';
 import type {Production} from './use-production.ts';
+import './stick-stage-editor.css';
 
 type Action={subject:string;kind:string;start:number;duration:number;targetX?:number};
-type Stage={environment:string;effect:string;camera:string;shot?:string;time?:string;actors:{id:string;x:number}[];actions:Action[];objects?:{id:string}[];props?:{model:string}[]};
+export type Stage={environment:string;effect:string;camera:string;shot?:string;time?:string;place?:string;actors:{id:string;x:number;scale?:number;fixed?:boolean}[];actions:Action[];objects?:{id:string}[];props?:{model:string}[]};
 const travels=['walk','run','drive','sail'];
+const title=(text:string)=>text.charAt(0).toUpperCase()+text.slice(1);
 
-/** Location, camera, effect, positions and actions of one drawn shot. The server checks the result before keeping it. */
-export function StickStageEditor({production,shot}:{production:Production;shot:{id:string;seconds:number;stage?:unknown;stageEdited?:boolean}}){
+/** Location, camera, effect, positions and actions of one drawn shot. Every change is previewed at once; the server checks it on save. */
+export function StickStageEditor({production,shot,onPreview}:{production:Production;shot:{id:string;seconds:number;stage?:unknown;stageEdited?:boolean};onPreview:(stage:Stage|null)=>void}){
   const {sheet,act,busy}=production;
   const saved=JSON.stringify(shot.stage);
   const [stage,setStage]=useState<Stage>(()=>JSON.parse(saved));
   useEffect(()=>setStage(JSON.parse(saved)),[saved]);
-  const dirty=JSON.stringify(stage)!==saved;
+  const current=JSON.stringify(stage),dirty=current!==saved;
+  useEffect(()=>{onPreview(dirty?JSON.parse(current):null);return()=>onPreview(null);},[current,dirty]);
   const name=(id:string)=>sheet?.stickCast?.find(c=>c.id===id)?.name??id;
   const effects=['none',...effectKinds,...((sheet?.stickDesigns?.effects??[]) as {id:string}[]).map(e=>e.id)];
   const subjects=[...stage.actors.map(a=>a.id),...(stage.objects??[]).map(o=>o.id)];
   const missing=[...new Set(resolveProps(stage.props??[],(sheet?.stickDesigns?.models??[]) as unknown[]).missing)];
-  const select=(label:string,value:string,options:string[],set:(value:string)=>void,text=(option:string)=>option)=><label>{label}<select value={value} disabled={busy} onChange={e=>set(e.target.value)}>
+  // The positions as drawn: people planned too close are shown moved apart until one is set by hand.
+  const shown=spread(stage.actors.map(a=>({...a,scale:a.scale??1})),stage.actions);
+  const select=(label:string,value:string,options:string[],set:(value:string)=>void,text:(option:string)=>string=title)=><label>{label}<select value={value} disabled={busy} onChange={e=>set(e.target.value)}>
     {[...new Set([value,...options])].map(option=><option key={option} value={option}>{text(option)}</option>)}</select></label>;
+  const chips=(label:string,value:string,options:string[],set:(value:string)=>void)=><div className="stage-chips" role="group" aria-label={label}><span>{label}</span>
+    <div>{options.map(option=><button type="button" key={option} aria-pressed={value===option} disabled={busy} onClick={()=>set(option)}>{title(option)}</button>)}</div></div>;
   const number=(label:string,value:number|undefined,set:(value:number)=>void,step=.25)=><label>{label}<input type="number" step={step} value={value??0} disabled={busy} onChange={e=>set(Number(e.target.value))}/></label>;
-  const actor=(at:number,x:number)=>setStage({...stage,actors:stage.actors.map((a,i)=>i===at?{...a,x}:a)});
+  const actor=(at:number,x:number)=>setStage({...stage,actors:shown.map((a,i)=>({...stage.actors[i]!,x:i===at?x:a.x,fixed:true}))});
   const action=(at:number,change:Partial<Action>)=>setStage({...stage,actions:stage.actions.map((a,i)=>i===at?{...a,...change}:a)});
   return <section className="stick-stage-editor" aria-label="Shot staging">
-    {missing.length>0&&<p role="status">Not drawn in this shot, because there is no design for it: {missing.join(', ')}. Regenerate the scenes, or design it in References.</p>}
-    <div className="audio-cue-actions">
-      {select('Location',stage.environment,environments,environment=>setStage({...stage,environment}))}
-      {select('Camera',stage.camera,['static','track','pan','zoom'],camera=>setStage({...stage,camera}))}
-      {select('Shot size',stage.shot??'wide',['wide','medium','close','shoulder'],size=>setStage({...stage,shot:size}))}
-      {select('Time of day',stage.time??'day',['morning','day','sunset','night'],time=>setStage({...stage,time}))}
-      {select('Effect',stage.effect,effects,effect=>setStage({...stage,effect}))}
-    </div>
-    <h4>Cast positions</h4>
-    <div className="audio-cue-actions">{stage.actors.map((a,i)=><div key={a.id}>{number(name(a.id)+' position',a.x,x=>actor(i,x))}</div>)}</div>
-    <h4>Actions</h4>
-    {stage.actions.map((a,i)=><div className="audio-cue-actions" key={i}>
-      {select('Who',a.subject,subjects,subject=>action(i,{subject}),name)}
-      {select('Action',a.kind,actionKinds,kind=>action(i,{kind,...(travels.includes(kind)?{targetX:a.targetX??0}:{})}))}
-      {number('Starts (s)',a.start,start=>action(i,{start}))}
-      {number('Lasts (s)',a.duration,duration=>action(i,{duration}))}
-      {travels.includes(a.kind)&&number('Goes to',a.targetX,targetX=>action(i,{targetX}))}
-      <button type="button" disabled={busy} onClick={()=>setStage({...stage,actions:stage.actions.filter((_,at)=>at!==i)})}>Remove action {i+1}</button>
-    </div>)}
-    <div className="audio-cue-actions">
-      <button type="button" disabled={busy||!subjects.length} onClick={()=>setStage({...stage,actions:[...stage.actions,{subject:subjects[0]!,kind:'wave',start:0,duration:Math.min(1,shot.seconds)}]})}>Add action</button>
+    {missing.length>0&&<p role="status" className="message">Not drawn in this shot, because there is no design for it: {missing.join(', ')}. Regenerate the scenes, or design it in References.</p>}
+    <section className="stage-card">
+      <h4><MapPin size={16} aria-hidden="true"/>Scene</h4>
+      <div className="stage-fields">
+        {/* A designed room belongs to the planned location, so choosing another one leaves it behind. */}
+        {select('Location',stage.environment,environments,environment=>{const {place,...rest}=stage,planned=JSON.parse(saved) as Stage;
+          setStage({...rest,environment,...(environment===planned.environment&&planned.place?{place:planned.place}:{})});})}
+        {select('Effect',stage.effect,effects,effect=>setStage({...stage,effect}))}
+      </div>
+      {chips('Camera',stage.camera,['static','track','pan','zoom'],camera=>setStage({...stage,camera}))}
+      {chips('Shot size',stage.shot??'wide',['wide','medium','close','shoulder'],size=>setStage({...stage,shot:size}))}
+      {chips('Time of day',stage.time??'day',['morning','day','sunset','night'],time=>setStage({...stage,time}))}
+    </section>
+    <section className="stage-card">
+      <h4><Users size={16} aria-hidden="true"/>Cast positions</h4>
+      {shown.map((a,i)=><label className="stage-position" key={a.id}><span>{name(a.id)}<output>{a.x.toFixed(2)}</output></span>
+        <input type="range" aria-label={name(a.id)+' position'} min={-5} max={5} step={.25} value={a.x} disabled={busy} onChange={e=>actor(i,Number(e.target.value))}/></label>)}
+      <small className="muted">Left to right across the scene.</small>
+    </section>
+    <section className="stage-card">
+      <h4><Zap size={16} aria-hidden="true"/>Actions</h4>
+      {stage.actions.map((a,i)=><div className="stage-action" key={i}>
+        <div className="stage-action-head"><strong>{name(a.subject)} · {title(a.kind)}</strong>
+          <button type="button" aria-label={'Remove action '+(i+1)} title="Remove action" disabled={busy} onClick={()=>setStage({...stage,actions:stage.actions.filter((_,at)=>at!==i)})}><Trash2 size={15}/></button></div>
+        <div className="stage-fields">
+          {select('Who',a.subject,subjects,subject=>action(i,{subject}),name)}
+          {select('Action',a.kind,actionKinds,kind=>action(i,{kind,...(travels.includes(kind)?{targetX:a.targetX??0}:{})}))}
+          {number('Starts (s)',a.start,start=>action(i,{start}))}
+          {number('Lasts (s)',a.duration,duration=>action(i,{duration}))}
+          {travels.includes(a.kind)&&number('Goes to',a.targetX,targetX=>action(i,{targetX}))}
+        </div>
+      </div>)}
+      <button type="button" className="stage-add" disabled={busy||!subjects.length} onClick={()=>setStage({...stage,actions:[...stage.actions,{subject:subjects[0]!,kind:'wave',start:0,duration:Math.min(1,shot.seconds)}]})}><Plus size={15} aria-hidden="true"/>Add action</button>
+    </section>
+    <div className="stage-save">
+      {dirty&&<small role="status">Previewing unsaved changes</small>}
       <button type="button" className="primary" disabled={busy||!dirty} onClick={()=>void act('Saving shot','/stick-stage',{shotId:shot.id,stage})}>Save shot</button>
       <button type="button" disabled={busy||!dirty} onClick={()=>setStage(JSON.parse(saved))}>Discard changes</button>
       {shot.stageEdited&&<button type="button" disabled={busy} onClick={()=>void act('Restoring the planned shot','/stick-stage',{shotId:shot.id,stage:null})}>Return to the planned shot</button>}
