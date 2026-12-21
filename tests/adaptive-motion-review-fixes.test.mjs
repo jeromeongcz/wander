@@ -14,17 +14,6 @@ function withSteps(draft){
   return intent.steps;
 }
 
-test('shot refinement keeps the existing steps of a retained movement when the reply has none',()=>{
-  const draft=compile(fixture()),scene=draft.scenes[0];
-  const first=withSteps(draft);
-  const target=plannedShotRefinement({type:'shot',sceneId:scene.production.id,shotId:scene.production.shots[0].id,instruction:'Improve the walking progression'},draft,p,config,'adaptive-scene');
-  assert.ok(target,'refinement is available for this shot');
-  const input=response(draft,true).shots[0];
-  assert.equal(input.movements[0].steps,undefined,'the reply carries no steps');
-  const next=target.apply(input);
-  assert.deepEqual(next.scenes[0].production.shots[0].motionIntents[0].steps,first);
-});
-
 test('planner output keeps the steps of a movement',()=>{
   const draft=fixture(),scene=draft.scenes[0];
   const reply=response(draft,true);

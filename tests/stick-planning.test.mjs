@@ -59,3 +59,19 @@ test('a scene answer with a stage per shot compiles without any picture, keeping
   const bad=structuredClone(answer);bad.shots[0].stage.actions[0]={subject:who,kind:'walk',start:0,duration:.1,targetX:1};
   assert.throws(()=>compileScene(bad,draft,scene,p,config,namespace),/Shot One: walk/);
 });
+
+test('a single stage shot can be refined without touching its neighbour or the speech',async()=>{
+  const {plannedShotRefinement}=await import('../app/server/creative/staged.mjs');
+  const draft=approveNarrative(compileNarrative(raw,null,p,config,namespace),p,config,namespace),scene=draft.scenes[0],who=draft.characters[0].identity.id;
+  const words=scene.narration.split(/\s+/).filter(Boolean).length;
+  const shot=(title,seconds,narrationWords,dialogueLines)=>({title,seconds,fields:[],characterIds:[who],objectIds:[],camera:'Static',narrationWords,dialogueLines,
+    stage:{environment:'room',actors:[{id:who,x:0,face:1,scale:1,color:'#d5a64e'}],actions:[]}});
+  const first=shot('One',Math.ceil(scene.seconds/2),words,0),second=shot('Two',Math.floor(scene.seconds/2),0,scene.dialogue.length);
+  const planned=compileScene({objective:scene.beat,emotion:'Calm',style:[],shots:[first,second]},draft,scene,p,config,namespace);
+  const [a,b]=planned.scenes[0].production.shots;
+  const target=plannedShotRefinement({type:'shot',sceneId:scene.production.id,shotId:a.id,instruction:'Make it night'},planned,p,config,namespace);
+  assert.ok(target.schema.properties.stage);
+  const next=target.apply({...first,stage:{...first.stage,time:'night'}}).scenes[0].production.shots;
+  assert.equal(next[0].stage.time,'night');assert.equal(next[0].id,a.id);assert.deepEqual(next[1],b);
+  assert.throws(()=>target.apply({...first,seconds:first.seconds+1}),/exact duration/);
+});

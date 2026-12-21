@@ -97,7 +97,6 @@ test('budget and compatible reuse use supplied planner evidence and never erase 
 });
 test('schema and 24/30 fps capacity are respected, with the original desired progression retained for review',()=>{
  const long=plan('run',{detail:'detailed',complexity:'complex',simultaneousActions:10},600);
- const {draft,scene}=planningFixture();assert.equal(scenePlanningSchema(draft,scene).properties.shots.items.properties.states.maxItems,fullFrameStateLimit);
  assert.ok(long.desiredRange.min>fullFrameStateLimit);assert.equal(long.recommendedRange.max,fullFrameStateLimit);assert.equal(long.status,'needs-review');
  const brief=plan('jump',{detail:'detailed'},.1);assert.ok(brief.recommendedRange.max<=3);assert.ok(brief.desiredRange.min>brief.recommendedRange.min);assert.equal(brief.status,'needs-review');
  const occupied=plan('head-turn',{reservedStates:22});assert.equal(occupied.technicalStateLimit,2);assert.equal(occupied.status,'needs-review');assert.deepEqual(occupied.desiredRange,{min:3,max:4});

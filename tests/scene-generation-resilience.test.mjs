@@ -155,12 +155,6 @@ test('a long stretch of narration over one image is pointed out',()=>{
  const r=compile((x,s)=>{allInA(x,s);s.states=[s.states[0]];},longDraft);
  assert.match(r.notes,/A: holds one image for 34s of narration/);
 });
-test('the request asks for a new visual state as the narration moves on',async()=>{
- const {scenePlanningPrompt}=await import('../app/server/creative/staged.mjs');
- const prompt=scenePlanningPrompt(draft,draft.scenes[0],p,config);
- assert.match(prompt,/new visual state about every sentence or two of narration/);
- assert.doesNotMatch(prompt,/within 500 characters per shot/);
-});
 
 // Regenerating a scene that has a frame the user edited by hand.
 const editedDraft=(shotIndex=0,prepare)=>{

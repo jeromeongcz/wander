@@ -43,18 +43,6 @@ test('baseline: full-frame occurrences have no legacy quality cap and are not un
  assert.equal(shotMotionSummary([{sequences:[sequence],motionIntents:[]}]).fullFrameStates,24);
  // Authored occurrences are not deduplicated artwork requirements here.
 });
-test('baseline: staged scene schema retains 24-state ceiling and optional brief instructions',()=>{
- const {draft,scene,project}=planningFixture();
- const stateSchema=scenePlanningSchema(draft,scene).properties.shots.items.properties.states;
- assert.equal(stateSchema.minItems,1);assert.equal(stateSchema.maxItems,24);
- const fields={'Motion complexity':'Deliberate physical progression','Asset generation budget':'12','Local generation time preference':'20'};
- const config={...configDefault,shotsPerScene:2,details:{research:'automatic',fields}};
- const prompt=scenePlanningPrompt(draft,scene,project,config);
- for(const value of Object.values(fields))assert.ok(prompt.includes(value));
- assert.match(prompt,/Use 2 shots/);
- assert.match(prompt,/distinct state transition/);
- assert.equal(configDefault.motionPlanning,undefined);
-});
 test('baseline: speech binds three-pose mouth assets only with supplied subject-matched cues',()=>{
  const layers=[{id:'whole',kind:'background',subjectId:'mateo',frames:[{},{}]},
   {id:'mouth',kind:'mouth',subjectId:'mateo',frames:[{},{},{}]}];

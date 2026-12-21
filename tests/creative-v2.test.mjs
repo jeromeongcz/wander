@@ -733,12 +733,11 @@ test('four-scene planning batches preserve saved work, resume missing scenes and
       const brief=JSON.parse(prompt.slice(prompt.lastIndexOf('\n')+1)),s=brief.scene;
         const shotSchema=schema.properties.shots.items.properties;
       assert.deepEqual(shotSchema.characterIds.items.enum,brief.characters.map(x=>x.id));
-      assert.deepEqual(shotSchema.states.items.properties.visibleSubjectIds.items.enum,
-        [...brief.characters,...brief.props,...brief.environment].map(x=>x.id));
+      assert.ok(shotSchema.stage);
     requests.push(s.title);
       const invalid=failThird&&s.title==='Scene 3';
       if(invalid)failThird=false;
-      result={objective:s.beat,emotion:'Quiet',style:[],shots:[{title:s.title+' wide',seconds:s.seconds-(invalid?4:0),fields:[{key:'Objective',value:s.beat},{key:'Framing',value:'Wide view'}],characterIds:brief.characters.map(x=>x.id),objectIds:[],camera:'Static',narrationWords:s.narration.trim().split(/\s+/).length,dialogueLines:s.dialogue.length,states:[{at:0,description:'Complete forest view',change:'new-composition',preserve:'Same forest',visibleSubjectIds:[brief.environment[0].id],focus:'Forest',framing:'Wide view',visibleText:''}],movements:[]}]};
+      result={objective:s.beat,emotion:'Quiet',style:[],shots:[{title:s.title+' wide',seconds:s.seconds-(invalid?4:0),fields:[{key:'Objective',value:s.beat},{key:'Framing',value:'Wide view'}],characterIds:brief.characters.map(x=>x.id),objectIds:[],camera:'Static',narrationWords:s.narration.trim().split(/\s+/).length,dialogueLines:s.dialogue.length,stage:{environment:'forest',effect:'none',camera:'static',actors:brief.characters.map((x,i)=>({id:x.id,x:i*2-1,face:1,scale:1,color:'#d5a64e'})),actions:[],props:[],objects:[],comic:[],crowd:null}}]};
     }
     if(legacySpeech){
       for(const shot of result.shots){

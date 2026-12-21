@@ -33,14 +33,14 @@ test('invalid versions, extra fields, missing fields and invalid types cannot en
   assert.throws(()=>settingsInput({...config,motionPlanning:value}),/Invalid Motion & Animation settings/);
  }
 });
-test('selected motion preferences affect planning prompts, not script/scene receipts or existing authored content',()=>{
+test('selected motion preferences change neither the stage request nor script/scene receipts or existing authored content',()=>{
  const draft=planned(),before=structuredClone(draft),next={...config,motionPlanning:motionPlanningDefaults},scene=draft.scenes[0];
  assert.equal(scriptFingerprint(draft,project,next),scriptFingerprint(draft,project,config));
  assert.equal(sceneBasis(draft,scene,project,next),sceneBasis(draft,scene,project,config));
  assert.deepEqual(stagedStatus(draft,project,next),stagedStatus(draft,project,config));
  assert.equal(narrativePrompt(project,next,null,null),narrativePrompt(project,config,null,null));
- assert.notEqual(scenePlanningPrompt(draft,scene,project,next),scenePlanningPrompt(draft,scene,project,config));
- assert.match(scenePlanningPrompt(draft,scene,project,next),/"stateMode":"adaptive"/);
+ // Stage planning needs no picture budget, so the stored preference no longer changes the request.
+ assert.equal(scenePlanningPrompt(draft,scene,project,next),scenePlanningPrompt(draft,scene,project,config));
  assert.deepEqual(draft,before);
 });
 test('full-plan, scene refinement, shot refinement and scoped repair share guidance; identity/text scopes do not',()=>{
@@ -108,7 +108,6 @@ test('versioned settings survive restart, reach planning, and preserve approved 
  assert.equal(restored.config.details.fields['Motion complexity'],'Keep the old text verbatim');
  // A new scene request uses the selected settings; it does not reuse an old incompatible request.
  await generate({stage:'scene-shots',sceneId,force:true});
- assert.match(requests.at(-1),/"stateMode":"adaptive"/);
  assert.equal(requests.slice(0,2).some(p=>p.includes('Motion & Animation planning preferences:')),false);
  const now=await read(),disabled={...now.config};delete disabled.motionPlanning;
  assert.equal((await f.post(base+'/config',{version:now.version,config:disabled})).status,200);
