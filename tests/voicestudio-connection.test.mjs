@@ -47,3 +47,13 @@ test('VoiceStudio API responses validate shape, content type and request path', 
   assert.equal(adapter.id, 'voicestudio');
   assert.equal((await adapter.capabilities()).speechGeneration, true);
 });
+
+// VoiceStudio stores a transcript with Windows line endings and can garble characters such as a dash; that is still the same profile.
+test('a profile matches when only line endings or garbled symbols differ, and not when the words differ', async () => {
+  const stored = 'Sample Tagalog Narration \u9226\udc94 Mystery\r\nAlas-dose na ng gabi.';
+  const fetchFn = async () => new Response(JSON.stringify([{ id: 'p1', name: 'Pedro', ref_text: stored }]), { headers: { 'content-type': 'application/json' } });
+  const client = createVoiceStudioConnection({ fetchFn });
+  await client.assertProfileMatches({ id: 'p1', name: 'Pedro', transcript: 'Sample Tagalog Narration \u2014 Mystery\nAlas-dose na ng gabi.' });
+  await assert.rejects(client.assertProfileMatches({ id: 'p1', name: 'Pedro', transcript: 'Sample Tagalog Narration \u2014 Mystery\nAlas-dose na ng umaga.' }), /same reference profile/);
+  await assert.rejects(client.assertProfileMatches({ id: 'p1', name: 'Other', transcript: 'Sample Tagalog Narration \u2014 Mystery\nAlas-dose na ng gabi.' }), /same reference profile/);
+});

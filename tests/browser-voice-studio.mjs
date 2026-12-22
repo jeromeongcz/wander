@@ -107,3 +107,19 @@ test('a cloned voice narrates a script, and the narration can be downloaded', as
   assert.equal(download.status, 200);
   assert.ok((await download.arrayBuffer()).byteLength > 1000, 'the download is the narration audio');
 });
+
+test('a Tagalog voice starts a narration in Tagalog', async t => {
+  const { page } = await open(t, 390, studio());
+  await page.getByLabel('Video or audio file of the voice').setInputFiles(file);
+  await page.getByLabel(/What is said in the sample/).waitFor({ timeout: 30000 });
+  await page.getByLabel('Voice name', { exact: true }).fill('Narrator');
+  await page.locator('label', { hasText: /^Language/ }).locator('select').selectOption('tl');
+  await page.getByLabel(/own voice, or I have/).check();
+  await page.getByRole('button', { name: 'Create voice' }).click();
+  await page.getByRole('tab', { name: 'Voice Profiles', exact: true }).click();
+  await page.getByRole('heading', { name: 'Narrator' }).waitFor();
+  await page.getByRole('tab', { name: 'Narration', exact: true }).click();
+  const narration = page.locator('.audio-narration');
+  await narration.getByLabel('Title', { exact: true }).waitFor();
+  assert.equal(await narration.locator('select').nth(1).inputValue(), 'tl', 'the language follows the voice');
+});

@@ -58,6 +58,12 @@ export async function discoverLocalVoiceStudio({ fetchFn = fetch, timeoutMs = 12
 /** Local-only VoiceStudio API client. Auth is injected by the caller; this module never reads browser cookies or stores credentials. */
 // A cloned sentence takes about five minutes on a computer without a graphics card, so a sentence may take far longer than a request normally would; Cancel still stops it.
 const SPEAK_TIMEOUT_MS = 20 * 60_000;
+/**
+ * VoiceStudio keeps a transcript with Windows line endings and can garble symbols such as a dash, so compare the plain letters, digits and
+ * punctuation with spacing ignored. shortcut: a transcript with no plain characters at all is compared exactly, and a changed symbol alone is not noticed.
+ */
+const plain = value => String(value ?? '').replace(/[^\x21-\x7e]+/g, ' ').replace(/\s+/g, ' ').trim();
+const sameTranscript = (kept, expected) => kept === expected || (plain(expected) !== '' && plain(kept) === plain(expected));
 export function createVoiceStudioConnection({ baseUrl = DEFAULT_BASE, fetchFn = fetch, timeoutMs = 5_000, authorization = null } = {}) {
   const base = safeBase(baseUrl);
   async function request(path, { method = 'GET', body, signal, response = 'json', timeout: requestTimeoutMs = timeoutMs } = {}) {
@@ -111,7 +117,7 @@ export function createVoiceStudioConnection({ baseUrl = DEFAULT_BASE, fetchFn = 
       if (typeof id !== 'string' || !/^[A-Za-z0-9_-]{1,64}$/.test(id)) throw new TypeError('Invalid VoiceStudio profile identity.');
       const profiles = await request('/profiles');
       const profile = Array.isArray(profiles) ? profiles.find(item => item.id === id) : null;
-      if (!profile || profile.name !== name || profile.ref_text !== transcript) throw Object.assign(new Error('The connected VoiceStudio service does not contain the same reference profile. Recreate and verify it from WanderHub before generating; WanderHub will not use another profile with a matching ID.'), { status: 409 });
+      if (!profile || profile.name !== name || !sameTranscript(profile.ref_text, transcript)) throw Object.assign(new Error('The connected VoiceStudio service does not contain the same reference profile. Recreate and verify it from WanderHub before generating; WanderHub will not use another profile with a matching ID.'), { status: 409 });
       return { id, name };
     },
     assertModelActive: async ({ repoId, engineId }) => {

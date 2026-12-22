@@ -5,7 +5,7 @@ import { Progress } from './progress.tsx';
 import type { Job } from '../shared/model.ts';
 
 type Speaker = { name: string; versionId: string; custom: boolean; voice: { name: string; version: number; approved: boolean } | null; sentences: number };
-type Voice = { id: string; label: string };
+type Voice = { id: string; label: string; language: string };
 type Segment = { id: string; position: number; speaker: string | null; text: string; paragraph: number; clipId: string | null; pendingClipId: string | null; state: 'ready' | 'waiting' | 'empty'; seed: number | null; voiceChanged: boolean };
 type Take = { id: string; clipId: string; text: string | null; speaker: string | null; rejected: boolean; restorable: boolean };
 type Narration = { id: string; title: string; history: Take[]; versionId: string; language: string; dialogue: boolean; speakers: Speaker[]; text: string; state: 'draft' | 'ready'; finalId: string | null; generating: boolean; voice: { name: string; version: number; approved: boolean } | null; segments: Segment[] };
@@ -93,8 +93,11 @@ export function NarrationStudio({ jobs, onChange, voices: approvedVoices = 0, pr
   const signature = jobs.filter(j => j.scene_id === null).map(j => j.id + j.state + j.stage).join('|');
   useEffect(() => { void load(); }, [load, signature, approvedVoices]);
 
-  const voices = profiles.flatMap(p => p.state === 'archived' ? [] : p.versions.filter(v => v.state === 'approved').map(v => ({ id: v.id, label: `${p.name}, version ${v.version}` })));
+  const voices = profiles.flatMap(p => p.state === 'archived' ? [] : p.versions.filter(v => v.state === 'approved').map(v => ({ id: v.id, label: `${p.name}, version ${v.version}`, language: p.language })));
   const chosen = versionId || voices[0]?.id || '';
+  // A Tagalog voice narrates in Tagalog unless the language is changed afterwards; the narration would otherwise be read as English.
+  const chosenLanguage = voices.find(v => v.id === chosen)?.language;
+  useEffect(() => { if (chosenLanguage === 'tl' || chosenLanguage === 'en') setLanguage(chosenLanguage); }, [chosen, chosenLanguage]);
   const refresh = () => { void load(); onChange(); };
 
   return <div className="panel audio-narration" aria-labelledby="audio-narration-title">

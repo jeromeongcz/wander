@@ -1,3 +1,9 @@
+## Narration: VoiceStudio profile check and Tagalog default (branch fix/voicestudio-profile-match, 2026-12-22)
+
+- Speaking in a voice failed with "The connected VoiceStudio service does not contain the same reference profile" when the transcript had line breaks or a dash: VoiceStudio keeps Windows line endings and can garble symbols, so the exact comparison always failed. The check now compares plain letters, digits and punctuation with spacing ignored; a different name, a different profile id or different words are still refused. Checked against the real "Pedro - Tagalog - Male" profile.
+- Narration's Language now follows the chosen voice (a Tagalog voice starts a Tagalog narration), so Tagalog text is no longer read as English by default; it can still be changed.
+- Checked: new connection test, new 390 px browser test, related voice, audio-production and VoiceStudio test files, typecheck. Not checked: listening to a real Tagalog narration.
+
 ## Tagalog voices can narrate (branch fix/tagalog-voice-narration, 2026-12-22)
 
 - A voice cloned as Tagalog in Voice Cloning was listed in Narration but refused with "Only English has been checked so far, so only English voices can narrate." Narration now accepts English and Tagalog voices; Tagalog narration is still marked experimental. Voice testing and the English-only voice list for videos are unchanged.
