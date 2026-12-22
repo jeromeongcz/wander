@@ -1,3 +1,8 @@
+## The VoiceStudio engine name shows what VoiceStudio is using (branch feature/voicestudio-active-label)
+
+- Voice Cloning's Engine list always said "VoiceStudio (OmniVoice)", whatever VoiceStudio was running. It now reads VoiceStudio's active engine live, so it shows for example "VoiceStudio (VoxCPM2)", and "VoiceStudio (not reachable)" (not selectable, with "VoiceStudio must be open") when VoiceStudio cannot be reached. The list refreshes when the page opens, so reload it after changing the engine in VoiceStudio.
+- Checked: a new test (OmniVoice, VoxCPM2 and unreachable) red then green, plus the VoiceStudio intake tests (29). Not checked: the page on a phone, or creating a voice while VoiceStudio runs VoxCPM2. Creating a voice still needs VoiceStudio to report its active model; at last check VoiceStudio reported none for VoxCPM2, so WanderHub may refuse until it does.
+
 ## Engine first, then voice, in the Audio tab (branch feature/engine-selector)
 
 - The narrator, the "Voice for this scene/shot/line" choice and each character's voice now have two choices: the Engine (VoxCPM2, VoiceStudio, System voices) and then the Voice list of that engine. Cloned voices come from approved voice profiles and list under the engine their approved version was made with, so VoxCPM2 shows the profiles with a VoxCPM2 version and VoiceStudio the ones with a VoiceStudio version. An engine with no approved voice shows "no voices yet" and says to make and approve a profile with it in Audio Production. Changing the engine keeps the same voice profile when it has a version on that engine.

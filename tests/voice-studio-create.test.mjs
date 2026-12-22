@@ -262,3 +262,15 @@ test('a recording that already made a VoxCPM2 voice gets a plain explanation, no
   const draftId = (await intake.prepare(Readable.from([wavOf([['quiet', 1], ['tone', 10], ['quiet', 1]])]), { name: 'v.wav', size: 500_000 })).draftId;
   await assert.rejects(() => intake.create(draftId, { ...body, engine: 'voxcpm2' }), error => error.status === 409 && /voice made from this same recording already exists/.test(error.message) && /Voice Profiles/.test(error.message));
 });
+
+test('the VoiceStudio entry names the engine VoiceStudio is using right now, and says when it cannot be reached', async t => {
+  const extra = voxSetup(t, { state: 'setup' });
+  const { profiles, dir, voiceStudio } = await setup(t);
+  const { createVoiceStudioIntake } = await import('../app/server/audio-production/voice-studio-intake.mjs');
+  const named = async studio => (await createVoiceStudioIntake({ voiceStudio: studio, profiles, tmpRoot: dir, library: extra.library, vox: extra.vox }).engines())[0];
+  assert.equal((await named(voiceStudio)).name, 'VoiceStudio (OmniVoice)');
+  assert.equal((await named({ ...voiceStudio, engineStatus: async () => ({ tts: { active: 'voxcpm2', active_model: null } }) })).name, 'VoiceStudio (VoxCPM2)');
+  const down = await named({ ...voiceStudio, engineStatus: async () => { throw new Error('refused'); } });
+  assert.equal(down.ready, false);
+  assert.match(down.reason, /open/i);
+});
