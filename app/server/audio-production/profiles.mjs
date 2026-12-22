@@ -176,7 +176,7 @@ export function createVoiceProfiles({ store, now = () => Date.now(), dependencie
   const referenceOf = versionId => { const row = get('SELECT source_asset_ids FROM voice_profile_versions WHERE id=?', versionId); return row ? JSON.parse(row.source_asset_ids)[0] ?? null : null; };
   /** The voices a video can newly be narrated in: the approved version of each English voice that is neither archived nor revoked. */
   // A Filipino video can use Tagalog profiles as well as English ones (English stays the checked language); an English video, English only.
-  const offered = (language = 'en') => all(`SELECT v.id, p.name, v.engine, v.model_id AS modelId, p.gender, p.age_group AS ageGroup, p.updated FROM voice_profile_versions v JOIN voice_profiles p ON p.id=v.profile_id
+  const offered = (language = 'en') => all(`SELECT v.id, v.profile_id AS profileId, p.name, v.engine, v.model_id AS modelId, p.gender, p.age_group AS ageGroup, p.updated FROM voice_profile_versions v JOIN voice_profiles p ON p.id=v.profile_id
       WHERE v.state='approved' AND v.revoked_at IS NULL AND p.state='approved' AND (p.language='en' OR p.language LIKE 'en-%' OR (? AND p.language='tl')) ORDER BY p.name, p.created`, language === 'tl' ? 1 : 0);
   /** How a version that something already chose is doing now. Null when it no longer exists. */
   function describe(versionId) {

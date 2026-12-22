@@ -73,4 +73,5 @@ test('a Filipino video is offered approved Tagalog profiles too, an English vide
   assert.deepEqual(profiles.offered().map(v => v.name), ['Ana']);
   assert.deepEqual(profiles.offered('en').map(v => v.name), ['Ana']);
   assert.deepEqual(profiles.offered('tl').map(v => v.name), ['Ana', 'Rolando']);
+  assert.deepEqual(profiles.offered('tl').map(v => v.profileId), ['p-en', 'p-tl'], 'each version says which profile it belongs to, so the engine choices can be grouped');
 });
