@@ -7,6 +7,7 @@ import { Transform } from 'node:stream';
 import { pipeline } from 'node:stream/promises';
 import { operation, probe } from '../export/native.mjs';
 import { AudioProductionError } from './profiles.mjs';
+import { guessTraits } from './voice-traits.mjs';
 
 const FOLDER = 'voice-studio-intake-';
 const MAX_SAMPLE = 18, MIN_SAMPLE = 6;
@@ -73,7 +74,7 @@ export function createVoiceStudioIntake({ voiceStudio, profiles, tmpRoot = tmpdi
     }
     // With wait=false the draft is returned at once and the transcript arrives later (see status); the request's own signal is not used then.
     const draftId = randomUUID(), expiresAt = now() + ttlMs;
-    const draft = { sample: sample.bytes, name: String(name).slice(0, 120), expiresAt, seconds: sample.seconds, state: 'listening', transcript: '', error: null, failure: null };
+    const draft = { sample: sample.bytes, name: String(name).slice(0, 120), expiresAt, seconds: sample.seconds, state: 'listening', transcript: '', error: null, failure: null, guess: (({ gender, ageGroup }) => ({ gender, ageGroup }))(guessTraits(sample.bytes)) };
     draft.done = voiceStudio.transcribe({ audio: sample.bytes, filename: 'sample.wav', signal: wait ? signal : undefined })
       .then(({ text }) => { draft.transcript = text; draft.state = 'ready'; }, error => { draft.state = 'failed'; draft.failure = error; draft.error = friendly(error); });
     drafts.set(draftId, draft);
@@ -93,7 +94,7 @@ export function createVoiceStudioIntake({ voiceStudio, profiles, tmpRoot = tmpdi
   /** The cleaned sample for a draft, or null once it has expired or been discarded. */
   const sample = draftId => live(draftId)?.sample ?? null;
   /** Where a draft is: listening, ready (with the transcript) or failed (with why). Null when it has expired or was discarded. */
-  const status = draftId => { const d = live(draftId); return d ? { state: d.state, transcript: d.transcript, error: d.error, seconds: d.seconds, expiresAt: d.expiresAt } : null; };
+  const status = draftId => { const d = live(draftId); return d ? { state: d.state, transcript: d.transcript, error: d.error, seconds: d.seconds, expiresAt: d.expiresAt, guess: d.guess } : null; };
   const whenReady = draftId => drafts.get(draftId)?.done ?? Promise.resolve();
   const discard = draftId => { drafts.delete(draftId); };
   /** Drops expired drafts and any intake folder a crash left behind. A folder in use is never touched. */
@@ -108,7 +109,7 @@ export function createVoiceStudioIntake({ voiceStudio, profiles, tmpRoot = tmpdi
    * Make the voice: VoiceStudio gets the sample and its transcript, WanderHub records a profile and an approved version that points at it.
    * No library file is made. If the WanderHub record fails, the VoiceStudio profile just made is removed again and the draft is kept for a retry.
    */
-  async function create(draftId, { name, language, transcript, consent } = {}) {
+  async function create(draftId, { name, language, transcript, consent, gender, ageGroup } = {}) {
     const draft = live(draftId) ?? fail(404, 'This sample is no longer available. Upload it again.');
     if (draft.state !== 'ready') fail(409, draft.state === 'listening' ? 'Wait until the sample has been transcribed.' : 'The sample could not be transcribed. Upload it again.');
     const clean = typeof name === 'string' ? name.trim() : '';
@@ -117,6 +118,8 @@ export function createVoiceStudioIntake({ voiceStudio, profiles, tmpRoot = tmpdi
     const words = typeof transcript === 'string' ? transcript.trim() : '';
     if (!words || words.length > 10_000) fail(400, 'The transcript is empty. Type what is said in the sample.');
     if (!consent || consent.confirmed !== true || typeof consent.statement !== 'string' || !consent.statement.trim()) fail(400, 'Confirm that you have permission to use this voice first.');
+    if (gender != null && !['male', 'female'].includes(gender)) fail(400, 'The voice must be male, female, or left empty.');
+    if (ageGroup != null && !['adult', 'child'].includes(ageGroup)) fail(400, 'The age group must be adult, child, or left empty.');
     if (creating.has(draftId)) fail(409, 'This voice is already being created.');
     creating.add(draftId);
     let external = null, profile = null;
@@ -128,7 +131,7 @@ export function createVoiceStudioIntake({ voiceStudio, profiles, tmpRoot = tmpdi
       if (model.license_acceptance?.accepted !== true) fail(409, 'Accept the licence of the VoiceStudio voice model in VoiceStudio first. WanderHub does not accept licences for you.');
       await voiceStudio.assertModelActive({ repoId: model.repo_id, engineId: active });
       external = await voiceStudio.createProfile({ name: clean, audio: draft.sample, filename: 'sample.wav', transcript: words, language: LANGUAGES[language], engine: active });
-      profile = profiles.create({ name: clean, language });
+      profile = profiles.create({ name: clean, language, gender, ageGroup });
       const version = profiles.addVersion(profile.id, { engine: 'voicestudio', engineVersion: 'external', modelId: model.repo_id, modelVersion: model.runtime_revision ?? null,
         externalProfileId: external.id, settings: { modelEngine: active, transcript: words, profileName: clean, language }, sourceAssetIds: [], consent });
       profiles.approve(version.id, { override: true, reason: 'Added in Audio Production from a recording; not listened to yet.' });

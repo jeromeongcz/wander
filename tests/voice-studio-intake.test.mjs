@@ -87,3 +87,11 @@ test('discard drops a draft and sweep removes a leftover intake folder', async t
   assert.equal(intake.sample('nothing'), null);
   assert.doesNotThrow(() => intake.discard('nothing'));
 });
+
+test('a draft carries a guess of the speaker from the sample pitch', skip, async t => {
+  const { intake } = await setup(t);
+  const draft = await intake.prepare(speech(10), { name: 'v.wav', size: 500_000, wait: false });
+  await intake.whenReady(draft.draftId);
+  const status = intake.status(draft.draftId);
+  assert.deepEqual(status.guess, { gender: 'female', ageGroup: 'adult' }, 'the test tone is 220 Hz');
+});

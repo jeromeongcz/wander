@@ -144,3 +144,18 @@ test('a voice made here passes the voice router and speaks', async t => {
   assert.equal(spoken.at(-1)[1].language, 'Tagalog');
   assert.equal(lines[0].provenance.engine, 'voicestudio');
 });
+
+test('create stores the traits that were chosen, not the guess', async t => {
+  const { intake, profiles, draft } = await setup(t);
+  const made = await intake.create(await draft(), { ...body, gender: 'male', ageGroup: 'child' });
+  assert.equal(made.gender, 'male'); assert.equal(made.ageGroup, 'child');
+  assert.equal(profiles.list()[0].ageGroup, 'child');
+  const plain = await intake.create(await draft(), { ...body, name: 'Plain' });
+  assert.equal(plain.gender, null); assert.equal(plain.ageGroup, null);
+});
+
+test('create refuses traits it does not know', async t => {
+  const { intake, calls, draft } = await setup(t);
+  await assert.rejects(intake.create(await draft(), { ...body, gender: 'robot' }), e => e.status === 400);
+  assert.equal(calls.created.length, 0, 'nothing was made in VoiceStudio');
+});
