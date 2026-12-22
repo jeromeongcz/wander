@@ -157,7 +157,9 @@ export function createVoiceStudioConnection({ baseUrl = DEFAULT_BASE, fetchFn = 
       if (!(item.engines ?? []).includes(engineId)) throw Object.assign(new Error('The pinned model does not list the selected VoiceStudio engine.'), { status: 409 });
       const tts = engines.tts;
       const activeModel = typeof tts?.active_model === 'string' ? tts.active_model : '';
-      if (tts?.active !== engineId || !activeModel.includes(repoId)) throw Object.assign(new Error(`VoiceStudio is not using the exact selected model ${repoId}. Select its engine and model in VoiceStudio, then retry. WanderHub will not switch VoiceStudio settings automatically.`), { status: 409 });
+      // An engine that runs in its own process reports no model until it has spoken. It is accepted only when the pinned model is the one installed model that engine can use, so nothing is guessed.
+      const only = !activeModel && (catalog.models ?? []).filter(model => model.installed && (model.engines ?? []).includes(engineId)).length === 1;
+      if (tts?.active !== engineId || !(only || activeModel.includes(repoId))) throw Object.assign(new Error(`VoiceStudio is not using the exact selected model ${repoId}. Select its engine and model in VoiceStudio, then retry. WanderHub will not switch VoiceStudio settings automatically.`), { status: 409 });
       return { repoId, engineId, activeModel };
     },
     installModel: ({ repoId, confirmed = false, target = 'local' } = {}) => {

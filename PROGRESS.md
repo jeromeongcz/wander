@@ -1,3 +1,8 @@
+## VoiceStudio running VoxCPM2 is no longer refused for reporting no model (branch fix/voicestudio-subprocess-model)
+
+- Making a voice while VoiceStudio ran VoxCPM2 failed with "VoiceStudio is not using the exact selected model openbmb/VoxCPM2". VoiceStudio runs VoxCPM2 in its own process and reports no active model until it has spoken, and the check wanted the model name. It now accepts that only when the pinned model is the one installed model the active engine can use; if two installed models could be the one in use it still refuses and tells you to select it in VoiceStudio. A reported model name is checked exactly as before.
+- Checked: a new test (accepted with one model, refused with two; red then green), the existing "someone else's model is rejected" test, and 30 VoiceStudio and voice-router tests. Not checked: actually creating the voice and speaking a line with VoxCPM2 through VoiceStudio (needs the restart and your recording), and the quality of the Tagalog result.
+
 ## The VoiceStudio engine name shows what VoiceStudio is using (branch feature/voicestudio-active-label)
 
 - Voice Cloning's Engine list always said "VoiceStudio (OmniVoice)", whatever VoiceStudio was running. It now reads VoiceStudio's active engine live, so it shows for example "VoiceStudio (VoxCPM2)", and "VoiceStudio (not reachable)" (not selectable, with "VoiceStudio must be open") when VoiceStudio cannot be reached. The list refreshes when the page opens, so reload it after changing the engine in VoiceStudio.

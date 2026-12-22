@@ -157,3 +157,17 @@ test('a VoiceStudio clone step serializes concurrent requests before checking th
   assert.equal(profileCreates, 1, 'only one external VoiceStudio profile was created');
   assert.equal((await f.get('/audio-production/profiles')).body[0].versions.length, 1, 'no duplicate orphaned voice version was left behind');
 });
+
+test('an engine that runs in its own process and reports no active model is accepted only when the pinned model is the one model that engine can use', async () => {
+  const repoId = 'openbmb/VoxCPM2';
+  let models = [{ repo_id: repoId, installed: true, engines: ['voxcpm2'] }];
+  const fetchFn = async url => {
+    const path = new URL(url).pathname;
+    const body = path === '/models' ? { models } : path === '/engines' ? { tts: { active: 'voxcpm2', active_model: null } } : {};
+    return new Response(JSON.stringify(body), { headers: { 'content-type': 'application/json' } });
+  };
+  const client = createVoiceStudioConnection({ fetchFn });
+  assert.equal((await client.assertModelActive({ repoId, engineId: 'voxcpm2' })).repoId, repoId);
+  models = [...models, { repo_id: 'other/VoxCPM2-variant', installed: true, engines: ['voxcpm2'] }];
+  await assert.rejects(client.assertModelActive({ repoId, engineId: 'voxcpm2' }), /will not switch VoiceStudio settings/, 'two models could be the one in use, so it is not guessed');
+});
