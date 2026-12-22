@@ -16,7 +16,7 @@ export function spread(actors,actions){
 }
 
 // The widest each kind of small thing is drawn, against a character about 4.5 tall. Anything else is left as designed.
-const sizes=[[/\beggs?\b|cup|mug|phone|key|coin|money|note\b|letter/i,.75],[/plate|bowl|tin\b|lunch|box|book|pot\b|pan\b|bottle|jar|basket|bag|food|rice|bread|fruit/i,1.05]];
+const sizes=[[/receipt|notice|slip|statement|schedule|bills?\b|form\b|envelope|document|paper/i,.85],[/\beggs?\b|cup|mug|phone|key|coin|money|note\b|letter/i,.75],[/plate|bowl|tin\b|lunch|box|book|ledger|pot\b|pan\b|bottle|jar|basket|bag|food|rice|bread|fruit/i,1.05]];
 const top=1.15;
 export function setDown(props,models,environment){
   const indoor=['room','school'].includes(environment),resting=[];
