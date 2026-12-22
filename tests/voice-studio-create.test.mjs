@@ -252,3 +252,13 @@ test('the engines that can be chosen are listed with a reason when one is not re
   assert.deepEqual(engines.map(e => [e.id, e.ready]), [['voicestudio', true], ['voxcpm2', false]]);
   assert.match(engines[1].reason, /install/i);
 });
+
+test('a recording that already made a VoxCPM2 voice gets a plain explanation, not the library message', async t => {
+  const { profiles, dir, voiceStudio, store } = await setup(t);
+  const extra = voxSetup(t, { store });
+  extra.library.upload = async () => { throw Object.assign(new Error('This exact file is already in the library as “x voice sample.wav”.'), { status: 409 }); };
+  const { createVoiceStudioIntake } = await import('../app/server/audio-production/voice-studio-intake.mjs');
+  const intake = createVoiceStudioIntake({ voiceStudio, profiles, tmpRoot: dir, library: extra.library, vox: extra.vox });
+  const draftId = (await intake.prepare(Readable.from([wavOf([['quiet', 1], ['tone', 10], ['quiet', 1]])]), { name: 'v.wav', size: 500_000 })).draftId;
+  await assert.rejects(() => intake.create(draftId, { ...body, engine: 'voxcpm2' }), error => error.status === 409 && /voice made from this same recording already exists/.test(error.message) && /Voice Profiles/.test(error.message));
+});

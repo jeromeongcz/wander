@@ -142,7 +142,8 @@ export function createVoiceStudioIntake({ voiceStudio, profiles, library = null,
       if (engine === 'voxcpm2') {
         if (!(await engines())[1].ready) fail(409, 'VoxCPM2 is not installed or not ready. Install it in the engine settings first.');
         // VoxCPM2 speaks from a reference recording, so the cleaned sample (not the upload) is kept in the audio library until the voice is deleted.
-        asset = (await library.upload({ name: `${clean} voice sample.wav`, size: draft.sample.length, stream: Readable.from([draft.sample]), contentType: 'audio/wav' })).id;
+        asset = (await library.upload({ name: `${clean} voice sample.wav`, size: draft.sample.length, stream: Readable.from([draft.sample]), contentType: 'audio/wav' })
+          .catch(error => error?.status === 409 && /already in the library/.test(error.message) ? fail(409, 'A voice made from this same recording already exists. Delete it in Voice Profiles first, or choose a different recording.') : Promise.reject(error))).id;
         profile = profiles.create({ name: clean, language, gender, ageGroup });
         const version = profiles.addVersion(profile.id, { engine: 'voxcpm2', engineVersion: VOX_VERSION, modelId: 'openbmb/VoxCPM2', modelVersion: VOX_REVISION,
           settings: { transcript: words, profileName: clean, language }, sourceAssetIds: [asset], consent });
