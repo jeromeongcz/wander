@@ -114,6 +114,14 @@ export function createNarrations({ store, library, profiles, engines, voiceStudi
   const language_ = value => LANGUAGES.includes(value) ? value : fail(400, 'Choose English or Tagalog.');
   const exists = id => !!id && !!get('SELECT 1 FROM audio_library WHERE id=?', id);
   let busyId = null;
+  // Sentences asked for while another is being spoken wait here and run one after the other. shortcut: the line is kept in memory, so a restart empties it; and a queued request that cannot start later (the narration was deleted, the voice removed) is dropped without a message.
+  const queue = [], joinLater = new Set();
+  function idle() {
+    busyId = null;
+    const next = queue.shift();
+    if (next) setTimeout(() => { void generate(next.id, next.body).catch(() => {}).finally(publish); }, 500);
+    else for (const id of joinLater) { joinLater.delete(id); void joinIfComplete(id).catch(() => {}).finally(publish); }
+  }
 
   const segmentsOf = id => all('SELECT * FROM narration_segments WHERE narration_id=? ORDER BY position', id);
   const overrides = id => Object.fromEntries(all('SELECT speaker, version_id FROM narration_voices WHERE narration_id=?', id).map(v => [v.speaker, v.version_id]));
@@ -135,7 +143,7 @@ export function createNarrations({ store, library, profiles, engines, voiceStudi
     return { id: row.id, title: row.title, versionId: row.version_id, text: row.text, created: row.created, updated: row.updated, dialogue: !!row.dialogue, language: row.language,
       speakers: names.map(name => ({ name, versionId: mapped[name] ?? row.version_id, custom: !!mapped[name], voice: voiceOf(mapped[name] ?? row.version_id), sentences: segments.filter(x => x.speaker === name).length })),
       voice: voiceOf(row.version_id), history,
-      segments, finalId, state: finalId && segments.length && segments.every(s => s.clipId) ? 'ready' : 'draft', generating: busyId === row.id };
+      segments, finalId, state: finalId && segments.length && segments.every(s => s.clipId) ? 'ready' : 'draft', generating: busyId === row.id, queued: queue.filter(q => q.id === row.id).length };
   };
   /** The sentence an earlier clip can go back to: same words, same speaker, same language. */
   function slotFor(row, take) {
@@ -286,7 +294,6 @@ export function createNarrations({ store, library, profiles, engines, voiceStudi
 
   async function generate(id, { segmentIds, seed } = {}) {
     const row = need(id);
-    if (busyId) fail(409, 'A narration is already being spoken.');
     const voice = profiles.forGeneration(row.version_id), mapped = overrides(id);
     const reference = voice.sourceAssetIds[0];
     // A voice made in Voice Cloning keeps no recording: VoiceStudio holds its sample, so its clips are made without a reference file.
@@ -300,6 +307,7 @@ export function createNarrations({ store, library, profiles, engines, voiceStudi
     if (segmentIds !== undefined) {
       if (!Array.isArray(segmentIds) || segmentIds.some(s => !segs.some(x => x.id === s))) fail(400, 'Choose sentences from this narration.');
     }
+    if (busyId) { queue.push({ id, body: { segmentIds, seed } }); publish(); return { queued: queue.length }; }
     const redo = new Set(segmentIds ?? []);
     const todo = segs.filter(s => redo.has(s.id) || !exists(s.clip_id) && !exists(s.pending_clip_id));
     if (todo.length === 0 && segs.some(s => !exists(s.clip_id))) fail(409, 'Listen to the sentences that are waiting, then approve or reject them.');
@@ -310,7 +318,7 @@ export function createNarrations({ store, library, profiles, engines, voiceStudi
         // Only the joining is missing: no engine and no heavy job are needed.
         const jobId = jobs.startJob('Narrating', 'Joining the narration', 1);
         void joinSentences(row, voice).then(() => jobs.endJob(jobId, 'completed', 'Finished', null, 1), error => jobs.endJob(jobId, 'failed', 'Joining failed', String(error.message).slice(0, 300)))
-          .finally(() => { busyId = null; publish(); });
+          .finally(() => { idle(); publish(); });
         return { jobId };
       }
       const voiceVersions = todo.map(s => profiles.forGeneration(effective(row, mapped, s)));
@@ -343,7 +351,7 @@ export function createNarrations({ store, library, profiles, engines, voiceStudi
             for (const clipId of created) if (!get('SELECT 1 FROM assets WHERE id=?',clipId)) await rm(join(media,clipId),{force:true}).catch(()=>{});
             if (stopper.signal.aborted) jobs.endJob(jobId,'cancelled','Cancelled',null,created.length);
             else jobs.endJob(jobId,'failed','Narration failed',String(error.message??'VoiceStudio could not generate the narration.').slice(0,300));
-          } finally { studioRun = null; clearInterval(heartbeat); engines.resourceManager?.release(batchId); busyId=null; publish(); }
+          } finally { studioRun = null; clearInterval(heartbeat); engines.resourceManager?.release(batchId); idle(); publish(); }
         })();
         return { jobId };
       }
@@ -361,10 +369,10 @@ export function createNarrations({ store, library, profiles, engines, voiceStudi
             run('UPDATE narration_segments SET pending_clip_id=?, pending_seed=?, pending_version=? WHERE id=?', clipId, seed ?? 23, effective(row, mapped, seg), seg.id);
           });
         },
-        onSettled: () => { if (busyId === id) busyId = null; },
+        onSettled: () => { if (busyId === id) idle(); },
       });
       return started;
-    } catch (error) { busyId = null; throw error; }
+    } catch (error) { idle(); throw error; }
   }
 
   /** Join the approved sentences once every one of them has audio. No engine is involved; the previous joined clip is kept in the history. */
@@ -377,7 +385,7 @@ export function createNarrations({ store, library, profiles, engines, voiceStudi
       const pinned = get('SELECT engine, engine_version FROM voice_profile_versions WHERE id=?', row.version_id);
       await joinSentences(row, { sourceAssetIds: [profiles.referenceOf(row.version_id)], engine: pinned.engine, engineVersion: pinned.engine_version }); jobs.endJob(jobId, 'completed', 'Finished', null, 1); }
     catch (error) { jobs.endJob(jobId, 'failed', 'Joining failed', String(error.message).slice(0, 300)); throw error; }
-    finally { busyId = null; }
+    finally { idle(); }
   }
   function chosen(id, segmentIds) {
     const segs = segmentsOf(id);
@@ -388,7 +396,6 @@ export function createNarrations({ store, library, profiles, engines, voiceStudi
   }
   async function approve(id, { segmentIds } = {}) {
     const row = need(id);
-    if (busyId) fail(409, 'A narration is being spoken. Wait or cancel first.');
     const waiting = chosen(id, segmentIds);
     tx(() => {
       for (const s of waiting) {
@@ -396,12 +403,11 @@ export function createNarrations({ store, library, profiles, engines, voiceStudi
         run('UPDATE narration_segments SET clip_id=pending_clip_id, seed=pending_seed, clip_version=pending_version, pending_clip_id=NULL, pending_seed=NULL, pending_version=NULL WHERE id=?', s.id);
       }
     });
-    await joinIfComplete(id);
+    if (busyId) joinLater.add(id); else await joinIfComplete(id);
     publish(); return view(need(id));
   }
   async function reject(id, { segmentIds } = {}) {
     const row = need(id);
-    if (busyId) fail(409, 'A narration is being spoken. Wait or cancel first.');
     const waiting = chosen(id, segmentIds);
     tx(() => {
       for (const s of waiting) {

@@ -1,3 +1,9 @@
+## Narrate this waits in line; Approve and Reject work during a run (branch feature/narration-queue)
+
+- Pressing **Narrate this** while something is being spoken no longer says "already being spoken": the sentence joins a line and starts when the current job ends. The narration shows "N sentences waiting in line".
+- **Approve** and **Reject** stay clickable while another sentence is being spoken. If the last approval comes during a run, the joining of the whole narration happens when the run ends.
+- Checked: new test (queued request is accepted, shown in the narration, runs after the first job) passes; voice-studio and routes tests pass; type check clean. The line is kept in memory, so a server restart empties it. Not looked at on a phone yet.
+
 ## Narration sentences shown as cards (branch feature/engine-up-front)
 - Each sentence is now a card: number and status (Not spoken yet / Waiting for you / Approved), the sentence text, then a full-width button. Unspoken sentences show a purple **Narrate this**; spoken ones show **Narrate again**.
 - Checked: type check clean; voice-studio browser tests pass. The two audio-narration/dialogue browser tests time out on "Waiting for approval" with or without this change (they fail before the button). Not looked at on a real phone yet.
