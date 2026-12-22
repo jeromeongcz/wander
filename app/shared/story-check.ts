@@ -45,3 +45,8 @@ export function storyCheck(draft: StoryDraft, config: { language: string; cutawa
   if (unsettled) out.push({ id: 'identity', level: 'note', text: `${unsettled} look${unsettled === 1 ? ' is' : 's are'} not approved or locked yet (characters, places, props). Approve them in Visual Identity before planning shots so faces and rooms do not drift.` });
   return out;
 }
+
+/** What the popup after a new script shows: the findings, and whether cutaways would help with any of them. */
+export function suggestionsFor(found: Finding[]) {
+  return { show: found.length > 0, findings: found, canAddCutaways: found.some(f => ['one-place', 'alike', 'no-cutaways', 'flat-pacing'].includes(f.id)) };
+}

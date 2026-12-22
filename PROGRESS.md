@@ -1,3 +1,8 @@
+## Suggestions popup after a script is generated (branch feature/story-suggestions-popup)
+
+- When a script is generated or regenerated and saved, a small panel opens at the bottom of the screen with what the Story check found (same findings as the check above the script). If cutaways would help (one place, alike scenes, none yet, flat pacing) it has an **Add cutaways** button; Close dismisses it. It stays quiet when nothing is found, and it is not shown for edits you make yourself. It does not block the page.
+- Checked: new test for the popup rule, 13 story and cutaway tests, type check and build pass; the creative browser test still fails only on its Windows file-lock cleanup, as before this change. Not checked: the panel itself on a phone or after a real generation (no fake-provider test for the trigger). The Motion & Animation browser tests fail with or without this change.
+
 ## Add cutaways to an existing script, and more story checks (branch fix/single-place-areas)
 
 - New **Add cutaways** control on the script screen (before the script is approved): choose 1 to 6, confirm, and the AI adds that many 5 to 8 second narrated scenes in other places between the existing scenes (new stage `script-cutaways`). Existing scenes keep their words; the room comes from taking seconds off the longest scenes, so the total length is unchanged. Cutaways have no dialogue and no new speakers, and the script needs approving again.
