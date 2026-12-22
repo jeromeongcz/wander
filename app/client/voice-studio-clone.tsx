@@ -4,7 +4,9 @@ import { Progress } from './progress.tsx';
 import './voice-studio-clone.css';
 
 type Draft = { draftId: string; seconds: number; jobId?: string };
-type Status = { state: 'listening' | 'ready' | 'failed'; transcript: string; error: string | null; seconds: number };
+type Gender = '' | 'male' | 'female'; type Age = '' | 'adult' | 'child';
+type Status = { state: 'listening' | 'ready' | 'failed'; transcript: string; error: string | null; seconds: number; guess?: { gender: Gender | null; ageGroup: Age | null } };
+const OWN = 'This is my own voice.', GUARDIAN = 'I am this child\u2019s parent or guardian and give permission to clone this voice.';
 const MAX = 500 * 1024 * 1024;
 const kinds: Record<string, string> = { wav: 'audio/wav', mp3: 'audio/mpeg', m4a: 'audio/mp4', flac: 'audio/flac', ogg: 'audio/ogg', mp4: 'video/mp4', mov: 'video/quicktime', webm: 'video/webm' };
 const message = (e: unknown) => e instanceof Error ? e.message : 'That did not work.';
@@ -15,7 +17,8 @@ export function VoiceStudioClone({ onCreated }: { onCreated: (name: string) => v
   const [draft, setDraft] = useState<Draft | null>(null);
   const [status, setStatus] = useState<Status | null>(null);
   const [name, setName] = useState(''), [language, setLanguage] = useState<'en' | 'tl'>('en'), [transcript, setTranscript] = useState('');
-  const [permission, setPermission] = useState(false), [statement, setStatement] = useState('This is my own voice.');
+  const [permission, setPermission] = useState(false), [statement, setStatement] = useState(OWN);
+  const [gender, setGender] = useState<Gender>(''), [age, setAge] = useState<Age>(''), [guessed, setGuessed] = useState(false);
   const [busy, setBusy] = useState(false), [error, setError] = useState(''), [made, setMade] = useState('');
   const xhr = useRef<XMLHttpRequest | null>(null);
 
@@ -25,14 +28,16 @@ export function VoiceStudioClone({ onCreated }: { onCreated: (name: string) => v
     let alive = true;
     const look = async () => {
       try { const next = await request<Status>('/audio-production/voice-studio/intake/' + draft.draftId); if (!alive) return;
-        setStatus(next); if (next.state === 'ready') setTranscript(next.transcript); }
+        setStatus(next);
+        if (next.state === 'ready') { setTranscript(next.transcript); setGender(next.guess?.gender ?? ''); setAge(next.guess?.ageGroup ?? ''); setGuessed(!!(next.guess?.gender || next.guess?.ageGroup)); if (next.guess?.ageGroup === 'child') setStatement(GUARDIAN); } }
       catch (e) { if (alive) { setError(message(e)); setDraft(null); setStatus(null); } }
     };
     void look(); const timer = setInterval(look, 1500);
     return () => { alive = false; clearInterval(timer); };
   }, [draft, status?.state]);
 
-  const reset = () => { setDraft(null); setStatus(null); setTranscript(''); setName(''); setPermission(false); setError(''); };
+  const reset = () => { setDraft(null); setStatus(null); setTranscript(''); setName(''); setPermission(false); setError(''); setGender(''); setAge(''); setGuessed(false); setStatement(OWN); };
+  const pickAge = (value: Age) => { setAge(value); setGuessed(false); setStatement(current => value === 'child' ? GUARDIAN : current === GUARDIAN ? OWN : current); };
   const pick = async (file: File | undefined) => {
     if (!file) return;
     setError(''); setMade('');
@@ -49,7 +54,7 @@ export function VoiceStudioClone({ onCreated }: { onCreated: (name: string) => v
     if (!draft) return;
     setBusy(true); setError('');
     try {
-      await request('/audio-production/voice-studio/intake/' + draft.draftId + '/create', { name: name.trim(), language, transcript: transcript.trim(), consent: { confirmed: permission, statement: statement.trim() } });
+      await request('/audio-production/voice-studio/intake/' + draft.draftId + '/create', { name: name.trim(), language, transcript: transcript.trim(), gender: gender || null, ageGroup: age || null, consent: { confirmed: permission, statement: statement.trim() } });
       setMade(name.trim()); onCreated(name.trim()); reset();
     } catch (e) { setError(message(e)); } finally { setBusy(false); }
   };
@@ -76,6 +81,11 @@ export function VoiceStudioClone({ onCreated }: { onCreated: (name: string) => v
         <label>Voice name<input value={name} maxLength={80} onChange={e => setName(e.target.value)} /></label>
         <label>Language<select value={language} onChange={e => setLanguage(e.target.value as 'en' | 'tl')}><option value="en">English</option><option value="tl">Tagalog</option></select></label>
       </div>
+      <div className="voice-studio-row">
+        <label>Voice<select aria-label="Voice" value={gender} onChange={e => { setGender(e.target.value as Gender); setGuessed(false); }}><option value="">Not specified</option><option value="male">Male</option><option value="female">Female</option></select></label>
+        <label>Age<select aria-label="Age" value={age} onChange={e => pickAge(e.target.value as Age)}><option value="">Not specified</option><option value="adult">Adult</option><option value="child">Child</option></select></label>
+      </div>
+      {guessed && <p className="muted voice-studio-note">Guessed from the sample, please check.</p>}
       <label>What is said in the sample (fix any mistakes)<textarea rows={5} value={transcript} maxLength={10000} onChange={e => setTranscript(e.target.value)} /></label>
       <label className="voice-studio-check"><input type="checkbox" checked={permission} onChange={e => setPermission(e.target.checked)} /> This is my own voice, or I have the speaker’s permission to clone it.</label>
       <label>Permission statement<input value={statement} maxLength={500} onChange={e => setStatement(e.target.value)} /></label>

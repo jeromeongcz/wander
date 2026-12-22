@@ -20,3 +20,5 @@
 .voice-profile-state.approved{border-color:color-mix(in srgb,var(--accent) 60%,var(--border))}
 .voice-profiles-empty{display:grid;gap:8px;justify-items:start}
 @media(max-width:640px){.voice-studio-row{grid-template-columns:minmax(0,1fr)}}
+.voice-profile-traits{font-size:.78rem;font-weight:700;padding:3px 9px;border-radius:999px;background:color-mix(in srgb,var(--accent) 16%,var(--surface))}
+.voice-profile-rename select{flex:0 1 auto}
