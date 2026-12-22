@@ -29,6 +29,8 @@ import {captionSizes} from '../../shared/export-look.ts';
 import {normalizeDelivery,defaultDelivery} from '../audio/delivery.mjs';
 import {audioKey,wordsKey,cloneVersionOf,legacyAudioKey,takeSpec,compareTake,buildAudio,auditionSpeech,bindMouth,mixTracks,localVoices,narrationVoiceKey,voiceOptions,englishVoiceEngine} from './audio.mjs';
 import {compileShots} from './assemble.mjs';
+import {narratorOf} from '../creative/staged.mjs';
+import {rankNarrators,systemVoiceGender} from './narrator-pick.mjs';
 import {measureSpeech,withoutDeadAir,planFit,renderFit,retime,MIN_SPEED,MAX_SPEED,MIN_SECONDS} from './narration-fit.mjs';
 import {createHash,randomUUID} from 'node:crypto';
 import {readFile,writeFile,rename,rm,stat} from 'node:fs/promises';
@@ -1714,14 +1716,34 @@ export function createSequenceProduction({store,creative,imagegen,publish,media,
     for(const [scope,target] of overrideTargets(q,seq)){
       if(scope==='project'){
         const own=get('SELECT voice FROM sequence_voices WHERE project_id=? AND identity=?',id,identity)?.voice;
-        if(own)return {voice:own,from:identity===narrationVoiceKey?'narrator':'character'};
+        if(own){const auto=identity===narrationVoiceKey&&get('SELECT voice FROM sequence_voices WHERE project_id=? AND identity=?',id,autoNarratorKey)?.voice===own;
+          return {voice:own,from:auto?'automatic':identity===narrationVoiceKey?'narrator':'character'};}
       }
       const found=overrides.get(scope+'\n'+target);
       if(found)return {voice:found,from:scope};
     }
     return {voice:localVoices[0],from:'default'};
   }
+  const autoNarratorKey='@narrator-auto';
+  /**
+   * Once, when the story names its narrator and nobody has chosen a narrator voice or recorded anything yet, picks the best approved voice
+   * and saves it as the narrator's, with a second row that remembers it was picked automatically (the label goes when the voice is changed).
+   */
+  function autoNarrator(id,loaded){
+    if(!voices?.offered||get('SELECT 1 AS found FROM sequence_voices WHERE project_id=? AND identity=?',id,narrationVoiceKey))return;
+    const narrator=narratorOf(loaded.draft);
+    if(!narrator.gender&&!narrator.ageGroup)return;
+    if(!loaded.shots.some(q=>q.sequences.some(s=>s.method==='audio'&&s.kind==='narration'))||get('SELECT 1 AS found FROM sequence_audio WHERE project_id=?',id))return;
+    const cloned=voices.offered().map(v=>({id:'clone:'+v.id,gender:v.gender,ageGroup:v.ageGroup,updated:v.updated}));
+    const system=voiceOptions().map(v=>({id:v.id,gender:systemVoiceGender(v.id)})).filter(v=>v.gender);
+    for(const voice of rankNarrators(narrator,{cloned,system})){
+      try{checkChoice(loaded,voice,null);}catch{continue;}
+      tx(()=>{for(const identity of [narrationVoiceKey,autoNarratorKey])run('INSERT INTO sequence_voices VALUES (?,?,?) ON CONFLICT(project_id,identity) DO NOTHING',id,identity,voice);});
+      return;
+    }
+  }
   function audioRows(id,loaded,scope){
+    autoNarrator(id,loaded);
     const {shots,config}=loaded;
     return shots.filter(q=>(!scope.sceneId||q.sceneId===scope.sceneId)&&(!scope.shotId||q.id===scope.shotId)).flatMap(q=>q.sequences.filter(s=>s.method==='audio'&&(!scope.sequenceId||s.id===scope.sequenceId)).map(seq=>{
       const identity=seq.kind==='narration'?narrationVoiceKey:seq.kind==='dialogue'?seq.subjectId:null;
@@ -1838,6 +1860,7 @@ export function createSequenceProduction({store,creative,imagegen,publish,media,
     checkChoice(loaded,body.voice,get('SELECT voice FROM sequence_voices WHERE project_id=? AND identity=?',id,item.identity)?.voice);
     if(lock.holder())throw err(409,'Wait for the active media job to finish before changing the voice.');
     run('INSERT INTO sequence_voices VALUES (?,?,?) ON CONFLICT(project_id,identity) DO UPDATE SET voice=excluded.voice',id,item.identity,body.voice);
+    if(item.identity===narrationVoiceKey)run('DELETE FROM sequence_voices WHERE project_id=? AND identity=?',id,autoNarratorKey);
     invalidate(id);publish();return {voice:body.voice};
   }
   /** A voice for the whole video, a scene, a shot or one line. null removes it, so the line falls back to the next one. */

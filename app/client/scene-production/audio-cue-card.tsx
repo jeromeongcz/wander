@@ -34,7 +34,7 @@ function DirectionEditor({production,cue}:{production:Production;cue:Cue}){
 }
 
 const scopeNames={cue:'This line',shot:'This shot',scene:'This scene',project:'Whole video, where no narrator or character voice is chosen'};
-const fromNames={cue:'set for this line',shot:'set for this shot',scene:'set for this scene',project:'the default for this video',narrator:'the narrator',character:'this character’s voice',default:'no voice chosen yet'};
+const fromNames={cue:'set for this line',shot:'set for this shot',scene:'set for this scene',project:'the default for this video',narrator:'the narrator',automatic:'picked automatically for the narrator',character:'this character’s voice',default:'no voice chosen yet'};
 
 /** Which voice this line speaks in and why, with a way to give the line, its shot, its scene or the video another one. */
 function LineVoice({production,cue}:{production:Production;cue:Cue}){
