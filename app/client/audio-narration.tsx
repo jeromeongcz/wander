@@ -8,7 +8,7 @@ type Speaker = { name: string; versionId: string; custom: boolean; voice: { name
 type Voice = { id: string; label: string; language: string; engine?: string };
 type Segment = { id: string; position: number; speaker: string | null; text: string; paragraph: number; clipId: string | null; pendingClipId: string | null; state: 'ready' | 'waiting' | 'empty'; seed: number | null; voiceChanged: boolean };
 type Take = { id: string; clipId: string; text: string | null; speaker: string | null; rejected: boolean; restorable: boolean };
-type Narration = { id: string; title: string; history: Take[]; versionId: string; language: string; dialogue: boolean; speakers: Speaker[]; text: string; state: 'draft' | 'ready'; finalId: string | null; generating: boolean; voice: { name: string; version: number; approved: boolean } | null; segments: Segment[] };
+type Narration = { id: string; title: string; history: Take[]; versionId: string; language: string; dialogue: boolean; speakers: Speaker[]; text: string; state: 'draft' | 'ready'; finalId: string | null; generating: boolean; queued: number; voice: { name: string; version: number; approved: boolean } | null; segments: Segment[] };
 type Profile = { id: string; name: string; language: string; state: string; versions: { id: string; version: number; state: string; engine: string }[] };
 
 const file = (id: string) => `/api/audio-production/library/${id}/file`;
@@ -22,7 +22,7 @@ function NarrationCard({ n, voices, jobs, jobId, onJob, onChange, onError }: { n
   const [busy, setBusy] = useState(false);
   const job = jobId ? jobs.find(j => j.id === jobId) : undefined, running = n.generating || job?.state === 'running';
   const act = async (work: () => Promise<unknown>) => { setBusy(true); onError(''); try { await work(); onChange(); } catch (e) { onError(e instanceof Error ? e.message : 'That did not work.'); } finally { setBusy(false); } };
-  const speak = (body: object) => act(async () => { const started = await request<{ jobId: string }>(`/audio-production/narrations/${n.id}/generate`, body); onJob(started.jobId); });
+  const speak = (body: object) => act(async () => { const started = await request<{ jobId?: string; queued?: number }>(`/audio-production/narrations/${n.id}/generate`, body); if (started.jobId) onJob(started.jobId); });
   const missing = n.segments.filter(s => s.state === 'empty').length, waiting = n.segments.filter(s => s.state === 'waiting').length;
   const decide = (what: 'approve' | 'reject' | 'restore', body: object) => act(() => request(`/audio-production/narrations/${n.id}/${what}`, body));
   const changed = text !== n.text;
@@ -45,10 +45,11 @@ function NarrationCard({ n, voices, jobs, jobId, onJob, onChange, onError }: { n
       {running ? <button type="button" onClick={() => void act(() => request(`/audio-production/narrations/${n.id}/cancel`, {}))}>Cancel</button>
         : (missing > 0 || !waiting) && <button type="button" className={waiting ? '' : 'primary'} disabled={busy || changed || (missing === 0 && n.state === 'ready')} onClick={() => void speak({})}>
           {n.state === 'ready' ? 'Spoken' : missing === n.segments.length ? 'Speak the narration' : `Speak ${missing || 'the'} missing sentence${missing === 1 ? '' : 's'}`}</button>}
-      {!running && waiting > 0 && <button type="button" className="primary" disabled={busy || changed} onClick={() => void decide('approve', {})}>{waiting === 1 ? 'Approve the new sentence' : `Approve all ${waiting} sentences`}</button>}
+      {waiting > 0 && <button type="button" className="primary" disabled={busy || changed} onClick={() => void decide('approve', {})}>{waiting === 1 ? 'Approve the new sentence' : `Approve all ${waiting} sentences`}</button>}
       <button type="button" disabled={busy || running} onClick={() => { if (window.confirm(`Delete “${n.title}” and its audio? The voice and its samples stay.`)) void act(() => request(`/audio-production/narrations/${n.id}`, {}, 'DELETE')); }}>Delete</button>
     </div>
     {!running && waiting > 0 && <p className="audio-note">Listen below before you approve. {n.finalId ? 'The narration keeps playing as it is until you do.' : 'The whole narration is put together once every sentence is approved.'}</p>}
+    {n.queued > 0 && <p role="status" className="muted">{n.queued} sentence{n.queued === 1 ? '' : 's'} waiting in line. {running ? 'They start when this one ends.' : 'Starting now.'}</p>}
     {running && <div role="status"><Progress label={job?.stage ?? 'Working'} done={job?.done} total={job?.total} /></div>}
     {!running && job?.state === 'failed' && <p role="alert" className="audio-error">{job.detail ?? 'The narration failed.'} The sentences that finished were kept.</p>}
     {!running && job?.state === 'cancelled' && <p role="status" className="muted">Cancelled. The sentences that finished were kept.</p>}
@@ -61,9 +62,9 @@ function NarrationCard({ n, voices, jobs, jobId, onJob, onChange, onError }: { n
         <span className="sentence-text">{s.speaker && <strong>{s.speaker}: </strong>}{s.text}</span>
         {s.clipId && <div className="narration-take"><span className="muted">{s.pendingClipId ? 'Approved now' : 'Approved'}{s.voiceChanged ? ', in the earlier voice' : ''}</span><audio controls preload="none" src={file(s.clipId)} aria-label={`Play sentence ${s.position + 1}`} /></div>}
         {s.pendingClipId ? <div className="narration-take" data-waiting><span className="muted">New, waiting for you</span><audio controls preload="none" src={file(s.pendingClipId)} aria-label={`Play new sentence ${s.position + 1}`} />
-          <div className="inline"><button type="button" className="primary" disabled={busy || running} onClick={() => void decide('approve', { segmentIds: [s.id] })}>Approve</button><button type="button" disabled={busy || running} onClick={() => void decide('reject', { segmentIds: [s.id] })}>Reject</button></div></div>
+          <div className="inline"><button type="button" className="primary" disabled={busy} onClick={() => void decide('approve', { segmentIds: [s.id] })}>Approve</button><button type="button" disabled={busy} onClick={() => void decide('reject', { segmentIds: [s.id] })}>Reject</button></div></div>
           : null}
-        <button type="button" className={s.clipId || s.pendingClipId ? '' : 'primary'} disabled={busy || running || changed} onClick={() => void speak({ segmentIds: [s.id], seed: Math.floor(Math.random() * 1_000_000) })}>{s.clipId || s.pendingClipId ? 'Narrate again' : 'Narrate this'}</button>
+        <button type="button" className={s.clipId || s.pendingClipId ? '' : 'primary'} disabled={busy || changed} onClick={() => void speak({ segmentIds: [s.id], seed: Math.floor(Math.random() * 1_000_000) })}>{s.clipId || s.pendingClipId ? 'Narrate again' : 'Narrate this'}</button>
       </li>)}</ol></details>
     {n.history.length > 0 && <details className="narration-history"><summary>Earlier audio ({n.history.length})</summary>
       <ul className="narration-segments">{n.history.map(h => <li key={h.id}>

@@ -338,3 +338,39 @@ test('a narration spoken through VoiceStudio can be cancelled, keeps what was fi
   await f.post(`/audio-production/narrations/${narration.id}/cancel`, {});
   await until(async () => (await f.state()).jobs.find(item => item.id === again.body.jobId && item.state !== 'running'), 'the second job did not stop');
 });
+
+test('Narrate this while a narration is being spoken waits in line and runs when the first one ends', async t => {
+  const repoId = 'k2-fsa/OmniVoice', modelEngine = 'omnivoice', externalProfileId = 'ext_q', transcript = 'Hello from my voice.';
+  const bytes = wavOf([['tone', 0.4]]);
+  let calls = 0, release;
+  const json = value => new Response(JSON.stringify(value), { headers: { 'content-type': 'application/json' } });
+  const fetchFn = (url, init = {}) => {
+    const path = new URL(url).pathname;
+    if (path === '/health') return json({ status: 'ok' });
+    if (path === '/models') return json({ models: [{ repo_id: repoId, installed: true, engines: [modelEngine] }] });
+    if (path === '/engines') return json({ tts: { active: modelEngine, active_model: repoId } });
+    if (path === '/profiles') return json([{ id: externalProfileId, name: 'Narrator', ref_text: transcript }]);
+    if (path === '/v1/audio/speech' && init.method === 'POST') {
+      // The second sentence waits until the test lets it finish.
+      if (++calls === 2) return new Promise(resolve => { release = () => resolve(new Response(bytes, { headers: { 'content-type': 'audio/wav' } })); });
+      return new Response(bytes, { headers: { 'content-type': 'audio/wav' } });
+    }
+    return new Response('{}', { status: 404, headers: { 'content-type': 'application/json' } });
+  };
+  const f = await app(t, { recognizer, engineManager: { voiceStudio: { fetchFn } } });
+  const profile = (await f.post('/audio-production/profiles', { name: 'Narrator', language: 'en' })).body;
+  const version = await f.post(`/audio-production/profiles/${profile.id}/versions`, { engine: 'voicestudio', engineVersion: 'external',
+    modelId: repoId, modelVersion: 'revision-1', externalProfileId, settings: { modelEngine, profileName: 'Narrator', transcript }, sourceAssetIds: [], consent });
+  await f.post(`/audio-production/versions/${version.body.id}/approve`, { override: true, reason: 'Added from a recording; not listened to yet.' });
+  const narration = (await f.post('/audio-production/narrations', { title: 'Opening', versionId: version.body.id, text: 'The tide came in. The gulls woke.' })).body;
+  const started = await f.post(`/audio-production/narrations/${narration.id}/generate`, {});
+  assert.equal(started.status, 202, JSON.stringify(started.body));
+  await until(async () => calls >= 2 || null, 'the second sentence did not start');
+  const queued = await f.post(`/audio-production/narrations/${narration.id}/generate`, { segmentIds: [narration.segments[0].id] });
+  assert.equal(queued.status, 202, JSON.stringify(queued.body));
+  assert.equal(queued.body.queued, 1);
+  assert.equal((await f.get('/audio-production/narrations')).body.find(item => item.id === narration.id).queued, 1);
+  release();
+  await until(async () => calls >= 3 || null, 'the queued sentence did not start after the first job');
+  await until(async () => (await f.get('/audio-production/narrations')).body.find(item => item.id === narration.id && !item.generating && item.queued === 0), 'the queue did not empty');
+});
