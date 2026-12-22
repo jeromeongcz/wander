@@ -1,3 +1,8 @@
+## Paper props are drawn hand-sized (branch fix/paper-props-size)
+
+- In "Abiso sa Estante" the remittance receipt and enrollment notice were designed 2.3 by 3.2 units, bigger than the character's torso, and shown at scale 1, so they covered the picture. The drawing step already shrinks small things to hand size by name (eggs, cups, plates...); it now also does that for receipts, notices, slips, statements, schedules, bills, forms, envelopes, documents, paper and ledgers (about 0.85 wide at most, a ledger 1.05). It happens while drawing, so saved shots, approvals and the plan are untouched.
+- Checked: a new test (a receipt, a notice and a ledger designed as big as a person end up at most 1.1 by 1.6; red before, green after) and all 136 stick tests. Not checked: the real shot on a phone (the plan is not approved, so Scene Production is closed to it). The designer prompt still lets the AI draw props at any size; only this drawing-time cap protects against it.
+
 ## A wide prop no longer overflows a portrait shot (branch fix/prop-framing)
 
 - A shot aimed at a prop (a receipt, a ledger) zoomed in by height only, so in a portrait video the prop was wider than the picture and hid the character. The camera now also zooms out until the whole prop fits the width, with some margin. It applies to every shot size aimed at a prop, in any format.

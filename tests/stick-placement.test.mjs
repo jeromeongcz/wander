@@ -50,3 +50,12 @@ test('positions the user set by hand are kept, even when close',()=>{
   const saved=validateStage({environment:'room',actors:[{id:'a',x:0,face:1,scale:1,color:'#d5a64e',fixed:true}]},{characterIds:['a'],seconds:4});
   assert.equal(saved.actors[0].fixed,true);
 });
+
+test('paper props such as a receipt, notice or ledger are drawn hand-sized, even when designed as big as a person',()=>{
+  const papers=[model('r','Remittance receipt',2.3,3.2),model('n','Enrollment notice',1.8,2.5),model('l','Shared ledger',2.6,3)];
+  const {props}=setDown(papers.map(m=>prop(m.id,0,{holder:'a'})),papers,'room');
+  for(const [i,m] of papers.entries()){
+    const w=m.shapes[0].points[2]*2*props[i].scale,h=m.shapes[0].points[3]*props[i].scale;
+    assert.ok(w<=1.1&&h<=1.6,`${m.name} is still ${w.toFixed(2)} wide and ${h.toFixed(2)} tall`);
+  }
+});
