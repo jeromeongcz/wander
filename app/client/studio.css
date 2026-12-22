@@ -3537,6 +3537,9 @@ dialog.story-suggest[open]{position:fixed;inset:auto 12px 12px auto;z-index:60;b
   .plan-bar{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:4px 20px;padding:10px 14px}
   .plan-bar-heading{grid-column:1}
   .plan-bar .plan-bar-status,.plan-bar .plan-bar-center{grid-column:1/-1;text-align:start;font-size:13px;color:var(--muted);padding:0 0 0 42px}
+  .plan-bar .plan-bar-status.work-status{font-weight:500}
+  .plan-bar-center .plan-bar-route{padding:0;border:0;font-size:13px;color:var(--muted);max-width:none}
+  .plan-bar-center .plan-bar-route.warn{color:var(--warn)}
   .plan-bar .plan-bar-actions{grid-column:2;grid-row:1;flex-wrap:nowrap;justify-content:flex-end;gap:8px}
   .plan-bar .plan-bar-actions button{flex:0 0 auto;min-height:40px;padding:6px 14px;font-size:14px;white-space:nowrap}
   .plan-bar .plan-bar-actions :is(.generate-button,.plan-bar-continue,.plan-bar-forward){flex-basis:auto}
