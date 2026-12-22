@@ -1,3 +1,4 @@
+import { request as httpRequest } from 'node:http';
 const DEFAULT_BASE = 'http://127.0.0.1:3900';
 const MAX_AUDIO_BYTES = 64 * 1024 * 1024;
 const MAX_JSON_BYTES = 4 * 1024 * 1024;
@@ -64,7 +65,36 @@ const SPEAK_TIMEOUT_MS = 20 * 60_000;
  */
 const plain = value => String(value ?? '').replace(/[^\x21-\x7e]+/g, ' ').replace(/\s+/g, ' ').trim();
 const sameTranscript = (kept, expected) => kept === expected || (plain(expected) !== '' && plain(kept) === plain(expected));
-export function createVoiceStudioConnection({ baseUrl = DEFAULT_BASE, fetchFn = fetch, timeoutMs = 5_000, authorization = null } = {}) {
+/**
+ * The default way to reach VoiceStudio. Node's built-in fetch gives up waiting for a reply after five minutes whatever timeout is set, and one
+ * cloned sentence takes about that long without a graphics card; this waits as long as the request's own time limit or Cancel allows.
+ * shortcut: it reads the whole reply into memory (the caller bounds it anyway) and does not follow redirects.
+ */
+async function patientFetch(url, { method = 'GET', headers = {}, body, signal } = {}) {
+  if (typeof FormData !== 'undefined' && body instanceof FormData) {
+    const packed = new Response(body);
+    headers = { ...headers, 'content-type': packed.headers.get('content-type') }; body = Buffer.from(await packed.arrayBuffer());
+  }
+  return new Promise((resolve, reject) => {
+    const target = new URL(url);
+    if (target.protocol !== 'http:') return resolve(fetch(url, { method, headers, body, signal, redirect: 'error' }));
+    const fail = () => reject(Object.assign(new Error('The request was cancelled.'), { name: 'AbortError' }));
+    if (signal?.aborted) return fail();
+    const request = httpRequest(target, { method, headers: body && !headers['content-length'] ? { ...headers, 'content-length': Buffer.byteLength(body) } : headers }, reply => {
+      const chunks = [];
+      reply.on('data', chunk => chunks.push(chunk));
+      reply.on('end', () => {
+        const kept = new Headers(); for (const [name, value] of Object.entries(reply.headers)) kept.set(name, [].concat(value).join(', '));
+        resolve(new Response([204, 205, 304].includes(reply.statusCode) ? null : Buffer.concat(chunks), { status: reply.statusCode, headers: kept }));
+      });
+      reply.on('error', reject);
+    });
+    request.on('error', reject);
+    signal?.addEventListener('abort', () => { request.destroy(); fail(); }, { once: true });
+    request.end(body);
+  });
+}
+export function createVoiceStudioConnection({ baseUrl = DEFAULT_BASE, fetchFn = patientFetch, timeoutMs = 5_000, authorization = null } = {}) {
   const base = safeBase(baseUrl);
   async function request(path, { method = 'GET', body, signal, response = 'json', timeout: requestTimeoutMs = timeoutMs } = {}) {
     const fixed = /^\/(health|models|models\/install\/status|models\/install|models\/install\/cancel|v1\/models|v1\/audio\/voices|v1\/audio\/speech|v1\/audio\/transcriptions|profiles|engines)$/.test(path);

@@ -1,3 +1,9 @@
+## Long VoiceStudio sentences no longer fail with "fetch failed" (branch fix/voicestudio-long-wait, 2026-12-22)
+
+- A Tagalog sentence that takes more than five minutes failed with "fetch failed": Node's built-in fetch stops waiting for a reply after 300 seconds whatever time limit is set (the job failed at 305 s). The default VoiceStudio connection now uses Node's HTTP client, which waits as long as the 20 minute limit or Cancel allows. Forms (recordings for the transcript) go through it too. Tests that pass their own fetch are unchanged.
+- Checked: new tests against a local server (default connection without the built-in fetch, cancel, form upload), related VoiceStudio and voice tests, typecheck. A real long sentence is recorded below if it finished.
+- Not checked: a sentence longer than 20 minutes.
+
 ## Narration: VoiceStudio profile check and Tagalog default (branch fix/voicestudio-profile-match, 2026-12-22)
 
 - Speaking in a voice failed with "The connected VoiceStudio service does not contain the same reference profile" when the transcript had line breaks or a dash: VoiceStudio keeps Windows line endings and can garble symbols, so the exact comparison always failed. The check now compares plain letters, digits and punctuation with spacing ignored; a different name, a different profile id or different words are still refused. Checked against the real "Pedro - Tagalog - Male" profile.
