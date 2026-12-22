@@ -3,7 +3,7 @@ import {useEffect,useRef,useState} from 'react';
 import type {Production} from './use-production.ts';
 import {captionModes} from '../../shared/caption-words.ts';
 import {captionFont,captionPreset,captionPresets,cueProblems,defaultHighlight,drawCaption,resolveCaptionLook,type CaptionCue,type CaptionLook} from '../../shared/caption-look.ts';
-import type {Sheet,Shot} from './production-types.ts';
+import type {Preview,Sheet,Shot} from './production-types.ts';
 
 type Level='shot'|'scene'|'project';
 const levelNames:Record<Level,string>={shot:'This shot',scene:'This scene',project:'Project default'};
@@ -28,6 +28,17 @@ function lookAt(sheet:Sheet,level:Level,shot:Shot){
   return resolveCaptionLook(order.slice(0,order.indexOf(level)+1).map(item=>styleAt(sheet,item,shot)?.style));
 }
 
+/** The preview with this sheet's captions drawn on it, in the style being edited, so the picture shows the words as they will look. */
+export function withCaptions(data:Preview,sheet:Sheet,draft:{shotId:string;look:CaptionLook}|null):Preview{
+  if(!sheet.captions.enabled)return data;
+  return {...data,shots:data.shots.map(q=>{
+    const shot=sheet.shots.find(item=>item.id===q.id);if(!shot)return q;
+    const look=draft?.shotId===q.id?draft.look:lookAt(sheet,'shot',shot);
+    const cues=look.enabled?sheet.captions.cues.filter(row=>row.shotId===q.id).flatMap(row=>row.cues.map(c=>({start:row.offset+c.start,end:row.offset+c.end,text:c.text}))):[];
+    return {...q,cues,captionLook:look} as typeof q;
+  })};
+}
+
 function CaptionStylePanel({production,shot,initial='shot'}:{production:Production;shot:Shot;initial?:Level}){
   const {sheet,busy,act,setPreview,captionDraft,setCaptionDraft,project}=production;
   const [level,setLevel]=useState<Level>(initial);
@@ -40,23 +51,23 @@ function CaptionStylePanel({production,shot,initial='shot'}:{production:Producti
   const save=(style:CaptionLook|null)=>void act('Saving caption style','/caption-style',{scope:level,targetId:targetOf(level,shot),revision:saved?.revision??0,style}).then(()=>{setCaptionDraft(null);setPreview(null);});
   const w=project.format==='16:9'?1920:1080,h=project.format==='16:9'?1080:1920;
   return <>
-    <label>Apply to<select aria-label="Apply to" value={level} disabled={busy} onChange={event=>{setCaptionDraft(null);setLevel(event.target.value as Level);}}>
-      {(Object.keys(levelNames) as Level[]).map(item=><option key={item} value={item}>{levelNames[item]}</option>)}</select></label>
-    <label className="audio-enabled"><input type="checkbox" checked={look.enabled} disabled={busy} onChange={event=>change({enabled:event.target.checked})}/> Show captions</label>
+    <div className="caption-controls">
+      <label>Apply to<select aria-label="Apply to" value={level} disabled={busy} onChange={event=>{setCaptionDraft(null);setLevel(event.target.value as Level);}}>
+        {(Object.keys(levelNames) as Level[]).map(item=><option key={item} value={item}>{levelNames[item]}</option>)}</select></label>
+      <label>Size<select aria-label="Size" value={look.size} disabled={busy} onChange={event=>change({size:event.target.value as CaptionLook['size']})}>
+        <option value="small">Small</option><option value="medium">Medium</option><option value="large">Large</option></select></label>
+      <label>Position<select aria-label="Position" value={look.position} disabled={busy} onChange={event=>change({position:event.target.value as CaptionLook['position']})}>
+        <option value="bottom">Bottom</option><option value="top">Top</option></select></label>
+      <label className="audio-enabled caption-show"><input type="checkbox" checked={look.enabled} disabled={busy} onChange={event=>change({enabled:event.target.checked})}/> Show captions</label>
+    </div>
     <fieldset className="caption-modes"><legend>Show words</legend>
-      {captionModes.map(item=><label key={item.id} className="audio-enabled"><input type="radio" name={'caption-mode-'+shot.id} checked={(look.mode??'sentence')===item.id} disabled={busy} onChange={()=>change({mode:item.id})}/> {item.label}<small className="muted"> {item.note}</small></label>)}
+      {captionModes.map(item=><label key={item.id} className="audio-enabled" title={item.note}><input type="radio" name={'caption-mode-'+shot.id} checked={(look.mode??'sentence')===item.id} disabled={busy} onChange={()=>change({mode:item.id})}/> {item.label}<small className="muted"> {item.note}</small></label>)}
       {look.mode==='karaoke'&&<label>Highlight colour<input type="color" value={look.highlight??defaultHighlight} disabled={busy} onChange={event=>change({highlight:event.target.value})}/></label>}
       {look.mode&&look.mode!=='sentence'&&<small className="muted">Each word shows when the voice speaks it. Windows system voices give real word timing; other recordings use an estimate from word length, so a word can be a little early or late.</small>}
     </fieldset>
     <div className="caption-presets" role="group" aria-label="Caption style">{captionPresets.map(item=><button type="button" key={item.id} disabled={busy} aria-pressed={look.preset===item.id}
       onClick={()=>change({preset:item.id,color:null,background:null,outline:null,shadow:null})}>
       <Thumbnail look={resolveCaptionLook([{preset:item.id,position:'bottom'}])}/><span>{item.label}</span></button>)}</div>
-    <div className="direction-grid">
-      <label>Size<select aria-label="Size" value={look.size} disabled={busy} onChange={event=>change({size:event.target.value as CaptionLook['size']})}>
-        <option value="small">Small</option><option value="medium">Medium</option><option value="large">Large</option></select></label>
-      <label>Position<select aria-label="Position" value={look.position} disabled={busy} onChange={event=>change({position:event.target.value as CaptionLook['position']})}>
-        <option value="bottom">Bottom</option><option value="top">Top</option></select></label>
-    </div>
     <details><summary>Advanced styling</summary>
       <div className="form">
         <label>Text colour<input type="color" value={look.color??preset.color} disabled={busy} onChange={event=>change({color:event.target.value})}/></label>
@@ -66,8 +77,7 @@ function CaptionStylePanel({production,shot,initial='shot'}:{production:Producti
         <small className="muted">Text is drawn at {captionFont(look,w,h).font}px on a {w}×{h} video.</small>
       </div>
     </details>
-    <p className="muted">{level==='shot'?'Affects this shot':`Affects ${affected.length} ${affected.length===1?'shot':'shots'}`}{approved?` · ${approved} approved will need review again`:''}. Versions already approved keep their look.</p>
-    {draft&&<p role="status">Previewing an unsaved style.</p>}
+    <small className="muted caption-affects">{level==='shot'?'Affects this shot':`Affects ${affected.length} ${affected.length===1?'shot':'shots'}`}{approved?` · ${approved} approved will need review again`:''}. Approved versions keep their look.{draft&&<strong role="status"> Previewing an unsaved style.</strong>}</small>
     <div className="motion-actions">
       <button type="button" className="primary" disabled={busy||!draft} onClick={()=>save(look)}>Save style</button>
       <button type="button" disabled={busy||!draft} onClick={()=>setCaptionDraft(null)}>Discard</button>
@@ -129,21 +139,21 @@ export function CaptionsPanel({production}:{production:Production}){
   const styleShot=shot??sheet.shots.find(item=>item.sceneId===sceneId);
   const rowsOf=(item:Shot)=>sheet.captions.cues.filter(row=>row.shotId===item.id);
   return <>
-    <label>Show captions for<select aria-label="Show captions for" value={view} onChange={event=>setChosen(event.target.value as 'shot'|'scene'|'all')}>
-      <option value="shot" disabled={!shot}>This shot</option>
-      <option value="scene" disabled={!sceneId}>This scene</option>
-      <option value="all">All scenes</option>
-    </select></label>
     {!sheet.captions.enabled&&<p role="status" className="warn-text">Captions are switched off for this project in Creative Studio.</p>}
-    <p className="muted">Corrections here change the captions only. The approved script stays as it is.</p>
     {styleShot?<details className="caption-style" open><summary><strong>Caption style</strong><span>{shot?'This shot':'This scene'}</span></summary>
       <CaptionStylePanel key={shot?shot.id:'scene:'+sceneId} production={production} shot={styleShot} initial={shot?'shot':'scene'}/></details>
       :<p className="muted">Choose a scene or a shot to change its caption style.</p>}
-    <h4>Caption text and timing</h4>
+    <div className="caption-toolbar"><h4>Caption text and timing</h4>
+      <label>Show for<select aria-label="Show captions for" value={view} onChange={event=>setChosen(event.target.value as 'shot'|'scene'|'all')}>
+        <option value="shot" disabled={!shot}>This shot</option>
+        <option value="scene" disabled={!sceneId}>This scene</option>
+        <option value="all">All scenes</option>
+      </select></label></div>
+    <small className="muted">Corrections change the captions only; the approved script stays as it is.</small>
     {shown.every(item=>!rowsOf(item).length)?<p className="muted">{view==='shot'?'This shot has':view==='scene'?'This scene has':'No scene has'} no narration or dialogue.</p>
       :shown.map(item=>{const rows=rowsOf(item);return rows.length?<div key={item.id} className="caption-shot-group">
         {view!=='shot'&&<h5>{view==='all'?item.sceneTitle+' · ':''}{item.title}</h5>}
         {rows.map(row=><CueRows key={row.sequenceId+':'+row.assetId+':'+row.revision} production={production} shot={item} row={row}/>)}</div>:null;})}
-    <p className="muted">Embedded captions, a subtitle file, or none is chosen when you export.</p>
+    <small className="muted">Embedded captions, a subtitle file, or none is chosen when you export.</small>
   </>;
 }

@@ -1,3 +1,9 @@
+## Captions tab has the preview and a compact layout (branch feature/captions-tab-preview)
+
+- The Captions tab now shows the same preview player as Motion & Animation (This shot / Whole scene), with the captions drawn on it in the style you are editing, so changing preset, size, position or word mode shows at once, before saving. "Go to" on a caption row jumps the player there. Estimated captions (no recording yet) show too.
+- Controls are compact: Apply to, Size and Position in one row, Show captions beneath, the three word modes in one line, preset thumbnails in one strip, one short "affects" line, and the text-and-timing list with its "Show for" picker in a header row; caption rows sit in light cards.
+- Checked: tsc, the Scene Production browser test (now opens the Captions tab and sees the player; looked at the screenshot on desktop). Not checked: phone width, caption words actually drawn over a real recording, word and karaoke modes in the preview. browser-captions-editor.mjs fails with or without this change (old layout).
+
 ## Download the motion preview as MP4 (branch feature/preview-mp4)
 
 - The Motion & Animation preview player has a Download MP4 button. It plays the preview from the start while the browser records the picture, then saves `preview.mp4` (a WebM file in a browser that cannot make MP4). It covers whatever the player shows: this shot, the whole scene or all scenes. Pausing before the end cancels the download.
