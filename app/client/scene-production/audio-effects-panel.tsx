@@ -19,7 +19,7 @@ const audioGroups=[['narration','Narration'],['dialogue','Character Dialogue'],[
 const groupIcons:Record<string,typeof Music>={'Narration':AudioLines,'Character Dialogue':MessageCircle,'Ambience':Trees,'Sound Effects':Volume2,'Scene Music':Music,'Visual Effects':Sparkles};
 const timelineLabels={narration:'Narration',dialogue:'Dialogue',ambience:'Ambience',sound:'Sound FX',music:'Scene music'};
 
-/** Scene Editor's Audio & Effects tab: cues and effects in compact groups, the cue timing folded away. */
+/** Scene Editor's Audio tab: cues in compact groups, the cue timing folded away. */
 export function AudioEffectsPanel({production}:{production:Production}){
   const {project,sheet,sequence,audioEditId,setAudioEditId,timelinePosition,seekPreview,preview,busy,scope,scopedShots,displayAudio,act,makePreview,onPlanShots,planning,scene}=production;
   if(!sheet)return null;
@@ -37,10 +37,6 @@ export function AudioEffectsPanel({production}:{production:Production}){
     return [durationLabel(seconds),planStatus(sceneId),all.length+' '+(all.length===1?'shot':'shots')].join(' · ');
   };
   const numberOf=(shotId:string)=>{const shot=sheet.shots.find(q=>q.id===shotId)!;return sheet.shots.filter(q=>q.sceneId===shot.sceneId).indexOf(shot)+1;};
-  const effects=scopedShots.flatMap(shot=>shot.sequences.flatMap(item=>{
-    const kind=item.method==='procedural'&&item.kind!=='camera'&&(!sequence||sequence===item.id)?effectKind(item):null;
-    return kind?[{item,kind,shotId:shot.id}]:[];
-  }));
   const editPlan=onPlanShots&&<button type="button" disabled={busy} onClick={()=>{const index=planning?.scenes.findIndex(item=>item.id===scene)??-1;onPlanShots(index>=0?index:undefined);}}>Edit Shot Plan</button>;
   const one=!!production.shot;
   const group=(name:string,count:number,summary:string,children:ReactNode)=>{const Icon=groupIcons[name];return <details className="audio-group" aria-label={name} key={name} open={one&&count>0}>
@@ -68,36 +64,34 @@ export function AudioEffectsPanel({production}:{production:Production}){
       </details>;
     });
   };
+  const kindGroup=(kind:string,name:string)=>{
+    const cues=displayAudio.filter(cue=>cue.kind===kind),ready=cues.filter(cue=>cue.hasAudio).length;
+    if(!cues.length&&kind!=='sound')return null;
+    return group(name,cues.length,cues.length?`${cues.length} ${cues.length===1?'cue':'cues'} · ${ready} ready`:'None planned',<>
+      {folded(cues)}
+      {kind==='sound'&&<><small className="muted">Sound effects come from the shot plan.</small>{editPlan}</>}
+      {kind==='music'&&<small className="muted">Music for the whole project is set in Video Production, so it is not mixed twice.</small>}
+    </>);
+  };
   const duration=scopedShots.reduce((n,q)=>n+q.seconds,0);
   const empty=audioGroups.filter(([kind])=>!displayAudio.some(cue=>cue.kind===kind)).map(([,name])=>name);
   return <>
-    <p className="muted">Prepare and review the selected scene or shot’s sound and effects. Approved script wording stays in Creative Studio.</p>
+    <p className="muted">Prepare and review the selected scene or shot’s sound. Approved script wording stays in Creative Studio.</p>
     <div className="audio-cue-actions">
       <button type="button" className="primary" disabled={busy||!displayAudio.some(a=>!a.hasAudio&&!a.pending)} onClick={()=>void act('Preparing timed audio','/audio',scope)}>Prepare timed audio</button>
       <button type="button" disabled={busy||!scopedShots.length} onClick={makePreview}>Preview scene audio mix</button>
     </div>
     <VoiceGeneratorCard production={production}/>
     <ClonedNarrationCard production={production}/>
+    {audioGroups.filter(([kind])=>kind==='dialogue').map(([kind,name])=>kindGroup(kind,name))}
     <VoiceProfilesCard production={production}/>
     <ExternalAudioPromptCard production={production}/>
     <RecordingSourceCard production={production}/>
     <SyncReportCard production={production}/>
     <SoundLevelsCard production={production}/>
     <StickSoundsCard production={production}/>
-    {audioGroups.map(([kind,name])=>{
-      const cues=displayAudio.filter(cue=>cue.kind===kind),ready=cues.filter(cue=>cue.hasAudio).length;
-      if(!cues.length&&kind!=='sound')return null;
-      return group(name,cues.length,cues.length?`${cues.length} ${cues.length===1?'cue':'cues'} · ${ready} ready`:'None planned',<>
-        {folded(cues)}
-        {kind==='sound'&&<><small className="muted">Sound effects come from the shot plan.</small>{editPlan}</>}
-        {kind==='music'&&<small className="muted">Music for the whole project is set in Video Production, so it is not mixed twice.</small>}
-      </>);
-    })}
+    {audioGroups.filter(([kind])=>kind!=='dialogue').map(([kind,name])=>kindGroup(kind,name))}
     {!!empty.length&&<small className="muted">Nothing planned for: {empty.filter(name=>name!=='Sound Effects').join(', ')||'—'}. Music for the whole project is set in Video Production.</small>}
-    {group('Visual Effects',effects.length,effects.length?`${effects.length} ${effects.length===1?'effect':'effects'}`:'None planned',<>
-      {effects.map(({item,kind,shotId})=><VisualEffectCard key={item.id} production={production} sequence={item} kind={kind} shotNumber={numberOf(shotId)}/>)}
-      <small className="muted">Only effects the shot plans and the renderer draws are listed.</small>
-    </>)}
     <details className="audio-timing"><summary><strong>Cue timing</strong><span>{duration}s</span></summary>
       <div className="v2-audio-timeline" aria-label="Planned audio timeline">
         {preview&&<label className="v2-timeline-scrub">Audio playhead<input type="range" min={0} max={preview.seconds} step={.01} value={Math.min(timelinePosition,preview.seconds)} onChange={e=>seekPreview(Number(e.target.value))}/><span>{timelinePosition.toFixed(2)}s</span></label>}
@@ -113,4 +107,20 @@ export function AudioEffectsPanel({production}:{production:Production}){
       </div>
     </details>
   </>;
+}
+
+/** Motion & Animation tab: the visual effects the shot plans and the renderer draws. */
+export function VisualEffectsPanel({production}:{production:Production}){
+  const {sheet,sequence,scopedShots}=production;
+  if(!sheet)return null;
+  const effects=scopedShots.flatMap(shot=>shot.sequences.flatMap(item=>{
+    const kind=item.method==='procedural'&&item.kind!=='camera'&&(!sequence||sequence===item.id)?effectKind(item):null;
+    return kind?[{item,kind,shotId:shot.id}]:[];
+  }));
+  const numberOf=(shotId:string)=>{const shot=sheet.shots.find(q=>q.id===shotId)!;return sheet.shots.filter(q=>q.sceneId===shot.sceneId).indexOf(shot)+1;};
+  return <details className="audio-group" aria-label="Visual Effects" open={!!production.shot&&effects.length>0}>
+    <summary><i className="audio-group-icon" aria-hidden="true"><Sparkles size={17}/></i><strong>Visual Effects</strong><span>{effects.length?`${effects.length} ${effects.length===1?'effect':'effects'}`:'None planned'}</span></summary>
+    {effects.map(({item,kind,shotId})=><VisualEffectCard key={item.id} production={production} sequence={item} kind={kind} shotNumber={numberOf(shotId)}/>)}
+    <small className="muted">Only effects the shot plans and the renderer draws are listed.</small>
+  </details>;
 }

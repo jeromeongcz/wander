@@ -11,11 +11,13 @@ test('a drawn shot is staged, played, reviewed and approved in Scene Production'
   const page=await browser.newPage({viewport:{width:1440,height:900}});
   const errors=[];page.on('pageerror',e=>errors.push(e.message));
   await page.goto(f.url+'/#project='+f.id,{waitUntil:'domcontentloaded'});
-  const open=async()=>page.getByRole('navigation',{name:'Production steps'}).getByRole('button',{name:/Scene Production/}).click();
+  // A ready shot opens its approval popup by itself; the steps behind it can only be reached once it is closed.
+  const dismiss=async()=>{const close=page.getByRole('dialog',{name:'Approve this shot'}).getByRole('button',{name:'Close'});if(await close.waitFor({timeout:8000}).then(()=>true,()=>false))await close.click();};
+  const open=async()=>{await dismiss();await page.getByRole('navigation',{name:'Production steps'}).getByRole('button',{name:/Scene Production/}).click();await dismiss();};
   await open();
   const tabs=page.getByRole('group',{name:'Production workspaces'});
   await tabs.waitFor({timeout:20000});
-  assert.deepEqual(await tabs.getByRole('button').allInnerTexts(),['References','Motion & Animation','Audio & Effects','Approval']);
+  assert.deepEqual(await tabs.getByRole('button').allInnerTexts(),['References','Motion & Animation','Audio','Captions']);
   const shot=async name=>process.env.WANDERER_STICK_SCREENSHOT&&page.screenshot({path:process.env.WANDERER_STICK_SCREENSHOT+'-'+name+'.png'});
 
   await tabs.getByRole('button',{name:'References'}).click();
@@ -91,11 +93,13 @@ test('a drawn shot is staged, played, reviewed and approved in Scene Production'
   assert.equal(await staging.getByLabel('Location').inputValue(),'room');
   assert.equal(await staging.locator('.stage-action').first().getByLabel('Shot size').inputValue(),'close');
 
-  await tabs.getByRole('button',{name:'Audio & Effects'}).click();
+  // The approval popup opens by itself when the shot is ready; close it to use the tabs, then reopen it later.
+  await tabs.getByRole('button',{name:'Audio'}).click();
   await page.getByText('Automatic sounds').waitFor();
   await shot('audio');
 
-  await tabs.getByRole('button',{name:'Approval'}).click();
+  await page.getByRole('button',{name:'Review and approve this shot'}).click();
+  await page.getByRole('dialog',{name:'Approve this shot'}).waitFor({timeout:20000});
   const approve=page.getByRole('button',{name:'Approve shot'});
   assert.equal(await approve.isDisabled(),true);
   const reviewed=page.getByLabel(/I watched this shot/);
@@ -104,9 +108,9 @@ test('a drawn shot is staged, played, reviewed and approved in Scene Production'
   await page.getByRole('button',{name:'Confirm motion review'}).click();
   await page.getByText('Ready to approve').waitFor({timeout:10000});
   await approve.click();
-  await page.getByRole('region',{name:'Shot approval'}).getByText('Approved',{exact:true}).waitFor({timeout:10000});
+  await page.getByRole('dialog',{name:'Approve this shot'}).waitFor({state:'detached',timeout:10000});
   await shot('approval');
-  for(const item of ['References','Motion & Animation','Approval']){
+  for(const item of ['References','Motion & Animation','Audio','Captions']){
     await tabs.getByRole('button',{name:item}).click();
     assert.doesNotMatch(await page.locator('section.sequence-production-panel').innerText(),/keyframe|upload/i,item);
   }

@@ -12,7 +12,7 @@ import type {Sheet,Preview,Scope} from './production-types.ts';
 export type SequenceProductionProps={project:Project;scenes:Scene[];assets:Asset[];jobs:Job[];planVersion?:string;refresh:()=>void;online:boolean;reviewOnly?:boolean;statsSlot?:HTMLElement|null;onWorkChange?:(work:Work)=>void;onPlanShots?:(sceneIndex?:number)=>void;
   planning?:{approvable?:boolean;scenes:NavigatorScene[]};references?:import('../production-references.tsx').ReferenceDesk};
 
-const tabs=['References','Motion & Animation','Audio & Effects','Approval'] as const;
+const tabs=['References','Motion & Animation','Audio','Captions'] as const;
 export type StickTab=typeof tabs[number];
 export const stickTabs=tabs;
 

@@ -3523,3 +3523,16 @@ dialog.story-suggest[open]{position:fixed;inset:auto 12px 12px auto;z-index:60;b
 .story-suggest ul{margin:0;padding-left:18px;display:grid;gap:8px}
 .story-suggest li[data-level=note]{color:var(--muted)}
 .story-suggest .inline button{min-height:44px}
+
+/* Approval popup: opens by itself once a shot is ready. */
+.approval-backdrop{position:fixed;inset:0;z-index:60;display:grid;place-items:center;padding:12px;background:rgba(0,0,0,.55)}
+.approval-popup{position:relative;box-shadow:0 8px 28px rgba(0,0,0,.5);display:grid;gap:10px;width:min(560px,calc(100vw - 24px));max-height:86vh;overflow:auto;padding:16px 18px;border:1px solid var(--border);border-radius:var(--radius-card);background:var(--panel,#1a1830);color:var(--fg)}
+.approval-popup h3{margin:0;padding-right:44px}
+.approval-popup .approval-close{position:absolute;top:8px;right:8px;width:44px;min-height:44px;padding:0;font-size:22px}
+/* Step bar on a phone: back on the left, the status in the middle, forward on the right, all on one row. */
+@media(max-width:700px){
+  .step-bar .plan-bar-back{order:-1}
+  .step-bar .plan-bar-spacer{display:none}
+  .step-bar .plan-bar-status{flex:1 1 80px;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;text-align:center}
+  .step-bar .plan-bar-back,.step-bar .plan-bar-continue{width:44px;min-height:44px;padding:0;justify-content:center}
+}

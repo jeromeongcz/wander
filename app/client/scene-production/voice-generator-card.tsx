@@ -31,11 +31,16 @@ export function VoiceGeneratorCard({production}:{production:Production}){
   const anchor=mode==='all'?null:mode==='scene'?target[0]:mode==='shot'?inShot[0]:cue;
   const assignment=mode==='scene'?'scene':mode==='shot'?'shot':'cue';
   const saveVoice=()=>{if(anchor&&voiceChoice)void act('Assigning voice','/voice-override',{sequenceId:anchor.id,scope:assignment,voice:voiceChoice}).then(()=>setVoiceChoice(''));};
-  const generate=()=>{
+  const generate=(kind?:'narration'|'dialogue')=>{
     if(!missing.length||blocked.length)return;
     const scope=mode==='scene'?{sceneId}:mode==='shot'?{shotId}:mode==='line'?{sequenceId:cue!.id}:{};
-    void act('Generating voice takes','/audio',{...scope,speechOnly:true});
+    void act(kind==='narration'?'Generating narration':kind==='dialogue'?'Generating dialogs':'Generating voice takes','/audio',{...scope,speechOnly:true,...(kind?{kind}:{})});
   };
+  const missingOf=(kind:string)=>missing.filter(item=>item.kind===kind).length;
+  const characters=(sheet.audioPlan?.profiles??[]).filter(profile=>profile.role==='Character').flatMap(profile=>{
+    const line=sheet.audio.find(item=>item.kind==='dialogue'&&sheet.audioPlan!.scenes.some(sc=>sc.shots.some(sh=>sh.cues.some(c=>c.id===item.id&&c.identity===profile.identity))));
+    return line?[{profile,line}]:[];
+  });
   return <section className="voice-generator-card" aria-label="Voice Generator">
     <div className="voice-generator-head"><span className="voice-generator-icon"><AudioLines size={20} aria-hidden="true"/></span><div><h3>Voice Generator</h3><p className="muted">Generate narration and dialogue with each line’s assigned voice. Every new take waits for your review.</p></div></div>
     <NarratorVoiceCard production={production}/>
@@ -53,12 +58,21 @@ export function VoiceGeneratorCard({production}:{production:Production}){
       {mode!=='all'&&anchor&&<div className="voice-generator-assign"><label>Voice for {mode==='scene'?'this scene':mode==='shot'?'this shot':'this line'}<select value={voiceChoice} disabled={busy} onChange={event=>setVoiceChoice(event.target.value)}>
         <option value="">Keep assigned voices</option>{options.map(option=><option value={option.id} key={option.id}>{option.label}{option.engine?' · '+engineName(option.engine):''}</option>)}
       </select></label><button type="button" disabled={busy||!voiceChoice} onClick={saveVoice}>Use selected voice</button></div>}
+      {characters.length>0&&<div className="voice-generator-assign" aria-label="Character voices"><strong>Voice and engine for each character</strong>
+        {characters.map(({profile,line})=><label key={profile.identity}>{profile.name}<select value={line.baseVoice} disabled={busy} onChange={event=>void act('Saving character voice','/voice',{sequenceId:line.id,voice:event.target.value})}>
+          {!options.some(option=>option.id===line.baseVoice)&&<option value={line.baseVoice}>{line.baseClone?.name??line.baseVoice} · {engineName(line.engine)}</option>}
+          {options.map(option=><option value={option.id} key={option.id}>{option.label}{option.engine?' · '+engineName(option.engine):''}</option>)}</select></label>)}
+        <small className="muted">The engine comes with the voice. The narrator’s voice is set above.</small></div>}
       <small className="muted">VoxCPM2 and VoiceStudio appear through approved cloned voice profiles. Set them up in Settings → Production and approve a voice in Audio Production first. VoiceStudio requires its pinned model to be active. Choosing a voice never changes an assignment until you save it.</small>
       {target.length?<div className="voice-generator-line"><strong>{target.length} speech {target.length===1?'line':'lines'} · {missing.length} missing · {pending.length} pending review</strong>
         {mode==='line'&&cue&&<p className="audio-words">“{words(cue.id)||cue.title}”</p>}
         <div className="voice-generator-cues">{target.map(item=><div className="voice-generator-cue" key={item.id}><span><strong>{shotLabel(sheet,item.shotId)} · {item.title}</strong><small>{item.clone?.name??options.find(option=>option.id===item.voice)?.label??item.voice} · {engineName(item.engine)} · {item.pending?'Pending review':item.hasAudio?'Recording in use':unavailable(item)?'Voice unavailable':!item.engine?'Engine unavailable':'Missing take'}</small></span></div>)}</div>
         {blocked.length>0&&<p className="muted" role="status">{blocked.length} missing {blocked.length===1?'line needs':'lines need'} an available voice engine or approved script. Set the voice above or review the cue below; no engine will be substituted.</p>}
-        <button type="button" className="primary" disabled={busy||!missing.length||!!blocked.length} onClick={generate}>Generate {missing.length} missing voice {missing.length===1?'take':'takes'}</button>
+        <div className="audio-cue-actions">
+          <button type="button" disabled={busy||!missingOf('narration')||!!blocked.length} onClick={()=>generate('narration')}>Generate narration ({missingOf('narration')})</button>
+          <button type="button" disabled={busy||!missingOf('dialogue')||!!blocked.length} onClick={()=>generate('dialogue')}>Generate dialogs ({missingOf('dialogue')})</button>
+          <button type="button" className="primary" disabled={busy||!missing.length||!!blocked.length} onClick={()=>generate()}>Generate {missing.length} missing voice {missing.length===1?'take':'takes'}</button>
+        </div>
         {pending.length>0&&<div className="voice-generator-review"><strong>New takes waiting for review</strong>{pending.map(item=><div className="voice-generator-pending" key={item.id}><span>{shotLabel(sheet,item.shotId)} · {item.title} · {item.pending!.duration.toFixed(2)}s{item.pending!.overlong?' · longer than planned':''}</span>
           <audio controls preload="none" src={media(item.pending!.assetId)} aria-label={'New voice take for '+item.title}/>
           <div className="audio-cue-actions"><button type="button" disabled={busy} onClick={()=>void act('Approving voice take','/audio-accept',{sequenceId:item.id,assetId:item.pending!.assetId})}>Approve take</button>
