@@ -67,7 +67,7 @@ test('a narration is written, spoken, edited and one sentence redone, at every w
     await card.locator('.narration-sentences summary').click();
     const sentences = card.locator('.narration-sentences');
     const approvedSrc = await sentences.locator('li').nth(1).locator('audio').getAttribute('src');
-    await sentences.getByRole('button', { name: 'Narrate this' }).nth(1).click();
+    await sentences.getByRole('button', { name: 'Narrate again' }).nth(1).click();
     const fresh = sentences.locator('.narration-take[data-waiting]');
     await fresh.waitFor({ timeout: 30000 });
     assert.equal(await sentences.locator('li').nth(1).locator('audio').first().getAttribute('src'), approvedSrc, 'the approved sentence is still there beside the new one');

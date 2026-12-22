@@ -56,13 +56,14 @@ function NarrationCard({ n, voices, jobs, jobId, onJob, onChange, onError }: { n
       <a className="download-link" href={file(n.finalId)} download={`${n.title}.wav`}>Download WAV</a></div>}
     <div className="narration-script-download"><TextDownload filename={`${n.title.replace(/[^\w.-]+/g, '-')}-script.txt`} text={n.text} label="Download script" /></div>
     <details className="narration-sentences"><summary>Sentences ({n.segments.filter(s => s.clipId).length} of {n.segments.length} approved{waiting ? `, ${waiting} waiting` : ''})</summary>
-      <ol className="narration-segments">{n.segments.map(s => <li key={s.id} data-state={s.state}>
-        <span>{s.speaker && <strong>{s.speaker}: </strong>}{s.text}</span>
+      <ol className="narration-segments sentence-cards">{n.segments.map(s => <li key={s.id} data-state={s.state}>
+        <span className="sentence-status" data-state={s.state}>{s.pendingClipId ? 'Waiting for you' : s.clipId ? 'Approved' : 'Not spoken yet'}</span>
+        <span className="sentence-text">{s.speaker && <strong>{s.speaker}: </strong>}{s.text}</span>
         {s.clipId && <div className="narration-take"><span className="muted">{s.pendingClipId ? 'Approved now' : 'Approved'}{s.voiceChanged ? ', in the earlier voice' : ''}</span><audio controls preload="none" src={file(s.clipId)} aria-label={`Play sentence ${s.position + 1}`} /></div>}
         {s.pendingClipId ? <div className="narration-take" data-waiting><span className="muted">New, waiting for you</span><audio controls preload="none" src={file(s.pendingClipId)} aria-label={`Play new sentence ${s.position + 1}`} />
           <div className="inline"><button type="button" className="primary" disabled={busy || running} onClick={() => void decide('approve', { segmentIds: [s.id] })}>Approve</button><button type="button" disabled={busy || running} onClick={() => void decide('reject', { segmentIds: [s.id] })}>Reject</button></div></div>
-          : !s.clipId && <span className="muted">Not spoken yet</span>}
-        <button type="button" disabled={busy || running || changed} onClick={() => void speak({ segmentIds: [s.id], seed: Math.floor(Math.random() * 1_000_000) })}>Narrate this</button>
+          : null}
+        <button type="button" className={s.clipId || s.pendingClipId ? '' : 'primary'} disabled={busy || running || changed} onClick={() => void speak({ segmentIds: [s.id], seed: Math.floor(Math.random() * 1_000_000) })}>{s.clipId || s.pendingClipId ? 'Narrate again' : 'Narrate this'}</button>
       </li>)}</ol></details>
     {n.history.length > 0 && <details className="narration-history"><summary>Earlier audio ({n.history.length})</summary>
       <ul className="narration-segments">{n.history.map(h => <li key={h.id}>
