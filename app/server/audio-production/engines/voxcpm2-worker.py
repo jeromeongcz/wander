@@ -30,12 +30,17 @@ for item in job["items"]:
     started = time.monotonic()
     event("speaking", out=item["out"])
     torch.manual_seed(item.get("seed", 23))
-    wav = model.generate(text=item["text"], reference_wav_path=item.get("ref") or job["ref"],
-                         max_len=min(1500, max(180, item.get("max_tokens", 180))),
-                         retry_badcase=False)
-    wav = np.asarray(wav)
-    if not wav.size or not np.isfinite(wav).all():
-        raise ValueError("The engine produced invalid audio.")
+    try:
+        wav = model.generate(text=item["text"], reference_wav_path=item.get("ref") or job["ref"],
+                             max_len=min(1500, max(180, item.get("max_tokens", 180))),
+                             retry_badcase=False)
+        wav = np.asarray(wav)
+        if not wav.size or not np.isfinite(wav).all():
+            raise ValueError("The engine produced invalid audio.")
+    except Exception as error:
+        # One bad sentence must not lose the others: report it and go on.
+        event("failed", out=item["out"], error=f"{type(error).__name__}: {str(error)[:160]}")
+        continue
     part = item["out"] + ".part"
     sf.write(part, wav, model.tts_model.sample_rate, format="WAV", subtype="PCM_16")
     os.replace(part, item["out"])

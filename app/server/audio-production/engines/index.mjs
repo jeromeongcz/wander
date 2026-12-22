@@ -59,15 +59,16 @@ export function createVoiceEngines({ store, library, profiles, media, lock, reso
       referenceId: references[i] ?? referenceId, ref: references[i] ? library.file(references[i]).path : undefined }));
     active = { controller, jobId, name: jobName, versionIds: [versionId, ...provenance.map(p => p?.voiceVersionId)].filter(Boolean), referenceIds: [referenceId, ...references].filter(Boolean) };
     void (async () => {
-      const shared = {}, perItem = [];
+      const shared = {}, perItem = [], doneBy = new Map(), skipped = [];
       let failure = null;
       try {
         await backend.synthesize({ ref: library.file(referenceId).path, signal: controller.signal, items,
           onEvent: event => {
             const { event: kind, out, ...fields } = event;
-            if (kind === 'done') {
-              perItem.push(fields);
-              jobs.stageJob(jobId, perItem.length < count ? (one ? 'Speaking' : `Speaking sentence ${perItem.length + 1} of ${count}`) : 'Saving the clips', 2 + perItem.length);
+            if (kind === 'done' || kind === 'failed') {
+              if (kind === 'failed') skipped.push({ out, error: fields.error }); else { perItem.push(fields); doneBy.set(out, fields); }
+              const finished = perItem.length + skipped.length;
+              jobs.stageJob(jobId, finished < count ? (one ? 'Speaking' : `Speaking sentence ${finished + 1} of ${count}`) : 'Saving the clips', 2 + finished);
             } else {
               Object.assign(shared, fields);
               if (kind === 'loaded') jobs.stageJob(jobId, 'Reading the reference voice', 1);
@@ -82,9 +83,13 @@ export function createVoiceEngines({ store, library, profiles, media, lock, reso
         try {
           const clipId = basename(item.out);
           await library.addGenerated(clipId, { referenceId: item.referenceId, generation: { engine, engineVersion: state.version ?? null, text: item.text, language, seed: item.seed,
-            versionId, batchId, name: names[index], settings: provenance[index], metrics: { ...shared, ...(perItem[index] ?? {}) } } });
+            versionId, batchId, name: names[index], settings: provenance[index], metrics: { ...shared, ...(doneBy.get(item.out) ?? {}) } } });
           kept++; await onClip?.(index, clipId);
         } catch (error) { failure ??= error; await rm(item.out, { force: true }); }
+      }
+      if (!failure && skipped.length) {
+        const labels = skipped.map(x => names[items.findIndex(i => i.out === x.out)] ?? 'a sentence').join('; ');
+        failure = new EngineError(502, `${skipped.length === 1 ? 'One sentence' : skipped.length + ' sentences'} could not be spoken (${labels}): ${skipped[0].error}. The rest were kept; press Narrate this on the missing ones.`);
       }
       if (!failure && kept < count) failure = new EngineError(502, 'The voice engine did not finish every sentence.');
       if (!failure && finish) {
