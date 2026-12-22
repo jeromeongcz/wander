@@ -88,6 +88,10 @@ test('a drawn shot is staged, played, reviewed and approved in Scene Production'
   await canvas.waitFor({timeout:20000});await page.waitForTimeout(600);
   assert.notDeepEqual(await canvas.screenshot(),before,'the edit changes the picture');
   await shot('motion');
+  // The motion preview can be saved as a video: it records while it plays, then downloads an MP4.
+  const [saved]=await Promise.all([page.waitForEvent('download',{timeout:60000}),page.getByRole('button',{name:'Download MP4'}).click()]);
+  assert.match(saved.suggestedFilename(),/^preview\.mp4$/);
+  assert.ok((await saved.createReadStream().then(r=>new Promise(ok=>{let n=0;r.on('data',c=>n+=c.length);r.on('end',()=>ok(n));}))>2000),'the saved video has content');
   await page.reload({waitUntil:'domcontentloaded'});
   await open();
   assert.equal(await staging.getByLabel('Location').inputValue(),'room');

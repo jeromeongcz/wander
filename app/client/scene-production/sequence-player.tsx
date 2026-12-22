@@ -3,7 +3,7 @@ import {drawCaptionAt,resolveCaptionLook} from '../../shared/caption-look.ts';
 import type {ShotPreviewState} from '../shot-preview.tsx';
 import {stillAt} from '../../shared/scene-playback.ts';
 import {cueEnvelopeGain} from '../../shared/cue-envelope.ts';
-import {Play,Pause,SkipBack,SkipForward,Repeat,Maximize,Minimize} from 'lucide-react';
+import {Play,Pause,SkipBack,SkipForward,Repeat,Maximize,Minimize,Download} from 'lucide-react';
 import './sequence-player.css';
 import {useEffect,useRef,useState} from 'react';
 import {shotSourceAt} from '../../shared/shot-source.ts';
@@ -24,7 +24,7 @@ export function drawStill(ctx:CanvasRenderingContext2D,w:number,h:number,image?:
 }
 
 
-export function SequencePlayer({data,format,seek,onPosition,states,title='Shot Preview',hold=false}:{hold?:boolean;data:Preview;format:string;seek?:{at:number;serial:number};onPosition?:(at:number)=>void;states?:ShotPreviewState[];title?:'Shot Preview'|'Scene Preview'|'All Scenes Preview'}){
+export function SequencePlayer({data,format,seek,onPosition,states,title='Shot Preview',hold=false,download=false}:{download?:boolean;hold?:boolean;data:Preview;format:string;seek?:{at:number;serial:number};onPosition?:(at:number)=>void;states?:ShotPreviewState[];title?:'Shot Preview'|'Scene Preview'|'All Scenes Preview'}){
   const region=useRef<HTMLElement>(null);
   const settings=useRef({speed:1,loop:false});
   // Full screen is drawn by the page itself: phones such as the iPhone only allow the browser's own for video.
@@ -57,6 +57,33 @@ export function SequencePlayer({data,format,seek,onPosition,states,title='Shot P
   };
   const canvas=useRef<HTMLCanvasElement>(null);
   const time=useRef(0), playing=useRef(false);
+  const [recording,setRecording]=useState(false);
+  // shortcut: records the canvas while it plays, so it takes as long as the video and carries no sound; upgrade to a server render when sound or speed matters.
+  const saveVideo=()=>{
+    const cv=canvas.current;
+    const type=typeof MediaRecorder==='undefined'?undefined:['video/mp4;codecs=avc1.42E01E','video/mp4','video/webm;codecs=vp9','video/webm'].find(t=>MediaRecorder.isTypeSupported(t));
+    if(!cv||!type||typeof cv.captureStream!=='function'){setFullscreenError('This browser cannot record the preview as a video.');return;}
+    setFullscreenError('');pause();go(0);settings.current.loop=false;setRecording(true);
+    const chunks:Blob[]=[],recorder=new MediaRecorder(cv.captureStream(30),{mimeType:type,videoBitsPerSecond:4_000_000});
+    recorder.ondataavailable=e=>{if(e.data.size)chunks.push(e.data);};
+    let finished=false;
+    recorder.onstop=()=>{
+      setRecording(false);
+      if(!finished)return;
+      const link=document.createElement('a');link.href=URL.createObjectURL(new Blob(chunks,{type}));link.download='preview.'+(type.startsWith('video/mp4')?'mp4':'webm');
+      document.body.appendChild(link);link.click();link.remove();setTimeout(()=>URL.revokeObjectURL(link.href),10_000);
+      if(!type.startsWith('video/mp4'))setFullscreenError('This browser saved a WebM file; it cannot make MP4.');
+    };
+    // Start from the first frame, then play to the end. Pausing part-way cancels the download.
+    setTimeout(()=>{
+      recorder.start();playing.current=true;setPlaying(true);
+      const watch=setInterval(()=>{
+        if(playing.current)return;
+        clearInterval(watch);finished=time.current>=data.seconds-.05;
+        setTimeout(()=>recorder.stop(),150);
+      },200);
+    },150);
+  };
   const audio=useRef(new Map<string,HTMLAudioElement>());
   const [isPlaying,setPlaying]=useState(false),[buffering,setBuffering]=useState(true),[failure,setFailure]=useState('');
   const [at,setAt]=useState(0),[caption,setCaption]=useState(''),[retry,setRetry]=useState(0),[effectsDrawn,setEffectsDrawn]=useState(0);
@@ -247,6 +274,7 @@ export function SequencePlayer({data,format,seek,onPosition,states,title='Shot P
           {states&&<button type="button" aria-label="Loop" title="Loop" aria-pressed={settings.current.loop} onClick={event=>{settings.current.loop=!settings.current.loop;event.currentTarget.setAttribute('aria-pressed',String(settings.current.loop));}}><Repeat size={16}/></button>}
           {states&&<select aria-label="Playback speed" title="Playback speed" defaultValue={1} onChange={e=>{settings.current.speed=+e.target.value;}}>{[.5,.75,1,1.25,1.5,2].map(speed=><option key={speed} value={speed}>{speed}×</option>)}</select>}
           {states&&<button type="button" aria-label="Fullscreen" title="Fullscreen" onClick={()=>{const change=document.fullscreenElement?document.exitFullscreen():region.current?.requestFullscreen?.();if(!change)setFullscreenError('Fullscreen is unavailable.');else void change.then(()=>setFullscreenError(''),()=>setFullscreenError('Fullscreen is unavailable.'));}}><Maximize size={16}/></button>}
+          {download&&!states&&<button type="button" aria-label="Download MP4" title="Download the preview as a video (no sound)" disabled={recording||!!failure||buffering} onClick={saveVideo}><Download size={16}/>{recording&&<small> Recording…</small>}</button>}
           {!states&&<button type="button" className="player-size" aria-label={big?'Exit full screen':'Full screen'} title={big?'Exit full screen':'Full screen'} onClick={()=>setBig(!big)}>{big?<Minimize size={16}/>:<Maximize size={16}/>}</button>}
           <small className="shot-playback-time" aria-label="Playback time">{at.toFixed(2)} / {data.seconds.toFixed(2)}s</small>
         </div>
