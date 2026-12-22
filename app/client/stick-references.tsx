@@ -16,7 +16,9 @@ const libraryKind={character:'character',object:'object',place:'location',effect
 const readyMade=['Short hair','Long hair','Bun','Ponytail','Cap','Glasses'];
 const onlyDesign=(kind:Kind,design:{id:string}|null)=>({characters:design&&kind==='character'?[design]:[],models:design&&(kind==='object'||kind==='place')?[design]:[],effects:[],movements:[],approved:{}});
 const kindLabel:Record<Kind,string>={character:'Character',object:'Object',place:'Environment',effect:'Effect'};
-export function StickPreview({kind,designs,id,style,label,width=320,setting}:{setting?:{environment:string;place?:string};kind:Kind;designs:NonNullable<Draft['stickDesigns']>;id:string;style:string;label:string;width?:number}){
+/** The picture is as tall as the video: portrait for 9:16, square for 1:1, wide for 16:9, and the old 4:3 when the format is not known. */
+const heightOf=(width:number,format?:string)=>Math.round(width*(format==='9:16'?16/9:format==='1:1'?1:format==='16:9'?9/16:3/4));
+export function StickPreview({kind,designs,id,style,label,width=320,setting,format,fit}:{format?:string;fit?:boolean;setting?:{environment:string;place?:string};kind:Kind;designs:NonNullable<Draft['stickDesigns']>;id:string;style:string;label:string;width?:number}){
   const canvas=useRef<HTMLCanvasElement>(null),[failed,setFailed]=useState('');
   useEffect(()=>{
     const context=canvas.current?.getContext('2d');
@@ -25,12 +27,12 @@ export function StickPreview({kind,designs,id,style,label,width=320,setting}:{se
       actors:kind==='character'?[{id,x:0,face:1,scale:1,color:'#d5a64e'}]:[],
       objects:kind==='object'?[{id:'preview',model:id,x:0,y:0,scale:1,face:1}]:[],
       ...(kind==='place'?{place:id}:{})};
-    try{drawStage(context,width,width*3/4,{seconds:4,stick:{stage,designs,style}} as unknown as Parameters<typeof drawStage>[3],1);setFailed('');}
+    try{drawStage(context,width,heightOf(width,format),{seconds:4,stick:{stage,designs,style}} as unknown as Parameters<typeof drawStage>[3],1);setFailed('');}
     catch(e){setFailed(e instanceof Error?e.message:'This reference could not be drawn.');}
-  },[kind,designs,id,style,JSON.stringify(setting)]);
-  return <><canvas ref={canvas} width={width} height={width*3/4} role="img" aria-label={label+' reference'} style={{width:'100%',maxWidth:width,borderRadius:8}}/>{failed&&<p className="message" role="alert">{failed}</p>}</>;
+  },[kind,designs,id,style,format,JSON.stringify(setting)]);
+  return <><canvas ref={canvas} width={width} height={heightOf(width,format)} role="img" aria-label={label+' reference'} style={fit?{width:'auto',height:'auto',maxWidth:'100%',maxHeight:'calc(100dvh - 160px)',borderRadius:8}:{width:'100%',maxWidth:width,borderRadius:8}}/>{failed&&<p className="message" role="alert">{failed}</p>}</>;
 }
-export function StickReferences({draft,change,style,design,projectId,designing}:{designing?:{running:string[];queued:string[]};projectId:string;draft:Draft;change:(next:Draft)=>void;style:string;design:(ids:string[],instruction:string)=>void}){
+export function StickReferences({draft,change,style,design,projectId,designing,format}:{format?:string;designing?:{running:string[];queued:string[]};projectId:string;draft:Draft;change:(next:Draft)=>void;style:string;design:(ids:string[],instruction:string)=>void}){
   const [notes,setNotes]=useState<Record<string,string>>({});
   const targets=[
     ...draft.characters.flatMap(c=>c.identity?[{id:c.identity.id,name:c.name,kind:'character' as Kind}]:[]),
@@ -87,7 +89,7 @@ export function StickReferences({draft,change,style,design,projectId,designing}:
       const current=found(t.id),approved=!!current&&designs.approved[t.id]===designKey(current);
       // An undesigned character is drawn anyway, as the built-in figure; other things have nothing to show yet.
       return <div className="ref-tile" key={t.id} role="group" aria-label={t.name}>
-        {current||t.kind==='character'?<button type="button" className="ref-zoom" aria-label={'Enlarge '+t.name} onClick={()=>setEnlarged(t.id)}><StickPreview kind={t.kind} designs={shownDesigns} id={t.id} style={style} label={t.name} setting={settingOf(draft,t.id)}/></button>:<span className="ref-blank" aria-hidden="true"><Package size={28}/></span>}
+        {current||t.kind==='character'?<button type="button" className="ref-zoom" aria-label={'Enlarge '+t.name} onClick={()=>setEnlarged(t.id)}><StickPreview kind={t.kind} designs={shownDesigns} id={t.id} style={style} label={t.name} format={format} setting={settingOf(draft,t.id)}/></button>:<span className="ref-blank" aria-hidden="true"><Package size={28}/></span>}
         <span className="ref-kind">{kindLabel[t.kind]}</span><strong>{t.name}</strong><span className={'vi-pill '+(approved&&!waiting(t.id)?'approved':'draft')}>{waiting(t.id)||(current?(approved?'approved':'draft'):designs.looks?.[t.id]!==undefined?'ready-made':'not designed')}</span>
         <div className="ref-actions">
           {current&&<input maxLength={500} value={notes[t.id]??''} aria-label={'Change request for '+t.name} placeholder="Change request" onChange={e=>setNotes({...notes,[t.id]:e.target.value})}/>}
@@ -113,7 +115,7 @@ export function StickReferences({draft,change,style,design,projectId,designing}:
       </Popup>;
     })}
     {targets.concat(effects.map(e=>({id:e.id,name:e.name,kind:'effect' as Kind}))).filter(t=>t.id===enlarged).map(t=><Popup key={t.id} title={t.name} onClose={()=>setEnlarged('')}>
-      <div className="ref-large"><StickPreview kind={t.kind} designs={shownDesigns} id={t.id} style={style} label={t.name} width={1280} setting={settingOf(draft,t.id)}/></div>
+      <div className="ref-large"><StickPreview kind={t.kind} designs={shownDesigns} id={t.id} style={style} label={t.name} width={1280} format={format} fit setting={settingOf(draft,t.id)}/></div>
     </Popup>)}
   </section>;
 }

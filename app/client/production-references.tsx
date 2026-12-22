@@ -31,7 +31,7 @@ export function ProductionReferences({project,desk,style,online}:{project:Projec
   return <div className="form vi stick-references">
     {busy&&<Progress label={busy}/>}{job&&<Progress label={job.stage||'Working'}/>}
     {error&&<p role="alert" className="error">{error}</p>}
-    <StickReferences designing={document.designing} projectId={project.id} draft={document.draft} style={style} design={design} change={draft=>send('Saving references','draft',{draft})}/>
+    <StickReferences designing={document.designing} projectId={project.id} format={project.format} draft={document.draft} style={style} design={design} change={draft=>send('Saving references','draft',{draft})}/>
     {asking&&<AiConfirmDialog ask={asking.ask} onCancel={()=>setAsking(undefined)} onConfirm={()=>{const {run}=asking;setAsking(undefined);run();}}/>}
   </div>;
 }

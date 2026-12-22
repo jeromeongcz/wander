@@ -1,3 +1,8 @@
+## Reference pictures follow the video's shape (branch fix/reference-preview-ratio)
+
+- The drawn reference pictures (characters, places, props) were always 4:3, so a 9:16 video showed a wide picture and the enlarged popup left empty space. They now take the project's shape (portrait for 9:16, square for 1:1, wide for 16:9), and the enlarged picture is sized to fit the popup and the screen height.
+- Checked: type check, the Scene Production browser test, and the enlarged picture at phone size (portrait, fills the popup). Not checked: 1:1 and 16:9 projects on screen, and the small Library cards (they still use 4:3 because they have no project).
+
 ## One layout for the bottom action bar (branch feature/unified-step-bar)
 
 - The bar at the bottom of Creative Studio, Scene Production and Video Production now has the same layout on phone and computer: step icon and title, status, then the buttons, with the main action (Next, Approve) full width and last. On a computer it is compact (heading, status and buttons on one row) and stays stuck to the bottom of the screen; on a phone it is stacked and sits at the end of the page. The phone-only rules in studio.css became one set for every width, and the Scene/Video Production bar uses the same heading and actions blocks as the Creative Studio bar.
