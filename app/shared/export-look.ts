@@ -2,7 +2,8 @@
 // composition script that is rendered, so the layout that is saved is the layout that is drawn.
 
 export type CaptionSize='small'|'medium'|'large';
-export type CaptionPosition='bottom'|'top';
+/** 'bottom' and 'top' are the two ends; a number from 0 (bottom) to 1 (top) puts it anywhere between. */
+export type CaptionPosition='bottom'|'top'|number;
 export type CaptionStyle={size:CaptionSize;position:CaptionPosition};
 export type TitleCard={text:string;seconds:number};
 
@@ -14,7 +15,7 @@ export const emptyTitle:TitleCard={text:'',seconds:TITLE_SECONDS.default};
 
 /** Font size and baseline of an embedded caption. The default (medium, bottom) is the layout the export has always used. */
 export function captionLayout(style:CaptionStyle,w:number,h:number){
-  return {font:Math.round(h*captionSizes[style.size]),y:h*(style.position==='top'?.10:.90),maxWidth:w*.92};
+  return {font:Math.round(h*captionSizes[style.size]),y:h*(90-80*(style.position==='top'?1:typeof style.position==='number'?style.position:0))/100,maxWidth:w*.92};
 }
 
 /** A title card is shown only when it has text; an empty card adds no time to the video. */
