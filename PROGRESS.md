@@ -1,3 +1,8 @@
+## Tagalog voices can narrate (branch fix/tagalog-voice-narration, 2026-12-22)
+
+- A voice cloned as Tagalog in Voice Cloning was listed in Narration but refused with "Only English has been checked so far, so only English voices can narrate." Narration now accepts English and Tagalog voices; Tagalog narration is still marked experimental. Voice testing and the English-only voice list for videos are unchanged.
+- Checked: new test (a Tagalog voice speaks a Tagalog narration, asking VoiceStudio for Tagalog) and the related voice and audio-production test files. Not checked: listening to a real Tagalog narration.
+
 ## Narration in Audio Production (branch feature/audio-narration, 2026-12-22)
 
 - Audio Production has a third tab, **Narration**: the existing Narration Studio. Write a script, choose a saved voice (the voices from Voice Profiles), speak it one sentence at a time, listen, approve, and the sentences are joined into one clip with a **Download WAV** link (and a script download). Tagalog stays experimental.

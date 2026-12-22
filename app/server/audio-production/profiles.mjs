@@ -153,7 +153,7 @@ export function createVoiceProfiles({ store, now = () => Date.now(), dependencie
     const profile = get('SELECT * FROM voice_profiles WHERE id=?', row.profile_id);
     if (row.revoked_at != null) fail(409, 'Permission to use this voice was revoked, so no new audio can be made with it.');
     if (row.state !== 'approved' || profile.state === 'archived') fail(409, 'Choose an approved voice. Test and approve it first.');
-    if (!/^en(-|$)/.test(profile.language)) fail(400, 'Only English has been checked so far, so only English voices can narrate.');
+    if (!/^(en|tl)(-|$)/.test(profile.language)) fail(400, 'Only English and Tagalog voices can narrate.');
     return { versionId, profileName: profile.name, version: row.version, engine: row.engine, engineVersion: row.engine_version,
       modelId: row.model_id ?? null, modelVersion: row.model_version ?? null, externalProfileId: row.external_profile_id ?? null,
       settings: JSON.parse(row.settings), sourceAssetIds: JSON.parse(row.source_asset_ids) };
@@ -167,7 +167,7 @@ export function createVoiceProfiles({ store, now = () => Date.now(), dependencie
     if (row.revoked_at != null) fail(409, 'Permission to use this voice was revoked, so no new audio can be made with it.');
     if (row.approved_at == null || !['approved', 'retired'].includes(row.state)) fail(409, 'Choose an approved voice. Test and approve it first.');
     const profile = get('SELECT * FROM voice_profiles WHERE id=?', row.profile_id);
-    if (!/^en(-|$)/.test(profile.language)) fail(400, 'Only English has been checked so far, so only English voices can narrate.');
+    if (!/^(en|tl)(-|$)/.test(profile.language)) fail(400, 'Only English and Tagalog voices can narrate.');
     return { versionId, profileId: profile.id, profileName: profile.name, version: row.version,
       engine: row.engine, engineVersion: row.engine_version, modelId: row.model_id ?? null,
       modelVersion: row.model_version ?? null, externalProfileId: row.external_profile_id ?? null,
