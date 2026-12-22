@@ -382,3 +382,34 @@ test('the time a sentence takes is the middle of what recent sentences took, or 
   assert.equal(secondsPerSentence('voicestudio', []), 330);
   assert.equal(secondsPerSentence('zonos3-mini', [null, 'x']), 60);
 });
+
+test('a sentence left waiting in line when the server stopped is spoken after it starts again', async t => {
+  const repoId = 'k2-fsa/OmniVoice', modelEngine = 'omnivoice', externalProfileId = 'ext_r', transcript = 'Hello from my voice.';
+  const bytes = wavOf([['tone', 0.4]]);
+  let calls = 0;
+  const json = value => new Response(JSON.stringify(value), { headers: { 'content-type': 'application/json' } });
+  const fetchFn = (url, init = {}) => {
+    const path = new URL(url).pathname;
+    if (path === '/health') return json({ status: 'ok' });
+    if (path === '/models') return json({ models: [{ repo_id: repoId, installed: true, engines: [modelEngine] }] });
+    if (path === '/engines') return json({ tts: { active: modelEngine, active_model: repoId } });
+    if (path === '/profiles') return json([{ id: externalProfileId, name: 'Narrator', ref_text: transcript }]);
+    if (path === '/v1/audio/speech' && init.method === 'POST') { calls++; return new Response(bytes, { headers: { 'content-type': 'audio/wav' } }); }
+    return new Response('{}', { status: 404, headers: { 'content-type': 'application/json' } });
+  };
+  const f = await app(t, { recognizer, engineManager: { voiceStudio: { fetchFn } } });
+  const profile = (await f.post('/audio-production/profiles', { name: 'Narrator', language: 'en' })).body;
+  const version = await f.post(`/audio-production/profiles/${profile.id}/versions`, { engine: 'voicestudio', engineVersion: 'external',
+    modelId: repoId, modelVersion: 'revision-1', externalProfileId, settings: { modelEngine, profileName: 'Narrator', transcript }, sourceAssetIds: [], consent });
+  await f.post(`/audio-production/versions/${version.body.id}/approve`, { override: true, reason: 'Added from a recording; not listened to yet.' });
+  const narration = (await f.post('/audio-production/narrations', { title: 'Opening', versionId: version.body.id, text: 'The tide came in.' })).body;
+  // The server stops with a request still waiting in line, as a restart in the middle of a run would leave it.
+  await f.stop();
+  const { DatabaseSync } = await import('node:sqlite');
+  const db = new DatabaseSync(join(f.dir, 'wanderer.sqlite'));
+  db.prepare('INSERT INTO narration_queue(narration_id, segment_ids, seed, created) VALUES (?,?,?,?)').run(narration.id, JSON.stringify([narration.segments[0].id]), null, Date.now());
+  db.close();
+  await f.restart();
+  await until(async () => (await f.get('/audio-production/narrations')).body.find(item => item.id === narration.id && item.segments[0].pendingClipId && !item.generating && item.queued === 0), 'the waiting sentence was not spoken after the restart', 20000);
+  assert.equal(calls, 1);
+});

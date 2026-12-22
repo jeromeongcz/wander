@@ -111,6 +111,10 @@ export function createNarrations({ store, library, profiles, engines, voiceStudi
     if (!all('PRAGMA table_info(narration_segments)').some(c => c.name === column)) store.exec(`ALTER TABLE narration_segments ADD COLUMN ${column} ${type}`);
   // Sentences spoken before approvals existed count as approved, in the voice their narration had.
   if (!tracked) run(`UPDATE narration_segments AS s SET clip_version=COALESCE((SELECT v.version_id FROM narration_voices v WHERE v.narration_id=s.narration_id AND v.speaker=s.speaker), (SELECT version_id FROM narrations WHERE id=s.narration_id)) WHERE s.clip_id IS NOT NULL`);
+  // Sentences asked for while another was being spoken. They wait here so a restart does not lose them.
+  store.exec(`CREATE TABLE IF NOT EXISTS narration_queue(
+      n INTEGER PRIMARY KEY AUTOINCREMENT, narration_id TEXT NOT NULL REFERENCES narrations(id) ON DELETE CASCADE, segment_ids TEXT, seed INTEGER, created INTEGER NOT NULL
+    );`);
   // Clips that were replaced, rejected or belonged to earlier wording. They stay until the narration is deleted. text is null for a joined narration.
   store.exec(`CREATE TABLE IF NOT EXISTS narration_takes(
       id TEXT PRIMARY KEY, narration_id TEXT NOT NULL REFERENCES narrations(id) ON DELETE CASCADE,
@@ -121,11 +125,18 @@ export function createNarrations({ store, library, profiles, engines, voiceStudi
   const exists = id => !!id && !!get('SELECT 1 FROM audio_library WHERE id=?', id);
   let busyId = null;
   // Sentences asked for while another is being spoken wait here and run one after the other. shortcut: the line is kept in memory, so a restart empties it; and a queued request that cannot start later (the narration was deleted, the voice removed) is dropped without a message.
-  const queue = [], joinLater = new Set();
+  const queue = all('SELECT * FROM narration_queue ORDER BY n').map(q => ({ n: q.n, id: q.narration_id, body: { segmentIds: q.segment_ids ? JSON.parse(q.segment_ids) : undefined, seed: q.seed ?? undefined } })), joinLater = new Set();
+  // A queued request stays saved until it has started. If another heavy job (or a lock left by a restart) is in the way, it tries again a little later.
+  function start(next, tries = 0) {
+    generate(next.id, next.body).then(() => run('DELETE FROM narration_queue WHERE n=?', next.n), error => {
+      if (error?.status === 409 && /heavy job/i.test(error.message ?? '') && tries < 60) { queue.unshift(next); setTimeout(() => { const at = queue.indexOf(next); if (at >= 0) { queue.splice(at, 1); start(next, tries + 1); } }, 5000).unref(); return; }
+      run('DELETE FROM narration_queue WHERE n=?', next.n);
+    }).finally(publish).catch(() => { /* the store was closed while this waited */ });
+  }
   function idle() {
     busyId = null;
     const next = queue.shift();
-    if (next) setTimeout(() => { void generate(next.id, next.body).catch(() => {}).finally(publish); }, 500);
+    if (next) setTimeout(() => start(next), 500);
     else for (const id of joinLater) { joinLater.delete(id); void joinIfComplete(id).catch(() => {}).finally(publish); }
   }
 
@@ -319,7 +330,10 @@ export function createNarrations({ store, library, profiles, engines, voiceStudi
     if (segmentIds !== undefined) {
       if (!Array.isArray(segmentIds) || segmentIds.some(s => !segs.some(x => x.id === s))) fail(400, 'Choose sentences from this narration.');
     }
-    if (busyId) { queue.push({ id, body: { segmentIds, seed } }); publish(); return { queued: queue.length }; }
+    if (busyId) {
+      const saved = get('INSERT INTO narration_queue(narration_id, segment_ids, seed, created) VALUES (?,?,?,?) RETURNING n', id, segmentIds ? JSON.stringify(segmentIds) : null, seed ?? null, Date.now());
+      queue.push({ n: saved.n, id, body: { segmentIds, seed } }); publish(); return { queued: queue.length };
+    }
     const redo = new Set(segmentIds ?? []);
     const todo = segs.filter(s => redo.has(s.id) || !exists(s.clip_id) && !exists(s.pending_clip_id));
     if (todo.length === 0 && segs.some(s => !exists(s.clip_id))) fail(409, 'Listen to the sentences that are waiting, then approve or reject them.');
@@ -339,7 +353,7 @@ export function createNarrations({ store, library, profiles, engines, voiceStudi
         const batchId = randomUUID();
         const lease = engines.resourceManager?.acquire('voice-generation', batchId) ?? { acquired: true };
         if (!lease.acquired) fail(409, 'Wait for the active heavy job to finish before generating this narration.');
-        const heartbeat = setInterval(() => engines.resourceManager?.heartbeat(batchId),10_000);
+        const heartbeat = setInterval(() => { try { engines.resourceManager?.heartbeat(batchId); } catch { /* the store was closed; nothing is left to keep alive */ } }, 10_000).unref();
         const jobId = jobs.startJob('Narrating with VoiceStudio', 'Checking the pinned model', todo.length);
         const stopper = new AbortController(); studioRun = { id, controller: stopper };
         void (async () => {
@@ -444,5 +458,7 @@ export function createNarrations({ store, library, profiles, engines, voiceStudi
     publish(); return view(need(id));
   }
 
+  // After a restart the saved line starts again, one sentence group at a time.
+  if (queue.length) setTimeout(() => { if (!busyId) idle(); }, 1000);
   return { list: () => all('SELECT * FROM narrations ORDER BY updated DESC, created DESC').map(view), create, update, remove, generate, cancel, approve, reject, restore };
 }
