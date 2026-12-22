@@ -27,6 +27,11 @@ export function createVoiceProfiles({ store, now = () => Date.now(), dependencie
   // Voice testing (phase 5): when a version was last tested, and the reason given if it was approved without meeting the checks.
   for (const [column, type] of [['tested_at', 'INTEGER'], ['approval_note', 'TEXT'], ['revoked_at', 'INTEGER']])
     if (!all('PRAGMA table_info(voice_profile_versions)').some(c => c.name === column)) store.exec(`ALTER TABLE voice_profile_versions ADD COLUMN ${column} ${type}`);
+  // Who the voice belongs to: a gender and an age group, both optional.
+  for (const column of ['gender', 'age_group'])
+    if (!all('PRAGMA table_info(voice_profiles)').some(c => c.name === column)) store.exec(`ALTER TABLE voice_profiles ADD COLUMN ${column} TEXT`);
+  const GENDERS = ['male', 'female'], AGE_GROUPS = ['adult', 'child'];
+  const trait = (value, allowed, name) => value == null ? null : allowed.includes(value) ? value : fail(400, `${name} must be ${allowed.join(' or ')}, or left empty.`);
   for (const [column, type] of [['model_id', 'TEXT'], ['model_version', 'TEXT'], ['external_profile_id', 'TEXT']])
     if (!all('PRAGMA table_info(voice_profile_versions)').some(c => c.name === column)) store.exec(`ALTER TABLE voice_profile_versions ADD COLUMN ${column} ${type}`);
 
@@ -55,18 +60,20 @@ export function createVoiceProfiles({ store, now = () => Date.now(), dependencie
   });
   const profileOut = row => ({
     id: row.id, name: row.name, language: row.language, state: row.state, created: row.created, updated: row.updated,
+    gender: row.gender ?? null, ageGroup: row.age_group ?? null,
     versions: all('SELECT * FROM voice_profile_versions WHERE profile_id=? ORDER BY version DESC', row.id).map(versionOut),
   });
   const need = id => get('SELECT * FROM voice_profiles WHERE id=?', id) ?? fail(404, 'That voice profile does not exist.');
 
   const list = () => all('SELECT * FROM voice_profiles ORDER BY updated DESC, created DESC').map(profileOut);
 
-  function create({ name, language } = {}) {
+  function create({ name, language, gender, ageGroup } = {}) {
     const clean = text(name, 'A name', 80);
+    const sex = trait(gender, GENDERS, 'The gender'), age = trait(ageGroup, AGE_GROUPS, 'The age group');
     const code = typeof language === 'string' ? language.trim() : 'en';
     if (!/^[a-z]{2,3}(-[A-Za-z0-9]{2,8})?$/.test(code)) fail(400, 'The language must be a code such as en or fil.');
     const id = randomUUID(), at = now();
-    run('INSERT INTO voice_profiles(id,name,language,state,created,updated) VALUES (?,?,?,?,?,?)', id, clean, code, 'draft', at, at);
+    run('INSERT INTO voice_profiles(id,name,language,state,created,updated,gender,age_group) VALUES (?,?,?,?,?,?,?,?)', id, clean, code, 'draft', at, at, sex, age);
     return profileOut(get('SELECT * FROM voice_profiles WHERE id=?', id));
   }
 
@@ -200,6 +207,17 @@ export function createVoiceProfiles({ store, now = () => Date.now(), dependencie
     return profileOut(get('SELECT * FROM voice_profiles WHERE id=?', profileId));
   }
 
+  /** Change a name, a gender or an age group. A field that is not sent is kept; null clears a trait. */
+  function update(profileId, { name, gender, ageGroup } = {}) {
+    need(profileId);
+    const changes = [];
+    if (name !== undefined) changes.push(['name', text(name, 'A name', 80)]);
+    if (gender !== undefined) changes.push(['gender', trait(gender, GENDERS, 'The gender')]);
+    if (ageGroup !== undefined) changes.push(['age_group', trait(ageGroup, AGE_GROUPS, 'The age group')]);
+    if (changes.length) run(`UPDATE voice_profiles SET ${changes.map(([c]) => c + '=?').join(', ')}, updated=? WHERE id=?`, ...changes.map(([, v]) => v), now(), profileId);
+    return profileOut(get('SELECT * FROM voice_profiles WHERE id=?', profileId));
+  }
+
   /** Bring an archived profile back: approved when one of its versions is approved, otherwise a draft. */
   function restore(profileId) {
     const row = need(profileId);
@@ -244,7 +262,7 @@ export function createVoiceProfiles({ store, now = () => Date.now(), dependencie
   const globalAssets = () => get("SELECT count(*) AS n FROM assets WHERE owner='global'").n;
   const globalJobs = () => get("SELECT count(*) AS n FROM jobs WHERE scope='global'").n;
 
-  return { list, create, addVersion, approve, approveHeard, discardVersion, archive, rename, restore, revoke, remove, counts, globalAssets, globalJobs, forTest, forNarration, forGeneration, referenceOf, offered, describe, newerThan, markTested };
+  return { list, create, addVersion, approve, approveHeard, discardVersion, archive, rename, update, restore, revoke, remove, counts, globalAssets, globalJobs, forTest, forNarration, forGeneration, referenceOf, offered, describe, newerThan, markTested };
 }
 
 /** What the Audio Production page shows as local resources. It only reports state; nothing is started or downloaded. */

@@ -656,7 +656,7 @@ export async function start({port=4318, dir=join(mainDir,'workspace'), developme
         if(libraryItem&&method==='POST'&&libraryItem[2]==='/samples'){const made=await audioLibrary.createSample(libraryItem[1],await jsonBody(req,2_000));publish();return reply(res,201,made);}
         if(libraryItem&&method==='DELETE'&&!libraryItem[2])return reply(res,200,await audioLibrary.remove(libraryItem[1]));
         const profileOne=new RegExp(`^/api/audio-production/profiles/(${uuid})$`).exec(p);
-        if(profileOne&&method==='PUT'){const done=voiceProfiles.rename(profileOne[1],await jsonBody(req,2_000));publish();return reply(res,200,done);}
+        if(profileOne&&method==='PUT'){const done=voiceProfiles.update(profileOne[1],await jsonBody(req,2_000));publish();return reply(res,200,done);}
         if(profileOne&&method==='DELETE'){const done=voiceProfiles.remove(profileOne[1]);publish();return reply(res,200,done);}
         const profileUse=new RegExp(`^/api/audio-production/profiles/(${uuid})/dependencies$`).exec(p);
         if(profileUse&&method==='GET')return reply(res,200,{items:voiceUse.forProfile(profileUse[1])});
