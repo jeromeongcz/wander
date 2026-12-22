@@ -13,9 +13,9 @@ export function StoryCheckPanel({ draft, language, premise, cutaways }: { draft:
 }
 
 /** Shown once after a script is generated or regenerated: what a quick read of the story found, with a shortcut to add cutaways. */
-export function StorySuggestions({ draft, language, premise, cutaways, onClose, onAddCutaways }: { draft: StoryDraft; language: string; premise: string; cutaways?: string; onClose: () => void; onAddCutaways?: () => void }) {
+export function StorySuggestions({ draft, language, premise, cutaways, onClose, onAddCutaways, onUseFilipino, onOpenIdentity }: { draft: StoryDraft; language: string; premise: string; cutaways?: string; onClose: () => void; onAddCutaways?: () => void; onUseFilipino?: () => void; onOpenIdentity?: () => void }) {
   const ref = useRef<HTMLDialogElement>(null);
-  const found = storyCheck(draft, { language, cutaways }, premise), { show, canAddCutaways } = suggestionsFor(found);
+  const found = storyCheck(draft, { language, cutaways }, premise), { show, actions } = suggestionsFor(found);
   useEffect(() => { const d = ref.current; if (show) d?.show(); return () => d?.close(); }, [show]);
   if (!show) return null;
   return <dialog ref={ref} className="story-suggest" aria-label="Suggestions for the story" onCancel={e => { e.preventDefault(); onClose(); }}>
@@ -23,7 +23,9 @@ export function StorySuggestions({ draft, language, premise, cutaways, onClose, 
     <p className="muted">A quick read of the new script found {found.length} thing{found.length === 1 ? '' : 's'} worth a look.</p>
     <ul>{found.map((f, i) => <li key={i} data-level={f.level}>{f.text}</li>)}</ul>
     <div className="inline">
-      {canAddCutaways && onAddCutaways && <button type="button" className="primary" onClick={() => { onClose(); onAddCutaways(); }}>Add cutaways</button>}
+      {actions.includes('cutaways') && onAddCutaways && <button type="button" className="primary" onClick={() => { onClose(); onAddCutaways(); }}>Add cutaways</button>}
+      {actions.includes('language') && onUseFilipino && <button type="button" onClick={() => { onClose(); onUseFilipino(); }}>Use Filipino</button>}
+      {actions.includes('identity') && onOpenIdentity && <button type="button" onClick={() => { onClose(); onOpenIdentity(); }}>Open Visual Identity</button>}
       <button type="button" autoFocus onClick={onClose}>Close</button>
     </div>
   </dialog>;

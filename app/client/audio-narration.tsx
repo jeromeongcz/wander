@@ -8,9 +8,10 @@ type Speaker = { name: string; versionId: string; custom: boolean; voice: { name
 type Voice = { id: string; label: string; language: string; engine?: string };
 type Segment = { id: string; position: number; speaker: string | null; text: string; paragraph: number; clipId: string | null; pendingClipId: string | null; state: 'ready' | 'waiting' | 'empty'; seed: number | null; voiceChanged: boolean };
 type Take = { id: string; clipId: string; text: string | null; speaker: string | null; rejected: boolean; restorable: boolean };
-type Narration = { id: string; title: string; history: Take[]; versionId: string; language: string; dialogue: boolean; speakers: Speaker[]; text: string; state: 'draft' | 'ready'; finalId: string | null; generating: boolean; queued: number; voice: { name: string; version: number; approved: boolean } | null; segments: Segment[] };
+type Narration = { id: string; title: string; history: Take[]; versionId: string; language: string; dialogue: boolean; speakers: Speaker[]; text: string; state: 'draft' | 'ready'; finalId: string | null; generating: boolean; queued: number; estimate: { engine: string | null; secondsPerSentence: number; loadSeconds: number }; voice: { name: string; version: number; approved: boolean } | null; segments: Segment[] };
 type Profile = { id: string; name: string; language: string; state: string; versions: { id: string; version: number; state: string; engine: string }[] };
 
+const spoken = (seconds: number) => { const m = Math.max(1, Math.round(seconds / 60)); return m < 90 ? `${m} minute${m === 1 ? '' : 's'}` : `${Math.floor(m / 60)} h ${m % 60} min`; };
 const file = (id: string) => `/api/audio-production/library/${id}/file`;
 const languages = [['en', 'English'], ['tl', 'Tagalog (experimental)']] as const;
 const options = languages.map(([code, name]) => <option key={code} value={code}>{name}</option>);
@@ -48,6 +49,7 @@ function NarrationCard({ n, voices, jobs, jobId, onJob, onChange, onError }: { n
       {waiting > 0 && <button type="button" className="primary" disabled={busy || changed} onClick={() => void decide('approve', {})}>{waiting === 1 ? 'Approve the new sentence' : `Approve all ${waiting} sentences`}</button>}
       <button type="button" disabled={busy || running} onClick={() => { if (window.confirm(`Delete “${n.title}” and its audio? The voice and its samples stay.`)) void act(() => request(`/audio-production/narrations/${n.id}`, {}, 'DELETE')); }}>Delete</button>
     </div>
+    {!running && missing > 0 && <p className="muted" data-testid="narration-estimate">About {spoken(missing * n.estimate.secondsPerSentence + n.estimate.loadSeconds)} to speak {missing === 1 ? 'this sentence' : `these ${missing} sentences`} on this computer ({engineName[n.estimate.engine ?? ''] ?? 'this voice engine'}).</p>}
     {!running && waiting > 0 && <p className="audio-note">Listen below before you approve. {n.finalId ? 'The narration keeps playing as it is until you do.' : 'The whole narration is put together once every sentence is approved.'}</p>}
     {n.queued > 0 && <p role="status" className="muted">{n.queued} sentence{n.queued === 1 ? '' : 's'} waiting in line. {running ? 'They start when this one ends.' : 'Starting now.'}</p>}
     {running && <div role="status"><Progress label={job?.stage ?? 'Working'} done={job?.done} total={job?.total} /></div>}

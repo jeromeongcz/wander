@@ -16,6 +16,8 @@ export const VOX_REVISION = '7936080b41163874f38610f46f438e2c0757f9fd';
 export const VOX_VERSION = 'voxcpm-2.0.3/torch-2.8.0';
 const worker = fileURLToPath(new URL('./voxcpm2-worker.py', import.meta.url));
 const fail = (status, message) => { throw new EngineError(status, message); };
+/** Plain characters only: curly quotes, the ellipsis character and long dashes can trip the engine's text reader. */
+export const plainText = text => String(text).replace(/[“”„«»]/g, '"').replace(/[‘’‚]/g, "'").replace(/…/g, '...').replace(/\s*[–—]\s*/g, ' - ').replace(/\s+/g, ' ').trim();
 const receipt = 'wanderhub-voxcpm2.json';
 const ownerFile = '.wanderhub-voxcpm2-managed';
 async function diskSpace(path) {
@@ -178,6 +180,7 @@ export function createVoxCpm2({ home, platform = process.platform, arch = proces
     }
     const child = spawn(python, [worker], { cwd: dir, env: cleanEnv(env), windowsHide: true, stdio: ['pipe', 'pipe', 'pipe'] });
     let buffer = '', tail = '', cancelled = false, stoppedFor = null, killTimer;
+    const failedOuts = new Set();
     const stop = () => { child.kill(); killTimer = setTimeout(() => child.kill('SIGKILL'), 3000); };
     const guard = guardMachine({ intervalMs: 2000, timeoutMs, onStop: reason => { stoppedFor = reason; stop(); } });
     const abort = () => { cancelled = true; stop(); };
@@ -185,17 +188,17 @@ export function createVoxCpm2({ home, platform = process.platform, arch = proces
     child.stdout.on('data', chunk => {
       buffer += chunk;
       const lines = buffer.split('\n'); buffer = lines.pop();
-      for (const line of lines) { try { const event = JSON.parse(line); if (event.event) onEvent(event); } catch { /* library output */ } }
+      for (const line of lines) { try { const event = JSON.parse(line); if (event.event) { if (event.event === 'failed') failedOuts.add(event.out); onEvent(event); } } catch { /* library output */ } }
     });
     child.stderr.on('data', chunk => { tail = (tail + chunk).slice(-2000); });
     child.stdin.on('error', () => {});
-    child.stdin.end(JSON.stringify({ model, ref, items: items.map(i => ({ text: i.text, seed: i.seed, max_tokens: i.maxTokens, out: i.out, ref: i.ref })) }));
+    child.stdin.end(JSON.stringify({ model, ref, items: items.map(i => ({ text: plainText(i.text), seed: i.seed, max_tokens: i.maxTokens, out: i.out, ref: i.ref })) }));
     try {
       const code = await new Promise((resolveExit, reject) => { child.once('error', reject); child.once('close', resolveExit); });
       if (cancelled) throw new EngineError(499, 'Cancelled.', { cancelled: true });
       if (stoppedFor) fail(507, 'Voice generation stopped because ' + stoppedFor + '.');
       if (code !== 0) fail(502, 'VoxCPM2 stopped: ' + (tail.trim().split('\n').at(-1)?.slice(0, 200) || 'worker failed'));
-      for (const item of items) if (!(await stat(item.out).then(s => s.size > 44, () => false))) fail(502, 'VoxCPM2 did not produce audio.');
+      for (const item of items) if (!failedOuts.has(item.out) && !(await stat(item.out).then(s => s.size > 44, () => false))) fail(502, 'VoxCPM2 did not produce audio.');
     } finally { clearTimeout(killTimer); guard.end(); signal?.removeEventListener('abort', abort); }
   }
   return { status, plan, install, synthesize };
