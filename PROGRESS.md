@@ -1,3 +1,8 @@
+## Caption style shows with "All scenes" (branch fix/captions-style-all-scenes)
+
+- With All scenes chosen and no shot picked, the Captions tab only said "Choose a scene or a shot to change its caption style" and had no settings. It now shows the style settings and edits them as the Project default (it goes through the first shot, and "Apply to" can still narrow it).
+- Checked: tsc and the Scene Production browser test (one-shot fixture, so the All-scenes case itself was not clicked). Not checked: the All-scenes view on a phone.
+
 ## Captions tab has the preview and a compact layout (branch feature/captions-tab-preview)
 
 - The Captions tab now shows the same preview player as Motion & Animation (This shot / Whole scene), with the captions drawn on it in the style you are editing, so changing preset, size, position or word mode shows at once, before saving. "Go to" on a caption row jumps the player there. Estimated captions (no recording yet) show too.
