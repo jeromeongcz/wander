@@ -41,6 +41,12 @@ function sentencesOf(flat) {
  * Cut narration text into the pieces the engine speaks one at a time: sentences, each remembering its paragraph.
  * With dialogue on, a line that starts with "Name:" gives the speaker; a line without a name continues the last speaker, starting with "Narrator".
  */
+/** Seconds one sentence takes on this computer: the middle of the last sentences this engine spoke, else a measured default. */
+export function secondsPerSentence(engine, genSeconds = []) {
+  const seen = genSeconds.filter(n => typeof n === 'number' && Number.isFinite(n)).sort((a, b) => a - b);
+  if (seen.length) return Math.round(seen[Math.floor(seen.length / 2)]);
+  return engine === 'voxcpm2' ? 370 : engine === 'voicestudio' ? 330 : 60;
+}
 export function splitNarration(text, { dialogue = false } = {}) {
   const pieces = [], clean = String(text).replace(/\r/g, '');
   if (!dialogue) {
@@ -129,6 +135,12 @@ export function createNarrations({ store, library, profiles, engines, voiceStudi
     const v = get('SELECT v.version, v.state, p.name, p.state AS profile_state FROM voice_profile_versions v JOIN voice_profiles p ON p.id=v.profile_id WHERE v.id=?', versionId);
     return v ? { name: v.name, version: v.version, approved: v.state === 'approved' && v.profile_state !== 'archived' } : null;
   };
+  // How long a sentence takes with this narration's voice engine, for the time estimate on the screen.
+  const estimateOf = versionId => {
+    const engine = get('SELECT engine FROM voice_profile_versions WHERE id=?', versionId)?.engine ?? null;
+    const times = engine ? all("SELECT json_extract(metrics,'$.gen_s') AS g FROM audio_generations WHERE engine=? AND metrics IS NOT NULL ORDER BY created DESC LIMIT 20", engine).map(r => r.g) : [];
+    return { engine, secondsPerSentence: secondsPerSentence(engine, times), loadSeconds: engine === 'voxcpm2' ? 110 : 0 };
+  };
   const view = row => {
     const mapped = overrides(row.id);
     const segments = segmentsOf(row.id).map(s => {
@@ -142,7 +154,7 @@ export function createNarrations({ store, library, profiles, engines, voiceStudi
       rejected: !!t.rejected, created: t.created, restorable: !!slotFor(row, t) }));
     return { id: row.id, title: row.title, versionId: row.version_id, text: row.text, created: row.created, updated: row.updated, dialogue: !!row.dialogue, language: row.language,
       speakers: names.map(name => ({ name, versionId: mapped[name] ?? row.version_id, custom: !!mapped[name], voice: voiceOf(mapped[name] ?? row.version_id), sentences: segments.filter(x => x.speaker === name).length })),
-      voice: voiceOf(row.version_id), history,
+      voice: voiceOf(row.version_id), estimate: estimateOf(row.version_id), history,
       segments, finalId, state: finalId && segments.length && segments.every(s => s.clipId) ? 'ready' : 'draft', generating: busyId === row.id, queued: queue.filter(q => q.id === row.id).length };
   };
   /** The sentence an earlier clip can go back to: same words, same speaker, same language. */

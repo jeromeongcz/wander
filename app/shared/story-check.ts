@@ -46,7 +46,13 @@ export function storyCheck(draft: StoryDraft, config: { language: string; cutawa
   return out;
 }
 
-/** What the popup after a new script shows: the findings, and whether cutaways would help with any of them. */
+/** What the popup after a new script shows: the findings, and which of them it can act on with a button. */
+export type SuggestionAction = 'cutaways' | 'language' | 'identity';
 export function suggestionsFor(found: Finding[]) {
-  return { show: found.length > 0, findings: found, canAddCutaways: found.some(f => ['one-place', 'alike', 'no-cutaways', 'flat-pacing'].includes(f.id)) };
+  const has = (...ids: string[]) => found.some(f => ids.includes(f.id));
+  const actions: SuggestionAction[] = [];
+  if (has('one-place', 'alike', 'no-cutaways', 'flat-pacing')) actions.push('cutaways');
+  if (has('language')) actions.push('language');
+  if (has('identity')) actions.push('identity');
+  return { show: found.length > 0, findings: found, canAddCutaways: actions.includes('cutaways'), actions };
 }

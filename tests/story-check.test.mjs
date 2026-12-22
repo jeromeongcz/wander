@@ -89,3 +89,10 @@ test('the popup after a new script offers Add cutaways when the story stays in o
   assert.equal(some.canAddCutaways, true);
   assert.equal(suggestionsFor([{ id: 'no-facts', level: 'note', text: 'x' }]).canAddCutaways, false);
 });
+
+test('the popup offers a button for each finding it can act on', async () => {
+  const { suggestionsFor } = await import('../app/shared/story-check.ts');
+  const f = id => ({ id, level: 'note', text: 'x' });
+  assert.deepEqual(suggestionsFor([f('language'), f('identity'), f('no-cutaways')]).actions, ['cutaways', 'language', 'identity'].sort((a, b) => ['cutaways', 'language', 'identity'].indexOf(a) - ['cutaways', 'language', 'identity'].indexOf(b)));
+  assert.deepEqual(suggestionsFor([f('no-facts')]).actions, []);
+});

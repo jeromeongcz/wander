@@ -374,3 +374,11 @@ test('Narrate this while a narration is being spoken waits in line and runs when
   await until(async () => calls >= 3 || null, 'the queued sentence did not start after the first job');
   await until(async () => (await f.get('/audio-production/narrations')).body.find(item => item.id === narration.id && !item.generating && item.queued === 0), 'the queue did not empty');
 });
+
+test('the time a sentence takes is the middle of what recent sentences took, or a measured default for the engine', async () => {
+  const { secondsPerSentence } = await import('../app/server/audio-production/narration.mjs');
+  assert.equal(secondsPerSentence('voxcpm2', [442.58, 360.08, 174.14]), 360);
+  assert.equal(secondsPerSentence('voxcpm2', []), 370);
+  assert.equal(secondsPerSentence('voicestudio', []), 330);
+  assert.equal(secondsPerSentence('zonos3-mini', [null, 'x']), 60);
+});
