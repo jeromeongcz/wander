@@ -41,7 +41,7 @@ function NarrationCard({ n, voices, jobs, jobId, onJob, onChange, onError }: { n
     <label>Text<textarea rows={5} value={text} maxLength={6000} onChange={e => setText(e.target.value)} disabled={running} aria-label={`Text of ${n.title}`} /></label>
     <div className="inline">
       {changed && <button type="button" disabled={busy || running || !text.trim()} onClick={() => void act(() => request(`/audio-production/narrations/${n.id}`, { text }, 'PUT'))}>Save text</button>}
-      {running ? <button type="button" onClick={() => void act(() => request('/audio-production/engines/zonos3/cancel', {}))}>Cancel</button>
+      {running ? <button type="button" onClick={() => void act(() => request(`/audio-production/narrations/${n.id}/cancel`, {}))}>Cancel</button>
         : (missing > 0 || !waiting) && <button type="button" className={waiting ? '' : 'primary'} disabled={busy || changed || (missing === 0 && n.state === 'ready')} onClick={() => void speak({})}>
           {n.state === 'ready' ? 'Spoken' : missing === n.segments.length ? 'Speak the narration' : `Speak ${missing || 'the'} missing sentence${missing === 1 ? '' : 's'}`}</button>}
       {!running && waiting > 0 && <button type="button" className="primary" disabled={busy || changed} onClick={() => void decide('approve', {})}>{waiting === 1 ? 'Approve the new sentence' : `Approve all ${waiting} sentences`}</button>}

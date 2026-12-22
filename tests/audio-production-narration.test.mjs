@@ -296,3 +296,45 @@ test('a Tagalog voice made in Voice Cloning can narrate in Tagalog', async t => 
   assert.equal(job.state, 'completed', job.detail);
   assert.equal(asked[0].language, 'Tagalog');
 });
+
+test('a narration spoken through VoiceStudio can be cancelled, keeps what was finished, and can be started again', async t => {
+  const repoId = 'k2-fsa/OmniVoice', modelEngine = 'omnivoice', externalProfileId = 'ext_c', transcript = 'Hello from my voice.';
+  const bytes = wavOf([['tone', 0.4]]);
+  let calls = 0;
+  const json = value => new Response(JSON.stringify(value), { headers: { 'content-type': 'application/json' } });
+  const fetchFn = (url, init = {}) => {
+    const path = new URL(url).pathname;
+    if (path === '/health') return json({ status: 'ok' });
+    if (path === '/models') return json({ models: [{ repo_id: repoId, installed: true, engines: [modelEngine] }] });
+    if (path === '/engines') return json({ tts: { active: modelEngine, active_model: repoId } });
+    if (path === '/profiles') return json([{ id: externalProfileId, name: 'Narrator', ref_text: transcript }]);
+    if (path === '/v1/audio/speech' && init.method === 'POST') {
+      // The first sentence is spoken at once; the second never finishes unless it is cancelled.
+      if (++calls === 1) return new Response(bytes, { headers: { 'content-type': 'audio/wav' } });
+      return new Promise((_, reject) => init.signal.addEventListener('abort', () => reject(Object.assign(new Error('aborted'), { name: 'AbortError' })), { once: true }));
+    }
+    return new Response('{}', { status: 404, headers: { 'content-type': 'application/json' } });
+  };
+  const f = await app(t, { recognizer, engineManager: { voiceStudio: { fetchFn } } });
+  const profile = (await f.post('/audio-production/profiles', { name: 'Narrator', language: 'en' })).body;
+  const version = await f.post(`/audio-production/profiles/${profile.id}/versions`, { engine: 'voicestudio', engineVersion: 'external',
+    modelId: repoId, modelVersion: 'revision-1', externalProfileId, settings: { modelEngine, profileName: 'Narrator', transcript }, sourceAssetIds: [], consent });
+  await f.post(`/audio-production/versions/${version.body.id}/approve`, { override: true, reason: 'Added from a recording; not listened to yet.' });
+  const narration = (await f.post('/audio-production/narrations', { title: 'Opening', versionId: version.body.id, text: 'The tide came in. The gulls woke.' })).body;
+  const started = await f.post(`/audio-production/narrations/${narration.id}/generate`, {});
+  assert.equal(started.status, 202, JSON.stringify(started.body));
+  await until(async () => calls >= 2 || null, 'the second sentence did not start');
+  const cancel = await f.post(`/audio-production/narrations/${narration.id}/cancel`, {});
+  assert.equal(cancel.status, 200, JSON.stringify(cancel.body));
+  const job = await until(async () => (await f.state()).jobs.find(item => item.id === started.body.jobId && item.state !== 'running'), 'the job did not stop');
+  assert.equal(job.state, 'cancelled');
+  const after = (await f.get('/audio-production/narrations')).body.find(item => item.id === narration.id);
+  assert.equal(after.generating, false);
+  assert.ok(after.segments[0].pendingClipId, 'the finished sentence was kept');
+  assert.equal(after.segments[1].pendingClipId, null);
+  const again = await f.post(`/audio-production/narrations/${narration.id}/generate`, {});
+  assert.equal(again.status, 202, 'it can be started again');
+  await until(async () => calls >= 3 || null, 'the second try did not start');
+  await f.post(`/audio-production/narrations/${narration.id}/cancel`, {});
+  await until(async () => (await f.state()).jobs.find(item => item.id === again.body.jobId && item.state !== 'running'), 'the second job did not stop');
+});

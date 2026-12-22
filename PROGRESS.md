@@ -1,3 +1,8 @@
+## Cancel works for narration spoken through VoiceStudio (branch fix/clone-transcript-length, 2026-12-22)
+
+- The Cancel button on a narration being spoken did nothing for VoiceStudio voices: it called the local engine's cancel, and the VoiceStudio path had no way to stop. Cancel now stops the narration after the sentence in progress is abandoned, keeps the sentences already finished and lets Speak start again. VoiceStudio itself cannot stop a sentence it already began, so it may keep working on that one in the background until it ends.
+- Checked: new server test (cancel keeps the finished sentence, the job ends as cancelled, a new run can start) and the narration test file; typecheck. Not checked: Cancel on the phone page.
+
 ## Voice Cloning refuses a transcript that does not fit the sample (branch fix/clone-transcript-length, 2026-12-22)
 
 - Cause of a Tagalog narration that came out as 1 to 2 second mumbles: the voice "Pedro - Tagalog - Male" has an 18 second sample but a 101 word transcript (the whole script), so VoiceStudio worked out a speaking rate of about 5.6 words a second and spoke every sentence far too fast. Normal speech is two to four words a second.
