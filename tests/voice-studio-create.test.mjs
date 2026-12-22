@@ -31,7 +31,7 @@ async function setup(t, { studio = {}, uses = () => [] } = {}) {
   const intake = createVoiceStudioIntake({ voiceStudio, profiles, tmpRoot: dir });
   const draft = async () => (await intake.prepare(Readable.from([wavOf([['quiet', 1], ['tone', 10], ['quiet', 1]])]), { name: 'v.wav', size: 500_000 })).draftId;
   const rows = sql => store.all(sql);
-  return { intake, profiles, calls, draft, rows, dir, voiceStudio };
+  return { intake, profiles, calls, draft, rows, dir, voiceStudio, store };
 }
 
 test('create makes a VoiceStudio profile, an approved WanderHub voice and saves no file', async t => {
@@ -158,4 +158,97 @@ test('create refuses traits it does not know', async t => {
   const { intake, calls, draft } = await setup(t);
   await assert.rejects(intake.create(await draft(), { ...body, gender: 'robot' }), e => e.status === 400);
   assert.equal(calls.created.length, 0, 'nothing was made in VoiceStudio');
+});
+
+// A transcript much longer than the sample makes the clone speak far too fast and unclearly, so it is refused before anything is made.
+test('a transcript far longer than the sample is refused, and a fitting one is accepted', async t => {
+  const { intake, calls, draft } = await setup(t);
+  const id = await draft();
+  const long = Array.from({ length: 120 }, (_, i) => 'salita' + i).join(' ');
+  await assert.rejects(intake.create(id, { ...body, transcript: long }), e => e.status === 400 && /longer than the sample/i.test(e.message));
+  assert.equal(calls.created.length, 0, 'nothing was made in VoiceStudio');
+  const made = await intake.create(id, body);
+  assert.ok(made.id, 'the draft is still there and a fitting transcript works');
+});
+
+test('the status of a sample says how many words fit', async t => {
+  const { intake, draft } = await setup(t);
+  const status = intake.status(await draft());
+  assert.ok(status.maxWords > 0 && status.maxWords < status.seconds * 6, JSON.stringify(status));
+});
+
+// VoxCPM2 needs a reference recording, so choosing it saves the cleaned sample in the audio library (VoiceStudio keeps its own copy).
+function voxSetup(t, { state = 'ready', uploadFails = false, store = null } = {}) {
+  const saved = [], removed = [];
+  const library = {
+    upload: async ({ name, size, stream, contentType }) => {
+      if (uploadFails) throw new Error('library full');
+      const chunks = []; for await (const c of stream) chunks.push(c);
+      saved.push({ name, size, contentType, bytes: Buffer.concat(chunks).length }); const id = 'asset' + saved.length;
+      store?.run("INSERT INTO assets(id,scene_id,project_id,name,mime,bytes,created,owner) VALUES (?,NULL,NULL,?,?,?,?,'global')", id, name, contentType, 1, 1); return { id };
+    },
+    remove: async id => { removed.push(id); return {}; },
+  };
+  return { saved, removed, library, vox: { status: async () => ({ state }) } };
+}
+
+test('choosing VoxCPM2 saves the sample in the library and makes a VoxCPM2 voice without touching VoiceStudio', async t => {
+  const { profiles, calls, dir, rows, voiceStudio, store } = await setup(t);
+  const extra = voxSetup(t, { store });
+  const { createVoiceStudioIntake } = await import('../app/server/audio-production/voice-studio-intake.mjs');
+  const intake = createVoiceStudioIntake({ voiceStudio, profiles, tmpRoot: dir, library: extra.library, vox: extra.vox });
+  const draftId = (await intake.prepare(Readable.from([wavOf([['quiet', 1], ['tone', 10], ['quiet', 1]])]), { name: 'v.wav', size: 500_000 })).draftId;
+  const made = await intake.create(draftId, { ...body, engine: 'voxcpm2' });
+  assert.equal(extra.saved.length, 1);
+  assert.ok(extra.saved[0].bytes > 1000);
+  assert.equal(extra.saved[0].contentType, 'audio/wav');
+  assert.equal(calls.created.length, 0);
+  const version = profiles.list().find(p => p.id === made.id).versions[0];
+  assert.equal(version.engine, 'voxcpm2');
+  assert.deepEqual(version.sourceAssetIds, ['asset1']);
+  assert.equal(version.state, 'approved');
+  assert.equal(rows('SELECT 1 FROM voice_profiles').length, 1);
+});
+
+test('VoxCPM2 is refused when it is not installed, and nothing is saved', async t => {
+  const extra = voxSetup(t, { state: 'setup' });
+  const { profiles, draft, dir, voiceStudio, rows } = await setup(t);
+  const { createVoiceStudioIntake } = await import('../app/server/audio-production/voice-studio-intake.mjs');
+  const intake = createVoiceStudioIntake({ voiceStudio, profiles, tmpRoot: dir, library: extra.library, vox: extra.vox });
+  const draftId = (await intake.prepare(Readable.from([wavOf([['quiet', 1], ['tone', 10], ['quiet', 1]])]), { name: 'v.wav', size: 500_000 })).draftId;
+  await assert.rejects(() => intake.create(draftId, { ...body, engine: 'voxcpm2' }), /VoxCPM2/);
+  assert.equal(extra.saved.length, 0);
+  assert.equal(rows('SELECT 1 FROM voice_profiles').length, 0);
+});
+
+test('an unknown engine is refused, and a failed library save leaves no voice behind', async t => {
+  const extra = voxSetup(t, { uploadFails: true });
+  const { profiles, dir, voiceStudio, rows } = await setup(t);
+  const { createVoiceStudioIntake } = await import('../app/server/audio-production/voice-studio-intake.mjs');
+  const intake = createVoiceStudioIntake({ voiceStudio, profiles, tmpRoot: dir, library: extra.library, vox: extra.vox });
+  const draftId = (await intake.prepare(Readable.from([wavOf([['quiet', 1], ['tone', 10], ['quiet', 1]])]), { name: 'v.wav', size: 500_000 })).draftId;
+  await assert.rejects(() => intake.create(draftId, { ...body, engine: 'other' }), /engine/i);
+  await assert.rejects(() => intake.create(draftId, { ...body, engine: 'voxcpm2' }), /library full/);
+  assert.equal(rows('SELECT 1 FROM voice_profiles').length, 0);
+});
+
+test('deleting a VoxCPM2 voice also deletes its saved sample', async t => {
+  const { profiles, dir, voiceStudio, store } = await setup(t);
+  const extra = voxSetup(t, { store });
+  const { createVoiceStudioIntake } = await import('../app/server/audio-production/voice-studio-intake.mjs');
+  const intake = createVoiceStudioIntake({ voiceStudio, profiles, tmpRoot: dir, library: extra.library, vox: extra.vox });
+  const draftId = (await intake.prepare(Readable.from([wavOf([['quiet', 1], ['tone', 10], ['quiet', 1]])]), { name: 'v.wav', size: 500_000 })).draftId;
+  const made = await intake.create(draftId, { ...body, engine: 'voxcpm2' });
+  await intake.remove(made.id);
+  assert.deepEqual(extra.removed, ['asset1']);
+});
+
+test('the engines that can be chosen are listed with a reason when one is not ready', async t => {
+  const extra = voxSetup(t, { state: 'setup' });
+  const { profiles, dir, voiceStudio } = await setup(t);
+  const { createVoiceStudioIntake } = await import('../app/server/audio-production/voice-studio-intake.mjs');
+  const intake = createVoiceStudioIntake({ voiceStudio, profiles, tmpRoot: dir, library: extra.library, vox: extra.vox });
+  const engines = await intake.engines();
+  assert.deepEqual(engines.map(e => [e.id, e.ready]), [['voicestudio', true], ['voxcpm2', false]]);
+  assert.match(engines[1].reason, /install/i);
 });

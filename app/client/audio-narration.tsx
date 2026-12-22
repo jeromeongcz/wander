@@ -9,13 +9,14 @@ type Voice = { id: string; label: string; language: string };
 type Segment = { id: string; position: number; speaker: string | null; text: string; paragraph: number; clipId: string | null; pendingClipId: string | null; state: 'ready' | 'waiting' | 'empty'; seed: number | null; voiceChanged: boolean };
 type Take = { id: string; clipId: string; text: string | null; speaker: string | null; rejected: boolean; restorable: boolean };
 type Narration = { id: string; title: string; history: Take[]; versionId: string; language: string; dialogue: boolean; speakers: Speaker[]; text: string; state: 'draft' | 'ready'; finalId: string | null; generating: boolean; voice: { name: string; version: number; approved: boolean } | null; segments: Segment[] };
-type Profile = { id: string; name: string; language: string; state: string; versions: { id: string; version: number; state: string }[] };
+type Profile = { id: string; name: string; language: string; state: string; versions: { id: string; version: number; state: string; engine: string }[] };
 
 const file = (id: string) => `/api/audio-production/library/${id}/file`;
 const languages = [['en', 'English'], ['tl', 'Tagalog (experimental)']] as const;
 const options = languages.map(([code, name]) => <option key={code} value={code}>{name}</option>);
 
 /** One narration: its text, the spoken sentences, and the joined clip. A sentence can be spoken again alone. */
+const engineName: Record<string, string> = { voicestudio: 'VoiceStudio', voxcpm2: 'VoxCPM2', 'zonos3-mini': 'ZONOS3-Mini' };
 function NarrationCard({ n, voices, jobs, jobId, onJob, onChange, onError }: { n: Narration; voices: Voice[]; jobs: Job[]; jobId: string; onJob: (id: string) => void; onChange: () => void; onError: (m: string) => void }) {
   const [text, setText] = useState(n.text);
   const [busy, setBusy] = useState(false);
@@ -41,7 +42,7 @@ function NarrationCard({ n, voices, jobs, jobId, onJob, onChange, onError }: { n
     <label>Text<textarea rows={5} value={text} maxLength={6000} onChange={e => setText(e.target.value)} disabled={running} aria-label={`Text of ${n.title}`} /></label>
     <div className="inline">
       {changed && <button type="button" disabled={busy || running || !text.trim()} onClick={() => void act(() => request(`/audio-production/narrations/${n.id}`, { text }, 'PUT'))}>Save text</button>}
-      {running ? <button type="button" onClick={() => void act(() => request('/audio-production/engines/zonos3/cancel', {}))}>Cancel</button>
+      {running ? <button type="button" onClick={() => void act(() => request(`/audio-production/narrations/${n.id}/cancel`, {}))}>Cancel</button>
         : (missing > 0 || !waiting) && <button type="button" className={waiting ? '' : 'primary'} disabled={busy || changed || (missing === 0 && n.state === 'ready')} onClick={() => void speak({})}>
           {n.state === 'ready' ? 'Spoken' : missing === n.segments.length ? 'Speak the narration' : `Speak ${missing || 'the'} missing sentence${missing === 1 ? '' : 's'}`}</button>}
       {!running && waiting > 0 && <button type="button" className="primary" disabled={busy || changed} onClick={() => void decide('approve', {})}>{waiting === 1 ? 'Approve the new sentence' : `Approve all ${waiting} sentences`}</button>}
@@ -93,7 +94,7 @@ export function NarrationStudio({ jobs, onChange, voices: approvedVoices = 0, pr
   const signature = jobs.filter(j => j.scene_id === null).map(j => j.id + j.state + j.stage).join('|');
   useEffect(() => { void load(); }, [load, signature, approvedVoices]);
 
-  const voices = profiles.flatMap(p => p.state === 'archived' ? [] : p.versions.filter(v => v.state === 'approved').map(v => ({ id: v.id, label: `${p.name}, version ${v.version}`, language: p.language })));
+  const voices = profiles.flatMap(p => p.state === 'archived' ? [] : p.versions.filter(v => v.state === 'approved').map(v => ({ id: v.id, label: `${p.name}, ${engineName[v.engine] ?? v.engine}, version ${v.version}`, language: p.language })));
   const chosen = versionId || voices[0]?.id || '';
   // A Tagalog voice narrates in Tagalog unless the language is changed afterwards; the narration would otherwise be read as English.
   const chosenLanguage = voices.find(v => v.id === chosen)?.language;

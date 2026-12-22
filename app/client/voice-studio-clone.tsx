@@ -5,7 +5,7 @@ import './voice-studio-clone.css';
 
 type Draft = { draftId: string; seconds: number; jobId?: string };
 type Gender = '' | 'male' | 'female'; type Age = '' | 'adult' | 'child';
-type Status = { state: 'listening' | 'ready' | 'failed'; transcript: string; error: string | null; seconds: number; guess?: { gender: Gender | null; ageGroup: Age | null } };
+type Status = { state: 'listening' | 'ready' | 'failed'; transcript: string; error: string | null; seconds: number; maxWords?: number; engines?: { id: 'voicestudio' | 'voxcpm2'; name: string; ready: boolean; reason: string | null }[]; guess?: { gender: Gender | null; ageGroup: Age | null } };
 const OWN = 'This is my own voice.', GUARDIAN = 'I am this child\u2019s parent or guardian and give permission to clone this voice.';
 const MAX = 500 * 1024 * 1024;
 const kinds: Record<string, string> = { wav: 'audio/wav', mp3: 'audio/mpeg', m4a: 'audio/mp4', flac: 'audio/flac', ogg: 'audio/ogg', mp4: 'video/mp4', mov: 'video/quicktime', webm: 'video/webm' };
@@ -16,7 +16,7 @@ export function VoiceStudioClone({ onCreated }: { onCreated: (name: string) => v
   const [sending, setSending] = useState<{ name: string; done: number; total: number } | null>(null);
   const [draft, setDraft] = useState<Draft | null>(null);
   const [status, setStatus] = useState<Status | null>(null);
-  const [name, setName] = useState(''), [language, setLanguage] = useState<'en' | 'tl'>('en'), [transcript, setTranscript] = useState('');
+  const [name, setName] = useState(''), [language, setLanguage] = useState<'en' | 'tl'>('en'), [transcript, setTranscript] = useState(''), [engine, setEngine] = useState<'voicestudio' | 'voxcpm2'>('voicestudio');
   const [permission, setPermission] = useState(false), [statement, setStatement] = useState(OWN);
   const [gender, setGender] = useState<Gender>(''), [age, setAge] = useState<Age>(''), [guessed, setGuessed] = useState(false);
   const [busy, setBusy] = useState(false), [error, setError] = useState(''), [made, setMade] = useState('');
@@ -54,13 +54,14 @@ export function VoiceStudioClone({ onCreated }: { onCreated: (name: string) => v
     if (!draft) return;
     setBusy(true); setError('');
     try {
-      await request('/audio-production/voice-studio/intake/' + draft.draftId + '/create', { name: name.trim(), language, transcript: transcript.trim(), gender: gender || null, ageGroup: age || null, consent: { confirmed: permission, statement: statement.trim() } });
+      await request('/audio-production/voice-studio/intake/' + draft.draftId + '/create', { name: name.trim(), language, engine, transcript: transcript.trim(), gender: gender || null, ageGroup: age || null, consent: { confirmed: permission, statement: statement.trim() } });
       setMade(name.trim()); onCreated(name.trim()); reset();
     } catch (e) { setError(message(e)); } finally { setBusy(false); }
   };
   const cancel = async () => { const id = draft?.draftId; reset(); if (id) await request('/audio-production/voice-studio/intake/' + id, undefined, 'DELETE').catch(() => {}); };
   const ready = status?.state === 'ready';
-  const valid = ready && name.trim() && transcript.trim() && permission && statement.trim() && !busy;
+  const wordCount = transcript.trim() ? transcript.trim().split(/\s+/).length : 0, tooLong = !!status?.maxWords && wordCount > status.maxWords;
+  const valid = ready && name.trim() && transcript.trim() && !tooLong && permission && statement.trim() && !busy;
 
   return <section className="panel voice-studio" aria-labelledby="voice-studio-title">
     <h2 id="voice-studio-title">Voice Cloning</h2>
@@ -80,18 +81,22 @@ export function VoiceStudioClone({ onCreated }: { onCreated: (name: string) => v
       <div className="voice-studio-row">
         <label>Voice name<input value={name} maxLength={80} onChange={e => setName(e.target.value)} /></label>
         <label>Language<select value={language} onChange={e => setLanguage(e.target.value as 'en' | 'tl')}><option value="en">English</option><option value="tl">Tagalog</option></select></label>
+        <label>Engine<select aria-label="Engine" value={engine} onChange={e => setEngine(e.target.value as 'voicestudio' | 'voxcpm2')}>{(status?.engines ?? [{ id: 'voicestudio', name: 'VoiceStudio (OmniVoice)', ready: true, reason: null }]).map(item => <option key={item.id} value={item.id} disabled={!item.ready}>{item.name}{item.ready ? '' : ' (not ready)'}</option>)}</select></label>
       </div>
+      {status?.engines?.some(item => !item.ready) && <p className="muted voice-studio-note">{status.engines.find(item => !item.ready)?.reason}</p>}
+      {engine === 'voxcpm2' && <p className="muted voice-studio-note">VoxCPM2 needs a recording to copy, so the {Math.round(status?.seconds ?? 0)} second sample is saved in your audio library until you delete this voice. The file you uploaded is not saved.</p>}
       <div className="voice-studio-row">
         <label>Voice<select aria-label="Voice" value={gender} onChange={e => { setGender(e.target.value as Gender); setGuessed(false); }}><option value="">Not specified</option><option value="male">Male</option><option value="female">Female</option></select></label>
         <label>Age<select aria-label="Age" value={age} onChange={e => pickAge(e.target.value as Age)}><option value="">Not specified</option><option value="adult">Adult</option><option value="child">Child</option></select></label>
       </div>
       {guessed && <p className="muted voice-studio-note">Guessed from the sample, please check.</p>}
       <label>What is said in the sample (fix any mistakes)<textarea rows={5} value={transcript} maxLength={10000} onChange={e => setTranscript(e.target.value)} /></label>
+      {tooLong && <p role="alert" className="audio-error">These {wordCount} words are longer than the {Math.round(status?.seconds ?? 0)} second sample (about {status?.maxWords} words at most). Keep only what is said in the sample, or the cloned voice will speak too fast and be unclear.</p>}
       <label className="voice-studio-check"><input type="checkbox" checked={permission} onChange={e => setPermission(e.target.checked)} /> This is my own voice, or I have the speaker’s permission to clone it.</label>
       <label>Permission statement<input value={statement} maxLength={500} onChange={e => setStatement(e.target.value)} /></label>
-      <p className="muted voice-studio-note">The VoiceStudio voice model (OmniVoice) is licensed for non-commercial use.</p>
+      {engine === 'voicestudio' && <p className="muted voice-studio-note">The VoiceStudio voice model (OmniVoice) is licensed for non-commercial use.</p>}
       <div className="voice-studio-actions"><button type="submit" disabled={!valid}>{busy ? 'Creating…' : 'Create voice'}</button><button type="button" disabled={busy} onClick={() => void cancel()}>Cancel</button></div>
-      {busy && <div role="status"><Progress label="Creating the voice in VoiceStudio" /></div>}
+      {busy && <div role="status"><Progress label={engine === 'voxcpm2' ? 'Creating the voice with VoxCPM2' : 'Creating the voice in VoiceStudio'} /></div>}
     </form>}
   </section>;
 }

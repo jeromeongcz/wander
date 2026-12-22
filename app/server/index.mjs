@@ -210,7 +210,7 @@ export async function start({port=4318, dir=join(mainDir,'workspace'), developme
   await engineManager.installer.recover();
   const voiceClones=createVoiceClones({store,library:audioLibrary,profiles:voiceProfiles,engines:voiceEngines,voiceStudio:engineManager.voiceStudio,media,publish});
   // Voice Cloning from an upload: the file is never kept, only a short sample in memory until the voice is made or the draft expires.
-  const voiceStudioIntake=createVoiceStudioIntake({voiceStudio:engineManager.voiceStudio,profiles:voiceProfiles});
+  const voiceStudioIntake=createVoiceStudioIntake({voiceStudio:engineManager.voiceStudio,profiles:voiceProfiles,library:audioLibrary,vox:voiceEngines.vox});
   const intakeJobs=createGlobalJobs({store,publish});
   void voiceStudioIntake.sweep();
   const intakeSweep=setInterval(()=>void voiceStudioIntake.sweep(),5*60_000);intakeSweep.unref();
@@ -581,7 +581,7 @@ export async function start({port=4318, dir=join(mainDir,'workspace'), developme
           return reply(res,201,{...draft,jobId});
         }
         if(vsIntake&&vsIntake[1]&&!vsIntake[2]&&method==='GET'){
-          const found=voiceStudioIntake.status(vsIntake[1]);if(!found)throw new Fault(404,'This sample is no longer available. Upload it again.');return reply(res,200,found);
+          const found=voiceStudioIntake.status(vsIntake[1]);if(!found)throw new Fault(404,'This sample is no longer available. Upload it again.');return reply(res,200,{...found,engines:await voiceStudioIntake.engines()});
         }
         if(vsIntake&&vsIntake[1]&&!vsIntake[2]&&method==='DELETE'){voiceStudioIntake.discard(vsIntake[1]);return reply(res,200,{removed:vsIntake[1]});}
         if(vsIntake&&vsIntake[1]&&vsIntake[2]&&method==='POST'){const made=await voiceStudioIntake.create(vsIntake[1],await jsonBody(req,12_000));publish();return reply(res,201,made);}
@@ -602,6 +602,8 @@ export async function start({port=4318, dir=join(mainDir,'workspace'), developme
         if(p==='/api/audio-production/narrations'&&method==='POST')return reply(res,201,await narrations.create(await jsonBody(req,32_000)));
         const decision=new RegExp(`^/api/audio-production/narrations/(${uuid})/(approve|reject|restore)$`).exec(p);
         if(decision&&method==='POST')return reply(res,200,await narrations[decision[2]](decision[1],await jsonBody(req,8_000)));
+        const stopNarration=new RegExp(`^/api/audio-production/narrations/(${uuid})/cancel$`).exec(p);
+        if(stopNarration&&method==='POST'){try{return reply(res,200,narrations.cancel(stopNarration[1]));}catch(e){if(e.status!==409)throw e;return reply(res,200,voiceEngines.cancel());}}
         const narration=new RegExp(`^/api/audio-production/narrations/(${uuid})(/generate)?$`).exec(p);
         if(narration&&!narration[2]&&method==='PUT')return reply(res,200,await narrations.update(narration[1],await jsonBody(req,32_000)));
         if(narration&&!narration[2]&&method==='DELETE')return reply(res,200,await narrations.remove(narration[1]));

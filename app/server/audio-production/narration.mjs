@@ -277,6 +277,13 @@ export function createNarrations({ store, library, profiles, engines, voiceStudi
   const joinWith = (inputs, gaps, output) => join_(inputs, gaps, output);
 
   /** Speak the sentences that have no audio (and any chosen ones again), then join all of them. */
+  // The narration being spoken through VoiceStudio, so Cancel can stop it. shortcut: VoiceStudio itself has no way to stop a sentence it already started, so it may keep working on that one in the background until it ends.
+  let studioRun = null;
+  function cancel(id) {
+    if (!studioRun || studioRun.id !== id) fail(409, 'This narration is not being spoken now.');
+    studioRun.controller.abort(); return { cancelling: true };
+  }
+
   async function generate(id, { segmentIds, seed } = {}) {
     const row = need(id);
     if (busyId) fail(409, 'A narration is already being spoken.');
@@ -314,15 +321,17 @@ export function createNarrations({ store, library, profiles, engines, voiceStudi
         if (!lease.acquired) fail(409, 'Wait for the active heavy job to finish before generating this narration.');
         const heartbeat = setInterval(() => engines.resourceManager?.heartbeat(batchId),10_000);
         const jobId = jobs.startJob('Narrating with VoiceStudio', 'Checking the pinned model', todo.length);
+        const stopper = new AbortController(); studioRun = { id, controller: stopper };
         void (async () => {
           const created = [];
           try {
             for (let i=0;i<todo.length;i++) {
+              stopper.signal.throwIfAborted();
               const seg=todo[i], voice=voiceVersions[i], settings=voice.settings;
               if (!voice.modelId || !voice.externalProfileId) throw new Error(`The pinned VoiceStudio model or profile for sentence ${seg.position+1} is unavailable. Reinstall the same model before generating; WanderHub did not select another model.`);
               await voiceStudio.assertProfileMatches({ id: voice.externalProfileId, name: settings.profileName, transcript: settings.transcript });
               await voiceStudio.assertModelActive({ repoId: voice.modelId, engineId: settings.modelEngine });
-              const audio=await voiceStudio.speak({ model:settings.modelEngine,input:seg.text,voice:voice.externalProfileId,response_format:'wav',language:row.language==='tl'?'Tagalog':'English',seed:(seed??23)+i });
+              const audio=await voiceStudio.speak({ model:settings.modelEngine,input:seg.text,voice:voice.externalProfileId,response_format:'wav',language:row.language==='tl'?'Tagalog':'English',seed:(seed??23)+i },{ signal: stopper.signal });
               const clipId=randomUUID(); await writeFile(join(media,clipId),audio.bytes,{flag:'wx',mode:0o600}); created.push(clipId);
               await library.addGenerated(clipId,{referenceId:referenceOf(seg),generation:{name:`Narration: ${row.title}, sentence ${seg.position+1}`,engine:'voicestudio',engineVersion:voice.modelVersion,text:seg.text,language:row.language,seed:(seed??23)+i,settings:{modelId:voice.modelId,modelEngine:settings.modelEngine,externalProfileId:voice.externalProfileId},versionId:voice.versionId,batchId}});
               const current=segmentsOf(id).find(x=>x.id===seg.id);
@@ -332,8 +341,9 @@ export function createNarrations({ store, library, profiles, engines, voiceStudi
             jobs.endJob(jobId,'completed','Pending takes ready',null,todo.length);
           } catch(error) {
             for (const clipId of created) if (!get('SELECT 1 FROM assets WHERE id=?',clipId)) await rm(join(media,clipId),{force:true}).catch(()=>{});
-            jobs.endJob(jobId,'failed','Narration failed',String(error.message??'VoiceStudio could not generate the narration.').slice(0,300));
-          } finally { clearInterval(heartbeat); engines.resourceManager?.release(batchId); busyId=null; publish(); }
+            if (stopper.signal.aborted) jobs.endJob(jobId,'cancelled','Cancelled',null,created.length);
+            else jobs.endJob(jobId,'failed','Narration failed',String(error.message??'VoiceStudio could not generate the narration.').slice(0,300));
+          } finally { studioRun = null; clearInterval(heartbeat); engines.resourceManager?.release(batchId); busyId=null; publish(); }
         })();
         return { jobId };
       }
@@ -416,5 +426,5 @@ export function createNarrations({ store, library, profiles, engines, voiceStudi
     publish(); return view(need(id));
   }
 
-  return { list: () => all('SELECT * FROM narrations ORDER BY updated DESC, created DESC').map(view), create, update, remove, generate, approve, reject, restore };
+  return { list: () => all('SELECT * FROM narrations ORDER BY updated DESC, created DESC').map(view), create, update, remove, generate, cancel, approve, reject, restore };
 }

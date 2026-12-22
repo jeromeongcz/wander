@@ -1,3 +1,24 @@
+## Narration shows the engine of each voice (branch fix/clone-transcript-length, 2026-12-22)
+
+- The Voice list in Narration reads "Name, VoiceStudio, version 1" or "Name, VoxCPM2, version 1", so you see which engine will speak. The engine follows the voice; there is no separate switch. Checked: browser test at 390 px, typecheck.
+
+## Voice Cloning can use VoxCPM2 (branch fix/clone-transcript-length, 2026-12-22)
+
+- Voice Cloning has an Engine choice: VoiceStudio (OmniVoice, default) or VoxCPM2. VoxCPM2 is greyed out with the reason until it is installed and ready.
+- VoxCPM2 speaks from a recording, so choosing it saves the cleaned sample (never the uploaded file) in the audio library under the voice name. Deleting the voice deletes that sample too, unless something else uses it (then a note says so). Voice Profiles shows the engine on each card and Narration speaks the voice with VoxCPM2.
+- Checked: new server tests (create, not installed, unknown engine, library failure, delete, engine list), browser test at 390 px, typecheck. Not checked: speed and Tagalog quality of real VoxCPM2 speech on this PC. `tests/voxcpm2.test.mjs` has 2 failures that also happen without this change.
+
+## Cancel works for narration spoken through VoiceStudio (branch fix/clone-transcript-length, 2026-12-22)
+
+- The Cancel button on a narration being spoken did nothing for VoiceStudio voices: it called the local engine's cancel, and the VoiceStudio path had no way to stop. Cancel now stops the narration after the sentence in progress is abandoned, keeps the sentences already finished and lets Speak start again. VoiceStudio itself cannot stop a sentence it already began, so it may keep working on that one in the background until it ends.
+- Checked: new server test (cancel keeps the finished sentence, the job ends as cancelled, a new run can start) and the narration test file; typecheck. Not checked: Cancel on the phone page.
+
+## Voice Cloning refuses a transcript that does not fit the sample (branch fix/clone-transcript-length, 2026-12-22)
+
+- Cause of a Tagalog narration that came out as 1 to 2 second mumbles: the voice "Pedro - Tagalog - Male" has an 18 second sample but a 101 word transcript (the whole script), so VoiceStudio worked out a speaking rate of about 5.6 words a second and spoke every sentence far too fast. Normal speech is two to four words a second.
+- Voice Cloning now says how many words fit the sample (at most 5 per second), shows a warning, disables Create and the server refuses the same thing, before anything is made in VoiceStudio. Voices that already exist are not changed.
+- Checked: new server tests, a 390 px browser test, related tests, typecheck.
+
 ## Long VoiceStudio sentences no longer fail with "fetch failed" (branch fix/voicestudio-long-wait, 2026-12-22)
 
 - A Tagalog sentence that takes more than five minutes failed with "fetch failed": Node's built-in fetch stops waiting for a reply after 300 seconds whatever time limit is set (the job failed at 305 s). The default VoiceStudio connection now uses Node's HTTP client, which waits as long as the 20 minute limit or Cancel allows. Forms (recordings for the transcript) go through it too. Tests that pass their own fetch are unchanged.
