@@ -1479,33 +1479,6 @@ section.panel.form.seq{max-width:none;margin-inline:0;width:100%}
   .creative-planner .plan-tab-icon{width:26px;height:26px}
   .creative-planner .plan-tab-text{overflow-wrap:anywhere}
   .creative-planner .ready-stats{grid-template-columns:repeat(auto-fit,minmax(min(100%,230px),1fr))}
-  .creative-planner .plan-bar{
-    display:grid;grid-template-columns:minmax(0,1fr);gap:8px;
-    margin:4px 10px 12px;padding:10px;overflow:visible;
-    box-shadow:0 4px 16px #0003
-  }
-  .creative-planner .plan-bar-spacer{display:none}
-  .creative-planner .plan-bar-heading{display:flex;align-items:center;gap:8px;min-width:0}
-  .creative-planner .plan-bar-titlebox{display:grid;min-width:0}
-  .creative-planner .plan-bar-title{display:block;white-space:normal;overflow-wrap:anywhere}
-  .creative-planner .plan-bar :is(.plan-bar-status,.plan-bar-center){
-    min-width:0;white-space:normal;overflow-wrap:anywhere;text-align:start
-  }
-  .creative-planner .plan-bar .work-status{font-weight:650}
-  .creative-planner .plan-bar-center{display:grid;grid-template-columns:minmax(0,1fr);justify-content:stretch;gap:6px}
-  .creative-planner .plan-bar-center .plan-bar-route{
-    display:block;max-width:none;width:fit-content;border-radius:9px;white-space:normal;overflow-wrap:anywhere
-  }
-  .creative-planner .plan-bar-actions{
-    display:flex;align-items:stretch;flex-wrap:wrap;justify-content:flex-start;gap:6px;min-width:0
-  }
-  .creative-planner .plan-bar-actions button{
-    flex:1 1 min(42%,132px);min-width:0;max-width:100%;min-height:44px;
-    padding:6px 8px;font-size:13px;line-height:1.2;gap:5px;white-space:normal;overflow-wrap:anywhere
-  }
-  .creative-planner .plan-bar-actions :is(.generate-button,.plan-bar-continue,.plan-bar-forward){flex-basis:100%}
-  .creative-planner .plan-bar-actions .plan-bar-icon{flex:0 0 44px}
-  .creative-planner .plan-bar-actions button svg{flex:none}
 }
 
 dialog.shot-repair-dialog[open]{
@@ -3529,10 +3502,49 @@ dialog.story-suggest[open]{position:fixed;inset:auto 12px 12px auto;z-index:60;b
 .approval-popup{position:relative;box-shadow:0 8px 28px rgba(0,0,0,.5);display:grid;gap:10px;width:min(560px,calc(100vw - 24px));max-height:86vh;overflow:auto;padding:16px 18px;border:1px solid var(--border);border-radius:var(--radius-card);background:var(--panel,#1a1830);color:var(--fg)}
 .approval-popup h3{margin:0;padding-right:44px}
 .approval-popup .approval-close{position:absolute;top:8px;right:8px;width:44px;min-height:44px;padding:0;font-size:22px}
-/* Step bar on a phone: back on the left, the status in the middle, forward on the right, all on one row. */
-@media(max-width:700px){
-  .step-bar .plan-bar-back{order:-1}
-  .step-bar .plan-bar-spacer{display:none}
-  .step-bar .plan-bar-status{flex:1 1 80px;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;text-align:center}
-  .step-bar .plan-bar-back,.step-bar .plan-bar-continue{width:44px;min-height:44px;padding:0;justify-content:center}
+
+
+/* One layout for every step bar, on phone and computer: heading, status, then the buttons with the main action last and widest. */
+.plan-bar{
+  display:grid;grid-template-columns:minmax(0,1fr);gap:8px;
+  padding:10px;overflow:visible;
+  box-shadow:0 4px 16px #0003
+}
+.plan-bar-spacer{display:none}
+.plan-bar-heading{display:flex;align-items:center;gap:8px;min-width:0}
+.plan-bar .plan-bar-titlebox{display:grid;min-width:0}
+.plan-bar .plan-bar-title{display:block;white-space:normal;overflow-wrap:anywhere}
+.plan-bar :is(.plan-bar-status,.plan-bar-center){
+  min-width:0;white-space:normal;overflow-wrap:anywhere;text-align:start
+}
+.plan-bar .work-status{font-weight:650}
+.plan-bar-center{display:grid;grid-template-columns:minmax(0,1fr);justify-content:stretch;gap:6px}
+.plan-bar-center .plan-bar-route{
+  display:block;max-width:none;width:fit-content;border-radius:9px;white-space:normal;overflow-wrap:anywhere
+}
+.plan-bar-actions{
+  display:flex;align-items:stretch;flex-wrap:wrap;justify-content:flex-start;gap:6px;min-width:0
+}
+.plan-bar .plan-bar-actions button{
+  flex:1 1 min(42%,132px);min-width:0;max-width:100%;min-height:44px;
+  padding:6px 8px;font-size:13px;line-height:1.2;gap:5px;white-space:normal;overflow-wrap:anywhere
+}
+.plan-bar .plan-bar-actions :is(.generate-button,.plan-bar-continue,.plan-bar-forward){flex-basis:100%}
+.plan-bar .plan-bar-actions .plan-bar-icon{flex:0 0 44px}
+.plan-bar .plan-bar-actions button svg{flex:none}
+/* On a computer the same bar is compact: status and AI route on one centered line with a separator, then the heading on the left and the buttons on the right. */
+@media(min-width:721px){
+  .plan-bar{display:grid;grid-template-columns:minmax(0,1fr) auto auto minmax(0,1fr);align-items:center;gap:4px 0;padding:10px 14px}
+  .plan-bar-heading{grid-column:1/3;grid-row:2}
+  .plan-bar .plan-bar-status,.plan-bar>.plan-bar-center{grid-row:1;text-align:center;justify-items:center;font-size:13px;color:var(--muted);padding:0}
+  .plan-bar .plan-bar-status{grid-column:2}
+  .plan-bar>.plan-bar-center{grid-column:3}
+  .plan-bar .plan-bar-status.work-status{font-weight:500}
+  .plan-bar .plan-bar-status~.plan-bar-center{margin-left:12px;padding-left:12px;border-left:1px solid var(--border)}
+  .plan-bar-center .plan-bar-route{padding:0;border:0;font-size:13px;color:var(--muted);max-width:none}
+  .plan-bar-center .plan-bar-route.warn{color:var(--warn)}
+  .plan-bar .plan-bar-actions{grid-column:3/-1;grid-row:2;flex-wrap:nowrap;justify-content:flex-end;gap:8px}
+  .plan-bar .plan-bar-actions button{flex:0 0 auto;min-height:40px;padding:6px 14px;font-size:14px;white-space:nowrap}
+  .plan-bar .plan-bar-actions :is(.generate-button,.plan-bar-continue,.plan-bar-forward){flex-basis:auto}
+  .plan-bar .plan-bar-actions .plan-bar-icon{flex:0 0 40px;padding:0}
 }
