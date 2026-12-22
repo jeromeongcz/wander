@@ -612,7 +612,7 @@ export function createSequenceProduction({store,creative,imagegen,publish,media,
     const audio=audioRows(id,loaded,{}).map(row=>{
       const {seq,shot,saved,voice,voiceFrom,key,waiting,overlong,delivery}=row;
       return {
-        id:seq.id,title:seq.name,shotId:shot.id,hasAudio:!!saved,kind:seq.kind,voice,voiceFrom,...baseFacts(id,row.identity,loaded),language,engine:cloneVersionOf(voice)?voices?.describe(cloneVersionOf(voice))?.engine??null:language==='English'?englishVoiceEngine(voice):engine,
+        id:seq.id,title:seq.name,shotId:shot.id,hasAudio:!!saved,kind:seq.kind,voice,voiceFrom,...baseFacts(id,row.identity,loaded),language,engine:isEdgeVoice(voice)?englishVoiceEngine(voice):cloneVersionOf(voice)?voices?.describe(cloneVersionOf(voice))?.engine??null:language==='English'?englishVoiceEngine(voice):engine,
         delivery,assetId:saved?.asset_id??null,duration:saved?.duration??null,overlong,fit:fitOf(saved),...narrationFacts(id,loaded,row),source:saved?(JSON.parse(saved.metadata).source??null):null,...voiceFacts(voice,saved),mix:cueMix(id,seq,key,saved),versions:audioHistory(id,row),
         pending:waiting?{assetId:waiting.asset_id,duration:waiting.duration,created:waiting.created,source:JSON.parse(waiting.metadata).source??'saved audio',
           overlong:['narration','dialogue'].includes(seq.kind)&&waiting.duration>row.slot+1/24,slot:row.slot,voiceName:takeVoiceName(waiting)}:null,

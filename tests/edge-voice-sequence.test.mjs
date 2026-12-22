@@ -8,8 +8,8 @@ import {join} from 'node:path';
 
 const put=(f,body)=>fetch(f.url()+'/api/audio-production/online-voices',{method:'PUT',headers:{'x-wanderer':'1','content-type':'application/json'},body:JSON.stringify(body)});
 
-async function setup(t,{narrator={gender:'female',ageGroup:'adult'},chosen=null}={}){
-  const f=await app(t,{}),s=await sequenceControlFixture(f,{shotLengths:[4,3,3,2],duration:12,audio:true});
+async function setup(t,{narrator={gender:'female',ageGroup:'adult'},chosen=null,language=null}={}){
+  const f=await app(t,{}),s=await sequenceControlFixture(f,{shotLengths:[4,3,3,2],duration:12,audio:true,language});
   await f.stop();
   const db=new DatabaseSync(join(f.dir,'wanderer.sqlite'));
   const plan=JSON.parse(db.prepare('SELECT draft FROM creative_plans WHERE project_id=?').get(s.id).draft);
@@ -56,4 +56,11 @@ test('online voices can be turned off and on; off removes the Edge voices from t
   assert.deepEqual((await x.f.get('/audio-production/online-voices')).body,{enabled:false});
   assert.equal((await put(x.f,{enabled:true})).status,200);
   assert.equal((await x.sheet()).voiceOptions.some(v=>v.engine==='edge'),true);
+});
+
+test('a Filipino line on an Edge voice has an engine, so it can be generated',async t=>{
+  const x=await setup(t,{language:'Filipino'});
+  const cue=await x.narration();
+  assert.equal(cue.voice,'edge:fil-PH-BlessicaNeural');
+  assert.equal(cue.engine,'Edge online voice');
 });

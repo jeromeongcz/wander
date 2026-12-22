@@ -1,3 +1,8 @@
+## Filipino lines on an Edge voice could not be generated (branch fix/edge-voice-generate)
+
+- Each such line showed "Engine unavailable" and Generate was blocked: for a non-English project a voice that is not a clone was given the local language engine, which this computer does not have, and the Voice Generator treats a missing engine as blocked. An Edge voice now reports its own engine ("Edge online voice") in any language.
+- Checked: a new Filipino-project test (engine was null, now "Edge online voice"; red then green) and the Edge, narrator, audio-takes and audio-plan suites. Not checked: actually generating the lines on the phone (that sends their text to Microsoft) or how they sound.
+
 ## Edge online voices in Scene Production > Audio (branch feature/edge-tts-voices)
 
 - Added the four Edge voices (Blessica and Angelo for Filipino, Rosa and James for English) as an "Edge (online)" engine in the Audio tab picker. They are the default for a project with no recordings yet, chosen by the speaker's gender: the narrator by the story's narrator, characters by gendered words in their description and appearance (else the first voice of the language). A project that already has recordings keeps its local voice. A switch in the Voice Generator turns online voices off.
