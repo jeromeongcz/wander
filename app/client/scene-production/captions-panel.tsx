@@ -136,12 +136,14 @@ export function CaptionsPanel({production}:{production:Production}){
   const view=chosen&&(chosen!=='shot'||shot)&&(chosen!=='scene'||sceneId)?chosen:shot?'shot':sceneId?'scene':'all';
   const shown=sheet.shots.filter(item=>view==='shot'?item.id===shot?.id:view==='scene'?item.sceneId===sceneId:true);
   // With a scene chosen and no shot, the style is edited at scene level through the scene's first shot.
-  const styleShot=shot??sheet.shots.find(item=>item.sceneId===sceneId);
+  // With every scene shown, it is edited as the project default, again through the first shot.
+  const sceneShot=sheet.shots.find(item=>item.sceneId===sceneId),styleShot=shot??sceneShot??sheet.shots[0];
+  const where=shot?'shot':sceneShot?'scene':'project';
   const rowsOf=(item:Shot)=>sheet.captions.cues.filter(row=>row.shotId===item.id);
   return <>
     {!sheet.captions.enabled&&<p role="status" className="warn-text">Captions are switched off for this project in Creative Studio.</p>}
-    {styleShot?<details className="caption-style" open><summary><strong>Caption style</strong><span>{shot?'This shot':'This scene'}</span></summary>
-      <CaptionStylePanel key={shot?shot.id:'scene:'+sceneId} production={production} shot={styleShot} initial={shot?'shot':'scene'}/></details>
+    {styleShot?<details className="caption-style" open><summary><strong>Caption style</strong><span>{levelNames[where]}</span></summary>
+      <CaptionStylePanel key={shot?shot.id:where+':'+sceneId} production={production} shot={styleShot} initial={where}/></details>
       :<p className="muted">Choose a scene or a shot to change its caption style.</p>}
     <div className="caption-toolbar"><h4>Caption text and timing</h4>
       <label>Show for<select aria-label="Show captions for" value={view} onChange={event=>setChosen(event.target.value as 'shot'|'scene'|'all')}>
