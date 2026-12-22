@@ -3532,3 +3532,12 @@ dialog.story-suggest[open]{position:fixed;inset:auto 12px 12px auto;z-index:60;b
 .plan-bar .plan-bar-actions :is(.generate-button,.plan-bar-continue,.plan-bar-forward){flex-basis:100%}
 .plan-bar .plan-bar-actions .plan-bar-icon{flex:0 0 44px}
 .plan-bar .plan-bar-actions button svg{flex:none}
+/* On a computer the same bar is compact: heading, status and buttons share one row. */
+@media(min-width:721px){
+  .plan-bar{display:flex;flex-wrap:wrap;align-items:center;gap:8px 14px;padding:8px 12px}
+  .plan-bar .plan-bar-status,.plan-bar .plan-bar-center{flex:1 1 200px;text-align:center}
+  .plan-bar .plan-bar-actions{flex:0 1 auto;flex-wrap:wrap;justify-content:flex-end;margin-left:auto}
+  .plan-bar .plan-bar-actions button{flex:0 0 auto;min-height:40px;white-space:nowrap}
+  .plan-bar .plan-bar-actions :is(.generate-button,.plan-bar-continue,.plan-bar-forward){flex-basis:auto}
+  .plan-bar .plan-bar-actions .plan-bar-icon{flex:0 0 40px}
+}

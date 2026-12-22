@@ -1,6 +1,6 @@
 ## One layout for the bottom action bar (branch feature/unified-step-bar)
 
-- The bar at the bottom of Creative Studio, Scene Production and Video Production now has the same layout on phone and computer: step icon and title, status, then the buttons, with the main action (Next, Approve) full width and last. It stays stuck to the bottom of the screen on a computer only. The phone-only rules in studio.css became one set for every width, and the Scene/Video Production bar uses the same heading and actions blocks as the Creative Studio bar.
+- The bar at the bottom of Creative Studio, Scene Production and Video Production now has the same layout on phone and computer: step icon and title, status, then the buttons, with the main action (Next, Approve) full width and last. On a computer it is compact (heading, status and buttons on one row) and stays stuck to the bottom of the screen; on a phone it is stacked and sits at the end of the page. The phone-only rules in studio.css became one set for every width, and the Scene/Video Production bar uses the same heading and actions blocks as the Creative Studio bar.
 - Checked: type check, the Scene Production browser test, and screenshots of the Creative Studio bar at phone and computer width. Not checked: the Scene Production and Video Production bars on screen (the live project's script is approved, so Scene Production is closed to it); browser-simple-steps fails with or without this change.
 
 ## Scene Production tabs, approval popup, phone step bar, per-character voices (branch feature/scene-production-tabs)
