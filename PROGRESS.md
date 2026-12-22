@@ -1,3 +1,9 @@
+## Engine first, then voice, in the Audio tab (branch feature/engine-selector)
+
+- The narrator, the "Voice for this scene/shot/line" choice and each character's voice now have two choices: the Engine (VoxCPM2, VoiceStudio, System voices) and then the Voice list of that engine. Cloned voices come from approved voice profiles and list under the engine their approved version was made with, so VoxCPM2 shows the profiles with a VoxCPM2 version and VoiceStudio the ones with a VoiceStudio version. An engine with no approved voice shows "no voices yet" and says to make and approve a profile with it in Audio Production. Changing the engine keeps the same voice profile when it has a version on that engine.
+- The server now sends each cloned voice's profile id (used to keep the same profile across engines).
+- Checked: tsc, the voice-profile tests (profile id sent), and a rendered check of the picker markup. Not checked: in the real page (the browser test project has no spoken lines, so the Audio card is not drawn there), changing engines by hand, and saving a voice from it.
+
 ## Tagalog voice profiles show in a Filipino video's voice list (branch fix/voice-profile-options)
 
 - The Audio tab's voice lists (Generate for, and the per-character voice selects) offered approved cloned profiles in English only, so a Filipino video such as The Missing Remittance never saw "Rolando" (a Tagalog profile) and only showed its fallback voice. A Filipino video now also gets approved Tagalog profiles (English ones still show, marked experimental); an English video is unchanged.

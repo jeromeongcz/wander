@@ -3,9 +3,9 @@ import {AudioLines} from 'lucide-react';
 import type {Production} from './use-production.ts';
 import {media,shotLabel} from './production-types.ts';
 import {NarratorVoiceCard} from './narrator-voice-card.tsx';
+import {VoicePicker,engineName} from './voice-picker.tsx';
 
 type Scope='all'|'scene'|'shot'|'line';
-const engineName=(engine:string|null|undefined)=>({voxcpm2:'VoxCPM2',voicestudio:'VoiceStudio','zonos3-mini':'Zonos3-Mini'}[engine??'']??engine??'Not available');
 
 /** Sequence audio generates pending takes; scope and voice changes remain explicit. */
 export function VoiceGeneratorCard({production}:{production:Production}){
@@ -55,14 +55,12 @@ export function VoiceGeneratorCard({production}:{production:Production}){
         {mode==='line'&&inShot.length>0&&<label>Line to speak<select value={cue?.id??''} disabled={busy} onChange={event=>setCueChoice(event.target.value)}>
           {inShot.map(item=><option key={item.id} value={item.id}>{item.kind==='narration'?'Narration':'Dialogue'} · {item.title}</option>)}</select></label>}
       </div>
-      {mode!=='all'&&anchor&&<div className="voice-generator-assign"><label>Voice for {mode==='scene'?'this scene':mode==='shot'?'this shot':'this line'}<select value={voiceChoice} disabled={busy} onChange={event=>setVoiceChoice(event.target.value)}>
-        <option value="">Keep assigned voices</option>{options.map(option=><option value={option.id} key={option.id}>{option.label}{option.engine?' · '+engineName(option.engine):''}</option>)}
-      </select></label><button type="button" disabled={busy||!voiceChoice} onClick={saveVoice}>Use selected voice</button></div>}
+      {mode!=='all'&&anchor&&<div className="voice-generator-assign"><VoicePicker label={'Voice for '+(mode==='scene'?'this scene':mode==='shot'?'this shot':'this line')} value={voiceChoice} options={options} keep="Keep assigned voices" disabled={busy} onChange={setVoiceChoice}/><button type="button" disabled={busy||!voiceChoice} onClick={saveVoice}>Use selected voice</button></div>}
       {characters.length>0&&<div className="voice-generator-assign" aria-label="Character voices"><strong>Voice and engine for each character</strong>
-        {characters.map(({profile,line})=><label key={profile.identity}>{profile.name}<select value={line.baseVoice} disabled={busy} onChange={event=>void act('Saving character voice','/voice',{sequenceId:line.id,voice:event.target.value})}>
-          {!options.some(option=>option.id===line.baseVoice)&&<option value={line.baseVoice}>{line.baseClone?.name??line.baseVoice} · {engineName(line.engine)}</option>}
-          {options.map(option=><option value={option.id} key={option.id}>{option.label}{option.engine?' · '+engineName(option.engine):''}</option>)}</select></label>)}
-        <small className="muted">The engine comes with the voice. The narrator’s voice is set above.</small></div>}
+        {characters.map(({profile,line})=><div className="voice-generator-character" key={profile.identity}>
+          <VoicePicker label={profile.name} value={line.baseVoice} options={options} fallback={{id:line.baseVoice,label:line.baseClone?.name??line.baseVoice,engine:line.engine??undefined}} disabled={busy}
+            onChange={voice=>{if(voice&&voice!==line.baseVoice)void act('Saving character voice','/voice',{sequenceId:line.id,voice});}}/></div>)}
+        <small className="muted">Pick the voice, then the engine that speaks it. A voice lists the engines it has an approved version for. The narrator’s voice is set above.</small></div>}
       <small className="muted">VoxCPM2 and VoiceStudio appear through approved cloned voice profiles. Set them up in Settings → Production and approve a voice in Audio Production first. VoiceStudio requires its pinned model to be active. Choosing a voice never changes an assignment until you save it.</small>
       {target.length?<div className="voice-generator-line"><strong>{target.length} speech {target.length===1?'line':'lines'} · {missing.length} missing · {pending.length} pending review</strong>
         {mode==='line'&&cue&&<p className="audio-words">“{words(cue.id)||cue.title}”</p>}

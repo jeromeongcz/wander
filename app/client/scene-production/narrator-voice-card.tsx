@@ -1,5 +1,6 @@
 import {useEffect,useRef,useState} from 'react';
 import {Play} from 'lucide-react';
+import {VoicePicker} from './voice-picker.tsx';
 import {requestAudio} from '../api.ts';
 import type {Production} from './use-production.ts';
 
@@ -36,11 +37,8 @@ export function NarratorVoiceCard({production}:{production:Production}){
   return <section className="narrator-card" aria-label="Narrator voice">
     <h4>Default narrator voice</h4>
     <small className="muted">Applies across the project unless a scene, shot or line has its own voice below.</small>
-    <label>Voice<select value={voice} disabled={busy} onChange={event=>setVoice(event.target.value)}>
-      {!offered&&<option value={voice}>{pinned?pinned.name+(pinned.state==='historical'?' (earlier version)':pinned.state==='ready'?'':` (${pinned.state})`):voice.startsWith('cmu_us_')?(english?'Default Flite voice (choose another if it is not installed)':'Choose a cloned voice'):'Saved voice (not currently available)'}</option>}
-      {groups.map(([quality,name])=>{const list=options.filter(item=>item.quality===quality);return list.length?<optgroup key={quality} label={name}>{list.map(item=><option key={item.id} value={item.id}>{item.label}</option>)}</optgroup>:null;})}
-      {options.some(item=>!item.quality)&&<optgroup label="Flite">{options.filter(item=>!item.quality).map(item=><option key={item.id} value={item.id}>{item.label}</option>)}</optgroup>}
-    </select></label>
+    <VoicePicker label="Voice" value={voice} options={options} disabled={busy} onChange={setVoice}
+      fallback={offered?undefined:{id:voice,label:pinned?pinned.name+(pinned.state==='historical'?' (earlier version)':pinned.state==='ready'?'':` (${pinned.state})`):voice.startsWith('cmu_us_')?(english?'Default Flite voice (choose another if it is not installed)':'Choose a cloned voice'):'Saved voice (not currently available)',engine:cue.engine??undefined}}/>
     {!english&&<p className="muted cloned-note">{cue.language} in a cloned voice is experimental. Listen to each line closely before you approve it.</p>}
     {!options.some(item=>['clone','premium','enhanced'].includes(item.quality??''))&&options.some(item=>item.quality==='standard')&&<small className="muted">Only standard system voices are available. Add enhanced voices in your computer’s voice settings, then reload.</small>}
     {cloned?<>
