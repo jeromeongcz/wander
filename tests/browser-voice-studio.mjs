@@ -139,3 +139,15 @@ test('words that cannot fit in the sample are flagged and block Create', async t
   await transcript.fill('Hello there, this is a test.');
   assert.equal(await create.isDisabled(), false);
 });
+
+test('the engine can be chosen, and VoxCPM2 is greyed out with the reason when it is not installed', async t => {
+  const { page } = await open(t, 390, studio());
+  await page.getByLabel('Video or audio file of the voice').setInputFiles(file);
+  await page.getByLabel(/What is said in the sample/).waitFor({ timeout: 30000 });
+  const engine = page.getByLabel('Engine');
+  assert.equal(await engine.inputValue(), 'voicestudio');
+  const options = await engine.locator('option').evaluateAll(list => list.map(o => [o.value, o.disabled]));
+  assert.deepEqual(options, [['voicestudio', false], ['voxcpm2', true]]);
+  await page.getByText(/VoxCPM2 is not installed or not ready/).waitFor();
+  assert.ok(!(await page.getByText(/saved in your audio library/).count()), 'the library note only shows for VoxCPM2');
+});

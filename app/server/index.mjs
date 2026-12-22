@@ -210,7 +210,7 @@ export async function start({port=4318, dir=join(mainDir,'workspace'), developme
   await engineManager.installer.recover();
   const voiceClones=createVoiceClones({store,library:audioLibrary,profiles:voiceProfiles,engines:voiceEngines,voiceStudio:engineManager.voiceStudio,media,publish});
   // Voice Cloning from an upload: the file is never kept, only a short sample in memory until the voice is made or the draft expires.
-  const voiceStudioIntake=createVoiceStudioIntake({voiceStudio:engineManager.voiceStudio,profiles:voiceProfiles});
+  const voiceStudioIntake=createVoiceStudioIntake({voiceStudio:engineManager.voiceStudio,profiles:voiceProfiles,library:audioLibrary,vox:voiceEngines.vox});
   const intakeJobs=createGlobalJobs({store,publish});
   void voiceStudioIntake.sweep();
   const intakeSweep=setInterval(()=>void voiceStudioIntake.sweep(),5*60_000);intakeSweep.unref();
@@ -581,7 +581,7 @@ export async function start({port=4318, dir=join(mainDir,'workspace'), developme
           return reply(res,201,{...draft,jobId});
         }
         if(vsIntake&&vsIntake[1]&&!vsIntake[2]&&method==='GET'){
-          const found=voiceStudioIntake.status(vsIntake[1]);if(!found)throw new Fault(404,'This sample is no longer available. Upload it again.');return reply(res,200,found);
+          const found=voiceStudioIntake.status(vsIntake[1]);if(!found)throw new Fault(404,'This sample is no longer available. Upload it again.');return reply(res,200,{...found,engines:await voiceStudioIntake.engines()});
         }
         if(vsIntake&&vsIntake[1]&&!vsIntake[2]&&method==='DELETE'){voiceStudioIntake.discard(vsIntake[1]);return reply(res,200,{removed:vsIntake[1]});}
         if(vsIntake&&vsIntake[1]&&vsIntake[2]&&method==='POST'){const made=await voiceStudioIntake.create(vsIntake[1],await jsonBody(req,12_000));publish();return reply(res,201,made);}

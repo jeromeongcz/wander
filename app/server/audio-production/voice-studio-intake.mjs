@@ -3,11 +3,12 @@ import { createWriteStream } from 'node:fs';
 import { mkdtemp, readFile, readdir, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { Transform } from 'node:stream';
+import { Readable, Transform } from 'node:stream';
 import { pipeline } from 'node:stream/promises';
 import { operation, probe } from '../export/native.mjs';
 import { AudioProductionError } from './profiles.mjs';
 import { guessTraits } from './voice-traits.mjs';
+import { VOX_REVISION, VOX_VERSION } from './engines/voxcpm2.mjs';
 
 const FOLDER = 'voice-studio-intake-';
 const MAX_SAMPLE = 18, MIN_SAMPLE = 6;
@@ -47,7 +48,7 @@ const silencesIn = log => {
 // People speak about two to four words a second. Many more than that cannot all be in the sample, and a clone made from words that are not in its audio speaks far too fast.
 const MAX_WORDS_PER_SECOND = 5;
 const maxWordsFor = seconds => Math.max(5, Math.floor(seconds * MAX_WORDS_PER_SECOND));
-export function createVoiceStudioIntake({ voiceStudio, profiles, tmpRoot = tmpdir(), ttlMs = 15 * 60_000, now = Date.now, maxBytes = 500 * 1024 * 1024 }) {
+export function createVoiceStudioIntake({ voiceStudio, profiles, library = null, vox = null, tmpRoot = tmpdir(), ttlMs = 15 * 60_000, now = Date.now, maxBytes = 500 * 1024 * 1024 }) {
   const drafts = new Map(), working = new Set(), creating = new Set();
 
   async function prepare(stream, { name = 'recording', size = 0, signal, wait = true } = {}) {
@@ -108,11 +109,20 @@ export function createVoiceStudioIntake({ voiceStudio, profiles, tmpRoot = tmpdi
   }
   const LANGUAGES = { en: 'English', tl: 'Tagalog' };
 
+  /** The engines a voice can be made with, and why one cannot be chosen yet. VoiceStudio is checked when the voice is made. */
+  async function engines() {
+    const found = vox ? await vox.status().catch(() => ({ state: 'unavailable' })) : { state: 'unavailable' };
+    const ready = found.state === 'ready' && !!library;
+    return [{ id: 'voicestudio', name: 'VoiceStudio (OmniVoice)', ready: true, reason: null },
+      { id: 'voxcpm2', name: 'VoxCPM2', ready, reason: ready ? null : 'VoxCPM2 is not installed or not ready. Install it in the engine settings first.' }];
+  }
+
   /**
    * Make the voice: VoiceStudio gets the sample and its transcript, WanderHub records a profile and an approved version that points at it.
    * No library file is made. If the WanderHub record fails, the VoiceStudio profile just made is removed again and the draft is kept for a retry.
    */
-  async function create(draftId, { name, language, transcript, consent, gender, ageGroup } = {}) {
+  async function create(draftId, { name, language, transcript, consent, gender, ageGroup, engine = 'voicestudio' } = {}) {
+    if (!['voicestudio', 'voxcpm2'].includes(engine)) fail(400, 'Choose a supported voice engine.');
     const draft = live(draftId) ?? fail(404, 'This sample is no longer available. Upload it again.');
     if (draft.state !== 'ready') fail(409, draft.state === 'listening' ? 'Wait until the sample has been transcribed.' : 'The sample could not be transcribed. Upload it again.');
     const clean = typeof name === 'string' ? name.trim() : '';
@@ -127,10 +137,21 @@ export function createVoiceStudioIntake({ voiceStudio, profiles, tmpRoot = tmpdi
     if (ageGroup != null && !['adult', 'child'].includes(ageGroup)) fail(400, 'The age group must be adult, child, or left empty.');
     if (creating.has(draftId)) fail(409, 'This voice is already being created.');
     creating.add(draftId);
-    let external = null, profile = null;
+    let external = null, profile = null, asset = null;
     try {
-      const [catalog, engines] = await Promise.all([voiceStudio.modelCatalog(), voiceStudio.engineStatus()]);
-      const active = engines.tts?.active;
+      if (engine === 'voxcpm2') {
+        if (!(await engines())[1].ready) fail(409, 'VoxCPM2 is not installed or not ready. Install it in the engine settings first.');
+        // VoxCPM2 speaks from a reference recording, so the cleaned sample (not the upload) is kept in the audio library until the voice is deleted.
+        asset = (await library.upload({ name: `${clean} voice sample.wav`, size: draft.sample.length, stream: Readable.from([draft.sample]), contentType: 'audio/wav' })).id;
+        profile = profiles.create({ name: clean, language, gender, ageGroup });
+        const version = profiles.addVersion(profile.id, { engine: 'voxcpm2', engineVersion: VOX_VERSION, modelId: 'openbmb/VoxCPM2', modelVersion: VOX_REVISION,
+          settings: { transcript: words, profileName: clean, language }, sourceAssetIds: [asset], consent });
+        profiles.approve(version.id, { override: true, reason: 'Added in Audio Production from a recording; not listened to yet.' });
+        drafts.delete(draftId);
+        return profiles.list().find(item => item.id === profile.id);
+      }
+      const [catalog, running] = await Promise.all([voiceStudio.modelCatalog(), voiceStudio.engineStatus()]);
+      const active = running.tts?.active;
       const model = (catalog.models ?? []).find(item => item.installed && (item.engines ?? []).includes(active));
       if (!active || !model) fail(409, 'VoiceStudio has no installed voice model. Open VoiceStudio, install its voice model, then try again.');
       if (model.license_acceptance?.accepted !== true) fail(409, 'Accept the licence of the VoiceStudio voice model in VoiceStudio first. WanderHub does not accept licences for you.');
@@ -144,6 +165,7 @@ export function createVoiceStudioIntake({ voiceStudio, profiles, tmpRoot = tmpdi
       return profiles.list().find(item => item.id === profile.id);
     } catch (error) {
       if (profile) try { profiles.remove(profile.id); } catch { /* it has no versions, so nothing depends on it */ }
+      if (asset) await library.remove(asset).catch(() => {});
       if (external) await voiceStudio.deleteProfile(external.id).catch(() => {});
       throw error;
     } finally { creating.delete(draftId); }
@@ -156,8 +178,10 @@ export function createVoiceStudioIntake({ voiceStudio, profiles, tmpRoot = tmpdi
   async function remove(profileId) {
     const voice = profiles.list().find(item => item.id === profileId) ?? fail(404, 'That voice profile does not exist.');
     const ids = voice.versions.filter(v => v.engine === 'voicestudio' && v.externalProfileId).map(v => v.externalProfileId);
+    const samples = voice.versions.filter(v => v.engine === 'voxcpm2').flatMap(v => v.sourceAssetIds ?? []);
     const done = profiles.remove(profileId);
     let note = null;
+    for (const id of samples) await library?.remove(id).catch(() => { note = 'The voice was removed, but its saved sample is still in the audio library because something uses it. Delete it there if you no longer need it.'; });
     for (const id of ids) {
       try { await voiceStudio.deleteProfile(id); }
       catch { note = 'The voice was removed from WanderHub, but VoiceStudio could not be reached, so its copy of the sample is still inside VoiceStudio. Delete that profile in VoiceStudio.'; }
@@ -165,5 +189,5 @@ export function createVoiceStudioIntake({ voiceStudio, profiles, tmpRoot = tmpdi
     return { ...done, note };
   }
 
-  return { prepare, sample, status, whenReady, discard, sweep, create, rename, remove };
+  return { prepare, sample, status, engines, whenReady, discard, sweep, create, rename, remove };
 }

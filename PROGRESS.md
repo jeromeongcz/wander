@@ -1,3 +1,9 @@
+## Voice Cloning can use VoxCPM2 (branch fix/clone-transcript-length, 2026-12-22)
+
+- Voice Cloning has an Engine choice: VoiceStudio (OmniVoice, default) or VoxCPM2. VoxCPM2 is greyed out with the reason until it is installed and ready.
+- VoxCPM2 speaks from a recording, so choosing it saves the cleaned sample (never the uploaded file) in the audio library under the voice name. Deleting the voice deletes that sample too, unless something else uses it (then a note says so). Voice Profiles shows the engine on each card and Narration speaks the voice with VoxCPM2.
+- Checked: new server tests (create, not installed, unknown engine, library failure, delete, engine list), browser test at 390 px, typecheck. Not checked: speed and Tagalog quality of real VoxCPM2 speech on this PC. `tests/voxcpm2.test.mjs` has 2 failures that also happen without this change.
+
 ## Cancel works for narration spoken through VoiceStudio (branch fix/clone-transcript-length, 2026-12-22)
 
 - The Cancel button on a narration being spoken did nothing for VoiceStudio voices: it called the local engine's cancel, and the VoiceStudio path had no way to stop. Cancel now stops the narration after the sentence in progress is abandoned, keeps the sentences already finished and lets Speak start again. VoiceStudio itself cannot stop a sentence it already began, so it may keep working on that one in the background until it ends.
