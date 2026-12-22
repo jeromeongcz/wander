@@ -69,3 +69,10 @@ test('invalid caption style and titles are refused',()=>{
   ];
   for(const raw of bad)assert.throws(()=>optionsInput(raw),/title|caption/i,JSON.stringify(raw));
 });
+
+test('a caption can sit anywhere from the bottom (0) to the top (1), and the old words still mean the ends',()=>{
+  const y=position=>captionLayout({size:'medium',position},1920,1080).y;
+  assert.equal(y(0),y('bottom'));assert.equal(y(1),y('top'));
+  assert.ok(Math.abs(y(.5)-540)<1,'halfway is the middle of the picture');
+  assert.ok(y(.25)>y(.5)&&y(.5)>y(.75));
+});

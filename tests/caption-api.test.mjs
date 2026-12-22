@@ -22,6 +22,8 @@ test('a caption style is saved per level, inherited, reset and guarded against s
   assert.equal((await save('shot',s.shot.id,0,{preset:'outline'})).status,200);
   assert.deepEqual([(await shot()).captionLook.preset,(await shot()).captionLook.position],['outline','top']);
   assert.equal((await save('shot',s.shot.id,0,{preset:'minimal'})).status,409);
+  assert.equal((await save('project','',1,{position:1.5})).status,400,'a position off the slider is refused');
+  assert.equal((await save('project','',1,{preset:'boxed',position:.4})).status,200,'a position between bottom and top is accepted');
   assert.equal((await save('shot','no-such-shot',0,{preset:'minimal'})).status,404);
   assert.equal((await save('project','',1,{preset:'rainbow'})).status,400);
   const revision=(await sheet()).captions.styles.find(x=>x.scope==='shot').revision;

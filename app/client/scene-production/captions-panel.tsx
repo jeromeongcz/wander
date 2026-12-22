@@ -1,4 +1,4 @@
-import {Play,X} from 'lucide-react';
+import {Layers,Palette,Play,Type,X} from 'lucide-react';
 import {useEffect,useRef,useState} from 'react';
 import type {Production} from './use-production.ts';
 import {captionModes} from '../../shared/caption-words.ts';
@@ -39,6 +39,9 @@ export function withCaptions(data:Preview,sheet:Sheet,draft:{shotId:string;look:
   })};
 }
 
+/** Where a caption sits as a slider value: 0 at the bottom of the picture, 1 at the top. */
+const lift=(position:CaptionLook['position'])=>position==='top'?1:typeof position==='number'?position:0;
+
 function CaptionStylePanel({production,shot,initial='shot'}:{production:Production;shot:Shot;initial?:Level}){
   const {sheet,busy,act,setPreview,captionDraft,setCaptionDraft,project}=production;
   const [level,setLevel]=useState<Level>(initial);
@@ -50,38 +53,50 @@ function CaptionStylePanel({production,shot,initial='shot'}:{production:Producti
   const affected=sheet!.shots.filter(covered),approved=affected.filter(q=>sheet!.approvals.shots.find(row=>row.id===q.id)?.approved).length;
   const save=(style:CaptionLook|null)=>void act('Saving caption style','/caption-style',{scope:level,targetId:targetOf(level,shot),revision:saved?.revision??0,style}).then(()=>{setCaptionDraft(null);setPreview(null);});
   const w=project.format==='16:9'?1920:1080,h=project.format==='16:9'?1080:1920;
+  const sizes:[CaptionLook['size'],string][]=[['small','S'],['medium','M'],['large','L']];
   return <>
-    <div className="caption-controls">
-      <label>Apply to<select aria-label="Apply to" value={level} disabled={busy} onChange={event=>{setCaptionDraft(null);setLevel(event.target.value as Level);}}>
-        {(Object.keys(levelNames) as Level[]).map(item=><option key={item} value={item}>{levelNames[item]}</option>)}</select></label>
-      <label>Size<select aria-label="Size" value={look.size} disabled={busy} onChange={event=>change({size:event.target.value as CaptionLook['size']})}>
-        <option value="small">Small</option><option value="medium">Medium</option><option value="large">Large</option></select></label>
-      <label>Position<select aria-label="Position" value={look.position} disabled={busy} onChange={event=>change({position:event.target.value as CaptionLook['position']})}>
-        <option value="bottom">Bottom</option><option value="top">Top</option></select></label>
-      <label className="audio-enabled caption-show"><input type="checkbox" checked={look.enabled} disabled={busy} onChange={event=>change({enabled:event.target.checked})}/> Show captions</label>
-    </div>
-    <fieldset className="caption-modes"><legend>Show words</legend>
+    <section className="cap-section" aria-label="Where">
+      <h5><Layers size={14} aria-hidden="true"/> Where</h5>
+      <div className="caption-controls">
+        <label>Apply to<select aria-label="Apply to" value={level} disabled={busy} onChange={event=>{setCaptionDraft(null);setLevel(event.target.value as Level);}}>
+          {(Object.keys(levelNames) as Level[]).map(item=><option key={item} value={item}>{levelNames[item]}</option>)}</select></label>
+        <label className="cap-switch"><input type="checkbox" checked={look.enabled} disabled={busy} onChange={event=>change({enabled:event.target.checked})}/><span aria-hidden="true"/> Show captions</label>
+      </div>
+    </section>
+    <section className="cap-section" aria-label="Look">
+      <h5><Palette size={14} aria-hidden="true"/> Look</h5>
+      <div className="caption-presets" role="group" aria-label="Caption style">{captionPresets.map(item=><button type="button" key={item.id} disabled={busy} aria-pressed={look.preset===item.id}
+        onClick={()=>change({preset:item.id,color:null,background:null,outline:null,shadow:null})}>
+        <Thumbnail look={resolveCaptionLook([{preset:item.id,position:'bottom'}])}/><span>{item.label}</span></button>)}</div>
+      <div className="cap-row">
+        <div className="cap-field"><span>Size</span><div className="cap-segment" role="group" aria-label="Size">{sizes.map(([value,label])=><button type="button" key={value} disabled={busy} aria-pressed={look.size===value} onClick={()=>change({size:value})}>{label}</button>)}</div></div>
+        <label className="caption-lift cap-field">Position<span><small>Bottom</small><input type="range" aria-label="Position" min={0} max={1} step={.01} value={lift(look.position)} disabled={busy} onChange={event=>change({position:Number(event.target.value)})}/><small>Top</small></span></label>
+      </div>
+      <details><summary>Advanced styling</summary>
+        <div className="form">
+          <label>Text colour<input type="color" value={look.color??preset.color} disabled={busy} onChange={event=>change({color:event.target.value})}/></label>
+          <label>Background strength<input type="range" min={0} max={1} step={.02} value={look.background??preset.background} disabled={busy} onChange={event=>change({background:Number(event.target.value)})}/></label>
+          <label className="audio-enabled"><input type="checkbox" checked={look.outline??preset.outline} disabled={busy} onChange={event=>change({outline:event.target.checked})}/> Outline</label>
+          <label className="audio-enabled"><input type="checkbox" checked={look.shadow??preset.shadow} disabled={busy} onChange={event=>change({shadow:event.target.checked})}/> Shadow</label>
+          <small className="muted">Text is drawn at {captionFont(look,w,h).font}px on a {w}×{h} video.</small>
+        </div>
+      </details>
+    </section>
+    <section className="cap-section" aria-label="Words">
+      <h5><Type size={14} aria-hidden="true"/> Words</h5>
+      <fieldset className="caption-modes"><legend className="visually-hidden">Show words</legend>
       {captionModes.map(item=><label key={item.id} className="audio-enabled" title={item.note}><input type="radio" name={'caption-mode-'+shot.id} checked={(look.mode??'sentence')===item.id} disabled={busy} onChange={()=>change({mode:item.id})}/> {item.label}<small className="muted"> {item.note}</small></label>)}
       {look.mode==='karaoke'&&<label>Highlight colour<input type="color" value={look.highlight??defaultHighlight} disabled={busy} onChange={event=>change({highlight:event.target.value})}/></label>}
       {look.mode&&look.mode!=='sentence'&&<small className="muted">Each word shows when the voice speaks it. Windows system voices give real word timing; other recordings use an estimate from word length, so a word can be a little early or late.</small>}
-    </fieldset>
-    <div className="caption-presets" role="group" aria-label="Caption style">{captionPresets.map(item=><button type="button" key={item.id} disabled={busy} aria-pressed={look.preset===item.id}
-      onClick={()=>change({preset:item.id,color:null,background:null,outline:null,shadow:null})}>
-      <Thumbnail look={resolveCaptionLook([{preset:item.id,position:'bottom'}])}/><span>{item.label}</span></button>)}</div>
-    <details><summary>Advanced styling</summary>
-      <div className="form">
-        <label>Text colour<input type="color" value={look.color??preset.color} disabled={busy} onChange={event=>change({color:event.target.value})}/></label>
-        <label>Background strength<input type="range" min={0} max={1} step={.02} value={look.background??preset.background} disabled={busy} onChange={event=>change({background:Number(event.target.value)})}/></label>
-        <label className="audio-enabled"><input type="checkbox" checked={look.outline??preset.outline} disabled={busy} onChange={event=>change({outline:event.target.checked})}/> Outline</label>
-        <label className="audio-enabled"><input type="checkbox" checked={look.shadow??preset.shadow} disabled={busy} onChange={event=>change({shadow:event.target.checked})}/> Shadow</label>
-        <small className="muted">Text is drawn at {captionFont(look,w,h).font}px on a {w}×{h} video.</small>
-      </div>
-    </details>
+      </fieldset>
+    </section>
+    <div className="cap-footer">
     <small className="muted caption-affects">{level==='shot'?'Affects this shot':`Affects ${affected.length} ${affected.length===1?'shot':'shots'}`}{approved?` · ${approved} approved will need review again`:''}. Approved versions keep their look.{draft&&<strong role="status"> Previewing an unsaved style.</strong>}</small>
-    <div className="motion-actions">
-      <button type="button" className="primary" disabled={busy||!draft} onClick={()=>save(look)}>Save style</button>
-      <button type="button" disabled={busy||!draft} onClick={()=>setCaptionDraft(null)}>Discard</button>
-      <button type="button" disabled={busy||!saved} onClick={()=>save(null)}>Reset to inherited</button>
+      <div className="motion-actions">
+        <button type="button" className="primary" disabled={busy||!draft} onClick={()=>save(look)}>Save style</button>
+        <button type="button" disabled={busy||!draft} onClick={()=>setCaptionDraft(null)}>Discard</button>
+        <button type="button" disabled={busy||!saved} onClick={()=>save(null)}>Reset to inherited</button>
+      </div>
     </div>
   </>;
 }

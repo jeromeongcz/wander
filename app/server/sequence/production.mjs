@@ -1811,7 +1811,7 @@ export function createSequenceProduction({store,creative,imagegen,publish,media,
     });
   }
   const validCaptionStyle=style=>{
-    const checks={enabled:v=>typeof v==='boolean',preset:v=>captionPresets.some(p=>p.id===v),size:v=>Object.hasOwn(captionSizes,v),mode:v=>captionModes.some(m=>m.id===v),highlight:v=>v===null||/^#[0-9a-f]{6}$/i.test(v),position:v=>v==='bottom'||v==='top',
+    const checks={enabled:v=>typeof v==='boolean',preset:v=>captionPresets.some(p=>p.id===v),size:v=>Object.hasOwn(captionSizes,v),mode:v=>captionModes.some(m=>m.id===v),highlight:v=>v===null||/^#[0-9a-f]{6}$/i.test(v),position:v=>v==='bottom'||v==='top'||(typeof v==='number'&&v>=0&&v<=1),
       color:v=>v===null||/^#[0-9a-f]{6}$/i.test(v),background:v=>v===null||(typeof v==='number'&&v>=0&&v<=1),outline:v=>v===null||typeof v==='boolean',shadow:v=>v===null||typeof v==='boolean'};
     return !!style&&typeof style==='object'&&!Array.isArray(style)&&Object.keys(style).length>0&&Object.entries(style).every(([k,v])=>Object.hasOwn(checks,k)&&checks[k](v));
   };

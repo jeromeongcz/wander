@@ -3589,3 +3589,44 @@ dialog.story-suggest[open]{position:fixed;inset:auto 12px 12px auto;z-index:60;b
 .sequence-production-panel details.caption-shot-group .caption-cues{border:0;border-top:1px solid var(--border);border-radius:0;background:none;padding:6px 0}
 .sequence-production-panel details.caption-shot-group .caption-cues:first-of-type{border-top:0}
 .sequence-production-panel .caption-style[open]{grid-template-columns:minmax(0,1fr)}
+
+/* Captions tab: sections as soft cards with small headings, pills and a switch. */
+.sequence-production-panel .cap-section{display:grid;gap:10px;min-width:0;padding:12px;border:1px solid var(--border);border-radius:14px;background:linear-gradient(180deg,color-mix(in srgb,var(--accent) 7%,transparent),transparent 70%),color-mix(in srgb,var(--control) 35%,transparent)}
+.sequence-production-panel .cap-section>h5{display:flex;align-items:center;gap:6px;margin:0;font-size:11px;letter-spacing:.08em;text-transform:uppercase;color:var(--muted)}
+.sequence-production-panel .cap-section>h5 svg{color:var(--accent)}
+.sequence-production-panel .cap-section .caption-controls{grid-template-columns:minmax(0,1fr) auto;align-items:end}
+.sequence-production-panel .cap-row{display:grid;grid-template-columns:auto minmax(0,1fr);gap:10px 16px;align-items:end}
+.sequence-production-panel .cap-field{display:grid;gap:4px;font-size:12px;color:var(--muted);min-width:0}
+.sequence-production-panel .cap-segment{display:inline-flex;border:1px solid var(--border);border-radius:999px;padding:2px;background:var(--control)}
+.sequence-production-panel .cap-segment button{min-width:38px;min-height:30px;padding:0 10px;border:0;border-radius:999px;background:transparent;font-weight:600}
+.sequence-production-panel .cap-segment button[aria-pressed=true]{background:var(--accent);color:#fff}
+.sequence-production-panel .caption-lift>span{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:8px;align-items:center}
+.sequence-production-panel .caption-lift input[type=range]{width:100%;min-width:0}
+.sequence-production-panel .caption-lift small{font-size:11px}
+@media(max-width:520px){.sequence-production-panel .cap-row{grid-template-columns:minmax(0,1fr)}}
+.sequence-production-panel .cap-switch{display:flex;align-items:center;gap:8px;min-height:32px;font-size:13px;color:inherit;cursor:pointer}
+.sequence-production-panel .cap-switch input{position:absolute;opacity:0;width:0;height:0}
+.sequence-production-panel .cap-switch>span{position:relative;flex:none;width:38px;height:22px;border-radius:999px;background:var(--control);border:1px solid var(--border);transition:background .15s}
+.sequence-production-panel .cap-switch>span::after{content:"";position:absolute;top:2px;left:2px;width:16px;height:16px;border-radius:50%;background:#fff;transition:transform .15s}
+.sequence-production-panel .cap-switch input:checked+span{background:var(--accent);border-color:var(--accent)}
+.sequence-production-panel .cap-switch input:checked+span::after{transform:translateX(16px)}
+.sequence-production-panel .cap-switch input:focus-visible+span{outline:2px solid var(--accent);outline-offset:2px}
+.sequence-production-panel .cap-section fieldset.caption-modes{display:flex;flex-wrap:wrap;gap:6px;padding:0;border:0}
+.sequence-production-panel .cap-section fieldset.caption-modes label.audio-enabled{flex:0 1 auto;display:inline-flex;align-items:center;min-height:34px;padding:0 14px;border:1px solid var(--border);border-radius:999px;background:var(--control);cursor:pointer;font-size:13px}
+.sequence-production-panel .cap-section fieldset.caption-modes label.audio-enabled input{position:absolute;opacity:0;width:0;height:0}
+.sequence-production-panel .cap-section fieldset.caption-modes label.audio-enabled:has(input:checked){background:var(--accent);border-color:var(--accent);color:#fff;font-weight:600}
+.sequence-production-panel .cap-section fieldset.caption-modes label.audio-enabled:has(input:focus-visible){outline:2px solid var(--accent);outline-offset:2px}
+.sequence-production-panel .cap-section fieldset.caption-modes>small,.sequence-production-panel .cap-section fieldset.caption-modes>label:not(.audio-enabled){flex-basis:100%}
+.sequence-production-panel .cap-section .caption-presets{padding-bottom:2px}
+.sequence-production-panel .cap-section details>summary{min-height:30px;font-size:13px;color:var(--muted);cursor:pointer}
+.sequence-production-panel .cap-footer{display:grid;gap:8px}
+.sequence-production-panel .caption-style>summary{font-size:15px}
+.sequence-production-panel details.caption-shot-group{background:color-mix(in srgb,var(--control) 30%,transparent);border-radius:14px}
+.sequence-production-panel details.caption-shot-group>summary::before{content:"";width:8px;height:8px;border-right:2px solid var(--muted);border-bottom:2px solid var(--muted);transform:rotate(-45deg);transition:transform .15s;flex:none;margin-right:2px}
+.sequence-production-panel details.caption-shot-group[open]>summary::before{transform:rotate(45deg)}
+.sequence-production-panel details.caption-shot-group>summary span{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.sequence-production-panel details.caption-shot-group>summary small{background:color-mix(in srgb,var(--accent) 18%,transparent);border-radius:999px;padding:2px 9px;color:inherit}
+.sequence-production-panel details.caption-shot-group>summary{list-style:none}
+.sequence-production-panel details.caption-shot-group>summary::-webkit-details-marker{display:none}
+.sequence-production-panel .caption-heading{font-size:15px;margin-top:10px}
+.sequence-production-panel .cap-segment{justify-self:start}

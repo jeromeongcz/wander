@@ -1,3 +1,9 @@
+## Caption position slider and a nicer Captions tab (branch feature/caption-position-slider)
+
+- Caption position is now a slider from Bottom to Top (0 to 1) instead of a two-way choice. The old values "bottom" and "top" still work and mean the two ends, so saved styles, exports and old shots look exactly as before; the export dialog keeps its Bottom/Top choice. The server accepts a number from 0 to 1 and refuses anything else.
+- The style settings are now three soft cards (Where, Look, Words) with small headings: Show captions is a switch, Size is an S/M/L pill group, the word modes are pills, and each shot's captions fold away behind a count badge.
+- Checked: new tests (layout at 0, 0.5, 1 and the old words; the server accepts 0.4 and refuses 1.5), tsc, the Scene Production browser test, and the phone-width screenshot. Not checked: dragging the slider and seeing the caption move in the preview by hand, the cards with real caption rows on a phone, and the other themes (light mode).
+
 ## Captions tab: no more sideways overflow, shots fold away, filter removed (branch fix/captions-layout-toggles)
 
 - On a phone the caption style block was wider than the screen (the folded section sized itself to its widest control), so the right side and the caption cards were cut off. The block now stays inside the screen.
