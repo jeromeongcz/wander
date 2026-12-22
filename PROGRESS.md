@@ -1,3 +1,8 @@
+## Tagalog voice profiles show in a Filipino video's voice list (branch fix/voice-profile-options)
+
+- The Audio tab's voice lists (Generate for, and the per-character voice selects) offered approved cloned profiles in English only, so a Filipino video such as The Missing Remittance never saw "Rolando" (a Tagalog profile) and only showed its fallback voice. A Filipino video now also gets approved Tagalog profiles (English ones still show, marked experimental); an English video is unchanged.
+- Choosing such a profile was already allowed by the narration check. Checked: a new test (offered() by language: English only, then English plus Tagalog) red then green; the voice-clone and sequence tests that can run on Windows pass (22 voice-clone tests are skipped on Windows because the stand-in voice engine is a shell script). Not checked: the list on the phone, or generating a line with the Tagalog profile.
+
 ## Caption position slider and a nicer Captions tab (branch feature/caption-position-slider)
 
 - Caption position is now a slider from Bottom to Top (0 to 1) instead of a two-way choice. The old values "bottom" and "top" still work and mean the two ends, so saved styles, exports and old shots look exactly as before; the export dialog keeps its Bottom/Top choice. The server accepts a number from 0 to 1 and refuses anything else.
