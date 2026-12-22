@@ -18,6 +18,7 @@ import { wantsSequences,plannedFrames } from '../shared/sequences.ts';
 import type { BriefDetails } from '../shared/creative-v2.ts';
 import { VisualIdentity } from './creative-identity-v2.tsx';
 import { ScriptDetails, ShotEditor } from './creative-story-v2.tsx';
+import { StoryCheckPanel } from './story-check-panel.tsx';
 import { SpeechRebalance } from './speech-rebalance.tsx';
 import { SpeechTimingWorkspace, TimingReviewSummary } from './speech-timing-workspace.tsx';
 import { speechWarnings } from '../shared/speech-duration.ts';
@@ -1117,6 +1118,7 @@ export function CreativePlanner({project,document,routes,limits,active,jobs=[],o
       </section>}
       {persisted.draft?.scenes.length?<TimingReviewSummary lastTiming={persisted.lastTiming} scenes={persisted.draft.scenes} plannedFlags={staging?staging.scenes.map(x=>x.planned):persisted.draft.scenes.map(x=>!!x.production?.id)} onOpen={()=>setTab('timing')}/>:null}
       {!draft?needDraft:<>
+        <StoryCheckPanel draft={draft} language={config.language} premise={project.premise}/>
         {(()=>{const shots=draft.scenes.flatMap((s,i)=>staging&&!staging.scenes[i]?.planned?[]:s.production?.shots??[]);const summary=shotMotionSummary(shots);const quality=effectiveGenerationQuality(config.quality);const images=shots.flatMap(q=>q.sequences??[]).reduce((n,s)=>n+(s.method==='frames'&&s.actions?.some(a=>a.productionMethod==='frames'&&a.visualStates?.length)?s.actions.reduce((sum,a)=>sum+(a.productionMethod==='frames'?a.visualStates?.length??0:0),0):plannedFrames(s,quality).count),0);return <section className="panel form" aria-label="Creative production summary"><h3>Creative production summary</h3><div className="stat-row"><span className="chip">{staging?plannedCount+' of '+staging.scenes.length:draft.scenes.length} {(staging?staging.scenes.length:draft.scenes.length)===1?'scene':'scenes'}{staging?' planned':''}</span><span className="chip">{shots.length} {shots.length===1?'shot':'shots'}</span><span className="chip">{shots.filter(q=>shotMotionSummary([q]).animated).length} animated compositions</span><span className="chip">{shots.filter(q=>shotMotionSummary([q]).still).length} still compositions</span><span className="chip">{summary.movements} movements</span><span className="chip">{images} planned images</span></div><p>{locked?'Creative plan approved':stagePending?'Complete script approval and all scene plans before approving.':blocked?'Resolve creative blockers before approval.':'Review the creative plan before approval.'}</p><small>Planned images and scheduled motion are not proof of generated artwork quality or playback. Verify those in Visuals &amp; Animation.</small></section>;})()}
         <section className="review-hero">
           <span className={'review-status'+(locked?' ok':'')}>{locked?<><Check size={14}/> Approved</>:<><ClipboardCheck size={14}/> Ready for your review</>}</span>

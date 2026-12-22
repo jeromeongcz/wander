@@ -1,3 +1,10 @@
+## Story check, fixed facts and language hint on the script screen (branch fix/single-place-areas)
+
+- New plain-rules **Story check** above the script (no AI): scenes in a row with the same place and people, a one-environment story, props nobody mentions, cast who never appear, a Filipino-looking story written in English (suggests Filipino or Taglish), and missing fixed facts.
+- The story step now returns **fixed facts** (the plan's continuity field): the genre it chose, names, ages, dates, money amounts and prop conditions. They are kept on a rewrite and passed to scene planning, which already read that field.
+- Not built: automatic fitting of the length. The app already lengthens scenes so every shot has room for its speech and then asks for the script to be approved again; that approval is a safety rule, so I left it.
+- Checked: 5 new tests, 122 creative tests and the type check pass. The browser creative test fails with a Windows file-lock error on its temp database, the same with and without this change. Not looked at on a phone; existing plans show the check but have no fixed facts until the script is written again.
+
 ## Creative plan asks for more detail and separate areas (branch fix/single-place-areas)
 
 - Found while reading "The Missing Remittance": the whole story was one environment ("Family home"). The story-writing step now asks for concrete environment detail (layout, fixtures, light) and, when the whole story is in one place, for separate named areas with the same look. It also asks for concrete scene beats and every prop the story needs.
