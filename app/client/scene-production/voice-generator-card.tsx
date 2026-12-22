@@ -3,6 +3,7 @@ import {AudioLines} from 'lucide-react';
 import type {Production} from './use-production.ts';
 import {media,shotLabel} from './production-types.ts';
 import {NarratorVoiceCard} from './narrator-voice-card.tsx';
+import {OnlineVoicesSwitch} from './online-voices-switch.tsx';
 import {VoicePicker,engineName} from './voice-picker.tsx';
 
 type Scope='all'|'scene'|'shot'|'line';
@@ -43,6 +44,7 @@ export function VoiceGeneratorCard({production}:{production:Production}){
   });
   return <section className="voice-generator-card" aria-label="Voice Generator">
     <div className="voice-generator-head"><span className="voice-generator-icon"><AudioLines size={20} aria-hidden="true"/></span><div><h3>Voice Generator</h3><p className="muted">Generate narration and dialogue with each line’s assigned voice. Every new take waits for your review.</p></div></div>
+    <OnlineVoicesSwitch production={production}/>
     <NarratorVoiceCard production={production}/>
     {!speech.length?<p className="muted">No narration or dialogue is planned. Add speech to the shot plan first.</p>:<>
       <div className="voice-generator-targets"><label>Generate for<select value={mode} disabled={busy} onChange={event=>{setMode(event.target.value as Scope);setVoiceChoice('');}}>

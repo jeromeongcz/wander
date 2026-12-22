@@ -41,6 +41,13 @@ The preflight resource report sums only recorded input, output and reasoning tok
 
 Story Discovery Research is the one request that may search the web: Claude Code only, with WebSearch as its sole tool, after its own confirmation. See ROADMAP-STORY-DISCOVERY.md.
 
+## Edge online voices (Scene Production > Audio)
+
+- Four Microsoft Edge voices: `fil-PH-BlessicaNeural` (female) and `fil-PH-AngeloNeural` (male) for Filipino; `en-PH-RosaNeural` (female) and `en-PH-JamesNeural` (male) for English. They are stock voices, not clones, and are offered only for the project language.
+- They are online and unofficial: each line's text is sent to Microsoft, and the endpoint (reached with the `msedge-tts` package) may change or be blocked. They are on by default and can be turned off in the Audio tab; while off nothing is sent.
+- A failed line is an error ("The Edge voice service did not answer. Nothing was generated and no other voice was used."). There is no fallback to another voice.
+- A project with no recordings starts on them: the narrator and each character get the voice of their gender (read from the story text, else the narrator's stated gender, else the first voice of the language). A project that already has recordings keeps its local voice.
+
 ## Speech voices — Scene Editor V5 (2026-12-15)
 
 Narration and dialogue use only voices already on the computer: Flite, macOS system voices (`say`) and Windows system voices (System.Speech through PowerShell). Nothing is downloaded or paid, and there is no silent fallback: a saved voice that is not installed is shown as unavailable instead of being replaced. ElevenLabs, Edge TTS and Azure speech are not used. A new speech engine, including Piper, needs separate approval for the download. Filipino and Cebuano have no system voice; those lines use a recording the user uploads.

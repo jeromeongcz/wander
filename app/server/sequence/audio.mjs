@@ -3,6 +3,7 @@ import {installedMacVoices,runMacSpeech} from '../audio/macos-voice.mjs';
 import {installedWindowsVoices,runWindowsSpeech} from '../audio/windows-voice.mjs';
 import {defaultDelivery} from '../audio/delivery.mjs';
 import {phoneticTiming} from '../audio/phonetic.mjs';
+import {edgeVoiceOptions,isEdgeVoice,onlineVoicesEnabled,runEdgeSpeech} from '../audio/edge-voice.mjs';
 import {createHash} from 'node:crypto';
 import {captionCues,synthAmbience,runSpeech} from '../audio/engine.mjs';
 import {probe} from '../export/native.mjs';
@@ -12,10 +13,10 @@ const err=(status,message)=>new CreativeError(status,message);
 const speechKinds=new Set(['narration','dialogue']);
 export const localVoices=['cmu_us_slt','cmu_us_kal','cmu_us_awb','cmu_us_rms'];
 export const narrationVoiceKey='@narrator';
-export const voiceOptions=()=>[...localVoices.map(id=>({id,label:'Flite '+id.slice(7).toUpperCase()+' (must be installed)'})),...installedMacVoices(),...installedWindowsVoices()];
+export const voiceOptions=()=>[...localVoices.map(id=>({id,label:'Flite '+id.slice(7).toUpperCase()+' (must be installed)'})),...installedMacVoices(),...installedWindowsVoices(),...(onlineVoicesEnabled()?edgeVoiceOptions():[])];
 /** A voice cloned in Audio Production, pinned to the exact approved version that was chosen. */
 export const cloneVersionOf=voice=>typeof voice==='string'&&voice.startsWith('clone:')?voice.slice(6):null;
-export const englishVoiceEngine=id=>id.startsWith('clone:')?'ZONOS3-Mini':id.startsWith('mac:')?'macOS system voice':id.startsWith('win:')?'Windows system voice':'Flite';
+export const englishVoiceEngine=id=>id.startsWith('clone:')?'ZONOS3-Mini':isEdgeVoice(id)?'Edge online voice':id.startsWith('mac:')?'macOS system voice':id.startsWith('win:')?'Windows system voice':'Flite';
 const routeId=route=>route?JSON.stringify([route.engine,route.voice??null,route.model??null]):null;
 /** The key of earlier versions, kept so recordings saved under it can be carried over. */
 /** What a cue says: its kind, speaker, words and language. An approved take belongs to this, whichever voice is selected now. */
@@ -59,6 +60,9 @@ export async function buildAudio(seq,language,{input=null,mime=null,analyse=fals
     if(!cloneSpeech)throw err(409,'Narration in a cloned voice is not available here yet.');
     data=await cloneSpeech({versionId:cloneVersionOf(voice),text:line,language,signal});
     data.captions=captionCues(line,data.duration,[]);
+  }else if(spoken&&isEdgeVoice(voice)){
+    data=await runEdgeSpeech(line,voice,signal,delivery);
+    data.captions=captionCues(line,data.duration,[]);
   }else if(spoken){
     data=language==='English'?(voice.startsWith('mac:')?await runMacSpeech(line,voice,signal,delivery):voice.startsWith('win:')?await runWindowsSpeech(line,voice,signal,delivery):await runSpeech(line,signal,voice)):await synthesizeLanguage(line,language,route,signal);
     if(language!=='English'||data.engine==='macOS system voice'||data.engine==='Windows system voice')data.captions=captionCues(line,data.duration,[]);
@@ -73,7 +77,7 @@ export async function buildAudio(seq,language,{input=null,mime=null,analyse=fals
 /** A short sample in a chosen voice, for choosing one. Nothing is saved. */
 export async function auditionSpeech(voice,text,delivery,signal){
   if(!voiceOptions().some(v=>v.id===voice))throw err(400,'Choose a voice that is installed on this computer.');
-  const speaker=voice.startsWith('mac:')?runMacSpeech(text,voice,signal,delivery):voice.startsWith('win:')?runWindowsSpeech(text,voice,signal,delivery):runSpeech(text,signal,voice);
+  const speaker=isEdgeVoice(voice)?runEdgeSpeech(text,voice,signal,delivery):voice.startsWith('mac:')?runMacSpeech(text,voice,signal,delivery):voice.startsWith('win:')?runWindowsSpeech(text,voice,signal,delivery):runSpeech(text,signal,voice);
   const {bytes,duration}=await speaker;
   return {bytes,duration};
 }

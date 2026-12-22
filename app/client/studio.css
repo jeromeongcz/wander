@@ -3630,3 +3630,7 @@ dialog.story-suggest[open]{position:fixed;inset:auto 12px 12px auto;z-index:60;b
 .sequence-production-panel details.caption-shot-group>summary::-webkit-details-marker{display:none}
 .sequence-production-panel .caption-heading{font-size:15px;margin-top:10px}
 .sequence-production-panel .cap-segment{justify-self:start}
+
+.sequence-production-panel .online-voices-switch{display:flex;gap:.6rem;align-items:flex-start;padding:.5rem .7rem;border:1px solid var(--line,#2c2c3a);border-radius:10px;margin:.4rem 0}
+.sequence-production-panel .online-voices-switch input{margin-top:.25rem}
+.sequence-production-panel .online-voices-switch small{display:block}
