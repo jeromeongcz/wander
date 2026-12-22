@@ -44,3 +44,14 @@ test('the story step asks for fixed facts and saves them on the draft', () => {
     scenes: [{ title: 'S', seconds: 20, beat: 'b', narration: 'n', dialogue: [], characters: ['Mara'], environment: 'Home', sourceIds: [] }] };
   assert.equal(compileNarrative(JSON.stringify(story), null, p, config, 'ns').draft?.continuity ?? compileNarrative(JSON.stringify(story), null, p, config, 'ns').continuity, 'Genre: family drama. Loan: 40,000.');
 });
+
+test('Cutaway scenes is a story preference and the story step is told how to use it', async () => {
+  const { briefGroups } = await import('../app/shared/creative-v2.ts');
+  assert.ok(briefGroups.Story.includes('Cutaway scenes'));
+  const p = { title: 'T', title_custom: 1, premise: 'x', kind: 'Original short story', format: '16:9' };
+  const config = { ...configDefault, duration: 60, sceneCount: 3, details: { research: 'automatic', fields: { 'Cutaway scenes': '4' } } };
+  const prompt = narrativePrompt(p, config, null, null);
+  assert.match(prompt, /cutaway/i);
+  assert.match(prompt, /different (place|location)s?/i);
+  assert.match(prompt, /"Cutaway scenes":"4"/);
+});

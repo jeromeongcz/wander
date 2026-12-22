@@ -1,3 +1,8 @@
+## Cutaway scenes for any story (branch fix/single-place-areas)
+
+- New **Cutaway scenes** preference in the Story group of the advanced production brief (a number, or words like a few or many; blank or none means no cutaways). The story step then adds about that many 5 to 8 second scenes in different places, each with its own environment, narrated, with no new speaking characters and no key plot beats. Their seconds count inside the total duration.
+- Checked: new test (red, then green), 118 creative tests and the type check pass. Not checked: a real AI story with cutaways; they only appear when the script is written again with the preference set.
+
 ## Story check, fixed facts and language hint on the script screen (branch fix/single-place-areas)
 
 - New plain-rules **Story check** above the script (no AI): scenes in a row with the same place and people, a one-environment story, props nobody mentions, cast who never appear, a Filipino-looking story written in English (suggests Filipino or Taglish), and missing fixed facts.
