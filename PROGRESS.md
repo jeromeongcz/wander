@@ -1,3 +1,8 @@
+## A wide prop no longer overflows a portrait shot (branch fix/prop-framing)
+
+- A shot aimed at a prop (a receipt, a ledger) zoomed in by height only, so in a portrait video the prop was wider than the picture and hid the character. The camera now also zooms out until the whole prop fits the width, with some margin. It applies to every shot size aimed at a prop, in any format.
+- Checked: a new test (a wide prop in 360x640 and 768x432 frames; red before, green after) and all 135 stick tests. Not checked: the real shot "Receipt at the shelf" on a phone (its project could not be opened here). This branch also carries the smaller-thumbnail commit from fix/reference-tile-stretch.
+
 ## Reference thumbnails no longer stretched (branch fix/reference-tile-stretch)
 
 - The small reference thumbnails were forced to a 4:3 box, so the new portrait pictures were squeezed wide. They now keep the picture's own shape (up to 200 px tall).
