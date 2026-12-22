@@ -278,7 +278,9 @@ export function createCreative({store,publish,adapters=createProviders(),seriesC
     projectBy(id);
     const c=read(id);requireVersion(body,c);
     if(c.approved)throw error(409,'Unlock the approved plan before changing its brief.');
-    const config=settingsInput(body.config);
+    const config=settingsInput(body.config),format=c.config?.details?.fields?.['Production plan format'];
+    // A brief saved without the format marker (a preset, say) must not close Scene Production.
+    if(format&&!config.details?.fields?.['Production plan format'])config.details={...config.details,fields:{...config.details?.fields,'Production plan format':format}};
     // Keep prior draft visible even if a duration or source edit requires revalidation.
     persist(id,{...c,config,version:c.version+1});
     publish();return read(id);

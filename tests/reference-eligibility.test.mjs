@@ -75,3 +75,13 @@ test('approving a replacement picture in one shot leaves the other shot approved
   const approvals=Object.fromEntries((await sheet()).approvals.shots.map(s=>[s.id,s.approved]));
   assert.deepEqual([approvals[setup.shot.id],approvals[setup.other.id]],[false,true]);
 });
+
+test('saving a brief that leaves out the production format keeps Sequences, so Scene Production stays open',async t=>{
+  const f=await app(t),setup=await sequenceControlFixture(f,{prepare:false,reference:true,renderingStyle:'Graphic Novel Stickman'});
+  const base='/projects/'+setup.id,plan=async()=>(await f.state()).creative[setup.id];
+  assert.equal((await f.post(base+'/creative/unlock',{version:(await plan()).version})).status,200);
+  const current=await plan(),{['Production plan format']:_,...rest}=current.config.details.fields;
+  assert.equal(current.config.details.fields['Production plan format'],'Sequences');
+  assert.equal((await f.post(base+'/creative/config',{version:current.version,config:{...current.config,details:{...current.config.details,fields:rest}}})).status,200);
+  assert.equal((await plan()).config.details.fields['Production plan format'],'Sequences');
+});
