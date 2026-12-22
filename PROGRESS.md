@@ -1,3 +1,7 @@
+## Narration sentences shown as cards (branch feature/engine-up-front)
+- Each sentence is now a card: number and status (Not spoken yet / Waiting for you / Approved), the sentence text, then a full-width button. Unspoken sentences show a purple **Narrate this**; spoken ones show **Narrate again**.
+- Checked: type check clean; voice-studio browser tests pass. The two audio-narration/dialogue browser tests time out on "Waiting for approval" with or without this change (they fail before the button). Not looked at on a real phone yet.
+
 ## Same recording twice with VoxCPM2 gives a plain message (branch feature/engine-up-front, 2026-12-22)
 
 - Cloning the same recording again with VoxCPM2 showed the library's "exact file is already in the library" message, which renaming the voice cannot fix (the check is on the sample's content). It now says a voice made from this recording already exists and to delete it in Voice Profiles first. Checked: new server test. Not deployed to the running server yet (a restart would drop the open sample).
@@ -2659,10 +2663,6 @@ The five Creative Studio workspaces now share a single versioned production plan
 ## Automated sequence production V3
 
 See [the V3 roadmap](ROADMAP-PROMPT-DRIVEN-PRODUCTION.md) for the retained baseline, branch sequence and Forest Journey review gate.
-
-### Narration sentences as cards (2026-12-22)
-- Each sentence is now a card: number and status (Not spoken yet / Waiting for you / Approved), the sentence text, then a full-width button. Unspoken sentences show a purple **Narrate this**; spoken ones show **Narrate again**.
-- Checked: type check clean; voice-studio browser tests pass. The two audio-narration/dialogue browser tests time out on "Waiting for approval" with or without this change (they fail before the button). Not looked at on a real phone yet.
 
 ### Automated sequence production V3 preview
 
