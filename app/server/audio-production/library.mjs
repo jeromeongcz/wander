@@ -76,6 +76,8 @@ export function createAudioLibrary({ store, media, publish = () => {}, dependenc
   for (const [column, type] of [['role', "TEXT NOT NULL DEFAULT 'original'"], ['sample_start', 'REAL'], ['sample_end', 'REAL']])
     if (!all('PRAGMA table_info(audio_library)').some(c => c.name === column)) store.exec(`ALTER TABLE audio_library ADD COLUMN ${column} ${type}`);
   run("UPDATE audio_library SET role='extracted' WHERE source_id IS NOT NULL AND role='original'");
+  // A clip spoken in a voice that keeps no recording has no source, and two of them may sound the same.
+  store.exec("DROP INDEX IF EXISTS audio_library_original_sha; CREATE UNIQUE INDEX IF NOT EXISTS audio_library_original_sha2 ON audio_library(sha256) WHERE source_id IS NULL AND role<>'generated'");
   store.exec(`CREATE TABLE IF NOT EXISTS audio_library_analysis(
     id TEXT PRIMARY KEY REFERENCES audio_library(id), status TEXT NOT NULL CHECK(status IN ('running','ready','failed')), detail TEXT, result TEXT, version INTEGER, job_id TEXT, updated INTEGER NOT NULL)`);
   store.exec(`CREATE TABLE IF NOT EXISTS audio_generations(
@@ -281,7 +283,7 @@ export function createAudioLibrary({ store, media, publish = () => {}, dependenc
 
     /** Keep a clip an engine made (already written to media/<id>) as a library file labelled generated, with everything that produced it. */
     async addGenerated(id, { referenceId, generation }) {
-      const reference = need(referenceId), path = join(media, id);
+      const reference = referenceId ? need(referenceId) : null, path = join(media, id);
       const info = await probeFile(path), audio = info.streams?.find(x => x.codec_type === 'audio');
       const duration = Number(info.format?.duration ?? audio?.duration);
       if (!audio || !Number.isFinite(duration) || duration <= 0) fail(422, 'The generated clip has no readable audio.');
@@ -289,10 +291,10 @@ export function createAudioLibrary({ store, media, publish = () => {}, dependenc
       let bytes = 0;
       try { for await (const chunk of handle.createReadStream()) { hash.update(chunk); bytes += chunk.length; } } finally { await handle.close().catch(() => {}); }
       tx(() => {
-        insertEntry(id, { name: generation.name ?? `Generated test clip from ${reference.name}`, mime: 'audio/wav', bytes, kind: 'audio', sourceId: referenceId, role: 'generated', sha: hash.digest('hex'), duration,
+        insertEntry(id, { name: generation.name ?? `Generated test clip from ${reference?.name ?? 'a cloned voice'}`, mime: 'audio/wav', bytes, kind: 'audio', sourceId: referenceId ?? null, role: 'generated', sha: hash.digest('hex'), duration,
           rate: Number(audio.sample_rate) || null, channels: Number(audio.channels) || null, status: 'ready' });
         run('INSERT INTO audio_generations(id,engine,engine_version,text,language,seed,reference_id,settings,metrics,created,version_id,batch_id) VALUES (?,?,?,?,?,?,?,?,?,?,?,?)', id, generation.engine, generation.engineVersion ?? null,
-          generation.text, generation.language, generation.seed ?? null, referenceId, JSON.stringify(generation.settings ?? {}), JSON.stringify(generation.metrics ?? {}), now(), generation.versionId ?? null, generation.batchId ?? null);
+          generation.text, generation.language, generation.seed ?? null, referenceId ?? '', JSON.stringify(generation.settings ?? {}), JSON.stringify(generation.metrics ?? {}), now(), generation.versionId ?? null, generation.batchId ?? null);
       });
       publish(); return view(row(id));
     },

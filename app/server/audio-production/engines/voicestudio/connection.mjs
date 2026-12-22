@@ -56,6 +56,8 @@ export async function discoverLocalVoiceStudio({ fetchFn = fetch, timeoutMs = 12
 }
 
 /** Local-only VoiceStudio API client. Auth is injected by the caller; this module never reads browser cookies or stores credentials. */
+// A cloned sentence takes about five minutes on a computer without a graphics card, so a sentence may take far longer than a request normally would; Cancel still stops it.
+const SPEAK_TIMEOUT_MS = 20 * 60_000;
 export function createVoiceStudioConnection({ baseUrl = DEFAULT_BASE, fetchFn = fetch, timeoutMs = 5_000, authorization = null } = {}) {
   const base = safeBase(baseUrl);
   async function request(path, { method = 'GET', body, signal, response = 'json', timeout: requestTimeoutMs = timeoutMs } = {}) {
@@ -138,7 +140,7 @@ export function createVoiceStudioConnection({ baseUrl = DEFAULT_BASE, fetchFn = 
       return request(path, { method: 'DELETE' });
     },
     voices: async () => { const value = await request('/v1/audio/voices'); if (!Array.isArray(value.voices)) throw new Error('VoiceStudio voice response did not include a voices list.'); return value.voices; },
-    speak: (requestBody, { signal } = {}) => request('/v1/audio/speech', { method: 'POST', body: requestBody, response: 'audio', timeout: 180_000, signal }),
+    speak: (requestBody, { signal } = {}) => request('/v1/audio/speech', { method: 'POST', body: requestBody, response: 'audio', timeout: SPEAK_TIMEOUT_MS, signal }),
     createProfile: async ({ name, audio, filename, transcript, language = 'Auto', engine = 'omnivoice' }) => {
       if (typeof name !== 'string' || !name.trim() || typeof transcript !== 'string' || !transcript.trim() || !Buffer.isBuffer(audio) || !audio.length || audio.length > MAX_AUDIO_BYTES) throw new TypeError('A named voice, reference recording and transcript are required.');
       const form = new FormData();

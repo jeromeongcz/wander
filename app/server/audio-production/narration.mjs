@@ -282,10 +282,11 @@ export function createNarrations({ store, library, profiles, engines, voiceStudi
     if (busyId) fail(409, 'A narration is already being spoken.');
     const voice = profiles.forGeneration(row.version_id), mapped = overrides(id);
     const reference = voice.sourceAssetIds[0];
-    if (!reference) fail(409, 'This voice has no reference sample.');
+    // A voice made in Voice Cloning keeps no recording: VoiceStudio holds its sample, so its clips are made without a reference file.
+    if (!reference && voice.engine !== 'voicestudio') fail(409, 'This voice has no reference sample.');
     const referenceOf = seg => {
-      const chosen = seg.speaker && mapped[seg.speaker] ? profiles.forGeneration(mapped[seg.speaker]).sourceAssetIds[0] : reference;
-      return chosen ?? fail(409, `The voice for ${seg.speaker ?? 'this narration'} has no reference sample.`);
+      const speaking = seg.speaker && mapped[seg.speaker] ? profiles.forGeneration(mapped[seg.speaker]) : voice;
+      return speaking.sourceAssetIds[0] ?? (speaking.engine === 'voicestudio' ? null : fail(409, `The voice for ${seg.speaker ?? 'this narration'} has no reference sample.`));
     };
     if (seed !== undefined && (!Number.isInteger(seed) || seed < 0 || seed > 2 ** 31 - 1)) fail(400, 'The seed must be a whole number.');
     const segs = segmentsOf(id);

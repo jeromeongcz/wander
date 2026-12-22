@@ -525,7 +525,7 @@ export function Studio() {
         <button type="button" role="tab" aria-selected={assetTab==='audio'} onClick={()=>setAssetTab('audio')}>Audio</button>
         <button type="button" role="tab" aria-selected={assetTab==='stick'} onClick={()=>setAssetTab('stick')}>Stickman Designs</button>
       </div>{assetTab==='stick'?<StickDesignLibrary projects={state.projects}/>:assetTab==='audio'?<AudioAssets jobs={state.jobs} onChange={()=>refresh.current()} onSetup={()=>{goto('Settings');setSetting('production');setProductionSettingTab('voice');}} onNarrate={()=>goto('Audio Production')}/>:assetTab==='artwork'?<ArtworkLibrary entries={state.library} refresh={()=>refresh.current()} onDelete={entry=>setDeleteTarget({type:'asset',id:entry.asset_id,name:entry.title})}/>:<MotionEffectLibrary/>}</section>}
-      {page==='Audio Production'&&<Suspense fallback={panelLoading}><AudioProduction/></Suspense>}
+      {page==='Audio Production'&&<Suspense fallback={panelLoading}><AudioProduction jobs={state.jobs}/></Suspense>}
       {page==='Series'&&<Suspense fallback={panelLoading}><SeriesStudio shows={state.series} projects={state.projects} library={state.library}
         refresh={()=>refresh.current()} openProject={open} createProject={()=>create('Original series')} canCreateProject={!pending}/></Suspense>}
       {page==='Settings'&&<section className="settings-page"><header className="settings-heading"><span className="eyebrow">PREFERENCES AND WORKSPACE</span><h1>Settings</h1><p className="muted">Shape your WanderHub workspace and manage how local production tools use this computer.</p></header>

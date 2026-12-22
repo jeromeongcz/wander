@@ -234,3 +234,37 @@ test('a narration is English unless said otherwise, only English and Tagalog are
   assert.ok(changed.body.segments.every(s => s.state === 'empty'), 'audio spoken as English is not kept for Tagalog');
   assert.equal(changed.body.finalId, null);
 });
+
+test('a voice made in Voice Cloning, which keeps no recording, narrates, joins and can be downloaded', async t => {
+  const repoId = 'k2-fsa/OmniVoice', modelEngine = 'omnivoice', externalProfileId = 'ext_1', transcript = 'Hello from my voice.';
+  const bytes = wavOf([['tone', 0.4]]);
+  const json = value => new Response(JSON.stringify(value), { headers: { 'content-type': 'application/json' } });
+  const fetchFn = async (url, init = {}) => {
+    const path = new URL(url).pathname;
+    if (path === '/health') return json({ status: 'ok' });
+    if (path === '/models') return json({ models: [{ repo_id: repoId, installed: true, engines: [modelEngine] }] });
+    if (path === '/engines') return json({ tts: { active: modelEngine, active_model: repoId } });
+    if (path === '/profiles') return json([{ id: externalProfileId, name: 'Narrator', ref_text: transcript }]);
+    if (path === '/v1/audio/speech' && init.method === 'POST') return new Response(bytes, { headers: { 'content-type': 'audio/wav' } });
+    return new Response('{}', { status: 404, headers: { 'content-type': 'application/json' } });
+  };
+  const f = await app(t, { recognizer, engineManager: { voiceStudio: { fetchFn } } });
+  const profile = (await f.post('/audio-production/profiles', { name: 'Narrator', language: 'en' })).body;
+  const version = await f.post(`/audio-production/profiles/${profile.id}/versions`, { engine: 'voicestudio', engineVersion: 'external',
+    modelId: repoId, modelVersion: 'revision-1', externalProfileId, settings: { modelEngine, profileName: 'Narrator', transcript }, sourceAssetIds: [], consent });
+  assert.equal(version.status, 201, JSON.stringify(version.body));
+  assert.equal((await f.post(`/audio-production/versions/${version.body.id}/approve`, { override: true, reason: 'Added from a recording; not listened to yet.' })).status, 200);
+  // Two sentences that come back as the very same audio must both be kept.
+  const narration = await f.post('/audio-production/narrations', { title: 'Opening', versionId: version.body.id, text: 'The tide came in. The gulls woke.' });
+  assert.equal(narration.status, 201, JSON.stringify(narration.body));
+  const started = await f.post(`/audio-production/narrations/${narration.body.id}/generate`, {});
+  assert.equal(started.status, 202, JSON.stringify(started.body));
+  const job = await until(async () => (await f.state()).jobs.find(item => item.id === started.body.jobId && item.state !== 'running'), 'the narration did not finish');
+  assert.equal(job.state, 'completed', job.detail);
+  assert.equal((await f.post(`/audio-production/narrations/${narration.body.id}/approve`, {})).status, 200);
+  const done = (await f.get('/audio-production/narrations')).body.find(item => item.id === narration.body.id);
+  assert.ok(done.finalId, 'the sentences are joined into one narration');
+  const file = await fetch(f.url() + `/api/audio-production/library/${done.finalId}/file`);
+  assert.equal(file.status, 200);
+  assert.ok((await file.arrayBuffer()).byteLength > 1000);
+});

@@ -1,3 +1,11 @@
+## Narration in Audio Production (branch feature/audio-narration, 2026-12-22)
+
+- Audio Production has a third tab, **Narration**: the existing Narration Studio. Write a script, choose a saved voice (the voices from Voice Profiles), speak it one sentence at a time, listen, approve, and the sentences are joined into one clip with a **Download WAV** link (and a script download). Tagalog stays experimental.
+- A voice made in Voice Cloning keeps no recording, so narration used to stop with "This voice has no reference sample." Narration now speaks such voices through VoiceStudio without a reference file, and clips made that way have no source recording. The library's one-copy-per-original rule no longer applies to generated clips, so two sentences that sound the same are both kept (the old index was replaced by one that skips generated clips; nothing was deleted).
+- VoiceStudio's speaking time limit went from 3 to 20 minutes, because one cloned sentence takes about 5 minutes on this PC (no graphics card). Cancel still stops it.
+- Checked: new server test (clone-style voice narrates, approves, joins, downloads), new browser test (clone, then narrate and download at 390 px), the other audio-production, transfer, unified-audio and voice-studio test files, typecheck and build. A real run is recorded below if it finished.
+- Not checked: the old fake-engine narration browser test (it cannot run on Windows and failed the same way before this change), a real phone, other browsers.
+
 ## Voice traits and automatic narrator (branch feature/voice-gender-narrator, 2026-12-22)
 
 - Every voice profile can carry a gender (male or female) and an age group (adult or child); both are optional. Voice Cloning prefills them from the sample's speaking pitch ("Guessed from the sample, please check") and Voice Profiles has Edit (name, voice, age) and shows a tag such as "Adult · Female". Picking Child changes the permission statement to the guardian wording.
