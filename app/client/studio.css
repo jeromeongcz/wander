@@ -3577,3 +3577,15 @@ dialog.story-suggest[open]{position:fixed;inset:auto 12px 12px auto;z-index:60;b
 .sequence-production-panel .caption-style>summary{display:flex;justify-content:space-between;align-items:center;gap:8px;cursor:pointer}
 .sequence-production-panel .caption-style>summary span{color:var(--muted);font-size:12px}
 .sequence-production-panel .caption-style[open]{display:grid;gap:8px}
+
+/* Captions tab: nothing may push the panel wider than the screen; each shot's captions fold away. */
+.sequence-production-panel .caption-style,.sequence-production-panel .caption-style>*,.sequence-production-panel .caption-controls,.sequence-production-panel .caption-controls>*,.sequence-production-panel .caption-modes,.sequence-production-panel .caption-presets,.sequence-production-panel .caption-shot-group,.sequence-production-panel .caption-cues{min-width:0;max-width:100%;box-sizing:border-box}
+.sequence-production-panel .caption-cues .caption-row{min-width:0}
+.sequence-production-panel .caption-heading{margin:6px 0 0;font-size:14px}
+.sequence-production-panel details.caption-shot-group{border:1px solid var(--border);border-radius:10px;padding:0 10px;display:block}
+.sequence-production-panel details.caption-shot-group>summary{display:flex;justify-content:space-between;align-items:center;gap:8px;min-height:40px;cursor:pointer;font-weight:600;font-size:13px}
+.sequence-production-panel details.caption-shot-group>summary small{color:var(--muted);font-weight:400;white-space:nowrap}
+.sequence-production-panel details.caption-shot-group[open]>summary{border-bottom:1px solid var(--border);margin-bottom:6px}
+.sequence-production-panel details.caption-shot-group .caption-cues{border:0;border-top:1px solid var(--border);border-radius:0;background:none;padding:6px 0}
+.sequence-production-panel details.caption-shot-group .caption-cues:first-of-type{border-top:0}
+.sequence-production-panel .caption-style[open]{grid-template-columns:minmax(0,1fr)}

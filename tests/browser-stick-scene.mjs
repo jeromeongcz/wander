@@ -122,5 +122,10 @@ test('a drawn shot is staged, played, reviewed and approved in Scene Production'
   await tabs.getByRole('button',{name:'Captions'}).click();
   await page.getByLabel('Animated sequence').waitFor({timeout:20000});
   await page.locator('.caption-style').scrollIntoViewIfNeeded();await shot('captions');
+  // On a phone nothing in the Captions tab pushes the page wider than the screen.
+  await page.setViewportSize({width:390,height:844});
+  await page.locator('.caption-style').scrollIntoViewIfNeeded();await shot('captions-phone');
+  const overflow=await page.evaluate(()=>[...document.querySelectorAll('.caption-style,.caption-style *,.caption-shot-group,.caption-shot-group *')].filter(e=>!e.closest('.caption-presets')&&e.getBoundingClientRect().right>innerWidth+1).map(e=>(e.className||e.tagName)+' '+Math.round(e.getBoundingClientRect().left)+'-'+Math.round(e.getBoundingClientRect().right)).slice(0,8));
+  assert.deepEqual(overflow,[],'nothing runs past the right edge');
   assert.deepEqual(errors,[]);
 });

@@ -128,34 +128,29 @@ function CueRows({production,shot,row}:{production:Production;shot:Shot;row:Shee
 /** Scene Editor's Captions tab: the style, inherited from project to scene to shot, and the words and timing. */
 export function CaptionsPanel({production}:{production:Production}){
   const {sheet,motionTarget:shot,scene,setCaptionDraft}=production;
-  const [chosen,setChosen]=useState<'shot'|'scene'|'all'|null>(null);
   useEffect(()=>()=>setCaptionDraft(null),[setCaptionDraft]);
   if(!sheet)return null;
+  // The list follows the scene and shot chosen above: one shot, one scene, or every scene.
   const sceneId=shot?.sceneId??scene;
-  // Without a chosen shot the list shows the scene, or every scene; a chosen shot shows itself unless another view is picked.
-  const view=chosen&&(chosen!=='shot'||shot)&&(chosen!=='scene'||sceneId)?chosen:shot?'shot':sceneId?'scene':'all';
+  const sceneShot=sheet.shots.find(item=>item.sceneId===sceneId);
+  const view=shot?'shot':sceneShot?'scene':'all';
   const shown=sheet.shots.filter(item=>view==='shot'?item.id===shot?.id:view==='scene'?item.sceneId===sceneId:true);
-  // With a scene chosen and no shot, the style is edited at scene level through the scene's first shot.
-  // With every scene shown, it is edited as the project default, again through the first shot.
-  const sceneShot=sheet.shots.find(item=>item.sceneId===sceneId),styleShot=shot??sceneShot??sheet.shots[0];
+  // With a scene chosen and no shot, the style is edited at scene level through the scene's first shot; with every scene, as the project default.
+  const styleShot=shot??sceneShot??sheet.shots[0];
   const where=shot?'shot':sceneShot?'scene':'project';
   const rowsOf=(item:Shot)=>sheet.captions.cues.filter(row=>row.shotId===item.id);
+  const withRows=shown.filter(item=>rowsOf(item).length);
   return <>
     {!sheet.captions.enabled&&<p role="status" className="warn-text">Captions are switched off for this project in Creative Studio.</p>}
     {styleShot?<details className="caption-style" open><summary><strong>Caption style</strong><span>{levelNames[where]}</span></summary>
       <CaptionStylePanel key={shot?shot.id:where+':'+sceneId} production={production} shot={styleShot} initial={where}/></details>
-      :<p className="muted">Choose a scene or a shot to change its caption style.</p>}
-    <div className="caption-toolbar"><h4>Caption text and timing</h4>
-      <label>Show for<select aria-label="Show captions for" value={view} onChange={event=>setChosen(event.target.value as 'shot'|'scene'|'all')}>
-        <option value="shot" disabled={!shot}>This shot</option>
-        <option value="scene" disabled={!sceneId}>This scene</option>
-        <option value="all">All scenes</option>
-      </select></label></div>
+      :<p className="muted">This project has no shots yet.</p>}
+    <h4 className="caption-heading">Caption text and timing</h4>
     <small className="muted">Corrections change the captions only; the approved script stays as it is.</small>
-    {shown.every(item=>!rowsOf(item).length)?<p className="muted">{view==='shot'?'This shot has':view==='scene'?'This scene has':'No scene has'} no narration or dialogue.</p>
-      :shown.map(item=>{const rows=rowsOf(item);return rows.length?<div key={item.id} className="caption-shot-group">
-        {view!=='shot'&&<h5>{view==='all'?item.sceneTitle+' · ':''}{item.title}</h5>}
-        {rows.map(row=><CueRows key={row.sequenceId+':'+row.assetId+':'+row.revision} production={production} shot={item} row={row}/>)}</div>:null;})}
+    {!withRows.length?<p className="muted">{view==='shot'?'This shot has':view==='scene'?'This scene has':'No scene has'} no narration or dialogue.</p>
+      :withRows.map(item=><details key={item.id} className="caption-shot-group" open={view!=='all'}>
+        <summary><span>{view==='all'?item.sceneTitle+' · ':''}{item.title}</span><small>{rowsOf(item).reduce((n,row)=>n+row.cues.length,0)} captions</small></summary>
+        {rowsOf(item).map(row=><CueRows key={row.sequenceId+':'+row.assetId+':'+row.revision} production={production} shot={item} row={row}/>)}</details>)}
     <small className="muted">Embedded captions, a subtitle file, or none is chosen when you export.</small>
   </>;
 }

@@ -1,3 +1,9 @@
+## Captions tab: no more sideways overflow, shots fold away, filter removed (branch fix/captions-layout-toggles)
+
+- On a phone the caption style block was wider than the screen (the folded section sized itself to its widest control), so the right side and the caption cards were cut off. The block now stays inside the screen.
+- The "Show for" picker is gone: the caption list follows the scene and shot chosen above (a shot, a scene, or every scene). Each shot is a fold-away toggle with its caption count; they start closed when every scene is shown and open when one shot or scene is chosen.
+- Checked: tsc and the Scene Production browser test, which now also fails if anything in the Captions tab runs past the right edge at 390 px wide (it failed before the fix). Looked at the phone-width screenshot. Not checked: the cards with real caption rows on a phone (the test project has no spoken lines), and the shot toggles in a browser.
+
 ## Caption style shows with "All scenes" (branch fix/captions-style-all-scenes)
 
 - With All scenes chosen and no shot picked, the Captions tab only said "Choose a scene or a shot to change its caption style" and had no settings. It now shows the style settings and edits them as the Project default (it goes through the first shot, and "Apply to" can still narrow it).
