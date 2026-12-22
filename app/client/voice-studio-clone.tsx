@@ -5,7 +5,8 @@ import './voice-studio-clone.css';
 
 type Draft = { draftId: string; seconds: number; jobId?: string };
 type Gender = '' | 'male' | 'female'; type Age = '' | 'adult' | 'child';
-type Status = { state: 'listening' | 'ready' | 'failed'; transcript: string; error: string | null; seconds: number; maxWords?: number; engines?: { id: 'voicestudio' | 'voxcpm2'; name: string; ready: boolean; reason: string | null }[]; guess?: { gender: Gender | null; ageGroup: Age | null } };
+type EngineInfo = { id: 'voicestudio' | 'voxcpm2'; name: string; ready: boolean; reason: string | null };
+type Status = { state: 'listening' | 'ready' | 'failed'; transcript: string; error: string | null; seconds: number; maxWords?: number; engines?: EngineInfo[]; guess?: { gender: Gender | null; ageGroup: Age | null } };
 const OWN = 'This is my own voice.', GUARDIAN = 'I am this child\u2019s parent or guardian and give permission to clone this voice.';
 const MAX = 500 * 1024 * 1024;
 const kinds: Record<string, string> = { wav: 'audio/wav', mp3: 'audio/mpeg', m4a: 'audio/mp4', flac: 'audio/flac', ogg: 'audio/ogg', mp4: 'video/mp4', mov: 'video/quicktime', webm: 'video/webm' };
@@ -21,6 +22,11 @@ export function VoiceStudioClone({ onCreated }: { onCreated: (name: string) => v
   const [gender, setGender] = useState<Gender>(''), [age, setAge] = useState<Age>(''), [guessed, setGuessed] = useState(false);
   const [busy, setBusy] = useState(false), [error, setError] = useState(''), [made, setMade] = useState('');
   const xhr = useRef<XMLHttpRequest | null>(null);
+  const [engineList, setEngineList] = useState<EngineInfo[]>([{ id: 'voicestudio', name: 'VoiceStudio (OmniVoice)', ready: true, reason: null }, { id: 'voxcpm2', name: 'VoxCPM2', ready: false, reason: 'Checking VoxCPM2…' }]);
+  useEffect(() => { void request<EngineInfo[]>('/audio-production/voice-studio/engines').then(setEngineList, () => {}); }, [made]);
+  const enginePicker = <><label className="voice-studio-engine">Engine<select aria-label="Engine" value={engine} onChange={e => setEngine(e.target.value as 'voicestudio' | 'voxcpm2')}>{engineList.map(item => <option key={item.id} value={item.id} disabled={!item.ready}>{item.name}{item.ready ? '' : ' (not ready)'}</option>)}</select></label>
+    {engineList.some(item => !item.ready) && <p className="muted voice-studio-note">{engineList.find(item => !item.ready)?.reason}</p>}
+    {engine === 'voxcpm2' && <p className="muted voice-studio-note">VoxCPM2 needs a recording to copy, so the short sample is saved in your audio library until you delete this voice. The file you uploaded is not saved.</p>}</>;
 
   // While VoiceStudio listens, ask the server how far it got.
   useEffect(() => {
@@ -65,26 +71,23 @@ export function VoiceStudioClone({ onCreated }: { onCreated: (name: string) => v
 
   return <section className="panel voice-studio" aria-labelledby="voice-studio-title">
     <h2 id="voice-studio-title">Voice Cloning</h2>
-    <p className="muted">Upload a video or audio file of one person talking. <strong>Your file is not saved.</strong> VoiceStudio keeps a short sample inside the voice it makes.</p>
+    <p className="muted">Upload a video or audio file of one person talking. <strong>Your file is not saved.</strong> Choose the engine first. VoiceStudio keeps its own short sample inside the voice; VoxCPM2 saves the short sample in your audio library.</p>
     <p className="muted voice-studio-note">VoiceStudio must be open. Cloned voices take several minutes per sentence on a computer without a graphics card.</p>
     {error && <p role="alert" className="audio-error">{error}</p>}
     {made && <p role="status" className="voice-studio-done">“{made}” is ready. Find it in Voice Profiles.</p>}
     {sending ? <div role="status"><Progress label={`Uploading “${sending.name}”`} done={sending.done} total={sending.total} />
       <button type="button" onClick={() => xhr.current?.abort()}>Cancel upload</button></div>
-    : !draft ? <label className="file-button">Choose a video or audio file
-      <input type="file" aria-label="Video or audio file of the voice" accept="audio/*,video/*,.wav,.mp3,.m4a,.flac,.ogg,.mp4,.mov,.webm" onChange={e => { void pick(e.target.files?.[0]); e.target.value = ''; }} /></label>
+    : !draft ? <>{enginePicker}<label className="file-button">Choose a video or audio file
+      <input type="file" aria-label="Video or audio file of the voice" accept="audio/*,video/*,.wav,.mp3,.m4a,.flac,.ogg,.mp4,.mov,.webm" onChange={e => { void pick(e.target.files?.[0]); e.target.value = ''; }} /></label></>
     : status?.state === 'listening' ? <div role="status"><Progress label="Listening to the recording" />
       <p className="muted">Picked a clear {status.seconds.toFixed(0)} seconds. This can take a minute or two.</p><button type="button" onClick={() => void cancel()}>Cancel</button></div>
     : status?.state === 'failed' ? <div role="alert"><p className="audio-error">{status.error}</p><button type="button" onClick={() => void cancel()}>Choose another file</button></div>
     : <form className="voice-studio-form" onSubmit={e => { e.preventDefault(); void create(); }}>
-      <p className="muted">Used {status?.seconds.toFixed(0)} seconds of the recording as the sample.</p>
+      <p className="muted">Used {status?.seconds.toFixed(0)} seconds of the recording as the sample. Engine: {engineList.find(item => item.id === engine)?.name}.</p>
       <div className="voice-studio-row">
         <label>Voice name<input value={name} maxLength={80} onChange={e => setName(e.target.value)} /></label>
         <label>Language<select value={language} onChange={e => setLanguage(e.target.value as 'en' | 'tl')}><option value="en">English</option><option value="tl">Tagalog</option></select></label>
-        <label>Engine<select aria-label="Engine" value={engine} onChange={e => setEngine(e.target.value as 'voicestudio' | 'voxcpm2')}>{(status?.engines ?? [{ id: 'voicestudio', name: 'VoiceStudio (OmniVoice)', ready: true, reason: null }]).map(item => <option key={item.id} value={item.id} disabled={!item.ready}>{item.name}{item.ready ? '' : ' (not ready)'}</option>)}</select></label>
       </div>
-      {status?.engines?.some(item => !item.ready) && <p className="muted voice-studio-note">{status.engines.find(item => !item.ready)?.reason}</p>}
-      {engine === 'voxcpm2' && <p className="muted voice-studio-note">VoxCPM2 needs a recording to copy, so the {Math.round(status?.seconds ?? 0)} second sample is saved in your audio library until you delete this voice. The file you uploaded is not saved.</p>}
       <div className="voice-studio-row">
         <label>Voice<select aria-label="Voice" value={gender} onChange={e => { setGender(e.target.value as Gender); setGuessed(false); }}><option value="">Not specified</option><option value="male">Male</option><option value="female">Female</option></select></label>
         <label>Age<select aria-label="Age" value={age} onChange={e => pickAge(e.target.value as Age)}><option value="">Not specified</option><option value="adult">Adult</option><option value="child">Child</option></select></label>

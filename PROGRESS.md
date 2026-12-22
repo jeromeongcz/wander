@@ -1,3 +1,8 @@
+## Engine choice up front in Voice Cloning and in Narration (branch feature/engine-up-front, 2026-12-22)
+
+- Voice Cloning shows the Engine choice (VoiceStudio or VoxCPM2) before a file is chosen, from a new read-only list at /api/audio-production/voice-studio/engines; the form repeats which engine was chosen. Narration has an Engine choice that narrows the Voice list to voices made with that engine (the engine still belongs to the voice).
+- Checked: browser test at 390 px (7 of 7), typecheck. Not checked on a phone.
+
 ## Narration shows the engine of each voice (branch fix/clone-transcript-length, 2026-12-22)
 
 - The Voice list in Narration reads "Name, VoiceStudio, version 1" or "Name, VoxCPM2, version 1", so you see which engine will speak. The engine follows the voice; there is no separate switch. Checked: browser test at 390 px, typecheck.

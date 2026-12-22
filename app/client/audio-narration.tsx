@@ -5,7 +5,7 @@ import { Progress } from './progress.tsx';
 import type { Job } from '../shared/model.ts';
 
 type Speaker = { name: string; versionId: string; custom: boolean; voice: { name: string; version: number; approved: boolean } | null; sentences: number };
-type Voice = { id: string; label: string; language: string };
+type Voice = { id: string; label: string; language: string; engine?: string };
 type Segment = { id: string; position: number; speaker: string | null; text: string; paragraph: number; clipId: string | null; pendingClipId: string | null; state: 'ready' | 'waiting' | 'empty'; seed: number | null; voiceChanged: boolean };
 type Take = { id: string; clipId: string; text: string | null; speaker: string | null; rejected: boolean; restorable: boolean };
 type Narration = { id: string; title: string; history: Take[]; versionId: string; language: string; dialogue: boolean; speakers: Speaker[]; text: string; state: 'draft' | 'ready'; finalId: string | null; generating: boolean; voice: { name: string; version: number; approved: boolean } | null; segments: Segment[] };
@@ -81,6 +81,7 @@ export function NarrationStudio({ jobs, onChange, voices: approvedVoices = 0, pr
   const [busy, setBusy] = useState(false);
   const [title, setTitle] = useState('');
   const [versionId, setVersionId] = useState('');
+  const [engine, setEngine] = useState('');
   useEffect(() => { if (preselect) setVersionId(preselect.versionId); }, [preselect]);
   const [text, setText] = useState('');
   const [dialogue, setDialogue] = useState(false);
@@ -94,8 +95,10 @@ export function NarrationStudio({ jobs, onChange, voices: approvedVoices = 0, pr
   const signature = jobs.filter(j => j.scene_id === null).map(j => j.id + j.state + j.stage).join('|');
   useEffect(() => { void load(); }, [load, signature, approvedVoices]);
 
-  const voices = profiles.flatMap(p => p.state === 'archived' ? [] : p.versions.filter(v => v.state === 'approved').map(v => ({ id: v.id, label: `${p.name}, ${engineName[v.engine] ?? v.engine}, version ${v.version}`, language: p.language })));
-  const chosen = versionId || voices[0]?.id || '';
+  const voices = profiles.flatMap(p => p.state === 'archived' ? [] : p.versions.filter(v => v.state === 'approved').map(v => ({ id: v.id, label: `${p.name}, ${engineName[v.engine] ?? v.engine}, version ${v.version}`, language: p.language, engine: v.engine })));
+  // The engine is part of the voice, so choosing one narrows the voices to those made with it.
+  const shown = engine ? voices.filter(v => v.engine === engine) : voices;
+  const chosen = shown.some(v => v.id === versionId) ? versionId : shown[0]?.id || '';
   // A Tagalog voice narrates in Tagalog unless the language is changed afterwards; the narration would otherwise be read as English.
   const chosenLanguage = voices.find(v => v.id === chosen)?.language;
   useEffect(() => { if (chosenLanguage === 'tl' || chosenLanguage === 'en') setLanguage(chosenLanguage); }, [chosen, chosenLanguage]);
@@ -110,7 +113,8 @@ export function NarrationStudio({ jobs, onChange, voices: approvedVoices = 0, pr
         void request('/audio-production/narrations', { title, versionId: chosen, text, dialogue, language }).then(() => { setTitle(''); setText(''); setDialogue(false); refresh(); }, e2 => setError(e2 instanceof Error ? e2.message : 'That did not work.')).finally(() => setBusy(false)); }}>
         <div className="inline">
           <label>Title<input value={title} maxLength={120} onChange={e => setTitle(e.target.value)} required /></label>
-          <label>Voice<select value={chosen} onChange={e => setVersionId(e.target.value)}>{voices.map(v => <option key={v.id} value={v.id}>{v.label}</option>)}</select></label>
+          <label>Engine<select aria-label="Engine" value={engine} onChange={e => setEngine(e.target.value)}><option value="">Any engine</option>{[...new Set(voices.map(v => v.engine ?? ''))].filter(Boolean).map(id => <option key={id} value={id}>{engineName[id] ?? id}</option>)}</select></label>
+          <label>Voice<select value={chosen} onChange={e => setVersionId(e.target.value)}>{shown.map(v => <option key={v.id} value={v.id}>{v.label}</option>)}</select></label>
           <label>Language<select value={language} onChange={e => setLanguage(e.target.value)}>{options}</select></label>
         </div>
         {language === 'tl' && <p className="muted">Tagalog is experimental. Listen before you use it: words and accent can come out wrong, and Taglish and Cebuano are not supported.</p>}

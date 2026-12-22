@@ -93,7 +93,8 @@ test('a cloned voice narrates a script, and the narration can be downloaded', as
   const narration = page.locator('.audio-narration');
   await narration.getByRole('heading', { name: 'Narration Studio' }).waitFor();
   await narration.getByLabel('Title', { exact: true }).waitFor();
-  assert.deepEqual(await narration.locator('select').first().locator('option').allTextContents(), ['Narrator, VoiceStudio, version 1']);
+  assert.deepEqual(await narration.getByLabel('Engine').locator('option').allTextContents(), ['Any engine', 'VoiceStudio']);
+  assert.deepEqual(await narration.locator('label', { hasText: /^Voice/ }).locator('select').locator('option').allTextContents(), ['Narrator, VoiceStudio, version 1']);
   await narration.getByLabel('Title', { exact: true }).fill('Opening');
   await narration.getByLabel('Narration text').first().fill('The tide came in.');
   await narration.getByRole('button', { name: 'Create narration' }).click();
@@ -121,7 +122,7 @@ test('a Tagalog voice starts a narration in Tagalog', async t => {
   await page.getByRole('tab', { name: 'Narration', exact: true }).click();
   const narration = page.locator('.audio-narration');
   await narration.getByLabel('Title', { exact: true }).waitFor();
-  assert.equal(await narration.locator('select').nth(1).inputValue(), 'tl', 'the language follows the voice');
+  assert.equal(await narration.locator('select').nth(2).inputValue(), 'tl', 'the language follows the voice');
 });
 
 test('words that cannot fit in the sample are flagged and block Create', async t => {
@@ -142,12 +143,14 @@ test('words that cannot fit in the sample are flagged and block Create', async t
 
 test('the engine can be chosen, and VoxCPM2 is greyed out with the reason when it is not installed', async t => {
   const { page } = await open(t, 390, studio());
-  await page.getByLabel('Video or audio file of the voice').setInputFiles(file);
-  await page.getByLabel(/What is said in the sample/).waitFor({ timeout: 30000 });
   const engine = page.getByLabel('Engine');
+  await engine.waitFor();
   assert.equal(await engine.inputValue(), 'voicestudio');
   const options = await engine.locator('option').evaluateAll(list => list.map(o => [o.value, o.disabled]));
   assert.deepEqual(options, [['voicestudio', false], ['voxcpm2', true]]);
   await page.getByText(/VoxCPM2 is not installed or not ready/).waitFor();
-  assert.ok(!(await page.getByText(/saved in your audio library/).count()), 'the library note only shows for VoxCPM2');
+  assert.ok(!(await page.getByText(/needs a recording to copy/).count()), 'the library note only shows for VoxCPM2');
+  await page.getByLabel('Video or audio file of the voice').setInputFiles(file);
+  await page.getByLabel(/What is said in the sample/).waitFor({ timeout: 30000 });
+  await page.getByText('Engine: VoiceStudio (OmniVoice).').waitFor();
 });
