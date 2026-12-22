@@ -1304,7 +1304,6 @@ export function CreativePlanner({project,document,routes,limits,active,jobs=[],o
       {tab==='review'&&draft&&!locked&&<button type="button" className="primary plan-bar-forward" disabled={approvalReasons.length>0} title={approvalReasons.join(' ')||undefined}
         onClick={()=>void send('approve','Approving plan',{version:seenVersion,confirmSources:confirmed,continue:true})}>Approve &amp; Continue to Scene Production</button>}
       {tab==='research'&&<>
-        <button type="button" className="plan-bar-icon" aria-label="AI settings" title="AI settings" onClick={openAI}><Settings2 size={16}/></button>
         {!locked&&(newVideo?<button type="button" className="plan-bar-save" disabled={disabled||!online} onClick={newVideo.save}><Check size={15}/> Save Brief</button>:<button type="submit" form="brief-form" className="plan-bar-save" disabled={disabled||stale||!configDirty}><Check size={15}/> Save Brief</button>)}
         {locked?<button type="button" className="primary generate-button" disabled={disabled||stale}
           title="This plan is approved, so it is locked. Unlocking withdraws the approval and locks the later steps until you approve again. The approved version is kept under Saved plan versions. No AI request is sent."
