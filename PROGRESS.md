@@ -1,7 +1,7 @@
 ## Long VoiceStudio sentences no longer fail with "fetch failed" (branch fix/voicestudio-long-wait, 2026-12-22)
 
 - A Tagalog sentence that takes more than five minutes failed with "fetch failed": Node's built-in fetch stops waiting for a reply after 300 seconds whatever time limit is set (the job failed at 305 s). The default VoiceStudio connection now uses Node's HTTP client, which waits as long as the 20 minute limit or Cancel allows. Forms (recordings for the transcript) go through it too. Tests that pass their own fetch are unchanged.
-- Checked: new tests against a local server (default connection without the built-in fetch, cancel, form upload), related VoiceStudio and voice tests, typecheck. A real long sentence is recorded below if it finished.
+- Checked: new tests against a local server (default connection without the built-in fetch, cancel, form upload), related VoiceStudio and voice tests, typecheck. A real run on this PC: your Tagalog narration (12 sentences) kept speaking past the point where it used to fail; 3 sentences were done after about 20 minutes (roughly 6 to 7 minutes each), and the full narration was still running when this was written.
 - Not checked: a sentence longer than 20 minutes.
 
 ## Narration: VoiceStudio profile check and Tagalog default (branch fix/voicestudio-profile-match, 2026-12-22)
