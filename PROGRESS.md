@@ -1,3 +1,7 @@
+## Narration shows the engine of each voice (branch fix/clone-transcript-length, 2026-12-22)
+
+- The Voice list in Narration reads "Name, VoiceStudio, version 1" or "Name, VoxCPM2, version 1", so you see which engine will speak. The engine follows the voice; there is no separate switch. Checked: browser test at 390 px, typecheck.
+
 ## Voice Cloning can use VoxCPM2 (branch fix/clone-transcript-length, 2026-12-22)
 
 - Voice Cloning has an Engine choice: VoiceStudio (OmniVoice, default) or VoxCPM2. VoxCPM2 is greyed out with the reason until it is installed and ready.

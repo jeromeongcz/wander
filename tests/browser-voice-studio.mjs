@@ -93,7 +93,7 @@ test('a cloned voice narrates a script, and the narration can be downloaded', as
   const narration = page.locator('.audio-narration');
   await narration.getByRole('heading', { name: 'Narration Studio' }).waitFor();
   await narration.getByLabel('Title', { exact: true }).waitFor();
-  assert.deepEqual(await narration.locator('select').first().locator('option').allTextContents(), ['Narrator, version 1']);
+  assert.deepEqual(await narration.locator('select').first().locator('option').allTextContents(), ['Narrator, VoiceStudio, version 1']);
   await narration.getByLabel('Title', { exact: true }).fill('Opening');
   await narration.getByLabel('Narration text').first().fill('The tide came in.');
   await narration.getByRole('button', { name: 'Create narration' }).click();
