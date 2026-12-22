@@ -62,3 +62,15 @@ test('an older database gains the columns and keeps its profiles', async t => {
   assert.equal(again.list()[0].gender, null);
   assert.ok(file);
 });
+
+test('a Filipino video is offered approved Tagalog profiles too, an English video only English ones', async t => {
+  const { store, profiles } = await setup(t);
+  const add = (id, name, language) => {
+    store.run("INSERT INTO voice_profiles(id,name,language,state,created,updated) VALUES (?,?,?,'approved',1,1)", id, name, language);
+    store.run("INSERT INTO voice_profile_versions(id,profile_id,version,state,engine,engine_version,source_asset_ids,consent_confirmed_at,consent_statement,consent_record_version,created,approved_at,model_id,model_version) VALUES (?,?,1,'approved','voxcpm2','v','[]',1,'mine',1,1,1,'m','1')", 'v-' + id, id);
+  };
+  add('p-en', 'Ana', 'en'); add('p-tl', 'Rolando', 'tl');
+  assert.deepEqual(profiles.offered().map(v => v.name), ['Ana']);
+  assert.deepEqual(profiles.offered('en').map(v => v.name), ['Ana']);
+  assert.deepEqual(profiles.offered('tl').map(v => v.name), ['Ana', 'Rolando']);
+});
