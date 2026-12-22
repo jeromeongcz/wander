@@ -118,5 +118,9 @@ test('a drawn shot is staged, played, reviewed and approved in Scene Production'
     await tabs.getByRole('button',{name:item}).click();
     assert.doesNotMatch(await page.locator('section.sequence-production-panel').innerText(),/keyframe|upload/i,item);
   }
+  // The Captions tab shows the same preview player above its style and text controls.
+  await tabs.getByRole('button',{name:'Captions'}).click();
+  await page.getByLabel('Animated sequence').waitFor({timeout:20000});
+  await page.locator('.caption-style').scrollIntoViewIfNeeded();await shot('captions');
   assert.deepEqual(errors,[]);
 });

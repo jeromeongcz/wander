@@ -9,7 +9,7 @@ import {SceneNavigator} from '../scene-navigator.tsx';
 import {ProductionReferences,type ReferenceDesk} from '../production-references.tsx';
 import {SequencePlayer} from './sequence-player.tsx';
 import {AudioEffectsPanel,VisualEffectsPanel} from './audio-effects-panel.tsx';
-import {CaptionsPanel} from './captions-panel.tsx';
+import {CaptionsPanel,withCaptions} from './captions-panel.tsx';
 import {ProductionStats} from './production-stats.tsx';
 import {ProductionDialogs} from './production-dialogs.tsx';
 import {StickStageEditor,type Stage} from './stick-stage-editor.tsx';
@@ -45,7 +45,7 @@ export function StickProduction({production,references}:{production:Production;r
     },'The preview could not be built.');
     return()=>{live=false;};
   };
-  useEffect(()=>{if(current&&(tab==='Motion & Animation'||reviewing))return load();},[key,tab,reviewing]);
+  useEffect(()=>{if(current&&(tab==='Motion & Animation'||tab==='Captions'||reviewing))return load();},[key,tab,reviewing]);
   // Unsaved edits are drawn over the loaded preview, so the picture follows every input. A combination that cannot be drawn keeps the saved one.
   const edited=useMemo(()=>{
     const data=play.data;
@@ -60,6 +60,8 @@ export function StickProduction({production,references}:{production:Production;r
     });
     return {failure,data:{...data,shots:next}};
   },[play.data,drafts]);
+  const {captionDraft}=production;
+  const shown=useMemo(()=>edited.data&&sheet&&tab==='Captions'?withCaptions(edited.data,sheet,captionDraft):edited.data,[edited.data,sheet,tab,captionDraft]);
   if(!sheet)return error?<p role="alert" className="error">{error}</p>:<Progress label="Reading approved sequence plan"/>;
 
   const planShots=onPlanShots&&((id:string)=>{const at=planning?.scenes.findIndex(item=>item.id===id)??-1;onPlanShots(at>=0?at:undefined);});
@@ -71,7 +73,7 @@ export function StickProduction({production,references}:{production:Production;r
     </div>
     {edited.failure&&!reviewing&&<p role="alert" className="error">{edited.failure}</p>}
     {play.error?<div role="alert"><p className="error">{play.error}</p><button type="button" onClick={()=>void load()}>Retry preview</button></div>
-      :edited.data&&play.key===key?<SequencePlayer data={reviewing?play.data!:edited.data} format={project.format} title={showWhole?'Scene Preview':'Shot Preview'} download={tab==='Motion & Animation'}/>:<Progress label="Loading preview"/>}
+      :edited.data&&play.key===key?<SequencePlayer data={reviewing?play.data!:shown!} format={project.format} seek={tab==='Captions'?timelineSeek:undefined} title={showWhole?'Scene Preview':'Shot Preview'} download={tab==='Motion & Animation'}/>:<Progress label="Loading preview"/>}
   </div>;
   const actionsIn=(stage:unknown)=>(stage as {actions?:unknown[]}|undefined)?.actions?.length??0;
   const counted=(n:number,word:string)=>n+' '+word+(n===1?'':'s');
@@ -107,7 +109,7 @@ export function StickProduction({production,references}:{production:Production;r
           {planShots&&(picked||scene)&&<button type="button" disabled={!online||!!work} onClick={()=>planShots(current.sceneId)}>Regenerate or refine shots in Creative Studio</button>}
           <VisualEffectsPanel production={production}/></>}
         {tab==='Audio'&&<>{preview&&<SequencePlayer data={preview} format={project.format} seek={timelineSeek} onPosition={setTimelinePosition}/>}<AudioEffectsPanel production={production}/></>}
-        {tab==='Captions'&&<>{preview&&<SequencePlayer data={preview} format={project.format} seek={timelineSeek} onPosition={setTimelinePosition}/>}<CaptionsPanel production={production}/></>}
+        {tab==='Captions'&&<>{!reviewing&&player}<CaptionsPanel production={production}/></>}
         {readyKey&&!reviewing&&<button type="button" className="primary" onClick={()=>setClosedKey('')}>Review and approve this shot</button>}
         {reviewing&&<div className="approval-backdrop" onKeyDown={e=>{if(e.key==='Escape')setClosedKey(readyKey);}}><div className="approval-popup" role="dialog" aria-modal="true" aria-label="Approve this shot">
           <button type="button" className="approval-close" aria-label="Close" onClick={()=>setClosedKey(readyKey)}>×</button>
