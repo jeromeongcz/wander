@@ -26,3 +26,12 @@ test('invalid AI shapes are dropped',()=>{
   assert.deepEqual(cleanModels([{id:'m',shapes:[{type:'code',color:'red',points:[]}]}]),[]);
   assert.deepEqual(cleanCharacters([{id:'c',head:[],torso:[]}]),[]);
 });
+
+test('a close shot on a wide prop keeps all of it in a portrait frame',()=>{
+  const prop={id:'p',lo:-1.4,hi:1.4,top:2.2,at:()=>({x:0,margin:1.4})};
+  const framed={duration:4,actors:[actor],objects:[prop],cues:[],camera:'static',shot:'close',focus:'p',actions:[]};
+  for(const [w,h] of [[360,640],[768,432]]){
+    const view=cameraPose(framed,1,w,h);
+    assert.ok(view.visibleWidth>=2*1.4,`prop is cut off in ${w}x${h}: ${view.visibleWidth} wide for a 2.8 wide prop`);
+  }
+});

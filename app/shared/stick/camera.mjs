@@ -13,7 +13,7 @@ export function sceneBounds(scene){
 /** The framed character or object at this time: where it is and where its head is. */
 function focused(scene,t){
  const object=scene.objects?.find(o=>o.id===scene.focus);
- if(object){const {x,margin}=object.at(t);return {x,top:object.top,head:[x,object.top*.7],size:Math.max(margin,object.top/3)}}
+ if(object){const {x,margin}=object.at(t);return {x,top:object.top,head:[x,object.top*.7],size:Math.max(margin,object.top/3),half:margin}}
  const actor=scene.actors.find(a=>a.id===scene.focus)??scene.actors[0];if(!actor)return null;
  const pose=actorPose(actor,scene,t),[dx,dy]=actor.head??[0,3.35],s=actor.scale,lift=(actor.y??0)+pose.altitude;
  return {x:pose.x,head:[pose.x+dx*s*(pose.face<0?-1:1),lift+dy*s],size:s,top:lift+4.5*s};
@@ -37,6 +37,8 @@ export function cameraPose(full,t,width,height){
   // Two or more standing together are one picture: a medium shot centres them, not whichever one has the focus.
   const xs=scene.actors.filter(q=>!q.riding).map(q=>actorPose(q,scene,t).x),lo=Math.min(...xs),hi=Math.max(...xs);
   if(medium&&xs.length>1&&hi-lo<=4&&hi-lo+3.6*size<=width/zoom&&!scene.objects?.some(o=>o.id===scene.focus))x=(lo+hi)/2;
+  // A wide prop must fit the frame's width too: in a portrait frame the height alone would crop it.
+  if(target.half)zoom=Math.min(zoom,width/(target.half*2.4));
   if(scene.camera==='zoom')zoom*=1+.1*progress;
   if(scene.camera==='pan')x+=(progress-.5)*.6*size;
   return {x,y,zoom,visibleWidth:width/zoom,visibleHeight:height/zoom};
