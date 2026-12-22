@@ -571,6 +571,7 @@ export async function start({port=4318, dir=join(mainDir,'workspace'), developme
           if(!trustedLocalRequest(req,addr.port))throw new Fault(403,'VoiceStudio model management requires local confirmation on the WanderHub computer.');
           return reply(res,200,await engineManager.cancelModel((await jsonBody(req,2_000)).repoId));
         }
+        if(p==='/api/audio-production/voice-studio/engines'&&method==='GET')return reply(res,200,await voiceStudioIntake.engines());
         const vsIntake=new RegExp(`^/api/audio-production/voice-studio/intake(?:/(${uuid}))?(/create)?$`).exec(p);
         if(vsIntake&&!vsIntake[1]&&method==='POST'){
           let name;try{name=decodeURIComponent(req.headers['x-file-name']??'');}catch{throw new Fault(400,'Invalid upload headers.');}

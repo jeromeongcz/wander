@@ -1,3 +1,16 @@
+## Narration sentences shown as cards (branch feature/engine-up-front)
+- Each sentence is now a card: number and status (Not spoken yet / Waiting for you / Approved), the sentence text, then a full-width button. Unspoken sentences show a purple **Narrate this**; spoken ones show **Narrate again**.
+- Checked: type check clean; voice-studio browser tests pass. The two audio-narration/dialogue browser tests time out on "Waiting for approval" with or without this change (they fail before the button). Not looked at on a real phone yet.
+
+## Same recording twice with VoxCPM2 gives a plain message (branch feature/engine-up-front, 2026-12-22)
+
+- Cloning the same recording again with VoxCPM2 showed the library's "exact file is already in the library" message, which renaming the voice cannot fix (the check is on the sample's content). It now says a voice made from this recording already exists and to delete it in Voice Profiles first. Checked: new server test. Not deployed to the running server yet (a restart would drop the open sample).
+
+## Engine choice up front in Voice Cloning and in Narration (branch feature/engine-up-front, 2026-12-22)
+
+- Voice Cloning shows the Engine choice (VoiceStudio or VoxCPM2) before a file is chosen, from a new read-only list at /api/audio-production/voice-studio/engines; the form repeats which engine was chosen. Narration has an Engine choice that narrows the Voice list to voices made with that engine (the engine still belongs to the voice).
+- Checked: browser test at 390 px (7 of 7), typecheck. Not checked on a phone.
+
 ## Narration shows the engine of each voice (branch fix/clone-transcript-length, 2026-12-22)
 
 - The Voice list in Narration reads "Name, VoiceStudio, version 1" or "Name, VoxCPM2, version 1", so you see which engine will speak. The engine follows the voice; there is no separate switch. Checked: browser test at 390 px, typecheck.

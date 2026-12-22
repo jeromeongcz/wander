@@ -3503,3 +3503,13 @@ dialog.shot-prompt-dialog.unified-prompt-dialog .dialog-actions .primary{min-wid
 .repair-section-icon{display:grid;place-items:center;width:38px;height:38px;flex:none;border:1px solid color-mix(in srgb,var(--accent) 40%,var(--border));border-radius:11px;background:color-mix(in srgb,var(--accent) 16%,var(--surface))}
 .repair-section-heading h4{margin:0}
 .repair-section-heading p{font-size:13px;color:var(--muted);margin-top:2px}
+.sentence-cards{list-style:none;padding:0;counter-reset:sentence;gap:8px}
+.sentence-cards>li{counter-increment:sentence;border:1px solid var(--border);border-left:3px solid var(--border);border-radius:var(--radius-control);padding:10px 12px;gap:8px}
+.sentence-cards>li[data-state=waiting]{border-left-color:var(--accent)}
+.sentence-cards>li[data-state=ready]{border-left-color:var(--good)}
+.sentence-cards .sentence-status{font-size:11px;text-transform:uppercase;letter-spacing:.04em;color:var(--muted)}
+.sentence-cards .sentence-status::before{content:counter(sentence) " \00b7  "}
+.sentence-cards .sentence-status[data-state=waiting]{color:var(--accent)}
+.sentence-cards .sentence-status[data-state=ready]{color:var(--good)}
+.sentence-cards .sentence-text{font-size:15px;line-height:1.45;color:var(--fg)}
+.sentence-cards>li>button{min-height:44px;justify-self:stretch}
