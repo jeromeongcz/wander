@@ -1,3 +1,9 @@
+## Download the motion preview as MP4 (branch feature/preview-mp4)
+
+- The Motion & Animation preview player has a Download MP4 button. It plays the preview from the start while the browser records the picture, then saves `preview.mp4` (a WebM file in a browser that cannot make MP4). It covers whatever the player shows: this shot, the whole scene or all scenes. Pausing before the end cancels the download.
+- It is a recording, so it takes as long as the video, the picture is the player's own size (360 by 640 for 9:16), and there is no sound. Higher quality or sound would need a server-side render.
+- Checked: the Scene Production browser test downloads `preview.mp4` with content in Chrome. Not checked: the file playing in a video player, iPhone Safari, and a long scene.
+
 ## Paper props are drawn hand-sized (branch fix/paper-props-size)
 
 - In "Abiso sa Estante" the remittance receipt and enrollment notice were designed 2.3 by 3.2 units, bigger than the character's torso, and shown at scale 1, so they covered the picture. The drawing step already shrinks small things to hand size by name (eggs, cups, plates...); it now also does that for receipts, notices, slips, statements, schedules, bills, forms, envelopes, documents, paper and ledgers (about 0.85 wide at most, a ledger 1.05). It happens while drawing, so saved shots, approvals and the plan are untouched.

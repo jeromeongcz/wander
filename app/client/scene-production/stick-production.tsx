@@ -71,7 +71,7 @@ export function StickProduction({production,references}:{production:Production;r
     </div>
     {edited.failure&&!reviewing&&<p role="alert" className="error">{edited.failure}</p>}
     {play.error?<div role="alert"><p className="error">{play.error}</p><button type="button" onClick={()=>void load()}>Retry preview</button></div>
-      :edited.data&&play.key===key?<SequencePlayer data={reviewing?play.data!:edited.data} format={project.format} title={showWhole?'Scene Preview':'Shot Preview'}/>:<Progress label="Loading preview"/>}
+      :edited.data&&play.key===key?<SequencePlayer data={reviewing?play.data!:edited.data} format={project.format} title={showWhole?'Scene Preview':'Shot Preview'} download={tab==='Motion & Animation'}/>:<Progress label="Loading preview"/>}
   </div>;
   const actionsIn=(stage:unknown)=>(stage as {actions?:unknown[]}|undefined)?.actions?.length??0;
   const counted=(n:number,word:string)=>n+' '+word+(n===1?'':'s');
