@@ -6,7 +6,7 @@ test('an approved production project retains creative and frame approval fingerp
  const app=await transferAppHarness(t),from=await app(),to=await app(),fixture=await sequenceControlFixture(from,{fullFrame:true,distinct:true});
  const profile='10000000-0000-0000-0000-000000000001',v1='10000000-0000-0000-0000-000000000002',v2='10000000-0000-0000-0000-000000000003',asset='10000000-0000-0000-0000-000000000004';
  const setup=new DatabaseSync(join(from.dir,'wanderer.sqlite'));try{
-  setup.prepare('INSERT INTO voice_profiles VALUES (?,?,?,?,?,?)').run(profile,'Pinned narrator','en','approved',1,1);
+  setup.prepare('INSERT INTO voice_profiles(id,name,language,state,created,updated) VALUES (?,?,?,?,?,?)').run(profile,'Pinned narrator','en','approved',1,1);
   setup.prepare('INSERT INTO assets(id,name,mime,bytes,created,owner) VALUES (?,?,?,?,?,?)').run(asset,'Voice consent reference','audio/wav',44,1,'global');
   for(const [id,version,state]of [[v1,1,'retired'],[v2,2,'approved']])setup.prepare('INSERT INTO voice_profile_versions(id,profile_id,version,state,engine,settings,source_asset_ids,consent_confirmed_at,consent_statement,consent_record_version,created,approved_at) VALUES (?,?,?,?,?,?,?,?,?,?,?,?)').run(id,profile,version,state,'ZONOS3-Mini','{}',JSON.stringify([asset]),1,'Fixture consent, retained verbatim',1,1,1);
   setup.prepare('INSERT INTO sequence_voices VALUES (?,?,?)').run(fixture.id,'Narrator','clone:'+v1);

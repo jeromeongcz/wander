@@ -26,7 +26,7 @@ async function setup(t){
   const original=(await cue()).assetId;assert.ok(original);
   await f.stop();
   const db=new DatabaseSync(join(f.dir,'wanderer.sqlite'));
-  db.prepare("INSERT INTO voice_profiles VALUES ('test-profile','Jerome','en','approved',1,1)").run();
+  db.prepare("INSERT INTO voice_profiles(id,name,language,state,created,updated) VALUES ('test-profile','Jerome','en','approved',1,1)").run();
   db.prepare("INSERT INTO voice_profile_versions(id,profile_id,version,state,engine,created,approved_at,revoked_at) VALUES ('test-version','test-profile',1,'approved','zonos3-mini',1,1,NULL)").run();
   db.prepare("INSERT INTO sequence_voices VALUES (?,'@narrator','clone:test-version') ON CONFLICT(project_id,identity) DO UPDATE SET voice=excluded.voice").run(s.id);
   db.close();

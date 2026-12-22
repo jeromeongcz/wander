@@ -77,7 +77,7 @@ test('import invalidates cached drafts without deleting imported browser values'
 test('project archive includes required voice references but excludes unrelated generated speech',async t=>{
  const app=await transferAppHarness(t),f=await app();const created=await f.post('/projects',{title:'Project A',kind:'Folklore',format:'16:9'});assert.equal(created.status,201);const pid=created.body.id,[profile,version,reference,clip]=Array.from({length:4},()=>randomUUID());
  const db=new DatabaseSync(join(f.dir,'wanderer.sqlite'));try{
-  db.prepare('INSERT INTO voice_profiles VALUES (?,?,?,?,?,?)').run(profile,'Voice','en','approved',1,1);
+  db.prepare('INSERT INTO voice_profiles(id,name,language,state,created,updated) VALUES (?,?,?,?,?,?)').run(profile,'Voice','en','approved',1,1);
   db.prepare('INSERT INTO voice_profile_versions(id,profile_id,version,state,engine,settings,source_asset_ids,created) VALUES (?,?,?,?,?,?,?,?)').run(version,profile,1,'approved','ZONOS3-Mini','{}',JSON.stringify([reference]),1);
   db.prepare('INSERT INTO sequence_voices VALUES (?,?,?)').run(pid,'Narrator','clone:'+version);
   for(const id of [reference,clip]){db.prepare('INSERT INTO assets(id,name,mime,bytes,created,owner) VALUES (?,?,?,?,?,?)').run(id,'Recording','audio/wav',5,1,'global');db.prepare('INSERT INTO audio_library(id,kind,sha256,duration,status,created) VALUES (?,?,?,?,?,?)').run(id,'audio',id,1,'ready',1);await writeFile(join(f.dir,'media',id),'bytes');}
