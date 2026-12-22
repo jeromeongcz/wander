@@ -1,3 +1,9 @@
+## Creative plan asks for more detail and separate areas (branch fix/single-place-areas)
+
+- Found while reading "The Missing Remittance": the whole story was one environment ("Family home"). The story-writing step now asks for concrete environment detail (layout, fixtures, light) and, when the whole story is in one place, for separate named areas with the same look. It also asks for concrete scene beats and every prop the story needs.
+- The scene-planning step now asks for a specific emotion per scene, every shown or mentioned prop in the shot's objectIds, and continuity with the previous scene. (Props and emotion are empty until this step runs; that was expected, not a bug.)
+- Checked: new prompt test and the 147 creative tests pass. Not checked: what a real AI plan looks like with the new wording; existing projects are unchanged until their script is written again.
+
 ## Narrate this waits in line; Approve and Reject work during a run (branch feature/narration-queue)
 
 - Pressing **Narrate this** while something is being spoken no longer says "already being spoken": the sentence joins a line and starts when the current job ends. The narration shows "N sentences waiting in line".
