@@ -1,7 +1,7 @@
 ## Reference thumbnails no longer stretched (branch fix/reference-tile-stretch)
 
-- The small reference thumbnails were forced to a 4:3 box, so the new portrait pictures were squeezed wide. They now keep the picture's own shape (up to 280 px tall).
-- Checked: type check, the Scene Production browser test, and a phone-size look (157 by 280, exactly 9:16). Not checked: two-column layout on a real phone, and the Library cards.
+- The small reference thumbnails were forced to a 4:3 box, so the new portrait pictures were squeezed wide. They now keep the picture's own shape (up to 200 px tall).
+- Checked: type check, the Scene Production browser test, and a phone-size look (112 by 200, exactly 9:16). Not checked: two-column layout on a real phone, and the Library cards.
 
 ## Reference pictures follow the video's shape (branch fix/reference-preview-ratio)
 
