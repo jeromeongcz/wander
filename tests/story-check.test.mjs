@@ -55,3 +55,26 @@ test('Cutaway scenes is a story preference and the story step is told how to use
   assert.match(prompt, /different (place|location)s?/i);
   assert.match(prompt, /"Cutaway scenes":"4"/);
 });
+
+test('cutaways: asked for but missing, too many, or carrying dialogue are flagged', () => {
+  const main = n => scene(`M${n}`);
+  const cut = (n, over = {}) => scene(`C${n}`, { seconds: 6, environment: 'Office', characters: [], ...over });
+  const base = (scenes, extra = {}) => draft(scenes, { environments: [{ name: 'Home' }, { name: 'Office' }], ...extra });
+  const none = storyCheck(base([main(1), main(2), main(3), main(4)]), { language: 'English', cutaways: '3' });
+  assert.ok(ids(none).includes('no-cutaways'));
+  assert.ok(!ids(storyCheck(base([main(1), main(2)]), { language: 'English', cutaways: 'none' })).includes('no-cutaways'));
+  const heavy = storyCheck(base([main(1), cut(1), cut(2), cut(3), cut(4), cut(5), main(2)].map(s => ({ ...s }))), { language: 'English', cutaways: '5' });
+  assert.ok(ids(heavy).includes('too-many-cutaways'));
+  const talking = storyCheck(base([main(1), cut(1, { dialogue: [{ speaker: 'Mara', line: 'Hello' }] }), main(2), main(3)]), { language: 'English', cutaways: '1' });
+  assert.ok(ids(talking).includes('cutaway-dialogue'));
+});
+
+test('flat scene lengths and looks that are not approved yet are noted', () => {
+  const flat = [18, 20, 22, 20, 23, 22, 21].map((n, i) => scene('S' + i, { seconds: n }));
+  assert.ok(ids(storyCheck(draft(flat), { language: 'English' })).includes('flat-pacing'));
+  const varied = [8, 20, 40, 15, 30, 12, 25].map((n, i) => scene('V' + i, { seconds: n }));
+  assert.ok(!ids(storyCheck(draft(varied), { language: 'English' })).includes('flat-pacing'));
+  const open = storyCheck(draft([scene('A')], { characters: [{ name: 'Mara', identity: { approved: false, locked: false } }], environments: [{ name: 'Home', identity: { approved: true } }] }), { language: 'English' });
+  assert.match(open.find(f => f.id === 'identity').text, /1 look/);
+  assert.ok(!ids(storyCheck(draft([scene('A')], { characters: [{ name: 'Mara', identity: { approved: true } }] }), { language: 'English' })).includes('identity'));
+});

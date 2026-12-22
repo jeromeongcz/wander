@@ -4,7 +4,7 @@ import {withStyle,withoutStyle} from './style-directive.mjs';
 import {speechWarnings} from '../../shared/speech-duration.ts';
 import {invalidArtworkStates} from '../../shared/artwork-planning.ts';
 import {canConfirmStill,stillDecisionBasis,missingMotionDirection} from '../../shared/motion-coverage.ts';
-import {plannedShotRefinement,confirmSavedScenePlans,narrativeSchema,scenePlanningSchema,narrativePrompt,scenePlanningPrompt,legacyScenePlanningPrompt,compileNarrative,compileScene,proposeSceneSpeechAllocations,stagedStatus,retainStaging,approveNarrative,scriptFingerprint,recoverNarrativeOutline,missingNarrativeContext,missingNarrativeSchema,missingNarrativePrompt,compileMissingNarrative,reviewExistingScene,assertSceneSpeech} from './staged.mjs';
+import {plannedShotRefinement,confirmSavedScenePlans,narrativeSchema,scenePlanningSchema,narrativePrompt,scenePlanningPrompt,legacyScenePlanningPrompt,compileNarrative,compileScene,proposeSceneSpeechAllocations,stagedStatus,retainStaging,approveNarrative,scriptFingerprint,recoverNarrativeOutline,missingNarrativeContext,missingNarrativeSchema,missingNarrativePrompt,compileMissingNarrative,cutawayContext,cutawayPrompt,cutawaySchema,compileCutaways,reviewExistingScene,assertSceneSpeech} from './staged.mjs';
 import {proposeLegacyRecovery} from './recovery-proposals.mjs';
 import {validateBeforeNormalization} from './validation-rules.mjs';
 import {repairCandidates,scopedRepair,reviewRepairResults,mergeRepairQueue} from './scoped-repair.mjs';
@@ -794,7 +794,7 @@ export function createCreative({store,publish,adapters=createProviders(),seriesC
       (c.previousApproved?.artDirection??(c.draft?.artDirection?.approved?c.draft.artDirection:null))?.fields);
     const stageScene=spec.stage==='scene-shots'?c.draft?.scenes.find(s=>s.production?.id===spec.sceneId):null;
     if(spec.stage==='scene-shots'&&(!c.staging?.scriptApproved||!stageScene))throw conflict();
-    const prompt=spec.stage==='stick-design'?stickDesignPrompt(c.draft,{...spec.design,style:visual.renderingStyle}):spec.stage==='script'?narrativePrompt(p,c.config,seriesContext(p),spec.includeExisting?c.draft:null):spec.stage==='script-missing'?missingNarrativePrompt(c.draft,p,c.config):spec.stage==='scene-shots'?scenePlanningPrompt(c.draft,stageScene,p,c.config):buildPrompt(p,{...c.config,renderingStyle:visual.renderingStyle},null,null,null,seriesContext(p),spec.includeExisting?c.draft:null);
+    const prompt=spec.stage==='stick-design'?stickDesignPrompt(c.draft,{...spec.design,style:visual.renderingStyle}):spec.stage==='script'?narrativePrompt(p,c.config,seriesContext(p),spec.includeExisting?c.draft:null):spec.stage==='script-missing'?missingNarrativePrompt(c.draft,p,c.config):spec.stage==='script-cutaways'?cutawayPrompt(c.draft,p,c.config,spec.cutaways):spec.stage==='scene-shots'?scenePlanningPrompt(c.draft,stageScene,p,c.config):buildPrompt(p,{...c.config,renderingStyle:visual.renderingStyle},null,null,null,seriesContext(p),spec.includeExisting?c.draft:null);
     const continued=wantsSequences(c.config.details?.fields)&&(c.config.duration>90||c.config.sceneCount>8);
     // A later app release may improve prompt wording. In that case the old
     // fingerprint cannot be reproduced, but an unchanged draft revision and
@@ -818,6 +818,7 @@ export function createCreative({store,publish,adapters=createProviders(),seriesC
   function validateRecovery({id,p,c,raw,spec,stageScene},notes){
     if(spec?.stage==='script')return compileNarrative(raw,c.draft,p,c.config,id);
     if(spec?.stage==='script-missing')return compileMissingNarrative(raw,c.draft,p,c.config,id);
+    if(spec?.stage==='script-cutaways')return compileCutaways(raw,c.draft,p,c.config,id,spec.cutaways);
     if(spec?.stage==='stick-design')return compileStickDesigns(raw,c.draft,spec.design.ids,notes);
     if(spec?.stage==='scene-shots')return compileScene(raw,c.draft,stageScene,p,c.config,id,notes);
     validateBeforeNormalization(raw,c.config);
@@ -908,9 +909,14 @@ export function createCreative({store,publish,adapters=createProviders(),seriesC
     const sourcesMode=body.sources===true;
     const stage=body.stage??null;
     if(c.staging?.scriptApproved&&!stage&&(body.target?.type==='text'||body.scene!=null))throw error(409,'Unlock the approved script before refining its narrative.');
-    if(stage!==null&&!['script','script-missing','scene-shots','stick-design'].includes(stage))throw error(400,'Unknown staged creative operation.');
+    if(stage!==null&&!['script','script-missing','script-cutaways','scene-shots','stick-design'].includes(stage))throw error(400,'Unknown staged creative operation.');
     if(stage&&(sourcesMode||body.target||body.scene!=null||repairShotIds!==null))throw error(400,'Choose one creative operation.');
     if(stage==='script-missing'&&!missingNarrativeContext(c.draft,c.config))throw error(409,'Save a partial script with valid missing duration and scene capacity first.');
+    const cutawayCount=stage==='script-cutaways'?body.cutaways:null;
+    if(stage==='script-cutaways'){
+      if(c.staging?.scriptApproved)throw error(409,'Unlock the approved script before adding cutaways.');
+      if(!cutawayContext(c.draft,cutawayCount))throw error(409,'Save a script with at least two scenes first, and ask for 1 to 6 cutaways.');
+    }
     const batchIds=stage==='scene-shots'&&body.sceneIds!==undefined?body.sceneIds:null;
     const batchMode=body.sceneBatch??'missing';
     if(body.sceneBatch!==undefined&&(batchIds===null||!['all','missing'].includes(batchMode)))throw error(400,'Choose all scenes or missing scenes for a scene batch.');
@@ -948,12 +954,12 @@ export function createCreative({store,publish,adapters=createProviders(),seriesC
     // An empty change means "AI decides what to improve"; a typed change means "AI follows my instruction".
     const change=scene!==null&&typeof body.change==='string'?body.change.trim().slice(0,500):null;
     const referToExisting=body.includeExisting===true||(expectedFingerprint===null&&body.force===true);
-    const process=stage==='script'||stage==='script-missing'?'plan':stage==='stick-design'?'identity':stage==='scene-shots'?'scene-shots':target?.process??(sourcesMode?'research':scene===null?'plan':'scene');
+    const process=stage==='script'||stage==='script-missing'||stage==='script-cutaways'?'plan':stage==='stick-design'?'identity':stage==='scene-shots'?'scene-shots':target?.process??(sourcesMode?'research':scene===null?'plan':'scene');
     const route=routeFor(routes(),process);
     if(!route)throw error(400,'Choose and save a default AI route or a process override first.');
     if(get("SELECT id FROM creative_jobs WHERE state='running'"))throw error(409,'Another creative job is already running.');
     const continuity=seriesContext(p);
-    const prompt=stage==='stick-design'?stickDesignPrompt(c.draft,{...design,style:visual.renderingStyle}):stage==='script'?narrativePrompt(p,c.config,continuity,referToExisting?c.draft:null):stage==='script-missing'?missingNarrativePrompt(c.draft,p,c.config):stage==='scene-shots'?scenePlanningPrompt(c.draft,stageScene,p,c.config):target?(process==='script'?target.prompt:withStyle(target.prompt,c.config,c.draft?.artDirection?.approved?c.draft.artDirection.fields:undefined)):(sourcesMode?buildSourcePrompt(p,c.config):buildPrompt(p,{...c.config,renderingStyle:visual.renderingStyle},scene===null?null:c.draft,scene,change,continuity,scene===null&&referToExisting?c.draft:null));
+    const prompt=stage==='stick-design'?stickDesignPrompt(c.draft,{...design,style:visual.renderingStyle}):stage==='script'?narrativePrompt(p,c.config,continuity,referToExisting?c.draft:null):stage==='script-missing'?missingNarrativePrompt(c.draft,p,c.config):stage==='script-cutaways'?cutawayPrompt(c.draft,p,c.config,cutawayCount):stage==='scene-shots'?scenePlanningPrompt(c.draft,stageScene,p,c.config):target?(process==='script'?target.prompt:withStyle(target.prompt,c.config,c.draft?.artDirection?.approved?c.draft.artDirection.fields:undefined)):(sourcesMode?buildSourcePrompt(p,c.config):buildPrompt(p,{...c.config,renderingStyle:visual.renderingStyle},scene===null?null:c.draft,scene,change,continuity,scene===null&&referToExisting?c.draft:null));
     // A repair batch carries the full scope of every shot it names, so it gets its own, larger limit. Other prompts keep 28 KB.
     if(Buffer.byteLength(prompt)>(repair?repairPromptLimit:28_000))throw error(400,repair?'These shots are too large to check together ('+Math.ceil(Buffer.byteLength(prompt)/1000)+' KB; the limit is '+Math.round(repairPromptLimit/1000)+' KB). Choose fewer shots for one repair request.':'Shorten the creative brief and source evidence before generation.');
     const continued=!stage&&requireSequences&&process==='plan'&&!target&&!sourcesMode&&scene===null&&(c.config.duration>90||c.config.sceneCount>8);
@@ -967,7 +973,7 @@ export function createCreative({store,publish,adapters=createProviders(),seriesC
       throw error(409,'The brief, provider route or target changed. Start a new request from Creative Studio.');
     // Plain notes about what was fixed automatically in an AI answer; shown to the user with the result.
     const repairNotes=[];
-    const compileStage=(raw,baseline,selected,project=p)=>stage==='stick-design'?compileStickDesigns(raw,baseline.draft,design.ids,repairNotes):stage==='script'?compileNarrative(raw,baseline.draft,project,baseline.config,id):stage==='script-missing'?compileMissingNarrative(raw,baseline.draft,project,baseline.config,id):compileScene(raw,baseline.draft,selected,project,baseline.config,id,repairNotes);
+    const compileStage=(raw,baseline,selected,project=p)=>stage==='stick-design'?compileStickDesigns(raw,baseline.draft,design.ids,repairNotes):stage==='script'?compileNarrative(raw,baseline.draft,project,baseline.config,id):stage==='script-missing'?compileMissingNarrative(raw,baseline.draft,project,baseline.config,id):stage==='script-cutaways'?compileCutaways(raw,baseline.draft,project,baseline.config,id,cutawayCount):compileScene(raw,baseline.draft,selected,project,baseline.config,id,repairNotes);
     if(body.reuseSaved===true){
       if(!stage||batchIds&&batchIds.length>1)throw error(400,'Choose a single staged response to reuse.');
       const saved=get('SELECT result FROM creative_stage_cache WHERE key=? AND project_id=? AND stage=?',key,id,stage)
@@ -993,7 +999,7 @@ export function createCreative({store,publish,adapters=createProviders(),seriesC
         stringify(route),null,now(),now(),null);
       if(repair)run(`INSERT INTO creative_repair_attempts (project_id,version,job_id,proposal) VALUES (?,?,?,?)
         ON CONFLICT(project_id,version) DO UPDATE SET job_id=excluded.job_id,proposal=excluded.proposal`,id,c.version,job,repairQueueBase?stringify(repairQueueBase):null);
-      else run('INSERT INTO creative_job_inputs VALUES (?,?,?)',job,stringify({version:c.version,context:hash(projectContext(p,continuity)),includeExisting:referToExisting,...(stage?{stage,...(design?{design}:{}),...(stageScene?{sceneId:stageScene.production.id,sceneHash:hash(stageScene.production)}:{})}:target?{target:target.payload}:sourcesMode?{sources:true}:scene!==null?{scene,change}:{})}),key);
+      else run('INSERT INTO creative_job_inputs VALUES (?,?,?)',job,stringify({version:c.version,context:hash(projectContext(p,continuity)),includeExisting:referToExisting,...(cutawayCount?{cutaways:cutawayCount}:{}),...(stage?{stage,...(design?{design}:{}),...(stageScene?{sceneId:stageScene.production.id,sceneHash:hash(stageScene.production)}:{})}:target?{target:target.payload}:sourcesMode?{sources:true}:scene!==null?{scene,change}:{})}),key);
     });
     if(design){designing.set(id,{running:design.ids,waiting:[...(designing.get(id)?.waiting??[]),...(design.rest??[])]});delete design.rest;}
     const state={controller,promise:null};
@@ -1097,7 +1103,7 @@ export function createCreative({store,publish,adapters=createProviders(),seriesC
           return;
         }
         const result=continued?await generateLongSequencePlan({generate:request,prompt,config:c.config,signal:controller.signal,progress:update}):
-          await request(prompt,stage==='stick-design'?stickDesignSchema(design.ids):stage==='script'?narrativeSchema:stage==='script-missing'?missingNarrativeSchema:stage==='scene-shots'?scenePlanningSchema(c.draft,stageScene,c.config):target?.schema??(sourcesMode?sourcesSchema:scene===null?(requireSequences?sequencePlanSchema:planSchema):sceneSchema));
+          await request(prompt,stage==='stick-design'?stickDesignSchema(design.ids):stage==='script'?narrativeSchema:stage==='script-missing'?missingNarrativeSchema:stage==='script-cutaways'?cutawaySchema:stage==='scene-shots'?scenePlanningSchema(c.draft,stageScene,c.config):target?.schema??(sourcesMode?sourcesSchema:scene===null?(requireSequences?sequencePlanSchema:planSchema):sceneSchema));
         controller.signal.throwIfAborted();
         received=result.result;
         resultMeta={actualModel:result.actualModel??null,actualReasoning:result.actualReasoning??null,usage:result.usage??null};
@@ -1168,7 +1174,7 @@ export function createCreative({store,publish,adapters=createProviders(),seriesC
           if(stage)run('INSERT OR REPLACE INTO creative_stage_cache VALUES (?,?,?,?,?)',key,id,stage,typeof parsed==='string'?parsed:stringify(parsed),now());
           else run('INSERT OR REPLACE INTO creative_cache VALUES (?,?,?)',key,stringify(target?parsed:scene===null?draft:draft.scenes[scene]),now());
           run("UPDATE creative_jobs SET state='completed',stage='Draft saved',result_meta=?,detail=?,updated=? WHERE id=?",stringify(resultMeta),repairNotes.length?'Adjusted automatically: '+repairNotes.join(' '):null,now(),job);
-          notice(job,'Creative draft ready',stage==='script'||stage==='script-missing'?'Script saved. Review and approve it before planning scenes and shots.':stage==='stick-design'?'References designed. Review and approve each one.':stage==='scene-shots'?'Selected scene shot plan saved. Other scenes and the approved script are preserved.':partial?'Recovered a valid legacy script and storyboard. Review and complete the missing V2 production guidance before approval.':recoveredPlanGaps?'Recovered incomplete scene timing or missing shot details from the scene direction. Review affected shots before approval.':'Review the new draft in Creative Studio before approving.');
+          notice(job,'Creative draft ready',stage==='script'||stage==='script-missing'||stage==='script-cutaways'?'Script saved. Review and approve it before planning scenes and shots.':stage==='stick-design'?'References designed. Review and approve each one.':stage==='scene-shots'?'Selected scene shot plan saved. Other scenes and the approved script are preserved.':partial?'Recovered a valid legacy script and storyboard. Review and complete the missing V2 production guidance before approval.':recoveredPlanGaps?'Recovered incomplete scene timing or missing shot details from the scene direction. Review affected shots before approval.':'Review the new draft in Creative Studio before approving.');
         });
       }catch(e){
         const status=controller.signal.aborted?'cancelled':e.code==='limit'?'limit':'failed';

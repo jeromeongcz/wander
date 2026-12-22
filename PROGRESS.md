@@ -1,3 +1,9 @@
+## Add cutaways to an existing script, and more story checks (branch fix/single-place-areas)
+
+- New **Add cutaways** control on the script screen (before the script is approved): choose 1 to 6, confirm, and the AI adds that many 5 to 8 second narrated scenes in other places between the existing scenes (new stage `script-cutaways`). Existing scenes keep their words; the room comes from taking seconds off the longest scenes, so the total length is unchanged. Cutaways have no dialogue and no new speakers, and the script needs approving again.
+- Story check now also flags: cutaways asked for but missing, cutaways over a third of the video, a cutaway with dialogue, flat scene lengths (rhythm), and looks (characters, places, props) not yet approved or locked.
+- Checked: new tests for the insert logic (four) and the checks (two), 129 creative tests and the type check pass; the client builds. Not checked: the new stage with a real AI route end to end (only the compile logic and prompt are tested), and the screen on a phone. Trimming seconds can leave a long speech short of time; the existing timing step reports that.
+
 ## Cutaway scenes for any story (branch fix/single-place-areas)
 
 - New **Cutaway scenes** preference in the Story group of the advanced production brief (a number, or words like a few or many; blank or none means no cutaways). The story step then adds about that many 5 to 8 second scenes in different places, each with its own environment, narrated, with no new speaking characters and no key plot beats. Their seconds count inside the total duration.
