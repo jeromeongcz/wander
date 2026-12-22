@@ -62,7 +62,7 @@ function NarrationCard({ n, voices, jobs, jobId, onJob, onChange, onError }: { n
         {s.pendingClipId ? <div className="narration-take" data-waiting><span className="muted">New, waiting for you</span><audio controls preload="none" src={file(s.pendingClipId)} aria-label={`Play new sentence ${s.position + 1}`} />
           <div className="inline"><button type="button" className="primary" disabled={busy || running} onClick={() => void decide('approve', { segmentIds: [s.id] })}>Approve</button><button type="button" disabled={busy || running} onClick={() => void decide('reject', { segmentIds: [s.id] })}>Reject</button></div></div>
           : !s.clipId && <span className="muted">Not spoken yet</span>}
-        <button type="button" disabled={busy || running || changed} onClick={() => void speak({ segmentIds: [s.id], seed: Math.floor(Math.random() * 1_000_000) })}>Speak this one again</button>
+        <button type="button" disabled={busy || running || changed} onClick={() => void speak({ segmentIds: [s.id], seed: Math.floor(Math.random() * 1_000_000) })}>Narrate this</button>
       </li>)}</ol></details>
     {n.history.length > 0 && <details className="narration-history"><summary>Earlier audio ({n.history.length})</summary>
       <ul className="narration-segments">{n.history.map(h => <li key={h.id}>
