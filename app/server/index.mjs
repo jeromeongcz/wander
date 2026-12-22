@@ -639,6 +639,8 @@ export async function start({port=4318, dir=join(mainDir,'workspace'), developme
         if(p==='/api/audio-production/engines/zonos3/check'&&method==='POST')return reply(res,202,await voiceEngines.check(await jsonBody(req,4_000)));
         if(p==='/api/audio-production/engines/zonos3/cancel'&&method==='POST')return reply(res,200,voiceEngines.cancel());
         if(p==='/api/audio-production/limits'&&method==='GET')return reply(res,200,audioLibrary.limits());
+        if(p==='/api/audio-production/online-voices'&&method==='GET')return reply(res,200,audioLibrary.onlineVoices());
+        if(p==='/api/audio-production/online-voices'&&method==='PUT')return reply(res,200,audioLibrary.setOnlineVoices(await jsonBody(req,500)));
         if(p==='/api/audio-production/limits'&&method==='PUT')return reply(res,200,audioLibrary.setLimits(await jsonBody(req,2_000)));
         if(p==='/api/audio-production/library'&&method==='GET')return reply(res,200,audioLibrary.list());
         if(p==='/api/audio-production/library'&&method==='POST'){

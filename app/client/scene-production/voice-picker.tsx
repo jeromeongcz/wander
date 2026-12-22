@@ -1,7 +1,7 @@
 import {useEffect,useState} from 'react';
 import type {Sheet} from './production-types.ts';
 
-export const engineName=(engine:string|null|undefined)=>({voxcpm2:'VoxCPM2',voicestudio:'VoiceStudio','zonos3-mini':'Zonos3-Mini',system:'System voices'}[engine??'']??engine??'System voices');
+export const engineName=(engine:string|null|undefined)=>({voxcpm2:'VoxCPM2',voicestudio:'VoiceStudio','zonos3-mini':'Zonos3-Mini',system:'System voices',edge:'Edge (online)'}[engine??'']??engine??'System voices');
 // Cloned voices belong to the engine that made them; these are always listed so it is clear when one has no voices yet.
 const cloneEngines=['voxcpm2','voicestudio'];
 type Option=NonNullable<Sheet['voiceOptions']>[number];

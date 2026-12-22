@@ -1,0 +1,59 @@
+// A project that has no recordings yet starts on an Edge online voice that matches the speaker's gender, and never over a choice the person made.
+import assert from 'node:assert/strict';
+import test from 'node:test';
+import {app} from './helpers/app-fixtures.mjs';
+import {sequenceControlFixture} from './helpers/sequence-control-fixture.mjs';
+import {DatabaseSync} from 'node:sqlite';
+import {join} from 'node:path';
+
+const put=(f,body)=>fetch(f.url()+'/api/audio-production/online-voices',{method:'PUT',headers:{'x-wanderer':'1','content-type':'application/json'},body:JSON.stringify(body)});
+
+async function setup(t,{narrator={gender:'female',ageGroup:'adult'},chosen=null}={}){
+  const f=await app(t,{}),s=await sequenceControlFixture(f,{shotLengths:[4,3,3,2],duration:12,audio:true});
+  await f.stop();
+  const db=new DatabaseSync(join(f.dir,'wanderer.sqlite'));
+  const plan=JSON.parse(db.prepare('SELECT draft FROM creative_plans WHERE project_id=?').get(s.id).draft);
+  db.prepare('UPDATE creative_plans SET draft=? WHERE project_id=?').run(JSON.stringify({...plan,narrator}),s.id);
+  if(chosen)db.prepare("INSERT INTO sequence_voices VALUES (?,'@narrator',?)").run(s.id,chosen);
+  db.close();await f.restart();
+  return {f,s,sheet:async()=>(await f.get(s.scope)).body,narration:async()=>(await f.get(s.scope)).body.audio.find(a=>a.kind==='narration')};
+}
+
+test('a woman narrator starts on the female Edge voice for the project language',async t=>{
+  const x=await setup(t);
+  const cue=await x.narration();
+  assert.equal(cue.voice,'edge:en-PH-RosaNeural');assert.equal(cue.voiceFrom,'automatic');
+});
+test('a man narrator starts on the male Edge voice',async t=>{
+  const x=await setup(t,{narrator:{gender:'male',ageGroup:'adult'}});
+  assert.equal((await x.narration()).voice,'edge:en-PH-JamesNeural');
+});
+test('the Edge voices are listed for the project language only',async t=>{
+  const x=await setup(t);
+  const edge=(await x.sheet()).voiceOptions.filter(v=>v.engine==='edge');
+  assert.deepEqual(edge.map(v=>v.id).sort(),['edge:en-PH-JamesNeural','edge:en-PH-RosaNeural']);
+});
+test('a voice the person chose is not replaced by the default',async t=>{
+  const x=await setup(t,{chosen:'cmu_us_awb'});
+  const cue=await x.narration();assert.equal(cue.voice,'cmu_us_awb');
+});
+test('the choice of default is remembered: a project that already has recordings keeps the local voice',async t=>{
+  const f=await app(t,{}),s=await sequenceControlFixture(f,{shotLengths:[4,3,3,2],duration:12,audio:true});
+  await f.stop();
+  const db=new DatabaseSync(join(f.dir,'wanderer.sqlite'));
+  db.prepare("INSERT INTO sequence_default_engine VALUES (?,'local') ON CONFLICT(project_id) DO UPDATE SET kind='local'").run(s.id);db.close();await f.restart();
+  const cue=(await f.get(s.scope)).body.audio.find(a=>a.kind==='narration');
+  assert.equal(cue.voice,'cmu_us_slt');
+});
+
+test('online voices can be turned off and on; off removes the Edge voices from the list and survives a restart',async t=>{
+  const x=await setup(t);
+  assert.deepEqual((await x.f.get('/audio-production/online-voices')).body,{enabled:true});
+  assert.equal((await put(x.f,{enabled:'no'})).status,400);
+  assert.equal((await put(x.f,{enabled:false})).status,200);
+  assert.equal((await x.sheet()).voiceOptions.some(v=>v.engine==='edge'),false);
+  await x.f.restart();
+  assert.deepEqual((await x.f.get('/audio-production/online-voices')).body,{enabled:false});
+  assert.equal((await put(x.f,{enabled:true})).status,200);
+  assert.equal((await x.sheet()).voiceOptions.some(v=>v.engine==='edge'),true);
+});

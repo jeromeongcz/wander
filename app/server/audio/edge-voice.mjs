@@ -1,0 +1,83 @@
+import {mkdtemp,readFile,rm,writeFile} from 'node:fs/promises';
+import {tmpdir} from 'node:os';
+import {join} from 'node:path';
+import {execFile} from 'node:child_process';
+import {promisify} from 'node:util';
+import {CreativeError} from '../creative/providers.mjs';
+import {probe} from '../export/native.mjs';
+import {defaultDelivery} from './delivery.mjs';
+
+// Microsoft Edge's online voices. Unlike every other voice here, each line's text is sent to Microsoft, and the service is unofficial: it can change or be blocked.
+// A failure is reported as a failure. It never switches to another voice.
+const exec=promisify(execFile);
+export const EDGE_VOICES=[
+  {name:'fil-PH-BlessicaNeural',label:'Blessica (Filipino, female)',locale:'fil-PH',gender:'female'},
+  {name:'fil-PH-AngeloNeural',label:'Angelo (Filipino, male)',locale:'fil-PH',gender:'male'},
+  {name:'en-PH-RosaNeural',label:'Rosa (Philippine English, female)',locale:'en-PH',gender:'female'},
+  {name:'en-PH-JamesNeural',label:'James (Philippine English, male)',locale:'en-PH',gender:'male'}];
+const language={Filipino:'fil',English:'en'};
+export const isEdgeVoice=id=>typeof id==='string'&&id.startsWith('edge:')&&EDGE_VOICES.some(v=>'edge:'+v.name===id);
+export const edgeVoice=id=>EDGE_VOICES.find(v=>'edge:'+v.name===id)??null;
+/** The online voices, shaped like the other voice options. */
+export const edgeVoiceOptions=()=>EDGE_VOICES.map(v=>({id:'edge:'+v.name,label:v.label,quality:'edge',engine:'edge',locale:v.locale,gender:v.gender,online:true}));
+/** True when the voice speaks the project's language. */
+export const edgeFits=(id,lang)=>{const v=edgeVoice(id);return !!v&&v.locale.startsWith(language[lang]??'?');};
+/** The voice a speaker of this gender gets by default in this language, else the first voice of that language. */
+export const defaultEdgeVoice=(lang,gender)=>{
+  const fits=EDGE_VOICES.filter(v=>edgeFits('edge:'+v.name,lang));
+  const v=fits.find(x=>x.gender===gender)??fits[0];
+  return v?'edge:'+v.name:null;
+};
+
+let enabled=true;
+/** Online voices are on unless they were turned off in Audio settings. */
+export const onlineVoicesEnabled=()=>enabled;
+export const setOnlineVoices=value=>{enabled=value!==false;};
+
+const escapeXml=text=>text.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;').replace(/'/g,'&apos;');
+export const edgeRate=pace=>{const pct=Math.round(((Number.isFinite(pace)&&pace>0?pace:1)-1)*100);return (pct>=0?'+':'')+pct+'%';};
+
+/** The real service, through the msedge-tts package, loaded only when a line is spoken. */
+async function serviceTransport({voice,text,rate,signal}){
+  const {MsEdgeTTS,OUTPUT_FORMAT}=await import('msedge-tts');
+  const tts=new MsEdgeTTS();
+  try{
+    await tts.setMetadata(voice,OUTPUT_FORMAT.AUDIO_24KHZ_96KBITRATE_MONO_MP3);
+    const {audioStream}=tts.toStream(text,{rate});
+    const chunks=[];
+    await new Promise((resolve,reject)=>{
+      const stop=setTimeout(()=>reject(new Error('timeout')),30000);
+      const abort=()=>reject(signal.reason??new Error('aborted'));
+      signal?.addEventListener('abort',abort,{once:true});
+      audioStream.on('data',c=>chunks.push(c));
+      audioStream.on('error',reject);
+      audioStream.on('close',()=>{clearTimeout(stop);signal?.removeEventListener('abort',abort);resolve();});
+    });
+    return Buffer.concat(chunks);
+  }finally{tts.close();}
+}
+
+/** Speaks text with an Edge voice. Returns the same shape as the other system voices: WAV bytes and their duration. */
+export async function runEdgeSpeech(text,voiceId,signal,delivery=defaultDelivery,{transport=serviceTransport}={}){
+  const voice=edgeVoice(voiceId);
+  if(!voice)throw new CreativeError(400,'Choose one of the Edge online voices.');
+  if(!enabled)throw new CreativeError(409,'Online voices are turned off in Audio settings. Turn them on, or choose another voice.');
+  signal?.throwIfAborted();
+  let mp3;
+  try{mp3=await transport({voice:voice.name,text:escapeXml(text),rate:edgeRate(delivery?.pace),signal});}
+  catch(error){
+    if(signal?.aborted)throw error;
+    // The text is not part of the message, and no other voice is used.
+    throw new CreativeError(503,'The Edge voice service did not answer. Nothing was generated and no other voice was used.');
+  }
+  if(!mp3?.length)throw new CreativeError(503,'The Edge voice service returned no audio. Nothing was generated and no other voice was used.');
+  const dir=await mkdtemp(join(tmpdir(),'wanderhub-edge-'));
+  try{
+    const input=join(dir,'in.mp3'),output=join(dir,'out.wav');
+    await writeFile(input,mp3,{mode:0o600});
+    await exec(process.env.HYPERFRAMES_FFMPEG_PATH||'ffmpeg',['-nostdin','-v','error','-i',input,'-ac','1','-ar','48000',output],{signal,windowsHide:true});
+    const duration=Number((await probe(output,signal)).format?.duration);
+    if(!Number.isFinite(duration)||duration<=0)throw new CreativeError(503,'The Edge voice returned audio that could not be read.');
+    return {bytes:await readFile(output),duration,phones:[],engine:'Edge online voice'};
+  }finally{await rm(dir,{recursive:true,force:true});}
+}

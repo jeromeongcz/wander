@@ -127,6 +127,8 @@ test('recordings saved under the earlier key format are carried over and keep th
   const row=db.prepare('SELECT key,metadata FROM sequence_audio WHERE sequence_id=?').get(id);
   const {spec:_,...old}=JSON.parse(row.metadata);
   db.prepare('UPDATE sequence_audio SET key=?,metadata=? WHERE sequence_id=?').run(legacyAudioKey(plan,'English'),JSON.stringify(old),id);
+  // An earlier project had its recordings made with the local voice, which is what the default stays for it.
+  db.prepare("INSERT INTO sequence_default_engine VALUES ((SELECT project_id FROM sequence_audio WHERE sequence_id=?),'local') ON CONFLICT(project_id) DO UPDATE SET kind='local'").run(id);
   db.close();
   await f.restart();
   const after=await cue(id);

@@ -30,7 +30,8 @@ import {normalizeDelivery,defaultDelivery} from '../audio/delivery.mjs';
 import {audioKey,wordsKey,cloneVersionOf,legacyAudioKey,takeSpec,compareTake,buildAudio,auditionSpeech,bindMouth,mixTracks,localVoices,narrationVoiceKey,voiceOptions,englishVoiceEngine} from './audio.mjs';
 import {compileShots} from './assemble.mjs';
 import {narratorOf} from '../creative/staged.mjs';
-import {rankNarrators,systemVoiceGender} from './narrator-pick.mjs';
+import {rankNarrators,systemVoiceGender,characterGender} from './narrator-pick.mjs';
+import {defaultEdgeVoice,edgeFits,isEdgeVoice,onlineVoicesEnabled} from '../audio/edge-voice.mjs';
 import {measureSpeech,withoutDeadAir,planFit,renderFit,retime,MIN_SPEED,MAX_SPEED,MIN_SECONDS} from './narration-fit.mjs';
 import {createHash,randomUUID} from 'node:crypto';
 import {readFile,writeFile,rename,rm,stat} from 'node:fs/promises';
@@ -158,6 +159,7 @@ export function createSequenceProduction({store,creative,imagegen,publish,media,
       project_id TEXT NOT NULL REFERENCES projects(id), sequence_id TEXT NOT NULL, key TEXT NOT NULL, asset_id TEXT NOT NULL,
       revision INTEGER NOT NULL, cues TEXT NOT NULL, PRIMARY KEY(project_id,sequence_id,key,asset_id)
     );
+    CREATE TABLE IF NOT EXISTS sequence_default_engine(project_id TEXT PRIMARY KEY REFERENCES projects(id) ON DELETE CASCADE, kind TEXT NOT NULL);
     CREATE TABLE IF NOT EXISTS sequence_voices(
       project_id TEXT NOT NULL REFERENCES projects(id), identity TEXT NOT NULL, voice TEXT NOT NULL, PRIMARY KEY(project_id,identity)
     );
@@ -610,7 +612,7 @@ export function createSequenceProduction({store,creative,imagegen,publish,media,
     const audio=audioRows(id,loaded,{}).map(row=>{
       const {seq,shot,saved,voice,voiceFrom,key,waiting,overlong,delivery}=row;
       return {
-        id:seq.id,title:seq.name,shotId:shot.id,hasAudio:!!saved,kind:seq.kind,voice,voiceFrom,...baseFacts(id,row.identity),language,engine:cloneVersionOf(voice)?voices?.describe(cloneVersionOf(voice))?.engine??null:language==='English'?englishVoiceEngine(voice):engine,
+        id:seq.id,title:seq.name,shotId:shot.id,hasAudio:!!saved,kind:seq.kind,voice,voiceFrom,...baseFacts(id,row.identity,loaded),language,engine:cloneVersionOf(voice)?voices?.describe(cloneVersionOf(voice))?.engine??null:language==='English'?englishVoiceEngine(voice):engine,
         delivery,assetId:saved?.asset_id??null,duration:saved?.duration??null,overlong,fit:fitOf(saved),...narrationFacts(id,loaded,row),source:saved?(JSON.parse(saved.metadata).source??null):null,...voiceFacts(voice,saved),mix:cueMix(id,seq,key,saved),versions:audioHistory(id,row),
         pending:waiting?{assetId:waiting.asset_id,duration:waiting.duration,created:waiting.created,source:JSON.parse(waiting.metadata).source??'saved audio',
           overlong:['narration','dialogue'].includes(seq.kind)&&waiting.duration>row.slot+1/24,slot:row.slot,voiceName:takeVoiceName(waiting)}:null,
@@ -679,7 +681,7 @@ export function createSequenceProduction({store,creative,imagegen,publish,media,
       ...all('SELECT shot_id AS shotId,candidate_id AS candidateId,fingerprint,start_seconds AS s,end_seconds AS e FROM shot_interval_sources WHERE project_id=?',id).map(r=>({...r,kind:'interval',coverage:intervalIsOpening(loaded,r.fingerprint)?'opening':'keyframe'}))];
     const staleClips=clipRows.filter(r=>!clipCurrent(id,r.fingerprint,r.coverage,r.s,r.e)).map(r=>({candidateId:r.candidateId,shotId:r.shotId,kind:r.kind}));
     const visualEffects=motionEffects.rows(id),shotsWithEffects=shots.map(q=>({...q,visualEffects:visualEffects.filter(effect=>effect.shotId===q.id)}));
-    return {...plan,levels:levelsOf(id),stickSounds:stickSoundSheet(id,loaded.draft),...stickSheet(loaded.draft),audioPlan:audioPlan(id,loaded),syncReport:syncReport(id,loaded),sources:sources?sources.list(id):[],captions:{enabled:loaded.config.captions!==false,styles:captionStyles(id),cues:captionRows(id,loaded)},preflight,artworkCounts,staleClips,openingFrameApproval:{enabled:openings.length>0,openings,waiting:openingWaiting,readyMissing:opening.ready.length},nativeCutout:process.platform==='darwin',selectedFps:fps,renderingStyle:migrateVisualConfig(loaded.config,loaded.draft.artDirection?.fields).renderingStyle,preparationResults,failedPreparation,artisticDirection:[migrateVisualConfig(loaded.config,loaded.draft.artDirection?.fields).visualTheme,...Object.entries(loaded.draft.artDirection?.fields??{}).filter(([label,value])=>label!=='Art style'&&typeof value==='string'&&value.trim()).map(([label,value])=>label+': '+value.trim().replace(/[.;]+$/,''))].filter(Boolean).join('; '),referenceReadiness,missingReferences,voiceUpgrades:voiceUpgrades(id),voiceOptions:[...(cloneLanguages[language]?(voices?.offered?.(cloneLanguages[language])??[]).map(v=>({id:'clone:'+v.id,label:v.name,profileId:v.profileId,quality:'clone',engine:v.engine,modelId:v.modelId,...(language==='English'?{}:{experimental:true})})):[]),...(language==='English'?voiceOptions():[])],recoveredShots:loaded.recovered,referenceCandidates,references:references.map(r=>r.chosen_asset_id?{...r,chosenMime:get('SELECT mime FROM assets WHERE id=?',r.chosen_asset_id)?.mime??null}:r),referenceNeeds,summary:{...plan.summary,missing},shots:shotsWithEffects,audio,approvals,sceneVersions:sceneVersionSummaries(id,loaded,approvals),landmarks:landmarkReport,attachments:Object.fromEntries(attachments),adjustments:Object.fromEntries(adjustments),budget:Number.isFinite(budget)?budget:null,assets:artworkRows.map(row=>({...row,continuityReview:continuityReviews.has(row.fingerprint)}))};
+    return {...plan,levels:levelsOf(id),stickSounds:stickSoundSheet(id,loaded.draft),...stickSheet(loaded.draft),audioPlan:audioPlan(id,loaded),syncReport:syncReport(id,loaded),sources:sources?sources.list(id):[],captions:{enabled:loaded.config.captions!==false,styles:captionStyles(id),cues:captionRows(id,loaded)},preflight,artworkCounts,staleClips,openingFrameApproval:{enabled:openings.length>0,openings,waiting:openingWaiting,readyMissing:opening.ready.length},nativeCutout:process.platform==='darwin',selectedFps:fps,renderingStyle:migrateVisualConfig(loaded.config,loaded.draft.artDirection?.fields).renderingStyle,preparationResults,failedPreparation,artisticDirection:[migrateVisualConfig(loaded.config,loaded.draft.artDirection?.fields).visualTheme,...Object.entries(loaded.draft.artDirection?.fields??{}).filter(([label,value])=>label!=='Art style'&&typeof value==='string'&&value.trim()).map(([label,value])=>label+': '+value.trim().replace(/[.;]+$/,''))].filter(Boolean).join('; '),referenceReadiness,missingReferences,voiceUpgrades:voiceUpgrades(id),voiceOptions:[...(cloneLanguages[language]?(voices?.offered?.(cloneLanguages[language])??[]).map(v=>({id:'clone:'+v.id,label:v.name,profileId:v.profileId,quality:'clone',engine:v.engine,modelId:v.modelId,...(language==='English'?{}:{experimental:true})})):[]),...voiceOptions().filter(v=>v.engine==='edge'?edgeFits(v.id,language):language==='English')],recoveredShots:loaded.recovered,referenceCandidates,references:references.map(r=>r.chosen_asset_id?{...r,chosenMime:get('SELECT mime FROM assets WHERE id=?',r.chosen_asset_id)?.mime??null}:r),referenceNeeds,summary:{...plan.summary,missing},shots:shotsWithEffects,audio,approvals,sceneVersions:sceneVersionSummaries(id,loaded,approvals),landmarks:landmarkReport,attachments:Object.fromEntries(attachments),adjustments:Object.fromEntries(adjustments),budget:Number.isFinite(budget)?budget:null,assets:artworkRows.map(row=>({...row,continuityReview:continuityReviews.has(row.fingerprint)}))};
   }
   function candidateHistory(id,fingerprint,before,skip=[]){
     const {plan,byVersion,staleSources}=load(id);
@@ -1711,7 +1713,19 @@ export function createSequenceProduction({store,creative,imagegen,publish,media,
   }
   const overrideTargets=(q,seq)=>[['cue',seq.id],['shot',q.id],['scene',q.sceneId],['project','*']];
   /** The voice of one line: its own, then its shot's, its scene's, its character's or the narrator's, then the video's default. */
-  function voiceFor(id,q,seq,identity){
+  /** Edge online voices are the default for a project that has no recordings yet; a project that already has some keeps the voice they were made with. Decided once and remembered. */
+  function defaultEngine(id){
+    let kind=get('SELECT kind FROM sequence_default_engine WHERE project_id=?',id)?.kind;
+    if(!kind){kind=get('SELECT 1 AS found FROM sequence_audio WHERE project_id=?',id)?'local':'edge';run('INSERT INTO sequence_default_engine VALUES (?,?) ON CONFLICT(project_id) DO NOTHING',id,kind);}
+    return kind;
+  }
+  /** The default voice: an Edge voice of the speaker's gender in the project's language, or the local voice. */
+  function defaultVoice(id,loaded,identity){
+    if(!loaded||!onlineVoicesEnabled()||defaultEngine(id)!=='edge')return localVoices[0];
+    const gender=identity===narrationVoiceKey?narratorOf(loaded.draft).gender:characterGender(loaded.draft.characters?.find(c=>c.identity?.id===identity||c.id===identity));
+    return defaultEdgeVoice(loaded.config.language,gender)??localVoices[0];
+  }
+  function voiceFor(id,q,seq,identity,loaded){
     const overrides=new Map(all('SELECT scope,target,voice FROM sequence_voice_overrides WHERE project_id=?',id).map(r=>[r.scope+'\n'+r.target,r.voice]));
     for(const [scope,target] of overrideTargets(q,seq)){
       if(scope==='project'){
@@ -1722,7 +1736,7 @@ export function createSequenceProduction({store,creative,imagegen,publish,media,
       const found=overrides.get(scope+'\n'+target);
       if(found)return {voice:found,from:scope};
     }
-    return {voice:localVoices[0],from:'default'};
+    return {voice:defaultVoice(id,loaded,identity),from:'default'};
   }
   const autoNarratorKey='@narrator-auto';
   /**
@@ -1735,7 +1749,9 @@ export function createSequenceProduction({store,creative,imagegen,publish,media,
     if(!narrator.gender&&!narrator.ageGroup)return;
     if(!loaded.shots.some(q=>q.sequences.some(s=>s.method==='audio'&&s.kind==='narration'))||get('SELECT 1 AS found FROM sequence_audio WHERE project_id=?',id))return;
     const cloned=voices.offered().map(v=>({id:'clone:'+v.id,gender:v.gender,ageGroup:v.ageGroup,updated:v.updated}));
-    const system=voiceOptions().map(v=>({id:v.id,gender:systemVoiceGender(v.id)})).filter(v=>v.gender);
+    // When Edge voices are the project's default, they are the system voices considered; otherwise only the local ones are.
+    const edgeFirst=onlineVoicesEnabled()&&defaultEngine(id)==='edge';
+    const system=voiceOptions().filter(v=>(v.engine==='edge')===edgeFirst).map(v=>({id:v.id,gender:systemVoiceGender(v.id)})).filter(v=>v.gender);
     for(const voice of rankNarrators(narrator,{cloned,system})){
       try{checkChoice(loaded,voice,null);}catch{continue;}
       tx(()=>{for(const identity of [narrationVoiceKey,autoNarratorKey])run('INSERT INTO sequence_voices VALUES (?,?,?) ON CONFLICT(project_id,identity) DO NOTHING',id,identity,voice);});
@@ -1747,7 +1763,7 @@ export function createSequenceProduction({store,creative,imagegen,publish,media,
     const {shots,config}=loaded;
     return shots.filter(q=>(!scope.sceneId||q.sceneId===scope.sceneId)&&(!scope.shotId||q.id===scope.shotId)).flatMap(q=>q.sequences.filter(s=>s.method==='audio'&&(!scope.sequenceId||s.id===scope.sequenceId)).map(seq=>{
       const identity=seq.kind==='narration'?narrationVoiceKey:seq.kind==='dialogue'?seq.subjectId:null;
-      const {voice,from:voiceFrom}=identity?voiceFor(id,q,seq,identity):{voice:localVoices[0],from:null};
+      const {voice,from:voiceFrom}=identity?voiceFor(id,q,seq,identity,loaded):{voice:localVoices[0],from:null};
       const route=localLanguageRoute(config.language),delivery=identity?deliveryOf(id,identity):defaultDelivery,settingsKey=audioKey(seq,config.language,voice,route,delivery);
       const spec=takeSpec(seq,config.language,voice,route,delivery);
       carryOver(id,seq,config.language,voice,settingsKey,spec,delivery);
@@ -1883,7 +1899,7 @@ export function createSequenceProduction({store,creative,imagegen,publish,media,
   }
   function checkChoice(loaded,voice,current){
     const clone=cloneVersionOf(voice),language=loaded.config.language;
-    if(clone?!cloneLanguages[language]:language!=='English'||!voiceOptions().some(v=>v.id===voice))throw err(400,'Choose a supported and available local voice.');
+    if(isEdgeVoice(voice)?!edgeFits(voice,language)||!voiceOptions().some(v=>v.id===voice):clone?!cloneLanguages[language]:language!=='English'||!voiceOptions().some(v=>v.id===voice))throw err(400,'Choose a supported and available local voice.');
     // A cloned voice can be newly chosen only in its approved version. The version a video already uses stays valid.
     if(clone&&voice!==current){
       if(!voices)throw err(409,'Narration in a cloned voice is not available here.');
@@ -1914,8 +1930,8 @@ export function createSequenceProduction({store,creative,imagegen,publish,media,
     invalidate(id);publish();return {voice:after};
   }
   /** The narrator's or character's own voice, whatever a scene, shot or line says instead. */
-  function baseFacts(id,identity){
-    const baseVoice=identity?(get('SELECT voice FROM sequence_voices WHERE project_id=? AND identity=?',id,identity)?.voice??localVoices[0]):localVoices[0],version=cloneVersionOf(baseVoice);
+  function baseFacts(id,identity,loaded){
+    const baseVoice=identity?(get('SELECT voice FROM sequence_voices WHERE project_id=? AND identity=?',id,identity)?.voice??defaultVoice(id,loaded,identity)):localVoices[0],version=cloneVersionOf(baseVoice);
     return {baseVoice,baseClone:version?voices?.describe(version)??{name:'Deleted voice',version:0,state:'missing',sampleId:null}:null};
   }
   function takeVoiceName(take){

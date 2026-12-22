@@ -7,6 +7,7 @@ import { cleanEnvironment } from '../platform.mjs';
 import { cutWindow } from '../audio/source-analysis.mjs';
 import { analyseRecording } from './analysis.mjs';
 import { createGlobalJobs } from './jobs.mjs';
+import { setOnlineVoices as applyOnlineVoices } from '../audio/edge-voice.mjs';
 
 // The Audio Production library: recordings and videos that belong to WanderHub, not to one project. Every file is stored once, untouched,
 // under a random name in the media folder (an assets row with owner 'global'). A video also gets a separate extracted WAV that records
@@ -97,6 +98,16 @@ export function createAudioLibrary({ store, media, publish = () => {}, dependenc
   run("UPDATE audio_library_analysis SET status='failed', detail='Analysis stopped when WanderHub closed. Analyse again.' WHERE status='running'");
   // Extraction that was running when WanderHub stopped can only be started again: the video is kept, the entry says so.
   run("UPDATE audio_library SET status='failed', detail='Extraction stopped when WanderHub closed. Delete this video and add it again.' WHERE status='extracting'");
+
+  // Edge online voices send each line's text to Microsoft. They are on unless turned off here.
+  const readOnlineVoices = () => { const row = all("SELECT value FROM audio_production_settings WHERE key='onlineVoices'")[0]; try { return row ? JSON.parse(row.value) !== false : true; } catch { return true; } };
+  applyOnlineVoices(readOnlineVoices());
+  function setOnlineVoices(body) {
+    if (typeof body?.enabled !== 'boolean') fail(400, 'Send enabled as true or false.');
+    run("INSERT INTO audio_production_settings(key,value) VALUES ('onlineVoices',?) ON CONFLICT(key) DO UPDATE SET value=excluded.value", JSON.stringify(body.enabled));
+    applyOnlineVoices(body.enabled);
+    return { enabled: body.enabled };
+  }
 
   const running = new Map(), analysing = new Map();
   let uploading = false, chain = Promise.resolve(), analysisChain = Promise.resolve();
@@ -214,7 +225,7 @@ export function createAudioLibrary({ store, media, publish = () => {}, dependenc
   const usedByProfile = id => !!get('SELECT 1 FROM voice_profile_versions WHERE instr(source_asset_ids, ?) > 0', `"${id}"`);
 
   return {
-    limits: getLimits, setLimits,
+    limits: getLimits, setLimits, onlineVoices: () => ({ enabled: readOnlineVoices() }), setOnlineVoices,
     list: () => all('SELECT id FROM audio_library ORDER BY created DESC').map(r => view(row(r.id))),
     file(id) { const r = need(id); return { path: join(media, r.id), mime: r.mime, name: r.name }; },
     entry: id => view(need(id)),
