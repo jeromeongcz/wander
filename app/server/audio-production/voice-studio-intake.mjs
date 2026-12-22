@@ -113,7 +113,12 @@ export function createVoiceStudioIntake({ voiceStudio, profiles, library = null,
   async function engines() {
     const found = vox ? await vox.status().catch(() => ({ state: 'unavailable' })) : { state: 'unavailable' };
     const ready = found.state === 'ready' && !!library;
-    return [{ id: 'voicestudio', name: 'VoiceStudio (OmniVoice)', ready: true, reason: null },
+    // The name is what VoiceStudio is running now, read live, so it never claims an engine that is not the active one.
+    const running = await voiceStudio.engineStatus().then(value => value?.tts?.active ?? null, () => null);
+    const label = { omnivoice: 'OmniVoice', voxcpm2: 'VoxCPM2' }[running] ?? running;
+    return [running
+      ? { id: 'voicestudio', name: `VoiceStudio (${label})`, ready: true, reason: null }
+      : { id: 'voicestudio', name: 'VoiceStudio (not reachable)', ready: false, reason: 'VoiceStudio must be open. Start it, then reload.' },
       { id: 'voxcpm2', name: 'VoxCPM2', ready, reason: ready ? null : 'VoxCPM2 is not installed or not ready. Install it in the engine settings first.' }];
   }
 

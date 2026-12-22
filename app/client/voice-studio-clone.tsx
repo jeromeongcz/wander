@@ -22,7 +22,7 @@ export function VoiceStudioClone({ onCreated }: { onCreated: (name: string) => v
   const [gender, setGender] = useState<Gender>(''), [age, setAge] = useState<Age>(''), [guessed, setGuessed] = useState(false);
   const [busy, setBusy] = useState(false), [error, setError] = useState(''), [made, setMade] = useState('');
   const xhr = useRef<XMLHttpRequest | null>(null);
-  const [engineList, setEngineList] = useState<EngineInfo[]>([{ id: 'voicestudio', name: 'VoiceStudio (OmniVoice)', ready: true, reason: null }, { id: 'voxcpm2', name: 'VoxCPM2', ready: false, reason: 'Checking VoxCPM2…' }]);
+  const [engineList, setEngineList] = useState<EngineInfo[]>([{ id: 'voicestudio', name: 'VoiceStudio', ready: true, reason: null }, { id: 'voxcpm2', name: 'VoxCPM2', ready: false, reason: 'Checking VoxCPM2…' }]);
   useEffect(() => { void request<EngineInfo[]>('/audio-production/voice-studio/engines').then(setEngineList, () => {}); }, [made]);
   const enginePicker = <><label className="voice-studio-engine">Engine<select aria-label="Engine" value={engine} onChange={e => setEngine(e.target.value as 'voicestudio' | 'voxcpm2')}>{engineList.map(item => <option key={item.id} value={item.id} disabled={!item.ready}>{item.name}{item.ready ? '' : ' (not ready)'}</option>)}</select></label>
     {engineList.some(item => !item.ready) && <p className="muted voice-studio-note">{engineList.find(item => !item.ready)?.reason}</p>}
