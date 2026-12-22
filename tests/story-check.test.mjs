@@ -78,3 +78,14 @@ test('flat scene lengths and looks that are not approved yet are noted', () => {
   assert.match(open.find(f => f.id === 'identity').text, /1 look/);
   assert.ok(!ids(storyCheck(draft([scene('A')], { characters: [{ name: 'Mara', identity: { approved: true } }] }), { language: 'English' })).includes('identity'));
 });
+
+test('the popup after a new script offers Add cutaways when the story stays in one place or looks alike, and stays quiet when nothing is found', async () => {
+  const { suggestionsFor } = await import('../app/shared/story-check.ts');
+  const quiet = suggestionsFor([]);
+  assert.equal(quiet.show, false);
+  const found = storyCheck(draft([scene('A'), scene('B'), scene('C'), scene('D')]), { language: 'English' });
+  const some = suggestionsFor(found);
+  assert.equal(some.show, true);
+  assert.equal(some.canAddCutaways, true);
+  assert.equal(suggestionsFor([{ id: 'no-facts', level: 'note', text: 'x' }]).canAddCutaways, false);
+});
