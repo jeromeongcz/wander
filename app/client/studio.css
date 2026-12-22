@@ -3513,3 +3513,8 @@ dialog.shot-prompt-dialog.unified-prompt-dialog .dialog-actions .primary{min-wid
 .sentence-cards .sentence-status[data-state=ready]{color:var(--good)}
 .sentence-cards .sentence-text{font-size:15px;line-height:1.45;color:var(--fg)}
 .sentence-cards>li>button{min-height:44px;justify-self:stretch}
+.story-check{border:1px solid var(--border);border-left:3px solid var(--accent);border-radius:var(--radius-control);padding:8px 12px;margin:10px 0}
+.story-check summary{cursor:pointer;font-weight:600}
+.story-check ul{margin:8px 0 0;padding-left:18px;display:grid;gap:6px}
+.story-check li[data-level=warn]{color:var(--fg)}
+.story-check li[data-level=note]{color:var(--muted)}

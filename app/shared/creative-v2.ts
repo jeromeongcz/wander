@@ -2,7 +2,7 @@ import { newSequence } from './sequences.ts';
 import type { Sequence } from './sequences.ts';
 /** Compact, versioned production metadata. Legacy scene fields remain the execution contract. */
 export const briefGroups = {
-  Story: ['Target audience','Storytelling style','Narrative perspective','Story structure','Emotional tone','Creative freedom','Ending type','Additional creative instructions'],
+  Story: ['Target audience','Storytelling style','Narrative perspective','Story structure','Emotional tone','Creative freedom','Ending type','Cutaway scenes','Additional creative instructions'],
   Script: ['Narration style','Narration perspective','Story pacing','Preferred scene duration','Script complexity','Narration speed'],
   Visual: ['Illustration technique','Visual complexity','Color palette','Lighting direction','Cinematic style','Camera preferences','Character design preferences','Environment design preferences'],
   Animation: ['Animation style','Motion intensity','Motion complexity','Character motion preference','Camera motion preference','Environmental motion preference','Sequence smoothness','Motion continuity','Facial animation','Secondary movement'],

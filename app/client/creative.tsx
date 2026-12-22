@@ -18,6 +18,7 @@ import { wantsSequences,plannedFrames } from '../shared/sequences.ts';
 import type { BriefDetails } from '../shared/creative-v2.ts';
 import { VisualIdentity } from './creative-identity-v2.tsx';
 import { ScriptDetails, ShotEditor } from './creative-story-v2.tsx';
+import { StoryCheckPanel } from './story-check-panel.tsx';
 import { SpeechRebalance } from './speech-rebalance.tsx';
 import { SpeechTimingWorkspace, TimingReviewSummary } from './speech-timing-workspace.tsx';
 import { speechWarnings } from '../shared/speech-duration.ts';
@@ -782,6 +783,8 @@ export function CreativePlanner({project,document,routes,limits,active,jobs=[],o
   const missingSeconds=config.duration-total;
   const missingSceneCapacity=config.sceneCount?config.sceneCount-(draft?.scenes.length??0):24-(draft?.scenes.length??0);
   const canCompleteScript=!!staging&&missingSeconds>0&&missingSceneCapacity>0&&(!config.sceneCount||missingSceneCapacity<=missingSeconds);
+  const [cutawayCount,setCutawayCount]=useState(3);
+  const addCutaways=()=>confirmAi(route,'Add cutaway scenes?',[`${cutawayCount} short scene${cutawayCount===1?'':'s'} in other places will be added between your scenes.`,'Your existing scenes keep their words. A few seconds are taken from the longest scenes so the video keeps its length. Review the script and approve it again before planning shots.'],'Add cutaways',()=>void send('generate','Adding cutaways',{version:seenVersion,stage:'script-cutaways',cutaways:cutawayCount,force:true},false));
   const completeScript=()=>confirmAi(route,'Generate missing script scenes?',[ `Only the remaining ${missingSeconds}s of narrative will be requested.`, 'Existing script scenes, their narration and dialogue, and registered story identities stay unchanged. Review the complete script before planning shots.'],'Generate missing script scenes',()=>void send('generate','Completing the script',{version:seenVersion,stage:'script-missing',force:true},false));
   const tabIndex=tabs.findIndex(x=>x[0]===tab);
   const nextTab=tabs[tabIndex+1];
@@ -1117,6 +1120,9 @@ export function CreativePlanner({project,document,routes,limits,active,jobs=[],o
       </section>}
       {persisted.draft?.scenes.length?<TimingReviewSummary lastTiming={persisted.lastTiming} scenes={persisted.draft.scenes} plannedFlags={staging?staging.scenes.map(x=>x.planned):persisted.draft.scenes.map(x=>!!x.production?.id)} onOpen={()=>setTab('timing')}/>:null}
       {!draft?needDraft:<>
+        <StoryCheckPanel draft={draft} language={config.language} premise={project.premise} cutaways={config.details?.fields?.['Cutaway scenes']}/>
+        {staging&&!scriptLocked&&draft.scenes.length>=2&&<div className="inline cutaway-add"><label>Cutaway scenes <select value={cutawayCount} onChange={e=>setCutawayCount(Number(e.target.value))} aria-label="How many cutaway scenes">{[1,2,3,4,5,6].map(n=><option key={n} value={n}>{n}</option>)}</select></label>
+          <button type="button" disabled={disabled||stale||configDirty} onClick={addCutaways}>Add cutaways</button><small className="muted">Short scenes in other places, narrated, placed between your scenes.</small></div>}
         {(()=>{const shots=draft.scenes.flatMap((s,i)=>staging&&!staging.scenes[i]?.planned?[]:s.production?.shots??[]);const summary=shotMotionSummary(shots);const quality=effectiveGenerationQuality(config.quality);const images=shots.flatMap(q=>q.sequences??[]).reduce((n,s)=>n+(s.method==='frames'&&s.actions?.some(a=>a.productionMethod==='frames'&&a.visualStates?.length)?s.actions.reduce((sum,a)=>sum+(a.productionMethod==='frames'?a.visualStates?.length??0:0),0):plannedFrames(s,quality).count),0);return <section className="panel form" aria-label="Creative production summary"><h3>Creative production summary</h3><div className="stat-row"><span className="chip">{staging?plannedCount+' of '+staging.scenes.length:draft.scenes.length} {(staging?staging.scenes.length:draft.scenes.length)===1?'scene':'scenes'}{staging?' planned':''}</span><span className="chip">{shots.length} {shots.length===1?'shot':'shots'}</span><span className="chip">{shots.filter(q=>shotMotionSummary([q]).animated).length} animated compositions</span><span className="chip">{shots.filter(q=>shotMotionSummary([q]).still).length} still compositions</span><span className="chip">{summary.movements} movements</span><span className="chip">{images} planned images</span></div><p>{locked?'Creative plan approved':stagePending?'Complete script approval and all scene plans before approving.':blocked?'Resolve creative blockers before approval.':'Review the creative plan before approval.'}</p><small>Planned images and scheduled motion are not proof of generated artwork quality or playback. Verify those in Visuals &amp; Animation.</small></section>;})()}
         <section className="review-hero">
           <span className={'review-status'+(locked?' ok':'')}>{locked?<><Check size={14}/> Approved</>:<><ClipboardCheck size={14}/> Ready for your review</>}</span>

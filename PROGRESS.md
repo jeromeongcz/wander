@@ -1,3 +1,27 @@
+## Add cutaways to an existing script, and more story checks (branch fix/single-place-areas)
+
+- New **Add cutaways** control on the script screen (before the script is approved): choose 1 to 6, confirm, and the AI adds that many 5 to 8 second narrated scenes in other places between the existing scenes (new stage `script-cutaways`). Existing scenes keep their words; the room comes from taking seconds off the longest scenes, so the total length is unchanged. Cutaways have no dialogue and no new speakers, and the script needs approving again.
+- Story check now also flags: cutaways asked for but missing, cutaways over a third of the video, a cutaway with dialogue, flat scene lengths (rhythm), and looks (characters, places, props) not yet approved or locked.
+- Checked: new tests for the insert logic (four) and the checks (two), 129 creative tests and the type check pass; the client builds. Not checked: the new stage with a real AI route end to end (only the compile logic and prompt are tested), and the screen on a phone. Trimming seconds can leave a long speech short of time; the existing timing step reports that.
+
+## Cutaway scenes for any story (branch fix/single-place-areas)
+
+- New **Cutaway scenes** preference in the Story group of the advanced production brief (a number, or words like a few or many; blank or none means no cutaways). The story step then adds about that many 5 to 8 second scenes in different places, each with its own environment, narrated, with no new speaking characters and no key plot beats. Their seconds count inside the total duration.
+- Checked: new test (red, then green), 118 creative tests and the type check pass. Not checked: a real AI story with cutaways; they only appear when the script is written again with the preference set.
+
+## Story check, fixed facts and language hint on the script screen (branch fix/single-place-areas)
+
+- New plain-rules **Story check** above the script (no AI): scenes in a row with the same place and people, a one-environment story, props nobody mentions, cast who never appear, a Filipino-looking story written in English (suggests Filipino or Taglish), and missing fixed facts.
+- The story step now returns **fixed facts** (the plan's continuity field): the genre it chose, names, ages, dates, money amounts and prop conditions. They are kept on a rewrite and passed to scene planning, which already read that field.
+- Not built: automatic fitting of the length. The app already lengthens scenes so every shot has room for its speech and then asks for the script to be approved again; that approval is a safety rule, so I left it.
+- Checked: 5 new tests, 122 creative tests and the type check pass. The browser creative test fails with a Windows file-lock error on its temp database, the same with and without this change. Not looked at on a phone; existing plans show the check but have no fixed facts until the script is written again.
+
+## Creative plan asks for more detail and separate areas (branch fix/single-place-areas)
+
+- Found while reading "The Missing Remittance": the whole story was one environment ("Family home"). The story-writing step now asks for concrete environment detail (layout, fixtures, light) and, when the whole story is in one place, for separate named areas with the same look. It also asks for concrete scene beats and every prop the story needs.
+- The scene-planning step now asks for a specific emotion per scene, every shown or mentioned prop in the shot's objectIds, and continuity with the previous scene. (Props and emotion are empty until this step runs; that was expected, not a bug.)
+- Checked: new prompt test and the 147 creative tests pass. Not checked: what a real AI plan looks like with the new wording; existing projects are unchanged until their script is written again.
+
 ## Narrate this waits in line; Approve and Reject work during a run (branch feature/narration-queue)
 
 - Pressing **Narrate this** while something is being spoken no longer says "already being spoken": the sentence joins a line and starts when the current job ends. The narration shows "N sentences waiting in line".
