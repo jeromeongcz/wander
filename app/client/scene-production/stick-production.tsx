@@ -8,7 +8,7 @@ import {Progress} from '../progress.tsx';
 import {SceneNavigator} from '../scene-navigator.tsx';
 import {ProductionReferences,type ReferenceDesk} from '../production-references.tsx';
 import {SequencePlayer} from './sequence-player.tsx';
-import {AudioEffectsPanel} from './audio-effects-panel.tsx';
+import {AudioEffectsPanel,VisualEffectsPanel} from './audio-effects-panel.tsx';
 import {CaptionsPanel} from './captions-panel.tsx';
 import {ProductionStats} from './production-stats.tsx';
 import {ProductionDialogs} from './production-dialogs.tsx';
@@ -21,15 +21,18 @@ export function StickProduction({production,references}:{production:Production;r
   const {project,sheet,base,fps,busy,act,work,error,status,scene,shot,setScene,setShot,resetScopeFeedback,planning,onPlanShots,statsSlot,online,tab,setTab,preview,timelineSeek,setTimelinePosition}=production;
   const [whole,setWhole]=useState(false);
   const [play,setPlay]=useState<{key:string;data?:Preview;error?:string}>({key:''});
-  const [confirmed,setConfirmed]=useState('');
+  const [confirmed,setConfirmed]=useState(''),[closedKey,setClosedKey]=useState('');
   const [drafts,setDrafts]=useState<Record<string,Stage>>({});
   const preview_=(id:string,stage:Stage|null)=>setDrafts(all=>{const {[id]:_,...rest}=all;return stage?{...rest,[id]:stage}:rest;});
   const shots=sheet?.shots??[];
   const inScene=shots.filter(q=>!scene||scene==='auto'||q.sceneId===scene);
   // With no shot picked, the whole scene (or every scene) is shown; the panels that need one shot use the first.
   const picked=inScene.find(q=>q.id===shot),current=picked??inScene[0];
-  const showWhole=whole||!picked&&tab!=='Approval',edit=picked?[picked]:inScene;
   const decision=sheet?.approvals.shots.find(row=>row.id===current?.id);
+  // Approval is a popup that opens by itself the first time a shot is ready, and can be closed and reopened.
+  const readyKey=current&&decision?.ready&&!decision.approved?current.id:'';
+  const reviewing=!!readyKey&&closedKey!==readyKey;
+  const showWhole=whole||!picked&&!reviewing;
   // A remembered shot or scene that no longer exists is let go.
   useEffect(()=>{if(!shots.length)return;if(scene&&scene!=='auto'&&!inScene.length)setScene('');else if(shot&&!picked)setShot('');},[shots.length,shot,scene]);
   const sceneId=current?.sceneId;
@@ -37,12 +40,12 @@ export function StickProduction({production,references}:{production:Production;r
   const load=()=>{
     let live=true;
     void runLifecycle({begin:()=>setPlay({key}),fail:message=>{if(live)setPlay({key,error:message});},end:()=>{}},async()=>{
-      const data=await request<Preview>(base+'/preview',showWhole?{...(scene?{sceneId}:{all:true}),fps,visualOnly:tab!=='Approval'}:{shotId:current!.id,fps,visualOnly:true});
+      const data=await request<Preview>(base+'/preview',showWhole?{...(scene?{sceneId}:{all:true}),fps,visualOnly:!reviewing}:{shotId:current!.id,fps,visualOnly:true});
       if(live)setPlay({key,data});
     },'The preview could not be built.');
     return()=>{live=false;};
   };
-  useEffect(()=>{if(current&&(tab==='Motion & Animation'||tab==='Approval'))return load();},[key,tab]);
+  useEffect(()=>{if(current&&(tab==='Motion & Animation'||reviewing))return load();},[key,tab,reviewing]);
   // Unsaved edits are drawn over the loaded preview, so the picture follows every input. A combination that cannot be drawn keeps the saved one.
   const edited=useMemo(()=>{
     const data=play.data;
@@ -63,12 +66,12 @@ export function StickProduction({production,references}:{production:Production;r
   const basis=decision?.motionBasis,reviewShown=!showWhole&&play.key===key&&play.data?.motionReviewVersions?.[current?.id??'']===basis;
   const player=<div className="stick-player">
     <div className="audio-cue-actions" role="group" aria-label="Playback scope">
-      {(picked||tab==='Approval')&&<button type="button" aria-pressed={!showWhole} onClick={()=>setWhole(false)}>This shot</button>}
+      {(picked||reviewing)&&<button type="button" aria-pressed={!showWhole} onClick={()=>setWhole(false)}>This shot</button>}
       <button type="button" aria-pressed={showWhole} onClick={()=>setWhole(true)}>{scene?'Whole scene':'All scenes'}</button>
     </div>
-    {edited.failure&&tab!=='Approval'&&<p role="alert" className="error">{edited.failure}</p>}
+    {edited.failure&&!reviewing&&<p role="alert" className="error">{edited.failure}</p>}
     {play.error?<div role="alert"><p className="error">{play.error}</p><button type="button" onClick={()=>void load()}>Retry preview</button></div>
-      :edited.data&&play.key===key?<SequencePlayer data={tab==='Approval'?play.data!:edited.data} format={project.format} title={showWhole?'Scene Preview':'Shot Preview'}/>:<Progress label="Loading preview"/>}
+      :edited.data&&play.key===key?<SequencePlayer data={reviewing?play.data!:edited.data} format={project.format} title={showWhole?'Scene Preview':'Shot Preview'}/>:<Progress label="Loading preview"/>}
   </div>;
   const actionsIn=(stage:unknown)=>(stage as {actions?:unknown[]}|undefined)?.actions?.length??0;
   const counted=(n:number,word:string)=>n+' '+word+(n===1?'':'s');
@@ -94,16 +97,22 @@ export function StickProduction({production,references}:{production:Production;r
       {error&&<p role="alert" className="error" data-production-error>{error}</p>}
       {!current?<div><p className="muted">This scene has no shots yet.</p>
         {planShots&&<button type="button" className="primary" disabled={!online||!!work} onClick={()=>planShots(scene)}>Generate shots in Creative Studio</button>}</div>:<>
-        <h3>{picked||tab==='Approval'||tab==='References'?shotLabel(sheet,current.id)+' · '+current.title:(scene?current.sceneTitle:'All scenes')+' · '+inScene.length+' shots'}</h3>
+        <h3>{picked||tab==='References'?shotLabel(sheet,current.id)+' · '+current.title:(scene?current.sceneTitle:'All scenes')+' · '+inScene.length+' shots'}</h3>
         {tab==='References'&&(references?<ProductionReferences project={project} desk={references} style={sheet.renderingStyle??'Bold Line Stickman'} online={online}/>:<Progress label="Loading references"/>)}
-        {tab==='Motion & Animation'&&<>{player}{picked?<StickStageEditor key={picked.id} production={production} shot={picked} onPreview={preview_} openActions/>
+        {tab==='Motion & Animation'&&<>{!reviewing&&player}{picked?<StickStageEditor key={picked.id} production={production} shot={picked} onPreview={preview_} openActions/>
             :scene?inScene.map(shotFold)
             :[...new Set(inScene.map(q=>q.sceneId))].map((id,at)=>{const own=inScene.filter(q=>q.sceneId===id);
               return <details key={id} className="stage-fold stage-scene"><summary>{foldHead('Scene '+(at+1),own[0]!.sceneTitle,own.reduce((n,q)=>n+q.seconds,0)+'s · '+counted(own.length,'shot')+' · '+counted(own.reduce((n,q)=>n+actionsIn(q.stage),0),'action'))}</summary>
                 <div className="stage-fold-body">{own.map(shotFold)}</div></details>;})}
-          {planShots&&(picked||scene)&&<button type="button" disabled={!online||!!work} onClick={()=>planShots(current.sceneId)}>Regenerate or refine shots in Creative Studio</button>}</>}
-        {tab==='Audio & Effects'&&<>{preview&&<SequencePlayer data={preview} format={project.format} seek={timelineSeek} onPosition={setTimelinePosition}/>}<AudioEffectsPanel production={production}/><CaptionsPanel production={production}/></>}
-        {tab==='Approval'&&<>{player}
+          {planShots&&(picked||scene)&&<button type="button" disabled={!online||!!work} onClick={()=>planShots(current.sceneId)}>Regenerate or refine shots in Creative Studio</button>}
+          <VisualEffectsPanel production={production}/></>}
+        {tab==='Audio'&&<>{preview&&<SequencePlayer data={preview} format={project.format} seek={timelineSeek} onPosition={setTimelinePosition}/>}<AudioEffectsPanel production={production}/></>}
+        {tab==='Captions'&&<>{preview&&<SequencePlayer data={preview} format={project.format} seek={timelineSeek} onPosition={setTimelinePosition}/>}<CaptionsPanel production={production}/></>}
+        {readyKey&&!reviewing&&<button type="button" className="primary" onClick={()=>setClosedKey('')}>Review and approve this shot</button>}
+        {reviewing&&<div className="approval-backdrop" onKeyDown={e=>{if(e.key==='Escape')setClosedKey(readyKey);}}><div className="approval-popup" role="dialog" aria-modal="true" aria-label="Approve this shot">
+          <button type="button" className="approval-close" aria-label="Close" onClick={()=>setClosedKey(readyKey)}>×</button>
+          <h3>{shotLabel(sheet,current.id)+' · '+current.title+' is ready'}</h3>
+          {player}
           <section aria-label="Shot approval">
             <p role="status"><strong>{approval}</strong>{decision?.reason?' · '+decision.reason:''}</p>
             {decision?.ready&&!decision.motionReviewed&&<>
@@ -112,7 +121,7 @@ export function StickProduction({production,references}:{production:Production;r
             </>}
             <button type="button" className="primary" disabled={busy||!decision?.ready||!decision.motionReviewed||decision.approved} onClick={()=>void act('Approving shot','/approve-shots',{shotId:current.id,fps,expectedVersions:{[current.id]:decision?.fingerprint}})}>Approve shot</button>
           </section>
-        </>}
+        </div></div>}
       </>}
     </section>
     <ProductionDialogs production={production}/>

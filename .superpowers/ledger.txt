@@ -1,0 +1,4 @@
+T1 done: traits columns+update; fixed 6 test files with positional INSERT INTO voice_profiles; audio-production-mixing is flaky under load (passes alone).
+T2,T3 done
+T4 done: narrator in narrativeSchema/compileNarrative; narratorOf in staged.mjs
+T5 done: narrator-pick.mjs, autoNarrator in production.mjs (auto marker row @narrator-auto in sequence_voices), offered() carries traits, label 'automatic'. Ruling: marker row instead of new column (positional INSERTs everywhere)

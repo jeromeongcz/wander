@@ -1,3 +1,11 @@
+## Scene Production tabs, approval popup, phone step bar, per-character voices (branch feature/scene-production-tabs)
+
+- **Tabs are now References, Motion & Animation, Audio, Captions.** Captions moved out of Audio into its own tab, and Visual Effects moved from Audio into Motion & Animation. A tab remembered as the old "Audio & Effects" opens References.
+- **Approval is a popup, not a tab.** It opens by itself the first time a shot is ready in a visit (preview, motion review, Approve shot); Close or Esc hides it, and a "Review and approve this shot" button brings it back.
+- **Step bar on a phone:** back arrow on the left, status in the middle, forward arrow on the right, 44 px taps, one row.
+- **Audio:** Character Dialogue sits above Voice profiles. Each character has its own voice choice (the engine comes with the voice, shown beside its name). Buttons are Generate narration, Generate dialogs and Generate missing takes (server accepts `kind` in the audio request).
+- Checked: type check, 36 sequence server tests, the Scene Production browser test (updated for the popup and the new tabs). Not checked: how the phone step bar and the popup look on a real phone; the per-character selects and the two new buttons were not clicked in a browser; other browser tests that still name "Audio & Effects" use an older tab layout and were not run.
+
 ## Narration robustness, time estimate, panel buttons, saved line; cutaways tried on a real story (branch feature/narration-robust)
 
 - **VoxCPM2 keeps going:** text is made plain (curly quotes, the ellipsis character, long dashes) before VoxCPM2 reads it, and a sentence that fails is skipped and reported by name while the others are kept; press Narrate this on the missing ones. The original tokenizer error was never reproduced, so this is a workaround, not a confirmed fix.

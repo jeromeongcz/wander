@@ -2011,6 +2011,7 @@ export function createSequenceProduction({store,creative,imagegen,publish,media,
     let rows=audioRows(id,load(id),scope??{});
     const loaded=load(id);
     if(scope?.speechOnly===true)rows=rows.filter(x=>['narration','dialogue'].includes(x.seq.kind));
+    if(scope?.kind==='narration'||scope?.kind==='dialogue')rows=rows.filter(x=>x.seq.kind===scope.kind);
     if(scope?.cloned===true){
       rows=rows.filter(x=>x.identity&&cloneVersionOf(x.voice));
       if(!rows.length)throw err(409,'No line here uses a cloned voice. Choose your cloned voice as the narrator first.');
