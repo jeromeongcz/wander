@@ -159,3 +159,20 @@ test('create refuses traits it does not know', async t => {
   await assert.rejects(intake.create(await draft(), { ...body, gender: 'robot' }), e => e.status === 400);
   assert.equal(calls.created.length, 0, 'nothing was made in VoiceStudio');
 });
+
+// A transcript much longer than the sample makes the clone speak far too fast and unclearly, so it is refused before anything is made.
+test('a transcript far longer than the sample is refused, and a fitting one is accepted', async t => {
+  const { intake, calls, draft } = await setup(t);
+  const id = await draft();
+  const long = Array.from({ length: 120 }, (_, i) => 'salita' + i).join(' ');
+  await assert.rejects(intake.create(id, { ...body, transcript: long }), e => e.status === 400 && /longer than the sample/i.test(e.message));
+  assert.equal(calls.created.length, 0, 'nothing was made in VoiceStudio');
+  const made = await intake.create(id, body);
+  assert.ok(made.id, 'the draft is still there and a fitting transcript works');
+});
+
+test('the status of a sample says how many words fit', async t => {
+  const { intake, draft } = await setup(t);
+  const status = intake.status(await draft());
+  assert.ok(status.maxWords > 0 && status.maxWords < status.seconds * 6, JSON.stringify(status));
+});

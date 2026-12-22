@@ -123,3 +123,19 @@ test('a Tagalog voice starts a narration in Tagalog', async t => {
   await narration.getByLabel('Title', { exact: true }).waitFor();
   assert.equal(await narration.locator('select').nth(1).inputValue(), 'tl', 'the language follows the voice');
 });
+
+test('words that cannot fit in the sample are flagged and block Create', async t => {
+  const { page } = await open(t, 390, studio());
+  await page.getByLabel('Video or audio file of the voice').setInputFiles(file);
+  const transcript = page.getByLabel(/What is said in the sample/);
+  await transcript.waitFor({ timeout: 30000 });
+  await page.getByLabel('Voice name', { exact: true }).fill('Narrator');
+  await page.getByLabel(/own voice, or I have/).check();
+  const create = page.getByRole('button', { name: 'Create voice' });
+  assert.equal(await create.isDisabled(), false);
+  await transcript.fill(Array.from({ length: 200 }, (_, i) => 'salita' + i).join(' '));
+  await page.getByRole('alert').filter({ hasText: 'longer than the' }).waitFor();
+  assert.equal(await create.isDisabled(), true);
+  await transcript.fill('Hello there, this is a test.');
+  assert.equal(await create.isDisabled(), false);
+});

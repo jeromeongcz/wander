@@ -1,3 +1,9 @@
+## Voice Cloning refuses a transcript that does not fit the sample (branch fix/clone-transcript-length, 2026-12-22)
+
+- Cause of a Tagalog narration that came out as 1 to 2 second mumbles: the voice "Pedro - Tagalog - Male" has an 18 second sample but a 101 word transcript (the whole script), so VoiceStudio worked out a speaking rate of about 5.6 words a second and spoke every sentence far too fast. Normal speech is two to four words a second.
+- Voice Cloning now says how many words fit the sample (at most 5 per second), shows a warning, disables Create and the server refuses the same thing, before anything is made in VoiceStudio. Voices that already exist are not changed.
+- Checked: new server tests, a 390 px browser test, related tests, typecheck.
+
 ## Long VoiceStudio sentences no longer fail with "fetch failed" (branch fix/voicestudio-long-wait, 2026-12-22)
 
 - A Tagalog sentence that takes more than five minutes failed with "fetch failed": Node's built-in fetch stops waiting for a reply after 300 seconds whatever time limit is set (the job failed at 305 s). The default VoiceStudio connection now uses Node's HTTP client, which waits as long as the 20 minute limit or Cancel allows. Forms (recordings for the transcript) go through it too. Tests that pass their own fetch are unchanged.

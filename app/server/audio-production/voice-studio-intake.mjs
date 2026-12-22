@@ -44,6 +44,9 @@ const silencesIn = log => {
  * Turns an uploaded recording or video into one short, level-matched speech sample that lives only in memory.
  * The upload goes to a temporary folder that is always removed before this returns; nothing is kept in the library or the database.
  */
+// People speak about two to four words a second. Many more than that cannot all be in the sample, and a clone made from words that are not in its audio speaks far too fast.
+const MAX_WORDS_PER_SECOND = 5;
+const maxWordsFor = seconds => Math.max(5, Math.floor(seconds * MAX_WORDS_PER_SECOND));
 export function createVoiceStudioIntake({ voiceStudio, profiles, tmpRoot = tmpdir(), ttlMs = 15 * 60_000, now = Date.now, maxBytes = 500 * 1024 * 1024 }) {
   const drafts = new Map(), working = new Set(), creating = new Set();
 
@@ -94,7 +97,7 @@ export function createVoiceStudioIntake({ voiceStudio, profiles, tmpRoot = tmpdi
   /** The cleaned sample for a draft, or null once it has expired or been discarded. */
   const sample = draftId => live(draftId)?.sample ?? null;
   /** Where a draft is: listening, ready (with the transcript) or failed (with why). Null when it has expired or was discarded. */
-  const status = draftId => { const d = live(draftId); return d ? { state: d.state, transcript: d.transcript, error: d.error, seconds: d.seconds, expiresAt: d.expiresAt, guess: d.guess } : null; };
+  const status = draftId => { const d = live(draftId); return d ? { state: d.state, transcript: d.transcript, error: d.error, seconds: d.seconds, maxWords: maxWordsFor(d.seconds), expiresAt: d.expiresAt, guess: d.guess } : null; };
   const whenReady = draftId => drafts.get(draftId)?.done ?? Promise.resolve();
   const discard = draftId => { drafts.delete(draftId); };
   /** Drops expired drafts and any intake folder a crash left behind. A folder in use is never touched. */
@@ -117,6 +120,8 @@ export function createVoiceStudioIntake({ voiceStudio, profiles, tmpRoot = tmpdi
     if (!LANGUAGES[language]) fail(400, 'Choose English or Tagalog.');
     const words = typeof transcript === 'string' ? transcript.trim() : '';
     if (!words || words.length > 10_000) fail(400, 'The transcript is empty. Type what is said in the sample.');
+    const count = words.split(/\s+/).length, allowed = maxWordsFor(draft.seconds);
+    if (count > allowed) fail(400, `The words are longer than the sample: ${count} words for ${Math.round(draft.seconds)} seconds. Keep only what is said in the sample (about ${allowed} words at most), or the cloned voice will speak too fast and be unclear.`);
     if (!consent || consent.confirmed !== true || typeof consent.statement !== 'string' || !consent.statement.trim()) fail(400, 'Confirm that you have permission to use this voice first.');
     if (gender != null && !['male', 'female'].includes(gender)) fail(400, 'The voice must be male, female, or left empty.');
     if (ageGroup != null && !['adult', 'child'].includes(ageGroup)) fail(400, 'The age group must be adult, child, or left empty.');

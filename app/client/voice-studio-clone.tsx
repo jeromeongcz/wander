@@ -5,7 +5,7 @@ import './voice-studio-clone.css';
 
 type Draft = { draftId: string; seconds: number; jobId?: string };
 type Gender = '' | 'male' | 'female'; type Age = '' | 'adult' | 'child';
-type Status = { state: 'listening' | 'ready' | 'failed'; transcript: string; error: string | null; seconds: number; guess?: { gender: Gender | null; ageGroup: Age | null } };
+type Status = { state: 'listening' | 'ready' | 'failed'; transcript: string; error: string | null; seconds: number; maxWords?: number; guess?: { gender: Gender | null; ageGroup: Age | null } };
 const OWN = 'This is my own voice.', GUARDIAN = 'I am this child\u2019s parent or guardian and give permission to clone this voice.';
 const MAX = 500 * 1024 * 1024;
 const kinds: Record<string, string> = { wav: 'audio/wav', mp3: 'audio/mpeg', m4a: 'audio/mp4', flac: 'audio/flac', ogg: 'audio/ogg', mp4: 'video/mp4', mov: 'video/quicktime', webm: 'video/webm' };
@@ -60,7 +60,8 @@ export function VoiceStudioClone({ onCreated }: { onCreated: (name: string) => v
   };
   const cancel = async () => { const id = draft?.draftId; reset(); if (id) await request('/audio-production/voice-studio/intake/' + id, undefined, 'DELETE').catch(() => {}); };
   const ready = status?.state === 'ready';
-  const valid = ready && name.trim() && transcript.trim() && permission && statement.trim() && !busy;
+  const wordCount = transcript.trim() ? transcript.trim().split(/\s+/).length : 0, tooLong = !!status?.maxWords && wordCount > status.maxWords;
+  const valid = ready && name.trim() && transcript.trim() && !tooLong && permission && statement.trim() && !busy;
 
   return <section className="panel voice-studio" aria-labelledby="voice-studio-title">
     <h2 id="voice-studio-title">Voice Cloning</h2>
@@ -87,6 +88,7 @@ export function VoiceStudioClone({ onCreated }: { onCreated: (name: string) => v
       </div>
       {guessed && <p className="muted voice-studio-note">Guessed from the sample, please check.</p>}
       <label>What is said in the sample (fix any mistakes)<textarea rows={5} value={transcript} maxLength={10000} onChange={e => setTranscript(e.target.value)} /></label>
+      {tooLong && <p role="alert" className="audio-error">These {wordCount} words are longer than the {Math.round(status?.seconds ?? 0)} second sample (about {status?.maxWords} words at most). Keep only what is said in the sample, or the cloned voice will speak too fast and be unclear.</p>}
       <label className="voice-studio-check"><input type="checkbox" checked={permission} onChange={e => setPermission(e.target.checked)} /> This is my own voice, or I have the speaker’s permission to clone it.</label>
       <label>Permission statement<input value={statement} maxLength={500} onChange={e => setStatement(e.target.value)} /></label>
       <p className="muted voice-studio-note">The VoiceStudio voice model (OmniVoice) is licensed for non-commercial use.</p>
