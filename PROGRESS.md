@@ -1,3 +1,12 @@
+## Narration robustness, time estimate, panel buttons, saved line; cutaways tried on a real story (branch feature/narration-robust)
+
+- **VoxCPM2 keeps going:** text is made plain (curly quotes, the ellipsis character, long dashes) before VoxCPM2 reads it, and a sentence that fails is skipped and reported by name while the others are kept; press Narrate this on the missing ones. The original tokenizer error was never reproduced, so this is a workaround, not a confirmed fix.
+- **Time estimate:** the Narration screen says how long the missing sentences will take on this computer, from the middle of the last 20 sentences that engine spoke (defaults: VoxCPM2 370 s, VoiceStudio 330 s per sentence, plus about 110 s to load VoxCPM2).
+- **Suggestions panel buttons:** besides Add cutaways it can switch the language to Filipino and open Visual Identity.
+- **The waiting line is saved:** sentences queued with Narrate this are stored (table narration_queue) and start again after a restart. If another heavy job or a lock left by the restart is in the way, it retries every 5 seconds for up to 5 minutes. A stopped server's lock can take up to 60 seconds to go stale when the process id is still alive (only in tests; after a real restart it is replaced at once).
+- **Add cutaways tried for real** on The Missing Remittance with Codex (4 cutaways): 14 scenes, still 217 s; new places Overseas room, Night bus stop, College courtyard, Neighborhood street; each 6 s, narrated, no dialogue; the existing scenes' words unchanged, trimmed to 18–20 s. The script's fixed facts stay empty until the script is written again. It now needs approving again, and speech timing was not rechecked.
+- Checked: new tests for plain text, estimate, panel actions and the saved line pass with the 48 voice and story tests and the type check; the two voxcpm2 install tests fail with or without these changes. Not checked: a real VoxCPM2 run with the skip behaviour, the estimate and buttons on a phone.
+
 ## Suggestions popup after a script is generated (branch feature/story-suggestions-popup)
 
 - When a script is generated or regenerated and saved, a small panel opens at the bottom of the screen with what the Story check found (same findings as the check above the script). If cutaways would help (one place, alike scenes, none yet, flat pacing) it has an **Add cutaways** button; Close dismisses it. It stays quiet when nothing is found, and it is not shown for edits you make yourself. It does not block the page.
