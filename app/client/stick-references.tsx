@@ -30,7 +30,7 @@ export function StickPreview({kind,designs,id,style,label,width=320,setting,form
     try{drawStage(context,width,heightOf(width,format),{seconds:4,stick:{stage,designs,style}} as unknown as Parameters<typeof drawStage>[3],1);setFailed('');}
     catch(e){setFailed(e instanceof Error?e.message:'This reference could not be drawn.');}
   },[kind,designs,id,style,format,JSON.stringify(setting)]);
-  return <><canvas ref={canvas} width={width} height={heightOf(width,format)} role="img" aria-label={label+' reference'} style={fit?{width:'auto',height:'auto',maxWidth:'100%',maxHeight:'calc(100dvh - 160px)',borderRadius:8}:{width:'100%',maxWidth:width,borderRadius:8}}/>{failed&&<p className="message" role="alert">{failed}</p>}</>;
+  return <><canvas ref={canvas} width={width} height={heightOf(width,format)} role="img" aria-label={label+' reference'} style={fit?{width:'auto',height:'auto',maxWidth:'100%',maxHeight:'calc(100dvh - 160px)',borderRadius:8}:{maxWidth:'100%',borderRadius:8}}/>{failed&&<p className="message" role="alert">{failed}</p>}</>;
 }
 export function StickReferences({draft,change,style,design,projectId,designing,format}:{format?:string;designing?:{running:string[];queued:string[]};projectId:string;draft:Draft;change:(next:Draft)=>void;style:string;design:(ids:string[],instruction:string)=>void}){
   const [notes,setNotes]=useState<Record<string,string>>({});

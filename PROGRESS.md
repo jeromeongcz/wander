@@ -1,3 +1,8 @@
+## Reference thumbnails no longer stretched (branch fix/reference-tile-stretch)
+
+- The small reference thumbnails were forced to a 4:3 box, so the new portrait pictures were squeezed wide. They now keep the picture's own shape (up to 280 px tall).
+- Checked: type check, the Scene Production browser test, and a phone-size look (157 by 280, exactly 9:16). Not checked: two-column layout on a real phone, and the Library cards.
+
 ## Reference pictures follow the video's shape (branch fix/reference-preview-ratio)
 
 - The drawn reference pictures (characters, places, props) were always 4:3, so a 9:16 video showed a wide picture and the enlarged popup left empty space. They now take the project's shape (portrait for 9:16, square for 1:1, wide for 16:9), and the enlarged picture is sized to fit the popup and the screen height.
