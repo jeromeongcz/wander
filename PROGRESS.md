@@ -1,3 +1,8 @@
+## Character voices as cards (branch feature/character-voice-cards)
+
+- The Voice Generator's per-character voice section is now a set of cards: a coloured initial, the name, small Female/Male and Online chips from the chosen voice, and Engine and Voice selects with short captions (side by side from 520 px wide, stacked on a phone). The selects keep their full accessible names ("Mara engine", "Mara voice"), and saving is unchanged.
+- Checked: `tsc`, the Scene Production browser test, and a phone-width (390 px) and desktop screenshot of the card markup with the built CSS (no overflow). Not checked: the cards in the real page with real characters, tapping a select on a phone.
+
 ## Filipino lines on an Edge voice could not be generated (branch fix/edge-voice-generate)
 
 - Each such line showed "Engine unavailable" and Generate was blocked: for a non-English project a voice that is not a clone was given the local language engine, which this computer does not have, and the Voice Generator treats a missing engine as blocked. An Edge voice now reports its own engine ("Edge online voice") in any language.
