@@ -1,3 +1,7 @@
+## 2026-12-23: Creative Studio sample pictures (branch feature/style-thumbnails, not merged)
+
+`style-thumbnail.ts` drew one undescribed person on a street for every choice. Artwork styles now show two people at a table at home, and 3D worlds show the same two on a street, in the selected style. Still drawn live by the video renderer; no files added. Checked at 390 and 1280 px on a copy of the data. `browser-rendering-style` and `browser-world3d-selectors` still expected 7 styles and failed since Storytime Stickman was merged; both now expect 8 and pass.
+
 ## 2026-12-23: Storytime Stickman, a style for family-drama videos (merged 2026-12-23)
 
 Asked for after studying a reference video. Own designs; nothing of the reference's characters, name or story is used.
