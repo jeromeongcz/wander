@@ -33,6 +33,15 @@
 
 Limit of A, stated up front: the pose rig is 2D (side and front poses with a facing direction), so the figure is a 3D-looking body driven by 2D joints. Turning the head and body is done by rotating the head and shoulders about the vertical axis, not by a true 3D skeleton. Walking toward or away from the camera is out of scope.
 
+## 2D and 3D kept apart
+
+The two families are separate in the picker, the style data and the code, so neither can break the other:
+- **Picker** (`app/client/creative.tsx`, "Artwork style"): two sections with their own headings and grids, **2D Stickman** (the six current styles, in their current order) and **3D Stickman** (the eight new ones). Today it is one flat grid.
+- **Style data** (`app/shared/rendering-styles.ts`): every entry gets `dimension:'2D'|'3D'`. The six existing entries get `'2D'` and are otherwise untouched. The picker and the planner prompts group by it.
+- **Code**: everything 3D lives in new files under `app/shared/stick/art/3d/` (`person.mjs`, `looks.mjs`, `scenery.mjs`) and the lit node kinds in `render.ts`. The 2D art files (`art.mjs`, `bold-art.mjs`, `person.mjs`...) are not edited. A style's `dimension` selects which folder draws it.
+- **Planner and thumbnails**: the creative-plan prompt names the two families separately, and thumbnails sit in `public/rendering-styles/3d/`.
+- **Tests**: a 2D regression test proves the six flat styles render byte-for-byte as before; a separation test proves no 2D art file imports anything from `art/3d/` (only the dispatcher `art-variant.mjs` does).
+
 ## Global Constraints
 - Existing six styles must render exactly as before: a regression test compares their frames before and after.
 - Drawing stays a pure function of its inputs: no `Math.random`, no clock, frames render correctly out of order (as in the six-style plan).
@@ -41,7 +50,7 @@ Limit of A, stated up front: the pose rig is 2D (side and front poses with a fac
 - Never delete user files or database rows. Existing projects keep their style.
 - Branch `feature/stylized-3d-stickman`, a commit per task, `npm run typecheck` after every task, no merge to `main` without approval, results recorded in `PROGRESS.md`.
 - Phases, stopping for review after each: A = Task 1, B = Tasks 2–3, C = Tasks 4–5 (Sculpted Line 3D live end to end), D = Task 6 (acceptance for it), E = Tasks 7–8 (the other seven looks, in two groups), F = Task 9 (acceptance for all).
-- Existing projects and the six flat styles never change. New styles are never the default.
+- Existing projects and the six flat styles never change. New styles are never the default. 2D and 3D stay separate as described above.
 
 ## Review Focus
 1. WebGL unavailable or context lost while a lit scene is drawn: a clear error, never a black or flat video (as for the six styles).
@@ -70,7 +79,7 @@ Gate: if export differs from preview or cached geometry leaks across frames, sto
 
 ### Task 2: The character, built from the existing rig
 
-**Files:** Create `app/shared/stick/art/stylized3d-person.mjs`. Modify `app/shared/stick/art/art-variant.mjs` (`VariantPerson` chooses it for the new style). Test: `tests/stick-3d-person.test.mjs`.
+**Files:** Create `app/shared/stick/art/3d/person.mjs`. Modify `app/shared/stick/art/art-variant.mjs` (`VariantPerson` and `VariantEnvironment` choose the 3D files when the style's `dimension` is `'3D'`; this is the only edit to 2D-side code). Test: `tests/stick-3d-person.test.mjs`.
 
 **Interfaces:**
 - Consumes: `rigPose(poseState)` (unchanged) and the actor's design colors and look from `lookFor`/`headExtras`.
@@ -81,7 +90,7 @@ Gate: if export differs from preview or cached geometry leaks across frames, sto
 
 ### Task 3: Soft shadow, edge line and materials per actor
 
-**Files:** Modify `stylized3d-person.mjs`, `app/shared/stick/treatment.mjs`. Test: extend `tests/stick-3d-person.test.mjs`.
+**Files:** Modify `3d/person.mjs`, `app/shared/stick/treatment.mjs`. Test: extend `tests/stick-3d-person.test.mjs`.
 
 **Interfaces:** `lookFor3d(styleId)` returns the look record; `artTreatment(styleName, region)` returns the style's palette treatment. Sculpted Line 3D: clean toon bands, thin dark-brown edge (about 0.03 world units), soft warm light, shadow opacity about 0.25.
 
@@ -90,11 +99,11 @@ Gate: if export differs from preview or cached geometry leaks across frames, sto
 
 ### Task 4: Register the styles and pick them
 
-**Files:** Modify `app/shared/rendering-styles.ts` (eight new entries with ids `sculpted-line-3d`, `graphic-novel-3d`, `soft-studio-3d`, `minimal-monochrome-3d`, `paper-model-3d`, `neon-silhouette-3d`, `woodcut-3d`, `low-poly-storybook-3d`; names and descriptions as in the table above; category "3D"; positive and negative wording like the others. Only Sculpted Line 3D is selectable until its look exists: the others are added to the registry in their own tasks), `app/shared/stick/treatment.mjs` (`variantStyleIds`), a thumbnail per style in `public/rendering-styles/`, and any list that enumerates styles for the AI planner prompts. Tests: `tests/rendering-style-baseline.test.mjs` (six becomes seven), `tests/browser-rendering-style.mjs`.
+**Files:** Modify `app/client/creative.tsx` (two sections), `app/shared/rendering-styles.ts` (add `dimension` to every entry; eight new entries with ids `sculpted-line-3d`, `graphic-novel-3d`, `soft-studio-3d`, `minimal-monochrome-3d`, `paper-model-3d`, `neon-silhouette-3d`, `woodcut-3d`, `low-poly-storybook-3d`; names and descriptions as in the table above; category "3D Stickman" with `dimension:'3D'`; positive and negative wording like the others. Only Sculpted Line 3D is selectable until its look exists: the others are added to the registry in their own tasks), `app/shared/stick/treatment.mjs` (`variantStyleIds`), a thumbnail per style in `public/rendering-styles/`, and any list that enumerates styles for the AI planner prompts. Tests: `tests/rendering-style-baseline.test.mjs` (six becomes seven), `tests/browser-rendering-style.mjs`.
 
-**Interfaces:** the style id travels like the six existing ones: project style setting, planner prompts, `buildStage`, `drawSequence`.
+**Interfaces:** the picker shows two sections (2D Stickman, 3D Stickman) built from `dimension`. The style id travels like the six existing ones: project style setting, planner prompts, `buildStage`, `drawSequence`.
 
-- [ ] **Step 1: Tests.** The baseline test now expects the six plus each registered 3D style and that every creative-plan request carries its guidance; the browser test selects Sculpted Line 3D and sees its thumbnail; `an old project keeps its style`.
+- [ ] **Step 1: Tests.** The baseline test now expects the six plus each registered 3D style and that every creative-plan request carries its guidance; the browser test (its selector `[aria-label="Artwork style"] img` is updated for two grids) sees the 2D section with six styles and the 3D section with the registered ones, selects Sculpted Line 3D and sees its thumbnail; `the six 2D styles still appear first and unchanged`; `an old project keeps its style`.
 - [ ] **Step 2–5:** red, implement, green, commit. Bold Line Stickman stays the default.
 
 ### Task 5: Scenery that sits well with lit figures (Sculpted Line 3D)
@@ -116,7 +125,7 @@ Gate: if export differs from preview or cached geometry leaks across frames, sto
 
 ### Task 7: Looks that are only data: Soft Studio 3D, Graphic Novel 3D, Minimal Monochrome 3D, Neon Silhouette 3D
 
-**Files:** Modify `app/shared/stick/art/looks3d.mjs` (the look records, created in Task 3), `treatment.mjs`, `rendering-styles.ts`, thumbnails. Test: `tests/stick-3d-looks.test.mjs`.
+**Files:** Modify `app/shared/stick/art/3d/looks.mjs` (the look records, created in Task 3), `treatment.mjs`, `rendering-styles.ts`, thumbnails. Test: `tests/stick-3d-looks.test.mjs`.
 
 **Interfaces:** each look sets only fields of the existing record. Soft Studio: matte, warm key, wide soft shadow, no edge. Graphic Novel: thick dark edge, hard two-band shading, strong key, angular props, cinematic teal and warm palette (reuses the existing Graphic Novel color treatment). Minimal Monochrome: charcoal grayscale, one selective key light, sparse set (reuses the Monochrome treatment). Neon Silhouette: near-black figures, two colored rim lights, dark street scenery, no fill.
 
@@ -125,7 +134,7 @@ Gate: if export differs from preview or cached geometry leaks across frames, sto
 
 ### Task 8: Looks that add one feature: Paper Model 3D, Woodcut 3D, Low Poly Storybook 3D
 
-**Files:** Modify `render.ts` (flat-shading and texture options), `stylized3d-person.mjs` (layered cut-out mode), `looks3d.mjs`, `rendering-styles.ts`, thumbnails. Tests in `tests/stick-3d-looks.test.mjs`.
+**Files:** Modify `render.ts` (flat-shading and texture options), `3d/person.mjs` (layered cut-out mode), `3d/looks.mjs`, `rendering-styles.ts`, thumbnails. Tests in `tests/stick-3d-looks.test.mjs`.
 
 **Interfaces:** `look.geometry:{segments:number;flat:boolean}` (Low Poly: about 6 segments, flat shaded, subtle faceting); `look.surface:{grain:'none'|'wood';strength:number}` (Woodcut: a deterministic procedural grain tile made from a seeded generator, like the existing paper tile, never random or fetched); `look.layers:{gap:number}` (Paper Model: each limb and the torso drawn as flat cut-out polygons stacked with a small depth gap and a drop shadow between layers, scenery as folded flat planes).
 
