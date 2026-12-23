@@ -1,6 +1,6 @@
 ## Plan: Stylized 3D Stickman (branch docs/stylized-3d-stickman-plan)
 
-- Documentation only: `docs/superpowers/plans/2026-12-23-stylized-3d-stickman.md`. A seventh style drawn as lit, rounded figures by adding two lit shape kinds to the existing Three.js renderer and a new character file driven by the unchanged pose rig. Six tasks in four phases, with an export-parity gate first.
+- Documentation only: `docs/superpowers/plans/2026-12-23-stylized-3d-stickman.md`. Eight 3D stickman looks (Sculpted Line, Graphic Novel, Soft Studio, Minimal Monochrome, Paper Model, Neon Silhouette, Woodcut, Low Poly Storybook) drawn as lit, rounded figures by adding two lit shape kinds to the existing Three.js renderer and a new character file driven by the unchanged pose rig. Nine tasks in six phases, with an export-parity gate first.
 - Nothing is built. Waiting for approval and three look decisions.
 
 ## Preview audio stutter: clips load ahead and are not re-seeked while loading (branch feature/regenerate-buttons)
