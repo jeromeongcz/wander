@@ -20,6 +20,7 @@ export const coverage3d={
   transition:'the 2D overlay after the 3D frame is copied',comic:'the 2D overlay after the 3D frame is copied',
   crowd:'one wide cut-out of the crowd behind the cast',
   view3d:'supported: camera angle, height, distance and field of view inside fixed limits',
+  inserts:'supported as an overlay or full frame drawn after the 3D frame; placing one inside the 3D scene is not supported yet',
 };
 
 const lanes=(actors)=>{

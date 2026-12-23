@@ -1,6 +1,7 @@
 import {soundEvents,soundKinds,soundTracks} from '../../shared/stick/sound-events.mjs';
 import {designNames} from '../creative/stick-design.mjs';
 import {unapprovedDesigns,stageFacts} from '../../shared/stick/designs.mjs';
+import {markEdited,keepEditedInserts} from './insert-edits.mjs';
 import {validateStage} from '../../shared/stick/stage.mjs';
 import {loudness} from '../audio/envelope.mjs';
 import {resolveMaskFrameTimes,visibleMaskRange} from './mask-timing.mjs';
@@ -301,7 +302,8 @@ export function createSequenceProduction({store,creative,imagegen,publish,media,
     if(!edits.size||!draft?.scenes)return draft;
     return {...draft,scenes:draft.scenes.map(scene=>scene.production?{...scene,production:{...scene.production,shots:scene.production.shots.map(shot=>{
       const edit=shot.stage&&edits.get(shot.id);
-      return edit&&edit.base===hash(shot.stage)?{...shot,stage:JSON.parse(edit.stage),stageEdited:true}:shot;
+      if(!edit)return shot;
+      return edit.base===hash(shot.stage)?{...shot,stage:JSON.parse(edit.stage),stageEdited:true}:keepEditedInserts(shot,JSON.parse(edit.stage));
     })}}:scene)};
   }
   function setStickStage(id,body){
@@ -311,6 +313,7 @@ export function createSequenceProduction({store,creative,imagegen,publish,media,
     if(body.stage===null)run('DELETE FROM sequence_stick_stages WHERE project_id=? AND shot_id=?',id,shot.id);
     else{
       const characterIds=shot.characterIds??[];let stage;
+      if(Array.isArray(body.stage?.inserts))body={...body,stage:{...body.stage,inserts:markEdited(body.stage.inserts,shot.stage.inserts)}};
       try{stage=validateStage({...body.stage,...(shot.stage.place&&body.stage?.environment===shot.stage.environment?{place:shot.stage.place}:{})},{characterIds,...stageFacts(draft.stickDesigns,characterIds),seconds:shot.seconds,title:shot.title});}
       catch(e){throw err(400,e.message);}
       run('INSERT INTO sequence_stick_stages VALUES (?,?,?,?) ON CONFLICT(project_id,shot_id) DO UPDATE SET base=excluded.base,stage=excluded.stage',id,shot.id,hash(shot.stage),JSON.stringify(stage));
@@ -399,7 +402,7 @@ export function createSequenceProduction({store,creative,imagegen,publish,media,
       if(!bindings.get(asset.fingerprint)?.approved)asset.assetId=null;
     }
     const links=new Map(all("SELECT plan_id,scene_id FROM creative_scene_keys WHERE project_id=? AND present=1",id).map(x=>[x.plan_id,x.scene_id]));
-    const shots=draft.scenes.flatMap(s=>s.production.shots.map(q=>({id:q.id,sceneId:s.production.id,localSceneId:links.get(s.production.id)??null,sceneTitle:s.title,title:q.title,seconds:q.seconds,sequences:q.sequences??[],motionIntents:q.motionIntents??[],...(q.stage?{stage:q.stage,characterIds:q.characterIds??[],stageEdited:!!q.stageEdited}:{}),
+    const shots=draft.scenes.flatMap(s=>s.production.shots.map(q=>({id:q.id,sceneId:s.production.id,localSceneId:links.get(s.production.id)??null,sceneTitle:s.title,title:q.title,seconds:q.seconds,sequences:q.sequences??[],motionIntents:q.motionIntents??[],...(q.stage?{stage:q.stage,characterIds:q.characterIds??[],stageEdited:!!q.stageEdited,...(q.insertReview?{insertReview:q.insertReview}:{})}:{}),
       cast:[...draft.characters.filter(c=>q.characterIds?.includes(c.identity?.id)).map(c=>({kind:'character',name:c.name})),...(draft.props??[]).filter(o=>q.objectIds?.includes(o.id)).map(o=>({kind:'object',name:o.name})),...(s.environment?[{kind:'background',name:s.environment}]:[])]})));
     const versions=all('SELECT * FROM sequence_frame_versions WHERE project_id=? ORDER BY rowid DESC',id);
     const byVersion=new Map(versions.map(v=>[v.fingerprint+':'+v.original_id,{...v,geometry:JSON.parse(v.geometry)}]));
