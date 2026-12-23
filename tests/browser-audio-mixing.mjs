@@ -85,5 +85,16 @@ test('music is uploaded, dropped, trimmed on its waveform, laid over shots and h
   await card.getByText('4 placements · 1 to fix').waitFor();await rows.nth(3).getByText(/past the end of its shot/).waitFor();await shot('flag');await rows.nth(3).getByRole('button',{name:'Fix'}).click();await edit.getByRole('button',{name:'Shorten to fit'}).click();
   if(await edit.getByRole('button',{name:'Shorten the fades'}).count())await edit.getByRole('button',{name:'Shorten the fades'}).click();await edit.getByRole('button',{name:'Apply'}).click();await edit.waitFor({state:'detached'});assert.ok((await placements()).every(p=>!p.problems.length));
   await rows.nth(0).getByRole('button',{name:'Remove'}).click();await rows.nth(0).getByRole('button',{name:'Remove'}).click();await page.waitForFunction(()=>document.querySelectorAll('.mix-list>li').length===3);
-  await card.getByRole('button',{name:'Add / upload music'}).click();await picker.getByRole('button',{name:/ from Assets$/}).first().waitFor();assert.equal(await picker.getByRole('button',{name:/ from Assets$/}).count(),3,'removing a placement keeps its file');assert.deepEqual(errors,[]);
+  await card.getByRole('button',{name:'Add / upload music'}).click();await picker.getByRole('button',{name:/ from Assets$/}).first().waitFor();assert.equal(await picker.getByRole('button',{name:/ from Assets$/}).count(),3,'removing a placement keeps its file');
+  // A file is renamed where it is picked and where it is used; the ending stays, and every place shows the new name.
+  await picker.getByRole('button',{name:'Rename Gitara.mp3'}).click();await picker.getByLabel('New name').fill('Awit ng Pasko');await picker.getByRole('button',{name:'Save',exact:true}).click();
+  await picker.getByRole('button',{name:'Use Awit ng Pasko.mp3 from Assets'}).waitFor();await shot('rename');await picker.getByRole('button',{name:'Close'}).click();
+  await rows.filter({hasText:'Awit ng Pasko.mp3'}).first().waitFor();assert.equal(await rows.filter({hasText:'Gitara'}).count(),0);
+  await rows.first().getByRole('button',{name:/^Rename /}).click();await rows.first().getByLabel('New name').fill('Tema');await rows.first().getByRole('button',{name:'Cancel'}).click();assert.equal(await rows.filter({hasText:'Tema'}).count(),0,'cancel keeps the name');
+  await rows.first().getByRole('button',{name:/^Rename /}).click();await rows.first().getByLabel('New name').fill('Tema');await rows.first().getByLabel('New name').press('Enter');await rows.filter({hasText:'Tema.mp3'}).first().waitFor();await shot('renamed');
+  // Assets, Audio: every file is one closed row with a music icon, under its new name.
+  await page.getByRole('navigation',{name:'Main navigation'}).getByRole('button',{name:'Assets'}).click();await page.getByRole('tab',{name:'Audio',exact:true}).click();await page.getByRole('tab',{name:'Recordings & audio'}).click();
+  const files=page.locator('details.audio-entry');await files.filter({hasText:'Tema.mp3'}).waitFor();assert.equal(await files.count(),3);assert.equal(await page.locator('details.audio-entry[open]').count(),0,'closed until tapped');assert.equal(await page.locator('details.audio-entry>summary svg').count(),3);
+  await files.filter({hasText:'Tema.mp3'}).locator('summary').first().click();await files.filter({hasText:'Tema.mp3'}).getByRole('button',{name:'Rename or add a note'}).waitFor();
+  assert.deepEqual(errors,[]);
 });

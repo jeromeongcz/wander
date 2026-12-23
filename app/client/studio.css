@@ -2832,7 +2832,11 @@ p.caption-row{display:block}
 .audio-note{color:var(--good);margin:6px 0 0}
 .audio-entries{list-style:none;margin:12px 0 0;padding:0;display:grid;gap:10px}
 .audio-entries>li{border:1px solid var(--border);border-radius:var(--radius-card);padding:10px 12px;display:grid;gap:8px;min-width:0}
-.audio-entry-head{display:flex;flex-wrap:wrap;gap:8px;align-items:center;min-width:0}
+.audio-entry-head{display:flex;gap:10px;align-items:center;min-width:0;min-height:36px;cursor:pointer}
+.audio-entry-head>strong{flex:1;text-align:left}.audio-entry-head>span{flex:none;font-size:12px}
+.audio-entry{color:inherit;font-size:inherit;min-width:0}.audio-entry[open]{display:grid;gap:8px}
+.audio-entry[open]::details-content{display:grid;grid-template-columns:minmax(0,1fr);gap:inherit}
+.audio-entry-facts{display:flex;flex-wrap:wrap;gap:8px}
 .audio-entry-head strong{overflow-wrap:anywhere;min-width:0}
 .audio-entries audio{width:100%;max-width:100%}
 .audio-entry-actions{display:flex;gap:8px}

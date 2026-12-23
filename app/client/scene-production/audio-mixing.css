@@ -11,6 +11,7 @@
 .mix-uploads li,.mix-assets li{display:flex;gap:10px;align-items:center;padding:8px 10px;border:1px solid var(--border);border-radius:10px;min-width:0}
 .mix-uploads li>div,.mix-assets li>div{display:grid;gap:2px;flex:1 1 120px;min-width:0;overflow-wrap:anywhere}
 .mix-uploads svg{flex:none}.mix-assets li{flex-wrap:wrap}.mix-assets audio{flex:1 1 180px;min-width:0;height:36px}
+.mix-rename{display:flex;flex-wrap:wrap;gap:8px;flex:1 1 100%;min-width:0}.mix-rename input{flex:1 1 160px;min-width:0}.mix-rename p{flex:1 1 100%;margin:0}
 .mix-wave{position:relative;height:104px;margin:0 9px;border-radius:8px;background:var(--control,var(--bg));touch-action:none;user-select:none}
 .mix-wave svg{position:absolute;inset:4px 0;width:100%;height:calc(100% - 8px)}
 .mix-wave path{stroke:color-mix(in srgb,var(--fg) 62%,transparent);stroke-width:1;vector-effect:non-scaling-stroke}

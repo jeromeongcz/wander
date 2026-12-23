@@ -7,13 +7,14 @@ import {timeText,type Placement,type PlacementScope} from '../../shared/audio-pl
 import {MusicPicker,type MixAsset,type MixUpload} from './audio-mixing-picker.tsx';
 import {ClipSelection,type ClipDraft} from './audio-mixing-clip.tsx';
 import {mixMime} from './mix-files.ts';
+import {RenameAudio} from './rename-audio.tsx';
 import type {Production} from './use-production.ts';
 import type {SavedPlacement} from './production-types.ts';
 import './audio-mixing.css';
 
 /** Audio tab: MP3s laid over the whole video, a scene or a shot, on top of narration and everything else. */
 export function AudioMixingCard({production}:{production:Production}){
-  const {sheet,busy,act,project,scene,shot,timelinePosition,preview}=production;
+  const {sheet,busy,act,reload,project,scene,shot,timelinePosition,preview}=production;
   const [picking,setPicking]=useState<{replace?:ClipDraft}|null>(null),[editing,setEditing]=useState<{draft:ClipDraft;asset:MixAsset}|null>(null),[removing,setRemoving]=useState('');
   const [assets,setAssets]=useState<MixAsset[]|null>(null),[uploads,setUploads]=useState<MixUpload[]>([]),[problem,setProblem]=useState('');
   const queue=useRef(Promise.resolve()),live=useRef(true);
@@ -75,13 +76,14 @@ export function AudioMixingCard({production}:{production:Production}){
           ?<><button type="button" className="danger" disabled={busy} onClick={()=>{setRemoving('');void change('Removing audio placement','/audio-placement-remove',{id:p.id});}}>Remove</button><button type="button" onClick={()=>setRemoving('')}>Keep</button><small className="muted">The file stays in Assets.</small></>
           :<><button type="button" disabled={busy} onClick={()=>edit(p)}><Pencil size={14} aria-hidden="true"/> {p.problems.length?'Fix':'Edit'}</button>
             <button type="button" disabled={busy} onClick={()=>{const {assetName,assetSeconds,problems,...draft}=p;open(draft);}}  aria-label="Replace audio">Replace</button>
+            {p.assetName&&<RenameAudio id={p.assetId} name={p.assetName} onRenamed={reload}/>}
             <button type="button" disabled={busy} onClick={()=>setRemoving(p.id)}><Trash2 size={14} aria-hidden="true"/> Remove</button></>}</div>
       </li>;})}</ul>}
     {all.length>relevant.length&&<small className="muted">{all.length-relevant.length} more in other scenes and shots. Choose All scenes to see every one.</small>}
     <div className="audio-cue-actions"><button type="button" className="primary" disabled={busy||!sheet.shots.length} onClick={()=>open()}><Plus size={15} aria-hidden="true"/> Add / upload music</button>
       {all.length>0&&<button type="button" disabled={busy} onClick={()=>void hear()}><Play size={14} aria-hidden="true"/> Preview the mix</button>}</div>
     {!picking&&working&&<Progress label={(working.state==='extracting'?'Taking the sound from ':'Uploading ')+working.name} done={working.done} total={working.total}/>}
-    {picking&&<Popup title={picking.replace?'Replace audio':'Add music'} className="mix-popup" onClose={()=>setPicking(null)}><MusicPicker assets={assets} uploads={uploads} problem={problem} onFiles={upload} onPick={pick}/></Popup>}
+    {picking&&<Popup title={picking.replace?'Replace audio':'Add music'} className="mix-popup" onClose={()=>setPicking(null)}><MusicPicker assets={assets} uploads={uploads} problem={problem} onFiles={upload} onPick={pick} onRenamed={()=>Promise.all([load(),reload()])}/></Popup>}
     {editing&&<Popup title={editing.draft.id?'Edit audio placement':'Choose the part to use'} className="mix-popup" onClose={()=>setEditing(null)}>
       <ClipSelection key={editing.asset.id} asset={editing.asset} initial={editing.draft} scenes={scenes} shots={sheet.shots} busy={busy} error={production.error} onChange={draft=>{setEditing(null);open(draft);}} onCancel={()=>setEditing(null)} onApply={save}/></Popup>}
   </details>;

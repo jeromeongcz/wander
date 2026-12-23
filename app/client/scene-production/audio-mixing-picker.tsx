@@ -1,13 +1,14 @@
 import {useState} from 'react';
 import {Check,FileAudio,FileVideo,Upload} from 'lucide-react';
 import {Progress} from '../progress.tsx';
+import {RenameAudio} from './rename-audio.tsx';
 import {timeText} from '../../shared/audio-placements.ts';
 
 export type MixAsset={id:string;name:string;duration:number;mime:string;bytes?:number};
 export type MixUpload={key:string;name:string;video:boolean;state:'waiting'|'sending'|'extracting'|'done'|'failed';done:number;total:number;error?:string;assetId?:string;existing?:boolean};
 
 /** Drop or choose MP3s and videos, several at once, or use an MP3 that is already in Assets. */
-export function MusicPicker({assets,uploads,problem,onFiles,onPick}:{assets:MixAsset[]|null;uploads:MixUpload[];problem:string;onFiles:(files:File[])=>void;onPick:(asset:MixAsset)=>void}){
+export function MusicPicker({assets,uploads,problem,onFiles,onPick,onRenamed}:{assets:MixAsset[]|null;uploads:MixUpload[];problem:string;onFiles:(files:File[])=>void;onPick:(asset:MixAsset)=>void;onRenamed:()=>unknown}){
   const [over,setOver]=useState(false),[find,setFind]=useState('');
   const fresh=new Set(uploads.map(u=>u.assetId)),shown=(assets??[]).filter(a=>a.name.toLowerCase().includes(find.trim().toLowerCase())).sort((a,b)=>Number(fresh.has(b.id))-Number(fresh.has(a.id)));
   return <div className="mix-picker">
@@ -17,7 +18,7 @@ export function MusicPicker({assets,uploads,problem,onFiles,onPick}:{assets:MixA
       <input type="file" multiple aria-label="Choose MP3 or video files" accept=".mp3,.mp4,.m4v,.mov,.webm,audio/mpeg,video/mp4,video/quicktime,video/webm" onChange={e=>{const files=[...e.target.files??[]];e.target.value='';if(files.length)onFiles(files);}}/>
     </label>
     {uploads.length>0&&<ul className="mix-uploads" aria-label="Uploads">{uploads.map(u=>{const asset=assets?.find(a=>a.id===u.assetId);
-      return <li key={u.key} data-state={u.state}>{u.video?<FileVideo size={16} aria-hidden="true"/>:<FileAudio size={16} aria-hidden="true"/>}<div><strong>{u.name}</strong>
+      return <li key={u.key} data-state={u.state}>{u.video?<FileVideo size={16} aria-hidden="true"/>:<FileAudio size={16} aria-hidden="true"/>}<div><strong>{asset?.name??u.name}</strong>
         {u.state==='waiting'&&<small className="muted">Waiting its turn</small>}
         {u.state==='sending'&&<Progress label="Uploading" done={u.done} total={u.total}/>}
         {u.state==='extracting'&&<Progress label="Taking the sound out as an MP3"/>}
@@ -29,7 +30,7 @@ export function MusicPicker({assets,uploads,problem,onFiles,onPick}:{assets:MixA
       {!assets?<Progress label="Reading your saved audio"/>:!shown.length?<p className="muted">{assets.length?'Nothing matches.':'None yet. Upload one above.'}</p>
       :<ul className="mix-assets">{shown.map(a=><li key={a.id}><div><strong>{a.name}</strong><small className="muted">{timeText(a.duration)}</small></div>
         <audio controls preload="none" src={'/api/assets/'+encodeURIComponent(a.id)} aria-label={'Play '+a.name}/>
-        <button type="button" aria-label={'Use '+a.name+' from Assets'} onClick={()=>onPick(a)}>Use</button></li>)}</ul>}
+        <button type="button" aria-label={'Use '+a.name+' from Assets'} onClick={()=>onPick(a)}>Use</button><RenameAudio id={a.id} name={a.name} onRenamed={onRenamed}/></li>)}</ul>}
     </section>
   </div>;
 }
