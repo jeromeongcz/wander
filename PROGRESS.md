@@ -1,4 +1,4 @@
-## 2026-12-23: Storytime Stickman, a style for family-drama videos (branch, not merged)
+## 2026-12-23: Storytime Stickman, a style for family-drama videos (merged 2026-12-23)
 
 Asked for after studying a reference video. Own designs; nothing of the reference's characters, name or story is used.
 
