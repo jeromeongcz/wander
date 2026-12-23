@@ -9,6 +9,7 @@
 - **Also:** sister, brother, niece, nephew and ate now count when the app works out a character's gender, which also picks default voices in new projects.
 - **Baselines** were refreshed on purpose: every difference from the old ones is at edges, from the earlier idle movement, or the skin-coloured hands.
 - **Limits:** descriptions are read by word lists in English with a few Filipino words; a description in Filipino only will mostly fall back to defaults. Five storybook people in 2D still draw at about 13 frames a second on this computer. Medium shots in 3D frame the smaller head slightly looser.
+- **Results:** 598 tests pass, 2 skipped; nine browser suites pass at phone or desktop width; the real export matches the preview within 0.17% in 2D and 3D. Four tests that counted six styles now count seven.
 - **Not checked:** the phone; motion was judged from still frames.
 
 ## Livelier videos: acting, camera, voices, captions, sound and planning (branch feature/livelier-videos, NOT merged, NOT pushed)
