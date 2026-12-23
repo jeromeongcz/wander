@@ -12,6 +12,7 @@ import {VoiceProfilesCard} from './voice-profiles-card.tsx';
 import {ExternalAudioPromptCard} from './external-audio-prompt-card.tsx';
 import {RecordingSourceCard} from './recording-source-card.tsx';
 import {SyncReportCard} from './sync-report-card.tsx';
+import {AudioMixingCard} from './audio-mixing-card.tsx';
 import {effectKind} from '../../shared/sequence-readiness.ts';
 import {revealCue,type Shot} from './production-types.ts';
 
@@ -81,6 +82,7 @@ export function AudioEffectsPanel({production}:{production:Production}){
       <button type="button" className="primary" disabled={busy||!displayAudio.some(a=>!a.hasAudio&&!a.pending)} onClick={()=>void act('Preparing timed audio','/audio',scope)}>Prepare timed audio</button>
       <button type="button" disabled={busy||!scopedShots.length} onClick={makePreview}>Preview scene audio mix</button>
     </div>
+    <AudioMixingCard production={production}/>
     <VoiceGeneratorCard production={production}/>
     <ClonedNarrationCard production={production}/>
     {audioGroups.filter(([kind])=>kind==='dialogue').map(([kind,name])=>kindGroup(kind,name))}

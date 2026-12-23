@@ -1,0 +1,35 @@
+import {useState} from 'react';
+import {Check,FileAudio,FileVideo,Upload} from 'lucide-react';
+import {Progress} from '../progress.tsx';
+import {timeText} from '../../shared/audio-placements.ts';
+
+export type MixAsset={id:string;name:string;duration:number;mime:string;bytes?:number};
+export type MixUpload={key:string;name:string;video:boolean;state:'waiting'|'sending'|'extracting'|'done'|'failed';done:number;total:number;error?:string;assetId?:string;existing?:boolean};
+
+/** Drop or choose MP3s and videos, several at once, or use an MP3 that is already in Assets. */
+export function MusicPicker({assets,uploads,problem,onFiles,onPick}:{assets:MixAsset[]|null;uploads:MixUpload[];problem:string;onFiles:(files:File[])=>void;onPick:(asset:MixAsset)=>void}){
+  const [over,setOver]=useState(false),[find,setFind]=useState('');
+  const fresh=new Set(uploads.map(u=>u.assetId)),shown=(assets??[]).filter(a=>a.name.toLowerCase().includes(find.trim().toLowerCase())).sort((a,b)=>Number(fresh.has(b.id))-Number(fresh.has(a.id)));
+  return <div className="mix-picker">
+    <label className={'mix-drop'+(over?' is-over':'')} onDragOver={e=>{e.preventDefault();setOver(true);}} onDragLeave={()=>setOver(false)} onDrop={e=>{e.preventDefault();setOver(false);const files=[...e.dataTransfer.files];if(files.length)onFiles(files);}}>
+      <Upload size={26} aria-hidden="true"/><strong>Drop MP3s or videos here</strong><span>or tap to choose files. You can add several at once.</span>
+      <small className="muted">From a video, only the sound is kept, as an MP3. The video is deleted.</small>
+      <input type="file" multiple aria-label="Choose MP3 or video files" accept=".mp3,.mp4,.m4v,.mov,.webm,audio/mpeg,video/mp4,video/quicktime,video/webm" onChange={e=>{const files=[...e.target.files??[]];e.target.value='';if(files.length)onFiles(files);}}/>
+    </label>
+    {uploads.length>0&&<ul className="mix-uploads" aria-label="Uploads">{uploads.map(u=>{const asset=assets?.find(a=>a.id===u.assetId);
+      return <li key={u.key} data-state={u.state}>{u.video?<FileVideo size={16} aria-hidden="true"/>:<FileAudio size={16} aria-hidden="true"/>}<div><strong>{u.name}</strong>
+        {u.state==='waiting'&&<small className="muted">Waiting its turn</small>}
+        {u.state==='sending'&&<Progress label="Uploading" done={u.done} total={u.total}/>}
+        {u.state==='extracting'&&<Progress label="Taking the sound out as an MP3"/>}
+        {u.state==='done'&&<small role="status"><Check size={13} aria-hidden="true"/> {u.existing?'Already in Assets':u.video?'Saved as an MP3. The video was removed.':'Saved to Assets'}</small>}
+        {u.state==='failed'&&<small role="alert" className="error">{u.error}</small>}</div>
+        {u.state==='done'&&asset&&<button type="button" className="primary" aria-label={'Use '+asset.name} onClick={()=>onPick(asset)}>Use</button>}</li>;})}</ul>}
+    {problem&&<p role="alert" className="error">{problem}</p>}
+    <section aria-label="MP3s in Assets"><div className="line"><h3>MP3s in Assets</h3>{(assets?.length??0)>5&&<input type="search" aria-label="Find audio" placeholder="Find" value={find} onChange={e=>setFind(e.target.value)}/>}</div>
+      {!assets?<Progress label="Reading your saved audio"/>:!shown.length?<p className="muted">{assets.length?'Nothing matches.':'None yet. Upload one above.'}</p>
+      :<ul className="mix-assets">{shown.map(a=><li key={a.id}><div><strong>{a.name}</strong><small className="muted">{timeText(a.duration)}</small></div>
+        <audio controls preload="none" src={'/api/assets/'+encodeURIComponent(a.id)} aria-label={'Play '+a.name}/>
+        <button type="button" aria-label={'Use '+a.name+' from Assets'} onClick={()=>onPick(a)}>Use</button></li>)}</ul>}
+    </section>
+  </div>;
+}

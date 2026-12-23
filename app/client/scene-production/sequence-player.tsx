@@ -235,6 +235,25 @@ export function SequencePlayer({data,format,seek,onPosition,states,title='Shot P
             }
           }
         }
+        // Audio Mixing placements: one element each, at its own level, with the fades the export cuts from the same numbers.
+        for(const track of data.master?.mix??[]){
+          const soon=t<track.start&&track.start-t<8,on=next<data.seconds&&t>=track.start&&t<track.start+track.duration;if(!soon&&!on)continue;
+          const key='mix:'+track.placementId;used.add(key);
+          let node=activeAudio.get(key);
+          if(!node){node=new Audio(track.src);node.preload='auto';activeAudio.set(key,node);}
+          const offset=track.mediaStart+Math.max(0,t-track.start);
+          // Fetched and moved to its first moment before it is due, so it starts on time.
+          if(node.readyState>=1&&!node.seeking&&Math.abs(node.currentTime-offset)>(node.paused?.03:.2))node.currentTime=offset;
+          node.volume=Math.min(1,Math.max(0,track.volume*cueEnvelopeGain(track.fade,offset)));
+          if(!on||!playing.current){node.pause();continue;}
+          node.playbackRate=settings.current.speed;
+          if(node.paused&&!startingAudio.has(node)){
+            const target=node;startingAudio.add(target);
+            void target.play().catch(e=>{
+              if(!gone&&playing.current&&e?.name!=='AbortError')stop('Preview audio could not play. Check browser audio permissions or retry playback.');
+            }).finally(()=>startingAudio.delete(target));
+          }
+        }
         // Load the next few seconds of recordings ahead of time. Fetching a clip at the moment it should start makes it begin late and then jump.
         const ahead=shotAt(Math.min(t+8,data.seconds-1e-6));
         for(const [i,track] of (ahead?.audio??[]).entries()){
