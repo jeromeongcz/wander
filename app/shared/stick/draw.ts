@@ -4,9 +4,10 @@ import {renderNodes,type View} from './render.ts';
 import {drawTransition} from './transitions.mjs';
 import {effectFor,effectNodes} from './effects.mjs';
 import type {SequenceShot} from '../sequence-frame.ts';
+import {drawGate} from '../stick3d/gate-scene.mjs';
 
 export type Designs={characters:{id:string}[];models:{id:string}[];movements:object[];effects:object[];approved?:Record<string,string>;looks?:Record<string,number>;cast?:(string|undefined)[]};
-export type StickData={stage:{effect?:string;transition?:string};designs:Designs;style:string;speech?:object[];previous?:Omit<StickData,'previous'>&{seconds:number}};
+export type StickData={stage:{effect?:string;transition?:string};designs:Designs;style:string;speech?:object[];world3d?:string|null;previous?:Omit<StickData,'previous'>&{seconds:number}};
 const TRANSITION_SECONDS=.6;
 const limit=(v:number,lo:number,hi:number)=>Math.max(lo,Math.min(hi,v));
 
@@ -36,6 +37,8 @@ function paper(ctx:CanvasRenderingContext2D,w:number,h:number){
 }
 
 function picture(ctx:CanvasRenderingContext2D,w:number,h:number,stick:StickData,seconds:number,time:number,camera?:SequenceShot['camera']){
+  // TEMPORARY Task 1 gate: the reserved world name draws the test world. Task 6 replaces this with the real dispatch.
+  if(stick.world3d==='__gate3d'){drawGate(ctx,w,h,stick,seconds,time);return;}
   const {view,nodes}=buildStage(stick.stage,stick.designs,stick.style,time,seconds,stick.speech??[],w,h);
   let framed:View=view;
   // The saved camera adjustment sits on top of the stage's own camera.
