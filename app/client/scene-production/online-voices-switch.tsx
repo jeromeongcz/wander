@@ -15,5 +15,5 @@ export function OnlineVoicesSwitch({production}:{production:Production}){
     finally{setSaving(false);}
   };
   return <label className="online-voices-switch"><input type="checkbox" checked={enabled} disabled={busy||saving} onChange={event=>void change(event.target.checked)}/>
-    <span><strong>Edge online voices</strong> <small className="muted">{enabled?'On: each line of text is sent to Microsoft to be spoken, and no other voice is used if it fails.':'Off: nothing is sent to Microsoft.'}</small></span></label>;
+    <span><strong>Edge online voices</strong> <small className="muted">{enabled?'On · each line’s text is sent to Microsoft; no other voice if it fails.':'Off · nothing is sent to Microsoft.'}</small></span></label>;
 }

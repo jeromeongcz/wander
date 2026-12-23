@@ -3667,3 +3667,22 @@ dialog.story-suggest[open]{position:fixed;inset:auto 12px 12px auto;z-index:60;b
 .review-toggle .cloned-review-head{margin:2px 0 6px}
 
 .review-toggle .cloned-review .cue-where{display:none}
+
+/* A compact top of the Voice Generator: header, online switch, narrator delivery */
+.sequence-production-panel .voice-generator-card{gap:10px;padding:12px}
+.sequence-production-panel .voice-generator-head{gap:10px}
+.sequence-production-panel .voice-generator-icon{width:30px;height:30px;border-radius:10px}
+.sequence-production-panel .voice-generator-head h3{font-size:16px}
+.sequence-production-panel .voice-generator-head p{font-size:12.5px;line-height:1.35}
+.sequence-production-panel .online-voices-switch{align-items:center;padding:6px 10px;margin:0;gap:8px}
+.sequence-production-panel .online-voices-switch input{margin:0}
+.sequence-production-panel .online-voices-switch strong{font-size:14px}
+.sequence-production-panel .online-voices-switch small{font-size:12px;line-height:1.3}
+.sequence-production-panel .voice-generator-card>.narrator-card{gap:8px;padding:10px 12px}
+.sequence-production-panel .narrator-card h4{font-size:14px}
+.sequence-production-panel .narrator-delivery{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10px}
+.sequence-production-panel .narrator-delivery label{font-size:12px;gap:2px;color:var(--muted,#9a9ab0)}
+.sequence-production-panel .narrator-delivery select{font-size:13px;padding:5px 8px}
+.sequence-production-panel .narrator-card .audio-cue-actions{gap:6px}
+.sequence-production-panel .narrator-card .audio-cue-actions button{min-height:0;padding:6px 12px;font-size:13px}
+.sequence-production-panel .narrator-card>small{font-size:11.5px}
