@@ -1,3 +1,9 @@
+## Review lists folded by scene and shot; the duplicate list removed (branch feature/review-lists-toggles)
+
+- The Voice Generator no longer has its own "New takes waiting for review" list; the review list under it was the same lines twice.
+- "N lines waiting for review" is now a toggle, closed by default, holding the Approve all buttons and then a toggle per scene and, inside each, a toggle per shot (all closed, each with a count). The lines, takes and Approve/Reject buttons are unchanged and sit inside the shot toggles.
+- Checked: `tsc` and the real Missing Remittance page at 390 px (no duplicate list, 10 scenes and 41 shots folded, nothing overflows, opening a scene and a shot shows its line with Approve and Reject). Not checked: approving or rejecting from inside a toggle. The old browser test `tests/browser-voice-clone-video.mjs` was already out of date (it looks for a Scene Editor tab that no longer exists) and hung when I tried it, so it was not run or changed.
+
 ## A hung state request no longer freezes the page's job list (branch fix/state-load-timeout)
 
 - On the phone, "Generate 47 missing voice takes" showed the progress bar but the header said Jobs 0. The server did run the job ("Prepare sequence audio", 47 of 47 lines, 83 s, completed) and lists it, so the page's own state was stale. The page reloads its state one request at a time; a request that hangs for good (a phone switching from Wi-Fi to LTE) kept every later reload waiting. A state request now gives up after 20 s and tries again.
