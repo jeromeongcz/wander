@@ -8,7 +8,7 @@ const fake=()=>{const calls=[];const ctx={calls,globalAlpha:1,fillStyle:'',save(
 const drawn=(kind,progress,previous={})=>{const ctx=fake();drawTransition(ctx,100,50,kind,progress,previous);return ctx.calls};
 
 test('each transition starts on the old picture and ends on the new one',()=>{
-  assert.deepEqual(transitionKinds,['Cut','Fade','Dip to black','Wipe left','Wipe right']);
+  assert.deepEqual(transitionKinds,['Cut','Fade','Dip to black','Wipe left','Wipe right','Flash to white']);
   for(const kind of transitionKinds)assert.deepEqual(drawn(kind,1),[],kind);
   assert.deepEqual(drawn('Cut',0),[]);
   assert.deepEqual(drawn('Fade',0),[['image',1,0,0,100,50]]);

@@ -19,12 +19,25 @@ export function spread(actors,actions){
 const sizes=[[/receipt|notice|slip|statement|schedule|bills?\b|form\b|envelope|document|paper/i,.85],[/\beggs?\b|cup|mug|phone|key|coin|money|note\b|letter/i,.75],[/plate|bowl|tin\b|lunch|box|book|ledger|pot\b|pan\b|bottle|jar|basket|bag|food|rice|bread|fruit/i,1.05]];
 const top=1.15;
 /** The table, desk or counter a designed place already has at a height things can rest on: a wide flat slab with something holding it up. */
-export function surfaceOf(shapes=[]){
+export function surfaceOf(shapes=[],tallest=2.1){
   const boxes=shapes.filter(s=>s.type==='rect'||s.type==='polygon').map(boxOf);
-  const slabs=boxes.filter(([x1,y1,x2,y2])=>x2-x1>=1.6&&x2-x1<=14&&y2-y1<=.7&&y2>=.9&&y2<=2.1&&boxes.some(b=>b[0]>=x1-.2&&b[2]<=x2+.2&&Math.abs(b[3]-y1)<=.25&&b[1]<=.3&&b[3]-b[1]>.4));
+  const slabs=boxes.filter(([x1,y1,x2,y2])=>x2-x1>=1.6&&x2-x1<=14&&y2-y1<=.7&&y2>=.9&&y2<=tallest&&boxes.some(b=>b[0]>=x1-.2&&b[2]<=x2+.2&&Math.abs(b[3]-y1)<=.25&&b[1]<=.3&&b[3]-b[1]>.4));
   const best=slabs.sort((a,b)=>(b[2]-b[0])-(a[2]-a[0]))[0];
   return best?{lo:best[0],hi:best[2],top:best[3]}:null;
 }
+/** Leaves out the place's own table and what is drawn on it, for a style that puts its table in front of everyone. */
+export const withoutTable=(shapes,{lo,hi,top})=>shapes.filter(s=>{const [x1,y1,x2,y2]=boxOf(s);return !(x1>=lo-.3&&x2<=hi+.3&&y1>=-2.2&&y2<=top+(x2-x1>=(hi-lo)*.6?.6:.05));});
+/** On that table papers lie flat, and what someone holds is held by its middle, clear of their face. */
+export function atFrontTable(props,models){
+  return props.map(p=>{
+    const model=models.find(m=>m.id===p.model);if(!model?.shapes.length)return p;
+    const boxes=model.shapes.map(boxOf),low=Math.min(...boxes.map(b=>b[1])),high=Math.max(...boxes.map(b=>b[3]));
+    if(p.holder)return {...p,sink:(low+high)/2*p.scale};
+    return p.front&&Math.abs(p.y+low*p.scale-top)<.01&&sizes[0][0].test(model.name??'')?{...p,flat:.55,y:top-.3-low*p.scale*.55}:p;
+  });
+}
+/** One table wide enough for everyone and everything on it. */
+export const frontTable=(actors,tables)=>({lo:Math.min(-1.4,...actors.map(a=>a.x),...tables.map(t=>t.lo+.6))-1.9,hi:Math.max(1.4,...actors.map(a=>a.x),...tables.map(t=>t.hi-.6))+1.9,top,front:true});
 /** `surface` is the place's own table and `people` where everyone stands: a thing goes on it where it can be seen, near where it was planned. */
 export function setDown(props,models,environment,{surface=null,people=[]}={}){
   const used=[];
@@ -38,7 +51,7 @@ export function setDown(props,models,environment,{surface=null,people=[]}={}){
     if(surface){
       const half=(hi-lo)*scale/2,middle=(lo+hi)/2*scale,free=c=>c-half>=surface.lo&&c+half<=surface.hi&&people.every(x=>Math.abs(x-c)>=.95+half)&&used.every(u=>Math.abs(u.x-c)>=u.half+half+.08);
       const spot=[0,.2,.4,.6,.8,1,1.2,1.4,1.6,1.8].flatMap(d=>[p.x+middle+d,p.x+middle-d]).find(free);
-      if(spot!==undefined){used.push({x:spot,half});return {...p,scale,x:spot-middle,y:surface.top-low*scale,front:false};}
+      if(spot!==undefined){used.push({x:spot,half});return {...p,scale,x:spot-middle,y:surface.top-low*scale,front:!!surface.front};}
     }
     resting.push({lo:p.x+lo*scale,hi:p.x+hi*scale});
     // In front, or the table and the place behind would hide it.

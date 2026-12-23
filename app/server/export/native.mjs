@@ -2,7 +2,7 @@ import {cleanEnvironment,stopCommand} from '../platform.mjs';
 import {cueFadeFilters} from '../../shared/cue-envelope.ts';
 import {sequenceLayerFrames} from '../../shared/sequence-frame.ts';
 import { spawn } from 'node:child_process';
-import { cp,link,writeFile,mkdir,stat } from 'node:fs/promises';
+import { cp,link,rename,writeFile,mkdir,stat } from 'node:fs/promises';
 import { join,dirname,resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { build } from 'esbuild';
@@ -340,6 +340,13 @@ ${mediaMarkup}
       else if(event.code==='process_audio')progress('Mixing scene audio');
     }catch{/* Ignore non-structured renderer lines. */}
   }});
+  // Storytime videos keep one even level from start to end, as phone viewers expect; the picture is copied untouched.
+  if(timed.timeline.some(s=>s.sequence?.stick?.style==='Storytime Stickman')&&(await probe(destination,signal)).streams?.some(t=>t.codec_type==='audio')){
+    progress('Evening out the sound');
+    const even=join(dir,'even.mp4');
+    await operation(formatPath('ffmpeg','FFMPEG'),['-nostdin','-v','error','-i',destination,'-map','0','-c:v','copy','-af','loudnorm=I=-14:TP=-1.5:LRA=7,aresample=48000','-c:a','aac','-b:a','192k','-movflags','+faststart','-y',even],{cwd:dir,signal,timeout:5*60_000});
+    await rename(even,destination);
+  }
   progress('Verifying the MP4');
   const output=await probe(destination,signal),track=output.streams?.find(t=>t.codec_type==='video');
   if(!track||track.width!==w||track.height!==h||track.codec_name!=='h264'||track.avg_frame_rate!==fps+'/1'||

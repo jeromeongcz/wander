@@ -1,6 +1,6 @@
 import {cleanMovements} from '../../shared/stick/movements.mjs';
 import {castHints,storyPeople} from '../../shared/stick/hints.mjs';
-import {storybook} from '../../shared/stick/build.mjs';
+import {drawsPeople} from '../../shared/stick/build.mjs';
 import {resolveProps} from '../../shared/stick/props.mjs';
 import {visibleMaskRange} from './mask-timing.mjs';
 import {fullFrameCompositionIssue,hasBackgroundCoverage,sequenceCameraCapability} from '../../shared/production-capabilities.ts';
@@ -169,7 +169,7 @@ export function compileShots(draft,plan,frames,{sceneId,shotId,allowAudio=false,
   }
   const timeline=assembleShots(source,prepared,{fps});
   // What a stage-drawn shot needs on its own: only the designs it uses, and the shot before it for transitions.
-  const shots=source.scenes.flatMap(scene=>scene.production.shots),all=source.stickDesigns??{},cast=(source.characters??[]).map(c=>c.identity?.id),described=castHints(source.characters),people=style===storybook?storyPeople(source.characters):null;
+  const shots=source.scenes.flatMap(scene=>scene.production.shots),all=source.stickDesigns??{},cast=(source.characters??[]).map(c=>c.identity?.id),described=castHints(source.characters),people=drawsPeople(style)?storyPeople(source.characters):null;
   const stickOf=shot=>{
     const {stage}=shot,actors=new Set((stage.actors??[]).map(a=>a.id)),used=new Set([...[...(stage.objects??[]),...resolveProps(stage.props??[],all.models).props].map(o=>o.model),stage.place,...(stage.inserts??[]).map(i=>i.model)]);
     // Only for someone on screen with no design or chosen look, so every other shot keeps its approval.

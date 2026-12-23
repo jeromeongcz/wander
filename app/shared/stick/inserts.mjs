@@ -1,7 +1,8 @@
 /** Inserts: a drawn paper, phone, sign or card shown over a shot for a few seconds. Data only: the app draws it, nothing is uploaded or generated. */
-export const presets=['document','phone','sign','card','custom'];
+import {behind,drawLive,isScene,lean,page} from './insert-scenes.mjs';
+export const presets=['document','phone','sign','card','notebook','calendar','custom'];
 export const presentations=['overlay','fullFrame'];
-export const phoneLayouts=['message','post','comments'];
+export const phoneLayouts=['message','post','comments','call'];
 export const signStyles=['plain','banner','celebration'];
 export const elementKinds=['rect','text','line','ellipse','stamp','model'];
 const MAX_ITEMS=60;
@@ -63,6 +64,14 @@ export function validateInserts(raw,{seconds,title='',modelIds}={}){
     if(list(r.rows).length>6)fail(`${where} has too many rows (6 at most).`);
     const messages=list(r.messages).slice(0,8).map(x=>({from:x?.from==='me'?'me':'them',text:text(x?.text,140)}));if(messages.length)o.messages=messages;
     const comments=list(r.comments).slice(0,6).map(x=>({author:text(x?.author,30),text:text(x?.text,120)}));if(comments.length)o.comments=comments;
+    if(r.preset==='notebook'&&Number.isInteger(r.mark)&&r.mark>=1&&r.mark<=(o.rows?.length??0))o.mark=r.mark;
+    if(r.preset==='calendar'){
+      if(!(Number.isInteger(r.month)&&r.month>=1&&r.month<=12))fail(`${where} is a calendar and needs a month from 1 to 12.`);
+      o.month=r.month;if(Number.isInteger(r.year)&&r.year>=1900&&r.year<=2200)o.year=r.year;
+      const last=new Date(Date.UTC(o.year??2026,o.month,0)).getUTCDate(),circles=[...new Set(list(r.circles))].slice(0,4);
+      for(const day of circles)if(!(Number.isInteger(day)&&day>=1&&day<=last))fail(`${where} circles day ${day}, which that month does not have.`);
+      if(circles.length)o.circles=circles;
+    }
     if(r.preset==='custom'){
       const items=list(r.items);if(!items.length)fail(`${where} is custom and needs items.`);if(items.length>MAX_ITEMS)fail(`${where} has too many items (${MAX_ITEMS} at most).`);
       o.items=items.map((x,j)=>element(x,reason=>fail(`${where}: ${reason}`),j+1,modelIds));
@@ -83,7 +92,7 @@ export function validateInserts(raw,{seconds,title='',modelIds}={}){
 /** Seconds a viewer needs: about three words a second plus time to notice it. */
 export function readingSeconds(o){
   const {items}=expand(o,true);
-  const n=items.filter(x=>x.kind==='text'||x.kind==='stamp').reduce((sum,x)=>sum+words(x.text),0);
+  const n=items.filter(x=>!x.quiet&&(x.kind==='text'||x.kind==='stamp')).reduce((sum,x)=>sum+words(x.text),0);
   return Math.min(12,1.2+n/3.2);
 }
 
@@ -98,6 +107,7 @@ const rowsOf=(o,x,y,w,gap,size)=>(o.rows??[]).flatMap((r,i)=>[
 /** The drawable elements of an insert in card units and the card's size. Presets are generators; custom uses its own items. `wide` is a landscape frame. */
 export function expand(o,wide=true){
   if(o.preset==='custom')return {size:o.size,items:o.items};
+  if(isScene(o))return page(o,wide);
   let [w,h]=cardSize[o.preset](wide);
   // A paper is only as tall as what is written on it, up to its full size.
   if(o.preset==='document'||(o.preset==='card'&&!o.model)){
@@ -156,7 +166,7 @@ export function checkLayout(o,wide=true){
   let bottom=0;
   items.forEach((it,i)=>{
     if(it.kind!=='text')return;
-    const bold=it.weight==='bold',n=linesFor(it.text,it.size,bold,it.maxWidth),max=it.maxLines??6;
+    const bold=it.weight==='bold',n=linesFor(it.text,it.size,bold,it.maxWidth*(it.hand?1.35:1)),max=it.maxLines??6;
     if(n>max)problems.push(`the text "${String(it.text).slice(0,24)}…" is too long for its space (${n} lines, ${max} allowed); shorten it.`);
     bottom=Math.max(bottom,it.y+(Math.min(n,max)-1)*it.size*1.2);
     let back='#ffffff';for(let j=0;j<i;j++){const b=items[j];if(b.kind==='rect'&&b.fill&&it.x>=b.x-.01&&it.x<=b.x+b.w+.01&&it.y>=b.y&&it.y<=b.y+b.h)back=b.fill;}
@@ -201,7 +211,9 @@ function paint(ctx,item,renderModel){
     case 'ellipse':{ctx.beginPath();ctx.ellipse(item.x,item.y,item.rx,item.ry,0,0,Math.PI*2);if(item.fill){ctx.fillStyle=item.fill;ctx.fill();}if(item.stroke){ctx.strokeStyle=item.stroke;ctx.lineWidth=item.lineWidth;ctx.stroke();}break;}
     case 'line':{ctx.beginPath();ctx.moveTo(item.x,item.y);ctx.lineTo(item.x2,item.y2);ctx.strokeStyle=item.color;ctx.lineWidth=item.lineWidth;if(item.dash)ctx.setLineDash([1,1]);ctx.stroke();break;}
     case 'text':{
-      ctx.fillStyle=item.color;ctx.font=`${item.weight==='bold'?'bold ':''}${item.size}px ${item.mono?'monospace':'Arial, sans-serif'}`;ctx.textAlign=item.align;ctx.textBaseline='alphabetic';
+      ctx.fillStyle=item.color;ctx.font=`${item.weight==='bold'?'bold ':''}${item.size}px ${item.hand?'"Segoe Print", "Bradley Hand", "Comic Sans MS", cursive':item.mono?'monospace':'Arial, sans-serif'}`;ctx.textAlign=item.align;ctx.textBaseline='alphabetic';
+      // Handwriting keeps its one line and is squeezed to fit it.
+      if(item.hand){ctx.fillText(item.text,item.x,item.y,item.maxWidth);break;}
       wrap(ctx,item.text,item.maxWidth).slice(0,item.maxLines??6).forEach((line,i)=>ctx.fillText(line,item.x,item.y+i*item.size*1.2));break;}
     case 'stamp':{
       ctx.translate(item.x,item.y);ctx.rotate(item.angle*Math.PI/180);ctx.font=`bold ${item.size}px Arial, sans-serif`;ctx.textAlign='center';ctx.textBaseline='middle';
@@ -215,12 +227,15 @@ function paint(ctx,item,renderModel){
 export function drawInserts(ctx,w,h,inserts,time,renderModel){
   for(const o of inserts??[]){
     const p=phase(o,time);if(!p)continue;
-    const {x,y,s:fit,cw,ch}=placement(o,w,h),{items}=expand(o,w>=h),full=o.presentation==='fullFrame',s=fit*(.92+.08*p);
+    const {x,y,s:fit,cw,ch}=placement(o,w,h),{items}=expand(o,w>=h),full=o.presentation==='fullFrame',scene=isScene(o),moved=scene?lean(o,time-o.start):{scale:1,turn:0},s=fit*(.92+.08*p)*moved.scale;
     ctx.save();
-    ctx.fillStyle=full?'#0b0b10':'#000000';ctx.globalAlpha=(full?.92:.5)*p;ctx.fillRect(0,0,w,h);
+    if(scene&&full){ctx.globalAlpha=p;behind(ctx,w,h,o);}
+    else{ctx.fillStyle=full?'#0b0b10':'#000000';ctx.globalAlpha=(full?.92:.5)*p;ctx.fillRect(0,0,w,h);}
     ctx.globalAlpha=p;ctx.translate(x+cw*fit/2-cw*s/2,y+ch*fit/2-ch*s/2+(1-p)*h*.05);ctx.scale(s,s);
+    if(moved.turn){ctx.translate(cw/2,ch/2);ctx.rotate(moved.turn);ctx.translate(-cw/2,-ch/2);}
     ctx.shadowColor='rgba(0,0,0,.45)';ctx.shadowBlur=14;ctx.shadowOffsetY=4;
     for(const item of items){paint(ctx,item,renderModel);ctx.shadowColor='transparent';}
+    if(scene)drawLive(ctx,o,w>=h,time-o.start);
     ctx.restore();
   }
 }

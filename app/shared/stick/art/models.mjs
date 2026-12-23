@@ -15,7 +15,7 @@ export function Shape({ shape: { type, color: c, points: p, width, text }, z }) 
 // and a small shape gets a thinner one, so fine print stays readable.
 export function Edge({ shape, z }) {
   const { type, points: p } = shape, art = useArtworkTreatment();
-  if (type === "line" || type === "text") return null;
+  if (type === "line" || type === "text" || shape.plain) return null;
   const [x1, y1, x2, y2] = boxOf(shape), least = Math.min(x2 - x1, y2 - y1), width = 0.08 * art.outline * Math.min(1, least / 0.35);
   if (least < 0.1) return null;
   if (type === "ellipse") return jsx(Oval, { x: p[0], y: p[1], rx: Math.abs(p[2]) + width / 2, ry: Math.abs(p[3]) + width / 2, c: "#1a1723", z });
@@ -31,7 +31,7 @@ export function propCopies(prop, n, t, duration, poses = []) {
   const progress = duration > 0 ? Math.min(1, Math.max(0, t / duration)) : 0, held = prop.holder && poses.find((p) => p.actor.id === prop.holder);
   if (held) {
     const { right, scale } = rigPose(held), lift = (held.actor.y ?? 0) + (held.custom ? held.custom.lift * held.custom.weight : 0);
-    return [{ x: held.x + right.hand[0] * scale, y: right.hand[1] * scale + lift, z: 1.2, rotation: 0, glow: 1 }];
+    return [{ x: held.x + right.hand[0] * scale, y: right.hand[1] * scale + lift - (prop.sink ?? 0), z: 1.2, rotation: 0, glow: 1 }];
   }
   const count = prop.repeat ?? 1, shown = prop.motion === "appear" ? Math.ceil(progress * count) : count;
   return Array.from({ length: shown }, (_, i) => {
@@ -49,7 +49,7 @@ export function Props({ models = [], props = [], t = 0, duration = 1, poses = []
   return props.map((p, n) => {
     const model = models.find((m) => m.id === p.model);
     if (!model) return null;
-    return propCopies(p, n, t, duration, poses).map((at, copy) => jsx("group", { key: n + "-" + copy, position: [at.x, at.y, at.z], rotation: [0, 0, at.rotation], scale: [p.scale, p.scale, 1] }, model.shapes.map((s, i) => {
+    return propCopies(p, n, t, duration, poses).map((at, copy) => jsx("group", { key: n + "-" + copy, position: [at.x, at.y, at.z], rotation: [0, 0, at.rotation], scale: [p.scale, p.scale * (p.flat ?? 1), 1] }, model.shapes.map((s, i) => {
       const z = i * 7e-4;
       const element = s.glow ? jsx(ArtworkTreatmentContext.Provider, { key: i, value: defaultTreatment }, jsx(Glow, { shape: s, z, strength: at.glow }), jsx(Shape, { shape: s, z: z + 3e-4 })) : jsx(Fragment, { key: i }, jsx(Edge, { shape: s, z }), jsx(Shape, { shape: s, z: z + 35e-5 }));
       return s.ambient || s.depth ? jsx("group", { key: i, ambient: s.ambient, depth: s.depth }, element) : element;

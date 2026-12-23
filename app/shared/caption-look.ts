@@ -3,13 +3,13 @@ import {captionLayout,type CaptionPosition,type CaptionSize} from './export-look
 import {phase} from './stick/inserts.mjs';
 import {cueWords,phrases,wordAt,type CaptionMode,type TimedCue} from './caption-words.ts';
 
-export type CaptionPresetId='classic'|'cinematic'|'boldSocial'|'minimal'|'boxed'|'outline';
+export type CaptionPresetId='classic'|'cinematic'|'boldSocial'|'minimal'|'boxed'|'outline'|'storytime';
 export type CaptionLook={enabled:boolean;preset:CaptionPresetId;size:CaptionSize;position:CaptionPosition;
   /** Missing means the whole sentence. */mode?:CaptionMode;/** Karaoke highlight; missing means the default gold. */highlight?:string|null;
   /** Null or missing means the preset's own value. */color?:string|null;background?:number|null;outline?:boolean|null;shadow?:boolean|null};
 export type CaptionCue={start:number;end:number;text:string};
 
-type Preset={id:CaptionPresetId;label:string;weight:number;family:string;color:string;box:string;background:number;outline:boolean;shadow:boolean};
+type Preset={id:CaptionPresetId;label:string;weight:number;family:string;color:string;box:string;background:number;outline:boolean;shadow:boolean;caps?:boolean};
 export const captionPresets:Preset[]=[
   {id:'classic',label:'Classic',weight:600,family:'sans-serif',color:'#f8f8f5',box:'0,0,0',background:.72,outline:false,shadow:false},
   {id:'cinematic',label:'Cinematic',weight:400,family:'serif',color:'#f5efe0',box:'0,0,0',background:0,outline:false,shadow:true},
@@ -17,7 +17,12 @@ export const captionPresets:Preset[]=[
   {id:'minimal',label:'Minimal',weight:500,family:'sans-serif',color:'#ffffff',box:'0,0,0',background:0,outline:false,shadow:true},
   {id:'boxed',label:'Boxed',weight:600,family:'sans-serif',color:'#111111',box:'255,255,255',background:.92,outline:false,shadow:false},
   {id:'outline',label:'Outline',weight:700,family:'sans-serif',color:'#ffffff',box:'0,0,0',background:0,outline:true,shadow:false},
+  {id:'storytime',label:'Storytime',weight:400,family:'Impact, "Arial Narrow", "Roboto Condensed", sans-serif',color:'#ffffff',box:'0,0,0',background:0,outline:true,shadow:false,caps:true},
 ];
+/** What choosing Storytime also sets: a few words at a time, just below the middle of the picture. */
+export const storytimeCaptions:Partial<CaptionLook>={preset:'storytime',mode:'phrase',position:.39};
+/** A style may bring its own captions; anything a person saves wins over them. */
+export const captionsOfStyle=(style?:string):Partial<CaptionLook>[]=>style==='Storytime Stickman'?[storytimeCaptions]:[];
 export const defaultCaptionLook:CaptionLook={enabled:true,preset:'classic',size:'medium',position:'bottom'};
 
 /** The look in use from project, scene and shot settings, in that order; a later level wins field by field. */
@@ -41,6 +46,7 @@ export function captionFont(look:CaptionLook,w:number,h:number){
 /** One caption line, inside the safe area. A line too long for the width is squeezed, never cut. */
 export function drawCaption(ctx:CanvasRenderingContext2D,w:number,h:number,text:string,look:CaptionLook){
   const preset=captionPreset(look.preset),{font,y,maxWidth,css}=captionFont(look,w,h);
+  if(preset.caps)text=text.toUpperCase();
   ctx.save();
   ctx.font=css;ctx.textAlign='center';ctx.textBaseline='middle';
   const box=look.background??preset.background,unedged=look.outline===false;
@@ -70,14 +76,14 @@ export function drawCaptionAt(ctx:CanvasRenderingContext2D,w:number,h:number,cue
   if(mode==='phrase'){const groups=phrases(words);drawCaption(ctx,w,h,groups[wordAt(groups,t)]!.text,look);return;}
   if(mode==='word'){drawCaption(ctx,w,h,words[index]!.text,look);return;}
   drawCaption(ctx,w,h,cue.text,look);
-  const preset=captionPreset(look.preset),{font,y,maxWidth,css}=captionFont(look,w,h);
+  const preset=captionPreset(look.preset),shown=(s:string)=>preset.caps?s.toUpperCase():s,{font,y,maxWidth,css}=captionFont(look,w,h);
   ctx.save();ctx.font=css;ctx.textAlign='left';ctx.textBaseline='middle';
-  const full=ctx.measureText(cue.text).width,squeeze=Math.min(1,(maxWidth-font)/(full||1));
-  const before=words.slice(0,index).map(x=>x.text).join(' '),lead=index?ctx.measureText(before+' ').width:0,wordWidth=ctx.measureText(words[index]!.text).width;
+  const full=ctx.measureText(shown(cue.text)).width,squeeze=Math.min(1,(maxWidth-font)/(full||1));
+  const word=shown(words[index]!.text),before=shown(words.slice(0,index).map(x=>x.text).join(' ')),lead=index?ctx.measureText(before+' ').width:0,wordWidth=ctx.measureText(word).width;
   const x=w/2-full*squeeze/2+lead*squeeze;
   if(look.shadow??preset.shadow){ctx.shadowColor='rgba(0,0,0,.85)';ctx.shadowBlur=font*.18;ctx.shadowOffsetY=font*.06;}
-  if(look.outline??preset.outline){ctx.lineJoin='round';ctx.lineWidth=font*.16;ctx.strokeStyle='#000000';ctx.strokeText(words[index]!.text,x,y,wordWidth*squeeze);}
-  ctx.fillStyle=look.highlight??defaultHighlight;ctx.fillText(words[index]!.text,x,y,wordWidth*squeeze);
+  if(look.outline??preset.outline){ctx.lineJoin='round';ctx.lineWidth=font*.16;ctx.strokeStyle='#000000';ctx.strokeText(word,x,y,wordWidth*squeeze);}
+  ctx.fillStyle=look.highlight??defaultHighlight;ctx.fillText(word,x,y,wordWidth*squeeze);
   ctx.restore();
 }
 
