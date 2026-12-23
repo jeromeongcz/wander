@@ -1046,7 +1046,7 @@ export async function start({port=4318, dir=join(mainDir,'workspace'), developme
       if(seqAction[2]==='cue-direction')return reply(res,200,sequences.setDirection(seqAction[1],body));
       if(seqAction[2]==='audio-levels')return reply(res,200,sequences.setLevel(seqAction[1],body));
       if(seqAction[2]==='stick-stage')return reply(res,200,sequences.setStickStage(seqAction[1],body));
-      if(seqAction[2]==='stick-sounds')return reply(res,200,sequences.setStickSound(seqAction[1],body));
+      if(seqAction[2]==='stick-sounds')return reply(res,200,await sequences.setStickSound(seqAction[1],body));
       if(seqAction[2]==='voice-delivery')return reply(res,200,sequences.setDelivery(seqAction[1],body));
       if(seqAction[2]==='voice-audition'){const sample=await sequences.audition(seqAction[1],body);res.writeHead(200,{'content-type':'audio/wav','content-length':sample.bytes.length,'cache-control':'no-store'});return res.end(sample.bytes);}
       if(seqAction[2]==='audio-accept')return reply(res,200,sequences.acceptAudio(seqAction[1],body));

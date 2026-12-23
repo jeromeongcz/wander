@@ -1,4 +1,5 @@
 import {soundEvents,soundKinds,soundTracks} from '../../shared/stick/sound-events.mjs';
+import {builtInKinds,builtInSound} from '../audio/built-in-sounds.mjs';
 import {designNames} from '../creative/stick-design.mjs';
 import {unapprovedDesigns,stageFacts} from '../../shared/stick/designs.mjs';
 import {markEdited,keepEditedInserts} from './insert-edits.mjs';
@@ -309,6 +310,13 @@ export function createSequenceProduction({store,creative,imagegen,publish,media,
   }
   function setStickStage(id,body){
     load(id);
+    // One time of day for a whole scene, on top of whatever was already changed by hand.
+    if(body?.sceneId){
+      const own=stagedByHand(id,creative.read(id).draft).scenes.find(s=>s.production?.id===body.sceneId)?.production.shots.filter(q=>q.stage)??[];
+      if(!own.length||!['morning','day','sunset','night'].includes(body.time))throw err(400,'Choose a drawn scene and a time of day.');
+      tx(()=>{for(const q of own)setStickStage(id,{shotId:q.id,stage:{...q.stage,time:body.time}});});
+      return {message:'Scene saved. Review its shots again before approval.'};
+    }
     const draft=creative.read(id).draft,shot=draft.scenes.flatMap(s=>s.production?.shots??[]).find(q=>q.id===body?.shotId&&q.stage);
     if(!shot)throw err(404,'Choose a drawn shot.');
     if(body.stage===null)run('DELETE FROM sequence_stick_stages WHERE project_id=? AND shot_id=?',id,shot.id);
@@ -1146,15 +1154,34 @@ export function createSequenceProduction({store,creative,imagegen,publish,media,
     return levels;
   }
   // The audio library is created by its own module, so it is joined at request time; a deleted recording drops out.
-  const stickChoices=id=>Object.fromEntries(all('SELECT s.kind,s.asset_id,s.gain FROM sequence_stick_sounds s JOIN audio_library l ON l.id=s.asset_id WHERE s.project_id=?',id).map(r=>[r.kind,{assetId:r.asset_id,gain:r.gain}]));
-  const stickSoundSheet=(id,draft)=>draft.scenes?.some(s=>s.production?.shots.some(q=>q.stage))?{choices:stickChoices(id),
+  const stickChoices=id=>Object.fromEntries(all('SELECT s.kind,s.asset_id,s.gain,l.duration FROM sequence_stick_sounds s JOIN audio_library l ON l.id=s.asset_id WHERE s.project_id=?',id).map(r=>[r.kind,{assetId:r.asset_id,gain:r.gain,seconds:r.duration}]));
+  const stickSoundSheet=(id,draft)=>draft.scenes?.some(s=>s.production?.shots.some(q=>q.stage))?{choices:stickChoices(id),kinds:soundKinds,music:!!get('SELECT 1 FROM project_music WHERE project_id=?',id),
     library:all("SELECT l.id,a.name FROM audio_library l JOIN assets a ON a.id=l.id WHERE a.mime LIKE 'audio/%' ORDER BY l.created DESC")}:undefined;
   const stickSheet=draft=>({stickDesigns:draft.stickDesigns??{characters:[],models:[],movements:[],effects:[],approved:{}},
     stickCast:draft.characters.map(c=>({id:c.identity?.id,name:c.name})),needsRegeneration:!!draft.scenes?.some(s=>s.production?.shots.some(q=>!q.stage))});
+  /** Gives every kind that has no sound yet the app's own one. The files are made once and shared by all projects. */
+  async function useBuiltInSounds(id){
+    load(id);
+    const chosen=stickChoices(id);
+    for(const kind of builtInKinds.filter(k=>!chosen[k])){
+      const sound=builtInSound(kind),sha=createHash('sha256').update(sound.bytes).digest('hex');
+      let asset=get('SELECT id FROM audio_library WHERE sha256=? AND source_id IS NULL',sha)?.id;
+      if(!asset){
+        asset=randomUUID();await writeFile(join(media,asset),sound.bytes,{mode:0o600,flag:'wx'});
+        try{tx(()=>{
+          run("INSERT INTO assets(id,scene_id,project_id,name,mime,bytes,created,owner) VALUES (?,NULL,NULL,?,?,?,?,'global')",asset,sound.name,'audio/wav',sound.bytes.length,Date.now());
+          run("INSERT INTO audio_library(id,kind,source_id,sha256,duration,sample_rate,channels,status,created,role) VALUES (?,'audio',NULL,?,?,?,1,'ready',?,'original')",asset,sha,sound.seconds,sound.rate,Date.now());
+        });}catch(e){await rm(join(media,asset),{force:true});throw e;}
+      }
+      run('INSERT INTO sequence_stick_sounds VALUES (?,?,?,1) ON CONFLICT(project_id,kind) DO NOTHING',id,kind,asset);
+    }
+    invalidate(id);publish();return {message:'Built-in sounds added. Review the affected shots again before approval.'};
+  }
   function setStickSound(id,body){
+    if(body?.builtIn===true)return useBuiltInSounds(id);
     load(id);
     const {kind,assetId,gain=1}=body??{};
-    if(!soundKinds.includes(kind))throw err(400,'Choose footsteps, engines or rain.');
+    if(!soundKinds.includes(kind))throw err(400,'Choose one of the automatic sounds.');
     if(assetId===null)run('DELETE FROM sequence_stick_sounds WHERE project_id=? AND kind=?',id,kind);
     else{
       if(typeof gain!=='number'||!Number.isFinite(gain)||gain<0||gain>2)throw err(400,'Choose a volume from 0% to 200%.');

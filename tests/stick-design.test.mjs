@@ -103,7 +103,7 @@ test('references are designed through the server, saved, approved by hand, and g
   const sound=(await sheet()).stickSounds.library[0].id;
   for(const kind of ['footstep','rain'])assert.equal((await call(`/projects/${id}/sequences/stick-sounds`,{kind,assetId:sound,gain:.5})).status,200);
   assert.equal((await call(`/projects/${id}/sequences/stick-sounds`,{kind:'rain',assetId:'nope',gain:1})).status,404);
-  assert.deepEqual((await sheet()).stickSounds.choices.rain,{assetId:sound,gain:.5});
+  assert.deepEqual((await sheet()).stickSounds.choices.rain,{assetId:sound,gain:.5,seconds:1});
   const played=await call(`/projects/${id}/sequences/preview`,{sceneId});
   assert.equal(played.status,200,JSON.stringify(played.body).slice(0,300));
   assert.ok(played.body.shots[0].audio.filter(t=>t.src===sound).length>1,JSON.stringify(played.body.shots[0].audio));
