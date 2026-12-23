@@ -5,6 +5,8 @@ const hairColors=['#292332','#5a3b2a','#8a4a24','#3d2b4f','#1f2a33'];
 const trousers=['#334f78','#7a4b52','#3f6650','#5b5470','#8a6a3f'];
 export const hairStyles=['short','long','bun','ponytail','cap','glasses'];
 export function lookFor(id='',place=-1){
+  // What the character's description says comes first; the cast order fills in the rest.
+  if(place&&typeof place==='object'){const {place:at=-1,...described}=place;return {...lookFor(id,at),...described};}
   if(place>=0)return {style:hairStyles[place%hairStyles.length],hair:hairColors[place%hairColors.length],trousers:trousers[place%trousers.length]};
   let h=2166136261;
   for(const char of String(id))h=Math.imul(h^char.charCodeAt(0),16777619)>>>0;

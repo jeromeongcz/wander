@@ -1,7 +1,8 @@
 /** One moment of a shot as flat shapes plus the view. Pure: same inputs, same drawing. */
 import {actorPose} from './motion.mjs';
-import {dressPlace} from './dressing.mjs';
-import {spread,setDown,dine} from './placement.mjs';
+import {dressPlace,boxOf} from './dressing.mjs';
+import {designKey} from './designs.mjs';
+import {spread,setDown,surfaceOf,dine} from './placement.mjs';
 import {resolveProps} from './props.mjs';
 import {findOpening,lidAt,lidShape,Lid,Grip} from './opening.mjs';
 import {cameraPose,framing} from './camera.mjs';
@@ -47,6 +48,9 @@ function Seat({x,y,size}){
  return [jsx(Rect,{x,y:y+.86*size,w:.96*size,h:.2*size,c:ink,z:.66}),jsx(Rect,{x,y:y+.86*size,w:.86*size,h:.11*size,c:wood,z:.661}),
   [-.32,.32].map(leg=>jsx(Rect,{key:leg,x:x+leg*size,y:y+.4*size,w:.11*size,h:.8*size,c:ink,z:.659}))];
 }
+// A picture is redrawn when its design changes, not only when its id does.
+const modelKeys=new WeakMap();
+const modelKey=model=>{if(!model)return '';if(!modelKeys.has(model))modelKeys.set(model,designKey(model));return modelKeys.get(model)};
 const treated=(value,...children)=>jsx(ArtworkTreatmentContext.Provider,{value},...children);
 
 /** With `figures` true it returns only the characters, each alone at x=0, for the 3D world to stand up as cut-outs; otherwise the whole scene. */
@@ -55,11 +59,13 @@ export function buildStage(stage,designs,style,t,seconds,cues,w,h,figures=false)
   const actions=stage.actions??[];
   const objects=(stage.objects??[]).flatMap(object=>{const model=designs.models?.find(m=>m.id===object.model);return model?[{object,model,pose:objectPose(object,model,actions,t)}]:[]});
   const seated=new Map(objects.flatMap(({object,model,pose})=>(object.riders??[]).map(r=>[r.actor,seatPoint(object,model,pose,r.seat)])));
-  const actors=spread((stage.actors??[]).map((actor,i)=>({seed:i+1,...actor,look:designs.looks?.[actor.id]??designs.cast?.indexOf(actor.id)??-1,riding:seated.has(actor.id),head:heads[designs.characters?.find(c=>c.id===actor.id)?.type]})),actions);
+  const actors=spread((stage.actors??[]).map((actor,i)=>({seed:i+1,...actor,look:designs.looks?.[actor.id]??(designs.hints?.[actor.id]?{...designs.hints[actor.id],place:designs.cast?.indexOf(actor.id)??-1}:designs.cast?.indexOf(actor.id)??-1),riding:seated.has(actor.id),head:heads[designs.characters?.find(c=>c.id===actor.id)?.type]})),actions);
   const scene={duration:seconds,actors,actions,cues,objects:objects.map(({object,model})=>({id:object.id,...objectBounds(object,model,actions)})),camera:stage.camera,shot:stage.shot,focus:stage.focus,environment:stage.environment,effect:stage.effect};
   const things=resolveProps(stage.props??[],designs.models);
   const opening=findOpening(things.props,things.models,actors,actions);
   if(opening)things.props=opening.props;
+  // In 3D the place's own table is far behind on the back wall, so things get the app's table beside the people.
+  const own=figures?{}:{surface:surfaceOf(designs.models?.find(m=>m.id===stage.place)?.shapes),people:actors.filter(a=>!a.riding).map(a=>a.x)};
   const meal=dine(setDown(things.props,things.models,stage.environment),things.models,actors,actions);
   const {poses,holders}=interact(meal.actors.map(actor=>{
     const pose=actorPose(actor,scene,t,designs.movements),seat=seated.get(actor.id);
@@ -67,7 +73,8 @@ export function buildStage(stage,designs,style,t,seconds,cues,w,h,figures=false)
     if(actor.seated)return {...pose,sitting:1,face:actor.face};
     return seat?{...pose,x:seat[0],sitting:1,stride:0,movement:null,actor:{...actor,y:seat[1]-1*actor.scale}}:pose;
   }),actions,t,{});
-  const placedProps=setDown(things.props.map((prop,i)=>{const holder=holders[stage.props[i].model];return holder?{...prop,holder}:prop}),things.models,stage.environment);
+  const placedProps=setDown(things.props.map((prop,i)=>{const holder=holders[stage.props[i].model];return holder?{...prop,holder}:prop}),things.models,stage.environment,meal.tables[0]?.cloth?{}:own);
+  const tables=meal.tables[0]?.cloth?meal.tables:placedProps.tables;
   let lid=null,grips=[];
   if(opening){
     const prop=placedProps.props[opening.at],model=things.models.find(m=>m.id===prop.model),pose=poses.find(p=>p.actor.id===opening.actor),state=lidAt(opening.action,t);
@@ -107,11 +114,14 @@ export function buildStage(stage,designs,style,t,seconds,cues,w,h,figures=false)
   things:[...placedProps.props.map((prop,i)=>{
     const holderPose=prop.holder&&poses.find(p=>p.actor.id===prop.holder),cx=holderPose?holderPose.x:prop.x,moving=!!(holderPose||(prop.motion&&prop.motion!=='none'));
     return {id:'prop'+i,model:prop.model,holder:prop.holder??null,moving,depth:stage.props?.[i]?.depth,x:cx,y:0,front:!!prop.front,
-      key:JSON.stringify([prop.model,prop.x-cx,prop.y,prop.scale,prop.motion,moving?Math.round(t*15):0,holderPose?holderPose.actor.id:0]),
+      key:JSON.stringify([prop.model,modelKey(things.models.find(m=>m.id===prop.model)),prop.x-cx,prop.y,prop.scale,prop.motion,moving?Math.round(t*15):0,holderPose?holderPose.actor.id:0]),
       nodes:()=>resolve(treated(environmentLook,jsx(Props,{models:things.models,props:[{...prop,x:prop.x-cx}],t,duration:seconds,poses:poses.map(p=>({...p,x:p.x-cx}))}))).nodes};
   }),...objects.map(({object,model,pose},n)=>({id:object.id,model:object.model,holder:null,depth:object.depth,x:pose.x??object.x,y:0,front:false,
-      key:JSON.stringify([object.id,object.model,pose,Math.round(t*15)],(k,v)=>typeof v==='number'?Math.round(v*1e3)/1e3:v),
-      nodes:()=>resolve(objectElements({...object,x:0},model,{...pose,x:0},n)).nodes}))],
+      key:JSON.stringify([object.id,object.model,modelKey(model),pose,Math.round(t*15)],(k,v)=>typeof v==='number'?Math.round(v*1e3)/1e3:v),
+      nodes:()=>resolve(treated(environmentLook,objectElements({...object,x:0},model,{...pose,x:0},n))).nodes})),
+    // What small things stand on: without it they would hang in the air.
+    ...tables.map((table,i)=>{const cx=(table.lo+table.hi)/2,flat={...table,lo:table.lo-cx,hi:table.hi-cx};
+      return {id:'table'+i,model:'table',holder:null,moving:false,depth:-.35,x:cx,y:0,front:true,key:JSON.stringify(['table',flat]),nodes:()=>resolve(treated(environmentLook,jsx(Table,flat))).nodes};})],
   // The crowd behind the cast, as one picture of its own.
   crowd:stage.crowd&&crowdElements(stage.crowd,t,actors.length+1,style)?{key:JSON.stringify([stage.crowd,Math.round(t*1e3)]),nodes:()=>resolve(treated(environmentLook,crowdElements(stage.crowd,t,actors.length+1,style))).nodes}:null};
   const people=poses.map(person);
@@ -124,8 +134,8 @@ export function buildStage(stage,designs,style,t,seconds,cues,w,h,figures=false)
     stage.time==='night'&&stage.environment!=='room'&&nightSky(),
     stage.environment!=='village'||soft||variant?decor(stage.environment,environmentLook):decor('village',environmentLook),
     // The project's own design of this location stands behind everything placed in it.
-    designs.models?.some(m=>m.id===stage.place)&&jsx(Props,{models:designs.models.map(m=>m.id===stage.place?{...m,shapes:dressPlace(m.shapes,stage.environment)}:m),props:[{model:stage.place,x:0,y:0,scale:1}],t,duration:seconds,poses}),
-    (meal.tables[0]?.cloth?meal.tables:placedProps.tables).map(table=>treated(environmentLook,jsx(Table,table))),
+    designs.models?.some(m=>m.id===stage.place)&&jsx(Props,{models:designs.models.map(m=>m.id===stage.place?{...m,shapes:dressPlace(m.shapes,stage.environment)}:m),props:[{model:stage.place,x:0,y:0,scale:1,place:true}],t,duration:seconds,poses}),
+    tables.map(table=>treated(environmentLook,jsx(Table,table))),
     jsx(Props,{models:things.models,props:placedProps.props,t,duration:seconds,poses}),
     lid&&treated(environmentLook,jsx(Lid,lid),grips.map((grip,i)=>jsx(Grip,{key:i,...grip}))),
     stage.crowd&&treated(environmentLook,crowdElements(stage.crowd,t,actors.length+1,style)),
@@ -139,5 +149,18 @@ comicElements(stage.comic,faces,t,style),
   // A few settings give the sky colour directly, so it is tinted here as well.
   return {view:{x,y,zoom,background:soft?daylight(stage.time,style,artTreatment(style,'environment')).color(background):background},nodes:ambientNodes(nodes,t,{life:stage.life,wind,seed:actors.length},{x,y,zoom})};
 }
-/** The drawn shapes of one designed model on its own, for an insert card. */
-export function modelNodes(model){return resolve(jsx(Props,{models:[model],props:[{model:model.id,x:0,y:0,scale:1,front:false,motion:'none'}],t:0,duration:1,poses:[]})).nodes}
+/** The project's own drawing of this shot's location, for the 3D world to stand up as the back of its set; null when there is none. */
+export function placeOf(stage,designs,style){
+  const model=designs.models?.find(m=>m.id===stage.place);if(!model)return null;
+  const look=artTreatment(style,'environment'),wide=model.shapes.filter(s=>s.type==='rect'&&Math.abs(s.points[2]-s.points[0])>=20);
+  const wall=wide.findLast(s=>boxOf(s)[3]>8)?.color??'#d9d2c4',floor=wide.findLast(s=>boxOf(s)[3]<=.3)?.color??'#9a9184';
+  return {key:modelKey(model)+'|'+style,wall:look.color(wall),floor:look.color(floor),
+    nodes:()=>resolve(treated(look,jsx(Props,{models:[{...model,shapes:dressPlace(model.shapes,stage.environment)}],props:[{model:model.id,x:0,y:0,scale:1,place:true}],t:0,duration:1,poses:[]}))).nodes};
+}
+/** One designed model on its own, filling a picture of w by h pixels: its shapes and the view that fits them. */
+export function modelView(model,w,h){
+  const boxes=[...model.shapes,...(model.parts??[]).flatMap(p=>p.shapes.map(s=>({...s,points:s.points.map((n,i)=>n+(s.type==='ellipse'&&i>1?0:p.pivot[i%2]))})))].map(boxOf);
+  const [x1,y1]=[0,1].map(i=>Math.min(...boxes.map(b=>b[i]))),[x2,y2]=[2,3].map(i=>Math.max(...boxes.map(b=>b[i])));
+  return {view:{x:(x1+x2)/2,y:(y1+y2)/2,zoom:.92*Math.min(w/Math.max(.1,x2-x1),h/Math.max(.1,y2-y1))},
+    nodes:resolve(objectElements({id:model.id,x:0,y:0,scale:1,face:1},{...model,category:'object'},{x:0,y:0,rot:0,partAngles:(model.parts??[]).map(()=>0)},0)).nodes};
+}

@@ -27,6 +27,8 @@ export function treatmentColor(style,color,region='environment'){
 }
 const base={id:'Bold Line Stickman',color:c=>c,outline:1,limbs:1,head:1,rough:false,dotEyes:false,shade:false};
 export const defaultTreatment=Object.freeze(base);
+/** Soft art draws its edges thinner and in warm brown, so shapes shared with the bold styles are softened too. */
+const soft=Object.freeze({...base,id:'Soft Illustrated Stickman',outline:.7,color:c=>c==='#1a1723'?'#453630':c});
 const profiles={
  'Minimal Line Stickman':{outline:.3,limbs:.55,head:.86,dotEyes:true},
  'Hand-Drawn Stickman':{outline:.72,limbs:.82,head:.98,rough:true},
@@ -34,7 +36,7 @@ const profiles={
  'Monochrome Stickman':{outline:.96,limbs:.82,head:.96,shade:true}
 };
 const variants=Object.fromEntries(variantStyleIds.map(id=>[id,Object.fromEntries(['actor','environment'].map(region=>[region,Object.freeze({...base,...profiles[id],id,color:c=>treatmentColor(id,c,region)})]))]));
-export function artTreatment(style,region='environment'){return variants[style]?.[region]??defaultTreatment}
+export function artTreatment(style,region='environment'){return style===soft.id?soft:variants[style]?.[region]??defaultTreatment}
 const silhouette=Object.freeze({...base,color:()=>'#1a1723'});
 export const silhouetteTreatment=()=>silhouette;
 // Grey scenes keep glowing shapes in colour, because those are drawn with the default treatment.

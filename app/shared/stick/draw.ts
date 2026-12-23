@@ -1,5 +1,5 @@
 /** One frame of a stage-drawn shot on the 2D canvas preview and export share: scene, weather, paper and shade. */
-import {buildStage,modelNodes} from './build.mjs';
+import {buildStage,modelView} from './build.mjs';
 import {renderNodes,type View} from './render.ts';
 import {drawTransition} from './transitions.mjs';
 import {effectFor,effectNodes} from './effects.mjs';
@@ -74,8 +74,8 @@ function modelPicture(stick:StickData){
   return (id:string,w:number,h:number,bg:string)=>{
     const model=stick.designs.models.find(m=>m.id===id);if(!model)return null;
     const c=document.createElement('canvas');c.width=Math.round(w*8);c.height=Math.round(h*8);
-    const nodes=modelNodes(model);
-    renderNodes(c.getContext('2d')!,c.width,c.height,{x:0,y:.55,zoom:c.height/1.5,background:bg},nodes as never);return c;
+    const {view,nodes}=modelView(model,c.width,c.height);
+    renderNodes(c.getContext('2d')!,c.width,c.height,{...view,background:bg},nodes as never);return c;
   };
 }
 

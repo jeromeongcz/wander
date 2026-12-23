@@ -16,7 +16,7 @@ export function designKey(design){
 }
 /** IDs of designs these shots draw that are not approved as they look now. A character with no design uses the built-in figure. */
 export function unapprovedDesigns(designs,shots){
-  const used=new Set(shots.flatMap(shot=>{const stage=shot?.stage;return stage?[...(stage.actors??[]).map(a=>a.id),...[...(stage.objects??[]),...resolveProps(stage.props??[],designs?.models).props].map(o=>o.model),stage.place]:[]}));
+  const used=new Set(shots.flatMap(shot=>{const stage=shot?.stage;return stage?[...(stage.actors??[]).map(a=>a.id),...[...(stage.objects??[]),...resolveProps(stage.props??[],designs?.models).props].map(o=>o.model),stage.place,...(stage.inserts??[]).map(i=>i.model)]:[]}));
   const effects=cleanEffects(designs?.effects).filter(e=>shots.some(s=>s?.stage&&(s.stage.effect===e.id||s.stage.effect===e.kind)));
   return [...(designs?.characters??[]),...(designs?.models??[]),...effects].filter(d=>used.has(d.id)&&designs.approved?.[d.id]!==designKey(d)).map(d=>d.id);
 }

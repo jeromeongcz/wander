@@ -77,7 +77,7 @@ test('depth follows a walk in depth over its own time',()=>{
 test('warnings name what the 3D world cannot draw or what looks wrong, and never throw',()=>{
   const text=l=>l.warnings.join('\n');
   assert.match(text(layout3d(base({effect:'rain'}),{seconds:4})),/effect rain/);
-  assert.match(text(layout3d(base({place:'cafe'}),{seconds:4})),/designed location/);
+  assert.equal(text(layout3d(base({place:'cafe'}),{seconds:4})),'','a designed place is shown in 3D, so it needs no warning');
   assert.match(text(layout3d(base({actors:[actor('a',0,{depth:-4}),actor('b',.2,{depth:-4})]}),{seconds:4})),/overlap/);
   assert.match(text(layout3d(base({actors:[actor('a',0,{depth:-4})]}),{seconds:4})),/close to the camera/);
   assert.match(text(layout3d(base({actors:[actor('a',20)]}),{seconds:4})),/offscreen/);

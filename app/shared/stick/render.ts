@@ -29,10 +29,13 @@ function add(parent:THREE.Object3D,node:Node,reuse=false){
   }
   if(node.kind==='text'){
     const sign=document.createElement('canvas');sign.width=960;sign.height=Math.round(960*node.h/node.w);
-    const ctx=sign.getContext('2d')!;ctx.fillStyle=node.background;ctx.fillRect(0,0,sign.width,sign.height);
-    ctx.fillStyle=node.color;ctx.font=`bold ${Math.round(sign.height*.39)}px Arial`;ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillText(node.text,sign.width/2,sign.height/2);
+    const ctx=sign.getContext('2d')!;if(node.background){ctx.fillStyle=node.background;ctx.fillRect(0,0,sign.width,sign.height);}
+    ctx.fillStyle=node.color;ctx.font=`bold ${Math.round(sign.height*.39)}px Arial`;
+    // Letters with no board of their own fill their box as far as its width allows.
+    if(!node.background){const size=sign.height*.82;ctx.font=`bold ${size}px Arial, sans-serif`;ctx.font=`bold ${Math.max(1,Math.floor(size*Math.min(1,sign.width*.97/Math.max(1,ctx.measureText(node.text).width))))}px Arial, sans-serif`;}
+    ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillText(node.text,sign.width/2,sign.height/2);
     const map=new THREE.CanvasTexture(sign);map.colorSpace=THREE.SRGBColorSpace;
-    const label=new THREE.Mesh(new THREE.PlaneGeometry(node.w,node.h),new THREE.MeshBasicMaterial({map}));label.position.set(node.x,node.y,node.z);parent.add(label);return;
+    const label=new THREE.Mesh(new THREE.PlaneGeometry(node.w,node.h),new THREE.MeshBasicMaterial({map,transparent:!node.background,depthWrite:!!node.background,side:THREE.DoubleSide}));label.position.set(node.x,node.y,node.z);parent.add(label);return;
   }
   const opacity=node.kind==='capsule'?1:node.opacity??1;
   const material=reuse?sharedMaterial(node.color,opacity):new THREE.MeshBasicMaterial({color:node.color,side:THREE.DoubleSide,transparent:opacity<1,opacity,depthWrite:opacity===1});

@@ -1,6 +1,6 @@
 /** Vehicles and other moving objects: a model, where it is at a time, and its drawing. */
 import {jsx} from './art/runtime.mjs';
-import {Shape} from './art/models.mjs';
+import {Shape,Edge} from './art/models.mjs';
 import {Rect} from './art/runtime.mjs';
 import {clamp,ease} from './motion.mjs';
 
@@ -53,7 +53,10 @@ export function objectBounds(object,model,actions){
   return {lo:Math.min(...xs)-half,hi:Math.max(...xs)+half,top:Math.max(object.y,...ys)+top+.4,at:t=>({x:objectPose(object,model,actions,t).x,margin:half})};
 }
 export function objectElements(object,model,pose,n){
-  const shapes=list=>list.map((shape,i)=>jsx(Shape,{shape,z:i*.0007})),face=object.face??1;
+  const face=object.face??1;
+  // Letters are turned back when the object faces the other way, so they never read mirrored.
+  const drawn=(shape,z)=>{if(shape.type!=='text'||face>0)return jsx(Shape,{shape,z});const p=shape.points,x=(p[0]+p[2])/2,half=Math.abs(p[2]-p[0])/2;return jsx('group',{position:[x,0,0],scale:[-1,1,1]},jsx(Shape,{shape:{...shape,points:[-half,p[1],half,p[3]]},z}))};
+  const shapes=list=>list.flatMap((shape,i)=>[!shape.glow&&jsx(Edge,{shape,z:i*.0007}),drawn(shape,i*.0007+.00035)]);
   // A vehicle carrying someone is drawn over them, so the hull covers their legs.
   const z=(object.riders?.length?1.6:.4)+n*.02;
   const body=jsx('group',{position:[pose.x,pose.y,z],rotation:[0,0,pose.rot],scale:[object.scale*face,object.scale,1]},
