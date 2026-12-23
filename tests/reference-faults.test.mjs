@@ -56,7 +56,8 @@ test('places are known by name: a mall is lit at night, a closed one is not, a s
 const draft={title:'T',logline:'',characters:[],props:[{id:'jeep',name:'Last jeepney',description:'Leaves'}],environments:[{name:'Jeepney stop',description:'Outside',identity:{id:'e1',fields:{}}}],
   scenes:[{beat:'It leaves',environment:'Jeepney stop',production:{shots:[{stage:stage({objects:[{id:'jeep',model:'jeep',x:0,y:0,scale:1,face:1,riders:[]}],actions:[{subject:'jeep',kind:'drive',start:0,duration:2,targetX:4}]})}]}}]};
 test('the design request says what travels and what belongs outdoors, and the answer keeps the vehicle a vehicle',()=>{
-  const ask=stickDesignPrompt(draft,{ids:['jeep','place-e1'],style:storytime});
+  const ask=stickDesignPrompt(draft,{ids:['jeep','place-e1'],style:storytime,format:'9:16'});
+  assert.match(ask,/tall 9:16/);assert.match(ask,/colours it has in daylight/);assert.match(ask,/leave them out of a place: Last jeepney/);assert.doesNotMatch(stickDesignPrompt(draft,{ids:['jeep']}),/daylight|leave them out of a place/);
   assert.match(ask,/"moves":"drive"/);assert.match(ask,/from the side facing right/);assert.match(ask,/nothing that belongs on an inside wall/);assert.match(ask,/no shine or spot/);
   const out=compileStickDesigns({characters:[],effects:[],models:[{...jeep,parts:[]}]},draft,['jeep']);assert.equal(out.stickDesigns.models[0].category,'land');
 });

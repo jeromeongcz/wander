@@ -34,7 +34,8 @@ export function dressPlace(shapes,environment,rich=false){
   const last=shapes.findLastIndex(wide);
   if(last<0)return shapes;
   const back=shapes.slice(0,last+1),front=shapes.slice(last+1);
-  const wall=back.filter(wide).find(s=>boxOf(s)[3]>4),floor=back.filter(wide).find(s=>boxOf(s)[3]<=.3);
+  // Several wide layers may make the wall; painted marks take the colour of the one in front.
+  const walls=back.filter(wide).filter(s=>boxOf(s)[3]>4),wall=rich?walls.at(-1):walls[0],floor=back.filter(wide).find(s=>boxOf(s)[3]<=.3);
   const added=[],taken=front.map(boxOf);
   if(indoor.includes(environment)&&wall){
     const weave=shade(wall.color,.93);
