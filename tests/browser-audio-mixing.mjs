@@ -72,5 +72,5 @@ test('music is uploaded, dropped, trimmed on its waveform, laid over shots and h
   await card.getByText('4 placements · 1 to fix').waitFor();await rows.nth(3).getByText(/past the end of its shot/).waitFor();await shot('flag');await rows.nth(3).getByRole('button',{name:'Fix'}).click();await edit.getByRole('button',{name:'Shorten to fit'}).click();
   if(await edit.getByRole('button',{name:'Shorten the fades'}).count())await edit.getByRole('button',{name:'Shorten the fades'}).click();await edit.getByRole('button',{name:'Apply'}).click();await edit.waitFor({state:'detached'});assert.ok((await placements()).every(p=>!p.problems.length));
   await rows.nth(0).getByRole('button',{name:'Remove'}).click();await rows.nth(0).getByRole('button',{name:'Remove'}).click();await page.waitForFunction(()=>document.querySelectorAll('.mix-list>li').length===3);
-  await card.getByRole('button',{name:'Add / upload music'}).click();assert.equal(await picker.getByRole('button',{name:/ from Assets$/}).count(),3,'removing a placement keeps its file');assert.deepEqual(errors,[]);
+  await card.getByRole('button',{name:'Add / upload music'}).click();await picker.getByRole('button',{name:/ from Assets$/}).first().waitFor();assert.equal(await picker.getByRole('button',{name:/ from Assets$/}).count(),3,'removing a placement keeps its file');assert.deepEqual(errors,[]);
 });
