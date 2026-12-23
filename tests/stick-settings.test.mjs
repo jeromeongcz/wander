@@ -7,10 +7,10 @@ import {styles} from '../app/shared/stick/build.mjs';
 import {buildPrompt,settingsInput} from '../app/server/creative/schema.mjs';
 import {narrativePrompt} from '../app/server/creative/staged.mjs';
 
-const six=['Bold Line Stickman','Soft Illustrated Stickman','Minimal Line Stickman','Hand-Drawn Stickman','Graphic Novel Stickman','Monochrome Stickman'];
+const six=['Bold Line Stickman','Soft Illustrated Stickman','Minimal Line Stickman','Hand-Drawn Stickman','Graphic Novel Stickman','Monochrome Stickman','Storybook Cartoon'];
 const sentence='Take genre, mood and the kind of video from the idea notes; if the notes do not say, choose them.';
 
-test('the artwork styles are the six the drawing knows, in order',()=>{
+test('the artwork styles are the ones the drawing knows, in order',()=>{
   assert.deepEqual([...renderingStyles],six);
   assert.deepEqual(styles,six);
   for(const name of six)assert.ok(resolveRenderingStyle(name).positive);

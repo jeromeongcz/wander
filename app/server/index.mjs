@@ -1016,7 +1016,7 @@ export async function start({port=4318, dir=join(mainDir,'workspace'), developme
     }
     const seqRoute=idRoute('projects','/sequences').exec(p);
     if(method==='GET'&&seqRoute)return reply(res,200,sequences.inspect(seqRoute[1],{fps:url.searchParams.has('fps')?Number(url.searchParams.get('fps')):undefined}));
-    const seqAction=idRoute('projects','/sequences/(prepare|approve-frames|audio|audio-restore|audio-accept|audio-discard|audio-fit|narration-words|voice-delivery|voice-audition|voice-profile|cue-direction|fix-timing|source-align|source-windows|source-apply|source-clear|audio-levels|stick-sounds|stick-stage|audio-mix|caption-style|caption-cues|voice|voice-override|voice-upgrade|preview|confirm-shot-motion|approve-shots|adjust-motion|attach-layer|landmarks|disable-mouth|production-assets|output-rate|visual-review)').exec(p);
+    const seqAction=idRoute('projects','/sequences/(prepare|approve-frames|audio|audio-restore|audio-accept|audio-discard|audio-fit|narration-words|voice-delivery|voice-audition|voice-profile|cue-direction|fix-timing|source-align|source-windows|source-apply|source-clear|audio-levels|stick-sounds|stick-stage|artwork-style|audio-mix|caption-style|caption-cues|voice|voice-override|voice-upgrade|preview|confirm-shot-motion|approve-shots|adjust-motion|attach-layer|landmarks|disable-mouth|production-assets|output-rate|visual-review)').exec(p);
     if(method==='POST'&&seqAction){
       const body=await jsonBody(req,seqAction[2]==='approve-shots'?104_000:16_384);
       if(seqAction[2]==='visual-review')return reply(res,200,sequences.saveVisualReview(seqAction[1],body));
@@ -1045,6 +1045,7 @@ export async function start({port=4318, dir=join(mainDir,'workspace'), developme
       if(seqAction[2]==='voice-profile')return reply(res,200,sequences.setProfile(seqAction[1],body));
       if(seqAction[2]==='cue-direction')return reply(res,200,sequences.setDirection(seqAction[1],body));
       if(seqAction[2]==='audio-levels')return reply(res,200,sequences.setLevel(seqAction[1],body));
+      if(seqAction[2]==='artwork-style')return reply(res,200,creative.setArtwork(seqAction[1],body));
       if(seqAction[2]==='stick-stage')return reply(res,200,sequences.setStickStage(seqAction[1],body));
       if(seqAction[2]==='stick-sounds')return reply(res,200,await sequences.setStickSound(seqAction[1],body));
       if(seqAction[2]==='voice-delivery')return reply(res,200,sequences.setDelivery(seqAction[1],body));

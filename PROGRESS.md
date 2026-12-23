@@ -1,3 +1,17 @@
+## Storybook Cartoon characters (branch feature/storybook-characters, NOT merged, NOT pushed)
+
+- **Why:** the user liked the places and props but not the characters, was shown three drawn directions with their own cast, and chose B, the storybook cartoon.
+- **What:** a seventh artwork style, "Storybook Cartoon". People have full arms and legs, sleeves, trousers, skirts and dresses, shoes, nine hairstyles, skin tones, glasses, beards, age and build, and faces with their own version of every feeling. The six stickman styles are unchanged, including the thin-limb rule.
+- **From the story's words** (`storyLook` in `hints.mjs`): no AI request is needed. What is not described comes from the place in the cast. A picked ready-made hairstyle or the colours of an AI design still apply.
+- **Same skeleton:** a style can now bring its own proportions (`pose.body`), so walking, sitting, hugging, giving, writing, talking hands, 2D framing and the 3D worlds all work with it. Animals keep their own figure.
+- **Switching a finished project:** Scene Production has "Artwork style" and "3D world" selectors. Changing them keeps the approved script, shot plans and recordings; shots need approving again. Before, a change needed an unlock and made every scene count as unplanned.
+- **Speed:** 2D frames now reuse shapes and colours as the 3D worlds did. On the Intel HD 620 at 720x1280, one person went from 82 to 22 ms (Bold Line) and from 103 to 34 ms (Storybook); five people from 245 to 42 and from 327 to 78 ms. Shapes at the same depth keep their order, which sharing colours had silently changed in 3D cut-outs.
+- **Also:** sister, brother, niece, nephew and ate now count when the app works out a character's gender, which also picks default voices in new projects.
+- **Baselines** were refreshed on purpose: every difference from the old ones is at edges, from the earlier idle movement, or the skin-coloured hands.
+- **Limits:** descriptions are read by word lists in English with a few Filipino words; a description in Filipino only will mostly fall back to defaults. Five storybook people in 2D still draw at about 13 frames a second on this computer. Medium shots in 3D frame the smaller head slightly looser.
+- **Results:** 598 tests pass, 2 skipped; nine browser suites pass at phone or desktop width; the real export matches the preview within 0.17% in 2D and 3D. Four tests that counted six styles now count seven.
+- **Not checked:** the phone; motion was judged from still frames.
+
 ## Livelier videos: acting, camera, voices, captions, sound and planning (branch feature/livelier-videos, NOT merged, NOT pushed)
 
 - **Why:** an assessment of the live project found 41 of 41 shots with a static camera and a hard cut, people who only moved their mouths, a first-person story read by another character's voice, no sound but speech, and one-word captions that vanished over pale faces.

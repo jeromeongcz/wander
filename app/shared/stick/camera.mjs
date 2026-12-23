@@ -16,7 +16,7 @@ function focused(scene,t){
  if(object){const {x,margin}=object.at(t);return {x,top:object.top,head:[x,object.top*.7],size:Math.max(margin,object.top/3),half:margin}}
  const actor=scene.actors.find(a=>a.id===scene.focus)??scene.actors[0];if(!actor)return null;
  const pose=actorPose(actor,scene,t),[dx,dy]=actor.head??[0,3.35],s=actor.scale,lift=(actor.y??0)+pose.altitude;
- return {id:actor.id,x:pose.x,head:[pose.x+dx*s*(pose.face<0?-1:1),lift+dy*s],size:s,top:lift+4.5*s};
+ return {id:actor.id,frame:actor.frame,x:pose.x,head:[pose.x+dx*s*(pose.face<0?-1:1),lift+dy*s],size:s,top:lift+4.5*s};
 }
 /** Medium conversations are cut the way people watch them: whoever speaks, and in a long line a look at the listener. */
 function follow(scene,t){
@@ -43,10 +43,10 @@ export function cameraPose(full,t,width,height){
  const group=scene.shot==='medium'&&scene.actors.length>1&&![...scene.actors,...scene.objects??[]].some(a=>a.id===scene.focus);
  const target=scene.shot&&scene.shot!=='wide'&&!group?focused(scene,t):null;
  if(target){
-  const close=scene.shot==='close',tight=scene.shot==='tight',{size,head}=target,progress=moved;
+  const close=scene.shot==='close',tight=scene.shot==='tight',{size,frame}=target,progress=moved,head=frame&&close?[target.head[0],target.head[1]+(frame.head-3.35)*size]:target.head;
   // Medium shows the whole figure; over-the-shoulder stays tighter.
   const medium=scene.shot==='medium';
-  let zoom=height/(size*(close?3:medium?5.6:tight?width<height?4.7:4:4.2)),x=close?head[0]:target.x,y=close?head[1]:head[1]-(medium?size:.8*size);
+  let zoom=height/(size*(close?frame?.close??3:medium?5.6:tight?(frame?.tight??[4.7,4])[width<height?0:1]:4.2)),x=close?head[0]:target.x,y=close?head[1]:head[1]-(medium?size:.8*size);
   // Two or more standing together are one picture: a medium shot centres them, not whichever one has the focus.
   const xs=scene.actors.filter(q=>!q.riding).map(q=>actorPose(q,scene,t).x),lo=Math.min(...xs),hi=Math.max(...xs);
   if(medium&&xs.length>1&&hi-lo<=4&&hi-lo+3.6*size<=width/zoom&&!scene.objects?.some(o=>o.id===scene.focus))x=(lo+hi)/2;

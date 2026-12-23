@@ -87,6 +87,16 @@ export function stagedStatus(draft,p,config){
  const scenes=draft.scenes.map(s=>{const id=s.production?.id??'',planned=!!id&&compatibleSceneBasis(stage.planned?.[id],draft,s,p,config);return {id,title:s.title,planned,approved:planned&&stage.approvedScenes?.[id]===scenePlanFingerprint(s)};});
  return {scriptApproved:approved,scenes,complete:approved&&scenes.length>0&&scenes.every(s=>s.planned)};
 }
+/** The same plan in another artwork style or 3D world. A shot plan says who does what, not how it is drawn, so what was planned and approved stays so. */
+export function restyledDraft(draft,p,config,nextConfig){
+ const next=structuredClone(draft),stage=next?.stagedPlanning,fields=next?.artDirection?.fields,was=config.renderingStyle,name=nextConfig.renderingStyle;
+ if(name&&name!==was&&fields?.['Art style']&&(fields['Art style']===was||renderingStyles.includes(fields['Art style'])))fields['Art style']=name;
+ if(!stage)return next;
+ const before=stagedStatus(draft,p,config);
+ if(before.scriptApproved)stage.approvedScript=scriptFingerprint(next,p,nextConfig);
+ next.scenes.forEach((s,i)=>{if(before.scenes[i].planned)stage.planned[s.production.id]=sceneBasis(next,s,p,nextConfig);});
+ return next;
+}
 export function retainStaging(previous,next){
  if(!previous?.stagedPlanning)return next;
  return {...next,stagedPlanning:structuredClone(previous.stagedPlanning)};

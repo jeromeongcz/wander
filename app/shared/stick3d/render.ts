@@ -1,6 +1,6 @@
 /** Draws a 3D world with flat characters standing in it as cut-outs, then copies the frame onto the 2D canvas preview and export share. */
 import * as THREE from 'three';
-import {figureScene,disposeFigureScene,releaseSharedShapes,type Node} from '../stick/render.ts';
+import {figureScene,disposeFigureScene,inOrder,releaseSharedShapes,type Node} from '../stick/render.ts';
 import {figureEntry,peekFigure,onRelease,releaseCaches,stats} from './cache.mjs';
 
 /** A flat figure standing in the world: `position` is where its feet are; `foot` is how far the picture extends below the feet. */
@@ -51,7 +51,8 @@ function paint(renderer:THREE.WebGLRenderer,p:Picture){
   target.texture.generateMipmaps=true;target.texture.minFilter=THREE.LinearMipmapLinearFilter;
   const scene=figureScene(p.nodes()),camera=new THREE.OrthographicCamera(-p.w/2/p.zoom,p.w/2/p.zoom,p.h/2/p.zoom,-p.h/2/p.zoom,.1,200);
   camera.position.set(0,p.centerY,100);
-  renderer.setRenderTarget(target);renderer.clear();renderer.render(scene,camera);renderer.setRenderTarget(null);
+  renderer.setOpaqueSort(inOrder);renderer.setRenderTarget(target);renderer.clear();renderer.render(scene,camera);renderer.setRenderTarget(null);
+  renderer.setOpaqueSort(null as unknown as Parameters<typeof renderer.setOpaqueSort>[0]);
   disposeFigureScene(scene);
   return {texture:target.texture,target,dispose:()=>target.dispose()};
 }

@@ -1,20 +1,9 @@
 import { edgeVoice } from '../audio/edge-voice.mjs';
+export { characterGender } from '../../shared/gender.mjs';
 // Choosing a narrator voice from what the story says about the narrator. Pure: it only ranks the voices it is given.
 // shortcut: a system voice's gender comes from a short list of well-known names, so an unknown voice has no gender and is never picked; extend the list when a voice is missed.
 const MALE = ['david', 'mark', 'george', 'james', 'richard', 'ravi', 'guy', 'daniel', 'alex', 'fred', 'tom', 'oliver', 'arthur', 'rishi', 'aaron', 'kal', 'awb', 'rms'];
 const FEMALE = ['zira', 'hazel', 'susan', 'heather', 'samantha', 'victoria', 'karen', 'moira', 'fiona', 'tessa', 'ava', 'allison', 'kate', 'serena', 'veena', 'catherine', 'slt'];
-
-const FEMALE_WORDS = /\b(she|her|hers|woman|women|girl|mother|mom|mum|aunt|auntie|grandmother|grandma|lola|nanay|tita|babae|daughter|wife|lady|mrs|ms)\b/gi;
-const MALE_WORDS = /\b(he|him|his|man|men|boy|father|dad|uncle|grandfather|grandpa|lolo|tatay|kuya|tito|lalaki|son|husband|mr|sir)\b/gi;
-/**
- * 'male' or 'female' from what the story says about a character (name, description and appearance), else null.
- * shortcut: counts gendered words, so a character written without any of them has no gender; the voice is then chosen by hand.
- */
-export function characterGender(character) {
-  const text = [character?.name, character?.description, ...Object.values(character?.identity?.fields ?? {})].filter(x => typeof x === 'string').join(' ');
-  const female = (text.match(FEMALE_WORDS) ?? []).length, male = (text.match(MALE_WORDS) ?? []).length;
-  return female > male ? 'female' : male > female ? 'male' : null;
-}
 
 /** 'male' or 'female' for a system voice id such as 'win:Microsoft Zira Desktop' or 'cmu_us_slt', else null. */
 export function systemVoiceGender(id) {

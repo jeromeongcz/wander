@@ -13,14 +13,18 @@ export type View={x:number;y:number;zoom:number;background:string};
 
 let renderer:THREE.WebGLRenderer|null=null;
 
-/** Shapes and materials a figure scene shares between frames, so drawing a figure does not rebuild them. */
+/** Shapes and materials shared between frames, so drawing the next one does not rebuild them. */
 const shared={materials:new Map<string,THREE.MeshBasicMaterial>(),circle:null as THREE.CircleGeometry|null,plane:null as THREE.PlaneGeometry|null};
+/** Shapes at the same depth are painted in the order they were made. Three.js would order them by colour once colours are shared. */
+export const inOrder=(a:{id:number;renderOrder:number},b:{id:number;renderOrder:number})=>a.renderOrder-b.renderOrder||a.id-b.id;
 export function releaseSharedShapes(){for(const m of shared.materials.values())m.dispose();shared.materials.clear();shared.circle?.dispose();shared.plane?.dispose();shared.circle=shared.plane=null;}
 function sharedMaterial(color:string,opacity:number){
   const key=color+'|'+opacity;let m=shared.materials.get(key);
   if(!m){m=new THREE.MeshBasicMaterial({color,side:THREE.DoubleSide,transparent:opacity<1,opacity,depthWrite:opacity===1});shared.materials.set(key,m);}
   return m;
 }
+/** A plain rectangle: walls, floors, tiles and furniture, which one shared square can draw. */
+const upright=(p:Point[])=>p.length===4&&(p[0]![1]===p[1]![1]&&p[1]![0]===p[2]![0]&&p[2]![1]===p[3]![1]&&p[3]![0]===p[0]![0]);
 function add(parent:THREE.Object3D,node:Node,reuse=false){
   if(node.kind==='group'){
     const group=new THREE.Group();
@@ -44,6 +48,7 @@ function add(parent:THREE.Object3D,node:Node,reuse=false){
     const m=new THREE.Mesh(geometry,material);m.position.set(x,y,node.z);m.rotation.z=rot;m.scale.set(sx,sy,1);parent.add(m);
   };
   if(node.kind==='oval')mesh(circle(),node.x,node.y,node.rot,node.rx,node.ry);
+  else if(node.kind==='poly'&&reuse&&upright(node.points)){const [[x1,y1],,[x2,y2]]=node.points as [Point,Point,Point,Point];mesh(plane()!,(x1+x2)/2,(y1+y2)/2,0,Math.abs(x2-x1),Math.abs(y2-y1));}
   else if(node.kind==='poly')mesh(new THREE.ShapeGeometry(new THREE.Shape(node.points.map(([x,y])=>new THREE.Vector2(x,y)))),0,0);
   else{
     const [ax,ay]=node.a,[bx,by]=node.b,radius=node.width/2;
@@ -59,17 +64,18 @@ function add(parent:THREE.Object3D,node:Node,reuse=false){
 export function renderNodes(ctx:CanvasRenderingContext2D,w:number,h:number,view:View,nodes:Node[]):void{
   if(!renderer||renderer.getContext().isContextLost()){
     renderer?.dispose();
-    try{renderer=new THREE.WebGLRenderer({canvas:document.createElement('canvas'),antialias:true,preserveDrawingBuffer:true});}
+    try{renderer=new THREE.WebGLRenderer({canvas:document.createElement('canvas'),antialias:true,preserveDrawingBuffer:true});renderer.setOpaqueSort(inOrder);}
     catch{renderer=null;throw new Error('WebGL is unavailable, so the stickman picture cannot be drawn.');}
   }
   renderer.setSize(w,h,false);
   const scene=new THREE.Scene();scene.background=new THREE.Color(view.background);
-  nodes.forEach(node=>add(scene,node));
+  if(shared.materials.size>400)releaseSharedShapes();
+  nodes.forEach(node=>add(scene,node,true));
   const camera=new THREE.OrthographicCamera(-w/2/view.zoom,w/2/view.zoom,h/2/view.zoom,-h/2/view.zoom,.1,200);
   camera.position.set(view.x,view.y,100);
   renderer.render(scene,camera);
   ctx.drawImage(renderer.domElement,0,0,w,h);
-  scene.traverse(object=>{if(object instanceof THREE.Mesh){object.geometry.dispose();const material=object.material as THREE.MeshBasicMaterial;material.map?.dispose();material.dispose();}});
+  disposeFigureScene(scene);
 }
 
 /** The shapes as a scene of their own, for the 3D world to draw into a texture; free it with disposeFigureScene. */

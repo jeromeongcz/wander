@@ -4,7 +4,9 @@ import {withStyle,withoutStyle} from './style-directive.mjs';
 import {speechWarnings} from '../../shared/speech-duration.ts';
 import {invalidArtworkStates} from '../../shared/artwork-planning.ts';
 import {canConfirmStill,stillDecisionBasis,missingMotionDirection} from '../../shared/motion-coverage.ts';
-import {plannedShotRefinement,confirmSavedScenePlans,narrativeSchema,scenePlanningSchema,narrativePrompt,scenePlanningPrompt,legacyScenePlanningPrompt,compileNarrative,compileScene,proposeSceneSpeechAllocations,stagedStatus,retainStaging,approveNarrative,scriptFingerprint,recoverNarrativeOutline,missingNarrativeContext,missingNarrativeSchema,missingNarrativePrompt,compileMissingNarrative,cutawayContext,cutawayPrompt,cutawaySchema,compileCutaways,reviewExistingScene,assertSceneSpeech} from './staged.mjs';
+import {knownWorld} from '../../shared/stick3d/looks.mjs';
+import {renderingStyles} from '../../shared/image-generation-v2.ts';
+import {restyledDraft,plannedShotRefinement,confirmSavedScenePlans,narrativeSchema,scenePlanningSchema,narrativePrompt,scenePlanningPrompt,legacyScenePlanningPrompt,compileNarrative,compileScene,proposeSceneSpeechAllocations,stagedStatus,retainStaging,approveNarrative,scriptFingerprint,recoverNarrativeOutline,missingNarrativeContext,missingNarrativeSchema,missingNarrativePrompt,compileMissingNarrative,cutawayContext,cutawayPrompt,cutawaySchema,compileCutaways,reviewExistingScene,assertSceneSpeech} from './staged.mjs';
 import {proposeLegacyRecovery} from './recovery-proposals.mjs';
 import {validateBeforeNormalization} from './validation-rules.mjs';
 import {repairCandidates,scopedRepair,reviewRepairResults,mergeRepairQueue} from './scoped-repair.mjs';
@@ -284,6 +286,16 @@ export function createCreative({store,publish,adapters=createProviders(),seriesC
     // Keep prior draft visible even if a duration or source edit requires revalidation.
     persist(id,{...c,config,version:c.version+1});
     publish();return read(id);
+  }
+  /** Another artwork style or 3D world for a plan that is already approved. Nothing is planned again; the shots only need looking at once more. */
+  function setArtwork(id,body){
+    const p=projectBy(id),c=read(id),next={...c.config};
+    if(!c.draft)throw error(409,'Write the story first.');
+    if(body?.renderingStyle!==undefined){if(!renderingStyles.includes(body.renderingStyle))throw error(400,'Choose an artwork style from the list.');next.renderingStyle=body.renderingStyle;}
+    if(body?.world3d!==undefined){if(!knownWorld(body.world3d))throw error(400,'Choose a 3D world from the list.');if(body.world3d)next.world3d=body.world3d;else delete next.world3d;}
+    if(get("SELECT id FROM creative_jobs WHERE project_id=? AND state IN ('queued','running')",id))throw error(409,'Wait for this project’s creative job to finish.');
+    persist(id,{...c,config:settingsInput(next),draft:restyledDraft(c.draft,p,c.config,settingsInput(next)),version:c.version+1});
+    publish();return {message:'Artwork changed. Your plan and recordings are kept; look at the shots again before approval.'};
   }
   function initialize(id,config){
     projectBy(id);
@@ -1378,7 +1390,7 @@ export function createCreative({store,publish,adapters=createProviders(),seriesC
       }
     });
   }
-  return {routes,confirmScenePlans,approveScene,runReview,reviewRoute,responseHistory,responseDetail,responseRetention,suggestEffects,effectProposal,stats,read,catalog,verifyOpenRouterKey,signIn,saveRoutes,initialize,saveConfig,saveDraft:savedDraftWithSpeechCheck,timingRepair,speechRebalance,restoreReceipts,productionRepair,scopedProductionRepair,generate,approve,approveScript,unlockScript,confirmScenePlan,unlock,restore,recover,retry,recoverRejected,previewRejected,
+  return {routes,confirmScenePlans,approveScene,runReview,reviewRoute,responseHistory,responseDetail,responseRetention,suggestEffects,effectProposal,stats,read,catalog,verifyOpenRouterKey,signIn,saveRoutes,initialize,saveConfig,setArtwork,saveDraft:savedDraftWithSpeechCheck,timingRepair,speechRebalance,restoreReceipts,productionRepair,scopedProductionRepair,generate,approve,approveScript,unlockScript,confirmScenePlan,unlock,restore,recover,retry,recoverRejected,previewRejected,
     clearLimit(provider){if(!providers.includes(provider))throw error(400,'Unknown provider.');run('DELETE FROM creative_limits WHERE provider=?',provider);publish();},
     mark(id){for(const table of ['creative_notices','timing_notices'])if(id)run('UPDATE '+table+' SET seen=1 WHERE id=?',id);else run('UPDATE '+table+' SET seen=1');},
     cancel(job){const s=active.get(job);if(!s)return false;s.controller.abort();return true;},
