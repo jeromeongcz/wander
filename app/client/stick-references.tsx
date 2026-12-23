@@ -35,7 +35,7 @@ export function StickPreview({kind,designs,id,style,label,width=320,setting,form
   },[kind,designs,id,style,format,JSON.stringify(setting)]);
   return <><canvas ref={canvas} width={width} height={heightOf(width,format)} role="img" aria-label={label+' reference'} style={fit?{width:'auto',height:'auto',maxWidth:'100%',maxHeight:'calc(100dvh - 160px)',borderRadius:8}:{maxWidth:'100%',borderRadius:8}}/>{failed&&<p className="message" role="alert">{failed}</p>}</>;
 }
-export function StickReferences({draft,change,style,design,projectId,designing,format}:{format?:string;designing?:{running:string[];queued:string[]};projectId:string;draft:Draft;change:(next:Draft)=>void;style:string;design:(ids:string[],instruction:string)=>void}){
+export function StickReferences({draft,change,style,design,projectId,designing,format}:{format?:string;designing?:{running:string[];queued:string[]};projectId:string;draft:Draft;change:(next:Draft)=>void;style:string;design:(ids:string[],instruction:string,fresh?:boolean)=>void}){
   const [notes,setNotes]=useState<Record<string,string>>({});
   const targets=[
     ...draft.characters.flatMap(c=>c.identity?[{id:c.identity.id,name:c.name,kind:'character' as Kind}]:[]),
@@ -69,6 +69,8 @@ export function StickReferences({draft,change,style,design,projectId,designing,f
     change({...draft,stickDesigns:{...designs,looks,approved,[key]:list}});
     setPicking('');
   };
+  const asked=(id:string)=>designs.requests?.[id]??[];
+  const forget=(id:string)=>{const {[id]:_,...requests}=designs.requests??{};change({...draft,stickDesigns:{...designs,requests}});};
   const removeEffect=(id:string)=>change({...draft,stickDesigns:{...designs,effects:effects.filter(e=>e.id!==id)}});
   // A ready-made look counts as chosen, so "design missing" leaves it alone.
   const missing=targets.filter(t=>!(cartoon&&t.kind==='character')&&!found(t.id)&&designs.looks?.[t.id]===undefined).map(t=>t.id);
@@ -103,8 +105,10 @@ export function StickReferences({draft,change,style,design,projectId,designing,f
         {problems.length>0&&<div className="ref-problems"><p role="status" className="warn-text">{problems.join(' ')}</p>
           <button type="button" className="ai-button" disabled={!!waiting(t.id)} onClick={()=>design([t.id],('Fix this: '+problems.join(' ')).slice(0,500))}><Sparkles size={15}/> Fix with AI</button></div>}
         <div className="ref-actions">
-          {current&&<input maxLength={500} value={notes[t.id]??''} aria-label={'Change request for '+t.name} placeholder="Change request" onChange={e=>setNotes({...notes,[t.id]:e.target.value})}/>}
-          <button type="button" className="ai-button" disabled={!!waiting(t.id)} onClick={()=>design([t.id],current?notes[t.id]??'':'')}><Sparkles size={15}/> {!current?'Design':notes[t.id]?.trim()?'Refine':'Regenerate'}</button>
+          {current&&<input maxLength={500} value={notes[t.id]??''} aria-label={'Change request for '+t.name} placeholder="What should it be?" onChange={e=>setNotes({...notes,[t.id]:e.target.value})}/>}
+          {asked(t.id).length>0&&<small className="muted ref-asked">You asked: {asked(t.id).map(r=>`“${r}”`).join(', ')} <button type="button" className="subtle" onClick={()=>forget(t.id)}>Forget</button></small>}
+          <button type="button" className="ai-button" title={current?'Draws it again from nothing and follows what you asked':undefined} disabled={!!waiting(t.id)} onClick={()=>design([t.id],current?notes[t.id]?.trim()??'':'',!!current)}><Sparkles size={15}/> {!current?'Design':'Redraw'}</button>
+          {current&&!!notes[t.id]?.trim()&&<button type="button" className="ai-button" title="Keeps this drawing and changes the detail you name" disabled={!!waiting(t.id)} onClick={()=>design([t.id],notes[t.id]!.trim())}><Sparkles size={15}/> Adjust</button>}
           {current&&<button type="button" className={approved?'subtle':'primary'} onClick={()=>approve(t.id,approved?null:designKey(current))}><Check size={15}/> {approved?'Revoke':'Approve'}</button>}
           {current&&<button type="button" disabled={!!busy} onClick={()=>save(t.id,t.name)}>Save to library</button>}
           {t.kind!=='effect'&&<button type="button" aria-label={'Choose for '+t.name} onClick={()=>openPicker(t.id)}><Package size={15}/> Choose</button>}

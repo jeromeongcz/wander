@@ -66,3 +66,24 @@ test('the design request says what travels and what belongs outdoors, and the an
   assert.match(ask,/"moves":"drive"/);assert.match(ask,/from the side facing right/);assert.match(ask,/nothing that belongs on an inside wall/);assert.match(ask,/no shine or spot/);
   const out=compileStickDesigns({characters:[],effects:[],models:[{...jeep,parts:[]}]},draft,['jeep']);assert.equal(out.stickDesigns.models[0].category,'land');
 });
+
+test('a wish for what a thing is starts a new drawing; a wish for a detail changes the old one',()=>{
+  const drawn={...draft,stickDesigns:{characters:[],models:[jeep],movements:[],effects:[],looks:{},approved:{}}},ask=more=>stickDesignPrompt(drawn,{ids:['jeep'],instruction:'Pinoy Jeepney',style:storytime,language:'Filipino',...more}),models=text=>JSON.parse(text.split('\n').at(-1)).models[0];
+  const fresh=ask({fresh:true});assert.equal(models(fresh).current,undefined,'the old shapes are not sent, so they cannot be copied');
+  assert.match(fresh,/The person asks: Pinoy Jeepney/);assert.match(fresh,/again from nothing/);assert.match(fresh,/never a car or a van/);assert.match(fresh,/told in Filipino/);assert.match(fresh,/recognise first/);
+  const adjust=ask({});assert.ok(models(adjust).current);assert.match(adjust,/copy none of its outline/);assert.match(adjust,/change only what the request needs/);assert.match(adjust,/only writing words on it/);
+  assert.doesNotMatch(stickDesignPrompt({...draft,props:[{id:'cup',name:'Cup',description:'A cup'}]},{ids:['cup']}),/jeepney is a long/);
+});
+test('what was asked is remembered for the next drawing, and can be forgotten',()=>{
+  const start={...draft,stickDesigns:{characters:[],models:[jeep],movements:[],effects:[],looks:{},approved:{}}},answer=shapes=>({characters:[],effects:[],models:[{...jeep,shapes}]}),notes=[];
+  const once=compileStickDesigns(answer([r('#ffffff',-3,0,3,3)]),start,['jeep'],notes,{instruction:'Pinoy Jeepney',fresh:true});
+  assert.deepEqual(once.stickDesigns.requests,{jeep:['Pinoy Jeepney']});assert.deepEqual(notes,[]);
+  const next=stickDesignPrompt(once,{ids:['jeep']});assert.match(next,/"askedBefore":\["Pinoy Jeepney"\]/);assert.match(next,/jeepney is a long/);
+  assert.deepEqual(compileStickDesigns(answer(jeep.shapes),once,['jeep'],[],{instruction:'Fix this: it floats'}).stickDesigns.requests,{jeep:['Pinoy Jeepney']});
+  assert.equal('requests' in compileStickDesigns(answer(jeep.shapes),start,['jeep']).stickDesigns,false,'nothing asked, nothing added');
+});
+test('an adjustment that kept the old drawing says so',()=>{
+  const four={...jeep,shapes:[0,1,2,3].map(i=>r('#2255aa',i,0,i+1,2))},start={...draft,stickDesigns:{characters:[],models:[four],movements:[],effects:[],looks:{},approved:{}}},notes=[];
+  compileStickDesigns({characters:[],effects:[],models:[{...four,shapes:[...four.shapes,r('#ffffff',0,2,1,3)]}]},start,['jeep'],notes,{instruction:'Pinoy Jeepney'});
+  assert.match(notes.join(),/most of the old drawing was kept.*Redraw/);
+});
