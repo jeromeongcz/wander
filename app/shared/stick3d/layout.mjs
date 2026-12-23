@@ -8,7 +8,7 @@ const TARGET=[.9,1.7,0];
 /** Every field a stage carries today and what the 3D world does with it. A test fails if a field has no row. */
 export const coverage3d={
   environment:'the matching 3D set',
-  place:'approximated as a simple backdrop; warning "designed location simplified"',
+  place:'supported: its drawing is the back wall and its floor colour the ground; a look with its own set leaves it out with a warning',
   actors:'supported: a flat cut-out with the same poses and timing, standing at x and depth',
   actions:'supported: walk, run and path also move in depth with targetDepth',
   focus:'supported: the camera frames the focus',over:'supported: shoulder framing',
@@ -43,7 +43,6 @@ export function layout3d(stage,{seconds=0}={}){
   const actors=(stage.actors??[]).map((a,i)=>({id:a.id,x:a.x,depth:placed[i].depth,z:STREET_Z-placed[i].depth}));
   const actions=(stage.actions??[]).map(a=>({...a,...(a.targetDepth!==undefined?{targetZ:STREET_Z-a.targetDepth}:{})}));
   if(stage.effect&&stage.effect!=='none')warnings.push(`effect ${stage.effect} not drawn in 3D yet`);
-  if(stage.place)warnings.push('designed location simplified in 3D');
   const near=camera.position[2]-4.5;
   for(const a of actors)if(a.z>near)warnings.push(`${a.id} is close to the camera`);
   for(const [i,a] of actors.entries())for(const b of actors.slice(i+1))if(a.depth===b.depth&&Math.abs(a.x-b.x)<.5)warnings.push(`${a.id} and ${b.id} overlap`);

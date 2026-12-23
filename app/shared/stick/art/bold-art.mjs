@@ -11,9 +11,9 @@ function OutlinedBone({ a, b, w, c, z }) {
 export function Limb({ a, b, c, w, fill, z }) {
   return jsx(Fragment, null, jsx(OutlinedBone, { a, b, w, c: fill, z }), jsx(OutlinedBone, { a: b, b: c, w: w * 0.88, c: fill, z: z + 0.012 }));
 }
-export function Hand({ x, y, z, angle = 0, open = false }) {
+export function Hand({ x, y, z, angle = 0, open = false, fill = C.skin }) {
   const art = useArtworkTreatment();
-  return jsx("group", { position: [x, y, z], rotation: [0, 0, angle] }, jsx(Oval, { rx: 0.115, ry: 0.13, c: C.ink }), art.id !== "bold-line" && jsx(Oval, { rx: 0.078, ry: 0.088, c: C.skin, z: 8e-3 }), " ", open && [-1, 0, 1].map((k, i) => jsx(Capsule, { key: i, a: [k * 0.035, 0.03], b: [k * 0.065, 0.19 - Math.abs(k) * 0.035], width: 0.052, c: C.ink, z: 0.012 })));
+  return jsx("group", { position: [x, y, z], rotation: [0, 0, angle] }, jsx(Oval, { rx: 0.115, ry: 0.13, c: C.ink }), art.id !== "bold-line" && jsx(Oval, { rx: 0.078, ry: 0.088, c: fill, z: 8e-3 }), " ", open && [-1, 0, 1].map((k, i) => jsx(Capsule, { key: i, a: [k * 0.035, 0.03], b: [k * 0.065, 0.19 - Math.abs(k) * 0.035], width: 0.052, c: C.ink, z: 0.012 })));
 }
 function SplineSmile({ z, w = 0.27, curve = 0.12, cy = -0.36, c = C.ink }) {
   return jsx(Path, { z, c, cmd: [["M", -w, cy], ["Q", 0, cy - curve, w, cy], ["Q", 0, cy - curve - 0.075, -w, cy - 0.045], ["Z"]] });

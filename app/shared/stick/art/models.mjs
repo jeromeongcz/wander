@@ -1,18 +1,23 @@
 // Ported from wanderer engine/models.jsx; numbers and colours are unchanged.
-import {jsx,Fragment,ArtworkTreatmentContext,useArtworkTreatment,Oval,Rect,Poly,Path,Capsule,Sky,Label} from './runtime.mjs';
+import {jsx,Fragment,ArtworkTreatmentContext,useArtworkTreatment,Oval,Rect,Poly,Path,Capsule,Sky,Label,Words} from './runtime.mjs';
 import {defaultTreatment} from '../treatment.mjs';
 import {rigPose} from '../rig.mjs';
+import {boxOf} from '../dressing.mjs';
 const pairs = (points) => Array.from({ length: points.length / 2 }, (_, i) => [points[i * 2], points[i * 2 + 1]]);
-export function Shape({ shape: { type, color: c, points: p, width }, z }) {
+export function Shape({ shape: { type, color: c, points: p, width, text }, z }) {
+  if (type === "text") return jsx(Words, { x: (p[0] + p[2]) / 2, y: (p[1] + p[3]) / 2, w: Math.abs(p[2] - p[0]), h: Math.abs(p[3] - p[1]), text, c, z });
   if (type === "rect") return jsx(Rect, { x: (p[0] + p[2]) / 2, y: (p[1] + p[3]) / 2, w: Math.abs(p[2] - p[0]), h: Math.abs(p[3] - p[1]), c, z });
   if (type === "ellipse") return jsx(Oval, { x: p[0], y: p[1], rx: Math.abs(p[2]), ry: Math.abs(p[3]), c, z });
   if (type === "polygon") return jsx(Poly, { points: pairs(p), c, z });
   return jsx(Fragment, null, pairs(p).slice(1).map((b, i) => jsx(Capsule, { key: i, a: pairs(p)[i], b, width, c, z })));
 }
-// The ink edge that makes a designed place or object match the figures. Lines and glows are details and get none.
-function Edge({ shape: { type, points: p }, z }) {
-  const art = useArtworkTreatment(), width = 0.08 * art.outline;
-  if (type === "line") return null;
+// The ink edge that makes a designed place or object match the figures. Lines, letters and glows are details and get none,
+// and a small shape gets a thinner one, so fine print stays readable.
+export function Edge({ shape, z }) {
+  const { type, points: p } = shape, art = useArtworkTreatment();
+  if (type === "line" || type === "text") return null;
+  const [x1, y1, x2, y2] = boxOf(shape), least = Math.min(x2 - x1, y2 - y1), width = 0.08 * art.outline * Math.min(1, least / 0.35);
+  if (least < 0.1) return null;
   if (type === "ellipse") return jsx(Oval, { x: p[0], y: p[1], rx: Math.abs(p[2]) + width / 2, ry: Math.abs(p[3]) + width / 2, c: "#1a1723", z });
   const corners = type === "rect" ? [[p[0], p[1]], [p[2], p[1]], [p[2], p[3]], [p[0], p[3]]] : pairs(p);
   return jsx(Fragment, null, corners.map((a, i) => jsx(Capsule, { key: i, a, b: corners[(i + 1) % corners.length], width, c: "#1a1723", z })));
@@ -34,7 +39,7 @@ export function propCopies(prop, n, t, duration, poses = []) {
     return {
       x: count > 1 ? prop.x + (end - prop.x) * i / (count - 1) : prop.motion === "move" ? prop.x + (end - prop.x) * progress : prop.x,
       y: prop.y + (prop.motion === "bob" ? 0.12 * Math.sin(phase) : 0),
-      z: (prop.front ? 1.6 : -0.15) + n * 0.05 + i * 1e-4,
+      z: (prop.place ? -0.15 : prop.front ? 1.6 : 0) + n * 0.05 + i * 1e-4,
       rotation: prop.motion === "sway" ? 0.07 * Math.sin(phase * 0.8) : 0,
       glow: prop.motion === "flicker" ? 1 + 0.45 * Math.sin(t * 17 + i) * Math.sin(t * 7.3 + n) : 1
     };

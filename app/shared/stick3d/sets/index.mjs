@@ -17,14 +17,15 @@ export const daylight={
   sunset:{tint:'#ffc08a',bg:'#f2b88f',fog:'#f0c9a8',sky:'#ffd2a0',ground:'#8a7088',key:'#ffb070',keyK:2,rim:'#9a8cd0',pos:[11,5,8]},
   night:{tint:'#34406a',bg:'#1c2440',fog:'#232b4a',sky:'#6a78b8',ground:'#2a3050',key:'#9ab0ff',keyK:.6,rim:'#5a6cb0',pos:[-5,10,8]},
 };
-export function buildSet(scene,{environment='village',time='day',look}){
+export function buildSet(scene,{environment='village',time='day',look,place=null}){
   useLook(look);
   environment=look.forceSet??environment;time=look.forceTime??time;
   const dl=daylight[time]??daylight.day;
   scene.background=new THREE.Color(dl.bg);scene.fog=new THREE.Fog(dl.fog,34,95);
-  if(environment==='village'||environment==='forest'||environment==='school'){const s=sky(),c=clouds();s.material.color.set(dl.tint);c.traverse(o=>{if(o.isMesh&&o.material.color)o.material.color.set(dl.tint);});scene.add(s,c);}
-  const built=(sets[environment]??village)(time);
-  applyLayers(built,look);
+  if(!place&&(environment==='village'||environment==='forest'||environment==='school')){const s=sky(),c=clouds();s.material.color.set(dl.tint);c.traverse(o=>{if(o.isMesh&&o.material.color)o.material.color.set(dl.tint);});scene.add(s,c);}
+  // A place drawn for the story replaces the ready-made set.
+  const built=place?place():(sets[environment]??village)(time);
+  if(!place)applyLayers(built,look);
   scene.add(built);
   applyLook(scene,look,scene);
   scene.add(new THREE.HemisphereLight(dl.sky,dl.ground,look.fill*(time==='night'?.4:1)));

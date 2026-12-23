@@ -61,4 +61,6 @@ export function Path({cmd,c,z=0}){
 }
 export function Capsule({a,b,width,c,z=0}){return node({kind:'capsule',a,b,width,color:treatment.color(c),z})}
 export function Label({x,y,z,w,h,text,color,background:fill}){return node({kind:'text',x,y,z,w,h,text,color:treatment.color(color),background:treatment.color(fill)})}
+/** Real letters inside a box, with nothing behind them. */
+export function Words({x,y,z,w,h,text,c}){return node({kind:'text',x,y,z,w,h,text,color:treatment.color(c),background:''})}
 export function Sky({c}){return jsx('color',{attach:'background',args:[treatment.color(c)]})}

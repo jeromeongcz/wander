@@ -81,6 +81,7 @@ export function StickProduction({production,references}:{production:Production;r
   const shotFold=(q:(typeof inScene)[number])=><details key={q.id} className="stage-fold stage-shot">
     <summary>{foldHead(shotLabel(sheet,q.id),q.title,q.seconds+'s · '+counted(actionsIn(q.stage),'action'))}</summary>
     <StickStageEditor production={production} shot={q} onPreview={preview_}/></details>;
+  const undesigned=((current?.stage as {actors?:{id:string}[]}|undefined)?.actors??[]).filter(a=>!sheet.stickDesigns?.characters.some(c=>(c as {id:string}).id===a.id)&&sheet.stickDesigns?.looks?.[a.id]===undefined).map(a=>sheet.stickCast?.find(c=>c.id===a.id)?.name??a.id);
   const approval=!decision?'':decision.approved?'Approved':decision.ready?(decision.motionReviewed?'Ready to approve':'Needs motion review'):'Blocked';
 
   return <div className="scene-production scene-production-v2">
@@ -117,6 +118,7 @@ export function StickProduction({production,references}:{production:Production;r
           {player}
           <section aria-label="Shot approval">
             <p role="status"><strong>{approval}</strong>{decision?.reason?' · '+decision.reason:''}</p>
+            {undesigned.length>0&&<p role="status" className="warn-text">{undesigned.join(', ')} {undesigned.length===1?'has':'have'} no design and {undesigned.length===1?'is':'are'} drawn as a stock figure. Design them in References first if they should look like the story.</p>}
             {decision?.ready&&!decision.motionReviewed&&<>
               <label><input type="checkbox" checked={confirmed===basis} disabled={!reviewShown} onChange={e=>setConfirmed(e.target.checked?basis??'':'')}/> I watched this shot and its motion and continuity are right</label>
               <button type="button" disabled={busy||!reviewShown||confirmed!==basis} onClick={()=>void act('Saving motion review','/confirm-shot-motion',{shotId:current.id,fps,basis,confirmed:true})}>Confirm motion review</button>

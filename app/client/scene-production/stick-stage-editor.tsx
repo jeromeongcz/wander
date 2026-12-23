@@ -35,7 +35,7 @@ export function StickStageEditor({production,shot,onPreview,openActions=false}:{
   // Only with a 3D world on: depth, the camera's own settings, and what the world cannot draw as asked.
   const world=worldOf(sheet?.world3d);
   const layout=world?layout3d(stage,{seconds:shot.seconds}):null;
-  const warnings=world?worldWarnings({stage} as never,shot.seconds):[];
+  const warnings=world?worldWarnings({stage,world3d:sheet?.world3d} as never,shot.seconds):[];
   let refusal='';
   if(world)try{validateStage(stage,{characterIds:stage.actors.map(a=>a.id),seconds:shot.seconds,title:shot.id,movementIds:((sheet?.stickDesigns?.movements??[]) as {id:string}[]).map(m=>m.id)});}catch(e){const text=(e as Error).message;if(/depth|camera|view3d/.test(text))refusal=text;}
   const view=(key:'angle'|'height'|'distance'|'fov',value:number|undefined)=>setStage({...stage,view3d:{...stage.view3d,...(value===undefined?{}:{[key]:value})}});

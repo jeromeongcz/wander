@@ -1,3 +1,15 @@
+## Better artwork and references (branch feature/better-artwork, NOT merged, NOT pushed)
+
+- **Why:** a review of main against the live project found its cast had no designs, so stock figures were picked by cast order (the sister got short hair, the brother long hair), plus drawing defects.
+- **Characters:** without a design, the stock figure now follows the described hair, hair colour and trousers; the cast order only fills gaps. References and the shot approval dialog name who has no design. A face circle a shade off the skin no longer covers the hair, hands take the skin colour, and a designed person in Soft Illustrated gets the soft head, hands and lines (thin stick limbs stay in every style, the rule from 1c4ce8a).
+- **Requests:** a change request sends the current design; one character is designed knowing the others' looks, one place knowing the wall and floor colours of the others. Dropped shapes are reported.
+- **Checks:** each reference shows what looks wrong (one-legged or too-high table, frame not filled, wrong size, floating, covered eyes, missing hair, shape limit) with Fix with AI. Advice only, by simple geometry: it does not catch everything.
+- **Drawing:** a `text` shape draws real letters, never mirrored. Fine print gets no heavy outline, and tiles, shots and card inserts draw a design the same way. A card insert fits the whole design, and its design needs approval. Props no longer sink behind a detailed place, and small things rest on a designed place's own table (2D) when there is a free spot.
+- **3D:** a designed place is the back wall and floor colour of the set (Neon keeps its street and says so). Rugs no longer cover legs, small things stand on a table, a redesigned prop gets a new picture, and shadows follow the outline instead of the whole picture frame.
+- **Limits:** a designed place in 3D is a flat wall: nothing in it can be walked around, its own movement (flicker, sway) is still, parts drawn below the floor line are cut off, and Woodcut adds no grain to it. Existing designs keep their hand-drawn numbers until redesigned.
+- **Effect on approvals:** shots showing an undesigned character with a described look need approving again, because their picture changed.
+- **Not checked:** a real AI design run (no provider request was made), the phone, and speed with designed places in 3D.
+
 ## Inserts: overlay and full-frame version (branch feature/inserts, NOT merged, NOT pushed)
 
 - **Scope:** a drawn paper, phone, sign or card shown for a few seconds over a shot, with an explicit `presentation` of `overlay` (about 70% of the frame, scene dimmed, caption area kept clear) or `fullFrame`. It is drawn after the whole picture, so it is the same in all six 2D styles, all eight 3D worlds, the preview and the native export. **Not in this version:** an insert placed inside the 3D scene (a sign beside a character, a phone in a hand, a book on a table): `inScene` is refused by name as not supported yet. Animated screens and sound are also not included.

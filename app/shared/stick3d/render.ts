@@ -8,10 +8,12 @@ type Cutout3d={id:string;position:[number,number,number];width:number;height:num
 /** What is drawn on a figure's own texture: the flat shapes seen through a fixed window of `w` by `h` pixels around x=0, centred at height `centerY`. */
 export type Picture={w:number;h:number;zoom:number;centerY:number;nodes:()=>Node[]};
 export type Figure3d={gray?:number;mul?:number;contrast?:number;tint?:string;mix?:number;duo?:[string,string];posterize?:number;grain?:number;rims?:{color:string;dx:number;scale:number}[]};
-export type World3d={figure?:Figure3d;key:string;setup:(scene:THREE.Scene)=>void;camera:{position:number[];target:number[];fov:number};shadows?:boolean;cutouts:Cutout3d[];particles?:Particles|null;time?:number};
+export type World3d={figure?:Figure3d;key:string;setup:(scene:THREE.Scene)=>void;camera:{position:number[];target:number[];fov:number};shadows?:boolean;backdrop?:Backdrop|null;cutouts:Cutout3d[];particles?:Particles|null;time?:number};
+/** A drawn wall behind the set: painted once, then lit and shadowed like the rest of it. */
+type Backdrop={position:[number,number,number];width:number;height:number;picture:Picture};
 type Particles={key:string;count:number;color:string;size:number;positions:(t:number,out:Float32Array)=>void};
 type Slot={mesh:THREE.Mesh;material:THREE.MeshBasicMaterial;depth:THREE.MeshDepthMaterial;rims:{mesh:THREE.Mesh;material:THREE.MeshBasicMaterial}[]};
-type State={renderer:THREE.WebGLRenderer;scene:THREE.Scene;key:string;points:THREE.Points|null;slots:Map<string,Slot>;plane:THREE.PlaneGeometry};
+type State={renderer:THREE.WebGLRenderer;scene:THREE.Scene;key:string;points:THREE.Points|null;backdrop:{dispose:()=>void}|null;slots:Map<string,Slot>;plane:THREE.PlaneGeometry};
 
 let state:State|null=null,lost=false,restored=false,unregister:(()=>void)|null=null;
 
@@ -25,7 +27,7 @@ function dispose(scene:THREE.Scene){
 function teardown(){
   if(!state)return;
   unregister?.();unregister=null;
-  dispose(state.scene);state.plane.dispose();
+  dispose(state.scene);state.backdrop?.dispose();state.plane.dispose();
   for(const {material,depth,rims} of state.slots.values()){material.dispose();depth.dispose();for(const r of rims)r.material.dispose();}
   releaseSharedShapes();state.renderer.dispose();state=null;
 }
@@ -38,7 +40,7 @@ function create():State{
   catch{throw new Error('WebGL is unavailable, so the 3D picture cannot be drawn.');}
   renderer.setClearColor(0x000000,0);renderer.shadowMap.enabled=true;renderer.shadowMap.type=THREE.PCFSoftShadowMap;
   renderer.outputColorSpace=THREE.SRGBColorSpace;renderer.toneMapping=THREE.NoToneMapping;
-  state={renderer,scene:new THREE.Scene(),key:'',points:null,slots:new Map(),plane:new THREE.PlaneGeometry(1,1)};
+  state={renderer,scene:new THREE.Scene(),key:'',points:null,backdrop:null,slots:new Map(),plane:new THREE.PlaneGeometry(1,1)};
   unregister=onRelease(teardown);
   return state;
 }
@@ -82,7 +84,11 @@ export function renderWorld3d(ctx:CanvasRenderingContext2D,w:number,h:number,wor
   const s=state??create();
   if(s.key!==world.key){
     dispose(s.scene);for(const {material,depth,rims} of s.slots.values()){material.dispose();depth.dispose();for(const r of rims)r.material.dispose();}
-    s.scene=new THREE.Scene();s.slots.clear();s.points=null;world.setup(s.scene);s.key=world.key;
+    s.scene=new THREE.Scene();s.slots.clear();s.points=null;s.backdrop?.dispose();s.backdrop=null;world.setup(s.scene);s.key=world.key;
+    if(world.backdrop){
+      const b=world.backdrop,wall=paint(s.renderer,b.picture),mesh=new THREE.Mesh(new THREE.PlaneGeometry(b.width,b.height),new THREE.MeshLambertMaterial({map:wall.texture}));
+      mesh.position.set(...b.position);mesh.receiveShadow=true;s.scene.add(mesh);s.backdrop=wall;
+    }
     if(world.particles){
       const geo=new THREE.BufferGeometry();geo.setAttribute('position',new THREE.BufferAttribute(new Float32Array(world.particles.count*3),3));
       s.points=new THREE.Points(geo,new THREE.PointsMaterial({color:world.particles.color,size:world.particles.size,transparent:true,opacity:.75,depthWrite:false}));s.points.frustumCulled=false;s.scene.add(s.points);
@@ -97,7 +103,9 @@ export function renderWorld3d(ctx:CanvasRenderingContext2D,w:number,h:number,wor
     let slot=s.slots.get(c.id);
     if(!slot){
       const material=new THREE.MeshBasicMaterial({transparent:true,premultipliedAlpha:true,depthWrite:false,side:THREE.DoubleSide});
-      const depth=new THREE.MeshDepthMaterial({depthPacking:THREE.RGBADepthPacking,alphaTest:.5,side:THREE.DoubleSide});
+      const depth=new THREE.MeshDepthMaterial({depthPacking:THREE.RGBADepthPacking,side:THREE.DoubleSide});
+      // Three.js resets alphaTest on a shadow material from the visible one, so the outline is cut here instead.
+      depth.onBeforeCompile=shader=>{shader.fragmentShader=shader.fragmentShader.replace('#include <alphatest_fragment>','if(diffuseColor.a<.5)discard;');};
       const mesh=new THREE.Mesh(s.plane,material);mesh.customDepthMaterial=depth;mesh.renderOrder=1;
       if(world.figure)treat(material,world.figure);
       const rims=(world.figure?.rims??[]).map(r=>{const rm=new THREE.MeshBasicMaterial({transparent:true,premultipliedAlpha:true,depthWrite:false,side:THREE.DoubleSide});treat(rm,{},new THREE.Color(r.color));const rmesh=new THREE.Mesh(s.plane,rm);rmesh.renderOrder=.5;s.scene.add(rmesh);return {mesh:rmesh,material:rm};});

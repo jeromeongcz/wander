@@ -26,6 +26,6 @@ function limb(a,b,r,color,edge=.07){
   g.position.copy(A.clone().add(B).multiplyScalar(.5));
   g.quaternion.setFromUnitVectors(V(0,1,0),B.clone().sub(A).normalize());return g;
 }
-const flat=(w,h,color,opacity=1,p=[0,0,0],r=[0,0,0])=>{const m=new THREE.Mesh(new THREE.CircleGeometry(.5,40),new THREE.MeshBasicMaterial({color,transparent:true,opacity,depthWrite:false}));m.scale.set(w,h,1);m.position.set(...p);m.rotation.set(...r);m.renderOrder=2;return m;};
+const flat=(w,h,color,opacity=1,p=[0,0,0],r=[0,0,0])=>{const m=new THREE.Mesh(new THREE.CircleGeometry(.5,40),new THREE.MeshBasicMaterial({color,transparent:true,opacity,depthWrite:false}));m.scale.set(w,h,1);m.position.set(...p);m.rotation.set(...r);m.renderOrder=.1;return m;};
 
 export {THREE,part,sph,cap,box,cyl,limb,flat,V,toon};
