@@ -49,6 +49,8 @@ test('the designed place is really drawn, changes when redesigned, and Monochrom
   for(const look of ['Sculpted Line 3D','Soft Studio 3D']){const s=shot(stage(),look);assert.ok(await count(s,green)>.2,look+' wall');assert.ok(await count(s,pink)>.1,look+' floor');assert.ok(await count(s,blue)>.01,look+' drawn thing');}
   assert.ok(await count(shot(stage(),'Sculpted Line 3D',{...designs,models:[{...place,shapes:place.shapes.slice(0,2)}]}),blue)<.002);
   assert.ok(await count(shot(stage({actors:[]}),'Minimal Monochrome 3D'),(a,b,c)=>Math.max(a,b,c)-Math.min(a,b,c)>12)<.002);
+  const sign={...place,shapes:[...place.shapes,r('#ffffff',1,5,7,7)]},lettered={...sign,shapes:[...sign.shapes,{type:'text',color:'#d01010',points:[1.2,5.2,6.8,6.8],width:0,glow:false,text:'BAKERY'}]},red=(x,y,z)=>x>150&&y<60&&z<60;
+  for(const [m,want] of [[sign,false],[lettered,true]]){const n=await count(shot(stage({actors:[]}),'Sculpted Line 3D',{...designs,models:[m]}),red);assert.equal(n>.002,want,'letters on a sign '+n);}
   assert.deepEqual((await f.render([{shot:shot(stage(),'Sculpted Line 3D'),w:480,h:270,time:1}]))[0],(await f.render([{shot:shot(stage(),'Sculpted Line 3D'),w:480,h:270,time:1}]))[0]);
 });
 test('a cut-out casts the shadow of its outline, not of its whole picture frame',{skip:chromePath?false:'Chrome is not installed'},async t=>{

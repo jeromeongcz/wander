@@ -39,12 +39,21 @@ const outline=({type,points:p})=>{
   if(type==='ellipse')return Array.from({length:24},(_,i)=>{const a=i/24*Math.PI*2;return [p[0]+Math.abs(p[2])*Math.cos(a),p[1]+Math.abs(p[3])*Math.sin(a)];});
   return Array.from({length:p.length/2},(_,i)=>[p[i*2],p[i*2+1]]);
 };
+/** Painted letters on a sign. White on clear, so the look can still colour them. */
+function letters(text,color,w,h,at){
+  const c=document.createElement('canvas');c.width=512;c.height=Math.max(16,Math.round(512*h/w));
+  const ctx=c.getContext('2d'),size=c.height*.82;ctx.font=`bold ${size}px Arial, sans-serif`;
+  ctx.font=`bold ${Math.max(1,Math.floor(size*Math.min(1,c.width*.97/Math.max(1,ctx.measureText(text).width))))}px Arial, sans-serif`;
+  ctx.fillStyle='#ffffff';ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillText(text,c.width/2,c.height/2);
+  const map=new THREE.CanvasTexture(c);map.colorSpace=THREE.SRGBColorSpace;
+  const m=new THREE.Mesh(new THREE.PlaneGeometry(w,h),new THREE.MeshBasicMaterial({color,map,transparent:true,depthWrite:false}));m.material.userData.keep=true;m.position.set(...at);m.renderOrder=.1;return m;
+}
 function solid(shape,[x0,y0],depth,front,{edge=.03,shadow=true}={}){
   const {type,color}=shape,b=boxOf(shape),w=Math.max(.02,width(b)*S),h=Math.max(.02,height(b)*S),x=((b[0]+b[2])/2-x0)*S,y=((b[1]+b[3])/2-y0)*S,mat=shape.glow?new THREE.MeshBasicMaterial({color}):undefined;
   // The dark edge is a slightly larger copy, so it is measured against the size of the thing.
   const rim=edge&&Math.min(w,h)>.07?Math.min(.12,edge/Math.min(w,h)):0;
   if(type==='text'||type==='line'){
-    if(type==='text')return [];
+    if(type==='text')return [letters(shape.text,color,w,h,[x,y,front+.02])];
     const p=outline(shape).map(([u,v])=>[(u-x0)*S,(v-y0)*S,front+.012]),r=Math.max(.008,(shape.width??.05)*S*.5);
     return p.slice(1).map((q,i)=>limb(p[i],q,r,color,0));
   }

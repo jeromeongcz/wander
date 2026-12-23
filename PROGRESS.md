@@ -6,7 +6,8 @@
 - **Hours:** skies with colours of their own, sun, moon and stars, lit windows, and a lamp in the ready-made room. People and props share one light, so papers stay readable at night.
 - **Stage set:** people no longer sink behind its steps; it has boards, a painted moon and spotlights on the cast.
 - **Speed** on the Intel HD 620 at 720x1280 with two people: village 33 ms and room 24 ms as before; the project's kitchen 29 ms by day (was 26) and 33 ms at night (was 28).
-- **Limits:** how good a place looks depends on how it was drawn: shapes drawn across each other are told apart by simple rules and can still end up as one thing. Letters drawn in a place are not shown in 3D. Movement in a place (swaying curtains, flicker) stays still. People stay flat, as chosen.
+- **Limits:** how good a place looks depends on how it was drawn: shapes drawn across each other are told apart by simple rules and can still end up as one thing. Movement in a place (swaying curtains, flicker) stays still. People stay flat, as chosen.
+- **Results:** 555 tests and eight browser suites pass.
 - **Not checked:** a real AI request with the new wording; the phone; motion was judged from still frames.
 
 ## Storybook Cartoon characters (branch feature/storybook-characters, NOT merged, NOT pushed)
