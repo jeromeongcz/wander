@@ -8,7 +8,7 @@ Wander draws every shot with Three.js from validated stage data, in six flat sti
 
 ## What you get
 
-Eight selectable **3D Stickman** styles in their own section of the Creative Studio next to the existing **2D Stickman** section:
+Eight selectable styles under a section labelled **3D + 2D Character** in their own section of the Creative Studio next to the existing **2D Stickman** section:
 
 | Style | Character and world | Good for |
 |---|---|---|
@@ -61,7 +61,7 @@ Eight selectable **3D Stickman** styles in their own section of the Creative Stu
 
 **One stage for both dimensions.** Today's stage plus optional `depth`, `targetDepth` and `view3d` fields, nullable in the planner schema, ignored by 2D styles. A pure `layout3d` fills defaults in memory, so an untouched old project plays in a 3D style with no conversion and no write. Hand edits keep using `sequence_stick_stages` under the same base-hash rule. There is no second stage format and no second table.
 
-**Creative Studio.** The "Artwork style" card shows two sections, **2D Stickman** (the six, as today) and **3D Stickman** (the eight), each folded on a phone, one highlighted choice at a time.
+**Creative Studio.** The "Artwork style" card shows two sections, **2D Stickman** (the six, as today) and **3D + 2D Character** (the eight), each folded on a phone, one highlighted choice at a time.
 
 **Editing.** The existing shot editor gets depth and camera controls when the project's style is 3D; it is unchanged for 2D styles.
 
