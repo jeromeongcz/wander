@@ -78,7 +78,7 @@ function face(look,pose){
     const o=laugh>.45&&talk<=.065?.75:Math.min(1,talk*(.35+.75*Math.pow(Math.abs(Math.sin(t*13)*Math.sin(t*5.4+.7)),.7))),down=.09+.2*o,half=.17+.07*merry+.02*o-.05*wide,up=.05*merry-.05*sad,id=`M${n(mx-half)} ${n(my-.03-up)} Q${mx} ${n(my+.02+up*.6)} ${n(mx+half)} ${n(my-.04-up)} Q${n(mx+half*.75)} ${n(my+down)} ${mx} ${n(my+down)} Q${n(mx-half*.75)} ${n(my+down)} ${n(mx-half)} ${n(my-.03-up)} Z`;
     out.push(P(id,'#7a1c2c',INK,.036),{clip:id,g:[o>.25&&{r:[mx-half,my-.1,half*2,.13],f:'#fffdf5'},E(mx,n(my+down),half*.62,down*.42,'#e2666b')]},P(id,undefined,INK,.036));
   }else if(Math.max(g.worried??0,afraid)>.35)out.push(P(`M${n(mx-.18)} ${n(my+.03)} q.06 -.09 .12 -.02 t.12 -.01 t.12 -.02`,undefined,INK,.044));
-  else{const k=.09+.16*merry-.24*Math.max(sad,angry*.7);out.push(P(`M${n(mx-.19)} ${n(my-k*.25)} Q${mx} ${n(my+k*1.25)} ${n(mx+.2)} ${n(my-k*.25-.01)}`,undefined,INK,.044));}
+  else{const k=.035+.21*merry-.24*Math.max(sad,angry*.7);out.push(P(`M${n(mx-.19)} ${n(my-k*.25)} Q${mx} ${n(my+k*1.25)} ${n(mx+.2)} ${n(my-k*.25-.01)}`,undefined,INK,.044));}
   if((g.cry??0)>.1)for(const s of [-1,1]){const x=n(s*.345+lk*.1+s*.03),f=(t*.75+(s>0?.45:0))%1,y=n(.24+f*.55);out.push(P(`M${x} ${y} q-.1 .17 0 .2 q.1 -.03 0 -.2 Z`,L(x-.05,y,x+.05,y+.2,[0,'#e4f6ff'],[1,'#7cc4ee']),INK,.016,Math.min(1,(1-f)*4)*g.cry));}
   return out;
 }

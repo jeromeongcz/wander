@@ -81,6 +81,6 @@ export function cameraPose(full,t,width,height){
  if(scene.camera==='zoom')zoom=Math.min(base*(1+.10*moved),width/Math.max(5.8,hi-lo),height/Math.max(7.1,b.top+2.7));
  // Clamp the moving camera so all current character silhouettes remain inside the viewport.
  if(scene.camera!=='static'){const half=width/(2*zoom);x=Math.max(hi-half,Math.min(lo+half,x));}
- const y=Math.max(1.4,b.top/2-.35);
+ const y=scene.drift&&width<height?Math.max(3,b.top/2):Math.max(1.4,b.top/2-.35);
  return {x,y,zoom,visibleWidth:width/zoom,visibleHeight:height/zoom};
 }

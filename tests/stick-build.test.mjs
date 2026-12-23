@@ -12,7 +12,7 @@ test('all styles draw and all differ',()=>{
   assert.equal(styles.length,8);
   const drawn=styles.map(style=>build(stage,style));
   for(const out of drawn)assert.ok(out.nodes.length>0);
-  assert.equal(new Set(drawn.map(out=>JSON.stringify(out))).size,7);
+  assert.equal(new Set(drawn.map(out=>JSON.stringify(out))).size,8);
 });
 test('every environment draws, and a shot with nobody keeps a usable camera',()=>{
   for(const environment of ['village','room','forest','school','stage'])for(const style of styles){
