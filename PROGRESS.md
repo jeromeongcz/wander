@@ -1,3 +1,8 @@
+## Plan: Stylized 3D Stickman (branch docs/stylized-3d-stickman-plan)
+
+- Documentation only: `docs/superpowers/plans/2026-12-23-stylized-3d-stickman.md`. A seventh style drawn as lit, rounded figures by adding two lit shape kinds to the existing Three.js renderer and a new character file driven by the unchanged pose rig. Six tasks in four phases, with an export-parity gate first.
+- Nothing is built. Waiting for approval and three look decisions.
+
 ## Preview audio stutter: clips load ahead and are not re-seeked while loading (branch feature/regenerate-buttons)
 
 - Cause (from the code, not heard on the phone): each recording was created and fetched at the moment it should start, so it began late and the 0.18 s drift check then seeked it while it was still loading, which restarts the load and is heard as stutter.
