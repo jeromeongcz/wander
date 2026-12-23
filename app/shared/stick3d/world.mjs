@@ -6,11 +6,13 @@ import {layout3d,depthAt,WORLD_SCALE} from './layout.mjs';
 export const CUT={w:288,h:416,zoom:80,width:3.6,height:5.2,foot:.4,centerY:2.2};
 /** The crowd behind the cast is one wide picture, 15 units across (it stands in x from -7 to 7). */
 export const CROWD={width:15,height:3.8,foot:.2,centerY:1.7,depth:4};
+/** Props and vehicles are flat pictures too: a 8 by 5 unit window around where they stand. */
+export const THING={width:8,height:5,foot:.4,centerY:2.1};
 /** Accepted at the Task 1 gate: a figure's pose is redrawn this many times a second (animation on twos), staggered across frames. Its place still moves every frame. */
 export const FIGURE_FPS=15;
 
 /** The cut-outs of one frame. `h` is the frame's pixel height: a picture needs only about as many pixels as it covers on screen. */
-export function cutoutsFor(stick,seconds,time,h,{figureFps=FIGURE_FPS}={}){
+export function cutoutsFor(stick,seconds,time,h,{figureFps=FIGURE_FPS,solidFor=()=>null}={}){
   const {stage,designs,style}=stick,speech=stick.speech??[],layout=layout3d(stage,{seconds});
   const live=buildStage(stage,designs,style,time,seconds,speech,16,9,true);
   const at=new Map(),n=live.figures.length;
@@ -27,6 +29,16 @@ export function cutoutsFor(stick,seconds,time,h,{figureFps=FIGURE_FPS}={}){
     key:[style,Math.round(CUT.w*q),f.id,posed[i].key].join('|'),
     picture:{w:Math.round(CUT.w*q),h:Math.round(CUT.h*q),zoom:CUT.zoom*q,centerY:CUT.centerY,nodes:posed[i].nodes},
   }));
+  const things=[],held=new Map(layout.actors.map(a=>[a.id,a]));
+  const solids=[];
+  for(const thing of live.things??[]){
+    const solid=solidFor(thing.model)&&!thing.holder&&!thing.moving;
+    if(solid){solids.push({id:thing.id,model:thing.model,x:thing.x*S,z:layout.streetZ-(thing.depth??.5)});continue;}
+    const holder=thing.holder&&held.get(thing.holder),depth=thing.depth??(holder?holder.depth-.05:thing.front?-.4:.5),zoom=CUT.zoom*q*.6,w=Math.round(THING.width*zoom),hh=Math.round(THING.height*zoom);
+    things.push({id:thing.id,thing:thing.model,position:[thing.x*S,0,layout.streetZ-depth],width:THING.width*S,height:THING.height*S,foot:THING.foot*S,
+      key:[style,'thing',w,thing.key].join('|'),picture:{w,h:hh,zoom,centerY:THING.centerY,nodes:thing.nodes}});
+  }
+  cutouts.unshift(...things);
   if(live.crowd){
     const tf=figureFps?Math.floor(time*figureFps)/figureFps:time,crowd=figureFps?buildStage(stage,designs,style,tf,seconds,speech,16,9,true).crowd:live.crowd;
     const zoom=CUT.zoom*q*.5;
@@ -36,5 +48,14 @@ export function cutoutsFor(stick,seconds,time,h,{figureFps=FIGURE_FPS}={}){
       picture:{w:Math.round(CROWD.width*zoom),h:Math.round(CROWD.height*zoom),zoom,centerY:CROWD.centerY,nodes:crowd.nodes},
     });
   }
-  return {layout,cutouts};
+  const figs=live.figures.map(f=>({id:f.id,x:f.x*S,z:layout.streetZ-depthAt(layout,f.id,time)}));
+  return {layout,cutouts,things:things.map(t=>t.thing),actors:figs,solids};
+}
+
+/** What the 3D world cannot draw as asked or draws a simpler way, named so a shot can be fixed. Never throws. */
+export function worldWarnings(stick,seconds,solidFor=()=>null){
+  const layout=layout3d(stick.stage,{seconds}),out=[...layout.warnings];
+  for(const p of stick.stage.props??[])if(!solidFor(p.model))out.push(`prop ${p.model} has no 3D model and is drawn flat`);
+  for(const o of stick.stage.objects??[])if(!solidFor(o.model))out.push(`object ${o.id} has no 3D model and is drawn flat`);
+  return out;
 }

@@ -14,7 +14,7 @@ const W=1280,H=720,SECONDS=2;
 const frame=(file,n)=>execFileSync('ffmpeg',['-v','error','-i',file,'-vf',`select=eq(n\\,${n})`,'-frames:v','1','-f','rawvideo','-pix_fmt','rgb24','-'],{maxBuffer:1<<28});
 const sequence={id:'shot',seconds:SECONDS,start:0,end:SECONDS,layers:[],effects:[],audio:[],cues:[],
   camera:{pan:0,tilt:0,zoom:0,shake:0,focus:0,start:0,end:SECONDS},
-  stick:{style:'Hand-Drawn Stickman',designs:{characters:[],models:[],movements:[],effects:[]},speech:[],world3d:'__gate3d',
+  stick:{style:'Hand-Drawn Stickman',designs:{characters:[],models:[],movements:[],effects:[]},speech:[],world3d:'Sculpted Line 3D',
     stage:{environment:'village',effect:'none',camera:'static',props:[],
       actors:[{id:'a',x:-3,face:1,scale:1,color:'#d5a64e'},{id:'b',x:2,face:-1,scale:1,color:'#c56a66'}],
       actions:[{subject:'a',kind:'walk',start:0,duration:2,targetX:0},{subject:'b',kind:'wave',start:0,duration:2}]}}};

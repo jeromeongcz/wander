@@ -103,6 +103,15 @@ export function buildStage(stage,designs,style,t,seconds,cues,w,h,figures=false)
     const alone={...pose,x:0},round=(k,v)=>typeof v==='number'?Math.round(v*1e3)/1e3:v;
     return [{id:pose.actor.id,x:pose.x,actor:pose.actor,face:pose.face,key:JSON.stringify([alone,designs.characters?.find(c=>c.id===pose.actor.id)],round),nodes:()=>resolve(person(alone,i)).nodes}];
   }),
+  // Props and vehicles, each as a flat picture of its own, centred on where it stands (or on whoever holds it).
+  things:[...placedProps.props.map((prop,i)=>{
+    const holderPose=prop.holder&&poses.find(p=>p.actor.id===prop.holder),cx=holderPose?holderPose.x:prop.x,moving=!!(holderPose||(prop.motion&&prop.motion!=='none'));
+    return {id:'prop'+i,model:prop.model,holder:prop.holder??null,moving,depth:stage.props?.[i]?.depth,x:cx,y:0,front:!!prop.front,
+      key:JSON.stringify([prop.model,prop.x-cx,prop.y,prop.scale,prop.motion,moving?Math.round(t*15):0,holderPose?holderPose.actor.id:0]),
+      nodes:()=>resolve(treated(environmentLook,jsx(Props,{models:things.models,props:[{...prop,x:prop.x-cx}],t,duration:seconds,poses:poses.map(p=>({...p,x:p.x-cx}))}))).nodes};
+  }),...objects.map(({object,model,pose},n)=>({id:object.id,model:object.model,holder:null,depth:object.depth,x:pose.x??object.x,y:0,front:false,
+      key:JSON.stringify([object.id,object.model,pose,Math.round(t*15)],(k,v)=>typeof v==='number'?Math.round(v*1e3)/1e3:v),
+      nodes:()=>resolve(objectElements({...object,x:0},model,{...pose,x:0},n)).nodes}))],
   // The crowd behind the cast, as one picture of its own.
   crowd:stage.crowd&&crowdElements(stage.crowd,t,actors.length+1,style)?{key:JSON.stringify([stage.crowd,Math.round(t*1e3)]),nodes:()=>resolve(treated(environmentLook,crowdElements(stage.crowd,t,actors.length+1,style))).nodes}:null};
   const people=poses.map(person);

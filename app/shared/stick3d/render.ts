@@ -7,15 +7,16 @@ import {figureEntry,peekFigure,onRelease,releaseCaches,stats} from './cache.mjs'
 type Cutout3d={id:string;position:[number,number,number];width:number;height:number;foot:number;key:string;picture:Picture};
 /** What is drawn on a figure's own texture: the flat shapes seen through a fixed window of `w` by `h` pixels around x=0, centred at height `centerY`. */
 export type Picture={w:number;h:number;zoom:number;centerY:number;nodes:()=>Node[]};
-export type World3d={key:string;setup:(scene:THREE.Scene)=>void;camera:{position:number[];target:number[];fov:number};shadows?:boolean;cutouts:Cutout3d[]};
+export type World3d={key:string;setup:(scene:THREE.Scene)=>void;camera:{position:number[];target:number[];fov:number};shadows?:boolean;cutouts:Cutout3d[];particles?:Particles|null;time?:number};
+type Particles={key:string;count:number;color:string;size:number;positions:(t:number,out:Float32Array)=>void};
 type Slot={mesh:THREE.Mesh;material:THREE.MeshBasicMaterial;depth:THREE.MeshDepthMaterial};
-type State={renderer:THREE.WebGLRenderer;scene:THREE.Scene;key:string;slots:Map<string,Slot>;plane:THREE.PlaneGeometry};
+type State={renderer:THREE.WebGLRenderer;scene:THREE.Scene;key:string;points:THREE.Points|null;slots:Map<string,Slot>;plane:THREE.PlaneGeometry};
 
 let state:State|null=null,lost=false,restored=false,unregister:(()=>void)|null=null;
 
 function dispose(scene:THREE.Scene){
   scene.traverse(object=>{
-    const mesh=object as THREE.Mesh;if(!mesh.isMesh)return;
+    const mesh=object as THREE.Mesh;if(!mesh.isMesh&&!(object as THREE.Points).isPoints)return;
     mesh.geometry.dispose();
     for(const material of Array.isArray(mesh.material)?mesh.material:[mesh.material]){(material as unknown as {gradientMap?:THREE.Texture}).gradientMap?.dispose();material.dispose();}
   });
@@ -36,7 +37,7 @@ function create():State{
   catch{throw new Error('WebGL is unavailable, so the 3D picture cannot be drawn.');}
   renderer.setClearColor(0x000000,0);renderer.shadowMap.enabled=true;renderer.shadowMap.type=THREE.PCFSoftShadowMap;
   renderer.outputColorSpace=THREE.SRGBColorSpace;renderer.toneMapping=THREE.NoToneMapping;
-  state={renderer,scene:new THREE.Scene(),key:'',slots:new Map(),plane:new THREE.PlaneGeometry(1,1)};
+  state={renderer,scene:new THREE.Scene(),key:'',points:null,slots:new Map(),plane:new THREE.PlaneGeometry(1,1)};
   unregister=onRelease(teardown);
   return state;
 }
@@ -62,8 +63,13 @@ export function renderWorld3d(ctx:CanvasRenderingContext2D,w:number,h:number,wor
   const s=state??create();
   if(s.key!==world.key){
     dispose(s.scene);for(const {material,depth} of s.slots.values()){material.dispose();depth.dispose();}
-    s.scene=new THREE.Scene();s.slots.clear();world.setup(s.scene);s.key=world.key;
+    s.scene=new THREE.Scene();s.slots.clear();s.points=null;world.setup(s.scene);s.key=world.key;
+    if(world.particles){
+      const geo=new THREE.BufferGeometry();geo.setAttribute('position',new THREE.BufferAttribute(new Float32Array(world.particles.count*3),3));
+      s.points=new THREE.Points(geo,new THREE.PointsMaterial({color:world.particles.color,size:world.particles.size,transparent:true,opacity:.75,depthWrite:false}));s.points.frustumCulled=false;s.scene.add(s.points);
+    }
   }
+  if(s.points&&world.particles){const attribute=s.points.geometry.getAttribute('position') as THREE.BufferAttribute;world.particles.positions(world.time??0,attribute.array as Float32Array);attribute.needsUpdate=true;}
   const camera=new THREE.PerspectiveCamera(world.camera.fov,w/h,.1,300);
   camera.position.set(...(world.camera.position as [number,number,number]));camera.lookAt(...(world.camera.target as [number,number,number]));
   const used=new Set<string>();
