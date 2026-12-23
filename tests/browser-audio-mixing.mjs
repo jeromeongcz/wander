@@ -60,6 +60,7 @@ test('music is uploaded, dropped, trimmed on its waveform, laid over shots and h
   const after=await placements();assert.equal(after[2].assetId,after[1].assetId);assert.equal(after.length,4);assert.equal(after[2].start,.5,'only the file changed');
 
   await card.getByRole('button',{name:'Add / upload music'}).scrollIntoViewIfNeeded();
+  await card.getByRole('button',{name:'Preview the mix'}).click();await page.locator('[aria-label="Sequence preview"]').waitFor();
   await page.waitForFunction(()=>!document.querySelector('[aria-label="Sequence preview"] button[aria-label="Play"]')?.disabled,null,{timeout:30_000});
   await page.evaluate(()=>{window.__made.length=0;});await page.locator('[aria-label="Sequence preview"] button[aria-label="Play"]').click();
   await page.waitForFunction(()=>window.__made.filter(a=>!a.paused&&/api\/assets/.test(a.src)&&a.currentTime>1).length>=4,null,{timeout:20_000});

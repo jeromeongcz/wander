@@ -1,8 +1,9 @@
-.mix-list,.mix-assets,.mix-uploads{list-style:none;margin:0;padding:0;display:grid;gap:8px}
+.audio-mixing .mix-list,.mix-picker :is(.mix-assets,.mix-uploads){list-style:none;margin:0;padding:0;display:grid;gap:8px}
 .mix-list li{display:grid;gap:5px;padding:9px 10px;border:1px solid var(--border);border-radius:10px;min-width:0;overflow-wrap:anywhere}
 .mix-list li[data-flagged]{border-color:var(--warn,#d9a441)}
 .mix-row{display:flex;flex-wrap:wrap;gap:6px 10px;align-items:center;justify-content:space-between}
 .mix-problem{display:flex;gap:6px;align-items:flex-start;margin:0}.mix-problem svg{flex:none;margin-top:3px}
+.mix-list .audio-cue-actions button{flex:0 1 auto;padding-inline:10px}
 .mix-picker,.mix-clip{display:grid;gap:12px;min-width:0}
 .mix-drop{position:relative;display:grid;justify-items:center;gap:4px;padding:22px 14px;border:2px dashed var(--border);border-radius:14px;text-align:center;cursor:pointer}
 .mix-drop:hover,.mix-drop.is-over,.mix-drop:focus-within{border-color:var(--accent);background:color-mix(in srgb,var(--accent) 9%,transparent)}

@@ -1,5 +1,5 @@
 import {useEffect,useRef,useState} from 'react';
-import {AlertTriangle,ListMusic,Pencil,Plus,Trash2} from 'lucide-react';
+import {AlertTriangle,ListMusic,Pencil,Play,Plus,Trash2} from 'lucide-react';
 import {request,uploadMixAudio} from '../api.ts';
 import {Progress} from '../progress.tsx';
 import {Popup} from '../popup.tsx';
@@ -56,7 +56,10 @@ export function AudioMixingCard({production}:{production:Production}){
     }
   };
   const edit=(p:SavedPlacement)=>{const {assetName,assetSeconds,problems,...draft}=p;if(assetSeconds===null)open(draft);else setEditing({draft,asset:{id:p.assetId,name:assetName??'Audio',duration:assetSeconds,mime:'audio/mpeg'}});};
-  const save=async(draft:ClipDraft)=>{const ok=await act(draft.id?'Saving audio placement':'Adding audio placement','/audio-placement',draft);if(ok)setEditing(null);return ok;};
+  // Plays what there is: a voice line that is not recorded yet is silent instead of stopping the preview.
+  const hear=()=>act('Assembling preview','/preview',{all:!(scene||shot),sceneId:scene||undefined,shotId:shot||undefined,fps:production.fps,visualOnly:true},true);
+  const change=async(name:string,path:string,body:unknown)=>{const open=!!preview,ok=await act(name,path,body);if(ok&&open)await hear();return ok;};
+  const save=async(draft:ClipDraft)=>{const ok=await change(draft.id?'Saving audio placement':'Adding audio placement','/audio-placement',draft);if(ok)setEditing(null);return ok;};
   const working=uploads.find(u=>u.state==='sending'||u.state==='extracting'),flagged=all.filter(p=>p.problems.length).length;
   return <details className="audio-group audio-mixing" aria-label="Audio Mixing" open={all.length>0||undefined}>
     <summary><i className="audio-group-icon" aria-hidden="true"><ListMusic size={17}/></i><strong>Audio Mixing</strong><span>{all.length?`${all.length} ${all.length===1?'placement':'placements'}${flagged?` · ${flagged} to fix`:''}`:'Nothing added'}</span></summary>
@@ -69,13 +72,14 @@ export function AudioMixingCard({production}:{production:Production}){
         <small className="muted">Plays {timeText(p.start)} to {timeText(p.start+length)} · uses {timeText(p.sourceStart)} to {timeText(p.sourceEnd)} of the audio · {Math.round(p.gain*100)}%{p.fadeIn>0?` · fade in ${+p.fadeIn.toFixed(2)}s`:''}{p.fadeOut>0?` · fade out ${+p.fadeOut.toFixed(2)}s`:''}</small>
         {p.problems.map(text=><p key={text} className="warn-text mix-problem"><AlertTriangle size={14} aria-hidden="true"/> {text}</p>)}
         <div className="audio-cue-actions">{removing===p.id
-          ?<><button type="button" className="danger" disabled={busy} onClick={()=>{setRemoving('');void act('Removing audio placement','/audio-placement-remove',{id:p.id});}}>Remove</button><button type="button" onClick={()=>setRemoving('')}>Keep</button><small className="muted">The file stays in Assets.</small></>
+          ?<><button type="button" className="danger" disabled={busy} onClick={()=>{setRemoving('');void change('Removing audio placement','/audio-placement-remove',{id:p.id});}}>Remove</button><button type="button" onClick={()=>setRemoving('')}>Keep</button><small className="muted">The file stays in Assets.</small></>
           :<><button type="button" disabled={busy} onClick={()=>edit(p)}><Pencil size={14} aria-hidden="true"/> {p.problems.length?'Fix':'Edit'}</button>
-            <button type="button" disabled={busy} onClick={()=>{const {assetName,assetSeconds,problems,...draft}=p;open(draft);}}>Replace audio</button>
+            <button type="button" disabled={busy} onClick={()=>{const {assetName,assetSeconds,problems,...draft}=p;open(draft);}}  aria-label="Replace audio">Replace</button>
             <button type="button" disabled={busy} onClick={()=>setRemoving(p.id)}><Trash2 size={14} aria-hidden="true"/> Remove</button></>}</div>
       </li>;})}</ul>}
     {all.length>relevant.length&&<small className="muted">{all.length-relevant.length} more in other scenes and shots. Choose All scenes to see every one.</small>}
-    <div className="audio-cue-actions"><button type="button" className="primary" disabled={busy||!sheet.shots.length} onClick={()=>open()}><Plus size={15} aria-hidden="true"/> Add / upload music</button></div>
+    <div className="audio-cue-actions"><button type="button" className="primary" disabled={busy||!sheet.shots.length} onClick={()=>open()}><Plus size={15} aria-hidden="true"/> Add / upload music</button>
+      {all.length>0&&<button type="button" disabled={busy} onClick={()=>void hear()}><Play size={14} aria-hidden="true"/> Preview the mix</button>}</div>
     {!picking&&working&&<Progress label={(working.state==='extracting'?'Taking the sound from ':'Uploading ')+working.name} done={working.done} total={working.total}/>}
     {picking&&<Popup title={picking.replace?'Replace audio':'Add music'} className="mix-popup" onClose={()=>setPicking(null)}><MusicPicker assets={assets} uploads={uploads} problem={problem} onFiles={upload} onPick={pick}/></Popup>}
     {editing&&<Popup title={editing.draft.id?'Edit audio placement':'Choose the part to use'} className="mix-popup" onClose={()=>setEditing(null)}>
