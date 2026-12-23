@@ -36,7 +36,11 @@ Limit of A, stated up front: the pose rig is 2D (side and front poses with a fac
 ## 2D and 3D kept apart
 
 The two families are separate in the picker, the style data and the code, so neither can break the other:
-- **Picker** (`app/client/creative.tsx`, "Artwork style"): two sections with their own headings and grids, **2D Stickman** (the six current styles, in their current order) and **3D Stickman** (the eight new ones). Today it is one flat grid.
+- **Creative Studio** (`app/client/creative.tsx`, the Concept card's "Artwork style"): two separate sections, each with its own heading, one-line description and grid.
+  - **2D Stickman**: the six current styles, in their current order, exactly as they look today.
+  - **3D Stickman**: the eight new styles, each with a thumbnail and its "good for" line.
+  - Both sections are folded (open/close toggles) on a phone, with the section holding the chosen style open. The line under the grid keeps showing the chosen style's name and description. Choosing a style in one section clears the highlight in the other.
+  - A project keeps the style it has; opening an old project shows its 2D style selected in the 2D section.
 - **Style data** (`app/shared/rendering-styles.ts`): every entry gets `dimension:'2D'|'3D'`. The six existing entries get `'2D'` and are otherwise untouched. The picker and the planner prompts group by it.
 - **Code**: everything 3D lives in new files under `app/shared/stick/art/3d/` (`person.mjs`, `looks.mjs`, `scenery.mjs`) and the lit node kinds in `render.ts`. The 2D art files (`art.mjs`, `bold-art.mjs`, `person.mjs`...) are not edited. A style's `dimension` selects which folder draws it.
 - **Planner and thumbnails**: the creative-plan prompt names the two families separately, and thumbnails sit in `public/rendering-styles/3d/`.
@@ -103,7 +107,7 @@ Gate: if export differs from preview or cached geometry leaks across frames, sto
 
 **Interfaces:** the picker shows two sections (2D Stickman, 3D Stickman) built from `dimension`. The style id travels like the six existing ones: project style setting, planner prompts, `buildStage`, `drawSequence`.
 
-- [ ] **Step 1: Tests.** The baseline test now expects the six plus each registered 3D style and that every creative-plan request carries its guidance; the browser test (its selector `[aria-label="Artwork style"] img` is updated for two grids) sees the 2D section with six styles and the 3D section with the registered ones, selects Sculpted Line 3D and sees its thumbnail; `the six 2D styles still appear first and unchanged`; `an old project keeps its style`.
+- [ ] **Step 1: Tests.** The baseline test now expects the six plus each registered 3D style and that every creative-plan request carries its guidance; the Creative Studio browser test checks both section headings, six styles under 2D, the registered styles under 3D, and that one choice at a time is highlighted (its selector `[aria-label="Artwork style"] img` is updated for two grids) sees the 2D section with six styles and the 3D section with the registered ones, selects Sculpted Line 3D and sees its thumbnail; `the six 2D styles still appear first and unchanged`; `an old project keeps its style`.
 - [ ] **Step 2–5:** red, implement, green, commit. Bold Line Stickman stays the default.
 
 ### Task 5: Scenery that sits well with lit figures (Sculpted Line 3D)
