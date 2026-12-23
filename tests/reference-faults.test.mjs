@@ -1,0 +1,62 @@
+// Faults found in a real project's references: each one is drawn right from the saved data, and the request that caused it now says better.
+import assert from 'node:assert/strict';
+import test from 'node:test';
+import {buildStage,storytime} from '../app/shared/stick/build.mjs';
+import {flatten} from '../app/shared/stick/paint.mjs';
+import {resolveProps,resolveInserts} from '../app/shared/stick/props.mjs';
+import {categoryOf} from '../app/shared/stick/moves.mjs';
+import {stageFacts} from '../app/shared/stick/designs.mjs';
+import {storyLook} from '../app/shared/stick/hints.mjs';
+import {placeKind} from '../app/shared/stick/dressing.mjs';
+import {layTable,setDown} from '../app/shared/stick/placement.mjs';
+import {stickDesignPrompt,compileStickDesigns} from '../app/server/creative/stick-design.mjs';
+
+const r=(color,...points)=>({type:'rect',color,points,width:0,glow:false}),o=(color,...points)=>({type:'ellipse',color,points,width:0,glow:false});
+const wheel=x=>({pivot:[x,.4],spin:'wheel',shapes:[o('#222222',0,0,.4,.4)]});
+const jeep={id:'jeep',name:'Last jeepney',category:'object',shapes:[r('#2255aa',-3,.4,3,2)],parts:[wheel(-2),wheel(2)],seats:[]};
+const tag={id:'tag',name:'Ana’s name tag',category:'object',shapes:[r('#ffffff',-1.5,0,1.5,1.8)]},bag={id:'bag',name:'Work bag',category:'object',shapes:[r('#aa2233',-1,0,1,2)]};
+const table={id:'set',name:'Set table',category:'object',shapes:[r('#6b392f',-2.7,0,2.7,1.3),r('#f6e5c2',-2.8,1.18,2.8,1.48),r('#c93535',-2.8,.15,-2.1,1.18),o('#fff7e7',-1.2,1.51,.64,.17),o('#fff7e7',1.2,1.51,.64,.17)]};
+const designs=models=>({characters:[],models,movements:[],effects:[],cast:['a']}),actor={id:'a',x:0,face:1,scale:1,color:'#cf3f3a'};
+const stage=extra=>({environment:'room',effect:'none',camera:'static',shot:'medium',actors:[actor],actions:[],props:[],objects:[],comic:[],...extra});
+const build=(s,models,t=1,style=storytime)=>buildStage(s,designs(models),style,t,4,[],720,1280),prop=(model,x=0,y=0,more={})=>({model,x,y,scale:1,front:true,motion:'none',...more});
+
+test('a vehicle saved as a plain object still drives, because it has wheels',()=>{
+  assert.equal(categoryOf(jeep),'land');assert.equal(categoryOf(bag),'object');assert.equal(stageFacts({models:[jeep]},[]).categories.jeep,'land');
+  const s=stage({environment:'stage',objects:[{id:'jeep',model:'jeep',x:0,y:0,scale:1,face:1,riders:[]}],actions:[{subject:'jeep',kind:'drive',start:0,duration:3,targetX:4}]});
+  for(const style of [storytime,'Bold Line Stickman'])assert.doesNotThrow(()=>build(s,[jeep],1,style));
+});
+test('medium brown skin is brown, and medium alone is not',()=>{
+  const skin=text=>storyLook({name:'x',identity:{fields:{'Facial characteristics':text}}}).skin;
+  assert.equal(skin('medium brown skin'),'#a56a45');assert.equal(skin('warm brown skin'),skin('brown skin'));assert.equal(skin('light brown skin'),'#cf9768');assert.equal(skin('warm beige skin'),'#e6b88f');assert.equal(skin('medium skin'),'#e6b88f');
+});
+test('words are matched whole: a four-legged chair is not an egg',()=>{
+  assert.deepEqual(resolveProps([{model:'four-legged chair'}]).missing,['four-legged chair']);assert.match(resolveProps([{model:'plate of rice and eggs'}]).props[0].model,/^app:plate/);
+});
+test('a close-up that names its design in words finds it, or is shown without a picture',()=>{
+  const clock={id:'c1',name:'Mall wall clock',shapes:[o('#ffffff',0,1,1,1)]};
+  const out=resolveInserts([{preset:'card',model:'illuminated street clock'},{preset:'card',model:'moon'},{preset:'card',model:'c1'},{preset:'sign'}],[clock]);
+  assert.deepEqual(out.map(x=>x.model),['c1',undefined,'c1',undefined]);assert.equal('model' in out[1],false);
+});
+test('a name tag is small and worn on the chest; a second thing goes in the other hand',()=>{
+  const find=(models,held)=>flatten(build(stage({props:held.map(m=>prop(m,0,0,{holder:'a'}))}),models).nodes).filter(({n})=>n.kind==='poly').map(({m,n})=>({color:n.color,w:Math.abs(m[0])*(Math.max(...n.points.map(p=>p[0]))-Math.min(...n.points.map(p=>p[0]))),x:m[4],y:m[5]}));
+  const badge=find([tag],['tag']).find(p=>Math.abs(p.w-.5)<.01);assert.ok(badge,'half a unit wide');assert.ok(badge.y>1.4&&badge.y<2.2);
+  const two=find([bag,{...bag,id:'b2'}],['bag','b2']).filter(p=>Math.abs(p.w-1.05)<.01).map(p=>Math.sign(p.x));assert.deepEqual([...new Set(two)].sort(),[-1,1]);
+});
+test('a design of a laid table gives what lies on it, and the painted table carries it',()=>{
+  const {props,models,laid}=layTable([prop('set'),prop('bag',1,1.05)],[table,bag]);assert.ok(laid);
+  assert.equal(models.find(m=>m.id==='set-laid').shapes.length,2);assert.equal(props[1].y,0);
+  const bare={...table,shapes:table.shapes.slice(0,3)};assert.equal(layTable([prop('set')],[bare]).props[0],null);assert.doesNotThrow(()=>build(stage({props:[prop('set')]}),[bare]));
+  const candle={id:'k',name:'Candle',shapes:[r('#ffffff',-1,0,1,3)]};assert.ok(setDown([prop('k')],[candle],'room').props[0].scale<=.3);
+});
+test('places are known by name: a mall is lit at night, a closed one is not, a street is outdoors',()=>{
+  const kind=(name,environment='stage')=>placeKind({environment,place:'p'},[{id:'p',name}]);
+  assert.deepEqual(['Mall checkout','Closed checkout','Jeepney stop','Christmas street','Kitchen'].map(n=>kind(n)),['lit','work',null,null,'home']);
+  assert.equal(kind('Home gate and doorway','village'),null);assert.equal(kind('Dining','room'),'home');assert.equal(placeKind({environment:'stage'},[]),null);
+});
+const draft={title:'T',logline:'',characters:[],props:[{id:'jeep',name:'Last jeepney',description:'Leaves'}],environments:[{name:'Jeepney stop',description:'Outside',identity:{id:'e1',fields:{}}}],
+  scenes:[{beat:'It leaves',environment:'Jeepney stop',production:{shots:[{stage:stage({objects:[{id:'jeep',model:'jeep',x:0,y:0,scale:1,face:1,riders:[]}],actions:[{subject:'jeep',kind:'drive',start:0,duration:2,targetX:4}]})}]}}]};
+test('the design request says what travels and what belongs outdoors, and the answer keeps the vehicle a vehicle',()=>{
+  const ask=stickDesignPrompt(draft,{ids:['jeep','place-e1'],style:storytime});
+  assert.match(ask,/"moves":"drive"/);assert.match(ask,/from the side facing right/);assert.match(ask,/nothing that belongs on an inside wall/);assert.match(ask,/no shine or spot/);
+  const out=compileStickDesigns({characters:[],effects:[],models:[{...jeep,parts:[]}]},draft,['jeep']);assert.equal(out.stickDesigns.models[0].category,'land');
+});

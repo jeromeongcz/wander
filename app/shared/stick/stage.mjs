@@ -22,7 +22,7 @@ const object=properties=>({type:'object',additionalProperties:false,required:Obj
 const array=items=>({type:'array',items});
 const optional=schema=>({anyOf:[schema,{type:'null'}]});
 export const stageSchema=object({
-  environment:choice(choices.environment),effect:string,camera:choice(choices.camera),shot:choice(choices.shot),focus:optional(string),over:optional(string),
+  environment:choice(choices.environment),place:optional(string),effect:string,camera:choice(choices.camera),shot:choice(choices.shot),focus:optional(string),over:optional(string),
   time:choice(choices.time),life:choice(choices.life),transition:choice(choices.transition),
   actors:array(object({id:string,x:number,face:number,scale:number,color:string,depth:optional(number)})),
   actions:array(object({subject:string,kind:choice(actionKinds),start:number,duration:number,targetX:optional(number),height:optional(number),land:optional(boolean),

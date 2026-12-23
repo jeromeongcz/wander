@@ -323,7 +323,7 @@ export function createSequenceProduction({store,creative,imagegen,publish,media,
     else{
       const characterIds=shot.characterIds??[];let stage;
       if(Array.isArray(body.stage?.inserts))body={...body,stage:{...body.stage,inserts:markEdited(body.stage.inserts,shot.stage.inserts)}};
-      try{stage=validateStage({...body.stage,...(shot.stage.place&&body.stage?.environment===shot.stage.environment?{place:shot.stage.place}:{})},{characterIds,...stageFacts(draft.stickDesigns,characterIds),seconds:shot.seconds,title:shot.title});}
+      try{stage=validateStage({...body.stage,...(draft.environments.some(e=>'place-'+e.identity?.id===body.stage?.place)?{place:body.stage.place}:shot.stage.place&&body.stage?.environment===shot.stage.environment?{place:shot.stage.place}:{})},{characterIds,...stageFacts(draft.stickDesigns,characterIds),seconds:shot.seconds,title:shot.title});}
       catch(e){throw err(400,e.message);}
       run('INSERT INTO sequence_stick_stages VALUES (?,?,?,?) ON CONFLICT(project_id,shot_id) DO UPDATE SET base=excluded.base,stage=excluded.stage',id,shot.id,hash(shot.stage),JSON.stringify(stage));
     }

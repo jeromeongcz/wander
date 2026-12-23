@@ -4,7 +4,7 @@ import {Shape,Edge} from './art/models.mjs';
 import {Rect} from './art/runtime.mjs';
 import {clamp,ease} from './motion.mjs';
 
-import {objectMoves} from './moves.mjs';
+import {categoryOf,objectMoves} from './moves.mjs';
 const extent=shapes=>{
   const xs=[],ys=[];
   for(const {type,points:p} of shapes){
@@ -18,7 +18,7 @@ const radius=part=>extent(part.shapes).width/2||.3;
 export function objectPose(object,model,actions,t){
   let x=object.x,y=object.y,travelled=0,powered=false,spin=0;
   for(const action of actions.filter(a=>a.subject===object.id).sort((a,b)=>a.start-b.start)){
-    if(!(objectMoves[model.category]??objectMoves.object).includes(action.kind))throw new Error(`Object ${object.id} cannot ${action.kind}.`);
+    if(!(objectMoves[categoryOf(model)]??objectMoves.object).includes(action.kind))throw new Error(`Object ${object.id} cannot ${action.kind}.`);
     if(t<action.start)continue;
     const p=clamp((t-action.start)/action.duration),fromX=x,fromY=y;
     if(action.kind==='path'){
@@ -35,7 +35,7 @@ export function objectPose(object,model,actions,t){
     powered||=p<1||(action.kind==='fly'&&!action.land);
   }
   let rot=spin;
-  if(model.category==='water'){y+=.08*Math.sin(t*2+object.x);rot+=.04*Math.sin(t*1.6+object.x)}
+  if(categoryOf(model)==='water'){y+=.08*Math.sin(t*2+object.x);rot+=.04*Math.sin(t*1.6+object.x)}
   const partAngles=(model.parts??[]).map(part=>part.spin==='wheel'?0-travelled/(radius(part)*object.scale):powered?t*30:0);
   return {x,y,rot,partAngles};
 }

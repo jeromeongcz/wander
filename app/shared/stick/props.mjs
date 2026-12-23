@@ -8,10 +8,19 @@ const builtIn={
   cup:()=>[shape('rect','#c8704a',[-.25,0,.25,.6]),oval('#e6d3bd',0,.6,.25,.07)],
   egg:text=>(/two|eggs/.test(text)?[-.3,.3]:[0]).flatMap(x=>[oval('#f6e7cf',x,.24,.2,.25)])
 };
-const words={plate:/plate/,bowl:/bowl/,cup:/\b(cup|mug)/,egg:/egg/};
+const words={plate:/\bplates?\b/,bowl:/\bbowls?\b/,cup:/\b(cup|mug)/,egg:/\beggs?\b/};
 const noun=name=>name.toLowerCase().split(/[^a-z]+/).filter(Boolean).at(-1)?.replace(/s$/,'');
 const isPlace=model=>model.shapes.some(s=>s.type==='rect'&&Math.abs(s.points[2]-s.points[0])>=10);
 
+/** Close-ups may name a design in words too. One that matches nothing is shown without a picture, not as an empty card. */
+export function resolveInserts(inserts,models=[]){
+  return (inserts??[]).map(o=>{
+    if(!o.model||models.some(m=>m.id===o.model))return o;
+    const id=resolveProps([{model:o.model}],models).props[0].model;
+    if(models.some(m=>m.id===id))return {...o,model:id};
+    const {model,...rest}=o;return rest;
+  });
+}
 export function resolveProps(props,models=[]){
   const all=[...models],missing=[];
   const designs=models.filter(m=>noun(m.name??'')&&!isPlace(m));

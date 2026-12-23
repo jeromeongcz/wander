@@ -28,6 +28,7 @@ export function StickStageEditor({production,shot,onPreview,openActions=false}:{
   useEffect(()=>{onPreview(shot.id,dirty?JSON.parse(current):null);return()=>onPreview(shot.id,null);},[current,dirty]);
   const name=(id:string)=>sheet?.stickCast?.find(c=>c.id===id)?.name??id;
   const effects=['none',...effectKinds,...((sheet?.stickDesigns?.effects??[]) as {id:string}[]).map(e=>e.id)];
+  const places=((sheet?.stickDesigns?.models??[]) as {id:string;name?:string}[]).filter(m=>m.id.startsWith('place-'));
   const subjects=[...stage.actors.map(a=>a.id),...(stage.objects??[]).map(o=>o.id)];
   const missing=[...new Set(resolveProps(stage.props??[],(sheet?.stickDesigns?.models??[]) as unknown[]).missing)];
   // The positions as drawn: people planned too close are shown moved apart until one is set by hand.
@@ -55,6 +56,8 @@ export function StickStageEditor({production,shot,onPreview,openActions=false}:{
         {/* A designed room belongs to the planned location, so choosing another one leaves it behind. */}
         {select('Location',stage.environment,environments,environment=>{const {place,...rest}=stage,planned=JSON.parse(saved) as Stage;
           setStage({...rest,environment,...(environment===planned.environment&&planned.place?{place:planned.place}:{})});})}
+        {places.length>0&&select('Designed place',stage.place??'',places.map(p=>p.id),place=>{const known=sheet?.shots.map(q=>q.stage as Stage|undefined).find(s=>s?.place===place);
+          setStage({...stage,place,...(known?{environment:known.environment}:{})});},id=>places.find(p=>p.id===id)?.name??'None')}
         {select('Effect',stage.effect,effects,effect=>setStage({...stage,effect}))}
       </div>
       {chips('Camera',stage.camera,['static','track','pan','zoom'],camera=>setStage({...stage,camera}))}

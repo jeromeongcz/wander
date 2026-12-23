@@ -43,8 +43,11 @@ export function StoryRoom({time,pick=0}){
   return jsx('node',{node:{kind:'art',z:-1.9,items:[room(c,time,pick),floor(c)]}});
 }
 /** The cloth-covered table in front of everyone. `lo` and `hi` are its ends and `top` the height things rest at. */
-export function StoryTable({lo,hi,top}){
-  const c=useArtworkTreatment().color,mid=(lo+hi)/2,y0=-(top+.34),y1=-(top-.42),out=[],cloth=c('#fff0c4'),line=c('#f0a92a'),n=Math.ceil((hi-lo)/.62),at=(x,y)=>mid+(x-mid)*(1+(y-y0)/(y1-y0)*.07),id=`M${at(lo,y0)} ${y0} L${at(hi,y0)} ${y0} L${at(hi,y1)} ${y1} L${at(lo,y1)} ${y1}Z`,wide=(hi-lo)/n;
+export function StoryTable({lo,hi,top,plain}){
+  const c=useArtworkTreatment().color;
+  // A shop or an office has a bare counter instead of a cloth.
+  if(plain){const y=-(top+.34),f=-(top-.42),wood_=c('#b98556'),front=c('#7d5138');return jsx('node',{node:{kind:'art',z:1.55,items:[P(`M${lo} ${y} L${hi} ${y} L${hi+.15} ${f} L${lo-.15} ${f}Z`,L(0,y,0,f,[0,light(wood_,.18)],[1,wood_]),INK,.055),R(lo-.15,f,hi-lo+.3,.16,dark(wood_,.12),INK,.05),R(lo,f+.16,hi-lo,2.1,L(0,f,0,f+2.2,[0,front],[1,dark(front,.35)]),INK,.055),span(Math.max(1,Math.round((hi-lo)/1.6)),(i)=>{const n=Math.max(1,Math.round((hi-lo)/1.6)),w=(hi-lo)/n;return R(lo+i*w+.14,f+.36,w-.28,1.55,dark(front,.12),dark(front,.45),.03);})]}});}
+  const mid=(lo+hi)/2,y0=-(top+.34),y1=-(top-.42),out=[],cloth=c('#fff0c4'),line=c('#f0a92a'),n=Math.ceil((hi-lo)/.62),at=(x,y)=>mid+(x-mid)*(1+(y-y0)/(y1-y0)*.07),id=`M${at(lo,y0)} ${y0} L${at(hi,y0)} ${y0} L${at(hi,y1)} ${y1} L${at(lo,y1)} ${y1}Z`,wide=(hi-lo)/n;
   for(const x of [at(lo,y1)+.12,at(hi,y1)-.42])out.push(wood(x,y1+.5,.3,2.1,c('#6d3a20')));
   out.push(P(id,L(0,y0,0,y1,[0,cloth],[1,dark(cloth,.06)]),INK,.055),{clip:id,g:[span(n,i=>P(`M${at(lo+i*wide,y0)} ${y0} L${at(lo+(i+.5)*wide,y0)} ${y0} L${at(lo+(i+.5)*wide,y1)} ${y1} L${at(lo+i*wide,y1)} ${y1}Z`,line,undefined,0,.5)),[[0,.1],[.22,.13],[.5,.16],[.82,.18]].map(([k,h])=>R(lo-2,y0+(y1-y0)*k,hi-lo+4,h,line,undefined,0,.5)),
     span(n,i=>{const x=lo+(i+.5)*wide+.13*(i%2?1:-1),y=y0+.16+((i*5)%4)*.14;return {m:[1,0,0,.6,x,y],g:[[-.085,.085,0].map((q,k)=>E(q,k===2?.08:0,.09,.09,c(i%2?'#d0342c':'#e8622f'),INK,.02)),P('M-.17 -.09 Q-.07 -.2 0 -.09 Q.08 -.2 .18 -.09 Q.05 -.04 0 -.09 Q-.05 -.04 -.17 -.09Z',c('#3c9a4c'),INK,.02)]};})]},P(id,undefined,INK,.055));
@@ -57,7 +60,7 @@ export function storyLight(ctx,w,h,{inside,time,t}){
   const night=time==='night',big=Math.hypot(w,h);
   ctx.save();
   if(night){
-    ctx.fillStyle=inside?'rgba(28,30,84,.07)':'rgba(28,30,84,.16)';ctx.fillRect(0,0,w,h);
+    ctx.fillStyle=inside?'rgba(28,30,84,.07)':'rgba(28,30,84,.08)';ctx.fillRect(0,0,w,h);
     // The lamp overhead keeps faces warm after dark.
     if(inside){ctx.globalCompositeOperation='soft-light';const lamp=ctx.createRadialGradient(w/2,h*.22,0,w/2,h*.38,big*.42);lamp.addColorStop(0,'rgba(255,196,96,.85)');lamp.addColorStop(1,'rgba(255,170,80,0)');ctx.fillStyle=lamp;ctx.fillRect(0,0,w,h);ctx.globalCompositeOperation='source-over';}
   }
@@ -66,7 +69,7 @@ export function storyLight(ctx,w,h,{inside,time,t}){
     ctx.beginPath();ctx.moveTo(w*.62,0);ctx.lineTo(w,0);ctx.lineTo(w*.5,h*.62);ctx.lineTo(-w*.1,h*.62);ctx.closePath();ctx.fill();ctx.globalCompositeOperation='source-over';
   }
   const warm=ctx.createLinearGradient(0,0,0,h);warm.addColorStop(0,night?'rgba(120,140,230,.08)':'rgba(255,207,106,.07)');warm.addColorStop(1,'rgba(226,88,58,.04)');ctx.fillStyle=warm;ctx.fillRect(0,0,w,h);
-  const edge=ctx.createRadialGradient(w/2,h*.44,big*.2,w/2,h*.48,big*.6);edge.addColorStop(0,'rgba(42,16,36,0)');edge.addColorStop(1,night?'rgba(14,8,34,.66)':'rgba(33,10,30,.5)');ctx.fillStyle=edge;ctx.fillRect(0,0,w,h);
+  const edge=ctx.createRadialGradient(w/2,h*.44,big*.2,w/2,h*.48,big*.6);edge.addColorStop(0,'rgba(42,16,36,0)');edge.addColorStop(1,night?'rgba(14,8,34,.52)':'rgba(33,10,30,.5)');ctx.fillStyle=edge;ctx.fillRect(0,0,w,h);
   if(inside){ctx.fillStyle='#fff4c0';for(let i=0;i<18;i++){const r=big*(.0011+.0007*(i%3)),x=((i*.271+.012*t*(1+i%3)+.02*Math.sin(t*.6+i))%1)*w,y=((i*.397-.009*t*(1+i%2)+7)%1)*h*.75;ctx.globalAlpha=.3+.2*Math.sin(t*.9+i*2);ctx.beginPath();ctx.arc(x,y,r,0,7);ctx.fill();}}
   ctx.restore();
 }

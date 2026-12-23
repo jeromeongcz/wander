@@ -1,8 +1,8 @@
 /** One moment of a shot as flat shapes plus the view. Pure: same inputs, same drawing. */
 import {actorPose} from './motion.mjs';
-import {dressPlace,boxOf} from './dressing.mjs';
+import {dressPlace,boxOf,placeKind} from './dressing.mjs';
 import {designKey} from './designs.mjs';
-import {spread,setDown,surfaceOf,dine,withoutTable,frontTable,atFrontTable} from './placement.mjs';
+import {spread,setDown,surfaceOf,dine,withoutTable,frontTable,atFrontTable,layTable,isWorn} from './placement.mjs';
 import {resolveProps} from './props.mjs';
 import {findOpening,lidAt,lidShape,Lid,Grip} from './opening.mjs';
 import {cameraPose,framing} from './camera.mjs';
@@ -81,13 +81,16 @@ export function buildStage(stage,designs,style,t,seconds,cues,w,h,figures=false)
   const scene={duration:seconds,actors,actions,cues,objects:objects.map(({object,model})=>({id:object.id,...objectBounds(object,model,actions)})),camera:stage.camera,shot:stage.shot,focus:stage.focus,environment:stage.environment,effect:stage.effect,auto:stage.auto!==false,drift:painted&&stage.auto!==false,
     holding:(stage.props??[]).map(p=>p.holder).filter(Boolean)};
   scene.lines=linesOf(scene);
-  const things=resolveProps((stage.props??[]).map(p=>({...p,asked:p.model})),designs.models);
+  let things=resolveProps((stage.props??[]).map(p=>({...p,asked:p.model})),designs.models);
   const opening=findOpening(things.props,things.models,actors,actions);
   if(opening)things.props=opening.props;
   // In 3D the place's own table is far behind on the back wall, so things get the app's table beside the people.
-  const placed=designs.models?.find(m=>m.id===stage.place),surface=figures?null:surfaceOf(placed?.shapes)??(painted?surfaceOf(placed?.shapes,2.8):null),indoors=['room','school'].includes(stage.environment);
+  const placed=designs.models?.find(m=>m.id===stage.place),surface=figures?null:surfaceOf(placed?.shapes)??(painted?surfaceOf(placed?.shapes,2.8):null),kind=painted?placeKind(stage,designs.models):null,indoors=['room','school'].includes(stage.environment)||!!kind,where=indoors&&kind?'room':stage.environment;
   // A painted picture has its table in front, with everyone standing behind it.
-  const resting=painted&&indoors?setDown(things.props,things.models,stage.environment).tables:[],table=resting.length||painted&&indoors&&surface?frontTable(actors.filter(a=>!a.riding),resting):null;
+  const laid=painted&&indoors?layTable(things.props,things.models):null;
+  // Whatever is left out keeps its place in the list, since the shot's own props are read beside it.
+  if(laid)things={...things,models:laid.models,props:laid.props.map((p,i)=>p??{...things.props[i],model:''})};
+  const resting=laid?setDown(things.props,things.models,where).tables:[],table=laid?.laid||resting.length||painted&&indoors&&surface?{...frontTable(actors.filter(a=>!a.riding),resting),plain:kind==='lit'||kind==='work'}:null;
   if(table&&figures){table.lo=Math.max(table.lo,-3.7);table.hi=Math.min(table.hi,3.7);}
   const own=table?{surface:table}:figures?{}:{surface,people:actors.filter(a=>!a.riding).map(a=>a.x)};
   const meal=painted?{actors,tables:[]}:dine(setDown(things.props,things.models,stage.environment),things.models,actors,actions);
@@ -98,10 +101,18 @@ export function buildStage(stage,designs,style,t,seconds,cues,w,h,figures=false)
     return seat?{...pose,x:seat[0],sitting:1,stride:0,movement:null,actor:{...actor,y:seat[1]-1*actor.scale}}:pose;
   }),scene,t),actions,t,{}),{holders}=met;
   // Where each thing lies when nobody holds it, for the hands that take it or put it back.
-  const lying=actions.some(a=>handKinds.includes(a.kind))&&{asked:things.props.map(p=>p.asked),props:setDown(things.props.map(({holder,...p})=>p),things.models,stage.environment,own).props};
+  const lying=actions.some(a=>handKinds.includes(a.kind))&&{asked:things.props.map(p=>p.asked),props:setDown(things.props.map(({holder,...p})=>p),things.models,where,own).props};
   if(lying)scene.things=Object.fromEntries(lying.asked.map((id,i)=>[id,lying.props[i].x]));
   const poses=lying?handle(met.poses,actions.filter(a=>opening?.action!==a),t,lying,things.models,holders):met.poses;
-  const placedProps=setDown(things.props.map((prop,i)=>{const holder=holders[stage.props[i].model];return holder?{...prop,holder}:holder===null?{...prop,holder:undefined}:prop}),things.models,stage.environment,meal.tables[0]?.cloth?{}:own);
+  const placedProps=setDown(things.props.map((prop,i)=>{const holder=holders[stage.props[i].model];return holder?{...prop,holder}:holder===null?{...prop,holder:undefined}:prop}),things.models,where,meal.tables[0]?.cloth?{}:own);
+  const carried=new Map();
+  placedProps.props=placedProps.props.map(p=>{
+    if(!p.holder)return p;
+    const model=things.models.find(m=>m.id===p.model);
+    if(isWorn(model)&&model.shapes.length){const b=model.shapes.map(boxOf);return {...p,worn:true,sink:(Math.min(...b.map(x=>x[1]))+Math.max(...b.map(x=>x[3])))/2*p.scale};}
+    // A second thing goes in the other hand.
+    const n=carried.get(p.holder)??0;carried.set(p.holder,n+1);return n===1?{...p,other:true}:p;
+  });
   if(painted)placedProps.props=atFrontTable(placedProps.props,things.models);
   const tables=table?[table]:meal.tables[0]?.cloth?meal.tables:placedProps.tables,TableArt=table?StoryTable:Table;
   let lid=null,grips=[];
@@ -118,7 +129,7 @@ export function buildStage(stage,designs,style,t,seconds,cues,w,h,figures=false)
     if(state.open>=1)lid={...lid,edge:lid.hinge+(lid.edge-lid.hinge)*.6};
   }
   // In 3D the world's own light falls on everything, so props are not darkened twice.
-  const environmentLook=figures?artTreatment(style,'environment'):daylight(stage.time,style,artTreatment(style,'environment'),painted&&indoors),actorLook=artTreatment(style,'actor');
+  const environmentLook=figures?artTreatment(style,'environment'):daylight(kind==='lit'&&stage.time==='night'?'day':stage.time,style,artTreatment(style,'environment'),painted?indoors||'open':false),actorLook=artTreatment(style,'actor');
   const set=soft?settings.soft:settings.bold,Environment=set[stage.environment]??set.village;
   const Person=soft?Soft.StickPerson:Bold.StickPerson;
   const framed=framing(scene,t),over=framed.shot==='shoulder'?actors.find(a=>a.id===stage.over&&a.id!==framed.focus):null;
@@ -168,7 +179,7 @@ export function buildStage(stage,designs,style,t,seconds,cues,w,h,figures=false)
     stage.time==='night'&&stage.environment!=='room'&&nightSky(),
     painted&&stage.environment==='school'?null:stage.environment!=='village'||soft||variant?decor(stage.environment,environmentLook):decor('village',environmentLook),
     // The project's own design of this location stands behind everything placed in it.
-    placed&&jsx(Props,{models:designs.models.map(m=>m.id===stage.place?{...m,shapes:dressPlace(table&&surface?withoutTable(m.shapes,surface):m.shapes,stage.environment,painted)}:m),props:[{model:stage.place,x:0,y:0,scale:1,place:true}],t,duration:seconds,poses}),
+    placed&&jsx(Props,{models:designs.models.map(m=>m.id===stage.place?{...m,shapes:dressPlace(table&&surface?withoutTable(m.shapes,surface):m.shapes,where,painted)}:m),props:[{model:stage.place,x:0,y:0,scale:1,place:true}],t,duration:seconds,poses}),
     tables.map(table=>treated(environmentLook,jsx(TableArt,table))),
     jsx(Props,{models:things.models,props:placedProps.props,t,duration:seconds,poses}),
     lid&&treated(environmentLook,jsx(Lid,lid),grips.map((grip,i)=>jsx(Grip,{key:i,...grip}))),
