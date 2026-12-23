@@ -174,4 +174,13 @@ test('regenerate speaks lines that already have a recording, and skips lines wai
   await assign(id,1.2);
   const waiting=await f.post(setup.scope+'/audio',{sequenceId:id,speechOnly:true,regenerate:true});
   assert.equal(waiting.status,409,'a line waiting for review is not regenerated');
+  // Asked for by name, a waiting line is spoken again too: the new take waits in its place and the earlier one stays in the line's history.
+  const before=await cue(id),earlier=before.pending.assetId;
+  const redo=await f.post(setup.scope+'/audio',{sequenceId:id,speechOnly:true,regenerate:true,includeWaiting:true});
+  assert.equal(redo.status,202,JSON.stringify(redo.body));
+  await until(async()=>(await job(f,redo.body.id))?.state!=='running','regenerate did not finish',60000);
+  const after=await cue(id),made=await job(f,redo.body.id);
+  if(made.state==='completed'){assert.notEqual(after.pending.assetId,earlier);assert.ok(after.versions.some(v=>v.assetId===earlier),'the earlier take is kept');}
+  else assert.equal(after.pending.assetId,earlier,'if nothing could be spoken, the waiting take stays');
+  assert.equal(after.assetId,before.assetId,'the recording in the video is untouched');
 });

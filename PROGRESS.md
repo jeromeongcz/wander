@@ -1,3 +1,13 @@
+## 2026-12-24: Steadier sound in the player, and a tidier Audio tab (merged 2026-12-24)
+
+- Stuttering sound: the picture's clock ran slower than the sound on a slow device, and the player kept moving the sound back to it (39 times in 25 s for one song at 8x CPU slowdown). The picture now follows the sound. Measured after: 0 moves on the same song and on a scene with recorded voices, at normal speed and slowed down.
+- Audio tab: titles on the left, an icon on every section, Voice Generator folds like the others, Audio Mixing sits after Character Dialogue, and open sections have their spacing back in current Chrome.
+- Waiting for Review is always listed. Trim Silence (N) cuts the quiet at the start and end of every waiting line; the untrimmed take stays in the line's history. On a copy of a real project, 25 lines lost about 0.9 s each, nothing louder than -48 dB was removed, and lines too long for their shot went from 9 to 1.
+- Regenerate also covers lines still waiting for review, and each waiting line has Generate Again. The earlier take stays in the line's history.
+- An uploaded MP3 can be renamed in the Add music popup and in the Audio Mixing list; the ending is kept and approvals are not touched. In Assets, Audio (and Audio Production) each file is a closed row with a music icon.
+- Checked with: narration-fit (13), the audio take, sync and voice tests, browser-audio-mixing (with a slow-device step), browser-stick-scene, browser-livelier.
+- Not checked: by ear, on a real iPhone. browser-audio-editor and browser-voice-clone-video look for the removed Scene Editor button, and browser-audio-analysis, -engine, -enhance, -library and -voices for a tab that was renamed; they fail the same way on main and do not cover these screens.
+
 ## 2026-12-24: Audio Mixing (merged 2026-12-24)
 
 Scene Production, Audio tab, Audio Mixing: MP3s laid over the whole video, a scene or a shot, any number of them, overlapping each other and the narration.

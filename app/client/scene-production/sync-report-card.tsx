@@ -1,6 +1,6 @@
 import {revealCue} from './production-types.ts';
 import {useState} from 'react';
-import {Wrench} from 'lucide-react';
+import {Timer,Wrench} from 'lucide-react';
 import {clock} from '../../shared/audio-prompt.ts';
 import type {SyncStatus} from '../../shared/sync-report.ts';
 import type {Production} from './use-production.ts';
@@ -18,7 +18,7 @@ export function SyncReportCard({production}:{production:Production}){
   const long=summary['too-long']+summary.trimmable;
   const go=(cueId:string)=>{setAudioEditId(cueId);revealCue(project.id,cueId,'center');};
   const next=()=>{const list=report.rows.filter(row=>attention(row.status));if(!list.length)return;const at=index%list.length;setIndex(at+1);go(list[at]!.cueId);};
-  return <details className="audio-group sync-report"><summary><strong>Synchronization report</strong>
+  return <details className="audio-group sync-report"><summary><i className="audio-group-icon" aria-hidden="true"><Timer size={17}/></i><strong>Synchronization report</strong>
     <span>{summary['in-sync']} of {summary.total} in sync{summary.total-summary['in-sync']?` · ${summary.total-summary['in-sync']} to look at`:''}</span></summary>
     <div className="form">
       <ul className="sync-counts" aria-label="Report summary">{(Object.keys(label) as SyncStatus[]).filter(status=>summary[status]>0).map(status=><li key={status} data-status={status}>{label[status]}: {summary[status]}</li>)}</ul>

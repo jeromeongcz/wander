@@ -130,3 +130,19 @@ test('the silence in a recording can be read, for the trim sliders',async t=>{
   assert.equal(r.status,200,JSON.stringify(r.body));
   near(r.body.speechStart,1);near(r.body.speechEnd,4);near(r.body.duration,4.6,.03);
 });
+
+test('silence is trimmed from lines waiting for review, and the original can still be brought back',async t=>{
+  const x=await setup(t),inVideo=await x.give(0,0,2,0);await x.give(0,1.2,1.5,.6);
+  await x.give(1,0,2,0);await x.give(1,0,1.5,0);
+  const [long,plain]=[await x.cue(0),await x.cue(1)];near(long.pending.duration,3.3);assert.equal(long.pending.trimmed,false);
+  const r=await x.fit({waiting:true});
+  assert.equal(r.job.state,'completed',JSON.stringify(r.job));assert.match(r.job.detail,/1 line trimmed\. 1 line had no silence to cut\./);
+  const cue=await x.cue(0),other=await x.cue(1);
+  near(cue.pending.duration,1.66);assert.equal(cue.pending.trimmed,true);assert.equal(cue.assetId,inVideo,'nothing in the video changes before approval');
+  assert.equal(other.pending.assetId,plain.pending.assetId,'a line with no silence keeps its recording');assert.equal(other.pending.trimmed,true);
+  assert.equal((await x.fit({waiting:true})).status,409,'nothing is left to trim');
+  assert.equal((await x.f.post(x.s.scope+'/audio-accept',{sequenceId:x.cues[0].id,assetId:cue.pending.assetId})).status,200);
+  assert.equal((await x.cue(0)).assetId,cue.pending.assetId);
+  assert.equal((await x.f.post(x.s.scope+'/audio-fit',{sequenceId:x.cues[0].id,reset:true})).status,200);
+  assert.equal((await x.cue(0)).assetId,long.pending.assetId,'back to the recording as it was spoken');
+});

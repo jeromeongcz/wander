@@ -628,7 +628,7 @@ export function createSequenceProduction({store,creative,imagegen,publish,media,
       return {
         id:seq.id,title:seq.name,shotId:shot.id,hasAudio:!!saved,kind:seq.kind,voice,voiceFrom,...baseFacts(id,row.identity,loaded),language,engine:isEdgeVoice(voice)?englishVoiceEngine(voice):cloneVersionOf(voice)?voices?.describe(cloneVersionOf(voice))?.engine??null:language==='English'?englishVoiceEngine(voice):engine,
         delivery,assetId:saved?.asset_id??null,duration:saved?.duration??null,overlong,fit:fitOf(saved),...narrationFacts(id,loaded,row),source:saved?(JSON.parse(saved.metadata).source??null):null,...voiceFacts(voice,saved),mix:cueMix(id,seq,key,saved),versions:audioHistory(id,row),
-        pending:waiting?{assetId:waiting.asset_id,duration:waiting.duration,created:waiting.created,source:JSON.parse(waiting.metadata).source??'saved audio',
+        pending:waiting?{assetId:waiting.asset_id,duration:waiting.duration,created:waiting.created,source:JSON.parse(waiting.metadata).source??'saved audio',trimmed:trimmedTake(waiting),
           overlong:['narration','dialogue'].includes(seq.kind)&&waiting.duration>row.slot+1/24,slot:row.slot,voiceName:takeVoiceName(waiting)}:null,
       };
     });
@@ -1364,6 +1364,8 @@ export function createSequenceProduction({store,creative,imagegen,publish,media,
     return first??row.saved;
   }
   const speechRow=row=>['narration','dialogue'].includes(row.seq.kind);
+  /** A waiting take whose silence was already cut, or that was found to have none. */
+  const trimmedTake=take=>{const meta=JSON.parse(take.metadata);return !!meta.fit||meta.noSilence===true;};
   /** Keep what was chosen for the line (volume, corrected captions) when its take is replaced by an adjusted copy of itself. */
   function carryLineSettings(id,row,assetId,from,to,duration){
     const mix=cueMix(id,row.seq,row.key,row.saved);
@@ -1375,6 +1377,7 @@ export function createSequenceProduction({store,creative,imagegen,publish,media,
   }
   /**
    * Trim and speed for spoken lines: by hand for one line, for a whole scene, or worked out for every line that is too long.
+   * `waiting` cuts the silence at the start and end of every take waiting for review; the trimmed take waits in its place.
    * Every new file is rendered first; if one fails nothing is stored. The take that was in use stays in the line's history.
    */
   async function fitAudio(id,body){
@@ -1392,7 +1395,7 @@ export function createSequenceProduction({store,creative,imagegen,publish,media,
       tx(()=>storeAudio(id,one.seq.id,one.key,base.asset_id,base.duration,base.metadata,one.words));invalidate(id);publish();
       return {sequenceId:one.seq.id,assetId:base.asset_id};
     }
-    let targets,choose;
+    let targets,choose;const review=!one&&body?.waiting===true;
     const speedOk=v=>typeof v==='number'&&Number.isFinite(v)&&v>=MIN_SPEED&&v<=MAX_SPEED;
     if(one){
       const {trimStart,trimEnd,speed}=body,base=fitBase(id,one);
@@ -1409,6 +1412,13 @@ export function createSequenceProduction({store,creative,imagegen,publish,media,
         const cut=body.silence===true?withoutDeadAir(await measureSpeech(join(media,base.asset_id),base.duration,signal),base.duration):{trimStart:now.trimStart,trimEnd:now.trimEnd};
         return {...cut,speed:body.speed??now.speed};
       };
+    }else if(review){
+      targets=all_.filter(row=>row.waiting&&!trimmedTake(row.waiting));
+      if(!targets.length)throw err(409,'No line waiting for review has silence left to trim.');
+      choose=async(row,base,signal)=>{
+        const cut=withoutDeadAir(await measureSpeech(join(media,base.asset_id),base.duration,signal),base.duration);
+        return cut.trimStart+base.duration-cut.trimEnd<.03?null:{...cut,speed:1};
+      };
     }else if(body?.auto===true){
       targets=all_.filter(row=>row.overlong&&!row.waiting);
       if(!targets.length)throw err(409,'No line here is too long for its shot.');
@@ -1421,7 +1431,7 @@ export function createSequenceProduction({store,creative,imagegen,publish,media,
     const job=randomUUID();
     if(!lock.acquire('sequence-audio',job))throw err(409,'Wait for the current media job to finish.');
     try{tx(()=>{
-      run('INSERT INTO jobs(id,scene_id,name,state,stage,done,total,created,updated,detail) VALUES (?,?,?,?,?,?,?,?,?,?)',job,owner.scene_id,'Fit narration','running','Listening to the recordings',0,targets.length,Date.now(),Date.now(),null);
+      run('INSERT INTO jobs(id,scene_id,name,state,stage,done,total,created,updated,detail) VALUES (?,?,?,?,?,?,?,?,?,?)',job,owner.scene_id,review?'Trim silence':'Fit narration','running','Listening to the recordings',0,targets.length,Date.now(),Date.now(),null);
       rememberJob(job,id,'audio',{fit:body});
     });}
     catch(e){lock.release(job);throw e;}
@@ -1433,10 +1443,10 @@ export function createSequenceProduction({store,creative,imagegen,publish,media,
       try{
         for(const row of targets){
           signal.throwIfAborted();
-          const label=numbers.get(row.seq.id)??row.seq.name,base=fitBase(id,row);
+          const label=numbers.get(row.seq.id)??row.seq.name,base=review?row.waiting:fitBase(id,row);
           run('UPDATE jobs SET stage=?,updated=? WHERE id=?',label,Date.now(),job);lock.beat(job);publish();
           const change=await choose(row,base,signal);
-          if(!change)left.push(label);
+          if(!change)left.push({label,row});
           else{
             const assetId=randomUUID(),part=join(media,assetId+'.part');staged.push(part);
             await renderFit(join(media,base.asset_id),part,change,signal);
@@ -1450,22 +1460,28 @@ export function createSequenceProduction({store,creative,imagegen,publish,media,
         for(const item of finals)await rename(item.part,join(media,item.assetId));
         try{
           const sizes=await Promise.all(finals.map(item=>stat(join(media,item.assetId)).then(info=>info.size)));
-          tx(()=>finals.forEach(({row,base,change,assetId,duration},index)=>{
+          // A take rejected while this ran stays rejected.
+          const still=row=>!review||get('SELECT 1 FROM sequence_audio_pending WHERE project_id=? AND sequence_id=? AND asset_id=?',id,row.seq.id,row.waiting.asset_id);
+          for(let i=finals.length-1;i>=0;i--)if(!still(finals[i].row)){await rm(join(media,finals[i].assetId),{force:true});finals.splice(i,1);sizes.splice(i,1);}
+          tx(()=>{
+            if(review)for(const {row} of left)run('UPDATE sequence_audio_pending SET metadata=? WHERE project_id=? AND sequence_id=? AND asset_id=?',JSON.stringify({...JSON.parse(row.waiting.metadata),noSilence:true}),id,row.seq.id,row.waiting.asset_id);
+            finals.forEach(({row,base,change,assetId,duration},index)=>{
             const sceneId=get('SELECT scene_id FROM creative_scene_keys WHERE project_id=? AND plan_id=? AND present=1',id,row.shot.sceneId)?.scene_id;
             run('INSERT INTO assets (id,scene_id,name,mime,bytes,created) VALUES (?,?,?,?,?,?)',assetId,sceneId,row.seq.name+'.wav','audio/wav',sizes[index],Date.now());
             const {fit:_earlier,...meta}=JSON.parse(base.metadata);
             const next={...retime(meta,change,duration),overlong:duration>row.slot+1/24,fit:{...change,original:base.asset_id,originalDuration:base.duration}};
+            if(review){offerTake(id,row.seq.id,row.waiting.key,assetId,duration,JSON.stringify(next));return;}
             carryLineSettings(id,row,assetId,fitOf(row.saved)??{trimStart:0,speed:1},change,duration);
             storeAudio(id,row.seq.id,row.key,assetId,duration,JSON.stringify(next),row.words);
-          }));
+          });});
         }catch(e){for(const item of finals)await rm(join(media,item.assetId),{force:true});throw e;}
         invalidate(id);
         const lines=n=>n+(n===1?' line':' lines');
-        const detail=[finals.length?lines(finals.length)+' adjusted.':'No line was changed.',
-          left.length?left.join(', ')+(left.length===1?' is':' are')+' too long to speed up without sounding rushed. '+(left.length===1?'It needs':'They need')+' shorter words or a longer shot.':''].filter(Boolean).join(' ');
+        const detail=review?[lines(finals.length)+' trimmed.',left.length?lines(left.length)+' had no silence to cut.':''].filter(Boolean).join(' '):[finals.length?lines(finals.length)+' adjusted.':'No line was changed.',
+          left.length?left.map(x=>x.label).join(', ')+(left.length===1?' is':' are')+' too long to speed up without sounding rushed. '+(left.length===1?'It needs':'They need')+' shorter words or a longer shot.':''].filter(Boolean).join(' ');
         tx(()=>{
-          run('UPDATE jobs SET state=?,stage=?,detail=?,updated=? WHERE id=?','completed','Narration fitted',detail,Date.now(),job);
-          run('INSERT INTO notices VALUES (?,?,?,?,?,0)',randomUUID(),job,'Narration fitted',detail,Date.now());
+          run('UPDATE jobs SET state=?,stage=?,detail=?,updated=? WHERE id=?','completed',review?'Silence trimmed':'Narration fitted',detail,Date.now(),job);
+          run('INSERT INTO notices VALUES (?,?,?,?,?,0)',randomUUID(),job,review?'Silence trimmed':'Narration fitted',detail,Date.now());
         });
       }catch(e){
         for(const part of staged)await rm(part,{force:true}).catch(()=>{});
@@ -2104,10 +2120,12 @@ export function createSequenceProduction({store,creative,imagegen,publish,media,
     if(scope?.analyse===true&&(!source||rows[0]?.seq.kind!=='dialogue'))throw err(400,'Select one dialogue recording for phonetic analysis.');
     if(scope?.replaceSpeech===true&&(!scope.sequenceId||rows.length!==1||!['dialogue','narration'].includes(rows[0].seq.kind)))
       throw err(400,'Select one speech sequence to replace.');
+    // Regenerating may include lines still waiting for review: the new take waits in their place and the earlier one stays in the line's history.
+    const again=scope?.regenerate===true&&scope?.includeWaiting===true;
     // Generating in the cloned voice skips lines that wait for review and, unless asked to regenerate, lines that already play this exact voice.
     const todo=rows.filter(x=>scope?.cloned===true?!x.waiting&&(scope.missingOnly===true?!x.saved:scope.regenerate===true||!(x.saved&&spokenBy(x.saved.metadata)===x.voice))
-      :source||!x.waiting&&(scope?.replaceSpeech===true||scope?.regenerate===true||!x.saved));
-    if(todo.some(x=>x.saved&&x.waiting))throw err(409,'A new recording is already waiting for this cue. Accept or discard it first.');
+      :source||(!x.waiting||again)&&(scope?.replaceSpeech===true||scope?.regenerate===true||!x.saved));
+    if(!again&&todo.some(x=>x.saved&&x.waiting))throw err(409,'A new recording is already waiting for this cue. Accept or discard it first.');
     if(!todo.length)throw err(409,'No new timed audio needs preparation.');
     if(todo.length>100)throw err(409,'Prepare audio for up to 100 cues at a time.');
     // Lines in a cloned voice are spoken together, so the engine loads once for the whole job.

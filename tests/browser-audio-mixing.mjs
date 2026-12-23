@@ -21,6 +21,7 @@ test('music is uploaded, dropped, trimmed on its waveform, laid over shots and h
   const dismiss=async()=>{const d=page.getByRole('dialog',{name:'Approve this shot'});if(await d.waitFor({timeout:5000}).then(()=>true,()=>false))await d.getByRole('button',{name:'Close'}).click();};
   await dismiss();await page.getByRole('navigation',{name:'Production steps'}).getByRole('button',{name:/Scene Production/}).click();await dismiss();
   await page.getByRole('group',{name:'Production workspaces'}).getByRole('button',{name:'Audio',exact:true}).click();
+  await page.getByRole('group',{name:'Waiting for Review',exact:true}).getByText('Nothing waiting').waitFor();// always listed, even when empty
   const card=page.locator('details.audio-mixing');await card.waitFor();if(!await card.evaluate(e=>e.open))await card.locator('summary').click();
   const placements=async()=>(await f.ok(`/projects/${f.id}/sequences`)).placements,shot=async name=>{if(process.env.ACCEPT_OUT)await page.screenshot({path:process.env.ACCEPT_OUT+'/mix-'+name+'.png'});};
 
@@ -67,10 +68,33 @@ test('music is uploaded, dropped, trimmed on its waveform, laid over shots and h
   const playing=await page.evaluate(()=>window.__made.filter(a=>!a.paused).map(a=>({volume:+a.volume.toFixed(2),at:a.currentTime})));assert.ok(playing.length>=4,'all four play together');assert.ok(playing.some(p=>p.volume===.25),'the changed volume is used');
   await page.locator('[aria-label="Sequence preview"] button[aria-label="Pause"]').click();
 
+  // A slow phone draws only four pictures a second. The picture follows the sound; the sound is never pulled back to it, which is heard as stutter.
+  const player=page.locator('[aria-label="Sequence preview"]'),clock=()=>page.evaluate(()=>+document.querySelector('[aria-label="Playback time"]').textContent.split(' / ')[0]);
+  await page.evaluate(()=>{window.__raf=window.requestAnimationFrame;window.requestAnimationFrame=cb=>setTimeout(()=>cb(performance.now()),250);
+    const P=HTMLMediaElement.prototype,own=Object.getOwnPropertyDescriptor(P,'currentTime');window.__jumps=0;Object.defineProperty(P,'currentTime',{configurable:true,get:own.get,set(v){if(!this.paused)window.__jumps++;own.set.call(this,v);}});});
+  await player.getByLabel('Preview position').fill('0');await player.getByRole('button',{name:'Play',exact:true}).click();await page.waitForTimeout(5000);
+  const slow={jumps:await page.evaluate(()=>window.__jumps),clock:await clock()};
+  assert.equal(slow.jumps,0,'no sound is moved while it plays: '+JSON.stringify(slow));assert.ok(slow.clock>3.5,'the picture keeps up with the sound: '+JSON.stringify(slow));
+  // Moving the slider while it plays does move the sound.
+  await player.getByLabel('Preview position').fill('1');await page.waitForTimeout(700);const moved=await clock();assert.ok(moved>=1&&moved<3,'the slider moves the picture and the sound together: '+moved);
+  await page.evaluate(()=>{window.requestAnimationFrame=window.__raf;});
+  if(await player.getByRole('button',{name:'Pause',exact:true}).count())await player.getByRole('button',{name:'Pause',exact:true}).click();
+
   // A timing change leaves a placement too long for its shot: it is pointed out and can be put right.
   const db=new DatabaseSync(join(f.dir,'wanderer.sqlite'));db.prepare('UPDATE audio_placements SET start=3.5 WHERE id=?').run(after[3].id);db.close();await page.reload({waitUntil:'domcontentloaded'});await dismiss();
   await card.getByText('4 placements · 1 to fix').waitFor();await rows.nth(3).getByText(/past the end of its shot/).waitFor();await shot('flag');await rows.nth(3).getByRole('button',{name:'Fix'}).click();await edit.getByRole('button',{name:'Shorten to fit'}).click();
   if(await edit.getByRole('button',{name:'Shorten the fades'}).count())await edit.getByRole('button',{name:'Shorten the fades'}).click();await edit.getByRole('button',{name:'Apply'}).click();await edit.waitFor({state:'detached'});assert.ok((await placements()).every(p=>!p.problems.length));
   await rows.nth(0).getByRole('button',{name:'Remove'}).click();await rows.nth(0).getByRole('button',{name:'Remove'}).click();await page.waitForFunction(()=>document.querySelectorAll('.mix-list>li').length===3);
-  await card.getByRole('button',{name:'Add / upload music'}).click();assert.equal(await picker.getByRole('button',{name:/ from Assets$/}).count(),3,'removing a placement keeps its file');assert.deepEqual(errors,[]);
+  await card.getByRole('button',{name:'Add / upload music'}).click();await picker.getByRole('button',{name:/ from Assets$/}).first().waitFor();assert.equal(await picker.getByRole('button',{name:/ from Assets$/}).count(),3,'removing a placement keeps its file');
+  // A file is renamed where it is picked and where it is used; the ending stays, and every place shows the new name.
+  await picker.getByRole('button',{name:'Rename Gitara.mp3'}).click();await picker.getByLabel('New name').fill('Awit ng Pasko');await picker.getByRole('button',{name:'Save',exact:true}).click();
+  await picker.getByRole('button',{name:'Use Awit ng Pasko.mp3 from Assets'}).waitFor();await shot('rename');await picker.getByRole('button',{name:'Close'}).click();
+  await rows.filter({hasText:'Awit ng Pasko.mp3'}).first().waitFor();assert.equal(await rows.filter({hasText:'Gitara'}).count(),0);
+  await rows.first().getByRole('button',{name:/^Rename /}).click();await rows.first().getByLabel('New name').fill('Tema');await rows.first().getByRole('button',{name:'Cancel'}).click();assert.equal(await rows.filter({hasText:'Tema'}).count(),0,'cancel keeps the name');
+  await rows.first().getByRole('button',{name:/^Rename /}).click();await rows.first().getByLabel('New name').fill('Tema');await rows.first().getByLabel('New name').press('Enter');await rows.filter({hasText:'Tema.mp3'}).first().waitFor();await shot('renamed');
+  // Assets, Audio: every file is one closed row with a music icon, under its new name.
+  await page.getByRole('navigation',{name:'Main navigation'}).getByRole('button',{name:'Assets'}).click();await page.getByRole('tab',{name:'Audio',exact:true}).click();await page.getByRole('tab',{name:'Recordings & audio'}).click();
+  const files=page.locator('details.audio-entry');await files.filter({hasText:'Tema.mp3'}).waitFor();assert.equal(await files.count(),3);assert.equal(await page.locator('details.audio-entry[open]').count(),0,'closed until tapped');assert.equal(await page.locator('details.audio-entry>summary svg').count(),3);
+  await files.filter({hasText:'Tema.mp3'}).locator('summary').first().click();await files.filter({hasText:'Tema.mp3'}).getByRole('button',{name:'Rename or add a note'}).waitFor();
+  assert.deepEqual(errors,[]);
 });
