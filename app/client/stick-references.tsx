@@ -4,7 +4,7 @@ import { Check, Package, Sparkles } from 'lucide-react';
 import type { Draft } from '../shared/creative.ts';
 import { drawStage } from '../shared/stick/draw.ts';
 import { designKey, settingOf } from '../shared/stick/designs.mjs';
-import { castHints } from '../shared/stick/hints.mjs';
+import { castHints, storyPeople } from '../shared/stick/hints.mjs';
 import { designProblems } from '../shared/stick/design-check.mjs';
 import { effectKinds, effectFor } from '../shared/stick/effects.mjs';
 import { request } from './api.ts';
@@ -43,7 +43,8 @@ export function StickReferences({draft,change,style,design,projectId,designing,f
   ];
   const designs=draft.stickDesigns??{characters:[],models:[],movements:[],effects:[],approved:{}};
   // The cast order picks each built-in look, the same way the shots do. It is for drawing only and is never saved.
-  const shownDesigns=useMemo(()=>({...designs,cast:draft.characters.map(c=>c.identity?.id),hints:castHints(draft.characters)}),[draft]);
+  const shownDesigns=useMemo(()=>({...designs,cast:draft.characters.map(c=>c.identity?.id),hints:castHints(draft.characters),people:storyPeople(draft.characters)}),[draft]);
+  const cartoon=style==='Storybook Cartoon';
   const hairOf=(id:string)=>draft.characters.find(c=>c.identity?.id===id)?.identity?.fields?.Hair;
   const stock=draft.characters.filter(c=>c.identity&&!designs.characters.some(d=>(d as Design).id===c.identity!.id)&&designs.looks?.[c.identity.id]===undefined);
   const effects=designs.effects as {id:string;name:string;kind:string}[];
@@ -69,7 +70,7 @@ export function StickReferences({draft,change,style,design,projectId,designing,f
   };
   const removeEffect=(id:string)=>change({...draft,stickDesigns:{...designs,effects:effects.filter(e=>e.id!==id)}});
   // A ready-made look counts as chosen, so "design missing" leaves it alone.
-  const missing=targets.filter(t=>!found(t.id)&&designs.looks?.[t.id]===undefined).map(t=>t.id);
+  const missing=targets.filter(t=>!(cartoon&&t.kind==='character')&&!found(t.id)&&designs.looks?.[t.id]===undefined).map(t=>t.id);
   const all=[...targets.map(t=>t.id),...effects.map(e=>e.id)];
   const pending=all.map(found).filter((d):d is Design=>!!d&&designs.approved[d.id]!==designKey(d));
   const approveAll=()=>change({...draft,stickDesigns:{...designs,approved:{...designs.approved,...Object.fromEntries(pending.map(d=>[d.id,designKey(d)]))}}});
@@ -88,15 +89,16 @@ export function StickReferences({draft,change,style,design,projectId,designing,f
     <label>Add atmosphere effect<select value="" onChange={e=>{const added=effectFor(e.target.value);if(added)change({...draft,stickDesigns:{...designs,effects:[...effects,added]}});}}>
       <option value="" disabled>Choose an effect</option>{effectKinds.filter(k=>!effects.some(e=>e.kind===k)).map(k=><option key={k} value={k}>{k}</option>)}</select></label>
     {busy&&<Progress label={busy}/>}{message&&<p className="message" role="status">{message}</p>}
-    <small className="muted">Drawn from shapes in the project’s artwork style. Approve each one before you approve the shots that use it. An undesigned character uses the built-in stickman.</small>
-    {stock.length>0&&<p role="status" className="message">Not designed yet: {stock.map(c=>c.name).join(', ')}. They are drawn as a stock figure that follows only their described hair and trousers. Design them before you approve their shots.</p>}
+    <small className="muted">Drawn from shapes in the project’s artwork style. Approve each one before you approve the shots that use it.{cartoon?'':' An undesigned character uses the built-in stickman.'}</small>
+    {cartoon&&draft.characters.length>0&&<p role="status" className="message">In this style people are drawn from their descriptions: skin, hair, clothing, shoes, age and build. To change someone, edit those words in Creative Studio. No AI request is needed.</p>}
+    {!cartoon&&stock.length>0&&<p role="status" className="message">Not designed yet: {stock.map(c=>c.name).join(', ')}. They are drawn as a stock figure that follows only their described hair and trousers. Design them before you approve their shots.</p>}
     <div className="ref-gallery">{[...targets,...effects.map(e=>({id:e.id,name:e.name,kind:'effect' as Kind}))].map(t=>{
       const current=found(t.id),approved=!!current&&designs.approved[t.id]===designKey(current);
       // An undesigned character is drawn anyway, as the built-in figure; other things have nothing to show yet.
       const problems=designProblems(current,t.kind,{hair:hairOf(t.id)});
       return <div className="ref-tile" key={t.id} role="group" aria-label={t.name}>
         {current||t.kind==='character'?<button type="button" className="ref-zoom" aria-label={'Enlarge '+t.name} onClick={()=>setEnlarged(t.id)}><StickPreview kind={t.kind} designs={shownDesigns} id={t.id} style={style} label={t.name} format={format} setting={settingOf(draft,t.id)}/></button>:<span className="ref-blank" aria-hidden="true"><Package size={28}/></span>}
-        <span className="ref-kind">{kindLabel[t.kind]}</span><strong>{t.name}</strong><span className={'vi-pill '+(approved&&!waiting(t.id)?'approved':'draft')}>{waiting(t.id)||(current?(approved?'approved':'draft'):designs.looks?.[t.id]!==undefined?'ready-made':'not designed')}</span>
+        <span className="ref-kind">{kindLabel[t.kind]}</span><strong>{t.name}</strong><span className={'vi-pill '+(approved&&!waiting(t.id)?'approved':'draft')}>{waiting(t.id)||(current?(approved?'approved':'draft'):designs.looks?.[t.id]!==undefined?'ready-made':cartoon&&t.kind==='character'?'from description':'not designed')}</span>
         {problems.length>0&&<div className="ref-problems"><p role="status" className="warn-text">{problems.join(' ')}</p>
           <button type="button" className="ai-button" disabled={!!waiting(t.id)} onClick={()=>design([t.id],('Fix this: '+problems.join(' ')).slice(0,500))}><Sparkles size={15}/> Fix with AI</button></div>}
         <div className="ref-actions">

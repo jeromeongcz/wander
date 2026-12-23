@@ -13,6 +13,8 @@ import * as Bold from './art/bold-art.mjs';
 import {Props} from './art/models.mjs';
 import {GeneratedPerson,PlainStage} from './art/person.mjs';
 import {VariantEnvironment,VariantPerson} from './art/art-variant.mjs';
+import {StorybookPerson,storyBody,storyFrame,storyHead} from './art/storybook.mjs';
+import {storyLook} from './hints.mjs';
 import {objectPose,objectBounds,objectElements,seatPoint} from './objects.mjs';
 import {Mood} from './mood.mjs';
 import {interact} from './interactions.mjs';
@@ -24,7 +26,15 @@ import {comicElements} from './comic.mjs';
 import {crowdElements} from './crowd.mjs';
 import {rigPose} from './rig.mjs';
 
-export const styles=['Bold Line Stickman','Soft Illustrated Stickman','Minimal Line Stickman','Hand-Drawn Stickman','Graphic Novel Stickman','Monochrome Stickman'];
+export const styles=['Bold Line Stickman','Soft Illustrated Stickman','Minimal Line Stickman','Hand-Drawn Stickman','Graphic Novel Stickman','Monochrome Stickman','Storybook Cartoon'];
+export const storybook='Storybook Cartoon';
+/** How a storybook person looks: what the story says, a ready-made hairstyle if one was picked, and the colours of an AI design if there is one. */
+function storyPerson(designs,id,design){
+  const place=Math.max(0,designs.cast?.indexOf(id)??0),look={...(designs.people?.[id]??storyLook({name:id},place))},pick=designs.looks?.[id];
+  if(Number.isInteger(pick))Object.assign(look,[{cut:look.fem?'bob':'messy'},{cut:'long'},{cut:'bun'},{cut:'ponytail'},{cut:'cap'},{glasses:true}][pick]);
+  if(design)Object.assign(look,{skin:design.skin,shoe:design.footColor},design.torso[0]?{topColor:design.torso[0].color}:{},(design.hairBack[0]??design.hairFront[0])?{hair:(design.hairBack[0]??design.hairFront[0]).color}:{});
+  return look;
+}
 const settings={
   bold:{village:Bold.Village,room:Bold.Room,forest:Bold.Forest,school:Bold.School,stage:PlainStage},
   soft:{village:Soft.Village,room:Soft.SoftRoom,forest:Soft.SoftForest,school:Soft.SoftSchool,stage:PlainStage}
@@ -57,11 +67,12 @@ const treated=(value,...children)=>jsx(ArtworkTreatmentContext.Provider,{value},
 
 /** With `figures` true it returns only the characters, each alone at x=0, for the 3D world to stand up as cut-outs; otherwise the whole scene. */
 export function buildStage(stage,designs,style,t,seconds,cues,w,h,figures=false){
+  const tales=style===storybook,looks=new Map(),lookOf=id=>{if(!looks.has(id)){const design=designs.characters?.find(c=>c.id===id);looks.set(id,tales&&(design?.type??'human')==='human'?storyPerson(designs,id,design):null);}return looks.get(id);};
   const soft=style==='Soft Illustrated Stickman',variant=variantStyleIds.includes(style);
   const actions=stage.actions??[];
   const objects=(stage.objects??[]).flatMap(object=>{const model=designs.models?.find(m=>m.id===object.model);return model?[{object,model,pose:objectPose(object,model,actions,t)}]:[]});
   const seated=new Map(objects.flatMap(({object,model,pose})=>(object.riders??[]).map(r=>[r.actor,seatPoint(object,model,pose,r.seat)])));
-  const actors=spread((stage.actors??[]).map((actor,i)=>({seed:i+1,...actor,look:designs.looks?.[actor.id]??(designs.hints?.[actor.id]?{...designs.hints[actor.id],place:designs.cast?.indexOf(actor.id)??-1}:designs.cast?.indexOf(actor.id)??-1),riding:seated.has(actor.id),head:heads[designs.characters?.find(c=>c.id===actor.id)?.type]})),actions);
+  const actors=spread((stage.actors??[]).map((actor,i)=>({seed:i+1,...actor,look:designs.looks?.[actor.id]??(designs.hints?.[actor.id]?{...designs.hints[actor.id],place:designs.cast?.indexOf(actor.id)??-1}:designs.cast?.indexOf(actor.id)??-1),riding:seated.has(actor.id),head:heads[designs.characters?.find(c=>c.id===actor.id)?.type],...(lookOf(actor.id)?{frame:storyFrame}:{})})),actions);
   const scene={duration:seconds,actors,actions,cues,objects:objects.map(({object,model})=>({id:object.id,...objectBounds(object,model,actions)})),camera:stage.camera,shot:stage.shot,focus:stage.focus,environment:stage.environment,effect:stage.effect,auto:stage.auto!==false,
     holding:(stage.props??[]).map(p=>p.holder).filter(Boolean)};
   scene.lines=linesOf(scene);
@@ -72,7 +83,7 @@ export function buildStage(stage,designs,style,t,seconds,cues,w,h,figures=false)
   const own=figures?{}:{surface:surfaceOf(designs.models?.find(m=>m.id===stage.place)?.shapes),people:actors.filter(a=>!a.riding).map(a=>a.x)};
   const meal=dine(setDown(things.props,things.models,stage.environment),things.models,actors,actions);
   const met=interact(perform(meal.actors.map(actor=>{
-    const pose=actorPose(actor,scene,t,designs.movements),seat=seated.get(actor.id);
+    const look=lookOf(actor.id),pose={...actorPose(actor,scene,t,designs.movements),...(look?{body:storyBody(look)}:{})},seat=seated.get(actor.id);
     // A rider sits with their hips on the seat, wherever the vehicle is.
     if(actor.seated)return {...pose,sitting:1,face:actor.face};
     return seat?{...pose,x:seat[0],sitting:1,stride:0,movement:null,actor:{...actor,y:seat[1]-1*actor.scale}}:pose;
@@ -105,19 +116,22 @@ export function buildStage(stage,designs,style,t,seconds,cues,w,h,figures=false)
     if(pose.actor.id===over?.id)return null;
     const design=designs.characters?.find(c=>c.id===pose.actor.id);
     const lift=(pose.actor.y??0)+(pose.custom?pose.custom.lift*pose.custom.weight:0);
-    const figure=design?jsx(GeneratedPerson,{poseState:pose,design,z:.8+i*.01})
+    const story=lookOf(pose.actor.id);
+    const figure=story?jsx(StorybookPerson,{poseState:pose,look:story,z:.7+i*.04}):design?jsx(GeneratedPerson,{poseState:pose,design,z:.8+i*.01})
       :variant?jsx(VariantPerson,{style,poseState:pose,z:.7+i*.04}):jsx(Person,{poseState:pose,z:.7+i*.04});
     // The marks sit on the head: the rig's for people, the body type's own place for animals.
     const animal=heads[design?.type],size=pose.actor.scale,face=pose.face<0?-1:1,[dx,dy]=animal??rigPose(pose).head;
-    const moody=['angry','surprised','cry','laugh','think','confused'].some(k=>pose.gesture[k]>0),airborne=['quadruped','bird'].includes(design?.type)?pose.altitude:0;
-    const marks=moody&&jsx('group',{position:[pose.x+dx*size*(animal?face:1),lift+airborne+dy*size,1.3],scale:size*(animal?.6:1)},jsx(Mood,{gesture:pose.gesture,t,face,brows:!!design}));
+    // A storybook face shows its own anger and surprise; only the marks around the head are added.
+    const felt=story?{...pose.gesture,angry:0,surprised:0}:pose.gesture;
+    const moody=['angry','surprised','cry','laugh','think','confused'].some(k=>felt[k]>0),airborne=['quadruped','bird'].includes(design?.type)?pose.altitude:0;
+    const marks=moody&&jsx('group',{position:[pose.x+dx*size*(animal?face:1),lift+airborne+dy*size,1.3],scale:size*(animal?.6:story?storyHead:1)},jsx(Mood,{gesture:felt,t,face,brows:!!design&&!story}));
     const nib=pose.pen&&rigPose(pose).right.hand,pen=nib&&jsx(Capsule,{a:[pose.x+nib[0]*size,lift+nib[1]*size-.08],b:[pose.x+(nib[0]+.13)*size,lift+nib[1]*size+.3],width:.07,c:'#2f5fa8',z:1.8});
     return treated(actorLook,jsx('group',{position:[0,lift,0]},figure),marks,pen);
   };
   if(figures)return {figures:poses.flatMap((pose,i)=>{
     if(pose.actor.id===over?.id)return [];
     const alone={...pose,x:0},round=(k,v)=>typeof v==='number'?Math.round(v*1e3)/1e3:v;
-    return [{id:pose.actor.id,x:pose.x,actor:pose.actor,face:pose.face,key:JSON.stringify([alone,designs.characters?.find(c=>c.id===pose.actor.id)],round),nodes:()=>resolve(person(alone,i)).nodes}];
+    return [{id:pose.actor.id,x:pose.x,actor:pose.actor,face:pose.face,key:JSON.stringify([alone,designs.characters?.find(c=>c.id===pose.actor.id),...(lookOf(pose.actor.id)?[lookOf(pose.actor.id)]:[])],round),nodes:()=>resolve(person(alone,i)).nodes}];
   }),
   // Props and vehicles, each as a flat picture of its own, centred on where it stands (or on whoever holds it).
   things:[...placedProps.props.map((prop,i)=>{
@@ -136,7 +150,7 @@ export function buildStage(stage,designs,style,t,seconds,cues,w,h,figures=false)
   const people=poses.map(person);
   const faces=poses.map(pose=>{
     const animal=heads[designs.characters?.find(c=>c.id===pose.actor.id)?.type],size=pose.actor.scale,face=pose.face<0?-1:1,[dx,dy]=animal??rigPose(pose).head;
-    return {id:pose.actor.id,x:pose.x+dx*size*(animal?face:1),y:(pose.actor.y??0)+dy*size,size,face};
+    return {id:pose.actor.id,x:pose.x+dx*size*(animal?face:1),y:(pose.actor.y??0)+dy*size,size:lookOf(pose.actor.id)?size*storyHead*1.15:size,face};
   });
   const {background,nodes}=resolve(treated(environmentLook,
     variant&&stage.environment!=='stage'?jsx(VariantEnvironment,{style,scene,look:environmentLook}):jsx(Environment,{effect:stage.effect}),

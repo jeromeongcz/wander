@@ -1,3 +1,4 @@
+import {characterGender} from '../gender.mjs';
 /** What a character's description says about the stock figure drawn until they have a design of their own: hair, hair colour and trousers. */
 const hairColors=[[/\bdark brown\b/,'#3b271d'],[/\b(gr[ae]y|silver)/,'#8a8790'],[/\bwhite\b/,'#d8d5da'],[/\bblond/,'#d9b45f'],[/\b(red|auburn|ginger|copper)/,'#8a4a24'],[/\bbrown\b/,'#5a3b2a'],[/\bblack\b/,'#1d1a22']];
 const styles=[[/\bbuns?\b|\bchignon/,'bun'],[/ponytail|pigtail|\bbraid/,'ponytail'],[/\blong\b|shoulder|waist/,'long'],[/\bshort\b|\bbald|cropped|crew cut|buzz/,'short']];
@@ -10,3 +11,26 @@ export function describedLook(character){
   return {...(style?{style}:{}),...(hair?{hair}:{}),...(trousers?{trousers}:{})};
 }
 export const castHints=characters=>Object.fromEntries((characters??[]).filter(c=>c.identity?.id).map(c=>[c.identity.id,describedLook(c)]).filter(([,look])=>Object.keys(look).length));
+
+/** Everything a storybook person is drawn from. Read from the story's own words; what it does not say comes from the place in the cast, so people still differ. */
+const dyes=[[/\bteal|turquoise/,'#12998f'],[/navy|dark blue/,'#2b4170'],[/charcoal|dark gr[ae]y/,'#474b55'],[/orange/,'#f07b24'],[/purple|violet/,'#8347a8'],[/lavender|lilac/,'#a98bd0'],[/pink|rose/,'#e2718f'],[/maroon|burgundy|wine/,'#8b2f3f'],[/\bred\b|crimson/,'#cf3f3a'],[/yellow|mustard|gold/,'#e8b33a'],[/olive|khaki/,'#8a8a4a'],[/mint/,'#86c9a8'],[/green/,'#4b9460'],[/light blue|sky blue/,'#7db6dd'],[/blue|denim/,'#3f74b8'],[/black/,'#33303a'],[/gr[ae]y|silver/,'#8b8e98'],[/cream|beige|tan\b|ivory/,'#dcc79c'],[/brown/,'#80552f'],[/white/,'#f2efe8']];
+const skins=[[/\b(dark|deep|ebony)/,'#8a5a3c'],[/light brown|\btan|olive|morena|moreno|kayumanggi|caramel/,'#cf9768'],[/\bbrown/,'#b47a4e'],[/beige|warm|medium|golden/,'#e6b88f'],[/fair|pale|light|porcelain/,'#f3cfae']];
+const clause=(text,words)=>text.split(/[,.;]| and | with /).find(part=>words.test(part))??'';
+const tops=/blouse|t-?shirt|shirt|dress|gown|\btop\b|jacket|coat|sweater|cardigan|hoodie|polo|uniform|vest|barong|tunic/,shoes=/shoes?|sandals?|slippers?|boots?|sneakers?/;
+export function storyLook(character,place=0){
+  const f=character?.identity?.fields??{},read=k=>String(f[k]??'').toLowerCase(),hairText=read('Hair'),clothes=read('Clothing'),faceText=read('Facial characteristics'),bodyText=read('Physical appearance'),all=[character?.description,faceText,bodyText,hairText,clothes].join(' ').toLowerCase();
+  const gender=characterGender(character),fem=gender==='female',seen=describedLook(character),{style}=seen;
+  const ageText=read('Age')+' '+String(character?.description??'').toLowerCase()+' '+String(character?.name??'').toLowerCase(),years=Number(/\b(\d{1,2})\s*(?:s\b|years?|$|\D)/.exec(read('Age'))?.[1]);
+  const decade=/(late|early|mid)?[- ]*\b([1-9])0s/.exec(read('Age')),age=decade?Number(decade[2])*10+({late:7,mid:5}[decade[1]]??2):Number.isFinite(years)?years:/elderly|\bold (wo)?man|grand(mother|father|ma|pa)|\blol[ao]\b/.test(ageText)?68:/\b(child|kid|boy|girl|toddler)\b/.test(ageText)?9:30;
+  const curly=/curl|afro|frizz|wav|kulot/.test(hairText),bald=/\bbald|shaved head|no hair/.test(hairText);
+  const plain=fem?['long','bob','bun','ponytail'][place%4]:'messy';
+  const cut=bald?'bald':style==='cap'?'cap':['bun','ponytail','long'].includes(style)?style:curly||(style==='short'&&fem&&age>=50)?'curly':style==='short'?fem?'bob':'messy':plain;
+  const topText=clause(clothes,tops),lowText=clause(clothes,/trousers|pants|jeans|slacks|leggings|shorts|skirt/),shoeText=clause(clothes,shoes),full=/dress|gown/.test(topText);
+  const has=word=>word.test(all)&&!/no facial hair|clean-shaven/.test(all);
+  return {fem,old:age>=55,child:age<=12,cut,hair:seen.hair??['#231e2a','#4a2f22','#2b2233','#6b3f24'][place%4],skin:first(clause(faceText+','+bodyText,/skin|complexion/),skins)??'#e3b48c',
+    build:/stocky|heavy|plump|chubby|\bfat\b|large|round body/.test(bodyText)?1.17:/broad|muscular|strong/.test(bodyText)?1.1:/slim|thin|slender|petite|lean/.test(bodyText)?.96:1.02,
+    top:/coat|jacket|cardigan|hoodie/.test(topText)?'coat':full?'dress':/blouse|polo|uniform|barong/.test(topText)||(fem&&/shirt\b/.test(topText)&&!/t-?shirt/.test(topText))?'blouse':'tee',topColor:first(topText,dyes)??null,
+    long:/long[- ]sleeve|sweater|jacket|coat|cardigan|hoodie|barong/.test(clothes),lower:full?'dress':/skirt/.test(lowText)?'skirt':/shorts/.test(lowText)?'shorts':'trousers',lowerColor:first(lowText,dyes)??['#2b4170','#474b55','#5a4636','#3f5a4a'][place%4],
+    shoe:first(shoeText,dyes)??(fem?'#3a3038':'#6f4a30'),mole:/\bmole\b/.test(all),glasses:/glasses|spectacles/.test(all),beard:has(/\bbeard/),moustache:has(/moustache|mustache|bigote/)};
+}
+export const storyPeople=characters=>Object.fromEntries((characters??[]).flatMap((c,i)=>c.identity?.id?[[c.identity.id,storyLook(c,i)]]:[]));

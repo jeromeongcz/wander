@@ -12,6 +12,8 @@ import {AudioEffectsPanel,VisualEffectsPanel} from './audio-effects-panel.tsx';
 import {CaptionsPanel,withCaptions} from './captions-panel.tsx';
 import {ProductionStats} from './production-stats.tsx';
 import {ProductionDialogs} from './production-dialogs.tsx';
+import {renderingStyles} from '../../shared/image-generation-v2.ts';
+import {looks as worlds} from '../../shared/stick3d/looks.mjs';
 import {PlanNotesCard} from './plan-notes-card.tsx';
 import {StickStageEditor,type Stage} from './stick-stage-editor.tsx';
 import {shotLabel,type Preview} from './production-types.ts';
@@ -82,7 +84,7 @@ export function StickProduction({production,references}:{production:Production;r
   const shotFold=(q:(typeof inScene)[number])=><details key={q.id} className="stage-fold stage-shot">
     <summary>{foldHead(shotLabel(sheet,q.id),q.title,q.seconds+'s · '+counted(actionsIn(q.stage),'action'))}</summary>
     <StickStageEditor production={production} shot={q} onPreview={preview_}/></details>;
-  const undesigned=((current?.stage as {actors?:{id:string}[]}|undefined)?.actors??[]).filter(a=>!sheet.stickDesigns?.characters.some(c=>(c as {id:string}).id===a.id)&&sheet.stickDesigns?.looks?.[a.id]===undefined).map(a=>sheet.stickCast?.find(c=>c.id===a.id)?.name??a.id);
+  const undesigned=sheet.renderingStyle==='Storybook Cartoon'?[]:((current?.stage as {actors?:{id:string}[]}|undefined)?.actors??[]).filter(a=>!sheet.stickDesigns?.characters.some(c=>(c as {id:string}).id===a.id)&&sheet.stickDesigns?.looks?.[a.id]===undefined).map(a=>sheet.stickCast?.find(c=>c.id===a.id)?.name??a.id);
   const approval=!decision?'':decision.approved?'Approved':decision.ready?(decision.motionReviewed?'Ready to approve':'Needs motion review'):'Blocked';
 
   return <div className="scene-production scene-production-v2">
@@ -93,6 +95,11 @@ export function StickProduction({production,references}:{production:Production;r
         <div><h2>Scene Production</h2><p className="muted">Every shot is drawn and animated here from its plan.</p></div>
         <label>Output frame rate<select aria-label="Output frame rate" value={fps} disabled={!!work} onChange={e=>void act('Revalidating shots','/output-rate',{fps:Number(e.target.value)})}><option value={24}>24 fps</option><option value={30}>30 fps</option></select></label>
       </header>
+      <div className="stage-fields" role="group" aria-label="How it is drawn">
+        <label>Artwork style<select value={sheet.renderingStyle??renderingStyles[0]} disabled={!!work||!online} onChange={e=>void act('Changing the artwork style','/artwork-style',{renderingStyle:e.target.value})}>{renderingStyles.map(name=><option key={name}>{name}</option>)}</select></label>
+        <label>3D world<select value={sheet.world3d??''} disabled={!!work||!online} onChange={e=>void act('Changing the 3D world','/artwork-style',{world3d:e.target.value||null})}><option value="">Off</option>{worlds.map(l=><option key={l.id}>{l.name}</option>)}</select></label>
+      </div>
+      <small className="muted">Changing these redraws every shot. Nothing is planned or recorded again, but shots need approving again.</small>
       <div className="seq-views" role="group" aria-label="Production workspaces">{stickTabs.map(item=><button type="button" key={item} aria-pressed={tab===item} onClick={()=>setTab(item)}>{item}</button>)}</div>
       {statsSlot?createPortal(<ProductionStats production={production}/>,statsSlot):null}
       {work&&<Progress label={work}/>}
