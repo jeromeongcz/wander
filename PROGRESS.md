@@ -1,3 +1,8 @@
+## A hung state request no longer freezes the page's job list (branch fix/state-load-timeout)
+
+- On the phone, "Generate 47 missing voice takes" showed the progress bar but the header said Jobs 0. The server did run the job ("Prepare sequence audio", 47 of 47 lines, 83 s, completed) and lists it, so the page's own state was stale. The page reloads its state one request at a time; a request that hangs for good (a phone switching from Wi-Fi to LTE) kept every later reload waiting. A state request now gives up after 20 s and tries again.
+- Checked: a new browser test that hangs the first state request (red without the change, green with it). Not confirmed: that a hung request was the cause on your phone; it fits the Wi-Fi to LTE change in your screenshots but I could not reproduce your exact run.
+
 ## Filipino lines on an Edge voice could not be generated (branch fix/edge-voice-generate)
 
 - Each such line showed "Engine unavailable" and Generate was blocked: for a non-English project a voice that is not a clone was given the local language engine, which this computer does not have, and the Voice Generator treats a missing engine as blocked. An Edge voice now reports its own engine ("Edge online voice") in any language.
