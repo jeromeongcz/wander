@@ -1,4 +1,5 @@
 import {soundEvents,soundKinds,soundTracks} from '../../shared/stick/sound-events.mjs';
+import {builtInKinds,builtInSound} from '../audio/built-in-sounds.mjs';
 import {designNames} from '../creative/stick-design.mjs';
 import {unapprovedDesigns,stageFacts} from '../../shared/stick/designs.mjs';
 import {markEdited,keepEditedInserts} from './insert-edits.mjs';
@@ -31,8 +32,9 @@ import {normalizeDelivery,defaultDelivery} from '../audio/delivery.mjs';
 import {audioKey,wordsKey,cloneVersionOf,legacyAudioKey,takeSpec,compareTake,buildAudio,auditionSpeech,bindMouth,mixTracks,localVoices,narrationVoiceKey,voiceOptions,englishVoiceEngine} from './audio.mjs';
 import {compileShots} from './assemble.mjs';
 import {narratorOf} from '../creative/staged.mjs';
+import {storyteller} from '../../shared/storyteller.mjs';
 import {rankNarrators,systemVoiceGender,characterGender} from './narrator-pick.mjs';
-import {defaultEdgeVoice,edgeFits,isEdgeVoice,onlineVoicesEnabled} from '../audio/edge-voice.mjs';
+import {defaultEdgeVoice,distinctEdgeVoice,edgeVoice,edgeFits,isEdgeVoice,onlineVoicesEnabled} from '../audio/edge-voice.mjs';
 import {measureSpeech,withoutDeadAir,planFit,renderFit,retime,MIN_SPEED,MAX_SPEED,MIN_SECONDS} from './narration-fit.mjs';
 import {createHash,randomUUID} from 'node:crypto';
 import {readFile,writeFile,rename,rm,stat} from 'node:fs/promises';
@@ -308,6 +310,13 @@ export function createSequenceProduction({store,creative,imagegen,publish,media,
   }
   function setStickStage(id,body){
     load(id);
+    // One time of day for a whole scene, on top of whatever was already changed by hand.
+    if(body?.sceneId){
+      const own=stagedByHand(id,creative.read(id).draft).scenes.find(s=>s.production?.id===body.sceneId)?.production.shots.filter(q=>q.stage)??[];
+      if(!own.length||!['morning','day','sunset','night'].includes(body.time))throw err(400,'Choose a drawn scene and a time of day.');
+      tx(()=>{for(const q of own)setStickStage(id,{shotId:q.id,stage:{...q.stage,time:body.time}});});
+      return {message:'Scene saved. Review its shots again before approval.'};
+    }
     const draft=creative.read(id).draft,shot=draft.scenes.flatMap(s=>s.production?.shots??[]).find(q=>q.id===body?.shotId&&q.stage);
     if(!shot)throw err(404,'Choose a drawn shot.');
     if(body.stage===null)run('DELETE FROM sequence_stick_stages WHERE project_id=? AND shot_id=?',id,shot.id);
@@ -684,7 +693,7 @@ export function createSequenceProduction({store,creative,imagegen,publish,media,
       ...all('SELECT shot_id AS shotId,candidate_id AS candidateId,fingerprint,start_seconds AS s,end_seconds AS e FROM shot_interval_sources WHERE project_id=?',id).map(r=>({...r,kind:'interval',coverage:intervalIsOpening(loaded,r.fingerprint)?'opening':'keyframe'}))];
     const staleClips=clipRows.filter(r=>!clipCurrent(id,r.fingerprint,r.coverage,r.s,r.e)).map(r=>({candidateId:r.candidateId,shotId:r.shotId,kind:r.kind}));
     const visualEffects=motionEffects.rows(id),shotsWithEffects=shots.map(q=>({...q,visualEffects:visualEffects.filter(effect=>effect.shotId===q.id)}));
-    return {...plan,levels:levelsOf(id),stickSounds:stickSoundSheet(id,loaded.draft),...stickSheet(loaded.draft),audioPlan:audioPlan(id,loaded),syncReport:syncReport(id,loaded),sources:sources?sources.list(id):[],captions:{enabled:loaded.config.captions!==false,styles:captionStyles(id),cues:captionRows(id,loaded)},preflight,artworkCounts,staleClips,openingFrameApproval:{enabled:openings.length>0,openings,waiting:openingWaiting,readyMissing:opening.ready.length},nativeCutout:process.platform==='darwin',selectedFps:fps,world3d:loaded.config.world3d??null,renderingStyle:migrateVisualConfig(loaded.config,loaded.draft.artDirection?.fields).renderingStyle,preparationResults,failedPreparation,artisticDirection:[migrateVisualConfig(loaded.config,loaded.draft.artDirection?.fields).visualTheme,...Object.entries(loaded.draft.artDirection?.fields??{}).filter(([label,value])=>label!=='Art style'&&typeof value==='string'&&value.trim()).map(([label,value])=>label+': '+value.trim().replace(/[.;]+$/,''))].filter(Boolean).join('; '),referenceReadiness,missingReferences,voiceUpgrades:voiceUpgrades(id),voiceOptions:[...(cloneLanguages[language]?(voices?.offered?.(cloneLanguages[language])??[]).map(v=>({id:'clone:'+v.id,label:v.name,profileId:v.profileId,quality:'clone',engine:v.engine,modelId:v.modelId,...(language==='English'?{}:{experimental:true})})):[]),...voiceOptions().filter(v=>v.engine==='edge'?edgeFits(v.id,language):language==='English')],recoveredShots:loaded.recovered,referenceCandidates,references:references.map(r=>r.chosen_asset_id?{...r,chosenMime:get('SELECT mime FROM assets WHERE id=?',r.chosen_asset_id)?.mime??null}:r),referenceNeeds,summary:{...plan.summary,missing},shots:shotsWithEffects,audio,approvals,sceneVersions:sceneVersionSummaries(id,loaded,approvals),landmarks:landmarkReport,attachments:Object.fromEntries(attachments),adjustments:Object.fromEntries(adjustments),budget:Number.isFinite(budget)?budget:null,assets:artworkRows.map(row=>({...row,continuityReview:continuityReviews.has(row.fingerprint)}))};
+    return {...plan,levels:levelsOf(id),stickSounds:stickSoundSheet(id,loaded.draft),...stickSheet(loaded.draft),...voiceAdvice(id,loaded,audioRows(id,loaded,{})),audioPlan:audioPlan(id,loaded),syncReport:syncReport(id,loaded),sources:sources?sources.list(id):[],captions:{enabled:loaded.config.captions!==false,styles:captionStyles(id),cues:captionRows(id,loaded)},preflight,artworkCounts,staleClips,openingFrameApproval:{enabled:openings.length>0,openings,waiting:openingWaiting,readyMissing:opening.ready.length},nativeCutout:process.platform==='darwin',selectedFps:fps,world3d:loaded.config.world3d??null,renderingStyle:migrateVisualConfig(loaded.config,loaded.draft.artDirection?.fields).renderingStyle,preparationResults,failedPreparation,artisticDirection:[migrateVisualConfig(loaded.config,loaded.draft.artDirection?.fields).visualTheme,...Object.entries(loaded.draft.artDirection?.fields??{}).filter(([label,value])=>label!=='Art style'&&typeof value==='string'&&value.trim()).map(([label,value])=>label+': '+value.trim().replace(/[.;]+$/,''))].filter(Boolean).join('; '),referenceReadiness,missingReferences,voiceUpgrades:voiceUpgrades(id),voiceOptions:[...(cloneLanguages[language]?(voices?.offered?.(cloneLanguages[language])??[]).map(v=>({id:'clone:'+v.id,label:v.name,profileId:v.profileId,quality:'clone',engine:v.engine,modelId:v.modelId,...(language==='English'?{}:{experimental:true})})):[]),...voiceOptions().filter(v=>v.engine==='edge'?edgeFits(v.id,language):language==='English')],recoveredShots:loaded.recovered,referenceCandidates,references:references.map(r=>r.chosen_asset_id?{...r,chosenMime:get('SELECT mime FROM assets WHERE id=?',r.chosen_asset_id)?.mime??null}:r),referenceNeeds,summary:{...plan.summary,missing},shots:shotsWithEffects,audio,approvals,sceneVersions:sceneVersionSummaries(id,loaded,approvals),landmarks:landmarkReport,attachments:Object.fromEntries(attachments),adjustments:Object.fromEntries(adjustments),budget:Number.isFinite(budget)?budget:null,assets:artworkRows.map(row=>({...row,continuityReview:continuityReviews.has(row.fingerprint)}))};
   }
   function candidateHistory(id,fingerprint,before,skip=[]){
     const {plan,byVersion,staleSources}=load(id);
@@ -1145,15 +1154,34 @@ export function createSequenceProduction({store,creative,imagegen,publish,media,
     return levels;
   }
   // The audio library is created by its own module, so it is joined at request time; a deleted recording drops out.
-  const stickChoices=id=>Object.fromEntries(all('SELECT s.kind,s.asset_id,s.gain FROM sequence_stick_sounds s JOIN audio_library l ON l.id=s.asset_id WHERE s.project_id=?',id).map(r=>[r.kind,{assetId:r.asset_id,gain:r.gain}]));
-  const stickSoundSheet=(id,draft)=>draft.scenes?.some(s=>s.production?.shots.some(q=>q.stage))?{choices:stickChoices(id),
+  const stickChoices=id=>Object.fromEntries(all('SELECT s.kind,s.asset_id,s.gain,l.duration FROM sequence_stick_sounds s JOIN audio_library l ON l.id=s.asset_id WHERE s.project_id=?',id).map(r=>[r.kind,{assetId:r.asset_id,gain:r.gain,seconds:r.duration}]));
+  const stickSoundSheet=(id,draft)=>draft.scenes?.some(s=>s.production?.shots.some(q=>q.stage))?{choices:stickChoices(id),kinds:soundKinds,music:!!get('SELECT 1 FROM project_music WHERE project_id=?',id),
     library:all("SELECT l.id,a.name FROM audio_library l JOIN assets a ON a.id=l.id WHERE a.mime LIKE 'audio/%' ORDER BY l.created DESC")}:undefined;
   const stickSheet=draft=>({stickDesigns:draft.stickDesigns??{characters:[],models:[],movements:[],effects:[],approved:{}},
     stickCast:draft.characters.map(c=>({id:c.identity?.id,name:c.name})),needsRegeneration:!!draft.scenes?.some(s=>s.production?.shots.some(q=>!q.stage))});
+  /** Gives every kind that has no sound yet the app's own one. The files are made once and shared by all projects. */
+  async function useBuiltInSounds(id){
+    load(id);
+    const chosen=stickChoices(id);
+    for(const kind of builtInKinds.filter(k=>!chosen[k])){
+      const sound=builtInSound(kind),sha=createHash('sha256').update(sound.bytes).digest('hex');
+      let asset=get('SELECT id FROM audio_library WHERE sha256=? AND source_id IS NULL',sha)?.id;
+      if(!asset){
+        asset=randomUUID();await writeFile(join(media,asset),sound.bytes,{mode:0o600,flag:'wx'});
+        try{tx(()=>{
+          run("INSERT INTO assets(id,scene_id,project_id,name,mime,bytes,created,owner) VALUES (?,NULL,NULL,?,?,?,?,'global')",asset,sound.name,'audio/wav',sound.bytes.length,Date.now());
+          run("INSERT INTO audio_library(id,kind,source_id,sha256,duration,sample_rate,channels,status,created,role) VALUES (?,'audio',NULL,?,?,?,1,'ready',?,'original')",asset,sha,sound.seconds,sound.rate,Date.now());
+        });}catch(e){await rm(join(media,asset),{force:true});throw e;}
+      }
+      run('INSERT INTO sequence_stick_sounds VALUES (?,?,?,1) ON CONFLICT(project_id,kind) DO NOTHING',id,kind,asset);
+    }
+    invalidate(id);publish();return {message:'Built-in sounds added. Review the affected shots again before approval.'};
+  }
   function setStickSound(id,body){
+    if(body?.builtIn===true)return useBuiltInSounds(id);
     load(id);
     const {kind,assetId,gain=1}=body??{};
-    if(!soundKinds.includes(kind))throw err(400,'Choose footsteps, engines or rain.');
+    if(!soundKinds.includes(kind))throw err(400,'Choose one of the automatic sounds.');
     if(assetId===null)run('DELETE FROM sequence_stick_sounds WHERE project_id=? AND kind=?',id,kind);
     else{
       if(typeof gain!=='number'||!Number.isFinite(gain)||gain<0||gain>2)throw err(400,'Choose a volume from 0% to 200%.');
@@ -1719,14 +1747,44 @@ export function createSequenceProduction({store,creative,imagegen,publish,media,
   /** Edge online voices are the default for a project that has no recordings yet; a project that already has some keeps the voice they were made with. Decided once and remembered. */
   function defaultEngine(id){
     let kind=get('SELECT kind FROM sequence_default_engine WHERE project_id=?',id)?.kind;
-    if(!kind){kind=get('SELECT 1 AS found FROM sequence_audio WHERE project_id=?',id)?'local':'edge';run('INSERT INTO sequence_default_engine VALUES (?,?) ON CONFLICT(project_id) DO NOTHING',id,kind);}
+    if(!kind){kind=get('SELECT 1 AS found FROM sequence_audio WHERE project_id=?',id)?'local':'edge-cast';run('INSERT INTO sequence_default_engine VALUES (?,?) ON CONFLICT(project_id) DO NOTHING',id,kind);}
     return kind;
   }
+  const usesEdge=id=>defaultEngine(id).startsWith('edge');
   /** The default voice: an Edge voice of the speaker's gender in the project's language, or the local voice. */
   function defaultVoice(id,loaded,identity){
-    if(!loaded||!onlineVoicesEnabled()||defaultEngine(id)!=='edge')return localVoices[0];
+    if(!loaded||!onlineVoicesEnabled()||!usesEdge(id))return localVoices[0];
+    // Projects started since voices were told apart: everyone sounds different, and a story told by one of its characters is told in that voice.
+    if(defaultEngine(id)==='edge-cast'){
+      const cast=castVoices(id,loaded),teller=identity===narrationVoiceKey&&storyteller(loaded.draft);
+      const voice=cast.get(teller?teller.identity.id:identity);if(voice)return voice;
+    }
     const gender=identity===narrationVoiceKey?narratorOf(loaded.draft).gender:characterGender(loaded.draft.characters?.find(c=>c.identity?.id===identity||c.id===identity));
     return defaultEdgeVoice(loaded.config.language,gender)??localVoices[0];
+  }
+  /** One voice per character: the chosen one, else the next of their gender in cast order. Choosing a voice for one person never moves another's. */
+  function castVoices(id,loaded){
+    const chosen=new Map(all('SELECT identity,voice FROM sequence_voices WHERE project_id=?',id).map(r=>[r.identity,r.voice])),out=new Map(),taken=[];
+    for(const c of loaded.draft.characters??[]){
+      const key=c.identity?.id??c.id,gender=characterGender(c),older=/[5-9]0s|sixty|seventy|eighty|elder|\b[5-9]\d\b|\bold\b|lola|lolo|aunt|uncle|tita|tito/i.test([c.name,c.description,c.identity?.fields?.Age].join(' '));
+      const own=distinctEdgeVoice(loaded.config.language,gender,taken,older),voice=chosen.get(key)??own;
+      if(own)taken.push(own);
+      if(voice)out.set(key,voice);
+    }
+    return out;
+  }
+  /** What the voice screen suggests: the storyteller's own voice for an "I" story, and a voice of their own for two people who share one. */
+  function voiceAdvice(id,loaded,rows){
+    const spoken=rows.filter(r=>r.identity),voiceOf=key=>spoken.find(r=>r.identity===key)?.voice,characters=loaded.draft.characters??[],label=v=>voiceOptions().find(o=>o.id===v)?.label??v;
+    const teller=storyteller(loaded.draft),own=teller&&voiceOf(teller.identity.id),narrator=voiceOf(narrationVoiceKey);
+    const seen=new Map(),shared=[],taken=characters.map(c=>voiceOf(c.identity?.id)).filter(Boolean);
+    for(const c of characters){
+      const key=c.identity?.id,voice=voiceOf(key);if(!voice)continue;
+      if(!seen.has(voice)){seen.set(voice,c.name);continue;}
+      const better=isEdgeVoice(voice)&&distinctEdgeVoice(loaded.config.language,edgeVoice(voice).gender,taken,true);
+      if(better&&better!==voice){shared.push({name:c.name,with:seen.get(voice),sequenceId:spoken.find(r=>r.identity===key).seq.id,voice:better,label:label(better)});taken.push(better);}
+    }
+    return {teller:teller&&own&&narrator&&own!==narrator?{name:teller.name,voice:own,label:label(own),now:label(narrator)}:null,sharedVoices:shared};
   }
   function voiceFor(id,q,seq,identity,loaded){
     const overrides=new Map(all('SELECT scope,target,voice FROM sequence_voice_overrides WHERE project_id=?',id).map(r=>[r.scope+'\n'+r.target,r.voice]));
@@ -1748,12 +1806,13 @@ export function createSequenceProduction({store,creative,imagegen,publish,media,
    */
   function autoNarrator(id,loaded){
     if(!voices?.offered||get('SELECT 1 AS found FROM sequence_voices WHERE project_id=? AND identity=?',id,narrationVoiceKey))return;
+    if(defaultEngine(id)==='edge-cast'&&storyteller(loaded.draft))return;
     const narrator=narratorOf(loaded.draft);
     if(!narrator.gender&&!narrator.ageGroup)return;
     if(!loaded.shots.some(q=>q.sequences.some(s=>s.method==='audio'&&s.kind==='narration'))||get('SELECT 1 AS found FROM sequence_audio WHERE project_id=?',id))return;
     const cloned=voices.offered().map(v=>({id:'clone:'+v.id,gender:v.gender,ageGroup:v.ageGroup,updated:v.updated}));
     // When Edge voices are the project's default, they are the system voices considered; otherwise only the local ones are.
-    const edgeFirst=onlineVoicesEnabled()&&defaultEngine(id)==='edge';
+    const edgeFirst=onlineVoicesEnabled()&&usesEdge(id);
     const system=voiceOptions().filter(v=>(v.engine==='edge')===edgeFirst).map(v=>({id:v.id,gender:systemVoiceGender(v.id)})).filter(v=>v.gender);
     for(const voice of rankNarrators(narrator,{cloned,system})){
       try{checkChoice(loaded,voice,null);}catch{continue;}

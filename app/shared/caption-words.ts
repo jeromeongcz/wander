@@ -3,9 +3,10 @@
 export type CaptionWord={text:string;start:number;end:number};
 export type TimedCue={start:number;end:number;text:string;words?:CaptionWord[]};
 export type EngineWord={word:string;start:number;end:number};
-export type CaptionMode='sentence'|'word'|'karaoke';
+export type CaptionMode='sentence'|'phrase'|'word'|'karaoke';
 export const captionModes:{id:CaptionMode;label:string;note:string}[]=[
   {id:'sentence',label:'Full sentence',note:'The whole line shows while it is spoken.'},
+  {id:'phrase',label:'A few words',note:'Two or three words at a time: large and easy to follow on a phone.'},
   {id:'word',label:'Word by word',note:'One word at a time as it is spoken.'},
   {id:'karaoke',label:'Karaoke',note:'The whole line, with the spoken word highlighted.'},
 ];
@@ -22,6 +23,16 @@ export function cueWords(cue:TimedCue):{words:CaptionWord[];source:'engine'|'est
     at=end;return {text,start:+start.toFixed(4),end:+end.toFixed(4)};
   });
   return {words,source:'estimate'};
+}
+
+/** Words in groups of up to three, each shown until the next begins. */
+export function phrases(words:CaptionWord[]):CaptionWord[]{
+  const groups:CaptionWord[][]=[];
+  for(const word of words){
+    const last=groups[groups.length-1],text=last?.map(w=>w.text).join(' ')??'';
+    if(last&&last.length<3&&(text+' '+word.text).length<=20&&!/[.!?]$/.test(text))last.push(word);else groups.push([word]);
+  }
+  return groups.map((g,i)=>({text:g.map(w=>w.text).join(' '),start:g[0]!.start,end:groups[i+1]?.[0]!.start??g[g.length-1]!.end}));
 }
 
 /** Index of the word being spoken at time t; the last word is held to the end of the cue. */

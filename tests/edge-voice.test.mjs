@@ -7,7 +7,7 @@ import {voiceOptions} from '../app/server/sequence/audio.mjs';
 // A tiny real MP3 is not needed: the fake transport returns bytes and ffmpeg is bypassed by testing only what happens before and after it.
 test('the four Edge voices are offered, two per language, one of each gender', () => {
   assert.deepEqual(EDGE_VOICES.map(v => v.name).sort(), ['en-PH-JamesNeural', 'en-PH-RosaNeural', 'fil-PH-AngeloNeural', 'fil-PH-BlessicaNeural']);
-  assert.ok(voiceOptions().filter(v => v.engine === 'edge').length === 4);
+  assert.ok(voiceOptions().filter(v => v.engine === 'edge').length === 12);
 });
 test('a voice fits only the language of its locale', () => {
   assert.equal(edgeFits('edge:fil-PH-BlessicaNeural', 'Filipino'), true);

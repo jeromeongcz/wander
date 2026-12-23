@@ -12,6 +12,7 @@ import {AudioEffectsPanel,VisualEffectsPanel} from './audio-effects-panel.tsx';
 import {CaptionsPanel,withCaptions} from './captions-panel.tsx';
 import {ProductionStats} from './production-stats.tsx';
 import {ProductionDialogs} from './production-dialogs.tsx';
+import {PlanNotesCard} from './plan-notes-card.tsx';
 import {StickStageEditor,type Stage} from './stick-stage-editor.tsx';
 import {shotLabel,type Preview} from './production-types.ts';
 import {stickTabs,type Production} from './use-production.ts';
@@ -102,7 +103,7 @@ export function StickProduction({production,references}:{production:Production;r
         {planShots&&<button type="button" className="primary" disabled={!online||!!work} onClick={()=>planShots(scene)}>Generate shots in Creative Studio</button>}</div>:<>
         <h3>{picked||tab==='References'?shotLabel(sheet,current.id)+' · '+current.title:(scene?current.sceneTitle:'All scenes')+' · '+inScene.length+' shots'}</h3>
         {tab==='References'&&(references?<ProductionReferences project={project} desk={references} style={sheet.renderingStyle??'Bold Line Stickman'} online={online}/>:<Progress label="Loading references"/>)}
-        {tab==='Motion & Animation'&&<>{!reviewing&&player}{picked?<StickStageEditor key={picked.id} production={production} shot={picked} onPreview={preview_} openActions/>
+        {tab==='Motion & Animation'&&<>{!reviewing&&player}{!picked&&<PlanNotesCard production={production}/>}{picked?<StickStageEditor key={picked.id} production={production} shot={picked} onPreview={preview_} openActions/>
             :scene?inScene.map(shotFold)
             :[...new Set(inScene.map(q=>q.sceneId))].map((id,at)=>{const own=inScene.filter(q=>q.sceneId===id);
               return <details key={id} className="stage-fold stage-scene"><summary>{foldHead('Scene '+(at+1),own[0]!.sceneTitle,own.reduce((n,q)=>n+q.seconds,0)+'s · '+counted(own.length,'shot')+' · '+counted(own.reduce((n,q)=>n+actionsIn(q.stage),0),'action'))}</summary>

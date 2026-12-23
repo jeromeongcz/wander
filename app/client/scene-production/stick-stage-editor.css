@@ -55,3 +55,6 @@
 :is(.stage-scene,.stage-shot)>summary small{font-size:.8rem}
 :is(.stage-scene,.stage-shot)>summary small:last-child::before{content:"· "}
 .stage-warnings{margin:6px 0 0;padding-left:18px;font-size:.85em;color:var(--muted,#8a8a8a)}
+.plan-notes ul{display:grid;gap:10px;margin:8px 0 0;padding:0;list-style:none}
+.plan-notes li{display:flex;flex-wrap:wrap;align-items:center;gap:8px}
+.plan-notes li p{flex:1 1 220px;margin:0}

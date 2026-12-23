@@ -93,7 +93,7 @@ test('low poly scenery has fewer triangles than the smooth look, and faceted sha
 
 test('woodcut grain is the same in neighbouring frames, so it never shimmers',skip,async t=>{
   const f=await openFrames({extra});t.after(()=>f.close());
-  const still=stage({actors:[]});
+  const still=stage({auto:false,actors:[]});
   const a=(await f.render([{shot:shot('Woodcut 3D',still),w:240,h:135,time:1}]))[0],b=(await f.render([{shot:shot('Woodcut 3D',still),w:240,h:135,time:1+1/30}]))[0];
   assert.deepEqual(a,b);
 });

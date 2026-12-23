@@ -68,8 +68,8 @@ test('a crowd is one wide cut-out behind the cast',()=>{
 });
 
 test('a walk toward the camera makes the character bigger and lower, with feet on the ground',skip,async t=>{
-  const f=await open(t),walk=stage({gateShadows:false,actors:[actor('a',0,{depth:3})],actions:[{subject:'a',kind:'walk',start:0,duration:3,targetX:0,targetDepth:-2.5}]});
-  const empty=await draw(f,shot(stage({actors:[]})));
+  const f=await open(t),walk=stage({auto:false,gateShadows:false,actors:[actor('a',0,{depth:3})],actions:[{subject:'a',kind:'walk',start:0,duration:3,targetX:0,targetDepth:-2.5}]});
+  const empty=await draw(f,shot(stage({auto:false,actors:[]})));
   const start=await changed(empty,await draw(f,shot(walk),.1)),end=await changed(empty,await draw(f,shot(walk),3.9));
   assert.ok(end.height>start.height*1.4,`${start.height}px then ${end.height}px`);
   assert.ok(end.y1>start.y1,'feet moved down the picture');

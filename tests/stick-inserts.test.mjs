@@ -60,7 +60,6 @@ test('readability is judged at phone width: a phone overlay in a wide frame is t
   assert.ok(readability(phone,390,219).problems.some(p=>/too small to read/.test(p)));
   assert.equal(readability({...phone,presentation:'fullFrame'},390,219).problems.length,0);
   assert.equal(readability(phone,390,693).problems.length,0,'portrait is large enough');
-  assert.ok(readability({...slip,presentation:'fullFrame'},390,219).warnings.some(w=>/covers the captions/.test(w)));
 });
 test('the stage refuses a phone overlay that cannot be read on a wide phone screen, by shot name',()=>{
   refuse({preset:'phone',title:'Ana',messages:[{from:'them',text:'You passed!'}],rows:undefined,stamp:undefined},/Shot Slip: insert \(reveals the remittance amount\) on a 390x219 phone screen: .*too small to read/);

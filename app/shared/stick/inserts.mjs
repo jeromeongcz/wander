@@ -90,6 +90,8 @@ export function readingSeconds(o){
 const ink='#2a2630',muted='#6b655a';
 const wrapN=(t,size,bold,max)=>linesFor(t,size,bold,max);
 const text1=(x,y,t,size,color,{bold=false,align='left',max=80,lines=1}={})=>({kind:'text',x,y,text:t,size,color,weight:bold?'bold':'normal',align,maxWidth:max,maxLines:lines});
+/** A title keeps its line: a longer one is set smaller, down to a size that still reads. */
+const titled=(t,size,max)=>Math.max(5.2,Math.min(size,max/Math.max(1,widthOf(t??'',1,true))*.99));
 const rowsOf=(o,x,y,w,gap,size)=>(o.rows??[]).flatMap((r,i)=>[
   text1(x,y+i*gap,r.label,size-1,muted,{max:w*.3}),text1(x+w,y+i*gap,r.value,size,ink,{bold:true,align:'right',max:w*.68}),
   {kind:'line',x,y:y+i*gap+gap*.3,x2:x+w,y2:y+i*gap+gap*.3,color:'#d9d2c0',lineWidth:.3,dash:true}]);
@@ -106,7 +108,7 @@ export function expand(o,wide=true){
   if(o.preset==='document'){
     const gap=wide?10:12,sz=6.5,top=wide?30:34;
     return {size:[w,h],items:[{kind:'rect',x:0,y:0,w,h,radius:2,fill:o.paper??'#fbf7ea',stroke:'#b8ad94',lineWidth:.6},
-      text1(w/2,wide?13:15,o.title??'',7.5,ink,{bold:true,align:'center',max:w-16}),{kind:'line',x:8,y:wide?19:21,x2:w-8,y2:wide?19:21,color:ink,lineWidth:.6},
+      text1(w/2,wide?13:15,o.title??'',titled(o.title,7.5,w-16),ink,{bold:true,align:'center',max:w-16}),{kind:'line',x:8,y:wide?19:21,x2:w-8,y2:wide?19:21,color:ink,lineWidth:.6},
       ...rowsOf(o,10,top,w-20,gap,sz),
       ...(o.text?[text1(10,top+(o.rows?.length??0)*gap+(o.rows?.length?4:0),o.text,6,ink,{max:w-20,lines:wide?3:5})]:[]),...stamp]};
   }
@@ -138,10 +140,11 @@ export function expand(o,wide=true){
     lines.forEach((l,i)=>items.push(text1(w/2,h/2+big*.35-(lines.length-1)*big*.55+i*big*1.15,l,big,color,{bold:true,align:'center',max:w-14,lines:1})));
     return {size:[w,h],items};
   }
-  const model=!!o.model;
+  // With nothing listed under it, the drawing gets the whole card.
+  const model=!!o.model,shown=o.rows?.length?(wide?44:52):h-30;
   return {size:[w,h],items:[{kind:'rect',x:0,y:0,w,h,radius:4,fill:o.paper??'#ffffff',stroke:'#cfc8b8',lineWidth:.6},
-    ...(model?[{kind:'model',model:o.model,x:8,y:6,w:w-16,h:wide?44:52,bg:o.paper??'#ffffff'}]:[]),
-    text1(w/2,model?(wide?62:74):16,o.title??'',8,ink,{bold:true,align:'center',max:w-14}),
+    ...(model?[{kind:'model',model:o.model,x:8,y:6,w:w-16,h:shown,bg:o.paper??'#ffffff'}]:[]),
+    text1(w/2,model?shown+(wide?18:22):16,o.title??'',titled(o.title,8,w-14),ink,{bold:true,align:'center',max:w-14}),
     ...rowsOf(o,10,model?(wide?72:86):34,w-20,wide?8:10,6),...stamp]};
 }
 
@@ -164,11 +167,11 @@ export function checkLayout(o,wide=true){
   return {problems};
 }
 
-/** Where the card sits in a frame. Overlay keeps to the middle band so captions underneath stay clear; full frame covers nearly all of it. */
+/** Where the card sits in a frame. Overlay keeps to the middle band so captions underneath stay clear; full frame covers the rest of it. Both leave the bottom to the captions. */
 export function placement(o,w,h,wide=w>=h){
   const {size:[cw,ch]}=expand(o,wide),full=o.presentation==='fullFrame';
-  const fit=full?Math.min(w*.94/cw,h*.94/ch):Math.min(w*.8/cw,h*.62/ch),sw=cw*fit,sh=ch*fit;
-  const top=full?(h-sh)/2:h*.11+(h*.62-sh)/2;
+  const fit=full?Math.min(w*.94/cw,h*.81/ch):Math.min(w*.8/cw,h*.62/ch),sw=cw*fit,sh=ch*fit;
+  const top=full?h*.03+(h*.81-sh)/2:h*.11+(h*.62-sh)/2;
   return {x:(w-sw)/2,y:top,s:fit,cw,ch};
 }
 /** Checks what only the frame size can show: text size on a phone screen, and the caption area. */
@@ -179,7 +182,6 @@ export function readability(o,w,h){
   if(px<7)problems.push(`the smallest text would be ${px.toFixed(1)}px on a phone, too small to read; use fullFrame or shorten it.`);
   else if(px<10)warnings.push(`the smallest text would be ${px.toFixed(1)}px on a phone; fullFrame would be easier to read.`);
   if(o.presentation==='overlay'&&y+ch*s>h*.78)problems.push('the card reaches the caption area.');
-  if(o.presentation==='fullFrame')warnings.push('a full-frame insert covers the captions while it shows.');
   return {problems,warnings,minTextPx:px};
 }
 

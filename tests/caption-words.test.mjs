@@ -40,7 +40,7 @@ test('sentence mode draws the whole line; word mode draws only the spoken word; 
   assert.deepEqual(texts('sentence'),['one two three']);
   assert.equal(texts('word').length,1);assert.ok(['one','two','three'].includes(texts('word')[0]));
   const k=texts('karaoke');assert.equal(k[0],'one two three');assert.ok(k.length>=2,'the spoken word is drawn again in the highlight colour');
-  assert.deepEqual(captionModes.map(m=>m.id),['sentence','word','karaoke']);
+  assert.deepEqual(captionModes.map(m=>m.id),['sentence','phrase','word','karaoke']);
 });
 
 test('nothing is drawn when no cue is showing',()=>{

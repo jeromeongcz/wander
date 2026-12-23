@@ -1,6 +1,7 @@
 // How embedded captions look. The browser preview and the native export both draw with this file, so they cannot differ.
 import {captionLayout,type CaptionPosition,type CaptionSize} from './export-look.ts';
-import {cueWords,wordAt,type CaptionMode,type TimedCue} from './caption-words.ts';
+import {phase} from './stick/inserts.mjs';
+import {cueWords,phrases,wordAt,type CaptionMode,type TimedCue} from './caption-words.ts';
 
 export type CaptionPresetId='classic'|'cinematic'|'boldSocial'|'minimal'|'boxed'|'outline';
 export type CaptionLook={enabled:boolean;preset:CaptionPresetId;size:CaptionSize;position:CaptionPosition;
@@ -26,6 +27,12 @@ export function resolveCaptionLook(levels:(Partial<CaptionLook>|null|undefined)[
 
 export const captionPreset=(id:CaptionPresetId)=>captionPresets.find(item=>item.id===id)??captionPresets[0]!;
 
+export const captionLayoutOf=(look:CaptionLook,w:number,h:number)=>captionLayout(look,w,h);
+/** While an insert card is up, captions sit at the bottom, in the space every card leaves free. */
+export function captionLookAt(look:CaptionLook,shot:{stick?:{stage?:unknown}},t:number):CaptionLook{
+  const inserts=(shot.stick?.stage as {inserts?:{start:number;duration:number}[]}|undefined)?.inserts;
+  return inserts?.some(o=>phase(o,t)>0)?{...look,position:'bottom'}:look;
+}
 export function captionFont(look:CaptionLook,w:number,h:number){
   const preset=captionPreset(look.preset),layout=captionLayout(look,w,h);
   return {...layout,css:preset.weight+' '+layout.font+'px '+preset.family};
@@ -36,13 +43,16 @@ export function drawCaption(ctx:CanvasRenderingContext2D,w:number,h:number,text:
   const preset=captionPreset(look.preset),{font,y,maxWidth,css}=captionFont(look,w,h);
   ctx.save();
   ctx.font=css;ctx.textAlign='center';ctx.textBaseline='middle';
-  const box=look.background??preset.background;
+  const box=look.background??preset.background,unedged=look.outline===false;
   if(box>0){
     const width=Math.min(maxWidth,ctx.measureText(text).width+font*1.2);
     ctx.fillStyle='rgba('+preset.box+','+String(box).replace(/^0/,'')+')';ctx.fillRect((w-width)/2,y-font*.8,width,font*1.6);
   }
   if(look.shadow??preset.shadow){ctx.shadowColor='rgba(0,0,0,.85)';ctx.shadowBlur=font*.18;ctx.shadowOffsetY=font*.06;}
   if(look.outline??preset.outline){ctx.lineJoin='round';ctx.lineWidth=font*.16;ctx.strokeStyle='#000000';ctx.strokeText(text,w/2,y,maxWidth-font);}
+  // White letters vanish over a pale face, so text with nothing behind it gets a thin dark edge.
+  else if(!box&&!unedged){ctx.lineJoin='round';ctx.lineWidth=font*.13;ctx.strokeStyle='rgba(0,0,0,.78)';ctx.strokeText(text,w/2,y,maxWidth-font);}
+  ctx.shadowColor='transparent';
   ctx.fillStyle=look.color??preset.color;ctx.fillText(text,w/2,y,maxWidth-font);
   ctx.restore();
 }
@@ -57,6 +67,7 @@ export function drawCaptionAt(ctx:CanvasRenderingContext2D,w:number,h:number,cue
   if(mode==='sentence'){drawCaption(ctx,w,h,showing.map(c=>c.text).join(' · '),look);return;}
   // Word modes follow the cue being spoken; overlapping cues use the one that started last.
   const cue=showing[showing.length-1]!,{words}=cueWords(cue),index=wordAt(words,t);
+  if(mode==='phrase'){const groups=phrases(words);drawCaption(ctx,w,h,groups[wordAt(groups,t)]!.text,look);return;}
   if(mode==='word'){drawCaption(ctx,w,h,words[index]!.text,look);return;}
   drawCaption(ctx,w,h,cue.text,look);
   const preset=captionPreset(look.preset),{font,y,maxWidth,css}=captionFont(look,w,h);
