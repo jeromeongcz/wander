@@ -13,7 +13,7 @@ import type {Production} from './use-production.ts';
 import './stick-stage-editor.css';
 
 type Action={subject:string;kind:string;start:number;duration:number;targetX?:number;targetDepth?:number;object?:string;camera?:string;shot?:string};
-export type Stage={environment:string;effect:string;camera:string;shot?:string;time?:string;place?:string;actors:{id:string;x:number;depth?:number;scale?:number;fixed?:boolean}[];view3d?:{angle?:number;height?:number;distance?:number;fov?:number};inserts?:never[];auto?:boolean;actions:Action[];objects?:{id:string}[];props?:{model:string}[]};
+export type Stage={environment:string;effect:string;camera:string;shot?:string;time?:string;place?:string;crowd?:{count:number;activity:string};actors:{id:string;x:number;depth?:number;scale?:number;fixed?:boolean}[];view3d?:{angle?:number;height?:number;distance?:number;fov?:number};inserts?:never[];auto?:boolean;actions:Action[];objects?:{id:string}[];props?:{model:string}[]};
 const travels=['walk','run','drive','sail'];
 const title=(text:string)=>text.charAt(0).toUpperCase()+text.slice(1);
 const sameAsShot=(text:string)=>text?title(text):'Same as shot';
@@ -28,6 +28,7 @@ export function StickStageEditor({production,shot,onPreview,openActions=false}:{
   useEffect(()=>{onPreview(shot.id,dirty?JSON.parse(current):null);return()=>onPreview(shot.id,null);},[current,dirty]);
   const name=(id:string)=>sheet?.stickCast?.find(c=>c.id===id)?.name??id;
   const effects=['none',...effectKinds,...((sheet?.stickDesigns?.effects??[]) as {id:string}[]).map(e=>e.id)];
+  const places=((sheet?.stickDesigns?.models??[]) as {id:string;name?:string}[]).filter(m=>m.id.startsWith('place-'));
   const subjects=[...stage.actors.map(a=>a.id),...(stage.objects??[]).map(o=>o.id)];
   const missing=[...new Set(resolveProps(stage.props??[],(sheet?.stickDesigns?.models??[]) as unknown[]).missing)];
   // The positions as drawn: people planned too close are shown moved apart until one is set by hand.
@@ -55,11 +56,16 @@ export function StickStageEditor({production,shot,onPreview,openActions=false}:{
         {/* A designed room belongs to the planned location, so choosing another one leaves it behind. */}
         {select('Location',stage.environment,environments,environment=>{const {place,...rest}=stage,planned=JSON.parse(saved) as Stage;
           setStage({...rest,environment,...(environment===planned.environment&&planned.place?{place:planned.place}:{})});})}
+        {places.length>0&&select('Designed place',stage.place??'',places.map(p=>p.id),place=>{const known=sheet?.shots.map(q=>q.stage as Stage|undefined).find(s=>s?.place===place);
+          setStage({...stage,place,...(known?{environment:known.environment}:{})});},id=>places.find(p=>p.id===id)?.name??'None')}
         {select('Effect',stage.effect,effects,effect=>setStage({...stage,effect}))}
       </div>
       {chips('Camera',stage.camera,['static','track','pan','zoom'],camera=>setStage({...stage,camera}))}
       {chips('Shot size',stage.shot??'wide',['wide','medium','close','shoulder'],size=>setStage({...stage,shot:size}))}
       {chips('Automatic acting and camera',stage.auto===false?'off':'on',['on','off'],value=>{const {auto,...rest}=stage;setStage(value==='off'?{...rest,auto:false}:rest);})}
+      {chips('People in the background',!stage.crowd?'automatic':stage.crowd.count===0?'none':stage.crowd.count<=4?'a few':'many',['automatic','none','a few','many'],value=>{const {crowd,...rest}=stage;
+        setStage(value==='automatic'?rest:{...rest,crowd:{count:value==='none'?0:value==='a few'?3:8,activity:crowd?.activity??(/stop|terminal|station|church/i.test(places.find(p=>p.id===stage.place)?.name??'')?'stand':'walk')}});})}
+      <small className="muted">Automatic puts strangers in public places in Storytime Stickman, unless the story says the place is empty. </small>
       <small className="muted">Talking hands, listeners who react, cuts to whoever speaks, and a slow push in. What you plan yourself always wins.</small>
       {chips('Time of day',stage.time??'day',['morning','day','sunset','night'],time=>setStage({...stage,time}))}
     </section>

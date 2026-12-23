@@ -22,7 +22,7 @@ const object=properties=>({type:'object',additionalProperties:false,required:Obj
 const array=items=>({type:'array',items});
 const optional=schema=>({anyOf:[schema,{type:'null'}]});
 export const stageSchema=object({
-  environment:choice(choices.environment),effect:string,camera:choice(choices.camera),shot:choice(choices.shot),focus:optional(string),over:optional(string),
+  environment:choice(choices.environment),place:optional(string),effect:string,camera:choice(choices.camera),shot:choice(choices.shot),focus:optional(string),over:optional(string),
   time:choice(choices.time),life:choice(choices.life),transition:choice(choices.transition),
   actors:array(object({id:string,x:number,face:number,scale:number,color:string,depth:optional(number)})),
   actions:array(object({subject:string,kind:choice(actionKinds),start:number,duration:number,targetX:optional(number),height:optional(number),land:optional(boolean),
@@ -116,7 +116,7 @@ export function validateStage(raw,{characterIds=[],characterTypes={},categories,
     return {kind:c.kind,...(c.subject?{subject:c.subject}:{}),start:within(c.start,0,seconds,0),duration:within(c.duration,.1,seconds,1)};
   });
   if(stage.auto===false)out.auto=false;
-  if(stage.crowd)out.crowd={count:Math.round(within(stage.crowd.count,1,30,1)),activity:['walk','cheer'].includes(stage.crowd.activity)?stage.crowd.activity:'stand'};
+  if(stage.crowd)out.crowd={count:Math.round(within(stage.crowd.count,0,30,1)),activity:['walk','cheer'].includes(stage.crowd.activity)?stage.crowd.activity:'stand'};
   const inserts=validateInserts(stage.inserts,{seconds,title,modelIds});
   if(inserts){
     for(const o of inserts)for(const [w,h] of [[390,219],[390,693]]){const {problems}=readability(o,w,h);if(problems.length)fail(`insert (${o.purpose}) on a ${w}x${h} phone screen: ${problems[0]}`);}

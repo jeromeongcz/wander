@@ -1,5 +1,5 @@
 /** Looks at a finished design for what a person would see at once: furniture with one leg, a prop the size of a house, hair over the eyes. Advice only; nothing is refused. */
-import {boxOf} from './dressing.mjs';
+import {boxOf,isOutdoors} from './dressing.mjs';
 
 const inside=({type,points:p},x,y)=>{
   if(type==='ellipse')return ((x-p[0])/(Math.abs(p[2])||1e-6))**2+((y-p[1])/(Math.abs(p[3])||1e-6))**2<=1;
@@ -19,7 +19,7 @@ export function designProblems(design,kind,{hair=''}={}){
     if(!covers(.5,9)||!covers(-6,-.5))out.push('The wall and floor do not fill the frame, so gaps can show.');
     const boxes=design.shapes.filter(s=>['rect','polygon'].includes(s.type)).map(boxOf);
     for(const [x1,y1,x2,y2] of boxes){
-      if(x2-x1<1.6||x2-x1>14||y2-y1>.7||y2>4)continue;
+      if(x2-x1<1.6||x2-x1>14||y2-y1>.7||y2>4||y2>2.6&&isOutdoors(design.name))continue; // up there, outdoors, it is a roof
       const legs=boxes.filter(b=>b[2]-b[0]<=.6&&b[3]-b[1]>.4&&b[0]>=x1-.2&&b[2]<=x2+.2&&Math.abs(b[3]-y1)<=.25&&b[1]<=.4);
       if(legs.length===1)out.push('A table or bench stands on one leg.');
       else if(legs.length&&y2>2.1)out.push('A table is too high for the people beside it.');

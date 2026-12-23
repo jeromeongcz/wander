@@ -2,14 +2,14 @@
 import {jsx,Oval} from './art/runtime.mjs';
 
 const tints={morning:[1.04,.97,.92],sunset:[1.02,.74,.6],night:[.36,.41,.62]};
-/** Painted rooms keep their colours: the light laid over the picture does the rest. */
-const painted={morning:[1.03,.99,.95],sunset:[1.02,.88,.77],night:[.78,.7,.76]};
+/** `gentle` is for painted pictures: true indoors, 'open' outdoors. They keep their colours: the light laid over the picture does the rest. */
+const painted={morning:[1.03,.99,.95],sunset:[1.02,.88,.77],night:[.78,.7,.76]},open={morning:[1.03,.99,.95],sunset:[1.02,.84,.74],night:[.52,.55,.76]};
 const lit=new Set(['#ffdc87','#efbd67','#f6d39b','#f1d38e','#ebc17c','#fff1c4','#fff1d3','#fff3ce','#f6dfab']);
 
 export function daylight(time,style,treatment,gentle=false){
   if(!tints[time])return treatment;
   // Monochrome stays grey: only brightness changes.
-  const tint=style==='Monochrome Stickman'?tints[time].map(()=>({morning:.97,sunset:.78,night:.42})[time]):(gentle?painted:tints)[time];
+  const tint=style==='Monochrome Stickman'?tints[time].map(()=>({morning:.97,sunset:.78,night:.42})[time]):(gentle==='open'?open:gentle?painted:tints)[time];
   return {...treatment,color:c=>{
     const out=treatment.color(c);
     if(!/^#[a-f\d]{6}$/i.test(out??'')||(time!=='morning'&&lit.has(c.toLowerCase())))return out;

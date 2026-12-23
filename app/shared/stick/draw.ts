@@ -3,6 +3,8 @@ import {buildStage,modelView,storytime} from './build.mjs';
 import {renderNodes,type View} from './render.ts';
 import {paintNodes} from './paint.mjs';
 import {storyLight} from './art/story-room.mjs';
+import {resolveInserts} from './props.mjs';
+import {placeKind} from './dressing.mjs';
 import {drawTransition} from './transitions.mjs';
 import {effectFor,effectNodes} from './effects.mjs';
 import type {SequenceShot} from '../sequence-frame.ts';
@@ -10,7 +12,7 @@ import {drawWorld} from '../stick3d/draw3d.mjs';
 import {worldOf} from '../stick3d/looks.mjs';
 import {drawInserts,type Insert} from './inserts.mjs';
 
-export type Designs={characters:{id:string}[];models:{id:string}[];movements:object[];effects:object[];approved?:Record<string,string>;looks?:Record<string,number>;cast?:(string|undefined)[]};
+export type Designs={characters:{id:string}[];models:{id:string}[];movements:object[];effects:object[];approved?:Record<string,string>;looks?:Record<string,number>;requests?:Record<string,string[]>;cast?:(string|undefined)[]};
 export type StickData={stage:{effect?:string;transition?:string;environment?:string;time?:string;[key:string]:unknown};designs:Designs;style:string;speech?:object[];world3d?:string|null;previous?:Omit<StickData,'previous'>&{seconds:number}};
 const TRANSITION_SECONDS=.6;
 const limit=(v:number,lo:number,hi:number)=>Math.max(lo,Math.min(hi,v));
@@ -53,8 +55,8 @@ function scene(ctx:CanvasRenderingContext2D,w:number,h:number,stick:StickData,se
   }
   const effect=effectFor(stick.stage.effect,stick.designs),mono=stick.style==='Monochrome Stickman';
   const over=effect?effectNodes(mono?{...effect,color:'#e2e2e2'}:effect,time,{x:framed.x,y:framed.y,width:w/framed.zoom,height:h/framed.zoom}):[];
-  const inside=['room','school'].includes(stick.stage.environment??'');
-  if(stick.style===storytime){paintNodes(ctx,w,h,framed,[...nodes,...over]);storyLight(ctx,w,h,{inside,time:stick.stage.time,t:stick.stage.life==='still'?0:time});return;}
+  const kind=placeKind(stick.stage,stick.designs.models),inside=['room','school'].includes(stick.stage.environment??'')||!!kind;
+  if(stick.style===storytime){paintNodes(ctx,w,h,framed,[...nodes,...over]);storyLight(ctx,w,h,{inside,time:kind==='lit'?'day':stick.stage.time,t:stick.stage.life==='still'?0:time});return;}
   renderNodes(ctx,w,h,framed,[...nodes,...over]);
   if(stick.stage.effect==='flicker'){ctx.save();ctx.globalAlpha=.04+.025*Math.sin(time*7);ctx.fillStyle='#dca360';ctx.fillRect(0,0,w,h);ctx.restore();}
   if(stick.style==='Hand-Drawn Stickman')paper(ctx,w,h);
@@ -86,7 +88,7 @@ function modelPicture(stick:StickData){
 function picture(ctx:CanvasRenderingContext2D,w:number,h:number,stick:StickData,seconds:number,time:number,camera?:SequenceShot['camera']){
   scene(ctx,w,h,stick,seconds,time,camera);
   const inserts=stick.stage.inserts as Insert[]|undefined;
-  if(inserts?.length)drawInserts(ctx,w,h,inserts,time,modelPicture(stick));
+  if(inserts?.length)drawInserts(ctx,w,h,resolveInserts(inserts,stick.designs.models),time,modelPicture(stick));
 }
 
 let before:HTMLCanvasElement|null=null;

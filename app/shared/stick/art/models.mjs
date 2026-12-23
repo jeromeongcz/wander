@@ -30,8 +30,11 @@ function Glow({ shape: { type, color, points: p }, z, strength = 1 }) {
 export function propCopies(prop, n, t, duration, poses = []) {
   const progress = duration > 0 ? Math.min(1, Math.max(0, t / duration)) : 0, held = prop.holder && poses.find((p) => p.actor.id === prop.holder);
   if (held) {
-    const { right, scale } = rigPose(held), lift = (held.actor.y ?? 0) + (held.custom ? held.custom.lift * held.custom.weight : 0);
-    return [{ x: held.x + right.hand[0] * scale, y: right.hand[1] * scale + lift - (prop.sink ?? 0), z: 1.2, rotation: 0, glow: 1 }];
+    const { right, left, scale, bodyS } = rigPose(held), lift = (held.actor.y ?? 0) + (held.custom ? held.custom.lift * held.custom.weight : 0);
+    // A name tag is worn on the chest, whoever is said to hold it.
+    if (prop.worn) return [{ x: held.x + ((left.shoulder[0] + right.shoulder[0]) / 2 + 0.24) * scale, y: ((left.shoulder[1] + right.shoulder[1]) / 2 - 0.4) * scale + lift - (prop.sink ?? 0), z: 1.19, rotation: bodyS, glow: 1 }];
+    const hand = (prop.other ? left : right).hand;
+    return [{ x: held.x + hand[0] * scale, y: hand[1] * scale + lift - (prop.sink ?? 0), z: 1.2, rotation: 0, glow: 1 }];
   }
   const count = prop.repeat ?? 1, shown = prop.motion === "appear" ? Math.ceil(progress * count) : count;
   return Array.from({ length: shown }, (_, i) => {

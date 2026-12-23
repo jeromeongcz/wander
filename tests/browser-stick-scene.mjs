@@ -54,7 +54,7 @@ test('a drawn shot is staged, played, reviewed and approved in Scene Production'
   await asked.getByText(/one after another/).waitFor();
   await asked.getByRole('button',{name:'Cancel'}).click();
   await references.getByText('approved',{exact:true}).first().waitFor({timeout:10000});
-  await card.getByRole('button',{name:'Regenerate'}).click();
+  await card.getByRole('button',{name:'Redraw'}).click();
   await page.getByRole('dialog').getByRole('button',{name:/use AI/}).waitFor();
   await page.keyboard.press('Escape');
   await shot('references');

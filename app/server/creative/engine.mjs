@@ -128,7 +128,7 @@ export function createCreative({store,publish,adapters=createProviders(),seriesC
     const entry=designing.get(id),next=stopped?null:entry?.waiting.shift();
     if(!next){designing.delete(id);publish();return;}
     entry.running=next.ids;
-    try{await generate(id,{version:read(id).version,stage:'stick-design',designIds:next.ids,instruction:next.instruction,queuedRun:true});}
+    try{await generate(id,{version:read(id).version,stage:'stick-design',designIds:next.ids,instruction:next.instruction,fresh:next.fresh,queuedRun:true});}
     catch(e){designing.delete(id);notice(randomUUID(),'Reference design stopped',e.message);publish();}
   }
   const recoveryChecks=new Map();
@@ -809,7 +809,7 @@ export function createCreative({store,publish,adapters=createProviders(),seriesC
       (c.previousApproved?.artDirection??(c.draft?.artDirection?.approved?c.draft.artDirection:null))?.fields);
     const stageScene=spec.stage==='scene-shots'?c.draft?.scenes.find(s=>s.production?.id===spec.sceneId):null;
     if(spec.stage==='scene-shots'&&(!c.staging?.scriptApproved||!stageScene))throw conflict();
-    const prompt=spec.stage==='stick-design'?stickDesignPrompt(c.draft,{...spec.design,style:visual.renderingStyle}):spec.stage==='script'?narrativePrompt(p,c.config,seriesContext(p),spec.includeExisting?c.draft:null):spec.stage==='script-missing'?missingNarrativePrompt(c.draft,p,c.config):spec.stage==='script-cutaways'?cutawayPrompt(c.draft,p,c.config,spec.cutaways):spec.stage==='scene-shots'?scenePlanningPrompt(c.draft,stageScene,p,c.config):buildPrompt(p,{...c.config,renderingStyle:visual.renderingStyle},null,null,null,seriesContext(p),spec.includeExisting?c.draft:null);
+    const prompt=spec.stage==='stick-design'?stickDesignPrompt(c.draft,{...spec.design,style:visual.renderingStyle,format:p.format,language:c.config.language}):spec.stage==='script'?narrativePrompt(p,c.config,seriesContext(p),spec.includeExisting?c.draft:null):spec.stage==='script-missing'?missingNarrativePrompt(c.draft,p,c.config):spec.stage==='script-cutaways'?cutawayPrompt(c.draft,p,c.config,spec.cutaways):spec.stage==='scene-shots'?scenePlanningPrompt(c.draft,stageScene,p,c.config):buildPrompt(p,{...c.config,renderingStyle:visual.renderingStyle},null,null,null,seriesContext(p),spec.includeExisting?c.draft:null);
     const continued=wantsSequences(c.config.details?.fields)&&(c.config.duration>90||c.config.sceneCount>8);
     // A later app release may improve prompt wording. In that case the old
     // fingerprint cannot be reproduced, but an unchanged draft revision and
@@ -834,7 +834,7 @@ export function createCreative({store,publish,adapters=createProviders(),seriesC
     if(spec?.stage==='script')return compileNarrative(raw,c.draft,p,c.config,id);
     if(spec?.stage==='script-missing')return compileMissingNarrative(raw,c.draft,p,c.config,id);
     if(spec?.stage==='script-cutaways')return compileCutaways(raw,c.draft,p,c.config,id,spec.cutaways);
-    if(spec?.stage==='stick-design')return compileStickDesigns(raw,c.draft,spec.design.ids,notes);
+    if(spec?.stage==='stick-design')return compileStickDesigns(raw,c.draft,spec.design.ids,notes,spec.design);
     if(spec?.stage==='scene-shots')return compileScene(raw,c.draft,stageScene,p,c.config,id,notes);
     validateBeforeNormalization(raw,c.config);
     const requireSequences=wantsSequences(c.config.details?.fields);
@@ -945,8 +945,8 @@ export function createCreative({store,publish,adapters=createProviders(),seriesC
       const targets=designTargets(c.draft),known=[...targets.characters,...targets.models,...targets.effects].map(t=>t.id);
       const ids=body.designIds??[...targets.characters,...targets.models].map(t=>t.id).filter(id=>![...(c.draft?.stickDesigns?.characters??[]),...(c.draft?.stickDesigns?.models??[])].some(d=>d.id===id));
       if(!Array.isArray(ids)||!ids.length||ids.length>24||ids.some(id=>!known.includes(id)))throw error(400,'Choose up to 24 saved characters, props or places to design.');
-      design={ids,instruction:typeof body.instruction==='string'?body.instruction.trim().slice(0,500):''};
-      const entry=designing.get(id),single=ids.map(one=>({ids:[one],instruction:design.instruction}));
+      design={ids,instruction:typeof body.instruction==='string'?body.instruction.trim().slice(0,500):'',...(body.fresh===true?{fresh:true}:{})};
+      const entry=designing.get(id),single=ids.map(one=>({ids:[one],instruction:design.instruction,...(design.fresh?{fresh:true}:{})}));
       if(entry&&body.queuedRun!==true){
         const asked=[...entry.running,...entry.waiting.flatMap(w=>w.ids)];
         entry.waiting.push(...single.filter(w=>!asked.includes(w.ids[0])));publish();
@@ -974,7 +974,7 @@ export function createCreative({store,publish,adapters=createProviders(),seriesC
     if(!route)throw error(400,'Choose and save a default AI route or a process override first.');
     if(get("SELECT id FROM creative_jobs WHERE state='running'"))throw error(409,'Another creative job is already running.');
     const continuity=seriesContext(p);
-    const prompt=stage==='stick-design'?stickDesignPrompt(c.draft,{...design,style:visual.renderingStyle}):stage==='script'?narrativePrompt(p,c.config,continuity,referToExisting?c.draft:null):stage==='script-missing'?missingNarrativePrompt(c.draft,p,c.config):stage==='script-cutaways'?cutawayPrompt(c.draft,p,c.config,cutawayCount):stage==='scene-shots'?scenePlanningPrompt(c.draft,stageScene,p,c.config):target?(process==='script'?target.prompt:withStyle(target.prompt,c.config,c.draft?.artDirection?.approved?c.draft.artDirection.fields:undefined)):(sourcesMode?buildSourcePrompt(p,c.config):buildPrompt(p,{...c.config,renderingStyle:visual.renderingStyle},scene===null?null:c.draft,scene,change,continuity,scene===null&&referToExisting?c.draft:null));
+    const prompt=stage==='stick-design'?stickDesignPrompt(c.draft,{...design,style:visual.renderingStyle,format:p.format,language:c.config.language}):stage==='script'?narrativePrompt(p,c.config,continuity,referToExisting?c.draft:null):stage==='script-missing'?missingNarrativePrompt(c.draft,p,c.config):stage==='script-cutaways'?cutawayPrompt(c.draft,p,c.config,cutawayCount):stage==='scene-shots'?scenePlanningPrompt(c.draft,stageScene,p,c.config):target?(process==='script'?target.prompt:withStyle(target.prompt,c.config,c.draft?.artDirection?.approved?c.draft.artDirection.fields:undefined)):(sourcesMode?buildSourcePrompt(p,c.config):buildPrompt(p,{...c.config,renderingStyle:visual.renderingStyle},scene===null?null:c.draft,scene,change,continuity,scene===null&&referToExisting?c.draft:null));
     // A repair batch carries the full scope of every shot it names, so it gets its own, larger limit. Other prompts keep 28 KB.
     if(Buffer.byteLength(prompt)>(repair?repairPromptLimit:28_000))throw error(400,repair?'These shots are too large to check together ('+Math.ceil(Buffer.byteLength(prompt)/1000)+' KB; the limit is '+Math.round(repairPromptLimit/1000)+' KB). Choose fewer shots for one repair request.':'Shorten the creative brief and source evidence before generation.');
     const continued=!stage&&requireSequences&&process==='plan'&&!target&&!sourcesMode&&scene===null&&(c.config.duration>90||c.config.sceneCount>8);

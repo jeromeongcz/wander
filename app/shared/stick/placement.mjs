@@ -16,7 +16,10 @@ export function spread(actors,actions){
 }
 
 // The widest each kind of small thing is drawn, against a character about 4.5 tall. Anything else is left as designed.
-const sizes=[[/receipt|notice|slip|statement|schedule|bills?\b|form\b|envelope|document|paper/i,.85],[/\beggs?\b|cup|mug|phone|key|coin|money|note\b|letter/i,.75],[/plate|bowl|tin\b|lunch|box|book|ledger|pot\b|pan\b|bottle|jar|basket|bag|food|rice|bread|fruit/i,1.05]];
+const sizes=[[/match(es|box)|lighter/i,.6],[/candle/i,.6],[/feast|noche buena|platter|tray|bilao|lechon|cake/i,1.6],[/drawer|cash ?box|\btill\b|register/i,1.8],[/receipt|notice|slip|statement|schedule|bills?\b|form\b|envelope|document|paper/i,.85],[/\beggs?\b|cup|mug|phone|key|coin|money|note\b|letter/i,.75],[/plate|bowl|tin\b|lunch|box|book|ledger|pot\b|pan\b|bottle|jar|basket|bag|food|rice|bread|fruit/i,1.05]];
+// Never set on a table, only kept from being drawn as big as a person.
+const caps=[[/name ?tags?|badge|\bi\.?d\.? card|lanyard/i,.5],[/clock/i,1.5]];
+export const isWorn=model=>caps[0][0].test(model?.name??'');
 const top=1.15;
 /** The table, desk or counter a designed place already has at a height things can rest on: a wide flat slab with something holding it up. */
 export function surfaceOf(shapes=[],tallest=2.1){
@@ -27,11 +30,28 @@ export function surfaceOf(shapes=[],tallest=2.1){
 }
 /** Leaves out the place's own table and what is drawn on it, for a style that puts its table in front of everyone. */
 export const withoutTable=(shapes,{lo,hi,top})=>shapes.filter(s=>{const [x1,y1,x2,y2]=boxOf(s);return !(x1>=lo-.3&&x2<=hi+.3&&y1>=-2.2&&y2<=top+(x2-x1>=(hi-lo)*.6?.6:.05));});
+/** The painted table is in front of everyone. A design that is itself a laid table gives only what lies on it, and what was planned at table height is put on the painted one. */
+export function layTable(props,models){
+  const all=[...models],out=props.map(p=>{
+    const model=models.find(m=>m.id===p.model);if(!model?.shapes.length||p.holder)return p;
+    const boxes=model.shapes.map(boxOf),lo=Math.min(...boxes.map(b=>b[0])),hi=Math.max(...boxes.map(b=>b[2])),slab=/\btable\b/i.test(model.name??'')&&boxes.filter((b,i)=>model.shapes[i].type!=='ellipse'&&b[2]-b[0]>=(hi-lo)*.6);
+    if(slab?.length){
+      const edge=Math.max(...slab.map(b=>b[3])),laid=model.shapes.filter((s,i)=>!slab.includes(boxes[i])&&boxes[i][3]>edge+.01);
+      if(!laid.length)return null;
+      const id=model.id+'-laid',low=Math.min(...laid.map(s=>boxOf(s)[1]));
+      if(!all.some(m=>m.id===id))all.push({...model,id,name:'table setting',shapes:laid});
+      return {...p,model:id,scale:Math.min(p.scale,.82),y:top-.02-low*Math.min(p.scale,.82),front:true,laid:true};
+    }
+    return p.y>.1&&p.y<2&&p.motion!=='move'&&sizes.some(([words])=>words.test(model.name??''))?{...p,y:0}:p;
+  });
+  return {props:out,models:all,laid:out.some(p=>p?.laid)};
+}
 /** On that table papers lie flat, and what someone holds is held by its middle, clear of their face. */
 export function atFrontTable(props,models){
   return props.map(p=>{
     const model=models.find(m=>m.id===p.model);if(!model?.shapes.length)return p;
     const boxes=model.shapes.map(boxOf),low=Math.min(...boxes.map(b=>b[1])),high=Math.max(...boxes.map(b=>b[3]));
+    if(p.worn||p.laid)return p;
     if(p.holder)return {...p,sink:(low+high)/2*p.scale};
     return p.front&&Math.abs(p.y+low*p.scale-top)<.01&&sizes[0][0].test(model.name??'')?{...p,flat:.55,y:top-.3-low*p.scale*.55}:p;
   });
@@ -44,14 +64,16 @@ export function setDown(props,models,environment,{surface=null,people=[]}={}){
   const indoor=['room','school'].includes(environment),resting=[];
   const out=props.map(p=>{
     const model=models.find(m=>m.id===p.model),size=sizes.find(([words])=>words.test(model?.name??''));
+    const cap=!size&&model?.shapes.length&&caps.find(([words])=>words.test(model.name??''));
+    if(cap){const b=model.shapes.map(boxOf);return {...p,scale:Math.min(p.scale,cap[1]/(Math.max(...b.map(x=>x[2]))-Math.min(...b.map(x=>x[0]))))};}
     if(!size||!model.shapes.length)return p;
     const boxes=model.shapes.map(boxOf),lo=Math.min(...boxes.map(b=>b[0])),low=Math.min(...boxes.map(b=>b[1])),hi=Math.max(...boxes.map(b=>b[2]));
     const scale=Math.min(p.scale,size[1]/(hi-lo));
     if(!indoor||p.holder||p.y>.1||p.motion==='move')return {...p,scale};
     if(surface){
       const half=(hi-lo)*scale/2,middle=(lo+hi)/2*scale,free=c=>c-half>=surface.lo&&c+half<=surface.hi&&people.every(x=>Math.abs(x-c)>=.95+half)&&used.every(u=>Math.abs(u.x-c)>=u.half+half+.08);
-      const spot=[0,.2,.4,.6,.8,1,1.2,1.4,1.6,1.8].flatMap(d=>[p.x+middle+d,p.x+middle-d]).find(free);
-      if(spot!==undefined){used.push({x:spot,half});return {...p,scale,x:spot-middle,y:surface.top-low*scale,front:!!surface.front};}
+      const wide=half>1.5,spot=[0,.2,.4,.6,.8,1,1.2,1.4,1.6,1.8].flatMap(d=>[p.x+middle+d,p.x+middle-d]).find(free);
+      if(spot!==undefined){if(!wide)used.push({x:spot,half});return {...p,scale,x:spot-middle,y:surface.top-low*scale,front:!!surface.front};}
     }
     resting.push({lo:p.x+lo*scale,hi:p.x+hi*scale});
     // In front, or the table and the place behind would hide it.

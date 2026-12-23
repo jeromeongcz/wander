@@ -14,7 +14,7 @@ export const castHints=characters=>Object.fromEntries((characters??[]).filter(c=
 
 /** Everything a storybook person is drawn from. Read from the story's own words; what it does not say comes from the place in the cast, so people still differ. */
 const dyes=[[/\bteal|turquoise/,'#12998f'],[/navy|dark blue/,'#2b4170'],[/charcoal|dark gr[ae]y/,'#474b55'],[/orange/,'#f07b24'],[/purple|violet/,'#8347a8'],[/lavender|lilac/,'#a98bd0'],[/pink|rose/,'#e2718f'],[/maroon|burgundy|wine/,'#8b2f3f'],[/\bred\b|crimson/,'#cf3f3a'],[/yellow|mustard|gold/,'#e8b33a'],[/olive|khaki/,'#8a8a4a'],[/mint/,'#86c9a8'],[/green/,'#4b9460'],[/light blue|sky blue/,'#7db6dd'],[/blue|denim/,'#3f74b8'],[/black/,'#33303a'],[/gr[ae]y|silver/,'#8b8e98'],[/cream|beige|tan\b|ivory/,'#dcc79c'],[/brown/,'#80552f'],[/white/,'#f2efe8']];
-const skins=[[/\b(dark|deep|ebony)/,'#8a5a3c'],[/light brown|\btan|olive|morena|moreno|kayumanggi|caramel/,'#cf9768'],[/\bbrown/,'#b47a4e'],[/beige|warm|medium|golden/,'#e6b88f'],[/fair|pale|light|porcelain/,'#f3cfae']];
+const skins=[[/\b(dark|deep|ebony)/,'#8a5a3c'],[/light brown|\btan|olive|morena|moreno|kayumanggi|caramel/,'#cf9768'],[/medium[- ]brown/,'#a56a45'],[/\bbrown/,'#b47a4e'],[/beige|(warm|medium|golden)(?![- ]brown)/,'#e6b88f'],[/fair|pale|light|porcelain/,'#f3cfae']];
 const clause=(text,words)=>text.split(/[,.;]| and | with /).find(part=>words.test(part))??'';
 const tops=/blouse|t-?shirt|shirt|dress|gown|\btop\b|jacket|coat|sweater|cardigan|hoodie|polo|uniform|vest|barong|tunic/,shoes=/shoes?|sandals?|slippers?|boots?|sneakers?/;
 export function storyLook(character,place=0){
