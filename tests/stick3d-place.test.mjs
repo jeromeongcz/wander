@@ -3,7 +3,8 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import sharp from 'sharp';
 import {placeOf} from '../app/shared/stick/build.mjs';
-import {backdropFor} from '../app/shared/stick3d/place.mjs';
+import * as THREE from 'three';
+import {backdropFor,placeSet,sortPlace} from '../app/shared/stick3d/place.mjs';
 import {worldWarnings} from '../app/shared/stick3d/world.mjs';
 import {chromePath,openFrames} from './helpers/stick-frames.mjs';
 
@@ -18,9 +19,24 @@ test('the place gives its wall and floor colours, and no place means no backdrop
   assert.equal(placeOf(stage({place:'place-gone'}),designs,'Bold Line Stickman'),null);
   assert.notEqual(p.key,placeOf(stage(),{...designs,models:[{...place,shapes:place.shapes.slice(0,2)}]},'Bold Line Stickman').key);
 });
-test('the wall stands behind everyone, however deep they go, and keeps its size on screen',()=>{
+test('the wall stands behind everyone, however deep they go',()=>{
   const p=placeOf(stage(),designs,'Bold Line Stickman'),near=backdropFor(p,stage(),2.4),far=backdropFor(p,stage({actors:[{id:'a',x:0}],actions:[{subject:'a',kind:'walk',targetDepth:9}]}),2.4);
-  assert.ok(near.position[2]<2.4-3);assert.ok(far.position[2]<2.4-9);assert.ok(Math.abs(near.width/(10.4-near.position[2])-far.width/(10.4-far.position[2]))<1e-9);
+  assert.ok(near.z<2.4-3);assert.ok(far.z<2.4-9);assert.notEqual(near.key,far.key);
+});
+const l=(...points)=>({type:'line',color:'#222222',points,width:.05,glow:false}),e=(color,...points)=>({type:'ellipse',color,points,width:0,glow:false});
+test('a drawing is sorted into things: a table with its legs, a chair drawn across it, a picture on the wall, a lamp; floor lines and patterns are not things',()=>{
+  const room=[r('#eeddcc',-20,0,20,18),r('#bb9977',-20,-12,20,0),l(0,0,0,-3),l(-20,-2,20,-2),l(1,0,1,8)],table=[r('#885522',-3,1.6,3,2),r('#664411',-2.8,0,-2.5,1.6),r('#664411',2.5,0,2.8,1.6)],chair=[r('#aa7744',-1.9,.2,-1.6,2),r('#aa7744',-2,-.2,.8,.2),r('#553311',-.8,-1.8,-.6,0)];
+  const {wall,floor,things,painted}=sortPlace([...room,...table,...chair,r('#774422',5,4,6,5),e('#aabbcc',5.5,4.5,.3,.3),l(8,9,8,5),{...e('#ffe29a',8,4.8,.4,.3),glow:true}]);
+  assert.deepEqual([wall,floor],['#eeddcc','#bb9977']);assert.equal(painted.length,1,'the tall line is part of the wall');
+  assert.deepEqual(things.map(t=>[t.kind,t.items.length]).sort(),[['hanging',2],['lamp',2],['standing',3],['standing',3]]);
+});
+test('the scenery is solid: furniture has depth and stands on the floor, wall things are thin, and lamps give light only after dark',()=>{
+  const p={key:'k',shapes:[r('#eeddcc',-20,0,20,18),r('#bb9977',-20,-12,20,0),r('#885522',-3,1.6,3,2),r('#664411',-2.8,0,-2.5,1.6),r('#664411',2.5,0,2.8,1.6),r('#774422',5,4,6,5)]};
+  const set=time=>placeSet(p,{z:-3},{environment:'room',time}),box=o=>new THREE.Box3().setFromObject(o),day=set('day'),placed=day.updateMatrixWorld(true),named=c=>{const out=[];day.traverse(o=>{if(o.isMesh&&o.material.color.getHexString()===c)out.push(o);});return out;};
+  const top=box(named('885522')[0]),legs=named('664411');
+  assert.ok(top.max.z-top.min.z>.6);assert.equal(legs.length,4,'two legs in front, two behind');for(const g of legs)assert.ok(Math.abs(box(g).min.y)<.02);
+  const picture=box(named('774422')[0]);assert.ok(picture.max.z-picture.min.z<.15&&picture.min.z>-3.01);
+  const lights=s=>{let n=0;s.traverse(o=>{if(o.isPointLight)n++;});return n;};assert.equal(lights(day),0);assert.ok(lights(set('night'))>=1&&lights(set('night'))<=3);
 });
 test('only a look with its own set still leaves the place out, and says so',()=>{
   assert.ok(!worldWarnings({stage:stage(),world3d:'Sculpted Line 3D'},4).some(w=>/location/.test(w)));
@@ -33,6 +49,8 @@ test('the designed place is really drawn, changes when redesigned, and Monochrom
   for(const look of ['Sculpted Line 3D','Soft Studio 3D']){const s=shot(stage(),look);assert.ok(await count(s,green)>.2,look+' wall');assert.ok(await count(s,pink)>.1,look+' floor');assert.ok(await count(s,blue)>.01,look+' drawn thing');}
   assert.ok(await count(shot(stage(),'Sculpted Line 3D',{...designs,models:[{...place,shapes:place.shapes.slice(0,2)}]}),blue)<.002);
   assert.ok(await count(shot(stage({actors:[]}),'Minimal Monochrome 3D'),(a,b,c)=>Math.max(a,b,c)-Math.min(a,b,c)>12)<.002);
+  const sign={...place,shapes:[...place.shapes,r('#ffffff',1,5,7,7)]},lettered={...sign,shapes:[...sign.shapes,{type:'text',color:'#d01010',points:[1.2,5.2,6.8,6.8],width:0,glow:false,text:'BAKERY'}]},red=(x,y,z)=>x>150&&y<60&&z<60;
+  for(const [m,want] of [[sign,false],[lettered,true]]){const n=await count(shot(stage({actors:[]}),'Sculpted Line 3D',{...designs,models:[m]}),red);assert.equal(n>.002,want,'letters on a sign '+n);}
   assert.deepEqual((await f.render([{shot:shot(stage(),'Sculpted Line 3D'),w:480,h:270,time:1}]))[0],(await f.render([{shot:shot(stage(),'Sculpted Line 3D'),w:480,h:270,time:1}]))[0]);
 });
 test('a cut-out casts the shadow of its outline, not of its whole picture frame',{skip:chromePath?false:'Chrome is not installed'},async t=>{

@@ -60,3 +60,11 @@ test('weather is deterministic points and fog changes the haze',()=>{
   assert.equal(particlesFor('none'),null);
   assert.ok(fogFor('fog').far<fogFor('clouds').far);
 });
+
+test('nobody is cut off by the edge of a narrow frame: a pair in a wide or medium shot, and someone alone at the side',()=>{
+  const inside=(c,a)=>{const d=c.position[2]-a.z,half=Math.tan(c.fov*Math.PI/360)*9/16*d,k=(c.position[2]-a.z)/c.position[2],centre=c.position[0]+(c.target[0]-c.position[0])*k;return Math.abs(a.x-centre)+.6<=half+1e-6;};
+  const pair=[{id:'a',x:-1.6,z:2.4},{id:'b',x:1.8,z:2.4}];
+  for(const s of [{shot:'wide',focus:'a'},{shot:'medium'}]){const c=at(s,0,pair,{aspect:9/16});for(const a of pair)assert.ok(inside(c,a),JSON.stringify(s)+a.id);}
+  const alone=[{id:'a',x:-2.6,z:2.4}];assert.ok(inside(at({shot:'wide'},0,alone,{aspect:9/16}),alone[0]));
+  assert.equal(at({shot:'medium',focus:'b'},0,pair,{aspect:9/16}).target[0],1.8,'one person singled out is still framed alone');
+});

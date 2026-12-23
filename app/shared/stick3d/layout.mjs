@@ -8,7 +8,7 @@ const TARGET=[.9,1.7,0];
 /** Every field a stage carries today and what the 3D world does with it. A test fails if a field has no row. */
 export const coverage3d={
   environment:'the matching 3D set',
-  place:'supported: its drawing is the back wall and its floor colour the ground; a look with its own set leaves it out with a warning',
+  place:'supported: its shapes become solid furniture, things on the wall and lamps; a look with its own set leaves it out with a warning',
   actors:'supported: a flat cut-out with the same poses and timing, standing at x and depth',
   actions:'supported: walk, run and path also move in depth with targetDepth',
   focus:'supported: the camera frames the focus',over:'supported: shoulder framing',

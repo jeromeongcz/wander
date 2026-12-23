@@ -10,10 +10,12 @@ import {cameraAt} from './camera.mjs';
 import {framing,pushIn} from '../stick/camera.mjs';
 import {linesOf} from '../stick/acting.mjs';
 import {placeOf} from '../stick/build.mjs';
-import {backdropFor,backdropPicture,placeSet} from './place.mjs';
+import {backdropFor,placeSet} from './place.mjs';
 import {fogFor,particlesFor} from './effects.mjs';
 import {renderWorld3d} from './render.ts';
 
+/** People and props are drawn flat, so the hour is laid over them gently: enough to belong, never too dark to read. */
+const cutoutLight={morning:'#fffaf2',sunset:'#fff0e2',night:'#e0e3f3'};
 export function drawWorld(ctx,w,h,stick,seconds,time,adjust){
   const look=worldOf(stick.world3d);
   if(!look)throw new Error('drawWorld needs a 3D world.');
@@ -24,9 +26,9 @@ export function drawWorld(ctx,w,h,stick,seconds,time,adjust){
   const fog=fogFor(stage.effect),particles=particlesFor(stage.effect);
   const place=look.forceSet?null:placeOf(stage,stick.designs,stick.style),backdrop=place&&backdropFor(place,stage,layout.streetZ);
   const key=[look.name,backdrop?.key??'',stage.environment,stage.time??'day',stage.effect,solids.map(s=>[s.id,s.model,s.x,s.z].join(':')).join(',')].join('|');
-  renderWorld3d(ctx,w,h,{key,camera:{position:cam.position,target:cam.target,fov:cam.fov},particles,time,shadows:stage.gateShadows!==false,figure:look.figure,cutouts,backdrop:backdrop&&{...backdrop,picture:backdropPicture(place,look)},
+  renderWorld3d(ctx,w,h,{key,camera:{position:cam.position,target:cam.target,fov:cam.fov},particles,time,shadows:stage.gateShadows!==false,figure:look.figure,light:look.grade?.gray?'#ffffff':cutoutLight[look.forceTime?'day':stage.time]??'#ffffff',cutouts,
     setup:scene=>{
-      buildSet(scene,{environment:stage.environment,time:stage.time??'day',look,place:place&&(()=>placeSet(place,backdrop))});
+      buildSet(scene,{environment:stage.environment,time:stage.time??'day',look,place:place&&(()=>placeSet(place,backdrop,{environment:stage.environment,time:look.forceTime??stage.time??'day',look}))});
       if(fog&&scene.fog)Object.assign(scene.fog,fog);
       useLook(look);
       for(const s of solids){const g=solidFor(s.model)();applyLook(g,look);g.position.set(s.x,0,s.z);g.scale.setScalar(.9);scene.add(g);}

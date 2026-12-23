@@ -1,6 +1,7 @@
 /** A school: a long front with a door, windows, steps and a flag, a yard fence, a bench and a tree. */
 import {THREE,part,sph,box,cyl,flat}from '../kit.mjs';
-export function school(){
+import {lightWindows} from './village.mjs';
+export function school(time){
   const g=new THREE.Group();
   g.add(part(box(90,.2,60),'#b6d79a',{p:[0,-.1,-14],edge:0,shadow:false}));
   g.add(part(box(60,.24,4.6),'#d1c4ad',{p:[0,-.08,1.8],edge:0,shadow:false}));
@@ -13,5 +14,5 @@ export function school(){
   for(let i=0;i<14;i++)g.add(part(box(.13,.8,.08),'#f1e8d6',{p:[-14+i*.55,.4,-.45],edge:.06}));
   g.add(part(box(2.2,.12,.6),'#8a5a3a',{p:[-4.4,.55,-.6],edge:.03}),part(box(2.2,.5,.1),'#8a5a3a',{p:[-4.4,.85,-.9],edge:.03}));
   const t=new THREE.Group();t.add(part(cyl(.16,.24,2,10),'#7d5b3e',{p:[0,1,0],edge:.05}),part(sph(1.2),'#5f9a5a',{p:[0,2.8,0],edge:.02}));t.position.set(-10,0,-2.6);g.add(t);
-  return g;
+  return lightWindows(g,time);
 }

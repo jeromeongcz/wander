@@ -22,7 +22,7 @@ export function buildSet(scene,{environment='village',time='day',look,place=null
   environment=look.forceSet??environment;time=look.forceTime??time;
   const dl=daylight[time]??daylight.day;
   scene.background=new THREE.Color(dl.bg);scene.fog=new THREE.Fog(dl.fog,34,95);
-  if(!place&&(environment==='village'||environment==='forest'||environment==='school')){const s=sky(),c=clouds();s.material.color.set(dl.tint);c.traverse(o=>{if(o.isMesh&&o.material.color)o.material.color.set(dl.tint);});scene.add(s,c);}
+  if(!place&&(environment==='village'||environment==='forest'||environment==='school')){const s=sky(time),c=clouds();c.traverse(o=>{if(o.isMesh&&o.material.color)o.material.color.set(dl.tint);});scene.add(s,c);}
   // A place drawn for the story replaces the ready-made set.
   const built=place?place():(sets[environment]??village)(time);
   if(!place)applyLayers(built,look);

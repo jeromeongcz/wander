@@ -107,7 +107,8 @@ export function buildStage(stage,designs,style,t,seconds,cues,w,h,figures=false)
     // Once fully open the lid stands behind the food rather than over it.
     if(state.open>=1)lid={...lid,edge:lid.hinge+(lid.edge-lid.hinge)*.6};
   }
-  const environmentLook=daylight(stage.time,style,artTreatment(style,'environment')),actorLook=artTreatment(style,'actor');
+  // In 3D the world's own light falls on everything, so props are not darkened twice.
+  const environmentLook=figures?artTreatment(style,'environment'):daylight(stage.time,style,artTreatment(style,'environment')),actorLook=artTreatment(style,'actor');
   const set=soft?settings.soft:settings.bold,Environment=set[stage.environment]??set.village;
   const Person=soft?Soft.StickPerson:Bold.StickPerson;
   const framed=framing(scene,t),over=framed.shot==='shoulder'?actors.find(a=>a.id===stage.over&&a.id!==framed.focus):null;
@@ -177,7 +178,7 @@ export function placeOf(stage,designs,style){
   const model=designs.models?.find(m=>m.id===stage.place);if(!model)return null;
   const look=artTreatment(style,'environment'),wide=model.shapes.filter(s=>s.type==='rect'&&Math.abs(s.points[2]-s.points[0])>=20);
   const wall=wide.findLast(s=>boxOf(s)[3]>8)?.color??'#d9d2c4',floor=wide.findLast(s=>boxOf(s)[3]<=.3)?.color??'#9a9184';
-  return {key:modelKey(model)+'|'+style,wall:look.color(wall),floor:look.color(floor),
+  return {key:modelKey(model)+'|'+style,shapes:model.shapes.map(s=>({...s,color:look.color(s.color)})),wall:look.color(wall),floor:look.color(floor),
     nodes:()=>resolve(treated(look,jsx(Props,{models:[{...model,shapes:dressPlace(model.shapes,stage.environment)}],props:[{model:model.id,x:0,y:0,scale:1,place:true}],t:0,duration:1,poses:[]}))).nodes};
 }
 /** One designed model on its own, filling a picture of w by h pixels: its shapes and the view that fits them. */

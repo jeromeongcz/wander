@@ -27,6 +27,7 @@ import { emptyVisual, newScene } from '../shared/creative-v2.ts';
 import { EnhancedBrief } from './creative-brief-v2.tsx';
 import { useEffect, useId, useRef, useState } from 'react';
 import type { Dispatch, ReactNode, SetStateAction } from 'react';
+import {follows} from './follows.ts';
 import {styleThumbnail} from './style-thumbnail.ts';
 import {looks as worlds3d} from '../shared/stick3d/looks.mjs';
 import { SampleGrid } from './concept-samples.tsx';
@@ -240,7 +241,7 @@ export function CreativePlanner({project,document,routes,limits,active,jobs=[],o
   // Every action that sends a request to an AI provider asks first, so the user always decides.
   const confirmAi=(r:typeof route,title:string,lines:string[],confirm:string,run:()=>void,warn?:string,opener?:HTMLElement|null)=>{
     if(!r)return;
-    setAsking({ask:{title,route:showRoute(r),provider:r.provider,lines,confirm,warn},run,opener});
+    setAsking({ask:{title,route:showRoute(r),provider:r.provider,lines:[follows(persisted.config??config),...lines],confirm,warn},run,opener});
   };
   const [focusShot,setFocusShot]=useState<{id:string;n:number}>();
   // Brings the shot with a problem into view once its scene is on screen.
@@ -399,6 +400,7 @@ export function CreativePlanner({project,document,routes,limits,active,jobs=[],o
         title:draftDirty?'Replace your unsaved draft with an AI-generated script?':replacing?'Regenerate the plan with AI?':'Generate the plan with AI?',
         route:showRoute(route),provider:route.provider,confirm:draftDirty?'Replace draft with AI':replacing?'Regenerate Script':'Generate Script',
         lines:[
+          follows(config),
           newVideo?'Creates your project and sends the brief, story notes, and checked sources.':'Sends your saved brief, story notes and checked sources.',
           ...(persisted.draft?['The saved script can be included as context.']:[]),
           'Generates the narrative and script. Scene and shot planning happens separately after script approval.',

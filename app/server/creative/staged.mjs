@@ -18,6 +18,8 @@ import {repairPlanReferences} from './repair.mjs';
 import {artFields,scriptFields,shotFields,cameraMoves,identityFields,briefGroups} from '../../shared/creative-v2.ts';
 import {fullFrameStateLimit,visualChangeMagnitudes,staticVisualState,fullFrameDescriptionMax,subjectImportance,faceImportanceLevels,visualStateId,stateProgression,stateDirectionAt,subjectFacings,subjectDepths} from '../../shared/sequences.ts';
 import {renderingStyles} from '../../shared/image-generation-v2.ts';
+import {resolveRenderingStyle} from '../../shared/rendering-styles.ts';
+import {artFields as restyledFields} from './follow-selection.mjs';
 
 const fail=message=>{throw new CreativeError(400,message,'validation');};
 const hash=x=>createHash('sha256').update(JSON.stringify(x)).digest('hex');
@@ -91,6 +93,11 @@ export function stagedStatus(draft,p,config){
 export function restyledDraft(draft,p,config,nextConfig){
  const next=structuredClone(draft),stage=next?.stagedPlanning,fields=next?.artDirection?.fields,was=config.renderingStyle,name=nextConfig.renderingStyle;
  if(name&&name!==was&&fields?.['Art style']&&(fields['Art style']===was||renderingStyles.includes(fields['Art style'])))fields['Art style']=name;
+ if(name&&name!==was&&fields){
+  next.artDirection.fields=restyledFields(fields,name);
+  const style=resolveRenderingStyle(name);
+  for(const [key,value] of [['Positive prompt',style.positive],['Negative prompt',style.negative]])if(key in fields)next.artDirection.fields[key]=value;
+ }
  if(!stage)return next;
  const before=stagedStatus(draft,p,config);
  if(before.scriptApproved)stage.approvedScript=scriptFingerprint(next,p,nextConfig);

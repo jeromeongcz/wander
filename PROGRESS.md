@@ -1,3 +1,15 @@
+## Better 3D worlds, and AI requests that follow the selection (branch feature/better-3d-worlds, NOT merged, NOT pushed)
+
+- **Generating and regenerating follow the selected artwork style and 3D world** (`follow-selection.mjs`): applied where every planning, design and refinement request is sent. A plan written under another style kept that style's words ("pale circular faces, simple stick limbs", "Bold Line Stickman technique"), which contradicted the selection; those clauses are left out, and the 3D world, which was never mentioned when designing places and props, is stated. Narration and dialogue are never touched, and a request with nothing to correct is sent as before. Switching style also updates the saved art direction. The AI confirmations for scripts, scenes and references name what will be followed.
+- **Designed places are solid** (`place.mjs`): the drawing's shapes are sorted into furniture, things on the wall, wall patterns and lamps, and built with depth, legs at front and back, outlines and real shadows, on a floor of boards in its own colour. Lamps light the room at sunset and night. Before, the whole place was one flat picture on the back wall.
+- **Camera:** medium, close and speaking shots frame the person at a steady size, and a pair, or someone alone at the side, is no longer cut off in portrait.
+- **Hours:** skies with colours of their own, sun, moon and stars, lit windows, and a lamp in the ready-made room. People and props share one light, so papers stay readable at night.
+- **Stage set:** people no longer sink behind its steps; it has boards, a painted moon and spotlights on the cast.
+- **Speed** on the Intel HD 620 at 720x1280 with two people: village 33 ms and room 24 ms as before; the project's kitchen 29 ms by day (was 26) and 33 ms at night (was 28).
+- **Limits:** how good a place looks depends on how it was drawn: shapes drawn across each other are told apart by simple rules and can still end up as one thing. Movement in a place (swaying curtains, flicker) stays still. People stay flat, as chosen.
+- **Results:** 555 tests and eight browser suites pass.
+- **Not checked:** a real AI request with the new wording; the phone; motion was judged from still frames.
+
 ## Storybook Cartoon characters (branch feature/storybook-characters, NOT merged, NOT pushed)
 
 - **Why:** the user liked the places and props but not the characters, was shown three drawn directions with their own cast, and chose B, the storybook cartoon.
