@@ -4,7 +4,7 @@ import {figureScene,disposeFigureScene,releaseSharedShapes,type Node} from '../s
 import {figureEntry,peekFigure,onRelease,releaseCaches,stats} from './cache.mjs';
 
 /** A flat figure standing in the world: `position` is where its feet are; `foot` is how far the picture extends below the feet. */
-export type Cutout3d={id:string;position:[number,number,number];width:number;height:number;foot:number;key:string;picture:Picture};
+type Cutout3d={id:string;position:[number,number,number];width:number;height:number;foot:number;key:string;picture:Picture};
 /** What is drawn on a figure's own texture: the flat shapes seen through a fixed window of `w` by `h` pixels around x=0, centred at height `centerY`. */
 export type Picture={w:number;h:number;zoom:number;centerY:number;nodes:()=>Node[]};
 export type World3d={key:string;setup:(scene:THREE.Scene)=>void;camera:{position:number[];target:number[];fov:number};shadows?:boolean;cutouts:Cutout3d[]};

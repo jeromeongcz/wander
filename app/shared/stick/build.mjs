@@ -101,8 +101,10 @@ export function buildStage(stage,designs,style,t,seconds,cues,w,h,figures=false)
   if(figures)return {figures:poses.flatMap((pose,i)=>{
     if(pose.actor.id===over?.id)return [];
     const alone={...pose,x:0},round=(k,v)=>typeof v==='number'?Math.round(v*1e3)/1e3:v;
-    return [{id:pose.actor.id,x:pose.x,actor:pose.actor,face:pose.face,key:JSON.stringify(alone,round),nodes:()=>resolve(person(alone,i)).nodes}];
-  })};
+    return [{id:pose.actor.id,x:pose.x,actor:pose.actor,face:pose.face,key:JSON.stringify([alone,designs.characters?.find(c=>c.id===pose.actor.id)],round),nodes:()=>resolve(person(alone,i)).nodes}];
+  }),
+  // The crowd behind the cast, as one picture of its own.
+  crowd:stage.crowd&&crowdElements(stage.crowd,t,actors.length+1,style)?{key:JSON.stringify([stage.crowd,Math.round(t*1e3)]),nodes:()=>resolve(treated(environmentLook,crowdElements(stage.crowd,t,actors.length+1,style))).nodes}:null};
   const people=poses.map(person);
   const faces=poses.map(pose=>{
     const animal=heads[designs.characters?.find(c=>c.id===pose.actor.id)?.type],size=pose.actor.scale,face=pose.face<0?-1:1,[dx,dy]=animal??rigPose(pose).head;

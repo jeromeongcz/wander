@@ -1,7 +1,7 @@
 // TEMPORARY (Task 1 gate): a small complete 3D scene, ported from the look sample, to prove cut-out characters survive preview and export.
 // Task 4 replaces it with the real sets built from validated data, and Task 6 removes the __gate3d hook that uses it.
 import * as THREE from 'three';
-import {buildStage} from '../stick/build.mjs';
+import {cutoutsFor,FIGURE_FPS} from './world.mjs';
 import {renderWorld3d} from './render.ts';
 const INK='#3a2922';
 const grad=(()=>{const d=new Uint8Array([105,105,105,255,185,185,185,255,255,255,255,255]);const t=new THREE.DataTexture(d,3,1,THREE.RGBAFormat);t.minFilter=t.magFilter=THREE.NearestFilter;t.needsUpdate=true;return t;})();
@@ -140,25 +140,8 @@ function setup(scene){
 }
 export const gateWorld={key:'gate',setup,camera:{position:[1.3,2.0,10.4],target:[.9,1.7,0],fov:40}};
 
-// The cut-out picture: a fixed window around one figure standing at x=0, 3.6 by 5.2 flat-stage units, feet 0.4 above the bottom; `scale` sets how big that is in the 3D world.
-export const CUT={w:288,h:416,zoom:80,width:3.6,height:5.2,foot:.4,centerY:2.2,scale:.55};
-/** Draws one frame of the gate shot: the world plus each character, in the project's chosen character style, standing in it. */
+/** Draws one frame of the gate shot: the temporary world plus each character, in the project's chosen character style, standing in it. */
 export function drawGate(ctx,w,h,stick,seconds,time){
-  const {figures}=buildStage(stick.stage,stick.designs,stick.style,time,seconds,stick.speech??[],w,h,true);
-  // Option under test: redraw each figure's pose only this many times a second, staggered so each frame redraws about the same number of figures. A figure's place still moves every frame.
-  const rate=stick.stage.gateFigureFps,at=new Map(),n=figures.length;
-  const posed=figures.map((f,i)=>{
-    if(!rate)return f;
-    const tf=Math.max(0,Math.floor(time*rate-i/n))/rate;
-    if(!at.has(tf))at.set(tf,buildStage(stick.stage,stick.designs,stick.style,tf,seconds,stick.speech??[],w,h,true).figures);
-    return at.get(tf)[i];
-  });
-  // A figure picture only needs about as many pixels as it covers on screen, so a small preview draws small pictures.
-  const q=Math.min(1,Math.max(.4,h/720)),pw=Math.round(CUT.w*q),ph=Math.round(CUT.h*q);
-  const cutouts=figures.map((f,i)=>({
-    id:f.id,position:[f.x,0,f.actor.gateZ??3.4-(i%3)*1.2],width:CUT.width*CUT.scale,height:CUT.height*CUT.scale,foot:CUT.foot*CUT.scale,
-    key:stick.style+'|'+pw+'|'+f.id+'|'+posed[i].key,
-    picture:{w:pw,h:ph,zoom:CUT.zoom*q,centerY:CUT.centerY,nodes:posed[i].nodes},
-  }));
-  renderWorld3d(ctx,w,h,{...gateWorld,shadows:stick.stage.gateShadows!==false,cutouts});
+  const {cutouts,layout}=cutoutsFor(stick,seconds,time,h,{figureFps:stick.stage.gateFigureFps??FIGURE_FPS});
+  renderWorld3d(ctx,w,h,{...gateWorld,camera:layout.camera,shadows:stick.stage.gateShadows!==false,cutouts});
 }
