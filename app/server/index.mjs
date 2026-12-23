@@ -645,7 +645,7 @@ export async function start({port=4318, dir=join(mainDir,'workspace'), developme
         if(p==='/api/audio-production/library'&&method==='GET')return reply(res,200,audioLibrary.list());
         if(p==='/api/audio-production/library'&&method==='POST'){
           let name;try{name=decodeURIComponent(req.headers['x-file-name']??'');}catch{throw new Fault(400,'Invalid upload headers.');}
-          const saved=await audioLibrary.upload({name,size:Number(req.headers['content-length']),contentType:req.headers['content-type'],stream:req});
+          const saved=await audioLibrary.upload({name,size:Number(req.headers['content-length']),contentType:req.headers['content-type'],stream:req,onlyMp3:url.searchParams.get('for')==='mixing'});
           publish();return reply(res,201,saved);
         }
         if(p==='/api/audio-production/validation'&&method==='GET')return reply(res,200,await validation.report());
@@ -653,9 +653,10 @@ export async function start({port=4318, dir=join(mainDir,'workspace'), developme
         if(p==='/api/audio-production/mixes/cancel'&&method==='POST')return reply(res,200,mixer.cancel());
         const enhanceItem=new RegExp(`^/api/audio-production/library/(${uuid})/(enhance|enhance/cancel)$`).exec(p);
         if(enhanceItem&&method==='POST')return enhanceItem[2]==='enhance'?reply(res,202,enhancer.enhance(enhanceItem[1],await jsonBody(req,2_000))):reply(res,200,enhancer.cancel(enhanceItem[1]));
-        const libraryItem=new RegExp(`^/api/audio-production/library/(${uuid})(/file|/cancel|/analyse|/samples)?$`).exec(p);
+        const libraryItem=new RegExp(`^/api/audio-production/library/(${uuid})(/file|/peaks|/cancel|/analyse|/samples)?$`).exec(p);
         if(libraryItem&&method==='PUT'&&!libraryItem[2])return reply(res,200,audioLibrary.describe(libraryItem[1],await jsonBody(req,4_000)));
         if(libraryItem&&method==='GET'&&libraryItem[2]==='/file'){const f=audioLibrary.file(libraryItem[1]);return rangeResponse(req,res,f.path,f.mime,url.searchParams.get('download')==='1'?f.name:null);}
+        if(libraryItem&&method==='GET'&&libraryItem[2]==='/peaks')return reply(res,200,await audioLibrary.peaks(libraryItem[1]));
         if(libraryItem&&method==='POST'&&libraryItem[2]==='/cancel')return reply(res,202,audioLibrary.cancel(libraryItem[1]));
         if(libraryItem&&method==='POST'&&libraryItem[2]==='/analyse')return reply(res,202,audioLibrary.analyse(libraryItem[1]));
         if(libraryItem&&method==='POST'&&libraryItem[2]==='/samples'){const made=await audioLibrary.createSample(libraryItem[1],await jsonBody(req,2_000));publish();return reply(res,201,made);}
@@ -1016,7 +1017,7 @@ export async function start({port=4318, dir=join(mainDir,'workspace'), developme
     }
     const seqRoute=idRoute('projects','/sequences').exec(p);
     if(method==='GET'&&seqRoute)return reply(res,200,sequences.inspect(seqRoute[1],{fps:url.searchParams.has('fps')?Number(url.searchParams.get('fps')):undefined}));
-    const seqAction=idRoute('projects','/sequences/(prepare|approve-frames|audio|audio-restore|audio-accept|audio-discard|audio-fit|narration-words|voice-delivery|voice-audition|voice-profile|cue-direction|fix-timing|source-align|source-windows|source-apply|source-clear|audio-levels|stick-sounds|stick-stage|artwork-style|audio-mix|caption-style|caption-cues|voice|voice-override|voice-upgrade|preview|confirm-shot-motion|approve-shots|adjust-motion|attach-layer|landmarks|disable-mouth|production-assets|output-rate|visual-review)').exec(p);
+    const seqAction=idRoute('projects','/sequences/(prepare|approve-frames|audio|audio-restore|audio-accept|audio-discard|audio-fit|narration-words|voice-delivery|voice-audition|voice-profile|cue-direction|fix-timing|source-align|source-windows|source-apply|source-clear|audio-levels|audio-placement|audio-placement-remove|stick-sounds|stick-stage|artwork-style|audio-mix|caption-style|caption-cues|voice|voice-override|voice-upgrade|preview|confirm-shot-motion|approve-shots|adjust-motion|attach-layer|landmarks|disable-mouth|production-assets|output-rate|visual-review)').exec(p);
     if(method==='POST'&&seqAction){
       const body=await jsonBody(req,seqAction[2]==='approve-shots'?104_000:16_384);
       if(seqAction[2]==='visual-review')return reply(res,200,sequences.saveVisualReview(seqAction[1],body));
@@ -1044,6 +1045,8 @@ export async function start({port=4318, dir=join(mainDir,'workspace'), developme
       if(seqAction[2]==='source-clear')return reply(res,200,sequences.clearWindows(seqAction[1],body));
       if(seqAction[2]==='voice-profile')return reply(res,200,sequences.setProfile(seqAction[1],body));
       if(seqAction[2]==='cue-direction')return reply(res,200,sequences.setDirection(seqAction[1],body));
+      if(seqAction[2]==='audio-placement')return reply(res,200,sequences.savePlacement(seqAction[1],body));
+      if(seqAction[2]==='audio-placement-remove')return reply(res,200,sequences.removePlacement(seqAction[1],body));
       if(seqAction[2]==='audio-levels')return reply(res,200,sequences.setLevel(seqAction[1],body));
       if(seqAction[2]==='artwork-style')return reply(res,200,creative.setArtwork(seqAction[1],body));
       if(seqAction[2]==='stick-stage')return reply(res,200,sequences.setStickStage(seqAction[1],body));

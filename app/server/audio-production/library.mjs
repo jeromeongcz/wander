@@ -4,7 +4,7 @@ import { open, rename, rm, stat, statfs } from 'node:fs/promises';
 import { join } from 'node:path';
 import { probe } from '../export/native.mjs';
 import { cleanEnvironment } from '../platform.mjs';
-import { cutWindow } from '../audio/source-analysis.mjs';
+import { cutWindow, peaksFrom, run as runFfmpeg } from '../audio/source-analysis.mjs';
 import { analyseRecording } from './analysis.mjs';
 import { createGlobalJobs } from './jobs.mjs';
 import { setOnlineVoices as applyOnlineVoices } from '../audio/edge-voice.mjs';
@@ -43,9 +43,9 @@ export function sniffMedia(head) {
 const ffmpeg = () => process.env.HYPERFRAMES_FFMPEG_PATH || 'ffmpeg';
 
 /** Write the first audio track of a file as 16-bit WAV (at most two channels). Reports seconds done through onSeconds. */
-function extractAudio(source, destination, { signal, onSeconds }) {
+function extractAudio(source, destination, { signal, onSeconds, codec = ['-c:a', 'pcm_s16le', '-f', 'wav'] }) {
   return new Promise((resolve, reject) => {
-    const child = spawn(ffmpeg(), ['-nostdin', '-v', 'error', '-progress', 'pipe:1', '-i', source, '-vn', '-map', '0:a:0', '-ac', '2', '-c:a', 'pcm_s16le', '-f', 'wav', '-y', destination],
+    const child = spawn(ffmpeg(), ['-nostdin', '-v', 'error', '-progress', 'pipe:1', '-i', source, '-vn', '-map', '0:a:0', '-ac', '2', ...codec, '-y', destination],
       { env: cleanEnvironment(), windowsHide: true, stdio: ['ignore', 'pipe', 'pipe'], signal });
     let log = '', buffer = '';
     child.stderr.on('data', d => { if (log.length < 4000) log += d; });
@@ -59,7 +59,12 @@ function extractAudio(source, destination, { signal, onSeconds }) {
   });
 }
 
-export function createAudioLibrary({ store, media, publish = () => {}, dependencies = () => [], probeFile = probe, extract = extractAudio, analyse = analyseRecording, cut = cutWindow, now = () => Date.now(),
+/** Write the first audio track of a video as an MP3 of high, variable quality. */
+function extractMp3(source, destination, { signal, onSeconds }) {
+  return extractAudio(source, destination, { signal, onSeconds, codec: ['-c:a', 'libmp3lame', '-q:a', '2', '-map_metadata', '-1', '-f', 'mp3'] });
+}
+
+export function createAudioLibrary({ store, media, publish = () => {}, dependencies = () => [], probeFile = probe, extract = extractAudio, extractForMix = extractMp3, analyse = analyseRecording, cut = cutWindow, now = () => Date.now(),
   freeBytes = async () => { const s = await statfs(media); return s.bavail * s.bsize; } }) {
   const { get, all, run, tx } = store;
   store.exec(`
@@ -109,8 +114,8 @@ export function createAudioLibrary({ store, media, publish = () => {}, dependenc
     return { enabled: body.enabled };
   }
 
-  const running = new Map(), analysing = new Map();
-  let uploading = false, chain = Promise.resolve(), analysisChain = Promise.resolve();
+  const running = new Map(), analysing = new Map(), outlines = new Map();
+  let uploading = false, taking = null, chain = Promise.resolve(), analysisChain = Promise.resolve();
 
   const getLimits = () => {
     const out = { ...DEFAULT_LIMITS };
@@ -311,7 +316,7 @@ export function createAudioLibrary({ store, media, publish = () => {}, dependenc
     },
 
     /** Stream the body to a temporary file, check it, and store it. The saved bytes are never changed afterwards. */
-    async upload({ name, size, stream, contentType }) {
+    async upload({ name, size, stream, contentType, onlyMp3 = false }) {
       const limits = getLimits();
       if (typeof name !== 'string' || !name.trim() || name.length > 200) fail(400, 'Use a file name of 1 to 200 characters.');
       if (typeof contentType !== 'string' || !/^(audio|video)\//.test(contentType)) fail(415, 'Choose an audio or video file.');
@@ -328,6 +333,7 @@ export function createAudioLibrary({ store, media, publish = () => {}, dependenc
         sniffed = sniffMedia(head);
         if (!sniffed) fail(415, 'This is not a WAV, MP3, FLAC, OGG, M4A, MP4, MOV or WebM file.');
         const cap = sniffed.video ? limits.videoMaxBytes : limits.audioMaxBytes;
+        if (onlyMp3 && !sniffed.video && sniffed.mime !== 'audio/mpeg') fail(415, 'Use an MP3, or a video (MP4, MOV or WebM) to take the sound from.');
         if (size > cap) fail(413, `This ${sniffed.video ? 'video' : 'recording'} is larger than the ${megabytes(cap)} limit. You can raise the limit if this computer has the space.`);
       };
       try {
@@ -347,8 +353,10 @@ export function createAudioLibrary({ store, media, publish = () => {}, dependenc
         if (count !== size) fail(400, 'The upload was incomplete.');
         if (!sniffed) checkKind();
         const sha = hash.digest('hex');
-        const duplicate = get('SELECT a.name FROM audio_library l JOIN assets a ON a.id=l.id WHERE l.sha256=? AND l.source_id IS NULL', sha);
-        if (duplicate) fail(409, `This exact file is already in the library as “${duplicate.name}”.`);
+        const duplicate = get('SELECT a.id, a.name FROM audio_library l JOIN assets a ON a.id=l.id WHERE l.sha256=? AND l.source_id IS NULL', sha);
+        // The same MP3 again is not a mistake here: it is the asset the person means.
+        if (duplicate && onlyMp3 && !sniffed.video) { endJob(jobId, 'completed', 'Already saved', null, size); return { ...view(row(duplicate.id)), existing: true }; }
+        if (duplicate && !onlyMp3) fail(409, `This exact file is already in the library as “${duplicate.name}”.`);
         const info = await probeFile(temp), streams = info.streams ?? [];
         const audio = streams.find(s => s.codec_type === 'audio');
         const picture = streams.find(s => s.codec_type === 'video' && !s.disposition?.attached_pic);
@@ -357,6 +365,27 @@ export function createAudioLibrary({ store, media, publish = () => {}, dependenc
         if (!Number.isFinite(duration) || duration <= 0) fail(422, 'The file has no readable audio.');
         if (duration > limits.maxDurationSeconds) fail(422, `This file is ${lengthText(duration)} long. The limit is ${lengthText(limits.maxDurationSeconds)}.`);
         const video = sniffed.video && !!picture;
+        if (onlyMp3 && sniffed.video) {
+          // Only the sound is kept. The video stays a temporary file and is removed below, whatever happens.
+          const from = join(media, randomUUID() + '.part'), stop = new AbortController();
+          await rename(temp, from); taking = stop;
+          try {
+            run("UPDATE jobs SET name='Taking the sound from a video', stage='Making an MP3', done=0, total=? WHERE id=?", Math.round(duration * 1000), jobId); publish();
+            await extractForMix(from, temp, { signal: stop.signal, onSeconds: t => { moveJob(jobId, Math.min(Math.round(duration * 1000), Math.round(t * 1000))); if (Date.now() - lastPublish > 250) { lastPublish = Date.now(); publish(); } } });
+          } catch (error) { fail(stop.signal.aborted ? 409 : 422, stop.signal.aborted ? 'WanderHub closed before the sound was taken from this video. Add it again.' : 'The sound could not be taken from this video.'); }
+          finally { taking = null; await rm(from, { force: true }); }
+          const made = await probeFile(temp), sound = made.streams?.find(x => x.codec_type === 'audio'), seconds = Number(made.format?.duration ?? sound?.duration);
+          if (!sound || !Number.isFinite(seconds) || seconds <= 0) fail(422, 'This video has no sound to keep.');
+          const mp3Hash = createHash('sha256'), file = await open(temp, 'r'); let bytes = 0;
+          try { for await (const chunk of file.createReadStream()) { mp3Hash.update(chunk); bytes += chunk.length; } } finally { await file.close().catch(() => {}); }
+          const mp3Sha = mp3Hash.digest('hex'), same = get("SELECT id FROM audio_library WHERE sha256=? AND source_id IS NULL AND role<>'generated'", mp3Sha);
+          if (same) { endJob(jobId, 'completed', 'Already saved', null, Math.round(duration * 1000)); return { ...view(row(same.id)), existing: true, fromVideo: true }; }
+          await rename(temp, saved);
+          tx(() => insertEntry(id, { name: name.trim().replace(/\.[^.]+$/, '').slice(0, 190) + '.mp3', mime: 'audio/mpeg', bytes, kind: 'audio', sha: mp3Sha, duration: seconds, rate: Number(sound.sample_rate) || null, channels: Number(sound.channels) || null, status: 'ready' }));
+          committed = true;
+          endJob(jobId, 'completed', 'Saved as MP3', null, Math.round(duration * 1000)); queueAnalysis(id);
+          return { ...view(row(id)), fromVideo: true };
+        }
         await rename(temp, saved);
         let extractionJob = null;
         tx(() => {
@@ -377,6 +406,15 @@ export function createAudioLibrary({ store, media, publish = () => {}, dependenc
         if (!committed) { await rm(temp, { force: true }); await rm(saved, { force: true }); }
         uploading = false;
       }
+    },
+
+    /** The outline of a file for drawing: the loudest sample in each of 1200 slices. */
+    async peaks(id) {
+      const r = need(id), known = outlines.get(id); if (known) return known;
+      const decoded = await runFfmpeg(['-nostdin', '-v', 'error', '-i', join(media, r.id), '-vn', '-ac', '1', '-ar', '4000', '-f', 's16le', '-'], { collect: 'stdout' });
+      const out = { duration: r.duration, peaks: peaksFrom(decoded.data) };
+      if (outlines.size >= 40) outlines.delete(outlines.keys().next().value);
+      outlines.set(id, out); return out;
     },
 
     cancel(id) {
@@ -444,7 +482,7 @@ export function createAudioLibrary({ store, media, publish = () => {}, dependenc
       }
     },
     /** Stop what is running and wait for it to finish, so nothing writes after the database closes. */
-    async close() { for (const controller of [...running.values(), ...analysing.values()]) controller.abort(); await Promise.allSettled([chain, analysisChain]); },
+    async close() { taking?.abort(); for (const controller of [...running.values(), ...analysing.values()]) controller.abort(); await Promise.allSettled([chain, analysisChain]); },
     idle: () => chain,
   };
 }

@@ -2,11 +2,14 @@
 // Pure functions. The native export stages the files and calls these; the same schedule rules will drive the preview.
 import {musicSchedule,SCHEDULE_DUCK_LEVEL} from '../../shared/music-schedule.ts';
 import {musicAudioMarkup,musicSegments} from '../../shared/music-markup.ts';
+import {mixCues} from '../../shared/audio-placements.ts';
 import {placeSceneSound} from '../../shared/scene-sound-timing.ts';
 
 // Mixer tracks: 3 is the bed track in the existing native audio, 5 is the music track (decision D4 keeps speech separate).
 export const SCENE_SOUND_TRACK=3;
 export const MUSIC_TRACK=5;
+/** Audio Mixing placements may overlap, so each has a track of its own from here on. */
+export const MIX_TRACK=200;
 const SPEECH=new Set(['narration','dialogue']);
 
 /** Narration and dialogue on the master timeline. Only these duck the music (D4). */
@@ -89,12 +92,16 @@ export function masterAudioPlan({timeline,masterSound,videoSeconds}){
   const sceneCues=sceneSoundCues(timeline,masterSound.sceneSound,videoSeconds).flatMap(cue=>duckCue(cue,speech));
   const music=masterSound.music;
   const segments=music?musicPlan(timeline,videoSeconds,music,music.asset.id):[];
-  return {sceneCues,music:segments,musicAsset:music?.asset??null};
+  // Placements play at exactly the level they were given; only scene sound and background music give way to speech.
+  const mix=masterSound.mix?mixCues({...masterSound.mix,entries:timeline.map(e=>({start:e.start,seconds:e.seconds,sceneId:e.sceneId,shotId:e.shotId}))})
+    .flatMap(cue=>{const asset=masterSound.mix.assets[cue.assetId];return asset?[{...cue,asset}]:[];}):[];
+  return {sceneCues,music:segments,musicAsset:music?.asset??null,mix};
 }
 
 /** Audio elements for the master video. Cues and music segments are separate mixer tracks. */
-export function masterAudioMarkup({sceneCues,musicSegments:segments}){
+export function masterAudioMarkup({sceneCues,musicSegments:segments,mix=[]}){
   const sceneMarkup=musicAudioMarkup(sceneCues.map(cue=>({src:cue.src,start:cue.start,duration:cue.duration,mediaStart:cue.mediaStart,volume:cue.volume})),'master-scene',SCENE_SOUND_TRACK);
   const musicMarkup=musicAudioMarkup(segments,'master-music',MUSIC_TRACK);
-  return sceneMarkup+musicMarkup;
+  const mixMarkup=mix.map((cue,i)=>musicAudioMarkup([cue],'master-mix-'+i,MIX_TRACK+i)).join('');
+  return sceneMarkup+musicMarkup+mixMarkup;
 }

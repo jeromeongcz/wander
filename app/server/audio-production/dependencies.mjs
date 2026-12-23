@@ -40,6 +40,8 @@ export function createDependencies({ store, running = () => null }) {
         UNION SELECT DISTINCT n.title FROM narration_segments s JOIN narrations n ON n.id=s.narration_id WHERE s.clip_id=? OR s.pending_clip_id=?
         UNION SELECT DISTINCT n.title FROM narration_takes t JOIN narrations n ON n.id=t.narration_id WHERE t.clip_id=?`, fileId, fileId, fileId, fileId))
       items.push({ kind: 'narration-audio', where: r.title, detail: 'Audio of this narration' });
+    for (const r of rows('SELECT p.title, count(*) AS n FROM audio_placements a JOIN projects p ON p.id=a.project_id WHERE a.asset_id=? GROUP BY p.id ORDER BY p.title', fileId))
+      items.push({ kind: 'audio-mixing', where: r.title, detail: plural(r.n, 'Audio Mixing placement') + ' in this video' });
     const job = running();
     if (job && job.referenceIds.includes(fileId)) items.push({ kind: 'job', where: job.name, detail: 'Audio is being made from this file now' });
     return items;

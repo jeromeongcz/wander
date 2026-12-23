@@ -33,7 +33,8 @@ export function strangerElements(crowd,t,seed,cast=[],raised=false){
     const pose={...actorPose(actor,{duration:600,actors:[actor],actions,cues:[],camera:'static'},walks?20+t:t+n),body:timeBody,x:0};
     return jsx('group',{key:i,position:[x,raised?.95-.4*row:.1-.18*row,0],scale},jsx(StorytimePerson,{poseState:pose,look:look(n),z:0}));
   });
+  // Just in front of the place, which with all its details reaches almost to 0, and behind the first prop or vehicle.
   // All at one depth, in the order drawn: nobody's arm or head can come through a vehicle or a prop in front of them.
   const level=node=>({...node,z:0,...(node.children?{children:node.children.map(level)}:{})});
-  return jsx('node',{node:{kind:'group',x:0,y:0,rot:0,scale:1,z:-.09,children:resolve(people).nodes.map(level)}});
+  return jsx('node',{node:{kind:'group',x:0,y:0,rot:0,scale:1,z:-.004,children:resolve(people).nodes.map(level)}});
 }

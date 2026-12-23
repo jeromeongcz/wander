@@ -24,6 +24,7 @@ import {windowProblems,windowState,MIN_WINDOW} from '../../shared/source-windows
 import {alignScript,cutInGap,cutBetween,scriptWordTimes,retimeCues,collapseLoops} from '../../shared/word-align.ts';
 import {phoneticTiming} from '../audio/phonetic.mjs';
 import {syncRow,summarise} from '../../shared/sync-report.ts';
+import {createPlacements} from './placements.mjs';
 import {captionPresets,captionsOfStyle,resolveCaptionLook,cueProblems} from '../../shared/caption-look.ts';
 import {attachEngineWords,captionModes} from '../../shared/caption-words.ts';
 import {buildAudioPlan,narratorKey,normalizeDirection,normalizeProfile} from './audio-plan.mjs';
@@ -128,6 +129,7 @@ export function createSequenceProduction({store,creative,imagegen,publish,media,
     const shot=compile(id,{shotId},load(id),outputRate(id),{allowMissingAudio:true})[0];
     return shot&&!shot.sourceVideo&&!shot.sourceIntervals?.length?visibleMaskRange(shot,assetId,shot.fps??30):null;
   },changed:id=>{invalidate(id);run('UPDATE projects SET updated=? WHERE id=?',Date.now(),id);}});
+  const placements=createPlacements({store,err});
   store.exec(`
     CREATE TABLE IF NOT EXISTS sequence_job_requests(
       job_id TEXT PRIMARY KEY REFERENCES jobs(id), project_id TEXT NOT NULL REFERENCES projects(id),
@@ -693,7 +695,7 @@ export function createSequenceProduction({store,creative,imagegen,publish,media,
       ...all('SELECT shot_id AS shotId,candidate_id AS candidateId,fingerprint,start_seconds AS s,end_seconds AS e FROM shot_interval_sources WHERE project_id=?',id).map(r=>({...r,kind:'interval',coverage:intervalIsOpening(loaded,r.fingerprint)?'opening':'keyframe'}))];
     const staleClips=clipRows.filter(r=>!clipCurrent(id,r.fingerprint,r.coverage,r.s,r.e)).map(r=>({candidateId:r.candidateId,shotId:r.shotId,kind:r.kind}));
     const visualEffects=motionEffects.rows(id),shotsWithEffects=shots.map(q=>({...q,visualEffects:visualEffects.filter(effect=>effect.shotId===q.id)}));
-    return {...plan,levels:levelsOf(id),stickSounds:stickSoundSheet(id,loaded.draft),...stickSheet(loaded.draft),...voiceAdvice(id,loaded,audioRows(id,loaded,{})),audioPlan:audioPlan(id,loaded),syncReport:syncReport(id,loaded),sources:sources?sources.list(id):[],captions:{enabled:loaded.config.captions!==false,styles:captionStyles(id),cues:captionRows(id,loaded)},preflight,artworkCounts,staleClips,openingFrameApproval:{enabled:openings.length>0,openings,waiting:openingWaiting,readyMissing:opening.ready.length},nativeCutout:process.platform==='darwin',selectedFps:fps,world3d:loaded.config.world3d??null,renderingStyle:migrateVisualConfig(loaded.config,loaded.draft.artDirection?.fields).renderingStyle,preparationResults,failedPreparation,artisticDirection:[migrateVisualConfig(loaded.config,loaded.draft.artDirection?.fields).visualTheme,...Object.entries(loaded.draft.artDirection?.fields??{}).filter(([label,value])=>label!=='Art style'&&typeof value==='string'&&value.trim()).map(([label,value])=>label+': '+value.trim().replace(/[.;]+$/,''))].filter(Boolean).join('; '),referenceReadiness,missingReferences,voiceUpgrades:voiceUpgrades(id),voiceOptions:[...(cloneLanguages[language]?(voices?.offered?.(cloneLanguages[language])??[]).map(v=>({id:'clone:'+v.id,label:v.name,profileId:v.profileId,quality:'clone',engine:v.engine,modelId:v.modelId,...(language==='English'?{}:{experimental:true})})):[]),...voiceOptions().filter(v=>v.engine==='edge'?edgeFits(v.id,language):language==='English')],recoveredShots:loaded.recovered,referenceCandidates,references:references.map(r=>r.chosen_asset_id?{...r,chosenMime:get('SELECT mime FROM assets WHERE id=?',r.chosen_asset_id)?.mime??null}:r),referenceNeeds,summary:{...plan.summary,missing},shots:shotsWithEffects,audio,approvals,sceneVersions:sceneVersionSummaries(id,loaded,approvals),landmarks:landmarkReport,attachments:Object.fromEntries(attachments),adjustments:Object.fromEntries(adjustments),budget:Number.isFinite(budget)?budget:null,assets:artworkRows.map(row=>({...row,continuityReview:continuityReviews.has(row.fingerprint)}))};
+    return {...plan,placements:placements.list(id,planShots(loaded)),levels:levelsOf(id),stickSounds:stickSoundSheet(id,loaded.draft),...stickSheet(loaded.draft),...voiceAdvice(id,loaded,audioRows(id,loaded,{})),audioPlan:audioPlan(id,loaded),syncReport:syncReport(id,loaded),sources:sources?sources.list(id):[],captions:{enabled:loaded.config.captions!==false,styles:captionStyles(id),cues:captionRows(id,loaded)},preflight,artworkCounts,staleClips,openingFrameApproval:{enabled:openings.length>0,openings,waiting:openingWaiting,readyMissing:opening.ready.length},nativeCutout:process.platform==='darwin',selectedFps:fps,world3d:loaded.config.world3d??null,renderingStyle:migrateVisualConfig(loaded.config,loaded.draft.artDirection?.fields).renderingStyle,preparationResults,failedPreparation,artisticDirection:[migrateVisualConfig(loaded.config,loaded.draft.artDirection?.fields).visualTheme,...Object.entries(loaded.draft.artDirection?.fields??{}).filter(([label,value])=>label!=='Art style'&&typeof value==='string'&&value.trim()).map(([label,value])=>label+': '+value.trim().replace(/[.;]+$/,''))].filter(Boolean).join('; '),referenceReadiness,missingReferences,voiceUpgrades:voiceUpgrades(id),voiceOptions:[...(cloneLanguages[language]?(voices?.offered?.(cloneLanguages[language])??[]).map(v=>({id:'clone:'+v.id,label:v.name,profileId:v.profileId,quality:'clone',engine:v.engine,modelId:v.modelId,...(language==='English'?{}:{experimental:true})})):[]),...voiceOptions().filter(v=>v.engine==='edge'?edgeFits(v.id,language):language==='English')],recoveredShots:loaded.recovered,referenceCandidates,references:references.map(r=>r.chosen_asset_id?{...r,chosenMime:get('SELECT mime FROM assets WHERE id=?',r.chosen_asset_id)?.mime??null}:r),referenceNeeds,summary:{...plan.summary,missing},shots:shotsWithEffects,audio,approvals,sceneVersions:sceneVersionSummaries(id,loaded,approvals),landmarks:landmarkReport,attachments:Object.fromEntries(attachments),adjustments:Object.fromEntries(adjustments),budget:Number.isFinite(budget)?budget:null,assets:artworkRows.map(row=>({...row,continuityReview:continuityReviews.has(row.fingerprint)}))};
   }
   function candidateHistory(id,fingerprint,before,skip=[]){
     const {plan,byVersion,staleSources}=load(id);
@@ -2399,14 +2401,15 @@ export function createSequenceProduction({store,creative,imagegen,publish,media,
     const reviewVersions=body.composition===true||missingAudio.length?null:Object.fromEntries(shots.map(q=>[q.id,shotSignature(q)]));
     // Master audio for the preview: the same plan as the export, so the browser hears what the export will mix. Shot-level previews have none.
     let master=null;
-    if(body.all===true||sceneId){
-      const entries=timeline.map(s=>({start:s.playStart,seconds:s.seconds,sceneId:s.sceneId,sequence:{audio:s.audio.map(t=>({kind:t.kind,start:t.start,duration:t.duration}))}}));
+    if(body.all===true||sceneId||shotId){
+      const entries=timeline.map(s=>({start:s.playStart,seconds:s.seconds,sceneId:s.sceneId,shotId:s.id,sequence:{audio:s.audio.map(t=>({kind:t.kind,start:t.start,duration:t.duration}))}}));
       const assetOf=x=>{const a=get('SELECT id,mime FROM assets WHERE id=?',x);if(!a)throw err(409,'A sequence asset is missing. Review the affected shot.');return a;};
-      const masterSound=masterSoundFor(id,entries,assetOf,{music:body.all===true});
+      const whole=body.all===true,masterSound=masterSoundFor(id,shotId?[]:entries,assetOf,{music:whole,mix:{shots:loaded.shots,whole}});
       const plan=masterAudioPlan({timeline:entries,masterSound,videoSeconds:seconds});
       master={
         sceneCues:plan.sceneCues.map(c=>({src:`/api/assets/${encodeURIComponent(c.asset.id)}`,start:c.start,duration:c.duration,mediaStart:c.mediaStart,volume:c.volume})),
         music:plan.musicAsset?plan.music.map(m=>({src:`/api/projects/${encodeURIComponent(id)}/music/file`,start:m.start,duration:m.duration,mediaStart:m.mediaStart,volume:m.volume})):[],
+        mix:plan.mix.map(({asset:a,assetId:_,...cue})=>({...cue,src:`/api/assets/${encodeURIComponent(a.id)}`})),
       };
     }
     const motionReviewVersions=shotId&&reviewVersions?Object.fromEntries(approvalStatus(id,fps).shots
@@ -2581,7 +2584,7 @@ export function createSequenceProduction({store,creative,imagegen,publish,media,
     return shots.length&&shots.every(s=>s.approved)&& (scene||status.compose)?(scene?hash(shots.map(x=>x.fingerprint)):compositionSignature(id,shots)):null;
   }
   // Master audio (Phase 3): scene sound (beds and effects) and the project's background music, for full-project exports only.
-  function masterSoundFor(projectId,scenes,asset,{music:withMusic=true}={}){
+  function masterSoundFor(projectId,scenes,asset,{music:withMusic=true,mix:mixing=null}={}){
     const planIds=[...new Set(scenes.map(s=>s.sceneId).filter(Boolean))];
     const links=new Map(all('SELECT plan_id,scene_id FROM creative_scene_keys WHERE project_id=? AND present=1',projectId).map(r=>[r.plan_id,r.scene_id]));
     const sceneSound={};
@@ -2595,8 +2598,15 @@ export function createSequenceProduction({store,creative,imagegen,publish,media,
     }
     const row=withMusic?get('SELECT * FROM project_music WHERE project_id=? ORDER BY created LIMIT 1',projectId):null;
     const music=row?{asset:{id:row.id,mime:row.mime},duration:row.duration,settings:{gain:row.gain,loop:!!row.loop,duck:!!row.duck,fadeIn:row.fade_in,fadeOut:row.fade_out,trimStart:row.trim_start??0,trimEnd:row.trim_end??null}}:null;
-    return {sceneSound,music};
+    // Audio Mixing placements, with the plan they are timed against. `whole` is the complete video rather than one scene or shot.
+    const placed=mixing?placements.rows(projectId):[];
+    const mix=placed.length?{placements:placed,shots:mixing.shots.map(q=>({id:q.id,sceneId:q.sceneId,seconds:q.seconds})),whole:mixing.whole,
+      assets:Object.fromEntries([...new Set(placed.map(p=>p.assetId))].map(x=>[x,placements.assetOf(x)]).filter(([,a])=>a))}:null;
+    return {sceneSound,music,...(mix?{mix}:{})};
   }
+  const planShots=loaded=>loaded.shots.map(q=>({id:q.id,sceneId:q.sceneId,seconds:q.seconds}));
+  function savePlacement(id,body){const out=placements.save(id,planShots(load(id)),body);publish();return out;}
+  function removePlacement(id,body){load(id);const out=placements.remove(id,body);publish();return out;}
   /** Phase 3C: use an approved full-shot video as a shot's picture. Refused unless it is approved, fits the shot and is current. */
   function activateShotVideo(id,shotId,candidateId,{replaceCoverage=false}={}){
     const loaded=load(id);
@@ -2732,7 +2742,7 @@ export function createSequenceProduction({store,creative,imagegen,publish,media,
       return hybridScenes(q,q.sourceIntervals,{plainScene,assetFor:asset});
     });
     // Scene sound is carried by every export; background music only by the complete project (it is project-level).
-    const masterSound=masterSoundFor(id,scenes,asset,{music:!sceneId});
+    const masterSound=masterSoundFor(id,scenes,asset,{music:!sceneId,mix:{shots:loaded.shots,whole:!sceneId}});
     return {format:loaded.project.format,options:opts,scenes,...(masterSound?{masterSound}:{}),sequenceVersion:exportVersion(id,opts.sceneId,status,fps)};
   }
   function cancel(id){const job=active.get(id);if(!job)return false;job.controller.abort();return true;}
@@ -2746,5 +2756,5 @@ export function createSequenceProduction({store,creative,imagegen,publish,media,
     return {openingFrames:approved.filter(x=>openings.has(x)).length,keyframes:approved.filter(x=>!openings.has(x)).length,shotApprovals:shots,
       finalComposition:!!status.compose};
   }
-  return {validMaskSource,maskChanged:invalidate,maskFrameTimes,setVoiceOverride,upgradeVoice,setProfile,setDirection,sourceCoverage,alignSource,fitAudio,narrationWords,fixTiming,saveWindows,applyWindows,clearWindows,setLevel,setStickSound,setStickStage,setDelivery,audition,acceptAudio,discardAudio,videoCoverageTarget,activateShotVideo,deactivateShotVideo,shotVideo,activateShotInterval,deactivateShotInterval,shotIntervals,continuityNotes,pictureReferences,openingCoverage,keyframeCoverage,externalFramePrompt,videoPrompt,approvedPictureImpact,planningBudget,load,isFullFrame,inspect,setOutputRate,retryJob,requiredReferenceList,candidateHistory,saveVisualReview,frameDestination,prepare,approveFrames,prepareAudio,restoreAudio,saveAudioMix,saveCaptionStyle,saveCaptionCues,setVoice,compile,has,approvalStatus,confirmShotMotion,approveShots,preview,adjustMotion,attachLayer,analyzeLandmarks,disableMouth,approveComposition,revokeComposition,composition,saveComposition,exportSnapshot,exportVersion,applyEffectProposal:motionEffects.applyProposal,applyLibraryEffect:motionEffects.applyLibrary,removeEffect:motionEffects.remove,cancel,close,isSequencePlan};
+  return {validMaskSource,maskChanged:invalidate,maskFrameTimes,setVoiceOverride,upgradeVoice,setProfile,setDirection,sourceCoverage,alignSource,fitAudio,narrationWords,fixTiming,saveWindows,applyWindows,clearWindows,setLevel,savePlacement,removePlacement,setStickSound,setStickStage,setDelivery,audition,acceptAudio,discardAudio,videoCoverageTarget,activateShotVideo,deactivateShotVideo,shotVideo,activateShotInterval,deactivateShotInterval,shotIntervals,continuityNotes,pictureReferences,openingCoverage,keyframeCoverage,externalFramePrompt,videoPrompt,approvedPictureImpact,planningBudget,load,isFullFrame,inspect,setOutputRate,retryJob,requiredReferenceList,candidateHistory,saveVisualReview,frameDestination,prepare,approveFrames,prepareAudio,restoreAudio,saveAudioMix,saveCaptionStyle,saveCaptionCues,setVoice,compile,has,approvalStatus,confirmShotMotion,approveShots,preview,adjustMotion,attachLayer,analyzeLandmarks,disableMouth,approveComposition,revokeComposition,composition,saveComposition,exportSnapshot,exportVersion,applyEffectProposal:motionEffects.applyProposal,applyLibraryEffect:motionEffects.applyLibrary,removeEffect:motionEffects.remove,cancel,close,isSequencePlan};
 }

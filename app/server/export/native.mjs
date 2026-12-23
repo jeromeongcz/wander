@@ -145,11 +145,17 @@ export async function renderNative(snapshot,{dir,media,signal,progress}){
     await operation(formatPath('ffmpeg','FFMPEG'),['-nostdin','-v','error','-i',join(dir,src),'-vn','-af',filters.join(','),'-t',sec(fade.end),'-c:a','pcm_s16le','-y',join(dir,out)],{signal,timeout:120_000});
     fadedSources.set(key,out);return out;
   };
+  const stagePiece=async(src,cue,name)=>{
+    const out='media/'+name+'-piece.wav',filters=[...cueFadeFilters(cue.fade),`atrim=start=${sec(cue.mediaStart)}:end=${sec(cue.mediaStart+cue.duration)}`,'asetpts=PTS-STARTPTS'];
+    progress('Preparing audio placements');
+    await operation(formatPath('ffmpeg','FFMPEG'),['-nostdin','-v','error','-i',join(dir,src),'-vn','-af',filters.join(','),'-ar','48000','-c:a','pcm_s16le','-y',join(dir,out)],{signal,timeout:120_000});
+    return out;
+  };
   const scenes=[];
   for(let i=0;i<snapshot.scenes.length;i++){
     signal.throwIfAborted();
     const s=snapshot.scenes[i],prefix='s'+i;
-    const shot={sceneId:s.sceneId,seconds:s.seconds,kind:s.asset?.mime.startsWith('video/')?'video':'raster',art:{},cast:[],foreground:[],
+    const shot={sceneId:s.sceneId,shotId:s.id,seconds:s.seconds,kind:s.asset?.mime.startsWith('video/')?'video':'raster',art:{},cast:[],foreground:[],
       mediaStart:s.mediaStart??0,motion:{...s.motion,seconds:s.animationSeconds??s.seconds},animationOffset:s.animationOffset??0,animationSeconds:s.animationSeconds,sound:s.sound?structuredClone(s.sound):undefined};
     if(s.sequence){
       // A shot whose picture is an approved clip keeps the clip as its picture; its audio and cues still come from the sequence.
@@ -226,7 +232,10 @@ export async function renderNative(snapshot,{dir,media,signal,progress}){
     const sceneCues=plan.sceneCues.map(c=>({...c,src:staged.get(c.asset.id)}));
     const musicSrc=plan.musicAsset?await stage(plan.musicAsset,'m-music'):null;
     const musicSegments=plan.music.map(s=>({...s,src:musicSrc}));
-    masterAudio=masterAudioMarkup({sceneCues,musicSegments});
+    // Each placement is cut out with its fades once, by the formula the preview uses, and then only has to be started on time.
+    const mix=[];
+    for(const [i,cue] of plan.mix.entries())mix.push({...cue,src:await stagePiece(await stage(cue.asset,'m-mix-'+i),cue,'m-mix-'+i),mediaStart:0});
+    masterAudio=masterAudioMarkup({sceneCues,musicSegments,mix});
   }
   if(timed.duration>600)throw fail('Export up to 10 minutes at a time.');
   const subtitles=snapshot.options.captions!=='off'?subtitleFile(timed.timeline):'';

@@ -71,6 +71,10 @@ function transfer(path:string,file:File,mime:string,allowed:string[],message:str
 export function uploadVoiceSample(file:File,mime:string,maxBytes:number,onProgress:(done:number,total:number)=>void,onXhr?:(xhr:XMLHttpRequest)=>void){
   return transfer('/audio-production/voice-studio/intake',file,mime,[mime],'Choose an audio file (WAV, MP3, M4A, FLAC, OGG) or a video file (MP4, MOV, WebM), under 500 MB.',onProgress,{},onXhr,maxBytes);
 }
+/** An MP3 for Audio Mixing, or a video whose sound the server keeps as an MP3. */
+export function uploadMixAudio(file:File,mime:string,onProgress:(done:number,total:number)=>void){
+  return transfer('/audio-production/library?for=mixing',file,mime,[mime],'This file is empty or too large.',onProgress,{},undefined,16*1024**3);
+}
 export function uploadLibraryFile(file:File,mime:string,maxBytes:number,onProgress:(done:number,total:number)=>void,onXhr?:(xhr:XMLHttpRequest)=>void){
   return transfer('/audio-production/library',file,mime,[mime],'Choose an audio or video file.',onProgress,{},onXhr,maxBytes);
 }

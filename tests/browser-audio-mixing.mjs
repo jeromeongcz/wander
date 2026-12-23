@@ -1,54 +1,76 @@
-// Mixing: choose a voice and music, confirm the music permission, make the mix, and read what was done, at three widths.
+// Audio Mixing on a phone: several files at once, a drop, the waveform popup, overlapping placements, and the preview playing them.
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { chromium } from 'playwright-core';
-import { app, until } from './helpers/app-fixtures.mjs';
-import { wavOf } from './helpers/synthetic-recording.mjs';
+import {execFileSync} from 'node:child_process';
+import {mkdtemp,readFile,rm} from 'node:fs/promises';
+import {tmpdir} from 'node:os';
+import {join} from 'node:path';
+import {DatabaseSync} from 'node:sqlite';
+import {chromium} from 'playwright-core';
+import {stickProject} from './helpers/stick-project.mjs';
 
-const recognizer = { status: async () => ({ engine: { found: false }, model: { installed: false }, languages: [], download: { state: 'idle' } }) };
+test('music is uploaded, dropped, trimmed on its waveform, laid over shots and heard in the preview',{timeout:180_000},async t=>{
+  const work=await mkdtemp(join(tmpdir(),'mix-ui-'));t.after(()=>rm(work,{recursive:true,force:true}));const at=n=>join(work,n),ff=(...a)=>execFileSync('ffmpeg',['-v','error','-y',...a]);
+  ff('-f','lavfi','-i','aevalsrc=0.6*sin(2*PI*330*t)*(0.3+0.7*abs(sin(t*2))):s=44100:d=20','-c:a','libmp3lame',at('Gitara.mp3'));
+  ff('-f','lavfi','-i','color=c=blue:s=64x64:d=6','-f','lavfi','-i','sine=f=550:d=6','-shortest','-c:v','libx264','-c:a','aac',at('Kasal.mp4'));ff('-f','lavfi','-i','sine=f=220:d=4','-c:a','libmp3lame',at('Kampana.mp3'));
+  const f=await stickProject(t,{shots:2}),browser=await chromium.launch({executablePath:process.env.WANDERER_BROWSER,args:['--no-sandbox','--autoplay-policy=no-user-gesture-required']});t.after(()=>browser.close());
+  const page=await browser.newPage({viewport:{width:390,height:844}}),errors=[];page.on('pageerror',e=>errors.push(e.message));page.setDefaultTimeout(20_000);
+  // Sounds in the player are not on the page, so each one made is remembered here.
+  await page.addInitScript(()=>{const Real=window.Audio;window.__made=[];window.Audio=function(src){const a=new Real(src);window.__made.push(a);return a;};});
+  await page.goto(f.url+'/#project='+f.id,{waitUntil:'domcontentloaded'});
+  const dismiss=async()=>{const d=page.getByRole('dialog',{name:'Approve this shot'});if(await d.waitFor({timeout:5000}).then(()=>true,()=>false))await d.getByRole('button',{name:'Close'}).click();};
+  await dismiss();await page.getByRole('navigation',{name:'Production steps'}).getByRole('button',{name:/Scene Production/}).click();await dismiss();
+  await page.getByRole('group',{name:'Production workspaces'}).getByRole('button',{name:'Audio',exact:true}).click();
+  const card=page.locator('details.audio-mixing');await card.waitFor();if(!await card.evaluate(e=>e.open))await card.locator('summary').click();
+  const placements=async()=>(await f.ok(`/projects/${f.id}/sequences`)).placements,shot=async name=>{if(process.env.ACCEPT_OUT)await page.screenshot({path:process.env.ACCEPT_OUT+'/mix-'+name+'.png'});};
 
-test('a voice and music are mixed with a confirmed permission, and the mix explains itself, at every width', async t => {
-  const f = await app(t, { recognizer });
-  const send = async (bytes, name) => { await fetch(f.url() + '/api/audio-production/library', { method: 'POST', headers: { 'x-wanderer': '1', 'content-type': 'audio/wav', 'x-file-name': encodeURIComponent(name) }, body: bytes }); await until(async () => (await f.state()).jobs.every(j => j.state !== 'running'), 'analysis did not finish', 30000); };
-  await send(wavOf([['tone', 3], ['quiet', 1]], 24000, 0.3), 'my voice.wav');
-  await send(wavOf([[330, 2]], 24000, 0.3), 'my music.wav');
-  const chrome = await chromium.launch({ executablePath: process.env.WANDERER_BROWSER, args: ['--no-sandbox'] });
-  t.after(() => chrome.close());
-  let round = 0;
-  for (const [width, height] of [[1280, 900], [390, 844], [320, 700]]) {
-    round++;
-    const page = await chrome.newPage({ viewport: { width, height } }), errors = [];
-    page.on('pageerror', e => errors.push(e.message));
-    await page.goto(f.url() + '/', { waitUntil: 'domcontentloaded' });
-    await page.getByRole('navigation', { name: 'Main navigation' }).getByRole('button', { name: 'Audio Production' }).click();
-    await page.getByRole('tab', { name: 'Narration', exact: true }).click(); await page.locator('.audio-tabpanel:visible .audio-views').getByRole('button', { name: 'Add music', exact: true }).click();
-    const panel = page.locator('.audio-mix');
-    await panel.getByRole('heading', { name: 'Mix with music' }).waitFor();
-    const fits = async where => assert.ok(await page.evaluate(() => document.documentElement.scrollWidth) <= width, `${where} overflows at ${width}px: ${await page.evaluate(w => [...document.querySelectorAll('.audio-mix *, .audio-library *')].filter(e => e.getBoundingClientRect().right > w + 1).slice(0, 4).map(e => e.tagName + '.' + e.className).join(' | '), width)}`);
-    await fits('the mix panel');
-    await panel.locator('select').nth(0).selectOption({ label: 'my voice.wav' });
-    await panel.locator('select').nth(1).selectOption({ label: 'my music.wav' });
-    const make = panel.getByRole('button', { name: 'Make the mix' });
-    assert.equal(await make.isDisabled(), true, 'the music permission must be confirmed first');
-    if (round === 1) {
-      await panel.getByLabel(/I confirm the statement above/).check();
-      await panel.getByLabel('Music level, dB (−40 to 0)').fill('50');
-      assert.equal(await make.isEnabled(), true);
-      await make.click();
-      await panel.getByRole('alert').filter({ hasText: /music level must be a number from -40 to 0/i }).waitFor();
-      await panel.getByLabel('Music level, dB (−40 to 0)').fill('-18');
-      await make.click();
-      await panel.getByText(/^Done\. The mix is in Recordings and videos/).waitFor({ timeout: 40000 });
-    }
-    await page.getByRole('tab', { name: 'Audio Intelligence', exact: true }).click(); await page.locator('.audio-tabpanel:visible .audio-views').getByRole('button', { name: 'Recordings', exact: true }).click();
-    const mixRow = page.locator('.audio-library .audio-entries > li').filter({ hasText: 'Mix: my voice with my music' });
-    await mixRow.getByText(/music at -18 dB/).waitFor();
-    await mixRow.getByText(/Music permission confirmed on/).waitFor();
-    await mixRow.locator('audio').waitFor({ state: 'attached' });
-    assert.equal(await mixRow.getByRole('button', { name: 'Make enhanced copy' }).count(), 0, 'a mix is not enhanced');
-    await fits('the mix');
-    assert.deepEqual(errors, []);
-    await page.close();
-  }
-  assert.equal((await (await fetch(f.url() + '/api/audio-production/library')).json()).filter(e => e.role === 'mix').length, 1);
+  await card.getByRole('button',{name:'Add / upload music'}).click();
+  const picker=page.getByRole('dialog',{name:'Add music'});await picker.getByText('None yet. Upload one above.').waitFor();
+  await picker.getByLabel('Choose MP3 or video files').setInputFiles([at('Gitara.mp3'),at('Kasal.mp4')]);
+  await picker.getByText('Saved as an MP3. The video was removed.').waitFor();
+  const bytes=(await readFile(at('Kampana.mp3'))).toString('base64'),data=await page.evaluateHandle(b=>{const d=new DataTransfer(),raw=Uint8Array.from(atob(b),c=>c.charCodeAt(0));d.items.add(new File([raw],'Kampana.mp3',{type:'audio/mpeg'}));d.items.add(new File(['x'],'notes.txt',{type:'text/plain'}));return d;},bytes);
+  await picker.locator('.mix-drop').dispatchEvent('drop',{dataTransfer:data});await picker.getByRole('button',{name:'Use Kampana.mp3',exact:true}).waitFor();await picker.getByText('Use an MP3, or an MP4, MOV or WebM video.').waitFor();
+  assert.equal(await picker.getByRole('button',{name:/ from Assets$/}).count(),3);await shot('picker');
+
+  await picker.getByRole('button',{name:'Use Gitara.mp3',exact:true}).click();
+  const clip=page.getByRole('dialog',{name:'Choose the part to use'}),wave=clip.locator('.mix-wave');await clip.getByRole('img',{name:'Waveform of Gitara.mp3'}).waitFor();
+  const from=clip.getByLabel('From',{exact:true}),to=clip.getByLabel('To',{exact:true}),apply=clip.getByRole('button',{name:'Apply'});
+  const box=await wave.boundingBox(),drag=async(handle,seconds)=>{const h=await handle.boundingBox();await page.mouse.move(h.x+h.width/2,h.y+h.height/2);await page.mouse.down();await page.mouse.move(box.x+box.width*seconds/20,box.y+40,{steps:6});await page.mouse.up();};
+  await drag(clip.getByRole('slider',{name:'Selection end'}),12);await drag(clip.getByRole('slider',{name:'Selection start'}),9);
+  assert.match(await from.inputValue(),/^0:(08\.9|09\.0)/);assert.match(await to.inputValue(),/^0:(11\.9|12\.0)/);
+  await clip.getByRole('slider',{name:'Selection start'}).press('ArrowRight');
+  await from.fill('0:09.25');await from.blur();await to.fill('99');await to.blur();assert.match(await to.inputValue(),/^0:20\.0/,'never past the end of the file');
+  await to.fill('nonsense');await to.blur();assert.match(await to.inputValue(),/^0:20\.0/);
+  await clip.getByText(/past the end of the video/).waitFor();assert.ok(await apply.isDisabled());await clip.getByRole('button',{name:'Shorten to fit'}).click();
+  await to.fill('0:12.25');await to.blur();await clip.getByLabel('Fade in (s)').fill('2');await clip.getByLabel('Fade out (s)').fill('2');await clip.getByText(/fades are longer/).waitFor();assert.ok(await apply.isDisabled());await clip.getByRole('button',{name:'Shorten the fades'}).click();
+  await clip.getByRole('button',{name:'Play selection'}).click();await clip.getByRole('button',{name:'Stop'}).waitFor();await page.waitForFunction(()=>document.querySelector('.mix-clip audio').currentTime>9.4);await clip.getByRole('button',{name:'Stop'}).click();
+  assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));assert.ok(await clip.evaluate(d=>d.querySelector('.artwork-results-body').scrollWidth<=d.querySelector('.artwork-results-body').clientWidth));await shot('clip');
+  await clip.getByRole('button',{name:'Cancel'}).click();assert.deepEqual(await placements(),[],'cancelling saves nothing');
+
+  const add=async(name,over,start,length)=>{
+    await card.getByRole('button',{name:'Add / upload music'}).click();await picker.getByRole('button',{name:`Use ${name} from Assets`}).click();
+    await clip.getByLabel('Over').selectOption({label:over});await clip.getByLabel('Starts at').fill(String(start));await clip.getByLabel('Starts at').blur();await from.fill('1');await from.blur();await to.fill(String(1+length));await to.blur();await apply.click();await clip.waitFor({state:'detached'});
+  };
+  await add('Gitara.mp3','All scenes',0,7);await add('Kasal.mp3','One scene',.5,3);await add('Kampana.mp3','One shot',.5,2);await add('Gitara.mp3','One shot',1,2);
+  const saved=await placements();assert.deepEqual(saved.map(p=>[p.scope,p.start,p.sourceStart,p.sourceEnd]),[['all',0,1,8],['scene',.5,1,4],['shot',.5,1,3],['shot',1,1,3]]);assert.equal(saved[0].assetId,saved[3].assetId,'one file, two placements');
+  const rows=card.locator('.mix-list>li');assert.equal(await rows.count(),4);await rows.nth(1).getByText(/Plays 0:00.50 to 0:03.50 · uses 0:01.00 to 0:04.00/).waitFor();await card.scrollIntoViewIfNeeded();await shot('list');
+
+  await rows.nth(1).getByRole('button',{name:'Edit'}).click();const edit=page.getByRole('dialog',{name:'Edit audio placement'});await edit.getByLabel('Volume').fill('25');await edit.getByRole('button',{name:'Apply'}).click();await edit.waitFor({state:'detached'});assert.equal((await placements())[1].gain,.25);
+  await rows.nth(2).getByRole('button',{name:'Replace audio'}).click();await page.getByRole('dialog',{name:'Replace audio'}).getByRole('button',{name:'Use Kasal.mp3 from Assets'}).click();await edit.getByRole('button',{name:'Apply'}).click();await edit.waitFor({state:'detached'});
+  const after=await placements();assert.equal(after[2].assetId,after[1].assetId);assert.equal(after.length,4);assert.equal(after[2].start,.5,'only the file changed');
+
+  await card.getByRole('button',{name:'Add / upload music'}).scrollIntoViewIfNeeded();
+  await card.getByRole('button',{name:'Preview the mix'}).click();await page.locator('[aria-label="Sequence preview"]').waitFor();
+  await page.waitForFunction(()=>!document.querySelector('[aria-label="Sequence preview"] button[aria-label="Play"]')?.disabled,null,{timeout:30_000});
+  await page.locator('[aria-label="Sequence preview"] button[aria-label="Play"]').click();
+  await page.waitForFunction(()=>window.__made.filter(a=>!a.paused&&/api\/assets/.test(a.src)&&a.currentTime>1).length>=4,null,{timeout:20_000});
+  const playing=await page.evaluate(()=>window.__made.filter(a=>!a.paused).map(a=>({volume:+a.volume.toFixed(2),at:a.currentTime})));assert.ok(playing.length>=4,'all four play together');assert.ok(playing.some(p=>p.volume===.25),'the changed volume is used');
+  await page.locator('[aria-label="Sequence preview"] button[aria-label="Pause"]').click();
+
+  // A timing change leaves a placement too long for its shot: it is pointed out and can be put right.
+  const db=new DatabaseSync(join(f.dir,'wanderer.sqlite'));db.prepare('UPDATE audio_placements SET start=3.5 WHERE id=?').run(after[3].id);db.close();await page.reload({waitUntil:'domcontentloaded'});await dismiss();
+  await card.getByText('4 placements · 1 to fix').waitFor();await rows.nth(3).getByText(/past the end of its shot/).waitFor();await shot('flag');await rows.nth(3).getByRole('button',{name:'Fix'}).click();await edit.getByRole('button',{name:'Shorten to fit'}).click();
+  if(await edit.getByRole('button',{name:'Shorten the fades'}).count())await edit.getByRole('button',{name:'Shorten the fades'}).click();await edit.getByRole('button',{name:'Apply'}).click();await edit.waitFor({state:'detached'});assert.ok((await placements()).every(p=>!p.problems.length));
+  await rows.nth(0).getByRole('button',{name:'Remove'}).click();await rows.nth(0).getByRole('button',{name:'Remove'}).click();await page.waitForFunction(()=>document.querySelectorAll('.mix-list>li').length===3);
+  await card.getByRole('button',{name:'Add / upload music'}).click();assert.equal(await picker.getByRole('button',{name:/ from Assets$/}).count(),3,'removing a placement keeps its file');assert.deepEqual(errors,[]);
 });
