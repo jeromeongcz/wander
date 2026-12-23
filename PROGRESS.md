@@ -1,3 +1,9 @@
+## 3D stickman: spec and Task 0 baseline (branch feature/3d-stickman)
+
+- Spec: `docs/superpowers/specs/2026-12-23-3d-stickman-design.md`. Plan: `docs/superpowers/plans/2026-12-23-stylized-3d-stickman.md`.
+- Task 0 done: `tests/stick-2d-baseline.test.mjs` draws 14 frames through the real `drawSequence` in headless Chrome (software WebGL) and compares them with stored images in `tests/baselines/stick-2d/` (the six styles, four more environments, two people talking, a crowd, a saved-design character, a portrait frame). A pixel counts as different past a 24-step channel change; up to 0.5% may differ. Refresh only on purpose with `UPDATE_BASELINES=1`. Helper: `tests/helpers/stick-frames.mjs`.
+- Checked: green on a second run; red when a baseline is swapped for another picture (94% of pixels differ) and when its size differs. Not checked: the baselines on a different computer (software WebGL could differ a little; the tolerance is a guess), and no 3D code exists yet. Stopped at the Task 0 boundary for review.
+
 ## Plan: 3D Stickman styles, v2 full 3D scene (branch docs/stylized-3d-stickman-plan)
 
 - Documentation only: `docs/superpowers/plans/2026-12-23-stylized-3d-stickman.md`. v1 (lit figures in flat scenery) was replaced after an outside review, which I checked against the code: the stage data is one-dimensional, so flat scenery cannot give depth, and a saved-design character bypasses the style variant in `buildStage`. v2 is a separate 3D engine with eight looks, 2D and 3D kept apart in the Creative Studio, data and code, a 2D baseline first, and a stop after the first Sculpted Line 3D video.
