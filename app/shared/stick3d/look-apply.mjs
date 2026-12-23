@@ -52,14 +52,14 @@ export function applyLook(root,look,scene=null){
       const color=gradeColor(m.color.clone(),look.grade);
       if(look.shade==='toon')out=Object.assign(m,{color});
       else if(look.shade==='twoband'){twoBand??=bands(2);out=Object.assign(m,{color,gradientMap:twoBand});}
-      else{out=new THREE.MeshLambertMaterial({color,flatShading:look.shade==='flat'});m.dispose?.();}
+      else{out=new THREE.MeshLambertMaterial({color,flatShading:look.shade==='flat',map:m.map??null});out.userData.keep=m.userData.keep;m.dispose?.();}
     }else if(m.color&&!m.vertexColors)gradeColor(m.color,look.grade);
     done.set(m,out);return out;
   };
   root.traverse(o=>{
     if(!o.isMesh||Array.isArray(o.material))return;
     o.material=convert(o.material);
-    if(look.surface?.grain&&o.material.isMeshLambertMaterial){
+    if(look.surface?.grain&&o.material.isMeshLambertMaterial&&!o.material.userData.keep){
       o.geometry.computeBoundingBox();const size=o.geometry.boundingBox.getSize(new THREE.Vector3());
       const map=grainTexture(look.surface.grain,Math.max(size.x*o.scale.x,size.y*o.scale.y,size.z*o.scale.z)/1.5);
       if(o.material.map!==map){o.material=o.material.clone();o.material.map=map;o.material.needsUpdate=true;}

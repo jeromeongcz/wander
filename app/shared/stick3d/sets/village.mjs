@@ -39,9 +39,15 @@ function lamp(){const g=new THREE.Group();g.add(part(cyl(.06,.09,3.2,14),'#4b4a5
   g.add(part(cyl(.2,.14,.12,14),'#4b4a55',{p:[0,3.2,0],edge:.05}));
   g.add(part(box(.36,.46,.36),'#ffe8a3',{p:[0,3.5,0],edge:.05,mat:new THREE.MeshBasicMaterial({color:'#ffe9a8'})}));
   g.add(part(new THREE.ConeGeometry(.3,.2,4),'#4b4a55',{p:[0,3.82,0],r:[0,Math.PI/4,0],edge:.05}));
-  const pl=new THREE.PointLight('#ffd98a',6,6,2);pl.position.set(0,3.4,0);g.add(pl);return g;}
+  const pl=new THREE.PointLight('#ffd98a',7,8,1.8);pl.position.set(0,3.4,0);g.add(pl);return g;}
 function flowerBed(n=6,w=2.2){const g=new THREE.Group();g.add(part(box(w,.18,.6),'#8a5e3e',{p:[0,.09,0],edge:.04}));
   for(let i=0;i<n;i++){const x=-w/2+.2+i*(w-.4)/(n-1);g.add(part(cyl(.012,.012,.3,6),'#4f8a4a',{p:[x,.3,0],edge:0}),part(sph(.09),['#e8567a','#f5c84c','#fff','#ff8a5b'][i%4],{p:[x,.5,0],edge:.06}));}return g;}
+/** Windows are lit from inside once it is dark. */
+export function lightWindows(root,time){
+  if(time!=='night'&&time!=='sunset')return root;
+  root.traverse(o=>{if(o.isMesh&&o.material.isMeshToonMaterial&&['f8e3a0','bfe3f0'].includes(o.material.color.getHexString()))o.material=new THREE.MeshBasicMaterial({color:time==='night'?'#ffd98a':'#ffe6ae'});});
+  return root;
+}
 export function village(time){
   const root=new THREE.Group();
   const gm=(c)=>c;
@@ -61,14 +67,22 @@ export function village(time){
   const fb=flowerBed();fb.position.set(-2.6,0,-1.3);root.add(fb);
   for(const [x,z,r] of [[1.2,-.9,.3],[2.1,-1.7,.3],[3.0,-2.3,.28]])root.add(part(cyl(r,r,.05,20),'#b9ae9d',{p:[x,.03,z],edge:.05,shadow:false}));
   // layered hills with haze
-  for(const [x,z,r,c] of [[-18,-34,16,'#a9cdb0'],[10,-38,20,'#9fc6a8'],[30,-30,14,'#afd2b4'],[-4,-26,11,'#8fbd9a'],[18,-22,9,'#86b794'],[-22,-20,8,'#86b794']])root.add(part(sph(r),c,{p:[x,-r*.55,z],edge:0,shadow:false,mat:new THREE.MeshBasicMaterial({color:c})}));
-  return root;
+  for(const [x,z,r,c] of [[-18,-34,16,'#a9cdb0'],[10,-38,20,'#9fc6a8'],[30,-30,14,'#afd2b4'],[-4,-26,11,'#8fbd9a'],[18,-22,9,'#86b794'],[-22,-20,8,'#86b794']])root.add(part(sph(r),c,{p:[x,-r*.55,z],edge:0,shadow:false,mat:new THREE.MeshBasicMaterial({color:time==='night'?new THREE.Color(c).multiplyScalar(.22):time==='sunset'?new THREE.Color(c).multiply(new THREE.Color('#e0a58c')):c})}));
+  return lightWindows(root,time);
 }
-function sky(){
-  const geo=new THREE.SphereGeometry(90,32,16),col=[];const top=new THREE.Color('#7fc3e8'),mid=new THREE.Color('#bfe3ef'),bot=new THREE.Color('#f9efd6');
+/** The sky has colours of its own for every hour, instead of a blue one seen through a filter. */
+const skies={morning:['#8fc8e6','#f6e2c4','#fff1d8'],day:['#7fc3e8','#bfe3ef','#f9efd6'],sunset:['#b3a0d6','#ffc4a2','#ffe4bd'],night:['#2f3c76','#4d5a9c','#737fbb']};
+function sky(time='day'){
+  const [a,b,c0]=skies[time]??skies.day,geo=new THREE.SphereGeometry(90,32,16),col=[];const top=new THREE.Color(a),mid=new THREE.Color(b),bot=new THREE.Color(c0);
   const p=geo.attributes.position;for(let i=0;i<p.count;i++){const y=p.getY(i)/90;const c=y>0?mid.clone().lerp(top,Math.min(1,y*1.6)):bot.clone().lerp(mid,Math.min(1,(y+.35)*3));col.push(c.r,c.g,c.b);}
   geo.setAttribute('color',new THREE.Float32BufferAttribute(col,3));
-  const m=new THREE.Mesh(geo,new THREE.MeshBasicMaterial({vertexColors:true,side:THREE.BackSide,fog:false}));return m;
+  const m=new THREE.Mesh(geo,new THREE.MeshBasicMaterial({vertexColors:true,side:THREE.BackSide,fog:false}));
+  if(time!=='night'&&time!=='sunset')return m;
+  const g=new THREE.Group(),flatly=color=>new THREE.MeshBasicMaterial({color,fog:false});g.add(m);
+  const orb=new THREE.Mesh(new THREE.CircleGeometry(time==='night'?3:4.2,40),flatly(time==='night'?'#f6f0d6':'#ffe2a0'));orb.position.set(time==='night'?19:-22,time==='night'?24:9,-62);g.add(orb);
+  // The same stars every night, so they never twinkle by accident between two frames.
+  if(time==='night'){const star=new THREE.CircleGeometry(.16,6),light=flatly('#e8ecff');for(let i=0;i<70;i++){const s=new THREE.Mesh(star,light);s.position.set(-58+(i*37.7)%116,13+(i*13.3)%34,-64);s.scale.setScalar(.7+(i%4)*.3);g.add(s);}}
+  return g;
 }
 function clouds(){const g=new THREE.Group();
   for(const [x,y,z,s] of [[-14,16,-40,1.2],[10,19,-44,1.5],[26,14,-36,1],[-30,13,-38,.9]]){const c=new THREE.Group();
