@@ -139,3 +139,5 @@ comicElements(stage.comic,faces,t,style),
   // A few settings give the sky colour directly, so it is tinted here as well.
   return {view:{x,y,zoom,background:soft?daylight(stage.time,style,artTreatment(style,'environment')).color(background):background},nodes:ambientNodes(nodes,t,{life:stage.life,wind,seed:actors.length},{x,y,zoom})};
 }
+/** The drawn shapes of one designed model on its own, for an insert card. */
+export function modelNodes(model){return resolve(jsx(Props,{models:[model],props:[{model:model.id,x:0,y:0,scale:1,front:false,motion:'none'}],t:0,duration:1,poses:[]})).nodes}

@@ -1,11 +1,12 @@
 /** One frame of a stage-drawn shot on the 2D canvas preview and export share: scene, weather, paper and shade. */
-import {buildStage} from './build.mjs';
+import {buildStage,modelNodes} from './build.mjs';
 import {renderNodes,type View} from './render.ts';
 import {drawTransition} from './transitions.mjs';
 import {effectFor,effectNodes} from './effects.mjs';
 import type {SequenceShot} from '../sequence-frame.ts';
 import {drawWorld} from '../stick3d/draw3d.mjs';
 import {worldOf} from '../stick3d/looks.mjs';
+import {drawInserts,type Insert} from './inserts.mjs';
 
 export type Designs={characters:{id:string}[];models:{id:string}[];movements:object[];effects:object[];approved?:Record<string,string>;looks?:Record<string,number>;cast?:(string|undefined)[]};
 export type StickData={stage:{effect?:string;transition?:string;environment?:string;time?:string;[key:string]:unknown};designs:Designs;style:string;speech?:object[];world3d?:string|null;previous?:Omit<StickData,'previous'>&{seconds:number}};
@@ -37,7 +38,7 @@ function paper(ctx:CanvasRenderingContext2D,w:number,h:number){
   ctx.save();ctx.fillStyle=ctx.createPattern(grain,'repeat')!;ctx.fillRect(0,0,w,h);ctx.restore();
 }
 
-function picture(ctx:CanvasRenderingContext2D,w:number,h:number,stick:StickData,seconds:number,time:number,camera?:SequenceShot['camera']){
+function scene(ctx:CanvasRenderingContext2D,w:number,h:number,stick:StickData,seconds:number,time:number,camera?:SequenceShot['camera']){
   // A 3D world draws the whole picture itself; with the world Off (absent, null or unknown) the 2D path below runs exactly as before.
   if(worldOf(stick.world3d)){drawWorld(ctx,w,h,stick,seconds,time,camera);return;}
   const {view,nodes}=buildStage(stick.stage,stick.designs,stick.style,time,seconds,stick.speech??[],w,h);
@@ -66,6 +67,23 @@ function picture(ctx:CanvasRenderingContext2D,w:number,h:number,stick:StickData,
   shade.addColorStop(0,mono?'rgba(25,25,25,.10)':'rgba(32,51,59,.08)');shade.addColorStop(.25,'rgba(0,0,0,0)');
   shade.addColorStop(.68,'rgba(0,0,0,0)');shade.addColorStop(1,mono?'rgba(15,15,15,.24)':'rgba(20,37,44,.20)');
   ctx.fillStyle=shade;ctx.fillRect(0,0,w,h);
+}
+
+// A designed model shown inside an insert card, drawn small on its own canvas so the card can place it.
+function modelPicture(stick:StickData){
+  return (id:string,w:number,h:number,bg:string)=>{
+    const model=stick.designs.models.find(m=>m.id===id);if(!model)return null;
+    const c=document.createElement('canvas');c.width=Math.round(w*8);c.height=Math.round(h*8);
+    const nodes=modelNodes(model);
+    renderNodes(c.getContext('2d')!,c.width,c.height,{x:0,y:.55,zoom:c.height/1.5,background:bg},nodes as never);return c;
+  };
+}
+
+// Inserts (a paper, phone or sign) are drawn after the whole picture, so they look the same in every artwork style and 3D world.
+function picture(ctx:CanvasRenderingContext2D,w:number,h:number,stick:StickData,seconds:number,time:number,camera?:SequenceShot['camera']){
+  scene(ctx,w,h,stick,seconds,time,camera);
+  const inserts=stick.stage.inserts as Insert[]|undefined;
+  if(inserts?.length)drawInserts(ctx,w,h,inserts,time,modelPicture(stick));
 }
 
 let before:HTMLCanvasElement|null=null;

@@ -169,7 +169,7 @@ export function compileShots(draft,plan,frames,{sceneId,shotId,allowAudio=false,
   // What a stage-drawn shot needs on its own: only the designs it uses, and the shot before it for transitions.
   const shots=source.scenes.flatMap(scene=>scene.production.shots),all=source.stickDesigns??{},cast=(source.characters??[]).map(c=>c.identity?.id);
   const stickOf=shot=>{
-    const {stage}=shot,actors=new Set((stage.actors??[]).map(a=>a.id)),used=new Set([...[...(stage.objects??[]),...resolveProps(stage.props??[],all.models).props].map(o=>o.model),stage.place]);
+    const {stage}=shot,actors=new Set((stage.actors??[]).map(a=>a.id)),used=new Set([...[...(stage.objects??[]),...resolveProps(stage.props??[],all.models).props].map(o=>o.model),stage.place,...(stage.inserts??[]).map(i=>i.model)]);
     return {stage,style,...(world3d?{world3d}:{}),designs:{cast,looks:all.looks??{},characters:(all.characters??[]).filter(c=>actors.has(c.id)),models:(all.models??[]).filter(m=>used.has(m.id)),movements:cleanMovements(all.movements),effects:all.effects??[]}};
   };
   const stick=id=>{

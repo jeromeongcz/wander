@@ -1,5 +1,6 @@
 /** What an AI may put on a stage, and the check that it did. Data only; anything impossible is refused by name. */
 import {objectMoves} from './moves.mjs';
+import {validateInserts,readability} from './inserts.mjs';
 import {transitionKinds} from './transitions.mjs';
 import {comicKinds} from './kinds.mjs';
 
@@ -31,7 +32,10 @@ export const stageSchema=object({
   objects:array(object({id:string,model:string,x:number,y:number,scale:number,face:number,riders:array(object({actor:string,seat:number})),depth:optional(number)})),
   comic:array(object({kind:choice(comicKinds),subject:optional(string),start:number,duration:number})),
   crowd:optional(object({count:number,activity:choice(['stand','walk','cheer'])})),
-  view3d:optional(object({angle:optional(number),height:optional(number),distance:optional(number),fov:optional(number)}))
+  view3d:optional(object({angle:optional(number),height:optional(number),distance:optional(number),fov:optional(number)})),
+  inserts:optional(array(object({preset:choice(['document','phone','sign','card']),presentation:choice(['overlay','fullFrame']),purpose:string,beat:optional(string),start:number,duration:number,
+    title:optional(string),text:optional(string),stamp:optional(string),author:optional(string),stats:optional(string),layout:optional(choice(['message','post','comments'])),style:optional(choice(['plain','banner','celebration'])),model:optional(string),
+    lines:optional(array(string)),rows:optional(array(object({label:string,value:string}))),messages:optional(array(object({from:choice(['me','them']),text:string}))),comments:optional(array(object({author:string,text:string})))})))
 });
 
 const clean=value=>Array.isArray(value)?value.map(clean):value&&typeof value==='object'?Object.fromEntries(Object.entries(value).filter(([,v])=>v!==null&&v!==undefined).map(([k,v])=>[k,clean(v)])):value;
@@ -111,5 +115,10 @@ export function validateStage(raw,{characterIds=[],characterTypes={},categories,
     return {kind:c.kind,...(c.subject?{subject:c.subject}:{}),start:within(c.start,0,seconds,0),duration:within(c.duration,.1,seconds,1)};
   });
   if(stage.crowd)out.crowd={count:Math.round(within(stage.crowd.count,1,30,1)),activity:['walk','cheer'].includes(stage.crowd.activity)?stage.crowd.activity:'stand'};
+  const inserts=validateInserts(stage.inserts,{seconds,title,modelIds});
+  if(inserts){
+    for(const o of inserts)for(const [w,h] of [[390,219],[390,693]]){const {problems}=readability(o,w,h);if(problems.length)fail(`insert (${o.purpose}) on a ${w}x${h} phone screen: ${problems[0]}`);}
+    out.inserts=inserts;
+  }
   return out;
 }
