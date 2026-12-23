@@ -1,4 +1,4 @@
-## 2026-12-24: Steadier sound in the player, and a tidier Audio tab (branch feature/audio-mixing-order, not merged)
+## 2026-12-24: Steadier sound in the player, and a tidier Audio tab (merged 2026-12-24)
 
 - Stuttering sound: the picture's clock ran slower than the sound on a slow device, and the player kept moving the sound back to it (39 times in 25 s for one song at 8x CPU slowdown). The picture now follows the sound. Measured after: 0 moves on the same song and on a scene with recorded voices, at normal speed and slowed down.
 - Audio tab: titles on the left, an icon on every section, Voice Generator folds like the others, Audio Mixing sits after Character Dialogue, and open sections have their spacing back in current Chrome.
