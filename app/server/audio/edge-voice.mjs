@@ -16,10 +16,13 @@ export const EDGE_VOICES=[
   {name:'en-PH-RosaNeural',label:'Rosa (Philippine English, female)',locale:'en-PH',gender:'female'},
   {name:'en-PH-JamesNeural',label:'James (Philippine English, male)',locale:'en-PH',gender:'male'}];
 const language={Filipino:'fil',English:'en'};
-export const isEdgeVoice=id=>typeof id==='string'&&id.startsWith('edge:')&&EDGE_VOICES.some(v=>'edge:'+v.name===id);
-export const edgeVoice=id=>EDGE_VOICES.find(v=>'edge:'+v.name===id)??null;
+// Microsoft offers one woman and one man per language, so a cast of more needs the same voice set lower or higher. The label says so.
+const shifts=[{key:'',note:'',pitch:'+0Hz'},{key:'@low',note:', lower and older',pitch:'-16Hz'},{key:'@high',note:', higher and younger',pitch:'+22Hz'}];
+const offered=EDGE_VOICES.flatMap(v=>shifts.map(s=>({...v,id:'edge:'+v.name+s.key,label:v.label+s.note,pitch:s.pitch})));
+export const isEdgeVoice=id=>offered.some(v=>v.id===id);
+export const edgeVoice=id=>offered.find(v=>v.id===id)??null;
 /** The online voices, shaped like the other voice options. */
-export const edgeVoiceOptions=()=>EDGE_VOICES.map(v=>({id:'edge:'+v.name,label:v.label,quality:'edge',engine:'edge',locale:v.locale,gender:v.gender,online:true}));
+export const edgeVoiceOptions=()=>offered.map(v=>({id:v.id,label:v.label,quality:'edge',engine:'edge',locale:v.locale,gender:v.gender,online:true}));
 /** True when the voice speaks the project's language. */
 export const edgeFits=(id,lang)=>{const v=edgeVoice(id);return !!v&&v.locale.startsWith(language[lang]??'?');};
 /** The voice a speaker of this gender gets by default in this language, else the first voice of that language. */
@@ -37,14 +40,25 @@ export const setOnlineVoices=value=>{enabled=value!==false;};
 const escapeXml=text=>text.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;').replace(/'/g,'&apos;');
 export const edgeRate=pace=>{const pct=Math.round(((Number.isFinite(pace)&&pace>0?pace:1)-1)*100);return (pct>=0?'+':'')+pct+'%';};
 
+/** Voices for several speakers of one gender, so no two sound the same while there are enough: plain, lower, higher. An older speaker takes the lower one first. */
+export const distinctEdgeVoice=(lang,gender,taken=[],older=false)=>{
+  const plain=defaultEdgeVoice(lang,gender);
+  return plain&&([...(older&&taken.includes(plain)?['@low']:['']),'','@low','@high'].map(k=>plain+k).find(v=>!taken.includes(v))??plain);
+};
+/** When each word is spoken, from the service's own messages (times come in ten-millionths of a second). */
+export const wordsFrom=items=>items.filter(i=>i?.Type==='WordBoundary'&&Number.isFinite(i.Data?.Offset)&&Number.isFinite(i.Data?.Duration)&&i.Data.text?.Text)
+  .map(({Data:{Offset,Duration,text}})=>({word:text.Text,start:+(Offset/1e7).toFixed(4),end:+((Offset+Duration)/1e7).toFixed(4)}));
+
 /** The real service, through the msedge-tts package, loaded only when a line is spoken. */
-async function serviceTransport({voice,text,rate,signal}){
+async function serviceTransport({voice,text,rate,pitch,signal}){
   const {MsEdgeTTS,OUTPUT_FORMAT}=await import('msedge-tts');
   const tts=new MsEdgeTTS();
   try{
-    await tts.setMetadata(voice,OUTPUT_FORMAT.AUDIO_24KHZ_96KBITRATE_MONO_MP3);
-    const {audioStream}=tts.toStream(text,{rate});
-    const chunks=[];
+    await tts.setMetadata(voice,OUTPUT_FORMAT.AUDIO_24KHZ_96KBITRATE_MONO_MP3,{wordBoundaryEnabled:true});
+    const {audioStream,metadataStream}=tts.toStream(text,{rate,pitch});
+    const chunks=[],items=[];
+    // Word times are a bonus: a line without them is still a good line.
+    metadataStream?.on('data',c=>{try{items.push(...(JSON.parse(c.toString()).Metadata??[]));}catch{/* not word times */}});metadataStream?.on('error',()=>{});
     await new Promise((resolve,reject)=>{
       const stop=setTimeout(()=>reject(new Error('timeout')),30000);
       const abort=()=>reject(signal.reason??new Error('aborted'));
@@ -53,7 +67,7 @@ async function serviceTransport({voice,text,rate,signal}){
       audioStream.on('error',reject);
       audioStream.on('close',()=>{clearTimeout(stop);signal?.removeEventListener('abort',abort);resolve();});
     });
-    return Buffer.concat(chunks);
+    return {audio:Buffer.concat(chunks),words:wordsFrom(items)};
   }finally{tts.close();}
 }
 
@@ -63,8 +77,8 @@ export async function runEdgeSpeech(text,voiceId,signal,delivery=defaultDelivery
   if(!voice)throw new CreativeError(400,'Choose one of the Edge online voices.');
   if(!enabled)throw new CreativeError(409,'Online voices are turned off in Audio settings. Turn them on, or choose another voice.');
   signal?.throwIfAborted();
-  let mp3;
-  try{mp3=await transport({voice:voice.name,text:escapeXml(text),rate:edgeRate(delivery?.pace),signal});}
+  let mp3,words=[];
+  try{const made=await transport({voice:voice.name,text:escapeXml(text),rate:edgeRate(delivery?.pace),pitch:voice.pitch,signal});mp3=made?.audio??made;words=made?.words??[];}
   catch(error){
     if(signal?.aborted)throw error;
     // The text is not part of the message, and no other voice is used.
@@ -78,6 +92,6 @@ export async function runEdgeSpeech(text,voiceId,signal,delivery=defaultDelivery
     await exec(process.env.HYPERFRAMES_FFMPEG_PATH||'ffmpeg',['-nostdin','-v','error','-i',input,'-ac','1','-ar','48000',output],{signal,windowsHide:true});
     const duration=Number((await probe(output,signal)).format?.duration);
     if(!Number.isFinite(duration)||duration<=0)throw new CreativeError(503,'The Edge voice returned audio that could not be read.');
-    return {bytes:await readFile(output),duration,phones:[],engine:'Edge online voice'};
+    return {bytes:await readFile(output),duration,phones:[],words:words.filter(w=>w.start<duration),engine:'Edge online voice'};
   }finally{await rm(dir,{recursive:true,force:true});}
 }

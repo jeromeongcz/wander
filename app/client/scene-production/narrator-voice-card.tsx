@@ -34,6 +34,10 @@ export function NarratorVoiceCard({production}:{production:Production}){
     if(!cloned)await act('Saving narrator delivery','/voice-delivery',{sequenceId:cue.id,pace:pace/100,pause});
   };
   return <section className="narrator-card" aria-label="Narrator voice">
+    {sheet.teller&&<div role="status" className="message"><p>The narration says “I” as {sheet.teller.name}, but it is spoken by {sheet.teller.now}.</p>
+      <button type="button" disabled={busy} onClick={()=>void act('Saving narrator voice','/voice',{sequenceId:cue.id,voice:sheet.teller!.voice})}>Use {sheet.teller.name}’s voice</button></div>}
+    {sheet.sharedVoices?.map(s=><div role="status" className="message" key={s.name}><p>{s.name} and {s.with} have the same voice.</p>
+      <button type="button" disabled={busy} onClick={()=>void act('Saving voice','/voice',{sequenceId:s.sequenceId,voice:s.voice})}>Give {s.name} {s.label}</button></div>)}
     <h4>Narrator pace and pauses</h4>
     {!installed&&<p className="muted cloned-note">The narrator’s saved voice is not available. Choose another in the voice cards below.</p>}
     {!english&&cloned&&<p className="muted cloned-note">{cue.language} in a cloned voice is experimental. Listen to each line closely before you approve it.</p>}

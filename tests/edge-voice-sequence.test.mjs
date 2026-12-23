@@ -31,7 +31,7 @@ test('a man narrator starts on the male Edge voice',async t=>{
 test('the Edge voices are listed for the project language only',async t=>{
   const x=await setup(t);
   const edge=(await x.sheet()).voiceOptions.filter(v=>v.engine==='edge');
-  assert.deepEqual(edge.map(v=>v.id).sort(),['edge:en-PH-JamesNeural','edge:en-PH-RosaNeural']);
+  assert.deepEqual([...new Set(edge.map(v=>v.id.split('@')[0]))].sort(),['edge:en-PH-JamesNeural','edge:en-PH-RosaNeural']);
 });
 test('a voice the person chose is not replaced by the default',async t=>{
   const x=await setup(t,{chosen:'cmu_us_awb'});

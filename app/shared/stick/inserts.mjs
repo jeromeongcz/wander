@@ -164,11 +164,11 @@ export function checkLayout(o,wide=true){
   return {problems};
 }
 
-/** Where the card sits in a frame. Overlay keeps to the middle band so captions underneath stay clear; full frame covers nearly all of it. */
+/** Where the card sits in a frame. Overlay keeps to the middle band so captions underneath stay clear; full frame covers the rest of it. Both leave the bottom to the captions. */
 export function placement(o,w,h,wide=w>=h){
   const {size:[cw,ch]}=expand(o,wide),full=o.presentation==='fullFrame';
-  const fit=full?Math.min(w*.94/cw,h*.94/ch):Math.min(w*.8/cw,h*.62/ch),sw=cw*fit,sh=ch*fit;
-  const top=full?(h-sh)/2:h*.11+(h*.62-sh)/2;
+  const fit=full?Math.min(w*.94/cw,h*.81/ch):Math.min(w*.8/cw,h*.62/ch),sw=cw*fit,sh=ch*fit;
+  const top=full?h*.03+(h*.81-sh)/2:h*.11+(h*.62-sh)/2;
   return {x:(w-sw)/2,y:top,s:fit,cw,ch};
 }
 /** Checks what only the frame size can show: text size on a phone screen, and the caption area. */
@@ -179,7 +179,6 @@ export function readability(o,w,h){
   if(px<7)problems.push(`the smallest text would be ${px.toFixed(1)}px on a phone, too small to read; use fullFrame or shorten it.`);
   else if(px<10)warnings.push(`the smallest text would be ${px.toFixed(1)}px on a phone; fullFrame would be easier to read.`);
   if(o.presentation==='overlay'&&y+ch*s>h*.78)problems.push('the card reaches the caption area.');
-  if(o.presentation==='fullFrame')warnings.push('a full-frame insert covers the captions while it shows.');
   return {problems,warnings,minTextPx:px};
 }
 

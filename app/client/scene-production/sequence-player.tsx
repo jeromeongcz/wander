@@ -1,5 +1,5 @@
 import {type Preview,media} from './production-types.ts';
-import {drawCaptionAt,resolveCaptionLook} from '../../shared/caption-look.ts';
+import {captionLookAt,drawCaptionAt,resolveCaptionLook} from '../../shared/caption-look.ts';
 import type {ShotPreviewState} from '../shot-preview.tsx';
 import {stillAt} from '../../shared/scene-playback.ts';
 import {cueEnvelopeGain} from '../../shared/cue-envelope.ts';
@@ -198,7 +198,7 @@ export function SequencePlayer({data,format,seek,onPosition,states,title='Shot P
         else{frameEffects=drawSequence(ctx,w,h,shot,pool,local);drawn=t;}
         // Captions are drawn on the picture by the same code as the export. Only over a picture drawn this frame.
         if(drawn===t){
-          drawCaptionAt(ctx,w,h,shot.cues,local,shot.captionLook??resolveCaptionLook([]));
+          drawCaptionAt(ctx,w,h,shot.cues,local,captionLookAt(shot.captionLook??resolveCaptionLook([]),shot as never,local));
         }
         const used=new Set<string>();
         for(const [i,track] of shot.audio.entries()){
