@@ -1,3 +1,20 @@
+## 2026-12-24: Audio Mixing (branch feature/audio-mixing, not merged)
+
+Scene Production, Audio tab, Audio Mixing: MP3s laid over the whole video, a scene or a shot, any number of them, overlapping each other and the narration.
+
+- **Assets:** "Add / upload music" opens a popup to drop or choose several MP3s and videos, or use an MP3 already in Assets. MP3s go into the existing audio library, shared by all projects. A video (MP4, MOV, WebM) is turned into an MP3 and is never stored. The same file again reuses the saved one. A file used by a placement cannot be deleted. Uploads in Assets itself are unchanged and still keep videos.
+- **Placements:** table `audio_placements` (`sequence/placements.mjs`), each with its file, scope, start inside that scope, part of the MP3, volume and fades. Editor popup with waveform, draggable handles, typed times and a preview that uses the same level and fades; Cancel saves nothing.
+- **One mix:** `shared/audio-placements.ts` places everything on the clock for the preview and the export, through `masterAudioPlan`. The export cuts each piece once with its fades. A scene or shot preview, and a scene export, play the parts of longer placements that fall inside them.
+- **Timing changes:** a placement that no longer fits, or whose shot is gone, is flagged with a way to fix it. Until then it is cut, fading out, at the end of its scene or shot.
+- **Decisions:** placements are not lowered under speech, unlike background music. Changing them does not undo shot approvals.
+- **"Preview the mix"** plays what there is without waiting for every voice line to be recorded.
+
+Also fixed: project export and complete backup were refused, because `narration_queue` and `sequence_default_engine` were never registered for transfer. 51 transfer tests had been failing for that reason, not because of Windows file locks as assumed earlier; all 63 pass now. Strangers are drawn in front of a detailed place (they were hidden in the redrawn mall), and a redesigned reference keeps the story's name.
+
+Checked: rules, uploads and saving in `audio-placements.test.mjs`; a real MP4 measured at over 120 moments, four placements and narration each at the right place, level and fade; the whole flow at phone width in `browser-audio-mixing.mjs`. Not checked: by ear, on a real phone.
+
+Limits: a video without sound is refused. Volume goes up to 100%; several loud sounds together can still clip. If the timeline was rearranged in Video Production, a single scene's preview uses the planned order for all-scenes music.
+
 ## 2026-12-23: Faults found in the "Before Midnight" references, and what caused them (merged 2026-12-23)
 
 The first project made in Storytime Stickman showed them. Saved data is unchanged; it is drawn right now, and the requests that produced it are corrected.

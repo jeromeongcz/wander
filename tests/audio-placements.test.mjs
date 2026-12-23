@@ -12,6 +12,8 @@ import {masterAudioPlan} from '../app/server/export/master-audio.mjs';
 import {renderNative} from '../app/server/export/native.mjs';
 import {mixMime} from '../app/client/scene-production/mix-files.ts';
 import {chromePath} from './helpers/stick-frames.mjs';
+import {selectRecords,snapshotRecords} from '../app/server/transfers/records.mjs';
+import {DatabaseSync} from 'node:sqlite';
 import {stickProject} from './helpers/stick-project.mjs';
 
 if(chromePath)process.env.HYPERFRAMES_BROWSER_PATH??=chromePath;
@@ -110,4 +112,12 @@ test('the exported video plays every placement where, as loud and as faded as th
     const inside=at>cue.start&&at<cue.start+cue.duration,want=inside?.5*cue.volume*cueEnvelopeGain(cue.fade,cue.mediaStart+at-cue.start):0,got=level(hz,at);
     assert.ok(Math.abs(got-want)<.02,`${hz} Hz at ${at.toFixed(2)}s: ${got.toFixed(3)} instead of ${want.toFixed(3)}`);checked++;}}
   assert.ok(Math.abs(level(2600,2)-.4)<.02,'narration keeps its own level under them');assert.ok(checked>120);
+});
+test('placements and the MP3s they use travel with an exported project',{timeout:60_000},async t=>{
+  const f=await stickProject(t),work=await mkdtemp(join(tmpdir(),'mix-pack-'));t.after(()=>rm(work,{recursive:true,force:true}));
+  ff('-f','lavfi','-i',tone(440,0,4),'-c:a','libmp3lame',join(work,'a.mp3'));
+  const song=await (await fetch(f.url+'/api/audio-production/library?for=mixing',{method:'POST',headers:{'x-wanderer':'1','content-type':'audio/mpeg','x-file-name':'a.mp3'},body:readFileSync(join(work,'a.mp3'))})).json();
+  await f.ok(`/projects/${f.id}/sequences/audio-placement`,{scope:'all',assetId:song.id,start:0,sourceStart:0,sourceEnd:3,gain:1,fadeIn:0,fadeOut:0});
+  const db=new DatabaseSync(join(f.dir,'wanderer.sqlite'),{readOnly:true}),{data}=selectRecords(snapshotRecords({all:(q,...a)=>db.prepare(q).all(...a),get:(q,...a)=>db.prepare(q).get(...a)}),{kind:'projects',selection:'specific',ids:[f.id]});db.close();
+  assert.equal(data.tables.audio_placements.rows.length,1);for(const table of ['assets','audio_library'])assert.ok(data.tables[table].rows.some(r=>r.id===song.id),table);
 });
