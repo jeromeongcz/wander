@@ -1,3 +1,9 @@
+## 3D stickman plan v3: flat characters in a 3D world (branch feature/3d-stickman)
+
+- Documentation only. After reviewing samples you kept the 3D environment and 3D cart, rejected the fully 3D character, and chose a flat character in a 3D world. The plan (`docs/superpowers/plans/2026-12-23-stylized-3d-stickman.md`) and spec are rewritten around that: characters are the existing flat stickmen drawn on their own canvas and stood up as shadow-casting cut-outs in a 3D world. Removed: the 3D rig, 3D person meshes, the version 2 stage format, `activeStage`/`ensureStage3d`, the second table and the separate 3D editor. Added: optional `depth`/`targetDepth`/`view3d` stage fields (nullable in the planner schema, ignored by 2D styles), a pure `layout3d`, depth and camera controls inside the existing editor, a limited camera angle.
+- Task 1 is now a speed gate (a fresh texture per moving character per frame, measured for 1, 3, 5 characters and a crowd on desktop, with fallbacks named). Throwaway sample code saved in `docs/superpowers/samples/3d-look/` as a visual reference only.
+- Not checked: whether the 2D builder can draw one figure alone (expected yes, proven in Task 1), real speed, and the phone. No 3D code exists. Waiting for approval to start Task 1.
+
 ## 3D stickman: spec and Task 0 baseline (branch feature/3d-stickman)
 
 - Spec: `docs/superpowers/specs/2026-12-23-3d-stickman-design.md`. Plan: `docs/superpowers/plans/2026-12-23-stylized-3d-stickman.md`.
