@@ -8,17 +8,18 @@ import {validateStage} from '../../shared/stick/stage.mjs';
 import {worldWarnings} from '../../shared/stick3d/world.mjs';
 import {layout3d} from '../../shared/stick3d/layout.mjs';
 import {worldOf} from '../../shared/stick3d/looks.mjs';
+import {StickInsertsEditor,type InsertReview} from './stick-inserts-editor.tsx';
 import type {Production} from './use-production.ts';
 import './stick-stage-editor.css';
 
 type Action={subject:string;kind:string;start:number;duration:number;targetX?:number;targetDepth?:number;camera?:string;shot?:string};
-export type Stage={environment:string;effect:string;camera:string;shot?:string;time?:string;place?:string;actors:{id:string;x:number;depth?:number;scale?:number;fixed?:boolean}[];view3d?:{angle?:number;height?:number;distance?:number;fov?:number};actions:Action[];objects?:{id:string}[];props?:{model:string}[]};
+export type Stage={environment:string;effect:string;camera:string;shot?:string;time?:string;place?:string;actors:{id:string;x:number;depth?:number;scale?:number;fixed?:boolean}[];view3d?:{angle?:number;height?:number;distance?:number;fov?:number};inserts?:never[];actions:Action[];objects?:{id:string}[];props?:{model:string}[]};
 const travels=['walk','run','drive','sail'];
 const title=(text:string)=>text.charAt(0).toUpperCase()+text.slice(1);
 const sameAsShot=(text:string)=>text?title(text):'Same as shot';
 
 /** Location, camera, effect, positions and actions of one drawn shot. Every change is previewed at once; the server checks it on save. */
-export function StickStageEditor({production,shot,onPreview,openActions=false}:{openActions?:boolean;production:Production;shot:{id:string;seconds:number;stage?:unknown;stageEdited?:boolean};onPreview:(id:string,stage:Stage|null)=>void}){
+export function StickStageEditor({production,shot,onPreview,openActions=false}:{openActions?:boolean;production:Production;shot:{id:string;seconds:number;stage?:unknown;stageEdited?:boolean;insertReview?:InsertReview};onPreview:(id:string,stage:Stage|null)=>void}){
   const {sheet,act,busy}=production;
   const saved=JSON.stringify(shot.stage);
   const [stage,setStage]=useState<Stage>(()=>JSON.parse(saved));
@@ -76,6 +77,7 @@ export function StickStageEditor({production,shot,onPreview,openActions=false}:{
       {refusal&&<p role="alert" className="warn-text">{refusal}</p>}
       {warnings.length>0&&<ul role="status" className="stage-warnings">{warnings.map(w=><li key={w}>{w}</li>)}</ul>}
     </section>}
+    <StickInsertsEditor inserts={(stage.inserts??[]) as never} seconds={shot.seconds} busy={busy} models={(sheet?.stickDesigns?.models??[]) as {id:string;name?:string}[]} review={shot.insertReview} onChange={inserts=>setStage({...stage,inserts:inserts as never})}/>
     <section className="stage-card">
       <h4><Zap size={16} aria-hidden="true"/>Actions</h4>
       {stage.actions.map((a,i)=><details className="stage-fold stage-action" key={i} open={openActions}>
