@@ -1,3 +1,8 @@
+## The narrator is a card with the characters (branch feature/narrator-voice-card)
+
+- The character voice cards had no Narrator, so its voice was only in the Default narrator voice card above. The narrator now comes first in the cards ("Narrator and character voices") with the same Engine and Voice selects, saved through the same call as the narrator card, which still holds pace and pauses.
+- Checked: `tsc`, and the real Missing Remittance page at 390 px, which lists Narrator, Mara, Nico and Aunt Lita. Not checked: changing the narrator from the card and generating with it.
+
 ## A hung state request no longer freezes the page's job list (branch fix/state-load-timeout)
 
 - On the phone, "Generate 47 missing voice takes" showed the progress bar but the header said Jobs 0. The server did run the job ("Prepare sequence audio", 47 of 47 lines, 83 s, completed) and lists it, so the page's own state was stale. The page reloads its state one request at a time; a request that hangs for good (a phone switching from Wi-Fi to LTE) kept every later reload waiting. A state request now gives up after 20 s and tries again.

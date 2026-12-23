@@ -42,6 +42,7 @@ export function VoiceGeneratorCard({production}:{production:Production}){
     const line=sheet.audio.find(item=>item.kind==='dialogue'&&sheet.audioPlan!.scenes.some(sc=>sc.shots.some(sh=>sh.cues.some(c=>c.id===item.id&&c.identity===profile.identity))));
     return line?[{profile,line}]:[];
   });
+  const narrationLine=sheet.audio.find(item=>item.kind==='narration');
   return <section className="voice-generator-card" aria-label="Voice Generator">
     <div className="voice-generator-head"><span className="voice-generator-icon"><AudioLines size={20} aria-hidden="true"/></span><div><h3>Voice Generator</h3><p className="muted">Generate narration and dialogue with each line’s assigned voice. Every new take waits for your review.</p></div></div>
     <OnlineVoicesSwitch production={production}/>
@@ -58,8 +59,8 @@ export function VoiceGeneratorCard({production}:{production:Production}){
           {inShot.map(item=><option key={item.id} value={item.id}>{item.kind==='narration'?'Narration':'Dialogue'} · {item.title}</option>)}</select></label>}
       </div>
       {mode!=='all'&&anchor&&<div className="voice-generator-assign"><VoicePicker label={'Voice for '+(mode==='scene'?'this scene':mode==='shot'?'this shot':'this line')} value={voiceChoice} options={options} keep="Keep assigned voices" disabled={busy} onChange={setVoiceChoice}/><button type="button" disabled={busy||!voiceChoice} onClick={saveVoice}>Use selected voice</button></div>}
-      {characters.length>0&&<section className="voice-cards" aria-label="Character voices"><div className="voice-cards-head"><h4>Character voices</h4><small className="muted">Pick the engine, then the voice. The narrator’s voice is set above.</small></div>
-        {characters.map(({profile,line})=>{const current=options.find(option=>option.id===line.baseVoice);
+      {(narrationLine||characters.length>0)&&<section className="voice-cards" aria-label="Character voices"><div className="voice-cards-head"><h4>Narrator and character voices</h4><small className="muted">Pick the engine, then the voice. The narrator’s pace and pauses are set above.</small></div>
+        {[...(narrationLine?[{profile:{identity:'@narrator',name:'Narrator'},line:narrationLine}]:[]),...characters].map(({profile,line})=>{const current=options.find(option=>option.id===line.baseVoice);
           return <div className="voice-card" key={profile.identity}>
             <span className="voice-card-avatar" style={{'--hue':[...profile.name].reduce((n,c)=>(n*31+c.charCodeAt(0))%360,7)} as React.CSSProperties} aria-hidden="true">{profile.name.trim().charAt(0).toUpperCase()}</span>
             <div className="voice-card-body">
