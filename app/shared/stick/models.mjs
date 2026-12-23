@@ -38,6 +38,12 @@ export function cleanCharacters(input){
    ...(list(c.face,10).length?{face:fit(cleanShapes(c.face,10))}:{})}];
  });
 }
+// A wheel is drawn around its own middle and put at its pivot. One already drawn where it belongs would be moved twice, so it is brought back to the middle.
+function around(shapes,[px,py]){
+ const xs=[],ys=[];for(const {type,points:p} of shapes){if(type==='ellipse'){xs.push(p[0]);ys.push(p[1]);}else for(let i=0;i<p.length;i+=2){xs.push(p[i]);ys.push(p[i+1]);}}
+ const x=(Math.min(...xs)+Math.max(...xs))/2,y=(Math.min(...ys)+Math.max(...ys))/2;
+ return Math.hypot(x,y)>.25&&Math.hypot(x-px,y-py)<Math.hypot(x,y)?shapes.map(s=>({...s,points:s.points.map((n,i)=>s.type==='ellipse'&&i>1?n:n-(i%2?py:px))})):shapes;
+}
 export const objectCategories=['object','land','water','air'],spins=['wheel','propeller'];
 export function cleanModels(input){
  const seen=new Set();
@@ -45,7 +51,7 @@ export function cleanModels(input){
   const id=name(m?.id);if(!/^[\w-]+$/.test(id)||seen.has(id))return [];
   const shapes=cleanShapes(m.shapes);
   if(!shapes.length)return [];
-  const parts=list(m.parts,8).flatMap(p=>{const moving=cleanShapes(p?.shapes,20),pivot=list(p?.pivot,2);return moving.length&&pivot.length===2&&spins.includes(p.spin)?[{shapes:moving,pivot:pivot.map(n=>clamp(n,-20,20,0)),spin:p.spin}]:[]});
+  const parts=list(m.parts,8).flatMap(p=>{const moving=cleanShapes(p?.shapes,20),pivot=list(p?.pivot,2);return moving.length&&pivot.length===2&&spins.includes(p.spin)?[{shapes:around(moving,pivot.map(n=>clamp(n,-20,20,0))),pivot:pivot.map(n=>clamp(n,-20,20,0)),spin:p.spin}]:[]});
   const seats=list(m.seats,6).filter(s=>Array.isArray(s)&&s.length===2&&s.every(Number.isFinite)).map(s=>s.map(n=>clamp(n,-20,20,0)));
   seen.add(id);return [{id,name:name(m.name)||id,shapes,...(objectCategories.includes(m.category)?{category:m.category}:{}),...(parts.length?{parts}:{}),...(seats.length?{seats}:{})}];
  });

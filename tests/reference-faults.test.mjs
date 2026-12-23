@@ -7,6 +7,7 @@ import {resolveProps,resolveInserts} from '../app/shared/stick/props.mjs';
 import {categoryOf} from '../app/shared/stick/moves.mjs';
 import {stageFacts} from '../app/shared/stick/designs.mjs';
 import {storyLook} from '../app/shared/stick/hints.mjs';
+import {cleanModels} from '../app/shared/stick/models.mjs';
 import {placeKind} from '../app/shared/stick/dressing.mjs';
 import {layTable,setDown} from '../app/shared/stick/placement.mjs';
 import {designProblems} from '../app/shared/stick/design-check.mjs';
@@ -86,4 +87,10 @@ test('an adjustment that kept the old drawing says so',()=>{
   const four={...jeep,shapes:[0,1,2,3].map(i=>r('#2255aa',i,0,i+1,2))},start={...draft,stickDesigns:{characters:[],models:[four],movements:[],effects:[],looks:{},approved:{}}},notes=[];
   compileStickDesigns({characters:[],effects:[],models:[{...four,shapes:[...four.shapes,r('#ffffff',0,2,1,3)]}]},start,['jeep'],notes,{instruction:'Pinoy Jeepney'});
   assert.match(notes.join(),/most of the old drawing was kept.*Redraw/);
+});
+
+test('a wheel given where it belongs is not moved twice',()=>{
+  const at=(x,y)=>({pivot:[2,.5],spin:'wheel',shapes:[o('#222222',x,y,.4,.4),r('#ffffff',x-.1,y-.1,x+.1,y+.1)]}),clean=part=>cleanModels([{...jeep,parts:[part]}])[0].parts[0];
+  assert.deepEqual(clean(at(2,.5)).shapes.map(s=>s.points.map(n=>+n.toFixed(6))),clean(at(0,0)).shapes.map(s=>s.points.map(n=>+n.toFixed(6))));
+  assert.deepEqual(clean(at(0,0)).shapes[0].points,[0,0,.4,.4]);
 });

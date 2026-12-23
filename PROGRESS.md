@@ -10,7 +10,9 @@ The first project made in Storytime Stickman showed them. Saved data is unchange
 - **Place requests:** home, shop and outdoor places each ask for their own things (every place was told to have curtains, plates and a calendar). They also know the picture is 9:16, use daylight colours, leave out objects that have their own reference, and ask for clean clock faces.
 - **A shot can be in another place:** scene plans can name one, and the shot editor has "Designed place".
 
-Checked: all 33 shots draw; the place choice saves at phone width on a copy of the data; two real redraws of the Jeepney stop on that copy (Codex), the second after improving the request. New tests in `reference-faults.test.mjs`. Not verified: a real scene plan with the new wording.
+- **Change requests on references were not followed.** "Must be a Pilipino Jeep" and "Pinoy Jeepney" each kept the first drawing (a wide car) and only wrote on it, because the request always sent the old shapes with "change only what the request needs", and Regenerate dropped both the request and earlier ones. Now: **Redraw** starts from nothing and follows the request; **Adjust** keeps the drawing and changes a detail, and says so when little changed; what was asked is remembered per reference (`stickDesigns.requests`, with Forget); the AI first writes what makes the thing recognisable; short built-in facts cover the jeepney, tricycle, parol, sari-sari store and bahay kubo; the story's language is sent. Wheels given at their place on the model are no longer moved twice.
+
+Checked: all 33 shots draw; the place choice saves at phone width on a copy of the data; three real redraws on that copy (Codex): the Jeepney stop twice, and the Last jeepney with the words "Pinoy Jeepney", which came back as one. The larger size now asked for a jeepney has not been tried. New tests in `reference-faults.test.mjs`. Not verified: a real scene plan with the new wording.
 
 ## 2026-12-23: Creative Studio sample pictures (merged 2026-12-23)
 
