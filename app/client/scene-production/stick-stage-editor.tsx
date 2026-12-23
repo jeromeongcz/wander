@@ -13,7 +13,7 @@ import type {Production} from './use-production.ts';
 import './stick-stage-editor.css';
 
 type Action={subject:string;kind:string;start:number;duration:number;targetX?:number;targetDepth?:number;object?:string;camera?:string;shot?:string};
-export type Stage={environment:string;effect:string;camera:string;shot?:string;time?:string;place?:string;actors:{id:string;x:number;depth?:number;scale?:number;fixed?:boolean}[];view3d?:{angle?:number;height?:number;distance?:number;fov?:number};inserts?:never[];auto?:boolean;actions:Action[];objects?:{id:string}[];props?:{model:string}[]};
+export type Stage={environment:string;effect:string;camera:string;shot?:string;time?:string;place?:string;crowd?:{count:number;activity:string};actors:{id:string;x:number;depth?:number;scale?:number;fixed?:boolean}[];view3d?:{angle?:number;height?:number;distance?:number;fov?:number};inserts?:never[];auto?:boolean;actions:Action[];objects?:{id:string}[];props?:{model:string}[]};
 const travels=['walk','run','drive','sail'];
 const title=(text:string)=>text.charAt(0).toUpperCase()+text.slice(1);
 const sameAsShot=(text:string)=>text?title(text):'Same as shot';
@@ -63,6 +63,9 @@ export function StickStageEditor({production,shot,onPreview,openActions=false}:{
       {chips('Camera',stage.camera,['static','track','pan','zoom'],camera=>setStage({...stage,camera}))}
       {chips('Shot size',stage.shot??'wide',['wide','medium','close','shoulder'],size=>setStage({...stage,shot:size}))}
       {chips('Automatic acting and camera',stage.auto===false?'off':'on',['on','off'],value=>{const {auto,...rest}=stage;setStage(value==='off'?{...rest,auto:false}:rest);})}
+      {chips('People in the background',!stage.crowd?'automatic':stage.crowd.count===0?'none':stage.crowd.count<=4?'a few':'many',['automatic','none','a few','many'],value=>{const {crowd,...rest}=stage;
+        setStage(value==='automatic'?rest:{...rest,crowd:{count:value==='none'?0:value==='a few'?3:8,activity:crowd?.activity??(/stop|terminal|station|church/i.test(places.find(p=>p.id===stage.place)?.name??'')?'stand':'walk')}});})}
+      <small className="muted">Automatic puts strangers in public places in Storytime Stickman, unless the story says the place is empty. </small>
       <small className="muted">Talking hands, listeners who react, cuts to whoever speaks, and a slow push in. What you plan yourself always wins.</small>
       {chips('Time of day',stage.time??'day',['morning','day','sunset','night'],time=>setStage({...stage,time}))}
     </section>

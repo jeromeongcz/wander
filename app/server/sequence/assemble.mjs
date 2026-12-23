@@ -1,6 +1,7 @@
 import {cleanMovements} from '../../shared/stick/movements.mjs';
 import {castHints,storyPeople} from '../../shared/stick/hints.mjs';
-import {drawsPeople} from '../../shared/stick/build.mjs';
+import {strangersFor} from '../../shared/stick/strangers.mjs';
+import {drawsPeople,storytime} from '../../shared/stick/build.mjs';
 import {resolveInserts,resolveProps} from '../../shared/stick/props.mjs';
 import {visibleMaskRange} from './mask-timing.mjs';
 import {fullFrameCompositionIssue,hasBackgroundCoverage,sequenceCameraCapability} from '../../shared/production-capabilities.ts';
@@ -169,12 +170,14 @@ export function compileShots(draft,plan,frames,{sceneId,shotId,allowAudio=false,
   }
   const timeline=assembleShots(source,prepared,{fps});
   // What a stage-drawn shot needs on its own: only the designs it uses, and the shot before it for transitions.
-  const shots=source.scenes.flatMap(scene=>scene.production.shots),all=source.stickDesigns??{},cast=(source.characters??[]).map(c=>c.identity?.id),described=castHints(source.characters),people=drawsPeople(style)?storyPeople(source.characters):null;
+  const sceneOf=new Map(source.scenes.flatMap(scene=>scene.production.shots.map(q=>[q.id,scene]))),shots=source.scenes.flatMap(scene=>scene.production.shots),all=source.stickDesigns??{},cast=(source.characters??[]).map(c=>c.identity?.id),described=castHints(source.characters),people=drawsPeople(style)?storyPeople(source.characters):null;
+  // The place the shot is really in, by name, and the story's own words about how busy it is.
+  const strangersIn=shot=>{const scene=sceneOf.get(shot.id);return strangersFor((all.models??[]).find(m=>m.id===shot.stage.place)?.name??scene?.environment,shot.title,shot.fields?.Objective,scene?.beat);};
   const stickOf=shot=>{
     const {stage}=shot,actors=new Set((stage.actors??[]).map(a=>a.id)),used=new Set([...[...(stage.objects??[]),...resolveProps(stage.props??[],all.models).props].map(o=>o.model),stage.place,...resolveInserts(stage.inserts,all.models).map(i=>i.model)]);
     // Only for someone on screen with no design or chosen look, so every other shot keeps its approval.
     const hints=Object.fromEntries([...actors].filter(id=>!people&&described[id]&&all.looks?.[id]===undefined&&!all.characters?.some(c=>c.id===id)).map(id=>[id,described[id]]));
-    return {stage,style,...(world3d?{world3d}:{}),designs:{cast,...(Object.keys(hints).length?{hints}:{}),...(people?{people:Object.fromEntries([...actors].filter(id=>people[id]).map(id=>[id,people[id]]))}:{}),looks:all.looks??{},characters:(all.characters??[]).filter(c=>actors.has(c.id)),models:(all.models??[]).filter(m=>used.has(m.id)),movements:cleanMovements(all.movements),effects:all.effects??[]}};
+    return {stage,style,...(world3d?{world3d}:{}),designs:{cast,...(Object.keys(hints).length?{hints}:{}),...(people?{people:Object.fromEntries([...actors].filter(id=>people[id]).map(id=>[id,people[id]]))}:{}),...(style===storytime&&!stage.crowd&&strangersIn(shot)?{strangers:strangersIn(shot)}:{}),looks:all.looks??{},characters:(all.characters??[]).filter(c=>actors.has(c.id)),models:(all.models??[]).filter(m=>used.has(m.id)),movements:cleanMovements(all.movements),effects:all.effects??[]}};
   };
   const stick=id=>{
     const at=shots.findIndex(s=>s.id===id),shot=shots[at],before=shots[at-1];

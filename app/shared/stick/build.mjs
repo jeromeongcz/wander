@@ -26,6 +26,7 @@ import {ambientNodes,decor} from './ambient.mjs';
 import {daylight,nightSky} from './daylight.mjs';
 import {comicElements} from './comic.mjs';
 import {crowdElements} from './crowd.mjs';
+import {strangerElements} from './strangers.mjs';
 import {rigPose} from './rig.mjs';
 
 export const styles=['Bold Line Stickman','Soft Illustrated Stickman','Minimal Line Stickman','Hand-Drawn Stickman','Graphic Novel Stickman','Monochrome Stickman','Storybook Cartoon','Storytime Stickman'];
@@ -83,7 +84,7 @@ export function buildStage(stage,designs,style,t,seconds,cues,w,h,figures=false)
   scene.lines=linesOf(scene);
   let things=resolveProps((stage.props??[]).map(p=>({...p,asked:p.model})),designs.models);
   const opening=findOpening(things.props,things.models,actors,actions);
-  if(opening)things.props=opening.props;
+  if(opening)things.props=opening.props;
   // In 3D the place's own table is far behind on the back wall, so things get the app's table beside the people.
   const placed=designs.models?.find(m=>m.id===stage.place),surface=figures?null:surfaceOf(placed?.shapes)??(painted?surfaceOf(placed?.shapes,2.8):null),kind=painted?placeKind(stage,designs.models):null,indoors=['room','school'].includes(stage.environment)||!!kind,where=indoors&&kind?'room':stage.environment;
   // A painted picture has its table in front, with everyone standing behind it.
@@ -134,6 +135,8 @@ export function buildStage(stage,designs,style,t,seconds,cues,w,h,figures=false)
   const Person=soft?Soft.StickPerson:Bold.StickPerson;
   const framed=framing(scene,t),over=framed.shot==='shoulder'?actors.find(a=>a.id===stage.over&&a.id!==framed.focus):null;
   const {x,y,zoom}=cameraPose(scene,t,w,h);
+  // What the shot says about background people wins; a public place in a painted picture has some by itself.
+  const crowd=stage.crowd??(painted?designs.strangers:undefined),behindCast=()=>!crowd||crowd.count===0?null:painted?strangerElements(crowd,t,actors.length+1,poses.map(p=>p.x),!!table):crowdElements(crowd,t,actors.length+1,style);
   const person=(pose,i)=>{
     if(pose.actor.id===over?.id)return null;
     const design=designs.characters?.find(c=>c.id===pose.actor.id);
@@ -168,7 +171,7 @@ export function buildStage(stage,designs,style,t,seconds,cues,w,h,figures=false)
     ...tables.map((table,i)=>{const cx=(table.lo+table.hi)/2,flat={...table,lo:table.lo-cx,hi:table.hi-cx};
       return {id:'table'+i,model:'table',holder:null,moving:false,depth:-.35,x:cx,y:0,front:true,key:JSON.stringify(['table',flat]),nodes:()=>resolve(treated(environmentLook,jsx(TableArt,flat))).nodes};})],
   // The crowd behind the cast, as one picture of its own.
-  crowd:stage.crowd&&crowdElements(stage.crowd,t,actors.length+1,style)?{key:JSON.stringify([stage.crowd,Math.round(t*1e3)]),nodes:()=>resolve(treated(environmentLook,crowdElements(stage.crowd,t,actors.length+1,style))).nodes}:null};
+  crowd:behindCast()?{key:JSON.stringify([crowd,Math.round(t*1e3)]),nodes:()=>resolve(treated(environmentLook,behindCast())).nodes}:null};
   const people=poses.map(person);
   const faces=poses.map(pose=>{
     const animal=heads[designs.characters?.find(c=>c.id===pose.actor.id)?.type],size=pose.actor.scale,face=pose.face<0?-1:1,[dx,dy]=animal??rigPose(pose).head;
@@ -183,7 +186,7 @@ export function buildStage(stage,designs,style,t,seconds,cues,w,h,figures=false)
     tables.map(table=>treated(environmentLook,jsx(TableArt,table))),
     jsx(Props,{models:things.models,props:placedProps.props,t,duration:seconds,poses}),
     lid&&treated(environmentLook,jsx(Lid,lid),grips.map((grip,i)=>jsx(Grip,{key:i,...grip}))),
-    stage.crowd&&treated(environmentLook,crowdElements(stage.crowd,t,actors.length+1,style)),
+    behindCast()&&treated(environmentLook,behindCast()),
     poses.map(pose=>pose.sitting>.6&&!pose.actor.riding&&!heads[designs.characters?.find(c=>c.id===pose.actor.id)?.type]&&pose.actor.id!==over?.id&&
       treated(environmentLook,jsx(Seat,{x:pose.x-(pose.face<0?-1:1)*.08*pose.actor.scale,y:pose.actor.y??0,size:pose.actor.scale}))),
     people,

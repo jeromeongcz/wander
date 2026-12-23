@@ -8,6 +8,8 @@ import {categoryOf} from '../app/shared/stick/moves.mjs';
 import {stageFacts} from '../app/shared/stick/designs.mjs';
 import {storyLook} from '../app/shared/stick/hints.mjs';
 import {cleanModels} from '../app/shared/stick/models.mjs';
+import {strangersFor} from '../app/shared/stick/strangers.mjs';
+import {validateStage} from '../app/shared/stick/stage.mjs';
 import {placeKind} from '../app/shared/stick/dressing.mjs';
 import {layTable,setDown} from '../app/shared/stick/placement.mjs';
 import {designProblems} from '../app/shared/stick/design-check.mjs';
@@ -93,4 +95,17 @@ test('a wheel given where it belongs is not moved twice',()=>{
   const at=(x,y)=>({pivot:[2,.5],spin:'wheel',shapes:[o('#222222',x,y,.4,.4),r('#ffffff',x-.1,y-.1,x+.1,y+.1)]}),clean=part=>cleanModels([{...jeep,parts:[part]}])[0].parts[0];
   assert.deepEqual(clean(at(2,.5)).shapes.map(s=>s.points.map(n=>+n.toFixed(6))),clean(at(0,0)).shapes.map(s=>s.points.map(n=>+n.toFixed(6))));
   assert.deepEqual(clean(at(0,0)).shapes[0].points,[0,0,.4,.4]);
+});
+
+test('a public place has strangers in it unless the story says it is empty',()=>{
+  assert.deepEqual(strangersFor('Mall checkout','Christmas Eve rush'),{count:6,activity:'walk'});assert.equal(strangersFor('Jeepney stop','Too late at the curb').activity,'stand');assert.equal(strangersFor('Christmas street').count,3);
+  for(const [place,words] of [['Closed checkout',''],['Jeepney stop','Alone at the stop'],['Jeepney stop','Dread at the empty stop'],['Palengke','Walang tao'],['Home dining table',''],[undefined,'']])assert.equal(strangersFor(place,words),null,place);
+});
+test('strangers stand behind everything, on the ground, and the shot\'s own word wins',()=>{
+  const at=(crowd,strangers,style=storytime,t=1)=>flatten(buildStage(stage({environment:'stage',...(crowd?{crowd}:{})}),{...designs([]),strangers},style,t,4,[],720,1280).nodes),people=nodes=>nodes.filter(({n,z})=>n.kind==='art'&&Math.abs(z+.09)<1e-9),six={count:6,activity:'walk'};
+  const none=people(at()).length,auto=people(at(null,six));assert.equal(none,0);assert.ok(auto.length>=6*5);
+  assert.equal(people(at({count:0,activity:'walk'},six)).length,0);assert.equal(people(at({count:30,activity:'stand'})).length/people(at({count:1,activity:'stand'})).length,8,'more would only hide one another');
+  assert.equal(at(null,six,'Bold Line Stickman').length,at(null,undefined,'Bold Line Stickman').length,'other styles keep the pictures they had');
+  assert.notDeepEqual(auto.map(p=>p.m[4]),people(at(null,six,storytime,2)).map(p=>p.m[4]),'walkers move');
+  assert.equal(validateStage(stage({crowd:{count:0,activity:'walk'}}),{characterIds:['a'],seconds:4}).crowd.count,0);
 });
