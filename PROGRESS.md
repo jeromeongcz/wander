@@ -1,3 +1,9 @@
+## 2026-12-24: What unlocks Video Production, as a checklist (branch feature/production-checklist, not merged)
+
+- Video Production opens when every shot is approved. A shot can be approved once its references are approved, its sound is recorded, approved and fits, and its motion was watched. Four boxes above Scenes count references, recordings and shots with the same rule as the lock, say what is next, and open the right tab.
+- Scenes of an approved plan that already have shots no longer say Not planned; the lock never depended on that label.
+- Checked with browser-stick-scene (the checklist and the real lock open together) and on a copy of two real projects at 390 and 1280 px. Not checked on a real phone.
+
 ## 2026-12-24: Steadier sound in the player, and a tidier Audio tab (merged 2026-12-24)
 
 - Stuttering sound: the picture's clock ran slower than the sound on a slow device, and the player kept moving the sound back to it (39 times in 25 s for one song at 8x CPU slowdown). The picture now follows the sound. Measured after: 0 moves on the same song and on a scene with recorded voices, at normal speed and slowed down.

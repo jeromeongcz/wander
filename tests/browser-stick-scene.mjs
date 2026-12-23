@@ -47,6 +47,10 @@ test('a drawn shot is staged, played, reviewed and approved in Scene Production'
   await card.getByText('draft',{exact:true}).waitFor();
   await references.getByRole('group',{name:'Forest'}).getByText('Environment',{exact:true}).waitFor();
   await references.getByText('draft',{exact:true}).first().waitFor({timeout:10000});
+  // The checklist above the scenes counts what is still missing, and each step opens its tab.
+  const checklist=page.getByRole('region',{name:'Before Video Production'}),video=page.getByRole('navigation',{name:'Production steps'}).getByRole('button',{name:/Video Production/});
+  await checklist.getByText(/^Next: approve \d+ references?\.$/).waitFor();await checklist.getByText('Locked').waitFor();assert.equal(await video.isDisabled(),true);
+  await checklist.getByRole('button',{name:/^Recordings/}).click();assert.equal(await tabs.getByRole('button',{name:'Audio'}).getAttribute('aria-pressed'),'true');await checklist.getByRole('button',{name:/^References/}).click();
   await references.getByRole('button',{name:'Approve all'}).click();
   await card.getByText('approved',{exact:true}).waitFor();
   await references.getByRole('button',{name:'Redesign all'}).click();
@@ -113,6 +117,7 @@ test('a drawn shot is staged, played, reviewed and approved in Scene Production'
   await page.getByText('Ready to approve').waitFor({timeout:10000});
   await approve.click();
   await page.getByRole('dialog',{name:'Approve this shot'}).waitFor({state:'detached',timeout:10000});
+  await checklist.getByText('Every shot is approved. Video Production is open.').waitFor({timeout:10000});await page.waitForFunction(()=>[...document.querySelectorAll('[aria-label="Production steps"] button')].some(b=>/Video Production/.test(b.textContent)&&!b.disabled),null,{timeout:10000});
   await shot('approval');
   for(const item of ['References','Motion & Animation','Audio','Captions']){
     await tabs.getByRole('button',{name:item}).click();

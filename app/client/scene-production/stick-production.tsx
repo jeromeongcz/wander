@@ -14,6 +14,7 @@ import {ProductionStats} from './production-stats.tsx';
 import {ProductionDialogs} from './production-dialogs.tsx';
 import {renderingStyles} from '../../shared/image-generation-v2.ts';
 import {looks as worlds} from '../../shared/stick3d/looks.mjs';
+import {ProductionChecklist} from './production-checklist.tsx';
 import {PlanNotesCard} from './plan-notes-card.tsx';
 import {StickStageEditor,type Stage} from './stick-stage-editor.tsx';
 import {shotLabel,type Preview} from './production-types.ts';
@@ -87,7 +88,7 @@ export function StickProduction({production,references}:{production:Production;r
   const undesigned=drawsPeople(sheet.renderingStyle??'')?[]:((current?.stage as {actors?:{id:string}[]}|undefined)?.actors??[]).filter(a=>!sheet.stickDesigns?.characters.some(c=>(c as {id:string}).id===a.id)&&sheet.stickDesigns?.looks?.[a.id]===undefined).map(a=>sheet.stickCast?.find(c=>c.id===a.id)?.name??a.id);
   const approval=!decision?'':decision.approved?'Approved':decision.ready?(decision.motionReviewed?'Ready to approve':'Needs motion review'):'Blocked';
 
-  return <div className="scene-production scene-production-v2">
+  return <div className="production-main"><ProductionChecklist production={production}/><div className="scene-production scene-production-v2">
     {(shots.length>0||(planning?.scenes.length??0)>0)&&<SceneNavigator shots={shots.map(q=>({...q,note:((q.stage as {actions?:unknown[]}|undefined)?.actions?.length??0)+' actions',approved:!!sheet.approvals.shots.find(a=>a.id===q.id)?.approved}))} scenes={planning?.scenes} composed={!!sheet.approvals.compose} scene={scene} shot={picked?.id??''} disabled={!!work}
       onScene={id=>{setScene(id);setShot('');setWhole(!id);resetScopeFeedback();}} onShot={id=>{setShot(id);setWhole(false);resetScopeFeedback();}}/>}
     <section className="panel form seq sequence-production-panel" aria-label="Scene production">
@@ -137,5 +138,5 @@ export function StickProduction({production,references}:{production:Production;r
       </>}
     </section>
     <ProductionDialogs production={production}/>
-  </div>;
+  </div></div>;
 }
