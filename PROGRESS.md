@@ -1,4 +1,4 @@
-## 2026-12-24: Audio Mixing (branch feature/audio-mixing, not merged)
+## 2026-12-24: Audio Mixing (merged 2026-12-24)
 
 Scene Production, Audio tab, Audio Mixing: MP3s laid over the whole video, a scene or a shot, any number of them, overlapping each other and the narration.
 
