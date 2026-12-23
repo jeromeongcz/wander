@@ -1,3 +1,8 @@
+## A compact top for the Voice Generator (branch feature/compact-voice-header)
+
+- The narrator card repeated the Engine and Voice selects that the Narrator voice card below already has, so it now holds only pace and pause (side by side) with Hear a sample, Save and Discard. Shorter header, switch and note text, smaller paddings. The top of the Voice Generator above the voice cards went from about 1,200 px to 457 px at phone width.
+- Checked: `tsc` and the real Missing Remittance page at 390 px (no overflow). Not checked: saving the narrator's pace from the card, or Hear a sample after the change.
+
 ## The narrator is a card with the characters (branch feature/narrator-voice-card)
 
 - The character voice cards had no Narrator, so its voice was only in the Default narrator voice card above. The narrator now comes first in the cards ("Narrator and character voices") with the same Engine and Voice selects, saved through the same call as the narrator card, which still holds pace and pauses.

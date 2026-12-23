@@ -1,6 +1,5 @@
 import {useEffect,useRef,useState} from 'react';
 import {Play} from 'lucide-react';
-import {VoicePicker} from './voice-picker.tsx';
 import {requestAudio} from '../api.ts';
 import type {Production} from './use-production.ts';
 
@@ -35,25 +34,22 @@ export function NarratorVoiceCard({production}:{production:Production}){
     if(!cloned)await act('Saving narrator delivery','/voice-delivery',{sequenceId:cue.id,pace:pace/100,pause});
   };
   return <section className="narrator-card" aria-label="Narrator voice">
-    <h4>Default narrator voice</h4>
-    <small className="muted">Applies across the project unless a scene, shot or line has its own voice below.</small>
-    <VoicePicker label="Voice" value={voice} options={options} disabled={busy} onChange={setVoice}
-      fallback={offered?undefined:{id:voice,label:pinned?pinned.name+(pinned.state==='historical'?' (earlier version)':pinned.state==='ready'?'':` (${pinned.state})`):voice.startsWith('cmu_us_')?(english?'Default Flite voice (choose another if it is not installed)':'Choose a cloned voice'):'Saved voice (not currently available)',engine:cue.engine??undefined}}/>
-    {!english&&<p className="muted cloned-note">{cue.language} in a cloned voice is experimental. Listen to each line closely before you approve it.</p>}
-    {!options.some(item=>['clone','premium','enhanced'].includes(item.quality??''))&&options.some(item=>item.quality==='standard')&&<small className="muted">Only standard system voices are available. Add enhanced voices in your computer’s voice settings, then reload.</small>}
+    <h4>Narrator pace and pauses</h4>
+    {!installed&&<p className="muted cloned-note">The narrator’s saved voice is not available. Choose another in the voice cards below.</p>}
+    {!english&&cloned&&<p className="muted cloned-note">{cue.language} in a cloned voice is experimental. Listen to each line closely before you approve it.</p>}
     {cloned?<>
       {pinned&&notes[pinned.state]&&<p className="muted cloned-note">{notes[pinned.state]}</p>}
       {pinned?.sampleId&&<audio controls preload="none" src={'/api/audio-production/library/'+pinned.sampleId+'/file'} aria-label="The recording this voice copies"/>}
       <small className="muted">A cloned voice speaks at its own pace. Every new line waits for you to approve it.</small>
-    </>:<>
-    <label>Pace<input type="range" min={60} max={140} step={5} value={pace} disabled={busy} onChange={event=>setPace(Number(event.target.value))}/><output>{pace}%</output></label>
-    <label>Pause after sentences<select value={pause} disabled={busy} onChange={event=>setPause(Number(event.target.value))}>{pauses.map(([ms,name])=><option key={ms} value={ms}>{name}</option>)}</select></label></>}
+    </>:<div className="narrator-delivery">
+    <label>Pace · {pace}%<input type="range" min={60} max={140} step={5} value={pace} disabled={busy} onChange={event=>setPace(Number(event.target.value))}/></label>
+    <label>Pause after sentences<select value={pause} disabled={busy} onChange={event=>setPause(Number(event.target.value))}>{pauses.map(([ms,name])=><option key={ms} value={ms}>{name}</option>)}</select></label></div>}
     <div className="audio-cue-actions">
       {!cloned&&<button type="button" disabled={busy||hearing||!installed} onClick={()=>void hear()}><Play size={15} aria-hidden="true"/> {hearing?'Making sample…':'Hear a sample'}</button>}
-      <button type="button" className="primary" disabled={busy||!changed||!installed} onClick={()=>void save()}>Save narrator voice</button>
+      <button type="button" className="primary" disabled={busy||!changed||!installed} onClick={()=>void save()}>Save</button>
       <button type="button" disabled={busy||!changed} onClick={()=>{setVoice(cue.baseVoice);setPace(Math.round(cue.delivery.pace*100));setPause(cue.delivery.pause);}}>Discard</button>
     </div>
     {sample&&<audio ref={player} controls src={sample} aria-label="Narrator voice sample"/>}
-    <small className="muted">Changing the voice, pace or pauses does not touch recordings already made. They keep playing until you make a new take and approve it.</small>
+    <small className="muted">Recordings already made keep playing until you approve a new take.</small>
   </section>;
 }
