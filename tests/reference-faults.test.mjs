@@ -102,10 +102,16 @@ test('a public place has strangers in it unless the story says it is empty',()=>
   for(const [place,words] of [['Closed checkout',''],['Jeepney stop','Alone at the stop'],['Jeepney stop','Dread at the empty stop'],['Palengke','Walang tao'],['Home dining table',''],[undefined,'']])assert.equal(strangersFor(place,words),null,place);
 });
 test('strangers stand behind everything, on the ground, and the shot\'s own word wins',()=>{
-  const at=(crowd,strangers,style=storytime,t=1)=>flatten(buildStage(stage({environment:'stage',...(crowd?{crowd}:{})}),{...designs([]),strangers},style,t,4,[],720,1280).nodes),people=nodes=>nodes.filter(({n,z})=>n.kind==='art'&&Math.abs(z+.09)<1e-9),six={count:6,activity:'walk'};
+  const at=(crowd,strangers,style=storytime,t=1)=>flatten(buildStage(stage({environment:'stage',...(crowd?{crowd}:{})}),{...designs([]),strangers},style,t,4,[],720,1280).nodes),people=nodes=>nodes.filter(({n,z})=>n.kind==='art'&&Math.abs(z+.004)<1e-9),six={count:6,activity:'walk'};
   const none=people(at()).length,auto=people(at(null,six));assert.equal(none,0);assert.ok(auto.length>=6*5);
   assert.equal(people(at({count:0,activity:'walk'},six)).length,0);assert.equal(people(at({count:30,activity:'stand'})).length/people(at({count:1,activity:'stand'})).length,8,'more would only hide one another');
   assert.equal(at(null,six,'Bold Line Stickman').length,at(null,undefined,'Bold Line Stickman').length,'other styles keep the pictures they had');
   assert.notDeepEqual(auto.map(p=>p.m[4]),people(at(null,six,storytime,2)).map(p=>p.m[4]),'walkers move');
   assert.equal(validateStage(stage({crowd:{count:0,activity:'walk'}}),{characterIds:['a'],seconds:4}).crowd.count,0);
+});
+
+test('strangers are seen in front of a place with every detail it can have',()=>{
+  const wall=[r('#446655',-20,-12,20,18),r('#885544',-20,-12,20,0),...Array.from({length:58},(_,i)=>r('#aa8844',-3+i*.1,5,-2.9+i*.1,6))],place={id:'place-m',name:'Mall checkout',shapes:wall};
+  const nodes=flatten(build(stage({environment:'stage',place:'place-m',time:'night',crowd:{count:6,activity:'walk'}}),[place]).nodes),z=Math.min(...nodes.filter(({n})=>n.kind==='art').map(q=>q.z));
+  assert.equal(z,-.004);assert.ok(nodes.filter(({n,z:at})=>n.kind!=='art'&&at<0).every(q=>q.z<z),'nothing of the place is drawn over them');
 });

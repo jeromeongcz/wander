@@ -103,6 +103,8 @@ export function compileStickDesigns(result,draft,ids,notes=[],{instruction='',fr
     effects:(Array.isArray(raw?.effects)?raw.effects:[]).map(e=>({...e,kind:targets.effects.find(t=>t.id===e?.id)?.kind,name:undefined}))});
   const effects=clean.effects;
   const characters=clean.characters.filter(c=>targets.characters.some(t=>t.id===c.id)),travels=travelsOf(draft),models=clean.models.filter(m=>targets.models.some(t=>t.id===m.id))
+    // It keeps the name the story gave it, which says what kind of place or thing it is.
+    .map(m=>({...m,name:targets.models.find(t=>t.id===m.id).name}))
     // What the story makes travel is a vehicle, whatever the answer called it.
     .map(m=>travels.has(m.id)?{...m,category:travelKinds[travels.get(m.id)]}:m);
   if(!characters.length&&!models.length&&!effects.length)throw new CreativeError(400,'The answer held no usable design. Nothing changed.');
