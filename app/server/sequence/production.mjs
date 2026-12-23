@@ -1762,13 +1762,14 @@ export function createSequenceProduction({store,creative,imagegen,publish,media,
     const gender=identity===narrationVoiceKey?narratorOf(loaded.draft).gender:characterGender(loaded.draft.characters?.find(c=>c.identity?.id===identity||c.id===identity));
     return defaultEdgeVoice(loaded.config.language,gender)??localVoices[0];
   }
-  /** One voice per character: the chosen one, else the first of their gender nobody else has. */
+  /** One voice per character: the chosen one, else the next of their gender in cast order. Choosing a voice for one person never moves another's. */
   function castVoices(id,loaded){
-    const chosen=new Map(all('SELECT identity,voice FROM sequence_voices WHERE project_id=?',id).map(r=>[r.identity,r.voice])),out=new Map(),taken=[...chosen].filter(([k])=>!k.startsWith('@')).map(([,v])=>v);
+    const chosen=new Map(all('SELECT identity,voice FROM sequence_voices WHERE project_id=?',id).map(r=>[r.identity,r.voice])),out=new Map(),taken=[];
     for(const c of loaded.draft.characters??[]){
       const key=c.identity?.id??c.id,gender=characterGender(c),older=/[5-9]0s|sixty|seventy|eighty|elder|\b[5-9]\d\b|\bold\b|lola|lolo|aunt|uncle|tita|tito/i.test([c.name,c.description,c.identity?.fields?.Age].join(' '));
-      const voice=chosen.get(key)??distinctEdgeVoice(loaded.config.language,gender,taken,older);
-      if(voice){out.set(key,voice);taken.push(voice);}
+      const own=distinctEdgeVoice(loaded.config.language,gender,taken,older),voice=chosen.get(key)??own;
+      if(own)taken.push(own);
+      if(voice)out.set(key,voice);
     }
     return out;
   }

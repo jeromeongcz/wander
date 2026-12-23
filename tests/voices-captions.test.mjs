@@ -53,11 +53,14 @@ test('people of one gender get voices of their own while there are enough, an ol
   assert.equal(distinctEdgeVoice('Filipino','female',[]),plain);assert.equal(distinctEdgeVoice('Filipino','female',[plain],true),plain+'@low');
   assert.equal(distinctEdgeVoice('Filipino','female',[plain,plain+'@low']),plain+'@high');assert.equal(distinctEdgeVoice('Filipino','female',[plain,plain+'@low',plain+'@high']),plain);
 });
-test('the voice screen is told when an \u201cI\u201d story is spoken by someone else, and stops saying so once it is fixed',async t=>{
-  const f=await stickProject(t,{narration:'I walk with my basket.'}),sheet=()=>f.ok(`/projects/${f.id}/sequences`),line=(await sheet()).audio.find(a=>a.kind==='narration');
-  assert.equal((await sheet()).teller,null,'a new project already uses the storyteller\u2019s voice');
-  await f.ok(`/projects/${f.id}/sequences/voice`,{sequenceId:line.id,voice:'edge:en-PH-JamesNeural'});
-  const {teller}=await sheet();
-  // Mira has no spoken line here, so there is no voice of hers to suggest.
-  assert.equal(teller,null);
+test('a new story gives everyone a voice of their own and the storyteller hers; a wrong choice is pointed out and fixed in one step',async t=>{
+  const f=await stickProject(t,{narration:'I walk to see Lita.',others:[{name:'Aunt Lita',description:'Her aunt, a woman of sixty'}],dialogue:[{speaker:'Mira',line:'Good morning.'},{speaker:'Aunt Lita',line:'Come in, child.'}]});
+  const path=`/projects/${f.id}/sequences`,sheet=()=>f.ok(path),s=await sheet(),[story,mira,lita]=s.audio.filter(a=>['narration','dialogue'].includes(a.kind));
+  assert.equal(story.voice,mira.voice);assert.notEqual(mira.voice,lita.voice);assert.match(lita.voice,/@low$/);assert.equal(s.teller,null);assert.deepEqual(s.sharedVoices,[]);
+  await f.ok(path+'/voice',{sequenceId:story.id,voice:'edge:en-PH-JamesNeural'});
+  const wrong=(await sheet()).teller;assert.equal(wrong.name,'Mira');assert.equal(wrong.voice,mira.voice);assert.match(wrong.now,/James/);
+  await f.ok(path+'/voice',{sequenceId:story.id,voice:wrong.voice});assert.equal((await sheet()).teller,null);
+  await f.ok(path+'/voice',{sequenceId:lita.id,voice:mira.voice});
+  const [same]=(await sheet()).sharedVoices;assert.deepEqual([same.name,same.with],['Aunt Lita','Mira']);assert.notEqual(same.voice,mira.voice);
+  await f.ok(path+'/voice',{sequenceId:same.sequenceId,voice:same.voice});assert.deepEqual((await sheet()).sharedVoices,[]);
 });

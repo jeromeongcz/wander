@@ -35,3 +35,10 @@ test('the plan request asks for varied shots, hands on things, close-ups of key 
   const p=ask(draft.scenes[1]);for(const want of [/more than two shots in a row/,/pickup, putdown, open and write/,/ended at night/,/key figures/])assert.match(p,want);
   assert.doesNotMatch(ask(draft.scenes[0]),/ended at/);
 });
+import {validateStage} from '../app/shared/stick/stage.mjs';
+test('every suggested close-up can be saved as it is, whatever the paper is called',()=>{
+  for(const name of ['Slip','Remittance receipt','Certificate of enrollment and good standing'])for(const seconds of [4,5,8]){
+    const [n]=planNotes([shot('1','day',{seconds},{props:[{model:'m'}]})],[{id:'m',name}]);
+    assert.doesNotThrow(()=>validateStage({environment:'room',actors:[],actions:[],inserts:[n.insert]},{seconds,modelIds:['m'],title:'T'}),name+' '+seconds);
+  }
+});

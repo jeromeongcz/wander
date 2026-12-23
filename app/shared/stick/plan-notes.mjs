@@ -18,7 +18,7 @@ export function planNotes(shots,models=[]){
     // The first quiet shot with it: a card over someone talking would hide them.
     const shot=fits.find(s=>!spoken(s))??fits[0];if(!shot)continue;
     const duration=Math.min(3,shot.seconds-1.2);
-    out.push({kind:'paper',shotId:shot.id,title:model.name,text:`${model.name} is on screen but never shown close up.`,insert:{preset:'card',presentation:'overlay',purpose:'shows the '+model.name.toLowerCase(),start:.8,duration:+duration.toFixed(2),title:model.name.slice(0,24),model:model.id}});
+    out.push({kind:'paper',shotId:shot.id,title:model.name,text:`“${model.name}” matters to the story but never gets a close-up.`,insert:{preset:'card',presentation:'overlay',purpose:'shows the '+model.name.toLowerCase(),start:.8,duration:+duration.toFixed(2),title:model.name.slice(0,24),model:model.id}});
   }
   return out;
 }
