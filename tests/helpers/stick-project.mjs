@@ -10,7 +10,7 @@ import {designKey} from '../../app/shared/stick/designs.mjs';
 const box=color=>({type:'rect',color,points:[-1,0,1,2],width:.1,glow:false});
 const person=id=>({id,type:'human',head:[box('#aa8866')],torso:[box('#335577')]});
 
-export async function stickProject(t,{gate,shots=1}={}){
+export async function stickProject(t,{gate,shots=1,world3d=null,stageOf=stage=>stage}={}){
   const dir=await mkdtemp(join(tmpdir(),'stick-project-'));
   const routes={default:{provider:'Codex',model:'fixture',reasoning:'default'},overrides:{}};
   const adapter={catalog:async()=>[{id:'fixture',label:'Offline fixture',reasoning:['default']}],generate:async(_route,prompt,schema)=>{
@@ -24,7 +24,7 @@ export async function stickProject(t,{gate,shots=1}={}){
     }
     const brief=JSON.parse(prompt.slice(prompt.lastIndexOf('\n')+1));
     return reply({objective:'Walk',emotion:'Calm',style:[],movements:[],shots:Array.from({length:shots},(_,n)=>({title:n?'Walk '+(n+1):'Walk',seconds:8/shots,fields:[],characterIds:brief.characters.map(c=>c.id),objectIds:[],camera:'Static',narrationWords:0,dialogueLines:0,
-      stage:{environment:'forest',effect:'none',camera:'static',actors:[{id:brief.characters[0].id,x:-2,face:1,scale:1,color:'#d5a64e'}],actions:[{subject:brief.characters[0].id,kind:'walk',start:1,duration:Math.min(4,8/shots-1),targetX:2}],props:[],objects:[],comic:[],crowd:null}}))});
+      stage:stageOf({environment:'forest',effect:'none',camera:'static',actors:[{id:brief.characters[0].id,x:-2,face:1,scale:1,color:'#d5a64e'}],actions:[{subject:brief.characters[0].id,kind:'walk',start:1,duration:Math.min(4,8/shots-1),targetX:2}],props:[],objects:[],comic:[],crowd:null})}))});
   }};
   const server=await start({port:0,dir,creativeAdapters:{Codex:adapter}});
   t.after(async()=>{await server.close();await rm(dir,{recursive:true,force:true})});
@@ -32,7 +32,7 @@ export async function stickProject(t,{gate,shots=1}={}){
   const call=async(path,body)=>{const r=await fetch(api+path,body===undefined?undefined:{method:'POST',headers:{'x-wanderer':'1','content-type':'application/json'},body:JSON.stringify(body)});return {status:r.status,body:await r.json()}};
   const ok=async(path,body,status=200)=>{const r=await call(path,body);assert.equal(r.status,status,path+' '+JSON.stringify(r.body).slice(0,300));return r.body};
   const state=()=>ok('/state');
-  const id=(await ok('/projects',{title:'Grove',kind:'Original short story',format:'16:9',premise:'Mira walks.',config:{...configDefault,duration:8,sceneCount:1,details:{research:'disabled',fields:{'Production plan format':'Sequences'}}}},201)).id;
+  const id=(await ok('/projects',{title:'Grove',kind:'Original short story',format:'16:9',premise:'Mira walks.',config:{...configDefault,duration:8,sceneCount:1,...(world3d?{world3d}:{}),details:{research:'disabled',fields:{'Production plan format':'Sequences'}}}},201)).id;
   const doc=async()=>(await state()).creative[id],creative=`/projects/${id}/creative/`;
   await ok('/ai/routes',routes);
   const run=async body=>{

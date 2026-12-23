@@ -28,6 +28,7 @@ import { EnhancedBrief } from './creative-brief-v2.tsx';
 import { useEffect, useId, useRef, useState } from 'react';
 import type { Dispatch, ReactNode, SetStateAction } from 'react';
 import {styleThumbnail} from './style-thumbnail.ts';
+import {looks as worlds3d} from '../shared/stick3d/looks.mjs';
 import { SampleGrid } from './concept-samples.tsx';
 import { AiConfirmDialog, AiMark } from './ai-confirm.tsx';
 import type { AiAsk } from './ai-confirm.tsx';
@@ -939,6 +940,12 @@ export function CreativePlanner({project,document,routes,limits,active,jobs=[],o
               selected={[visual.renderingStyle]} onPick={name=>patch('renderingStyle',name)}/>
             <p><strong>{visual.renderingStyle}</strong> · {renderingStyleByName(visual.renderingStyle)?.description}</p>
             {styleNotice&&<p role="status" className="warn-text">{styleNotice}</p>}
+          </div>
+          <div className="concept-block rendering-style-selector">
+            <strong>3D + 2D Character</strong><p>Put the 2D characters in a 3D world, or leave it Off for the flat pictures above. The character artwork stays as chosen.</p>
+            <SampleGrid label="3D world" items={['Off',...worlds3d.map(l=>l.name)]} art={name=>styleThumbnail(visual.renderingStyle,name==='Off'?null:name)}
+              selected={[config.world3d||'Off']} onPick={name=>patch('world3d',name==='Off'?null:name)}/>
+            <p><strong>{config.world3d||'Off'}</strong></p>
           </div>
         </fieldset>
         </div>
