@@ -23,7 +23,7 @@ test('a shot style overrides the scene and project, field by field',()=>{
 });
 
 test('each preset draws something of its own with the shared renderer',()=>{
-  assert.deepEqual(captionPresets.map(p=>p.id),['classic','cinematic','boldSocial','minimal','boxed','outline']);
+  assert.deepEqual(captionPresets.map(p=>p.id),['classic','cinematic','boldSocial','minimal','boxed','outline','storytime']);
   const drawn=captionPresets.map(p=>{const {ctx,calls}=recorder();drawCaption(ctx,1000,2000,'Hello',resolveCaptionLook([{preset:p.id}]));return JSON.stringify(calls);});
   assert.equal(new Set(drawn).size,captionPresets.length);
 });

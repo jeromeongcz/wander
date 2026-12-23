@@ -33,7 +33,7 @@ test('a style choice previews on the shot without saving, then saves for the sho
   const ui=await open(t);
   const presets=ui.captions.getByRole('group',{name:'Caption style'});
   await presets.waitFor();
-  assert.deepEqual(await presets.getByRole('button').allTextContents(),['Classic','Cinematic','Bold Social','Minimal','Boxed','Outline']);
+  assert.deepEqual(await presets.getByRole('button').allTextContents(),['Classic','Cinematic','Bold Social','Minimal','Boxed','Outline','Storytime']);
   await ui.seek(1);
   const classic=await ui.picture();
   await presets.getByRole('button',{name:'Boxed',exact:true}).click();

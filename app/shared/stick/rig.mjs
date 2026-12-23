@@ -21,12 +21,13 @@ export function rigPose(poseState){
  const torsoX=.055*stride*face;
  const pose=(x,y)=>[torsoX+x*Math.cos(bodyS)-(y-B.hip)*Math.sin(bodyS),hipY+x*Math.sin(bodyS)+(y-B.hip)*Math.cos(bodyS)];
  const Lsh=pose(mix(-B.neck,-B.narrow,stride),B.shoulder),Rsh=pose(mix(B.neck,B.narrow+.05,stride),B.shoulder);
- const idleL=-.14+.022*Math.sin(t*2.4),idleR=.14+.025*Math.sin(t*2.2+.8);
+ // Hands hang at the sides, or rest in front when the body says so.
+ const [out,inward]=B.rest??[.14,.26],idleL=-out+.022*Math.sin(t*2.4),idleR=out+.025*Math.sin(t*2.2+.8),fold=inward-out;
  const normalL=mix(idleL,counter-.05,stride),normalR=mix(idleR,-counter+.05,stride);
  const wag=.23*Math.sin(t*9.5)+.055*Math.sin(t*19);
  const waveDir=directions.wave??(face<0?-1:1),pointDir=directions.point??(face<0?-1:1);const leftW=Math.max(waveDir<0?wave:0,pointDir<0?point:0),rightW=Math.max(waveDir>0?wave:0,pointDir>0?point:0);
- const left=armPose(Lsh,play(blend(mix(normalL,-2.05+point*.40-shrug*.1,leftW),'leftUpper'),'left','upper'),play(blend(mix(normalL+mix(-.12,.24,stride)-shrug*.8,-2.88+wag*wave+point*1.1,leftW),'leftLower'),'left','lower'),B.arm);
- const right=armPose(Rsh,play(mix(blend(mix(normalR,2.05-point*.40+shrug*.1,rightW),'rightUpper'),.3,think),'right','upper'),play(mix(blend(mix(normalR+mix(.12,.30,stride)+shrug*.8,2.88+wag*wave-point*1.1,rightW),'rightLower'),-2.36,think),'right','lower'),B.arm);
+ const left=armPose(Lsh,play(blend(mix(normalL,-2.05+point*.40-shrug*.1,leftW),'leftUpper'),'left','upper'),play(blend(mix(normalL+mix(-fold,.24,stride)-shrug*.8,-(B.wave??2.88)+wag*wave+point*((B.wave??2.88)-1.78),leftW),'leftLower'),'left','lower'),B.arm);
+ const right=armPose(Rsh,play(mix(blend(mix(normalR,2.05-point*.40+shrug*.1,rightW),'rightUpper'),.3,think),'right','upper'),play(mix(blend(mix(normalR+mix(fold,.30,stride)+shrug*.8,(B.wave??2.88)+wag*wave-point*((B.wave??2.88)-1.78),rightW),'rightLower'),-2.36,think),'right','lower'),B.arm);
  // Arms aimed at a point, for actions that touch another character: the near arm, or both.
  const aimed=poseState.reach;
  if(aimed?.weight)for(const [arm,side] of [[left,-1],[right,1]]){

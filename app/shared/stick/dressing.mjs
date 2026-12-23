@@ -6,7 +6,7 @@ export const boxOf=({type,points:p})=>{
   const xs=p.filter((_,i)=>i%2===0),ys=p.filter((_,i)=>i%2===1);
   return [Math.min(...xs),Math.min(...ys),Math.max(...xs),Math.max(...ys)];
 };
-const shade=(color,by)=>'#'+[1,3,5].map(i=>Math.round(parseInt(color.slice(i,i+2),16)*by).toString(16).padStart(2,'0')).join('');
+const shade=(color,by)=>'#'+[1,3,5].map(i=>Math.min(255,Math.round(parseInt(color.slice(i,i+2),16)*by)).toString(16).padStart(2,'0')).join('');
 const rect=(color,x1,y1,x2,y2)=>({type:'rect',color,points:[x1,y1,x2,y2],width:0,glow:false});
 const oval=(color,x,y,rx,ry,glow=false)=>({type:'ellipse',color,points:[x,y,rx,ry],width:0,glow});
 const line=(color,width,...points)=>({type:'line',color,points,width,glow:false});
@@ -21,7 +21,8 @@ const things=[
 ];
 const slots=[3.4,-3.2,1.6,-1.4,5.2,-5,0,7,-6.8];
 
-export function dressPlace(shapes,environment){
+/** `rich` paints the room instead: tiles on the floor and brush marks on the wall. */
+export function dressPlace(shapes,environment,rich=false){
   const wide=s=>s.type==='rect'&&Math.abs(s.points[2]-s.points[0])>=20;
   const last=shapes.findLastIndex(wide);
   if(last<0)return shapes;
@@ -30,9 +31,15 @@ export function dressPlace(shapes,environment){
   const added=[],taken=front.map(boxOf);
   if(indoor.includes(environment)&&wall){
     const weave=shade(wall.color,.93);
-    for(let x=-10;x<=10;x+=.8)added.push(line(weave,.05,x,0,x,8));
-    for(let y=.8;y<8;y+=.8)added.push(line(weave,.05,-10,y,10,y));
-    if(floor){
+    if(rich)for(let i=0;i<40;i++){const x=-12+(i*4.37)%24,y=1.6+(i*1.73)%6.2;added.push(line(i%3?shade(wall.color,1.06):weave,.12,x,y,x+.7+i%4*.35,y));}
+    else{
+      for(let x=-10;x<=10;x+=.8)added.push(line(weave,.05,x,0,x,8));
+      for(let y=.8;y<8;y+=.8)added.push(line(weave,.05,-10,y,10,y));
+    }
+    if(floor&&rich){
+      const high=boxOf(floor)[3],rows=[high,high-.5,high-1.3,high-2.6,high-4.6],at=(k,y)=>k*(1+(high-y)*.3);
+      for(let j=0;j<4;j++)for(let i=-12;i<12;i++)if((i+j)&1)added.push({type:'polygon',plain:true,color:shade(floor.color,.72),points:[at(i,rows[j]),rows[j],at(i+1,rows[j]),rows[j],at(i+1,rows[j+1]),rows[j+1],at(i,rows[j+1]),rows[j+1]],width:0,glow:false});
+    }else if(floor){
       const seam=shade(floor.color,.86);
       for(const y of [-.45,-1.1,-2])added.push(line(seam,.06,-12,y,12,y));
       for(let x=-12;x<=12;x+=1.5)added.push(line(seam,.05,x,0,x*1.35,-3));

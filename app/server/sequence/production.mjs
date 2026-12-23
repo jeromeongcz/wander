@@ -24,7 +24,7 @@ import {windowProblems,windowState,MIN_WINDOW} from '../../shared/source-windows
 import {alignScript,cutInGap,cutBetween,scriptWordTimes,retimeCues,collapseLoops} from '../../shared/word-align.ts';
 import {phoneticTiming} from '../audio/phonetic.mjs';
 import {syncRow,summarise} from '../../shared/sync-report.ts';
-import {captionPresets,resolveCaptionLook,cueProblems} from '../../shared/caption-look.ts';
+import {captionPresets,captionsOfStyle,resolveCaptionLook,cueProblems} from '../../shared/caption-look.ts';
 import {attachEngineWords,captionModes} from '../../shared/caption-words.ts';
 import {buildAudioPlan,narratorKey,normalizeDirection,normalizeProfile} from './audio-plan.mjs';
 import {captionSizes} from '../../shared/export-look.ts';
@@ -2229,7 +2229,7 @@ export function createSequenceProduction({store,creative,imagegen,publish,media,
         settings.set(seq.id,{...mix,sourceEnd:mix.trimEnd??saved.duration});
         return {id:seq.id,kind:seq.kind,subjectId:seq.subjectId,src:saved.asset_id,start:seq.start,duration:(mix.trimEnd??saved.duration)-mix.trimStart,phones,visemes,captions:captionEdit(id,seq,key,saved)?.cues??captions,engineWords:words};
       });
-      const levels=captionLevels(styles,shot),look=levels.length?resolveCaptionLook(levels):null;
+      const levels=[...captionsOfStyle(renderingStyleOf(loaded)),...captionLevels(styles,shot)],look=levels.length?resolveCaptionLook(levels):null;
       const cues=loaded.config.captions===false||look?.enabled===false?[]:raw.flatMap(a=>attachEngineWords(a.captions,a.engineWords,0).map(c=>({start:Math.min(a.start+a.duration,a.start+c.start),end:Math.min(a.start+a.duration,a.start+c.end),text:c.text,...(c.words?{words:c.words.map(x=>({text:x.text,start:a.start+x.start,end:a.start+x.end}))}:{})}))).filter(c=>c.end>c.start);
       const tracked={...shot,layers:shot.layers.map(l=>{
         const result=loaded.landmarks.get(l.id);

@@ -1,6 +1,8 @@
 /** One frame of a stage-drawn shot on the 2D canvas preview and export share: scene, weather, paper and shade. */
-import {buildStage,modelView} from './build.mjs';
+import {buildStage,modelView,storytime} from './build.mjs';
 import {renderNodes,type View} from './render.ts';
+import {paintNodes} from './paint.mjs';
+import {storyLight} from './art/story-room.mjs';
 import {drawTransition} from './transitions.mjs';
 import {effectFor,effectNodes} from './effects.mjs';
 import type {SequenceShot} from '../sequence-frame.ts';
@@ -51,13 +53,14 @@ function scene(ctx:CanvasRenderingContext2D,w:number,h:number,stick:StickData,se
   }
   const effect=effectFor(stick.stage.effect,stick.designs),mono=stick.style==='Monochrome Stickman';
   const over=effect?effectNodes(mono?{...effect,color:'#e2e2e2'}:effect,time,{x:framed.x,y:framed.y,width:w/framed.zoom,height:h/framed.zoom}):[];
+  const inside=['room','school'].includes(stick.stage.environment??'');
+  if(stick.style===storytime){paintNodes(ctx,w,h,framed,[...nodes,...over]);storyLight(ctx,w,h,{inside,time:stick.stage.time,t:stick.stage.life==='still'?0:time});return;}
   renderNodes(ctx,w,h,framed,[...nodes,...over]);
   if(stick.stage.effect==='flicker'){ctx.save();ctx.globalAlpha=.04+.025*Math.sin(time*7);ctx.fillStyle='#dca360';ctx.fillRect(0,0,w,h);ctx.restore();}
   if(stick.style==='Hand-Drawn Stickman')paper(ctx,w,h);
   if(stick.style==='Graphic Novel Stickman')halftone(ctx,w,h);
   // Warm lamp light indoors and darkened corners, so the frame has depth. The two plainest styles stay flat.
   if(!mono&&stick.style!=='Minimal Line Stickman'){
-    const inside=['room','school'].includes((stick.stage as {environment?:string}).environment??'');
     const light=ctx.createRadialGradient(w/2,h*.36,0,w/2,h*.5,Math.hypot(w,h)*.55);
     light.addColorStop(0,inside?'rgba(255,184,84,.16)':'rgba(255,214,150,.05)');light.addColorStop(.55,'rgba(255,184,84,0)');
     light.addColorStop(1,inside?'rgba(52,26,8,.38)':'rgba(10,20,34,.26)');
@@ -75,7 +78,7 @@ function modelPicture(stick:StickData){
     const model=stick.designs.models.find(m=>m.id===id);if(!model)return null;
     const c=document.createElement('canvas');c.width=Math.round(w*8);c.height=Math.round(h*8);
     const {view,nodes}=modelView(model,c.width,c.height);
-    renderNodes(c.getContext('2d')!,c.width,c.height,{...view,background:bg},nodes as never);return c;
+    (stick.style===storytime?paintNodes:renderNodes)(c.getContext('2d')!,c.width,c.height,{...view,background:bg},nodes as never);return c;
   };
 }
 

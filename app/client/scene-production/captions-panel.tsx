@@ -2,7 +2,7 @@ import {Layers,Palette,Play,Type,X} from 'lucide-react';
 import {useEffect,useRef,useState} from 'react';
 import type {Production} from './use-production.ts';
 import {captionModes} from '../../shared/caption-words.ts';
-import {captionFont,captionPreset,captionPresets,cueProblems,defaultHighlight,drawCaption,resolveCaptionLook,type CaptionCue,type CaptionLook} from '../../shared/caption-look.ts';
+import {captionFont,captionPreset,captionPresets,captionsOfStyle,storytimeCaptions,cueProblems,defaultHighlight,drawCaption,resolveCaptionLook,type CaptionCue,type CaptionLook} from '../../shared/caption-look.ts';
 import type {Preview,Sheet,Shot} from './production-types.ts';
 
 type Level='shot'|'scene'|'project';
@@ -25,7 +25,7 @@ const styleAt=(sheet:Sheet,level:Level,shot:Shot)=>sheet.captions.styles.find(x=
 /** What a level shows before editing: its own settings over what it inherits. */
 function lookAt(sheet:Sheet,level:Level,shot:Shot){
   const order:Level[]=['project','scene','shot'];
-  return resolveCaptionLook(order.slice(0,order.indexOf(level)+1).map(item=>styleAt(sheet,item,shot)?.style));
+  return resolveCaptionLook([...captionsOfStyle(sheet.renderingStyle),...order.slice(0,order.indexOf(level)+1).map(item=>styleAt(sheet,item,shot)?.style)]);
 }
 
 /** The preview with this sheet's captions drawn on it, in the style being edited, so the picture shows the words as they will look. */
@@ -66,7 +66,7 @@ function CaptionStylePanel({production,shot,initial='shot'}:{production:Producti
     <section className="cap-section" aria-label="Look">
       <h5><Palette size={14} aria-hidden="true"/> Look</h5>
       <div className="caption-presets" role="group" aria-label="Caption style">{captionPresets.map(item=><button type="button" key={item.id} disabled={busy} aria-pressed={look.preset===item.id}
-        onClick={()=>change({preset:item.id,color:null,background:null,outline:null,shadow:null})}>
+        onClick={()=>change({color:null,background:null,outline:null,shadow:null,...(item.id==='storytime'?storytimeCaptions:{}),preset:item.id})}>
         <Thumbnail look={resolveCaptionLook([{preset:item.id,position:'bottom'}])}/><span>{item.label}</span></button>)}</div>
       <div className="cap-row">
         <div className="cap-field"><span>Size</span><div className="cap-segment" role="group" aria-label="Size">{sizes.map(([value,label])=><button type="button" key={value} disabled={busy} aria-pressed={look.size===value} onClick={()=>change({size:value})}>{label}</button>)}</div></div>

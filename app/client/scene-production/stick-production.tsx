@@ -1,5 +1,5 @@
 import {useEffect,useMemo,useState} from 'react';
-import {buildStage} from '../../shared/stick/build.mjs';
+import {buildStage,drawsPeople} from '../../shared/stick/build.mjs';
 import {ChevronDown,Film} from 'lucide-react';
 import {createPortal} from 'react-dom';
 import {request} from '../api.ts';
@@ -84,7 +84,7 @@ export function StickProduction({production,references}:{production:Production;r
   const shotFold=(q:(typeof inScene)[number])=><details key={q.id} className="stage-fold stage-shot">
     <summary>{foldHead(shotLabel(sheet,q.id),q.title,q.seconds+'s · '+counted(actionsIn(q.stage),'action'))}</summary>
     <StickStageEditor production={production} shot={q} onPreview={preview_}/></details>;
-  const undesigned=sheet.renderingStyle==='Storybook Cartoon'?[]:((current?.stage as {actors?:{id:string}[]}|undefined)?.actors??[]).filter(a=>!sheet.stickDesigns?.characters.some(c=>(c as {id:string}).id===a.id)&&sheet.stickDesigns?.looks?.[a.id]===undefined).map(a=>sheet.stickCast?.find(c=>c.id===a.id)?.name??a.id);
+  const undesigned=drawsPeople(sheet.renderingStyle??'')?[]:((current?.stage as {actors?:{id:string}[]}|undefined)?.actors??[]).filter(a=>!sheet.stickDesigns?.characters.some(c=>(c as {id:string}).id===a.id)&&sheet.stickDesigns?.looks?.[a.id]===undefined).map(a=>sheet.stickCast?.find(c=>c.id===a.id)?.name??a.id);
   const approval=!decision?'':decision.approved?'Approved':decision.ready?(decision.motionReviewed?'Ready to approve':'Needs motion review'):'Blocked';
 
   return <div className="scene-production scene-production-v2">

@@ -24,6 +24,8 @@ function follow(scene,t){
  if(!scene.auto||actors.length<2||(scene.shot??'wide')!=='medium'||duration<2.5)return null;
  // Short pauses belong to the line before, so the picture never flashes back between two lines.
  const cuts=lines.filter(l=>l.duration>=1.2).map((l,i,all)=>{const next=all[i+1]?.start??duration,end=l.start+l.duration;return {id:l.id,from:i===0&&l.start<.6?0:l.start,to:next-end<.6?next:end};});
+ // A drifting picture opens on everyone and closes in only once the talk goes on.
+ if(scene.drift)cuts.shift();
  const cut=cuts.find(c=>t>=c.from&&t<c.to)??(t>=duration?cuts.find(c=>c.to>=duration):null);if(!cut)return null;
  const long=cut.to-cut.from,p=(t-cut.from)/long,listener=long>=5&&p>=.55&&p<.8&&actors.find(a=>a.id!==cut.id&&!a.riding);
  return {shot:'tight',focus:listener?listener.id:cut.id,from:cut.from,span:long};
@@ -34,7 +36,10 @@ export function framing(scene,t){
  if(!own)return {...scene,from:0,span:scene.duration,...follow(scene,t)};
  return {...scene,shot:own.shot??scene.shot,camera:own.camera??scene.camera,focus:own.shot&&own.shot!=='wide'?own.subject:scene.focus,from:own.start,span:own.duration};
 }
-export const pushIn=(scene,t)=>scene.auto&&(scene.camera??'static')==='static'&&scene.span>=4?1+Math.min(.07,.012*scene.span)*Math.max(0,Math.min(1,(t-scene.from)/scene.span)):1;
+const drifting=(scene,t)=>Math.max(0,Math.min(1,(t-scene.from)/scene.span));
+export const pushIn=(scene,t)=>scene.drift&&(scene.camera??'static')==='static'?1+Math.min(.14,.02*scene.span)*drifting(scene,t):scene.auto&&(scene.camera??'static')==='static'&&scene.span>=4?1+Math.min(.07,.012*scene.span)*Math.max(0,Math.min(1,(t-scene.from)/scene.span)):1;
+/** Which way the picture drifts: it changes from one cut to the next. */
+const side=scene=>Math.round(scene.from*7+scene.duration*3)%2?1:-1;
 export function cameraPose(full,t,width,height){
  const scene=framing(full,t),moved=ease((t-scene.from)/scene.span);
  // A camera left still leans in slowly on a longer moment.
@@ -43,10 +48,10 @@ export function cameraPose(full,t,width,height){
  const group=scene.shot==='medium'&&scene.actors.length>1&&![...scene.actors,...scene.objects??[]].some(a=>a.id===scene.focus);
  const target=scene.shot&&scene.shot!=='wide'&&!group?focused(scene,t):null;
  if(target){
-  const close=scene.shot==='close',tight=scene.shot==='tight',{size,frame}=target,progress=moved,head=frame&&close?[target.head[0],target.head[1]+(frame.head-3.35)*size]:target.head;
+  const {size,frame}=target,close=scene.shot==='close',tight=scene.shot==='tight'||scene.shot==='shoulder'&&Array.isArray(frame?.close),progress=moved,head=frame&&close?[target.head[0],target.head[1]+(frame.head-3.35)*size]:target.head;
   // Medium shows the whole figure; over-the-shoulder stays tighter.
   const medium=scene.shot==='medium';
-  let zoom=height/(size*(close?frame?.close??3:medium?5.6:tight?(frame?.tight??[4.7,4])[width<height?0:1]:4.2)),x=close?head[0]:target.x,y=close?head[1]:head[1]-(medium?size:.8*size);
+  let zoom=height/(size*(close?[frame?.close??3].flat().at(width<height?-1:0):medium?5.6:tight?(frame?.tight??[4.7,4])[width<height?0:1]:4.2)),x=close?head[0]:target.x,y=close?head[1]:head[1]-(medium?size:.8*size);
   // Two or more standing together are one picture: a medium shot centres them, not whichever one has the focus.
   const xs=scene.actors.filter(q=>!q.riding).map(q=>actorPose(q,scene,t).x),lo=Math.min(...xs),hi=Math.max(...xs);
   if(medium&&xs.length>1&&hi-lo<=4&&hi-lo+3.6*size<=width/zoom&&!scene.objects?.some(o=>o.id===scene.focus))x=(lo+hi)/2;
@@ -58,6 +63,7 @@ export function cameraPose(full,t,width,height){
   if(work){const p=(t-work.start)/work.duration,reach=scene.things[work.object]-x;x+=Math.max(-1.6,Math.min(1.6,reach))*.7*ease(p/.3)*ease((1-p)/.3);}
   if(scene.camera==='zoom')zoom*=1+.1*progress;
   if(scene.camera==='pan')x+=(progress-.5)*.6*size;
+  if(scene.drift&&(scene.camera??'static')==='static')x+=side(scene)*(drifting(scene,t)-.5)*.3*size;
   return {x,y,zoom,visibleWidth:width/zoom,visibleHeight:height/zoom};
  }
  const b=sceneBounds(scene),center=(b.lo+b.hi)/2,span=Math.max(5.8,b.hi-b.lo);
@@ -65,8 +71,9 @@ export function cameraPose(full,t,width,height){
  const current=[...scene.actors.filter(a=>!a.riding).map(a=>({...actorPose(a,scene,t),margin:1.55*a.scale+.28})),...(scene.objects??[]).map(o=>o.at(t))];
  const lo=current.length?Math.min(...current.map(a=>a.x-a.margin)):b.lo,hi=current.length?Math.max(...current.map(a=>a.x+a.margin)):b.hi;
  if(group){
-  const size=Math.max(...scene.actors.map(a=>a.scale)),zoom=Math.min(height/(5.6*size),width/(hi-lo))*push,x=(lo+hi)/2;
-  return {x,y:2.35*size,zoom,visibleWidth:width/zoom,visibleHeight:height/zoom};
+  const size=Math.max(...scene.actors.map(a=>a.scale)),zoom=Math.min(height/(5.6*size),width/(hi-lo))*push,x=(lo+hi)/2+(scene.drift?side(scene)*(drifting(scene,t)-.5)*.35:0);
+  // Tall painted pictures look a little higher, at the wall rather than the floor.
+  return {x,y:(scene.drift&&width<height?3:2.35)*size,zoom,visibleWidth:width/zoom,visibleHeight:height/zoom};
  }
  let zoom=push===1?base:Math.min(base*push,width/Math.max(5.8,hi-lo)),x=center;
  if(scene.camera==='track'&&current.length)x=(lo+hi)/2;
@@ -74,6 +81,6 @@ export function cameraPose(full,t,width,height){
  if(scene.camera==='zoom')zoom=Math.min(base*(1+.10*moved),width/Math.max(5.8,hi-lo),height/Math.max(7.1,b.top+2.7));
  // Clamp the moving camera so all current character silhouettes remain inside the viewport.
  if(scene.camera!=='static'){const half=width/(2*zoom);x=Math.max(hi-half,Math.min(lo+half,x));}
- const y=Math.max(1.4,b.top/2-.35);
+ const y=scene.drift&&width<height?Math.max(3,b.top/2):Math.max(1.4,b.top/2-.35);
  return {x,y,zoom,visibleWidth:width/zoom,visibleHeight:height/zoom};
 }

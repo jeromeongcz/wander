@@ -1,6 +1,7 @@
 /** Draws a 3D world with flat characters standing in it as cut-outs, then copies the frame onto the 2D canvas preview and export share. */
 import * as THREE from 'three';
 import {figureScene,disposeFigureScene,inOrder,releaseSharedShapes,type Node} from '../stick/render.ts';
+import {needsPaint,paintNodes} from '../stick/paint.mjs';
 import {figureEntry,peekFigure,onRelease,releaseCaches,stats} from './cache.mjs';
 
 /** A flat figure standing in the world: `position` is where its feet are; `foot` is how far the picture extends below the feet. */
@@ -45,9 +46,17 @@ function create():State{
 
 /** Draws one figure pose into its own render target on the GPU, so it is never copied through the CPU. */
 function paint(renderer:THREE.WebGLRenderer,p:Picture){
+  const nodes=p.nodes();
+  if(needsPaint(nodes)){
+    // Softly shaded figures are painted on a canvas and handed over as a picture.
+    const canvas=document.createElement('canvas');canvas.width=p.w;canvas.height=p.h;
+    paintNodes(canvas.getContext('2d')!,p.w,p.h,{x:0,y:p.centerY,zoom:p.zoom},nodes);
+    const texture=new THREE.CanvasTexture(canvas);texture.colorSpace=THREE.SRGBColorSpace;texture.premultiplyAlpha=true;
+    return {texture,dispose:()=>texture.dispose()};
+  }
   const target=new THREE.WebGLRenderTarget(p.w,p.h,{samples:4});
   target.texture.generateMipmaps=true;target.texture.minFilter=THREE.LinearMipmapLinearFilter;
-  const scene=figureScene(p.nodes()),camera=new THREE.OrthographicCamera(-p.w/2/p.zoom,p.w/2/p.zoom,p.h/2/p.zoom,-p.h/2/p.zoom,.1,200);
+  const scene=figureScene(nodes),camera=new THREE.OrthographicCamera(-p.w/2/p.zoom,p.w/2/p.zoom,p.h/2/p.zoom,-p.h/2/p.zoom,.1,200);
   camera.position.set(0,p.centerY,100);
   renderer.setOpaqueSort(inOrder);renderer.setRenderTarget(target);renderer.clear();renderer.render(scene,camera);renderer.setRenderTarget(null);
   renderer.setOpaqueSort(null as unknown as Parameters<typeof renderer.setOpaqueSort>[0]);

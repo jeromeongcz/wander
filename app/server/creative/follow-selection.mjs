@@ -6,7 +6,7 @@ import {worldOf} from '../../shared/stick3d/looks.mjs';
 
 const cartoon='Storybook Cartoon';
 const directed=new Set(['Art style','Illustration technique','Shading technique','Texture preferences','Contrast','Character design rules','Environment design rules','Visual complexity','Positive prompt','Negative prompt','Visual restrictions','Physical appearance','Facial characteristics']);
-const stick=/\bstick(?:man|men| ?figures?| limbs?)\b|\bpale (?:circular|round) (?:heads?|faces?)\b|\bpale faces?\b|\bthin (?:articulated )?limbs\b/i,full=/\bfull arms and legs\b|\bcartoon people\b/i;
+const stick=/\bstick(?:man|men| ?figures?|[- ]limb(?:s|ed)?)\b|\bpale (?:circular|round) (?:heads?|faces?)\b|\bpale faces?\b|\bthin (?:articulated )?limbs\b/i,full=/\bfull arms and legs\b|\bcartoon people\b/i;
 /** True when the words belong to a style other than the selected one. */
 export function namesAnotherStyle(value,selected){
   const text=String(value??'');

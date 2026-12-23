@@ -33,8 +33,8 @@ export const stageSchema=object({
   comic:array(object({kind:choice(comicKinds),subject:optional(string),start:number,duration:number})),
   crowd:optional(object({count:number,activity:choice(['stand','walk','cheer'])})),
   view3d:optional(object({angle:optional(number),height:optional(number),distance:optional(number),fov:optional(number)})),
-  inserts:optional(array(object({preset:choice(['document','phone','sign','card']),presentation:choice(['overlay','fullFrame']),purpose:string,beat:optional(string),start:number,duration:number,
-    title:optional(string),text:optional(string),stamp:optional(string),author:optional(string),stats:optional(string),layout:optional(choice(['message','post','comments'])),style:optional(choice(['plain','banner','celebration'])),model:optional(string),
+  inserts:optional(array(object({preset:choice(['document','phone','sign','card','notebook','calendar']),presentation:choice(['overlay','fullFrame']),purpose:string,beat:optional(string),start:number,duration:number,
+    title:optional(string),text:optional(string),stamp:optional(string),author:optional(string),stats:optional(string),layout:optional(choice(['message','post','comments','call'])),mark:optional(number),month:optional(number),year:optional(number),circles:optional(array(number)),style:optional(choice(['plain','banner','celebration'])),model:optional(string),
     lines:optional(array(string)),rows:optional(array(object({label:string,value:string}))),messages:optional(array(object({from:choice(['me','them']),text:string}))),comments:optional(array(object({author:string,text:string})))})))
 });
 
