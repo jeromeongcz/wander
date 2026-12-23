@@ -33,7 +33,7 @@ The eight worlds:
 ## Non-goals
 - 3D characters, a 3D rig, a character that turns in depth.
 - Importing outside 3D models or textures, or downloading any (the Woodcut grain is generated).
-- Image generation, picture uploads, paid or GPU-heavy generation, a new dependency, server-side MP4 rendering.
+- Image generation, picture uploads, paid or GPU-heavy generation, a new dependency, a separate 3D export engine (the existing native HyperFrames export is reused).
 - Physics, cloth or hair simulation, realistic rendering.
 - Changing any of the six 2D styles. 3D is never the default style.
 

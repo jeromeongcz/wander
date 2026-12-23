@@ -236,7 +236,7 @@ Any field or value the 3D engine cannot draw is never dropped silently.
 - Per-style voices, captions or audio: unchanged.
 - Physics, cloth or hair simulation; realistic rendering.
 - Changing the six 2D styles in any way.
-- Reuse Wander's existing native HyperFrames MP4 export; add no separate export engine and no server-side MP4 renderer.
+- Reuse the existing native HyperFrames export; add no separate 3D export engine.
 
 ## Decisions I made (change any)
 - Sculpted Line 3D first, then stop (Task 9) before the other seven.
