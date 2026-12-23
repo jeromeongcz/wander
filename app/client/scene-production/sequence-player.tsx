@@ -207,7 +207,7 @@ export function SequencePlayer({data,format,seek,onPosition,states,title='Shot P
           let node=activeAudio.get(key);
           if(!node){node=new Audio(media(track.src));activeAudio.set(key,node);}
           const offset=track.offset+local-track.start;node.volume=track.gain*cueEnvelopeGain(track.fade,offset);
-          if(Math.abs(node.currentTime-offset)>.18&&node.readyState>=1)node.currentTime=offset;
+          if(Math.abs(node.currentTime-offset)>.4&&node.readyState>=3)node.currentTime=offset;
           if(!playing.current){node.pause();continue;}
           node.playbackRate=settings.current.speed;
           if(node.paused&&!startingAudio.has(node)){
@@ -224,7 +224,7 @@ export function SequencePlayer({data,format,seek,onPosition,states,title='Shot P
             let node=activeAudio.get(key);
             if(!node){node=new Audio(track.src);activeAudio.set(key,node);}
             node.volume=Math.min(1,Math.max(0,track.volume));const offset=track.mediaStart+t-track.start;
-            if(Math.abs(node.currentTime-offset)>.18&&node.readyState>=1)node.currentTime=offset;
+            if(Math.abs(node.currentTime-offset)>.4&&node.readyState>=3)node.currentTime=offset;
             if(!playing.current){node.pause();continue;}
             node.playbackRate=settings.current.speed;
           if(node.paused&&!startingAudio.has(node)){
@@ -234,6 +234,13 @@ export function SequencePlayer({data,format,seek,onPosition,states,title='Shot P
               }).finally(()=>startingAudio.delete(target));
             }
           }
+        }
+        // Load the next few seconds of recordings ahead of time. Fetching a clip at the moment it should start makes it begin late and then jump.
+        const ahead=shotAt(Math.min(t+8,data.seconds-1e-6));
+        for(const [i,track] of (ahead?.audio??[]).entries()){
+          const key=ahead!.id+':'+i;if(used.has(key))continue;
+          if(!activeAudio.has(key)){const warm=new Audio();warm.preload='auto';warm.src=media(track.src);warm.load();activeAudio.set(key,warm);}
+          used.add(key);
         }
         for(const [key,node] of activeAudio)if(!used.has(key)){node.pause();activeAudio.delete(key);node.removeAttribute('src');node.load();}
         if(!lastText||now-lastText>70||next>=data.seconds){
