@@ -22,6 +22,7 @@ const things=[
 const slots=[3.4,-3.2,1.6,-1.4,5.2,-5,0,7,-6.8];
 
 const open=/street|road|\bstops?\b|terminal|\bgate|yard|garden|\bpark|beach|field|farm|exterior|outside|bridge|alley|sidewalk|plaza|river|mountain|forest/i,work=/\bmall\b|check-?out|counter|shop|store|office|clinic|hospital|school|class|bank|restaurant|canteen|lobby|\bgym\b|salon|pharmacy/i,home=/home|house|kitchen|dining|living|room|hall|stair/i;
+export const isOutdoors=name=>open.test(name??'');
 /** What a painted place is, from its name: `lit` for a shop or workplace in opening hours, `work` for one closed for the night, `home`, or null outdoors. */
 export function placeKind(stage,models=[]){
   const name=models.find(m=>m.id===stage.place)?.name??'',{environment}=stage;

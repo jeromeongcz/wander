@@ -1,3 +1,17 @@
+## 2026-12-23: Faults found in the "Before Midnight" references, and what caused them (branch fix/reference-faults, not merged)
+
+The first project made in Storytime Stickman showed them. Saved data is unchanged; it is drawn right now, and the requests that produced it are corrected.
+
+- **Two shots could not be drawn:** the jeepney was saved as a plain object, so "drive" was refused. A design with wheels is a vehicle now (`categoryOf`), and the design request says which designs travel.
+- **Words misread:** "medium brown" gave beige skin; "four-legged" gave an egg; a close-up naming its design in words showed an empty card (`resolveInserts`). Scene plans are told to use design IDs only and to leave furniture to the place.
+- **Sizes:** name tags are small and worn on the chest, a second held thing goes in the other hand, and drawers, candles, matches, clocks and party food have sensible sizes.
+- **Tables:** a design that is a whole laid table gives only what lies on it. Shops and offices get a plain counter instead of a tablecloth.
+- **Light:** places are known by name (`placeKind`): an open shop is lit at night, outdoor nights are less dark.
+- **Place requests:** home, shop and outdoor places each ask for their own things (every place was told to have curtains, plates and a calendar). They also know the picture is 9:16, use daylight colours, leave out objects that have their own reference, and ask for clean clock faces.
+- **A shot can be in another place:** scene plans can name one, and the shot editor has "Designed place".
+
+Checked: all 33 shots draw; the place choice saves at phone width on a copy of the data; two real redraws of the Jeepney stop on that copy (Codex), the second after improving the request. New tests in `reference-faults.test.mjs`. Not verified: a real scene plan with the new wording.
+
 ## 2026-12-23: Creative Studio sample pictures (merged 2026-12-23)
 
 `style-thumbnail.ts` drew one undescribed person on a street for every choice. Artwork styles now show two people at a table at home, and 3D worlds show the same two on a street, in the selected style. Still drawn live by the video renderer; no files added. Checked at 390 and 1280 px on a copy of the data. `browser-rendering-style` and `browser-world3d-selectors` still expected 7 styles and failed since Storytime Stickman was merged; both now expect 8 and pass.

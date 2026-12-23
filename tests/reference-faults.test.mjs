@@ -9,6 +9,7 @@ import {stageFacts} from '../app/shared/stick/designs.mjs';
 import {storyLook} from '../app/shared/stick/hints.mjs';
 import {placeKind} from '../app/shared/stick/dressing.mjs';
 import {layTable,setDown} from '../app/shared/stick/placement.mjs';
+import {designProblems} from '../app/shared/stick/design-check.mjs';
 import {stickDesignPrompt,compileStickDesigns} from '../app/server/creative/stick-design.mjs';
 
 const r=(color,...points)=>({type:'rect',color,points,width:0,glow:false}),o=(color,...points)=>({type:'ellipse',color,points,width:0,glow:false});
@@ -52,6 +53,10 @@ test('places are known by name: a mall is lit at night, a closed one is not, a s
   const kind=(name,environment='stage')=>placeKind({environment,place:'p'},[{id:'p',name}]);
   assert.deepEqual(['Mall checkout','Closed checkout','Jeepney stop','Christmas street','Kitchen'].map(n=>kind(n)),['lit','work',null,null,'home']);
   assert.equal(kind('Home gate and doorway','village'),null);assert.equal(kind('Dining','room'),'home');assert.equal(placeKind({environment:'stage'},[]),null);
+});
+test('the roof of a waiting shed is not a table that is too high',()=>{
+  const shapes=[r('#88aacc',-20,-12,20,18),r('#776655',-20,-12,20,0),r('#885522',-2,3.2,2,3.5),r('#664411',-1.9,0,-1.7,3.2),r('#664411',1.7,0,1.9,3.2)],said=name=>designProblems({name,shapes},'place').join();
+  assert.doesNotMatch(said('Jeepney stop'),/too high/);assert.match(said('Kitchen'),/too high/);
 });
 const draft={title:'T',logline:'',characters:[],props:[{id:'jeep',name:'Last jeepney',description:'Leaves'}],environments:[{name:'Jeepney stop',description:'Outside',identity:{id:'e1',fields:{}}}],
   scenes:[{beat:'It leaves',environment:'Jeepney stop',production:{shots:[{stage:stage({objects:[{id:'jeep',model:'jeep',x:0,y:0,scale:1,face:1,riders:[]}],actions:[{subject:'jeep',kind:'drive',start:0,duration:2,targetX:4}]})}]}}]};
