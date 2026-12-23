@@ -10,10 +10,11 @@ import {designKey} from '../../app/shared/stick/designs.mjs';
 const box=color=>({type:'rect',color,points:[-1,0,1,2],width:.1,glow:false});
 const person=id=>({id,type:'human',head:[box('#aa8866')],torso:[box('#335577')]});
 
-export async function stickProject(t,{gate,shots=1,world3d=null,stageOf=stage=>stage,narration='',dialogue=[],others=[]}={}){
+export async function stickProject(t,{gate,shots=1,world3d=null,stageOf=stage=>stage,narration='',dialogue=[],others=[],onPrompt}={}){
   const dir=await mkdtemp(join(tmpdir(),'stick-project-'));
   const routes={default:{provider:'Codex',model:'fixture',reasoning:'default'},overrides:{}};
   const adapter={catalog:async()=>[{id:'fixture',label:'Offline fixture',reasoning:['default']}],generate:async(_route,prompt,schema)=>{
+    onPrompt?.(prompt);
     const reply=result=>({result,actualModel:'fixture',usage:{input:1,output:1,reasoning:null}});
     if(schema.properties.scenes)return reply({title:'Grove',logline:'Mira walks.',storyArc:'She walks on.',script:[],characters:[{name:'Mira',description:'Green coat'},...others],environments:[{name:'Forest',description:'Cedars'}],props:[],
       scenes:[{title:'Walk',seconds:8,beat:'Mira walks.',narration,dialogue,characters:['Mira',...others.map(o=>o.name)],environment:'Forest',sourceIds:[]}]});

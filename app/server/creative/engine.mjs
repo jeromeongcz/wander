@@ -4,6 +4,7 @@ import {withStyle,withoutStyle} from './style-directive.mjs';
 import {speechWarnings} from '../../shared/speech-duration.ts';
 import {invalidArtworkStates} from '../../shared/artwork-planning.ts';
 import {canConfirmStill,stillDecisionBasis,missingMotionDirection} from '../../shared/motion-coverage.ts';
+import {followSelection} from './follow-selection.mjs';
 import {knownWorld} from '../../shared/stick3d/looks.mjs';
 import {renderingStyles} from '../../shared/image-generation-v2.ts';
 import {restyledDraft,plannedShotRefinement,confirmSavedScenePlans,narrativeSchema,scenePlanningSchema,narrativePrompt,scenePlanningPrompt,legacyScenePlanningPrompt,compileNarrative,compileScene,proposeSceneSpeechAllocations,stagedStatus,retainStaging,approveNarrative,scriptFingerprint,recoverNarrativeOutline,missingNarrativeContext,missingNarrativeSchema,missingNarrativePrompt,compileMissingNarrative,cutawayContext,cutawayPrompt,cutawaySchema,compileCutaways,reviewExistingScene,assertSceneSpeech} from './staged.mjs';
@@ -1035,7 +1036,7 @@ export function createCreative({store,publish,adapters=createProviders(),seriesC
           // A staged request already has bounded schema arrays and prompt size. Apply
           // an explicit output cap only to the provider that supports it.
           const outputBudget=stage&&route.provider==='OpenRouter Free'?(stage==='scene-shots'?12000:8000):null;
-          const answer=await adapters[route.provider].generate(route,input,responseSchema,outputBudget,controller.signal);
+          const answer=await adapters[route.provider].generate(route,followSelection(input,c.config),responseSchema,outputBudget,controller.signal);
           // Commit before returning to any parser/compiler, cancellation check,
           // or validation. Every constituent batch response has its own receipt.
           const savedInput=get('SELECT spec,fingerprint FROM creative_job_inputs WHERE job_id=?',job);
