@@ -1,5 +1,5 @@
 import type {ReactNode} from 'react';
-import {AudioLines,MessageCircle,Music,Sparkles,Trees,Volume2} from 'lucide-react';
+import {AudioLines,Clock,MessageCircle,Music,Sparkles,Trees,Volume2} from 'lucide-react';
 import type {Production} from './use-production.ts';
 import {AudioCueCard} from './audio-cue-card.tsx';
 import {SceneFit} from './narration-fit.tsx';
@@ -94,7 +94,7 @@ export function AudioEffectsPanel({production}:{production:Production}){
     <StickSoundsCard production={production}/>
     {audioGroups.filter(([kind])=>kind!=='dialogue').map(([kind,name])=>kindGroup(kind,name))}
     {!!empty.length&&<small className="muted">Nothing planned for: {empty.filter(name=>name!=='Sound Effects').join(', ')||'—'}. Music for the whole project is set in Video Production.</small>}
-    <details className="audio-timing"><summary><strong>Cue timing</strong><span>{duration}s</span></summary>
+    <details className="audio-timing"><summary><i className="audio-group-icon" aria-hidden="true"><Clock size={17}/></i><strong>Cue timing</strong><span>{duration}s</span></summary>
       <div className="v2-audio-timeline" aria-label="Planned audio timeline">
         {preview&&<label className="v2-timeline-scrub">Audio playhead<input type="range" min={0} max={preview.seconds} step={.01} value={Math.min(timelinePosition,preview.seconds)} onChange={e=>seekPreview(Number(e.target.value))}/><span>{timelinePosition.toFixed(2)}s</span></label>}
         {audioGroups.map(([kind])=>{

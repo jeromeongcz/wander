@@ -1,3 +1,4 @@
+import {Footprints} from 'lucide-react';
 import type {Production} from './use-production.ts';
 
 const names={footstep:'Footsteps',door:'Doors',paper:'Paper',phone:'Phone messages',room:'Room tone',outside:'Outdoors',rain:'Rain',engine:'Vehicle engines'} as const;
@@ -7,7 +8,7 @@ export function StickSoundsCard({production}:{production:Production}){
   const {sheet,act,busy}=production,sounds=sheet?.stickSounds;
   if(!sounds)return null;
   const save=(kind:string,assetId:string,gain:number)=>void act('Saving automatic sound','/stick-sounds',{kind,assetId:assetId||null,gain});
-  return <details className="audio-group"><summary><strong>Automatic sounds</strong><span>{Object.keys(sounds.choices).length} of {Object.keys(names).length} chosen</span></summary>
+  return <details className="audio-group"><summary><i className="audio-group-icon" aria-hidden="true"><Footprints size={17}/></i><strong>Automatic sounds</strong><span>{Object.keys(sounds.choices).length} of {Object.keys(names).length} chosen</span></summary>
     <small className="muted">Timed to the picture. A kind with no sound stays silent. You can also use your own or licensed sounds from Assets, Audio.</small>
     {Object.keys(names).some(kind=>!sounds.choices[kind])&&<button type="button" className="primary" disabled={busy} onClick={()=>void act('Adding built-in sounds','/stick-sounds',{builtIn:true})}>Use built-in sounds</button>}
     {sounds.music===false&&<p role="status" className="message">This video has no background music yet. Add a WAV or MP3 you may use in Video Production, under Background music; it is lowered while people speak.</p>}

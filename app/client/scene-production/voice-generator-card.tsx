@@ -1,5 +1,5 @@
 import {useEffect,useState} from 'react';
-import {AudioLines} from 'lucide-react';
+import {Mic} from 'lucide-react';
 import type {Production} from './use-production.ts';
 import {media,shotLabel} from './production-types.ts';
 import {NarratorVoiceCard} from './narrator-voice-card.tsx';
@@ -38,24 +38,28 @@ export function VoiceGeneratorCard({production}:{production:Production}){
     void act(kind==='narration'?'Generating narration':kind==='dialogue'?'Generating dialogs':'Generating voice takes','/audio',{...scope,speechOnly:true,...(kind?{kind}:{})});
   };
   const missingOf=(kind:string)=>missing.filter(item=>item.kind===kind).length;
-  // Lines that already have a recording and no take waiting: speaking them again offers a new take, and the recording keeps playing until it is approved.
-  const again=target.filter(item=>item.hasAudio&&!item.pending);
+  // Lines that already have a recording or a take waiting: speaking them again offers a new take, and the recording in the video keeps playing until it is approved.
+  const again=target.filter(item=>item.hasAudio||item.pending);
   const againOf=(kind:string)=>again.filter(item=>item.kind===kind).length;
   const regenerate=(kind?:'narration'|'dialogue')=>{
     const count=kind?againOf(kind):again.length;if(!count)return;
     const scope=mode==='scene'?{sceneId}:mode==='shot'?{shotId}:mode==='line'?{sequenceId:cue!.id}:{};
+    const waiting=again.filter(item=>item.pending&&(!kind||item.kind===kind)).length;
     const what=kind==='narration'?'narration':kind==='dialogue'?'dialogs':'voice takes';
     setAsking({title:`Regenerate ${count} ${what}?`,confirm:'Regenerate',
-      lines:['Each line is spoken again with its assigned voice. Lines waiting for your review are skipped.','Your current recordings keep playing until you approve the new takes.'],
-      run:()=>void act('Regenerating '+what,'/audio',{...scope,speechOnly:true,regenerate:true,...(kind?{kind}:{})})});
+      lines:['Each line is spoken again with its assigned voice, and the new take waits for your review.',...(waiting?[`${waiting} ${waiting===1?'line is':'lines are'} already waiting for review. The new takes replace them there; the earlier ones stay in each line’s history.`]:[]),'Recordings already in the video keep playing until you approve the new takes.'],
+      run:()=>void act('Regenerating '+what,'/audio',{...scope,speechOnly:true,regenerate:true,includeWaiting:true,...(kind?{kind}:{})})});
   };
   const characters=(sheet.audioPlan?.profiles??[]).filter(profile=>profile.role==='Character').flatMap(profile=>{
     const line=sheet.audio.find(item=>item.kind==='dialogue'&&sheet.audioPlan!.scenes.some(sc=>sc.shots.some(sh=>sh.cues.some(c=>c.id===item.id&&c.identity===profile.identity))));
     return line?[{profile,line}]:[];
   });
   const narrationLine=sheet.audio.find(item=>item.kind==='narration');
-  return <section className="voice-generator-card" aria-label="Voice Generator">
-    <div className="voice-generator-head"><span className="voice-generator-icon"><AudioLines size={20} aria-hidden="true"/></span><div><h3>Voice Generator</h3><p className="muted">Generate narration and dialogue with each line’s assigned voice. Every new take waits for your review.</p></div></div>
+  const toMake=speech.filter(item=>!item.hasAudio&&!item.pending).length,toReview=speech.filter(item=>item.pending).length;
+  const status=!speech.length?'No lines planned':[toMake&&`${toMake} missing`,toReview&&`${toReview} to review`].filter(Boolean).join(' · ')||'All recorded';
+  return <details className="audio-group voice-generator-card" aria-label="Voice Generator">
+    <summary><i className="audio-group-icon" aria-hidden="true"><Mic size={17}/></i><strong>Voice Generator</strong><span>{status}</span></summary>
+    <p className="muted">Generate narration and dialogue with each line’s assigned voice. Every new take waits for your review.</p>
     <OnlineVoicesSwitch production={production}/>
     <NarratorVoiceCard production={production}/>
     {!speech.length?<p className="muted">No narration or dialogue is planned. Add speech to the shot plan first.</p>:<>
@@ -95,8 +99,8 @@ export function VoiceGeneratorCard({production}:{production:Production}){
           <button type="button" disabled={busy||!againOf('dialogue')} onClick={()=>regenerate('dialogue')}>Regenerate dialogs ({againOf('dialogue')})</button>
           <button type="button" disabled={busy||!again.length} onClick={()=>regenerate()}>Regenerate all {again.length} {again.length===1?'take':'takes'}</button>
         </div>
-        <small className="muted">Only missing lines generate. Pending lines and approved recordings are preserved. Change script wording in Creative Studio; review each new take before it plays.</small>
+        <small className="muted">Generate makes only missing lines. Regenerate speaks lines again, including those waiting for review; earlier recordings are kept. Change script wording in Creative Studio; review each new take before it plays.</small>
       </div>:<p className="muted">No narration or dialogue lines are planned for this selection.</p>}
     </>}
-  </section>;
+  </details>;
 }

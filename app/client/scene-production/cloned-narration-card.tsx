@@ -1,16 +1,15 @@
-import {RefreshCw} from 'lucide-react';
-import {media,shotLabel} from './production-types.ts';
+import {ListChecks,RefreshCw,Scissors} from 'lucide-react';
+import {media} from './production-types.ts';
 import type {Production} from './use-production.ts';
 
 /** Speaking a video's lines in a cloned voice, and deciding on what comes back. Nothing here plays in the video until it is approved. */
 export function ClonedNarrationCard({production}:{production:Production}){
-  const {sheet,busy,act,scope,scopedShots,setAsking}=production;
+  const {sheet,busy,act,scope,setAsking}=production;
   if(!sheet)return null;
   const speech=sheet.audio.filter(cue=>cue.kind==='narration'||cue.kind==='dialogue');
   const cloned=speech.filter(cue=>cue.voice.startsWith('clone:'));
   const waiting=speech.filter(cue=>cue.pending);
   const upgrades=sheet.voiceUpgrades??[];
-  if(!cloned.length&&!waiting.length&&!upgrades.length)return null;
   const names=[...new Set(cloned.map(cue=>cue.clone?.name).filter(Boolean))];
   const revoked=cloned.find(cue=>cue.clone?.state==='revoked'),missing=cloned.filter(cue=>!cue.hasAudio&&!cue.pending).length;
   const generate=(body:object)=>void act('Generating narration','/audio',{cloned:true,...body});
@@ -20,7 +19,7 @@ export function ClonedNarrationCard({production}:{production:Production}){
   const words=(id:string)=>sheet.shots.flatMap(shot=>shot.sequences).find(item=>item.id===id)?.description??'';
   const fits=waiting.filter(cue=>!cue.pending!.overlong);
   const approve=async(cues:typeof waiting)=>{for(const cue of cues)await act('Approving narration','/audio-accept',{sequenceId:cue.id,assetId:cue.pending!.assetId});};
-  const long=waiting.length-fits.length;
+  const long=waiting.length-fits.length,untrimmed=waiting.filter(cue=>!cue.pending!.trimmed).length;
   // Lines waiting for review, by scene and then shot, in video order.
   const groups=[...new Set(sheet.shots.map(shot=>shot.sceneId))].map((sceneId,index)=>{
     const inScene=sheet.shots.filter(shot=>shot.sceneId===sceneId);
@@ -30,7 +29,7 @@ export function ClonedNarrationCard({production}:{production:Production}){
   const approveAll=()=>setAsking({title:`Approve all ${waiting.length} lines?`,confirm:`Approve all ${waiting.length}`,
     lines:[`${long} of them ${long===1?'runs':'run'} longer than their time. They are kept at their full length, and the video can’t be exported until you give those lines more time or shorten their words.`,'The recordings they replace stay in each line’s history.'],
     run:()=>void approve(waiting)});
-  return <section className="cloned-card" aria-label="Cloned narration">
+  return <>{(cloned.length>0||upgrades.length>0)&&<section className="cloned-card" aria-label="Cloned narration">
     {upgrades.map(offer=><div key={offer.from} className="cloned-upgrade" role="group" aria-label={`Newer version of ${offer.name}`}>
       <h4>You approved a newer {offer.name}</h4>
       <p className="muted">This video still uses the earlier version. Approved narration will not change if you upgrade. New lines will use the newer voice.</p>
@@ -55,21 +54,22 @@ export function ClonedNarrationCard({production}:{production:Production}){
             <button type="button" disabled={busy} onClick={()=>regenerate('the whole project',{})}>Regenerate whole project</button>
           </div></div></>}
     </>}
-    {waiting.length>0&&<details className="review-toggle">
-      <summary><h4>{waiting.length} {waiting.length===1?'line':'lines'} waiting for review</h4></summary>
-      <div className="cloned-review-head">
+    </section>}
+    <details className="audio-group" aria-label="Waiting for Review">
+      <summary><i className="audio-group-icon" aria-hidden="true"><ListChecks size={17}/></i><strong>Waiting for Review</strong><span>{waiting.length?`${waiting.length} ${waiting.length===1?'line':'lines'}`:'Nothing waiting'}</span></summary>
+      {!waiting.length&&<p className="muted">New recordings you make appear here for you to hear and approve before they play in the video.</p>}
         <div className="audio-cue-actions">
+          <button type="button" disabled={busy||!untrimmed} onClick={()=>void act('Trimming silence','/audio-fit',{waiting:true})}><Scissors size={15} aria-hidden="true"/> Trim Silence ({untrimmed})</button>
           {waiting.length>1&&long>0&&<button type="button" className="primary" disabled={busy} onClick={approveAll}>Approve all {waiting.length}</button>}
           {fits.length>1&&<button type="button" disabled={busy} onClick={()=>void approve(fits)}>Approve all {fits.length} that fit</button>}
-        </div></div>
-      {groups.map(group=><details className="review-scene" key={group.sceneId}>
-        <summary><strong>{group.label}{group.title?` · ${group.title}`:''}</strong><span className="review-count">{group.count}</span></summary>
-        {group.shots.map(item=><details className="review-shot" key={item.shot.id}>
-          <summary><span>{item.label}{item.shot.title?` · ${item.shot.title}`:''}</span><span className="review-count">{item.cues.length}</span></summary>
+        </div>
+      {groups.map(group=><details className="cue-scene" key={group.sceneId}>
+        <summary><strong>{group.label}</strong><span className="cue-plan-summary">{group.title}</span><span className="vi-pill">{group.count}</span></summary>
+        {group.shots.map(item=><details className="cue-shot" key={item.shot.id}>
+          <summary><strong>{item.label}</strong><span className="cue-plan-summary">{item.shot.title}</span><span className="vi-pill">{item.cues.length}</span></summary>
           <ul className="cloned-review">{item.cues.map(cue=>{
             const take=cue.pending!,over=take.slot!==undefined?take.duration-take.slot:0;
             return <li key={cue.id} data-cue={cue.id}>
-              <span className="cue-where">{shotLabel(sheet,cue.shotId)}</span>
               <p className="audio-words">“{words(cue.id)||cue.title}”</p>
               <div className="cloned-take"><span className="muted">In the video{cue.assetId?` · ${cue.duration?.toFixed(1)} s${cue.voiceName?` · ${cue.voiceName}`:''}`:''}</span>
                 {cue.assetId?<audio controls preload="none" src={media(cue.assetId)} aria-label={`${cue.title}: in the video`}/>:<span className="muted">Nothing yet</span>}</div>
@@ -79,11 +79,12 @@ export function ClonedNarrationCard({production}:{production:Production}){
               <div className="audio-cue-actions">
                 <button type="button" className={take.overlong?'':'primary'} disabled={busy} onClick={()=>void act('Approving narration','/audio-accept',{sequenceId:cue.id,assetId:take.assetId})}>{take.overlong?'Approve anyway':'Approve'}</button>
                 <button type="button" disabled={busy} onClick={()=>void act('Rejecting narration','/audio-discard',{sequenceId:cue.id,assetId:take.assetId})}>Reject</button>
+                <button type="button" disabled={busy} onClick={()=>void act('Generating the line again','/audio',{sequenceId:cue.id,speechOnly:true,regenerate:true,includeWaiting:true})}><RefreshCw size={15} aria-hidden="true"/> Generate Again</button>
               </div>
             </li>;})}</ul>
         </details>)}
       </details>)}
-      {scopedShots.length>0&&<small className="muted">A rejected line stays in that line’s recording history, where you can restore it.</small>}
-    </details>}
-  </section>;
+      {waiting.length>0&&<small className="muted">Trim Silence cuts the quiet at the start and end of each line. Untrimmed, rejected and earlier recordings stay in each line’s history.</small>}
+    </details>
+  </>;
 }

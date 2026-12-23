@@ -158,7 +158,7 @@ export function RecordingSourceCard({production}:{production:Production}){
     }catch(e){setError(e instanceof Error?e.message:'Could not upload the recording.');}
     finally{setProgress(null);xhr.current=null;}
   }
-  return <details className="audio-group recording-sources"><summary><strong>Upload a whole recording</strong><span>{sources.length?`${sources.length} uploaded`:'WAV or MP3'}</span></summary>
+  return <details className="audio-group recording-sources"><summary><i className="audio-group-icon" aria-hidden="true"><Upload size={17}/></i><strong>Upload a whole recording</strong><span>{sources.length?`${sources.length} uploaded`:'WAV or MP3'}</span></summary>
     <div className="form">
       <label>Recording<input type="file" accept=".wav,.mp3,audio/wav,audio/mpeg" aria-label="Choose a recording" disabled={busy||!!progress} onChange={event=>setFile(event.target.files?.[0]??null)}/></label>
       <fieldset className="caption-modes"><legend>It covers</legend>

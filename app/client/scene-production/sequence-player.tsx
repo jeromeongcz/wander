@@ -38,7 +38,7 @@ export function SequencePlayer({data,format,seek,onPosition,states,title='Shot P
   const [fullscreenError,setFullscreenError]=useState('');
   const isDraft=!!states&&!data.shots.length;
   const pause=()=>{playing.current=false;setPlaying(false);};
-  const go=(position:number)=>{time.current=position;setAt(position);};
+  const go=(position:number)=>{time.current=position;jumped.current=true;setAt(position);};
   // A recording or video played elsewhere on the page stops the preview and any other one playing.
   useEffect(()=>{
     const stopOthers=(event:Event)=>{
@@ -56,7 +56,8 @@ export function SequencePlayer({data,format,seek,onPosition,states,title='Shot P
     if(point!==undefined){pause();go(point);}
   };
   const canvas=useRef<HTMLCanvasElement>(null);
-  const time=useRef(0), playing=useRef(false);
+  // `jumped`: the playhead was moved, so the sounds go to it. Otherwise the picture follows the sound.
+  const time=useRef(0), playing=useRef(false), jumped=useRef(false);
   const [recording,setRecording]=useState(false);
   // shortcut: records the canvas while it plays, so it takes as long as the video and carries no sound; upgrade to a server render when sound or speed matters.
   const saveVideo=()=>{
@@ -131,11 +132,49 @@ export function SequencePlayer({data,format,seek,onPosition,states,title='Shot P
       const frameReady=!request||Math.abs(request.seconds-seconds)>.04||request.ready;
       return frameReady&&clip.readyState>=2&&!clip.seeking&&Math.abs(clip.currentTime-seconds)<=.04;
     };
-    const pauseAudio=()=>{for(const node of activeAudio.values())node.pause();};
+    // The sounds due now, each with the moment on the timeline where its file would begin.
+    let due:{node:HTMLAudioElement;zero:number}[]=[],lead:HTMLAudioElement|undefined,heldSince=0;
+    const placed=new WeakSet<HTMLAudioElement>();
+    const pauseAudio=()=>{due=[];for(const node of activeAudio.values())node.pause();};
+    /** Where the picture belongs. Moving a sound while it plays is heard as stutter, so the picture waits for it or catches up with it. */
+    const follow=(now:number,expected:number)=>{
+      const running=due.filter(({node})=>!node.paused&&!node.seeking&&node.readyState>=3&&placed.has(node)&&!startingAudio.has(node));
+      const first=running.find(q=>q.node===lead)??running[0];lead=first?.node;
+      if(!first){
+        // A sound that is still starting holds the picture, but never for long.
+        if(!due.length){heldSince=0;return expected;}
+        heldSince||=now;return now-heldSince<3000?time.current:expected;
+      }
+      heldSince=0;const heard=first.zero+first.node.currentTime;
+      return Math.abs(heard-expected)<=.06?expected:Math.max(time.current,heard);
+    };
+    /** One sound at its place in the file. `on` false only fetches it and moves it to its first moment, so it starts on time. */
+    const sound=(used:Set<string>,key:string,src:string,offset:number,t:number,volume:number,on=true)=>{
+      used.add(key);let node=activeAudio.get(key);
+      if(!node){node=new Audio(src);node.preload='auto';activeAudio.set(key,node);}
+      if(!on)node.pause();
+      if(on&&node.ended&&offset>node.duration-.4)return;
+      if(node.readyState>=1&&(jumped.current||!node.seeking)){
+        // A line that comes due a moment late still starts at its first syllable; the picture waits for it.
+        if(Math.abs(node.currentTime-offset)>(jumped.current||!on?.08:.4))node.currentTime=offset;
+        placed.add(node);
+      }
+      node.volume=Math.min(1,Math.max(0,volume));
+      if(!on)return;
+      if(!playing.current){node.pause();return;}
+      node.playbackRate=settings.current.speed;due.push({node,zero:t-offset});
+      if(node.paused&&!startingAudio.has(node)){
+        startingAudio.add(node);
+        void node.play().catch(e=>{
+          if(!gone&&playing.current&&e?.name!=='AbortError')stop('Preview audio could not play. Check browser audio permissions or retry playback.');
+        }).finally(()=>startingAudio.delete(node));
+      }
+    };
     const stop=(message:string)=>{playing.current=false;setPlaying(false);setFailure(message);pauseAudio();};
     const render=(now:number)=>{
       const advancing=playing.current&&last&&!waiting;
-      const elapsed=time.current+(advancing?Math.min(0.1,(now-last)/1000)*settings.current.speed:0);
+      const expected=time.current+(advancing?Math.min(.5,(now-last)/1000)*settings.current.speed:0),elapsed=advancing&&!jumped.current?follow(now,expected):expected;
+      if(playing.current&&settings.current.loop&&elapsed>=data.seconds)jumped.current=true;
       const next=playing.current&&settings.current.loop?elapsed%data.seconds:Math.min(data.seconds,elapsed);
       const t=Math.max(0,Math.min(next,data.seconds-1e-6));
       if(!playing.current&&!waiting&&t===drawn){pauseAudio();last=now;raf=requestAnimationFrame(render);return;}
@@ -200,67 +239,21 @@ export function SequencePlayer({data,format,seek,onPosition,states,title='Shot P
         if(drawn===t){
           drawCaptionAt(ctx,w,h,shot.cues,local,captionLookAt(shot.captionLook??resolveCaptionLook([]),shot as never,local));
         }
-        const used=new Set<string>();
+        const used=new Set<string>();due=[];
         for(const [i,track] of shot.audio.entries()){
           if(next>=data.seconds||local<track.start||local>=track.start+track.duration)continue;
-          const key=shot.id+':'+i;used.add(key);
-          let node=activeAudio.get(key);
-          if(!node){node=new Audio(media(track.src));activeAudio.set(key,node);}
-          const offset=track.offset+local-track.start;node.volume=track.gain*cueEnvelopeGain(track.fade,offset);
-          if(Math.abs(node.currentTime-offset)>.4&&node.readyState>=3)node.currentTime=offset;
-          if(!playing.current){node.pause();continue;}
-          node.playbackRate=settings.current.speed;
-          if(node.paused&&!startingAudio.has(node)){
-            const target=node;startingAudio.add(target);
-            void target.play().catch(e=>{
-              if(!gone&&playing.current&&e?.name!=='AbortError')stop('Preview audio could not play. Check browser audio permissions or retry playback.');
-            }).finally(()=>startingAudio.delete(target));
-          }
+          const offset=track.offset+local-track.start;sound(used,shot.id+':'+i,media(track.src),offset,t,track.gain*cueEnvelopeGain(track.fade,offset));
         }
-        for(const [kind,items] of [['scene',data.master?.sceneCues??[]],['music',data.master?.music??[]]] as const){
-          for(const [i,track] of items.entries()){
-            if(next>=data.seconds||t<track.start||t>=track.start+track.duration)continue;
-            const key='master:'+kind+':'+i;used.add(key);
-            let node=activeAudio.get(key);
-            if(!node){node=new Audio(track.src);activeAudio.set(key,node);}
-            node.volume=Math.min(1,Math.max(0,track.volume));const offset=track.mediaStart+t-track.start;
-            if(Math.abs(node.currentTime-offset)>.4&&node.readyState>=3)node.currentTime=offset;
-            if(!playing.current){node.pause();continue;}
-            node.playbackRate=settings.current.speed;
-          if(node.paused&&!startingAudio.has(node)){
-              const target=node;startingAudio.add(target);
-              void target.play().catch(e=>{
-                if(!gone&&playing.current&&e?.name!=='AbortError')stop('Preview audio could not play. Check browser audio permissions or retry playback.');
-              }).finally(()=>startingAudio.delete(target));
-            }
-          }
-        }
-        // Audio Mixing placements: one element each, at its own level, with the fades the export cuts from the same numbers.
-        for(const track of data.master?.mix??[]){
+        // Project sound: scene sound, music, and Audio Mixing placements with the fades the export cuts from the same numbers.
+        const master=data.master;
+        for(const track of [...(master?.sceneCues??[]).map((q,i)=>({...q,key:'master:scene:'+i,fade:undefined})),...(master?.music??[]).map((q,i)=>({...q,key:'master:music:'+i,fade:undefined})),...(master?.mix??[]).map(q=>({...q,key:'mix:'+q.placementId}))]){
           const soon=t<track.start&&track.start-t<8,on=next<data.seconds&&t>=track.start&&t<track.start+track.duration;if(!soon&&!on)continue;
-          const key='mix:'+track.placementId;used.add(key);
-          let node=activeAudio.get(key);
-          if(!node){node=new Audio(track.src);node.preload='auto';activeAudio.set(key,node);}
-          const offset=track.mediaStart+Math.max(0,t-track.start);
-          // Fetched and moved to its first moment before it is due, so it starts on time.
-          if(node.readyState>=1&&!node.seeking&&Math.abs(node.currentTime-offset)>(node.paused?.03:.2))node.currentTime=offset;
-          node.volume=Math.min(1,Math.max(0,track.volume*cueEnvelopeGain(track.fade,offset)));
-          if(!on||!playing.current){node.pause();continue;}
-          node.playbackRate=settings.current.speed;
-          if(node.paused&&!startingAudio.has(node)){
-            const target=node;startingAudio.add(target);
-            void target.play().catch(e=>{
-              if(!gone&&playing.current&&e?.name!=='AbortError')stop('Preview audio could not play. Check browser audio permissions or retry playback.');
-            }).finally(()=>startingAudio.delete(target));
-          }
+          const offset=track.mediaStart+Math.max(0,t-track.start);sound(used,track.key,track.src,offset,t,track.volume*cueEnvelopeGain(track.fade,offset),on);
         }
-        // Load the next few seconds of recordings ahead of time. Fetching a clip at the moment it should start makes it begin late and then jump.
+        // Load the next few seconds of recordings ahead of time. Fetching a clip at the moment it should start makes it begin late.
         const ahead=shotAt(Math.min(t+8,data.seconds-1e-6));
-        for(const [i,track] of (ahead?.audio??[]).entries()){
-          const key=ahead!.id+':'+i;if(used.has(key))continue;
-          if(!activeAudio.has(key)){const warm=new Audio();warm.preload='auto';warm.src=media(track.src);warm.load();activeAudio.set(key,warm);}
-          used.add(key);
-        }
+        for(const [i,track] of (ahead?.audio??[]).entries())if(!used.has(ahead!.id+':'+i)&&t<ahead!.playStart+track.start)sound(used,ahead!.id+':'+i,media(track.src),track.offset,t,track.gain,false);
+        jumped.current=false;
         for(const [key,node] of activeAudio)if(!used.has(key)){node.pause();activeAudio.delete(key);node.removeAttribute('src');node.load();}
         if(!lastText||now-lastText>70||next>=data.seconds){
           setAt(next);setCaption(shot.cues.filter(c=>local>=c.start&&local<c.end).map(c=>c.text).join(' · '));lastText=now;

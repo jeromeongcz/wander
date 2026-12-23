@@ -1,4 +1,5 @@
 import {useState} from 'react';
+import {SlidersHorizontal} from 'lucide-react';
 import type {Production} from './use-production.ts';
 
 const kinds=[['narration','Narration'],['dialogue','Character dialogue'],['ambience','Ambience'],['sound','Sound effects']] as const;
@@ -15,7 +16,7 @@ export function SoundLevelsCard({production}:{production:Production}){
   const shown=(kind:string)=>draft[kind]??saved(kind);
   const changed=present.filter(([kind])=>shown(kind)!==saved(kind));
   const save=async()=>{for(const [kind] of changed)await act('Saving sound level','/audio-levels',{kind,gain:shown(kind)/100});setDraft({});};
-  return <details className="audio-group sound-levels"><summary><strong>Sound levels</strong><span>{present.map(([kind])=>saved(kind)+'%').join(' · ')}</span></summary>
+  return <details className="audio-group sound-levels"><summary><i className="audio-group-icon" aria-hidden="true"><SlidersHorizontal size={17}/></i><strong>Sound levels</strong><span>{present.map(([kind])=>saved(kind)+'%').join(' · ')}</span></summary>
     <div className="form">
       {present.map(([kind,name])=><label key={kind}>{name}
         <input type="range" aria-label={name+' level'} min={limits[kind]![0]} max={limits[kind]![1]} step={5} value={shown(kind)} disabled={busy} onChange={event=>setDraft({...draft,[kind]:Number(event.target.value)})}/>

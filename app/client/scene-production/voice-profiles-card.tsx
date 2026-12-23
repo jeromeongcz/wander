@@ -1,4 +1,5 @@
 import {useState} from 'react';
+import {UserRound} from 'lucide-react';
 import type {Production} from './use-production.ts';
 import type {VoiceProfile} from '../../shared/audio-prompt.ts';
 
@@ -27,7 +28,7 @@ export function VoiceProfilesCard({production}:{production:Production}){
   const plan=production.sheet?.audioPlan;
   if(!plan?.profiles.length)return null;
   const cues=plan.scenes.flatMap(scene=>scene.shots.flatMap(shot=>shot.cues));
-  return <details className="audio-group voice-profiles"><summary><strong>Voice profiles</strong><span>{plan.profiles.map(item=>item.id).join(' · ')}</span></summary>
+  return <details className="audio-group voice-profiles"><summary><i className="audio-group-icon" aria-hidden="true"><UserRound size={17}/></i><strong>Voice profiles</strong><span>{plan.profiles.map(item=>item.id).join(' · ')}</span></summary>
     <div className="form">
       {plan.profiles.map(profile=>{const cue=cues.find(item=>item.identity===profile.identity);
         return cue?<ProfileForm key={profile.identity+JSON.stringify([profile.description,profile.style,profile.emotion,profile.pronunciations])} production={production} profile={profile} cueId={cue.id}/>:null;})}

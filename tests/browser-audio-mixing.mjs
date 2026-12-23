@@ -21,6 +21,7 @@ test('music is uploaded, dropped, trimmed on its waveform, laid over shots and h
   const dismiss=async()=>{const d=page.getByRole('dialog',{name:'Approve this shot'});if(await d.waitFor({timeout:5000}).then(()=>true,()=>false))await d.getByRole('button',{name:'Close'}).click();};
   await dismiss();await page.getByRole('navigation',{name:'Production steps'}).getByRole('button',{name:/Scene Production/}).click();await dismiss();
   await page.getByRole('group',{name:'Production workspaces'}).getByRole('button',{name:'Audio',exact:true}).click();
+  await page.getByRole('group',{name:'Waiting for Review',exact:true}).getByText('Nothing waiting').waitFor();// always listed, even when empty
   const card=page.locator('details.audio-mixing');await card.waitFor();if(!await card.evaluate(e=>e.open))await card.locator('summary').click();
   const placements=async()=>(await f.ok(`/projects/${f.id}/sequences`)).placements,shot=async name=>{if(process.env.ACCEPT_OUT)await page.screenshot({path:process.env.ACCEPT_OUT+'/mix-'+name+'.png'});};
 
@@ -66,6 +67,18 @@ test('music is uploaded, dropped, trimmed on its waveform, laid over shots and h
   await page.waitForFunction(()=>window.__made.filter(a=>!a.paused&&/api\/assets/.test(a.src)&&a.currentTime>1).length>=4,null,{timeout:20_000});
   const playing=await page.evaluate(()=>window.__made.filter(a=>!a.paused).map(a=>({volume:+a.volume.toFixed(2),at:a.currentTime})));assert.ok(playing.length>=4,'all four play together');assert.ok(playing.some(p=>p.volume===.25),'the changed volume is used');
   await page.locator('[aria-label="Sequence preview"] button[aria-label="Pause"]').click();
+
+  // A slow phone draws only four pictures a second. The picture follows the sound; the sound is never pulled back to it, which is heard as stutter.
+  const player=page.locator('[aria-label="Sequence preview"]'),clock=()=>page.evaluate(()=>+document.querySelector('[aria-label="Playback time"]').textContent.split(' / ')[0]);
+  await page.evaluate(()=>{window.__raf=window.requestAnimationFrame;window.requestAnimationFrame=cb=>setTimeout(()=>cb(performance.now()),250);
+    const P=HTMLMediaElement.prototype,own=Object.getOwnPropertyDescriptor(P,'currentTime');window.__jumps=0;Object.defineProperty(P,'currentTime',{configurable:true,get:own.get,set(v){if(!this.paused)window.__jumps++;own.set.call(this,v);}});});
+  await player.getByLabel('Preview position').fill('0');await player.getByRole('button',{name:'Play',exact:true}).click();await page.waitForTimeout(5000);
+  const slow={jumps:await page.evaluate(()=>window.__jumps),clock:await clock()};
+  assert.equal(slow.jumps,0,'no sound is moved while it plays: '+JSON.stringify(slow));assert.ok(slow.clock>3.5,'the picture keeps up with the sound: '+JSON.stringify(slow));
+  // Moving the slider while it plays does move the sound.
+  await player.getByLabel('Preview position').fill('1');await page.waitForTimeout(700);const moved=await clock();assert.ok(moved>=1&&moved<3,'the slider moves the picture and the sound together: '+moved);
+  await page.evaluate(()=>{window.requestAnimationFrame=window.__raf;});
+  if(await player.getByRole('button',{name:'Pause',exact:true}).count())await player.getByRole('button',{name:'Pause',exact:true}).click();
 
   // A timing change leaves a placement too long for its shot: it is pointed out and can be put right.
   const db=new DatabaseSync(join(f.dir,'wanderer.sqlite'));db.prepare('UPDATE audio_placements SET start=3.5 WHERE id=?').run(after[3].id);db.close();await page.reload({waitUntil:'domcontentloaded'});await dismiss();

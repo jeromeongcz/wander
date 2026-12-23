@@ -2678,8 +2678,11 @@ details.vi-card>summary{flex-wrap:wrap}details.vi-card>summary .vi-title{flex:1 
 .motion-actions{display:flex;flex-wrap:wrap;gap:8px}
 .audio-group,.audio-timing{border:1px solid var(--border);border-radius:var(--radius-control);padding:6px 10px;min-width:0}
 .audio-group>summary,.audio-timing>summary{display:flex;justify-content:space-between;gap:8px;align-items:center;min-height:36px;cursor:pointer}
+.audio-group>summary strong,.audio-timing>summary strong{margin-right:auto;text-align:left}
 .audio-group>summary span,.audio-timing>summary span{color:var(--muted);font-size:12px}
 .audio-group[open]{display:grid;gap:8px}
+/* Newer browsers wrap an open section's content in one box, so the spacing is passed on to it. */
+.audio-group[open]::details-content,.cue-scene[open]::details-content,.cue-shot[open]::details-content{display:grid;grid-template-columns:minmax(0,1fr);gap:inherit}
 .audio-cue{display:grid;gap:6px;min-width:0;padding:8px 0;border-top:1px solid var(--border)}
 .audio-cue audio{width:100%;max-width:420px}
 .audio-cue-head{display:flex;justify-content:space-between;gap:8px;align-items:center}
@@ -3136,7 +3139,6 @@ button.danger{border-color:var(--bad);color:var(--bad)}
 /* A cloned voice in Audio & Effects: generate, then review. */
 .cloned-card{display:grid;grid-template-columns:minmax(0,1fr);gap:10px;min-width:0;margin:10px 0;padding:12px;border:1px solid var(--border);border-radius:var(--radius-card)}
 .cloned-card h4,.cloned-card p{margin:0}
-.cloned-review-head{display:flex;flex-wrap:wrap;gap:8px;align-items:center;justify-content:space-between}
 .cloned-review{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:minmax(0,1fr);gap:10px}
 .cloned-review>li{display:grid;grid-template-columns:minmax(0,1fr);gap:10px;min-width:0;padding:10px;border:1px solid var(--border);border-radius:var(--radius-card);overflow-wrap:anywhere}
 .cloned-take{display:grid;grid-template-columns:minmax(0,1fr);gap:4px;min-width:0;font-size:12px}
@@ -3415,11 +3417,10 @@ dialog.shot-prompt-dialog.unified-prompt-dialog .dialog-actions .primary{min-wid
   .motion-effect-settings summary small{display:block;margin:4px 0 0}
 }
 /* One speech line at a time in Scene Editor; the saved cue remains the source of truth. */
-.voice-generator-card{display:grid;gap:14px;min-width:0;padding:18px;border:1px solid var(--border);border-radius:var(--radius-card);background:var(--surface-top)}
-.voice-generator-head{display:flex;align-items:flex-start;gap:12px;min-width:0}
-.voice-generator-head h3,.voice-generator-head p,.voice-generator-line p{margin:0}
-.voice-generator-head h3{font-size:18px}
-.voice-generator-icon{flex:none;display:grid;place-items:center;width:38px;height:38px;border-radius:12px;color:var(--accent);background:color-mix(in srgb,var(--accent) 17%,transparent)}
+.voice-generator-card{color:inherit;font-size:inherit}
+.voice-generator-card>summary{font-size:12px}
+.voice-generator-card[open]{gap:10px}
+.voice-generator-card>p,.voice-generator-line p{margin:0}
 .voice-generator-card label{display:grid;gap:5px;min-width:0}
 .voice-generator-card select{width:100%;min-width:0}
 .voice-generator-line,.voice-generator-review{display:grid;gap:12px;min-width:0}
@@ -3430,7 +3431,7 @@ dialog.shot-prompt-dialog.unified-prompt-dialog .dialog-actions .primary{min-wid
 .voice-generator-review{padding:12px;border:1px solid var(--border);border-radius:10px}
 .voice-generator-review audio{width:100%;min-width:0}
 .voice-generator-card>.muted,.voice-generator-line>.muted{font-size:13px}
-@media(max-width:600px){.voice-generator-card{padding:14px}.voice-generator-line{padding:12px}.voice-generator-head h3{font-size:16px}}
+@media(max-width:600px){.voice-generator-line{padding:12px}}
 .voice-generator-targets{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,180px),1fr));gap:10px}
 .voice-generator-assign{display:flex;align-items:end;gap:10px;flex-wrap:wrap}
 .voice-generator-assign label{flex:1 1 240px}
@@ -3649,31 +3650,7 @@ dialog.story-suggest[open]{position:fixed;inset:auto 12px 12px auto;z-index:60;b
 .voice-picker-fields select{width:100%;min-width:0;text-transform:none;letter-spacing:0;font-size:14px}
 @media(min-width:520px){.voice-picker-fields{grid-template-columns:minmax(0,.8fr) minmax(0,1.2fr)}.voice-picker-fields .voice-picker-empty{grid-column:1/-1}}
 
-/* Lines waiting for review, folded by default: the list, then each scene, then each shot */
-.review-toggle{border:1px solid var(--border);border-radius:14px;padding:4px 12px 12px;background:var(--surface);min-width:0}
-.review-toggle>summary,.review-scene>summary,.review-shot>summary{display:flex;align-items:center;justify-content:space-between;gap:10px;cursor:pointer;list-style:none;min-width:0}
-.review-toggle>summary::-webkit-details-marker,.review-scene>summary::-webkit-details-marker,.review-shot>summary::-webkit-details-marker{display:none}
-.review-toggle>summary{padding:10px 0}.review-toggle>summary h4{margin:0}
-.review-toggle>summary::after,.review-scene>summary::after,.review-shot>summary::after{content:"+";flex:none;display:grid;place-items:center;width:24px;height:24px;border-radius:50%;background:var(--control);font-size:16px;line-height:1}
-.review-toggle[open]>summary::after,.review-scene[open]>summary::after,.review-shot[open]>summary::after{content:"\2212"}
-.review-toggle>summary h4{flex:1}
-.review-scene{margin-top:8px;border:1px solid var(--border);border-radius:12px;padding:2px 10px 10px;background:color-mix(in srgb,var(--accent) 5%,var(--surface))}
-.review-scene>summary{padding:10px 0}
-.review-shot{margin-top:6px;border:1px solid var(--border);border-radius:10px;padding:2px 10px 8px}
-.review-shot>summary{padding:8px 0;font-size:14px}
-.review-scene>summary>strong,.review-shot>summary>span:first-child{flex:1;min-width:0;overflow-wrap:anywhere}
-.review-count{flex:none;margin-left:auto;padding:1px 9px;border-radius:999px;border:1px solid color-mix(in srgb,var(--accent) 45%,var(--border));color:var(--accent);font-size:12px}
-.review-toggle .cloned-review{margin:0;padding:0;list-style:none}
-.review-toggle .cloned-review-head{margin:2px 0 6px}
-
-.review-toggle .cloned-review .cue-where{display:none}
-
-/* A compact top of the Voice Generator: header, online switch, narrator delivery */
-.sequence-production-panel .voice-generator-card{gap:10px;padding:12px}
-.sequence-production-panel .voice-generator-head{gap:10px}
-.sequence-production-panel .voice-generator-icon{width:30px;height:30px;border-radius:10px}
-.sequence-production-panel .voice-generator-head h3{font-size:16px}
-.sequence-production-panel .voice-generator-head p{font-size:12.5px;line-height:1.35}
+/* A compact top of the Voice Generator: online switch, narrator delivery */
 .sequence-production-panel .online-voices-switch{align-items:center;padding:6px 10px;margin:0;gap:8px}
 .sequence-production-panel .online-voices-switch input{margin:0}
 .sequence-production-panel .online-voices-switch strong{font-size:14px}
