@@ -79,11 +79,6 @@ export function VoiceGeneratorCard({production}:{production:Production}){
           <button type="button" disabled={busy||!missingOf('dialogue')||!!blocked.length} onClick={()=>generate('dialogue')}>Generate dialogs ({missingOf('dialogue')})</button>
           <button type="button" className="primary" disabled={busy||!missing.length||!!blocked.length} onClick={()=>generate()}>Generate {missing.length} missing voice {missing.length===1?'take':'takes'}</button>
         </div>
-        {pending.length>0&&<div className="voice-generator-review"><strong>New takes waiting for review</strong>{pending.map(item=><div className="voice-generator-pending" key={item.id}><span>{shotLabel(sheet,item.shotId)} · {item.title} · {item.pending!.duration.toFixed(2)}s{item.pending!.overlong?' · longer than planned':''}</span>
-          <audio controls preload="none" src={media(item.pending!.assetId)} aria-label={'New voice take for '+item.title}/>
-          <div className="audio-cue-actions"><button type="button" disabled={busy} onClick={()=>void act('Approving voice take','/audio-accept',{sequenceId:item.id,assetId:item.pending!.assetId})}>Approve take</button>
-            <button type="button" disabled={busy} onClick={()=>void act('Rejecting voice take','/audio-discard',{sequenceId:item.id,assetId:item.pending!.assetId})}>Reject take</button></div>
-        </div>)}</div>}
         <small className="muted">Only missing lines generate. Pending lines and approved recordings are preserved. Change script wording in Creative Studio; review each new take before it plays.</small>
       </div>:<p className="muted">No narration or dialogue lines are planned for this selection.</p>}
     </>}

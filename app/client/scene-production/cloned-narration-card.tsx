@@ -21,6 +21,12 @@ export function ClonedNarrationCard({production}:{production:Production}){
   const fits=waiting.filter(cue=>!cue.pending!.overlong);
   const approve=async(cues:typeof waiting)=>{for(const cue of cues)await act('Approving narration','/audio-accept',{sequenceId:cue.id,assetId:cue.pending!.assetId});};
   const long=waiting.length-fits.length;
+  // Lines waiting for review, by scene and then shot, in video order.
+  const groups=[...new Set(sheet.shots.map(shot=>shot.sceneId))].map((sceneId,index)=>{
+    const inScene=sheet.shots.filter(shot=>shot.sceneId===sceneId);
+    const shots=inScene.map((shot,at)=>({shot,label:'Shot '+(at+1),cues:waiting.filter(cue=>cue.shotId===shot.id)})).filter(item=>item.cues.length);
+    return {sceneId,label:'Scene '+(index+1),title:inScene[0]?.sceneTitle??'',shots,count:shots.reduce((n,item)=>n+item.cues.length,0)};
+  }).filter(group=>group.shots.length);
   const approveAll=()=>setAsking({title:`Approve all ${waiting.length} lines?`,confirm:`Approve all ${waiting.length}`,
     lines:[`${long} of them ${long===1?'runs':'run'} longer than their time. They are kept at their full length, and the video can’t be exported until you give those lines more time or shorten their words.`,'The recordings they replace stay in each line’s history.'],
     run:()=>void approve(waiting)});
@@ -49,28 +55,35 @@ export function ClonedNarrationCard({production}:{production:Production}){
             <button type="button" disabled={busy} onClick={()=>regenerate('the whole project',{})}>Regenerate whole project</button>
           </div></div></>}
     </>}
-    {waiting.length>0&&<>
-      <div className="cloned-review-head"><h4>{waiting.length} {waiting.length===1?'line':'lines'} waiting for review</h4>
+    {waiting.length>0&&<details className="review-toggle">
+      <summary><h4>{waiting.length} {waiting.length===1?'line':'lines'} waiting for review</h4></summary>
+      <div className="cloned-review-head">
         <div className="audio-cue-actions">
           {waiting.length>1&&long>0&&<button type="button" className="primary" disabled={busy} onClick={approveAll}>Approve all {waiting.length}</button>}
           {fits.length>1&&<button type="button" disabled={busy} onClick={()=>void approve(fits)}>Approve all {fits.length} that fit</button>}
         </div></div>
-      <ul className="cloned-review">{waiting.map(cue=>{
-        const take=cue.pending!,over=take.slot!==undefined?take.duration-take.slot:0;
-        return <li key={cue.id} data-cue={cue.id}>
-          <span className="cue-where">{shotLabel(sheet,cue.shotId)}</span>
-          <p className="audio-words">“{words(cue.id)||cue.title}”</p>
-          <div className="cloned-take"><span className="muted">In the video{cue.assetId?` · ${cue.duration?.toFixed(1)} s${cue.voiceName?` · ${cue.voiceName}`:''}`:''}</span>
-            {cue.assetId?<audio controls preload="none" src={media(cue.assetId)} aria-label={`${cue.title}: in the video`}/>:<span className="muted">Nothing yet</span>}</div>
-          <div className="cloned-take" data-new><span className="muted">New · {take.duration.toFixed(1)} s{take.voiceName?` · ${take.voiceName}`:''}</span>
-            <audio controls preload="none" src={media(take.assetId)} aria-label={`${cue.title}: new`}/></div>
-          {take.overlong&&<p className="cloned-long" role="note">Too long by {over.toFixed(1)} s. It is kept at its full length. If you approve it, the video can’t be exported until you give this line more time or shorten its words.</p>}
-          <div className="audio-cue-actions">
-            <button type="button" className={take.overlong?'':'primary'} disabled={busy} onClick={()=>void act('Approving narration','/audio-accept',{sequenceId:cue.id,assetId:take.assetId})}>{take.overlong?'Approve anyway':'Approve'}</button>
-            <button type="button" disabled={busy} onClick={()=>void act('Rejecting narration','/audio-discard',{sequenceId:cue.id,assetId:take.assetId})}>Reject</button>
-          </div>
-        </li>;})}</ul>
+      {groups.map(group=><details className="review-scene" key={group.sceneId}>
+        <summary><strong>{group.label}{group.title?` · ${group.title}`:''}</strong><span className="review-count">{group.count}</span></summary>
+        {group.shots.map(item=><details className="review-shot" key={item.shot.id}>
+          <summary><span>{item.label}{item.shot.title?` · ${item.shot.title}`:''}</span><span className="review-count">{item.cues.length}</span></summary>
+          <ul className="cloned-review">{item.cues.map(cue=>{
+            const take=cue.pending!,over=take.slot!==undefined?take.duration-take.slot:0;
+            return <li key={cue.id} data-cue={cue.id}>
+              <span className="cue-where">{shotLabel(sheet,cue.shotId)}</span>
+              <p className="audio-words">“{words(cue.id)||cue.title}”</p>
+              <div className="cloned-take"><span className="muted">In the video{cue.assetId?` · ${cue.duration?.toFixed(1)} s${cue.voiceName?` · ${cue.voiceName}`:''}`:''}</span>
+                {cue.assetId?<audio controls preload="none" src={media(cue.assetId)} aria-label={`${cue.title}: in the video`}/>:<span className="muted">Nothing yet</span>}</div>
+              <div className="cloned-take" data-new><span className="muted">New · {take.duration.toFixed(1)} s{take.voiceName?` · ${take.voiceName}`:''}</span>
+                <audio controls preload="none" src={media(take.assetId)} aria-label={`${cue.title}: new`}/></div>
+              {take.overlong&&<p className="cloned-long" role="note">Too long by {over.toFixed(1)} s. It is kept at its full length. If you approve it, the video can’t be exported until you give this line more time or shorten its words.</p>}
+              <div className="audio-cue-actions">
+                <button type="button" className={take.overlong?'':'primary'} disabled={busy} onClick={()=>void act('Approving narration','/audio-accept',{sequenceId:cue.id,assetId:take.assetId})}>{take.overlong?'Approve anyway':'Approve'}</button>
+                <button type="button" disabled={busy} onClick={()=>void act('Rejecting narration','/audio-discard',{sequenceId:cue.id,assetId:take.assetId})}>Reject</button>
+              </div>
+            </li>;})}</ul>
+        </details>)}
+      </details>)}
       {scopedShots.length>0&&<small className="muted">A rejected line stays in that line’s recording history, where you can restore it.</small>}
-    </>}
+    </details>}
   </section>;
 }
