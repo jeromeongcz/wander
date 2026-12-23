@@ -1,3 +1,17 @@
+## 2026-12-23: Storytime Stickman, a style for family-drama videos (branch, not merged)
+
+Asked for after studying a reference video. Own designs; nothing of the reference's characters, name or story is used.
+
+- **Style:** `Storytime Stickman`, the eighth artwork style. People come from the character descriptions (`hints.mjs`), drawn by `art/storytime.mjs`: large round heads, ink limbs, shading, patterned clothes. `paint.mjs` is a new 2D canvas painter for shading, patterns and wood grain; the other styles still use the Three.js renderer.
+- **Rooms:** a painted home when a room has no design, a cloth-covered table in front whenever things lie on a table (a designed place's own table is then left out), papers lying flat, window light, lamp light at night, dust, dark corners. Best with the 3D world Off; it also works in the 3D worlds.
+- **Camera:** always drifts and leans in; opens on everyone and cuts to the speaker from the second line.
+- **Close-ups:** inserts `notebook`, `calendar` and phone layout `call`, each with a moving hand, in every style. **Transition:** `Flash to white`.
+- **Captions:** preset `Storytime`, used by default with this style; a saved caption style still wins.
+- **Sound:** exports in this style are levelled to -14 LUFS. No music is included.
+- **Requests:** scene planning and place/object design requests carry guidance for this style. No AI request was sent, so their effect is not verified.
+
+Checked: export matches preview within 1% (2D and 3D); a 26 s sample from project recordings at -14.1 LUFS; style switch, captions and calendar editor at phone width on a copy of the data; new tests in `storytime.test.mjs` and `storytime-export.test.mjs`. Drawing takes 34-40 ms a frame at 720x1280. Not checked: sound by ear, a real phone. Failing the same way on `main`: `browser-captions-editor` (approval popup), and discovery, legacy-project and media-candidate tests (Windows file locks). Clip-export and one planned-motion test also fail, as recorded earlier. The whole test suite was not run to the end, because the file-lock tests hang it.
+
 ## Better 3D worlds, and AI requests that follow the selection (branch feature/better-3d-worlds, NOT merged, NOT pushed)
 
 - **Generating and regenerating follow the selected artwork style and 3D world** (`follow-selection.mjs`): applied where every planning, design and refinement request is sent. A plan written under another style kept that style's words ("pale circular faces, simple stick limbs", "Bold Line Stickman technique"), which contradicted the selection; those clauses are left out, and the 3D world, which was never mentioned when designing places and props, is stated. Narration and dialogue are never touched, and a request with nothing to correct is sent as before. Switching style also updates the saved art direction. The AI confirmations for scripts, scenes and references name what will be followed.
