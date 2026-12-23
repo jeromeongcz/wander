@@ -1,4 +1,4 @@
-## 2026-12-23: Faults found in the "Before Midnight" references, and what caused them (branch fix/reference-faults, not merged)
+## 2026-12-23: Faults found in the "Before Midnight" references, and what caused them (merged 2026-12-23)
 
 The first project made in Storytime Stickman showed them. Saved data is unchanged; it is drawn right now, and the requests that produced it are corrected.
 
