@@ -29,11 +29,11 @@ function element(raw,fail,at,modelIds){
 }
 
 const aspectOf=(w,h)=>w/h;
-const cardSize={document:(wide)=>wide?[130,88]:[100,130],phone:()=>[56,112],sign:()=>[110,44],card:(wide)=>wide?[130,88]:[100,120]};
+const cardSize={document:(wide)=>wide?[130,112]:[100,130],phone:()=>[56,112],sign:()=>[110,44],card:(wide)=>wide?[130,88]:[100,120]};
 const words=t=>String(t??'').trim().split(/\s+/).filter(Boolean).length;
 /** Rough text width in card units: good enough to refuse text that cannot fit, checked again by eye in the samples. */
-const widthOf=(t,size,bold)=>String(t).length*size*(bold?.6:.55);
-const linesFor=(t,size,bold,max)=>{let n=1,line=0;for(const w of String(t).split(/\s+/)){const cw=widthOf(w+' ',size,bold);if(line&&line+cw>max){n++;line=cw;}else line+=cw;}return n;};
+const widthOf=(t,size,bold)=>String(t).length*size*(bold?.66:.58);
+const linesFor=(t,size,bold,max)=>{let n=1,line=0;for(const w of String(t).split(/\s+/)){const cw=widthOf(w,size,bold),sp=line?widthOf(' ',size,bold):0;if(line&&line+sp+cw>max){n++;line=cw;}else line+=sp+cw;}return n;};
 
 /** The cleaned inserts of a stage, or a refusal naming the shot. Fit, contrast and reading time are checked here; size on screen is checked by `readability`. */
 export function validateInserts(raw,{seconds,title='',modelIds}={}){
@@ -91,17 +91,22 @@ const ink='#2a2630',muted='#6b655a';
 const wrapN=(t,size,bold,max)=>linesFor(t,size,bold,max);
 const text1=(x,y,t,size,color,{bold=false,align='left',max=80,lines=1}={})=>({kind:'text',x,y,text:t,size,color,weight:bold?'bold':'normal',align,maxWidth:max,maxLines:lines});
 const rowsOf=(o,x,y,w,gap,size)=>(o.rows??[]).flatMap((r,i)=>[
-  text1(x,y+i*gap,r.label,size-1,muted,{max:w*.36}),text1(x+w,y+i*gap,r.value,size,ink,{bold:true,align:'right',max:w*.6}),
+  text1(x,y+i*gap,r.label,size-1,muted,{max:w*.3}),text1(x+w,y+i*gap,r.value,size,ink,{bold:true,align:'right',max:w*.68}),
   {kind:'line',x,y:y+i*gap+gap*.3,x2:x+w,y2:y+i*gap+gap*.3,color:'#d9d2c0',lineWidth:.3,dash:true}]);
 /** The drawable elements of an insert in card units and the card's size. Presets are generators; custom uses its own items. `wide` is a landscape frame. */
 export function expand(o,wide=true){
   if(o.preset==='custom')return {size:o.size,items:o.items};
-  const [w,h]=cardSize[o.preset](wide);
+  let [w,h]=cardSize[o.preset](wide);
+  // A paper is only as tall as what is written on it, up to its full size.
+  if(o.preset==='document'||(o.preset==='card'&&!o.model)){
+    const top=o.preset==='document'?(wide?30:34):34,gap=o.preset==='document'?(wide?10:12):10,n=o.rows?.length??0,note=o.text?4+linesFor(o.text,6,false,w-20)*7.5:0;
+    h=Math.min(h,Math.max(56,top+n*gap+note+(o.stamp?26:8)));
+  }
   const stamp=o.stamp?[{kind:'stamp',x:w-32,y:h-20,text:o.stamp,size:h>100?11:9,color:'#c0392b',angle:-14}]:[];
   if(o.preset==='document'){
-    const gap=wide?10:12,sz=wide?7:7,top=wide?30:34;
+    const gap=wide?10:12,sz=6.5,top=wide?30:34;
     return {size:[w,h],items:[{kind:'rect',x:0,y:0,w,h,radius:2,fill:o.paper??'#fbf7ea',stroke:'#b8ad94',lineWidth:.6},
-      text1(w/2,wide?13:15,o.title??'',9,ink,{bold:true,align:'center',max:w-16}),{kind:'line',x:8,y:wide?19:21,x2:w-8,y2:wide?19:21,color:ink,lineWidth:.6},
+      text1(w/2,wide?13:15,o.title??'',7.5,ink,{bold:true,align:'center',max:w-16}),{kind:'line',x:8,y:wide?19:21,x2:w-8,y2:wide?19:21,color:ink,lineWidth:.6},
       ...rowsOf(o,10,top,w-20,gap,sz),
       ...(o.text?[text1(10,top+(o.rows?.length??0)*gap+(o.rows?.length?4:0),o.text,6,ink,{max:w-20,lines:wide?3:5})]:[]),...stamp]};
   }
@@ -115,9 +120,8 @@ export function expand(o,wide=true){
     }
     if(layout==='post'){
       items.push(text1(8,y+5,o.author??'',5,'#1c1c1e',{bold:true,max:sw-10}),
-        o.model?{kind:'model',model:o.model,x:6,y:y+9,w:sw-6,h:36,bg:'#eef0f4'}:{kind:'rect',x:6,y:y+9,w:sw-6,h:36,radius:2,fill:'#dfe4ec'},
-        text1(8,y+54,o.text??'',4.6,'#1c1c1e',{max:sw-10,lines:5}),text1(8,y+54+(wrapN(o.text??'',4.6,false,sw-10)*5.6)+4,o.stats??'',4.2,muted,{max:sw-10}));
-      y=y+54+(wrapN(o.text??'',4.6,false,sw-10)*5.6)+8;
+        ...(o.model?[{kind:'model',model:o.model,x:6,y:y+9,w:sw-6,h:36,bg:'#eef0f4'}]:[]),
+        text1(8,y+(o.model?54:12),o.text??'',4.6,'#1c1c1e',{max:sw-10,lines:5}),text1(8,y+(o.model?54:12)+(wrapN(o.text??'',4.6,false,sw-10)*5.6)+4,o.stats??'',4.2,muted,{max:sw-10}));
     }
     if(layout==='comments'){
       for(const c of o.comments??[]){const n=linesFor(c.text,4.4,false,sw-14);
@@ -155,6 +159,7 @@ export function checkLayout(o,wide=true){
     let back='#ffffff';for(let j=0;j<i;j++){const b=items[j];if(b.kind==='rect'&&b.fill&&it.x>=b.x-.01&&it.x<=b.x+b.w+.01&&it.y>=b.y&&it.y<=b.y+b.h)back=b.fill;}
     if(contrast(it.color,back)<4.5)problems.push(`the text "${String(it.text).slice(0,24)}…" has too little contrast (${contrast(it.color,back).toFixed(1)}, needs 4.5).`);
   });
+  for(const it of items)if(it.kind==='stamp'&&it.y-it.size*.75<bottom+3)problems.push(`the stamp "${it.text}" would cover the text; use fewer or shorter rows.`);
   if(bottom>ch-3)problems.push('there is more text than the card can hold; use fewer or shorter rows.');
   return {problems};
 }
