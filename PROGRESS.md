@@ -1,7 +1,7 @@
 ## Plan: 3D Stickman styles, v2 full 3D scene (branch docs/stylized-3d-stickman-plan)
 
 - Documentation only: `docs/superpowers/plans/2026-12-23-stylized-3d-stickman.md`. v1 (lit figures in flat scenery) was replaced after an outside review, which I checked against the code: the stage data is one-dimensional, so flat scenery cannot give depth, and a saved-design character bypasses the style variant in `buildStage`. v2 is a separate 3D engine with eight looks, 2D and 3D kept apart in the Creative Studio, data and code, a 2D baseline first, and a stop after the first Sculpted Line 3D video.
-- Nothing is built. Waiting for approval.
+- A second review (integrated export gate, version 2 validation and saving, a 3D shot editor, conversion as an approximation, cache ownership and context recovery) was verified against the code and added. Nothing is built. Waiting for approval.
 
 ## Preview audio stutter: clips load ahead and are not re-seeked while loading (branch feature/regenerate-buttons)
 
