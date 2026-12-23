@@ -1,4 +1,5 @@
 import {motionSceneGuidance} from '../../shared/motion-scene-planning.ts';
+import {knownWorld} from '../../shared/stick3d/looks.mjs';
 import {validMotionPlanning,motionPlanningDirective} from '../../shared/motion-planning.ts';
 import {styleDirective} from './style-directive.mjs';
 import {validateBeforeNormalization} from './validation-rules.mjs';
@@ -42,6 +43,8 @@ export function settingsInput(value){
   if(v.motionPlanning!==undefined&&!validMotionPlanning(v.motionPlanning))throw bad('Invalid Motion & Animation settings. Use version 1 and the listed planning options.');
   const visual=migrateVisualConfig(v);
   if(v.renderingStyle!==undefined&&typeof v.renderingStyle!=='string')throw bad('Invalid rendering style.');
+  // The 3D world is stored by look name; absent or null means Off, so older projects need no change.
+  if(v.world3d!=null&&v.world3d!==''&&(typeof v.world3d!=='string'||!knownWorld(v.world3d)))throw bad('Unknown 3D world. Choose Off or one of the listed looks by name.');
   const g=visual.generation;
   for(const k of ['characterConsistency','environmentConsistency','frameContinuity','approveOpeningFrameFirst','inspection'])if(typeof g[k]!=='boolean')throw bad('Invalid generation preference '+k);
   for(const [k,allowed] of Object.entries({productionMode:['guided','fast'],poseGuidance:['auto','off'],referenceGeneration:['auto','manual'],quality:['project','Draft','Cinematic','Premium'],seedMode:['auto','sequence','manual']}))if(!allowed.includes(g[k]))throw bad('Invalid generation preference '+k);
@@ -52,7 +55,7 @@ export function settingsInput(value){
     const r=object(g.referenceConditioning);
     if(Object.keys(r).some(k=>!['weight','startAt','endAt'].includes(k))||!Number.isFinite(r.weight)||r.weight<.05||r.weight>1||!Number.isFinite(r.startAt)||!Number.isFinite(r.endAt)||r.startAt<0||r.endAt>1||r.startAt>=r.endAt)throw bad('Reference conditioning needs weight 0.05–1 and sampling start/end between 0 and 1, with end after start.');
   }
-  const result={...(v.motionPlanning!==undefined?{motionPlanning:{...v.motionPlanning}}:{}),generation:visual.generation,renderingStyle:visual.renderingStyle,visualTheme:string(v.visualTheme??'',300,'visual theme',true),
+  const result={...(typeof v.world3d==='string'&&v.world3d?{world3d:v.world3d}:{}),...(v.motionPlanning!==undefined?{motionPlanning:{...v.motionPlanning}}:{}),generation:visual.generation,renderingStyle:visual.renderingStyle,visualTheme:string(v.visualTheme??'',300,'visual theme',true),
     ...(v.details!==undefined?{details:briefInput(v.details)}:{}),
     genre:[...new Set(list(v.genre,3,'genres',g=>choice(g,genres,'genre'),1))],
     style:choice(v.style,looks,'look'),duration:integer(v.duration,3,600,'duration'),

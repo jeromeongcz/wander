@@ -18,7 +18,7 @@ const effect=(s,intensity)=>{
   return {kind,start:s.start,end:s.end,intensity:.7*intensity};
 };
 const mainMove=(t,m)=>t.toLowerCase().includes(m);
-export function compileShots(draft,plan,frames,{sceneId,shotId,allowAudio=false,adjustments=new Map(),attachments=new Map(),fps=30,clipShotIds=new Set(),visualEffects=[],style='Bold Line Stickman'}={}){
+export function compileShots(draft,plan,frames,{sceneId,shotId,allowAudio=false,adjustments=new Map(),attachments=new Map(),fps=30,clipShotIds=new Set(),visualEffects=[],style='Bold Line Stickman',world3d=null}={}){
   const source=structuredClone(draft);
   // Retain preceding scenes for continuity of loop phase. Validate only the chosen shots as blockers for scene-by-scene work.
   const selected=new Set(source.scenes.flatMap(s=>(s.production?.shots??[]).filter(q=>(!sceneId||s.production.id===sceneId)&&(!shotId||q.id===shotId)).map(q=>q.id)));
@@ -170,7 +170,7 @@ export function compileShots(draft,plan,frames,{sceneId,shotId,allowAudio=false,
   const shots=source.scenes.flatMap(scene=>scene.production.shots),all=source.stickDesigns??{},cast=(source.characters??[]).map(c=>c.identity?.id);
   const stickOf=shot=>{
     const {stage}=shot,actors=new Set((stage.actors??[]).map(a=>a.id)),used=new Set([...[...(stage.objects??[]),...resolveProps(stage.props??[],all.models).props].map(o=>o.model),stage.place]);
-    return {stage,style,designs:{cast,looks:all.looks??{},characters:(all.characters??[]).filter(c=>actors.has(c.id)),models:(all.models??[]).filter(m=>used.has(m.id)),movements:cleanMovements(all.movements),effects:all.effects??[]}};
+    return {stage,style,...(world3d?{world3d}:{}),designs:{cast,looks:all.looks??{},characters:(all.characters??[]).filter(c=>actors.has(c.id)),models:(all.models??[]).filter(m=>used.has(m.id)),movements:cleanMovements(all.movements),effects:all.effects??[]}};
   };
   const stick=id=>{
     const at=shots.findIndex(s=>s.id===id),shot=shots[at],before=shots[at-1];

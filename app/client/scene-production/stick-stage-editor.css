@@ -54,3 +54,4 @@
 :is(.stage-scene,.stage-shot)>summary strong{order:-1;flex-basis:100%;font-size:1rem}
 :is(.stage-scene,.stage-shot)>summary small{font-size:.8rem}
 :is(.stage-scene,.stage-shot)>summary small:last-child::before{content:"· "}
+.stage-warnings{margin:6px 0 0;padding-left:18px;font-size:.85em;color:var(--muted,#8a8a8a)}

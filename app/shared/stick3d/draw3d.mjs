@@ -1,0 +1,28 @@
+/** One frame of a 3D-world shot: the set from the shot's environment, time and look, the camera, weather, props, and each character as a cut-out in the shot's character style. */
+import * as THREE from 'three';
+import {worldOf} from './looks.mjs';
+import {buildSet} from './sets/index.mjs';
+import {useLook} from './kit.mjs';
+import {applyLook} from './look-apply.mjs';
+import {solidFor} from './props.mjs';
+import {cutoutsFor,worldWarnings} from './world.mjs';
+import {cameraAt} from './camera.mjs';
+import {fogFor,particlesFor} from './effects.mjs';
+import {renderWorld3d} from './render.ts';
+
+export function drawWorld(ctx,w,h,stick,seconds,time,adjust){
+  const look=worldOf(stick.world3d);
+  if(!look)throw new Error('drawWorld needs a 3D world.');
+  const {stage}=stick,{cutouts,layout,actors,solids}=cutoutsFor(stick,seconds,time,h,{aspect:w/h,solidFor,figureFps:stage.gateFigureFps});
+  const cam=cameraAt({stage,actors,t:time,seconds,aspect:w/h,adjust});
+  const fog=fogFor(stage.effect),particles=particlesFor(stage.effect);
+  const key=[look.name,stage.environment,stage.time??'day',stage.effect,solids.map(s=>[s.id,s.model,s.x,s.z].join(':')).join(',')].join('|');
+  renderWorld3d(ctx,w,h,{key,camera:{position:cam.position,target:cam.target,fov:cam.fov},particles,time,shadows:stage.gateShadows!==false,figure:look.figure,cutouts,
+    setup:scene=>{
+      buildSet(scene,{environment:stage.environment,time:stage.time??'day',look});
+      if(fog&&scene.fog)Object.assign(scene.fog,fog);
+      useLook(look);
+      for(const s of solids){const g=solidFor(s.model)();applyLook(g,look);g.position.set(s.x,0,s.z);g.scale.setScalar(.9);scene.add(g);}
+    }});
+}
+export {worldWarnings,worldOf};

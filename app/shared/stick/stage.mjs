@@ -11,6 +11,10 @@ const minimum={walk:.45,run:.35,turn:.3,sit:.4,stand:.4,wave:.25,point:.2,shrug:
 const allowed={fly:['bird'],jump:['quadruped','bird'],lie:['quadruped','bird'],sit:['human','quadruped','bird'],stand:['human','quadruped','bird'],give:['human'],hug:['human'],holdhands:['human'],push:['human']};
 const objectKinds=['drive','sail','path','fly'];
 
+/** 3D world limits. Depth is in world units: 0 is the street line, larger is farther from the camera. Ignored when the 3D world is Off. */
+export const depthRange=[-4,10],view3dRange={angle:[-25,25],height:[.8,5],distance:[6.5,14],fov:[28,55]};
+export const STREET_Z=2.4,CAMERA_Z=10.4,CAMERA_CLEARANCE=1.5;
+
 const string={type:'string'},number={type:'number'},boolean={type:'boolean'};
 const choice=values=>({type:'string',enum:values});
 const object=properties=>({type:'object',additionalProperties:false,required:Object.keys(properties),properties});
@@ -19,14 +23,15 @@ const optional=schema=>({anyOf:[schema,{type:'null'}]});
 export const stageSchema=object({
   environment:choice(choices.environment),effect:string,camera:choice(choices.camera),shot:choice(choices.shot),focus:optional(string),over:optional(string),
   time:choice(choices.time),life:choice(choices.life),transition:choice(choices.transition),
-  actors:array(object({id:string,x:number,face:number,scale:number,color:string})),
+  actors:array(object({id:string,x:number,face:number,scale:number,color:string,depth:optional(number)})),
   actions:array(object({subject:string,kind:choice(actionKinds),start:number,duration:number,targetX:optional(number),height:optional(number),land:optional(boolean),
     direction:optional(choice(['left','right'])),camera:optional(choice(choices.camera)),shot:optional(choice(choices.shot)),movement:optional(string),intensity:optional(number),with:optional(string),object:optional(string),at:optional(string),
-    distance:optional(number),points:optional(array(array(number))),spin:optional(boolean)})),
-  props:array(object({model:string,x:number,y:number,scale:number,front:boolean,motion:choice(['none','bob','sway','move','flicker','appear']),holder:optional(string)})),
-  objects:array(object({id:string,model:string,x:number,y:number,scale:number,face:number,riders:array(object({actor:string,seat:number}))})),
+    distance:optional(number),points:optional(array(array(number))),spin:optional(boolean),targetDepth:optional(number)})),
+  props:array(object({model:string,x:number,y:number,scale:number,front:boolean,motion:choice(['none','bob','sway','move','flicker','appear']),holder:optional(string),depth:optional(number)})),
+  objects:array(object({id:string,model:string,x:number,y:number,scale:number,face:number,riders:array(object({actor:string,seat:number})),depth:optional(number)})),
   comic:array(object({kind:choice(comicKinds),subject:optional(string),start:number,duration:number})),
-  crowd:optional(object({count:number,activity:choice(['stand','walk','cheer'])}))
+  crowd:optional(object({count:number,activity:choice(['stand','walk','cheer'])})),
+  view3d:optional(object({angle:optional(number),height:optional(number),distance:optional(number),fov:optional(number)}))
 });
 
 const clean=value=>Array.isArray(value)?value.map(clean):value&&typeof value==='object'?Object.fromEntries(Object.entries(value).filter(([,v])=>v!==null&&v!==undefined).map(([k,v])=>[k,clean(v)])):value;
@@ -42,17 +47,31 @@ export function validateStage(raw,{characterIds=[],characterTypes={},categories,
   const out={environment:stage.environment,effect:typeof stage.effect==='string'?stage.effect.slice(0,80):'none',camera:stage.camera??'static',...(typeof stage.place==='string'?{place:stage.place.slice(0,100)}:{})};
   for(const key of ['shot','time','life','transition','focus','over'])if(typeof stage[key]==='string'&&stage[key])out[key]=stage[key];
   if(list(stage.actors).length>12||list(stage.actions).length>64||list(stage.objects).length>12)fail('too many actors, actions or objects.');
+  const depth=(value,what)=>{if(!(Number.isFinite(value)&&value>=depthRange[0]&&value<=depthRange[1]))fail(`${what} depth must be a number between ${depthRange[0]} and ${depthRange[1]}.`);return value;};
+  if(stage.view3d!==undefined){
+    if(!stage.view3d||typeof stage.view3d!=='object')fail('view3d must be an object.');
+    out.view3d={};
+    for(const [key,[lo,hi]] of Object.entries(view3dRange))if(stage.view3d[key]!==undefined){
+      if(!(Number.isFinite(stage.view3d[key])&&stage.view3d[key]>=lo&&stage.view3d[key]<=hi))fail(`view3d ${key} must be a number between ${lo} and ${hi}.`);
+      out.view3d[key]=stage.view3d[key];
+    }
+    if(!Object.keys(out.view3d).length)delete out.view3d;
+  }
+  // The camera stands on the street's far side; anything nearer than its clearance would walk through it.
+  const cameraZ=out.view3d?.distance??CAMERA_Z,behindCamera=(d,what)=>{if(STREET_Z-d>cameraZ-CAMERA_CLEARANCE)fail(`${what} would stand at or behind the camera; give it more depth or move the camera back.`);};
   out.actors=list(stage.actors).map(a=>{
     if(!characterIds.includes(a.id))fail(`unknown character "${a.id}".`);
     if(!(a.x>=-5&&a.x<=5))fail(`${a.id} must stand between -5 and 5.`);
-    return {id:a.id,x:a.x,face:a.face<0?-1:1,scale:within(a.scale,.4,1.6,1),color:/^#[0-9a-f]{6}$/i.test(a.color)?a.color:'#d5a64e',...(Number.isFinite(a.y)?{y:within(a.y,0,4,0)}:{}),...(a.view==='back'||a.view==='silhouette'?{view:a.view}:{}),...(a.fixed===true?{fixed:true}:{})};
+    if(a.depth!==undefined){depth(a.depth,a.id);behindCamera(a.depth,a.id);}
+    return {id:a.id,x:a.x,...(a.depth!==undefined?{depth:a.depth}:{}),face:a.face<0?-1:1,scale:within(a.scale,.4,1.6,1),color:/^#[0-9a-f]{6}$/i.test(a.color)?a.color:'#d5a64e',...(Number.isFinite(a.y)?{y:within(a.y,0,4,0)}:{}),...(a.view==='back'||a.view==='silhouette'?{view:a.view}:{}),...(a.fixed===true?{fixed:true}:{})};
   });
   if(new Set(out.actors.map(a=>a.id)).size!==out.actors.length)fail('a character appears twice.');
   const cast=new Set(out.actors.map(a=>a.id)),type=id=>characterTypes[id]??'human',fits=(kind,body)=>body==='any'||!allowed[kind]||allowed[kind].includes(body);
   out.objects=list(stage.objects).map(o=>{
     if(typeof o.id!=='string'||!o.id||cast.has(o.id))fail('every object needs its own id.');
     if(modelIds&&!modelIds.includes(o.model))fail(`unknown object design "${o.model}".`);
-    return {id:o.id,model:String(o.model),x:within(o.x,-12,12,0),y:within(o.y,-4,12,0),scale:within(o.scale,.1,4,1),face:o.face<0?-1:1,
+    if(o.depth!==undefined)depth(o.depth,`object ${o.id}`);
+    return {id:o.id,model:String(o.model),...(o.depth!==undefined?{depth:o.depth}:{}),x:within(o.x,-12,12,0),y:within(o.y,-4,12,0),scale:within(o.scale,.1,4,1),face:o.face<0?-1:1,
       riders:list(o.riders).filter(r=>cast.has(r.actor)).map(r=>({actor:r.actor,seat:Math.round(within(r.seat,0,5,0))}))};
   });
   const objects=new Map(out.objects.map(o=>[o.id,o]));
@@ -76,6 +95,7 @@ export function validateStage(raw,{characterIds=[],characterTypes={},categories,
     for(const partner of [['give','hug','holdhands','push'].includes(a.kind)?a.with??'':null])
       if(partner!==null&&(!cast.has(partner)||partner===a.subject))fail(`${a.kind} needs another character in the shot, not "${partner}".`);
     if(a.kind==='custom'&&!movementIds.includes(a.movement))fail(`unknown movement "${a.movement}".`);
+    if(a.targetDepth!==undefined){depth(a.targetDepth,`${a.subject}'s ${a.kind} targetDepth`);behindCamera(a.targetDepth,`${a.subject} at the end of ${a.kind}`);}
     return {...a,...(a.targetX!==undefined?{targetX:within(a.targetX,-12,12,0)}:{}),...(a.height!==undefined?{height:within(a.height,a.kind==='jump'?.2:0,a.kind==='jump'?2:6,1)}:{}),
       ...(a.intensity!==undefined?{intensity:within(a.intensity,0,1,1)}:{}),...(a.distance!==undefined?{distance:within(a.distance,0,4,1)}:{})};
   });
@@ -83,7 +103,7 @@ export function validateStage(raw,{characterIds=[],characterTypes={},categories,
   const busy=out.actions.filter(a=>['walk','run','sit'].includes(a.kind));
   for(const [i,a] of busy.entries())for(const b of busy.slice(i+1))
     if(a.subject===b.subject&&a.start<b.start+b.duration-1e-6&&b.start<a.start+a.duration-1e-6)fail(`${a.subject}: ${a.kind} and ${b.kind} overlap.`);
-  out.props=list(stage.props).slice(0,12).map(p=>({model:String(p.model),x:within(p.x,-12,12,0),y:within(p.y,-4,12,0),scale:within(p.scale,.1,4,1),front:p.front===true,
+  out.props=list(stage.props).slice(0,12).map(p=>({model:String(p.model),...(p.depth!==undefined?{depth:depth(p.depth,`prop ${p.model}`)}:{}),x:within(p.x,-12,12,0),y:within(p.y,-4,12,0),scale:within(p.scale,.1,4,1),front:p.front===true,
     ...(p.motion&&p.motion!=='none'?{motion:p.motion}:{}),...(p.holder&&cast.has(p.holder)?{holder:p.holder}:{})}));
   out.comic=list(stage.comic).slice(0,8).map(c=>{
     if(!comicKinds.includes(c.kind))fail(`unknown comic mark "${c.kind}".`);

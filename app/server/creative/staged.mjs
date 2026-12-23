@@ -9,6 +9,7 @@ import {createHash} from 'node:crypto';
 import {CreativeError} from './providers.mjs';
 import {decodePlan,validatePlan,genreAndMood} from './schema.mjs';
 import {stageSchema,validateStage} from '../../shared/stick/stage.mjs';
+import {worldOf} from '../../shared/stick3d/looks.mjs';
 import {cleanDesigns,stageFacts} from '../../shared/stick/designs.mjs';
 import {channels,characterTypes} from '../../shared/stick/movements.mjs';
 import {guardVisual} from './production.mjs';
@@ -208,6 +209,7 @@ export function scenePlanningPrompt(draft,scene,p,config,legacyBasis=false){
   'shot is wide, medium, close or shoulder, with focus (and over for shoulder). time is morning, day, sunset or night. life is still, gentle or lively. transition is how this shot takes over: Cut, Fade, Dip to black, Wipe left or Wipe right.',
   'comic adds speedlines, impact, sweat, exclaim or question marks by a character. crowd adds 1-30 background people who stand, walk or cheer. Use null where a value does not apply, and empty arrays where there is nothing.',
   'If the story needs a movement that is not listed, define it once in movements (joint angles over time, in radians from an arm hanging straight down: 0 down, 1.57 level toward screen right, negative toward left, 3.14 straight up; for work at a table use upper arms near 0.3 and forearms near 1.4 and -1.4; keep lean and head within 0.3) and use kind custom with its id; otherwise return movements empty.',
+  ...(worldOf(config.world3d)?['This video is shown in a 3D world, so a shot may also set depth (-4 near the camera to 10 far, 0 is the street line) on actors, props and objects, targetDepth on a walk or run to walk toward or away from the camera, and view3d {angle -25 to 25, height .8 to 5, distance 6.5 to 14, fov 28 to 55} to adjust the camera. Spread characters over different depths so they do not stand in a line; never end a walk where it would pass through the camera. Leave all of these null where unused.']:[]),
   'Show what the narration says: keep each shot visibly active, and have speaking characters on screen.',
   `Allocate speech using integer counts on every shot: narrationWords takes the next words from the approved narration, and dialogueLines takes the next complete approved dialogue lines. Use zero for silence. Counts across the shots must total ${speechWords(scene.narration).length} narration words and ${scene.dialogue.length} dialogue lines exactly.`,
   'A narration word is one non-whitespace token. Punctuation attached to a word counts with that word. WanderHub will copy the approved words and speakers into the shots.',

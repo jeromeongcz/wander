@@ -4,11 +4,15 @@ import {actionKinds,environments} from '../../shared/stick/stage.mjs';
 import {effectKinds} from '../../shared/stick/effects.mjs';
 import {resolveProps} from '../../shared/stick/props.mjs';
 import {spread} from '../../shared/stick/placement.mjs';
+import {validateStage} from '../../shared/stick/stage.mjs';
+import {worldWarnings} from '../../shared/stick3d/world.mjs';
+import {layout3d} from '../../shared/stick3d/layout.mjs';
+import {worldOf} from '../../shared/stick3d/looks.mjs';
 import type {Production} from './use-production.ts';
 import './stick-stage-editor.css';
 
-type Action={subject:string;kind:string;start:number;duration:number;targetX?:number;camera?:string;shot?:string};
-export type Stage={environment:string;effect:string;camera:string;shot?:string;time?:string;place?:string;actors:{id:string;x:number;scale?:number;fixed?:boolean}[];actions:Action[];objects?:{id:string}[];props?:{model:string}[]};
+type Action={subject:string;kind:string;start:number;duration:number;targetX?:number;targetDepth?:number;camera?:string;shot?:string};
+export type Stage={environment:string;effect:string;camera:string;shot?:string;time?:string;place?:string;actors:{id:string;x:number;depth?:number;scale?:number;fixed?:boolean}[];view3d?:{angle?:number;height?:number;distance?:number;fov?:number};actions:Action[];objects?:{id:string}[];props?:{model:string}[]};
 const travels=['walk','run','drive','sail'];
 const title=(text:string)=>text.charAt(0).toUpperCase()+text.slice(1);
 const sameAsShot=(text:string)=>text?title(text):'Same as shot';
@@ -27,6 +31,14 @@ export function StickStageEditor({production,shot,onPreview,openActions=false}:{
   const missing=[...new Set(resolveProps(stage.props??[],(sheet?.stickDesigns?.models??[]) as unknown[]).missing)];
   // The positions as drawn: people planned too close are shown moved apart until one is set by hand.
   const shown=spread(stage.actors.map(a=>({...a,scale:a.scale??1})),stage.actions);
+  // Only with a 3D world on: depth, the camera's own settings, and what the world cannot draw as asked.
+  const world=worldOf(sheet?.world3d);
+  const layout=world?layout3d(stage,{seconds:shot.seconds}):null;
+  const warnings=world?worldWarnings({stage} as never,shot.seconds):[];
+  let refusal='';
+  if(world)try{validateStage(stage,{characterIds:stage.actors.map(a=>a.id),seconds:shot.seconds,title:shot.id,movementIds:((sheet?.stickDesigns?.movements??[]) as {id:string}[]).map(m=>m.id)});}catch(e){const text=(e as Error).message;if(/depth|camera|view3d/.test(text))refusal=text;}
+  const view=(key:'angle'|'height'|'distance'|'fov',value:number|undefined)=>setStage({...stage,view3d:{...stage.view3d,...(value===undefined?{}:{[key]:value})}});
+  const depthOf=(id:string)=>layout?.actors.find(a=>a.id===id)?.depth??0;
   const select=(label:string,value:string,options:string[],set:(value:string)=>void,text:(option:string)=>string=title)=><label>{label}<select value={value} disabled={busy} onChange={e=>set(e.target.value)}>
     {[...new Set([value,...options])].map(option=><option key={option} value={option}>{text(option)}</option>)}</select></label>;
   const chips=(label:string,value:string,options:string[],set:(value:string)=>void)=><div className="stage-chips" role="group" aria-label={label}><span>{label}</span>
@@ -53,6 +65,17 @@ export function StickStageEditor({production,shot,onPreview,openActions=false}:{
       {shown.map((a,i)=><label className="stage-position" key={a.id}><span>{name(a.id)}<output>{a.x.toFixed(2)}</output></span>
         <input type="range" aria-label={name(a.id)+' position'} min={-5} max={5} step={.25} value={a.x} disabled={busy} onChange={e=>actor(i,Number(e.target.value))}/></label>)}
     </section>
+    {world&&<section className="stage-card" aria-label="3D staging">
+      <h4><MapPin size={16} aria-hidden="true"/>3D depth and camera <small className="muted">{world.name}</small></h4>
+      {stage.actors.map((a,i)=><label className="stage-position" key={a.id}><span>{name(a.id)} depth<output>{depthOf(a.id).toFixed(2)}</output></span>
+        <input type="range" aria-label={name(a.id)+' depth'} min={-2} max={10} step={.25} value={depthOf(a.id)} disabled={busy}
+          onChange={e=>setStage({...stage,actors:stage.actors.map((b,j)=>j===i?{...b,depth:Number(e.target.value)}:b)})}/></label>)}
+      {([['angle','Camera angle',-25,25,1,0],['height','Camera height',.8,5,.1,2],['distance','Camera distance',6.5,14,.1,10.4],['fov','Field of view',28,55,1,40]] as const).map(([key,label,min,max,step,fallback])=>
+        <label className="stage-position" key={key}><span>{label}<output>{(stage.view3d?.[key]??fallback).toFixed(key==='angle'||key==='fov'?0:1)}</output></span>
+          <input type="range" aria-label={label} min={min} max={max} step={step} value={stage.view3d?.[key]??fallback} disabled={busy} onChange={e=>view(key,Number(e.target.value))}/></label>)}
+      {refusal&&<p role="alert" className="warn-text">{refusal}</p>}
+      {warnings.length>0&&<ul role="status" className="stage-warnings">{warnings.map(w=><li key={w}>{w}</li>)}</ul>}
+    </section>}
     <section className="stage-card">
       <h4><Zap size={16} aria-hidden="true"/>Actions</h4>
       {stage.actions.map((a,i)=><details className="stage-fold stage-action" key={i} open={openActions}>
@@ -63,6 +86,7 @@ export function StickStageEditor({production,shot,onPreview,openActions=false}:{
           {number('Starts (s)',a.start,start=>action(i,{start}))}
           {number('Lasts (s)',a.duration,duration=>action(i,{duration}))}
           {travels.includes(a.kind)&&number('Goes to',a.targetX,targetX=>action(i,{targetX}))}
+          {world&&['walk','run'].includes(a.kind)&&number('Ends at depth',a.targetDepth??depthOf(a.subject),targetDepth=>action(i,{targetDepth}),.5)}
           {select('Camera',a.camera??'',['','static','track','pan','zoom'],camera=>action(i,{camera:camera||undefined}),sameAsShot)}
           {select('Shot size',a.shot??'',['','wide','medium','close','shoulder'],size=>action(i,{shot:size||undefined}),sameAsShot)}
         </div>

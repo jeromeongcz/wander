@@ -49,7 +49,8 @@ function Seat({x,y,size}){
 }
 const treated=(value,...children)=>jsx(ArtworkTreatmentContext.Provider,{value},...children);
 
-export function buildStage(stage,designs,style,t,seconds,cues,w,h){
+/** With `figures` true it returns only the characters, each alone at x=0, for the 3D world to stand up as cut-outs; otherwise the whole scene. */
+export function buildStage(stage,designs,style,t,seconds,cues,w,h,figures=false){
   const soft=style==='Soft Illustrated Stickman',variant=variantStyleIds.includes(style);
   const actions=stage.actions??[];
   const objects=(stage.objects??[]).flatMap(object=>{const model=designs.models?.find(m=>m.id===object.model);return model?[{object,model,pose:objectPose(object,model,actions,t)}]:[]});
@@ -85,7 +86,7 @@ export function buildStage(stage,designs,style,t,seconds,cues,w,h){
   const Person=soft?Soft.StickPerson:Bold.StickPerson;
   const framed=framing(scene,t),over=framed.shot==='shoulder'?actors.find(a=>a.id===stage.over&&a.id!==framed.focus):null;
   const {x,y,zoom}=cameraPose(scene,t,w,h);
-  const people=poses.map((pose,i)=>{
+  const person=(pose,i)=>{
     if(pose.actor.id===over?.id)return null;
     const design=designs.characters?.find(c=>c.id===pose.actor.id);
     const lift=(pose.actor.y??0)+(pose.custom?pose.custom.lift*pose.custom.weight:0);
@@ -96,7 +97,24 @@ export function buildStage(stage,designs,style,t,seconds,cues,w,h){
     const moody=['angry','surprised','cry','laugh','think','confused'].some(k=>pose.gesture[k]>0),airborne=['quadruped','bird'].includes(design?.type)?pose.altitude:0;
     const marks=moody&&jsx('group',{position:[pose.x+dx*size*(animal?face:1),lift+airborne+dy*size,1.3],scale:size*(animal?.6:1)},jsx(Mood,{gesture:pose.gesture,t,face,brows:!!design}));
     return treated(actorLook,jsx('group',{position:[0,lift,0]},figure),marks);
-  });
+  };
+  if(figures)return {figures:poses.flatMap((pose,i)=>{
+    if(pose.actor.id===over?.id)return [];
+    const alone={...pose,x:0},round=(k,v)=>typeof v==='number'?Math.round(v*1e3)/1e3:v;
+    return [{id:pose.actor.id,x:pose.x,actor:pose.actor,face:pose.face,key:JSON.stringify([alone,designs.characters?.find(c=>c.id===pose.actor.id)],round),nodes:()=>resolve(person(alone,i)).nodes}];
+  }),
+  // Props and vehicles, each as a flat picture of its own, centred on where it stands (or on whoever holds it).
+  things:[...placedProps.props.map((prop,i)=>{
+    const holderPose=prop.holder&&poses.find(p=>p.actor.id===prop.holder),cx=holderPose?holderPose.x:prop.x,moving=!!(holderPose||(prop.motion&&prop.motion!=='none'));
+    return {id:'prop'+i,model:prop.model,holder:prop.holder??null,moving,depth:stage.props?.[i]?.depth,x:cx,y:0,front:!!prop.front,
+      key:JSON.stringify([prop.model,prop.x-cx,prop.y,prop.scale,prop.motion,moving?Math.round(t*15):0,holderPose?holderPose.actor.id:0]),
+      nodes:()=>resolve(treated(environmentLook,jsx(Props,{models:things.models,props:[{...prop,x:prop.x-cx}],t,duration:seconds,poses:poses.map(p=>({...p,x:p.x-cx}))}))).nodes};
+  }),...objects.map(({object,model,pose},n)=>({id:object.id,model:object.model,holder:null,depth:object.depth,x:pose.x??object.x,y:0,front:false,
+      key:JSON.stringify([object.id,object.model,pose,Math.round(t*15)],(k,v)=>typeof v==='number'?Math.round(v*1e3)/1e3:v),
+      nodes:()=>resolve(objectElements({...object,x:0},model,{...pose,x:0},n)).nodes}))],
+  // The crowd behind the cast, as one picture of its own.
+  crowd:stage.crowd&&crowdElements(stage.crowd,t,actors.length+1,style)?{key:JSON.stringify([stage.crowd,Math.round(t*1e3)]),nodes:()=>resolve(treated(environmentLook,crowdElements(stage.crowd,t,actors.length+1,style))).nodes}:null};
+  const people=poses.map(person);
   const faces=poses.map(pose=>{
     const animal=heads[designs.characters?.find(c=>c.id===pose.actor.id)?.type],size=pose.actor.scale,face=pose.face<0?-1:1,[dx,dy]=animal??rigPose(pose).head;
     return {id:pose.actor.id,x:pose.x+dx*size*(animal?face:1),y:(pose.actor.y??0)+dy*size,size,face};

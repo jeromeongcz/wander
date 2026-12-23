@@ -4,9 +4,11 @@ import {renderNodes,type View} from './render.ts';
 import {drawTransition} from './transitions.mjs';
 import {effectFor,effectNodes} from './effects.mjs';
 import type {SequenceShot} from '../sequence-frame.ts';
+import {drawWorld} from '../stick3d/draw3d.mjs';
+import {worldOf} from '../stick3d/looks.mjs';
 
 export type Designs={characters:{id:string}[];models:{id:string}[];movements:object[];effects:object[];approved?:Record<string,string>;looks?:Record<string,number>;cast?:(string|undefined)[]};
-export type StickData={stage:{effect?:string;transition?:string};designs:Designs;style:string;speech?:object[];previous?:Omit<StickData,'previous'>&{seconds:number}};
+export type StickData={stage:{effect?:string;transition?:string;environment?:string;time?:string;[key:string]:unknown};designs:Designs;style:string;speech?:object[];world3d?:string|null;previous?:Omit<StickData,'previous'>&{seconds:number}};
 const TRANSITION_SECONDS=.6;
 const limit=(v:number,lo:number,hi:number)=>Math.max(lo,Math.min(hi,v));
 
@@ -36,6 +38,8 @@ function paper(ctx:CanvasRenderingContext2D,w:number,h:number){
 }
 
 function picture(ctx:CanvasRenderingContext2D,w:number,h:number,stick:StickData,seconds:number,time:number,camera?:SequenceShot['camera']){
+  // A 3D world draws the whole picture itself; with the world Off (absent, null or unknown) the 2D path below runs exactly as before.
+  if(worldOf(stick.world3d)){drawWorld(ctx,w,h,stick,seconds,time,camera);return;}
   const {view,nodes}=buildStage(stick.stage,stick.designs,stick.style,time,seconds,stick.speech??[],w,h);
   let framed:View=view;
   // The saved camera adjustment sits on top of the stage's own camera.
