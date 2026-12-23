@@ -12,8 +12,8 @@ import {StickInsertsEditor,type InsertReview} from './stick-inserts-editor.tsx';
 import type {Production} from './use-production.ts';
 import './stick-stage-editor.css';
 
-type Action={subject:string;kind:string;start:number;duration:number;targetX?:number;targetDepth?:number;camera?:string;shot?:string};
-export type Stage={environment:string;effect:string;camera:string;shot?:string;time?:string;place?:string;actors:{id:string;x:number;depth?:number;scale?:number;fixed?:boolean}[];view3d?:{angle?:number;height?:number;distance?:number;fov?:number};inserts?:never[];actions:Action[];objects?:{id:string}[];props?:{model:string}[]};
+type Action={subject:string;kind:string;start:number;duration:number;targetX?:number;targetDepth?:number;object?:string;camera?:string;shot?:string};
+export type Stage={environment:string;effect:string;camera:string;shot?:string;time?:string;place?:string;actors:{id:string;x:number;depth?:number;scale?:number;fixed?:boolean}[];view3d?:{angle?:number;height?:number;distance?:number;fov?:number};inserts?:never[];auto?:boolean;actions:Action[];objects?:{id:string}[];props?:{model:string}[]};
 const travels=['walk','run','drive','sail'];
 const title=(text:string)=>text.charAt(0).toUpperCase()+text.slice(1);
 const sameAsShot=(text:string)=>text?title(text):'Same as shot';
@@ -59,6 +59,8 @@ export function StickStageEditor({production,shot,onPreview,openActions=false}:{
       </div>
       {chips('Camera',stage.camera,['static','track','pan','zoom'],camera=>setStage({...stage,camera}))}
       {chips('Shot size',stage.shot??'wide',['wide','medium','close','shoulder'],size=>setStage({...stage,shot:size}))}
+      {chips('Automatic acting and camera',stage.auto===false?'off':'on',['on','off'],value=>{const {auto,...rest}=stage;setStage(value==='off'?{...rest,auto:false}:rest);})}
+      <small className="muted">Talking hands, listeners who react, cuts to whoever speaks, and a slow push in. What you plan yourself always wins.</small>
       {chips('Time of day',stage.time??'day',['morning','day','sunset','night'],time=>setStage({...stage,time}))}
     </section>
     <section className="stage-card">
@@ -84,10 +86,11 @@ export function StickStageEditor({production,shot,onPreview,openActions=false}:{
         <summary><span><strong>{name(a.subject)} · {title(a.kind)}</strong><small>{a.start}s to {a.start+a.duration}s</small></span><ChevronDown size={20} aria-hidden="true"/></summary>
         <div className="stage-fields">
           {select('Who',a.subject,subjects,subject=>action(i,{subject}),name)}
-          {select('Action',a.kind,actionKinds,kind=>action(i,{kind,...(travels.includes(kind)?{targetX:a.targetX??0}:{})}))}
+          {select('Action',a.kind,actionKinds,kind=>action(i,{kind,...(['pickup','putdown','open','write'].includes(kind)&&!a.object?{object:(stage.props?.[0] as {model?:string}|undefined)?.model}:{}),...(travels.includes(kind)?{targetX:a.targetX??0}:{})}))}
           {number('Starts (s)',a.start,start=>action(i,{start}))}
           {number('Lasts (s)',a.duration,duration=>action(i,{duration}))}
           {travels.includes(a.kind)&&number('Goes to',a.targetX,targetX=>action(i,{targetX}))}
+          {['pickup','putdown','open','write'].includes(a.kind)&&select('Which thing',a.object??'',[...new Set((stage.props??[]).map(p=>(p as {model:string}).model))],object=>action(i,{object}),id=>((sheet?.stickDesigns?.models??[]) as {id:string;name?:string}[]).find(m=>m.id===id)?.name??(id||'Choose a thing'))}
           {world&&['walk','run'].includes(a.kind)&&number('Ends at depth',a.targetDepth??depthOf(a.subject),targetDepth=>action(i,{targetDepth}),.5)}
           {select('Camera',a.camera??'',['','static','track','pan','zoom'],camera=>action(i,{camera:camera||undefined}),sameAsShot)}
           {select('Shot size',a.shot??'',['','wide','medium','close','shoulder'],size=>action(i,{shot:size||undefined}),sameAsShot)}

@@ -7,7 +7,7 @@ import {resolveProps} from './props.mjs';
 import {findOpening,lidAt,lidShape,Lid,Grip} from './opening.mjs';
 import {cameraPose,framing} from './camera.mjs';
 import {artTreatment,variantStyleIds} from './treatment.mjs';
-import {jsx,resolve,ArtworkTreatmentContext,Oval,Poly,Rect} from './art/runtime.mjs';
+import {jsx,resolve,ArtworkTreatmentContext,Oval,Poly,Rect,Capsule} from './art/runtime.mjs';
 import * as Soft from './art/art.mjs';
 import * as Bold from './art/bold-art.mjs';
 import {Props} from './art/models.mjs';
@@ -16,6 +16,8 @@ import {VariantEnvironment,VariantPerson} from './art/art-variant.mjs';
 import {objectPose,objectBounds,objectElements,seatPoint} from './objects.mjs';
 import {Mood} from './mood.mjs';
 import {interact} from './interactions.mjs';
+import {perform,linesOf} from './acting.mjs';
+import {handle,handKinds} from './hands.mjs';
 import {ambientNodes,decor} from './ambient.mjs';
 import {daylight,nightSky} from './daylight.mjs';
 import {comicElements} from './comic.mjs';
@@ -60,20 +62,26 @@ export function buildStage(stage,designs,style,t,seconds,cues,w,h,figures=false)
   const objects=(stage.objects??[]).flatMap(object=>{const model=designs.models?.find(m=>m.id===object.model);return model?[{object,model,pose:objectPose(object,model,actions,t)}]:[]});
   const seated=new Map(objects.flatMap(({object,model,pose})=>(object.riders??[]).map(r=>[r.actor,seatPoint(object,model,pose,r.seat)])));
   const actors=spread((stage.actors??[]).map((actor,i)=>({seed:i+1,...actor,look:designs.looks?.[actor.id]??(designs.hints?.[actor.id]?{...designs.hints[actor.id],place:designs.cast?.indexOf(actor.id)??-1}:designs.cast?.indexOf(actor.id)??-1),riding:seated.has(actor.id),head:heads[designs.characters?.find(c=>c.id===actor.id)?.type]})),actions);
-  const scene={duration:seconds,actors,actions,cues,objects:objects.map(({object,model})=>({id:object.id,...objectBounds(object,model,actions)})),camera:stage.camera,shot:stage.shot,focus:stage.focus,environment:stage.environment,effect:stage.effect};
-  const things=resolveProps(stage.props??[],designs.models);
+  const scene={duration:seconds,actors,actions,cues,objects:objects.map(({object,model})=>({id:object.id,...objectBounds(object,model,actions)})),camera:stage.camera,shot:stage.shot,focus:stage.focus,environment:stage.environment,effect:stage.effect,auto:stage.auto!==false,
+    holding:(stage.props??[]).map(p=>p.holder).filter(Boolean)};
+  scene.lines=linesOf(scene);
+  const things=resolveProps((stage.props??[]).map(p=>({...p,asked:p.model})),designs.models);
   const opening=findOpening(things.props,things.models,actors,actions);
-  if(opening)things.props=opening.props;
+  if(opening)things.props=opening.props;
   // In 3D the place's own table is far behind on the back wall, so things get the app's table beside the people.
   const own=figures?{}:{surface:surfaceOf(designs.models?.find(m=>m.id===stage.place)?.shapes),people:actors.filter(a=>!a.riding).map(a=>a.x)};
   const meal=dine(setDown(things.props,things.models,stage.environment),things.models,actors,actions);
-  const {poses,holders}=interact(meal.actors.map(actor=>{
+  const met=interact(perform(meal.actors.map(actor=>{
     const pose=actorPose(actor,scene,t,designs.movements),seat=seated.get(actor.id);
     // A rider sits with their hips on the seat, wherever the vehicle is.
     if(actor.seated)return {...pose,sitting:1,face:actor.face};
     return seat?{...pose,x:seat[0],sitting:1,stride:0,movement:null,actor:{...actor,y:seat[1]-1*actor.scale}}:pose;
-  }),actions,t,{});
-  const placedProps=setDown(things.props.map((prop,i)=>{const holder=holders[stage.props[i].model];return holder?{...prop,holder}:prop}),things.models,stage.environment,meal.tables[0]?.cloth?{}:own);
+  }),scene,t),actions,t,{}),{holders}=met;
+  // Where each thing lies when nobody holds it, for the hands that take it or put it back.
+  const lying=actions.some(a=>handKinds.includes(a.kind))&&{asked:things.props.map(p=>p.asked),props:setDown(things.props.map(({holder,...p})=>p),things.models,stage.environment,own).props};
+  if(lying)scene.things=Object.fromEntries(lying.asked.map((id,i)=>[id,lying.props[i].x]));
+  const poses=lying?handle(met.poses,actions.filter(a=>opening?.action!==a),t,lying,things.models,holders):met.poses;
+  const placedProps=setDown(things.props.map((prop,i)=>{const holder=holders[stage.props[i].model];return holder?{...prop,holder}:holder===null?{...prop,holder:undefined}:prop}),things.models,stage.environment,meal.tables[0]?.cloth?{}:own);
   const tables=meal.tables[0]?.cloth?meal.tables:placedProps.tables;
   let lid=null,grips=[];
   if(opening){
@@ -103,7 +111,8 @@ export function buildStage(stage,designs,style,t,seconds,cues,w,h,figures=false)
     const animal=heads[design?.type],size=pose.actor.scale,face=pose.face<0?-1:1,[dx,dy]=animal??rigPose(pose).head;
     const moody=['angry','surprised','cry','laugh','think','confused'].some(k=>pose.gesture[k]>0),airborne=['quadruped','bird'].includes(design?.type)?pose.altitude:0;
     const marks=moody&&jsx('group',{position:[pose.x+dx*size*(animal?face:1),lift+airborne+dy*size,1.3],scale:size*(animal?.6:1)},jsx(Mood,{gesture:pose.gesture,t,face,brows:!!design}));
-    return treated(actorLook,jsx('group',{position:[0,lift,0]},figure),marks);
+    const nib=pose.pen&&rigPose(pose).right.hand,pen=nib&&jsx(Capsule,{a:[pose.x+nib[0]*size,lift+nib[1]*size-.08],b:[pose.x+(nib[0]+.13)*size,lift+nib[1]*size+.3],width:.07,c:'#2f5fa8',z:1.8});
+    return treated(actorLook,jsx('group',{position:[0,lift,0]},figure),marks,pen);
   };
   if(figures)return {figures:poses.flatMap((pose,i)=>{
     if(pose.actor.id===over?.id)return [];

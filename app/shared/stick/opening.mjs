@@ -5,9 +5,9 @@ import {ease} from './motion.mjs';
 
 const lidded=/\b(tin|box|chest|case)\b|lunch/i;
 export function findOpening(props,models,actors,actions){
-  for(const action of actions.filter(a=>a.kind==='custom'&&/open/i.test(a.movement??''))){
+  for(const action of actions.filter(a=>a.kind==='open'||a.kind==='custom'&&/open/i.test(a.movement??''))){
     const actor=actors.find(a=>a.id===action.subject);if(!actor)continue;
-    const at=props.findIndex(p=>!p.holder&&Math.abs(p.x-actor.x)<=2.2&&lidded.test(models.find(m=>m.id===p.model)?.name??''));
+    const at=props.findIndex(p=>!p.holder&&(action.kind!=='open'||p.asked===action.object)&&Math.abs(p.x-actor.x)<=2.2&&lidded.test(models.find(m=>m.id===p.model)?.name??''));
     if(at>=0)return {actor:actor.id,action,at,props:props.map((p,i)=>i===at?{...p,x:actor.x,front:true}:p)};
   }
   return null;
