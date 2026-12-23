@@ -1,4 +1,4 @@
-# 3D Stickman Styles: Design (v3: flat characters in a 3D world)
+# 3D Worlds for Stickman Videos: Design (v3.1: flat characters in a 3D world, chosen separately)
 
 **Status:** draft for review. Nothing in the app changes until each phase of the plan is approved. Plan: `docs/superpowers/plans/2026-12-23-stylized-3d-stickman.md` (v3). This spec says *what* and *why*; the plan says *in what order*.
 
@@ -8,11 +8,13 @@ Wander draws every shot with Three.js from validated stage data, in six flat sti
 
 ## What you get
 
-Eight selectable styles under a section labelled **3D + 2D Character** in their own section of the Creative Studio next to the existing **2D Stickman** section:
+Two separate choices in the Creative Studio. **Character artwork**: the six existing 2D stickman styles (default Bold Line Stickman). **3D world** (section labelled **3D + 2D Character**): Off (default) or one of eight looks. Off draws exactly as today; a world draws the chosen character as a cut-out in that world, so any character style combines with any world (for example Hand-Drawn Stickman + Paper Model 3D). Switching the world back to Off keeps the character style, and old projects stay as they are with the world Off. World thumbnails preview the selected combination.
 
-| Style | Character and world | Good for |
+The eight worlds:
+
+| 3D world | What the world looks like | Good for |
 |---|---|---|
-| Sculpted Line 3D | Flat inked figure; softly lit illustrated 3D sets, toon shading, thin outlines (the look of your sample). Built first | General |
+| Sculpted Line 3D | Softly lit illustrated 3D sets, toon shading, thin outlines (the look of your sample). Built first | General |
 | Graphic Novel 3D | Dark outlines, angular props, strong shadows, cinematic color | Mystery, horror |
 | Soft Studio 3D | Smooth matte surfaces, warm lighting, gentle depth, detailed but simple rooms | Emotional stories |
 | Minimal Monochrome 3D | Charcoal figures, sparse sets, selective light and shadow | Suspense |
@@ -44,7 +46,7 @@ Eight selectable styles under a section labelled **3D + 2D Character** in their 
 ## Constraints (from `AGENTS.md` and the plan)
 - Drawing is a pure function of its inputs (no random, no clock); frames render correctly out of order.
 - AI output is validated data. No silent fallback between providers or models. Universal progress on every asynchronous action. Never delete user files or rows.
-- A style is stored and selected by its **name**; the registry id is only for thumbnails and URLs. One function, `dimensionOf(styleName)`, decides 2D or 3D.
+- The character style is stored by its existing **name**; the 3D world is a separate project setting `world3d` (a look name, absent = Off). The registry id is only for thumbnails and URLs. One function, `worldOf(project)`, decides the 2D or 3D renderer.
 - One branch `feature/3d-stickman`, a commit per task, one phase at a time with a stop for review, no merge to `main` without approval, results in `PROGRESS.md`.
 
 ## Approaches considered
@@ -57,13 +59,13 @@ Eight selectable styles under a section labelled **3D + 2D Character** in their 
 
 **World.** `buildWorld3d` turns a validated stage into a Three.js scene: perspective camera, key, fill and rim lights, ground, a set (village, room, forest, school, stage; street for Neon Silhouette), props, and one cut-out per character. A cut-out is the flat figure drawn by the existing 2D code on its own transparent canvas, used as a texture on an upright plane that faces the camera, anchored at the feet, scaled by perspective, casting a shadow from its own alpha. Cached geometry, materials and textures are owned by one module, released together, rebuilt after a lost WebGL context. The 3D frame is copied onto the same 2D canvas the flat renderer uses, so captions, comic marks, transitions, the player and the exporter are shared.
 
-**Looks.** A look is data: light rig, material kind, outline, palette, shadow, surface treatment, and which of the six existing 2D styles draws the figures. Five looks are data only; Paper Model, Woodcut and Low Poly add treatments (layered scenery, generated grain, faceting). In those three the figures are flat drawings with material treatments, an accepted approximation.
+**Looks.** A look is data: light rig, material kind, outline, palette, shadow, surface treatment, and an optional material treatment of the cut-out (tint, darken, rim light). A look never chooses the figure style; the cut-out is always drawn in the project's character style. Five looks are data only; Paper Model, Woodcut and Low Poly add treatments (layered scenery, generated grain, faceting). In those three the figures are flat drawings with material treatments, an accepted approximation.
 
-**One stage for both dimensions.** Today's stage plus optional `depth`, `targetDepth` and `view3d` fields, nullable in the planner schema, ignored by 2D styles. A pure `layout3d` fills defaults in memory, so an untouched old project plays in a 3D style with no conversion and no write. Hand edits keep using `sequence_stick_stages` under the same base-hash rule. There is no second stage format and no second table.
+**One stage for both settings.** Today's stage plus optional `depth`, `targetDepth` and `view3d` fields, nullable in the planner schema, ignored when the world is Off. A pure `layout3d` fills defaults in memory, so an untouched old project plays in a world with no conversion and no write. Hand edits keep using `sequence_stick_stages` under the same base-hash rule. There is no second stage format and no second table.
 
-**Creative Studio.** The "Artwork style" card shows two sections, **2D Stickman** (the six, as today) and **3D + 2D Character** (the eight), each folded on a phone, one highlighted choice at a time.
+**Creative Studio.** The Concept card has two selectors: **Character artwork** (the six 2D styles, as today) and **3D world** (Off or the eight looks, labelled **3D + 2D Character**), each foldable on a phone. World tiles preview the selected character style in that world, rendered one at a time and cached.
 
-**Editing.** The existing shot editor gets depth and camera controls when the project's style is 3D; it is unchanged for 2D styles.
+**Editing.** The existing shot editor gets depth and camera controls when a 3D world is on; it is unchanged when the world is Off.
 
 **Validation.** Refuse only invalid values, unsupported actions and definite technical failures. Warn (the shot still draws) for an offscreen speaker, overlapping actors, a character near the camera, unsupported effects, a prop with no 3D model (drawn as a flat cut-out).
 
@@ -74,4 +76,4 @@ Eight selectable styles under a section labelled **3D + 2D Character** in their 
 Exact mesh counts and light values per look; the set layouts; thumbnail art; the wording of warnings; the exact frame-rate floor once Task 1 measures a desktop baseline (the plan sets about 30 frames per second at phone size on a desktop browser as the stop line, with a separate explicit check on your phone).
 
 ## Open decisions for you
-None block Task 1. Before Task 9: the pairing of each 3D look with a 2D figure style (the plan proposes one), and whether the edge line is on for Sculpted Line 3D (planned thin, on).
+None block Task 1. Before Task 9: whether the edge line is on for Sculpted Line 3D (planned thin, on), and whether thumbnails should be rendered live (planned) or stored.

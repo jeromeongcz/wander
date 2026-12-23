@@ -1,3 +1,7 @@
+## 3D plan v3.1: character style and 3D world are separate settings (branch feature/3d-stickman)
+
+- Documentation only. Creative Studio gets two selectors: "Character artwork" (the six 2D styles, default Bold Line) and "3D world" (Off by default, or one of eight looks, section label "3D + 2D Character"). The cut-out always uses the chosen character style; looks no longer carry a figure style. New project setting `world3d` (absent = Off), so old projects need no migration; `rendering-styles.ts` is not changed. World thumbnails preview the selected combination (rendered live, cached). Plan and spec updated. Not checked: where the project record stores the style (Task 7 finds it) and live-thumbnail cost on a phone. No 3D code exists.
+
 ## 3D stickman plan v3: flat characters in a 3D world (branch feature/3d-stickman)
 
 - Documentation only. After reviewing samples you kept the 3D environment and 3D cart, rejected the fully 3D character, and chose a flat character in a 3D world. The plan (`docs/superpowers/plans/2026-12-23-stylized-3d-stickman.md`) and spec are rewritten around that: characters are the existing flat stickmen drawn on their own canvas and stood up as shadow-casting cut-outs in a 3D world. Removed: the 3D rig, 3D person meshes, the version 2 stage format, `activeStage`/`ensureStage3d`, the second table and the separate 3D editor. Added: optional `depth`/`targetDepth`/`view3d` stage fields (nullable in the planner schema, ignored by 2D styles), a pure `layout3d`, depth and camera controls inside the existing editor, a limited camera angle.
