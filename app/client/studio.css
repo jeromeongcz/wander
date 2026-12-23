@@ -3634,3 +3634,17 @@ dialog.story-suggest[open]{position:fixed;inset:auto 12px 12px auto;z-index:60;b
 .sequence-production-panel .online-voices-switch{display:flex;gap:.6rem;align-items:flex-start;padding:.5rem .7rem;border:1px solid var(--line,#2c2c3a);border-radius:10px;margin:.4rem 0}
 .sequence-production-panel .online-voices-switch input{margin-top:.25rem}
 .sequence-production-panel .online-voices-switch small{display:block}
+
+/* Character voices as cards */
+.voice-cards{display:grid;gap:10px;min-width:0}
+.voice-cards-head{display:grid;gap:2px}.voice-cards-head h4{margin:0;font-size:15px}.voice-cards-head small{font-size:12.5px}
+.voice-card{display:grid;grid-template-columns:auto minmax(0,1fr);gap:12px;align-items:start;padding:12px;border:1px solid var(--border);border-radius:14px;background:linear-gradient(160deg,color-mix(in srgb,var(--accent) 7%,var(--surface)),var(--surface))}
+.voice-card-avatar{display:grid;place-items:center;width:42px;height:42px;border-radius:50%;font-weight:700;font-size:17px;color:#fff;background:linear-gradient(135deg,hsl(var(--hue) 60% 46%),hsl(calc(var(--hue) + 40) 55% 32%));box-shadow:0 2px 8px rgba(0,0,0,.35)}
+.voice-card-body{display:grid;gap:8px;min-width:0}
+.voice-card-top{display:flex;flex-wrap:wrap;align-items:center;gap:6px}.voice-card-top strong{font-size:15px;margin-right:2px}
+.voice-chip{padding:2px 9px;border:1px solid var(--border);border-radius:999px;background:var(--control);font-size:11.5px;letter-spacing:.02em}
+.voice-chip.online{color:var(--accent);border-color:color-mix(in srgb,var(--accent) 45%,var(--border))}
+.voice-picker-fields{display:grid;gap:8px;min-width:0}
+.voice-picker-fields label{display:grid;gap:3px;font-size:11.5px;text-transform:uppercase;letter-spacing:.06em;color:var(--muted,#9a9ab0)}
+.voice-picker-fields select{width:100%;min-width:0;text-transform:none;letter-spacing:0;font-size:14px}
+@media(min-width:520px){.voice-picker-fields{grid-template-columns:minmax(0,.8fr) minmax(0,1.2fr)}.voice-picker-fields .voice-picker-empty{grid-column:1/-1}}

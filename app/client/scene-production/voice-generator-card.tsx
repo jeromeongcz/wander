@@ -58,11 +58,16 @@ export function VoiceGeneratorCard({production}:{production:Production}){
           {inShot.map(item=><option key={item.id} value={item.id}>{item.kind==='narration'?'Narration':'Dialogue'} · {item.title}</option>)}</select></label>}
       </div>
       {mode!=='all'&&anchor&&<div className="voice-generator-assign"><VoicePicker label={'Voice for '+(mode==='scene'?'this scene':mode==='shot'?'this shot':'this line')} value={voiceChoice} options={options} keep="Keep assigned voices" disabled={busy} onChange={setVoiceChoice}/><button type="button" disabled={busy||!voiceChoice} onClick={saveVoice}>Use selected voice</button></div>}
-      {characters.length>0&&<div className="voice-generator-assign" aria-label="Character voices"><strong>Voice and engine for each character</strong>
-        {characters.map(({profile,line})=><div className="voice-generator-character" key={profile.identity}>
-          <VoicePicker label={profile.name} value={line.baseVoice} options={options} fallback={{id:line.baseVoice,label:line.baseClone?.name??line.baseVoice,engine:line.engine??undefined}} disabled={busy}
-            onChange={voice=>{if(voice&&voice!==line.baseVoice)void act('Saving character voice','/voice',{sequenceId:line.id,voice});}}/></div>)}
-        <small className="muted">Pick the voice, then the engine that speaks it. A voice lists the engines it has an approved version for. The narrator’s voice is set above.</small></div>}
+      {characters.length>0&&<section className="voice-cards" aria-label="Character voices"><div className="voice-cards-head"><h4>Character voices</h4><small className="muted">Pick the engine, then the voice. The narrator’s voice is set above.</small></div>
+        {characters.map(({profile,line})=>{const current=options.find(option=>option.id===line.baseVoice);
+          return <div className="voice-card" key={profile.identity}>
+            <span className="voice-card-avatar" style={{'--hue':[...profile.name].reduce((n,c)=>(n*31+c.charCodeAt(0))%360,7)} as React.CSSProperties} aria-hidden="true">{profile.name.trim().charAt(0).toUpperCase()}</span>
+            <div className="voice-card-body">
+              <div className="voice-card-top"><strong>{profile.name}</strong>
+                {current?.gender&&<span className="voice-chip">{current.gender==='female'?'Female':'Male'}</span>}
+                {current?.engine==='edge'&&<span className="voice-chip online">Online</span>}</div>
+              <VoicePicker compact label={profile.name} value={line.baseVoice} options={options} fallback={{id:line.baseVoice,label:line.baseClone?.name??line.baseVoice,engine:line.engine??undefined}} disabled={busy}
+                onChange={voice=>{if(voice&&voice!==line.baseVoice)void act('Saving character voice','/voice',{sequenceId:line.id,voice});}}/></div></div>;})}</section>}
       <small className="muted">VoxCPM2 and VoiceStudio appear through approved cloned voice profiles. Set them up in Settings → Production and approve a voice in Audio Production first. VoiceStudio requires its pinned model to be active. Choosing a voice never changes an assignment until you save it.</small>
       {target.length?<div className="voice-generator-line"><strong>{target.length} speech {target.length===1?'line':'lines'} · {missing.length} missing · {pending.length} pending review</strong>
         {mode==='line'&&cue&&<p className="audio-words">“{words(cue.id)||cue.title}”</p>}
