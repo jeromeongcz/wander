@@ -1,3 +1,8 @@
+## Regenerate buttons in the Voice Generator (branch feature/regenerate-buttons)
+
+- New Regenerate narration, Regenerate dialogs and Regenerate all buttons, for the scope chosen above them (all, scene, shot or line). They ask first, speak each recorded line again with its assigned voice, and offer new takes for review; the recording that plays now is unchanged until you approve. Lines already waiting for review are skipped. The server's /audio now accepts `regenerate:true` for system and Edge voices (it already did for cloned ones).
+- Checked: `tests/audio-takes-server.test.mjs` (new test red without the server change, green with it) and `tsc`. Not checked: the buttons on the real page or a real regenerate of the 47 Edge lines.
+
 ## A compact top for the Voice Generator (branch feature/compact-voice-header)
 
 - The narrator card repeated the Engine and Voice selects that the Narrator voice card below already has, so it now holds only pace and pause (side by side) with Hear a sample, Save and Discard. Shorter header, switch and note text, smaller paddings. The top of the Voice Generator above the voice cards went from about 1,200 px to 457 px at phone width.

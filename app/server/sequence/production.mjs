@@ -2042,7 +2042,7 @@ export function createSequenceProduction({store,creative,imagegen,publish,media,
       throw err(400,'Select one speech sequence to replace.');
     // Generating in the cloned voice skips lines that wait for review and, unless asked to regenerate, lines that already play this exact voice.
     const todo=rows.filter(x=>scope?.cloned===true?!x.waiting&&(scope.missingOnly===true?!x.saved:scope.regenerate===true||!(x.saved&&spokenBy(x.saved.metadata)===x.voice))
-      :source||!x.waiting&&(scope?.replaceSpeech===true||!x.saved));
+      :source||!x.waiting&&(scope?.replaceSpeech===true||scope?.regenerate===true||!x.saved));
     if(todo.some(x=>x.saved&&x.waiting))throw err(409,'A new recording is already waiting for this cue. Accept or discard it first.');
     if(!todo.length)throw err(409,'No new timed audio needs preparation.');
     if(todo.length>100)throw err(409,'Prepare audio for up to 100 cues at a time.');

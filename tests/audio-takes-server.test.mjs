@@ -160,3 +160,18 @@ test('after a replan changes a cue id, the old take is offered for the same word
   assert.equal((await f.post(setup.scope+'/audio-restore',{sequenceId:renamed,assetId:take})).status,200);
   assert.equal((await cue(renamed)).assetId,take);
 });
+
+test('regenerate speaks lines that already have a recording, and skips lines waiting for review',async t=>{
+  const {f,setup,narration,assign,cue}=await cueSetup(t);
+  const id=narration[0].id;
+  await assign(id,1);
+  const plain=await f.post(setup.scope+'/audio',{sequenceId:id,speechOnly:true});
+  assert.equal(plain.status,409,'without regenerate a recorded line needs nothing');
+  const again=await f.post(setup.scope+'/audio',{sequenceId:id,speechOnly:true,regenerate:true});
+  assert.equal(again.status,202,JSON.stringify(again.body));
+  await until(async()=>(await job(f,again.body.id))?.state!=='running','regenerate did not finish',60000);
+  assert.ok((await cue(id)).assetId,'the current recording is untouched');
+  await assign(id,1.2);
+  const waiting=await f.post(setup.scope+'/audio',{sequenceId:id,speechOnly:true,regenerate:true});
+  assert.equal(waiting.status,409,'a line waiting for review is not regenerated');
+});
