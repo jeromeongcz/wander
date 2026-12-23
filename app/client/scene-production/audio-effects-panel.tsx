@@ -82,10 +82,10 @@ export function AudioEffectsPanel({production}:{production:Production}){
       <button type="button" className="primary" disabled={busy||!displayAudio.some(a=>!a.hasAudio&&!a.pending)} onClick={()=>void act('Preparing timed audio','/audio',scope)}>Prepare timed audio</button>
       <button type="button" disabled={busy||!scopedShots.length} onClick={makePreview}>Preview scene audio mix</button>
     </div>
-    <AudioMixingCard production={production}/>
     <VoiceGeneratorCard production={production}/>
     <ClonedNarrationCard production={production}/>
     {audioGroups.filter(([kind])=>kind==='dialogue').map(([kind,name])=>kindGroup(kind,name))}
+    <AudioMixingCard production={production}/>
     <VoiceProfilesCard production={production}/>
     <ExternalAudioPromptCard production={production}/>
     <RecordingSourceCard production={production}/>
