@@ -1,4 +1,4 @@
-import {motionSceneGuidance} from '../../shared/motion-scene-planning.ts';
+import {motionSceneGuidance} from '../../shared/motion-scene-planning.ts';
 import {knownWorld} from '../../shared/stick3d/looks.mjs';
 import {validMotionPlanning,motionPlanningDirective} from '../../shared/motion-planning.ts';
 import {styleDirective} from './style-directive.mjs';

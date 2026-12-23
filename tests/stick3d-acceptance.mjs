@@ -24,7 +24,7 @@ test('acceptance',{timeout:1500000},async t=>{
     actions:[{...s.actions[0],kind:'walk',start:.5,duration:5,targetX:1.5,targetDepth:-1},{subject:s.actors[0].id,kind:'talk',start:0,duration:7.5}],
     props:[],objects:[],comic:[]});
   const f=await stickProject(t,{world3d:world,stageOf:planned});
-  const draft=(await f.doc()).draft,shots=compileShots(draft,{sequences:[]},[],{style,world3d:world}),shot={...shots[0],seconds:8,end:8};
+  const draft=(await f.doc()).draft,shots=compileShots(draft,{sequences:[]},[],{style,world3d:world}),shot={layers:[],effects:[],cues:[],audio:[],camera:{pan:0,tilt:0,zoom:0,shake:0,focus:0,start:0,end:8},...shots[0],seconds:8,end:8,audio:[]};
   const dir=await mkdtemp(join(tmpdir(),'accept-'));t.after(()=>rm(dir,{recursive:true,force:true}));
   const frames=await openFrames();t.after(()=>frames.close());
   const render=async(label,sh)=>{

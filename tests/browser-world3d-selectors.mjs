@@ -20,13 +20,13 @@ test('the 3D world is chosen apart from the character artwork, saved by name, an
   const styles=page.getByRole('group',{name:'Artwork style'}),worlds=page.getByRole('group',{name:'3D world'});
   await worlds.waitFor();
   assert.equal(await styles.getByRole('button').count(),6);
-  assert.deepEqual(await worlds.getByRole('button').allInnerTexts().then(t=>t.map(x=>x.trim())),['Off','Sculpted Line 3D']);
+  assert.deepEqual(await worlds.getByRole('button').allInnerTexts().then(t=>t.map(x=>x.trim())),['Off','Sculpted Line 3D','Soft Studio 3D','Graphic Novel 3D','Minimal Monochrome 3D','Neon Silhouette 3D','Paper Model 3D','Woodcut 3D','Low Poly Storybook 3D']);
   await page.getByText('3D + 2D Character').waitFor();
   const pressed=async group=>group.getByRole('button',{pressed:true}).allInnerTexts().then(t=>t.map(x=>x.trim()));
   assert.deepEqual(await pressed(worlds),['Off'],'an old project has the world Off');
   assert.deepEqual(await pressed(styles),['Graphic Novel Stickman']);
   // World tiles preview the chosen character style: they are drawn pictures.
-  await page.waitForFunction(()=>{const all=[...document.querySelectorAll('[aria-label="3D world"] img')];return all.length===2&&all.every(i=>i.src.startsWith('data:'));},null,{timeout:30000});
+  await page.waitForFunction(()=>{const all=[...document.querySelectorAll('[aria-label="3D world"] img')];return all.length===9&&all.every(i=>i.src.startsWith('data:'));},null,{timeout:30000});
   // Changing the world leaves the character artwork alone, and the other way round.
   await worlds.getByRole('button',{name:'Sculpted Line 3D'}).click();
   assert.deepEqual(await pressed(styles),['Graphic Novel Stickman']);
