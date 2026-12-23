@@ -261,7 +261,8 @@ export function Studio() {
       do{
         again=false;try{
           const wanted=openId.current;
-          const data=await request<State>('/state?project='+encodeURIComponent(wanted));
+          // A phone that switches network can leave a request hanging for good, which would stop every later reload; give up on it and try again.
+          const data=await Promise.race([request<State>('/state?project='+encodeURIComponent(wanted)),new Promise<never>((_,reject)=>window.setTimeout(()=>reject(new Error('The workspace did not answer.')),20000))]);
           if(wanted!==openId.current){again=true;continue;}
           if(alive){setState(data);setConnected(true);}
         }catch{if(alive){setConnected(false);reload=window.setTimeout(()=>void load(),3000);}}
