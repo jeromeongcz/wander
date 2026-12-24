@@ -60,7 +60,7 @@ export function PublishKitPanel({project,scenes,assets,saved,plan,exports,refres
         <a href={'/api/assets/'+kit.thumbnailAssetId} download="WanderHub-thumbnail"><Download size={15}/> Download thumbnail</a></div>}
     </fieldset>
     <div className="inline">{done?.result?.srt?<a href={'/api/exports/'+done.id+'/srt'} download="WanderHub-captions.srt"><Download size={15}/> Subtitle file (SRT)</a>
-      :<small className="muted">No subtitle file yet. Render with Captions set to “Separate SRT”.</small>}
+      :<small className="muted">No subtitle file yet. Turn captions on in Scene Production, then render the video again.</small>}
       {done&&<a href={'/api/exports/'+done.id+'/mp4'} download="WanderHub-export.mp4"><Download size={15}/> Final video (MP4)</a>}</div>
     <div className="segments studio-tabs" role="tablist" aria-label="Platform metadata">{platforms.map(p=>
       <button key={p} role="tab" aria-selected={platform===p} aria-pressed={platform===p} onClick={()=>setPlatform(p)}>{platformNames[p]}</button>)}</div>
