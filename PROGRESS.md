@@ -1,4 +1,4 @@
-## 2026-12-24: The preview follows the volume on an iPhone (branch feature/iphone-volume, not merged)
+## 2026-12-24: The preview follows the volume on an iPhone (merged 2026-12-24)
 
 - An iPhone ignores the volume a page sets on a sound, so music in the preview always played at full loudness while the export used the chosen number. On such a phone the player and Play selection now lead each sound through a gain of their own; other browsers are unchanged.
 - Since iOS 15 the volume first reads as changed and goes back a moment later, so the check looks twice. The first version looked once and failed the test that copies this.
