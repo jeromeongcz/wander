@@ -1,4 +1,4 @@
-## 2026-12-24: Create with AI, from the idea to the exported video (branch feature/create-with-ai, not merged)
+## 2026-12-24: Create with AI, from the idea to the exported video (merged 2026-12-24)
 
 - Every project on the Projects page has Create with AI. After one confirmation it writes the script, describes the characters, plans the shots, draws the references, records the voices, trims silence, adds music, turns captions on, runs Check shots and AI look, changes at most eight shots with serious remarks, approves everything and exports. It runs on the server, shows its step, can be cancelled, and goes on from where it stopped. The run never uses more AI requests than the number shown before it starts.
 - It stops and says why when a person is needed: a story that states facts, words that cannot fit, a used-up AI limit, a shot that is still blank or has its main face out of the picture.
