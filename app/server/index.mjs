@@ -28,7 +28,7 @@ import { slots } from '../shared/sound.ts';
 import { createMotion } from './motion.mjs';
 import { createArtwork } from './artwork/library.mjs';
 import { createCreative } from './creative/engine.mjs';
-import { createPublish } from './publish.mjs';
+import { createPublish, THUMB_MAX } from './publish.mjs';
 import { exportMark } from '../shared/watermark.ts';
 import { createGates } from './gates.mjs';
 import { createHeavyLock } from './heavy-lock.mjs';
@@ -65,6 +65,7 @@ import { createProviders } from './creative/providers.mjs';
 import { createArtworkReview } from './creative/artwork-review.mjs';
 import { createShotLook } from './creative/shot-look.mjs';
 import { createTeaserPick } from './creative/teaser.mjs';
+import { createPostWords } from './creative/post-words.mjs';
 import { createAutoMusic } from './audio/auto-music.mjs';
 import { createAutopilot } from './autopilot.mjs';
 import { createPageChecker } from './page-checker.mjs';
@@ -119,6 +120,12 @@ async function jsonBody(req,max=16_384) {
   try { body = JSON.parse(Buffer.concat(chunks).toString('utf8')); } catch { throw new Fault(400, 'Invalid JSON.'); }
   if (!body || typeof body !== 'object' || Array.isArray(body)) throw new Fault(400, 'Expected a JSON object.');
   return body;
+}
+async function rawBody(req,max){
+  if(Number(req.headers['content-length'])>max){req.resume();throw new Fault(413,'The file is too large.');}
+  let bytes=0;const chunks=[];
+  for await(const chunk of req){bytes+=chunk.length;if(bytes>max)throw new Fault(413,'The file is too large.');chunks.push(chunk);}
+  return Buffer.concat(chunks);
 }
 // WanderHub is also opened from a phone over a slow link: text goes compressed where the browser accepts it.
 const acceptsGzip = req => /(^|,)\s*gzip\s*(,|;(?!\s*q=0(\.0*)?\s*(,|$))|$)/i.test(String(req?.headers['accept-encoding'] ?? ''));
@@ -190,7 +197,7 @@ export async function start({port=4318, dir=join(mainDir,'workspace'), developme
   const motion=createMotion({store,publish});
   const sound=createSound({store,media,publish});
   const timeline=createTimeline({store,publish});
-  const publishKits=createPublish({store,publish});
+  const publishKits=createPublish({store,publish,dir});
   let sequences;
   const sequenceProvider={has:id=>sequences.has(id),approvalStatus:id=>sequences.approvalStatus(id),exportSnapshot:(id,opts)=>sequences.exportSnapshot(id,opts),exportVersion:(id,scene,opts)=>sequences.exportVersion(id,scene,null,opts?.fps),approveComposition:(id,fps)=>sequences.approveComposition(id,fps),revokeComposition:id=>sequences.revokeComposition(id)};
   const gates=createGates({store,publish,creative,motion,timeline,sequences:sequenceProvider});
@@ -230,7 +237,7 @@ export async function start({port=4318, dir=join(mainDir,'workspace'), developme
   const referenceUpload=createReferenceUpload({store,media,publish,requirements});
   sequences=createSequenceProduction({store,creative,imagegen,publish,media,lock:heavyLock,exporter,sources:audioSources,recognizer,cloneSpeech,voices:voiceProfiles,cloneVoices:createVoiceRouter({local:voiceEngines,profiles:voiceProfiles,studio:engineManager.voiceStudio})});
   const artworkReview=createArtworkReview({store,media,creative,sequences,requirements,imagegen,publish});
-  const shotLook=createShotLook({store,creative,publish}),teaserPick=createTeaserPick({creative,sequences});
+  const shotLook=createShotLook({store,creative,publish}),teaserPick=createTeaserPick({creative,sequences}),postWords=createPostWords({creative,store,sequences});
   const autoMusic=createAutoMusic({store,media,music,creative,publish});
   const autopilot=createAutopilot({store,creative,sequences,shotLook,teaserPick,exporter,gates,autoMusic,publish,watermark:id=>exportMark(publishKits.watermark(id)),withPage:createPageChecker({address:()=>`http://127.0.0.1:${addr.port}`})});
   store.exec(`CREATE TABLE IF NOT EXISTS scene_import_jobs(job_id TEXT PRIMARY KEY REFERENCES jobs(id));
@@ -858,6 +865,7 @@ export async function start({port=4318, dir=join(mainDir,'workspace'), developme
       await audioSources.removeFiles(sourceIds);
       await mediaCandidates.removeFiles(mediaIds);
       await Promise.all(exportIds.flatMap(job=>['.mp4','.srt'].map(ext=>rm(join(dir,'exports',job+ext),{force:true}))));
+      await publishKits.removePicture(project.id);
       publish();return reply(res,200,{id});
     }
     let deleteAsset=idRoute('assets').exec(p);
@@ -1152,6 +1160,17 @@ export async function start({port=4318, dir=join(mainDir,'workspace'), developme
     }
     match=idRoute('projects','/publish').exec(p);
     if (method==='POST'&&match) return reply(res,200,publishKits.save(match[1],await jsonBody(req,64_000)));
+    match=idRoute('projects','/publish/words').exec(p);
+    if(match&&method==='GET')return reply(res,200,postWords.view(match[1]));
+    if(match&&method==='POST')return reply(res,202,postWords.start(match[1],await jsonBody(req)));
+    match=idRoute('projects','/publish/facts').exec(p);
+    if(match&&method==='GET')return reply(res,200,postWords.facts(match[1]));
+    match=idRoute('projects','/publish/thumbnail').exec(p);
+    if(match&&method==='GET')return rangeResponse(req,res,publishKits.pictureFile(match[1]),'image/png');
+    if(match&&method==='POST'){
+      if(req.headers['content-type']!=='image/png')throw new Fault(415,'Send the thumbnail as a PNG.');
+      return reply(res,200,await publishKits.savePicture(match[1],await rawBody(req,THUMB_MAX)));
+    }
     match=idRoute('projects','/scenes').exec(p);
     if (method==='POST'&&match) {
       const project=expect(get('SELECT id FROM projects WHERE id=?',match[1]),'Project');

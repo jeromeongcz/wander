@@ -4,8 +4,9 @@ import {Progress,type Work} from './progress.tsx';
 import {StepBar} from './step-bar.tsx';
 import {DrawnCover} from './drawn-cover.tsx';
 import {ExportVideo,OutputChecks,RenderSettings,isHistorical,settingsLine,specLine,useRender} from './export.tsx';
-import {PostText} from './publish.tsx';
-import {ThumbnailMaker} from './thumbnail-maker.tsx';
+import {PostText,type PostFacts} from './publish.tsx';
+import {ThumbnailMaker,type ThumbState} from './thumbnail-maker.tsx';
+import {usePostWords} from './post-words.tsx';
 import {usePublishKit} from './publish-kit.ts';
 import {request} from './api.ts';
 import {exportMark,watermarkProblem,type Watermark} from '../shared/watermark.ts';
@@ -23,7 +24,8 @@ const show=(id:string)=>{const card=document.getElementById(id);card?.scrollInto
 export function PublishStep({watermark,project,scenes,assets,exports,saved,plan,online,refresh,timelineVersion=0,work,onWorkChange,back}:{watermark:Watermark;project:Project;scenes:Scene[];assets:Asset[];exports:ExportRecord[];saved?:PublishKit;plan?:Creative;
   online:boolean;refresh:()=>void;timelineVersion?:number;work?:Work;onWorkChange:(work:Work)=>void;back:()=>void}){
   const render=useRender({project,exports,refresh,timelineVersion,onWorkChange}),editor=usePublishKit({project,saved,plan,watermark,refresh}),{kit}=editor,mark=kit.watermark??watermark;
-  const [view,setView]=useState(''),[firstShot,setFirstShot]=useState('');
+  const [view,setView]=useState(''),[firstShot,setFirstShot]=useState(''),[thumb,setThumb]=useState<ThumbState|null>(null),[facts,setFacts]=useState<PostFacts|null>(null),words=usePostWords(project.id);
+  useEffect(()=>{let live=true;void request<PostFacts>('/projects/'+project.id+'/publish/facts').then(x=>{if(live)setFacts(x);}).catch(()=>{});return()=>{live=false;};},[project.id]);
   const {active,wait,done,busy}=render,old=(e:ExportRecord)=>isHistorical(e,timelineVersion);
   const whole=done.filter(e=>!e.options.sceneId),current=whole.find(e=>!old(e)),shown=done.find(e=>e.id===view)??current??whole[0]??done[0];
   useEffect(()=>{let live=true;if(!shown)void request<{shots:{id:string}[]}>('/projects/'+project.id+'/sequences').then(x=>{if(live)setFirstShot(x.shots[0]?.id??'');}).catch(()=>{});return()=>{live=false;};},[project.id,!shown]);
@@ -32,7 +34,8 @@ export function PublishStep({watermark,project,scenes,assets,exports,saved,plan,
   const images=assets.filter(a=>a.mime.startsWith('image/')&&scenes.some(s=>s.id===a.scene_id));
   const video:Step={id:'publish-video',...(active?{state:'working',text:'Rendering'}:wait.length?{state:'working',text:'Waiting to render'}:current?{state:'done',text:'Video ready'}:whole.length?{state:'todo',text:'Video out of date'}:{state:'todo',text:'No video yet'})};
   const text:Step={id:'publish-text',...(kit.title.trim()&&kit.description.trim()?{state:'done',text:'Post text ready'}:{state:'todo',text:kit.title.trim()?'Description needed':'Title needed'})};
-  const steps=[video,text],missing=!current?(whole.length?'You made changes after the last render':'Render the video to finish'):text.state==='todo'?text.text:'Ready to download and post';
+  const picture:Step={id:'publish-thumb',...(thumb==='ready'?{state:'done',text:'Thumbnail chosen'}:thumb==='old'?{state:'todo',text:'Thumbnail out of date'}:{state:'none',text:'No thumbnail yet'})};
+  const steps=thumb?[video,picture,text]:[video,text],missing=!current?(whole.length?'You made changes after the last render':'Render the video to finish'):text.state==='todo'?text.text:'Ready to download and post';
   const save=(id:string)=>{const link=document.createElement('a');link.href='/api/exports/'+id+'/mp4';link.download='WanderHub-export.mp4';link.click();};
   return <>
     <div className="publish-step">
@@ -50,7 +53,7 @@ export function PublishStep({watermark,project,scenes,assets,exports,saved,plan,
               {!!shown.result.quality?.unmarked?.length&&<p className="muted">No watermark on {shown.result.quality.unmarked.join(', ')}: no place there was clear of faces and text.</p>}
               {done.length>1&&<label>Versions<select aria-label="Saved export" value={shown.id} onChange={e=>setView(e.target.value)}>
                 {done.map(e=><option key={e.id} value={e.id}>{new Date(e.updated).toLocaleString()} · {e.options.sceneId?'One scene':'Whole video'} · {e.options.resolution}{old(e)?' · Older':''}</option>)}</select></label>}
-            </>:!active&&<DrawnCover projectId={project.id} format={project.format} fps={render.options.fps} shotId={firstShot} label="Render video" note="Made on this computer, no AI" icon={<Film size={30}/>} work={busy} disabled={off||!!wait.length} onClick={()=>void start()}/>}
+            </>:!active&&<DrawnCover projectId={project.id} format={project.format} fps={render.options.fps} shotId={firstShot} label="Render video" note="Made on this computer, no AI" icon={<Film size={30} style={{fill:"none"}}/>} work={busy} disabled={off||!!wait.length} onClick={()=>void start()}/>}
             {active&&<div className="provider-card"><Progress label={active.stage} done={active.done} total={active.total}/>
               <button type="button" className="subtle" disabled={!!busy} onClick={()=>void render.cancel(active.id)}>Cancel render</button></div>}
             {!!wait.length&&<p className="muted">{wait.length} render(s) waiting or paused. Open Jobs to resume, reorder or cancel.</p>}
@@ -67,16 +70,17 @@ export function PublishStep({watermark,project,scenes,assets,exports,saved,plan,
               {e.detail&&<p className="muted">{e.detail}</p>}</li>)}</ul></details>}
         </div>
         <div className="publish-column">
-          <div className="publish-thumb"><ThumbnailMaker key={project.id} projectId={project.id} format={project.format} videoTitle={project.title}/>
+          <div className="publish-thumb"><ThumbnailMaker projectId={project.id} format={project.format} title={project.title} names={Object.fromEntries((plan?.draft?.characters??[]).flatMap(c=>c.identity?.id?[[c.identity.id,c.name]]:[]))} editor={editor} words={words} disabled={!online} onState={setThumb}/>
             {/* Pictures of older projects; drawn projects use the Thumbnail maker. */}
             {(images.length>0||kit.thumbnailAssetId)&&<section className="panel form" aria-label="Saved thumbnail"><label>Thumbnail<select value={kit.thumbnailAssetId??''} onChange={e=>editor.patch({thumbnailAssetId:e.target.value||null})}>
               <option value="">None selected</option>{images.map(a=><option key={a.id} value={a.id}>{scenes.find(s=>s.id===a.scene_id)?.title??'Scene'} · {a.name}</option>)}</select></label>
               {kit.thumbnailAssetId&&<div className="inline"><img className="kit-thumb" src={'/api/assets/'+kit.thumbnailAssetId} alt="Selected thumbnail"/>
                 <a href={'/api/assets/'+kit.thumbnailAssetId} download="WanderHub-thumbnail"><Download size={15}/> Download thumbnail</a></div>}</section>}</div>
-          <PostText editor={editor} disabled={!online}/>
+          <PostText editor={editor} words={words} facts={facts} language={plan?.config.language??'English'} disabled={!online}/>
         </div>
       </div>
     </div>
+    {words.dialog}
     <StepBar icon={Send} step={4} title="Publish & Export" work={active?{label:active.stage,value:active.total?Math.round((active.done??0)/active.total*100):undefined}:busy?{label:busy}:work} status={missing} back={{label:'Video Production',onClick:back}}>
       {current?<button type="button" className="primary plan-bar-approve" onClick={()=>save(current.id)}><Download size={16}/> Download video</button>
         :<button type="button" className="primary plan-bar-approve" disabled={off||!!active||!!wait.length} onClick={()=>void start()}><Film size={16}/> Render video</button>}

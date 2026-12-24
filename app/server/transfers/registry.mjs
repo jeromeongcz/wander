@@ -32,6 +32,8 @@ export function workspacePolicy(path) {
   if (/^(media|exports|story-dna)\/.*\.(incoming|restore|recovery)-[a-f0-9-]{36}$/.test(path)) return {module:'system',policy:'rebuild'};
   if (path.startsWith('media/')) return {module:'asset-library', policy:'preserve'};
   if (path.startsWith('exports/')) return {module:'video-projects', policy:'preserve'};
+  // Drawn again from the choices saved with the project.
+  if (path.startsWith('post-pictures/')) return {module:'video-projects', policy:'rebuild'};
   if (path.startsWith('story-dna/')) return {module:'story-dna', policy:'preserve'};
   if (path.startsWith('native-render/')) return {module:'video-projects', policy:'rebuild'};
   if (path.startsWith('engines/') || path.startsWith('models/')) return {module:'audio-production', policy:'installation-review'};

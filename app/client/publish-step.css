@@ -32,3 +32,8 @@
   .publish-video{order:1}.publish-thumb{order:2}#publish-text{order:3}.publish-facebook{order:4}.publish-settings{order:5}.publish-details{order:6}
   .publish-step button{min-height:44px}
 }
+.post-ai{display:grid;gap:10px;padding-top:12px;border-top:1px solid var(--border)}
+.post-ai-ask{display:grid;grid-template-columns:1fr 1fr auto;gap:10px;align-items:end}.post-ai-ask label{display:grid;gap:5px;min-width:0}.post-ai-ask select{width:100%;min-width:0}
+.post-suggestion{display:grid;gap:8px;padding:12px;border:1px solid var(--accent);border-radius:12px;background:color-mix(in srgb,var(--surface) 92%,var(--accent))}.post-suggestion p{margin:0;white-space:pre-line;overflow-wrap:anywhere}
+.publish-step .post-question{border:0;margin:0;padding:0;display:grid;gap:8px;min-width:0}.post-question legend{padding:0;font-weight:600;margin-bottom:6px}.post-question p{margin:0}
+@media(max-width:520px){.post-ai-ask{grid-template-columns:1fr 1fr}.post-ai-ask button{grid-column:1/-1}}
