@@ -140,8 +140,13 @@ Improves `app/client/thumbnail-maker.tsx`; it is not a second tool. Every pictur
 - **Use for this post** saves the finished picture; Download stays for manual uploads. The server accepts only a picture made by this maker's page, checked with the existing `validatePng`, at the video's exact size and under 10 MB.
 - YouTube, TikTok and Instagram can use the same picture by download.
 
-### WANDER watermark
-The word **WANDER**, faint, drawn into the video at a different place in each scene.
+### Watermark with your own text
+A faint word or short name of your choice, drawn into the video at a different place in each scene.
+
+**Text**
+- Type anything up to 24 characters, for example WANDER, your Page name or a series name. Quick picks fill in the project title and, once connected, the Facebook Page name.
+- Kept per project. A new project starts with the last text used; the very first one starts with WANDER. Changing the text changes only later renders, and an empty text means no watermark.
+- Longer text is drawn smaller so it always fits inside the margins. The place search uses the real width of the text, so a long name is kept off faces too. ñ and accents are supported; line breaks and emoji are refused with a plain message.
 
 **Look**
 - Soft white letters at about 20% strength with an even fainter dark edge, so it can be found on both light and dark pictures without standing out. Letter height about 3.5% of the frame's shorter side. These are starting values, to be settled by looking at real videos.
@@ -200,7 +205,7 @@ The word **WANDER**, faint, drawn into the video at a different place in each sc
 
 ## Phases (stop for review after each)
 1. **New layout.** Progress row, video first, grouped settings, post text, bottom bar, automatic saving, using today's features only. *Done when* you approve it on a computer and a phone, in dark and light, with a 16:9 and a 9:16 project, and every current export option still works.
-2. **WANDER watermark.** Shared drawing, places per scene, faces kept clear in 2D and 3D, on/off, Shuffle. *Done when* three real exports (one 9:16, one with a 3D world, one with close-ups) are watched from start to end: it is faint, differs per scene, stays off the edges and never touches a face.
+2. **Watermark.** Your own text, shared drawing, places per scene, faces kept clear in 2D and 3D, on/off, Shuffle. *Done when* three real exports (one 9:16, one with a 3D world, one with close-ups) are watched from start to end: it is faint, differs per scene, stays off the edges and never touches a face.
 3. **Catchy thumbnails.** Six suggestions, hook text, four layouts, expression, pop, small preview, warnings, saving. Nothing is sent to Facebook. *Done when* thumbnails from three real projects, one of them 9:16 and one with a 3D world, are clear at phone size and you would use them.
 4. **Description and post details.** Write with AI, tones, Page defaults, AI question, credits, preview, checks. Nothing is sent to Facebook, so it is useful for manual uploads too. *Done when* a real project has a description you would post, in English and Filipino.
 5. **Connect and choose a Page.** Settings for App ID and Secret, sign-in window, callback, Page picker, change, disconnect. *Done when* a real Page is connected by its owner.
@@ -209,7 +214,9 @@ The word **WANDER**, faint, drawn into the video at a different place in each sc
 
 Phases 1 to 4 need nothing from Facebook and also help with manual uploads, so the Meta app can be set up meanwhile. The layout comes first because every later phase puts its controls into it.
 
-Left out, only if asked: scheduling, posting to several Pages, audience limits, tagging people, places, comments and statistics, Instagram, YouTube.
+Statistics, comments, auto-reply, scheduled comments and sharing to your other Pages are planned separately in [SOCIALS-PLAN.md](SOCIALS-PLAN.md) and come after phase 6.
+
+Left out, only if asked: scheduling the posts themselves, audience limits, tagging people, places, Instagram, YouTube.
 
 ## Files
 - New: `app/server/facebook.mjs`, `app/client/facebook.tsx`, `tests/facebook.test.mjs`, and a small prompt and reply check for the description beside the other AI steps in `app/server/creative/`.
@@ -227,6 +234,7 @@ Left out, only if asked: scheduling, posting to several Pages, audience limits, 
 - Description: a bad AI reply is refused and your text is untouched; the length limit counts footer, credits and hashtags together; old kits load; each check above stops or warns as listed.
 - Thumbnail: same choices give the same picture; suggestions skip the last scene, transitions and empty moments; text stays inside the frame in all three shapes and in long Filipino words; changing the expression leaves the shot and the export unchanged; an edited shot marks it out of date; a wrong size or non-PNG is refused.
 - Layout: no video, rendering, ready, out of date and failed states; every current option is sent as before; typing then leaving at once still saves; a conflict is shown and nothing is lost; no sideways scrolling at 375px; keyboard order follows the page.
+- Watermark text: 1, 24 and 25 characters, ñ, only spaces, emoji; a long text still fits and avoids faces in all three shapes; a new project starts with the last text.
 - Watermark: same project gives the same places in preview and export; neighbouring scenes differ; always inside the 12% margin in all three shapes; never overlaps a face, caption or insert at any sampled time, including walking and camera moves; a full-frame face leaves it out and reports the shot; off gives exactly today's picture.
 - Subtitles are not sent when captions are drawn in the video; a failed subtitle upload keeps the post.
 - Upload resumes at the right offset; cancel; expired token asks to reconnect; lost final reply does not post again.
