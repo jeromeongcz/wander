@@ -1,4 +1,4 @@
-## 2026-12-24: People speaking a line together are not a new character (branch feature/group-speakers, not merged)
+## 2026-12-24: People speaking a line together are not a new character (merged 2026-12-24)
 
 - A story line whose speaker was written as "Nico, Mila, at Romy" made a fourth character with no appearance. Joined names (comma, and, at, &, /) and words such as Lahat or Everyone now give the line to the first of the known people it names, and all of them are in the scene. A line has one voice, so they are not heard as a chorus.
 - A project that already has such a character shows Join them on its card in Visual Identity. It is taken out after a save; an approved script and its scene plans stay approved, because no words change. Not offered once a planned shot draws it.
