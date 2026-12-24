@@ -1,4 +1,4 @@
-## 2026-12-24: The player opens the music once, and four smaller fixes (branch feature/narrator-bar-player, not merged)
+## 2026-12-24: The player opens the music once, and four smaller fixes (merged 2026-12-24)
 
 - The preview of a whole video opened the 6 MB music file again for every step of its volume: about 100 sounds and 143 to 159 requests in 20 seconds, and on a 3 Mbit/s connection 3.9 seconds played in 20. It now opens it once per round and changes the volume; the same test plays 19.0 seconds, with one request. The export is unchanged: it needs the pieces.
 - Voice Generator says when recordings still play an earlier voice than the one chosen, names them, and records only those again. Each line names the voice of its recording.
