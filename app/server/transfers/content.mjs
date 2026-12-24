@@ -5,7 +5,7 @@ import {mkdir, mkdtemp, rm, writeFile, readFile, readdir, lstat, rename, statfs}
 import {join} from 'node:path';
 import {createGlobalJobs} from '../audio-production/jobs.mjs';
 import {snapshotRecords,selectRecords,captureBrowser,contentIdentityTokens} from './records.mjs';
-import {MODULE_IDS,workspacePolicy,inspectTables} from './registry.mjs';
+import {MODULE_IDS,workspacePolicy,inspectTables,holdsContent} from './registry.mjs';
 import {TransferError,portablePath,PACKAGE_LIMIT} from './package.mjs';
 import {sha256,copyChecked,writePackage,readPackage} from './archive.mjs';
 
@@ -49,8 +49,8 @@ export function createContentTransfers({store,dir,publish=()=>{},isWriting=()=>f
       const projects=selected.data.tables.projects?.rows??[];
       if(body.kind==='projects'&&body.selection==='specific'&&projects.some(p=>!body.ids.includes(p.id)))throw new TransferError(409,'A required asset belongs to another project. Include that project explicitly to export its dependency.');
       const browser=captureBrowser(body.browser,body,projects.map(p=>p.id)),root=join(temp,'payload');await mkdir(join(root,'data'),{recursive:true});
-      const needed=new Set(),tables=selected.data.tables;
-      if(body.kind==='workspace'){const coverage=await inspectWorkspace({store,dir,signal});if(coverage.unknown.length||coverage.schema.unknown.length)throw new TransferError(409,'Complete backup found unclassified or non-portable workspace content. Run coverage inspection for details.');for(const file of coverage.files)if(file.policy==='preserve'&&(body.selection==='all'||body.modules?.includes(file.module)))needed.add(file.path);}
+      const needed=new Set(),tables=selected.data.tables;let foreign=[];
+      if(body.kind==='workspace'){const coverage=await inspectWorkspace({store,dir,signal}),lost=[...coverage.unknown.map(x=>x.path).filter(holdsContent),...coverage.schema.unknown];if(lost.length)throw new TransferError(409,'A complete backup cannot include these: '+shortList(lost)+'.');foreign=coverage.unknown.map(x=>x.path);for(const file of coverage.files)if(file.policy==='preserve'&&(body.selection==='all'||body.modules?.includes(file.module)))needed.add(file.path);}
       for(const name of ['assets','project_music','media_candidates','audio_sources'])for(const row of tables[name]?.rows??[])if(row.id)needed.add('media/'+row.id);
       // Candidate source/video/thumb names and external recordings are not always asset rows.
       const tokens=contentIdentityTokens(selected.data);
@@ -69,14 +69,15 @@ export function createContentTransfers({store,dir,publish=()=>{},isWriting=()=>f
       const modules=body.kind==='workspace'&&body.selection==='all'?[...MODULE_IDS]:[...new Set(['system',...(body.kind==='workspace'?body.modules??[]:[]),...selected.nodes.map(n=>n.module),...files.map(f=>f.module)])];
       const manifest={format:'wanderhub',version:1,registryVersion:1,kind:body.kind,selection:body.selection,createdAt:new Date().toISOString(),modules,files,records:selected.nodes,approvals:[]};
       stage(id,'Writing portable package');const pending=join(temp,'package.part');await writePackage(pending,manifest,root,{signal});signal.throwIfAborted();
-      await rename(pending,join(base,id+'.wanderhub'));return {file:id+'.wanderhub',kind:body.kind,projects:projects.length,records:manifest.records.length,files:files.length,bytes:files.reduce((n,f)=>n+f.bytes,0),exclusions:metadata.exclusions,message:'Portable package is ready to download.'+missingNote(missingFiles,tables)};
+      await rename(pending,join(base,id+'.wanderhub'));return {file:id+'.wanderhub',kind:body.kind,projects:projects.length,records:manifest.records.length,files:files.length,bytes:files.reduce((n,f)=>n+f.bytes,0),exclusions:metadata.exclusions,message:'Portable package is ready to download.'+missingNote(missingFiles,tables)+(foreign.length?' Not made by WanderHub, so not included: '+shortList(foreign)+'.':'')};
     });
   }
+  function shortList(items){return items.slice(0,5).join(', ')+(items.length>5?' and '+(items.length-5)+' more':'');}
   function missingNote(paths,tables){
     if(!paths.length)return '';
     const titles=new Map((tables.projects?.rows??[]).map(p=>[p.id,p.title]));
     const name=path=>{const id=path.split('/')[1];for(const table of ['assets','project_music','media_candidates','audio_sources']){const row=(tables[table]?.rows??[]).find(r=>r.id===id);if(row?.name)return row.name+(titles.has(row.project_id)?' ('+titles.get(row.project_id)+')':'');}return path;};
-    return ' '+paths.length+(paths.length===1?' file was':' files were')+' already missing from this computer and '+(paths.length===1?'is':'are')+' not included: '+paths.slice(0,5).map(name).join(', ')+(paths.length>5?' and '+(paths.length-5)+' more':'')+'.';
+    return ' '+paths.length+(paths.length===1?' file was':' files were')+' already missing from this computer and '+(paths.length===1?'is':'are')+' not included: '+shortList(paths.map(name))+'.';
   }
   async function inspectUpload(req,{id,temp,signal}){
     const onAborted=()=>active.get(id)?.controller.abort(),abort=()=>req.destroy();

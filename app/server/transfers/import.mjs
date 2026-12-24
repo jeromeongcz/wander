@@ -4,7 +4,7 @@ import {join,dirname,resolve,sep} from 'node:path';
 import {createHash} from 'node:crypto';
 import {open} from 'node:fs/promises';
 import {snapshotRecords,selectRecords,nodesFor,stable,quote,contentIdentityTokens,portableSetting} from './records.mjs';
-import {TABLE_MODULE,browserOwner,workspacePolicy} from './registry.mjs';
+import {TABLE_MODULE,browserOwner,workspacePolicy,holdsContent} from './registry.mjs';
 import {restoredInstallationRow} from '../engine-management/installation-registry.mjs';
 /** One row per setting on every computer, so a different value is a choice to make and never a conflict. */
 const SETTINGS_TABLES=new Set(['creative_routes','audio_production_settings']);
@@ -196,7 +196,9 @@ export async function restoreWorkspace({store,dir,stage,manifest,data,jobId,sign
  const {rename}=await import('node:fs/promises'),base=join(dir,'transfers'),safety=join(base,'safety-'+jobId),journal=join(base,'journal-'+jobId+'.json'),state={jobId,created:[],replaced:[]};
  await mkdir(safety,{recursive:true,mode:0o700});const savedJob=store.get('SELECT * FROM jobs WHERE id=?',jobId),savedPackage=store.get('SELECT * FROM transfer_packages WHERE job_id=?',jobId);
  async function journalSync(){const temp=journal+'.part',handle=await open(temp,'w',0o600);try{await handle.writeFile(stable(state));await handle.sync();}finally{await handle.close();}await rename(temp,journal);}
- const {inspectWorkspace}=await import('./inspection.mjs'),coverage=await inspectWorkspace({store,dir,signal});if(coverage.unknown.length)throw new TransferError(409,'Unclassified destination files must be resolved before complete restore.');
+ const {inspectWorkspace}=await import('./inspection.mjs'),coverage=await inspectWorkspace({store,dir,signal});
+ // Anything else in the folder is not WanderHub's: a restore neither reads nor changes it.
+ const blocked=coverage.unknown.map(x=>x.path).filter(holdsContent);if(blocked.length)throw new TransferError(409,'Move these out of the workspace folder before a complete restore: '+blocked.slice(0,5).join(', ')+'.');
  // Keep original content even if normal app startup later cleans files no longer referenced by the restored database.
  for(const file of coverage.files.filter(f=>f.policy==='preserve')){signal?.throwIfAborted();await copyChecked(join(dir,file.path),join(safety,file.path),{signal});}
  const files=manifest.files.filter(f=>f.path!=='data/records.json'&&workspacePolicy(f.path).policy!=='os-file');

@@ -46,9 +46,12 @@ export function createRequirements({store,publish,artwork}){
   };
   const normalize=value=>String(value??'').trim().replace(/\s+/g,' ');
   // The style images are generated in now, resolved the same way generation resolves it; null while it still needs confirming.
+  let styles=null;
   const selectedStyle=id=>{
+    if(styles?.has(id))return styles.get(id);
     const row=get('SELECT config,draft FROM creative_plans WHERE project_id=?',id);if(!row?.config)return null;
     const visual=migrateVisualConfig(JSON.parse(row.config),(row.draft?JSON.parse(row.draft):null)?.artDirection?.fields);
+    styles?.set(id,visual.renderingStyle);
     return visual.renderingStyle;
   };
   const madeIn=resultId=>{const row=resultId&&get('SELECT meta FROM imagegen_results WHERE id=?',resultId);return row?JSON.parse(row.meta).renderingStyle??null:null;};
@@ -98,10 +101,11 @@ export function createRequirements({store,publish,artwork}){
   }
   const parse=(row,draft=row&&draftFor(row.project_id))=>row&&{...row,scenes:JSON.parse(row.scenes),required:!!row.required,edited:!!row.edited,
     referenceStatus:readiness(row,draft),referenceStyle:state(row,draft).chosenStyle??null,renderingStyle:selectedStyle(row.project_id),identityRevision:revision(row,draft),referenceStale:state(row,draft).stale,versions:versionsFor(row.id),appearanceStates:appearanceOptions(row,draft)};
-  const list=()=>{const drafts=new Map();return all('SELECT * FROM asset_requirements ORDER BY project_id,kind,created').map(row=>{
+  // One list reads each project's plan once, not once for every reference.
+  const list=()=>{const drafts=new Map();styles=new Map();try{return all('SELECT * FROM asset_requirements ORDER BY project_id,kind,created').map(row=>{
     if(!drafts.has(row.project_id))drafts.set(row.project_id,draftFor(row.project_id));
     return parse(row,drafts.get(row.project_id));
-  });};
+  });}finally{styles=null;}};
   const one=id=>{const r=parse(get('SELECT * FROM asset_requirements WHERE id=?',id));if(!r)throw err(404,'Asset not found.');return r;};
   const project=id=>{const p=get('SELECT * FROM projects WHERE id=?',id);if(!p)throw err(404,'Project not found.');return p;};
   const sceneIds=projectId=>new Set(all('SELECT id FROM scenes WHERE project_id=?',projectId).map(s=>s.id));
