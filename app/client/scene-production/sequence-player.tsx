@@ -3,7 +3,7 @@ import {captionLookAt,drawCaptionAt,resolveCaptionLook} from '../../shared/capti
 import type {ShotPreviewState} from '../shot-preview.tsx';
 import {stillAt} from '../../shared/scene-playback.ts';
 import {cueEnvelopeGain} from '../../shared/cue-envelope.ts';
-import {dropLevel,setLevel,wakeAudio} from '../audio-level.ts';
+import {dropLevel,isStale,setLevel,wakeAudio} from '../audio-level.ts';
 import {Play,Pause,SkipBack,SkipForward,Repeat,Maximize,Minimize,Download} from 'lucide-react';
 import './sequence-player.css';
 import {useEffect,useRef,useState} from 'react';
@@ -87,6 +87,9 @@ export function SequencePlayer({data,format,seek,onPosition,states,title='Shot P
     },150);
   };
   const audio=useRef(new Map<string,HTMLAudioElement>());
+  // Set when a sound says it plays but does not move on; the picture then stops waiting for it.
+  const silent=useRef(false);
+  const release=(key:string,node:HTMLAudioElement)=>{node.pause();dropLevel(node);audio.current.delete(key);node.removeAttribute('src');node.load();};
   const [isPlaying,setPlaying]=useState(false),[buffering,setBuffering]=useState(true),[failure,setFailure]=useState('');
   const [at,setAt]=useState(0),[caption,setCaption]=useState(''),[retry,setRetry]=useState(0),[effectsDrawn,setEffectsDrawn]=useState(0);
 
@@ -134,11 +137,12 @@ export function SequencePlayer({data,format,seek,onPosition,states,title='Shot P
       return frameReady&&clip.readyState>=2&&!clip.seeking&&Math.abs(clip.currentTime-seconds)<=.04;
     };
     // The sounds due now, each with the moment on the timeline where its file would begin.
-    let due:{node:HTMLAudioElement;zero:number}[]=[],lead:HTMLAudioElement|undefined,heldSince=0;
+    let due:{node:HTMLAudioElement;zero:number}[]=[],lead:HTMLAudioElement|undefined,heldSince=0,beat={node:undefined as HTMLAudioElement|undefined,time:0,at:0};
     const placed=new WeakSet<HTMLAudioElement>();
     const pauseAudio=()=>{due=[];for(const node of activeAudio.values())node.pause();};
     /** Where the picture belongs. Moving a sound while it plays is heard as stutter, so the picture waits for it or catches up with it. */
     const follow=(now:number,expected:number)=>{
+      if(silent.current)return expected;
       const running=due.filter(({node})=>!node.paused&&!node.seeking&&node.readyState>=3&&placed.has(node)&&!startingAudio.has(node));
       const first=running.find(q=>q.node===lead)??running[0];lead=first?.node;
       if(!first){
@@ -146,6 +150,8 @@ export function SequencePlayer({data,format,seek,onPosition,states,title='Shot P
         if(!due.length){heldSince=0;return expected;}
         heldSince||=now;return now-heldSince<3000?time.current:expected;
       }
+      if(beat.node!==first.node||beat.time!==first.node.currentTime)beat={node:first.node,time:first.node.currentTime,at:now};
+      else if(now-beat.at>1000){silent.current=true;setFullscreenError('No sound is coming through. Tap Pause, then Play, to try again.');return expected;}
       heldSince=0;const heard=first.zero+first.node.currentTime;
       return Math.abs(heard-expected)<=.06?expected:Math.max(time.current,heard);
     };
@@ -255,7 +261,7 @@ export function SequencePlayer({data,format,seek,onPosition,states,title='Shot P
         const ahead=shotAt(Math.min(t+8,data.seconds-1e-6));
         for(const [i,track] of (ahead?.audio??[]).entries())if(!used.has(ahead!.id+':'+i)&&t<ahead!.playStart+track.start)sound(used,ahead!.id+':'+i,media(track.src),track.offset,t,track.gain,false);
         jumped.current=false;
-        for(const [key,node] of activeAudio)if(!used.has(key)){node.pause();dropLevel(node);activeAudio.delete(key);node.removeAttribute('src');node.load();}
+        for(const [key,node] of activeAudio)if(!used.has(key))release(key,node);
         if(!lastText||now-lastText>70||next>=data.seconds){
           setAt(next);setCaption(shot.cues.filter(c=>local>=c.start&&local<c.end).map(c=>c.text).join(' · '));lastText=now;
         }
@@ -289,7 +295,7 @@ export function SequencePlayer({data,format,seek,onPosition,states,title='Shot P
         </div>:<input className="sequence-preview-seek" type="range" aria-label="Preview position" min={0} max={data.seconds} step={.01} value={at} onChange={e=>go(+e.target.value)}/>}
         <div className="shot-player-buttons">
           {states&&<button type="button" aria-label="Previous keyframe" title="Previous keyframe" onClick={()=>step(-1)}><SkipBack size={16}/></button>}
-          <button type="button" aria-label={isPlaying?'Pause':'Play'} title={isPlaying?'Pause':'Play'} disabled={!!failure||buffering&&!isPlaying} onClick={()=>{wakeAudio();if(!playing.current)for(const element of document.querySelectorAll('audio,video'))(element as HTMLMediaElement).pause();if(!playing.current&&time.current>=data.seconds)go(0);playing.current=!playing.current;setPlaying(playing.current);}}>{isPlaying?<Pause size={16}/>:<Play size={16}/>}</button>
+          <button type="button" aria-label={isPlaying?'Pause':'Play'} title={isPlaying?'Pause':'Play'} disabled={!!failure||buffering&&!isPlaying} onClick={()=>{if(!playing.current){wakeAudio(silent.current);silent.current=false;setFullscreenError('');for(const [key,node] of audio.current)if(isStale(node))release(key,node);}if(!playing.current)for(const element of document.querySelectorAll('audio,video'))(element as HTMLMediaElement).pause();if(!playing.current&&time.current>=data.seconds)go(0);playing.current=!playing.current;setPlaying(playing.current);}}>{isPlaying?<Pause size={16}/>:<Play size={16}/>}</button>
           {states&&<button type="button" aria-label="Next keyframe" title="Next keyframe" onClick={()=>step(1)}><SkipForward size={16}/></button>}
           {states&&<button type="button" aria-label="Loop" title="Loop" aria-pressed={settings.current.loop} onClick={event=>{settings.current.loop=!settings.current.loop;event.currentTarget.setAttribute('aria-pressed',String(settings.current.loop));}}><Repeat size={16}/></button>}
           {states&&<select aria-label="Playback speed" title="Playback speed" defaultValue={1} onChange={e=>{settings.current.speed=+e.target.value;}}>{[.5,.75,1,1.25,1.5,2].map(speed=><option key={speed} value={speed}>{speed}×</option>)}</select>}

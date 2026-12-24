@@ -6,13 +6,18 @@ const probe=new Audio();probe.volume=.5;
 let obeys=probe.volume===.5;
 setTimeout(()=>{obeys&&=probe.volume===.5;},50);
 const audio=()=>context??=new AudioContext();
-/** Call this from the tap that starts playing: an iPhone lets a page make sound only from a tap. */
-export function wakeAudio(){
+/** Call this from the tap that starts playing: an iPhone lets a page make sound only from a tap. `broken` replaces a path that says it works but was not heard. */
+export function wakeAudio(broken=false){
   if(obeys)return;
   // Without this the phone's silent switch would mute the preview, which it does not do to an ordinary sound.
   const session=(navigator as {audioSession?:{type:string}}).audioSession;if(session)try{session.type='playback';}catch{/* not offered here */}
+  // Leaving the browser can put the sound path to sleep, and it does not always wake: a new one made in the tap does play.
+  if(context&&(broken||context.state!=='running')){void context.close().catch(()=>{});context=undefined;}
   void audio().resume();
 }
+/** Whether a sound is tied to a sound path that is gone. It stays silent, so it has to be made again. */
+export function isStale(element:HTMLMediaElement){const gain=gains.get(element);return !!gain&&gain.context!==context;}
+document.addEventListener('visibilitychange',()=>{if(!document.hidden)void context?.resume().catch(()=>{});});
 export function setLevel(element:HTMLMediaElement,volume:number){
   const level=Math.max(0,Math.min(1,volume));
   if(obeys){element.volume=level;return;}
