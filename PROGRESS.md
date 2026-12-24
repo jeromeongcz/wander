@@ -1,4 +1,4 @@
-## 2026-12-24: Scripts that raise a question and answer it late (on feature/curiosity-script, for review)
+## 2026-12-24: Scripts that raise a question and answer it late (merged 2026-12-24)
 
 - The request that writes the script now asks for an opening question or strange detail, a new question in each scene before the last, the main answer near the end, and every important question answered unless the brief asks for a cliffhanger.
 - The story structure of the brief is kept, and an opening, pacing or ending the brief asks for comes first. Calm, educational and young children's stories get gentle curiosity. Nothing may be invented or misleading.
