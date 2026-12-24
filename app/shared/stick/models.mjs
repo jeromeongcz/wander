@@ -46,6 +46,8 @@ function around(shapes,[px,py]){
  const x=(Math.min(...xs)+Math.max(...xs))/2,y=(Math.min(...ys)+Math.max(...ys))/2;
  return Math.hypot(x,y)>.25&&Math.hypot(x-px,y-py)<Math.hypot(x,y)?shapes.map(s=>({...s,points:s.points.map((n,i)=>s.type==='ellipse'&&i>1?n:n-(i%2?py:px))})):shapes;
 }
+// How big a thing is in real life, said by its design, so its size does not depend on the language of its name.
+export const realSizes=['palm','hand','table','arms','big'];
 export const objectCategories=['object','land','water','air'],spins=['wheel','propeller'];
 export function cleanModels(input){
  const seen=new Set();
@@ -55,7 +57,7 @@ export function cleanModels(input){
   if(!shapes.length)return [];
   const parts=list(m.parts,8).flatMap(p=>{const moving=cleanShapes(p?.shapes,20),pivot=list(p?.pivot,2);return moving.length&&pivot.length===2&&spins.includes(p.spin)?[{shapes:around(moving,pivot.map(n=>clamp(n,-20,20,0))),pivot:pivot.map(n=>clamp(n,-20,20,0)),spin:p.spin}]:[]});
   const seats=list(m.seats,6).filter(s=>Array.isArray(s)&&s.length===2&&s.every(Number.isFinite)).map(s=>s.map(n=>clamp(n,-20,20,0)));
-  seen.add(id);return [{id,name:name(m.name)||id,shapes,...(objectCategories.includes(m.category)?{category:m.category}:{}),...(parts.length?{parts}:{}),...(seats.length?{seats}:{})}];
+  seen.add(id);return [{id,name:name(m.name)||id,shapes,...(objectCategories.includes(m.category)?{category:m.category}:{}),...(realSizes.includes(m.size)?{size:m.size}:{}),...(parts.length?{parts}:{}),...(seats.length?{seats}:{})}];
  });
 }
 export const propMotions=['none','bob','sway','move','flicker','appear'];

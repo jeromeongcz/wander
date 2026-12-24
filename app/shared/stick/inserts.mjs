@@ -1,5 +1,6 @@
 /** Inserts: a drawn paper, phone, sign or card shown over a shot for a few seconds. Data only: the app draws it, nothing is uploaded or generated. */
 import {behind,drawLive,isScene,lean,page} from './insert-scenes.mjs';
+import {chatApps,chatItems} from './chat-apps.mjs';
 export const presets=['document','phone','sign','card','notebook','calendar','custom'];
 export const presentations=['overlay','fullFrame'];
 export const phoneLayouts=['message','post','comments','call'];
@@ -57,12 +58,13 @@ export function validateInserts(raw,{seconds,title='',modelIds}={}){
     if(r.edited===true)o.edited=true;
     for(const k of ['title','text','stamp','paper','author','stats'])if(r[k]!==undefined&&r[k]!==null&&r[k]!=='')o[k]=k==='paper'?colour(r[k],'#fbf7ea'):text(r[k],k==='text'?240:80);
     if(r.layout!==undefined&&r.layout!==null)o.layout=phoneLayouts.includes(r.layout)?r.layout:fail(`${where} has unknown phone layout "${r.layout}".`);
+    if(r.app!==undefined&&r.app!==null&&r.app!=='')o.app=chatApps.includes(r.app)?r.app:fail(`${where} has unknown messaging app "${r.app}".`);
     if(r.style!==undefined&&r.style!==null)o.style=signStyles.includes(r.style)?r.style:fail(`${where} has unknown sign style "${r.style}".`);
     if(r.model)o.model=text(r.model,80);
     const lines=list(r.lines).slice(0,4).map(x=>text(x,60)).filter(Boolean);if(lines.length)o.lines=lines;
     const rows=list(r.rows).slice(0,7).map(x=>({label:text(x?.label,40),value:text(x?.value,80)}));if(rows.length)o.rows=rows;
     if(list(r.rows).length>6)fail(`${where} has too many rows (6 at most).`);
-    const messages=list(r.messages).slice(0,8).map(x=>({from:x?.from==='me'?'me':'them',text:text(x?.text,140)}));if(messages.length)o.messages=messages;
+    const messages=list(r.messages).slice(0,8).map(x=>({from:x?.from==='me'?'me':'them',text:text(x?.text,140),...(x?.note?{note:text(x.note,24)}:{})}));if(messages.length)o.messages=messages;
     const comments=list(r.comments).slice(0,6).map(x=>({author:text(x?.author,30),text:text(x?.text,120)}));if(comments.length)o.comments=comments;
     if(r.preset==='notebook'&&Number.isInteger(r.mark)&&r.mark>=1&&r.mark<=(o.rows?.length??0))o.mark=r.mark;
     if(r.preset==='calendar'){
@@ -117,6 +119,8 @@ export function fitInserts(raw,{seconds,title='',modelIds,notes=[]}={}){
     try{
       const given=Object.fromEntries(Object.entries(r).filter(([,v])=>v!==null&&v!==undefined));if(given.model&&modelIds&&!modelIds.includes(given.model))delete given.model;
       if(given.rows?.length>6)given.rows=given.rows.slice(0,6);
+      // A chat with no app the app can draw is a plain text message.
+      if(given.preset==='phone'&&(given.layout??'message')==='message'&&!chatApps.includes(given.app))given.app='text';
       const free=last&&last.was<=r.start?last.end:0,{o,did}=fitWords(given,Math.floor((seconds-free)*100)/100),need=Math.ceil(readingSeconds(o)*100)/100;
       let duration=o.duration>=need?o.duration:need,start=Math.max(free,o.start>=0?o.start:0);
       if(start+duration>seconds){duration=Math.max(need,Math.min(duration,seconds-start));start=Math.max(free,Math.floor((seconds-duration)*100)/100);}
@@ -166,11 +170,15 @@ export function expand(o,wide=true){
   }
   if(o.preset==='phone'){
     const layout=o.layout??'message',sw=w-6;let y=24;const items=[];
+    // One saved before apps were known keeps the look it was approved with.
+    if(layout==='message'&&o.app)return {size:[w,h],items:[...chatItems(o,w,h,{text1,widthOf}),...stamp]};
     items.push({kind:'rect',x:0,y:0,w,h,radius:8,fill:'#111114'},{kind:'rect',x:3,y:3,w:sw,h:h-6,radius:6,fill:'#ffffff'},{kind:'rect',x:3,y:3,w:sw,h:17,radius:6,fill:'#f2f2f7'},
       phoneTitle(o.title??o.author??'',w),{kind:'rect',x:w/2-8,y:5,w:16,h:2.4,radius:1.2,fill:'#111114'});
     if(layout==='message')for(const m of o.messages??[]){
       const mine=m.from==='me',bw=Math.min(42,8+m.text.length*2.3),n=linesFor(m.text,4.6,false,bw-6),bh=4+n*5.6,bx=mine?w-5-bw:5;
       items.push({kind:'rect',x:bx,y,w:bw,h:bh,radius:3,fill:mine?'#1f6fe5':'#e5e5ea'},text1(bx+3,y+6.4,m.text,4.6,mine?'#ffffff':'#1c1c1e',{max:bw-6,lines:n}));y+=bh+3;
+      // When it was sent, or that it never was.
+      if(m.note){items.push({...text1(mine?w-6:6,y+1.8,m.note,4.5,muted,{align:mine?'right':'left',max:sw-6}),quiet:true});y+=5.5;}
     }
     if(layout==='post'){
       items.push(text1(8,y+5,o.author??'',5,'#1c1c1e',{bold:true,max:sw-10}),
@@ -215,7 +223,7 @@ export function checkLayout(o,wide=true){
     if(contrast(it.color,back)<4.5)problems.push(`the text "${String(it.text).slice(0,24)}…" has too little contrast (${contrast(it.color,back).toFixed(1)}, needs 4.5).`);
   });
   for(const it of items)if(it.kind==='stamp'&&it.y-it.size*.75<bottom+3)full=true,problems.push(`the stamp "${it.text}" would cover the text; use fewer or shorter rows.`);
-  if(bottom>ch-3)full=true,problems.push('there is more text than the card can hold; use fewer or shorter rows.');
+  if(bottom>ch-(o.app?6:3))full=true,problems.push('there is more text than the card can hold; use fewer or shorter rows.');
   return {problems,long,full};
 }
 
@@ -234,6 +242,7 @@ export function readability(o,w,h){
   if(px<7)problems.push(`the smallest text would be ${px.toFixed(1)}px on a phone, too small to read; use fullFrame or shorten it.`);
   else if(px<10)warnings.push(`the smallest text would be ${px.toFixed(1)}px on a phone; fullFrame would be easier to read.`);
   if(o.presentation==='overlay'&&y+ch*s>h*.78)problems.push('the card reaches the caption area.');
+  if(o.preset==='phone'&&(o.layout??'message')==='message'&&o.messages?.length&&!o.title)warnings.push('it does not say whose messages these are; fill in the name at the top.');
   return {problems,warnings,minTextPx:px};
 }
 

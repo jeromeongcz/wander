@@ -20,6 +20,11 @@ const sizes=[[/match(es|box)|lighter/i,.6],[/candle/i,.6],[/feast|noche buena|pl
 // Never set on a table, only kept from being drawn as big as a person.
 const caps=[[/name ?tags?|badge|\bi\.?d\.? card|lanyard/i,.5],[/clock/i,1.5]];
 export const isWorn=model=>caps[0][0].test(model?.name??'');
+// The widest and tallest a design is drawn by the real size it gives. Designs made before sizes were asked for have none and stay as they were.
+const real={palm:[.6,.7],hand:[.85,1.4],table:[1.4,1.4],arms:[1.6,1.6]};
+// With nobody in the picture the thing is the picture, and keeps its planned size.
+const sizeOf=(p,model)=>p.alone?undefined:model?.size;
+const goesOnTable=(p,model)=>sizes.some(([words])=>words.test(model?.name??''))||['palm','hand','table'].includes(sizeOf(p,model));
 const top=1.15;
 /** The table, desk or counter a designed place already has at a height things can rest on: a wide flat slab with something holding it up. */
 export function surfaceOf(shapes=[],tallest=2.1){
@@ -42,7 +47,7 @@ export function layTable(props,models){
       if(!all.some(m=>m.id===id))all.push({...model,id,name:'table setting',shapes:laid});
       return {...p,model:id,scale:Math.min(p.scale,.82),y:top-.02-low*Math.min(p.scale,.82),front:true,laid:true};
     }
-    return p.y>.1&&p.y<2&&p.motion!=='move'&&sizes.some(([words])=>words.test(model.name??''))?{...p,y:0}:p;
+    return p.y>.1&&p.y<2&&p.motion!=='move'&&goesOnTable(p,model)?{...p,y:0}:p;
   });
   return {props:out,models:all,laid:out.some(p=>p?.laid)};
 }
@@ -66,10 +71,12 @@ export function setDown(props,models,environment,{surface=null,people=[]}={}){
     const model=models.find(m=>m.id===p.model),size=sizes.find(([words])=>words.test(model?.name??''));
     const cap=!size&&model?.shapes.length&&caps.find(([words])=>words.test(model.name??''));
     if(cap){const b=model.shapes.map(boxOf);return {...p,scale:Math.min(p.scale,cap[1]/(Math.max(...b.map(x=>x[2]))-Math.min(...b.map(x=>x[0]))))};}
-    if(!size||!model.shapes.length)return p;
-    const boxes=model.shapes.map(boxOf),lo=Math.min(...boxes.map(b=>b[0])),low=Math.min(...boxes.map(b=>b[1])),hi=Math.max(...boxes.map(b=>b[2]));
-    const scale=Math.min(p.scale,size[1]/(hi-lo));
-    if(!indoor||p.holder||p.y>.1||p.motion==='move')return {...p,scale};
+    // Whatever is held stays clear of the face, even when its design calls it big.
+    const most=size?[size[1],Infinity]:real[sizeOf(p,model)]??(sizeOf(p,model)&&p.holder?real.arms:null);
+    if(!most||!model.shapes.length)return p;
+    const boxes=model.shapes.map(boxOf),lo=Math.min(...boxes.map(b=>b[0])),low=Math.min(...boxes.map(b=>b[1])),hi=Math.max(...boxes.map(b=>b[2])),high=Math.max(...boxes.map(b=>b[3]));
+    const scale=Math.min(p.scale,most[0]/(hi-lo),most[1]/(high-low));
+    if(!goesOnTable(p,model)||!indoor||p.holder||p.y>.1||p.motion==='move')return {...p,scale};
     if(surface){
       const half=(hi-lo)*scale/2,middle=(lo+hi)/2*scale,free=c=>c-half>=surface.lo&&c+half<=surface.hi&&people.every(x=>Math.abs(x-c)>=.95+half)&&used.every(u=>Math.abs(u.x-c)>=u.half+half+.08);
       const wide=half>1.5,spot=[0,.2,.4,.6,.8,1,1.2,1.4,1.6,1.8].flatMap(d=>[p.x+middle+d,p.x+middle-d]).find(free);

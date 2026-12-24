@@ -3,6 +3,7 @@ import {ChevronDown,MapPin,Plus,Trash2,Users,Zap} from 'lucide-react';
 import {actionKinds,environments} from '../../shared/stick/stage.mjs';
 import {effectKinds} from '../../shared/stick/effects.mjs';
 import {resolveProps} from '../../shared/stick/props.mjs';
+import {hasScreen} from '../../shared/stick/phone-sides.mjs';
 import {spread} from '../../shared/stick/placement.mjs';
 import {validateStage} from '../../shared/stick/stage.mjs';
 import {worldWarnings} from '../../shared/stick3d/world.mjs';
@@ -13,7 +14,7 @@ import type {Production} from './use-production.ts';
 import './stick-stage-editor.css';
 
 type Action={subject:string;kind:string;start:number;duration:number;targetX?:number;targetDepth?:number;object?:string;camera?:string;shot?:string};
-export type Stage={environment:string;effect:string;camera:string;shot?:string;time?:string;place?:string;crowd?:{count:number;activity:string};actors:{id:string;x:number;depth?:number;scale?:number;fixed?:boolean}[];view3d?:{angle?:number;height?:number;distance?:number;fov?:number};inserts?:never[];auto?:boolean;actions:Action[];objects?:{id:string}[];props?:{model:string}[]};
+export type Stage={environment:string;effect:string;camera:string;shot?:string;time?:string;place?:string;crowd?:{count:number;activity:string};actors:{id:string;x:number;depth?:number;scale?:number;fixed?:boolean}[];view3d?:{angle?:number;height?:number;distance?:number;fov?:number};inserts?:never[];auto?:boolean;actions:Action[];objects?:{id:string}[];props?:{model:string;side?:string}[]};
 const travels=['walk','run','drive','sail'];
 const title=(text:string)=>text.charAt(0).toUpperCase()+text.slice(1);
 const sameAsShot=(text:string)=>text?title(text):'Same as shot';
@@ -73,6 +74,9 @@ export function StickStageEditor({production,shot,onPreview,openActions=false}:{
       <h4><Users size={16} aria-hidden="true"/>Cast positions <small className="muted">left to right</small></h4>
       {shown.map((a,i)=><label className="stage-position" key={a.id}><span>{name(a.id)}<output>{a.x.toFixed(2)}</output></span>
         <input type="range" aria-label={name(a.id)+' position'} min={-5} max={5} step={.25} value={a.x} disabled={busy} onChange={e=>actor(i,Number(e.target.value))}/></label>)}
+      {(stage.props??[]).map((p,i)=>{
+        const model=((sheet?.stickDesigns?.models??[]) as {id:string;name?:string}[]).find(m=>m.id===p.model);
+        return hasScreen(model)&&<div className="stage-fields" key={i}>{select((model!.name??'Phone')+' shows',p.side??'front',['front','off','back'],side=>setStage({...stage,props:stage.props!.map((q,j)=>j===i?{...q,side}:q)}),side=>({front:'Its lit screen',off:'A dark screen',back:'Its back'})[side]??side)}</div>;})}
     </section>
     {world&&<section className="stage-card" aria-label="3D staging">
       <h4><MapPin size={16} aria-hidden="true"/>3D depth and camera <small className="muted">{world.name}</small></h4>
