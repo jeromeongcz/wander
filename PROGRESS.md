@@ -1,3 +1,11 @@
+## 2026-12-24: People are drawn right from Filipino descriptions (branch feature/long-export-limit, not merged)
+
+- In the first Filipino project a boy had a moustache ("walang balbas o bigote" matched "bigote") and his mother was drawn as a man with short hair: the descriptions were read for English words only.
+- `app/shared/filipino.mjs` turns the Filipino and Cebuano words the drawings look for into English before they are read, for looks and for whether someone is a man or a woman. It is a word list, so a word missing from it is still not seen. What someone does not have ("no beard or mustache") is no longer drawn, in English either.
+- A top took the skin colour when an AI design starts with the bare neck; it now takes the first shape that is not skin.
+- On a copy of the real projects: the Filipino one needs its 52 shots approved again (one tap; nothing blocks it) and keeps all 54 recordings; approvals of the English ones are unchanged.
+- Not fixed: the AI drew that project's blanket with a thick frame, so it looks like a television. It can be redrawn in Visual Identity.
+
 ## 2026-12-24: Long exports finish, and a Publishing kit that fills itself in (branch feature/long-export-limit, not merged)
 
 - The export of a 197 second video was stopped at exactly 30 minutes with 4,008 of 5,910 frames done. The render now has no limit on its length; it is stopped only after 30 minutes without any output. Other programs keep their fixed limits.

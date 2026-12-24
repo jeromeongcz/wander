@@ -1,4 +1,5 @@
 import {characterGender} from '../gender.mjs';
+import {inEnglish} from '../filipino.mjs';
 /** What a character's description says about the stock figure drawn until they have a design of their own: hair, hair colour and trousers. */
 const hairColors=[[/\bdark brown\b/,'#3b271d'],[/\b(gr[ae]y|silver)/,'#8a8790'],[/\bwhite\b/,'#d8d5da'],[/\bblond/,'#d9b45f'],[/\b(red|auburn|ginger|copper)/,'#8a4a24'],[/\bbrown\b/,'#5a3b2a'],[/\bblack\b/,'#1d1a22']];
 const styles=[[/\bbuns?\b|\bchignon/,'bun'],[/ponytail|pigtail|\bbraid/,'ponytail'],[/\blong\b|shoulder|waist/,'long'],[/\bshort\b|\bbald|cropped|crew cut|buzz/,'short']];
@@ -6,7 +7,7 @@ const cloth=[[/dark blue|navy/,'#263a59'],[/charcoal|dark gr[ae]y/,'#3a3d45'],[/
 // The first one mentioned wins: "short gray and black hair" is grey.
 const first=(text,table)=>table.map(([match,value])=>({at:text.search(match),value})).filter(f=>f.at>=0).sort((a,b)=>a.at-b.at)[0]?.value;
 export function describedLook(character){
-  const f=character?.identity?.fields??{},hairText=String(f.Hair??'').toLowerCase(),clothes=String(f.Clothing??'').toLowerCase();
+  const f=character?.identity?.fields??{},hairText=inEnglish(f.Hair).toLowerCase(),clothes=inEnglish(f.Clothing).toLowerCase();
   const style=/\b(cap|hat)\b/.test(clothes)?'cap':first(hairText,styles),hair=first(hairText,hairColors),legs=/([^,.;]*)\b(trousers|pants|jeans|shorts|skirt|slacks|leggings)\b/.exec(clothes),trousers=legs&&first(legs[0],cloth);
   return {...(style?{style}:{}),...(hair?{hair}:{}),...(trousers?{trousers}:{})};
 }
@@ -18,19 +19,20 @@ const skins=[[/\b(dark|deep|ebony)/,'#8a5a3c'],[/light brown|\btan|olive|morena|
 const clause=(text,words)=>text.split(/[,.;]| and | with /).find(part=>words.test(part))??'';
 const tops=/blouse|t-?shirt|shirt|dress|gown|\btop\b|jacket|coat|sweater|cardigan|hoodie|polo|uniform|vest|barong|tunic/,shoes=/shoes?|sandals?|slippers?|boots?|sneakers?/;
 export function storyLook(character,place=0){
-  const f=character?.identity?.fields??{},read=k=>String(f[k]??'').toLowerCase(),hairText=read('Hair'),clothes=read('Clothing'),faceText=read('Facial characteristics'),bodyText=read('Physical appearance'),all=[character?.description,faceText,bodyText,hairText,clothes].join(' ').toLowerCase();
+  const f=character?.identity?.fields??{},read=k=>inEnglish(f[k]).toLowerCase(),told=inEnglish(character?.description).toLowerCase(),hairText=read('Hair'),clothes=read('Clothing'),faceText=read('Facial characteristics'),bodyText=read('Physical appearance'),all=[told,faceText,bodyText,hairText,clothes].join('. ').toLowerCase();
   const gender=characterGender(character),fem=gender==='female',seen=describedLook(character),{style}=seen;
-  const ageText=read('Age')+' '+String(character?.description??'').toLowerCase()+' '+String(character?.name??'').toLowerCase(),years=Number(/\b(\d{1,2})\s*(?:s\b|years?|$|\D)/.exec(read('Age'))?.[1]);
+  const ageText=read('Age')+' '+told+' '+inEnglish(character?.name).toLowerCase(),years=Number(/\b(\d{1,2})\s*(?:s\b|years?|$|\D)/.exec(read('Age'))?.[1]);
   const decade=/(late|early|mid)?[- ]*\b([1-9])0s/.exec(read('Age')),age=decade?Number(decade[2])*10+({late:7,mid:5}[decade[1]]??2):Number.isFinite(years)?years:/elderly|\bold (wo)?man|grand(mother|father|ma|pa)|\blol[ao]\b/.test(ageText)?68:/\b(child|kid|boy|girl|toddler)\b/.test(ageText)?9:30;
   const curly=/curl|afro|frizz|wav|kulot/.test(hairText),bald=/\bbald|shaved head|no hair/.test(hairText);
   const plain=fem?['long','bob','bun','ponytail'][place%4]:'messy';
   const cut=bald?'bald':style==='cap'?'cap':['bun','ponytail','long'].includes(style)?style:curly||(style==='short'&&fem&&age>=50)?'curly':style==='short'?fem?'bob':'messy':plain;
   const topText=clause(clothes,tops),lowText=clause(clothes,/trousers|pants|jeans|slacks|leggings|shorts|skirt/),shoeText=clause(clothes,shoes),full=/dress|gown/.test(topText);
-  const has=word=>word.test(all)&&!/no facial hair|clean-shaven/.test(all);
+  // "No beard or moustache" names both and means neither.
+  const present=all.replace(/\b(no|without)\b(?:(?! but )[^,.;])*/g,''),has=word=>word.test(present)&&!/no facial hair|clean-shaven/.test(all);
   return {fem,old:age>=55,child:age<=12,cut,hair:seen.hair??['#231e2a','#4a2f22','#2b2233','#6b3f24'][place%4],skin:first(clause(faceText+','+bodyText,/skin|complexion/),skins)??'#e3b48c',
     build:/stocky|heavy|plump|chubby|\bfat\b|large|round body/.test(bodyText)?1.17:/broad|muscular|strong/.test(bodyText)?1.1:/slim|thin|slender|petite|lean/.test(bodyText)?.96:1.02,
     top:/coat|jacket|cardigan|hoodie/.test(topText)?'coat':full?'dress':/blouse|polo|uniform|barong/.test(topText)||(fem&&/shirt\b/.test(topText)&&!/t-?shirt/.test(topText))?'blouse':'tee',topColor:first(topText,dyes)??null,
     long:/long[- ]sleeve|sweater|jacket|coat|cardigan|hoodie|barong/.test(clothes),lower:full?'dress':/skirt/.test(lowText)?'skirt':/shorts/.test(lowText)?'shorts':'trousers',lowerColor:first(lowText,dyes)??['#2b4170','#474b55','#5a4636','#3f5a4a'][place%4],
-    shoe:first(shoeText,dyes)??(fem?'#3a3038':'#6f4a30'),mole:/\bmole\b/.test(all),glasses:/glasses|spectacles/.test(all),beard:has(/\bbeard/),moustache:has(/moustache|mustache|bigote/)};
+    shoe:first(shoeText,dyes)??(fem?'#3a3038':'#6f4a30'),mole:/\bmole\b/.test(present),glasses:/glasses|spectacles/.test(present),beard:has(/\bbeard/),moustache:has(/moustache|mustache|bigote/)};
 }
 export const storyPeople=characters=>Object.fromEntries((characters??[]).flatMap((c,i)=>c.identity?.id?[[c.identity.id,storyLook(c,i)]]:[]));

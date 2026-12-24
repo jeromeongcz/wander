@@ -33,6 +33,8 @@ test('the figure wears what the story says; a picked hairstyle or an AI design c
   assert.notDeepEqual(draw({},storybook,{looks:{mara:1}}),draw({}));
   const design={id:'mara',type:'human',skin:'#8a5a3c',footColor:'#112233',browColor:'#000000',eyes:{x:.3,y:0,size:.1},mouth:{y:-.4,width:.2},limbs:{},hairBack:[],hairFront:[],head:[],torso:[{type:'rect',color:'#445566',points:[0,0,1,1],width:.1}]};
   const d=colors(draw({},storybook,{characters:[design]}));assert.ok(d.has('#445566')&&d.has('#8a5a3c')&&d.has('#1d1a22'));
+  const neck={type:'rect',color:'#8a5a3c',points:[0,0,1,1],width:.1};
+  assert.ok(colors(draw({},storybook,{characters:[{...design,torso:[neck,...design.torso]}]})).has('#445566'),'a bare neck drawn first is not the top');
   assert.notDeepEqual([...colors(draw({},storybook,{characters:[{...design,type:'quadruped',hairBack:[],limbs:{thigh:{color:'#777777',width:.1},shin:{color:'#777777',width:.1}}}]}))],[...d]);
 });
 test('every action, feeling and view draws finite shapes, in 2D and as a 3D cut-out',()=>{
