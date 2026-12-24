@@ -1,3 +1,12 @@
+## 2026-12-24: People in a story look different from each other (branch feature/distinct-people, not merged)
+
+- In the second Filipino story four relatives came out as the same boy twice and the same woman twice, though they were described differently.
+- The word list also reads words with the ending that ties them to the next one (blusang, kamisetang), tied and coiled hair in any order, combed to the side, messy, patterns, and "damit" as a dress when a woman wears it. A person nobody calls a woman in words, but who wears a skirt, a blouse or a dress, is drawn as one.
+- New in the cartoon styles: a side parting and a crew cut. Storytime Stickman also draws a skirt, and the flowers, stripes, dots or checks of a top, and lines beside the eyes when they are described.
+- Two boys, or two men, whose short hair is described no further no longer get the same head.
+- Children are drawn smaller on their reference card, as they are in the shots.
+- On a copy of the real projects: all four people of that story change; in the first Filipino one only the cousin does, so its shots need approving again; the two English ones are unchanged and keep their approvals.
+
 ## 2026-12-24: A teaser the AI picks, and a new Video Production page (merged 2026-12-24)
 
 - One finished shot can play first, before the intro title and the story, in the whole-video preview of Video Production and in the export of the whole project. It is a copy: nothing is drawn, recorded or approved again. It ends in black. Its captions are in the SRT; the background music runs under it; Audio Mixing placements stay with the story.

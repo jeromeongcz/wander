@@ -64,6 +64,7 @@ const SHINE='M-.62 -.62 Q-.25 -.92 .18 -.86';
 const LONG='M-1.04 0 C-1.2 -.9 -.5 -1.28 0 -1.24 C.6 -1.28 1.2 -.8 1.04 0 C1.1 .7 1.12 1.25 .98 1.62 L.5 1.5 L-.5 1.55 L-1.04 1.7 C-1.2 1.2 -1.12 .6 -1.04 0 Z';
 const BOB='M-1.05 .1 C-1.25 -.9 -.5 -1.28 0 -1.24 C.6 -1.28 1.25 -.8 1.05 .1 C1.14 .5 1.08 .78 .9 .92 L-.85 .98 C-1.12 .8 -1.14 .5 -1.05 .1 Z';
 const MESSY='M-1 .05 C-1.16 -.5 -.98 -.85 -.8 -.98 L-.82 -1.22 L-.46 -1.08 L-.26 -1.38 L.02 -1.13 L.34 -1.33 L.46 -1.04 L.84 -1.08 L.82 -.78 C1.04 -.5 1.04 -.2 .98 .02 L.8 -.46 L.54 -.42 L.32 -.64 L.02 -.44 L-.24 -.66 L-.56 -.38 L-.78 -.44 Z';
+const CREW='M-.99 .1 C-1.1 -.7 -.6 -1.08 0 -1.08 C.6 -1.08 1.08 -.7 .98 .06 L.9 -.3 C.82 -.54 .7 -.62 .52 -.62 L-.5 -.6 C-.7 -.58 -.84 -.48 -.9 -.26 Z';
 const CURLS=[[-.95,.18,.36],[-1.02,-.22,.38],[-.86,-.66,.42],[-.45,-.98,.44],[.05,-1.08,.45],[.52,-.95,.43],[.88,-.6,.4],[1,-.16,.34],[-.88,.5,.28]];
 const FRINGE=[[-.72,-.52,.32],[-.34,-.72,.34],[.08,-.78,.33],[.48,-.68,.32],[.8,-.38,.26]];
 const HEAD='M-.95 -.1 C-.98 -.75 -.5 -1 0 -1 C.55 -1 .98 -.7 .95 -.05 C.94 .55 .5 .96 .05 .96 C-.5 .96 -.9 .55 -.95 -.1 Z';
@@ -73,7 +74,7 @@ function hairBack({cut,hair,topColor},e,sway){
   switch(cut){
     case 'bald':return [];
     case 'curly':return CURLS.map(([x,y,r])=>inkOval(x,-y,r,r,hair,e));
-    case 'messy':case 'cap':return inked(path('M-1.03 .25 C-1.2 -.8 -.6 -1.2 0 -1.18 C.7 -1.2 1.15 -.7 1 .05 Z'),hair,e);
+    case 'messy':case 'side':case 'crew':case 'cap':return inked(path('M-1.03 .25 C-1.2 -.8 -.6 -1.2 0 -1.18 C.7 -1.2 1.15 -.7 1 .05 Z'),hair,e);
     case 'long':return inked(path(LONG).map(([x,y])=>[x+sway*Math.max(0,-y),y]),hair,e);
     case 'bob':return inked(path(BOB),hair,e);
     case 'ponytail':return [inked(path('M-.7 -.55 C-1.5 -.75 -1.75 .1 -1.45 1.05 C-1.2 .8 -1.05 .5 -.95 .1 Z').map(([x,y])=>[x+sway*1.4*Math.max(0,.5-y),y]),hair,e),oval(-.92,.34,.12,.16,topColor??'#cf3f3a'),inked(path(CAP),hair,e)];
@@ -85,6 +86,7 @@ function hairFront({cut,hair,topColor},e){
   switch(cut){
     case 'bald':return [line(path('M-.4 -.78 Q-.1 -.92 .25 -.84'),'#ffffff',.06)];
     case 'curly':return [FRINGE.map(([x,y,r])=>oval(x,-y,r,r*.92,hair)),[[-.72,-.6],[-.3,-.82],[.14,-.88],[.52,-.76]].map(([x,y])=>line(path(`M${x-.13} ${y} Q${x} ${y-.12} ${x+.13} ${y}`),shine,.055))];
+    case 'crew':return [inked(path(CREW),hair,e),line(path('M-.5 -.8 Q-.2 -.96 .2 -.92'),shine,.06)];
     case 'messy':return [inked(path(MESSY),hair,e),line(path('M-.5 -.78 Q-.2 -.98 .2 -.86'),shine,.07)];
     case 'cap':{const c=topColor??'#cf3f3a';return [inked(path('M-1.04 -.36 C-1.1 -1.1 -.5 -1.4 0 -1.4 C.6 -1.4 1.1 -1.1 1.04 -.36 Q0 -.56 -1.04 -.36 Z'),c,e),inked(path('M.1 -.46 Q.9 -.6 1.62 -.28 Q1.1 -.2 .1 -.3 Z'),tone(c,.8),e),oval(0,1.4,.09,.07,tone(c,.8))];}
     default:return [inked(path(SIDE),hair,e),line(path(SHINE),shine,.07)];

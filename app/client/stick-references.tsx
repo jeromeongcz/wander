@@ -27,7 +27,7 @@ export function StickPreview({kind,designs,id,style,label,width=320,setting,form
     const context=canvas.current?.getContext('2d');
     if(!context)return;
     const stage={environment:'stage',...setting,effect:kind==='effect'?id:'none',camera:'static',
-      actors:kind==='character'?[{id,x:0,face:1,scale:1,color:'#d5a64e'}]:[],
+      actors:kind==='character'?[{id,x:0,face:1,scale:(designs as {people?:Record<string,{child?:boolean}>}).people?.[id]?.child?.8:1,color:'#d5a64e'}]:[],
       objects:kind==='object'?[{id:'preview',model:id,x:0,y:0,scale:1,face:1}]:[],
       ...(kind==='place'?{place:id}:{})};
     try{drawStage(context,width,heightOf(width,format),{seconds:4,stick:{stage,designs,style}} as unknown as Parameters<typeof drawStage>[3],1);setFailed('');}
