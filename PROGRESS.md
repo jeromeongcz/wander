@@ -1,3 +1,10 @@
+## 2026-12-24: Approve all shots and recordings at once (branch feature/approve-all, not merged)
+
+- Check shots has Approve all for the shots (after one question, without watching each) and for the recordings (without hearing each). Reviewing one by one stays as a second button. Only the versions on the list are approved; a shot that changed meanwhile is refused.
+- Fit every line automatically can now also give a long line more time from shots that have some to spare.
+- Popups follow the height an iPhone really shows, so their title and bottom buttons are no longer cut off. Seen in a screenshot from the phone; checked at that size in Chrome, not on the phone.
+- Checked with browser-shot-check, audio-takes-server, and on a copy of Before Midnight: the last long line fitted in 6 s and 32 shots approved in 2 s.
+
 ## 2026-12-24: Create with AI, from the idea to the exported video (merged 2026-12-24)
 
 - Every project on the Projects page has Create with AI. After one confirmation it writes the script, describes the characters, plans the shots, draws the references, records the voices, trims silence, adds music, turns captions on, runs Check shots and AI look, changes at most eight shots with serious remarks, approves everything and exports. It runs on the server, shows its step, can be cancelled, and goes on from where it stopped. The run never uses more AI requests than the number shown before it starts.

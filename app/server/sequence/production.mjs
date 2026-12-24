@@ -2087,9 +2087,16 @@ export function createSequenceProduction({store,creative,imagegen,publish,media,
     tx(()=>storeAudio(id,sequenceId,row.key,take.asset_id,take.duration,metadata,row.words));invalidate(id);publish();
     return {sequenceId,assetId:take.asset_id};
   }
-  /** A recording made while the cue already had one waits here until it is accepted. */
+  /** A recording made while the cue already had one waits here until it is accepted. `all` accepts every one that waits. */
   function acceptAudio(id,body){
     if(lock.holder())throw err(409,'Wait for the current media job before changing audio versions.');
+    if(body?.all===true){
+      const rows=audioRows(id,load(id),{}).filter(row=>row.waiting);
+      if(!rows.length)throw err(409,'No recording is waiting for approval.');
+      tx(()=>{for(const row of rows){storeAudio(id,row.seq.id,row.key,row.waiting.asset_id,row.waiting.duration,row.waiting.metadata,row.words);
+        run('DELETE FROM sequence_audio_pending WHERE project_id=? AND sequence_id=?',id,row.seq.id);}});
+      invalidate(id);publish();return {message:rows.length+(rows.length===1?' recording':' recordings')+' approved.'};
+    }
     const row=audioRows(id,load(id),{sequenceId:body?.sequenceId})[0];
     if(!row?.waiting||row.waiting.asset_id!==body.assetId)throw err(409,'That recording is no longer waiting. Reload the cue.');
     tx(()=>{storeAudio(id,row.seq.id,row.key,row.waiting.asset_id,row.waiting.duration,row.waiting.metadata,row.words);
@@ -2465,6 +2472,15 @@ export function createSequenceProduction({store,creative,imagegen,publish,media,
     approvalCache.delete(id);publish();
     return {message:'Motion and continuity review saved.'};
   }
+  /** Every ready shot at once, without looking at each: the person asked for exactly these versions. */
+  function approveAllShots(id,body){
+    const fps=body?.fps??outputRate(id),ready=approvalStatus(id,fps).shots.filter(s=>s.ready),versions=body?.expectedVersions,open=ready.filter(s=>!s.approved);
+    if(!open.length)throw err(409,'No shots are ready for approval.');
+    if(!versions||typeof versions!=='object'||Object.keys(versions).length!==ready.length||ready.some(s=>versions[s.id]!==s.fingerprint))throw err(409,'Some shots changed. Look at the list again before approving.');
+    tx(()=>{for(const s of open)if(s.motionBasis&&!s.motionReviewed)run('INSERT OR REPLACE INTO sequence_motion_reviews VALUES (?,?,?,?)',id,s.id,s.motionBasis,Date.now());});
+    approvalCache.delete(id);approveShots(id,{fps,expectedVersions:versions});
+    return {message:open.length+(open.length===1?' shot':' shots')+' approved.'};
+  }
   function approveShots(id,body){
     if(load(id).draft.scenes.some(s=>(s.production?.shots??[]).some(q=>!q.stage&&(!body?.shotId||q.id===body.shotId)&&(!body?.sceneId||s.production.id===body.sceneId))))throw err(409,regenerate);
     const fps=body?.fps??outputRate(id),status=approvalStatus(id,fps),rows=status.shots.filter(s=>(!body?.sceneId||body.sceneId===s.sceneId)&&(!body?.shotId||body.shotId===s.id));
@@ -2774,5 +2790,5 @@ export function createSequenceProduction({store,creative,imagegen,publish,media,
     return {openingFrames:approved.filter(x=>openings.has(x)).length,keyframes:approved.filter(x=>!openings.has(x)).length,shotApprovals:shots,
       finalComposition:!!status.compose};
   }
-  return {validMaskSource,maskChanged:invalidate,maskFrameTimes,setVoiceOverride,upgradeVoice,setProfile,setDirection,sourceCoverage,alignSource,fitAudio,narrationWords,fixTiming,saveWindows,applyWindows,clearWindows,setLevel,savePlacement,removePlacement,setStickSound,setStickStage,setDelivery,audition,acceptAudio,discardAudio,videoCoverageTarget,activateShotVideo,deactivateShotVideo,shotVideo,activateShotInterval,deactivateShotInterval,shotIntervals,continuityNotes,pictureReferences,openingCoverage,keyframeCoverage,externalFramePrompt,videoPrompt,approvedPictureImpact,planningBudget,load,isFullFrame,inspect,setOutputRate,retryJob,requiredReferenceList,candidateHistory,saveVisualReview,frameDestination,prepare,approveFrames,prepareAudio,restoreAudio,saveAudioMix,saveCaptionStyle,saveCaptionCues,setVoice,compile,has,approvalStatus,confirmShotMotion,approveShots,preview,adjustMotion,attachLayer,analyzeLandmarks,disableMouth,approveComposition,revokeComposition,composition,saveComposition,exportSnapshot,exportVersion,applyEffectProposal:motionEffects.applyProposal,applyLibraryEffect:motionEffects.applyLibrary,removeEffect:motionEffects.remove,cancel,close,isSequencePlan};
+  return {validMaskSource,maskChanged:invalidate,maskFrameTimes,setVoiceOverride,upgradeVoice,setProfile,setDirection,sourceCoverage,alignSource,fitAudio,narrationWords,fixTiming,saveWindows,applyWindows,clearWindows,setLevel,savePlacement,removePlacement,setStickSound,setStickStage,setDelivery,audition,acceptAudio,discardAudio,videoCoverageTarget,activateShotVideo,deactivateShotVideo,shotVideo,activateShotInterval,deactivateShotInterval,shotIntervals,continuityNotes,pictureReferences,openingCoverage,keyframeCoverage,externalFramePrompt,videoPrompt,approvedPictureImpact,planningBudget,load,isFullFrame,inspect,setOutputRate,retryJob,requiredReferenceList,candidateHistory,saveVisualReview,frameDestination,prepare,approveFrames,prepareAudio,restoreAudio,saveAudioMix,saveCaptionStyle,saveCaptionCues,setVoice,compile,has,approvalStatus,confirmShotMotion,approveShots,approveAllShots,preview,adjustMotion,attachLayer,analyzeLandmarks,disableMouth,approveComposition,revokeComposition,composition,saveComposition,exportSnapshot,exportVersion,applyEffectProposal:motionEffects.applyProposal,applyLibraryEffect:motionEffects.applyLibrary,removeEffect:motionEffects.remove,cancel,close,isSequencePlan};
 }
