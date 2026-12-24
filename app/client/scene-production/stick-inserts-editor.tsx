@@ -1,6 +1,7 @@
 import {useState} from 'react';
 import {FileText,Plus,Trash2} from 'lucide-react';
 import {readability,readingSeconds,validateInserts,type Insert} from '../../shared/stick/inserts.mjs';
+import {chatLooks} from '../../shared/stick/chat-apps.mjs';
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 type Ins=Insert&Record<string,any>;
@@ -77,7 +78,7 @@ export function StickInsertsEditor({inserts,seconds,busy,models,review,onChange}
           {[0,1,2,3].slice(0,Math.min(4,(o.lines?.length??1)+1)).map(n=>text(`Line ${n+1}`,o.lines?.[n],v=>{const lines=[...(o.lines??[])];lines[n]=v;set(i,{lines:lines.filter((x:string,k:number)=>x||k<n)});},60))}</>}
         {o.preset==='phone'&&<>
           {pick('Screen',o.layout??'message',[['message','Message'],['post','Social post'],['comments','Comments'],['call','Incoming call']],layout=>set(i,{layout}))}
-          {(o.layout??'message')==='message'&&<>{text('Name at the top',o.title,title=>set(i,{title}))}{list(i,'messages','Messages',[['from','From',[['them','Them'],['me','Me']]],['text','Message']],()=>({from:'them',text:''}),8)}</>}
+          {(o.layout??'message')==='message'&&<>{pick('App',o.app??'',[['','Simple phone'],...Object.entries(chatLooks).map(([id,l])=>[id,l.label] as [string,string])],app=>set(i,{app:app||undefined}))}{text('Name at the top',o.title,title=>set(i,{title}))}{list(i,'messages','Messages',[['from','From',[['them','Them'],['me','Me']]],['text','Message'],['note','Small line under it']],()=>({from:'them',text:''}),8)}</>}
           {o.layout==='call'&&<div className="stage-fields">{text('Who is calling',o.title,title=>set(i,{title}),24)}{text('Line above the name',o.text,t=>set(i,{text:t}),40)}</div>}
           {o.layout==='post'&&<>{text('Author',o.author,author=>set(i,{author}))}{text('Post text',o.text,t=>set(i,{text:t}),240)}{text('Likes and shares',o.stats,stats=>set(i,{stats}))}</>}
           {o.layout==='comments'&&<>{text('Name at the top',o.title,title=>set(i,{title}))}{list(i,'comments','Comments',[['author','Name'],['text','Comment']],()=>({author:'',text:''}),6)}</>}</>}

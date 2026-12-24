@@ -1,7 +1,7 @@
 /** The design step: AI draws each character, prop and place as flat shapes. Data only, and cleaned before it is kept. */
 import {drawsPeople} from '../../shared/stick/build.mjs';
 import {decodePlan} from './schema.mjs';
-import {charactersSchema,modelsSchema,characterRules,printedCharacterRules,shapeRules,characterSchema} from '../../shared/stick/models.mjs';
+import {charactersSchema,modelsSchema,characterRules,printedCharacterRules,shapeRules,characterSchema,realSizes} from '../../shared/stick/models.mjs';
 import {cleanDesigns} from '../../shared/stick/designs.mjs';
 import {wornIn} from '../../shared/stick/hints.mjs';
 import {effectKinds} from '../../shared/stick/effects.mjs';
@@ -72,6 +72,7 @@ export function stickDesignPrompt(draft,{ids,instruction='',fresh=false,style=''
     'Models: '+shapeRules,
     'A model has category object, land, water or air. parts are wheels or propellers: pivot is where the middle of the part sits on the model, and its shapes are drawn around 0,0, not around the pivot; seats are [x,y] points where a rider sits. Use empty arrays when there are none.',
     'A model whose use is place is the backdrop of that location: it must fill the frame, sky and ground spanning x -20 to 20 and y -12 to 18 with the ground line at y 0. Make it look lived in and specific to the story: a patterned wall or floor, furniture, and at least five small things on the walls and shelves, such as a calendar, framed photos or jars. Furniture stands on the ground line y 0 with every leg drawn; a table or desk top is between y 1 and 1.6, at most 6 wide, and never drawn below y 0. Keep x -2.5 to 2.5 the most interesting, since a tall phone frame shows only that. The app draws the bold outlines.',
+    'size is how big the thing is in real life, whatever size it is drawn: palm fits in a closed hand (a coin, a key, a ring), hand is held in one hand (a phone, a cup, a letter), table is used on a table (plates, a pot, a book), arms is carried with both arms (a gift box, a basket, a toy), big is anything larger, a vehicle, furniture and every place.',
     'A clock has a plain face with its numbers and hands, and no shine or spot over them. A place that the story returns to at different hours shows no clock or a clock without a readable time; the story\'s own clock is an object.',
     targets.models.some(m=>m.moves)?'moves says how a model travels in the story: give it that category (land for drive, water for sail, air for fly), draw it from the side facing right, and put its wheels or propellers in parts.':'',
     'Follow the plan: its art direction (palette, design rules, lighting, restrictions) applies to every design, and a reference\'s own description and fields win where they differ. Draw what they name, such as a kitchen\'s stove, shelves and table.',
@@ -90,7 +91,7 @@ export function stickDesignPrompt(draft,{ids,instruction='',fresh=false,style=''
   ].filter(Boolean).join(' ')+'\n'+JSON.stringify({plan,...near,...targets});
 }
 // The answer says what makes the thing recognisable before it draws; the sentence itself is not kept.
-const thinking=item=>{const {id,name,category,...rest}=item.properties;return {...item,required:['id','name','category','recognise',...Object.keys(rest)],properties:{id,name,category,recognise:{type:'string'},...rest}};};
+const thinking=item=>{const {id,name,category,...rest}=item.properties;return {...item,required:['id','name','category','recognise','size',...Object.keys(rest)],properties:{id,name,category,recognise:{type:'string'},size:{type:'string',enum:realSizes},...rest}};};
 export function stickDesignSchema(ids){
   const named=item=>({...item,properties:{...item.properties,id:{type:'string',enum:ids}}});
   const number={type:'number'},string={type:'string'};
