@@ -1,4 +1,4 @@
-## 2026-12-24: Socials page redesigned (branch feature/socials-design, not merged)
+## 2026-12-24: Socials page redesigned (merged 2026-12-24)
 
 - Before connecting, Socials says what it is for. After that: a Page banner, tabs with icons and a count of waiting comments, and numbers with icons.
 - New **Uploaded videos** section: each video on the Page with its picture, likes, times watched and comments, totals, and an order (newest, most watched, most liked, most comments). A number Facebook did not give is a dash.
