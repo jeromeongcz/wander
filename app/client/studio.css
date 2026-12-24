@@ -1950,7 +1950,30 @@ button .ai-spark{flex:none;margin-right:6px;vertical-align:-2px}
 
 /* Scene Production V2: approved artwork-first layout. All colors use existing theme tokens. */
 .production.seq-layout.production-v2-layout{display:grid;grid-template-columns:minmax(0,1fr);gap:12px}
-.production.seq-layout.production-v2-layout>.scene-production-v2{grid-column:1;grid-row:1;min-width:0}
+.production.seq-layout.production-v2-layout>:is(.scene-production-v2,.production-main){grid-column:1;grid-row:1;min-width:0}
+.shot-check{display:grid;gap:12px;min-width:0}.shot-check h3{margin:4px 0 6px;font-size:14px}.shot-check p{margin:0}
+.shot-check ul{list-style:none;margin:0;padding:0;display:grid;gap:6px}.shot-check details{color:inherit;font-size:inherit}
+.check-line>div,.check-line>details>summary{display:flex;gap:10px;align-items:center;min-height:40px;padding:4px 10px;border:1px solid var(--border);border-radius:10px;background:var(--surface);list-style:none}
+.check-line>details>summary{cursor:pointer}.check-line span{flex:1;min-width:0}.check-line small{flex:none;max-width:45%;text-align:right}
+.check-line i{flex:none;display:grid;place-items:center;width:22px;height:22px;border-radius:50%;color:var(--muted);background:var(--control)}
+.check-line i[data-state=pass]{color:var(--bg);background:var(--good)}.check-line i[data-state=fail]{color:var(--bg);background:var(--bad)}.check-line i[data-state=warn]{color:var(--bg);background:var(--warn)}
+.check-line details ul{margin:6px 0 4px}.check-line details li{display:flex;gap:10px;align-items:center;justify-content:space-between;padding:6px 4px 6px 12px;border-left:2px solid var(--border);font-size:13px;overflow-wrap:anywhere}
+.check-line details li small{max-width:none;text-align:left}.check-line details li button{flex:none;min-height:36px;padding:4px 14px}
+.check-shots{border:1px solid var(--border);border-radius:10px;padding:4px 10px}.check-shots summary{display:flex;flex-wrap:wrap;gap:4px 10px;align-items:center;min-height:40px;cursor:pointer}
+.check-shots li button{display:flex;gap:8px;align-items:center;justify-content:space-between;width:100%;text-align:left;font-size:13px}
+.vi-pill[data-rating=Good]{color:var(--good);border-color:var(--good)}.vi-pill[data-rating="Look again"]{color:var(--warn);border-color:var(--warn)}.vi-pill[data-rating="Must fix"]{color:var(--bad);border-color:var(--bad)}
+.check-together{padding:8px 0 0 12px}
+.shot-fix{display:grid;grid-template-columns:minmax(0,1fr);gap:12px}.shot-fix p{margin:0}.shot-fix-back{justify-self:start}
+.check-ai{border-top:1px solid var(--border);padding-top:10px;display:grid;gap:8px}
+.check-actions{position:sticky;bottom:-1px;display:flex;flex-wrap:wrap;gap:8px;justify-content:flex-end;padding:10px 0 2px;background:var(--surface,var(--bg))}.check-actions .primary{flex:1 1 220px}
+.production-main{display:grid;grid-template-columns:minmax(0,1fr);gap:12px;align-content:start}
+.production-checklist{display:grid;gap:8px;padding:10px;border:1px solid var(--border);border-radius:14px;background:var(--surface-top)}
+.production-checklist ol{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px}
+.production-checklist li>*{display:grid;justify-items:center;gap:3px;width:100%;min-width:0;min-height:64px;padding:8px 2px;border:1px solid var(--border);border-radius:10px;background:var(--surface);text-align:center;line-height:1.2}
+.production-checklist b{display:grid;place-items:center;width:20px;height:20px;border-radius:50%;background:var(--control);font-size:11px}
+.production-checklist li[data-done] b{background:var(--good);color:var(--bg)}
+.production-checklist span{font-size:12px;font-weight:650}.production-checklist small{font-size:11px;color:var(--muted);font-variant-numeric:tabular-nums}
+.production-checklist p{margin:0;font-size:12.5px;color:var(--muted)}
 .production.seq-layout.production-v2-layout>.production-side{grid-column:1;grid-row:2;position:static;min-width:0;display:block}
 .scene-production-v2{grid-template-columns:minmax(180px,220px) minmax(0,1fr);gap:14px}
 .scene-production-v2:has(.scene-navigator.is-collapsed){grid-template-columns:44px minmax(0,1fr)}

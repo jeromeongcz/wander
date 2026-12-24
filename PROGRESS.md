@@ -1,3 +1,14 @@
+## 2026-12-24: What unlocks Video Production, as a checklist, and Check shots (merged 2026-12-24)
+
+- Video Production opens when every shot is approved. A shot can be approved once its references are approved, its sound is recorded, approved and fits, and its motion was watched. Four boxes above Scenes count references, recordings and shots with the same rule as the lock, say what is next, and open the right tab.
+- Scenes of an approved plan that already have shots no longer say Not planned; the lock never depended on that label.
+- Check shots, beside Continue to Video Production, opens a popup that works while the step is still locked: seven things that must pass, six about the quality of each shot (dark or blank, main face in the frame, faces covered by things or captions, something happens, voice level, hurried captions) and three worth a look. It draws and listens on the device and uses no AI. Continue opens it too, and goes straight through when the last check still holds.
+- Every Fix opens its own tool inside the popup: hear and approve recordings, trim silence, see and approve references, watch and approve shots one after another, change a shot, captions or music. On a copy of a real project that took 87 open points to 3 without leaving it.
+- Approving a shot is one tap once the shot is on screen; the separate "I watched this shot" tick is gone.
+- AI look sends three small pictures of each shot with the scene's script, one request per scene, only after a yes, to the Quality review route (Codex or Claude Code). Advice only. Run once for real on a copy of Before Midnight: 11 Codex requests, about 3 minutes, 52 remarks. It found the two shots drawn at home that belong at the mall. Of the dozen flagged shots looked at by eye most remarks were right; the wrong ones named intended things (passers-by, large cards), which the request now explains. That last wording has not been run against the real AI.
+- Faces are not checked while a 3D world is on. Checked with shot-check, browser-shot-check, browser-stick-scene and the stick, transfer, audio and scene-production tests.
+- Checked with browser-stick-scene (the checklist and the real lock open together) and on a copy of two real projects at 390 and 1280 px. Not checked on a real phone.
+
 ## 2026-12-24: Steadier sound in the player, and a tidier Audio tab (merged 2026-12-24)
 
 - Stuttering sound: the picture's clock ran slower than the sound on a slow device, and the player kept moving the sound back to it (39 times in 25 s for one song at 8x CPU slowdown). The picture now follows the sound. Measured after: 0 moves on the same song and on a scene with recorded voices, at normal speed and slowed down.

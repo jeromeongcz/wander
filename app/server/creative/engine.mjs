@@ -1217,7 +1217,7 @@ export function createCreative({store,publish,adapters=createProviders(),seriesC
     return {id:job,cached:false};
   }
   /** Looks at pictures one at a time. Uses the same job record, cancel, limit pause and recovery as planning. */
-  function runReview(id,{route,total,step,summary,confirmLimit=false}){
+  function runReview(id,{route,total,step,summary,confirmLimit=false,label='Artwork review'}){
     projectBy(id);
     if(get("SELECT id FROM creative_jobs WHERE state='running'"))throw error(409,'Another creative job is already running.');
     const locked=get('SELECT provider FROM creative_limits WHERE provider=?',route.provider);
@@ -1251,12 +1251,12 @@ export function createCreative({store,publish,adapters=createProviders(),seriesC
           if(read){streak=0;}else{unreadable++;if(++streak===3)throw error(502,'Three answers in a row could not be read, so the review stopped. Finished reviews are kept.');}
           state.done++;
         }
-        finish('completed','Review finished',summary(unreadable),'Artwork review finished');
+        finish('completed','Review finished',summary(unreadable),label+' finished');
       }catch(e){
         const status=controller.signal.aborted?'cancelled':e.code==='limit'?'limit':'failed';
         const detail=(status==='cancelled'?'Review cancelled.':e instanceof CreativeError?e.message:'The provider attempt failed. No fallback or automatic retry was used.')+` ${state.done} of ${total} finished reviews are kept.`;
         if(status==='limit')run('INSERT OR REPLACE INTO creative_limits VALUES (?,?)',route.provider,now());
-        finish(status,status==='limit'?'Usage limit reached':status==='cancelled'?'Cancelled':'Review stopped',detail,status==='limit'?'Provider limit reached':'Artwork review stopped');
+        finish(status,status==='limit'?'Usage limit reached':status==='cancelled'?'Cancelled':'Review stopped',detail,status==='limit'?'Provider limit reached':label+' stopped');
       }finally{active.delete(job);publish();}
     })();
     return {id:job};

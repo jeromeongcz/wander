@@ -14,6 +14,8 @@ import {ProductionStats} from './production-stats.tsx';
 import {ProductionDialogs} from './production-dialogs.tsx';
 import {renderingStyles} from '../../shared/image-generation-v2.ts';
 import {looks as worlds} from '../../shared/stick3d/looks.mjs';
+import {ProductionChecklist} from './production-checklist.tsx';
+import {ShotApproval} from './shot-approval.tsx';
 import {PlanNotesCard} from './plan-notes-card.tsx';
 import {StickStageEditor,type Stage} from './stick-stage-editor.tsx';
 import {shotLabel,type Preview} from './production-types.ts';
@@ -24,7 +26,7 @@ export function StickProduction({production,references}:{production:Production;r
   const {project,sheet,base,fps,busy,act,work,error,status,scene,shot,setScene,setShot,resetScopeFeedback,planning,onPlanShots,statsSlot,online,tab,setTab,preview,timelineSeek,setTimelinePosition}=production;
   const [whole,setWhole]=useState(false);
   const [play,setPlay]=useState<{key:string;data?:Preview;error?:string}>({key:''});
-  const [confirmed,setConfirmed]=useState(''),[closedKey,setClosedKey]=useState('');
+  const [closedKey,setClosedKey]=useState('');
   const [drafts,setDrafts]=useState<Record<string,Stage>>({});
   const preview_=(id:string,stage:Stage|null)=>setDrafts(all=>{const {[id]:_,...rest}=all;return stage?{...rest,[id]:stage}:rest;});
   const shots=sheet?.shots??[];
@@ -85,9 +87,8 @@ export function StickProduction({production,references}:{production:Production;r
     <summary>{foldHead(shotLabel(sheet,q.id),q.title,q.seconds+'s · '+counted(actionsIn(q.stage),'action'))}</summary>
     <StickStageEditor production={production} shot={q} onPreview={preview_}/></details>;
   const undesigned=drawsPeople(sheet.renderingStyle??'')?[]:((current?.stage as {actors?:{id:string}[]}|undefined)?.actors??[]).filter(a=>!sheet.stickDesigns?.characters.some(c=>(c as {id:string}).id===a.id)&&sheet.stickDesigns?.looks?.[a.id]===undefined).map(a=>sheet.stickCast?.find(c=>c.id===a.id)?.name??a.id);
-  const approval=!decision?'':decision.approved?'Approved':decision.ready?(decision.motionReviewed?'Ready to approve':'Needs motion review'):'Blocked';
 
-  return <div className="scene-production scene-production-v2">
+  return <div className="production-main"><ProductionChecklist production={production}/><div className="scene-production scene-production-v2">
     {(shots.length>0||(planning?.scenes.length??0)>0)&&<SceneNavigator shots={shots.map(q=>({...q,note:((q.stage as {actions?:unknown[]}|undefined)?.actions?.length??0)+' actions',approved:!!sheet.approvals.shots.find(a=>a.id===q.id)?.approved}))} scenes={planning?.scenes} composed={!!sheet.approvals.compose} scene={scene} shot={picked?.id??''} disabled={!!work}
       onScene={id=>{setScene(id);setShot('');setWhole(!id);resetScopeFeedback();}} onShot={id=>{setShot(id);setWhole(false);resetScopeFeedback();}}/>}
     <section className="panel form seq sequence-production-panel" aria-label="Scene production">
@@ -125,17 +126,12 @@ export function StickProduction({production,references}:{production:Production;r
           <h3>{shotLabel(sheet,current.id)+' · '+current.title+' is ready'}</h3>
           {player}
           <section aria-label="Shot approval">
-            <p role="status"><strong>{approval}</strong>{decision?.reason?' · '+decision.reason:''}</p>
             {undesigned.length>0&&<p role="status" className="warn-text">{undesigned.join(', ')} {undesigned.length===1?'has':'have'} no design and {undesigned.length===1?'is':'are'} drawn as a stock figure. Design them in References first if they should look like the story.</p>}
-            {decision?.ready&&!decision.motionReviewed&&<>
-              <label><input type="checkbox" checked={confirmed===basis} disabled={!reviewShown} onChange={e=>setConfirmed(e.target.checked?basis??'':'')}/> I watched this shot and its motion and continuity are right</label>
-              <button type="button" disabled={busy||!reviewShown||confirmed!==basis} onClick={()=>void act('Saving motion review','/confirm-shot-motion',{shotId:current.id,fps,basis,confirmed:true})}>Confirm motion review</button>
-            </>}
-            <button type="button" className="primary" disabled={busy||!decision?.ready||!decision.motionReviewed||decision.approved} onClick={()=>void act('Approving shot','/approve-shots',{shotId:current.id,fps,expectedVersions:{[current.id]:decision?.fingerprint}})}>Approve shot</button>
+            <ShotApproval production={production} shotId={current.id} shown={reviewShown}/>
           </section>
         </div></div>}
       </>}
     </section>
     <ProductionDialogs production={production}/>
-  </div>;
+  </div></div>;
 }

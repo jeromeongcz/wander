@@ -1,6 +1,7 @@
 import {useSequenceProduction,type SequenceProductionProps} from './scene-production/use-production.ts';
 import {ProductionStats} from './scene-production/production-stats.tsx';
 import {ProductionDialogs} from './scene-production/production-dialogs.tsx';
+import {ShotCheck} from './scene-production/shot-check.tsx';
 import {StickProduction} from './scene-production/stick-production.tsx';
 import {SequencePlayer} from './scene-production/sequence-player.tsx';
 import {SequenceComposition} from './sequence-composition.tsx';
@@ -14,7 +15,7 @@ import {Clapperboard} from 'lucide-react';
 export function SequenceProduction(props:SequenceProductionProps){
   const production=useSequenceProduction(props);
   const {project,refresh,online,reviewOnly,statsSlot,planning,base,setTimelineDirty,timelineDirty,sheet,error,setError,status,work,setWork,scene,setScene,shot,setShot,fps,busy,preview,setPreview,reload,act,active,cancelProductionJob,makePreview,scopedShots,productionRoot}=production;
-  if(!reviewOnly)return <StickProduction production={production} references={props.references}/>;
+  if(!reviewOnly)return <><StickProduction production={production} references={props.references}/>{props.check&&<ShotCheck production={production} references={props.references} ask={props.check}/>}</>;
   return <div ref={productionRoot}>
   <section className="panel form seq sequence-production-panel" aria-label="Automatic composition">
     <header className="seq-head"><span className="shots-head-icon" aria-hidden="true"><Clapperboard size={20}/></span>

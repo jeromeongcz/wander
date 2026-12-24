@@ -1,0 +1,97 @@
+import {drawSequence} from '../../shared/sequence-frame.ts';
+import {buildStage,storytime} from '../../shared/stick/build.mjs';
+import {paintNodes} from '../../shared/stick/paint.mjs';
+import {phase} from '../../shared/stick/inserts.mjs';
+import {worldOf} from '../../shared/stick3d/looks.mjs';
+import {framedView,type StickData} from '../../shared/stick/draw.ts';
+import {captionLookAt,drawCaptionAt,resolveCaptionLook} from '../../shared/caption-look.ts';
+import {cueWords,phrases,type TimedCue} from '../../shared/caption-words.ts';
+import type {Finding} from '../../shared/shot-check.ts';
+import type {Preview} from './production-types.ts';
+
+export type DrawnShot=Preview['shots'][number]&{sceneId?:string;stick?:StickData};
+type Stage={actors?:{id:string;view?:string}[];actions?:{subject?:string;kind:string}[];objects?:unknown[];props?:{motion?:string}[];inserts?:{start:number;duration:number}[];effect?:string;focus?:string;crowd?:{count:number}|null};
+
+/** Moments looked at in each shot: after its opening transition, and spread over the rest. */
+export const moments=(seconds:number)=>[.2,.45,.7,.92].map(p=>Math.max(Math.min(.7,seconds*.45),seconds*p));
+const surface=(w:number,h:number)=>{const canvas=document.createElement('canvas');canvas.width=w;canvas.height=h;return canvas.getContext('2d',{willReadFrequently:true})!;};
+const clamp=(n:number,hi:number)=>Math.max(0,Math.min(hi,Math.round(n)));
+
+/** Average brightness and how much it varies, from 0 to 255. */
+export function brightness(ctx:CanvasRenderingContext2D,w:number,h:number){
+  const {data}=ctx.getImageData(0,0,w,h);let sum=0,square=0,n=0;
+  for(let i=0;i<data.length;i+=16){const v=.2126*data[i]!+.7152*data[i+1]!+.0722*data[i+2]!;sum+=v;square+=v*v;n++;}
+  const mean=sum/n;return {mean,spread:Math.sqrt(Math.max(0,square/n-mean*mean))};
+}
+/** What of one shot can be seen: too dark or blank, the main face out of the picture, faces covered. Reads the same drawing the preview and the export use. */
+export function pictureFindings(shot:DrawnShot,format:string,nameOf:(id:string)=>string):{findings:Omit<Finding,'sceneId'>[];facts:object[];faces:boolean}{
+  const [w,h]=format==='9:16'?[270,480]:format==='1:1'?[360,360]:[480,270],out:Omit<Finding,'sceneId'>[]=[],facts:object[]=[];
+  const add=(line:Finding['line'],text:string,tab:Finding['tab']='Motion & Animation')=>out.push({line,text,tab,shotId:shot.id});
+  const full=surface(w,h),stick=shot.stick,stage=stick?.stage as Stage|undefined,flat=!!stick&&!worldOf(stick.world3d);
+  const speakers=(stick?.speech??[]) as {speakerId?:string}[];
+  const actors=stage?.actors??[],main=actors.find(a=>a.id===stage?.focus)??actors.find(a=>speakers.some(s=>s.speakerId===a.id))??actors[0];
+  let dark=0,blank=0,looked=0,seen=0;const hidden=new Map<string,number>(),words=new Map<string,number>(),visible=new Map<string,number>();
+  const times=moments(shot.seconds);
+  for(const t of times){
+    drawSequence(full,w,h,shot as never,new Map(),t);
+    const {mean,spread}=brightness(full,w,h);facts.push({t,mean,spread});
+    if(spread<5)blank++;else if(mean<26)dark++;
+    // A card laid over the picture hides the people on purpose.
+    if(!flat||!main||(stage?.inserts??[]).some(o=>phase(o as never,t)>0))continue;
+    looked++;
+    const built=buildStage(stick!.stage,stick!.designs,stick!.style,t,shot.seconds,stick!.speech??[],w,h,false,true),view=framedView(built.view,shot.camera,t,w,h),rich=stick!.style===storytime;
+    let all:CanvasRenderingContext2D|null=null,captions:CanvasRenderingContext2D|null=null;
+    for(const face of built.faces){
+      const cx=w/2+(face.x-view.x)*view.zoom,cy=h/2-(face.y-view.y)*view.zoom,rx=.62*face.size*view.zoom,ry=.5*face.size*view.zoom;
+      const inside=cx-rx>=-2&&cx+rx<=w+2&&cy-ry>=-2&&cy+ry<=h+2;
+      if(face.id===main.id&&inside)seen++;
+      if(!inside||actors.find(a=>a.id===face.id)?.view==='back')continue;
+      visible.set(face.id,(visible.get(face.id)??0)+1);
+      const x=clamp(cx-rx,w-1),y=clamp(cy-ry,h-1),bw=Math.max(1,clamp(cx+rx,w)-x),bh=Math.max(1,clamp(cy+ry,h)-y);
+      if(!all){all=surface(w,h);paintNodes(all,w,h,{...view,background:undefined},built.nodes,rich);}
+      const alone=surface(w,h);paintNodes(alone,w,h,{...view,background:undefined},face.nodes(),rich);
+      const a=all.getImageData(x,y,bw,bh).data,b=alone.getImageData(x,y,bw,bh).data;let own=0,changed=0;
+      for(let i=0;i<b.length;i+=4){if(b[i+3]!<220)continue;own++;if(Math.abs(a[i]!-b[i]!)+Math.abs(a[i+1]!-b[i+1]!)+Math.abs(a[i+2]!-b[i+2]!)>60)changed++;}
+      const share=own?changed/own:0;if(share>.35)hidden.set(face.id,(hidden.get(face.id)??0)+1);
+      if(!captions){captions=surface(w,h);drawCaptionAt(captions,w,h,shot.cues as TimedCue[],t,captionLookAt(shot.captionLook??resolveCaptionLook([]),shot as never,t));}
+      const c=captions.getImageData(x,y,bw,bh).data;let ink=0;for(let i=3;i<c.length;i+=4)if(c[i]!>60)ink++;
+      const text=ink/(c.length/4);if(text>.15)words.set(face.id,(words.get(face.id)??0)+1);
+      facts.push({t,face:nameOf(face.id),share:+share.toFixed(2),text:+text.toFixed(2)});
+    }
+  }
+  if(blank>=times.length/2)add('visible','The picture is blank for much of the shot.');else if(dark>=times.length/2)add('visible','The picture is too dark to see.');
+  if(looked&&!seen)add('framed',`${nameOf(main!.id)}’s face is never fully in the picture.`);
+  // Passing in front of someone for a moment is fine; staying there is not.
+  for(const [id,n] of hidden)if(n>=2&&n>=visible.get(id)!/2)add('covered',`${nameOf(id)}’s face is behind something.`);
+  for(const [id,n] of words)if(n>=2&&n>=visible.get(id)!/2)add('covered',`Captions cover ${nameOf(id)}’s face.`,'Captions');
+  return {findings:out,facts,faces:flat};
+}
+/** True when nobody and nothing does anything: only the camera drifts. */
+export function nothingHappens(shot:DrawnShot,talks=false){
+  const stage=shot.stick?.stage as Stage|undefined;if(!stage||talks)return false;
+  const on=new Set((stage.actors??[]).map(a=>a.id)),speech=(shot.stick!.speech??[]) as {speakerId?:string}[];
+  return !(stage.actions??[]).length&&!(stage.objects??[]).length&&!(stage.inserts??[]).length&&!(stage.props??[]).some(p=>p.motion&&p.motion!=='none')
+    &&!speech.some(s=>on.has(s.speakerId??''))&&!(stage.crowd&&stage.crowd.count>0)&&['none',undefined,''].includes(stage.effect);
+}
+/** Captions people cannot keep up with: more than 25 letters a second, or a group of words gone in a blink. */
+export function hurriedCaption(shot:DrawnShot):string|null{
+  const look=shot.captionLook??resolveCaptionLook([]);if(look.enabled===false)return null;
+  for(const cue of shot.cues as TimedCue[]){
+    const shown=look.mode==='phrase'?phrases(cueWords(cue).words):[cue];
+    const quick=shown.find(p=>{const length=p.end-p.start;return look.mode==='phrase'?length<.25&&p.text.length>4:p.text.length/Math.max(.05,length)>25;});
+    if(quick&&look.mode!=='word')return `“${quick.text.slice(0,40)}” shows for only ${Math.max(0,quick.end-quick.start).toFixed(1)} s.`;
+  }
+  return null;
+}
+/** How loud a recording is while someone speaks, and how much of it is cut off at full volume. */
+export function voiceLevel(channel:Float32Array,rate:number){
+  const size=Math.round(rate*.05),loud:number[]=[];let peak=0,flat=0,run=0;
+  for(let i=0;i<channel.length;i+=size){
+    let sum=0;const end=Math.min(channel.length,i+size);
+    for(let k=i;k<end;k++){const v=Math.abs(channel[k]!);sum+=v*v;if(v>peak)peak=v;if(v>=.999)run++;else{if(run>=4)flat+=run;run=0;}}
+    loud.push(Math.sqrt(sum/(end-i)));
+  }
+  // The louder half is the speech; the rest is breath and silence.
+  loud.sort((a,b)=>b-a);const speech=loud.slice(0,Math.max(1,Math.ceil(loud.length/2))),rms=Math.sqrt(speech.reduce((n,v)=>n+v*v,0)/speech.length);
+  return {db:20*Math.log10(Math.max(1e-6,rms)),peak,clipped:flat/Math.max(1,channel.length)};
+}
