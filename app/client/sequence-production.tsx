@@ -5,7 +5,6 @@ import {ShotCheck} from './scene-production/shot-check.tsx';
 import {StickProduction} from './scene-production/stick-production.tsx';
 import {SequencePlayer} from './scene-production/sequence-player.tsx';
 import {SequenceComposition} from './sequence-composition.tsx';
-import {MusicPanel} from './music-panel.tsx';
 import {SceneLibrary} from './scene-library.tsx';
 import {Progress} from './progress.tsx';
 import {createPortal} from 'react-dom';
@@ -26,7 +25,6 @@ export function SequenceProduction(props:SequenceProductionProps){
     {!sheet&&!error&&<Progress label="Reading approved sequence plan"/>}
     {sheet&&<>
       {planning&&<SceneLibrary scenes={planning.scenes}/>}
-      <MusicPanel projectId={project.id} online={online}/>
       {sheet.approvals.visuals&&<SequenceComposition base={base} fps={fps} disabled={busy} onDirty={setTimelineDirty} onSaved={()=>{setPreview(null);void reload().catch(e=>setError(e.message));refresh();}}/>}
       <div className="direction-grid" aria-label="Production selection">
         <label>Scene<select aria-label="Scene" disabled={!!work} value={scene} onChange={e=>{setScene(e.target.value);setShot('');}}>

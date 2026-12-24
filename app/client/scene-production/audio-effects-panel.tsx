@@ -71,7 +71,7 @@ export function AudioEffectsPanel({production}:{production:Production}){
     return group(name,cues.length,cues.length?`${cues.length} ${cues.length===1?'cue':'cues'} · ${ready} ready`:'None planned',<>
       {folded(cues)}
       {kind==='sound'&&<><small className="muted">Sound effects come from the shot plan.</small>{editPlan}</>}
-      {kind==='music'&&<small className="muted">Music for the whole project is set in Video Production, so it is not mixed twice.</small>}
+      {kind==='music'&&<small className="muted">Music for the whole project is in Audio Mixing, so it is not mixed twice.</small>}
     </>);
   };
   const duration=scopedShots.reduce((n,q)=>n+q.seconds,0);

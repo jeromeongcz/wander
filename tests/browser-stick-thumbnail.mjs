@@ -19,7 +19,9 @@ test('a titled thumbnail downloads at export size with the title inside the fram
   const page=await browser.newPage({viewport:{width:1440,height:900}});
   const errors=[];page.on('pageerror',e=>errors.push(e.message));
   await page.goto(f.url+'/#project='+f.id,{waitUntil:'domcontentloaded'});
-  await page.getByRole('navigation',{name:'Production steps'}).getByRole('button',{name:/Publish/}).click();
+  const steps=page.getByRole('navigation',{name:'Production steps'});
+  await steps.getByRole('button',{name:/Video Production/}).click();await page.getByRole('button',{name:/^Preview all scenes/}).waitFor();assert.equal(await page.getByLabel(/^Background music/).count(),0,'music is chosen in Audio Mixing');
+  await steps.getByRole('button',{name:/Publish/}).click();
   // The publishing kit opens filled in, and the text for each platform follows the main text.
   const kit=page.getByRole('region',{name:'Publishing kit'}),title=await kit.getByLabel(/^Video title/).inputValue();
   assert.ok(title);assert.match(await kit.getByLabel(/^Hashtags/).inputValue(),/#Animation #AIVideo$/);
