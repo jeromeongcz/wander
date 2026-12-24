@@ -1,3 +1,12 @@
+## 2026-12-24: Create with AI, from the idea to the exported video (branch feature/create-with-ai, not merged)
+
+- Every project on the Projects page has Create with AI. After one confirmation it writes the script, describes the characters, plans the shots, draws the references, records the voices, trims silence, adds music, turns captions on, runs Check shots and AI look, changes at most eight shots with serious remarks, approves everything and exports. It runs on the server, shows its step, can be cancelled, and goes on from where it stopped. The run never uses more AI requests than the number shown before it starts.
+- It stops and says why when a person is needed: a story that states facts, words that cannot fit, a used-up AI limit, a shot that is still blank or has its main face out of the picture.
+- Voice lines that are too long get time from shots that have some to spare; captions over a face move to the bottom or the top; a changed shot that fails a must-pass check is put back.
+- Music: a song of the user's own marked with a mood in Assets, Audio (a Filipino song first for a Filipino, Cebuano or Taglish story), else an instrumental beat the app makes itself. Songs are not taken from YouTube: that breaks its terms and copyright. The app's beats have not been judged by ear.
+- Two older faults found on the way and fixed: a drawn shot made shorter kept its movements at their old times, and approving a plan could quietly drop a scene's own approval.
+- Checked with browser-autopilot (idea to MP4 with a stand-in AI, real voices, browser and export; cancel and continue), and on a copy of Before Midnight with a stand-in AI: all 33 shots approved and the 91 s video exported. Not run with a real AI from an idea to the end.
+
 ## 2026-12-24: People speaking a line together are not a new character (merged 2026-12-24)
 
 - A story line whose speaker was written as "Nico, Mila, at Romy" made a fourth character with no appearance. Joined names (comma, and, at, &, /) and words such as Lahat or Everyone now give the line to the first of the known people it names, and all of them are in the scene. A line has one voice, so they are not heard as a chorus.

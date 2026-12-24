@@ -96,5 +96,9 @@ test('music is uploaded, dropped, trimmed on its waveform, laid over shots and h
   await page.getByRole('navigation',{name:'Main navigation'}).getByRole('button',{name:'Assets'}).click();await page.getByRole('tab',{name:'Audio',exact:true}).click();await page.getByRole('tab',{name:'Recordings & audio'}).click();
   const files=page.locator('details.audio-entry');await files.filter({hasText:'Tema.mp3'}).waitFor();assert.equal(await files.count(),3);assert.equal(await page.locator('details.audio-entry[open]').count(),0,'closed until tapped');assert.equal(await page.locator('details.audio-entry>summary svg').count(),3);
   await files.filter({hasText:'Tema.mp3'}).locator('summary').first().click();await files.filter({hasText:'Tema.mp3'}).getByRole('button',{name:'Rename or add a note'}).waitFor();
+  // A song is marked with what it suits, so an automatic video can choose it.
+  const song=files.filter({hasText:'Tema.mp3'}).getByRole('group',{name:/^Use as music/});await song.getByRole('button',{name:'Christmas'}).click();await song.getByRole('button',{name:'Filipino song'}).click();await song.getByRole('button',{name:'Filipino song',pressed:true}).waitFor();
+  const [tag]=await f.ok('/music-tags');assert.deepEqual([tag.moods,tag.filipino],[['christmas'],true]);assert.equal((await f.call('/assets/'+tag.assetId+'/music',{moods:['loud']})).status,400);await shot('song');
+  await song.getByRole('button',{name:'Christmas'}).click();await song.getByRole('button',{name:'Filipino song'}).waitFor({state:'detached'});assert.deepEqual(await f.ok('/music-tags'),[]);
   assert.deepEqual(errors,[]);
 });

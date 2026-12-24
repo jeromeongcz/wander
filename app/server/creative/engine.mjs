@@ -758,6 +758,8 @@ export function createCreative({store,publish,adapters=createProviders(),seriesC
     const openScenes=new Set((c.staging?.scenes??[]).flatMap((scene,i)=>scene.planned?[]:[i]));
     const draft=retainStaging(c.draft,validatePlan(c.draft,c.config,p.kind,false,validation(id,{requireSequences:wantsSequences(c.config.details?.fields),openScenes})));
     if(c.staging)for(const [i,scene] of draft.scenes.entries())if(!openScenes.has(i))assertSceneSpeech(draft,scene);
+    // Checking the plan may rewrite how a scene is stored without changing it, so a scene approved a moment ago stays approved.
+    if(draft.stagedPlanning?.approvedScenes)for(const s of c.staging?.scenes??[])if(s.approved){const scene=draft.scenes.find(x=>x.production.id===s.id);if(scene)draft.stagedPlanning.approvedScenes[s.id]=scenePlanFingerprint(scene);}
     const library=all(`SELECT l.*, a.mime,a.bytes FROM library_entries l JOIN assets a ON a.id=l.asset_id WHERE l.approved IS NOT NULL`);
     const review=inspectProduction({draft,previous:c.previousApproved,config:c.config,kind:p.kind,concept:p.premise,library,existingSceneAssets:c.existingSceneAssets});
     const blocking=review.issues.find(issue=>issue.severity==='Blocking');

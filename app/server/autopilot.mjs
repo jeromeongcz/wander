@@ -1,0 +1,336 @@
+// Create with AI: takes one project from its idea to an exported video, using the same functions and rules as the buttons do.
+// Every step looks at what is already there, so a run that stopped goes on from where it was.
+import {CreativeError} from './creative/providers.mjs';
+import {factualKinds} from '../shared/creative.ts';
+import {defaultExport} from '../shared/export.ts';
+import {joinedMembers,joinSpeakers} from '../shared/group-speaker.ts';
+import {missingAppearance} from '../shared/artwork-planning.ts';
+import {evaluateCreativeReadiness} from '../shared/creative-readiness.ts';
+import {estimateSeconds} from '../shared/speech-timing.ts';
+import {isMust,planFindings} from '../shared/shot-check.ts';
+import {designKey} from '../shared/stick/designs.mjs';
+import {drawsPeople} from '../shared/stick/build.mjs';
+import {designTargets} from './creative/stick-design.mjs';
+
+export const autopilotSteps=['script','characters','shots','references','voices','trim','music','captions','check','look','approve','export'];
+/** Shots an AI look may have redrawn in one run. */
+const MAX_FIXES=8;
+const error=(status,message)=>new CreativeError(status,message);
+/** The run cannot go on by itself; the message says what a person has to do. */
+class Stop extends Error{}
+const sum=list=>list.reduce((n,v)=>n+v,0);
+/** Whole seconds for each part: what its speech needs first, then the rest of the time given back to the parts that had it. Null when there is not enough. */
+export function shareSeconds(needs,had,total){
+  const out=[...needs];let left=total-sum(out);if(left<0)return null;
+  for(;left>0;left--){let at=0;for(let i=1;i<out.length;i++)if(had[i]-out[i]>had[at]-out[at])at=i;out[at]++;}
+  return out;
+}
+
+export function createAutopilot({store,creative,sequences,shotLook,exporter,gates,autoMusic,publish,withPage,pause=400}){
+  const {all,get,run}=store,active=new Map();
+  store.exec(`CREATE TABLE IF NOT EXISTS autopilot_runs(project_id TEXT PRIMARY KEY REFERENCES projects(id), state TEXT NOT NULL, step TEXT NOT NULL, detail TEXT NOT NULL,
+    requests INTEGER NOT NULL, budget INTEGER NOT NULL, log TEXT NOT NULL, export_id TEXT, created INTEGER NOT NULL, updated INTEGER NOT NULL)`);
+  // A run belongs to this process: one left running by a closed app waits for Continue.
+  run("UPDATE autopilot_runs SET state='stopped',detail='The app was closed. Press Continue to go on.',updated=? WHERE state='running'",Date.now());
+  const read=id=>creative.read(id);
+  const view=r=>({projectId:r.project_id,state:r.state,step:r.step,detail:r.detail,requests:r.requests,budget:r.budget,log:JSON.parse(r.log),exportId:r.export_id,updated:r.updated});
+  const stagesOf=draft=>draft.scenes.flatMap(s=>s.production?.shots??[]).map(q=>q.stage).filter(Boolean);
+  const scenesOf=draft=>draft.scenes.map(s=>({id:s.production.id,title:s.title}));
+
+  /** What the planned shots draw that nobody has designed yet. */
+  function undesigned(draft,style){
+    const used=JSON.stringify(stagesOf(draft)),designs=draft.stickDesigns??{},targets=designTargets(draft);
+    const places=new Set(draft.scenes.map(s=>draft.environments.find(e=>e.name===s.environment)?.identity?.id).filter(Boolean).map(id=>'place-'+id));
+    const have=new Set([...(designs.characters??[]),...(designs.models??[])].map(d=>d.id));
+    return [...(drawsPeople(style)?[]:targets.characters.filter(t=>designs.looks?.[t.id]===undefined&&used.includes(t.id))),
+      ...targets.models.filter(t=>places.has(t.id)||used.includes(t.id))].map(t=>t.id).filter(id=>!have.has(id));
+  }
+  /** How many AI requests a run may use, and anything that stops it from starting. */
+  function estimate(id){
+    const project=get('SELECT * FROM projects WHERE id=?',id);if(!project)throw error(404,'Project not found.');
+    const c=read(id),route=creative.routes().default??null,reviewer=creative.reviewRoute(),looks=!!reviewer&&reviewer.provider!=='OpenRouter Free';
+    const problem=!route?'Choose an AI in Settings first.'
+      :!get('SELECT 1 AS found FROM creative_plans WHERE project_id=?',id)?'Open this project and save its production brief first.'
+      :c.config.mode==='Manual'?'This project is in Manual mode, which never asks an AI. Change its mode first.'
+      :!project.premise.trim()&&!c.draft?'Write the idea first: open the project and add it to the brief.'
+      :factualKinds.has(project.kind)?'This kind of video states facts, so a person has to check its sources. Create it step by step.'
+      :c.draft&&!c.draft.stagedPlanning?'This project was planned in the older way. Create it step by step.':'';
+    const scenes=c.draft?.scenes.length||c.config.sceneCount||Math.max(3,Math.min(24,Math.round(c.config.duration/12)));
+    const unplanned=c.draft?(c.approved?0:(c.staging?.scenes??[]).filter(s=>!s.planned).length):scenes;
+    const designs=c.draft&&!unplanned?undesigned(c.draft,c.config.renderingStyle).length:Math.min(24,Math.ceil(scenes*1.5));
+    const likely=(c.draft?0:1)+unplanned+designs+(looks?scenes:0);
+    return {problem,route,scenes,seconds:c.config.duration,language:c.config.language,looks,likely,budget:likely+(looks?MAX_FIXES:0)+4,songs:autoMusic.list().length};
+  }
+
+  const save=(ctx,values)=>{
+    Object.assign(ctx,values);
+    run('UPDATE autopilot_runs SET step=?,detail=?,requests=?,log=?,export_id=?,updated=? WHERE project_id=?',ctx.step,ctx.detail,ctx.requests,JSON.stringify(ctx.log.slice(-60)),ctx.exportId??null,Date.now(),ctx.id);publish();
+  };
+  const say=(ctx,detail)=>save(ctx,{detail});
+  const note=(ctx,text)=>save(ctx,{log:[...ctx.log,{step:ctx.step,text}]});
+  const sleep=(ctx,ms=pause)=>new Promise((done,fail)=>{
+    const stop=()=>{clearTimeout(timer);fail(new Stop('Cancelled.'));},timer=setTimeout(()=>{ctx.signal.removeEventListener('abort',stop);done();},ms);
+    if(ctx.signal.aborted)stop();else ctx.signal.addEventListener('abort',stop,{once:true});
+  });
+  /** Waits while something else on this computer is using the AI or the media tools. */
+  async function quiet(ctx){
+    for(let told=false;;told=true){
+      if(ctx.signal.aborted)throw new Stop('Cancelled.');
+      const busy=get("SELECT 1 AS busy FROM creative_jobs WHERE state='running' UNION ALL SELECT 1 FROM jobs WHERE state='running' UNION ALL SELECT 1 FROM export_jobs WHERE state IN ('running','queued') LIMIT 1");
+      if(!busy&&!read(ctx.id).designing)return;
+      if(!told)say(ctx,'Waiting for another job to finish');
+      await sleep(ctx);
+    }
+  }
+  async function finished(ctx,table,job){
+    ctx.job=job;
+    try{for(;;){
+      const row=get(`SELECT * FROM ${table} WHERE id=?`,job);
+      if(!row||!['running','queued','paused'].includes(row.state))return row;
+      if(row.stage&&row.stage!==ctx.detail)say(ctx,row.stage);
+      await sleep(ctx);
+    }}finally{ctx.job=null;}
+  }
+  /** One paid step. Nothing is sent past the number of requests the person agreed to. */
+  async function ai(ctx,count,start){
+    await quiet(ctx);
+    if(ctx.requests+count>ctx.budget)throw new Stop(`This needs more AI requests than the ${ctx.budget} you agreed to. Press Continue to allow more.`);
+    save(ctx,{requests:ctx.requests+count});
+    const begun=await start();if(!begun?.id)return {ok:true,detail:''};
+    const row=await finished(ctx,'creative_jobs',begun.id);
+    if(row?.state==='limit')throw new Stop('Your AI limit was reached. Press Continue when it is available again.');
+    return {ok:row?.state==='completed',detail:row?.detail??''};
+  }
+  async function media(ctx,start){await quiet(ctx);const begun=await start();return begun?.id?finished(ctx,'jobs',begun.id):null;}
+  const edit=(ctx,change)=>{const c=read(ctx.id),draft=change(structuredClone(c.draft));return draft?creative.saveDraft(ctx.id,{version:c.version,draft}):c;};
+
+  /** Gives every scene and shot room for its words: first by sharing seconds, then with a longer video. */
+  function fitWords(ctx){
+    const fits=()=>{const {sceneSpeech,shotSpeech}=evaluateCreativeReadiness({scenes:read(ctx.id).draft.scenes,scriptApproved:false});return !sceneSpeech.length&&!shotSpeech.length;};
+    for(const scope of ['all','lengthen']){
+      if(fits())return;
+      let c=read(ctx.id),plan=creative.speechRebalance(ctx.id,{version:c.version,scope});if(!plan.changed)continue;
+      if(plan.requiresScriptReapproval){c=creative.unlockScript(ctx.id,{version:c.version,confirm:true});plan=creative.speechRebalance(ctx.id,{version:c.version,scope});}
+      const before=c.config.duration,after=creative.speechRebalance(ctx.id,{version:c.version,scope,confirm:true,proposal:plan.proposal});
+      if(after.config.duration!==before)note(ctx,`The words need more time, so the video is now ${after.config.duration} seconds instead of ${before}.`);
+    }
+    if(!fits())throw new Stop('Some scenes have more words than time. Shorten them in Script Writing, then press Continue.');
+  }
+  /** Approves the script, every planned scene and the whole plan. */
+  function approvePlan(ctx){
+    let c=read(ctx.id);if(c.approved)return;
+    if(!c.staging.scriptApproved)c=creative.approveScript(ctx.id,{version:c.version});
+    if(c.staging.scenes.some(s=>!s.planned))c=creative.confirmScenePlans(ctx.id,{version:c.version,confirm:true});
+    const open=c.staging.scenes.find(s=>!s.planned);
+    if(open)throw new Stop(`The shots of “${open.title}” need planning again. Do that in Scene & Shot Planning, then press Continue.`);
+    for(const s of c.staging.scenes)if(!s.approved)c=creative.approveScene(ctx.id,{version:c.version,sceneId:s.id});
+    creative.approve(ctx.id,{version:c.version,continue:true});
+  }
+  const openPlan=ctx=>{const c=read(ctx.id);if(c.approved)creative.unlock(ctx.id,{version:c.version});};
+
+  async function script(ctx){
+    if(!read(ctx.id).draft?.scenes?.length){
+      say(ctx,'Writing the story');let out;
+      for(let tries=0;tries<2;tries++){out=await ai(ctx,1,()=>creative.generate(ctx.id,{version:read(ctx.id).version,stage:'script'}));if(out.ok)break;}
+      if(!out.ok)throw new Stop('The story could not be written: '+out.detail);
+    }
+    if(read(ctx.id).approved)return;
+    for(const person of read(ctx.id).draft.characters)if(joinedMembers(read(ctx.id).draft,person.name).length)edit(ctx,d=>joinSpeakers(d,person.name));
+    fitWords(ctx);const c=read(ctx.id);if(!c.staging.scriptApproved)creative.approveScript(ctx.id,{version:c.version});
+    note(ctx,`“${c.draft.title}” · ${c.draft.scenes.length} scenes`);
+  }
+  async function characters(ctx){
+    if(read(ctx.id).approved)return;
+    for(const person of read(ctx.id).draft.characters){
+      const missing=missingAppearance(person.identity?.fields);if(!missing.length)continue;
+      say(ctx,'Describing '+person.name);
+      await ai(ctx,1,()=>creative.generate(ctx.id,{version:read(ctx.id).version,target:{type:'identity',kind:'character',id:person.identity.id,instruction:`Fill in ${missing.join(', ')} so this person can be drawn. Keep what the story says.`}}));
+    }
+    const bare=read(ctx.id).draft.characters.find(p=>missingAppearance(p.identity?.fields).length);
+    if(bare)throw new Stop(`${bare.name} has no complete description. Fill it in under Visual Identity, then press Continue.`);
+    const yes=spec=>spec&&!spec.locked?{...spec,approved:true}:spec;
+    edit(ctx,d=>({...d,artDirection:yes(d.artDirection),characters:d.characters.map(x=>({...x,identity:yes(x.identity)})),environments:d.environments.map(x=>({...x,identity:yes(x.identity)})),props:(d.props??[]).map(yes)}));
+  }
+  async function shots(ctx){
+    if(read(ctx.id).approved)return;
+    let out={detail:''};
+    for(let tries=0;tries<2;tries++){
+      const missing=read(ctx.id).staging.scenes.filter(s=>!s.planned).map(s=>s.id);if(!missing.length)break;
+      say(ctx,`Planning ${missing.length} ${missing.length===1?'scene':'scenes'}`);
+      out=await ai(ctx,missing.length,()=>creative.generate(ctx.id,{version:read(ctx.id).version,stage:'scene-shots',...(missing.length===1?{sceneId:missing[0]}:{sceneIds:missing,sceneBatch:'missing'})}));
+    }
+    if(read(ctx.id).staging.scenes.some(s=>!s.planned))throw new Stop('Some scenes could not be planned: '+out.detail);
+    fitWords(ctx);approvePlan(ctx);note(ctx,stagesOf(read(ctx.id).draft).length+' shots planned');
+  }
+  async function references(ctx){
+    for(let tries=0;tries<2;tries++){
+      const c=read(ctx.id),ids=undesigned(c.draft,c.config.renderingStyle).slice(0,24);if(!ids.length)break;
+      for(const [i,one] of ids.entries()){
+        say(ctx,`Drawing reference ${i+1} of ${ids.length}`);
+        await ai(ctx,1,()=>creative.generate(ctx.id,{version:read(ctx.id).version,stage:'stick-design',designIds:[one],instruction:''}));
+      }
+    }
+    const c=read(ctx.id),left=undesigned(c.draft,c.config.renderingStyle).length;
+    if(left)note(ctx,`${left} ${left===1?'reference was':'references were'} not drawn; the app’s own drawing is used.`);
+    edit(ctx,d=>{
+      const s=d.stickDesigns;if(!s)return null;
+      const approved=Object.fromEntries([...(s.characters??[]),...(s.models??[]),...(s.effects??[])].map(x=>[x.id,designKey(x)]));
+      return JSON.stringify(approved)===JSON.stringify(s.approved)?null:{...d,stickDesigns:{...s,approved}};
+    });
+  }
+
+  const sheetOf=ctx=>sequences.inspect(ctx.id);
+  async function voices(ctx){
+    for(const v of sheetOf(ctx).sharedVoices??[])try{sequences.setVoice(ctx.id,{sequenceId:v.sequenceId,voice:v.voice});}catch{/* the shared voice still works */}
+    let row=null;const left=()=>sheetOf(ctx).audio.filter(a=>!a.hasAudio&&!a.pending).length;
+    for(let tries=0;tries<2&&left();tries++){
+      say(ctx,`Recording ${left()} ${left()===1?'line':'lines'}`);row=await media(ctx,()=>sequences.prepareAudio(ctx.id,{}));
+    }
+    if(left())throw new Stop('Some lines could not be recorded: '+(row?.detail??'the voice did not answer.'));
+  }
+  /** Moves seconds to the shots whose recordings are still too long. The video keeps its length. False when there is no time to give. */
+  function giveTime(ctx){
+    const sheet=sheetOf(ctx),{draft}=read(ctx.id),words=q=>[q.narration??q.fields?.Narration??'',...(q.dialogue??[]).map(x=>x.line)].join(' ');
+    const need=q=>{
+      const own=sheet.shots.find(x=>x.id===q.id),cues=sheet.audio.filter(a=>a.shotId===q.id&&a.hasAudio&&['narration','dialogue'].includes(a.kind));
+      const most=Math.max(0,...cues.map(a=>{const seq=own?.sequences.find(x=>x.id===a.id);return seq?a.duration/Math.max(.1,seq.end-seq.start):0;}));
+      return Math.max(1,Math.ceil(q.seconds*most-.02),Math.ceil(estimateSeconds(words(q))));
+    };
+    const needs=draft.scenes.map(s=>s.production.shots.map(need)),had=draft.scenes.map(s=>s.seconds);
+    const floor=needs.map((n,i)=>Math.max(sum(n),Math.ceil(estimateSeconds(words(draft.scenes[i])))));
+    const lengths=shareSeconds(floor,had,sum(had));if(!lengths)return false;
+    // Whatever happens in between, the plan is approved again afterwards.
+    openPlan(ctx);
+    const apply=body=>{const c=read(ctx.id),plan=creative.speechRebalance(ctx.id,{version:c.version,...body});if(plan.changed)creative.speechRebalance(ctx.id,{version:c.version,...body,confirm:true,proposal:plan.proposal});};
+    let moved=true;
+    try{
+      if(lengths.some((v,i)=>v!==had[i])){creative.unlockScript(ctx.id,{version:read(ctx.id).version,confirm:true});apply({targets:lengths});}
+      for(const [i,scene] of read(ctx.id).draft.scenes.entries()){
+        const now=scene.production.shots.map(q=>q.seconds),next=shareSeconds(needs[i],now,scene.seconds);
+        if(next&&next.some((v,k)=>v!==now[k]))apply({sceneIndex:i,shotTargets:next});
+      }
+    }catch(e){if(!e?.status)throw e;moved=false;note(ctx,'Some shots could not be given more time: '+e.message);}
+    finally{approvePlan(ctx);}
+    return moved;
+  }
+  async function trim(ctx){
+    if(sheetOf(ctx).audio.some(a=>a.pending&&!a.pending.trimmed)){say(ctx,'Trimming silence');await media(ctx,()=>sequences.fitAudio(ctx.id,{waiting:true}));}
+    await quiet(ctx);
+    for(const a of sheetOf(ctx).audio)if(a.pending)sequences.acceptAudio(ctx.id,{sequenceId:a.id,assetId:a.pending.assetId});
+    const long=()=>sheetOf(ctx).audio.filter(a=>a.hasAudio&&a.overlong);if(!long().length)return;
+    say(ctx,'Fitting the voices to their shots');await media(ctx,()=>sequences.fitAudio(ctx.id,{auto:true}));
+    for(let tries=0;tries<3&&long().length;tries++){await quiet(ctx);say(ctx,'Giving long lines more time');if(!giveTime(ctx))break;}
+    const left=long();
+    if(left.length)throw new Stop(`${left.length} voice ${left.length===1?'line is':'lines are'} too long for the video (${left.slice(0,3).map(a=>a.title).join(', ')}). Shorten the words or make the video longer, then press Continue.`);
+    note(ctx,'Every voice line fits its shot');
+  }
+  async function chooseMusic(ctx){
+    say(ctx,'Choosing music');const m=await autoMusic.choose(ctx.id);
+    note(ctx,m.kept?`Kept the music already chosen: ${m.name}`:m.own?`No song of yours fits, so the app made its own beat: ${m.mood}${m.filipino?', harana style':''}`:`Music: ${m.name}${m.credit?' · credit: '+m.credit:''}`);
+  }
+  const captionAt=(sheet,scope,targetId)=>sheet.captions?.styles?.find(s=>s.scope===scope&&s.targetId===targetId);
+  const styleCaptions=(ctx,sheet,scope,targetId,change)=>{const now=captionAt(sheet,scope,targetId);sequences.saveCaptionStyle(ctx.id,{scope,targetId,revision:now?.revision??0,style:{...now?.style,...change}});};
+  async function captions(ctx){
+    const sheet=sheetOf(ctx);if(read(ctx.id).config.captions!==false&&!sheet.captions?.enabled)styleCaptions(ctx,sheet,'project','',{enabled:true});
+  }
+
+  const page=ctx=>({projectId:ctx.id,format:get('SELECT format FROM projects WHERE id=?',ctx.id).format,fps:sheetOf(ctx).selectedFps??30});
+  const inspectShots=ctx=>withPage(ctx.signal,ask=>ask('check',{...page(ctx),scenes:scenesOf(read(ctx.id).draft)}));
+  async function check(ctx){
+    say(ctx,'Checking every shot');let result=await inspectShots(ctx);
+    const over=()=>[...new Set(result.findings.filter(f=>f.line==='covered'&&f.tab==='Captions').map(f=>f.shotId))];
+    // Captions over a face are moved out of the way: to the bottom first, then to the top.
+    for(const position of ['bottom','top']){
+      const shots=over();if(!shots.length)break;
+      const sheet=sheetOf(ctx);for(const id of shots)styleCaptions(ctx,sheet,'shot',id,{position});
+      result=await inspectShots(ctx);const moved=shots.length-over().length;if(moved>0)note(ctx,`Moved captions off faces in ${moved} ${moved===1?'shot':'shots'}`);
+    }
+    ctx.drawn=result;return result;
+  }
+  async function look(ctx){
+    const list=shotLook.list(ctx.id);
+    if(!list.route||list.route.provider==='OpenRouter Free'){note(ctx,'AI look was skipped: the chosen AI cannot see pictures.');return;}
+    const wanted=list.scenes.filter(s=>!s.current).map(s=>s.sceneId);
+    if(wanted.length){
+      say(ctx,'Drawing pictures for the AI');
+      const pictures=await withPage(ctx.signal,ask=>ask('pictures',{...page(ctx),order:list.scenes.map(s=>s.sceneId),wanted}));
+      const out=await ai(ctx,wanted.length,()=>shotLook.start(ctx.id,{confirm:true,route:list.route,scenes:pictures}));
+      if(!out.ok)note(ctx,'AI look did not finish: '+out.detail);
+    }
+    // The worst first: a wrong place or person matters more than a missing gesture.
+    const weight={place:9,subjects:4,continuity:3,action:2,clarity:2};
+    const flagged=shotLook.list(ctx.id).scenes.filter(s=>s.current&&s.shots).flatMap(s=>s.shots.map((q,i)=>({sceneId:s.sceneId,shotId:s.shotIds[i],problems:q.problems,score:sum(q.problems.map(p=>weight[p.check]))})))
+      .filter(q=>q.score>=3).sort((a,b)=>b.score-a.score);
+    if(!flagged.length){note(ctx,'AI look found nothing serious');return;}
+    const todo=flagged.slice(0,Math.max(0,Math.min(MAX_FIXES,ctx.budget-ctx.requests)));
+    if(!todo.length){note(ctx,`${flagged.length} shots have remarks, but no AI requests are left to change them`);return;}
+    const before=new Map(sheetOf(ctx).shots.map(q=>[q.id,q.stage]));let done=0;
+    await quiet(ctx);openPlan(ctx);
+    try{
+      for(const [i,q] of todo.entries()){
+        say(ctx,`Fixing shot ${i+1} of ${todo.length}`);
+        const instruction=q.problems.map(p=>p.what+' '+p.fix).join(' ').slice(0,490);
+        const out=await ai(ctx,1,()=>creative.generate(ctx.id,{version:read(ctx.id).version,target:{type:'shot',sceneId:q.sceneId,shotId:q.shotId,instruction}}));if(out.ok)done++;
+      }
+    }finally{fitWords(ctx);approvePlan(ctx);}
+    await references(ctx);
+    // A change that made a shot worse in a way the app can measure is taken back.
+    const after=await check(ctx),broken=[...new Set(after.findings.filter(isMust).map(f=>f.shotId))].filter(id=>before.get(id)&&todo.some(q=>q.shotId===id));
+    for(const id of broken)try{sequences.setStickStage(ctx.id,{shotId:id,stage:before.get(id)});}catch{/* the new one stays and is reported */}
+    if(broken.length)await check(ctx);
+    note(ctx,`Changed ${done-broken.length} of ${flagged.length} ${flagged.length===1?'shot':'shots'} the AI had serious remarks about`);
+  }
+  async function approve(ctx){
+    const {draft}=read(ctx.id),wrong=[...planFindings(sheetOf(ctx),scenesOf(draft)).filter(f=>isMust(f)&&f.line!=='approved'),...(ctx.drawn?.findings??[]).filter(isMust)];
+    if(wrong.length)throw new Stop(`${wrong.length} ${wrong.length===1?'thing needs':'things need'} you: ${wrong.slice(0,3).map(f=>f.text).join(' ')} Open Check shots, then press Continue.`);
+    await quiet(ctx);const fps=sheetOf(ctx).selectedFps??30,open=()=>sequences.approvalStatus(ctx.id,fps).shots.filter(q=>!q.approved),list=open();
+    for(const [i,q] of list.entries()){
+      if(!q.ready)continue;
+      // Each approval works the video out again, so the app gets a moment to answer in between.
+      if(i%5===0)say(ctx,`Approving shot ${i+1} of ${list.length}`);await sleep(ctx,20);
+      if(!q.motionReviewed&&q.motionBasis)sequences.confirmShotMotion(ctx.id,{shotId:q.id,fps,basis:q.motionBasis,confirmed:true});
+      sequences.approveShots(ctx.id,{shotId:q.id,fps,expectedVersions:{[q.id]:q.fingerprint}});
+    }
+    const left=open();if(left.length)throw new Stop(`${left.length} ${left.length===1?'shot is':'shots are'} not ready: ${left[0].reason??'open Check shots to see why.'}`);
+    gates.approveCompose(ctx.id,{fps});
+  }
+  async function render(ctx){
+    say(ctx,'Rendering the video');
+    const job=await exporter.start(ctx.id,{...defaultExport,fps:sheetOf(ctx).selectedFps??30,captions:read(ctx.id).config.captions===false?'off':'embedded'}),row=await finished(ctx,'export_jobs',job.id);
+    if(row?.state!=='completed')throw new Stop('The video could not be rendered: '+(row?.detail??row?.stage??'no reason was given.'));
+    run('UPDATE projects SET step=3,updated=? WHERE id=?',Date.now(),ctx.id);save(ctx,{exportId:job.id});
+  }
+  const work={script,characters,shots,references,voices,trim,music:chooseMusic,captions,check,look,approve,export:render};
+
+  function start(id,body){
+    if(body?.confirm!==true)throw error(400,'Confirm before the AI makes this video by itself.');
+    if(active.size)throw error(409,active.has(id)?'This video is already being made.':'Another video is being made. Wait for it, or cancel it first.');
+    const plan=estimate(id);if(plan.problem)throw error(409,plan.problem);
+    if(body.budget!==plan.budget)throw error(409,'The project changed. Look at the number of AI requests again.');
+    const controller=new AbortController(),old=get('SELECT log FROM autopilot_runs WHERE project_id=?',id);
+    const ctx={id,signal:controller.signal,step:'script',detail:'Starting',requests:0,budget:plan.budget,log:old?JSON.parse(old.log):[],exportId:null,drawn:null,job:null};
+    run(`INSERT INTO autopilot_runs VALUES (?,?,?,?,?,?,?,?,?,?) ON CONFLICT(project_id) DO UPDATE SET state='running',step=excluded.step,detail=excluded.detail,requests=0,budget=excluded.budget,export_id=NULL,updated=excluded.updated`,
+      id,'running',ctx.step,ctx.detail,0,ctx.budget,JSON.stringify(ctx.log),null,Date.now(),Date.now());
+    const task={controller,ctx,promise:null};active.set(id,task);publish();
+    task.promise=(async()=>{
+      let state='completed',detail='Your video is ready.';
+      try{for(const step of autopilotSteps){if(ctx.signal.aborted)throw new Stop('Cancelled.');save(ctx,{step,detail:''});await work[step](ctx);}}
+      catch(e){
+        state=controller.signal.aborted?'cancelled':'stopped';
+        detail=state==='cancelled'?'Cancelled. Everything made so far is kept.':e instanceof Stop||e?.status?e.message:'Something went wrong in this step. Press Continue to try it again.';
+        if(!(e instanceof Stop)&&!e?.status&&!controller.signal.aborted)console.error('[WanderHub] Create with AI stopped:',e);
+      }
+      try{run('UPDATE autopilot_runs SET state=?,detail=?,updated=? WHERE project_id=?',state,detail,Date.now(),id);}catch{/* the app is closing */}
+      active.delete(id);publish();
+    })();
+    return {started:true};
+  }
+  function cancel(id){
+    const task=active.get(id);if(!task)return {cancelled:false};
+    const job=task.ctx.job;task.controller.abort();
+    if(job)creative.cancel(job)||sequences.cancel(job)||exporter.cancel(job);
+    return {cancelled:true};
+  }
+  return {estimate,start,cancel,running:id=>active.has(id),list:()=>all('SELECT * FROM autopilot_runs ORDER BY updated DESC').map(view),
+    async close(){for(const t of active.values())t.controller.abort();await Promise.allSettled([...active.values()].map(t=>t.promise));}};
+}

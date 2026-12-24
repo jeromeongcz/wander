@@ -25,3 +25,12 @@ test('joining speakers keeps the script and scene plans approved, and any other 
   assert.deepEqual(saved.draft.characters.map(c=>c.name),['Mira','Basti']);assert.deepEqual(saved.draft.scenes[0].dialogue,[{speaker:'Mira',line:'Uwi!'}]);
   assert.equal(saved.staging.scriptApproved,true);assert.equal(saved.staging.scenes[0].planned,true);
 });
+
+test('a scene approved before the plan is approved is still approved after it, however it was stored',async t=>{
+  const f=await stickProject(t),base=`/projects/${f.id}/creative/`;await f.ok(base+'unlock',{version:(await f.doc()).version});
+  // The same shot with its fields in another order, as a retimed shot is saved.
+  const db=new DatabaseSync(join(f.dir,'wanderer.sqlite')),draft=JSON.parse(db.prepare('SELECT draft FROM creative_plans WHERE project_id=?').get(f.id).draft),shots=draft.scenes[0].production.shots;
+  shots[0]=Object.fromEntries(Object.entries(shots[0]).reverse());db.prepare('UPDATE creative_plans SET draft=? WHERE project_id=?').run(JSON.stringify(draft),f.id);db.close();
+  await f.ok(base+'approve-scene',{version:(await f.doc()).version,sceneId:f.sceneId});await f.ok(base+'approve',{version:(await f.doc()).version,continue:true,confirmSources:true});
+  assert.equal((await f.doc()).staging.scenes[0].approved,true);assert.ok((await f.ok(`/projects/${f.id}/sequences`)).approvals.shots.every(q=>q.scenePlanApproved));
+});
