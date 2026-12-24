@@ -36,3 +36,9 @@ export function listenerPids(output,port){
 }
 /** Windows ends a process and everything it started with taskkill; elsewhere a signal does. */
 export const stopCommand=(pid,platform=process.platform)=>platform==='win32'?['taskkill',['/pid',String(pid),'/T','/F']]:null;
+/** The exit code of a started program, once it has let go of its files. A stopped program reports its error first, and Windows refuses to delete a file that is still open. */
+export const ended=child=>new Promise((resolve,reject)=>{
+  let failure=null;
+  child.once('error',e=>{failure=e;if(!child.pid)reject(e);});
+  child.once('close',code=>failure?reject(failure):resolve(code));
+});

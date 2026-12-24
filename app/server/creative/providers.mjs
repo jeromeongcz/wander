@@ -108,12 +108,14 @@ export function command(bin,args,{cwd,env,input='',signal,timeoutMs=generationMs
     const timeout=AbortSignal.timeout(timeoutMs);
     const stop=signal?AbortSignal.any([signal,timeout]):timeout;
     const child=spawn(bin,args,{cwd,env,signal:stop,shell:false,stdio:['pipe','pipe','pipe']});
+    // A letter such as ñ can arrive in two pieces.
+    child.stdout.setEncoding('utf8');child.stderr.setEncoding('utf8');
     let out='',err='',oversize=false;
     child.stdout.on('data',buf=>{
       if(out.length+buf.length>2_000_000){oversize=true;child.kill('SIGKILL');return;}
       out+=buf;
     });
-    child.stderr.on('data',buf=>{if(err.length<16_000)err+=buf.toString().slice(0,16_000-err.length);});
+    child.stderr.on('data',buf=>{if(err.length<16_000)err+=buf.slice(0,16_000-err.length);});
     child.stdin.on('error',()=>{});
     child.once('error',error=>reject(timeout.aborted?tooSlow(name):error.code==='ENOENT'?unavailable(`Install ${bin.split('/').at(-1)}, or the ChatGPT desktop app for Codex, then try again.`):unavailable()));
     child.once('close',code=>code===0&&!oversize?resolve({out,err}):reject(timeout.aborted?tooSlow(name):failure?failure({out,err,code,oversize}):cliFailure(out.slice(0,16_000)+' '+err)));

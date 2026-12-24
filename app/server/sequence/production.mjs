@@ -1382,7 +1382,7 @@ export function createSequenceProduction({store,creative,imagegen,publish,media,
    * Every new file is rendered first; if one fails nothing is stored. The take that was in use stays in the line's history.
    */
   async function fitAudio(id,body){
-    const loaded=load(id),all_=audioRows(id,loaded,{}).filter(speechRow);
+    const loaded=load(id),all_=audioRows(id,loaded,{sequenceIds:body?.sequenceIds}).filter(speechRow);
     const one=typeof body?.sequenceId==='string'?all_.find(row=>row.seq.id===body.sequenceId):null;
     if(body?.sequenceId!==undefined&&!one?.saved)throw err(404,'That line has no recording yet.');
     if(one&&body.measure===true){
@@ -1842,7 +1842,7 @@ export function createSequenceProduction({store,creative,imagegen,publish,media,
   function audioRows(id,loaded,scope){
     autoNarrator(id,loaded);
     const {shots,config}=loaded;
-    return shots.filter(q=>(!scope.sceneId||q.sceneId===scope.sceneId)&&(!scope.shotId||q.id===scope.shotId)).flatMap(q=>q.sequences.filter(s=>s.method==='audio'&&(!scope.sequenceId||s.id===scope.sequenceId)).map(seq=>{
+    return shots.filter(q=>(!scope.sceneId||q.sceneId===scope.sceneId)&&(!scope.shotId||q.id===scope.shotId)).flatMap(q=>q.sequences.filter(s=>s.method==='audio'&&(!scope.sequenceId||s.id===scope.sequenceId)&&(!Array.isArray(scope.sequenceIds)||scope.sequenceIds.includes(s.id))).map(seq=>{
       const identity=seq.kind==='narration'?narrationVoiceKey:seq.kind==='dialogue'?seq.subjectId:null;
       const {voice,from:voiceFrom}=identity?voiceFor(id,q,seq,identity,loaded):{voice:localVoices[0],from:null};
       const route=localLanguageRoute(config.language),delivery=identity?deliveryOf(id,identity):defaultDelivery,settingsKey=audioKey(seq,config.language,voice,route,delivery);
@@ -2647,6 +2647,17 @@ export function createSequenceProduction({store,creative,imagegen,publish,media,
       assets:Object.fromEntries([...new Set(placed.map(p=>p.assetId))].map(x=>[x,placements.assetOf(x)]).filter(([,a])=>a))}:null;
     return {sceneSound,music,...(mix?{mix}:{})};
   }
+  const assetOf=id=>{
+    const a=get('SELECT id,mime FROM assets WHERE id=?',id);
+    if(!a)throw err(409,'A sequence asset is missing. Review the affected shot.');
+    return a;
+  };
+  /** Whether a finished export still has the sound over the video and the teaser of today. Its shots and their lengths are compared by exportVersion. */
+  function sameMaster(id,scene,made){
+    const plain=sound=>JSON.stringify(sound.mix?{...sound,mix:{...sound.mix,shots:[]}}:sound);
+    const now=masterSoundFor(id,made.sceneIds.map(sceneId=>({sceneId})),assetOf,{music:!scene,mix:{shots:[],whole:!scene}}),teaser=scene?null:teasers.chosen(id);
+    return plain(now)===plain(made.sound??{sceneSound:{},music:null})&&(made.teaser===true?!!teaser:made.teaser===teaser);
+  }
   const planShots=loaded=>loaded.shots.map(q=>({id:q.id,sceneId:q.sceneId,seconds:q.seconds}));
   const teaser=id=>teasers.view(id,planShots(load(id)));
   function setTeaser(id,choice){teasers.save(id,planShots(load(id)),choice);publish();return teaser(id);}
@@ -2768,11 +2779,7 @@ export function createSequenceProduction({store,creative,imagegen,publish,media,
       if(!sceneId||status.shots.filter(s=>s.sceneId===sceneId).some(s=>!s.approved))throw err(409,'Approve this scene’s shots before rendering.');
       if(status.shots.some(s=>s.sceneId===sceneId&&s.timingBlocked))throw err(409,'Fix the speech timing of this scene’s shots before rendering.');
     }else if(!status.compose)throw err(409,'Approve the automatic composition before exporting the complete project.');
-    const asset=id=>{
-      const a=get('SELECT id,mime FROM assets WHERE id=?',id);
-      if(!a)throw err(409,'A sequence asset is missing. Review the affected shot.');
-      return a;
-    };
+    const asset=assetOf;
     const plainScene=(q,seconds)=>({
       id:q.id,sceneId:q.sceneId,seconds,layers:[],asset:null,fixedLength:true,motion:{seconds:q.seconds},sound:null,
       sequence:{...q,layers:q.layers.map(l=>mapSequenceLayerFrames(l,f=>({...f,asset:asset(f.src)}))),
@@ -2787,7 +2794,7 @@ export function createSequenceProduction({store,creative,imagegen,publish,media,
       if(problems.length)throw err(409,problems[0]+' Adjust the interval clips of this shot.');
       return hybridScenes(q,q.sourceIntervals,{plainScene,assetFor:asset});
     };
-    const scenes=[...(teaser?sceneOf(teaser).map(s=>({...s,teaser:true})):[]),...story.flatMap(sceneOf)];
+    const scenes=[...(teaser?sceneOf(teaser).map(s=>({...s,teaser:true,shotId:teasers.chosen(id)})):[]),...story.flatMap(sceneOf)];
     // Scene sound is carried by every export; background music only by the complete project (it is project-level).
     const masterSound=masterSoundFor(id,scenes,asset,{music:!sceneId,mix:{shots:loaded.shots,whole:!sceneId}});
     return {format:loaded.project.format,options:opts,scenes,...(masterSound?{masterSound}:{}),sequenceVersion:exportVersion(id,opts.sceneId,status,fps)};
@@ -2803,5 +2810,5 @@ export function createSequenceProduction({store,creative,imagegen,publish,media,
     return {openingFrames:approved.filter(x=>openings.has(x)).length,keyframes:approved.filter(x=>!openings.has(x)).length,shotApprovals:shots,
       finalComposition:!!status.compose};
   }
-  return {validMaskSource,maskChanged:invalidate,maskFrameTimes,setVoiceOverride,upgradeVoice,setProfile,setDirection,sourceCoverage,alignSource,fitAudio,narrationWords,fixTiming,saveWindows,applyWindows,clearWindows,setLevel,savePlacement,removePlacement,teaser,setTeaser,setStickSound,setStickStage,setDelivery,audition,acceptAudio,discardAudio,videoCoverageTarget,activateShotVideo,deactivateShotVideo,shotVideo,activateShotInterval,deactivateShotInterval,shotIntervals,continuityNotes,pictureReferences,openingCoverage,keyframeCoverage,externalFramePrompt,videoPrompt,approvedPictureImpact,planningBudget,load,isFullFrame,inspect,setOutputRate,retryJob,requiredReferenceList,candidateHistory,saveVisualReview,frameDestination,prepare,approveFrames,prepareAudio,restoreAudio,saveAudioMix,saveCaptionStyle,saveCaptionCues,setVoice,compile,has,approvalStatus,confirmShotMotion,approveShots,approveAllShots,preview,adjustMotion,attachLayer,analyzeLandmarks,disableMouth,approveComposition,revokeComposition,composition,saveComposition,exportSnapshot,exportVersion,applyEffectProposal:motionEffects.applyProposal,applyLibraryEffect:motionEffects.applyLibrary,removeEffect:motionEffects.remove,cancel,close,isSequencePlan};
+  return {sameMaster,validMaskSource,maskChanged:invalidate,maskFrameTimes,setVoiceOverride,upgradeVoice,setProfile,setDirection,sourceCoverage,alignSource,fitAudio,narrationWords,fixTiming,saveWindows,applyWindows,clearWindows,setLevel,savePlacement,removePlacement,teaser,setTeaser,setStickSound,setStickStage,setDelivery,audition,acceptAudio,discardAudio,videoCoverageTarget,activateShotVideo,deactivateShotVideo,shotVideo,activateShotInterval,deactivateShotInterval,shotIntervals,continuityNotes,pictureReferences,openingCoverage,keyframeCoverage,externalFramePrompt,videoPrompt,approvedPictureImpact,planningBudget,load,isFullFrame,inspect,setOutputRate,retryJob,requiredReferenceList,candidateHistory,saveVisualReview,frameDestination,prepare,approveFrames,prepareAudio,restoreAudio,saveAudioMix,saveCaptionStyle,saveCaptionCues,setVoice,compile,has,approvalStatus,confirmShotMotion,approveShots,approveAllShots,preview,adjustMotion,attachLayer,analyzeLandmarks,disableMouth,approveComposition,revokeComposition,composition,saveComposition,exportSnapshot,exportVersion,applyEffectProposal:motionEffects.applyProposal,applyLibraryEffect:motionEffects.applyLibrary,removeEffect:motionEffects.remove,cancel,close,isSequencePlan};
 }

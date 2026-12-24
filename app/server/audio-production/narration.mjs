@@ -2,7 +2,7 @@ import { randomUUID } from 'node:crypto';
 import { spawn } from 'node:child_process';
 import { rm, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
-import { cleanEnvironment } from '../platform.mjs';
+import { cleanEnvironment, ended } from '../platform.mjs';
 import { createGlobalJobs } from './jobs.mjs';
 import { EngineError } from './engines/zonos3.mjs';
 
@@ -70,17 +70,14 @@ export function splitNarration(text, { dialogue = false } = {}) {
 }
 
 /** Join clips into one 44.1 kHz mono WAV with a short pause after each sentence and a longer one between paragraphs. */
-function join_(inputs, gaps, output, signal) {
-  return new Promise((resolve, reject) => {
-    const filters = inputs.map((_, i) => `[${i}:a]aresample=44100,aformat=sample_fmts=s16:channel_layouts=mono${gaps[i] > 0 ? `,apad=pad_dur=${gaps[i]}` : ''}[a${i}]`);
-    const graph = `${filters.join(';')};${inputs.map((_, i) => `[a${i}]`).join('')}concat=n=${inputs.length}:v=0:a=1[out]`;
-    const args = ['-nostdin', '-v', 'error', ...inputs.flatMap(file => ['-i', file]), '-filter_complex', graph, '-map', '[out]', '-c:a', 'pcm_s16le', '-f', 'wav', '-y', output];
-    const child = spawn(ffmpeg(), args, { env: cleanEnvironment(), windowsHide: true, stdio: ['ignore', 'ignore', 'pipe'], signal });
-    let log = '';
-    child.stderr.on('data', d => { if (log.length < 2000) log += d; });
-    child.once('error', reject);
-    child.once('close', code => code === 0 ? resolve() : reject(new Error('The sentences could not be joined into one clip.')));
-  });
+async function join_(inputs, gaps, output, signal) {
+  const filters = inputs.map((_, i) => `[${i}:a]aresample=44100,aformat=sample_fmts=s16:channel_layouts=mono${gaps[i] > 0 ? `,apad=pad_dur=${gaps[i]}` : ''}[a${i}]`);
+  const graph = `${filters.join(';')};${inputs.map((_, i) => `[a${i}]`).join('')}concat=n=${inputs.length}:v=0:a=1[out]`;
+  const args = ['-nostdin', '-v', 'error', ...inputs.flatMap(file => ['-i', file]), '-filter_complex', graph, '-map', '[out]', '-c:a', 'pcm_s16le', '-f', 'wav', '-y', output];
+  const child = spawn(ffmpeg(), args, { env: cleanEnvironment(), windowsHide: true, stdio: ['ignore', 'ignore', 'pipe'], signal });
+  let log = '';
+  child.stderr.on('data', d => { if (log.length < 2000) log += d; });
+  if (await ended(child) !== 0) throw new Error('The sentences could not be joined into one clip.');
 }
 
 /** Narration Studio: a script spoken in an approved voice, sentence by sentence, then joined. Each sentence can be redone alone. */
