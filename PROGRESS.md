@@ -6,7 +6,8 @@
 - Two boys, or two men, whose short hair is described no further no longer get the same head.
 - Sixteen more hairstyles and head coverings are drawn in both cartoon styles, from the description: two braids, a fringe, a headband, a pixie cut, waves, space buns, a high ponytail, a flower and a headscarf; a quiff, a bowl cut, a mohawk, a man bun, shoulder length, a beanie and a straw hat. Plain long or short hair becomes another one when somebody of the same kind already has it.
 - Easier to tell apart: women have coloured lips, girls have lashes, men have thicker eyebrows. This is only drawing, so it shows in every Storytime Stickman video and changes no approval.
-- Choose has tabs: Women & girls (16 looks), Men & boys (17) and My library in the cartoon styles, opening on the one that fits the person, shown on that person in their own colours. The other styles keep the six they had.
+- Twenty looks have the features of a comic face: ring eyes, dotted cheeks, sketchy hair and a mouth that is wide open by nature, and closes when somebody is sad, angry, worried or tired. They keep their own colours.
+- Choose has tabs: Women & girls (16 looks), Comic women (10), Men & boys (17), Comic men (10) and My library in the cartoon styles, opening on the one that fits the person, shown on that person in their own colours. The other styles keep the six they had.
 - Children are drawn smaller on their reference card, as they are in the shots.
 - On a copy of the real projects: all four people of that story change; in the first Filipino one only the cousin does, so its shots need approving again; the two English ones are unchanged and keep their approvals.
 

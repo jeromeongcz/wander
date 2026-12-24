@@ -59,7 +59,7 @@ test('two people with the same short hair do not get the same head, and what is 
 test('a skirt, a side parting and a crew cut are drawn, in both cartoon styles',()=>{
   const people=storyPeople(santa),draw=(style,id,change={})=>JSON.stringify(flatten(buildStage({environment:'room',effect:'none',camera:'static',shot:'medium',actors:[{id,x:0,face:1,scale:1,color:'#888888'}],actions:[],props:[],objects:[],comic:[]},{characters:[],models:[],movements:[],effects:[],cast:[id],people:{[id]:{...people[id],...change}}},style,1,4,[],720,1280).nodes));
   assert.notEqual(draw(storytime,'Mila'),draw(storytime,'Mila',{lower:'trousers'}));
-  for(const style of [storytime,storybook]){const heads=['messy','side','crew','quiff','bowl','curly','bald','cap','long','fringe','headband','braids','ponytail','bun','bob','pixie','wavy','spacebuns','highpony','flower','headscarf','mohawk','manbun','shoulder','beanie','strawhat'].map(cut=>draw(style,'Nico',{cut}));assert.equal(new Set(heads).size,26);assert.ok(heads.every(h=>!/NaN|undefined/.test(h)));}
+  for(const style of [storytime,storybook]){const heads=['messy','side','crew','quiff','bowl','curly','bald','cap','long','fringe','headband','braids','ponytail','bun','bob','pixie','wavy','spacebuns','highpony','flower','headscarf','mohawk','manbun','shoulder','beanie','strawhat','sketch','sketchbob'].map(cut=>draw(style,'Nico',{cut}));assert.equal(new Set(heads).size,28);assert.ok(heads.every(h=>!/NaN|undefined/.test(h)));}
 });
 
 test('words for the newer looks are read, in both languages',()=>{
@@ -75,4 +75,14 @@ test('ready-made looks for women and for men are all different, and turn anyone 
   // A project that goes back to another style still draws somebody.
   assert.doesNotThrow(()=>draw(firstReady+3,'Bold Line Stickman'));
   const last=firstReady+readyLooks.length-1;assert.deepEqual(cleanDesigns({looks:{a:last,b:last+1}}).looks,{a:last});
+});
+
+test('a comic face blinks, talks and shows every feeling, in both cartoon styles',()=>{
+  const comic=readyLooks.map((l,n)=>[l,n+firstReady]).filter(([l])=>l.look.face==='comic');assert.deepEqual([comic.filter(([l])=>l.look.fem).length,comic.filter(([l])=>!l.look.fem).length],[10,10]);
+  for(const style of [storytime,storybook]){
+    const draw=(kind,t=1,cues=[])=>JSON.stringify(flatten(buildStage({environment:'room',effect:'none',camera:'static',shot:'medium',auto:false,actors:[{id:'x',x:0,face:1,scale:1,color:'#4477aa'}],actions:kind?[{subject:'x',kind,start:0,duration:4}]:[],props:[],objects:[],comic:[]},{characters:[],models:[],movements:[],effects:[],cast:['x'],looks:{x:comic[0][1]}},style,t,4,cues,720,1280).nodes));
+    const faces=[null,'smile','sad','angry','surprised','laugh','fear','tired','worried','talk'].map(kind=>draw(kind));assert.equal(new Set(faces).size,faces.length,style);assert.ok(faces.every(f=>!/NaN|undefined/.test(f)));
+    assert.ok(['#7a1c2c','#8d2f35'].some(c=>faces[0].includes(c)),'the mouth is open by nature');assert.ok(['#7a1c2c','#8d2f35'].every(c=>!faces[2].includes(c)),'and closed when sad');
+    assert.ok(Array.from({length:120},(_,i)=>draw('cry',i/30)).every(f=>!/NaN/.test(f)));
+  }
 });

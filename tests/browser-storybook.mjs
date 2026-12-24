@@ -24,10 +24,11 @@ test('the artwork style is changed in place, references explain it, and nothing 
   assert.ok((await f.doc()).approved);
   // Choosing a look: a tab for each kind, one list at a time, and the look is used.
   await page.getByRole('button',{name:'Choose for Mira'}).click();const picker=page.getByRole('dialog',{name:'Choose for Mira'}),tab=name=>picker.getByRole('tab',{name,exact:true});
-  assert.deepEqual((await picker.getByRole('tab').allInnerTexts()).sort(),['Men & boys','My library','Women & girls']);assert.equal(await picker.getByRole('tabpanel').count(),1);
-  await tab('Men & boys').click();assert.equal(await picker.getByRole('button',{name:/^Use /}).count(),readyLooks.filter(l=>!l.look.fem).length);
+  assert.deepEqual((await picker.getByRole('tab').allInnerTexts()).sort(),['Comic men','Comic women','Men & boys','My library','Women & girls']);assert.equal(await picker.getByRole('tabpanel').count(),1);
+  await tab('Men & boys').click();assert.equal(await picker.getByRole('button',{name:/^Use /}).count(),readyLooks.filter(l=>!l.look.fem&&!l.look.face).length);
+  await tab('Comic women').click();assert.equal(await picker.getByRole('button',{name:/^Use Comic /}).count(),10);
   await tab('My library').click();await picker.getByText(/Nothing saved yet/).waitFor();assert.equal(await picker.getByRole('button',{name:/^Use /}).count(),0);
-  await tab('Women & girls').click();assert.equal(await tab('Women & girls').getAttribute('aria-selected'),'true');assert.equal(await picker.getByRole('button',{name:/^Use /}).count(),readyLooks.filter(l=>l.look.fem).length);
+  await tab('Women & girls').click();assert.equal(await tab('Women & girls').getAttribute('aria-selected'),'true');assert.equal(await picker.getByRole('button',{name:/^Use /}).count(),readyLooks.filter(l=>l.look.fem&&!l.look.face).length);
   assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));await picker.getByRole('button',{name:'Use Two braids'}).click();
   await page.getByText('ready-made',{exact:true}).waitFor();const looks=async()=>Object.values((await f.doc()).draft.stickDesigns.looks??{});for(let i=0;i<40&&!(await looks()).length;i++)await page.waitForTimeout(250);
   assert.deepEqual(await looks(),[9]);assert.deepEqual(errors,[]);

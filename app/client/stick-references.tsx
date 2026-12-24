@@ -18,8 +18,9 @@ type Design={id:string};
 type Saved={id:string;kind:'character'|'object'|'location'|'effect';name:string;design:{id:string}};
 const libraryKind={character:'character',object:'object',place:'location',effect:'effect'} as const;
 const readyMade=['Short hair','Long hair','Bun','Ponytail','Cap','Glasses'];
-/** What Choose offers: in the cartoon styles their own looks, for women and for men; in the others the six every style has. */
-const choices=(cartoon:boolean,man:boolean)=>cartoon?[!man,man].map(fem=>({title:fem?'Women & girls':'Men & boys',looks:readyLooks.flatMap(({name,look},n)=>look.fem===fem?[{name,n:n+firstReady}]:[])})):[{title:'Ready-made',looks:readyMade.map((name,n)=>({name,n}))}];
+/** What Choose offers: in the cartoon styles their own looks, each kind of person and each way of drawing in its own list; in the others the six every style has. */
+const choices=(cartoon:boolean,man:boolean)=>cartoon?[!man,man].flatMap(fem=>[undefined,'comic'].map(face=>({title:face?(fem?'Comic women':'Comic men'):fem?'Women & girls':'Men & boys',
+  looks:readyLooks.flatMap(({name,look},n)=>look.fem===fem&&look.face===face?[{name,n:n+firstReady}]:[])}))):[{title:'Ready-made',looks:readyMade.map((name,n)=>({name,n}))}];
 const onlyDesign=(kind:Kind,design:{id:string}|null)=>({characters:design&&kind==='character'?[design]:[],models:design&&(kind==='object'||kind==='place')?[design]:[],effects:[],movements:[],approved:{}});
 const kindLabel:Record<Kind,string>={character:'Character',object:'Object',place:'Environment',effect:'Effect'};
 /** The picture is as tall as the video: portrait for 9:16, square for 1:1, wide for 16:9, and the old 4:3 when the format is not known. */

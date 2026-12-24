@@ -21,10 +21,19 @@ export const cuts={
   shoulder:{back:['M-1.04 -.1 C-1.22 -.92 -.5 -1.2 0 -1.18 C.6 -1.2 1.22 -.88 1.05 -.1 C1.12 .4 1.14 .8 1.2 1.12 L.96 1.04 L.84 1.2 L.62 .98 L-.62 .98 L-.84 1.2 L-.96 1.04 L-1.2 1.14 C-1.14 .8 -1.12 .4 -1.04 -.1 Z'],front:[MIDDLE],shine:['M-.8 -.58 Q-.62 -.82 -.36 -.92']},
   beanie:{hat:'cloth',back:['M-1.04 .3 C-1.18 -.7 -.6 -1.1 0 -1.1 C.7 -1.1 1.16 -.7 1.03 .3 Z'],front:['M-1.05 -.4 C-1.16 -1.24 -.5 -1.62 0 -1.62 C.5 -1.62 1.16 -1.24 1.05 -.4 Q0 -.66 -1.05 -.4 Z','M-1.1 -.3 Q-1.14 -.5 -1.08 -.62 Q0 -.92 1.08 -.62 Q1.14 -.5 1.1 -.3 Q0 -.58 -1.1 -.3 Z'],shine:['M-.66 -.98 Q-.44 -1.32 -.06 -1.4']},
   strawhat:{hat:'#e3bd62',back:['M-1.04 .3 C-1.18 -.7 -.6 -1.1 0 -1.1 C.7 -1.1 1.16 -.7 1.03 .3 Z'],front:['M-.78 -.66 C-.76 -1.44 -.44 -1.62 0 -1.62 C.44 -1.62 .76 -1.44 .78 -.66 Z','M-1.86 -.42 C-1.2 -.96 1.2 -.96 1.86 -.42 C1.1 -.6 -1.1 -.6 -1.86 -.42 Z'],shine:['M-.5 -1.1 Q-.4 -1.4 -.1 -1.46'],band:'M-.77 -.86 Q0 -1 .77 -.86'},
+  sketch:{back:['M-1.05 .2 C-1.2 -.8 -.6 -1.2 0 -1.18 C.7 -1.2 1.18 -.7 1.03 .2 Z'],front:['M-1.04 .12 C-1.16 -.5 -.98 -.86 -.74 -1 L-1 -1.2 L-.52 -1.14 L-.68 -1.46 L-.18 -1.22 L-.14 -1.56 L.2 -1.24 L.5 -1.54 L.54 -1.16 L.96 -1.3 L.84 -.96 L1.24 -.94 L.98 -.62 L1.18 -.4 L.96 -.32 L1 .08 L.86 -.28 L.66 -.46 L.52 -.34 L.3 -.56 L.06 -.4 L-.16 -.62 L-.42 -.42 L-.62 -.56 L-.84 -.24 Z'],shine:['M-.58 -.7 L-.4 -1','M-.14 -.76 L-.02 -1.08','M.3 -.74 L.42 -1.04','M.64 -.62 L.8 -.88'],stray:['M-.9 -1.02 L-1.12 -1.12','M-.42 -1.26 L-.5 -1.52','M.06 -1.32 L.1 -1.6','M.68 -1.24 L.86 -1.44','M1.06 -.76 L1.32 -.76']},
+  sketchbob:{back:['M-1.04 .1 C-1.2 -.9 -.5 -1.2 0 -1.18 C.6 -1.2 1.2 -.85 1.04 .1 L1.28 .48 L1.06 .54 L1.22 .92 L.92 .82 L.8 1.08 L.58 .86 L-.58 .86 L-.8 1.1 L-.93 .82 L-1.24 .94 L-1.07 .56 L-1.3 .5 Z'],front:['M-1.02 .18 C-1.14 -.74 -.5 -1.12 0 -1.1 C.6 -1.12 1.12 -.7 1.02 .18 L.9 -.2 L.78 -.52 L.6 -.36 L.46 -.62 L.22 -.44 L.04 -.66 L-.2 -.46 L-.4 -.64 L-.6 -.38 L-.78 -.52 L-.9 -.16 Z'],shine:['M-.62 -.68 L-.46 -.94','M-.1 -.76 L0 -1.02','M.4 -.72 L.52 -.94'],stray:['M-.4 -1.12 L-.5 -1.32','M.1 -1.14 L.16 -1.36','M.6 -1.04 L.76 -1.2','M1.14 .3 L1.36 .28','M-1.14 .3 L-1.38 .3']},
   bowl:{back:['M-1.08 .34 C-1.24 -.8 -.6 -1.2 0 -1.18 C.6 -1.2 1.24 -.8 1.08 .34 Z'],front:['M-1.08 .3 C-1.24 -.76 -.6 -1.15 0 -1.14 C.6 -1.15 1.24 -.76 1.08 .3 L.88 .26 L.84 -.42 Q0 -.58 -.84 -.42 L-.88 .26 Z'],shine:['M-.72 -.72 Q-.3 -.98 .36 -.92']},
 };
 /** The colours of a cut: what is behind, what is in front, and the light on it. */
 export const cutColors=(cut,hair,top)=>{const cloth=top??'#7a5fb0',front=cut.cloth||cut.hat==='cloth'?cloth:cut.hat??hair;return {back:cut.cloth?cloth:hair,front};};
+/** What the eyes and mouth of a comic face do, the same in both cartoon styles. */
+export function comicMood(g,pose){
+  const afraid=Math.max(0,(g.fear??0)-(g.surprised??0)*.9),sad=Math.min(1,Math.max(g.sad??0,(g.worried??0)*.75,afraid*.8,g.cry??0)),angry=g.angry??0,wide=Math.max(g.surprised??0,afraid*.7),laugh=g.laugh??0,merry=Math.max(g.smile??0,laugh),tired=g.tired??0;
+  // The mouth is wide open by nature. Talking moves it; only somebody sad, angry, worried or tired closes it.
+  const down=Math.max(sad,angry,tired,g.worried??0,afraid)>.35,speech=pose.talk>.065?Math.min(1,pose.talk*(.35+.8*Math.pow(Math.abs(Math.sin(pose.t*13)*Math.sin(pose.t*5.4+.7)),.7))):0;
+  return {sad,angry,wide,laugh,merry,tired,worried:Math.max(g.worried??0,afraid),mouth:laugh>.45||wide>.5?1:speech||(down?0:.78+.12*merry),open:pose.blink>.6?0:(1-.45*tired)*(1-.15*angry)*(1+.1*wide)};
+}
 /** Petals of a flower at x, y: [x, y, size, colour]. */
 export const petals=([x,y])=>[...Array.from({length:5},(_,i)=>[x+Math.cos(i*1.257-1.57)*.17,y+Math.sin(i*1.257-1.57)*.17,.13,'#ff7fae']),[x,y,.1,'#ffd65a']];
 export {TIE};

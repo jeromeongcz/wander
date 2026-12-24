@@ -3,7 +3,7 @@ import {jsx} from './runtime.mjs';
 import {rigPose} from '../rig.mjs';
 import {mix} from '../motion.mjs';
 import {light,dark,blend,INK} from '../paint.mjs';
-import {cuts,cutColors,petals,TIE} from './cuts.mjs';
+import {comicMood,cuts,cutColors,petals,TIE} from './cuts.mjs';
 
 /** Ordinary proportions, with the hands resting in front instead of hanging. */
 export const timeBody={hip:1.55,shoulder:2.26,head:3.3,neck:.5,narrow:.36,arm:[.6,.56],leg:[.72,.69],sit:.62,rest:[.75,-1.25],wave:2.35};
@@ -37,7 +37,7 @@ function back(look,sway){
 }
 function front(look){
   const h=hairFill(look.hair),s=shineOf(look),shine=d=>P(d,undefined,'#ffffff',.05,.62),cut=cuts[look.cut];
-  if(cut){const c=cutColors(cut,look.hair,look.topColor).front;return [cut.front.map(d=>P(d,hairFill(c),INK,W)),cut.shine.map(d=>P(d,undefined,c===look.hair?s:light(c,.4),.03,.8)),cut.band&&[P(cut.band,undefined,INK,.2),P(cut.band,undefined,look.topColor??TIE,.12)],cut.bloom&&petals(cut.bloom).map(([x,y,r,c])=>E(n(x),n(y),r,r,c,INK,W*.55))];}
+  if(cut){const c=cutColors(cut,look.hair,look.topColor).front;return [cut.front.map(d=>P(d,hairFill(c),INK,W)),cut.shine.map(d=>P(d,undefined,c===look.hair?s:light(c,.4),.03,.8)),cut.band&&[P(cut.band,undefined,INK,.2),P(cut.band,undefined,look.topColor??TIE,.12)],cut.bloom&&petals(cut.bloom).map(([x,y,r,c])=>E(n(x),n(y),r,r,c,INK,W*.55)),(cut.stray??[]).map(d=>P(d,undefined,INK,.03))];}
   switch(look.cut){
     case 'bald':return [shine('M-.5 -.72 Q-.3 -.86 -.05 -.88')];
     case 'curly':return curls(FRINGE,look);
@@ -88,11 +88,42 @@ function face(look,pose){
   if((g.cry??0)>.1)for(const s of [-1,1]){const x=n(s*.345+lk*.1+s*.03),f=(t*.75+(s>0?.45:0))%1,y=n(.24+f*.55);out.push(P(`M${x} ${y} q-.1 .17 0 .2 q.1 -.03 0 -.2 Z`,L(x-.05,y,x+.05,y+.2,[0,'#e4f6ff'],[1,'#7cc4ee']),INK,.016,Math.min(1,(1-f)*4)*g.cry));}
   return out;
 }
+/** A comic face: ring eyes that stare, thin brows, cheeks with dots and a mouth that opens wide. */
+function comicFace(look,pose){
+  const m=comicMood(pose.gesture,pose),out=[],turn=Math.max(-1,Math.min(1,pose.face)),seed=pose.actor.seed??1,beat=Math.floor(pose.t/1.7+seed*.37),lk=n(turn*.09),gx=turn*.05+.05*Math.sin(beat*2.3+seed),cheek=blend(look.skin,'#e8503f',.38),dot=dark(look.skin,.42),beard=hairFill(look.hair);
+  for(const s of [-1,1]){
+    const x=n(s*.37+lk),y=-.02,r=.285,cx=n(s*.63+lk*.6);
+    out.push(E(cx,.4,.19,.15,cheek),[[-.07,-.03],[.05,-.05],[-.01,.05],[.09,.04]].map(([a,b])=>E(n(cx+a),n(.4+b),.018,.018,dot)));
+    if(m.laugh>.45)out.push(P(`M${n(x-.24)} .1 Q${x} -.3 ${n(x+.24)} .1`,undefined,INK,.075));
+    else if(m.open<.28)out.push(P(`M${n(x-.25)} .02 Q${x} .15 ${n(x+.25)} .02`,undefined,INK,.07));
+    else{
+      const h=n(r*Math.min(1.12,m.open)),ix=n(x+gx),iy=n(y+.03*m.sad);
+      out.push(E(x,y,r,h,'#ffffff',INK,.055),{clip:`M${n(x-r)} ${y} a${r} ${h} 0 1 0 ${n(r*2)} 0 a${r} ${h} 0 1 0 ${n(-r*2)} 0Z`,g:[E(ix,iy,.155,.155,'#ffffff',INK,.05),E(ix,iy,n(.075-.02*m.wide),n(.075-.02*m.wide),INK),m.tired>.3&&{r:[x-r-.02,y-h-.02,r*2+.04,h*.8],f:look.skin}]});
+      if(m.tired>.3)out.push(P(`M${n(x-r)} ${n(y-h*.22)} L${n(x+r)} ${n(y-h*.22)}`,undefined,INK,.05));
+      if(look.fem)out.push(P([-.5,0,.5].map(k=>{const a=-1.5708+s*(.55+k*.5);return `M${n(x+Math.cos(a)*r)} ${n(y+Math.sin(a)*h)} L${n(x+Math.cos(a)*(r+.13))} ${n(y+Math.sin(a)*(h+.13))}`;}).join(' '),undefined,INK,.045));
+    }
+    const lift=.1*m.wide+.05*m.merry,inner=-.14*m.sad+.2*m.angry,outer=.06*m.sad-.09*m.angry,yi=-.45-lift+inner,yo=-.43-lift+outer,l=s<0?yo:yi,q=s<0?yi:yo;
+    out.push(P(`M${n(x-.2)} ${n(l)} Q${x} ${n((l+q)/2-.1)} ${n(x+.2)} ${n(q)}`,undefined,INK,look.fem?.035:.06));
+    if(look.glasses)out.push(E(x,y,.35,.35,undefined,INK,.05));
+    if(look.old||look.lines)out.push(P(`M${n(x+s*.36)} .12 l${n(s*.1)} .04 M${n(x-.12)} .34 q.12 .06 .24 0`,undefined,INK,.022));
+  }
+  const nx=n(lk*1.3),mx=n(lk),o=m.mouth,my=o>.05?.5:.56;
+  out.push(P(`M${n(nx-.05)} .16 q.02 .11 .11 .04`,undefined,INK,.04));
+  if(look.mole)out.push(E(n(lk-.5),.2,.028,.028,INK));
+  if(look.beard)out.push(P('M-.9 .3 C-.86 .86 -.4 1.16 0 1.14 C.45 1.16 .9 .84 .9 .28 C.7 .5 .42 .36 0 .36 C-.42 .36 -.7 .5 -.9 .3 Z',beard,INK,W*.7));
+  if(o>.05){
+    const w=n(.27+.09*o+.04*m.merry),d=n(.08+.32*o),id=`M${n(mx-w)} ${n(my-.05+.05*m.sad)} Q${mx} ${n(my-.13)} ${n(mx+w)} ${n(my-.05+.05*m.sad)} Q${n(mx+w*1.02)} ${n(my+d)} ${mx} ${n(my+d)} Q${n(mx-w*1.02)} ${n(my+d)} ${n(mx-w)} ${n(my-.05+.05*m.sad)} Z`;
+    out.push(P(id,'#7a1c2c',INK,.05),{clip:id,g:[{r:[mx-w,my-.14,w*2,n(.12+.07*o)],f:'#fffdf5'},E(mx,n(my+d),w*.7,d*.48,'#e2666b')]},P(id,undefined,INK,.05));
+  }else{const k=m.worried>.35?0:.04+.2*m.merry-.24*Math.max(m.sad,m.angry*.7);out.push(P(`M${n(mx-.24)} ${n(my-k*.3)} Q${mx} ${n(my+k*1.3)} ${n(mx+.24)} ${n(my-k*.3)}`,undefined,look.beard?light(look.skin,.1):look.fem&&!look.child?'#b5303f':INK,look.fem&&!look.child?.075:.055));}
+  if(look.moustache||look.beard){const up=o>.05?.1:0,y=v=>n(v-up);out.push(P(`M${n(mx-.36)} ${y(.5)} Q${n(mx-.16)} ${y(.28)} ${mx} ${y(.39)} Q${n(mx+.16)} ${y(.28)} ${n(mx+.36)} ${y(.5)} Q${mx} ${y(.45)} ${n(mx-.36)} ${y(.5)} Z`,beard,INK,.03));}
+  if((pose.gesture.cry??0)>.1)for(const s of [-1,1]){const x=n(s*.37+lk),f=(pose.t*.75+(s>0?.45:0))%1,y=n(.32+f*.5);out.push(P(`M${x} ${y} q-.1 .17 0 .2 q.1 -.03 0 -.2 Z`,'#bfe6fb',INK,.03,Math.min(1,(1-f)*4)*pose.gesture.cry));}
+  return out;
+}
 const HEAD_GLOW=c=>({q:[-.28,-.34,1.32,-.05,-.05],c:[[0,light(c,.24)],[.55,c],[1,dark(c,.3)]]});
 function head(look,pose,behind){
   const sway=-.1*pose.stride*pose.face-.035*Math.sin(pose.t*2.1+(pose.actor.seed??1)),skin=HEAD_GLOW(look.skin);
   if(behind)return [back(look,sway),E(0,0,1,.97,['bald','mohawk'].includes(look.cut)?skin:hairFill(cuts[look.cut]?cutColors(cuts[look.cut],look.hair,look.topColor).front:look.hair),INK,W),!['bald','mohawk'].includes(look.cut)&&P('M-.7 -.4 Q-.3 -.8 .3 -.78 M-.6 0 Q-.4 .5 -.3 .7 M.5 -.3 Q.7 .2 .5 .6',undefined,shineOf(look),.024,.7)];
-  return [back(look,sway),E(-.98,.12,.13,.17,look.skin,INK,W),E(.98,.12,.13,.17,dark(look.skin,.15),INK,W),look.fem&&!look.child&&look.cut!=='headscarf'&&[-1,1].map(s=>E(s,.34,.065,.065,look.old?'#fffaf0':'#f3c04a',INK,.02)),E(0,0,1,.97,skin,INK,W),face(look,pose),front(look)];
+  return [back(look,sway),E(-.98,.12,.13,.17,look.skin,INK,W),E(.98,.12,.13,.17,dark(look.skin,.15),INK,W),look.fem&&!look.child&&look.cut!=='headscarf'&&[-1,1].map(s=>E(s,.34,.065,.065,look.old?'#fffaf0':'#f3c04a',INK,.02)),E(0,0,1,.97,skin,INK,W),look.face==='comic'?comicFace(look,pose):face(look,pose),front(look)];
 }
 
 const cloth={flower:c=>({p:'flower',a:'#fff0b8',b:'#ffd3ec',size:.62}),stripe:()=>({p:'stripe',a:'#fff3e0',size:.44}),dots:()=>({p:'dots',a:'#fff3e0',size:.36}),check:()=>({p:'check',a:'#fff3e0',size:.34}),plaid:c=>({p:'plaid',a:light(c,.5),b:dark(c,.4),size:.6})};
