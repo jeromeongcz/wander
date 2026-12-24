@@ -18,7 +18,7 @@ const nullable=check=>value=>{if(value!==null)check(value);};
 const strings=list(string);
 const visualFields={fields,referenceIds:strings,approved:boolean,locked:boolean,revision:number};
 const visual=shape(visualFields);
-const identity=shape({...visualFields,id:string,referenceUses:strings});
+const identity=shape({...visualFields,id:string,referenceUses:strings},{ownGender:boolean});
 const profileFields={name:string,description:string};
 const profile=shape(profileFields,{identity});
 const prop=shape({...profileFields,...visualFields,id:string,referenceUses:strings});

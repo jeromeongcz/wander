@@ -58,7 +58,8 @@ const asFields=(value,keys,label)=>Array.isArray(value)?fields(Object.fromEntrie
 })),keys,label):fields(value??{},keys,label);
 const blank=()=>({fields:{},referenceIds:[],approved:false,locked:false,revision:1});
 const fallbackId=(namespace,key)=>createHash('sha256').update(namespace+'\0'+key).digest('hex').slice(0,32);
-const freshIdentity=(kind,name,namespace)=>({...blank(),id:fallbackId(namespace,kind+':'+name),referenceUses:[]});
+// ownGender: see characterGender. Characters from before it stay without, so they look and sound as they did.
+const freshIdentity=(kind,name,namespace)=>({...blank(),id:fallbackId(namespace,kind+':'+name),referenceUses:[],...(kind==='character'?{ownGender:true}:{})});
 function spec(raw,keys,ai){
   const v=obj(raw,'visual spec');
   return {fields:asFields(v.fields,keys,'visual guidance'),referenceIds:ai?[]:ids(v.referenceIds??[],'reference asset'),
@@ -66,7 +67,7 @@ function spec(raw,keys,ai){
 }
 function identity(raw,kind,ai){
   const v=obj(raw,'identity');
-  return {...spec(v,identityFields[kind],ai),id:ident(v.id,'identity'),referenceUses:[...new Set(list(v.referenceUses??[],9,'reference uses',x=>pick(x,referenceUses,'reference use')))]};
+  return {...spec(v,identityFields[kind],ai),id:ident(v.id,'identity'),referenceUses:[...new Set(list(v.referenceUses??[],9,'reference uses',x=>pick(x,referenceUses,'reference use')))],...(v.ownGender===true?{ownGender:true}:{})};
 }
 function motion(x,seconds,subjects){
   const v=obj(x,'subject motion');const start=num(v.start,0,seconds,'action start'),end=num(v.end,start,seconds,'action end');
@@ -102,7 +103,7 @@ export function validateProduction(raw,plan,{namespace='legacy',sceneLinks=[],ba
   if(raw.schemaVersion!==undefined&&raw.schemaVersion!==2)bad('Unsupported creative plan schema version.');
   if(requireV2&&raw.schemaVersion!==2)bad('The provider did not return a V2 production plan.');
   const upgrade=(profiles,source,kind)=>profiles.map((p,i)=>({...p,identity:source[i]?.identity?identity(source[i].identity,kind,ai):freshIdentity(kind,p.name,namespace)}));
-  const characters=upgrade(plan.characters,raw.characters,'character'),environments=upgrade(plan.environments,raw.environments,'environment');
+  const characters=upgrade(plan.characters,raw.characters,'character').map(c=>ai&&!baseline?.characters?.some(b=>b.name===c.name||b.identity?.id===c.identity.id)?{...c,identity:{...c.identity,ownGender:true}}:c),environments=upgrade(plan.environments,raw.environments,'environment');
   const props=list(raw.props??[],24,'props',x=>({...identity(x,'object',ai),name:text(x.name,70,'prop name',true),description:text(x.description,600,'prop appearance')}));
   distinct([...characters.map(x=>x.identity.id),...environments.map(x=>x.identity.id),...props.map(x=>x.id)],'identity');
   const subjectAliases={character:identityAliases(characters,true),object:identityAliases(props,true),environment:identityAliases(environments,true)};

@@ -1,3 +1,11 @@
+## 2026-12-25: A parent's name no longer decides a character's gender (on fix/gender-misread, for review)
+
+- Marco, "Anak ni Nanay", was read as female: drawn with a bob and earrings, and his own story told by a woman's voice. Words about somebody else counted as words about him.
+- The people a character is only related to are now left out ("anak ni Nanay", "son of his mother", "Lola Rosa's grandson"), and the script AI is asked to say who is a man, woman, boy or girl.
+- Only characters made from now on are read this way. Those already saved have no `ownGender` mark and keep their look, voice and approvals.
+- Checked: new tests, the type check, and every saved story that opens compared before and after on copies of the data: no difference. Not checked: a new script by a real AI.
+- Failing on main as well, on this Windows computer: tests in remaining-stabilization, workflow, legacy-projects, openrouter-connection, planned-motion-repair and zonos-model-removal.
+
 ## 2026-12-25: 24 more hairstyles to choose from (merged 2026-12-25)
 
 - Choose for a character has 24 new looks in Storybook Cartoon and Storytime Stickman, drawn after a sheet of hairstyles the user gave: 17 under Men & boys (34 in all) and the 7 long or girlish ones under Women & girls (23 in all).
