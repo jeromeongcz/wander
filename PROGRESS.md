@@ -1,4 +1,4 @@
-## 2026-12-24: The player no longer freezes on an iPhone (branch feature/iphone-player-freeze, not merged)
+## 2026-12-24: The player no longer freezes on an iPhone (merged 2026-12-24)
 
 - Since the volume fix of today, an iPhone's sounds go through a sound path of the page. Leaving the browser can put that path to sleep; the sounds then say they play but stand still, and the picture waited for them forever.
 - Play now builds a new sound path when the old one sleeps, and makes the sounds tied to the old one again. The popup for choosing a part of a song does the same.
