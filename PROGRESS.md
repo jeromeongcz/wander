@@ -1,4 +1,4 @@
-## 2026-12-24: A design changes what somebody wears (branch feature/shirt-designs, not merged)
+## 2026-12-24: A design changes what somebody wears (merged 2026-12-24)
 
 - "Change tshirt design" was sent to the AI twice and nothing changed on screen: in the cartoon styles only the colour of a design's first clothing shape was used, and the kind of clothes always came from the story's words.
 - The kind of top, trousers or skirt now follows what the design itself says, and what the AI draws on the top is printed on it: stripes, a picture, a number or letters. The AI is told so. Prints show only for designs made from now on; older ones look as they were approved.
