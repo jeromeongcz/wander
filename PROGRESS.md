@@ -1,3 +1,10 @@
+## 2026-12-24: Background music is kept in Audio Mixing (merged 2026-12-24)
+
+- The background music panel is gone from Video Production. The track under the whole video is now the first row of Audio Mixing in Scene Production, with its volume, start, end, fades, repeat and "lower while people speak". Saved music and its settings are unchanged, and changing them keeps shot approvals.
+- New music is added with "Add / upload music". Such a placement neither repeats nor gives way to speech; only the track Create with AI chooses, or one saved before, does. The old upload and replace controls are gone.
+- Check shots no longer says "No music added" when there is only background music.
+- Checked with the first Filipino project on a copy at 390 px width. Not checked on a real iPhone.
+
 ## 2026-12-24: The player no longer freezes on an iPhone (merged 2026-12-24)
 
 - Since the volume fix of today, an iPhone's sounds go through a sound path of the page. Leaving the browser can put that path to sleep; the sounds then say they play but stand still, and the picture waited for them forever.

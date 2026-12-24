@@ -10,7 +10,7 @@ Creative Studio → Scene Production → Video Production → Publish & Export.
 
 - Creative Studio owns Research & Ideas, Script Writing, Visual Identity, Scene & Shot Planning, Speech & Timing, Review & Approval. Plan each scene individually to control AI context size. Preserve approved wording. No duplicate planning workspace in Scene Production.
 - Scene Production executes a selected approved scene/shot plan: references, artwork, motion, audio, preview and scene approval. Show read-only plan context and an Edit Shot Plan deep link back to Creative Studio. Unplanned or invalid scenes can be inspected but not executed past actual dependency gates; other scenes remain independent. Preserve return selection and drafts.
-- Video Production assembles pinned approved scene versions, master timeline, transitions, global background music, audio mixing, captions and final preview. Do not regenerate scene audio there.
+- Video Production assembles pinned approved scene versions, master timeline, transitions, captions and final preview. Do not regenerate scene audio there.
 - Publish & Export owns final native HyperFrames rendering, validation, downloads and publishing kit. No export workspace in Scene Production.
 
 This V2 supersedes the six-step Scene Production layout and the four-workspace proposal in the original PR #49, subject to merge. Historical documentation is not evidence of implemented behavior.

@@ -11,7 +11,7 @@ export function StickSoundsCard({production}:{production:Production}){
   return <details className="audio-group"><summary><i className="audio-group-icon" aria-hidden="true"><Footprints size={17}/></i><strong>Automatic sounds</strong><span>{Object.keys(sounds.choices).length} of {Object.keys(names).length} chosen</span></summary>
     <small className="muted">Timed to the picture. A kind with no sound stays silent. You can also use your own or licensed sounds from Assets, Audio.</small>
     {Object.keys(names).some(kind=>!sounds.choices[kind])&&<button type="button" className="primary" disabled={busy} onClick={()=>void act('Adding built-in sounds','/stick-sounds',{builtIn:true})}>Use built-in sounds</button>}
-    {sounds.music===false&&<p role="status" className="message">This video has no background music yet. Add a WAV or MP3 you may use in Video Production, under Background music; it is lowered while people speak.</p>}
+    {sounds.music===false&&!sheet.placements?.length&&<p role="status" className="message">This video has no background music yet. Add music you may use in Audio Mixing.</p>}
     {(Object.keys(names) as (keyof typeof names)[]).map(kind=>{
       const choice=sounds.choices[kind],gain=choice?.gain??1;
       return <div className="audio-cue-actions" key={kind}>

@@ -1,5 +1,7 @@
 # Background music: Phase 0 architecture verification and plan
 
+> Since 2026-12-24 the controls are in Scene Production, Audio, Audio Mixing (`app/client/scene-production/background-music.tsx`), not in Video Production. The server, the schedule and the export are as described below.
+
 Status: Phase 0 only (verification and planning). No code has been changed. Phase 1 starts after review.
 Base: `origin/main` at 7c85897 (includes Phase 10; does not include the stabilization branches, PR #13 to #23).
 Governing rules: AGENTS.md (documentation only until implementation is authorized; one phase at a time; stop at each review gate; no merge to main without approval; no paid APIs; no live rendering while memory pressure is at warning or critical).

@@ -35,6 +35,17 @@ test('suggestions, acting, hand actions, sounds and captions work on a phone scr
   const card=page.locator('details',{has:page.getByText('Automatic sounds',{exact:true})}).last();await card.locator('summary').first().click();
   await card.getByText(/no background music yet/).waitFor();await card.getByRole('button',{name:'Use built-in sounds'}).click();
   await card.getByText('8 of 8 chosen').waitFor({timeout:20000});await shot('audio');await fits();
+  // Background music for the whole video is kept with the rest of the music, in Audio Mixing.
+  const samples=8000*3,wav=Buffer.alloc(44+samples*2);wav.write('RIFF',0);wav.writeUInt32LE(36+samples*2,4);wav.write('WAVEfmt ',8);wav.writeUInt32LE(16,16);wav.writeUInt16LE(1,20);wav.writeUInt16LE(1,22);wav.writeUInt32LE(8000,24);wav.writeUInt32LE(16000,28);wav.writeUInt16LE(2,32);wav.writeUInt16LE(16,34);wav.write('data',36);wav.writeUInt32LE(samples*2,40);
+  for(let i=0;i<samples;i++)wav.writeInt16LE(Math.round(6000*Math.sin(i/6)),44+i*2);
+  assert.equal((await fetch(f.url+`/api/projects/${f.id}/music`,{method:'POST',headers:{'x-wanderer':'1','content-type':'audio/wav','x-file-name':'Harana.wav'},body:wav})).status,201);
+  await page.reload({waitUntil:'domcontentloaded'});await dismiss();await tab('Audio');
+  const mixing=page.locator('details.audio-mixing'),bed=mixing.getByRole('listitem',{name:'Harana.wav, All scenes'}),music=()=>f.ok(`/projects/${f.id}/music`);
+  await bed.waitFor();await mixing.getByText('1 placement',{exact:true}).waitFor();await bed.getByText(/25%.*repeats to the end.*lower while people speak/).waitFor();
+  await bed.getByRole('button',{name:'Edit'}).click();await bed.getByLabel('Lower while people speak').uncheck();const volume=bed.getByLabel('Volume');await volume.fill('40');await volume.press('ArrowRight');
+  await bed.getByText(/41%/).first().waitFor();for(let i=0;i<20&&(await music()).settings.gain!==.41;i++)await page.waitForTimeout(150);
+  assert.deepEqual([(await music()).settings.gain,(await music()).settings.duck],[.41,false]);await shot('music');await fits();
+  await bed.getByRole('button',{name:'Remove'}).click();await bed.getByRole('button',{name:'Remove'}).click();await bed.waitFor({state:'detached'});assert.equal(await music(),null);await mixing.getByText('Nothing added').waitFor();
   await tab('Captions');await page.getByText('A few words').first().waitFor({state:'attached'});await fits();
   assert.deepEqual(errors,[]);
 });

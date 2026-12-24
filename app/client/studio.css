@@ -1946,10 +1946,7 @@ button .ai-spark{flex:none;margin-right:6px;vertical-align:-2px}
 .audio-lane-track span{position:absolute;top:0;bottom:0;background:var(--accent)}
 .audio-lane small{color:var(--muted)}
 
-/* Background music panel and audio lanes must fit a 390 px screen: rows wrap and inputs shrink instead of overflowing. */
-.music-panel{min-width:0;max-width:100%}
-.music-panel .inline{flex-wrap:wrap;min-width:0}
-.music-panel label,.music-panel input{min-width:0;max-width:100%}
+/* Audio lanes must fit a 390 px screen: rows wrap and inputs shrink instead of overflowing. */
 .audio-lanes{min-width:0;max-width:100%}
 .audio-lane{min-width:0}
 .audio-lane small{overflow-wrap:anywhere}
