@@ -1,3 +1,10 @@
+## 2026-12-25: 24 more hairstyles to choose from (merged 2026-12-25)
+
+- Choose for a character has 24 new looks in Storybook Cartoon and Storytime Stickman, drawn after a sheet of hairstyles the user gave: 17 under Men & boys (34 in all) and the 7 long or girlish ones under Women & girls (23 in all).
+- They are at the end of the list, because a project saves the number of a look. Saved projects keep theirs.
+- Checked: every new look from the front and the back in both styles, the looks tests, related stick tests, the type check, the picker in Chrome at phone width, the four cartoon export tests, and one exported MP4 with Side braid and Anime spikes.
+- Not included: a story that says "afro" or "wolf cut" does not pick these by itself, Comic men and Comic women have no new looks, and the other six styles keep their six looks.
+
 ## 2026-12-24: Two videos at once (merged 2026-12-24)
 
 - Create with AI can make two different videos at the same time, and AI requests on one project work while Create with AI makes another. A third is refused with the reason.
