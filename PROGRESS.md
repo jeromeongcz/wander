@@ -1,3 +1,15 @@
+## 2026-12-24: Nine review fixes, from Creative Studio to export (branch fix/review-studio-to-export, not merged)
+
+- The app no longer stops when a waiting reference design cannot start: the queue ends with a notice.
+- The app no longer stops on Windows when an audio enhancement, a mix or taking the sound from a video is cancelled. A cancel now counts once FFmpeg has closed its file.
+- An export that waits for another heavy job looks again every 2 seconds, also when that job is in another workspace. An export renews its lock every 10 seconds, so nothing heavy starts beside a long check of the finished file.
+- A finished video counts as an older one after its teaser, background music, scene sound or Audio Mixing changes, and as the current one again when that is undone. This also holds for videos made before this fix, except that a change from one teaser to another is only seen for videos made from now on.
+- Retry works for a failed reference design, also after others were drawn. It is refused when another AI was chosen meanwhile.
+- Letters such as ñ and curly quotes stay whole in long answers of the AI command-line tools.
+- Create with AI records, trims and fits the voices in groups of up to 100 lines, so a long video no longer stops at Voices.
+- Automatic music leaves out songs over 128 MB, and marking one is refused with the reason.
+- Each fix has a test that failed before it. Two real 12-second exports of test projects still render correctly. Not checked: a real AI answer, an export of a real project, and Create with AI on a real video with over 100 lines (checked with a stand-in).
+
 ## 2026-12-24: Publish & Export, Facebook and Socials (merged 2026-12-24)
 
 Specifications: docs/FACEBOOK-POSTING-PLAN.md and docs/SOCIALS-PLAN.md. **Nothing here has been tried on the real Facebook yet.** Everything about Facebook was checked with a stand-in Facebook on this computer (tests/helpers/fake-facebook.mjs), including in Chrome.

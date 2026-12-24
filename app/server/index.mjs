@@ -200,7 +200,7 @@ export async function start({port=4318, dir=join(mainDir,'workspace'), developme
   const timeline=createTimeline({store,publish});
   const publishKits=createPublish({store,publish,dir});
   let sequences;
-  const sequenceProvider={has:id=>sequences.has(id),approvalStatus:id=>sequences.approvalStatus(id),exportSnapshot:(id,opts)=>sequences.exportSnapshot(id,opts),exportVersion:(id,scene,opts)=>sequences.exportVersion(id,scene,null,opts?.fps),approveComposition:(id,fps)=>sequences.approveComposition(id,fps),revokeComposition:id=>sequences.revokeComposition(id)};
+  const sequenceProvider={has:id=>sequences.has(id),approvalStatus:id=>sequences.approvalStatus(id),exportSnapshot:(id,opts)=>sequences.exportSnapshot(id,opts),exportVersion:(id,scene,opts)=>sequences.exportVersion(id,scene,null,opts?.fps),sameMaster:(id,scene,made)=>sequences.sameMaster(id,scene,made),approveComposition:(id,fps)=>sequences.approveComposition(id,fps),revokeComposition:id=>sequences.revokeComposition(id)};
   const gates=createGates({store,publish,creative,motion,timeline,sequences:sequenceProvider});
   const music=createMusic({store,media});
   const audioSources=createAudioSources({store,media,publish});

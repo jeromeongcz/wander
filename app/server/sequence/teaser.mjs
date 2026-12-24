@@ -18,6 +18,7 @@ export function createTeasers({store,err}){
   store.exec(`CREATE TABLE IF NOT EXISTS project_teasers(project_id TEXT PRIMARY KEY REFERENCES projects(id), shot_id TEXT, reason TEXT NOT NULL, picked TEXT NOT NULL CHECK(picked IN ('ai','person')), updated INTEGER NOT NULL)`);
   const row=id=>get('SELECT * FROM project_teasers WHERE project_id=?',id);
   return {
+    chosen:id=>row(id)?.shot_id??null,
     /** Null when there is none, or when its shot is no longer in the plan. */
     first(id,shots){const chosen=row(id)?.shot_id,shot=chosen&&shots.find(q=>q.id===chosen);return shot?teaserOf(shot):null;},
     view(id,shots){

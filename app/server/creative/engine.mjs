@@ -125,12 +125,12 @@ export function createCreative({store,publish,adapters=createProviders(),seriesC
   // Reference designs run one at a time per project; the rest wait here. Each was confirmed when it was asked for.
   // shortcut: the wait list lives in memory, so a server restart drops it; store it in the database if that matters.
   const designing=new Map(); // project id -> {running:[ids], waiting:[{ids,instruction}]}
-  async function nextDesign(id,stopped){
+  async function nextDesign(id,job,stopped){
     const entry=designing.get(id),next=stopped?null:entry?.waiting.shift();
     if(!next){designing.delete(id);publish();return;}
     entry.running=next.ids;
     try{await generate(id,{version:read(id).version,stage:'stick-design',designIds:next.ids,instruction:next.instruction,fresh:next.fresh,queuedRun:true});}
-    catch(e){designing.delete(id);notice(randomUUID(),'Reference design stopped',e.message);publish();}
+    catch(e){designing.delete(id);notice(job,'Reference design stopped',e.message);publish();}
   }
   const recoveryChecks=new Map();
   const recoveryPreviews=new Map();
@@ -801,9 +801,16 @@ export function createCreative({store,publish,adapters=createProviders(),seriesC
   }
   function retry(job,body){
     if(body.confirm!==true)throw error(400,'Confirm the retry before sending to the AI provider.');
-    const row=get(`SELECT j.state,j.project_id,i.spec,i.fingerprint FROM creative_jobs j JOIN creative_job_inputs i ON i.job_id=j.id WHERE j.id=?`,job);
+    const row=get(`SELECT j.state,j.project_id,j.route,i.spec,i.fingerprint FROM creative_jobs j JOIN creative_job_inputs i ON i.job_id=j.id WHERE j.id=?`,job);
     if(!row||!['failed','cancelled','interrupted','limit'].includes(row.state))throw error(409,'This creative job cannot be retried.');
-    return generate(row.project_id,{...parse(row.spec),force:true},row.fingerprint);
+    const spec=parse(row.spec);
+    // Other references are often drawn after the one that failed, so it is drawn into the plan as it is now. It still goes to the same AI.
+    if(spec.stage==='stick-design'){
+      if(stringify(routeFor(routes(),'identity'))!==row.route)throw error(409,'The AI route changed. Start a new request from Creative Studio.');
+      const {ids,instruction,fresh}=spec.design;
+      return generate(row.project_id,{version:read(row.project_id).version,stage:spec.stage,designIds:ids,instruction,fresh,force:true});
+    }
+    return generate(row.project_id,{...spec,force:true},row.fingerprint);
   }
   function prepareRejected(job,body={}){
     const row=get(`SELECT j.project_id,j.process,j.state,j.route,j.created,i.spec,i.fingerprint,r.result
@@ -1221,7 +1228,8 @@ export function createCreative({store,publish,adapters=createProviders(),seriesC
       }finally{
         active.delete(job);publish();
         // Cancelling or hitting a usage limit stops the queue; one unusable answer does not.
-        if(stage==='stick-design')void nextDesign(id,controller.signal.aborted||!!get('SELECT 1 FROM creative_limits WHERE provider=?',route.provider));
+        // The notice cannot be saved when the project was deleted meanwhile; nobody is left to read it then.
+        if(stage==='stick-design')nextDesign(id,job,controller.signal.aborted||!!get('SELECT 1 FROM creative_limits WHERE provider=?',route.provider)).catch(()=>{});
       }
     })();
     return {id:job,cached:false};

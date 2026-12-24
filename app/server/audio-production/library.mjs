@@ -3,7 +3,7 @@ import { spawn } from 'node:child_process';
 import { open, rename, rm, stat, statfs } from 'node:fs/promises';
 import { join } from 'node:path';
 import { probe } from '../export/native.mjs';
-import { cleanEnvironment } from '../platform.mjs';
+import { cleanEnvironment, ended } from '../platform.mjs';
 import { cutWindow, peaksFrom, run as runFfmpeg } from '../audio/source-analysis.mjs';
 import { analyseRecording } from './analysis.mjs';
 import { createGlobalJobs } from './jobs.mjs';
@@ -43,20 +43,17 @@ export function sniffMedia(head) {
 const ffmpeg = () => process.env.HYPERFRAMES_FFMPEG_PATH || 'ffmpeg';
 
 /** Write the first audio track of a file as 16-bit WAV (at most two channels). Reports seconds done through onSeconds. */
-function extractAudio(source, destination, { signal, onSeconds, codec = ['-c:a', 'pcm_s16le', '-f', 'wav'] }) {
-  return new Promise((resolve, reject) => {
-    const child = spawn(ffmpeg(), ['-nostdin', '-v', 'error', '-progress', 'pipe:1', '-i', source, '-vn', '-map', '0:a:0', '-ac', '2', ...codec, '-y', destination],
-      { env: cleanEnvironment(), windowsHide: true, stdio: ['ignore', 'pipe', 'pipe'], signal });
-    let log = '', buffer = '';
-    child.stderr.on('data', d => { if (log.length < 4000) log += d; });
-    child.stdout.on('data', d => {
-      buffer += d;
-      const lines = buffer.split('\n'); buffer = lines.pop();
-      for (const line of lines) { const m = /^out_time_(?:us|ms)=(\d+)/.exec(line); if (m) onSeconds(Number(m[1]) / 1e6); }
-    });
-    child.once('error', reject);
-    child.once('close', code => code === 0 ? resolve() : reject(Object.assign(new Error('The audio could not be extracted from this video.'), { log })));
+async function extractAudio(source, destination, { signal, onSeconds, codec = ['-c:a', 'pcm_s16le', '-f', 'wav'] }) {
+  const child = spawn(ffmpeg(), ['-nostdin', '-v', 'error', '-progress', 'pipe:1', '-i', source, '-vn', '-map', '0:a:0', '-ac', '2', ...codec, '-y', destination],
+    { env: cleanEnvironment(), windowsHide: true, stdio: ['ignore', 'pipe', 'pipe'], signal });
+  let log = '', buffer = '';
+  child.stderr.on('data', d => { if (log.length < 4000) log += d; });
+  child.stdout.on('data', d => {
+    buffer += d;
+    const lines = buffer.split('\n'); buffer = lines.pop();
+    for (const line of lines) { const m = /^out_time_(?:us|ms)=(\d+)/.exec(line); if (m) onSeconds(Number(m[1]) / 1e6); }
   });
+  if (await ended(child) !== 0) throw Object.assign(new Error('The audio could not be extracted from this video.'), { log });
 }
 
 /** Write the first audio track of a video as an MP3 of high, variable quality. */
@@ -196,7 +193,7 @@ export function createAudioLibrary({ store, media, publish = () => {}, dependenc
         endJob(jobId, 'completed', 'Audio extracted', null, Math.round(seconds * 1000));
         queueAnalysis(id);
       } catch (error) {
-        await rm(temp, { force: true }); await rm(saved, { force: true });
+        for (const file of [temp, saved]) await rm(file, { force: true }).catch(() => {});
         const stopped = controller.signal.aborted;
         if (get('SELECT 1 FROM audio_library WHERE id=?', videoId)) run("UPDATE audio_library SET status='failed', detail=? WHERE id=?", stopped ? 'Extraction was cancelled. Delete this video and add it again.' : String(error.message ?? 'The audio could not be extracted.').slice(0, 200), videoId);
         endJob(jobId, stopped ? 'cancelled' : 'failed', stopped ? 'Cancelled' : 'Extraction failed', stopped ? null : String(error.message ?? '').slice(0, 200));

@@ -2,7 +2,7 @@ import { randomUUID } from 'node:crypto';
 import { spawn } from 'node:child_process';
 import { rm } from 'node:fs/promises';
 import { join } from 'node:path';
-import { cleanEnvironment } from '../platform.mjs';
+import { cleanEnvironment, ended } from '../platform.mjs';
 import { createGlobalJobs } from './jobs.mjs';
 import { LibraryError } from './library.mjs';
 
@@ -18,14 +18,12 @@ export const PRESETS = {
   smooth: { label: 'Remove rumble, even out and level', filter: `${RUMBLE[0]},acompressor=threshold=0.089:ratio=2.5:attack=20:release=250`, steps: [RUMBLE[1], 'Gently even out loud and quiet words (2.5:1 above −21 dB)', LEVEL_STEP] },
 };
 
-export function run(args, signal) {
-  return new Promise((resolve, reject) => {
-    const child = spawn(ffmpeg(), ['-nostdin', '-hide_banner', '-v', 'info', ...args], { env: cleanEnvironment(), windowsHide: true, stdio: ['ignore', 'ignore', 'pipe'], signal });
-    let log = '';
-    child.stderr.on('data', d => { log = (log + d).slice(-20000); });
-    child.once('error', reject);
-    child.once('close', code => code === 0 ? resolve(log) : reject(Object.assign(new Error('The audio could not be processed.'), { log })));
-  });
+export async function run(args, signal) {
+  const child = spawn(ffmpeg(), ['-nostdin', '-hide_banner', '-v', 'info', ...args], { env: cleanEnvironment(), windowsHide: true, stdio: ['ignore', 'ignore', 'pipe'], signal });
+  let log = '';
+  child.stderr.on('data', d => { log = (log + d).slice(-20000); });
+  if (await ended(child) !== 0) throw Object.assign(new Error('The audio could not be processed.'), { log });
+  return log;
 }
 /** The loudness figures ffmpeg prints as a JSON block at the end of a measuring run. */
 export function figures(log) {
@@ -68,7 +66,7 @@ export function createEnhancer({ library, media, publish = () => {}, store }) {
           before: { lufs: before.lufs, truePeak: before.truePeak }, after: { lufs: after.lufs, truePeak: after.truePeak } });
         jobs.endJob(jobId, 'completed', 'Finished', null, 6);
       } catch (error) {
-        await rm(output, { force: true });
+        await rm(output, { force: true }).catch(() => {});
         if (controller.signal.aborted) jobs.endJob(jobId, 'cancelled', 'Cancelled', null);
         else jobs.endJob(jobId, 'failed', 'Enhancing failed', String(error.message ?? 'The audio could not be processed.').slice(0, 300));
       } finally { active.delete(id); publish(); }

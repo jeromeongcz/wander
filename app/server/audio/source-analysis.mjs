@@ -1,6 +1,6 @@
 // FFmpeg-only analysis of an uploaded recording: silences, levels and a waveform outline. Deterministic, no model, no network.
 import {spawn} from 'node:child_process';
-import {cleanEnvironment} from '../platform.mjs';
+import {cleanEnvironment,ended} from '../platform.mjs';
 
 const ffmpeg=()=>process.env.HYPERFRAMES_FFMPEG_PATH||'ffmpeg';
 export const SILENCE_DB=-35,SILENCE_SECONDS=0.25,PEAK_BUCKETS=1200;
@@ -24,14 +24,14 @@ export function parseLevels(log){
   return {meanDb:value(mean),peakDb:value(max)};
 }
 
-export const run=(args,{signal,collect})=>new Promise((resolve,reject)=>{
+export async function run(args,{signal,collect}){
   const child=spawn(ffmpeg(),args,{env:cleanEnvironment(),windowsHide:true,stdio:['ignore',collect==='stdout'?'pipe':'ignore','pipe'],signal});
   let log='';const chunks=[];
   child.stderr.on('data',d=>{if(log.length<2_000_000)log+=d;});
   if(collect==='stdout')child.stdout.on('data',d=>chunks.push(d));
-  child.once('error',reject);
-  child.once('close',code=>code===0?resolve({log,data:collect==='stdout'?Buffer.concat(chunks):null}):reject(Object.assign(new Error('FFmpeg could not analyse this recording.'),{status:422,log:log.slice(-400)})));
-});
+  if(await ended(child)!==0)throw Object.assign(new Error('FFmpeg could not analyse this recording.'),{status:422,log:log.slice(-400)});
+  return {log,data:collect==='stdout'?Buffer.concat(chunks):null};
+}
 
 /** Peak outline: the loudest sample in each of `buckets` equal slices, 0..1, from a 4 kHz mono decode. */
 export function peaksFrom(pcm,buckets=PEAK_BUCKETS){

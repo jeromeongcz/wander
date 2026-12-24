@@ -3,6 +3,9 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import {moodsOf,pickSong} from '../app/shared/auto-music.ts';
 import {composeMusic,musicFile} from '../app/server/audio/own-music.mjs';
+import {createAutoMusic} from '../app/server/audio/auto-music.mjs';
+import {MUSIC_MAX_BYTES} from '../app/server/music.mjs';
+import {DatabaseSync} from 'node:sqlite';
 
 const song=(id,moods,filipino=false)=>({id,name:id,moods,filipino,credit:'',duration:60});
 test('a song follows the story: its mood, its language, and not the one used last time',()=>{
@@ -26,4 +29,17 @@ test('music the app makes is steady, unclipped and the same every time',()=>{
   assert.ok(deep(bar*4)>deep(bar*4+60/112*1.3)*1.5);
   assert.notDeepEqual(composeMusic({seed:1,seconds:12}).samples,composeMusic({seed:2,seconds:12}).samples);
   const file=musicFile({mood:'calm',seconds:12});assert.equal(file.toString('ascii',0,4),'RIFF');assert.equal(file.readUInt32LE(4),file.length-8);
+});
+test('a song too large for a video is never chosen, and cannot be marked for automatic music',async()=>{
+  const db=new DatabaseSync(':memory:'),store={exec:q=>db.exec(q),get:(q,...a)=>db.prepare(q).get(...a),all:(q,...a)=>db.prepare(q).all(...a),run:(q,...a)=>db.prepare(q).run(...a)};
+  db.exec(`CREATE TABLE projects(id TEXT PRIMARY KEY,premise TEXT);INSERT INTO projects VALUES('p','a sad story');CREATE TABLE audio_placements(project_id TEXT,scope TEXT);
+    CREATE TABLE assets(id TEXT PRIMARY KEY,name TEXT,mime TEXT,bytes INTEGER);CREATE TABLE audio_library(id TEXT PRIMARY KEY,duration REAL,status TEXT);
+    INSERT INTO assets VALUES('big','Long.wav','audio/wav',${MUSIC_MAX_BYTES+1});INSERT INTO audio_library VALUES('big',900,'ready')`);
+  const taken=[],auto=createAutoMusic({store,media:'unused',publish(){},creative:{read:()=>({draft:{title:'t',logline:'sad',storyArc:'',scenes:[]},config:{language:'English'}})},
+    music:{get:()=>null,upload:async(_id,{name})=>{taken.push(name);return {name};}}});
+  assert.throws(()=>auto.tag('big',{moods:['sad']}),/128 MB/);
+  // Marked before there was a check.
+  store.run("INSERT INTO music_tags VALUES ('big',0,'[\"sad\"]','',1)");
+  assert.equal((await auto.choose('p')).own,true);assert.match(taken[0],/Made by WanderHub/);
+  assert.deepEqual(auto.tag('big',{moods:[]}).moods,[],'its mark can still be taken off');
 });

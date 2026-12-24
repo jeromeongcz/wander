@@ -66,10 +66,10 @@ export function createMixer({ library, media, publish = () => {}, store }) {
           rights: { statement: rights.statement.trim(), confirmedAt }, loudness: { lufs: after.lufs, truePeak: after.truePeak } });
         jobs.endJob(jobId, 'completed', 'Finished', null, 6);
       } catch (error) {
-        await rm(output, { force: true });
+        await rm(output, { force: true }).catch(() => {});
         if (controller.signal.aborted) jobs.endJob(jobId, 'cancelled', 'Cancelled', null);
         else jobs.endJob(jobId, 'failed', 'Mixing failed', String(error.message ?? 'The audio could not be mixed.').slice(0, 300));
-      } finally { await rm(pre, { force: true }); active = null; publish(); }
+      } finally { await rm(pre, { force: true }).catch(() => {}); active = null; publish(); }
     })();
     return { jobId };
   }

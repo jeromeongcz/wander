@@ -102,6 +102,8 @@ export function createAutopilot({store,creative,sequences,shotLook,teaserPick,ex
     return {ok:row?.state==='completed',detail:row?.detail??''};
   }
   async function media(ctx,start){await quiet(ctx);const begun=await start();return begun?.id?finished(ctx,'jobs',begun.id):null;}
+  /** Audio jobs for these lines. One job takes up to 100. */
+  async function lines(ctx,rows,start){let row=null;for(let i=0;i<rows.length;i+=100)row=await media(ctx,()=>start(rows.slice(i,i+100).map(a=>a.id)));return row;}
   const edit=(ctx,change)=>{const c=read(ctx.id),draft=change(structuredClone(c.draft));return draft?creative.saveDraft(ctx.id,{version:c.version,draft}):c;};
 
   /** Gives every scene and shot room for its words: first by sharing seconds, then with a longer video. */
@@ -182,11 +184,11 @@ export function createAutopilot({store,creative,sequences,shotLook,teaserPick,ex
   const sheetOf=ctx=>sequences.inspect(ctx.id);
   async function voices(ctx){
     for(const v of sheetOf(ctx).sharedVoices??[])try{sequences.setVoice(ctx.id,{sequenceId:v.sequenceId,voice:v.voice});}catch{/* the shared voice still works */}
-    let row=null;const left=()=>sheetOf(ctx).audio.filter(a=>!a.hasAudio&&!a.pending).length;
-    for(let tries=0;tries<2&&left();tries++){
-      say(ctx,`Recording ${left()} ${left()===1?'line':'lines'}`);row=await media(ctx,()=>sequences.prepareAudio(ctx.id,{}));
+    let row=null;const left=()=>sheetOf(ctx).audio.filter(a=>!a.hasAudio&&!a.pending);
+    for(let tries=0,todo=left();tries<2&&todo.length;tries++,todo=left()){
+      say(ctx,`Recording ${todo.length} ${todo.length===1?'line':'lines'}`);row=await lines(ctx,todo,sequenceIds=>sequences.prepareAudio(ctx.id,{sequenceIds}));
     }
-    if(left())throw new Stop('Some lines could not be recorded: '+(row?.detail??'the voice did not answer.'));
+    if(left().length)throw new Stop('Some lines could not be recorded: '+(row?.detail??'the voice did not answer.'));
   }
   /** Moves seconds to the shots whose recordings are still too long. The video keeps its length. False when there is no time to give. */
   function giveTime(ctx){
@@ -214,7 +216,8 @@ export function createAutopilot({store,creative,sequences,shotLook,teaserPick,ex
     return moved;
   }
   async function trim(ctx){
-    if(sheetOf(ctx).audio.some(a=>a.pending&&!a.pending.trimmed)){say(ctx,'Trimming silence');await media(ctx,()=>sequences.fitAudio(ctx.id,{waiting:true}));}
+    const untrimmed=sheetOf(ctx).audio.filter(a=>['narration','dialogue'].includes(a.kind)&&a.pending&&!a.pending.trimmed);
+    if(untrimmed.length){say(ctx,'Trimming silence');await lines(ctx,untrimmed,sequenceIds=>sequences.fitAudio(ctx.id,{waiting:true,sequenceIds}));}
     await quiet(ctx);
     for(const a of sheetOf(ctx).audio)if(a.pending)sequences.acceptAudio(ctx.id,{sequenceId:a.id,assetId:a.pending.assetId});
     await fitLong(ctx);
@@ -222,7 +225,7 @@ export function createAutopilot({store,creative,sequences,shotLook,teaserPick,ex
   /** Makes every approved line fit: a little less silence, a little faster, then more time for its shot. */
   async function fitLong(ctx){
     const long=()=>sheetOf(ctx).audio.filter(a=>a.hasAudio&&a.overlong);if(!long().length)return;
-    say(ctx,'Fitting the voices to their shots');await media(ctx,()=>sequences.fitAudio(ctx.id,{auto:true}));
+    say(ctx,'Fitting the voices to their shots');await lines(ctx,long(),sequenceIds=>sequences.fitAudio(ctx.id,{auto:true,sequenceIds}));
     for(let tries=0;tries<3&&long().length;tries++){await quiet(ctx);say(ctx,'Giving long lines more time');if(!giveTime(ctx))break;}
     const left=long();
     if(left.length)throw new Stop(`${left.length} voice ${left.length===1?'line is':'lines are'} too long for the video (${left.slice(0,3).map(a=>a.title).join(', ')}). Shorten the words or make the video longer, then press Continue.`);

@@ -60,7 +60,7 @@ export async function createExporter({store,dir,media,publish,motion,sound,creat
       created INTEGER NOT NULL,seen INTEGER NOT NULL DEFAULT 0);
   `);
   const active=new Map();
-  let closing=false;
+  let closing=false,waiting=null;
   const note=(job,title,detail)=>run('INSERT INTO export_notices VALUES (?,?,?,?,?,0)',randomUUID(),job,title,detail,Date.now());
   const baseAsset=id=>id?get('SELECT id,mime FROM assets WHERE id=?',id):null;
   const exportRow=id=>get('SELECT * FROM export_jobs WHERE id=?',id);
@@ -148,8 +148,13 @@ export async function createExporter({store,dir,media,publish,motion,sound,creat
       });
       publish();queueMicrotask(kick);return;
     }
-    // Another media job may hold the shared heavy-job lock; the export stays queued until it finishes.
-    if(lock&&!lock.acquire('export',row.id))return;
+    // Another media job, here or in another workspace, may hold the shared heavy-job lock. The export stays queued and looks again by itself.
+    if(lock&&!lock.acquire('export',row.id)){
+      waiting??=setTimeout(()=>{waiting=null;kick();},2000).unref();
+      return;
+    }
+    // Some steps, such as checking the finished file, are quiet for longer than the lock lasts.
+    const heartbeat=setInterval(()=>lock?.beat(job),10_000);heartbeat.unref();
     const controller=new AbortController();
     run("UPDATE export_jobs SET state='running',stage='Preparing export',updated=? WHERE id=?",Date.now(),job);
     const task={controller,promise:null};
@@ -192,7 +197,7 @@ export async function createExporter({store,dir,media,publish,motion,sound,creat
       }finally{
         if(!finished){await rm(final,{force:true}).catch(()=>{});await rm(subtitle,{force:true}).catch(()=>{});}
         if(lease)await rm(lease,{recursive:true,force:true}).catch(()=>{});
-        lock?.release(job);active.delete(job);publish();kick();
+        clearInterval(heartbeat);lock?.release(job);active.delete(job);publish();kick();
       }
     })();
   }
@@ -222,6 +227,16 @@ export async function createExporter({store,dir,media,publish,motion,sound,creat
     else throw err(409,'This control is not supported for the current job state.');
     publish();kick();return {id};
   }
+  // The sound over the video and the teaser of each finished export. Its saved plan never changes, so it is read once.
+  const masters=new Map();
+  function masterOf(id){
+    if(!masters.has(id)){
+      const {scenes,masterSound}=parse(get('SELECT manifest FROM export_plans WHERE job_id=?',id).manifest),teaser=scenes.find(s=>s.teaser);
+      // An export from before the teaser's shot was saved only says that it has one.
+      masters.set(id,{sceneIds:[...new Set(scenes.map(s=>s.sceneId).filter(Boolean))],sound:masterSound,teaser:teaser?teaser.shotId??true:null});
+    }
+    return masters.get(id);
+  }
   function stats(){
     const items=all(`SELECT j.*,p.priority,p.parent_id,(p.job_id IS NOT NULL) AS saved_plan
       FROM export_jobs j LEFT JOIN export_plans p ON p.job_id=j.id ORDER BY j.created DESC,j.rowid DESC LIMIT 150`)
@@ -235,7 +250,8 @@ export async function createExporter({store,dir,media,publish,motion,sound,creat
         if(result)try{
           const sequenceProject=sequences?.has(j.project_id);
           sequenceStale=!!((sequenceProject||result.sequenceVersion)&&
-            (!sequenceProject||!result.sequenceVersion||result.sequenceVersion!==sequences.exportVersion(j.project_id,options.sceneId,options)));
+            (!sequenceProject||!result.sequenceVersion||result.sequenceVersion!==sequences.exportVersion(j.project_id,options.sceneId,options)||
+              !sequences.sameMaster(j.project_id,options.sceneId,masterOf(j.id))));
         }catch{sequenceStale=true;}
         return {...j,options,result,sequenceStale};
       });
