@@ -1,4 +1,4 @@
-## 2026-12-24: Background music is kept in Audio Mixing (branch feature/music-in-audio-mixing, not merged)
+## 2026-12-24: Background music is kept in Audio Mixing (merged 2026-12-24)
 
 - The background music panel is gone from Video Production. The track under the whole video is now the first row of Audio Mixing in Scene Production, with its volume, start, end, fades, repeat and "lower while people speak". Saved music and its settings are unchanged, and changing them keeps shot approvals.
 - New music is added with "Add / upload music". Such a placement neither repeats nor gives way to speech; only the track Create with AI chooses, or one saved before, does. The old upload and replace controls are gone.
