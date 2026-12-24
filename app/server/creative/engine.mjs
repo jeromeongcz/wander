@@ -7,7 +7,8 @@ import {canConfirmStill,stillDecisionBasis,missingMotionDirection} from '../../s
 import {followSelection} from './follow-selection.mjs';
 import {knownWorld} from '../../shared/stick3d/looks.mjs';
 import {renderingStyles} from '../../shared/image-generation-v2.ts';
-import {restyledDraft,plannedShotRefinement,confirmSavedScenePlans,narrativeSchema,scenePlanningSchema,narrativePrompt,scenePlanningPrompt,legacyScenePlanningPrompt,compileNarrative,compileScene,proposeSceneSpeechAllocations,stagedStatus,retainStaging,approveNarrative,scriptFingerprint,recoverNarrativeOutline,missingNarrativeContext,missingNarrativeSchema,missingNarrativePrompt,compileMissingNarrative,cutawayContext,cutawayPrompt,cutawaySchema,compileCutaways,reviewExistingScene,assertSceneSpeech} from './staged.mjs';
+import {joinSpeakers} from '../../shared/group-speaker.ts';
+import {sceneBasis,restyledDraft,plannedShotRefinement,confirmSavedScenePlans,narrativeSchema,scenePlanningSchema,narrativePrompt,scenePlanningPrompt,legacyScenePlanningPrompt,compileNarrative,compileScene,proposeSceneSpeechAllocations,stagedStatus,retainStaging,approveNarrative,scriptFingerprint,recoverNarrativeOutline,missingNarrativeContext,missingNarrativeSchema,missingNarrativePrompt,compileMissingNarrative,cutawayContext,cutawayPrompt,cutawaySchema,compileCutaways,reviewExistingScene,assertSceneSpeech} from './staged.mjs';
 import {proposeLegacyRecovery} from './recovery-proposals.mjs';
 import {validateBeforeNormalization} from './validation-rules.mjs';
 import {repairCandidates,scopedRepair,reviewRepairResults,mergeRepairQueue} from './scoped-repair.mjs';
@@ -326,8 +327,15 @@ export function createCreative({store,publish,adapters=createProviders(),seriesC
     // the approved draft, before normalization, so a changed narration is refused rather than silently restored.
     if(c.approved&&!sceneScopedChange(c.draft,body.draft))throw error(409,'Unlock the approved plan before editing.');
     const narrativeEdited=!!c.draft?.stagedPlanning&&scriptFingerprint(c.draft,p,c.config)!==scriptFingerprint(validated,p,c.config);
-    if(narrativeEdited&&c.staging?.scriptApproved)throw error(409,'Unlock the approved script before changing its narrative. Existing scene plans and media will be kept.');
+    // Taking out a "character" that is only others speaking together changes no words, so the script and its scene plans stay approved.
+    const joined=narrativeEdited&&c.draft.characters.filter(x=>!validated.characters.some(y=>y.name===x.name)).reduce((d,x)=>joinSpeakers(d,x.name),c.draft);
+    const sameWords=!!joined&&joined!==c.draft&&scriptFingerprint(joined,p,c.config)===scriptFingerprint(validated,p,c.config);
+    if(narrativeEdited&&!sameWords&&c.staging?.scriptApproved)throw error(409,'Unlock the approved script before changing its narrative. Existing scene plans and media will be kept.');
     const draft=retainStaging(c.draft,guardVisual(c.draft,validatePlan(narrativeEdited?validated:synchronizeSpeech(c.draft,validated,error),c.config,p.kind,false,opts)));
+    if(sameWords&&c.staging?.scriptApproved){
+      draft.stagedPlanning.approvedScript=scriptFingerprint(draft,p,c.config);
+      for(const s of draft.scenes)if(c.staging.scenes.some(x=>x.id===s.production?.id&&x.planned))draft.stagedPlanning.planned[s.production.id]=sceneBasis(draft,s,p,c.config);
+    }
     if(draft.stagedPlanning){
       // Existing incomplete states may be repaired individually; do not introduce new placeholders.
       const previous=new Set(invalidArtworkStates(c.draft).map(x=>JSON.stringify(x)));

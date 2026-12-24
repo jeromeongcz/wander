@@ -1,3 +1,9 @@
+## 2026-12-24: People speaking a line together are not a new character (branch feature/group-speakers, not merged)
+
+- A story line whose speaker was written as "Nico, Mila, at Romy" made a fourth character with no appearance. Joined names (comma, and, at, &, /) and words such as Lahat or Everyone now give the line to the first of the known people it names, and all of them are in the scene. A line has one voice, so they are not heard as a chorus.
+- A project that already has such a character shows Join them on its card in Visual Identity. It is taken out after a save; an approved script and its scene plans stay approved, because no words change. Not offered once a planned shot draws it.
+- Checked with dialogue-references, group-speaker-server and the staged creative tests, and on a copy of the project where it was found.
+
 ## 2026-12-24: What unlocks Video Production, as a checklist, and Check shots (merged 2026-12-24)
 
 - Video Production opens when every shot is approved. A shot can be approved once its references are approved, its sound is recorded, approved and fits, and its motion was watched. Four boxes above Scenes count references, recordings and shots with the same rule as the lock, say what is next, and open the right tab.

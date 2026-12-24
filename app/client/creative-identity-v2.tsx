@@ -1,3 +1,4 @@
+import {joinSpeakers,joinedMembers} from '../shared/group-speaker.ts';
 import { useState } from 'react';
 import { Check, ChevronDown, Lock, Mountain, Package, Palette, Plus, Sparkles, SwatchBook, Trash2, Unlock, Users } from 'lucide-react';
 import type { Draft, Profile } from '../shared/creative.ts';
@@ -79,13 +80,16 @@ export function VisualIdentity({draft,change,library,disabled,refine,history,res
             const included=kind==='character'?scene.characters.includes(item.name):kind==='environment'?scene.environment===item.name:shots.length>0;
             return included?[{title:scene.title,shots:shots.map(q=>q.title)}]:[];
           });
+          // Several people speaking one line together are not a person of their own.
+          const members=kind==='character'&&!spec.locked?joinedMembers(draft,item.name):[];
           const editSpec=(updateSpec:Partial<VisualSpec>)=>update(kind,i,p=>'id' in p?{...p,...updateSpec}:{...p,identity:{...spec,...updateSpec}});
           const picture=library.find(x=>spec.referenceIds.includes(x.id)&&x.mime.startsWith('image/'));
           return <details key={spec.id} className={'vi-card '+stateOf(spec)}><summary>
             <span className="vi-avatar" aria-hidden="true">{picture?<img src={'/api/assets/'+picture.asset_id} alt="" loading="lazy"/>:item.name.trim().charAt(0).toUpperCase()||'?'}</span>
-            <span className="vi-title"><strong>{item.name}</strong><small>{item.description||'No description yet'}</small></span>
-            {kind==='character'&&!!missingAppearance(spec.fields).length&&<span className="vi-pill missing" title="Review & Approval is blocked until these are filled">Needs {missingAppearance(spec.fields).join(', ')}</span>}
-            <StatePill spec={spec}/><button type="button" className={spec.approved?'subtle vi-quick':'primary vi-quick'} disabled={spec.locked} title={spec.locked?'Unlock to change its approval':undefined} onClick={e=>{e.preventDefault();e.stopPropagation();editSpec({approved:!spec.approved});}}>{spec.approved?'Revoke':'Approve'}</button><ChevronDown size={16} className="vi-chevron"/></summary>
+            <span className="vi-title"><strong>{item.name}</strong><small>{members.length?`${members.length} people speaking together. ${members[0]} will say the line.`:item.description||'No description yet'}</small></span>
+            {members.length>0&&<button type="button" className="primary vi-quick" onClick={e=>{e.preventDefault();e.stopPropagation();change(joinSpeakers(draft,item.name));}}>Join them</button>}
+            {!members.length&&kind==='character'&&!!missingAppearance(spec.fields).length&&<span className="vi-pill missing" title="Review & Approval is blocked until these are filled">Needs {missingAppearance(spec.fields).join(', ')}</span>}
+            {!members.length&&<><StatePill spec={spec}/><button type="button" className={spec.approved?'subtle vi-quick':'primary vi-quick'} disabled={spec.locked} title={spec.locked?'Unlock to change its approval':undefined} onClick={e=>{e.preventDefault();e.stopPropagation();editSpec({approved:!spec.approved});}}>{spec.approved?'Revoke':'Approve'}</button></>}<ChevronDown size={16} className="vi-chevron"/></summary>
             <div className="vi-body">
             <fieldset className="form" disabled={spec.locked}><legend>{kind} identity</legend>
               <label>Name<input maxLength={70} value={item.name} onChange={e=>update(kind,i,p=>({...p,name:e.target.value}))}/></label>
