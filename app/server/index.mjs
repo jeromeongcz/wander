@@ -1012,6 +1012,8 @@ export async function start({port=4318, dir=join(mainDir,'workspace'), developme
     if(autoRoute&&method==='GET'&&!autoRoute[2])return reply(res,200,autopilot.estimate(autoRoute[1]));
     if(autoRoute&&method==='POST')return autoRoute[2]?reply(res,200,autopilot.cancel(autoRoute[1])):reply(res,202,autopilot.start(autoRoute[1],await jsonBody(req,1_000)));
     if(method==='GET'&&p==='/api/music-tags')return reply(res,200,autoMusic.list());
+    const fitRoute=idRoute('projects','/fit-voices').exec(p);
+    if(method==='POST'&&fitRoute){await jsonBody(req,1_000);return reply(res,200,await autopilot.fitVoices(fitRoute[1]));}
     const tagRoute=idRoute('assets','/music').exec(p);
     if(method==='POST'&&tagRoute)return reply(res,200,autoMusic.tag(tagRoute[1],await jsonBody(req,2_000)));
     const lookRoute=idRoute('projects','/shot-look').exec(p);
@@ -1033,12 +1035,13 @@ export async function start({port=4318, dir=join(mainDir,'workspace'), developme
     }
     const seqRoute=idRoute('projects','/sequences').exec(p);
     if(method==='GET'&&seqRoute)return reply(res,200,sequences.inspect(seqRoute[1],{fps:url.searchParams.has('fps')?Number(url.searchParams.get('fps')):undefined}));
-    const seqAction=idRoute('projects','/sequences/(prepare|approve-frames|audio|audio-restore|audio-accept|audio-discard|audio-fit|narration-words|voice-delivery|voice-audition|voice-profile|cue-direction|fix-timing|source-align|source-windows|source-apply|source-clear|audio-levels|audio-placement|audio-placement-remove|stick-sounds|stick-stage|artwork-style|audio-mix|caption-style|caption-cues|voice|voice-override|voice-upgrade|preview|confirm-shot-motion|approve-shots|adjust-motion|attach-layer|landmarks|disable-mouth|production-assets|output-rate|visual-review)').exec(p);
+    const seqAction=idRoute('projects','/sequences/(prepare|approve-frames|audio|audio-restore|audio-accept|audio-discard|audio-fit|narration-words|voice-delivery|voice-audition|voice-profile|cue-direction|fix-timing|source-align|source-windows|source-apply|source-clear|audio-levels|audio-placement|audio-placement-remove|stick-sounds|stick-stage|artwork-style|audio-mix|caption-style|caption-cues|voice|voice-override|voice-upgrade|preview|confirm-shot-motion|approve-shots|approve-all-shots|adjust-motion|attach-layer|landmarks|disable-mouth|production-assets|output-rate|visual-review)').exec(p);
     if(method==='POST'&&seqAction){
-      const body=await jsonBody(req,seqAction[2]==='approve-shots'?104_000:16_384);
+      const body=await jsonBody(req,['approve-shots','approve-all-shots'].includes(seqAction[2])?104_000:16_384);
       if(seqAction[2]==='visual-review')return reply(res,200,sequences.saveVisualReview(seqAction[1],body));
       if(seqAction[2]==='production-assets')return reply(res,200,sequences.requiredReferenceList(seqAction[1],body));
       if(seqAction[2]==='confirm-shot-motion')return reply(res,200,sequences.confirmShotMotion(seqAction[1],body));
+      if(seqAction[2]==='approve-all-shots')return reply(res,200,sequences.approveAllShots(seqAction[1],body));
       if(seqAction[2]==='approve-shots')return reply(res,200,sequences.approveShots(seqAction[1],body));
       if(seqAction[2]==='output-rate')return reply(res,200,sequences.setOutputRate(seqAction[1],body));
       if(seqAction[2]==='adjust-motion')return reply(res,200,sequences.adjustMotion(seqAction[1],body));

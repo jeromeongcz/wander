@@ -46,7 +46,7 @@ export function ClonedNarrationCard({production,open}:{production:Production;/**
   }).filter(group=>group.shots.length);
   const approveAll=()=>setAsking({title:`Approve all ${waiting.length} lines?`,confirm:`Approve all ${waiting.length}`,
     lines:[`${long} of them ${long===1?'runs':'run'} longer than their time. They are kept at their full length, and the video can’t be exported until you give those lines more time or shorten their words.`,'The recordings they replace stay in each line’s history.'],
-    run:()=>void approve(waiting)});
+    run:()=>void act('Approving every recording','/audio-accept',{all:true})});
   return <>{!open&&(cloned.length>0||upgrades.length>0)&&<section className="cloned-card" aria-label="Cloned narration">
     {upgrades.map(offer=><div key={offer.from} className="cloned-upgrade" role="group" aria-label={`Newer version of ${offer.name}`}>
       <h4>You approved a newer {offer.name}</h4>

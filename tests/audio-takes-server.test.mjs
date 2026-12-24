@@ -183,4 +183,7 @@ test('regenerate speaks lines that already have a recording, and skips lines wai
   if(made.state==='completed'){assert.notEqual(after.pending.assetId,earlier);assert.ok(after.versions.some(v=>v.assetId===earlier),'the earlier take is kept');}
   else assert.equal(after.pending.assetId,earlier,'if nothing could be spoken, the waiting take stays');
   assert.equal(after.assetId,before.assetId,'the recording in the video is untouched');
+  // Every waiting recording can be approved at once.
+  const all=await f.post(setup.scope+'/audio-accept',{all:true});assert.equal(all.status,200,JSON.stringify(all.body));const now=await cue(id);assert.equal(now.assetId,after.pending.assetId);assert.equal(now.pending,null);
+  assert.equal((await f.post(setup.scope+'/audio-accept',{all:true})).status,409);
 });

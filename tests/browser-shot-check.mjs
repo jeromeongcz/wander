@@ -21,7 +21,7 @@ test('shots are checked, looked at by the AI and passed on to Video Production',
   await line('Every shot is approved').getByText('2 to fix').waitFor();await line('Every scene plays').getByText('Passed').waitFor();await line('face is in the frame').getByText('Passed').waitFor();
   assert.equal(await popup.getByRole('button',{name:'Continue to Video Production'}).isDisabled(),true);await shot('locked');
   // Everything is put right inside the popup: the shot is watched and approved there, and the next one follows.
-  await line('Every shot is approved').locator('summary').click();await line('Every shot is approved').getByRole('button',{name:'Review them one by one'}).click();
+  await line('Every shot is approved').locator('summary').click();await line('Every shot is approved').getByRole('button',{name:'Review one by one'}).click();
   const one=page.locator('dialog.check-popup'),approve=one.getByRole('button',{name:'Approve shot'}),state=async()=>(await f.ok(`/projects/${f.id}/sequences`)).approvals.shots.map(q=>q.approved);
   await one.getByRole('heading',{name:'Scene 1 · Shot 1'}).waitFor();await approve.click();await shot('approve');await one.getByRole('heading',{name:'Scene 1 · Shot 2'}).waitFor();assert.deepEqual(await state(),[true,false]);
   await one.getByRole('button',{name:'Back to the list'}).click();await line('Every shot is approved').getByText('1 to fix').waitFor();await line('face is in the frame').getByText('Passed').waitFor();
@@ -48,7 +48,10 @@ test('shots are checked, looked at by the AI and passed on to Video Production',
   await popup.getByRole('button',{name:'Close',exact:true}).first().click();
 
   // The last approval unlocks Video Production; the check still holds, so Continue goes straight through. A change asks for it again.
-  await bar.getByRole('button',{name:'Check shots'}).click();await line('Every shot is approved').locator('summary').click();await line('Every shot is approved').getByRole('button',{name:'Review',exact:true}).click();await approve.click();
+  await bar.getByRole('button',{name:'Check shots'}).click();await line('Every shot is approved').locator('summary').click();
+  // Or all at once, after one question, without watching any of them.
+  await line('Every shot is approved').getByRole('button',{name:'Approve all 1'}).click();const sure=page.getByRole('dialog',{name:'Approve 1 shot without watching?'});await sure.getByRole('button',{name:'Cancel'}).click();assert.deepEqual(await state(),[true,false]);
+  await line('Every shot is approved').getByRole('button',{name:'Approve all 1'}).click();await sure.getByRole('button',{name:'Approve all'}).click();
   await popup.getByText('Everything that must pass has passed.').waitFor();await shot('passed');assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true);
   await popup.getByRole('button',{name:'Close',exact:true}).first().click();await go.click();await page.getByRole('region',{name:'Video Production actions'}).waitFor();assert.equal(await popup.count(),0,'a check that still holds is not asked for again');
   assert.deepEqual(errors,[]);

@@ -63,7 +63,7 @@ export function createAutopilot({store,creative,sequences,shotLook,exporter,gate
   }
 
   const save=(ctx,values)=>{
-    Object.assign(ctx,values);
+    Object.assign(ctx,values);if(ctx.byHand)return;
     run('UPDATE autopilot_runs SET step=?,detail=?,requests=?,log=?,export_id=?,updated=? WHERE project_id=?',ctx.step,ctx.detail,ctx.requests,JSON.stringify(ctx.log.slice(-60)),ctx.exportId??null,Date.now(),ctx.id);publish();
   };
   const say=(ctx,detail)=>save(ctx,{detail});
@@ -217,6 +217,10 @@ export function createAutopilot({store,creative,sequences,shotLook,exporter,gate
     if(sheetOf(ctx).audio.some(a=>a.pending&&!a.pending.trimmed)){say(ctx,'Trimming silence');await media(ctx,()=>sequences.fitAudio(ctx.id,{waiting:true}));}
     await quiet(ctx);
     for(const a of sheetOf(ctx).audio)if(a.pending)sequences.acceptAudio(ctx.id,{sequenceId:a.id,assetId:a.pending.assetId});
+    await fitLong(ctx);
+  }
+  /** Makes every approved line fit: a little less silence, a little faster, then more time for its shot. */
+  async function fitLong(ctx){
     const long=()=>sheetOf(ctx).audio.filter(a=>a.hasAudio&&a.overlong);if(!long().length)return;
     say(ctx,'Fitting the voices to their shots');await media(ctx,()=>sequences.fitAudio(ctx.id,{auto:true}));
     for(let tries=0;tries<3&&long().length;tries++){await quiet(ctx);say(ctx,'Giving long lines more time');if(!giveTime(ctx))break;}
@@ -325,12 +329,19 @@ export function createAutopilot({store,creative,sequences,shotLook,exporter,gate
     })();
     return {started:true};
   }
+  /** The same fitting for someone working by hand. */
+  async function fitVoices(id){
+    if(active.has(id))throw error(409,'This video is being made. Wait for it, or cancel it first.');
+    const ctx={id,byHand:true,signal:new AbortController().signal,step:'trim',detail:'',requests:0,budget:0,log:[],job:null};
+    try{await fitLong(ctx);}catch(e){throw e instanceof Stop?error(409,e.message.replace(', then press Continue','')):e;}
+    return {message:'Every voice line fits its shot. Shots whose length changed need approving again.'};
+  }
   function cancel(id){
     const task=active.get(id);if(!task)return {cancelled:false};
     const job=task.ctx.job;task.controller.abort();
     if(job)creative.cancel(job)||sequences.cancel(job)||exporter.cancel(job);
     return {cancelled:true};
   }
-  return {estimate,start,cancel,running:id=>active.has(id),list:()=>all('SELECT * FROM autopilot_runs ORDER BY updated DESC').map(view),
+  return {estimate,start,cancel,fitVoices,running:id=>active.has(id),list:()=>all('SELECT * FROM autopilot_runs ORDER BY updated DESC').map(view),
     async close(){for(const t of active.values())t.controller.abort();await Promise.allSettled([...active.values()].map(t=>t.promise));}};
 }

@@ -23,7 +23,7 @@ const planLines=new Set<LineId>(['scenes','references','recorded','fits','approv
 const message=(e:unknown,fallback:string)=>e instanceof Error?e.message:fallback;
 
 export function ShotCheck({production,ask,references}:{production:Production;ask:CheckAsk;references?:ReferenceDesk}){
-  const {project,base,fps,planning,sheet,setScene,setShot,onPlanShots,reload,busy,act}=production;
+  const {project,base,fps,planning,sheet,setScene,setShot,onPlanShots,reload,busy,act,setAsking}=production;
   const [saved,setSaved]=useRemembered<CheckResult|null>(project.id+'.shotCheck',null,v=>!!v&&Array.isArray((v as CheckResult).findings));
   const [work,setWork]=useState<{label:string;done:number;total:number}|null>(null),[error,setError]=useState('');
   const [look,setLook]=useState<Look|null>(null),[lookError,setLookError]=useState(''),[confirming,setConfirming]=useState(false),[sending,setSending]=useState('');
@@ -81,9 +81,14 @@ export function ShotCheck({production,ask,references}:{production:Production;ask
   /** What can be done about a whole line at once. */
   const together=(id:LineId)=>{
     if(id==='fits'&&plan.some(f=>f.line==='fits'&&f.cueId)){const waiting=sheet.audio.some(a=>a.pending?.overlong&&!a.pending.trimmed),kept=sheet.audio.some(a=>a.hasAudio&&a.overlong&&!a.pending);
-      return waiting||kept?<button type="button" className="primary" disabled={busy} onClick={()=>void act(waiting?'Trimming silence':'Fitting the lines','/audio-fit',waiting?{waiting:true}:{auto:true})}>{waiting?'Trim silence from the waiting lines':'Fit every line automatically'}</button>:null;}
-    if(id==='recorded'||id==='references'){const first=plan.find(f=>f.line===id);return first&&plan.filter(f=>f.line===id).length>1?<button type="button" className="primary" onClick={()=>fix({...first,sceneId:undefined,shotId:undefined,text:id==='recorded'?'Hear the new recordings and approve them.':'Look at each reference and approve it.'})}>{id==='recorded'?'Hear and approve them here':'See and approve them here'}</button>:null;}
-    if(id==='approved'){const first=sheet.approvals.shots.find(q=>q.ready&&!q.approved);return first?<button type="button" className="primary" onClick={()=>fix({line:'approved',tab:'Motion & Animation',sceneId:first.sceneId,shotId:first.id,text:shotLabel(sheet,first.id)})}>Review them one by one</button>:null;}
+      return waiting||kept?<button type="button" className="primary" disabled={busy} onClick={()=>void act(waiting?'Trimming silence':'Fitting the lines to their shots',waiting?'/audio-fit':'/projects/'+project.id+'/fit-voices',waiting?{waiting:true}:{})}>{waiting?'Trim silence from the waiting lines':'Fit every line automatically'}</button>:null;}
+    if(id==='references'){const first=plan.find(f=>f.line===id);return first?<button type="button" className="primary" onClick={()=>fix({...first,sceneId:undefined,shotId:undefined,text:'Look at each reference and approve it.'})}>See and approve them here</button>:null;}
+    if(id==='recorded'){const first=plan.find(f=>f.line===id),waiting=sheet.audio.filter(a=>a.pending).length;
+      return first?<>{waiting>0&&<button type="button" className="primary" disabled={busy} onClick={()=>void act('Approving every recording','/audio-accept',{all:true})}>Approve all {waiting}</button>}<button type="button" onClick={()=>fix({...first,sceneId:undefined,shotId:undefined,text:'Hear the new recordings and approve them.'})}>Hear them here</button></>:null;}
+    if(id==='approved'){const ready=sheet.approvals.shots.filter(q=>q.ready),open=ready.filter(q=>!q.approved),first=open[0];
+      return first?<><button type="button" className="primary" disabled={busy} onClick={()=>setAsking({title:`Approve ${open.length} ${open.length===1?'shot':'shots'} without watching?`,confirm:'Approve all',lines:['Every shot that is ready is approved as it is now.','You can still watch the whole video before you export it.'],
+        run:()=>void act('Approving every shot','/approve-all-shots',{fps,expectedVersions:Object.fromEntries(ready.map(q=>[q.id,q.fingerprint]))})})}>Approve all {open.length}</button>
+        <button type="button" onClick={()=>fix({line:'approved',tab:'Motion & Animation',sceneId:first.sceneId,shotId:first.id,text:shotLabel(sheet,first.id)})}>Review one by one</button></>:null;}
     return null;
   };
   const row=(id:string,label:string,state:'todo'|'pass'|'fail'|'warn'|'skip',note:string,rows:React.ReactNode[],action?:React.ReactNode)=>{
