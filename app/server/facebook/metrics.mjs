@@ -26,8 +26,11 @@ export function createMetrics(graph){
   return {
     /** Null means Facebook gave no number. It is never shown as zero. */
     async video(id,token,{comments=null,reactions=null,reel=false}={}){
-      const m=await read(id+'/video_insights',videoNames,token,{},reel?'reel':'video'),actions=first(m,'total_video_stories_by_action_type','post_video_social_actions'),ms=count(first(m,'total_video_avg_time_watched','post_video_avg_time_watched'));
-      return {views:count(first(m,'total_video_views','fb_reels_total_plays','blue_reels_play_count')),avgSeconds:ms===null?null:ms/1000,retention:curve(first(m,'total_video_retention_graph','post_video_retention_graph')),
+      const views=m=>count(first(m,'total_video_views','fb_reels_total_plays','blue_reels_play_count'));let m=await read(id+'/video_insights',videoNames,token,{},reel?'reel':'video');
+      // A Reel that was posted elsewhere looks like any video and may have taught the wrong names. A video without views is asked by itself.
+      if(views(m)===null)m={...m,...await read(id+'/video_insights',videoNames,token,{},id)};
+      const actions=first(m,'total_video_stories_by_action_type','post_video_social_actions'),ms=count(first(m,'total_video_avg_time_watched','post_video_avg_time_watched'));
+      return {views:views(m),avgSeconds:ms===null?null:ms/1000,retention:curve(first(m,'total_video_retention_graph','post_video_retention_graph')),
         reactions:reactions??sum(first(m,'total_video_reactions_by_type_total','post_video_likes_by_reaction_type')),comments:comments??count(actions?.comment??actions?.COMMENT),shares:actions&&typeof actions==='object'?count(actions.share??actions.SHARE)??0:null};
     },
     async page(id,token){

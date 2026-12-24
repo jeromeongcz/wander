@@ -3,11 +3,12 @@ import test from 'node:test';
 import {readFile,readdir} from 'node:fs/promises';
 import {request as httpRequest} from 'node:http';
 import {join} from 'node:path';
+import {DatabaseSync} from 'node:sqlite';
 import {stickProject} from './helpers/stick-project.mjs';
 import {fakeRender} from './helpers/fake-render.mjs';
 import {fakeFacebook} from './helpers/fake-facebook.mjs';
 import {localDraft} from '../app/shared/publish.ts';
-import {autoDefault,biggestDrop,improvements,matchRule,needsPerson,quiet} from '../app/shared/socials.ts';
+import {asksNext,autoDefault,biggestDrop,improvements,matchRule,needsPerson,quiet} from '../app/shared/socials.ts';
 import {safeReply,replyPrompt} from '../app/server/facebook/socials.mjs';
 
 const secret='a'.repeat(32),MIN=60_000,HOUR=60*MIN,DAY=24*HOUR;
@@ -31,7 +32,9 @@ async function studio(t,{format='16:9',facebook={},connect=true,page='100',remot
   const post=async(kind,extra={})=>{const plan=await ok('check/'+f.id+(kind?'?kind='+kind:''));return api('post',{projectId:f.id,kind:plan.kind,basis:plan.basis,confirm:true,draft:false,...extra});};
   const settled=async()=>until(async()=>{const p=(await state()).posts[0];return p&&!['uploading','sending','processing'].includes(p.state)?p:null;},'post');
   const look=async()=>{await until(async()=>!(await ok('inbox')).reading,'reading');const before=fb.calls.length;await ok('inbox/look',{});await until(async()=>!(await ok('inbox')).reading&&fb.calls.length>before,'comments');return ok('inbox');};
-  return {f,fb,time,api,ok,state,login,ready,post,settled,look};
+  /** A video that was put on the Page elsewhere. */
+  const onPage=(id,more={})=>fb.videos.push({id,page:'100',title:'Video '+id,description:'A story',published:true,length:8,created_time:new Date(Date.now()-60_000).toISOString(),...more});
+  return {f,fb,time,api,ok,state,login,ready,post,settled,look,onPage};
 }
 const failed=async(answer,status,words)=>{const r=await answer;assert.equal(r.status,status,JSON.stringify(r.body));if(words)assert.match(JSON.stringify(r.body),words);};
 
@@ -62,6 +65,8 @@ test('another device is refused until the remote token is set; Facebook’s retu
   const remote=(path,method='GET')=>new Promise((done,no)=>{const r=httpRequest({host:'127.0.0.1',port,path,method,headers:{host:'studio.example.com',...(method==='POST'?{origin:'https://studio.example.com','x-wanderer':'1','content-type':'application/json'}:{})}},res=>{let b='';res.on('data',c=>b+=c);res.on('end',()=>done({status:res.statusCode,body:b}));});r.on('error',no);r.end(method==='POST'?'{}':undefined);});
   assert.equal((await remote('/api/facebook/connect','POST')).status,403);assert.match((await remote('/api/facebook/inbox')).body,/WANDERER_REMOTE_TOKEN/);
   const {url}=await s.ok('connect',{});assert.equal((await remote('/api/facebook/callback?code=good&state='+new URL(url).searchParams.get('state'))).status,200);
+  // What is refused there is not in the state of the app either.
+  await s.ok('page',{id:'100'});const theirs=await remote('/api/state');assert.equal(theirs.status,200);assert.doesNotMatch(theirs.body,/Lola Stories|999999/);assert.equal(JSON.parse(theirs.body).facebook.connected,false);assert.equal((await s.state()).page.name,'Lola Stories');
 });
 test('a video is posted once with its text, footer and subtitles, and a second time only when confirmed',async t=>{
   const s=await studio(t);
@@ -104,7 +109,7 @@ test('comments: read, replied to once, hidden and deleted; names stay out of Wan
   assert.equal((await s.ok('comments/'+c.id+'/reply',{text:'Bukas po!'})).state,'sent');box=await s.ok('inbox');assert.equal(box.comments.find(x=>x.id===c.id).state,'answered');assert.equal(s.fb.writes('/comments').length,1);
   // The answer is lost but the comment is there: found, not sent again.
   s.fb.state.fail['POST '+d.id+'/comments']={once:true,lose:form=>s.fb.comments.push({id:'7777',video,parent:{id:d.id},message:form.message,from:{id:'100'},created_time:new Date().toISOString()})};
-  await s.api('comments/'+d.id+'/reply',{text:'Salamat!'});assert.equal((await s.ok('inbox')).outbox.find(o=>o.commentId===d.id).state,'sent');
+  assert.equal((await s.ok('comments/'+d.id+'/reply',{text:'Salamat!'})).state,'sent');assert.equal((await s.ok('inbox')).outbox.find(o=>o.commentId===d.id).state,'sent');
   await s.ok('comments/'+d.id+'/hide',{});assert.equal(d.is_hidden,true);await s.ok('comments/'+d.id+'/delete',{});assert.ok(!s.fb.comments.includes(d));
   assert.ok(!(await readFile(join(s.f.dir,'wanderer.sqlite'))).includes('Ana Reyes'));
 });
@@ -166,4 +171,97 @@ test('what to improve compares groups with their numbers, and careful topics are
   for(const x of ['bobo ka','may sakit ako','see bit.ly/x','0917-123-4567','magkano po','papatayin kita','ｂｏｂｏ'])assert.ok(needsPerson(x),x);for(const x of ['Ganda!','part 2 please','nakakatawa 😂'])assert.equal(needsPerson(x),null,x);
   assert.equal(matchRule([{id:'1',name:'n',on:true,when:'words',words:['part'],replies:['x']}],'Partner ko to'),null);
   assert.ok(quiet(new Date(2026,0,1,23),'22:00','07:00'));assert.ok(!quiet(new Date(2026,0,1,12),'22:00','07:00'));
+});
+
+const soon={id:'',name:'Next part',on:true,when:'next',words:[],replies:['Soon!']},automatic={...autoDefault,on:true,mode:'auto',rules:[soon],quietFrom:'',quietTo:''},gate=()=>{let open;const shut=new Promise(r=>open=r);return {shut,open};};
+/** A Page with one video that was looked at before auto-reply was turned on. */
+async function answering(t,settings=automatic,more={}){const s=await studio(t,more);s.onPage('501');await s.look();await s.ok('auto',{...settings,confirmAi:true});s.time.skew+=30_000;return s;}
+const said=s=>s.fb.writes('/comments').map(c=>c.form.message);
+
+test('disconnecting with deletion waits for a running look, so no stranger’s words are written back',async t=>{
+  const s=await studio(t),hold=gate(),read=gate();for(const id of ['501','502','503']){s.onPage(id);s.fb.say(id,'Ganda!','9'+id);}
+  s.fb.state.before=async key=>{if(key==='GET 501/comments'){read.open();await hold.shut;}};await s.ok('inbox/look',{});await read.shut;
+  const gone=s.ok('disconnect',{confirm:true,deleteData:true});await Promise.race([gone,new Promise(r=>setTimeout(r,300))]);hold.open();await gone;await new Promise(r=>setTimeout(r,300));
+  const db=new DatabaseSync(join(s.f.dir,'facebook.sqlite'),{readOnly:true}),left=['comments','videos','outbox','posts','snapshots'].map(x=>db.prepare('SELECT count(*) AS n FROM '+x).get().n);db.close();assert.deepEqual(left,[0,0,0,0,0]);
+  // It works again after connecting again.
+  await s.login();await s.ok('page',{id:'100'});assert.equal((await s.look()).comments.length,3);
+});
+test('a refused question about a video that is being processed does not call it “not posted”',async t=>{
+  const s=await studio(t);await s.ready();s.fb.state.before=key=>{if(/^GET \d{4}$/.test(key)&&s.fb.videos.some(v=>key.endsWith(v.id))){s.fb.state.fail[key]={code:100,message:'Unsupported get request',once:true};s.fb.state.before=null;}};
+  assert.equal((await s.post()).status,200);const p=await until(async()=>{const x=(await s.state()).posts[0];return (x.state==='failed'||/Check again/.test(x.detail??''))&&x;},'the refusal');
+  assert.equal(p.state,'processing');await failed(s.post(),409,/already sent/);assert.equal((await s.ok('posts/'+p.id+'/look',{})).state,'posted');assert.equal(s.fb.videos.length,1);
+  s.fb.state.reelStatus='error';await s.post(undefined,{again:true});assert.equal((await s.settled()).state,'failed');
+});
+test('a comment you answered on Facebook gets no automatic answer, and one you hide neither',async t=>{
+  const s=await answering(t),a=s.fb.say('501','part 2 please','901');s.fb.say('501','Friday po!','100',{parent:{id:a.id}});
+  const b=s.fb.say('501','next part sana, panget ng gawa mo','902'),c=s.fb.say('501','part 3 na','903',{is_hidden:true});let box=await s.look();
+  assert.equal(box.comments.find(x=>x.id===a.id).state,'answered');assert.deepEqual(box.outbox.map(o=>[o.commentId,o.state]),[[b.id,'waiting']]);
+  await s.ok('comments/'+b.id+'/hide',{});assert.equal((await s.ok('inbox')).outbox[0].state,'cancelled');
+  s.time.skew+=6*MIN;await s.look();s.time.skew+=6*MIN;box=await s.look();assert.deepEqual(said(s),[]);
+  // Shown again, a comment that was never prepared may still get its answer. One that was handled may not.
+  c.is_hidden=false;await s.ok('comments/'+b.id+'/show',{});s.time.skew+=6*MIN;await s.look();s.time.skew+=6*MIN;await s.look();assert.deepEqual(s.fb.writes('/comments').map(x=>x.path),[c.id+'/comments']);
+});
+test('a video that was deleted on Facebook does not stop the comments of the others',async t=>{
+  const s=await studio(t);s.onPage('502');s.onPage('501',{created_time:new Date(Date.now()-HOUR).toISOString()});s.fb.say('502','Hi','901');await s.look();
+  s.fb.videos.splice(s.fb.videos.findIndex(v=>v.id==='502'),1);s.fb.say('501','Ganda!','902');s.time.skew+=30_000;const box=await s.look();
+  assert.deepEqual(box.comments.map(c=>c.text),['Ganda!']);assert.deepEqual(box.videos.map(v=>v.id),['501']);assert.equal(box.problem,null);
+  // Another refusal is named, keeps the video, and does not stop the others either.
+  s.onPage('503');s.fb.state.fail['GET 503/comments']={code:100,message:'Odd'};s.fb.say('501','Isa pa','903');s.time.skew+=30_000;const odd=await s.look();assert.match(odd.problem,/Odd/);assert.equal(odd.comments.length,2);assert.ok(odd.videos.some(v=>v.id==='503'));
+});
+test('a planned first comment goes out when Facebook needs long for the video, also when “Skip it” was chosen',async t=>{
+  const s=await studio(t);await s.ready();s.fb.state.reelStatus='processing';await s.post();const p=await until(async()=>{const x=(await s.state()).posts[0];return x?.state==='processing'&&x;},'processing');
+  await s.ok('outbox',{postId:p.id,text:'First!',afterMinutes:1,late:'skip'});await until(async()=>/Check again/.test((await s.state()).posts[0].detail??''),'the wait to end');
+  s.time.skew+=20*MIN;await s.look();assert.equal((await s.state()).posts[0].state,'processing');assert.deepEqual(said(s),[]);
+  s.fb.state.reelStatus='ready';s.time.skew+=20*MIN;await s.look();assert.equal((await s.state()).posts[0].state,'posted');s.time.skew+=30_000;await s.look();assert.deepEqual(said(s),['First!']);
+});
+test('a planned first comment is skipped when WanderHub really was off at that time',async t=>{
+  // The video went out and the time passed before this WanderHub was started.
+  const s=await studio(t);await s.ready();s.time.skew=-10*MIN;s.fb.state.reelStatus='processing';await s.post();const p=await until(async()=>{const x=(await s.state()).posts[0];return x?.state==='processing'&&x;},'processing');
+  await s.ok('outbox',{postId:p.id,text:'First!',afterMinutes:1,late:'skip'});s.fb.state.reelStatus='ready';await s.settled();s.time.skew=0;const box=await s.look();assert.equal(box.outbox[0].state,'skipped');assert.match(box.outbox[0].detail,/was off/);assert.deepEqual(said(s),[]);
+});
+test('the daily limit counts every request to the AI, also those without a reply',async t=>{
+  let asked=0;const s=await answering(t,{...automatic,rules:[],ai:true,perDay:2},{onAi:async()=>{asked++;return {sure:false,reply:''};}});
+  for(let i=0;i<5;i++)s.fb.say('501','Ano ang pangalan ng aso '+i,'90'+i);const box=await s.look();assert.equal(asked,2);
+  assert.equal(box.comments.filter(c=>/daily limit/.test(c.reason)).length,3);s.time.skew+=DAY+MIN;s.fb.say('501','Ano ang pangalan ng pusa','910');await s.look();assert.equal(asked,3,'a new day');
+});
+test('an automatic reply whose answer was lost but that is on Facebook counts as sent',async t=>{
+  const s=await answering(t),c=s.fb.say('501','part 2 please','901');await s.look();
+  s.fb.state.fail['POST '+c.id+'/comments']={once:true,lose:form=>s.fb.comments.push({id:'7777',video:'501',parent:{id:c.id},message:form.message,from:{id:'100'},created_time:new Date(Date.now()+s.time.skew).toISOString()})};
+  s.time.skew+=6*MIN;const box=await s.look(),mine=box.comments.find(x=>x.id===c.id);assert.equal(box.outbox[0].state,'sent');assert.deepEqual([mine.state,mine.reason],['answered',null]);
+});
+test('a comment that Facebook took is sent, even when the Page left the list meanwhile',async t=>{
+  const pages=[{id:'100',name:'Lola Stories',tasks:['CREATE_CONTENT']},{id:'200',name:'Second Page',tasks:['CREATE_CONTENT']}],s=await studio(t,{facebook:{pages}}),hold=gate(),asked=gate();s.onPage('501');await s.look();
+  s.fb.state.before=async key=>{if(key==='POST 501/comments'){asked.open();await hold.shut;}};const sending=s.ok('outbox',{videoId:'501',text:'Part 2 is out!'});await asked.shut;
+  const [lola]=pages.splice(0,1);await s.login();hold.open();assert.equal((await sending).state,'sent');pages.unshift(lola);
+});
+test('a failed reply can be put away without reopening a comment you answered',async t=>{
+  const s=await answering(t),c=s.fb.say('501','part 2 please','901');await s.look();s.fb.state.fail['POST '+c.id+'/comments']={code:100,message:'No',once:true};s.time.skew+=6*MIN;let box=await s.look();
+  assert.equal(box.outbox[0].state,'failed');await s.ok('comments/'+c.id+'/reply',{text:'Friday po!'});await s.ok('outbox/'+box.outbox[0].id,{action:'cancel'});
+  box=await s.ok('inbox');assert.equal(box.comments.find(x=>x.id===c.id).state,'answered');assert.ok(!box.outbox.some(o=>o.state==='failed'));
+});
+test('a project is not deleted while its video is being sent',async t=>{
+  const s=await studio(t);await s.ready();const hold=gate(),asked=gate(),remove=()=>fetch(s.f.url+'/api/projects/'+s.f.id,{method:'DELETE',headers:{'x-wanderer':'1'}});
+  s.fb.state.before=async key=>{if(key==='POST 100/videos'){asked.open();await hold.shut;}};await s.post();await asked.shut;const no=await remove();assert.equal(no.status,409);assert.match((await no.json()).error,/active project jobs/);
+  hold.open();const p=await s.settled();assert.equal(p.state,'posted');assert.doesNotMatch(p.detail,/subtitles/);assert.equal((await remove()).status,200);
+});
+test('an upload survives when the question “how far did you get” breaks off too',async t=>{
+  const s=await studio(t),job=await s.ready(),bytes=await readFile(join(s.f.dir,'exports',job+'.mp4'));s.fb.state.fail.cutUpload=Math.max(1,Math.floor(bytes.length/2));let asked=0;
+  s.fb.state.before=key=>{if(key.startsWith('GET upload:')&&++asked===1)s.fb.state.fail[key]={once:true,lose(){}};};
+  await s.post();const p=await s.settled();assert.equal(p.state,'posted',p.detail);assert.equal(asked,2);assert.deepEqual(Object.values(s.fb.state.uploads)[0],bytes);
+});
+test('an automatic AI reply can be cancelled, and closing WanderHub does not wait for the AI',{timeout:30_000},async t=>{
+  let asked=0;const s=await answering(t,{...automatic,rules:[],ai:true},{onAi:(_p,_s,signal)=>{asked++;return new Promise((_,no)=>signal.addEventListener('abort',()=>no(new Error('stopped')),{once:true}));}}),running=()=>until(async()=>(await s.f.ok('/state')).jobs.find(j=>j.name==='Prepare a reply'&&j.state==='running'),'the AI');
+  s.fb.say('501','Ano ang pangalan ng aso','901');await s.ok('inbox/look',{});const job=await running();await s.f.ok('/jobs/'+job.id+'/cancel',{},202);
+  const c=await until(async()=>(await s.ok('inbox')).comments.find(x=>x.state==='needs'),'the comment');assert.match(c.reason,/cancelled/);assert.equal((await s.f.ok('/state')).jobs.find(j=>j.id===job.id).state,'cancelled');
+  s.time.skew+=30_000;s.fb.say('501','Saan ito','902');await until(async()=>!(await s.ok('inbox')).reading,'the round');await s.ok('inbox/look',{});await running();assert.equal(asked,2);
+  const from=Date.now();await s.f.server.close();s.f.server.close=async()=>{};assert.ok(Date.now()-from<5000,'closed in '+(Date.now()-from)+' ms');
+});
+test('numbers that a Reel from elsewhere does not have are still asked for the other videos',async t=>{
+  const s=await studio(t);s.onPage('501');s.onPage('502');s.onPage('503');s.fb.state.insights['501']={fb_reels_total_plays:500,post_video_avg_time_watched:3000};for(const id of ['502','503'])s.fb.state.insights[id]={total_video_views:800,total_video_avg_time_watched:4000};
+  await s.ok('refresh',{});const o=await until(async()=>{const x=await s.ok('overview');return !x.refreshing&&x.videos.length===3&&x.videos.every(v=>v.numbers)&&x;},'statistics');
+  assert.deepEqual(['501','502','503'].map(id=>{const n=o.videos.find(v=>v.id===id).numbers;return [n.views,n.avgSeconds];}),[[500,3],[800,4],[800,4]]);
+});
+test('only a comment that asks for the next part counts as one',()=>{
+  for(const x of ['part 2 please','Next po','next please 🙏','NEXT','kailan ang kasunod','Ano po ang susunod?','next episode na','Karugtong po','may tuloy ba?','sana may sequel','kuwento sa susunod na episode'])assert.ok(asksNext(x),x);
+  for(const x of ['Next time na lang ako manonood','Sana mas maganda sa susunod','I was next to my mom watching this','I was next to my mom in the best part','natawa tuloy ako','Next week may pasok na','Ang ganda!'])assert.ok(!asksNext(x),x);
 });

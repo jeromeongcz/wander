@@ -1,7 +1,8 @@
 // The thumbnail is drawn in the browser from the project's shots, kept with the project, and downloaded at the video's size.
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import {readFile} from 'node:fs/promises';
+import {readFile,rm} from 'node:fs/promises';
+import {join} from 'node:path';
 import {chromium} from 'playwright-core';
 import {stickProject} from './helpers/stick-project.mjs';
 
@@ -45,6 +46,8 @@ test('a thumbnail is suggested, changed, kept with the project and downloaded; t
   // It is all still there after a reload, and a change makes it out of date until it is used again.
   await page.reload({waitUntil:'domcontentloaded'});await maker.getByText('Used for this post').waitFor();
   assert.equal(await maker.getByLabel(/^Large words/).inputValue(),'Who is there?');
+  // A restored project comes without the picture. The same choice can then be used again.
+  await rm(join(f.dir,'post-pictures',f.id+'.png'));await page.reload({waitUntil:'domcontentloaded'});await use.click();await maker.getByText('Used for this post').waitFor();assert.equal((await fetch(f.url+`/api/projects/${f.id}/publish/thumbnail`)).status,200);
   await maker.getByLabel('Expression').selectOption('surprised');await maker.getByText('Out of date').waitFor();
   for(const [width,name] of [[375,'phone'],[1440,'wide']]){
     await page.setViewportSize({width,height:900});await page.waitForTimeout(400);

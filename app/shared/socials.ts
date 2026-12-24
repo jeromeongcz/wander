@@ -42,7 +42,11 @@ export function improvements(videos:SocialVideo[],hourOf:(at:number)=>number=at=
 
 export const isQuestion=(text:string)=>/[?？]/.test(text)||/^\s*(?:ano|sino|saan|kailan|bakit|paano|may\s+part|kelan|asa|kanus-?a|ngano|unsa|kinsa|who|what|when|where|why|how|is there|will there)\b/iu.test(text);
 export const onlyEmoji=(text:string)=>!!text.trim()&&!/[\p{L}\p{N}]/u.test(text.replace(/[#*0-9]\uFE0F?\u20E3/gu,''))&&/\p{Extended_Pictographic}/u.test(text);
-export const asksNext=(text:string)=>/\b(?:part|pt|episode|ep)\.?\s*(?:\d+|two|three|next)\b|\b(?:next|kasunod|karugtong|susunod|sunod)\b[^.!]*(?:part|episode|kwento|story|video)?|\b(?:continuation|to be continued|tuloy|sequel)\b/iu.test(text);
+/** "Next" and words like it also mean next time or next to. They count with a part or story after them, in a question, or alone. */
+const nextWord='\\b(?:next(?!\\s+(?:time|to|week|month|year|door)\\b)|kasunod|susunod|sunod|tuloy)\\b';
+const asks=[/\b(?:part|pt|episode|ep)\.?\s*(?:\d+|two|three|next)\b|\b(?:continuation|karugtong|to be continued|sequel)\b/iu,
+  new RegExp(nextWord+'[^.!]*\\b(?:parts?|episodes?|ep|ku?wento|story|stories|videos?|chapters?)\\b','iu'),new RegExp('^[^\\p{L}\\p{N}]*'+nextWord+'(?:\\s+(?:na|po|please|pls|naman|ulit)\\b)*[^\\p{L}\\p{N}]*$','iu')];
+export const asksNext=(text:string)=>asks.some(r=>r.test(text))||isQuestion(text)&&new RegExp(nextWord,'iu').test(text);
 
 const topics:[string,RegExp][]=[
   ['a link',/https?:|www\.|\b[a-z0-9-]+\.(?:com|net|org|ph|io|ly|me|shop|xyz|info)\b/iu],

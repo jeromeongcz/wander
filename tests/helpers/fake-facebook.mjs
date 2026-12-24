@@ -2,7 +2,7 @@
 import {createServer} from 'node:http';
 
 export async function fakeFacebook(t,{pages=[{id:'100',name:'Lola Stories',tasks:['CREATE_CONTENT','MODERATE']},{id:'200',name:'Second Page',tasks:['CREATE_CONTENT']},{id:'300',name:'Only a helper',tasks:['ANALYZE']}],declined=[]}={}){
-  const state={calls:[],videos:[],comments:[],feed:[],uploads:{},metrics:{},fail:{},reelStatus:'ready',insights:{},pageInsights:{page_media_view:900,page_total_media_view_unique:700}};let next=1000,address='';
+  const state={calls:[],videos:[],comments:[],feed:[],uploads:{},metrics:{},fail:{},reelStatus:'ready',insights:{},pageInsights:{page_media_view:900,page_total_media_view_unique:700}};let next=1000,said=0,address='';
   const id=()=>String(++next),send=(res,status,body)=>{res.writeHead(status,{'content-type':'application/json'});res.end(JSON.stringify(body));},refuse=(res,code,message,status=400)=>send(res,status,{error:{code,message}});
   const server=createServer(async(req,res)=>{
     const url=new URL(req.url,'http://x'),path=url.pathname.replace(/^\/v27\.0\//,'').replace(/^\//,''),token=(req.headers.authorization??'').replace(/^\S+ /,'');
@@ -13,6 +13,8 @@ export async function fakeFacebook(t,{pages=[{id:'100',name:'Lola Stories',tasks
     if(type.startsWith('application/x-www-form'))form=Object.fromEntries(new URLSearchParams(raw.toString()));
     else if(type.startsWith('multipart/'))for(const [k,v] of await new Response(raw,{headers:{'content-type':type}}).formData())form[k]=typeof v==='string'?v:{name:v.name,size:v.size,type:v.type};
     state.calls.push({method:req.method,path,form,token,query:Object.fromEntries(url.searchParams)});
+    // A test may look at a request, or keep it waiting, before it is answered.
+    await state.before?.(req.method+' '+path);
     const broken=Object.keys(state.fail).find(k=>k.includes(' ')&&k===req.method+' '+path);
     if(broken){const f=state.fail[broken];if(f.once)delete state.fail[broken];if(f.lose){f.lose(form);res.destroy();return;}return refuse(res,f.code,f.message??'No');}
     // The person signs in and allows everything.
@@ -36,7 +38,7 @@ export async function fakeFacebook(t,{pages=[{id:'100',name:'Lola Stories',tasks
     const video=state.videos.find(v=>v.id===node),comment=state.comments.find(c=>c.id===node);
     if((video||comment)&&edge==='comments'){
       if(req.method==='POST'){const c={id:id(),video:video?.id??comment.video,parent:comment?{id:comment.id}:undefined,message:form.message,from:{id:(video??state.videos.find(v=>v.id===comment.video)).page,name:'Lola Stories'},created_time:at};state.comments.push(c);return send(res,200,{id:c.id});}
-      return send(res,200,{data:state.comments.filter(c=>video?c.video===node:c.parent?.id===node).map(({video:_v,...c})=>c)});
+      return send(res,200,{data:state.comments.filter(c=>video?c.video===node:c.parent?.id===node).map(({video:_v,...c})=>c)[url.searchParams.get('order')==='reverse_chronological'?'reverse':'slice']()});
     }
     if(video&&edge==='captions'){video.captions=form.captions_file;return state.fail.captions?refuse(res,100,'Bad subtitles'):send(res,200,{success:true});}
     if(video&&edge==='video_insights'){const names=url.searchParams.get('metric').split(','),known=state.insights[node]??{};if(names.some(n=>!(n in known)))return refuse(res,100,'Unknown metric');return send(res,200,{data:names.map(name=>({name,values:[{value:known[name]}]}))});}
@@ -49,6 +51,6 @@ export async function fakeFacebook(t,{pages=[{id:'100',name:'Lola Stories',tasks
   address='http://127.0.0.1:'+server.address().port;
   return {...state,state,address,hosts:{dialog:address,graph:address,video:address},
     /** A comment by a stranger. */
-    say:(video,message,person='900',more={})=>{const c={id:id(),video,message,from:person?{id:person,name:'Ana Reyes'}:undefined,created_time:new Date(state.now?.()??Date.now()).toISOString(),...more};state.comments.push(c);return c;},
+    say:(video,message,person='900',more={})=>{const c={id:id(),video,message,from:person?{id:person,name:'Ana Reyes'}:undefined,created_time:new Date((state.now?.()??Date.now())+said++).toISOString(),...more};state.comments.push(c);return c;},
     writes:path=>state.calls.filter(c=>c.method==='POST'&&(!path||c.path.endsWith(path)))};
 }
