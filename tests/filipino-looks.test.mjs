@@ -59,7 +59,7 @@ test('two people with the same short hair do not get the same head, and what is 
 test('a skirt, a side parting and a crew cut are drawn, in both cartoon styles',()=>{
   const people=storyPeople(santa),draw=(style,id,change={})=>JSON.stringify(flatten(buildStage({environment:'room',effect:'none',camera:'static',shot:'medium',actors:[{id,x:0,face:1,scale:1,color:'#888888'}],actions:[],props:[],objects:[],comic:[]},{characters:[],models:[],movements:[],effects:[],cast:[id],people:{[id]:{...people[id],...change}}},style,1,4,[],720,1280).nodes));
   assert.notEqual(draw(storytime,'Mila'),draw(storytime,'Mila',{lower:'trousers'}));
-  for(const style of [storytime,storybook]){const heads=['messy','side','crew','quiff','bowl','curly','bald','cap','long','fringe','headband','braids','ponytail','bun','bob','pixie','wavy','spacebuns','highpony','flower','headscarf','mohawk','manbun','shoulder','beanie','strawhat','sketch','sketchbob'].map(cut=>draw(style,'Nico',{cut}));assert.equal(new Set(heads).size,28);assert.ok(heads.every(h=>!/NaN|undefined/.test(h)));}
+  for(const style of [storytime,storybook]){const heads=['messy','side','crew','quiff','bowl','curly','bald','cap','long','fringe','headband','braids','ponytail','bun','bob','pixie','wavy','spacebuns','highpony','flower','headscarf','mohawk','manbun','shoulder','beanie','strawhat','sketch','sketchbob','buzz','crop','mohican','anime','shortcurls','dreads','swept','slickfade','mushroom','curtains','messyfringe','eyefringe','afro','wolf','shag','topknot','fluffy','wavycurtains','straight','waves','lowpony','verylong','layers','sidebraid'].map(cut=>draw(style,'Nico',{cut}));assert.equal(new Set(heads).size,52);assert.ok(heads.every(h=>!/NaN|undefined/.test(h)));}
 });
 
 test('words for the newer looks are read, in both languages',()=>{
@@ -68,12 +68,14 @@ test('words for the newer looks are read, in both languages',()=>{
 });
 test('ready-made looks for women and for men are all different, and turn anyone into that person',()=>{
   const id='x',draw=(n,style=storytime)=>JSON.stringify(flatten(buildStage({environment:'room',effect:'none',camera:'static',shot:'medium',actors:[{id,x:0,face:1,scale:1,color:'#4477aa'}],actions:[],props:[],objects:[],comic:[]},{characters:[],models:[],movements:[],effects:[],cast:[id],looks:{[id]:n}},style,1,4,[],720,1280).nodes));
-  assert.ok(readyLooks.filter(l=>l.look.fem).length>=16&&readyLooks.filter(l=>!l.look.fem).length>=16);assert.equal(new Set(readyLooks.map(l=>l.name)).size,readyLooks.length);
+  const plain=fem=>readyLooks.filter(l=>l.look.fem===fem&&!l.look.face).length;assert.deepEqual([plain(false),plain(true)],[34,23]);assert.equal(new Set(readyLooks.map(l=>l.name)).size,readyLooks.length);
   for(const style of [storytime,storybook])assert.equal(new Set(readyLooks.map((_,n)=>draw(n+firstReady,style))).size,readyLooks.length,style);
   const dressed=lower=>JSON.stringify(flatten(buildStage({environment:'room',effect:'none',camera:'static',shot:'medium',actors:[{id,x:0,face:1,scale:1,color:'#4477aa'}],actions:[],props:[],objects:[],comic:[]},{characters:[],models:[],movements:[],effects:[],cast:[id],people:{[id]:{...storyLook({}),topColor:'#f07b24',top:lower==='dress'?'dress':'tee',lower}},looks:{[id]:firstReady+9}},storytime,1,4,[],720,1280).nodes));
   assert.equal(dressed('dress'),dressed('trousers'),'a man does not keep a dress');
   // A project that goes back to another style still draws somebody.
   assert.doesNotThrow(()=>draw(firstReady+3,'Bold Line Stickman'));
+  // A project saves the number, so the looks before the newest ones keep theirs.
+  assert.deepEqual([18,32,52].map(n=>readyLooks[n].name),['Full beard','Grandfather','Comic bob and glasses']);
   const last=firstReady+readyLooks.length-1;assert.deepEqual(cleanDesigns({looks:{a:last,b:last+1}}).looks,{a:last});
 });
 
