@@ -7,12 +7,14 @@ export type MusicTrack={id:string;name:string;duration:number;settings:Settings}
 
 /** The one track under the whole video, such as the beat Create with AI chooses. Unlike a placement it repeats to the end and gives way to speech. */
 export function BackgroundMusic({projectId,track,busy,onChange}:{projectId:string;track:MusicTrack;busy:boolean;onChange:(track:MusicTrack|null)=>void}){
-  const base='/projects/'+projectId+'/music',s=track.settings;
+  // A change shows at once, and goes back only if it could not be saved.
+  const [sending,setSending]=useState<Partial<Settings>>({}),base='/projects/'+projectId+'/music',s={...track.settings,...sending};
   const [open,setOpen]=useState(false),[removing,setRemoving]=useState(false),[gain,setGain]=useState(s.gain),[error,setError]=useState('');
   const send=async(patch?:Partial<Settings>)=>{
-    setError('');
+    setError('');setSending(patch??{});
     try{const next=await request<MusicTrack>(base,patch,patch?'PATCH':'DELETE');onChange(patch?next:null);}
-    catch(e){setError(e instanceof Error?e.message:'The music could not be changed.');setGain(s.gain);}
+    catch(e){setError(e instanceof Error?e.message:'The music could not be changed.');setGain(track.settings.gain);}
+    finally{setSending({});}
   };
   const seconds=(label:string,key:'trimStart'|'trimEnd'|'fadeIn'|'fadeOut',max:number)=><label>{label}<input type="number" min={0} max={max} step={.5} disabled={busy} key={String(s[key])} defaultValue={s[key]??''} placeholder={key==='trimEnd'?'End of the file':undefined}
     onBlur={e=>{const value=e.target.value===''&&key==='trimEnd'?null:+e.target.value;if(value!==s[key])void send({[key]:value});}}/></label>;
