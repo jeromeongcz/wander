@@ -1,3 +1,12 @@
+## 2026-12-24: Two videos at once (on a branch, not merged)
+
+- Create with AI can make two different videos at the same time, and AI requests on one project work while Create with AI makes another. A third is refused with the reason.
+- AI requests: one at a time per project (each answer changes its plan) and two in all. The rules that only concern one project, such as approving its script, no longer look at other projects.
+- Voices, drawing, checks and exports still take turns. A video keeps its turn on this computer until it next asks the AI; the other one says that it waits.
+- The database index `one_creative_job` is replaced by `one_creative_job_per_project` when WanderHub starts.
+- Checked with a stand-in AI: two 6-second videos made from idea to MP4 at the same time in Chrome (`tests/browser-two-videos.mjs`), 148 related tests, typecheck. Not checked: two videos with a real AI account.
+- Not included: a waiting line for your own request on the video that is being made. It is refused while an AI request of that video runs, as before.
+
 ## 2026-12-24: Create with AI no longer loses a scene over one card (merged 2026-12-24)
 
 - Cause: a phone, sign or card in an AI scene plan that was shown a little too briefly, or had a title slightly too long, made the app refuse the complete scene. The scene had to be asked for again.

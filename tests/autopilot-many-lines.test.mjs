@@ -9,7 +9,7 @@ import {until} from './helpers/app-fixtures.mjs';
 test('230 lines are recorded, trimmed and fitted, up to 100 at a time',async t=>{
   const db=new DatabaseSync(':memory:'),store={exec:q=>db.exec(q),get:(q,...a)=>db.prepare(q).get(...a),all:(q,...a)=>db.prepare(q).all(...a),run:(q,...a)=>db.prepare(q).run(...a)};
   db.exec(`CREATE TABLE projects(id TEXT PRIMARY KEY,kind TEXT,premise TEXT);INSERT INTO projects VALUES('p','Original short story','Mira walks.');CREATE TABLE creative_plans(project_id TEXT);INSERT INTO creative_plans VALUES('p');
-    CREATE TABLE creative_jobs(id TEXT,state TEXT);CREATE TABLE export_jobs(id TEXT,state TEXT);CREATE TABLE jobs(id TEXT,state TEXT,stage TEXT,detail TEXT);CREATE TABLE project_teasers(project_id TEXT)`);
+    CREATE TABLE creative_jobs(id TEXT,project_id TEXT,state TEXT);CREATE TABLE export_jobs(id TEXT,state TEXT);CREATE TABLE jobs(id TEXT,state TEXT,stage TEXT,detail TEXT);CREATE TABLE project_teasers(project_id TEXT)`);
   const audio=Array.from({length:230},(_,i)=>({id:'line-'+i,title:'Line '+i,kind:'narration',hasAudio:false,pending:null,overlong:false})),sizes=[];
   const job=(ids,change)=>{
     assert.ok(ids?.length>0&&ids.length<=100,'one job was given '+(ids?.length??'every')+' lines');
@@ -18,7 +18,7 @@ test('230 lines are recorded, trimmed and fitted, up to 100 at a time',async t=>
   };
   const auto=createAutopilot({store,publish(){},pause:1,exporter:{},gates:{},shotLook:{},teaserPick:{},withPage:null,
     autoMusic:{list:()=>[],choose:async()=>{throw Object.assign(new Error('far enough'),{status:409});}},
-    creative:{routes:()=>({default:{provider:'Codex'}}),reviewRoute:()=>null,
+    creative:{routes:()=>({default:{provider:'Codex'}}),reviewRoute:()=>null,free:()=>true,
       read:()=>({approved:1,version:1,config:{mode:'AI-assisted',duration:60,renderingStyle:'Classic Stickman'},staging:{scriptApproved:true,scenes:[]},draft:{stagedPlanning:true,title:'t',characters:[],environments:[],props:[],scenes:[{title:'One',seconds:60,production:{id:'s',shots:[]}}]}})},
     sequences:{inspect:()=>({audio,shots:[]}),
       prepareAudio:(_id,{sequenceIds})=>job(sequenceIds,a=>{a.pending={assetId:'take-'+a.id,trimmed:false};}),

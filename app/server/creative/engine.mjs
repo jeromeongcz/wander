@@ -89,7 +89,8 @@ export function createCreative({store,publish,adapters=createProviders(),seriesC
     CREATE TABLE IF NOT EXISTS creative_job_inputs (
       job_id TEXT PRIMARY KEY REFERENCES creative_jobs(id), spec TEXT NOT NULL, fingerprint TEXT NOT NULL
     );
-    CREATE UNIQUE INDEX IF NOT EXISTS one_creative_job ON creative_jobs(state) WHERE state='running';
+    DROP INDEX IF EXISTS one_creative_job;
+    CREATE UNIQUE INDEX IF NOT EXISTS one_creative_job_per_project ON creative_jobs(project_id) WHERE state='running';
     CREATE TABLE IF NOT EXISTS creative_repair_attempts (
       project_id TEXT NOT NULL REFERENCES projects(id), version INTEGER NOT NULL,
       job_id TEXT NOT NULL UNIQUE REFERENCES creative_jobs(id), proposal TEXT,
@@ -122,6 +123,13 @@ export function createCreative({store,publish,adapters=createProviders(),seriesC
   const catalogs=new Map();
   const probes=new Map();
   const active=new Map();
+  /** One request at a time per video, because each answer changes its plan, and two in all. */
+  const asking=id=>!!get("SELECT 1 FROM creative_jobs WHERE project_id=? AND state='running'",id);
+  const free=id=>!asking(id)&&get("SELECT count(*) AS n FROM creative_jobs WHERE state='running'").n<2;
+  function assertFree(id){
+    if(asking(id))throw error(409,'An AI request for this project is still running. Wait for it to finish.');
+    if(!free(id))throw error(409,'Two other videos are using the AI now. Try again when one of those requests has finished.');
+  }
   // Reference designs run one at a time per project; the rest wait here. Each was confirmed when it was asked for.
   // shortcut: the wait list lives in memory, so a server restart drops it; store it in the database if that matters.
   const designing=new Map(); // project id -> {running:[ids], waiting:[{ids,instruction}]}
@@ -209,7 +217,7 @@ export function createCreative({store,publish,adapters=createProviders(),seriesC
   function stats({strict=false,project=null}={}){
     const recoveryStatus=j=>{
       if(!j.rejected||!['plan','scene-shots'].includes(j.process)||!['failed','interrupted','cancelled'].includes(j.state)||j.current_approval!==null||parse(j.spec)?.version!==j.current_version&&parse(j.spec)?.stage!=='scene-shots')return null;
-      if(get("SELECT id FROM creative_jobs WHERE state='running'"))return {eligible:false,reason:'Wait for the active creative job to finish.'};
+      if(asking(j.project_id))return {eligible:false,reason:'Wait for the active creative job to finish.'};
       const key=[j.id,j.current_version,j.project_updated].join(':');
       if(recoveryChecks.has(key))return recoveryChecks.get(key);
       let result;
@@ -579,7 +587,7 @@ export function createCreative({store,publish,adapters=createProviders(),seriesC
     }
     if(body.operation==='confirm-still'){
       if(body.confirm!==true||typeof body.reason!=='string'||!body.reason.trim()||body.reason.length>500)throw error(400,'Confirm the intended still composition and provide its creative reason.');
-      if(get("SELECT id FROM creative_jobs WHERE state IN ('queued','running')"))throw error(409,'Wait for the active job to finish.');
+      if(asking(id))throw error(409,'Wait for the active job to finish.');
       if(parse(current?.proposal)?.changes?.length)throw error(409,'Review or dismiss pending proposals first.');
       const draft=structuredClone(c.draft);
       const shots=draft.scenes.flatMap(s=>s.production?.shots??[]).filter(q=>q.id===body.shotId);
@@ -588,12 +596,12 @@ export function createCreative({store,publish,adapters=createProviders(),seriesC
       if(!backupRepair)throw error(503,'The plan could not be backed up; no changes applied.');
       await backupRepair();
       const latestAttempt=get('SELECT job_id,proposal FROM creative_repair_attempts WHERE project_id=? AND version=?',id,c.version);
-      if(latestAttempt?.job_id!==current?.job_id||latestAttempt?.proposal!==current?.proposal||get("SELECT id FROM creative_jobs WHERE state IN ('queued','running')"))throw conflict();
+      if(latestAttempt?.job_id!==current?.job_id||latestAttempt?.proposal!==current?.proposal||asking(id))throw conflict();
       return saveDraft(id,{version:c.version,draft});
     }
     if(body.operation==='dismiss'){
       if(body.confirm!==true||!current?.proposal||body.jobId!==current.job_id)throw error(409,'Review the saved proposals before dismissing them.');
-      if(get("SELECT id FROM creative_jobs WHERE state='running'"))throw error(409,'Wait for the active job to finish.');
+      if(asking(id))throw error(409,'Wait for the active job to finish.');
       const saved=parse(current.proposal);
       const ids=new Set(saved.changes.map(s=>s.sequenceId));
       if(!ids.size)throw error(409,'There are no pending proposals to dismiss.');
@@ -701,7 +709,7 @@ export function createCreative({store,publish,adapters=createProviders(),seriesC
   }
   function unlockScript(id,body){
     projectBy(id);const c=read(id);requireVersion(body,c);
-    if(c.approved||!c.draft?.stagedPlanning||body.confirm!==true||get("SELECT id FROM creative_jobs WHERE state='running'"))throw error(409,'Confirm unlocking an unapproved staged script when no creative job is running.');
+    if(c.approved||!c.draft?.stagedPlanning||body.confirm!==true||asking(id))throw error(409,'Confirm unlocking an unapproved staged script when no creative job is running.');
     const draft={...c.draft,stagedPlanning:{...c.draft.stagedPlanning,approvedScript:null}};
     tx(()=>persist(id,{...c,draft,version:c.version+1}));publish();return read(id);
   }
@@ -717,7 +725,7 @@ export function createCreative({store,publish,adapters=createProviders(),seriesC
   }
   function confirmScenePlan(id,body){
     const p=projectBy(id),c=read(id);requireVersion(body,c);
-    if(c.approved||body.confirm!==true||get("SELECT id FROM creative_jobs WHERE state='running'"))throw error(409,'Review the existing scene before confirming its production plan.');
+    if(c.approved||body.confirm!==true||asking(id))throw error(409,'Review the existing scene before confirming its production plan.');
     const scene=c.draft?.scenes.find(s=>s.production?.id===body.sceneId);
     const draft=reviewExistingScene(c.draft,scene,p,c.config,id);
     tx(()=>persist(id,{...c,draft,version:c.version+1}));publish();return read(id);
@@ -725,7 +733,7 @@ export function createCreative({store,publish,adapters=createProviders(),seriesC
   // Confirms all saved scene plans that pass review, without AI. The plan is not approved here; approval still needs every scene.
   function confirmScenePlans(id,body){
     const p=projectBy(id),c=read(id);requireVersion(body,c);
-    if(c.approved||body.confirm!==true||get("SELECT id FROM creative_jobs WHERE state='running'"))throw error(409,'Confirm the saved scenes when no creative job is running and the plan is not approved.');
+    if(c.approved||body.confirm!==true||asking(id))throw error(409,'Confirm the saved scenes when no creative job is running and the plan is not approved.');
     const {draft,confirmed,needsAttention}=confirmSavedScenePlans(c.draft,p,c.config,id);
     if(confirmed.length){tx(()=>persist(id,{...c,draft,version:c.version+1}));publish();}
     return {...read(id),confirmation:{confirmed,needsAttention}};
@@ -821,7 +829,7 @@ export function createCreative({store,publish,adapters=createProviders(),seriesC
     // Other saves in the project move its version. A scene's answer is still usable while that scene and its request are unchanged.
     const moved=spec?.version!==c.version;
     if(c.approved||moved&&spec?.stage!=='scene-shots')throw conflict();
-    if(get("SELECT id FROM creative_jobs WHERE state='running'"))throw error(409,'Wait for the active creative job before recovering this response.');
+    if(asking(id))throw error(409,'Wait for the active creative job before recovering this response.');
     const route=parse(row.route),visual=migrateVisualConfig(c.config,
       (c.previousApproved?.artDirection??(c.draft?.artDirection?.approved?c.draft.artDirection:null))?.fields);
     const stageScene=spec.stage==='scene-shots'?c.draft?.scenes.find(s=>s.production?.id===spec.sceneId):null;
@@ -989,7 +997,7 @@ export function createCreative({store,publish,adapters=createProviders(),seriesC
     const process=stage==='script'||stage==='script-missing'||stage==='script-cutaways'?'plan':stage==='stick-design'?'identity':stage==='scene-shots'?'scene-shots':target?.process??(sourcesMode?'research':scene===null?'plan':'scene');
     const route=routeFor(routes(),process);
     if(!route)throw error(400,'Choose and save a default AI route or a process override first.');
-    if(get("SELECT id FROM creative_jobs WHERE state='running'"))throw error(409,'Another creative job is already running.');
+    assertFree(id);
     const continuity=seriesContext(p);
     const prompt=stage==='stick-design'?stickDesignPrompt(c.draft,{...design,style:visual.renderingStyle,format:p.format,language:c.config.language}):stage==='script'?narrativePrompt(p,c.config,continuity,referToExisting?c.draft:null):stage==='script-missing'?missingNarrativePrompt(c.draft,p,c.config):stage==='script-cutaways'?cutawayPrompt(c.draft,p,c.config,cutawayCount):stage==='scene-shots'?scenePlanningPrompt(c.draft,stageScene,p,c.config):target?(process==='script'?target.prompt:withStyle(target.prompt,c.config,c.draft?.artDirection?.approved?c.draft.artDirection.fields:undefined)):(sourcesMode?buildSourcePrompt(p,c.config):buildPrompt(p,{...c.config,renderingStyle:visual.renderingStyle},scene===null?null:c.draft,scene,change,continuity,scene===null&&referToExisting?c.draft:null));
     // A repair batch carries the full scope of every shot it names, so it gets its own, larger limit. Other prompts keep 28 KB.
@@ -1237,7 +1245,7 @@ export function createCreative({store,publish,adapters=createProviders(),seriesC
   /** Looks at pictures one at a time. Uses the same job record, cancel, limit pause and recovery as planning. */
   function runReview(id,{route,total,step,summary,confirmLimit=false,label='Artwork review',pictures=true}){
     projectBy(id);
-    if(get("SELECT id FROM creative_jobs WHERE state='running'"))throw error(409,'Another creative job is already running.');
+    assertFree(id);
     const locked=get('SELECT provider FROM creative_limits WHERE provider=?',route.provider);
     if(locked&&!confirmLimit)throw error(429,'Provider is paused after a usage limit. Explicitly confirm a new attempt in Settings.');
     const job=randomUUID(),controller=new AbortController();
@@ -1306,7 +1314,7 @@ export function createCreative({store,publish,adapters=createProviders(),seriesC
     const basis=hash([c.version,targets.map(({shot,scene})=>[scene.production.id,shot.id,shot.seconds,shot.title,shot.fields?.Narration,shot.dialogue,shot.motions,shot.motionIntents,shot.sequences?.map(s=>[s.id,s.kind,s.method,s.start,s.end,s.action,s.description])])]);
     const route=routeFor(routes(),'effects');
     if(!route)throw error(400,'Choose and save an AI route for Effects direction in Settings first.');
-    if(get("SELECT id FROM creative_jobs WHERE state='running'"))throw error(409,'Another creative job is already running.');
+    assertFree(id);
     const locked=get('SELECT provider FROM creative_limits WHERE provider=?',route.provider);
     if(locked&&body.confirmLimit!==true)throw error(429,'This provider is paused after a usage limit. Confirm a new attempt in Settings.');
     const targetSet=new Set(targetIds);
@@ -1421,7 +1429,7 @@ export function createCreative({store,publish,adapters=createProviders(),seriesC
       }
     });
   }
-  return {routes,confirmScenePlans,approveScene,runReview,askOnce,reviewRoute,routeOf,jobOf,responseHistory,responseDetail,responseRetention,suggestEffects,effectProposal,stats,read,catalog,verifyOpenRouterKey,signIn,saveRoutes,initialize,saveConfig,setArtwork,saveDraft:savedDraftWithSpeechCheck,timingRepair,speechRebalance,restoreReceipts,productionRepair,scopedProductionRepair,generate,approve,approveScript,unlockScript,confirmScenePlan,unlock,restore,recover,retry,recoverRejected,previewRejected,
+  return {free,routes,confirmScenePlans,approveScene,runReview,askOnce,reviewRoute,routeOf,jobOf,responseHistory,responseDetail,responseRetention,suggestEffects,effectProposal,stats,read,catalog,verifyOpenRouterKey,signIn,saveRoutes,initialize,saveConfig,setArtwork,saveDraft:savedDraftWithSpeechCheck,timingRepair,speechRebalance,restoreReceipts,productionRepair,scopedProductionRepair,generate,approve,approveScript,unlockScript,confirmScenePlan,unlock,restore,recover,retry,recoverRejected,previewRejected,
     clearLimit(provider){if(!providers.includes(provider))throw error(400,'Unknown provider.');run('DELETE FROM creative_limits WHERE provider=?',provider);publish();},
     mark(id){for(const table of ['creative_notices','timing_notices'])if(id)run('UPDATE '+table+' SET seen=1 WHERE id=?',id);else run('UPDATE '+table+' SET seen=1');},
     cancel(job){const s=active.get(job);if(!s)return false;s.controller.abort();return true;},

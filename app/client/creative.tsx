@@ -386,7 +386,8 @@ export function CreativePlanner({project,document,routes,limits,active,jobs=[],o
   const bulkTitle=bulkRepair==='repair'?'Repair all':'Approve all';
   const genDisabled=disabled||locked||configDirty||draftDirty||stale||dirtyNotes||config.mode==='Manual';
   const generationBlockers=creativeGenerationBlockers({
-    offline:!online,starting:!!busy,running:!!active||waitingForReplacement||jobs.some(j=>j.state==='running'&&!!j.route&&j.process!=='discovery'),
+    offline:!online,starting:!!busy,running:!!active||waitingForReplacement||jobs.some(j=>j.state==='running'&&!!j.route&&j.project_id===project.id),
+    aiFull:jobs.filter(j=>j.state==='running'&&!!j.route&&!!j.project_id&&j.project_id!==project.id).length>1,
     locked,scriptLocked,stale,configDirty,dirtyNotes,manual:config.mode==='Manual',
     structuredEdit:editJson!==null,routeMissing:!route,routeLimited:!!route&&limits.includes(route.provider),
   });

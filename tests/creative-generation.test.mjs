@@ -11,7 +11,7 @@ const ready={
 test('full generation allows an editable draft and explains every other gate',()=>{
   assert.deepEqual(creativeGenerationBlockers(ready),[]);
   const reasons={
-    offline:/Reconnect/,starting:/current Creative Studio action/,running:/active creative job/,
+    offline:/Reconnect/,starting:/current Creative Studio action/,running:/AI request of this project/,aiFull:/Two other videos/,
     locked:/Unlock the approved plan/,scriptLocked:/Unlock the approved script/,
     stale:/latest saved version/,configDirty:/Save your brief/,dirtyNotes:/Save your story notes/,
     manual:/Workflow mode/,structuredEdit:/structured draft/,routeMissing:/Choose a route/,routeLimited:/usage limit/,

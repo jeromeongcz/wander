@@ -322,13 +322,14 @@ export function Studio() {
   const waiting=state.jobs.filter(j=>j.state==='queued');
   const work=workOf(pending,running);
   const projectJobs=state.jobs.filter(j=>j.project_id===project?.id||scenes.some(s=>s.id===j.scene_id));
-  const activeAI=running.find(j=>j.route);
+  // Two videos can ask the AI at the same time; the one on screen comes first.
+  const aiJobs=running.filter(j=>j.route).sort((a,b)=>Number(b.project_id===project?.id)-Number(a.project_id===project?.id)),activeAI=aiJobs[0];
   const activeRoute=activeAI?.route;
   // With no AI request running, the chip describes the local work instead of the saved AI model, which isn't being used.
   const localJob=activeRoute?undefined:running[0];
   const localDetail=localJob?.name.startsWith('Native')?'Video export':localJob?.name??'';
   const activeLabel=localJob?`Local · ${localDetail} · ${running.length} active`:activeRoute&&activeAI?
-    `${activeRoute.model} · ${activeRoute.reasoning} · ${activeAI.name} · ${activeAI.stage}`:
+    aiJobs.map(j=>`${j.route!.model} · ${j.route!.reasoning} · ${j.name} · ${j.stage}`).join(' + '):
     `Idle · ${ai?.model??'Model not set'} · ${ai?.reasoning??'Reasoning not set'}`;
   const currentJobs=jobFilter==='all'?state.jobs:state.jobs.filter(j=>j.state===jobFilter);
   const pendingNative=state.exports.filter(e=>e.state==='queued'||e.state==='paused').length;
@@ -520,7 +521,7 @@ export function Studio() {
             <span className="project-tile-body"><span className="project-tile-status">{current}</span><strong>{p.title}</strong><span className="project-tile-meta">{p.format}</span>
               <span className="project-tile-footer"><small>{projectScenes.length?`${completed} of ${projectScenes.length} scenes with visuals`:'No scenes yet'}</small><small>Updated {date(p.updated)}</small></span>
             </span><button className="project-tile-open" aria-label={'Open '+p.title} onClick={()=>open(p)}><ArrowRight size={18}/></button>
-            <CreateWithAi projectId={p.id} title={p.title} run={state.autopilot?.find(r=>r.projectId===p.id)} busy={!!state.autopilot?.some(r=>r.state==='running'&&r.projectId!==p.id)} online={online} refresh={()=>refresh.current()}/>
+            <CreateWithAi projectId={p.id} title={p.title} run={state.autopilot?.find(r=>r.projectId===p.id)} busy={(state.autopilot??[]).filter(r=>r.state==='running'&&r.projectId!==p.id).length>1} online={online} refresh={()=>refresh.current()}/>
             <ProjectMenu title={p.title} onEdit={()=>{setError('');setEditTarget(p);}} onDelete={()=>{setError('');setDeleteTarget({type:'project',id:p.id,name:p.title});}}/>
           </article>;
         })}</div>:<div className="projects-empty"><span><Clapperboard size={24}/></span><h2>No projects yet</h2><p>Create a video project to start planning your story.</p><button className="primary" disabled={!!pending} onClick={()=>create()}><Plus size={17}/> Create Video</button></div>}</section>}

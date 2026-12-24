@@ -15,6 +15,10 @@ import {designTargets} from './creative/stick-design.mjs';
 export const autopilotSteps=['script','characters','shots','references','voices','trim','music','captions','check','look','teaser','approve','export'];
 /** Shots an AI look may have redrawn in one run. */
 const MAX_FIXES=8;
+/** Videos made at the same time. The AI answers them together; everything else takes turns on this computer. */
+const MAX_RUNS=2;
+/** The steps that begin with work on this computer; the others begin by asking the AI. */
+const localSteps=new Set(['voices','trim','music','captions','check','look','approve','export']);
 const error=(status,message)=>new CreativeError(status,message);
 /** The run cannot go on by itself; the message says what a person has to do. */
 class Stop extends Error{}
@@ -28,6 +32,9 @@ export function shareSeconds(needs,had,total){
 
 export function createAutopilot({store,creative,sequences,shotLook,teaserPick,exporter,gates,autoMusic,publish,withPage,watermark=()=>null,pause=400}){
   const {all,get,run}=store,active=new Map();
+  // Work on this computer belongs to one run at a time, first come first served. A run keeps it until it asks the AI again or ends, so the first video is not held up by every step of the second.
+  let turn=null;const line=[];
+  const letGo=ctx=>{if(turn===ctx)turn=null;const at=line.indexOf(ctx);if(at>=0)line.splice(at,1);};
   store.exec(`CREATE TABLE IF NOT EXISTS autopilot_runs(project_id TEXT PRIMARY KEY REFERENCES projects(id), state TEXT NOT NULL, step TEXT NOT NULL, detail TEXT NOT NULL,
     requests INTEGER NOT NULL, budget INTEGER NOT NULL, log TEXT NOT NULL, export_id TEXT, created INTEGER NOT NULL, updated INTEGER NOT NULL)`);
   // A run belongs to this process: one left running by a closed app waits for Continue.
@@ -72,15 +79,20 @@ export function createAutopilot({store,creative,sequences,shotLook,teaserPick,ex
     const stop=()=>{clearTimeout(timer);fail(new Stop('Cancelled.'));},timer=setTimeout(()=>{ctx.signal.removeEventListener('abort',stop);done();},ms);
     if(ctx.signal.aborted)stop();else ctx.signal.addEventListener('abort',stop,{once:true});
   });
-  /** Waits while something else on this computer is using the AI or the media tools. */
-  async function quiet(ctx){
-    for(let told=false;;told=true){
-      if(ctx.signal.aborted)throw new Stop('Cancelled.');
-      const busy=get("SELECT 1 AS busy FROM creative_jobs WHERE state='running' UNION ALL SELECT 1 FROM jobs WHERE state='running' UNION ALL SELECT 1 FROM export_jobs WHERE state IN ('running','queued') LIMIT 1");
-      if(!busy&&!read(ctx.id).designing)return;
-      if(!told)say(ctx,'Waiting for another job to finish');
+  const media=()=>!!get("SELECT 1 AS busy FROM jobs WHERE state='running' UNION ALL SELECT 1 FROM export_jobs WHERE state IN ('running','queued') LIMIT 1");
+  const asking=ctx=>!!get("SELECT 1 AS busy FROM creative_jobs WHERE project_id=? AND state='running'",ctx.id)||!!read(ctx.id).designing;
+  async function wait(ctx,ready,why){
+    for(let told=false;!ready();told=true){
+      if(!told)say(ctx,why());
       await sleep(ctx);
     }
+    if(ctx.signal.aborted)throw new Stop('Cancelled.');
+  }
+  /** Waits until this run may work on this computer: no other run does, and nobody is recording, exporting or asking the AI about this video. */
+  async function quiet(ctx){
+    if(turn!==ctx&&!line.includes(ctx))line.push(ctx);
+    await wait(ctx,()=>(turn===ctx||!turn&&line[0]===ctx)&&!media()&&!asking(ctx),()=>turn&&turn!==ctx?'Waiting for the other video to finish its step on this computer':'Waiting for another job to finish');
+    if(turn!==ctx){line.shift();turn=ctx;}
   }
   async function finished(ctx,table,job){
     ctx.job=job;
@@ -93,17 +105,19 @@ export function createAutopilot({store,creative,sequences,shotLook,teaserPick,ex
   }
   /** One paid step. Nothing is sent past the number of requests the person agreed to. */
   async function ai(ctx,count,start){
-    await quiet(ctx);
     if(ctx.requests+count>ctx.budget)throw new Stop(`This needs more AI requests than the ${ctx.budget} you agreed to. Press Continue to allow more.`);
+    letGo(ctx);
+    // What the other run records or exports does not hold up a question to the AI.
+    await wait(ctx,()=>(turn||!media())&&creative.free(ctx.id)&&!asking(ctx),()=>creative.free(ctx.id)?'Waiting for another job to finish':'Waiting for the AI to finish another request');
     save(ctx,{requests:ctx.requests+count});
     const begun=await start();if(!begun?.id)return {ok:true,detail:''};
     const row=await finished(ctx,'creative_jobs',begun.id);
     if(row?.state==='limit')throw new Stop('Your AI limit was reached. Press Continue when it is available again.');
     return {ok:row?.state==='completed',detail:row?.detail??''};
   }
-  async function media(ctx,start){await quiet(ctx);const begun=await start();return begun?.id?finished(ctx,'jobs',begun.id):null;}
+  async function record(ctx,start){await quiet(ctx);const begun=await start();return begun?.id?finished(ctx,'jobs',begun.id):null;}
   /** Audio jobs for these lines. One job takes up to 100. */
-  async function lines(ctx,rows,start){let row=null;for(let i=0;i<rows.length;i+=100)row=await media(ctx,()=>start(rows.slice(i,i+100).map(a=>a.id)));return row;}
+  async function lines(ctx,rows,start){let row=null;for(let i=0;i<rows.length;i+=100)row=await record(ctx,()=>start(rows.slice(i,i+100).map(a=>a.id)));return row;}
   const edit=(ctx,change)=>{const c=read(ctx.id),draft=change(structuredClone(c.draft));return draft?creative.saveDraft(ctx.id,{version:c.version,draft}):c;};
 
   /** Gives every scene and shot room for its words: first by sharing seconds, then with a longer video. */
@@ -244,7 +258,7 @@ export function createAutopilot({store,creative,sequences,shotLook,teaserPick,ex
   const page=ctx=>({projectId:ctx.id,format:get('SELECT format FROM projects WHERE id=?',ctx.id).format,fps:sheetOf(ctx).selectedFps??30});
   const inspectShots=ctx=>withPage(ctx.signal,ask=>ask('check',{...page(ctx),scenes:scenesOf(read(ctx.id).draft)}));
   async function check(ctx){
-    say(ctx,'Checking every shot');let result=await inspectShots(ctx);
+    await quiet(ctx);say(ctx,'Checking every shot');let result=await inspectShots(ctx);
     // A face out of the picture or behind something needs another framing, not another AI request.
     const unseen=()=>[...new Set(result.findings.filter(f=>['framed','covered'].includes(f.line)&&f.tab!=='Captions').map(f=>f.shotId))];
     if(unseen().length){
@@ -327,7 +341,8 @@ export function createAutopilot({store,creative,sequences,shotLook,teaserPick,ex
 
   function start(id,body){
     if(body?.confirm!==true)throw error(400,'Confirm before the AI makes this video by itself.');
-    if(active.size)throw error(409,active.has(id)?'This video is already being made.':'Another video is being made. Wait for it, or cancel it first.');
+    if(active.has(id))throw error(409,'This video is already being made.');
+    if(active.size>=MAX_RUNS)throw error(409,'Two videos are already being made. Wait for one of them, or cancel it first.');
     const plan=estimate(id);if(plan.problem)throw error(409,plan.problem);
     if(body.budget!==plan.budget)throw error(409,'The project changed. Look at the number of AI requests again.');
     const controller=new AbortController(),old=get('SELECT log FROM autopilot_runs WHERE project_id=?',id);
@@ -337,12 +352,13 @@ export function createAutopilot({store,creative,sequences,shotLook,teaserPick,ex
     const task={controller,ctx,promise:null};active.set(id,task);publish();
     task.promise=(async()=>{
       let state='completed',detail='Your video is ready.';
-      try{for(const step of autopilotSteps){if(ctx.signal.aborted)throw new Stop('Cancelled.');save(ctx,{step,detail:''});await work[step](ctx);}}
+      try{for(const step of autopilotSteps){if(ctx.signal.aborted)throw new Stop('Cancelled.');save(ctx,{step,detail:''});if(localSteps.has(step))await quiet(ctx);await work[step](ctx);}}
       catch(e){
         state=controller.signal.aborted?'cancelled':'stopped';
         detail=state==='cancelled'?'Cancelled. Everything made so far is kept.':e instanceof Stop||e?.status?e.message:'Something went wrong in this step. Press Continue to try it again.';
         if(!(e instanceof Stop)&&!e?.status&&!controller.signal.aborted)console.error('[WanderHub] Create with AI stopped:',e);
       }
+      letGo(ctx);
       try{run('UPDATE autopilot_runs SET state=?,detail=?,updated=? WHERE project_id=?',state,detail,Date.now(),id);}catch{/* the app is closing */}
       active.delete(id);publish();
     })();
@@ -352,7 +368,7 @@ export function createAutopilot({store,creative,sequences,shotLook,teaserPick,ex
   async function fitVoices(id){
     if(active.has(id))throw error(409,'This video is being made. Wait for it, or cancel it first.');
     const ctx={id,byHand:true,signal:new AbortController().signal,step:'trim',detail:'',requests:0,budget:0,log:[],job:null};
-    try{await fitLong(ctx);}catch(e){throw e instanceof Stop?error(409,e.message.replace(', then press Continue','')):e;}
+    try{await fitLong(ctx);}catch(e){throw e instanceof Stop?error(409,e.message.replace(', then press Continue','')):e;}finally{letGo(ctx);}
     return {message:'Every voice line fits its shot. Shots whose length changed need approving again.'};
   }
   function cancel(id){
