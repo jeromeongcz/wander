@@ -1365,6 +1365,7 @@ export async function start({port=4318, dir=join(mainDir,'workspace'), developme
     ready=true;
   } catch (err) {
     if (server.listening) await new Promise(ok=>server.close(ok));
+    await facebook.close();
     store.close();
     throw err;
   }
