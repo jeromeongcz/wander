@@ -24,7 +24,7 @@ export function createFacebook({dir,store,origins,port,publish,jobs,notice,expor
     ['POST','setup',(b)=>account.setup(b)],['POST','connect',b=>account.connect(b)],['POST','page',async b=>{const before=account.status().page?.id,r=await account.choosePage(String(b.id??''));if(before!==r.page.id)socials.leavePage();return r;}],['POST','disconnect',disconnect],
     ['GET','defaults',()=>posts.defaults(account.page().id)],['POST','defaults',b=>posts.saveDefaults(b)],
     ['GET','check/'+id,(_b,m,q)=>posts.check(m[1],q.get('kind')??undefined)],['POST','post',b=>posts.start(b)],['POST','posts/'+id+'/look',(_b,m)=>posts.lookAgain(m[1])],['POST','posts/'+id+'/not-posted',(_b,m)=>posts.notPosted(m[1])],
-    ['GET','overview',()=>socials.overview()],['POST','refresh',b=>socials.refresh(b)],['POST','explain',b=>socials.explain(b)],['POST','notes',b=>socials.saveNote(b)],
+    ['GET','overview',()=>socials.overview()],['GET','videos/'+id+'/picture',(_b,m)=>socials.picture(m[1])],['POST','refresh',b=>socials.refresh(b)],['POST','explain',b=>socials.explain(b)],['POST','notes',b=>socials.saveNote(b)],
     ['GET','inbox',()=>socials.inbox()],['POST','inbox/look',()=>socials.look()],['POST','comments/'+id+'/(hide|show|delete|done)',(_b,m)=>socials.moderate(m[1],m[2])],['POST','comments/'+id+'/reply',(b,m)=>socials.reply(m[1],b)],['POST','comments/'+id+'/suggest',(b,m)=>socials.suggest(m[1],b)],
     ['POST','outbox',b=>socials.schedule(b)],['POST','outbox/'+id,(b,m)=>socials.outAction(m[1],b)],['POST','auto',b=>socials.saveAuto(b)],
     ['GET','share',()=>socials.shares()],['POST','share',b=>socials.share(b)],

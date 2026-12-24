@@ -28,7 +28,7 @@ export function safeReply(answer){
   return answer?.sure===true&&reply&&reply.length<=300&&!needsPerson(reply)?reply:null;
 }
 
-export function createSocials({db,graph,account,posts,ai,jobs,notice,publish,now=Date.now,random=(a,b)=>randomInt(a,b+1),clock=()=>new Date(now()),every=20_000}){
+export function createSocials({db,graph,account,posts,ai,jobs,notice,publish,now=Date.now,random=(a,b)=>randomInt(a,b+1),clock=()=>new Date(now()),every=20_000,pictureFrom=u=>u.protocol==='https:'&&u.hostname.endsWith('.fbcdn.net')}){
   const metrics=createMetrics(graph),busy={refresh:null,tick:null,share:false};let timer=null,closed=false,lastComments=0;
   const parse=v=>{try{return v?JSON.parse(v):null;}catch{return null;}},dayOf=at=>new Date(at).toISOString().slice(0,10);
   const auto=()=>({...autoDefault,...db.setting('auto',{})}),setAuto=v=>db.set('auto',v);
@@ -40,11 +40,19 @@ export function createSocials({db,graph,account,posts,ai,jobs,notice,publish,now
 
   // ---- Numbers ----
   function videos(pageId){
-    const mine=ours();
+    const mine=ours(),pictures=db.setting('pictures:'+pageId,{});
     return db.all('SELECT * FROM videos WHERE page_id=? ORDER BY created DESC LIMIT 60',pageId).map(v=>{
       const p=mine.get(v.id),older=db.get('SELECT numbers FROM snapshots WHERE subject=? AND day<=? ORDER BY day DESC LIMIT 1',v.id,dayOf(now()-7*DAY));
-      return {id:v.id,title:v.title,text:v.text,created:v.created,seconds:v.seconds,link:v.link,numbers:parse(v.numbers),measured:v.measured,before:parse(older?.numbers),facts:p?parse(p.facts):null,projectId:p?.project_id??null};
+      return {id:v.id,title:v.title,text:v.text,created:v.created,seconds:v.seconds,link:v.link,numbers:parse(v.numbers),measured:v.measured,before:parse(older?.numbers),facts:p?parse(p.facts):null,projectId:p?.project_id??null,picture:!!pictures[v.id]};
     });
+  }
+  /** Facebook's own picture of a video. The server fetches it, so the browser never loads anything from another site. */
+  async function picture(id){
+    const address=db.setting('pictures:'+account.page().id,{})[id],none=()=>new FacebookError(404,'Facebook has no picture of this video.');
+    if(!address||!URL.canParse(address)||!pictureFrom(new URL(address)))throw none();
+    const r=await fetch(address,{redirect:'error',signal:AbortSignal.timeout(15_000)}).catch(()=>null),type=r?.headers.get('content-type')??'';
+    if(!r?.ok||!/^image\/(?:jpeg|png|webp)$/.test(type)||Number(r.headers.get('content-length'))>5_000_000){await r?.body?.cancel();throw none();}
+    return {type,image:Buffer.from(await r.arrayBuffer())};
   }
   function overview(){
     const page=account.page(),list=videos(page.id),numbers=db.setting('page-numbers:'+page.id,null);
@@ -52,7 +60,8 @@ export function createSocials({db,graph,account,posts,ai,jobs,notice,publish,now
       videos:list.map(v=>({...v,drop:biggestDrop(v)})),points:improvements(list),advice:db.setting('advice:'+page.id,null),notes:db.setting('notes',[]),route:ai.route()};
   }
   async function readVideos(page){
-    const r=await graph.call(page.id+'/videos',{token:page.token,params:{limit:25,fields:'id,title,description,created_time,length,permalink_url,published,likes.summary(true).limit(0),comments.summary(true).limit(0)'}});
+    const r=await graph.call(page.id+'/videos',{token:page.token,params:{limit:25,fields:'id,title,description,created_time,length,permalink_url,published,picture,likes.summary(true).limit(0),comments.summary(true).limit(0)'}});
+    db.set('pictures:'+page.id,Object.fromEntries((r.data??[]).filter(v=>typeof v.picture==='string').map(v=>[String(v.id),v.picture])));
     const mine=ours();
     for(const v of r.data??[]){
       const id=String(v.id),post=mine.get(id);if(v.published===false)continue;
@@ -358,10 +367,10 @@ ${JSON.stringify(facts)}`,adviceSchema,body));
     }finally{busy.share=false;publish();}
     return {results};
   }
-  const shares=()=>{const s=account.status(),page=account.page();return {page:{id:page.id,name:page.name},pages:s.pages.filter(p=>p.id!==page.id),videos:videos(page.id).filter(v=>v.link).map(({id,title,link,created})=>({id,title,link,created})),
+  const shares=()=>{const s=account.status(),page=account.page();return {page:{id:page.id,name:page.name},pages:s.pages.filter(p=>p.id!==page.id),videos:videos(page.id).filter(v=>v.link).map(({id,title,link,created,seconds,projectId,picture})=>({id,title,link,created,seconds,projectId,picture})),
     done:db.all("SELECT * FROM outbox WHERE kind='share' ORDER BY created DESC LIMIT 50").map(o=>({...outView(o),pageName:s.pages.find(p=>p.id===o.page_id)?.name??'A Page',pageId:o.page_id}))};};
 
-  return {overview,refresh,explain,saveNote,notes:()=>db.setting('notes',[]),inbox,moderate,reply,suggest,schedule,outAction,saveAuto,share,shares,tick,leavePage,
+  return {overview,picture,refresh,explain,saveNote,notes:()=>db.setting('notes',[]),inbox,moderate,reply,suggest,schedule,outAction,saveAuto,share,shares,tick,leavePage,
     look(){need('pages_read_user_content');void tick({force:true});return {started:true};},
     recover(){db.run("UPDATE outbox SET state='check',detail='WanderHub was closed while sending. Looking for it on Facebook.' WHERE state='sending'");},
     begin(){timer=setInterval(()=>void tick(),every);timer.unref();

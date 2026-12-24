@@ -7,13 +7,16 @@ import {fakeRender} from './helpers/fake-render.mjs';
 import {stickProject} from './helpers/stick-project.mjs';
 
 test('from connecting to answering a comment',async t=>{
-  const fb=await fakeFacebook(t),f=await stickProject(t,{shots:2,onAi:async()=>({sure:true,reply:'Salamat po! Sa Biyernes ang part 2.'}),server:{renderer:fakeRender({}),remoteEnvironment:{},facebook:{hosts:fb.hosts,posts:{pause:{poll:50,processing:2000,retry:5}},socials:{every:3_600_000,random:()=>5}}}});
+  let later=0;
+  const fb=await fakeFacebook(t),f=await stickProject(t,{shots:2,onAi:async()=>({sure:true,reply:'Salamat po! Sa Biyernes ang part 2.'}),server:{renderer:fakeRender({}),remoteEnvironment:{},facebook:{hosts:fb.hosts,posts:{pause:{poll:50,processing:2000,retry:5}},socials:{every:3_600_000,random:()=>5,now:()=>Date.now()+later,pictureFrom:u=>u.origin===fb.hosts.graph}}}});
   await f.compose();const {id:job}=await f.ok(`/projects/${f.id}/export`,{resolution:'1080p',fps:30,quality:'looks',captions:'srt',transition:'Cut',sceneId:null},202);
   while((await f.ok('/state')).exports.find(e=>e.id===job)?.state!=='completed')await new Promise(r=>setTimeout(r,50));
   const browser=await chromium.launch({executablePath:process.env.WANDERER_BROWSER,args:['--no-sandbox','--disable-dev-shm-usage']});t.after(()=>browser.close());
   const page=await browser.newPage({viewport:{width:1440,height:1000}}),errors=[],shots=process.env.WANDERER_FACEBOOK_SCREENSHOT;page.on('pageerror',e=>errors.push(e.message));page.setDefaultTimeout(12000);
   const shot=async name=>{if(shots){await page.waitForTimeout(350);await page.screenshot({path:shots+'-'+name+'.png',fullPage:!name.startsWith('dialog')});}};
-  await page.goto(f.url+'/#project='+f.id,{waitUntil:'domcontentloaded'});await page.getByRole('navigation',{name:'Production steps'}).getByRole('button',{name:/Publish/}).click();
+  // Before connecting, Socials says what it is for.
+  await page.goto(f.url,{waitUntil:'domcontentloaded'});await page.getByRole('button',{name:'Socials'}).click();await page.getByRole('heading',{name:'Bring your Facebook Page here'}).waitFor();await shot('start');
+  await page.goto(f.url+'/#project='+f.id);await page.reload({waitUntil:'domcontentloaded'});await page.getByRole('navigation',{name:'Production steps'}).getByRole('button',{name:/Publish/}).click();
   const card=page.getByRole('region',{name:'Facebook',exact:true}),text=page.getByRole('region',{name:'Post text'});
 
   // Set up once, sign in in the window, then choose the Page by hand.
@@ -34,7 +37,8 @@ test('from connecting to answering a comment',async t=>{
 
   // Socials: numbers, then a comment answered with the AI's suggestion, one scheduled, and auto-reply.
   const video=fb.videos[0].id;fb.state.insights[video]={total_video_views:1200,total_video_avg_time_watched:4200,total_video_retention_graph:{0:1,1:.92,2:.85,3:.5,4:.45,5:.4}};fb.say(video,'Kailan po ang part 2?');fb.say(video,'Ang ganda ng kwento!','901');fb.say(video,'may sakit po ako ngayon','902');
-  await page.getByRole('button',{name:'Socials'}).click();await page.getByRole('img',{name:/Viewers still watching/}).waitFor();await page.getByText('1,200').waitFor();await page.getByText(/leave around/).waitFor();await shot('overview');
+  await page.getByRole('button',{name:'Socials'}).click();await page.getByRole('img',{name:/Viewers still watching/}).waitFor();const uploaded=page.getByRole('region',{name:'Uploaded videos'}),numbers=uploaded.locator('.video-numbers').first();await numbers.getByText('1,200').waitFor();
+  assert.match((await numbers.innerText()).replace(/\s+/g,' '),/^3 Likes 1,200 Watched 3 Comments$/);await page.getByText(/leave around/).waitFor();await page.getByText('1 of 5 posts').waitFor();await page.waitForFunction(()=>document.querySelector('.video-card .thumb img')?.naturalWidth===1);await shot('overview');
   await page.getByRole('tab',{name:'Comments'}).click();await page.getByRole('button',{name:'Look now'}).click();const comment=page.getByRole('listitem').filter({hasText:'Kailan po ang part 2?'});await comment.waitFor();await shot('comments');
   await comment.getByRole('button',{name:'Suggest reply'}).click();await page.getByRole('button',{name:'Yes, use AI'}).click();
   await page.waitForFunction(()=>[...document.querySelectorAll('textarea')].some(x=>/Biyernes/.test(x.value)));assert.equal(fb.writes('/comments').length,0);
@@ -48,6 +52,12 @@ test('from connecting to answering a comment',async t=>{
   // Share asks once more, and only other Pages are offered.
   await page.getByRole('tab',{name:'Share'}).click();await page.getByRole('checkbox',{name:'Second Page'}).check();assert.equal(await page.getByRole('checkbox',{name:/Lola Stories/}).count(),0);await page.getByRole('button',{name:'Share',exact:true}).click();
   assert.equal(fb.feed.length,0);await page.getByRole('dialog').getByRole('button',{name:'Share',exact:true}).click();await page.getByText('1 of 1 shared.').waitFor();assert.equal(fb.feed.length,1);await shot('share');
+
+  // With enough posts the videos can be put in order, and what works is shown.
+  for(let i=0;i<5;i++){const id=String(5000+i);fb.state.videos.push({id,title:['Ang Lihim ng Balon','Huling Biyahe','Sulat ni Tatay','Ang Bahay sa Dulo','Kaluskos sa Gabi'][i],description:'A story',published:true,created_time:new Date(Date.now()-(i+1)*86_400_000).toISOString(),length:40+i*10,page:'100'});fb.state.insights[id]={total_video_views:[8400,950,2300,640,15200][i],total_video_avg_time_watched:9000+i*2100};}
+  later=120_000;await page.getByRole('tab',{name:'Overview'}).click();await page.getByRole('button',{name:'Refresh'}).click();
+  await uploaded.getByText('Kaluskos sa Gabi').waitFor();await uploaded.getByRole('button',{name:'Most watched'}).click();await uploaded.getByText('15.2K',{exact:true}).waitFor();
+  assert.match(await uploaded.locator('.video-card').first().innerText(),/Kaluskos sa Gabi/);await page.getByText('of 5 posts').waitFor({state:'detached'});await page.evaluate(()=>scrollTo(0,0));await shot('overview-many');
 
   await page.setViewportSize({width:375,height:800});
   for(const tab of ['Overview','Comments','Share']){await page.getByRole('tab',{name:tab}).click();await page.waitForTimeout(500);assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),tab+' does not scroll sideways');await shot('phone-'+tab.toLowerCase());}
