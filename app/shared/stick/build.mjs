@@ -2,6 +2,7 @@
 import {actorPose} from './motion.mjs';
 import {dressPlace,boxOf,placeKind} from './dressing.mjs';
 import {designKey} from './designs.mjs';
+import {phoneSide} from './phone-sides.mjs';
 import {spread,setDown,surfaceOf,dine,withoutTable,frontTable,atFrontTable,layTable,isWorn} from './placement.mjs';
 import {resolveProps} from './props.mjs';
 import {findOpening,lidAt,lidShape,Lid,Grip} from './opening.mjs';
@@ -100,7 +101,12 @@ export function buildStage(stage,designs,style,t,seconds,cues,w,h,figures=false,
   const scene={duration:seconds,actors,actions,cues,objects:objects.map(({object,model})=>({id:object.id,...objectBounds(object,model,actions)})),camera:stage.camera,shot:stage.shot,focus:stage.focus,environment:stage.environment,effect:stage.effect,auto:stage.auto!==false,drift:painted&&stage.auto!==false,
     holding:(stage.props??[]).map(p=>p.holder).filter(Boolean)};
   scene.lines=linesOf(scene);
-  let things=resolveProps((stage.props??[]).map(p=>({...p,asked:p.model})),designs.models);
+  let things=resolveProps((stage.props??[]).map(p=>({...p,asked:p.model,...(actors.length?{}:{alone:true})})),designs.models);
+  // A phone seen from behind, or with a dark screen, is a design of its own from here on.
+  for(const [i,p] of things.props.entries()){
+    const model=things.models.find(m=>m.id===p.model),seen=phoneSide(model,p.side);if(seen===model)continue;
+    if(!things.models.includes(seen))things.models=[...things.models,seen];things.props=things.props.map((q,j)=>j===i?{...q,model:seen.id}:q);
+  }
   const opening=findOpening(things.props,things.models,actors,actions);
   if(opening)things.props=opening.props;
   // In 3D the place's own table is far behind on the back wall, so things get the app's table beside the people.

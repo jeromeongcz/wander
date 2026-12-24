@@ -1,3 +1,25 @@
+## 2026-12-24: A phone has a back and a dark screen (on fix/object-sizes, for review)
+
+- A phone always showed its lit front, so in "Mamaya Na, Nay" the last call was on screen from the second scene. A shot now says what is seen of a phone: its lit screen, a dark screen or its back.
+- The back and the dark screen are made from the approved front, so they match it and need no design or approval of their own.
+- The plan chooses by what happens: back when somebody looks at it, lit when it rings or is shown, dark when nothing happens on it. The shot editor has the same choice. Shots saved before look the same.
+- Checked: new tests, the stick tests, the type check, and eleven shots of that project looked at. Not checked: a plan by a real AI. That project gets its sides, its text-message look and the "Hindi naipadala" lines once this version runs.
+
+## 2026-12-24: Phone messages say whose they are, and look like the app they are in (on fix/object-sizes, for review)
+
+- A chat on a phone is drawn as a text message, Messenger, WhatsApp, Viber, Telegram or Instagram, with its colours, header and bubbles and no logo. The plan uses the app the story names; without one it is a text, or Messenger when the chat clearly happens online. Without an answer it is a text.
+- The plan must name whose texts they are and write them as that person would. A message can have a small line under it, such as the time or that it was never sent. The editor has the app and that line, and warns when nobody is named.
+- Bubbles are as large as their words. Chats saved before keep their look until an app is chosen.
+- Checked: new tests, the stick tests, the type check, and all six apps looked at in a 9:16 picture. Not checked: a plan by a real AI, and an exported video.
+
+## 2026-12-24: Objects have their real size in any language (on fix/object-sizes, for review)
+
+- In "Mamaya Na, Nay" a phone was drawn taller than a person and hid faces. Small things were made hand-sized only by words in their name, nearly all English, so "Telepono" and "plato" were missed.
+- The AI now says how big each object is in real life (palm, hand, table, arms or big) when it designs it, and the drawing keeps to that. Anything held stays clear of the face. In a shot with nobody in it the thing keeps its planned size, so its screen can be read.
+- Only for objects designed or redrawn from now on. Earlier designs have no size, look the same and keep their approval.
+- That project was corrected by hand in 16 shots, through the normal shot saving; they need approving and exporting again.
+- Checked: new tests, all stick tests, the type check and the MP4 export tests (two ran out of time when six exports ran at once, and passed on their own). Not checked: a real AI answer with the new size.
+
 ## 2026-12-24: Create with AI no longer loses a scene over one card (merged 2026-12-24)
 
 - Cause: a phone, sign or card in an AI scene plan that was shown a little too briefly, or had a title slightly too long, made the app refuse the complete scene. The scene had to be asked for again.
