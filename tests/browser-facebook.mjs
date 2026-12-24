@@ -18,7 +18,8 @@ test('from connecting to answering a comment',async t=>{
 
   // Set up once, sign in in the window, then choose the Page by hand.
   await card.getByRole('button',{name:'Connect Facebook'}).click();const setup=page.getByRole('dialog',{name:'Set up Facebook'});
-  assert.match(await setup.locator('code').innerText(),/^http:\/\/localhost:\d+\/api\/facebook\/callback$/);await shot('dialog-setup');
+  assert.match(await setup.locator('.fb-copy code').innerText(),/^http:\/\/localhost:\d+\/api\/facebook\/callback$/);await shot('dialog-setup');if(shots)for(const [width,name] of [[375,'phone'],[1440,'wide']]){await page.setViewportSize({width,height:2600});await page.waitForTimeout(300);await setup.screenshot({path:shots+'-setup-'+name+'.png'});}
+  await page.setViewportSize({width:1440,height:1000});
   await setup.getByLabel('App ID').fill('999999');await setup.getByLabel('App Secret').fill('a'.repeat(32));await setup.getByRole('button',{name:'Save'}).click();await setup.waitFor({state:'detached'});
   const [popup]=await Promise.all([page.waitForEvent('popup'),card.getByRole('button',{name:'Connect Facebook'}).click()]);await popup.getByRole('heading',{name:'Connected'}).waitFor();await popup.close();
   assert.equal(await card.getByRole('button',{name:/Only a helper/}).isDisabled(),true);await card.getByRole('button',{name:/Lola Stories/}).click();await card.getByText('Connected: Lola Stories').waitFor();

@@ -15,7 +15,7 @@ In the Publish tab, click **Connect Facebook**, sign in on Facebook's own page, 
 
 ## One-time setup (done by the owner, on Meta's site)
 Facebook only allows a login button for a registered app, so this cannot be skipped. It is done once.
-1. Create an app at developers.facebook.com and add Facebook Login and the Pages permissions.
+1. Create an app at developers.facebook.com (logged in, or Meta says the page does not exist) with the use case **Manage everything on your Page**. It uses Facebook Login for Business, which needs a **Configuration ID** instead of a list of permissions; WanderHub asks for it.
 2. Add WanderHub's return address, which the setup screen shows with a Copy button: `https://<your WanderHub address>/api/facebook/callback`.
 3. Enter the App ID and App Secret in WanderHub's settings.
 4. Switch the app to **Live** before posting for the public. Meta says content made in development mode is visible only to people with a role on the app.
