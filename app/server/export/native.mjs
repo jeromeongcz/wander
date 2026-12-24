@@ -67,17 +67,18 @@ export const dimensions=(format,resolution)=>{
 const ext={'image/png':'png','image/jpeg':'jpg','image/webp':'webp','video/mp4':'mp4','video/webm':'webm','audio/wav':'wav','audio/mpeg':'mp3'};
 const sec=(n)=>n.toFixed(6);
 const roundFrames=(n,fps)=>Math.max(1,Math.round(n*fps));
-// lead and tail are title cards before and after the scenes (seconds, quantized to frames like the scenes).
+// lead and tail are title cards before and after the scenes (seconds, quantized to frames like the scenes). A teaser plays before the first card.
 export function makeTimeline(scenes,fps,{lead=0,tail=0}={}){
   const leadFrames=lead>0?roundFrames(lead,fps):0;
-  let startFrames=leadFrames;
+  let startFrames=0,titleFrames=null;
   const timeline=scenes.map(s=>{
+    if(titleFrames===null&&!s.teaser){titleFrames=startFrames;startFrames+=leadFrames;}
     const frames=roundFrames(s.seconds,fps);
     const result={...s,start:startFrames/fps,seconds:frames/fps,frames};startFrames+=frames;return result;
   });
   const sceneEndFrames=startFrames;
   const frames=startFrames+(tail>0?roundFrames(tail,fps):0);
-  return {timeline,frames,duration:frames/fps,leadSeconds:leadFrames/fps,sceneEnd:sceneEndFrames/fps};
+  return {timeline,frames,duration:frames/fps,titleStart:(titleFrames??0)/fps,leadSeconds:leadFrames/fps,sceneEnd:sceneEndFrames/fps};
 }
 const timeStamp=(seconds)=>{
   const t=Math.max(0,Math.round(seconds*1000)),pad=(n,w)=>String(n).padStart(w,'0');
@@ -157,7 +158,7 @@ export async function renderNative(snapshot,{dir,media,signal,progress}){
   for(let i=0;i<snapshot.scenes.length;i++){
     signal.throwIfAborted();
     const s=snapshot.scenes[i],prefix='s'+i;
-    const shot={sceneId:s.sceneId,shotId:s.id,seconds:s.seconds,kind:s.asset?.mime.startsWith('video/')?'video':'raster',art:{},cast:[],foreground:[],
+    const shot={...(s.teaser?{teaser:true}:{}),sceneId:s.sceneId,shotId:s.id,seconds:s.seconds,kind:s.asset?.mime.startsWith('video/')?'video':'raster',art:{},cast:[],foreground:[],
       mediaStart:s.mediaStart??0,motion:{...s.motion,seconds:s.animationSeconds??s.seconds},animationOffset:s.animationOffset??0,animationSeconds:s.animationSeconds,sound:s.sound?structuredClone(s.sound):undefined};
     if(s.sequence){
       // A shot whose picture is an approved clip keeps the clip as its picture; its audio and cues still come from the sequence.
@@ -224,7 +225,7 @@ export async function renderNative(snapshot,{dir,media,signal,progress}){
   const introCard=snapshot.options.intro??emptyTitle, outroCard=snapshot.options.outro??emptyTitle;
   const timed=makeTimeline(scenes,fps,{lead:titleSeconds(introCard),tail:titleSeconds(outroCard)});
   const captionStyle=snapshot.options.captionStyle??defaultCaptionStyle;
-  const titlesPayload={intro:{text:introCard.text.trim(),seconds:timed.leadSeconds},outro:{text:outroCard.text.trim(),seconds:timed.duration-timed.sceneEnd},leadSeconds:timed.leadSeconds,sceneEnd:timed.sceneEnd};
+  const titlesPayload={intro:{text:introCard.text.trim(),seconds:timed.leadSeconds},outro:{text:outroCard.text.trim(),seconds:timed.duration-timed.sceneEnd},start:timed.titleStart,leadSeconds:timed.leadSeconds,sceneEnd:timed.sceneEnd};
   // Master audio (Phase 3): scene sound and background music, from the plan the browser preview also uses.
   let masterAudio='';
   if(snapshot.masterSound){
@@ -253,7 +254,7 @@ export async function renderNative(snapshot,{dir,media,signal,progress}){
     import {drawMotion} from './app/shared/draw-motion.ts';
     import {drawSequence,drawVisualEffects,sequenceLayerFrames} from './app/shared/sequence-frame.ts';
     import {drawEffects} from './app/shared/draw-effects.ts';
-    import {drawTitleCard,titleAlpha} from './app/shared/export-look.ts';
+    import {drawTitleCard,teaserFade,titleAlpha} from './app/shared/export-look.ts';
     import {captionLookAt,drawCaptionAt as paintCaptionAt,resolveCaptionLook} from './app/shared/caption-look.ts';
     import type {FrameAssets} from './app/shared/draw-motion.ts';
     const canvas=document.getElementById('preview') as HTMLCanvasElement;
@@ -282,7 +283,7 @@ export async function renderNative(snapshot,{dir,media,signal,progress}){
     const clock={t:0};
     function frame(){
       const t=Math.max(0,Math.min(clock.t,${timed.duration}-1e-6));
-      if(t<titles.leadSeconds-1e-7){drawTitleCard(ctx,${w},${h},titles.intro.text,titleAlpha(titles.intro.seconds,t));return;}
+      if(t>=titles.start-1e-7&&t<titles.start+titles.leadSeconds-1e-7){drawTitleCard(ctx,${w},${h},titles.intro.text,titleAlpha(titles.intro.seconds,t-titles.start));return;}
       if(t>=titles.sceneEnd-1e-7){drawTitleCard(ctx,${w},${h},titles.outro.text,titleAlpha(titles.outro.seconds,t-titles.sceneEnd));return;}
       const index=Math.max(0,sceneData.findLastIndex(s=>t+1e-7>=s.start));
       const s=sceneData[index],q=t-s.start;
@@ -309,6 +310,7 @@ export async function renderNative(snapshot,{dir,media,signal,progress}){
         const mask=Math.max(index>0?1-q/length:0,index+1<sceneData.length?1-(s.seconds-q)/length:0,0);
         if(mask>0){ctx.fillStyle='rgba(0,0,0,'+mask+')';ctx.fillRect(0,0,${w},${h});}
       }
+      if(s.teaser){ctx.fillStyle='rgba(0,0,0,'+teaserFade(s.seconds,q)+')';ctx.fillRect(0,0,${w},${h});}
     }
     frame();
     window.__timelines={wanderer:gsap.timeline({paused:true}).to(clock,{

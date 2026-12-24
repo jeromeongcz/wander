@@ -1,3 +1,11 @@
+## 2026-12-24: A teaser the AI picks, and a new Video Production page (merged 2026-12-24)
+
+- One finished shot can play first, before the intro title and the story, in the whole-video preview of Video Production and in the export of the whole project. It is a copy: nothing is drawn, recorded or approved again. It ends in black. Its captions are in the SRT; the background music runs under it; Audio Mixing placements stay with the story.
+- "Let AI pick" sends one request with the story in words and the shots of 2 to 8 seconds that end within the first three quarters. An answer that names no such shot changes nothing. A person can choose any shot of up to 10 seconds or turn it off.
+- Create with AI has a new step, Teaser, with one more request. It leaves a chosen or turned off teaser alone, and finishes the video without one when none can be picked.
+- Video Production shows the video first, with a drawn cover and one large button, the scenes to play by themselves, the teaser, and the frame rate and single shot under Options. The read-only shot list is gone (the multitrack timeline has the same), and the box about renders shows only when there is one.
+- Checked with a stand-in AI and a real export: the exported file opens with the picked shot and is longer by exactly its length. Looked at with the first Filipino project on a copy, at 1500 and 390 px. Not checked: a real AI's choice, and a real iPhone.
+
 ## 2026-12-24: The player opens the music once, and four smaller fixes (merged 2026-12-24)
 
 - The preview of a whole video opened the 6 MB music file again for every step of its volume: about 100 sounds and 143 to 159 requests in 20 seconds, and on a 3 Mbit/s connection 3.9 seconds played in 20. It now opens it once per round and changes the volume; the same test plays 19.0 seconds, with one request. The export is unchanged: it needs the pieces.

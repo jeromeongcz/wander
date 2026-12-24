@@ -92,8 +92,8 @@ export function masterAudioPlan({timeline,masterSound,videoSeconds}){
   const sceneCues=sceneSoundCues(timeline,masterSound.sceneSound,videoSeconds).flatMap(cue=>duckCue(cue,speech));
   const music=masterSound.music;
   const segments=music?musicPlan(timeline,videoSeconds,music,music.asset.id):[];
-  // Placements play at exactly the level they were given; only scene sound and background music give way to speech.
-  const mix=masterSound.mix?mixCues({...masterSound.mix,entries:timeline.map(e=>({start:e.start,seconds:e.seconds,sceneId:e.sceneId,shotId:e.shotId}))})
+  // Placements belong to the story, so a teaser before it does not move them. They play at exactly the level they were given; only scene sound and background music give way to speech.
+  const mix=masterSound.mix?mixCues({...masterSound.mix,entries:timeline.filter(e=>!e.teaser).map(e=>({start:e.start,seconds:e.seconds,sceneId:e.sceneId,shotId:e.shotId}))})
     .flatMap(cue=>{const asset=masterSound.mix.assets[cue.assetId];return asset?[{...cue,asset}]:[];}):[];
   return {sceneCues,music:segments,musicAsset:music?.asset??null,mix};
 }

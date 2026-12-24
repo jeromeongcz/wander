@@ -63,6 +63,7 @@ import { createReferenceUpload } from './references/reference-upload.mjs';
 import { createProviders } from './creative/providers.mjs';
 import { createArtworkReview } from './creative/artwork-review.mjs';
 import { createShotLook } from './creative/shot-look.mjs';
+import { createTeaserPick } from './creative/teaser.mjs';
 import { createAutoMusic } from './audio/auto-music.mjs';
 import { createAutopilot } from './autopilot.mjs';
 import { createPageChecker } from './page-checker.mjs';
@@ -228,9 +229,9 @@ export async function start({port=4318, dir=join(mainDir,'workspace'), developme
   const referenceUpload=createReferenceUpload({store,media,publish,requirements});
   sequences=createSequenceProduction({store,creative,imagegen,publish,media,lock:heavyLock,exporter,sources:audioSources,recognizer,cloneSpeech,voices:voiceProfiles,cloneVoices:createVoiceRouter({local:voiceEngines,profiles:voiceProfiles,studio:engineManager.voiceStudio})});
   const artworkReview=createArtworkReview({store,media,creative,sequences,requirements,imagegen,publish});
-  const shotLook=createShotLook({store,creative,publish});
+  const shotLook=createShotLook({store,creative,publish}),teaserPick=createTeaserPick({creative,sequences});
   const autoMusic=createAutoMusic({store,media,music,creative,publish});
-  const autopilot=createAutopilot({store,creative,sequences,shotLook,exporter,gates,autoMusic,publish,withPage:createPageChecker({address:()=>`http://127.0.0.1:${addr.port}`})});
+  const autopilot=createAutopilot({store,creative,sequences,shotLook,teaserPick,exporter,gates,autoMusic,publish,withPage:createPageChecker({address:()=>`http://127.0.0.1:${addr.port}`})});
   store.exec(`CREATE TABLE IF NOT EXISTS scene_import_jobs(job_id TEXT PRIMARY KEY REFERENCES jobs(id));
     INSERT OR IGNORE INTO scene_import_jobs SELECT id FROM jobs WHERE stage IN ('Receiving file','Saving asset','Import failed','Import cancelled','Import interrupted')
       AND id NOT IN (SELECT job_id FROM sound_jobs);`);
@@ -1016,6 +1017,9 @@ export async function start({port=4318, dir=join(mainDir,'workspace'), developme
     if(method==='POST'&&fitRoute){await jsonBody(req,1_000);return reply(res,200,await autopilot.fitVoices(fitRoute[1]));}
     const tagRoute=idRoute('assets','/music').exec(p);
     if(method==='POST'&&tagRoute)return reply(res,200,autoMusic.tag(tagRoute[1],await jsonBody(req,2_000)));
+    const teaserRoute=idRoute('projects','/teaser(/pick)?').exec(p);
+    if(method==='GET'&&teaserRoute&&!teaserRoute[2])return reply(res,200,teaserPick.view(teaserRoute[1]));
+    if(method==='POST'&&teaserRoute){const body=await jsonBody(req);if(teaserRoute[2])return reply(res,202,teaserPick.start(teaserRoute[1],body));sequences.setTeaser(teaserRoute[1],{shotId:body.shotId??null,picked:'person'});return reply(res,200,teaserPick.view(teaserRoute[1]));}
     const lookRoute=idRoute('projects','/shot-look').exec(p);
     if(method==='GET'&&lookRoute)return reply(res,200,shotLook.list(lookRoute[1]));
     if(method==='POST'&&lookRoute)return reply(res,202,shotLook.start(lookRoute[1],await jsonBody(req,24_000_000)));
