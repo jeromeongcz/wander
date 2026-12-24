@@ -1,4 +1,4 @@
-## 2026-12-24: Publish & Export, Facebook and Socials (branch feature/publish-and-socials, not merged)
+## 2026-12-24: Publish & Export, Facebook and Socials (merged 2026-12-24)
 
 Specifications: docs/FACEBOOK-POSTING-PLAN.md and docs/SOCIALS-PLAN.md. **Nothing here has been tried on the real Facebook yet.** Everything about Facebook was checked with a stand-in Facebook on this computer (tests/helpers/fake-facebook.mjs), including in Chrome.
 
@@ -13,6 +13,13 @@ Specifications: docs/FACEBOOK-POSTING-PLAN.md and docs/SOCIALS-PLAN.md. **Nothin
 - From another device, everything about Facebook is refused until WANDERER_REMOTE_TOKEN is set. It is not set on the owner's PC.
 
 **To confirm on the real Page:** permissions without App Review; whether names and ids of commenters are given (without them every automatic reply waits for an OK); the names of the statistics; whether Reels are listed with the videos; hiding and deleting comments; the language codes of Filipino and Cebuano subtitles; Meta's view on automatic replies, for which no clear rule was found.
+
+## 2026-12-24: Scripts that raise a question and answer it late (merged 2026-12-24)
+
+- The request that writes the script now asks for an opening question or strange detail, a new question in each scene before the last, the main answer near the end, and every important question answered unless the brief asks for a cliffhanger.
+- The story structure of the brief is kept, and an opening, pacing or ending the brief asks for comes first. Calm, educational and young children's stories get gentle curiosity. Nothing may be invented or misleading.
+- No new setting and no extra AI request. It counts for new and regenerated scripts; saved scripts do not change. The request is about 0.7 KB longer, within the same 28 KB limit.
+- Compared with a real AI (Claude Sonnet 5.6, low reasoning): three invented 60-second ideas, one script each with and without the rule. Openings were already good without it; the mystery and drama gained turns in the middle. Not checked: longer videos, factual stories, other providers, and a finished video.
 
 ## 2026-12-24: Review fixes for clothing designs (merged 2026-12-24)
 
