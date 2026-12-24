@@ -6,6 +6,11 @@
 - Checked: new tests, the type check, and every saved story that opens compared before and after on copies of the data: no difference. Not checked: a new script by a real AI.
 - Failing on main as well, on this Windows computer: tests in remaining-stabilization, workflow, legacy-projects, openrouter-connection, planned-motion-repair and zonos-model-removal.
 
+## 2026-12-25: References uses the whole screen on a computer (merged 2026-12-25)
+
+- The References panel in Scene Production was held at 680 px, the width of a text form, so half a wide screen stayed empty. It now fills the panel, with larger cards and pictures from 871 px up. Phones and tablets are unchanged.
+- Checked in Chrome at 1720, 1280, 768 and 390 px with six characters, and the picker test.
+
 ## 2026-12-25: 24 more hairstyles to choose from (merged 2026-12-25)
 
 - Choose for a character has 24 new looks in Storybook Cartoon and Storytime Stickman, drawn after a sheet of hairstyles the user gave: 17 under Men & boys (34 in all) and the 7 long or girlish ones under Women & girls (23 in all).
