@@ -25,6 +25,8 @@ test('the AI picks a teaser, it plays before the story, and it can be changed or
   await card.getByText('You do not know yet if she gets home.').waitFor();await card.getByText(/Scene 1 · Shot 3/).first().waitFor();assert.equal(asked.length,2);assert.deepEqual([(await f.ok(path)).shotId,(await f.ok(path)).picked],[ids[2],'ai']);
   assert.match(asked[1],/"shot":1/);assert.ok(!asked[1].includes('"shot":3'),'only shots that do not give the ending away are offered');await shot('picked');
 
+  // One scene can be played by itself, without the teaser.
+  const parts=page.getByRole('group',{name:'Choose what to play'});await parts.getByRole('button').nth(1).click();await page.getByRole('button',{name:'Preview selected scene'}).click();await page.getByText('/ 8.00s').waitFor();await parts.getByRole('button',{name:/Whole video/}).click();
   await page.getByRole('button',{name:'Preview all scenes'}).click();const player=page.locator('[aria-label="Sequence preview"]');await player.getByText('/ 10.00s').waitFor();
   assert.equal((await f.ok(base+'/preview',{all:true,fps:30})).seconds,8,'Scene Production plays the story only');
   const whole=await f.ok(base+'/preview',{all:true,fps:30,composition:true,titles:{intro:{text:'Pauwi',seconds:2},outro:{text:'',seconds:2}}});
@@ -39,7 +41,7 @@ test('the AI picks a teaser, it plays before the story, and it can be changed or
   const still=at=>execFileSync('ffmpeg',['-v','error','-ss',String(at),'-i',join(f.dir,'exports',first.id+'.mp4'),'-frames:v','1','-vf','scale=64:36,format=gray','-f','rawvideo','-']),differs=(a,b)=>a.reduce((n,v,i)=>n+Math.abs(v-b[i]),0)/a.length;
   assert.ok(differs(still(1),still(7))<2,'the same picture in the teaser and in the story');assert.ok([...still(1.95)].every(v=>v<70),'it ends in black');
 
-  await card.getByLabel('Teaser shot').selectOption(ids[1]);await card.getByText('Chosen by you').waitFor();assert.deepEqual([(await f.ok(path)).shotId,(await f.ok(path)).picked],[ids[1],'person']);
+  await card.getByRole('button',{name:'Change'}).click();await card.getByLabel('Teaser shot').selectOption(ids[1]);await card.getByText('Chosen by you').waitFor();assert.deepEqual([(await f.ok(path)).shotId,(await f.ok(path)).picked],[ids[1],'person']);
   await card.getByRole('button',{name:'Turn off'}).click();await card.getByText('No teaser').waitFor();assert.equal((await f.ok(path)).off,true);
   const second=await made();assert.equal(second.seconds,8);assert.equal(asked.length,2);assert.deepEqual(errors,[]);
 });

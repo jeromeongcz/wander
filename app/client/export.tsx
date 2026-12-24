@@ -58,6 +58,8 @@ export function ExportPanel({project,scenes,exports,globalBusy,refresh,timelineV
     catch(e){setError(e instanceof Error?e.message:'Could not cancel export.');}
     finally{setBusy('');refresh();}
   }
+  // Before the first export there is nothing to show beside the video itself.
+  if(previewOnly&&!selected&&!active&&!wait.length)return null;
   return <section className="panel artwork-panel export-panel" aria-label={previewOnly?'Rendered project preview':'Export video'}>
     <div className="line"><h2>{previewOnly?'Rendered project preview':'Final render'}</h2><span className="tag">Native HyperFrames · Local</span></div>
     <p className="muted">{previewOnly?'The last saved export is shown below. Re-export if you’ve made edits since it was rendered.':
