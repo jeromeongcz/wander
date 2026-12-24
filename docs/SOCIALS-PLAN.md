@@ -1,6 +1,6 @@
 # Socials: statistics, comments, auto-reply and sharing: plan
 
-Status: **plan only, nothing implemented.** Needs explicit approval (AGENTS.md). Starts after a video can be posted to a real Page (phase 6 of [FACEBOOK-POSTING-PLAN.md](FACEBOOK-POSTING-PLAN.md)), because everything here needs a connected Page and real posts.
+Status: **built on branch feature/publish-and-socials, not tried on the real Facebook yet.** The data is in `facebook.sqlite`, not in `TABLE_MODULE` tables. Planned to start after a video can be posted to a real Page (phase 6 of [FACEBOOK-POSTING-PLAN.md](FACEBOOK-POSTING-PLAN.md)), because everything here needs a connected Page and real posts.
 
 ## Goal
 A new **Socials** item in the main menu, to see how posts are doing, learn what to improve, answer comments, and share to your other Pages.

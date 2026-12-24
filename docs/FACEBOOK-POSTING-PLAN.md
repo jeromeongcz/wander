@@ -1,6 +1,6 @@
 # Publish & Export: new layout, thumbnails, watermark and posting to Facebook: plan
 
-Status: **plan only, nothing implemented.** Code needs explicit approval (AGENTS.md).
+Status: **built on branch feature/publish-and-socials, not tried on the real Facebook yet.** Posts, numbers and comments are kept in a file of their own (`facebook.sqlite`) instead of the main database, so they stay out of backups. No font was added.
 
 ## Goal
 In the Publish tab, click **Connect Facebook**, sign in on Facebook's own page, choose which Page to use, then post the finished video there. No tokens to copy or paste.

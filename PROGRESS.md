@@ -1,3 +1,19 @@
+## 2026-12-24: Publish & Export, Facebook and Socials (branch feature/publish-and-socials, not merged)
+
+Specifications: docs/FACEBOOK-POSTING-PLAN.md and docs/SOCIALS-PLAN.md. **Nothing here has been tried on the real Facebook yet.** Everything about Facebook was checked with a stand-in Facebook on this computer (tests/helpers/fake-facebook.mjs), including in Chrome.
+
+- Step 4 shows the video first, what is ready, the thumbnail, the post text and Facebook; settings are folded. The post text saves itself.
+- A faint watermark with any text of up to 24 letters, in a different place in each scene, away from the edges, the faces, the captions and papers or signs. A shot without a clear place has none, and the video's card names it.
+- The Thumbnail maker opens with six suggestions in the look of a story poster: large slanted cream letters, a glow, warm and cold light. Expression, layout, spotlight and colours can be changed. The chosen picture is kept with the project. It uses Georgia, or the computer's own serif font; no font was added.
+- Write with AI suggests the post text and the thumbnail's words through the "Publishing metadata" setting, on a click, and replaces nothing by itself.
+- Connect Facebook: the owner's own Meta app, sign-in in Facebook's window, then a Page chosen by hand. The sign-in is kept in facebook.json, and posts, numbers and comments in facebook.sqlite. Neither is ever part of a package or backup.
+- Post to Facebook as a video or a Reel, after a final check that shows the exact text. Draft is preselected. An upload that breaks continues. When Facebook's last answer is lost nothing is sent again: the app looks on the Page, or asks.
+- Socials (main menu): numbers of the Page and each video, where viewers leave and in which scene, what to improve after five posts, comments with reply, hide and delete, scheduled comments, auto-reply with own rules or AI, and sharing a link to other Pages.
+- Auto-reply is off at first, starts with "Ask me first", never answers old comments, and leaves complaints, insults, links, health, law, money and personal details to a person. It stops when Facebook reports a limit, a block or an ended sign-in, and when the Page is changed.
+- From another device, everything about Facebook is refused until WANDERER_REMOTE_TOKEN is set. It is not set on the owner's PC.
+
+**To confirm on the real Page:** permissions without App Review; whether names and ids of commenters are given (without them every automatic reply waits for an OK); the names of the statistics; whether Reels are listed with the videos; hiding and deleting comments; the language codes of Filipino and Cebuano subtitles; Meta's view on automatic replies, for which no clear rule was found.
+
 ## 2026-12-24: A design changes what somebody wears (merged 2026-12-24)
 
 - "Change tshirt design" was sent to the AI twice and nothing changed on screen: in the cartoon styles only the colour of a design's first clothing shape was used, and the kind of clothes always came from the story's words.
