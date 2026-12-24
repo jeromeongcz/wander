@@ -5,6 +5,7 @@ import { CreativeError } from '../creative/providers.mjs';
 import {defaultExport} from '../../shared/export.ts';
 import { motionDefault } from '../../shared/motion.ts';
 import { renderNative } from './native.mjs';
+import { watermarkInput } from '../watermark-input.mjs';
 
 import {captionSizes,defaultCaptionStyle,emptyTitle,TITLE_MAX_CHARS,TITLE_SECONDS} from '../../shared/export-look.ts';
 
@@ -32,7 +33,9 @@ export function optionsInput(raw){
     !(raw.sceneId===null||(typeof raw.sceneId==='string'&&/^[0-9a-f-]{36}$/.test(raw.sceneId))))
     throw err(400,'Choose a valid export size, frame rate, quality, caption mode and scene.');
   return {resolution:raw.resolution,fps:raw.fps,quality:raw.quality,captions:raw.captions,
-    transition:raw.transition,sceneId:raw.sceneId,captionStyle:captionStyleInput(raw.captionStyle),intro:titleInput(raw.intro,'intro'),outro:titleInput(raw.outro,'outro')};
+    transition:raw.transition,sceneId:raw.sceneId,captionStyle:captionStyleInput(raw.captionStyle),intro:titleInput(raw.intro,'intro'),outro:titleInput(raw.outro,'outro'),
+    // Left out entirely when unused, so such an export is the same as one made before watermarks existed.
+    ...(raw.watermark?.text?{watermark:watermarkInput(raw.watermark)}:{})};
 }
 const parse=(x)=>x?JSON.parse(x):null;
 
@@ -61,7 +64,9 @@ export async function createExporter({store,dir,media,publish,motion,sound,creat
   const note=(job,title,detail)=>run('INSERT INTO export_notices VALUES (?,?,?,?,?,0)',randomUUID(),job,title,detail,Date.now());
   const baseAsset=id=>id?get('SELECT id,mime FROM assets WHERE id=?',id):null;
   const exportRow=id=>get('SELECT * FROM export_jobs WHERE id=?',id);
-  function snapshot(id,opts){
+  // The places of a watermark are worked out per project.
+  const snapshot=(id,opts)=>({...content(id,opts),...(opts.watermark?{projectId:id}:{})});
+  function content(id,opts){
     if(sequences?.has(id))return sequences.exportSnapshot(id,opts);
     const project=get('SELECT id,format FROM projects WHERE id=?',id);
     if(!project)throw err(404,'Project not found.');

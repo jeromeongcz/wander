@@ -1,0 +1,20 @@
+.thumb-look{display:flex;gap:14px;align-items:flex-end;flex-wrap:wrap}
+.thumb-look>canvas{flex:1 1 260px;min-width:0;width:100%;height:auto;border-radius:12px;border:1px solid var(--border)}
+.thumb-maker[data-tall] .thumb-look>canvas{flex:0 1 250px}
+.thumb-look figure{margin:0;display:grid;gap:4px;justify-items:center}.thumb-look figcaption{font-size:12px;color:var(--muted)}
+.thumb-look figure canvas{width:168px;height:auto;border-radius:8px}.thumb-maker[data-tall] .thumb-look figure canvas{width:110px}
+.thumb-warnings{margin:0;padding:8px 12px 8px 28px;border:1px solid var(--warn);border-radius:10px;display:grid;gap:4px;font-size:14px}
+.thumb-maker h3{margin:4px 0 0;font-size:15px}
+.thumb-tiles{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px}
+.thumb-maker[data-tall] .thumb-tiles{grid-template-columns:repeat(auto-fill,minmax(96px,1fr))}
+.thumb-tile{display:grid;gap:5px;padding:5px;min-height:0;min-width:0;align-content:start;justify-items:stretch;background:var(--surface);text-align:center}
+.thumb-tile canvas{width:100%;height:auto;border-radius:7px;display:block}
+.thumb-tile small{display:flex;align-items:center;justify-content:center;gap:4px;font-size:12px}
+.thumb-tile[aria-pressed=true]{border-color:var(--accent);outline:2px solid var(--accent);outline-offset:-1px}
+.thumb-hooks{display:flex;flex-wrap:wrap;gap:8px}.thumb-hooks button{min-height:36px;padding:4px 12px;border-radius:999px;font-size:14px;white-space:normal}
+.thumb-hooks button[aria-pressed=true]{border-color:var(--accent);background:color-mix(in srgb,var(--control) 80%,var(--accent))}
+.thumb-fields{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.thumb-fields label:not(.checkline){display:grid;gap:5px;align-content:start;min-width:0}.thumb-fields select,.thumb-fields input:not([type=checkbox]){width:100%;min-width:0}
+.thumb-wide,.thumb-fields .checkline{grid-column:1/-1}
+.thumb-more>summary{min-height:44px;display:flex;align-items:center;gap:6px;cursor:pointer;font-weight:600;list-style:none}
+.thumb-more>summary::-webkit-details-marker{display:none}.thumb-more[open]>summary svg{transform:rotate(180deg)}

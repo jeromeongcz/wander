@@ -28,10 +28,14 @@ export function workspacePolicy(path) {
   if (/(^|\/)(\.DS_Store|Thumbs\.db|desktop\.ini)$/i.test(path)) return {module:'system', policy:'os-file'};
   if (path === 'wanderer.sqlite' || path === 'wanderer.sqlite-wal' || path === 'wanderer.sqlite-shm') return {module:'system', policy:'sqlite-snapshot'};
   if (path === 'openrouter.key') return {module:'settings', policy:'credential-review'};
+  // The Facebook sign-in, and other people's names and comments. Neither ever enters a package.
+  if (path === 'facebook.json' || /^facebook\.sqlite(-journal|-wal|-shm)?$/.test(path)) return {module:'settings', policy:'credential-review'};
   if (path.startsWith('transfers/')) return {module:'activity', policy:'rebuild'};
   if (/^(media|exports|story-dna)\/.*\.(incoming|restore|recovery)-[a-f0-9-]{36}$/.test(path)) return {module:'system',policy:'rebuild'};
   if (path.startsWith('media/')) return {module:'asset-library', policy:'preserve'};
   if (path.startsWith('exports/')) return {module:'video-projects', policy:'preserve'};
+  // Drawn again from the choices saved with the project.
+  if (path.startsWith('post-pictures/')) return {module:'video-projects', policy:'rebuild'};
   if (path.startsWith('story-dna/')) return {module:'story-dna', policy:'preserve'};
   if (path.startsWith('native-render/')) return {module:'video-projects', policy:'rebuild'};
   if (path.startsWith('engines/') || path.startsWith('models/')) return {module:'audio-production', policy:'installation-review'};

@@ -1,0 +1,39 @@
+/* Publish & Export: the finished video first, what goes with it beside it, settings last. */
+.publish-step{display:grid;gap:14px;margin-top:14px;min-width:0}
+.publish-progress{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:8px;margin:0;padding:0;list-style:none}
+.publish-progress button{width:100%;min-height:44px;justify-content:flex-start;gap:8px;text-align:left;background:var(--surface);font-size:13px;font-weight:600}
+.publish-progress svg{flex:none;color:var(--muted)}
+.publish-progress [data-state=done] svg{color:var(--good)}.publish-progress [data-state=todo] svg{color:var(--warn)}.publish-progress [data-state=working] svg{color:var(--accent)}
+.publish-grid{display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,1fr);gap:14px;align-items:start}
+.publish-column{display:grid;grid-template-columns:minmax(0,1fr);gap:14px;min-width:0}
+.publish-step .form{max-width:none}
+.publish-step fieldset.form{border:0;margin:0;padding:0;min-width:0}
+.publish-card{scroll-margin:80px}.publish-card:focus{outline:none}.publish-card:focus-visible{outline:2px solid var(--accent);outline-offset:3px}
+.publish-card-head{display:flex;align-items:center;gap:10px}.publish-card-head>div{flex:1;min-width:0}.publish-card-head h2,.publish-card-head p{margin:0}
+.publish-card-head small{display:inline-flex;align-items:center;gap:4px}
+.publish-card label>span{display:flex;justify-content:space-between;gap:8px;align-items:baseline}
+.publish-platforms{display:grid;gap:12px;padding-top:12px;border-top:1px solid var(--border)}
+.publish-video .export-preview{display:block;max-height:min(62vh,680px);border-radius:14px}
+.publish-video .vp-cover{justify-self:center}
+.publish-video:not([data-tall]) .vp-cover{height:auto;width:100%;max-height:58vh}
+.publish-video-meta{display:flex;align-items:center;gap:10px;flex-wrap:wrap}.publish-video-meta small{flex:1 1 200px;color:var(--muted)}
+.publish-video-meta a{color:var(--fg);display:inline-flex;align-items:center;gap:5px;min-height:36px}
+.publish-stale{border-color:var(--warn);margin:0}
+.publish-settings>summary{min-height:44px;display:flex;align-items:center;gap:10px;cursor:pointer;list-style:none}
+.publish-settings>summary::-webkit-details-marker{display:none}
+.publish-settings>summary>span{flex:1;min-width:0;display:grid}.publish-settings>summary small{color:var(--muted);font-weight:400}
+.publish-settings[open]>summary{margin-bottom:12px}
+.publish-settings fieldset+fieldset{margin-top:10px}
+.publish-settings .creative-fields label:not(.checkline){display:grid;gap:5px;align-content:start}.publish-settings .creative-fields>*{margin-top:0}.publish-settings .creative-fields>.inline,.publish-settings .creative-fields>p,.publish-settings .creative-fields>small{grid-column:1/-1;margin:0}
+.publish-settings>summary em{flex:none;font-style:normal;font-size:13px;font-weight:600;padding:6px 12px;border:1px solid var(--border);border-radius:var(--radius-control,10px)}.publish-settings[open]>summary em{opacity:.6}
+@media(min-width:1001px){.publish-column:first-child{position:sticky;top:calc(var(--top,66px) + 12px)}}
+@media(max-width:1000px){
+  .publish-grid{grid-template-columns:minmax(0,1fr)}.publish-column{display:contents}
+  .publish-video{order:1}.publish-thumb{order:2}#publish-text{order:3}.publish-facebook{order:4}.publish-settings{order:5}.publish-details{order:6}
+  .publish-step button{min-height:44px}
+}
+.post-ai{display:grid;gap:10px;padding-top:12px;border-top:1px solid var(--border)}
+.post-ai-ask{display:grid;grid-template-columns:1fr 1fr auto;gap:10px;align-items:end}.post-ai-ask label{display:grid;gap:5px;min-width:0}.post-ai-ask select{width:100%;min-width:0}
+.post-suggestion{display:grid;gap:8px;padding:12px;border:1px solid var(--accent);border-radius:12px;background:color-mix(in srgb,var(--surface) 92%,var(--accent))}.post-suggestion p{margin:0;white-space:pre-line;overflow-wrap:anywhere}
+.publish-step .post-question{border:0;margin:0;padding:0;display:grid;gap:8px;min-width:0}.post-question legend{padding:0;font-weight:600;margin-bottom:6px}.post-question p{margin:0}
+@media(max-width:520px){.post-ai-ask{grid-template-columns:1fr 1fr}.post-ai-ask button{grid-column:1/-1}}

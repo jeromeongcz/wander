@@ -8,6 +8,7 @@ import {placeKind} from './dressing.mjs';
 import {drawTransition} from './transitions.mjs';
 import {effectFor,effectNodes} from './effects.mjs';
 import type {SequenceShot} from '../sequence-frame.ts';
+import {framedView} from './view.mjs';
 import {drawWorld} from '../stick3d/draw3d.mjs';
 import {worldOf} from '../stick3d/looks.mjs';
 import {drawInserts,type Insert} from './inserts.mjs';
@@ -15,7 +16,6 @@ import {drawInserts,type Insert} from './inserts.mjs';
 export type Designs={characters:{id:string}[];models:{id:string}[];movements:object[];effects:object[];approved?:Record<string,string>;looks?:Record<string,number>;requests?:Record<string,string[]>;cast?:(string|undefined)[]};
 export type StickData={stage:{effect?:string;transition?:string;environment?:string;time?:string;[key:string]:unknown};designs:Designs;style:string;speech?:object[];world3d?:string|null;previous?:Omit<StickData,'previous'>&{seconds:number}};
 const TRANSITION_SECONDS=.6;
-const limit=(v:number,lo:number,hi:number)=>Math.max(lo,Math.min(hi,v));
 
 let grain:HTMLCanvasElement|null=null,dots:HTMLCanvasElement|null=null;
 // Comic halftone, heavier toward the lower edge.
@@ -40,14 +40,6 @@ function paper(ctx:CanvasRenderingContext2D,w:number,h:number){
     for(let i=0;i<145;i++){const x=next()*128,y=next()*128,l=1+next()*5;tile.beginPath();tile.moveTo(x,y);tile.lineTo(x+l,y-l*.68);tile.stroke()}
   }
   ctx.save();ctx.fillStyle=ctx.createPattern(grain,'repeat')!;ctx.fillRect(0,0,w,h);ctx.restore();
-}
-
-/** The saved camera adjustment sits on top of the stage's own camera. */
-export function framedView(view:View,camera:SequenceShot['camera']|undefined,time:number,w:number,h:number):View{
-  if(!camera)return view;
-  const linear=limit((time-camera.start)/Math.max(.001,camera.end-camera.start),0,1),p=linear*linear*(3-2*linear);
-  const jitter=Math.sin(time*19)*camera.shake*Math.sin(Math.PI*linear);
-  return {...view,zoom:view.zoom*(1+camera.zoom*p),x:view.x+(camera.pan*(p-.5)+jitter)*w/view.zoom,y:view.y-camera.tilt*(p-.5)*h/view.zoom};
 }
 
 function scene(ctx:CanvasRenderingContext2D,w:number,h:number,stick:StickData,seconds:number,time:number,camera?:SequenceShot['camera']){

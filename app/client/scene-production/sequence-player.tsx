@@ -13,6 +13,8 @@ import {Progress} from '../progress.tsx';
 import {joinMusic} from '../../shared/music-markup.ts';
 import {drawSequence,drawVisualEffects,sequenceFramesAt} from '../../shared/sequence-frame.ts';
 import {drawTitleCard,teaserFade,titleAlpha} from '../../shared/export-look.ts';
+import {drawWatermark} from '../../shared/watermark.ts';
+import type {DrawnShot} from './shot-quality.ts';
 
 // A shot that cannot play yet shows its keyframe's picture, fitted inside the frame.
 export function drawStill(ctx:CanvasRenderingContext2D,w:number,h:number,image?:HTMLImageElement){
@@ -244,7 +246,10 @@ export function SequencePlayer({data,format,seek,onPosition,states,title='Shot P
           }
           drawn=t;
         }
-        else{frameEffects=drawSequence(ctx,w,h,shot,pool,local);drawn=t;}
+        else{
+          frameEffects=drawSequence(ctx,w,h,shot,pool,local);drawn=t;
+          if(data.watermark)drawWatermark(ctx,w,h,data.watermark.text,data.watermark.places[data.shots.indexOf(shot)],(shot as DrawnShot).stick?.stage.transition,local+(shot.sourceOffset??0));
+        }
         // Captions are drawn on the picture by the same code as the export. Only over a picture drawn this frame.
         if(drawn===t){
           drawCaptionAt(ctx,w,h,shot.cues,local,captionLookAt(shot.captionLook??resolveCaptionLook([]),shot as never,local));

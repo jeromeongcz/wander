@@ -153,6 +153,13 @@ export function buildStage(stage,designs,style,t,seconds,cues,w,h,figures=false,
   const Person=soft?Soft.StickPerson:Bold.StickPerson;
   const framed=framing(scene,t),over=framed.shot==='shoulder'?actors.find(a=>a.id===stage.over&&a.id!==framed.focus):null;
   const {x,y,zoom}=cameraPose(scene,t,w,h);
+  // Only where the heads are: nothing is drawn, so a whole video can be looked through quickly.
+  if(checking==='faces')return {view:{x,y,zoom},faces:poses.flatMap(pose=>{
+    if(pose.actor.id===over?.id)return [];
+    const type=designs.characters?.find(c=>c.id===pose.actor.id)?.type,animal=heads[type],size=pose.actor.scale,[dx,dy]=animal??rigPose(pose).head;
+    const lift=(pose.actor.y??0)+(pose.custom?pose.custom.lift*pose.custom.weight:0)+(['quadruped','bird'].includes(type)?pose.altitude??0:0);
+    return [{id:pose.actor.id,at:pose.x,x:pose.x+dx*size*(animal&&pose.face<0?-1:1),y:lift+dy*size,size:lookOf(pose.actor.id)?size*cast.mark:size}];
+  })};
   // What the shot says about background people wins; a public place in a painted picture has some by itself.
   const crowd=stage.crowd??(painted?designs.strangers:undefined),behindCast=()=>!crowd||crowd.count===0?null:painted?strangerElements(crowd,t,actors.length+1,poses.map(p=>p.x),!!table):crowdElements(crowd,t,actors.length+1,style);
   const person=(pose,i)=>{

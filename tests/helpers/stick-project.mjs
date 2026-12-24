@@ -11,10 +11,12 @@ const box=color=>({type:'rect',color,points:[-1,0,1,2],width:.1,glow:false});
 const person=id=>({id,type:'human',head:[box('#aa8866')],torso:[box('#335577')]});
 
 /** The offline AI these projects are planned by. */
-export function stickAdapter({gate,shots=1,scenes=1,seconds=8,stageOf=stage=>stage,narration='',dialogue=[],others=[],described=false,onPrompt,onLook,onTeaser}={}){
+export function stickAdapter({gate,shots=1,scenes=1,seconds=8,stageOf=stage=>stage,narration='',dialogue=[],others=[],described=false,onPrompt,onLook,onTeaser,onWords,onAi}={}){
   return {catalog:async()=>[{id:'fixture',label:'Offline fixture',reasoning:['default']}],generate:async(_route,prompt,schema,_max,_signal,images)=>{
     onPrompt?.(prompt);
     if(schema.properties.shots?.items?.properties.continuity)return {result:await onLook(prompt,images),actualModel:'fixture',usage:{input:1,output:1,reasoning:null}};
+    if(schema.properties.sure||schema.properties.points)return {result:await onAi(prompt,schema),actualModel:'fixture',usage:{input:1,output:1,reasoning:null}};
+    if(schema.properties.opening||schema.properties.hooks)return {result:await onWords(prompt,schema),actualModel:'fixture',usage:{input:1,output:1,reasoning:null}};
     if(schema.properties.shot?.type==='integer')return {result:await onTeaser(prompt),actualModel:'fixture',usage:{input:1,output:1,reasoning:null}};
     const reply=result=>({result,actualModel:'fixture',usage:{input:1,output:1,reasoning:null}});
     if(schema.properties.scenes)return reply({title:'Grove',logline:'Mira walks.',storyArc:'She walks on.',script:[],characters:[{name:'Mira',description:'Green coat',...(described?{fields:[['Age','30'],['Hair','Long black hair'],['Clothing','Green coat'],['Physical appearance','Tall and thin']].map(([key,value])=>({key,value}))}:{})},...others],environments:[{name:'Forest',description:'Cedars'}],props:[],
@@ -31,17 +33,17 @@ export function stickAdapter({gate,shots=1,scenes=1,seconds=8,stageOf=stage=>sta
   }};
 }
 
-export async function stickProject(t,{gate,shots=1,world3d=null,stageOf=stage=>stage,narration='',dialogue=[],others=[],onPrompt,onLook,onTeaser}={}){
+export async function stickProject(t,{gate,shots=1,world3d=null,stageOf=stage=>stage,narration='',dialogue=[],others=[],onPrompt,onLook,onTeaser,onWords,onAi,format='16:9',server:options={}}={}){
   const dir=await mkdtemp(join(tmpdir(),'stick-project-'));
   const routes={default:{provider:'Codex',model:'fixture',reasoning:'default'},overrides:{}};
-  const adapter=stickAdapter({gate,shots,stageOf,narration,dialogue,others,onPrompt,onLook,onTeaser});
-  const server=await start({port:0,dir,creativeAdapters:{Codex:adapter}});
+  const adapter=stickAdapter({gate,shots,stageOf,narration,dialogue,others,onPrompt,onLook,onTeaser,onWords,onAi});
+  const server=await start({port:0,dir,creativeAdapters:{Codex:adapter},...options});
   t.after(async()=>{await server.close();await rm(dir,{recursive:true,force:true})});
   const url=`http://127.0.0.1:${server.port}`,api=url+'/api';
   const call=async(path,body)=>{const r=await fetch(api+path,body===undefined?undefined:{method:'POST',headers:{'x-wanderer':'1','content-type':'application/json'},body:JSON.stringify(body)});return {status:r.status,body:await r.json()}};
   const ok=async(path,body,status=200)=>{const r=await call(path,body);assert.equal(r.status,status,path+' '+JSON.stringify(r.body).slice(0,300));return r.body};
   const state=()=>ok('/state');
-  const id=(await ok('/projects',{title:'Grove',kind:'Original short story',format:'16:9',premise:'Mira walks.',config:{...configDefault,duration:8,sceneCount:1,...(world3d?{world3d}:{}),details:{research:'disabled',fields:{'Production plan format':'Sequences'}}}},201)).id;
+  const id=(await ok('/projects',{title:'Grove',kind:'Original short story',format,premise:'Mira walks.',config:{...configDefault,duration:8,sceneCount:1,...(world3d?{world3d}:{}),details:{research:'disabled',fields:{'Production plan format':'Sequences'}}}},201)).id;
   const doc=async()=>(await state()).creative[id],creative=`/projects/${id}/creative/`;
   await ok('/ai/routes',routes);
   const run=async body=>{
@@ -63,5 +65,16 @@ export async function stickProject(t,{gate,shots=1,world3d=null,stageOf=stage=>s
   await run({stage:'scene-shots',sceneId});
   await ok(creative+'approve-scene',{version:(await doc()).version,sceneId});
   await ok(creative+'approve',{version:(await doc()).version,continue:true,confirmSources:true});
-  return {url,dir,call,ok,id,sceneId,who,doc};
+  /** Approves every shot and the whole composition, so the project can be rendered. */
+  const compose=async()=>{
+    const base=`/projects/${id}/sequences`;
+    for(const {id:shotId} of (await ok(base)).shots){
+      const played=await ok(base+'/preview',{shotId,fps:30,visualOnly:true});
+      await ok(base+'/confirm-shot-motion',{shotId,fps:30,basis:played.motionReviewVersions[shotId],confirmed:true});
+      const {fingerprint}=(await ok(base)).approvals.shots.find(row=>row.id===shotId);
+      await ok(base+'/approve-shots',{shotId,fps:30,expectedVersions:{[shotId]:fingerprint}});
+    }
+    await ok(`/projects/${id}/compose/approve`,{fps:30});
+  };
+  return {url,dir,call,ok,id,sceneId,who,doc,compose,server};
 }

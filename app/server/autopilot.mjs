@@ -26,7 +26,7 @@ export function shareSeconds(needs,had,total){
   return out;
 }
 
-export function createAutopilot({store,creative,sequences,shotLook,teaserPick,exporter,gates,autoMusic,publish,withPage,pause=400}){
+export function createAutopilot({store,creative,sequences,shotLook,teaserPick,exporter,gates,autoMusic,publish,withPage,watermark=()=>null,pause=400}){
   const {all,get,run}=store,active=new Map();
   store.exec(`CREATE TABLE IF NOT EXISTS autopilot_runs(project_id TEXT PRIMARY KEY REFERENCES projects(id), state TEXT NOT NULL, step TEXT NOT NULL, detail TEXT NOT NULL,
     requests INTEGER NOT NULL, budget INTEGER NOT NULL, log TEXT NOT NULL, export_id TEXT, created INTEGER NOT NULL, updated INTEGER NOT NULL)`);
@@ -316,7 +316,7 @@ export function createAutopilot({store,creative,sequences,shotLook,teaserPick,ex
   }
   async function render(ctx){
     say(ctx,'Rendering the video');
-    const job=await exporter.start(ctx.id,{...defaultExport,fps:sheetOf(ctx).selectedFps??30,captions:read(ctx.id).config.captions===false?'off':'embedded'}),row=await finished(ctx,'export_jobs',job.id);
+    const job=await exporter.start(ctx.id,{...defaultExport,fps:sheetOf(ctx).selectedFps??30,captions:read(ctx.id).config.captions===false?'off':'embedded',watermark:watermark(ctx.id)??undefined}),row=await finished(ctx,'export_jobs',job.id);
     if(row?.state!=='completed')throw new Stop('The video could not be rendered: '+(row?.detail??row?.stage??'no reason was given.'));
     run('UPDATE projects SET step=3,updated=? WHERE id=?',Date.now(),ctx.id);save(ctx,{exportId:job.id});
   }
