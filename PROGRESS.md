@@ -1,3 +1,10 @@
+## 2026-12-24: The player no longer freezes on an iPhone (branch feature/iphone-player-freeze, not merged)
+
+- Since the volume fix of today, an iPhone's sounds go through a sound path of the page. Leaving the browser can put that path to sleep; the sounds then say they play but stand still, and the picture waited for them forever.
+- Play now builds a new sound path when the old one sleeps, and makes the sounds tied to the old one again. The popup for choosing a part of a song does the same.
+- A sound that does not move on for a second no longer holds the picture. The player goes on and says that no sound is coming through.
+- Checked in Chrome made to act like such a phone, with the first Filipino project: frozen at 0.04 s before, plays now. Not checked on a real iPhone.
+
 ## 2026-12-24: People are drawn right from Filipino descriptions (merged 2026-12-24)
 
 - In the first Filipino project a boy had a moustache ("walang balbas o bigote" matched "bigote") and his mother was drawn as a man with short hair: the descriptions were read for English words only.

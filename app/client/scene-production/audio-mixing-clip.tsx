@@ -1,4 +1,5 @@
-import {setLevel,wakeAudio} from '../audio-level.ts';
+import {flushSync} from 'react-dom';
+import {isStale,setLevel,wakeAudio} from '../audio-level.ts';
 import {useEffect,useRef,useState} from 'react';
 import {Pause,Play} from 'lucide-react';
 import {request} from '../api.ts';
@@ -20,7 +21,7 @@ function TimeInput({label,value,onChange}:{label:string;value:number;onChange:(s
 
 /** Choose which part of an MP3 plays, where, how loud and how it fades. Nothing is saved until Apply. */
 export function ClipSelection({asset,initial,scenes,shots,busy,error,onApply,onCancel,onChange}:{asset:MixAsset;initial:ClipDraft;scenes:SceneChoice[];shots:PlanShot[];busy:boolean;error:string;onApply:(draft:ClipDraft)=>Promise<unknown>;onCancel:()=>void;onChange:(draft:ClipDraft)=>void}){
-  const [draft,setDraft]=useState(initial),[peaks,setPeaks]=useState<number[]|null>(null),[waveError,setWaveError]=useState(''),[playing,setPlaying]=useState(false),[at,setAt]=useState<number|null>(null),[refused,setRefused]=useState(false);
+  const [draft,setDraft]=useState(initial),[peaks,setPeaks]=useState<number[]|null>(null),[waveError,setWaveError]=useState(''),[playing,setPlaying]=useState(false),[at,setAt]=useState<number|null>(null),[refused,setRefused]=useState(false),[take,setTake]=useState(0);
   const audio=useRef<HTMLAudioElement>(null),wave=useRef<HTMLDivElement>(null),drag=useRef<{kind:'start'|'end'|'move';from:number;start:number;end:number}|null>(null),now=useRef(draft);now.current=draft;
   const {duration}=asset,set=(part:Partial<ClipDraft>)=>{setRefused(false);setDraft(d=>({...d,...part}));};
   useEffect(()=>{let live=true;request<{peaks:number[]}>('/audio-production/library/'+asset.id+'/peaks').then(x=>{if(live)setPeaks(x.peaks);}).catch(()=>{if(live)setWaveError('The waveform could not be drawn. The times below still work.');});return()=>{live=false;};},[asset.id]);
@@ -32,8 +33,8 @@ export function ClipSelection({asset,initial,scenes,shots,busy,error,onApply,onC
       setLevel(el,d.gain*cueEnvelopeGain({start:d.sourceStart,end:d.sourceEnd,fadeIn:d.fadeIn,fadeOut:d.fadeOut},el.currentTime));setAt(el.currentTime);frame=requestAnimationFrame(tick);};
     frame=requestAnimationFrame(tick);return()=>cancelAnimationFrame(frame);
   },[playing]);
-  const play=()=>{const el=audio.current;if(!el)return;if(playing){el.pause();setPlaying(false);setAt(null);return;}
-    wakeAudio();setLevel(el,draft.fadeIn>0?0:draft.gain);el.currentTime=draft.sourceStart;void el.play().then(()=>setPlaying(true),()=>setWaveError('This browser could not play the audio.'));};
+  const play=()=>{let el=audio.current;if(!el)return;if(playing){el.pause();setPlaying(false);setAt(null);return;}
+    wakeAudio();if(isStale(el)){flushSync(()=>setTake(n=>n+1));el=audio.current!;}setLevel(el,draft.fadeIn>0?0:draft.gain);el.currentTime=draft.sourceStart;void el.play().then(()=>setPlaying(true),()=>setWaveError('This browser could not play the audio.'));};
   const bound=(start:number,end:number)=>({sourceStart:cents(Math.max(0,Math.min(start,end-MIN_PLACEMENT))),sourceEnd:end>=duration-.005?duration:cents(end)});
   const setStart=(v:number)=>set(bound(Math.min(v,draft.sourceEnd-MIN_PLACEMENT),draft.sourceEnd)),setEnd=(v:number)=>set(bound(draft.sourceStart,Math.max(draft.sourceStart+MIN_PLACEMENT,Math.min(duration,v))));
   const time=(e:React.PointerEvent)=>{const r=wave.current!.getBoundingClientRect();return Math.max(0,Math.min(duration,(e.clientX-r.left)/r.width*duration));};
@@ -48,7 +49,7 @@ export function ClipSelection({asset,initial,scenes,shots,busy,error,onApply,onC
   const x=(t:number)=>100*t/duration+'%';
   return <div className="mix-clip">
     <div className="line"><strong>{asset.name}</strong><button type="button" onClick={()=>onChange(draft)}>Change audio</button></div>
-    <audio ref={audio} preload="auto" src={'/api/assets/'+encodeURIComponent(asset.id)} aria-label="Selected audio" onPause={()=>setPlaying(false)} onEnded={()=>{setPlaying(false);setAt(null);}}/>
+    <audio key={take} ref={audio} preload="auto" src={'/api/assets/'+encodeURIComponent(asset.id)} aria-label="Selected audio" onPause={()=>setPlaying(false)} onEnded={()=>{setPlaying(false);setAt(null);}}/>
     <div className="mix-wave" ref={wave} onPointerMove={move} onPointerUp={()=>{drag.current=null;}} onPointerCancel={()=>{drag.current=null;}}>
       {!peaks&&!waveError&&<Progress label="Drawing the waveform"/>}
       {peaks&&<svg viewBox={`0 0 ${W} ${H}`} preserveAspectRatio="none" role="img" aria-label={'Waveform of '+asset.name}><path d={peaks.map((p,i)=>`M${(i*W/peaks.length).toFixed(2)} ${(H/2-Math.max(.8,p*H*.46)).toFixed(1)}V${(H/2+Math.max(.8,p*H*.46)).toFixed(1)}`).join('')}/></svg>}

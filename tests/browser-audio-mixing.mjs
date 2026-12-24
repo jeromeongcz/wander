@@ -89,6 +89,17 @@ for(const iphone of [false,true])test('music is uploaded, dropped, trimmed on it
   // Moving the slider while it plays does move the sound.
   await player.getByLabel('Preview position').fill('1');await page.waitForTimeout(700);const moved=await clock();assert.ok(moved>=1&&moved<3,'the slider moves the picture and the sound together: '+moved);
   await page.evaluate(()=>{window.requestAnimationFrame=window.__raf;});
+  if(iphone){
+    // Leaving the browser can put the sound path of an iPhone to sleep for good. Play builds a new one.
+    const sleep=()=>page.evaluate(()=>Promise.all([...new Set(window.__levels.map(l=>l.ctx))].filter(c=>c.state==='running').map(c=>{c.resume=()=>new Promise(()=>{});return c.suspend();})));
+    const again=async()=>{if(await player.getByRole('button',{name:'Pause',exact:true}).count())await player.getByRole('button',{name:'Pause',exact:true}).click();await player.getByLabel('Preview position').fill('0');await sleep();await player.getByRole('button',{name:'Play',exact:true}).click();};
+    await again();await page.waitForTimeout(3000);
+    assert.ok(await clock()>1.5,'it plays after the sound path fell asleep: '+await clock());assert.ok((await page.evaluate(()=>window.__loud())).some(p=>p.state==='running'&&p.heard>.0005),'and it is heard again');
+    // Even when no sound path works, the picture plays and says so.
+    await page.evaluate(()=>{const Real=window.AudioContext;window.__Real=Real;window.AudioContext=function(){const c=new Real();c.resume=()=>new Promise(()=>{});void c.suspend();return c;};});
+    await again();await page.waitForTimeout(4000);assert.ok(await clock()>1.5,'a silent sound does not freeze the picture: '+await clock());await player.getByText(/No sound is coming through/).waitFor();
+    await page.evaluate(()=>{window.AudioContext=window.__Real;});
+  }
   if(await player.getByRole('button',{name:'Pause',exact:true}).count())await player.getByRole('button',{name:'Pause',exact:true}).click();
 
   // A timing change leaves a placement too long for its shot: it is pointed out and can be put right.
