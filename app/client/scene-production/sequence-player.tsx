@@ -12,7 +12,7 @@ import {sourceAt} from '../../shared/source-timeline.ts';
 import {Progress} from '../progress.tsx';
 import {joinMusic} from '../../shared/music-markup.ts';
 import {drawSequence,drawVisualEffects,sequenceFramesAt} from '../../shared/sequence-frame.ts';
-import {drawTitleCard,titleAlpha} from '../../shared/export-look.ts';
+import {drawTitleCard,teaserFade,titleAlpha} from '../../shared/export-look.ts';
 
 // A shot that cannot play yet shows its keyframe's picture, fitted inside the frame.
 export function drawStill(ctx:CanvasRenderingContext2D,w:number,h:number,image?:HTMLImageElement){
@@ -208,11 +208,11 @@ export function SequencePlayer({data,format,seek,onPosition,states,title='Shot P
       const shot=shotAt(t);
       let frameEffects=0;
       const tl=data.titles;
-      if(tl&&(t<tl.leadSeconds-1e-7||t>=tl.sceneEnd-1e-7)){
-        // Title card: the intro before the scenes, the outro after them. No scene or scene audio plays here.
-        const intro=t<tl.leadSeconds;
+      if(tl&&(t>=tl.start-1e-7&&t<tl.start+tl.leadSeconds-1e-7||t>=tl.sceneEnd-1e-7)){
+        // Title card: the intro before the scenes (a teaser comes before it), the outro after them. No scene or scene audio plays here.
+        const intro=t<tl.start+tl.leadSeconds;
         pauseAudio();setCaption('');
-        drawTitleCard(ctx,w,h,intro?tl.intro.text:tl.outro.text,intro?titleAlpha(tl.intro.seconds,t):titleAlpha(tl.outro.seconds,t-tl.sceneEnd));
+        drawTitleCard(ctx,w,h,intro?tl.intro.text:tl.outro.text,intro?titleAlpha(tl.intro.seconds,t-tl.start):titleAlpha(tl.outro.seconds,t-tl.sceneEnd));
         drawn=t;
       }else if(shot){
         const local=t-shot.playStart;
@@ -248,6 +248,7 @@ export function SequencePlayer({data,format,seek,onPosition,states,title='Shot P
         // Captions are drawn on the picture by the same code as the export. Only over a picture drawn this frame.
         if(drawn===t){
           drawCaptionAt(ctx,w,h,shot.cues,local,captionLookAt(shot.captionLook??resolveCaptionLook([]),shot as never,local));
+          if(shot.teaser){ctx.fillStyle='rgba(0,0,0,'+teaserFade(shot.seconds,local)+')';ctx.fillRect(0,0,w,h);}
         }
         const used=new Set<string>();due=[];
         for(const [i,track] of shot.audio.entries()){

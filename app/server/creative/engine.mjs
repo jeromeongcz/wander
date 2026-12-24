@@ -1227,7 +1227,7 @@ export function createCreative({store,publish,adapters=createProviders(),seriesC
     return {id:job,cached:false};
   }
   /** Looks at pictures one at a time. Uses the same job record, cancel, limit pause and recovery as planning. */
-  function runReview(id,{route,total,step,summary,confirmLimit=false,label='Artwork review'}){
+  function runReview(id,{route,total,step,summary,confirmLimit=false,label='Artwork review',pictures=true}){
     projectBy(id);
     if(get("SELECT id FROM creative_jobs WHERE state='running'"))throw error(409,'Another creative job is already running.');
     const locked=get('SELECT provider FROM creative_limits WHERE provider=?',route.provider);
@@ -1249,10 +1249,10 @@ export function createCreative({store,publish,adapters=createProviders(),seriesC
       try{
         const models=await catalog(route.provider);
         exactRoute(models,route);
-        if(models.find(m=>m.id===route.model)?.textOnly)throw error(400,'This model cannot look at pictures. Choose another model for Quality review.');
+        if(pictures&&models.find(m=>m.id===route.model)?.textOnly)throw error(400,'This model cannot look at pictures. Choose another model for Quality review.');
         for(let i=0;i<total;i++){
           controller.signal.throwIfAborted();
-          update(`Reviewing ${i+1} of ${total}`);
+          update(pictures?`Reviewing ${i+1} of ${total}`:'Asking the AI');
           const read=await step(i,async(prompt,schema,images)=>{
             const answer=await adapters[route.provider].generate(route,prompt,schema,null,controller.signal,images);
             controller.signal.throwIfAborted();
@@ -1264,7 +1264,7 @@ export function createCreative({store,publish,adapters=createProviders(),seriesC
         finish('completed','Review finished',summary(unreadable),label+' finished');
       }catch(e){
         const status=controller.signal.aborted?'cancelled':e.code==='limit'?'limit':'failed';
-        const detail=(status==='cancelled'?'Review cancelled.':e instanceof CreativeError?e.message:'The provider attempt failed. No fallback or automatic retry was used.')+` ${state.done} of ${total} finished reviews are kept.`;
+        const detail=(status==='cancelled'?'Review cancelled.':e instanceof CreativeError?e.message:'The provider attempt failed. No fallback or automatic retry was used.')+(pictures?` ${state.done} of ${total} finished reviews are kept.`:'');
         if(status==='limit')run('INSERT OR REPLACE INTO creative_limits VALUES (?,?)',route.provider,now());
         finish(status,status==='limit'?'Usage limit reached':status==='cancelled'?'Cancelled':'Review stopped',detail,status==='limit'?'Provider limit reached':label+' stopped');
       }finally{active.delete(job);publish();}
@@ -1272,6 +1272,7 @@ export function createCreative({store,publish,adapters=createProviders(),seriesC
     return {id:job};
   }
   const reviewRoute=()=>routeFor(routes(),'review')??null;
+  const jobOf=id=>get('SELECT id,state,stage,detail FROM creative_jobs WHERE id=?',id)??null;
   function suggestEffects(id,body={}){
     const p=projectBy(id),c=read(id);
     if(!c.draft||!wantsSequences(c.config.details?.fields))throw error(409,'Open a saved sequence-based production plan before requesting effects.');
@@ -1401,7 +1402,7 @@ export function createCreative({store,publish,adapters=createProviders(),seriesC
       }
     });
   }
-  return {routes,confirmScenePlans,approveScene,runReview,reviewRoute,responseHistory,responseDetail,responseRetention,suggestEffects,effectProposal,stats,read,catalog,verifyOpenRouterKey,signIn,saveRoutes,initialize,saveConfig,setArtwork,saveDraft:savedDraftWithSpeechCheck,timingRepair,speechRebalance,restoreReceipts,productionRepair,scopedProductionRepair,generate,approve,approveScript,unlockScript,confirmScenePlan,unlock,restore,recover,retry,recoverRejected,previewRejected,
+  return {routes,confirmScenePlans,approveScene,runReview,reviewRoute,jobOf,responseHistory,responseDetail,responseRetention,suggestEffects,effectProposal,stats,read,catalog,verifyOpenRouterKey,signIn,saveRoutes,initialize,saveConfig,setArtwork,saveDraft:savedDraftWithSpeechCheck,timingRepair,speechRebalance,restoreReceipts,productionRepair,scopedProductionRepair,generate,approve,approveScript,unlockScript,confirmScenePlan,unlock,restore,recover,retry,recoverRejected,previewRejected,
     clearLimit(provider){if(!providers.includes(provider))throw error(400,'Unknown provider.');run('DELETE FROM creative_limits WHERE provider=?',provider);publish();},
     mark(id){for(const table of ['creative_notices','timing_notices'])if(id)run('UPDATE '+table+' SET seen=1 WHERE id=?',id);else run('UPDATE '+table+' SET seen=1');},
     cancel(job){const s=active.get(job);if(!s)return false;s.controller.abort();return true;},

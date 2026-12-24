@@ -12,7 +12,7 @@ import {designKey} from '../shared/stick/designs.mjs';
 import {drawsPeople} from '../shared/stick/build.mjs';
 import {designTargets} from './creative/stick-design.mjs';
 
-export const autopilotSteps=['script','characters','shots','references','voices','trim','music','captions','check','look','approve','export'];
+export const autopilotSteps=['script','characters','shots','references','voices','trim','music','captions','check','look','teaser','approve','export'];
 /** Shots an AI look may have redrawn in one run. */
 const MAX_FIXES=8;
 const error=(status,message)=>new CreativeError(status,message);
@@ -26,7 +26,7 @@ export function shareSeconds(needs,had,total){
   return out;
 }
 
-export function createAutopilot({store,creative,sequences,shotLook,exporter,gates,autoMusic,publish,withPage,pause=400}){
+export function createAutopilot({store,creative,sequences,shotLook,teaserPick,exporter,gates,autoMusic,publish,withPage,pause=400}){
   const {all,get,run}=store,active=new Map();
   store.exec(`CREATE TABLE IF NOT EXISTS autopilot_runs(project_id TEXT PRIMARY KEY REFERENCES projects(id), state TEXT NOT NULL, step TEXT NOT NULL, detail TEXT NOT NULL,
     requests INTEGER NOT NULL, budget INTEGER NOT NULL, log TEXT NOT NULL, export_id TEXT, created INTEGER NOT NULL, updated INTEGER NOT NULL)`);
@@ -58,7 +58,7 @@ export function createAutopilot({store,creative,sequences,shotLook,exporter,gate
     const scenes=c.draft?.scenes.length||c.config.sceneCount||Math.max(3,Math.min(24,Math.round(c.config.duration/12)));
     const unplanned=c.draft?(c.approved?0:(c.staging?.scenes??[]).filter(s=>!s.planned).length):scenes;
     const designs=c.draft&&!unplanned?undesigned(c.draft,c.config.renderingStyle).length:Math.min(24,Math.ceil(scenes*1.5));
-    const likely=(c.draft?0:1)+unplanned+designs+(looks?scenes:0);
+    const likely=(c.draft?0:1)+unplanned+designs+(looks?scenes:0)+(get('SELECT 1 FROM project_teasers WHERE project_id=?',id)?0:1);
     return {problem,route,scenes,seconds:c.config.duration,language:c.config.language,looks,likely,budget:likely+(looks?MAX_FIXES:0)+4,songs:autoMusic.list().length};
   }
 
@@ -292,6 +292,14 @@ export function createAutopilot({store,creative,sequences,shotLook,exporter,gate
     if(broken.length)await check(ctx);
     note(ctx,`Changed ${done-broken.length} of ${flagged.length} ${flagged.length===1?'shot':'shots'} the AI had serious remarks about`);
   }
+  /** One request, once: a teaser somebody chose or turned off is left alone, and the video is finished without one when it cannot be picked. */
+  async function teaser(ctx){
+    const t=teaserPick.view(ctx.id);if(t.shotId||t.off)return;
+    if(!t.offered.length){note(ctx,'No teaser: the video is too short for one');return;}
+    if(ctx.requests>=ctx.budget){note(ctx,'No teaser: no AI requests are left');return;}
+    say(ctx,'Picking a teaser');const out=await ai(ctx,1,()=>teaserPick.start(ctx.id,{confirm:true,route:t.route})),now=teaserPick.view(ctx.id);
+    note(ctx,now.shotId?`Teaser: “${sheetOf(ctx).shots.find(q=>q.id===now.shotId).title}”. ${now.reason}`:'No teaser: '+out.detail);
+  }
   async function approve(ctx){
     const {draft}=read(ctx.id),wrong=[...planFindings(sheetOf(ctx),scenesOf(draft)).filter(f=>isMust(f)&&f.line!=='approved'),...(ctx.drawn?.findings??[]).filter(isMust)];
     if(wrong.length)throw new Stop(`${wrong.length} ${wrong.length===1?'thing needs':'things need'} you: ${wrong.slice(0,3).map(f=>f.text).join(' ')} Open Check shots, then press Continue.`);
@@ -312,7 +320,7 @@ export function createAutopilot({store,creative,sequences,shotLook,exporter,gate
     if(row?.state!=='completed')throw new Stop('The video could not be rendered: '+(row?.detail??row?.stage??'no reason was given.'));
     run('UPDATE projects SET step=3,updated=? WHERE id=?',Date.now(),ctx.id);save(ctx,{exportId:job.id});
   }
-  const work={script,characters,shots,references,voices,trim,music:chooseMusic,captions,check,look,approve,export:render};
+  const work={script,characters,shots,references,voices,trim,music:chooseMusic,captions,check,look,teaser,approve,export:render};
 
   function start(id,body){
     if(body?.confirm!==true)throw error(400,'Confirm before the AI makes this video by itself.');

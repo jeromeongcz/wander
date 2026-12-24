@@ -6,7 +6,7 @@ import {AiConfirmDialog} from './ai-confirm.tsx';
 
 export type AutoRun={projectId:string;state:'running'|'completed'|'stopped'|'cancelled';step:string;detail:string;requests:number;budget:number;log:{step:string;text:string}[];exportId:string|null;updated:number};
 type Plan={problem:string;route:{provider:string;model:string}|null;scenes:number;seconds:number;language:string;looks:boolean;likely:number;budget:number;songs:number};
-const steps:[string,string][]=[['script','Story and script'],['characters','Characters'],['shots','Shots'],['references','References'],['voices','Voices'],['trim','Trim silence'],['music','Music'],['captions','Captions'],['check','Check shots'],['look','AI look and fixes'],['approve','Approve'],['export','Export']];
+const steps:[string,string][]=[['script','Story and script'],['characters','Characters'],['shots','Shots'],['references','References'],['voices','Voices'],['trim','Trim silence'],['music','Music'],['captions','Captions'],['check','Check shots'],['look','AI look and fixes'],['teaser','Teaser'],['approve','Approve'],['export','Export']];
 
 /** Makes the whole video from the idea already in the project, and shows how far it is. */
 export function CreateWithAi({projectId,title,run,busy,online,refresh}:{projectId:string;title:string;run?:AutoRun;/** Another project is being made. */busy:boolean;online:boolean;refresh:()=>void}){

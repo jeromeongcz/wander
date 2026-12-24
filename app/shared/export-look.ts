@@ -24,6 +24,9 @@ export function titleSeconds(card:TitleCard){return card.text.trim()?card.second
 /** Opacity of a title card at q seconds into a card of the given length: fades in and out over 0.4 s. */
 export function titleAlpha(seconds:number,q:number){const fade=.4;return Math.max(0,Math.min(1,q/fade,(seconds-q)/fade));}
 
+/** How black the picture is q seconds into a teaser: it goes to black at its end, so the story clearly starts afterwards. */
+export function teaserFade(seconds:number,q:number){return Math.max(0,Math.min(1,1-(seconds-q)/.35));}
+
 /** Draws a title card on an opaque background. */
 export function drawTitleCard(ctx:CanvasRenderingContext2D,w:number,h:number,text:string,alpha:number){
   ctx.fillStyle='#101019';ctx.fillRect(0,0,w,h);
