@@ -3,6 +3,7 @@ import { request, uploadLibraryFile } from './api.ts';
 import { Progress } from './progress.tsx';
 import type { Job } from '../shared/model.ts';
 import type { LibraryEntry } from './audio-library.tsx';
+import { AudioFold } from './audio-fold.tsx';
 
 type Brief = { id: string; name: string; kind: string; status: string; detail: string | null; duration: number; jobId: string | null };
 type Clone = { id: string; step: 'upload' | 'sample' | 'test' | 'approve'; profileId: string | null; name: string; improving: boolean;
@@ -193,7 +194,7 @@ function UseInVideo({ versionId, name, onClose }: { versionId: string; name: str
 }
 
 /** My Voices: the voices that are ready, the ones still being made, and the guided way to make one. Everything else about a voice is under Voice Details. */
-export function MyVoices({ jobs, files, start = 0, onStarted, onChange, onSetup, onNarrate, onDetails }: { jobs: Job[]; files: number; /** Above zero: open the guided flow for a new voice, once. */ start?: number; onStarted?: () => void; onChange: () => void; onSetup: () => void; onNarrate: (versionId: string) => void; onDetails: (profileId: string | null) => void }) {
+export function MyVoices({ jobs, files, start = 0, onStarted, onChange, onSetup, onNarrate, onDetails, folded = false }: { folded?: boolean; jobs: Job[]; files: number; /** Above zero: open the guided flow for a new voice, once. */ start?: number; onStarted?: () => void; onChange: () => void; onSetup: () => void; onNarrate: (versionId: string) => void; onDetails: (profileId: string | null) => void }) {
   const [profiles, setProfiles] = useState<Profile[] | null>(null);
   const [clones, setClones] = useState<Clone[]>([]);
   const [entries, setEntries] = useState<LibraryEntry[]>([]);
@@ -246,15 +247,15 @@ export function MyVoices({ jobs, files, start = 0, onStarted, onChange, onSetup,
     {shown.length + unnamed.length === 0 && <p className="muted">No voices yet. Clone one from a short recording of someone talking.</p>}
     <ul className="my-voice-list">
       {unnamed.map(c => <li key={c.id} data-state="unfinished">
-        <div className="my-voice-head"><strong>New voice</strong><span className="pill">Unfinished: {WAITING[c.step]}</span></div>
+        <AudioFold folded={folded} className="my-voice-head" name="New voice" pills={<span className="pill">Unfinished: {WAITING[c.step]}</span>}>
         {c.recording && <p className="muted">{c.recording.name}</p>}
-        <div className="clone-actions"><button type="button" disabled={busy} onClick={() => setOpen(c.id)}>Continue</button></div></li>)}
+        <div className="clone-actions"><button type="button" disabled={busy} onClick={() => setOpen(c.id)}>Continue</button></div></AudioFold></li>)}
       {shown.map(p => {
         const approved = p.versions.find(v => v.state === 'approved'), revoked = p.versions.some(v => v.revokedAt), pending = unfinishedFor(p.id);
         const reference = approved?.sourceAssetIds[0];
         return <li key={p.id} data-state={revoked ? 'revoked' : p.state}>
-          <div className="my-voice-head"><strong>{p.name}</strong>
-            <span className="pill" data-state={revoked ? 'revoked' : p.state}>{revoked ? 'Permission revoked' : approved ? 'Ready to use' : `Unfinished${pending ? ': ' + WAITING[pending.step] : ''}`}</span></div>
+          <AudioFold folded={folded} className="my-voice-head" name={p.name} pills={
+            <span className="pill" data-state={revoked ? 'revoked' : p.state}>{revoked ? 'Permission revoked' : approved ? 'Ready to use' : `Unfinished${pending ? ': ' + WAITING[pending.step] : ''}`}</span>}>
           {approved && <p className="muted my-voice-facts">ZONOS3-Mini · {/^en(-|$)/.test(p.language) ? 'English · Tagalog (experimental)' : p.language} · Version {approved.version}</p>}
           {reference && entries.some(e => e.id === reference) && <audio controls preload="none" src={file(reference)} aria-label={`Hear ${p.name}`} />}
           {approved && pending && <p className="muted">A newer version is unfinished: {WAITING[pending.step]}. This one keeps working.</p>}
@@ -264,7 +265,7 @@ export function MyVoices({ jobs, files, start = 0, onStarted, onChange, onSetup,
             {!revoked && <button type="button" disabled={busy} onClick={() => begin(p.id)}>{approved && !pending ? 'Improve voice' : 'Continue'}</button>}
             <button type="button" onClick={() => onDetails(p.id)}>Voice Details</button>
           </div>
-          {approved && !revoked && using === p.id && <UseInVideo versionId={approved.id} name={p.name} onClose={() => setUsing('')} />}</li>;
+          {approved && !revoked && using === p.id && <UseInVideo versionId={approved.id} name={p.name} onClose={() => setUsing('')} />}</AudioFold></li>;
       })}
     </ul>
     <div className="my-voices-more"><button type="button" className="clone-link" onClick={() => onDetails(null)}>All voice settings{archived ? ` (${archived} archived)` : ''}</button></div>

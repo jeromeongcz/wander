@@ -10,6 +10,7 @@ import {useEffect,useRef,useState} from 'react';
 import {shotSourceAt} from '../../shared/shot-source.ts';
 import {sourceAt} from '../../shared/source-timeline.ts';
 import {Progress} from '../progress.tsx';
+import {joinMusic} from '../../shared/music-markup.ts';
 import {drawSequence,drawVisualEffects,sequenceFramesAt} from '../../shared/sequence-frame.ts';
 import {drawTitleCard,titleAlpha} from '../../shared/export-look.ts';
 
@@ -103,6 +104,8 @@ export function SequencePlayer({data,format,seek,onPosition,states,title='Shot P
   useEffect(()=>{
     const ctx=canvas.current?.getContext('2d');if(!ctx)return;
     const pool=new Map<string,HTMLImageElement>(),pending=new Map<string,HTMLImageElement>(),failed=new Set<string>();
+    // The music comes in many short pieces, one for each step of its volume. Opening the file for every piece loaded it a hundred times.
+    const beds=joinMusic(data.master?.music??[]).map((bed,i)=>({...bed,key:'master:music:'+i,fade:undefined}));
     const activeAudio=audio.current,startingAudio=new Set<HTMLAudioElement>();
     let raf=0,last=0,lastText=0,drawn=-1,gone=false,waiting=true,lastEffectCount=-1;
     setFailure('');setBuffering(true);
@@ -253,7 +256,7 @@ export function SequencePlayer({data,format,seek,onPosition,states,title='Shot P
         }
         // Project sound: scene sound, music, and Audio Mixing placements with the fades the export cuts from the same numbers.
         const master=data.master;
-        for(const track of [...(master?.sceneCues??[]).map((q,i)=>({...q,key:'master:scene:'+i,fade:undefined})),...(master?.music??[]).map((q,i)=>({...q,key:'master:music:'+i,fade:undefined})),...(master?.mix??[]).map(q=>({...q,key:'mix:'+q.placementId}))]){
+        for(const track of [...(master?.sceneCues??[]).map((q,i)=>({...q,key:'master:scene:'+i,fade:undefined})),...beds.map(bed=>({...bed,volume:bed.volumeAt(t)})),...(master?.mix??[]).map(q=>({...q,key:'mix:'+q.placementId}))]){
           const soon=t<track.start&&track.start-t<8,on=next<data.seconds&&t>=track.start&&t<track.start+track.duration;if(!soon&&!on)continue;
           const offset=track.mediaStart+Math.max(0,t-track.start);sound(used,track.key,track.src,offset,t,track.volume*cueEnvelopeGain(track.fade,offset),on);
         }

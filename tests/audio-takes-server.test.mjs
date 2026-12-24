@@ -187,3 +187,17 @@ test('regenerate speaks lines that already have a recording, and skips lines wai
   const all=await f.post(setup.scope+'/audio-accept',{all:true});assert.equal(all.status,200,JSON.stringify(all.body));const now=await cue(id);assert.equal(now.assetId,after.pending.assetId);assert.equal(now.pending,null);
   assert.equal((await f.post(setup.scope+'/audio-accept',{all:true})).status,409);
 });
+
+test('a line that still plays an earlier voice is pointed out, and only those are recorded again',async t=>{
+  const {f,setup,sheet,cue,narration,assign}=await cueSetup(t),[one,two]=narration;
+  await assign(one.id,1);await assign(two.id,1);
+  assert.equal((await sheet()).audio.filter(a=>a.otherVoice).length,0,'an uploaded recording was made by no voice here');
+  const again=()=>f.post(setup.scope+'/audio',{speechOnly:true,regenerate:true,otherVoice:true});
+  assert.equal((await again()).status,409);
+  const db=new DatabaseSync(join(f.dir,'wanderer.sqlite'));
+  db.prepare("UPDATE sequence_audio SET metadata=json_set(metadata,'$.source','Edge online voice','$.spec.voice','edge:fil-PH-BlessicaNeural') WHERE sequence_id=?").run(one.id);db.close();
+  assert.equal((await cue(one.id)).otherVoice,true);assert.equal((await cue(two.id)).otherVoice,false);
+  const made=await again();assert.equal(made.status,202,JSON.stringify(made.body));
+  await until(async()=>(await job(f,made.body.id))?.state!=='running','it did not finish',60000);
+  assert.equal((await job(f,made.body.id)).total,1);assert.ok((await cue(one.id)).assetId,'the recording in the video keeps playing');
+});

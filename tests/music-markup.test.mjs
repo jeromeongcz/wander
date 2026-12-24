@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import {musicSchedule} from '../app/shared/music-schedule.ts';
-import {musicAudioMarkup,musicSegments} from '../app/shared/music-markup.ts';
+import {joinMusic,musicAudioMarkup,musicSegments} from '../app/shared/music-markup.ts';
 
 const track=(over={})=>({duration:10,gain:0.5,loop:false,duck:true,fadeIn:0,fadeOut:0,...over});
 
@@ -35,6 +35,13 @@ test('media offsets follow the loop copies, so each copy starts at the beginning
   const segments=musicSegments(schedule,'m.wav');
   const starts=segments.filter(s=>[0,4,8].some(x=>Math.abs(x-s.start)<1e-3));
   assert.ok(starts.every(s=>Math.abs(s.mediaStart)<1e-3));
+});
+
+test('the player opens the music once for each time it goes round, and only its volume changes',()=>{
+  const schedule=musicSchedule({seconds:30,track:track({duration:12,gain:.25,fadeIn:1,fadeOut:2,loop:true,duck:true}),speech:[{start:3,end:5},{start:7,end:9},{start:15,end:22}]});
+  const segments=musicSegments(schedule,'m.wav'),beds=joinMusic(segments);
+  assert.ok(segments.length>20,'the export needs many short pieces: '+segments.length);assert.equal(beds.length,3);
+  for(const s of segments){const t=s.start+s.duration/2,bed=beds.find(b=>t>=b.start&&t<b.start+b.duration);assert.equal(bed.volumeAt(t),s.volume);assert.ok(Math.abs(bed.mediaStart+t-bed.start-(s.mediaStart+t-s.start))<.01);}
 });
 
 test('the markup carries the timing and volume for the music mixer track',()=>{

@@ -1,3 +1,11 @@
+## 2026-12-24: The player opens the music once, and four smaller fixes (branch feature/narrator-bar-player, not merged)
+
+- The preview of a whole video opened the 6 MB music file again for every step of its volume: about 100 sounds and 143 to 159 requests in 20 seconds, and on a 3 Mbit/s connection 3.9 seconds played in 20. It now opens it once per round and changes the volume; the same test plays 19.0 seconds, with one request. The export is unchanged: it needs the pieces.
+- Voice Generator says when recordings still play an earlier voice than the one chosen, names them, and records only those again. Each line names the voice of its recording.
+- In Assets, Audio, the voice profiles and cloned voices are closed rows with a music icon, like the recordings. In Audio Production they stay open.
+- On a computer the status of a production step is in the middle of the bar, on one line with the title and the buttons, from 1000 px width.
+- Checked in Chrome with the first Filipino project on a copy, on slowed connections. Not checked on a real iPhone. Tests that look for a "My Voices" tab in Audio Production or a "Scene Editor" button were already failing on main; one of them is corrected.
+
 ## 2026-12-24: Background music is kept in Audio Mixing (merged 2026-12-24)
 
 - The background music panel is gone from Video Production. The track under the whole video is now the first row of Audio Mixing in Scene Production, with its volume, start, end, fades, repeat and "lower while people speak". Saved music and its settings are unchanged, and changing them keeps shot approvals.

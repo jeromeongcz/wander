@@ -19,8 +19,8 @@ export function AudioAssets({jobs,onChange,onSetup,onNarrate}:{jobs:Job[];onChan
     <div className="production-setting-tabs" role="tablist" aria-label="Audio asset categories" onKeyDown={keyDown}>{categories.map(([id,label])=><button type="button" role="tab" id={'audio-asset-'+id} aria-controls={'audio-asset-panel-'+id} aria-selected={category===id} tabIndex={category===id?0:-1} key={id} onClick={()=>select(id)}>{label}</button>)}</div>
     {error&&<p role="alert" className="audio-error">{error}</p>}
     <div role="tabpanel" id={'audio-asset-panel-'+category} aria-labelledby={'audio-asset-'+category}>
-      {category==='profiles'&&<VoiceProfiles jobs={jobs} files={files} onChange={refresh} onGo={()=>select('recordings')} only={details}/>}
-      {category==='clones'&&<MyVoices jobs={jobs} files={files} onChange={refresh} onSetup={onSetup} onNarrate={onNarrate} onDetails={id=>{setDetails(id);setCategory('profiles');}}/>}
+      {category==='profiles'&&<VoiceProfiles jobs={jobs} files={files} onChange={refresh} onGo={()=>select('recordings')} only={details} folded/>}
+      {category==='clones'&&<MyVoices jobs={jobs} files={files} onChange={refresh} onSetup={onSetup} onNarrate={onNarrate} onDetails={id=>{setDetails(id);setCategory('profiles');}} folded/>}
       {(category==='recordings'||category==='generated')&&<AudioLibrary key={category} jobs={jobs} onChange={refresh} initialShow={category==='generated'?'ai':'all'}/>}
       {category==='samples'&&<SamplesList jobs={jobs} onChange={refresh} onGo={tab=>select(tab==='voices'?'profiles':'recordings')}/>}
     </div>

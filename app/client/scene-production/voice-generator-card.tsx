@@ -56,7 +56,10 @@ export function VoiceGeneratorCard({production}:{production:Production}){
   });
   const narrationLine=sheet.audio.find(item=>item.kind==='narration');
   const toMake=speech.filter(item=>!item.hasAudio&&!item.pending).length,toReview=speech.filter(item=>item.pending).length;
-  const status=!speech.length?'No lines planned':[toMake&&`${toMake} missing`,toReview&&`${toReview} to review`].filter(Boolean).join(' · ')||'All recorded';
+  // Choosing a voice does not change what is already recorded.
+  const earlier=speech.filter(item=>item.otherVoice&&!item.pending);
+  const recordEarlier=()=>setAsking({title:`Record ${earlier.length} ${earlier.length===1?'line':'lines'} again?`,confirm:'Record again',lines:['Each line is spoken again in the voice chosen now, and waits for your review.','The recordings in the video keep playing until you approve the new ones.'],run:()=>void act('Recording in the chosen voice','/audio',{speechOnly:true,regenerate:true,otherVoice:true})});
+  const status=!speech.length?'No lines planned':[toMake&&`${toMake} missing`,toReview&&`${toReview} to review`,earlier.length&&`${earlier.length} in an earlier voice`].filter(Boolean).join(' · ')||'All recorded';
   return <details className="audio-group voice-generator-card" aria-label="Voice Generator">
     <summary><i className="audio-group-icon" aria-hidden="true"><Mic size={17}/></i><strong>Voice Generator</strong><span>{status}</span></summary>
     <p className="muted">Generate narration and dialogue with each line’s assigned voice. Every new take waits for your review.</p>
@@ -75,6 +78,8 @@ export function VoiceGeneratorCard({production}:{production:Production}){
       </div>
       {mode!=='all'&&anchor&&<div className="voice-generator-assign"><VoicePicker label={'Voice for '+(mode==='scene'?'this scene':mode==='shot'?'this shot':'this line')} value={voiceChoice} options={options} keep="Keep assigned voices" disabled={busy} onChange={setVoiceChoice}/><button type="button" disabled={busy||!voiceChoice} onClick={saveVoice}>Use selected voice</button></div>}
       {(narrationLine||characters.length>0)&&<section className="voice-cards" aria-label="Character voices"><div className="voice-cards-head"><h4>Narrator and character voices</h4><small className="muted">Pick the engine, then the voice. The narrator’s pace and pauses are set above.</small></div>
+        {earlier.length>0&&<div className="message" role="status"><p>{earlier.length} {earlier.length===1?'recording still plays':'recordings still play'} an earlier voice ({[...new Set(earlier.map(item=>item.voiceName))].join(', ')}){earlier.length<=3?': '+earlier.map(item=>shotLabel(sheet,item.shotId)).join(', '):''}. Record {earlier.length===1?'it':'them'} again to hear the {earlier.length===1?'voice':'voices'} set below.</p>
+          <button type="button" className="primary" disabled={busy} onClick={recordEarlier}>Record {earlier.length} again</button></div>}
         {[...(narrationLine?[{profile:{identity:'@narrator',name:'Narrator'},line:narrationLine}]:[]),...characters].map(({profile,line})=>{const current=options.find(option=>option.id===line.baseVoice);
           return <div className="voice-card" key={profile.identity}>
             <span className="voice-card-avatar" style={{'--hue':[...profile.name].reduce((n,c)=>(n*31+c.charCodeAt(0))%360,7)} as React.CSSProperties} aria-hidden="true">{profile.name.trim().charAt(0).toUpperCase()}</span>
@@ -87,7 +92,7 @@ export function VoiceGeneratorCard({production}:{production:Production}){
       <small className="muted">VoxCPM2 and VoiceStudio appear through approved cloned voice profiles. Set them up in Settings → Production and approve a voice in Audio Production first. VoiceStudio requires its pinned model to be active. Choosing a voice never changes an assignment until you save it.</small>
       {target.length?<div className="voice-generator-line"><strong>{target.length} speech {target.length===1?'line':'lines'} · {missing.length} missing · {pending.length} pending review</strong>
         {mode==='line'&&cue&&<p className="audio-words">“{words(cue.id)||cue.title}”</p>}
-        <div className="voice-generator-cues">{target.map(item=><div className="voice-generator-cue" key={item.id}><span><strong>{shotLabel(sheet,item.shotId)} · {item.title}</strong><small>{item.clone?.name??options.find(option=>option.id===item.voice)?.label??item.voice} · {engineName(item.engine)} · {item.pending?'Pending review':item.hasAudio?'Recording in use':unavailable(item)?'Voice unavailable':!item.engine?'Engine unavailable':'Missing take'}</small></span></div>)}</div>
+        <div className="voice-generator-cues">{target.map(item=><div className="voice-generator-cue" key={item.id}><span><strong>{shotLabel(sheet,item.shotId)} · {item.title}</strong><small>{item.clone?.name??options.find(option=>option.id===item.voice)?.label??item.voice} · {engineName(item.engine)} · {item.pending?'Pending review':item.otherVoice?`Recording in use is ${item.voiceName}`:item.hasAudio?'Recording in use':unavailable(item)?'Voice unavailable':!item.engine?'Engine unavailable':'Missing take'}</small></span></div>)}</div>
         {blocked.length>0&&<p className="muted" role="status">{blocked.length} missing {blocked.length===1?'line needs':'lines need'} an available voice engine or approved script. Set the voice above or review the cue below; no engine will be substituted.</p>}
         <div className="audio-cue-actions">
           <button type="button" disabled={busy||!missingOf('narration')||!!blocked.length} onClick={()=>generate('narration')}>Generate narration ({missingOf('narration')})</button>
