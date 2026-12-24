@@ -1,4 +1,4 @@
-# Connect Facebook and post a video: plan
+# Publish & Export: new layout, thumbnails, watermark and posting to Facebook: plan
 
 Status: **plan only, nothing implemented.** Code needs explicit approval (AGENTS.md).
 
@@ -43,6 +43,39 @@ App Review should not be needed: Meta gives Standard Access when only people wit
 - On Windows mode 0600 does not restrict other accounts; the settings text says where the file is.
 - The browser only ever receives: configured, connected, Page name and id, and expiry. Tokens and the secret are never returned or logged, and Graph error text is stripped of addresses containing tokens.
 - Disconnect deletes the tokens and keeps the App ID and Secret unless "Remove app details" is chosen.
+
+### New layout of step 4, Publish & Export
+**Today:** one long column. Nine export fields come first, then the finished video, then the publishing kit, then the thumbnail maker. The result is below the settings, it is not clear what is still missing, and this is the only production step without the bottom action bar.
+
+**New order: the video first, settings last.**
+
+```
+[ Video ready ] [ Thumbnail chosen ] [ Description needed ] [ Page connected ]
++-------------------------------+  +--------------------------------------+
+| Finished video (large)        |  | Thumbnail: suggestions, chosen marked|
+| size, length, up to date?     |  +--------------------------------------+
+| Download   Render again       |  | Post text: Facebook YouTube TikTok   |
++-------------------------------+  |  Instagram; title, description, tags |
+| Video settings: one-line      |  +--------------------------------------+
+| summary, Change               |  | Facebook: Page name, Change Page     |
++-------------------------------+  +--------------------------------------+
+[ Back ]      what is needed next               [ one main button ]
+```
+
+- **Progress row:** four short statuses, each with an icon and words, never colour alone. Click one to go to its card.
+- **Finished video:** the largest thing on the page. It stays in view on wide screens while the right side scrolls. A tall 9:16 video is limited in height so the Download button stays visible. Older renders are in a small **Versions** menu.
+- **No video yet:** the same place shows a drawn frame of the project and one large **Render video** button. While rendering, it shows the progress and Cancel there.
+- **Out of date:** a clear band on the video, "You made changes after this render", with **Render again**.
+- **Video settings:** a one-line summary such as "Best quality, captions on, watermark on, no intro". **Change** opens the fields in groups: Quality, Titles, Watermark, Advanced (scope, frame rate, scene cuts). Every current option is kept.
+- **Post text:** platform tabs, then title, description, hashtags and **Write with AI**. A preview of the post opens on demand.
+- **Facebook card:** connect, or the connected Page. Until that phase is built the card is not shown, and neither is its status.
+- **Bottom bar:** the existing `StepBar`, with one main button that is always the next useful thing: **Render video**, then **Download video**, and **Post to Facebook** once a Page is connected. The text beside it says what is missing.
+- Technical output checks, render history and the "Native HyperFrames" label move into one folded **Details**.
+- **Saving:** post text saves by itself after a short pause and shows "Saved". The existing version check still protects against two windows overwriting each other. This replaces the separate Save button, so posting always uses what is on screen.
+
+**Look:** the app's own colours, cards, 12px corners and Lucide icons, in dark and light. No new style, font or library. Calm motion only, and none with reduced motion.
+
+**Phone (375px):** one column in the order progress, video, thumbnail, post text, Facebook, settings, with the bar at the bottom and no sideways scrolling. Buttons are at least 44px high.
 
 ### Description and post details
 Built on the existing publishing kit (`publish_kits`, `platformText`, `follow`). The Facebook tab already has a title and a description of up to 5,000 characters. Today the description is only the story's one-line summary plus hashtags.
@@ -137,7 +170,7 @@ The word **WANDER**, faint, drawn into the video at a different place in each sc
 **Facebook:** Meta's creator guidance advises against watermarks from *other* apps and says that adding your own does not make reused content original. Nothing found says a faint mark of your own on your own video is penalised.
 
 ### Checks before posting
-- **Stops posting:** no finished full video, or the video is older than the latest edits; unsaved kit changes; empty description; text over the limit; thumbnail over 10 MB (Meta's limit); AI question unanswered; Facebook not connected.
+- **Stops posting:** no finished full video, or the video is older than the latest edits; text still being saved or in conflict; empty description; text over the limit; thumbnail over 10 MB (Meta's limit); AI question unanswered; Facebook not connected.
 - **Warns only:** already posted to this Page; draft-quality or 720p export; no sound; captions off; voice with a noncommercial licence.
 - The final check shows exactly the text to be sent. That text is saved with the post, so later kit edits do not change the record.
 
@@ -166,14 +199,15 @@ The word **WANDER**, faint, drawn into the video at a different place in each sc
 `WANDERER_REMOTE_TOKEN` is **not set** on this PC while remote access is. Unless something else protects that address, anyone who can open it could post to the connected Page. Connect, change Page, disconnect and post will therefore refuse requests from the remote address until that token is set; the local address keeps working.
 
 ## Phases (stop for review after each)
-1. **Connect and choose a Page.** Settings for App ID and Secret, sign-in window, callback, Page picker, change, disconnect. *Done when* a real Page is connected by its owner.
-2. **Description and post details.** Write with AI, tones, Page defaults, AI question, credits, preview, checks. Nothing is sent to Facebook, so it is useful for manual uploads too. *Done when* a real project has a description you would post, in English and Filipino.
+1. **New layout.** Progress row, video first, grouped settings, post text, bottom bar, automatic saving, using today's features only. *Done when* you approve it on a computer and a phone, in dark and light, with a 16:9 and a 9:16 project, and every current export option still works.
+2. **WANDER watermark.** Shared drawing, places per scene, faces kept clear in 2D and 3D, on/off, Shuffle. *Done when* three real exports (one 9:16, one with a 3D world, one with close-ups) are watched from start to end: it is faint, differs per scene, stays off the edges and never touches a face.
 3. **Catchy thumbnails.** Six suggestions, hook text, four layouts, expression, pop, small preview, warnings, saving. Nothing is sent to Facebook. *Done when* thumbnails from three real projects, one of them 9:16 and one with a 3D world, are clear at phone size and you would use them.
-4. **WANDER watermark.** Shared drawing, places per scene, faces kept clear in 2D and 3D, on/off, Shuffle. *Done when* three real exports (one 9:16, one with a 3D world, one with close-ups) are watched from start to end: it is faint, differs per scene, stays off the edges and never touches a face.
-5. **Post a video.** Final check, upload, draft or publish, subtitles, processing status, history, link. *Done when* one draft and one public post are seen on the real Page, the public one from a signed-out browser, with the right text and thumbnail.
-6. **Post as a Reel.** The Reels route, automatic choice, and the AI setting. *Done when* one 9:16 project is a Reel on the real Page.
+4. **Description and post details.** Write with AI, tones, Page defaults, AI question, credits, preview, checks. Nothing is sent to Facebook, so it is useful for manual uploads too. *Done when* a real project has a description you would post, in English and Filipino.
+5. **Connect and choose a Page.** Settings for App ID and Secret, sign-in window, callback, Page picker, change, disconnect. *Done when* a real Page is connected by its owner.
+6. **Post a video.** Final check, upload, draft or publish, subtitles, processing status, history, link. *Done when* one draft and one public post are seen on the real Page, the public one from a signed-out browser, with the right text and thumbnail.
+7. **Post as a Reel.** The Reels route, automatic choice, and the AI setting. *Done when* one 9:16 project is a Reel on the real Page.
 
-Phases 2, 3 and 4 do not depend on phase 1, so they can be built while the Meta app is being set up.
+Phases 1 to 4 need nothing from Facebook and also help with manual uploads, so the Meta app can be set up meanwhile. The layout comes first because every later phase puts its controls into it.
 
 Left out, only if asked: scheduling, posting to several Pages, audience limits, tagging people, places, comments and statistics, Instagram, YouTube.
 
@@ -183,6 +217,7 @@ Left out, only if asked: scheduling, posting to several Pages, audience limits, 
 - Changed: `app/server/index.mjs` (routes, callback before `remoteLogin`), `app/server/transfers/registry.mjs`, `app/client/publish.tsx` (card, and the text saying WanderHub does not publish), comments in `publish.mjs` and `publish.ts`, `PROGRESS.md`.
 - No new dependency: Node's `fetch` and `crypto` are enough.
 
+- Layout: `app/client/export.tsx`, `app/client/publish.tsx`, `app/client/studio.tsx` (step 4 and its `StepBar`), `app/client/studio.css`. `ExportPanel` is also the preview in Video Production, which must look the same as now. Tests that find the current labels are updated with it.
 - Watermark: new `app/shared/watermark.ts` and `tests/watermark.test.mjs`; changed `app/shared/export.ts`, `app/server/export/engine.mjs` (option), `app/server/export/native.mjs`, `sequence-player.tsx`, `shot-quality.ts` (face positions moved to shared code), and the export form.
 
 ## Tests (fake Graph server, no network)
@@ -191,11 +226,12 @@ Left out, only if asked: scheduling, posting to several Pages, audience limits, 
 - Callback works without the remote cookie; every other Facebook route is still refused.
 - Description: a bad AI reply is refused and your text is untouched; the length limit counts footer, credits and hashtags together; old kits load; each check above stops or warns as listed.
 - Thumbnail: same choices give the same picture; suggestions skip the last scene, transitions and empty moments; text stays inside the frame in all three shapes and in long Filipino words; changing the expression leaves the shot and the export unchanged; an edited shot marks it out of date; a wrong size or non-PNG is refused.
+- Layout: no video, rendering, ready, out of date and failed states; every current option is sent as before; typing then leaving at once still saves; a conflict is shown and nothing is lost; no sideways scrolling at 375px; keyboard order follows the page.
 - Watermark: same project gives the same places in preview and export; neighbouring scenes differ; always inside the 12% margin in all three shapes; never overlaps a face, caption or insert at any sampled time, including walking and camera moves; a full-frame face leaves it out and reports the shot; off gives exactly today's picture.
 - Subtitles are not sent when captions are drawn in the video; a failed subtitle upload keeps the post.
 - Upload resumes at the right offset; cancel; expired token asks to reconnect; lost final reply does not post again.
 
-## To confirm during phase 1
+## To confirm on the real Page (phases 5 to 7)
 - Draft mode through the current upload flow, and Meta's size and length limits: not stated on the publishing guide.
 - That `thumb` works together with the file handle, and whether a thumbnail can be set for a Reel: not stated.
 - Whether a normal vertical video turns into a Reel by itself, how to get the post's link, and publishing a draft later: not stated. Until confirmed, drafts are published on Facebook.
