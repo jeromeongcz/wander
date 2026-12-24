@@ -42,6 +42,7 @@ test('suggestions, acting, hand actions, sounds and captions work on a phone scr
   await page.reload({waitUntil:'domcontentloaded'});await dismiss();await tab('Audio');
   const mixing=page.locator('details.audio-mixing'),bed=mixing.getByRole('listitem',{name:'Harana.wav, All scenes'}),music=()=>f.ok(`/projects/${f.id}/music`);
   await bed.waitFor();await mixing.getByText('1 placement',{exact:true}).waitFor();await bed.getByText(/25%.*repeats to the end.*lower while people speak/).waitFor();
+  await page.route('**/music',async route=>{if(route.request().method()==='PATCH')await new Promise(done=>setTimeout(done,600));await route.continue();});
   await bed.getByRole('button',{name:'Edit'}).click();await bed.getByLabel('Lower while people speak').uncheck();const volume=bed.getByLabel('Volume');await volume.fill('40');await volume.press('ArrowRight');
   await bed.getByText(/41%/).first().waitFor();for(let i=0;i<20&&(await music()).settings.gain!==.41;i++)await page.waitForTimeout(150);
   assert.deepEqual([(await music()).settings.gain,(await music()).settings.duck],[.41,false]);await shot('music');await fits();
