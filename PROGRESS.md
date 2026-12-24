@@ -1,4 +1,4 @@
-## 2026-12-24: People are drawn right from Filipino descriptions (branch feature/long-export-limit, not merged)
+## 2026-12-24: People are drawn right from Filipino descriptions (merged 2026-12-24)
 
 - In the first Filipino project a boy had a moustache ("walang balbas o bigote" matched "bigote") and his mother was drawn as a man with short hair: the descriptions were read for English words only.
 - `app/shared/filipino.mjs` turns the Filipino and Cebuano words the drawings look for into English before they are read, for looks and for whether someone is a man or a woman. It is a word list, so a word missing from it is still not seen. What someone does not have ("no beard or mustache") is no longer drawn, in English either.
@@ -6,12 +6,12 @@
 - On a copy of the real projects: the Filipino one needs its 52 shots approved again (one tap; nothing blocks it) and keeps all 54 recordings; approvals of the English ones are unchanged.
 - Not fixed: the AI drew that project's blanket with a thick frame, so it looks like a television. It can be redrawn in Visual Identity.
 
-## 2026-12-24: Long exports finish, and a Publishing kit that fills itself in (branch feature/long-export-limit, not merged)
+## 2026-12-24: Long exports finish, and a Publishing kit that fills itself in (merged 2026-12-24)
 
 - The export of a 197 second video was stopped at exactly 30 minutes with 4,008 of 5,910 frames done. The render now has no limit on its length; it is stopped only after 30 minutes without any output. Other programs keep their fixed limits.
 - Caption mode, size and position are gone from the export form: the scene caption settings decide. Every captioned render also writes the SRT file that "Separate SRT" used to make.
 - The Publishing kit opens filled in from the plan until something is saved. The text for each platform follows the main text until someone writes their own. Hashtags keep a phrase together (#OriginalShortStory, not #Original #short #story). The list of pictures shows only where a project has pictures; the Thumbnail maker starts with the video's title.
-- Checked: the new tests fail on the old code and pass now; the kit and export form looked at in 390 px width with the real project on a copy.
+- Checked: the new tests fail on the old code and pass now; the kit and export form looked at in 390 px width with the real project on a copy. The whole 197 second project was exported on that copy: 5,910 of 5,910 frames in 61 minutes with tests running beside it, 1080x1920, sound at -14.4 LUFS, 73 captions in the SRT.
 
 ## 2026-12-24: Create with AI gets past refused shot fixes and hidden faces (merged 2026-12-24)
 
