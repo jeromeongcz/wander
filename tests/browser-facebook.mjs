@@ -8,7 +8,8 @@ import {stickProject} from './helpers/stick-project.mjs';
 
 test('from connecting to answering a comment',async t=>{
   let later=0;
-  const fb=await fakeFacebook(t),f=await stickProject(t,{shots:2,onAi:async()=>({sure:true,reply:'Salamat po! Sa Biyernes ang part 2.'}),server:{renderer:fakeRender({}),remoteEnvironment:{},facebook:{hosts:fb.hosts,posts:{pause:{poll:50,processing:2000,retry:5}},socials:{every:3_600_000,random:()=>5,now:()=>Date.now()+later,pictureFrom:u=>u.origin===fb.hosts.graph}}}});
+  const fb=await fakeFacebook(t);fb.state.now=()=>Date.now()+later;
+  const f=await stickProject(t,{shots:2,onAi:async()=>({sure:true,reply:'Salamat po! Sa Biyernes ang part 2.'}),server:{renderer:fakeRender({}),remoteEnvironment:{},facebook:{hosts:fb.hosts,posts:{pause:{poll:50,processing:2000,retry:5}},socials:{every:3_600_000,random:()=>5,now:()=>Date.now()+later,pictureFrom:u=>u.origin===fb.hosts.graph}}}});
   await f.compose();const {id:job}=await f.ok(`/projects/${f.id}/export`,{resolution:'1080p',fps:30,quality:'looks',captions:'srt',transition:'Cut',sceneId:null},202);
   while((await f.ok('/state')).exports.find(e=>e.id===job)?.state!=='completed')await new Promise(r=>setTimeout(r,50));
   const browser=await chromium.launch({executablePath:process.env.WANDERER_BROWSER,args:['--no-sandbox','--disable-dev-shm-usage']});t.after(()=>browser.close());
@@ -48,6 +49,13 @@ test('from connecting to answering a comment',async t=>{
   await page.getByText('Rules and limits').click();await page.getByRole('button',{name:'Add a rule'}).click();await page.getByLabel('Name').fill('Next part');await page.getByLabel('When a comment').selectOption('next');await page.getByLabel(/^Replies, one per line/).fill('Soon!\nFriday!');
   await page.getByRole('switch',{name:'Auto-reply'}).click();await page.getByRole('button',{name:'Turn off'}).or(page.locator('[role=switch][aria-checked=true]')).first().waitFor();await shot('auto');
   assert.equal((await f.ok('/facebook/inbox')).auto.on,true);
+  // A prepared reply can be edited, and one that Facebook refused can be put away.
+  later=60_000;const asked=fb.say(video,'part 2 please','903');await page.getByRole('button',{name:'Look now'}).click();await page.getByRole('button',{name:/^Needs you/}).click();
+  const row=page.getByRole('listitem').filter({hasText:'part 2 please'}).locator('.out');await row.getByRole('button',{name:'Edit'}).click();assert.equal(await row.getByLabel(/^Time/).count(),0);await row.getByLabel('Text').fill('Sa Biyernes po!');await row.getByRole('button',{name:'Save'}).click();await row.locator('p',{hasText:'Sa Biyernes po!'}).waitFor();
+  fb.state.fail['POST '+asked.id+'/comments']={once:true,code:100,message:'No'};await row.getByRole('button',{name:'Send now'}).click();await row.getByText('Failed',{exact:true}).waitFor();await shot('failed');await row.getByRole('button',{name:'Dismiss'}).click();await row.waitFor({state:'detached'});
+  // Switching auto-reply off keeps what is not saved yet.
+  await page.getByRole('button',{name:'Add a rule'}).click();await page.getByLabel('Name').last().fill('Not finished');await page.getByRole('switch',{name:'Auto-reply'}).click();await page.locator('[role=switch][aria-checked=false]').waitFor();
+  assert.equal(await page.getByLabel('Name').last().inputValue(),'Not finished');await page.getByText('Not saved yet').waitFor();const auto=(await f.ok('/facebook/inbox')).auto;assert.deepEqual([auto.on,auto.rules.length],[false,1]);
 
   // Share asks once more, and only other Pages are offered.
   await page.getByRole('tab',{name:'Share'}).click();await page.getByRole('checkbox',{name:'Second Page'}).check();assert.equal(await page.getByRole('checkbox',{name:/Lola Stories/}).count(),0);await page.getByRole('button',{name:'Share',exact:true}).click();
@@ -55,7 +63,7 @@ test('from connecting to answering a comment',async t=>{
 
   // With enough posts the videos can be put in order, and what works is shown.
   for(let i=0;i<5;i++){const id=String(5000+i);fb.state.videos.push({id,title:['Ang Lihim ng Balon','Huling Biyahe','Sulat ni Tatay','Ang Bahay sa Dulo','Kaluskos sa Gabi'][i],description:'A story',published:true,created_time:new Date(Date.now()-(i+1)*86_400_000).toISOString(),length:40+i*10,page:'100'});fb.state.insights[id]={total_video_views:[8400,950,2300,640,15200][i],total_video_avg_time_watched:9000+i*2100};}
-  later=120_000;await page.getByRole('tab',{name:'Overview'}).click();await page.getByRole('button',{name:'Refresh'}).click();
+  later=180_000;await page.getByRole('tab',{name:'Overview'}).click();await page.getByRole('button',{name:'Refresh'}).click();
   await uploaded.getByText('Kaluskos sa Gabi').waitFor();await uploaded.getByRole('button',{name:'Most watched'}).click();await uploaded.getByText('15.2K',{exact:true}).waitFor();
   assert.match(await uploaded.locator('.video-card').first().innerText(),/Kaluskos sa Gabi/);await page.getByText('of 5 posts').waitFor({state:'detached'});await page.evaluate(()=>scrollTo(0,0));await shot('overview-many');
 

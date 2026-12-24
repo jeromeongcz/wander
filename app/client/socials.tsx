@@ -133,7 +133,8 @@ function OutRow({item,title,reload}:{item:Out;title?:string;reload:()=>void}){
     {edit===null&&(open||item.state==='failed'||item.state==='check')&&<div className="inline">
       {(['ask','late','failed'].includes(item.state)||(item.state==='waiting'&&item.videoId))&&item.kind!=='share'&&<button type="button" className={item.state==='ask'?'primary':''} disabled={!!busy} onClick={()=>go('Sending',{action:'send'})}><Send size={15}/> {item.state==='failed'?'Try again':'Send now'}</button>}
       {item.state==='check'&&<><button type="button" disabled={!!busy} onClick={()=>go('Looking',{action:'look'})}>Look again</button><button type="button" disabled={!!busy} onClick={()=>go('Saving',{action:'was-sent'})}>It was sent</button><button type="button" disabled={!!busy} onClick={()=>go('Saving',{action:'not-sent'})}>It was not sent</button></>}
-      {open&&<><button type="button" disabled={!!busy} onClick={()=>{setEdit(item.text);setAt(item.due?local(item.due):'');}}>Edit</button><button type="button" className="subtle" disabled={!!busy} onClick={()=>go('Cancelling',{action:'cancel'})}>{item.state==='ask'?'Do not send':'Cancel'}</button></>}</div>}
+      {open&&<><button type="button" disabled={!!busy} onClick={()=>{setEdit(item.text);setAt(item.kind==='scheduled'&&item.due?local(item.due):'');}}>Edit</button><button type="button" className="subtle" disabled={!!busy} onClick={()=>go('Cancelling',{action:'cancel'})}>{item.state==='ask'?'Do not send':'Cancel'}</button></>}
+      {item.state==='failed'&&item.kind!=='share'&&<button type="button" className="subtle" disabled={!!busy} onClick={()=>go('Saving',{action:'cancel'})}>Dismiss</button>}</div>}
     {busy&&<Progress label={busy}/>}<Problem text={error}/></li>;
 }
 const span=(m:number)=>m===0?'Right':m%1440===0?m/1440+(m===1440?' day':' days'):m%60===0?m/60+(m===60?' hour':' hours'):m+' minutes';
@@ -177,8 +178,10 @@ function AutoReply({box,reload}:{box:Inbox;reload:()=>void}){
   const saved=JSON.stringify(box.auto);useEffect(()=>{if(!dirty)setS(box.auto);},[saved]);
   const patch=(v:Partial<AutoSettings>)=>{setS({...s,...v});setDirty(true);},rule=(i:number,v:Partial<Rule>)=>patch({rules:s.rules.map((r,n)=>n===i?{...r,...v}:r)});
   const save=async(next:AutoSettings,confirmAi=false)=>{
+    // Switching off saves only that. What was typed stays, still to be saved.
+    const keep=!next.on&&box.auto.on&&dirty&&next.rules===box.auto.rules;
     if(next.on&&next.ai&&!confirmAi&&JSON.stringify(box.route)!==JSON.stringify(box.auto.route)){setConfirm(next);return;}
-    const ok=await act('Saving',()=>request<AutoSettings>('/facebook/auto',{...next,confirmAi}));if(ok){setS(ok);setDirty(false);}reload();
+    const ok=await act('Saving',()=>request<AutoSettings>('/facebook/auto',{...next,confirmAi}));if(ok&&keep)setS(now=>({...now,on:false}));else if(ok){setS(ok);setDirty(false);}reload();
   };
   const today=box.outbox.filter(o=>o.kind==='auto'&&o.state==='sent'&&o.updated>Date.now()-86_400_000).length;
   const rules=box.auto.rules.filter(r=>r.on).length,quietHours=box.auto.quietFrom&&box.auto.quietTo;

@@ -22,7 +22,8 @@ export function createPublish({store,publish,dir}){
   store.exec(`CREATE TABLE IF NOT EXISTS publish_kits (
     project_id TEXT PRIMARY KEY REFERENCES projects(id), kit TEXT NOT NULL, version INTEGER NOT NULL, updated INTEGER NOT NULL)`);
   const parse=row=>{try{return {...blankKit,...JSON.parse(row.kit),version:row.version,updated:row.updated};}catch{return {...blankKit,version:row.version,updated:row.updated};}};
-  const list=()=>Object.fromEntries(all('SELECT * FROM publish_kits').map(r=>[r.project_id,parse(r)]));
+  /** A thumbnail counts as drawn only while its picture is here. Packages and backups leave the picture out. */
+  const list=()=>Object.fromEntries(all('SELECT * FROM publish_kits').map(r=>{const k=parse(r);return [r.project_id,k.thumbnail?.drawn&&!existsSync(picture(r.project_id))?{...k,thumbnail:{...k.thumbnail,drawn:null}}:k];}));
   function save(id,body){
     if(!get('SELECT id FROM projects WHERE id=?',id))throw err(404,'Project not found.');
     const current=get('SELECT * FROM publish_kits WHERE project_id=?',id);

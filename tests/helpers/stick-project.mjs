@@ -12,10 +12,10 @@ const person=id=>({id,type:'human',head:[box('#aa8866')],torso:[box('#335577')]}
 
 /** The offline AI these projects are planned by. */
 export function stickAdapter({gate,shots=1,scenes=1,seconds=8,stageOf=stage=>stage,narration='',dialogue=[],others=[],described=false,onPrompt,onLook,onTeaser,onWords,onAi}={}){
-  return {catalog:async()=>[{id:'fixture',label:'Offline fixture',reasoning:['default']}],generate:async(_route,prompt,schema,_max,_signal,images)=>{
+  return {catalog:async()=>[{id:'fixture',label:'Offline fixture',reasoning:['default']}],generate:async(_route,prompt,schema,_max,signal,images)=>{
     onPrompt?.(prompt);
     if(schema.properties.shots?.items?.properties.continuity)return {result:await onLook(prompt,images),actualModel:'fixture',usage:{input:1,output:1,reasoning:null}};
-    if(schema.properties.sure||schema.properties.points)return {result:await onAi(prompt,schema),actualModel:'fixture',usage:{input:1,output:1,reasoning:null}};
+    if(schema.properties.sure||schema.properties.points)return {result:await onAi(prompt,schema,signal),actualModel:'fixture',usage:{input:1,output:1,reasoning:null}};
     if(schema.properties.opening||schema.properties.hooks)return {result:await onWords(prompt,schema),actualModel:'fixture',usage:{input:1,output:1,reasoning:null}};
     if(schema.properties.shot?.type==='integer')return {result:await onTeaser(prompt),actualModel:'fixture',usage:{input:1,output:1,reasoning:null}};
     const reply=result=>({result,actualModel:'fixture',usage:{input:1,output:1,reasoning:null}});

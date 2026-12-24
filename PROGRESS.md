@@ -1,3 +1,17 @@
+## 2026-12-24: 22 review fixes, mostly Facebook and Socials (merged 2026-12-24)
+
+- Posting: a refused status question no longer calls a video on the Page "Not posted". An upload survives a second break while it asks how far it got. A project cannot be deleted while its video is being sent. "part #2" at the end of a sentence stays there; only last lines of nothing but hashtags count as the hashtags.
+- Planned first comments: a video that Facebook finishes later is followed up, so its comment goes out. Time Facebook needs is not lateness; time WanderHub was off still is.
+- Comments: an answer written on Facebook counts, a hidden comment gets no automatic reply, and one deleted or refused video does not stop the others. A reply that did arrive is "sent", also when the answer was lost or the Page left the list meanwhile.
+- Auto-reply: the daily limit counts every AI request. An AI reply can be cancelled in Jobs, and closing WanderHub does not wait for it. "Next time" and "susunod" alone in a sentence no longer ask for the next part.
+- Socials page: a prepared reply can be edited, a failed one dismissed, and switching auto-reply off keeps rules that are not saved yet.
+- "Also delete saved comments" waits for a running look, so nothing is written back.
+- A Reel from elsewhere no longer hides the views of other videos.
+- Your own uploaded recordings are not called computer-made voices. A clip made here and used for another line still is.
+- A thumbnail whose picture is missing, as after a restore, can be used again.
+- A device that is refused for Facebook gets no Facebook details in the state of the app. The job of a post is called "Post to Facebook", without the Page's name.
+- Each fix has a test. All were seen failing without the fix, except dismissing a failed reply and keeping unsaved rules. `tests/facebook.test.mjs` 27 of 27, `tests/thumbnail.test.mjs` 7 of 7, and both browser tests (`browser-facebook`, `browser-stick-thumbnail`) pass in Chrome on a separate build. Not checked: the real Facebook, a real AI answer, and a real restore on another computer.
+
 ## 2026-12-24: Create with AI no longer loses a scene over one card (merged 2026-12-24)
 
 - Cause: a phone, sign or card in an AI scene plan that was shown a little too briefly, or had a title slightly too long, made the app refuse the complete scene. The scene had to be asked for again.
