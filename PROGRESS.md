@@ -5,6 +5,7 @@
 - In Assets, Audio, the voice profiles and cloned voices are closed rows with a music icon, like the recordings. In Audio Production they stay open.
 - On a computer the status of a production step is in the middle of the bar, on one line with the title and the buttons, from 1000 px width.
 - Checked in Chrome with the first Filipino project on a copy, on slowed connections. Not checked on a real iPhone. Tests that look for a "My Voices" tab in Audio Production or a "Scene Editor" button were already failing on main; one of them is corrected.
+- browser-audio-mixing failed now and then since this morning: it counted the slider's own move of a sound as a move by the player. It now counts from after that.
 
 ## 2026-12-24: Background music is kept in Audio Mixing (merged 2026-12-24)
 
