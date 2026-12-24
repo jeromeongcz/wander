@@ -1009,6 +1009,9 @@ label.vi-ai>span{display:flex;align-items:center;gap:8px;flex-wrap:wrap}label.vi
 .ref-kind{font-size:11px;font-weight:750;letter-spacing:.08em;text-transform:uppercase;color:var(--accent)}
 .ref-actions{display:grid;gap:6px;justify-self:stretch;min-width:0}.ref-actions button{justify-content:center;min-width:0}.ref-actions input{width:100%;min-width:0}
 .ref-tile canvas{display:block;width:auto;height:auto;max-width:100%;max-height:200px;margin-inline:auto;border-radius:8px}.ref-blank{width:100%;aspect-ratio:4/3;border-radius:8px}.ref-blank{display:grid;place-items:center;background:var(--surface-top);color:var(--muted)}
+/* References fills its panel: the .form width is for text forms. The picker's own gallery keeps its small tiles. */
+.stick-references.form{max-width:none}
+@media(min-width:871px){.stick-references>.vi-group>.ref-gallery{grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:14px}.stick-references>.vi-group>.ref-gallery .ref-tile canvas{max-height:300px}.stick-references>.vi-group>label{max-width:420px}}
 details.vi-card{border:1px solid var(--border);border-radius:16px;background:var(--bg);min-width:0;transition:border-color .15s,box-shadow .15s}
 details.vi-card:hover{border-color:color-mix(in srgb,var(--accent) 60%,var(--border));box-shadow:0 14px 30px -24px var(--accent)}
 details.vi-card[open]{grid-column:1/-1;border-color:var(--accent)}
