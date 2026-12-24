@@ -38,7 +38,9 @@ test('one press takes an idea to a finished video, fixing what the AI look found
   const tile=page.locator('.project-tile').filter({hasText:'Pauwi'});await tile.getByRole('button',{name:'Create with AI'}).click();
   const dialog=page.getByRole('dialog',{name:'Let the AI make this video?'});await dialog.getByText(`Up to ${plan.budget} AI requests`,{exact:false}).waitFor();await shot('ask');await dialog.getByRole('button',{name:'Cancel'}).click();assert.equal(asked.length,0);
   await tile.getByRole('button',{name:'Create with AI'}).click();await dialog.getByRole('button',{name:'Yes, make it'}).click();await tile.getByRole('button',{name:'Cancel'}).waitFor();await shot('running');
-  const done=await f.settled();assert.equal(done.state,'completed',JSON.stringify(done));assert.ok(done.requests<=plan.budget);
+  // The run deals with each AI answer itself: no popup asks the person to do something about one.
+  await page.evaluate(()=>{window.__popups=0;new MutationObserver(()=>{if(document.querySelector('.job-toast'))window.__popups++;}).observe(document.body,{childList:true,subtree:true});});
+  const done=await f.settled();assert.equal(done.state,'completed',JSON.stringify(done));assert.ok(done.requests<=plan.budget);assert.equal(await page.evaluate(()=>window.__popups),0);
   await tile.getByRole('link',{name:'Watch the video'}).waitFor();await shot('done');assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true);
 
   // The result is a real video with picture, sound and music, and everything on the way was approved.
@@ -52,6 +54,15 @@ test('one press takes an idea to a finished video, fixing what the AI look found
   const before=asked.length,again=await f.ok(`/projects/${f.id}/autopilot`);await f.ok(`/projects/${f.id}/autopilot`,{confirm:true,budget:again.budget});const second=await f.settled();
   assert.equal(second.state,'completed',JSON.stringify(second));assert.ok(asked.length-before<=1,'only the changed scene may be looked at again: '+(asked.length-before));
   assert.deepEqual(errors,[]);
+});
+
+test('a face the picture never shows is brought into view without asking the AI',{timeout:300_000},async t=>{
+  // She floats above a wide picture, so only the sky and her feet are in it.
+  const asked=[],adapter=stickAdapter({described:true,scenes:1,seconds:6,onPrompt:p=>asked.push(p),onLook:async()=>({shots:[{shot:1,...good}]}),
+    stageOf:stage=>({...stage,shot:'wide',actors:[{...stage.actors[0],x:0,y:4}],actions:[{subject:stage.actors[0].id,kind:'smile',start:0,duration:6}]})});
+  const f=await idea(t,{adapter,scenes:1,duration:6}),plan=await f.ok(`/projects/${f.id}/autopilot`);await f.ok(`/projects/${f.id}/autopilot`,{confirm:true,budget:plan.budget});
+  const done=await f.settled();assert.equal(done.state,'completed',JSON.stringify(done));assert.ok(done.log.some(l=>l.step==='check'&&/Reframed 1 shot so the face can be seen/.test(l.text)),JSON.stringify(done.log));
+  assert.ok(!asked.some(p=>/Refine ONLY/.test(p)),'no AI request was used for it');
 });
 
 test('a run stops with a reason, can be cancelled, and goes on from where it was',{timeout:240_000},async t=>{

@@ -1,3 +1,13 @@
+## 2026-12-24: Create with AI gets past refused shot fixes and hidden faces (merged 2026-12-24)
+
+- First real run: 52 shots were planned and recorded, but 5 of 8 AI shot fixes were refused and the run stopped at 3 shots whose main face was never in the picture.
+- Cause of the refusals: the request to fix one shot did not carry the rules for what a stage may hold. It now shares them with scene planning, whose own request is unchanged word for word. A single movement or mark that cannot be drawn is left out and reported, not the whole answer. The five refused answers, replayed, are all usable.
+- Fixing one shot no longer moves other shots of that scene back to the scene's main place, and a fix can move a shot to another place.
+- A face out of the picture or behind something is reframed by the app without an AI request: aim at the person, step back, then make props smaller. The first framing that keeps the face in view is used.
+- No popup about single AI results while Create with AI is running; it handles them itself.
+- Checked on a copy of the real project with a stand-in AI: 52 of 52 shots approved and the export step reached. Not checked: the real AI with the new request, and the export of that project.
+- browser-audio-mixing failed once in five runs of the volume fix; the reason was not captured.
+
 ## 2026-12-24: The preview follows the volume on an iPhone (merged 2026-12-24)
 
 - An iPhone ignores the volume a page sets on a sound, so music in the preview always played at full loudness while the export used the chosen number. On such a phone the player and Play selection now lead each sound through a gain of their own; other browsers are unchanged.

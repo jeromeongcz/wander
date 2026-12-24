@@ -75,3 +75,25 @@ test('a single stage shot can be refined without touching its neighbour or the s
   assert.equal(next[0].stage.time,'night');assert.equal(next[0].id,a.id);assert.deepEqual(next[1],b);
   assert.throws(()=>target.apply({...first,seconds:first.seconds+1}),/exact duration/);
 });
+
+test('fixing one shot tells the AI the stage rules, loses only what cannot be used, and leaves every other shot where it is',async()=>{
+  const {plannedShotRefinement}=await import('../app/server/creative/staged.mjs'),story={...raw,environments:[...raw.environments,{name:'Roof',description:'The roof'}],scenes:[raw.scenes[0],{...raw.scenes[1],environment:'Roof'}]};
+  const draft=approveNarrative(compileNarrative(story,null,p,config,namespace),p,config,namespace),scene=draft.scenes[0],who=draft.characters[0].identity.id;
+  const elsewhere=draft.environments.find(e=>e.name!==scene.environment);assert.ok(elsewhere,'the story has a second place');
+  const words=scene.narration.split(/\s+/).filter(Boolean).length;
+  const shot=(title,seconds,narrationWords,dialogueLines,place)=>({title,seconds,fields:[],characterIds:[who],objectIds:[],camera:'Static',narrationWords,dialogueLines,
+    stage:{environment:'room',place,actors:[{id:who,x:0,face:1,scale:1,color:'#d5a64e'}],actions:[]}});
+  const first=shot('One',Math.ceil(scene.seconds/2),words,0,null),second=shot('Two',Math.floor(scene.seconds/2),0,scene.dialogue.length,elsewhere.name);
+  const bow={id:'bow',name:'Bow',type:'human',seconds:2,frames:[{at:0,lean:0},{at:1,lean:.6}]};
+  const planned=compileScene({objective:scene.beat,emotion:'Calm',style:[],movements:[bow],shots:[first,second]},draft,scene,p,config,namespace);
+  const [a,b]=planned.scenes[0].production.shots;assert.equal(b.stage.place,'place-'+elsewhere.identity.id);
+  const target=plannedShotRefinement({type:'shot',sceneId:scene.production.id,shotId:a.id,instruction:'She is in the wrong place.'},planned,p,config,namespace);
+  assert.ok(target.prompt.includes(elsewhere.name)&&/"bow"/.test(target.prompt)&&/actors lists who is on screen/.test(target.prompt),'the rules, the places and the movements are in the request');
+  const act=(subject,kind,extra)=>({subject,kind,start:0,duration:1,...extra}),notes=[];
+  const next=target.apply({...first,stage:{...first.stage,place:elsewhere.name,crowd:{count:4,activity:'stand'},comic:[{kind:'sweat',subject:'crowd',start:0,duration:1}],
+    actions:[act(who,'smile'),act(who,'custom',{movement:'bow'}),act(who,'custom',{movement:'He rides the bike away.'}),act('crowd','custom',{movement:'They play.'}),act('departing-bus','drive',{targetX:3})]}},notes).scenes[0].production.shots;
+  assert.deepEqual(next[0].stage.actions.map(q=>q.kind+(q.movement??'')),['smile','custombow']);assert.equal(next[0].stage.crowd.count,4);assert.deepEqual(next[0].stage.comic,[]);
+  assert.equal(next[0].stage.place,b.stage.place,'the shot can move to another place');assert.deepEqual(next[1],b,'the other shot stays where it was');
+  assert.match(notes.join(' '),/One: left out 3 movements and 1 mark that could not be drawn/);
+  assert.throws(()=>target.apply({...first,stage:{...first.stage,actions:[act('crowd','talk')]}}),/unknown character "crowd"/,'an answer with nothing usable is refused');
+});

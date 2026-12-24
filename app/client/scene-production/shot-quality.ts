@@ -24,13 +24,13 @@ export function brightness(ctx:CanvasRenderingContext2D,w:number,h:number){
   const mean=sum/n;return {mean,spread:Math.sqrt(Math.max(0,square/n-mean*mean))};
 }
 /** What of one shot can be seen: too dark or blank, the main face out of the picture, faces covered. Reads the same drawing the preview and the export use. */
-export function pictureFindings(shot:DrawnShot,format:string,nameOf:(id:string)=>string):{findings:Omit<Finding,'sceneId'>[];facts:object[];faces:boolean}{
+export function pictureFindings(shot:DrawnShot,format:string,nameOf:(id:string)=>string):{findings:Omit<Finding,'sceneId'>[];facts:object[];faces:boolean;main?:string;/** How much of the time the main face is fully in the picture, from 0 to 1. */seen:number;/** The largest part of a face that something hides. */hidden:number}{
   const [w,h]=format==='9:16'?[270,480]:format==='1:1'?[360,360]:[480,270],out:Omit<Finding,'sceneId'>[]=[],facts:object[]=[];
   const add=(line:Finding['line'],text:string,tab:Finding['tab']='Motion & Animation')=>out.push({line,text,tab,shotId:shot.id});
   const full=surface(w,h),stick=shot.stick,stage=stick?.stage as Stage|undefined,flat=!!stick&&!worldOf(stick.world3d);
   const speakers=(stick?.speech??[]) as {speakerId?:string}[];
   const actors=stage?.actors??[],main=actors.find(a=>a.id===stage?.focus)??actors.find(a=>speakers.some(s=>s.speakerId===a.id))??actors[0];
-  let dark=0,blank=0,looked=0,seen=0;const hidden=new Map<string,number>(),words=new Map<string,number>(),visible=new Map<string,number>();
+  let dark=0,blank=0,looked=0,seen=0,most=0;const hidden=new Map<string,number>(),words=new Map<string,number>(),visible=new Map<string,number>();
   const times=moments(shot.seconds);
   for(const t of times){
     drawSequence(full,w,h,shot as never,new Map(),t);
@@ -52,7 +52,7 @@ export function pictureFindings(shot:DrawnShot,format:string,nameOf:(id:string)=
       const alone=surface(w,h);paintNodes(alone,w,h,{...view,background:undefined},face.nodes(),rich);
       const a=all.getImageData(x,y,bw,bh).data,b=alone.getImageData(x,y,bw,bh).data;let own=0,changed=0;
       for(let i=0;i<b.length;i+=4){if(b[i+3]!<220)continue;own++;if(Math.abs(a[i]!-b[i]!)+Math.abs(a[i+1]!-b[i+1]!)+Math.abs(a[i+2]!-b[i+2]!)>60)changed++;}
-      const share=own?changed/own:0;if(share>.35)hidden.set(face.id,(hidden.get(face.id)??0)+1);
+      const share=own?changed/own:0;most=Math.max(most,share);if(share>.35)hidden.set(face.id,(hidden.get(face.id)??0)+1);
       if(!captions){captions=surface(w,h);drawCaptionAt(captions,w,h,shot.cues as TimedCue[],t,captionLookAt(shot.captionLook??resolveCaptionLook([]),shot as never,t));}
       const c=captions.getImageData(x,y,bw,bh).data;let ink=0;for(let i=3;i<c.length;i+=4)if(c[i]!>60)ink++;
       const text=ink/(c.length/4);if(text>.15)words.set(face.id,(words.get(face.id)??0)+1);
@@ -64,7 +64,7 @@ export function pictureFindings(shot:DrawnShot,format:string,nameOf:(id:string)=
   // Passing in front of someone for a moment is fine; staying there is not.
   for(const [id,n] of hidden)if(n>=2&&n>=visible.get(id)!/2)add('covered',`${nameOf(id)}’s face is behind something.`);
   for(const [id,n] of words)if(n>=2&&n>=visible.get(id)!/2)add('covered',`Captions cover ${nameOf(id)}’s face.`,'Captions');
-  return {findings:out,facts,faces:flat};
+  return {findings:out,facts,faces:flat,main:main?.id,seen:looked?seen/looked:0,hidden:most};
 }
 /** True when nobody and nothing does anything: only the camera drifts. */
 export function nothingHappens(shot:DrawnShot,talks=false){

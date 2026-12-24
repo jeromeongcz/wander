@@ -1,6 +1,6 @@
 import {request} from '../api.ts';
 import {drawSequence} from '../../shared/sequence-frame.ts';
-import {checkSignature,type CheckResult,type CheckSheet,type Finding} from '../../shared/shot-check.ts';
+import {checkSignature,reframes,type CheckResult,type CheckSheet,type Finding} from '../../shared/shot-check.ts';
 import {hurriedCaption,moments,nothingHappens,pictureFindings,voiceLevel,type DrawnShot} from './shot-quality.ts';
 import {media,type Preview,type Sheet} from './production-types.ts';
 
@@ -44,6 +44,23 @@ export async function runChecks({base,format,fps,scenes,step}:Work&{scenes:{id:s
   if(!voices.length)skipped.voice='No recordings to listen to yet.';
   if(!voices.some(a=>a.hasAudio))skipped.readable=skipped.captions='Waits for approved recordings';
   return {signature:checkSignature(fresh as unknown as CheckSheet),at:Date.now(),findings,skipped};
+}
+
+/** For each shot whose face is missing or hidden: the first other framing that shows it, as its place in `reframes`. Nothing is saved here. */
+export async function findFraming({base,format,fps,shotIds}:Work&{shotIds:string[]}){
+  const out:{shotId:string;main:string;pick:number}[]=[];
+  for(const shotId of shotIds){
+    const shot=(await request<Preview>(base+'/preview',{shotId,fps,visualOnly:true})).shots[0] as DrawnShot|undefined;if(!shot?.stick)continue;
+    const faces=(stage:unknown)=>{const seen=pictureFindings({...shot,stick:{...shot.stick!,stage} as DrawnShot['stick']},format,id=>id);return {...seen,lines:seen.findings.filter(f=>f.tab!=='Captions').map(f=>f.line)};};
+    const now=faces(shot.stick.stage);if(!now.main||!now.lines.some(l=>l==='framed'||l==='covered'))continue;
+    const tried:ReturnType<typeof faces>[]=[];for(const stage of reframes(shot.stick.stage as object,now.main)){await pause();tried.push(faces(stage));}
+    // The check forgives a face seen only once; a new framing should keep it in the picture and clear. Failing that, in the picture, then whatever the check accepts.
+    const fine=tried.map(q=>!q.lines.length);let pick=-1;
+    for(const good of [(i:number)=>fine[i]&&tried[i]!.seen>=.75&&tried[i]!.hidden<.15,(i:number)=>fine[i]&&tried[i]!.seen>=.75,(i:number)=>fine[i],(i:number)=>now.lines.includes('framed')&&!tried[i]!.lines.some(l=>l==='framed'||l==='visible')])
+      if(pick<0)pick=tried.findIndex((_,i)=>good(i));
+    if(pick>=0)out.push({shotId,main:now.main,pick});
+  }
+  return out;
 }
 
 /** One picture for a shot: three moments side by side, as a JPEG in base64. */
