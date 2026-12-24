@@ -39,8 +39,13 @@ export const drawsPeople=style=>!!casts[style];
 /** How such a person looks: what the story says, a ready-made hairstyle if one was picked, and the colours of an AI design if there is one. */
 function storyPerson(designs,id,design){
   const place=Math.max(0,designs.cast?.indexOf(id)??0),look={...(designs.people?.[id]??storyLook({name:id},place))},pick=designs.looks?.[id];
-  // A design can put somebody in other clothes than the story did.
-  if(design)Object.assign(look,wornIn(design.description,look.fem));
+  // A design can put somebody in other clothes than the story did. One without the mark is older and stays as it was approved.
+  if(design?.print){
+    const worn=wornIn(design.description,look.fem);
+    // Out of the dress of the story, with nothing said about what is worn below the new top.
+    if(worn.top&&!worn.lower&&look.lower==='dress')worn.lower=look.fem?'skirt':'trousers';
+    Object.assign(look,worn);
+  }
   if(pick>=firstReady){
     Object.assign(look,readyLooks[pick-firstReady]?.look);
     // A man's look given to somebody in a dress or a skirt changes that too; the colours stay.

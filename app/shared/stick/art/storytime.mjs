@@ -4,6 +4,7 @@ import {rigPose} from '../rig.mjs';
 import {mix} from '../motion.mjs';
 import {light,dark,blend,INK} from '../paint.mjs';
 import {comicMood,cuts,cutColors,petals,TIE} from './cuts.mjs';
+import {stretch} from './prints.mjs';
 
 /** Ordinary proportions, with the hands resting in front instead of hanging. */
 export const timeBody={hip:1.55,shoulder:2.26,head:3.3,neck:.5,narrow:.36,arm:[.6,.56],leg:[.72,.69],sit:.62,rest:[.75,-1.25],wave:2.35};
@@ -128,10 +129,10 @@ function head(look,pose,behind){
 
 const cloth={flower:c=>({p:'flower',a:'#fff0b8',b:'#ffd3ec',size:.62}),stripe:()=>({p:'stripe',a:'#fff3e0',size:.44}),dots:()=>({p:'dots',a:'#fff3e0',size:.36}),check:()=>({p:'check',a:'#fff3e0',size:.34}),plaid:c=>({p:'plaid',a:light(c,.5),b:dark(c,.4),size:.6})};
 /** One shape of a print, from the design's top to this one: b is where the cloth ends. */
-function printed({type,points:p,color,width,text},w,b){
-  const X=x=>n(x*w*2.1),Y=y=>n(b-y*(b+.84)/.8),xy=(i)=>`${X(p[i])} ${Y(p[i+1])}`;
-  if(type==='ellipse')return E(X(p[0]),Y(p[1]),n(Math.abs(p[2])*w*2.1),n(Math.abs(p[3])*(b+.84)/.8),color);
-  if(type==='text'){const wide=Math.abs(p[2]-p[0])*w*2.1,tall=Math.abs(p[3]-p[1])*(b+.84)/.8;return {t:text,x:X((p[0]+p[2])/2),y:Y((p[1]+p[3])/2),size:n(tall*.95),bold:true,align:'center',base:'middle',max:n(wide),f:color};}
+function printed(shape,w,b){
+  const {type,points:p,color,width,text}=shape,{k,y:up}=stretch(shape,w*2.1,(b+.84)/.8),X=x=>n(x*w*2.1),Y=y=>n(b-up(y)),xy=(i)=>`${X(p[i])} ${Y(p[i+1])}`;
+  if(type==='ellipse')return E(X(p[0]),Y(p[1]),n(Math.abs(p[2])*w*2.1),n(Math.abs(p[3])*k),color);
+  if(type==='text'){const wide=Math.abs(p[2]-p[0])*w*2.1,tall=Math.abs(p[3]-p[1])*k;return {t:text,x:X((p[0]+p[2])/2),y:Y((p[1]+p[3])/2),size:n(tall*.95),bold:true,align:'center',base:'middle',max:n(wide),f:color};}
   if(type==='rect')return P(`M${X(p[0])} ${Y(p[1])} L${X(p[2])} ${Y(p[1])} L${X(p[2])} ${Y(p[3])} L${X(p[0])} ${Y(p[3])} Z`,color);
   const path='M'+Array.from({length:p.length/2},(_,i)=>xy(i*2)).join(' L');return type==='line'?P(path,undefined,color,n(Math.max(.03,(width||.03)*1.2))):P(path+' Z',color);
 }
@@ -145,6 +146,8 @@ function torso(look,w,drop,behind){
   const buttons=(from,to,k)=>Array.from({length:k},(_,i)=>E(.05,from+(to-from)*i/(k-1),.034,.034,'#ffffff',INK,.016));
   if(look.top==='blouse')out.push(P('M-.23 -.87 L0 -.5 L.25 -.87 Z',dark(look.skin,.16),INK,.04),P('M-.29 -.91 L-.05 -.5 L-.4 -.58 Z M.31 -.91 L.05 -.5 L.42 -.58 Z',light(c,.14),INK,.04),P(`M0 -.48 L0 ${f(b+.02)}`,undefined,INK,.028),buttons(-.3,b-.25,3));
   else if(look.top==='dress')out.push(P(`M0 -.62 L0 ${f(b+.02)}`,undefined,INK,.026),P('M-.29 -.87 Q0 -.58 .31 -.87 Q0 -.74 -.29 -.87 Z',light(c,.34),INK,.042),buttons(-.42,b-.3,4));
+  // A print needs the front closed: an open one shows the shirt below it.
+  else if(look.top==='coat'&&look.print)out.push(P('M-.27 -.88 Q0 -.66 .29 -.88 Q0 -.8 -.27 -.88 Z',dark(look.skin,.12),INK,.044),P('M-.29 -.91 L-.05 -.5 L-.4 -.58 Z M.31 -.91 L.05 -.5 L.42 -.58 Z',light(c,.14),INK,.04));
   else if(look.top==='coat')out.push(P(`M-.24 -.88 L-.12 ${f(b)} L.16 ${f(b)} L.27 -.88 Z`,'#f4efe4',INK,.036),P('M-.29 -.91 L-.1 -.3 L-.38 -.52 Z M.31 -.91 L.14 -.3 L.4 -.52 Z',light(c,.14),INK,.036));
   else out.push(P('M-.27 -.88 Q0 -.66 .29 -.88 Q0 -.8 -.27 -.88 Z',dark(look.skin,.12),INK,.044));
   return out;

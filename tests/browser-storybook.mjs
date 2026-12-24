@@ -17,7 +17,7 @@ test('the artwork style is changed in place, references explain it, and nothing 
   await style.selectOption('Storybook Cartoon');
   for(let i=0;i<60&&(await f.ok(`/projects/${f.id}/sequences`)).renderingStyle!=='Storybook Cartoon';i++)await page.waitForTimeout(250);
   await dismiss();await page.getByRole('group',{name:'Production workspaces'}).getByRole('button',{name:'References'}).click();
-  await page.getByText(/people are drawn from their descriptions/).waitFor({timeout:20000});await page.getByText('from description',{exact:true}).waitFor();
+  await page.getByText(/people are drawn from their descriptions.*Someone who has a design wears what the design shows/).waitFor({timeout:20000});await page.getByText('from description',{exact:true}).waitFor();
   assert.equal(await page.getByText(/Not designed yet/).count(),0);assert.equal(await style.inputValue(),'Storybook Cartoon');
   assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
   if(process.env.ACCEPT_OUT)await page.screenshot({path:process.env.ACCEPT_OUT+'/ui-storybook.png',fullPage:true});

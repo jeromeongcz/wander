@@ -838,13 +838,13 @@ export function createCreative({store,publish,adapters=createProviders(),seriesC
     const raw=decodePlan(body.candidate===undefined?row.result:body.candidate);
     if(!isObject(raw)||stringify(raw).length>600_000)throw error(400,'Enter a structured plan under 600,000 characters.');
     const token=hash([job,id,c.version,p.updated,row.fingerprint,raw]);
-    return {id,p,c,raw,token,spec,stageScene};
+    return {id,p,c,raw,token,spec,stageScene,style:visual.renderingStyle};
   }
-  function validateRecovery({id,p,c,raw,spec,stageScene},notes){
+  function validateRecovery({id,p,c,raw,spec,stageScene,style},notes){
     if(spec?.stage==='script')return compileNarrative(raw,c.draft,p,c.config,id);
     if(spec?.stage==='script-missing')return compileMissingNarrative(raw,c.draft,p,c.config,id);
     if(spec?.stage==='script-cutaways')return compileCutaways(raw,c.draft,p,c.config,id,spec.cutaways);
-    if(spec?.stage==='stick-design')return compileStickDesigns(raw,c.draft,spec.design.ids,notes,spec.design);
+    if(spec?.stage==='stick-design')return compileStickDesigns(raw,c.draft,spec.design.ids,notes,{...spec.design,style});
     if(spec?.stage==='scene-shots')return compileScene(raw,c.draft,stageScene,p,c.config,id,notes);
     validateBeforeNormalization(raw,c.config);
     const requireSequences=wantsSequences(c.config.details?.fields);
@@ -998,7 +998,7 @@ export function createCreative({store,publish,adapters=createProviders(),seriesC
       throw error(409,'The brief, provider route or target changed. Start a new request from Creative Studio.');
     // Plain notes about what was fixed automatically in an AI answer; shown to the user with the result.
     const repairNotes=[];
-    const compileStage=(raw,baseline,selected,project=p)=>stage==='stick-design'?compileStickDesigns(raw,baseline.draft,design.ids,repairNotes,design):stage==='script'?compileNarrative(raw,baseline.draft,project,baseline.config,id):stage==='script-missing'?compileMissingNarrative(raw,baseline.draft,project,baseline.config,id):stage==='script-cutaways'?compileCutaways(raw,baseline.draft,project,baseline.config,id,cutawayCount):compileScene(raw,baseline.draft,selected,project,baseline.config,id,repairNotes);
+    const compileStage=(raw,baseline,selected,project=p)=>stage==='stick-design'?compileStickDesigns(raw,baseline.draft,design.ids,repairNotes,{...design,style:visual.renderingStyle}):stage==='script'?compileNarrative(raw,baseline.draft,project,baseline.config,id):stage==='script-missing'?compileMissingNarrative(raw,baseline.draft,project,baseline.config,id):stage==='script-cutaways'?compileCutaways(raw,baseline.draft,project,baseline.config,id,cutawayCount):compileScene(raw,baseline.draft,selected,project,baseline.config,id,repairNotes);
     if(body.reuseSaved===true){
       if(!stage||batchIds&&batchIds.length>1)throw error(400,'Choose a single staged response to reuse.');
       const saved=get('SELECT result FROM creative_stage_cache WHERE key=? AND project_id=? AND stage=?',key,id,stage)

@@ -97,7 +97,7 @@ export function StickReferences({draft,change,style,design,projectId,designing,f
       <option value="" disabled>Choose an effect</option>{effectKinds.filter(k=>!effects.some(e=>e.kind===k)).map(k=><option key={k} value={k}>{k}</option>)}</select></label>
     {busy&&<Progress label={busy}/>}{message&&<p className="message" role="status">{message}</p>}
     <small className="muted">Drawn from shapes in the project’s artwork style. Approve each one before you approve the shots that use it.{cartoon?'':' An undesigned character uses the built-in stickman.'}</small>
-    {cartoon&&draft.characters.length>0&&<p role="status" className="message">In this style people are drawn from their descriptions: skin, hair, clothing, shoes, age and build. To change someone, edit those words in Creative Studio. No AI request is needed.</p>}
+    {cartoon&&draft.characters.length>0&&<p role="status" className="message">In this style people are drawn from their descriptions: skin, hair, clothing, shoes, age and build. To change someone, edit those words in Creative Studio. No AI request is needed. Someone who has a design wears what the design shows: change those clothes with Redraw or Adjust.</p>}
     {!cartoon&&stock.length>0&&<p role="status" className="message">Not designed yet: {stock.map(c=>c.name).join(', ')}. They are drawn as a stock figure that follows only their described hair and trousers. Design them before you approve their shots.</p>}
     <div className="ref-gallery">{[...targets,...effects.map(e=>({id:e.id,name:e.name,kind:'effect' as Kind}))].map(t=>{
       const current=found(t.id),approved=!!current&&designs.approved[t.id]===designKey(current);
