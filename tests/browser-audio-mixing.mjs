@@ -83,7 +83,9 @@ for(const iphone of [false,true])test('music is uploaded, dropped, trimmed on it
   const player=page.locator('[aria-label="Sequence preview"]'),clock=()=>page.evaluate(()=>+document.querySelector('[aria-label="Playback time"]').textContent.split(' / ')[0]);
   await page.evaluate(()=>{window.__raf=window.requestAnimationFrame;window.requestAnimationFrame=cb=>setTimeout(()=>cb(performance.now()),250);
     const P=HTMLMediaElement.prototype,own=Object.getOwnPropertyDescriptor(P,'currentTime');window.__jumps=0;Object.defineProperty(P,'currentTime',{configurable:true,get:own.get,set(v){if(!this.paused)window.__jumps++;own.set.call(this,v);}});});
-  await player.getByLabel('Preview position').fill('0');await player.getByRole('button',{name:'Play',exact:true}).click();await page.waitForTimeout(5000);
+  await player.getByLabel('Preview position').fill('0');
+  // The slider itself moves the sounds, on the next picture; only what happens after that counts.
+  await page.waitForTimeout(700);await page.evaluate(()=>{window.__jumps=0;});await player.getByRole('button',{name:'Play',exact:true}).click();await page.waitForTimeout(5000);
   const slow={jumps:await page.evaluate(()=>window.__jumps),clock:await clock()};
   assert.equal(slow.jumps,0,'no sound is moved while it plays: '+JSON.stringify(slow));assert.ok(slow.clock>3.5,'the picture keeps up with the sound: '+JSON.stringify(slow));
   // Moving the slider while it plays does move the sound.
