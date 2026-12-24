@@ -107,6 +107,35 @@ Improves `app/client/thumbnail-maker.tsx`; it is not a second tool. Every pictur
 - **Use for this post** saves the finished picture; Download stays for manual uploads. The server accepts only a picture made by this maker's page, checked with the existing `validatePng`, at the video's exact size and under 10 MB.
 - YouTube, TikTok and Instagram can use the same picture by download.
 
+### WANDER watermark
+The word **WANDER**, faint, drawn into the video at a different place in each scene.
+
+**Look**
+- Soft white letters at about 20% strength with an even fainter dark edge, so it can be found on both light and dark pictures without standing out. Letter height about 3.5% of the frame's shorter side. These are starting values, to be settled by looking at real videos.
+- No box, no movement and no blinking. It uses the same bundled font as the thumbnails if that is approved.
+
+**Place**
+- One place per scene, held still through all shots of that scene. The next scene always gets a clearly different place.
+- Random, but remembered: the place is worked out from the project, the scene and a saved shuffle number. Preview and export therefore match, and rendering again does not move it. **Shuffle places** picks new ones.
+- **Away from the edges:** the whole word stays at least 12% of the width and height inside the frame.
+- **Never on a face:** each shot is sampled several times a second, and every visible face, with a margin around it, is kept clear, including while people or the camera move.
+- Also kept clear: captions, and any paper, phone or sign shown in the picture.
+- If no place is clear for a whole scene, it may change place when the shot changes, never in the middle of a shot. If a shot has no clear place at all, such as a face filling the frame, that shot has no watermark and the maker is told which one. Keeping faces clear always wins.
+
+**Where it appears**
+- Every story scene and the teaser. Not on the intro and outro cards, and not on thumbnails.
+- Drawn after the picture and before the captions, so captions stay on top and it fades with the scene.
+
+**Setting:** on or off in the export options, on by default for new exports, with Shuffle beside it. Turning it on or off does not undo any shot approval. Videos already exported do not change; render again to add it.
+
+**How**
+- One shared function draws it for both the player (`sequence-player.tsx`) and the export (`export/native.mjs`), the way `drawCaptionAt` does.
+- 2D styles: `buildStage` already reports face positions, and `shot-quality.ts` already turns them into places on screen. That part is moved into shared code and reused, not written twice.
+- 3D worlds: the current face check skips them, so face positions must be worked out through the 3D camera. This is the main new work.
+- Older projects made of pictures or clips have no face positions. They get no watermark, with a note, because clear faces cannot be promised.
+
+**Facebook:** Meta's creator guidance advises against watermarks from *other* apps and says that adding your own does not make reused content original. Nothing found says a faint mark of your own on your own video is penalised.
+
 ### Checks before posting
 - **Stops posting:** no finished full video, or the video is older than the latest edits; unsaved kit changes; empty description; text over the limit; thumbnail over 10 MB (Meta's limit); AI question unanswered; Facebook not connected.
 - **Warns only:** already posted to this Page; draft-quality or 720p export; no sound; captions off; voice with a noncommercial licence.
@@ -140,10 +169,11 @@ Improves `app/client/thumbnail-maker.tsx`; it is not a second tool. Every pictur
 1. **Connect and choose a Page.** Settings for App ID and Secret, sign-in window, callback, Page picker, change, disconnect. *Done when* a real Page is connected by its owner.
 2. **Description and post details.** Write with AI, tones, Page defaults, AI question, credits, preview, checks. Nothing is sent to Facebook, so it is useful for manual uploads too. *Done when* a real project has a description you would post, in English and Filipino.
 3. **Catchy thumbnails.** Six suggestions, hook text, four layouts, expression, pop, small preview, warnings, saving. Nothing is sent to Facebook. *Done when* thumbnails from three real projects, one of them 9:16 and one with a 3D world, are clear at phone size and you would use them.
-4. **Post a video.** Final check, upload, draft or publish, subtitles, processing status, history, link. *Done when* one draft and one public post are seen on the real Page, the public one from a signed-out browser, with the right text and thumbnail.
-5. **Post as a Reel.** The Reels route, automatic choice, and the AI setting. *Done when* one 9:16 project is a Reel on the real Page.
+4. **WANDER watermark.** Shared drawing, places per scene, faces kept clear in 2D and 3D, on/off, Shuffle. *Done when* three real exports (one 9:16, one with a 3D world, one with close-ups) are watched from start to end: it is faint, differs per scene, stays off the edges and never touches a face.
+5. **Post a video.** Final check, upload, draft or publish, subtitles, processing status, history, link. *Done when* one draft and one public post are seen on the real Page, the public one from a signed-out browser, with the right text and thumbnail.
+6. **Post as a Reel.** The Reels route, automatic choice, and the AI setting. *Done when* one 9:16 project is a Reel on the real Page.
 
-Phases 2 and 3 do not depend on phase 1, so they can be built while the Meta app is being set up.
+Phases 2, 3 and 4 do not depend on phase 1, so they can be built while the Meta app is being set up.
 
 Left out, only if asked: scheduling, posting to several Pages, audience limits, tagging people, places, comments and statistics, Instagram, YouTube.
 
@@ -153,12 +183,15 @@ Left out, only if asked: scheduling, posting to several Pages, audience limits, 
 - Changed: `app/server/index.mjs` (routes, callback before `remoteLogin`), `app/server/transfers/registry.mjs`, `app/client/publish.tsx` (card, and the text saying WanderHub does not publish), comments in `publish.mjs` and `publish.ts`, `PROGRESS.md`.
 - No new dependency: Node's `fetch` and `crypto` are enough.
 
+- Watermark: new `app/shared/watermark.ts` and `tests/watermark.test.mjs`; changed `app/shared/export.ts`, `app/server/export/engine.mjs` (option), `app/server/export/native.mjs`, `sequence-player.tsx`, `shot-quality.ts` (face positions moved to shared code), and the export form.
+
 ## Tests (fake Graph server, no network)
 - `state` missing, wrong, reused or expired; sign-in cancelled; permission declined; no Pages; Page without `CREATE_CONTENT`.
 - No token or secret in any response, state update, log, database row or package.
 - Callback works without the remote cookie; every other Facebook route is still refused.
 - Description: a bad AI reply is refused and your text is untouched; the length limit counts footer, credits and hashtags together; old kits load; each check above stops or warns as listed.
 - Thumbnail: same choices give the same picture; suggestions skip the last scene, transitions and empty moments; text stays inside the frame in all three shapes and in long Filipino words; changing the expression leaves the shot and the export unchanged; an edited shot marks it out of date; a wrong size or non-PNG is refused.
+- Watermark: same project gives the same places in preview and export; neighbouring scenes differ; always inside the 12% margin in all three shapes; never overlaps a face, caption or insert at any sampled time, including walking and camera moves; a full-frame face leaves it out and reports the shot; off gives exactly today's picture.
 - Subtitles are not sent when captions are drawn in the video; a failed subtitle upload keeps the post.
 - Upload resumes at the right offset; cancel; expired token asks to reconnect; lost final reply does not post again.
 
@@ -186,3 +219,4 @@ Left out, only if asked: scheduling, posting to several Pages, audience limits, 
 - https://developers.facebook.com/docs/graph-api/reference/video/captions/
 - https://developers.facebook.com/docs/graph-api/reference/video/thumbnails/
 - Search results only: https://www.meta.com/help/artificial-intelligence/1783222608822690/ and https://about.fb.com/news/2024/04/metas-approach-to-labeling-ai-generated-content-and-manipulated-media/
+- Search results only, watermark guidance: https://creators.facebook.com/blog/combating-unoriginal-content
