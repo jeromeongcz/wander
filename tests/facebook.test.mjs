@@ -51,6 +51,9 @@ test('sign-in: only the one-time state counts, the Page is chosen by hand, and n
   assert.ok(s.fb.calls.every(c=>!JSON.stringify(c.query).match(/TOKEN|a{32}/)),'no token or secret in an address');
   for(const file of ['wanderer.sqlite','facebook.sqlite'])assert.ok(!(await readFile(join(s.f.dir,file))).includes('PAGE-TOKEN'));
   assert.match(await readFile(join(s.f.dir,'facebook.json'),'utf8'),/PAGE-TOKEN/);
+  // A business login is asked for with its configuration, not with a list.
+  await failed(s.api('setup',{appId:'999999',configId:'abc'}),400,/Configuration ID/);await s.ok('setup',{appId:'999999',configId:'123456789'});
+  const business=new URL((await s.ok('connect',{socials:true})).url).searchParams;assert.deepEqual([business.get('config_id'),business.get('scope')],['123456789',null]);
   await s.ok('disconnect',{confirm:true,deleteData:true});assert.doesNotMatch(await readFile(join(s.f.dir,'facebook.json'),'utf8'),/TOKEN/);assert.equal((await s.state()).configured,true);
   await s.ok('disconnect',{confirm:true,forgetApp:true});assert.ok(!(await readdir(s.f.dir)).includes('facebook.json'));
 });
