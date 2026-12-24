@@ -29,6 +29,7 @@ import { createMotion } from './motion.mjs';
 import { createArtwork } from './artwork/library.mjs';
 import { createCreative } from './creative/engine.mjs';
 import { createPublish } from './publish.mjs';
+import { exportMark } from '../shared/watermark.ts';
 import { createGates } from './gates.mjs';
 import { createHeavyLock } from './heavy-lock.mjs';
 import { createMusic, MusicError } from './music.mjs';
@@ -231,7 +232,7 @@ export async function start({port=4318, dir=join(mainDir,'workspace'), developme
   const artworkReview=createArtworkReview({store,media,creative,sequences,requirements,imagegen,publish});
   const shotLook=createShotLook({store,creative,publish}),teaserPick=createTeaserPick({creative,sequences});
   const autoMusic=createAutoMusic({store,media,music,creative,publish});
-  const autopilot=createAutopilot({store,creative,sequences,shotLook,teaserPick,exporter,gates,autoMusic,publish,withPage:createPageChecker({address:()=>`http://127.0.0.1:${addr.port}`})});
+  const autopilot=createAutopilot({store,creative,sequences,shotLook,teaserPick,exporter,gates,autoMusic,publish,watermark:id=>exportMark(publishKits.watermark(id)),withPage:createPageChecker({address:()=>`http://127.0.0.1:${addr.port}`})});
   store.exec(`CREATE TABLE IF NOT EXISTS scene_import_jobs(job_id TEXT PRIMARY KEY REFERENCES jobs(id));
     INSERT OR IGNORE INTO scene_import_jobs SELECT id FROM jobs WHERE stage IN ('Receiving file','Saving asset','Import failed','Import cancelled','Import interrupted')
       AND id NOT IN (SELECT job_id FROM sound_jobs);`);

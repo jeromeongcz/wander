@@ -6,9 +6,7 @@ import {useLook} from './kit.mjs';
 import {applyLook} from './look-apply.mjs';
 import {solidFor} from './props.mjs';
 import {cutoutsFor,worldWarnings} from './world.mjs';
-import {cameraAt} from './camera.mjs';
-import {framing,pushIn} from '../stick/camera.mjs';
-import {linesOf} from '../stick/acting.mjs';
+import {stageCamera} from './stage-camera.mjs';
 import {placeOf,storytime} from '../stick/build.mjs';
 import {backdropFor,placeSet} from './place.mjs';
 import {fogFor,particlesFor} from './effects.mjs';
@@ -20,9 +18,7 @@ export function drawWorld(ctx,w,h,stick,seconds,time,adjust){
   const look=worldOf(stick.world3d);
   if(!look)throw new Error('drawWorld needs a 3D world.');
   const {stage}=stick,{cutouts,layout,actors,solids}=cutoutsFor(stick,seconds,time,h,{aspect:w/h,solidFor,figureFps:stage.gateFigureFps});
-  // The same framing as the flat picture: an action's own, or whoever is speaking.
-  const talk={actors:stage.actors??[],actions:stage.actions??[],cues:stick.speech??[],camera:stage.camera,shot:stage.shot,focus:stage.focus,duration:seconds,auto:stage.auto!==false,drift:stick.style===storytime&&stage.auto!==false},framed=framing({...talk,lines:linesOf(talk)},time);
-  const cam=cameraAt({stage:{...stage,shot:framed.shot,camera:framed.camera,focus:framed.focus},push:pushIn(framed,time),actors,t:time,seconds,aspect:w/h,adjust});
+  const cam=stageCamera(stick,actors,seconds,time,w/h,adjust);
   const fog=fogFor(stage.effect),particles=particlesFor(stage.effect);
   const place=look.forceSet?null:placeOf(stage,stick.designs,stick.style),backdrop=place&&backdropFor(place,stage,layout.streetZ);
   const key=[look.name,backdrop?.key??'',stage.environment,stage.time??'day',stage.effect,solids.map(s=>[s.id,s.model,s.x,s.z].join(':')).join(',')].join('|');

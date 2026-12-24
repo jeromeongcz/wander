@@ -6,10 +6,12 @@ import type {Asset,Job,Project,Scene} from '../../shared/model.ts';
 import type {CaptionLook} from '../../shared/caption-look.ts';
 import {oneOf,useRemembered} from '../remember.ts';
 import {readTitles} from '../title-settings.ts';
+import {exportMark,watermarkPlaces,type Watermark} from '../../shared/watermark.ts';
 import type {NavigatorScene} from '../scene-navigator.tsx';
 import type {Sheet,Preview,Scope} from './production-types.ts';
+import type {DrawnShot} from './shot-quality.ts';
 
-export type SequenceProductionProps={project:Project;scenes:Scene[];assets:Asset[];jobs:Job[];planVersion?:string;refresh:()=>void;online:boolean;reviewOnly?:boolean;statsSlot?:HTMLElement|null;onWorkChange?:(work:Work)=>void;onPlanShots?:(sceneIndex?:number)=>void;
+export type SequenceProductionProps={project:Project;scenes:Scene[];assets:Asset[];jobs:Job[];planVersion?:string;refresh:()=>void;online:boolean;reviewOnly?:boolean;/** Shown on the whole-video preview, as the export will have it. */watermark?:Watermark;statsSlot?:HTMLElement|null;onWorkChange?:(work:Work)=>void;onPlanShots?:(sceneIndex?:number)=>void;
   planning?:{approvable?:boolean;scenes:NavigatorScene[]};references?:import('../production-references.tsx').ReferenceDesk;check?:import('./shot-check.tsx').CheckAsk};
 
 const tabs=['References','Motion & Animation','Audio','Captions'] as const;
@@ -17,7 +19,7 @@ export type StickTab=typeof tabs[number];
 export const stickTabs=tabs;
 
 /** State shared by Scene Production and Automatic composition. */
-export function useSequenceProduction({project,scenes,assets,jobs,planVersion,refresh,online,reviewOnly=false,statsSlot,onWorkChange,onPlanShots,planning}:SequenceProductionProps){
+export function useSequenceProduction({project,scenes,assets,jobs,planVersion,refresh,online,reviewOnly=false,watermark,statsSlot,onWorkChange,onPlanShots,planning}:SequenceProductionProps){
   const base='/projects/'+project.id+'/sequences';
   const [sheet,setSheet]=useState<Sheet|null>(null),[error,setError]=useState(''),[status,setStatus]=useState(''),[work,setWork]=useState('');
   const [scene,setScene]=useRemembered<string>(project.id+'.productionScene','',value=>typeof value==='string'),[shot,setShot]=useRemembered<string>(project.id+'.productionShot','',value=>typeof value==='string');
@@ -51,6 +53,13 @@ export function useSequenceProduction({project,scenes,assets,jobs,planVersion,re
   const scopedShots=sheet?.shots.filter(s=>(!scene||s.sceneId===scene)&&(!shot||s.id===shot))??[];
   const displayAudio=sheet?.audio.filter(a=>scopedShots.some(q=>q.id===a.shotId))??[];
   function resetScopeFeedback(){setAudioEditId('');setTimelineSeek(undefined);setTimelinePosition(0);setPreview(null);setError('');setStatus('');}
+  /** The whole video plays with its watermark; a single scene or shot is for looking at the picture itself. */
+  async function marked(data:Preview):Promise<Preview>{
+    const mark=reviewOnly&&!scene&&!shot&&watermark?exportMark(watermark):undefined;if(!mark)return data;
+    const places=await watermarkPlaces((data.shots as DrawnShot[]).map(q=>({title:q.title,sceneId:q.sceneId,teaser:q.teaser,from:q.sourceOffset??0,to:(q.sourceOffset??0)+(q.playEnd-q.playStart),seconds:q.seconds,
+      stick:q.sourceVideo||q.sourceIntervals||q.stills?null:q.stick,cues:q.cues,captionLook:q.captionLook,camera:q.camera})),mark,project.format,project.id);
+    return {...data,watermark:{text:mark.text,places}};
+  }
   async function act(name:string,path:string,params:unknown,previewMode=false){
     if(operation.current)return false;
     let succeeded=false;
@@ -60,7 +69,7 @@ export function useSequenceProduction({project,scenes,assets,jobs,planVersion,re
       fail:message=>{setError(message);if(path==='/approve-shots'){setPreview(null);void reload().catch(()=>{});}},
       end:()=>{operation.current=false;setWork('');},
     },async()=>{
-      if(previewMode)setPreview(await request<Preview>(base+path,params));
+      if(previewMode)setPreview(await marked(await request<Preview>(base+path,params)));
       else{
         const result=await request<{message?:string}>(path.startsWith('/jobs/')||path.startsWith('/projects/')?path:base+path,params);
         if(path!=='/confirm-shot-motion')setPreview(null);

@@ -3,7 +3,9 @@ import {buildStage,storytime} from '../../shared/stick/build.mjs';
 import {paintNodes} from '../../shared/stick/paint.mjs';
 import {phase} from '../../shared/stick/inserts.mjs';
 import {worldOf} from '../../shared/stick3d/looks.mjs';
-import {framedView,type StickData} from '../../shared/stick/draw.ts';
+import type {StickData} from '../../shared/stick/draw.ts';
+import {faceBox} from '../../shared/stick/faces.mjs';
+import {framedView} from '../../shared/stick/view.mjs';
 import {captionLookAt,drawCaptionAt,resolveCaptionLook} from '../../shared/caption-look.ts';
 import {cueWords,phrases,type TimedCue} from '../../shared/caption-words.ts';
 import type {Finding} from '../../shared/shot-check.ts';
@@ -42,7 +44,7 @@ export function pictureFindings(shot:DrawnShot,format:string,nameOf:(id:string)=
     const built=buildStage(stick!.stage,stick!.designs,stick!.style,t,shot.seconds,stick!.speech??[],w,h,false,true),view=framedView(built.view,shot.camera,t,w,h),rich=stick!.style===storytime;
     let all:CanvasRenderingContext2D|null=null,captions:CanvasRenderingContext2D|null=null;
     for(const face of built.faces){
-      const cx=w/2+(face.x-view.x)*view.zoom,cy=h/2-(face.y-view.y)*view.zoom,rx=.62*face.size*view.zoom,ry=.5*face.size*view.zoom;
+      const {cx,cy,rx,ry}=faceBox(face,view,w,h);
       const inside=cx-rx>=-2&&cx+rx<=w+2&&cy-ry>=-2&&cy+ry<=h+2;
       if(face.id===main.id&&inside)seen++;
       if(!inside||actors.find(a=>a.id===face.id)?.view==='back')continue;

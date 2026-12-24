@@ -9,7 +9,7 @@ import { request } from './api.ts';
 import { planStash } from './plan-stash.ts';
 import { sceneKey } from '../shared/scene-selection.ts';
 import { Elapsed, JobProgress, Progress, workOf, type Work } from './progress.tsx';
-import { ExportPanel } from './export.tsx';
+import { RenderedPreview } from './export.tsx';
 import { ArtworkLibrary } from './artwork.tsx';
 import { MotionEffectLibrary } from './motion-effect-library.tsx';
 import { Dialog } from './dialog.tsx';
@@ -20,7 +20,8 @@ import { ProjectEditForm, ProjectMenu } from './project-menu.tsx';
 import { StepBar } from './step-bar.tsx';
 import { CreateWithAi } from './create-with-ai.tsx';
 import { JobToasts } from './job-toast.tsx';
-import { PublishKitPanel } from './publish.tsx';
+import { PublishStep } from './publish-step.tsx';
+import { watermarkOf } from '../shared/publish.ts';
 import { configDefault } from '../shared/creative.ts';
 import { generationDefaults } from '../shared/image-generation-v2.ts';
 import type { CreativeConfig } from '../shared/creative.ts';
@@ -568,11 +569,10 @@ export function Studio() {
             <Suspense fallback={panelLoading}><SequenceProduction key={project.id} references={creativeDoc?{document:creativeDoc,routes:state.aiRoutes,limits:state.aiLimits,jobs:state.jobs,refresh:()=>refresh.current()}:undefined} project={project} scenes={scenes} assets={state.assets} jobs={state.jobs} planVersion={planVersion} refresh={()=>refresh.current()} online={online} onWorkChange={setSequenceWork} onPlanShots={openCreativeScene} check={{open:checkOpen,allowed:canOpen(2)&&!pending&&online,close:()=>setCheckOpen(''),proceed:()=>jump(2)}} planning={creativeDoc?(creativeDoc.staging?{approvable:true,scenes:creativeDoc.staging.scenes.map(s=>{const d=creativeDoc.draft?.scenes.find(d=>d.production?.id===s.id);return {...s,...(creativeDoc.approved&&d?.production?.shots?.length?{planned:true,approved:true}:{}),seconds:d?.seconds};})}:creativeDoc.draft?{approvable:false,scenes:creativeDoc.draft.scenes.map(s=>({id:s.production?.id??'',title:s.title,planned:!!s.production?.shots?.length,approved:!!creativeDoc.approved}))}:undefined):undefined}/></Suspense>
             <div className="production-side"><details className="production-jobs" open={projectJobs.some(j=>j.state==='running'||j.state==='queued')||undefined}><summary>Jobs and progress</summary>{queuePanel}</details></div>
           </div>}
-          {project.step===2&&<Suspense fallback={panelLoading}><SequenceProduction key={project.id+':compose'} reviewOnly onWorkChange={setSequenceWork} project={project} scenes={scenes} assets={state.assets} jobs={state.jobs} planVersion={planVersion} refresh={()=>refresh.current()} online={online}/></Suspense>}
-          {project.step>=2&&<ExportPanel key={project.id+':'+project.step} project={project} scenes={scenes} exports={state.exports}
-            globalBusy={!online} refresh={()=>refresh.current()} timelineVersion={state.timelines[project.id]?.version} previewOnly={project.step===2} sequenceProduction onWorkChange={setSequenceWork}/>}
-          {project.step===3&&<PublishKitPanel key={project.id} project={project} scenes={scenes} assets={state.assets} saved={state.publish[project.id]}
-            plan={state.creative[project.id]} exports={state.exports} refresh={()=>refresh.current()}/>}
+          {project.step===2&&<Suspense fallback={panelLoading}><SequenceProduction key={project.id+':compose'} reviewOnly watermark={watermarkOf(state.publish,project.id)} onWorkChange={setSequenceWork} project={project} scenes={scenes} assets={state.assets} jobs={state.jobs} planVersion={planVersion} refresh={()=>refresh.current()} online={online}/></Suspense>}
+          {project.step===2&&<RenderedPreview key={project.id} project={project} exports={state.exports} refresh={()=>refresh.current()} timelineVersion={state.timelines[project.id]?.version}/>}
+          {project.step===3&&<PublishStep key={project.id} watermark={watermarkOf(state.publish,project.id)} project={project} scenes={scenes} assets={state.assets} exports={state.exports} saved={state.publish[project.id]} plan={state.creative[project.id]}
+            online={online} refresh={()=>refresh.current()} timelineVersion={state.timelines[project.id]?.version} work={sequenceWork??work} onWorkChange={setSequenceWork} back={()=>jump(2)}/>}
           {project.step===1&&<StepBar icon={Film} step={2} title="Scene Production" work={sequenceWork??work}
             status={gate.visuals?'Sequence shots approved':'Review sequence artwork and shots'}
             back={{label:'Creative Studio',onClick:()=>jump(0)}}

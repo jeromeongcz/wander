@@ -11,6 +11,7 @@ import { qcArgs, qualityReport } from './quality.mjs';
 import { nativeAudio, nativeAudioWindow } from '../audio/native-track.mjs';
 import { windowTrack, windowCue } from '../../shared/shot-window.ts';
 import { masterAudioPlan, masterAudioMarkup } from './master-audio.mjs';
+import { watermarkPlaces } from '../../shared/watermark.ts';
 import { defaultCaptionStyle, drawTitleCard, emptyTitle, titleAlpha, titleSeconds } from '../../shared/export-look.ts';
 
 const root=resolve(dirname(fileURLToPath(import.meta.url)),'../../..');
@@ -249,6 +250,15 @@ export async function renderNative(snapshot,{dir,media,signal,progress}){
     s.motion.seconds=s.animationSeconds??s.seconds;
     if(s.sound&&snapshot.options.captions!=='embedded')s.sound.spec.captions=false;
   }
+  const mark=snapshot.options.watermark,unmarked=[];
+  if(mark){
+    progress('Finding clear places for the watermark');
+    const startOf=s=>(s.animationOffset??0)+(s.sequence?.sourceOffset??0);
+    const shots=timed.timeline.map(s=>({title:s.sequence?.title??s.sequence?.name??'A shot',sceneId:s.sceneId,teaser:s.teaser,from:startOf(s),to:startOf(s)+s.seconds,seconds:s.sequence?.seconds??s.seconds,
+      stick:s.kind==='sequence'?s.sequence?.stick:null,cues:s.sequence?.cues??[],captionLook:s.sequence?.captionLook,camera:s.sequence?.camera}));
+    const places=await watermarkPlaces(shots,mark,snapshot.format,snapshot.projectId,()=>{signal.throwIfAborted();return new Promise(done=>setTimeout(done));});
+    places.forEach((place,i)=>{timed.timeline[i].mark=place;if(!place&&!unmarked.includes(shots[i].title))unmarked.push(shots[i].title);});
+  }
   progress('Packaging native HyperFrames');
   const {outputFiles}=await build({stdin:{resolveDir:root,loader:'ts',contents:`
     import {drawMotion} from './app/shared/draw-motion.ts';
@@ -256,6 +266,7 @@ export async function renderNative(snapshot,{dir,media,signal,progress}){
     import {drawEffects} from './app/shared/draw-effects.ts';
     import {drawTitleCard,teaserFade,titleAlpha} from './app/shared/export-look.ts';
     import {captionLookAt,drawCaptionAt as paintCaptionAt,resolveCaptionLook} from './app/shared/caption-look.ts';
+    import {drawWatermark} from './app/shared/watermark.ts';
     import type {FrameAssets} from './app/shared/draw-motion.ts';
     const canvas=document.getElementById('preview') as HTMLCanvasElement;
     const ctx=canvas.getContext('2d')!;
@@ -299,6 +310,7 @@ export async function renderNative(snapshot,{dir,media,signal,progress}){
       };
       if(s.kind==='sequence'&&s.sequence){
         drawSequence(ctx,${w},${h},s.sequence,sequenceImages,a);
+        if(s.mark)drawWatermark(ctx,${w},${h},${JSON.stringify(mark?.text??'')},s.mark,s.sequence.stick?.stage.transition,a+(s.sequence.sourceOffset??0));
         drawCaption(s.sequence.cues);
       }else if(s.kind==='video'&&s.sequence){
         drawVisualEffects(ctx,${w},${h},s.sequence,a,sequenceImages,undefined,s.sequence.effectVideoId);
@@ -369,5 +381,6 @@ ${mediaMarkup}
   const qc=await operation(formatPath('ffmpeg','FFMPEG'),qcArgs(destination),
     {cwd:dir,signal,timeout:3*60_000,withLog:true});
   const report=qualityReport(qc.out,qc.log,{hasAudio:audio,captionCount,stagedDistinct:files.size,assetReferences:references,wallSeconds:(performance.now()-before)/1000});
+  if(unmarked.length)report.unmarked=unmarked;
   return {destination,srt:srt||null,width:w,height:h,frames:timed.frames,seconds:timed.duration,audio,quality:report};
 }

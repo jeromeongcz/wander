@@ -31,17 +31,17 @@ export function stickAdapter({gate,shots=1,scenes=1,seconds=8,stageOf=stage=>sta
   }};
 }
 
-export async function stickProject(t,{gate,shots=1,world3d=null,stageOf=stage=>stage,narration='',dialogue=[],others=[],onPrompt,onLook,onTeaser}={}){
+export async function stickProject(t,{gate,shots=1,world3d=null,stageOf=stage=>stage,narration='',dialogue=[],others=[],onPrompt,onLook,onTeaser,format='16:9',server:options={}}={}){
   const dir=await mkdtemp(join(tmpdir(),'stick-project-'));
   const routes={default:{provider:'Codex',model:'fixture',reasoning:'default'},overrides:{}};
   const adapter=stickAdapter({gate,shots,stageOf,narration,dialogue,others,onPrompt,onLook,onTeaser});
-  const server=await start({port:0,dir,creativeAdapters:{Codex:adapter}});
+  const server=await start({port:0,dir,creativeAdapters:{Codex:adapter},...options});
   t.after(async()=>{await server.close();await rm(dir,{recursive:true,force:true})});
   const url=`http://127.0.0.1:${server.port}`,api=url+'/api';
   const call=async(path,body)=>{const r=await fetch(api+path,body===undefined?undefined:{method:'POST',headers:{'x-wanderer':'1','content-type':'application/json'},body:JSON.stringify(body)});return {status:r.status,body:await r.json()}};
   const ok=async(path,body,status=200)=>{const r=await call(path,body);assert.equal(r.status,status,path+' '+JSON.stringify(r.body).slice(0,300));return r.body};
   const state=()=>ok('/state');
-  const id=(await ok('/projects',{title:'Grove',kind:'Original short story',format:'16:9',premise:'Mira walks.',config:{...configDefault,duration:8,sceneCount:1,...(world3d?{world3d}:{}),details:{research:'disabled',fields:{'Production plan format':'Sequences'}}}},201)).id;
+  const id=(await ok('/projects',{title:'Grove',kind:'Original short story',format,premise:'Mira walks.',config:{...configDefault,duration:8,sceneCount:1,...(world3d?{world3d}:{}),details:{research:'disabled',fields:{'Production plan format':'Sequences'}}}},201)).id;
   const doc=async()=>(await state()).creative[id],creative=`/projects/${id}/creative/`;
   await ok('/ai/routes',routes);
   const run=async body=>{
@@ -63,5 +63,16 @@ export async function stickProject(t,{gate,shots=1,world3d=null,stageOf=stage=>s
   await run({stage:'scene-shots',sceneId});
   await ok(creative+'approve-scene',{version:(await doc()).version,sceneId});
   await ok(creative+'approve',{version:(await doc()).version,continue:true,confirmSources:true});
-  return {url,dir,call,ok,id,sceneId,who,doc};
+  /** Approves every shot and the whole composition, so the project can be rendered. */
+  const compose=async()=>{
+    const base=`/projects/${id}/sequences`;
+    for(const {id:shotId} of (await ok(base)).shots){
+      const played=await ok(base+'/preview',{shotId,fps:30,visualOnly:true});
+      await ok(base+'/confirm-shot-motion',{shotId,fps:30,basis:played.motionReviewVersions[shotId],confirmed:true});
+      const {fingerprint}=(await ok(base)).approvals.shots.find(row=>row.id===shotId);
+      await ok(base+'/approve-shots',{shotId,fps:30,expectedVersions:{[shotId]:fingerprint}});
+    }
+    await ok(`/projects/${id}/compose/approve`,{fps:30});
+  };
+  return {url,dir,call,ok,id,sceneId,who,doc,compose,server};
 }

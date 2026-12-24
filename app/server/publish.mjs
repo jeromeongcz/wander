@@ -1,5 +1,6 @@
 import { CreativeError } from './creative/providers.mjs';
-import { platforms, limits, blankKit } from '../shared/publish.ts';
+import { platforms, limits, blankKit, watermarkOf } from '../shared/publish.ts';
+import { watermarkInput } from './watermark-input.mjs';
 const err=(status,message)=>new CreativeError(status,message);
 const str=(v,max,field)=>{
   if(typeof v!=='string'||v.length>max||v.includes('\x00'))throw err(400,`${field} must be text of at most ${max} characters.`);
@@ -10,7 +11,7 @@ export function createPublish({store,publish}){
   const {get,all,run}=store;
   store.exec(`CREATE TABLE IF NOT EXISTS publish_kits (
     project_id TEXT PRIMARY KEY REFERENCES projects(id), kit TEXT NOT NULL, version INTEGER NOT NULL, updated INTEGER NOT NULL)`);
-  const parse=row=>{try{return {...blankKit,...JSON.parse(row.kit),version:row.version};}catch{return {...blankKit,version:row.version};}};
+  const parse=row=>{try{return {...blankKit,...JSON.parse(row.kit),version:row.version,updated:row.updated};}catch{return {...blankKit,version:row.version,updated:row.updated};}};
   const list=()=>Object.fromEntries(all('SELECT * FROM publish_kits').map(r=>[r.project_id,parse(r)]));
   function save(id,body){
     if(!get('SELECT id FROM projects WHERE id=?',id))throw err(404,'Project not found.');
@@ -33,12 +34,13 @@ export function createPublish({store,publish}){
       const max=p==='tiktok'||p==='instagram'?limits.tiktok:p==='facebook'?limits.facebook:limits.youtubeText;
       meta[p]={title:str(m?.title??'',limits.title,'Platform title'),text:str(m?.text??'',max,'Platform text')};
     }
-    const kit={title:str(k.title??'',limits.title,'Title'),description:str(k.description??'',limits.description,'Description'),hashtags,thumbnailAssetId,platforms:meta};
+    const kit={title:str(k.title??'',limits.title,'Title'),description:str(k.description??'',limits.description,'Description'),hashtags,thumbnailAssetId,platforms:meta,
+      ...(k.watermark===undefined?{}:{watermark:{on:k.watermark?.on===true,...watermarkInput(k.watermark)}})};
     const version=(current?.version??0)+1;
     run(`INSERT INTO publish_kits VALUES (?,?,?,?) ON CONFLICT(project_id) DO UPDATE SET kit=excluded.kit,version=excluded.version,updated=excluded.updated`,
       id,JSON.stringify(kit),version,Date.now());
     publish();
     return {...kit,version};
   }
-  return {list,save};
+  return {list,save,watermark:id=>watermarkOf(list(),id)};
 }
