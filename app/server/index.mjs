@@ -256,14 +256,14 @@ export async function start({port=4318, dir=join(mainDir,'workspace'), developme
   const getJob = id => get('SELECT * FROM jobs WHERE id=?',id);
   const transfers = createTransfers({store, dir, publish});
   const contentTransfers = createContentTransfers({store, dir, publish, isWriting:()=>workspaceWrites.size>0, verify:()=>bootstrap({strict:true})});
-  const bootstrap = ({strict=false,project=null}={}) => {
+  const bootstrap = ({strict=false,project=null,req=null}={}) => {
     const {jobs,notices,unread,...creativeState}=creative.stats({strict,project});
     const artIds=artwork.jobIds(), soundIds=sound.jobIds(), exp=exporter.stats(), talk=replies.stats(), dna=storyDna.stats();
     return ({
     ...creativeState,
     recoveryRequired:contentTransfers.recoveryRequired(),
     needsRestart:contentTransfers.needsRestart(),
-    motion:motion.list(),sound:sound.list(),exports:exp.items,timelines:timeline.list(),publish:publishKits.list(),facebook:facebook.status(),gates:gates.list(),imagegen:{results:imagegen.stateResults(),requirements:requirements.list()},series:series.listAll(),
+    motion:motion.list(),sound:sound.list(),exports:exp.items,timelines:timeline.list(),publish:publishKits.list(),facebook:facebook.status(req),gates:gates.list(),imagegen:{results:imagegen.stateResults(),requirements:requirements.list()},series:series.listAll(),
     library:artwork.list(),artLayers:artwork.layers(),autopilot:autopilot.list(),
     projects: all('SELECT * FROM projects ORDER BY updated DESC'),
     scenes: timeline.allScenes(),
@@ -837,7 +837,7 @@ export async function start({port=4318, dir=join(mainDir,'workspace'), developme
         if(!columns.includes('project_id')||!columns.includes('state'))return false;
         return !!get(`SELECT 1 FROM "${table.replaceAll('\"','\"\"')}" WHERE project_id=? AND state IN ('running','queued','paused') LIMIT 1`,id);
       });
-      if(activeProjectJob||get("SELECT id FROM jobs WHERE state IN ('running','queued') AND scene_id IN (SELECT id FROM scenes WHERE project_id=?) LIMIT 1",id))throw new Fault(409,'Wait for active project jobs to finish before deleting this project.');
+      if(activeProjectJob||facebook.usesProject(id)||get("SELECT id FROM jobs WHERE state IN ('running','queued') AND scene_id IN (SELECT id FROM scenes WHERE project_id=?) LIMIT 1",id))throw new Fault(409,'Wait for active project jobs to finish before deleting this project.');
       const references=new Map(tables.map(table=>[table,all('PRAGMA foreign_key_list("'+table.replaceAll('"','""')+'")')]));
       const musicIds=music.fileIdsFor(id),sourceIds=audioSources.fileIdsFor(id);
       const mediaIds=mediaCandidates.fileIdsFor(id);
@@ -921,7 +921,7 @@ export async function start({port=4318, dir=join(mainDir,'workspace'), developme
       });
       await rm(join(media,id),{force:true});publish();return reply(res,200,{id});
     }
-    if (method==='GET'&&p==='/api/state') return reply(res,200,bootstrap({project:new URL(req.url,'http://127.0.0.1').searchParams.get('project')}));
+    if (method==='GET'&&p==='/api/state') return reply(res,200,bootstrap({project:new URL(req.url,'http://127.0.0.1').searchParams.get('project'),req}));
     if (method==='GET'&&p==='/api/events') {
       res.writeHead(200,{'content-type':'text/event-stream','cache-control':'no-cache','connection':'keep-alive'});
       res.write('event: change\ndata: {}\n\n');

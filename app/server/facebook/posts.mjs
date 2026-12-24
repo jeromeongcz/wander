@@ -71,7 +71,7 @@ export function createPosts({db,graph,account,store,exporter,kits,facts,shotsOf,
     if(body.confirm!==true||body.basis!==plan.basis)throw fail(409,'Something changed since the final check. Look at it again before posting.');
     if(plan.before&&body.again!==true)throw fail(409,'This video was already sent to this Page. Confirm to send it again.');
     if(active.size)throw fail(409,'Another video is being sent to Facebook. Wait for it to finish.');
-    const id=randomUUID(),draft=body.draft!==false,at=now(),job=jobs.startJob('Post to '+plan.page.name,'Starting the upload',100);
+    const id=randomUUID(),draft=body.draft!==false,at=now(),job=jobs.startJob('Post to Facebook','Starting the upload',100);
     // Which scene plays when, to say later where viewers left.
     const known={seconds:plan.seconds,hook:plan.server.hook,scenes:shotsOf(plan.projectId,plan.exportId)};
     db.run('INSERT INTO posts VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)',id,plan.projectId,plan.title,plan.exportId,plan.page.id,plan.page.name,plan.kind,draft?1:0,'uploading',null,null,null,plan.text,JSON.stringify(known),job,at,at,null);
@@ -82,11 +82,10 @@ export function createPosts({db,graph,account,store,exporter,kits,facts,shotsOf,
   /** Sends the file, continuing where Facebook says it stopped. */
   async function upload(address,{file,size,token,offsetHeader,headers,position,signal,report}){
     let offset=0;
-    for(let attempt=0;;attempt++)try{return await graph.sendFile(address,{file,size,offset,token,offsetHeader,headers,signal,onProgress:report});}
-    catch(e){
-      if(signal.aborted||attempt===3||!['lost','offline'].includes(e.kind))throw e;
-      await wait(pause.retry*(attempt+1),signal);offset=Math.min(size,Math.max(0,await position()));
-    }
+    for(let attempt=0;;attempt++)try{
+      if(attempt){await wait(pause.retry*attempt,signal);offset=Math.min(size,Math.max(0,await position()));}
+      return await graph.sendFile(address,{file,size,offset,token,offsetHeader,headers,signal,onProgress:report});
+    }catch(e){if(signal.aborted||attempt===3||!['lost','offline'].includes(e.kind))throw e;}
   }
   async function send(id,plan,draft,job,task){
     const {signal}=task.controller,{page,file,srt,thumbnail}=plan.server;
@@ -124,11 +123,11 @@ export function createPosts({db,graph,account,store,exporter,kits,facts,shotsOf,
         const locale=locales[languageOf(plan.projectId)]??'en_US',form=new FormData();
         form.set('captions_file',new Blob([words],{type:'application/x-subrip'}),'subtitles.'+locale+'.srt');await graph.call(videoId+'/captions',{token:page.token,form});
       }catch(e){note=' The subtitles could not be added: '+(e instanceof FacebookError?e.message:'unknown reason.');}
-      stage('Facebook is processing the video');
+      task.sent=true;stage('Facebook is processing the video');
       await follow(id,note,signal,job);
     }catch(e){
-      // Facebook has the video. Only its own refusal to process it is a failure now.
-      if(row(id).state==='processing'&&e.kind!=='rejected'){
+      // Facebook has the video. Only its word that processing failed is a failure now, not a refused question.
+      if(row(id).state==='processing'&&e.kind!=='unprocessed'){
         const detail='The video is on Facebook, which had not finished it yet. Choose Check again.';set(id,{detail});jobs.endJob(job,'completed','Sent; not confirmed yet',detail,100);return;
       }
       const cancelled=signal.aborted&&!task.sending,known=e instanceof FacebookError,unsure=task.sending&&(!known||['lost','offline'].includes(e.kind));
@@ -146,7 +145,7 @@ export function createPosts({db,graph,account,store,exporter,kits,facts,shotsOf,
       const phase=v?.status?.video_status;
       if(phase==='error'||phase==='expired'){
         const why=v.status?.processing_phase?.errors?.[0]?.message??v.status?.processing_phase?.error?.message;
-        throw fail(502,'Facebook could not process the video.'+(why?' It says: '+String(why).slice(0,160):''));
+        throw new FacebookError(502,'Facebook could not process the video.'+(why?' It says: '+String(why).slice(0,160):''),'unprocessed');
       }
       const link=address(v?.permalink_url);
       if(phase==='ready'){
@@ -192,6 +191,12 @@ export function createPosts({db,graph,account,store,exporter,kits,facts,shotsOf,
     db.run("UPDATE posts SET state='check',detail='WanderHub was closed while Facebook was answering. Look on Facebook before sending it again.' WHERE state='sending'");
     db.run("UPDATE posts SET detail='WanderHub was closed while Facebook was processing. Choose Check again.' WHERE state='processing'");
   }
-  return {list,check:async(id,kind)=>shown(await check(id,kind)),start,lookAgain,notPosted,cancel,recover,defaults,saveDefaults,row,parse,
+  /** Asks once more about videos whose processing outlasted the wait, so what was planned for after posting can go out. */
+  async function lookLater(pageId){
+    for(const p of db.all("SELECT id FROM posts WHERE state='processing' AND page_id=? AND created>?",pageId,now()-7*86_400_000))if(!active.has(p.id))await lookAgain(p.id).catch(e=>{if(e.kind!=='rejected')throw e;});
+  }
+  /** Is a video of this project on its way? Its files are needed until Facebook has everything. */
+  const usesProject=project=>[...active].some(([id,t])=>!t.sent&&row(id)?.project_id===project);
+  return {lookLater,usesProject,list,check:async(id,kind)=>shown(await check(id,kind)),start,lookAgain,notPosted,cancel,recover,defaults,saveDefaults,row,parse,
     async close(){for(const t of active.values())t.controller.abort();await Promise.allSettled([...active.values()].map(t=>t.promise));}};
 }
