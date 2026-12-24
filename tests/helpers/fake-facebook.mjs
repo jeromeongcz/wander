@@ -15,6 +15,8 @@ export async function fakeFacebook(t,{pages=[{id:'100',name:'Lola Stories',tasks
     state.calls.push({method:req.method,path,form,token,query:Object.fromEntries(url.searchParams)});
     const broken=Object.keys(state.fail).find(k=>k.includes(' ')&&k===req.method+' '+path);
     if(broken){const f=state.fail[broken];if(f.once)delete state.fail[broken];if(f.lose){f.lose(form);res.destroy();return;}return refuse(res,f.code,f.message??'No');}
+    // The person signs in and allows everything.
+    if(path==='dialog/oauth'){res.writeHead(302,{location:url.searchParams.get('redirect_uri')+'?code=good&state='+url.searchParams.get('state')});return res.end();}
     if(path==='oauth/access_token')return form.client_secret!=='a'.repeat(32)?refuse(res,1,'Bad secret'):send(res,200,form.grant_type?{access_token:'LONG-TOKEN',expires_in:5184000}:form.code==='good'?{access_token:'SHORT-TOKEN'}:{error:{code:100,message:'Bad code'}});
     if(path==='me/permissions')return send(res,200,{data:['pages_show_list','pages_read_engagement','pages_manage_posts','read_insights','pages_read_user_content','pages_manage_engagement'].map(permission=>({permission,status:declined.includes(permission)?'declined':'granted'}))});
     if(path==='me/accounts')return send(res,200,{data:pages.map(p=>({...p,category:'Creator',access_token:'PAGE-TOKEN-'+p.id}))});
@@ -44,7 +46,7 @@ export async function fakeFacebook(t,{pages=[{id:'100',name:'Lola Stories',tasks
   });
   await new Promise(done=>server.listen(0,'127.0.0.1',done));t.after(()=>new Promise(done=>{server.closeAllConnections();server.close(done);}));
   address='http://127.0.0.1:'+server.address().port;
-  return {...state,state,address,hosts:{graph:address,video:address},
+  return {...state,state,address,hosts:{dialog:address,graph:address,video:address},
     /** A comment by a stranger. */
     say:(video,message,person='900',more={})=>{const c={id:id(),video,message,from:person?{id:person,name:'Ana Reyes'}:undefined,created_time:new Date(state.now?.()??Date.now()).toISOString(),...more};state.comments.push(c);return c;},
     writes:path=>state.calls.filter(c=>c.method==='POST'&&(!path||c.path.endsWith(path)))};

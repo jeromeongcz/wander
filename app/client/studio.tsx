@@ -4,7 +4,7 @@ import { AiConfirmDialog, AiMark } from './ai-confirm.tsx';
 import { lazy, Suspense, useCallback, useEffect, useRef, useState } from 'react';
 import type { ReactNode } from 'react';
 import { ListChecks, ArrowLeft, ArrowRight, AudioLines, Bell, Check, ChevronRight, CircleAlert, Clapperboard, Film, Folder, House,
-  Compass, Cpu, Image, Layers, Menu, Palette, Plus, Settings as Gear, Sparkles, Upload, X, Trash2 } from 'lucide-react';
+  Compass, Cpu, Image, Layers, Menu, Palette, Plus, Settings as Gear, Sparkles, Upload, X, Trash2, MessagesSquare } from 'lucide-react';
 import { request } from './api.ts';
 import { planStash } from './plan-stash.ts';
 import { sceneKey } from '../shared/scene-selection.ts';
@@ -33,17 +33,19 @@ import { ProductionSettings, type ProductionSettingTab } from './production-sett
 import { formats, gateMessages, kinds, steps } from '../shared/model.ts';
 import type { Job, Project, Scene, State } from '../shared/model.ts';
 import {coalesce} from '../shared/coalesce.ts';
+import {NextTime} from './facebook.tsx';
 import {getPreviewBuildInfo,isPreview,resetPreviewData} from './preview/demo-api.ts';
 
 const ImportExport=lazy(()=>import('./import-export.tsx').then(module=>({default:module.ImportExport})));
 const SequenceProduction=lazy(()=>import('./sequence-production.tsx').then(module=>({default:module.SequenceProduction})));
 const SeriesStudio=lazy(()=>import('./series.tsx').then(module=>({default:module.SeriesStudio})));
 const AudioProduction=lazy(()=>import('./audio-production.tsx').then(module=>({default:module.AudioProduction})));
+const Socials=lazy(()=>import('./socials.tsx').then(module=>({default:module.Socials})));
 const StoryDiscovery=lazy(()=>import('./discovery.tsx').then(module=>({default:module.StoryDiscovery})));
 const panelLoading=<p role="status" className="muted">Loading workspace section…</p>;
 
 const initial:State={projects:[],scenes:[],assets:[],jobs:[],notices:[],unread:0,aiRoutes:{default:null,overrides:{}},aiLimits:[],creative:{},library:[],artLayers:[],motion:{},sound:{},exports:[],timelines:{},publish:{},gates:{},imagegen:{results:[],requirements:[]},series:[]};
-const nav=[['Home',House],['Create Video',Sparkles],['Projects',Folder],['Story Discovery',Compass],['Assets',Image],['Series',Layers],['Audio Production',AudioLines],['Settings',Gear]] as const;
+const nav=[['Home',House],['Create Video',Sparkles],['Projects',Folder],['Story Discovery',Compass],['Assets',Image],['Series',Layers],['Audio Production',AudioLines],['Socials',MessagesSquare],['Settings',Gear]] as const;
 const navShort:Record<string,string>={'Story Discovery':'Discover','Audio Production':'Audio'};
 type Page=typeof nav[number][0]|'Workspace';
 type DialogType='jobs'|'notices'|'rename'|null;
@@ -445,6 +447,7 @@ export function Studio() {
               notes={<div className="project-title-field story-notes">
                 {state.series.some(s=>s.episodes.some(e=>e.project_id===project.id))&&<small>Series-linked: an explicit AI draft request includes selected Bible details and approved earlier episodes, never media files.</small>}
                 <label>Describe the idea. Your notes feed the plan.<textarea aria-label="Story idea" name="premise" maxLength={40000} rows={1} value={draft} disabled={isNew&&!!pending} onChange={e=>{const value=e.target.value;if(isNew)setNewProject(p=>({...p,premise:value}));else setNotes({project:project.id,value});}} placeholder="A young witch hears her name whispered by an ancient tree…"/></label>
+                {isNew&&<NextTime notes={state.facebook?.notes??[]} used={draft} onUse={text=>setNewProject(p=>({...p,premise:(p.premise.trim()+'\n\n'+text).trim()}))}/>}
                 {!isNew&&<div className="inline"><button type="button" className="primary" disabled={!online||!!pending||!dirty} onClick={()=>update({premise:draft})}>Save notes</button>{!dirty&&!!project.premise&&<small>Saved</small>}</div>}
                 {pending==='Saving project'&&<Progress label={pending}/>}
               </div>}/>
@@ -530,6 +533,7 @@ export function Studio() {
         <button type="button" role="tab" aria-selected={assetTab==='stick'} onClick={()=>setAssetTab('stick')}>Stickman Designs</button>
       </div>{assetTab==='stick'?<StickDesignLibrary projects={state.projects}/>:assetTab==='audio'?<AudioAssets jobs={state.jobs} onChange={()=>refresh.current()} onSetup={()=>{goto('Settings');setSetting('production');setProductionSettingTab('voice');}} onNarrate={()=>goto('Audio Production')}/>:assetTab==='artwork'?<ArtworkLibrary entries={state.library} refresh={()=>refresh.current()} onDelete={entry=>setDeleteTarget({type:'asset',id:entry.asset_id,name:entry.title})}/>:<MotionEffectLibrary/>}</section>}
       {page==='Audio Production'&&<Suspense fallback={panelLoading}><AudioProduction jobs={state.jobs}/></Suspense>}
+      {page==='Socials'&&<Suspense fallback={panelLoading}><Socials fb={state.facebook} limits={state.aiLimits} online={online}/></Suspense>}
       {page==='Series'&&<Suspense fallback={panelLoading}><SeriesStudio shows={state.series} projects={state.projects} library={state.library}
         refresh={()=>refresh.current()} openProject={open} createProject={()=>create('Original series')} canCreateProject={!pending}/></Suspense>}
       {page==='Settings'&&<section className="settings-page"><header className="settings-heading"><span className="eyebrow">PREFERENCES AND WORKSPACE</span><h1>Settings</h1><p className="muted">Shape your WanderHub workspace and manage how local production tools use this computer.</p></header>
@@ -571,7 +575,7 @@ export function Studio() {
           </div>}
           {project.step===2&&<Suspense fallback={panelLoading}><SequenceProduction key={project.id+':compose'} reviewOnly watermark={watermarkOf(state.publish,project.id)} onWorkChange={setSequenceWork} project={project} scenes={scenes} assets={state.assets} jobs={state.jobs} planVersion={planVersion} refresh={()=>refresh.current()} online={online}/></Suspense>}
           {project.step===2&&<RenderedPreview key={project.id} project={project} exports={state.exports} refresh={()=>refresh.current()} timelineVersion={state.timelines[project.id]?.version}/>}
-          {project.step===3&&<PublishStep key={project.id} watermark={watermarkOf(state.publish,project.id)} project={project} scenes={scenes} assets={state.assets} exports={state.exports} saved={state.publish[project.id]} plan={state.creative[project.id]}
+          {project.step===3&&<PublishStep key={project.id} facebook={state.facebook} jobs={state.jobs} watermark={watermarkOf(state.publish,project.id)} project={project} scenes={scenes} assets={state.assets} exports={state.exports} saved={state.publish[project.id]} plan={state.creative[project.id]}
             online={online} refresh={()=>refresh.current()} timelineVersion={state.timelines[project.id]?.version} work={sequenceWork??work} onWorkChange={setSequenceWork} back={()=>jump(2)}/>}
           {project.step===1&&<StepBar icon={Film} step={2} title="Scene Production" work={sequenceWork??work}
             status={gate.visuals?'Sequence shots approved':'Review sequence artwork and shots'}

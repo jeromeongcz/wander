@@ -1,0 +1,55 @@
+// Connects, chooses a Page, posts, answers and schedules comments, and shares, in a real browser against a stand-in Facebook.
+import assert from 'node:assert/strict';
+import test from 'node:test';
+import {chromium} from 'playwright-core';
+import {fakeFacebook} from './helpers/fake-facebook.mjs';
+import {fakeRender} from './helpers/fake-render.mjs';
+import {stickProject} from './helpers/stick-project.mjs';
+
+test('from connecting to answering a comment',async t=>{
+  const fb=await fakeFacebook(t),f=await stickProject(t,{shots:2,onAi:async()=>({sure:true,reply:'Salamat po! Sa Biyernes ang part 2.'}),server:{renderer:fakeRender({}),remoteEnvironment:{},facebook:{hosts:fb.hosts,posts:{pause:{poll:50,processing:2000,retry:5}},socials:{every:3_600_000,random:()=>5}}}});
+  await f.compose();const {id:job}=await f.ok(`/projects/${f.id}/export`,{resolution:'1080p',fps:30,quality:'looks',captions:'srt',transition:'Cut',sceneId:null},202);
+  while((await f.ok('/state')).exports.find(e=>e.id===job)?.state!=='completed')await new Promise(r=>setTimeout(r,50));
+  const browser=await chromium.launch({executablePath:process.env.WANDERER_BROWSER,args:['--no-sandbox','--disable-dev-shm-usage']});t.after(()=>browser.close());
+  const page=await browser.newPage({viewport:{width:1440,height:1000}}),errors=[],shots=process.env.WANDERER_FACEBOOK_SCREENSHOT;page.on('pageerror',e=>errors.push(e.message));page.setDefaultTimeout(12000);
+  const shot=async name=>{if(shots){await page.waitForTimeout(350);await page.screenshot({path:shots+'-'+name+'.png',fullPage:!name.startsWith('dialog')});}};
+  await page.goto(f.url+'/#project='+f.id,{waitUntil:'domcontentloaded'});await page.getByRole('navigation',{name:'Production steps'}).getByRole('button',{name:/Publish/}).click();
+  const card=page.getByRole('region',{name:'Facebook',exact:true}),text=page.getByRole('region',{name:'Post text'});
+
+  // Set up once, sign in in the window, then choose the Page by hand.
+  await card.getByRole('button',{name:'Connect Facebook'}).click();const setup=page.getByRole('dialog',{name:'Set up Facebook'});
+  assert.match(await setup.locator('code').innerText(),/^http:\/\/localhost:\d+\/api\/facebook\/callback$/);await shot('dialog-setup');
+  await setup.getByLabel('App ID').fill('999999');await setup.getByLabel('App Secret').fill('a'.repeat(32));await setup.getByRole('button',{name:'Save'}).click();await setup.waitFor({state:'detached'});
+  const [popup]=await Promise.all([page.waitForEvent('popup'),card.getByRole('button',{name:'Connect Facebook'}).click()]);await popup.getByRole('heading',{name:'Connected'}).waitFor();await popup.close();
+  assert.equal(await card.getByRole('button',{name:/Only a helper/}).isDisabled(),true);await card.getByRole('button',{name:/Lola Stories/}).click();await card.getByText('Connected: Lola Stories').waitFor();
+
+  // The final check says what is missing, and nothing is sent before the last click.
+  await text.getByLabel(/^Description/).first().fill('Someone is at the door.\nMara lives alone.\nTonight she hears a knock.\nWould you open it?');
+  const bar=page.getByRole('region',{name:/Publish & Export actions/});await bar.getByRole('button',{name:'Post to Facebook'}).click();const dialog=page.getByRole('dialog',{name:'Post to Facebook'});
+  await dialog.getByText('Answer whether this video was made with AI.').waitFor();assert.equal(await dialog.getByRole('button',{name:'Save draft on Facebook'}).isDisabled(),true);await dialog.getByRole('button',{name:'Cancel'}).click();
+  await text.getByRole('button',{name:'Yes',exact:true}).click();await bar.getByRole('button',{name:'Post to Facebook'}).click();await dialog.getByText('See more',{exact:true}).waitFor();await shot('dialog-check');
+  assert.equal(fb.writes('/videos').length,0);await dialog.getByRole('radio',{name:/Publish now/}).check();await dialog.getByRole('button',{name:'Publish now'}).click();
+  await card.getByRole('link',{name:'Open on Facebook'}).waitFor();assert.equal(fb.writes('/videos').length,1);await shot('card');
+
+  // Socials: numbers, then a comment answered with the AI's suggestion, one scheduled, and auto-reply.
+  const video=fb.videos[0].id;fb.state.insights[video]={total_video_views:1200,total_video_avg_time_watched:4200,total_video_retention_graph:{0:1,1:.92,2:.85,3:.5,4:.45,5:.4}};fb.say(video,'Kailan po ang part 2?');fb.say(video,'Ang ganda ng kwento!','901');fb.say(video,'may sakit po ako ngayon','902');
+  await page.getByRole('button',{name:'Socials'}).click();await page.getByRole('img',{name:/Viewers still watching/}).waitFor();await page.getByText('1,200').waitFor();await page.getByText(/leave around/).waitFor();await shot('overview');
+  await page.getByRole('tab',{name:'Comments'}).click();await page.getByRole('button',{name:'Look now'}).click();const comment=page.getByRole('listitem').filter({hasText:'Kailan po ang part 2?'});await comment.waitFor();await shot('comments');
+  await comment.getByRole('button',{name:'Suggest reply'}).click();await page.getByRole('button',{name:'Yes, use AI'}).click();
+  await page.waitForFunction(()=>[...document.querySelectorAll('textarea')].some(x=>/Biyernes/.test(x.value)));assert.equal(fb.writes('/comments').length,0);
+  await comment.getByRole('button',{name:'Reply',exact:true}).click();await comment.waitFor({state:'detached'});assert.equal(fb.writes('/comments')[0].form.message,'Salamat po! Sa Biyernes ang part 2.');
+  await page.getByRole('button',{name:'Write or schedule'}).click();const write=page.getByRole('dialog',{name:'Comment on your post'});await write.getByLabel('Comment',{exact:true}).fill('Part 2 is out!');await shot('dialog-schedule');await write.getByRole('button',{name:'Schedule'}).click();
+  await page.getByRole('listitem').filter({hasText:'Part 2 is out!'}).getByText('Waiting').waitFor();
+  await page.getByText('Rules and limits').click();await page.getByRole('button',{name:'Add a rule'}).click();await page.getByLabel('Name').fill('Next part');await page.getByLabel('When a comment').selectOption('next');await page.getByLabel(/^Replies, one per line/).fill('Soon!\nFriday!');
+  await page.getByRole('switch',{name:'Auto-reply'}).click();await page.getByRole('button',{name:'Turn off'}).or(page.locator('[role=switch][aria-checked=true]')).first().waitFor();await shot('auto');
+  assert.equal((await f.ok('/facebook/inbox')).auto.on,true);
+
+  // Share asks once more, and only other Pages are offered.
+  await page.getByRole('tab',{name:'Share'}).click();await page.getByRole('checkbox',{name:'Second Page'}).check();assert.equal(await page.getByRole('checkbox',{name:/Lola Stories/}).count(),0);await page.getByRole('button',{name:'Share',exact:true}).click();
+  assert.equal(fb.feed.length,0);await page.getByRole('dialog').getByRole('button',{name:'Share',exact:true}).click();await page.getByText('1 of 1 shared.').waitFor();assert.equal(fb.feed.length,1);await shot('share');
+
+  await page.setViewportSize({width:375,height:800});
+  for(const tab of ['Overview','Comments','Share']){await page.getByRole('tab',{name:tab}).click();await page.waitForTimeout(500);assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),tab+' does not scroll sideways');await shot('phone-'+tab.toLowerCase());}
+  await page.evaluate(()=>{document.documentElement.dataset.theme='light';});await page.setViewportSize({width:1200,height:900});await page.getByRole('tab',{name:'Overview'}).click();await page.getByRole('img',{name:/Viewers still watching/}).waitFor();await shot('light');
+  assert.deepEqual(errors,[]);
+});

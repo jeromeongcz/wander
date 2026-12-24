@@ -17,9 +17,9 @@ const suggested=(s:PostSuggestion)=>[s.opening,s.body,s.question].filter(Boolean
 export type PostFacts={aiVoices:string[];noncommercial:string[];sound:boolean};
 
 /** A description written by the chosen AI. It stays a suggestion until someone takes it. */
-function WriteWithAi({editor,words,language}:{editor:KitEditor;words:PostWords;language:string}){
+function WriteWithAi({editor,words,language,pageTone}:{pageTone?:Tone|null;editor:KitEditor;words:PostWords;language:string}){
   const {kit,patch}=editor,[hidden,setHidden]=useState<PostSuggestion|null>(null),[note,setNote]=useState('');
-  const tone=kit.tone??'story',own=kit.language||language,shown=words.text&&words.text!==hidden&&suggested(words.text)!==kit.description?words.text:null,locked=!!words.running||words.sending;
+  const tone=kit.tone??pageTone??'story',own=kit.language||language,shown=words.text&&words.text!==hidden&&suggested(words.text)!==kit.description?words.text:null,locked=!!words.running||words.sending;
   const ask=()=>{setNote('');words.ask({kind:'text',tone,...(languages.includes(own)?{language:own}:{})});};
   const take=(s:PostSuggestion)=>{
     const ownText=kit.platforms.facebook.text!==platformText(kit,'facebook');
@@ -51,7 +51,7 @@ function AiMade({editor,facts}:{editor:KitEditor;facts:PostFacts|null}){
 }
 
 /** The words that go with the video: shared title, description and hashtags, then the text of each platform. */
-export function PostText({editor,words,facts,language,disabled}:{editor:KitEditor;words:PostWords;facts:PostFacts|null;language:string;disabled:boolean}){
+export function PostText({editor,words,facts,language,pageTone,disabled}:{pageTone?:Tone|null;editor:KitEditor;words:PostWords;facts:PostFacts|null;language:string;disabled:boolean}){
   const {kit,patch,state,error,saved}=editor;
   const [tagText,setTagText]=useState<string|null>(null),[platform,setPlatform]=useState<Platform>('facebook'),[note,setNote]=useState('');
   const meta=kit.platforms[platform],setMeta=(v:Partial<{title:string;text:string}>)=>patch({platforms:{...kit.platforms,[platform]:{...meta,...v}}});
@@ -68,7 +68,7 @@ export function PostText({editor,words,facts,language,disabled}:{editor:KitEdito
         onChange={e=>{setTagText(e.target.value);patch({hashtags:parseTags(e.target.value)});}} onBlur={()=>setTagText(null)}/></label>
       <div className="inline"><button type="button" onClick={()=>{setTagText(null);editor.fromPlan();setNote('Filled in from your plan. No AI request was made.');}}>Fill from plan</button></div>
     </fieldset>
-    <WriteWithAi editor={editor} words={words} language={language}/>
+    <WriteWithAi editor={editor} words={words} language={language} pageTone={pageTone}/>
     <div className="publish-platforms">
       <div className="segments" role="tablist" aria-label="Platform text">{platforms.map(p=>
         <button key={p} type="button" role="tab" aria-selected={platform===p} aria-pressed={platform===p} onClick={()=>setPlatform(p)}>{platformNames[p]}</button>)}</div>
