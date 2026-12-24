@@ -1,3 +1,12 @@
+## 2026-12-24: Two videos at once (merged 2026-12-24)
+
+- Create with AI can make two different videos at the same time, and AI requests on one project work while Create with AI makes another. A third is refused with the reason.
+- AI requests: one at a time per project (each answer changes its plan) and two in all. The rules that only concern one project, such as approving its script, no longer look at other projects.
+- Voices, drawing, checks and exports still take turns. A video keeps its turn on this computer until it next asks the AI; the other one says that it waits.
+- The database index `one_creative_job` is replaced by `one_creative_job_per_project` when WanderHub starts.
+- Checked with a stand-in AI: two 6-second videos made from idea to MP4 at the same time in Chrome (`tests/browser-two-videos.mjs`), 148 related tests, typecheck. Not checked: two videos with a real AI account.
+- Not included: a waiting line for your own request on the video that is being made. It is refused while an AI request of that video runs, as before.
+
 ## 2026-12-24: A phone has a back and a dark screen (merged 2026-12-24)
 
 - A phone always showed its lit front, so in "Mamaya Na, Nay" the last call was on screen from the second scene. A shot now says what is seen of a phone: its lit screen, a dark screen or its back.
@@ -19,6 +28,7 @@
 - Only for objects designed or redrawn from now on. Earlier designs have no size, look the same and keep their approval.
 - That project was corrected by hand in 16 shots, through the normal shot saving; they need approving and exporting again.
 - Checked: new tests, all stick tests, the type check and the MP4 export tests (two ran out of time when six exports ran at once, and passed on their own). Not checked: a real AI answer with the new size.
+
 
 ## 2026-12-24: 22 review fixes, mostly Facebook and Socials (merged 2026-12-24)
 

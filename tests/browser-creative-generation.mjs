@@ -98,7 +98,7 @@ test('manual and edited scripts require confirmation and survive a failed genera
 
   await generation.click();
   await replace.click();
-  await page.getByText('Wait for the active creative job to finish.',{exact:true}).waitFor();
+  await page.getByText('Wait for the active AI request of this project to finish.',{exact:true}).waitFor();
   assert.equal(await title.inputValue(),titleValue);
   assert.equal((await state()).creative[id].version,version);
   await page.waitForFunction(async id=>(await (await fetch('/api/state')).json()).jobs.some(j=>j.project_id===id&&j.stage==='Waiting for Codex'),id);
