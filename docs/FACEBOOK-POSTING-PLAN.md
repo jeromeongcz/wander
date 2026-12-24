@@ -9,8 +9,9 @@ In the Publish tab, click **Connect Facebook**, sign in on Facebook's own page, 
 1. **Connect Facebook** opens a Facebook window. You sign in and allow access there. WanderHub never sees the password.
 2. The window closes and WanderHub lists the Pages you can post to. Pick one. If there is only one, it is still shown for confirmation.
 3. The card says **Connected: <Page name>**, with **Change Page** and **Disconnect**.
-4. **Post to Facebook** opens a confirmation with the Page, video, title and description, and two choices: **Save as draft** (preselected) or **Publish now**.
-5. Upload progress, then **Open on Facebook**.
+4. On the Facebook tab, write or generate the description, check the title, hashtags and thumbnail, and see a preview of the post.
+5. **Post to Facebook** opens a final check with the Page and everything that will be sent, and two choices: **Save as draft** (preselected) or **Publish now**.
+6. Upload progress, then "Facebook is processing", then **Open on Facebook**.
 
 ## One-time setup (done by the owner, on Meta's site)
 Facebook only allows a login button for a registered app, so this cannot be skipped. It is done once.
@@ -43,10 +44,57 @@ App Review should not be needed: Meta gives Standard Access when only people wit
 - The browser only ever receives: configured, connected, Page name and id, and expiry. Tokens and the secret are never returned or logged, and Graph error text is stripped of addresses containing tokens.
 - Disconnect deletes the tokens and keeps the App ID and Secret unless "Remove app details" is chosen.
 
+### Description and post details
+Built on the existing publishing kit (`publish_kits`, `platformText`, `follow`). The Facebook tab already has a title and a description of up to 5,000 characters. Today the description is only the story's one-line summary plus hashtags.
+
+| Field | Where it comes from | Needed to post? |
+|---|---|---|
+| Description | Written by you, from the plan, or **Write with AI** | Yes |
+| Title | Kit title, up to 100 characters | Yes for a video |
+| Hashtags | Kit hashtags, placed at the end; 3 to 5 suggested, up to 12 kept as today | No |
+| Thumbnail | **Use for this post** in the Thumbnail maker, which only downloads today | No, Facebook picks one |
+| Subtitles | The SRT file, only when captions are not already drawn in the video | No |
+| AI-made content | Your choice, see below | You must answer |
+| Credits | One line you can edit, for music or voices that need one | No |
+
+**Write with AI**
+- Uses the existing "Publishing metadata" AI setting, which has a provider choice but no feature behind it yet. Same rules as every other AI step: your chosen provider, no paid OpenRouter request, no silent switch.
+- Runs only on a click. Input is the approved plan's title, summary and scenes, the language and the video length. Nothing from Facebook is sent.
+- Returns an opening line, a short body, one question or call to action, and hashtags, as validated structured text. Language follows the project (English, Filipino, Cebuano, Taglish) and can be changed.
+- Three tones: **Storytelling**, **Short and punchy**, **Friendly**.
+- Shown as a suggestion with **Use this**, **Try again** and **Keep mine**. It never replaces your words by itself, and must not invent facts, names or links that are not in the plan.
+- The opening line is put first, because Facebook shortens long descriptions. The preview marks roughly where "See more" may appear and calls it an estimate.
+
+**Page defaults** (saved once per Page, editable on each post): a footer such as "Follow for more stories" with your links, usual hashtags, and tone.
+
+**AI-made content**
+- Meta requires a label for photorealistic video or realistic-sounding audio made with AI, and its help page gives a cartoon-style video as an example that needs none. The stickman pictures look like that second case, but **a cloned or realistic AI voice may need the label**.
+- WanderHub asks, says which kind of voice the video uses, and preselects **Yes** when there is an AI voice. You decide.
+- Facebook's posting service has this setting for Reels (`is_ai_generated`) but not for normal videos. For a normal video WanderHub offers to add "Made with AI" to the description, and says that you may still need to turn on the label on Facebook.
+
+**Rights reminder**
+- `docs/audio/MODEL-LICENSES.md` records that OmniVoice, used by VoiceStudio, is listed as noncommercial. If a video uses such a voice, the final check warns before posting, since a monetized or business Page may count as commercial use. It is a warning, not legal advice or a block.
+
+### Checks before posting
+- **Stops posting:** no finished full video, or the video is older than the latest edits; unsaved kit changes; empty description; text over the limit; thumbnail over 10 MB (Meta's limit); AI question unanswered; Facebook not connected.
+- **Warns only:** already posted to this Page; draft-quality or 720p export; no sound; captions off; voice with a noncommercial licence.
+- The final check shows exactly the text to be sent. That text is saved with the post, so later kit edits do not change the record.
+
+### After posting
+- Read the video's `status` until it is ready or failed, with the reason in plain words. Stop checking after a time limit and offer **Check again**.
+- History per project: date, Page, draft or public, description sent, link.
+- Editing or deleting a post is done on Facebook; the link opens it.
+
+### Video or Reel
+- Meta documents Reels as 9:16, 3 to 90 seconds, 24 to 60 fps, at least 540x960, through its own `/video_reels` route with `DRAFT` or `PUBLISHED`. WanderHub's 9:16 exports at 24 or 30 fps fit when the length does.
+- A project that fits preselects **Reel**; everything else is **Video**. You can switch when both are possible, and the reason is shown when they are not.
+
 ### Posting
 - Only the newest completed, non-stale full-video export, the same choice the Publish tab already makes, with the saved kit's Facebook title and text.
 - Upload: `POST /<APP_ID>/uploads`, send the bytes to `upload:<session>`, resume from the returned `file_offset`, then `POST /<PAGE_ID>/videos` with the file handle.
 - Draft: `published=false` with `unpublished_content_type=DRAFT`.
+- Thumbnail goes as `thumb` in the same request. Setting it afterwards needs two more permissions, so that is avoided.
+- Subtitles go to `/<VIDEO_ID>/captions` after the video exists, named `<name>.<locale>.srt`, at most 200 KB. If this fails the post stays and only the subtitles are reported as failed.
 - One constant holds the Graph version (v27.0 in Meta's docs on 2026-12-24).
 - `facebook_posts` table (project, export, Page, video id, state, time; no tokens), added to `TABLE_MODULE` under `video-projects`.
 - **Never post twice:** the row is written before the final `/videos` call. If the reply is lost, the state becomes **Check Facebook**, with no automatic retry. Posting the same export to the same Page again needs a second confirmation.
@@ -58,12 +106,17 @@ App Review should not be needed: Meta gives Standard Access when only people wit
 
 ## Phases (stop for review after each)
 1. **Connect and choose a Page.** Settings for App ID and Secret, sign-in window, callback, Page picker, change, disconnect. *Done when* a real Page is connected by its owner.
-2. **Post a video.** Confirmation, upload, draft or publish, progress, cancel, history, link. *Done when* one draft and one public post are seen on the real Page, the public one from a signed-out browser.
+2. **Description and post details.** Write with AI, tones, Page defaults, thumbnail for the post, AI question, credits, preview, checks. Nothing is sent to Facebook, so it is useful for manual uploads too. *Done when* a real project has a description you would post, in English and Filipino.
+3. **Post a video.** Final check, upload, draft or publish, subtitles, processing status, history, link. *Done when* one draft and one public post are seen on the real Page, the public one from a signed-out browser, with the right text and thumbnail.
+4. **Post as a Reel.** The Reels route, automatic choice, and the AI setting. *Done when* one 9:16 project is a Reel on the real Page.
 
-Later, only if asked: Reels, scheduling, several Pages at once, thumbnail and subtitles, Instagram, YouTube.
+Phase 2 does not depend on phase 1, so it can be built while the Meta app is being set up.
+
+Left out, only if asked: scheduling, posting to several Pages, audience limits, tagging people, places, comments and statistics, Instagram, YouTube.
 
 ## Files
-- New: `app/server/facebook.mjs`, `app/client/facebook.tsx`, `tests/facebook.test.mjs`.
+- New: `app/server/facebook.mjs`, `app/client/facebook.tsx`, `tests/facebook.test.mjs`, and a small prompt and reply check for the description beside the other AI steps in `app/server/creative/`.
+- Also changed: `app/client/thumbnail-maker.tsx` (save for the post), kit fields in `app/shared/publish.ts` with older kits still loading, `tests/publish-kit.test.mjs`.
 - Changed: `app/server/index.mjs` (routes, callback before `remoteLogin`), `app/server/transfers/registry.mjs`, `app/client/publish.tsx` (card, and the text saying WanderHub does not publish), comments in `publish.mjs` and `publish.ts`, `PROGRESS.md`.
 - No new dependency: Node's `fetch` and `crypto` are enough.
 
@@ -71,10 +124,16 @@ Later, only if asked: Reels, scheduling, several Pages at once, thumbnail and su
 - `state` missing, wrong, reused or expired; sign-in cancelled; permission declined; no Pages; Page without `CREATE_CONTENT`.
 - No token or secret in any response, state update, log, database row or package.
 - Callback works without the remote cookie; every other Facebook route is still refused.
+- Description: a bad AI reply is refused and your text is untouched; the length limit counts footer, credits and hashtags together; old kits load; each check above stops or warns as listed.
+- Subtitles are not sent when captions are drawn in the video; a failed subtitle upload keeps the post.
 - Upload resumes at the right offset; cancel; expired token asks to reconnect; lost final reply does not post again.
 
 ## To confirm during phase 1
 - Draft mode through the current upload flow, and Meta's size and length limits: not stated on the publishing guide.
+- That `thumb` works together with the file handle, and whether a thumbnail can be set for a Reel: not stated.
+- Whether a normal vertical video turns into a Reel by itself, how to get the post's link, and publishing a draft later: not stated. Until confirmed, drafts are published on Facebook.
+- Meta's text limits: not stated, so the 5,000 and 100 already in the app stay as our own limits.
+- Subtitle language codes for Filipino and Cebuano; Taglish has none.
 - Upload host: the guide shows `graph-video.facebook.com`, other Meta pages reportedly call it deprecated in favour of `graph.facebook.com`.
 - That a new app gets these permissions without review, and the localhost rule (Meta's source is a 2018 post).
 - When the Page token stops working. Meta says a Page token from a long-lived user token has no expiry date but can end under certain conditions; WanderHub shows **Reconnect** when Facebook rejects it.
@@ -87,4 +146,9 @@ Later, only if asked: Reels, scheduling, several Pages at once, thumbnail and su
 - https://developers.facebook.com/docs/video-api/guides/publishing
 - https://developers.facebook.com/docs/graph-api/overview/access-levels
 - https://developers.facebook.com/docs/development/build-and-test/app-modes
-- Search results only: https://developers.facebook.com/docs/graph-api/reference/page/videos/ and https://developers.facebook.com/blog/post/2018/06/08/enforce-https-facebook-login/
+- Search results only: https://developers.facebook.com/blog/post/2018/06/08/enforce-https-facebook-login/
+- https://developers.facebook.com/docs/graph-api/reference/page/videos/
+- https://developers.facebook.com/docs/video-api/guides/reels-publishing
+- https://developers.facebook.com/docs/graph-api/reference/video/captions/
+- https://developers.facebook.com/docs/graph-api/reference/video/thumbnails/
+- Search results only: https://www.meta.com/help/artificial-intelligence/1783222608822690/ and https://about.fb.com/news/2024/04/metas-approach-to-labeling-ai-generated-content-and-manipulated-media/
