@@ -1,4 +1,4 @@
-## 2026-12-25: A parent's name no longer decides a character's gender (on fix/gender-misread, for review)
+## 2026-12-25: A parent's name no longer decides a character's gender (merged 2026-12-25)
 
 - Marco, "Anak ni Nanay", was read as female: drawn with a bob and earrings, and his own story told by a woman's voice. Words about somebody else counted as words about him.
 - The people a character is only related to are now left out ("anak ni Nanay", "son of his mother", "Lola Rosa's grandson"), and the script AI is asked to say who is a man, woman, boy or girl.
