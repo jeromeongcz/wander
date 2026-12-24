@@ -152,6 +152,8 @@ test('statistics: missing numbers are not zero, and sharing goes only to other P
   await s.ok('refresh',{});const o=await until(async()=>{const x=await s.ok('overview');return !x.refreshing&&x.videos[0]?.numbers&&x;},'statistics'),n=o.videos[0].numbers;
   assert.deepEqual([n.views,n.avgSeconds,n.reactions,n.shares],[500,4,3,null]);assert.equal(o.numbers.views,900);assert.equal(o.numbers.engagements,null);assert.equal(o.numbers.followers,321);
   assert.match(o.videos[0].drop.text,/40% of viewers leave around 0:0\d, during “/);assert.equal(o.points,null,'too few posts to compare');assert.deepEqual(await s.ok('refresh',{}),{started:false});
+  // The stand-in is not Facebook's picture server, so its address is refused.
+  assert.equal(o.videos[0].picture,true);await failed(s.api('videos/'+video+'/picture'),404);
   await failed(s.api('share',{videoId:video,to:[{pageId:'300'}],confirm:true}),409);await failed(s.api('share',{videoId:video,to:[{pageId:'100'}],confirm:true}),409);
   const shared=await s.ok('share',{videoId:video,to:[{pageId:'200',message:'From my other Page'}],confirm:true});assert.equal(shared.results[0].state,'sent');assert.deepEqual([s.fb.feed[0].page,s.fb.feed[0].link],['200','https://www.facebook.com/videos/'+video+'/']);assert.equal(s.fb.writes('/feed')[0].token,'PAGE-TOKEN-200');
   await failed(s.api('share',{videoId:video,to:[{pageId:'200'}],confirm:true}),409,/already shared/);

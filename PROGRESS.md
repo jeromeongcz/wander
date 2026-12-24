@@ -1,3 +1,11 @@
+## 2026-12-24: Socials page redesigned (merged 2026-12-24)
+
+- Before connecting, Socials says what it is for. After that: a Page banner, tabs with icons and a count of waiting comments, and numbers with icons.
+- New **Uploaded videos** section: each video on the Page with its picture, likes, times watched and comments, totals, and an order (newest, most watched, most liked, most comments). A number Facebook did not give is a dash.
+- Pictures come from Facebook through the WanderHub server (only from fbcdn.net), so the page still loads nothing from other sites. Not tried with a real Page yet.
+- Comments look like a conversation, with auto-reply and your own comments beside them. Share shows the chosen video and the Pages as cards.
+- Checked in Chrome at 1440, 1200 (light) and 375 pixels against the stand-in Facebook; `tests/facebook.test.mjs` 12 of 12.
+
 ## 2026-12-24: Nine review fixes, from Creative Studio to export (merged 2026-12-24)
 
 - The app no longer stops when a waiting reference design cannot start: the queue ends with a notice.

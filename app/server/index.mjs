@@ -479,6 +479,7 @@ export async function start({port=4318, dir=join(mainDir,'workspace'), developme
     if(method==='GET'&&transferReport)return reply(res,200,transfers.report(transferReport[1]));
     if(p.startsWith('/api/facebook/')){
       const answer=await facebook.handle(req,url,()=>jsonBody(req,64_000));if(answer===undefined)throw new Fault(404,'Not found.');
+      if(answer?.image){res.writeHead(200,{'content-type':answer.type,'content-length':answer.image.length,'cache-control':'private, max-age=3600','x-content-type-options':'nosniff'});return res.end(answer.image);}
       return reply(res,200,answer);
     }
     // Story Discovery: conversations that belong to no project. They are read here, never through the polled state.

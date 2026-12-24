@@ -1,12 +1,12 @@
 /** What the numbers of posts say, and which comments a person must answer. Worked out here, without AI. */
 export type Numbers={views:number|null;avgSeconds:number|null;/** Share still watching at equal steps from start to end. */retention:number[]|null;reactions:number|null;comments:number|null;shares:number|null};
 export type PostFacts={seconds:number;hook:string|null;scenes:{title:string;start:number;seconds:number}[]};
-export type SocialVideo={id:string;title:string;text:string;created:number;seconds:number|null;link:string|null;numbers:Numbers|null;measured:number|null;before:Numbers|null;facts:PostFacts|null;projectId:string|null};
+export type SocialVideo={id:string;title:string;text:string;created:number;seconds:number|null;link:string|null;numbers:Numbers|null;measured:number|null;before:Numbers|null;facts:PostFacts|null;projectId:string|null;/** Facebook has a picture of it. */picture:boolean};
 export type Point={id:string;title:string;advice:string;numbers:string};
 export const MIN_POSTS=5;
 
 export const numberText=(n:number|null|undefined)=>n===null||n===undefined?'Not available':n>=1e6?(n/1e6).toFixed(1).replace(/\.0$/,'')+'M':n>=10_000?(n/1000).toFixed(1).replace(/\.0$/,'')+'K':Math.round(n).toLocaleString('en');
-const clock=(s:number)=>Math.floor(s/60)+':'+String(Math.floor(s%60)).padStart(2,'0');
+export const clock=(s:number)=>Math.floor(s/60)+':'+String(Math.floor(s%60)).padStart(2,'0');
 
 /** Where the most viewers leave after the first moments, and the scene that plays there. */
 export function biggestDrop(v:SocialVideo){
