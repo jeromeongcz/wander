@@ -14,7 +14,7 @@ export function ProductionChecklist({production}:{production:Production}){
   const next=decisions.find(q=>!q.approved&&q.ready),stuck=decisions.find(q=>!q.ready&&q.reason);
   const hint=open?'Every shot is approved. Video Production is open.'
     :'Next: '+(refsLeft?`approve ${count(refsLeft,'reference')}.`:missing?`make ${count(missing,'missing recording')}.`:waiting?`approve ${count(waiting,'recording')} waiting for review.`:long?`shorten ${count(long,'recording')} that ${long===1?'is':'are'} too long.`
-      :next?`watch and approve ${count(shotsLeft,'shot')}.`:stuck?.reason??`approve ${count(shotsLeft,'shot')}.`);
+      :next?`approve ${count(shotsLeft,'shot')}.`:stuck?.reason??`approve ${count(shotsLeft,'shot')}.`);
   const go=(tab:StickTab)=>{
     if(tab==='Motion & Animation'&&next){setScene(next.sceneId);setShot(next.id);resetScopeFeedback();}
     setTab(tab);document.querySelector('.sequence-production-panel .seq-views')?.scrollIntoView({block:'start'});

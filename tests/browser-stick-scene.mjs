@@ -109,12 +109,8 @@ test('a drawn shot is staged, played, reviewed and approved in Scene Production'
   await page.getByRole('button',{name:'Review and approve this shot'}).click();
   await page.getByRole('dialog',{name:'Approve this shot'}).waitFor({timeout:20000});
   const approve=page.getByRole('button',{name:'Approve shot'});
-  assert.equal(await approve.isDisabled(),true);
-  const reviewed=page.getByLabel(/I watched this shot/);
-  await page.waitForFunction(()=>{const box=document.querySelector('[aria-label="Shot approval"] input');return box&&!box.disabled},null,{timeout:20000});
-  await reviewed.check();
-  await page.getByRole('button',{name:'Confirm motion review'}).click();
-  await page.getByText('Ready to approve').waitFor({timeout:10000});
+  // One tap approves it, once the shot itself is on screen.
+  await page.waitForFunction(()=>[...document.querySelectorAll('[aria-label="Shot approval"] button')].some(b=>b.textContent==='Approve shot'&&!b.disabled),null,{timeout:20000});
   await approve.click();
   await page.getByRole('dialog',{name:'Approve this shot'}).waitFor({state:'detached',timeout:10000});
   await checklist.getByText('Every shot is approved. Video Production is open.').waitFor({timeout:10000});await page.waitForFunction(()=>[...document.querySelectorAll('[aria-label="Production steps"] button')].some(b=>/Video Production/.test(b.textContent)&&!b.disabled),null,{timeout:10000});

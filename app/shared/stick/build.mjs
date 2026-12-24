@@ -72,7 +72,7 @@ const modelKey=model=>{if(!model)return '';if(!modelKeys.has(model))modelKeys.se
 const treated=(value,...children)=>jsx(ArtworkTreatmentContext.Provider,{value},...children);
 
 /** With `figures` true it returns only the characters, each alone at x=0, for the 3D world to stand up as cut-outs; otherwise the whole scene. */
-export function buildStage(stage,designs,style,t,seconds,cues,w,h,figures=false){
+export function buildStage(stage,designs,style,t,seconds,cues,w,h,figures=false,checking=false){
   const cast=casts[style],painted=style===storytime,looks=new Map(),lookOf=id=>{if(!looks.has(id)){const design=designs.characters?.find(c=>c.id===id);looks.set(id,cast&&(design?.type??'human')==='human'?storyPerson(designs,id,design):null);}return looks.get(id);};
   const soft=style==='Soft Illustrated Stickman',variant=variantStyleIds.includes(style);
   const actions=stage.actions??[];
@@ -195,7 +195,8 @@ comicElements(stage.comic,faces,t,style),
     objects.map(({object,model,pose},n)=>objectElements(object,model,pose,n))));
   const wind=['rain','wind','snow'].includes(stage.effect)?1:0;
   // A few settings give the sky colour directly, so it is tinted here as well.
-  return {view:{x,y,zoom,background:soft?daylight(stage.time,style,artTreatment(style,'environment')).color(background):background},nodes:ambientNodes(nodes,t,{life:stage.life,wind,seed:actors.length},{x,y,zoom})};
+  // When checking: where each face is, with the drawing of that person alone, to see that nothing hides it.
+  return {...(checking?{faces:faces.flatMap((f,i)=>people[i]?[{...f,nodes:()=>resolve(people[i]).nodes}]:[])}:{}),view:{x,y,zoom,background:soft?daylight(stage.time,style,artTreatment(style,'environment')).color(background):background},nodes:ambientNodes(nodes,t,{life:stage.life,wind,seed:actors.length},{x,y,zoom})};
 }
 /** The project's own drawing of this shot's location, for the 3D world to stand up as the back of its set; null when there is none. */
 export function placeOf(stage,designs,style){

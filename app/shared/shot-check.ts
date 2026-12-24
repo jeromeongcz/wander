@@ -1,0 +1,87 @@
+/** Check shots: what must be right before Video Production, and what is worth a second look. No AI. */
+import {unapprovedDesigns} from './stick/designs.mjs';
+import {drawsPeople} from './stick/build.mjs';
+
+export type CheckTab='References'|'Motion & Animation'|'Audio'|'Captions';
+/** One thing found: where it is, what is wrong, and where it is put right. */
+export type Finding={line:LineId;text:string;tab:CheckTab;sceneId?:string;shotId?:string;cueId?:string};
+export type CheckResult={signature:string;at:number;findings:Finding[];/** Lines that could not be judged here, with the reason. */skipped:Partial<Record<LineId,string>>};
+
+export const checkLines=[
+  {id:'scenes',group:'Must pass',label:'Every scene has its shots',must:true},
+  {id:'references',group:'Must pass',label:'All references are approved',must:true},
+  {id:'recorded',group:'Must pass',label:'Every voice line is recorded and approved',must:true},
+  {id:'fits',group:'Must pass',label:'Every voice line fits its shot',must:true},
+  {id:'approved',group:'Must pass',label:'Every shot is approved',must:true},
+  {id:'music',group:'Must pass',label:'Any music you added fits the video',must:true},
+  {id:'plays',group:'Must pass',label:'Every scene plays, with no missing files',must:true},
+  {id:'visible',group:'Quality of each shot',label:'The picture isn’t blank or too dark',must:true},
+  {id:'framed',group:'Quality of each shot',label:'The main character’s face is in the frame',must:true},
+  {id:'covered',group:'Quality of each shot',label:'Faces aren’t covered',must:false},
+  {id:'moves',group:'Quality of each shot',label:'Something happens in the shot',must:false},
+  {id:'voice',group:'Quality of each shot',label:'The voice isn’t too quiet or distorted',must:false},
+  {id:'readable',group:'Quality of each shot',label:'Captions stay long enough to read',must:false},
+  {id:'stock',group:'Worth a look',label:'No character is the plain stock figure',must:false},
+  {id:'voices',group:'Worth a look',label:'No two characters share a voice',must:false},
+  {id:'captions',group:'Worth a look',label:'Captions are on for every spoken line',must:false},
+] as const;
+export type LineId=typeof checkLines[number]['id'];
+const mustLines=new Set<string>(checkLines.filter(l=>l.must).map(l=>l.id));
+export const isMust=(finding:Pick<Finding,'line'>)=>mustLines.has(finding.line);
+export type Rating='Good'|'Look again'|'Must fix';
+/** About the shot itself: waiting for an approval does not make a shot a bad one. */
+export function rate(findings:Finding[],shotId:string):Rating{
+  const own=findings.filter(f=>f.shotId===shotId&&f.line!=='approved'&&f.line!=='recorded');
+  return own.some(isMust)?'Must fix':own.length?'Look again':'Good';
+}
+
+type Cue={id:string;title:string;shotId:string;kind:string;hasAudio:boolean;overlong?:boolean;pending?:{overlong:boolean}|null};
+/** The part of the production sheet these checks read. */
+export type CheckSheet={
+  shots:{id:string;sceneId:string;stage?:unknown}[];audio:Cue[];
+  approvals:{shots:{id:string;approved:boolean;ready:boolean;timingBlocked?:boolean}[]};
+  renderingStyle?:string;stickDesigns?:object;stickCast?:{id:string;name:string}[];
+  placements?:{scope:string;sceneId:string|null;shotId:string|null;assetName:string|null;problems:string[]}[];
+  sharedVoices?:{name:string;with:string;sequenceId:string}[];
+  captions?:{enabled:boolean;cues:{sequenceId:string;cues:unknown[]}[]};
+};
+type Design={id:string;name?:string};
+
+/** Everything the saved plan and approvals can tell, without drawing anything. */
+export function planFindings(sheet:CheckSheet,scenes:{id:string;title:string}[]):Finding[]{
+  const out:Finding[]=[],sceneOf=(shotId:string)=>sheet.shots.find(q=>q.id===shotId)?.sceneId;
+  const at=(shotId:string)=>({shotId,sceneId:sceneOf(shotId)});
+  for(const scene of scenes)if(!sheet.shots.some(q=>q.sceneId===scene.id))out.push({line:'scenes',sceneId:scene.id,tab:'Motion & Animation',text:`“${scene.title}” has no shots yet.`});
+  const designs=(sheet.stickDesigns??{}) as {approved?:object;characters?:Design[];models?:Design[];effects?:Design[];looks?:Record<string,number>};
+  const nameOf=(id:string)=>sheet.stickCast?.find(c=>c.id===id)?.name??[...(designs.models??[]),...(designs.effects??[])].find(m=>m.id===id)?.name??'A reference';
+  for(const id of unapprovedDesigns({approved:{},...designs},sheet.shots))out.push({line:'references',tab:'References',text:nameOf(id)+' is not approved.'});
+  for(const cue of sheet.audio){
+    const place={...at(cue.shotId),cueId:cue.id,tab:'Audio' as const};
+    if(!cue.hasAudio)out.push({...place,line:'recorded',text:cue.title+(cue.pending?' is waiting for your approval.':' is not recorded.')});
+    if(cue.hasAudio?cue.overlong:cue.pending?.overlong)out.push({...place,line:'fits',text:cue.title+' is longer than its time.'});
+  }
+  for(const q of sheet.approvals.shots){
+    if(q.timingBlocked)out.push({...at(q.id),line:'fits',tab:'Audio',text:'The words are too long for this shot.'});
+    if(!q.approved)out.push({...at(q.id),line:'approved',tab:'Motion & Animation',text:q.ready?'Ready for you to approve.':'Not approved yet.'});
+  }
+  for(const p of sheet.placements??[])for(const problem of p.problems)out.push({line:'music',tab:'Audio',...(p.shotId?at(p.shotId):p.sceneId?{sceneId:p.sceneId}:{}),text:(p.assetName??'Missing audio')+': '+problem});
+  if(!drawsPeople(sheet.renderingStyle??'')){
+    const seen=new Set<string>();
+    for(const q of sheet.shots)for(const actor of (q.stage as {actors?:{id:string}[]}|undefined)?.actors??[]){
+      if(seen.has(actor.id)||designs.characters?.some(c=>c.id===actor.id)||designs.looks?.[actor.id]!==undefined)continue;
+      seen.add(actor.id);out.push({...at(q.id),line:'stock',tab:'References',text:nameOf(actor.id)+' has no design.'});
+    }
+  }
+  for(const v of sheet.sharedVoices??[])out.push({line:'voices',tab:'Audio',cueId:v.sequenceId,text:`${v.name} and ${v.with} have the same voice.`});
+  if(sheet.captions&&!sheet.captions.enabled)out.push({line:'captions',tab:'Captions',text:'Captions are off.'});
+  else if(sheet.captions)for(const cue of sheet.audio)if(['narration','dialogue'].includes(cue.kind)&&cue.hasAudio&&!sheet.captions.cues.some(c=>c.sequenceId===cue.id&&c.cues.length))out.push({...at(cue.shotId),line:'captions',tab:'Captions',text:cue.title+' has no caption.'});
+  return out;
+}
+/** Changes whenever something the check drew or listened to changes. Approving something changes nothing that is seen or heard. */
+export function checkSignature(sheet:CheckSheet&{levels?:unknown;world3d?:string|null}):string{
+  const cues=sheet.audio.map(a=>{const c=a as Cue&{assetId?:string|null;pending?:{assetId?:string}|null;mix?:{gain?:number}};return [c.id,c.pending?.assetId??c.assetId??null,c.mix?.gain??1];});
+  const {approved:_a,requests:_r,...designs}=(sheet.stickDesigns??{}) as {approved?:unknown;requests?:unknown};
+  const text=JSON.stringify([sheet.renderingStyle,sheet.world3d??null,sheet.shots.map(q=>[q.id,(q as {seconds?:number}).seconds,q.stage]),designs,cues,sheet.placements??[],sheet.captions??null,sheet.levels??null]);
+  let hash=2166136261;for(let i=0;i<text.length;i++)hash=Math.imul(hash^text.charCodeAt(i),16777619);
+  return text.length+':'+(hash>>>0).toString(16);
+}

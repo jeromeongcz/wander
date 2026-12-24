@@ -3,7 +3,7 @@ import {copyText} from './copy-text.ts';
 import { AiConfirmDialog, AiMark } from './ai-confirm.tsx';
 import { lazy, Suspense, useCallback, useEffect, useRef, useState } from 'react';
 import type { ReactNode } from 'react';
-import { ArrowLeft, ArrowRight, AudioLines, Bell, Check, ChevronRight, CircleAlert, Clapperboard, Film, Folder, House,
+import { ListChecks, ArrowLeft, ArrowRight, AudioLines, Bell, Check, ChevronRight, CircleAlert, Clapperboard, Film, Folder, House,
   Compass, Cpu, Image, Layers, Menu, Palette, Plus, Settings as Gear, Sparkles, Upload, X, Trash2 } from 'lucide-react';
 import { request } from './api.ts';
 import { planStash } from './plan-stash.ts';
@@ -242,7 +242,7 @@ export function Studio() {
   const [setting,setSetting]=useState<'appearance'|'ai'|'transfer'|'production'>(()=>savedView().setting==='production'?'production':savedView().setting==='transfer'?'transfer':savedView().setting==='ai'?'ai':'appearance');
   const [productionSettingTab,setProductionSettingTab]=useState<ProductionSettingTab>('overview');
   const [assetTab,setAssetTab]=useState<'artwork'|'motion-effects'|'audio'|'stick'>('artwork');
-  const [sequenceWork,setSequenceWork]=useState<Work>(null);
+  const [sequenceWork,setSequenceWork]=useState<Work>(null),[checkOpen,setCheckOpen]=useState<''|'check'|'continue'>('');
   const [pending,setPending]=useState('');
   const [error,setError]=useState('');
   const [feedback,setFeedback]=useState('');
@@ -563,7 +563,7 @@ export function Studio() {
         </div>}
         {project.step>=1&&workspaceReady&&<>
           {project.step===1&&<div className="production seq-layout production-v2-layout">
-            <Suspense fallback={panelLoading}><SequenceProduction key={project.id} references={creativeDoc?{document:creativeDoc,routes:state.aiRoutes,limits:state.aiLimits,jobs:state.jobs,refresh:()=>refresh.current()}:undefined} project={project} scenes={scenes} assets={state.assets} jobs={state.jobs} planVersion={planVersion} refresh={()=>refresh.current()} online={online} onWorkChange={setSequenceWork} onPlanShots={openCreativeScene} planning={creativeDoc?(creativeDoc.staging?{approvable:true,scenes:creativeDoc.staging.scenes.map(s=>{const d=creativeDoc.draft?.scenes.find(d=>d.production?.id===s.id);return {...s,...(creativeDoc.approved&&d?.production?.shots?.length?{planned:true,approved:true}:{}),seconds:d?.seconds};})}:creativeDoc.draft?{approvable:false,scenes:creativeDoc.draft.scenes.map(s=>({id:s.production?.id??'',title:s.title,planned:!!s.production?.shots?.length,approved:!!creativeDoc.approved}))}:undefined):undefined}/></Suspense>
+            <Suspense fallback={panelLoading}><SequenceProduction key={project.id} references={creativeDoc?{document:creativeDoc,routes:state.aiRoutes,limits:state.aiLimits,jobs:state.jobs,refresh:()=>refresh.current()}:undefined} project={project} scenes={scenes} assets={state.assets} jobs={state.jobs} planVersion={planVersion} refresh={()=>refresh.current()} online={online} onWorkChange={setSequenceWork} onPlanShots={openCreativeScene} check={{open:checkOpen,allowed:canOpen(2)&&!pending&&online,close:()=>setCheckOpen(''),proceed:()=>jump(2)}} planning={creativeDoc?(creativeDoc.staging?{approvable:true,scenes:creativeDoc.staging.scenes.map(s=>{const d=creativeDoc.draft?.scenes.find(d=>d.production?.id===s.id);return {...s,...(creativeDoc.approved&&d?.production?.shots?.length?{planned:true,approved:true}:{}),seconds:d?.seconds};})}:creativeDoc.draft?{approvable:false,scenes:creativeDoc.draft.scenes.map(s=>({id:s.production?.id??'',title:s.title,planned:!!s.production?.shots?.length,approved:!!creativeDoc.approved}))}:undefined):undefined}/></Suspense>
             <div className="production-side"><details className="production-jobs" open={projectJobs.some(j=>j.state==='running'||j.state==='queued')||undefined}><summary>Jobs and progress</summary>{queuePanel}</details></div>
           </div>}
           {project.step===2&&<Suspense fallback={panelLoading}><SequenceProduction key={project.id+':compose'} reviewOnly onWorkChange={setSequenceWork} project={project} scenes={scenes} assets={state.assets} jobs={state.jobs} planVersion={planVersion} refresh={()=>refresh.current()} online={online}/></Suspense>}
@@ -574,7 +574,8 @@ export function Studio() {
           {project.step===1&&<StepBar icon={Film} step={2} title="Scene Production" work={sequenceWork??work}
             status={gate.visuals?'Sequence shots approved':'Review sequence artwork and shots'}
             back={{label:'Creative Studio',onClick:()=>jump(0)}}
-            next={{label:'Continue to Video Production',onClick:()=>jump(2),disabled:!!pending||!online||!canOpen(2),title:canOpen(2)?undefined:gateMessages[1]}}/>}
+            actions={<button type="button" className="check-shots-button" disabled={!online} onClick={()=>setCheckOpen('check')}><ListChecks size={16}/> Check shots</button>}
+            next={{label:'Continue to Video Production',onClick:()=>setCheckOpen('continue'),disabled:!!pending||!online||!canOpen(2),title:canOpen(2)?undefined:gateMessages[1]}}/>}
           {project.step===2&&<StepBar icon={Layers} step={3} title="Video Production" work={sequenceWork??work}
             status={gate.compose?'Composition approved':`${scenes.length} scene${scenes.length===1?'':'s'} · not approved yet`}
             back={{label:'Scene Production',onClick:()=>jump(1)}}
