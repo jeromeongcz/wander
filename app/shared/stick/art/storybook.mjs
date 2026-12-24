@@ -4,6 +4,7 @@ import {jsx,Oval,Poly,Capsule} from './runtime.mjs';
 import {rigPose} from '../rig.mjs';
 import {mix} from '../motion.mjs';
 import {storyLook} from '../hints.mjs';
+import {cuts,cutColors,petals,TIE} from './cuts.mjs';
 
 const INK='#3a2a2a',EDGE=.05;
 /** Where hips, shoulders and head are on this figure, and how long its limbs are. `sit` is how far the hips drop on a chair. */
@@ -70,7 +71,8 @@ const FRINGE=[[-.72,-.52,.32],[-.34,-.72,.34],[.08,-.78,.33],[.48,-.68,.32],[.8,
 const HEAD='M-.95 -.1 C-.98 -.75 -.5 -1 0 -1 C.55 -1 .98 -.7 .95 -.05 C.94 .55 .5 .96 .05 .96 C-.5 .96 -.9 .55 -.95 -.1 Z';
 
 function hairBack({cut,hair,topColor},e,sway){
-  const shine=tone(hair,1.7);
+  const shine=tone(hair,1.7),more=cuts[cut];
+  if(more)return [more.back.map(d=>inked(path(d),cutColors(more,hair,topColor).back,e)),(more.balls??[]).map(([x,y,a,b])=>inkOval(x+sway*Math.max(0,y),-y,a,b,hair,e)),(more.ties??[]).map(([x,y])=>oval(x+sway*y,-y,.13,.08,TIE))];
   switch(cut){
     case 'bald':return [];
     case 'curly':return CURLS.map(([x,y,r])=>inkOval(x,-y,r,r,hair,e));
@@ -82,7 +84,8 @@ function hairBack({cut,hair,topColor},e,sway){
   }
 }
 function hairFront({cut,hair,topColor},e){
-  const shine=tone(hair,1.7);
+  const shine=tone(hair,1.7),more=cuts[cut];
+  if(more){const c=cutColors(more,hair,topColor).front;return [more.front.map(d=>inked(path(d),c,e)),more.shine.map(d=>line(path(d),c===hair?shine:tone(c,1.25),.06)),more.band&&[line(path(more.band),INK,.2),line(path(more.band),topColor??TIE,.12)],more.bloom&&petals(more.bloom).map(([x,y,r,c])=>inkOval(x,-y,r,r,c,.04))];}
   switch(cut){
     case 'bald':return [line(path('M-.4 -.78 Q-.1 -.92 .25 -.84'),'#ffffff',.06)];
     case 'curly':return [FRINGE.map(([x,y,r])=>oval(x,-y,r,r*.92,hair)),[[-.72,-.6],[-.3,-.82],[.14,-.88],[.52,-.76]].map(([x,y])=>line(path(`M${x-.13} ${y} Q${x} ${y-.12} ${x+.13} ${y}`),shine,.055))];
@@ -173,7 +176,7 @@ export function StorybookPerson({poseState,look:given,z=.8}){
   })();
   const e=EDGE/R,sway=-.06*pose.stride-.03*Math.sin(pose.t*2.1+(actor.seed??1)),shown={...pose,face:turned};
   const headLayers=behind?[hairBack(look,e,sway),inked(path(HEAD),look.cut==='bald'?look.skin:look.hair,e),look.cut==='bald'?null:line(path('M-.4 -.7 Q0 -.9 .4 -.7'),tone(look.hair,1.7),.07)]
-    :[hairBack(look,e,sway),inkOval(-.96,-.12,.15,.19,look.skin,e),inked(path(HEAD),look.skin,e),face(look,shown),hairFront(look,e),look.fem&&!look.old&&!look.child?oval(-.96,-.36,.055,.055,'#e9b94c'):null];
+    :[hairBack(look,e,sway),inkOval(-.96,-.12,.15,.19,look.skin,e),inked(path(HEAD),look.skin,e),face(look,shown),hairFront(look,e),look.fem&&!look.old&&!look.child&&look.cut!=='headscarf'?oval(-.96,-.36,.055,.055,'#e9b94c'):null];
   return jsx('group',{position:[x,0,z],scale},
     jsx(Oval,{x:0,y:.04,rx:.72*w,ry:.12,c:'#4b524f',opacity:.28,z:-.015}),
     layers(arm(left,-1),.02),layers(leg(hipL,kneeL,ankL),.05),shoe(p1,ankL,.062),layers(leg(hipR,kneeR,ankR),.075),shoe(p2,ankR,.087),

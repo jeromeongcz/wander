@@ -4,6 +4,9 @@
 - The word list also reads words with the ending that ties them to the next one (blusang, kamisetang), tied and coiled hair in any order, combed to the side, messy, patterns, and "damit" as a dress when a woman wears it. A person nobody calls a woman in words, but who wears a skirt, a blouse or a dress, is drawn as one.
 - New in the cartoon styles: a side parting and a crew cut. Storytime Stickman also draws a skirt, and the flowers, stripes, dots or checks of a top, and lines beside the eyes when they are described.
 - Two boys, or two men, whose short hair is described no further no longer get the same head.
+- Sixteen more hairstyles and head coverings are drawn in both cartoon styles, from the description: two braids, a fringe, a headband, a pixie cut, waves, space buns, a high ponytail, a flower and a headscarf; a quiff, a bowl cut, a mohawk, a man bun, shoulder length, a beanie and a straw hat. Plain long or short hair becomes another one when somebody of the same kind already has it.
+- Easier to tell apart: women have coloured lips, girls have lashes, men have thicker eyebrows. This is only drawing, so it shows in every Storytime Stickman video and changes no approval.
+- Choose has tabs: Women & girls (16 looks), Men & boys (17) and My library in the cartoon styles, opening on the one that fits the person, shown on that person in their own colours. The other styles keep the six they had.
 - Children are drawn smaller on their reference card, as they are in the shots.
 - On a copy of the real projects: all four people of that story change; in the first Filipino one only the cousin does, so its shots need approving again; the two English ones are unchanged and keep their approvals.
 

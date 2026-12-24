@@ -439,6 +439,7 @@ details{color:var(--muted);font-size:12px}summary{cursor:pointer;padding:3px 0;c
 .stepper button[data-done]:not([aria-current=step]) b{background:var(--good);color:#06130d}
 .studio-tabs{flex-wrap:wrap}
 .studio-tabs button{min-height:36px}
+.ref-tabs{position:sticky;top:0;z-index:2;padding:2px 0 10px;background:var(--surface)}.ref-tabs button{flex:1 1 auto;justify-content:center;min-height:42px}
 .creative-planner [hidden]{display:none!important}
 .script-row{display:grid;gap:6px;border-top:1px solid var(--border);padding-top:10px}
 .review-scenes{list-style:none;margin:8px 0;padding:0;display:grid;gap:10px}

@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import {chromium} from 'playwright-core';
 import {stickProject} from './helpers/stick-project.mjs';
+import {readyLooks} from '../app/shared/stick/ready-looks.mjs';
 
 
 test('the artwork style is changed in place, references explain it, and nothing is lost',async t=>{
@@ -20,5 +21,14 @@ test('the artwork style is changed in place, references explain it, and nothing 
   assert.equal(await page.getByText(/Not designed yet/).count(),0);assert.equal(await style.inputValue(),'Storybook Cartoon');
   assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
   if(process.env.ACCEPT_OUT)await page.screenshot({path:process.env.ACCEPT_OUT+'/ui-storybook.png',fullPage:true});
-  assert.ok((await f.doc()).approved);assert.deepEqual(errors,[]);
+  assert.ok((await f.doc()).approved);
+  // Choosing a look: a tab for each kind, one list at a time, and the look is used.
+  await page.getByRole('button',{name:'Choose for Mira'}).click();const picker=page.getByRole('dialog',{name:'Choose for Mira'}),tab=name=>picker.getByRole('tab',{name,exact:true});
+  assert.deepEqual((await picker.getByRole('tab').allInnerTexts()).sort(),['Men & boys','My library','Women & girls']);assert.equal(await picker.getByRole('tabpanel').count(),1);
+  await tab('Men & boys').click();assert.equal(await picker.getByRole('button',{name:/^Use /}).count(),readyLooks.filter(l=>!l.look.fem).length);
+  await tab('My library').click();await picker.getByText(/Nothing saved yet/).waitFor();assert.equal(await picker.getByRole('button',{name:/^Use /}).count(),0);
+  await tab('Women & girls').click();assert.equal(await tab('Women & girls').getAttribute('aria-selected'),'true');assert.equal(await picker.getByRole('button',{name:/^Use /}).count(),readyLooks.filter(l=>l.look.fem).length);
+  assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));await picker.getByRole('button',{name:'Use Two braids'}).click();
+  await page.getByText('ready-made',{exact:true}).waitFor();const looks=async()=>Object.values((await f.doc()).draft.stickDesigns.looks??{});for(let i=0;i<40&&!(await looks()).length;i++)await page.waitForTimeout(250);
+  assert.deepEqual(await looks(),[9]);assert.deepEqual(errors,[]);
 });

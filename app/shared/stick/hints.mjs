@@ -19,7 +19,9 @@ const skins=[[/\b(dark|deep|ebony)/,'#8a5a3c'],[/light brown|\btan|olive|morena|
 const clause=(text,words)=>text.split(/[,.;]| and | with /).find(part=>words.test(part))??'';
 // How the cloth of the top looks; the names are the patterns the figures can wear.
 const patterns=[[/flower|floral/,'flower'],[/strip/,'stripe'],[/dots?\b|polka/,'dots'],[/plaid|tartan/,'plaid'],[/check|gingham/,'check']];
-const detailed=/mess|uneven|tousl|spik|wild|comb|part|crew|buzz|cropp|curl|wav|frizz/;
+const detailed=/mess|uneven|tousl|spik|wild|comb|part|crew|buzz|cropp|curl|wav|frizz|quiff|pompadour|bowl|bang|fringe|braid|pixie|band|ribbon|bob\b/;
+// What a cut may become when somebody of the same kind already has it. Only cuts that keep to what the words say.
+const others={messy:['messy','side','crew','quiff','bowl'],long:['long','headband','fringe'],bob:['bob','pixie']};
 const tops=/blouse|t-?shirt|shirt|dress|gown|\btop\b|jacket|coat|sweater|cardigan|hoodie|polo|uniform|vest|barong|tunic/,shoes=/shoes?|sandals?|slippers?|boots?|sneakers?/;
 export function storyLook(character,place=0){
   const f=character?.identity?.fields??{},read=k=>inEnglish(f[k]).toLowerCase(),told=inEnglish(character?.description).toLowerCase(),hairText=read('Hair'),clothes=read('Clothing'),faceText=read('Facial characteristics'),bodyText=read('Physical appearance'),all=[told,faceText,bodyText,hairText,clothes].join('. ').toLowerCase();
@@ -29,7 +31,10 @@ export function storyLook(character,place=0){
   const curly=/curl|afro|frizz|wav|kulot/.test(hairText),bald=/\bbald|shaved head|no hair/.test(hairText);
   const plain=fem?['long','bob','bun','ponytail'][place%4]:'messy';
   const short=/comb[^,.;]*side|side[- ]part/.test(hairText)?'side':/crew|buzz|cropp/.test(hairText)?'crew':'messy';
-  const cut=bald?'bald':style==='cap'?'cap':['bun','ponytail','long'].includes(style)?style:curly||(style==='short'&&fem&&age>=50)?'curly':style==='short'?fem?'bob':short:plain;
+  // A few looks a woman's words can ask for, before the plain ones.
+  const own=fem?/braid/.test(hairText)?'braids':/pixie/.test(hairText)?'pixie':/headband|hairband|ribbon/.test(hairText)?'headband':/bangs|fringe/.test(hairText)&&style==='long'?'fringe':/wav/.test(hairText)&&style==='long'?'wavy':/flower/.test(hairText)?'flower':null:/quiff|pompadour/.test(hairText)?'quiff':/bowl cut/.test(hairText)?'bowl':/mohawk/.test(hairText)?'mohawk':/\bbun\b|top ?knot/.test(hairText)?'manbun':/shoulder/.test(hairText)?'shoulder':null;
+  const hat=/headscarf|head scarf|hijab|\bveil\b/.test(hairText+' '+clothes)&&fem?'headscarf':/straw hat/.test(clothes)?'strawhat':/beanie/.test(clothes)?'beanie':null;
+  const cut=hat??(bald?'bald':style==='cap'?'cap':own??(['bun','ponytail','long'].includes(style)?style:curly||(style==='short'&&fem&&age>=50)?'curly':style==='short'?fem?'bob':short:plain));
   // "Damit" is a dress when a woman wears it, and otherwise just clothes.
   const gown=fem&&!tops.test(clothes)&&/\bdamit\b/.test(clothes),topText=clause(clothes,gown?/\bdamit\b/:tops),lowText=clause(clothes,/trousers|pants|jeans|slacks|leggings|shorts|skirt/),shoeText=clause(clothes,shoes),full=gown||/dress|gown/.test(topText),pattern=/sleeve/.test(topText)?undefined:first(topText,patterns);
   // "No beard or moustache" names both and means neither.
@@ -43,8 +48,8 @@ export function storyLook(character,place=0){
 }
 export function storyPeople(characters){
   const people=(characters??[]).flatMap((c,i)=>c.identity?.id?[{id:c.identity.id,look:storyLook(c,i),open:!detailed.test(inEnglish(c.identity.fields?.Hair).toLowerCase())}]:[]);
-  // Two boys, or two men, whose short hair is described no further would have the same head, so the next one gets another cut.
-  const open=p=>p.open&&!p.look.fem&&p.look.cut==='messy',taken=new Set(people.filter(p=>!open(p)).map(p=>p.look.child+p.look.cut));
-  for(const {look} of people.filter(open)){look.cut=['messy','side','crew'].find(cut=>!taken.has(look.child+cut))??'messy';taken.add(look.child+look.cut);}
+  // Two people of the same kind whose hair is described no further would have the same head, so the next one gets another cut.
+  const open=p=>p.open&&others[p.look.cut],key=(look,cut=look.cut)=>[look.child,look.fem,cut].join(),taken=new Set(people.filter(p=>!open(p)).map(p=>key(p.look)));
+  for(const {look} of people.filter(open)){look.cut=others[look.cut].find(cut=>!taken.has(key(look,cut)))??look.cut;taken.add(key(look));}
   return Object.fromEntries(people.map(p=>[p.id,p.look]));
 }

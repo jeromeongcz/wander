@@ -3,6 +3,7 @@ import {jsx} from './runtime.mjs';
 import {rigPose} from '../rig.mjs';
 import {mix} from '../motion.mjs';
 import {light,dark,blend,INK} from '../paint.mjs';
+import {cuts,cutColors,petals,TIE} from './cuts.mjs';
 
 /** Ordinary proportions, with the hands resting in front instead of hanging. */
 export const timeBody={hip:1.55,shoulder:2.26,head:3.3,neck:.5,narrow:.36,arm:[.6,.56],leg:[.72,.69],sit:.62,rest:[.75,-1.25],wave:2.35};
@@ -22,7 +23,8 @@ const strands={side:['M-.9 -.22 C-.7 -.6 -.3 -.85 .08 -.9','M-.78 -.42 C-.55 -.7
 const hairFill=c=>L(-.4,-1.2,.5,1,[0,light(c,.17)],[.5,c],[1,dark(c,.45)]),shineOf=look=>blend(look.hair,'#ffffff',look.old?.55:.34);
 const curls=(list,look)=>list.map(([x,y,r])=>[E(x,y,r,r*.95,hairFill(look.hair),INK,W*.9),P(`M${(x-r*.5).toFixed(3)} ${(y-r*.12).toFixed(3)} q${(r*.45).toFixed(3)} ${(-r*.55).toFixed(3)} ${(r*.95).toFixed(3)} 0`,undefined,shineOf(look),.024)]);
 function back(look,sway){
-  const h=hairFill(look.hair),s=shineOf(look),x=(sway*1).toFixed(3);
+  const h=hairFill(look.hair),s=shineOf(look),x=(sway*1).toFixed(3),cut=cuts[look.cut];
+  if(cut)return [cut.back.map(d=>P(d,hairFill(cutColors(cut,look.hair,look.topColor).back),INK,W)),(cut.balls??[]).map(([x,y,a,b])=>E(n(x+sway*Math.max(0,y)),y,a,b,h,INK,W*.9)),(cut.ties??[]).map(([x,y])=>E(n(x+sway*y),y,.13,.08,TIE,INK,W*.6))];
   switch(look.cut){
     case 'bald':return [];
     case 'curly':return curls(CURLS,look);
@@ -34,7 +36,8 @@ function back(look,sway){
   }
 }
 function front(look){
-  const h=hairFill(look.hair),s=shineOf(look),shine=d=>P(d,undefined,'#ffffff',.05,.62);
+  const h=hairFill(look.hair),s=shineOf(look),shine=d=>P(d,undefined,'#ffffff',.05,.62),cut=cuts[look.cut];
+  if(cut){const c=cutColors(cut,look.hair,look.topColor).front;return [cut.front.map(d=>P(d,hairFill(c),INK,W)),cut.shine.map(d=>P(d,undefined,c===look.hair?s:light(c,.4),.03,.8)),cut.band&&[P(cut.band,undefined,INK,.2),P(cut.band,undefined,look.topColor??TIE,.12)],cut.bloom&&petals(cut.bloom).map(([x,y,r,c])=>E(n(x),n(y),r,r,c,INK,W*.55))];}
   switch(look.cut){
     case 'bald':return [shine('M-.5 -.72 Q-.3 -.86 -.05 -.88')];
     case 'curly':return curls(FRINGE,look);
@@ -61,10 +64,10 @@ function face(look,pose){
       out.push(E(x,y,.198,h,'#fffdf8',INK,.024),{clip:`M${n(x-.19)} ${y} a.19 ${n(h)} 0 1 0 .38 0 a.19 ${n(h)} 0 1 0 -.38 0Z`,g:[E(px,py,.115*r,.135*r,INK),E(n(px+.04),n(py-.05),.04,.046,'#ffffff'),sad>.35&&E(n(px-.042),n(py+.066),.028,.028,'#ffffff'),tired>.3&&{r:[x-.21,y-h-.02,.42,h*.75],f:look.skin}]});
       const inL=s>0?1:0,outer=.1-.07*sad,inner=.1+.02*sad-.13*angry,a=inL?inner:outer,b=inL?outer:inner;
       out.push(P(`M${n(x-.21)} ${n(y-a*open)} Q${x} ${n(y-h-.07+.05*angry)} ${n(x+.21)} ${n(y-b*open)}`,undefined,INK,.056));
-      if(look.fem&&!look.old&&!look.child)out.push(P(`M${n(x+s*.19)} ${n(y-.11)} l${n(s*.08)} -.05 M${n(x+s*.15)} ${n(y-.17)} l${n(s*.07)} -.07`,undefined,INK,.03));
+      if(look.fem&&!look.old)out.push(P(`M${n(x+s*.19)} ${n(y-.11)} l${n(s*.08)} -.05 M${n(x+s*.15)} ${n(y-.17)} l${n(s*.07)} -.07`,undefined,INK,.03));
     }
     const lift=.09*wide+.05*merry,out_=.05*sad-.1*angry,in_=-.13*sad+.2*angry,yi=-.35-lift+in_,yo=-.33-lift+out_,l=s<0?yo:yi,r=s<0?yi:yo,bc=look.old?blend(look.hair,INK,.4):look.cut==='bald'?'#3a2a2c':INK;
-    out.push(P(`M${n(x-.2)} ${n(l+.03)} Q${x} ${n((l+r)/2-.1)} ${n(x+.2)} ${n(r+.03)} Q${x} ${n((l+r)/2-.03)} ${n(x-.2)} ${n(l+.03)} Z`,bc,bc,look.fem?.022:.04));
+    out.push(P(`M${n(x-.2)} ${n(l+.03)} Q${x} ${n((l+r)/2-.1)} ${n(x+.2)} ${n(r+.03)} Q${x} ${n((l+r)/2-.03)} ${n(x-.2)} ${n(l+.03)} Z`,bc,bc,look.fem?.014:look.child?.04:.075));
     if(look.lines&&!look.old)out.push(P(`M${n(x+s*.27)} -.02 l${n(s*.1)} -.05 M${n(x+s*.27)} .06 l${n(s*.1)} .03`,undefined,wr,.022));
     if(look.old)out.push(P(`M${n(x-.13)} .28 Q${x} .34 ${n(x+.13)} .27 M${n(x+s*.27)} -.02 l${n(s*.1)} -.05 M${n(x+s*.27)} .06 l${n(s*.1)} .03`,undefined,wr,.02));
     const cx=n(s*.57+lk*.06);out.push({e:[cx,.34,.18,.11],f:{q:[cx,.34,.17],c:[[0,'#e8503f',.38+.2*merry],[1,'#e8503f',0]]}});
@@ -81,15 +84,15 @@ function face(look,pose){
     const o=laugh>.45&&talk<=.065?.75:Math.min(1,talk*(.35+.75*Math.pow(Math.abs(Math.sin(t*13)*Math.sin(t*5.4+.7)),.7))),down=.09+.2*o,half=.17+.07*merry+.02*o-.05*wide,up=.05*merry-.05*sad,id=`M${n(mx-half)} ${n(my-.03-up)} Q${mx} ${n(my+.02+up*.6)} ${n(mx+half)} ${n(my-.04-up)} Q${n(mx+half*.75)} ${n(my+down)} ${mx} ${n(my+down)} Q${n(mx-half*.75)} ${n(my+down)} ${n(mx-half)} ${n(my-.03-up)} Z`;
     out.push(P(id,'#7a1c2c',INK,.036),{clip:id,g:[o>.25&&{r:[mx-half,my-.1,half*2,.13],f:'#fffdf5'},E(mx,n(my+down),half*.62,down*.42,'#e2666b')]},P(id,undefined,INK,.036));
   }else if(Math.max(g.worried??0,afraid)>.35)out.push(P(`M${n(mx-.18)} ${n(my+.03)} q.06 -.09 .12 -.02 t.12 -.01 t.12 -.02`,undefined,INK,.044));
-  else{const k=.035+.21*merry-.24*Math.max(sad,angry*.7);out.push(P(`M${n(mx-.19)} ${n(my-k*.25)} Q${mx} ${n(my+k*1.25)} ${n(mx+.2)} ${n(my-k*.25-.01)}`,undefined,INK,.044));}
+  else{const k=.035+.21*merry-.24*Math.max(sad,angry*.7);const smile=`M${n(mx-.19)} ${n(my-k*.25)} Q${mx} ${n(my+k*1.25)} ${n(mx+.2)} ${n(my-k*.25-.01)}`;if(look.fem&&!look.child)out.push(P(smile,undefined,INK,.115),P(smile,undefined,look.old?'#b5635f':'#cf3b4f',.07));else out.push(P(smile,undefined,INK,.044));}
   if((g.cry??0)>.1)for(const s of [-1,1]){const x=n(s*.345+lk*.1+s*.03),f=(t*.75+(s>0?.45:0))%1,y=n(.24+f*.55);out.push(P(`M${x} ${y} q-.1 .17 0 .2 q.1 -.03 0 -.2 Z`,L(x-.05,y,x+.05,y+.2,[0,'#e4f6ff'],[1,'#7cc4ee']),INK,.016,Math.min(1,(1-f)*4)*g.cry));}
   return out;
 }
 const HEAD_GLOW=c=>({q:[-.28,-.34,1.32,-.05,-.05],c:[[0,light(c,.24)],[.55,c],[1,dark(c,.3)]]});
 function head(look,pose,behind){
   const sway=-.1*pose.stride*pose.face-.035*Math.sin(pose.t*2.1+(pose.actor.seed??1)),skin=HEAD_GLOW(look.skin);
-  if(behind)return [back(look,sway),E(0,0,1,.97,look.cut==='bald'?skin:hairFill(look.hair),INK,W),look.cut!=='bald'&&P('M-.7 -.4 Q-.3 -.8 .3 -.78 M-.6 0 Q-.4 .5 -.3 .7 M.5 -.3 Q.7 .2 .5 .6',undefined,shineOf(look),.024,.7)];
-  return [back(look,sway),E(-.98,.12,.13,.17,look.skin,INK,W),E(.98,.12,.13,.17,dark(look.skin,.15),INK,W),look.fem&&!look.child&&[-1,1].map(s=>E(s,.34,.065,.065,look.old?'#fffaf0':'#f3c04a',INK,.02)),E(0,0,1,.97,skin,INK,W),face(look,pose),front(look)];
+  if(behind)return [back(look,sway),E(0,0,1,.97,['bald','mohawk'].includes(look.cut)?skin:hairFill(cuts[look.cut]?cutColors(cuts[look.cut],look.hair,look.topColor).front:look.hair),INK,W),!['bald','mohawk'].includes(look.cut)&&P('M-.7 -.4 Q-.3 -.8 .3 -.78 M-.6 0 Q-.4 .5 -.3 .7 M.5 -.3 Q.7 .2 .5 .6',undefined,shineOf(look),.024,.7)];
+  return [back(look,sway),E(-.98,.12,.13,.17,look.skin,INK,W),E(.98,.12,.13,.17,dark(look.skin,.15),INK,W),look.fem&&!look.child&&look.cut!=='headscarf'&&[-1,1].map(s=>E(s,.34,.065,.065,look.old?'#fffaf0':'#f3c04a',INK,.02)),E(0,0,1,.97,skin,INK,W),face(look,pose),front(look)];
 }
 
 const cloth={flower:c=>({p:'flower',a:'#fff0b8',b:'#ffd3ec',size:.62}),stripe:()=>({p:'stripe',a:'#fff3e0',size:.44}),dots:()=>({p:'dots',a:'#fff3e0',size:.36}),check:()=>({p:'check',a:'#fff3e0',size:.34}),plaid:c=>({p:'plaid',a:light(c,.5),b:dark(c,.4),size:.6})};
