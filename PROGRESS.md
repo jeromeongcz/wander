@@ -1,4 +1,4 @@
-## 2026-12-24: People in a story look different from each other (branch feature/distinct-people, not merged)
+## 2026-12-24: People in a story look different from each other (merged 2026-12-24)
 
 - In the second Filipino story four relatives came out as the same boy twice and the same woman twice, though they were described differently.
 - The word list also reads words with the ending that ties them to the next one (blusang, kamisetang), tied and coiled hair in any order, combed to the side, messy, patterns, and "damit" as a dress when a woman wears it. A person nobody calls a woman in words, but who wears a skirt, a blouse or a dress, is drawn as one.
