@@ -89,6 +89,46 @@ export function validateInserts(raw,{seconds,title='',modelIds}={}){
   return out.length?out:undefined;
 }
 
+const phones=[[390,219],[390,693]];
+const shorter=t=>{const w=String(t).replace(/…$/,'').trim().split(/\s+/);return (w.length>1?w.slice(0,-1).join(' '):w[0].slice(0,-1)).replace(/[\s.,;:!?-]+$/,'')+'…';};
+/** Makes what is written on a card fit it, and short enough to read in `room` seconds: words that are too long are cut first, then the last lines. */
+function fitWords(o,room){
+  const did=new Set();
+  for(let n=0;n<80;n++){
+    const found=[true,false].map(wide=>checkLayout(o,wide)),long=found.flatMap(f=>f.long)[0],lists=['rows','messages','comments'].filter(k=>o[k]?.length>1).sort((a,b)=>o[b].length-o[a].length);
+    if(long){const cut=shorter(long),swap=v=>v===long?cut:Array.isArray(v)?v.map(swap):v&&typeof v==='object'?Object.fromEntries(Object.entries(v).map(([k,x])=>[k,swap(x)])):v;o={...swap(o),purpose:o.purpose,beat:o.beat};did.add('its words were shortened');}
+    else if(found.some(f=>f.full)||readingSeconds(o)>room){
+      if(lists[0]){o={...o,[lists[0]]:o[lists[0]].slice(0,-1)};did.add('its last lines were left out');}
+      else if(o.text){o={...o,text:shorter(o.text)};did.add('its words were shortened');}
+      else break;
+    }
+    else if(found.some(f=>f.problems.length)&&o.paper){o={...o,paper:undefined};did.add('its colour was changed');}
+    else if(o.presentation!=='fullFrame'&&phones.some(([w,h])=>readability(o,w,h).problems.length)){o={...o,presentation:'fullFrame'};did.add('it fills the frame');}
+    else break;
+  }
+  return {o,did};
+}
+/** The inserts of an AI answer, made to work: shown long enough to read, words fitted to their space. One that still cannot be shown is left out. What a person writes is never changed here; `validateInserts` tells them. */
+export function fitInserts(raw,{seconds,title='',modelIds,notes=[]}={}){
+  if(!Array.isArray(raw))return raw;
+  const out=[];let last=null;
+  for(const r of raw.filter(x=>x&&typeof x==='object').sort((a,b)=>a.start-b.start).slice(0,6)){
+    const name=r.preset??'card';
+    try{
+      const given=Object.fromEntries(Object.entries(r).filter(([,v])=>v!==null&&v!==undefined));if(given.model&&modelIds&&!modelIds.includes(given.model))delete given.model;
+      if(given.rows?.length>6)given.rows=given.rows.slice(0,6);
+      const free=last&&last.was<=r.start?last.end:0,{o,did}=fitWords(given,Math.floor((seconds-free)*100)/100),need=Math.ceil(readingSeconds(o)*100)/100;
+      let duration=o.duration>=need?o.duration:need,start=Math.max(free,o.start>=0?o.start:0);
+      if(start+duration>seconds){duration=Math.max(need,Math.min(duration,seconds-start));start=Math.max(free,Math.floor((seconds-duration)*100)/100);}
+      if(start!==o.start||duration!==o.duration)did.add('its time was changed so it can be read');
+      const [fit]=validateInserts([{...o,start,duration}],{seconds,title,modelIds}),small=phones.flatMap(([w,h])=>readability(fit,w,h).problems)[0];if(small)throw new Error(small);
+      last={was:r.start+r.duration,end:start+duration};out.push(fit);
+      if(did.size)notes.push(`${title}: a ${name} was fitted: ${[...did].join(', ')}.`);
+    }catch(e){notes.push(`${title}: a ${name} was left out because it cannot be shown: ${e.message.replace(/^Shot .*?: insert \d*\s*/,'')}`);}
+  }
+  return out.length?out:null;
+}
+
 /** Seconds a viewer needs: about three words a second plus time to notice it. */
 export function readingSeconds(o){
   const {items}=expand(o,true);
@@ -101,6 +141,8 @@ const wrapN=(t,size,bold,max)=>linesFor(t,size,bold,max);
 const text1=(x,y,t,size,color,{bold=false,align='left',max=80,lines=1}={})=>({kind:'text',x,y,text:t,size,color,weight:bold?'bold':'normal',align,maxWidth:max,maxLines:lines});
 /** A title keeps its line: a longer one is set smaller, down to a size that still reads. */
 const titled=(t,size,max)=>Math.max(5.2,Math.min(size,max/Math.max(1,widthOf(t??'',1,true))*.99));
+/** A longer name at the top of a phone is set smaller on two lines. */
+const phoneTitle=(t,w)=>{const one=widthOf(t,5.5,true)<=w-16;return text1(w/2,one?14:11.6,t,one?5.5:4.6,'#1c1c1e',{bold:true,align:'center',max:w-16,lines:one?1:2});};
 const rowsOf=(o,x,y,w,gap,size)=>(o.rows??[]).flatMap((r,i)=>[
   text1(x,y+i*gap,r.label,size-1,muted,{max:w*.3}),text1(x+w,y+i*gap,r.value,size,ink,{bold:true,align:'right',max:w*.68}),
   {kind:'line',x,y:y+i*gap+gap*.3,x2:x+w,y2:y+i*gap+gap*.3,color:'#d9d2c0',lineWidth:.3,dash:true}]);
@@ -125,7 +167,7 @@ export function expand(o,wide=true){
   if(o.preset==='phone'){
     const layout=o.layout??'message',sw=w-6;let y=24;const items=[];
     items.push({kind:'rect',x:0,y:0,w,h,radius:8,fill:'#111114'},{kind:'rect',x:3,y:3,w:sw,h:h-6,radius:6,fill:'#ffffff'},{kind:'rect',x:3,y:3,w:sw,h:17,radius:6,fill:'#f2f2f7'},
-      text1(w/2,14,o.title??o.author??'',5.5,'#1c1c1e',{bold:true,align:'center',max:w-16}),{kind:'rect',x:w/2-8,y:5,w:16,h:2.4,radius:1.2,fill:'#111114'});
+      phoneTitle(o.title??o.author??'',w),{kind:'rect',x:w/2-8,y:5,w:16,h:2.4,radius:1.2,fill:'#111114'});
     if(layout==='message')for(const m of o.messages??[]){
       const mine=m.from==='me',bw=Math.min(42,8+m.text.length*2.3),n=linesFor(m.text,4.6,false,bw-6),bh=4+n*5.6,bx=mine?w-5-bw:5;
       items.push({kind:'rect',x:bx,y,w:bw,h:bh,radius:3,fill:mine?'#1f6fe5':'#e5e5ea'},text1(bx+3,y+6.4,m.text,4.6,mine?'#ffffff':'#1c1c1e',{max:bw-6,lines:n}));y+=bh+3;
@@ -160,21 +202,21 @@ export function expand(o,wide=true){
 
 const lum=c=>{const v=[1,3,5].map(i=>parseInt(c.slice(i,i+2),16)/255).map(x=>x<=.03928?x/12.92:((x+.055)/1.055)**2.4);return .2126*v[0]+.7152*v[1]+.0722*v[2];};
 export const contrast=(a,b)=>{const [x,y]=[lum(a),lum(b)].sort((p,q)=>q-p);return (x+.05)/(y+.05);};
-/** Does every text fit its box and the card, and is it readable against what is behind it? Returns the problems found. */
+/** Does every text fit its box and the card, and is it readable against what is behind it? Returns the problems found, the texts that are too long, and whether the card is too full. */
 export function checkLayout(o,wide=true){
-  const {size:[cw,ch],items}=expand(o,wide),problems=[];
-  let bottom=0;
+  const {size:[cw,ch],items}=expand(o,wide),problems=[],long=[];
+  let bottom=0,full=false;
   items.forEach((it,i)=>{
     if(it.kind!=='text')return;
     const bold=it.weight==='bold',n=linesFor(it.text,it.size,bold,it.maxWidth*(it.hand?1.35:1)),max=it.maxLines??6;
-    if(n>max)problems.push(`the text "${String(it.text).slice(0,24)}…" is too long for its space (${n} lines, ${max} allowed); shorten it.`);
+    if(n>max)long.push(it.text),problems.push(`the text "${String(it.text).slice(0,24)}…" is too long for its space (${n} lines, ${max} allowed); shorten it.`);
     bottom=Math.max(bottom,it.y+(Math.min(n,max)-1)*it.size*1.2);
     let back='#ffffff';for(let j=0;j<i;j++){const b=items[j];if(b.kind==='rect'&&b.fill&&it.x>=b.x-.01&&it.x<=b.x+b.w+.01&&it.y>=b.y&&it.y<=b.y+b.h)back=b.fill;}
     if(contrast(it.color,back)<4.5)problems.push(`the text "${String(it.text).slice(0,24)}…" has too little contrast (${contrast(it.color,back).toFixed(1)}, needs 4.5).`);
   });
-  for(const it of items)if(it.kind==='stamp'&&it.y-it.size*.75<bottom+3)problems.push(`the stamp "${it.text}" would cover the text; use fewer or shorter rows.`);
-  if(bottom>ch-3)problems.push('there is more text than the card can hold; use fewer or shorter rows.');
-  return {problems};
+  for(const it of items)if(it.kind==='stamp'&&it.y-it.size*.75<bottom+3)full=true,problems.push(`the stamp "${it.text}" would cover the text; use fewer or shorter rows.`);
+  if(bottom>ch-3)full=true,problems.push('there is more text than the card can hold; use fewer or shorter rows.');
+  return {problems,long,full};
 }
 
 /** Where the card sits in a frame. Overlay keeps to the middle band so captions underneath stay clear; full frame covers the rest of it. Both leave the bottom to the captions. */

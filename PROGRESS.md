@@ -1,3 +1,11 @@
+## 2026-12-24: Create with AI no longer loses a scene over one card (on a branch, not merged)
+
+- Cause: a phone, sign or card in an AI scene plan that was shown a little too briefly, or had a title slightly too long, made the app refuse the complete scene. The scene had to be asked for again.
+- Now the card is fitted: shown longer, words shortened, last lines left out, or full frame. A card that still cannot be shown is left out. Each change is noted as "Adjusted automatically". A phone title may take two lines.
+- One impossible movement or comic mark among good ones is left out of a scene plan too, as was already done for a single-shot fix. A shot whose movements are all impossible is still refused.
+- Cards that a person edits are not changed; the editor still says what is wrong.
+- Checked: the three saved AI answers that were refused for this reason are refused by main and accepted by this branch, with all their movements. In one, the third phone message is left out because the 6-second shot is too short to read it. Not checked: a new AI request.
+
 ## 2026-12-24: Socials page redesigned (merged 2026-12-24)
 
 - Before connecting, Socials says what it is for. After that: a Page banner, tabs with icons and a count of waiting comments, and numbers with icons.

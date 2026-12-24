@@ -58,6 +58,11 @@ test('a scene answer with a stage per shot compiles without any picture, keeping
   assert.equal(next.stickDesigns.movements[0].id,'bow');
   const bad=structuredClone(answer);bad.shots[0].stage.actions[0]={subject:who,kind:'walk',start:0,duration:.1,targetX:1};
   assert.throws(()=>compileScene(bad,draft,scene,p,config,namespace),/Shot One: walk/);
+  // One small mistake does not cost the whole scene: a card is fitted, and one impossible movement among others is left out.
+  const near=structuredClone(answer),notes=[];near.shots[0].stage.inserts=[{preset:'phone',presentation:'fullFrame',purpose:'shows who is calling',start:1,duration:1.5,title:'Nanay',layout:'call'}];
+  near.shots[0].stage.actions.push({subject:who,kind:'custom',movement:'opens the door slowly',start:3,duration:1});
+  const kept=compileScene(near,draft,scene,p,config,namespace,notes).scenes[0].production.shots[0].stage;
+  assert.ok(kept.inserts[0].duration>=2.1);assert.deepEqual(kept.actions.map(a=>a.movement),['bow']);assert.equal(notes.filter(n=>/^One: /.test(n)).length,2);
 });
 
 test('a single stage shot can be refined without touching its neighbour or the speech',async()=>{
