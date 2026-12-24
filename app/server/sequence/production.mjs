@@ -2024,7 +2024,8 @@ export function createSequenceProduction({store,creative,imagegen,publish,media,
   function voiceFacts(voice,saved){
     const version=cloneVersionOf(voice);
     const made=saved?cloneVersionOf(spokenBy(saved.metadata)):null;
-    return {voiceName:saved?takeVoiceName(saved):null,consentRevoked:!!made&&voices?.describe(made)?.state==='revoked',
+    const spoken=saved?spokenBy(saved.metadata):null;
+    return {voiceName:saved?takeVoiceName(saved):null,otherVoice:!!spoken&&spoken!==voice,consentRevoked:!!made&&voices?.describe(made)?.state==='revoked',
       clone:version?voices?.describe(version)??{name:'Deleted voice',version:0,state:'missing',sampleId:null}:null};
   }
   /** The voice that generated a take. An uploaded recording was made by no voice here, whatever was selected when it arrived. */
@@ -2115,6 +2116,11 @@ export function createSequenceProduction({store,creative,imagegen,publish,media,
     const loaded=load(id);
     if(scope?.speechOnly===true)rows=rows.filter(x=>['narration','dialogue'].includes(x.seq.kind));
     if(scope?.kind==='narration'||scope?.kind==='dialogue')rows=rows.filter(x=>x.seq.kind===scope.kind);
+    // Only the lines whose recording was made in an earlier voice than the one chosen now.
+    if(scope?.otherVoice===true){
+      rows=rows.filter(x=>{const spoken=x.saved&&!x.waiting?spokenBy(x.saved.metadata):null;return spoken&&spoken!==x.voice;});
+      if(!rows.length)throw err(409,'Every recording already uses its chosen voice.');
+    }
     if(scope?.cloned===true){
       rows=rows.filter(x=>x.identity&&cloneVersionOf(x.voice));
       if(!rows.length)throw err(409,'No line here uses a cloned voice. Choose your cloned voice as the narrator first.');

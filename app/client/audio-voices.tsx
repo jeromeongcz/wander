@@ -4,6 +4,7 @@ import { Progress } from './progress.tsx';
 import type { Job } from '../shared/model.ts';
 import type { LibraryEntry } from './audio-library.tsx';
 import { DownloadLink, TextDownload } from './audio-download.tsx';
+import { AudioFold } from './audio-fold.tsx';
 
 type Tests = { clips: number; reviewed: number; naturalness: number | null; similarity: number | null; ready: boolean; reasons: string[] };
 type Version = { id: string; version: number; state: 'draft' | 'tested' | 'approved' | 'retired'; engine: string; sourceAssetIds: string[]; consent: { confirmedAt: number; statement: string } | null;
@@ -103,7 +104,7 @@ const recordOf = (p: Profile) => ({ name: p.name, language: p.language, state: p
   testedClips: v.tests.clips, ratedClips: v.tests.reviewed, averageNaturalness: v.tests.naturalness, averageSimilarity: v.tests.similarity, approvedAt: v.approvedAt && new Date(v.approvedAt).toISOString(), approvalNote: v.approvalNote })) });
 
 /** Voice profiles: create one, add a version from chosen samples with a permission confirmation, then test, rate and approve it. */
-export function VoiceProfiles({ jobs, onChange, onGo, files, only = null }: { jobs: Job[]; onChange: () => void; onGo: (tab: 'recordings') => void; files: number; only?: string | null }) {
+export function VoiceProfiles({ jobs, onChange, onGo, files, only = null, folded = false }: { folded?: boolean; jobs: Job[]; onChange: () => void; onGo: (tab: 'recordings') => void; files: number; only?: string | null }) {
   const [profiles, setProfiles] = useState<Profile[]>([]);
   const [entries, setEntries] = useState<LibraryEntry[]>([]);
   const [engines, setEngines] = useState<Engine[]>([]);
@@ -147,12 +148,12 @@ export function VoiceProfiles({ jobs, onChange, onGo, files, only = null }: { jo
     {error && <p role="alert" className="audio-error">{error}</p>}
     {only && profiles.length > 0 && !profiles.some(p => p.id === only) && <p className="muted">This voice was deleted.</p>}
     {profiles.length === 0 ? <p className="muted">No voice profiles yet.</p> :
-      <ul className="audio-profile-list">{profiles.filter(p => !only || p.id === only).map(p => <li key={p.id} data-state={p.state}>
+      <ul className="audio-profile-list">{profiles.filter(p => !only || p.id === only).map(p => <li key={p.id} data-state={p.state}><AudioFold folded={folded && !only} name={p.name} pills={<><span className="pill">{p.language}</span><span className="pill" data-state={p.state}>{p.state}</span></>}>
         <div className="voice-head">
           {renaming === p.id ? <form className="inline voice-rename" onSubmit={e => { e.preventDefault(); void act(async () => { await request(`/audio-production/profiles/${p.id}`, { name: newName }, 'PUT'); setRenaming(''); }); }}>
             <label>New name<input autoFocus value={newName} maxLength={80} onChange={e => setNewName(e.target.value)} /></label>
             <button type="submit" className="primary" disabled={busy || !newName.trim()}>Save name</button><button type="button" onClick={() => setRenaming('')}>Cancel</button></form>
-            : <><strong>{p.name}</strong><span className="pill">{p.language}</span><span className="pill" data-state={p.state}>{p.state}</span></>}
+            : !(folded && !only) && <><strong>{p.name}</strong><span className="pill">{p.language}</span><span className="pill" data-state={p.state}>{p.state}</span></>}
           <span className="voice-head-actions">
             {renaming !== p.id && <button type="button" disabled={busy} onClick={() => { setRenaming(p.id); setNewName(p.name); }}>Rename</button>}
             {p.state === 'archived'
@@ -190,6 +191,6 @@ export function VoiceProfiles({ jobs, onChange, onGo, files, only = null }: { jo
           <div className="inline"><button type="submit" className="primary" disabled={busy || chosen.length === 0 || !agreed || !statement.trim()}>Add this version</button>
             <button type="button" onClick={() => setAdding('')}>Cancel</button></div></form>
           : <button type="button" onClick={() => { setAdding(p.id); setChosen([]); setAgreed(false); }}>Add a version…</button>)}
-      </li>)}</ul>}
+      </AudioFold></li>)}</ul>}
   </div>;
 }

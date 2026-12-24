@@ -3579,6 +3579,13 @@ dialog.story-suggest[open]{position:fixed;inset:auto 12px 12px auto;z-index:60;b
   .plan-bar .plan-bar-actions :is(.generate-button,.plan-bar-continue,.plan-bar-forward){flex-basis:auto}
   .plan-bar .plan-bar-actions .plan-bar-icon{flex:0 0 40px;padding:0}
 }
+/* A production step has only a status, so with enough room everything is on one line and the status is in the middle of the bar. */
+@media(min-width:1000px){
+  .plan-bar.step-bar{grid-template-columns:minmax(0,1fr) auto minmax(max-content,1fr);gap:4px 14px}
+  .step-bar .plan-bar-heading{grid-column:1;grid-row:1}
+  .plan-bar.step-bar .plan-bar-status{grid-column:2}
+  .plan-bar.step-bar .plan-bar-actions{grid-column:3;grid-row:1}
+}
 
 /* Captions tab: compact controls in one grid, presets as a tidy strip, quiet notes. */
 .sequence-production-panel .caption-controls{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px 8px;align-items:end}

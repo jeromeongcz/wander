@@ -42,6 +42,16 @@ export function musicSegments(schedule:MusicSchedule,src:string,offset=0):MusicS
   return joined;
 }
 
+/** The same music for a player that can change its volume: pieces that follow on from each other in the file are one sound. */
+export function joinMusic<T extends Omit<MusicSegment,'src'>>(segments:readonly T[]):(T&{volumeAt:(t:number)=>number})[]{
+  const beds:{first:T;end:number;steps:T[]}[]=[];
+  for(const s of segments){
+    const bed=beds.at(-1),follows=bed&&Math.abs(bed.end-s.start)<.01&&Math.abs(bed.first.mediaStart+s.start-bed.first.start-s.mediaStart)<.01;
+    if(follows){bed.end=s.start+s.duration;bed.steps.push(s);}else beds.push({first:s,end:s.start+s.duration,steps:[s]});
+  }
+  return beds.map(({first,end,steps})=>({...first,duration:end-first.start,volumeAt:t=>(steps.filter(s=>s.start<=t).at(-1)??first).volume}));
+}
+
 const escape=(value:string)=>value.replace(/&/g,'&amp;').replace(/"/g,'&quot;').replace(/</g,'&lt;');
 
 /** The audio elements for the segments. `trackIndex` is the mixer track the music uses. */
