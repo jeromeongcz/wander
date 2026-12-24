@@ -23,11 +23,11 @@ function drawTitle(context:CanvasRenderingContext2D,w:number,h:number,text:strin
 }
 
 /** A cover picture drawn here from any moment of any drawn shot. Nothing is uploaded or sent. */
-export function ThumbnailMaker({projectId,format}:{projectId:string;format:string}){
+export function ThumbnailMaker({projectId,format,videoTitle}:{projectId:string;format:string;videoTitle:string}){
   const base='/projects/'+projectId+'/sequences';
   const [shots,setShots]=useState<{id:string;title:string;seconds:number}[]>([]);
   const [chosen,setChosen]=useState(''),[shot,setShot]=useState<Shot|null>(null);
-  const [at,setAt]=useState(0),[title,setTitle]=useState(''),[place,setPlace]=useState('bottom');
+  const [at,setAt]=useState(0),[title,setTitle]=useState(videoTitle.slice(0,100)),[place,setPlace]=useState('bottom');
   const [busy,setBusy]=useState(''),[error,setError]=useState('');
   const canvas=useRef<HTMLCanvasElement>(null);
   const [w,h]=sizes[format]??sizes['16:9']!;

@@ -20,7 +20,16 @@ test('a titled thumbnail downloads at export size with the title inside the fram
   const errors=[];page.on('pageerror',e=>errors.push(e.message));
   await page.goto(f.url+'/#project='+f.id,{waitUntil:'domcontentloaded'});
   await page.getByRole('navigation',{name:'Production steps'}).getByRole('button',{name:/Publish/}).click();
+  // The publishing kit opens filled in, and the text for each platform follows the main text.
+  const kit=page.getByRole('region',{name:'Publishing kit'}),title=await kit.getByLabel(/^Video title/).inputValue();
+  assert.ok(title);assert.match(await kit.getByLabel(/^Hashtags/).inputValue(),/#Animation #AIVideo$/);
+  assert.equal(await kit.getByLabel(/^Thumbnail/).count(),0,'no list of pictures when there are none');
+  await kit.getByLabel(/^Description/).first().fill('A quiet walk home.');
+  await kit.getByRole('tab',{name:'TikTok'}).click();
+  assert.match(await kit.getByLabel(/^Caption/).inputValue(),/^A quiet walk home\.\n\n#/);
+  await kit.getByRole('button',{name:'Save publishing kit'}).click();await kit.getByText('Publishing kit saved.').waitFor();
   const maker=page.getByRole('region',{name:'Thumbnail maker'});
+  assert.equal(await maker.getByLabel('Thumbnail title').inputValue(),title);await maker.getByLabel('Thumbnail title').fill('');
   const button=maker.getByRole('button',{name:'Download PNG'});
   await button.waitFor({timeout:20000});
   await page.waitForFunction(()=>!document.querySelector('[aria-label="Thumbnail maker"] button').disabled,null,{timeout:20000});

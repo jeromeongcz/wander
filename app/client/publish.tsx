@@ -4,7 +4,7 @@ import { Check, Copy, Download } from 'lucide-react';
 import { request } from './api.ts';
 import { Progress } from './progress.tsx';
 import { ThumbnailMaker } from './thumbnail-maker.tsx';
-import { blankKit, limits, localDraft, parseTags, platformNames, platformText, platforms } from '../shared/publish.ts';
+import { blankKit, follow, limits, localDraft, parseTags, platformNames, platformText, platforms } from '../shared/publish.ts';
 import type { Platform, PublishKit } from '../shared/publish.ts';
 import type { Asset, Project, Scene } from '../shared/model.ts';
 import type { Creative } from '../shared/creative.ts';
@@ -15,8 +15,10 @@ const textMax=(p:Platform)=>p==='tiktok'?limits.tiktok:p==='instagram'?limits.in
 export function PublishKitPanel({project,scenes,assets,saved,plan,exports,refresh}:{project:Project;scenes:Scene[];assets:Asset[];
   saved?:PublishKit;plan?:Creative;exports:ExportRecord[];refresh:()=>void}){
   const base=saved??blankKit;
-  const [kit,setKit]=useState<PublishKit>(base);
-  const [tagText,setTagText]=useState(base.hashtags.join(' '));
+  const draft=()=>localDraft(project.title,plan?.draft?.logline??'',project.kind,plan?.config.genre??[],[plan?.config.language??'',plan?.config.renderingStyle??'']);
+  // Nothing saved yet: open filled in from the plan, ready to edit and save.
+  const [kit,setKit]=useState<PublishKit>(()=>saved??draft());
+  const [tagText,setTagText]=useState(kit.hashtags.join(' '));
   const [platform,setPlatform]=useState<Platform>('youtube');
   const [busy,setBusy]=useState('');
   const [status,setStatus]=useState('');
@@ -26,11 +28,11 @@ export function PublishKitPanel({project,scenes,assets,saved,plan,exports,refres
   useEffect(()=>{if(saved&&saved.version>kit.version&&!dirty){setKit(saved);setTagText(saved.hashtags.join(' '));}},[saved?.version]);
   const images=assets.filter(a=>a.mime.startsWith('image/')&&scenes.some(s=>s.id===a.scene_id));
   const done=exports.filter(e=>e.project_id===project.id&&e.state==='completed'&&!e.options.sceneId&&e.result&&!e.sequenceStale).sort((a,b)=>b.updated-a.updated)[0];
-  const patch=(v:Partial<PublishKit>)=>setKit(old=>({...old,...v}));
+  const patch=(v:Partial<PublishKit>)=>setKit(old=>follow(old,{...old,...v}));
   const meta=kit.platforms[platform];
   const setMeta=(v:Partial<{title:string;text:string}>)=>patch({platforms:{...kit.platforms,[platform]:{...meta,...v}}});
   function fromPlan(){
-    const d=localDraft(project.title,plan?.draft?.logline??'',project.kind,plan?.config.genre??[]);
+    const d=draft();
     setKit({...d,version:kit.version,thumbnailAssetId:kit.thumbnailAssetId});setTagText(d.hashtags.join(' '));
     setStatus('Filled from your plan. Review, edit, then save. No AI request was made.');
   }
@@ -44,7 +46,7 @@ export function PublishKitPanel({project,scenes,assets,saved,plan,exports,refres
   }
   const count=(n:number,max:number)=><small className={n>max?'error':'muted'}>{n}/{max}</small>;
   return <><section className="panel form publish-kit" aria-label="Publishing kit">
-    <div className="line"><div><h2>Publishing kit</h2><p className="muted">Title, description, hashtags, thumbnail and platform text. WanderHub doesn’t publish for you: download the video and files, then upload them yourself.</p></div>
+    <div className="line"><div><h2>Publishing kit</h2><p className="muted">Title, description, hashtags and the text for each platform, filled in from your plan. WanderHub doesn’t publish for you: download the video and files, then upload them yourself.</p></div>
       <button disabled={!!busy} onClick={fromPlan}>Fill from plan</button></div>
     {busy&&<Progress label={busy}/>}
     {status&&<p role="status">{status}</p>}{error&&<p className="error" role="alert">{error}</p>}
@@ -54,8 +56,9 @@ export function PublishKitPanel({project,scenes,assets,saved,plan,exports,refres
       <label>Description {count(kit.description.length,limits.description)}<textarea rows={4} value={kit.description} maxLength={limits.description} onChange={e=>patch({description:e.target.value})}/></label>
       <label>Hashtags {count(kit.hashtags.length,limits.hashtags)}<input value={tagText} placeholder="#folklore #shortfilm"
         onChange={e=>{setTagText(e.target.value);patch({hashtags:parseTags(e.target.value)});}}/></label>
-      <label>Thumbnail<select value={kit.thumbnailAssetId??''} onChange={e=>patch({thumbnailAssetId:e.target.value||null})}>
-        <option value="">None selected</option>{images.map(a=><option key={a.id} value={a.id}>{scenes.find(s=>s.id===a.scene_id)?.title??'Scene'} · {a.name}</option>)}</select></label>
+      {/* Pictures of older projects; drawn projects use the Thumbnail maker below. */}
+      {(images.length>0||kit.thumbnailAssetId)&&<label>Thumbnail<select value={kit.thumbnailAssetId??''} onChange={e=>patch({thumbnailAssetId:e.target.value||null})}>
+        <option value="">None selected</option>{images.map(a=><option key={a.id} value={a.id}>{scenes.find(s=>s.id===a.scene_id)?.title??'Scene'} · {a.name}</option>)}</select></label>}
       {kit.thumbnailAssetId&&<div className="inline"><img className="kit-thumb" src={'/api/assets/'+kit.thumbnailAssetId} alt="Selected thumbnail"/>
         <a href={'/api/assets/'+kit.thumbnailAssetId} download="WanderHub-thumbnail"><Download size={15}/> Download thumbnail</a></div>}
     </fieldset>
@@ -75,6 +78,5 @@ export function PublishKitPanel({project,scenes,assets,saved,plan,exports,refres
     </fieldset>
     <div className="inline"><button className="primary" disabled={!!busy||conflict||!dirty} onClick={()=>void save()}><Check size={16}/> Save publishing kit</button>
       {dirty&&<small>Unsaved changes</small>}</div>
-    <small className="muted">AI generation of this metadata isn’t built yet. The “Publishing metadata” route can already be configured in Settings. Direct posting to YouTube, TikTok, Facebook or Instagram needs a supported, authenticated integration and your explicit authorization; none exists here.</small>
-  </section><ThumbnailMaker key={project.id} projectId={project.id} format={project.format}/></>;
+  </section><ThumbnailMaker key={project.id} projectId={project.id} format={project.format} videoTitle={project.title}/></>;
 }

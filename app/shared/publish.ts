@@ -19,8 +19,16 @@ export function platformText(kit:Pick<PublishKit,'description'|'hashtags'>,platf
   const room=Math.max(0,max-(tags?tags.length+2:0));
   return (body.slice(0,room)+(tags?'\n\n'+tags:'')).trim();
 }
-export function localDraft(title:string,logline:string,kind:string,genre:string[]):PublishKit{
-  const hashtags=parseTags([kind,...genre.filter(g=>g!=='AI decides'),'AIVideo'].join(' '));
+/** Platform titles and texts follow the main ones until someone writes their own. */
+export function follow(old:PublishKit,next:PublishKit):PublishKit{
+  return {...next,platforms:Object.fromEntries(platforms.map(p=>{
+    const meta=next.platforms[p];
+    return [p,{title:meta.title===old.title?next.title:meta.title,text:meta.text===platformText(old,p)?platformText(next,p):meta.text}];
+  })) as Record<Platform,PlatformMeta>};
+}
+export function localDraft(title:string,logline:string,kind:string,genre:string[],more:string[]=[]):PublishKit{
+  const joined=(phrase:string)=>phrase.split(/\s+/).map(w=>w.charAt(0).toUpperCase()+w.slice(1)).join('');
+  const hashtags=parseTags([kind,...genre,...more,'Animation','AIVideo'].filter(x=>x!=='AI decides').map(joined).join(' '));
   const base:PublishKit={...blankKit,title:title.slice(0,limits.title),description:logline,hashtags};
   const platformsMeta=Object.fromEntries(platforms.map(p=>[p,{title:p==='youtube'?title.slice(0,limits.youtubeTitle):title.slice(0,limits.title),text:platformText(base,p)}])) as Record<Platform,PlatformMeta>;
   return {...base,platforms:platformsMeta};

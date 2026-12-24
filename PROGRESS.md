@@ -1,3 +1,10 @@
+## 2026-12-24: Long exports finish, and a Publishing kit that fills itself in (branch feature/long-export-limit, not merged)
+
+- The export of a 197 second video was stopped at exactly 30 minutes with 4,008 of 5,910 frames done. The render now has no limit on its length; it is stopped only after 30 minutes without any output. Other programs keep their fixed limits.
+- Caption mode, size and position are gone from the export form: the scene caption settings decide. Every captioned render also writes the SRT file that "Separate SRT" used to make.
+- The Publishing kit opens filled in from the plan until something is saved. The text for each platform follows the main text until someone writes their own. Hashtags keep a phrase together (#OriginalShortStory, not #Original #short #story). The list of pictures shows only where a project has pictures; the Thumbnail maker starts with the video's title.
+- Checked: the new tests fail on the old code and pass now; the kit and export form looked at in 390 px width with the real project on a copy.
+
 ## 2026-12-24: Create with AI gets past refused shot fixes and hidden faces (merged 2026-12-24)
 
 - First real run: 52 shots were planned and recorded, but 5 of 8 AI shot fixes were refused and the run stopped at 3 shots whose main face was never in the picture.
