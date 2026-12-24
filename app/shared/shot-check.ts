@@ -25,6 +25,13 @@ export const checkLines=[
   {id:'voices',group:'Worth a look',label:'No two characters share a voice',must:false},
   {id:'captions',group:'Worth a look',label:'Captions are on for every spoken line',must:false},
 ] as const;
+type Framed={focus?:string;shot?:string;camera?:string;actions?:Record<string,unknown>[];props?:{scale?:number}[]};
+/** Other ways to show a shot whose main face is out of the picture or behind something, the smallest change first: aim at them, step back, then make what stands around smaller. */
+export function reframes<T extends Framed>(stage:T,main:string):T[]{
+  const plain=(stage.actions??[]).map(({shot:_shot,camera:_camera,...action})=>action);
+  const views=[{...stage,focus:main},...['medium','wide'].map(shot=>({...stage,focus:main,shot,camera:'static',actions:plain}))] as T[];
+  return stage.props?.length?[...views,...views.map(v=>({...v,props:v.props!.map(p=>({...p,scale:(p.scale??1)*.55}))}))]:views;
+}
 export type LineId=typeof checkLines[number]['id'];
 const mustLines=new Set<string>(checkLines.filter(l=>l.must).map(l=>l.id));
 export const isMust=(finding:Pick<Finding,'line'>)=>mustLines.has(finding.line);

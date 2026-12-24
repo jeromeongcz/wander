@@ -7,7 +7,7 @@ import {joinedMembers,joinSpeakers} from '../shared/group-speaker.ts';
 import {missingAppearance} from '../shared/artwork-planning.ts';
 import {evaluateCreativeReadiness} from '../shared/creative-readiness.ts';
 import {estimateSeconds} from '../shared/speech-timing.ts';
-import {isMust,planFindings} from '../shared/shot-check.ts';
+import {isMust,planFindings,reframes} from '../shared/shot-check.ts';
 import {designKey} from '../shared/stick/designs.mjs';
 import {drawsPeople} from '../shared/stick/build.mjs';
 import {designTargets} from './creative/stick-design.mjs';
@@ -242,6 +242,14 @@ export function createAutopilot({store,creative,sequences,shotLook,exporter,gate
   const inspectShots=ctx=>withPage(ctx.signal,ask=>ask('check',{...page(ctx),scenes:scenesOf(read(ctx.id).draft)}));
   async function check(ctx){
     say(ctx,'Checking every shot');let result=await inspectShots(ctx);
+    // A face out of the picture or behind something needs another framing, not another AI request.
+    const unseen=()=>[...new Set(result.findings.filter(f=>['framed','covered'].includes(f.line)&&f.tab!=='Captions').map(f=>f.shotId))];
+    if(unseen().length){
+      say(ctx,'Bringing faces into view');
+      const found=await withPage(ctx.signal,ask=>ask('framing',{...page(ctx),shotIds:unseen()})),stages=new Map(sheetOf(ctx).shots.map(q=>[q.id,q.stage]));
+      for(const q of found)sequences.setStickStage(ctx.id,{shotId:q.shotId,stage:reframes(stages.get(q.shotId),q.main)[q.pick]});
+      if(found.length){result=await inspectShots(ctx);note(ctx,`Reframed ${found.length} ${found.length===1?'shot':'shots'} so the face can be seen`);}
+    }
     const over=()=>[...new Set(result.findings.filter(f=>f.line==='covered'&&f.tab==='Captions').map(f=>f.shotId))];
     // Captions over a face are moved out of the way: to the bottom first, then to the top.
     for(const position of ['bottom','top']){

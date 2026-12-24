@@ -6,7 +6,7 @@ type Toast={id:string;ok:boolean;title:string;text:string;project?:Project;revie
 const names:Record<string,string>={plan:'Creative plan',scene:'Scene refinement',research:'Source suggestions',review:'Artwork review'};
 
 /** A visible confirmation when an AI request that was running finishes, so you don't have to watch the Jobs list. */
-export function JobToasts({jobs,projects,onOpen,onDiscovery}:{jobs:Job[];projects:Project[];onOpen:(project:Project)=>void;/** Absent while Story Discovery is open, where the reply itself is the confirmation. */
+export function JobToasts({jobs,projects,automatic,onOpen,onDiscovery}:{jobs:Job[];projects:Project[];/** Projects being made by Create with AI: it deals with each result itself, so nothing here asks for the person. */automatic?:string[];onOpen:(project:Project)=>void;/** Absent while Story Discovery is open, where the reply itself is the confirmation. */
   onDiscovery?:()=>void}){
   const seen=useRef(new Map<string,string>());
   const [toasts,setToasts]=useState<Toast[]>([]);
@@ -16,7 +16,7 @@ export function JobToasts({jobs,projects,onOpen,onDiscovery}:{jobs:Job[];project
     for(const job of jobs){
       if(!job.route)continue;
       const before=seen.current.get(job.id);seen.current.set(job.id,job.state);
-      if(before!=='running'||job.state==='running'||job.state==='cancelled')continue;
+      if(before!=='running'||job.state==='running'||job.state==='cancelled'||automatic?.includes(job.project_id??''))continue;
       if(job.process==='discovery'){if(onDiscovery)fresh.push({id:job.id,ok:job.state==='completed',discovery:true,title:job.state==='completed'?'Story ideas ready':'Story reply failed',text:job.detail??'See Jobs for detail.'});continue;}
       if(job.process==='story-dna'){if(onDiscovery)fresh.push({id:job.id,ok:job.state==='completed',discovery:true,title:job.state==='completed'?'Story DNA ready':'Story DNA not finished',text:job.detail??'See Jobs for detail.'});continue;}
       const project=projects.find(p=>p.id===job.project_id),ok=job.state==='completed',what=names[job.process??'plan']??'AI draft';
