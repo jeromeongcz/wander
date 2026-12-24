@@ -10,24 +10,30 @@ import {designKey} from '../../app/shared/stick/designs.mjs';
 const box=color=>({type:'rect',color,points:[-1,0,1,2],width:.1,glow:false});
 const person=id=>({id,type:'human',head:[box('#aa8866')],torso:[box('#335577')]});
 
-export async function stickProject(t,{gate,shots=1,world3d=null,stageOf=stage=>stage,narration='',dialogue=[],others=[],onPrompt,onLook}={}){
-  const dir=await mkdtemp(join(tmpdir(),'stick-project-'));
-  const routes={default:{provider:'Codex',model:'fixture',reasoning:'default'},overrides:{}};
-  const adapter={catalog:async()=>[{id:'fixture',label:'Offline fixture',reasoning:['default']}],generate:async(_route,prompt,schema,_max,_signal,images)=>{
+/** The offline AI these projects are planned by. */
+export function stickAdapter({gate,shots=1,scenes=1,seconds=8,stageOf=stage=>stage,narration='',dialogue=[],others=[],described=false,onPrompt,onLook}={}){
+  return {catalog:async()=>[{id:'fixture',label:'Offline fixture',reasoning:['default']}],generate:async(_route,prompt,schema,_max,_signal,images)=>{
     onPrompt?.(prompt);
     if(schema.properties.shots?.items?.properties.continuity)return {result:await onLook(prompt,images),actualModel:'fixture',usage:{input:1,output:1,reasoning:null}};
     const reply=result=>({result,actualModel:'fixture',usage:{input:1,output:1,reasoning:null}});
-    if(schema.properties.scenes)return reply({title:'Grove',logline:'Mira walks.',storyArc:'She walks on.',script:[],characters:[{name:'Mira',description:'Green coat'},...others],environments:[{name:'Forest',description:'Cedars'}],props:[],
-      scenes:[{title:'Walk',seconds:8,beat:'Mira walks.',narration,dialogue,characters:['Mira',...others.map(o=>o.name)],environment:'Forest',sourceIds:[]}]});
+    if(schema.properties.scenes)return reply({title:'Grove',logline:'Mira walks.',storyArc:'She walks on.',script:[],characters:[{name:'Mira',description:'Green coat',...(described?{fields:[['Age','30'],['Hair','Long black hair'],['Clothing','Green coat'],['Physical appearance','Tall and thin']].map(([key,value])=>({key,value}))}:{})},...others],environments:[{name:'Forest',description:'Cedars'}],props:[],
+      scenes:Array.from({length:scenes},(_,n)=>({title:n?'Walk part '+(n+1):'Walk',seconds,beat:'Mira walks.',narration,dialogue,characters:['Mira',...others.map(o=>o.name)],environment:'Forest',sourceIds:[]}))});
+    if(schema.properties.stage){const q=JSON.parse(prompt.slice(prompt.lastIndexOf('\n')+1)).shot;return reply({...q,stage:{...q.stage,environment:'village',time:'sunset'}});}
     if(schema.properties.characters){
       await gate?.();
       const ids=schema.properties.characters.items.properties.id.enum,place=ids[0].startsWith('place-');
       return reply({characters:place?[]:[person(ids[0])],models:place?[{id:ids[0],name:'Forest',category:'object',shapes:[box('#2f6b3a')],parts:[],seats:[]}]:[]});
     }
     const brief=JSON.parse(prompt.slice(prompt.lastIndexOf('\n')+1));
-    return reply({objective:'Walk',emotion:'Calm',style:[],movements:[],shots:Array.from({length:shots},(_,n)=>({title:n?'Walk '+(n+1):'Walk',seconds:8/shots,fields:[],characterIds:brief.characters.map(c=>c.id),objectIds:[],camera:'Static',narrationWords:narration.split(/\s+/).filter(Boolean).length,dialogueLines:dialogue.length,
-      stage:stageOf({environment:'forest',effect:'none',camera:'static',actors:[{id:brief.characters[0].id,x:-2,face:1,scale:1,color:'#d5a64e'}],actions:[{subject:brief.characters[0].id,kind:'walk',start:1,duration:Math.min(4,8/shots-1),targetX:2}],props:[],objects:[],comic:[],crowd:null})}))});
+    return reply({objective:'Walk',emotion:'Calm',style:[],movements:[],shots:Array.from({length:shots},(_,n)=>({title:n?'Walk '+(n+1):'Walk',seconds:seconds/shots,fields:[],characterIds:brief.characters.map(c=>c.id),objectIds:[],camera:'Static',narrationWords:narration.split(/\s+/).filter(Boolean).length,dialogueLines:dialogue.length,
+      stage:stageOf({environment:'forest',effect:'none',camera:'static',actors:[{id:brief.characters[0].id,x:-2,face:1,scale:1,color:'#d5a64e'}],actions:[{subject:brief.characters[0].id,kind:'walk',start:1,duration:Math.min(4,seconds/shots-1),targetX:2}],props:[],objects:[],comic:[],crowd:null})}))});
   }};
+}
+
+export async function stickProject(t,{gate,shots=1,world3d=null,stageOf=stage=>stage,narration='',dialogue=[],others=[],onPrompt,onLook}={}){
+  const dir=await mkdtemp(join(tmpdir(),'stick-project-'));
+  const routes={default:{provider:'Codex',model:'fixture',reasoning:'default'},overrides:{}};
+  const adapter=stickAdapter({gate,shots,stageOf,narration,dialogue,others,onPrompt,onLook});
   const server=await start({port:0,dir,creativeAdapters:{Codex:adapter}});
   t.after(async()=>{await server.close();await rm(dir,{recursive:true,force:true})});
   const url=`http://127.0.0.1:${server.port}`,api=url+'/api';

@@ -5,12 +5,11 @@ import {Popup} from '../popup.tsx';
 import {Progress} from '../progress.tsx';
 import {AiConfirmDialog,AiMark} from '../ai-confirm.tsx';
 import {useRemembered} from '../remember.ts';
-import {drawSequence} from '../../shared/sequence-frame.ts';
 import {checkLines,checkSignature,isMust,planFindings,rate,type CheckResult,type CheckSheet,type Finding,type LineId} from '../../shared/shot-check.ts';
 import {ShotFix} from './shot-fix.tsx';
 import type {ReferenceDesk} from '../production-references.tsx';
-import {hurriedCaption,moments,nothingHappens,pictureFindings,voiceLevel,type DrawnShot} from './shot-quality.ts';
-import {media,shotLabel,type Preview,type Sheet} from './production-types.ts';
+import {drawScenes,runChecks} from './shot-runner.ts';
+import {shotLabel} from './production-types.ts';
 import type {Production} from './use-production.ts';
 
 /** Asked for from the bottom bar: `check` opens the popup, `continue` goes on when the last check still holds. */
@@ -21,7 +20,6 @@ type LookShot=Record<LookId,'good'|'problem'|'unsure'>&{problems:{check:LookId;w
 type Look={route:{provider:string;model:string;reasoning?:string}|null;job:{id:string;state:string;stage:string;detail:string|null}|null;scenes:{sceneId:string;title:string;current:boolean;shotIds:string[];shots:LookShot[]|null}[]};
 /** Lines the saved plan answers by itself, without drawing or listening. */
 const planLines=new Set<LineId>(['scenes','references','recorded','fits','approved','music','stock','voices','captions']);
-const pause=()=>new Promise(done=>setTimeout(done,0));
 const message=(e:unknown,fallback:string)=>e instanceof Error?e.message:fallback;
 
 export function ShotCheck({production,ask,references}:{production:Production;ask:CheckAsk;references?:ReferenceDesk}){
@@ -46,45 +44,14 @@ export function ShotCheck({production,ask,references}:{production:Production;ask
   useEffect(()=>{if(!looking)return;const timer=setInterval(()=>void loadLook(),2500);return()=>clearInterval(timer);},[looking]);
   if(!opened||!sheet)return null;
 
-  const names=new Map((sheet.stickCast??[]).map(c=>[c.id,c.name])),nameOf=(id:string)=>names.get(id)??'Someone';
   const where=(f:{sceneId?:string;shotId?:string})=>f.shotId?shotLabel(sheet,f.shotId):f.sceneId?'Scene '+(scenes.findIndex(s=>s.id===f.sceneId)+1):'';
 
   async function check(){
-    setError('');const findings:Finding[]=[],skipped:CheckResult['skipped']={};
+    setError('');
     try{
-      const fresh=await request<Sheet>(base),own=scenes.filter(s=>fresh.shots.some(q=>q.sceneId===s.id)),voices=fresh.audio.filter(a=>['narration','dialogue'].includes(a.kind)&&(a.assetId||a.pending)),total=fresh.shots.length+voices.length;
-      let done=0;const step=async(label:string)=>{if(!live.current)throw new Error('stopped');setWork({label,done,total});await pause();};
-      for(const scene of own){
-        await step('Checking '+scene.title);let data:Preview;
-        try{data=await request<Preview>(base+'/preview',{sceneId:scene.id,fps,visualOnly:true});}
-        catch(e){findings.push({line:'plays',sceneId:scene.id,tab:'Motion & Animation',text:message(e,'This scene could not be played.')});done+=fresh.shots.filter(q=>q.sceneId===scene.id).length;continue;}
-        for(const shot of data.shots as DrawnShot[]){
-          const at={sceneId:scene.id,shotId:shot.id};
-          try{
-            const seen=pictureFindings(shot,project.format,nameOf);findings.push(...seen.findings.map(f=>({...f,...at})));
-            if(!seen.faces&&shot.stick)skipped.framed=skipped.covered='Not checked while a 3D world is on.';
-            if(nothingHappens(shot,fresh.audio.some(a=>a.shotId===shot.id&&a.kind==='dialogue')))findings.push({...at,line:'moves',tab:'Motion & Animation',text:'Nobody does anything here; only the picture drifts.'});
-            const quick=hurriedCaption(shot);if(quick)findings.push({...at,line:'readable',tab:'Captions',text:quick});
-          }catch(e){findings.push({...at,line:'plays',tab:'Motion & Animation',text:message(e,'This shot could not be drawn.')});}
-          done++;await step('Checking '+scene.title);
-        }
-      }
-      const listen=new OfflineAudioContext(1,1,44100);
-      for(const cue of voices){
-        const at={shotId:cue.shotId,sceneId:fresh.shots.find(q=>q.id===cue.shotId)?.sceneId,cueId:cue.id,tab:'Audio' as const},id=cue.pending?.assetId??cue.assetId!;
-        await step('Listening to '+cue.title);
-        try{
-          const file=await fetch(media(id));if(!file.ok)throw new Error();
-          const sound=await listen.decodeAudioData(await file.arrayBuffer()),{db,clipped}=voiceLevel(sound.getChannelData(0),sound.sampleRate),level=db+20*Math.log10(Math.max(1e-3,cue.pending?1:cue.mix.gain));
-          if(level<-36)findings.push({...at,line:'voice',text:cue.title+' is very quiet.'});if(clipped>.0005)findings.push({...at,line:'voice',text:cue.title+' sounds distorted.'});
-        }catch{findings.push({...at,line:'plays',text:'The recording for '+cue.title+' could not be opened.'});}
-        done++;
-      }
-      for(const id of new Set((fresh.placements??[]).map(p=>p.assetId))){const file=await fetch(media(id),{headers:{range:'bytes=0-1'}}).catch(()=>null);if(!file?.ok)findings.push({line:'plays',tab:'Audio',text:'A music file in Audio Mixing could not be opened.'});}
-      if(!voices.length)skipped.voice='No recordings to listen to yet.';
-      if(!voices.some(a=>a.hasAudio))skipped.readable=skipped.captions='Waits for approved recordings';
+      const next=await runChecks({base,format:project.format,fps,scenes,step:(label,done,total)=>{if(!live.current)throw new Error('stopped');setWork({label,done,total});}});
       if(!live.current)return;
-      setSaved({signature:checkSignature(fresh as unknown as CheckSheet),at:Date.now(),findings,skipped});await reload();
+      setSaved(next);await reload();
     }catch(e){if(live.current)setError(message(e,'The check did not finish.'));}
     finally{if(live.current)setWork(null);}
   }
@@ -99,24 +66,11 @@ export function ShotCheck({production,ask,references}:{production:Production;ask
   const nextShot=()=>{const order=sheet.approvals.shots,at=order.findIndex(q=>q.id===fixing?.shotId),next=[...order.slice(at+1),...order.slice(0,at)].find(q=>q.ready&&!q.approved);
     if(next)fix({line:'approved',tab:'Motion & Animation',sceneId:next.sceneId,shotId:next.id,text:shotLabel(sheet,next.id)});else back();};
 
-  /** One picture per shot: three moments side by side. */
-  const strip=(shot:DrawnShot)=>{
-    const [w,h]=project.format==='9:16'?[270,480]:project.format==='1:1'?[360,360]:[480,270],canvas=document.createElement('canvas'),one=document.createElement('canvas');
-    canvas.width=w*3+8;canvas.height=h;one.width=w;one.height=h;const ctx=canvas.getContext('2d')!,frame=one.getContext('2d')!,times=moments(shot.seconds);
-    ctx.fillStyle='#fff';ctx.fillRect(0,0,canvas.width,h);
-    [times[0]!,times[1]!,times[3]!].forEach((t,i)=>{drawSequence(frame,w,h,shot as never,new Map(),t);ctx.drawImage(one,i*(w+4),0);});
-    return canvas.toDataURL('image/jpeg',.82).split(',')[1]!;
-  };
   const stale=look?.scenes.filter(s=>!s.current)??[],targets=stale.length?stale:look?.scenes??[];
   async function send(){
     setConfirming(false);setLookError('');
     try{
-      const draw=async(sceneId:string)=>(await request<Preview>(base+'/preview',{sceneId,fps,visualOnly:true})).shots as DrawnShot[],out=[];
-      for(const [i,item] of targets.entries()){
-        setSending(`Drawing scene ${i+1} of ${targets.length}`);await pause();
-        const order=look!.scenes.findIndex(s=>s.sceneId===item.sceneId),before=order>0?(await draw(look!.scenes[order-1]!.sceneId)).at(-1):null;
-        out.push({sceneId:item.sceneId,shots:(await draw(item.sceneId)).map(q=>({shotId:q.id,picture:strip(q)})),...(before?{before:strip(before)}:{})});
-      }
+      const out=await drawScenes({base,format:project.format,fps,order:look!.scenes.map(s=>s.sceneId),wanted:targets.map(s=>s.sceneId),step:(done,total)=>setSending(`Drawing scene ${done+1} of ${total}`)});
       setSending('Sending to the AI');
       await request('/projects/'+project.id+'/shot-look',{confirm:true,route:look!.route,scenes:out});await loadLook();
     }catch(e){if(live.current)setLookError(message(e,'The AI look did not start.'));}

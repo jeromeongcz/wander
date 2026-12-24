@@ -18,6 +18,7 @@ import { projectFromStory } from '../shared/discovery-project.ts';
 import { AiSettings } from './ai-settings.tsx';
 import { ProjectEditForm, ProjectMenu } from './project-menu.tsx';
 import { StepBar } from './step-bar.tsx';
+import { CreateWithAi } from './create-with-ai.tsx';
 import { JobToasts } from './job-toast.tsx';
 import { PublishKitPanel } from './publish.tsx';
 import { configDefault } from '../shared/creative.ts';
@@ -515,6 +516,7 @@ export function Studio() {
             <span className="project-tile-body"><span className="project-tile-status">{current}</span><strong>{p.title}</strong><span className="project-tile-meta">{p.format}</span>
               <span className="project-tile-footer"><small>{projectScenes.length?`${completed} of ${projectScenes.length} scenes with visuals`:'No scenes yet'}</small><small>Updated {date(p.updated)}</small></span>
             </span><button className="project-tile-open" aria-label={'Open '+p.title} onClick={()=>open(p)}><ArrowRight size={18}/></button>
+            <CreateWithAi projectId={p.id} title={p.title} run={state.autopilot?.find(r=>r.projectId===p.id)} busy={!!state.autopilot?.some(r=>r.state==='running'&&r.projectId!==p.id)} online={online} refresh={()=>refresh.current()}/>
             <ProjectMenu title={p.title} onEdit={()=>{setError('');setEditTarget(p);}} onDelete={()=>{setError('');setDeleteTarget({type:'project',id:p.id,name:p.title});}}/>
           </article>;
         })}</div>:<div className="projects-empty"><span><Clapperboard size={24}/></span><h2>No projects yet</h2><p>Create a video project to start planning your story.</p><button className="primary" disabled={!!pending} onClick={()=>create()}><Plus size={17}/> Create Video</button></div>}</section>}

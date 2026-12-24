@@ -1,5 +1,6 @@
 // Move whole seconds from scenes with spare time to scenes whose speech is longer than their length.
 // Deterministic: no model requests. The total video length never changes, and every change is validated before it is offered.
+import {minimum} from '../../shared/stick/stage.mjs';
 import {sceneSpeechSeconds} from '../../shared/speech-duration.ts';
 import {CreativeError} from './providers.mjs';
 import {estimateSeconds} from '../../shared/speech-timing.ts';
@@ -124,7 +125,12 @@ export function retimeShot(shot,seconds){
   });
   const motionIntents=(shot.motionIntents??[]).map(intent=>({...intent,start:scale(intent.start),end:Math.min(seconds,scale(intent.end))}));
   const motions=(shot.motions??[]).map(motion=>({...motion,start:scale(motion.start),end:Math.min(seconds,scale(motion.end)),entranceSeconds:scale(motion.entranceSeconds),exitSeconds:scale(motion.exitSeconds)}));
-  return {...shot,seconds,sequences,motionIntents,motions};
+  return {...shot,seconds,sequences,motionIntents,motions,...(shot.stage?{stage:retimeStage(shot.stage,factor,seconds)}:{})};
+}
+/** What a drawn shot does keeps its place in the shot: movements, cards and marks get shorter or longer with it, never too short to be seen. */
+export function retimeStage(stage,factor,seconds){
+  const fit=(item,least=0)=>{const duration=round3(Math.min(seconds,Math.max(least,item.duration*factor)));return {...item,duration,start:round3(Math.max(0,Math.min(seconds-duration,item.start*factor)))};};
+  return {...stage,...(stage.actions?{actions:stage.actions.map(a=>fit(a,minimum[a.kind]??0))}:{}),...(stage.comic?{comic:stage.comic.map(c=>fit(c))}:{}),...(stage.inserts?{inserts:stage.inserts.map(o=>fit(o))}:{})};
 }
 
 /** Retime a draft to the given scene lengths. Shots are split proportionally; only timing numbers move. Validated before it is returned. */

@@ -4,6 +4,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { request, uploadLibraryFile } from './api.ts';
 import { Progress } from './progress.tsx';
 import { LibraryItemTools } from './audio-library-tools.tsx';
+import { SongMoods, type SongTag } from './song-mood.tsx';
 import { AnalysisPanel, type Analysis } from './audio-analysis.tsx';
 import type { Job } from '../shared/model.ts';
 
@@ -64,6 +65,9 @@ export function AudioLibrary({ jobs, onChange, initialShow='all' }: { jobs: Job[
       setLimits(next); setNote('The upload limits were saved.');
     } catch (e) { setError(e instanceof Error ? e.message : 'The limits could not be saved.'); }
   };
+  const [tags, setTags] = useState<SongTag[]>([]);
+  const loadTags = useCallback(async () => setTags(await request<SongTag[]>('/music-tags')), []);
+  useEffect(() => { void loadTags().catch(() => {}); }, [loadTags]);
   const remove = async (id: string) => {
     setError(''); setConfirming('');
     try { await request('/audio-production/library/' + id, undefined, 'DELETE'); await load(); onChange(); } catch (e) { setError(e instanceof Error ? e.message : 'The file could not be removed.'); }
@@ -105,6 +109,7 @@ export function AudioLibrary({ jobs, onChange, initialShow='all' }: { jobs: Job[
         {e.status === 'failed' && e.detail && <p className="audio-error">{e.detail}</p>}
         {e.kind === 'audio' && e.status === 'ready' && <audio controls preload="none" src={'/api/audio-production/library/' + e.id + '/file'} aria-label={`Play ${e.name}`} />}
         {e.kind === 'audio' && e.status === 'ready' && (e.role === 'original' || e.role === 'extracted') && <AnalysisPanel entry={e} jobs={jobs} samples={entries.filter(x => x.role === 'sample' && x.sourceId === e.id).sort((a, b) => (a.window?.start ?? 0) - (b.window?.start ?? 0))} onChange={() => { void load(); onChange(); }} onError={setError} />}
+        {e.kind === 'audio' && e.status === 'ready' && ['audio/mpeg', 'audio/wav'].includes(e.mime) && (e.role === 'original' || e.role === 'extracted') && <SongMoods assetId={e.id} name={e.name} tag={tags.find(t => t.assetId === e.id)} onSaved={loadTags} onError={setError} />}
         <LibraryItemTools entry={e} jobs={jobs} copies={entries.filter(x => x.role === 'enhanced' && x.enhancement?.sourceId === e.id)} onChange={() => { void load(); onChange(); }} onError={setError} />
         {confirming === e.id && e.kind === 'video' && <p className="muted" role="status">Only the video is deleted. The audio extracted from it stays in your library.</p>}
         <div className="audio-entry-actions">{e.status === 'ready' && <DownloadLink id={e.id} name={e.name} />}{confirming === e.id

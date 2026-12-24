@@ -63,6 +63,9 @@ import { createReferenceUpload } from './references/reference-upload.mjs';
 import { createProviders } from './creative/providers.mjs';
 import { createArtworkReview } from './creative/artwork-review.mjs';
 import { createShotLook } from './creative/shot-look.mjs';
+import { createAutoMusic } from './audio/auto-music.mjs';
+import { createAutopilot } from './autopilot.mjs';
+import { createPageChecker } from './page-checker.mjs';
 import { formats, kinds } from '../shared/model.ts';
 
 const uuid = '[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}';
@@ -226,6 +229,8 @@ export async function start({port=4318, dir=join(mainDir,'workspace'), developme
   sequences=createSequenceProduction({store,creative,imagegen,publish,media,lock:heavyLock,exporter,sources:audioSources,recognizer,cloneSpeech,voices:voiceProfiles,cloneVoices:createVoiceRouter({local:voiceEngines,profiles:voiceProfiles,studio:engineManager.voiceStudio})});
   const artworkReview=createArtworkReview({store,media,creative,sequences,requirements,imagegen,publish});
   const shotLook=createShotLook({store,creative,publish});
+  const autoMusic=createAutoMusic({store,media,music,creative,publish});
+  const autopilot=createAutopilot({store,creative,sequences,shotLook,exporter,gates,autoMusic,publish,withPage:createPageChecker({address:()=>`http://127.0.0.1:${addr.port}`})});
   store.exec(`CREATE TABLE IF NOT EXISTS scene_import_jobs(job_id TEXT PRIMARY KEY REFERENCES jobs(id));
     INSERT OR IGNORE INTO scene_import_jobs SELECT id FROM jobs WHERE stage IN ('Receiving file','Saving asset','Import failed','Import cancelled','Import interrupted')
       AND id NOT IN (SELECT job_id FROM sound_jobs);`);
@@ -240,7 +245,7 @@ export async function start({port=4318, dir=join(mainDir,'workspace'), developme
     recoveryRequired:contentTransfers.recoveryRequired(),
     needsRestart:contentTransfers.needsRestart(),
     motion:motion.list(),sound:sound.list(),exports:exp.items,timelines:timeline.list(),publish:publishKits.list(),gates:gates.list(),imagegen:{results:imagegen.stateResults(),requirements:requirements.list()},series:series.listAll(),
-    library:artwork.list(),artLayers:artwork.layers(),
+    library:artwork.list(),artLayers:artwork.layers(),autopilot:autopilot.list(),
     projects: all('SELECT * FROM projects ORDER BY updated DESC'),
     scenes: timeline.allScenes(),
     assets: all('SELECT * FROM assets ORDER BY created DESC'),
@@ -1003,6 +1008,12 @@ export async function start({port=4318, dir=join(mainDir,'workspace'), developme
     const seqCompose=idRoute('projects','/sequences/composition').exec(p);
     if(method==='GET'&&seqCompose)return reply(res,200,sequences.composition(seqCompose[1],{fps:url.searchParams.has('fps')?Number(url.searchParams.get('fps')):undefined}));
     if(method==='POST'&&seqCompose)return reply(res,200,sequences.saveComposition(seqCompose[1],await jsonBody(req,160_000)));
+    const autoRoute=idRoute('projects','/autopilot(/cancel)?').exec(p);
+    if(autoRoute&&method==='GET'&&!autoRoute[2])return reply(res,200,autopilot.estimate(autoRoute[1]));
+    if(autoRoute&&method==='POST')return autoRoute[2]?reply(res,200,autopilot.cancel(autoRoute[1])):reply(res,202,autopilot.start(autoRoute[1],await jsonBody(req,1_000)));
+    if(method==='GET'&&p==='/api/music-tags')return reply(res,200,autoMusic.list());
+    const tagRoute=idRoute('assets','/music').exec(p);
+    if(method==='POST'&&tagRoute)return reply(res,200,autoMusic.tag(tagRoute[1],await jsonBody(req,2_000)));
     const lookRoute=idRoute('projects','/shot-look').exec(p);
     if(method==='GET'&&lookRoute)return reply(res,200,shotLook.list(lookRoute[1]));
     if(method==='POST'&&lookRoute)return reply(res,202,shotLook.start(lookRoute[1],await jsonBody(req,24_000_000)));
@@ -1321,6 +1332,7 @@ export async function start({port=4318, dir=join(mainDir,'workspace'), developme
       for (const res of streams) res.end();
       for (const active of uploads.values()) active.req.destroy();
       await new Promise((ok,fail)=>server.close(err=>err?fail(err):ok()));
+      await autopilot.close();
       await Promise.all([contentTransfers.close(),transfers.close(),creative.close(),replies?.close(),storyDna?.close(),artwork.close(),sound.close(),sequences.close(),exporter.close(),voiceEngines.close(),enhancer.close(),mixer.close(),audioLibrary.close()]);
       while (uploads.size) await new Promise(ok=>setTimeout(ok,10));
       store.close();
