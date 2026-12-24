@@ -1,3 +1,4 @@
+import {setLevel,wakeAudio} from '../audio-level.ts';
 import {useEffect,useRef,useState} from 'react';
 import {Pause,Play} from 'lucide-react';
 import {request} from '../api.ts';
@@ -28,11 +29,11 @@ export function ClipSelection({asset,initial,scenes,shots,busy,error,onApply,onC
     if(!playing)return;let frame=0;
     const tick=()=>{const el=audio.current,d=now.current;if(!el)return;
       if(el.currentTime>=d.sourceEnd-.01||el.currentTime<d.sourceStart-.3){el.pause();setPlaying(false);setAt(null);return;}
-      el.volume=Math.max(0,Math.min(1,d.gain*cueEnvelopeGain({start:d.sourceStart,end:d.sourceEnd,fadeIn:d.fadeIn,fadeOut:d.fadeOut},el.currentTime)));setAt(el.currentTime);frame=requestAnimationFrame(tick);};
+      setLevel(el,d.gain*cueEnvelopeGain({start:d.sourceStart,end:d.sourceEnd,fadeIn:d.fadeIn,fadeOut:d.fadeOut},el.currentTime));setAt(el.currentTime);frame=requestAnimationFrame(tick);};
     frame=requestAnimationFrame(tick);return()=>cancelAnimationFrame(frame);
   },[playing]);
   const play=()=>{const el=audio.current;if(!el)return;if(playing){el.pause();setPlaying(false);setAt(null);return;}
-    el.volume=draft.fadeIn>0?0:draft.gain;el.currentTime=draft.sourceStart;void el.play().then(()=>setPlaying(true),()=>setWaveError('This browser could not play the audio.'));};
+    wakeAudio();setLevel(el,draft.fadeIn>0?0:draft.gain);el.currentTime=draft.sourceStart;void el.play().then(()=>setPlaying(true),()=>setWaveError('This browser could not play the audio.'));};
   const bound=(start:number,end:number)=>({sourceStart:cents(Math.max(0,Math.min(start,end-MIN_PLACEMENT))),sourceEnd:end>=duration-.005?duration:cents(end)});
   const setStart=(v:number)=>set(bound(Math.min(v,draft.sourceEnd-MIN_PLACEMENT),draft.sourceEnd)),setEnd=(v:number)=>set(bound(draft.sourceStart,Math.max(draft.sourceStart+MIN_PLACEMENT,Math.min(duration,v))));
   const time=(e:React.PointerEvent)=>{const r=wave.current!.getBoundingClientRect();return Math.max(0,Math.min(duration,(e.clientX-r.left)/r.width*duration));};

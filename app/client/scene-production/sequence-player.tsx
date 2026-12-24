@@ -3,6 +3,7 @@ import {captionLookAt,drawCaptionAt,resolveCaptionLook} from '../../shared/capti
 import type {ShotPreviewState} from '../shot-preview.tsx';
 import {stillAt} from '../../shared/scene-playback.ts';
 import {cueEnvelopeGain} from '../../shared/cue-envelope.ts';
+import {dropLevel,setLevel,wakeAudio} from '../audio-level.ts';
 import {Play,Pause,SkipBack,SkipForward,Repeat,Maximize,Minimize,Download} from 'lucide-react';
 import './sequence-player.css';
 import {useEffect,useRef,useState} from 'react';
@@ -159,7 +160,7 @@ export function SequencePlayer({data,format,seek,onPosition,states,title='Shot P
         if(Math.abs(node.currentTime-offset)>(jumped.current||!on?.08:.4))node.currentTime=offset;
         placed.add(node);
       }
-      node.volume=Math.min(1,Math.max(0,volume));
+      setLevel(node,volume);
       if(!on)return;
       if(!playing.current){node.pause();return;}
       node.playbackRate=settings.current.speed;due.push({node,zero:t-offset});
@@ -254,7 +255,7 @@ export function SequencePlayer({data,format,seek,onPosition,states,title='Shot P
         const ahead=shotAt(Math.min(t+8,data.seconds-1e-6));
         for(const [i,track] of (ahead?.audio??[]).entries())if(!used.has(ahead!.id+':'+i)&&t<ahead!.playStart+track.start)sound(used,ahead!.id+':'+i,media(track.src),track.offset,t,track.gain,false);
         jumped.current=false;
-        for(const [key,node] of activeAudio)if(!used.has(key)){node.pause();activeAudio.delete(key);node.removeAttribute('src');node.load();}
+        for(const [key,node] of activeAudio)if(!used.has(key)){node.pause();dropLevel(node);activeAudio.delete(key);node.removeAttribute('src');node.load();}
         if(!lastText||now-lastText>70||next>=data.seconds){
           setAt(next);setCaption(shot.cues.filter(c=>local>=c.start&&local<c.end).map(c=>c.text).join(' · '));lastText=now;
         }
@@ -265,7 +266,7 @@ export function SequencePlayer({data,format,seek,onPosition,states,title='Shot P
       raf=requestAnimationFrame(render);
     };
     raf=requestAnimationFrame(render);
-    return ()=>{gone=true;cancelAnimationFrame(raf);pauseAudio();activeAudio.clear();for(const image of pending.values())image.removeAttribute('src');for(const clip of clips.values()){clip.pause();clip.removeAttribute('src');clip.load();}};
+    return ()=>{gone=true;cancelAnimationFrame(raf);pauseAudio();for(const node of activeAudio.values())dropLevel(node);activeAudio.clear();for(const image of pending.values())image.removeAttribute('src');for(const clip of clips.values()){clip.pause();clip.removeAttribute('src');clip.load();}};
   },[data,h,w,retry,isDraft]);
   const activeState=states?.reduce((index,state,i)=>state.seek<=at+1e-7?i:index,-1)??-1;
   const current=states?.[activeState];
@@ -288,7 +289,7 @@ export function SequencePlayer({data,format,seek,onPosition,states,title='Shot P
         </div>:<input className="sequence-preview-seek" type="range" aria-label="Preview position" min={0} max={data.seconds} step={.01} value={at} onChange={e=>go(+e.target.value)}/>}
         <div className="shot-player-buttons">
           {states&&<button type="button" aria-label="Previous keyframe" title="Previous keyframe" onClick={()=>step(-1)}><SkipBack size={16}/></button>}
-          <button type="button" aria-label={isPlaying?'Pause':'Play'} title={isPlaying?'Pause':'Play'} disabled={!!failure||buffering&&!isPlaying} onClick={()=>{if(!playing.current)for(const element of document.querySelectorAll('audio,video'))(element as HTMLMediaElement).pause();if(!playing.current&&time.current>=data.seconds)go(0);playing.current=!playing.current;setPlaying(playing.current);}}>{isPlaying?<Pause size={16}/>:<Play size={16}/>}</button>
+          <button type="button" aria-label={isPlaying?'Pause':'Play'} title={isPlaying?'Pause':'Play'} disabled={!!failure||buffering&&!isPlaying} onClick={()=>{wakeAudio();if(!playing.current)for(const element of document.querySelectorAll('audio,video'))(element as HTMLMediaElement).pause();if(!playing.current&&time.current>=data.seconds)go(0);playing.current=!playing.current;setPlaying(playing.current);}}>{isPlaying?<Pause size={16}/>:<Play size={16}/>}</button>
           {states&&<button type="button" aria-label="Next keyframe" title="Next keyframe" onClick={()=>step(1)}><SkipForward size={16}/></button>}
           {states&&<button type="button" aria-label="Loop" title="Loop" aria-pressed={settings.current.loop} onClick={event=>{settings.current.loop=!settings.current.loop;event.currentTarget.setAttribute('aria-pressed',String(settings.current.loop));}}><Repeat size={16}/></button>}
           {states&&<select aria-label="Playback speed" title="Playback speed" defaultValue={1} onChange={e=>{settings.current.speed=+e.target.value;}}>{[.5,.75,1,1.25,1.5,2].map(speed=><option key={speed} value={speed}>{speed}×</option>)}</select>}

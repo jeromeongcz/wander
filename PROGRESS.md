@@ -1,3 +1,9 @@
+## 2026-12-24: The preview follows the volume on an iPhone (merged 2026-12-24)
+
+- An iPhone ignores the volume a page sets on a sound, so music in the preview always played at full loudness while the export used the chosen number. On such a phone the player and Play selection now lead each sound through a gain of their own; other browsers are unchanged.
+- Since iOS 15 the volume first reads as changed and goes back a moment later, so the check looks twice. The first version looked once and failed the test that copies this.
+- browser-audio-mixing now runs both ways and measures what really comes out. Not checked on a real iPhone.
+
 ## 2026-12-24: Approve all shots and recordings at once (merged 2026-12-24)
 
 - Check shots has Approve all for the shots (after one question, without watching each) and for the recordings (without hearing each). Reviewing one by one stays as a second button. Only the versions on the list are approved; a shot that changed meanwhile is refused.

@@ -9,7 +9,7 @@ import {DatabaseSync} from 'node:sqlite';
 import {chromium} from 'playwright-core';
 import {stickProject} from './helpers/stick-project.mjs';
 
-test('music is uploaded, dropped, trimmed on its waveform, laid over shots and heard in the preview',{timeout:180_000},async t=>{
+for(const iphone of [false,true])test('music is uploaded, dropped, trimmed on its waveform, laid over shots and heard in the preview'+(iphone?', on a phone that ignores volume':''),{timeout:180_000},async t=>{
   const work=await mkdtemp(join(tmpdir(),'mix-ui-'));t.after(()=>rm(work,{recursive:true,force:true}));const at=n=>join(work,n),ff=(...a)=>execFileSync('ffmpeg',['-v','error','-y',...a]);
   ff('-f','lavfi','-i','aevalsrc=0.6*sin(2*PI*330*t)*(0.3+0.7*abs(sin(t*2))):s=44100:d=20','-c:a','libmp3lame',at('Gitara.mp3'));
   ff('-f','lavfi','-i','color=c=blue:s=64x64:d=6','-f','lavfi','-i','sine=f=550:d=6','-shortest','-c:v','libx264','-c:a','aac',at('Kasal.mp4'));ff('-f','lavfi','-i','sine=f=220:d=4','-c:a','libmp3lame',at('Kampana.mp3'));
@@ -17,6 +17,12 @@ test('music is uploaded, dropped, trimmed on its waveform, laid over shots and h
   const page=await browser.newPage({viewport:{width:390,height:844}}),errors=[];page.on('pageerror',e=>errors.push(e.message));page.setDefaultTimeout(20_000);
   // Sounds in the player are not on the page, so each one made is remembered here.
   await page.addInitScript(()=>{const Real=window.Audio;window.__made=[];window.Audio=function(src){const a=new Real(src);window.__made.push(a);return a;};});
+  // An iPhone ignores the volume a page sets on a sound: it reads as changed and is back at 1 a moment later. What really comes out is measured at the end of the sound's path.
+  if(iphone)await page.addInitScript(()=>{
+    Object.defineProperty(HTMLMediaElement.prototype,'volume',{configurable:true,get(){return this.__volume??1;},set(v){this.__volume=v;setTimeout(()=>{this.__volume=1;});}});
+    const make=AudioContext.prototype.createGain;window.__levels=[];AudioContext.prototype.createGain=function(){const gain=make.call(this),meter=this.createAnalyser();gain.connect(meter);window.__levels.push({gain,meter,ctx:this});return gain;};
+    window.__loud=()=>window.__levels.map(({gain,meter,ctx})=>{const d=new Float32Array(meter.fftSize);meter.getFloatTimeDomainData(d);return {gain:+gain.gain.value.toFixed(3),heard:Math.sqrt(d.reduce((n,v)=>n+v*v,0)/d.length),state:ctx.state};});
+  });
   await page.goto(f.url+'/#project='+f.id,{waitUntil:'domcontentloaded'});
   const dismiss=async()=>{const d=page.getByRole('dialog',{name:'Approve this shot'});if(await d.waitFor({timeout:5000}).then(()=>true,()=>false))await d.getByRole('button',{name:'Close'}).click();};
   await dismiss();await page.getByRole('navigation',{name:'Production steps'}).getByRole('button',{name:/Scene Production/}).click();await dismiss();
@@ -65,7 +71,12 @@ test('music is uploaded, dropped, trimmed on its waveform, laid over shots and h
   await page.waitForFunction(()=>!document.querySelector('[aria-label="Sequence preview"] button[aria-label="Play"]')?.disabled,null,{timeout:30_000});
   await page.locator('[aria-label="Sequence preview"] button[aria-label="Play"]').click();
   await page.waitForFunction(()=>window.__made.filter(a=>!a.paused&&/api\/assets/.test(a.src)&&a.currentTime>1).length>=4,null,{timeout:20_000});
-  const playing=await page.evaluate(()=>window.__made.filter(a=>!a.paused).map(a=>({volume:+a.volume.toFixed(2),at:a.currentTime})));assert.ok(playing.length>=4,'all four play together');assert.ok(playing.some(p=>p.volume===.25),'the changed volume is used');
+  if(!iphone)assert.ok(await page.evaluate(()=>window.__made.some(a=>!a.paused&&a.volume===.25)),'the changed volume is used');
+  else{
+  await page.waitForFunction(()=>window.__loud().filter(p=>p.heard>.0005).length>=4,null,{timeout:5_000}).catch(()=>{});
+  const loud=await page.evaluate(()=>window.__loud());assert.ok(loud.filter(p=>p.heard>.0005).length>=4,'all four are heard together: '+JSON.stringify(loud));assert.ok(loud.every(p=>p.state==='running'));
+  const quarter=loud.find(p=>p.gain===.25);assert.ok(quarter,'the changed volume is used on an iPhone too: '+JSON.stringify(loud));assert.ok(quarter.heard<.6*.25,'and it is really quieter');
+  }
   await page.locator('[aria-label="Sequence preview"] button[aria-label="Pause"]').click();
 
   // A slow phone draws only four pictures a second. The picture follows the sound; the sound is never pulled back to it, which is heard as stutter.
