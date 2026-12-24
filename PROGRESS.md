@@ -1,4 +1,4 @@
-## 2026-12-24: 22 review fixes, mostly Facebook and Socials (branch fix/facebook-socials-review, not merged)
+## 2026-12-24: 22 review fixes, mostly Facebook and Socials (merged 2026-12-24)
 
 - Posting: a refused status question no longer calls a video on the Page "Not posted". An upload survives a second break while it asks how far it got. A project cannot be deleted while its video is being sent. "part #2" at the end of a sentence stays there; only last lines of nothing but hashtags count as the hashtags.
 - Planned first comments: a video that Facebook finishes later is followed up, so its comment goes out. Time Facebook needs is not lateness; time WanderHub was off still is.
