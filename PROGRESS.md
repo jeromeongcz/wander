@@ -1,4 +1,4 @@
-## 2026-12-24: Create with AI gets past refused shot fixes and hidden faces (branch feature/shot-fix-rules, not merged)
+## 2026-12-24: Create with AI gets past refused shot fixes and hidden faces (merged 2026-12-24)
 
 - First real run: 52 shots were planned and recorded, but 5 of 8 AI shot fixes were refused and the run stopped at 3 shots whose main face was never in the picture.
 - Cause of the refusals: the request to fix one shot did not carry the rules for what a stage may hold. It now shares them with scene planning, whose own request is unchanged word for word. A single movement or mark that cannot be drawn is left out and reported, not the whole answer. The five refused answers, replayed, are all usable.
