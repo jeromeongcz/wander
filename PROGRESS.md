@@ -1,3 +1,10 @@
+## 2026-12-24: Scripts that raise a question and answer it late (merged 2026-12-24)
+
+- The request that writes the script now asks for an opening question or strange detail, a new question in each scene before the last, the main answer near the end, and every important question answered unless the brief asks for a cliffhanger.
+- The story structure of the brief is kept, and an opening, pacing or ending the brief asks for comes first. Calm, educational and young children's stories get gentle curiosity. Nothing may be invented or misleading.
+- No new setting and no extra AI request. It counts for new and regenerated scripts; saved scripts do not change. The request is about 0.7 KB longer, within the same 28 KB limit.
+- Compared with a real AI (Claude Sonnet 5.6, low reasoning): three invented 60-second ideas, one script each with and without the rule. Openings were already good without it; the mystery and drama gained turns in the middle. Not checked: longer videos, factual stories, other providers, and a finished video.
+
 ## 2026-12-24: Review fixes for clothing designs (merged 2026-12-24)
 
 - Words: "dressed in", "dress shirt", "on top of" and "investor" no longer count as a dress, a top or a vest, and "no jacket" or "instead of a jacket" is not worn. A trouser colour nobody named stays the story's, and a T-shirt on somebody the story puts in a dress comes with a skirt or trousers.
