@@ -64,5 +64,6 @@ test('captions for an activated shot are drawn over its clip while the cue is on
   const inside=darkest(Math.floor(1.0*24)), outside=darkest(Math.floor(2.5*24));
   assert.ok(inside<120,`the caption box is drawn while the cue is on (darkest ${inside})`);
   assert.ok(outside>200,`no caption outside the cue (darkest ${outside})`);
+  assert.match(result.srt,/00:00:00,500 --> 00:00:01,500\r?\nHello there/,'a captioned render also brings its subtitle file');
 });
 

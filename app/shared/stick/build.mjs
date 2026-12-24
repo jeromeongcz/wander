@@ -38,7 +38,9 @@ export const drawsPeople=style=>!!casts[style];
 function storyPerson(designs,id,design){
   const place=Math.max(0,designs.cast?.indexOf(id)??0),look={...(designs.people?.[id]??storyLook({name:id},place))},pick=designs.looks?.[id];
   if(Number.isInteger(pick))Object.assign(look,[{cut:look.fem?'bob':'messy'},{cut:'long'},{cut:'bun'},{cut:'ponytail'},{cut:'cap'},{glasses:true}][pick]);
-  if(design)Object.assign(look,{skin:design.skin,shoe:design.footColor},design.torso[0]?{topColor:design.torso[0].color}:{},(design.hairBack[0]??design.hairFront[0])?{hair:(design.hairBack[0]??design.hairFront[0]).color}:{});
+  // A design may start with the bare neck; the top is the first shape that is not skin.
+  const top=design?.torso.find(shape=>shape.color!==design.skin);
+  if(design)Object.assign(look,{skin:design.skin,shoe:design.footColor},top?{topColor:top.color}:{},(design.hairBack[0]??design.hairFront[0])?{hair:(design.hairBack[0]??design.hairFront[0]).color}:{});
   return look;
 }
 const settings={

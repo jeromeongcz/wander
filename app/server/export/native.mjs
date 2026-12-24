@@ -19,11 +19,12 @@ const gsap=join(root,'node_modules','gsap','dist','gsap.min.js');
 const fail=(m)=>new CreativeError(422,m,'render');
 const env=()=>cleanEnvironment();
 
-export function operation(bin,args,{cwd,signal,onLine,environment=env(),timeout=30*60_000,withLog=false}={}){
+// idle: the limit counts from the last output, so a long render that still reports progress is never cut off.
+export function operation(bin,args,{cwd,signal,onLine,environment=env(),timeout=30*60_000,idle=false,withLog=false}={}){
   return new Promise((resolve,reject)=>{
-    const controller=AbortSignal.timeout(timeout);
-    const stop=signal?AbortSignal.any([signal,controller]):controller;
-    if(stop.aborted){reject(fail('Rendering cancelled.'));return;}
+    const limit=new AbortController(),clock=setTimeout(()=>limit.abort(),timeout).unref();
+    const stop=signal?AbortSignal.any([signal,limit.signal]):limit.signal;
+    if(stop.aborted){clearTimeout(clock);reject(fail('Rendering cancelled.'));return;}
     const group=process.platform!=='win32';
     const p=spawn(bin,args,{cwd,env:environment,detached:group,shell:false,stdio:['ignore','pipe','pipe']});
     let buf='',out='', lines='',timer;
@@ -33,16 +34,17 @@ export function operation(bin,args,{cwd,signal,onLine,environment=env(),timeout=
     const abort=()=>{terminate('SIGTERM');timer=setTimeout(()=>terminate('SIGKILL'),2500);timer.unref();};
     stop.addEventListener('abort',abort,{once:true});
     p.stdout.on('data',data=>{
+      if(idle&&!stop.aborted)clock.refresh();
       buf+=data;
       if(out.length<1_000_000)out+=data;
       let i;while((i=buf.indexOf('\n'))>=0){onLine?.(buf.slice(0,i));buf=buf.slice(i+1);}
       if(buf.length>200_000)buf='';
     });
     p.stderr.on('data',data=>{if(lines.length<logLimit)lines+=data.toString().slice(0,logLimit-lines.length);});
-    p.once('error',()=>{stop.removeEventListener('abort',abort);clearTimeout(timer);reject(fail('Install the local HyperFrames prerequisites (Chromium and FFmpeg/FFprobe).'));});
+    p.once('error',()=>{stop.removeEventListener('abort',abort);clearTimeout(timer);clearTimeout(clock);reject(fail('Install the local HyperFrames prerequisites (Chromium and FFmpeg/FFprobe).'));});
     p.once('close',code=>{
-      stop.removeEventListener('abort',abort);clearTimeout(timer);
-      if(stop.aborted)reject(fail(signal?.aborted?'Rendering cancelled.':'Local export exceeded its time limit.'));
+      stop.removeEventListener('abort',abort);clearTimeout(timer);clearTimeout(clock);
+      if(stop.aborted)reject(fail(signal?.aborted?'Rendering cancelled.':idle?'The renderer stopped responding.':'Local export exceeded its time limit.'));
       else if(code===0)resolve(withLog?{out,log:lines}:out);
       else if(/low disk space|ENOSPC|no space left on device/i.test(out+lines))reject(fail('Not enough free disk space for rendering. Free space on the workspace and temporary-file drives, then retry. HyperFrames requires at least 1 GB free before rendering.'));
       else if(/browser|chrome|chromium/i.test(out+lines))reject(fail('HyperFrames could not use Chromium. Check HYPERFRAMES_BROWSER_PATH on the server.'));
@@ -240,7 +242,7 @@ export async function renderNative(snapshot,{dir,media,signal,progress}){
   if(timed.duration>600)throw fail('Export up to 10 minutes at a time.');
   const subtitles=snapshot.options.captions!=='off'?subtitleFile(timed.timeline):'';
   const captionCount=(subtitles.match(/ --> /g)||[]).length;
-  const srt=snapshot.options.captions==='srt'?subtitles:null;
+  const srt=snapshot.options.captions==='off'?null:subtitles;
   for(const s of timed.timeline){
     // A window of an animated shot keeps the shot's full animation length, so its camera moves as it does in the full shot.
     s.motion.seconds=s.animationSeconds??s.seconds;
@@ -339,7 +341,7 @@ ${mediaMarkup}
     XDG_CACHE_HOME:join(dir,'cache'),HYPERFRAMES_RENDER_LOCK_DIR:join(dirname(dir),'locks')};
   await operation(process.execPath,[cli,'lint','.'],{cwd:dir,signal,timeout:30_000,environment});
   await operation(process.execPath,[cli,'render','.','-o',destination,'--fps',String(fps),'--workers','1','--no-browser-gpu','--no-best-effort',
-    '--strict','--refuse-outside-files','--no-wait','--quality',snapshot.options.quality],{cwd:dir,signal,environment,onLine:line=>{
+    '--strict','--refuse-outside-files','--no-wait','--quality',snapshot.options.quality],{cwd:dir,signal,environment,idle:true,onLine:line=>{
     if(!line.startsWith('@hf-progress '))return;
     try{
       const event=JSON.parse(line.slice(13));

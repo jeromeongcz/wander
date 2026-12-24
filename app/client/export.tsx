@@ -5,10 +5,8 @@ import { Progress,type Work } from './progress.tsx';
 import { defaultExport } from '../shared/export.ts';
 import type { ExportOptions,ExportRecord } from '../shared/export.ts';
 import type { Project, Scene } from '../shared/model.ts';
-import { defaultCaptionStyle } from '../shared/export-look.ts';
 import { readTitles, writeTitles } from './title-settings.ts';
 import type { Titles } from './title-settings.ts';
-import type { CaptionStyle } from '../shared/export-look.ts';
 
 function ExportVideo({item}:{item:ExportRecord}){
   const [state,setState]=useState('loading');
@@ -81,15 +79,8 @@ export function ExportPanel({project,scenes,exports,globalBusy,refresh,timelineV
           <option value={24}>24 fps</option><option value={30}>30 fps</option></select></label>
         <label>Quality<select value={options.quality} onChange={e=>patch('quality',e.target.value as ExportOptions['quality'])}>
           <option value="draft">Draft</option><option value="looks">Cinematic</option><option value="delivery">High quality</option></select></label>
-        <label>Captions<select value={options.captions} onChange={e=>patch('captions',e.target.value as ExportOptions['captions'])}>
-          <option value="embedded">Embed if available</option><option value="srt">Separate SRT</option><option value="off">Off</option></select></label>
         <label>Scene cuts<select value={options.transition} onChange={e=>patch('transition',e.target.value as ExportOptions['transition'])}>
           <option>Cut</option><option>Dip to black</option></select></label>
-        <label>Caption size<select aria-label="Caption size" value={(options.captionStyle??defaultCaptionStyle).size} disabled={options.captions!=='embedded'} onChange={e=>patch('captionStyle',{...(options.captionStyle??defaultCaptionStyle),size:e.target.value as CaptionStyle['size']})}>
-          <option value="small">Small</option><option value="medium">Medium</option><option value="large">Large</option></select></label>
-        <label>Caption position<select aria-label="Caption position" value={(options.captionStyle??defaultCaptionStyle).position} disabled={options.captions!=='embedded'} onChange={e=>patch('captionStyle',{...(options.captionStyle??defaultCaptionStyle),position:e.target.value as CaptionStyle['position']})}>
-          <option value="bottom">Bottom</option><option value="top">Top</option></select></label>
-        <small className="muted">Shots with a caption style set in Scene Editor keep it; size and position here apply to the other shots.</small>
         <label>Intro title<input aria-label="Intro title" maxLength={120} placeholder="No intro" value={titles.intro.text} onChange={e=>patchTitle('intro',{...titles.intro,text:e.target.value})}/></label>
         <label>Intro seconds<input type="number" aria-label="Intro seconds" min={1} max={6} step={0.5} value={titles.intro.seconds} onChange={e=>patchTitle('intro',{...titles.intro,seconds:Math.min(6,Math.max(1,Number(e.target.value)||1))})}/></label>
         <label>Outro title<input aria-label="Outro title" maxLength={120} placeholder="No outro" value={titles.outro.text} onChange={e=>patchTitle('outro',{...titles.outro,text:e.target.value})}/></label>
