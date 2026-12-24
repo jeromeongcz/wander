@@ -6,7 +6,7 @@
 - A face out of the picture or behind something is reframed by the app without an AI request: aim at the person, step back, then make props smaller. The first framing that keeps the face in view is used.
 - No popup about single AI results while Create with AI is running; it handles them itself.
 - Checked on a copy of the real project with a stand-in AI: 52 of 52 shots approved and the export step reached. Not checked: the real AI with the new request, and the export of that project.
-- browser-audio-mixing failed once in seven runs on the merged volume fix; the reason was not captured.
+- browser-audio-mixing failed once in five runs of the volume fix; the reason was not captured.
 
 ## 2026-12-24: The preview follows the volume on an iPhone (merged 2026-12-24)
 
