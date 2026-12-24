@@ -1,4 +1,4 @@
-## 2026-12-24: Approve all shots and recordings at once (branch feature/approve-all, not merged)
+## 2026-12-24: Approve all shots and recordings at once (merged 2026-12-24)
 
 - Check shots has Approve all for the shots (after one question, without watching each) and for the recordings (without hearing each). Reviewing one by one stays as a second button. Only the versions on the list are approved; a shot that changed meanwhile is refused.
 - Fit every line automatically can now also give a long line more time from shots that have some to spare.
