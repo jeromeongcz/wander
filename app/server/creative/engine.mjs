@@ -998,7 +998,7 @@ export function createCreative({store,publish,adapters=createProviders(),seriesC
       throw error(409,'The brief, provider route or target changed. Start a new request from Creative Studio.');
     // Plain notes about what was fixed automatically in an AI answer; shown to the user with the result.
     const repairNotes=[];
-    const compileStage=(raw,baseline,selected,project=p)=>stage==='stick-design'?compileStickDesigns(raw,baseline.draft,design.ids,repairNotes):stage==='script'?compileNarrative(raw,baseline.draft,project,baseline.config,id):stage==='script-missing'?compileMissingNarrative(raw,baseline.draft,project,baseline.config,id):stage==='script-cutaways'?compileCutaways(raw,baseline.draft,project,baseline.config,id,cutawayCount):compileScene(raw,baseline.draft,selected,project,baseline.config,id,repairNotes);
+    const compileStage=(raw,baseline,selected,project=p)=>stage==='stick-design'?compileStickDesigns(raw,baseline.draft,design.ids,repairNotes,design):stage==='script'?compileNarrative(raw,baseline.draft,project,baseline.config,id):stage==='script-missing'?compileMissingNarrative(raw,baseline.draft,project,baseline.config,id):stage==='script-cutaways'?compileCutaways(raw,baseline.draft,project,baseline.config,id,cutawayCount):compileScene(raw,baseline.draft,selected,project,baseline.config,id,repairNotes);
     if(body.reuseSaved===true){
       if(!stage||batchIds&&batchIds.length>1)throw error(400,'Choose a single staged response to reuse.');
       const saved=get('SELECT result FROM creative_stage_cache WHERE key=? AND project_id=? AND stage=?',key,id,stage)

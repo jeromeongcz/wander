@@ -1,3 +1,10 @@
+## 2026-12-24: A design changes what somebody wears (branch feature/shirt-designs, not merged)
+
+- "Change tshirt design" was sent to the AI twice and nothing changed on screen: in the cartoon styles only the colour of a design's first clothing shape was used, and the kind of clothes always came from the story's words.
+- The kind of top, trousers or skirt now follows what the design itself says, and what the AI draws on the top is printed on it: stripes, a picture, a number or letters. The AI is told so. Prints show only for designs made from now on; older ones look as they were approved.
+- What a person asked for was never saved with the design on a normal run, so "You asked" stayed empty and the next drawing did not know it. It is saved now.
+- On the real projects only one unapproved design changes (a jacket becomes the T-shirt that was asked for). Checked with designs made by hand in both cartoon styles; no real AI answer yet.
+
 ## 2026-12-24: People in a story look different from each other (merged 2026-12-24)
 
 - In the second Filipino story four relatives came out as the same boy twice and the same woman twice, though they were described differently.

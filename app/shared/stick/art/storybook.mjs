@@ -1,6 +1,6 @@
 /** Storybook Cartoon people: full arms and legs, clothes, hair and faces drawn from what the story says about them.
  * They move on the same skeleton as every other figure, with proportions of their own (`storyBody`). */
-import {jsx,Oval,Poly,Capsule} from './runtime.mjs';
+import {jsx,Oval,Poly,Capsule,Words} from './runtime.mjs';
 import {rigPose} from '../rig.mjs';
 import {mix} from '../motion.mjs';
 import {storyLook} from '../hints.mjs';
@@ -158,16 +158,25 @@ function face(look,pose){
 }
 
 
+/** One shape of a print, kept inside the cloth. */
+function printed({type,points:p,color,width,text},w){
+  const X=x=>Math.max(-.46,Math.min(.46,x))*.98*w,Y=y=>Math.max(.03,Math.min(.77,y))*1.36;
+  if(type==='ellipse')return oval(X(p[0]),Y(p[1]),Math.min(Math.abs(p[2]),.46-Math.abs(p[0])+.02)*.98*w,Math.abs(p[3])*1.36,color);
+  if(type==='text')return z=>jsx(Words,{x:X((p[0]+p[2])/2),y:Y((p[1]+p[3])/2),z,w:Math.abs(X(p[2])-X(p[0])),h:Math.abs(Y(p[3])-Y(p[1])),text,c:color});
+  const at=type==='rect'?[[p[0],p[1]],[p[2],p[1]],[p[2],p[3]],[p[0],p[3]]]:Array.from({length:p.length/2},(_,i)=>[p[i*2],p[i*2+1]]),points=at.map(([x,y])=>[X(x),Y(y)]);
+  return type==='line'?line(points,color,Math.max(.03,width||.03)):fill(points,color);
+}
 function torso(look,w,behind){
   const c=look.topColor,dark=tone(c,.8),{top}=look,body=[[-.47*w,1.06],[-.2,1.15],[.2,1.15],[.47*w,1.06],[.52*w,.62],[.46*w,-.02],[.2*w,-.1],[-.2*w,-.1],[-.46*w,-.02],[-.52*w,.62]];
   const out=[inked(body,c),fill([[.2*w,-.09],[.46*w,-.01],[.52*w,.6],[.46*w,1.04],[.34*w,.5]],dark,.55)];
   // A dress runs on into its skirt: no line across the waist.
   if(look.lower==='dress')out.push(fill([[-.43*w,.12],[.43*w,.12],[.45*w,-.17],[-.45*w,-.17]],c));
   if(behind)return out;
+  for(const s of look.print??[])out.push(printed(s,w));
   if(top==='blouse')out.push(inked([[-.15,1.14],[.02,.76],[.19,1.14]],look.skin,.03),inked([[-.2,1.18],[-.06,.88],[-.29,.95]],c,.03),inked([[.24,1.18],[.1,.88],[.33,.95]],c,.03),[.44,.2].map(y=>oval(.02,y,.04,.04,'#ffffff')));
   else if(top==='dress')out.push(inked([[-.18,1.13],[-.12,1],[.02,.93],[.15,1],[.21,1.13]],pale(c,.86),.03),line([[-.46*w,.16],[0,.08],[.46*w,.16]],dark,.1));
   else if(top==='coat')out.push(inked([[-.2,1.14],[-.12,-.06],[.16,-.06],[.23,1.14]],'#f2efe8',.03),inked([[-.24,1.18],[-.08,.42],[-.34,.8]],dark,.03),inked([[.27,1.18],[.13,.42],[.37,.8]],dark,.03));
-  else out.push(inked([[-.17,1.14],[-.11,1.04],[.02,.99],[.14,1.04],[.2,1.14]],look.skin,.045),inked([[.1,.66],[.38,.66],[.38,.42],[.24,.35],[.1,.42]],dark,.026));
+  else out.push(inked([[-.17,1.14],[-.11,1.04],[.02,.99],[.14,1.04],[.2,1.14]],look.skin,.045),look.print?null:inked([[.1,.66],[.38,.66],[.38,.42],[.24,.35],[.1,.42]],dark,.026));
   return out;
 }
 

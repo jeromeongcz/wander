@@ -34,6 +34,8 @@ export function cleanCharacters(input){
    mouth:{y:clamp(c.mouth?.y,-.75,-.15,-.42),width:clamp(c.mouth?.width,.08,.4,.2)},
    limbs:{upperArm:limb('upperArm'),forearm:limb('forearm'),thigh:limb('thigh'),shin:limb('shin')},
    hairBack:fit(cleanShapes(c.hairBack,20)),head:fit(head),hairFront:fit(cleanShapes(c.hairFront,20)),torso,
+   // Designs whose prints show carry a mark; older ones were made when only the first colour counted, and stay as approved.
+   ...(c.print===true?{print:true}:{}),
    // Left out when empty, so designs approved before faces had details stay approved.
    ...(list(c.face,10).length?{face:fit(cleanShapes(c.face,10))}:{})}];
  });

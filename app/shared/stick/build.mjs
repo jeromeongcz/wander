@@ -16,8 +16,9 @@ import {VariantEnvironment,VariantPerson} from './art/art-variant.mjs';
 import {StorybookPerson,storyBody,storyFrame,storyHead} from './art/storybook.mjs';
 import {StorytimePerson,timeBody,timeFrame} from './art/storytime.mjs';
 import {StoryRoom,StoryTable} from './art/story-room.mjs';
-import {storyLook} from './hints.mjs';
+import {storyLook,wornIn} from './hints.mjs';
 import {firstReady,readyLooks} from './ready-looks.mjs';
+import {printsOf} from './art/prints.mjs';
 import {objectPose,objectBounds,objectElements,seatPoint} from './objects.mjs';
 import {Mood} from './mood.mjs';
 import {interact} from './interactions.mjs';
@@ -38,6 +39,8 @@ export const drawsPeople=style=>!!casts[style];
 /** How such a person looks: what the story says, a ready-made hairstyle if one was picked, and the colours of an AI design if there is one. */
 function storyPerson(designs,id,design){
   const place=Math.max(0,designs.cast?.indexOf(id)??0),look={...(designs.people?.[id]??storyLook({name:id},place))},pick=designs.looks?.[id];
+  // A design can put somebody in other clothes than the story did.
+  if(design)Object.assign(look,wornIn(design.description,look.fem));
   if(pick>=firstReady){
     Object.assign(look,readyLooks[pick-firstReady]?.look);
     // A man's look given to somebody in a dress or a skirt changes that too; the colours stay.
@@ -46,6 +49,8 @@ function storyPerson(designs,id,design){
   else if(Number.isInteger(pick))Object.assign(look,[{cut:look.fem?'bob':'messy'},{cut:'long'},{cut:'bun'},{cut:'ponytail'},{cut:'cap'},{glasses:true}][pick]);
   // A design may start with the bare neck; the top is the first shape that is not skin.
   const top=design?.torso.find(shape=>shape.color!==design.skin);
+  const print=design?printsOf(design,top):[];
+  if(print.length)Object.assign(look,{print,pattern:undefined});
   if(design)Object.assign(look,{skin:design.skin,shoe:design.footColor},top?{topColor:top.color}:{},(design.hairBack[0]??design.hairFront[0])?{hair:(design.hairBack[0]??design.hairFront[0]).color}:{});
   return look;
 }

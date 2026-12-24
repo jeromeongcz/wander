@@ -127,9 +127,18 @@ function head(look,pose,behind){
 }
 
 const cloth={flower:c=>({p:'flower',a:'#fff0b8',b:'#ffd3ec',size:.62}),stripe:()=>({p:'stripe',a:'#fff3e0',size:.44}),dots:()=>({p:'dots',a:'#fff3e0',size:.36}),check:()=>({p:'check',a:'#fff3e0',size:.34}),plaid:c=>({p:'plaid',a:light(c,.5),b:dark(c,.4),size:.6})};
+/** One shape of a print, from the design's top to this one: b is where the cloth ends. */
+function printed({type,points:p,color,width,text},w,b){
+  const X=x=>n(x*w*2.1),Y=y=>n(b-y*(b+.84)/.8),xy=(i)=>`${X(p[i])} ${Y(p[i+1])}`;
+  if(type==='ellipse')return E(X(p[0]),Y(p[1]),n(Math.abs(p[2])*w*2.1),n(Math.abs(p[3])*(b+.84)/.8),color);
+  if(type==='text'){const wide=Math.abs(p[2]-p[0])*w*2.1,tall=Math.abs(p[3]-p[1])*(b+.84)/.8;return {t:text,x:X((p[0]+p[2])/2),y:Y((p[1]+p[3])/2),size:n(tall*.95),bold:true,align:'center',base:'middle',max:n(wide),f:color};}
+  if(type==='rect')return P(`M${X(p[0])} ${Y(p[1])} L${X(p[2])} ${Y(p[1])} L${X(p[2])} ${Y(p[3])} L${X(p[0])} ${Y(p[3])} Z`,color);
+  const path='M'+Array.from({length:p.length/2},(_,i)=>xy(i*2)).join(' L');return type==='line'?P(path,undefined,color,n(Math.max(.03,(width||.03)*1.2))):P(path+' Z',color);
+}
 function torso(look,w,drop,behind){
   const c=look.topColor,g=L(-w,0,w,0,[0,dark(c,.2)],[.22,light(c,.2)],[.55,c],[1,dark(c,.36)]),b=drop,f=n,d=`M${f(-w*.74)} -.8 Q0 -.95 ${f(w*.74)} -.8 Q${f(w*1.02)} -.4 ${f(w*1.06)} ${f(b)} Q0 ${f(b+.07)} ${f(-w*1.06)} ${f(b)} Q${f(-w*1.02)} -.4 ${f(-w*.74)} -.8 Z`,out=[P(d,g,INK,W)],pat=cloth[look.pattern]?.(c);
   if(pat)out.push(P(d,pat),P(d,L(-w,0,w,0,[0,'#1a0a1c',.3],[.25,'#ffffff',.1],[.6,'#ffffff',0],[1,'#1a0a1c',.36])),P(d,undefined,INK,W));
+  if(look.print&&!behind)out.push({clip:d,g:look.print.map(s=>printed(s,w,b))},P(d,undefined,INK,W));
   out.push(P(`M${f(-w*.8)} -.42 Q${f(-w*.86)} 0 ${f(-w*.85)} ${f(b*.55)}`,undefined,'#ffffff',.045,.4));
   if(look.lower==='dress'||look.top==='coat')out.push(P(`M${f(-w*1.03)} ${f(b-.1)} Q0 ${f(b-.03)} ${f(w*1.03)} ${f(b-.1)}`,undefined,look.top==='coat'?dark(c,.3):light(c,.5),.035));
   if(behind)return out;
