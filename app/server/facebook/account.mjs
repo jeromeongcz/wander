@@ -24,17 +24,18 @@ export function createAccount({file,graph,origins,localOrigin,publish,now=Date.n
   const returnTo=()=>returns().includes(data.returnTo)?data.returnTo:returns()[0];
   const chosen=()=>data.pages?.find(p=>p.id===data.pageId)??null;
   /** Everything the browser may know. */
-  const status=()=>({configured:!!(data.appId&&data.appSecret),appId:data.appId??'',returnTo:returnTo(),returns:returns(),connected:!!data.userToken,expired:!!data.expired,expires:data.expires??null,
+  const status=()=>({configured:!!(data.appId&&data.appSecret),appId:data.appId??'',configId:data.configId??'',returnTo:returnTo(),returns:returns(),connected:!!data.userToken,expired:!!data.expired,expires:data.expires??null,
     page:chosen()?{id:chosen().id,name:chosen().name}:null,pages:(data.pages??[]).map(({id,name,category,canPost})=>({id,name,category,canPost})),
     socials:socialScopes.every(s=>data.granted?.includes(s)),missing:base.filter(s=>data.userToken&&data.granted&&!data.granted.includes(s)),problem:data.problem??null});
   async function setup(body){
-    const appId=String(body?.appId??'').trim(),secret=String(body?.appSecret??'').trim();
+    const appId=String(body?.appId??'').trim(),secret=String(body?.appSecret??'').trim(),configId=String(body?.configId??'').trim();
     if(!/^\d{5,25}$/.test(appId))throw fail(400,'The App ID is a number. Copy it from your app’s page on developers.facebook.com.');
     if(secret&&!/^[a-f0-9]{20,64}$/i.test(secret))throw fail(400,'That does not look like an App Secret. Copy it again from Basic settings.');
     if(!secret&&!(data.appSecret&&data.appId===appId))throw fail(400,'Enter the App Secret too.');
+    if(configId&&!/^\d{5,25}$/.test(configId))throw fail(400,'The Configuration ID is a number. Copy it from Facebook Login for Business, Configurations.');
     const picked=body.returnTo===undefined?returnTo():body.returnTo;if(!returns().includes(picked))throw fail(400,'Choose a return address from the list.');
     // Another app cannot use the old sign-in.
-    await save({...(data.appId===appId?data:{}),appId,appSecret:secret||data.appSecret,returnTo:picked});return status();
+    await save({...(data.appId===appId?data:{}),appId,appSecret:secret||data.appSecret,configId,returnTo:picked});return status();
   }
   function connect({socials=false}={}){
     if(!data.appId||!data.appSecret)throw fail(409,'Add your Facebook app details first.');
@@ -42,9 +43,9 @@ export function createAccount({file,graph,origins,localOrigin,publish,now=Date.n
     const state=randomBytes(24).toString('base64url'),redirect=returnTo();
     waiting.set(state,{until:now()+STATE_MS,redirect});
     const wanted=[...new Set([...base,...(socials||socialScopes.some(s=>data.granted?.includes(s))?socialScopes:[])])],url=new URL(graph.at.dialog+'/'+graph.version+'/dialog/oauth');
-    for(const [k,v] of Object.entries({client_id:data.appId,redirect_uri:redirect,state,response_type:'code',scope:wanted.join(','),
-      // Without this Facebook does not ask again for a permission that was declined before.
-      auth_type:'rerequest'}))url.searchParams.set(k,v);
+    for(const [k,v] of Object.entries({client_id:data.appId,redirect_uri:redirect,state,response_type:'code',
+      // Facebook Login for Business keeps the permissions in a configuration. The older login gets them as a list, and asks again for one that was declined.
+      ...(data.configId?{config_id:data.configId}:{scope:wanted.join(','),auth_type:'rerequest'})}))url.searchParams.set(k,v);
     return {url:url.href};
   }
   async function readPages(token){
@@ -83,7 +84,7 @@ export function createAccount({file,graph,origins,localOrigin,publish,now=Date.n
   }
   async function disconnect({forgetApp=false}={}){
     waiting.clear();
-    if(forgetApp){await writing;await rm(file,{force:true});data={};publish();}else await save({appId:data.appId,appSecret:data.appSecret,returnTo:data.returnTo});
+    if(forgetApp){await writing;await rm(file,{force:true});data={};publish();}else await save({appId:data.appId,appSecret:data.appSecret,configId:data.configId,returnTo:data.returnTo});
     return status();
   }
   /** The signed-in Page with its token, for server use only. */

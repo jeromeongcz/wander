@@ -1,3 +1,8 @@
+## 2026-12-24: Clear steps for setting up Facebook (branch fix/facebook-setup, not merged)
+
+- The setup window has six numbered steps with the names Meta uses now, links to the right pages, and each box beside the step it belongs to. It says that Meta shows "not found" to someone who is not logged in.
+- Apps that manage a Page use Facebook Login for Business, which wants a Configuration ID instead of a list of permissions. There is a box for it and the sign-in uses it. Steps are from Meta's pages; not tried with a real app yet.
+
 ## 2026-12-24: Publish & Export, Facebook and Socials (merged 2026-12-24)
 
 Specifications: docs/FACEBOOK-POSTING-PLAN.md and docs/SOCIALS-PLAN.md. **Nothing here has been tried on the real Facebook yet.** Everything about Facebook was checked with a stand-in Facebook on this computer (tests/helpers/fake-facebook.mjs), including in Chrome.
