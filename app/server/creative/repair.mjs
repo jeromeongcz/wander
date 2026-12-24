@@ -1,5 +1,6 @@
 import {safeBackground} from '../../shared/scene-plan-repair.ts';
 import {resolveIdentityAlias} from '../../shared/identity-reference-repair.ts';
+import {groupOf} from '../../shared/group-speaker.ts';
 import {CreativeError} from './providers.mjs';
 import {proposeFinalPoseTiming} from '../../shared/pose-timing-repair.ts';
 import { assetKinds, cameraMoves } from '../../shared/creative-v2.ts';
@@ -45,12 +46,15 @@ export function repairPlanReferences(raw){
     const matches=out.characters.filter(c=>[c.name,c.identity?.id].some(alias=>typeof alias==='string'&&alias.trim().toLowerCase()===key));
     return matches.length===1?matches[0].name:value;
   };
+  const together=(value,cast)=>typeof value==='string'&&resolve(value)===value?groupOf(value,out.characters.map(c=>c.name).filter(name=>typeof name==='string'),cast):[];
   for(const scene of out.scenes){
     if(!Array.isArray(scene.characters)||!Array.isArray(scene.dialogue))continue;
-    scene.characters=[...new Set(scene.characters.map(resolve))];
+    scene.characters=[...new Set(scene.characters.flatMap(value=>{const group=together(value,[]);return group.length?group:[resolve(value)];}))];
     for(const line of scene.dialogue){
       if(!line||typeof line.speaker!=='string')continue;
-      const speaker=resolve(line.speaker).trim();
+      // A line has one voice, so the first of them says a line they share; the others are in the scene.
+      const group=together(line.speaker,scene.characters),speaker=group[0]??resolve(line.speaker).trim();
+      for(const name of group)if(!scene.characters.includes(name)&&scene.characters.length<12)scene.characters.push(name);
       if(!speaker||speaker.length>70||speaker.includes('\0'))continue;
       if(!out.characters.some(c=>c.name===speaker)){
         if(out.characters.length>=12)continue;
