@@ -8,6 +8,8 @@ const fail=(status,message)=>new FacebookError(status,message);
 const base=['pages_show_list','pages_read_engagement','pages_manage_posts'];
 export const socialScopes=['read_insights','pages_read_user_content','pages_manage_engagement'];
 const STATE_MS=10*60_000;
+/** What the browser is told when it may know nothing. */
+export const blankStatus={configured:false,appId:'',configId:'',returnTo:'',returns:[],connected:false,expired:false,expires:null,page:null,pages:[],socials:false,missing:[],problem:null};
 
 export function createAccount({file,graph,origins,localOrigin,publish,now=Date.now}){
   let data={};try{data=JSON.parse(readFileSync(file,'utf8'));}catch{/* Not set up yet. */}

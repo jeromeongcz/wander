@@ -1,6 +1,6 @@
 import {join} from 'node:path';
 import {FacebookError,createGraph,hosts} from './graph.mjs';
-import {createAccount} from './account.mjs';
+import {blankStatus,createAccount} from './account.mjs';
 import {createPosts} from './posts.mjs';
 import {createSocials} from './socials.mjs';
 import {openFacebookStore} from './store.mjs';
@@ -14,11 +14,14 @@ export function createFacebook({dir,store,origins,port,publish,jobs,notice,expor
   const account=createAccount({file:join(dir,'facebook.json'),graph,origins:[...origins],localOrigin:()=>'http://localhost:'+port(),publish});
   const posts=createPosts({db,graph,account,store,exporter,kits,facts,shotsOf,languageOf,timelineVersion,jobs,notice,publish,...options.posts});
   // The answers and the advice use the AI chosen for publishing, and only that one.
-  const ai={route:()=>creative.routeOf('publish'),ask:(prompt,schema,{route,confirmLimit}={})=>creative.askOnce('publish',prompt,schema,{route,confirmLimit:confirmLimit===true})};
+  const ai={route:()=>creative.routeOf('publish'),ask:(prompt,schema,{route,confirmLimit}={},signal)=>creative.askOnce('publish',prompt,schema,{route,confirmLimit:confirmLimit===true,signal})};
   const socials=createSocials({db,graph,account,posts,ai,jobs,notice,publish,...options.socials});
   async function disconnect(body){
     if(body?.confirm!==true)throw new FacebookError(400,'Confirm before disconnecting.');
-    await posts.close();socials.leavePage();const r=await account.disconnect({forgetApp:body.forgetApp===true});if(body.deleteData===true)db.forget();return r;
+    await posts.close();
+    // What is still being read would be written back after it was deleted.
+    await socials.halt();
+    try{socials.leavePage();const r=await account.disconnect({forgetApp:body.forgetApp===true});if(body.deleteData===true)db.forget();return r;}finally{socials.resume();}
   }
   const routes=[
     ['POST','setup',(b)=>account.setup(b)],['POST','connect',b=>account.connect(b)],['POST','page',async b=>{const before=account.status().page?.id,r=await account.choosePage(String(b.id??''));if(before!==r.page.id)socials.leavePage();return r;}],['POST','disconnect',disconnect],
@@ -44,8 +47,9 @@ export function createFacebook({dir,store,origins,port,publish,jobs,notice,expor
       if(locked(req))throw new FacebookError(403,'From another device this works only after a remote access token is set (WANDERER_REMOTE_TOKEN). Use WanderHub on its own computer, or set the token.');
       return found.run(req.method==='GET'?null:await body(),found.match,url.searchParams);
     },
-    status:()=>({...account.status(),posts:posts.list(),defaults:account.status().page?posts.defaults(account.status().page.id):null,notes:socials.notes()}),
-    cancel:posts.cancel,recover(){posts.recover();socials.recover();socials.begin();},tick:socials.tick,
+    /** Another device that is refused here learns nothing about the account or the posts either. */
+    status:req=>req&&locked(req)?{...blankStatus,posts:[],defaults:null,notes:[]}:{...account.status(),posts:posts.list(),defaults:account.status().page?posts.defaults(account.status().page.id):null,notes:socials.notes()},
+    cancel:job=>posts.cancel(job)||socials.cancel(job),usesProject:posts.usesProject,recover(){posts.recover();socials.recover();socials.begin();},tick:socials.tick,
     async close(){await posts.close();await socials.close();db.close();},
   };
 }

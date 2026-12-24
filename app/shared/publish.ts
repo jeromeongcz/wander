@@ -42,8 +42,10 @@ export function follow(old:PublishKit,next:PublishKit):PublishKit{
 }
 /** The exact text a Facebook post gets: the Facebook text, the Page's usual footer, credits and an AI note, with the hashtags last. */
 export function facebookPost(kit:PublishKit,{footer='',aiNote=false,extraTags=[]}:{footer?:string;aiNote?:boolean;extraTags?:string[]}={}){
-  const text=kit.platforms.facebook.text.trim(),[,body='',own='']=/^([^]*?)((?:\s*#[\p{L}\p{N}_]+)*)\s*$/u.exec(text)??[];
-  const tags=[...new Set([...own.trim().split(/\s+/),...extraTags].filter(Boolean))].join(' ');
+  // Only lines of nothing but hashtags at the end are the hashtags. "part #2" at the end of a sentence stays there.
+  const lines=kit.platforms.facebook.text.trim().split('\n');let end=lines.length;while(end&&/^\s*(?:#[\p{L}\p{N}_]+\s*)*$/u.test(lines[end-1]!))end--;
+  const body=lines.slice(0,end).join('\n'),used:string[]=body.match(/#[\p{L}\p{N}_]+/gu)??[];
+  const tags=[...new Set([...lines.slice(end).join(' ').split(/\s+/),...extraTags.filter(x=>!used.includes(x))].filter(Boolean))].join(' ');
   return [body.trim(),footer.trim(),kit.credits?.trim(),aiNote?'Made with AI':'',tags].filter(Boolean).join('\n\n');
 }
 export function localDraft(title:string,logline:string,kind:string,genre:string[],more:string[]=[]):PublishKit{
