@@ -1,4 +1,4 @@
-## 2026-12-24: Review fixes for clothing designs (on a branch, not merged)
+## 2026-12-24: Review fixes for clothing designs (merged 2026-12-24)
 
 - Words: "dressed in", "dress shirt", "on top of" and "investor" no longer count as a dress, a top or a vest, and "no jacket" or "instead of a jacket" is not worn. A trouser colour nobody named stays the story's, and a T-shirt on somebody the story puts in a dress comes with a skirt or trousers.
 - Older designs keep the clothes they were approved with, whatever their description says. The one real design whose jacket had become a T-shirt shows the jacket again until it is redrawn.
