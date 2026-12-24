@@ -22,19 +22,24 @@ const patterns=[[/flower|floral/,'flower'],[/strip/,'stripe'],[/dots?\b|polka/,'
 const detailed=/mess|uneven|tousl|spik|wild|comb|part|crew|buzz|cropp|curl|wav|frizz|quiff|pompadour|bowl|bang|fringe|braid|pixie|band|ribbon|bob\b/;
 // What a cut may become when somebody of the same kind already has it. Only cuts that keep to what the words say.
 const others={messy:['messy','side','crew','quiff','bowl'],long:['long','headband','fringe'],bob:['bob','pixie']};
-const tops=/blouse|t-?shirt|shirt|dress|gown|\btop\b|jacket|coat|sweater|cardigan|hoodie|polo|uniform|vest|barong|tunic/,shoes=/shoes?|sandals?|slippers?|boots?|sneakers?/;
-/** The clothes some words describe, already in English. */
-function garments(clothes,fem,place){
+// "Dressed in", "dress shirt", "on top of" and "investor" name no dress, top or vest.
+const dresses=/\b(?:sun|night|house)?dress(?:es)?\b(?![- ]shirt)|gown/,tops=new RegExp(dresses.source+/|blouse|shirt|(?<!\bon )\btop\b(?![- ]?knot| of)|jacket|coats?\b|sweater|cardigan|hoodie|\bpolo|uniform|\bvests?\b|barong|tunic/.source),lowers=/trousers|pants|jeans|slacks|leggings|shorts|skirt/;
+// "No jacket" and "instead of a jacket" name what is not worn.
+const kept=text=>text.replace(/\b(?:no|not|without|instead of|rather than)\b(?:(?! (?:but|and|with|in) )[^,.;])*/g,'');
+const shoes=/shoes?|sandals?|slippers?|boots?|sneakers?/;
+/** The clothes some words describe, already in English. A colour the words do not give is left out. */
+function garments(words,fem){
+  const clothes=kept(words);
   // "Damit" is a dress when a woman wears it, and otherwise just clothes.
-  const gown=fem&&!tops.test(clothes)&&/\bdamit\b/.test(clothes),topText=clause(clothes,gown?/\bdamit\b/:tops),lowText=clause(clothes,/trousers|pants|jeans|slacks|leggings|shorts|skirt/),full=gown||/dress|gown/.test(topText),pattern=/sleeve/.test(topText)?undefined:first(topText,patterns);
+  const gown=fem&&!tops.test(clothes)&&/\bdamit\b/.test(clothes),topText=clause(clothes,gown?/\bdamit\b/:tops),lowText=clause(clothes,lowers),full=gown||dresses.test(topText),pattern=/sleeve/.test(topText)?undefined:first(topText,patterns);
   return {top:/coat|jacket|cardigan|hoodie/.test(topText)?'coat':full?'dress':/blouse|polo|uniform|barong/.test(topText)||(fem&&/shirt\b/.test(topText)&&!/t-?shirt/.test(topText))?'blouse':'tee',topColor:first(topText,dyes)??null,
-    long:/long[- ]sleeve|sweater|jacket|coat|cardigan|hoodie|barong/.test(clothes),lower:full?'dress':/skirt/.test(lowText)?'skirt':/shorts/.test(lowText)?'shorts':'trousers',lowerColor:first(lowText,dyes)??['#2b4170','#474b55','#5a4636','#3f5a4a'][place%4],...(pattern?{pattern}:{})};
+    long:/long[- ]sleeve|sweater|jacket|coat|cardigan|hoodie|barong/.test(clothes),lower:full?'dress':/skirt/.test(lowText)?'skirt':/shorts/.test(lowText)?'shorts':'trousers',lowerColor:first(lowText,dyes),...(pattern?{pattern}:{})};
 }
 /** What a design says its person wears; empty when it says nothing about a top. */
 export function wornIn(description,fem){
-  const words=inEnglish(description).toLowerCase();if(!tops.test(words))return {};
-  const {top,long,lower,lowerColor,pattern}=garments(words,fem,0),low=/trousers|pants|jeans|slacks|leggings|shorts|skirt/.test(words)||lower==='dress';
-  return {top,long,pattern,...(low?{lower,lowerColor}:{})};
+  const words=kept(inEnglish(description).toLowerCase());if(!tops.test(words))return {};
+  const {top,long,lower,lowerColor,pattern}=garments(words,fem);
+  return {top,long,pattern,...(lowers.test(words)||lower==='dress'?{lower}:{}),...(lowerColor?{lowerColor}:{})};
 }
 export function storyLook(character,place=0){
   const f=character?.identity?.fields??{},read=k=>inEnglish(f[k]).toLowerCase(),told=inEnglish(character?.description).toLowerCase(),hairText=read('Hair'),clothes=read('Clothing'),faceText=read('Facial characteristics'),bodyText=read('Physical appearance'),all=[told,faceText,bodyText,hairText,clothes].join('. ').toLowerCase();
@@ -48,12 +53,12 @@ export function storyLook(character,place=0){
   const own=fem?/braid/.test(hairText)?'braids':/pixie/.test(hairText)?'pixie':/headband|hairband|ribbon/.test(hairText)?'headband':/bangs|fringe/.test(hairText)&&style==='long'?'fringe':/wav/.test(hairText)&&style==='long'?'wavy':/flower/.test(hairText)?'flower':null:/quiff|pompadour/.test(hairText)?'quiff':/bowl cut/.test(hairText)?'bowl':/mohawk/.test(hairText)?'mohawk':/\bbun\b|top ?knot/.test(hairText)?'manbun':/shoulder/.test(hairText)?'shoulder':null;
   const hat=/headscarf|head scarf|hijab|\bveil\b/.test(hairText+' '+clothes)&&fem?'headscarf':/straw hat/.test(clothes)?'strawhat':/beanie/.test(clothes)?'beanie':null;
   const cut=hat??(bald?'bald':style==='cap'?'cap':own??(['bun','ponytail','long'].includes(style)?style:curly||(style==='short'&&fem&&age>=50)?'curly':style==='short'?fem?'bob':short:plain));
-  const {pattern,...worn}=garments(clothes,fem,place),shoeText=clause(clothes,shoes);
+  const {pattern,...worn}=garments(clothes,fem),shoeText=clause(clothes,shoes);
   // "No beard or moustache" names both and means neither.
   const present=all.replace(/\b(no|without)\b(?:(?! but )[^,.;])*/g,''),has=word=>word.test(present)&&!/no facial hair|clean-shaven/.test(all);
   return {fem,old:age>=55,child:age<=12,cut,hair:seen.hair??['#231e2a','#4a2f22','#2b2233','#6b3f24'][place%4],skin:first(clause(faceText+','+bodyText,/skin|complexion/),skins)??'#e3b48c',
     build:/stocky|heavy|plump|chubby|\bfat\b|large|round body/.test(bodyText)?1.17:/broad|muscular|strong/.test(bodyText)?1.1:/slim|thin|slender|petite|lean/.test(bodyText)?.96:1.02,
-    ...worn,
+    ...worn,lowerColor:worn.lowerColor??['#2b4170','#474b55','#5a4636','#3f5a4a'][place%4],
     shoe:first(shoeText,dyes)??(fem?'#3a3038':'#6f4a30'),mole:/\bmole\b/.test(present),glasses:/glasses|spectacles/.test(present),beard:has(/\bbeard/),moustache:has(/moustache|mustache|bigote/),
     ...(pattern?{pattern}:{}),...(/(?:stripe|line|wrinkle|crow)[^,.;]*eye/.test(faceText)?{lines:true}:{})};
 }

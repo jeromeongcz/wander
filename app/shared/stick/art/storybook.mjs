@@ -4,6 +4,7 @@ import {jsx,Oval,Poly,Capsule,Words} from './runtime.mjs';
 import {rigPose} from '../rig.mjs';
 import {mix} from '../motion.mjs';
 import {storyLook} from '../hints.mjs';
+import {stretch} from './prints.mjs';
 import {comicMood,cuts,cutColors,petals,TIE} from './cuts.mjs';
 
 const INK='#3a2a2a',EDGE=.05;
@@ -159,9 +160,10 @@ function face(look,pose){
 
 
 /** One shape of a print, kept inside the cloth. */
-function printed({type,points:p,color,width,text},w){
-  const X=x=>Math.max(-.46,Math.min(.46,x))*.98*w,Y=y=>Math.max(.03,Math.min(.77,y))*1.36;
-  if(type==='ellipse')return oval(X(p[0]),Y(p[1]),Math.min(Math.abs(p[2]),.46-Math.abs(p[0])+.02)*.98*w,Math.abs(p[3])*1.36,color);
+function printed(shape,w){
+  const {type,points:p,color,width,text}=shape,{k,y:up}=stretch(shape,.98*w,1.36);
+  const X=x=>Math.max(-.46,Math.min(.46,x))*.98*w,Y=y=>up(Math.max(.03,Math.min(.77,y)));
+  if(type==='ellipse')return oval(X(p[0]),Y(p[1]),Math.min(Math.abs(p[2]),.46-Math.abs(p[0])+.02)*.98*w,Math.abs(p[3])*k,color);
   if(type==='text')return z=>jsx(Words,{x:X((p[0]+p[2])/2),y:Y((p[1]+p[3])/2),z,w:Math.abs(X(p[2])-X(p[0])),h:Math.abs(Y(p[3])-Y(p[1])),text,c:color});
   const at=type==='rect'?[[p[0],p[1]],[p[2],p[1]],[p[2],p[3]],[p[0],p[3]]]:Array.from({length:p.length/2},(_,i)=>[p[i*2],p[i*2+1]]),points=at.map(([x,y])=>[X(x),Y(y)]);
   return type==='line'?line(points,color,Math.max(.03,width||.03)):fill(points,color);
@@ -175,6 +177,8 @@ function torso(look,w,behind){
   for(const s of look.print??[])out.push(printed(s,w));
   if(top==='blouse')out.push(inked([[-.15,1.14],[.02,.76],[.19,1.14]],look.skin,.03),inked([[-.2,1.18],[-.06,.88],[-.29,.95]],c,.03),inked([[.24,1.18],[.1,.88],[.33,.95]],c,.03),[.44,.2].map(y=>oval(.02,y,.04,.04,'#ffffff')));
   else if(top==='dress')out.push(inked([[-.18,1.13],[-.12,1],[.02,.93],[.15,1],[.21,1.13]],pale(c,.86),.03),line([[-.46*w,.16],[0,.08],[.46*w,.16]],dark,.1));
+  // A print needs the front closed: an open one shows the shirt below it.
+  else if(top==='coat'&&look.print)out.push(inked([[-.17,1.14],[-.11,1.04],[.02,.99],[.14,1.04],[.2,1.14]],look.skin,.045),inked([[-.2,1.18],[-.06,.9],[-.29,.95]],dark,.03),inked([[.24,1.18],[.1,.9],[.33,.95]],dark,.03));
   else if(top==='coat')out.push(inked([[-.2,1.14],[-.12,-.06],[.16,-.06],[.23,1.14]],'#f2efe8',.03),inked([[-.24,1.18],[-.08,.42],[-.34,.8]],dark,.03),inked([[.27,1.18],[.13,.42],[.37,.8]],dark,.03));
   else out.push(inked([[-.17,1.14],[-.11,1.04],[.02,.99],[.14,1.04],[.2,1.14]],look.skin,.045),look.print?null:inked([[.1,.66],[.38,.66],[.38,.42],[.24,.35],[.1,.42]],dark,.026));
   return out;

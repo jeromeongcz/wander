@@ -1,3 +1,11 @@
+## 2026-12-24: Review fixes for clothing designs (merged 2026-12-24)
+
+- Words: "dressed in", "dress shirt", "on top of" and "investor" no longer count as a dress, a top or a vest, and "no jacket" or "instead of a jacket" is not worn. A trouser colour nobody named stays the story's, and a T-shirt on somebody the story puts in a dress comes with a skirt or trousers.
+- Older designs keep the clothes they were approved with, whatever their description says. The one real design whose jacket had become a T-shirt shows the jacket again until it is redrawn.
+- Prints: round pictures stay round, a print on a jacket or hoodie is not hidden by an open front, and only designs made for a cartoon style are printed. Adjusting an older design without touching its clothes adds no print.
+- The AI is no longer asked for three clothing details where each one would be printed, and the References page says that a designed person's clothes come from the design.
+- Checked with designs made by hand, drawn in both cartoon styles; no real AI answer and no exported video yet.
+
 ## 2026-12-24: A design changes what somebody wears (merged 2026-12-24)
 
 - "Change tshirt design" was sent to the AI twice and nothing changed on screen: in the cartoon styles only the colour of a design's first clothing shape was used, and the kind of clothes always came from the story's words.
