@@ -10,7 +10,7 @@ import { createServer } from 'node:http';
 import { createReadStream } from 'node:fs';
 import { mkdir, open, readdir, readFile, rename, rm, stat, writeFile } from 'node:fs/promises';
 import { execFile } from 'node:child_process';
-import { probe } from './export/native.mjs';
+import { probe, makeTimeline } from './export/native.mjs';
 import { randomUUID } from 'node:crypto';
 import { extname, join, resolve, sep } from 'node:path';
 import { gzip, gzipSync } from 'node:zlib';
@@ -29,6 +29,7 @@ import { createMotion } from './motion.mjs';
 import { createArtwork } from './artwork/library.mjs';
 import { createCreative } from './creative/engine.mjs';
 import { createPublish, THUMB_MAX } from './publish.mjs';
+import { createFacebook } from './facebook/index.mjs';
 import { exportMark } from '../shared/watermark.ts';
 import { createGates } from './gates.mjs';
 import { createHeavyLock } from './heavy-lock.mjs';
@@ -162,7 +163,7 @@ function validSignature(header, mime) {
   })[mime]?.() ?? false;
 }
 
-export async function start({port=4318, dir=join(mainDir,'workspace'), development=false, creativeAdapters, renderer, remoteEnvironment=process.env, machineLock=false, requestLimits={total:5*60_000,idle:2*60_000,check:5_000}, recognizer: recognizerOverride, engine: engineOptions={}, engineManager: engineManagerOptions={}, cloneSpeech=null} = {}) {
+export async function start({port=4318, dir=join(mainDir,'workspace'), development=false, creativeAdapters, renderer, remoteEnvironment=process.env, machineLock=false, requestLimits={total:5*60_000,idle:2*60_000,check:5_000}, recognizer: recognizerOverride, engine: engineOptions={}, engineManager: engineManagerOptions={}, facebook: facebookOptions={}, cloneSpeech=null} = {}) {
   const remoteAccess=readRemoteAccess(remoteEnvironment);
   const remoteLogin=createRemoteLogin(remoteEnvironment,remoteAccess);
   const media = join(dir,'media');
@@ -240,6 +241,15 @@ export async function start({port=4318, dir=join(mainDir,'workspace'), developme
   const shotLook=createShotLook({store,creative,publish}),teaserPick=createTeaserPick({creative,sequences}),postWords=createPostWords({creative,store,sequences});
   const autoMusic=createAutoMusic({store,media,music,creative,publish});
   const autopilot=createAutopilot({store,creative,sequences,shotLook,teaserPick,exporter,gates,autoMusic,publish,watermark:id=>exportMark(publishKits.watermark(id)),withPage:createPageChecker({address:()=>`http://127.0.0.1:${addr.port}`})});
+  // What played when in a finished export, to say later at which scene viewers left.
+  const exportShots=(project,job)=>{
+    try{
+      const row=get('SELECT p.manifest,j.options FROM export_plans p JOIN export_jobs j ON j.id=p.job_id WHERE j.id=? AND j.project_id=?',job,project),manifest=JSON.parse(row.manifest),o=manifest.options;
+      return makeTimeline(manifest.scenes,o.fps,{lead:o.intro?.text?o.intro.seconds:0,tail:o.outro?.text?o.outro.seconds:0}).timeline.map((s,i)=>({title:s.teaser?'Teaser':s.sequence?.title??'Shot '+(i+1),start:s.start,seconds:s.seconds}));
+    }catch{return [];}
+  };
+  const facebook=createFacebook({dir,store,origins:remoteAccess.origins,port:()=>addr.port,publish,jobs:intakeJobs,notice,exporter,kits:publishKits,facts:postWords.facts,shotsOf:exportShots,languageOf:id=>creative.read(id).config.language,timelineVersion:id=>timeline.read(id).version,creative,
+    remoteLocked:req=>!remoteEnvironment.WANDERER_REMOTE_TOKEN?.trim()&&!trustedLocalRequest(req,addr.port),options:facebookOptions});
   store.exec(`CREATE TABLE IF NOT EXISTS scene_import_jobs(job_id TEXT PRIMARY KEY REFERENCES jobs(id));
     INSERT OR IGNORE INTO scene_import_jobs SELECT id FROM jobs WHERE stage IN ('Receiving file','Saving asset','Import failed','Import cancelled','Import interrupted')
       AND id NOT IN (SELECT job_id FROM sound_jobs);`);
@@ -253,7 +263,7 @@ export async function start({port=4318, dir=join(mainDir,'workspace'), developme
     ...creativeState,
     recoveryRequired:contentTransfers.recoveryRequired(),
     needsRestart:contentTransfers.needsRestart(),
-    motion:motion.list(),sound:sound.list(),exports:exp.items,timelines:timeline.list(),publish:publishKits.list(),gates:gates.list(),imagegen:{results:imagegen.stateResults(),requirements:requirements.list()},series:series.listAll(),
+    motion:motion.list(),sound:sound.list(),exports:exp.items,timelines:timeline.list(),publish:publishKits.list(),facebook:facebook.status(),gates:gates.list(),imagegen:{results:imagegen.stateResults(),requirements:requirements.list()},series:series.listAll(),
     library:artwork.list(),artLayers:artwork.layers(),autopilot:autopilot.list(),
     projects: all('SELECT * FROM projects ORDER BY updated DESC'),
     scenes: timeline.allScenes(),
@@ -436,6 +446,7 @@ export async function start({port=4318, dir=join(mainDir,'workspace'), developme
     if (!ready || closing) throw new Fault(503,'Studio is shutting down.');
     const access=requestAccess(req,addr.port,development,remoteAccess);
     if(access==='host')throw new Fault(403,'Use the local WanderHub address or a configured private HTTPS address.');
+    if(await facebook.callback(req,res))return;
     if(await remoteLogin(req,res,addr.port))return;
     if(access==='origin')throw new Fault(403,'Request is not from WanderHub.');
     const url=new URL(req.url,'http://127.0.0.1');
@@ -466,6 +477,10 @@ export async function start({port=4318, dir=join(mainDir,'workspace'), developme
     }
     const transferReport=idRoute('transfers','/report').exec(p);
     if(method==='GET'&&transferReport)return reply(res,200,transfers.report(transferReport[1]));
+    if(p.startsWith('/api/facebook/')){
+      const answer=await facebook.handle(req,url,()=>jsonBody(req,64_000));if(answer===undefined)throw new Fault(404,'Not found.');
+      return reply(res,200,answer);
+    }
     // Story Discovery: conversations that belong to no project. They are read here, never through the polled state.
     const talk=new RegExp(`^/api/discovery/conversations(?:/(${uuid})(/messages|/reply|/restore)?)?$`).exec(p);
     if(talk){
@@ -1233,7 +1248,7 @@ export async function start({port=4318, dir=join(mainDir,'workspace'), developme
     if(method==='POST'&&match)return reply(res,200,creative.recoverRejected(match[1],await jsonBody(req,2_500_000)));
     match=idRoute('jobs','/cancel').exec(p);
     if (method==='POST'&&match) {
-      if(contentTransfers.cancel(match[1])||transfers.cancel(match[1])||sequences.cancel(match[1])||creative.cancel(match[1])||replies.cancel(match[1])||storyDna.cancel(match[1])||artwork.cancel(match[1])||sound.cancel(match[1])||exporter.cancel(match[1])) return reply(res,202,{});
+      if(contentTransfers.cancel(match[1])||transfers.cancel(match[1])||sequences.cancel(match[1])||creative.cancel(match[1])||replies.cancel(match[1])||storyDna.cancel(match[1])||artwork.cancel(match[1])||sound.cancel(match[1])||exporter.cancel(match[1])||facebook.cancel(match[1])) return reply(res,202,{});
       const active=uploads.get(match[1]);
       if (!active || getJob(match[1])?.state!=='running') throw new Fault(409,'This import is no longer running.');
       active.cancelled=true;
@@ -1346,6 +1361,7 @@ export async function start({port=4318, dir=join(mainDir,'workspace'), developme
     replies.recover();
     storyDna.recover();
     if(!contentTransfers.recoveryRequired())await exporter.recover();
+    facebook.recover();
     ready=true;
   } catch (err) {
     if (server.listening) await new Promise(ok=>server.close(ok));
@@ -1359,7 +1375,7 @@ export async function start({port=4318, dir=join(mainDir,'workspace'), developme
       for (const res of streams) res.end();
       for (const active of uploads.values()) active.req.destroy();
       await new Promise((ok,fail)=>server.close(err=>err?fail(err):ok()));
-      await autopilot.close();
+      await autopilot.close();await facebook.close();
       await Promise.all([contentTransfers.close(),transfers.close(),creative.close(),replies?.close(),storyDna?.close(),artwork.close(),sound.close(),sequences.close(),exporter.close(),voiceEngines.close(),enhancer.close(),mixer.close(),audioLibrary.close()]);
       while (uploads.size) await new Promise(ok=>setTimeout(ok,10));
       store.close();

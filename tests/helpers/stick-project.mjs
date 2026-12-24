@@ -11,10 +11,11 @@ const box=color=>({type:'rect',color,points:[-1,0,1,2],width:.1,glow:false});
 const person=id=>({id,type:'human',head:[box('#aa8866')],torso:[box('#335577')]});
 
 /** The offline AI these projects are planned by. */
-export function stickAdapter({gate,shots=1,scenes=1,seconds=8,stageOf=stage=>stage,narration='',dialogue=[],others=[],described=false,onPrompt,onLook,onTeaser,onWords}={}){
+export function stickAdapter({gate,shots=1,scenes=1,seconds=8,stageOf=stage=>stage,narration='',dialogue=[],others=[],described=false,onPrompt,onLook,onTeaser,onWords,onAi}={}){
   return {catalog:async()=>[{id:'fixture',label:'Offline fixture',reasoning:['default']}],generate:async(_route,prompt,schema,_max,_signal,images)=>{
     onPrompt?.(prompt);
     if(schema.properties.shots?.items?.properties.continuity)return {result:await onLook(prompt,images),actualModel:'fixture',usage:{input:1,output:1,reasoning:null}};
+    if(schema.properties.sure||schema.properties.points)return {result:await onAi(prompt,schema),actualModel:'fixture',usage:{input:1,output:1,reasoning:null}};
     if(schema.properties.opening||schema.properties.hooks)return {result:await onWords(prompt,schema),actualModel:'fixture',usage:{input:1,output:1,reasoning:null}};
     if(schema.properties.shot?.type==='integer')return {result:await onTeaser(prompt),actualModel:'fixture',usage:{input:1,output:1,reasoning:null}};
     const reply=result=>({result,actualModel:'fixture',usage:{input:1,output:1,reasoning:null}});
@@ -32,10 +33,10 @@ export function stickAdapter({gate,shots=1,scenes=1,seconds=8,stageOf=stage=>sta
   }};
 }
 
-export async function stickProject(t,{gate,shots=1,world3d=null,stageOf=stage=>stage,narration='',dialogue=[],others=[],onPrompt,onLook,onTeaser,onWords,format='16:9',server:options={}}={}){
+export async function stickProject(t,{gate,shots=1,world3d=null,stageOf=stage=>stage,narration='',dialogue=[],others=[],onPrompt,onLook,onTeaser,onWords,onAi,format='16:9',server:options={}}={}){
   const dir=await mkdtemp(join(tmpdir(),'stick-project-'));
   const routes={default:{provider:'Codex',model:'fixture',reasoning:'default'},overrides:{}};
-  const adapter=stickAdapter({gate,shots,stageOf,narration,dialogue,others,onPrompt,onLook,onTeaser,onWords});
+  const adapter=stickAdapter({gate,shots,stageOf,narration,dialogue,others,onPrompt,onLook,onTeaser,onWords,onAi});
   const server=await start({port:0,dir,creativeAdapters:{Codex:adapter},...options});
   t.after(async()=>{await server.close();await rm(dir,{recursive:true,force:true})});
   const url=`http://127.0.0.1:${server.port}`,api=url+'/api';

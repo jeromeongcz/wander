@@ -1271,6 +1271,17 @@ export function createCreative({store,publish,adapters=createProviders(),seriesC
     })();
     return {id:job};
   }
+  /** One question that belongs to no project, with the AI chosen for that step and no other. The caller shows the progress. */
+  async function askOnce(process,prompt,schema,{signal=new AbortController().signal,route=routeOf(process),confirmLimit=false}={}){
+    if(!route)throw error(400,'Choose an AI in Settings first.');
+    if(JSON.stringify(route)!==JSON.stringify(routeOf(process)))throw error(409,'The AI choice changed. Check it and confirm again.');
+    const locked=get('SELECT provider FROM creative_limits WHERE provider=?',route.provider);
+    if(locked&&!confirmLimit)throw error(429,'Provider is paused after a usage limit. Explicitly confirm a new attempt in Settings.');
+    exactRoute(await catalog(route.provider),route);
+    if(locked)run('DELETE FROM creative_limits WHERE provider=?',route.provider);
+    try{const answer=await adapters[route.provider].generate(route,prompt,schema,null,signal,[]);signal.throwIfAborted();return answer.result;}
+    catch(e){if(e.code==='limit')run('INSERT OR REPLACE INTO creative_limits VALUES (?,?)',route.provider,now());throw e;}
+  }
   const routeOf=process=>routeFor(routes(),process)??null,reviewRoute=()=>routeOf('review');
   const jobOf=id=>get('SELECT id,state,stage,detail FROM creative_jobs WHERE id=?',id)??null;
   function suggestEffects(id,body={}){
@@ -1402,7 +1413,7 @@ export function createCreative({store,publish,adapters=createProviders(),seriesC
       }
     });
   }
-  return {routes,confirmScenePlans,approveScene,runReview,reviewRoute,routeOf,jobOf,responseHistory,responseDetail,responseRetention,suggestEffects,effectProposal,stats,read,catalog,verifyOpenRouterKey,signIn,saveRoutes,initialize,saveConfig,setArtwork,saveDraft:savedDraftWithSpeechCheck,timingRepair,speechRebalance,restoreReceipts,productionRepair,scopedProductionRepair,generate,approve,approveScript,unlockScript,confirmScenePlan,unlock,restore,recover,retry,recoverRejected,previewRejected,
+  return {routes,confirmScenePlans,approveScene,runReview,askOnce,reviewRoute,routeOf,jobOf,responseHistory,responseDetail,responseRetention,suggestEffects,effectProposal,stats,read,catalog,verifyOpenRouterKey,signIn,saveRoutes,initialize,saveConfig,setArtwork,saveDraft:savedDraftWithSpeechCheck,timingRepair,speechRebalance,restoreReceipts,productionRepair,scopedProductionRepair,generate,approve,approveScript,unlockScript,confirmScenePlan,unlock,restore,recover,retry,recoverRejected,previewRejected,
     clearLimit(provider){if(!providers.includes(provider))throw error(400,'Unknown provider.');run('DELETE FROM creative_limits WHERE provider=?',provider);publish();},
     mark(id){for(const table of ['creative_notices','timing_notices'])if(id)run('UPDATE '+table+' SET seen=1 WHERE id=?',id);else run('UPDATE '+table+' SET seen=1');},
     cancel(job){const s=active.get(job);if(!s)return false;s.controller.abort();return true;},
