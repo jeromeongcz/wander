@@ -1,4 +1,4 @@
-## 2026-12-24: What unlocks Video Production, as a checklist, and Check shots (branch feature/production-checklist, not merged)
+## 2026-12-24: What unlocks Video Production, as a checklist, and Check shots (merged 2026-12-24)
 
 - Video Production opens when every shot is approved. A shot can be approved once its references are approved, its sound is recorded, approved and fits, and its motion was watched. Four boxes above Scenes count references, recordings and shots with the same rule as the lock, say what is next, and open the right tab.
 - Scenes of an approved plan that already have shots no longer say Not planned; the lock never depended on that label.
