@@ -1,4 +1,4 @@
-## 2026-12-24: Clear steps for setting up Facebook (branch fix/facebook-setup, not merged)
+## 2026-12-24: Clear steps for setting up Facebook (merged 2026-12-24)
 
 - The setup window has six numbered steps with the names Meta uses now, links to the right pages, and each box beside the step it belongs to. It says that Meta shows "not found" to someone who is not logged in.
 - Apps that manage a Page use Facebook Login for Business, which wants a Configuration ID instead of a list of permissions. There is a box for it and the sign-in uses it. Steps are from Meta's pages; not tried with a real app yet.
