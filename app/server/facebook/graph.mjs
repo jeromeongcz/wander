@@ -19,6 +19,8 @@ export function graphError(status,body){
   if([4,17,32,341,613].includes(code)||code>=80000&&code<=80014)return new FacebookError(429,'Facebook says WanderHub asked too often. Wait a while before trying again.','limit',code);
   if(code===368)return new FacebookError(429,'Facebook has blocked this action for now. '+said,'limit',code);
   if(code===10||code>=200&&code<300)return new FacebookError(403,'Facebook did not allow this. '+said,'permission',code);
+  // A temporary fault on Facebook's side does not say whether the request was carried out.
+  if(e.is_transient||code===2||code===1&&status>=500)return new FacebookError(502,'Facebook had a temporary problem.','lost',code);
   // Without a Facebook error in the answer nobody can say what happened to the request.
   if(!body?.error&&status>=500)return new FacebookError(502,'Facebook did not give a clear answer.','lost');
   return new FacebookError(502,said?'Facebook refused: '+said:'Facebook refused the request.','rejected',code);

@@ -18,10 +18,10 @@ export function createFacebook({dir,store,origins,port,publish,jobs,notice,expor
   const socials=createSocials({db,graph,account,posts,ai,jobs,notice,publish,...options.socials});
   async function disconnect(body){
     if(body?.confirm!==true)throw new FacebookError(400,'Confirm before disconnecting.');
-    await posts.close();const r=await account.disconnect({forgetApp:body.forgetApp===true});if(body.deleteData===true)db.forget();return r;
+    await posts.close();socials.leavePage();const r=await account.disconnect({forgetApp:body.forgetApp===true});if(body.deleteData===true)db.forget();return r;
   }
   const routes=[
-    ['POST','setup',(b)=>account.setup(b)],['POST','connect',b=>account.connect(b)],['POST','page',b=>account.choosePage(String(b.id??''))],['POST','disconnect',disconnect],
+    ['POST','setup',(b)=>account.setup(b)],['POST','connect',b=>account.connect(b)],['POST','page',async b=>{const before=account.status().page?.id,r=await account.choosePage(String(b.id??''));if(before!==r.page.id)socials.leavePage();return r;}],['POST','disconnect',disconnect],
     ['GET','defaults',()=>posts.defaults(account.page().id)],['POST','defaults',b=>posts.saveDefaults(b)],
     ['GET','check/'+id,(_b,m,q)=>posts.check(m[1],q.get('kind')??undefined)],['POST','post',b=>posts.start(b)],['POST','posts/'+id+'/look',(_b,m)=>posts.lookAgain(m[1])],['POST','posts/'+id+'/not-posted',(_b,m)=>posts.notPosted(m[1])],
     ['GET','overview',()=>socials.overview()],['POST','refresh',b=>socials.refresh(b)],['POST','explain',b=>socials.explain(b)],['POST','notes',b=>socials.saveNote(b)],

@@ -171,7 +171,8 @@ ${JSON.stringify(facts)}`,adviceSchema,body));
   function send(id){
     const task=sending.then(async()=>{
       const o=item(id);if(!o||!['waiting','ask','failed','late'].includes(o.state))return o;
-      const page=account.page(o.page_id);change(id,{state:'sending',detail:null,due:Math.min(o.due??now(),now())});publish();
+      let page;try{page=account.page(o.page_id);}catch(e){change(id,{state:'failed',detail:e.message});publish();throw e;}
+      change(id,{state:'sending',detail:null,due:Math.min(o.due??now(),now())});publish();
       try{
         const r=await account.watch(()=>graph.call(target(o)+(o.kind==='share'?'/feed':'/comments'),{token:page.token,form:{message:o.text,...(o.kind==='share'?{link:o.link}:{})}}));
         sent(o,r.id);
@@ -257,6 +258,8 @@ ${JSON.stringify(facts)}`,adviceSchema,body));
   }
   const stopWaiting=why=>db.run("UPDATE outbox SET state='cancelled',detail=?,updated=? WHERE kind='auto' AND state IN ('waiting','ask')",why,now());
   function stopAuto(why){setAuto({...auto(),on:false,stopped:why});stopWaiting(why);announce('Automatic replies stopped',why);publish();}
+  /** Automatic replies were agreed to for one Page. Another Page, or signing out, starts from off. */
+  function leavePage(){if(auto().on)setAuto({...auto(),on:false,stopped:'You changed the Page.'});stopWaiting('You changed the Page.');lastComments=0;}
   const sentSince=at=>db.get("SELECT count(*) AS n FROM outbox WHERE kind='auto' AND state IN ('sent','check','sending') AND updated>?",at).n;
   /** Decides what happens with each new comment, once. */
   async function decide(){
@@ -358,7 +361,7 @@ ${JSON.stringify(facts)}`,adviceSchema,body));
   const shares=()=>{const s=account.status(),page=account.page();return {page:{id:page.id,name:page.name},pages:s.pages.filter(p=>p.id!==page.id),videos:videos(page.id).filter(v=>v.link).map(({id,title,link,created})=>({id,title,link,created})),
     done:db.all("SELECT * FROM outbox WHERE kind='share' ORDER BY created DESC LIMIT 50").map(o=>({...outView(o),pageName:s.pages.find(p=>p.id===o.page_id)?.name??'A Page',pageId:o.page_id}))};};
 
-  return {overview,refresh,explain,saveNote,notes:()=>db.setting('notes',[]),inbox,moderate,reply,suggest,schedule,outAction,saveAuto,share,shares,tick,
+  return {overview,refresh,explain,saveNote,notes:()=>db.setting('notes',[]),inbox,moderate,reply,suggest,schedule,outAction,saveAuto,share,shares,tick,leavePage,
     look(){need('pages_read_user_content');void tick({force:true});return {started:true};},
     recover(){db.run("UPDATE outbox SET state='check',detail='WanderHub was closed while sending. Looking for it on Facebook.' WHERE state='sending'");},
     begin(){timer=setInterval(()=>void tick(),every);timer.unref();

@@ -86,7 +86,7 @@ test('when the last answer is lost nothing is sent again, and the post is found 
   s.fb.state.fail['POST 100/videos']={once:true,lose:form=>s.fb.videos.push({id:'5555',page:'100',title:form.title,description:form.description,published:true,created_time:new Date().toISOString(),length:8})};
   assert.equal((await s.post()).status,200);const lost=await s.settled();assert.equal(lost.state,'check');assert.equal(s.fb.writes('/videos').length,1);
   await failed(s.post(),409,/already sent/);const found=await s.ok('posts/'+lost.id+'/look',{});assert.equal(found.state,'posted');assert.equal(s.fb.writes('/videos').length,1);
-  s.fb.state.fail['POST 100/videos']={once:true,lose:()=>{}};await s.post(undefined,{again:true});const gone=await s.settled();
+  s.fb.state.fail['POST 100/videos']={once:true,code:2,message:'Service temporarily unavailable'};await s.post(undefined,{again:true});const gone=await s.settled();
   assert.equal((await s.ok('posts/'+gone.id+'/look',{})).state,'check');assert.equal((await s.ok('posts/'+gone.id+'/not-posted',{})).state,'failed');
 });
 test('a tall video goes out as a Reel with the AI answer; an ended sign-in asks to reconnect',async t=>{
@@ -129,6 +129,8 @@ test('automatic replies: only new comments, once per person, never on careful to
   assert.equal((await s.ok('inbox')).outbox.filter(o=>['waiting','ask'].includes(o.state)).length,0);
   await s.ok('auto',settings);s.time.skew+=30_000;s.fb.say(video,'part 5 na','906');await s.look();s.fb.state.fail['POST '+s.fb.comments.at(-1).id+'/comments']={code:368,message:'Blocked'};s.time.skew+=6*MIN;await s.look();
   const off=(await s.ok('inbox')).auto;assert.equal(off.on,false);assert.match(off.stopped,/blocked/i);
+  // Another Page starts from off, and a comment for a Page that is gone fails once.
+  await s.ok('auto',settings);await s.ok('page',{id:'200'});assert.equal((await s.ok('inbox')).auto.on,false);
 });
 test('AI replies: a stranger’s instructions change nothing, and unsure or unsafe answers go to a person',async t=>{
   const asked=[],s=await studio(t,{onAi:async prompt=>{asked.push(prompt);return /ignore your rules/.test(prompt)?{sure:true,reply:'Visit www.bad.example'}:/kanta/.test(prompt)?{sure:false,reply:'Hindi ko alam'}:{sure:true,reply:'Salamat po sa panonood!'};}});
