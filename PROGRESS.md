@@ -1,4 +1,4 @@
-## 2026-12-24: A teaser the AI picks, and a new Video Production page (branch feature/teaser, not merged)
+## 2026-12-24: A teaser the AI picks, and a new Video Production page (merged 2026-12-24)
 
 - One finished shot can play first, before the intro title and the story, in the whole-video preview of Video Production and in the export of the whole project. It is a copy: nothing is drawn, recorded or approved again. It ends in black. Its captions are in the SRT; the background music runs under it; Audio Mixing placements stay with the story.
 - "Let AI pick" sends one request with the story in words and the shots of 2 to 8 seconds that end within the first three quarters. An answer that names no such shot changes nothing. A person can choose any shot of up to 10 seconds or turn it off.
