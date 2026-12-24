@@ -6,5 +6,7 @@ const MALE_WORDS=/\b(he|him|his|man|men|boy|father|dad|uncle|grandfather|grandpa
 export function characterGender(character){
   const text=inEnglish([character?.name,character?.description,...Object.values(character?.identity?.fields??{})].filter(x=>typeof x==='string').join(' '));
   const female=(text.match(FEMALE_WORDS)??[]).length,male=(text.match(MALE_WORDS)??[]).length;
-  return female>male?'female':male>female?'male':null;
+  if(female!==male)return female>male?'female':'male';
+  // Nothing says so in words, but the clothes do.
+  return !female&&/\b(?:skirt|blouse|gown|dress(?! (?:shirt|shoes|pants)))\b/i.test(inEnglish(character?.identity?.fields?.Clothing))?'female':null;
 }

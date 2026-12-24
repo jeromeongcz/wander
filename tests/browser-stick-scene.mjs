@@ -43,6 +43,7 @@ test('a drawn shot is staged, played, reviewed and approved in Scene Production'
   await picker.getByRole('button',{name:'Use Bun'}).click();
   await card.getByText('ready-made',{exact:true}).waitFor();
   await card.getByRole('button',{name:'Choose for Mira'}).click();
+  assert.deepEqual(await picker.getByRole('tab').allInnerTexts(),['Ready-made','My library']);await picker.getByRole('tab',{name:'My library'}).click();
   await picker.getByRole('button',{name:'Use saved Mira'}).click();
   await card.getByText('draft',{exact:true}).waitFor();
   await references.getByRole('group',{name:'Forest'}).getByText('Environment',{exact:true}).waitFor();

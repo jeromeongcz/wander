@@ -17,6 +17,11 @@ export const castHints=characters=>Object.fromEntries((characters??[]).filter(c=
 const dyes=[[/\bteal|turquoise/,'#12998f'],[/navy|dark blue/,'#2b4170'],[/charcoal|dark gr[ae]y/,'#474b55'],[/orange/,'#f07b24'],[/purple|violet/,'#8347a8'],[/lavender|lilac/,'#a98bd0'],[/pink|rose/,'#e2718f'],[/maroon|burgundy|wine/,'#8b2f3f'],[/\bred\b|crimson/,'#cf3f3a'],[/yellow|mustard|gold/,'#e8b33a'],[/olive|khaki/,'#8a8a4a'],[/mint/,'#86c9a8'],[/green/,'#4b9460'],[/light blue|sky blue/,'#7db6dd'],[/blue|denim/,'#3f74b8'],[/black/,'#33303a'],[/gr[ae]y|silver/,'#8b8e98'],[/cream|beige|tan\b|ivory/,'#dcc79c'],[/brown/,'#80552f'],[/white/,'#f2efe8']];
 const skins=[[/\b(dark|deep|ebony)/,'#8a5a3c'],[/light brown|\btan|olive|morena|moreno|kayumanggi|caramel/,'#cf9768'],[/medium[- ]brown/,'#a56a45'],[/\bbrown/,'#b47a4e'],[/beige|(warm|medium|golden)(?![- ]brown)/,'#e6b88f'],[/fair|pale|light|porcelain/,'#f3cfae']];
 const clause=(text,words)=>text.split(/[,.;]| and | with /).find(part=>words.test(part))??'';
+// How the cloth of the top looks; the names are the patterns the figures can wear.
+const patterns=[[/flower|floral/,'flower'],[/strip/,'stripe'],[/dots?\b|polka/,'dots'],[/plaid|tartan/,'plaid'],[/check|gingham/,'check']];
+const detailed=/mess|uneven|tousl|spik|wild|comb|part|crew|buzz|cropp|curl|wav|frizz|quiff|pompadour|bowl|bang|fringe|braid|pixie|band|ribbon|bob\b/;
+// What a cut may become when somebody of the same kind already has it. Only cuts that keep to what the words say.
+const others={messy:['messy','side','crew','quiff','bowl'],long:['long','headband','fringe'],bob:['bob','pixie']};
 const tops=/blouse|t-?shirt|shirt|dress|gown|\btop\b|jacket|coat|sweater|cardigan|hoodie|polo|uniform|vest|barong|tunic/,shoes=/shoes?|sandals?|slippers?|boots?|sneakers?/;
 export function storyLook(character,place=0){
   const f=character?.identity?.fields??{},read=k=>inEnglish(f[k]).toLowerCase(),told=inEnglish(character?.description).toLowerCase(),hairText=read('Hair'),clothes=read('Clothing'),faceText=read('Facial characteristics'),bodyText=read('Physical appearance'),all=[told,faceText,bodyText,hairText,clothes].join('. ').toLowerCase();
@@ -25,14 +30,26 @@ export function storyLook(character,place=0){
   const decade=/(late|early|mid)?[- ]*\b([1-9])0s/.exec(read('Age')),age=decade?Number(decade[2])*10+({late:7,mid:5}[decade[1]]??2):Number.isFinite(years)?years:/elderly|\bold (wo)?man|grand(mother|father|ma|pa)|\blol[ao]\b/.test(ageText)?68:/\b(child|kid|boy|girl|toddler)\b/.test(ageText)?9:30;
   const curly=/curl|afro|frizz|wav|kulot/.test(hairText),bald=/\bbald|shaved head|no hair/.test(hairText);
   const plain=fem?['long','bob','bun','ponytail'][place%4]:'messy';
-  const cut=bald?'bald':style==='cap'?'cap':['bun','ponytail','long'].includes(style)?style:curly||(style==='short'&&fem&&age>=50)?'curly':style==='short'?fem?'bob':'messy':plain;
-  const topText=clause(clothes,tops),lowText=clause(clothes,/trousers|pants|jeans|slacks|leggings|shorts|skirt/),shoeText=clause(clothes,shoes),full=/dress|gown/.test(topText);
+  const short=/comb[^,.;]*side|side[- ]part/.test(hairText)?'side':/crew|buzz|cropp/.test(hairText)?'crew':'messy';
+  // A few looks a woman's words can ask for, before the plain ones.
+  const own=fem?/braid/.test(hairText)?'braids':/pixie/.test(hairText)?'pixie':/headband|hairband|ribbon/.test(hairText)?'headband':/bangs|fringe/.test(hairText)&&style==='long'?'fringe':/wav/.test(hairText)&&style==='long'?'wavy':/flower/.test(hairText)?'flower':null:/quiff|pompadour/.test(hairText)?'quiff':/bowl cut/.test(hairText)?'bowl':/mohawk/.test(hairText)?'mohawk':/\bbun\b|top ?knot/.test(hairText)?'manbun':/shoulder/.test(hairText)?'shoulder':null;
+  const hat=/headscarf|head scarf|hijab|\bveil\b/.test(hairText+' '+clothes)&&fem?'headscarf':/straw hat/.test(clothes)?'strawhat':/beanie/.test(clothes)?'beanie':null;
+  const cut=hat??(bald?'bald':style==='cap'?'cap':own??(['bun','ponytail','long'].includes(style)?style:curly||(style==='short'&&fem&&age>=50)?'curly':style==='short'?fem?'bob':short:plain));
+  // "Damit" is a dress when a woman wears it, and otherwise just clothes.
+  const gown=fem&&!tops.test(clothes)&&/\bdamit\b/.test(clothes),topText=clause(clothes,gown?/\bdamit\b/:tops),lowText=clause(clothes,/trousers|pants|jeans|slacks|leggings|shorts|skirt/),shoeText=clause(clothes,shoes),full=gown||/dress|gown/.test(topText),pattern=/sleeve/.test(topText)?undefined:first(topText,patterns);
   // "No beard or moustache" names both and means neither.
   const present=all.replace(/\b(no|without)\b(?:(?! but )[^,.;])*/g,''),has=word=>word.test(present)&&!/no facial hair|clean-shaven/.test(all);
   return {fem,old:age>=55,child:age<=12,cut,hair:seen.hair??['#231e2a','#4a2f22','#2b2233','#6b3f24'][place%4],skin:first(clause(faceText+','+bodyText,/skin|complexion/),skins)??'#e3b48c',
     build:/stocky|heavy|plump|chubby|\bfat\b|large|round body/.test(bodyText)?1.17:/broad|muscular|strong/.test(bodyText)?1.1:/slim|thin|slender|petite|lean/.test(bodyText)?.96:1.02,
     top:/coat|jacket|cardigan|hoodie/.test(topText)?'coat':full?'dress':/blouse|polo|uniform|barong/.test(topText)||(fem&&/shirt\b/.test(topText)&&!/t-?shirt/.test(topText))?'blouse':'tee',topColor:first(topText,dyes)??null,
     long:/long[- ]sleeve|sweater|jacket|coat|cardigan|hoodie|barong/.test(clothes),lower:full?'dress':/skirt/.test(lowText)?'skirt':/shorts/.test(lowText)?'shorts':'trousers',lowerColor:first(lowText,dyes)??['#2b4170','#474b55','#5a4636','#3f5a4a'][place%4],
-    shoe:first(shoeText,dyes)??(fem?'#3a3038':'#6f4a30'),mole:/\bmole\b/.test(present),glasses:/glasses|spectacles/.test(present),beard:has(/\bbeard/),moustache:has(/moustache|mustache|bigote/)};
+    shoe:first(shoeText,dyes)??(fem?'#3a3038':'#6f4a30'),mole:/\bmole\b/.test(present),glasses:/glasses|spectacles/.test(present),beard:has(/\bbeard/),moustache:has(/moustache|mustache|bigote/),
+    ...(pattern?{pattern}:{}),...(/(?:stripe|line|wrinkle|crow)[^,.;]*eye/.test(faceText)?{lines:true}:{})};
 }
-export const storyPeople=characters=>Object.fromEntries((characters??[]).flatMap((c,i)=>c.identity?.id?[[c.identity.id,storyLook(c,i)]]:[]));
+export function storyPeople(characters){
+  const people=(characters??[]).flatMap((c,i)=>c.identity?.id?[{id:c.identity.id,look:storyLook(c,i),open:!detailed.test(inEnglish(c.identity.fields?.Hair).toLowerCase())}]:[]);
+  // Two people of the same kind whose hair is described no further would have the same head, so the next one gets another cut.
+  const open=p=>p.open&&others[p.look.cut],key=(look,cut=look.cut)=>[look.child,look.fem,cut].join(),taken=new Set(people.filter(p=>!open(p)).map(p=>key(p.look)));
+  for(const {look} of people.filter(open)){look.cut=others[look.cut].find(cut=>!taken.has(key(look,cut)))??look.cut;taken.add(key(look));}
+  return Object.fromEntries(people.map(p=>[p.id,p.look]));
+}

@@ -17,6 +17,7 @@ import {StorybookPerson,storyBody,storyFrame,storyHead} from './art/storybook.mj
 import {StorytimePerson,timeBody,timeFrame} from './art/storytime.mjs';
 import {StoryRoom,StoryTable} from './art/story-room.mjs';
 import {storyLook} from './hints.mjs';
+import {firstReady,readyLooks} from './ready-looks.mjs';
 import {objectPose,objectBounds,objectElements,seatPoint} from './objects.mjs';
 import {Mood} from './mood.mjs';
 import {interact} from './interactions.mjs';
@@ -37,7 +38,12 @@ export const drawsPeople=style=>!!casts[style];
 /** How such a person looks: what the story says, a ready-made hairstyle if one was picked, and the colours of an AI design if there is one. */
 function storyPerson(designs,id,design){
   const place=Math.max(0,designs.cast?.indexOf(id)??0),look={...(designs.people?.[id]??storyLook({name:id},place))},pick=designs.looks?.[id];
-  if(Number.isInteger(pick))Object.assign(look,[{cut:look.fem?'bob':'messy'},{cut:'long'},{cut:'bun'},{cut:'ponytail'},{cut:'cap'},{glasses:true}][pick]);
+  if(pick>=firstReady){
+    Object.assign(look,readyLooks[pick-firstReady]?.look);
+    // A man's look given to somebody in a dress or a skirt changes that too; the colours stay.
+    if(!look.fem&&['dress','skirt'].includes(look.lower))Object.assign(look,{lower:'trousers',top:look.top==='dress'?'tee':look.top});
+  }
+  else if(Number.isInteger(pick))Object.assign(look,[{cut:look.fem?'bob':'messy'},{cut:'long'},{cut:'bun'},{cut:'ponytail'},{cut:'cap'},{glasses:true}][pick]);
   // A design may start with the bare neck; the top is the first shape that is not skin.
   const top=design?.torso.find(shape=>shape.color!==design.skin);
   if(design)Object.assign(look,{skin:design.skin,shoe:design.footColor},top?{topColor:top.color}:{},(design.hairBack[0]??design.hairFront[0])?{hair:(design.hairBack[0]??design.hairFront[0]).color}:{});
@@ -80,7 +86,7 @@ export function buildStage(stage,designs,style,t,seconds,cues,w,h,figures=false,
   const actions=stage.actions??[];
   const objects=(stage.objects??[]).flatMap(object=>{const model=designs.models?.find(m=>m.id===object.model);return model?[{object,model,pose:objectPose(object,model,actions,t)}]:[]});
   const seated=new Map(objects.flatMap(({object,model,pose})=>(object.riders??[]).map(r=>[r.actor,seatPoint(object,model,pose,r.seat)])));
-  const actors=spread((stage.actors??[]).map((actor,i)=>({seed:i+1,...actor,look:designs.looks?.[actor.id]??(designs.hints?.[actor.id]?{...designs.hints[actor.id],place:designs.cast?.indexOf(actor.id)??-1}:designs.cast?.indexOf(actor.id)??-1),riding:seated.has(actor.id),head:heads[designs.characters?.find(c=>c.id===actor.id)?.type],...(lookOf(actor.id)?{frame:cast.frame}:{})})),actions);
+  const actors=spread((stage.actors??[]).map((actor,i)=>({seed:i+1,...actor,look:(designs.looks?.[actor.id]>=0?designs.looks[actor.id]%firstReady:undefined)??(designs.hints?.[actor.id]?{...designs.hints[actor.id],place:designs.cast?.indexOf(actor.id)??-1}:designs.cast?.indexOf(actor.id)??-1),riding:seated.has(actor.id),head:heads[designs.characters?.find(c=>c.id===actor.id)?.type],...(lookOf(actor.id)?{frame:cast.frame}:{})})),actions);
   const scene={duration:seconds,actors,actions,cues,objects:objects.map(({object,model})=>({id:object.id,...objectBounds(object,model,actions)})),camera:stage.camera,shot:stage.shot,focus:stage.focus,environment:stage.environment,effect:stage.effect,auto:stage.auto!==false,drift:painted&&stage.auto!==false,
     holding:(stage.props??[]).map(p=>p.holder).filter(Boolean)};
   scene.lines=linesOf(scene);
