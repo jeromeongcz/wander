@@ -21,7 +21,7 @@ const size = (bytes: number) => bytes >= 1024 ** 3 ? `${(bytes / 1024 ** 3).toFi
 const clock = (seconds: number) => `${Math.floor(seconds / 60)}:${String(Math.round(seconds % 60)).padStart(2, '0')}`;
 
 /** The audio library: add a recording or a video, watch it arrive, and keep or remove it. Files stay on this computer and are never changed. */
-export function AudioLibrary({ jobs, onChange, initialShow='all' }: { jobs: Job[]; onChange: () => void; initialShow?:'all'|'recordings'|'ai'|'enhanced' }) {
+export function AudioLibrary({ jobs, onChange, initialShow='all', adding, onTaken, onSending }: { jobs: Job[]; onChange: () => void; initialShow?:'all'|'recordings'|'ai'|'enhanced'; /** A file chosen with Add audio at the top of the page. */ adding: File | null; onTaken: () => void; onSending: (sending: boolean) => void }) {
   const [entries, setEntries] = useState<LibraryEntry[]>([]);
   const [search, setSearch] = useState('');
   const [show, setShow] = useState<'all' | 'recordings' | 'ai' | 'enhanced'>(initialShow);
@@ -33,7 +33,7 @@ export function AudioLibrary({ jobs, onChange, initialShow='all' }: { jobs: Job[
   const [confirming, setConfirming] = useState('');
   const [trimming, setTrimming] = useState('');
   const xhr = useRef<XMLHttpRequest | null>(null);
-  const input = useRef<HTMLInputElement>(null);
+  const taken = useRef<File | null>(null);
 
   const load = useCallback(async () => {
     try {
@@ -53,13 +53,14 @@ export function AudioLibrary({ jobs, onChange, initialShow='all' }: { jobs: Job[
     if (!/^(audio|video)\//.test(mime)) { setError('Choose an audio file (WAV, MP3, M4A, FLAC, OGG) or a video file (MP4, MOV, WebM).'); return; }
     const cap = video ? limits.videoMaxBytes : limits.audioMaxBytes;
     if (file.size > cap) { setError(`This ${video ? 'video' : 'recording'} is ${size(file.size)}. The limit is ${size(cap)}. You can raise it under Upload limits.`); return; }
-    setSending({ name: file.name, done: 0, total: file.size });
+    setSending({ name: file.name, done: 0, total: file.size }); onSending(true);
     try {
       await uploadLibraryFile(file, mime, Math.max(limits.audioMaxBytes, limits.videoMaxBytes), (done, total) => setSending({ name: file.name, done, total }), x => { xhr.current = x; });
       setNote(video ? `“${file.name}” was added. Its audio is being extracted as a separate file.` : `“${file.name}” was added.`);
     } catch (e) { setError(e instanceof Error ? e.message : 'The upload did not finish.'); }
-    finally { setSending(null); xhr.current = null; if (input.current) input.current.value = ''; await load(); onChange(); }
+    finally { setSending(null); onSending(false); xhr.current = null; await load(); onChange(); }
   };
+  useEffect(() => { if (!adding || !limits || taken.current === adding) return; taken.current = adding; onTaken(); void pick(adding); }, [adding, limits]);
   const saveLimits = async () => {
     setError(''); setNote('');
     try {
@@ -82,11 +83,7 @@ export function AudioLibrary({ jobs, onChange, initialShow='all' }: { jobs: Job[
   const sourceName = (id: string | null) => entries.find(e => e.id === id)?.name;
   return <div className="panel audio-library" aria-labelledby="audio-library-title">
     <h2 id="audio-library-title">{initialShow==='ai'?'Generated audio':'Recordings and videos'}</h2>
-    <p className="muted">Add your own recordings or videos. They are kept untouched on this computer. A video also gets its audio extracted as a separate file.{limits && ` Up to ${size(limits.audioMaxBytes)} for audio, ${size(limits.videoMaxBytes)} for video, ${Math.round(limits.maxDurationSeconds / 60)} minutes long.`}</p>
-    <div className="audio-pick">
-      <label className="file-button">Choose a recording or video
-        <input ref={input} type="file" aria-label="Choose a recording or video" disabled={!!sending || !limits} accept="audio/*,video/*,.wav,.mp3,.m4a,.flac,.ogg,.mp4,.mov,.webm" onChange={e => void pick(e.target.files?.[0])} /></label>
-    </div>
+    <p className="muted">Use Add audio at the top for your own recordings, music or videos. They are kept untouched on this computer. A video also gets its audio extracted as a separate file.{limits && ` Up to ${size(limits.audioMaxBytes)} for audio, ${size(limits.videoMaxBytes)} for video, ${Math.round(limits.maxDurationSeconds / 60)} minutes long.`}</p>
     {sending && <div className="audio-sending" role="status"><Progress label={`Uploading “${sending.name}”`} done={sending.done} total={sending.total} />
       <button type="button" onClick={() => xhr.current?.abort()}>Cancel upload</button></div>}
     {error && <p role="alert" className="audio-error">{error}</p>}
