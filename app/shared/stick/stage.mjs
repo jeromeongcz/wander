@@ -6,13 +6,15 @@ import {validateInserts,readability} from './inserts.mjs';
 import {transitionKinds} from './transitions.mjs';
 import {comicKinds} from './kinds.mjs';
 import {homeViews} from './ready-places.mjs';
+import {handKinds,workKinds} from './hands.mjs';
+export {handKinds,workKinds};
 
 export const environments=['village','room','forest','school','stage'];
 export const expressions=['smile','sad','fear','angry','surprised','cry','laugh','think','confused','tired','worried'];
-export const actionKinds=['idle','walk','run','turn','wave','point','nod','shrug','talk','blink',...expressions,'sit','stand','fly','jump','lie','give','hug','holdhands','push','look','pickup','putdown','open','write','drive','sail','path','custom'];
+export const actionKinds=['idle','walk','run','turn','wave','point','nod','shrug','talk','blink',...expressions,'sit','stand','fly','jump','lie','give','hug','holdhands','push','look','kneel',...handKinds,'drive','sail','path','custom'];
 const choices={environment:environments,camera:['static','track','pan','zoom'],shot:['wide','medium','close','shoulder'],time:['morning','day','sunset','night'],life:['still','gentle','lively'],transition:transitionKinds};
 export const minimum={walk:.45,run:.35,turn:.3,sit:.4,stand:.4,wave:.25,point:.2,shrug:.2,nod:.2,pickup:.8,putdown:.8,open:.8,write:1};
-const allowed={fly:['bird'],jump:['quadruped','bird'],lie:['quadruped','bird'],sit:['human','quadruped','bird'],stand:['human','quadruped','bird'],give:['human'],hug:['human'],holdhands:['human'],push:['human'],pickup:['human'],putdown:['human'],open:['human'],write:['human']};
+const allowed={fly:['bird'],jump:['human','quadruped','bird'],lie:['human','quadruped','bird'],kneel:['human'],sit:['human','quadruped','bird'],stand:['human','quadruped','bird'],give:['human'],hug:['human'],holdhands:['human'],push:['human'],...Object.fromEntries(handKinds.map(k=>[k,['human']]))};
 const objectKinds=['drive','sail','path','fly'];
 
 /** 3D world limits. Depth is in world units: 0 is the street line, larger is farther from the camera. Ignored when the 3D world is Off. */
@@ -102,7 +104,9 @@ export function validateStage(raw,{characterIds=[],characterTypes={},categories,
     if(a.kind==='path'&&!(list(a.points).length>=2&&a.points.length<=8&&a.points.every(p=>list(p).length===2&&p.every(Number.isFinite))))fail('path needs 2 to 8 points.');
     for(const partner of [['give','hug','holdhands','push'].includes(a.kind)?a.with??'':null])
       if(partner!==null&&(!cast.has(partner)||partner===a.subject))fail(`${a.kind} needs another character in the shot, not "${partner}".`);
-    if(['pickup','putdown','open','write'].includes(a.kind)&&!list(stage.props).some(p=>p.model===a.object))fail(`${a.kind} needs a prop from this shot, not "${a.object??''}".`);
+    // Work with the hands can also be done on a part of the drawn place, so a thing that is not here is no reason to lose the scene.
+    if(workKinds.includes(a.kind)){if(!list(stage.props).some(p=>p.model===a.object)){const thing=out.objects.find(o=>o.id===a.object||o.model===a.object);a={...a,object:thing?.id};if(!thing)delete a.object;}}
+    else if(handKinds.includes(a.kind)&&!list(stage.props).some(p=>p.model===a.object))fail(`${a.kind} needs a prop from this shot, not "${a.object??''}".`);
     if(a.kind==='custom'&&!movementIds.includes(a.movement))fail(`unknown movement "${a.movement}".`);
     if(a.targetDepth!==undefined){depth(a.targetDepth,`${a.subject}'s ${a.kind} targetDepth`);behindCamera(a.targetDepth,`${a.subject} at the end of ${a.kind}`);}
     return {...a,...(a.targetX!==undefined?{targetX:within(a.targetX,-12,12,0)}:{}),...(a.height!==undefined?{height:within(a.height,a.kind==='jump'?.2:0,a.kind==='jump'?2:6,1)}:{}),

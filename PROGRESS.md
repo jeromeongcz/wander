@@ -1,3 +1,18 @@
+## 2026-12-25: Hands touch what they work on, and people can bend, lie, jump and kneel (merged 2026-12-25)
+
+- New hand actions: eat, drink, stir, wipe, fix, tap and wear. The hand goes to the thing itself: food and cups go to the mouth, a helmet ends on the head. The AI is told to use these instead of inventing a movement, and they can be picked by hand in the scene editor.
+- If the AI names a thing that is not in the shot for one of these, the action still plays without it, and the scene is not lost.
+- Picking up and putting down: people bend to the floor, and the thing stays in the hand. Behind a table they lean only a little, so the face stays in view.
+- People can now lie (on a bed indoors, eyes closed unless they talk or feel something), jump and kneel. They get up before they walk.
+- Shrug, nod and turn are clearer. A turn without a direction goes the other way.
+- Close pictures of a hug, a hand-over, holding hands or a push keep both faces in the picture.
+- Hands that hold something at a table show above its edge, and a large held thing is kept below the face.
+- Fixed on the way: papers stood upright on the table instead of lying flat, and things with Filipino names (plato, baso, garapon, barya...) were left on the floor at full size. They now go on the table, hand-sized.
+- In the 3D world: lying, bending and jumping people are no longer cut off, a close hug shows both faces, and a held thing is no longer drawn from another action's saved picture.
+- It is done while drawing, so saved plans and approvals are untouched and an old video only needs a new export.
+- Checked: 47 moments from the real projects drawn before and after; the new actions as stills in Storytime, Cinematic Cartoon, Storybook Cartoon, Bold Line and the 3D world; types; 636 related tests pass on the finished code. 3 tests about deleting voice model files fail, and they fail the same way without this change. Two stored test pictures were redrawn on purpose, because a nod now moves the head.
+- Not checked: a new export (the owner asked for no export tests), the movement as moving video, and a new plan written by the AI with these actions.
+- Known: shots that are already planned with an invented movement keep it until their action is changed. A hat put on stays on for that shot only.
 ## 2026-12-25: People no longer hide each other, and the camera follows a rider (merged 2026-12-25)
 
 - Cause: the app keeps people apart, but left that out for a whole shot as soon as anybody in it walked, hugged or gave something. People were also layered in the order of the plan, so a child listed first stood behind the adults.

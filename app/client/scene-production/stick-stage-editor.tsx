@@ -1,6 +1,6 @@
 import {useEffect,useState} from 'react';
 import {ChevronDown,MapPin,Plus,Trash2,Users,Zap} from 'lucide-react';
-import {actionKinds,environments} from '../../shared/stick/stage.mjs';
+import {actionKinds,environments,handKinds,workKinds} from '../../shared/stick/stage.mjs';
 import {effectKinds} from '../../shared/stick/effects.mjs';
 import {resolveProps} from '../../shared/stick/props.mjs';
 import {hasScreen} from '../../shared/stick/phone-sides.mjs';
@@ -99,11 +99,11 @@ export function StickStageEditor({production,shot,onPreview,openActions=false}:{
         <summary><span><strong>{name(a.subject)} · {title(a.kind)}</strong><small>{a.start}s to {a.start+a.duration}s</small></span><ChevronDown size={20} aria-hidden="true"/></summary>
         <div className="stage-fields">
           {select('Who',a.subject,subjects,subject=>action(i,{subject}),name)}
-          {select('Action',a.kind,actionKinds,kind=>action(i,{kind,...(['pickup','putdown','open','write'].includes(kind)&&!a.object?{object:(stage.props?.[0] as {model?:string}|undefined)?.model}:{}),...(travels.includes(kind)?{targetX:a.targetX??0}:{})}))}
+          {select('Action',a.kind,actionKinds,kind=>action(i,{kind,...(handKinds.includes(kind)&&!workKinds.includes(kind)&&!a.object?{object:(stage.props?.[0] as {model?:string}|undefined)?.model}:{}),...(travels.includes(kind)?{targetX:a.targetX??0}:{})}))}
           {number('Starts (s)',a.start,start=>action(i,{start}))}
           {number('Lasts (s)',a.duration,duration=>action(i,{duration}))}
           {travels.includes(a.kind)&&number('Goes to',a.targetX,targetX=>action(i,{targetX}))}
-          {['pickup','putdown','open','write'].includes(a.kind)&&select('Which thing',a.object??'',[...new Set((stage.props??[]).map(p=>(p as {model:string}).model))],object=>action(i,{object}),id=>((sheet?.stickDesigns?.models??[]) as {id:string;name?:string}[]).find(m=>m.id===id)?.name??(id||'Choose a thing'))}
+          {handKinds.includes(a.kind)&&select('Which thing',a.object??'',[...(workKinds.includes(a.kind)?['']:[]),...new Set((stage.props??[]).map(p=>(p as {model:string}).model))],object=>action(i,{object:object||undefined}),id=>((sheet?.stickDesigns?.models??[]) as {id:string;name?:string}[]).find(m=>m.id===id)?.name??(id||(workKinds.includes(a.kind)?'Part of the place':'Choose a thing')))}
           {world&&['walk','run'].includes(a.kind)&&number('Ends at depth',a.targetDepth??depthOf(a.subject),targetDepth=>action(i,{targetDepth}),.5)}
           {select('Camera',a.camera??'',['','static','track','pan','zoom'],camera=>action(i,{camera:camera||undefined}),sameAsShot)}
           {select('Shot size',a.shot??'',['','wide','medium','close','shoulder'],size=>action(i,{shot:size||undefined}),sameAsShot)}

@@ -186,6 +186,7 @@ function torso(look,w,behind){
 }
 
 export function StorybookPerson({poseState,look:given,z=.8}){
+  const near=(poseState.reach?.head?.k??0)>.25?.2:0;
   const pose=rigPose(poseState),{x,face:turned,scale,p1,p2,left,right,hipL,hipR,ankL,ankR,kneeL,kneeR,head,bodyS,torsoX,hipY,nod,actor,sitting,shirt}=pose;
   const look={...(given??storyLook({name:actor.id},Math.max(0,actor.place??0)))};look.topColor??=shirt;
   const dir=turned<0?-1:1,w=look.build,behind=actor.view==='back',R=look.child?.64:.56,skirted=['dress','skirt'].includes(look.lower),cloth=look.lower==='dress'?look.topColor:look.lowerColor;
@@ -218,10 +219,10 @@ export function StorybookPerson({poseState,look:given,z=.8}){
     :[hair(hairBack(look,e,sway)),inkOval(own?-.96*own.edge(.12):-.96,-.12,.15,.19,look.skin,e),inked(skull,look.skin,e),scaled(own?.face,1,0,face(look,shown)),hair(hairFront(look,e)),look.fem&&!look.old&&!look.child&&look.cut!=='headscarf'?oval(own?-.96*own.edge(.36):-.96,-.36,.055,.055,'#e9b94c'):null];
   return jsx('group',{position:[x,0,z],scale},
     jsx(Oval,{x:0,y:.04,rx:.72*w,ry:.12,c:'#4b524f',opacity:.28,z:-.015}),
-    layers(arm(left,-1),.02),layers(leg(hipL,kneeL,ankL),.05),shoe(p1,ankL,.062),layers(leg(hipR,kneeR,ankR),.075),shoe(p2,ankR,.087),
+    layers(arm(left,-1),near||.02),layers(leg(hipL,kneeL,ankL),.05),shoe(p1,ankL,.062),layers(leg(hipR,kneeR,ankR),.075),shoe(p2,ankR,.087),
     skirt&&layers([skirt],.1),
     jsx('group',{position:[torsoX,hipY,.125],rotation:[0,0,bodyS]},layers([bar([0,1.05],[.01,1.5],.24+2*EDGE,INK),bar([0,1.05],[.01,1.5],.24,tone(look.skin,.9)),torso(look,w,behind)],0),
       actor.prop==='bag'&&layers([line([[-.3,1.05],[.34,.05]],INK,.08),inked([[.2,-.2],[.62,-.2],[.62,.18],[.2,.18]],'#b47d62')],.03)),
-    layers(arm(right,1),.18),
+    layers(arm(right,1),.18+near),
     jsx('group',{position:[head[0],head[1],.215],rotation:[0,0,nod+bodyS],scale:R},jsx('group',{scale:[dir,1,1]},layers(headLayers,0,8e-4))));
 }

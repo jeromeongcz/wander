@@ -3,6 +3,7 @@ import {footfalls} from './motion.mjs';
 import {effectFor} from './effects.mjs';
 import {naturalMoves,typesOf} from './natural.mjs';
 import {spaced} from './placement.mjs';
+import {handKinds} from './hands.mjs';
 
 export const soundKinds=['footstep','door','paper','phone','room','outside','rain','engine'];
 const base={footstep:.4,engine:.3,rain:.3,door:.4,paper:.35,phone:.4,room:.22,outside:.24},STEP=.3;
@@ -15,7 +16,7 @@ export function soundEvents(planned,designs,seconds){
   const add=(kind,start,duration,subject)=>{if(start<seconds)events.push({id:`${kind}-${events.length}`,kind,start,duration:Math.min(duration,seconds-start),...(subject?{subject}:{})})};
   for(const action of [...naturalMoves(stage,typesOf(designs),seconds)].sort((a,b)=>a.start-b.start)){
     const actor=actors.get(action.subject);
-    if(['pickup','putdown','open','write'].includes(action.kind)){
+    if(handKinds.includes(action.kind)){
       const name=designs?.models?.find(m=>m.id===action.object)?.name??action.object??'';
       if(paper.test(name))add('paper',action.start+action.duration*(action.kind==='write'?.3:.45),.6,action.subject);
     }
