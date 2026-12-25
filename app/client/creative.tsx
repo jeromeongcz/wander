@@ -719,18 +719,26 @@ export function CreativePlanner({project,document,routes,limits,active,jobs=[],o
     if(editJson!==null){try{result=JSON.parse(editJson);}catch{setError('Fix the draft JSON before saving.');return;}}
     void send('draft','Validating and saving draft',{version:seenVersion,draft:result});
   }
+  // Saves the pending brief and then the pending draft, and returns the saved version.
+  const persistEdits=async()=>{
+    let version=seenVersion,saved:Creative|null=null,result:Draft|string=draft as Draft;
+    if(editJson!==null){try{result=JSON.parse(editJson);}catch{throw new Error('Fix the draft JSON before saving.');}}
+    if(configDirty){
+      saved=await request<Creative>(`/projects/${project.id}/creative/config`,{version,config});
+      version=saved.version;
+      // Keep the unsaved draft in the editor if the subsequent draft save fails.
+      setBaseline(saved);setSeenVersion(version);setConfig(saved.config);
+    }
+    if(draftDirty)saved=await request<Creative>(`/projects/${project.id}/creative/draft`,{version,draft:result});
+    if(saved)reset(saved);
+    return saved?.version??version;
+  };
   // Runs a saved-state action. Pending brief or draft edits are saved first (no AI), so the action never runs on stale work.
   const saveThenRun=(label:string,action:string,extra:Record<string,unknown>,updates=true)=>{
     void (async()=>{
       setBusy('Saving pending edits');setError('');setFeedback('');
-      let version=seenVersion;
       try{
-        if(configDirty){const saved=await request<Creative>(`/projects/${project.id}/creative/config`,{version,config});reset(saved);version=saved.version;}
-        if(draftDirty){
-          let result:Draft|string=draft as Draft;
-          if(editJson!==null){try{result=JSON.parse(editJson);}catch{throw new Error('Fix the draft JSON before running this action.');}}
-          const saved=await request<Creative>(`/projects/${project.id}/creative/draft`,{version,draft:result});reset(saved);version=saved.version;
-        }
+        const version=await persistEdits();
         setBusy(label);
         const response=await request<Creative & {confirmation?:ScenePlanConfirmation}>(`/projects/${project.id}/creative/${action}`,{...extra,version});
         if(updates)reset(response);
@@ -744,19 +752,8 @@ export function CreativePlanner({project,document,routes,limits,active,jobs=[],o
     needsSources:fact,sourcesConfirmed:confirmed});
   const savePendingEdits=async()=>{
     setBusy('Saving pending edits');setError('');setFeedback('');
-    let version=seenVersion;
     try{
-      let saved:Creative|null=null;
-      let result:Draft|string=draft as Draft;
-      if(editJson!==null){try{result=JSON.parse(editJson);}catch{throw new Error('Fix the draft JSON before saving.');}}
-      if(configDirty){
-        saved=await request<Creative>(`/projects/${project.id}/creative/config`,{version,config});
-        version=saved.version;
-        // Keep the unsaved draft in the editor if the subsequent draft save fails.
-        setBaseline(saved);setSeenVersion(version);setConfig(saved.config);
-      }
-      if(draftDirty)saved=await request<Creative>(`/projects/${project.id}/creative/draft`,{version,draft:result});
-      if(saved)reset(saved);
+      await persistEdits();
       setFeedback('Pending edits saved. Review the updated plan before approving.');
     }catch(e){setError(e instanceof Error?e.message:'Could not save pending edits.');}
     finally{setBusy('');refresh();}

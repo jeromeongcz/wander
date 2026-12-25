@@ -1,6 +1,8 @@
 import { MODULE_IDS } from './registry.mjs';
 
 export const PACKAGE_LIMIT = 50 * 1024 ** 3;
+// shortcut: all records travel as one JSON text and Node stops at 512 MB for one text. Split them over several files before raising this.
+export const RECORDS_LIMIT = 400 * 1024 ** 2;
 export class TransferError extends Error {
   constructor(status, message) { super(message); this.status = status; }
 }

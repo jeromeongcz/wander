@@ -1421,7 +1421,7 @@ export function createCreative({store,publish,adapters=createProviders(),seriesC
   }
   function recover(){
     tx(()=>{
-      for(const {project_id:id} of all('SELECT DISTINCT project_id FROM creative_links'))seedSceneKeys(id,read(id));
+      for(const {project_id:id} of all('SELECT DISTINCT project_id FROM creative_links'))seedSceneKeys(id,readForState(id));
       for(const {id} of all("SELECT id FROM creative_jobs WHERE state='running'")){
         const detail='The server stopped while this job was running. The saved plan was kept. Check provider usage before manually retrying.';
         run("UPDATE creative_jobs SET state='interrupted',stage='Interrupted',detail=?,updated=? WHERE id=?",detail,now(),id);
