@@ -387,6 +387,7 @@ export function createAutopilot({store,creative,sequences,shotLook,teaserPick,ex
   }
   function start(id,body){
     if(body?.confirm!==true)throw error(400,'Confirm before the AI makes this video by itself.');
+    const {stopBeforeExport=false}=body;if(typeof stopBeforeExport!=='boolean')throw error(400,'Choose whether to stop before the export.');
     if(active.has(id))throw error(409,'This video is already being made.');
     if(active.size>=MAX_RUNS)throw error(409,'Two videos are already being made. Wait for one of them, or cancel it first.');
     const plan=estimate(id);if(plan.problem)throw error(409,plan.problem);
@@ -399,8 +400,8 @@ export function createAutopilot({store,creative,sequences,shotLook,teaserPick,ex
       id,'running',ctx.step,ctx.detail,0,ctx.budget,JSON.stringify(ctx.log),null,Date.now(),Date.now());
     const task={controller,ctx,promise:null};active.set(id,task);publish();
     task.promise=(async()=>{
-      let state='completed',detail='Your video is ready.';
-      try{for(const step of autopilotSteps){if(ctx.signal.aborted)throw new Stop('Cancelled.');save(ctx,{step,detail:''});await attempt(ctx,step);}}
+      let state='completed',detail=stopBeforeExport?'Stopped before the export, as you asked. Look at the video, then export it.':'Your video is ready.';
+      try{for(const step of autopilotSteps){if(step==='export'&&stopBeforeExport)break;if(ctx.signal.aborted)throw new Stop('Cancelled.');save(ctx,{step,detail:''});await attempt(ctx,step);}}
       catch(e){
         state=controller.signal.aborted?'cancelled':'stopped';
         detail=state==='cancelled'?'Cancelled. Everything made so far is kept.':e instanceof Stop||e?.status?e.message:'Something went wrong in this step. Press Continue to try it again.';

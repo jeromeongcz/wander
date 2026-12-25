@@ -691,6 +691,7 @@ dialog.ai-confirm.text-overlay{width:min(860px,calc(100vw - 24px))}
 .ai-confirm-list{margin:0 0 10px;padding-left:18px;display:grid;gap:6px;font-size:14px}
 .ai-confirm-warn{margin:0 0 10px;color:var(--warn)}
 .ai-confirm-actions{justify-content:flex-end;margin-top:6px}
+.ai-confirm>.checkline{min-height:40px;margin:4px 0 6px;font-weight:600;cursor:pointer}
 .creative-planner>dialog,dialog.ai-confirm{margin:auto}
 .ai-button svg{flex:none}
 /* compact Creative Plan header */
