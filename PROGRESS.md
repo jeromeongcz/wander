@@ -1,4 +1,15 @@
-## 2026-12-25: Characters, homes, places and atmosphere in Assets, in every art style (on feature/barangay-homes)
+## 2026-12-25: More outside places, more atmosphere, and artwork that opens large (merged 2026-12-25)
+
+- Sixteen new places outdoors, 23 in all: school yard, hospital, barangay hall, police station, airport, bus terminal, office district, subdivision street, sari-sari store, carinderia, playground, cemetery, country road, riverside, mountain view, ferry pier. They follow the hour and the weather and work in all nine art styles.
+- The seven older places have more in them: goods in the shops, fish and rice at the market, a scarecrow and flooded terraces in the rice field, clouds and birds. The carabao and every broad tree were drawn again.
+- The cemetery follows a picture the owner gave as a guide: a wall of niches with candles and flowers, whitewashed tombs and an open blue gate. The picture itself is not in the app.
+- Ten new atmosphere effects, 19 in all: storm, leaves, petals, fireflies, sunrays, dust, rainbow, stars, fireworks, confetti. A storm wets the ground, darkens the sky and sounds like rain; its lightning flashes twice in eight seconds. The AI planner is told when each one fits.
+- A click on any picture in Assets, Artwork & Media, or in the saved stickman designs, opens it large. Escape or the × closes it.
+- Checked: 358 related tests and the type check passed; three browser tests on a separate build, at 390 and 1898 px wide, which now open a character, a place and a saved artwork large; every new place looked at in Cinematic Cartoon, three places in the other seven styles, and every new effect in Cinematic Cartoon and Monochrome.
+- Not checked: any video (the owner asked for no export tests), a plan by a real AI that uses the new effects, the full test suite, Mac.
+- Known: a 3D world does not show the rainbow, sunrays, stars or fireworks. Stars, fireworks and the rainbow stand behind the buildings, so a wide picture with little sky shows little of them. In a wide picture two people standing in the middle can cover a sign.
+
+## 2026-12-25: Characters, homes, places and atmosphere in Assets, in every art style (merged 2026-12-25)
 
 - Assets, Artwork & Media now has five tabs: Characters, Houses & Interiors, Outside Environments, Atmosphere, and Artwork Designs (the former Artwork & Media page). They use the full width of a desktop screen.
 - Every tab has an art style filter. In the first four the pictures are drawn in the chosen style, and choosing a project sets the filter to that project's style. Only something in the project's own style can be added to it. Artwork Designs filters by the style of the project a piece came from.

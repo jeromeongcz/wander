@@ -2,6 +2,7 @@ import { useEffect, useState, type ReactNode } from 'react';
 import { Trash2 } from 'lucide-react';
 import { request } from './api.ts';
 import { runLifecycle } from './action-lifecycle.ts';
+import { Enlarge } from './popup.tsx';
 import { Progress } from './progress.tsx';
 import { choices, StickPreview } from './stick-references.tsx';
 import { cinematic, drawsPeople, styles } from '../shared/stick/build.mjs';
@@ -42,7 +43,7 @@ export function MediaLibrary({projects,artwork}:{projects:{id:string;title:strin
     setDone(`${name}, ${hour}, is now the atmosphere of scene ${target!.name} Its shots need approval again.`);
   });
   const action=(name:string,use:()=>void)=><button type="button" className="primary" aria-label={'Use '+name} disabled={!ready} onClick={use}>{kind==='scene'?'Use in scene':'Add to project'}</button>;
-  const picture=(name:string,n:number,setting?:{environment:string;effect?:string;time?:string;shot?:string})=><StickPreview kind={kind==='character'?'character':'place'} designs={{...empty,looks:{sample:n}}} id="sample" style={artStyle} label={name} width={kind==='character'?400:640} format={kind==='character'?'1:1':'16:9'} setting={setting}/>;
+  const picture=(name:string,n:number,setting?:{environment:string;effect?:string;time?:string;shot?:string})=><Enlarge name={name}>{large=><StickPreview kind={kind==='character'?'character':'place'} designs={{...empty,looks:{sample:n}}} id="sample" style={artStyle} label={name} width={large?1280:kind==='character'?400:640} format={kind==='character'?'1:1':'16:9'} fit={large} setting={setting}/>}</Enlarge>;
   const tabs=(names:string[],open:string,set:(name:string)=>void,label:string)=><div className="segments studio-tabs" role="tablist" aria-label={label}>{names.map(name=><button type="button" role="tab" key={name} aria-selected={name===open} aria-pressed={name===open} onClick={()=>set(name)}>{name}</button>)}</div>;
   const groups=choices(drawsPeople(artStyle),false),people=groups.find(g=>g.title===group)??groups[0]!;
   const word=kind==='character'?'character':kind==='scene'?'scene':'location';
@@ -92,7 +93,7 @@ export function StickDesignLibrary({projects}:{projects:{id:string;title:string}
       const choices=targetsOf(item.kind,creative?.draft??null),target=targets[item.id]??'';
       const designs={characters:item.kind==='character'?[item.design]:[],models:item.kind==='object'||item.kind==='location'?[item.design]:[],effects:item.kind==='effect'?[item.design]:[],movements:[],approved:{}};
       return <div className="vi-card" key={item.id}><strong>{item.name}</strong> <span className="chip">{item.kind}</span>
-        <StickPreview kind={item.kind==='location'?'place':item.kind} designs={designs} id={item.design.id} style="Bold Line Stickman" label={item.name}/>
+        <Enlarge name={item.name}>{large=><StickPreview kind={item.kind==='location'?'place':item.kind} designs={designs} id={item.design.id} style="Bold Line Stickman" label={item.name} {...large&&{width:1280,fit:true}}/>}</Enlarge>
         {creative?.draft&&item.kind!=='effect'&&<label>Give this look to<select value={target} onChange={e=>setTargets({...targets,[item.id]:e.target.value})}><option value="">Choose one</option>{choices.map(c=><option key={c.id} value={c.id}>{c.name}</option>)}</select></label>}
         <div className="vi-controls">
           <button type="button" className="primary" disabled={!!busy||!creative?.draft||(item.kind!=='effect'&&!target)} onClick={()=>void run('Adding '+item.name,async()=>{

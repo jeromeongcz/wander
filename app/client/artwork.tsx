@@ -1,6 +1,7 @@
 import {useState} from 'react';
 import {Check,Image,Trash2} from 'lucide-react';
 import {request} from './api.ts';
+import {Enlarge} from './popup.tsx';
 import {Progress} from './progress.tsx';
 import type {LibraryEntry} from '../shared/model.ts';
 import {styles} from '../shared/stick/build.mjs';
@@ -20,7 +21,7 @@ export function ArtworkLibrary({entries,refresh,onDelete}:{entries:LibraryEntry[
     {error&&<p className="error" role="alert">{error}</p>}
     {!shown.length&&<p className="muted">No matching assets. Save one from a shot’s Artwork workspace.</p>}
     <div className="cards">{shown.map(e=><article className="library-card" key={e.id}>
-      <div className="library-thumb">{e.mime.startsWith('image/')?<img src={imgUrl(e.asset_id)} alt={e.title} loading="lazy"/>:<Image size={25}/>}</div>
+      <div className="library-thumb">{e.mime.startsWith('image/')?<Enlarge name={e.title}>{()=><img src={imgUrl(e.asset_id)} alt={e.title} loading="lazy"/>}</Enlarge>:<Image size={25}/>}</div>
       <strong>{e.title}</strong><small>{e.role}{e.parent_id?' · New version':''}{e.style?' · '+e.style:''}</small>
       <small>{e.license}</small>{e.tags.length>0&&<small>{e.tags.join(' · ')}</small>}
       <div className="inline"><a href={imgUrl(e.asset_id)} download={e.title+(e.mime==='image/png'?'.png':'')}>Download original</a>

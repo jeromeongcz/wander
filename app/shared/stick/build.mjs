@@ -21,6 +21,7 @@ import {StoryRoom,StoryTable} from './art/story-room.mjs';
 import {BarangayRoom,BarangayStreet,SeasideHouse} from './art/cinematic-homes.mjs';
 import {homesDrawn} from './art/cinematic-rooms.mjs';
 import {BarangayCourt,BeachShore,CityStreet,MarketStreet,RiceField,TownPlaza} from './art/cinematic-outdoors.mjs';
+import {publicPlaces} from './art/cinematic-public.mjs';
 import {readyPlaceOf,withReadyPlace} from './ready-places.mjs';
 import {restyle} from './restyle.mjs';
 import {CinemaRoom,CinemaTable,CinemaChair,CinemaStreet,CinemaForest,CinemaAir,finishPlace} from './art/cinematic-places.mjs';
@@ -43,7 +44,7 @@ export const styles=['Bold Line Stickman','Soft Illustrated Stickman','Minimal L
 export const storybook='Storybook Cartoon',storytime='Storytime Stickman',cinematic='Cinematic Cartoon';
 export const isPainted=style=>paintedStyles.includes(style);
 // In the order of `readyPlaces`.
-const homes=[BarangayRoom,BarangayStreet,SeasideHouse,CinemaRoom,CinemaStreet,...homesDrawn,RiceField,BeachShore,CityStreet,MarketStreet,TownPlaza,BarangayCourt,CinemaForest];
+const homes=[BarangayRoom,BarangayStreet,SeasideHouse,CinemaRoom,CinemaStreet,...homesDrawn,RiceField,BeachShore,CityStreet,MarketStreet,TownPlaza,BarangayCourt,CinemaForest,...publicPlaces];
 /** Rooms and furniture of the painted styles, and the outdoors where a style has its own. `finish` completes a place the story designed. */
 const places={[storytime]:{Room:StoryRoom,Table:StoryTable},[cinematic]:{Room:BarangayRoom,Table:CinemaTable,Seat:CinemaChair,village:BarangayStreet,forest:CinemaForest,school:props=>CinemaRoom({...props,school:true}),Air:CinemaAir,finish:(stage,home)=>(shapes,parts)=>finishPlace(shapes,{...parts,time:stage.time,effect:stage.effect,home})}};
 /** The styles whose people are drawn from what the story says about them. */
@@ -169,7 +170,8 @@ export function buildStage(stage,designs,style,t,seconds,cues,w,h,figures=false,
   }
   // In 3D the world's own light falls on everything, so props are not darkened twice.
   const environmentLook=figures?artTreatment(style,'environment'):{...daylight(kind==='lit'&&stage.time==='night'?'day':stage.time,style,artTreatment(style,'environment'),painted?indoors||'open':false)},actorLook=artTreatment(style,'actor');
-  if(home?.finish&&!figures&&stage.effect==='rain')environmentLook.wet=t+.01;
+  const weather=stage.effect==='storm'?'rain':stage.effect;
+  if(home?.finish&&!figures&&weather==='rain')environmentLook.wet=t+.01;
   const set=soft?settings.soft:settings.bold,Environment=set[stage.environment]??set.village;
   const Person=soft?Soft.StickPerson:Bold.StickPerson;
   const framed=framing(scene,t),over=framed.shot==='shoulder'?actors.find(a=>a.id===stage.over&&a.id!==framed.focus):null;
@@ -224,14 +226,14 @@ export function buildStage(stage,designs,style,t,seconds,cues,w,h,figures=false,
     return {id:pose.actor.id,x:pose.x+dx*size*(animal?face:1),y:(pose.actor.y??0)+dy*size,size:lookOf(pose.actor.id)?size*cast.mark:size,face};
   });
   // A home the app draws is painted once and then put in the colours and lines of the other styles.
-  const placeArt=ready!==undefined&&!painted?restyle(resolve(treated(daylight(stage.time,storytime,artTreatment(storytime),indoors||'open'),jsx(Own,{time:stage.time,effect:stage.effect,t,wide:w>h,laid:false}))).nodes,style,stage.time):null;
+  const placeArt=ready!==undefined&&!painted?restyle(resolve(treated(daylight(stage.time,storytime,artTreatment(storytime),indoors||'open'),jsx(Own,{time:stage.time,effect:weather,t,wide:w>h,laid:false}))).nodes,style,stage.time):null;
   const {background,nodes}=resolve(treated(environmentLook,
-    placeArt?placeArt.map(node=>jsx('node',{node})):variant&&stage.environment!=='stage'?jsx(VariantEnvironment,{style,scene,look:environmentLook}):Own?!placed&&jsx(Own,{time:stage.time,effect:stage.effect,t,wide:w>h,laid:!!table}):painted&&stage.environment==='room'?!placed&&jsx(home.Room,{time:stage.time,effect:stage.effect,t,wide:w>h,laid:!!table,pick:[...String(stage.place??'')].reduce((n,c)=>n+c.charCodeAt(0),0)%3}):jsx(Environment,{effect:stage.effect}),
+    placeArt?placeArt.map(node=>jsx('node',{node})):variant&&stage.environment!=='stage'?jsx(VariantEnvironment,{style,scene,look:environmentLook}):Own?!placed&&jsx(Own,{time:stage.time,effect:weather,t,wide:w>h,laid:!!table}):painted&&stage.environment==='room'?!placed&&jsx(home.Room,{time:stage.time,effect:weather,t,wide:w>h,laid:!!table,pick:[...String(stage.place??'')].reduce((n,c)=>n+c.charCodeAt(0),0)%3}):jsx(Environment,{effect:weather}),
     stage.time==='night'&&stage.environment!=='room'&&nightSky(),
     Own?['room','school'].includes(stage.environment)&&decor('room',environmentLook):painted&&stage.environment==='school'?null:stage.environment!=='village'||soft||variant?decor(stage.environment,environmentLook):decor('village',environmentLook),
     // The project's own design of this location stands behind everything placed in it.
     placed&&jsx(Props,{models:designs.models.map(m=>m.id===stage.place?{...m,shapes:dressPlace(table&&surface?withoutTable(m.shapes,surface):m.shapes,where,painted,home?.finish?.(stage,kind==='home'))}:m),props:[{model:stage.place,x:0,y:0,scale:1,place:true}],t,duration:seconds,poses}),
-    home?.Air&&(indoors||stage.environment!=='stage'||placed)&&jsx(home.Air,{inside:indoors,time:stage.time,effect:stage.effect,t:stage.life==='still'?0:t}),
+    home?.Air&&(indoors||stage.environment!=='stage'||placed)&&jsx(home.Air,{inside:indoors,time:stage.time,effect:weather,t:stage.life==='still'?0:t}),
     tables.map(table=>treated(environmentLook,jsx(TableArt,table))),
     jsx(Props,{models:things.models,props:placedProps.props,t,duration:seconds,poses}),
     lid&&treated(environmentLook,jsx(Lid,lid),grips.map((grip,i)=>jsx(Grip,{key:i,...grip}))),
@@ -242,7 +244,7 @@ export function buildStage(stage,designs,style,t,seconds,cues,w,h,figures=false,
 comicElements(stage.comic,faces,t,style),
     over&&treated(actorLook,jsx(Shoulder,{view:{x,y,zoom},w,h,color:over.color,side:over.x<=(actors.find(a=>a.id===framed.focus)?.x??0)?-1:1})),
     objects.map(({object,model,pose},n)=>objectElements(object,model,pose,n))));
-  const wind=['rain','wind','snow'].includes(stage.effect)?1:0;
+  const wind=['rain','storm','wind','snow','leaves'].includes(stage.effect)?1:0;
   // A few settings give the sky colour directly, so it is tinted here as well.
   // When checking: where each face is, with the drawing of that person alone, to see that nothing hides it.
   return {...(checking?{faces:faces.flatMap((f,i)=>people[i]?[{...f,nodes:()=>resolve(people[i]).nodes}]:[])}:{}),view:{x,y,zoom,background:soft?daylight(stage.time,style,artTreatment(style,'environment')).color(background):background},nodes:ambientNodes(nodes,t,{life:stage.life,wind,seed:actors.length},{x,y,zoom})};
