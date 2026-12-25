@@ -2563,7 +2563,9 @@ export function createSequenceProduction({store,creative,imagegen,publish,media,
   const basisOf=shots=>hash(shots.map(shotSignature));
   // CR-008: the master is the approved composition whenever one exists. Working revisions do not change it, and a working shot
   // that cannot compile is reported as pending instead of failing the master. Editing, basis, preview and export all follow this.
+  // Once every shot is approved, those are the video to look at and approve; export still waits for that approval.
   function masterShots(id,loaded,fps){
+    if(approvalStatus(id,fps).visuals)return {shots:compile(id,{},loaded,fps),pending:[]};
     const approval=get('SELECT snapshot FROM sequence_compose_approvals WHERE project_id=?',id);
     if(!approval?.snapshot){
       const heads=new Map(sceneHeads(id,loaded,fps).map(h=>[h.scene_id,JSON.parse(h.snapshot)]));
