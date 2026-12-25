@@ -1,3 +1,11 @@
+## 2026-12-25: A hand-over across a full table no longer stops Create with AI (merged 2026-12-25)
+
+- Seen as: "AI look and fixes: Something went wrong in this step" in Ang Huling Linggo ni Tatay, also after Continue.
+- Cause: drawing refused a hug, hand-over, held hands or push between people who start more than 7 apart. Since people are kept apart in every shot (earlier today), four at a table can start 8 apart, though planned closer.
+- That refusal is gone: people step to each other before they touch, so where they start says nothing. A person who is not in the shot is still refused.
+- Checked: all 211 saved shots of 7 projects drawn before (1 failed) and after (0); still pictures of the shot; types; related tests.
+- Not checked: Create with AI run again to the end, and a new export.
+
 ## 2026-12-25: Cuts change the size of a person clearly, and rides stop gently (merged 2026-12-25)
 
 - Cause: in a portrait video of the painted styles a close shot was only 8% closer than a medium one, so a cut between them looked like a twitch.
