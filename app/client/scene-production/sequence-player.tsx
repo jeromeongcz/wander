@@ -111,6 +111,7 @@ export function SequencePlayer({data,format,seek,onPosition,states,title='Shot P
     const pool=new Map<string,HTMLImageElement>(),pending=new Map<string,HTMLImageElement>(),failed=new Set<string>();
     // The music comes in many short pieces, one for each step of its volume. Opening the file for every piece loaded it a hundred times.
     const beds=joinMusic(data.master?.music??[]).map((bed,i)=>({...bed,key:'master:music:'+i,fade:undefined}));
+    beds.push(...joinMusic(data.master?.intro??[]).map((bed,i)=>({...bed,key:'master:intro:'+i,fade:undefined})));
     const activeAudio=audio.current,startingAudio=new Set<HTMLAudioElement>();
     let raf=0,last=0,lastText=0,drawn=-1,gone=false,waiting=true,lastEffectCount=-1;
     setFailure('');setBuffering(true);

@@ -5,7 +5,7 @@ import {RenameAudio} from './rename-audio.tsx';
 import {TrimAudio} from '../audio-trim.tsx';
 import {timeText} from '../../shared/audio-placements.ts';
 
-export type MixAsset={id:string;name:string;duration:number;mime?:string;bytes?:number};
+export type MixAsset={id:string;name:string;duration:number;mime?:string;bytes?:number;/** A single sentence made by a voice. */spoken?:boolean};
 export type MixUpload={key:string;name:string;video:boolean;state:'waiting'|'sending'|'extracting'|'done'|'failed';done:number;total:number;error?:string;assetId?:string;existing?:boolean};
 
 /** Drop or choose audio and videos, several at once, or use an MP3 or WAV that is already in Assets. */

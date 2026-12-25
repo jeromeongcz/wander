@@ -1077,7 +1077,7 @@ export async function start({port=4318, dir=join(mainDir,'workspace'), developme
     }
     const seqRoute=idRoute('projects','/sequences').exec(p);
     if(method==='GET'&&seqRoute)return reply(res,200,sequences.inspect(seqRoute[1],{fps:url.searchParams.has('fps')?Number(url.searchParams.get('fps')):undefined}));
-    const seqAction=idRoute('projects','/sequences/(prepare|approve-frames|audio|audio-restore|audio-accept|audio-discard|audio-fit|narration-words|voice-delivery|voice-audition|voice-profile|cue-direction|fix-timing|source-align|source-windows|source-apply|source-clear|audio-levels|audio-placement|audio-placement-remove|stick-sounds|stick-stage|artwork-style|audio-mix|caption-style|caption-cues|caption-fit|voice|voice-override|voice-upgrade|preview|confirm-shot-motion|approve-shots|approve-all-shots|adjust-motion|attach-layer|landmarks|disable-mouth|production-assets|output-rate|visual-review)').exec(p);
+    const seqAction=idRoute('projects','/sequences/(prepare|approve-frames|audio|audio-restore|audio-accept|audio-discard|audio-fit|narration-words|voice-delivery|voice-audition|voice-profile|cue-direction|fix-timing|source-align|source-windows|source-apply|source-clear|audio-levels|audio-placement|audio-placement-remove|intro-audio|stick-sounds|stick-stage|artwork-style|audio-mix|caption-style|caption-cues|caption-fit|voice|voice-override|voice-upgrade|preview|confirm-shot-motion|approve-shots|approve-all-shots|adjust-motion|attach-layer|landmarks|disable-mouth|production-assets|output-rate|visual-review)').exec(p);
     if(method==='POST'&&seqAction){
       const body=await jsonBody(req,['approve-shots','approve-all-shots'].includes(seqAction[2])?104_000:16_384);
       if(seqAction[2]==='visual-review')return reply(res,200,sequences.saveVisualReview(seqAction[1],body));
@@ -1108,6 +1108,7 @@ export async function start({port=4318, dir=join(mainDir,'workspace'), developme
       if(seqAction[2]==='voice-profile')return reply(res,200,sequences.setProfile(seqAction[1],body));
       if(seqAction[2]==='cue-direction')return reply(res,200,sequences.setDirection(seqAction[1],body));
       if(seqAction[2]==='audio-placement')return reply(res,200,sequences.savePlacement(seqAction[1],body));
+      if(seqAction[2]==='intro-audio')return reply(res,200,sequences.saveIntro(seqAction[1],body));
       if(seqAction[2]==='audio-placement-remove')return reply(res,200,sequences.removePlacement(seqAction[1],body));
       if(seqAction[2]==='audio-levels')return reply(res,200,sequences.setLevel(seqAction[1],body));
       if(seqAction[2]==='artwork-style')return reply(res,200,sequences.restyle(seqAction[1],body));
@@ -1148,10 +1149,10 @@ export async function start({port=4318, dir=join(mainDir,'workspace'), developme
         const supplied=b.config;
         const config={...supplied,details:{...supplied.details,research:supplied.details?.research??'automatic',
           fields:{...supplied.details?.fields,'Production plan format':'Sequences'}}};
-        const version=tx(()=>{insert();return creative.initialize(id,config).version;});
+        const version=tx(()=>{insert();sequences.startIntro(id);return creative.initialize(id,config).version;});
         publish();return reply(res,201,{id,version});
       }
-      insert();publish();return reply(res,201,{id});
+      tx(()=>{insert();sequences.startIntro(id);});publish();return reply(res,201,{id});
     }
     let match=idRoute('projects').exec(p);
     if (method==='POST'&&match) {

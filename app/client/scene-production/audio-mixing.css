@@ -28,4 +28,7 @@ fieldset.mix-fields{border:1px solid var(--border);border-radius:12px;padding:10
 .mix-length{display:grid;margin:0;font-variant-numeric:tabular-nums}.mix-wide{grid-column:1/-1}
 .mix-problems{display:grid;gap:6px}.mix-problems p{margin:0}
 .mix-actions{position:sticky;bottom:-1px;display:flex;justify-content:flex-end;gap:8px;padding:10px 0 2px;background:var(--surface,var(--bg))}
+/* The intro comes before everything else, as it does in the video. */
+.mix-intro{display:grid;gap:8px;padding:10px 12px;border:1px solid var(--border);border-radius:12px;min-width:0}
+.mix-intro>label:not(.inline){display:grid;gap:4px;min-width:0}.mix-intro :is(select,input[type=range],audio){width:100%;min-width:0}.mix-intro audio{height:36px}
 @media(max-width:520px){.mix-actions button{flex:1}}

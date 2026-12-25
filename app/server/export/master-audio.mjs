@@ -1,6 +1,6 @@
 // Master video audio (Phase 3): background music and scene sound (sound effects and beds) placed on the master timeline.
 // Pure functions. The native export stages the files and calls these; the same schedule rules will drive the preview.
-import {musicSchedule,SCHEDULE_DUCK_LEVEL} from '../../shared/music-schedule.ts';
+import {duckAmount,musicSchedule,SCHEDULE_DUCK_LEVEL} from '../../shared/music-schedule.ts';
 import {musicAudioMarkup,musicSegments} from '../../shared/music-markup.ts';
 import {mixCues} from '../../shared/audio-placements.ts';
 import {placeSceneSound} from '../../shared/scene-sound-timing.ts';
@@ -8,6 +8,7 @@ import {placeSceneSound} from '../../shared/scene-sound-timing.ts';
 // Mixer tracks: 3 is the bed track in the existing native audio, 5 is the music track (decision D4 keeps speech separate).
 export const SCENE_SOUND_TRACK=3;
 export const MUSIC_TRACK=5;
+export const INTRO_TRACK=6;
 /** Audio Mixing placements may overlap, so each has a track of its own from here on. */
 export const MIX_TRACK=200;
 const SPEECH=new Set(['narration','dialogue']);
@@ -49,14 +50,24 @@ export function sceneSoundCues(timeline,sceneSound,videoSeconds){
   return cues;
 }
 
-/** Background music segments: the schedule of Phase 2, with ducking from narration and dialogue only. */
-export function musicPlan(timeline,videoSeconds,music,src){
+/** The intro: once, from the title card or the first scene, giving way to speech like the music does. A teaser before it stays without it. */
+export function introPlan(timeline,videoSeconds,intro,leadSeconds=0){
+  const first=timeline.find(e=>!e.teaser);if(!intro||!first)return {segments:[],quiet:null};
+  const start=first.start-leadSeconds,seconds=videoSeconds-start,length=Math.min(intro.duration,seconds);if(!(length>0))return {segments:[],quiet:null};
+  const fadeOut=Math.min(1,length/4),speech=speechIntervals(timeline).map(s=>({start:s.start-start,end:s.end-start}));
+  const schedule=musicSchedule({seconds,speech,track:{duration:intro.duration,gain:intro.gain,loop:false,duck:true,fadeIn:0,fadeOut}});
+  return {segments:musicSegments(schedule,intro.asset.id,start),quiet:{start,end:start+length-fadeOut}};
+}
+
+/** Background music segments: the schedule of Phase 2, with ducking from narration and dialogue only. `quiet` is where an intro plays instead. */
+export function musicPlan(timeline,videoSeconds,music,src,quiet=null){
   // The trimmed span is what plays: from the start to the end (or the end of the file), looped when the loop is on.
   const start=music.settings.trimStart??0,end=music.settings.trimEnd??music.duration,length=end-start;
   if(!(length>0))return [];
   const schedule=musicSchedule({seconds:videoSeconds,speech:speechIntervals(timeline),track:{
     duration:length,gain:music.settings.gain,loop:music.settings.loop,duck:music.settings.duck,
     fadeIn:music.settings.fadeIn,fadeOut:music.settings.fadeOut}});
+  if(quiet)schedule.envelope=schedule.envelope.map(p=>({t:p.t,gain:p.gain*(1-duckAmount(p.t,[quiet]))}));
   // musicSegments' offset is the position on the video; the trim is the position in the file, so it is added to each media start.
   return musicSegments(schedule,src).map(s=>({...s,mediaStart:+(s.mediaStart+start).toFixed(4)}));
 }
@@ -87,21 +98,22 @@ export function duckCue(cue,speech){
  * The master audio timing, shared by the export and the browser preview so they cannot drift apart. Returns cues with their
  * asset reference (the caller supplies the file source) and the music segments with the music file's source left to the caller.
  */
-export function masterAudioPlan({timeline,masterSound,videoSeconds}){
+export function masterAudioPlan({timeline,masterSound,videoSeconds,leadSeconds=0}){
   const speech=speechIntervals(timeline);
   const sceneCues=sceneSoundCues(timeline,masterSound.sceneSound,videoSeconds).flatMap(cue=>duckCue(cue,speech));
   const music=masterSound.music;
-  const segments=music?musicPlan(timeline,videoSeconds,music,music.asset.id):[];
+  const intro=introPlan(timeline,videoSeconds,masterSound.intro,leadSeconds);
+  const segments=music?musicPlan(timeline,videoSeconds,music,music.asset.id,intro.quiet):[];
   // Placements belong to the story, so a teaser before it does not move them. They play at exactly the level they were given; only scene sound and background music give way to speech.
   const mix=masterSound.mix?mixCues({...masterSound.mix,entries:timeline.filter(e=>!e.teaser).map(e=>({start:e.start,seconds:e.seconds,sceneId:e.sceneId,shotId:e.shotId}))})
     .flatMap(cue=>{const asset=masterSound.mix.assets[cue.assetId];return asset?[{...cue,asset}]:[];}):[];
-  return {sceneCues,music:segments,musicAsset:music?.asset??null,mix};
+  return {sceneCues,music:segments,musicAsset:music?.asset??null,intro:intro.segments,introAsset:masterSound.intro?.asset??null,mix};
 }
 
 /** Audio elements for the master video. Cues and music segments are separate mixer tracks. */
-export function masterAudioMarkup({sceneCues,musicSegments:segments,mix=[]}){
+export function masterAudioMarkup({sceneCues,musicSegments:segments,intro=[],mix=[]}){
   const sceneMarkup=musicAudioMarkup(sceneCues.map(cue=>({src:cue.src,start:cue.start,duration:cue.duration,mediaStart:cue.mediaStart,volume:cue.volume})),'master-scene',SCENE_SOUND_TRACK);
   const musicMarkup=musicAudioMarkup(segments,'master-music',MUSIC_TRACK);
   const mixMarkup=mix.map((cue,i)=>musicAudioMarkup([cue],'master-mix-'+i,MIX_TRACK+i)).join('');
-  return sceneMarkup+musicMarkup+mixMarkup;
+  return sceneMarkup+musicMarkup+musicAudioMarkup(intro,'master-intro',INTRO_TRACK)+mixMarkup;
 }

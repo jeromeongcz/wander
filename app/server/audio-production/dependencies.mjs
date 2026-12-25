@@ -42,6 +42,8 @@ export function createDependencies({ store, running = () => null }) {
       items.push({ kind: 'narration-audio', where: r.title, detail: 'Audio of this narration' });
     for (const r of rows('SELECT p.title, count(*) AS n FROM audio_placements a JOIN projects p ON p.id=a.project_id WHERE a.asset_id=? GROUP BY p.id ORDER BY p.title', fileId))
       items.push({ kind: 'audio-mixing', where: r.title, detail: plural(r.n, 'Audio Mixing placement') + ' in this video' });
+    for (const r of rows('SELECT p.title FROM project_intros i JOIN projects p ON p.id=i.project_id WHERE i.asset_id=? ORDER BY p.title', fileId))
+      items.push({ kind: 'audio-mixing', where: r.title, detail: 'Intro audio of this video' });
     const job = running();
     if (job && job.referenceIds.includes(fileId)) items.push({ kind: 'job', where: job.name, detail: 'Audio is being made from this file now' });
     return items;

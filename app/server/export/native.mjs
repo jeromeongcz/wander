@@ -232,16 +232,17 @@ export async function renderNative(snapshot,{dir,media,signal,progress}){
   // Master audio (Phase 3): scene sound and background music, from the plan the browser preview also uses.
   let masterAudio='';
   if(snapshot.masterSound){
-    const plan=masterAudioPlan({timeline:timed.timeline,masterSound:snapshot.masterSound,videoSeconds:timed.duration});
+    const plan=masterAudioPlan({timeline:timed.timeline,masterSound:snapshot.masterSound,videoSeconds:timed.duration,leadSeconds:timed.leadSeconds});
     const staged=new Map();
     for(const cue of plan.sceneCues)if(!staged.has(cue.asset.id))staged.set(cue.asset.id,await stage(cue.asset,'m-scene-'+staged.size));
     const sceneCues=plan.sceneCues.map(c=>({...c,src:staged.get(c.asset.id)}));
     const musicSrc=plan.musicAsset?await stage(plan.musicAsset,'m-music'):null;
     const musicSegments=plan.music.map(s=>({...s,src:musicSrc}));
+    const introSrc=plan.intro.length?await stage(plan.introAsset,'m-intro'):null,intro=plan.intro.map(s=>({...s,src:introSrc}));
     // Each placement is cut out with its fades once, by the formula the preview uses, and then only has to be started on time.
     const mix=[];
     for(const [i,cue] of plan.mix.entries())mix.push({...cue,src:await stagePiece(await stage(cue.asset,'m-mix-'+i),cue,'m-mix-'+i),mediaStart:0});
-    masterAudio=masterAudioMarkup({sceneCues,musicSegments,mix});
+    masterAudio=masterAudioMarkup({sceneCues,musicSegments,intro,mix});
   }
   if(timed.duration>600)throw fail('Export up to 10 minutes at a time.');
   const subtitles=snapshot.options.captions!=='off'?subtitleFile(timed.timeline):'';

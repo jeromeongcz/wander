@@ -1,3 +1,14 @@
+## 2026-12-26: Intro audio for videos (merged 2026-12-26)
+
+- Asked for: short beats as an intro to all videos, chosen in Audio Mixing.
+- **Audio Mixing** has "Intro audio" at the top: a list of the MP3s and WAVs in Assets, a player to listen first, and a volume.
+- The intro plays once from the start of the video: from the title card if there is one, and after a teaser. It is lower while people speak and ends softly. It is part of the whole video only, not of one scene or shot played alone.
+- The background music waits for the intro. A song placed over all scenes in Audio Mixing keeps its own time, and a line says when both play together.
+- "Start every new video with this intro" gives it to videos made from then on, also by Create with AI and Recreate with AI. Videos that already exist keep what they have.
+- A file used as an intro cannot be deleted from Assets by mistake, and it travels with an exported project.
+- Checked: types; the new timing and server tests; the new browser test at phone size, which plays the preview; and the Audio Mixing, music, transfer, Create with AI and Check shots tests that make no video.
+- Not checked: an exported video with an intro in it. It uses the same timing as the preview.
+
 ## 2026-12-26: Audio Mixing also uses WAV files (merged 2026-12-26)
 
 - Seen as: a WAV added in Assets > Audio could not be found in Scene Production > Audio. Audio Mixing listed only MP3s and hid everything else without a word.
