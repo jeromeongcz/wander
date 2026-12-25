@@ -16,7 +16,7 @@ test('faults put into a drawn shot are found, and a good shot is clean',{timeout
   const look=s=>f.evaluate(s=>window.__q(s),s),lines=r=>r.findings.map(x=>x.line);
   const good=await look(shot());assert.deepEqual(good.findings,[],JSON.stringify(good.facts));assert.equal(good.still,false);assert.equal(good.quick,null);
 
-  const hidden=await look(shot({props:[{model:'wall',x:0,y:0,scale:1,holder:'a'}]}));
+  const hidden=await look(shot({props:[{model:'wall',x:0,y:0,scale:1,front:true}]}));
   assert.deepEqual(lines(hidden),['covered'],JSON.stringify(hidden.facts));assert.match(hidden.findings[0].text,/Ana’s face is behind something/);
   const pair=[{id:'a',x:0,face:1,scale:1,color:'#cc4444',fixed:true},{id:'b',x:.25,face:-1,scale:1,color:'#4444cc',fixed:true}];
   assert.ok(lines(await look(shot({actors:pair}))).includes('covered'),'one person standing in front of another');

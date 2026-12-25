@@ -49,3 +49,35 @@ export function attachEngineWords<T extends TimedCue>(cues:T[],engine:EngineWord
     return clean(inside.map(w=>w.text).join(''))===clean(cue.text)?{...cue,words:inside}:cue;
   });
 }
+
+/** The part of a caption that is gone before anybody can read it: more than 25 letters a second, or a group of words shown for a blink. */
+export function quickPart(cue:TimedCue,mode:CaptionMode='sentence'):CaptionWord|TimedCue|undefined{
+  if(mode==='word')return undefined;
+  if(mode!=='phrase')return cue.text.length/Math.max(.05,cue.end-cue.start)>25?cue:undefined;
+  // The last words stay until the caption ends.
+  return phrases(cueWords(cue).words).map((p,i,all)=>i===all.length-1?{...p,end:Math.max(p.end,cue.end)}:p).find(p=>p.end-p.start<.25&&p.text.length>4);
+}
+/** How long a caption must last for every part of it to be read. */
+function timeNeeded(text:string,mode:CaptionMode,blink=.3){
+  if(mode!=='phrase')return text.length/24;
+  return Math.max(0,...phrases(cueWords({start:0,end:1,text}).words).filter(p=>p.text.length>4).map(p=>blink/(p.end-p.start)));
+}
+/** Gives captions that flash by more time: first the silence around them, then time the captions beside them can spare, nearest first. The words stay as they are.
+ * A caption that cannot get enough keeps its times and is counted in `left`. */
+export function fitCues(given:TimedCue[],seconds:number,mode:CaptionMode,engine?:EngineWord[]):{cues:{start:number;end:number;text:string}[];fixed:number;left:number}{
+  let cues=given.map(({start,end,text})=>({start,end:Math.min(end,seconds),text})),fixed=0,left=0;
+  const quick=(list:typeof cues,i:number)=>!!list[i]&&!!quickPart(attachEngineWords(list,engine,0)[i]!,mode);
+  for(let i=0;i<cues.length;i++){
+    if(!quick(cues,i))continue;
+    const next=cues.map(c=>({...c})),cue=next[i]!,want=timeNeeded(cue.text,mode);
+    const missing=()=>Math.max(0,want-(cue.end-cue.start)),spare=(c:typeof cue)=>Math.max(0,c.end-c.start-timeNeeded(c.text,mode,.26));
+    cue.end+=Math.min(missing(),Math.max(0,(next[i+1]?.start??seconds)-cue.end));
+    cue.start-=Math.min(missing(),Math.max(0,cue.start-(next[i-1]?.end??0)));
+    // Whatever lies between the giver and the quick caption moves along.
+    for(let j=i-1;j>=0&&next[j]!.end<=next[j+1]!.start+1e-6;j--){const take=Math.min(missing(),spare(next[j]!));next[j]!.end-=take;for(const c of next.slice(j+1,i)){c.start-=take;c.end-=take;}cue.start-=take;}
+    for(let j=i+1;j<next.length&&next[j]!.start>=next[j-1]!.end-1e-6;j++){const take=Math.min(missing(),spare(next[j]!));next[j]!.start+=take;for(const c of next.slice(i+1,j)){c.start+=take;c.end+=take;}cue.end+=take;}
+    // Never at the cost of another caption.
+    if(next.some((_,at)=>quick(next,at)&&(at===i||!quick(cues,at))))left++;else{cues=next;fixed++;}
+  }
+  return {cues,fixed,left};
+}
