@@ -2,7 +2,7 @@
 import {jsx} from './art/runtime.mjs';
 import {Shape,Edge} from './art/models.mjs';
 import {Rect} from './art/runtime.mjs';
-import {clamp,ease} from './motion.mjs';
+import {clamp,ease,rootFraction} from './motion.mjs';
 
 import {categoryOf,objectMoves} from './moves.mjs';
 const extent=shapes=>{
@@ -22,7 +22,7 @@ export function objectPose(object,model,actions,t){
     if(t<action.start)continue;
     const p=clamp((t-action.start)/action.duration),fromX=x,fromY=y;
     if(action.kind==='path'){
-      const points=[[fromX,fromY],...action.points],along=p*(points.length-1),i=Math.min(points.length-2,Math.floor(along)),q=along-i;
+      const points=[[fromX,fromY],...action.points],along=rootFraction(p)*(points.length-1),i=Math.min(points.length-2,Math.floor(along)),q=along-i;
       let done=0;
       for(let s=0;s<i;s++)done+=Math.hypot(points[s+1][0]-points[s][0],points[s+1][1]-points[s][1]);
       x=points[i][0]+(points[i+1][0]-points[i][0])*q;y=points[i][1]+(points[i+1][1]-points[i][1])*q;

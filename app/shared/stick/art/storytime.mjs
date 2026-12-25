@@ -10,7 +10,8 @@ import {headOf} from '../heads.mjs';
 /** Ordinary proportions, with the hands resting in front instead of hanging. */
 export const timeBody={hip:1.55,shoulder:2.26,head:3.3,neck:.5,narrow:.36,arm:[.6,.56],leg:[.72,.69],sit:.62,rest:[.75,-1.25],wave:2.35};
 /** Frame heights are [landscape, portrait]: a head this wide needs a taller portrait picture. */
-export const timeFrame={head:3,close:[3.1,5.2],tight:[4.5,6.4]};
+// `medium` is for a portrait picture, halfway between a wide shot of one person and a close one, so a cut to either is clearly another size.
+export const timeFrame={head:3,close:[3.1,5.2],tight:[4.5,6.4],medium:7.3};
 const art=(items,z,o={})=>jsx('node',{node:{kind:'art',z,items,...o}});
 const P=(d,f,s,w,o)=>({d,f,s,w,...(o===undefined?{}:{o})}),E=(x,y,a,b,f,s,w,o)=>({e:[x,y,a,b],f,s,w,...(o===undefined?{}:{o})});
 const L=(x1,y1,x2,y2,...c)=>({l:[x1,y1,x2,y2],c}),W=.062;
