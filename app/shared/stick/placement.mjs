@@ -36,7 +36,9 @@ export function spaced(stage){
 }
 
 // The widest each kind of small thing is drawn, against a character about 4.5 tall. Anything else is left as designed.
-const sizes=[[/match(es|box)|lighter/i,.6],[/candle/i,.6],[/feast|noche buena|platter|tray|bilao|lechon|cake/i,1.6],[/drawer|cash ?box|\btill\b|register/i,1.8],[/receipt|notice|slip|statement|schedule|bills?\b|form\b|envelope|document|paper/i,.85],[/\beggs?\b|cup|mug|phone|key|coin|money|note\b|letter/i,.75],[/plate|bowl|tin\b|lunch|box|book|ledger|pot\b|pan\b|bottle|jar|basket|bag|food|rice|bread|fruit/i,1.05]];
+// What lies flat on a table, in the languages the stories are written in.
+const papers=/receipt|notice|slip|statement|schedule|bills?\b|form\b|envelope|document|paper|letter|drawing|photo|papel|sulat|liham|resibo|guhit|litrato|larawan/i;
+const sizes=[[/helmet|\bhats?\b|salakot/i,1.3],[/match(es|box)|lighter/i,.6],[/candle/i,.6],[/feast|noche buena|platter|tray|bilao|lechon|cake/i,1.6],[/drawer|cash ?box|\btill\b|register/i,1.8],[/receipt|notice|slip|statement|schedule|bills?\b|form\b|envelope|document|paper/i,.85],[/\beggs?\b|cup|mug|phone|key|coin|money|note\b|letter|\btasa|telepono|^(mga )?barya|\bkendi/i,.75],[/plate|bowl|tin\b|lunch|box|book|ledger|pot\b|pan\b|bottle|jar|basket|bag|food|rice|bread|fruit|\bplato|\bbaso|mangkok|garapon|\bsupot|\blata\b|tinapay|pandesal|\bkanin\b|\bulam\b/i,1.05]];
 // Never set on a table, only kept from being drawn as big as a person.
 const caps=[[/name ?tags?|badge|\bi\.?d\.? card|lanyard/i,.5],[/clock/i,1.5]];
 export const isWorn=model=>caps[0][0].test(model?.name??'');
@@ -78,7 +80,7 @@ export function atFrontTable(props,models){
     const boxes=model.shapes.map(boxOf),low=Math.min(...boxes.map(b=>b[1])),high=Math.max(...boxes.map(b=>b[3]));
     if(p.worn||p.laid)return p;
     if(p.holder)return {...p,sink:(low+high)/2*p.scale};
-    return p.front&&Math.abs(p.y+low*p.scale-top)<.01&&sizes[0][0].test(model.name??'')?{...p,flat:.55,y:top-.3-low*p.scale*.55}:p;
+    return p.front&&Math.abs(p.y+low*p.scale-top)<.01&&papers.test(model.name??'')?{...p,flat:.55,y:top-.3-low*p.scale*.55}:p;
   });
 }
 /** One table wide enough for everyone and everything on it. */
@@ -117,7 +119,7 @@ export function setDown(props,models,environment,{surface=null,people=[]}={}){
 // Plates set out mean a meal: everyone sits at one table with a cloth, turned towards it.
 export function dine({props,tables},models,actors,actions){
   const served=props.some(p=>p.y>.5&&!p.holder&&/plate|bowl/i.test(models.find(m=>m.id===p.model)?.name??''));
-  if(!served||!tables.length||!actors.length||actions.some(a=>placed.includes(a.kind)||a.kind==='stand'||a.kind==='lie'))return {actors,tables};
+  if(!served||!tables.length||!actors.length||actions.some(a=>placed.includes(a.kind)||['stand','lie','kneel'].includes(a.kind)))return {actors,tables};
   const lo=Math.min(...tables.map(t=>t.lo),...actors.map(a=>a.x-.6)),hi=Math.max(...tables.map(t=>t.hi),...actors.map(a=>a.x+.6)),middle=(lo+hi)/2;
   return {actors:actors.map(a=>a.riding?a:{...a,seated:true,face:a.x>middle+.1?-1:1}),tables:[{lo,hi,top,cloth:true}]};
 }

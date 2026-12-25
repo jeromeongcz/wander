@@ -1,11 +1,12 @@
 /** Makes a shot's planned movement one a body can do: people stand up before they walk, take steps to reach each other, and never cross the stage in a blink.
  * Applied while drawing, so saved shots and their approvals are untouched. */
 import {clamp} from './motion.mjs';
+import {handKinds as handling} from './hands.mjs';
 
 /** World units a second for an adult. A plan is only corrected above these. */
 const fastest={walk:2.6,run:4.8},STROLL=1.8,RISE=.4,REACH=.8;
-const touching=['give','hug','holdhands','push'],handling=['pickup','putdown','open','write'],travels=['walk','run','fly','jump'];
-const bodily=new Set([...travels,...touching,...handling,'step','sit','stand','lie','custom']);
+const touching=['give','hug','holdhands','push'],travels=['walk','run','fly','jump'];
+const bodily=new Set([...travels,...touching,...handling,'step','sit','stand','lie','kneel','custom']);
 /** How close two people come for each action, between two adults. */
 export const gaps={hug:1.35,holdhands:2.2,give:2.3,push:1.9};
 /** How close somebody comes to a person who only stands in between. */
@@ -20,7 +21,7 @@ function whereAt(actor,actions,t){
   return x;
 }
 function seatedAt(actor,actions,t){
-  const last=actions.filter(a=>a.subject===actor.id&&['sit','stand','lie'].includes(a.kind)&&a.start<=t+1e-6).sort(byStart).at(-1);
+  const last=actions.filter(a=>a.subject===actor.id&&['sit','stand','lie','kneel'].includes(a.kind)&&a.start<=t+1e-6).sort(byStart).at(-1);
   return !!actor.seated||!!actor.riding||!!last&&last.kind!=='stand';
 }
 const speed=(d,seconds)=>Math.abs(d)/Math.max(.01,seconds);
@@ -31,7 +32,7 @@ function standFirst(actions,actor){
   let down=null;
   for(const a of mine){
     if(a.subject!==actor.id)continue;
-    if(a.kind==='sit'||a.kind==='lie')down=a;
+    if(['sit','lie','kneel'].includes(a.kind))down=a;
     else if(a.kind==='stand')down=null;
     else if(down&&travels.includes(a.kind)){
       const start=Math.max(end(down),a.start-RISE),late=clamp(start+RISE-a.start,0,Math.max(0,a.duration-RISE));

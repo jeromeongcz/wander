@@ -23,7 +23,7 @@ export function interact(poses,actions,t,holders){
     const aim=(pose,x,both)=>{pose.reach={x:(x-pose.x)/pose.actor.scale,y:height,weight,both}};
     if(action.kind==='hug'){aim(one,other.x+toward*.5,true);aim(other,one.x-toward*.5,true)}
     else if(action.kind==='push')aim(one,other.x-toward*.5,true);
-    else{aim(one,middle,false);aim(other,middle,false)}
+    else{aim(one,middle,false);aim(other,middle,false);if(action.kind==='give')one.reach.passes=other.reach.passes=true;}
   }
   return {poses:out,holders};
 }
