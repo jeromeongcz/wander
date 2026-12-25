@@ -11,7 +11,7 @@ const clamp=(v,lo,hi)=>Math.max(lo,Math.min(hi,v));
 const ease=p=>p*p*(3-2*p);
 
 /** `actors` are where the figures are at this moment: [{id,x,z}] with x already in world units. */
-export function cameraAt({stage,actors=[],t=0,seconds=1,aspect=16/9,adjust,push=1,pair=null}){
+export function cameraAt({stage,actors=[],t=0,seconds=1,aspect=16/9,adjust,push=1,pairs=[]}){
   const warnings=[],view={...(stage.view3d??{})};
   if(Math.abs(view.angle??0)>ANGLE_LIMIT){warnings.push(`camera angle ${view.angle} is beyond ${ANGLE_LIMIT} degrees and was limited`);view.angle=clamp(view.angle,-ANGLE_LIMIT,ANGLE_LIMIT);}
   const shot=sizes[stage.shot]??sizes.wide,mode=stage.camera??'static',p=ease(clamp(t/Math.max(.001,seconds),0,1));
@@ -21,16 +21,17 @@ export function cameraAt({stage,actors=[],t=0,seconds=1,aspect=16/9,adjust,push=
   // A wide shot, or one with nobody singled out, shows the whole group, however narrow the frame.
   const group=(!shot.seen||!single)&&actors.length>1&&(stage.shot??'wide')!=='close'&&mode!=='pan',lo=Math.min(...actors.map(a=>a.x)),hi=Math.max(...actors.map(a=>a.x));
   if(group)distance=Math.max(distance,Math.max(...actors.map(a=>a.z))+((hi-lo)/2+BESIDE)/(half*aspect));
-  // Two people who touch both stay in a close picture.
-  const other=pair&&shot.seen&&focus&&!group&&mode!=='pan'?actors.find(a=>a.id===pair.partner.id):null;
-  if(other)distance+=(Math.max(distance,Math.max(focus.z,other.z)+(Math.abs(other.x-focus.x)/2+BESIDE)/(half*aspect)*push)-distance)*pair.k;
+  // People who touch all stay in a close picture.
+  const others=shot.seen&&focus&&!group&&mode!=='pan'?pairs.flatMap(q=>{const a=actors.find(a=>a.id===q.partner.id);return a?[{k:q.k,x:a.x-focus.x,z:a.z}]:[];}):[],k=Math.max(0,...others.map(o=>o.k));
+  const left=Math.min(0,...others.map(o=>o.x*o.k/k)),right=Math.max(0,...others.map(o=>o.x*o.k/k));
+  if(k)distance+=(Math.max(distance,Math.max(focus.z,...others.map(o=>o.z))+((right-left)/2+BESIDE)/(half*aspect)*push)-distance)*k;
   distance/=push;
   if(mode==='zoom')distance*=1-.3*p;
   const angle=((view.angle??0)+(shot.bias?shot.bias*180/Math.PI:0))*Math.PI/180;
   let tx=.9;
   if(shot.seen||mode==='track')tx=focus?focus.x:.9;
   if(group&&mode!=='track')tx=(lo+hi)/2;
-  else if(other)tx+=(other.x-focus.x)/2*pair.k;
+  else if(k)tx+=(left+right)/2*k;
   // Someone alone in a wide shot is only followed as far as it takes to keep them inside the frame.
   else if(!shot.seen&&mode==='static'&&actors.length===1){const room=Math.max(0,half*aspect*(distance-focus.z)-BESIDE);tx=clamp(tx,focus.x-room,focus.x+room);}
   if(mode==='pan')tx=-1.8+3.6*p;
