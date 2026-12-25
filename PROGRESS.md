@@ -1,3 +1,14 @@
+## 2026-12-25: The camera shows the named person, feelings last, and wrong actions are repaired (merged 2026-12-25)
+
+- The camera shows the person the plan names. The AI often wrote a name or a phrase ("mukha ni Mercy") where an ID belongs, and the camera then showed whoever stood first. New plans get the ID. In saved plans only a close or over-the-shoulder picture of the wrong person is put right; every other shot keeps its approval.
+- A smile, sadness, fear, anger, crying, tiredness or worry stays on the face, a little weaker, until that person feels something else. A laugh, a surprise, a thought or confusion still passes. Applied while drawing, so saved shots and approvals are untouched.
+- Create with AI now also changes a shot when AI look's only remark is a wrong action. The limits stay: at most 8 shots, within the agreed number of AI requests.
+- References: the button on an environment now says "Choose environment", and its list of outdoor places is called "Outside Environments", as in Assets. The homes, places and saved designs behind it were already there.
+- Checked: 418 related tests passed and 1 was skipped, without the export tests; types; the environment picker in a browser at phone width, on a separate build.
+- Checked: the owner's five saved projects, read only: 5 of 154 planned shots showed the wrong person (Maliit na Bilog 2.2, 8.2 and 12.2; Ang Isang Pirasong Manok 1.3 and 3.3). All five were drawn again as stills and show the right one.
+- Not checked: a plan or a repair by a real AI, a video (the owner asked for no export tests), the full test suite, Mac.
+- Known: those five shots, and the shot after each, need approval again, because their picture changes. A phrase that names several people, or a prop, is still not followed.
+
 ## 2026-12-25: Create with AI can stop before the export (merged 2026-12-25)
 
 - The pop-up has a checkbox, "Stop before the video export". With it, the run does every step up to Approve and then ends without rendering.

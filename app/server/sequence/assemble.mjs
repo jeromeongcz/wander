@@ -1,4 +1,5 @@
 import {cleanMovements} from '../../shared/stick/movements.mjs';
+import {aimAtNamed} from '../../shared/stick/aim.mjs';
 import {headsOf} from '../../shared/stick/designs.mjs';
 import {castHints,peopleOf} from '../../shared/stick/hints.mjs';
 import {strangersFor} from '../../shared/stick/strangers.mjs';
@@ -174,8 +175,15 @@ export function compileShots(draft,plan,frames,{sceneId,shotId,allowAudio=false,
   const sceneOf=new Map(source.scenes.flatMap(scene=>scene.production.shots.map(q=>[q.id,scene]))),shots=source.scenes.flatMap(scene=>scene.production.shots),all=source.stickDesigns??{},cast=(source.characters??[]).map(c=>c.identity?.id),described=castHints(source.characters),people=drawsPeople(style)?peopleOf(style,source.characters):null;
   // The place the shot is really in, by name, and the story's own words about how busy it is.
   const strangersIn=shot=>{const scene=sceneOf.get(shot.id);return strangersFor((all.models??[]).find(m=>m.id===shot.stage.place)?.name??scene?.environment,shot.title,shot.fields?.Objective,scene?.beat);};
+  const names=new Map((source.characters??[]).map(c=>[c.identity?.id,c.name]));
+  // A saved close picture of the wrong person is put right. Where the same person would be shown, nothing changes, so the shot keeps its approval.
+  const aimed=stage=>{
+    if(!['close','shoulder'].includes(stage.shot))return stage;
+    const right=aimAtNamed(stage,names),shown=s=>s.actors?.some(a=>a.id===s.focus)?s.focus:s.actors?.[0]?.id;
+    return shown(right)!==shown(stage)||right.over!==stage.over?right:stage;
+  };
   const stickOf=shot=>{
-    const {stage}=shot,actors=new Set((stage.actors??[]).map(a=>a.id)),used=new Set([...[...(stage.objects??[]),...resolveProps(stage.props??[],all.models).props].map(o=>o.model),stage.place,...resolveInserts(stage.inserts,all.models).map(i=>i.model)]);
+    const stage=aimed(shot.stage),actors=new Set((stage.actors??[]).map(a=>a.id)),used=new Set([...[...(stage.objects??[]),...resolveProps(stage.props??[],all.models).props].map(o=>o.model),stage.place,...resolveInserts(stage.inserts,all.models).map(i=>i.model)]);
     // Only for someone on screen with no design or chosen look, so every other shot keeps its approval.
     const hints=Object.fromEntries([...actors].filter(id=>!people&&described[id]&&all.looks?.[id]===undefined&&!all.characters?.some(c=>c.id===id)).map(id=>[id,described[id]]));
     return {stage,style,...(world3d?{world3d}:{}),designs:{cast,...(Object.keys(hints).length?{hints}:{}),...(people?{people:Object.fromEntries([...actors].filter(id=>people[id]).map(id=>[id,people[id]]))}:{}),...(isPainted(style)&&!stage.crowd&&strangersIn(shot)?{strangers:strangersIn(shot)}:{}),looks:all.looks??{},...(people?headsOf(all.heads,actors):{}),characters:(all.characters??[]).filter(c=>actors.has(c.id)),models:(all.models??[]).filter(m=>used.has(m.id)),movements:cleanMovements(all.movements),effects:all.effects??[]}};

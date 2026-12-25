@@ -123,15 +123,15 @@ export function StickReferences({draft,change,style,design,projectId,designing,f
           {current&&!!notes[t.id]?.trim()&&<button type="button" className="ai-button" title="Keeps this drawing and changes the detail you name" disabled={!!waiting(t.id)} onClick={()=>design([t.id],notes[t.id]!.trim())}><Sparkles size={15}/> Adjust</button>}
           {current&&<button type="button" className={approved?'subtle':'primary'} onClick={()=>approve(t.id,approved?null:designKey(current))}><Check size={15}/> {approved?'Revoke':'Approve'}</button>}
           {current&&<button type="button" disabled={!!busy} onClick={()=>save(t.id,t.name)}>Save to library</button>}
-          {t.kind!=='effect'&&<button type="button" aria-label={'Choose for '+t.name} onClick={()=>openPicker(t.id)}><Package size={15}/> Choose</button>}
+          {t.kind!=='effect'&&<button type="button" aria-label={(t.kind==='place'?'Choose environment for ':'Choose for ')+t.name} onClick={()=>openPicker(t.id)}><Package size={15}/> {t.kind==='place'?'Choose environment':'Choose'}</button>}
           {t.kind==='effect'&&<button type="button" className="subtle" onClick={()=>removeEffect(t.id)}>Remove</button>}
         </div>
       </div>;
     })}</div>
     {targets.filter(t=>t.id===picking).map(t=>{
       const saved=(library??[]).filter(item=>item.kind===libraryKind[t.kind]),man=(shownDesigns.people as Record<string,{fem?:boolean}>)[t.id]?.fem===false;
-      const groups:{title:string;looks?:Choice[]}[]=[...(t.kind==='character'?choices(cartoon,man):t.kind==='place'?readyHomes.map(h=>({title:h.name,looks:h.views.map(n=>({name:readyPlaces[n]!.name,n}))})).concat({title:'Outside',looks:readyOutdoors.map(n=>({name:readyPlaces[n]!.name,n}))}):[]),{title:'My library'}],open=groups.find(g=>g.title===tab)??groups[0]!;
-      return <Popup key={t.id} title={'Choose for '+t.name} onClose={()=>setPicking('')}>
+      const groups:{title:string;looks?:Choice[]}[]=[...(t.kind==='character'?choices(cartoon,man):t.kind==='place'?readyHomes.map(h=>({title:h.name,looks:h.views.map(n=>({name:readyPlaces[n]!.name,n}))})).concat({title:'Outside Environments',looks:readyOutdoors.map(n=>({name:readyPlaces[n]!.name,n}))}):[]),{title:'My library'}],open=groups.find(g=>g.title===tab)??groups[0]!;
+      return <Popup key={t.id} title={(t.kind==='place'?'Choose environment for ':'Choose for ')+t.name} onClose={()=>setPicking('')}>
         {groups.length>1&&<div className="segments studio-tabs ref-tabs" role="tablist" aria-label={'Where to choose for '+t.name}>{groups.map(g=><button key={g.title} type="button" role="tab" aria-selected={g===open} aria-pressed={g===open} onClick={()=>setTab(g.title)}>{g.title}</button>)}</div>}
         {open.looks?<div className="ref-gallery" role="tabpanel" aria-label={open.title}>{open.looks.map(({name,n,head})=><div className="ref-tile" key={name}>
           <StickPreview kind={t.kind} designs={(head!==undefined?{...shownDesigns,heads:{[t.id]:head}}:{...shownDesigns,...onlyDesign(t.kind,null),looks:{[t.id]:n}}) as unknown as NonNullable<Draft['stickDesigns']>} id={t.id} style={style} label={name} {...(head!==undefined?{setting:{environment:'stage',shot:'close'},format:'1:1'}:{})}/>
