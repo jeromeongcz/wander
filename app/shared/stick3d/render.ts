@@ -2,12 +2,12 @@
 import * as THREE from 'three';
 import {figureScene,disposeFigureScene,inOrder,releaseSharedShapes,type Node} from '../stick/render.ts';
 import {needsPaint,paintNodes} from '../stick/paint.mjs';
-import {figureEntry,peekFigure,onRelease,releaseCaches,stats} from './cache.mjs';
+import {figureEntry,peekFigure,trimFigures,onRelease,releaseCaches,stats} from './cache.mjs';
 
 /** A flat figure standing in the world: `position` is where its feet are; `foot` is how far the picture extends below the feet. */
 type Cutout3d={id:string;position:[number,number,number];width:number;height:number;foot:number;key:string;picture:Picture};
-/** What is drawn on a figure's own texture: the flat shapes seen through a fixed window of `w` by `h` pixels around x=0, centred at height `centerY`. */
-export type Picture={w:number;h:number;zoom:number;centerY:number;nodes:()=>Node[]};
+/** What is drawn on a figure's own texture: the flat shapes seen through a fixed window of `w` by `h` pixels around x=0, centred at height `centerY`. `exact`: made for the size it is shown at, so it needs no smaller copies. */
+export type Picture={w:number;h:number;zoom:number;centerY:number;exact?:boolean;nodes:()=>Node[]};
 export type Figure3d={gray?:number;mul?:number;contrast?:number;tint?:string;mix?:number;duo?:[string,string];posterize?:number;grain?:number;rims?:{color:string;dx:number;scale:number}[]};
 export type World3d={figure?:Figure3d;light?:string;key:string;setup:(scene:THREE.Scene)=>void;camera:{position:number[];target:number[];fov:number};shadows?:boolean;cutouts:Cutout3d[];particles?:Particles|null;time?:number};
 type Particles={key:string;count:number;color:string;size:number;positions:(t:number,out:Float32Array)=>void};
@@ -52,10 +52,11 @@ function paint(renderer:THREE.WebGLRenderer,p:Picture){
     const canvas=document.createElement('canvas');canvas.width=p.w;canvas.height=p.h;
     paintNodes(canvas.getContext('2d')!,p.w,p.h,{x:0,y:p.centerY,zoom:p.zoom},nodes);
     const texture=new THREE.CanvasTexture(canvas);texture.colorSpace=THREE.SRGBColorSpace;texture.premultiplyAlpha=true;
+    if(p.exact){texture.generateMipmaps=false;texture.minFilter=THREE.LinearFilter;}
     return {texture,dispose:()=>texture.dispose()};
   }
   const target=new THREE.WebGLRenderTarget(p.w,p.h,{samples:4});
-  target.texture.generateMipmaps=true;target.texture.minFilter=THREE.LinearMipmapLinearFilter;
+  if(!p.exact){target.texture.generateMipmaps=true;target.texture.minFilter=THREE.LinearMipmapLinearFilter;}
   const scene=figureScene(nodes),camera=new THREE.OrthographicCamera(-p.w/2/p.zoom,p.w/2/p.zoom,p.h/2/p.zoom,-p.h/2/p.zoom,.1,200);
   camera.position.set(0,p.centerY,100);
   renderer.setOpaqueSort(inOrder);renderer.setRenderTarget(target);renderer.clear();renderer.render(scene,camera);renderer.setRenderTarget(null);
@@ -115,7 +116,7 @@ export function renderWorld3d(ctx:CanvasRenderingContext2D,w:number,h:number,wor
       const rims=(world.figure?.rims??[]).map(r=>{const rm=new THREE.MeshBasicMaterial({transparent:true,premultipliedAlpha:true,depthWrite:false,side:THREE.DoubleSide});treat(rm,{},new THREE.Color(r.color));const rmesh=new THREE.Mesh(s.plane,rm);rmesh.renderOrder=.5;s.scene.add(rmesh);return {mesh:rmesh,material:rm};});
       s.scene.add(mesh);slot={mesh,material,depth,rims};s.slots.set(c.id,slot);
     }
-    const map=figureEntry(c.key,()=>paint(s.renderer,c.picture)).texture;
+    const map=figureEntry(c.key,()=>paint(s.renderer,c.picture),c.picture.w*c.picture.h).texture;
     if(slot.material.map!==map){slot.material.map=map;slot.depth.map=map;slot.material.needsUpdate=true;slot.depth.needsUpdate=true;for(const r of slot.rims){r.material.map=map;r.material.needsUpdate=true;}}
     const {mesh}=slot;
     slot.material.color.set(world.light??'#ffffff');
@@ -130,6 +131,7 @@ export function renderWorld3d(ctx:CanvasRenderingContext2D,w:number,h:number,wor
   s.renderer.setSize(w,h,false);
   s.renderer.render(s.scene,camera);
   ctx.drawImage(s.renderer.domElement,0,0,w,h);
+  trimFigures(world.cutouts.length);
 }
 
 /** For the gate test and the speed measurements. */

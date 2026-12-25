@@ -1,3 +1,9 @@
+## 2026-12-25: People stay sharp when the camera comes close in a 3D world (merged 2026-12-25)
+
+- In a 3D world each person was drawn once as a picture at most 416 pixels tall, and a close camera stretched it up to seven times. People, the things they hold and the crowd are now drawn as large as the camera shows them, in preview and in the video. Stories without a 3D world were already sharp.
+- A slow zoom redraws a picture only at a few sizes. Nobody outside the frame gets a large picture. The pictures kept in memory are limited to about 200 MB.
+- Checked: stills of real close-ups at 1080 by 1920 before and after, in a painted and a line style; types; 4 new tests; the related 3D, drawing and storybook tests.
+- Known: a close-up in a 3D world takes about twice as long to draw at video size (about 90 ms a frame instead of 45 on this computer), a medium shot about the same as before. "a saved design is drawn from that design" (stick3d-cutout) fails on main too. No video was exported.
 ## 2026-12-25: A shot tracker shows who is in every shot (merged 2026-12-25)
 
 - Creative Studio > Visual Identity has a Shot tracker: one row for each character, one column for each shot, with who is on screen, who speaks and the total time on screen. It is read from the plan, needs no AI and shows once shots are planned.

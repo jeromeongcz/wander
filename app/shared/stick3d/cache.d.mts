@@ -1,7 +1,9 @@
 export const TEXTURE_CAP:number;
+export const PIXEL_CAP:number;
 export const stats:{figures:number};
 export type FigureEntry={texture:import('three').Texture;dispose:()=>void;[key:string]:unknown};
-export function figureEntry<T extends FigureEntry>(key:string,make:()=>T):T;
+export function figureEntry<T extends FigureEntry>(key:string,make:()=>T,pixels?:number):T;
+export function trimFigures(used:number):void;
 export function peekFigure(key:string):FigureEntry|undefined;
 export function onRelease(fn:()=>void):()=>void;
 export function cacheSizes():{textures:number};
