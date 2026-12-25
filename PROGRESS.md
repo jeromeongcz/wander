@@ -1,3 +1,11 @@
+## 2026-12-25: Storytime Stickman arms come out of the sleeves (merged 2026-12-25)
+
+- An arm starts at the edge of its sleeve. Before, it was drawn over the cloth from the middle of the sleeve.
+- In a hug, an arm that starts in front of the body shows its sleeve there too, so it no longer grows out of the shirt.
+- Somebody walking swings the far arm behind the body, as Cinematic Cartoon already does.
+- Checked: pictures of rest, wave, point, talk, think, walk, sit and hug, with short, long and striped sleeves, a wide body and from behind; walking with something in the hand; related tests.
+- Not checked: a real video (the owner asked for no export tests).
+
 ## 2026-12-25: Create with AI repairs its own errors (merged 2026-12-25)
 
 - A voice line that cannot fit: when the video has no seconds left to share, the video becomes longer by what the recordings need, up to 600 seconds. Before, the run stopped.

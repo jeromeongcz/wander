@@ -163,23 +163,31 @@ function skirt(look,w,from,length){
 const ball=(x,y,r=.135)=>[E(x,y,r,r*.95,INK),P(`M${n(x-r*.5)} ${n(y-r*.4)} q${n(r*.3)} ${n(-r*.35)} ${n(r*.65)} ${n(-r*.3)}`,undefined,'#6b4a62',.018)];
 const flip=([x,y])=>[x,-y];
 function limbs({shoulder,elbow,hand},look,side){
-  const [s,e,h]=[shoulder,elbow,hand].map(flip),q=[mix(s[0],e[0],.5),mix(s[1],e[1],.5)],bend=[2*e[0]-(q[0]+h[0])/2,2*e[1]-(q[1]+h[1])/2],d=`M${n(q[0])} ${n(q[1])} Q${n(bend[0])} ${n(bend[1])} ${n(h[0])} ${n(h[1])}`;
-  const a=Math.atan2(e[1]-s[1],e[0]-s[0]),nx=-Math.sin(a),ny=Math.cos(a),reach=look.long?1:.74,k=[mix(s[0],e[0],reach),mix(s[1],e[1],reach)],c=look.topColor,at=(p,o)=>`${n(p[0]+nx*o)} ${n(p[1]+ny*o)}`;
+  const [s,e,h]=[shoulder,elbow,hand].map(flip),a=Math.atan2(e[1]-s[1],e[0]-s[0]),nx=-Math.sin(a),ny=Math.cos(a),reach=look.long?.9:.74,k=[mix(s[0],e[0],reach),mix(s[1],e[1],reach)],c=look.topColor;
+  // The arm comes out at the edge of the sleeve, never over the cloth.
+  const out=(p,by)=>[p[0]+Math.cos(a)*by,p[1]+Math.sin(a)*by],q=out(k,.045),bend=out(e,.1),d=`M${n(q[0])} ${n(q[1])} Q${n(bend[0])} ${n(bend[1])} ${n(h[0])} ${n(h[1])}`,at=(p,o)=>`${n(p[0]+nx*o)} ${n(p[1]+ny*o)}`;
   const shape=`M${at(s,-.13)} L${at(k,-.21)} Q${n(k[0]+Math.cos(a)*.06)} ${n(k[1]+Math.sin(a)*.06)} ${at(k,.21)} L${at(s,.13)} Q${n(s[0]-Math.cos(a)*.13)} ${n(s[1]-Math.sin(a)*.13)} ${at(s,-.13)} Z`,pat=cloth[look.pattern]?.(c);
-  return {arm:[P(d,undefined,INK,.105),P(d,undefined,'#5d3f56',.018,.6),ball(h[0],h[1])],sleeve:[P(shape,L(k[0]-.2,k[1]-.2,k[0]+.2,k[1]+.2,[0,light(c,.2)],[.5,c],[1,dark(c,.3)]),INK,W),pat&&[P(shape,pat),P(shape,undefined,INK,W)]]};
+  return {from:q[0],arm:[P(d,undefined,INK,.105),P(d,undefined,'#5d3f56',.018,.6),ball(h[0],h[1])],sleeve:[P(shape,L(k[0]-.2,k[1]-.2,k[0]+.2,k[1]+.2,[0,light(c,.2)],[.5,c],[1,dark(c,.3)]),INK,W),pat&&[P(shape,pat),P(shape,undefined,INK,W)]]};
 }
 export function StorytimePerson({poseState,look:given,z=.8}){
-  const pose=rigPose(poseState),{x,face:turned,scale,p1,p2,left,right,hipL,hipR,ankL,ankR,kneeL,kneeR,head:at,bodyS,torsoX,hipY,nod,actor,sitting}=pose,look={...given,topColor:given.topColor??pose.shirt},behind=actor.view==='back';
+  const pose=rigPose(poseState),{x,face:turned,scale,p1,p2,left,right,hipL,hipR,ankL,ankR,kneeL,kneeR,head:at,bodyS,torsoX,hipY,nod,actor,sitting,stride}=pose,look={...given,topColor:given.topColor??pose.shirt},behind=actor.view==='back';
   const w=.6*look.build,drop=mix(look.lower==='dress'?.82:look.top==='coat'?.7:.52,.2,sitting),shown={...pose,face:turned,actor};
   const leg=(hip,knee,ank,foot)=>{const [h,k,a]=[hip,knee,ank].map(flip),dir=turned<0?-1:1;return [P(`M${n(h[0])} ${n(h[1])} L${n(k[0])} ${n(k[1])} L${n(a[0])} ${n(a[1]+.02)}`,undefined,INK,.115),{m:[Math.cos(-foot.rotation),Math.sin(-foot.rotation),-Math.sin(-foot.rotation),Math.cos(-foot.rotation),a[0],a[1]+.07],g:[P(`M${-dir*.13} .09 Q${-dir*.16} -.1 ${dir*.04} -.1 Q${dir*.32} -.08 ${dir*.33} .09 Z`,L(0,-.1,0,.1,[0,light(look.shoe,.3)],[1,look.shoe]),INK,.045)]}];};
   const l=limbs(left,look,-1),r=limbs(right,look,1);
+  const reaching=poseState.reach?.weight>.3;
+  // Somebody walking is seen from the side, so the far arm swings behind the body.
+  const far=stride>.35&&!reaching&&(turned<0?left:right).hand[1]<2.1?turned<0?l:r:null;
+  // Seen from the side or in a hug, an arm starts in front of the body, and so does its sleeve.
+  const over=a=>!behind&&a!==far&&Math.abs(a.from-torsoX)<w*.8;
+  const arms=behind?.015:reaching&&poseState.reach.y<1.75?1:Math.max(left.hand[1],right.hand[1])>2.1?.08:.05;
   return jsx('group',{position:[x,0,z],scale},
     art([{e:[0,-.04,.82*look.build,.13],f:{q:[0,-.04,.8],c:[[0,'#2a1424',.42],[1,'#2a1424',0]]}}],-.01),
     art([leg(hipL,kneeL,ankL,p1),leg(hipR,kneeR,ankR,p2)],.01),
-    art([l.sleeve,r.sleeve],.02),
+    art([!over(l)&&l.sleeve,!over(r)&&r.sleeve],.02),
     look.lower==='skirt'&&jsx('group',{position:[torsoX,hipY,.025],rotation:[0,0,bodyS]},art(skirt(look,w,drop,mix(.42,.14,sitting)),0)),
     jsx('group',{position:[torsoX,hipY,.03],rotation:[0,0,bodyS]},art(torso(look,w,drop,behind),0)),
     // Hands that take something off the table reach over it.
-    art([l.arm,r.arm],behind?.015:poseState.reach?.weight>.3&&poseState.reach.y<1.75?1:Math.max(left.hand[1],right.hand[1])>2.1?.08:.05),
+    far&&art(far.arm,.015),
+    art([l,r].filter(a=>a!==far).map(a=>[a.arm,over(a)&&a.sleeve]),arms),
     jsx('group',{position:[at[0],at[1],.07],rotation:[0,0,nod+bodyS]},art(head(look,shown,behind),0,{scale:1.02})));
 }
