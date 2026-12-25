@@ -17,6 +17,9 @@ import { routeFor, type CardText } from '../shared/discovery.ts';
 import { projectFromStory } from '../shared/discovery-project.ts';
 import { AiSettings } from './ai-settings.tsx';
 import { ProjectEditForm, ProjectMenu } from './project-menu.tsx';
+import { ProjectFilters } from './project-filters.tsx';
+import { filterProjects, isExported, noFilter, projectTabs, type ProjectTab } from './project-filter.ts';
+import { oneOf, useRemembered } from './remember.ts';
 import { StepBar } from './step-bar.tsx';
 import { CreateWithAi } from './create-with-ai.tsx';
 import { JobToasts } from './job-toast.tsx';
@@ -256,6 +259,7 @@ export function Studio() {
   const pendingRef=useRef(false);
   const refresh=useRef<()=>void|Promise<boolean>>(()=>{});
   // Counted up by a project tile's Refresh button, which also draws its cover again.
+  const [projectTab,setProjectTab]=useRemembered<ProjectTab>('projects.tab','all',oneOf(...projectTabs.map(([id])=>id))),[projectFilter,setProjectFilter]=useState(noFilter);
   const [coverTurn,setCoverTurn]=useState<Record<string,number>>({});
   // State carries the full creative plan of the open project only.
   const openId=useRef('');openId.current=selected===unsavedId?'':selected;
@@ -323,6 +327,8 @@ export function Studio() {
   const draft=isNew?newProject.premise:notes?.project===project?.id?notes?.value??'':project?.premise??'';
   const dirty=!!project&&!isNew&&draft!==project.premise;
   const scenes=state.scenes.filter(s=>s.project_id===project?.id);
+  // Cards outside the tab or filters are hidden, not removed, so their covers are not drawn again.
+  const shownProjects=new Set(filterProjects(state.projects,projectTab,projectFilter,state));
   const running=state.jobs.filter(j=>j.state==='running');
   // Jobs waiting for their turn count in the header too, so one running and one waiting shows 2.
   const waiting=state.jobs.filter(j=>j.state==='queued');
@@ -342,7 +348,7 @@ export function Studio() {
   const shownJobs=focusedJob?[...currentJobs].sort((a,b)=>Number(b.id===focusedJob)-Number(a.id===focusedJob)):currentJobs;
   // Actual completion comes from the server's gate rules: approved plan; every scene has media and approved motion; approved composition; a finished full render.
   const stepDone=project?[gate.plan,gate.visuals,gate.compose,
-    state.exports.some(e=>e.project_id===project.id&&e.state==='completed'&&!e.options.sceneId&&!e.sequenceStale)]:[false,false,false,false];
+    isExported(project.id,state.exports)]:[false,false,false,false];
   // A step opens only when every earlier step is approved; going back is always allowed.
   const canOpen=(i:number)=>!!project&&i<=gate.max;
   // Scene shot planning for Scene Production (CR-004). Editing happens in Creative Studio, with its scene selection set first.
@@ -518,12 +524,12 @@ export function Studio() {
         {state.projects.length? <div className="cards">{state.projects.slice(0,6).map(p=><button className="panel project-card" key={p.id} onClick={()=>open(p)}><Clapperboard size={21}/><strong>{p.title}</strong><small>{p.format}</small></button>)}</div>:<p className="muted">No projects yet. Start with a story or bring your own video.</p>}
       </section>}
       {page==='Projects'&&<section className="projects-page"><div className="line"><div><span className="eyebrow">YOUR LIBRARY</span><h1>Projects</h1></div><button className="primary" disabled={!!pending} onClick={()=>create()}><Plus size={17}/> Create Video</button></div>
-        {state.projects.length?<div className="project-gallery">{state.projects.map(p=>{
+        {state.projects.length?<ProjectFilters tab={projectTab} setTab={setProjectTab} filter={projectFilter} setFilter={setProjectFilter} found={shownProjects.size}><div className="project-gallery">{state.projects.map(p=>{
           const projectScenes=state.scenes.filter(scene=>scene.project_id===p.id);
           const completed=projectScenes.filter(scene=>!!scene.asset_id).length;
           const current=p.step<=0?'Creative Studio':p.step===1?'Scene Production':p.step===2?'Video Production':'Publish & Export';
           const thumbnail=state.publish[p.id]?.thumbnail;
-          return <article className="project-tile" key={p.id}>
+          return <article className="project-tile" key={p.id} hidden={!shownProjects.has(p)}>
             <span className="project-tile-art"><Suspense fallback={null}><ProjectCover key={coverTurn[p.id]} projectId={p.id} format={p.format} thumbnail={thumbnail?.drawn?thumbnail.stamp:null} version={state.creative[p.id]?.version}/></Suspense><Clapperboard size={25}/></span>
             <span className="project-tile-body"><span className="project-tile-status">{current}</span><strong>{p.title}</strong><span className="project-tile-meta">{p.format}</span>
               <span className="project-tile-footer"><small>{projectScenes.length?`${completed} of ${projectScenes.length} scenes with visuals`:'No scenes yet'}</small><small>Updated {date(p.updated)}</small></span>
@@ -531,7 +537,7 @@ export function Studio() {
             <CreateWithAi projectId={p.id} title={p.title} run={state.autopilot?.find(r=>r.projectId===p.id)} made={projectScenes.length>0} busy={(state.autopilot??[]).filter(r=>r.state==='running'&&r.projectId!==p.id).length>1} online={online} refresh={()=>refresh.current()} redraw={()=>setCoverTurn(turns=>({...turns,[p.id]:(turns[p.id]??0)+1}))}/>
             <ProjectMenu title={p.title} onEdit={()=>{setError('');setEditTarget(p);}} onDelete={()=>{setError('');setDeleteTarget({type:'project',id:p.id,name:p.title});}}/>
           </article>;
-        })}</div>:<div className="projects-empty"><span><Clapperboard size={24}/></span><h2>No projects yet</h2><p>Create a video project to start planning your story.</p><button className="primary" disabled={!!pending} onClick={()=>create()}><Plus size={17}/> Create Video</button></div>}</section>}
+        })}</div></ProjectFilters>:<div className="projects-empty"><span><Clapperboard size={24}/></span><h2>No projects yet</h2><p>Create a video project to start planning your story.</p><button className="primary" disabled={!!pending} onClick={()=>create()}><Plus size={17}/> Create Video</button></div>}</section>}
       {page==='Story Discovery'&&<Suspense fallback={panelLoading}><StoryDiscovery online={online} route={routeFor(state.aiRoutes,'discovery')} limits={state.aiLimits} jobs={state.jobs.filter(j=>j.process==='discovery')} dnaJobs={state.jobs.filter(j=>j.process==='story-dna'||j.name==='Transcribing reference'||j.name==='Receiving reference')}
         openSettings={()=>{goto('Settings');setSetting('ai');}} createProject={createFromStory}/></Suspense>}
       {page==='Assets'&&<section><h1>Assets</h1><div className="segments settings-tabs" role="tablist" aria-label="Asset categories">
