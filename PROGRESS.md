@@ -1,3 +1,11 @@
+## 2026-12-25: A new style keeps approvals; Refresh and Recreate with AI on projects (merged 2026-12-25)
+
+- Scene Production: another artwork style or 3D world keeps every shot approval, movement review, saved timeline and video approval. The approved video is saved again in the new look. A shot that was not approved still waits, and any other edit still asks for approval.
+- Projects: Refresh, next to the export button, gets the newest data and draws the cover again. It says when it is up to date, or that the data could not be loaded. It changes and exports nothing.
+- Projects: Recreate with AI makes a new project from the same brief (idea, length, language, style, 3D world) and starts Create with AI on it, after the usual question with the number of AI requests. The old project is not touched. The new one starts under the old name until the AI names it.
+- "Make again" is now called "Export again", because that is what it does.
+- Checked: on a private copy of the real projects, seven of them switched 3D world and kept the same approvals; the buttons at desktop and phone size; types; 4 new tests; 69 related tests.
+- Known: a style change takes up to about 3 seconds on a story with 37 to 52 shots. Approvals lost in earlier style changes do not come back. Voices, music and drawings changed by hand are not copied to a recreated project. "five-step project states migrate" (workflow) fails on main too. No real AI made a recreated video and no video was exported.
 ## 2026-12-25: People stay sharp when the camera comes close in a 3D world (merged 2026-12-25)
 
 - In a 3D world each person was drawn once as a picture at most 416 pixels tall, and a close camera stretched it up to seven times. People, the things they hold and the crowd are now drawn as large as the camera shows them, in preview and in the video. Stories without a 3D world were already sharp.

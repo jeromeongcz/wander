@@ -1,5 +1,6 @@
 // Create with AI: takes one project from its idea to an exported video, using the same functions and rules as the buttons do.
 // Every step looks at what is already there, so a run that stopped goes on from where it was.
+import {randomUUID} from 'node:crypto';
 import {CreativeError} from './creative/providers.mjs';
 import {factualKinds} from '../shared/creative.ts';
 import {defaultExport} from '../shared/export.ts';
@@ -58,10 +59,10 @@ export function createAutopilot({store,creative,sequences,shotLook,teaserPick,ex
     return [...(drawsPeople(style)?[]:targets.characters.filter(t=>designs.looks?.[t.id]===undefined&&used.includes(t.id))),
       ...targets.models.filter(t=>readyPlaceOf(t.id,designs)===undefined&&(places.has(t.id)||used.includes(t.id)))].map(t=>t.id).filter(id=>!have.has(id));
   }
-  /** How many AI requests a run may use, and anything that stops it from starting. */
-  function estimate(id){
+  /** How many AI requests a run may use, and anything that stops it from starting. `again` counts a new version, made from nothing but the brief. */
+  function estimate(id,again=false){
     const project=get('SELECT * FROM projects WHERE id=?',id);if(!project)throw error(404,'Project not found.');
-    const c=read(id),route=creative.routes().default??null,reviewer=creative.reviewRoute(),looks=!!reviewer&&reviewer.provider!=='OpenRouter Free';
+    const saved=read(id),c=again?{...saved,draft:null,approved:null}:saved,route=creative.routes().default??null,reviewer=creative.reviewRoute(),looks=!!reviewer&&reviewer.provider!=='OpenRouter Free';
     const problem=!route?'Choose an AI in Settings first.'
       :!get('SELECT 1 AS found FROM creative_plans WHERE project_id=?',id)?'Open this project and save its production brief first.'
       :c.config.mode==='Manual'?'This project is in Manual mode, which never asks an AI. Change its mode first.'
@@ -71,7 +72,7 @@ export function createAutopilot({store,creative,sequences,shotLook,teaserPick,ex
     const scenes=c.draft?.scenes.length||c.config.sceneCount||Math.max(3,Math.min(24,Math.round(c.config.duration/12)));
     const unplanned=c.draft?(c.approved?0:(c.staging?.scenes??[]).filter(s=>!s.planned).length):scenes;
     const designs=c.draft&&!unplanned?undesigned(c.draft,c.config.renderingStyle).length:Math.min(24,Math.ceil(scenes*1.5));
-    const likely=(c.draft?0:1)+unplanned+designs+(looks?scenes:0)+(get('SELECT 1 FROM project_teasers WHERE project_id=?',id)?0:1);
+    const likely=(c.draft?0:1)+unplanned+designs+(looks?scenes:0)+(!again&&get('SELECT 1 FROM project_teasers WHERE project_id=?',id)?0:1);
     return {problem,route,scenes,seconds:c.config.duration,language:c.config.language,looks,likely,budget:likely+(looks?MAX_FIXES:0)+4,songs:autoMusic.list().length};
   }
 
@@ -414,13 +415,29 @@ export function createAutopilot({store,creative,sequences,shotLook,teaserPick,ex
   function allowAgain(){
     for(const process of ['plan','identity','scene-shots','shot','review']){const ai=creative.routeOf(process)?.provider;if(ai&&get('SELECT 1 FROM creative_limits WHERE provider=?',ai))creative.clearLimit(ai);}
   }
-  function start(id,body){
+  /** What a run needs before it may start; returns its estimate. */
+  function agreed(id,body,again=false){
     if(body?.confirm!==true)throw error(400,'Confirm before the AI makes this video by itself.');
-    const {stopBeforeExport=false}=body;if(typeof stopBeforeExport!=='boolean')throw error(400,'Choose whether to stop before the export.');
-    if(active.has(id)||fixes.running(id))throw error(409,'This video is already being made.');
+    if(typeof (body.stopBeforeExport??false)!=='boolean')throw error(400,'Choose whether to stop before the export.');
+    if(!again&&(active.has(id)||fixes.running(id)))throw error(409,'This video is already being made.');
     if(active.size>=MAX_RUNS)throw error(409,'Two videos are already being made. Wait for one of them, or cancel it first.');
-    const plan=estimate(id);if(plan.problem)throw error(409,plan.problem);
+    const plan=estimate(id,again);if(plan.problem)throw error(409,plan.problem);
     if(body.budget!==plan.budget)throw error(409,'The project changed. Look at the number of AI requests again.');
+    return plan;
+  }
+  /** A new project from the same brief, made from the beginning. The project it came from is not touched. */
+  function recreate(id,body){
+    agreed(id,body,true);
+    const p=get('SELECT * FROM projects WHERE id=?',id),{config}=read(id),next=randomUUID();
+    store.tx(()=>{
+      // The old name is only a placeholder: the AI names the new version, so the two can be told apart.
+      run('INSERT INTO projects (id,title,format,kind,premise,step,updated,title_custom) VALUES (?,?,?,?,?,0,?,0)',next,p.title,p.format,p.kind,p.premise,Date.now());
+      creative.initialize(next,{...config,details:{...config.details,fields:{...config.details?.fields,'Production plan format':'Sequences'}}});
+    });
+    return {id:next,...start(next,{...body,budget:estimate(next).budget})};
+  }
+  function start(id,body){
+    const plan=agreed(id,body),{stopBeforeExport=false}=body;
     // The person just confirmed this run, so an AI that was paused after a usage limit may be asked again.
     allowAgain();
     const controller=new AbortController(),old=get('SELECT log FROM autopilot_runs WHERE project_id=?',id);
@@ -456,6 +473,6 @@ export function createAutopilot({store,creative,sequences,shotLook,teaserPick,ex
     return {cancelled:true};
   }
   const fixes=createShotFixes({store,creative,sequences,publish,tools:{quiet,ai,letGo,openPlan,approvePlan,allowAgain,inspect:inspectShots,framing:framings,busy:id=>active.has(id),isStop:e=>e instanceof Stop}});
-  return {fixes,estimate,start,cancel,fitVoices,running:id=>active.has(id),list:()=>all('SELECT * FROM autopilot_runs ORDER BY updated DESC').map(view),
+  return {fixes,estimate,start,recreate,cancel,fitVoices,running:id=>active.has(id),list:()=>all('SELECT * FROM autopilot_runs ORDER BY updated DESC').map(view),
     async close(){await fixes.close();for(const t of active.values())t.controller.abort();await Promise.allSettled([...active.values()].map(t=>t.promise));}};
 }

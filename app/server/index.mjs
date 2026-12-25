@@ -1035,8 +1035,9 @@ export async function start({port=4318, dir=join(mainDir,'workspace'), developme
     const seqCompose=idRoute('projects','/sequences/composition').exec(p);
     if(method==='GET'&&seqCompose)return reply(res,200,sequences.composition(seqCompose[1],{fps:url.searchParams.has('fps')?Number(url.searchParams.get('fps')):undefined}));
     if(method==='POST'&&seqCompose)return reply(res,200,sequences.saveComposition(seqCompose[1],await jsonBody(req,160_000)));
-    const autoRoute=idRoute('projects','/autopilot(/cancel)?').exec(p);
-    if(autoRoute&&method==='GET'&&!autoRoute[2])return reply(res,200,autopilot.estimate(autoRoute[1]));
+    const autoRoute=idRoute('projects','/autopilot(/cancel|/recreate)?').exec(p);
+    if(autoRoute&&method==='GET'&&autoRoute[2]!=='/cancel')return reply(res,200,autopilot.estimate(autoRoute[1],!!autoRoute[2]));
+    if(autoRoute?.[2]==='/recreate'&&method==='POST')return reply(res,202,autopilot.recreate(autoRoute[1],await jsonBody(req,1_000)));
     if(autoRoute&&method==='POST')return autoRoute[2]?reply(res,200,autopilot.cancel(autoRoute[1])):reply(res,202,autopilot.start(autoRoute[1],await jsonBody(req,1_000)));
     if(method==='GET'&&p==='/api/music-tags')return reply(res,200,autoMusic.list());
     const fitRoute=idRoute('projects','/fit-voices').exec(p);
@@ -1104,7 +1105,7 @@ export async function start({port=4318, dir=join(mainDir,'workspace'), developme
       if(seqAction[2]==='audio-placement')return reply(res,200,sequences.savePlacement(seqAction[1],body));
       if(seqAction[2]==='audio-placement-remove')return reply(res,200,sequences.removePlacement(seqAction[1],body));
       if(seqAction[2]==='audio-levels')return reply(res,200,sequences.setLevel(seqAction[1],body));
-      if(seqAction[2]==='artwork-style')return reply(res,200,creative.setArtwork(seqAction[1],body));
+      if(seqAction[2]==='artwork-style')return reply(res,200,sequences.restyle(seqAction[1],body));
       if(seqAction[2]==='stick-stage')return reply(res,200,sequences.setStickStage(seqAction[1],body));
       if(seqAction[2]==='stick-sounds')return reply(res,200,await sequences.setStickSound(seqAction[1],body));
       if(seqAction[2]==='voice-delivery')return reply(res,200,sequences.setDelivery(seqAction[1],body));
