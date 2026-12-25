@@ -34,7 +34,7 @@ test('people step to each other and back, and whoever sits is not moved',()=>{
     assert.ok(shown.frames[60][1].x-shown.frames[60][0].x<2.4,kind);assert.deepEqual(shown.frames.at(-1).map(p=>p.x),[-2,2]);
   }
   const seated=play(two,[act('b','sit',0,.5),act('a','hug',2,2,{with:'b'})]);smooth(seated);
-  assert.ok(seated.frames.every(f=>f[1].x===2));assert.ok(seated.frames[90][0].x>.9);
+  assert.ok(seated.frames.every(f=>f[1].x===2));assert.ok(seated.frames[90][0].x>.6);
 });
 test('steps are taken to a thing that is out of reach only',()=>{
   const steps=x=>stepsToThings([act('a','pickup',1,1.5,{object:'m'})],[two[0]],()=>x).filter(a=>a.kind==='step').map(a=>a.targetX);

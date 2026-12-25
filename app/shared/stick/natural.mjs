@@ -7,7 +7,9 @@ const fastest={walk:2.6,run:4.8},STROLL=1.8,RISE=.4,REACH=.8;
 const touching=['give','hug','holdhands','push'],handling=['pickup','putdown','open','write'],travels=['walk','run','fly','jump'];
 const bodily=new Set([...travels,...touching,...handling,'step','sit','stand','lie','custom']);
 /** How close two people come for each action, between two adults. */
-export const gaps={hug:1,holdhands:2.2,give:2.3,push:1.9};
+export const gaps={hug:1.35,holdhands:2.2,give:2.3,push:1.9};
+/** How close somebody comes to a person who only stands in between. */
+const BYSTANDER=2;
 
 const end=a=>a.start+a.duration,byStart=(a,b)=>a.start-b.start;
 const own=(actions,id)=>actions.filter(a=>bodily.has(a.kind)&&(a.subject===id||a.with===id&&touching.includes(a.kind))).sort(byStart);
@@ -68,15 +70,27 @@ function approach(actions,actor,action,targetX,face,ready,back=true){
   return out;
 }
 
+/** Where somebody on their way to a place stops: there, or beside a person in between, wherever that person goes meanwhile. */
+function beside(actions,action,actor,from,targetX,others){
+  const side=Math.sign(targetX-from);
+  return others.reduce((to,third)=>{
+    const room=BYSTANDER*(actor.scale+third.scale)/2,spots=[action.start+action.duration*.3,end(action)].map(t=>whereAt(third,actions,t));
+    return spots.every(x=>Math.sign(x-from)===side)&&spots.some(x=>(x-to)*side<room)?(side>0?Math.min(...spots):Math.max(...spots))-side*room:to;
+  },targetX);
+}
+
 function meet(actions,action,actors){
   const [one,other]=[action.subject,action.with].map(id=>actors.find(a=>a.id===id));
   if(!one||!other||one===other)return actions;
   const busy=actor=>Math.max(action.start,...own(actions,actor.id).filter(a=>a!==action&&a.start<=action.start).map(end));
-  const x=whereAt(one,actions,busy(one)),y=whereAt(other,actions,busy(other)),toward=Math.sign(y-x)||1,far=Math.abs(y-x)-gaps[action.kind]*(one.scale+other.scale)/2;
+  // Somebody still busy with another person stays where they are, and is met there.
+  const during=action.start+action.duration*.3,held=actor=>busy(actor)>action.start+action.duration*.5-.2,place=actor=>whereAt(actor,actions,held(actor)?during:busy(actor));
+  const x=place(one),y=place(other),toward=Math.sign(y-x)||1,far=Math.abs(y-x)-gaps[action.kind]*(one.scale+other.scale)/2;
   // Whoever sits stays seated, and the other comes to them.
-  const able=[one,other].filter(a=>!seatedAt(a,actions,action.start)&&!(action.kind==='push'&&a===other)),share=able.length?far/able.length:0;
-  if(able.includes(one))actions=approach(actions,one,action,x+toward*share,toward,action.kind==='push'?.4:.3,action.kind!=='push');
-  if(able.includes(other))actions=approach(actions,other,action,y-toward*share,-toward,.3);
+  const able=[one,other].filter(a=>!seatedAt(a,actions,action.start)&&!held(a)&&!(action.kind==='push'&&a===other)),share=able.length?far/able.length:0;
+  const others=actors.filter(a=>a!==one&&a!==other);
+  if(able.includes(one))actions=approach(actions,one,action,beside(actions,action,one,x,x+toward*share,others),toward,action.kind==='push'?.4:.3,action.kind!=='push');
+  if(able.includes(other))actions=approach(actions,other,action,beside(actions,action,other,y,y-toward*share,others),-toward,.3);
   if(action.kind!=='push'||seatedAt(other,actions,action.start))return actions;
   // The one pushed stumbles back, the one pushing follows, and both stay where that leaves them.
   const distance=action.distance??1,came=actions.filter(a=>a.kind==='step'&&a.subject===one.id).map(end).filter(t=>t<=end(action)),start=Math.max(action.start+action.duration*.4,...came);
@@ -104,7 +118,7 @@ export function stepsToThings(actions,actors,at){
     const actor=actors.find(a=>a.id===action.subject),thing=at(action.object);
     if(!actor||!Number.isFinite(thing))continue;
     const x=whereAt(actor,actions,Math.max(action.start,...own(actions,actor.id).filter(a=>a!==action&&a.start<=action.start).map(end))),d=thing-x,far=clamp(Math.abs(d)-REACH*actor.scale,0,1.8);
-    actions=approach(actions,actor,action,x+Math.sign(d)*far,Math.sign(d)||1,.3);
+    actions=approach(actions,actor,action,beside(actions,action,actor,x,x+Math.sign(d)*far,actors.filter(a=>a!==actor)),Math.sign(d)||1,.3);
   }
   return actions;
 }

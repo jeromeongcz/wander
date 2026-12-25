@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {validateStage} from '../app/shared/stick/stage.mjs';
-import {spread,setDown,dine} from '../app/shared/stick/placement.mjs';
+import {spread,spaced,setDown,dine} from '../app/shared/stick/placement.mjs';
 
 const actor=(id,x,scale=1)=>({id,x,scale});
 const model=(id,name,w,h)=>({id,name,shapes:[{type:'rect',color:'#888888',points:[-w/2,0,w/2,h],width:0}]});
@@ -9,13 +9,14 @@ const models=[model('tin','Lunch tin',2,1.2),model('egg','Eggs',1.6,.9),model('b
 const prop=(id,x,more={})=>({model:id,x,y:0,scale:1,front:true,...more});
 
 test('characters standing too close are moved apart around the same middle',()=>{
-  const [a,b]=spread([actor('a',-.8),actor('b',.8)],[]);
+  const [a,b]=spread([actor('a',-.8),actor('b',.8)]);
   assert.ok(b.x-a.x>=2.7);assert.ok(Math.abs(a.x+b.x)<1e-9);
-  assert.deepEqual(spread([actor('a',-2),actor('b',2)],[]).map(x=>x.x),[-2,2]);
+  assert.deepEqual(spread([actor('a',-2),actor('b',2)]).map(x=>x.x),[-2,2]);
 });
-test('a shot where they walk or touch keeps its positions',()=>{
-  for(const kind of ['walk','hug','give','holdhands','push'])
-    assert.deepEqual(spread([actor('a',-.5),actor('b',.5)],[{subject:'a',kind}]).map(x=>x.x),[-.5,.5],kind);
+test('the planned stage is not changed, and a rider is not counted among those standing',()=>{
+  const stage={actors:[actor('a',-.5),actor('b',.5)],actions:[{subject:'a',kind:'walk',start:0,duration:1,targetX:.4}],objects:[{id:'o',riders:[{actor:'b',seat:0}]}]},before=JSON.stringify(stage);
+  assert.deepEqual(spaced(stage).actors.map(a=>a.x),[-.5,.5]);assert.equal(spaced(stage).actions[0].targetX,.4);
+  assert.ok(spaced({...stage,objects:[]}).actions[0].targetX<0);assert.equal(JSON.stringify(stage),before);
 });
 test('small things are sized to the hand and set on a table indoors',()=>{
   const {props,tables}=setDown([prop('tin',-.8),prop('egg',.2)],models,'room');
@@ -46,7 +47,7 @@ test('nobody is sat down without plates, or while walking or standing up',()=>{
 
 test('positions the user set by hand are kept, even when close',()=>{
   const close=[{...actor('a',-.5),fixed:true},actor('b',.5)];
-  assert.deepEqual(spread(close,[]).map(x=>x.x),[-.5,.5]);
+  assert.deepEqual(spread(close).map(x=>x.x),[-.5,.5]);
   const saved=validateStage({environment:'room',actors:[{id:'a',x:0,face:1,scale:1,color:'#d5a64e',fixed:true}]},{characterIds:['a'],seconds:4});
   assert.equal(saved.actors[0].fixed,true);
 });
