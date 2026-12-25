@@ -15,6 +15,7 @@ import {drawSequence,drawVisualEffects,sequenceFramesAt} from '../../shared/sequ
 import {drawTitleCard,teaserFade,titleAlpha} from '../../shared/export-look.ts';
 import {drawWatermark} from '../../shared/watermark.ts';
 import type {DrawnShot} from './shot-quality.ts';
+import {clearFrom} from '../../shared/stick/draw.ts';
 
 // A shot that cannot play yet shows its keyframe's picture, fitted inside the frame.
 export function drawStill(ctx:CanvasRenderingContext2D,w:number,h:number,image?:HTMLImageElement){
@@ -42,7 +43,7 @@ export function SequencePlayer({data,format,seek,onPosition,states,title='Shot P
   const [fullscreenError,setFullscreenError]=useState('');
   const isDraft=!!states&&!data.shots.length;
   const pause=()=>{playing.current=false;setPlaying(false);};
-  const go=(position:number)=>{time.current=position;jumped.current=true;setAt(position);};
+  const go=(position:number)=>{untouched.current=false;time.current=position;jumped.current=true;setAt(position);};
   // A recording or video played elsewhere on the page stops the preview and any other one playing.
   useEffect(()=>{
     const stopOthers=(event:Event)=>{
@@ -62,6 +63,8 @@ export function SequencePlayer({data,format,seek,onPosition,states,title='Shot P
   const canvas=useRef<HTMLCanvasElement>(null);
   // `jumped`: the playhead was moved, so the sounds go to it. Otherwise the picture follows the sound.
   const time=useRef(0), playing=useRef(false), jumped=useRef(false);
+  // Until it is played or moved, the preview shows the first shot without its transition: a fade in starts black.
+  const untouched=useRef(true);
   const [recording,setRecording]=useState(false);
   // shortcut: records the canvas while it plays, so it takes as long as the video and carries no sound; upgrade to a server render when sound or speed matters.
   const saveVideo=()=>{
@@ -189,7 +192,8 @@ export function SequencePlayer({data,format,seek,onPosition,states,title='Shot P
       if(playing.current&&settings.current.loop&&elapsed>=data.seconds)jumped.current=true;
       const next=playing.current&&settings.current.loop?elapsed%data.seconds:Math.min(data.seconds,elapsed);
       const t=Math.max(0,Math.min(next,data.seconds-1e-6));
-      if(!playing.current&&!waiting&&t===drawn){pauseAudio();last=now;raf=requestAnimationFrame(render);return;}
+      const resting=untouched.current&&!playing.current&&next===0,mark=resting?-2:t;
+      if(!playing.current&&!waiting&&mark===drawn){pauseAudio();last=now;raf=requestAnimationFrame(render);return;}
       const required=framesAt(t),lookahead=framesAt(Math.min(t+.18,data.seconds-1e-6));
       const retained=new Set([...required,...lookahead,...framesAt(Math.max(0,t-.10))]);
       for(const id of [...required,...lookahead])load(id);
@@ -217,7 +221,7 @@ export function SequencePlayer({data,format,seek,onPosition,states,title='Shot P
         drawTitleCard(ctx,w,h,intro?tl.intro.text:tl.outro.text,intro?titleAlpha(tl.intro.seconds,t-tl.start):titleAlpha(tl.outro.seconds,t-tl.sceneEnd));
         drawn=t;
       }else if(shot){
-        const local=t-shot.playStart;
+        const local=t-shot.playStart,shown=resting?clearFrom(shot as DrawnShot):local;
         const interval=shot.sourceIntervals?.length?intervalSource(shot,local):null;
         if(interval?.kind==='clip'&&!shot.sourceVideo){
           // An interval clip is the picture for its interval, at the clip time export uses.
@@ -247,12 +251,12 @@ export function SequencePlayer({data,format,seek,onPosition,states,title='Shot P
           drawn=t;
         }
         else{
-          frameEffects=drawSequence(ctx,w,h,shot,pool,local);drawn=t;
-          if(data.watermark)drawWatermark(ctx,w,h,data.watermark.text,data.watermark.places[data.shots.indexOf(shot)],(shot as DrawnShot).stick?.stage.transition,local+(shot.sourceOffset??0));
+          frameEffects=drawSequence(ctx,w,h,shot,pool,shown);drawn=t;
+          if(data.watermark)drawWatermark(ctx,w,h,data.watermark.text,data.watermark.places[data.shots.indexOf(shot)],(shot as DrawnShot).stick?.stage.transition,shown+(shot.sourceOffset??0));
         }
         // Captions are drawn on the picture by the same code as the export. Only over a picture drawn this frame.
         if(drawn===t){
-          drawCaptionAt(ctx,w,h,shot.cues,local,captionLookAt(shot.captionLook??resolveCaptionLook([]),shot as never,local));
+          drawCaptionAt(ctx,w,h,shot.cues,shown,captionLookAt(shot.captionLook??resolveCaptionLook([]),shot as never,shown));
           if(shot.teaser){ctx.fillStyle='rgba(0,0,0,'+teaserFade(shot.seconds,local)+')';ctx.fillRect(0,0,w,h);}
         }
         const used=new Set<string>();due=[];
@@ -277,6 +281,7 @@ export function SequencePlayer({data,format,seek,onPosition,states,title='Shot P
       }
       if(frameEffects!==lastEffectCount){lastEffectCount=frameEffects;setEffectsDrawn(frameEffects);}
       if(isDraft){drawn=t;setAt(next);}
+      if(drawn===t)drawn=mark;
       if(playing.current&&next>=data.seconds){playing.current=false;setPlaying(false);}
       raf=requestAnimationFrame(render);
     };

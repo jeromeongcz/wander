@@ -14,8 +14,7 @@ test('suggestions, acting, hand actions, sounds and captions work on a phone scr
   const browser=await chromium.launch({executablePath:process.env.WANDERER_BROWSER,args:['--no-sandbox','--disable-dev-shm-usage']});t.after(()=>browser.close());
   const page=await browser.newPage({viewport:{width:390,height:844}}),errors=[];page.on('pageerror',e=>errors.push(e.message));
   await page.goto(f.url+'/#project='+f.id,{waitUntil:'domcontentloaded'});
-  const dialog=page.getByRole('dialog',{name:'Approve this shot'}),dismiss=async()=>{if(await dialog.waitFor({timeout:6000}).then(()=>true,()=>false))await dialog.getByRole('button',{name:'Close'}).click();};
-  await dismiss();await page.getByRole('navigation',{name:'Production steps'}).getByRole('button',{name:/Scene Production/}).click();await dismiss();
+  await page.getByRole('navigation',{name:'Production steps'}).getByRole('button',{name:/Scene Production/}).click();
   const tab=name=>page.getByRole('group',{name:'Production workspaces'}).getByRole('button',{name}).click(),fits=async()=>assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)),shot=n=>process.env.ACCEPT_OUT&&page.screenshot({path:process.env.ACCEPT_OUT+`/ui-${n}.png`,fullPage:true});
   await tab('Motion & Animation');
   const notes=page.locator('.plan-notes');await notes.locator('summary').click();
@@ -39,7 +38,7 @@ test('suggestions, acting, hand actions, sounds and captions work on a phone scr
   const samples=8000*3,wav=Buffer.alloc(44+samples*2);wav.write('RIFF',0);wav.writeUInt32LE(36+samples*2,4);wav.write('WAVEfmt ',8);wav.writeUInt32LE(16,16);wav.writeUInt16LE(1,20);wav.writeUInt16LE(1,22);wav.writeUInt32LE(8000,24);wav.writeUInt32LE(16000,28);wav.writeUInt16LE(2,32);wav.writeUInt16LE(16,34);wav.write('data',36);wav.writeUInt32LE(samples*2,40);
   for(let i=0;i<samples;i++)wav.writeInt16LE(Math.round(6000*Math.sin(i/6)),44+i*2);
   assert.equal((await fetch(f.url+`/api/projects/${f.id}/music`,{method:'POST',headers:{'x-wanderer':'1','content-type':'audio/wav','x-file-name':'Harana.wav'},body:wav})).status,201);
-  await page.reload({waitUntil:'domcontentloaded'});await dismiss();await tab('Audio');
+  await page.reload({waitUntil:'domcontentloaded'});await tab('Audio');
   const mixing=page.locator('details.audio-mixing'),bed=mixing.getByRole('listitem',{name:'Harana.wav, All scenes'}),music=()=>f.ok(`/projects/${f.id}/music`);
   await bed.waitFor();await mixing.getByText('1 placement',{exact:true}).waitFor();await bed.getByText(/25%.*repeats to the end.*lower while people speak/).waitFor();
   await page.route('**/music',async route=>{if(route.request().method()==='PATCH')await new Promise(done=>setTimeout(done,600));await route.continue();});

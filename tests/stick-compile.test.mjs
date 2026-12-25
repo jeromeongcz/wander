@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import {test} from 'node:test';
 import {compileShots} from '../app/server/sequence/assemble.mjs';
 import {sequenceReadiness} from '../app/shared/sequence-readiness.ts';
-import {drawStage} from '../app/shared/stick/draw.ts';
+import {clearFrom,drawStage} from '../app/shared/stick/draw.ts';
 
 const stage=extra=>({environment:'village',effect:'none',camera:'static',actors:[{id:'a',x:0,face:1,scale:1,color:'#d5a64e'}],actions:[],props:[],...extra});
 const shot=(id,extra)=>({id,title:id,seconds:2,fields:{},camera:'static',sequences:[],stage:stage(extra)});
@@ -25,4 +25,8 @@ test('without WebGL the shot fails with a clear error, never a black picture',t=
   t.after(()=>{delete globalThis.document});
   const [one]=compileShots({...draft,stickDesigns:undefined},{sequences:[]},[],{});
   assert.throws(()=>drawStage({},640,360,one,0),/WebGL/);
+});
+test('a preview at rest shows a shot after its transition, not the black start of a fade',()=>{
+  const at=(transition,seconds=5)=>clearFrom({seconds,stick:{stage:{transition}}});
+  assert.equal(at('Fade'),.6);assert.equal(at('Dip to black',.9),.3);assert.equal(at('Cut'),0);assert.equal(at(undefined),0);assert.equal(clearFrom({seconds:5}),0);
 });

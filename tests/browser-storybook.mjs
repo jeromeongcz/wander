@@ -13,12 +13,11 @@ test('the artwork style is changed in place, references explain it, and nothing 
   const {draft,version}=await f.doc();draft.stickDesigns.characters=[];await f.ok(`/projects/${f.id}/creative/draft`,{version,draft});
   const page=await browser.newPage({viewport:{width:390,height:844}}),errors=[];page.on('pageerror',e=>errors.push(e.message));
   await page.goto(f.url+'/#project='+f.id,{waitUntil:'domcontentloaded'});
-  const dialog=page.getByRole('dialog',{name:'Approve this shot'}),dismiss=async()=>{if(await dialog.waitFor({timeout:6000}).then(()=>true,()=>false))await dialog.getByRole('button',{name:'Close'}).click();};
-  await dismiss();await page.getByRole('navigation',{name:'Production steps'}).getByRole('button',{name:/Scene Production/}).click();await dismiss();
+  await page.getByRole('navigation',{name:'Production steps'}).getByRole('button',{name:/Scene Production/}).click();
   const drawn=page.getByRole('group',{name:'How it is drawn'}),style=drawn.locator('select').first();
   await style.selectOption('Storybook Cartoon');
   for(let i=0;i<60&&(await f.ok(`/projects/${f.id}/sequences`)).renderingStyle!=='Storybook Cartoon';i++)await page.waitForTimeout(250);
-  await dismiss();await page.getByRole('group',{name:'Production workspaces'}).getByRole('button',{name:'References'}).click();
+  await page.getByRole('group',{name:'Production workspaces'}).getByRole('button',{name:'References'}).click();
   await page.getByText(/people are drawn from their descriptions.*Someone who has a design wears what the design shows/).waitFor({timeout:20000});await page.getByText('from description',{exact:true}).waitFor();
   assert.equal(await page.getByText(/Not designed yet/).count(),0);assert.equal(await style.inputValue(),'Storybook Cartoon');
   assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
@@ -43,11 +42,10 @@ test('in Cinematic Cartoon a location is given one of the homes the app draws',a
   const f=await stickProject(t),browser=await chromium.launch({executablePath:process.env.WANDERER_BROWSER,args:['--no-sandbox','--disable-dev-shm-usage']});t.after(()=>browser.close());
   const page=await browser.newPage({viewport:{width:390,height:844}}),errors=[];page.on('pageerror',e=>errors.push(e.message));
   await page.goto(f.url+'/#project='+f.id,{waitUntil:'domcontentloaded'});
-  const dialog=page.getByRole('dialog',{name:'Approve this shot'}),dismiss=async()=>{if(await dialog.waitFor({timeout:6000}).then(()=>true,()=>false))await dialog.getByRole('button',{name:'Close'}).click();};
-  await dismiss();await page.getByRole('navigation',{name:'Production steps'}).getByRole('button',{name:/Scene Production/}).click();await dismiss();
+  await page.getByRole('navigation',{name:'Production steps'}).getByRole('button',{name:/Scene Production/}).click();
   await page.getByRole('group',{name:'How it is drawn'}).locator('select').first().selectOption('Cinematic Cartoon');
   for(let i=0;i<60&&(await f.ok(`/projects/${f.id}/sequences`)).renderingStyle!=='Cinematic Cartoon';i++)await page.waitForTimeout(250);
-  await dismiss();await page.getByRole('group',{name:'Production workspaces'}).getByRole('button',{name:'References'}).click();
+  await page.getByRole('group',{name:'Production workspaces'}).getByRole('button',{name:'References'}).click();
   await page.getByRole('button',{name:'Choose environment for Forest'}).click();const picker=page.getByRole('dialog',{name:'Choose environment for Forest'});
   assert.deepEqual(await picker.getByRole('tab').allInnerTexts(),[...readyHomes.map(h=>h.name),'Outside Environments','My library']);
   await picker.getByRole('tab',{name:'Seaside house'}).click();assert.equal(await picker.getByRole('button',{name:/^Use Seaside house, /}).count(),4);

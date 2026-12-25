@@ -1,3 +1,12 @@
+## 2026-12-25: The approval popup opens only from its button (merged 2026-12-25)
+
+- Seen as: in Ang Huling Linggo ni Tatay the approval popup opened by itself over All scenes, with a black picture and a title nobody could read.
+- It now opens only from Review and approve, which moved up under the heading and names the shot when none is picked. Escape or Close puts the keyboard back on that button.
+- The popup follows the light or dark theme. The story suggestions popup had the same mistake and is fixed too.
+- Every preview at rest shows the first clear moment of its shot. Before, a shot that fades in stood still on a black frame. Play still starts at 0, and moving the slider to 0 shows the real first frame.
+- Checked: on a private copy of that story, light, dark and phone size; 8 of the 10 browser tests that met this popup, and 13 related tests with a new one.
+- Known: with All scenes chosen the button is for the first shot only. Check shots has Approve all and Review one by one. browser-shot-fixes and browser-reference-checks fail at the same step on main too. No video was exported.
+
 ## 2026-12-25: People sit on the flat part of a bench (merged 2026-12-25)
 
 - Seen as: in Ang Bangko ni Lolo the bench is too tall, and people sit in front of it or behind it like at a table.

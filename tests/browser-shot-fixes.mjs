@@ -12,7 +12,6 @@ test('a remark of the AI look is fixed with one yes, shown before and after, and
   const picture=async name=>{if(process.env.ACCEPT_OUT)await page.screenshot({path:process.env.ACCEPT_OUT+'/fix-'+name+'.png'});},stages=async()=>(await f.doc()).draft.scenes[0].production.shots.map(q=>q.stage);
   const was=await stages();
   await page.goto(f.url+'/#project='+f.id,{waitUntil:'domcontentloaded'});
-  const first=page.getByRole('dialog',{name:'Approve this shot'});await first.waitFor();await first.getByRole('button',{name:'Close'}).click();
   const popup=page.getByRole('dialog',{name:'Ready for Video Production?'}),line=name=>popup.locator('.check-line').filter({hasText:name});
   await page.getByRole('region',{name:'Scene Production actions'}).getByRole('button',{name:'Check shots'}).click();await popup.getByRole('button',{name:'Check shots'}).click();
   await line('People stand apart').getByText('Passed').waitFor();await line('Everything shown is drawn').waitFor();

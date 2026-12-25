@@ -1,4 +1,4 @@
-import {useEffect,useMemo,useState} from 'react';
+import {useEffect,useMemo,useRef,useState} from 'react';
 import {buildStage,drawsPeople} from '../../shared/stick/build.mjs';
 import {ChevronDown,Film} from 'lucide-react';
 import {createPortal} from 'react-dom';
@@ -26,7 +26,7 @@ export function StickProduction({production,references}:{production:Production;r
   const {project,sheet,base,fps,busy,act,work,error,status,scene,shot,setScene,setShot,resetScopeFeedback,planning,onPlanShots,statsSlot,online,tab,setTab,preview,timelineSeek,setTimelinePosition}=production;
   const [whole,setWhole]=useState(false);
   const [play,setPlay]=useState<{key:string;data?:Preview;error?:string}>({key:''});
-  const [closedKey,setClosedKey]=useState('');
+  const [openKey,setOpenKey]=useState(''),reviewButton=useRef<HTMLButtonElement>(null);
   const [drafts,setDrafts]=useState<Record<string,Stage>>({});
   const preview_=(id:string,stage:Stage|null)=>setDrafts(all=>{const {[id]:_,...rest}=all;return stage?{...rest,[id]:stage}:rest;});
   const shots=sheet?.shots??[];
@@ -34,9 +34,11 @@ export function StickProduction({production,references}:{production:Production;r
   // With no shot picked, the whole scene (or every scene) is shown; the panels that need one shot use the first.
   const picked=inScene.find(q=>q.id===shot),current=picked??inScene[0];
   const decision=sheet?.approvals.shots.find(row=>row.id===current?.id);
-  // Approval is a popup that opens by itself the first time a shot is ready, and can be closed and reopened.
+  // Approval is a popup that opens only from its button, for the shot that is ready now.
   const readyKey=current&&decision?.ready&&!decision.approved?current.id:'';
-  const reviewing=!!readyKey&&closedKey!==readyKey;
+  const reviewing=!!readyKey&&openKey===readyKey;
+  useEffect(()=>setOpenKey(''),[readyKey]);
+  const closeReview=()=>{setOpenKey('');reviewButton.current?.focus();};
   const showWhole=whole||!picked&&!reviewing;
   // A remembered shot or scene that no longer exists is let go.
   useEffect(()=>{if(!shots.length)return;if(scene&&scene!=='auto'&&!inScene.length)setScene('');else if(shot&&!picked)setShot('');},[shots.length,shot,scene]);
@@ -110,6 +112,7 @@ export function StickProduction({production,references}:{production:Production;r
       {!current?<div><p className="muted">This scene has no shots yet.</p>
         {planShots&&<button type="button" className="primary" disabled={!online||!!work} onClick={()=>planShots(scene)}>Generate shots in Creative Studio</button>}</div>:<>
         <h3>{picked||tab==='References'?shotLabel(sheet,current.id)+' · '+current.title:(scene?current.sceneTitle:'All scenes')+' · '+inScene.length+' shots'}</h3>
+        {readyKey&&<button ref={reviewButton} type="button" className="primary" onClick={()=>setOpenKey(readyKey)}>Review and approve {picked?'this shot':shotLabel(sheet,current.id)}</button>}
         {tab==='References'&&(references?<ProductionReferences project={project} desk={references} style={sheet.renderingStyle??'Bold Line Stickman'} online={online}/>:<Progress label="Loading references"/>)}
         {tab==='Motion & Animation'&&<>{!reviewing&&player}{!picked&&<PlanNotesCard production={production}/>}{picked?<StickStageEditor key={picked.id} production={production} shot={picked} onPreview={preview_} openActions/>
             :scene?inScene.map(shotFold)
@@ -120,9 +123,8 @@ export function StickProduction({production,references}:{production:Production;r
           <VisualEffectsPanel production={production}/></>}
         {tab==='Audio'&&<>{preview&&<SequencePlayer data={preview} format={project.format} seek={timelineSeek} onPosition={setTimelinePosition}/>}<AudioEffectsPanel production={production}/></>}
         {tab==='Captions'&&<>{!reviewing&&player}<CaptionsPanel production={production}/></>}
-        {readyKey&&!reviewing&&<button type="button" className="primary" onClick={()=>setClosedKey('')}>Review and approve this shot</button>}
-        {reviewing&&<div className="approval-backdrop" onKeyDown={e=>{if(e.key==='Escape')setClosedKey(readyKey);}}><div className="approval-popup" role="dialog" aria-modal="true" aria-label="Approve this shot">
-          <button type="button" className="approval-close" aria-label="Close" onClick={()=>setClosedKey(readyKey)}>×</button>
+        {reviewing&&<div className="approval-backdrop" onKeyDown={e=>{if(e.key==='Escape')closeReview();}}><div className="approval-popup" role="dialog" aria-modal="true" aria-label="Approve this shot">
+          <button type="button" className="approval-close" aria-label="Close" autoFocus onClick={closeReview}>×</button>
           <h3>{shotLabel(sheet,current.id)+' · '+current.title+' is ready'}</h3>
           {player}
           <section aria-label="Shot approval">

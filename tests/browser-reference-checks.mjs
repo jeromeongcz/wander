@@ -14,8 +14,7 @@ test('undesigned characters are named, and a faulty design says what is wrong an
   const browser=await chromium.launch({executablePath:process.env.WANDERER_BROWSER,args:['--no-sandbox','--disable-dev-shm-usage']});t.after(()=>browser.close());
   const page=await browser.newPage({viewport:{width:390,height:844}}),errors=[];page.on('pageerror',e=>errors.push(e.message));
   await page.goto(f.url+'/#project='+f.id,{waitUntil:'domcontentloaded'});
-  const dialog=page.getByRole('dialog',{name:'Approve this shot'}),dismiss=async()=>{if(await dialog.waitFor({timeout:8000}).then(()=>true,()=>false))await dialog.getByRole('button',{name:'Close'}).click();};
-  await dismiss();await page.getByRole('navigation',{name:'Production steps'}).getByRole('button',{name:/Scene Production/}).click();await dismiss();
+  await page.getByRole('navigation',{name:'Production steps'}).getByRole('button',{name:/Scene Production/}).click();
   await page.getByRole('group',{name:'Production workspaces'}).getByRole('button',{name:'References'}).click();
   await page.getByText(/Not designed yet: Mira\./).waitFor({timeout:20000});
   const tile=page.getByRole('group',{name:'Forest'});
