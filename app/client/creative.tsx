@@ -17,6 +17,7 @@ import { motionSummaryLabel,shotMotionSummary } from '../shared/motion-coverage.
 import { wantsSequences,plannedFrames } from '../shared/sequences.ts';
 import type { BriefDetails } from '../shared/creative-v2.ts';
 import { VisualIdentity } from './creative-identity-v2.tsx';
+import { ShotTracker } from './shot-tracker.tsx';
 import { ScriptDetails, ShotEditor } from './creative-story-v2.tsx';
 import { StoryCheckPanel, StorySuggestions } from './story-check-panel.tsx';
 import { SpeechRebalance } from './speech-rebalance.tsx';
@@ -247,8 +248,9 @@ export function CreativePlanner({project,document,routes,limits,active,jobs=[],o
   // Brings the shot with a problem into view once its scene is on screen.
   const showShot=(shotId?:string)=>{
     if(shotId)setFocusShot(x=>({id:shotId,n:(x?.n??0)+1}));
-    setTimeout(()=>window.document.querySelector(shotId?`[data-shot="${CSS.escape(shotId)}"]`:'.scene-blocks')?.scrollIntoView({behavior:'smooth',block:'center'}),150);
+    setTimeout(()=>window.document.querySelector(shotId?`#shot-tab-${CSS.escape(shotId)}`:'.scene-blocks')?.scrollIntoView({behavior:'smooth',block:'center'}),150);
   };
+  const openShot=(area:Tab,sceneId?:string,shotId?:string)=>{setTab(area);const i=sceneId?draft?.scenes.findIndex(s=>s.production?.id===sceneId)??-1:-1;if(i>=0)setSelected(i);showShot(shotId);};
   // A brief without advanced settings allows source suggestions, so creating them must not switch that off.
   const patchDetails=(part:Partial<BriefDetails>)=>setConfig(prev=>({...prev,details:{research:'automatic' as const,fields:{},...prev.details,...part}}));
   const patch=(key:string,value:unknown)=>setConfig(prev=>({...prev,[key]:value}));
@@ -1117,7 +1119,7 @@ export function CreativePlanner({project,document,routes,limits,active,jobs=[],o
         </div>
       </>}
     </div>
-    <div hidden={tab!=='identity'} className="form"><TabBlockers issues={report?.issues??[]} area="identity" tab="Visual Identity"/>{draft&&<p className="muted">Review reusable characters, locations, props and art direction before scene planning. Save any edits, then continue to Scene &amp; Shot Planning.</p>}{draft?<VisualIdentity draft={draft} change={setDraft} library={library} instruction={visualInstruction} setInstruction={setVisualInstruction} disabled={disabled||locked||stale} refine={refineTarget} history={persisted.history??[]} restore={(restoreVersion,key,id)=>{
+    <div hidden={tab!=='identity'} className="form"><TabBlockers issues={report?.issues??[]} area="identity" tab="Visual Identity"/>{draft&&<p className="muted">Review reusable characters, locations, props and art direction before scene planning. Save any edits, then continue to Scene &amp; Shot Planning.</p>}{draft&&<ShotTracker draft={draft} onOpen={(sceneId,shotId)=>openShot('scenes',sceneId,shotId)}/>}{draft?<VisualIdentity draft={draft} change={setDraft} library={library} instruction={visualInstruction} setInstruction={setVisualInstruction} disabled={disabled||locked||stale} refine={refineTarget} history={persisted.history??[]} restore={(restoreVersion,key,id)=>{
       if(draftDirty||configDirty){setError('Save or undo your unsaved changes before restoring visual guidance.');return;}
       void send('restore','Restoring visual specification',{version:seenVersion,restoreVersion,scope:{key,id}});
     }}/>:needDraft}</div>
@@ -1227,7 +1229,7 @@ export function CreativePlanner({project,document,routes,limits,active,jobs=[],o
             {repairRouteLimited&&<small>The configured provider is paused after a usage limit. Check AI Settings.</small>}
             </div>
           </div>:undefined}
-          go={(area,id,shotId)=>{setTab(area);if(id){const i=draft.scenes.findIndex(s=>s.production?.id===id);if(i>=0)setSelected(i);}showShot(shotId);}}/>}
+          go={openShot}/>}
       </>}
     </div>
     {draft&&!locked&&tab!=='research'&&<section className="form">

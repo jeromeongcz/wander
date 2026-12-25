@@ -1,3 +1,11 @@
+## 2026-12-25: A shot tracker shows who is in every shot (merged 2026-12-25)
+
+- Creative Studio > Visual Identity has a Shot tracker: one row for each character, one column for each shot, with who is on screen, who speaks and the total time on screen. It is read from the plan, needs no AI and shows once shots are planned.
+- Selecting a shot opens it in Scene & Shot Planning. This works on an approved plan too.
+- "Worth a look" names a character who is never on screen, is listed in a scene but not drawn there, is away for three or more scenes in a row, or speaks off screen. It never blocks anything.
+- Fixed on the way: jumping to a shot (also from Review) showed the scene's first shot when that scene had not been opened before, and landed in the middle of a long shot card. It now opens the shot asked for, at its tab.
+- Checked: on a private copy of two real stories (37 and 52 shots) at desktop and phone size, by keyboard; types; 4 new tests and 1 new browser test; 101 related plan and story tests.
+- Known: on a 1100 px window the 37-shot story fits and the 52-shot one scrolls sideways inside the map; on a phone both scroll. The 3 tests in browser-scene-navigation look for the removed Scene Keyframes page; one was run on main and stops there too.
 ## 2026-12-25: Check shots sees more, and AI fixes what it finds (merged 2026-12-25)
 
 - New free checks, no AI: people drawn inside each other (also in the 3D world), things a shot shows that have no design, and drawings with a visible fault, such as floating or far too big.
