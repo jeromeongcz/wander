@@ -38,6 +38,7 @@ import {getPreviewBuildInfo,isPreview,resetPreviewData} from './preview/demo-api
 
 const ImportExport=lazy(()=>import('./import-export.tsx').then(module=>({default:module.ImportExport})));
 const SequenceProduction=lazy(()=>import('./sequence-production.tsx').then(module=>({default:module.SequenceProduction})));
+const ProjectCover=lazy(()=>import('./project-cover.tsx'));
 const SeriesStudio=lazy(()=>import('./series.tsx').then(module=>({default:module.SeriesStudio})));
 const AudioProduction=lazy(()=>import('./audio-production.tsx').then(module=>({default:module.AudioProduction})));
 const Socials=lazy(()=>import('./socials.tsx').then(module=>({default:module.Socials})));
@@ -518,8 +519,9 @@ export function Studio() {
           const projectScenes=state.scenes.filter(scene=>scene.project_id===p.id);
           const completed=projectScenes.filter(scene=>!!scene.asset_id).length;
           const current=p.step<=0?'Creative Studio':p.step===1?'Scene Production':p.step===2?'Video Production':'Publish & Export';
+          const thumbnail=state.publish[p.id]?.thumbnail;
           return <article className="project-tile" key={p.id}>
-            <span className="project-tile-art"><Clapperboard size={25}/></span>
+            <span className="project-tile-art"><Suspense fallback={null}><ProjectCover projectId={p.id} format={p.format} thumbnail={thumbnail?.drawn?thumbnail.stamp:null} version={state.creative[p.id]?.version}/></Suspense><Clapperboard size={25}/></span>
             <span className="project-tile-body"><span className="project-tile-status">{current}</span><strong>{p.title}</strong><span className="project-tile-meta">{p.format}</span>
               <span className="project-tile-footer"><small>{projectScenes.length?`${completed} of ${projectScenes.length} scenes with visuals`:'No scenes yet'}</small><small>Updated {date(p.updated)}</small></span>
             </span><button className="project-tile-open" aria-label={'Open '+p.title} onClick={()=>open(p)}><ArrowRight size={18}/></button>

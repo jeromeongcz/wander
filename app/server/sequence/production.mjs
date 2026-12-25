@@ -2416,12 +2416,14 @@ export function createSequenceProduction({store,creative,imagegen,publish,media,
     return {text,seconds:raw.seconds};
   }
   function preview(id,body){
-    if(!body?.shotId&&!body?.sceneId&&body?.all!==true)throw err(400,'Select a shot, scene or the whole project for preview.');
-    const {shotId,sceneId}=body,fps=body.fps??outputRate(id);
+    if(!body?.shotId&&!body?.sceneId&&body?.all!==true&&body?.first!==true)throw err(400,'Select a shot, scene or the whole project for preview.');
+    const fps=body.fps??outputRate(id);
     const visualOnly=body.visualOnly===true;
     if(visualOnly&&body.composition===true)throw err(400,'Visual-only preview cannot be composed.');
     if(![24,30].includes(fps))throw err(400,'Choose an output frame rate of 24 or 30 fps.');
     const loaded=load(id,{fps});
+    // A project's cover is its first shot; whoever asks for it does not know the plan.
+    const {shotId=body.first===true?loaded.shots[0]?.id??'none':undefined,sceneId}=body;
     const shots=body.composition===true?composed(id,loaded,fps).filter(q=>(!shotId||q.id===shotId)&&(!sceneId||loaded.shots.find(s=>s.id===q.id)?.sceneId===sceneId)):
       compile(id,{shotId,sceneId},loaded,fps,{allowMissingAudio:visualOnly});
     if(!shots.length)throw err(404,'Select a valid shot or scene.');
