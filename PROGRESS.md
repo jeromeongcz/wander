@@ -1,3 +1,15 @@
+## 2026-12-25: People no longer hide each other, and the camera follows a rider (merged 2026-12-25)
+
+- Cause: the app keeps people apart, but left that out for a whole shot as soon as anybody in it walked, hugged or gave something. People were also layered in the order of the plan, so a child listed first stood behind the adults.
+- People now start apart in every shot. A walk ends beside another person, on the side they came from; walking past somebody still works. Positions set by hand are kept.
+- In a hug or a hand-over, a third person in between is not walked into. Two adults hug a little further apart, so both faces show.
+- Whoever is shorter is drawn in front, and a rider in front of everybody.
+- The camera follows whoever is riding. Before, it stayed where the ride began, and the picture was empty when the bicycle left.
+- It is done while drawing, so saved plans and approvals are untouched and an old video only needs a new export.
+- Checked: the 53 shots of a real project measured before and after (12 with a face hidden before; 4 after: two people hugging, and Romy behind Nico as he rides past); still pictures of 13 of them; types; 401 related tests.
+- Not checked: a new export (the owner asked for no export tests), and the 3D worlds by eye.
+- Known: a hidden face is still only a remark in the shot check and does not stop an export. Plates can float under a painted table.
+- Known: 21 tests of the development server, model files, voices, planned motion, uploaded media, old projects and discovery fail the same way on this computer without this change.
 ## 2026-12-25: A silent Edge voice connection no longer loses a line (merged 2026-12-25)
 
 - Cause: the service was not away. Now and then one connection stays silent (1 of 60 neutral requests), and the app waited 30 seconds and gave the line up.

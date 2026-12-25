@@ -2,17 +2,37 @@
  * Applied while drawing, so saved shots and their approvals are untouched. */
 import {boxOf} from './dressing.mjs';
 
-// These depend on where people stand, so such a shot is left exactly as planned.
+// Nobody is sat down at a table while doing one of these.
 const placed=['walk','run','jump','fly','hug','holdhands','give','push'];
 const gap=2.75;
-export function spread(actors,actions){
-  if(actions.some(a=>placed.includes(a.kind))||actors.some(a=>a.fixed))return actors;
+export function spread(actors){
+  if(actors.some(a=>a.fixed))return actors;
   const order=actors.filter(a=>!a.riding).sort((a,b)=>a.x-b.x);
   if(order.length<2)return actors;
   const x=order.map(a=>a.x),middle=list=>list.reduce((sum,v)=>sum+v,0)/list.length,before=middle(x);
   for(let i=1;i<x.length;i++)x[i]=Math.max(x[i],x[i-1]+gap*(order[i].scale+order[i-1].scale)/2);
   const shift=middle(x)-before;
   return actors.map(a=>{const i=order.indexOf(a);return i<0?a:{...a,x:x[i]-shift}});
+}
+/** The stage with everyone apart from the start, and every walk ending beside people instead of behind or in front of them. */
+export function spaced(stage){
+  const riders=new Set((stage.objects??[]).flatMap(o=>(o.riders??[]).map(r=>r.actor))),planned=stage.actors??[];
+  if(planned.length<2||planned.some(a=>a.fixed))return stage;
+  const actors=spread(planned.map(a=>({...a,scale:a.scale||1,riding:riders.has(a.id)}))),people=actors.filter(a=>!a.riding),person=id=>people.find(a=>a.id===id);
+  const walks=(stage.actions??[]).filter(a=>['walk','run'].includes(a.kind)&&person(a.subject)).sort((a,b)=>a.start-b.start),ends=new Map(walks.map(w=>[w,w.targetX]));
+  // Where somebody is, or is on their way to.
+  const at=(who,t)=>ends.get(walks.findLast(w=>w.subject===who.id&&w.start<t))??who.x;
+  // Moving away from one person can lead to the next, so it is looked at again until nobody is in the way.
+  for(let round=0;round<people.length;round++)for(const w of walks){
+    const me=person(w.subject);
+    for(const other of people){
+      if(other===me)continue;
+      const there=at(other,w.start+w.duration),room=gap*(me.scale+other.scale)/2;
+      // They stay on the side they came from. Whoever ends well past the other person is left to walk by.
+      if(Math.abs(ends.get(w)-there)<room-1e-6)ends.set(w,there+(Math.sign(at(me,w.start)-at(other,w.start))||1)*room);
+    }
+  }
+  return {...stage,actors:actors.map(({riding,...a})=>a),actions:(stage.actions??[]).map(a=>ends.has(a)?{...a,targetX:ends.get(a)}:a)};
 }
 
 // The widest each kind of small thing is drawn, against a character about 4.5 tall. Anything else is left as designed.

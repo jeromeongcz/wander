@@ -25,8 +25,8 @@ test('close finds an animal head, lower and to the front',()=>{
   assert.ok(view.y<2.5);assert.ok(view.x<3);
 });
 test('a walking focus stays framed, and a missing focus falls back',()=>{
-  const walk={shot:'close',focus:'a',actions:[{subject:'a',kind:'walk',start:0,duration:3,targetX:2}]};
-  assert.ok(build(walk,3.5).view.x===2);
+  const walk={shot:'close',focus:'a',actions:[{subject:'a',kind:'walk',start:0,duration:3,targetX:0}]};
+  assert.ok(build(walk,3.5).view.x===0);
   assert.equal(build({shot:'close',focus:'zzz'}).view.x,-3);
   assert.deepEqual(build({shot:'close',actors:[]}).view,build({actors:[]}).view);
 });

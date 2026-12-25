@@ -2,12 +2,14 @@
 import {footfalls} from './motion.mjs';
 import {effectFor} from './effects.mjs';
 import {naturalMoves,typesOf} from './natural.mjs';
+import {spaced} from './placement.mjs';
 
 export const soundKinds=['footstep','door','paper','phone','room','outside','rain','engine'];
 const base={footstep:.4,engine:.3,rain:.3,door:.4,paper:.35,phone:.4,room:.22,outside:.24},STEP=.3;
 const paper=/paper|notice|slip|receipt|statement|letter|ledger|notebook|\bbooks?\b|schedule|\bbills?\b|envelope|document|\bnotes?\b/i,indoors=['room','school'],outdoors=['village','forest'];
 
-export function soundEvents(stage,designs,seconds){
+export function soundEvents(planned,designs,seconds){
+  const stage=spaced(planned);
   const events=[],actors=new Map((stage.actors??[]).map(a=>[a.id,{x:a.x,scale:a.scale||1}]));
   const objects=new Map((stage.objects??[]).map(o=>[o.id,designs?.models?.find(m=>m.id===o.model)?.category]));
   const add=(kind,start,duration,subject)=>{if(start<seconds)events.push({id:`${kind}-${events.length}`,kind,start,duration:Math.min(duration,seconds-start),...(subject?{subject}:{})})};

@@ -4,7 +4,7 @@ import {actionKinds,environments} from '../../shared/stick/stage.mjs';
 import {effectKinds} from '../../shared/stick/effects.mjs';
 import {resolveProps} from '../../shared/stick/props.mjs';
 import {hasScreen} from '../../shared/stick/phone-sides.mjs';
-import {spread} from '../../shared/stick/placement.mjs';
+import {spaced} from '../../shared/stick/placement.mjs';
 import {homeViews,readyPlaceOf,readyPlaces} from '../../shared/stick/ready-places.mjs';
 import {validateStage} from '../../shared/stick/stage.mjs';
 import {worldWarnings} from '../../shared/stick3d/world.mjs';
@@ -35,7 +35,7 @@ export function StickStageEditor({production,shot,onPreview,openActions=false}:{
   const missing=[...new Set(resolveProps(stage.props??[],(sheet?.stickDesigns?.models??[]) as unknown[]).missing)];
   const home=readyPlaces[readyPlaceOf(stage.place,sheet?.stickDesigns,stage.homeView)??-1];
   // The positions as drawn: people planned too close are shown moved apart until one is set by hand.
-  const shown=spread(stage.actors.map(a=>({...a,scale:a.scale??1})),stage.actions);
+  const shown=spaced(stage).actors;
   // Only with a 3D world on: depth, the camera's own settings, and what the world cannot draw as asked.
   const world=worldOf(sheet?.world3d);
   const layout=world?layout3d(stage,{seconds:shot.seconds}):null;

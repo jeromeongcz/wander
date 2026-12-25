@@ -15,8 +15,8 @@ function focused(scene,t){
  const object=scene.objects?.find(o=>o.id===scene.focus);
  if(object){const {x,margin}=object.at(t);return {x,top:object.top,head:[x,object.top*.7],size:Math.max(margin,object.top/3),half:margin}}
  const actor=scene.actors.find(a=>a.id===scene.focus)??scene.actors[0];if(!actor)return null;
- const pose=actorPose(actor,scene,t),[dx,dy]=actor.head??[0,3.35],s=actor.scale,lift=(actor.y??0)+pose.altitude;
- return {id:actor.id,frame:actor.frame,x:pose.x,head:[pose.x+dx*s*(pose.face<0?-1:1),lift+dy*s],size:s,top:lift+4.5*s};
+ const pose=actorPose(actor,scene,t),[dx,dy]=actor.head??[0,3.35],s=actor.scale,seat=actor.seatAt?.(t),x=seat?.[0]??pose.x,lift=seat?seat[1]-s:(actor.y??0)+pose.altitude;
+ return {id:actor.id,frame:actor.frame,riding:actor.riding,x,head:[x+dx*s*(pose.face<0?-1:1),lift+dy*s],size:s,top:lift+4.5*s};
 }
 /** Medium conversations are cut the way people watch them: whoever speaks, and in a long line a look at the listener. */
 function follow(scene,t){
@@ -54,7 +54,7 @@ export function cameraPose(full,t,width,height){
   let zoom=height/(size*(close?[frame?.close??3].flat().at(width<height?-1:0):medium?5.6:tight?(frame?.tight??[4.7,4])[width<height?0:1]:4.2)),x=close?head[0]:target.x,y=close?head[1]:head[1]-(medium?size:.8*size);
   // Two or more standing together are one picture: a medium shot centres them, not whichever one has the focus.
   const xs=scene.actors.filter(q=>!q.riding).map(q=>actorPose(q,scene,t).x),lo=Math.min(...xs),hi=Math.max(...xs);
-  if(medium&&xs.length>1&&hi-lo<=4&&hi-lo+3.6*size<=width/zoom&&!scene.objects?.some(o=>o.id===scene.focus))x=(lo+hi)/2;
+  if(medium&&!target.riding&&xs.length>1&&hi-lo<=4&&hi-lo+3.6*size<=width/zoom&&!scene.objects?.some(o=>o.id===scene.focus))x=(lo+hi)/2;
   // A wide prop must fit the frame's width too: in a portrait frame the height alone would crop it.
   if(target.half)zoom=Math.min(zoom,width/(target.half*2.4));
   zoom*=push;
