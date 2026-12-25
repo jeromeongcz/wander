@@ -37,7 +37,7 @@ export function drawThumb(canvas:HTMLCanvasElement,source:ThumbShot,c:ThumbChoic
   // The people keep their own colours; the light falls on what is around them.
   let alone:HTMLCanvasElement|null=null;
   if(c.pop&&flat&&main.length){
-    const {stick,seconds}=shot,built=buildStage(stick.stage,stick.designs,stick.style,at,seconds,stick.speech??[],w,h,false,true),view={...framedView(built.view,shot.camera,at,w,h),background:undefined};
+    const {stick,seconds}=shot,built=buildStage(stick.stage,stick.designs,stick.style,at,seconds,stick.speech,w,h,false,true),view={...framedView(built.view,shot.camera,at,w,h),background:undefined};
     alone=canvasOf(w,h);for(const f of built.faces)if(main.some(m=>m.id===f.id))paintNodes(alone.getContext('2d')!,w,h,view,f.nodes(),isPainted(stick.style));
   }
   if(c.pop){

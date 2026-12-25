@@ -38,18 +38,25 @@ export function propCopies(prop, n, t, duration, poses = []) {
     // A name tag is worn on the chest, whoever is said to hold it.
     if (prop.worn) return [{ x: held.x + ((left.shoulder[0] + right.shoulder[0]) / 2 + 0.24) * scale, y: ((left.shoulder[1] + right.shoulder[1]) / 2 - 0.4) * scale + lift - (prop.sink ?? 0), z: 1.19, rotation: bodyS, glow: 1 }];
     // What is handed over goes from one reaching hand to the other, and only then to where it is carried.
-    const carry = (prop.other ? left : right).hand, near = held.reach?.passes && (held.reach.x < 0 ? left : right).hand;
-    const [x, y] = worldPoint(held, near ? carry.map((v, i) => mix(v, near[i], held.reach.weight)) : carry), box = prop.box, atMouth = held.reach?.head?.k ?? 0;
+    const grip = (pose) => {
+      const rig = rigPose(pose), near = pose.reach?.passes && (pose.reach.x < 0 ? rig.left : rig.right).hand;
+      const carry = prop.two ? rig.right.hand.map((v, i) => (v + rig.left.hand[i]) / 2) : (prop.other ? rig.left : rig.right).hand;
+      const [x, y] = worldPoint(pose, near ? carry.map((v, i) => mix(v, near[i], pose.reach.weight)) : carry), top = prop.box?.[3];
+      // Something large is held lower, so it never hides the face of whoever holds it.
+      return [x, top === undefined ? y : y - (1 - (pose.reach?.head?.k ?? 0)) * Math.max(0, Math.min((top - prop.box[1]) * 0.45, y - (prop.sink ?? 0) + top - worldPoint(pose, [0, rig.head[1] - (pose.headSize ?? 1)])[1]))];
+    };
+    const giver = prop.passing && poses.find((p) => p.actor.id === prop.passing.with), there = giver && grip(giver);
+    const [x, y] = grip(held).map((v, i) => there ? mix(v, there[i], prop.passing.k) : v), box = prop.box;
+    // On its way between the hand and the place where it lies.
+    const { rest } = prop, settled = (a) => rest?.k ? { ...a, x: mix(a.x, rest.x, rest.k), y: mix(a.y, rest.y, rest.k), rotation: a.rotation * (1 - rest.k), flat: mix(1, rest.flat ?? 1, rest.k) } : a;
     const at = { x, y: y - (prop.sink ?? 0), z: held.counter ? 1.8 : 1.2, rotation: held.tilt ?? 0, glow: 1 };
-    if (!box) return [at];
-    // Something large is held lower, so it never hides the face of whoever holds it.
-    at.y -= (1 - atMouth) * Math.max(0, Math.min((box[3] - box[1]) * 0.45, at.y + box[3] - worldPoint(held, [0, head[1] - r])[1]));
+    if (!box) return [settled(at)];
     const k = prop.wearing?.k ?? 0;
-    if (!k) return [at];
+    if (!k) return [settled(at)];
     // Put on: a hat sits on the head, glasses over the eyes, anything else on the body.
     const { part } = prop.wearing, wide = { head: 2.25 * r, face: 1.5 * r, body: 1.35 }[part] * scale, fit = wide / Math.max(0.1, box[2] - box[0]);
     const [cx, cy] = worldPoint(held, part === "body" ? [(left.shoulder[0] + right.shoulder[0]) / 2, (left.shoulder[1] + right.shoulder[1]) / 2 - 0.45] : [head[0], head[1] + (part === "head" ? 0.3 : 0.05) * r]);
-    return [{ ...at, x: mix(at.x, cx - (box[0] + box[2]) / 2 * fit, k), y: mix(at.y, cy - (part === "head" ? box[1] : (box[1] + box[3]) / 2) * fit, k), rotation: bodyS * k, fit: mix(1, fit, k) }];
+    return [settled({ ...at, x: mix(at.x, cx - (box[0] + box[2]) / 2 * fit, k), y: mix(at.y, cy - (part === "head" ? box[1] : (box[1] + box[3]) / 2) * fit, k), rotation: bodyS * k, fit: mix(1, fit, k) })];
   }
   const count = prop.repeat ?? 1, shown = prop.motion === "appear" ? Math.ceil(progress * count) : count;
   return Array.from({ length: shown }, (_, i) => {
@@ -69,7 +76,7 @@ export function Props({ models = [], props = [], t = 0, duration = 1, poses = []
     const model = models.find((m) => m.id === p.model);
     if (!model) return null;
     const own = fine && ownThing(model);
-    return propCopies(p, n, t, duration, poses).map((at, copy) => jsx("group", { key: n + "-" + copy, position: [at.x, at.y, at.z], rotation: [0, 0, at.rotation], scale: [p.scale * (at.fit ?? 1), p.scale * (p.flat ?? 1) * (at.fit ?? 1), 1] }, own ? jsx("node", { node: { kind: "art", z: 0, items: own } }) : model.shapes.map((s, i) => {
+    return propCopies(p, n, t, duration, poses).map((at, copy) => jsx("group", { key: n + "-" + copy, position: [at.x, at.y, at.z], rotation: [0, 0, at.rotation], scale: [p.scale * (at.fit ?? 1), p.scale * (at.flat ?? p.flat ?? 1) * (at.fit ?? 1), 1] }, own ? jsx("node", { node: { kind: "art", z: 0, items: own } }) : model.shapes.map((s, i) => {
       const z = i * 7e-4;
       const element = s.glow && fine ? jsx(Fragment, { key: i }, jsx("node", { node: { kind: "art", z, items: halo(s, at.glow) } }), jsx(ArtworkTreatmentContext.Provider, { value: defaultTreatment }, jsx(Shape, { shape: s, z: z + 3e-4 }))) : s.glow ? jsx(ArtworkTreatmentContext.Provider, { key: i, value: defaultTreatment }, jsx(Glow, { shape: s, z, strength: at.glow }), jsx(Shape, { shape: s, z: z + 3e-4 })) : jsx(Fragment, { key: i }, jsx(Edge, { shape: s, z }), jsx(Shape, { shape: s, z: z + 35e-5 }));
       return s.ambient || s.depth ? jsx("group", { key: i, ambient: s.ambient, depth: s.depth }, element) : element;

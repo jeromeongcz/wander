@@ -25,7 +25,7 @@ test('over-length speech is flagged in Script Writing without blocking the scrip
     page.on('pageerror',e=>errors.push(e.message));
     await page.goto(f.url()+'/#project='+id,{waitUntil:'domcontentloaded'});
     await page.getByRole('tab',{name:/Script Writing/}).click();
-    const warnings=page.locator('.speech-warnings[role=status]');
+    const warnings=page.locator('.speech-warnings[role=status]').filter({hasText:'Speech duration warnings'});
     await warnings.waitFor();
     assert.match(await warnings.innerText(),/Long — 9s estimated speech \/ 4s scene — exceeds by 5s\./);
     assert.doesNotMatch(await warnings.innerText(),/Quiet/,'a silent scene is not flagged');

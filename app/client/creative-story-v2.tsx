@@ -4,7 +4,7 @@ import {motionTypes} from '../shared/motion-intent.ts';
 import {evaluateMotionAtExportRates,shotMotionSummary,motionSummaryLabel,missingMotionDirection} from '../shared/motion-coverage.ts';
 import type {MotionIntent} from '../shared/motion-intent.ts';
 import { cutSequences, plannedFrames } from '../shared/sequences.ts';
-import { sceneSpeechSeconds, speechWarnings } from '../shared/speech-duration.ts';
+import { quietScenes, sceneSpeechSeconds, speechWarnings } from '../shared/speech-duration.ts';
 import { SequencePlan } from './sequence-plan.tsx';
 import { useEffect, useRef, useState } from 'react';
 import { useRemembered } from './remember.ts';
@@ -68,6 +68,11 @@ export function ScriptDetails({draft,change,disabled,dialogueOn,sequenceMode=fal
       <strong>Speech duration warnings</strong>
       <small>These are estimates at 145 words per minute. Shorten the speech or fix the timing; approval stays blocked until every scene fits.</small>
       <ul>{warnings.map(w=><li key={w.index}>{w.title} — {w.speech}s estimated speech / {w.seconds}s scene — exceeds by {w.excess}s.</li>)}</ul>
+    </div>:null;})()}
+    {(()=>{const quiet=quietScenes(draft.scenes);return quiet.length?<div className="speech-warnings" role="status" aria-live="polite">
+      <strong>Too little is said in {quiet.length===1?'one scene':quiet.length+' scenes'}</strong>
+      <small>In the video the rest of these scenes is silence. Add narration or dialogue, or give them fewer seconds. This is advice only and does not block approval.</small>
+      <ul>{quiet.map(q=><li key={q.index}>{q.title} — about {q.speech}s of speech in {q.seconds}s. Room for about {Math.floor((q.seconds-q.speech)*145/60)} more words.</li>)}</ul>
     </div>:null;})()}
     <details className="soft-details"><summary>Story progression</summary><Fields keys={scriptFields} value={draft.script??{}} onChange={script=>change({...draft,script})}/></details>
     <div className="inline"><button type="button" disabled={draft.scenes.length>=24||!draft.environments.length} onClick={()=>change({...draft,scenes:[...draft.scenes,

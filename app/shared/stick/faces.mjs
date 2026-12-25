@@ -14,7 +14,7 @@ const minus=(a,b)=>a.map((n,i)=>n-b[i]),dot=(a,b)=>a.reduce((n,v,i)=>n+v*b[i],0)
 const cross=(a,b)=>[a[1]*b[2]-a[2]*b[1],a[2]*b[0]-a[0]*b[2],a[0]*b[1]-a[1]*b[0]];
 
 export function facesOnScreen(stick,seconds,time,w,h,camera){
-  const {stage,designs,style}=stick,speech=stick.speech??[];
+  const {stage,designs,style}=stick,speech=stick.speech;
   if(!worldOf(stick.world3d)){
     const {view,faces}=buildStage(stage,designs,style,time,seconds,speech,w,h,false,'faces'),framed=framedView(view,camera,time,w,h);
     return faces.map(face=>faceBox(face,framed,w,h));

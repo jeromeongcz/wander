@@ -97,7 +97,7 @@ test('a head shape is kept, drawn in every cartoon style, goes with any hair, an
 test('a comic face blinks, talks and shows every feeling, in both cartoon styles',()=>{
   const comic=readyLooks.map((l,n)=>[l,n+firstReady]).filter(([l])=>l.look.face==='comic');assert.deepEqual([comic.filter(([l])=>l.look.fem).length,comic.filter(([l])=>!l.look.fem).length],[10,10]);
   for(const style of [storytime,storybook]){
-    const draw=(kind,t=1,cues=[])=>JSON.stringify(flatten(buildStage({environment:'room',effect:'none',camera:'static',shot:'medium',auto:false,actors:[{id:'x',x:0,face:1,scale:1,color:'#4477aa'}],actions:kind?[{subject:'x',kind,start:0,duration:4}]:[],props:[],objects:[],comic:[]},{characters:[],models:[],movements:[],effects:[],cast:['x'],looks:{x:comic[0][1]}},style,t,4,cues,720,1280).nodes));
+    const draw=(kind,t=1,cues)=>JSON.stringify(flatten(buildStage({environment:'room',effect:'none',camera:'static',shot:'medium',auto:false,actors:[{id:'x',x:0,face:1,scale:1,color:'#4477aa'}],actions:kind?[{subject:'x',kind,start:0,duration:4}]:[],props:[],objects:[],comic:[]},{characters:[],models:[],movements:[],effects:[],cast:['x'],looks:{x:comic[0][1]}},style,t,4,cues,720,1280).nodes));
     const faces=[null,'smile','sad','angry','surprised','laugh','fear','tired','worried','talk'].map(kind=>draw(kind));assert.equal(new Set(faces).size,faces.length,style);assert.ok(faces.every(f=>!/NaN|undefined/.test(f)));
     assert.ok(['#7a1c2c','#8d2f35'].some(c=>faces[0].includes(c)),'the mouth is open by nature');assert.ok(['#7a1c2c','#8d2f35'].every(c=>!faces[2].includes(c)),'and closed when sad');
     assert.ok(Array.from({length:120},(_,i)=>draw('cry',i/30)).every(f=>!/NaN/.test(f)));

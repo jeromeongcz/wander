@@ -100,7 +100,7 @@ export const cutColors=(cut,hair,top)=>{const cloth=top??'#7a5fb0',front=cut.clo
 export function comicMood(g,pose){
   const afraid=Math.max(0,(g.fear??0)-(g.surprised??0)*.9),sad=Math.min(1,Math.max(g.sad??0,(g.worried??0)*.75,afraid*.8,g.cry??0)),angry=g.angry??0,wide=Math.max(g.surprised??0,afraid*.7),laugh=g.laugh??0,merry=Math.max(g.smile??0,laugh),tired=g.tired??0;
   // The mouth is wide open by nature. Talking moves it; only somebody sad, angry, worried or tired closes it.
-  const down=Math.max(sad,angry,tired,g.worried??0,afraid)>.35,speech=pose.talk>.065?Math.min(1,pose.talk*(.35+.8*Math.pow(Math.abs(Math.sin(pose.t*13)*Math.sin(pose.t*5.4+.7)),.7))):0;
+  const down=Math.max(sad,angry,tired,g.worried??0,afraid)>.35,speech=pose.talk>.065?Math.min(1,pose.talk*(.35+.8*(g.hush||Math.pow(Math.abs(Math.sin(pose.t*13)*Math.sin(pose.t*5.4+.7)),.7)))):0;
   return {sad,angry,wide,laugh,merry,tired,worried:Math.max(g.worried??0,afraid),mouth:laugh>.45||wide>.5?1:speech||(down?0:.78+.12*merry),open:pose.blink>.6?0:(1-.45*tired)*(1-.15*angry)*(1+.1*wide)};
 }
 /** Petals of a flower at x, y: [x, y, size, colour]. */

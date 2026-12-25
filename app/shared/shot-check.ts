@@ -3,6 +3,7 @@ import {unapprovedDesigns} from './stick/designs.mjs';
 import {drawsPeople} from './stick/build.mjs';
 import {designProblems} from './stick/design-check.mjs';
 import {readyPlaceOf} from './stick/ready-places.mjs';
+import {shotSilence} from './shot-silence.ts';
 
 export type CheckTab='References'|'Motion & Animation'|'Audio'|'Captions';
 /** One thing found: where it is, what is wrong, and where it is put right. */
@@ -23,6 +24,7 @@ export const checkLines=[
   {id:'apart',group:'Quality of each shot',label:'People stand apart, not inside each other',must:false},
   {id:'moves',group:'Quality of each shot',label:'Something happens in the shot',must:false},
   {id:'voice',group:'Quality of each shot',label:'The voice isn’t too quiet or distorted',must:false},
+  {id:'quiet',group:'Quality of each shot',label:'No long silence',must:false},
   {id:'readable',group:'Quality of each shot',label:'Captions stay long enough to read',must:false},
   {id:'drawn',group:'Worth a look',label:'Everything shown is drawn, without visible faults',must:false},
   {id:'stock',group:'Worth a look',label:'No character is the plain stock figure',must:false},
@@ -46,10 +48,10 @@ export function rate(findings:Finding[],shotId:string):Rating{
   return own.some(isMust)?'Must fix':own.length?'Look again':'Good';
 }
 
-type Cue={id:string;title:string;shotId:string;kind:string;hasAudio:boolean;overlong?:boolean;pending?:{overlong:boolean}|null};
+type Cue={id:string;title:string;shotId:string;kind:string;hasAudio:boolean;duration?:number|null;overlong?:boolean;pending?:{overlong:boolean}|null};
 /** The part of the production sheet these checks read. */
 export type CheckSheet={
-  shots:{id:string;sceneId:string;stage?:unknown}[];audio:Cue[];
+  shots:{id:string;sceneId:string;stage?:unknown;seconds?:number;sequences?:Parameters<typeof shotSilence>[0]['sequences']}[];audio:Cue[];
   approvals:{shots:{id:string;approved:boolean;ready:boolean;timingBlocked?:boolean}[]};
   renderingStyle?:string;stickDesigns?:object;stickCast?:{id:string;name:string}[];stickThings?:{id:string;name:string;use:string}[];
   placements?:{scope:string;sceneId:string|null;shotId:string|null;assetName:string|null;problems:string[]}[];
@@ -70,6 +72,10 @@ export function planFindings(sheet:CheckSheet,scenes:{id:string;title:string}[])
     const place={...at(cue.shotId),cueId:cue.id,tab:'Audio' as const};
     if(!cue.hasAudio)out.push({...place,line:'recorded',text:cue.title+(cue.pending?' is waiting for your approval.':' is not recorded.')});
     if(cue.hasAudio?cue.overlong:cue.pending?.overlong)out.push({...place,line:'fits',text:cue.title+' is longer than its time.'});
+  }
+  for(const q of sheet.shots){
+    const quiet=q.seconds&&q.sequences?shotSilence({seconds:q.seconds,sequences:q.sequences},sheet.audio):null;
+    if(quiet&&quiet.shortest<q.seconds!)out.push({...at(q.id),line:'quiet',tab:'Audio',text:`${quiet.voice?`The voice fills ${Math.round(quiet.voice)} of ${q.seconds} seconds.`:`Nobody speaks for ${q.seconds} seconds.`} The shot can be ${quiet.shortest}.`});
   }
   for(const q of sheet.approvals.shots){
     if(q.timingBlocked)out.push({...at(q.id),line:'fits',tab:'Audio',text:'The words are too long for this shot.'});

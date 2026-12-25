@@ -56,6 +56,18 @@ function unhurried(actions,actor,seconds){
   return actions;
 }
 
+/** Taking, putting down and handing over need time to be seen. A shorter one takes the free time after it, then before it. */
+const SEEN=1.4,passed=['pickup','putdown','give'];
+function unrushed(actions,seconds){
+  for(const planned of actions.filter(a=>passed.includes(a.kind)&&a.duration<SEEN)){
+    const others=[planned.subject,planned.with].flatMap(id=>id?own(actions,id):[]).filter(a=>a!==planned);
+    const lo=Math.max(0,...others.filter(a=>end(a)<=planned.start+1e-6).map(end)),hi=Math.min(seconds,...others.filter(a=>a.start>=end(planned)-1e-6).map(a=>a.start));
+    const stop=Math.max(end(planned),Math.min(hi,planned.start+SEEN)),start=Math.min(planned.start,Math.max(lo,stop-SEEN));
+    actions=actions.map(a=>a===planned?{...a,start,duration:stop-start}:a);
+  }
+  return actions;
+}
+
 /** Steps to a place in time for an action, begun early when there is time for it, and back again afterwards. */
 function approach(actions,actor,action,targetX,face,ready,back=true){
   const mine=own(actions,actor.id).filter(a=>a!==action),busy=mine.filter(a=>a.start<=action.start+1e-6).map(end),free=Math.max(0,...busy),from=whereAt(actor,actions,Math.max(free,action.start)),d=targetX-from;
@@ -67,7 +79,8 @@ function approach(actions,actor,action,targetX,face,ready,back=true){
   // Several things in a row are done from the same spot; only then does one go back to where the plan put them.
   const before=actions.filter(a=>a.kind==='step'&&a.subject===actor.id&&a.start<start).sort(byStart).at(-1),home=before&&before.home!==undefined&&!mine.some(a=>travels.includes(a.kind)&&a.start>before.start&&a.start<start)?before.home:from;
   const out=[...actions,step(actor,from,targetX,start,there,face,{home})],leave=action.start+action.duration*.72,stop=Math.min(next,Math.max(end(action),leave+Math.abs(home-targetX)/(STROLL*actor.scale)));
-  if(back&&Math.abs(home-targetX)>=.12&&stop-leave>=.3&&speed(home-targetX,stop-leave)<=fastest.run*actor.scale)out.push(step(actor,targetX,home,leave,stop,face));
+  // With more to do right away there is no stepping back in between.
+  if(back&&next>=end(action)+.8&&Math.abs(home-targetX)>=.12&&stop-leave>=.3&&speed(home-targetX,stop-leave)<=fastest.run*actor.scale)out.push(step(actor,targetX,home,leave,stop,face));
   return out;
 }
 
@@ -110,6 +123,7 @@ export function naturalMoves(stage,types={},seconds=Infinity){
   for(const actor of actors)actions=standFirst(actions,actor);
   const people=actors.filter(a=>(types[a.id]??'human')==='human');
   for(const actor of people)actions=unhurried(actions,actor,seconds);
+  actions=unrushed(actions,seconds);
   for(const action of actions.filter(a=>touching.includes(a.kind)).sort(byStart))actions=meet(actions,action,people);
   return actions;
 }

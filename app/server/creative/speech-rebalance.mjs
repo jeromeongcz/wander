@@ -185,6 +185,26 @@ export function allocateCueTiming(shot){
   return {shot:{...shot,sequences},fits:true,deficit:0};
 }
 
+/** Shorter shots, by id, in a video that becomes that much shorter. No words change. `check` gets the whole draft with its new length;
+ * a shot that cannot be cut without breaking its plan keeps its length. */
+export function planTrim(draft,targets,check){
+  const cut=ids=>{
+    const next=structuredClone(draft);
+    for(const scene of next.scenes){
+      const shots=scene.production?.shots;if(!shots?.length)continue;
+      scene.production.shots=shots.map(q=>ids.has(q.id)?resize(q,targets[q.id]):q);scene.seconds=sum(scene.production.shots.map(q=>q.seconds));
+    }
+    return next;
+  };
+  const fits=ids=>{const next=cut(ids);try{check(structuredClone(next),sum(next.scenes.map(s=>s.seconds)));return true;}catch(e){if(!e?.status)throw e;return false;}};
+  const shots=draft.scenes.flatMap((scene,sceneIndex)=>(scene.production?.shots??[]).map(q=>({q,sceneIndex,title:scene.title+' · '+q.title})));
+  const wanted=shots.filter(({q})=>Number.isSafeInteger(targets[q.id])&&targets[q.id]>=1&&targets[q.id]<q.seconds);
+  let ids=new Set(wanted.map(({q})=>q.id));
+  if(ids.size&&!fits(ids)){const kept=new Set();for(const id of ids){kept.add(id);if(!fits(kept))kept.delete(id);}ids=kept;}
+  const next=cut(ids);
+  return {draft:next,changes:wanted.filter(({q})=>ids.has(q.id)).map(({q,sceneIndex,title})=>({sceneIndex,shotId:q.id,title,from:q.seconds,to:targets[q.id],speech:shotSpeechSeconds(q)})),unresolved:[],transfers:[],duration:sum(next.scenes.map(s=>s.seconds))};
+}
+
 /** Manual scene lengths entered by the user. The total must equal the video duration; each scene keeps at least one second. */
 export function manualRetime(draft,targets,validate,total){
   if(!Array.isArray(targets)||targets.length!==draft.scenes.length)throw new CreativeError(400,'Enter a length for every scene.','validation');

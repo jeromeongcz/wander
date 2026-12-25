@@ -31,7 +31,7 @@ export function inEachOther(shot:DrawnShot,nameOf:(id:string)=>string):string|nu
   const times=moments(shot.seconds),close=new Map<string,number>();
   const touching=(id:string,t:number)=>(stage!.actions??[]).some(a=>['hug','holdhands','give','push'].includes(a.kind)&&[a.subject,a.with].includes(id)&&t>=(a.start??0)-1&&t<=(a.start??0)+(a.duration??0)+1);
   for(const t of times){
-    const people=buildStage(stick.stage,stick.designs,stick.style,t,shot.seconds,stick.speech??[],16,9,true).figures.filter(f=>!f.wide&&!f.actor.riding&&!f.actor.head&&!touching(f.id,t));
+    const people=buildStage(stick.stage,stick.designs,stick.style,t,shot.seconds,stick.speech,16,9,true).figures.filter(f=>!f.wide&&!f.actor.riding&&!f.actor.head&&!touching(f.id,t));
     people.forEach((a,i)=>people.slice(i+1).forEach(b=>{
       const size=(Number(a.actor.scale??1)+Number(b.actor.scale??1))/2;
       if(Math.abs(a.x-b.x)<size&&Math.abs(Number(a.actor.y??0)-Number(b.actor.y??0))<1)close.set(a.id+'|'+b.id,(close.get(a.id+'|'+b.id)??0)+1);
@@ -56,7 +56,7 @@ export function pictureFindings(shot:DrawnShot,format:string,nameOf:(id:string)=
     // A card laid over the picture hides the people on purpose.
     if(!flat||!main||(stage?.inserts??[]).some(o=>phase(o as never,t)>0))continue;
     looked++;
-    const built=buildStage(stick!.stage,stick!.designs,stick!.style,t,shot.seconds,stick!.speech??[],w,h,false,true),view=framedView(built.view,shot.camera,t,w,h),rich=isPainted(stick!.style);
+    const built=buildStage(stick!.stage,stick!.designs,stick!.style,t,shot.seconds,stick!.speech,w,h,false,true),view=framedView(built.view,shot.camera,t,w,h),rich=isPainted(stick!.style);
     let all:CanvasRenderingContext2D|null=null,captions:CanvasRenderingContext2D|null=null;
     for(const face of built.faces){
       const {cx,cy,rx,ry}=faceBox(face,view,w,h);

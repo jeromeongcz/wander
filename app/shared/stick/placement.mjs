@@ -63,6 +63,9 @@ const sizeOf=(p,model)=>p.alone?undefined:model?.size;
 const named=(p,model)=>p.alone?undefined:sizes.find(([words])=>words.test(model?.name??'')&&!(words===papers&&['arms','big'].includes(model.size)));
 const goesOnTable=(p,model)=>!!named(p,model)||['palm','hand','table'].includes(sizeOf(p,model));
 const seats=/\b(chairs?|armchair|stool|bench|sofa|couch|seat|bed|upuan|bangko|bangkong|bangkito|silya|silyang|silyon|papag|kama)\b/i;
+const oneHand=/hand ?bag|shoulder|backpack|suitcase|maleta|umbrella|payong|bucket|balde|timba|lantern|lamp/i;
+/** Whether a thing of this width is carried in both hands: a bowl, a plate, a box or a bench, but nothing with a handle. */
+export const twoHanded=(model,width)=>width>=.95&&!oneHand.test(model?.name??'');
 /** Whether something planned to be sat on is under a person here, so they need no chair of their own. */
 export const onSeat=(x,things,models)=>!!seatUnder(x,things,models);
 export const seatUnder=(x,things,models)=>things.find(p=>{
