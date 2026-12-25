@@ -1,3 +1,11 @@
+## 2026-12-25: Project tiles show the video's cover (merged 2026-12-25)
+
+- The background of a project's tile is the thumbnail chosen in Publish, or else the cover the app draws from the first shot. A project without shots keeps the plain background.
+- The cover is drawn again when the plan changes. Covers are drawn one after another, on this computer, with no AI.
+- The picture part of a tile is taller (16:9), the same on every tile.
+- Checked: the Projects page at desktop and phone sizes with a private copy of the owner's projects, one of them with a stand-in thumbnail; types; related tests.
+- Not checked: a page with very many projects.
+
 ## 2026-12-25: Series Studio is out of the navigation for now (merged 2026-12-25)
 
 - The Series button is gone from the main navigation. The page, its saved series and the Series kind of video are kept, so it can come back with one line.
