@@ -92,3 +92,12 @@ test('the AI is asked for torso details only where they are not a print',()=>{
   for(const style of [storybook,storytime]){assert.doesNotMatch(ask(style),/of torso detail|neck reaching/);assert.match(ask(style),/plain top is that one shape/);assert.match(ask(style),/before prints showed/);}
   assert.doesNotMatch(ask(storytime,{fresh:true}),/before prints showed/);
 });
+test('a person designed without a head is kept where the app draws the head itself, and refused where it does not',()=>{
+  const draft={title:'t',logline:'',scenes:[],characters:[nico],environments:[],props:[]},make=(design,style)=>compileStickDesigns({characters:[{...base,...design}],models:[],effects:[]},draft,['nico'],[],{style}).stickDesigns.characters[0];
+  const made=make({head:[],skin:'#b97c4f'},storytime);
+  assert.deepEqual(made.torso.map(x=>x.color),base.torso.map(x=>x.color));
+  assert.equal(made.head.length,1);assert.equal(made.head[0].color,'#b97c4f','a plain head in the skin colour, for a style that needs one');
+  assert.throws(()=>make({head:[]},'Classic Stickman'),/no usable/i);
+  assert.throws(()=>make({head:[],type:'quadruped'},storytime),/no usable/i,'an animal is drawn from its own head');
+  assert.throws(()=>make({head:[],torso:[]},storytime),/no usable/i,'without clothes there is nothing to use');
+});

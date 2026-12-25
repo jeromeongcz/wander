@@ -1,7 +1,15 @@
+## 2026-12-25: A design without a head is no longer refused (merged 2026-12-25)
+
+- Seen as: "The answer held no usable design" for Ben in Ang Bangko ni Lolo.
+- Cause: in the painted styles the AI is told that the app draws the head and takes only skin, hair, shoes and clothes. When it then left the head out, the app refused the whole answer.
+- Such a person now gets a plain head in their skin colour, which only a stickman style would show. Animals, and people in a stickman style, still need a drawn head.
+- Checked: Ben's own saved answer is accepted and draws in his 36 shots; related tests; types.
+- Not checked: a new design asked from an AI.
+
 ## 2026-12-25: Places keep every detail, and everyone who sits has a seat in 3D (merged 2026-12-25)
 
 - Simple places: the app kept only the first 60 shapes of a drawing (20 to 30 for parts of a person) and threw the rest away. "Bakuran sa Palayan" was drawn with 100, so its tree, pots and sacks were lost. There is no limit any more, and the message about 60 shapes is gone.
-- Places drawn before stay as they were cut. Their full drawings are mostly still in the saved AI answers; nothing was put back.
+- Places drawn before stay as they were cut. On 2026-12-25 the owner had 12 of them put back from the saved AI answers, in five projects, after a backup (`workspace/backups/wanderer-before-restoring-places.sqlite`). Those places and the shots that show them need approving again.
 - Sitting on nothing: the 3D world never drew a seat. A person who sits now gets the same chair as in the flat picture, unless they sit on a planned seat such as a bench. The flat picture no longer puts a chair on top of a planned bench.
 - "Not designed": Create with AI designs only what a shot shows. An object no shot shows now says on its card that the video does not need a design for it.
 - Checked: all 211 saved shots of 7 projects draw; stills of 12 sitting shots; six places cut and full, flat and in 3D; types; related tests, also those drawn in a browser.
