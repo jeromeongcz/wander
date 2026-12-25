@@ -47,7 +47,7 @@ export function createVoiceEngines({ store, library, profiles, media, lock, reso
     const state = await backend.status();
     if (state.state !== 'ready') fail(409, state.detail);
     const reference = library.entry(referenceId);
-    if (reference.kind !== 'audio' || reference.status !== 'ready' || reference.role === 'generated') fail(400, 'Choose a reference sample or a recording, not a generated clip.');
+    if (reference.kind !== 'audio' || reference.status !== 'ready' || reference.role === 'generated' || reference.role === 'trimmed' && reference.synthetic) fail(400, 'Choose a reference sample or a recording, not a generated clip.');
     if (active) fail(409, 'A voice engine job is already running.');
     const owner = randomUUID();
     const lease = resourceManager?.acquire('voice-inference', owner) ?? { acquired: lock.acquire('voice-engine', owner) };

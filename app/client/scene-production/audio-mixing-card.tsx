@@ -1,5 +1,5 @@
 import {useEffect,useRef,useState} from 'react';
-import {AlertTriangle,ListMusic,Pencil,Play,Plus,Trash2} from 'lucide-react';
+import {AlertTriangle,ListMusic,Pencil,Play,Plus,Scissors,Trash2} from 'lucide-react';
 import {request,uploadMixAudio} from '../api.ts';
 import {Progress} from '../progress.tsx';
 import {Popup} from '../popup.tsx';
@@ -79,7 +79,7 @@ export function AudioMixingCard({production}:{production:Production}){
         {p.problems.map(text=><p key={text} className="warn-text mix-problem"><AlertTriangle size={14} aria-hidden="true"/> {text}</p>)}
         <div className="audio-cue-actions">{removing===p.id
           ?<><button type="button" className="danger" disabled={busy} onClick={()=>{setRemoving('');void change('Removing audio placement','/audio-placement-remove',{id:p.id});}}>Remove</button><button type="button" onClick={()=>setRemoving('')}>Keep</button><small className="muted">The file stays in Assets.</small></>
-          :<><button type="button" disabled={busy} onClick={()=>edit(p)}><Pencil size={14} aria-hidden="true"/> {p.problems.length?'Fix':'Edit'}</button>
+          :<><button type="button" disabled={busy} onClick={()=>edit(p)}>{p.problems.length?<><Pencil size={14} aria-hidden="true"/> Fix</>:<><Scissors size={14} aria-hidden="true"/> Trim and edit</>}</button>
             <button type="button" disabled={busy} onClick={()=>{const {assetName,assetSeconds,problems,...draft}=p;open(draft);}}  aria-label="Replace audio">Replace</button>
             {p.assetName&&<RenameAudio id={p.assetId} name={p.assetName} onRenamed={reload}/>}
             <button type="button" disabled={busy} onClick={()=>setRemoving(p.id)}><Trash2 size={14} aria-hidden="true"/> Remove</button></>}</div>

@@ -685,13 +685,14 @@ export async function start({port=4318, dir=join(mainDir,'workspace'), developme
         if(p==='/api/audio-production/mixes/cancel'&&method==='POST')return reply(res,200,mixer.cancel());
         const enhanceItem=new RegExp(`^/api/audio-production/library/(${uuid})/(enhance|enhance/cancel)$`).exec(p);
         if(enhanceItem&&method==='POST')return enhanceItem[2]==='enhance'?reply(res,202,enhancer.enhance(enhanceItem[1],await jsonBody(req,2_000))):reply(res,200,enhancer.cancel(enhanceItem[1]));
-        const libraryItem=new RegExp(`^/api/audio-production/library/(${uuid})(/file|/peaks|/cancel|/analyse|/samples)?$`).exec(p);
+        const libraryItem=new RegExp(`^/api/audio-production/library/(${uuid})(/file|/peaks|/cancel|/analyse|/samples|/trim)?$`).exec(p);
         if(libraryItem&&method==='PUT'&&!libraryItem[2])return reply(res,200,audioLibrary.describe(libraryItem[1],await jsonBody(req,4_000)));
         if(libraryItem&&method==='GET'&&libraryItem[2]==='/file'){const f=audioLibrary.file(libraryItem[1]);return rangeResponse(req,res,f.path,f.mime,url.searchParams.get('download')==='1'?f.name:null);}
         if(libraryItem&&method==='GET'&&libraryItem[2]==='/peaks')return reply(res,200,await audioLibrary.peaks(libraryItem[1]));
         if(libraryItem&&method==='POST'&&libraryItem[2]==='/cancel')return reply(res,202,audioLibrary.cancel(libraryItem[1]));
         if(libraryItem&&method==='POST'&&libraryItem[2]==='/analyse')return reply(res,202,audioLibrary.analyse(libraryItem[1]));
         if(libraryItem&&method==='POST'&&libraryItem[2]==='/samples'){const made=await audioLibrary.createSample(libraryItem[1],await jsonBody(req,2_000));publish();return reply(res,201,made);}
+        if(libraryItem&&method==='POST'&&libraryItem[2]==='/trim'){const made=await audioLibrary.trim(libraryItem[1],await jsonBody(req,2_000));publish();return reply(res,201,made);}
         if(libraryItem&&method==='DELETE'&&!libraryItem[2])return reply(res,200,await audioLibrary.remove(libraryItem[1]));
         const profileOne=new RegExp(`^/api/audio-production/profiles/(${uuid})$`).exec(p);
         if(profileOne&&method==='PUT'){const done=voiceProfiles.update(profileOne[1],await jsonBody(req,2_000));publish();return reply(res,200,done);}
