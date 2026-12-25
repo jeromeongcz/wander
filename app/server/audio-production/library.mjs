@@ -79,8 +79,8 @@ export function createAudioLibrary({ store, media, publish = () => {}, dependenc
   for (const [column, type] of [['role', "TEXT NOT NULL DEFAULT 'original'"], ['sample_start', 'REAL'], ['sample_end', 'REAL']])
     if (!all('PRAGMA table_info(audio_library)').some(c => c.name === column)) store.exec(`ALTER TABLE audio_library ADD COLUMN ${column} ${type}`);
   run("UPDATE audio_library SET role='extracted' WHERE source_id IS NOT NULL AND role='original'");
-  // A clip spoken in a voice that keeps no recording has no source, and two of them may sound the same.
-  store.exec("DROP INDEX IF EXISTS audio_library_original_sha; CREATE UNIQUE INDEX IF NOT EXISTS audio_library_original_sha2 ON audio_library(sha256) WHERE source_id IS NULL AND role<>'generated'");
+  // A clip spoken in a voice that keeps no recording has no source, and two of them may sound the same. So may a trimmed copy that outlived its original.
+  store.exec("DROP INDEX IF EXISTS audio_library_original_sha; DROP INDEX IF EXISTS audio_library_original_sha2; CREATE UNIQUE INDEX IF NOT EXISTS audio_library_original_sha3 ON audio_library(sha256) WHERE source_id IS NULL AND role NOT IN ('generated','trimmed')");
   store.exec(`CREATE TABLE IF NOT EXISTS audio_library_analysis(
     id TEXT PRIMARY KEY REFERENCES audio_library(id), status TEXT NOT NULL CHECK(status IN ('running','ready','failed')), detail TEXT, result TEXT, version INTEGER, job_id TEXT, updated INTEGER NOT NULL)`);
   store.exec(`CREATE TABLE IF NOT EXISTS audio_generations(
@@ -155,8 +155,8 @@ export function createAudioLibrary({ store, media, publish = () => {}, dependenc
     usedIn: { projects: count('SELECT COUNT(*) AS n FROM audio_sources WHERE library_id=?', r.id),
       narrations: names('SELECT DISTINCT n.title AS t FROM narrations n LEFT JOIN narration_segments s ON s.narration_id=n.id WHERE n.final_id=? OR s.clip_id=? ORDER BY n.title', r.id, r.id) },
   });
-  /** Speech made by an engine stays synthetic through every copy made from it: enhanced, mixed or both. */
-  const isSynthetic = (r, depth = 0) => r.role === 'generated' || (['enhanced', 'mix'].includes(r.role) && depth < 4 && r.source_id != null
+  /** Speech made by an engine stays synthetic through every copy made from it: enhanced, mixed, trimmed or all of them. A copy may be trimmed again and again. */
+  const isSynthetic = (r, depth = 0) => r.role === 'generated' || (['enhanced', 'mix', 'trimmed'].includes(r.role) && depth < 100 && r.source_id != null
     && (up => up != null && isSynthetic(up, depth + 1))(get('SELECT id, role, source_id FROM audio_library WHERE id=?', r.source_id)));
   const count = (sql, ...args) => { try { return get(sql, ...args).n; } catch { return 0; } };
   const names = (sql, ...args) => { try { return all(sql, ...args).map(x => x.t); } catch { return []; } };
@@ -168,6 +168,29 @@ export function createAudioLibrary({ store, media, publish = () => {}, dependenc
     run('INSERT INTO audio_library(id,kind,source_id,sha256,duration,sample_rate,channels,width,height,status,detail,job_id,created,role,sample_start,sample_end) VALUES (?,?,?,?,?,?,?,?,?,?,NULL,?,?,?,?,?)',
       id, kind, sourceId, sha, duration, rate, channels, width, height, status, jobId, at, role, from, to);
   };
+
+  /** Cut a part of a sound into a new library file, as a tracked job. */
+  async function saveCut(r, { start, end, name, role, mp3 = false, job: [label, doing, done, stopped], failed }) {
+    const needed = Math.ceil((end - start) * (r.sample_rate || 48000) * (r.channels || 2) * 2) + 64 * 1024 ** 2;
+    if ((await freeBytes()) < needed) fail(507, `Not enough free disk space for this. About ${megabytes(needed)} is needed.`);
+    const jobId = startJob(label, doing, 1), id = randomUUID(), saved = join(media, id), temp = saved + '.part';
+    try {
+      await cut(join(media, r.id), temp, { start, end, mp3 });
+      const hash = createHash('sha256'), handle = await open(temp, 'r');
+      try { for await (const chunk of handle.createReadStream()) hash.update(chunk); } finally { await handle.close().catch(() => {}); }
+      const bytes = (await stat(temp)).size;
+      await rename(temp, saved);
+      const clock = t => `${Math.floor(t / 60)}-${String(Math.round(t % 60)).padStart(2, '0')}`;
+      tx(() => insertEntry(id, { name: `${r.name.replace(/\.[^.]+$/, '').slice(0, 160)} ${name} ${clock(start)} to ${clock(end)}.${mp3 ? 'mp3' : 'wav'}`, mime: mp3 ? 'audio/mpeg' : 'audio/wav', bytes, kind: 'audio', sourceId: r.id, role,
+        sha: hash.digest('hex'), duration: Math.round((end - start) * 100) / 100, rate: r.sample_rate, channels: r.channels, status: 'ready', from: start, to: end }));
+      endJob(jobId, 'completed', done, null, 1);
+      return view(row(id));
+    } catch (error) {
+      await rm(temp, { force: true }); await rm(saved, { force: true });
+      endJob(jobId, 'failed', stopped, String(error.message ?? '').slice(0, 200));
+      throw error instanceof LibraryError ? error : new LibraryError(422, failed);
+    }
+  }
 
   /** Extract the audio of a stored video, one at a time, as a tracked global job. */
   function queueExtraction(videoId, jobId, seconds) {
@@ -426,7 +449,9 @@ export function createAudioLibrary({ store, media, publish = () => {}, dependenc
       const r = need(id);
       // Audio extracted from a video outlives it: it is the person's recording now, and is only deleted when they delete it itself.
       const kept = r.kind === 'video' ? all("SELECT id FROM audio_library WHERE source_id=? AND role='extracted' AND status='ready'", r.id).map(x => x.id) : [];
-      const family = [r.id, ...all('SELECT id FROM audio_library WHERE source_id=?', r.id).map(x => x.id).filter(x => !kept.includes(x))];
+      const family = [r.id, ...all("SELECT id FROM audio_library WHERE source_id=? AND role<>'trimmed'", r.id).map(x => x.id).filter(x => !kept.includes(x))];
+      // A trimmed copy also stays: people trim to keep only that part. One of AI speech becomes a generated clip, so it still says so.
+      const trimmed = family.flatMap(fileId => all("SELECT * FROM audio_library WHERE source_id=? AND role='trimmed'", fileId)).map(x => ({ id: x.id, role: isSynthetic(x) ? 'generated' : 'trimmed' }));
       if ([...family, ...kept].some(fileId => running.has(fileId))) fail(409, 'This video is still being processed. Cancel that first.');
       if (family.some(usedByProfile)) fail(409, 'A voice profile was made from this file. Archive or change that voice profile first.');
       const inUse = [...new Set(family.flatMap(fileId => dependencies(fileId).map(i => `“${i.where}”`)))];
@@ -434,7 +459,7 @@ export function createAudioLibrary({ store, media, publish = () => {}, dependenc
       // An analysis that is still measuring one of these files is stopped first, so it cannot write after the file is gone.
       for (const fileId of family) analysing.get(fileId)?.abort();
       await analysisChain;
-      tx(() => { for (const fileId of kept) run('UPDATE audio_library SET source_id=NULL WHERE id=?', fileId); for (const fileId of [...family].reverse()) { run('DELETE FROM audio_library_analysis WHERE id=?', fileId); run('DELETE FROM audio_generations WHERE id=?', fileId); run('DELETE FROM audio_enhancements WHERE id=?', fileId); run('DELETE FROM audio_mixes WHERE id=?', fileId); run('DELETE FROM audio_library WHERE id=?', fileId); run('DELETE FROM assets WHERE id=?', fileId); } });
+      tx(() => { for (const copy of trimmed) run('UPDATE audio_library SET source_id=NULL, role=? WHERE id=?', copy.role, copy.id); for (const fileId of kept) run('UPDATE audio_library SET source_id=NULL WHERE id=?', fileId); for (const fileId of [...family].reverse()) { run('DELETE FROM audio_library_analysis WHERE id=?', fileId); run('DELETE FROM audio_generations WHERE id=?', fileId); run('DELETE FROM audio_enhancements WHERE id=?', fileId); run('DELETE FROM audio_mixes WHERE id=?', fileId); run('DELETE FROM audio_library WHERE id=?', fileId); run('DELETE FROM assets WHERE id=?', fileId); } });
       for (const fileId of family) await rm(join(media, fileId), { force: true });
       publish(); return { removed: true };
     },
@@ -458,25 +483,19 @@ export function createAudioLibrary({ store, media, publish = () => {}, dependenc
       if (end - start < 3) fail(400, 'A sample must be at least 3 seconds long.');
       if (end - start > 60) fail(400, 'A sample can be at most 60 seconds long.');
       if (get("SELECT 1 FROM audio_library WHERE source_id=? AND role='sample' AND sample_start=? AND sample_end=?", id, start, end)) fail(409, 'This part is already saved as a sample.');
-      const needed = Math.ceil((end - start) * (r.sample_rate || 48000) * (r.channels || 2) * 2) + 64 * 1024 ** 2;
-      if ((await freeBytes()) < needed) fail(507, `Not enough free disk space for this sample. About ${megabytes(needed)} is needed.`);
-      const jobId = startJob('Saving sample', 'Cutting sample', 1), sampleId = randomUUID(), saved = join(media, sampleId), temp = saved + '.part';
-      try {
-        await cut(join(media, id), temp, { start, end });
-        const hash = createHash('sha256'), handle = await open(temp, 'r');
-        try { for await (const chunk of handle.createReadStream()) hash.update(chunk); } finally { await handle.close().catch(() => {}); }
-        const bytes = (await stat(temp)).size;
-        await rename(temp, saved);
-        const clock = t => `${Math.floor(t / 60)}-${String(Math.round(t % 60)).padStart(2, '0')}`;
-        tx(() => insertEntry(sampleId, { name: `${r.name.replace(/\.[^.]+$/, '')} sample ${clock(start)} to ${clock(end)}.wav`, mime: 'audio/wav', bytes, kind: 'audio', sourceId: id, role: 'sample',
-          sha: hash.digest('hex'), duration: Math.round((end - start) * 100) / 100, rate: r.sample_rate, channels: r.channels, status: 'ready', from: start, to: end }));
-        endJob(jobId, 'completed', 'Sample saved', null, 1);
-        return view(row(sampleId));
-      } catch (error) {
-        await rm(temp, { force: true }); await rm(saved, { force: true });
-        endJob(jobId, 'failed', 'Sample not saved', String(error.message ?? '').slice(0, 200));
-        throw error instanceof LibraryError ? error : new LibraryError(422, 'The sample could not be cut from this recording.');
-      }
+      return saveCut(r, { start, end, name: 'sample', role: 'sample', job: ['Saving sample', 'Cutting sample', 'Sample saved', 'Sample not saved'], failed: 'The sample could not be cut from this recording.' });
+    },
+
+    /** Keep only a part of any sound, as a file of its own. The sound it is cut from is only read. */
+    async trim(id, { start, end } = {}) {
+      const r = need(id);
+      if (r.kind !== 'audio' || r.status !== 'ready') fail(400, r.kind === 'video' ? 'Trim the audio extracted from this video instead.' : 'This file is not ready.');
+      if (!Number.isFinite(start) || !Number.isFinite(end)) fail(400, 'Send a start and an end, in seconds.');
+      if (start < 0 || end - start < 0.1 - 1e-6) fail(400, 'Keep at least 0.1 seconds.');
+      if (end > r.duration + 0.05) fail(400, `This audio is only ${lengthText(r.duration)} long.`);
+      if (start === 0 && end >= r.duration) fail(400, 'That is the whole file. Move the start or the end first.');
+      if (get("SELECT 1 FROM audio_library WHERE source_id=? AND role='trimmed' AND sample_start=? AND sample_end=?", id, start, end)) fail(409, 'This part is already saved as a trimmed copy.');
+      return saveCut(r, { start, end, name: 'trimmed', role: 'trimmed', mp3: r.mime === 'audio/mpeg', job: ['Trimming audio', 'Trimming audio', 'Trimmed copy saved', 'Not trimmed'], failed: 'This audio could not be trimmed.' });
     },
     /** Stop what is running and wait for it to finish, so nothing writes after the database closes. */
     async close() { taking?.abort(); for (const controller of [...running.values(), ...analysing.values()]) controller.abort(); await Promise.allSettled([chain, analysisChain]); },

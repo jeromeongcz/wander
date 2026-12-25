@@ -34,7 +34,7 @@ export function BackgroundMusic({projectId,track,busy,onChange}:{projectId:strin
     {error&&<p role="alert" className="error">{error}</p>}
     <div className="audio-cue-actions">{removing
       ?<><button type="button" className="danger" disabled={busy} onClick={()=>void send()}>Remove</button><button type="button" onClick={()=>setRemoving(false)}>Keep</button><small className="muted">This file is deleted with it.</small></>
-      :<><button type="button" aria-expanded={open} onClick={()=>setOpen(!open)}><Pencil size={14} aria-hidden="true"/> {open?'Done':'Edit'}</button>
+      :<><button type="button" aria-expanded={open} onClick={()=>setOpen(!open)}><Pencil size={14} aria-hidden="true"/> {open?'Done':'Trim and edit'}</button>
         <button type="button" disabled={busy} onClick={()=>setRemoving(true)}><Trash2 size={14} aria-hidden="true"/> Remove</button></>}</div>
   </li>;
 }

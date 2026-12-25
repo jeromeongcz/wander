@@ -54,6 +54,6 @@ export async function analyseFile(path,{duration,signal}={}){
 }
 
 /** Cut one window out of a recording into a new 16-bit WAV. The recording itself is only read. */
-export async function cutWindow(source,destination,{start,end,signal}={}){
-  await run(['-nostdin','-v','error','-ss',String(start),'-t',String(end-start),'-i',source,'-vn','-c:a','pcm_s16le','-f','wav','-y',destination],{signal});
+export async function cutWindow(source,destination,{start,end,signal,mp3=false}={}){
+  await run(['-nostdin','-v','error','-ss',String(start),'-t',String(end-start),'-i',source,'-vn',...(mp3?['-c:a','libmp3lame','-q:a','2','-map_metadata','-1','-f','mp3']:['-c:a','pcm_s16le','-f','wav']),'-y',destination],{signal});
 }

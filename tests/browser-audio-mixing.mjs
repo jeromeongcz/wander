@@ -38,6 +38,9 @@ for(const iphone of [false,true])test('music is uploaded, dropped, trimmed on it
   const bytes=(await readFile(at('Kampana.mp3'))).toString('base64'),data=await page.evaluateHandle(b=>{const d=new DataTransfer(),raw=Uint8Array.from(atob(b),c=>c.charCodeAt(0));d.items.add(new File([raw],'Kampana.mp3',{type:'audio/mpeg'}));d.items.add(new File(['x'],'notes.txt',{type:'text/plain'}));return d;},bytes);
   await picker.locator('.mix-drop').dispatchEvent('drop',{dataTransfer:data});await picker.getByRole('button',{name:'Use Kampana.mp3',exact:true}).waitFor();await picker.getByText('Use an MP3, or an MP4, MOV or WebM video.').waitFor();
   assert.equal(await picker.getByRole('button',{name:/ from Assets$/}).count(),3);await shot('picker');
+  // Trimming a song here keeps the part as another MP3, ready to use.
+  await picker.getByRole('button',{name:'Trim Kampana.mp3'}).click();const cut=page.getByRole('dialog',{name:'Trim Kampana.mp3'});await cut.getByLabel('To',{exact:true}).fill('0:02');await cut.getByLabel('To',{exact:true}).blur();
+  await cut.getByRole('button',{name:'Save trimmed copy'}).click();await cut.waitFor({state:'detached'});await picker.getByRole('button',{name:'Use Kampana trimmed 0-00 to 0-02.mp3 from Assets'}).waitFor();await shot('trimmed');
 
   await picker.getByRole('button',{name:'Use Gitara.mp3',exact:true}).click();
   const clip=page.getByRole('dialog',{name:'Choose the part to use'}),wave=clip.locator('.mix-wave');await clip.getByRole('img',{name:'Waveform of Gitara.mp3'}).waitFor();
@@ -62,7 +65,7 @@ for(const iphone of [false,true])test('music is uploaded, dropped, trimmed on it
   const saved=await placements();assert.deepEqual(saved.map(p=>[p.scope,p.start,p.sourceStart,p.sourceEnd]),[['all',0,1,8],['scene',.5,1,4],['shot',.5,1,3],['shot',1,1,3]]);assert.equal(saved[0].assetId,saved[3].assetId,'one file, two placements');
   const rows=card.locator('.mix-list>li');assert.equal(await rows.count(),4);await rows.nth(1).getByText(/Plays 0:00.50 to 0:03.50 · uses 0:01.00 to 0:04.00/).waitFor();await card.scrollIntoViewIfNeeded();await shot('list');
 
-  await rows.nth(1).getByRole('button',{name:'Edit'}).click();const edit=page.getByRole('dialog',{name:'Edit audio placement'});await edit.getByLabel('Volume').fill('25');await edit.getByRole('button',{name:'Apply'}).click();await edit.waitFor({state:'detached'});assert.equal((await placements())[1].gain,.25);
+  await rows.nth(1).getByRole('button',{name:'Trim and edit'}).click();const edit=page.getByRole('dialog',{name:'Edit audio placement'});await edit.getByLabel('Volume').fill('25');await edit.getByRole('button',{name:'Apply'}).click();await edit.waitFor({state:'detached'});assert.equal((await placements())[1].gain,.25);
   await rows.nth(2).getByRole('button',{name:'Replace audio'}).click();await page.getByRole('dialog',{name:'Replace audio'}).getByRole('button',{name:'Use Kasal.mp3 from Assets'}).click();await edit.getByRole('button',{name:'Apply'}).click();await edit.waitFor({state:'detached'});
   const after=await placements();assert.equal(after[2].assetId,after[1].assetId);assert.equal(after.length,4);assert.equal(after[2].start,.5,'only the file changed');
 
@@ -109,7 +112,7 @@ for(const iphone of [false,true])test('music is uploaded, dropped, trimmed on it
   await card.getByText('4 placements · 1 to fix').waitFor();await rows.nth(3).getByText(/past the end of its shot/).waitFor();await shot('flag');await rows.nth(3).getByRole('button',{name:'Fix'}).click();await edit.getByRole('button',{name:'Shorten to fit'}).click();
   if(await edit.getByRole('button',{name:'Shorten the fades'}).count())await edit.getByRole('button',{name:'Shorten the fades'}).click();await edit.getByRole('button',{name:'Apply'}).click();await edit.waitFor({state:'detached'});assert.ok((await placements()).every(p=>!p.problems.length));
   await rows.nth(0).getByRole('button',{name:'Remove'}).click();await rows.nth(0).getByRole('button',{name:'Remove'}).click();await page.waitForFunction(()=>document.querySelectorAll('.mix-list>li').length===3);
-  await card.getByRole('button',{name:'Add / upload music'}).click();await picker.getByRole('button',{name:/ from Assets$/}).first().waitFor();assert.equal(await picker.getByRole('button',{name:/ from Assets$/}).count(),3,'removing a placement keeps its file');
+  await card.getByRole('button',{name:'Add / upload music'}).click();await picker.getByRole('button',{name:/ from Assets$/}).first().waitFor();assert.equal(await picker.getByRole('button',{name:/ from Assets$/}).count(),4,'removing a placement keeps its file');
   // A file is renamed where it is picked and where it is used; the ending stays, and every place shows the new name.
   await picker.getByRole('button',{name:'Rename Gitara.mp3'}).click();await picker.getByLabel('New name').fill('Awit ng Pasko');await picker.getByRole('button',{name:'Save',exact:true}).click();
   await picker.getByRole('button',{name:'Use Awit ng Pasko.mp3 from Assets'}).waitFor();await shot('rename');await picker.getByRole('button',{name:'Close'}).click();
@@ -118,7 +121,7 @@ for(const iphone of [false,true])test('music is uploaded, dropped, trimmed on it
   await rows.first().getByRole('button',{name:/^Rename /}).click();await rows.first().getByLabel('New name').fill('Tema');await rows.first().getByLabel('New name').press('Enter');await rows.filter({hasText:'Tema.mp3'}).first().waitFor();await shot('renamed');
   // Assets, Audio: every file is one closed row with a music icon, under its new name.
   await page.getByRole('navigation',{name:'Main navigation'}).getByRole('button',{name:'Assets'}).click();await page.getByRole('tab',{name:'Audio',exact:true}).click();await page.getByRole('tab',{name:'Recordings & audio'}).click();
-  const files=page.locator('details.audio-entry');await files.filter({hasText:'Tema.mp3'}).waitFor();assert.equal(await files.count(),3);assert.equal(await page.locator('details.audio-entry[open]').count(),0,'closed until tapped');assert.equal(await page.locator('details.audio-entry>summary svg').count(),3);
+  const files=page.locator('details.audio-entry');await files.filter({hasText:'Tema.mp3'}).waitFor();assert.equal(await files.count(),4);assert.equal(await page.locator('details.audio-entry[open]').count(),0,'closed until tapped');assert.equal(await page.locator('details.audio-entry>summary svg').count(),4);
   await files.filter({hasText:'Tema.mp3'}).locator('summary').first().click();await files.filter({hasText:'Tema.mp3'}).getByRole('button',{name:'Rename or add a note'}).waitFor();
   // A song is marked with what it suits, so an automatic video can choose it.
   const song=files.filter({hasText:'Tema.mp3'}).getByRole('group',{name:/^Use as music/});await song.getByRole('button',{name:'Christmas'}).click();await song.getByRole('button',{name:'Filipino song'}).click();await song.getByRole('button',{name:'Filipino song',pressed:true}).waitFor();
