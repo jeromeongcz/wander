@@ -5,6 +5,7 @@ import {objectMoves} from './moves.mjs';
 import {validateInserts,readability} from './inserts.mjs';
 import {transitionKinds} from './transitions.mjs';
 import {comicKinds} from './kinds.mjs';
+import {homeViews} from './ready-places.mjs';
 
 export const environments=['village','room','forest','school','stage'];
 export const expressions=['smile','sad','fear','angry','surprised','cry','laugh','think','confused','tired','worried'];
@@ -52,6 +53,7 @@ export function validateStage(raw,{characterIds=[],characterTypes={},categories,
   for(const [key,values] of Object.entries(choices))if(stage[key]===undefined?key==='environment':!values.includes(stage[key]))fail(`unknown ${key} "${stage[key]}".`);
   const out={environment:stage.environment,effect:typeof stage.effect==='string'?stage.effect.slice(0,80):'none',camera:stage.camera??'static',...(typeof stage.place==='string'?{place:stage.place.slice(0,100)}:{})};
   for(const key of ['shot','time','life','transition','focus','over'])if(typeof stage[key]==='string'&&stage[key])out[key]=stage[key];
+  if(homeViews.includes(stage.homeView))out.homeView=stage.homeView;
   if(list(stage.actors).length>12||list(stage.actions).length>64||list(stage.objects).length>12)fail('too many actors, actions or objects.');
   const depth=(value,what)=>{if(!(Number.isFinite(value)&&value>=depthRange[0]&&value<=depthRange[1]))fail(`${what} depth must be a number between ${depthRange[0]} and ${depthRange[1]}.`);return value;};
   if(stage.view3d!==undefined){

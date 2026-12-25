@@ -87,7 +87,7 @@ const looks=[['#d9a257','#2f8f86'],['#c98f4e','#d9763a'],['#e0bd84','#b8483f']];
 function wallOf(kind,c,wall,x,top,w,floor){
   const h=floor-top;
   return [R(x,top,w,h,L(0,top,0,floor,[0,dark(wall,.3)],[.35,wall],[.75,light(wall,.1)],[1,dark(wall,.06)])),
-    kind==='sawali'?R(x,top,w,h,{p:'weave',a:light(wall,.42),b:dark(wall,.5),size:.62},undefined,0,.5)
+    kind==='sawali'?R(x,top,w,h,{p:'amakan',a:light(wall,.22),b:dark(wall,.46),size:1.9,turn:.785},undefined,0,.7)
     :kind==='boards'?span(Math.ceil(w/.62),i=>[R(x+i*.62,top,.62,h,i%3?dark(wall,.35):light(wall,.4),undefined,0,.07+.05*(i%2)),P(`M${n(x+i*.62)} ${top} V${floor}`,undefined,dark(wall,.5),.03,.6),P(`M${n(x+i*.62+.035)} ${top} V${floor}`,undefined,light(wall,.6),.018,.45)])
     :span(34,i=>P(`M${n(x+(i*4.37)%w)} ${n(floor-1-(i*1.73)%(h-1.5))} q.4 ${i%2?.07:-.07} ${n(.7+i%4*.3)} 0`,undefined,i%3?light(wall,.5):dark(wall,.3),.09,.16))];
 }
@@ -104,18 +104,25 @@ function floorOf(c,y,kind='wood',base='#9a5a34'){
 }
 const skirting=(c,y,col)=>board(-20,y-.34,40,.36,c(col),0);
 
+/** A school desk with its bench; the teacher's is wider and has no bench. */
+function desk(x,foot,c,w=1.7){
+  const wood=c('#b0763f'),l=x-w/2,top=foot-1.35;
+  return [pool(x,foot,w*.6,.14,'#1a0a1c',.45),w<2&&[board(l+.15,top-.75,w-.3,.3,dark(wood,.14),1),[l+.25,l+w-.37].map(a=>board(a,top-.45,.12,.5,dark(wood,.2),0))],R(l+.1,top+.1,w-.2,.72,down(top+.1,.72,dark(wood,.1)),INK,W),[l+.04,l+w-.18].map(a=>board(a,top+.1,.14,1.25,wood,0)),board(l-.06,top-.04,w+.12,.18,wood,1),R(x-.34,top-.16,.42,.12,c('#3f7fae'),INK,.025),R(x-.3,top-.25,.36,.1,c('#d8584a'),INK,.025)];
+}
 /** Home. `school` hangs a blackboard on the same walls. */
+/** The underside of a nipa roof on its bamboo rafters. */
+const nipaCeiling=(c,pole)=>{const straw=c('#8f6636');return [R(-16,-13,32,4.8,L(0,-13,0,-8.2,[0,dark(straw,.55)],[1,dark(straw,.12)])),span(3,r=>span(80,i=>P(`M${n(-12+i*.3+(r%2)*.1)} ${n(-11.2+r*1)} l${n((i%3-1)*.05)} ${n(.9+(i%4)*.1)}`,undefined,i%2?light(straw,.25):dark(straw,.4),.06,.6))),span(9,i=>bamboo(-12.4+i*3.1,-13,-12.4+i*3.1,-8.3,.2,pole)),bamboo(-16,-8.2,16,-8.2,.26,pole)];};
 export function CinemaRoom({time,pick=0,school=false,effect,t=0}){
   const c=useArtworkTreatment().color,rain=effect==='rain'&&t+.01,[a,d]=school?['#dfe0b8','']:looks[pick],kind=school?'boards':'sawali',wall=c(a),low=c('#6f8f6a'),pole=c('#c9974a'),y=-1.3,out=[wallOf(kind,c,wall,-16,-13,32,y)];
   // Boards below the rail at school; at home, split bamboo.
   if(!school)out.push(R(-16,-3.3,32,2,'#1a0a1c',undefined,0,.35),span(110,i=>{const x=-15.9+i*.29,p=i%3?pole:dark(pole,.12);return [R(x,-3.3,.27,2.05,L(x,0,x+.27,0,[0,dark(p,.12)],[.35,light(p,.26)],[1,dark(p,.42)]),INK,.024,undefined,.03),P(`M${n(x+.02)} ${n(-3-(i%4)*.05+((i*5)%7)*.24)} h.23`,undefined,dark(p,.5),.03)];}),bamboo(-16,-3.36,16,-3.36,.2,pole),bamboo(-16,-2,16,-2,.1,pole),[-3.55,.55,4.1,-8.4].map(x=>bamboo(x,-8.2,x,y,.24,pole)));
   else out.push(R(-16,-3.5,32,2.2,down(-3.5,2.2,low)),span(58,i=>[P(`M${n(-15.8+i*.56)} -3.4 V${y}`,undefined,dark(low,.5),.03,.7),P(`M${n(-15.765+i*.56)} -3.4 V${y}`,undefined,light(low,.5),.018,.5)]),board(-16,-3.68,32,.24,c('#f3e6c8'),0),R(-16,-3.44,32,.3,L(0,-3.44,0,-3.14,[0,'#1a0a1c',.3],[1,'#1a0a1c',0])));
   // Overhead: the underside of the nipa roof on its bamboo rafters, or a school's beams.
-  const straw=c('#8f6636');
-  out.push(school?[board(-16,-8.35,32,.42,c('#7a4424'),2),span(9,i=>board(-13+i*3.2,-13,.42,4.7,c('#7a4424'),1))]:[R(-16,-13,32,4.8,L(0,-13,0,-8.2,[0,dark(straw,.55)],[1,dark(straw,.12)])),span(3,r=>span(80,i=>P(`M${n(-12+i*.3+(r%2)*.1)} ${n(-11.2+r*1)} l${n((i%3-1)*.05)} ${n(.9+(i%4)*.1)}`,undefined,i%2?light(straw,.25):dark(straw,.4),.06,.6))),span(9,i=>bamboo(-12.4+i*3.1,-13,-12.4+i*3.1,-8.3,.2,pole)),bamboo(-16,-8.2,16,-8.2,.26,pole)],R(-16,-8.05,32,.6,L(0,-8.05,0,-7.45,[0,'#1a0a1c',.4],[1,'#1a0a1c',0])));
+  out.push(school?[board(-16,-8.35,32,.42,c('#7a4424'),2),span(9,i=>board(-13+i*3.2,-13,.42,4.7,c('#7a4424'),1))]:[...nipaCeiling(c,pole)],R(-16,-8.05,32,.6,L(0,-8.05,0,-7.45,[0,'#1a0a1c',.4],[1,'#1a0a1c',0])));
+  out.push(skirting(c,y,school?'#f3e6c8':'#8a5a30'),floorOf(c,y,school?'tile':'wood',school?'#b59a72':'#b07a42'));
   if(school)out.push(R(-2.55,-7.35,5.2,3.4,'#1a0a1c',undefined,0,.25),R(-2.6,-7.45,5.2,3.4,L(-2.6,0,2.6,0,[0,light(c('#a5652f'),.2)],[1,dark(c('#a5652f'),.2)]),INK,W),R(-2.42,-7.27,4.84,3.04,L(-2.4,-7.2,2.4,-4.2,[0,'#3a7a62'],[1,'#1f4a3c']),INK,.03),{t:'A B C D',x:-2.1,y:-6.3,size:.62,f:'#f4f2e4',o:.85,font:'Georgia, serif'},{t:'1 + 2 = 3',x:-2.1,y:-5.35,size:.55,f:'#f7dc8a',o:.85,font:'Georgia, serif'},P('M.9 -5 L1.5 -6.3 L2.1 -5Z M1.5 -6.3 V-5',undefined,'#f4f2e4',.04,.8),board(-2.5,-4.15,5,.14,c('#a5652f'),0),R(-1.6,-4.24,.3,.08,'#ffffff',INK,.015),R(.8,-4.3,.5,.14,'#c4574a',INK,.02),windowOf(4.3,-7.2,2.4,2.9,c,time,{rain}),windowOf(-6.7,-7.2,2.4,2.9,c,time,{rain}));
   else out.push(door(-2.9,y,1.6,4.3,c('#b98542'),c('#8a5a30')),windowOf(1.05,-6.2,2.1,2.25,c,time,{curtain:c(d),rain}),windowOf(-8,-6.2,2.1,2.25,c,time,{curtain:c(d),rain}),picture(-.62,-5.95,1,.86,c),clock(-.12,-4.5,.37,c),dresser(4.45,y,c),plant(3.5,-1.12,.95,c),plant(-3.95,-1.12,.8,c,'#3f7f8a'),lamp(-.1,-6.95,c,time));
-  out.push(skirting(c,y,school?'#f3e6c8':'#8a5a30'),floorOf(c,y,school?'tile':'wood',school?'#b59a72':'#b07a42'));
+  if(school)out.push([-4.9,-2.45,2.45,4.9].map(x=>desk(x,-.55,c)),desk(0,-.8,c,2.5));
   // A woven mat at the door, and the window's light across the boards.
   if(!school)out.push(P('M-3.35 -.98 H-.95 L-.85 -.42 H-3.75Z',c('#c99a55'),INK,.035),P('M-3.3 -.87 H-.98 M-3.48 -.55 H-.92',undefined,c('#b8483f'),.06));
   if(time!=='night'&&!rain)out.push(P('M.7 -.9 H3 L1.6 1.6 H-1.9Z',time==='sunset'?'#ffb060':'#fff0bc',undefined,0,.16));
@@ -158,12 +165,12 @@ export function CinemaTable({lo,hi,top,plain}){
 }
 
 function sky(time,effect){
-  const wet=['rain','flicker'].includes(effect),night=time==='night',[a,b]=night?['#0a1640','#3f62a4']:wet?['#5d7488','#b3c2c4']:time==='sunset'?['#e08058','#ffe0a4']:time==='morning'?['#7fc4e2','#ffeccb']:['#4fb4e2','#dff4ea'];
+  const wet=effect==='rain',night=time==='night',[a,b]=night?['#0a1640','#3f62a4']:wet?['#5d7488','#b3c2c4']:time==='sunset'?['#e08058','#ffe0a4']:time==='morning'?['#7fc4e2','#ffeccb']:['#4fb4e2','#dff4ea'];
   return [R(-20,-14,40,15,L(0,-11,0,-2.5,[0,a],[1,b])),night?[span(46,i=>E(-11+(i*7.31)%22,-4.8-(i*3.77)%8,.02+(i%3)*.012,.02+(i%3)*.012,'#ffffff',undefined,0,.85)),glow(3.4,-8.6,1.9,'#fff0c0',.5),E(3.4,-8.6,.46,.46,'#fff6da')]:!wet&&[glow(3.6,-8.4,time==='sunset'?3.6:2.4,'#fff3b4',.85),E(3.6,-8.4,.46,.46,'#fffbe0')]];
 }
 function clouds(time,effect){
-  const wet=['rain','flicker'].includes(effect),night=time==='night';
-  return [span(5,i=>{const x=-8+i*4.1,y=-8.6+(i%2)*1.5,o=night?.12:wet?.4:.85;return [[-.8,.1,.7],[-.1,-.22,.75],[.65,.04,.62]].map(([dx,dy,r])=>E(x+dx,y+dy,r,r*.42,time==='sunset'?'#ffd9b8':'#ffffff',undefined,0,time==='sunset'?.6:o));})];
+  const wet=effect==='rain',night=time==='night',many=effect==='clouds';
+  return [span(many?14:5,i=>{const x=many?-9.5+(i*3.7)%19:-8+i*4.1,y=many?-9.4+(i*1.9)%4.2:-8.6+(i%2)*1.5,o=night?.12:wet?.4:.85;return [[-.8,.1,.7],[-.1,-.22,.75],[.65,.04,.62]].map(([dx,dy,r])=>E(x+dx,y+dy,r,r*.42,time==='sunset'?'#ffd9b8':'#ffffff',undefined,0,time==='sunset'?.6:o));})];
 }
 const palm=(x,y,s,c)=>{const g=c('#3f9458'),t=c('#8a5f3a');return [P(`M${x} ${y} q${n(-.35*s)} ${n(-2.4*s)} ${n(.2*s)} ${n(-4.9*s)}`,undefined,INK,.4*s),P(`M${x} ${y} q${n(-.35*s)} ${n(-2.4*s)} ${n(.2*s)} ${n(-4.9*s)}`,undefined,t,.3*s),span(11,i=>P(`M${n(x-.24*s)} ${n(y-(.4+i*.4)*s)} q${n(.18*s)} ${n(.09*s)} ${n(.34*s)} 0`,undefined,dark(t,.45),.035*s,.8)),span(9,i=>{const a=-3.25+i*.42,X=x+.2*s,Y=y-4.9*s,ex=n(X+Math.cos(a)*2*s),ey=n(Y+Math.sin(a)*1.1*s+.85*s),mx=X+Math.cos(a)*1.1*s,my=Y+Math.sin(a)*1.5*s;return [P(`M${n(X)} ${n(Y)} Q${n(mx)} ${n(my-.2*s)} ${ex} ${ey} Q${n(mx)} ${n(my+.34*s)} ${n(X)} ${n(Y)}Z`,L(X,Y,ex,ey,[0,dark(g,.3)],[1,light(g,.2)]),INK,.035),P(`M${n(X)} ${n(Y)} Q${n(mx)} ${n(my)} ${ex} ${ey}`,undefined,light(g,.45),.025,.6)];}),[-.12,.14,.32].map(k=>E(x+(.1+k)*s,y-4.72*s,.15*s,.17*s,c('#a5733a'),INK,.03))];};
 const bush=(x,y,s,c,flower)=>{const g=c('#3f8f52'),at=[[-.62,-.3,.46],[.6,-.32,.48],[0,-.55,.6]];return [E(x,y,1.15*s,.12*s,'#1a0a1c',undefined,0,.25),at.map(([dx,dy,r])=>E(x+dx*s,y+dy*s,r*s+.03,r*s*.92+.03,INK)),at.map(([dx,dy,r])=>E(x+dx*s,y+dy*s,r*s,r*s*.92,Q(x+dx*s-.15*s,y+(dy-.2)*s,r*s*1.2,[0,light(g,.28)],[.6,g],[1,dark(g,.32)]))),span(12,i=>P(`M${n(x+(-.85+(i*.63)%1.75)*s)} ${n(y-(.12+(i*.37)%.8)*s)} q${n(.08*s)} ${n(-.12*s)} ${n(.18*s)} 0`,undefined,i%2?light(g,.5):dark(g,.45),.028,.7)),flower&&span(9,i=>E(x+(-.8+(i*.67)%1.65)*s,y-(.15+(i*.41)%.85)*s,.075*s,.075*s,c(flower),INK,.018))];};
@@ -186,7 +193,7 @@ export function CinemaStreet({time,effect}){
   out.push(pool(0,foot+.02,3.4,.24,dim,.55),R(-2.5,-1.6,5,1,L(0,-1.6,0,foot,[0,dim,.7],[1,dim,.32])),
     // Under the floor: a clay jar, firewood, and the far posts.
     [-1.5,1.6].map(x=>bamboo(x,-1.5,x,foot-.05,.13,dark(pole,.45))),P('M-1.02 -.62 C-1.4 -.8 -1.34 -1.2 -1 -1.26 V-1.36 H-.62 V-1.26 C-.28 -1.2 -.22 -.8 -.6 -.62Z',L(-1.35,0,-.25,0,[0,light(c('#b5603a'),.2)],[1,dark(c('#b5603a'),.4)]),INK,.035),span(6,i=>[E(-2.02+(i%3)*.2+(i>2?.1:0),-.72-(i>2?.18:0),.105,.105,c('#a9713c'),INK,.028),E(-2.02+(i%3)*.2+(i>2?.1:0),-.72-(i>2?.18:0),.05,.05,undefined,dark(c('#a9713c'),.35),.018)]),
-    R(-2.5,-4.95,5,3.5,L(0,-4.95,0,-1.45,[0,dark(wall,.34)],[.4,wall],[1,light(wall,.08)]),INK,W),R(-2.5,-4.95,5,3.5,{p:'weave',a:light(wall,.4),b:dark(wall,.5),size:.62},undefined,0,.75),
+    R(-2.5,-4.95,5,3.5,L(0,-4.95,0,-1.45,[0,dark(wall,.34)],[.4,wall],[1,light(wall,.08)]),INK,W),R(-2.5,-4.95,5,3.5,{p:'amakan',a:light(wall,.2),b:dark(wall,.46),size:1.7,turn:.785},undefined,0,.85),
     [-2.45,-.02,2.45].map(x=>bamboo(x,-4.95,x,-1.45,.17,pole)),bamboo(-2.45,-2.42,-.05,-2.42,.1,pole),
     // The window: its cover is propped open with a stick.
     R(-1.95,-4.2,1.45,1.35,night?L(0,-4.2,0,-2.85,[0,'#ffe9b0'],[1,'#f2a347']):L(0,-4.2,0,-2.85,[0,c('#4a2c1c')],[1,c('#7a4c2c')]),INK,W),night?glow(-1.22,-3.5,2.2,'#ffbe62',.6):[P('M-1.95 -4.2 h.4 q.1 .7 -.4 1.2Z M-.5 -4.2 h-.4 q-.1 .7 .4 1.2Z',c('#c4574a'),INK,.028)],span(4,i=>P(`M${n(-1.72+i*.33)} -4.2 v1.35`,undefined,dark(pole,.12),.055)),bamboo(-2,-2.85,-.45,-2.85,.13,pole),bamboo(-2,-4.2,-.45,-4.2,.1,pole),
@@ -204,7 +211,7 @@ export function CinemaStreet({time,effect}){
   out.push(R(4.1,-4.9,4.2,4.3,L(4.1,0,8.9,0,[0,light(shop,.2)],[1,dark(shop,.2)]),INK,W),{m:[1,0,0,1,-.6,.4],g:[R(5.05,-4.1,3.5,1.9,L(0,-4.1,0,-2.2,[0,night?'#ffd98a':dark(c('#5a3826'),.3)],[1,night?'#d98a3a':c('#5a3826')]),INK,W),span(2,j=>[board(5.08,-3.25+j*.95,3.44,.12,c('#a5652f'),0),span(9,i=>R(5.2+i*.37,-3.72+j*.95,.26,.46,L(5.2+i*.37,0,5.46+i*.37,0,[0,light(c(['#d8453c','#f2b134','#3f8fb0','#6fae5a','#b0609a'][(i+j)%5]),.3)],[1,c(['#d8453c','#f2b134','#3f8fb0','#6fae5a','#b0609a'][(i+j)%5])]),INK,.022,undefined,.04))]),span(12,i=>P(`M${n(5.2+i*.3)} -4.1 v1.9`,undefined,INK,.025,.55)),board(4.95,-2.25,3.7,.22,c('#a5652f'),1),
     span(9,i=>P(`M${n(4.55+i*.5)} -4.75 h.5 l.06 .72 q-.28 .22 -.56 0Z`,i%2?c('#fff3d6'):c('#cf4438'),INK,.035)),R(5,-6.1,3.6,.85,down(-6.1,.85,c('#2f7f6a')),INK,W,undefined,.06),{t:'SARI-SARI STORE',x:6.8,y:-5.5,size:.42,f:'#fff3cf',align:'center',bold:true,max:3.3}]});
   // The fence on the left and the post with its wires.
-  out.push(span(9,i=>{const x=-9.2+i*.62;return P(`M${n(x)} ${foot} V-2.3 L${n(x+.19)} -2.52 L${n(x+.38)} -2.3 V${foot}Z`,L(x,0,x+.38,0,[0,light(trim,.2)],[1,dark(trim,.14)]),INK,.035);}),bush(-3.5,foot+.06,.8,c,'#d84a8a'),bush(3.4,foot+.06,.55,c,'#f2b134'),bush(-7.4,foot+.1,1,c),
+  out.push([-1.95,-1.15].map(y=>board(-14,y,9.1,.15,trim,0)),span(14,i=>{const x=-13.6+i*.62;return P(`M${n(x)} ${foot} V-2.3 L${n(x+.19)} -2.52 L${n(x+.38)} -2.3 V${foot}Z`,L(x,0,x+.38,0,[0,light(trim,.2)],[1,dark(trim,.14)]),INK,.035);}),bush(-3.5,foot+.06,.8,c,'#d84a8a'),bush(3.4,foot+.06,.55,c,'#f2b134'),bush(-7.4,foot+.1,1,c),
     [[-11.5,-9.3,-4.55,-8.9],[-4.55,-8.9,12,-9.6]].map(([a,b,d,e])=>span(2,i=>P(`M${a} ${n(b+i*.3)} Q${n((a+d)/2)} ${n((b+e)/2+.9+i*.3)} ${d} ${n(e+i*.3)}`,undefined,INK,.035,.8))),board(-4.68,-9.4,.26,8.8,c('#8a6a4c'),1),board(-5.3,-9.05,1.5,.16,c('#8a6a4c'),0));
   // The road: a kerb, worn concrete, and grass where they meet.
   const road=c('#b7a88e'),grass=c('#6fa35a');
@@ -219,7 +226,7 @@ export function CinemaForest({time,effect}){
   return [heavens('#a9ded8',time,effect),art(-1.95,[P('M-20 0 V-3.6 Q-12 -5.8 -6 -4.4 T6 -4.8 T20 -4.4 V0Z',L(0,-5.4,0,-1,[0,far],[1,light(far,night?.05:.45)])),span(8,i=>tree(-9.4+i*2.7,-1,.86+(i%3)*.12,.62)),R(-20,-6,40,5,L(0,-6,0,-1,[0,light(far,.4),0],[1,light(far,.4),night?.06:.4])),
     R(-20,-1.1,40,10,L(0,-1.1,0,6,[0,light(ground,.16)],[.3,ground],[1,dark(ground,.36)])),[-7.4,-2.75,2.85,7.2].map(x=>E(x,-.62,1.2,.16,'#1a0a1c',undefined,0,.25))]),[-7.4,-2.75,2.85,7.2].map((x,i)=>moving('sway',x,-.6,-1.94+i*.002,tree(0,0,1.06+(i%2)*.14,0))),art(-1.9,[P('M-1 -1.08 Q-.2 .2 -2.6 2 T-3.4 7 H3.4 Q2.6 3 1.2 1.6 T.2 -1.08Z',L(0,-1,0,6,[0,light(c('#c9a56a'),.2)],[1,dark(c('#c9a56a'),.2)]),undefined,0,.9),span(26,i=>P(`M${n(-9+(i*3.17)%18)} ${n(-.7+(i*.83)%3.6)} l-.07 -.24 m.1 .24 l.07 -.26`,undefined,i%2?light(ground,.35):dark(ground,.35),.035,.8)),
     [-5.4,-2,2.1,5.4].map((x,i)=>fern(x,-.3+(i%2)*.24,.7)),span(9,i=>[E(-8+i*2+(i%2)*.4,.1+(i*1.7)%2.6,.09,.075,c(['#f2b134','#e8607a','#fff3d6'][i%3]),INK,.02)]),[[-6.2,.9],[5.9,1.3]].map(([x,y])=>E(x,y,.55,.32,L(0,y-.3,0,y+.3,[0,c('#c4bda8')],[1,c('#7d776a')]),INK,W)),
-    !night&&!['rain','flicker'].includes(effect)&&span(3,i=>P(`M${n(4.6-i*1.7)} -12 h.9 L${n(-.2-i*2.1)} .8 h-1.7Z`,time==='sunset'?'#ffc070':'#fff6c8',undefined,0,.15))])];
+    !night&&effect!=='rain'&&span(3,i=>{const ray=time==='sunset'?'#ffc070':'#fff6c8';return P(`M${n(4.6-i*1.7)} -12 h.9 L${n(-.2-i*2.1)} .8 h-1.7Z`,L(0,-12,0,.8,[0,ray,.2],[.6,ray,.14],[1,ray,0]));})])];
 }
 
 /** The app's own small things, drawn properly. Each stands on y=0, as their plain drawings do. */
@@ -304,7 +311,14 @@ export function CinemaAir({time,effect,t,inside}){
   if(time==='sunset')return art(.5,[birds,leaves(5,['#e2933a','#c9602e']),span(20,i=>{const x=-6+(i*3.71+t*.16)%12,y=-.4-(i*1.37)%6.4+wave(i,.6)*.3;return glow(x,y,.13+.05*(i%3),'#ffdf9a',.55+.25*wave(i,1.2));})]);
   return art(.5,[birds,leaves(6,['#7fae4a','#e2b23a','#5f9a4c'])]);
 }
+/** One tongue of fire: it leans with its tip, is brightest at the foot and fades out above. */
+function flame({points:[[x1,y1],[x2],[tx,ty]],color,opacity}){
+  const mid=(x1+x2)/2,r=(x2-x1)*.95,h=ty-y1,Y=k=>n(-(y1+h*k)),tongue=(k,f)=>P(`M${n(mid)} ${Y(-.08)} C${n(mid-r*1.5*k)} ${Y(0)} ${n(mid-r*1.1*k)} ${Y(.42*k)} ${n(mid-r*.25*k)} ${Y(.6*k)} Q${n(mid+r*.1*k)} ${Y(.8*k)} ${n(tx)} ${Y(1.25*k)} Q${n(mid+r*.9*k)} ${Y(.7*k)} ${n(mid+r*1.05*k)} ${Y(.36*k)} Q${n(mid+r*1.2*k)} ${Y(0)} ${n(mid)} ${Y(-.08)}Z`,f,undefined,0,opacity);
+  return [glow(mid,-(y1+h*.4),h*1.1,color,.22),tongue(1,L(0,-y1,0,-(y1+h*1.25),[0,'#ffd45c'],[.45,color],[1,'#d8402a',0])),tongue(.55,L(0,-y1,0,-(y1+h*.7),[0,'#fff6c8'],[.6,'#ffd45c'],[1,'#ffb23c',0]))];
+}
 /** Fog, smoke and fire as soft light instead of flat ovals. */
-export const softened=nodes=>nodes.map(o=>o.kind==='oval'?{kind:'art',z:o.z,items:[pool(o.x,-o.y,o.rx*1.5,o.ry*1.5,o.color,Math.min(1,o.opacity*1.5))]}:o);
+export const softened=nodes=>nodes.map(o=>o.kind==='oval'?{kind:'art',z:o.z,items:[pool(o.x,-o.y,o.rx*1.5,o.ry*1.5,o.color,Math.min(1,o.opacity*1.5))]}:o.kind==='poly'&&o.points.length===3?{kind:'art',z:o.z,items:flame(o)}:o);
 /** Weather that stays outside: in a room it is seen on the window instead. */
 export const outsideOnly=['rain','snow','wind','clouds','fog'];
+// What the barangay homes are drawn with as well.
+export {nipaCeiling,outlook,windowOf,picture,clock,lamp,plant,wallOf,floorOf,panel,n,P,E,R,L,Q,span,down,glow,pool,art,board,bamboo,drops,sky,clouds,palm,moving};

@@ -4,6 +4,8 @@ import test from 'node:test';
 import {chromium} from 'playwright-core';
 import {stickProject} from './helpers/stick-project.mjs';
 import {readyLooks} from '../app/shared/stick/ready-looks.mjs';
+import {styles} from '../app/shared/stick/build.mjs';
+import {readyHomes} from '../app/shared/stick/ready-places.mjs';
 
 
 test('the artwork style is changed in place, references explain it, and nothing is lost',async t=>{
@@ -32,4 +34,66 @@ test('the artwork style is changed in place, references explain it, and nothing 
   assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));await picker.getByRole('button',{name:'Use Two braids'}).click();
   await page.getByText('ready-made',{exact:true}).waitFor();const looks=async()=>Object.values((await f.doc()).draft.stickDesigns.looks??{});for(let i=0;i<40&&!(await looks()).length;i++)await page.waitForTimeout(250);
   assert.deepEqual(await looks(),[9]);assert.deepEqual(errors,[]);
+});
+test('in Cinematic Cartoon a location is given one of the homes the app draws',async t=>{
+  const f=await stickProject(t),browser=await chromium.launch({executablePath:process.env.WANDERER_BROWSER,args:['--no-sandbox','--disable-dev-shm-usage']});t.after(()=>browser.close());
+  const page=await browser.newPage({viewport:{width:390,height:844}}),errors=[];page.on('pageerror',e=>errors.push(e.message));
+  await page.goto(f.url+'/#project='+f.id,{waitUntil:'domcontentloaded'});
+  const dialog=page.getByRole('dialog',{name:'Approve this shot'}),dismiss=async()=>{if(await dialog.waitFor({timeout:6000}).then(()=>true,()=>false))await dialog.getByRole('button',{name:'Close'}).click();};
+  await dismiss();await page.getByRole('navigation',{name:'Production steps'}).getByRole('button',{name:/Scene Production/}).click();await dismiss();
+  await page.getByRole('group',{name:'How it is drawn'}).locator('select').first().selectOption('Cinematic Cartoon');
+  for(let i=0;i<60&&(await f.ok(`/projects/${f.id}/sequences`)).renderingStyle!=='Cinematic Cartoon';i++)await page.waitForTimeout(250);
+  await dismiss();await page.getByRole('group',{name:'Production workspaces'}).getByRole('button',{name:'References'}).click();
+  await page.getByRole('button',{name:'Choose for Forest'}).click();const picker=page.getByRole('dialog',{name:'Choose for Forest'});
+  assert.deepEqual(await picker.getByRole('tab').allInnerTexts(),[...readyHomes.map(h=>h.name),'Outside','My library']);
+  await picker.getByRole('tab',{name:'Seaside house'}).click();assert.equal(await picker.getByRole('button',{name:/^Use Seaside house, /}).count(),4);
+  if(process.env.ACCEPT_OUT)await page.screenshot({path:process.env.ACCEPT_OUT+'/ui-homes.png'});
+  assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));await picker.getByRole('button',{name:'Use Seaside house, outside'}).click();
+  const tile=page.getByRole('group',{name:'Forest',exact:true});await tile.getByText('ready-made',{exact:true}).waitFor();await tile.getByLabel('Forest reference').waitFor();
+  const looks=async()=>Object.entries((await f.doc()).draft.stickDesigns.looks??{}).filter(([id])=>id.startsWith('place-')).map(([,n])=>n);for(let i=0;i<40&&!(await looks()).length;i++)await page.waitForTimeout(250);
+  assert.deepEqual(await looks(),[2]);
+  // One shot in that place shows the kitchen of the same house; the location itself keeps its view.
+  await page.getByRole('group',{name:'Production workspaces'}).getByRole('button',{name:'Motion & Animation'}).click();await page.getByRole('button',{name:'Open scene Walk'}).click();await page.getByRole('button',{name:'Open shot Walk'}).click();
+  const staging=page.getByRole('region',{name:'Shot staging'}),view=staging.getByRole('group',{name:'View of the home'});assert.equal(await view.getByRole('button',{name:'Outside'}).getAttribute('aria-pressed'),'true');
+  await view.getByRole('button',{name:'Kitchen'}).click();if(process.env.ACCEPT_OUT)await page.screenshot({path:process.env.ACCEPT_OUT+'/ui-shot-view.png',fullPage:true});
+  assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));await staging.getByRole('button',{name:'Save shot'}).click();
+  const stage=async()=>(await f.ok(`/projects/${f.id}/sequences`)).shots[0].stage;for(let i=0;i<40&&!(await stage()).homeView;i++)await page.waitForTimeout(250);
+  assert.equal((await stage()).homeView,'kitchen');assert.deepEqual(await looks(),[2]);
+  assert.deepEqual(errors,[]);
+});
+test('Artwork & Media lists characters, homes, places and atmosphere, and gives them to a project',async t=>{
+  const f=await stickProject(t),browser=await chromium.launch({executablePath:process.env.WANDERER_BROWSER,args:['--no-sandbox','--disable-dev-shm-usage']});t.after(()=>browser.close());
+  const page=await browser.newPage({viewport:{width:390,height:844}}),errors=[];page.on('pageerror',e=>errors.push(e.message));page.on('dialog',d=>d.accept());
+  await page.goto(f.url,{waitUntil:'domcontentloaded'});await page.getByRole('navigation',{name:'Main navigation'}).getByRole('button',{name:'Assets',exact:true}).click();
+  const inner=page.getByRole('tablist',{name:'Artwork and media'}),open=name=>inner.getByRole('tab',{name}).click(),project=page.locator('.media-bar label',{hasText:/^Project/}).locator('select'),looks=async()=>(await f.doc()).draft.stickDesigns.looks??{};
+  const see=async name=>{for(const [size,width,height] of [['phone',390,844],['desktop',1898,980]]){await page.setViewportSize({width,height});await page.waitForTimeout(300);assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),name+' '+size);if(process.env.ACCEPT_OUT)await page.screenshot({path:process.env.ACCEPT_OUT+`/media-${name}-${size}.png`});}
+    // On a desktop the cards use the whole width, not the narrow column of a text form.
+    if(name!=='artwork')assert.ok(await page.locator('.media-grid').evaluate(e=>e.getBoundingClientRect().width>innerWidth*.7),name);};
+  assert.deepEqual(await inner.getByRole('tab').allInnerTexts(),['Characters','Houses & Interiors','Outside Environments','Atmosphere','Artwork Designs']);
+  const kinds=page.getByRole('tablist',{name:'Kinds of characters'});assert.deepEqual((await kinds.getByRole('tab').allInnerTexts()).sort(),['Comic men','Comic women','Men & boys','Women & girls']);
+  // Every art style lists what it can draw: the older styles have six looks and no kinds.
+  const art=page.locator('.media-bar label',{hasText:/^Art style/}).locator('select');assert.deepEqual(await art.locator('option').allInnerTexts(),styles);
+  await art.selectOption('Bold Line Stickman');assert.equal(await page.locator('.media-card').count(),6);assert.equal(await kinds.count(),0);await see('styles');await art.selectOption('Cinematic Cartoon');
+  await kinds.getByRole('tab',{name:'Men & boys'}).click();assert.equal(await page.locator('.media-card').count(),readyLooks.filter(l=>!l.look.fem&&!l.look.face).length);await see('characters');
+  await open('Houses & Interiors');for(const {name} of readyHomes)assert.equal(await page.getByRole('group',{name:'Views of '+name}).getByRole('button').count(),4);
+  await page.getByRole('group',{name:'Views of Condo tower'}).getByRole('button',{name:'Bedroom'}).click();const use=name=>page.getByRole('button',{name:'Use '+name,exact:true});await see('homes');
+  // The filter follows the chosen project, and only its own art style can be added to it.
+  await project.selectOption(f.id);await page.waitForFunction(()=>document.querySelector('.media-bar select').value==='Bold Line Stickman');await see('homes-bold');
+  await art.selectOption('Monochrome Stickman');await page.getByText(/This project is drawn in Bold Line Stickman/).waitFor();assert.ok(await use('Condo tower, bedroom').isDisabled());
+  await f.ok(`/projects/${f.id}/sequences/artwork-style`,{renderingStyle:'Storytime Stickman'});await project.selectOption('');await project.selectOption(f.id);
+  await page.getByLabel('Use for this location').selectOption({label:'Forest'});await use('Condo tower, bedroom').click();await page.getByText('Condo tower, bedroom is now Forest.',{exact:false}).waitFor();
+  await open('Outside Environments');await see('outside');await use('Beach').click();await page.getByText('Beach is now Forest.',{exact:false}).waitFor();
+  await open('Characters');assert.equal(await art.inputValue(),'Storytime Stickman');await art.selectOption('Cinematic Cartoon');await page.getByText(/This project is drawn in Storytime Stickman/).waitFor();await art.selectOption('Storytime Stickman');
+  await kinds.getByRole('tab',{name:'Women & girls'}).click();await page.getByLabel('Use for this character').selectOption({label:'Mira'});await use('Two braids').click();await page.getByText('Two braids is now Mira.',{exact:false}).waitFor();
+  const saved=await looks();assert.deepEqual(Object.entries(saved).map(([id,n])=>[id.startsWith('place-'),n]).sort((a,b)=>a[1]-b[1]),[[false,9],[true,45]]);
+  await open('Atmosphere');await page.getByRole('tablist',{name:'Time of day'}).getByRole('tab',{name:'Night'}).click();await see('atmosphere');
+  await page.getByLabel('Use for this scene').selectOption({index:1});await use('Rain').click();await page.getByText(/Rain, night, is now the atmosphere/).waitFor();
+  const {stage}=(await f.ok(`/projects/${f.id}/sequences`)).shots[0];assert.deepEqual([stage.time,stage.effect],['night','rain']);
+  // A saved piece carries the art style of the project it came from.
+  const scene=(await f.ok('/state')).scenes[0].id;await f.ok(`/scenes/${scene}/artwork/generate`,{preset:'Mist on the River',seed:1},202);let asset;for(let i=0;i<80&&!asset;i++){await page.waitForTimeout(100);asset=(await f.ok('/state')).scenes[0].asset_id;}
+  await f.ok(`/assets/${asset}/library`,{title:'River fog',role:'Background',license:'Original procedural artwork',tags:[]});
+  await open('Artwork Designs');await page.getByRole('region',{name:'Shared asset library'}).waitFor();
+  const styleOf=page.getByLabel('Filter art style'),piece=page.locator('.library-card',{hasText:'River fog'});assert.deepEqual(await styleOf.locator('option').allInnerTexts(),['All art styles',...styles]);
+  await piece.waitFor();await styleOf.selectOption('Bold Line Stickman');assert.equal(await piece.count(),0);await styleOf.selectOption('Storytime Stickman');assert.equal(await piece.count(),1);await see('artwork');
+  assert.deepEqual(errors,[]);
 });

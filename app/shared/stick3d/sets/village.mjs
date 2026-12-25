@@ -6,7 +6,7 @@ function gableHouse(w,h,d,wall,roof,trim){
   g.add(part(box(w,h,d),wall,{p:[0,h/2+.2,0],edge:.012}));
   // roof: two slabs and gable ends
   const rise=h*.45,half=d/2+.35,ang=Math.atan2(rise,d/2);const len=Math.hypot(rise,half)*1.0;
-  for(const s of [-1,1])g.add(part(box(w+.7,.12,len),roof,{p:[0,h+.2+rise/2+.05,s*half/2],r:[s*-ang,0,0],edge:.02}));
+  for(const s of [-1,1])g.add(part(box(w+.7,.12,len),roof,{p:[0,h+.2+rise/2+.05,s*half/2],r:[s*ang,0,0],edge:.02}));
   const tri=new THREE.Shape([new THREE.Vector2(-d/2,0),new THREE.Vector2(d/2,0),new THREE.Vector2(0,rise)]);
   for(const sx of [-1,1]){const m=part(new THREE.ExtrudeGeometry(tri,{depth:.06,bevelEnabled:false}),wall,{p:[sx*w/2,h+.2,0],r:[0,Math.PI/2,0],edge:.02});g.add(m);}
   g.add(part(box(.4,.9,.4),'#9a6a58',{p:[w*.28,h+.2+rise*.85,-d*.12],edge:.03}));
@@ -59,9 +59,9 @@ export function village(time){
   const h1=storeFront();h1.position.set(-4.6,0,-3.2);root.add(h1);
   const h2=gableHouse(3.6,2.3,3.1,'#ecc17c','#a8554b','#fff4d6');h2.position.set(2.2,0,-4.2);h2.rotation.y=-.18;root.add(h2);
   const h3=gableHouse(3.2,2.1,3,'#d7ddb4','#9b6a53','#fff4d6');h3.position.set(7.6,0,-2.6);h3.rotation.y=-.4;root.add(h3);
-  for(const [x,z,s,c] of [[-9,-1.8,1.1,'#5f9a5a'],[.1,-2,.8,'#6aa763'],[5.4,.0,.9,'#58914f'],[-2.4,-8,1.4,'#5f9a5a'],[11,-7,1.3,'#6aa763'],[-12.5,-6,1.5,'#58914f']]){const t=tree(3.2*s,c);t.position.set(x,0,z);root.add(t);}
+  for(const [x,z,s,c] of [[-9,-1.8,1.1,'#5f9a5a'],[.1,-2,.8,'#6aa763'],[5,-1.4,.9,'#58914f'],[-2.4,-8,1.4,'#5f9a5a'],[11,-7,1.3,'#6aa763'],[-12.5,-6,1.5,'#58914f']]){const t=tree(3.2*s,c);t.position.set(x,0,z);root.add(t);}
   for(const [x,z,s] of [[-7.2,-1.2,1],[-1.2,-1.8,.9],[5.2,-1.6,1.1],[9.5,-.4,.8]]){const b=bush(s);b.position.set(x,0,z);root.add(b);}
-  const l=lamp();l.position.set(-1.9,0,.35);root.add(l);
+  const l=lamp();l.position.set(-1.9,0,-.85);root.add(l);
   for(let i=0;i<8;i++)root.add(part(box(.13,.8,.08),'#f1e8d6',{p:[-10.6+i*.55,.4,-.45],edge:.06}),part(new THREE.ConeGeometry(.09,.16,4),'#f1e8d6',{p:[-10.6+i*.55,.88,-.45],r:[0,Math.PI/4,0],edge:.06}));
   root.add(part(box(4.3,.1,.1),'#f1e8d6',{p:[-8.45,.55,-.45],edge:.05}));
   const fb=flowerBed();fb.position.set(-2.6,0,-1.3);root.add(fb);

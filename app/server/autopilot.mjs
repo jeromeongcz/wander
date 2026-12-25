@@ -10,6 +10,7 @@ import {estimateSeconds} from '../shared/speech-timing.ts';
 import {isMust,planFindings,reframes} from '../shared/shot-check.ts';
 import {designKey} from '../shared/stick/designs.mjs';
 import {drawsPeople} from '../shared/stick/build.mjs';
+import {readyPlaceOf} from '../shared/stick/ready-places.mjs';
 import {designTargets} from './creative/stick-design.mjs';
 
 export const autopilotSteps=['script','characters','shots','references','voices','trim','music','captions','check','look','teaser','approve','export'];
@@ -50,7 +51,7 @@ export function createAutopilot({store,creative,sequences,shotLook,teaserPick,ex
     const places=new Set(draft.scenes.map(s=>draft.environments.find(e=>e.name===s.environment)?.identity?.id).filter(Boolean).map(id=>'place-'+id));
     const have=new Set([...(designs.characters??[]),...(designs.models??[])].map(d=>d.id));
     return [...(drawsPeople(style)?[]:targets.characters.filter(t=>designs.looks?.[t.id]===undefined&&used.includes(t.id))),
-      ...targets.models.filter(t=>places.has(t.id)||used.includes(t.id))].map(t=>t.id).filter(id=>!have.has(id));
+      ...targets.models.filter(t=>readyPlaceOf(t.id,designs)===undefined&&(places.has(t.id)||used.includes(t.id)))].map(t=>t.id).filter(id=>!have.has(id));
   }
   /** How many AI requests a run may use, and anything that stops it from starting. */
   function estimate(id){

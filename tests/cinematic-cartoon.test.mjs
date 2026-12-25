@@ -2,8 +2,9 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import {buildStage,cinematic,drawsPeople,isPainted,storytime,styles} from '../app/shared/stick/build.mjs';
+import {readyHomes,readyOutdoors,readyPlaceOf,readyPlaces} from '../app/shared/stick/ready-places.mjs';
 import {needsPaint} from '../app/shared/stick/paint.mjs';
-import {actionKinds} from '../app/shared/stick/stage.mjs';
+import {actionKinds,validateStage} from '../app/shared/stick/stage.mjs';
 import {peopleOf,storyLook,storyPeople} from '../app/shared/stick/hints.mjs';
 import {rigPose} from '../app/shared/stick/rig.mjs';
 import {actorPose} from '../app/shared/stick/motion.mjs';
@@ -105,4 +106,18 @@ test('a kubo is planned unless the story names another house, and weather is cho
   assert.match(ask(cinematic),/bahay kubo unless/);assert.doesNotMatch(ask(storytime),/bahay kubo/);
   const story=style=>narrativePrompt({id:'p',title:'T',topic:'Isang pamilya',format:'9:16',kind:'Story'},{...configDefault,renderingStyle:style,duration:60},null,null);
   assert.match(story(cinematic),/bahay kubo/);assert.doesNotMatch(story(storytime),/bahay kubo/);
+});
+test('a location can use a home the app draws, which also decides indoors or outdoors, and a design of its own comes first',()=>{
+  const given=(n,more={})=>({...designs,looks:{'place-h':n},...more}),drawn=(n,extra,d=given(n),style=cinematic)=>{const {nodes}=build(stage({place:'place-h',...extra}),1,d,style);assert.ok(!broken(nodes),n+JSON.stringify(extra));return JSON.stringify(nodes);};
+  const seen=readyPlaces.map((_,n)=>{for(const time of ['morning','day','sunset','night'])for(const effect of ['none','rain','clouds'])drawn(n,{time,effect});return drawn(n);});
+  assert.equal(new Set(seen).size,readyPlaces.length);
+  // The seaside house is drawn outdoors, whatever the plan said about the shot.
+  assert.equal(drawn(2,{environment:'room'}),drawn(2,{environment:'village'}));
+  const own=given(2,{models:[{id:'place-h',name:'Home',category:'place',shapes:[{type:'rect',color:'#aabbcc',points:[-12,0,12,9],width:0,glow:false}],parts:[],seats:[]}]});
+  assert.equal(readyPlaceOf('place-h',own),undefined);assert.notEqual(drawn(2,{},own),drawn(2));
+  assert.equal(readyPlaceOf('place-h',given(2)),2);assert.notEqual(drawn(2,{},given(2),storytime),drawn(1,{},given(1),storytime));const others=styles.filter(style=>!isPainted(style));assert.equal(new Set([cinematic,...others].map(style=>drawn(2,{actors:[]},given(2),style))).size,others.length+1,'every art style draws the home in its own way');assert.equal(readyPlaceOf('place-h',given(99)),undefined);
+  // One shot can show another side of the same home, and only of that home.
+  assert.deepEqual([...readyHomes.flatMap(h=>h.views),...readyOutdoors].sort((a,b)=>a-b),readyPlaces.map((_,n)=>n));assert.equal(readyPlaceOf('place-h',given(readyOutdoors[0]),'kitchen'),readyOutdoors[0]);
+  assert.equal(readyPlaceOf('place-h',given(16),'kitchen'),18);assert.equal(readyPlaceOf('place-h',given(16),'attic'),16);
+  assert.equal(drawn(16,{homeView:'kitchen'}),drawn(18));assert.equal(validateStage({environment:'room',actors:[],homeView:'kitchen'}).homeView,'kitchen');assert.equal(validateStage({environment:'room',actors:[],homeView:'attic'}).homeView,undefined);
 });

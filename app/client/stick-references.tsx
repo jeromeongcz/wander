@@ -7,6 +7,7 @@ import { designKey, settingOf } from '../shared/stick/designs.mjs';
 import { drawsPeople } from '../shared/stick/build.mjs';
 import { castHints, peopleOf } from '../shared/stick/hints.mjs';
 import { firstReady, readyLooks } from '../shared/stick/ready-looks.mjs';
+import { readyHomes, readyOutdoors, readyPlaceOf, readyPlaces } from '../shared/stick/ready-places.mjs';
 import { designProblems } from '../shared/stick/design-check.mjs';
 import { effectKinds, effectFor } from '../shared/stick/effects.mjs';
 import { request } from './api.ts';
@@ -19,18 +20,18 @@ type Saved={id:string;kind:'character'|'object'|'location'|'effect';name:string;
 const libraryKind={character:'character',object:'object',place:'location',effect:'effect'} as const;
 const readyMade=['Short hair','Long hair','Bun','Ponytail','Cap','Glasses'];
 /** What Choose offers: in the cartoon styles their own looks, each kind of person and each way of drawing in its own list; in the others the six every style has. */
-const choices=(cartoon:boolean,man:boolean)=>cartoon?[!man,man].flatMap(fem=>[undefined,'comic'].map(face=>({title:face?(fem?'Comic women':'Comic men'):fem?'Women & girls':'Men & boys',
+export const choices=(cartoon:boolean,man:boolean)=>cartoon?[!man,man].flatMap(fem=>[undefined,'comic'].map(face=>({title:face?(fem?'Comic women':'Comic men'):fem?'Women & girls':'Men & boys',
   looks:readyLooks.flatMap(({name,look},n)=>look.fem===fem&&look.face===face?[{name,n:n+firstReady}]:[])}))):[{title:'Ready-made',looks:readyMade.map((name,n)=>({name,n}))}];
 const onlyDesign=(kind:Kind,design:{id:string}|null)=>({characters:design&&kind==='character'?[design]:[],models:design&&(kind==='object'||kind==='place')?[design]:[],effects:[],movements:[],approved:{}});
 const kindLabel:Record<Kind,string>={character:'Character',object:'Object',place:'Environment',effect:'Effect'};
 /** The picture is as tall as the video: portrait for 9:16, square for 1:1, wide for 16:9, and the old 4:3 when the format is not known. */
 const heightOf=(width:number,format?:string)=>Math.round(width*(format==='9:16'?16/9:format==='1:1'?1:format==='16:9'?9/16:3/4));
-export function StickPreview({kind,designs,id,style,label,width=320,setting,format,fit}:{format?:string;fit?:boolean;setting?:{environment:string;place?:string};kind:Kind;designs:NonNullable<Draft['stickDesigns']>;id:string;style:string;label:string;width?:number}){
+export function StickPreview({kind,designs,id,style,label,width=320,setting,format,fit}:{format?:string;fit?:boolean;setting?:{environment:string;place?:string;effect?:string;time?:string;shot?:string};kind:Kind;designs:NonNullable<Draft['stickDesigns']>;id:string;style:string;label:string;width?:number}){
   const canvas=useRef<HTMLCanvasElement>(null),[failed,setFailed]=useState('');
   useEffect(()=>{
     const context=canvas.current?.getContext('2d');
     if(!context)return;
-    const stage={environment:'stage',...setting,effect:kind==='effect'?id:'none',camera:'static',
+    const stage={environment:'stage',...setting,effect:kind==='effect'?id:setting?.effect??'none',camera:'static',
       actors:kind==='character'?[{id,x:0,face:1,scale:(designs as {people?:Record<string,{child?:boolean}>}).people?.[id]?.child?.8:1,color:'#d5a64e'}]:[],
       objects:kind==='object'?[{id:'preview',model:id,x:0,y:0,scale:1,face:1}]:[],
       ...(kind==='place'?{place:id}:{})};
@@ -77,7 +78,8 @@ export function StickReferences({draft,change,style,design,projectId,designing,f
   const forget=(id:string)=>{const {[id]:_,...requests}=designs.requests??{};change({...draft,stickDesigns:{...designs,requests}});};
   const removeEffect=(id:string)=>change({...draft,stickDesigns:{...designs,effects:effects.filter(e=>e.id!==id)}});
   // A ready-made look counts as chosen, so "design missing" leaves it alone.
-  const missing=targets.filter(t=>!(cartoon&&t.kind==='character')&&!found(t.id)&&designs.looks?.[t.id]===undefined).map(t=>t.id);
+  const isReady=(t:{id:string;kind:Kind})=>t.kind==='place'?readyPlaceOf(t.id,designs)!==undefined:designs.looks?.[t.id]!==undefined;
+  const missing=targets.filter(t=>!(cartoon&&t.kind==='character')&&!found(t.id)&&!isReady(t)).map(t=>t.id);
   const all=[...targets.map(t=>t.id),...effects.map(e=>e.id)];
   const pending=all.map(found).filter((d):d is Design=>!!d&&designs.approved[d.id]!==designKey(d));
   const approveAll=()=>change({...draft,stickDesigns:{...designs,approved:{...designs.approved,...Object.fromEntries(pending.map(d=>[d.id,designKey(d)]))}}});
@@ -104,8 +106,8 @@ export function StickReferences({draft,change,style,design,projectId,designing,f
       // An undesigned character is drawn anyway, as the built-in figure; other things have nothing to show yet.
       const problems=designProblems(current,t.kind,{hair:hairOf(t.id)});
       return <div className="ref-tile" key={t.id} role="group" aria-label={t.name}>
-        {current||t.kind==='character'?<button type="button" className="ref-zoom" aria-label={'Enlarge '+t.name} onClick={()=>setEnlarged(t.id)}><StickPreview kind={t.kind} designs={shownDesigns} id={t.id} style={style} label={t.name} format={format} setting={settingOf(draft,t.id)}/></button>:<span className="ref-blank" aria-hidden="true"><Package size={28}/></span>}
-        <span className="ref-kind">{kindLabel[t.kind]}</span><strong>{t.name}</strong><span className={'vi-pill '+(approved&&!waiting(t.id)?'approved':'draft')}>{waiting(t.id)||(current?(approved?'approved':'draft'):designs.looks?.[t.id]!==undefined?'ready-made':cartoon&&t.kind==='character'?'from description':'not designed')}</span>
+        {current||t.kind==='character'||isReady(t)?<button type="button" className="ref-zoom" aria-label={'Enlarge '+t.name} onClick={()=>setEnlarged(t.id)}><StickPreview kind={t.kind} designs={shownDesigns} id={t.id} style={style} label={t.name} format={format} setting={settingOf(draft,t.id)}/></button>:<span className="ref-blank" aria-hidden="true"><Package size={28}/></span>}
+        <span className="ref-kind">{kindLabel[t.kind]}</span><strong>{t.name}</strong><span className={'vi-pill '+(approved&&!waiting(t.id)?'approved':'draft')}>{waiting(t.id)||(current?(approved?'approved':'draft'):isReady(t)?'ready-made':cartoon&&t.kind==='character'?'from description':'not designed')}</span>
         {problems.length>0&&<div className="ref-problems"><p role="status" className="warn-text">{problems.join(' ')}</p>
           <button type="button" className="ai-button" disabled={!!waiting(t.id)} onClick={()=>design([t.id],('Fix this: '+problems.join(' ')).slice(0,500))}><Sparkles size={15}/> Fix with AI</button></div>}
         <div className="ref-actions">
@@ -122,11 +124,11 @@ export function StickReferences({draft,change,style,design,projectId,designing,f
     })}</div>
     {targets.filter(t=>t.id===picking).map(t=>{
       const saved=(library??[]).filter(item=>item.kind===libraryKind[t.kind]),man=(shownDesigns.people as Record<string,{fem?:boolean}>)[t.id]?.fem===false;
-      const groups:{title:string;looks?:{name:string;n:number}[]}[]=[...(t.kind==='character'?choices(cartoon,man):[]),{title:'My library'}],open=groups.find(g=>g.title===tab)??groups[0]!;
+      const groups:{title:string;looks?:{name:string;n:number}[]}[]=[...(t.kind==='character'?choices(cartoon,man):t.kind==='place'?readyHomes.map(h=>({title:h.name,looks:h.views.map(n=>({name:readyPlaces[n]!.name,n}))})).concat({title:'Outside',looks:readyOutdoors.map(n=>({name:readyPlaces[n]!.name,n}))}):[]),{title:'My library'}],open=groups.find(g=>g.title===tab)??groups[0]!;
       return <Popup key={t.id} title={'Choose for '+t.name} onClose={()=>setPicking('')}>
         {groups.length>1&&<div className="segments studio-tabs ref-tabs" role="tablist" aria-label={'Where to choose for '+t.name}>{groups.map(g=><button key={g.title} type="button" role="tab" aria-selected={g===open} aria-pressed={g===open} onClick={()=>setTab(g.title)}>{g.title}</button>)}</div>}
         {open.looks?<div className="ref-gallery" role="tabpanel" aria-label={open.title}>{open.looks.map(({name,n})=><div className="ref-tile" key={name}>
-          <StickPreview kind="character" designs={{...shownDesigns,...onlyDesign(t.kind,null),looks:{[t.id]:n}} as unknown as NonNullable<Draft['stickDesigns']>} id={t.id} style={style} label={name}/>
+          <StickPreview kind={t.kind} designs={{...shownDesigns,...onlyDesign(t.kind,null),looks:{[t.id]:n}} as unknown as NonNullable<Draft['stickDesigns']>} id={t.id} style={style} label={name}/>
           <div className="ref-actions"><button type="button" onClick={()=>give(t,{look:n})}>Use {name}</button></div></div>)}</div>
         :!library?<Progress label="Reading the library"/>:!saved.length?<p className="muted" role="tabpanel" aria-label={open.title}>Nothing saved yet. “Save to library” on a designed reference puts it here.</p>:
         <div className="ref-gallery" role="tabpanel" aria-label={open.title}>{saved.map(item=><div className="ref-tile" key={item.id}>
