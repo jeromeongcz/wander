@@ -345,6 +345,8 @@ export function createAutopilot({store,creative,sequences,shotLook,teaserPick,ex
     if(active.size>=MAX_RUNS)throw error(409,'Two videos are already being made. Wait for one of them, or cancel it first.');
     const plan=estimate(id);if(plan.problem)throw error(409,plan.problem);
     if(body.budget!==plan.budget)throw error(409,'The project changed. Look at the number of AI requests again.');
+    // The person just confirmed this run, so an AI that was paused after a usage limit may be asked again.
+    for(const process of ['plan','identity','scene-shots','shot','review']){const ai=creative.routeOf(process)?.provider;if(ai&&get('SELECT 1 FROM creative_limits WHERE provider=?',ai))creative.clearLimit(ai);}
     const controller=new AbortController(),old=get('SELECT log FROM autopilot_runs WHERE project_id=?',id);
     const ctx={id,signal:controller.signal,step:'script',detail:'Starting',requests:0,budget:plan.budget,log:old?JSON.parse(old.log):[],exportId:null,drawn:null,job:null};
     run(`INSERT INTO autopilot_runs VALUES (?,?,?,?,?,?,?,?,?,?) ON CONFLICT(project_id) DO UPDATE SET state='running',step=excluded.step,detail=excluded.detail,requests=0,budget=excluded.budget,export_id=NULL,updated=excluded.updated`,

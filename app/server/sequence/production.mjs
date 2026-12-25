@@ -2292,12 +2292,11 @@ export function createSequenceProduction({store,creative,imagegen,publish,media,
     });
   }
   const hash=value=>createHash('sha256').update(JSON.stringify(value)).digest('hex');
-  const has=id=>wantsSequences(creative.read(id).config.details?.fields);
+  const has=(id,{config}=creative.read(id))=>wantsSequences(config.details?.fields);
   const shotSignature=q=>hash(['sequence-shot-v2',q.fps??30,q]);
-  function approvalStatus(id,fps=outputRate(id)){
+  function approvalStatus(id,fps=outputRate(id),creativeState=creative.read(id)){
     if(![24,30].includes(fps))throw err(400,'Choose an output frame rate of 24 or 30 fps.');
-    const creativeState=creative.read(id);
-    if(!creativeState.approved||!has(id)||!isSequencePlan(creativeState.draft))return {visuals:false,compose:false,shots:[]};
+    if(!creativeState.approved||!has(id,creativeState)||!isSequencePlan(creativeState.draft))return {visuals:false,compose:false,shots:[]};
     const timingBlocked=timingBlockedShotIds(creativeState.draft.scenes??[]);
     const refs=hash([[...(imagegen.requirements?.dependencyKeys(id,creativeState.draft)??[])].sort(),[...libraryRevisionMap(creativeState.draft)].sort(),all("SELECT l.id,l.asset_id,l.approved FROM library_entries l WHERE l.id IN (SELECT json_extract(meta,'$.reference.libraryId') FROM imagegen_results WHERE project_id=? UNION SELECT json_extract(meta,'$.reference.styleReference.libraryId') FROM imagegen_results WHERE project_id=?) ORDER BY l.id",id,id),all('SELECT shot_id,candidate_id,sha256 FROM shot_video_sources WHERE project_id=? ORDER BY shot_id',id),all('SELECT shot_id,candidate_id,sha256,start_seconds,end_seconds,trim_start FROM shot_interval_sources WHERE project_id=? ORDER BY shot_id,start_seconds',id),motionEffects.rows(id)]);
     const cached=approvalCache.get(id);

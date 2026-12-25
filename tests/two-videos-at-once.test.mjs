@@ -49,7 +49,7 @@ function runs(t,ready){
     events.push('+'+id+' '+kind);open.set(id+' '+kind,(state='completed')=>{if(state==='completed')done();events.push('-'+id+' '+kind);open.delete(id+' '+kind);store.run(`UPDATE ${table} SET state=? WHERE id=?`,state,job);});return {id:job};};
   const auto=createAutopilot({store,publish(){},pause:1,exporter:{cancel:()=>false},gates:{},shotLook:{},teaserPick:{},withPage:null,
     autoMusic:{list:()=>[],choose:async()=>{throw Object.assign(new Error('far enough'),{status:409});}},
-    creative:{routes:()=>({default:{provider:'Codex'}}),reviewRoute:()=>null,free:id=>!store.get("SELECT 1 FROM creative_jobs WHERE project_id=? AND state='running'",id),cancel:()=>false,generate:async id=>work('creative_jobs',id,'ai',()=>{projects[id].written=true;}),
+    creative:{routes:()=>({default:{provider:'Codex'}}),reviewRoute:()=>null,routeOf:()=>null,free:id=>!store.get("SELECT 1 FROM creative_jobs WHERE project_id=? AND state='running'",id),cancel:()=>false,generate:async id=>work('creative_jobs',id,'ai',()=>{projects[id].written=true;}),
       read:id=>({approved:1,version:1,config:{mode:'AI-assisted',duration:60,sceneCount:1,renderingStyle:'Classic Stickman'},staging:{scriptApproved:true,scenes:[]},draft:projects[id].written?{stagedPlanning:true,title:'t',characters:[],environments:[],props:[],scenes:[{title:'One',seconds:60,production:{id:'s',shots:[]}}]}:null})},
     sequences:{inspect:id=>({audio:projects[id].audio,shots:[]}),cancel:()=>{for(const [k,end] of open)if(k.endsWith('voices'))end('cancelled');return true;},prepareAudio:id=>work('jobs',id,'voices',()=>{projects[id].audio[0].hasAudio=true;})}});
   t.after(async()=>{await auto.close();db.close();});
@@ -75,4 +75,18 @@ test('two videos ask the AI at the same time',async t=>{
 test('cancelling a video that records lets the other one go on',async t=>{
   const f=runs(t,{a:true,b:true});f.go('a');await f.has('a voices');f.go('b');await moment();assert.equal(f.open.has('b voices'),false);
   f.auto.cancel('a');assert.equal((await f.ended('a')).state,'cancelled');await f.has('b voices');f.open.get('b voices')();assert.equal((await f.ended('b')).detail,'far enough');
+});
+
+test('Continue works again after a usage limit',{timeout:60_000},async t=>{
+  const dir=await mkdtemp(join(tmpdir(),'after-limit-')),plain=stickAdapter({described:true,scenes:1,seconds:8});let limited=true,asked=0;
+  const adapter={...plain,generate:async(...a)=>{asked++;if(limited)throw Object.assign(new Error('Provider reported a usage limit.'),{status:429,code:'limit'});return plain.generate(...a);}};
+  const server=await start({port:0,dir,creativeAdapters:{Codex:adapter}});t.after(async()=>{await server.close();await rm(dir,{recursive:true,force:true}).catch(()=>{});});
+  const call=async(path,body)=>(await fetch(`http://127.0.0.1:${server.port}/api${path}`,body===undefined?undefined:{method:'POST',headers:{'x-wanderer':'1','content-type':'application/json'},body:JSON.stringify(body)})).json();
+  await call('/ai/routes',{default:{provider:'Codex',model:'fixture',reasoning:'default'},overrides:{}});
+  const {id}=await call('/projects',{title:'A',kind:'Original short story',format:'16:9',premise:'Mira walks.',config:{...configDefault,duration:8,sceneCount:1,details:{research:'disabled',fields:{}}}});
+  const run=async()=>(await call('/state')).autopilot.find(r=>r.projectId===id),go=async()=>call(`/projects/${id}/autopilot`,{confirm:true,budget:(await call(`/projects/${id}/autopilot`)).budget});
+  await go();await until(async()=>(await run()).state==='stopped','the limit did not stop the run');
+  assert.match((await run()).detail,/AI limit was reached/);assert.deepEqual((await call('/state')).aiLimits,['Codex']);assert.equal(asked,1);
+  limited=false;await go();await until(()=>asked>1,'Continue did not ask the AI again',15_000);
+  assert.deepEqual((await call('/state')).aiLimits,[]);
 });

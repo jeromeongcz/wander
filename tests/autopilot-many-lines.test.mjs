@@ -18,7 +18,7 @@ test('230 lines are recorded, trimmed and fitted, up to 100 at a time',async t=>
   };
   const auto=createAutopilot({store,publish(){},pause:1,exporter:{},gates:{},shotLook:{},teaserPick:{},withPage:null,
     autoMusic:{list:()=>[],choose:async()=>{throw Object.assign(new Error('far enough'),{status:409});}},
-    creative:{routes:()=>({default:{provider:'Codex'}}),reviewRoute:()=>null,free:()=>true,
+    creative:{routes:()=>({default:{provider:'Codex'}}),reviewRoute:()=>null,routeOf:()=>null,free:()=>true,
       read:()=>({approved:1,version:1,config:{mode:'AI-assisted',duration:60,renderingStyle:'Classic Stickman'},staging:{scriptApproved:true,scenes:[]},draft:{stagedPlanning:true,title:'t',characters:[],environments:[],props:[],scenes:[{title:'One',seconds:60,production:{id:'s',shots:[]}}]}})},
     sequences:{inspect:()=>({audio,shots:[]}),
       prepareAudio:(_id,{sequenceIds})=>job(sequenceIds,a=>{a.pending={assetId:'take-'+a.id,trimmed:false};}),

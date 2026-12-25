@@ -14,8 +14,9 @@ export function createGates({store,publish,creative,motion,timeline,sequences=nu
   store.exec(`CREATE TABLE IF NOT EXISTS compose_approvals (
     project_id TEXT PRIMARY KEY REFERENCES projects(id), version INTEGER NOT NULL, approved INTEGER NOT NULL)`);
   function status(id){
-    const plan=creative.read(id).approved!=null;
-    if(sequences?.has(id)){const {visuals,compose}=sequences.approvalStatus(id);return {plan,visuals,compose};}
+    // Every screen refresh asks this for every project, so the plan is read once.
+    const c=creative.read(id),plan=c.approved!=null;
+    if(sequences?.has(id,c)){const {visuals,compose}=sequences.approvalStatus(id,undefined,c);return {plan,visuals,compose};}
     const scenes=timeline.selected(id);
     const visuals=plan&&scenes.length>0&&scenes.every(s=>{
       if(!s.asset_id)return false;
