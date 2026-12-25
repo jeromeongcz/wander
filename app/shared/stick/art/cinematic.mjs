@@ -6,6 +6,7 @@ import {mix} from '../motion.mjs';
 import {light,dark,blend} from '../paint.mjs';
 import {cuts,cutColors,petals,TIE} from './cuts.mjs';
 import {cloth,printed} from './storytime.mjs';
+import {headOf} from '../heads.mjs';
 
 /** A grandfather has a face of his own: high forehead, feathered hair, a nose and wrinkles. */
 const elder=look=>look.old&&!look.fem;
@@ -39,6 +40,17 @@ function hand(elbow,wrist,kind,side){
 
 // ---- head: drawn facing right, in units of its own, y down. The middle is 487,820 and the face reaches from 365 to 671.
 const FACE='M372 780 C378 700 450 655 545 660 C632 668 674 756 671 842 C668 936 600 994 510 992 C430 990 372 954 365 890 Z',JAW='M545 660 C632 668 674 756 671 842 C668 936 600 994 510 992 C440 990 388 962 370 912';
+/** The outline, face and jaw of a chosen head shape. The chin stands to the right, as on our own head, and the face ends at the ear. */
+const shaped=new Map();
+function shapeOf(name){
+  const own=headOf(name);if(!own)return null;
+  if(!shaped.has(name)){
+    const at=([x,y])=>[n(478+190*x+32*Math.max(0,y)),n(808+184*y)],chin=own.points.findIndex((p,i)=>i&&p[0]===0),right=own.points.slice(0,chin+1).map(at),left=own.points.slice(chin+1).map(at),end=left.findIndex(p=>p[0]<372||p[1]<900),jaw=[...right,...left.slice(0,end)],line=p=>p.map(q=>q.join(' ')).join(' L');
+    const [sx,sy,dy]=own.fit;
+    shaped.set(name,{skull:'M'+line(own.points.map(([x,y])=>[n(478+190*x),n(808+184*y)]))+' Z',face:'M'+line(jaw)+' L365 890 L372 780 C376 730 400 690 440 664 Z',jaw:'M'+line(jaw.slice(right.findIndex(p=>p[0]>545))),fit:[sx,0,0,sy,n(478*(1-sx)),n(808*(1-sy)+184*dy)],look:[own.face,0,0,1,n(500*(1-own.face)),0]});
+  }
+  return shaped.get(name);
+}
 const EARSIDE='C368 878 352 872 338 874 C308 880 300 906 311 936 C315 950 322 960 325 966 Z';
 const NAPE='M300 900 C316 960 376 1006 452 1012 L444 1000 L486 1004 L470 960 L340 860 Z';
 const SWEPT='M325 966 C286 946 256 900 252 840 C244 706 340 594 490 590 C612 588 682 664 680 790 C670 736 652 702 622 684 C560 690 470 730 420 800 C400 840 390 870 384 898 '+EARSIDE;
@@ -67,11 +79,14 @@ const hair={
 const names={fringe:'long',wavy:'long'};
 // The other hairstyles are written for a round head seen from the front, radius 1; this lays them over ours.
 const FIT=[204,0,0,200,468,826];
+// Cuts whose sides end above the ear from the front; seen from here the hair behind the ear shows too.
+const AROUND=new Set(['buzz','anime','shortcurls','swept','mushroom','curtains','messyfringe','eyefringe','afro','wavycurtains','straight','waves','lowpony','verylong','layers','sidebraid','sidepart','messyhair','spiky','slickback','undercut','receding','pixiecut','wavylong','shoulderlong','topbun','manbun','spacebuns','highpony','braids','bowl']);
+const BEHIND='M325 966 C286 946 256 900 252 840 C246 740 300 660 392 640 L452 668 C412 706 388 760 384 830 L384 898 '+EARSIDE;
 function hairOf(look,sway){
   const own=elder(look)&&['crew','side','messy'].includes(look.cut)?hair.elder:hair[look.cut]??hair[names[look.cut]];
   if(own)return {back:own.back(sway,look),front:own.front,lines:own.lines,tails:own.tails?.(sway)??[],hat:own.hat,ties:own.ties?.(look)??[],color:look.hair,under:look.hair,m:[1,0,0,1,0,0],w:11};
   const cut=cuts[look.cut]??cuts.quiff,c=cutColors(cut,look.hair,look.topColor),ball=([x,y,a,b])=>`M${n(x+sway/200*Math.max(0,y)-a)} ${y} a${a} ${b} 0 1 0 ${n(a*2)} 0 a${a} ${b} 0 1 0 ${n(-a*2)} 0Z`;
-  return {cut,back:[...cut.back,...(cut.balls??[]).map(ball)],front:cut.front,lines:[...cut.shine,...(cut.stray??[])],tails:[],ties:[],color:c.front,under:c.back,m:FIT,w:.054,covered:cut.cloth};
+  return {cut,back:[...cut.back,...(cut.balls??[]).map(ball)],front:cut.front,lines:[...cut.shine,...(cut.stray??[])],tails:[],ties:[],color:c.front,under:c.back,m:FIT,w:.054,covered:cut.cloth,around:AROUND.has(look.cut)};
 }
 /** Hair, lit from above. The gradient is given in the units its shapes are drawn in. */
 const hairFill=(c,m)=>m[0]===1?{q:[430,760,310,360,650],c:[[0,light(c,.13)],[.4,c],[1,dark(c,.5)]]}:{q:[-.2,-.35,1.55,-.5,-.85],c:[[0,light(c,.13)],[.4,c],[1,dark(c,.5)]]};
@@ -156,27 +171,29 @@ const sway=pose=>-24*pose.stride-7*Math.sin(pose.t*1.9+(pose.actor.seed??1));
 const RUFFLED='M'+Array.from({length:44},(_,i)=>{const a=i/44*Math.PI*2,r=i%2?206:220+8*Math.sin(i*2.3);return `${n(470+r*Math.cos(a+(i%2?0:.05)))} ${n(806+r*.97*Math.sin(a+(i%2?0:.05)))}`;}).join(' L')+' Z';
 /** The head in two layers: hair that hangs behind the body, and everything else. `outline` is what the edge light follows. */
 function head(look,pose,behind){
-  const S=look.skin,h=hairOf(look,sway(pose)),m=mood(pose),skin=(x,y,r)=>({q:[x,y,r,x+r*.05,y-r*.2],c:[[0,light(S,.2)],[.55,S],[1,blend(S,'#a84f28',.42)]]}),fill=c=>hairFill(c,h.m),shine=h.color===look.hair?shineOf(look):light(h.color,.4),at=headMatrix(pose);
+  const own=shapeOf(look.head),fit=g=>own?{m:own.fit,g}:g,S=look.skin,h=hairOf(look,sway(pose)),m=mood(pose),skin=(x,y,r)=>({q:[x,y,r,x+r*.05,y-r*.2],c:[[0,light(S,.2)],[.55,S],[1,blend(S,'#a84f28',.42)]]}),fill=c=>hairFill(c,h.m),shine=h.color===look.hair?shineOf(look):light(h.color,.4),at=headMatrix(pose),hung=own?[n(at[0]*own.fit[0]),0,0,own.fit[3],n(at[0]*own.fit[4]+at[4]),n(own.fit[5]+at[5])]:at,face=own?.face??FACE,jaw=own?.jaw??JAW;
   const hairs=(list,c)=>({m:h.m,g:list.map(d=>P(d,fill(c),INK,h.w))}),lines=(list,o=.6)=>({m:h.m,g:list.map(d=>P(d,undefined,shine,h.m[0]===1?5:.026,o))}),shade=(x,y,r,c,a)=>E(x,y,r,r,Q(x,y,r,[0,c,a],[1,c,0]));
-  const skull=E(478,808,190,184,skin(478,808,230),INK,11),outline=[{m:at,w:14,d:[JAW,...(h.m[0]===1?[...h.back,...h.front,...(h.hat??[])]:[])]}];
-  if(h.m[0]!==1){const [a,,,b,x,y]=h.m,[q,,,,ox,oy]=at;outline.push({m:[n(a*q),0,0,b,n(x*q+ox),y+oy],w:.07,d:[...h.back,...h.front]});}
-  if(look.cut==='bald')outline.push({m:at,w:14,d:['M288 808 a190 184 0 1 0 380 0 a190 184 0 1 0 -380 0Z']});
+  const skull=own?P(own.skull,skin(478,808,230),INK,11):E(478,808,190,184,skin(478,808,230),INK,11),hairEdge=h.m[0]===1?[...h.back,...h.front,...(h.hat??[])]:[],outline=own?[{m:at,w:14,d:[jaw]},{m:hung,w:14,d:hairEdge}]:[{m:at,w:14,d:[jaw,...hairEdge]}];
+  if(h.around)outline.push({m:hung,w:14,d:[NAPE,BEHIND]});
+  if(h.m[0]!==1){const [a,,,b,x,y]=h.m,[q,,,s,ox,oy]=hung;outline.push({m:[n(a*q),0,0,n(b*s),n(x*q+ox),n(y*s+oy)],w:.07,d:[...h.back,...h.front]});}
+  if(look.cut==='bald')outline.push({m:at,w:14,d:[own?.skull??'M288 808 a190 184 0 1 0 380 0 a190 184 0 1 0 -380 0Z']});
   const ties=h.ties.map(([x,y])=>E(x,y,17,21,TIE,INK,7)),hat=h.hat&&h.hat.map((d,i)=>{const c=look.topColor??TIE;return P(d,i?dark(c,.22):L(270,560,680,760,[0,light(c,.22)],[.5,c],[1,dark(c,.35)]),INK,10);});
   if(behind){
     const dome=!['bald','mohawk','mohican'].includes(look.cut),ruffled=dome&&(h.front[0]===FEATHERED||h.front[0]===TOUSLED);
-    if(ruffled)outline.splice(0,1,{m:at,w:14,d:[...h.back,RUFFLED]});
-    return {back:[],outline,front:{m:at,g:[skull,E(300,900,34,42,S,INK,10),hairs(h.back,h.under),ruffled?P(RUFFLED,hairFill(look.hair,[1]),INK,11):dome&&E(470,806,206,206,hairFill(h.cut?.cloth||h.cut?.hat==='cloth'?h.color:look.hair,[1]),INK,11),dome&&P('M330 700 C360 650 420 624 480 624 M310 790 C320 750 340 716 366 694 M610 690 C640 720 656 760 658 800',undefined,shine,5,.6),h.cut&&hairs(h.front.filter(()=>!!h.cut.hat),h.color),hat,ties]}};
+    if(ruffled)outline.splice(0,own?2:1,{m:hung,w:14,d:[...h.back,RUFFLED]});
+    return {back:[],outline,front:{m:at,g:[skull,fit([E(300,900,34,42,S,INK,10),hairs(h.back,h.under),ruffled?P(RUFFLED,hairFill(look.hair,[1]),INK,11):dome&&E(470,806,206,206,hairFill(h.cut?.cloth||h.cut?.hat==='cloth'?h.color:look.hair,[1]),INK,11),dome&&P('M330 700 C360 650 420 624 480 624 M310 790 C320 750 340 716 366 694 M610 690 C640 720 656 760 658 800',undefined,shine,5,.6),h.cut&&hairs(h.front.filter(()=>!!h.cut.hat),h.color),hat,ties])]}};
   }
   return {outline,
-    back:[{m:at,g:[!h.covered&&skull,hairs(h.back,h.under),lines(h.tails,.5)]}],
-    front:{m:at,g:[P(FACE,skin(540,840,215)),P(JAW,undefined,INK,11),
+    back:[{m:at,g:[!h.covered&&skull,fit([own&&h.m[0]===1&&h.front.length>0&&P('M288 808 a190 184 0 0 1 380 0 Z',hairFill(look.hair,[1])),hairs(h.back,h.under),h.around&&P(NAPE,hairFill(look.hair,[1]),INK,11),lines(h.tails,.5)])]}],
+    front:{m:at,g:[P(face,skin(540,840,215)),P(jaw,undefined,INK,11),
       // Shade under the hair and along the jaw, then warm cheeks.
-      {clip:FACE,g:[shade(540,1070,200,'#a04c2a',.5),look.cut!=='bald'&&shade(490,650,170,'#7a3a22',.5),shade(452,n(880+m.up*.5),44,'#ea6f45',(look.child?.34:.18)+.1*m.merry),shade(632,n(880+m.up*.5),44,'#ea6f45',(look.child?.3:.15)+.1*m.merry)]},
-      look.old&&P(elder(look)?'M480 718 q58 -14 126 0 M498 694 q46 -10 94 0 M506 846 q-18 8 -24 26 M640 838 q10 6 12 16 M462 846 q14 10 32 8 M452 858 q14 9 26 8':'M486 708 q50 -12 104 0 M500 684 q40 -9 78 0 M520 872 q-12 16 -10 34',undefined,dark(S,elder(look)?.36:.28),4.5,.7),look.cut==='bald'&&P('M352 700 C380 664 420 646 460 644',undefined,'#ffffff',14,.45),
-      look.beard&&beard(look),eyes(look,pose,m),(look.beard||look.moustache)&&moustache(look),elder(look)?nose(S):!look.child&&P('M566 838 C570 854 590 854 594 836',undefined,dark(S,.45),5.5,.85),mouth(look,pose,m),tears(pose,m),look.mole&&E(478,896,5,5,'#4a2a20'),
-      !h.covered&&[E(345,918,39,46,skin(345,918,50),INK,11,1,-.15),P('M328 902 C336 886 362 890 366 910 M340 930 C348 916 360 920 358 934',undefined,dark(S,.3),5),look.fem&&E(338,966,8,8,'#ffe08a',INK,4)],
+      {clip:face,g:[shade(540,1070,200,'#a04c2a',.5),look.cut!=='bald'&&shade(490,650,170,'#7a3a22',.5),shade(452,n(880+m.up*.5),44,'#ea6f45',(look.child?.34:.18)+.1*m.merry),shade(632,n(880+m.up*.5),44,'#ea6f45',(look.child?.3:.15)+.1*m.merry)]},
+      (list=>own?{m:own.look,g:list}:list)([look.old&&P(elder(look)?'M480 718 q58 -14 126 0 M498 694 q46 -10 94 0 M506 846 q-18 8 -24 26 M640 838 q10 6 12 16 M462 846 q14 10 32 8 M452 858 q14 9 26 8':'M486 708 q50 -12 104 0 M500 684 q40 -9 78 0 M520 872 q-12 16 -10 34',undefined,dark(S,elder(look)?.36:.28),4.5,.7),look.cut==='bald'&&P('M352 700 C380 664 420 646 460 644',undefined,'#ffffff',14,.45),
+      look.beard&&beard(look),eyes(look,pose,m),(look.beard||look.moustache)&&moustache(look),elder(look)?nose(S):!look.child&&P('M566 838 C570 854 590 854 594 836',undefined,dark(S,.45),5.5,.85),mouth(look,pose,m),tears(pose,m),look.mole&&E(478,896,5,5,'#4a2a20')]),
+      fit([!h.covered&&[E(345,918,39,46,skin(345,918,50),INK,11,1,-.15),P('M328 902 C336 886 362 890 366 910 M340 930 C348 916 360 920 358 934',undefined,dark(S,.3),5),look.fem&&E(338,966,8,8,'#ffe08a',INK,4)],
+      h.around&&P(BEHIND,hairFill(look.hair,[1]),INK,11),
       hairs(h.front,h.color),lines(h.lines),h.cut?.band&&{m:h.m,g:[P(h.cut.band,undefined,INK,.2),P(h.cut.band,undefined,look.topColor??TIE,.12)]},h.cut?.bloom&&{m:h.m,g:petals(h.cut.bloom).map(([x,y,r,c])=>E(n(x),n(y),r,r,c,INK,.035))},
-      hat,ties,brows(look,m),look.fem&&look.child&&['long','bob','fringe','wavy'].includes(look.cut)&&bow(TIE)]}};
+      hat,ties]),(own?{m:own.look,g:brows(look,m)}:brows(look,m)),look.fem&&look.child&&['long','bob','fringe','wavy'].includes(look.cut)&&fit([bow(TIE)])]}};
 }
 
 // ---- clothes: the shoulders are at y -.8 and the hips at 0

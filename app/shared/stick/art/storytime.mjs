@@ -5,6 +5,7 @@ import {mix} from '../motion.mjs';
 import {light,dark,blend,INK} from '../paint.mjs';
 import {comicMood,cuts,cutColors,petals,TIE} from './cuts.mjs';
 import {stretch} from './prints.mjs';
+import {headOf} from '../heads.mjs';
 
 /** Ordinary proportions, with the hands resting in front instead of hanging. */
 export const timeBody={hip:1.55,shoulder:2.26,head:3.3,neck:.5,narrow:.36,arm:[.6,.56],leg:[.72,.69],sit:.62,rest:[.75,-1.25],wave:2.35};
@@ -122,9 +123,10 @@ function comicFace(look,pose){
 }
 const HEAD_GLOW=c=>({q:[-.28,-.34,1.32,-.05,-.05],c:[[0,light(c,.24)],[.55,c],[1,dark(c,.3)]]});
 function head(look,pose,behind){
-  const sway=-.1*pose.stride*pose.face-.035*Math.sin(pose.t*2.1+(pose.actor.seed??1)),skin=HEAD_GLOW(look.skin);
-  if(behind)return [back(look,sway),E(0,0,1,.97,['bald','mohawk'].includes(look.cut)?skin:hairFill(cuts[look.cut]?cutColors(cuts[look.cut],look.hair,look.topColor).front:look.hair),INK,W),!['bald','mohawk'].includes(look.cut)&&P('M-.7 -.4 Q-.3 -.8 .3 -.78 M-.6 0 Q-.4 .5 -.3 .7 M.5 -.3 Q.7 .2 .5 .6',undefined,shineOf(look),.024,.7)];
-  return [back(look,sway),E(-.98,.12,.13,.17,look.skin,INK,W),E(.98,.12,.13,.17,dark(look.skin,.15),INK,W),look.fem&&!look.child&&look.cut!=='headscarf'&&[-1,1].map(s=>E(s,.34,.065,.065,look.old?'#fffaf0':'#f3c04a',INK,.02)),E(0,0,1,.97,skin,INK,W),look.face==='comic'?comicFace(look,pose):face(look,pose),front(look)];
+  const sway=-.1*pose.stride*pose.face-.035*Math.sin(pose.t*2.1+(pose.actor.seed??1)),skin=HEAD_GLOW(look.skin),own=headOf(look.head);
+  const skull=f=>own?P(own.d,f,INK,W):E(0,0,1,.97,f,INK,W),hair=g=>own?{m:[own.fit[0],0,0,own.fit[1],0,own.fit[2]],g}:g,wide=own?own.edge(.12)-.02:.98,lobe=own?own.edge(.34):1,shown=g=>own?{m:[own.face,0,0,1,0,0],g}:g;
+  if(behind)return [hair(back(look,sway)),skull(['bald','mohawk'].includes(look.cut)?skin:hairFill(cuts[look.cut]?cutColors(cuts[look.cut],look.hair,look.topColor).front:look.hair)),!['bald','mohawk'].includes(look.cut)&&P('M-.7 -.4 Q-.3 -.8 .3 -.78 M-.6 0 Q-.4 .5 -.3 .7 M.5 -.3 Q.7 .2 .5 .6',undefined,shineOf(look),.024,.7)];
+  return [hair(back(look,sway)),E(-wide,.12,.13,.17,look.skin,INK,W),E(wide,.12,.13,.17,dark(look.skin,.15),INK,W),look.fem&&!look.child&&look.cut!=='headscarf'&&[-1,1].map(s=>E(s*lobe,.34,.065,.065,look.old?'#fffaf0':'#f3c04a',INK,.02)),skull(skin),shown(look.face==='comic'?comicFace(look,pose):face(look,pose)),hair(front(look))];
 }
 
 export const cloth={flower:c=>({p:'flower',a:'#fff0b8',b:'#ffd3ec',size:.62}),stripe:()=>({p:'stripe',a:'#fff3e0',size:.44}),dots:()=>({p:'dots',a:'#fff3e0',size:.36}),check:()=>({p:'check',a:'#fff3e0',size:.34}),plaid:c=>({p:'plaid',a:light(c,.5),b:dark(c,.4),size:.6})};

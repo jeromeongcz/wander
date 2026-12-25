@@ -38,19 +38,26 @@ export function MediaLibrary({projects,artwork}:{projects:{id:string;title:strin
       await read(projectId);setDone(name+' is now '+target!.name+'. Its shots need approval again.');
     });
   };
+  const shape=(name:string,head:string)=>{
+    const id=target!.id,designs=draft!.stickDesigns??empty,{[id]:_,...heads}=designs.heads??{};
+    void run('Adding '+name,async()=>{
+      await request(`/projects/${projectId}/creative/draft`,{version:creative!.version,draft:{...draft!,stickDesigns:{...designs,heads:head?{...heads,[id]:head}:heads}}});
+      await read(projectId);setDone(target!.name+' now has this: '+name+'. Shots with '+target!.name+' need approval again.');
+    });
+  };
   const air=(effect:string,name:string)=>void run('Setting the atmosphere',async()=>{
     await request(`/projects/${projectId}/sequences/stick-stage`,{sceneId:target!.id,time:hour,effect});
     setDone(`${name}, ${hour}, is now the atmosphere of scene ${target!.name} Its shots need approval again.`);
   });
   const action=(name:string,use:()=>void)=><button type="button" className="primary" aria-label={'Use '+name} disabled={!ready} onClick={use}>{kind==='scene'?'Use in scene':'Add to project'}</button>;
-  const picture=(name:string,n:number,setting?:{environment:string;effect?:string;time?:string;shot?:string})=><Enlarge name={name}>{large=><StickPreview kind={kind==='character'?'character':'place'} designs={{...empty,looks:{sample:n}}} id="sample" style={artStyle} label={name} width={large?1280:kind==='character'?400:640} format={kind==='character'?'1:1':'16:9'} fit={large} setting={setting}/>}</Enlarge>;
+  const picture=(name:string,n:number,setting?:{environment:string;effect?:string;time?:string;shot?:string},head?:string)=><Enlarge name={name}>{large=><StickPreview kind={kind==='character'?'character':'place'} designs={{...empty,looks:{sample:n},...(head?{heads:{sample:head}}:{})}} id="sample" style={artStyle} label={name} width={large?1280:kind==='character'?400:640} format={kind==='character'?'1:1':'16:9'} fit={large} setting={setting}/>}</Enlarge>;
   const tabs=(names:string[],open:string,set:(name:string)=>void,label:string)=><div className="segments studio-tabs" role="tablist" aria-label={label}>{names.map(name=><button type="button" role="tab" key={name} aria-selected={name===open} aria-pressed={name===open} onClick={()=>set(name)}>{name}</button>)}</div>;
   const groups=choices(drawsPeople(artStyle),false),people=groups.find(g=>g.title===group)??groups[0]!;
   const word=kind==='character'?'character':kind==='scene'?'scene':'location';
   return <div className="media-library">
     {tabs([...mediaTabs],tab,name=>{setTab(name as typeof tab);setDone('');setError('');},'Artwork and media')}
     {tab==='Artwork Designs'?artwork:<>
-      <p className="muted">{{Characters:'People the app draws. Skin and clothes stay as the story describes them; the choice sets the hair and the face.','Houses & Interiors':'Homes with four views each. The view you add is where the location starts; each shot can then show another side of the same home, under Scene in its shot settings.','Outside Environments':'Places outdoors. They follow the hour and the weather of each shot.',Atmosphere:'Weather and light over a scene. Choose the hour, then use it for every shot of a scene.'}[tab]} No AI request is needed.</p>
+      <p className="muted">{{Characters:'People the app draws. Skin and clothes stay as the story describes them; the choice sets the hair and the face, or only the shape of the head.','Houses & Interiors':'Homes with four views each. The view you add is where the location starts; each shot can then show another side of the same home, under Scene in its shot settings.','Outside Environments':'Places outdoors. They follow the hour and the weather of each shot.',Atmosphere:'Weather and light over a scene. Choose the hour, then use it for every shot of a scene.'}[tab]} No AI request is needed.</p>
       <div className="media-bar">
         <label>Art style<select value={artStyle} onChange={e=>setArtStyle(e.target.value)}>{styles.map(name=><option key={name}>{name}</option>)}</select></label>
         <label>Project<select value={projectId} onChange={e=>choose(e.target.value)}><option value="">Choose a project</option>{projects.map(p=><option key={p.id} value={p.id}>{p.title}</option>)}</select></label>
@@ -62,7 +69,7 @@ export function MediaLibrary({projects,artwork}:{projects:{id:string;title:strin
       {error&&<p className="message" role="alert">{error}</p>}
       {done&&<p className="message" role="status">{done}</p>}
       {tab==='Characters'&&<>{groups.length>1&&tabs(groups.map(g=>g.title),people.title,setGroup,'Kinds of characters')}
-        <div className="media-grid people">{people.looks.map(({name,n})=><section className="media-card" key={name} aria-label={name}>{picture(name,n,{environment:'stage',shot:'medium'})}<strong>{name}</strong>{action(name,()=>give(name,n))}</section>)}</div></>}
+        <div className="media-grid people">{people.looks.map(({name,n,head})=><section className="media-card" key={name} aria-label={name}>{picture(name,n,{environment:'stage',shot:head===undefined?'medium':'close'},head)}<strong>{name}</strong>{action(name,()=>head!==undefined?shape(name,head):give(name,n))}</section>)}</div></>}
       {tab==='Houses & Interiors'&&<div className="media-grid">{readyHomes.map(home=>{const n=views[home.name]??home.views[0]!,{name}=readyPlaces[n]!;return <section className="media-card" key={home.name} aria-label={home.name}>{picture(name,n)}<strong>{home.name}</strong>
         <div className="media-views" role="group" aria-label={'Views of '+home.name}>{home.views.map((view,i)=><button type="button" key={view} aria-pressed={view===n} onClick={()=>setViews({...views,[home.name]:view})}>{title(homeViews[i]!)}</button>)}</div>{action(name,()=>give(name,n))}</section>;})}</div>}
       {tab==='Outside Environments'&&<div className="media-grid">{readyOutdoors.map(n=>{const {name}=readyPlaces[n]!;return <section className="media-card" key={name} aria-label={name}>{picture(name,n)}<strong>{name}</strong>{action(name,()=>give(name,n))}</section>;})}</div>}
