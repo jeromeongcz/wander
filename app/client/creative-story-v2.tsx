@@ -158,10 +158,11 @@ export function ShotEditor({quality,scene,draft,library,change,disabled,refine,d
   const p=scene.production;
   // One shot is shown at a time; the bar of shot tabs doubles as the timeline.
   const [open,setOpen]=useRemembered<string>((p?.id??'none')+'.shot','',value=>typeof value==='string');
-  useEffect(()=>{if(focus&&p?.shots.some(q=>q.id===focus.id))setOpen(focus.id);},[focus?.n]);
   const current=p?.shots.some(q=>q.id===open)?open:p?.shots[0]?.id??'';
   // A stored shot that is gone is replaced by the shot shown, so the stored id cannot come back later and select the wrong shot.
   useEffect(()=>{if(open!==current)setOpen(current);},[open,current]);
+  // After the line above, so a scene opened for the first time shows the shot asked for and not its first one.
+  useEffect(()=>{if(focus&&p?.shots.some(q=>q.id===focus.id))setOpen(focus.id);},[focus?.n]);
   if(!p)return <button type="button" disabled={disabled} onClick={()=>change({production:newScene(scene.seconds,sequenceMode)})}>Initialize shot plan</button>;
   const cast=draft.characters.flatMap(c=>c.identity?[{id:c.identity.id,name:c.name}]:[]);
   const props=draft.props??[];

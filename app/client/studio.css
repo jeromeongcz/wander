@@ -1042,6 +1042,17 @@ details.vi-card.approved:not([open]){border-color:color-mix(in srgb,var(--good) 
 .vi .direction-grid textarea{resize:vertical}
 .vi-title strong{white-space:normal;line-height:1.25}
 @media(max-width:560px){.vi-grid{grid-template-columns:1fr}}
+.tracker,.tracker[open]::details-content{grid-template-columns:minmax(0,1fr);max-width:100%;min-width:0}.tracker .vi-chevron{transition:transform .2s}.tracker[open] .vi-chevron{transform:rotate(180deg)}.tracker p,.tracker ul{margin:0}.tracker-legend{margin-bottom:6px}.tracker ul{padding-left:20px}
+.tracker-scroll{position:relative;overflow-x:auto;min-width:0}.tracker table{border-collapse:separate;border-spacing:2px;width:100%;font-size:13px}
+.tracker th{font-weight:600;color:var(--muted);padding:0;text-align:center}.tracker td{padding:0;cursor:pointer}.tracker .first{padding-left:5px}
+.tracker tr>:first-child:not(.first){position:sticky;left:0;z-index:1;background:var(--surface-top);text-align:left;padding-right:10px;max-width:130px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.tracker tbody th{color:var(--text)}.tracker tr>:last-child:not(.first):not(:has(button)){text-align:right;padding-left:10px;white-space:nowrap;cursor:auto}
+.tracker thead button{display:block;width:100%;min-width:13px;min-height:26px;padding:0;border-radius:5px;font-size:11px;text-align:center}
+.tracker i{display:block;height:26px;min-width:13px;border-radius:5px;border:1px solid var(--border);font-style:normal}
+.tracker i[data-is=seen]{background:color-mix(in srgb,var(--accent) 42%,var(--surface-top))}.tracker i[data-is=speaks]{background:radial-gradient(circle,#fff 3px,transparent 3.5px),var(--accent)}
+.tracker i[data-is=voice]{border-style:dashed;border-color:var(--accent);background:radial-gradient(circle,var(--accent) 3px,transparent 3.5px)}
+.tracker-legend{display:flex;flex-wrap:wrap;gap:6px 16px;font-size:12px;color:var(--muted)}.tracker-legend span{display:inline-flex;align-items:center;gap:6px}.tracker-legend i{width:16px;height:16px}
+@media(max-width:870px){.tracker thead button{min-width:26px;min-height:36px}.tracker i{min-width:26px;height:32px}.tracker-legend i{min-width:16px;height:16px}}
 .vi-body fieldset.form{border:0;padding:0;margin:0;min-width:0}
 .vi-body fieldset.form>legend{padding:0 0 6px;font-size:11px;font-weight:750;letter-spacing:.08em;text-transform:uppercase;color:var(--accent)}
 .vi-group fieldset.form{border:0;padding:0;min-width:0}.vi-group fieldset.form>legend{padding:0 0 6px;font-size:11px;font-weight:750;letter-spacing:.08em;text-transform:uppercase;color:var(--accent)}
