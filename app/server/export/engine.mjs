@@ -96,6 +96,7 @@ export async function createExporter({store,dir,media,publish,motion,sound,creat
   }
   async function start(id,optsValue){
     const opts=optionsInput(optsValue);
+    if(sequences?.has(id))await sequences.prepareExport?.(id,opts);
     const manifest=snapshot(id,opts);
     const timelineVersion=timeline.read(id).version;
     const fingerprint=createHash('sha256').update(JSON.stringify(['export-v2',manifest])).digest('hex');
@@ -231,9 +232,9 @@ export async function createExporter({store,dir,media,publish,motion,sound,creat
   const masters=new Map();
   function masterOf(id){
     if(!masters.has(id)){
-      const {scenes,masterSound}=parse(get('SELECT manifest FROM export_plans WHERE job_id=?',id).manifest),teaser=scenes.find(s=>s.teaser);
+      const {scenes,masterSound,narrator=null}=parse(get('SELECT manifest FROM export_plans WHERE job_id=?',id).manifest),teaser=scenes.find(s=>s.teaser);
       // An export from before the teaser's shot was saved only says that it has one.
-      masters.set(id,{sceneIds:[...new Set(scenes.map(s=>s.sceneId).filter(Boolean))],sound:masterSound,teaser:teaser?teaser.shotId??true:null});
+      masters.set(id,{sceneIds:[...new Set(scenes.map(s=>s.sceneId).filter(Boolean))],sound:masterSound,teaser:teaser?teaser.shotId??true:null,narrator});
     }
     return masters.get(id);
   }

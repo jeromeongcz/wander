@@ -19,7 +19,7 @@
 .vp-scenes b{grid-row:1/3;display:grid;place-items:center;min-width:32px;height:32px;padding:0 4px;border-radius:10px;background:color-mix(in srgb,var(--accent) 22%,transparent);font-size:13px}
 .vp-scenes span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:600}.vp-scenes small{color:var(--muted);font-variant-numeric:tabular-nums}
 .vp-scenes button[aria-pressed=true]{border-color:var(--accent);background:color-mix(in srgb,var(--accent) 26%,var(--control))}.vp-scenes button[aria-pressed=true] b{background:var(--accent);color:#fff}
-.vp .vp-options>summary svg{flex:none}
+.vp :is(.vp-options,.narrator-sound)>summary svg{flex:none}
 .vp .teaser-card{display:grid;grid-template-columns:minmax(0,1fr);gap:10px;padding:16px;border-radius:16px;background:linear-gradient(150deg,color-mix(in srgb,var(--accent) 24%,var(--surface-top)),var(--surface))}
 .vp .teaser-card :is(h3,p){margin:0}.teaser-card h3{display:flex;align-items:center;gap:8px;font-size:16px}.teaser-card h3 svg{color:var(--accent)}
 .teaser-pick{display:grid;gap:4px;padding:10px 12px;border-radius:12px;border:1px solid var(--border);background:color-mix(in srgb,var(--bg) 45%,transparent);overflow-wrap:anywhere}.teaser-pick .vi-pill{justify-self:start}
@@ -32,3 +32,10 @@
   .vp-scenes button{max-width:none;min-height:46px}
 }
 @media(prefers-reduced-motion:reduce){.vp-cover canvas,.vp-cover-play i{transition:none}}
+.narrator-sound ul{list-style:none;margin:0;padding:0;display:grid;gap:6px}
+.narrator-sound li{display:flex;gap:6px;align-items:stretch}
+.narrator-sound li>button{display:inline-flex;gap:6px;align-items:center;min-height:44px}
+.narrator-sound .narrator-sound-pick{flex:1;min-width:0;display:grid;gap:2px;justify-items:start;justify-content:start;text-align:start;white-space:normal}
+.narrator-sound-pick strong{display:inline-flex;gap:5px;align-items:center}
+.narrator-sound-pick[aria-pressed=true]{border-color:var(--accent);background:color-mix(in srgb,var(--accent) 24%,var(--surface-top))}
+.narrator-sound audio{width:100%}
