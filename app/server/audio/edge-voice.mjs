@@ -3,6 +3,7 @@ import {tmpdir} from 'node:os';
 import {join} from 'node:path';
 import {execFile} from 'node:child_process';
 import {promisify} from 'node:util';
+import {setTimeout as sleep} from 'node:timers/promises';
 import {CreativeError} from '../creative/providers.mjs';
 import {probe} from '../export/native.mjs';
 import {defaultDelivery} from './delivery.mjs';
@@ -52,7 +53,8 @@ export const wordsFrom=items=>items.filter(i=>i?.Type==='WordBoundary'&&Number.i
 /** The real service, through the msedge-tts package, loaded only when a line is spoken. */
 async function serviceTransport({voice,text,rate,pitch,signal}){
   const {MsEdgeTTS,OUTPUT_FORMAT}=await import('msedge-tts');
-  const tts=new MsEdgeTTS();
+  // Sound normally starts within a second. Now and then a connection stays silent for good; that one is given up early.
+  const tts=new MsEdgeTTS({synthesisTimeoutMs:8000});
   try{
     await tts.setMetadata(voice,OUTPUT_FORMAT.AUDIO_24KHZ_96KBITRATE_MONO_MP3,{wordBoundaryEnabled:true});
     const {audioStream,metadataStream}=tts.toStream(text,{rate,pitch});
@@ -60,30 +62,34 @@ async function serviceTransport({voice,text,rate,pitch,signal}){
     // Word times are a bonus: a line without them is still a good line.
     metadataStream?.on('data',c=>{try{items.push(...(JSON.parse(c.toString()).Metadata??[]));}catch{/* not word times */}});metadataStream?.on('error',()=>{});
     await new Promise((resolve,reject)=>{
-      const stop=setTimeout(()=>reject(new Error('timeout')),30000);
       const abort=()=>reject(signal.reason??new Error('aborted'));
       signal?.addEventListener('abort',abort,{once:true});
       audioStream.on('data',c=>chunks.push(c));
       audioStream.on('error',reject);
-      audioStream.on('close',()=>{clearTimeout(stop);signal?.removeEventListener('abort',abort);resolve();});
+      audioStream.on('close',()=>{signal?.removeEventListener('abort',abort);resolve();});
     });
     return {audio:Buffer.concat(chunks),words:wordsFrom(items)};
   }finally{tts.close();}
 }
 
-/** Speaks text with an Edge voice. Returns the same shape as the other system voices: WAV bytes and their duration. */
-export async function runEdgeSpeech(text,voiceId,signal,delivery=defaultDelivery,{transport=serviceTransport}={}){
+// After a line that never got an answer the service is probably away, so for a minute the next lines ask once, unless one is answered.
+let awayUntil=0;
+/** Speaks text with an Edge voice. A line without an answer is asked again on a new connection, always in the same voice. Returns the same shape as the other system voices: WAV bytes and their duration. */
+export async function runEdgeSpeech(text,voiceId,signal,delivery=defaultDelivery,{transport=serviceTransport,waits=[500,2000,5000]}={}){
   const voice=edgeVoice(voiceId);
   if(!voice)throw new CreativeError(400,'Choose one of the Edge online voices.');
   if(!enabled)throw new CreativeError(409,'Online voices are turned off in Audio settings. Turn them on, or choose another voice.');
   signal?.throwIfAborted();
-  let mp3,words=[];
-  try{const made=await transport({voice:voice.name,text:escapeXml(text),rate:edgeRate(delivery?.pace),pitch:voice.pitch,signal});mp3=made?.audio??made;words=made?.words??[];}
-  catch(error){
-    if(signal?.aborted)throw error;
-    // The text is not part of the message, and no other voice is used.
-    throw new CreativeError(503,'The Edge voice service did not answer. Nothing was generated and no other voice was used.');
+  let mp3,words=[],silent=false;
+  for(const wait of [0,...(Date.now()<awayUntil?[]:waits)]){
+    if(wait)await sleep(wait,undefined,{signal});
+    try{const made=await transport({voice:voice.name,text:escapeXml(text),rate:edgeRate(delivery?.pace),pitch:voice.pitch,signal});mp3=made?.audio??made;words=made?.words??[];silent=false;}
+    catch(error){if(signal?.aborted)throw error;silent=true;}
+    if(mp3?.length)break;
   }
+  awayUntil=silent?Date.now()+60_000:0;
+  // The text is not part of the message, and no other voice is used.
+  if(silent)throw new CreativeError(503,'The Edge voice service did not answer. Nothing was generated and no other voice was used.');
   if(!mp3?.length)throw new CreativeError(503,'The Edge voice service returned no audio. Nothing was generated and no other voice was used.');
   const dir=await mkdtemp(join(tmpdir(),'wanderhub-edge-'));
   try{
