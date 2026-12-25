@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import {stickDesignPrompt,compileStickDesigns} from '../app/server/creative/stick-design.mjs';
-import {cleanDesigns} from '../app/shared/stick/designs.mjs';
+import {cleanDesigns,inShots} from '../app/shared/stick/designs.mjs';
 import {describedLook,castHints} from '../app/shared/stick/hints.mjs';
 import {lookFor} from '../app/shared/stick/art/looks.mjs';
 import {designProblems} from '../app/shared/stick/design-check.mjs';
@@ -30,7 +30,7 @@ test('one character is designed knowing the rest of the cast, and one place know
 });
 test('dropped shapes are reported, never silent',()=>{
   const notes=[];compileStickDesigns({models:[{id:'slip',name:'Slip',shapes:[...Array.from({length:64},()=>r('#fff4de',-1,0,1,3)),{type:'star'}]}]},draft,['slip'],notes);
-  assert.match(notes.join(' '),/Slip: 5 of 65 shapes could not be used/);
+  assert.match(notes.join(' '),/Slip: 1 of 65 shapes could not be used/);
 });
 test('without a design the stock figure follows the described hair and trousers, not the cast order',()=>{
   assert.deepEqual(describedLook(mara),{style:'bun',hair:'#1d1a22',trousers:'#263a59'});
@@ -61,4 +61,17 @@ test('an object is checked for its size and for resting on its base; a character
   assert.deepEqual(designProblems(c,'character'),[]);
   assert.match(designProblems({...c,hairFront:[r('#111111',-1,-.2,1,.9)]},'character').join(' '),/eyes/);
   assert.match(designProblems({...c,hairBack:[],hairFront:[]},'character',{hair:'Long black'}).join(' '),/no hair/);
+});
+test('a drawing keeps every shape the AI drew, however many, and nothing warns about a limit',()=>{
+  const many=n=>Array.from({length:n},(_,i)=>r('#a0602f',i/100,0,i/100+1,1)),[place]=cleanDesigns({models:[{id:'place-x',name:'Yard',shapes:many(400),parts:[{spin:'wheel',pivot:[0,1],shapes:many(50)}]}]}).models;
+  assert.equal(place.shapes.length,400);assert.equal(place.parts[0].shapes.length,50);
+  const [person]=cleanDesigns({characters:[{id:'p',head:many(40),torso:many(45),hairBack:many(41),hairFront:many(42),face:many(30)}]}).characters;
+  assert.deepEqual(['head','torso','hairBack','hairFront','face'].map(k=>person[k].length),[40,45,41,42,30]);
+  for(const n of [60,140])assert.doesNotMatch(designProblems({...place,shapes:many(n)},'place').join(' '),/shapes/);
+});
+test('an object that no planned shot shows is known, so its card can say so',()=>{
+  const plan=stage=>({scenes:[{production:{shots:[{stage}]}}]});
+  assert.equal(inShots(plan({objects:[{model:'slip'}]}),'slip'),true);
+  assert.equal(inShots(plan({objects:[]}),'slip'),false);
+  assert.equal(inShots({scenes:[{}]},'slip'),true,'before the shots are planned it may still be needed');
 });

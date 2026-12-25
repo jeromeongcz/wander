@@ -37,6 +37,5 @@ export function designProblems(design,kind,{hair=''}={}){
     if(over.some(s=>eyes.some(([x,y])=>inside(s,x,y))))out.push('Hair, a hat or a face detail covers the eyes.');
     if(hair&&!/\bbald|no hair|shaved/i.test(hair)&&!design.hairBack.length&&!design.hairFront.length)out.push('It has no hair, but the description names some.');
   }
-  if(design.shapes?.length>=60)out.push('It uses all 60 shapes, so later details may be missing.');
   return [...new Set(out)];
 }

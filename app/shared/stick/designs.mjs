@@ -41,3 +41,8 @@ export const stageFacts=(designs,characterIds)=>({
   categories:Object.fromEntries((designs?.models??[]).filter(m=>categoryOf(m)).map(m=>[m.id,categoryOf(m)])),
   movementIds:(designs?.movements??[]).map(m=>m.id)
 });
+/** Whether a planned shot draws this object. Before any shot is planned everything may still be needed. */
+export function inShots(draft,id){
+  const stages=(draft.scenes??[]).flatMap(s=>s.production?.shots??[]).map(q=>q.stage).filter(Boolean);
+  return !stages.length||JSON.stringify(stages).includes(id);
+}
