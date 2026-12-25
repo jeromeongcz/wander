@@ -1,8 +1,7 @@
-/** Actions between two characters. Works on the finished poses, because each needs to know where the other is. */
+/** Actions between two characters. Works on the finished poses, because each needs to know where the other is. The steps they take to each other are in natural.mjs. */
 import {clamp,ease,mix} from './motion.mjs';
 
 const together=new Set(['give','hug','holdhands','push','look']);
-const gaps={hug:1,holdhands:2.2,give:2.3,push:1.9};
 
 export function interact(poses,actions,t,holders){
   const out=poses.map(pose=>({...pose})),find=id=>out.find(p=>p.actor.id===id);
@@ -17,13 +16,8 @@ export function interact(poses,actions,t,holders){
       one.face=mix(one.face,toward,ease((t-action.start)/.3));continue;
     }
     if(action.kind==='give'&&action.object)holders[action.object]=p<.5?action.subject:otherId;
-    // A push leaves the other where they were pushed to; the rest end with the action.
-    if(action.kind==='push')other.x+=toward*(action.distance??1)*ease((p-.4)/.45);
     if(!active)continue;
     const weight=ease(p/.3)*ease((1-p)/.3),close=ease(p/(action.kind==='push'?.4:.3))*(action.kind==='push'?1:ease((1-p)/.25));
-    const gap=gaps[action.kind]*(one.actor.scale+other.actor.scale)/2,move=(Math.abs(other.actor.x-one.x)-gap)*close;
-    if(action.kind==='push')one.x+=toward*(move+(other.x-other.actor.x)*toward);
-    else{one.x+=toward*move/2;other.x-=toward*move/2}
     one.face=mix(one.face,toward,close);other.face=mix(other.face,-toward,close);
     const middle=(one.x+other.x)/2,height={hug:2.2,holdhands:1.6,give:2,push:2.2}[action.kind];
     const aim=(pose,x,both)=>{pose.reach={x:(x-pose.x)/pose.actor.scale,y:height,weight,both}};

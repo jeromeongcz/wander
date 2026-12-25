@@ -3,10 +3,11 @@ import {test} from 'node:test';
 import {actorPose} from '../app/shared/stick/motion.mjs';
 import {rigPose} from '../app/shared/stick/rig.mjs';
 import {interact} from '../app/shared/stick/interactions.mjs';
+import {naturalMoves} from '../app/shared/stick/natural.mjs';
 import {buildStage,styles} from '../app/shared/stick/build.mjs';
 
 const actors=[{id:'a',x:-2,scale:1,seed:1,color:'#d5a64e'},{id:'b',x:2,scale:1,seed:2,color:'#c56a66',face:-1}];
-const at=(actions,t,cast=actors)=>{const scene={duration:4,actors:cast,cues:[],actions};return interact(cast.map(a=>actorPose(a,scene,t)),actions,t,{})};
+const at=(planned,t,cast=actors)=>{const actions=naturalMoves({actors:cast,actions:planned}),scene={duration:4,actors:cast,cues:[],actions};return interact(cast.map(a=>actorPose(a,scene,t)),actions,t,{})};
 const act=(kind,extra)=>[{subject:'a',kind,with:'b',start:0,duration:4,...extra}];
 const hand=(pose,side)=>{const p=rigPose(pose)[side].hand;return [pose.x+p[0]*pose.actor.scale,p[1]*pose.actor.scale]};
 const near=(p,q)=>assert.ok(Math.hypot(p[0]-q[0],p[1]-q[1])<.25,JSON.stringify([p,q]));

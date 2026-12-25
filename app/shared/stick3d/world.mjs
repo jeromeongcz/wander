@@ -1,5 +1,6 @@
 /** Turns a shot's stage into what the 3D world draws: one flat cut-out per character, in the shot's character style, standing at its depth. */
 import {buildStage} from '../stick/build.mjs';
+import {naturalMoves,typesOf} from '../stick/natural.mjs';
 import {layout3d,depthAt,WORLD_SCALE} from './layout.mjs';
 import {worldOf} from './looks.mjs';
 
@@ -14,7 +15,7 @@ export const FIGURE_FPS=15;
 
 /** The cut-outs of one frame. `h` is the frame's pixel height: a picture needs only about as many pixels as it covers on screen. */
 export function cutoutsFor(stick,seconds,time,h,{figureFps=FIGURE_FPS,solidFor=()=>null}={}){
-  const {stage,designs,style}=stick,speech=stick.speech??[],layout=layout3d(stage,{seconds});
+  const {stage,designs,style}=stick,speech=stick.speech??[],layout=layout3d({...stage,actions:naturalMoves(stage,typesOf(designs),seconds)},{seconds});
   const live=buildStage(stage,designs,style,time,seconds,speech,16,9,true);
   const at=new Map(),n=live.figures.length;
   const posed=live.figures.map((f,i)=>{

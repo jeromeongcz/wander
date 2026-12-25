@@ -1,3 +1,15 @@
+## 2026-12-25: People move like people (merged 2026-12-25)
+
+- A push: the one who pushes no longer jumps back. Both step, and both stay where the push leaves them. Someone pushed still walks to the planned place afterwards.
+- Hug, give, hold hands, push, pick up, put down, open and write: people take steps instead of sliding, start early when there is time, and step back afterwards. Whoever sits stays seated and the other one comes to them.
+- A seated person stands up before walking.
+- A walk that is too fast for legs takes the free time around it, then becomes a run. In a shot too short even for that, the person goes only part of the way.
+- A talking hand opens toward the listener. Now and then both hands open.
+- Works in every art style and in the 3D worlds, and the footsteps are heard. Saved plans and approvals are not changed; these moments are drawn differently, also in existing projects.
+- Checked: a new movement test, the type check and about 80 related test files passed; three files failed when run together and passed by themselves. Frames looked at in Cinematic Cartoon; the 3D worlds measured only.
+- Not checked: any exported video looked at (one test that makes a small video was run by mistake), the full test suite, Mac.
+- Known: animals keep the speed they were planned with. A seated person reaches for a far thing without getting up.
+
 ## 2026-12-25: Head shapes and hairstyles after the owner's sheet (merged 2026-12-25)
 
 - Every person in the three cartoon styles can have another head shape. Men: round, oval, square, long, wide, angular jaw. Women: round, oval, heart-shaped, soft square, pear-shaped, diamond. Any hair fits any head, also hats, beards and glasses.

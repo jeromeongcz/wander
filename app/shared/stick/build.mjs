@@ -5,6 +5,7 @@ import {designKey} from './designs.mjs';
 import {phoneSide} from './phone-sides.mjs';
 import {spread,setDown,surfaceOf,dine,withoutTable,frontTable,atFrontTable,layTable,isWorn} from './placement.mjs';
 import {resolveProps} from './props.mjs';
+import {naturalMoves,stepsToThings,typesOf} from './natural.mjs';
 import {findOpening,lidAt,lidShape,Lid,Grip} from './opening.mjs';
 import {cameraPose,framing} from './camera.mjs';
 import {artTreatment,paintedStyles,variantStyleIds} from './treatment.mjs';
@@ -110,7 +111,7 @@ export function buildStage(stage,designs,style,t,seconds,cues,w,h,figures=false,
   const home=places[style],Own=homes[ready]??home?.[stage.environment];
   const cast=casts[style],painted=isPainted(style),looks=new Map(),lookOf=id=>{if(!looks.has(id)){const design=designs.characters?.find(c=>c.id===id);looks.set(id,cast&&(design?.type??'human')==='human'?storyPerson(designs,id,design):null);}return looks.get(id);};
   const soft=style==='Soft Illustrated Stickman',variant=variantStyleIds.includes(style);
-  const actions=stage.actions??[];
+  let actions=naturalMoves(stage,typesOf(designs),seconds);
   const objects=(stage.objects??[]).flatMap(object=>{const model=designs.models?.find(m=>m.id===object.model);return model?[{object,model,pose:objectPose(object,model,actions,t)}]:[]});
   const seated=new Map(objects.flatMap(({object,model,pose})=>(object.riders??[]).map(r=>[r.actor,seatPoint(object,model,pose,r.seat)])));
   const actors=spread((stage.actors??[]).map((actor,i)=>({seed:i+1,...actor,look:(designs.looks?.[actor.id]>=0?designs.looks[actor.id]%firstReady:undefined)??(designs.hints?.[actor.id]?{...designs.hints[actor.id],place:designs.cast?.indexOf(actor.id)??-1}:designs.cast?.indexOf(actor.id)??-1),riding:seated.has(actor.id),head:heads[designs.characters?.find(c=>c.id===actor.id)?.type],...(lookOf(actor.id)?{frame:cast.frame}:{})})),actions);
@@ -135,15 +136,16 @@ export function buildStage(stage,designs,style,t,seconds,cues,w,h,figures=false,
   if(table&&figures){table.lo=Math.max(table.lo,-3.7);table.hi=Math.min(table.hi,3.7);}
   const own=table?{surface:table}:figures?{}:{surface,people:actors.filter(a=>!a.riding).map(a=>a.x)};
   const meal=painted?{actors,tables:[]}:dine(setDown(things.props,things.models,stage.environment),things.models,actors,actions);
+  // Where each thing lies when nobody holds it, for the hands that take it or put it back.
+  const lying=actions.some(a=>handKinds.includes(a.kind))&&{asked:things.props.map(p=>p.asked),props:setDown(things.props.map(({holder,...p})=>p),things.models,where,own).props};
+  if(lying)scene.things=Object.fromEntries(lying.asked.map((id,i)=>[id,lying.props[i].x]));
+  if(lying)scene.actions=actions=stepsToThings(actions,meal.actors.filter(a=>!a.riding),id=>opening&&actions.some(a=>a===opening.action&&a.object===id)?undefined:lying.props[lying.asked.indexOf(id)]?.x);
   const met=interact(perform(meal.actors.map(actor=>{
     const look=lookOf(actor.id),pose={...actorPose(actor,scene,t,designs.movements),...(look?{body:cast.body(look)}:{})},seat=seated.get(actor.id);
     // A rider sits with their hips on the seat, wherever the vehicle is.
     if(actor.seated)return {...pose,sitting:1,face:actor.face};
     return seat?{...pose,x:seat[0],sitting:1,stride:0,movement:null,actor:{...actor,y:seat[1]-1*actor.scale}}:pose;
   }),scene,t),actions,t,{}),{holders}=met;
-  // Where each thing lies when nobody holds it, for the hands that take it or put it back.
-  const lying=actions.some(a=>handKinds.includes(a.kind))&&{asked:things.props.map(p=>p.asked),props:setDown(things.props.map(({holder,...p})=>p),things.models,where,own).props};
-  if(lying)scene.things=Object.fromEntries(lying.asked.map((id,i)=>[id,lying.props[i].x]));
   const poses=lying?handle(met.poses,actions.filter(a=>opening?.action!==a),t,lying,things.models,holders):met.poses;
   const placedProps=setDown(things.props.map((prop,i)=>{const holder=holders[stage.props[i].model];return holder?{...prop,holder}:holder===null?{...prop,holder:undefined}:prop}),things.models,where,meal.tables[0]?.cloth?{}:own);
   const carried=new Map();

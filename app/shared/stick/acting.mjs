@@ -28,7 +28,9 @@ export function perform(poses,scene,t){
       const local=t-mine.start,edge=envelope(local,mine.duration,.3),n=Math.floor(local/BEAT),u=local/BEAT-n,pick=chance(seed,n+Math.round(mine.start*10));
       const free=now.some(a=>armed.has(a.kind))?0:1-pose.stride,weight=.9*free*edge*ease(Math.min(u,1-u)/.32),held=scene.holding?.includes(actor.id);
       const arm=(on,side)=>({weight:on?weight:0,upper:side*(.38+.12*chance(seed,n+7)),lower:side*(1.7+.35*chance(seed,n+3)+.14*Math.sin(t*5))});
-      acting.right=arm((pick<.32||pick>=.58&&pick<.8)&&!held,1);acting.left=arm(pick>=.32&&pick<.8,-1);
+      // One hand speaks to whoever listens; now and then both open.
+      const near=poses.filter(p=>p!==pose).sort((a,b)=>Math.abs(a.x-pose.x)-Math.abs(b.x-pose.x))[0],side=near?Math.sign(near.x-pose.x)||1:face<0?-1:1,both=pick>=.58&&pick<.8;
+      acting.right=arm((both||pick<.58&&side>0)&&!held,1);acting.left=arm(both||pick<.58&&side<0,-1);
       acting.lean-=.035*edge*(face<0?-1:1);acting.head+=.045*edge*Math.sin(local*3.1+seed);
     }
     const heard=lines.find(l=>l.id!==actor.id&&t>=l.start&&t<l.start+l.duration+TURN),speaker=!mine&&heard&&poses.find(p=>p.actor.id===heard.id);
