@@ -3,7 +3,7 @@ import {actorPose} from './motion.mjs';
 import {dressPlace,boxOf,placeKind} from './dressing.mjs';
 import {designKey} from './designs.mjs';
 import {phoneSide} from './phone-sides.mjs';
-import {onSeat,spaced,setDown,surfaceOf,dine,withoutTable,frontTable,atFrontTable,layTable,isWorn} from './placement.mjs';
+import {onSeat,seatUnder,lowSeat,liftOnto,spaced,setDown,surfaceOf,dine,withoutTable,frontTable,atFrontTable,layTable,isWorn} from './placement.mjs';
 import {resolveProps} from './props.mjs';
 import {naturalMoves,stepsToThings,typesOf} from './natural.mjs';
 import {findOpening,lidAt,lidShape,Lid,Grip} from './opening.mjs';
@@ -39,7 +39,7 @@ import {daylight,nightSky} from './daylight.mjs';
 import {comicElements} from './comic.mjs';
 import {crowdElements} from './crowd.mjs';
 import {strangerElements} from './strangers.mjs';
-import {rigPose,liftOf,turned,worldPoint} from './rig.mjs';
+import {rigPose,liftOf,turned,worldPoint,standard} from './rig.mjs';
 
 export const styles=['Bold Line Stickman','Soft Illustrated Stickman','Minimal Line Stickman','Hand-Drawn Stickman','Graphic Novel Stickman','Monochrome Stickman','Storybook Cartoon','Storytime Stickman','Cinematic Cartoon'];
 export const storybook='Storybook Cartoon',storytime='Storytime Stickman',cinematic='Cinematic Cartoon';
@@ -120,6 +120,7 @@ const treated=(value,...children)=>jsx(ArtworkTreatmentContext.Provider,{value},
 
 /** With `figures` true it returns only the characters, each alone at x=0, for the 3D world to stand up as cut-outs; otherwise the whole scene. */
 export function buildStage(stage,designs,style,t,seconds,cues,w,h,figures=false,checking=false){
+  designs={...designs,models:designs.models?.map(lowSeat)};
   const ready=readyPlaceOf(stage.place,designs,stage.homeView);stage=spaced(withReadyPlace(stage,designs));
   const home=places[style],Own=homes[ready]??home?.[stage.environment];
   const cast=casts[style],painted=isPainted(style),looks=new Map(),lookOf=id=>{if(!looks.has(id)){const design=designs.characters?.find(c=>c.id===id);looks.set(id,cast&&(design?.type??'human')==='human'?storyPerson(designs,id,design):null);}return looks.get(id);};
@@ -163,10 +164,14 @@ export function buildStage(stage,designs,style,t,seconds,cues,w,h,figures=false,
   if(lying)for(const {object,model,pose} of objects){lying.asked.push(object.id);lying.props.push({...object,model:model.id,x:pose.x??object.x,y:pose.y??object.y});}
   if(lying)scene.things=Object.fromEntries(lying.asked.map((id,i)=>[id,lying.props[i].x]));
   if(lying)scene.actions=actions=stepsToThings(actions,meal.actors.filter(a=>!a.riding),id=>opening&&actions.some(a=>a===opening.action&&a.object===id)?undefined:lying.props[lying.asked.indexOf(id)]?.x);
+  // What can be sat on, and who sits on it: they rest on its flat part, and it stands behind them.
+  const still=[...setDown(things.props,things.models,where,own).props,...objects.map(({object,pose:at})=>({...object,x:at.x??object.x,y:at.y??object.y}))],stillModels=[...things.models,...objects.map(o=>o.model)];
+  const isPerson=id=>!heads[designs.characters?.find(c=>c.id===id)?.type];
   const met=interact(perform(meal.actors.map(actor=>{
     const look=lookOf(actor.id),pose={...actorPose(actor,scene,t,designs.movements),...(look?{body:cast.body(look)}:{}),headSize:look?cast.size??cast.mark:1},seat=seated.get(actor.id);
     // A rider sits with their hips on the seat, wherever the vehicle is.
     if(actor.seated)return {...pose,sitting:1,face:actor.face};
+    if(!seat&&pose.sitting>0&&isPerson(actor.id)){const body=pose.body??standard,lift=liftOnto(seatUnder(pose.x,still,stillModels),stillModels,(body.hip-body.sit)*actor.scale);if(lift)return {...pose,actor:{...actor,y:(actor.y??0)+lift*pose.sitting}};}
     return seat?{...pose,x:seat[0],sitting:1,stride:0,movement:null,actor:{...actor,y:seat[1]-1*actor.scale}}:pose;
   }),scene,t),actions,t,{}),{holders}=met;
   // Whoever lies there sleeps, unless they say or feel something just then.
@@ -254,8 +259,9 @@ export function buildStage(stage,designs,style,t,seconds,cues,w,h,figures=false,
   }),
   // Props and vehicles, each as a flat picture of its own, centred on where it stands (or on whoever holds it).
   things:[...placedProps.props.map((prop,i)=>{
+    const sitters=actors.filter(a=>{const sit=actions.findLast(q=>q.subject===a.id&&q.kind==='sit');return sit&&!a.riding&&seatUnder(actorPose(a,scene,sit.start+sit.duration,designs.movements).x,[prop],things.models);}).map(a=>a.id);
     const holderPose=prop.holder&&poses.find(p=>p.actor.id===prop.holder),cx=holderPose?holderPose.x:prop.x,moving=!!(holderPose||(prop.motion&&prop.motion!=='none'));
-    return {id:'prop'+i,model:prop.model,holder:prop.holder??null,moving,depth:stage.props?.[i]?.depth,x:cx,y:0,front:!!prop.front,
+    return {id:'prop'+i,model:prop.model,holder:prop.holder??null,moving,depth:stage.props?.[i]?.depth,sitters,x:cx,y:0,front:!!prop.front,
       key:JSON.stringify([prop.model,modelKey(things.models.find(m=>m.id===prop.model)),prop.x-cx,prop.y,prop.scale,prop.motion,moving?Math.round(t*15):0,holderPose?{...holderPose,x:0}:0],(k,v)=>typeof v==='number'?Math.round(v*1e3)/1e3:v),
       nodes:()=>resolve(treated(environmentLook,jsx(Props,{models:things.models,props:[{...prop,x:prop.x-cx}],t,duration:seconds,poses:poses.map(p=>({...p,x:p.x-cx}))}))).nodes};
   }),...objects.map(({object,model,pose},n)=>({id:object.id,model:object.model,holder:null,depth:object.depth,x:pose.x??object.x,y:0,front:false,

@@ -1,11 +1,13 @@
 /** Keeps a shot readable: people not on top of each other, small things hand-sized and set on a table.
  * Applied while drawing, so saved shots and their approvals are untouched. */
 import {boxOf} from './dressing.mjs';
-import {gaps,seatedAt} from './natural.mjs';
+import {seatedAt} from './natural.mjs';
 
 // Nobody is sat down at a table while doing one of these.
 const placed=['walk','run','jump','fly','hug','holdhands','give','push'];
 const gap=2.75;
+// A little further than a standing hug: on a seat a child's head comes up to a grown-up's face.
+const SEATED_HUG=1.6;
 /** Two who hug sitting down cannot step to each other, so they sit close from the start, and so does whoever else is in that hug. */
 function seatedHugs(actors,actions){
   const groups=new Map(actors.map(a=>[a.id,a.id]));
@@ -14,7 +16,7 @@ function seatedHugs(actors,actions){
     if(pair.some(a=>!a||a.riding||!seatedAt(a,actions,hug.start)))continue;
     const [one,other]=pair.map(a=>groups.get(a.id));for(const [id,group] of groups)if(group===other)groups.set(id,one);
   }
-  return (a,b)=>groups.get(a.id)===groups.get(b.id)?gaps.hug:gap;
+  return (a,b)=>groups.get(a.id)===groups.get(b.id)?SEATED_HUG:gap;
 }
 export function spread(actors,between=()=>gap){
   if(actors.some(a=>a.fixed))return actors;
@@ -60,10 +62,26 @@ const sizeOf=(p,model)=>p.alone?undefined:model?.size;
 const goesOnTable=(p,model)=>sizes.some(([words])=>words.test(model?.name??''))||['palm','hand','table'].includes(sizeOf(p,model));
 const seats=/\b(chairs?|armchair|stool|bench|sofa|couch|seat|bed|upuan|bangko|bangkong|bangkito|silya|silyang|silyon|papag|kama)\b/i;
 /** Whether something planned to be sat on is under a person here, so they need no chair of their own. */
-export const onSeat=(x,things,models)=>things.some(p=>{
+export const onSeat=(x,things,models)=>!!seatUnder(x,things,models);
+export const seatUnder=(x,things,models)=>things.find(p=>{
   const model=!p.holder&&models.find(m=>m.id===p.model);if(!model?.shapes?.length||!seats.test(model.name??''))return false;
   const boxes=model.shapes.map(boxOf),scale=p.scale??1;return x>=p.x+Math.min(...boxes.map(b=>b[0]))*scale&&x<=p.x+Math.max(...boxes.map(b=>b[2]))*scale;
 });
+/** How high the flat part of a designed seat is; nothing when its design does not say. */
+const flatPart=model=>model?.category==='object'&&seats.test(model.name??'')&&model.seats?.length?Math.min(...model.seats.map(s=>s[1])):null;
+// A grown-up's hips are about 1.04 up when they sit, and rest a little above the seat.
+const SEAT=.95,REST=.09,lowered=new WeakMap();
+/** A seat designed too tall to sit on with the feet on the ground is drawn lower, in every shot alike. */
+export function lowSeat(model){
+  const k=SEAT/flatPart(model);if(!(k>0&&k<1))return model;
+  if(!lowered.has(model)){const flat=p=>p.map((v,i)=>i%2?v*k:v);lowered.set(model,{...model,shapes:model.shapes.map(s=>({...s,points:flat(s.points)})),seats:model.seats.map(flat)});}
+  return lowered.get(model);
+}
+/** How far somebody is lifted so that they rest on the flat part of the seat under them. shortcut: a seat lower than their hips is left as it is, until people can sit deeper. */
+export function liftOnto(seat,models,hips){
+  const flat=seat&&flatPart(models.find(m=>m.id===seat.model));
+  return flat?Math.max(0,(seat.y??0)+flat*(seat.scale??1)+REST-hips):0;
+}
 const top=1.15;
 /** The table, desk or counter a designed place already has at a height things can rest on: a wide flat slab with something holding it up. */
 export function surfaceOf(shapes=[],tallest=2.1){

@@ -1,6 +1,6 @@
 import {kneeFor,mix} from './motion.mjs';
 // Shared articulation for all artwork styles. Only geometry and fills differ. A style may bring its own proportions as `pose.body`.
-const standard={hip:1.55,shoulder:2.30,head:3.35,neck:.46,narrow:.24,arm:[.55,.49],leg:[.72,.69],sit:.62};
+export const standard={hip:1.55,shoulder:2.30,head:3.35,neck:.46,narrow:.24,arm:[.55,.49],leg:[.72,.69],sit:.62};
 function armPose(shoulder,upperAngle,lowerAngle,[len,fore]){const elbow=[shoulder[0]+Math.sin(upperAngle)*len,shoulder[1]-Math.cos(upperAngle)*len];const hand=[elbow[0]+Math.sin(lowerAngle)*fore,elbow[1]-Math.cos(lowerAngle)*fore];return {shoulder,elbow,hand}}
 /** Lying people are turned around their middle; on a bed that lies higher than on the ground. */
 const MIDDLE=2.2,bedTop=.93;

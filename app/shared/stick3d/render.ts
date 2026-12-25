@@ -121,6 +121,8 @@ export function renderWorld3d(ctx:CanvasRenderingContext2D,w:number,h:number,wor
     const {mesh}=slot;
     slot.material.color.set(world.light??'#ffffff');
     mesh.visible=true;mesh.castShadow=world.shadows!==false;
+    // What stands nearer is drawn later. By itself Three.js goes by the middle of each picture, so a wide bench could cover whoever sits on it.
+    mesh.renderOrder=1+(c.position[2]+100)/1000;
     mesh.scale.set(c.width,c.height,1);
     mesh.position.set(c.position[0],c.position[1]+c.height/2-c.foot,c.position[2]);
     mesh.rotation.y=Math.atan2(camera.position.x-c.position[0],camera.position.z-c.position[2]);

@@ -1,3 +1,13 @@
+## 2026-12-25: People sit on the flat part of a bench (merged 2026-12-25)
+
+- Seen as: in Ang Bangko ni Lolo the bench is too tall, and people sit in front of it or behind it like at a table.
+- Cause: nothing compared how high somebody sits with how high the seat is, although the design says where its seats are. In 3D the bench could also be drawn over whoever sits on it.
+- A designed seat that is too tall is now drawn lower, in every shot alike, so a grown-up sits with the feet on the ground. A child is lifted onto it with the feet off the ground. The saved design is not changed.
+- In 3D a seat stands behind everybody who sits on it, and what stands nearer is always drawn later.
+- People who hug while seated sit a little further apart than the fix below had them, so a child's head does not cover a grown-up's face.
+- In scene 8, shot 3, the hands of Lolo and Ben now meet.
+- Checked: stills of seven bench shots, before and after for some; of 261 planned shots in all projects only the 12 with this bench change; types; 3 new tests; 269 tests pass
+- Known: a seat lower than a person's hips is left as it was, and so is a seat whose design does not say where to sit. "a saved design is drawn from that design" (stick3d-cutout) fails on main too. No video was exported.
 ## 2026-12-25: People who hug sitting down sit close (merged 2026-12-25)
 
 - Seen as: in Ang Bangko ni Lolo, scene 12, Nanay and Bunso hug Ben on the bench with their arms in the air, 4.8 apart from end to end.

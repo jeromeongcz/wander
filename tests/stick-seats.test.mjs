@@ -2,6 +2,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import {buildStage,styles} from '../app/shared/stick/build.mjs';
+import {lowSeat} from '../app/shared/stick/placement.mjs';
 import {cutoutsFor} from '../app/shared/stick3d/world.mjs';
 
 const actors=[{id:'a',x:-1.4,face:1,scale:1,color:'#d5a64e'},{id:'b',x:1.4,face:-1,scale:.75,color:'#c56a66'}];
@@ -35,4 +36,28 @@ test('the picture is drawn again when a seat comes or goes',()=>{
 });
 test('the flat picture puts no chair on top of a bench either',()=>{
   for(const style of styles)assert.ok(flat(stick(style,{model:thing('Halaman',2.6)}))>flat(stick(style,{model:thing('Bench',2.6)})),style);
+});
+const bench=(top,more={})=>({id:'thing',name:'Bangkong Kahoy',category:'object',parts:[],seats:[[-1.4,top],[1.4,top]],shapes:[{type:'rect',color:'#a0673a',points:[-2.6,0,2.6,top],width:.05,glow:false}],...more});
+const both=[{subject:'a',kind:'sit',start:0,duration:.5},{subject:'b',kind:'sit',start:0,duration:.5}];
+/** How high somebody is lifted off the ground. */
+const lift=(s,id,t=2)=>buildStage(s.stage,s.designs,s.style,t,4,[],16,9,true).figures.find(f=>f.id===id).actor.y??0;
+test('people rest on the flat part of a seat, and a child on a tall one has the feet off the ground',()=>{
+  for(const style of styles){
+    const tall=stick(style,{actions:both,model:bench(1.25)});
+    assert.ok(lift(tall,'a')<.16,style+': a grown-up keeps the feet on the ground '+lift(tall,'a'));
+    assert.ok(lift(tall,'b')>.2&&lift(tall,'b')<.5,style+': a child sits up on it '+lift(tall,'b'));
+    assert.equal(lift(tall,'b',0),0,'nobody is lifted before they sit');
+    assert.equal(lift(stick(style,{actions:both,model:bench(1.25),x:9}),'b'),0,'nor away from the bench');
+    assert.equal(lift(stick(style,{actions:both,model:bench(1.25,{seats:[]})}),'b'),0,'nor when the design does not say where to sit');
+  }
+});
+test('a seat designed too tall is drawn lower, also with nobody on it, and a low one or another thing is left alone',()=>{
+  const tall=bench(1.25),low=bench(.6);
+  assert.equal(lowSeat(tall).seats[0][1],.95);assert.deepEqual(lowSeat(tall).shapes[0].points,[-2.6,0,2.6,.95]);assert.equal(tall.shapes[0].points[3],1.25,'the design itself is not changed');
+  assert.equal(lowSeat(low),low);for(const more of [{name:'Jeepney'},{category:'land'}]){const other=bench(1.25,more);assert.equal(lowSeat(other),other);}
+});
+test('in the 3D world a seat stands behind everybody who sits on it, and stays where it is planned otherwise',()=>{
+  const z=(s,id)=>cutoutsFor(s,4,2,720).cutouts.find(c=>c.id===id).position[2],plan=(actions,depth)=>{const s=stick(styles.at(-1),{actions,model:bench(1.25)});s.stage={...s.stage,actors:actors.map(a=>({...a,depth:.5})),props:s.stage.props.map(p=>({...p,depth}))};return s;};
+  for(const depth of [0,.5])for(const id of ['a','b'])assert.ok(z(plan(both,depth),'prop0')<z(plan(both,depth),id));
+  assert.equal(z(plan([],0),'prop0'),z(plan([],.5),'prop0')+.5);
 });
