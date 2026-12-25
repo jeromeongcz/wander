@@ -1,3 +1,11 @@
+## 2026-12-25: Create with AI can stop before the export (merged 2026-12-25)
+
+- The pop-up has a checkbox, "Stop before the video export". With it, the run does every step up to Approve and then ends without rendering.
+- The project's tile then shows "Export the video", which asks once more and goes on from there. Nothing that is ready is made again.
+- The last choice is remembered on this computer. It is off the first time, and always off when the export is all that is left.
+- Checked: a run with stand-ins that stops and then goes on; the pop-up and the tile at desktop and phone sizes; types; related tests.
+- Not checked: a real run with an AI, or a real render (the owner asked for no export tests).
+
 ## 2026-12-25: Project tiles show the video's cover (merged 2026-12-25)
 
 - The background of a project's tile is the thumbnail chosen in Publish, or else the cover the app draws from the first shot. A project without shots keeps the plain background.

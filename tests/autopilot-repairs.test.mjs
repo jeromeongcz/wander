@@ -7,7 +7,7 @@ import {until} from './helpers/app-fixtures.mjs';
 import {stickProject} from './helpers/stick-project.mjs';
 
 /** One planned project with stand-ins for everything a run uses. */
-function project(t,{voice=()=>true,render=()=>null,music=async()=>({kept:true,name:'Song'}),findings=()=>[],long=false}={}){
+function project(t,{voice=()=>true,render=()=>null,music=async()=>({kept:true,name:'Song'}),findings=()=>[],long=false,choice={}}={}){
   const db=new DatabaseSync(':memory:'),store={exec:q=>db.exec(q),get:(q,...a)=>db.prepare(q).get(...a),all:(q,...a)=>db.prepare(q).all(...a),run:(q,...a)=>db.prepare(q).run(...a)};
   db.exec(`CREATE TABLE projects(id TEXT PRIMARY KEY,kind TEXT,premise TEXT,format TEXT,step INTEGER,updated INTEGER);INSERT INTO projects VALUES('p','Original short story','Mira walks.','9:16',0,0);CREATE TABLE creative_plans(project_id TEXT);INSERT INTO creative_plans VALUES('p');
     CREATE TABLE creative_jobs(id TEXT,project_id TEXT,state TEXT,stage TEXT,detail TEXT);CREATE TABLE export_jobs(id TEXT,state TEXT,stage TEXT,detail TEXT);CREATE TABLE jobs(id TEXT,state TEXT,stage TEXT,detail TEXT);CREATE TABLE project_teasers(project_id TEXT)`);
@@ -26,8 +26,8 @@ function project(t,{voice=()=>true,render=()=>null,music=async()=>({kept:true,na
     sequences:{inspect:()=>({audio,selectedFps:30,shots:[{id:'q',sceneId:'s',stage:{},sequences:[{id:'line',start:0,end:4}]}],approvals:{shots:[{id:'q',approved:true,ready:true}]},captions:{enabled:true,styles:[],cues:[]}}),approvalStatus:()=>({shots:[{id:'q',approved:true,ready:true}]}),setStickStage(){},fitAudio:()=>job('jobs','completed','No line was changed.'),
       prepareAudio:()=>{const ok=voice(++seen.voices);if(ok===true)audio[0].hasAudio=true;return job('jobs',ok===true?'completed':'failed',ok===true?'':ok);}}});
   t.after(async()=>{await auto.close();db.close();});
-  auto.start('p',{confirm:true,budget:auto.estimate('p').budget});
-  return until(()=>{const r=auto.list()[0];return r.state!=='running'&&r;},'the run did not end',10_000).then(run=>({run,seen,said:run.log.map(l=>l.text).join('\n')}));
+  const go=more=>{auto.start('p',{confirm:true,budget:auto.estimate('p').budget,...more});return until(()=>{const r=auto.list()[0];return r.state!=='running'&&r;},'the run did not end',10_000).then(run=>({run,seen,said:run.log.map(l=>l.text).join('\n'),go}));};
+  return go(choice);
 }
 const away='The Edge voice service did not answer. Nothing was generated and no other voice was used.';
 
@@ -71,4 +71,11 @@ test('scene lengths may only add up to a longer video when that is asked for',{t
   for(const targets of [[8],[7],[601]])assert.equal((await f.call(path,{version,targets,lengthen:true})).status,409);
   const {proposal}=await f.ok(path,{version,targets:[10],lengthen:true});await f.ok(path,{version,targets:[10],lengthen:true,confirm:true,proposal});
   const now=await doc();assert.equal(now.config.duration,10);assert.equal(now.draft.scenes[0].seconds,10);
+});
+test('it stops before the export when asked, and goes on to export the next time',async t=>{
+  const first=await project(t,{choice:{stopBeforeExport:true}});
+  assert.equal(first.run.state,'completed',first.run.detail);assert.equal(first.run.exportId,null);assert.equal(first.seen.renders,0);assert.equal(first.run.step,'approve');assert.match(first.run.detail,/Stopped before the export/);
+  const next=await first.go({stopBeforeExport:false});
+  assert.equal(next.run.state,'completed',next.run.detail);assert.equal(next.seen.renders,1);assert.ok(next.run.exportId);assert.equal(next.seen.voices,1,'nothing is recorded twice');
+  assert.throws(()=>first.go({stopBeforeExport:'yes'}),/Choose whether/);
 });
