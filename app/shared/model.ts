@@ -23,7 +23,7 @@ export type Asset = { id:string; scene_id:string|null; project_id?:string; proce
 export type JobState = 'queued'|'paused'|'running'|'completed'|'failed'|'interrupted'|'cancelled'|'limit';
 export type Job = {sequence_operation?:string|null; creativeRetry?:boolean; creativeRecover?:boolean; creativeRecoveryReview?:boolean; creativeRecoveryIssue?:string; sequenceRetry?:boolean; importRetry?:boolean; conversation_id?:string; id:string; scene_id:string|null; project_id?:string; process?:string; localArtwork?:boolean; nativeExport?:boolean; priority?:number; saved_plan?:number; route?:Route; resultMeta?:AiMeta|null; name:string; state:JobState; stage:string; done:number|null; total:number|null; created:number; updated:number; detail:string|null };
 export type Notice = { id:string; job_id:string; title:string; detail:string; created:number; seen:0|1 };
-export type LibraryEntry = {id:string;asset_id:string;digest:string;role:string;title:string;license:string;tags:string[]; approved:number|null;parent_id:string|null;created:number; mime:string;bytes:number};
+export type LibraryEntry = {id:string;asset_id:string;digest:string;role:string;title:string;license:string;tags:string[]; approved:number|null;parent_id:string|null;created:number; mime:string;bytes:number;style?:string|null};
 export type ArtLayer = {scene_id:string;item_id:string};
 import type { PublishKit } from './publish.ts';
 export type Gate = { plan:boolean; visuals:boolean; compose:boolean; max:number; issue?:string };

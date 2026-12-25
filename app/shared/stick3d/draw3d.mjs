@@ -19,7 +19,7 @@ export function drawWorld(ctx,w,h,stick,seconds,time,adjust){
   if(!look)throw new Error('drawWorld needs a 3D world.');
   const {stage}=stick,{cutouts,layout,actors,solids}=cutoutsFor(stick,seconds,time,h,{aspect:w/h,solidFor,figureFps:stage.gateFigureFps});
   const cam=stageCamera(stick,actors,seconds,time,w/h,adjust);
-  const fog=fogFor(stage.effect),particles=particlesFor(stage.effect);
+  const fog=fogFor(stage.effect),particles=stage.environment==='room'&&['rain','snow','wind'].includes(stage.effect)?null:particlesFor(stage.effect);
   const place=look.forceSet?null:placeOf(stage,stick.designs,stick.style),backdrop=place&&backdropFor(place,stage,layout.streetZ);
   const key=[look.name,backdrop?.key??'',stage.environment,stage.time??'day',stage.effect,solids.map(s=>[s.id,s.model,s.x,s.z].join(':')).join(',')].join('|');
   renderWorld3d(ctx,w,h,{key,camera:{position:cam.position,target:cam.target,fov:cam.fov},particles,time,shadows:stage.gateShadows!==false,figure:isPainted(stick.style)&&look.figure?{...look.figure,posterize:0,contrast:1}:look.figure,light:look.grade?.gray?'#ffffff':cutoutLight[look.forceTime?'day':stage.time]??'#ffffff',cutouts,

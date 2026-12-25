@@ -11,7 +11,8 @@ test('a scene or all scenes shows every shot, and a shot can be picked alone',as
   const page=await browser.newPage({viewport:{width:390,height:844}});
   const errors=[];page.on('pageerror',e=>errors.push(e.message));
   await page.goto(f.url+'/#project='+f.id,{waitUntil:'domcontentloaded'});
-  await page.getByRole('navigation',{name:'Production steps'}).getByRole('button',{name:/Scene Production/}).click();
+  const dialog=page.getByRole('dialog',{name:'Approve this shot'}),dismiss=async()=>{if(await dialog.waitFor({timeout:6000}).then(()=>true,()=>false))await dialog.getByRole('button',{name:'Close'}).click();};
+  await dismiss();await page.getByRole('navigation',{name:'Production steps'}).getByRole('button',{name:/Scene Production/}).click();await dismiss();
   await page.getByRole('group',{name:'Production workspaces'}).getByRole('button',{name:'Motion & Animation'}).click();
   const editors=page.getByRole('region',{name:'Shot staging'});
   const picked=page.locator('[data-shot-id][aria-pressed="true"]');

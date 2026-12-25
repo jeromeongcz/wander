@@ -1003,6 +1003,12 @@ label.vi-ai>span{display:flex;align-items:center;gap:8px;flex-wrap:wrap}label.vi
 .vi-empty{display:flex;justify-content:center;align-items:center;gap:8px;margin:0;padding:18px;border:1px dashed var(--border);border-radius:14px;color:var(--muted)}
 .vi-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(330px,1fr));gap:10px;align-items:start}
 .vi-grid:empty{display:none}
+.media-library{display:grid;gap:14px;max-width:none}.media-library>.studio-tabs{width:fit-content;max-width:100%}
+.media-bar{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,360px));gap:12px}.media-bar label{display:grid;gap:6px;font-weight:600;min-width:0}
+.media-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:16px}.media-grid.people{grid-template-columns:repeat(auto-fill,minmax(180px,1fr))}
+.media-card{display:flex;flex-direction:column;gap:10px;min-width:0;padding:10px;border:1px solid var(--border);border-radius:14px;background:var(--surface-top)}.media-card canvas{width:100%;height:auto}.media-card>button.primary{width:100%;margin-top:auto;justify-content:center}
+.media-views{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px}.media-views button{justify-content:center;min-width:0;padding-inline:2px;font-size:13px}.media-views button[aria-pressed=true]{border-color:var(--accent);background:color-mix(in srgb,var(--control) 80%,var(--accent))}
+@media(max-width:560px){.media-grid{grid-template-columns:1fr}.media-grid.people{grid-template-columns:repeat(2,minmax(0,1fr))}.media-bar{grid-template-columns:1fr}}
 .ref-gallery{display:grid;grid-template-columns:repeat(auto-fill,minmax(140px,1fr));grid-auto-flow:row dense;gap:10px}.ref-gallery:empty{display:none}
 .ref-tile{display:grid;grid-template-columns:minmax(0,1fr);gap:6px;justify-items:start;align-content:start;min-width:0;padding:8px;border:1px solid var(--border);border-radius:14px;background:var(--bg)}
 .ref-zoom{display:block;justify-self:stretch;padding:0;border:0;background:none;min-width:0;cursor:zoom-in}.ref-large{display:grid;place-items:center}.ref-large canvas{display:block;border-radius:12px}

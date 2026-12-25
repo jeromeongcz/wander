@@ -13,6 +13,7 @@ export function school(time){
   g.add(part(cyl(.05,.05,5.4,10),'#4b4a55',{p:[8.4,2.7,-1],edge:.05}),part(box(1.4,.8,.04),'#d9604f',{p:[9.1,5,-1],edge:.03}));
   for(let i=0;i<14;i++)g.add(part(box(.13,.8,.08),'#f1e8d6',{p:[-14+i*.55,.4,-.45],edge:.06}));
   g.add(part(box(2.2,.12,.6),'#8a5a3a',{p:[-4.4,.55,-.6],edge:.03}),part(box(2.2,.5,.1),'#8a5a3a',{p:[-4.4,.85,-.9],edge:.03}));
+  for(const x of [-5.3,-3.5])g.add(part(box(.12,.5,.5),'#4b4a55',{p:[x,.27,-.6],edge:.04}));
   const t=new THREE.Group();t.add(part(cyl(.16,.24,2,10),'#7d5b3e',{p:[0,1,0],edge:.05}),part(sph(1.2),'#5f9a5a',{p:[0,2.8,0],edge:.02}));t.position.set(-10,0,-2.6);g.add(t);
   return lightWindows(g,time);
 }

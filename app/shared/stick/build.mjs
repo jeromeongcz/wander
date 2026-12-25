@@ -18,6 +18,11 @@ import {StorybookPerson,storyBody,storyFrame,storyHead} from './art/storybook.mj
 import {StorytimePerson,timeBody,timeFrame} from './art/storytime.mjs';
 import {CinematicPerson,cinemaBody} from './art/cinematic.mjs';
 import {StoryRoom,StoryTable} from './art/story-room.mjs';
+import {BarangayRoom,BarangayStreet,SeasideHouse} from './art/cinematic-homes.mjs';
+import {homesDrawn} from './art/cinematic-rooms.mjs';
+import {BarangayCourt,BeachShore,CityStreet,MarketStreet,RiceField,TownPlaza} from './art/cinematic-outdoors.mjs';
+import {readyPlaceOf,withReadyPlace} from './ready-places.mjs';
+import {restyle} from './restyle.mjs';
 import {CinemaRoom,CinemaTable,CinemaChair,CinemaStreet,CinemaForest,CinemaAir,finishPlace} from './art/cinematic-places.mjs';
 import {storyLook,wornIn} from './hints.mjs';
 import {firstReady,readyLooks} from './ready-looks.mjs';
@@ -37,8 +42,10 @@ import {rigPose} from './rig.mjs';
 export const styles=['Bold Line Stickman','Soft Illustrated Stickman','Minimal Line Stickman','Hand-Drawn Stickman','Graphic Novel Stickman','Monochrome Stickman','Storybook Cartoon','Storytime Stickman','Cinematic Cartoon'];
 export const storybook='Storybook Cartoon',storytime='Storytime Stickman',cinematic='Cinematic Cartoon';
 export const isPainted=style=>paintedStyles.includes(style);
+// In the order of `readyPlaces`.
+const homes=[BarangayRoom,BarangayStreet,SeasideHouse,CinemaRoom,CinemaStreet,...homesDrawn,RiceField,BeachShore,CityStreet,MarketStreet,TownPlaza,BarangayCourt,CinemaForest];
 /** Rooms and furniture of the painted styles, and the outdoors where a style has its own. `finish` completes a place the story designed. */
-const places={[storytime]:{Room:StoryRoom,Table:StoryTable},[cinematic]:{Room:CinemaRoom,Table:CinemaTable,Seat:CinemaChair,village:CinemaStreet,forest:CinemaForest,school:props=>CinemaRoom({...props,school:true}),Air:CinemaAir,finish:(stage,home)=>(shapes,parts)=>finishPlace(shapes,{...parts,time:stage.time,effect:stage.effect,home})}};
+const places={[storytime]:{Room:StoryRoom,Table:StoryTable},[cinematic]:{Room:BarangayRoom,Table:CinemaTable,Seat:CinemaChair,village:BarangayStreet,forest:CinemaForest,school:props=>CinemaRoom({...props,school:true}),Air:CinemaAir,finish:(stage,home)=>(shapes,parts)=>finishPlace(shapes,{...parts,time:stage.time,effect:stage.effect,home})}};
 /** The styles whose people are drawn from what the story says about them. */
 const casts={[storybook]:{Person:StorybookPerson,body:storyBody,frame:storyFrame,head:storyHead,mark:storyHead*1.15},[storytime]:{Person:StorytimePerson,body:()=>timeBody,frame:timeFrame,head:1,mark:1},[cinematic]:{Person:CinematicPerson,body:cinemaBody,frame:timeFrame,head:1,mark:1}};
 export const drawsPeople=style=>!!casts[style];
@@ -97,7 +104,8 @@ const treated=(value,...children)=>jsx(ArtworkTreatmentContext.Provider,{value},
 
 /** With `figures` true it returns only the characters, each alone at x=0, for the 3D world to stand up as cut-outs; otherwise the whole scene. */
 export function buildStage(stage,designs,style,t,seconds,cues,w,h,figures=false,checking=false){
-  const home=places[style],Own=home?.[stage.environment];
+  const ready=readyPlaceOf(stage.place,designs,stage.homeView);stage=withReadyPlace(stage,designs);
+  const home=places[style],Own=homes[ready]??home?.[stage.environment];
   const cast=casts[style],painted=isPainted(style),looks=new Map(),lookOf=id=>{if(!looks.has(id)){const design=designs.characters?.find(c=>c.id===id);looks.set(id,cast&&(design?.type??'human')==='human'?storyPerson(designs,id,design):null);}return looks.get(id);};
   const soft=style==='Soft Illustrated Stickman',variant=variantStyleIds.includes(style);
   const actions=stage.actions??[];
@@ -215,8 +223,10 @@ export function buildStage(stage,designs,style,t,seconds,cues,w,h,figures=false,
     const animal=heads[designs.characters?.find(c=>c.id===pose.actor.id)?.type],size=pose.actor.scale,face=pose.face<0?-1:1,[dx,dy]=animal??rigPose(pose).head;
     return {id:pose.actor.id,x:pose.x+dx*size*(animal?face:1),y:(pose.actor.y??0)+dy*size,size:lookOf(pose.actor.id)?size*cast.mark:size,face};
   });
+  // A home the app draws is painted once and then put in the colours and lines of the other styles.
+  const placeArt=ready!==undefined&&!painted?restyle(resolve(treated(daylight(stage.time,storytime,artTreatment(storytime),indoors||'open'),jsx(Own,{time:stage.time,effect:stage.effect,t,wide:w>h,laid:false}))).nodes,style,stage.time):null;
   const {background,nodes}=resolve(treated(environmentLook,
-    variant&&stage.environment!=='stage'?jsx(VariantEnvironment,{style,scene,look:environmentLook}):Own?!placed&&jsx(Own,{time:stage.time,effect:stage.effect,t}):painted&&stage.environment==='room'?!placed&&jsx(home.Room,{time:stage.time,effect:stage.effect,t,pick:[...String(stage.place??'')].reduce((n,c)=>n+c.charCodeAt(0),0)%3}):jsx(Environment,{effect:stage.effect}),
+    placeArt?placeArt.map(node=>jsx('node',{node})):variant&&stage.environment!=='stage'?jsx(VariantEnvironment,{style,scene,look:environmentLook}):Own?!placed&&jsx(Own,{time:stage.time,effect:stage.effect,t,wide:w>h,laid:!!table}):painted&&stage.environment==='room'?!placed&&jsx(home.Room,{time:stage.time,effect:stage.effect,t,wide:w>h,laid:!!table,pick:[...String(stage.place??'')].reduce((n,c)=>n+c.charCodeAt(0),0)%3}):jsx(Environment,{effect:stage.effect}),
     stage.time==='night'&&stage.environment!=='room'&&nightSky(),
     Own?['room','school'].includes(stage.environment)&&decor('room',environmentLook):painted&&stage.environment==='school'?null:stage.environment!=='village'||soft||variant?decor(stage.environment,environmentLook):decor('village',environmentLook),
     // The project's own design of this location stands behind everything placed in it.

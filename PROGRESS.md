@@ -1,3 +1,22 @@
+## 2026-12-25: Characters, homes, places and atmosphere in Assets, in every art style (on feature/barangay-homes)
+
+- Assets, Artwork & Media now has five tabs: Characters, Houses & Interiors, Outside Environments, Atmosphere, and Artwork Designs (the former Artwork & Media page). They use the full width of a desktop screen.
+- Every tab has an art style filter. In the first four the pictures are drawn in the chosen style, and choosing a project sets the filter to that project's style. Only something in the project's own style can be added to it. Artwork Designs filters by the style of the project a piece came from.
+- Characters are listed by kind, as in References: Women & girls, Men & boys, Comic women, Comic men. The older styles have one list of six.
+- Eleven homes with four views each (outside, sala, kitchen, bedroom): Barangay house, Seaside house, Bahay kubo, Walk-up apartment, Condo tower, Concrete house, Ancestral house, Barong-barong, Old wooden house, Squatter area house, Riverside shanty. A shot can show another side of the same home, under Scene in its shot settings. The owner's pictures were only a guide; none is in the app.
+- Seven places outdoors: rice field, beach, city street, market, town plaza, basketball court, forest path. They have no other views.
+- Atmosphere sets the hour and the weather for every shot of one planned scene.
+- Homes and places now work in all nine art styles. They are painted once, then `restyle.mjs` gives them the colours, lines and fills of the other seven. References, Choose offers them in every style too.
+- A design of the location's own always comes first, and Create with AI does not design a location that has a ready-made place. No AI request is needed for any of this.
+- A Cinematic location without a design now shows the barangay house instead of the kubo. The design and story instructions describe both kinds of house. Sawali walls are a zigzag amakan instead of a small grid.
+- Fixed in Cinematic Cartoon: plants and the door stood behind the skirting board, the classroom had no desks, the fence had no rails, fire was flat triangles, clouds floated in front of the house, flicker turned the sky to rain, and forest light ended in a hard line.
+- Fixed in the other flat styles: a strip of sky showed between the hills and the pavement in the village and the forest. Their stored comparison pictures were refreshed; only those rows changed.
+- Fixed in 3D: house roofs sloped the wrong way, a tree and a lamp post stood on the road, the school bench had no legs, and rain, snow and wind fell inside a room.
+- `tests/browser-stick-scope.mjs` failed before this work too, because the Approve this shot window covered its button. The test now closes that window first.
+- Checked: 410 related tests passed and none failed, among them five that compare a real MP4 with the preview; three browser tests on a separate build, at 390 and 1898 px wide; the type check; and all 51 pictures looked at in Cinematic Cartoon, samples of them in the other art styles.
+- Not checked: the rest of the related tests, mostly slow video exports, stopped at the owner's request; a video of the outdoor places or of a home in one of the other seven styles; the full test suite, a whole video planned by a real AI with these places, Mac.
+- Known: a 3D world does not show these homes and places; it keeps its own set. Rain in 3D is hard to see and the 3D store sign is empty. Rain and snow still fall indoors in the flat styles where a location has no ready-made home. 16:9 crops the top of a roof. The poor homes share their furniture. The AI planner does not choose the views itself. Changing a shot's Location by hand drops its ready-made place.
+
 ## 2026-12-25: Backups open on a new computer, and five more fixes from the code review (merged 2026-12-25)
 
 - A backup or project export from a database that still has an empty table of a removed feature (`sequence_subject_masks`) was refused on a new installation as "made by a newer version". Such empty tables are now left out. Unknown tables that hold something are still refused.

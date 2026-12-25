@@ -21,13 +21,15 @@ function tile(kind,a,b){
   if(kind==='flower')for(const [u,v,f] of [[32,34,a],[96,98,b]]){for(let i=0;i<5;i++)dot(u+13*Math.cos(i*1.2566),v+13*Math.sin(i*1.2566),9.5,f);dot(u,v,7,'#f2b134');}
   // Split bamboo, woven over and under.
   if(kind==='weave')for(let i=0;i<4;i++)for(let j=0;j<4;j++){const flat=(i+j)&1,u=i*32,v=j*32;x.globalAlpha=1;x.fillStyle=b;x.fillRect(u,v,32,32);for(let k=0;k<3;k++){x.globalAlpha=k===1?1:.82;x.fillStyle=a;if(flat)x.fillRect(u+1,v+2+k*10,30,8);else x.fillRect(u+2+k*10,v+1,8,30);}}
+  // Amakan: strips of split bamboo laid in a herringbone; turned by an eighth it runs in the zigzag of a real wall.
+  if(kind==='amakan'){x.fillStyle=b;x.fillRect(0,0,TILE,TILE);const strip=(u,v,w,h,i)=>{for(const du of [0,-TILE])for(const dv of [0,-TILE]){x.globalAlpha=.7+(i*5%4)*.1;x.fillStyle=a;x.fillRect(u+du+1,v+dv+1,w-2,h-2);x.globalAlpha=.3;x.fillStyle='#ffffff';x.fillRect(u+du+2,v+dv+2,w>h?w-4:3,w>h?3:h-4);}};for(let i=0;i<8;i++){strip(i*16,i*16,64,16,i);strip(i*16,(i+1)%8*16,16,64,i+3);}}
   if(tiles.size>60)tiles.clear();
   tiles.set(key,c);return c;
 }
-/** A fill is a colour, a gradient `{l:[x1,y1,x2,y2]|q:[x,y,r],c:[[at,colour,alpha]]}`, or cloth `{p:kind,a,b,size,at}`. */
+/** A fill is a colour, a gradient `{l:[x1,y1,x2,y2]|q:[x,y,r],c:[[at,colour,alpha]]}`, or cloth `{p:kind,a,b,size,at,turn}`. */
 function fillOf(ctx,f){
   if(typeof f==='string')return f;
-  if(f.p){const p=ctx.createPattern(tile(f.p,f.a,f.b),'repeat'),k=(f.size??1)/TILE;p.setTransform(new DOMMatrix([k,0,0,k,...(f.at??[0,0])]));return p;}
+  if(f.p){const p=ctx.createPattern(tile(f.p,f.a,f.b),'repeat'),k=(f.size??1)/TILE,c=k*Math.cos(f.turn??0),s=k*Math.sin(f.turn??0);p.setTransform(new DOMMatrix([c,s,-s,c,...(f.at??[0,0])]));return p;}
   const g=f.l?ctx.createLinearGradient(...f.l):ctx.createRadialGradient(f.q[0],f.q[1],0,f.q[3]??f.q[0],f.q[4]??f.q[1],f.q[2]);
   for(const [at,c,a] of f.c)g.addColorStop(at,alpha(c,a));
   return g;

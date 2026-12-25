@@ -4,6 +4,7 @@ import {designNames} from '../creative/stick-design.mjs';
 import {unapprovedDesigns,stageFacts} from '../../shared/stick/designs.mjs';
 import {markEdited,keepEditedInserts} from './insert-edits.mjs';
 import {validateStage} from '../../shared/stick/stage.mjs';
+import {effectKinds} from '../../shared/stick/effects.mjs';
 import {loudness} from '../audio/envelope.mjs';
 import {resolveMaskFrameTimes,visibleMaskRange} from './mask-timing.mjs';
 import {motionStepStates} from '../../shared/motion-intent.ts';
@@ -313,11 +314,11 @@ export function createSequenceProduction({store,creative,imagegen,publish,media,
   }
   function setStickStage(id,body){
     load(id);
-    // One time of day for a whole scene, on top of whatever was already changed by hand.
+    // One time of day, and an atmosphere if one is given, for a whole scene, on top of whatever was already changed by hand.
     if(body?.sceneId){
       const own=stagedByHand(id,creative.read(id).draft).scenes.find(s=>s.production?.id===body.sceneId)?.production.shots.filter(q=>q.stage)??[];
-      if(!own.length||!['morning','day','sunset','night'].includes(body.time))throw err(400,'Choose a drawn scene and a time of day.');
-      tx(()=>{for(const q of own)setStickStage(id,{shotId:q.id,stage:{...q.stage,time:body.time}});});
+      if(!own.length||!['morning','day','sunset','night'].includes(body.time)||body.effect!==undefined&&!['none',...effectKinds].includes(body.effect))throw err(400,'Choose a drawn scene and a time of day.');
+      tx(()=>{for(const q of own)setStickStage(id,{shotId:q.id,stage:{...q.stage,time:body.time,...(body.effect?{effect:body.effect}:{})}});});
       return {message:'Scene saved. Review its shots again before approval.'};
     }
     const draft=creative.read(id).draft,shot=draft.scenes.flatMap(s=>s.production?.shots??[]).find(q=>q.id===body?.shotId&&q.stage);

@@ -62,7 +62,9 @@ export function createArtwork({store,media,publish}){
   };
   const layers=()=>all('SELECT scene_id,item_id FROM artwork_layers ORDER BY rowid');
   const jobIds=()=>new Set(all('SELECT job_id FROM artwork_job_meta').map(x=>x.job_id));
-  const list=()=> all(`SELECT l.*,a.mime,a.bytes FROM library_entries l JOIN assets a ON a.id=l.asset_id
+  // The art style is that of the project the asset came from.
+  const list=()=> all(`SELECT l.*,a.mime,a.bytes,json_extract(c.config,'$.renderingStyle') style FROM library_entries l JOIN assets a ON a.id=l.asset_id
+    LEFT JOIN scenes s ON s.id=a.scene_id LEFT JOIN creative_plans c ON c.project_id=COALESCE(a.project_id,s.project_id)
     ORDER BY l.created DESC`).map(item=>({...item,tags:JSON.parse(item.tags)}));
   async function promote(id,b){
     const origin=asset(id);

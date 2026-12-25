@@ -26,6 +26,9 @@ test('a suggestion is saved through the shot editor: the time for a whole scene'
   const f=await stickProject(t,{shots:2}),path=`/projects/${f.id}/sequences`,sheet=()=>f.ok(path);
   await f.ok(path+'/stick-stage',{sceneId:(await sheet()).shots[0].sceneId,time:'night'});
   assert.deepEqual((await sheet()).shots.map(s=>s.stage.time),['night','night']);
+  const sceneId=(await sheet()).shots[0].sceneId;await f.ok(path+'/stick-stage',{sceneId,time:'sunset',effect:'rain'});
+  assert.deepEqual((await sheet()).shots.map(s=>[s.stage.time,s.stage.effect]),[['sunset','rain'],['sunset','rain']]);
+  assert.equal((await f.call(path+'/stick-stage',{sceneId,time:'day',effect:'lava'})).status,400);
   assert.equal((await f.call(path+'/stick-stage',{sceneId:'nope',time:'night'})).status,400);
 });
 test('the plan request asks for varied shots, hands on things, close-ups of key papers and a steady time of day',()=>{
