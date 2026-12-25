@@ -24,8 +24,7 @@ for(const iphone of [false,true])test('music is uploaded, dropped, trimmed on it
     window.__loud=()=>window.__levels.map(({gain,meter,ctx})=>{const d=new Float32Array(meter.fftSize);meter.getFloatTimeDomainData(d);return {gain:+gain.gain.value.toFixed(3),heard:Math.sqrt(d.reduce((n,v)=>n+v*v,0)/d.length),state:ctx.state};});
   });
   await page.goto(f.url+'/#project='+f.id,{waitUntil:'domcontentloaded'});
-  const dismiss=async()=>{const d=page.getByRole('dialog',{name:'Approve this shot'});if(await d.waitFor({timeout:5000}).then(()=>true,()=>false))await d.getByRole('button',{name:'Close'}).click();};
-  await dismiss();await page.getByRole('navigation',{name:'Production steps'}).getByRole('button',{name:/Scene Production/}).click();await dismiss();
+  await page.getByRole('navigation',{name:'Production steps'}).getByRole('button',{name:/Scene Production/}).click();
   await page.getByRole('group',{name:'Production workspaces'}).getByRole('button',{name:'Audio',exact:true}).click();
   await page.getByRole('group',{name:'Waiting for Review',exact:true}).getByText('Nothing waiting').waitFor();// always listed, even when empty
   const card=page.locator('details.audio-mixing');await card.waitFor();if(!await card.evaluate(e=>e.open))await card.locator('summary').click();
@@ -108,7 +107,7 @@ for(const iphone of [false,true])test('music is uploaded, dropped, trimmed on it
   if(await player.getByRole('button',{name:'Pause',exact:true}).count())await player.getByRole('button',{name:'Pause',exact:true}).click();
 
   // A timing change leaves a placement too long for its shot: it is pointed out and can be put right.
-  const db=new DatabaseSync(join(f.dir,'wanderer.sqlite'));db.prepare('UPDATE audio_placements SET start=3.5 WHERE id=?').run(after[3].id);db.close();await page.reload({waitUntil:'domcontentloaded'});await dismiss();
+  const db=new DatabaseSync(join(f.dir,'wanderer.sqlite'));db.prepare('UPDATE audio_placements SET start=3.5 WHERE id=?').run(after[3].id);db.close();await page.reload({waitUntil:'domcontentloaded'});
   await card.getByText('4 placements · 1 to fix').waitFor();await rows.nth(3).getByText(/past the end of its shot/).waitFor();await shot('flag');await rows.nth(3).getByRole('button',{name:'Fix'}).click();await edit.getByRole('button',{name:'Shorten to fit'}).click();
   if(await edit.getByRole('button',{name:'Shorten the fades'}).count())await edit.getByRole('button',{name:'Shorten the fades'}).click();await edit.getByRole('button',{name:'Apply'}).click();await edit.waitFor({state:'detached'});assert.ok((await placements()).every(p=>!p.problems.length));
   await rows.nth(0).getByRole('button',{name:'Remove'}).click();await rows.nth(0).getByRole('button',{name:'Remove'}).click();await page.waitForFunction(()=>document.querySelectorAll('.mix-list>li').length===3);

@@ -11,8 +11,7 @@ test('shots are checked, looked at by the AI and passed on to Video Production',
   const browser=await chromium.launch({executablePath:process.env.WANDERER_BROWSER,args:['--no-sandbox']});t.after(()=>browser.close());
   const page=await browser.newPage({viewport:{width:390,height:844}}),errors=[];page.on('pageerror',e=>errors.push(e.message));page.setDefaultTimeout(20_000);
   await page.goto(f.url+'/#project='+f.id,{waitUntil:'domcontentloaded'});
-  const dismiss=async(ms=5000)=>{const d=page.getByRole('dialog',{name:'Approve this shot'});if(await d.waitFor({timeout:ms}).then(()=>true,()=>false))await d.getByRole('button',{name:'Close'}).click();};
-  await dismiss();await page.getByRole('navigation',{name:'Production steps'}).getByRole('button',{name:/Scene Production/}).click();await dismiss();
+  await page.getByRole('navigation',{name:'Production steps'}).getByRole('button',{name:/Scene Production/}).click();
   const bar=page.getByRole('region',{name:'Scene Production actions'}),go=bar.getByRole('button',{name:'Continue to Video Production'}),popup=page.getByRole('dialog',{name:'Ready for Video Production?'}),line=name=>popup.locator('.check-line').filter({hasText:name});
   const shot=async name=>{if(process.env.ACCEPT_OUT)await page.screenshot({path:process.env.ACCEPT_OUT+'/check-'+name+'.png'});};
 

@@ -3555,15 +3555,15 @@ dialog.shot-prompt-dialog.unified-prompt-dialog .dialog-actions .primary{min-wid
 .story-check ul{margin:8px 0 0;padding-left:18px;display:grid;gap:6px}
 .story-check li[data-level=warn]{color:var(--fg)}
 .story-check li[data-level=note]{color:var(--muted)}
-dialog.story-suggest[open]{position:fixed;inset:auto 12px 12px auto;z-index:60;box-shadow:0 8px 28px rgba(0,0,0,.5);display:grid;gap:10px;max-width:min(560px,92vw);max-height:86vh;overflow:auto;padding:16px 18px;border:1px solid var(--border);border-radius:var(--radius-card);background:var(--panel,#1a1830);color:var(--fg)}
+dialog.story-suggest[open]{position:fixed;inset:auto 12px 12px auto;z-index:60;box-shadow:0 8px 28px rgba(0,0,0,.5);display:grid;gap:10px;max-width:min(560px,92vw);max-height:86vh;overflow:auto;padding:16px 18px;border:1px solid var(--border);border-radius:var(--radius-card);background:var(--surface);color:var(--fg)}
 .story-suggest h3,.story-suggest p{margin:0}
 .story-suggest ul{margin:0;padding-left:18px;display:grid;gap:8px}
 .story-suggest li[data-level=note]{color:var(--muted)}
 .story-suggest .inline button{min-height:44px}
 
-/* Approval popup: opens by itself once a shot is ready. */
+/* Approval popup: opens from Review and approve. */
 .approval-backdrop{position:fixed;inset:0;z-index:60;display:grid;place-items:center;padding:12px;background:rgba(0,0,0,.55)}
-.approval-popup{position:relative;box-shadow:0 8px 28px rgba(0,0,0,.5);display:grid;gap:10px;width:min(560px,calc(100vw - 24px));max-height:86vh;overflow:auto;padding:16px 18px;border:1px solid var(--border);border-radius:var(--radius-card);background:var(--panel,#1a1830);color:var(--fg)}
+.approval-popup{position:relative;box-shadow:0 8px 28px rgba(0,0,0,.5);display:grid;gap:10px;width:min(560px,calc(100vw - 24px));max-height:86vh;overflow:auto;padding:16px 18px;border:1px solid var(--border);border-radius:var(--radius-card);background:var(--surface);color:var(--fg)}
 .approval-popup h3{margin:0;padding-right:44px}
 .approval-popup .approval-close{position:absolute;top:8px;right:8px;width:44px;min-height:44px;padding:0;font-size:22px}
 

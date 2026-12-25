@@ -96,6 +96,9 @@ function picture(ctx:CanvasRenderingContext2D,w:number,h:number,stick:StickData,
   if(inserts?.length)drawInserts(ctx,w,h,resolveInserts(inserts,stick.designs.models),time,modelPicture(stick));
 }
 
+/** The first moment a shot is seen by itself: 0, or when its transition has ended. */
+export const clearFrom=(shot:{seconds:number;stick?:{stage:{transition?:string}}})=>(shot.stick?.stage.transition??'Cut')==='Cut'?0:Math.min(TRANSITION_SECONDS,shot.seconds/3);
+
 let before:HTMLCanvasElement|null=null;
 export function drawStage(ctx:CanvasRenderingContext2D,w:number,h:number,shot:SequenceShot&{stick:StickData},time:number){
   const {stick,seconds}=shot,kind=stick.stage.transition??'Cut',progress=time/Math.min(TRANSITION_SECONDS,seconds/3);

@@ -12,8 +12,7 @@ test('a drawn shot is staged, played, reviewed and approved in Scene Production'
   const errors=[];page.on('pageerror',e=>errors.push(e.message));
   await page.goto(f.url+'/#project='+f.id,{waitUntil:'domcontentloaded'});
   // A ready shot opens its approval popup by itself; the steps behind it can only be reached once it is closed.
-  const dismiss=async()=>{const close=page.getByRole('dialog',{name:'Approve this shot'}).getByRole('button',{name:'Close'});if(await close.waitFor({timeout:8000}).then(()=>true,()=>false))await close.click();};
-  const open=async()=>{await dismiss();await page.getByRole('navigation',{name:'Production steps'}).getByRole('button',{name:/Scene Production/}).click();await dismiss();};
+  const open=async()=>{await page.getByRole('navigation',{name:'Production steps'}).getByRole('button',{name:/Scene Production/}).click();};
   await open();
   const tabs=page.getByRole('group',{name:'Production workspaces'});
   await tabs.waitFor({timeout:20000});
@@ -102,7 +101,8 @@ test('a drawn shot is staged, played, reviewed and approved in Scene Production'
   assert.equal(await staging.getByLabel('Location').inputValue(),'room');
   assert.equal(await staging.locator('.stage-action').first().getByLabel('Shot size').inputValue(),'close');
 
-  // The approval popup opens by itself when the shot is ready; close it to use the tabs, then reopen it later.
+  // The approval popup never opens by itself: the tabs stay free until its button is pressed.
+  assert.equal(await page.getByRole('dialog',{name:'Approve this shot'}).count(),0);
   await tabs.getByRole('button',{name:'Audio'}).click();
   await page.getByText('Automatic sounds').waitFor();
   await shot('audio');
