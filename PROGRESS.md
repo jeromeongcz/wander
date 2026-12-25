@@ -15,8 +15,8 @@
 - It now opens only from Review and approve, which moved up under the heading and names the shot when none is picked. Escape or Close puts the keyboard back on that button.
 - The popup follows the light or dark theme. The story suggestions popup had the same mistake and is fixed too.
 - Every preview at rest shows the first clear moment of its shot. Before, a shot that fades in stood still on a black frame. Play still starts at 0, and moving the slider to 0 shows the real first frame.
-- Checked: on a private copy of that story, light, dark and phone size; 8 of the 10 browser tests that met this popup, and 13 related tests with a new one.
-- Known: with All scenes chosen the button is for the first shot only. Check shots has Approve all and Review one by one. browser-shot-fixes and browser-reference-checks fail at the same step on main too. No video was exported.
+- Checked: on a private copy of that story, light, dark and phone size; the 10 browser tests that met this popup, and 13 related tests with a new one.
+- Known: with All scenes chosen the button is for the first shot only. Check shots has Approve all and Review one by one. browser-reference-checks looked for a sentence reworded on 2026-12-23 and is updated. browser-shot-fixes passes; in a separate copy without node_modules it needs HYPERFRAMES_BROWSER_PATH. No video was exported.
 
 ## 2026-12-25: People sit on the flat part of a bench (merged 2026-12-25)
 
