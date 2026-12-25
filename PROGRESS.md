@@ -1,4 +1,4 @@
-## 2026-12-25: Four must-fix problems from the code review (on branch fix/review-must-fix)
+## 2026-12-25: Four must-fix problems from the code review (merged 2026-12-25)
 
 - A full backup or restore no longer stops at a folder WanderHub did not make, such as `workspace/backups`. The backup leaves it out and names it. Something unusual inside WanderHub's own folders, or an unknown database table, still stops it, now by name.
 - Create with AI: Continue works again after a usage limit. Confirming a run lifts the pause for the AIs that run uses.
