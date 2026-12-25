@@ -254,30 +254,33 @@ export function Studio() {
   const [error,setError]=useState('');
   const [feedback,setFeedback]=useState('');
   const pendingRef=useRef(false);
-  const refresh=useRef(()=>{});
+  const refresh=useRef<()=>void|Promise<boolean>>(()=>{});
+  // Counted up by a project tile's Refresh button, which also draws its cover again.
+  const [coverTurn,setCoverTurn]=useState<Record<string,number>>({});
   // State carries the full creative plan of the open project only.
   const openId=useRef('');openId.current=selected===unsavedId?'':selected;
   const {look,setLook}=useSettings();
   const ai=state.aiRoutes.default;
 
   useEffect(()=>{
-    let alive=true, working=false, again=false, reload=0, reopen=0;
-    const load=async()=>{
-      if(working){again=true;return;}
-      working=true;window.clearTimeout(reload);
+    let alive=true, working:Promise<boolean>|null=null, again=false, reload=0, reopen=0;
+    // Says whether the newest data arrived. A call during a load waits for one more round.
+    const load=()=>{if(working){again=true;return working;}return working=read();};
+    const read=async()=>{
+      let ok=false;window.clearTimeout(reload);
       do{
         again=false;try{
           const wanted=openId.current;
           // A phone that switches network can leave a request hanging for good, which would stop every later reload; give up on it and try again.
           const data=await Promise.race([request<State>('/state?project='+encodeURIComponent(wanted)),new Promise<never>((_,reject)=>window.setTimeout(()=>reject(new Error('The workspace did not answer.')),20000))]);
           if(wanted!==openId.current){again=true;continue;}
-          if(alive){setState(data);setConnected(true);}
-        }catch{if(alive){setConnected(false);reload=window.setTimeout(()=>void load(),3000);}}
+          ok=true;if(alive){setState(data);setConnected(true);}
+        }catch{ok=false;if(alive){setConnected(false);reload=window.setTimeout(()=>void load(),3000);}}
         finally{if(alive)setFetching(false);}
       }while(alive&&again);
-      working=false;
+      working=null;return ok;
     };
-    refresh.current=()=>void load();
+    refresh.current=()=>load();
     // Server progress events arrive in bursts; one state reload per quiet moment is enough.
     const burst=coalesce(()=>void load(),250);
     let events:EventSource;
@@ -521,11 +524,11 @@ export function Studio() {
           const current=p.step<=0?'Creative Studio':p.step===1?'Scene Production':p.step===2?'Video Production':'Publish & Export';
           const thumbnail=state.publish[p.id]?.thumbnail;
           return <article className="project-tile" key={p.id}>
-            <span className="project-tile-art"><Suspense fallback={null}><ProjectCover projectId={p.id} format={p.format} thumbnail={thumbnail?.drawn?thumbnail.stamp:null} version={state.creative[p.id]?.version}/></Suspense><Clapperboard size={25}/></span>
+            <span className="project-tile-art"><Suspense fallback={null}><ProjectCover key={coverTurn[p.id]} projectId={p.id} format={p.format} thumbnail={thumbnail?.drawn?thumbnail.stamp:null} version={state.creative[p.id]?.version}/></Suspense><Clapperboard size={25}/></span>
             <span className="project-tile-body"><span className="project-tile-status">{current}</span><strong>{p.title}</strong><span className="project-tile-meta">{p.format}</span>
               <span className="project-tile-footer"><small>{projectScenes.length?`${completed} of ${projectScenes.length} scenes with visuals`:'No scenes yet'}</small><small>Updated {date(p.updated)}</small></span>
             </span><button className="project-tile-open" aria-label={'Open '+p.title} onClick={()=>open(p)}><ArrowRight size={18}/></button>
-            <CreateWithAi projectId={p.id} title={p.title} run={state.autopilot?.find(r=>r.projectId===p.id)} busy={(state.autopilot??[]).filter(r=>r.state==='running'&&r.projectId!==p.id).length>1} online={online} refresh={()=>refresh.current()}/>
+            <CreateWithAi projectId={p.id} title={p.title} run={state.autopilot?.find(r=>r.projectId===p.id)} made={projectScenes.length>0} busy={(state.autopilot??[]).filter(r=>r.state==='running'&&r.projectId!==p.id).length>1} online={online} refresh={()=>refresh.current()} redraw={()=>setCoverTurn(turns=>({...turns,[p.id]:(turns[p.id]??0)+1}))}/>
             <ProjectMenu title={p.title} onEdit={()=>{setError('');setEditTarget(p);}} onDelete={()=>{setError('');setDeleteTarget({type:'project',id:p.id,name:p.title});}}/>
           </article>;
         })}</div>:<div className="projects-empty"><span><Clapperboard size={24}/></span><h2>No projects yet</h2><p>Create a video project to start planning your story.</p><button className="primary" disabled={!!pending} onClick={()=>create()}><Plus size={17}/> Create Video</button></div>}</section>}

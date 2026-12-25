@@ -297,7 +297,7 @@ export function createCreative({store,publish,adapters=createProviders(),seriesC
     persist(id,{...c,config,version:c.version+1});
     publish();return read(id);
   }
-  /** Another artwork style or 3D world for a plan that is already approved. Nothing is planned again; the shots only need looking at once more. */
+  /** Another artwork style or 3D world for a plan that is already approved. Nothing is planned again; sequences.restyle keeps the approvals. */
   function setArtwork(id,body){
     const p=projectBy(id),c=read(id),next={...c.config};
     if(!c.draft)throw error(409,'Write the story first.');
@@ -305,7 +305,7 @@ export function createCreative({store,publish,adapters=createProviders(),seriesC
     if(body?.world3d!==undefined){if(!knownWorld(body.world3d))throw error(400,'Choose a 3D world from the list.');if(body.world3d)next.world3d=body.world3d;else delete next.world3d;}
     if(get("SELECT id FROM creative_jobs WHERE project_id=? AND state IN ('queued','running')",id))throw error(409,'Wait for this project’s creative job to finish.');
     persist(id,{...c,config:settingsInput(next),draft:restyledDraft(c.draft,p,c.config,settingsInput(next)),version:c.version+1});
-    publish();return {message:'Artwork changed. Your plan and recordings are kept; look at the shots again before approval.'};
+    publish();return {message:'Artwork changed. Your plan, recordings and approvals are kept.'};
   }
   function initialize(id,config){
     projectBy(id);

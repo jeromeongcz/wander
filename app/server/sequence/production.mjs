@@ -2515,9 +2515,10 @@ export function createSequenceProduction({store,creative,imagegen,publish,media,
     approvalCache.delete(id);approveShots(id,{fps,expectedVersions:versions});
     return {message:open.length+(open.length===1?' shot':' shots')+' approved.'};
   }
-  function approveShots(id,body){
+  /** `only`: just these shots, out of everything the request covers. */
+  function approveShots(id,body,only=null){
     if(load(id).draft.scenes.some(s=>(s.production?.shots??[]).some(q=>!q.stage&&(!body?.shotId||q.id===body.shotId)&&(!body?.sceneId||s.production.id===body.sceneId))))throw err(409,regenerate);
-    const fps=body?.fps??outputRate(id),status=approvalStatus(id,fps),rows=status.shots.filter(s=>(!body?.sceneId||body.sceneId===s.sceneId)&&(!body?.shotId||body.shotId===s.id));
+    const fps=body?.fps??outputRate(id),status=approvalStatus(id,fps),rows=status.shots.filter(s=>(!body?.sceneId||body.sceneId===s.sceneId)&&(!body?.shotId||body.shotId===s.id)&&(!only||only.has(s.id)));
     if(!rows.length)throw err(404,'Choose a saved scene or shot.');
     const hasScope=body?.shotId||body?.sceneId;
     // CR-SP-003: a new approval needs the scene's own shot plan approval (staged plans). Shots already approved keep their approval.
@@ -2643,6 +2644,29 @@ export function createSequenceProduction({store,creative,imagegen,publish,media,
     run(`INSERT INTO sequence_compose_approvals(project_id,fingerprint,approved,snapshot) VALUES (?,?,?,?) ON CONFLICT(project_id) DO UPDATE SET
       fingerprint=excluded.fingerprint,approved=excluded.approved,snapshot=excluded.snapshot`,id,version,Date.now(),snapshot);
     invalidate(id);publish();return approvalStatus(id,fps);
+  }
+  /** Another artwork style or 3D world. Only the look changes, so whatever was approved stays approved in the new look; the rest still waits. */
+  function restyle(id,body){
+    const fps=outputRate(id),before=approvalStatus(id,fps),row=compositionRow(id),basis=()=>basisOf(masterShots(id,load(id,{fps}),fps).shots),edited=!!before.shots.length&&!!row?.edits&&row.basis===basis();
+    const result=creative.setArtwork(id,body);
+    invalidate(id);
+    const had=new Map(before.shots.filter(s=>s.approved).map(s=>[s.id,s])),after=approvalStatus(id,fps).shots;
+    const keep=after.filter(s=>had.has(s.id)&&s.ready&&s.scenePlanApproved&&!s.approved);
+    // A movement review was about the movement, which is the same.
+    for(const s of after)if(s.motionBasis&&!s.motionReviewed&&(had.has(s.id)||before.shots.some(b=>b.id===s.id&&b.motionReviewed)))run('INSERT OR REPLACE INTO sequence_motion_reviews VALUES (?,?,?,?)',id,s.id,s.motionBasis,Date.now());
+    // A shot whose speech is too long cannot be approved now, but an earlier approval stays on record.
+    for(const s of after)if(s.timingBlocked&&had.has(s.id))run('UPDATE sequence_shot_approvals SET fingerprint=?,motion_basis=NULL WHERE project_id=? AND shot_id=?',s.fingerprint,id,s.id);
+    invalidate(id);
+    if(keep.length)approveShots(id,{fps,expectedVersions:Object.fromEntries(keep.map(s=>[s.id,s.fingerprint]))},new Set(keep.map(s=>s.id)));
+    const now=approvalStatus(id,fps),lost=now.shots.filter(s=>had.has(s.id)&&!s.approved);
+    if(edited){
+      // The saved timeline cuts belong to these same shots.
+      if(before.compose&&now.visuals)run('UPDATE sequence_composition_edits SET basis=? WHERE project_id=?',hash(now.shots.map(s=>s.fingerprint)),id);
+      else run('UPDATE sequence_composition_edits SET basis=? WHERE project_id=?',basis(),id);
+      invalidate(id);
+    }
+    if(before.compose&&now.visuals)approveComposition(id,fps);
+    return {message:lost.length?`Artwork changed. ${lost.length} shot${lost.length===1?' needs':'s need'} approval again: ${lost[0].reason??'the new look needs a review.'}`:result.message};
   }
   function revokeComposition(id){run('DELETE FROM sequence_compose_approvals WHERE project_id=?',id);invalidate(id);publish();}
   function exportVersion(id,scene=null,known=null,fps=outputRate(id)){
@@ -2835,5 +2859,5 @@ export function createSequenceProduction({store,creative,imagegen,publish,media,
     return {openingFrames:approved.filter(x=>openings.has(x)).length,keyframes:approved.filter(x=>!openings.has(x)).length,shotApprovals:shots,
       finalComposition:!!status.compose};
   }
-  return {fitCaptions,sameMaster,validMaskSource,maskChanged:invalidate,maskFrameTimes,setVoiceOverride,upgradeVoice,setProfile,setDirection,sourceCoverage,alignSource,fitAudio,narrationWords,fixTiming,saveWindows,applyWindows,clearWindows,setLevel,savePlacement,removePlacement,teaser,setTeaser,setStickSound,setStickStage,setDelivery,audition,acceptAudio,discardAudio,videoCoverageTarget,activateShotVideo,deactivateShotVideo,shotVideo,activateShotInterval,deactivateShotInterval,shotIntervals,continuityNotes,pictureReferences,openingCoverage,keyframeCoverage,externalFramePrompt,videoPrompt,approvedPictureImpact,planningBudget,load,isFullFrame,inspect,setOutputRate,retryJob,requiredReferenceList,candidateHistory,saveVisualReview,frameDestination,prepare,approveFrames,prepareAudio,restoreAudio,saveAudioMix,saveCaptionStyle,saveCaptionCues,setVoice,compile,has,approvalStatus,confirmShotMotion,approveShots,approveAllShots,preview,adjustMotion,attachLayer,analyzeLandmarks,disableMouth,approveComposition,revokeComposition,composition,saveComposition,exportSnapshot,exportVersion,applyEffectProposal:motionEffects.applyProposal,applyLibraryEffect:motionEffects.applyLibrary,removeEffect:motionEffects.remove,cancel,close,isSequencePlan};
+  return {restyle,fitCaptions,sameMaster,validMaskSource,maskChanged:invalidate,maskFrameTimes,setVoiceOverride,upgradeVoice,setProfile,setDirection,sourceCoverage,alignSource,fitAudio,narrationWords,fixTiming,saveWindows,applyWindows,clearWindows,setLevel,savePlacement,removePlacement,teaser,setTeaser,setStickSound,setStickStage,setDelivery,audition,acceptAudio,discardAudio,videoCoverageTarget,activateShotVideo,deactivateShotVideo,shotVideo,activateShotInterval,deactivateShotInterval,shotIntervals,continuityNotes,pictureReferences,openingCoverage,keyframeCoverage,externalFramePrompt,videoPrompt,approvedPictureImpact,planningBudget,load,isFullFrame,inspect,setOutputRate,retryJob,requiredReferenceList,candidateHistory,saveVisualReview,frameDestination,prepare,approveFrames,prepareAudio,restoreAudio,saveAudioMix,saveCaptionStyle,saveCaptionCues,setVoice,compile,has,approvalStatus,confirmShotMotion,approveShots,approveAllShots,preview,adjustMotion,attachLayer,analyzeLandmarks,disableMouth,approveComposition,revokeComposition,composition,saveComposition,exportSnapshot,exportVersion,applyEffectProposal:motionEffects.applyProposal,applyLibraryEffect:motionEffects.applyLibrary,removeEffect:motionEffects.remove,cancel,close,isSequencePlan};
 }
