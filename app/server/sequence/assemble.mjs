@@ -1,5 +1,5 @@
 import {cleanMovements} from '../../shared/stick/movements.mjs';
-import {castHints,storyPeople} from '../../shared/stick/hints.mjs';
+import {castHints,peopleOf} from '../../shared/stick/hints.mjs';
 import {strangersFor} from '../../shared/stick/strangers.mjs';
 import {drawsPeople,isPainted} from '../../shared/stick/build.mjs';
 import {resolveInserts,resolveProps} from '../../shared/stick/props.mjs';
@@ -170,7 +170,7 @@ export function compileShots(draft,plan,frames,{sceneId,shotId,allowAudio=false,
   }
   const timeline=assembleShots(source,prepared,{fps});
   // What a stage-drawn shot needs on its own: only the designs it uses, and the shot before it for transitions.
-  const sceneOf=new Map(source.scenes.flatMap(scene=>scene.production.shots.map(q=>[q.id,scene]))),shots=source.scenes.flatMap(scene=>scene.production.shots),all=source.stickDesigns??{},cast=(source.characters??[]).map(c=>c.identity?.id),described=castHints(source.characters),people=drawsPeople(style)?storyPeople(source.characters):null;
+  const sceneOf=new Map(source.scenes.flatMap(scene=>scene.production.shots.map(q=>[q.id,scene]))),shots=source.scenes.flatMap(scene=>scene.production.shots),all=source.stickDesigns??{},cast=(source.characters??[]).map(c=>c.identity?.id),described=castHints(source.characters),people=drawsPeople(style)?peopleOf(style,source.characters):null;
   // The place the shot is really in, by name, and the story's own words about how busy it is.
   const strangersIn=shot=>{const scene=sceneOf.get(shot.id);return strangersFor((all.models??[]).find(m=>m.id===shot.stage.place)?.name??scene?.environment,shot.title,shot.fields?.Objective,scene?.beat);};
   const stickOf=shot=>{

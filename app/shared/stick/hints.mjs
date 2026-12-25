@@ -62,6 +62,21 @@ export function storyLook(character,place=0){
     shoe:first(shoeText,dyes)??(fem?'#3a3038':'#6f4a30'),mole:/\bmole\b/.test(present),glasses:/glasses|spectacles/.test(present),beard:has(/\bbeard/),moustache:has(/moustache|mustache|bigote/),
     ...(pattern?{pattern}:{}),...(/(?:stripe|line|wrinkle|crow)[^,.;]*eye/.test(faceText)?{lines:true}:{})};
 }
+/** How Cinematic Cartoon draws the same people. A grandfather nobody described further gets a beard, a cream polo and slippers; what the story says about him wins. */
+function cinematicPeople(characters){
+  const people=storyPeople(characters);
+  for(const c of characters??[]){
+    const look=people[c.identity?.id];if(!look?.old||look.fem)continue;
+    const f=c.identity.fields??{},words=[c.name,c.description,...Object.values(f)].filter(v=>typeof v==='string').join('. '),all=(words+'. '+inEnglish(words)).toLowerCase(),told=kept(all),clothes=inEnglish(f.Clothing).toLowerCase(),grandfather=/\bgrand(?:father|pa|dad)|\blolo\b/.test(all);
+    look.slippers=/slippers?|sandals?|flip[- ]?flops?/.test(told)||grandfather&&!shoes.test(told);
+    if(grandfather&&!/beard|shaven?\b|moustache|mustache|facial hair|balbas|bigote/.test(all))look.beard=look.moustache=true;
+    if(grandfather&&!tops.test(clothes))Object.assign(look,{top:'blouse',topColor:'#e8d6ac',long:false,...(lowers.test(clothes)?{}:{lower:'trousers',lowerColor:'#5a3a2c'})});
+    if(grandfather&&!describedLook(c).hair)look.hair='#b9b4b6';
+  }
+  return people;
+}
+/** The people of a video as its style draws them. */
+export const peopleOf=(style,characters)=>style==='Cinematic Cartoon'?cinematicPeople(characters):storyPeople(characters);
 export function storyPeople(characters){
   const people=(characters??[]).flatMap((c,i)=>c.identity?.id?[{id:c.identity.id,look:storyLook(c,i),open:!detailed.test(inEnglish(c.identity.fields?.Hair).toLowerCase())}]:[]);
   // Two people of the same kind whose hair is described no further would have the same head, so the next one gets another cut.

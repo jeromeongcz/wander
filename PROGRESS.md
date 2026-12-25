@@ -2,7 +2,10 @@
 
 - People with big heads, small dark eyes, limbs in their own skin colour and real hands, edged by warm and cool light. Children, adults and grandparents, every hairstyle and piece of clothing the app knows, sitting, holding things and seen from behind.
 - It shares the painted rooms, front table, drifting camera, captions, background people and even sound level of Storytime Stickman. `isPainted(style)` now decides that in one place.
-- A beard is short and stays on the chin, clear of the ear. A skirt or dress covers the lap of somebody sitting.
+- A grandfather is drawn after the owner's picture: feathered grey hair, high forehead, nose, wrinkles, cream polo, brown trousers and slippers. What the story says about his face and clothes wins. He has no cane.
+- In a walk one arm swings in front of the body and the other behind it, so they do not cross.
+- Adults have their own proportions: a head under a third of the height, longer legs and wider shoulders. Somebody sitting faces the viewer with knees forward and hands on the thighs, and a skirt lies over the knees.
+- A beard is short and stays on the chin, clear of the ear.
 - The other eight styles draw exactly as before: 640 drawings compared with main. A frame takes 75 ms against 61 to 71 for Storytime, measured on a busy computer.
 - Checked: new tests, the type check, contact sheets looked at, and real MP4 exports in 2D and 3D compared with the preview.
 - Not checked: a whole video planned by a real AI in this style. Not made yet: rooms of its own, such as a bamboo house with a parol.

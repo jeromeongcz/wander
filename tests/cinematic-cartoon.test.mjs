@@ -4,7 +4,10 @@ import test from 'node:test';
 import {buildStage,cinematic,drawsPeople,isPainted,storytime,styles} from '../app/shared/stick/build.mjs';
 import {needsPaint} from '../app/shared/stick/paint.mjs';
 import {actionKinds} from '../app/shared/stick/stage.mjs';
-import {storyLook} from '../app/shared/stick/hints.mjs';
+import {peopleOf,storyLook,storyPeople} from '../app/shared/stick/hints.mjs';
+import {rigPose} from '../app/shared/stick/rig.mjs';
+import {actorPose} from '../app/shared/stick/motion.mjs';
+import {cinemaBody} from '../app/shared/stick/art/cinematic.mjs';
 import {cuts} from '../app/shared/stick/art/cuts.mjs';
 import {captionsOfStyle} from '../app/shared/caption-look.ts';
 import {resolveRenderingStyle} from '../app/shared/rendering-styles.ts';
@@ -45,4 +48,23 @@ test('a beard covers the jaw and is not drawn from behind',()=>{
 test('strangers in a public place are drawn like the cast',()=>{
   const busy={...designs,strangers:{count:4,activity:'walk'}},only=style=>JSON.stringify(build(stage({environment:'village',actors:[]}),1,busy,style).nodes);
   assert.ok(!only(cinematic).includes('NaN'));assert.notEqual(only(cinematic),only(storytime));
+});
+test('a grandfather nobody described gets a look of his own, and what the story says wins',()=>{
+  const lolo=(name,fields)=>[{name,identity:{id:'a',fields}}],look=(name,fields)=>peopleOf(cinematic,lolo(name,fields)).a;
+  const plain=look('Lolo Ben',{Age:'72'});assert.deepEqual([plain.beard,plain.moustache,plain.slippers,plain.top,plain.lower],[true,true,true,'blouse','trousers']);
+  const told=look('Lolo Ben',{Age:'72','Facial characteristics':'clean-shaven',Clothing:'blue t-shirt, grey shorts, black shoes'});
+  assert.deepEqual([told.beard,told.moustache,told.slippers,told.top,told.topColor,told.lower],[false,false,false,'tee','#3f74b8','shorts']);
+  assert.equal(look('Mang Ben',{Age:'70'}).beard,false);
+  for(const c of [lolo('Lola Rosa',{Age:'70'}),lolo('Ben',{Age:'30'})])assert.deepEqual(peopleOf(cinematic,c),storyPeople(c));
+  assert.deepEqual(peopleOf(storytime,lolo('Lolo Ben',{Age:'72'})),storyPeople(lolo('Lolo Ben',{Age:'72'})));
+});
+test('the hands of somebody walking swing to opposite sides of the body, whichever way they go',()=>{
+  for(const face of [1,-1]){
+    const actor={...actors[0],x:0,face},scene={duration:6,actors:[actor],actions:[{subject:'a',kind:'walk',start:0,duration:6,targetX:4*face}],cues:[],camera:'static'};let widest=0;
+    for(let t=1.5;t<4;t+=.05){
+      const {left,right,face:f}=rigPose({...actorPose(actor,scene,t),body:cinemaBody({build:1})}),bend=a=>Math.sign((a.hand[0]-a.elbow[0])-(a.elbow[0]-a.shoulder[0])*.54/.62)*Math.sign(f);
+      assert.equal(bend(left),1,'left elbow at '+t);assert.equal(bend(right),1,'right elbow at '+t);widest=Math.max(widest,Math.abs(left.hand[0]-right.hand[0]));
+    }
+    assert.ok(widest>1);
+  }
 });
