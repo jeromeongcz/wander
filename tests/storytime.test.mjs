@@ -35,6 +35,17 @@ test('every action, feeling, hairstyle and view draws with real numbers',()=>{
   }
   assert.ok(expressions.length);
 });
+test('an arm comes out at the edge of its sleeve, and a sleeve in front of the body is shown there',()=>{
+  const people={a:{...storyLook({name:'A'}),topColor:'#d5a64e'}},one=(actions,t)=>flatten(build(stage({environment:'stage',actors:[{...actors[0],x:0}],actions}),t,{...designs,people}).nodes).filter(({n})=>n.kind==='art');
+  const paths=(x,out=[])=>{if(Array.isArray(x))x.forEach(i=>paths(i,out));else if(x&&typeof x==='object'){if(x.d)out.push(x);if(x.g)paths(x.g,out);}return out;},nums=d=>d.match(/-?[\d.]+/g).map(Number);
+  const read=nodes=>nodes.flatMap(({n,z})=>paths(n.items).map(p=>({...p,z}))),sleevesOf=all=>all.filter(p=>p.f&&/^M\S+ \S+ L\S+ \S+ Q\S+ \S+ \S+ \S+ L\S+ \S+ Q\S+ \S+ \S+ \S+ Z$/.test(p.d)&&nums(p.d).length===16-2);
+  const armsOf=all=>all.filter(p=>p.w===.105);
+  const rest=read(one([],1)),arms=armsOf(rest),sleeves=sleevesOf(rest);assert.equal(arms.length,2);assert.equal(sleeves.length,2);
+  arms.forEach((arm,i)=>{const [x,y]=nums(arm.d),s=nums(sleeves[i].d),end=[(s[2]+s[6])/2,(s[3]+s[7])/2],from=[(s[0]+s[8])/2,(s[1]+s[9])/2],along=(px,py)=>((px-from[0])*(end[0]-from[0])+(py-from[1])*(end[1]-from[1]))/((end[0]-from[0])**2+(end[1]-from[1])**2);assert.ok(along(x,y)>=1,'the arm starts over the cloth');assert.ok(Math.hypot(x-end[0],y-end[1])<.1,'the arm left its sleeve');});
+  // Walking to the right: one arm is in front with its sleeve, the far one is behind the body.
+  const walk=read(one([{subject:'a',kind:'walk',start:0,duration:3,targetX:3}],1.1)),depth=armsOf(walk).map(p=>p.z).sort((a,b)=>a-b),cloth=sleevesOf(walk).map(p=>p.z).sort((a,b)=>a-b);
+  assert.ok(depth[1]-depth[0]>.03);assert.ok(Math.abs(cloth[1]-depth[1])<1e-6);assert.ok(cloth[0]<depth[1]);
+});
 test('things to look at bring the table to the front, and only then',()=>{
   assert.equal(table(build(stage())),undefined);
   const nodes=flatten(build(stage({props:[cup]})).nodes),at=table({nodes:build(stage({props:[cup]})).nodes});
