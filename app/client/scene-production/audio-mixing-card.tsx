@@ -8,6 +8,7 @@ import {MusicPicker,type MixAsset,type MixUpload} from './audio-mixing-picker.ts
 import {ClipSelection,type ClipDraft} from './audio-mixing-clip.tsx';
 import {mixAudio,mixMime} from './mix-files.ts';
 import {RenameAudio} from './rename-audio.tsx';
+import {IntroAudio} from './intro-audio.tsx';
 import {BackgroundMusic,type MusicTrack} from './background-music.tsx';
 import type {Production} from './use-production.ts';
 import type {SavedPlacement} from './production-types.ts';
@@ -27,10 +28,11 @@ export function AudioMixingCard({production}:{production:Production}){
     try{
       const list=(await request<(MixAsset&{mime:string;status:string;kind:string;role:string})[]>('/audio-production/library')).filter(a=>a.kind==='audio'&&a.status==='ready'&&a.role!=='sample');
       // Single spoken sentences come last, below what is usually looked for here.
-      if(live.current){setAssets(list.filter(a=>mixAudio.includes(a.mime)).sort((a,b)=>Number(a.role==='generated')-Number(b.role==='generated')));setUnusable(list.filter(a=>!mixAudio.includes(a.mime)).map(a=>a.name));}
+      if(live.current){setAssets(list.filter(a=>mixAudio.includes(a.mime)).map(a=>({...a,spoken:a.role==='generated'})).sort((a,b)=>Number(a.spoken)-Number(b.spoken)));setUnusable(list.filter(a=>!mixAudio.includes(a.mime)).map(a=>a.name));}
     }
     catch(e){if(live.current)setProblem(e instanceof Error?e.message:'Your saved audio could not be read.');}
   };
+  useEffect(()=>{void load();},[]);
   if(!sheet)return null;
   // One after another: the server takes a single file at a time, and each keeps its own result.
   const upload=(files:File[])=>{
@@ -69,12 +71,13 @@ export function AudioMixingCard({production}:{production:Production}){
   const hear=()=>act('Assembling preview','/preview',{all:!(scene||shot),sceneId:scene||undefined,shotId:shot||undefined,fps:production.fps,visualOnly:true},true);
   const change=async(name:string,path:string,body:unknown)=>{const open=!!preview,ok=await act(name,path,body);if(ok&&open)await hear();return ok;};
   const save=async(draft:ClipDraft)=>{const ok=await change(draft.id?'Saving audio placement':'Adding audio placement','/audio-placement',draft);if(ok)setEditing(null);return ok;};
-  const working=uploads.find(u=>u.state==='sending'||u.state==='extracting'),flagged=all.filter(p=>p.problems.length).length,count=all.length+(music?1:0);
+  const working=uploads.find(u=>u.state==='sending'||u.state==='extracting'),flagged=all.filter(p=>p.problems.length).length,intro=sheet.intro??null,count=all.length+(music?1:0);
   const changeMusic=(next:MusicTrack|null)=>{setMusic(next);void reload().then(()=>{if(preview)void hear();}).catch(e=>setProblem((e as Error).message));};
-  return <details className="audio-group audio-mixing" aria-label="Audio Mixing" open={count>0||undefined}>
-    <summary><i className="audio-group-icon" aria-hidden="true"><ListMusic size={17}/></i><strong>Audio Mixing</strong><span>{count?`${count} ${count===1?'placement':'placements'}${flagged?` · ${flagged} to fix`:''}`:'Nothing added'}</span></summary>
+  return <details className="audio-group audio-mixing" aria-label="Audio Mixing" open={count>0||!!intro||undefined}>
+    <summary><i className="audio-group-icon" aria-hidden="true"><ListMusic size={17}/></i><strong>Audio Mixing</strong><span>{[intro&&'Intro',count&&`${count} ${count===1?'placement':'placements'}`,flagged&&`${flagged} to fix`].filter(Boolean).join(' · ')||'Nothing added'}</span></summary>
     <small className="muted">Lay music or sound over the whole video, a scene or a shot. It plays together with narration and everything else, at the volume you set.</small>
     {problem&&<p role="alert" className="error">{problem}</p>}
+    <IntroAudio key={intro?.assetId??'none'} intro={intro} usual={sheet.usualIntro??null} assets={assets} busy={busy} over={intro?all.filter(p=>p.scope==='all'&&p.start<(intro.seconds??0)-1):[]} onSave={body=>change('Saving intro audio','/intro-audio',body)}/>
     {(music||relevant.length>0)&&<ul className="mix-list">{music&&<BackgroundMusic key={music.id} projectId={project.id} track={music} busy={busy} onChange={changeMusic}/>}{relevant.map(p=>{
       const length=p.sourceEnd-p.sourceStart;
       return <li key={p.id} data-flagged={p.problems.length>0||undefined} aria-label={`${p.assetName??'Missing audio'}, ${place(p)}`}>
@@ -90,7 +93,7 @@ export function AudioMixingCard({production}:{production:Production}){
       </li>;})}</ul>}
     {all.length>relevant.length&&<small className="muted">{all.length-relevant.length} more in other scenes and shots. Choose All scenes to see every one.</small>}
     <div className="audio-cue-actions"><button type="button" className="primary" disabled={busy||!sheet.shots.length} onClick={()=>open()}><Plus size={15} aria-hidden="true"/> Add / upload music</button>
-      {count>0&&<button type="button" disabled={busy} onClick={()=>void hear()}><Play size={14} aria-hidden="true"/> Preview the mix</button>}</div>
+      {(count>0||intro)&&<button type="button" disabled={busy} onClick={()=>void hear()}><Play size={14} aria-hidden="true"/> Preview the mix</button>}</div>
     {!picking&&working&&<Progress label={(working.state==='extracting'?'Taking the sound from ':'Uploading ')+working.name} done={working.done} total={working.total}/>}
     {picking&&<Popup title={picking.replace?'Replace audio':'Add music'} className="mix-popup" onClose={()=>setPicking(null)}><MusicPicker assets={assets} unusable={unusable} uploads={uploads} problem={problem} onFiles={upload} onPick={pick} onRenamed={()=>Promise.all([load(),reload()])}/></Popup>}
     {editing&&<Popup title={editing.draft.id?'Edit audio placement':'Choose the part to use'} className="mix-popup" onClose={()=>setEditing(null)}>

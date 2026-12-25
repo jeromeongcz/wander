@@ -435,6 +435,7 @@ export function createAutopilot({store,creative,sequences,shotLook,teaserPick,ex
     store.tx(()=>{
       // The old name is only a placeholder: the AI names the new version, so the two can be told apart.
       run('INSERT INTO projects (id,title,format,kind,premise,step,updated,title_custom) VALUES (?,?,?,?,?,0,?,0)',next,p.title,p.format,p.kind,p.premise,Date.now());
+      sequences.startIntro(next);
       creative.initialize(next,{...config,details:{...config.details,fields:{...config.details?.fields,'Production plan format':'Sequences'}}});
     });
     return {id:next,...start(next,{...body,budget:estimate(next).budget})};

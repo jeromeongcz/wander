@@ -41,7 +41,7 @@ export async function runChecks({base,format,fps,scenes,step,pictures=false}:Wor
     }catch{findings.push({...at,line:'plays',text:'The recording for '+cue.title+' could not be opened.'});}
     done++;
   }
-  for(const id of new Set((pictures?[]:fresh.placements??[]).map(p=>p.assetId))){const file=await fetch(media(id),{headers:{range:'bytes=0-1'}}).catch(()=>null);if(!file?.ok)findings.push({line:'plays',tab:'Audio',text:'A music file in Audio Mixing could not be opened.'});}
+  for(const id of new Set(pictures?[]:[...(fresh.placements??[]),...(fresh.intro?[fresh.intro]:[])].map(p=>p.assetId))){const file=await fetch(media(id),{headers:{range:'bytes=0-1'}}).catch(()=>null);if(!file?.ok)findings.push({line:'plays',tab:'Audio',text:'A music file in Audio Mixing could not be opened.'});}
   if(!voices.length)skipped.voice='No recordings to listen to yet.';
   if(!voices.some(a=>a.hasAudio))skipped.readable=skipped.captions='Waits for approved recordings';
   return {signature:checkSignature(fresh as unknown as CheckSheet),at:Date.now(),findings,skipped};
