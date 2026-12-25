@@ -58,6 +58,8 @@ export function validateRecords(store,data,manifest){
   if(data.missingFiles!==undefined&&(!Array.isArray(data.missingFiles)||data.missingFiles.some(p=>!contentPath(p))))throw new TransferError(422,'Package records are incompatible.');
   for(const [table,spec]of Object.entries(data.tables)){
     const own=Object.hasOwn(current.tables,table)?current.tables[table]:null;
+    // A database keeps the empty tables of features that were removed. They hold nothing to bring over.
+    if(!own&&Array.isArray(spec?.rows)&&!spec.rows.length){delete data.tables[table];continue;}
     if(!own||!Object.hasOwn(TABLE_MODULE,table))throw new TransferError(422,NEWER);
     if(!spec||!Array.isArray(spec.rows)||!Array.isArray(spec.columns)||new Set(spec.columns).size!==spec.columns.length||spec.columns.some(c=>typeof c!=='string'))throw new TransferError(422,'Package schema differs from this WanderHub version.');
     if(spec.columns.some(c=>!own.columns.includes(c)))throw new TransferError(422,NEWER);

@@ -11,20 +11,21 @@ export const quote=name=>'"'+String(name).replaceAll('"','""')+'"';
 export const stable=value=>JSON.stringify(value);
 export function snapshotRecords(store){
   const coverage=inspectTables(store);if(coverage.unknown.length)throw new TransferError(409,'Unclassified persistent tables: '+coverage.unknown.join(', '));
-  const tables={};let count=0,bytes=0;
+  const tables={};
   for(const {name}of coverage.tables){if(name==='heavy_lock')continue;const columns=store.all('PRAGMA table_info('+quote(name)+')');const pk=columns.filter(c=>c.pk).sort((a,b)=>a.pk-b.pk).map(c=>c.name);
     if(!pk.length)throw new TransferError(409,'Table has no portable identity: '+name);
-    const rows=store.all('SELECT * FROM '+quote(name));count+=rows.length;bytes+=Buffer.byteLength(stable(rows));
-    if(count>100_000||bytes>128*1024**2)throw new TransferError(413,'Workspace records exceed V1 limits (100,000 rows / 128 MiB).');
-    tables[name]={columns:columns.map(c=>c.name),pk,rows};
+    tables[name]={columns:columns.map(c=>c.name),pk,rows:store.all('SELECT * FROM '+quote(name))};
   }return {schemaVersion:store.get('PRAGMA user_version').user_version,tables};
 }
 export function nodesFor(data){const nodes=[];
   for(const [table,spec]of Object.entries(data.tables))for(const row of spec.rows){const identity=spec.pk.map(k=>row[k]);const key=table+':'+createHash('sha256').update(stable(identity)).digest('hex');nodes.push({key,table,row,pk:spec.pk,dependencies:new Set()});}
   return nodes;
 }
-const tokens=value=>{const out=new Set();let count=0;function visit(v,depth=0){if(depth>64||++count>500_000)throw new TransferError(413,'Structured record exceeds dependency scan limits.');if(typeof v==='string'){out.add(v);for(const m of v.matchAll(/[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}/gi))out.add(m[0]);if(/^[\[{]/.test(v)){let parsed;try{parsed=JSON.parse(v);}catch{return;}visit(parsed,depth+1);}}else if(Array.isArray(v))v.forEach(x=>visit(x,depth+1));else if(v&&typeof v==='object')Object.values(v).forEach(x=>visit(x,depth+1));}visit(value);return out;};
-export function contentIdentityTokens(data){const out=new Set();for(const spec of Object.values(data.tables))for(const row of spec.rows)for(const [key,v]of Object.entries(row))if(typeof v==='string'){if(v&&(key==='id'||key.endsWith('_id')||spec.pk.includes(key)))out.add(v);for(const m of v.matchAll(/[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}/gi))out.add(m[0]);}return out;}
+const UUID=/^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/i;
+/** Every record ID inside a text. It looks for the dashes first: matching a whole ID at each letter took minutes on large backups. */
+function addIds(text,out){for(const m of text.matchAll(/-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-/gi)){const id=text.slice(Math.max(0,m.index-8),m.index+28);if(UUID.test(id))out.add(id);}}
+const tokens=value=>{const out=new Set();let count=0;function visit(v,depth=0){if(depth>64||++count>500_000)throw new TransferError(413,'Structured record exceeds dependency scan limits.');if(typeof v==='string'){out.add(v);addIds(v,out);if(/^[\[{]/.test(v)){let parsed;try{parsed=JSON.parse(v);}catch{return;}visit(parsed,depth+1);}}else if(Array.isArray(v))v.forEach(x=>visit(x,depth+1));else if(v&&typeof v==='object')Object.values(v).forEach(x=>visit(x,depth+1));}visit(value);return out;};
+export function contentIdentityTokens(data){const out=new Set();for(const spec of Object.values(data.tables))for(const row of spec.rows)for(const [key,v]of Object.entries(row))if(typeof v==='string'){if(v&&(key==='id'||key.endsWith('_id')||spec.pk.includes(key)))out.add(v);addIds(v,out);}return out;}
 /** Preserve original IDs/JSON/fingerprints. Resolve FK-shaped and embedded identity links, plus explicit ownership histories. */
 export function selectRecords(data,{kind,selection,ids=[],modules=MODULE_IDS}){
   if(!['projects','discovery','workspace'].includes(kind)||!['all','specific'].includes(selection)||!Array.isArray(ids)||ids.some(id=>typeof id!=='string')||!Array.isArray(modules)||modules.some(m=>!MODULE_IDS.includes(m)))throw new TransferError(400,'Invalid transfer selection.');

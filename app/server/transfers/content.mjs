@@ -6,7 +6,7 @@ import {join} from 'node:path';
 import {createGlobalJobs} from '../audio-production/jobs.mjs';
 import {snapshotRecords,selectRecords,captureBrowser,contentIdentityTokens} from './records.mjs';
 import {MODULE_IDS,workspacePolicy,inspectTables,holdsContent} from './registry.mjs';
-import {TransferError,portablePath,PACKAGE_LIMIT} from './package.mjs';
+import {TransferError,portablePath,PACKAGE_LIMIT,RECORDS_LIMIT} from './package.mjs';
 import {sha256,copyChecked,writePackage,readPackage} from './archive.mjs';
 
 import {inspectWorkspace} from './inspection.mjs';
@@ -21,7 +21,7 @@ export function createContentTransfers({store,dir,publish=()=>{},isWriting=()=>f
   const base=join(dir,'transfers'), jobs=createGlobalJobs({store,publish}),active=new Map(),pendingUploads=new Map();let closed=false, needsRestart=false;
   const note=(id,title,detail)=>store.run('INSERT INTO notices VALUES (?,?,?,?,?,0)',randomUUID(),id,title,detail,Date.now());
   function busy(){return [...active.keys()].some(id=>store.get('SELECT state FROM jobs WHERE id=?',id)?.state==='running');}
-  function ensureIdle(){if(recoveryRequired)throw new RecoveryRequiredError();if(needsRestart)throw new TransferError(409,'Restart WanderHub to use the restored workspace.');if(closed)throw new TransferError(503,'Transfers are shutting down.');if(isWriting()||busy()||['jobs','creative_jobs','export_jobs','discovery_jobs','dna_jobs'].some(t=>store.get("SELECT 1 FROM sqlite_master WHERE name=?",t)&&store.get('SELECT 1 FROM "'+t+'" WHERE state IN (\'running\',\'queued\') LIMIT 1')))throw new TransferError(409,'Wait for running or queued jobs to finish before transferring content.');}
+  function ensureIdle(){if(recoveryRequired)throw new RecoveryRequiredError();if(needsRestart)throw new TransferError(409,'Restart WanderHub to use the restored workspace.');if(closed)throw new TransferError(503,'Transfers are shutting down.');if(isWriting()||busy()||['jobs','creative_jobs','export_jobs','discovery_jobs','dna_jobs','autopilot_runs'].some(t=>store.get("SELECT 1 FROM sqlite_master WHERE name=?",t)&&store.get('SELECT 1 FROM "'+t+'" WHERE state IN (\'running\',\'queued\') LIMIT 1')))throw new TransferError(409,'Wait for running or queued jobs to finish before transferring content.');}
   const stage=(id,label,done=0,total=1)=>jobs.stageJob(id,label,done,total);
   function launch(name,kind,direction,work){
     ensureIdle();const id=jobs.startJob(name,'Preparing transfer',1),controller=new AbortController(),task={controller,promise:null};active.set(id,task);
@@ -62,7 +62,8 @@ export function createContentTransfers({store,dir,publish=()=>{},isWriting=()=>f
       const missingFiles=[];for(const path of needed)if(!await lstat(join(dir,path)).catch(e=>{if(e.code==='ENOENT')return null;throw e;})){missingFiles.push(path);needed.delete(path);}
       const metadata={...selected.data,selection:{kind:body.kind,selection:body.selection,ids:body.ids??[],modules:body.modules??[]},browser,roots:selected.roots,...(missingFiles.length?{missingFiles}:{}),
         exclusions:['Connection credentials and installed software/model binaries stay on their device.','Working render files, previous transfer packages and emergency database copies are not nested in portable backups.']};
-      const payload=Buffer.from(JSON.stringify(metadata));if(payload.length>128*1024**2)throw new TransferError(413,'Records and browser state exceed the 128 MiB payload limit.');await writeFile(join(root,'data','records.json'),payload,{mode:0o600});
+      let payload;try{payload=Buffer.from(JSON.stringify(metadata));}catch(e){if(!(e instanceof RangeError))throw e;}
+      if(!payload||payload.length>RECORDS_LIMIT||selected.nodes.length>100_000)throw new TransferError(413,'This is too much for one package (up to 400 MB of records, or 100,000 of them). Export fewer projects at a time.');await writeFile(join(root,'data','records.json'),payload,{mode:0o600});
       const files=[{path:'data/records.json',bytes:payload.length,sha256:sha256(payload),module:'system'}];
       let done=0;for(const path of needed){signal.throwIfAborted();portablePath(path);stage(id,'Copying content',done,needed.size||1);
         const space=await statfs(dir),size=(await lstat(join(dir,path))).size;if(size+1024**2>space.bavail*space.bsize)throw new TransferError(413,'Not enough disk space to stage this export.');const info=await copyChecked(join(dir,path),join(root,path),{signal});files.push({path,...info,module:workspacePolicy(path).module});done++;}
@@ -90,7 +91,7 @@ export function createContentTransfers({store,dir,publish=()=>{},isWriting=()=>f
       const file=join(temp,'incoming.wanderhub'),handle=await import('node:fs/promises').then(fs=>fs.open(file,'wx',0o600));let received=0;
       try{const limit=PACKAGE_LIMIT,available=await statfs(dir);for await(const chunk of req){signal.throwIfAborted();received+=chunk.length;if(received>limit||received>available.bavail*available.bsize/2)throw new TransferError(413,'Package exceeds the upload limit or available disk space.');await handle.writeFile(chunk);stage(id,'Receiving package',received,Number(req.headers['content-length'])||null);}await handle.sync();}finally{await handle.close();}
       stage(id,'Checking package checksums');signal.throwIfAborted();const unpacked=join(temp,'unpacked');await mkdir(unpacked);const manifest=await readPackage(file,unpacked,{signal});
-      const entry=manifest.files.find(f=>f.path==='data/records.json');if(!entry||entry.bytes>128*1024**2)throw new TransferError(422,'Package record payload is missing or too large.');
+      const entry=manifest.files.find(f=>f.path==='data/records.json');if(!entry||entry.bytes>RECORDS_LIMIT)throw new TransferError(422,'Package record payload is missing or too large.');
       let data;try{data=JSON.parse(await readFile(join(unpacked,'data','records.json'),'utf8'));}catch{throw new TransferError(422,'Invalid package records.');}validateRecords(store,data,manifest);signal.throwIfAborted();
       if(!['projects','discovery','workspace'].includes(manifest.kind))throw new TransferError(422,'Unsupported content package.');
       saved=join(base,'upload-'+id);await rename(unpacked,saved);signal.throwIfAborted();store.run('INSERT INTO transfer_uploads VALUES (?,?,?)',id,JSON.stringify(manifest),Date.now());recorded=true;

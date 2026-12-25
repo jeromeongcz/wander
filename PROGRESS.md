@@ -1,3 +1,14 @@
+## 2026-12-25: Backups open on a new computer, and five more fixes from the code review (merged 2026-12-25)
+
+- A backup or project export from a database that still has an empty table of a removed feature (`sequence_subject_masks`) was refused on a new installation as "made by a newer version". Such empty tables are now left out. Unknown tables that hold something are still refused.
+- The size limit counts only what is exported, not the whole workspace, and is 400 MB of records instead of 128 MiB. The search for record IDs is much faster, so a large backup holds the app for less time.
+- No export, backup or restore starts while Create with AI is making a video.
+- One damaged saved plan no longer stops the app from starting. That project says so, and the others open.
+- Creative Studio keeps unsaved plan edits when the brief is saved but the plan is refused.
+- A recording that is missing or cannot be read no longer closes Scene Production. The shot names the line to record again, and its pictures still play.
+- Checked: a new test for each, the type check, and a copy of the real workspace (10 projects, 446 media files) backed up and restored into an empty one. Merged at the user's request before the related older tests had finished. Not checked: the full test suite, Mac.
+- Known: a complete backup of about 50 large projects still holds the app for several seconds. A damaged project's own Scene Production request still fails; the app shows its damaged-plan message instead.
+
 ## 2026-12-25: A ninth artwork style, Cinematic Cartoon (on feature/cinematic-cartoon)
 
 - People with big heads, small dark eyes, limbs in their own skin colour and real hands, edged by warm and cool light. Children, adults and grandparents, every hairstyle and piece of clothing the app knows, sitting, holding things and seen from behind.
