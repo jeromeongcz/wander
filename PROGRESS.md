@@ -1,3 +1,11 @@
+## 2026-12-25: Tabs and filters on Projects (merged 2026-12-25)
+
+- Projects has three tabs: In progress, For Review and All. The chosen tab is remembered on this computer; All opens first.
+- For Review: every shot is approved, so the whole video can be watched, and there is no up-to-date export yet. In progress: everything still being made, also while Create with AI or an export is running. A finished video, exported and not changed since, is only under All. A video changed after its export goes back to In progress, or to For Review once its shots are approved again.
+- Filters by name and by date (from and to) work inside the chosen tab, with one button to clear them. The date is the last update, the one on the card; the app does not keep a creation date.
+- A message says when a tab is empty or nothing matches. Hidden cards keep their covers, so nothing is drawn again while typing.
+- Checked: in the browser at 1280, 390 and 320 px: tabs by keyboard, filters, clearing, the messages, and open, edit and delete on a filtered card; the real project list, read only; types; 2 new tests.
+- Not checked: Create with AI and Recreate with AI pressed inside a tab. A recreated project starts under In progress, so it does not show while For Review is open.
 ## 2026-12-25: Video Production plays the newest approved shots (merged 2026-12-25)
 
 - After a new voice was recorded and every shot approved again, Video Production kept playing the last approved video, with the old voice, until Approve composition was pressed. It now plays the newest shots as soon as every shot is approved. This covers every change to a shot, not only voices.
