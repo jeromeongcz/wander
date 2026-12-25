@@ -1,3 +1,14 @@
+## 2026-12-25: Trim audio in Assets and in Audio Mixing (not merged)
+
+- Assets, Audio: every ready sound has a Trim button. It opens the waveform: drag the two ends, or type the times, listen, and save the part as a new file. The original is never changed. The same list in Audio Production has it too.
+- Audio Mixing: the MP3s to choose from have the same Trim button. A placed song could already be cut, under Edit; that button now says "Trim and edit", also for the background music.
+- An MP3 stays an MP3, so a trimmed song can be used in Audio Mixing and by Create with AI. Everything else becomes a WAV.
+- A trimmed copy stays when its original is deleted. A trimmed AI voice stays marked as AI, also then, and cannot be used as a voice reference.
+- The waveform with its two ends is now one component, used by Assets and Audio Mixing.
+- Checked: 136 related tests passed and 9 that cannot run on Windows were skipped; browser tests of both screens at phone width, one as a phone that ignores volume; types.
+- Not checked: a real phone, a very long recording, the full test suite, Mac.
+- Known: background music added by Create with AI is still cut by typing the start and end, without a waveform.
+
 ## 2026-12-25: The camera shows the named person, feelings last, and wrong actions are repaired (merged 2026-12-25)
 
 - The camera shows the person the plan names. The AI often wrote a name or a phrase ("mukha ni Mercy") where an ID belongs, and the camera then showed whoever stood first. New plans get the ID. In saved plans only a close or over-the-shoulder picture of the wrong person is put right; every other shot keeps its approval.
