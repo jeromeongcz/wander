@@ -22,6 +22,6 @@ test('undesigned characters are named, and a faulty design says what is wrong an
   assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
   if(process.env.ACCEPT_OUT)await page.screenshot({path:process.env.ACCEPT_OUT+'/references-390.png',fullPage:true});
   await tile.getByRole('button',{name:'Fix with AI'}).click();
-  await page.getByText(/A change request also sends the current design/).waitFor();
+  await page.getByText(/Adjust also sends the current design; Redraw does not/).waitFor();
   assert.deepEqual(errors,[]);
 });
