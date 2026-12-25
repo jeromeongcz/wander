@@ -4,6 +4,7 @@ import {DrawnCover} from '../drawn-cover.tsx';
 import {SequenceComposition} from '../sequence-composition.tsx';
 import {SequencePlayer} from './sequence-player.tsx';
 import {TeaserCard} from './teaser-card.tsx';
+import {NarratorSoundCard} from './narrator-sound-card.tsx';
 import {ProductionDialogs} from './production-dialogs.tsx';
 import type {Production} from './use-production.ts';
 import './video-stage.css';
@@ -38,6 +39,7 @@ export function VideoStage({production}:{production:Production}){
           </div>
           <div className="vp-side">
             <TeaserCard production={production}/>
+            <NarratorSoundCard production={production}/>
             <details className="soft-details vp-options"><summary><SlidersHorizontal size={15} aria-hidden="true"/> Options</summary><div className="form">
               <label>Output frame rate<select aria-label="Output frame rate" value={fps} disabled={!!work} onChange={e=>void act('Revalidating shots','/output-rate',{fps:Number(e.target.value)})}><option value={24}>24 fps</option><option value={30}>30 fps</option></select></label>
               <label>Play one shot<select aria-label="Shot" disabled={!!work} value={shot} onChange={e=>{setShot(e.target.value);setPreview(null);}}><option value="">All shots</option>

@@ -200,7 +200,7 @@ export async function start({port=4318, dir=join(mainDir,'workspace'), developme
   const timeline=createTimeline({store,publish});
   const publishKits=createPublish({store,publish,dir});
   let sequences;
-  const sequenceProvider={has:(...a)=>sequences.has(...a),approvalStatus:(...a)=>sequences.approvalStatus(...a),exportSnapshot:(id,opts)=>sequences.exportSnapshot(id,opts),exportVersion:(id,scene,opts)=>sequences.exportVersion(id,scene,null,opts?.fps),sameMaster:(id,scene,made)=>sequences.sameMaster(id,scene,made),approveComposition:(id,fps)=>sequences.approveComposition(id,fps),revokeComposition:id=>sequences.revokeComposition(id)};
+  const sequenceProvider={has:(...a)=>sequences.has(...a),approvalStatus:(...a)=>sequences.approvalStatus(...a),exportSnapshot:(id,opts)=>sequences.exportSnapshot(id,opts),prepareExport:(id,opts)=>sequences.prepareExport(id,opts),exportVersion:(id,scene,opts)=>sequences.exportVersion(id,scene,null,opts?.fps),sameMaster:(id,scene,made)=>sequences.sameMaster(id,scene,made),approveComposition:(id,fps)=>sequences.approveComposition(id,fps),revokeComposition:id=>sequences.revokeComposition(id)};
   const gates=createGates({store,publish,creative,motion,timeline,sequences:sequenceProvider});
   const music=createMusic({store,media});
   const audioSources=createAudioSources({store,media,publish});
@@ -1053,6 +1053,9 @@ export async function start({port=4318, dir=join(mainDir,'workspace'), developme
       const body=await jsonBody(req,80_000);if(fixesRoute[2]==='/cancel')return reply(res,200,autopilot.fixes.cancel(fixesRoute[1]));
       return fixesRoute[2]?reply(res,200,autopilot.fixes.undo(fixesRoute[1],body)):reply(res,202,autopilot.fixes.start(fixesRoute[1],body));
     }
+    const narratorRoute=idRoute('projects','/narrator-sound(/sample)?').exec(p);
+    if(narratorRoute&&method==='GET'&&!narratorRoute[2])return reply(res,200,sequences.narratorSound(narratorRoute[1]));
+    if(narratorRoute&&method==='POST'){const body=await jsonBody(req,1_000);return reply(res,200,await (narratorRoute[2]?sequences.narratorSample:sequences.setNarratorSound)(narratorRoute[1],body));}
     const lookRoute=idRoute('projects','/shot-look').exec(p);
     if(method==='GET'&&lookRoute)return reply(res,200,shotLook.list(lookRoute[1]));
     if(method==='POST'&&lookRoute)return reply(res,202,shotLook.start(lookRoute[1],await jsonBody(req,24_000_000)));
@@ -1085,7 +1088,7 @@ export async function start({port=4318, dir=join(mainDir,'workspace'), developme
       if(seqAction[2]==='landmarks')return reply(res,202,sequences.analyzeLandmarks(seqAction[1],body));
       if(seqAction[2]==='disable-mouth')return reply(res,200,sequences.disableMouth(seqAction[1],body));
       if(seqAction[2]==='attach-layer')return reply(res,200,sequences.attachLayer(seqAction[1],body));
-      if(seqAction[2]==='preview')return reply(res,200,sequences.preview(seqAction[1],body));
+      if(seqAction[2]==='preview')return reply(res,200,await sequences.play(seqAction[1],body));
       if(seqAction[2]==='caption-style')return reply(res,200,sequences.saveCaptionStyle(seqAction[1],body));
       if(seqAction[2]==='caption-fit')return reply(res,200,sequences.fitCaptions(seqAction[1]));
       if(seqAction[2]==='caption-cues')return reply(res,200,sequences.saveCaptionCues(seqAction[1],body));

@@ -1,3 +1,10 @@
+## 2026-12-25: The narrator can have a distinct sound (merged 2026-12-25)
+
+- Video Production has Narrator sound: Natural, Warm, Deep, Light, Old radio and Memory (a soft echo). Hear plays the video's own first narration line in that sound.
+- The choice covers every narration line in the whole video, in the preview and in exports. Dialogue stays as it is. The recordings, their timing and every approval are kept, and Natural brings the plain recordings back.
+- It works on copies made on this computer, brought back to about the same loudness. A line recorded later gets its copy at the next preview or export. A finished export made with another sound counts as out of date.
+- Checked: on a private copy of a real story (24 narration lines) at desktop and phone size; the plan of a queued export, which was not rendered; types; 2 new tests; 65 related tests.
+- Known: changing the sound of 24 lines took 11 to 57 seconds while this computer was also busy exporting. Previews in Scene Production play the plain recording. No video was exported.
 ## 2026-12-25: Video Production plays the newest approved shots (merged 2026-12-25)
 
 - After a new voice was recorded and every shot approved again, Video Production kept playing the last approved video, with the old voice, until Approve composition was pressed. It now plays the newest shots as soon as every shot is approved. This covers every change to a shot, not only voices.
