@@ -17,6 +17,18 @@ test('Assets shares saved voice profiles with Audio Production',async t=>{
  assert.equal((await f.get('/audio-production/profiles')).body.length,1,'navigation does not duplicate the profile');
  assert.deepEqual(errors,[]);assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=390));
 });
+test('Add audio is on every tab, uploads the file and shows it among the recordings',async t=>{
+ const f=await app(t),browser=await chromium.launch({executablePath:process.env.WANDERER_BROWSER,args:['--no-sandbox']});t.after(()=>browser.close());
+ const page=await browser.newPage({viewport:{width:390,height:844}}),errors=[];page.on('pageerror',e=>errors.push(e.message));const shot=async name=>{if(process.env.ACCEPT_OUT)await page.screenshot({path:process.env.ACCEPT_OUT+'/add-audio-'+name+'.png'});};
+ await page.goto(f.url());await page.getByRole('navigation',{name:'Main navigation'}).getByRole('button',{name:'Assets',exact:true}).click();await page.getByRole('tablist',{name:'Asset categories'}).getByRole('tab',{name:'Audio',exact:true}).click();
+ const assets=page.getByRole('region',{name:'Audio assets',exact:true}),add=async file=>{const chooser=page.waitForEvent('filechooser');await assets.getByRole('button',{name:'Add audio',exact:true}).click();await (await chooser).setFiles(file);},tab=name=>assets.getByRole('tab',{name,exact:true});
+ for(const name of ['Cloned voices','Recordings & audio','Reference samples','Generated audio','Voice profiles']){await tab(name).click();assert.ok(await assets.getByRole('button',{name:'Add audio',exact:true}).isEnabled(),name);}
+ await shot('phone');const wav={name:'Awit.wav',mimeType:'audio/wav',buffer:wavOf([['tone',3]])};await add(wav);
+ await assets.getByText('“Awit.wav” was added.').waitFor();assert.equal(await tab('Recordings & audio').getAttribute('aria-selected'),'true');await assets.locator('details.audio-entry').filter({hasText:'Awit.wav'}).waitFor();
+ assert.equal((await f.get('/audio-production/library')).body.length,1,'uploaded once');await shot('added');await page.setViewportSize({width:1100,height:800});await shot('desktop');await page.setViewportSize({width:390,height:844});
+ await add(wav);await assets.getByText(/already in the library/).waitFor();await add({name:'notes.txt',mimeType:'text/plain',buffer:Buffer.from('hello')});await assets.getByText(/Choose an audio file/).waitFor();
+ assert.equal((await f.get('/audio-production/library')).body.length,1);assert.deepEqual(errors,[]);assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=390));
+});
 test('a sound in Assets is trimmed on its waveform into a new file',async t=>{
  const f=await app(t),browser=await chromium.launch({executablePath:process.env.WANDERER_BROWSER,args:['--no-sandbox','--autoplay-policy=no-user-gesture-required']});t.after(()=>browser.close());
  const page=await browser.newPage({viewport:{width:390,height:844}}),errors=[];page.on('pageerror',e=>errors.push(e.message));

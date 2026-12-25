@@ -1,3 +1,9 @@
+## 2026-12-25: Add audio is on every tab of Assets > Audio (merged 2026-12-25)
+
+- Assets > Audio has an Add audio button at the top. Before, adding a file was only possible inside Recordings & audio, while the page opens on Voice profiles.
+- It takes a recording, music or a video, opens Recordings & audio and shows the upload there. It uses the same upload, limits and checks as before; the old button inside the list is gone, so there is one place to add.
+- Checked: in the browser at phone and desktop size: the button on all five tabs, one upload saved once, the same file twice and a text file both refused with a reason; types; the 3 browser tests of this page.
+- Known: four older browser tests (audio library, analysis, engine, voices) look for an "Audio Intelligence" page that is no longer in the app. Two were run on main and stop there without this change too.
 ## 2026-12-25: One button fixes every caption that flashes by (merged 2026-12-25)
 
 - "Captions stay long enough to read" in the shot check has a Fix All button. Before, each caption had to be opened and changed by hand.
