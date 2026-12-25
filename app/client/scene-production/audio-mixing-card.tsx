@@ -6,25 +6,29 @@ import {Popup} from '../popup.tsx';
 import {timeText,type Placement,type PlacementScope} from '../../shared/audio-placements.ts';
 import {MusicPicker,type MixAsset,type MixUpload} from './audio-mixing-picker.tsx';
 import {ClipSelection,type ClipDraft} from './audio-mixing-clip.tsx';
-import {mixMime} from './mix-files.ts';
+import {mixAudio,mixMime} from './mix-files.ts';
 import {RenameAudio} from './rename-audio.tsx';
 import {BackgroundMusic,type MusicTrack} from './background-music.tsx';
 import type {Production} from './use-production.ts';
 import type {SavedPlacement} from './production-types.ts';
 import './audio-mixing.css';
 
-/** Audio tab: MP3s laid over the whole video, a scene or a shot, on top of narration and everything else. */
+/** Audio tab: MP3s and WAVs laid over the whole video, a scene or a shot, on top of narration and everything else. */
 export function AudioMixingCard({production}:{production:Production}){
   const {sheet,busy,act,reload,project,scene,shot,timelinePosition,preview}=production;
   const [picking,setPicking]=useState<{replace?:ClipDraft}|null>(null),[editing,setEditing]=useState<{draft:ClipDraft;asset:MixAsset}|null>(null),[removing,setRemoving]=useState('');
-  const [assets,setAssets]=useState<MixAsset[]|null>(null),[uploads,setUploads]=useState<MixUpload[]>([]),[problem,setProblem]=useState('');
+  const [assets,setAssets]=useState<MixAsset[]|null>(null),[unusable,setUnusable]=useState<string[]>([]),[uploads,setUploads]=useState<MixUpload[]>([]),[problem,setProblem]=useState('');
   const queue=useRef(Promise.resolve()),live=useRef(true);
   useEffect(()=>{live.current=true;return()=>{live.current=false;};},[]);
   // The track under the whole video is kept apart from the placements, and read again when one appears or goes.
   const [music,setMusic]=useState<MusicTrack|null>(null),hasMusic=sheet?.stickSounds?.music;
   useEffect(()=>{let on=true;request<MusicTrack|null>('/projects/'+project.id+'/music').then(m=>{if(on)setMusic(m);}).catch(e=>{if(on)setProblem(e instanceof Error?e.message:'The background music could not be read.');});return()=>{on=false;};},[project.id,hasMusic]);
   const load=async()=>{
-    try{const list=await request<(MixAsset&{status:string})[]>('/audio-production/library');if(live.current)setAssets(list.filter(a=>a.mime==='audio/mpeg'&&a.status==='ready'));}
+    try{
+      const list=(await request<(MixAsset&{mime:string;status:string;kind:string;role:string})[]>('/audio-production/library')).filter(a=>a.kind==='audio'&&a.status==='ready'&&a.role!=='sample');
+      // Single spoken sentences come last, below what is usually looked for here.
+      if(live.current){setAssets(list.filter(a=>mixAudio.includes(a.mime)).sort((a,b)=>Number(a.role==='generated')-Number(b.role==='generated')));setUnusable(list.filter(a=>!mixAudio.includes(a.mime)).map(a=>a.name));}
+    }
     catch(e){if(live.current)setProblem(e instanceof Error?e.message:'Your saved audio could not be read.');}
   };
   if(!sheet)return null;
@@ -33,7 +37,7 @@ export function AudioMixingCard({production}:{production:Production}){
     setProblem('');
     for(const file of files){
       const key=crypto.randomUUID(),mime=mixMime(file),change=(part:Partial<MixUpload>)=>{if(live.current)setUploads(list=>list.map(u=>u.key===key?{...u,...part}:u));};
-      setUploads(list=>[...list,{key,name:file.name,video:!!mime?.startsWith('video/'),state:mime?'waiting':'failed',done:0,total:file.size,...(mime?{}:{error:'Use an MP3, or an MP4, MOV or WebM video.'})}]);
+      setUploads(list=>[...list,{key,name:file.name,video:!!mime?.startsWith('video/'),state:mime?'waiting':'failed',done:0,total:file.size,...(mime?{}:{error:'Use an MP3 or WAV, or an MP4, MOV or WebM video.'})}]);
       if(mime)queue.current=queue.current.then(async()=>{
         change({state:'sending'});
         try{
@@ -60,7 +64,7 @@ export function AudioMixingCard({production}:{production:Production}){
       setEditing({asset,draft:{scope,sceneId:scene||null,shotId:shot||null,assetId:asset.id,start,sourceStart:0,sourceEnd:Math.round(length*1000)/1000,gain:.6,fadeIn:Math.min(.5,length/4),fadeOut:Math.min(1,length/4)}});
     }
   };
-  const edit=(p:SavedPlacement)=>{const {assetName,assetSeconds,problems,...draft}=p;if(assetSeconds===null)open(draft);else setEditing({draft,asset:{id:p.assetId,name:assetName??'Audio',duration:assetSeconds,mime:'audio/mpeg'}});};
+  const edit=(p:SavedPlacement)=>{const {assetName,assetSeconds,problems,...draft}=p;if(assetSeconds===null)open(draft);else setEditing({draft,asset:{id:p.assetId,name:assetName??'Audio',duration:assetSeconds}});};
   // Plays what there is: a voice line that is not recorded yet is silent instead of stopping the preview.
   const hear=()=>act('Assembling preview','/preview',{all:!(scene||shot),sceneId:scene||undefined,shotId:shot||undefined,fps:production.fps,visualOnly:true},true);
   const change=async(name:string,path:string,body:unknown)=>{const open=!!preview,ok=await act(name,path,body);if(ok&&open)await hear();return ok;};
@@ -88,7 +92,7 @@ export function AudioMixingCard({production}:{production:Production}){
     <div className="audio-cue-actions"><button type="button" className="primary" disabled={busy||!sheet.shots.length} onClick={()=>open()}><Plus size={15} aria-hidden="true"/> Add / upload music</button>
       {count>0&&<button type="button" disabled={busy} onClick={()=>void hear()}><Play size={14} aria-hidden="true"/> Preview the mix</button>}</div>
     {!picking&&working&&<Progress label={(working.state==='extracting'?'Taking the sound from ':'Uploading ')+working.name} done={working.done} total={working.total}/>}
-    {picking&&<Popup title={picking.replace?'Replace audio':'Add music'} className="mix-popup" onClose={()=>setPicking(null)}><MusicPicker assets={assets} uploads={uploads} problem={problem} onFiles={upload} onPick={pick} onRenamed={()=>Promise.all([load(),reload()])}/></Popup>}
+    {picking&&<Popup title={picking.replace?'Replace audio':'Add music'} className="mix-popup" onClose={()=>setPicking(null)}><MusicPicker assets={assets} unusable={unusable} uploads={uploads} problem={problem} onFiles={upload} onPick={pick} onRenamed={()=>Promise.all([load(),reload()])}/></Popup>}
     {editing&&<Popup title={editing.draft.id?'Edit audio placement':'Choose the part to use'} className="mix-popup" onClose={()=>setEditing(null)}>
       <ClipSelection key={editing.asset.id} asset={editing.asset} initial={editing.draft} scenes={scenes} shots={sheet.shots} busy={busy} error={production.error} onChange={draft=>{setEditing(null);open(draft);}} onCancel={()=>setEditing(null)} onApply={save}/></Popup>}
   </details>;

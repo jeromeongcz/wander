@@ -1,4 +1,4 @@
-/** Saved Audio Mixing placements. A placement points at a library MP3; removing it never touches the file. */
+/** Saved Audio Mixing placements. A placement points at a library MP3 or WAV; removing it never touches the file. */
 import {randomUUID} from 'node:crypto';
 import {placementProblems} from '../../shared/audio-placements.ts';
 
@@ -11,7 +11,7 @@ export function createPlacements({store,err}){
     CREATE INDEX IF NOT EXISTS audio_placements_project ON audio_placements(project_id)`);
   const view=r=>({id:r.id,scope:r.scope,sceneId:r.scene_id,shotId:r.shot_id,assetId:r.asset_id,start:r.start,sourceStart:r.source_start,sourceEnd:r.source_end,gain:r.gain,fadeIn:r.fade_in,fadeOut:r.fade_out,revision:r.revision});
   // The audio library is created by its own module, so it is read when it is needed.
-  const file=id=>get("SELECT a.id,a.name,a.mime,l.duration FROM assets a JOIN audio_library l ON l.id=a.id WHERE a.id=? AND a.mime='audio/mpeg' AND l.status='ready'",id);
+  const file=id=>get("SELECT a.id,a.name,a.mime,l.duration FROM assets a JOIN audio_library l ON l.id=a.id WHERE a.id=? AND a.mime IN ('audio/mpeg','audio/wav') AND l.status='ready'",id);
   const rows=projectId=>all('SELECT * FROM audio_placements WHERE project_id=? ORDER BY created,id',projectId).map(view);
   const assetOf=id=>{const f=file(id);return f?{id:f.id,mime:f.mime}:null;};
   return {
@@ -25,7 +25,7 @@ export function createPlacements({store,err}){
       const p={id:id??randomUUID(),scope,sceneId:scope==='scene'?body.sceneId??null:shot?.sceneId??null,shotId:scope==='shot'?body.shotId??null:null,assetId:body.assetId};
       for(const key of ['start','sourceStart','sourceEnd','gain','fadeIn','fadeOut']){if(typeof body[key]!=='number'||!Number.isFinite(body[key]))throw err(400,'Every time and level must be a number.');p[key]=Math.round(body[key]*1000)/1000;}
       const f=typeof body.assetId==='string'?file(body.assetId):null;
-      if(!f)throw err(404,'Choose an MP3 from your assets.');
+      if(!f)throw err(404,'Choose an MP3 or WAV from your assets.');
       const problems=placementProblems(p,shots,f.duration);if(problems.length)throw err(400,problems[0]);
       const now=Date.now(),values=[scope,p.sceneId,p.shotId,p.assetId,p.start,p.sourceStart,Math.min(p.sourceEnd,f.duration),p.gain,p.fadeIn,p.fadeOut];
       if(id===undefined||id===null)run('INSERT INTO audio_placements(id,project_id,scope,scene_id,shot_id,asset_id,start,source_start,source_end,gain,fade_in,fade_out,created,updated) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?)',p.id,projectId,...values,now,now);

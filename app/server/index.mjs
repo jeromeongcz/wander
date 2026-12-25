@@ -677,7 +677,7 @@ export async function start({port=4318, dir=join(mainDir,'workspace'), developme
         if(p==='/api/audio-production/library'&&method==='GET')return reply(res,200,audioLibrary.list());
         if(p==='/api/audio-production/library'&&method==='POST'){
           let name;try{name=decodeURIComponent(req.headers['x-file-name']??'');}catch{throw new Fault(400,'Invalid upload headers.');}
-          const saved=await audioLibrary.upload({name,size:Number(req.headers['content-length']),contentType:req.headers['content-type'],stream:req,onlyMp3:url.searchParams.get('for')==='mixing'});
+          const saved=await audioLibrary.upload({name,size:Number(req.headers['content-length']),contentType:req.headers['content-type'],stream:req,forMixing:url.searchParams.get('for')==='mixing'});
           publish();return reply(res,201,saved);
         }
         if(p==='/api/audio-production/validation'&&method==='GET')return reply(res,200,await validation.report());
