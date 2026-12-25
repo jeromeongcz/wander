@@ -51,7 +51,7 @@ export function createShotLook({store,creative,publish}){
   /** Changes when the scene, its shots or anything drawn in them changes. */
   function basisOf(c,scene){
     const designs=c.draft.stickDesigns??{},text=JSON.stringify(scene.production.shots.map(q=>q.stage)),used=list=>(list??[]).filter(d=>text.includes(d.id));
-    return hash(['shot-look-v1',scene.title,scene.beat,scene.narration,scene.dialogue,scene.characters,scene.environment,scene.production.shots.map(q=>[q.id,q.title,q.seconds,q.fields,q.stage]),used(designs.characters),used(designs.models),designs.looks??null,c.config.renderingStyle,c.config.world3d??null]);
+    return hash(['shot-look-v1',scene.title,scene.beat,scene.narration,scene.dialogue,scene.characters,scene.environment,scene.production.shots.map(q=>[q.id,q.title,q.seconds,q.fields,q.stage]),used(designs.characters),used(designs.models),designs.looks??null,...(designs.heads?[designs.heads]:[]),c.config.renderingStyle,c.config.world3d??null]);
   }
   function list(id){
     const c=planOf(id),job=jobs.has(id)?get('SELECT id,state,stage,detail FROM creative_jobs WHERE id=?',jobs.get(id)):null;

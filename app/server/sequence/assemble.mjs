@@ -1,4 +1,5 @@
 import {cleanMovements} from '../../shared/stick/movements.mjs';
+import {headsOf} from '../../shared/stick/designs.mjs';
 import {castHints,peopleOf} from '../../shared/stick/hints.mjs';
 import {strangersFor} from '../../shared/stick/strangers.mjs';
 import {drawsPeople,isPainted} from '../../shared/stick/build.mjs';
@@ -177,7 +178,7 @@ export function compileShots(draft,plan,frames,{sceneId,shotId,allowAudio=false,
     const {stage}=shot,actors=new Set((stage.actors??[]).map(a=>a.id)),used=new Set([...[...(stage.objects??[]),...resolveProps(stage.props??[],all.models).props].map(o=>o.model),stage.place,...resolveInserts(stage.inserts,all.models).map(i=>i.model)]);
     // Only for someone on screen with no design or chosen look, so every other shot keeps its approval.
     const hints=Object.fromEntries([...actors].filter(id=>!people&&described[id]&&all.looks?.[id]===undefined&&!all.characters?.some(c=>c.id===id)).map(id=>[id,described[id]]));
-    return {stage,style,...(world3d?{world3d}:{}),designs:{cast,...(Object.keys(hints).length?{hints}:{}),...(people?{people:Object.fromEntries([...actors].filter(id=>people[id]).map(id=>[id,people[id]]))}:{}),...(isPainted(style)&&!stage.crowd&&strangersIn(shot)?{strangers:strangersIn(shot)}:{}),looks:all.looks??{},characters:(all.characters??[]).filter(c=>actors.has(c.id)),models:(all.models??[]).filter(m=>used.has(m.id)),movements:cleanMovements(all.movements),effects:all.effects??[]}};
+    return {stage,style,...(world3d?{world3d}:{}),designs:{cast,...(Object.keys(hints).length?{hints}:{}),...(people?{people:Object.fromEntries([...actors].filter(id=>people[id]).map(id=>[id,people[id]]))}:{}),...(isPainted(style)&&!stage.crowd&&strangersIn(shot)?{strangers:strangersIn(shot)}:{}),looks:all.looks??{},...(people?headsOf(all.heads,actors):{}),characters:(all.characters??[]).filter(c=>actors.has(c.id)),models:(all.models??[]).filter(m=>used.has(m.id)),movements:cleanMovements(all.movements),effects:all.effects??[]}};
   };
   const stick=id=>{
     const at=shots.findIndex(s=>s.id===id),shot=shots[at],before=shots[at-1];

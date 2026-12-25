@@ -21,7 +21,7 @@ const clause=(text,words)=>text.split(/[,.;]| and | with /).find(part=>words.tes
 const patterns=[[/flower|floral/,'flower'],[/strip/,'stripe'],[/dots?\b|polka/,'dots'],[/plaid|tartan/,'plaid'],[/check|gingham/,'check']];
 const detailed=/mess|uneven|tousl|spik|wild|comb|part|crew|buzz|cropp|curl|wav|frizz|quiff|pompadour|bowl|bang|fringe|braid|pixie|band|ribbon|bob\b/;
 // What a cut may become when somebody of the same kind already has it. Only cuts that keep to what the words say.
-const others={messy:['messy','side','crew','quiff','bowl'],long:['long','headband','fringe'],bob:['bob','pixie']};
+const others={messy:['messy','side','crew','undercut','bowl'],long:['long','headband','fringe'],bob:['bob','pixie']};
 // "Dressed in", "dress shirt", "on top of" and "investor" name no dress, top or vest.
 const dresses=/\b(?:sun|night|house)?dress(?:es)?\b(?![- ]shirt)|gown/,tops=new RegExp(dresses.source+/|blouse|shirt|(?<!\bon )\btop\b(?![- ]?knot| of)|jacket|coats?\b|sweater|cardigan|hoodie|\bpolo|uniform|\bvests?\b|barong|tunic/.source),lowers=/trousers|pants|jeans|slacks|leggings|shorts|skirt/;
 // "No jacket" and "instead of a jacket" name what is not worn.

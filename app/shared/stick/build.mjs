@@ -71,6 +71,7 @@ function storyPerson(designs,id,design){
   const print=design?printsOf(design,top):[];
   if(print.length)Object.assign(look,{print,pattern:undefined});
   if(design)Object.assign(look,{skin:design.skin,shoe:design.footColor},top?{topColor:top.color}:{},(design.hairBack[0]??design.hairFront[0])?{hair:(design.hairBack[0]??design.hairFront[0]).color}:{});
+  if(designs.heads?.[id])look.head=designs.heads[id];
   return look;
 }
 const settings={

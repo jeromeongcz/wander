@@ -15,6 +15,11 @@ test('a shot drawn by the stage needs no pictures and carries what it draws',()=
   assert.equal(two.stick.previous.stage.transition,undefined);assert.equal(two.stick.previous.seconds,2);
   assert.deepEqual(sequenceReadiness(draft.scenes[0].production.shots[0],'standard'),[]);
 });
+test('a chosen head shape reaches the shots its person is in, and other projects compile as before',()=>{
+  const made=(heads,style)=>compileShots({...draft,characters:[{name:'A',identity:{id:'a',fields:{}}}],stickDesigns:{...draft.stickDesigns,...(heads?{heads}:{})}},{sequences:[]},[],{style})[0].stick.designs;
+  assert.deepEqual(made({a:'oval',unused:'long'},'Cinematic Cartoon').heads,{a:'oval'});
+  assert.ok(!('heads' in made(null,'Cinematic Cartoon')));assert.ok(!('heads' in made({a:'oval'},'Bold Line Stickman')));
+});
 test('without WebGL the shot fails with a clear error, never a black picture',t=>{
   globalThis.document={createElement:()=>({getContext:()=>null,addEventListener(){},removeEventListener(){},style:{}})};
   t.after(()=>{delete globalThis.document});

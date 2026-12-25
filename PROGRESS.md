@@ -1,3 +1,15 @@
+## 2026-12-25: Head shapes and hairstyles after the owner's sheet (merged 2026-12-25)
+
+- Every person in the three cartoon styles can have another head shape. Men: round, oval, square, long, wide, angular jaw. Women: round, oval, heart-shaped, soft square, pear-shaped, diamond. Any hair fits any head, also hats, beards and glasses.
+- Choose it in References (Choose, Men's heads or Women's heads) or in Assets, Characters. It keeps the hair, the clothes and an approved design. The round head is the one every project had.
+- New hairstyles: messy hair, slick back, undercut and receding hair for men; top bun and shoulder-length hair for women. Drawn again: buzz cut, side parting, spiky hair, pixie cut, wavy hair.
+- Taken out of the men's list at the owner's request: fluffy hair, layered shag, wolf cut, mohawk mullet, full beard, straw hat, quiff, dreadlocks. A project that already uses one keeps it.
+- When several men have the same undescribed short hair, the fourth now gets an undercut instead of a quiff.
+- Fixed in Cinematic Cartoon: many hairstyles left the back of the head bald behind the ear.
+- Checked: 362 related tests and the type check passed; two browser tests on a separate build, at 390 and 1898 px wide, choose a head, save it and list the new tabs; all nine head shapes looked at with eight hairstyles in the three cartoon styles, and every new or redrawn hairstyle.
+- Not checked: any video (the owner asked for no export tests), the full test suite, Mac.
+- Known: the six older styles and the 3D worlds have no head shapes. The app does not read a head shape from the story yet; it is chosen by hand. A story that itself says straw hat, beard or quiff still gets one. The comic quiff and comic beard are still in the list.
+
 ## 2026-12-25: More outside places, more atmosphere, and artwork that opens large (merged 2026-12-25)
 
 - Sixteen new places outdoors, 23 in all: school yard, hospital, barangay hall, police station, airport, bus terminal, office district, subdivision street, sari-sari store, carinderia, playground, cemetery, country road, riverside, mountain view, ferry pier. They follow the hour and the weather and work in all nine art styles.

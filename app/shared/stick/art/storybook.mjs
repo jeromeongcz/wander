@@ -5,6 +5,7 @@ import {rigPose} from '../rig.mjs';
 import {mix} from '../motion.mjs';
 import {storyLook} from '../hints.mjs';
 import {stretch} from './prints.mjs';
+import {headOf} from '../heads.mjs';
 import {comicMood,cuts,cutColors,petals,TIE} from './cuts.mjs';
 
 const INK='#3a2a2a',EDGE=.05;
@@ -212,8 +213,9 @@ export function StorybookPerson({poseState,look:given,z=.8}){
     return [inked(p,cloth),dots,line([[reachL+.04,hem+.1],[(reachL+reachR)/2,hem+.03],[reachR-.04,hem+.1]],pale(cloth,.6),.045)];
   })();
   const e=EDGE/R,sway=-.06*pose.stride-.03*Math.sin(pose.t*2.1+(actor.seed??1)),shown={...pose,face:turned};
-  const headLayers=behind?[hairBack(look,e,sway),inked(path(HEAD),look.cut==='bald'?look.skin:look.hair,e),look.cut==='bald'?null:line(path('M-.4 -.7 Q0 -.9 .4 -.7'),tone(look.hair,1.7),.07)]
-    :[hairBack(look,e,sway),inkOval(-.96,-.12,.15,.19,look.skin,e),inked(path(HEAD),look.skin,e),face(look,shown),hairFront(look,e),look.fem&&!look.old&&!look.child&&look.cut!=='headscarf'?oval(-.96,-.36,.055,.055,'#e9b94c'):null];
+  const own=headOf(look.head),skull=own?own.points.map(([x,y])=>[x*.96,-y*.96]):path(HEAD),scaled=(sx,sy,y,list)=>own?list.flat(Infinity).filter(Boolean).map(make=>z=>jsx('group',{position:[0,y,0],scale:[sx,sy,1]},make(z))):list,hair=list=>scaled(own?.fit[0],own?.fit[1],-(own?.fit[2]??0),list);
+  const headLayers=behind?[hair(hairBack(look,e,sway)),inked(skull,look.cut==='bald'?look.skin:look.hair,e),look.cut==='bald'?null:line(path('M-.4 -.7 Q0 -.9 .4 -.7'),tone(look.hair,1.7),.07)]
+    :[hair(hairBack(look,e,sway)),inkOval(own?-.96*own.edge(.12):-.96,-.12,.15,.19,look.skin,e),inked(skull,look.skin,e),scaled(own?.face,1,0,face(look,shown)),hair(hairFront(look,e)),look.fem&&!look.old&&!look.child&&look.cut!=='headscarf'?oval(own?-.96*own.edge(.36):-.96,-.36,.055,.055,'#e9b94c'):null];
   return jsx('group',{position:[x,0,z],scale},
     jsx(Oval,{x:0,y:.04,rx:.72*w,ry:.12,c:'#4b524f',opacity:.28,z:-.015}),
     layers(arm(left,-1),.02),layers(leg(hipL,kneeL,ankL),.05),shoe(p1,ankL,.062),layers(leg(hipR,kneeR,ankR),.075),shoe(p2,ankR,.087),
