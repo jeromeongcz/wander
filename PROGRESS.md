@@ -1,4 +1,4 @@
-## 2026-12-25: A new video starts as Storytime Stickman in 9:16 (on feature/studio-defaults, for review)
+## 2026-12-25: A new video starts as Storytime Stickman in 9:16 (merged 2026-12-25)
 
 - Creative Studio started with Bold Line Stickman in 16:9. Both can still be changed; saved projects keep what they have.
 - An empty form remembered by the browser takes the new ratio once. An unfinished video with a title or notes keeps its own.
