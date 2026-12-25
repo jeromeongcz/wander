@@ -48,8 +48,8 @@ test('in Cinematic Cartoon a location is given one of the homes the app draws',a
   await page.getByRole('group',{name:'How it is drawn'}).locator('select').first().selectOption('Cinematic Cartoon');
   for(let i=0;i<60&&(await f.ok(`/projects/${f.id}/sequences`)).renderingStyle!=='Cinematic Cartoon';i++)await page.waitForTimeout(250);
   await dismiss();await page.getByRole('group',{name:'Production workspaces'}).getByRole('button',{name:'References'}).click();
-  await page.getByRole('button',{name:'Choose for Forest'}).click();const picker=page.getByRole('dialog',{name:'Choose for Forest'});
-  assert.deepEqual(await picker.getByRole('tab').allInnerTexts(),[...readyHomes.map(h=>h.name),'Outside','My library']);
+  await page.getByRole('button',{name:'Choose environment for Forest'}).click();const picker=page.getByRole('dialog',{name:'Choose environment for Forest'});
+  assert.deepEqual(await picker.getByRole('tab').allInnerTexts(),[...readyHomes.map(h=>h.name),'Outside Environments','My library']);
   await picker.getByRole('tab',{name:'Seaside house'}).click();assert.equal(await picker.getByRole('button',{name:/^Use Seaside house, /}).count(),4);
   if(process.env.ACCEPT_OUT)await page.screenshot({path:process.env.ACCEPT_OUT+'/ui-homes.png'});
   assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));await picker.getByRole('button',{name:'Use Seaside house, outside'}).click();

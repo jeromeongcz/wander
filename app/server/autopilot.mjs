@@ -296,8 +296,8 @@ export function createAutopilot({store,creative,sequences,shotLook,teaserPick,ex
       const out=await ai(ctx,wanted.length,()=>shotLook.start(ctx.id,{confirm:true,route:list.route,scenes:pictures}));
       if(!out.ok)note(ctx,'AI look did not finish: '+out.detail);
     }
-    // The worst first: a wrong place or person matters more than a missing gesture.
-    const weight={place:9,subjects:4,continuity:3,action:2,clarity:2};
+    // The worst first. A wrong place, person or action, or a break with the shot before, is changed on its own; an unclear picture only with something else.
+    const weight={place:9,subjects:4,continuity:3,action:3,clarity:2};
     const flagged=shotLook.list(ctx.id).scenes.filter(s=>s.current&&s.shots).flatMap(s=>s.shots.map((q,i)=>({sceneId:s.sceneId,shotId:s.shotIds[i],problems:q.problems,score:sum(q.problems.map(p=>weight[p.check]))})))
       .filter(q=>q.score>=3).sort((a,b)=>b.score-a.score);
     if(!flagged.length){note(ctx,'AI look found nothing serious');return;}

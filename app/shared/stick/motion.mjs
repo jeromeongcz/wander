@@ -53,6 +53,9 @@ export function locomotion(t,duration,distance,kind='walk',scale=1){
  return {root:root*dir*scale,feet:dir<0?feet.reverse():feet,stride,phase,running,face:dir,period};
 }
 const gestureKinds=new Set(['wave','point','nod','shrug','talk','blink','smile','sad','fear','angry','surprised','cry','laugh','think','confused','tired','worried','idle','sit','stand','turn']);
+const feelings=new Set(['smile','sad','fear','angry','surprised','cry','laugh','think','confused','tired','worried']);
+// These stay on the face, weaker, until the person feels something else. A laugh, a start or a thought passes.
+const lasting=new Set(['smile','sad','fear','angry','cry','tired','worried']),STAY=.6,EASE=.22;
 export function actorPose(actor,scene,t,movements){
  let x=actor.x,face=actor.face??1,movement=null,altitude=0,flap=0;const a=scene.actions.filter(a=>a.subject===actor.id).sort((a,b)=>a.start-b.start);
  for(const action of a){
@@ -78,8 +81,11 @@ export function actorPose(actor,scene,t,movements){
  }
  const directions={};const active={wave:0,point:0,nod:0,shrug:0,talk:0,blink:0,smile:0,sad:0,fear:0,angry:0,surprised:0,cry:0,laugh:0,think:0,confused:0,tired:0,worried:0,sit:0,stand:0,turn:0};
  for(const g of a){
-  if(!gestureKinds.has(g.kind)||t<g.start||t>=g.start+g.duration)continue;
-  const local=t-g.start,weight=envelope(local,g.duration,.22)*(g.intensity??1);
+  if(!gestureKinds.has(g.kind)||t<g.start)continue;
+  const local=t-g.start,next=a.find(o=>o.start>g.start&&feelings.has(o.kind))?.start??Infinity;
+  const stays=lasting.has(g.kind)?STAY*ease(local/EASE)*ease((next+EASE-t)/EASE):0;
+  const weight=Math.max(local<g.duration?envelope(local,g.duration,EASE):0,stays)*(g.intensity??1);
+  if(!weight)continue;
   if(g.kind==='idle')continue;
   if(weight>active[g.kind]){active[g.kind]=weight;directions[g.kind]=g.direction==='left'?-1:1;}
  }
