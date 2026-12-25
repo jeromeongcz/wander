@@ -148,7 +148,7 @@ function face(look,pose){
   if(look.glasses)out.push(line(path(`M${x0-.09} .02 Q${x0} -.04 ${x0+.09} .02`),INK,.045));
   out.push(line(path(`M${x0+.03} .2 Q${x0+.13} .3 ${x0} .33`),tone(look.skin,.7),.045));
   if(look.mole)out.push(oval(x0-.62,-.2,.03,.03,'#5a3626'));
-  const m=.55,talk=pose.talk*(.06+.13*Math.pow(Math.abs(Math.sin(pose.t*13)*Math.sin(pose.t*5.4+.7)),.8));
+  const m=.55,talk=pose.talk*(.06+.13*(pose.gesture.hush||Math.pow(Math.abs(Math.sin(pose.t*13)*Math.sin(pose.t*5.4+.7)),.8)));
   if(look.beard)out.push(inked(path('M-.8 .2 C-.86 .75 -.4 1.16 .06 1.14 C.55 1.14 .92 .72 .86 .2 C.7 .5 .45 .42 .1 .42 C-.25 .42 -.6 .5 -.8 .2 Z'),look.hair,.03));
   if(look.moustache||look.beard)out.push(inked(path(`M${x0-.3} .47 Q${x0-.12} .3 ${x0} .39 Q${x0+.12} .3 ${x0+.3} .47 Q${x0} .45 ${x0-.3} .47 Z`),look.hair,.015));
   if(pose.talk>.065){const r=.06+talk,rx=.17-.05*wide;out.push(oval(x0,-m,rx+.03,r+.03,INK),oval(x0,-m,rx,r,'#8d2f35'),r>.1?oval(x0,-m-r*.5,rx*.62,r*.38,'#e8857f'):null);}

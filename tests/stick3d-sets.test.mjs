@@ -12,7 +12,7 @@ import {worldStats} from './app/shared/stick3d/render.ts';
 window.__gate={stats:worldStats};`;
 const skip={skip:chromePath?false:'Chrome is not installed'};
 const actor=(id,x)=>({id,x,face:1,scale:1,color:'#d5a64e'});
-const designs={characters:[],models:[{id:'basket',category:'object',shapes:[{type:'rect',x:0,y:.5,w:1,h:1,color:'#a0522d'}]}],movements:[],effects:[]};
+const designs={characters:[],models:[{id:'basket',category:'object',shapes:[{type:'rect',points:[-.5,0,.5,1],color:'#a0522d'}]}],movements:[],effects:[]};
 const stage=(over={})=>({environment:'village',effect:'none',camera:'static',props:[],actors:[actor('a',-1)],actions:[],...over});
 const stick=st=>({style:'Bold Line Stickman',designs,speech:[],world3d:'Sculpted Line 3D',stage:st});
 const shot=st=>({id:'s',seconds:4,start:0,end:4,layers:[],effects:[],audio:[],cues:[],camera:{pan:0,tilt:0,zoom:0,shake:0,focus:0,start:0,end:4},stick:stick(st)});

@@ -1,3 +1,15 @@
+## 2026-12-26: Lips follow the voice, less silence, and things are carried smoothly (merged 2026-12-26)
+
+- Seen as: in the finished videos lips move with no voice, scenes are longer than what is said in them, and things jump or hide while they are carried or put on a table.
+- **Lips:** once the lines of a shot are known, a mouth moves only with that person's own line. Laughing or being startled holds the mouth open and still. Before any recording, a line moves the lips at its planned time.
+- **Script:** the AI is told how many words the video and a scene need, and that a silent moment is at most 3 seconds. A brief that asks for silence comes first. The script page lists scenes that say too little and how many words fit; it is advice and blocks nothing. Create with AI puts the same in its log.
+- **Trim silent time:** a new line in Check shots, "No long silence", lists shots that can be shorter. The button first shows the exact new length and changes nothing until you agree. It uses no AI. Words and recordings stay, the plan stays approved, and a shot that only starts earlier keeps its approval.
+- **Carrying:** taking, putting down and handing over get up to 1.4 seconds when there is time. The thing moves without a jump and keeps its size, big things are held with two hands, and what is held or lies on the front table is drawn in front of it. The scene planner is told that a held thing stays held in the next shot.
+- Existing videos get the lips and the carrying without new recordings, but they have to be exported again.
+- Checked: on a private copy of the six finished projects, with no AI request: lips without a voice went from about 96 seconds to 0; Ang Huling Linggo ni Tatay goes from 120 to 93 seconds, Mamaya Na, Nay from 60 to 55, Ang Hiling ni Nico from 197 to 195, and every recording still fits; 24 real carrying shots measured and 15 looked at as stills; the button clicked in a browser at phone size; types. 911 tests that make no video: the only failures left are 6 that also fail on main (5 in speech-recognition-models, and "a saved design is drawn from that design"). Five browser tests of these pages pass.
+- Known: Ang Isang Pirasong Manok V2, Maliit na bilog V2 and Ang Bangko ni Lolo have only short pauses in every shot, which the button leaves alone: a shot is never cut below the estimate of 145 words a minute, and lengths are whole seconds. A shot with a card to read keeps the time to read it. A saved timeline cut may need checking after a trim.
+- Not checked: what a real AI writes with the new instruction, and a new export.
+
 ## 2026-12-25: Phones, papers and other small things are drawn at a believable size (merged 2026-12-25)
 
 - Seen as: a phone from chest to knee, and a medical report covering the doctor's body.

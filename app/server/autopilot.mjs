@@ -8,6 +8,8 @@ import {joinedMembers,joinSpeakers} from '../shared/group-speaker.ts';
 import {missingAppearance} from '../shared/artwork-planning.ts';
 import {evaluateCreativeReadiness} from '../shared/creative-readiness.ts';
 import {estimateSeconds} from '../shared/speech-timing.ts';
+import {quietScenes} from '../shared/speech-duration.ts';
+import {shotSilence} from '../shared/shot-silence.ts';
 import {fixItems,isMust,planFindings,reframes} from '../shared/shot-check.ts';
 import {designKey} from '../shared/stick/designs.mjs';
 import {drawsPeople} from '../shared/stick/build.mjs';
@@ -161,6 +163,7 @@ export function createAutopilot({store,creative,sequences,shotLook,teaserPick,ex
     for(const person of read(ctx.id).draft.characters)if(joinedMembers(read(ctx.id).draft,person.name).length)edit(ctx,d=>joinSpeakers(d,person.name));
     fitWords(ctx);const c=read(ctx.id);if(!c.staging.scriptApproved)creative.approveScript(ctx.id,{version:c.version});
     note(ctx,`“${c.draft.title}” · ${c.draft.scenes.length} scenes`);
+    const quiet=quietScenes(c.draft.scenes);if(quiet.length)note(ctx,`Little is said in ${quiet.length===1?'one scene':quiet.length+' scenes'}, so there will be silence: ${quiet.map(q=>q.title).join(', ')}.`);
   }
   async function characters(ctx){
     if(read(ctx.id).approved)return;
@@ -466,6 +469,27 @@ export function createAutopilot({store,creative,sequences,shotLook,teaserPick,ex
     try{await fitLong(ctx);}catch(e){throw e instanceof Stop?error(409,e.message.replace(', then press Continue','')):e;}finally{letGo(ctx);}
     return {message:'Every voice line fits its shot. Shots whose length changed need approving again.'};
   }
+  /** Takes silent seconds out of the shots, so the video gets shorter. The words and the recordings stay, and the plan is approved again.
+   * With `preview` it only says what would change. */
+  function trimSilence(id,{preview=false}={}){
+    if(active.has(id)||fixes.running(id))throw error(409,'This video is being made. Wait for it, or cancel it first.');
+    const ctx={id},sheet=sheetOf(ctx),before=read(id).config.duration,shots={};
+    if(!read(id).approved)throw error(409,'Approve the plan first.');
+    for(const q of sheet.shots){const quiet=shotSilence(q,sheet.audio);if(quiet&&quiet.shortest<q.seconds)shots[q.id]=quiet.shortest;}
+    if(!Object.keys(shots).length)throw error(409,'There is no silent time to take out.');
+    const plan=()=>{const c=read(id);return creative.speechRebalance(id,{version:c.version,scope:'trim',shots});};
+    const first=plan();
+    if(!first.changed)throw error(409,'What is shown in the silent shots, such as a card to read, needs the time it has. Give those shots more words instead.');
+    const changed=first.changes.length,after=before-first.changes.reduce((n,x)=>n+x.from-x.to,0);
+    if(preview)return {before,after,shots:changed};
+    const lost=sequences.keepApproved(id,()=>{openPlan(ctx);try{
+      if(read(id).staging?.scriptApproved)creative.unlockScript(id,{version:read(id).version,confirm:true});
+      const next=plan();
+      creative.speechRebalance(id,{version:next.version,scope:'trim',shots,confirm:true,proposal:next.proposal});
+    }catch(e){throw e instanceof Stop?error(409,e.message):e;}
+    finally{approvePlan(ctx);}});
+    return {message:`The video is now ${after} seconds instead of ${before}. ${changed} ${changed===1?'shot is':'shots are'} shorter.${lost?` ${lost} approved ${lost===1?'shot needs':'shots need'} approving again.`:''}`};
+  }
   function cancel(id){
     const task=active.get(id);if(!task)return {cancelled:false};
     const job=task.ctx.job;task.controller.abort();
@@ -473,6 +497,6 @@ export function createAutopilot({store,creative,sequences,shotLook,teaserPick,ex
     return {cancelled:true};
   }
   const fixes=createShotFixes({store,creative,sequences,publish,tools:{quiet,ai,letGo,openPlan,approvePlan,allowAgain,inspect:inspectShots,framing:framings,busy:id=>active.has(id),isStop:e=>e instanceof Stop}});
-  return {fixes,estimate,start,recreate,cancel,fitVoices,running:id=>active.has(id),list:()=>all('SELECT * FROM autopilot_runs ORDER BY updated DESC').map(view),
+  return {fixes,estimate,start,recreate,cancel,fitVoices,trimSilence,running:id=>active.has(id),list:()=>all('SELECT * FROM autopilot_runs ORDER BY updated DESC').map(view),
     async close(){await fixes.close();for(const t of active.values())t.controller.abort();await Promise.allSettled([...active.values()].map(t=>t.promise));}};
 }

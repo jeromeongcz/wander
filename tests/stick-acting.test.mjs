@@ -39,7 +39,7 @@ test('acting is smooth from frame to frame and the same every time',()=>{
   assert.deepEqual(posed(s,2.3),posed(s,2.3));
 });
 test('without recordings the planned talk actions drive the acting',()=>{
-  assert.deepEqual(linesOf({cues:[],actors:[actor('a',0,1)],actions:[{subject:'a',kind:'talk',start:1,duration:2}]}),[{id:'a',start:1,duration:2}]);
+  assert.deepEqual(linesOf({actors:[actor('a',0,1)],actions:[{subject:'a',kind:'talk',start:1,duration:2}]}),[{id:'a',start:1,duration:2}]);
 });
 test('a medium conversation cuts to whoever speaks, shows the listener in a long line, and never flashes back between lines',()=>{
   const s=scene({cues:[say('a',.3,2),say('b',2.6,5)]}),at=t=>{const f=framing({...s,lines:linesOf(s)},t);return [f.shot,f.focus];};

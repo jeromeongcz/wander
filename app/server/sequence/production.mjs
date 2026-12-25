@@ -2299,6 +2299,8 @@ export function createSequenceProduction({store,creative,imagegen,publish,media,
         catch{if(allowMissingAudio)return [];throw err(409,'The recording for '+rows.find(r=>r.seq.id===a.id).seq.name+' could not be read. Record this line again.');}
       };
       const speech=shot.stick&&raw.filter(a=>a.subjectId).map(a=>({speakerId:a.subjectId,start:a.start,duration:a.duration,envelope:heard(a)}));
+      // A line still without its recording is spoken for its planned time, so a preview never looks mute.
+      if(speech&&allowMissingAudio)speech.push(...rows.filter(({seq,saved,overlong})=>seq.subjectId&&(!saved||overlong)).map(({seq})=>({speakerId:seq.subjectId,start:seq.start,duration:seq.end-seq.start})));
       const effects=shot.stick?soundTracks(soundEvents(shot.stick.stage,shot.stick.designs,shot.seconds),sounds,kindLevels.sound,shot.id):[];
       const mixed={...bindMouth(tracked,raw),...(shot.stick?{stick:{...shot.stick,speech}}:{}),audio:mixTracks(raw).map(({phones:_p,visemes:_v,captions:_c,engineWords:_w,...x})=>{const mix=settings.get(x.id),level=kindLevels[x.kind]??1;return mix&&(mix.gain!==1||mix.trimStart!==0||mix.fadeIn||mix.fadeOut)?{...x,gain:x.gain*mix.gain*level,offset:x.offset+mix.trimStart,...(mix.fadeIn||mix.fadeOut?{fade:{start:mix.trimStart,end:mix.sourceEnd,fadeIn:mix.fadeIn,fadeOut:mix.fadeOut}}:{})}:level!==1?{...x,gain:x.gain*level}:x;}),cues,...(look?{captionLook:look}:{})};
       return effects.length?{...mixed,audio:[...mixed.audio,...effects]}:mixed;
@@ -2664,6 +2666,24 @@ export function createSequenceProduction({store,creative,imagegen,publish,media,
       fingerprint=excluded.fingerprint,approved=excluded.approved,snapshot=excluded.snapshot`,id,version,Date.now(),snapshot);
     invalidate(id);publish();return approvalStatus(id,fps);
   }
+  /** Runs a change of lengths. A shot that afterwards only begins at another second looks and sounds the same, so it stays approved. Returns how many lost it. */
+  function keepApproved(id,change){
+    if(lock.holder())throw err(409,'Wait for the current media job before changing lengths.');
+    const fps=outputRate(id),before=approvalStatus(id,fps),had=before.shots.filter(s=>s.approved).map(s=>s.id);
+    const content=()=>{const loaded=had.length?load(id,{fps}):null;return new Map(had.map(shotId=>{
+      try{const {start:_s,end:_e,playStart:_ps,playEnd:_pe,...q}=compile(id,{shotId},loaded,fps)[0];
+        // The shot before is seen only while this one blends in from it.
+        return [shotId,hash(q.stick&&(q.stick.stage.transition??'Cut')==='Cut'?{...q,stick:{...q.stick,previous:null}}:q)];}
+      catch(e){if(!(e instanceof CreativeError))throw e;return [shotId,null];}
+    }));};
+    const was=content();
+    change();invalidate(id);
+    const now=content(),same=approvalStatus(id,fps).shots.filter(s=>was.get(s.id)&&was.get(s.id)===now.get(s.id)&&s.ready&&s.scenePlanApproved&&!s.approved);
+    for(const s of same)if(s.motionBasis&&!s.motionReviewed)run('INSERT OR REPLACE INTO sequence_motion_reviews VALUES (?,?,?,?)',id,s.id,s.motionBasis,Date.now());
+    invalidate(id);
+    if(same.length)approveShots(id,{fps,expectedVersions:Object.fromEntries(same.map(s=>[s.id,s.fingerprint]))},new Set(same.map(s=>s.id)));
+    return approvalStatus(id,fps).shots.filter(s=>was.has(s.id)&&!s.approved).length;
+  }
   /** Another artwork style or 3D world. Only the look changes, so whatever was approved stays approved in the new look; the rest still waits. */
   function restyle(id,body){
     const fps=outputRate(id),before=approvalStatus(id,fps),row=compositionRow(id),basis=()=>basisOf(masterShots(id,load(id,{fps}),fps).shots),edited=!!before.shots.length&&!!row?.edits&&row.basis===basis();
@@ -2878,5 +2898,5 @@ export function createSequenceProduction({store,creative,imagegen,publish,media,
     return {openingFrames:approved.filter(x=>openings.has(x)).length,keyframes:approved.filter(x=>!openings.has(x)).length,shotApprovals:shots,
       finalComposition:!!status.compose};
   }
-  return {play,narratorSound,setNarratorSound,narratorSample,prepareExport,restyle,fitCaptions,sameMaster,validMaskSource,maskChanged:invalidate,maskFrameTimes,setVoiceOverride,upgradeVoice,setProfile,setDirection,sourceCoverage,alignSource,fitAudio,narrationWords,fixTiming,saveWindows,applyWindows,clearWindows,setLevel,savePlacement,removePlacement,teaser,setTeaser,setStickSound,setStickStage,setDelivery,audition,acceptAudio,discardAudio,videoCoverageTarget,activateShotVideo,deactivateShotVideo,shotVideo,activateShotInterval,deactivateShotInterval,shotIntervals,continuityNotes,pictureReferences,openingCoverage,keyframeCoverage,externalFramePrompt,videoPrompt,approvedPictureImpact,planningBudget,load,isFullFrame,inspect,setOutputRate,retryJob,requiredReferenceList,candidateHistory,saveVisualReview,frameDestination,prepare,approveFrames,prepareAudio,restoreAudio,saveAudioMix,saveCaptionStyle,saveCaptionCues,setVoice,compile,has,approvalStatus,confirmShotMotion,approveShots,approveAllShots,preview,adjustMotion,attachLayer,analyzeLandmarks,disableMouth,approveComposition,revokeComposition,composition,saveComposition,exportSnapshot,exportVersion,applyEffectProposal:motionEffects.applyProposal,applyLibraryEffect:motionEffects.applyLibrary,removeEffect:motionEffects.remove,cancel,close,isSequencePlan};
+  return {play,narratorSound,setNarratorSound,narratorSample,prepareExport,restyle,keepApproved,fitCaptions,sameMaster,validMaskSource,maskChanged:invalidate,maskFrameTimes,setVoiceOverride,upgradeVoice,setProfile,setDirection,sourceCoverage,alignSource,fitAudio,narrationWords,fixTiming,saveWindows,applyWindows,clearWindows,setLevel,savePlacement,removePlacement,teaser,setTeaser,setStickSound,setStickStage,setDelivery,audition,acceptAudio,discardAudio,videoCoverageTarget,activateShotVideo,deactivateShotVideo,shotVideo,activateShotInterval,deactivateShotInterval,shotIntervals,continuityNotes,pictureReferences,openingCoverage,keyframeCoverage,externalFramePrompt,videoPrompt,approvedPictureImpact,planningBudget,load,isFullFrame,inspect,setOutputRate,retryJob,requiredReferenceList,candidateHistory,saveVisualReview,frameDestination,prepare,approveFrames,prepareAudio,restoreAudio,saveAudioMix,saveCaptionStyle,saveCaptionCues,setVoice,compile,has,approvalStatus,confirmShotMotion,approveShots,approveAllShots,preview,adjustMotion,attachLayer,analyzeLandmarks,disableMouth,approveComposition,revokeComposition,composition,saveComposition,exportSnapshot,exportVersion,applyEffectProposal:motionEffects.applyProposal,applyLibraryEffect:motionEffects.applyLibrary,removeEffect:motionEffects.remove,cancel,close,isSequencePlan};
 }

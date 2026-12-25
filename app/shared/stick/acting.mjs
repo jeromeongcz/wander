@@ -10,15 +10,15 @@ const feelings=['smile','sad','fear','angry','surprised','cry','laugh','think','
 const answer={angry:['worried',.6],sad:['sad',.45],cry:['sad',.7],worried:['worried',.45],fear:['worried',.5],laugh:['smile',.8],smile:['smile',.6],surprised:['surprised',.4]};
 const BEAT=1.35,TURN=.35;
 
-/** Who speaks when: the recordings, or the planned talk actions while there are none. */
-export function linesOf({cues=[],actions=[],actors=[]}){
-  const here=new Set(actors.map(a=>a.id)),spoken=cues.map(c=>({id:c.speakerId??c.speaker,start:c.start,duration:c.duration}));
-  return (spoken.length?spoken:actions.filter(a=>a.kind==='talk').map(a=>({id:a.subject,start:a.start,duration:a.duration}))).filter(l=>here.has(l.id)&&l.duration>0).sort((a,b)=>a.start-b.start);
+/** Who speaks when: the shot's lines, or the planned talk actions while `cues` is not given. */
+export function linesOf({cues,actions=[],actors=[]}){
+  const here=new Set(actors.map(a=>a.id)),spoken=cues?.map(c=>({id:c.speakerId??c.speaker,start:c.start,duration:c.duration}));
+  return (spoken??actions.filter(a=>a.kind==='talk').map(a=>({id:a.subject,start:a.start,duration:a.duration}))).filter(l=>here.has(l.id)&&l.duration>0).sort((a,b)=>a.start-b.start);
 }
 const still={head:0,lean:0,left:{weight:0,upper:0,lower:0},right:{weight:0,upper:0,lower:0}};
 export function perform(poses,scene,t){
   if(!scene.auto)return poses;
-  const lines=linesOf(scene),actions=scene.actions??[],feels=new Map(poses.map(p=>[p.actor.id,p.gesture]));
+  const lines=scene.lines??linesOf(scene),actions=scene.actions??[],feels=new Map(poses.map(p=>[p.actor.id,p.gesture]));
   return poses.map(pose=>{
     const {actor}=pose,seed=actor.seed??1,own=actions.filter(a=>a.subject===actor.id||a.with===actor.id),now=own.filter(a=>t>=a.start-.2&&t<a.start+a.duration+.2);
     if(pose.lying>.1)return pose;

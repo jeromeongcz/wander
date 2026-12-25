@@ -3,6 +3,7 @@ import {buildStage} from '../stick/build.mjs';
 import {naturalMoves,typesOf} from '../stick/natural.mjs';
 import {layout3d,depthAt,WORLD_SCALE} from './layout.mjs';
 import {worldOf} from './looks.mjs';
+import {mix} from '../stick/motion.mjs';
 
 /** A figure's picture: a fixed window around one figure standing at x=0, 3.6 by 5.2 flat-stage units, feet 0.4 above the bottom. */
 export const CUT={w:288,h:416,zoom:80,width:3.6,height:5.2,foot:.4,centerY:2.2};
@@ -15,7 +16,7 @@ export const FIGURE_FPS=15;
 
 /** The cut-outs of one frame. `h` is the frame's pixel height: a picture needs only about as many pixels as it covers on screen. */
 export function cutoutsFor(stick,seconds,time,h,{figureFps=FIGURE_FPS,solidFor=()=>null}={}){
-  const {stage,designs,style}=stick,speech=stick.speech??[],layout=layout3d({...stage,actions:naturalMoves(stage,typesOf(designs),seconds)},{seconds});
+  const {stage,designs,style}=stick,speech=stick.speech,layout=layout3d({...stage,actions:naturalMoves(stage,typesOf(designs),seconds)},{seconds});
   const live=buildStage(stage,designs,style,time,seconds,speech,16,9,true);
   const at=new Map(),n=live.figures.length;
   const posed=live.figures.map((f,i)=>{
@@ -36,9 +37,10 @@ export function cutoutsFor(stick,seconds,time,h,{figureFps=FIGURE_FPS,solidFor=(
   const things=[],held=new Map(layout.actors.map(a=>[a.id,a]));
   const solids=[];
   for(const thing of live.things??[]){
-    const solid=solidFor(thing.model)&&!thing.holder&&!thing.moving;
+    const solid=solidFor(thing.model)&&!thing.holder&&!thing.moving&&!thing.handled;
     if(solid){solids.push({id:thing.id,model:thing.model,x:thing.x*S,z:layout.streetZ-(thing.depth??.5)});continue;}
-    const holder=thing.holder&&held.get(thing.holder),planned=thing.depth??(holder?holder.depth-.05:thing.front?-.4:.5),
+    const holder=thing.holder&&held.get(thing.holder),lies=thing.depth??((thing.rest?.front??thing.front)?-.4:.5),
+      near=id=>depthAt(layout,id,time)-.05,inHand=holder&&(thing.passing?mix(near(holder.id),near(thing.passing.with),thing.passing.k):near(holder.id)),planned=holder?mix(inHand,lies,thing.rest?.k??0):lies,
       // A seat stands behind whoever sits on it, or it would hide their legs like a table.
       depth=Math.max(planned,...(thing.sitters??[]).map(id=>depthAt(layout,id,seconds)+.1)),zoom=CUT.zoom*q*.6,w=Math.round(THING.width*zoom),hh=Math.round(THING.height*zoom);
     things.push({id:thing.id,thing:thing.model,position:[thing.x*S,0,layout.streetZ-depth],width:THING.width*S,height:THING.height*S,foot:THING.foot*S,

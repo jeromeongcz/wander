@@ -101,7 +101,8 @@ export function actorPose(actor,scene,t,movements){
   if(t<g.start)break;
   const q=ease((t-g.start)/g.duration);sitting=mix(sitting,g.kind==='sit'?1:0,q);lying=mix(lying,g.kind==='lie'?1:0,q);kneeling=mix(kneeling,g.kind==='kneel'?1:0,q);
  }
- // Mouth opens only for an active dialogue cue; optional animated talk action is a visual-only rehearsal.
+ // Mouth opens only for an active dialogue cue. Once a shot's lines are known, a planned talk action moves nobody's lips.
+ if(scene.heard)active.talk=0;
  const cue=scene.cues.find(c=>(c.speakerId??c.speaker)===actor.id&&t>=c.start&&t<c.start+c.duration);
  if(cue){
   const local=t-cue.start;
@@ -113,7 +114,11 @@ export function actorPose(actor,scene,t,movements){
  // The newer expressions reuse the face's smile, fear and mouth; their own marks are added when drawing.
  const {angry,surprised,cry,laugh,confused,tired,worried,smile,sad,fear}=active;
  active.smile=smile+laugh;active.sad=sad+angry*.8+cry+confused*.25+worried*.4+tired*.25;active.fear=fear+surprised*.9;
- active.talk=Math.max(active.talk,surprised*.55,laugh*(.5+.5*Math.abs(Math.sin(t*9))),cry*.2);
+ if(scene.heard){
+  // Without a voice a laughing or startled mouth is held open; moving it would look like silent words.
+  const held=Math.max(surprised*.55,laugh*.6,cry*.2);
+  active.hush=active.talk<=.065&&held>0?1:0;active.talk=Math.max(active.talk,held);
+ }else active.talk=Math.max(active.talk,surprised*.55,laugh*(.5+.5*Math.abs(Math.sin(t*9))),cry*.2);
  // An added movement blends in over the built-in pose.
  let custom=null;const added=a.find(g=>g.kind==='custom'&&t>=g.start&&t<g.start+g.duration),definition=added&&movements?.find(m=>m.id===added.movement);
  if(definition){custom={weight:envelope(t-added.start,added.duration,.25),...sampleMovement(definition,t-added.start)};x+=custom.shift*custom.weight;}

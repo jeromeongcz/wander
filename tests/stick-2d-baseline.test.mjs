@@ -21,7 +21,7 @@ const actor=(id,x,color='#d5a64e',face=1)=>({id,x,face,scale:1,color});
 const stage=(over={})=>({environment:'village',effect:'none',camera:'static',props:[],actors:[actor('a',-3)],
   actions:[{subject:'a',kind:'walk',start:0,duration:3,targetX:2}],...over});
 const shot=(style,st,designs={characters:[],models:[],movements:[],effects:[]})=>({id:'s',seconds:3,start:0,end:3,layers:[],effects:[],audio:[],cues:[],
-  camera:{pan:0,tilt:0,zoom:0,shake:0,focus:0,start:0,end:3},stick:{style,designs,speech:[],stage:st}});
+  camera:{pan:0,tilt:0,zoom:0,shake:0,focus:0,start:0,end:3},stick:{style,designs,stage:st}});
 
 const talking=stage({actors:[actor('a',-1.5),actor('b',1.5,'#c56a66',-1)],actions:[{subject:'a',kind:'talk',start:0,duration:3},{subject:'b',kind:'nod',start:0.5,duration:2}]});
 const cases=[

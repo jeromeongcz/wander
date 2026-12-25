@@ -47,11 +47,14 @@ function follow(scene,t){
  const long=cut.to-cut.from,p=(t-cut.from)/long,listener=long>=5&&p>=.55&&p<.8&&actors.find(a=>a.id!==cut.id&&!a.riding);
  return {shot:'tight',focus:listener?listener.id:cut.id,from:cut.from,span:long};
 }
+// Too low in the picture for a close shot of a face, which would cut off the hands and the thing.
+const handwork=['pickup','putdown','give','open','write','stir','wipe','fix','tap'];
+const closeUp=(scene,own,shot)=>shot==='close'&&(own?[own]:scene.actions).some(a=>handwork.includes(a.kind)&&[a.subject,a.with].includes(own?own.subject:scene.focus??scene.actors[0]?.id))?'tight':shot;
 /** An action may bring its own camera and shot size, used while it runs and aimed at whoever does it. */
 export function framing(scene,t){
  const own=scene.actions.filter(a=>(a.shot||a.camera)&&t>=a.start&&t<a.start+a.duration).sort((a,b)=>a.start-b.start).at(-1);
- if(!own)return {...scene,from:0,span:scene.duration,...follow(scene,t)};
- return {...scene,shot:own.shot??scene.shot,camera:own.camera??scene.camera,focus:own.shot&&own.shot!=='wide'?own.subject:scene.focus,from:own.start,span:own.duration};
+ if(!own)return {...scene,shot:closeUp(scene,null,scene.shot),from:0,span:scene.duration,...follow(scene,t)};
+ return {...scene,shot:own.shot?closeUp(scene,own,own.shot):closeUp(scene,null,scene.shot),camera:own.camera??scene.camera,focus:own.shot&&own.shot!=='wide'?own.subject:scene.focus,from:own.start,span:own.duration};
 }
 const drifting=(scene,t)=>Math.max(0,Math.min(1,(t-scene.from)/scene.span));
 export const pushIn=(scene,t)=>scene.drift&&(scene.camera??'static')==='static'?1+Math.min(.14,.02*scene.span)*drifting(scene,t):scene.auto&&(scene.camera??'static')==='static'&&scene.span>=4?1+Math.min(.07,.012*scene.span)*Math.max(0,Math.min(1,(t-scene.from)/scene.span)):1;

@@ -20,7 +20,7 @@ type LookId=typeof lookLines[number][0];
 type LookShot=Record<LookId,'good'|'problem'|'unsure'>&{problems:{check:LookId;about?:'shot'|'place';what:string;fix:string}[]};
 type Look={route:{provider:string;model:string;reasoning?:string}|null;job:{id:string;state:string;stage:string;detail:string|null}|null;scenes:{sceneId:string;title:string;current:boolean;shotIds:string[];shots:LookShot[]|null}[]};
 /** Lines the saved plan answers by itself, without drawing or listening. */
-const planLines=new Set<LineId>(['scenes','references','recorded','fits','approved','music','drawn','stock','voices','captions']);
+const planLines=new Set<LineId>(['scenes','references','recorded','fits','approved','music','quiet','drawn','stock','voices','captions']);
 const message=(e:unknown,fallback:string)=>e instanceof Error?e.message:fallback;
 
 export function ShotCheck({production,ask,references}:{production:Production;ask:CheckAsk;references?:ReferenceDesk}){
@@ -59,6 +59,15 @@ export function ShotCheck({production,ask,references}:{production:Production;ask
     }catch(e){if(live.current)setError(message(e,'The check did not finish.'));}
     finally{if(live.current)setWork(null);}
   }
+  /** Asks what would change, shows it, and does it only on a yes. */
+  async function trim(){
+    production.setError('');production.setStatus('');
+    try{
+      const path='/projects/'+project.id+'/trim-silence',would=await request<{before:number;after:number;shots:number}>(path,{preview:true});
+      if(live.current)setAsking({title:'Trim silent time?',confirm:'Trim silent time',lines:[`The video becomes ${would.after} seconds instead of ${would.before}.`,`${would.shots} ${would.shots===1?'shot gets':'shots get'} shorter. The words and the recordings stay the same, and no AI is used.`,'You approve those shots again, then export the video again.'],
+        run:()=>void act('Trimming silent time',path,{}).then(done=>{if(done)void check();})});
+    }catch(e){if(live.current)production.setError(message(e,'The silent time could not be measured.'));}
+  }
   const fix=(f:Finding&{note?:string})=>{
     if(f.line==='scenes'){ask.close();const at=scenes.findIndex(s=>s.id===f.sceneId);onPlanShots?.(at<0?undefined:at);return;}
     production.setError('');production.setStatus('');
@@ -93,6 +102,7 @@ export function ShotCheck({production,ask,references}:{production:Production;ask
     if(id==='references'){const first=plan.find(f=>f.line===id);return first?<button type="button" className="primary" onClick={()=>fix({...first,sceneId:undefined,shotId:undefined,text:'Look at each reference and approve it.'})}>See and approve them here</button>:null;}
     if(id==='recorded'){const first=plan.find(f=>f.line===id),waiting=sheet.audio.filter(a=>a.pending).length;
       return first?<>{waiting>0&&<button type="button" className="primary" disabled={busy} onClick={()=>void act('Approving every recording','/audio-accept',{all:true})}>Approve all {waiting}</button>}<button type="button" onClick={()=>fix({...first,sceneId:undefined,shotId:undefined,text:'Hear the new recordings and approve them.'})}>Hear them here</button></>:null;}
+    if(id==='quiet')return <><button type="button" className="primary" disabled={busy||!!work||fixes.running} onClick={()=>void trim()}>Trim silent time</button><small className="muted">Makes these shots shorter. You see how much before anything changes.</small></>;
     if(id==='readable')return <><button type="button" className="primary" disabled={busy||!!work} onClick={()=>void act('Giving captions more time','/caption-fit',{}).then(done=>{if(done)void check();})}>Fix All</button><small className="muted">Quick captions get more time; the words stay the same. A shot you had approved needs approving again.</small></>;
     if(id==='approved'){const ready=sheet.approvals.shots.filter(q=>q.ready),open=ready.filter(q=>!q.approved),first=open[0];
       return first?<><button type="button" className="primary" disabled={busy} onClick={()=>setAsking({title:`Approve ${open.length} ${open.length===1?'shot':'shots'} without watching?`,confirm:'Approve all',lines:['Every shot that is ready is approved as it is now.','You can still watch the whole video before you export it.'],

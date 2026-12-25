@@ -39,7 +39,7 @@ import {stickProject} from './helpers/stick-project.mjs';
 test('doors, paper, phones and the place itself make their sounds at the right moment',()=>{
   const room={environment:'room',actors:[{id:'a',x:-4,scale:1}],actions:[{subject:'a',kind:'walk',start:.2,duration:2,targetX:0},{subject:'a',kind:'pickup',object:'s',start:3,duration:1}],inserts:[{preset:'phone',start:5,duration:2},{preset:'document',start:7,duration:2}]};
   const events=soundEvents(room,{models:[{id:'s',name:'Bank slips'}]},9),at=k=>events.filter(e=>e.kind===k).map(e=>+e.start.toFixed(2));
-  assert.deepEqual([at('door'),at('paper'),at('phone'),at('room'),at('outside')],[[.2],[3.45,7],[5.15],[0],[]]);
+  assert.deepEqual([at('door'),at('paper'),at('phone'),at('room'),at('outside')],[[.2],[3.63,7],[5.15],[0],[]]);
   assert.deepEqual(soundEvents({environment:'forest',actors:[],actions:[]},{},4).map(e=>e.kind),['outside']);
 });
 test('a steady sound repeats to fill its moment; a short one plays once',()=>{

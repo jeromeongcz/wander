@@ -6,19 +6,21 @@ import {boxOf} from './dressing.mjs';
 export const workKinds=['eat','drink','stir','wipe','fix','tap','wear'];
 export const handKinds=['pickup','putdown','open','write',...workKinds];
 const tools={write:'pen',stir:'spoon',wipe:'cloth'};
-/** `lying` are the props where they rest, in the shot's own order, who holds them at first, and the edge of the table in front. Sets who holds what in `holders`: null once it is put down. */
-export function handle(poses,actions,t,lying,models,holders){
+/** `lying` are the props where they rest, in the shot's own order, who holds them at first, and the edge of the table in front. Sets who holds what in `holders`: null once it is put down.
+ * `rests` gets how much of a held thing is still where it lies (1) instead of in the hand (0), so nothing jumps from one to the other. */
+export function handle(poses,actions,t,lying,models,holders,rests={}){
   const out=poses.map(p=>({...p}));
   for(const action of actions.filter(a=>handKinds.includes(a.kind)).sort((a,b)=>a.start-b.start)){
     const pose=out.find(p=>p.actor.id===action.subject),at=lying.asked.indexOf(action.object),prop=lying.props[at],model=models.find(m=>m.id===prop?.model),{kind,object}=action,work=workKinds.includes(kind);
     if(!pose||!model&&!work||t<action.start)continue;
     const p=clamp((t-action.start)/action.duration),size=pose.actor.scale,ground=pose.actor.y??0,ahead=pose.face<0?-1:1;
     // Whoever already holds the thing works on it in the hand.
-    const held=work&&!!model&&(holders[object]!==undefined?holders[object]:lying.held?.[at])===action.subject;
-    if(kind==='pickup'&&p>=.5)holders[object]=action.subject;
-    if(kind==='putdown'&&p>=.5)holders[object]=null;
-    if(kind==='drink'&&model&&!held)holders[object]=p>=.25&&p<.85?action.subject:null;
-    if(kind==='wear'&&model){if(!held&&p>=.3)holders[object]=action.subject;pose.wears={...pose.wears,[object]:ease((p-.45)/.25)};}
+    const by=holders[object]!==undefined?holders[object]:lying.held?.[at],held=work&&!!model&&by===action.subject;
+    // What is already in somebody's hands is not taken from the table a second time.
+    if(kind==='pickup'&&p>=.5&&!by){holders[object]=action.subject;rests[object]=1-ease((p-.5)/.24);}
+    if(kind==='putdown'){if(p>=.5)holders[object]=null;rests[object]=ease((p-.27)/.23);}
+    if(kind==='drink'&&model&&!held){holders[object]=p>=.25&&p<.85?action.subject:null;rests[object]=Math.max(1-ease((p-.25)/.08),ease((p-.77)/.08));}
+    if(kind==='wear'&&model){if(!held&&p>=.3){holders[object]=action.subject;rests[object]=1-ease((p-.3)/.1);}pose.wears={...pose.wears,[object]:ease((p-.45)/.25)};}
     if(t>=action.start+action.duration)continue;
     let x=pose.x+ahead*(kind==='tap'?.95:.6)*size,y=ground+(kind==='tap'?2:kind==='wipe'?1.3:1.62)*size,half=.2*size;
     if(!held&&!model&&kind!=='tap'&&lying.counter)y=lying.counter+.12;
@@ -28,9 +30,10 @@ export function handle(poses,actions,t,lying,models,holders){
     }
     const edge=work?Math.min(.3,.5/action.duration):.3,near=ease(p/edge)*ease((1-p)/edge),toward=Math.sign(x-pose.x)||1;
     pose.face=mix(pose.face,toward,near);
-    // Things are always held in the right hand, so that is the one that takes and leaves them.
+    // Things are held in the right hand, so that is the one that takes and leaves them; what is wide takes both.
     const reach={weight:near,side:1},say=v=>{pose.gesture={...pose.gesture,talk:Math.max(pose.gesture.talk,v)};};
-    if(kind==='open')Object.assign(reach,{both:true,side:undefined,spread:half/size*(.4+.6*ease((p-.3)/.4))});
+    if(lying.wide?.[at]&&['pickup','putdown'].includes(kind))Object.assign(reach,{both:true,side:undefined,spread:Math.min(.6,half/size)});
+    else if(kind==='open')Object.assign(reach,{both:true,side:undefined,spread:half/size*(.4+.6*ease((p-.3)/.4))});
     else if(kind==='write'){x+=near*.13*Math.sin(t*5);y+=near*.045*Math.sin(t*17);}
     else if(kind==='eat'){
       // Every bite goes from the food to the mouth, and is chewed.

@@ -138,7 +138,7 @@ function mouth(look,pose,m){
   if(m.wide>.45&&m.laugh<.4)out.push(E(x,y+10,14+3*m.wide,n(16+9*m.wide+6*Math.max(0,talk-.55)),'#6e1a22',INK,8),E(x,n(y+19+4*m.wide),9,7,'#df6a5e'));
   else if(m.laugh>.4||talk>.065||look.moustache&&m.merry>.4){
     // A closed smile would be lost under a moustache.
-    const o=m.laugh>.4&&talk<.2?.85:talk<=.065?.5*m.merry:Math.min(1,talk*(.35+.8*Math.pow(Math.abs(Math.sin(t*13)*Math.sin(t*5.4+.7)),.7))),half=n(23+13*m.merry-6*m.wide+4*o),d=n(9+38*o),k=n(-9*m.merry+9*m.sad),id=`M${n(x-half)} ${n(y+k)} Q${x} ${n(y-7+k*.2)} ${n(x+half)} ${n(y+k-3)} Q${n(x+half*.92)} ${n(y+d)} ${x} ${n(y+d)} Q${n(x-half*.95)} ${n(y+d)} ${n(x-half)} ${n(y+k)} Z`;
+    const o=m.laugh>.4&&talk<.2?.85:talk<=.065?.5*m.merry:Math.min(1,talk*(.35+.8*(pose.gesture.hush||Math.pow(Math.abs(Math.sin(t*13)*Math.sin(t*5.4+.7)),.7)))),half=n(23+13*m.merry-6*m.wide+4*o),d=n(9+38*o),k=n(-9*m.merry+9*m.sad),id=`M${n(x-half)} ${n(y+k)} Q${x} ${n(y-7+k*.2)} ${n(x+half)} ${n(y+k-3)} Q${n(x+half*.92)} ${n(y+d)} ${x} ${n(y+d)} Q${n(x-half*.95)} ${n(y+d)} ${n(x-half)} ${n(y+k)} Z`;
     out.push(P(id,'#6e1a22',INK,8),{clip:id,g:[o>.3&&P(`M${n(x-half)} ${y-14} H${n(x+half)} V${n(y+5)} H${n(x-half)} Z`,'#fffaf0'),E(x,n(y+d+3),half*.7,d*.45,'#df6a5e')]},P(id,undefined,INK,8));
   }else if(m.worried>.35)out.push(P(`M${x-22} ${n(y+7)} C${x-15} ${n(y-10)} ${x+12} ${n(y-15)} ${x+22} ${n(y-4)} C${x+16} ${n(y+3)} ${x-8} ${n(y+4)} ${x-22} ${n(y+7)} Z`,'#8a3328',INK,6),P(`M${x-8} ${n(y+19)} q11 -4 21 -3`,undefined,dark(look.skin,.25),4.5,.7));
   else{

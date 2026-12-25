@@ -1042,6 +1042,8 @@ export async function start({port=4318, dir=join(mainDir,'workspace'), developme
     if(method==='GET'&&p==='/api/music-tags')return reply(res,200,autoMusic.list());
     const fitRoute=idRoute('projects','/fit-voices').exec(p);
     if(method==='POST'&&fitRoute){await jsonBody(req,1_000);return reply(res,200,await autopilot.fitVoices(fitRoute[1]));}
+    const trimRoute=idRoute('projects','/trim-silence').exec(p);
+    if(method==='POST'&&trimRoute)return reply(res,200,autopilot.trimSilence(trimRoute[1],{preview:(await jsonBody(req,1_000))?.preview===true}));
     const tagRoute=idRoute('assets','/music').exec(p);
     if(method==='POST'&&tagRoute)return reply(res,200,autoMusic.tag(tagRoute[1],await jsonBody(req,2_000)));
     const teaserRoute=idRoute('projects','/teaser(/pick)?').exec(p);

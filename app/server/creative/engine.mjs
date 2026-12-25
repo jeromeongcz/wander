@@ -19,7 +19,7 @@ import { scriptSpeechMessage } from '../../shared/creative-readiness.ts';
 import {proposeLocalRepairs,proposeMotionLinkRepairs} from '../../shared/local-plan-repair.ts';
 import {effectiveGenerationQuality} from '../../shared/image-generation-v2.ts';
 import {synchronizeSpeech} from './speech-sync.mjs';
-import {planSpeechRebalance,planLengthen,manualRetime,planShotRebalance,planShotRebalanceAll,manualShotRetime,shotSpeechSeconds} from './speech-rebalance.mjs';
+import {planSpeechRebalance,planLengthen,planTrim,manualRetime,planShotRebalance,planShotRebalanceAll,manualShotRetime,shotSpeechSeconds} from './speech-rebalance.mjs';
 import {renewPlanningReceipts,onlyTimingChanged,scenePlanFingerprint,sceneScopedChange} from './staged.mjs';
 import {migrateVisualConfig} from '../../shared/image-generation-v2.ts';
 import {planAssets} from '../sequence/assets.mjs';
@@ -383,7 +383,8 @@ export function createCreative({store,publish,adapters=createProviders(),seriesC
   }
   function speechRebalance(id,body){
     const p=projectBy(id),c=read(id);requireVersion(body,c);
-    if(c.approved||!c.draft)throw error(409,'Unlock the approved plan before rebalancing scene lengths.');
+    // What a trim would do can be asked while the plan is approved; doing it needs the plan open, like every other change.
+    if(!c.draft||c.approved&&!(body.scope==='trim'&&body.confirm!==true))throw error(409,'Unlock the approved plan before rebalancing scene lengths.');
     if(!c.draft.scenes?.length)throw error(400,'Add scenes before rebalancing.');
     const validate=timingCheck(id,p,c);
     // Scopes: scene (default), shot inside one scene, all (scenes then shots). Manual lengths replace the automatic plan.
@@ -394,6 +395,10 @@ export function createCreative({store,publish,adapters=createProviders(),seriesC
       if(longer.duration>600)throw error(409,'The speech would need more than 600 seconds. Shorten the script instead.');
       result=longer;config={...c.config,duration:Math.max(c.config.duration,longer.duration)};
       if(result.changes.length)timingCheck(id,p,c,config)(result.draft);
+    }
+    else if(scope==='trim'){
+      if(!body.shots||typeof body.shots!=='object'||Array.isArray(body.shots))throw error(400,'Choose the shots to shorten.');
+      result=planTrim(c.draft,body.shots,(draft,duration)=>timingCheck(id,p,c,{...c.config,duration})(draft));config={...c.config,duration:result.duration};
     }
     else if(body.shotTargets!==undefined)result=manualShotRetime(c.draft,body.sceneIndex,body.shotTargets,validate);
     else if(body.targets!==undefined&&body.lengthen===true){
@@ -431,7 +436,7 @@ export function createCreative({store,publish,adapters=createProviders(),seriesC
       persist(id,{...c,config,draft:next,version:c.version+1});
       const over=next.scenes.flatMap(s=>s.production?.shots??[]).filter(q=>shotSpeechSeconds(q)>q.seconds).length;
       const count=result.changes.length,what=count+(count===1?' length changed':' lengths changed');
-      timingNotice(p,config!==c.config?'Video lengthened':'Timing updated',
+      timingNotice(p,config.duration>c.config.duration?'Video lengthened':config.duration<c.config.duration?'Video shortened':'Timing updated',
         (config!==c.config?`the video is now ${config.duration}s (was ${c.config.duration}s); ${what}.`:`${what}; the video stays ${config.duration}s.`)+
         (over?` ${over} ${over===1?'shot still has':'shots still have'} more speech than time.`:' Every shot has room for its speech.')+
         (sceneLengthsChanged&&c.staging?' Approve the script again.':''));
