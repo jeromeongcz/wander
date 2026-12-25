@@ -5,6 +5,32 @@
 - It works on copies made on this computer, brought back to about the same loudness. A line recorded later gets its copy at the next preview or export. A finished export made with another sound counts as out of date.
 - Checked: on a private copy of a real story (24 narration lines) at desktop and phone size; the plan of a queued export, which was not rendered; types; 2 new tests; 65 related tests.
 - Known: changing the sound of 24 lines took 11 to 57 seconds while this computer was also busy exporting. Previews in Scene Production play the plain recording. No video was exported.
+
+## 2026-12-25: People who hug sitting down sit close (merged 2026-12-25)
+
+- Seen as: in Ang Bangko ni Lolo, scene 12, Nanay and Bunso hug Ben on the bench with their arms in the air, 4.8 apart from end to end.
+- Cause: people are kept apart in every shot, and step to each other for a hug. Whoever sits does not step, so when both sat nobody closed the gap.
+- People who hug while both are seated now sit close from the start of the shot, also with a third person in the same hug, and when they walk over and sit down first. Others keep their distance. Positions set by hand stay as they are.
+- It is applied while drawing: saved plans and approvals are not changed. A video exported before must be exported again to show it.
+- Checked: stills of the three hugs in that story before and after; of 279 saved shots in all projects only these two change; the check for people inside each other gives no false alarm; types; 1 new test; 209 related tests pass.
+- Known: "a saved design is drawn from that design" (stick3d-cutout) fails on main too. In scene 8, shot 3, Lolo and Ben hold hands while seated and their hands do not quite meet; that is not changed here. No video was exported.
+## 2026-12-25: Regenerate a script without the shot planning notes (merged 2026-12-25)
+
+- Seen as: in Ang Huling Linggo ni Tatay, "Yes, use AI" seemed to do nothing. The brief and the old script together were 28,245 bytes, over the limit of 28,000, and the reason was shown only at the top of the page.
+- When the story notes have a storyboard or shot planning part, the Regenerate popup has a checkbox to leave it out, ticked by default. Only that AI request is shorter; the story notes keep everything. A retry sends the same request.
+- A part is found by its heading: in capitals, in bold or with #. Scenes under their own heading after it are kept. Notes that are only a storyboard are sent as they are.
+- The reason an action in Creative Studio failed is now also shown in the bar with the buttons.
+- Checked: on the real notes, read only, the request becomes 27,717 bytes with all six scenes; the popup at 1280 and 390 px, by keyboard, with a stand-in AI; types; 2 new tests; 45 related tests.
+- Known: the limit itself is the same, so a long brief without such a part can still be refused. browser-creative-generation runs to its end but fails on Windows when it deletes its locked temporary file, on main too.
+- Not checked: with a real AI.
+## 2026-12-25: Tabs and filters on Projects (merged 2026-12-25)
+
+- Projects has three tabs: In progress, For Review and All. The chosen tab is remembered on this computer; All opens first.
+- For Review: every shot is approved, so the whole video can be watched, and there is no up-to-date export yet. In progress: everything still being made, also while Create with AI or an export is running. A finished video, exported and not changed since, is only under All. A video changed after its export goes back to In progress, or to For Review once its shots are approved again.
+- Filters by name and by date (from and to) work inside the chosen tab, with one button to clear them. The date is the last update, the one on the card; the app does not keep a creation date.
+- A message says when a tab is empty or nothing matches. Hidden cards keep their covers, so nothing is drawn again while typing.
+- Checked: in the browser at 1280, 390 and 320 px: tabs by keyboard, filters, clearing, the messages, and open, edit and delete on a filtered card; the real project list, read only; types; 2 new tests.
+- Not checked: Create with AI and Recreate with AI pressed inside a tab. A recreated project starts under In progress, so it does not show while For Review is open.
 ## 2026-12-25: Video Production plays the newest approved shots (merged 2026-12-25)
 
 - After a new voice was recorded and every shot approved again, Video Production kept playing the last approved video, with the old voice, until Approve composition was pressed. It now plays the newest shots as soon as every shot is approved. This covers every change to a shot, not only voices.

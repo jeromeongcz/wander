@@ -11,6 +11,7 @@ import { countsByScene, scopedIssues } from '../shared/scene-banner.ts';
 import { splitRepairBatches } from '../shared/repair-batches.ts';
 import { indexOfSceneKey, resolveSceneIndex, sceneKey } from '../shared/scene-selection.ts';
 import { creativeGenerationBlockers } from './creative-generation.ts';
+import { splitShotNotes } from '../shared/shot-notes.ts';
 import { planStash } from './plan-stash.ts';
 import { creativeApprovalReasons } from './creative-approval-state.ts';
 import { motionSummaryLabel,shotMotionSummary } from '../shared/motion-coverage.ts';
@@ -174,7 +175,8 @@ export function CreativePlanner({project,document,routes,limits,active,jobs=[],o
   const [confirmed,setConfirmed]=useState(false);
   const [rememberedTab,setRememberedTab]=useRemembered<Tab>(project.id+'.planTab','research',oneOf(...tabs.map(t=>t[0])));
   const [refineOpen,setRefineOpen]=useState(false);
-  const [asking,setAsking]=useState<{ask:AiAsk;run:()=>void;opener?:HTMLElement|null;generationKey?:string}|null>(null);
+  const [asking,setAsking]=useState<{ask:AiAsk;run:(leaveOutShotNotes:boolean)=>void;opener?:HTMLElement|null;generationKey?:string;/** Storyboard and shot planning parts found in the story notes. */shotNotes?:string[]}|null>(null);
+  const [leaveOutShotNotes,setLeaveOutShotNotes]=useState(true);
   const generationBlockersId=useId();
   const [replacement,setReplacement]=useState<{id:string;version:number;draft:Draft|null}|null>(null);
   const replacementJob=replacement&&jobs.find(j=>j.id===replacement.id);
@@ -397,8 +399,9 @@ export function CreativePlanner({project,document,routes,limits,active,jobs=[],o
   function askToGenerateScript(){
     if(!route||generationBlockers.length)return;
     const replacing=!!persisted.draft||draftDirty;
+    setLeaveOutShotNotes(true);
     setAsking({
-      generationKey,
+      generationKey,shotNotes:persisted.draft?splitShotNotes(project.premise).headings:[],
       ask:{
         title:draftDirty?'Replace your unsaved draft with an AI-generated script?':replacing?'Regenerate the plan with AI?':'Generate the plan with AI?',
         route:showRoute(route),provider:route.provider,confirm:draftDirty?'Replace draft with AI':replacing?'Regenerate Script':'Generate Script',
@@ -411,13 +414,13 @@ export function CreativePlanner({project,document,routes,limits,active,jobs=[],o
         ],
         warn:draftDirty?'Your unsaved edits are kept while generation runs. They are replaced only when a new script is successfully saved. Cancel to keep editing.':replacing?'This replaces the current script with a new draft.':undefined,
       },
-      run:()=>newVideo?newVideo.generate(config):void generateScript(),
+      run:leaveOut=>newVideo?newVideo.generate(config):void generateScript(leaveOut),
     });
   }
-  async function generateScript(){
+  async function generateScript(leaveOut:boolean){
     await runLifecycle({begin:()=>{setBusy('Starting creative job');setError('');setFeedback('');},fail:setError,end:()=>{setBusy('');refresh();}},async()=>{
       const job=await request<{id:string}>(`/projects/${project.id}/creative/generate`,{
-        version:seenVersion,stage:'script',...(persisted.draft?{force:true}:{}),
+        version:seenVersion,stage:'script',...(persisted.draft?{force:true,leaveOutShotNotes:leaveOut}:{}),
       });
       if(draftDirty)setReplacement({id:job.id,version:seenVersion,draft});
       setFeedback('Creative job started. See progress and Jobs.');
@@ -656,7 +659,7 @@ export function CreativePlanner({project,document,routes,limits,active,jobs=[],o
       setError(generationBlockers.join(' ')||'The generation request changed. Review it and confirm again.');
       return;
     }
-    asking.run();
+    asking.run(!!asking.shotNotes?.length&&leaveOutShotNotes);
   }
   async function applyAiRepair(jobId:string,sequenceId?:string){
     setBusy('Applying reviewed motion proposal');setError('');setFeedback('');
@@ -1273,7 +1276,8 @@ export function CreativePlanner({project,document,routes,limits,active,jobs=[],o
           </>}
         </ShotRepairDialog>}
     {timingPreview&&<TimingRepairDialog key={timingPreview.proposal} preview={timingPreview} busy={!!busy} stale={stale||draftDirty||configDirty||timingPreview.version!==seenVersion} onCancel={()=>setTimingPreview(null)} onApply={ids=>void applyTimingRepair(ids)}/>}
-    {asking&&<AiConfirmDialog confirmLabel={asking.generationKey!==undefined&&draftDirty?asking.ask.confirm:undefined} ask={asking.ask} onCancel={()=>finishAiConfirm(false)} onConfirm={()=>finishAiConfirm(true)}/>}
+    {asking&&<AiConfirmDialog confirmLabel={asking.generationKey!==undefined&&draftDirty?asking.ask.confirm:undefined} ask={asking.ask} onCancel={()=>finishAiConfirm(false)} onConfirm={()=>finishAiConfirm(true)}>
+      {!!asking.shotNotes?.length&&<label className="checkline"><input type="checkbox" checked={leaveOutShotNotes} onChange={e=>setLeaveOutShotNotes(e.target.checked)}/> <span>Leave out {asking.shotNotes.map(h=>`“${h}”`).join(' and ')}<small className="muted">The script does not need it. It stays in your story notes.</small></span></label>}</AiConfirmDialog>}
     {(tab==='research'||(tab==='script'&&!newVideo))&&generationBlockers.length>0&&
       <ul id={generationBlockersId} className="message" aria-label="Why script generation is unavailable">
         {generationBlockers.map(reason=><li key={reason}>{reason}</li>)}
@@ -1282,6 +1286,7 @@ export function CreativePlanner({project,document,routes,limits,active,jobs=[],o
       title="Generate the script first. After script approval, plan scenes separately. Each scene request is saved independently. AI usage depends on the selected provider.">
       <div className="plan-bar-heading"><span className="plan-action-icon" aria-hidden="true">{tab==='research'?<Wand2 size={18}/>:(()=>{const Icon=tabs[tabIndex]?.[2]??Wand2;return <Icon size={18}/>;})()}</span>
       <span className="plan-bar-titlebox"><small>Step {tabIndex+1}</small><strong className="plan-bar-title">{tab==='research'?'Creative Plan':tabs[tabIndex]?.[1]??'Creative Plan'}</strong></span></div>
+      {!barWork&&error&&<span className="plan-bar-error">{error}</span>}
       {barWork&&<span className="plan-bar-status work-status" role="status">{barWork.label}{barWork.value!==undefined&&<strong> {barWork.value}%</strong>}</span>}
       {tab==='research'&&locked&&<><span className="plan-bar-spacer"/><span className="plan-bar-status">Plan approved and locked</span></>}
       {tab==='research'&&!locked&&<><span className="plan-bar-spacer"/><span className="plan-bar-center">

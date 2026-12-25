@@ -20,7 +20,7 @@ function whereAt(actor,actions,t){
   for(const a of actions.filter(a=>a.subject===actor.id&&(a.kind==='step'||travels.includes(a.kind))&&end(a)<=t+1e-6).sort(byStart))x=a.targetX??x;
   return x;
 }
-function seatedAt(actor,actions,t){
+export function seatedAt(actor,actions,t){
   const last=actions.filter(a=>a.subject===actor.id&&['sit','stand','lie','kneel'].includes(a.kind)&&a.start<=t+1e-6).sort(byStart).at(-1);
   return !!actor.seated||!!actor.riding||!!last&&last.kind!=='stand';
 }
