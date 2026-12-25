@@ -104,7 +104,9 @@ export function stickDesignSchema(ids){
 }
 export function compileStickDesigns(result,draft,ids,notes=[],{instruction='',fresh=false,style=''}={}){
   const saved=cleanDesigns(draft.stickDesigns);
-  const raw=decodePlan(result);
+  const answer=decodePlan(result);
+  // In these styles the app draws a person's head itself, so an answer may leave it out. A plain one keeps the design usable in every style.
+  const raw=drawsPeople(style)&&Array.isArray(answer?.characters)?{...answer,characters:answer.characters.map(c=>c?.type==='human'&&!c.head?.length?{...c,head:[{type:'ellipse',color:c.skin,points:[0,0,1,1],width:.02,glow:false}]}:c)}:answer;
   const targets=chosen(draft,ids),clean=cleanDesigns({characters:raw?.characters,models:raw?.models,
     // The kind comes from the id that was asked for, never from the answer.
     effects:(Array.isArray(raw?.effects)?raw.effects:[]).map(e=>({...e,kind:targets.effects.find(t=>t.id===e?.id)?.kind,name:undefined}))});
