@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import {cueWords,wordAt,attachEngineWords,captionModes} from '../app/shared/caption-words.ts';
+import {cueWords,wordAt,attachEngineWords,captionModes,fitCues,quickPart} from '../app/shared/caption-words.ts';
 import {resolveCaptionLook,drawCaptionAt} from '../app/shared/caption-look.ts';
 
 const recorder=()=>{const calls=[];const ctx=new Proxy({measureText:text=>({width:text.length*10})},{
@@ -46,4 +46,25 @@ test('sentence mode draws the whole line; word mode draws only the spoken word; 
 test('nothing is drawn when no cue is showing',()=>{
   const {ctx,calls}=recorder();drawCaptionAt(ctx,1000,2000,[{start:0,end:1,text:'x'}],5,resolveCaptionLook([]));
   assert.equal(calls.filter(c=>c[0]==='fillText').length,0);
+});
+
+test('captions that flash by get time from the silence and the words around them, and keep their words',()=>{
+  const real=[[{start:0,end:2.639,text:'Gumawa ang bata ng isang saranggola'},{start:2.639,end:3.281,text:'para sa kanyang lolo.'}],[{start:0,end:3.342,text:'Dito nagsimula ang mahabang kuwento ng'},{start:3.342,end:3.461,text:'kanilang samahan.'}],[{start:0,end:2.815,text:'Inayos niya ang pinto gamit ang mga'},{start:2.815,end:3.06,text:'lumang kahoy.'}]];
+  for(const cues of real){
+    const seconds=cues.at(-1).end;assert.ok(cues.some(c=>quickPart(c,'phrase')));
+    const {cues:out,fixed,left}=fitCues(cues,seconds,'phrase');
+    assert.equal(fixed,1);assert.equal(left,0);assert.ok(!out.some(c=>quickPart(c,'phrase')));
+    assert.deepEqual(out.map(c=>c.text),cues.map(c=>c.text));assert.equal(out.at(-1).end,seconds);
+    out.forEach((c,i)=>assert.ok(c.end>c.start&&(!i||c.start>=out[i-1].end-1e-6)));
+    assert.equal(fitCues(out,seconds,'phrase').fixed,0,'a second time changes nothing');
+  }
+  const chain=[{start:0,end:2.295,text:'May plano ang batang siyam na taong'},{start:2.295,end:2.639,text:'gulang...'},{start:2.639,end:3.281,text:'para sa kanyang lolo.'}],far=fitCues(chain,3.281,'phrase');
+  assert.deepEqual([far.fixed,far.left],[1,0],'a short neighbour moves along when the one before it has the time');assert.ok(far.cues.every((c,i)=>!i||Math.abs(c.start-far.cues[i-1].end)<1e-6));
+  const quiet=fitCues([{start:0,end:.1,text:'Halika na'},{start:2,end:4,text:'Sige po'}],4,'phrase').cues;
+  assert.ok(quiet[0].end>.25);assert.equal(quiet[1].start,2,'silence is used before a neighbour gives anything');
+});
+test('a caption with no time around it is left as it is and counted',()=>{
+  const cues=[{start:0,end:.2,text:'Isang mahabang pangungusap'}],out=fitCues(cues,.2,'sentence');
+  assert.deepEqual([out.fixed,out.left],[0,1]);assert.deepEqual(out.cues,cues);
+  const good=[{start:0,end:2,text:'Magandang umaga'}];assert.deepEqual(fitCues(good,2,'phrase'),{cues:good,fixed:0,left:0});
 });

@@ -50,3 +50,13 @@ test('corrected caption text and timing reach the shot, leave the script alone, 
   assert.equal((await save(1,null)).status,200);
   assert.deepEqual((await shot()).cues.map(c=>c.text),before.cues.map(c=>c.text));
 });
+
+test('Fix All gives quick captions more time, saves it as a correction, and says so when there is nothing to do',async t=>{
+  const {f,s,voice,shot,row}=await setup(t),before=await row(),end=before.seconds;
+  assert.equal((await f.post(s.scope+'/caption-style',{scope:'project',targetId:'',revision:0,style:{mode:'phrase'}})).status,200);
+  assert.equal((await f.post(s.scope+'/caption-fit',{})).status,409,'nothing is too quick');assert.equal((await row()).revision,0);
+  assert.equal((await f.post(s.scope+'/caption-cues',{sequenceId:voice.id,assetId:before.assetId,revision:0,cues:[{start:0,end:end-.1,text:'The forest grew'},{start:end-.1,end,text:'quiet tonight.'}]})).status,200);
+  const fixed=await f.post(s.scope+'/caption-fit',{});assert.equal(fixed.status,200,JSON.stringify(fixed.body));assert.equal(fixed.body.fixed,1);
+  const cues=(await shot()).cues;assert.deepEqual(cues.map(c=>c.text),['The forest grew','quiet tonight.']);assert.ok(cues[1].end-cues[1].start>=.29);
+  assert.equal((await row()).revision,2);assert.equal((await f.post(s.scope+'/caption-fit',{})).status,409);
+});

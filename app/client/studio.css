@@ -1979,7 +1979,7 @@ button .ai-spark{flex:none;margin-right:6px;vertical-align:-2px}
 .check-shots{border:1px solid var(--border);border-radius:10px;padding:4px 10px}.check-shots summary{display:flex;flex-wrap:wrap;gap:4px 10px;align-items:center;min-height:40px;cursor:pointer}
 .check-shots li button{display:flex;gap:8px;align-items:center;justify-content:space-between;width:100%;text-align:left;font-size:13px}
 .vi-pill[data-rating=Good]{color:var(--good);border-color:var(--good)}.vi-pill[data-rating="Look again"]{color:var(--warn);border-color:var(--warn)}.vi-pill[data-rating="Must fix"]{color:var(--bad);border-color:var(--bad)}
-.check-together{display:flex;flex-wrap:wrap;gap:8px;padding:8px 0 0 12px}
+.check-together{display:flex;flex-wrap:wrap;gap:8px;align-items:center;padding:8px 0 0 12px}.check-together small{flex:1 1 200px;max-width:none;text-align:left}
 .shot-fix{display:grid;grid-template-columns:minmax(0,1fr);gap:12px}.shot-fix p{margin:0}.shot-fix-back{justify-self:start}
 .check-ai{border-top:1px solid var(--border);padding-top:10px;display:grid;gap:8px}
 .check-actions{position:sticky;bottom:-1px;display:flex;flex-wrap:wrap;gap:8px;justify-content:flex-end;padding:10px 0 2px;background:var(--surface,var(--bg))}.check-actions .primary{flex:1 1 220px}

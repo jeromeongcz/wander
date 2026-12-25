@@ -7,7 +7,7 @@ import type {StickData} from '../../shared/stick/draw.ts';
 import {faceBox} from '../../shared/stick/faces.mjs';
 import {framedView} from '../../shared/stick/view.mjs';
 import {captionLookAt,drawCaptionAt,resolveCaptionLook} from '../../shared/caption-look.ts';
-import {cueWords,phrases,type TimedCue} from '../../shared/caption-words.ts';
+import {quickPart,type TimedCue} from '../../shared/caption-words.ts';
 import type {Finding} from '../../shared/shot-check.ts';
 import type {Preview} from './production-types.ts';
 
@@ -79,9 +79,8 @@ export function nothingHappens(shot:DrawnShot,talks=false){
 export function hurriedCaption(shot:DrawnShot):string|null{
   const look=shot.captionLook??resolveCaptionLook([]);if(look.enabled===false)return null;
   for(const cue of shot.cues as TimedCue[]){
-    const shown=look.mode==='phrase'?phrases(cueWords(cue).words):[cue];
-    const quick=shown.find(p=>{const length=p.end-p.start;return look.mode==='phrase'?length<.25&&p.text.length>4:p.text.length/Math.max(.05,length)>25;});
-    if(quick&&look.mode!=='word')return `“${quick.text.slice(0,40)}” shows for only ${Math.max(0,quick.end-quick.start).toFixed(1)} s.`;
+    const quick=quickPart(cue,look.mode);
+    if(quick)return `“${quick.text.slice(0,40)}” shows for only ${Math.max(0,quick.end-quick.start).toFixed(1)} s.`;
   }
   return null;
 }

@@ -28,7 +28,7 @@ import {syncRow,summarise} from '../../shared/sync-report.ts';
 import {createPlacements} from './placements.mjs';
 import {createTeasers} from './teaser.mjs';
 import {captionPresets,captionsOfStyle,resolveCaptionLook,cueProblems} from '../../shared/caption-look.ts';
-import {attachEngineWords,captionModes} from '../../shared/caption-words.ts';
+import {attachEngineWords,captionModes,fitCues} from '../../shared/caption-words.ts';
 import {buildAudioPlan,narratorKey,normalizeDirection,normalizeProfile} from './audio-plan.mjs';
 import {captionSizes} from '../../shared/export-look.ts';
 import {normalizeDelivery,defaultDelivery} from '../audio/delivery.mjs';
@@ -1928,6 +1928,25 @@ export function createSequenceProduction({store,creative,imagegen,publish,media,
     });
     invalidate(id);publish();return {message:style===null?'Caption style reset to inherited.':'Caption style saved.'};
   }
+  /** Gives every caption that flashes by enough time to be read. Saved as a correction, so each one can still be reset to its recording. */
+  function fitCaptions(id){
+    if(lock.holder())throw err(409,'Wait for the current media job before changing captions.');
+    const loaded=load(id),styles=captionStyles(id),changed=[];let fixed=0,left=0;
+    if(loaded.config.captions!==false)for(const {seq,shot,key,saved} of audioRows(id,loaded,{})){
+      if(!saved||!['narration','dialogue'].includes(seq.kind))continue;
+      const look=resolveCaptionLook([...captionsOfStyle(renderingStyleOf(loaded)),...captionLevels(styles,shot)]);if(look.enabled===false)continue;
+      const {captions=[],words}=JSON.parse(saved.metadata),edit=captionEdit(id,seq,key,saved),mix=cueMix(id,seq,key,saved),seconds=(mix.trimEnd??saved.duration)-mix.trimStart;
+      const fit=fitCues((edit?.cues??captions).filter(c=>c.start<seconds),seconds,look.mode??'sentence',words);left+=fit.left;
+      if(!fit.fixed)continue;
+      if(cueProblems(fit.cues,seconds).errors.length){left+=fit.fixed;continue;}
+      fixed+=fit.fixed;changed.push({seq,key,saved,revision:edit?.revision??0,cues:fit.cues});
+    }
+    if(!fixed)throw err(409,left?'These captions have no time to spare around them. Open each one and shorten or join its text.':'No caption is too quick any more. Check again.');
+    tx(()=>{for(const {seq,key,saved,revision,cues} of changed)storeCaptions(id,seq,key,saved,revision,cues);});
+    invalidate(id);publish();return {fixed,left,message:`${fixed} ${fixed===1?'caption stays':'captions stay'} longer now.${left?` ${left} still ${left===1?'needs':'need'} a change by hand.`:''}`};
+  }
+  const storeCaptions=(id,seq,key,saved,revision,cues)=>run('INSERT INTO caption_edits VALUES (?,?,?,?,?,?) ON CONFLICT(project_id,sequence_id,key,asset_id) DO UPDATE SET revision=excluded.revision,cues=excluded.cues',
+    id,seq.id,key,saved.asset_id,revision+1,JSON.stringify(cues.map(c=>({start:c.start,end:c.end,text:c.text.trim()}))));
   function saveCaptionCues(id,body){
     if(lock.holder())throw err(409,'Wait for the current media job before changing captions.');
     const {sequenceId,assetId,revision,cues}=body??{};
@@ -1944,8 +1963,7 @@ export function createSequenceProduction({store,creative,imagegen,publish,media,
       const current=captionEdit(id,row.seq,row.key,row.saved)?.revision??0;
       if(revision!==current)throw err(409,'These captions changed. Reload before saving.');
       if(cues===null)run('DELETE FROM caption_edits WHERE project_id=? AND sequence_id=? AND key=? AND asset_id=?',id,sequenceId,row.key,assetId);
-      else run('INSERT INTO caption_edits VALUES (?,?,?,?,?,?) ON CONFLICT(project_id,sequence_id,key,asset_id) DO UPDATE SET revision=excluded.revision,cues=excluded.cues',
-        id,sequenceId,row.key,assetId,current+1,JSON.stringify(cues.map(c=>({start:c.start,end:c.end,text:c.text.trim()}))));
+      else storeCaptions(id,row.seq,row.key,row.saved,current,cues);
     });
     invalidate(id);publish();return {message:cues===null?'Captions reset to the recording.':'Captions saved.'};
   }
@@ -2816,5 +2834,5 @@ export function createSequenceProduction({store,creative,imagegen,publish,media,
     return {openingFrames:approved.filter(x=>openings.has(x)).length,keyframes:approved.filter(x=>!openings.has(x)).length,shotApprovals:shots,
       finalComposition:!!status.compose};
   }
-  return {sameMaster,validMaskSource,maskChanged:invalidate,maskFrameTimes,setVoiceOverride,upgradeVoice,setProfile,setDirection,sourceCoverage,alignSource,fitAudio,narrationWords,fixTiming,saveWindows,applyWindows,clearWindows,setLevel,savePlacement,removePlacement,teaser,setTeaser,setStickSound,setStickStage,setDelivery,audition,acceptAudio,discardAudio,videoCoverageTarget,activateShotVideo,deactivateShotVideo,shotVideo,activateShotInterval,deactivateShotInterval,shotIntervals,continuityNotes,pictureReferences,openingCoverage,keyframeCoverage,externalFramePrompt,videoPrompt,approvedPictureImpact,planningBudget,load,isFullFrame,inspect,setOutputRate,retryJob,requiredReferenceList,candidateHistory,saveVisualReview,frameDestination,prepare,approveFrames,prepareAudio,restoreAudio,saveAudioMix,saveCaptionStyle,saveCaptionCues,setVoice,compile,has,approvalStatus,confirmShotMotion,approveShots,approveAllShots,preview,adjustMotion,attachLayer,analyzeLandmarks,disableMouth,approveComposition,revokeComposition,composition,saveComposition,exportSnapshot,exportVersion,applyEffectProposal:motionEffects.applyProposal,applyLibraryEffect:motionEffects.applyLibrary,removeEffect:motionEffects.remove,cancel,close,isSequencePlan};
+  return {fitCaptions,sameMaster,validMaskSource,maskChanged:invalidate,maskFrameTimes,setVoiceOverride,upgradeVoice,setProfile,setDirection,sourceCoverage,alignSource,fitAudio,narrationWords,fixTiming,saveWindows,applyWindows,clearWindows,setLevel,savePlacement,removePlacement,teaser,setTeaser,setStickSound,setStickStage,setDelivery,audition,acceptAudio,discardAudio,videoCoverageTarget,activateShotVideo,deactivateShotVideo,shotVideo,activateShotInterval,deactivateShotInterval,shotIntervals,continuityNotes,pictureReferences,openingCoverage,keyframeCoverage,externalFramePrompt,videoPrompt,approvedPictureImpact,planningBudget,load,isFullFrame,inspect,setOutputRate,retryJob,requiredReferenceList,candidateHistory,saveVisualReview,frameDestination,prepare,approveFrames,prepareAudio,restoreAudio,saveAudioMix,saveCaptionStyle,saveCaptionCues,setVoice,compile,has,approvalStatus,confirmShotMotion,approveShots,approveAllShots,preview,adjustMotion,attachLayer,analyzeLandmarks,disableMouth,approveComposition,revokeComposition,composition,saveComposition,exportSnapshot,exportVersion,applyEffectProposal:motionEffects.applyProposal,applyLibraryEffect:motionEffects.applyLibrary,removeEffect:motionEffects.remove,cancel,close,isSequencePlan};
 }

@@ -1,3 +1,13 @@
+## 2026-12-25: One button fixes every caption that flashes by (merged 2026-12-25)
+
+- "Captions stay long enough to read" in the shot check has a Fix All button. Before, each caption had to be opened and changed by hand.
+- A caption that is too quick first gets the silence around it, then time the captions beside it can spare. The words stay the same, no AI is used, and the shots are checked again by themselves.
+- It is saved as a caption correction, so "Reset to recording" still undoes it for one line. An approved shot whose captions change needs approving again, as with a change by hand.
+- A caption with no time to spare around it is left alone and stays in the list.
+- The check counted the last words of a line as gone when the voice stopped, though they stay until the caption ends. It now counts what is really shown.
+- Test corrected: the shot check test expected a large held object to hide a face. Since the hand actions change it is held below the face, so that test had been failing on main.
+- Checked: on a private copy of the real projects, all 9 quick captions in 3 projects were fixed with the same words, starting at most 0.5 s earlier; the button pressed in the real popup at desktop and phone size; types; 654 related tests pass. 4 others fail (three on files Windows keeps locked, one on voice quality notes), and they fail the same way on main.
+- Not checked: how the new timing feels against the voice, by listening.
 ## 2026-12-25: A design without a head is no longer refused (merged 2026-12-25)
 
 - Seen as: "The answer held no usable design" for Ben in Ang Bangko ni Lolo.
