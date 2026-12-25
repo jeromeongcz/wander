@@ -8,6 +8,17 @@
 - Test corrected: the shot check test expected a large held object to hide a face. Since the hand actions change it is held below the face, so that test had been failing on main.
 - Checked: on a private copy of the real projects, all 9 quick captions in 3 projects were fixed with the same words, starting at most 0.5 s earlier; the button pressed in the real popup at desktop and phone size; types; 654 related tests pass. 4 others fail (three on files Windows keeps locked, one on voice quality notes), and they fail the same way on main.
 - Not checked: how the new timing feels against the voice, by listening.
+
+## 2026-12-25: The 3D camera stays on the person (merged 2026-12-25)
+
+- Seen as: in Ang Bangko ni Lolo, close pictures slid off the face to the hair, and people left the picture.
+- Cause: the 3D camera aimed at the height of a standing adult, so it missed children and anyone who sits, kneels or lies down. A zoom was measured from the middle of the set, which more than doubled the size of a person. A pan moved over the same piece of the set wherever people stood.
+- It now aims at the real face, averaged over most of a second so it does not bob with every step. Zoom, pan and a turned camera are measured from the person, and a close picture is never closer than the face fits. A wide shot keeps everybody inside. A zoom on one person is as gentle as in the flat picture.
+- It is done while drawing: plans and approvals are untouched. Videos with the 3D world off are not changed.
+- Checked: where the main face is at five moments of every shot. Cut off or outside in portrait: Ang Bangko ni Lolo 15 of 37 shots before, 0 now; Ang Huling Linggo ni Tatay 10 of 20 before, 0 now; also 0 in landscape and square. Stills of 13 shots; 340 related tests; types.
+- Not checked: a new export or the motion played as a video.
+- Known: "a saved design is drawn from that design, and an animal body type has its own shape" fails the same way on main.
+
 ## 2026-12-25: A design without a head is no longer refused (merged 2026-12-25)
 
 - Seen as: "The answer held no usable design" for Ben in Ang Bangko ni Lolo.

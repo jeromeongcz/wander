@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import {cameraAt,ANGLE_LIMIT,SET_HALF_WIDTH} from '../app/shared/stick3d/camera.mjs';
 import {particlesFor,fogFor} from '../app/shared/stick3d/effects.mjs';
+import {facesOnScreen} from '../app/shared/stick/faces.mjs';
 
 const at=(stage,t,actors=[{id:'a',x:0,z:2.4}],extra={})=>cameraAt({stage:{camera:'static',shot:'wide',...stage},actors,t,seconds:4,aspect:16/9,...extra});
 
@@ -67,4 +68,16 @@ test('nobody is cut off by the edge of a narrow frame: a pair in a wide or mediu
   for(const s of [{shot:'wide',focus:'a'},{shot:'medium'}]){const c=at(s,0,pair,{aspect:9/16});for(const a of pair)assert.ok(inside(c,a),JSON.stringify(s)+a.id);}
   const alone=[{id:'a',x:-2.6,z:2.4}];assert.ok(inside(at({shot:'wide'},0,alone,{aspect:9/16}),alone[0]));
   assert.equal(at({shot:'medium',focus:'b'},0,pair,{aspect:9/16}).target[0],1.8,'one person singled out is still framed alone');
+});
+
+test('the face stays in the picture: a child, someone sitting, kneeling or lying down, while the camera zooms, pans or turns',()=>{
+  for(const style of ['Cinematic Cartoon','Minimal Line Stickman'])for(const [w,h] of [[1080,1920],[1920,1080],[1080,1080]])for(const shot of ['close','medium','wide'])for(const camera of ['static','zoom','pan'])for(const scale of [.75,1])for(const kind of ['nod','sit','kneel','lie']){
+    const stage={environment:'room',effect:'none',camera,shot,focus:'a',view3d:{angle:shot==='wide'?0:20},actors:[{id:'a',x:-1.5,scale,face:1,color:'#345678'}],props:[],actions:[{subject:'a',kind,start:0,duration:1}]};
+    const stick={stage,style,world3d:'Graphic Novel 3D',designs:{characters:[],models:[],movements:[],effects:[]}};
+    for(const t of [0,1.5,3,4,6]){
+      const [f]=facesOnScreen(stick,6,t,w,h),at=[style,w+'x'+h,shot,camera,scale,kind,t].join(' ');
+      assert.ok(f&&f.cx-f.rx>=0&&f.cx+f.rx<=w&&f.cy-f.ry>=0&&f.cy+f.ry<=h,at+' '+JSON.stringify(f));
+      if(shot==='close')assert.ok(Math.abs(f.cy/h-.5)<.2,at+' is off the middle: '+(f.cy/h).toFixed(2));
+    }
+  }
 });
