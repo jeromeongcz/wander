@@ -56,7 +56,7 @@ test('preview is interactive, isolated, resettable and displays build metadata',
   const after=await page.evaluate(async()=> (await fetch('/api/state')).json());
   assert.equal(after.projects.length,2,'reset restores the synthetic demo projects');
   assert.equal(after.projects.some(p=>p.title==='Preview interaction project'),false);
-  for(const label of ['Home','Projects','Story Discovery','Assets','Series','Audio Production','Settings']){
+  for(const label of ['Home','Projects','Story Discovery','Assets','Audio Production','Settings']){
     await page.getByRole('navigation',{name:'Main navigation'}).getByRole('button',{name:label}).click();
     await page.waitForTimeout(100);
     assert.deepEqual(await page.locator('main [role=alert]').allTextContents(),[],`${label} opens without demo API errors`);

@@ -1,3 +1,10 @@
+## 2026-12-25: Series Studio is out of the navigation for now (merged 2026-12-25)
+
+- The Series button is gone from the main navigation. The page, its saved series and the Series kind of video are kept, so it can come back with one line.
+- Checked: types, and the navigation in a test build of the app.
+- Known: tests/preview-mode.test.mjs passes its navigation part, then stops at the SAM 2 tab, which was removed from the app earlier.
+- Known: a project linked to a series still cannot be deleted, and there is no page to unlink it while Series is hidden.
+
 ## 2026-12-25: Storytime Stickman arms come out of the sleeves (merged 2026-12-25)
 
 - An arm starts at the edge of its sleeve. Before, it was drawn over the cloth from the middle of the sleeve.

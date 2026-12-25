@@ -45,9 +45,10 @@ const StoryDiscovery=lazy(()=>import('./discovery.tsx').then(module=>({default:m
 const panelLoading=<p role="status" className="muted">Loading workspace section…</p>;
 
 const initial:State={projects:[],scenes:[],assets:[],jobs:[],notices:[],unread:0,aiRoutes:{default:null,overrides:{}},aiLimits:[],creative:{},library:[],artLayers:[],motion:{},sound:{},exports:[],timelines:{},publish:{},gates:{},imagegen:{results:[],requirements:[]},series:[]};
-const nav=[['Home',House],['Create Video',Sparkles],['Projects',Folder],['Story Discovery',Compass],['Assets',Image],['Series',Layers],['Audio Production',AudioLines],['Socials',MessagesSquare],['Settings',Gear]] as const;
+const nav=[['Home',House],['Create Video',Sparkles],['Projects',Folder],['Story Discovery',Compass],['Assets',Image],['Audio Production',AudioLines],['Socials',MessagesSquare],['Settings',Gear]] as const;
 const navShort:Record<string,string>={'Story Discovery':'Discover','Audio Production':'Audio'};
-type Page=typeof nav[number][0]|'Workspace';
+// Series is out of the navigation for now; its page is kept.
+type Page=typeof nav[number][0]|'Workspace'|'Series';
 type DialogType='jobs'|'notices'|'rename'|null;
 const unsavedId='new-video';
 const newVideo:Project={id:unsavedId,title:'',title_custom:0,kind:kinds[0],format:'9:16',premise:'',step:0,updated:0};
