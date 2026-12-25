@@ -1,3 +1,14 @@
+## 2026-12-25: Cuts change the size of a person clearly, and rides stop gently (on feature/camera-transitions)
+
+- Cause: in a portrait video of the painted styles a close shot was only 8% closer than a medium one, so a cut between them looked like a twitch.
+- A medium shot of one person in portrait is wider, halfway between wide and close. It zooms in up to its size instead of past it. Landscape, square and the other styles keep their sizes.
+- A cut to the speaker inside a medium talk is clear for the same reason: about 1.6 times closer instead of 1.2.
+- Anything that moves along a path starts and stops softly, and the camera that follows a rider with it. It covers the same distance in the same time, so it is a little faster in the middle: the last ride of that project peaks at 178% of the picture width a second instead of 158%.
+- It is done while drawing: plans and approvals are untouched, and an old video only needs a new export. Its medium shots then show more of the body and the place.
+- Checked: every cut of a real project of 53 shots. The ten cuts that looked like a jump (0 to 15% change of size) now change by 40% or more, four of them by 25% because the medium shot zooms in before the cut; still pictures of those cuts; types; related tests.
+- Not checked: a new export or the motion played as a video (the owner asked for no export tests), and the 3D worlds, which have their own shot sizes.
+- Not done: a fade where the time of day changes.
+
 ## 2026-12-25: People no longer hide each other, and the camera follows a rider (merged 2026-12-25)
 
 - Cause: the app keeps people apart, but left that out for a whole shot as soon as anybody in it walked, hugged or gave something. People were also layered in the order of the plan, so a child listed first stood behind the adults.

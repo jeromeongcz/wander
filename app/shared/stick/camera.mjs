@@ -50,8 +50,8 @@ export function cameraPose(full,t,width,height){
  if(target){
   const {size,frame}=target,close=scene.shot==='close',tight=scene.shot==='tight'||scene.shot==='shoulder'&&Array.isArray(frame?.close),progress=moved,head=frame&&close?[target.head[0],target.head[1]+(frame.head-3.35)*size]:target.head;
   // Medium shows the whole figure; over-the-shoulder stays tighter.
-  const medium=scene.shot==='medium';
-  let zoom=height/(size*(close?[frame?.close??3].flat().at(width<height?-1:0):medium?5.6:tight?(frame?.tight??[4.7,4])[width<height?0:1]:4.2)),x=close?head[0]:target.x,y=close?head[1]:head[1]-(medium?size:.8*size);
+  const medium=scene.shot==='medium',upright=medium&&width<height&&frame?.medium;
+  let zoom=height/(size*(close?[frame?.close??3].flat().at(width<height?-1:0):medium?upright||5.6:tight?(frame?.tight??[4.7,4])[width<height?0:1]:4.2)),x=close?head[0]:target.x,y=close?head[1]:head[1]-(medium?size:.8*size);
   // Two or more standing together are one picture: a medium shot centres them, not whichever one has the focus.
   const xs=scene.actors.filter(q=>!q.riding).map(q=>actorPose(q,scene,t).x),lo=Math.min(...xs),hi=Math.max(...xs);
   if(medium&&!target.riding&&xs.length>1&&hi-lo<=4&&hi-lo+3.6*size<=width/zoom&&!scene.objects?.some(o=>o.id===scene.focus))x=(lo+hi)/2;
@@ -62,6 +62,8 @@ export function cameraPose(full,t,width,height){
   const work=scene.auto&&!close&&scene.actions.find(a=>a.subject===target.id&&scene.things?.[a.object]!==undefined&&t>=a.start&&t<a.start+a.duration);
   if(work){const p=(t-work.start)/work.duration,reach=scene.things[work.object]-x;x+=Math.max(-1.6,Math.min(1.6,reach))*.7*ease(p/.3)*ease((1-p)/.3);}
   if(scene.camera==='zoom')zoom*=1+.1*progress;
+  // It moves in up to its size, not past it, or the close shot after it would hardly be closer.
+  if(upright)zoom/=pushIn(scene,scene.from+scene.span)*(scene.camera==='zoom'?1.1:1);
   if(scene.camera==='pan')x+=(progress-.5)*.6*size;
   if(scene.drift&&(scene.camera??'static')==='static')x+=side(scene)*(drifting(scene,t)-.5)*.3*size;
   return {x,y,zoom,visibleWidth:width/zoom,visibleHeight:height/zoom};

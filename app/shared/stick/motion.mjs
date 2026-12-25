@@ -11,7 +11,7 @@ export function kneeFor(hip,ankle,len1=.72,len2=.69,bend=1){
  return [hip[0]+ux*a-uy*b*bend,hip[1]+uy*a+ux*b*bend];
 }
 const idleFoot=leg=>({x:leg===0?-.20:.20,y:.17,rotation:0,grounded:true});
-function rootFraction(p){ // integrated trapezoidal velocity; smooth ease at both ends
+export function rootFraction(p){ // integrated trapezoidal velocity; smooth ease at both ends
  p=clamp(p);const a=.14,b=1-a;
  if(p<a)return (p*p/(2*a))/b;
  if(p<=1-a)return (p-a/2)/b;
