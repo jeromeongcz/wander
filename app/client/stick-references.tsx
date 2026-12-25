@@ -5,7 +5,7 @@ import type { Draft } from '../shared/creative.ts';
 import { drawStage } from '../shared/stick/draw.ts';
 import { designKey, settingOf } from '../shared/stick/designs.mjs';
 import { drawsPeople } from '../shared/stick/build.mjs';
-import { castHints, storyPeople } from '../shared/stick/hints.mjs';
+import { castHints, peopleOf } from '../shared/stick/hints.mjs';
 import { firstReady, readyLooks } from '../shared/stick/ready-looks.mjs';
 import { designProblems } from '../shared/stick/design-check.mjs';
 import { effectKinds, effectFor } from '../shared/stick/effects.mjs';
@@ -48,7 +48,7 @@ export function StickReferences({draft,change,style,design,projectId,designing,f
   ];
   const designs=draft.stickDesigns??{characters:[],models:[],movements:[],effects:[],approved:{}};
   // The cast order picks each built-in look, the same way the shots do. It is for drawing only and is never saved.
-  const shownDesigns=useMemo(()=>({...designs,cast:draft.characters.map(c=>c.identity?.id),hints:castHints(draft.characters),people:storyPeople(draft.characters)}),[draft]);
+  const shownDesigns=useMemo(()=>({...designs,cast:draft.characters.map(c=>c.identity?.id),hints:castHints(draft.characters),people:peopleOf(style,draft.characters)}),[draft,style]);
   const cartoon=drawsPeople(style??'');
   const hairOf=(id:string)=>draft.characters.find(c=>c.identity?.id===id)?.identity?.fields?.Hair;
   const stock=draft.characters.filter(c=>c.identity&&!designs.characters.some(d=>(d as Design).id===c.identity!.id)&&designs.looks?.[c.identity.id]===undefined);

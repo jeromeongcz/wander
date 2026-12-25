@@ -36,9 +36,13 @@ const profiles={
  'Monochrome Stickman':{outline:.96,limbs:.82,head:.96,shade:true}
 };
 const variants=Object.fromEntries(variantStyleIds.map(id=>[id,Object.fromEntries(['actor','environment'].map(region=>[region,Object.freeze({...base,...profiles[id],id,color:c=>treatmentColor(id,c,region)})]))]));
-export function artTreatment(style,region='environment'){return style===soft.id?soft:style===storytime.id&&region==='environment'?storytime:variants[style]?.[region]??defaultTreatment}
+export function artTreatment(style,region='environment'){return style===soft.id?soft:paintedStyles.includes(style)&&region==='environment'?(style==='Cinematic Cartoon'?cinematic:storytime):variants[style]?.[region]??defaultTreatment}
+/** The styles whose rooms are painted: a table in front, a drifting camera and lamp light. They differ in how people are drawn. */
+export const paintedStyles=['Storytime Stickman','Cinematic Cartoon'];
 /** Painted places are a little richer in colour than their designs. */
 const storytime=Object.freeze({...base,id:'Storytime Stickman',color:c=>{if(!/^#[a-f\d]{6}$/i.test(c??''))return c;const rgb=[1,3,5].map(i=>parseInt(c.slice(i,i+2),16)),l=.3*rgb[0]+.59*rgb[1]+.11*rgb[2];return hex(rgb.map(v=>l+(v-l)*1.28));}});
+/** `fine` draws designed places and things as solid, lit material. */
+const cinematic=Object.freeze({...storytime,id:'Cinematic Cartoon',fine:true});
 const silhouette=Object.freeze({...base,color:()=>'#1a1723'});
 export const silhouetteTreatment=()=>silhouette;
 // Grey scenes keep glowing shapes in colour, because those are drawn with the default treatment.

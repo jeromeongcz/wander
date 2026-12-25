@@ -127,9 +127,9 @@ function head(look,pose,behind){
   return [back(look,sway),E(-.98,.12,.13,.17,look.skin,INK,W),E(.98,.12,.13,.17,dark(look.skin,.15),INK,W),look.fem&&!look.child&&look.cut!=='headscarf'&&[-1,1].map(s=>E(s,.34,.065,.065,look.old?'#fffaf0':'#f3c04a',INK,.02)),E(0,0,1,.97,skin,INK,W),look.face==='comic'?comicFace(look,pose):face(look,pose),front(look)];
 }
 
-const cloth={flower:c=>({p:'flower',a:'#fff0b8',b:'#ffd3ec',size:.62}),stripe:()=>({p:'stripe',a:'#fff3e0',size:.44}),dots:()=>({p:'dots',a:'#fff3e0',size:.36}),check:()=>({p:'check',a:'#fff3e0',size:.34}),plaid:c=>({p:'plaid',a:light(c,.5),b:dark(c,.4),size:.6})};
+export const cloth={flower:c=>({p:'flower',a:'#fff0b8',b:'#ffd3ec',size:.62}),stripe:()=>({p:'stripe',a:'#fff3e0',size:.44}),dots:()=>({p:'dots',a:'#fff3e0',size:.36}),check:()=>({p:'check',a:'#fff3e0',size:.34}),plaid:c=>({p:'plaid',a:light(c,.5),b:dark(c,.4),size:.6})};
 /** One shape of a print, from the design's top to this one: b is where the cloth ends. */
-function printed(shape,w,b){
+export function printed(shape,w,b){
   const {type,points:p,color,width,text}=shape,{k,y:up}=stretch(shape,w*2.1,(b+.84)/.8),X=x=>n(x*w*2.1),Y=y=>n(b-up(y)),xy=(i)=>`${X(p[i])} ${Y(p[i+1])}`;
   if(type==='ellipse')return E(X(p[0]),Y(p[1]),n(Math.abs(p[2])*w*2.1),n(Math.abs(p[3])*k),color);
   if(type==='text'){const wide=Math.abs(p[2]-p[0])*w*2.1,tall=Math.abs(p[3]-p[1])*k;return {t:text,x:X((p[0]+p[2])/2),y:Y((p[1]+p[3])/2),size:n(tall*.95),bold:true,align:'center',base:'middle',max:n(wide),f:color};}

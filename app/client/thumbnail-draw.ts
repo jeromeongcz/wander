@@ -1,5 +1,5 @@
 import {drawStage} from '../shared/stick/draw.ts';
-import {buildStage,storytime} from '../shared/stick/build.mjs';
+import {buildStage,isPainted} from '../shared/stick/build.mjs';
 import {paintNodes} from '../shared/stick/paint.mjs';
 import {framedView} from '../shared/stick/view.mjs';
 import {worldOf} from '../shared/stick3d/looks.mjs';
@@ -38,7 +38,7 @@ export function drawThumb(canvas:HTMLCanvasElement,source:ThumbShot,c:ThumbChoic
   let alone:HTMLCanvasElement|null=null;
   if(c.pop&&flat&&main.length){
     const {stick,seconds}=shot,built=buildStage(stick.stage,stick.designs,stick.style,at,seconds,stick.speech??[],w,h,false,true),view={...framedView(built.view,shot.camera,at,w,h),background:undefined};
-    alone=canvasOf(w,h);for(const f of built.faces)if(main.some(m=>m.id===f.id))paintNodes(alone.getContext('2d')!,w,h,view,f.nodes(),stick.style===storytime);
+    alone=canvasOf(w,h);for(const f of built.faces)if(main.some(m=>m.id===f.id))paintNodes(alone.getContext('2d')!,w,h,view,f.nodes(),isPainted(stick.style));
   }
   if(c.pop){
     // Warm lamp light from one side, a cold night from the other.
