@@ -1,3 +1,13 @@
+## 2026-12-25: A silent Edge voice connection no longer loses a line (on feature/edge-voice-retries)
+
+- Cause: the service was not away. Now and then one connection stays silent (1 of 60 neutral requests), and the app waited 30 seconds and gave the line up.
+- A line without an answer is asked again on a new connection, up to three more times, in the same voice. A silent connection is given up after 8 seconds.
+- When a line gets no answer at all, the next lines ask once for a minute, so a service that is really away does not hold a long video up. Create with AI still tries again later.
+- A long line is no longer cut off after 30 seconds.
+- Checked: a stand-in service that is silent, empty, away, back and cancelled; 39 neutral sentences spoken by the real service, one of them 90 seconds long; related tests.
+- Not checked: a real silent connection being repaired; none came up in the last check.
+- Known: "voice options say how good each voice is expected to be" fails the same way on main.
+
 ## 2026-12-25: Create with AI can stop before the export (merged 2026-12-25)
 
 - The pop-up has a checkbox, "Stop before the video export". With it, the run does every step up to Approve and then ends without rendering.
