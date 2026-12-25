@@ -20,6 +20,7 @@ const gsap=join(root,'node_modules','gsap','dist','gsap.min.js');
 const fail=(m)=>new CreativeError(422,m,'render');
 const env=()=>cleanEnvironment();
 
+// The limit only ends a program that hangs. Everything runs many times slower on a busy computer, so keep it far above the usual time.
 // idle: the limit counts from the last output, so a long render that still reports progress is never cut off.
 export function operation(bin,args,{cwd,signal,onLine,environment=env(),timeout=30*60_000,idle=false,withLog=false}={}){
   return new Promise((resolve,reject)=>{
@@ -56,7 +57,7 @@ export function operation(bin,args,{cwd,signal,onLine,environment=env(),timeout=
 const formatPath=(name,override)=>process.env['HYPERFRAMES_'+override+'_PATH']||name;
 export async function probe(path,signal){
   const output=await operation(formatPath('ffprobe','FFPROBE'),['-v','error','-show_streams','-show_format','-of','json',path],
-    {signal,timeout:15_000});
+    {signal,timeout:2*60_000});
   try {return JSON.parse(output);}catch{throw fail('Media metadata is unreadable.');}
 }
 export const dimensions=(format,resolution)=>{
@@ -146,13 +147,13 @@ export async function renderNative(snapshot,{dir,media,signal,progress}){
     const filters=cueFadeFilters(fade);if(!filters.length)return src;
     const out='media/'+name+'-fade.wav';
     progress('Preparing audio fade envelopes');
-    await operation(formatPath('ffmpeg','FFMPEG'),['-nostdin','-v','error','-i',join(dir,src),'-vn','-af',filters.join(','),'-t',sec(fade.end),'-c:a','pcm_s16le','-y',join(dir,out)],{signal,timeout:120_000});
+    await operation(formatPath('ffmpeg','FFMPEG'),['-nostdin','-v','error','-i',join(dir,src),'-vn','-af',filters.join(','),'-t',sec(fade.end),'-c:a','pcm_s16le','-y',join(dir,out)],{signal});
     fadedSources.set(key,out);return out;
   };
   const stagePiece=async(src,cue,name)=>{
     const out='media/'+name+'-piece.wav',filters=[...cueFadeFilters(cue.fade),`atrim=start=${sec(cue.mediaStart)}:end=${sec(cue.mediaStart+cue.duration)}`,'asetpts=PTS-STARTPTS'];
     progress('Preparing audio placements');
-    await operation(formatPath('ffmpeg','FFMPEG'),['-nostdin','-v','error','-i',join(dir,src),'-vn','-af',filters.join(','),'-ar','48000','-c:a','pcm_s16le','-y',join(dir,out)],{signal,timeout:120_000});
+    await operation(formatPath('ffmpeg','FFMPEG'),['-nostdin','-v','error','-i',join(dir,src),'-vn','-af',filters.join(','),'-ar','48000','-c:a','pcm_s16le','-y',join(dir,out)],{signal});
     return out;
   };
   const scenes=[];
@@ -353,9 +354,9 @@ ${mediaMarkup}
   const destination=join(dir,'result.mp4');
   const environment={...env(),HYPERFRAMES_NO_TELEMETRY:'1',DO_NOT_TRACK:'1',
     XDG_CACHE_HOME:join(dir,'cache'),HYPERFRAMES_RENDER_LOCK_DIR:join(dirname(dir),'locks')};
-  await operation(process.execPath,[cli,'lint','.'],{cwd:dir,signal,timeout:30_000,environment});
+  await operation(process.execPath,[cli,'lint','.'],{cwd:dir,signal,environment});
   await operation(process.execPath,[cli,'render','.','-o',destination,'--fps',String(fps),'--workers','1','--no-browser-gpu','--no-best-effort',
-    '--strict','--refuse-outside-files','--no-wait','--quality',snapshot.options.quality],{cwd:dir,signal,environment,idle:true,onLine:line=>{
+    '--strict','--refuse-outside-files','--no-wait','--browser-timeout','300','--player-ready-timeout','300000','--quality',snapshot.options.quality],{cwd:dir,signal,environment,idle:true,onLine:line=>{
     if(!line.startsWith('@hf-progress '))return;
     try{
       const event=JSON.parse(line.slice(13));
@@ -369,7 +370,7 @@ ${mediaMarkup}
   if(timed.timeline.some(s=>s.sequence?.stick?.style==='Storytime Stickman')&&(await probe(destination,signal)).streams?.some(t=>t.codec_type==='audio')){
     progress('Evening out the sound');
     const even=join(dir,'even.mp4');
-    await operation(formatPath('ffmpeg','FFMPEG'),['-nostdin','-v','error','-i',destination,'-map','0','-c:v','copy','-af','loudnorm=I=-14:TP=-1.5:LRA=7,aresample=48000','-c:a','aac','-b:a','192k','-movflags','+faststart','-y',even],{cwd:dir,signal,timeout:5*60_000});
+    await operation(formatPath('ffmpeg','FFMPEG'),['-nostdin','-v','error','-i',destination,'-map','0','-c:v','copy','-af','loudnorm=I=-14:TP=-1.5:LRA=7,aresample=48000','-c:a','aac','-b:a','192k','-movflags','+faststart','-y',even],{cwd:dir,signal});
     await rename(even,destination);
   }
   progress('Verifying the MP4');
@@ -379,7 +380,7 @@ ${mediaMarkup}
     throw fail('The native output did not match the planned dimensions or timing.');
   const audio=output.streams.some(t=>t.codec_type==='audio');
   const qc=await operation(formatPath('ffmpeg','FFMPEG'),qcArgs(destination),
-    {cwd:dir,signal,timeout:3*60_000,withLog:true});
+    {cwd:dir,signal,withLog:true});
   const report=qualityReport(qc.out,qc.log,{hasAudio:audio,captionCount,stagedDistinct:files.size,assetReferences:references,wallSeconds:(performance.now()-before)/1000});
   if(unmarked.length)report.unmarked=unmarked;
   return {destination,srt:srt||null,width:w,height:h,frames:timed.frames,seconds:timed.duration,audio,quality:report};

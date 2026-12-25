@@ -1,3 +1,10 @@
+## 2026-12-25: An export no longer gives up when the computer is busy (on branch fix/export-busy-pc)
+
+- The check before rendering had 30 seconds, reading the finished file 15 seconds and the final quality check 3 minutes. On a computer at 100% that ended good exports. These limits now only stop a program that hangs: 2 minutes for reading a file, 30 minutes for the rest.
+- The renderer may wait 5 minutes for its page to open and to be ready (was 60 and 45 seconds). It tries twice, which is how an export failed after 133 seconds with "could not use Chromium".
+- Known: that message is still shown for almost any render failure, because the renderer always prints the word "browser".
+- Checked: a test that no export step has less than two minutes, the type check, and three real MP4 export test files. Not checked: two Create with AI runs exporting on a full computer.
+
 ## 2026-12-25: A parent's name no longer decides a character's gender (merged 2026-12-25)
 
 - Marco, "Anak ni Nanay", was read as female: drawn with a bob and earrings, and his own story told by a woman's voice. Words about somebody else counted as words about him.
