@@ -1,3 +1,9 @@
+## 2026-12-25: Video Production plays the newest approved shots (merged 2026-12-25)
+
+- After a new voice was recorded and every shot approved again, Video Production kept playing the last approved video, with the old voice, until Approve composition was pressed. It now plays the newest shots as soon as every shot is approved. This covers every change to a shot, not only voices.
+- While a shot still waits for approval, the last approved video is kept as before. Export still waits for Approve composition.
+- Checked: on a private copy of the real story, 18 of 42 voice lines were the new ones before and 42 of 42 after, also after approving; 1 new test; 40 related tests.
+- Known: a timeline with cuts made by hand asks to be reviewed and saved again after a shot changed. No video was exported.
 ## 2026-12-25: A new style keeps approvals; Refresh and Recreate with AI on projects (merged 2026-12-25)
 
 - Scene Production: another artwork style or 3D world keeps every shot approval, movement review, saved timeline and video approval. The approved video is saved again in the new look. A shot that was not approved still waits, and any other edit still asks for approval.

@@ -43,3 +43,15 @@ test('a revised shot does not replace its approved version in the master until t
   const newMaster=(await master()).body.shots.find(q=>q.id===setup.shot.id);
   assert.deepEqual(newMaster,revisedShot,'the master now shows the approved revision');
 });
+test('once every shot is approved again, Video Production plays the new version before the composition is approved',async t=>{
+  const f=await app(t),setup=await sequenceControlFixture(f,{shotLengths:[4,3,3,2],duration:12}),base=`/projects/${setup.id}/sequences`;
+  const preview=all=>f.post(base+'/preview',{all:true,fps,...all}),compose=()=>f.post(`/projects/${setup.id}/compose/approve`,{fps});
+  const approveShots=async()=>assert.equal((await f.post(base+'/approve-shots',{expectedVersions:(await preview()).body.reviewVersions,fps})).status,200);
+  const played=async()=>(await preview({composition:true})).body.shots.find(q=>q.id===setup.shot.id);
+  await approveShots();await compose();const old=await played();
+  await f.post(setup.scope+'/adjust-motion',{sequenceId:setup.camera,speed:1,intensity:1.5});
+  assert.deepEqual(await played(),old,'a shot still waiting for approval does not reach the video');
+  await approveShots();const shown=await played();assert.notDeepEqual(shown,old);
+  assert.equal((await f.get(setup.scope)).body.approvals.compose,false,'export still waits for the approval');
+  assert.equal((await compose()).body.compose,true);assert.deepEqual(await played(),shown,'what was played is what was approved');
+});
