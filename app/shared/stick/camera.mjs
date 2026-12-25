@@ -1,10 +1,19 @@
 import {actorPose,ease} from './motion.mjs';
 import {worldPoint} from './rig.mjs';
 const together=['give','hug','holdhands','push'];
-/** Two people who touch are one picture: who else belongs in it, and how far the camera has gone over to both (0 to 1). */
+/** Seconds the camera takes to go over to two people who touch, and to come back. */
+const GO=1.5;
+/** People who touch are one picture: who else belongs in it, since when, and how far the camera has gone over to them (0 to 1). `scene` comes from framing(). */
 export function touching(scene,id,t){
- const met=scene.auto&&scene.shot!=='shoulder'&&scene.actions.find(a=>together.includes(a.kind)&&[a.subject,a.with].includes(id)&&t>=a.start-.4&&t<a.start+a.duration+.5),partner=met&&scene.actors.find(a=>a.id===(met.subject===id?met.with:met.subject)&&!a.riding);
- return partner?{partner,k:ease((t-met.start+.4)/.5)*(met.start+met.duration>scene.duration-.5?1:ease((met.start+met.duration+.5-t)/.5))}:null;
+ if(!scene.auto||scene.shot==='shoulder')return [];
+ const from=scene.from??0,to=from+(scene.span??scene.duration);
+ return scene.actions.flatMap(a=>{
+  const end=a.start+a.duration,partner=together.includes(a.kind)&&[a.subject,a.with].includes(id)&&scene.actors.find(o=>o.id===(a.subject===id?a.with:a.subject)&&!o.riding);
+  // No move that the next cut would throw away.
+  if(!partner||from>=end||to<scene.duration&&a.start>to-.6)return [];
+  const k=(a.start-GO<from?1:ease((t-a.start+GO)/GO))*(end+GO>to?1:1-ease((t-end)/GO));
+  return k>0?[{partner,k,start:a.start}]:[];
+ });
 }
 /** Calculate safe bounds for all actor routes, not just the current root. A locked camera stays locked. */
 export function sceneBounds(scene){
@@ -72,11 +81,13 @@ export function cameraPose(full,t,width,height){
   const work=scene.auto&&!close&&scene.actions.find(a=>a.subject===target.id&&scene.things?.[a.object]!==undefined&&t>=a.start&&t<a.start+a.duration);
   if(work){const p=(t-work.start)/work.duration,reach=scene.things[work.object]-x;x+=Math.max(-1.6,Math.min(1.6,reach))*.7*ease(p/.3)*ease((1-p)/.3);}
   // Two people who touch are one picture: both faces stay in it, whoever has the focus.
-  const pair=!target.riding&&touching(scene,target.id,t);
-  if(pair){
-   const {partner,k}=pair,p=actorPose(partner,scene,t),s=partner.scale,[px,py]=partner.head??[0,3.35],spots=[[...target.head,size],[p.x+px*s*(p.face<0?-1:1),(partner.y??0)+p.altitude+py*s,s]];
+  const pairs=target.riding?[]:touching(scene,target.id,t),k=Math.max(0,...pairs.map(q=>q.k));
+  if(k){
+   const me=[...target.head,size],face=(id,at)=>{const a=scene.actors.find(o=>o.id===id),p=actorPose(a,scene,at),s=a.scale,[px,py]=a.head??[0,3.35];return [p.x+px*s*(p.face<0?-1:1),(a.y??0)+p.altitude+py*s,s];};
+   // Where they stood a little earlier counts too, so the picture closes in more slowly than they step together.
+   const spots=[me,...pairs.flatMap(q=>{const late=t>q.start?(q.start+t)/2:t;return [face(target.id,late),face(q.partner.id,t),face(q.partner.id,late)].map(f=>f.map((v,i)=>me[i]+(v-me[i])*q.k/k));})];
    const [x1,x2,y1,y2]=[Math.min(...spots.map(q=>q[0]-1.3*q[2])),Math.max(...spots.map(q=>q[0]+1.3*q[2])),Math.min(...spots.map(q=>q[1]-1.9*q[2])),Math.max(...spots.map(q=>q[1]+1.45*q[2]))],both=Math.min(zoom,width/(x2-x1),height/(y2-y1)),half=height/both/2;
-   x+=((x1+x2)/2-x)*k;y+=(Math.max(y2-half,Math.min(y1+half,y))-y)*k;zoom+=(both-zoom)*k;
+   x+=((x1+x2)/2-x)*k;y+=(Math.max(y2-half,Math.min(y1+half,y))-y)*k;zoom*=(both/zoom)**k;
   }
   if(scene.camera==='zoom')zoom*=1+.1*progress;
   // It moves in up to its size, not past it, or the close shot after it would hardly be closer.

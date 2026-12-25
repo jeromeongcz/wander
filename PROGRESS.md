@@ -1,3 +1,13 @@
+## 2026-12-25: The camera moves calmly to a hug (merged 2026-12-25)
+
+- Cause: the camera always took half a second to go from one person to two who touch, however far that was, and pushed back in while they stepped together. It also began that move just before a cut, which threw it away.
+- It now takes a second and a half, at an even pace, and closes in more slowly than the people do. The same goes for giving, holding hands and pushing, and for the 3D world.
+- A shot that opens on a hug starts with everybody in it who takes part, also a third person who joins later. A picture that is cut as the hug begins stays where it is.
+- It is done while drawing: plans and approvals are untouched, and an old video only needs a new export.
+- Checked: the 53 shots of a real project before and after, where only the hugs changed (2:38 from 268% to 90% zoom a second; the wasted move at 3:05 is gone; the cut at 2:01 now changes size clearly); stills of them; types; related tests.
+- Not checked: a new export or the motion played as a video (the owner asked for no export tests), and the 3D world by eye.
+- Known: two tests of `tests/object-real-size.test.mjs` still fail, as they did on main.
+
 ## 2026-12-25: Cuts change the size of a person clearly, and rides stop gently (merged 2026-12-25)
 
 - Cause: in a portrait video of the painted styles a close shot was only 8% closer than a medium one, so a cut between them looked like a twitch.
