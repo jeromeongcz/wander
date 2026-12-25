@@ -1,16 +1,27 @@
 /** Keeps a shot readable: people not on top of each other, small things hand-sized and set on a table.
  * Applied while drawing, so saved shots and their approvals are untouched. */
 import {boxOf} from './dressing.mjs';
+import {gaps,seatedAt} from './natural.mjs';
 
 // Nobody is sat down at a table while doing one of these.
 const placed=['walk','run','jump','fly','hug','holdhands','give','push'];
 const gap=2.75;
-export function spread(actors){
+/** Two who hug sitting down cannot step to each other, so they sit close from the start, and so does whoever else is in that hug. */
+function seatedHugs(actors,actions){
+  const groups=new Map(actors.map(a=>[a.id,a.id]));
+  for(const hug of actions.filter(a=>a.kind==='hug')){
+    const pair=[hug.subject,hug.with].map(id=>actors.find(a=>a.id===id));
+    if(pair.some(a=>!a||a.riding||!seatedAt(a,actions,hug.start)))continue;
+    const [one,other]=pair.map(a=>groups.get(a.id));for(const [id,group] of groups)if(group===other)groups.set(id,one);
+  }
+  return (a,b)=>groups.get(a.id)===groups.get(b.id)?gaps.hug:gap;
+}
+export function spread(actors,between=()=>gap){
   if(actors.some(a=>a.fixed))return actors;
   const order=actors.filter(a=>!a.riding).sort((a,b)=>a.x-b.x);
   if(order.length<2)return actors;
   const x=order.map(a=>a.x),middle=list=>list.reduce((sum,v)=>sum+v,0)/list.length,before=middle(x);
-  for(let i=1;i<x.length;i++)x[i]=Math.max(x[i],x[i-1]+gap*(order[i].scale+order[i-1].scale)/2);
+  for(let i=1;i<x.length;i++)x[i]=Math.max(x[i],x[i-1]+between(order[i],order[i-1])*(order[i].scale+order[i-1].scale)/2);
   const shift=middle(x)-before;
   return actors.map(a=>{const i=order.indexOf(a);return i<0?a:{...a,x:x[i]-shift}});
 }
@@ -18,7 +29,7 @@ export function spread(actors){
 export function spaced(stage){
   const riders=new Set((stage.objects??[]).flatMap(o=>(o.riders??[]).map(r=>r.actor))),planned=stage.actors??[];
   if(planned.length<2||planned.some(a=>a.fixed))return stage;
-  const actors=spread(planned.map(a=>({...a,scale:a.scale||1,riding:riders.has(a.id)}))),people=actors.filter(a=>!a.riding),person=id=>people.find(a=>a.id===id);
+  const all=planned.map(a=>({...a,scale:a.scale||1,riding:riders.has(a.id)})),between=seatedHugs(all,stage.actions??[]),actors=spread(all,between),people=actors.filter(a=>!a.riding),person=id=>people.find(a=>a.id===id);
   const walks=(stage.actions??[]).filter(a=>['walk','run'].includes(a.kind)&&person(a.subject)).sort((a,b)=>a.start-b.start),ends=new Map(walks.map(w=>[w,w.targetX]));
   // Where somebody is, or is on their way to.
   const at=(who,t)=>ends.get(walks.findLast(w=>w.subject===who.id&&w.start<t))??who.x;
@@ -27,7 +38,7 @@ export function spaced(stage){
     const me=person(w.subject);
     for(const other of people){
       if(other===me)continue;
-      const there=at(other,w.start+w.duration),room=gap*(me.scale+other.scale)/2;
+      const there=at(other,w.start+w.duration),room=between(me,other)*(me.scale+other.scale)/2;
       // They stay on the side they came from. Whoever ends well past the other person is left to walk by.
       if(Math.abs(ends.get(w)-there)<room-1e-6)ends.set(w,there+(Math.sign(at(me,w.start)-at(other,w.start))||1)*room);
     }

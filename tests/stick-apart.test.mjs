@@ -50,3 +50,15 @@ test('the camera follows whoever is riding',()=>{
     for(const t of [.2,1.2,2.8]){const {view,faces:list}=faces(s,t,3),nico=list.find(f=>f.id==='nico');assert.ok(Math.abs(nico.x-view.x)+.62*nico.size<540/view.zoom,`${shot} ${t}: the face is at ${nico.x}, the camera at ${view.x}`);}
   }
 });
+test('people who hug sitting down sit close, with everybody in the hug, and others keep their distance',()=>{
+  const sit=id=>act(id,'sit',.2,.9),hugs=[act('mila','hug',1.7,5,{with:'romy'}),act('nico','hug',1.7,5,{with:'romy'})];
+  const bench=stage([adult('romy',0),adult('mila',-1.4),child('nico',-.7),adult('lolo',2)],[...['romy','mila','nico'].map(sit),...hugs]);
+  for(const t of [.1,3,6.5]){const x=xOf(bench,t,8);
+    assert.ok(x.romy-x.mila<2.6,`${t} ${JSON.stringify(x)}`);assert.ok(x.nico-x.mila>.8&&x.romy-x.nico>.8,`${t} ${JSON.stringify(x)}`);assert.ok(x.lolo-x.romy>2.3,'not in the hug');}
+  // Walking over and sitting down first ends close as well.
+  const come=xOf(stage([adult('romy',0),adult('mila',-5)],[sit('romy'),act('mila','walk',0,2.5,{targetX:-1}),act('mila','sit',2.6,.6),act('mila','hug',3.5,3,{with:'romy'})]),5,8);
+  assert.ok(come.romy-come.mila<1.6,JSON.stringify(come));
+  // Without a hug, or with one of them standing, nothing changes.
+  const apart=xOf(stage([adult('romy',0),adult('mila',-1.4)],['romy','mila'].map(sit)),3,8);assert.ok(apart.romy-apart.mila>2.3);
+  const start=xOf(stage([adult('romy',0),adult('mila',-1.4)],[sit('romy'),act('mila','hug',3,3,{with:'romy'})]),.1,8);assert.ok(start.romy-start.mila>2.3);
+});

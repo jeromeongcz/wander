@@ -1,3 +1,11 @@
+## 2026-12-25: People who hug sitting down sit close (merged 2026-12-25)
+
+- Seen as: in Ang Bangko ni Lolo, scene 12, Nanay and Bunso hug Ben on the bench with their arms in the air, 4.8 apart from end to end.
+- Cause: people are kept apart in every shot, and step to each other for a hug. Whoever sits does not step, so when both sat nobody closed the gap.
+- People who hug while both are seated now sit close from the start of the shot, also with a third person in the same hug, and when they walk over and sit down first. Others keep their distance. Positions set by hand stay as they are.
+- It is applied while drawing: saved plans and approvals are not changed. A video exported before must be exported again to show it.
+- Checked: stills of the three hugs in that story before and after; of 279 saved shots in all projects only these two change; the check for people inside each other gives no false alarm; types; 1 new test; 209 related tests pass.
+- Known: "a saved design is drawn from that design" (stick3d-cutout) fails on main too. In scene 8, shot 3, Lolo and Ben hold hands while seated and their hands do not quite meet; that is not changed here. No video was exported.
 ## 2026-12-25: Regenerate a script without the shot planning notes (merged 2026-12-25)
 
 - Seen as: in Ang Huling Linggo ni Tatay, "Yes, use AI" seemed to do nothing. The brief and the old script together were 28,245 bytes, over the limit of 28,000, and the reason was shown only at the top of the page.
