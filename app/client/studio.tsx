@@ -30,7 +30,7 @@ import { Settings, useSettings } from './settings.tsx';
 import { AudioAssets } from './audio-assets.tsx';
 import { StickDesignLibrary } from './stick-library.tsx';
 import { ProductionSettings, type ProductionSettingTab } from './production-settings.tsx';
-import { formats, gateMessages, kinds, steps } from '../shared/model.ts';
+import { gateMessages, kinds, steps } from '../shared/model.ts';
 import type { Job, Project, Scene, State } from '../shared/model.ts';
 import {coalesce} from '../shared/coalesce.ts';
 import {NextTime} from './facebook.tsx';
@@ -50,7 +50,7 @@ const navShort:Record<string,string>={'Story Discovery':'Discover','Audio Produc
 type Page=typeof nav[number][0]|'Workspace';
 type DialogType='jobs'|'notices'|'rename'|null;
 const unsavedId='new-video';
-const newVideo:Project={id:unsavedId,title:'',title_custom:0,kind:kinds[0],format:formats[0],premise:'',step:0,updated:0};
+const newVideo:Project={id:unsavedId,title:'',title_custom:0,kind:kinds[0],format:'9:16',premise:'',step:0,updated:0};
 const date=(ms:number)=>new Date(ms).toLocaleString([], {dateStyle:'medium',timeStyle:'short'});
 const pageNames:readonly string[]=nav.map(n=>n[0]);
 const savedView=():{page?:string;setting?:string}=>{
@@ -58,8 +58,9 @@ const savedView=():{page?:string;setting?:string}=>{
 };
 const projectFromHash=()=>location.hash.startsWith('#project=')?location.hash.slice(9):'';
 const isCreateVideoRoute=()=>location.hash==='#create-video';
-const loadNewVideo=():Project=>{try{const saved=JSON.parse(localStorage.getItem('wanderer.newVideo')||'null');return saved&&typeof saved==='object'?{...newVideo,...saved}:newVideo;}catch{return newVideo;}};
-const newVideoConfigDefault:CreativeConfig={...configDefault,generation:{...generationDefaults,productionMode:'guided'},details:{research:'automatic',fields:{'Production plan format':'Sequences','Preferred asset reuse level':'Reuse compatible approved artwork first'}}};
+// Opening the page saves the form, also when nothing was filled in. An empty form from before 9:16 was the default takes the new one.
+const loadNewVideo=():Project=>{try{const saved=JSON.parse(localStorage.getItem('wanderer.newVideo')||'null');if(!saved||typeof saved!=='object')return newVideo;return {...newVideo,...saved,...(saved.portrait||saved.title||saved.premise?{}:{format:newVideo.format})};}catch{return newVideo;}};
+const newVideoConfigDefault:CreativeConfig={...configDefault,renderingStyle:'Storytime Stickman',generation:{...generationDefaults,productionMode:'guided'},details:{research:'automatic',fields:{'Production plan format':'Sequences','Preferred asset reuse level':'Reuse compatible approved artwork first'}}};
 const loadNewVideoConfig=():CreativeConfig=>{try{const saved=JSON.parse(localStorage.getItem('wanderer.newVideo.config')||'null');const config=saved&&typeof saved==='object'?{...newVideoConfigDefault,...saved}:newVideoConfigDefault;return {...config,details:{...config.details,fields:{...config.details?.fields,'Production plan format':'Sequences'}}};}catch{return newVideoConfigDefault;}}
 const errorMessage=(e:unknown)=>e instanceof Error?e.message:'Something went wrong.';
 
@@ -302,7 +303,7 @@ export function Studio() {
   },[]);
 
   useEffect(()=>{
-    try{if(selected===unsavedId){localStorage.setItem('wanderer.newVideo',JSON.stringify(newProject));localStorage.setItem('wanderer.newVideo.config',JSON.stringify(draftConfig[0]));}}catch{ /* storage unavailable */ }
+    try{if(selected===unsavedId){localStorage.setItem('wanderer.newVideo',JSON.stringify({...newProject,portrait:true}));localStorage.setItem('wanderer.newVideo.config',JSON.stringify(draftConfig[0]));}}catch{ /* storage unavailable */ }
   },[selected,newProject,draftConfig[0]]);
 
   useEffect(()=>{
