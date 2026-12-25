@@ -1,4 +1,4 @@
-import {useEffect,useRef} from 'react';
+import {useEffect,useRef,useState} from 'react';
 import {createPortal} from 'react-dom';
 import {X} from 'lucide-react';
 import type {ReactNode} from 'react';
@@ -16,4 +16,11 @@ export function Popup({title,onClose,children,className=''}:{title:string;onClos
     <div className="dialog-title"><h2>{title}</h2><button type="button" className="icon" aria-label="Close" onClick={onClose}><X/></button></div>
     <div className="artwork-results-body">{children}</div>
   </dialog>,document.body);
+}
+
+/** A picture that opens large when clicked. `children` draws it, small for the card and large for the popup. */
+export function Enlarge({name,children}:{name:string;children:(large:boolean)=>ReactNode}){
+  const [open,setOpen]=useState(false);
+  return <><button type="button" className="ref-zoom" aria-label={'Enlarge '+name} onClick={()=>setOpen(true)}>{children(false)}</button>
+    {open&&<Popup title={name} className="enlarged" onClose={()=>setOpen(false)}><div className="ref-large">{children(true)}</div></Popup>}</>;
 }

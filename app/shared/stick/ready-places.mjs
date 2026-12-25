@@ -5,7 +5,7 @@ export const homeViews=['outside','sala','kitchen','bedroom'];
 export const readyPlaces=[];
 for(const [home,...numbers] of homes)numbers.forEach((n,i)=>{readyPlaces[n]={name:`${home}, ${homeViews[i]}`,home,view:homeViews[i],environment:i?'room':'village'};});
 /** Places outdoors, numbered on after the homes. */
-export const readyOutdoors=[['Rice field','village'],['Beach','village'],['City street','village'],['Market','village'],['Town plaza','village'],['Basketball court','village'],['Forest path','forest']].map(([name,environment])=>readyPlaces.push({name,environment})-1);
+export const readyOutdoors=[['Rice field','village'],['Beach','village'],['City street','village'],['Market','village'],['Town plaza','village'],['Basketball court','village'],['Forest path','forest'],...['School yard','Hospital','Barangay hall','Police station','Airport','Bus terminal','Office district','Subdivision street','Sari-sari store','Carinderia','Playground','Cemetery','Country road','Riverside','Mountain view','Ferry pier'].map(name=>[name,'village'])].map(([name,environment])=>readyPlaces.push({name,environment})-1);
 /** Every home with the numbers of its views, in the order of `homeViews`. */
 export const readyHomes=homes.map(([name,...views])=>({name,views}));
 /** The number of the view drawn for this location, or undefined. A design of its own comes first.

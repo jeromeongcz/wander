@@ -26,7 +26,7 @@ export function soundEvents(stage,designs,seconds){
     // A plain object carried along a path has no motor.
     else if(['land','water','air'].includes(objects.get(action.subject)))add('engine',action.start,action.duration,action.subject);
   }
-  if(effectFor(stage.effect,designs)?.kind==='rain')add('rain',0,seconds);
+  if(['rain','storm'].includes(effectFor(stage.effect,designs)?.kind))add('rain',0,seconds);
   for(const o of stage.inserts??[]){if(o.preset==='document')add('paper',o.start,.6);if(o.preset==='phone')add('phone',o.start+.15,.7);}
   if(indoors.includes(stage.environment))add('room',0,seconds);
   if(outdoors.includes(stage.environment))add('outside',0,seconds);

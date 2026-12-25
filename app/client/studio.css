@@ -718,6 +718,7 @@ dialog.ai-confirm.text-overlay{width:min(860px,calc(100vw - 24px))}
 .local-image{max-width:none}
 .imagegen-active{display:grid;gap:8px}
 .imagegen-results h3{margin:4px 0 8px}
+.library-thumb .ref-zoom{width:100%;height:100%;overflow:hidden}
 .imagegen-card .library-thumb{aspect-ratio:16/9}
 .imagegen-card .library-thumb img{width:100%;height:100%;object-fit:cover}
 .warn-text{color:var(--warn)}
@@ -1011,7 +1012,7 @@ label.vi-ai>span{display:flex;align-items:center;gap:8px;flex-wrap:wrap}label.vi
 @media(max-width:560px){.media-grid{grid-template-columns:1fr}.media-grid.people{grid-template-columns:repeat(2,minmax(0,1fr))}.media-bar{grid-template-columns:1fr}}
 .ref-gallery{display:grid;grid-template-columns:repeat(auto-fill,minmax(140px,1fr));grid-auto-flow:row dense;gap:10px}.ref-gallery:empty{display:none}
 .ref-tile{display:grid;grid-template-columns:minmax(0,1fr);gap:6px;justify-items:start;align-content:start;min-width:0;padding:8px;border:1px solid var(--border);border-radius:14px;background:var(--bg)}
-.ref-zoom{display:block;justify-self:stretch;padding:0;border:0;background:none;min-width:0;cursor:zoom-in}.ref-large{display:grid;place-items:center}.ref-large canvas{display:block;border-radius:12px}
+.ref-zoom{display:block;justify-self:stretch;padding:0;border:0;background:none;min-width:0;cursor:zoom-in}.ref-large{display:grid;place-items:center}.ref-large canvas{display:block;border-radius:12px}.popup.enlarged{width:min(1200px,calc(100vw - 24px))}.popup.enlarged .ref-large img{max-height:calc(100dvh - 150px)}
 .ref-kind{font-size:11px;font-weight:750;letter-spacing:.08em;text-transform:uppercase;color:var(--accent)}
 .ref-actions{display:grid;gap:6px;justify-self:stretch;min-width:0}.ref-actions button{justify-content:center;min-width:0}.ref-actions input{width:100%;min-width:0}
 .ref-tile canvas{display:block;width:auto;height:auto;max-width:100%;max-height:200px;margin-inline:auto;border-radius:8px}.ref-blank{width:100%;aspect-ratio:4/3;border-radius:8px}.ref-blank{display:grid;place-items:center;background:var(--surface-top);color:var(--muted)}

@@ -99,7 +99,7 @@ export function stickDesignSchema(ids){
   const named=item=>({...item,properties:{...item.properties,id:{type:'string',enum:ids}}});
   const number={type:'number'},string={type:'string'};
   const effect={type:'object',additionalProperties:false,required:['id','color','density','size','speed','angle','opacity'],properties:{id:{type:'string',enum:ids},color:string,density:number,size:number,speed:number,angle:number,opacity:number}};
-  return {type:'object',additionalProperties:false,required:['characters','models','effects'],properties:{effects:{type:'array',items:effect,maxItems:9},
+  return {type:'object',additionalProperties:false,required:['characters','models','effects'],properties:{effects:{type:'array',items:effect,maxItems:effectKinds.length},
     characters:{...charactersSchema,items:named(characterSchema),maxItems:24},models:{...modelsSchema,items:thinking(named(modelsSchema.items)),maxItems:40}}};
 }
 export function compileStickDesigns(result,draft,ids,notes=[],{instruction='',fresh=false,style=''}={}){

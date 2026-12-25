@@ -52,7 +52,7 @@ function scene(ctx:CanvasRenderingContext2D,w:number,h:number,stick:StickData,se
   const {view,nodes}=buildStage(stick.stage,stick.designs,stick.style,time,seconds,stick.speech??[],w,h);
   const framed=framedView(view,camera,time,w,h);
   const effect=effectFor(stick.stage.effect,stick.designs),mono=stick.style==='Monochrome Stickman';
-  const over=effect?effectNodes(mono?{...effect,color:'#e2e2e2'}:effect,time,{x:framed.x,y:framed.y,width:w/framed.zoom,height:h/framed.zoom}):[];
+  const over=effect?effectNodes(mono?{...effect,color:'#e2e2e2',plain:true}:effect,time,{...(ready||stick.style==='Cinematic Cartoon'?{sky:-1.9535}:{}),x:framed.x,y:framed.y,width:w/framed.zoom,height:h/framed.zoom}):[];
   const kind=placeKind(stick.stage,stick.designs.models),inside=['room','school'].includes(stick.stage.environment??'')||!!kind;
   if(isPainted(stick.style)){
     const fine=stick.style==='Cinematic Cartoon',air=!fine&&!ready?over:inside&&effect&&outsideOnly.includes(effect.kind)||effect?.kind==='clouds'&&(stick.stage.environment!=='stage'||!!stick.stage.place)?[]:softened(over);
