@@ -13,6 +13,7 @@ import {proposeLegacyRecovery} from './recovery-proposals.mjs';
 import {validateBeforeNormalization} from './validation-rules.mjs';
 import {repairCandidates,scopedRepair,reviewRepairResults,mergeRepairQueue} from './scoped-repair.mjs';
 import {proposalBasis} from '../../shared/motion-review.ts';
+import {splitShotNotes} from '../../shared/shot-notes.ts';
 import { proposeSafeBackgrounds } from '../../shared/scene-plan-repair.ts';
 import { scriptSpeechMessage } from '../../shared/creative-readiness.ts';
 import {proposeLocalRepairs,proposeMotionLinkRepairs} from '../../shared/local-plan-repair.ts';
@@ -31,6 +32,8 @@ import { guardVisual, targetedRefinement, validateProduction } from './productio
 import { CreativeError, throwValidation, providers, createProviders } from './providers.mjs';
 import { buildPrompt, buildSourcePrompt, decodePlan, validateSuggestedSources, sourcesSchema, configDefault, factualKinds, planSchema, sequencePlanSchema, processes, sceneSchema, settingsInput, validatePlan, validateScene } from './schema.mjs';
 
+// The project as the script AI is told about it. The saved notes never change.
+const scriptProject=(p,leaveOut)=>leaveOut===true?{...p,premise:splitShotNotes(p.premise).rest}:p;
 const projectContext=(p,continuity)=>[p.premise,p.kind,p.format,p.title,p.title_custom,continuity];
 const error=(status,message,code)=>new CreativeError(status,message,code);
 // Largest prompt a repair batch may send. A repair batch carries the full scope of each shot it names.
@@ -840,7 +843,7 @@ export function createCreative({store,publish,adapters=createProviders(),seriesC
       (c.previousApproved?.artDirection??(c.draft?.artDirection?.approved?c.draft.artDirection:null))?.fields);
     const stageScene=spec.stage==='scene-shots'?c.draft?.scenes.find(s=>s.production?.id===spec.sceneId):null;
     if(spec.stage==='scene-shots'&&(!c.staging?.scriptApproved||!stageScene))throw conflict();
-    const prompt=spec.stage==='stick-design'?stickDesignPrompt(c.draft,{...spec.design,style:visual.renderingStyle,format:p.format,language:c.config.language}):spec.stage==='script'?narrativePrompt(p,c.config,seriesContext(p),spec.includeExisting?c.draft:null):spec.stage==='script-missing'?missingNarrativePrompt(c.draft,p,c.config):spec.stage==='script-cutaways'?cutawayPrompt(c.draft,p,c.config,spec.cutaways):spec.stage==='scene-shots'?scenePlanningPrompt(c.draft,stageScene,p,c.config):buildPrompt(p,{...c.config,renderingStyle:visual.renderingStyle},null,null,null,seriesContext(p),spec.includeExisting?c.draft:null);
+    const prompt=spec.stage==='stick-design'?stickDesignPrompt(c.draft,{...spec.design,style:visual.renderingStyle,format:p.format,language:c.config.language}):spec.stage==='script'?narrativePrompt(scriptProject(p,spec.leaveOutShotNotes),c.config,seriesContext(p),spec.includeExisting?c.draft:null):spec.stage==='script-missing'?missingNarrativePrompt(c.draft,p,c.config):spec.stage==='script-cutaways'?cutawayPrompt(c.draft,p,c.config,spec.cutaways):spec.stage==='scene-shots'?scenePlanningPrompt(c.draft,stageScene,p,c.config):buildPrompt(p,{...c.config,renderingStyle:visual.renderingStyle},null,null,null,seriesContext(p),spec.includeExisting?c.draft:null);
     const continued=wantsSequences(c.config.details?.fields)&&(c.config.duration>90||c.config.sceneCount>8);
     // A later app release may improve prompt wording. In that case the old
     // fingerprint cannot be reproduced, but an unchanged draft revision and
@@ -1005,7 +1008,7 @@ export function createCreative({store,publish,adapters=createProviders(),seriesC
     if(!route)throw error(400,'Choose and save a default AI route or a process override first.');
     assertFree(id);
     const continuity=seriesContext(p);
-    const prompt=stage==='stick-design'?stickDesignPrompt(c.draft,{...design,style:visual.renderingStyle,format:p.format,language:c.config.language}):stage==='script'?narrativePrompt(p,c.config,continuity,referToExisting?c.draft:null):stage==='script-missing'?missingNarrativePrompt(c.draft,p,c.config):stage==='script-cutaways'?cutawayPrompt(c.draft,p,c.config,cutawayCount):stage==='scene-shots'?scenePlanningPrompt(c.draft,stageScene,p,c.config):target?(process==='script'?target.prompt:withStyle(target.prompt,c.config,c.draft?.artDirection?.approved?c.draft.artDirection.fields:undefined)):(sourcesMode?buildSourcePrompt(p,c.config):buildPrompt(p,{...c.config,renderingStyle:visual.renderingStyle},scene===null?null:c.draft,scene,change,continuity,scene===null&&referToExisting?c.draft:null));
+    const prompt=stage==='stick-design'?stickDesignPrompt(c.draft,{...design,style:visual.renderingStyle,format:p.format,language:c.config.language}):stage==='script'?narrativePrompt(scriptProject(p,body.leaveOutShotNotes),c.config,continuity,referToExisting?c.draft:null):stage==='script-missing'?missingNarrativePrompt(c.draft,p,c.config):stage==='script-cutaways'?cutawayPrompt(c.draft,p,c.config,cutawayCount):stage==='scene-shots'?scenePlanningPrompt(c.draft,stageScene,p,c.config):target?(process==='script'?target.prompt:withStyle(target.prompt,c.config,c.draft?.artDirection?.approved?c.draft.artDirection.fields:undefined)):(sourcesMode?buildSourcePrompt(p,c.config):buildPrompt(p,{...c.config,renderingStyle:visual.renderingStyle},scene===null?null:c.draft,scene,change,continuity,scene===null&&referToExisting?c.draft:null));
     // A repair batch carries the full scope of every shot it names, so it gets its own, larger limit. Other prompts keep 28 KB.
     if(Buffer.byteLength(prompt)>(repair?repairPromptLimit:28_000))throw error(400,repair?'These shots are too large to check together ('+Math.ceil(Buffer.byteLength(prompt)/1000)+' KB; the limit is '+Math.round(repairPromptLimit/1000)+' KB). Choose fewer shots for one repair request.':'Shorten the creative brief and source evidence before generation.');
     const continued=!stage&&requireSequences&&process==='plan'&&!target&&!sourcesMode&&scene===null&&(c.config.duration>90||c.config.sceneCount>8);
@@ -1045,7 +1048,7 @@ export function createCreative({store,publish,adapters=createProviders(),seriesC
         stringify(route),null,now(),now(),null);
       if(repair)run(`INSERT INTO creative_repair_attempts (project_id,version,job_id,proposal) VALUES (?,?,?,?)
         ON CONFLICT(project_id,version) DO UPDATE SET job_id=excluded.job_id,proposal=excluded.proposal`,id,c.version,job,repairQueueBase?stringify(repairQueueBase):null);
-      else run('INSERT INTO creative_job_inputs VALUES (?,?,?)',job,stringify({version:c.version,context:hash(projectContext(p,continuity)),includeExisting:referToExisting,...(cutawayCount?{cutaways:cutawayCount}:{}),...(stage?{stage,...(design?{design}:{}),...(stageScene?{sceneId:stageScene.production.id,sceneHash:hash(stageScene.production)}:{})}:target?{target:target.payload}:sourcesMode?{sources:true}:scene!==null?{scene,change}:{})}),key);
+      else run('INSERT INTO creative_job_inputs VALUES (?,?,?)',job,stringify({version:c.version,context:hash(projectContext(p,continuity)),includeExisting:referToExisting,...(stage==='script'&&body.leaveOutShotNotes===true?{leaveOutShotNotes:true}:{}),...(cutawayCount?{cutaways:cutawayCount}:{}),...(stage?{stage,...(design?{design}:{}),...(stageScene?{sceneId:stageScene.production.id,sceneHash:hash(stageScene.production)}:{})}:target?{target:target.payload}:sourcesMode?{sources:true}:scene!==null?{scene,change}:{})}),key);
     });
     if(design){designing.set(id,{running:design.ids,waiting:[...(designing.get(id)?.waiting??[]),...(design.rest??[])]});delete design.rest;}
     const state={controller,promise:null};

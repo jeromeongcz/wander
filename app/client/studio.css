@@ -695,6 +695,8 @@ dialog.ai-confirm.text-overlay{width:min(860px,calc(100vw - 24px))}
 .ai-confirm-list{margin:0 0 10px;padding-left:18px;display:grid;gap:6px;font-size:14px}
 .ai-confirm-warn{margin:0 0 10px;color:var(--warn)}
 .ai-confirm-actions{justify-content:flex-end;margin-top:6px}
+.ai-confirm>.checkline small{display:block;font-weight:400}
+.ai-confirm>.checkline input{flex:none}
 .ai-confirm>.checkline{min-height:40px;margin:4px 0 6px;font-weight:600;cursor:pointer}
 .creative-planner>dialog,dialog.ai-confirm{margin:auto}
 .ai-button svg{flex:none}
@@ -831,6 +833,7 @@ dialog.ai-confirm.text-overlay{width:min(860px,calc(100vw - 24px))}
 
 /* the whole floating bar is the progress */
 .plan-bar{--work:0%;isolation:isolate}
+.plan-bar-error{order:-1;flex:1 0 100%;font-size:13px;color:var(--bad);overflow-wrap:anywhere}
 .plan-bar.working{border-color:var(--accent)}
 .plan-bar.working::before{content:"";position:absolute;inset:0;width:var(--work);z-index:-1;border-radius:inherit;
   background:linear-gradient(90deg,color-mix(in srgb,var(--accent) 38%,transparent),color-mix(in srgb,var(--accent) 62%,transparent));transition:width .6s ease}
