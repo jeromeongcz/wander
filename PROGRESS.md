@@ -1,3 +1,13 @@
+## 2026-12-25: Places keep every detail, and everyone who sits has a seat in 3D (merged 2026-12-25)
+
+- Simple places: the app kept only the first 60 shapes of a drawing (20 to 30 for parts of a person) and threw the rest away. "Bakuran sa Palayan" was drawn with 100, so its tree, pots and sacks were lost. There is no limit any more, and the message about 60 shapes is gone.
+- Places drawn before stay as they were cut. Their full drawings are mostly still in the saved AI answers; nothing was put back.
+- Sitting on nothing: the 3D world never drew a seat. A person who sits now gets the same chair as in the flat picture, unless they sit on a planned seat such as a bench. The flat picture no longer puts a chair on top of a planned bench.
+- "Not designed": Create with AI designs only what a shot shows. An object no shot shows now says on its card that the video does not need a design for it.
+- Checked: all 211 saved shots of 7 projects draw; stills of 12 sitting shots; six places cut and full, flat and in 3D; types; related tests, also those drawn in a browser.
+- Not checked: a new export, the references page by eye, and a new design by an AI.
+- Known: the chair appears only when a person is more than halfway down. Two tests of `tests/object-real-size.test.mjs` still fail, as they did on main.
+
 ## 2026-12-25: A hand-over across a full table no longer stops Create with AI (merged 2026-12-25)
 
 - Seen as: "AI look and fixes: Something went wrong in this step" in Ang Huling Linggo ni Tatay, also after Continue.

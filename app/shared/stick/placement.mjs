@@ -47,6 +47,12 @@ const real={palm:[.6,.7],hand:[.85,1.4],table:[1.4,1.4],arms:[1.6,1.6]};
 // With nobody in the picture the thing is the picture, and keeps its planned size.
 const sizeOf=(p,model)=>p.alone?undefined:model?.size;
 const goesOnTable=(p,model)=>sizes.some(([words])=>words.test(model?.name??''))||['palm','hand','table'].includes(sizeOf(p,model));
+const seats=/\b(chairs?|armchair|stool|bench|sofa|couch|seat|bed|upuan|bangko|bangkong|bangkito|silya|silyang|silyon|papag|kama)\b/i;
+/** Whether something planned to be sat on is under a person here, so they need no chair of their own. */
+export const onSeat=(x,things,models)=>things.some(p=>{
+  const model=!p.holder&&models.find(m=>m.id===p.model);if(!model?.shapes?.length||!seats.test(model.name??''))return false;
+  const boxes=model.shapes.map(boxOf),scale=p.scale??1;return x>=p.x+Math.min(...boxes.map(b=>b[0]))*scale&&x<=p.x+Math.max(...boxes.map(b=>b[2]))*scale;
+});
 const top=1.15;
 /** The table, desk or counter a designed place already has at a height things can rest on: a wide flat slab with something holding it up. */
 export function surfaceOf(shapes=[],tallest=2.1){

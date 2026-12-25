@@ -3,7 +3,7 @@ import {actorPose} from './motion.mjs';
 import {dressPlace,boxOf,placeKind} from './dressing.mjs';
 import {designKey} from './designs.mjs';
 import {phoneSide} from './phone-sides.mjs';
-import {spaced,setDown,surfaceOf,dine,withoutTable,frontTable,atFrontTable,layTable,isWorn} from './placement.mjs';
+import {onSeat,spaced,setDown,surfaceOf,dine,withoutTable,frontTable,atFrontTable,layTable,isWorn} from './placement.mjs';
 import {resolveProps} from './props.mjs';
 import {naturalMoves,stepsToThings,typesOf} from './natural.mjs';
 import {findOpening,lidAt,lidShape,Lid,Grip} from './opening.mjs';
@@ -244,10 +244,13 @@ export function buildStage(stage,designs,style,t,seconds,cues,w,h,figures=false,
     const {flat,angle,middle,from}=turned(pose);
     return [bed,treated(actorLook,jsx('group',{position:[pose.x,lift+middle*size,0],rotation:[0,0,angle]},jsx('group',{position:[-pose.x,-from*size,0]},figure,pose.actor.bed&&jsx(Blanket,{x:pose.x,size,k:Math.max(0,flat*2-1)}))),marks)];
   };
+  const sitters=new Set(poses.filter(pose=>pose.sitting>.6&&!pose.actor.riding&&!heads[designs.characters?.find(c=>c.id===pose.actor.id)?.type]&&
+    !onSeat(pose.x,[...placedProps.props,...objects.map(({object,pose:at})=>({...object,x:at.x??object.x}))],[...things.models,...objects.map(o=>o.model)])).map(pose=>pose.actor.id));
+  const seatOf=pose=>sitters.has(pose.actor.id)&&treated(environmentLook,jsx(home?.Seat??Seat,{x:pose.x-(home?.Seat?0:(pose.face<0?-1:1)*.08*pose.actor.scale),y:pose.actor.y??0,size:pose.actor.scale}));
   if(figures)return {figures:poses.flatMap((pose,i)=>{
     if(pose.actor.id===over?.id)return [];
     const alone={...pose,x:0},round=(k,v)=>typeof v==='number'?Math.round(v*1e3)/1e3:v;
-    return [{id:pose.actor.id,x:pose.x,actor:pose.actor,face:pose.face,wide:!pose.actor.head&&!!(pose.actor.bed||pose.lying>0||pose.stoop>0),tall:pose.hop>0,key:JSON.stringify([alone,designs.characters?.find(c=>c.id===pose.actor.id),...(lookOf(pose.actor.id)?[lookOf(pose.actor.id)]:[])],round),nodes:()=>resolve(person(alone,i)).nodes}];
+    return [{id:pose.actor.id,x:pose.x,actor:pose.actor,face:pose.face,wide:!pose.actor.head&&!!(pose.actor.bed||pose.lying>0||pose.stoop>0),tall:pose.hop>0,key:JSON.stringify([alone,sitters.has(pose.actor.id),designs.characters?.find(c=>c.id===pose.actor.id),...(lookOf(pose.actor.id)?[lookOf(pose.actor.id)]:[])],round),nodes:()=>resolve([seatOf(alone),person(alone,i)]).nodes}];
   }),
   // Props and vehicles, each as a flat picture of its own, centred on where it stands (or on whoever holds it).
   things:[...placedProps.props.map((prop,i)=>{
@@ -283,8 +286,7 @@ export function buildStage(stage,designs,style,t,seconds,cues,w,h,figures=false,
     jsx(Props,{models:things.models,props:placedProps.props,t,duration:seconds,poses}),
     lid&&treated(environmentLook,jsx(Lid,lid),grips.map((grip,i)=>jsx(Grip,{key:i,...grip}))),
     behindCast()&&treated(environmentLook,behindCast()),
-    poses.map(pose=>pose.sitting>.6&&!pose.actor.riding&&!heads[designs.characters?.find(c=>c.id===pose.actor.id)?.type]&&pose.actor.id!==over?.id&&
-      treated(environmentLook,jsx(home?.Seat??Seat,{x:pose.x-(home?.Seat?0:(pose.face<0?-1:1)*.08*pose.actor.scale),y:pose.actor.y??0,size:pose.actor.scale}))),
+    poses.map(pose=>pose.actor.id!==over?.id&&seatOf(pose)),
     people,
 comicElements(stage.comic,faces,t,style),
     over&&treated(actorLook,jsx(Shoulder,{view:{x,y,zoom},w,h,color:over.color,side:over.x<=(actors.find(a=>a.id===framed.focus)?.x??0)?-1:1})),

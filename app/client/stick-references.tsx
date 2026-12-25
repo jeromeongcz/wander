@@ -3,7 +3,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { Check, Package, Sparkles } from 'lucide-react';
 import type { Draft } from '../shared/creative.ts';
 import { drawStage } from '../shared/stick/draw.ts';
-import { designKey, settingOf } from '../shared/stick/designs.mjs';
+import { designKey, inShots, settingOf } from '../shared/stick/designs.mjs';
 import { drawsPeople } from '../shared/stick/build.mjs';
 import { castHints, peopleOf } from '../shared/stick/hints.mjs';
 import { firstReady, readyLooks } from '../shared/stick/ready-looks.mjs';
@@ -86,6 +86,7 @@ export function StickReferences({draft,change,style,design,projectId,designing,f
   // A ready-made look counts as chosen, so "design missing" leaves it alone.
   const isReady=(t:{id:string;kind:Kind})=>t.kind==='place'?readyPlaceOf(t.id,designs)!==undefined:designs.looks?.[t.id]!==undefined;
   const missing=targets.filter(t=>!(cartoon&&t.kind==='character')&&!found(t.id)&&!isReady(t)).map(t=>t.id);
+  const unused=(t:{id:string;kind:Kind})=>t.kind==='object'&&!found(t.id)&&!inShots(draft,t.id);
   const all=[...targets.map(t=>t.id),...effects.map(e=>e.id)];
   const pending=all.map(found).filter((d):d is Design=>!!d&&designs.approved[d.id]!==designKey(d));
   const approveAll=()=>change({...draft,stickDesigns:{...designs,approved:{...designs.approved,...Object.fromEntries(pending.map(d=>[d.id,designKey(d)]))}}});
@@ -114,6 +115,7 @@ export function StickReferences({draft,change,style,design,projectId,designing,f
       return <div className="ref-tile" key={t.id} role="group" aria-label={t.name}>
         {current||t.kind==='character'||isReady(t)?<button type="button" className="ref-zoom" aria-label={'Enlarge '+t.name} onClick={()=>setEnlarged(t.id)}><StickPreview kind={t.kind} designs={shownDesigns} id={t.id} style={style} label={t.name} format={format} setting={settingOf(draft,t.id)}/></button>:<span className="ref-blank" aria-hidden="true"><Package size={28}/></span>}
         <span className="ref-kind">{kindLabel[t.kind]}</span><strong>{t.name}</strong><span className={'vi-pill '+(approved&&!waiting(t.id)?'approved':'draft')}>{waiting(t.id)||(current?(approved?'approved':'draft'):isReady(t)?'ready-made':cartoon&&t.kind==='character'?'from description':'not designed')}</span>
+        {unused(t)&&<small className="muted">No shot shows this, so the video does not need a design for it.</small>}
         {problems.length>0&&<div className="ref-problems"><p role="status" className="warn-text">{problems.join(' ')}</p>
           <button type="button" className="ai-button" disabled={!!waiting(t.id)} onClick={()=>design([t.id],('Fix this: '+problems.join(' ')).slice(0,500))}><Sparkles size={15}/> Fix with AI</button></div>}
         <div className="ref-actions">
