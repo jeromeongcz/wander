@@ -68,7 +68,7 @@ export function VisualIdentity({draft,change,library,disabled,refine,history,res
         <button type="button" disabled={roster.length>=(kind==='object'?24:12)} onClick={()=>{
           const name=Array.from({length:40},(_,i)=>'New '+kind+' '+(i+1)).find(n=>!roster.some(x=>x.name===n))!;
           if(kind==='object')change({...draft,props:[...(draft.props??[]),{...newIdentity(),name,description:''}]});
-          else change({...draft,[key]:[...roster,{name,description:'',identity:newIdentity()}]});
+          else change({...draft,[key]:[...roster,{name,description:'',identity:{...newIdentity(),...(key==='characters'?{ownGender:true}:{})}}]});
         }}><Plus size={15}/> Add {kind}</button></div>
         {!roster.length&&<p className="vi-empty"><Icon size={20}/> No {kind==='object'?'objects or props':kind+'s'} yet.</p>}
         <div className="vi-grid">

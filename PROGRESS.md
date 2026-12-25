@@ -1,3 +1,11 @@
+## 2026-12-25: A parent's name no longer decides a character's gender (merged 2026-12-25)
+
+- Marco, "Anak ni Nanay", was read as female: drawn with a bob and earrings, and his own story told by a woman's voice. Words about somebody else counted as words about him.
+- The people a character is only related to are now left out ("anak ni Nanay", "son of his mother", "Lola Rosa's grandson"), and the script AI is asked to say who is a man, woman, boy or girl.
+- Only characters made from now on are read this way. Those already saved have no `ownGender` mark and keep their look, voice and approvals.
+- Checked: new tests, the type check, and every saved story that opens compared before and after on copies of the data: no difference. Not checked: a new script by a real AI.
+- Failing on main as well, on this Windows computer: tests in remaining-stabilization, workflow, legacy-projects, openrouter-connection, planned-motion-repair and zonos-model-removal.
+
 ## 2026-12-25: Four must-fix problems from the code review (merged 2026-12-25)
 
 - A full backup or restore no longer stops at a folder WanderHub did not make, such as `workspace/backups`. The backup leaves it out and names it. Something unusual inside WanderHub's own folders, or an unknown database table, still stops it, now by name.
