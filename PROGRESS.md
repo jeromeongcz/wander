@@ -1,3 +1,15 @@
+## 2026-12-25: Create with AI repairs its own errors (merged 2026-12-25)
+
+- A voice line that cannot fit: when the video has no seconds left to share, the video becomes longer by what the recordings need, up to 600 seconds. Before, the run stopped.
+- The online voice service does not answer: it is asked up to six times, with longer waits, about five minutes in all. The chosen voice is kept.
+- A render that fails is started once more. It is not when only a person can help, such as a full disk.
+- The last check finds an empty picture, a hidden face, a missing recording or an unapproved reference: the app or the AI puts it right before the run may stop.
+- Any other step that breaks is tried again once.
+- Everything stays inside the number of AI requests the person agreed to, and each repair is written under What it did.
+- Checked: new tests with stand-ins, related tests, and a private copy of the stopped project "Maliit na bilog", which went on by itself (95 seconds instead of 94), with no AI request sent.
+- Not checked: a real render (the owner asked for no export tests), the full test suite, Mac.
+- Known: it still stops when the AI limit is reached, the agreed requests are used up, the app is closed, or the same error comes back. A video that already stopped goes on only when Continue is pressed.
+
 ## 2026-12-25: People move like people (merged 2026-12-25)
 
 - A push: the one who pushes no longer jumps back. Both step, and both stay where the push leaves them. Someone pushed still walks to the planned place afterwards.

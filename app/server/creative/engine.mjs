@@ -393,6 +393,12 @@ export function createCreative({store,publish,adapters=createProviders(),seriesC
       if(result.changes.length)timingCheck(id,p,c,config)(result.draft);
     }
     else if(body.shotTargets!==undefined)result=manualShotRetime(c.draft,body.sceneIndex,body.shotTargets,validate);
+    else if(body.targets!==undefined&&body.lengthen===true){
+      // Recordings that need more than the whole video has: these scene lengths set the new one.
+      const total=Array.isArray(body.targets)?body.targets.reduce((n,v)=>n+v,0):0;
+      if(!(total>c.config.duration&&total<=600))throw error(409,'The longer video must be more than '+c.config.duration+' and at most 600 seconds.');
+      config={...c.config,duration:total};result=manualRetime(c.draft,body.targets,timingCheck(id,p,c,config),total);
+    }
     else if(body.targets!==undefined)result=manualRetime(c.draft,body.targets,validate,c.config.duration);
     else if(scope==='shot'){if(!Number.isSafeInteger(body.sceneIndex))throw error(400,'Choose a scene for shot rebalancing.');result=planShotRebalance(c.draft,body.sceneIndex,validate);}
     else if(scope==='all'){const scenes=planSpeechRebalance(c.draft,validate),shots=planShotRebalanceAll(scenes.draft,validate);result={draft:shots.draft,changes:[...scenes.changes,...shots.changes],unresolved:[...scenes.unresolved,...shots.unresolved],transfers:[...scenes.transfers,...shots.transfers]};}
@@ -422,8 +428,8 @@ export function createCreative({store,publish,adapters=createProviders(),seriesC
       persist(id,{...c,config,draft:next,version:c.version+1});
       const over=next.scenes.flatMap(s=>s.production?.shots??[]).filter(q=>shotSpeechSeconds(q)>q.seconds).length;
       const count=result.changes.length,what=count+(count===1?' length changed':' lengths changed');
-      timingNotice(p,scope==='lengthen'?'Video lengthened':'Timing updated',
-        (scope==='lengthen'?`the video is now ${config.duration}s (was ${c.config.duration}s); ${what}.`:`${what}; the video stays ${config.duration}s.`)+
+      timingNotice(p,config!==c.config?'Video lengthened':'Timing updated',
+        (config!==c.config?`the video is now ${config.duration}s (was ${c.config.duration}s); ${what}.`:`${what}; the video stays ${config.duration}s.`)+
         (over?` ${over} ${over===1?'shot still has':'shots still have'} more speech than time.`:' Every shot has room for its speech.')+
         (sceneLengthsChanged&&c.staging?' Approve the script again.':''));
     });
