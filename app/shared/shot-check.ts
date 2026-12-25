@@ -1,10 +1,12 @@
 /** Check shots: what must be right before Video Production, and what is worth a second look. No AI. */
 import {unapprovedDesigns} from './stick/designs.mjs';
 import {drawsPeople} from './stick/build.mjs';
+import {designProblems} from './stick/design-check.mjs';
+import {readyPlaceOf} from './stick/ready-places.mjs';
 
 export type CheckTab='References'|'Motion & Animation'|'Audio'|'Captions';
 /** One thing found: where it is, what is wrong, and where it is put right. */
-export type Finding={line:LineId;text:string;tab:CheckTab;sceneId?:string;shotId?:string;cueId?:string};
+export type Finding={line:LineId;text:string;tab:CheckTab;sceneId?:string;shotId?:string;cueId?:string;/** The drawing it is about. */designId?:string;/** An AI saw it in a picture, so only another look can say whether it is gone. */look?:boolean};
 export type CheckResult={signature:string;at:number;findings:Finding[];/** Lines that could not be judged here, with the reason. */skipped:Partial<Record<LineId,string>>};
 
 export const checkLines=[
@@ -18,9 +20,11 @@ export const checkLines=[
   {id:'visible',group:'Quality of each shot',label:'The picture isn’t blank or too dark',must:true},
   {id:'framed',group:'Quality of each shot',label:'The main character’s face is in the frame',must:true},
   {id:'covered',group:'Quality of each shot',label:'Faces aren’t covered',must:false},
+  {id:'apart',group:'Quality of each shot',label:'People stand apart, not inside each other',must:false},
   {id:'moves',group:'Quality of each shot',label:'Something happens in the shot',must:false},
   {id:'voice',group:'Quality of each shot',label:'The voice isn’t too quiet or distorted',must:false},
   {id:'readable',group:'Quality of each shot',label:'Captions stay long enough to read',must:false},
+  {id:'drawn',group:'Worth a look',label:'Everything shown is drawn, without visible faults',must:false},
   {id:'stock',group:'Worth a look',label:'No character is the plain stock figure',must:false},
   {id:'voices',group:'Worth a look',label:'No two characters share a voice',must:false},
   {id:'captions',group:'Worth a look',label:'Captions are on for every spoken line',must:false},
@@ -47,7 +51,7 @@ type Cue={id:string;title:string;shotId:string;kind:string;hasAudio:boolean;over
 export type CheckSheet={
   shots:{id:string;sceneId:string;stage?:unknown}[];audio:Cue[];
   approvals:{shots:{id:string;approved:boolean;ready:boolean;timingBlocked?:boolean}[]};
-  renderingStyle?:string;stickDesigns?:object;stickCast?:{id:string;name:string}[];
+  renderingStyle?:string;stickDesigns?:object;stickCast?:{id:string;name:string}[];stickThings?:{id:string;name:string;use:string}[];
   placements?:{scope:string;sceneId:string|null;shotId:string|null;assetName:string|null;problems:string[]}[];
   sharedVoices?:{name:string;with:string;sequenceId:string}[];
   captions?:{enabled:boolean;cues:{sequenceId:string;cues:unknown[]}[]};
@@ -76,13 +80,32 @@ export function planFindings(sheet:CheckSheet,scenes:{id:string;title:string}[])
     const seen=new Set<string>();
     for(const q of sheet.shots)for(const actor of (q.stage as {actors?:{id:string}[]}|undefined)?.actors??[]){
       if(seen.has(actor.id)||designs.characters?.some(c=>c.id===actor.id)||designs.looks?.[actor.id]!==undefined)continue;
-      seen.add(actor.id);out.push({...at(q.id),line:'stock',tab:'References',text:nameOf(actor.id)+' has no design.'});
+      seen.add(actor.id);out.push({...at(q.id),line:'stock',tab:'References',designId:actor.id,text:nameOf(actor.id)+' has no design.'});
     }
+  }
+  const shown=JSON.stringify(sheet.shots.map(q=>q.stage));
+  for(const t of sheet.stickThings??[]){
+    if(!shown.includes(t.id)||readyPlaceOf(t.id,designs)!==undefined)continue;
+    const design=designs.models?.find(m=>m.id===t.id),problems=designProblems(design,t.use);
+    if(!design||problems.length)out.push({line:'drawn',tab:'References',designId:t.id,text:design?t.name+': '+problems.join(' '):t.name+' is shown but has no design.'});
   }
   for(const v of sheet.sharedVoices??[])out.push({line:'voices',tab:'Audio',cueId:v.sequenceId,text:`${v.name} and ${v.with} have the same voice.`});
   if(sheet.captions&&!sheet.captions.enabled)out.push({line:'captions',tab:'Captions',text:'Captions are off.'});
   else if(sheet.captions)for(const cue of sheet.audio)if(['narration','dialogue'].includes(cue.kind)&&cue.hasAudio&&!sheet.captions.cues.some(c=>c.sequenceId===cue.id&&c.cues.length))out.push({...at(cue.shotId),line:'captions',tab:'Captions',text:cue.title+' has no caption.'});
   return out;
+}
+export type FixItem={key:string;shotId?:string;sceneId?:string;designId?:string;/** The checks that can say afterwards whether it is gone. */lines:LineId[];look:boolean;text:string};
+const inShot=new Set<LineId>(['visible','framed','covered','apart','moves','plays']);
+/** What an AI can change about these findings: one request for each shot or drawing, however much is wrong with it. */
+export function fixItems(findings:Finding[]):FixItem[]{
+  const items=new Map<string,FixItem>();
+  for(const f of findings){
+    const key=f.designId??(f.shotId&&f.tab==='Motion & Animation'&&inShot.has(f.line)?f.shotId:undefined);if(!key)continue;
+    const item=items.get(key)??{key,...(f.designId?{designId:key}:{shotId:key,sceneId:f.sceneId}),lines:[],look:false,text:''};
+    if(f.look)item.look=true;else if(!item.lines.includes(f.line))item.lines.push(f.line);
+    item.text=[item.text,f.text].filter(Boolean).join(' ').slice(0,480);items.set(key,item);
+  }
+  return [...items.values()];
 }
 /** Changes whenever something the check drew or listened to changes. Approving something changes nothing that is seen or heard. */
 export function checkSignature(sheet:CheckSheet&{levels?:unknown;world3d?:string|null}):string{

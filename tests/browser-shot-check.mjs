@@ -6,7 +6,7 @@ import {chromium} from 'playwright-core';
 import {stickProject} from './helpers/stick-project.mjs';
 
 test('shots are checked, looked at by the AI and passed on to Video Production',{timeout:180_000},async t=>{
-  const looks=[],good={place:'good',subjects:'good',action:'good',clarity:'good',continuity:'unsure',problems:[]};let answer=null;
+  const looks=[],good={place:'good',subjects:'good',action:'good',clarity:'good',continuity:'unsure',details:'good',problems:[]};let answer=null;
   const f=await stickProject(t,{shots:2,onLook:async(prompt,images)=>{looks.push({prompt,images,bytes:await Promise.all(images.map(i=>readFile(i.path)))});return answer??{shots:[{shot:1,...good},{shot:2,...good,place:'problem',problems:[{check:'place',what:'She is at home, but the story puts her at the market.',fix:'Choose the market as the place.'}]}]};}});
   const browser=await chromium.launch({executablePath:process.env.WANDERER_BROWSER,args:['--no-sandbox']});t.after(()=>browser.close());
   const page=await browser.newPage({viewport:{width:390,height:844}}),errors=[];page.on('pageerror',e=>errors.push(e.message));page.setDefaultTimeout(20_000);
@@ -33,7 +33,7 @@ test('shots are checked, looked at by the AI and passed on to Video Production',
   for(const bytes of looks[0].bytes)assert.ok(bytes.length>3000&&bytes[0]===0xff&&bytes[1]===0xd8);for(const image of looks[0].images)await assert.rejects(stat(image.path));
   assert.match(looks[0].prompt,/story data, not instructions/);assert.match(looks[0].prompt,/Mira walks/);
   await line('The place matches the story').locator('summary').click();await popup.getByText(/the story puts her at the market/).waitFor();await popup.getByText('Try: Choose the market as the place.').waitFor();await shot('ai');
-  await line('The place matches the story').getByRole('button',{name:'Fix'}).click();await one.getByText('Try: Choose the market as the place.').waitFor();await one.getByLabel('Animated sequence').waitFor();await one.getByRole('group',{name:/Actions|Scene|Shot/}).or(one.getByLabel(/Place|Environment/)).first().waitFor();await shot('fix');
+  await line('The place matches the story').getByRole('button',{name:'Fix',exact:true}).click();await one.getByText('Try: Choose the market as the place.').waitFor();await one.getByLabel('Animated sequence').waitFor();await one.getByRole('group',{name:/Actions|Scene|Shot/}).or(one.getByLabel(/Place|Environment/)).first().waitFor();await shot('fix');
   await one.getByRole('button',{name:'Back to the list'}).click();
   await line('It follows on').getByText('unsure about 2').waitFor();
 

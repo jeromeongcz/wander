@@ -1,7 +1,7 @@
 import {request} from '../api.ts';
 import {drawSequence} from '../../shared/sequence-frame.ts';
 import {checkSignature,reframes,type CheckResult,type CheckSheet,type Finding} from '../../shared/shot-check.ts';
-import {hurriedCaption,moments,nothingHappens,pictureFindings,voiceLevel,type DrawnShot} from './shot-quality.ts';
+import {hurriedCaption,inEachOther,moments,nothingHappens,pictureFindings,voiceLevel,type DrawnShot} from './shot-quality.ts';
 import {media,type Preview,type Sheet} from './production-types.ts';
 
 const pause=()=>new Promise(done=>setTimeout(done,0));
@@ -9,9 +9,9 @@ const message=(e:unknown,fallback:string)=>e instanceof Error?e.message:fallback
 type Work={base:string;format:string;fps:number};
 
 /** Draws every shot and listens to every recording. The popup and an automatic run both use this. */
-export async function runChecks({base,format,fps,scenes,step}:Work&{scenes:{id:string;title:string}[];step:(label:string,done:number,total:number)=>void}):Promise<CheckResult>{
+export async function runChecks({base,format,fps,scenes,step,pictures=false}:Work&{/** Only what can be seen: recordings and music are not opened. */pictures?:boolean;scenes:{id:string;title:string}[];step:(label:string,done:number,total:number)=>void}):Promise<CheckResult>{
   const findings:Finding[]=[],skipped:CheckResult['skipped']={};
-  const fresh=await request<Sheet>(base),own=scenes.filter(s=>fresh.shots.some(q=>q.sceneId===s.id)),voices=fresh.audio.filter(a=>['narration','dialogue'].includes(a.kind)&&(a.assetId||a.pending)),total=fresh.shots.length+voices.length;
+  const fresh=await request<Sheet>(base),own=scenes.filter(s=>fresh.shots.some(q=>q.sceneId===s.id)),voices=pictures?[]:fresh.audio.filter(a=>['narration','dialogue'].includes(a.kind)&&(a.assetId||a.pending)),total=fresh.shots.length+voices.length;
   const names=new Map((fresh.stickCast??[]).map(c=>[c.id,c.name])),nameOf=(id:string)=>names.get(id)??'Someone';
   let done=0;const tell=async(label:string)=>{step(label,done,total);await pause();};
   for(const scene of own){
@@ -23,6 +23,7 @@ export async function runChecks({base,format,fps,scenes,step}:Work&{scenes:{id:s
       try{
         const seen=pictureFindings(shot,format,nameOf);findings.push(...seen.findings.map(f=>({...f,...at})));
         if(!seen.faces&&shot.stick)skipped.framed=skipped.covered='Not checked while a 3D world is on.';
+        const inside=inEachOther(shot,nameOf);if(inside)findings.push({...at,line:'apart',tab:'Motion & Animation',text:inside});
         if(nothingHappens(shot,fresh.audio.some(a=>a.shotId===shot.id&&a.kind==='dialogue')))findings.push({...at,line:'moves',tab:'Motion & Animation',text:'Nobody does anything here; only the picture drifts.'});
         const quick=hurriedCaption(shot);if(quick)findings.push({...at,line:'readable',tab:'Captions',text:quick});
       }catch(e){findings.push({...at,line:'plays',tab:'Motion & Animation',text:message(e,'This shot could not be drawn.')});}
@@ -40,7 +41,7 @@ export async function runChecks({base,format,fps,scenes,step}:Work&{scenes:{id:s
     }catch{findings.push({...at,line:'plays',text:'The recording for '+cue.title+' could not be opened.'});}
     done++;
   }
-  for(const id of new Set((fresh.placements??[]).map(p=>p.assetId))){const file=await fetch(media(id),{headers:{range:'bytes=0-1'}}).catch(()=>null);if(!file?.ok)findings.push({line:'plays',tab:'Audio',text:'A music file in Audio Mixing could not be opened.'});}
+  for(const id of new Set((pictures?[]:fresh.placements??[]).map(p=>p.assetId))){const file=await fetch(media(id),{headers:{range:'bytes=0-1'}}).catch(()=>null);if(!file?.ok)findings.push({line:'plays',tab:'Audio',text:'A music file in Audio Mixing could not be opened.'});}
   if(!voices.length)skipped.voice='No recordings to listen to yet.';
   if(!voices.some(a=>a.hasAudio))skipped.readable=skipped.captions='Waits for approved recordings';
   return {signature:checkSignature(fresh as unknown as CheckSheet),at:Date.now(),findings,skipped};
