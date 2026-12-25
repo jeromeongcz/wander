@@ -57,7 +57,7 @@ export function EngineCard({ jobs, onChange }: { jobs: Job[]; onChange: () => vo
   const signature = jobs.filter(j => j.scene_id === null).map(j => j.id + j.state + j.stage).join('|');
   useEffect(() => { void load(); }, [load, signature]);
 
-  const references = entries.filter(e => e.kind === 'audio' && e.status === 'ready' && e.role !== 'generated');
+  const references = entries.filter(e => e.kind === 'audio' && e.status === 'ready' && e.role !== 'generated' && !(e.role === 'trimmed' && e.synthetic));
   useEffect(() => { if (!reference && references[0]) setReference(references[0].id); }, [references, reference]);
   const job = jobId ? jobs.find(j => j.id === jobId) : undefined;
   const running = job?.state === 'running';

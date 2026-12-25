@@ -35,7 +35,7 @@ test('pace becomes a speaking rate', () => {
 });
 test('the text sent is escaped, and a failure is one plain sentence without the text', async () => {
   let sent;
-  await assert.rejects(runEdgeSpeech('Ate & Kuya <ok> "bahay"', 'edge:fil-PH-BlessicaNeural', undefined, undefined, { transport: async args => { sent = args; throw new Error('socket exploded: Ate & Kuya'); } }),
+  await assert.rejects(runEdgeSpeech('Ate & Kuya <ok> "bahay"', 'edge:fil-PH-BlessicaNeural', undefined, undefined, { transport: async args => { sent = args; throw new Error('socket exploded: Ate & Kuya'); }, waits: [] }),
     error => { assert.match(error.message, /did not answer.*no other voice was used/); assert.doesNotMatch(error.message, /Kuya|socket/); return true; });
   assert.equal(sent.text, 'Ate &amp; Kuya &lt;ok&gt; &quot;bahay&quot;');
   assert.equal(sent.voice, 'fil-PH-BlessicaNeural');
@@ -53,4 +53,16 @@ test('with online voices turned off nothing is offered or sent', async () => {
     await assert.rejects(runEdgeSpeech('hi', 'edge:fil-PH-BlessicaNeural', undefined, undefined, { transport: async () => { calls++; return Buffer.from('x'); } }), /turned off/);
     assert.equal(calls, 0);
   } finally { setOnlineVoices(true); }
+});
+test('a line without an answer is asked again in the same voice, and a service that is away is not asked over and over', async () => {
+  const wav = Buffer.alloc(44 + 9600); wav.write('RIFF', 0); wav.writeUInt32LE(36 + 9600, 4); wav.write('WAVEfmt ', 8); wav.writeUInt32LE(16, 16); wav.writeUInt16LE(1, 20); wav.writeUInt16LE(1, 22); wav.writeUInt32LE(48000, 24); wav.writeUInt32LE(96000, 28); wav.writeUInt16LE(2, 32); wav.writeUInt16LE(16, 34); wav.write('data', 36); wav.writeUInt32LE(9600, 40);
+  let calls = []; const speak = (answers, options = {}) => { calls = []; return runEdgeSpeech('Magandang umaga po.', 'edge:fil-PH-AngeloNeural', options.signal, undefined, { waits: [1, 1, 1], transport: async args => { calls.push(args.voice); if (!answers(calls.length)) throw new Error('silent'); return { audio: answers(calls.length) === 'empty' ? Buffer.alloc(0) : wav, words: [] }; } }); };
+  await speak(() => true);
+  const line = await speak(n => n >= 3); assert.equal(calls.length, 3); assert.deepEqual([...new Set(calls)], ['fil-PH-AngeloNeural']); assert.ok(line.duration > 0);
+  await speak(n => n === 1 ? 'empty' : true); assert.equal(calls.length, 2);
+  await assert.rejects(speak(() => 'empty'), /returned no audio/); assert.equal(calls.length, 4);
+  await assert.rejects(speak(() => false), /did not answer/); assert.equal(calls.length, 4);
+  await assert.rejects(speak(() => false), /did not answer/); assert.equal(calls.length, 1, 'the service is away');
+  await speak(() => true); await speak(n => n === 2); assert.equal(calls.length, 2, 'it is back, so lines get their tries again');
+  const stop = new AbortController(); await assert.rejects(speak(() => { stop.abort(); return false; }, { signal: stop.signal })); assert.equal(calls.length, 1, 'cancelling stops at once');
 });

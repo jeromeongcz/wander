@@ -1,15 +1,16 @@
 import { DownloadLink } from './audio-download.tsx';
-import { Music } from 'lucide-react';
+import { Music, Scissors } from 'lucide-react';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { request, uploadLibraryFile } from './api.ts';
 import { Progress } from './progress.tsx';
 import { LibraryItemTools } from './audio-library-tools.tsx';
+import { TrimAudio } from './audio-trim.tsx';
 import { SongMoods, type SongTag } from './song-mood.tsx';
 import { AnalysisPanel, type Analysis } from './audio-analysis.tsx';
 import type { Job } from '../shared/model.ts';
 
 export type LibraryEntry = { id: string; kind: 'audio' | 'video'; name: string; mime: string; bytes: number; duration: number; sampleRate: number | null; channels: number | null;
-  width: number | null; height: number | null; status: 'ready' | 'extracting' | 'failed'; detail: string | null; sourceId: string | null; derivedId: string | null; jobId: string | null; created: number; role: 'original' | 'extracted' | 'sample' | 'generated' | 'enhanced' | 'mix'; mix: { voiceId: string; musicId: string; settings: { musicDb: number; duck: boolean; fadeIn: number; fadeOut: number; tail: number }; steps: string[]; rights: { statement: string; confirmedAt: number }; loudness: { lufs: number | null; truePeak: number | null }; created: number } | null; note: string | null; synthetic: boolean; usedIn: { projects: number; narrations: string[] }; enhancement: { sourceId: string; preset: string; steps: string[]; created: number; before: { lufs: number | null; truePeak: number | null }; after: { lufs: number | null; truePeak: number | null } } | null; generation: { engine: string; engineVersion: string | null; text: string; language: string; seed: number | null; referenceId: string; created: number; versionId: string | null; batchId: string | null; review: { naturalness: number; similarity: number; note: string | null; reviewedAt: number } | null } | null; window: { start: number; end: number } | null;
+  width: number | null; height: number | null; status: 'ready' | 'extracting' | 'failed'; detail: string | null; sourceId: string | null; derivedId: string | null; jobId: string | null; created: number; role: 'original' | 'extracted' | 'sample' | 'generated' | 'enhanced' | 'mix' | 'trimmed'; mix: { voiceId: string; musicId: string; settings: { musicDb: number; duck: boolean; fadeIn: number; fadeOut: number; tail: number }; steps: string[]; rights: { statement: string; confirmedAt: number }; loudness: { lufs: number | null; truePeak: number | null }; created: number } | null; note: string | null; synthetic: boolean; usedIn: { projects: number; narrations: string[] }; enhancement: { sourceId: string; preset: string; steps: string[]; created: number; before: { lufs: number | null; truePeak: number | null }; after: { lufs: number | null; truePeak: number | null } } | null; generation: { engine: string; engineVersion: string | null; text: string; language: string; seed: number | null; referenceId: string; created: number; versionId: string | null; batchId: string | null; review: { naturalness: number; similarity: number; note: string | null; reviewedAt: number } | null } | null; window: { start: number; end: number } | null;
   samples: { id: string; start: number; end: number }[]; analysis: { status: 'running' | 'ready' | 'failed'; detail: string | null; jobId: string | null; result: Analysis | null } | null };
 type Limits = { audioMaxBytes: number; videoMaxBytes: number; maxDurationSeconds: number };
 
@@ -30,6 +31,7 @@ export function AudioLibrary({ jobs, onChange, initialShow='all' }: { jobs: Job[
   const [note, setNote] = useState('');
   const [sending, setSending] = useState<{ name: string; done: number; total: number } | null>(null);
   const [confirming, setConfirming] = useState('');
+  const [trimming, setTrimming] = useState('');
   const xhr = useRef<XMLHttpRequest | null>(null);
   const input = useRef<HTMLInputElement>(null);
 
@@ -74,7 +76,7 @@ export function AudioLibrary({ jobs, onChange, initialShow='all' }: { jobs: Job[
   };
   const cancel = async (id: string) => { try { await request('/audio-production/library/' + id + '/cancel', {}); } catch (e) { setError(e instanceof Error ? e.message : 'Nothing to cancel.'); } };
 
-  const matches = (e: LibraryEntry) => (show === 'all' || (show === 'recordings' ? ['original', 'extracted'].includes(e.role) : show === 'ai' ? e.synthetic : ['enhanced', 'mix'].includes(e.role)))
+  const matches = (e: LibraryEntry) => (show === 'all' || (show === 'recordings' ? ['original', 'extracted'].includes(e.role) || e.role === 'trimmed' && !e.synthetic : show === 'ai' ? e.synthetic : ['enhanced', 'mix'].includes(e.role)))
     && (!search.trim() || `${e.name} ${e.note ?? ''}`.toLowerCase().includes(search.trim().toLowerCase()));
   const shown = entries.filter(e => e.role !== 'sample' && matches(e));
   const sourceName = (id: string | null) => entries.find(e => e.id === id)?.name;
@@ -99,25 +101,27 @@ export function AudioLibrary({ jobs, onChange, initialShow='all' }: { jobs: Job[
       return <li key={e.id} data-status={e.status}>
         <details className="audio-entry"><summary className="audio-entry-head"><i className="audio-group-icon" aria-hidden="true"><Music size={17} /></i><strong>{e.name}</strong>
           <span className="muted">{e.status === 'extracting' ? 'Extracting…' : e.status === 'failed' ? 'Failed' : clock(e.duration)}</span></summary>
-        <div className="audio-entry-facts"><span className="pill">{e.kind === 'video' ? 'Video' : e.role === 'extracted' ? 'Extracted audio' : e.role === 'generated' ? 'Generated by AI' : e.role === 'enhanced' ? (e.synthetic ? 'Enhanced copy, AI voice' : 'Enhanced copy') : e.role === 'mix' ? (e.synthetic ? 'Mix, AI voice' : 'Mix') : 'Audio'}</span>
+        <div className="audio-entry-facts"><span className="pill">{e.kind === 'video' ? 'Video' : e.role === 'extracted' ? 'Extracted audio' : e.role === 'generated' ? 'Generated by AI' : e.role === 'enhanced' ? (e.synthetic ? 'Enhanced copy, AI voice' : 'Enhanced copy') : e.role === 'mix' ? (e.synthetic ? 'Mix, AI voice' : 'Mix') : e.role === 'trimmed' ? (e.synthetic ? 'Trimmed copy, AI voice' : 'Trimmed copy') : 'Audio'}</span>
           <span className="pill">{clock(e.duration)}</span><span className="pill">{size(e.bytes)}</span>
           {e.status === 'failed' && <span className="pill" data-state="setup">Failed</span>}</div>
-        {e.sourceId && <p className="muted">Extracted from “{sourceName(e.sourceId) ?? 'a video'}”. The original video is unchanged.</p>}
+        {e.sourceId && e.role === 'trimmed' && <p className="muted">Trimmed from “{sourceName(e.sourceId) ?? 'another file'}”, which is unchanged.</p>}
+        {e.sourceId && e.role === 'extracted' && <p className="muted">Extracted from “{sourceName(e.sourceId) ?? 'a video'}”. The original video is unchanged.</p>}
         {e.generation && <p className="muted">Made by {e.generation.engine} from “{sourceName(e.sourceId) ?? 'a deleted sample'}” on {new Date(e.generation.created).toLocaleString([], { dateStyle: 'medium', timeStyle: 'short' })}. This is synthetic speech, not a recording. Text: “{e.generation.text}”.</p>}
         {e.status === 'extracting' && <div role="status">{job?.state === 'running' ? <Progress label="Extracting audio" done={job.done} total={job.total} /> : <p className="muted">Waiting to extract audio…</p>}
           <button type="button" onClick={() => void cancel(e.id)}>Cancel extraction</button></div>}
         {e.status === 'failed' && e.detail && <p className="audio-error">{e.detail}</p>}
         {e.kind === 'audio' && e.status === 'ready' && <audio controls preload="none" src={'/api/audio-production/library/' + e.id + '/file'} aria-label={`Play ${e.name}`} />}
         {e.kind === 'audio' && e.status === 'ready' && (e.role === 'original' || e.role === 'extracted') && <AnalysisPanel entry={e} jobs={jobs} samples={entries.filter(x => x.role === 'sample' && x.sourceId === e.id).sort((a, b) => (a.window?.start ?? 0) - (b.window?.start ?? 0))} onChange={() => { void load(); onChange(); }} onError={setError} />}
-        {e.kind === 'audio' && e.status === 'ready' && ['audio/mpeg', 'audio/wav'].includes(e.mime) && (e.role === 'original' || e.role === 'extracted') && <SongMoods assetId={e.id} name={e.name} tag={tags.find(t => t.assetId === e.id)} onSaved={loadTags} onError={setError} />}
+        {e.kind === 'audio' && e.status === 'ready' && ['audio/mpeg', 'audio/wav'].includes(e.mime) && ['original', 'extracted', 'trimmed'].includes(e.role) && <SongMoods assetId={e.id} name={e.name} tag={tags.find(t => t.assetId === e.id)} onSaved={loadTags} onError={setError} />}
         <LibraryItemTools entry={e} jobs={jobs} copies={entries.filter(x => x.role === 'enhanced' && x.enhancement?.sourceId === e.id)} onChange={() => { void load(); onChange(); }} onError={setError} />
         {confirming === e.id && e.kind === 'video' && <p className="muted" role="status">Only the video is deleted. The audio extracted from it stays in your library.</p>}
-        <div className="audio-entry-actions">{e.status === 'ready' && <DownloadLink id={e.id} name={e.name} />}{confirming === e.id
+        <div className="audio-entry-actions">{e.kind === 'audio' && e.status === 'ready' && <button type="button" aria-label={'Trim ' + e.name} onClick={() => { setNote(''); setTrimming(e.id); }}><Scissors size={15} aria-hidden="true" /> Trim</button>}{e.status === 'ready' && <DownloadLink id={e.id} name={e.name} />}{confirming === e.id
           ? <><button type="button" className="danger" onClick={() => void remove(e.id)}>Confirm delete</button><button type="button" onClick={() => setConfirming('')}>Keep</button></>
           : <button type="button" disabled={e.status === 'extracting'} onClick={() => setConfirming(e.id)}>Delete</button>}</div>
         </details>
       </li>;
     })}</ul>}
+    {entries.filter(e => e.id === trimming).map(e => <TrimAudio key={e.id} entry={e} onClose={() => setTrimming('')} onSaved={name => { setTrimming(''); setNote(`“${name}” was added.`); void load(); onChange(); }} />)}
     <details className="audio-limits"><summary>Upload limits</summary>
       <p className="muted">Larger files need more free disk space. WanderHub checks the space before it accepts a file.</p>
       <div className="inline">

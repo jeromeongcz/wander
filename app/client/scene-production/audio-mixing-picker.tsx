@@ -1,7 +1,8 @@
 import {useState} from 'react';
-import {Check,FileAudio,FileVideo,Upload} from 'lucide-react';
+import {Check,FileAudio,FileVideo,Scissors,Upload} from 'lucide-react';
 import {Progress} from '../progress.tsx';
 import {RenameAudio} from './rename-audio.tsx';
+import {TrimAudio} from '../audio-trim.tsx';
 import {timeText} from '../../shared/audio-placements.ts';
 
 export type MixAsset={id:string;name:string;duration:number;mime:string;bytes?:number};
@@ -9,7 +10,7 @@ export type MixUpload={key:string;name:string;video:boolean;state:'waiting'|'sen
 
 /** Drop or choose MP3s and videos, several at once, or use an MP3 that is already in Assets. */
 export function MusicPicker({assets,uploads,problem,onFiles,onPick,onRenamed}:{assets:MixAsset[]|null;uploads:MixUpload[];problem:string;onFiles:(files:File[])=>void;onPick:(asset:MixAsset)=>void;onRenamed:()=>unknown}){
-  const [over,setOver]=useState(false),[find,setFind]=useState('');
+  const [over,setOver]=useState(false),[find,setFind]=useState(''),[trimming,setTrimming]=useState<MixAsset|null>(null),[note,setNote]=useState('');
   const fresh=new Set(uploads.map(u=>u.assetId)),shown=(assets??[]).filter(a=>a.name.toLowerCase().includes(find.trim().toLowerCase())).sort((a,b)=>Number(fresh.has(b.id))-Number(fresh.has(a.id)));
   return <div className="mix-picker">
     <label className={'mix-drop'+(over?' is-over':'')} onDragOver={e=>{e.preventDefault();setOver(true);}} onDragLeave={()=>setOver(false)} onDrop={e=>{e.preventDefault();setOver(false);const files=[...e.dataTransfer.files];if(files.length)onFiles(files);}}>
@@ -27,10 +28,12 @@ export function MusicPicker({assets,uploads,problem,onFiles,onPick,onRenamed}:{a
         {u.state==='done'&&asset&&<button type="button" className="primary" aria-label={'Use '+asset.name} onClick={()=>onPick(asset)}>Use</button>}</li>;})}</ul>}
     {problem&&<p role="alert" className="error">{problem}</p>}
     <section aria-label="MP3s in Assets"><div className="line"><h3>MP3s in Assets</h3>{(assets?.length??0)>5&&<input type="search" aria-label="Find audio" placeholder="Find" value={find} onChange={e=>setFind(e.target.value)}/>}</div>
+      {note&&<p role="status" className="message">{note}</p>}
       {!assets?<Progress label="Reading your saved audio"/>:!shown.length?<p className="muted">{assets.length?'Nothing matches.':'None yet. Upload one above.'}</p>
       :<ul className="mix-assets">{shown.map(a=><li key={a.id}><div><strong>{a.name}</strong><small className="muted">{timeText(a.duration)}</small></div>
         <audio controls preload="none" src={'/api/assets/'+encodeURIComponent(a.id)} aria-label={'Play '+a.name}/>
-        <button type="button" aria-label={'Use '+a.name+' from Assets'} onClick={()=>onPick(a)}>Use</button><RenameAudio id={a.id} name={a.name} onRenamed={onRenamed}/></li>)}</ul>}
+        <button type="button" aria-label={'Use '+a.name+' from Assets'} onClick={()=>onPick(a)}>Use</button><button type="button" aria-label={'Trim '+a.name} onClick={()=>{setNote('');setTrimming(a);}}><Scissors size={14} aria-hidden="true"/> Trim</button><RenameAudio id={a.id} name={a.name} onRenamed={onRenamed}/></li>)}</ul>}
     </section>
+    {trimming&&<TrimAudio entry={trimming} onClose={()=>setTrimming(null)} onSaved={name=>{setTrimming(null);setNote(`“${name}” was added.`);void onRenamed();}}/>}
   </div>;
 }
