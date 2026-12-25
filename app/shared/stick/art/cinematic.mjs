@@ -10,8 +10,8 @@ import {cloth,printed} from './storytime.mjs';
 /** A grandfather has a face of his own: high forehead, feathered hair, a nose and wrinkles. */
 const elder=look=>look.old&&!look.fem;
 /** Children are mostly head. A grown-up's head is under a third of the height, over longer legs and arms, and a man's shoulders are wider. */
-export const cinemaBody=look=>look.child?{hip:1.5,shoulder:2.3,head:3.2,neck:.35,narrow:.1,swing:.3,arm:[.56,.5],leg:[.68,.655],sit:.62,lap:true,rest:[.2,-.1],wave:2.45}
-  :{hip:1.84,shoulder:2.78,head:3.54,neck:(look.fem?.35:.43)*look.build,narrow:.1,swing:.3,arm:[.65,.57],leg:[.85,.825],sit:.8,lap:true,rest:[.25,-.04],wave:2.45};
+export const cinemaBody=look=>look.child?{hip:1.5,shoulder:2.3,head:3.2,neck:.35,narrow:.2,swing:.3,arm:[.56,.5],leg:[.68,.655],sit:.62,lap:true,rest:[.2,-.1],wave:2.45}
+  :{hip:1.84,shoulder:2.78,head:3.54,neck:(look.fem?.35:.43)*look.build,narrow:.2,swing:.3,arm:[.65,.57],leg:[.85,.825],sit:.8,lap:true,rest:[.25,-.04],wave:2.45};
 const headSize=look=>look.child?.0041:.0031;
 const INK='#1d100e',O=.045,n=v=>+v.toFixed(3);
 const art=(items,z,o={})=>jsx('node',{node:{kind:'art',z,items,...o}});
@@ -190,29 +190,35 @@ const across=c=>L(-.5,0,.5,0,[0,light(c,.2)],[.35,c],[1,dark(c,.42)]);
 /** A swaying skirt, for a dress or on its own, is shorter on somebody sitting. */
 const hem=(look,sitting)=>mix(look.child?.6:.66,.12,sitting);
 function skirt(look,s,sitting){const c=look.lowerColor,b=hem(look,sitting),d=SKIRT(s,b);return {d,items:[P(d,across(c),INK,O*1.05),P(`M-.18 -.05 C-.22 .15 ${n(-.26+s)} .35 ${n(-.28+s)} ${n(b)} M.1 -.05 C.14 .15 ${n(.16+s)} .35 ${n(.18+s)} ${n(b)}`,undefined,dark(c,.4),.03,.5)]};}
-function torso(look,s,sitting,behind){
+function torso(look,s,sitting,behind,turn=0){
   const c=look.topColor,full=look.lower==='dress',coat=look.top==='coat',grown=look.fem&&!look.child,b=mix(coat?.46:look.lower==='skirt'?.06:.26,0,sitting),d=full?DRESS(s,hem(look,sitting)):TOP(b,grown),pat=look.pattern&&cloth[look.pattern]?.(c),line=INK,fold=dark(c,.5);
   const items=[P(d,full?L(-.55,0,.55,0,[0,light(c,.28)],[.35,c],[1,dark(c,.36)]):across(c),INK,O*1.05),pat&&P(d,pat),pat&&P(d,L(-.5,0,.5,0,[0,'#ffffff',.1],[.4,'#ffffff',0],[1,'#1a0a1c',.32])),look.print&&!behind&&{clip:d,g:look.print.map(p=>printed(p,.42,full?.1:.26))},
     {clip:d,g:full?[P(`M-.18 -.1 C-.24 .1 ${n(-.3+s)} .3 ${n(-.32+s)} .7 M0 -.1 C0 .15 ${n(.02+s)} .35 ${n(.02+s)} .74 M.18 -.1 C.24 .1 ${n(.32+s)} .3 ${n(.36+s)} .7`,undefined,fold,.03,.45),P(`M.2 -.2 C.3 .1 ${n(.34+s)} .3 ${n(.3+s)} .8 L.9 .8 L.6 -.5 Z`,fold,undefined,0,.26)]
       :[P('M.12 -.1 C.2 .05 .22 .2 .2 .6 L.7 .6 L.6 -.4 C.4 -.3 .2 -.2 .12 -.1 Z',fold,undefined,0,.36),P('M-.3 -.05 C-.33 .1 -.36 .2 -.39 .4 M-.12 .02 C-.13 .14 -.15 .22 -.17 .5 M.1 -.02 C.12 .1 .12 .2 .1 .5',undefined,fold,.03,.5),P('M-.37 -.1 C-.4 .05 -.42 .15 -.45 .24',undefined,light(c,.35),.022,.6)]}];
-  const buttons=(from,to,k)=>Array.from({length:k},(_,i)=>E(.03,n(from+(to-from)*i/(k-1)),.026,.026,'#fff8ea',line,.014)),band='M-.35 -.17 Q0 -.09 .35 -.17';
+  const buttons=(from,to,k)=>Array.from({length:k},(_,i)=>E(n(.03+.12*turn),n(from+(to-from)*i/(k-1)),.026,.026,'#fff8ea',line,.014)),band='M-.35 -.17 Q0 -.09 .35 -.17';
   if(full)items.push(P(band,undefined,INK,.115),P(band,undefined,look.child?TIE:dark(c,.28),.055));
   if(behind)return {d,items};
   if(full)items.push(look.child?P(COLLAR,L(0,-.87,0,-.58,[0,'#fffdf4'],[1,'#e3cfae']),INK,O*.9):[P('M-.17 -.86 C-.12 -.6 .14 -.6 .19 -.86 C.13 -.72 -.11 -.72 -.17 -.86 Z',light(c,.32),INK,O*.8),buttons(-.52,-.26,3)]);
   else if(coat)items.push(!look.print&&P(`M-.15 -.86 L-.07 ${n(b+.06)} L.14 ${n(b+.06)} L.17 -.86 C.12 -.72 -.1 -.72 -.15 -.86 Z`,'#f4ead6',INK,O*.8),P('M-.2 -.89 L-.06 -.3 L-.3 -.56 Z M.22 -.89 L.11 -.3 L.32 -.56 Z',light(c,.14),INK,O*.9));
-  else if(look.top==='blouse')items.push(elder(look)&&!look.print&&!look.pattern&&P(`M-.21 -.56 V${n(b)} M-.17 -.56 V${n(b+.02)} M-.13 -.54 V${n(b+.03)} M.17 -.54 V${n(b+.03)} M.21 -.56 V${n(b+.02)} M.25 -.56 V${n(b)}`,undefined,dark(c,.24),.013,.8),P('M-.15 -.86 L.01 -.6 L.17 -.86 Q0 -.76 -.15 -.86 Z',dark(look.skin,.12)),P(LAPELS,light(c,.2),INK,O*.85),!look.print&&P(`M.03 -.52 V${n(b+.05)}`,undefined,line,.02),!look.print&&buttons(-.42,b-.08,4));
+  else if(look.top==='blouse')items.push(elder(look)&&!look.print&&!look.pattern&&P(`M-.21 -.56 V${n(b)} M-.17 -.56 V${n(b+.02)} M-.13 -.54 V${n(b+.03)} M.17 -.54 V${n(b+.03)} M.21 -.56 V${n(b+.02)} M.25 -.56 V${n(b)}`,undefined,dark(c,.24),.013,.8),P('M-.15 -.86 L.01 -.6 L.17 -.86 Q0 -.76 -.15 -.86 Z',dark(look.skin,.12)),P(LAPELS,light(c,.2),INK,O*.85),!look.print&&P(`M.03 -.52 Q${n(.03+.12*turn)} -.44 ${n(.03+.12*turn)} -.36 V${n(b+.05)}`,undefined,line,.02),!look.print&&buttons(-.42,b-.08,4));
   else items.push(P('M-.17 -.85 C-.12 -.66 .14 -.66 .19 -.85',undefined,INK,.105),P('M-.17 -.85 C-.12 -.66 .14 -.66 .19 -.85',undefined,dark(c,.3),.062));
   return {d,items};
 }
 /** One arm with its hand and sleeve. The sleeve is open at the shoulder, so it grows out of the top. */
-function arm(a,side,look,pose){
+function arm(a,side,look,pose,turned){
   const S=look.skin,c=look.topColor,g=pose.gesture,[s,e,h]=[a.shoulder,a.elbow,a.hand].map(flip),raised=a.hand[1]>a.shoulder[1]+.05,way=k=>side===(pose.directions[k]??facing(pose));
   const kind=g.wave>.3&&way('wave')?'open':g.point>.3&&way('point')?'point':g.surprised>.5||g.shrug>.4||pose.acting?.[side<0?'left':'right'].weight>.5?'open':'rest',hd=hand(e,h,kind,raised?side:-side);
   const len=look.long?.8:look.fem?.52:.72,end=at(s,e,len),w1=.12,w2=look.long?.1:.172,l=Math.hypot(end[0]-s[0],end[1]-s[1])||1,cx=(end[0]-s[0])/l,cy=(end[1]-s[1])/l,q=(t,o,k=0)=>{const m=at(s,end,t);return `${n(m[0]+cy*side*o+cx*k)} ${n(m[1]-cx*side*o+cy*k)}`;};
+  // Somebody walking is seen from the side: the whole shoulder shows, round, with its seam on the body.
+  if(turned){
+    const w=look.fem?.15:.18,cap=`M${q(1,w2)} L${q(.1,w)} C${q(0,w,-.2)} ${q(0,-w,-.2)} ${q(.1,-w)} L${q(1,-w2)} Q${q(1,0,.05)} ${q(1,w2)} Z`,pat=look.pattern&&cloth[look.pattern]?.(c),skin=[tube(at(s,e,.3),e,h,.135),...hd.parts],sleeve=look.long&&tube(at(s,e,.3),e,at(e,h,.8),.2),fill=L(n(s[0]-.2),n(s[1]-.1),n(s[0]+.24),n(s[1]+.3),[0,light(c,.2)],[.6,c],[1,dark(c,.14)]);
+    return {raised,outline:skin.map(p=>({d:p.d,w:p.w+.13})),items:[union(skin,S),hd.lines.map(d=>P(d,undefined,INK,.018)),sleeve&&[P(sleeve.d,undefined,INK,sleeve.w+O*2),P(sleeve.d,undefined,c,sleeve.w),pat&&P(sleeve.d,undefined,pat,sleeve.w)],
+      P(cap,fill,look.long?undefined:INK,O*1.05),look.long&&P(`M${q(.7,w)} L${q(.1,w)} C${q(0,w,-.2)} ${q(0,-w,-.2)} ${q(.1,-w)} L${q(.7,-w)}`,undefined,INK,O),pat&&P(cap,pat),look.fem&&look.child&&!look.long&&P(`M${q(.94,w2-.035)} Q${q(.94,0,.05)} ${q(.94,.035-w2)}`,undefined,'#fbf0da',.045)]};
+  }
   const top=`${n(s[0]-side*.07)} ${n(s[1]-.05)}`,outer=`M${top} Q${q(0,w1,-.035)} ${q(.4,mix(w1,w2,.45))}`,edge=outer+` L${q(1,w2)} Q${q(1,0,.05)} ${q(1,-w2)} L${q(.5,-mix(w1,w2,.4))}`;
   const fill=L(n(s[0]-.2),n(s[1]),n(s[0]+.24),n(s[1]+.12),...(side<0?[[0,light(c,.2)],[.6,c],[1,c]]:[[0,c],[.35,c],[1,dark(c,.36)]])),pat=look.pattern&&cloth[look.pattern]?.(c),skin=[tube(at(s,e,.3),e,h,.135),...hd.parts],sleeve=look.long&&tube(at(s,e,.42),e,at(e,h,.8),.2);
   return {raised,outline:[...skin.map(p=>({d:p.d,w:p.w+.13})),{d:edge,w:.09}],items:[union(skin,S),hd.lines.map(d=>P(d,undefined,INK,.018)),
-    sleeve&&[P(sleeve.d,undefined,INK,sleeve.w+O*2),P(sleeve.d,undefined,side<0?c:dark(c,.14),sleeve.w)],P(edge+` L${q(0,-w1*.7)} Z`,fill),pat&&P(edge+` L${q(0,-w1*.7)} Z`,pat),P(look.long?outer:edge,undefined,INK,O*1.05),
+    sleeve&&[P(sleeve.d,undefined,INK,sleeve.w+O*2),P(sleeve.d,undefined,side<0?c:dark(c,.14),sleeve.w),pat&&P(sleeve.d,undefined,pat,sleeve.w)],P(edge+` L${q(0,-w1*.7)} Z`,fill),pat&&P(edge+` L${q(0,-w1*.7)} Z`,pat),P(look.long?outer:edge,undefined,INK,O*1.05),
     look.fem&&look.child&&!look.long&&P(`M${q(.94,w2-.035)} Q${q(.94,0,.05)} ${q(.94,.035-w2)}`,undefined,'#fbf0da',.045)]};
 }
 /** One leg with whatever is worn on it, down to the shoe. */
@@ -237,8 +243,8 @@ function lapOf(look,hip,knee,d,sitting){
 }
 export function CinematicPerson({poseState,look:given,z=.8}){
   const pose=rigPose(poseState),{x,scale,left,right,hipL,hipR,ankL,ankR,kneeL,kneeR,p1,p2,head:at_,bodyS,torsoX,hipY,nod,stride,sitting,actor}=pose,look={...given,topColor:given.topColor??pose.shirt},behind=actor.view==='back',d=facing(pose),S=look.skin,B=poseState.body??cinemaBody(look),shown={...pose,actor,acting:poseState.acting};
-  const legs=[leg(hipL,kneeL,ankL,p1,look,d),leg(hipR,kneeR,ankR,p2,look,d)],arms=[arm(left,-1,look,shown),arm(right,1,look,shown)],[near,far]=d>0?arms:[arms[1],arms[0]],h=head(look,shown,behind);
-  const flow=n((-.05*stride+.018*Math.sin(pose.t*2.1))*d+.05*Math.sin(pose.gait)*stride),sy=(B.shoulder-B.hip)/.8,m=[n(d*look.build*(look.child?1:look.fem?1.06:1.2)),0,0,n(sy),0,0],top=torso(look,flow*d,sitting,behind),low=look.lower==='skirt'&&skirt(look,flow*d,sitting);
+  const legs=[leg(hipL,kneeL,ankL,p1,look,d),leg(hipR,kneeR,ankR,p2,look,d)],turned=stride>.35,arms=[arm(left,-1,look,shown,turned&&d>0),arm(right,1,look,shown,turned&&d<0)],[near,far]=d>0?arms:[arms[1],arms[0]],h=head(look,shown,behind);
+  const flow=n((-.05*stride+.018*Math.sin(pose.t*2.1))*d+.05*Math.sin(pose.gait)*stride),sy=(B.shoulder-B.hip)/.8,m=[n(d*(1-.14*stride)*look.build*(look.child?1:look.fem?1.06:1.2)),0,0,n(sy),0,0],top=torso(look,flow*d,sitting,behind,stride),low=look.lower==='skirt'&&skirt(look,flow*d,sitting);
   const neck=`M${n(-.085+.02*d)} ${n(-.62*sy)} V${n(-.86*sy-.22)} H${n(.085+.02*d)} V${n(-.62*sy)} Z`,trunk={position:[torsoX,hipY],rotation:[0,0,bodyS]},crown={position:[at_[0]+.02*d,at_[1]],rotation:[0,0,nod*.8+bodyS]},size=headSize(look);
   const inTrunk=(items,z)=>jsx('group',{...trunk,position:[...trunk.position,z]},art(items,0)),inHead=(items,z)=>jsx('group',{...crown,position:[...crown.position,z]},art(items,0,{scale:size}));
   // The light's offset is given in the size of the body, so the head's own units are scaled to it.
