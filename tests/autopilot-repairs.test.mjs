@@ -1,0 +1,74 @@
+// Create with AI repairs its own errors: a silent voice service, a failed render, a step that broke once, and what the last check finds.
+import assert from 'node:assert/strict';
+import test from 'node:test';
+import {DatabaseSync} from 'node:sqlite';
+import {createAutopilot} from '../app/server/autopilot.mjs';
+import {until} from './helpers/app-fixtures.mjs';
+import {stickProject} from './helpers/stick-project.mjs';
+
+/** One planned project with stand-ins for everything a run uses. */
+function project(t,{voice=()=>true,render=()=>null,music=async()=>({kept:true,name:'Song'}),findings=()=>[],long=false}={}){
+  const db=new DatabaseSync(':memory:'),store={exec:q=>db.exec(q),get:(q,...a)=>db.prepare(q).get(...a),all:(q,...a)=>db.prepare(q).all(...a),run:(q,...a)=>db.prepare(q).run(...a)};
+  db.exec(`CREATE TABLE projects(id TEXT PRIMARY KEY,kind TEXT,premise TEXT,format TEXT,step INTEGER,updated INTEGER);INSERT INTO projects VALUES('p','Original short story','Mira walks.','9:16',0,0);CREATE TABLE creative_plans(project_id TEXT);INSERT INTO creative_plans VALUES('p');
+    CREATE TABLE creative_jobs(id TEXT,project_id TEXT,state TEXT,stage TEXT,detail TEXT);CREATE TABLE export_jobs(id TEXT,state TEXT,stage TEXT,detail TEXT);CREATE TABLE jobs(id TEXT,state TEXT,stage TEXT,detail TEXT);CREATE TABLE project_teasers(project_id TEXT)`);
+  const seen={voices:0,renders:0,music:0,asked:[],lengths:[]},audio=[{id:'line',shotId:'q',title:'Dialogue 1',kind:'dialogue',hasAudio:false,pending:null,overlong:false}];let approved=1,n=0;
+  const job=(table,state,detail)=>{const id='job-'+(++n);table==='creative_jobs'?store.run('INSERT INTO creative_jobs VALUES(?,?,?,?,?)',id,'p',state,'',detail):store.run(`INSERT INTO ${table} VALUES(?,?,?,?)`,id,state,'',detail);return {id};};
+  const config={mode:'AI-assisted',duration:4,renderingStyle:'Classic Stickman'},line=audio[0];if(long)Object.assign(line,{hasAudio:true,overlong:true,duration:5.2});
+  const draft={stagedPlanning:true,title:'t',characters:[],environments:[],props:[],scenes:[{title:'One',seconds:4,narration:'',dialogue:[],production:{id:'s',shots:[{id:'q',seconds:4,sequences:[],dialogue:[]}]}}]};
+  const auto=createAutopilot({store,publish(){},pause:1,gates:{approveCompose(){}},teaserPick:{view:()=>({off:true})},shotLook:{list:()=>({route:null,scenes:[]})},
+    withPage:async(_s,use)=>use(async kind=>kind==='check'?{findings:findings(seen)}:[]),
+    exporter:{cancel:()=>false,start:async()=>{const error=render(++seen.renders);return job('export_jobs',error?'failed':'completed',error??'');}},
+    autoMusic:{list:()=>[],choose:()=>music(++seen.music)},
+    creative:{routes:()=>({default:{provider:'Codex'}}),reviewRoute:()=>null,routeOf:()=>null,free:()=>true,unlock(){approved=0;},approve(){approved=1;},approveScript(){},unlockScript(){},
+      speechRebalance:(_id,body)=>{if(body.confirm){seen.lengths.push([body.targets,body.lengthen]);config.duration=draft.scenes[0].seconds=draft.scenes[0].production.shots[0].seconds=body.targets[0];line.overlong=line.duration>config.duration;}return {changed:true,proposal:'x'};},
+      generate:async(_id,body)=>{seen.asked.push(body);return job('creative_jobs','completed','');},
+      read:()=>({approved,version:1,config,staging:{scriptApproved:true,scenes:[]},draft})},
+    sequences:{inspect:()=>({audio,selectedFps:30,shots:[{id:'q',sceneId:'s',stage:{},sequences:[{id:'line',start:0,end:4}]}],approvals:{shots:[{id:'q',approved:true,ready:true}]},captions:{enabled:true,styles:[],cues:[]}}),approvalStatus:()=>({shots:[{id:'q',approved:true,ready:true}]}),setStickStage(){},fitAudio:()=>job('jobs','completed','No line was changed.'),
+      prepareAudio:()=>{const ok=voice(++seen.voices);if(ok===true)audio[0].hasAudio=true;return job('jobs',ok===true?'completed':'failed',ok===true?'':ok);}}});
+  t.after(async()=>{await auto.close();db.close();});
+  auto.start('p',{confirm:true,budget:auto.estimate('p').budget});
+  return until(()=>{const r=auto.list()[0];return r.state!=='running'&&r;},'the run did not end',10_000).then(run=>({run,seen,said:run.log.map(l=>l.text).join('\n')}));
+}
+const away='The Edge voice service did not answer. Nothing was generated and no other voice was used.';
+
+test('a voice service that is away is asked again until it answers',async t=>{
+  const {run,seen}=await project(t,{voice:n=>n<5?away:true});
+  assert.equal(run.state,'completed',run.detail);assert.equal(seen.voices,5);
+});
+test('it gives up after a while and says why, and another voice error is not repeated as often',async t=>{
+  const gone=await project(t,{voice:()=>away});assert.equal(gone.run.state,'stopped');assert.match(gone.run.detail,/did not answer/);assert.equal(gone.seen.voices,6);
+  const other=await project(t,{voice:()=>'This voice was removed.'});assert.equal(other.seen.voices,2);assert.match(other.run.detail,/removed/);
+});
+test('a failed render is started once more, except when only a person can help',async t=>{
+  const again=await project(t,{render:n=>n===1?'The renderer stopped responding.':null});
+  assert.equal(again.run.state,'completed',again.run.detail);assert.equal(again.seen.renders,2);assert.match(again.said,/started again: The renderer stopped responding/);assert.ok(again.run.exportId);
+  const twice=await project(t,{render:()=>'The renderer stopped responding.'});assert.equal(twice.run.state,'stopped');assert.equal(twice.seen.renders,2);
+  const full=await project(t,{render:()=>'Not enough free disk space for rendering.'});assert.equal(full.seen.renders,1);assert.match(full.run.detail,/disk space/);
+});
+test('a step that breaks once is tried again, and only once',async t=>{
+  const once=await project(t,{music:async n=>{if(n===1)throw new TypeError('oops');return {kept:true,name:'Song'};}});
+  assert.equal(once.run.state,'completed',once.run.detail);assert.match(once.said,/Tried again after an error/);
+  const always=await project(t,{music:async()=>{throw Object.assign(new Error('No music.'),{status:409});}});
+  assert.equal(always.run.state,'stopped');assert.equal(always.run.detail,'No music.');assert.equal(always.seen.music,2);
+});
+test('a shot the last check refuses is changed by the AI, within the agreed requests',async t=>{
+  const dark={line:'visible',tab:'Motion & Animation',shotId:'q',sceneId:'s',text:'The picture is blank.'};
+  const fixed=await project(t,{findings:seen=>seen.asked.length?[]:[dark]});
+  assert.equal(fixed.run.state,'completed',fixed.run.detail);assert.equal(fixed.seen.asked.length,1);
+  assert.equal(fixed.seen.asked[0].target.shotId,'q');assert.match(fixed.seen.asked[0].target.instruction,/picture is blank/);assert.match(fixed.said,/Fixed 1 of 1 thing/);
+  const stuck=await project(t,{findings:()=>[dark]});
+  assert.equal(stuck.run.state,'stopped');assert.match(stuck.run.detail,/needs you: The picture is blank/);assert.equal(stuck.seen.asked.length,1);assert.ok(stuck.run.requests<=stuck.run.budget);
+});
+test('a recording longer than the whole video allows makes the video longer',async t=>{
+  const {run,seen,said}=await project(t,{long:true});
+  assert.equal(run.state,'completed',run.detail);assert.deepEqual(seen.lengths,[[[6],true]]);assert.match(said,/now 6 seconds instead of 4/);
+});
+test('scene lengths may only add up to a longer video when that is asked for',{timeout:60_000},async t=>{
+  const f=await stickProject(t),path=`/projects/${f.id}/creative/speech-rebalance`,doc=async()=>(await f.ok('/state')).creative[f.id];
+  if((await doc()).approved)await f.ok(`/projects/${f.id}/creative/unlock`,{version:(await doc()).version});
+  await f.ok(`/projects/${f.id}/creative/unlock-script`,{version:(await doc()).version,confirm:true});const {version}=await doc();
+  assert.equal((await f.call(path,{version,targets:[10]})).status,400);
+  for(const targets of [[8],[7],[601]])assert.equal((await f.call(path,{version,targets,lengthen:true})).status,409);
+  const {proposal}=await f.ok(path,{version,targets:[10],lengthen:true});await f.ok(path,{version,targets:[10],lengthen:true,confirm:true,proposal});
+  const now=await doc();assert.equal(now.config.duration,10);assert.equal(now.draft.scenes[0].seconds,10);
+});

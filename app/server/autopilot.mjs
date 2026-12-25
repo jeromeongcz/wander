@@ -23,6 +23,10 @@ const localSteps=new Set(['voices','trim','music','captions','check','look','app
 const error=(status,message)=>new CreativeError(status,message);
 /** The run cannot go on by itself; the message says what a person has to do. */
 class Stop extends Error{}
+/** Trying the step again would not help, or is not ours to decide. */
+class Final extends Stop{}
+/** How often a voice service that does not answer is asked again, each time after a longer wait. */
+const VOICE_TRIES=6;
 const sum=list=>list.reduce((n,v)=>n+v,0);
 /** Whole seconds for each part: what its speech needs first, then the rest of the time given back to the parts that had it. Null when there is not enough. */
 export function shareSeconds(needs,had,total){
@@ -77,7 +81,7 @@ export function createAutopilot({store,creative,sequences,shotLook,teaserPick,ex
   const say=(ctx,detail)=>save(ctx,{detail});
   const note=(ctx,text)=>save(ctx,{log:[...ctx.log,{step:ctx.step,text}]});
   const sleep=(ctx,ms=pause)=>new Promise((done,fail)=>{
-    const stop=()=>{clearTimeout(timer);fail(new Stop('Cancelled.'));},timer=setTimeout(()=>{ctx.signal.removeEventListener('abort',stop);done();},ms);
+    const stop=()=>{clearTimeout(timer);fail(new Final('Cancelled.'));},timer=setTimeout(()=>{ctx.signal.removeEventListener('abort',stop);done();},ms);
     if(ctx.signal.aborted)stop();else ctx.signal.addEventListener('abort',stop,{once:true});
   });
   const media=()=>!!get("SELECT 1 AS busy FROM jobs WHERE state='running' UNION ALL SELECT 1 FROM export_jobs WHERE state IN ('running','queued') LIMIT 1");
@@ -87,7 +91,7 @@ export function createAutopilot({store,creative,sequences,shotLook,teaserPick,ex
       if(!told)say(ctx,why());
       await sleep(ctx);
     }
-    if(ctx.signal.aborted)throw new Stop('Cancelled.');
+    if(ctx.signal.aborted)throw new Final('Cancelled.');
   }
   /** Waits until this run may work on this computer: no other run does, and nobody is recording, exporting or asking the AI about this video. */
   async function quiet(ctx){
@@ -106,14 +110,14 @@ export function createAutopilot({store,creative,sequences,shotLook,teaserPick,ex
   }
   /** One paid step. Nothing is sent past the number of requests the person agreed to. */
   async function ai(ctx,count,start){
-    if(ctx.requests+count>ctx.budget)throw new Stop(`This needs more AI requests than the ${ctx.budget} you agreed to. Press Continue to allow more.`);
+    if(ctx.requests+count>ctx.budget)throw new Final(`This needs more AI requests than the ${ctx.budget} you agreed to. Press Continue to allow more.`);
     letGo(ctx);
     // What the other run records or exports does not hold up a question to the AI.
     await wait(ctx,()=>(turn||!media())&&creative.free(ctx.id)&&!asking(ctx),()=>creative.free(ctx.id)?'Waiting for another job to finish':'Waiting for the AI to finish another request');
     save(ctx,{requests:ctx.requests+count});
     const begun=await start();if(!begun?.id)return {ok:true,detail:''};
     const row=await finished(ctx,'creative_jobs',begun.id);
-    if(row?.state==='limit')throw new Stop('Your AI limit was reached. Press Continue when it is available again.');
+    if(row?.state==='limit')throw new Final('Your AI limit was reached. Press Continue when it is available again.');
     return {ok:row?.state==='completed',detail:row?.detail??''};
   }
   async function record(ctx,start){await quiet(ctx);const begun=await start();return begun?.id?finished(ctx,'jobs',begun.id):null;}
@@ -200,12 +204,15 @@ export function createAutopilot({store,creative,sequences,shotLook,teaserPick,ex
   async function voices(ctx){
     for(const v of sheetOf(ctx).sharedVoices??[])try{sequences.setVoice(ctx.id,{sequenceId:v.sequenceId,voice:v.voice});}catch{/* the shared voice still works */}
     let row=null;const left=()=>sheetOf(ctx).audio.filter(a=>!a.hasAudio&&!a.pending);
-    for(let tries=0,todo=left();tries<2&&todo.length;tries++,todo=left()){
+    const silent=()=>/did not answer|returned no audio/.test(row?.detail??'');
+    for(let tries=0,todo=left();tries<(silent()?VOICE_TRIES:2)&&todo.length;tries++,todo=left()){
+      // A voice service on the internet that is away is usually back in a few minutes. The chosen voice is kept.
+      if(silent()){letGo(ctx);say(ctx,'The voice service did not answer. Trying again in a moment');await sleep(ctx,pause*25*2**(tries-1));}
       say(ctx,`Recording ${todo.length} ${todo.length===1?'line':'lines'}`);row=await lines(ctx,todo,sequenceIds=>sequences.prepareAudio(ctx.id,{sequenceIds}));
     }
-    if(left().length)throw new Stop('Some lines could not be recorded: '+(row?.detail??'the voice did not answer.'));
+    if(left().length)throw new Final('Some lines could not be recorded: '+(row?.detail??'the voice did not answer.'));
   }
-  /** Moves seconds to the shots whose recordings are still too long. The video keeps its length. False when there is no time to give. */
+  /** Moves seconds to the shots whose recordings are still too long. When the video has none left it becomes longer, unless a person is fitting by hand. False when there is no time to give. */
   function giveTime(ctx){
     const sheet=sheetOf(ctx),{draft}=read(ctx.id),words=q=>[q.narration??q.fields?.Narration??'',...(q.dialogue??[]).map(x=>x.line)].join(' ');
     const need=q=>{
@@ -215,13 +222,15 @@ export function createAutopilot({store,creative,sequences,shotLook,teaserPick,ex
     };
     const needs=draft.scenes.map(s=>s.production.shots.map(need)),had=draft.scenes.map(s=>s.seconds);
     const floor=needs.map((n,i)=>Math.max(sum(n),Math.ceil(estimateSeconds(words(draft.scenes[i])))));
-    const lengths=shareSeconds(floor,had,sum(had));if(!lengths)return false;
+    let lengths=shareSeconds(floor,had,sum(had));const longer=!lengths&&!ctx.byHand;
+    if(longer)lengths=[floor.map((n,i)=>Math.max(n,had[i])),floor].find(l=>sum(l)<=600);
+    if(!lengths)return false;
     // Whatever happens in between, the plan is approved again afterwards.
     openPlan(ctx);
     const apply=body=>{const c=read(ctx.id),plan=creative.speechRebalance(ctx.id,{version:c.version,...body});if(plan.changed)creative.speechRebalance(ctx.id,{version:c.version,...body,confirm:true,proposal:plan.proposal});};
     let moved=true;
     try{
-      if(lengths.some((v,i)=>v!==had[i])){creative.unlockScript(ctx.id,{version:read(ctx.id).version,confirm:true});apply({targets:lengths});}
+      if(lengths.some((v,i)=>v!==had[i])){creative.unlockScript(ctx.id,{version:read(ctx.id).version,confirm:true});apply({targets:lengths,...(longer?{lengthen:true}:{})});if(longer)note(ctx,`The recordings need more time, so the video is now ${sum(lengths)} seconds instead of ${sum(had)}.`);}
       for(const [i,scene] of read(ctx.id).draft.scenes.entries()){
         const now=scene.production.shots.map(q=>q.seconds),next=shareSeconds(needs[i],now,scene.seconds);
         if(next&&next.some((v,k)=>v!==now[k]))apply({sceneIndex:i,shotTargets:next});
@@ -243,7 +252,7 @@ export function createAutopilot({store,creative,sequences,shotLook,teaserPick,ex
     say(ctx,'Fitting the voices to their shots');await lines(ctx,long(),sequenceIds=>sequences.fitAudio(ctx.id,{auto:true,sequenceIds}));
     for(let tries=0;tries<3&&long().length;tries++){await quiet(ctx);say(ctx,'Giving long lines more time');if(!giveTime(ctx))break;}
     const left=long();
-    if(left.length)throw new Stop(`${left.length} voice ${left.length===1?'line is':'lines are'} too long for the video (${left.slice(0,3).map(a=>a.title).join(', ')}). Shorten the words or make the video longer, then press Continue.`);
+    if(left.length)throw new Final(`${left.length} voice ${left.length===1?'line is':'lines are'} too long for the video (${left.slice(0,3).map(a=>a.title).join(', ')}). Shorten the words or make the video longer, then press Continue.`);
     note(ctx,'Every voice line fits its shot');
   }
   async function chooseMusic(ctx){
@@ -294,12 +303,17 @@ export function createAutopilot({store,creative,sequences,shotLook,teaserPick,ex
     if(!flagged.length){note(ctx,'AI look found nothing serious');return;}
     const todo=flagged.slice(0,Math.max(0,Math.min(MAX_FIXES,ctx.budget-ctx.requests)));
     if(!todo.length){note(ctx,`${flagged.length} shots have remarks, but no AI requests are left to change them`);return;}
+    const {done,broken}=await redo(ctx,todo.map(q=>({...q,instruction:q.problems.map(p=>p.what+' '+p.fix).join(' ')})));
+    note(ctx,`Changed ${done-broken} of ${flagged.length} ${flagged.length===1?'shot':'shots'} the AI had serious remarks about`);
+  }
+  /** Asks the AI to change these shots, and takes back what got worse. */
+  async function redo(ctx,todo){
     const before=new Map(sheetOf(ctx).shots.map(q=>[q.id,q.stage]));let done=0;
     await quiet(ctx);openPlan(ctx);
     try{
       for(const [i,q] of todo.entries()){
         say(ctx,`Fixing shot ${i+1} of ${todo.length}`);
-        const instruction=q.problems.map(p=>p.what+' '+p.fix).join(' ').slice(0,490);
+        const instruction=q.instruction.slice(0,490);
         const out=await ai(ctx,1,()=>creative.generate(ctx.id,{version:read(ctx.id).version,target:{type:'shot',sceneId:q.sceneId,shotId:q.shotId,instruction}}));if(out.ok)done++;
       }
     }finally{fitWords(ctx);approvePlan(ctx);}
@@ -308,7 +322,7 @@ export function createAutopilot({store,creative,sequences,shotLook,teaserPick,ex
     const after=await check(ctx),broken=[...new Set(after.findings.filter(isMust).map(f=>f.shotId))].filter(id=>before.get(id)&&todo.some(q=>q.shotId===id));
     for(const id of broken)try{sequences.setStickStage(ctx.id,{shotId:id,stage:before.get(id)});}catch{/* the new one stays and is reported */}
     if(broken.length)await check(ctx);
-    note(ctx,`Changed ${done-broken.length} of ${flagged.length} ${flagged.length===1?'shot':'shots'} the AI had serious remarks about`);
+    return {done,broken:broken.length};
   }
   /** One request, once: a teaser somebody chose or turned off is left alone, and the video is finished without one when it cannot be picked. */
   async function teaser(ctx){
@@ -318,9 +332,23 @@ export function createAutopilot({store,creative,sequences,shotLook,teaserPick,ex
     say(ctx,'Picking a teaser');const out=await ai(ctx,1,()=>teaserPick.start(ctx.id,{confirm:true,route:t.route})),now=teaserPick.view(ctx.id);
     note(ctx,now.shotId?`Teaser: “${sheetOf(ctx).shots.find(q=>q.id===now.shotId).title}”. ${now.reason}`:'No teaser: '+out.detail);
   }
+  /** What the check says must be right before the video can be made. */
+  const mustFix=ctx=>[...planFindings(sheetOf(ctx),scenesOf(read(ctx.id).draft)).filter(f=>isMust(f)&&f.line!=='approved'),...(ctx.drawn?.findings??[]).filter(isMust)];
+  /** Puts right what the app or the AI can: missing or long recordings, references, and shots that are empty, broken or show no face. */
+  async function mend(ctx){
+    const has=(...lines)=>mustFix(ctx).some(f=>lines.includes(f.line));
+    if(has('references'))await references(ctx);
+    if(has('recorded'))await voices(ctx);
+    if(has('recorded','fits')){await trim(ctx);await check(ctx);}
+    const shots=new Map();for(const f of mustFix(ctx))if(['visible','framed','plays'].includes(f.line)&&f.shotId&&f.sceneId)shots.set(f.shotId,{shotId:f.shotId,sceneId:f.sceneId,instruction:[shots.get(f.shotId)?.instruction,f.text].filter(Boolean).join(' ')});
+    const todo=[...shots.values()].slice(0,Math.max(0,Math.min(MAX_FIXES,ctx.budget-ctx.requests)));
+    if(todo.length)await redo(ctx,todo.map(q=>({...q,instruction:'Put this right and keep what happens in the shot: '+q.instruction})));
+  }
   async function approve(ctx){
-    const {draft}=read(ctx.id),wrong=[...planFindings(sheetOf(ctx),scenesOf(draft)).filter(f=>isMust(f)&&f.line!=='approved'),...(ctx.drawn?.findings??[]).filter(isMust)];
-    if(wrong.length)throw new Stop(`${wrong.length} ${wrong.length===1?'thing needs':'things need'} you: ${wrong.slice(0,3).map(f=>f.text).join(' ')} Open Check shots, then press Continue.`);
+    const found=mustFix(ctx).length;
+    if(found){say(ctx,'Fixing what the check found');await mend(ctx);const left=mustFix(ctx).length;if(left<found)note(ctx,`Fixed ${found-left} of ${found} ${found===1?'thing':'things'} the check found`);}
+    const wrong=mustFix(ctx);
+    if(wrong.length)throw new Final(`${wrong.length} ${wrong.length===1?'thing needs':'things need'} you: ${wrong.slice(0,3).map(f=>f.text).join(' ')} Open Check shots, then press Continue.`);
     await quiet(ctx);const fps=sheetOf(ctx).selectedFps??30,open=()=>sequences.approvalStatus(ctx.id,fps).shots.filter(q=>!q.approved),list=open();
     for(const [i,q] of list.entries()){
       if(!q.ready)continue;
@@ -333,13 +361,30 @@ export function createAutopilot({store,creative,sequences,shotLook,teaserPick,ex
     gates.approveCompose(ctx.id,{fps});
   }
   async function render(ctx){
-    say(ctx,'Rendering the video');
-    const job=await exporter.start(ctx.id,{...defaultExport,fps:sheetOf(ctx).selectedFps??30,captions:read(ctx.id).config.captions===false?'off':'embedded',watermark:watermark(ctx.id)??undefined}),row=await finished(ctx,'export_jobs',job.id);
-    if(row?.state!=='completed')throw new Stop('The video could not be rendered: '+(row?.detail??row?.stage??'no reason was given.'));
+    let row,job;
+    // A render can fail because the computer was busy or short of memory; the second time it usually goes through.
+    for(let tries=0;tries<2;tries++){
+      if(tries){note(ctx,'The video did not render, so it was started again: '+(row?.detail??row?.stage??'no reason was given.'));await approve(ctx);}
+      say(ctx,'Rendering the video');
+      job=await exporter.start(ctx.id,{...defaultExport,fps:sheetOf(ctx).selectedFps??30,captions:read(ctx.id).config.captions===false?'off':'embedded',watermark:watermark(ctx.id)??undefined});
+      row=await finished(ctx,'export_jobs',job.id);
+      if(row?.state!=='failed'||/disk space|Install the local|HYPERFRAMES_BROWSER_PATH/.test(row.detail??''))break;
+    }
+    if(row?.state!=='completed')throw new Final('The video could not be rendered: '+(row?.detail??row?.stage??'no reason was given.'));
     run('UPDATE projects SET step=3,updated=? WHERE id=?',Date.now(),ctx.id);save(ctx,{exportId:job.id});
   }
   const work={script,characters,shots,references,voices,trim,music:chooseMusic,captions,check,look,teaser,approve,export:render};
 
+  /** One step. Every step looks at what is already there, so after an error it can simply go on from that point, once. */
+  async function attempt(ctx,step){
+    const go=async()=>{if(localSteps.has(step))await quiet(ctx);await work[step](ctx);};
+    try{await go();}
+    catch(e){
+      if(ctx.signal.aborted||e instanceof Final)throw e;
+      if(!(e instanceof Stop)&&!e?.status)console.error('[WanderHub] Create with AI tries a step again:',e);
+      note(ctx,'Tried again after an error'+(e instanceof Stop||e?.status?': '+e.message:'.'));await sleep(ctx,pause*5);await go();
+    }
+  }
   function start(id,body){
     if(body?.confirm!==true)throw error(400,'Confirm before the AI makes this video by itself.');
     if(active.has(id))throw error(409,'This video is already being made.');
@@ -355,7 +400,7 @@ export function createAutopilot({store,creative,sequences,shotLook,teaserPick,ex
     const task={controller,ctx,promise:null};active.set(id,task);publish();
     task.promise=(async()=>{
       let state='completed',detail='Your video is ready.';
-      try{for(const step of autopilotSteps){if(ctx.signal.aborted)throw new Stop('Cancelled.');save(ctx,{step,detail:''});if(localSteps.has(step))await quiet(ctx);await work[step](ctx);}}
+      try{for(const step of autopilotSteps){if(ctx.signal.aborted)throw new Stop('Cancelled.');save(ctx,{step,detail:''});await attempt(ctx,step);}}
       catch(e){
         state=controller.signal.aborted?'cancelled':'stopped';
         detail=state==='cancelled'?'Cancelled. Everything made so far is kept.':e instanceof Stop||e?.status?e.message:'Something went wrong in this step. Press Continue to try it again.';
