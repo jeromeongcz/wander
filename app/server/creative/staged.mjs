@@ -11,6 +11,7 @@ import {decodePlan,validatePlan,genreAndMood} from './schema.mjs';
 import {stageSchema,validateStage} from '../../shared/stick/stage.mjs';
 import {fitInserts} from '../../shared/stick/inserts.mjs';
 import {worldOf} from '../../shared/stick3d/looks.mjs';
+import {paintedStyles} from '../../shared/stick/treatment.mjs';
 import {cleanDesigns,stageFacts} from '../../shared/stick/designs.mjs';
 import {channels,characterTypes} from '../../shared/stick/movements.mjs';
 import {guardVisual} from './production.mjs';
@@ -248,7 +249,7 @@ export function scenePlanningPrompt(draft,scene,p,config,legacyBasis=false){
   handsRule,
   'Direct it like a film. Across the scene mix wide, medium and close: open a new place wide, go close for the strongest feeling, and never give more than two shots in a row the same size and camera. Use a slow zoom, pan or track where the feeling builds or someone moves; static is for plain moments. Give the person who listens an action or expression too. Talking hands, nods and cuts to the speaker are added by the app, so do not plan them.',
   'When a paper, message or amount changes what someone knows, show it with an insert in that shot: a card with the model of its design, or a document with its key figures.',
-  ...(config.renderingStyle==='Storytime Stickman'?['This style tells a family drama up close. Keep most shots medium with two or three people standing side by side behind the table, x about 2.8 apart, facing each other; let shots run 6 to 10 seconds, since the camera always drifts and leans in by itself. Put food or the thing they talk about on the table as props with front true. Every shot gives each person a feeling that changes with what is said: hold back tears, look away, a hand on a shoulder. For sums, debts and lists use a notebook insert, for dates a calendar insert, for a call the phone call layout. Start and end a memory with Flash to white.']:[]),
+  ...(paintedStyles.includes(config.renderingStyle)?['This style tells a family drama up close. Keep most shots medium with two or three people standing side by side behind the table, x about 2.8 apart, facing each other; let shots run 6 to 10 seconds, since the camera always drifts and leans in by itself. Put food or the thing they talk about on the table as props with front true. Every shot gives each person a feeling that changes with what is said: hold back tears, look away, a hand on a shoulder. For sums, debts and lists use a notebook insert, for dates a calendar insert, for a call the phone call layout. Start and end a memory with Flash to white.']:[]),
   ...(earlier?[`The scene before this one ended at ${earlier}. Keep that time of day unless the story says time has passed.`]:[]),
   ...depthRules(config),
   'Show what the narration says: keep each shot visibly active, and have speaking characters on screen.',

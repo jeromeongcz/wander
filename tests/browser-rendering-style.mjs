@@ -35,7 +35,7 @@ for(const width of [1440,390])test('a style change reports the pictures it outda
   await page.reload({waitUntil:'domcontentloaded'});
   await page.getByRole('navigation',{name:'Production steps'}).getByRole('button',{name:/Creative Studio/}).click();
   await page.getByRole('button',{name:/^Bold Line Stickman/}).waitFor();
-  assert.equal(await page.getByRole('group',{name:'Artwork style'}).getByRole('button').count(),8);
+  assert.equal(await page.getByRole('group',{name:'Artwork style'}).getByRole('button').count(),9);
   await page.waitForFunction(()=>{const all=[...document.querySelectorAll('[aria-label="Artwork style"] img')];return all.length===8&&all.every(i=>i.naturalWidth>0&&i.src.startsWith('data:'))&&new Set(all.map(i=>i.src)).size===8},null,{timeout:10000});
   for(const gone of ['Genre','Visual theme'])assert.equal(await page.getByRole('group',{name:gone}).count(),0);
   await page.getByRole('group',{name:'Artwork style'}).getByRole('button',{name:/^Monochrome Stickman/}).click();

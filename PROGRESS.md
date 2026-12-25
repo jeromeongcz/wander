@@ -1,3 +1,12 @@
+## 2026-12-25: A ninth artwork style, Cinematic Cartoon (on feature/cinematic-cartoon)
+
+- People with big heads, small dark eyes, limbs in their own skin colour and real hands, edged by warm and cool light. Children, adults and grandparents, every hairstyle and piece of clothing the app knows, sitting, holding things and seen from behind.
+- It shares the painted rooms, front table, drifting camera, captions, background people and even sound level of Storytime Stickman. `isPainted(style)` now decides that in one place.
+- A beard is short and stays on the chin, clear of the ear. A skirt or dress covers the lap of somebody sitting.
+- The other eight styles draw exactly as before: 640 drawings compared with main. A frame takes 75 ms against 61 to 71 for Storytime, measured on a busy computer.
+- Checked: new tests, the type check, contact sheets looked at, and real MP4 exports in 2D and 3D compared with the preview.
+- Not checked: a whole video planned by a real AI in this style. Not made yet: rooms of its own, such as a bamboo house with a parol.
+
 ## 2026-12-25: An export no longer gives up when the computer is busy (merged 2026-12-25)
 
 - The check before rendering had 30 seconds, reading the finished file 15 seconds and the final quality check 3 minutes. On a computer at 100% that ended good exports. These limits now only stop a program that hangs: 2 minutes for reading a file, 30 minutes for the rest.

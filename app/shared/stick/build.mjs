@@ -7,7 +7,7 @@ import {spread,setDown,surfaceOf,dine,withoutTable,frontTable,atFrontTable,layTa
 import {resolveProps} from './props.mjs';
 import {findOpening,lidAt,lidShape,Lid,Grip} from './opening.mjs';
 import {cameraPose,framing} from './camera.mjs';
-import {artTreatment,variantStyleIds} from './treatment.mjs';
+import {artTreatment,paintedStyles,variantStyleIds} from './treatment.mjs';
 import {jsx,resolve,ArtworkTreatmentContext,Oval,Poly,Rect,Capsule} from './art/runtime.mjs';
 import * as Soft from './art/art.mjs';
 import * as Bold from './art/bold-art.mjs';
@@ -16,6 +16,7 @@ import {GeneratedPerson,PlainStage} from './art/person.mjs';
 import {VariantEnvironment,VariantPerson} from './art/art-variant.mjs';
 import {StorybookPerson,storyBody,storyFrame,storyHead} from './art/storybook.mjs';
 import {StorytimePerson,timeBody,timeFrame} from './art/storytime.mjs';
+import {CinematicPerson,cinemaBody} from './art/cinematic.mjs';
 import {StoryRoom,StoryTable} from './art/story-room.mjs';
 import {storyLook,wornIn} from './hints.mjs';
 import {firstReady,readyLooks} from './ready-looks.mjs';
@@ -32,10 +33,11 @@ import {crowdElements} from './crowd.mjs';
 import {strangerElements} from './strangers.mjs';
 import {rigPose} from './rig.mjs';
 
-export const styles=['Bold Line Stickman','Soft Illustrated Stickman','Minimal Line Stickman','Hand-Drawn Stickman','Graphic Novel Stickman','Monochrome Stickman','Storybook Cartoon','Storytime Stickman'];
-export const storybook='Storybook Cartoon',storytime='Storytime Stickman';
+export const styles=['Bold Line Stickman','Soft Illustrated Stickman','Minimal Line Stickman','Hand-Drawn Stickman','Graphic Novel Stickman','Monochrome Stickman','Storybook Cartoon','Storytime Stickman','Cinematic Cartoon'];
+export const storybook='Storybook Cartoon',storytime='Storytime Stickman',cinematic='Cinematic Cartoon';
+export const isPainted=style=>paintedStyles.includes(style);
 /** The styles whose people are drawn from what the story says about them. */
-const casts={[storybook]:{Person:StorybookPerson,body:storyBody,frame:storyFrame,head:storyHead,mark:storyHead*1.15},[storytime]:{Person:StorytimePerson,body:()=>timeBody,frame:timeFrame,head:1,mark:1}};
+const casts={[storybook]:{Person:StorybookPerson,body:storyBody,frame:storyFrame,head:storyHead,mark:storyHead*1.15},[storytime]:{Person:StorytimePerson,body:()=>timeBody,frame:timeFrame,head:1,mark:1},[cinematic]:{Person:CinematicPerson,body:cinemaBody,frame:timeFrame,head:1,mark:1}};
 export const drawsPeople=style=>!!casts[style];
 /** How such a person looks: what the story says, a ready-made hairstyle if one was picked, and the colours of an AI design if there is one. */
 function storyPerson(designs,id,design){
@@ -92,7 +94,7 @@ const treated=(value,...children)=>jsx(ArtworkTreatmentContext.Provider,{value},
 
 /** With `figures` true it returns only the characters, each alone at x=0, for the 3D world to stand up as cut-outs; otherwise the whole scene. */
 export function buildStage(stage,designs,style,t,seconds,cues,w,h,figures=false,checking=false){
-  const cast=casts[style],painted=style===storytime,looks=new Map(),lookOf=id=>{if(!looks.has(id)){const design=designs.characters?.find(c=>c.id===id);looks.set(id,cast&&(design?.type??'human')==='human'?storyPerson(designs,id,design):null);}return looks.get(id);};
+  const cast=casts[style],painted=isPainted(style),looks=new Map(),lookOf=id=>{if(!looks.has(id)){const design=designs.characters?.find(c=>c.id===id);looks.set(id,cast&&(design?.type??'human')==='human'?storyPerson(designs,id,design):null);}return looks.get(id);};
   const soft=style==='Soft Illustrated Stickman',variant=variantStyleIds.includes(style);
   const actions=stage.actions??[];
   const objects=(stage.objects??[]).flatMap(object=>{const model=designs.models?.find(m=>m.id===object.model);return model?[{object,model,pose:objectPose(object,model,actions,t)}]:[]});
@@ -167,7 +169,7 @@ export function buildStage(stage,designs,style,t,seconds,cues,w,h,figures=false,
     return [{id:pose.actor.id,at:pose.x,x:pose.x+dx*size*(animal&&pose.face<0?-1:1),y:lift+dy*size,size:lookOf(pose.actor.id)?size*cast.mark:size}];
   })};
   // What the shot says about background people wins; a public place in a painted picture has some by itself.
-  const crowd=stage.crowd??(painted?designs.strangers:undefined),behindCast=()=>!crowd||crowd.count===0?null:painted?strangerElements(crowd,t,actors.length+1,poses.map(p=>p.x),!!table):crowdElements(crowd,t,actors.length+1,style);
+  const crowd=stage.crowd??(painted?designs.strangers:undefined),behindCast=()=>!crowd||crowd.count===0?null:painted?strangerElements(crowd,t,actors.length+1,poses.map(p=>p.x),!!table,cast):crowdElements(crowd,t,actors.length+1,style);
   const person=(pose,i)=>{
     if(pose.actor.id===over?.id)return null;
     const design=designs.characters?.find(c=>c.id===pose.actor.id);
@@ -235,7 +237,7 @@ export function placeOf(stage,designs,style){
   const look=artTreatment(style,'environment'),wide=model.shapes.filter(s=>s.type==='rect'&&Math.abs(s.points[2]-s.points[0])>=20);
   const wall=wide.findLast(s=>boxOf(s)[3]>8)?.color??'#d9d2c4',floor=wide.findLast(s=>boxOf(s)[3]<=.3)?.color??'#9a9184';
   return {key:modelKey(model)+'|'+style,shapes:model.shapes.map(s=>({...s,color:look.color(s.color)})),wall:look.color(wall),floor:look.color(floor),
-    nodes:()=>resolve(treated(look,jsx(Props,{models:[{...model,shapes:dressPlace(model.shapes,stage.environment,style===storytime)}],props:[{model:model.id,x:0,y:0,scale:1,place:true}],t:0,duration:1,poses:[]}))).nodes};
+    nodes:()=>resolve(treated(look,jsx(Props,{models:[{...model,shapes:dressPlace(model.shapes,stage.environment,isPainted(style))}],props:[{model:model.id,x:0,y:0,scale:1,place:true}],t:0,duration:1,poses:[]}))).nodes};
 }
 /** One designed model on its own, filling a picture of w by h pixels: its shapes and the view that fits them. */
 export function modelView(model,w,h){

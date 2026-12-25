@@ -12,6 +12,7 @@ import { nativeAudio, nativeAudioWindow } from '../audio/native-track.mjs';
 import { windowTrack, windowCue } from '../../shared/shot-window.ts';
 import { masterAudioPlan, masterAudioMarkup } from './master-audio.mjs';
 import { watermarkPlaces } from '../../shared/watermark.ts';
+import { paintedStyles } from '../../shared/stick/treatment.mjs';
 import { defaultCaptionStyle, drawTitleCard, emptyTitle, titleAlpha, titleSeconds } from '../../shared/export-look.ts';
 
 const root=resolve(dirname(fileURLToPath(import.meta.url)),'../../..');
@@ -366,8 +367,8 @@ ${mediaMarkup}
       else if(event.code==='process_audio')progress('Mixing scene audio');
     }catch{/* Ignore non-structured renderer lines. */}
   }});
-  // Storytime videos keep one even level from start to end, as phone viewers expect; the picture is copied untouched.
-  if(timed.timeline.some(s=>s.sequence?.stick?.style==='Storytime Stickman')&&(await probe(destination,signal)).streams?.some(t=>t.codec_type==='audio')){
+  // Storytime and Cinematic Cartoon videos keep one even level from start to end, as phone viewers expect; the picture is copied untouched.
+  if(timed.timeline.some(s=>paintedStyles.includes(s.sequence?.stick?.style))&&(await probe(destination,signal)).streams?.some(t=>t.codec_type==='audio')){
     progress('Evening out the sound');
     const even=join(dir,'even.mp4');
     await operation(formatPath('ffmpeg','FFMPEG'),['-nostdin','-v','error','-i',destination,'-map','0','-c:v','copy','-af','loudnorm=I=-14:TP=-1.5:LRA=7,aresample=48000','-c:a','aac','-b:a','192k','-movflags','+faststart','-y',even],{cwd:dir,signal});

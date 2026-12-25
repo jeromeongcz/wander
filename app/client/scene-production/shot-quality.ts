@@ -1,5 +1,5 @@
 import {drawSequence} from '../../shared/sequence-frame.ts';
-import {buildStage,storytime} from '../../shared/stick/build.mjs';
+import {buildStage,isPainted} from '../../shared/stick/build.mjs';
 import {paintNodes} from '../../shared/stick/paint.mjs';
 import {phase} from '../../shared/stick/inserts.mjs';
 import {worldOf} from '../../shared/stick3d/looks.mjs';
@@ -41,7 +41,7 @@ export function pictureFindings(shot:DrawnShot,format:string,nameOf:(id:string)=
     // A card laid over the picture hides the people on purpose.
     if(!flat||!main||(stage?.inserts??[]).some(o=>phase(o as never,t)>0))continue;
     looked++;
-    const built=buildStage(stick!.stage,stick!.designs,stick!.style,t,shot.seconds,stick!.speech??[],w,h,false,true),view=framedView(built.view,shot.camera,t,w,h),rich=stick!.style===storytime;
+    const built=buildStage(stick!.stage,stick!.designs,stick!.style,t,shot.seconds,stick!.speech??[],w,h,false,true),view=framedView(built.view,shot.camera,t,w,h),rich=isPainted(stick!.style);
     let all:CanvasRenderingContext2D|null=null,captions:CanvasRenderingContext2D|null=null;
     for(const face of built.faces){
       const {cx,cy,rx,ry}=faceBox(face,view,w,h);

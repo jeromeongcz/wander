@@ -1,6 +1,7 @@
 // How embedded captions look. The browser preview and the native export both draw with this file, so they cannot differ.
 import {captionLayout,type CaptionPosition,type CaptionSize} from './export-look.ts';
 import {phase} from './stick/inserts.mjs';
+import {paintedStyles} from './stick/treatment.mjs';
 import {cueWords,phrases,wordAt,type CaptionMode,type TimedCue} from './caption-words.ts';
 
 export type CaptionPresetId='classic'|'cinematic'|'boldSocial'|'minimal'|'boxed'|'outline'|'storytime';
@@ -22,7 +23,7 @@ export const captionPresets:Preset[]=[
 /** What choosing Storytime also sets: a few words at a time, just below the middle of the picture. */
 export const storytimeCaptions:Partial<CaptionLook>={preset:'storytime',mode:'phrase',position:.39};
 /** A style may bring its own captions; anything a person saves wins over them. */
-export const captionsOfStyle=(style?:string):Partial<CaptionLook>[]=>style==='Storytime Stickman'?[storytimeCaptions]:[];
+export const captionsOfStyle=(style?:string):Partial<CaptionLook>[]=>style&&paintedStyles.includes(style)?[storytimeCaptions]:[];
 export const defaultCaptionLook:CaptionLook={enabled:true,preset:'classic',size:'medium',position:'bottom'};
 
 /** The look in use from project, scene and shot settings, in that order; a later level wins field by field. */

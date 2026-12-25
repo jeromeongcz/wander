@@ -1,5 +1,5 @@
 /** One frame of a stage-drawn shot on the 2D canvas preview and export share: scene, weather, paper and shade. */
-import {buildStage,modelView,storytime} from './build.mjs';
+import {buildStage,isPainted,modelView} from './build.mjs';
 import {renderNodes,type View} from './render.ts';
 import {paintNodes} from './paint.mjs';
 import {storyLight} from './art/story-room.mjs';
@@ -50,7 +50,7 @@ function scene(ctx:CanvasRenderingContext2D,w:number,h:number,stick:StickData,se
   const effect=effectFor(stick.stage.effect,stick.designs),mono=stick.style==='Monochrome Stickman';
   const over=effect?effectNodes(mono?{...effect,color:'#e2e2e2'}:effect,time,{x:framed.x,y:framed.y,width:w/framed.zoom,height:h/framed.zoom}):[];
   const kind=placeKind(stick.stage,stick.designs.models),inside=['room','school'].includes(stick.stage.environment??'')||!!kind;
-  if(stick.style===storytime){paintNodes(ctx,w,h,framed,[...nodes,...over]);storyLight(ctx,w,h,{inside,time:kind==='lit'?'day':stick.stage.time,t:stick.stage.life==='still'?0:time});return;}
+  if(isPainted(stick.style)){paintNodes(ctx,w,h,framed,[...nodes,...over]);storyLight(ctx,w,h,{inside,time:kind==='lit'?'day':stick.stage.time,t:stick.stage.life==='still'?0:time});return;}
   renderNodes(ctx,w,h,framed,[...nodes,...over]);
   if(stick.stage.effect==='flicker'){ctx.save();ctx.globalAlpha=.04+.025*Math.sin(time*7);ctx.fillStyle='#dca360';ctx.fillRect(0,0,w,h);ctx.restore();}
   if(stick.style==='Hand-Drawn Stickman')paper(ctx,w,h);
@@ -74,7 +74,7 @@ function modelPicture(stick:StickData){
     const model=stick.designs.models.find(m=>m.id===id);if(!model)return null;
     const c=document.createElement('canvas');c.width=Math.round(w*8);c.height=Math.round(h*8);
     const {view,nodes}=modelView(model,c.width,c.height);
-    (stick.style===storytime?paintNodes:renderNodes)(c.getContext('2d')!,c.width,c.height,{...view,background:bg},nodes as never);return c;
+    (isPainted(stick.style)?paintNodes:renderNodes)(c.getContext('2d')!,c.width,c.height,{...view,background:bg},nodes as never);return c;
   };
 }
 

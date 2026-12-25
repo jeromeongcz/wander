@@ -4,13 +4,13 @@ import {migrateVisualConfig} from '../../shared/image-generation-v2.ts';
 import {renderingStyles,resolveRenderingStyle} from '../../shared/rendering-styles.ts';
 import {worldOf} from '../../shared/stick3d/looks.mjs';
 
-const cartoon='Storybook Cartoon';
+const cartoons=['Storybook Cartoon','Cinematic Cartoon'];
 const directed=new Set(['Art style','Illustration technique','Shading technique','Texture preferences','Contrast','Character design rules','Environment design rules','Visual complexity','Positive prompt','Negative prompt','Visual restrictions','Physical appearance','Facial characteristics']);
 const stick=/\bstick(?:man|men| ?figures?|[- ]limb(?:s|ed)?)\b|\bpale (?:circular|round) (?:heads?|faces?)\b|\bpale faces?\b|\bthin (?:articulated )?limbs\b/i,full=/\bfull arms and legs\b|\bcartoon people\b/i;
 /** True when the words belong to a style other than the selected one. */
 export function namesAnotherStyle(value,selected){
   const text=String(value??'');
-  return renderingStyles.some(name=>name!==selected&&new RegExp('\\b'+name+'\\b','i').test(text))||(selected===cartoon?stick:full).test(text);
+  return renderingStyles.some(name=>name!==selected&&new RegExp('\\b'+name+'\\b','i').test(text))||(cartoons.includes(selected)?stick:full).test(text);
 }
 export function artField(key,value,selected){
   if(!directed.has(key)||typeof value!=='string'||!namesAnotherStyle(value,selected))return value;
@@ -43,6 +43,6 @@ export function followSelection(prompt,config){
     const data=JSON.parse(prompt.slice(at+1)),clean=JSON.stringify(walk(data,selected));
     if(clean!==JSON.stringify(data))out=prompt.slice(0,at+1)+clean;
   }catch{/* Not a request that ends in data; the selected style is already stated in its words. */}
-  if(selected===cartoon)out=out.replace('data for a stickman scene','data for a cartoon scene').replace('stickman-style references','cartoon-style references');
+  if(cartoons.includes(selected))out=out.replace('data for a stickman scene','data for a cartoon scene').replace('stickman-style references','cartoon-style references');
   return world+out;
 }
