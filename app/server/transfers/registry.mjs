@@ -44,3 +44,5 @@ export function workspacePolicy(path) {
   if (path.startsWith('db-backups/') || path.startsWith('plan-repair-backups/') || path === 'wanderer.sqlite.before-voice-safeguards') return {module:'system', policy:'recovery-review'};
   return {module:null, policy:'unclassified'};
 }
+/** Whether a full backup would lose the person's work by leaving this path out. */
+export const holdsContent=path=>[path,path+'/'].some(p=>['preserve','sqlite-snapshot'].includes(workspacePolicy(p).policy));

@@ -13,6 +13,12 @@ test('Windows npm provider shims launch the declared JS entry without a shell',(
   }
 });
 
+test('an npm package that installs a program is started directly, not with Node',()=>{
+  const root='C:\\npm\\node_modules\\@anthropic-ai\\claude-code',program=root+'\\bin\\claude.exe';
+  assert.deepEqual(providerLaunch('claude',{platform:'win32',path:'C:\\npm',node:'C:\\node.exe',exists:p=>p===program,
+    read:()=>JSON.stringify({name:'@anthropic-ai/claude-code',bin:{claude:'bin/claude.exe'}})}),{bin:program,args:[]});
+});
+
 test('Windows prefers a native executable and rejects package entry traversal',()=>{
   assert.deepEqual(providerLaunch('codex',{platform:'win32',path:'C:\\tools',exists:p=>p==='C:\\tools\\codex.exe'}),
     {bin:'C:\\tools\\codex.exe',args:[]});

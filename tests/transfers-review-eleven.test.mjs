@@ -6,6 +6,7 @@ import {join} from 'node:path';
 import {randomUUID} from 'node:crypto';
 import {DatabaseSync} from 'node:sqlite';
 import {transferAppHarness} from './helpers/transfers-app.mjs';
+import {holdsContent} from '../app/server/transfers/registry.mjs';
 import {readPackage,writePackage,sha256} from '../app/server/transfers/archive.mjs';
 
 async function finished(f,id){for(let i=0;i<6000;i++){const j=(await f.get('/transfers/history')).body.find(x=>x.job_id===id);if(j&&j.state!=='running')return j;await new Promise(r=>setTimeout(r,3));}throw Error('timeout');}
@@ -205,4 +206,16 @@ test('a working folder left by an export that was killed is removed at startup',
  const dir=join(a.dir,'transfers','.work-Ab12Cd');await mkdir(dir,{recursive:true});await writeFile(join(dir,'package.part'),'half');
  await a.restart();
  assert.equal(existsSync(dir),false);
+});
+
+test('a folder WanderHub does not know stops neither a full backup nor a full restore, and is named',{timeout:60_000},async t=>{
+ const app=await transferAppHarness(t),a=await app(),b=await app();await project(a,'Kept');
+ for(const f of [a,b]){await mkdir(join(f.dir,'backups'));await writeFile(join(f.dir,'backups','mine.json'),'mine');}
+ const made=await exported(a),said=(await a.get('/transfers/history')).body.find(x=>x.job_id===made.id);
+ assert.match(JSON.stringify(said),/Not made by WanderHub, so not included: backups\./);
+ assert.ok(!made.bytes.includes('mine.json'));
+ const restored=await imported(b,made.bytes);assert.equal(restored.state,'completed',restored.detail);
+ assert.equal(await readFile(join(b.dir,'backups','mine.json'),'utf8'),'mine');
+ // Leaving out something inside WanderHub's own folders would lose work, so that still stops the backup.
+ assert.deepEqual(['media','media/x','exports','wanderer.sqlite','backups','note.txt'].map(holdsContent),[true,true,true,true,false,false]);
 });

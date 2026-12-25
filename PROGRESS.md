@@ -1,3 +1,11 @@
+## 2026-12-25: Four must-fix problems from the code review (merged 2026-12-25)
+
+- A full backup or restore no longer stops at a folder WanderHub did not make, such as `workspace/backups`. The backup leaves it out and names it. Something unusual inside WanderHub's own folders, or an unknown database table, still stops it, now by name.
+- Create with AI: Continue works again after a usage limit. Confirming a run lifts the pause for the AIs that run uses.
+- A screen refresh reads each plan far less often. On a copy of the real workspace (10 projects) one refresh held the server for 0.37 s instead of 1.38 s.
+- "Sign in with Claude Code" finds the program that npm now installs on Windows.
+- Checked: a new test for each, a full backup of a copy of the real workspace, and starting the real `claude` with `--version`. Not checked: a real sign-in, a real usage limit, the browser tests.
+
 ## 2026-12-25: References uses the whole screen on a computer (merged 2026-12-25)
 
 - The References panel in Scene Production was held at 680 px, the width of a text form, so half a wide screen stayed empty. It now fills the panel, with larger cards and pictures from 871 px up. Phones and tablets are unchanged.
