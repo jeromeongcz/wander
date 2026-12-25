@@ -38,7 +38,9 @@ export function cutoutsFor(stick,seconds,time,h,{figureFps=FIGURE_FPS,solidFor=(
   for(const thing of live.things??[]){
     const solid=solidFor(thing.model)&&!thing.holder&&!thing.moving;
     if(solid){solids.push({id:thing.id,model:thing.model,x:thing.x*S,z:layout.streetZ-(thing.depth??.5)});continue;}
-    const holder=thing.holder&&held.get(thing.holder),depth=thing.depth??(holder?holder.depth-.05:thing.front?-.4:.5),zoom=CUT.zoom*q*.6,w=Math.round(THING.width*zoom),hh=Math.round(THING.height*zoom);
+    const holder=thing.holder&&held.get(thing.holder),planned=thing.depth??(holder?holder.depth-.05:thing.front?-.4:.5),
+      // A seat stands behind whoever sits on it, or it would hide their legs like a table.
+      depth=Math.max(planned,...(thing.sitters??[]).map(id=>depthAt(layout,id,seconds)+.1)),zoom=CUT.zoom*q*.6,w=Math.round(THING.width*zoom),hh=Math.round(THING.height*zoom);
     things.push({id:thing.id,thing:thing.model,position:[thing.x*S,0,layout.streetZ-depth],width:THING.width*S,height:THING.height*S,foot:THING.foot*S,
       key:[style,'thing',w,thing.key].join('|'),picture:{w,h:hh,zoom,centerY:THING.centerY,nodes:thing.nodes}});
   }
