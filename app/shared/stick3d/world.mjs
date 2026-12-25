@@ -56,6 +56,19 @@ export function cutoutsFor(stick,seconds,time,h,{figureFps=FIGURE_FPS,solidFor=(
   return {layout,cutouts,things:things.map(t=>t.thing),actors:figs,solids};
 }
 
+/** The most pixels one picture may have, and the sizes it grows in: a slow zoom then redraws a picture a few times, not on every frame. */
+const MAX_PIXELS=6e6,SIZES=[1,1.25,1.5,1.75,2,2.5,3,3.5,4,4.7,5.4,6.2,7.1,8.2,9.5];
+/** The same cut-outs with as many pixels as the camera shows of them, so a close person is drawn sharp and never stretched. One outside the frame keeps the small picture. */
+export function sharpened(cutouts,{position:p,target,fov},w,h){
+  const look=target.map((v,i)=>v-p[i]),length=Math.hypot(...look),[x,y,z]=look.map(v=>v/length),side=Math.hypot(x,z),half=Math.tan(fov*Math.PI/360);
+  return cutouts.map(c=>{
+    const dx=c.position[0]-p[0],dy=c.position[1]+c.height/2-c.foot-p[1],dz=c.position[2]-p[2],depth=dx*x+dy*y+dz*z;
+    if(depth<=.1||Math.abs((dz*x-dx*z)/side)-c.width/2>half*w/h*depth)return c;
+    const need=h/(2*half*depth)*c.height/c.picture.h,k=Math.min(SIZES.find(s=>s>=need*.9)??SIZES.at(-1),Math.sqrt(MAX_PIXELS/(c.picture.w*c.picture.h)));
+    return k<=1?c:{...c,key:c.key+'|x'+k.toFixed(2),picture:{...c.picture,exact:true,w:Math.round(c.picture.w*k),h:Math.round(c.picture.h*k),zoom:c.picture.zoom*k}};
+  });
+}
+
 /** What the 3D world cannot draw as asked or draws a simpler way, named so a shot can be fixed. Never throws. */
 export function worldWarnings(stick,seconds,solidFor=()=>null){
   const layout=layout3d(stick.stage,{seconds}),out=[...layout.warnings];

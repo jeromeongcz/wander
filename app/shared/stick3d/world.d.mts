@@ -4,7 +4,8 @@ export const CUT:{w:number;h:number;zoom:number;width:number;height:number;foot:
 export const CROWD:{width:number;height:number;foot:number;centerY:number;depth:number};
 export const THING:{width:number;height:number;foot:number;centerY:number};
 export const FIGURE_FPS:number;
-export type Picture={w:number;h:number;zoom:number;centerY:number;nodes:()=>Node[]};
+export type Picture={w:number;h:number;zoom:number;centerY:number;exact?:boolean;nodes:()=>Node[]};
 export type Cutout3d={id:string;position:[number,number,number];width:number;height:number;foot:number;key:string;picture:Picture};
 export function cutoutsFor(stick:StickData,seconds:number,time:number,h:number,options?:{figureFps?:number;aspect?:number;solidFor?:(model:string)=>unknown}):{layout:{camera:{position:number[];target:number[];fov:number};streetZ:number;warnings:string[]};cutouts:Cutout3d[];things:string[];actors:{id:string;x:number;z:number}[];solids:{id:string;model:string;x:number;z:number}[]};
+export function sharpened(cutouts:Cutout3d[],camera:{position:number[];target:number[];fov:number},w:number,h:number):Cutout3d[];
 export function worldWarnings(stick:StickData,seconds:number,solidFor?:(model:string)=>unknown):string[];
