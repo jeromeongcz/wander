@@ -1,0 +1,111 @@
+/** Makes a shot's planned movement one a body can do: people stand up before they walk, take steps to reach each other, and never cross the stage in a blink.
+ * Applied while drawing, so saved shots and their approvals are untouched. */
+import {clamp} from './motion.mjs';
+
+/** World units a second for an adult. A plan is only corrected above these. */
+const fastest={walk:2.6,run:4.8},STROLL=1.8,RISE=.4,REACH=.8;
+const touching=['give','hug','holdhands','push'],handling=['pickup','putdown','open','write'],travels=['walk','run','fly','jump'];
+const bodily=new Set([...travels,...touching,...handling,'step','sit','stand','lie','custom']);
+/** How close two people come for each action, between two adults. */
+export const gaps={hug:1,holdhands:2.2,give:2.3,push:1.9};
+
+const end=a=>a.start+a.duration,byStart=(a,b)=>a.start-b.start;
+const own=(actions,id)=>actions.filter(a=>bodily.has(a.kind)&&(a.subject===id||a.with===id&&touching.includes(a.kind))).sort(byStart);
+/** Where someone is at a moment: wherever their last movement took them. */
+function whereAt(actor,actions,t){
+  let x=actor.x;
+  for(const a of actions.filter(a=>a.subject===actor.id&&(a.kind==='step'||travels.includes(a.kind))&&end(a)<=t+1e-6).sort(byStart))x=a.targetX??x;
+  return x;
+}
+function seatedAt(actor,actions,t){
+  const last=actions.filter(a=>a.subject===actor.id&&['sit','stand','lie'].includes(a.kind)&&a.start<=t+1e-6).sort(byStart).at(-1);
+  return !!actor.seated||!!actor.riding||!!last&&last.kind!=='stand';
+}
+const speed=(d,seconds)=>Math.abs(d)/Math.max(.01,seconds);
+const step=(actor,from,targetX,start,stop,face,more)=>({subject:actor.id,kind:'step',start,duration:stop-start,targetX,face,...(speed(targetX-from,stop-start)>fastest.walk*actor.scale?{run:true}:{}),...more});
+
+function standFirst(actions,actor){
+  const mine=own(actions,actor.id),added=[],moved=new Map();
+  let down=null;
+  for(const a of mine){
+    if(a.subject!==actor.id)continue;
+    if(a.kind==='sit'||a.kind==='lie')down=a;
+    else if(a.kind==='stand')down=null;
+    else if(down&&travels.includes(a.kind)){
+      const start=Math.max(end(down),a.start-RISE),late=clamp(start+RISE-a.start,0,Math.max(0,a.duration-RISE));
+      added.push({subject:actor.id,kind:'stand',start,duration:RISE});
+      if(late)moved.set(a,{...a,start:a.start+late,duration:a.duration-late});
+      down=null;
+    }
+  }
+  return added.length?[...actions.map(a=>moved.get(a)??a),...added]:actions;
+}
+
+/** A rushed walk takes the free time around it, then becomes a run, and at last goes only as far as legs can. */
+function unhurried(actions,actor,seconds){
+  for(const planned of own(actions,actor.id).filter(a=>a.kind==='walk'||a.kind==='run')){
+    const from=whereAt(actor,actions,planned.start),d=planned.targetX-from,limit=kind=>fastest[kind]*actor.scale;
+    if(speed(d,planned.duration)<=limit(planned.kind)+1e-6)continue;
+    const others=own(actions,actor.id).filter(a=>a!==planned),lo=Math.max(0,...others.filter(a=>a.start<planned.start).map(end).filter(t=>t<=planned.start+1e-6)),hi=Math.max(end(planned),Math.min(seconds,...others.filter(a=>a.start>planned.start).map(a=>a.start)));
+    const kind=planned.kind==='walk'&&Math.abs(d)/limit('walk')<=hi-lo?'walk':'run',duration=Math.min(hi-lo,Math.abs(d)/limit(kind)),start=Math.max(lo,Math.min(planned.start,hi-duration));
+    actions=actions.map(a=>a===planned?{...a,kind,start,duration,targetX:from+Math.sign(d)*Math.min(Math.abs(d),limit(kind)*duration)}:a);
+  }
+  return actions;
+}
+
+/** Steps to a place in time for an action, begun early when there is time for it, and back again afterwards. */
+function approach(actions,actor,action,targetX,face,ready,back=true){
+  const mine=own(actions,actor.id).filter(a=>a!==action),busy=mine.filter(a=>a.start<=action.start+1e-6).map(end),free=Math.max(0,...busy),from=whereAt(actor,actions,Math.max(free,action.start)),d=targetX-from;
+  const next=Math.min(Infinity,...mine.filter(a=>a.start>action.start+1e-6).map(a=>a.start)),half=action.start+action.duration*.5;
+  if(Math.abs(d)<.12||seatedAt(actor,actions,action.start)||free>half-.2)return actions;
+  const ideal=Math.max(free+.2,action.start+action.duration*ready),start=Math.max(free,Math.min(action.start,ideal-Math.abs(d)/(STROLL*actor.scale)));
+  const there=Math.min(next,clamp(start+Math.abs(d)/(fastest.walk*actor.scale),ideal,Math.max(ideal,half)));
+  if(there-start<.1)return actions;
+  // Several things in a row are done from the same spot; only then does one go back to where the plan put them.
+  const before=actions.filter(a=>a.kind==='step'&&a.subject===actor.id&&a.start<start).sort(byStart).at(-1),home=before&&before.home!==undefined&&!mine.some(a=>travels.includes(a.kind)&&a.start>before.start&&a.start<start)?before.home:from;
+  const out=[...actions,step(actor,from,targetX,start,there,face,{home})],leave=action.start+action.duration*.72,stop=Math.min(next,Math.max(end(action),leave+Math.abs(home-targetX)/(STROLL*actor.scale)));
+  if(back&&Math.abs(home-targetX)>=.12&&stop-leave>=.3&&speed(home-targetX,stop-leave)<=fastest.run*actor.scale)out.push(step(actor,targetX,home,leave,stop,face));
+  return out;
+}
+
+function meet(actions,action,actors){
+  const [one,other]=[action.subject,action.with].map(id=>actors.find(a=>a.id===id));
+  if(!one||!other||one===other)return actions;
+  const busy=actor=>Math.max(action.start,...own(actions,actor.id).filter(a=>a!==action&&a.start<=action.start).map(end));
+  const x=whereAt(one,actions,busy(one)),y=whereAt(other,actions,busy(other)),toward=Math.sign(y-x)||1,far=Math.abs(y-x)-gaps[action.kind]*(one.scale+other.scale)/2;
+  // Whoever sits stays seated, and the other comes to them.
+  const able=[one,other].filter(a=>!seatedAt(a,actions,action.start)&&!(action.kind==='push'&&a===other)),share=able.length?far/able.length:0;
+  if(able.includes(one))actions=approach(actions,one,action,x+toward*share,toward,action.kind==='push'?.4:.3,action.kind!=='push');
+  if(able.includes(other))actions=approach(actions,other,action,y-toward*share,-toward,.3);
+  if(action.kind!=='push'||seatedAt(other,actions,action.start))return actions;
+  // The one pushed stumbles back, the one pushing follows, and both stay where that leaves them.
+  const distance=action.distance??1,came=actions.filter(a=>a.kind==='step'&&a.subject===one.id).map(end).filter(t=>t<=end(action)),start=Math.max(action.start+action.duration*.4,...came);
+  if(!(distance>0))return actions;
+  for(const [actor,face] of [[one,toward],[other,-toward]]){
+    const next=Math.min(end(action),...own(actions,actor.id).filter(a=>a!==action&&a.start>action.start&&a.kind!=='step').map(a=>a.start)),stop=Math.min(next,action.start+action.duration*.9),from=whereAt(actor,actions,start);
+    if(!seatedAt(actor,actions,start)&&!own(actions,actor.id).some(a=>a!==action&&a.start<start-1e-6&&end(a)>start+1e-6)&&stop-start>=.1)actions=[...actions,step(actor,from,from+toward*distance,start,stop,face)];
+  }
+  return actions;
+}
+
+/** `types` are the body types of the characters; animals keep the speed they were given. */
+export function naturalMoves(stage,types={},seconds=Infinity){
+  const planned=stage.actions??[],riders=new Set((stage.objects??[]).flatMap(o=>(o.riders??[]).map(r=>r.actor))),actors=(stage.actors??[]).filter(a=>!riders.has(a.id)).map(a=>({...a,scale:a.scale||1}));
+  let actions=planned;
+  for(const actor of actors)actions=standFirst(actions,actor);
+  const people=actors.filter(a=>(types[a.id]??'human')==='human');
+  for(const actor of people)actions=unhurried(actions,actor,seconds);
+  for(const action of actions.filter(a=>touching.includes(a.kind)).sort(byStart))actions=meet(actions,action,people);
+  return actions;
+}
+/** Steps to the things people take, put down, open or write in. `at` tells where each thing lies. */
+export function stepsToThings(actions,actors,at){
+  for(const action of actions.filter(a=>handling.includes(a.kind)).sort(byStart)){
+    const actor=actors.find(a=>a.id===action.subject),thing=at(action.object);
+    if(!actor||!Number.isFinite(thing))continue;
+    const x=whereAt(actor,actions,Math.max(action.start,...own(actions,actor.id).filter(a=>a!==action&&a.start<=action.start).map(end))),d=thing-x,far=clamp(Math.abs(d)-REACH*actor.scale,0,1.8);
+    actions=approach(actions,actor,action,x+Math.sign(d)*far,Math.sign(d)||1,.3);
+  }
+  return actions;
+}
+export const typesOf=designs=>Object.fromEntries((designs?.characters??[]).map(c=>[c.id,c.type]));

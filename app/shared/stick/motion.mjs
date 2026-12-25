@@ -56,12 +56,15 @@ const gestureKinds=new Set(['wave','point','nod','shrug','talk','blink','smile',
 export function actorPose(actor,scene,t,movements){
  let x=actor.x,face=actor.face??1,movement=null,altitude=0,flap=0;const a=scene.actions.filter(a=>a.subject===actor.id).sort((a,b)=>a.start-b.start);
  for(const action of a){
-  if(action.kind==='walk'||action.kind==='run'){
+  if(action.kind==='walk'||action.kind==='run'||action.kind==='step'){
    if(t<action.start)continue;
    const dist=action.targetX-x;
-   if(t>=action.start+action.duration){x=action.targetX;face=Math.sign(dist)||face;continue;}
-   const state=locomotion(t-action.start,action.duration,dist,action.kind,actor.scale||1);
-   x+=state.root;movement=state;face=mix(face,state.face,ease((t-action.start)/Math.min(.25,action.duration/2)));break;
+   // A step keeps its eyes on someone, also while backing away.
+   const ahead=action.face??(Math.sign(dist)||face);
+   if(t>=action.start+action.duration){x=action.targetX;face=ahead;continue;}
+   const state=locomotion(t-action.start,action.duration,dist,action.kind==='run'||action.run?'run':'walk',actor.scale||1);
+   if(action.kind==='step'){const size=Math.min(1,Math.abs(dist)/(.9*(actor.scale||1)));state.stride*=size;state.feet=state.feet.map(f=>({...f,y:mix(.17,f.y,size)}));}
+   x+=state.root;movement=state;face=mix(face,ahead,ease((t-action.start)/Math.min(.25,action.duration/2)));break;
   }
   // Flight holds its height until an action says to land; a jump is one arc.
   if((action.kind==='fly'||action.kind==='jump')&&t>=action.start){

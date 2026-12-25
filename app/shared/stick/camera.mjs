@@ -2,7 +2,7 @@ import {actorPose,ease} from './motion.mjs';
 /** Calculate safe bounds for all actor routes, not just the current root. A locked camera stays locked. */
 export function sceneBounds(scene){
  let lo=Infinity,hi=-Infinity,top=0;
- for(const a of scene.actors.filter(a=>!a.riding)){const positions=[a.x,...scene.actions.filter(m=>m.subject===a.id&&['walk','run'].includes(m.kind)).map(m=>m.targetX)];
+ for(const a of scene.actors.filter(a=>!a.riding)){const positions=[a.x,...scene.actions.filter(m=>m.subject===a.id&&['walk','run','step'].includes(m.kind)).map(m=>m.targetX)];
   const air=scene.actions.filter(m=>m.subject===a.id&&['fly','jump'].includes(m.kind));
   positions.push(...air.map(m=>m.targetX??a.x));
   for(const m of air)top=Math.max(top,(m.height??1)+2.5*a.scale);
