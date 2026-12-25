@@ -1,3 +1,12 @@
+## 2026-12-25: Regenerate a script without the shot planning notes (merged 2026-12-25)
+
+- Seen as: in Ang Huling Linggo ni Tatay, "Yes, use AI" seemed to do nothing. The brief and the old script together were 28,245 bytes, over the limit of 28,000, and the reason was shown only at the top of the page.
+- When the story notes have a storyboard or shot planning part, the Regenerate popup has a checkbox to leave it out, ticked by default. Only that AI request is shorter; the story notes keep everything. A retry sends the same request.
+- A part is found by its heading: in capitals, in bold or with #. Scenes under their own heading after it are kept. Notes that are only a storyboard are sent as they are.
+- The reason an action in Creative Studio failed is now also shown in the bar with the buttons.
+- Checked: on the real notes, read only, the request becomes 27,717 bytes with all six scenes; the popup at 1280 and 390 px, by keyboard, with a stand-in AI; types; 2 new tests; 45 related tests.
+- Known: the limit itself is the same, so a long brief without such a part can still be refused. browser-creative-generation runs to its end but fails on Windows when it deletes its locked temporary file, on main too.
+- Not checked: with a real AI.
 ## 2026-12-25: Tabs and filters on Projects (merged 2026-12-25)
 
 - Projects has three tabs: In progress, For Review and All. The chosen tab is remembered on this computer; All opens first.
