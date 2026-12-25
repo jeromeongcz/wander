@@ -3,6 +3,7 @@ import {buildStage,isPainted,modelView} from './build.mjs';
 import {renderNodes,type View} from './render.ts';
 import {paintNodes} from './paint.mjs';
 import {storyLight} from './art/story-room.mjs';
+import {outsideOnly,softened} from './art/cinematic-places.mjs';
 import {resolveInserts} from './props.mjs';
 import {placeKind} from './dressing.mjs';
 import {drawTransition} from './transitions.mjs';
@@ -50,7 +51,12 @@ function scene(ctx:CanvasRenderingContext2D,w:number,h:number,stick:StickData,se
   const effect=effectFor(stick.stage.effect,stick.designs),mono=stick.style==='Monochrome Stickman';
   const over=effect?effectNodes(mono?{...effect,color:'#e2e2e2'}:effect,time,{x:framed.x,y:framed.y,width:w/framed.zoom,height:h/framed.zoom}):[];
   const kind=placeKind(stick.stage,stick.designs.models),inside=['room','school'].includes(stick.stage.environment??'')||!!kind;
-  if(isPainted(stick.style)){paintNodes(ctx,w,h,framed,[...nodes,...over]);storyLight(ctx,w,h,{inside,time:kind==='lit'?'day':stick.stage.time,t:stick.stage.life==='still'?0:time});return;}
+  if(isPainted(stick.style)){
+    const fine=stick.style==='Cinematic Cartoon',air=!fine?over:inside&&effect&&outsideOnly.includes(effect.kind)?[]:softened(over);
+    paintNodes(ctx,w,h,framed,[...nodes,...air]);
+    // A candle or a failing lamp: the room breathes between light and dark.
+    if(fine&&stick.stage.effect==='flicker'){ctx.save();ctx.globalAlpha=.2+.05*Math.sin(time*7)+.04*Math.sin(time*17);ctx.fillStyle='#140a22';ctx.fillRect(0,0,w,h);ctx.restore();}
+    storyLight(ctx,w,h,{inside,time:kind==='lit'?'day':stick.stage.time,t:stick.stage.life==='still'?0:time});return;}
   renderNodes(ctx,w,h,framed,[...nodes,...over]);
   if(stick.stage.effect==='flicker'){ctx.save();ctx.globalAlpha=.04+.025*Math.sin(time*7);ctx.fillStyle='#dca360';ctx.fillRect(0,0,w,h);ctx.restore();}
   if(stick.style==='Hand-Drawn Stickman')paper(ctx,w,h);

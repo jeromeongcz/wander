@@ -8,7 +8,7 @@
 - A beard is short and stays on the chin, clear of the ear.
 - The other eight styles draw exactly as before: 640 drawings compared with main. A frame takes 75 ms against 61 to 71 for Storytime, measured on a busy computer.
 - Checked: new tests, the type check, contact sheets looked at, and real MP4 exports in 2D and 3D compared with the preview.
-- Not checked: a whole video planned by a real AI in this style. Not made yet: rooms of its own, such as a bamboo house with a parol.
+- Not checked: a whole video planned by a real AI in this style. Its own places since: a bahay kubo inside and out (woven walls, bamboo posts, nipa roof, a ladder), a classroom, a street with the kubo and a sari-sari store, a forest, a wooden table, a chair in place of the stool, and the cup, plate, bowl and egg. Clouds drift and trees sway. Every place, vehicle and object a story designed is finished by the same file (`art/cinematic-places.mjs`): light, edges, shadow, wood grain, glass, panels on a bare door, a real floor or sky. The design instructions give the AI real sizes for doors, windows and houses, in this style only. A home is planned as a kubo unless the story names another house; the script writes the kind of house in the place's description. Weather: of 154 saved shots 148 had no effect, because the planner was only given the list; it now chooses the atmosphere for each scene. Rain, snow, wind, fog and clouds stay outside and rain shows on the window; fog and smoke are soft; with no effect the hour brings fireflies, mist, leaves and birds, or gold dust. Not tried yet: a place newly planned by an AI with those instructions. The 3D worlds keep their own sets.
 
 ## 2026-12-25: An export no longer gives up when the computer is busy (merged 2026-12-25)
 

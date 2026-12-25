@@ -3,8 +3,8 @@ const INK='#2a1424';
 const channel=(c,i)=>parseInt(c.slice(1+i*2,3+i*2),16);
 export const blend=(c,d,k)=>'#'+[0,1,2].map(i=>Math.round(channel(c,i)*(1-k)+channel(d,i)*k).toString(16).padStart(2,'0')).join('');
 export const light=(c,k)=>blend(c,'#fff6e2',k),dark=(c,k)=>blend(c,'#1a0a1c',k);
-const luma=c=>.3*channel(c,0)+.59*channel(c,1)+.11*channel(c,2);
-const wooden=c=>{const [r,g,b]=[0,1,2].map(i=>channel(c,i));return r>70&&r<215&&r>g*1.18&&g>b*1.08&&g<r*.85;};
+export const luma=c=>.3*channel(c,0)+.59*channel(c,1)+.11*channel(c,2);
+export const wooden=c=>{const [r,g,b]=[0,1,2].map(i=>channel(c,i));return r>70&&r<215&&r>g*1.18&&g>b*1.08&&g<r*.85;};
 const alpha=(c,a)=>a===undefined||a>=1?c:`rgba(${channel(c,0)},${channel(c,1)},${channel(c,2)},${a})`;
 
 const paths=new Map();
@@ -19,6 +19,8 @@ function tile(kind,a,b){
   if(kind==='check'){x.globalAlpha=.5;x.fillStyle=a;x.fillRect(0,0,TILE/2,TILE);x.fillRect(0,0,TILE,TILE/2);}
   if(kind==='plaid'){x.globalAlpha=.45;x.fillStyle=a;x.fillRect(0,44,TILE,34);x.fillRect(44,0,34,TILE);x.globalAlpha=.8;x.fillStyle=b;x.fillRect(0,100,TILE,6);x.fillRect(100,0,6,TILE);}
   if(kind==='flower')for(const [u,v,f] of [[32,34,a],[96,98,b]]){for(let i=0;i<5;i++)dot(u+13*Math.cos(i*1.2566),v+13*Math.sin(i*1.2566),9.5,f);dot(u,v,7,'#f2b134');}
+  // Split bamboo, woven over and under.
+  if(kind==='weave')for(let i=0;i<4;i++)for(let j=0;j<4;j++){const flat=(i+j)&1,u=i*32,v=j*32;x.globalAlpha=1;x.fillStyle=b;x.fillRect(u,v,32,32);for(let k=0;k<3;k++){x.globalAlpha=k===1?1:.82;x.fillStyle=a;if(flat)x.fillRect(u+1,v+2+k*10,30,8);else x.fillRect(u+2+k*10,v+1,8,30);}}
   if(tiles.size>60)tiles.clear();
   tiles.set(key,c);return c;
 }

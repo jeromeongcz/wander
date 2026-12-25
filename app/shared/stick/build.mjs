@@ -18,6 +18,7 @@ import {StorybookPerson,storyBody,storyFrame,storyHead} from './art/storybook.mj
 import {StorytimePerson,timeBody,timeFrame} from './art/storytime.mjs';
 import {CinematicPerson,cinemaBody} from './art/cinematic.mjs';
 import {StoryRoom,StoryTable} from './art/story-room.mjs';
+import {CinemaRoom,CinemaTable,CinemaChair,CinemaStreet,CinemaForest,CinemaAir,finishPlace} from './art/cinematic-places.mjs';
 import {storyLook,wornIn} from './hints.mjs';
 import {firstReady,readyLooks} from './ready-looks.mjs';
 import {printsOf} from './art/prints.mjs';
@@ -36,6 +37,8 @@ import {rigPose} from './rig.mjs';
 export const styles=['Bold Line Stickman','Soft Illustrated Stickman','Minimal Line Stickman','Hand-Drawn Stickman','Graphic Novel Stickman','Monochrome Stickman','Storybook Cartoon','Storytime Stickman','Cinematic Cartoon'];
 export const storybook='Storybook Cartoon',storytime='Storytime Stickman',cinematic='Cinematic Cartoon';
 export const isPainted=style=>paintedStyles.includes(style);
+/** Rooms and furniture of the painted styles, and the outdoors where a style has its own. `finish` completes a place the story designed. */
+const places={[storytime]:{Room:StoryRoom,Table:StoryTable},[cinematic]:{Room:CinemaRoom,Table:CinemaTable,Seat:CinemaChair,village:CinemaStreet,forest:CinemaForest,school:props=>CinemaRoom({...props,school:true}),Air:CinemaAir,finish:(stage,home)=>(shapes,parts)=>finishPlace(shapes,{...parts,time:stage.time,effect:stage.effect,home})}};
 /** The styles whose people are drawn from what the story says about them. */
 const casts={[storybook]:{Person:StorybookPerson,body:storyBody,frame:storyFrame,head:storyHead,mark:storyHead*1.15},[storytime]:{Person:StorytimePerson,body:()=>timeBody,frame:timeFrame,head:1,mark:1},[cinematic]:{Person:CinematicPerson,body:cinemaBody,frame:timeFrame,head:1,mark:1}};
 export const drawsPeople=style=>!!casts[style];
@@ -94,6 +97,7 @@ const treated=(value,...children)=>jsx(ArtworkTreatmentContext.Provider,{value},
 
 /** With `figures` true it returns only the characters, each alone at x=0, for the 3D world to stand up as cut-outs; otherwise the whole scene. */
 export function buildStage(stage,designs,style,t,seconds,cues,w,h,figures=false,checking=false){
+  const home=places[style],Own=home?.[stage.environment];
   const cast=casts[style],painted=isPainted(style),looks=new Map(),lookOf=id=>{if(!looks.has(id)){const design=designs.characters?.find(c=>c.id===id);looks.set(id,cast&&(design?.type??'human')==='human'?storyPerson(designs,id,design):null);}return looks.get(id);};
   const soft=style==='Soft Illustrated Stickman',variant=variantStyleIds.includes(style);
   const actions=stage.actions??[];
@@ -141,7 +145,7 @@ export function buildStage(stage,designs,style,t,seconds,cues,w,h,figures=false,
     const n=carried.get(p.holder)??0;carried.set(p.holder,n+1);return n===1?{...p,other:true}:p;
   });
   if(painted)placedProps.props=atFrontTable(placedProps.props,things.models);
-  const tables=table?[table]:meal.tables[0]?.cloth?meal.tables:placedProps.tables,TableArt=table?StoryTable:Table;
+  const tables=table?[table]:meal.tables[0]?.cloth?meal.tables:placedProps.tables,TableArt=table?home.Table:Table;
   let lid=null,grips=[];
   if(opening){
     const prop=placedProps.props[opening.at],model=things.models.find(m=>m.id===prop.model),pose=poses.find(p=>p.actor.id===opening.actor),state=lidAt(opening.action,t);
@@ -156,7 +160,8 @@ export function buildStage(stage,designs,style,t,seconds,cues,w,h,figures=false,
     if(state.open>=1)lid={...lid,edge:lid.hinge+(lid.edge-lid.hinge)*.6};
   }
   // In 3D the world's own light falls on everything, so props are not darkened twice.
-  const environmentLook=figures?artTreatment(style,'environment'):daylight(kind==='lit'&&stage.time==='night'?'day':stage.time,style,artTreatment(style,'environment'),painted?indoors||'open':false),actorLook=artTreatment(style,'actor');
+  const environmentLook=figures?artTreatment(style,'environment'):{...daylight(kind==='lit'&&stage.time==='night'?'day':stage.time,style,artTreatment(style,'environment'),painted?indoors||'open':false)},actorLook=artTreatment(style,'actor');
+  if(home?.finish&&!figures&&stage.effect==='rain')environmentLook.wet=t+.01;
   const set=soft?settings.soft:settings.bold,Environment=set[stage.environment]??set.village;
   const Person=soft?Soft.StickPerson:Bold.StickPerson;
   const framed=framing(scene,t),over=framed.shot==='shoulder'?actors.find(a=>a.id===stage.over&&a.id!==framed.focus):null;
@@ -211,17 +216,18 @@ export function buildStage(stage,designs,style,t,seconds,cues,w,h,figures=false,
     return {id:pose.actor.id,x:pose.x+dx*size*(animal?face:1),y:(pose.actor.y??0)+dy*size,size:lookOf(pose.actor.id)?size*cast.mark:size,face};
   });
   const {background,nodes}=resolve(treated(environmentLook,
-    variant&&stage.environment!=='stage'?jsx(VariantEnvironment,{style,scene,look:environmentLook}):painted&&stage.environment==='room'?!placed&&jsx(StoryRoom,{time:stage.time,pick:[...String(stage.place??'')].reduce((n,c)=>n+c.charCodeAt(0),0)%3}):jsx(Environment,{effect:stage.effect}),
+    variant&&stage.environment!=='stage'?jsx(VariantEnvironment,{style,scene,look:environmentLook}):Own?!placed&&jsx(Own,{time:stage.time,effect:stage.effect,t}):painted&&stage.environment==='room'?!placed&&jsx(home.Room,{time:stage.time,effect:stage.effect,t,pick:[...String(stage.place??'')].reduce((n,c)=>n+c.charCodeAt(0),0)%3}):jsx(Environment,{effect:stage.effect}),
     stage.time==='night'&&stage.environment!=='room'&&nightSky(),
-    painted&&stage.environment==='school'?null:stage.environment!=='village'||soft||variant?decor(stage.environment,environmentLook):decor('village',environmentLook),
+    Own?['room','school'].includes(stage.environment)&&decor('room',environmentLook):painted&&stage.environment==='school'?null:stage.environment!=='village'||soft||variant?decor(stage.environment,environmentLook):decor('village',environmentLook),
     // The project's own design of this location stands behind everything placed in it.
-    placed&&jsx(Props,{models:designs.models.map(m=>m.id===stage.place?{...m,shapes:dressPlace(table&&surface?withoutTable(m.shapes,surface):m.shapes,where,painted)}:m),props:[{model:stage.place,x:0,y:0,scale:1,place:true}],t,duration:seconds,poses}),
+    placed&&jsx(Props,{models:designs.models.map(m=>m.id===stage.place?{...m,shapes:dressPlace(table&&surface?withoutTable(m.shapes,surface):m.shapes,where,painted,home?.finish?.(stage,kind==='home'))}:m),props:[{model:stage.place,x:0,y:0,scale:1,place:true}],t,duration:seconds,poses}),
+    home?.Air&&(indoors||stage.environment!=='stage'||placed)&&jsx(home.Air,{inside:indoors,time:stage.time,effect:stage.effect,t:stage.life==='still'?0:t}),
     tables.map(table=>treated(environmentLook,jsx(TableArt,table))),
     jsx(Props,{models:things.models,props:placedProps.props,t,duration:seconds,poses}),
     lid&&treated(environmentLook,jsx(Lid,lid),grips.map((grip,i)=>jsx(Grip,{key:i,...grip}))),
     behindCast()&&treated(environmentLook,behindCast()),
     poses.map(pose=>pose.sitting>.6&&!pose.actor.riding&&!heads[designs.characters?.find(c=>c.id===pose.actor.id)?.type]&&pose.actor.id!==over?.id&&
-      treated(environmentLook,jsx(Seat,{x:pose.x-(pose.face<0?-1:1)*.08*pose.actor.scale,y:pose.actor.y??0,size:pose.actor.scale}))),
+      treated(environmentLook,jsx(home?.Seat??Seat,{x:pose.x-(home?.Seat?0:(pose.face<0?-1:1)*.08*pose.actor.scale),y:pose.actor.y??0,size:pose.actor.scale}))),
     people,
 comicElements(stage.comic,faces,t,style),
     over&&treated(actorLook,jsx(Shoulder,{view:{x,y,zoom},w,h,color:over.color,side:over.x<=(actors.find(a=>a.id===framed.focus)?.x??0)?-1:1})),
@@ -237,7 +243,7 @@ export function placeOf(stage,designs,style){
   const look=artTreatment(style,'environment'),wide=model.shapes.filter(s=>s.type==='rect'&&Math.abs(s.points[2]-s.points[0])>=20);
   const wall=wide.findLast(s=>boxOf(s)[3]>8)?.color??'#d9d2c4',floor=wide.findLast(s=>boxOf(s)[3]<=.3)?.color??'#9a9184';
   return {key:modelKey(model)+'|'+style,shapes:model.shapes.map(s=>({...s,color:look.color(s.color)})),wall:look.color(wall),floor:look.color(floor),
-    nodes:()=>resolve(treated(look,jsx(Props,{models:[{...model,shapes:dressPlace(model.shapes,stage.environment,isPainted(style))}],props:[{model:model.id,x:0,y:0,scale:1,place:true}],t:0,duration:1,poses:[]}))).nodes};
+    nodes:()=>resolve(treated(look,jsx(Props,{models:[{...model,shapes:dressPlace(model.shapes,stage.environment,isPainted(style),places[style]?.finish?.(stage,placeKind(stage,designs.models)==='home'))}],props:[{model:model.id,x:0,y:0,scale:1,place:true}],t:0,duration:1,poses:[]}))).nodes};
 }
 /** One designed model on its own, filling a picture of w by h pixels: its shapes and the view that fits them. */
 export function modelView(model,w,h){

@@ -11,6 +11,9 @@ import {cinemaBody} from '../app/shared/stick/art/cinematic.mjs';
 import {cuts} from '../app/shared/stick/art/cuts.mjs';
 import {captionsOfStyle} from '../app/shared/caption-look.ts';
 import {resolveRenderingStyle} from '../app/shared/rendering-styles.ts';
+import {stickDesignPrompt} from '../app/server/creative/stick-design.mjs';
+import {narrativePrompt} from '../app/server/creative/staged.mjs';
+import {configDefault} from '../app/server/creative/schema.mjs';
 import {namesAnotherStyle} from '../app/server/creative/follow-selection.mjs';
 
 const actors=[{id:'a',x:-1.4,face:1,scale:1,color:'#12998f'},{id:'b',x:1.4,face:-1,scale:1,color:'#f07b24'}];
@@ -67,4 +70,39 @@ test('the hands of somebody walking swing to opposite sides of the body, whichev
     }
     assert.ok(widest>1);
   }
+});
+test('its own room, classroom, street and forest draw at every hour, with a chair under whoever sits',()=>{
+  for(const environment of ['room','school','village','forest','stage'])for(const time of ['morning','day','sunset','night'])for(const effect of ['none','rain']){
+    const drawn=build(stage({environment,time,effect})).nodes;assert.ok(!broken(drawn),environment+' '+time);
+  }
+  const sit={subject:'a',kind:'sit',start:0,duration:1},chairs=style=>JSON.stringify(build(stage({actions:[sit]}),3,designs,style).nodes).length-JSON.stringify(build(stage(),3,designs,style).nodes).length;
+  assert.ok(chairs(cinematic)>chairs(storytime));
+});
+const rect=(color,...points)=>({type:'rect',color,points,width:0,glow:false}),line=(...points)=>({type:'line',color:'#123456',points,width:.05,glow:false});
+const home={id:'home',name:'Home',category:'object',parts:[],seats:[],shapes:[rect('#d9b37c',-20,0,20,18),rect('#8a5a34',-20,-12,20,.1),line(-8,-1,8,-1.4),rect('#a0602f',-2,0,-.4,4.4),line(1,2,1.6,2.1),{type:'ellipse',color:'#ffe29a',points:[1,6,.4,.4],width:0,glow:true}]};
+test('a place the story designed gets a real floor, panels on a bare door and soft lamp light, and other styles keep their own',()=>{
+  const placed={...designs,models:[home]},s=stage({place:'home'}),text=JSON.stringify(build(s,1,placed).nodes),other=JSON.stringify(build(s,1,placed,storytime).nodes);
+  assert.ok(!broken(build(s,1,placed).nodes));
+  // The board line below the floor's edge goes; the small line on the wall stays.
+  assert.ok(!text.includes('M-8 1 L8 1.4'));assert.ok(text.includes('M1 -2 L1.6 -2.1'));
+  const bare=JSON.stringify(build(s,1,{...placed,models:[{...home,shapes:[...home.shapes,rect('#6b3c1c',-1.8,.4,-.6,2)]}]}).nodes);
+  assert.ok(text.length>bare.length,'a door that has panels of its own gets no more');
+  assert.notEqual(text,other);assert.deepEqual(build(s,1,placed).nodes,build(s,1,placed).nodes);
+});
+test('the AI is told the real sizes of a house and its door, in this style only',()=>{
+  const draft={props:[],characters:[],environments:[{name:'Home',description:'x',identity:{id:'h',fields:{}}}]},ask=style=>stickDesignPrompt(draft,{ids:['place-h'],style,format:'9:16'});
+  assert.match(ask(cinematic),/a door is 1\.5 to 1\.8 wide and 4\.2 to 4\.6 tall/);assert.match(ask(cinematic),/12 or more things/);assert.doesNotMatch(ask(storytime),/a door is 1\.5/);
+});
+test('the weather and the hour are seen: puddles outside, drops on the window inside, fireflies at night',()=>{
+  const at=(extra,t=1)=>JSON.stringify(build(stage(extra),t).nodes);
+  for(const environment of ['room','village'])assert.notEqual(at({environment,effect:'rain'}),at({environment}),environment);
+  assert.notEqual(at({effect:'rain'}),at({effect:'rain'},1.2));
+  assert.ok(at({environment:'village',time:'night'}).includes('#d8f27a'));assert.ok(!at({environment:'village',time:'day'}).includes('#d8f27a'));
+  assert.equal(at({environment:'village',time:'night',life:'still',actors:[]},1),at({environment:'village',time:'night',life:'still',actors:[]},3));
+});
+test('a kubo is planned unless the story names another house, and weather is chosen for the scene, in this style only',()=>{
+  const draft={props:[],characters:[],environments:[{name:'Home',description:'x',identity:{id:'h',fields:{}}}]},ask=style=>stickDesignPrompt(draft,{ids:['place-h'],style});
+  assert.match(ask(cinematic),/bahay kubo unless/);assert.doesNotMatch(ask(storytime),/bahay kubo/);
+  const story=style=>narrativePrompt({id:'p',title:'T',topic:'Isang pamilya',format:'9:16',kind:'Story'},{...configDefault,renderingStyle:style,duration:60},null,null);
+  assert.match(story(cinematic),/bahay kubo/);assert.doesNotMatch(story(storytime),/bahay kubo/);
 });
