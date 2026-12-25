@@ -19,7 +19,7 @@ test('the 3D world is chosen apart from the character artwork, saved by name, an
   await page.getByRole('navigation',{name:'Production steps'}).getByRole('button',{name:/Creative Studio/}).click();
   const styles=page.getByRole('group',{name:'Artwork style'}),worlds=page.getByRole('group',{name:'3D world'});
   await worlds.waitFor();
-  assert.equal(await styles.getByRole('button').count(),8);
+  assert.equal(await styles.getByRole('button').count(),9);
   assert.deepEqual(await worlds.getByRole('button').allInnerTexts().then(t=>t.map(x=>x.trim())),['Off','Sculpted Line 3D','Soft Studio 3D','Graphic Novel 3D','Minimal Monochrome 3D','Neon Silhouette 3D','Paper Model 3D','Woodcut 3D','Low Poly Storybook 3D']);
   await page.getByText('3D + 2D Character').waitFor();
   const pressed=async group=>group.getByRole('button',{pressed:true}).allInnerTexts().then(t=>t.map(x=>x.trim()));

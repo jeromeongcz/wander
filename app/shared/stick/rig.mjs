@@ -5,7 +5,7 @@ function armPose(shoulder,upperAngle,lowerAngle,[len,fore]){const elbow=[shoulde
 export function rigPose(poseState){
  const {actor,t,x,face,feet,stride,gait,running,gesture,directions={},blink,sitting,lying=0,altitude=0,flap=0,custom}=poseState,w=custom?.weight??0,B=poseState.body??standard,blend=(value,key)=>w?mix(value,custom[key],w):value;
  // Sitting puts the feet out in front, so the bent knees read as a seat.
- const reachOut=(face<0?-1:1)*.62*sitting*(1-lying),[p1,p2]=feet.map(p=>reachOut?{...p,x:p.x+reachOut}:p);
+ const reachOut=(face<0?-1:1)*.62*sitting*(1-lying),lap=B.lap?sitting*(1-lying):0,ahead=face<0?-1:1,[p1,p2]=feet.map((p,i)=>lap?{...p,x:mix(p.x,(i?.21:-.21)+ahead*.4,lap)}:reachOut?{...p,x:p.x+reachOut}:p);
  const {acting}=poseState,play=(value,side,part)=>acting?.[side].weight?mix(value,acting[side][part],acting[side].weight):value;
  const {old,scale}=actor,wave=gesture.wave,point=gesture.point,shrug=gesture.shrug,talk=gesture.talk,nod=gesture.nod*.085*Math.sin(t*7)+talk*.042*Math.sin(t*6)+(w?custom.head*w:0)+(gesture.confused??0)*.2+(acting?.head??0);
  const think=gesture.think??0,breathing=.013*Math.sin(t*3.0+(old?1.8:0))-(gesture.laugh??0)*.07*Math.abs(Math.sin(t*12));
@@ -24,10 +24,17 @@ export function rigPose(poseState){
  // Hands hang at the sides, or rest in front when the body says so.
  const [out,inward]=B.rest??[.14,.26],idleL=-out+.022*Math.sin(t*2.4),idleR=out+.025*Math.sin(t*2.2+.8),fold=inward-out;
  const normalL=mix(idleL,counter-.05,stride),normalR=mix(idleR,-counter+.05,stride);
+ // Which way the forearms bend in a walk. A body with `swing` bends them forward, whichever way it goes.
+ const bendL=B.swing?B.swing*(face<0?-1:1):.24,bendR=B.swing?bendL:.30;
  const wag=.23*Math.sin(t*9.5)+.055*Math.sin(t*19);
  const waveDir=directions.wave??(face<0?-1:1),pointDir=directions.point??(face<0?-1:1);const leftW=Math.max(waveDir<0?wave:0,pointDir<0?point:0),rightW=Math.max(waveDir>0?wave:0,pointDir>0?point:0);
- const left=armPose(Lsh,play(blend(mix(normalL,-2.05+point*.40-shrug*.1,leftW),'leftUpper'),'left','upper'),play(blend(mix(normalL+mix(-fold,.24,stride)-shrug*.8,-(B.wave??2.88)+wag*wave+point*((B.wave??2.88)-1.78),leftW),'leftLower'),'left','lower'),B.arm);
- const right=armPose(Rsh,play(mix(blend(mix(normalR,2.05-point*.40+shrug*.1,rightW),'rightUpper'),.3,think),'right','upper'),play(mix(blend(mix(normalR+mix(fold,.30,stride)+shrug*.8,(B.wave??2.88)+wag*wave-point*((B.wave??2.88)-1.78),rightW),'rightLower'),-2.36,think),'right','lower'),B.arm);
+ const left=armPose(Lsh,play(blend(mix(normalL,-2.05+point*.40-shrug*.1,leftW),'leftUpper'),'left','upper'),play(blend(mix(normalL+mix(-fold,bendL,stride)-shrug*.8,-(B.wave??2.88)+wag*wave+point*((B.wave??2.88)-1.78),leftW),'leftLower'),'left','lower'),B.arm);
+ const right=armPose(Rsh,play(mix(blend(mix(normalR,2.05-point*.40+shrug*.1,rightW),'rightUpper'),.3,think),'right','upper'),play(mix(blend(mix(normalR+mix(fold,bendR,stride)+shrug*.8,(B.wave??2.88)+wag*wave-point*((B.wave??2.88)-1.78),rightW),'rightLower'),-2.36,think),'right','lower'),B.arm);
+ // A body with a `lap` sits turned to the viewer: hands on the thighs, unless a gesture needs them.
+ if(lap)for(const [arm,side,used] of [[left,-1,leftW],[right,1,Math.max(rightW,think)]]){
+  const free=lap*(1-used)*(1-Math.min(1,shrug))*(1-(acting?.[side<0?'left':'right'].weight??0)),to=[torsoX+side*.25+ahead*.27,hipY+.07],elbow=kneeFor(arm.shoulder,to,...B.arm,side);
+  arm.elbow=arm.elbow.map((v,i)=>mix(v,elbow[i],free));arm.hand=arm.hand.map((v,i)=>mix(v,to[i],free));
+ }
  // Arms aimed at a point, for actions that touch another character: the near arm, or both.
  const aimed=poseState.reach;
  if(aimed?.weight)for(const [arm,side] of [[left,-1],[right,1]]){
@@ -38,7 +45,7 @@ export function rigPose(poseState){
   arm.elbow=arm.elbow.map((v,i)=>mix(v,elbow[i],aimed.weight));arm.hand=arm.hand.map((v,i)=>mix(v,hand[i],aimed.weight));
  }
  const hipL=[-hipSpread,hipY],hipR=[hipSpread,hipY],ankL=[p1.x,p1.y],ankR=[p2.x,p2.y];
- const bend=sitting>.3&&face<0?-1:1,kneeL=kneeFor(hipL,ankL,...B.leg,bend),kneeR=kneeFor(hipR,ankR,...B.leg,bend);
+ const bend=sitting>.3&&face<0?-1:1,[kneeL,kneeR]=[[hipL,ankL],[hipR,ankR]].map(([hip,ank])=>{const knee=kneeFor(hip,ank,...B.leg,bend);return lap?[mix(knee[0],ank[0]-.03*ahead,lap),mix(knee[1],ank[1]+B.leg[1]*.96,lap)]:knee;});
  const head=pose(0,B.head);
 
  return {custom,actor,t,x,face,feet,stride,gait,running,gesture,directions,blink,sitting,lying,altitude,flap,old,scale,p1,p2,wave,point,shrug,talk,nod,left,right,hipL,hipR,ankL,ankR,kneeL,kneeR,head,bodyS,torsoX,hipY,waveDir,wag,shirt,tone};

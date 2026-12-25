@@ -20,7 +20,7 @@ const look=n=>{const fem=n%2===0,old=n%7===3;return {fem,old,child:false,cut:pic
 // More than this many would only hide one another.
 export const mostStrangers=8,span=5.6;
 /** `cast` is where the named people stand, so those who stand still are seen between them. `raised` lifts them to be seen over a counter; elsewhere their feet are on the ground. */
-export function strangerElements(crowd,t,seed,cast=[],raised=false){
+export function strangerElements(crowd,t,seed,cast=[],raised=false,{Person,body}={Person:StorytimePerson,body:()=>timeBody}){
   const count=Math.min(mostStrangers,Math.round(crowd?.count)||0);if(count<1)return null;
   const people=Array.from({length:count},(_,i)=>{
     const n=i+seed,walks=crowd.activity==='walk'&&i%3!==2,dir=(n*7)%2?1:-1,row=i/Math.max(1,count-1),scale=(raised?.56:.6)+.12*row;
@@ -30,8 +30,8 @@ export function strangerElements(crowd,t,seed,cast=[],raised=false){
     const id='stranger'+i,actor={id,x:0,face:walks?dir:n%2?1:-1,scale:1,color:'#888888',seed:n*3+1};
     // A walk is taken from the middle of a long one, where the steps are even.
     const actions=walks?[{subject:id,kind:'walk',start:0,duration:60,targetX:dir*40}]:crowd.activity==='cheer'?[{subject:id,kind:'wave',start:0,duration:600},{subject:id,kind:'laugh',start:0,duration:600}]:i%2?[{subject:id,kind:'talk',start:0,duration:600}]:[];
-    const pose={...actorPose(actor,{duration:600,actors:[actor],actions,cues:[],camera:'static'},walks?20+t:t+n),body:timeBody,x:0};
-    return jsx('group',{key:i,position:[x,raised?.95-.4*row:.1-.18*row,0],scale},jsx(StorytimePerson,{poseState:pose,look:look(n),z:0}));
+    const pose={...actorPose(actor,{duration:600,actors:[actor],actions,cues:[],camera:'static'},walks?20+t:t+n),body:body(look(n)),x:0};
+    return jsx('group',{key:i,position:[x,raised?.95-.4*row:.1-.18*row,0],scale},jsx(Person,{poseState:pose,look:look(n),z:0}));
   });
   // Just in front of the place, which with all its details reaches almost to 0, and behind the first prop or vehicle.
   // All at one depth, in the order drawn: nobody's arm or head can come through a vehicle or a prop in front of them.
