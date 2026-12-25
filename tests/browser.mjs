@@ -51,7 +51,7 @@ try {
   await page.goto(url);
   await page.getByRole('navigation',{name:'Main navigation'}).getByRole('button',{name:'Create Video'}).click();
   await page.getByRole('heading',{name:'New video',exact:true}).waitFor();
-  assert.equal(await page.getByLabel('Aspect ratio').inputValue(),'16:9');
+  assert.equal(await page.getByLabel('Aspect ratio').inputValue(),'9:16');
   const styleSelector=page.locator('.rendering-style-selector');
   const suggested=styleSelector.getByRole('group',{name:'Rendering Style',exact:true});
   await suggested.waitFor();
