@@ -1,3 +1,9 @@
+## 2026-12-25: A new video starts as Storytime Stickman in 9:16 (merged 2026-12-25)
+
+- Creative Studio started with Bold Line Stickman in 16:9. Both can still be changed; saved projects keep what they have.
+- An empty form remembered by the browser takes the new ratio once. An unfinished video with a title or notes keeps its own.
+- Checked: a new browser test for these cases, the type check, the build and the page looked at. browser.mjs, browser-discovery, browser-creative-generation and preview-mode fail the same way on main on this computer.
+
 ## 2026-12-25: A parent's name no longer decides a character's gender (merged 2026-12-25)
 
 - Marco, "Anak ni Nanay", was read as female: drawn with a bob and earrings, and his own story told by a woman's voice. Words about somebody else counted as words about him.
