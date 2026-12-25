@@ -1,4 +1,5 @@
 import {soundEvents,soundKinds,soundTracks} from '../../shared/stick/sound-events.mjs';
+import {designTargets} from '../creative/stick-design.mjs';
 import {builtInKinds,builtInSound} from '../audio/built-in-sounds.mjs';
 import {designNames} from '../creative/stick-design.mjs';
 import {unapprovedDesigns,stageFacts} from '../../shared/stick/designs.mjs';
@@ -1162,7 +1163,7 @@ export function createSequenceProduction({store,creative,imagegen,publish,media,
   const stickSoundSheet=(id,draft)=>draft.scenes?.some(s=>s.production?.shots.some(q=>q.stage))?{choices:stickChoices(id),kinds:soundKinds,music:!!get('SELECT 1 FROM project_music WHERE project_id=?',id),
     library:all("SELECT l.id,a.name FROM audio_library l JOIN assets a ON a.id=l.id WHERE a.mime LIKE 'audio/%' ORDER BY l.created DESC")}:undefined;
   const stickSheet=draft=>({stickDesigns:draft.stickDesigns??{characters:[],models:[],movements:[],effects:[],approved:{}},
-    stickCast:draft.characters.map(c=>({id:c.identity?.id,name:c.name})),needsRegeneration:!!draft.scenes?.some(s=>s.production?.shots.some(q=>!q.stage))});
+    stickCast:draft.characters.map(c=>({id:c.identity?.id,name:c.name})),stickThings:designTargets(draft).models.map(({id,name,use})=>({id,name,use})),needsRegeneration:!!draft.scenes?.some(s=>s.production?.shots.some(q=>!q.stage))});
   /** Gives every kind that has no sound yet the app's own one. The files are made once and shared by all projects. */
   async function useBuiltInSounds(id){
     load(id);

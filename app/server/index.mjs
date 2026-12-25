@@ -1046,6 +1046,12 @@ export async function start({port=4318, dir=join(mainDir,'workspace'), developme
     const teaserRoute=idRoute('projects','/teaser(/pick)?').exec(p);
     if(method==='GET'&&teaserRoute&&!teaserRoute[2])return reply(res,200,teaserPick.view(teaserRoute[1]));
     if(method==='POST'&&teaserRoute){const body=await jsonBody(req);if(teaserRoute[2])return reply(res,202,teaserPick.start(teaserRoute[1],body));sequences.setTeaser(teaserRoute[1],{shotId:body.shotId??null,picked:'person'});return reply(res,200,teaserPick.view(teaserRoute[1]));}
+    const fixesRoute=idRoute('projects','/shot-fixes(/cancel|/undo)?').exec(p);
+    if(fixesRoute&&method==='GET'&&!fixesRoute[2])return reply(res,200,autopilot.fixes.view(fixesRoute[1]));
+    if(fixesRoute&&method==='POST'){
+      const body=await jsonBody(req,80_000);if(fixesRoute[2]==='/cancel')return reply(res,200,autopilot.fixes.cancel(fixesRoute[1]));
+      return fixesRoute[2]?reply(res,200,autopilot.fixes.undo(fixesRoute[1],body)):reply(res,202,autopilot.fixes.start(fixesRoute[1],body));
+    }
     const lookRoute=idRoute('projects','/shot-look').exec(p);
     if(method==='GET'&&lookRoute)return reply(res,200,shotLook.list(lookRoute[1]));
     if(method==='POST'&&lookRoute)return reply(res,202,shotLook.start(lookRoute[1],await jsonBody(req,24_000_000)));

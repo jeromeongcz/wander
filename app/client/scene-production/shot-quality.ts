@@ -12,7 +12,7 @@ import type {Finding} from '../../shared/shot-check.ts';
 import type {Preview} from './production-types.ts';
 
 export type DrawnShot=Preview['shots'][number]&{sceneId?:string;stick?:StickData};
-type Stage={actors?:{id:string;view?:string}[];actions?:{subject?:string;kind:string}[];objects?:unknown[];props?:{motion?:string}[];inserts?:{start:number;duration:number}[];effect?:string;focus?:string;crowd?:{count:number}|null};
+type Stage={actors?:{id:string;view?:string}[];actions?:{subject?:string;with?:string;kind:string;start?:number;duration?:number}[];objects?:unknown[];props?:{motion?:string}[];inserts?:{start:number;duration:number}[];effect?:string;focus?:string;crowd?:{count:number}|null};
 
 /** Moments looked at in each shot: after its opening transition, and spread over the rest. */
 export const moments=(seconds:number)=>[.2,.45,.7,.92].map(p=>Math.max(Math.min(.7,seconds*.45),seconds*p));
@@ -24,6 +24,21 @@ export function brightness(ctx:CanvasRenderingContext2D,w:number,h:number){
   const {data}=ctx.getImageData(0,0,w,h);let sum=0,square=0,n=0;
   for(let i=0;i<data.length;i+=16){const v=.2126*data[i]!+.7152*data[i+1]!+.0722*data[i+2]!;sum+=v;square+=v*v;n++;}
   const mean=sum/n;return {mean,spread:Math.sqrt(Math.max(0,square/n-mean*mean))};
+}
+/** Two people drawn in the same spot for most of a shot. Whoever touches, rides or lies down is close on purpose. */
+export function inEachOther(shot:DrawnShot,nameOf:(id:string)=>string):string|null{
+  const stick=shot.stick,stage=stick?.stage as Stage|undefined;if(!stick||(stage?.actors?.length??0)<2)return null;
+  const times=moments(shot.seconds),close=new Map<string,number>();
+  const touching=(id:string,t:number)=>(stage!.actions??[]).some(a=>['hug','holdhands','give','push'].includes(a.kind)&&[a.subject,a.with].includes(id)&&t>=(a.start??0)-1&&t<=(a.start??0)+(a.duration??0)+1);
+  for(const t of times){
+    const people=buildStage(stick.stage,stick.designs,stick.style,t,shot.seconds,stick.speech??[],16,9,true).figures.filter(f=>!f.wide&&!f.actor.riding&&!f.actor.head&&!touching(f.id,t));
+    people.forEach((a,i)=>people.slice(i+1).forEach(b=>{
+      const size=(Number(a.actor.scale??1)+Number(b.actor.scale??1))/2;
+      if(Math.abs(a.x-b.x)<size&&Math.abs(Number(a.actor.y??0)-Number(b.actor.y??0))<1)close.set(a.id+'|'+b.id,(close.get(a.id+'|'+b.id)??0)+1);
+    }));
+  }
+  const worst=[...close].find(([,n])=>n>=times.length-1);if(!worst)return null;
+  const [a,b]=worst[0].split('|');return `${nameOf(a!)} and ${nameOf(b!)} are drawn inside each other.`;
 }
 /** What of one shot can be seen: too dark or blank, the main face out of the picture, faces covered. Reads the same drawing the preview and the export use. */
 export function pictureFindings(shot:DrawnShot,format:string,nameOf:(id:string)=>string):{findings:Omit<Finding,'sceneId'>[];facts:object[];faces:boolean;main?:string;/** How much of the time the main face is fully in the picture, from 0 to 1. */seen:number;/** The largest part of a face that something hides. */hidden:number}{

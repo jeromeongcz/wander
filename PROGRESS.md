@@ -1,3 +1,15 @@
+## 2026-12-25: Check shots sees more, and AI fixes what it finds (merged 2026-12-25)
+
+- New free checks, no AI: people drawn inside each other (also in the 3D world), things a shot shows that have no design, and drawings with a visible fault, such as floating or far too big.
+- The AI look also judges details: sitting on or holding nothing, floating things, a place that is almost bare. Its instructions changed, so looks made before count as out of date and are asked for again only when the person presses AI look.
+- "Fix with AI" is beside each remark an AI can change, and "Fix all with AI" is above the list. One yes shows the number of AI requests: one for each shot or drawing. A face out of the picture is first framed again without AI.
+- Each change is checked. One that does not help, or makes something else wrong, is taken back and stays in the list as not fixed, with the reason. What only an AI can see is called "Changed", not "Fixed", until it looks again.
+- Before and after pictures, and Undo for each one. Undo is refused when the shot or drawing was changed again since. Changed shots and drawings need approval again.
+- Create with AI uses the same checks: it draws a faulty or bare drawing again once, at most 4, within its limit of 8 changes, and keeps the old drawing when the new one is worse.
+- The run is kept in a new table, shot_fixes, which backups and project exports include. Backups and Create with AI wait for a running fix.
+- Checked: the people check gives no false alarm on 211 saved shots, and finds 4 real drawing faults in 3 projects; the whole flow in the real popup at phone width with a stand-in AI; types; related and backup tests pass.
+- Not checked: with a real AI, so how often its changes help is not known; and no video was exported.
+
 ## 2026-12-25: Add audio is on every tab of Assets > Audio (merged 2026-12-25)
 
 - Assets > Audio has an Add audio button at the top. Before, adding a file was only possible inside Recordings & audio, while the page opens on Voice profiles.

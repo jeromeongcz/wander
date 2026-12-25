@@ -58,6 +58,14 @@ test('no transfer starts while Create with AI is making a video',async t=>{
   const r=await a.post('/transfers/export',{browser:{},...everything});
   assert.equal(r.status,409);assert.match(r.body.error,/Wait for/);
 });
+test('no transfer starts while the AI fixes shots, and what it changed is part of a backup',async t=>{
+  const app=await transferAppHarness(t),a=await app(),b=await app(),id=await project(a,'Village'),items=JSON.stringify([{key:'q',state:'fixed',text:'She sits on nothing.'}]);
+  db(a,d=>d.prepare('INSERT INTO shot_fixes VALUES (?,?,?,?,?,?,?,?)').run(id,'running','Checking the shots',0,1,items,1,1));
+  assert.equal((await a.post('/transfers/export',{browser:{},...everything})).status,409);
+  db(a,d=>d.exec("UPDATE shot_fixes SET state='completed'"));
+  const job=await imported(b,await exported(a,everything),{...everything,confirmReplace:true});assert.equal(job.state,'completed',job.detail);
+  assert.equal(db(b,d=>d.prepare('SELECT items FROM shot_fixes').get().items),items);
+});
 test('record IDs are found anywhere in a text, and nothing that only looks like one',()=>{
   const a='0a1b2c3d-1111-4222-8333-44445555aaaa',b='FFFFFFFF-1111-4222-8333-444455556666',ids=text=>[...contentIdentityTokens({tables:{t:{pk:['key'],rows:[{key:null,text}]}}})];
   assert.deepEqual(ids(a),[a]);assert.deepEqual(ids(`{"x":"media/${a}.png","y":["${b}"]}`),[a,b]);

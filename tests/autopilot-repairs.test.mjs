@@ -7,7 +7,7 @@ import {until} from './helpers/app-fixtures.mjs';
 import {stickProject} from './helpers/stick-project.mjs';
 
 /** One planned project with stand-ins for everything a run uses. */
-function project(t,{voice=()=>true,render=()=>null,music=async()=>({kept:true,name:'Song'}),findings=()=>[],look=()=>({route:null,scenes:[]}),long=false,choice={}}={}){
+function project(t,{voice=()=>true,render=()=>null,music=async()=>({kept:true,name:'Song'}),findings=()=>[],look=()=>({route:null,scenes:[]}),long=false,choice={},things=null}={}){
   const db=new DatabaseSync(':memory:'),store={exec:q=>db.exec(q),get:(q,...a)=>db.prepare(q).get(...a),all:(q,...a)=>db.prepare(q).all(...a),run:(q,...a)=>db.prepare(q).run(...a)};
   db.exec(`CREATE TABLE projects(id TEXT PRIMARY KEY,kind TEXT,premise TEXT,format TEXT,step INTEGER,updated INTEGER);INSERT INTO projects VALUES('p','Original short story','Mira walks.','9:16',0,0);CREATE TABLE creative_plans(project_id TEXT);INSERT INTO creative_plans VALUES('p');
     CREATE TABLE creative_jobs(id TEXT,project_id TEXT,state TEXT,stage TEXT,detail TEXT);CREATE TABLE export_jobs(id TEXT,state TEXT,stage TEXT,detail TEXT);CREATE TABLE jobs(id TEXT,state TEXT,stage TEXT,detail TEXT);CREATE TABLE project_teasers(project_id TEXT)`);
@@ -15,18 +15,21 @@ function project(t,{voice=()=>true,render=()=>null,music=async()=>({kept:true,na
   const job=(table,state,detail)=>{const id='job-'+(++n);table==='creative_jobs'?store.run('INSERT INTO creative_jobs VALUES(?,?,?,?,?)',id,'p',state,'',detail):store.run(`INSERT INTO ${table} VALUES(?,?,?,?)`,id,state,'',detail);return {id};};
   const config={mode:'AI-assisted',duration:4,renderingStyle:'Classic Stickman'},line=audio[0];if(long)Object.assign(line,{hasAudio:true,overlong:true,duration:5.2});
   const draft={stagedPlanning:true,title:'t',characters:[],environments:[],props:[],scenes:[{title:'One',seconds:4,narration:'',dialogue:[],production:{id:'s',shots:[{id:'q',seconds:4,sequences:[],dialogue:[]}]}}]};
+  // One designed thing the only shot shows; `things.redraw` is what the AI returns for it.
+  if(things)Object.assign(draft,{props:[{id:'mesa',name:'Mesa'}],environments:things.place?[{identity:{id:things.place.slice(6),fields:{}},name:'Bakuran'}]:[],stickDesigns:{characters:[],models:[things.design],effects:[],approved:{}}});
   const auto=createAutopilot({store,publish(){},pause:1,gates:{approveCompose(){}},teaserPick:{view:()=>({off:true})},shotLook:{list:look},
     withPage:async(_s,use)=>use(async kind=>kind==='check'?{findings:findings(seen)}:[]),
     exporter:{cancel:()=>false,start:async()=>{const error=render(++seen.renders);return job('export_jobs',error?'failed':'completed',error??'');}},
     autoMusic:{list:()=>[],choose:()=>music(++seen.music)},
     creative:{routes:()=>({default:{provider:'Codex'}}),reviewRoute:()=>null,routeOf:()=>null,free:()=>true,unlock(){approved=0;},approve(){approved=1;},approveScript(){},unlockScript(){},
       speechRebalance:(_id,body)=>{if(body.confirm){seen.lengths.push([body.targets,body.lengthen]);config.duration=draft.scenes[0].seconds=draft.scenes[0].production.shots[0].seconds=body.targets[0];line.overlong=line.duration>config.duration;}return {changed:true,proposal:'x'};},
-      generate:async(_id,body)=>{seen.asked.push(body);return job('creative_jobs','completed','');},
+      saveDraft(_id,body){Object.assign(draft,body.draft);},
+      generate:async(_id,body)=>{seen.asked.push(body);if(body.stage==='stick-design')draft.stickDesigns.models=[things.redraw];return job('creative_jobs','completed','');},
       read:()=>({approved,version:1,config,staging:{scriptApproved:true,scenes:[]},draft})},
-    sequences:{inspect:()=>({audio,selectedFps:30,shots:[{id:'q',sceneId:'s',stage:{},sequences:[{id:'line',start:0,end:4}]}],approvals:{shots:[{id:'q',approved:true,ready:true}]},captions:{enabled:true,styles:[],cues:[]}}),approvalStatus:()=>({shots:[{id:'q',approved:true,ready:true}]}),setStickStage(){},fitAudio:()=>job('jobs','completed','No line was changed.'),
+    sequences:{inspect:()=>({audio,selectedFps:30,stickDesigns:draft.stickDesigns,stickThings:things?[{id:things.design.id,name:'Mesa',use:'object'}]:[],shots:[{id:'q',sceneId:'s',stage:things?.place?{place:things.place}:things?{props:[{model:'mesa'}]}:{},sequences:[{id:'line',start:0,end:4}]}],approvals:{shots:[{id:'q',approved:true,ready:true}]},captions:{enabled:true,styles:[],cues:[]}}),approvalStatus:()=>({shots:[{id:'q',approved:true,ready:true}]}),setStickStage(){},fitAudio:()=>job('jobs','completed','No line was changed.'),
       prepareAudio:()=>{const ok=voice(++seen.voices);if(ok===true)audio[0].hasAudio=true;return job('jobs',ok===true?'completed':'failed',ok===true?'':ok);}}});
   t.after(async()=>{await auto.close();db.close();});
-  const go=more=>{auto.start('p',{confirm:true,budget:auto.estimate('p').budget,...more});return until(()=>{const r=auto.list()[0];return r.state!=='running'&&r;},'the run did not end',10_000).then(run=>({run,seen,said:run.log.map(l=>l.text).join('\n'),go}));};
+  const go=more=>{auto.start('p',{confirm:true,budget:auto.estimate('p').budget,...more});return until(()=>{const r=auto.list()[0];return r.state!=='running'&&r;},'the run did not end',10_000).then(run=>({run,seen,draft,said:run.log.map(l=>l.text).join('\n'),go}));};
   return go(choice);
 }
 const away='The Edge voice service did not answer. Nothing was generated and no other voice was used.';
@@ -83,4 +86,19 @@ test('a shot whose action is wrong is changed, one that is only unclear is not',
   const look=check=>()=>({route:{provider:'Codex'},scenes:[{sceneId:'s',shotIds:['q'],current:true,shots:[{problems:[{check,what:'Mira stands still.',fix:'Make Mira walk.'}]}]}]});
   const wrong=await project(t,{look:look('action')});assert.equal(wrong.run.state,'completed',wrong.run.detail);assert.equal(wrong.seen.asked.length,1);assert.match(wrong.seen.asked[0].target.instruction,/Make Mira walk/);
   assert.equal((await project(t,{look:look('clarity')})).seen.asked.length,0);
+});
+const table=(low,more={})=>({id:'mesa',name:'Mesa',category:'object',parts:[],seats:[],shapes:[{type:'rect',color:'#a0602f',points:[-1,low,1,low+1],width:.1,glow:false}],...more});
+test('a drawing with a visible fault is drawn again once, and a worse one is not kept',async t=>{
+  const good=await project(t,{things:{design:table(2),redraw:table(0)}});assert.equal(good.run.state,'completed',good.run.detail);
+  assert.deepEqual(good.seen.asked.map(b=>b.designIds),[['mesa']]);assert.match(good.seen.asked[0].instruction,/^Fix this: Mesa: It floats/);assert.match(good.said,/Drew “Mesa” again/);assert.deepEqual(good.draft.stickDesigns.models,[table(0)]);
+  const stuck=await project(t,{things:{design:table(2),redraw:table(2.5)}});assert.equal(stuck.seen.asked.length,1);await stuck.go({});assert.equal(stuck.seen.asked.length,1,'not asked for again on Continue');
+  const huge=table(0,{shapes:[{type:'rect',color:'#a0602f',points:[-30,6,30,40],width:.1,glow:false}]}),worse=await project(t,{things:{design:table(2),redraw:huge}});
+  assert.deepEqual(worse.draft.stickDesigns.models,[table(2)]);assert.match(worse.said,/old drawing was kept/);
+});
+test('a bare place is drawn again instead of changing every shot in it, and people inside each other are moved',async t=>{
+  const look=()=>({route:{provider:'Codex'},scenes:[{sceneId:'s',shotIds:['q'],current:true,shots:[{problems:[{check:'details',about:'place',what:'The yard is bare.',fix:'Add the mango tree.'}]}]}]}),yard=table(0,{id:'place-yard',category:'background'});
+  const bare=await project(t,{look,things:{place:'place-yard',design:yard,redraw:yard}});assert.equal(bare.run.state,'completed',bare.run.detail);
+  assert.equal(bare.seen.asked.filter(b=>b.target).length,0);assert.match(bare.seen.asked[0].instruction,/bare.*mango tree/);
+  const apart={line:'apart',tab:'Motion & Animation',shotId:'q',sceneId:'s',text:'Ana and Basti are drawn inside each other.'},clear=()=>({...look(),scenes:[{...look().scenes[0],shots:[{problems:[]}]}]});
+  const moved=await project(t,{look:clear,findings:s=>s.asked.length?[]:[apart]});assert.equal(moved.seen.asked.length,1);assert.match(moved.seen.asked[0].target.instruction,/Ana and Basti are drawn inside each other/);
 });

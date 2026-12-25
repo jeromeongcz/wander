@@ -10,7 +10,7 @@ import {start} from '../app/server/index.mjs';
 import {configDefault} from '../app/server/creative/schema.mjs';
 import {stickAdapter} from './helpers/stick-project.mjs';
 
-const route={provider:'Codex',model:'fixture',reasoning:'default'},good={place:'good',subjects:'good',action:'good',clarity:'good',continuity:'good',problems:[]};
+const route={provider:'Codex',model:'fixture',reasoning:'default'},good={place:'good',subjects:'good',action:'good',clarity:'good',continuity:'good',details:'good',problems:[]};
 async function idea(t,{adapter,scenes=2,duration=12}={}){
   const dir=await mkdtemp(join(tmpdir(),'autopilot-')),server=await start({port:0,dir,creativeAdapters:{Codex:adapter}});
   t.after(async()=>{await server.close();await rm(dir,{recursive:true,force:true}).catch(()=>{});});

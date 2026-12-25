@@ -1982,6 +1982,10 @@ button .ai-spark{flex:none;margin-right:6px;vertical-align:-2px}
 .check-together{display:flex;flex-wrap:wrap;gap:8px;align-items:center;padding:8px 0 0 12px}.check-together small{flex:1 1 200px;max-width:none;text-align:left}
 .shot-fix{display:grid;grid-template-columns:minmax(0,1fr);gap:12px}.shot-fix p{margin:0}.shot-fix-back{justify-self:start}
 .check-ai{border-top:1px solid var(--border);padding-top:10px;display:grid;gap:8px}
+.check-line details li{flex-wrap:wrap}.check-line details li>span{flex:1 1 180px}
+.fix-results li{padding:6px 0;border-top:1px solid var(--border)}.fix-results li>div,.fix-results li>details>summary{display:flex;gap:10px;align-items:center;justify-content:space-between}.fix-results li>details>summary>span:first-child,.fix-results li>div>span:first-child{flex:1;min-width:0}
+.fix-results li>details>button{width:auto;display:inline-flex;gap:6px;justify-content:center}
+.fix-pictures{display:flex;gap:8px;margin:8px 0}.fix-pictures figure{flex:1;min-width:0;margin:0;text-align:center}.fix-pictures canvas{max-width:100%;max-height:45vh;height:auto;border-radius:8px}
 .check-actions{position:sticky;bottom:-1px;display:flex;flex-wrap:wrap;gap:8px;justify-content:flex-end;padding:10px 0 2px;background:var(--surface,var(--bg))}.check-actions .primary{flex:1 1 220px}
 .production-main{display:grid;grid-template-columns:minmax(0,1fr);gap:12px;align-content:start}
 .production-checklist{display:grid;gap:8px;padding:10px;border:1px solid var(--border);border-radius:14px;background:var(--surface-top)}

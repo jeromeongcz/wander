@@ -11,7 +11,7 @@ import {configDefault} from '../app/server/creative/schema.mjs';
 import {stickAdapter} from './helpers/stick-project.mjs';
 
 test('two videos are made together, and a third has to wait',{timeout:600_000},async t=>{
-  const good={place:'good',subjects:'good',action:'good',clarity:'good',continuity:'good',problems:[]},plain=stickAdapter({described:true,scenes:1,seconds:6,narration:'Umuwi si Mira.',onLook:async()=>({shots:[{shot:1,...good}]})});
+  const good={place:'good',subjects:'good',action:'good',clarity:'good',continuity:'good',details:'good',problems:[]},plain=stickAdapter({described:true,scenes:1,seconds:6,narration:'Umuwi si Mira.',onLook:async()=>({shots:[{shot:1,...good}]})});
   let now=0,most=0,both;const met=new Promise(r=>{both=r;});
   // The first two questions wait for each other, so they can only be answered when both videos may ask at once.
   const adapter={...plain,generate:async(...a)=>{now++;most=Math.max(most,now);if(now===2)both();try{await met;return await plain.generate(...a);}finally{now--;}}};

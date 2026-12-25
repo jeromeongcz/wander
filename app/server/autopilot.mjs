@@ -7,14 +7,15 @@ import {joinedMembers,joinSpeakers} from '../shared/group-speaker.ts';
 import {missingAppearance} from '../shared/artwork-planning.ts';
 import {evaluateCreativeReadiness} from '../shared/creative-readiness.ts';
 import {estimateSeconds} from '../shared/speech-timing.ts';
-import {isMust,planFindings,reframes} from '../shared/shot-check.ts';
+import {fixItems,isMust,planFindings,reframes} from '../shared/shot-check.ts';
 import {designKey} from '../shared/stick/designs.mjs';
 import {drawsPeople} from '../shared/stick/build.mjs';
 import {readyPlaceOf} from '../shared/stick/ready-places.mjs';
 import {designTargets} from './creative/stick-design.mjs';
+import {createShotFixes,designOf,withDesign,worseDrawing} from './shot-fixes.mjs';
 
 export const autopilotSteps=['script','characters','shots','references','voices','trim','music','captions','check','look','teaser','approve','export'];
-/** Shots an AI look may have redrawn in one run. */
+/** Shots and drawings the AI may change after its look in one run. */
 const MAX_FIXES=8;
 /** Videos made at the same time. The AI answers them together; everything else takes turns on this computer. */
 const MAX_RUNS=2;
@@ -75,7 +76,7 @@ export function createAutopilot({store,creative,sequences,shotLook,teaserPick,ex
   }
 
   const save=(ctx,values)=>{
-    Object.assign(ctx,values);if(ctx.byHand)return;
+    Object.assign(ctx,values);if(ctx.byHand){ctx.told?.();return;}
     run('UPDATE autopilot_runs SET step=?,detail=?,requests=?,log=?,export_id=?,updated=? WHERE project_id=?',ctx.step,ctx.detail,ctx.requests,JSON.stringify(ctx.log.slice(-60)),ctx.exportId??null,Date.now(),ctx.id);publish();
   };
   const say=(ctx,detail)=>save(ctx,{detail});
@@ -266,15 +267,19 @@ export function createAutopilot({store,creative,sequences,shotLook,teaserPick,ex
   }
 
   const page=ctx=>({projectId:ctx.id,format:get('SELECT format FROM projects WHERE id=?',ctx.id).format,fps:sheetOf(ctx).selectedFps??30});
-  const inspectShots=ctx=>withPage(ctx.signal,ask=>ask('check',{...page(ctx),scenes:scenesOf(read(ctx.id).draft)}));
+  const inspectShots=(ctx,only)=>withPage(ctx.signal,ask=>ask('check',{...page(ctx),scenes:scenesOf(read(ctx.id).draft).filter(s=>!only||only.includes(s.id)),...(only?{pictures:true}:{})}));
+  /** Another framing for each of these shots that shows the main face, found on this computer. */
+  async function framings(ctx,shotIds){
+    const found=await withPage(ctx.signal,ask=>ask('framing',{...page(ctx),shotIds})),stages=new Map(sheetOf(ctx).shots.map(q=>[q.id,q.stage]));
+    return found.map(q=>({shotId:q.shotId,stage:reframes(stages.get(q.shotId),q.main)[q.pick]}));
+  }
   async function check(ctx){
     await quiet(ctx);say(ctx,'Checking every shot');let result=await inspectShots(ctx);
     // A face out of the picture or behind something needs another framing, not another AI request.
     const unseen=()=>[...new Set(result.findings.filter(f=>['framed','covered'].includes(f.line)&&f.tab!=='Captions').map(f=>f.shotId))];
     if(unseen().length){
       say(ctx,'Bringing faces into view');
-      const found=await withPage(ctx.signal,ask=>ask('framing',{...page(ctx),shotIds:unseen()})),stages=new Map(sheetOf(ctx).shots.map(q=>[q.id,q.stage]));
-      for(const q of found)sequences.setStickStage(ctx.id,{shotId:q.shotId,stage:reframes(stages.get(q.shotId),q.main)[q.pick]});
+      const found=await framings(ctx,unseen());for(const q of found)sequences.setStickStage(ctx.id,q);
       if(found.length){result=await inspectShots(ctx);note(ctx,`Reframed ${found.length} ${found.length===1?'shot':'shots'} so the face can be seen`);}
     }
     const over=()=>[...new Set(result.findings.filter(f=>f.line==='covered'&&f.tab==='Captions').map(f=>f.shotId))];
@@ -288,7 +293,7 @@ export function createAutopilot({store,creative,sequences,shotLook,teaserPick,ex
   }
   async function look(ctx){
     const list=shotLook.list(ctx.id);
-    if(!list.route||list.route.provider==='OpenRouter Free'){note(ctx,'AI look was skipped: the chosen AI cannot see pictures.');return;}
+    if(!list.route||list.route.provider==='OpenRouter Free'){note(ctx,'AI look was skipped: the chosen AI cannot see pictures.');await redraw(ctx,[]);return;}
     const wanted=list.scenes.filter(s=>!s.current).map(s=>s.sceneId);
     if(wanted.length){
       say(ctx,'Drawing pictures for the AI');
@@ -297,14 +302,35 @@ export function createAutopilot({store,creative,sequences,shotLook,teaserPick,ex
       if(!out.ok)note(ctx,'AI look did not finish: '+out.detail);
     }
     // The worst first. A wrong place, person or action, or a break with the shot before, is changed on its own; an unclear picture only with something else.
-    const weight={place:9,subjects:4,continuity:3,action:3,clarity:2};
-    const flagged=shotLook.list(ctx.id).scenes.filter(s=>s.current&&s.shots).flatMap(s=>s.shots.map((q,i)=>({sceneId:s.sceneId,shotId:s.shotIds[i],problems:q.problems,score:sum(q.problems.map(p=>weight[p.check]))})))
+    const weight={place:9,subjects:4,details:3,continuity:3,action:3,clarity:2};
+    const own=placesOf(ctx),seen=shotLook.list(ctx.id).scenes.filter(s=>s.current&&s.shots).flatMap(s=>s.shots.map((q,i)=>({sceneId:s.sceneId,shotId:s.shotIds[i],problems:q.problems})));
+    // A bare or wrong drawing of a place is drawn again once, for every shot in it.
+    const drawn=await redraw(ctx,seen.flatMap(q=>q.problems.filter(p=>p.about==='place'&&own.has(q.shotId)).map(p=>({line:'framed',look:true,tab:'References',designId:own.get(q.shotId),text:p.what+' '+p.fix}))));
+    const inside=(ctx.drawn?.findings??[]).filter(f=>f.line==='apart');
+    const flagged=seen.map(q=>({...q,problems:[...q.problems.filter(p=>!(p.about==='place'&&own.has(q.shotId))),...inside.filter(f=>f.shotId===q.shotId).map(f=>({check:'details',what:f.text,fix:'Give each person room of their own.'}))]})).map(q=>({...q,score:sum(q.problems.map(p=>weight[p.check]))}))
       .filter(q=>q.score>=3).sort((a,b)=>b.score-a.score);
     if(!flagged.length){note(ctx,'AI look found nothing serious');return;}
-    const todo=flagged.slice(0,Math.max(0,Math.min(MAX_FIXES,ctx.budget-ctx.requests)));
+    const todo=flagged.slice(0,Math.max(0,Math.min(MAX_FIXES-drawn,ctx.budget-ctx.requests)));
     if(!todo.length){note(ctx,`${flagged.length} shots have remarks, but no AI requests are left to change them`);return;}
     const {done,broken}=await redo(ctx,todo.map(q=>({...q,instruction:q.problems.map(p=>p.what+' '+p.fix).join(' ')})));
     note(ctx,`Changed ${done-broken} of ${flagged.length} ${flagged.length===1?'shot':'shots'} the AI had serious remarks about`);
+  }
+  /** The designed place each shot shows. A ready-made place cannot be drawn again. */
+  const placesOf=ctx=>{const {draft}=read(ctx.id),models=draft.stickDesigns?.models??[];return new Map(sheetOf(ctx).shots.filter(q=>models.some(m=>m.id===q.stage?.place)).map(q=>[q.id,q.stage.place]));};
+  /** Draws again what the check or the AI look found wrong with a drawing: each drawing once in the life of the project, however often the run is continued. */
+  async function redraw(ctx,remarks){
+    const c=read(ctx.id),things=new Map(designTargets(c.draft).models.map(t=>[t.id,t])),said=id=>`Drew “${things.get(id).name}” again`;
+    const faults=planFindings(sheetOf(ctx),[]).filter(f=>f.line==='drawn'&&c.draft.stickDesigns?.models?.some(m=>m.id===f.designId));
+    const todo=fixItems([...faults,...remarks]).filter(i=>things.has(i.designId)&&!ctx.log.some(l=>l.text.startsWith(said(i.designId)))).slice(0,Math.max(0,Math.min(MAX_FIXES/2,ctx.budget-ctx.requests)));
+    for(const i of todo){
+      say(ctx,'Drawing '+things.get(i.designId).name+' again');const old=designOf(read(ctx.id).draft,i.designId);
+      const out=await ai(ctx,1,()=>creative.generate(ctx.id,{version:read(ctx.id).version,stage:'stick-design',designIds:[i.designId],instruction:('Fix this: '+i.text).slice(0,490)}));
+      const made=designOf(read(ctx.id).draft,i.designId),worse=out.ok&&worseDrawing(old,made,things.get(i.designId).use);
+      if(worse)edit(ctx,d=>withDesign(d,i.designId,old));
+      note(ctx,said(i.designId)+(worse?', but it had another fault, so the old drawing was kept':out.ok?': '+i.text.slice(0,160):', but the answer could not be used'));
+    }
+    if(todo.length)await references(ctx);
+    return todo.length;
   }
   /** Asks the AI to change these shots, and takes back what got worse. */
   async function redo(ctx,todo){
@@ -385,15 +411,18 @@ export function createAutopilot({store,creative,sequences,shotLook,teaserPick,ex
       note(ctx,'Tried again after an error'+(e instanceof Stop||e?.status?': '+e.message:'.'));await sleep(ctx,pause*5);await go();
     }
   }
+  function allowAgain(){
+    for(const process of ['plan','identity','scene-shots','shot','review']){const ai=creative.routeOf(process)?.provider;if(ai&&get('SELECT 1 FROM creative_limits WHERE provider=?',ai))creative.clearLimit(ai);}
+  }
   function start(id,body){
     if(body?.confirm!==true)throw error(400,'Confirm before the AI makes this video by itself.');
     const {stopBeforeExport=false}=body;if(typeof stopBeforeExport!=='boolean')throw error(400,'Choose whether to stop before the export.');
-    if(active.has(id))throw error(409,'This video is already being made.');
+    if(active.has(id)||fixes.running(id))throw error(409,'This video is already being made.');
     if(active.size>=MAX_RUNS)throw error(409,'Two videos are already being made. Wait for one of them, or cancel it first.');
     const plan=estimate(id);if(plan.problem)throw error(409,plan.problem);
     if(body.budget!==plan.budget)throw error(409,'The project changed. Look at the number of AI requests again.');
     // The person just confirmed this run, so an AI that was paused after a usage limit may be asked again.
-    for(const process of ['plan','identity','scene-shots','shot','review']){const ai=creative.routeOf(process)?.provider;if(ai&&get('SELECT 1 FROM creative_limits WHERE provider=?',ai))creative.clearLimit(ai);}
+    allowAgain();
     const controller=new AbortController(),old=get('SELECT log FROM autopilot_runs WHERE project_id=?',id);
     const ctx={id,signal:controller.signal,step:'script',detail:'Starting',requests:0,budget:plan.budget,log:old?JSON.parse(old.log):[],exportId:null,drawn:null,job:null};
     run(`INSERT INTO autopilot_runs VALUES (?,?,?,?,?,?,?,?,?,?) ON CONFLICT(project_id) DO UPDATE SET state='running',step=excluded.step,detail=excluded.detail,requests=0,budget=excluded.budget,export_id=NULL,updated=excluded.updated`,
@@ -415,7 +444,7 @@ export function createAutopilot({store,creative,sequences,shotLook,teaserPick,ex
   }
   /** The same fitting for someone working by hand. */
   async function fitVoices(id){
-    if(active.has(id))throw error(409,'This video is being made. Wait for it, or cancel it first.');
+    if(active.has(id)||fixes.running(id))throw error(409,'This video is being made. Wait for it, or cancel it first.');
     const ctx={id,byHand:true,signal:new AbortController().signal,step:'trim',detail:'',requests:0,budget:0,log:[],job:null};
     try{await fitLong(ctx);}catch(e){throw e instanceof Stop?error(409,e.message.replace(', then press Continue','')):e;}finally{letGo(ctx);}
     return {message:'Every voice line fits its shot. Shots whose length changed need approving again.'};
@@ -426,6 +455,7 @@ export function createAutopilot({store,creative,sequences,shotLook,teaserPick,ex
     if(job)creative.cancel(job)||sequences.cancel(job)||exporter.cancel(job);
     return {cancelled:true};
   }
-  return {estimate,start,cancel,fitVoices,running:id=>active.has(id),list:()=>all('SELECT * FROM autopilot_runs ORDER BY updated DESC').map(view),
-    async close(){for(const t of active.values())t.controller.abort();await Promise.allSettled([...active.values()].map(t=>t.promise));}};
+  const fixes=createShotFixes({store,creative,sequences,publish,tools:{quiet,ai,letGo,openPlan,approvePlan,allowAgain,inspect:inspectShots,framing:framings,busy:id=>active.has(id),isStop:e=>e instanceof Stop}});
+  return {fixes,estimate,start,cancel,fitVoices,running:id=>active.has(id),list:()=>all('SELECT * FROM autopilot_runs ORDER BY updated DESC').map(view),
+    async close(){await fixes.close();for(const t of active.values())t.controller.abort();await Promise.allSettled([...active.values()].map(t=>t.promise));}};
 }
