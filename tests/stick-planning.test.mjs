@@ -15,13 +15,13 @@ test('a valid stage round-trips, and nulls from a strict answer are dropped',()=
   assert.deepEqual(check(stage),stage);assert.ok(!('height' in stage.actions[0]));assert.equal(stage.shot,'close');
 });
 test('impossible actions are refused and name the shot',()=>{
-  for(const [extra,pattern] of [
+  for(const [extra,pattern,options] of [
     [action('walk',{targetX:2,duration:.1}),/walk/],[action('walk'),/targetX/],[{actors:[actor('zz')]},/zz/],
-    [action('wave',{start:3.8}),/shot/],[action('fly',{height:2}),/fly/],[action('jump',{height:1}),/jump/],
+    [action('wave',{start:3.8}),/shot/],[action('fly',{height:2}),/fly/],[action('kneel'),/kneel/,{characterTypes:{a:'bird'}}],
     [{actions:[...action('walk',{targetX:2,duration:2}).actions,...action('sit',{start:1}).actions]},/overlap/],
     [action('hug',{with:'zz'}),/zz/],[action('dance'),/dance/],[action('custom',{movement:'nope'}),/nope/],
     [{actors:[actor('a',9)]},/-5/],[{environment:'moon'},/environment/]
-  ])assert.throws(()=>check(extra),error=>/^Shot Gate: /.test(error.message)&&pattern.test(error.message),JSON.stringify(extra));
+  ])assert.throws(()=>check(extra,options),error=>/^Shot Gate: /.test(error.message)&&pattern.test(error.message),JSON.stringify(extra));
 });
 test('body type decides what an animal can do, and objects move by category',()=>{
   assert.ok(check(action('fly',{height:2,targetX:1}),{characterTypes:{a:'bird'}}));

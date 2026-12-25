@@ -274,6 +274,6 @@ export function CinematicPerson({poseState,look:given,z=.8}){
     inTrunk([P(neck,L(0,-1.02*sy,0,-.72*sy,[0,blend(S,'#8a3d1e',.55)],[1,S]),INK,O*2),P(neck,L(0,-1.02*sy,0,-.72*sy,[0,blend(S,'#8a3d1e',.55)],[1,S])),{m,g:[low&&low.items,top.items]}],.02),
     // Hands that take something off the table reach over it.
     // Somebody walking is seen from the side, so the far arm swings behind the body.
-    [far,near].map((a,i)=>art(a.items,behind||!i&&stride>.35&&!a.raised&&!(poseState.reach?.weight>.3)?.015:poseState.reach?.weight>.3&&poseState.reach.y<1.75?1:(a.raised?.08:.03)+i*.005)),
+    [far,near].map((a,i)=>art(a.items,behind||!i&&stride>.35&&!a.raised&&!(poseState.reach?.weight>.3)?.015:poseState.reach?.weight>.3&&poseState.reach.y<1.75||poseState.counter?1:(a.raised?.08:.03)+i*.005)),
     inHead([h.front],.07));
 }

@@ -25,11 +25,13 @@ export function cutoutsFor(stick,seconds,time,h,{figureFps=FIGURE_FPS,solidFor=(
     return at.get(tf)[i];
   });
   const q=Math.min(1,Math.max(.4,h/720)),S=WORLD_SCALE;
+  // Somebody lying down, bending over or in bed is wider than a person standing; whoever jumps needs room above.
+  const wide=f=>f.wide?THING.width/CUT.width:1,taller=f=>f.tall?1.2:1;
   const cutouts=live.figures.map((f,i)=>({
     id:f.id,position:[f.x*S,0,layout.streetZ-depthAt(layout,f.id,time)],
-    width:CUT.width*S,height:CUT.height*S,foot:CUT.foot*S,
-    key:[style,Math.round(CUT.w*q),f.id,posed[i].key].join('|'),
-    picture:{w:Math.round(CUT.w*q),h:Math.round(CUT.h*q),zoom:CUT.zoom*q,centerY:CUT.centerY,nodes:posed[i].nodes},
+    width:CUT.width*wide(posed[i])*S,height:CUT.height*taller(posed[i])*S,foot:CUT.foot*S,
+    key:[style,Math.round(CUT.w*q*wide(posed[i])),taller(posed[i]),f.id,posed[i].key].join('|'),
+    picture:{w:Math.round(CUT.w*q*wide(posed[i])),h:Math.round(CUT.h*q*taller(posed[i])),zoom:CUT.zoom*q,centerY:CUT.centerY+CUT.height*(taller(posed[i])-1)/2,nodes:posed[i].nodes},
   }));
   const things=[],held=new Map(layout.actors.map(a=>[a.id,a]));
   const solids=[];

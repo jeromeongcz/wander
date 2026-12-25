@@ -1,9 +1,10 @@
 /** Life between the planned actions: hands that move while talking, listeners who react. It only fills gaps, so a planned action always wins.
  * Added while drawing; saved shots are untouched. Off for a shot with `auto: false`. */
 import {ease,envelope,mix} from './motion.mjs';
+import {handKinds} from './hands.mjs';
 
 const chance=(seed,n)=>{const v=Math.sin(seed*127.1+n*311.7)*43758.5453;return v-Math.floor(v);};
-const armed=new Set(['wave','point','shrug','think','custom','give','hug','holdhands','push','pickup','putdown','open','write','lie']);
+const armed=new Set(['wave','point','shrug','think','custom','give','hug','holdhands','push','lie',...handKinds]);
 const feelings=['smile','sad','fear','angry','surprised','cry','laugh','think','confused','tired','worried'];
 /** What a listener shows when the speaker feels this strongly, and how much of it. */
 const answer={angry:['worried',.6],sad:['sad',.45],cry:['sad',.7],worried:['worried',.45],fear:['worried',.5],laugh:['smile',.8],smile:['smile',.6],surprised:['surprised',.4]};

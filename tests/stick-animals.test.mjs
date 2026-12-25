@@ -4,7 +4,7 @@ import {actorPose} from '../app/shared/stick/motion.mjs';
 import {cameraPose} from '../app/shared/stick/camera.mjs';
 import {buildStage,styles} from '../app/shared/stick/build.mjs';
 
-const actor={id:'a',x:-2,scale:1,seed:1,color:'#d5a64e'};
+const actor={id:'a',x:-2,scale:1,seed:1,color:'#d5a64e',head:[1.05,1.75]};
 const scene=actions=>({duration:6,actors:[actor],cues:[],camera:'static',actions:actions.map(a=>({subject:'a',...a}))});
 const shape={type:'ellipse',color:'#ff0000',points:[0,0,1,.5],width:.1};
 const design=type=>({id:'a',type,skin:'#e8b991',footColor:'#3a3038',browColor:'#2a2028',eyes:{x:.36,y:0,size:.14},mouth:{y:-.42,width:.2},limbs:Object.fromEntries(['upperArm','forearm','thigh','shin'].map(k=>[k,{color:'#e8b991',width:.13}])),hairBack:[shape],head:[shape],hairFront:[shape],torso:[shape]});

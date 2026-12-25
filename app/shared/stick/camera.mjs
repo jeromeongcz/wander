@@ -1,4 +1,11 @@
 import {actorPose,ease} from './motion.mjs';
+import {worldPoint} from './rig.mjs';
+const together=['give','hug','holdhands','push'];
+/** Two people who touch are one picture: who else belongs in it, and how far the camera has gone over to both (0 to 1). */
+export function touching(scene,id,t){
+ const met=scene.auto&&scene.shot!=='shoulder'&&scene.actions.find(a=>together.includes(a.kind)&&[a.subject,a.with].includes(id)&&t>=a.start-.4&&t<a.start+a.duration+.5),partner=met&&scene.actors.find(a=>a.id===(met.subject===id?met.with:met.subject)&&!a.riding);
+ return partner?{partner,k:ease((t-met.start+.4)/.5)*(met.start+met.duration>scene.duration-.5?1:ease((met.start+met.duration+.5-t)/.5))}:null;
+}
 /** Calculate safe bounds for all actor routes, not just the current root. A locked camera stays locked. */
 export function sceneBounds(scene){
  let lo=Infinity,hi=-Infinity,top=0;
@@ -6,7 +13,7 @@ export function sceneBounds(scene){
   const air=scene.actions.filter(m=>m.subject===a.id&&['fly','jump'].includes(m.kind));
   positions.push(...air.map(m=>m.targetX??a.x));
   for(const m of air)top=Math.max(top,(m.height??1)+2.5*a.scale);
-  const margin=1.55*a.scale+.28;lo=Math.min(lo,...positions.map(x=>x-margin));hi=Math.max(hi,...positions.map(x=>x+margin));top=Math.max(top,4.5*a.scale+.4);}
+  const margin=(scene.actions.some(m=>m.subject===a.id&&m.kind==='lie')&&!a.head?2.75:1.55)*a.scale+.28;lo=Math.min(lo,...positions.map(x=>x-margin));hi=Math.max(hi,...positions.map(x=>x+margin));top=Math.max(top,4.5*a.scale+.4);}
  for(const o of scene.objects??[]){lo=Math.min(lo,o.lo);hi=Math.max(hi,o.hi);top=Math.max(top,o.top);}
  return Number.isFinite(lo)?{lo,hi,top}:{lo:-2.9,hi:2.9,top:4.9};
 }
@@ -15,8 +22,9 @@ function focused(scene,t){
  const object=scene.objects?.find(o=>o.id===scene.focus);
  if(object){const {x,margin}=object.at(t);return {x,top:object.top,head:[x,object.top*.7],size:Math.max(margin,object.top/3),half:margin}}
  const actor=scene.actors.find(a=>a.id===scene.focus)??scene.actors[0];if(!actor)return null;
- const pose=actorPose(actor,scene,t),[dx,dy]=actor.head??[0,3.35],s=actor.scale,seat=actor.seatAt?.(t),x=seat?.[0]??pose.x,lift=seat?seat[1]-s:(actor.y??0)+pose.altitude;
- return {id:actor.id,frame:actor.frame,riding:actor.riding,x,head:[x+dx*s*(pose.face<0?-1:1),lift+dy*s],size:s,top:lift+4.5*s};
+ const pose=actorPose(actor,scene,t),[dx,dy]=actor.head??[0,3.35],s=actor.scale,seat=actor.seatAt?.(t),x=seat?.[0]??pose.x,lying=actor.head?0:pose.lying??0,lift=seat?seat[1]-s:(actor.y??0)+pose.altitude;
+ const head=lying?worldPoint(pose,[dx,dy]):[x+dx*s*(pose.face<0?-1:1),lift+dy*s];
+ return {id:actor.id,frame:actor.frame,riding:actor.riding,x,head,lying,size:s,top:lift+4.5*s};
 }
 /** Medium conversations are cut the way people watch them: whoever speaks, and in a long line a look at the listener. */
 function follow(scene,t){
@@ -48,7 +56,7 @@ export function cameraPose(full,t,width,height){
  const group=scene.shot==='medium'&&scene.actors.length>1&&![...scene.actors,...scene.objects??[]].some(a=>a.id===scene.focus);
  const target=scene.shot&&scene.shot!=='wide'&&!group?focused(scene,t):null;
  if(target){
-  const {size,frame}=target,close=scene.shot==='close',tight=scene.shot==='tight'||scene.shot==='shoulder'&&Array.isArray(frame?.close),progress=moved,head=frame&&close?[target.head[0],target.head[1]+(frame.head-3.35)*size]:target.head;
+  const {size,frame}=target,close=scene.shot==='close',tight=scene.shot==='tight'||scene.shot==='shoulder'&&Array.isArray(frame?.close),progress=moved,head=frame&&close?[target.head[0],target.head[1]+(frame.head-3.35)*size*(1-(target.lying??0))]:target.head;
   // Medium shows the whole figure; over-the-shoulder stays tighter.
   const medium=scene.shot==='medium';
   let zoom=height/(size*(close?[frame?.close??3].flat().at(width<height?-1:0):medium?5.6:tight?(frame?.tight??[4.7,4])[width<height?0:1]:4.2)),x=close?head[0]:target.x,y=close?head[1]:head[1]-(medium?size:.8*size);
@@ -57,10 +65,19 @@ export function cameraPose(full,t,width,height){
   if(medium&&!target.riding&&xs.length>1&&hi-lo<=4&&hi-lo+3.6*size<=width/zoom&&!scene.objects?.some(o=>o.id===scene.focus))x=(lo+hi)/2;
   // A wide prop must fit the frame's width too: in a portrait frame the height alone would crop it.
   if(target.half)zoom=Math.min(zoom,width/(target.half*2.4));
+  // Somebody lying down takes the width of the picture.
+  if(target.lying&&!close)zoom+=(Math.min(zoom,width/(5.8*size))-zoom)*target.lying;
   zoom*=push;
   // Hands at work bring what they work on into the picture.
   const work=scene.auto&&!close&&scene.actions.find(a=>a.subject===target.id&&scene.things?.[a.object]!==undefined&&t>=a.start&&t<a.start+a.duration);
   if(work){const p=(t-work.start)/work.duration,reach=scene.things[work.object]-x;x+=Math.max(-1.6,Math.min(1.6,reach))*.7*ease(p/.3)*ease((1-p)/.3);}
+  // Two people who touch are one picture: both faces stay in it, whoever has the focus.
+  const pair=!target.riding&&touching(scene,target.id,t);
+  if(pair){
+   const {partner,k}=pair,p=actorPose(partner,scene,t),s=partner.scale,[px,py]=partner.head??[0,3.35],spots=[[...target.head,size],[p.x+px*s*(p.face<0?-1:1),(partner.y??0)+p.altitude+py*s,s]];
+   const [x1,x2,y1,y2]=[Math.min(...spots.map(q=>q[0]-1.3*q[2])),Math.max(...spots.map(q=>q[0]+1.3*q[2])),Math.min(...spots.map(q=>q[1]-1.9*q[2])),Math.max(...spots.map(q=>q[1]+1.45*q[2]))],both=Math.min(zoom,width/(x2-x1),height/(y2-y1)),half=height/both/2;
+   x+=((x1+x2)/2-x)*k;y+=(Math.max(y2-half,Math.min(y1+half,y))-y)*k;zoom+=(both-zoom)*k;
+  }
   if(scene.camera==='zoom')zoom*=1+.1*progress;
   if(scene.camera==='pan')x+=(progress-.5)*.6*size;
   if(scene.drift&&(scene.camera??'static')==='static')x+=side(scene)*(drifting(scene,t)-.5)*.3*size;

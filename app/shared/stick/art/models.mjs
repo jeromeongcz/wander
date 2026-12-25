@@ -1,7 +1,8 @@
 // Ported from wanderer engine/models.jsx; numbers and colours are unchanged.
 import {jsx,Fragment,ArtworkTreatmentContext,useArtworkTreatment,Oval,Rect,Poly,Path,Capsule,Sky,Label,Words} from './runtime.mjs';
 import {defaultTreatment} from '../treatment.mjs';
-import {rigPose} from '../rig.mjs';
+import {rigPose,liftOf,worldPoint} from '../rig.mjs';
+import {mix} from '../motion.mjs';
 import {boxOf} from '../dressing.mjs';
 import {finished,halo,ownThing} from './cinematic-places.mjs';
 const pairs = (points) => Array.from({ length: points.length / 2 }, (_, i) => [points[i * 2], points[i * 2 + 1]]);
@@ -33,11 +34,22 @@ function Glow({ shape: { type, color, points: p }, z, strength = 1 }) {
 export function propCopies(prop, n, t, duration, poses = []) {
   const progress = duration > 0 ? Math.min(1, Math.max(0, t / duration)) : 0, held = prop.holder && poses.find((p) => p.actor.id === prop.holder);
   if (held) {
-    const { right, left, scale, bodyS } = rigPose(held), lift = (held.actor.y ?? 0) + (held.custom ? held.custom.lift * held.custom.weight : 0);
+    const { right, left, head, scale, bodyS } = rigPose(held), lift = liftOf(held), r = held.headSize ?? 1;
     // A name tag is worn on the chest, whoever is said to hold it.
     if (prop.worn) return [{ x: held.x + ((left.shoulder[0] + right.shoulder[0]) / 2 + 0.24) * scale, y: ((left.shoulder[1] + right.shoulder[1]) / 2 - 0.4) * scale + lift - (prop.sink ?? 0), z: 1.19, rotation: bodyS, glow: 1 }];
-    const hand = (prop.other ? left : right).hand;
-    return [{ x: held.x + hand[0] * scale, y: hand[1] * scale + lift - (prop.sink ?? 0), z: 1.2, rotation: 0, glow: 1 }];
+    // What is handed over goes from one reaching hand to the other, and only then to where it is carried.
+    const carry = (prop.other ? left : right).hand, near = held.reach?.passes && (held.reach.x < 0 ? left : right).hand;
+    const [x, y] = worldPoint(held, near ? carry.map((v, i) => mix(v, near[i], held.reach.weight)) : carry), box = prop.box, atMouth = held.reach?.head?.k ?? 0;
+    const at = { x, y: y - (prop.sink ?? 0), z: held.counter ? 1.8 : 1.2, rotation: held.tilt ?? 0, glow: 1 };
+    if (!box) return [at];
+    // Something large is held lower, so it never hides the face of whoever holds it.
+    at.y -= (1 - atMouth) * Math.max(0, Math.min((box[3] - box[1]) * 0.45, at.y + box[3] - worldPoint(held, [0, head[1] - r])[1]));
+    const k = prop.wearing?.k ?? 0;
+    if (!k) return [at];
+    // Put on: a hat sits on the head, glasses over the eyes, anything else on the body.
+    const { part } = prop.wearing, wide = { head: 2.25 * r, face: 1.5 * r, body: 1.35 }[part] * scale, fit = wide / Math.max(0.1, box[2] - box[0]);
+    const [cx, cy] = worldPoint(held, part === "body" ? [(left.shoulder[0] + right.shoulder[0]) / 2, (left.shoulder[1] + right.shoulder[1]) / 2 - 0.45] : [head[0], head[1] + (part === "head" ? 0.3 : 0.05) * r]);
+    return [{ ...at, x: mix(at.x, cx - (box[0] + box[2]) / 2 * fit, k), y: mix(at.y, cy - (part === "head" ? box[1] : (box[1] + box[3]) / 2) * fit, k), rotation: bodyS * k, fit: mix(1, fit, k) }];
   }
   const count = prop.repeat ?? 1, shown = prop.motion === "appear" ? Math.ceil(progress * count) : count;
   return Array.from({ length: shown }, (_, i) => {
@@ -57,7 +69,7 @@ export function Props({ models = [], props = [], t = 0, duration = 1, poses = []
     const model = models.find((m) => m.id === p.model);
     if (!model) return null;
     const own = fine && ownThing(model);
-    return propCopies(p, n, t, duration, poses).map((at, copy) => jsx("group", { key: n + "-" + copy, position: [at.x, at.y, at.z], rotation: [0, 0, at.rotation], scale: [p.scale, p.scale * (p.flat ?? 1), 1] }, own ? jsx("node", { node: { kind: "art", z: 0, items: own } }) : model.shapes.map((s, i) => {
+    return propCopies(p, n, t, duration, poses).map((at, copy) => jsx("group", { key: n + "-" + copy, position: [at.x, at.y, at.z], rotation: [0, 0, at.rotation], scale: [p.scale * (at.fit ?? 1), p.scale * (p.flat ?? 1) * (at.fit ?? 1), 1] }, own ? jsx("node", { node: { kind: "art", z: 0, items: own } }) : model.shapes.map((s, i) => {
       const z = i * 7e-4;
       const element = s.glow && fine ? jsx(Fragment, { key: i }, jsx("node", { node: { kind: "art", z, items: halo(s, at.glow) } }), jsx(ArtworkTreatmentContext.Provider, { value: defaultTreatment }, jsx(Shape, { shape: s, z: z + 3e-4 }))) : s.glow ? jsx(ArtworkTreatmentContext.Provider, { key: i, value: defaultTreatment }, jsx(Glow, { shape: s, z, strength: at.glow }), jsx(Shape, { shape: s, z: z + 3e-4 })) : jsx(Fragment, { key: i }, jsx(Edge, { shape: s, z }), jsx(Shape, { shape: s, z: z + 35e-5 }));
       return s.ambient || s.depth ? jsx("group", { key: i, ambient: s.ambient, depth: s.depth }, element) : element;
