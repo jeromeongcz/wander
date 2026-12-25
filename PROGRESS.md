@@ -1,3 +1,14 @@
+## 2026-12-25: Phones, papers and other small things are drawn at a believable size (not merged)
+
+- Seen as: a phone from chest to knee, and a medical report covering the doctor's body.
+- Cause: a thing recognised by its name had a limit on its width but none on its height, and that limit won over the real size its design gives. "Bagong ulat medikal" (new medical report) was taken for a bag, and "ulat" was not known as a paper.
+- Each kind now has a widest and a tallest size, and the smaller of the two rules counts. A phone is at most 0.75 tall and a paper 0.95, beside a person of about 4.5. What is held in a hand or used on a table is a little smaller too. Reports are papers, so they lie flat on a table.
+- A shot of only the phone keeps it large, so its screen can be read. This had stopped working for things known by name.
+- It is done while drawing: plans, designs and approvals are untouched. It changes flat and 3D videos.
+- Checked: stills of 6 shots; 320 related tests; types.
+- Not checked: the motion played as a video, or a new export.
+- Known: "a saved design is drawn from that design, and an animal body type has its own shape" fails the same way on main.
+
 ## 2026-12-25: People sit on the flat part of a bench (merged 2026-12-25)
 
 - Seen as: in Ang Bangko ni Lolo the bench is too tall, and people sit in front of it or behind it like at a table.

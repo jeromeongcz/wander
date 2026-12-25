@@ -48,18 +48,20 @@ export function spaced(stage){
   return {...stage,actors:actors.map(({riding,...a})=>a),actions:(stage.actions??[]).map(a=>ends.has(a)?{...a,targetX:ends.get(a)}:a)};
 }
 
-// The widest each kind of small thing is drawn, against a character about 4.5 tall. Anything else is left as designed.
 // What lies flat on a table, in the languages the stories are written in.
-const papers=/receipt|notice|slip|statement|schedule|bills?\b|form\b|envelope|document|paper|letter|drawing|photo|papel|sulat|liham|resibo|guhit|litrato|larawan/i;
-const sizes=[[/helmet|\bhats?\b|salakot/i,1.3],[/match(es|box)|lighter/i,.6],[/candle/i,.6],[/feast|noche buena|platter|tray|bilao|lechon|cake/i,1.6],[/drawer|cash ?box|\btill\b|register/i,1.8],[/receipt|notice|slip|statement|schedule|bills?\b|form\b|envelope|document|paper/i,.85],[/\beggs?\b|cup|mug|phone|key|coin|money|note\b|letter|\btasa|telepono|^(mga )?barya|\bkendi/i,.75],[/plate|bowl|tin\b|lunch|box|book|ledger|pot\b|pan\b|bottle|jar|basket|bag|food|rice|bread|fruit|\bplato|\bbaso|mangkok|garapon|\bsupot|\blata\b|tinapay|pandesal|\bkanin\b|\bulam\b/i,1.05]];
+const papers=/receipt|notice|slip|statement|schedule|bills?\b|\bforms?\b|envelope|document|\breports?\b|\bulat\b|paper|letter|drawing|photo|papel|sulat|liham|resibo|guhit|litrato|larawan/i;
+// The widest and tallest each kind of small thing is drawn, against a character about 4.5 tall. Anything else is left as designed.
+const sizes=[[/helmet|\bhats?\b|salakot/i,1.3,1.3],[/match(es|box)|lighter/i,.6,.6],[/candle/i,.6,1],[/feast|noche buena|platter|tray|bilao|lechon|cake/i,1.6,1.6],[/drawer|cash ?box|\btill\b|register/i,1.8,1.8],[papers,.7,.95],[/phone|telepono/i,.45,.75],[/\beggs?\b|\bcups?\b|mug|\bkeys?\b|coin|money|note\b|\btasa|^(mga )?barya|\bkendi/i,.75,.9],[/plate|bowl|tin\b|lunch|box|book|ledger|pot\b|pan\b|bottle|jar|basket|\bbags?\b|handbag|food|rice|bread|fruit|\bplato|\bbaso|mangkok|garapon|\bsupot|\blata\b|tinapay|pandesal|\bkanin\b|\bulam\b/i,1.05,1.3]];
 // Never set on a table, only kept from being drawn as big as a person.
 const caps=[[/name ?tags?|badge|\bi\.?d\.? card|lanyard/i,.5],[/clock/i,1.5]];
 export const isWorn=model=>caps[0][0].test(model?.name??'');
 // The widest and tallest a design is drawn by the real size it gives. Designs made before sizes were asked for have none and stay as they were.
-const real={palm:[.6,.7],hand:[.85,1.4],table:[1.4,1.4],arms:[1.6,1.6]};
+const real={palm:[.6,.7],hand:[.75,.95],table:[1.2,1.2],arms:[1.6,1.6]};
 // With nobody in the picture the thing is the picture, and keeps its planned size.
 const sizeOf=(p,model)=>p.alone?undefined:model?.size;
-const goesOnTable=(p,model)=>sizes.some(([words])=>words.test(model?.name??''))||['palm','hand','table'].includes(sizeOf(p,model));
+// Paper decorations carried in both arms are not a sheet of paper.
+const named=(p,model)=>p.alone?undefined:sizes.find(([words])=>words.test(model?.name??'')&&!(words===papers&&['arms','big'].includes(model.size)));
+const goesOnTable=(p,model)=>!!named(p,model)||['palm','hand','table'].includes(sizeOf(p,model));
 const seats=/\b(chairs?|armchair|stool|bench|sofa|couch|seat|bed|upuan|bangko|bangkong|bangkito|silya|silyang|silyon|papag|kama)\b/i;
 /** Whether something planned to be sat on is under a person here, so they need no chair of their own. */
 export const onSeat=(x,things,models)=>!!seatUnder(x,things,models);
@@ -125,11 +127,11 @@ export function setDown(props,models,environment,{surface=null,people=[]}={}){
   const used=[];
   const indoor=['room','school'].includes(environment),resting=[];
   const out=props.map(p=>{
-    const model=models.find(m=>m.id===p.model),size=sizes.find(([words])=>words.test(model?.name??''));
+    const model=models.find(m=>m.id===p.model),size=named(p,model);
     const cap=!size&&model?.shapes.length&&caps.find(([words])=>words.test(model.name??''));
     if(cap){const b=model.shapes.map(boxOf);return {...p,scale:Math.min(p.scale,cap[1]/(Math.max(...b.map(x=>x[2]))-Math.min(...b.map(x=>x[0]))))};}
     // Whatever is held stays clear of the face, even when its design calls it big.
-    const most=size?[size[1],Infinity]:real[sizeOf(p,model)]??(sizeOf(p,model)&&p.holder?real.arms:null);
+    const asked=real[sizeOf(p,model)],most=size?[1,2].map(i=>Math.min(size[i],asked?.[i-1]??Infinity)):asked??(sizeOf(p,model)&&p.holder?real.arms:null);
     if(!most||!model.shapes.length)return p;
     const boxes=model.shapes.map(boxOf),lo=Math.min(...boxes.map(b=>b[0])),low=Math.min(...boxes.map(b=>b[1])),hi=Math.max(...boxes.map(b=>b[2])),high=Math.max(...boxes.map(b=>b[3]));
     const scale=Math.min(p.scale,most[0]/(hi-lo),most[1]/(high-low));

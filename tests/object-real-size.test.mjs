@@ -11,8 +11,17 @@ const put = (model, prop = {}, where = 'room') => { const p = setDown([{ model: 
 test('a phone with a name in any language is drawn hand-sized when its design says it is held in a hand', () => {
   for (const name of ['Lumang telepono ni Nanay', 'Gammel mobil', '電話']) {
     const p = put(box('a', name, 2.7, 4.9, 'hand'), { holder: 'marco' }, 'village');
-    assert.ok(p.w <= .86 && p.h <= 1.41, `${name}: ${p.w} x ${p.h}`);
+    assert.ok(p.w <= .76 && p.h <= .96, `${name}: ${p.w} x ${p.h}`);
   }
+});
+
+test('a phone and a report are small by their name too, however tall they were designed', () => {
+  for (const [name, size] of [['Telepono', 'hand'], ['Phone'], ['Unang ulat medikal', 'table'], ['Bagong ulat medikal', 'hand'], ['Medical report']]) {
+    const p = put(box('a', name, 1.8, 4.6, size), { holder: 'marco' });
+    assert.ok(p.w <= .76 && p.h <= .96, `${name}: ${p.w} x ${p.h}`);
+  }
+  assert.ok(put(box('a', 'Telepono', 1.8, 3.9, 'hand')).h <= .76, 'a phone is smaller than a sheet of paper');
+  assert.equal(put(box('a', 'Mga dekorasyong papel', 3.2, 1.8, 'arms')).w, 1.6, 'paper decorations are not a sheet of paper');
 });
 
 test('things used at a table are set on one, and a big box is only made carryable', () => {
@@ -31,9 +40,9 @@ test('whatever is held never hides a face, even when its design calls it big; fu
 test('a planned size that is already smaller is kept', () => assert.equal(put(box('a', 'Telepono', 1, 1, 'hand'), { scale: .2 }).scale, .2));
 
 test('designs made before keep their picture and their approval', () => {
-  const old = box('a', 'Telepono', 2.7, 4.9);
+  const old = box('a', 'Gammel mobil', 2.7, 4.9);
   assert.equal(put(old, { holder: 'marco' }).scale, 1);
-  assert.equal(designKey(cleanModels([old])[0]), designKey({ id: 'a', name: 'Telepono', shapes: old.shapes, category: 'object' }));
+  assert.equal(designKey(cleanModels([old])[0]), designKey({ id: 'a', name: 'Gammel mobil', shapes: old.shapes, category: 'object' }));
   assert.equal(cleanModels([{ ...old, size: 'enormous' }])[0].size, undefined);
   assert.equal(cleanModels([{ ...old, size: 'hand' }])[0].size, 'hand');
 });
