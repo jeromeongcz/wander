@@ -1,3 +1,13 @@
+## 2026-12-26: Audio Mixing also uses WAV files (merged 2026-12-26)
+
+- Seen as: a WAV added in Assets > Audio could not be found in Scene Production > Audio. Audio Mixing listed only MP3s and hid everything else without a word.
+- WAV files from Assets are listed and can be dropped or uploaded there too. A video still gives an MP3.
+- Finished audio of another type, such as FLAC or M4A, is named under the list with what to do: save it as MP3 or WAV.
+- Single spoken sentences come last in the list, and short voice samples stay out of it.
+- Checked: types; the placement tests with a WAV, also in the preview; the Audio Mixing browser test at phone size with a new one for WAV; the Audio Production tests that make no video.
+- Known: "the music is lowered while the voice speaks" (audio-production-mixing) fails now and then, on main too. A finished mix is still removing its working file for a moment, and a second mix started right then is refused.
+- Not checked: an exported video with a WAV in it. The export already takes WAV, which every voice line is. The one test that makes a video was left out.
+
 ## 2026-12-26: Lips follow the voice, less silence, and things are carried smoothly (merged 2026-12-26)
 
 - Seen as: in the finished videos lips move with no voice, scenes are longer than what is said in them, and things jump or hide while they are carried or put on a table.

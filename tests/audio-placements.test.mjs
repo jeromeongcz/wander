@@ -51,17 +51,17 @@ test('fades of awkward lengths always make a valid envelope',()=>{
   }
 });
 test('files are recognised by name when the browser does not know them',()=>{
-  assert.equal(mixMime({name:'Song.MP3',type:''}),'audio/mpeg');assert.equal(mixMime({name:'clip.mov',type:''}),'video/quicktime');assert.equal(mixMime({name:'x',type:'video/webm'}),'video/webm');assert.equal(mixMime({name:'a.wav',type:'audio/wav'}),null);
+  assert.equal(mixMime({name:'Song.MP3',type:''}),'audio/mpeg');assert.equal(mixMime({name:'clip.mov',type:''}),'video/quicktime');assert.equal(mixMime({name:'x',type:'video/webm'}),'video/webm');assert.equal(mixMime({name:'a.WAV',type:''}),'audio/wav');assert.equal(mixMime({name:'a.flac',type:'audio/flac'}),null);
 });
 
 const ff=(...args)=>execFileSync('ffmpeg',['-v','error','-y',...args]);
 const tone=(hz,from,seconds)=>`aevalsrc=0.5*sin(2*PI*${hz}*t)*gte(t\\,${from}):s=48000:d=${seconds}`;
-test('MP3s and videos go in, only MP3s are kept, and placements are saved, reused, protected and removed',{timeout:120_000},async t=>{
+test('MP3s, WAVs and videos go in, a video is kept as an MP3 only, and placements are saved, reused, protected and removed',{timeout:120_000},async t=>{
   const f=await stickProject(t,{shots:2}),work=await mkdtemp(join(tmpdir(),'mix-files-'));t.after(()=>rm(work,{recursive:true,force:true}));
   const at=name=>join(work,name),media=()=>readdir(join(f.dir,'media'));
   ff('-f','lavfi','-i',tone(440,0,6),'-c:a','libmp3lame',at('song.mp3'));
   ff('-f','lavfi','-i','color=c=red:s=64x64:d=3','-f','lavfi','-i',tone(660,0,3),'-shortest','-c:v','libx264','-c:a','aac',at('clip.mp4'));
-  ff('-f','lavfi','-i','color=c=red:s=64x64:d=1','-c:v','libx264',at('silent.mp4'));ff('-f','lavfi','-i',tone(440,0,1),at('a.wav'));
+  ff('-f','lavfi','-i','color=c=red:s=64x64:d=1','-c:v','libx264',at('silent.mp4'));ff('-f','lavfi','-i',tone(440,0,3),at('a.wav'));ff('-f','lavfi','-i',tone(440,0,1),at('a.flac'));
   const send=async(name,type,query='?for=mixing')=>{const r=await fetch(f.url+'/api/audio-production/library'+query,{method:'POST',headers:{'x-wanderer':'1','content-type':type,'x-file-name':encodeURIComponent(name)},body:readFileSync(at(name))});return {status:r.status,body:await r.json()};};
   const song=await send('song.mp3','audio/mpeg');assert.equal(song.status,201);assert.equal(song.body.mime,'audio/mpeg');assert.ok(Math.abs(song.body.duration-6)<.1);
   const again=await send('song.mp3','audio/mpeg');assert.equal(again.status,201);assert.equal(again.body.id,song.body.id);assert.equal(again.body.existing,true);
@@ -69,7 +69,9 @@ test('MP3s and videos go in, only MP3s are kept, and placements are saved, reuse
   assert.equal(clip.body.mime,'audio/mpeg');assert.equal(clip.body.name,'clip.mp3');assert.equal(clip.body.kind,'audio');assert.ok(Math.abs(clip.body.duration-3)<.15);
   assert.deepEqual((await media()).filter(x=>!before.includes(x)),[clip.body.id],'only the MP3 was added: no video, no temporary file');
   assert.equal(JSON.parse(execFileSync('ffprobe',['-v','error','-show_streams','-of','json',join(f.dir,'media',clip.body.id)])).streams.map(s=>s.codec_name).join(),'mp3');
-  const silent=await send('silent.mp4','video/mp4');assert.equal(silent.status,422);assert.match(silent.body.error,/no audio track/);assert.equal((await send('a.wav','audio/wav')).status,415);
+  const silent=await send('silent.mp4','video/mp4');assert.equal(silent.status,422);assert.match(silent.body.error,/no audio track/);assert.match((await send('a.flac','audio/flac')).body.error,/Use an MP3 or WAV/);
+  // A WAV added in Assets is the same file here, and it can be placed like an MP3.
+  const wav=await send('a.wav','audio/wav','');assert.equal(wav.status,201);assert.equal((await send('a.wav','audio/wav')).body.id,wav.body.id);
   assert.deepEqual((await media()).filter(x=>x.includes('part')),[]);
   assert.equal((await send('clip.mp4','video/mp4','')).body.kind,'video','the library in Assets still keeps videos');
   const peaks=await f.ok(`/audio-production/library/${song.body.id}/peaks`);assert.equal(peaks.peaks.length,1200);assert.ok(Math.max(...peaks.peaks)>.4);
@@ -77,7 +79,9 @@ test('MP3s and videos go in, only MP3s are kept, and placements are saved, reuse
   const base=`/projects/${f.id}/sequences`,sheet=()=>f.ok(base),s0=await sheet(),[q1,q2]=s0.shots;assert.deepEqual(s0.placements,[]);
   const save=(more,status=200)=>f.ok(base+'/audio-placement',{scope:'shot',sceneId:q1.sceneId,shotId:q1.id,assetId:song.body.id,start:.5,sourceStart:1,sourceEnd:3,gain:.5,fadeIn:.2,fadeOut:.3,...more},status);
   const one=await save();await save({start:1,assetId:clip.body.id,sourceStart:0,sourceEnd:2.5});await save({scope:'scene',shotId:null,start:2,sourceStart:0,sourceEnd:5});await save({scope:'all',sceneId:null,shotId:null,start:0,sourceStart:0,sourceEnd:6});
-  assert.match((await save({sourceEnd:6},400)).error,/past the end of its shot/);assert.match((await save({fadeIn:3},400)).error,/fades/);assert.equal((await save({assetId:'nope'},404)).error,'Choose an MP3 from your assets.');
+  const spoken=await save({assetId:wav.body.id,sourceStart:0,sourceEnd:2});
+  const played=await f.ok(base+'/preview',{all:true,visualOnly:true});assert.ok(JSON.stringify(played).includes(wav.body.id),'the preview plays the WAV');await f.ok(base+'/audio-placement-remove',{id:spoken.id});
+  assert.match((await save({sourceEnd:6},400)).error,/past the end of its shot/);assert.match((await save({fadeIn:3},400)).error,/fades/);assert.equal((await save({assetId:'nope'},404)).error,'Choose an MP3 or WAV from your assets.');
   const listed=(await sheet()).placements;assert.equal(listed.length,4);assert.ok(listed.every(p=>!p.problems.length));assert.equal(new Set(listed.map(p=>p.assetId)).size,2,'one file is used by three placements');
   const row=listed.find(p=>p.id===one.id);await save({id:row.id,revision:row.revision,start:1.25});assert.equal((await save({id:row.id,revision:row.revision},409)).error.includes('changed somewhere else'),true);
 

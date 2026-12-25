@@ -32,10 +32,10 @@ for(const iphone of [false,true])test('music is uploaded, dropped, trimmed on it
 
   await card.getByRole('button',{name:'Add / upload music'}).click();
   const picker=page.getByRole('dialog',{name:'Add music'});await picker.getByText('None yet. Upload one above.').waitFor();
-  await picker.getByLabel('Choose MP3 or video files').setInputFiles([at('Gitara.mp3'),at('Kasal.mp4')]);
+  await picker.getByLabel('Choose audio or video files').setInputFiles([at('Gitara.mp3'),at('Kasal.mp4')]);
   await picker.getByText('Saved as an MP3. The video was removed.').waitFor();
   const bytes=(await readFile(at('Kampana.mp3'))).toString('base64'),data=await page.evaluateHandle(b=>{const d=new DataTransfer(),raw=Uint8Array.from(atob(b),c=>c.charCodeAt(0));d.items.add(new File([raw],'Kampana.mp3',{type:'audio/mpeg'}));d.items.add(new File(['x'],'notes.txt',{type:'text/plain'}));return d;},bytes);
-  await picker.locator('.mix-drop').dispatchEvent('drop',{dataTransfer:data});await picker.getByRole('button',{name:'Use Kampana.mp3',exact:true}).waitFor();await picker.getByText('Use an MP3, or an MP4, MOV or WebM video.').waitFor();
+  await picker.locator('.mix-drop').dispatchEvent('drop',{dataTransfer:data});await picker.getByRole('button',{name:'Use Kampana.mp3',exact:true}).waitFor();await picker.getByText('Use an MP3 or WAV, or an MP4, MOV or WebM video.').waitFor();
   assert.equal(await picker.getByRole('button',{name:/ from Assets$/}).count(),3);await shot('picker');
   // Trimming a song here keeps the part as another MP3, ready to use.
   await picker.getByRole('button',{name:'Trim Kampana.mp3'}).click();const cut=page.getByRole('dialog',{name:'Trim Kampana.mp3'});await cut.getByLabel('To',{exact:true}).fill('0:02');await cut.getByLabel('To',{exact:true}).blur();
@@ -127,4 +127,21 @@ for(const iphone of [false,true])test('music is uploaded, dropped, trimmed on it
   const [tag]=await f.ok('/music-tags');assert.deepEqual([tag.moods,tag.filipino],[['christmas'],true]);assert.equal((await f.call('/assets/'+tag.assetId+'/music',{moods:['loud']})).status,400);await shot('song');
   await song.getByRole('button',{name:'Christmas'}).click();await song.getByRole('button',{name:'Filipino song'}).waitFor({state:'detached'});assert.deepEqual(await f.ok('/music-tags'),[]);
   assert.deepEqual(errors,[]);
+});
+
+test('a WAV added in Assets is listed in Audio Mixing and can be used; other types say why not',{timeout:120_000},async t=>{
+  const work=await mkdtemp(join(tmpdir(),'mix-wav-')),at=name=>join(work,name);t.after(()=>rm(work,{recursive:true,force:true}));
+  execFileSync('ffmpeg',['-v','error','-y','-f','lavfi','-i','sine=f=330:d=6',at('Pahintulot.wav')]);execFileSync('ffmpeg',['-v','error','-y','-f','lavfi','-i','sine=f=440:d=2',at('Tugtog.flac')]);
+  const f=await stickProject(t,{shots:2}),browser=await chromium.launch({executablePath:process.env.WANDERER_BROWSER,args:['--no-sandbox']});t.after(()=>browser.close());
+  for(const [name,type] of [['Pahintulot.wav','audio/wav'],['Tugtog.flac','audio/flac']])assert.equal((await fetch(f.url+'/api/audio-production/library',{method:'POST',headers:{'x-wanderer':'1','content-type':type,'x-file-name':name},body:await readFile(at(name))})).status,201);
+  const page=await browser.newPage({viewport:{width:390,height:844}}),errors=[];page.on('pageerror',e=>errors.push(e.message));page.setDefaultTimeout(20_000);
+  await page.goto(f.url+'/#project='+f.id,{waitUntil:'domcontentloaded'});
+  await page.getByRole('navigation',{name:'Production steps'}).getByRole('button',{name:/Scene Production/}).click();
+  await page.getByRole('group',{name:'Production workspaces'}).getByRole('button',{name:'Audio',exact:true}).click();
+  const card=page.locator('details.audio-mixing');await card.waitFor();if(!await card.evaluate(e=>e.open))await card.locator('summary').click();
+  await card.getByRole('button',{name:'Add / upload music'}).click();
+  const picker=page.getByRole('dialog',{name:'Add music'}),use=picker.getByRole('button',{name:'Use Pahintulot.wav from Assets'});await use.waitFor();
+  await picker.getByText('Not usable here: Tugtog.flac. Save it as MP3 or WAV and add it above.').waitFor();if(process.env.ACCEPT_OUT)await page.screenshot({path:process.env.ACCEPT_OUT+'/mix-wav.png'});
+  await use.click();const clip=page.getByRole('dialog',{name:'Choose the part to use'});await clip.getByRole('img',{name:'Waveform of Pahintulot.wav'}).waitFor();await clip.getByRole('button',{name:'Apply'}).click();await clip.waitFor({state:'detached'});
+  await card.locator('.mix-list>li').filter({hasText:'Pahintulot.wav'}).waitFor();assert.equal((await f.ok(`/projects/${f.id}/sequences`)).placements[0].problems.length,0);assert.deepEqual(errors,[]);
 });

@@ -336,7 +336,7 @@ export function createAudioLibrary({ store, media, publish = () => {}, dependenc
     },
 
     /** Stream the body to a temporary file, check it, and store it. The saved bytes are never changed afterwards. */
-    async upload({ name, size, stream, contentType, onlyMp3 = false }) {
+    async upload({ name, size, stream, contentType, forMixing = false }) {
       const limits = getLimits();
       if (typeof name !== 'string' || !name.trim() || name.length > 200) fail(400, 'Use a file name of 1 to 200 characters.');
       if (typeof contentType !== 'string' || !/^(audio|video)\//.test(contentType)) fail(415, 'Choose an audio or video file.');
@@ -353,7 +353,7 @@ export function createAudioLibrary({ store, media, publish = () => {}, dependenc
         sniffed = sniffMedia(head);
         if (!sniffed) fail(415, 'This is not a WAV, MP3, FLAC, OGG, M4A, MP4, MOV or WebM file.');
         const cap = sniffed.video ? limits.videoMaxBytes : limits.audioMaxBytes;
-        if (onlyMp3 && !sniffed.video && sniffed.mime !== 'audio/mpeg') fail(415, 'Use an MP3, or a video (MP4, MOV or WebM) to take the sound from.');
+        if (forMixing && !sniffed.video && !['audio/mpeg', 'audio/wav'].includes(sniffed.mime)) fail(415, 'Use an MP3 or WAV, or a video (MP4, MOV or WebM) to take the sound from.');
         if (size > cap) fail(413, `This ${sniffed.video ? 'video' : 'recording'} is larger than the ${megabytes(cap)} limit. You can raise the limit if this computer has the space.`);
       };
       try {
@@ -374,9 +374,9 @@ export function createAudioLibrary({ store, media, publish = () => {}, dependenc
         if (!sniffed) checkKind();
         const sha = hash.digest('hex');
         const duplicate = get('SELECT a.id, a.name FROM audio_library l JOIN assets a ON a.id=l.id WHERE l.sha256=? AND l.source_id IS NULL', sha);
-        // The same MP3 again is not a mistake here: it is the asset the person means.
-        if (duplicate && onlyMp3 && !sniffed.video) { endJob(jobId, 'completed', 'Already saved', null, size); return { ...view(row(duplicate.id)), existing: true }; }
-        if (duplicate && !onlyMp3) fail(409, `This exact file is already in the library as “${duplicate.name}”.`);
+        // The same file again is not a mistake here: it is the asset the person means.
+        if (duplicate && forMixing && !sniffed.video) { endJob(jobId, 'completed', 'Already saved', null, size); return { ...view(row(duplicate.id)), existing: true }; }
+        if (duplicate && !forMixing) fail(409, `This exact file is already in the library as “${duplicate.name}”.`);
         const info = await probeFile(temp), streams = info.streams ?? [];
         const audio = streams.find(s => s.codec_type === 'audio');
         const picture = streams.find(s => s.codec_type === 'video' && !s.disposition?.attached_pic);
@@ -385,7 +385,7 @@ export function createAudioLibrary({ store, media, publish = () => {}, dependenc
         if (!Number.isFinite(duration) || duration <= 0) fail(422, 'The file has no readable audio.');
         if (duration > limits.maxDurationSeconds) fail(422, `This file is ${lengthText(duration)} long. The limit is ${lengthText(limits.maxDurationSeconds)}.`);
         const video = sniffed.video && !!picture;
-        if (onlyMp3 && sniffed.video) {
+        if (forMixing && sniffed.video) {
           // Only the sound is kept. The video stays a temporary file and is removed below, whatever happens.
           const from = join(media, randomUUID() + '.part'), stop = new AbortController();
           await rename(temp, from); taking = stop;
