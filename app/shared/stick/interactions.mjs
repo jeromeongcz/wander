@@ -8,7 +8,6 @@ export function interact(poses,actions,t,holders){
   for(const action of actions.filter(a=>together.has(a.kind)).sort((a,b)=>a.start-b.start)){
     const one=find(action.subject),otherId=action.kind==='look'?action.at:action.with,other=find(otherId);
     if(!one||!other)throw new Error(`${action.kind}: there is no character "${one?otherId:action.subject}" in this shot.`);
-    if(action.kind!=='look'&&Math.abs(one.actor.x-other.actor.x)>7)throw new Error(`${action.kind}: ${action.subject} and ${otherId} are too far apart.`);
     if(t<action.start)continue;
     const p=clamp((t-action.start)/action.duration),active=t<action.start+action.duration,toward=Math.sign(other.x-one.x)||1;
     if(action.kind==='look'){
