@@ -15,6 +15,7 @@ export const coverage3d={
   props:'a 3D model when one exists, else a flat cut-out of the 2D picture',
   objects:'a 3D model when one exists, else a flat cut-out; riders sit at their seat offsets',
   camera:'supported: static, track, pan and zoom as a perspective camera',shot:'supported: wide, medium, close and shoulder',
+  matchView:'the same drawing as 2D, from the viewpoint of the reference',viewAsked:'not drawn: it marks the shot for review',floor:'not drawn: it chooses the sound of footsteps',
   time:'light colour',life:'ambient motion',
   effect:'weather and similar as particles and fog; until drawn, a warning "effect X not drawn in 3D"',
   transition:'the 2D overlay after the 3D frame is copied',comic:'the 2D overlay after the 3D frame is copied',

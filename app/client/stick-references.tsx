@@ -1,6 +1,8 @@
 import { Popup } from './popup.tsx';
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { Check, Package, Sparkles } from 'lucide-react';
+import { Box, Check, Package, Sparkles } from 'lucide-react';
+import { PlaceViews } from './place-views.tsx';
+import type { PlaceView } from '../shared/stick/views.mjs';
 import type { Draft } from '../shared/creative.ts';
 import { drawReference } from './reference-picture.ts';
 import { designKey, inShots, settingOf } from '../shared/stick/designs.mjs';
@@ -37,12 +39,14 @@ export function StickPreview({kind,designs,id,style,label,width=320,setting,form
   useEffect(()=>{
     const context=canvas.current?.getContext('2d');
     if(!context)return;
-    try{drawReference(context,width,heightOf(width,format),{kind,id,designs,style,setting});setFailed('');}
+    // A place with a reference view is shown from there, since that is what is approved with it.
+    const view=kind==='place'&&(designs.models as {id:string;views?:object[]}[]).find(m=>m.id===id)?.views?.length;
+    try{drawReference(context,width,heightOf(width,format),{kind,id,designs,style,setting:view?{environment:'room',...setting,matchView:{}}:setting});setFailed('');}
     catch(e){setFailed(e instanceof Error?e.message:'This reference could not be drawn.');}
   },[kind,designs,id,style,format,JSON.stringify(setting)]);
   return <><canvas ref={canvas} width={width} height={heightOf(width,format)} role="img" aria-label={label+' reference'} style={fit?{width:'auto',height:'auto',maxWidth:'100%',maxHeight:'calc(100dvh - 160px)',borderRadius:8}:{maxWidth:'100%',borderRadius:8}}/>{failed&&<p className="message" role="alert">{failed}</p>}</>;
 }
-export function StickReferences({draft,change,style,design,projectId,designing,format}:{format?:string;designing?:{running:string[];queued:string[]};projectId:string;draft:Draft;change:(next:Draft)=>void;style:string;design:(ids:string[],instruction:string,fresh?:boolean)=>void}){
+export function StickReferences({draft,change,style,design,projectId,designing,format}:{format?:string;designing?:{running:string[];queued:string[]};projectId:string;draft:Draft;change:(next:Draft)=>void;style:string;design:(ids:string[],instruction:string,fresh?:boolean,view?:boolean)=>void}){
   const [notes,setNotes]=useState<Record<string,string>>({});
   const targets=[
     ...draft.characters.flatMap(c=>c.identity?[{id:c.identity.id,name:c.name,kind:'character' as Kind}]:[]),
@@ -57,7 +61,7 @@ export function StickReferences({draft,change,style,design,projectId,designing,f
   const stock=draft.characters.filter(c=>c.identity&&!designs.characters.some(d=>(d as Design).id===c.identity!.id)&&designs.looks?.[c.identity.id]===undefined);
   const effects=designs.effects as {id:string;name:string;kind:string}[];
   const found=(id:string):Design|undefined=>[...designs.characters,...designs.models,...effects].find(d=>d.id===id);
-  const [busy,setBusy]=useState(''),[message,setMessage]=useState(''),[enlarged,setEnlarged]=useState(''),[picking,setPicking]=useState(''),[tab,setTab]=useState(''),[library,setLibrary]=useState<Saved[]|null>(null);
+  const [busy,setBusy]=useState(''),[message,setMessage]=useState(''),[enlarged,setEnlarged]=useState(''),[picking,setPicking]=useState(''),[viewing,setViewing]=useState(''),[tab,setTab]=useState(''),[library,setLibrary]=useState<Saved[]|null>(null);
   const save=(id:string,name:string)=>void runLifecycle({begin:()=>{setBusy('Saving '+name+' to the library');setMessage('');},fail:setMessage,end:()=>setBusy('')},async()=>{
     await request('/stick-library',{projectId,designId:id});
     setMessage(name+' saved to the library, as last saved in the plan.');
@@ -123,6 +127,7 @@ export function StickReferences({draft,change,style,design,projectId,designing,f
           {current&&!!notes[t.id]?.trim()&&<button type="button" className="ai-button" title="Keeps this drawing and changes the detail you name" disabled={!!waiting(t.id)} onClick={()=>design([t.id],notes[t.id]!.trim())}><Sparkles size={15}/> Adjust</button>}
           {current&&<button type="button" className={approved?'subtle':'primary'} onClick={()=>approve(t.id,approved?null:designKey(current))}><Check size={15}/> {approved?'Revoke':'Approve'}</button>}
           {current&&<button type="button" disabled={!!busy} onClick={()=>save(t.id,t.name)}>Save to library</button>}
+          {t.kind==='place'&&current&&<button type="button" aria-label={'Reference view of '+t.name} onClick={()=>setViewing(t.id)}><Box size={15}/> {(current as {views?:object[]}).views?.length?'Check reference view':'Add reference view'}</button>}
           {t.kind!=='effect'&&<button type="button" aria-label={(t.kind==='place'?'Choose environment for ':'Choose for ')+t.name} onClick={()=>openPicker(t.id)}><Package size={15}/> {t.kind==='place'?'Choose environment':'Choose'}</button>}
           {t.kind==='effect'&&<button type="button" className="subtle" onClick={()=>removeEffect(t.id)}>Remove</button>}
         </div>
@@ -146,6 +151,9 @@ export function StickReferences({draft,change,style,design,projectId,designing,f
           <strong>{item.name}</strong><div className="ref-actions"><button type="button" aria-label={'Use saved '+item.name} onClick={()=>give(t,{design:item.design})}>Use</button></div></div>)}</div>}
       </Popup>;
     })}
+    {targets.filter(t=>t.id===viewing).map(t=>{const model=found(t.id) as {id:string;name?:string;views?:PlaceView[]}|undefined;
+      return model&&<PlaceViews key={t.id} model={{...model,name:t.name}} style={style} designs={shownDesigns} busy={!!waiting(t.id)} draw={()=>{setViewing('');design([t.id],'',false,true);}} close={()=>setViewing('')}
+        save={views=>{const {[t.id]:_,...approved}=designs.approved,{views:_old,...rest}=model;change({...draft,stickDesigns:{...designs,approved,models:designs.models.map(m=>(m as Design).id===t.id?{...rest,...(views.length?{views}:{})}:m)}});}}/>;})}
     {targets.concat(effects.map(e=>({id:e.id,name:e.name,kind:'effect' as Kind}))).filter(t=>t.id===enlarged).map(t=><Popup key={t.id} title={t.name} onClose={()=>setEnlarged('')}>
       <div className="ref-large"><StickPreview kind={t.kind} designs={shownDesigns} id={t.id} style={style} label={t.name} width={1280} format={format} fit setting={settingOf(draft,t.id)}/></div>
     </Popup>)}

@@ -1,6 +1,7 @@
 /** Where the faces of a drawn shot are on screen, in a flat picture or a 3D world. Nothing is drawn. */
 import {buildStage} from './build.mjs';
 import {framedView} from './view.mjs';
+import {viewOf} from './views.mjs';
 import {worldOf} from '../stick3d/looks.mjs';
 import {depthAt,layout3d,WORLD_SCALE as S} from '../stick3d/layout.mjs';
 import {stageCamera} from '../stick3d/stage-camera.mjs';
@@ -15,7 +16,7 @@ const cross=(a,b)=>[a[1]*b[2]-a[2]*b[1],a[2]*b[0]-a[0]*b[2],a[0]*b[1]-a[1]*b[0]]
 
 export function facesOnScreen(stick,seconds,time,w,h,camera){
   const {stage,designs,style}=stick,speech=stick.speech;
-  if(!worldOf(stick.world3d)){
+  if(viewOf(stage,designs)||!worldOf(stick.world3d)){
     const {view,faces}=buildStage(stage,designs,style,time,seconds,speech,w,h,false,'faces'),framed=framedView(view,camera,time,w,h);
     return faces.map(face=>faceBox(face,framed,w,h));
   }

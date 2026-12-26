@@ -1,3 +1,14 @@
+## 2026-12-26: Match reference view (merged 2026-12-26)
+
+- An approved sala seen from a corner came back as a straight-on wall with the furniture in a row. The cause: a place could only be saved as flat shapes on one wall, with nothing about the viewpoint, the corner or the depth, and the camera then framed the people.
+- A place can now also have a reference view: the walls and their corner, eye level, floor, doorways, furniture with its depth, and spots where people stand or sit. The AI draws it from the place's description or from the one photo it may look at (References > Add reference view). A person can correct every point, and must approve it.
+- Each shot has “Match reference view”, off unless chosen. The camera then stays where the reference was seen from, people stand in the room at the right size and depth, and a framing preview shows what 9:16 keeps. The picture and everybody in it can be moved, and the app names anything important that is cut off.
+- Scene planning knows the approved views and can match them. A shot that needs a side of the room no view shows is marked for review; nothing is invented.
+- The room is one drawing for 2D and 3D, used by the editor, the preview and the export. Projects, shots and designs without a view are drawn and approved as before.
+- Eight saved places in Assets get a reference view, each approved by the user: the four of Asul na bahay and the four of Lumang bahay. They show only what the reference pictures show; wide videos get plain walls at the sides.
+- A project's plan may now be 9 MB when it is saved. The old limit of 650 KB was nearly reached by one project, and a few places with views would have made saving fail.
+- Limits: a matched shot has a still camera. A new angle needs another reference view, up to four per place. The photo itself is still never put in a video.
+
 ## 2026-12-26: The chosen resolution is remembered (merged 2026-12-26)
 
 - Video settings went back to 1080p after a page reload. Each project now keeps the resolution chosen for it, in the browser it was chosen in, like the intro and outro titles. A project without a choice still starts at 1080p.

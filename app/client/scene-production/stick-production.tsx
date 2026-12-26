@@ -18,6 +18,7 @@ import {ProductionChecklist} from './production-checklist.tsx';
 import {ShotApproval} from './shot-approval.tsx';
 import {PlanNotesCard} from './plan-notes-card.tsx';
 import {StickStageEditor,type Stage} from './stick-stage-editor.tsx';
+import type {Drawn} from './match-view.tsx';
 import {shotLabel,type Preview} from './production-types.ts';
 import {stickTabs,type Production} from './use-production.ts';
 
@@ -82,12 +83,13 @@ export function StickProduction({production,references}:{production:Production;r
     {play.error?<div role="alert"><p className="error">{play.error}</p><button type="button" onClick={()=>void load()}>Retry preview</button></div>
       :edited.data&&play.key===key?<SequencePlayer data={reviewing?play.data!:shown!} format={project.format} seek={tab==='Captions'?timelineSeek:undefined} title={showWhole?'Scene Preview':'Shot Preview'} download={tab==='Motion & Animation'}/>:<Progress label="Loading preview"/>}
   </div>;
+  const drawnOf=(id:string)=>(play.data?.shots.find(q=>q.id===id) as {stick?:Drawn}|undefined)?.stick;
   const actionsIn=(stage:unknown)=>(stage as {actions?:unknown[]}|undefined)?.actions?.length??0;
   const counted=(n:number,word:string)=>n+' '+word+(n===1?'':'s');
   const foldHead=(over:string,title:string,meta:string)=><><span><small>{over}</small><strong>{title}</strong><small>{meta}</small></span><ChevronDown size={24} aria-hidden="true"/></>;
   const shotFold=(q:(typeof inScene)[number])=><details key={q.id} className="stage-fold stage-shot">
     <summary>{foldHead(shotLabel(sheet,q.id),q.title,q.seconds+'s · '+counted(actionsIn(q.stage),'action'))}</summary>
-    <StickStageEditor production={production} shot={q} onPreview={preview_}/></details>;
+    <StickStageEditor production={production} shot={q} onPreview={preview_} drawn={drawnOf(q.id)}/></details>;
   const undesigned=drawsPeople(sheet.renderingStyle??'')?[]:((current?.stage as {actors?:{id:string}[]}|undefined)?.actors??[]).filter(a=>!sheet.stickDesigns?.characters.some(c=>(c as {id:string}).id===a.id)&&sheet.stickDesigns?.looks?.[a.id]===undefined).map(a=>sheet.stickCast?.find(c=>c.id===a.id)?.name??a.id);
 
   return <div className="production-main"><ProductionChecklist production={production}/><div className="scene-production scene-production-v2">
@@ -114,7 +116,7 @@ export function StickProduction({production,references}:{production:Production;r
         <h3>{picked||tab==='References'?shotLabel(sheet,current.id)+' · '+current.title:(scene?current.sceneTitle:'All scenes')+' · '+inScene.length+' shots'}</h3>
         {readyKey&&<button ref={reviewButton} type="button" className="primary" onClick={()=>setOpenKey(readyKey)}>Review and approve {picked?'this shot':shotLabel(sheet,current.id)}</button>}
         {tab==='References'&&(references?<ProductionReferences project={project} desk={references} style={sheet.renderingStyle??'Bold Line Stickman'} online={online}/>:<Progress label="Loading references"/>)}
-        {tab==='Motion & Animation'&&<>{!reviewing&&player}{!picked&&<PlanNotesCard production={production}/>}{picked?<StickStageEditor key={picked.id} production={production} shot={picked} onPreview={preview_} openActions/>
+        {tab==='Motion & Animation'&&<>{!reviewing&&player}{!picked&&<PlanNotesCard production={production}/>}{picked?<StickStageEditor key={picked.id} production={production} shot={picked} onPreview={preview_} drawn={drawnOf(picked.id)} openActions/>
             :scene?inScene.map(shotFold)
             :[...new Set(inScene.map(q=>q.sceneId))].map((id,at)=>{const own=inScene.filter(q=>q.sceneId===id);
               return <details key={id} className="stage-fold stage-scene"><summary>{foldHead('Scene '+(at+1),own[0]!.sceneTitle,own.reduce((n,q)=>n+q.seconds,0)+'s · '+counted(own.length,'shot')+' · '+counted(own.reduce((n,q)=>n+actionsIn(q.stage),0),'action'))}</summary>

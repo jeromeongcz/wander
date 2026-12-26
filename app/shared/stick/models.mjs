@@ -1,4 +1,5 @@
 import {characterTypes} from './movements.mjs';
+import {cleanViews} from './views.mjs';
 // AI-made objects and settings: flat shapes as data, drawn with three.js. Never code.
 // Invalid shapes, models and placements are dropped: they are cosmetic and must not lose a whole plan.
 const ambientKinds=['sway','ripple','drift','flicker','smoke','spin','bob'],types=['rect','ellipse','line','polygon','text'],minimum={rect:4,ellipse:4,line:4,polygon:6,text:4};
@@ -15,7 +16,7 @@ function cleanShapes(input){
   if(text==='')return [];
   if(text)points=points.slice(0,4);
   points=points.slice(0,points.length-points.length%2).map(n=>clamp(n,-20,20,0));
-  return [{type:s.type,color:s.color,points,width:clamp(s.width,.02,2,.1),glow:s.glow===true,...(text?{text}:{}),...(ambientKinds.includes(s.ambient)?{ambient:s.ambient}:{}),...(s.depth>0?{depth:clamp(s.depth,0,1,0)}:{})}];
+  return [{type:s.type,color:s.color,points,width:clamp(s.width,.02,2,.1),glow:s.glow===true,...(text?{text}:{}),...(ambientKinds.includes(s.ambient)?{ambient:s.ambient}:{}),...(s.depth>0?{depth:clamp(s.depth,0,1,0)}:{}),...(s.plain===true?{plain:true}:{})}];
  });
 }
 // A character design is dropped whole when it has no head or torso; the built-in figure is used instead.
@@ -58,7 +59,10 @@ export function cleanModels(input){
   if(!shapes.length)return [];
   const parts=list(m.parts,8).flatMap(p=>{const moving=cleanShapes(p?.shapes),pivot=list(p?.pivot,2);return moving.length&&pivot.length===2&&spins.includes(p.spin)?[{shapes:around(moving,pivot.map(n=>clamp(n,-20,20,0))),pivot:pivot.map(n=>clamp(n,-20,20,0)),spin:p.spin}]:[]});
   const seats=list(m.seats,6).filter(s=>Array.isArray(s)&&s.length===2&&s.every(Number.isFinite)).map(s=>s.map(n=>clamp(n,-20,20,0)));
-  seen.add(id);return [{id,name:name(m.name)||id,shapes,...(objectCategories.includes(m.category)?{category:m.category}:{}),...(realSizes.includes(m.size)?{size:m.size}:{}),...(parts.length?{parts}:{}),...(seats.length?{seats}:{}),...(m.photo===true?{photo:true}:{})}];
+  const views=cleanViews(m.views,cleanShapes);
+  seen.add(id);return [{id,name:name(m.name)||id,shapes,...(objectCategories.includes(m.category)?{category:m.category}:{}),...(realSizes.includes(m.size)?{size:m.size}:{}),...(parts.length?{parts}:{}),...(seats.length?{seats}:{}),...(m.photo===true?{photo:true}:{}),
+   // How the place looks from where its reference was seen. Left out without one, so older approvals stand.
+   ...(views.length?{views}:{})}];
  });
 }
 export const propMotions=['none','bob','sway','move','flicker','appear'];

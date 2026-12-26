@@ -12,17 +12,19 @@ import {worldWarnings} from '../../shared/stick3d/world.mjs';
 import {layout3d} from '../../shared/stick3d/layout.mjs';
 import {worldOf} from '../../shared/stick3d/looks.mjs';
 import {StickInsertsEditor,type InsertReview} from './stick-inserts-editor.tsx';
+import {MatchView,type Drawn} from './match-view.tsx';
+import {viewOf,type Match} from '../../shared/stick/views.mjs';
 import type {Production} from './use-production.ts';
 import './stick-stage-editor.css';
 
 type Action={subject:string;kind:string;start:number;duration:number;targetX?:number;targetDepth?:number;object?:string;camera?:string;shot?:string};
-export type Stage={environment:string;effect:string;camera:string;shot?:string;time?:string;place?:string;floor?:string;homeView?:string;crowd?:{count:number;activity:string};actors:{id:string;x:number;depth?:number;scale?:number;fixed?:boolean}[];view3d?:{angle?:number;height?:number;distance?:number;fov?:number};inserts?:never[];auto?:boolean;actions:Action[];objects?:{id:string}[];props?:{model:string;side?:string}[]};
+export type Stage={environment:string;effect:string;camera:string;shot?:string;time?:string;place?:string;floor?:string;homeView?:string;crowd?:{count:number;activity:string};actors:{id:string;x:number;depth?:number;scale?:number;fixed?:boolean}[];view3d?:{angle?:number;height?:number;distance?:number;fov?:number};inserts?:never[];auto?:boolean;matchView?:Match;viewAsked?:string;actions:Action[];objects?:{id:string}[];props?:{model:string;side?:string}[]};
 const travels=['walk','run','drive','sail'];
 const title=(text:string)=>text.charAt(0).toUpperCase()+text.slice(1);
 const sameAsShot=(text:string)=>text?title(text):'Same as shot';
 
 /** Location, camera, effect, positions and actions of one drawn shot. Every change is previewed at once; the server checks it on save. */
-export function StickStageEditor({production,shot,onPreview,openActions=false}:{openActions?:boolean;production:Production;shot:{id:string;seconds:number;stage?:unknown;stageEdited?:boolean;insertReview?:InsertReview};onPreview:(id:string,stage:Stage|null)=>void}){
+export function StickStageEditor({production,shot,onPreview,openActions=false,drawn}:{openActions?:boolean;/** The loaded preview of this shot: how its people look and what they say. */drawn?:Drawn;production:Production;shot:{id:string;seconds:number;stage?:unknown;stageEdited?:boolean;insertReview?:InsertReview};onPreview:(id:string,stage:Stage|null)=>void}){
   const {sheet,act,busy}=production;
   const saved=JSON.stringify(shot.stage);
   const [stage,setStage]=useState<Stage>(()=>JSON.parse(saved));
@@ -38,7 +40,7 @@ export function StickStageEditor({production,shot,onPreview,openActions=false}:{
   // The positions as drawn: people planned too close are shown moved apart until one is set by hand.
   const shown=spaced(stage).actors;
   // Only with a 3D world on: depth, the camera's own settings, and what the world cannot draw as asked.
-  const world=worldOf(sheet?.world3d);
+  const matched=viewOf(stage,sheet?.stickDesigns),world=matched?null:worldOf(sheet?.world3d);
   const layout=world?layout3d(stage,{seconds:shot.seconds}):null;
   const warnings=world?worldWarnings({stage,world3d:sheet?.world3d} as never,shot.seconds):[];
   let refusal='';
@@ -58,16 +60,16 @@ export function StickStageEditor({production,shot,onPreview,openActions=false}:{
       <h4><MapPin size={16} aria-hidden="true"/>Scene</h4>
       <div className="stage-fields">
         {/* A designed room belongs to the planned location, so choosing another one leaves it behind. */}
-        {select('Location',stage.environment,environments,environment=>{const {place,...rest}=stage,planned=JSON.parse(saved) as Stage;
+        {select('Location',stage.environment,environments,environment=>{const {place,matchView:_match,viewAsked:_asked,...rest}=stage,planned=JSON.parse(saved) as Stage;
           setStage({...rest,environment,...(environment===planned.environment&&planned.place?{place:planned.place}:{})});})}
-        {places.length>0&&select('Designed place',stage.place??'',places.map(p=>p.id),place=>{const known=sheet?.shots.map(q=>q.stage as Stage|undefined).find(s=>s?.place===place);
-          setStage({...stage,place,...(known?{environment:known.environment}:{})});},id=>places.find(p=>p.id===id)?.name??'None')}
+        {places.length>0&&select('Designed place',stage.place??'',places.map(p=>p.id),place=>{const known=sheet?.shots.map(q=>q.stage as Stage|undefined).find(s=>s?.place===place),{matchView:_match,viewAsked:_asked,...rest}=stage;
+          setStage({...rest,place,...(known?{environment:known.environment}:{})});},id=>places.find(p=>p.id===id)?.name??'None')}
         {select('Effect',stage.effect,effects,effect=>setStage({...stage,effect}))}
         {select('Floor, for footsteps',stage.floor??floors[0]!,floors,floor=>setStage({...stage,floor}))}
       </div>
       {home?.view&&chips('View of the home',home.view,homeViews,homeView=>setStage({...stage,homeView}))}
-      {chips('Camera',stage.camera,['static','track','pan','zoom'],camera=>setStage({...stage,camera}))}
-      {chips('Shot size',stage.shot??'wide',['wide','medium','close','shoulder'],size=>setStage({...stage,shot:size}))}
+      {matched?<small className="muted">The camera stays where the reference was seen from. Choose how close it is under Reference view.</small>:<>{chips('Camera',stage.camera,['static','track','pan','zoom'],camera=>setStage({...stage,camera}))}
+      {chips('Shot size',stage.shot??'wide',['wide','medium','close','shoulder'],size=>setStage({...stage,shot:size}))}</>}
       {chips('Automatic acting and camera',stage.auto===false?'off':'on',['on','off'],value=>{const {auto,...rest}=stage;setStage(value==='off'?{...rest,auto:false}:rest);})}
       {chips('People in the background',!stage.crowd?'automatic':stage.crowd.count===0?'none':stage.crowd.count<=4?'a few':'many',['automatic','none','a few','many'],value=>{const {crowd,...rest}=stage;
         setStage(value==='automatic'?rest:{...rest,crowd:{count:value==='none'?0:value==='a few'?3:8,activity:crowd?.activity??(/stop|terminal|station|church/i.test(places.find(p=>p.id===stage.place)?.name??'')?'stand':'walk')}});})}
@@ -75,10 +77,13 @@ export function StickStageEditor({production,shot,onPreview,openActions=false}:{
       <small className="muted">Talking hands, listeners who react, cuts to whoever speaks, and a slow push in. What you plan yourself always wins.</small>
       {chips('Time of day',stage.time??'day',['morning','day','sunset','night'],time=>setStage({...stage,time}))}
     </section>
-    <section className="stage-card">
+    <MatchView stage={stage} drawn={drawn??{designs:sheet?.stickDesigns??{},style:sheet?.renderingStyle??'Bold Line Stickman'}} designs={sheet?.stickDesigns} seconds={shot.seconds} format={production.project.format} busy={busy} name={id=>stage.actors.some(a=>a.id===id)?name(id):((sheet?.stickDesigns?.models??[]) as {id:string;name?:string}[]).find(m=>m.id===id)?.name??'Thing'} onChange={setStage}/>
+    {!matched&&<section className="stage-card">
       <h4><Users size={16} aria-hidden="true"/>Cast positions <small className="muted">left to right</small></h4>
       {shown.map((a,i)=><label className="stage-position" key={a.id}><span>{name(a.id)}<output>{a.x.toFixed(2)}</output></span>
         <input type="range" aria-label={name(a.id)+' position'} min={-5} max={5} step={.25} value={a.x} disabled={busy} onChange={e=>actor(i,Number(e.target.value))}/></label>)}
+    </section>}
+    <section className="stage-card stage-screens">
       {(stage.props??[]).map((p,i)=>{
         const model=((sheet?.stickDesigns?.models??[]) as {id:string;name?:string}[]).find(m=>m.id===p.model);
         return hasScreen(model)&&<div className="stage-fields" key={i}>{select((model!.name??'Phone')+' shows',p.side??'front',['front','off','back'],side=>setStage({...stage,props:stage.props!.map((q,j)=>j===i?{...q,side}:q)}),side=>({front:'Its lit screen',off:'A dark screen',back:'Its back'})[side]??side)}</div>;})}

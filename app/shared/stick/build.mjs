@@ -39,6 +39,8 @@ import {handle,handKinds} from './hands.mjs';
 import {ambientNodes,decor} from './ambient.mjs';
 import {daylight,nightSky} from './daylight.mjs';
 import {comicElements} from './comic.mjs';
+import {viewOf} from './views.mjs';
+import {buildMatched} from './matched.mjs';
 import {crowdElements} from './crowd.mjs';
 import {strangerElements} from './strangers.mjs';
 import {rigPose,liftOf,turned,worldPoint,standard} from './rig.mjs';
@@ -121,8 +123,13 @@ const modelKey=model=>{if(!model)return '';if(!modelKeys.has(model))modelKeys.se
 const treated=(value,...children)=>jsx(ArtworkTreatmentContext.Provider,{value},...children);
 
 /** `cues` are the shot's spoken lines; leave them out while they are not known, and planned talk actions move the lips instead.
- * With `figures` true it returns only the characters, each alone at x=0, for the 3D world to stand up as cut-outs; otherwise the whole scene. */
+ * With `figures` true it returns only the characters, each alone at x=0, for the 3D world to stand up as cut-outs; otherwise the whole scene.
+ * `match` is the same for a shot drawn from its reference view, in the light of the flat picture. */
 export function buildStage(stage,designs,style,t,seconds,cues,w,h,figures=false,checking=false){
+  if(!figures&&viewOf(stage,designs)){
+    const kind=isPainted(style)?placeKind(stage,designs.models):null,inside=['room','school'].includes(stage.environment)||!!kind;
+    return buildMatched(stage,designs,style,t,seconds,cues,w,h,checking,buildStage,daylight(kind==='lit'&&stage.time==='night'?'day':stage.time,style,artTreatment(style,'environment'),isPainted(style)?inside||'open':false));
+  }
   designs={...designs,models:designs.models?.map(lowSeat)};
   const ready=readyPlaceOf(stage.place,designs,stage.homeView);stage=spaced(withReadyPlace(stage,designs));
   const home=places[style],Own=homes[ready]??home?.[stage.environment];
@@ -230,7 +237,7 @@ export function buildStage(stage,designs,style,t,seconds,cues,w,h,figures=false,
     if(state.open>=1)lid={...lid,edge:lid.hinge+(lid.edge-lid.hinge)*.6};
   }
   // In 3D the world's own light falls on everything, so props are not darkened twice.
-  const environmentLook=figures?artTreatment(style,'environment'):{...daylight(kind==='lit'&&stage.time==='night'?'day':stage.time,style,artTreatment(style,'environment'),painted?indoors||'open':false)},actorLook=artTreatment(style,'actor');
+  const environmentLook=figures===true?artTreatment(style,'environment'):{...daylight(kind==='lit'&&stage.time==='night'?'day':stage.time,style,artTreatment(style,'environment'),painted?indoors||'open':false)},actorLook=artTreatment(style,'actor');
   const weather=stage.effect==='storm'?'rain':stage.effect;
   if(home?.finish&&!figures&&weather==='rain')environmentLook.wet=t+.01;
   const set=soft?settings.soft:settings.bold,Environment=set[stage.environment]??set.village;
@@ -270,7 +277,7 @@ export function buildStage(stage,designs,style,t,seconds,cues,w,h,figures=false,
     const {flat,angle,middle,from}=turned(pose);
     return [bed,treated(actorLook,jsx('group',{position:[pose.x,lift+middle*size,0],rotation:[0,0,angle]},jsx('group',{position:[-pose.x,-from*size,0]},figure,pose.actor.bed&&jsx(Blanket,{x:pose.x,size,k:Math.max(0,flat*2-1)}))),marks)];
   };
-  const sitters=new Set(poses.filter(pose=>pose.sitting>.6&&!pose.actor.riding&&!heads[designs.characters?.find(c=>c.id===pose.actor.id)?.type]&&
+  const sitters=new Set(poses.filter(pose=>pose.sitting>.6&&!pose.actor.riding&&!pose.actor.ownSeat&&!heads[designs.characters?.find(c=>c.id===pose.actor.id)?.type]&&
     !onSeat(pose.x,[...placedProps.props,...objects.map(({object,pose:at})=>({...object,x:at.x??object.x}))],[...things.models,...objects.map(o=>o.model)])).map(pose=>pose.actor.id));
   const seatOf=pose=>sitters.has(pose.actor.id)&&treated(environmentLook,jsx(home?.Seat??Seat,{x:pose.x-(home?.Seat?0:(pose.face<0?-1:1)*.08*pose.actor.scale),y:pose.actor.y??0,size:pose.actor.scale}));
   if(figures)return {figures:poses.flatMap((pose,i)=>{
@@ -284,7 +291,7 @@ export function buildStage(stage,designs,style,t,seconds,cues,w,h,figures=false,
     const deep=p=>p?.front&&p.y>.5&&tables.length?undefined:stage.props?.[i]?.depth;
     const sitters=actors.filter(a=>{const sit=actions.findLast(q=>q.subject===a.id&&q.kind==='sit');return sit&&!a.riding&&seatUnder(actorPose(a,scene,sit.start+sit.duration,designs.movements).x,[prop],things.models);}).map(a=>a.id);
     const holderPose=prop.holder&&poses.find(p=>p.actor.id===prop.holder),cx=holderPose?holderPose.x:prop.x,moving=!!(holderPose||(prop.motion&&prop.motion!=='none'));
-    return {id:'prop'+i,model:prop.model,holder:prop.holder??null,moving,depth:deep(prop.rest??prop),sitters,x:cx,y:0,front:!!prop.front,rest:prop.rest,passing:prop.passing,handled:moved.has(prop.asked)||!!passing[prop.asked],
+    return {id:'prop'+i,model:prop.model,holder:prop.holder??null,moving,depth:deep(prop.rest??prop),sitters,x:cx,y:0,bottom:prop.y,front:!!prop.front,rest:prop.rest,passing:prop.passing,handled:moved.has(prop.asked)||!!passing[prop.asked],
       key:JSON.stringify([prop.model,modelKey(things.models.find(m=>m.id===prop.model)),prop.x-cx,prop.y,prop.scale,prop.motion,moving?Math.round(t*15):0,holderPose?{...holderPose,x:0}:0],(k,v)=>typeof v==='number'?Math.round(v*1e3)/1e3:v),
       nodes:()=>resolve(treated(environmentLook,jsx(Props,{models:things.models,props:[{...prop,x:prop.x-cx,...(prop.rest?{rest:{...prop.rest,x:prop.rest.x-cx}}:{})}],t,duration:seconds,poses:poses.map(p=>({...p,x:p.x-cx}))}))).nodes};
   }),...objects.map(({object,model,pose},n)=>({id:object.id,model:object.model,holder:null,depth:object.depth,x:pose.x??object.x,y:0,front:false,

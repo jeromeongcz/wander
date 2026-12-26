@@ -2,6 +2,7 @@ import {drawStage} from '../shared/stick/draw.ts';
 import {buildStage,isPainted} from '../shared/stick/build.mjs';
 import {paintNodes} from '../shared/stick/paint.mjs';
 import {framedView} from '../shared/stick/view.mjs';
+import {viewOf} from '../shared/stick/views.mjs';
 import {worldOf} from '../shared/stick3d/looks.mjs';
 import {frameThumb,mainFaces,textArea,thumbSize,type ThumbChoice,type ThumbShot} from '../shared/thumbnail.ts';
 
@@ -28,7 +29,7 @@ function layText(ctx:CanvasRenderingContext2D,text:string,w:number,h:number,most
 /** Draws the thumbnail at the canvas's own size and says what would make it hard to read. */
 export function drawThumb(canvas:HTMLCanvasElement,source:ThumbShot,c:ThumbChoice,format:string):string[]{
   const w=canvas.width,h=canvas.height,ctx=canvas.getContext('2d',{willReadFrequently:true})!,short=Math.min(w,h),[fw,fh]=thumbSize(format),k=w/fw;
-  const {shot,faces:framed}=frameThumb(source,c,format),at=Math.max(.01,Math.min(c.at,shot.seconds-.01)),flat=!worldOf(shot.stick.world3d);
+  const {shot,faces:framed}=frameThumb(source,c,format),at=Math.max(.01,Math.min(c.at,shot.seconds-.01)),flat=!!viewOf(shot.stick.stage,shot.stick.designs)||!worldOf(shot.stick.world3d);
   const faces=framed.map(f=>({...f,cx:f.cx*k,cy:f.cy*h/fh,rx:f.rx*k,ry:f.ry*h/fh})),main=mainFaces(faces,c);
   const plain=canvasOf(w,h);drawStage(plain.getContext('2d')!,w,h,shot,at);
   ctx.save();ctx.filter=c.pop?'saturate(1.15) contrast(1.08)':'none';ctx.drawImage(plain,0,0);ctx.restore();

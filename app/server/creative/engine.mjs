@@ -138,12 +138,12 @@ export function createCreative({store,publish,adapters=createProviders(),seriesC
   const photos=createReferencePhotos({store,targetsOf:id=>{projectBy(id);return designTargets(read(id).draft).models;}});
   // Reference designs run one at a time per project; the rest wait here. Each was confirmed when it was asked for.
   // shortcut: the wait list lives in memory, so a server restart drops it; store it in the database if that matters.
-  const designing=new Map(); // project id -> {running:[ids], waiting:[{ids,instruction,fresh,photo}]}
+  const designing=new Map(); // project id -> {running:[ids], waiting:[{ids,instruction,fresh,photo,view}]}
   async function nextDesign(id,job,stopped){
     const entry=designing.get(id),next=stopped?null:entry?.waiting.shift();
     if(!next){designing.delete(id);publish();return;}
     entry.running=next.ids;
-    try{await generate(id,{version:read(id).version,stage:'stick-design',designIds:next.ids,instruction:next.instruction,fresh:next.fresh,photo:next.photo,queuedRun:true});}
+    try{await generate(id,{version:read(id).version,stage:'stick-design',designIds:next.ids,instruction:next.instruction,fresh:next.fresh,photo:next.photo,view:next.view,queuedRun:true});}
     catch(e){designing.delete(id);notice(job,'Reference design stopped',e.message);publish();}
   }
   const recoveryChecks=new Map();
@@ -832,8 +832,8 @@ export function createCreative({store,publish,adapters=createProviders(),seriesC
     // Other references are often drawn after the one that failed, so it is drawn into the plan as it is now. It still goes to the same AI.
     if(spec.stage==='stick-design'){
       if(stringify(routeFor(routes(),'identity'))!==row.route)throw error(409,'The AI route changed. Start a new request from Creative Studio.');
-      const {ids,instruction,fresh,photo}=spec.design;
-      return generate(row.project_id,{version:read(row.project_id).version,stage:spec.stage,designIds:ids,instruction,fresh,photo,force:true});
+      const {ids,instruction,fresh,photo,view}=spec.design;
+      return generate(row.project_id,{version:read(row.project_id).version,stage:spec.stage,designIds:ids,instruction,fresh,photo,view,force:true});
     }
     return generate(row.project_id,{...spec,force:true},row.fingerprint);
   }
@@ -988,12 +988,18 @@ export function createCreative({store,publish,adapters=createProviders(),seriesC
       const ids=body.designIds??[...targets.characters,...targets.models].map(t=>t.id).filter(id=>![...(c.draft?.stickDesigns?.characters??[]),...(c.draft?.stickDesigns?.models??[])].some(d=>d.id===id));
       if(!Array.isArray(ids)||!ids.length||ids.length>24||ids.some(id=>!known.includes(id)))throw error(400,'Choose up to 24 saved characters, props or places to design.');
       design={ids,instruction:typeof body.instruction==='string'?body.instruction.trim().slice(0,500):'',...(body.fresh===true?{fresh:true}:{})};
+      if(body.view===true){
+        const place=c.draft?.stickDesigns?.models?.find(m=>m.id===ids[0]);
+        if(ids.length!==1||!ids[0].startsWith('place-')||!place)throw error(400,'Design this environment first, then add its reference view.');
+        if(place.views?.length>3)throw error(400,'A place can have four reference views. Remove one first.');
+        design.view=true;
+      }
       if(body.photo!==undefined){
         if(ids.length!==1||!targets.models.some(t=>t.id===ids[0]))throw error(400,'A photo is for one object or environment at a time.');
         photos.find(id,ids[0],String(body.photo));design.photo=String(body.photo);
         if(routeFor(routes(),'identity')?.provider==='OpenRouter Free')throw error(400,'OpenRouter Free cannot look at pictures yet. Choose Codex or Claude Code for References, or draw without a photo.');
       }
-      const entry=designing.get(id),single=ids.map(one=>({ids:[one],instruction:design.instruction,...(design.fresh?{fresh:true}:{}),...(design.photo?{photo:design.photo}:{})}));
+      const entry=designing.get(id),single=ids.map(one=>({ids:[one],instruction:design.instruction,...(design.fresh?{fresh:true}:{}),...(design.view?{view:true}:{}),...(design.photo?{photo:design.photo}:{})}));
       if(entry&&body.queuedRun!==true){
         const asked=[...entry.running,...entry.waiting.flatMap(w=>w.ids)];
         entry.waiting.push(...single.filter(w=>!asked.includes(w.ids[0])));publish();
@@ -1169,12 +1175,12 @@ export function createCreative({store,publish,adapters=createProviders(),seriesC
           return;
         }
         const result=continued?await generateLongSequencePlan({generate:request,prompt,config:c.config,signal:controller.signal,progress:update}):
-          photo?await drawFromPhoto({photo,prompt,update,signal:controller.signal,notes:repairNotes,ask:(text,images)=>request(text,stickDesignSchema(design.ids,true),images),
+          photo?await drawFromPhoto({photo,prompt,update,signal:controller.signal,notes:repairNotes,ask:(text,images)=>request(text,stickDesignSchema(design.ids,true,design.view),images),
             compile:raw=>compileStickDesigns(raw,read(id).draft,design.ids,[],{...design,style:visual.renderingStyle,traced:true}),
             checkPrompt:made=>stickDesignPrompt(read(id).draft,{...design,style:visual.renderingStyle,format:p.format,language:c.config.language,check:made}),
-            draw:(draft,signal)=>{if(!drawReference)throw error(422,'No browser to draw with.');return drawReference({id:design.ids[0],designs:{...draft.stickDesigns,models:softened(draft.stickDesigns.models)},style:visual.renderingStyle,format:p.format,setting:settingOf(draft,design.ids[0])},signal);},
+            draw:(draft,signal)=>{if(!drawReference)throw error(422,'No browser to draw with.');return drawReference({id:design.ids[0],designs:{...draft.stickDesigns,models:design.view?draft.stickDesigns.models:softened(draft.stickDesigns.models)},style:visual.renderingStyle,format:p.format,setting:{...settingOf(draft,design.ids[0]),...(design.view?{environment:'room',matchView:{view:draft.stickDesigns.models.find(m=>m.id===design.ids[0]).views.at(-1).id}}:{})}},signal);},
             failed:e=>{if(e.code==='limit')run('INSERT OR REPLACE INTO creative_limits VALUES (?,?)',route.provider,now());}}):
-          await request(prompt,stage==='stick-design'?stickDesignSchema(design.ids):stage==='script'?narrativeSchema:stage==='script-missing'?missingNarrativeSchema:stage==='script-cutaways'?cutawaySchema:stage==='scene-shots'?scenePlanningSchema(c.draft,stageScene,c.config):target?.schema??(sourcesMode?sourcesSchema:scene===null?(requireSequences?sequencePlanSchema:planSchema):sceneSchema));
+          await request(prompt,stage==='stick-design'?stickDesignSchema(design.ids,false,design.view):stage==='script'?narrativeSchema:stage==='script-missing'?missingNarrativeSchema:stage==='script-cutaways'?cutawaySchema:stage==='scene-shots'?scenePlanningSchema(c.draft,stageScene,c.config):target?.schema??(sourcesMode?sourcesSchema:scene===null?(requireSequences?sequencePlanSchema:planSchema):sceneSchema));
         controller.signal.throwIfAborted();
         received=result.result;
         resultMeta={actualModel:result.actualModel??null,actualReasoning:result.actualReasoning??null,usage:result.usage??null};
