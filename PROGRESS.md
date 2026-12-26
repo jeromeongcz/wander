@@ -1,3 +1,8 @@
+## 2026-12-26: Saved homes and objects show in Artwork & Media (merged 2026-12-26)
+
+- The user saved a house and could not find it in Assets: saved designs were only under Stickman Designs. Houses & Interiors now shows the saved homes first, one card per home with its front and rooms. A name like “Asul na bahay: Sala” makes a room, and “Harap ng asul na bahay” makes the front. Other saved outdoor places show under Outside Environments.
+- A new Objects tab shows saved objects, such as a table or chair. Everything can be added to a project from there, and it all stays under Stickman Designs too.
+
 ## 2026-12-26: The ground is no longer plain in 3D (merged 2026-12-26)
 
 - The user drew a blue house from pictures and saw that its ground was plain in 3D. A 3D world left out everything a place has lying on its ground. A place drawn from a picture now keeps its path, puddles, grass and mats: they lie flat on the ground, and grass stands up. Other places look as before.
