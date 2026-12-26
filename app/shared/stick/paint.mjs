@@ -25,6 +25,8 @@ function tile(kind,a,b){
   if(kind==='weave')for(let i=0;i<4;i++)for(let j=0;j<4;j++){const flat=(i+j)&1,u=i*32,v=j*32;x.globalAlpha=1;x.fillStyle=b;x.fillRect(u,v,32,32);for(let k=0;k<3;k++){x.globalAlpha=k===1?1:.82;x.fillStyle=a;if(flat)x.fillRect(u+1,v+2+k*10,30,8);else x.fillRect(u+2+k*10,v+1,8,30);}}
   // Amakan: strips of split bamboo laid in a herringbone; turned by an eighth it runs in the zigzag of a real wall.
   if(kind==='amakan'){x.fillStyle=b;x.fillRect(0,0,TILE,TILE);const strip=(u,v,w,h,i)=>{for(const du of [0,-TILE])for(const dv of [0,-TILE]){x.globalAlpha=.7+(i*5%4)*.1;x.fillStyle=a;x.fillRect(u+du+1,v+dv+1,w-2,h-2);x.globalAlpha=.3;x.fillStyle='#ffffff';x.fillRect(u+du+2,v+dv+2,w>h?w-4:3,w>h?3:h-4);}};for(let i=0;i<8;i++){strip(i*16,i*16,64,16,i);strip(i*16,(i+1)%8*16,16,64,i+3);}}
+  // Rough cloth: short threads one way and the other, the same every time.
+  if(kind==='fiber'){let seed=7;const next=()=>(seed=(seed*16807)%2147483647)/2147483647;x.lineWidth=1.2;for(let i=0;i<430;i++){const u=next()*TILE,v=next()*TILE,l=3+next()*7,t=(i%2?.55:-.7)+next()*.5,du=Math.cos(t)*l,dv=Math.sin(t)*l;x.strokeStyle=i%3?a:b;x.globalAlpha=.08+next()*.14;for(const p of [0,-TILE])for(const q of [0,-TILE]){x.beginPath();x.moveTo(u+p,v+q);x.lineTo(u+p+du,v+q+dv);x.stroke();}}}
   if(tiles.size>60)tiles.clear();
   tiles.set(key,c);return c;
 }

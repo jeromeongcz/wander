@@ -29,10 +29,10 @@ test('the artwork style is changed in place, references explain it, and nothing 
   // Choosing a look: a tab for each kind, one list at a time, and the look is used.
   await page.getByRole('button',{name:'Choose for Mira'}).click();const picker=page.getByRole('dialog',{name:'Choose for Mira'}),tab=name=>picker.getByRole('tab',{name,exact:true});
   assert.deepEqual((await picker.getByRole('tab').allInnerTexts()).sort(),['Comic men','Comic women','Men & boys','Men’s heads','My library','Women & girls','Women’s heads']);assert.equal(await picker.getByRole('tabpanel').count(),1);
-  await tab('Men & boys').click();assert.equal(await picker.getByRole('button',{name:/^Use /}).count(),readyLooks.filter(l=>!l.gone&&!l.look.fem&&!l.look.face).length);
+  await tab('Men & boys').click();assert.equal(await picker.getByRole('button',{name:/^Use /}).count(),readyLooks.filter(l=>!l.gone&&!l.sheet&&!l.look.fem&&!l.look.face).length);
   await tab('Comic women').click();assert.equal(await picker.getByRole('button',{name:/^Use Comic /}).count(),10);
   await tab('My library').click();await picker.getByText(/Nothing saved yet/).waitFor();assert.equal(await picker.getByRole('button',{name:/^Use /}).count(),0);
-  await tab('Women & girls').click();assert.equal(await tab('Women & girls').getAttribute('aria-selected'),'true');assert.equal(await picker.getByRole('button',{name:/^Use /}).count(),readyLooks.filter(l=>!l.gone&&l.look.fem&&!l.look.face).length);
+  await tab('Women & girls').click();assert.equal(await tab('Women & girls').getAttribute('aria-selected'),'true');assert.equal(await picker.getByRole('button',{name:/^Use /}).count(),readyLooks.filter(l=>!l.gone&&!l.sheet&&l.look.fem&&!l.look.face).length);
   assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));await picker.getByRole('button',{name:'Use Two braids'}).click();
   await page.getByText('ready-made',{exact:true}).waitFor();const looks=async()=>Object.values((await f.doc()).draft.stickDesigns.looks??{});for(let i=0;i<40&&!(await looks()).length;i++)await page.waitForTimeout(250);
   assert.deepEqual(await looks(),[9]);
@@ -85,9 +85,10 @@ test('Artwork & Media lists characters, homes, places and atmosphere, and gives 
   assert.deepEqual(await inner.getByRole('tab').allInnerTexts(),['Characters','Houses & Interiors','Outside Environments','Objects','Atmosphere','Artwork Designs']);
   const kinds=page.getByRole('tablist',{name:'Kinds of characters'});assert.deepEqual((await kinds.getByRole('tab').allInnerTexts()).sort(),['Comic men','Comic women','Men & boys','Men’s heads','Women & girls','Women’s heads']);
   const art=page.locator('.media-bar label',{hasText:/^Art style/}).locator('select');assert.deepEqual(await art.locator('option').allInnerTexts(),styles);
+  await art.selectOption('Storybook Cartoon 3D');for(const [name,file] of [['Storybook men','book-men'],['Storybook women','book-women'],['Storybook boys','book-boys']]){await kinds.getByRole('tab',{name,exact:true}).click();assert.equal(await page.locator('.media-card').count(),8);await see(file);}
   await art.selectOption('Storytime Stickman');await see('styles');await art.selectOption('Cinematic Cartoon');
-  await kinds.getByRole('tab',{name:'Men & boys'}).click();assert.equal(await page.locator('.media-card').count(),readyLooks.filter(l=>!l.gone&&!l.look.fem&&!l.look.face).length);await see('characters');for(const [name,file] of [['Men’s heads','men-heads'],['Women’s heads','women-heads']]){await kinds.getByRole('tab',{name,exact:true}).click();assert.equal(await page.locator('.media-card').count(),6);await see(file);}
-  await kinds.getByRole('tab',{name:'Men & boys'}).click();await enlarge(readyLooks.find(l=>!l.gone&&!l.look.fem&&!l.look.face).name);
+  await kinds.getByRole('tab',{name:'Men & boys'}).click();assert.equal(await page.locator('.media-card').count(),readyLooks.filter(l=>!l.gone&&!l.sheet&&!l.look.fem&&!l.look.face).length);await see('characters');for(const [name,file] of [['Men’s heads','men-heads'],['Women’s heads','women-heads']]){await kinds.getByRole('tab',{name,exact:true}).click();assert.equal(await page.locator('.media-card').count(),6);await see(file);}
+  await kinds.getByRole('tab',{name:'Men & boys'}).click();await enlarge(readyLooks.find(l=>!l.gone&&!l.sheet&&!l.look.fem&&!l.look.face).name);
   await open('Houses & Interiors');for(const {name} of readyHomes)assert.equal(await page.getByRole('group',{name:'Views of '+name}).getByRole('button').count(),4);
   const mine=page.locator('.media-card').first();assert.deepEqual(await mine.getByRole('group',{name:'Views of Asul na bahay'}).getByRole('button').allInnerTexts(),['Harap','Sala']);await mine.getByRole('button',{name:'Sala',exact:true}).click();
   await page.getByRole('group',{name:'Views of Condo tower'}).getByRole('button',{name:'Bedroom'}).click();const use=name=>page.getByRole('button',{name:'Use '+name,exact:true});await see('homes');

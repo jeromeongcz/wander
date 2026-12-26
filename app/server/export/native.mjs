@@ -369,7 +369,7 @@ ${mediaMarkup}
       else if(event.code==='process_audio')progress('Mixing scene audio');
     }catch{/* Ignore non-structured renderer lines. */}
   }});
-  // Storytime and Cinematic Cartoon videos keep one even level from start to end, as phone viewers expect; the picture is copied untouched.
+  // Videos in the painted styles keep one even level from start to end, as phone viewers expect; the picture is copied untouched.
   if(timed.timeline.some(s=>paintedStyles.includes(s.sequence?.stick?.style))&&(await probe(destination,signal)).streams?.some(t=>t.codec_type==='audio')){
     progress('Evening out the sound');
     const even=join(dir,'even.mp4');

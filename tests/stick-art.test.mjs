@@ -54,7 +54,7 @@ test('a designed person still has thin black stick limbs, whatever limbs the des
 });
 
 test('a chosen ready-made look is kept with the plan and decides how the built-in figure is drawn',()=>{
-  assert.deepEqual(cleanDesigns({looks:{lina:2,'../x':1,mara:99,jun:'2'}}).looks,{lina:2});
+  assert.deepEqual(cleanDesigns({looks:{lina:2,'../x':1,mara:999,jun:'2'}}).looks,{lina:2});
   const drawn=looks=>JSON.stringify(buildStage({environment:'stage',effect:'none',camera:'static',actors:[person('lina',0)],actions:[],props:[]},{...none,cast:['lina'],looks},'plain',1,4,[],1280,720).nodes);
   assert.notEqual(drawn({lina:2}),drawn({}));
   assert.equal(drawn({lina:0}),drawn({}),'first in the cast already has the first look');

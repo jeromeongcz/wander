@@ -1,4 +1,5 @@
 import {sampleMovement} from './movements.mjs';
+import {mouthAt} from './mouth-shapes.mjs';
 // The contact schedule is world-space; a grounded foot has invariant world X.
 export const clamp=(x,a=0,b=1)=>Math.max(a,Math.min(b,x));
 export const mix=(a,b,t)=>a+(b-a)*t;
@@ -17,16 +18,18 @@ export function rootFraction(p){ // integrated trapezoidal velocity; smooth ease
  if(p<=1-a)return (p-a/2)/b;
  return 1-((1-p)*(1-p)/(2*a))/b;
 }
+/** How long the steps of a style's people are, against those of the short-legged figures. */
+export const stepOf=style=>style==='Storybook Cartoon 3D'?1.6:1;
 /** Seconds into a walk or run at which each foot comes down, on the same clock as locomotion(). */
-export function footfalls(duration,distance,kind='walk',scale=1){
+export function footfalls(duration,distance,kind='walk',scale=1,step=1){
  if(!(duration>0)||!Number.isFinite(distance)||Math.abs(distance)<1e-6)return [];
- const running=kind==='run',count=Math.max(2,Math.ceil(Math.abs(distance)/scale/(running?.87:.56))+1),period=duration/count;
- return [...new Set(Array.from({length:count},(_,i)=>Math.min(duration,(i+(running?1.12:1))*period)))];
+ const running=kind==='run',count=Math.max(2,Math.ceil(Math.abs(distance)/scale/(running?.87:.56)/step)+1),period=duration/count,air=step>1?1.2:1.12;
+ return [...new Set(Array.from({length:count},(_,i)=>Math.min(duration,(i+(running?air:1))*period)))];
 }
-export function locomotion(t,duration,distance,kind='walk',scale=1){
+export function locomotion(t,duration,distance,kind='walk',scale=1,step=1){
  if(!Number.isFinite(duration)||duration<=0||!Number.isFinite(distance)||!Number.isFinite(scale)||scale<.1)throw Error('Invalid locomotion');
  if(Math.abs(distance)<1e-6)return {root:0,feet:[idleFoot(0),idleFoot(1)],stride:0,phase:0,running:false,face:1,period:duration};
- const p=clamp(t/duration),dir=distance>=0?1:-1,len=Math.abs(distance)/scale,running=kind==='run',stepMax=running?.87:.56;
+ const p=clamp(t/duration),dir=distance>=0?1:-1,len=Math.abs(distance)/scale,running=kind==='run',stepMax=(running?.87:.56)*step,reachAhead=step>1?.46:.28,air=step>1?1.2:1.12;
  const count=Math.max(2,Math.ceil(len/stepMax)+1);const period=duration/count;
  let root=rootFraction(p)*len;
  const positions=[-.20,.20],feet=[];
@@ -34,9 +37,9 @@ export function locomotion(t,duration,distance,kind='walk',scale=1){
   let prev=positions[leg],foot=null;
   for(let i=0;i<count;i++){
    if(i%2===0?leg!==1:leg!==0)continue;
-   const a=(i+(running?0:.08))*period,b=Math.min(duration,(i+(running?1.12:1))*period);
+   const a=(i+(running?0:.08))*period,b=Math.min(duration,(i+(running?air:1))*period);
    // Last placement for each leg settles symmetrically about the destination.
-   const last=i+2>=count,land=last?len+positions[leg]:rootFraction(Math.min(1,b/duration))*len+Math.min(stepMax*.28,len/count*.3);
+   const last=i+2>=count,land=last?len+positions[leg]:rootFraction(Math.min(1,b/duration))*len+Math.min(stepMax*reachAhead,len/count*(reachAhead+.02));
    if(t<a)break;
    if(t<b&&t<duration){
     const q=clamp((t-a)/(b-a)),lift=(running?.47:.30)*Math.pow(Math.sin(Math.PI*q),1.22);
@@ -52,10 +55,10 @@ export function locomotion(t,duration,distance,kind='walk',scale=1){
  const stride=envelope(t,duration,Math.min(.32,period)),phase=Math.PI*(t/period-.9);
  return {root:root*dir*scale,feet:dir<0?feet.reverse():feet,stride,phase,running,face:dir,period};
 }
-const gestureKinds=new Set(['wave','point','nod','shrug','talk','blink','smile','sad','fear','angry','surprised','cry','laugh','think','confused','tired','worried','idle','sit','stand','turn']);
-const feelings=new Set(['smile','sad','fear','angry','surprised','cry','laugh','think','confused','tired','worried']);
+const gestureKinds=new Set(['wave','point','nod','shrug','talk','blink','smile','sad','fear','angry','surprised','cry','laugh','think','confused','tired','worried','proud','idle','sit','stand','turn']);
+const feelings=new Set(['smile','sad','fear','angry','surprised','cry','laugh','think','confused','tired','worried','proud']);
 // These stay on the face, weaker, until the person feels something else. A laugh, a start or a thought passes.
-const lasting=new Set(['smile','sad','fear','angry','cry','tired','worried']),STAY=.6,EASE=.22;
+const lasting=new Set(['smile','sad','fear','angry','cry','tired','worried','proud']),STAY=.6,EASE=.22;
 export function actorPose(actor,scene,t,movements){
  let x=actor.x,face=actor.face??1,movement=null,altitude=0,flap=0,hop=0,stoop=0,turning=1;const a=scene.actions.filter(a=>a.subject===actor.id).sort((a,b)=>a.start-b.start);
  for(const action of a){
@@ -65,7 +68,7 @@ export function actorPose(actor,scene,t,movements){
    // A step keeps its eyes on someone, also while backing away.
    const ahead=action.face??(Math.sign(dist)||face);
    if(t>=action.start+action.duration){x=action.targetX;face=ahead;continue;}
-   const state=locomotion(t-action.start,action.duration,dist,action.kind==='run'||action.run?'run':'walk',actor.scale||1);
+   const state=locomotion(t-action.start,action.duration,dist,action.kind==='run'||action.run?'run':'walk',actor.scale||1,actor.step);
    if(action.kind==='step'){const size=Math.min(1,Math.abs(dist)/(.9*(actor.scale||1)));state.stride*=size;state.feet=state.feet.map(f=>({...f,y:mix(.17,f.y,size)}));}
    x+=state.root;movement=state;face=mix(face,ahead,ease((t-action.start)/Math.min(.25,action.duration/2)));break;
   }
@@ -85,7 +88,7 @@ export function actorPose(actor,scene,t,movements){
   }
   if(action.kind==='turn'&&t>=action.start){const dest=turning=action.direction==='left'?-1:action.direction==='right'?1:-(Math.sign(face)||1);face=mix(face,dest,ease((t-action.start)/action.duration));}
  }
- const directions={};const active={wave:0,point:0,nod:0,shrug:0,talk:0,blink:0,smile:0,sad:0,fear:0,angry:0,surprised:0,cry:0,laugh:0,think:0,confused:0,tired:0,worried:0,sit:0,stand:0,turn:0};
+ const directions={};const active={wave:0,point:0,nod:0,shrug:0,talk:0,blink:0,smile:0,sad:0,fear:0,angry:0,surprised:0,cry:0,laugh:0,think:0,confused:0,tired:0,worried:0,proud:0,sit:0,stand:0,turn:0};
  for(const g of a){
   if(!gestureKinds.has(g.kind)||t<g.start)continue;
   const local=t-g.start,next=a.find(o=>o.start>g.start&&feelings.has(o.kind))?.start??Infinity;
@@ -109,12 +112,13 @@ export function actorPose(actor,scene,t,movements){
   const local=t-cue.start;
   if(cue.envelope?.length){let a=Math.min(cue.envelope.length-1,Math.floor(local*20));active.talk=clamp(cue.envelope[a]*3);}
   else active.talk=envelope(local,cue.duration,.1);
+  if(cue.words?.length&&active.talk>.065)active.mouth=mouthAt(cue.words,t);
  }
  const phase=(t+actor.seed*.71)%2.7;
  const blink=Math.max(active.blink*(1-Math.abs(Math.sin(t*8))),Math.max(0,1-Math.abs(phase-1.8)/.105),active.laugh>.5?1:0);
  // The newer expressions reuse the face's smile, fear and mouth; their own marks are added when drawing.
  const {angry,surprised,cry,laugh,confused,tired,worried,smile,sad,fear}=active;
- active.smile=smile+laugh;active.sad=sad+angry*.8+cry+confused*.25+worried*.4+tired*.25;active.fear=fear+surprised*.9;
+ active.smile=smile+laugh+.6*active.proud;active.sad=sad+angry*.8+cry+confused*.25+worried*.4+tired*.25;active.fear=fear+surprised*.9;
  if(scene.heard){
   // Without a voice a laughing or startled mouth is held open; moving it would look like silent words.
   const held=Math.max(surprised*.55,laugh*.6,cry*.2);

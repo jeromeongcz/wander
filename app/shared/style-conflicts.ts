@@ -5,8 +5,8 @@ import {resolveRenderingStyle} from './rendering-styles.ts';
 const techniques:[RegExp,string[]][]=[
   [/photo[- ]?realis\w*|photograph\w*|live[- ]action/i,['Photorealistic','Documentary']],
   [/\banime\b|\bmanga\b/i,['Anime']],
-  [/\bcartoon\b/i,['2D Cartoon','Cinematic Cartoon']],
-  [/\b3d\b|\bcgi\b/i,['Realistic 3D','Stylized 3D']],
+  [/\bcartoon\b/i,['2D Cartoon','Cinematic Cartoon','Storybook Cartoon 3D']],
+  [/\b3d\b|\bcgi\b/i,['Realistic 3D','Stylized 3D','Storybook Cartoon 3D']],
   [/\bwatercolou?r\b/i,['Watercolor']],
   [/\bpainterly\b|\boil paint\w*/i,['Painterly']],
   [/\bpixel art\b/i,['Pixel Art']],

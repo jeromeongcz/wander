@@ -29,7 +29,7 @@ export function rigPose(poseState){
  const hipY=mix(Math.min(desiredHip,limit),B.leg[0]+.18,kneeling)-(w?custom.crouch*w:0);
  const shirt=actor.color,tone=old?'#547c71':'#857053';
  // Arms counter-swing against the opposite leg; elbow trails the shoulder. The arm that holds something hardly swings.
- const counter=Math.cos(gait)*(running?1.05:.69)*stride*face;
+ const counter=Math.cos(gait)*(running?1.05:.69*(B.pace??1))*stride*face;
  const bodyS=-.095*stride*face-.11*(running?stride*face:0)+.016*Math.sin(gait)*stride+.009*Math.sin(t*2.6)-(w?custom.lean*w:0)+(acting?.lean??0)-stoop*.55*ahead-.14*crossing*(directions.turn??ahead);
  const torsoX=.055*stride*face;
  const pose=(x,y)=>[torsoX+x*Math.cos(bodyS)-(y-B.hip)*Math.sin(bodyS),hipY+x*Math.sin(bodyS)+(y-B.hip)*Math.cos(bodyS)];
@@ -40,14 +40,14 @@ export function rigPose(poseState){
  const [out,inward]=B.rest??[.14,.26],idleL=-out+.022*Math.sin(t*2.4),idleR=out+.025*Math.sin(t*2.2+.8),fold=inward-out;
  const normalL=mix(idleL,counter-.05,stride),load=poseState.holds?.3:1,strideR=stride*load,normalR=mix(idleR,-counter*load+.05,strideR);
  // Which way the forearms bend in a walk. A body with `swing` bends them forward, whichever way it goes.
- const bendL=B.swing?B.swing*(face<0?-1:1):.24,bendR=B.swing?bendL:.30;
+ const bendL=B.swing?(running&&B.runs||B.swing)*(face<0?-1:1):.24,bendR=B.swing?bendL:.30;
  const wag=.23*Math.sin(t*9.5)+.055*Math.sin(t*19);
  const waveDir=directions.wave??(face<0?-1:1),pointDir=directions.point??(face<0?-1:1);const leftW=Math.max(waveDir<0?wave:0,pointDir<0?point:0),rightW=Math.max(waveDir>0?wave:0,pointDir>0?point:0);
  const left=armPose(Lsh,play(blend(open(mix(normalL,-2.05+point*.40,leftW),-.5),'leftUpper'),'left','upper'),play(blend(open(mix(normalL+mix(-fold,bendL,stride),-(B.wave??2.88)+wag*wave+point*((B.wave??2.88)-1.78),leftW),-2.1),'leftLower'),'left','lower'),B.arm);
  const right=armPose(Rsh,play(mix(blend(open(mix(normalR,2.05-point*.40,rightW),.5),'rightUpper'),.3,think),'right','upper'),play(mix(blend(open(mix(normalR+mix(fold,bendR,strideR),(B.wave??2.88)+wag*wave-point*((B.wave??2.88)-1.78),rightW),2.1),'rightLower'),-2.36,think),'right','lower'),B.arm);
  // A body with a `lap` sits turned to the viewer: hands on the thighs, unless a gesture needs them.
  if(lap)for(const [arm,side,used] of [[left,-1,leftW],[right,1,Math.max(rightW,think)]]){
-  const free=lap*(1-used)*(1-Math.min(1,shrug))*(1-(acting?.[side<0?'left':'right'].weight??0)),to=[torsoX+side*.25+ahead*.27,hipY+.07],elbow=kneeFor(arm.shoulder,to,...B.arm,side);
+  const free=lap*(1-used)*(1-Math.min(1,shrug))*(1-(acting?.[side<0?'left':'right'].weight??0)),[wide,turn]=B.lapAt??[.25,.27],to=[torsoX+side*wide+ahead*turn,hipY+.07],elbow=kneeFor(arm.shoulder,to,...B.arm,side);
   arm.elbow=arm.elbow.map((v,i)=>mix(v,elbow[i],free));arm.hand=arm.hand.map((v,i)=>mix(v,to[i],free));
  }
  // Something wide is carried in front of the body, a hand on each side of it.
@@ -77,7 +77,7 @@ export function rigPose(poseState){
  // A phone at the ear, on the side of the head where that ear is. The other hand stays free.
  const call=poseState.call;
  if(call?.k){
-  const arm=call.side<0?left:right,r=poseState.headSize??1,target=[head[0]+call.side*(.8*r),head[1]-.3*r],elbow=kneeFor(arm.shoulder,target,...B.arm,-call.side),d=Math.hypot(target[0]-elbow[0],target[1]-elbow[1])||1;
+  const arm=call.side<0?left:right,r=poseState.headSize??1,target=[head[0]+call.side*((B.ear??.8)*r),head[1]-.3*r],elbow=kneeFor(arm.shoulder,target,...B.arm,-call.side),d=Math.hypot(target[0]-elbow[0],target[1]-elbow[1])||1;
   const hand=target.map((v,i)=>elbow[i]+(v-elbow[i])/d*Math.min(d,B.arm[1]));
   arm.elbow=arm.elbow.map((v,i)=>mix(v,elbow[i],call.k));arm.hand=arm.hand.map((v,i)=>mix(v,hand[i],call.k));
  }

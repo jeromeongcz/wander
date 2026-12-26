@@ -31,7 +31,7 @@ import {createPlacements} from './placements.mjs';
 import {createTeasers} from './teaser.mjs';
 import {createNarratorSound} from './narrator-sound.mjs';
 import {captionPresets,captionsOfStyle,resolveCaptionLook,cueProblems} from '../../shared/caption-look.ts';
-import {attachEngineWords,captionModes,fitCues} from '../../shared/caption-words.ts';
+import {attachEngineWords,captionModes,cueWords,fitCues} from '../../shared/caption-words.ts';
 import {buildAudioPlan,narratorKey,normalizeDirection,normalizeProfile} from './audio-plan.mjs';
 import {captionSizes} from '../../shared/export-look.ts';
 import {normalizeDelivery,defaultDelivery} from '../audio/delivery.mjs';
@@ -2313,11 +2313,16 @@ export function createSequenceProduction({store,creative,imagegen,publish,media,
         try{return loudness(join(media,a.src),{trimStart:settings.get(a.id).trimStart,duration:a.duration});}
         catch{if(allowMissingAudio)return [];throw err(409,'The recording for '+rows.find(r=>r.seq.id===a.id).seq.name+' could not be read. Record this line again.');}
       };
-      const speech=shot.stick&&raw.filter(a=>a.subjectId).map(a=>({speakerId:a.subjectId,start:a.start,duration:a.duration,envelope:heard(a)}));
+      // Storybook people shape their mouths after the words; the other styles only open and close them.
+      const shaped=renderingStyleOf(loaded)==='Storybook Cartoon 3D',spokenWords=a=>{
+        const from=a.start-settings.get(a.id).trimStart,words=a.engineWords?.length?a.engineWords.map(w=>({text:w.word,start:w.start,end:w.end})):(a.captions??[]).flatMap(c=>cueWords(c).words);
+        return shaped&&words.length?{words:words.map(w=>({text:w.text,start:from+w.start,end:from+w.end}))}:{};
+      };
+      const speech=shot.stick&&raw.filter(a=>a.subjectId).map(a=>({speakerId:a.subjectId,start:a.start,duration:a.duration,envelope:heard(a),...spokenWords(a)}));
       // A line still without its recording is spoken for its planned time, so a preview never looks mute.
-      if(speech&&allowMissingAudio)speech.push(...rows.filter(({seq,saved,overlong})=>seq.subjectId&&(!saved||overlong)).map(({seq})=>({speakerId:seq.subjectId,start:seq.start,duration:seq.end-seq.start})));
+      if(speech&&allowMissingAudio)speech.push(...rows.filter(({seq,saved,overlong})=>seq.subjectId&&(!saved||overlong)).map(({seq})=>({speakerId:seq.subjectId,start:seq.start,duration:seq.end-seq.start,...(shaped&&seq.description?{words:cueWords({start:seq.start,end:seq.end,text:seq.description}).words}:{})})));
       const here=loaded.shots.findIndex(q=>q.id===shot.id),before=loaded.shots.slice(0,here).filter(q=>q.sceneId===loaded.shots[here]?.sceneId).reduce((n,q)=>n+q.seconds,0);
-      const effects=shot.stick?soundTracks(soundEvents(shot.stick.stage,shot.stick.designs,shot.seconds),sounds,kindLevels.sound,shot.id,before):[];
+      const effects=shot.stick?soundTracks(soundEvents(shot.stick.stage,shot.stick.designs,shot.seconds,renderingStyleOf(loaded)),sounds,kindLevels.sound,shot.id,before):[];
       const mixed={...bindMouth(tracked,raw),...(shot.stick?{stick:{...shot.stick,speech}}:{}),audio:mixTracks(raw).map(({phones:_p,visemes:_v,captions:_c,engineWords:_w,...x})=>{const mix=settings.get(x.id),level=kindLevels[x.kind]??1;return mix&&(mix.gain!==1||mix.trimStart!==0||mix.fadeIn||mix.fadeOut)?{...x,gain:x.gain*mix.gain*level,offset:x.offset+mix.trimStart,...(mix.fadeIn||mix.fadeOut?{fade:{start:mix.trimStart,end:mix.sourceEnd,fadeIn:mix.fadeIn,fadeOut:mix.fadeOut}}:{})}:level!==1?{...x,gain:x.gain*level}:x;}),cues,...(look?{captionLook:look}:{})};
       return effects.length?{...mixed,audio:[...mixed.audio,...effects]}:mixed;
     });

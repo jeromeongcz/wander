@@ -35,8 +35,8 @@ for(const width of [1440,390])test('a style change reports the pictures it outda
   await page.reload({waitUntil:'domcontentloaded'});
   await page.getByRole('navigation',{name:'Production steps'}).getByRole('button',{name:/Creative Studio/}).click();
   await page.getByRole('button',{name:/^Cinematic Cartoon/}).waitFor();
-  assert.equal(await page.getByRole('group',{name:'Artwork style'}).getByRole('button').count(),2);
-  await page.waitForFunction(()=>{const all=[...document.querySelectorAll('[aria-label="Artwork style"] img')];return all.length===2&&all.every(i=>i.naturalWidth>0&&i.src.startsWith('data:'))&&new Set(all.map(i=>i.src)).size===2},null,{timeout:10000});
+  assert.equal(await page.getByRole('group',{name:'Artwork style'}).getByRole('button').count(),3);
+  await page.waitForFunction(()=>{const all=[...document.querySelectorAll('[aria-label="Artwork style"] img')];return all.length===3&&all.every(i=>i.naturalWidth>0&&i.src.startsWith('data:'))&&new Set(all.map(i=>i.src)).size===3},null,{timeout:10000});
   for(const gone of ['Genre','Visual theme'])assert.equal(await page.getByRole('group',{name:gone}).count(),0);
   await page.getByRole('group',{name:'Artwork style'}).getByRole('button',{name:/^Cinematic Cartoon/}).click();
   const notice=page.getByRole('status').filter({hasText:/Everything stays in history|could not be counted/});

@@ -22,13 +22,13 @@ export function interact(poses,actions,t,holders,passing={}){
     if(!active)continue;
     const weight=ease(p/.3)*ease((1-p)/.3),close=ease(p/(action.kind==='push'?.4:.3))*(action.kind==='push'?1:ease((1-p)/.25));
     one.face=mix(one.face,toward,close);other.face=mix(other.face,-toward,close);
-    const middle=(one.x+other.x)/2,height={hug:2.2,holdhands:1.6,give:2,push:2.2}[action.kind];
+    const middle=(one.x+other.x)/2,height={hug:2.2,holdhands:1.6,give:2,push:2.2}[action.kind]+(['holdhands','give'].includes(action.kind)?one.body?.meet??0:0);
     const aim=(pose,x,both)=>{pose.reach={x:(x-pose.x)/pose.actor.scale,y:height,weight,both}};
     // Hands that meet do so at one height, also those of a grown-up and a child.
     const level=pose=>{pose.reach.y=(height*(one.actor.scale+other.actor.scale)/2-(pose.actor.y??0))/pose.actor.scale;};
     if(action.kind==='hug'){aim(one,other.x+toward*.5,true);aim(other,one.x-toward*.5,true)}
     else if(action.kind==='push')aim(one,other.x-toward*.5,true);
-    else{aim(one,middle,false);aim(other,middle,false);level(one);level(other);if(action.kind==='give')one.reach.passes=other.reach.passes=true;}
+    else{aim(one,middle,false);aim(other,middle,false);level(one);level(other);one.reach[action.kind==='give'?'passes':'joins']=other.reach[action.kind==='give'?'passes':'joins']=true;}
   }
   return {poses:out,holders};
 }

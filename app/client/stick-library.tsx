@@ -7,6 +7,7 @@ import { Progress } from './progress.tsx';
 import { savedPlaces } from './saved-places.ts';
 import { choices, StickPreview } from './stick-references.tsx';
 import { cinematic, drawsPeople, styles } from '../shared/stick/build.mjs';
+import { storyLook } from '../shared/stick/hints.mjs';
 import { effectKinds } from '../shared/stick/effects.mjs';
 import { homeViews, readyHomes, readyOutdoors, readyPlaces } from '../shared/stick/ready-places.mjs';
 import type { Creative } from '../shared/creative.ts';
@@ -60,12 +61,12 @@ export function MediaLibrary({projects,artwork}:{projects:{id:string;title:strin
     setDone(`${name}, ${hour}, is now the atmosphere of scene ${target!.name} Its shots need approval again.`);
   });
   const action=(name:string,use:()=>void)=><button type="button" className="primary" aria-label={'Use '+name} disabled={!ready} onClick={use}>{kind==='scene'?'Use in scene':'Add to project'}</button>;
-  const picture=(name:string,n:number,setting?:{environment:string;effect?:string;time?:string;shot?:string},head?:string)=><Enlarge name={name}>{large=><StickPreview kind={kind==='character'?'character':'place'} designs={{...empty,looks:{sample:n},...(head?{heads:{sample:head}}:{})}} id="sample" style={artStyle} label={name} width={large?1280:kind==='character'?400:640} format={kind==='character'?'1:1':'16:9'} fit={large} setting={setting}/>}</Enlarge>;
+  const picture=(name:string,n:number,setting?:{environment:string;effect?:string;time?:string;shot?:string},head?:string,child?:boolean)=><Enlarge name={name}>{large=><StickPreview kind={kind==='character'?'character':'place'} designs={{...empty,looks:{sample:n},...(head?{heads:{sample:head}}:{}),...(child?{people:{sample:{...storyLook({name:'sample'}),child:true}}}:{})}} id="sample" style={artStyle} label={name} width={large?1280:kind==='character'?400:640} format={kind==='character'?'1:1':'16:9'} fit={large} setting={setting}/>}</Enlarge>;
   const savedPicture=({name,kind,design}:LibraryDesign)=><Enlarge name={name}>{large=><StickPreview kind={kind==='location'?'place':'object'} designs={{...empty,models:[design]}} id={design.id} style={artStyle} label={name} width={large?1280:640} format="16:9" fit={large}/>}</Enlarge>;
   const savedCard=(item:LibraryDesign)=><section className="media-card" key={item.id} aria-label={item.name}>{savedPicture(item)}<strong>{item.name}</strong>{action(item.name,()=>giveSaved(item))}</section>;
   const {homes,outdoors}=savedPlaces(saved??[]),objects=(saved??[]).filter(i=>i.kind==='object');
   const tabs=(names:string[],open:string,set:(name:string)=>void,label:string)=><div className="segments studio-tabs" role="tablist" aria-label={label}>{names.map(name=><button type="button" role="tab" key={name} aria-selected={name===open} aria-pressed={name===open} onClick={()=>set(name)}>{name}</button>)}</div>;
-  const groups=choices(drawsPeople(artStyle),false),people=groups.find(g=>g.title===group)??groups[0]!;
+  const groups=choices(artStyle,false),people=groups.find(g=>g.title===group)??groups[0]!;
   const word=kind==='character'?'character':kind==='scene'?'scene':kind==='object'?'object':'location';
   return <div className="media-library">
     {tabs([...mediaTabs],tab,name=>{setTab(name as typeof tab);setDone('');setError('');},'Artwork and media')}
@@ -82,7 +83,7 @@ export function MediaLibrary({projects,artwork}:{projects:{id:string;title:strin
       {error&&<p className="message" role="alert">{error}</p>}
       {done&&<p className="message" role="status">{done}</p>}
       {tab==='Characters'&&<>{groups.length>1&&tabs(groups.map(g=>g.title),people.title,setGroup,'Kinds of characters')}
-        <div className="media-grid people">{people.looks.map(({name,n,head})=><section className="media-card" key={name} aria-label={name}>{picture(name,n,{environment:'stage',shot:head===undefined?'medium':'close'},head)}<strong>{name}</strong>{action(name,()=>head!==undefined?shape(name,head):give(name,n))}</section>)}</div></>}
+        <div className="media-grid people">{people.looks.map(({name,n,head})=><section className="media-card" key={name} aria-label={name}>{picture(name,n,{environment:'stage',shot:head===undefined&&!people.title.startsWith('Storybook')?'medium':'close'},head,people.title==='Storybook boys')}<strong>{name}</strong>{action(name,()=>head!==undefined?shape(name,head):give(name,n))}</section>)}</div></>}
       {tab==='Houses & Interiors'&&<div className="media-grid">{homes.map(home=>{const n=views['saved '+home.name]??0,{item}=home.views[n]??home.views[0]!;return <section className="media-card" key={home.views[0]!.item.id} aria-label={home.name}>{savedPicture(item)}<strong>{home.name}</strong>
         {home.views.length>1&&<div className="media-views" role="group" aria-label={'Views of '+home.name}>{home.views.map(({label,item:view},i)=><button type="button" key={view.id} aria-pressed={view===item} onClick={()=>setViews({...views,['saved '+home.name]:i})}>{label}</button>)}</div>}{action(item.name,()=>giveSaved(item))}</section>;})}{readyHomes.map(home=>{const n=views[home.name]??home.views[0]!,{name}=readyPlaces[n]!;return <section className="media-card" key={home.name} aria-label={home.name}>{picture(name,n)}<strong>{home.name}</strong>
         <div className="media-views" role="group" aria-label={'Views of '+home.name}>{home.views.map((view,i)=><button type="button" key={view} aria-pressed={view===n} onClick={()=>setViews({...views,[home.name]:view})}>{title(homeViews[i]!)}</button>)}</div>{action(name,()=>give(name,n))}</section>;})}</div>}

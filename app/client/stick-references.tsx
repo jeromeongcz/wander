@@ -6,7 +6,7 @@ import type { PlaceView } from '../shared/stick/views.mjs';
 import type { Draft } from '../shared/creative.ts';
 import { drawReference } from './reference-picture.ts';
 import { designKey, inShots, settingOf } from '../shared/stick/designs.mjs';
-import { drawsPeople } from '../shared/stick/build.mjs';
+import { drawsPeople, storybook } from '../shared/stick/build.mjs';
 import { castHints, peopleOf } from '../shared/stick/hints.mjs';
 import { firstReady, readyLooks } from '../shared/stick/ready-looks.mjs';
 import { menHeads, womenHeads } from '../shared/stick/heads.mjs';
@@ -24,12 +24,12 @@ type Design={id:string};
 type Saved={id:string;kind:'character'|'object'|'location'|'effect';name:string;design:{id:string}};
 const libraryKind={character:'character',object:'object',place:'location',effect:'effect'} as const;
 const readyMade=['Short hair','Long hair','Bun','Ponytail','Cap','Glasses'];
-/** What Choose offers: in the cartoon styles their own looks, each kind of person and each way of drawing in its own list, then head shapes; in the others the six every style has.
+/** What Choose offers: in the cartoon styles their own looks, each kind of person and each way of drawing in its own list, then head shapes; Storybook Cartoon 3D has lists of its own hair first; in the others the six every style has.
  * A head shape goes with any hair; the look beside it is only what a picture without a person wears. */
 export type Choice={name:string;n:number;head?:string};
-export const choices=(cartoon:boolean,man:boolean):{title:string;looks:Choice[]}[]=>cartoon?[!man,man].flatMap(fem=>[...[undefined,'comic'].map(face=>({title:face?(fem?'Comic women':'Comic men'):fem?'Women & girls':'Men & boys',
-  looks:readyLooks.flatMap(({name,look,gone},n)=>!gone&&look.fem===fem&&look.face===face?[{name,n:n+firstReady}]:[])})),
-  {title:fem?'Women’s heads':'Men’s heads',looks:(fem?womenHeads:menHeads).map(([name,head=''])=>({name,head,n:firstReady+readyLooks.findIndex(l=>l.name===(fem?'Top bun':'Buzz cut'))}))}]):[{title:'Ready-made',looks:readyMade.map((name,n)=>({name,n}))}];
+export const choices=(style:string,man:boolean):{title:string;looks:Choice[]}[]=>drawsPeople(style)?[...(style===storybook?(man?['men','boys','women']:['women','men','boys']).map(who=>({title:'Storybook '+who,looks:readyLooks.flatMap(({name,sheet},n)=>sheet==='Storybook '+who?[{name,n:n+firstReady}]:[])})):[]),...[!man,man].flatMap(fem=>[...[undefined,'comic'].map(face=>({title:face?(fem?'Comic women':'Comic men'):fem?'Women & girls':'Men & boys',
+  looks:readyLooks.flatMap(({name,look,gone,sheet},n)=>!gone&&!sheet&&look.fem===fem&&look.face===face?[{name,n:n+firstReady}]:[])})),
+  {title:fem?'Women’s heads':'Men’s heads',looks:(fem?womenHeads:menHeads).map(([name,head=''])=>({name,head,n:firstReady+readyLooks.findIndex(l=>l.name===(fem?'Top bun':'Buzz cut'))}))}])]:[{title:'Ready-made',looks:readyMade.map((name,n)=>({name,n}))}];
 const onlyDesign=(kind:Kind,design:{id:string}|null)=>({characters:design&&kind==='character'?[design]:[],models:design&&(kind==='object'||kind==='place')?[design]:[],effects:[],movements:[],approved:{}});
 const kindLabel:Record<Kind,string>={character:'Character',object:'Object',place:'Environment',effect:'Effect'};
 /** The picture is as tall as the video: portrait for 9:16, square for 1:1, wide for 16:9, and the old 4:3 when the format is not known. */
@@ -136,11 +136,11 @@ export function StickReferences({draft,change,style,design,projectId,designing,f
     {targets.filter(t=>t.id===picking).map(t=>{
       const saved=(library??[]).filter(item=>item.kind===libraryKind[t.kind]),man=(shownDesigns.people as Record<string,{fem?:boolean}>)[t.id]?.fem===false;
       const things={title:'Ready-made',things:readyThings},first=t.kind==='object'&&readyThings.some(x=>x.words.test(t.name));
-      const groups:{title:string;looks?:Choice[];things?:typeof readyThings}[]=[...(first?[things]:[]),...(t.kind==='character'?choices(cartoon,man):t.kind==='place'?readyHomes.map(h=>({title:h.name,looks:h.views.map(n=>({name:readyPlaces[n]!.name,n}))})).concat({title:'Outside Environments',looks:readyOutdoors.map(n=>({name:readyPlaces[n]!.name,n}))}):[]),{title:'My library'},...(t.kind==='object'&&!first?[things]:[])],open=groups.find(g=>g.title===tab)??groups[0]!;
+      const groups:{title:string;looks?:Choice[];things?:typeof readyThings}[]=[...(first?[things]:[]),...(t.kind==='character'?choices(style,man):t.kind==='place'?readyHomes.map(h=>({title:h.name,looks:h.views.map(n=>({name:readyPlaces[n]!.name,n}))})).concat({title:'Outside Environments',looks:readyOutdoors.map(n=>({name:readyPlaces[n]!.name,n}))}):[]),{title:'My library'},...(t.kind==='object'&&!first?[things]:[])],open=groups.find(g=>g.title===tab)??groups[0]!;
       return <Popup key={t.id} title={(t.kind==='place'?'Choose environment for ':'Choose for ')+t.name} onClose={()=>setPicking('')}>
         {groups.length>1&&<div className="segments studio-tabs ref-tabs" role="tablist" aria-label={'Where to choose for '+t.name}>{groups.map(g=><button key={g.title} type="button" role="tab" aria-selected={g===open} aria-pressed={g===open} onClick={()=>setTab(g.title)}>{g.title}</button>)}</div>}
         {open.looks?<div className="ref-gallery" role="tabpanel" aria-label={open.title}>{open.looks.map(({name,n,head})=><div className="ref-tile" key={name}>
-          <StickPreview kind={t.kind} designs={(head!==undefined?{...shownDesigns,heads:{[t.id]:head}}:{...shownDesigns,...onlyDesign(t.kind,null),looks:{[t.id]:n}}) as unknown as NonNullable<Draft['stickDesigns']>} id={t.id} style={style} label={name} {...(head!==undefined?{setting:{environment:'stage',shot:'close'},format:'1:1'}:{})}/>
+          <StickPreview kind={t.kind} designs={(head!==undefined?{...shownDesigns,heads:{[t.id]:head}}:{...shownDesigns,...onlyDesign(t.kind,null),looks:{[t.id]:n}}) as unknown as NonNullable<Draft['stickDesigns']>} id={t.id} style={style} label={name} {...(head!==undefined||open.title.startsWith('Storybook')?{setting:{environment:'stage',shot:'close'},format:'1:1'}:{})}/>
           <div className="ref-actions"><button type="button" onClick={()=>head!==undefined?shape(t.id,head):give(t,{look:n})}>Use {name}</button></div></div>)}</div>
         :open.things?<div className="ref-gallery" role="tabpanel" aria-label={open.title}>{open.things.map(({words,...thing})=>{const design={...thing,id:t.id,name:t.name};return <div className="ref-tile" key={thing.name}>
           <StickPreview kind={t.kind} designs={onlyDesign(t.kind,design) as unknown as NonNullable<Draft['stickDesigns']>} id={t.id} style={style} label={thing.name}/>
