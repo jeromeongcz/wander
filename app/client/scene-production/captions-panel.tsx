@@ -1,6 +1,6 @@
 import {Layers,Palette,Play,Type,X} from 'lucide-react';
 import {useEffect,useRef,useState} from 'react';
-import type {Production} from './use-production.ts';
+import type {CaptionDraft,Production} from './use-production.ts';
 import {captionModes} from '../../shared/caption-words.ts';
 import {captionFont,captionPreset,captionPresets,captionsOfStyle,storytimeCaptions,cueProblems,defaultHighlight,drawCaption,resolveCaptionLook,type CaptionCue,type CaptionLook} from '../../shared/caption-look.ts';
 import type {Preview,Sheet,Shot} from './production-types.ts';
@@ -28,13 +28,20 @@ function lookAt(sheet:Sheet,level:Level,shot:Shot){
   return resolveCaptionLook([...captionsOfStyle(sheet.renderingStyle),...order.slice(0,order.indexOf(level)+1).map(item=>styleAt(sheet,item,shot)?.style)]);
 }
 
+const cuesOf=(sheet:Sheet,shotId:string)=>sheet.captions.cues.filter(row=>row.shotId===shotId).flatMap(row=>row.cues.map(c=>({start:row.offset+c.start,end:row.offset+c.end,text:c.text})));
+
+/** The finished video with a style that is not saved yet. Its captions already follow the cuts, so only their look changes. */
+export function withDraft(data:Preview,sheet:Sheet,draft:CaptionDraft):Preview{
+  return {...data,shots:data.shots.map(q=>draft.covers.includes(q.id)?{...q,captionLook:draft.look,cues:!draft.look.enabled||!sheet.captions.enabled?[]:q.cues.length?q.cues:cuesOf(sheet,q.id)} as typeof q:q)};
+}
+
 /** The preview with this sheet's captions drawn on it, in the style being edited, so the picture shows the words as they will look. */
-export function withCaptions(data:Preview,sheet:Sheet,draft:{shotId:string;look:CaptionLook}|null):Preview{
+export function withCaptions(data:Preview,sheet:Sheet,draft:CaptionDraft|null):Preview{
   if(!sheet.captions.enabled)return data;
   return {...data,shots:data.shots.map(q=>{
     const shot=sheet.shots.find(item=>item.id===q.id);if(!shot)return q;
-    const look=draft?.shotId===q.id?draft.look:lookAt(sheet,'shot',shot);
-    const cues=look.enabled?sheet.captions.cues.filter(row=>row.shotId===q.id).flatMap(row=>row.cues.map(c=>({start:row.offset+c.start,end:row.offset+c.end,text:c.text}))):[];
+    const look=draft?.covers.includes(q.id)?draft.look:lookAt(sheet,'shot',shot);
+    const cues=look.enabled?cuesOf(sheet,q.id):[];
     return {...q,cues,captionLook:look} as typeof q;
   })};
 }
@@ -47,11 +54,11 @@ function CaptionStylePanel({production,shot,initial='shot'}:{production:Producti
   const [level,setLevel]=useState<Level>(initial);
   const draft=captionDraft?.shotId===shot.id?captionDraft:undefined;
   const look=draft?.look??lookAt(sheet!,level,shot),preset=captionPreset(look.preset),saved=styleAt(sheet!,level,shot);
-  const change=(part:Partial<CaptionLook>)=>setCaptionDraft({shotId:shot.id,look:{...look,...part}});
   // A closer level that has its own style keeps it.
   const covered=(q:Shot)=>level==='shot'?q.id===shot.id:level==='scene'?q.sceneId===shot.sceneId&&!styleAt(sheet!,'shot',q):!styleAt(sheet!,'shot',q)&&!styleAt(sheet!,'scene',q);
-  const affected=sheet!.shots.filter(covered),approved=affected.filter(q=>sheet!.approvals.shots.find(row=>row.id===q.id)?.approved).length;
-  const save=(style:CaptionLook|null)=>void act('Saving caption style','/caption-style',{scope:level,targetId:targetOf(level,shot),revision:saved?.revision??0,style}).then(()=>{setCaptionDraft(null);setPreview(null);});
+  const affected=sheet!.shots.filter(covered);
+  const change=(part:Partial<CaptionLook>)=>setCaptionDraft({shotId:shot.id,look:{...look,...part},covers:affected.map(q=>q.id)});
+  const save=(style:CaptionLook|null)=>void act('Saving caption style','/caption-style',{scope:level,targetId:targetOf(level,shot),revision:saved?.revision??0,style}).then(ok=>{if(ok){setCaptionDraft(null);setPreview(null);}});
   const w=project.format==='16:9'?1920:1080,h=project.format==='16:9'?1080:1920;
   const sizes:[CaptionLook['size'],string][]=[['small','S'],['medium','M'],['large','L']];
   return <>
@@ -91,7 +98,7 @@ function CaptionStylePanel({production,shot,initial='shot'}:{production:Producti
       </fieldset>
     </section>
     <div className="cap-footer">
-    <small className="muted caption-affects">{level==='shot'?'Affects this shot':`Affects ${affected.length} ${affected.length===1?'shot':'shots'}`}{approved?` · ${approved} approved will need review again`:''}. Approved versions keep their look.{draft&&<strong role="status"> Previewing an unsaved style.</strong>}</small>
+    <small className="muted caption-affects">{level==='shot'?'Affects this shot':`Affects ${affected.length} ${affected.length===1?'shot':'shots'}`}. Your approvals are kept.{draft&&<strong role="status"> Previewing an unsaved style.</strong>}</small>
       <div className="motion-actions">
         <button type="button" className="primary" disabled={busy||!draft} onClick={()=>save(look)}>Save style</button>
         <button type="button" disabled={busy||!draft} onClick={()=>setCaptionDraft(null)}>Discard</button>
@@ -114,7 +121,7 @@ function CueRows({production,shot,row}:{production:Production;shot:Shot;row:Shee
   const ctx=document.createElement('canvas').getContext('2d')!,{css,font,maxWidth}=captionFont(look,w,h);ctx.font=css;
   const long=cues.flatMap((cue,i)=>ctx.measureText(cue.text).width>maxWidth-font?['Caption '+(i+1)+' is too long for one line and will be squeezed.']:[]);
   const change=(i:number,part:Partial<CaptionCue>)=>setDraft(cues.map((cue,at)=>at===i?{...cue,...part}:cue));
-  const save=(next:CaptionCue[]|null)=>void act('Saving captions','/caption-cues',{sequenceId:row.sequenceId,assetId:row.assetId,revision:row.revision,cues:next}).then(()=>{setDraft(null);setPreview(null);});
+  const save=(next:CaptionCue[]|null)=>void act('Saving captions','/caption-cues',{sequenceId:row.sequenceId,assetId:row.assetId,revision:row.revision,cues:next}).then(ok=>{if(ok){setDraft(null);setPreview(null);}});
   return <section className="caption-cues" aria-label={'Captions for '+name}>
     <div className="audio-cue-head"><strong>{name}</strong><span className="vi-pill locked">{row.estimated?'Estimated':row.edited?'Corrected':'From recording'}</span></div>
     {row.estimated?<><p className="muted">Estimated timing from the script. Add a recording in Audio &amp; Effects to correct it.</p>
@@ -125,7 +132,7 @@ function CueRows({production,shot,row}:{production:Production;shot:Shot;row:Shee
         <input aria-label="Start (s)" type="number" step={.05} value={round(row.offset+cue.start)} disabled={busy} onChange={event=>change(i,{start:Number(event.target.value)-row.offset})}/>
         <input aria-label="End (s)" type="number" step={.05} value={round(row.offset+cue.end)} disabled={busy} onChange={event=>change(i,{end:Number(event.target.value)-row.offset})}/>
         <input className="caption-text" aria-label="Text" type="text" maxLength={200} value={cue.text} title={cue.text} disabled={busy} onChange={event=>change(i,{text:event.target.value})}/>
-        <div className="caption-row-actions"><button type="button" aria-label="Go to" title="Go to this caption in the preview" onClick={()=>seekPreview(row.offset+cue.start+.01)}><Play size={14} aria-hidden="true"/></button>
+        <div className="caption-row-actions"><button type="button" aria-label="Go to" title="Go to this caption in the preview" onClick={()=>seekPreview(row.offset+cue.start+.01,shot.id)}><Play size={14} aria-hidden="true"/></button>
           <button type="button" aria-label="Remove" title="Remove this caption" disabled={busy||cues.length<2} onClick={()=>setDraft(cues.filter((_,at)=>at!==i))}><X size={14} aria-hidden="true"/></button></div>
       </div>)}
       {errors.map(text=><p key={text} className="warn-text" role="alert">{text}</p>)}
@@ -166,6 +173,6 @@ export function CaptionsPanel({production}:{production:Production}){
       :withRows.map(item=><details key={item.id} className="caption-shot-group" open={view!=='all'}>
         <summary><span>{view==='all'?item.sceneTitle+' · ':''}{item.title}</span><small>{rowsOf(item).reduce((n,row)=>n+row.cues.length,0)} captions</small></summary>
         {rowsOf(item).map(row=><CueRows key={row.sequenceId+':'+row.assetId+':'+row.revision} production={production} shot={item} row={row}/>)}</details>)}
-    <small className="muted">Embedded captions, a subtitle file, or none is chosen when you export.</small>
+    <small className="muted">Captions are drawn in the picture. A subtitle file comes with every exported video too.</small>
   </>;
 }

@@ -1916,7 +1916,6 @@ export function createSequenceProduction({store,creative,imagegen,publish,media,
     return !!style&&typeof style==='object'&&!Array.isArray(style)&&Object.keys(style).length>0&&Object.entries(style).every(([k,v])=>Object.hasOwn(checks,k)&&checks[k](v));
   };
   function saveCaptionStyle(id,body){
-    if(lock.holder())throw err(409,'Wait for the current media job before changing captions.');
     const {scope,targetId='',revision,style}=body??{};
     if(!['project','scene','shot'].includes(scope))throw err(400,'Apply captions to a shot, a scene or the project.');
     if(style!==null&&!validCaptionStyle(style))throw err(400,'Choose supported caption settings.');
@@ -1932,7 +1931,6 @@ export function createSequenceProduction({store,creative,imagegen,publish,media,
   }
   /** Gives every caption that flashes by enough time to be read. Saved as a correction, so each one can still be reset to its recording. */
   function fitCaptions(id){
-    if(lock.holder())throw err(409,'Wait for the current media job before changing captions.');
     const loaded=load(id),styles=captionStyles(id),changed=[];let fixed=0,left=0;
     if(loaded.config.captions!==false)for(const {seq,shot,key,saved} of audioRows(id,loaded,{})){
       if(!saved||!['narration','dialogue'].includes(seq.kind))continue;
@@ -1950,7 +1948,6 @@ export function createSequenceProduction({store,creative,imagegen,publish,media,
   const storeCaptions=(id,seq,key,saved,revision,cues)=>run('INSERT INTO caption_edits VALUES (?,?,?,?,?,?) ON CONFLICT(project_id,sequence_id,key,asset_id) DO UPDATE SET revision=excluded.revision,cues=excluded.cues',
     id,seq.id,key,saved.asset_id,revision+1,JSON.stringify(cues.map(c=>({start:c.start,end:c.end,text:c.text.trim()}))));
   function saveCaptionCues(id,body){
-    if(lock.holder())throw err(409,'Wait for the current media job before changing captions.');
     const {sequenceId,assetId,revision,cues}=body??{};
     if(typeof sequenceId!=='string'||!sequenceId||typeof assetId!=='string')throw err(400,'Choose the recording whose captions you are correcting.');
     const row=audioRows(id,load(id),{sequenceId})[0];
@@ -2111,10 +2108,15 @@ export function createSequenceProduction({store,creative,imagegen,publish,media,
     return {sequenceId,assetId:take.asset_id};
   }
   /** A recording made while the cue already had one waits here until it is accepted. `all` accepts every one that waits. */
+  /** In Video Production a recording is approved with the whole video at hand, so there `keepShots` leaves the shots it plays in approved. */
   function acceptAudio(id,body){
     if(lock.holder())throw err(409,'Wait for the current media job before changing audio versions.');
+    if(body?.keepShots===true){
+      const {result,lost}=keepLook(id,()=>acceptAudio(id,{...body,keepShots:false}));
+      return lost.length?{...result,message:(result.message??'Recording approved.')+' '+again(lost)}:result;
+    }
     if(body?.all===true){
-      const rows=audioRows(id,load(id),{}).filter(row=>row.waiting);
+      const rows=audioRows(id,load(id),{}).filter(row=>row.waiting&&(body.fitting!==true||row.waiting.duration<=row.slot+1/24));
       if(!rows.length)throw err(409,'No recording is waiting for approval.');
       tx(()=>{for(const row of rows){storeAudio(id,row.seq.id,row.key,row.waiting.asset_id,row.waiting.duration,row.waiting.metadata,row.words);
         run('DELETE FROM sequence_audio_pending WHERE project_id=? AND sequence_id=?',id,row.seq.id);}});
@@ -2685,10 +2687,10 @@ export function createSequenceProduction({store,creative,imagegen,publish,media,
     if(same.length)approveShots(id,{fps,expectedVersions:Object.fromEntries(same.map(s=>[s.id,s.fingerprint]))},new Set(same.map(s=>s.id)));
     return approvalStatus(id,fps).shots.filter(s=>was.has(s.id)&&!s.approved).length;
   }
-  /** Another artwork style or 3D world. Only the look changes, so whatever was approved stays approved in the new look; the rest still waits. */
-  function restyle(id,body){
+  /** Runs a change of only the look, such as the artwork or the captions. Whatever was approved stays approved in the new look; the rest still waits. */
+  function keepLook(id,change){
     const fps=outputRate(id),before=approvalStatus(id,fps),row=compositionRow(id),basis=()=>basisOf(masterShots(id,load(id,{fps}),fps).shots),edited=!!before.shots.length&&!!row?.edits&&row.basis===basis();
-    const result=creative.setArtwork(id,body);
+    const result=change();
     invalidate(id);
     const had=new Map(before.shots.filter(s=>s.approved).map(s=>[s.id,s])),after=approvalStatus(id,fps).shots;
     const keep=after.filter(s=>had.has(s.id)&&s.ready&&s.scenePlanApproved&&!s.approved);
@@ -2706,8 +2708,15 @@ export function createSequenceProduction({store,creative,imagegen,publish,media,
       invalidate(id);
     }
     if(before.compose&&now.visuals)approveComposition(id,fps);
-    return {message:lost.length?`Artwork changed. ${lost.length} shot${lost.length===1?' needs':'s need'} approval again: ${lost[0].reason??'the new look needs a review.'}`:result.message};
+    return {result,lost};
   }
+  const again=lost=>`${lost.length} shot${lost.length===1?' needs':'s need'} approval again: ${lost[0].reason??'the new look needs a review.'}`;
+  function restyle(id,body){const {result,lost}=keepLook(id,()=>creative.setArtwork(id,body));return {message:lost.length?'Artwork changed. '+again(lost):result.message};}
+  /** The words are corrected or drawn in another way; the picture and the sound are the same. */
+  const recaption=change=>(id,body)=>{
+    if(lock.holder())throw err(409,'Wait for the current media job before changing captions.');
+    const {result,lost}=keepLook(id,()=>change(id,body));return lost.length?{...result,message:result.message+' '+again(lost)}:result;
+  };
   function revokeComposition(id){run('DELETE FROM sequence_compose_approvals WHERE project_id=?',id);invalidate(id);publish();}
   function exportVersion(id,scene=null,known=null,fps=outputRate(id)){
     const status=known??approvalStatus(id,fps);
@@ -2902,5 +2911,5 @@ export function createSequenceProduction({store,creative,imagegen,publish,media,
     return {openingFrames:approved.filter(x=>openings.has(x)).length,keyframes:approved.filter(x=>!openings.has(x)).length,shotApprovals:shots,
       finalComposition:!!status.compose};
   }
-  return {play,saveIntro,startIntro:placements.startIntro,narratorSound,setNarratorSound,narratorSample,prepareExport,restyle,keepApproved,fitCaptions,sameMaster,validMaskSource,maskChanged:invalidate,maskFrameTimes,setVoiceOverride,upgradeVoice,setProfile,setDirection,sourceCoverage,alignSource,fitAudio,narrationWords,fixTiming,saveWindows,applyWindows,clearWindows,setLevel,savePlacement,removePlacement,teaser,setTeaser,setStickSound,setStickStage,setDelivery,audition,acceptAudio,discardAudio,videoCoverageTarget,activateShotVideo,deactivateShotVideo,shotVideo,activateShotInterval,deactivateShotInterval,shotIntervals,continuityNotes,pictureReferences,openingCoverage,keyframeCoverage,externalFramePrompt,videoPrompt,approvedPictureImpact,planningBudget,load,isFullFrame,inspect,setOutputRate,retryJob,requiredReferenceList,candidateHistory,saveVisualReview,frameDestination,prepare,approveFrames,prepareAudio,restoreAudio,saveAudioMix,saveCaptionStyle,saveCaptionCues,setVoice,compile,has,approvalStatus,confirmShotMotion,approveShots,approveAllShots,preview,adjustMotion,attachLayer,analyzeLandmarks,disableMouth,approveComposition,revokeComposition,composition,saveComposition,exportSnapshot,exportVersion,applyEffectProposal:motionEffects.applyProposal,applyLibraryEffect:motionEffects.applyLibrary,removeEffect:motionEffects.remove,cancel,close,isSequencePlan};
+  return {play,saveIntro,startIntro:placements.startIntro,narratorSound,setNarratorSound,narratorSample,prepareExport,restyle,keepApproved,fitCaptions:recaption(fitCaptions),sameMaster,validMaskSource,maskChanged:invalidate,maskFrameTimes,setVoiceOverride,upgradeVoice,setProfile,setDirection,sourceCoverage,alignSource,fitAudio,narrationWords,fixTiming,saveWindows,applyWindows,clearWindows,setLevel,savePlacement,removePlacement,teaser,setTeaser,setStickSound,setStickStage,setDelivery,audition,acceptAudio,discardAudio,videoCoverageTarget,activateShotVideo,deactivateShotVideo,shotVideo,activateShotInterval,deactivateShotInterval,shotIntervals,continuityNotes,pictureReferences,openingCoverage,keyframeCoverage,externalFramePrompt,videoPrompt,approvedPictureImpact,planningBudget,load,isFullFrame,inspect,setOutputRate,retryJob,requiredReferenceList,candidateHistory,saveVisualReview,frameDestination,prepare,approveFrames,prepareAudio,restoreAudio,saveAudioMix,saveCaptionStyle:recaption(saveCaptionStyle),saveCaptionCues:recaption(saveCaptionCues),setVoice,compile,has,approvalStatus,confirmShotMotion,approveShots,approveAllShots,preview,adjustMotion,attachLayer,analyzeLandmarks,disableMouth,approveComposition,revokeComposition,composition,saveComposition,exportSnapshot,exportVersion,applyEffectProposal:motionEffects.applyProposal,applyLibraryEffect:motionEffects.applyLibrary,removeEffect:motionEffects.remove,cancel,close,isSequencePlan};
 }

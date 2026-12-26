@@ -26,10 +26,10 @@
 .teaser-card label{display:grid;gap:5px;min-width:0}.teaser-card select{width:100%;min-width:0}.teaser-card>button{justify-content:center;width:100%;min-height:42px}
 .teaser-actions{display:grid;grid-template-columns:1fr 1fr;gap:8px}.teaser-actions button{justify-content:center;min-height:42px}
 @media(min-width:1100px){
-  .vp-grid{grid-template:"stage side" auto "stage scenes" 1fr/minmax(0,1fr) minmax(300px,360px);gap:14px 20px}
-  .vp-stage{grid-area:stage}.vp-side{grid-area:side}
-  .vp-scenes{grid-area:scenes;flex-direction:column;overflow:auto;height:0;min-height:max(100%,230px);box-sizing:border-box;padding:2px 6px 2px 2px;gap:6px}
-  .vp-scenes button{max-width:none;min-height:46px}
+  .vp-grid{grid-template-columns:minmax(0,1fr) minmax(320px,400px);gap:14px 20px}
+  /* The video stays in view while something beside it is changed. */
+  .vp-stage{position:sticky;top:calc(var(--top) + 12px);align-self:start}
+  .vp-scenes{flex-wrap:wrap;overflow:auto;max-height:126px}
 }
 @media(prefers-reduced-motion:reduce){.vp-cover canvas,.vp-cover-play i{transition:none}}
 .narrator-sound ul{list-style:none;margin:0;padding:0;display:grid;gap:6px}
@@ -39,3 +39,5 @@
 .narrator-sound-pick strong{display:inline-flex;gap:5px;align-items:center}
 .narrator-sound-pick[aria-pressed=true]{border-color:var(--accent);background:color-mix(in srgb,var(--accent) 24%,var(--surface-top))}
 .narrator-sound audio{width:100%}
+/* The column is narrow at every screen size. */
+.vp-side .voice-picker-fields{grid-template-columns:minmax(0,1fr)}

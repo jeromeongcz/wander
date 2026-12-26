@@ -36,7 +36,6 @@ export function ClonedNarrationCard({production,open}:{production:Production;/**
     lines:['Every line here in a cloned voice is spoken again, including lines that already play this voice. Lines waiting for your review are skipped.','Your current recordings keep playing until you approve the new ones.'],
     run:()=>generate({regenerate:true,...body})});
   const fits=waiting.filter(cue=>!cue.pending!.overlong);
-  const approve=async(cues:typeof waiting)=>{for(const cue of cues)await act('Approving narration','/audio-accept',{sequenceId:cue.id,assetId:cue.pending!.assetId});};
   const long=waiting.length-fits.length,untrimmed=waiting.filter(cue=>!cue.pending!.trimmed).length;
   // Lines waiting for review, by scene and then shot, in video order.
   const groups=[...new Set(sheet.shots.map(shot=>shot.sceneId))].map((sceneId,index)=>{
@@ -79,7 +78,7 @@ export function ClonedNarrationCard({production,open}:{production:Production;/**
         <div className="audio-cue-actions">
           <button type="button" disabled={busy||!untrimmed} onClick={()=>void act('Trimming silence','/audio-fit',{waiting:true})}><Scissors size={15} aria-hidden="true"/> Trim Silence ({untrimmed})</button>
           {waiting.length>1&&long>0&&<button type="button" className="primary" disabled={busy} onClick={approveAll}>Approve all {waiting.length}</button>}
-          {fits.length>1&&<button type="button" disabled={busy} onClick={()=>void approve(fits)}>Approve all {fits.length} that fit</button>}
+          {fits.length>1&&<button type="button" disabled={busy} onClick={()=>void act('Approving narration','/audio-accept',{all:true,fitting:true})}>Approve all {fits.length} that fit</button>}
         </div>
       {groups.map(group=><details className="cue-scene" key={group.sceneId} open={open}>
         <summary><strong>{group.label}</strong><span className="cue-plan-summary">{group.title}</span><span className="vi-pill">{group.count}</span></summary>

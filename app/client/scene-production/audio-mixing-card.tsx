@@ -68,12 +68,13 @@ export function AudioMixingCard({production}:{production:Production}){
   };
   const edit=(p:SavedPlacement)=>{const {assetName,assetSeconds,problems,...draft}=p;if(assetSeconds===null)open(draft);else setEditing({draft,asset:{id:p.assetId,name:assetName??'Audio',duration:assetSeconds}});};
   // Plays what there is: a voice line that is not recorded yet is silent instead of stopping the preview.
-  const hear=()=>act('Assembling preview','/preview',{all:!(scene||shot),sceneId:scene||undefined,shotId:shot||undefined,fps:production.fps,visualOnly:true},true);
+  // Video Production plays the video as it will be exported.
+  const hear=()=>production.reviewOnly?production.makePreview():act('Assembling preview','/preview',{all:!(scene||shot),sceneId:scene||undefined,shotId:shot||undefined,fps:production.fps,visualOnly:true},true);
   const change=async(name:string,path:string,body:unknown)=>{const open=!!preview,ok=await act(name,path,body);if(ok&&open)await hear();return ok;};
   const save=async(draft:ClipDraft)=>{const ok=await change(draft.id?'Saving audio placement':'Adding audio placement','/audio-placement',draft);if(ok)setEditing(null);return ok;};
   const working=uploads.find(u=>u.state==='sending'||u.state==='extracting'),flagged=all.filter(p=>p.problems.length).length,intro=sheet.intro??null,count=all.length+(music?1:0);
   const changeMusic=(next:MusicTrack|null)=>{setMusic(next);void reload().then(()=>{if(preview)void hear();}).catch(e=>setProblem((e as Error).message));};
-  return <details className="audio-group audio-mixing" aria-label="Audio Mixing" open={count>0||!!intro||undefined}>
+  return <details className="audio-group audio-mixing" aria-label="Audio Mixing" open={!production.reviewOnly&&(count>0||!!intro)||undefined}>
     <summary><i className="audio-group-icon" aria-hidden="true"><ListMusic size={17}/></i><strong>Audio Mixing</strong><span>{[intro&&'Intro',count&&`${count} ${count===1?'placement':'placements'}`,flagged&&`${flagged} to fix`].filter(Boolean).join(' · ')||'Nothing added'}</span></summary>
     <small className="muted">Lay music or sound over the whole video, a scene or a shot. It plays together with narration and everything else, at the volume you set.</small>
     {problem&&<p role="alert" className="error">{problem}</p>}
