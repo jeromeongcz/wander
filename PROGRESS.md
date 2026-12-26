@@ -1,3 +1,14 @@
+## 2026-12-26: A proper bed, and two bedrooms (merged 2026-12-26)
+
+- Paolo looked stuck on a box: the bed was drawn from the side, his body from above, and the blanket was a stiff square. The bed is now seen at an angle, with a head and foot end. The head rests nearly upright on the pillow, and a striped blanket lies over the bed with the shape of the body under it and falls over the edge: up to the chin of somebody asleep, over the waist of somebody whose arms are busy (a call, a held hand).
+- In the hospital scene the blanket covered Liza, who stands beside the bed. Whoever holds the hand of the person in bed now stands behind the bed, so both faces show. People at its ends, children and people who sit are in front. Nobody changes sides during a shot.
+- A room whose design already has a bed showed two. The room’s own bed steps aside while somebody lies down, also in the 3D world. The saved design is not changed.
+- The “!” of somebody confused is above the head when they lie down, not on the chest.
+- Two new reference views, drawn after the user’s pictures: the bedrooms of Lumang bahay and of the blue house. Each also has a plain front drawing, for shots without the reference view. The user approved both; they are data in Assets, not code.
+- With Match reference view, somebody who lies down lies in the bed of that room, under its blanket, and others do not stand before their face. A view that the AI draws can say where its bed is too.
+- It holds for every project and art style; saved shots stay as they are.
+- Limits: the room’s own bed is known by a pale mattress with a pale pillow on it; one drawn differently stays, as before. In a reference view a second person holding the sleeper’s hand does not reach it exactly.
+
 ## 2026-12-26: Phone calls at the ear (merged 2026-12-26)
 
 - In Bago ang Lunes people talked on the phone with it low in front of them. The app had no way to hold a phone to the ear. Now whoever is on a call holds it to the ear, in every art style and in the 3D world, also sitting, behind a table or lying in bed. The other hand stays free.

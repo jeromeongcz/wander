@@ -6,6 +6,8 @@ import {depthAt,layout3d} from '../stick3d/layout.mjs';
 
 /** A grown-up on the flat stage is this tall, so this is what turns stage units into picture units. */
 export const ADULT=4.5;
+/** From the middle of the head to the feet of a grown-up who lies down. */
+const LYING=3.5;
 export const wallSides=['left','back','right'],itemKinds=['furniture','door','window','decor'],hangs=['left','back','right','ceiling','floor'];
 const wallFinishes=['boards','plaster','amakan'],ceilingFinishes=['beams','plain'],floorFinishes=['cement','boards','tiles'];
 const list=(v,max=1e3)=>Array.isArray(v)?v.slice(0,max):[],num=(v,lo,hi,fallback)=>Number.isFinite(v)?Math.min(hi,Math.max(lo,v)):fallback;
@@ -25,7 +27,8 @@ export function cleanViews(input,cleanShapes){
       const shapes=cleanShapes(m?.shapes);if(!shapes.length)return null;
       const b=around({shapes}),on=hangs.includes(m.on)?m.on:'floor',top=list(m.top,3);
       return {id:key,name:text(m.name)||key,kind:oneOf(itemKinds.includes(m.kind)?m.kind:'decor',itemKinds),on,...(on==='floor'?{base:num(m.base,-6,eye-.2,Math.min(eye-.2,b[1]))}:{}),...(m.keep===true?{keep:true}:{}),
-        ...(on==='floor'&&top.length===3&&top.every(Number.isFinite)?{top:[x(Math.min(top[0],top[1])),x(Math.max(top[0],top[1])),y(top[2])]}:{}),shapes};
+        ...(on==='floor'&&top.length===3&&top.every(Number.isFinite)?{top:[x(Math.min(top[0],top[1])),x(Math.max(top[0],top[1])),y(top[2])]}:{}),
+        ...(on==='floor'&&m.lie?.top?.length===4&&[m.lie.head,m.lie.feet,...m.lie.top].every(p=>Array.isArray(p)&&p.length===2&&p.every(Number.isFinite))&&Math.hypot(m.lie.feet[0]-m.lie.head[0],m.lie.feet[1]-m.lie.head[1])>.5?{lie:{head:[x(m.lie.head[0]),y(m.lie.head[1])],feet:[x(m.lie.feet[0]),y(m.lie.feet[1])],top:m.lie.top.map(p=>[x(p[0]),y(p[1])]),cover:hex(m.lie.cover,'#5f86b3'),...(hex(m.lie.stripe)?{stripe:m.lie.stripe}:{})}}:{}),shapes};
     });
     if(!items.length)return null;
     const foot=Math.min(eye-.3,...walls.filter(w=>w.side==='back').flatMap(w=>w.foot)),floor=list(v?.floor,12).filter(p=>Array.isArray(p)&&p.length===2&&p.every(Number.isFinite)).map(([a,b])=>[x(a),num(b,-6,eye-.3,0)]);
@@ -59,6 +62,16 @@ export function floorAt(view,y){
   const lo=Math.min(...xs),hi=Math.max(...xs);
   return {y:at,lo:lo<=-half+.1?-Infinity:lo,hi:hi>=half-.1?Infinity:hi};
 }
+/** Who lies in which bed of the place: where their head is, how large they are and how the bed turns them; `from` is where they stand before they lie down. Somebody moved by hand lies where they were put. */
+export function bedsOf(stage,view){
+  const beds=view.items.filter(i=>i.lie),out=new Map();
+  for(const id of new Set((stage.actions??[]).filter(a=>a.kind==='lie').map(a=>a.subject))){
+    const actor=(stage.actors??[]).find(a=>a.id===id);if(!actor||stage.matchView?.at?.[id]||!beds.length)continue;
+    const {base,lie:{head,feet,top,cover,stripe=cover}}=beds.shift(),face=feet[0]>=head[0]?1:-1,[dx,dy]=[feet[0]-head[0],feet[1]-head[1]];
+    out.set(id,{x:head[0],y:head[1],k:Math.hypot(dx,dy)/LYING,turn:Math.atan2(dy*face,dx*face),face,base,head,feet,top,cover,stripe,from:[(top[0][0]+top[1][0])/2,base-.1]});
+  }
+  return out;
+}
 const inside=(view,x,y)=>{const f=floorAt(view,y);return {x:Math.min(f.hi,Math.max(f.lo,x)),y:f.y};};
 
 /** Where each person belongs: by hand, else on the view's own places from left to right. Whoever touches another stays beside them.
@@ -71,7 +84,7 @@ export function standsOf(stage,view,seconds=0){
     for(const m of actions.filter(m=>m.subject===a.id&&['walk','run'].includes(m.kind)&&Number.isFinite(m.targetX)).sort((p,q)=>p.start-q.start)){stay(m.start);x=m.targetX;since=m.start+m.duration;}
     stay(seconds);return best[1];
   };
-  const people=actors.filter(a=>!riders.has(a.id)).map(a=>({id:a.id,from:rest(a),sits:actions.some(m=>m.subject===a.id&&m.kind==='sit')})),group=new Map(people.map(p=>[p.id,p.id]));
+  const asleep=bedsOf(stage,view),people=actors.filter(a=>!riders.has(a.id)&&!asleep.has(a.id)).map(a=>({id:a.id,from:rest(a),sits:actions.some(m=>m.subject===a.id&&m.kind==='sit')})),group=new Map(people.map(p=>[p.id,p.id]));
   const root=id=>group.get(id)===id?id:root(group.get(id));
   for(const m of actions)if(['give','hug','holdhands','push'].includes(m.kind)&&group.has(m.subject)&&group.has(m.with))group.set(root(m.with),root(m.subject));
   const teams=[...new Set(people.map(p=>root(p.id)))].map(id=>{const all=people.filter(p=>root(p.id)===id);return {all,from:all.reduce((n,p)=>n+p.from,0)/all.length,sits:all.length===1&&all[0].sits&&!saved[all[0].id]};});
@@ -83,8 +96,8 @@ export function standsOf(stage,view,seconds=0){
   });};
   const chairs=view.spots.filter(s=>s.sit),sitting=teams.filter(t=>t.sits).slice(0,chairs.length);
   seat(sitting,chairs);
-  // Nobody is placed right in front of somebody who sits, while there is another place.
-  const used=chairs.slice(0,sitting.length),hides=s=>used.some(c=>c.y>s.y&&Math.abs(c.x-s.x)<sizeAt(view,s.y)+.5*sizeAt(view,c.y))?1:0;
+  // Nobody is placed right in front of somebody who sits, or of the face of somebody in bed, while there is another place.
+  const used=chairs.slice(0,sitting.length),hides=s=>used.some(c=>c.y>s.y&&Math.abs(c.x-s.x)<sizeAt(view,s.y)+.5*sizeAt(view,c.y))||[...asleep.values()].some(b=>Math.abs(b.x-s.x)<sizeAt(view,s.y)+.6*b.k)?1:0;
   seat(teams.filter(t=>!sitting.includes(t)),view.spots.filter(s=>!s.sit).sort((a,b)=>hides(a)-hides(b)));
   for(const p of people)if(saved[p.id]){const {x,y}=saved[p.id],chair=p.sits&&chairs.some(s=>Math.hypot(s.x-x,s.y-y)<.6);out.set(p.id,{x,y,from:p.from,...(chair?{seated:true}:{})});}
   return out;

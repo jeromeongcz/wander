@@ -180,7 +180,7 @@ export function StorytimePerson({poseState,look:given,z=.8}){
   const far=stride>.35&&!reaching&&(turned<0?left:right).hand[1]<2.1?turned<0?l:r:null;
   // Seen from the side or in a hug, an arm starts in front of the body, and so does its sleeve.
   const over=a=>!behind&&a!==far&&Math.abs(a.from-torsoX)<w*.8;
-  const arms=behind?.015:reaching&&poseState.reach.y<1.75||poseState.counter?1:Math.max(left.hand[1],right.hand[1])>2.1?.08:.05;
+  const arms=behind?.015:reaching&&poseState.reach.y<1.75&&!poseState.tucked||poseState.counter?1:Math.max(left.hand[1],right.hand[1])>2.1?.08:.05;
   return jsx('group',{position:[x,0,z],scale},
     art([{e:[0,-.04,.82*look.build,.13],f:{q:[0,-.04,.8],c:[[0,'#2a1424',.42],[1,'#2a1424',0]]}}],-.01),
     art([leg(hipL,kneeL,ankL,p1),leg(hipR,kneeR,ankR,p2)],.01),

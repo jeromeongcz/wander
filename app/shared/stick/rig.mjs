@@ -4,7 +4,9 @@ export const standard={hip:1.55,shoulder:2.30,head:3.35,neck:.46,narrow:.24,arm:
 function armPose(shoulder,upperAngle,lowerAngle,[len,fore]){const elbow=[shoulder[0]+Math.sin(upperAngle)*len,shoulder[1]-Math.cos(upperAngle)*len];const hand=[elbow[0]+Math.sin(lowerAngle)*fore,elbow[1]-Math.cos(lowerAngle)*fore];return {shoulder,elbow,hand}}
 /** Lying people are turned around their middle; on a bed that lies higher than on the ground. */
 const MIDDLE=2.2,bedTop=.93;
-export const turned=pose=>{const flat=pose.actor.head?0:pose.lying??0;return {flat,angle:flat*Math.PI/2*(pose.face<0?-1:1),middle:mix(MIDDLE,pose.actor.bed?bedTop+.72:.8,flat),from:MIDDLE};};
+/** How far somebody in bed leans up against the pillow. */
+export const BED_REST=.2;
+export const turned=pose=>{const flat=pose.actor.head?0:pose.lying??0;return {flat,angle:flat*(Math.PI/2-(pose.actor.bed&&!pose.actor.ownBed?BED_REST:0))*(pose.face<0?-1:1),middle:mix(MIDDLE,pose.actor.bed?bedTop+.72:.8,flat),from:MIDDLE};};
 export const liftOf=pose=>(pose.actor.y??0)+(pose.custom?pose.custom.lift*pose.custom.weight:0)+(pose.hop?pose.altitude:0);
 /** Where a point of a figure is in the picture, also in the air or lying down. */
 export function worldPoint(pose,[x,y]){
@@ -16,7 +18,9 @@ export function rigPose(poseState){
  // Sitting puts the feet out in front, so the bent knees read as a seat.
  const reachOut=(face<0?-1:1)*.62*sitting*(1-lying),lap=B.lap?sitting*(1-lying):0,ahead=face<0?-1:1,{kneeling=0,stoop=0,hop=0}=poseState,crossing=(gesture.turn??0)*(1-face*face),[p1,p2]=feet.map((p,i)=>kneeling?{...p,x:mix(p.x,p.x*.6-ahead*.55,kneeling)}:hop?{...p,x:p.x*(1-.3*hop),y:p.y+.16*hop}:crossing?{...p,y:p.y+(i?.16:.05)*crossing}:lap?{...p,x:mix(p.x,(i?.21:-.21)+ahead*.4,lap)}:reachOut?{...p,x:p.x+reachOut}:p);
  const {acting}=poseState,play=(value,side,part)=>acting?.[side].weight?mix(value,acting[side][part],acting[side].weight):value;
- const {old,scale}=actor,wave=gesture.wave,point=gesture.point,shrug=gesture.shrug,talk=gesture.talk,nod=gesture.nod*.085*Math.sin(t*7)+talk*.042*Math.sin(t*6)+(w?custom.head*w:0)+(gesture.confused??0)*.2+(acting?.head??0);
+ const {old,scale}=actor,wave=gesture.wave,point=gesture.point,shrug=gesture.shrug,talk=gesture.talk,nod=gesture.nod*.085*Math.sin(t*7)+talk*.042*Math.sin(t*6)+(w?custom.head*w:0)+(gesture.confused??0)*.2+(acting?.head??0)
+  // On a pillow the head stays nearly upright, however the body lies; on a call the phone keeps it where it is.
+  -(actor.bed&&!actor.head?ahead*.95*lying*(1-(poseState.call?.k??0)):0);
  const think=gesture.think??0,breathing=.013*Math.sin(t*3.0+(old?1.8:0))-(gesture.laugh??0)*.07*Math.abs(Math.sin(t*12));
  const desiredHip=B.hip-.075*stride+.045*stride*(1-Math.cos(gait*2))+breathing+(running?.09*stride*Math.max(0,Math.sin(gait*2)):0)-sitting*B.sit-.1*crossing-stoop*.42*B.hip*(1-sitting);
  const hipSpread=mix(.17,.075,stride);

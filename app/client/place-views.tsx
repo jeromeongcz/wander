@@ -8,7 +8,7 @@ type Model={id:string;name?:string;views?:PlaceView[]};
 const moveShapes=(shapes:Shape[],dx:number,dy:number)=>shapes.map(s=>({...s,points:s.points.map((n,i)=>s.type==='ellipse'&&i>1?n:Math.round((n+(i%2?dy:dx))*1000)/1000)}));
 /** A thing takes its floor line and its table top with it. */
 export function moveItem(item:ViewItem,dx:number,dy:number):ViewItem{
-  return {...item,shapes:moveShapes(item.shapes,dx,dy),...(item.base!==undefined?{base:item.base+dy}:{}),...(item.top?{top:[item.top[0]!+dx,item.top[1]!+dx,item.top[2]!+dy]}:{})};
+  return {...item,shapes:moveShapes(item.shapes,dx,dy),...(item.base!==undefined?{base:item.base+dy}:{}),...(item.top?{top:[item.top[0]!+dx,item.top[1]!+dx,item.top[2]!+dy]}:{}),...(item.lie?{lie:{...item.lie,head:[item.lie.head[0]!+dx,item.lie.head[1]!+dy],feet:[item.lie.feet[0]!+dx,item.lie.feet[1]!+dy],top:item.lie.top.map(p=>[p[0]!+dx,p[1]!+dy])}}:{})};
 }
 const middleOf=(item:ViewItem)=>{const [a,b,c,d]=around(item);return {x:(a+c)/2,y:(b+d)/2};};
 /** The corners of the room: where two walls meet, one point moves both. */
