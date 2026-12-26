@@ -1,6 +1,7 @@
 import {soundEvents,soundKinds,soundTracks} from '../../shared/stick/sound-events.mjs';
 import {designTargets} from '../creative/stick-design.mjs';
-import {builtInKinds,builtInSound} from '../audio/built-in-sounds.mjs';
+import {builtInSound} from '../audio/built-in-sounds.mjs';
+import {floors} from '../../shared/stick/kinds.mjs';
 import {designNames} from '../creative/stick-design.mjs';
 import {unapprovedDesigns,stageFacts} from '../../shared/stick/designs.mjs';
 import {markEdited,keepEditedInserts} from './insert-edits.mjs';
@@ -42,6 +43,7 @@ import {rankNarrators,systemVoiceGender,characterGender} from './narrator-pick.m
 import {defaultEdgeVoice,distinctEdgeVoice,edgeVoice,edgeFits,isEdgeVoice,onlineVoicesEnabled} from '../audio/edge-voice.mjs';
 import {measureSpeech,withoutDeadAir,planFit,renderFit,retime,MIN_SPEED,MAX_SPEED,MIN_SECONDS} from './narration-fit.mjs';
 import {createHash,randomUUID} from 'node:crypto';
+import {writeFileSync} from 'node:fs';
 import {readFile,writeFile,rename,rm,stat} from 'node:fs/promises';
 import {probe} from '../export/native.mjs';
 import {join} from 'node:path';
@@ -1161,26 +1163,31 @@ export function createSequenceProduction({store,creative,imagegen,publish,media,
   }
   // The audio library is created by its own module, so it is joined at request time; a deleted recording drops out.
   const stickChoices=id=>Object.fromEntries(all('SELECT s.kind,s.asset_id,s.gain,l.duration FROM sequence_stick_sounds s JOIN audio_library l ON l.id=s.asset_id WHERE s.project_id=?',id).map(r=>[r.kind,{assetId:r.asset_id,gain:r.gain,seconds:r.duration}]));
-  const stickSoundSheet=(id,draft)=>draft.scenes?.some(s=>s.production?.shots.some(q=>q.stage))?{choices:stickChoices(id),kinds:soundKinds,music:!!get('SELECT 1 FROM project_music WHERE project_id=?',id),
+  const stickSoundSheet=(id,draft)=>draft.scenes?.some(s=>s.production?.shots.some(q=>q.stage))?{choices:Object.fromEntries(Object.entries(stickChoices(id)).filter(([kind])=>soundKinds.includes(kind))),kinds:soundKinds,music:!!get('SELECT 1 FROM project_music WHERE project_id=?',id),
     library:all("SELECT l.id,a.name FROM audio_library l JOIN assets a ON a.id=l.id WHERE a.mime LIKE 'audio/%' ORDER BY l.created DESC")}:undefined;
   const stickSheet=draft=>({stickDesigns:draft.stickDesigns??{characters:[],models:[],movements:[],effects:[],approved:{}},
     stickCast:draft.characters.map(c=>({id:c.identity?.id,name:c.name})),stickThings:designTargets(draft).models.map(({id,name,use})=>({id,name,use})),needsRegeneration:!!draft.scenes?.some(s=>s.production?.shots.some(q=>!q.stage))});
-  /** Gives every kind that has no sound yet the app's own one. The files are made once and shared by all projects. */
-  async function useBuiltInSounds(id){
+  /** The app's own sound for a kind, as a file in Assets. It is made once and shared by all projects. */
+  function builtInAsset(kind){
+    const sound=builtInSound(kind),sha=createHash('sha256').update(sound.bytes).digest('hex'),known=get('SELECT id FROM audio_library WHERE sha256=? AND source_id IS NULL',sha)?.id;
+    if(known)return known;
+    const asset=randomUUID();writeFileSync(join(media,asset),sound.bytes,{mode:0o600,flag:'wx'});
+    run("INSERT INTO assets(id,scene_id,project_id,name,mime,bytes,created,owner) VALUES (?,NULL,NULL,?,?,?,?,'global')",asset,sound.name,sound.mime,sound.bytes.length,Date.now());
+    run("INSERT INTO audio_library(id,kind,source_id,sha256,duration,sample_rate,channels,status,created,role) VALUES (?,'audio',NULL,?,?,?,1,'ready',?,'original')",asset,sha,sound.seconds,sound.rate,Date.now());
+    for(const credit of sound.credits)run('INSERT OR IGNORE INTO audio_credits VALUES (?,?,1)',asset,credit);
+    return asset;
+  }
+  // The app's own footsteps bring the steps for every floor with them.
+  const builtInChoice=(id,kind)=>{for(const k of kind==='footstep'?[kind,...floors.map(floor=>'footstep-'+floor)]:[kind])run('INSERT INTO sequence_stick_sounds VALUES (?,?,?,1) ON CONFLICT(project_id,kind) DO NOTHING',id,k,builtInAsset(k));};
+  /** The files the automatic sounds of a video really use, for naming their makers. */
+  const soundsUsed=id=>{const loaded=load(id),chosen=stickChoices(id),level=levelsOf(id).sound;return [...new Set(loaded.shots.filter(q=>q.stage).flatMap(q=>soundTracks(soundEvents(q.stage,loaded.draft.stickDesigns,q.seconds),chosen,level,q.id).map(t=>t.src)))];};
+  /** What every new video starts with: the usual intro, footsteps, and the sound of rain for when it rains. Called inside the transaction that makes the project. */
+  const startAudio=id=>{placements.startIntro(id);for(const kind of ['footstep','rain'])builtInChoice(id,kind);};
+  /** Gives every kind that has no sound yet the app's own one. */
+  function useBuiltInSounds(id){
     load(id);
     const chosen=stickChoices(id);
-    for(const kind of builtInKinds.filter(k=>!chosen[k])){
-      const sound=builtInSound(kind),sha=createHash('sha256').update(sound.bytes).digest('hex');
-      let asset=get('SELECT id FROM audio_library WHERE sha256=? AND source_id IS NULL',sha)?.id;
-      if(!asset){
-        asset=randomUUID();await writeFile(join(media,asset),sound.bytes,{mode:0o600,flag:'wx'});
-        try{tx(()=>{
-          run("INSERT INTO assets(id,scene_id,project_id,name,mime,bytes,created,owner) VALUES (?,NULL,NULL,?,?,?,?,'global')",asset,sound.name,'audio/wav',sound.bytes.length,Date.now());
-          run("INSERT INTO audio_library(id,kind,source_id,sha256,duration,sample_rate,channels,status,created,role) VALUES (?,'audio',NULL,?,?,?,1,'ready',?,'original')",asset,sha,sound.seconds,sound.rate,Date.now());
-        });}catch(e){await rm(join(media,asset),{force:true});throw e;}
-      }
-      run('INSERT INTO sequence_stick_sounds VALUES (?,?,?,1) ON CONFLICT(project_id,kind) DO NOTHING',id,kind,asset);
-    }
+    tx(()=>{for(const kind of soundKinds.filter(k=>!chosen[k]))builtInChoice(id,kind);});
     invalidate(id);publish();return {message:'Built-in sounds added. Review the affected shots again before approval.'};
   }
   function setStickSound(id,body){
@@ -1188,11 +1195,15 @@ export function createSequenceProduction({store,creative,imagegen,publish,media,
     load(id);
     const {kind,assetId,gain=1}=body??{};
     if(!soundKinds.includes(kind))throw err(400,'Choose one of the automatic sounds.');
-    if(assetId===null)run('DELETE FROM sequence_stick_sounds WHERE project_id=? AND kind=?',id,kind);
+    const floorsToo=()=>{if(kind==='footstep')run("DELETE FROM sequence_stick_sounds WHERE project_id=? AND kind LIKE 'footstep-%'",id);};
+    if(assetId===null)tx(()=>{run('DELETE FROM sequence_stick_sounds WHERE project_id=? AND kind=?',id,kind);floorsToo();});
     else{
       if(typeof gain!=='number'||!Number.isFinite(gain)||gain<0||gain>2)throw err(400,'Choose a volume from 0% to 200%.');
       if(!get("SELECT 1 FROM audio_library l JOIN assets a ON a.id=l.id WHERE l.id=? AND a.mime LIKE 'audio/%'",assetId))throw err(404,'Choose a sound from the audio library.');
-      run('INSERT INTO sequence_stick_sounds VALUES (?,?,?,?) ON CONFLICT(project_id,kind) DO UPDATE SET asset_id=excluded.asset_id,gain=excluded.gain',id,kind,assetId,gain);
+      tx(()=>{
+        run('INSERT INTO sequence_stick_sounds VALUES (?,?,?,?) ON CONFLICT(project_id,kind) DO UPDATE SET asset_id=excluded.asset_id,gain=excluded.gain',id,kind,assetId,gain);
+        floorsToo();if(kind==='footstep'&&assetId===builtInAsset(kind))builtInChoice(id,kind);
+      });
     }
     invalidate(id);publish();return {message:'Sound choice saved. Review the affected shots again before approval.'};
   }
@@ -2305,7 +2316,8 @@ export function createSequenceProduction({store,creative,imagegen,publish,media,
       const speech=shot.stick&&raw.filter(a=>a.subjectId).map(a=>({speakerId:a.subjectId,start:a.start,duration:a.duration,envelope:heard(a)}));
       // A line still without its recording is spoken for its planned time, so a preview never looks mute.
       if(speech&&allowMissingAudio)speech.push(...rows.filter(({seq,saved,overlong})=>seq.subjectId&&(!saved||overlong)).map(({seq})=>({speakerId:seq.subjectId,start:seq.start,duration:seq.end-seq.start})));
-      const effects=shot.stick?soundTracks(soundEvents(shot.stick.stage,shot.stick.designs,shot.seconds),sounds,kindLevels.sound,shot.id):[];
+      const here=loaded.shots.findIndex(q=>q.id===shot.id),before=loaded.shots.slice(0,here).filter(q=>q.sceneId===loaded.shots[here]?.sceneId).reduce((n,q)=>n+q.seconds,0);
+      const effects=shot.stick?soundTracks(soundEvents(shot.stick.stage,shot.stick.designs,shot.seconds),sounds,kindLevels.sound,shot.id,before):[];
       const mixed={...bindMouth(tracked,raw),...(shot.stick?{stick:{...shot.stick,speech}}:{}),audio:mixTracks(raw).map(({phones:_p,visemes:_v,captions:_c,engineWords:_w,...x})=>{const mix=settings.get(x.id),level=kindLevels[x.kind]??1;return mix&&(mix.gain!==1||mix.trimStart!==0||mix.fadeIn||mix.fadeOut)?{...x,gain:x.gain*mix.gain*level,offset:x.offset+mix.trimStart,...(mix.fadeIn||mix.fadeOut?{fade:{start:mix.trimStart,end:mix.sourceEnd,fadeIn:mix.fadeIn,fadeOut:mix.fadeOut}}:{})}:level!==1?{...x,gain:x.gain*level}:x;}),cues,...(look?{captionLook:look}:{})};
       return effects.length?{...mixed,audio:[...mixed.audio,...effects]}:mixed;
     });
@@ -2913,5 +2925,5 @@ export function createSequenceProduction({store,creative,imagegen,publish,media,
     return {openingFrames:approved.filter(x=>openings.has(x)).length,keyframes:approved.filter(x=>!openings.has(x)).length,shotApprovals:shots,
       finalComposition:!!status.compose};
   }
-  return {play,saveIntro,startIntro:placements.startIntro,narratorSound,setNarratorSound,narratorSample,prepareExport,restyle,keepApproved,fitCaptions:recaption(fitCaptions),sameMaster,validMaskSource,maskChanged:invalidate,maskFrameTimes,setVoiceOverride,upgradeVoice,setProfile,setDirection,sourceCoverage,alignSource,fitAudio,narrationWords,fixTiming,saveWindows,applyWindows,clearWindows,setLevel,savePlacement,removePlacement,teaser,setTeaser,setStickSound,setStickStage,setDelivery,audition,acceptAudio,discardAudio,videoCoverageTarget,activateShotVideo,deactivateShotVideo,shotVideo,activateShotInterval,deactivateShotInterval,shotIntervals,continuityNotes,pictureReferences,openingCoverage,keyframeCoverage,externalFramePrompt,videoPrompt,approvedPictureImpact,planningBudget,load,isFullFrame,inspect,setOutputRate,retryJob,requiredReferenceList,candidateHistory,saveVisualReview,frameDestination,prepare,approveFrames,prepareAudio,restoreAudio,saveAudioMix,saveCaptionStyle:recaption(saveCaptionStyle),saveCaptionCues:recaption(saveCaptionCues),setVoice,compile,has,approvalStatus,confirmShotMotion,approveShots,approveAllShots,preview,adjustMotion,attachLayer,analyzeLandmarks,disableMouth,approveComposition,revokeComposition,composition,saveComposition,exportSnapshot,exportVersion,applyEffectProposal:motionEffects.applyProposal,applyLibraryEffect:motionEffects.applyLibrary,removeEffect:motionEffects.remove,cancel,close,isSequencePlan};
+  return {play,saveIntro,startAudio,soundsUsed,narratorSound,setNarratorSound,narratorSample,prepareExport,restyle,keepApproved,fitCaptions:recaption(fitCaptions),sameMaster,validMaskSource,maskChanged:invalidate,maskFrameTimes,setVoiceOverride,upgradeVoice,setProfile,setDirection,sourceCoverage,alignSource,fitAudio,narrationWords,fixTiming,saveWindows,applyWindows,clearWindows,setLevel,savePlacement,removePlacement,teaser,setTeaser,setStickSound,setStickStage,setDelivery,audition,acceptAudio,discardAudio,videoCoverageTarget,activateShotVideo,deactivateShotVideo,shotVideo,activateShotInterval,deactivateShotInterval,shotIntervals,continuityNotes,pictureReferences,openingCoverage,keyframeCoverage,externalFramePrompt,videoPrompt,approvedPictureImpact,planningBudget,load,isFullFrame,inspect,setOutputRate,retryJob,requiredReferenceList,candidateHistory,saveVisualReview,frameDestination,prepare,approveFrames,prepareAudio,restoreAudio,saveAudioMix,saveCaptionStyle:recaption(saveCaptionStyle),saveCaptionCues:recaption(saveCaptionCues),setVoice,compile,has,approvalStatus,confirmShotMotion,approveShots,approveAllShots,preview,adjustMotion,attachLayer,analyzeLandmarks,disableMouth,approveComposition,revokeComposition,composition,saveComposition,exportSnapshot,exportVersion,applyEffectProposal:motionEffects.applyProposal,applyLibraryEffect:motionEffects.applyLibrary,removeEffect:motionEffects.remove,cancel,close,isSequencePlan};
 }

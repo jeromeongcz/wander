@@ -96,7 +96,7 @@ test('references are designed through the server, saved, approved by hand, and g
   const ok=await call(`/projects/${id}/creative/approve`,{version:(await doc()).version,continue:true,confirmSources:true});assert.equal(ok.status,200,JSON.stringify(ok.body));
   const sheet=async()=>{const r=await call(`/projects/${id}/sequences`);assert.equal(r.status,200,JSON.stringify(r.body).slice(0,300));return r.body};
   const silent=await sheet();
-  assert.deepEqual(silent.stickSounds.choices,{});
+  assert.deepEqual(Object.keys(silent.stickSounds.choices).sort(),['footstep','rain']);
   const wav=Buffer.alloc(44+16000);wav.write('RIFF',0);wav.writeUInt32LE(wav.length-8,4);wav.write('WAVEfmt ',8);wav.writeUInt32LE(16,16);wav.writeUInt16LE(1,20);wav.writeUInt16LE(1,22);wav.writeUInt32LE(8000,24);wav.writeUInt32LE(16000,28);wav.writeUInt16LE(2,32);wav.writeUInt16LE(16,34);wav.write('data',36);wav.writeUInt32LE(16000,40);
   const up=await fetch(api+'/audio-production/library',{method:'POST',headers:{'x-wanderer':'1','content-type':'audio/wav','x-file-name':'step.wav'},body:wav});
   assert.equal(up.status,201,await up.clone().text());

@@ -4,7 +4,7 @@ import {phoneSides} from './phone-sides.mjs';
 import {objectMoves} from './moves.mjs';
 import {validateInserts,readability} from './inserts.mjs';
 import {transitionKinds} from './transitions.mjs';
-import {comicKinds} from './kinds.mjs';
+import {comicKinds,floors} from './kinds.mjs';
 import {homeViews} from './ready-places.mjs';
 import {handKinds,workKinds} from './hands.mjs';
 export {handKinds,workKinds};
@@ -27,7 +27,7 @@ const object=properties=>({type:'object',additionalProperties:false,required:Obj
 const array=items=>({type:'array',items});
 const optional=schema=>({anyOf:[schema,{type:'null'}]});
 export const stageSchema=object({
-  environment:choice(choices.environment),place:optional(string),effect:string,camera:choice(choices.camera),shot:choice(choices.shot),focus:optional(string),over:optional(string),
+  environment:choice(choices.environment),place:optional(string),floor:optional(choice(floors)),effect:string,camera:choice(choices.camera),shot:choice(choices.shot),focus:optional(string),over:optional(string),
   time:choice(choices.time),life:choice(choices.life),transition:choice(choices.transition),
   actors:array(object({id:string,x:number,face:number,scale:number,color:string,depth:optional(number)})),
   actions:array(object({subject:string,kind:choice(actionKinds),start:number,duration:number,targetX:optional(number),height:optional(number),land:optional(boolean),
@@ -56,6 +56,7 @@ export function validateStage(raw,{characterIds=[],characterTypes={},categories,
   const out={environment:stage.environment,effect:typeof stage.effect==='string'?stage.effect.slice(0,80):'none',camera:stage.camera??'static',...(typeof stage.place==='string'?{place:stage.place.slice(0,100)}:{})};
   for(const key of ['shot','time','life','transition','focus','over'])if(typeof stage[key]==='string'&&stage[key])out[key]=stage[key];
   if(homeViews.includes(stage.homeView))out.homeView=stage.homeView;
+  if(floors.includes(stage.floor))out.floor=stage.floor;
   if(list(stage.actors).length>12||list(stage.actions).length>64||list(stage.objects).length>12)fail('too many actors, actions or objects.');
   const depth=(value,what)=>{if(!(Number.isFinite(value)&&value>=depthRange[0]&&value<=depthRange[1]))fail(`${what} depth must be a number between ${depthRange[0]} and ${depthRange[1]}.`);return value;};
   if(stage.view3d!==undefined){

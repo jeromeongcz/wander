@@ -1,6 +1,7 @@
 import {useEffect,useState} from 'react';
 import {ChevronDown,MapPin,Plus,Trash2,Users,Zap} from 'lucide-react';
 import {actionKinds,environments,handKinds,workKinds} from '../../shared/stick/stage.mjs';
+import {floors} from '../../shared/stick/kinds.mjs';
 import {effectKinds} from '../../shared/stick/effects.mjs';
 import {resolveProps} from '../../shared/stick/props.mjs';
 import {hasScreen} from '../../shared/stick/phone-sides.mjs';
@@ -15,7 +16,7 @@ import type {Production} from './use-production.ts';
 import './stick-stage-editor.css';
 
 type Action={subject:string;kind:string;start:number;duration:number;targetX?:number;targetDepth?:number;object?:string;camera?:string;shot?:string};
-export type Stage={environment:string;effect:string;camera:string;shot?:string;time?:string;place?:string;homeView?:string;crowd?:{count:number;activity:string};actors:{id:string;x:number;depth?:number;scale?:number;fixed?:boolean}[];view3d?:{angle?:number;height?:number;distance?:number;fov?:number};inserts?:never[];auto?:boolean;actions:Action[];objects?:{id:string}[];props?:{model:string;side?:string}[]};
+export type Stage={environment:string;effect:string;camera:string;shot?:string;time?:string;place?:string;floor?:string;homeView?:string;crowd?:{count:number;activity:string};actors:{id:string;x:number;depth?:number;scale?:number;fixed?:boolean}[];view3d?:{angle?:number;height?:number;distance?:number;fov?:number};inserts?:never[];auto?:boolean;actions:Action[];objects?:{id:string}[];props?:{model:string;side?:string}[]};
 const travels=['walk','run','drive','sail'];
 const title=(text:string)=>text.charAt(0).toUpperCase()+text.slice(1);
 const sameAsShot=(text:string)=>text?title(text):'Same as shot';
@@ -62,6 +63,7 @@ export function StickStageEditor({production,shot,onPreview,openActions=false}:{
         {places.length>0&&select('Designed place',stage.place??'',places.map(p=>p.id),place=>{const known=sheet?.shots.map(q=>q.stage as Stage|undefined).find(s=>s?.place===place);
           setStage({...stage,place,...(known?{environment:known.environment}:{})});},id=>places.find(p=>p.id===id)?.name??'None')}
         {select('Effect',stage.effect,effects,effect=>setStage({...stage,effect}))}
+        {select('Floor, for footsteps',stage.floor??floors[0]!,floors,floor=>setStage({...stage,floor}))}
       </div>
       {home?.view&&chips('View of the home',home.view,homeViews,homeView=>setStage({...stage,homeView}))}
       {chips('Camera',stage.camera,['static','track','pan','zoom'],camera=>setStage({...stage,camera}))}

@@ -45,7 +45,7 @@ test('the AI gives the words and the order after a yes, suggests sounds for the 
   const kit={...localDraft('T','Story','Kids',[]),credits:'Voice by Ana'},text=facebookPost(kit,{soundCredits:[song.credit]});
   assert.match(text,/Sounds: “Sad guitar” by Maker 6, CC BY 4\.0/);assert.ok(text.includes('Voice by Ana'));assert.equal(facebookPost({...kit,credits:song.credit},{soundCredits:[song.credit]}).split(song.credit).length,2,'a maker already named is not named twice');
   // Deleting the video removes its suggestions; the sound stays in Assets.
-  assert.equal((await fetch(f.url()+'/api/projects/'+setup.id,{method:'DELETE',headers:{'x-wanderer':'1'}})).status,200);assert.equal((await f.get('/audio-production/library')).body.length,1);
+  assert.equal((await fetch(f.url()+'/api/projects/'+setup.id,{method:'DELETE',headers:{'x-wanderer':'1'}})).status,200);assert.equal((await f.get('/audio-production/library')).body.filter(e=>!e.name.startsWith('Built-in: ')).length,1);
 });
 test('a sound is read only when this app may use it',()=>{
   const a={id:'4ec405e1-163b-4dd3-8e96-b2847535b799',title:'Rooster_2.wav',creator:'AGFX',url:'https://cdn.freesound.org/previews/43/x-hq.mp3',foreign_landing_url:'https://freesound.org/people/AGFX/sounds/43382',license:'cc0',license_version:'1.0',filetype:'mp3',duration:2981,tags:null};

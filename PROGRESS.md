@@ -1,3 +1,21 @@
+## 2026-12-26: Real rain and footsteps in every new video (merged 2026-12-26)
+
+- The app's own rain sound is now a real recording of rain, thunder and steps, chosen by the user. It is by ezwa, public domain, from Wikimedia Commons, so no credit is needed. The file is `app/server/audio/rain-thunder.mp3` (90 seconds).
+- The recording was evened out, because its first 8 seconds were almost silent. Thunder now comes after about 4 seconds, and the end runs into the start without a gap.
+- Every new video starts with it: when a shot shows rain or a storm, it plays. It can be changed or turned off under Automatic sounds.
+- Rain goes on across the shots of one scene instead of starting again at every cut. So a new length for a rainy shot also opens the rainy shots after it in that scene for approval.
+- Videos made before this are not changed. "Use built-in sounds" adds the new rain to them.
+- The other automatic sounds (doors, paper, phone, room, outdoors, engine) stay off until someone chooses them.
+
+### Footsteps for six floors
+
+- Footsteps now have real recordings for six floors: wood, concrete, tile, grass, gravel and water. Each file holds 5 to 10 different steps, so a walk is not one step repeated.
+- The AI chooses the floor of each shot from the story and the place while it plans the scene. It needs no extra AI request. Wood is used when neither tells.
+- The floor can be changed under Shot staging, "Floor, for footsteps".
+- Every new video starts with these footsteps. They can be muted, changed or turned off under Automatic sounds. A footstep sound of the user's own is used on every floor.
+- The sounds come from "Footsteps on different surfaces" on opengameart.org. Gravel is free of conditions. The others need the maker's name, so the post names the makers of the steps that are really heard in the video.
+- Videos made before this are not changed. "Use built-in sounds" adds the footsteps to them, all on wood until a floor is chosen.
+
 ## 2026-12-26: Audio Discovery in Audio Production (merged 2026-12-26)
 
 - Audio Production has a fourth tab, Discovery. Write what you need, choose a type and a length, listen, then press Save to Assets or Skip. Nothing is saved before that.

@@ -205,9 +205,11 @@ export function createAudioDiscovery({store,library,autoMusic,creative,publish})
       }finally{saving.delete(id);}
     },
     /** The credits a post of this video must show: sounds placed in it, its intro and its music. */
-    creditsOf(projectId){
+    /** `used` are the files of the automatic sounds that really play in the video. */
+    creditsOf(projectId,used=[]){
       const placed=all(`SELECT DISTINCT credit FROM audio_credits WHERE required=1 AND asset_id IN (SELECT asset_id FROM audio_placements WHERE project_id=?1 UNION SELECT asset_id FROM project_intros WHERE project_id=?1
-        UNION SELECT a.id FROM project_music m JOIN assets a ON a.bytes=m.bytes AND a.mime=m.mime WHERE m.project_id=?1)`,projectId);
+        UNION SELECT a.id FROM project_music m JOIN assets a ON a.bytes=m.bytes AND a.mime=m.mime WHERE m.project_id=?1
+        UNION SELECT value FROM json_each(?2))`,projectId,JSON.stringify(used));
       // Music chosen by Create with AI is a copy, so it counts only while that copy is still the video's music.
       const chosen=all("SELECT u.credit FROM auto_music_uses u JOIN assets a ON a.id=u.asset_id JOIN project_music m ON m.project_id=u.project_id AND m.bytes=a.bytes WHERE u.project_id=? AND u.credit<>''",projectId);
       return [...new Set([...placed,...chosen].map(r=>r.credit))];
