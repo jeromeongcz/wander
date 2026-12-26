@@ -44,12 +44,12 @@ export function createPosts({db,graph,account,store,exporter,kits,facts,shotsOf,
     if(!kit?.platforms.facebook.text.trim())stops.push('Write a description on the Facebook tab.');
     if(!title)stops.push('Add a title.');
     if(!kit?.aiMade)stops.push('Answer whether this video was made with AI.');
-    const text=kit?facebookPost(kit,{footer:usual.footer,extraTags:usual.hashtags,aiNote:kind==='video'&&kit.aiMade==='yes'}):'';
+    const heard=facts(projectId);
+    const text=kit?facebookPost(kit,{footer:usual.footer,extraTags:usual.hashtags,soundCredits:heard.credits,aiNote:kind==='video'&&kit.aiMade==='yes'}):'';
     if(text.length>limits.facebook)stops.push(`The text is ${text.length} characters with the footer and credits. The most is ${limits.facebook}.`);
     let thumbnail=null;if(kit?.thumbnail?.drawn)try{thumbnail=kits.pictureFile(projectId);}catch{warns.push('The thumbnail was not found. Use it again, or Facebook picks a picture.');}
     if(kind==='reel'&&thumbnail)warns.push('WanderHub cannot set the cover of a Reel. Choose it on Facebook after posting.');
     else if(!thumbnail)warns.push('No thumbnail was chosen, so Facebook picks a picture.');
-    const heard=facts(projectId);
     if(heard.noncommercial.length)warns.push('These voices are listed as not for commercial use: '+heard.noncommercial.join(', ')+'. A Page that earns money may not be allowed to use them.');
     if(video){
       if(!video.result.audio)warns.push('This video has no sound.');

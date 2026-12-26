@@ -81,6 +81,8 @@ export function createAudioLibrary({ store, media, publish = () => {}, dependenc
   run("UPDATE audio_library SET role='extracted' WHERE source_id IS NOT NULL AND role='original'");
   // A clip spoken in a voice that keeps no recording has no source, and two of them may sound the same. So may a trimmed copy that outlived its original.
   store.exec("DROP INDEX IF EXISTS audio_library_original_sha; DROP INDEX IF EXISTS audio_library_original_sha2; CREATE UNIQUE INDEX IF NOT EXISTS audio_library_original_sha3 ON audio_library(sha256) WHERE source_id IS NULL AND role NOT IN ('generated','trimmed')");
+  // Who must be named when a file is used. Every copy made from a file keeps its credits.
+  store.exec('CREATE TABLE IF NOT EXISTS audio_credits(asset_id TEXT NOT NULL, credit TEXT NOT NULL, required INTEGER NOT NULL, PRIMARY KEY(asset_id,credit))');
   store.exec(`CREATE TABLE IF NOT EXISTS audio_library_analysis(
     id TEXT PRIMARY KEY REFERENCES audio_library(id), status TEXT NOT NULL CHECK(status IN ('running','ready','failed')), detail TEXT, result TEXT, version INTEGER, job_id TEXT, updated INTEGER NOT NULL)`);
   store.exec(`CREATE TABLE IF NOT EXISTS audio_generations(
@@ -147,7 +149,7 @@ export function createAudioLibrary({ store, media, publish = () => {}, dependenc
     generation: (g => g ? { engine: g.engine, engineVersion: g.engine_version, text: g.text, language: g.language, seed: g.seed, referenceId: g.reference_id, settings: JSON.parse(g.settings), metrics: JSON.parse(g.metrics), created: g.created, versionId: g.version_id, batchId: g.batch_id,
       review: g.reviewed_at == null ? null : { naturalness: g.naturalness, similarity: g.similarity, note: g.review_note, reviewedAt: g.reviewed_at } } : null)(get('SELECT * FROM audio_generations WHERE id=?', r.id)),
     analysis: (a => a ? { status: a.status, detail: a.detail, jobId: a.job_id, result: a.result ? JSON.parse(a.result) : null } : null)(get('SELECT * FROM audio_library_analysis WHERE id=?', r.id)),
-    note: r.note ?? null,
+    note: r.note ?? null, credits: all('SELECT credit, required FROM audio_credits WHERE asset_id=?', r.id).map(c => ({ text: c.credit, required: !!c.required })),
     synthetic: isSynthetic(r),
     mix: (m => m ? { voiceId: m.voice_id, musicId: m.music_id, settings: JSON.parse(m.settings), steps: JSON.parse(m.steps), rights: { statement: m.rights_statement, confirmedAt: m.rights_at }, loudness: { lufs: m.lufs, truePeak: m.peak }, created: m.created } : null)(get('SELECT * FROM audio_mixes WHERE id=?', r.id)),
     enhancement: (e => e ? { sourceId: e.source_id, preset: e.preset, steps: JSON.parse(e.steps), created: e.created,
@@ -162,11 +164,13 @@ export function createAudioLibrary({ store, media, publish = () => {}, dependenc
   const names = (sql, ...args) => { try { return all(sql, ...args).map(x => x.t); } catch { return []; } };
   const need = id => row(id) ?? fail(404, 'That file is not in the audio library.');
 
+  const copyCredits = (from, to) => run('INSERT OR IGNORE INTO audio_credits SELECT ?, credit, required FROM audio_credits WHERE asset_id=?', to, from);
   const insertEntry = (id, { name, mime, bytes, kind, sourceId = null, sha, duration, rate, channels, width = null, height = null, status, jobId = null, role = 'original', from = null, to = null }) => {
     const at = now();
     run("INSERT INTO assets(id,scene_id,project_id,name,mime,bytes,created,owner) VALUES (?,NULL,NULL,?,?,?,?,'global')", id, name, mime, bytes, at);
     run('INSERT INTO audio_library(id,kind,source_id,sha256,duration,sample_rate,channels,width,height,status,detail,job_id,created,role,sample_start,sample_end) VALUES (?,?,?,?,?,?,?,?,?,?,NULL,?,?,?,?,?)',
       id, kind, sourceId, sha, duration, rate, channels, width, height, status, jobId, at, role, from, to);
+    if (sourceId) copyCredits(sourceId, id);
   };
 
   /** Cut a part of a sound into a new library file, as a tracked job. */
@@ -285,6 +289,7 @@ export function createAudioLibrary({ store, media, publish = () => {}, dependenc
           rate: Number(audio.sample_rate) || null, channels: Number(audio.channels) || null, status: 'ready' });
         run('INSERT INTO audio_mixes(id,voice_id,music_id,settings,steps,rights_statement,rights_at,lufs,peak,created) VALUES (?,?,?,?,?,?,?,?,?,?)',
           id, voice.id, musicId, JSON.stringify(settings), JSON.stringify(steps), rights.statement, rights.confirmedAt, loudness.lufs, loudness.truePeak, now());
+        copyCredits(musicId, id);
       });
       publish(); return view(row(id));
     },
@@ -459,7 +464,7 @@ export function createAudioLibrary({ store, media, publish = () => {}, dependenc
       // An analysis that is still measuring one of these files is stopped first, so it cannot write after the file is gone.
       for (const fileId of family) analysing.get(fileId)?.abort();
       await analysisChain;
-      tx(() => { for (const copy of trimmed) run('UPDATE audio_library SET source_id=NULL, role=? WHERE id=?', copy.role, copy.id); for (const fileId of kept) run('UPDATE audio_library SET source_id=NULL WHERE id=?', fileId); for (const fileId of [...family].reverse()) { run('DELETE FROM audio_library_analysis WHERE id=?', fileId); run('DELETE FROM audio_generations WHERE id=?', fileId); run('DELETE FROM audio_enhancements WHERE id=?', fileId); run('DELETE FROM audio_mixes WHERE id=?', fileId); run('DELETE FROM audio_library WHERE id=?', fileId); run('DELETE FROM assets WHERE id=?', fileId); } });
+      tx(() => { for (const copy of trimmed) run('UPDATE audio_library SET source_id=NULL, role=? WHERE id=?', copy.role, copy.id); for (const fileId of kept) run('UPDATE audio_library SET source_id=NULL WHERE id=?', fileId); for (const fileId of [...family].reverse()) { run('DELETE FROM audio_library_analysis WHERE id=?', fileId); run('DELETE FROM audio_generations WHERE id=?', fileId); run('DELETE FROM audio_enhancements WHERE id=?', fileId); run('DELETE FROM audio_mixes WHERE id=?', fileId); run('DELETE FROM audio_credits WHERE asset_id=?', fileId); run('DELETE FROM audio_library WHERE id=?', fileId); run('DELETE FROM assets WHERE id=?', fileId); } });
       for (const fileId of family) await rm(join(media, fileId), { force: true });
       publish(); return { removed: true };
     },

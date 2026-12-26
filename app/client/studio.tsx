@@ -550,7 +550,7 @@ export function Studio() {
         <button type="button" role="tab" aria-selected={assetTab==='audio'} onClick={()=>setAssetTab('audio')}>Audio</button>
         <button type="button" role="tab" aria-selected={assetTab==='stick'} onClick={()=>setAssetTab('stick')}>Stickman Designs</button>
       </div>{assetTab==='stick'?<StickDesignLibrary projects={state.projects}/>:assetTab==='audio'?<AudioAssets jobs={state.jobs} onChange={()=>refresh.current()} onSetup={()=>{goto('Settings');setSetting('production');setProductionSettingTab('voice');}} onNarrate={()=>goto('Audio Production')}/>:assetTab==='artwork'?<MediaLibrary projects={state.projects} artwork={<ArtworkLibrary entries={state.library} refresh={()=>refresh.current()} onDelete={entry=>setDeleteTarget({type:'asset',id:entry.asset_id,name:entry.title})}/>}/>:<MotionEffectLibrary/>}</section>}
-      {page==='Audio Production'&&<Suspense fallback={panelLoading}><AudioProduction jobs={state.jobs}/></Suspense>}
+      {page==='Audio Production'&&<Suspense fallback={panelLoading}><AudioProduction jobs={state.jobs} projects={state.projects}/></Suspense>}
       {page==='Socials'&&<Suspense fallback={panelLoading}><Socials fb={state.facebook} limits={state.aiLimits} online={online}/></Suspense>}
       {page==='Series'&&<Suspense fallback={panelLoading}><SeriesStudio shows={state.series} projects={state.projects} library={state.library}
         refresh={()=>refresh.current()} openProject={open} createProject={()=>create('Original series')} canCreateProject={!pending}/></Suspense>}

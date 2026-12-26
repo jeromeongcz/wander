@@ -14,6 +14,8 @@ import { probe, makeTimeline } from './export/native.mjs';
 import { randomUUID } from 'node:crypto';
 import { extname, join, resolve, sep } from 'node:path';
 import { gzip, gzipSync } from 'node:zlib';
+import { Readable } from 'node:stream';
+import { pipeline } from 'node:stream/promises';
 import { promisify } from 'node:util';
 import { readFile as readStaticFile } from 'node:fs/promises';
 import { fileURLToPath, pathToFileURL } from 'node:url';
@@ -47,6 +49,7 @@ import { createGlobalJobs } from './audio-production/jobs.mjs';
 import { createNarrations } from './audio-production/narration.mjs';
 import { createEnhancer } from './audio-production/enhance.mjs';
 import { createMixer } from './audio-production/mix.mjs';
+import { createAudioDiscovery } from './audio-production/discovery.mjs';
 import { createValidation } from './audio-production/validation.mjs';
 import { createVoiceEngines } from './audio-production/engines/index.mjs';
 import { EngineError } from './audio-production/engines/zonos3.mjs';
@@ -238,8 +241,8 @@ export async function start({port=4318, dir=join(mainDir,'workspace'), developme
   const referenceUpload=createReferenceUpload({store,media,publish,requirements});
   sequences=createSequenceProduction({store,creative,imagegen,publish,media,lock:heavyLock,exporter,sources:audioSources,recognizer,cloneSpeech,voices:voiceProfiles,cloneVoices:createVoiceRouter({local:voiceEngines,profiles:voiceProfiles,studio:engineManager.voiceStudio})});
   const artworkReview=createArtworkReview({store,media,creative,sequences,requirements,imagegen,publish});
-  const shotLook=createShotLook({store,creative,publish}),teaserPick=createTeaserPick({creative,sequences}),postWords=createPostWords({creative,store,sequences});
-  const autoMusic=createAutoMusic({store,media,music,creative,publish});
+  const shotLook=createShotLook({store,creative,publish}),teaserPick=createTeaserPick({creative,sequences}),postWords=createPostWords({creative,store,sequences,creditsOf:id=>audioDiscovery.creditsOf(id)});
+  const autoMusic=createAutoMusic({store,media,music,creative,publish}),audioDiscovery=createAudioDiscovery({store,library:audioLibrary,autoMusic,creative,publish});
   const autopilot=createAutopilot({store,creative,sequences,shotLook,teaserPick,exporter,gates,autoMusic,publish,watermark:id=>exportMark(publishKits.watermark(id)),withPage:createPageChecker({address:()=>`http://127.0.0.1:${addr.port}`})});
   // What played when in a finished export, to say later at which scene viewers left.
   const exportShots=(project,job)=>{
@@ -680,6 +683,17 @@ export async function start({port=4318, dir=join(mainDir,'workspace'), developme
           const saved=await audioLibrary.upload({name,size:Number(req.headers['content-length']),contentType:req.headers['content-type'],stream:req,forMixing:url.searchParams.get('for')==='mixing'});
           publish();return reply(res,201,saved);
         }
+        if(p==='/api/audio-production/discovery'&&method==='GET')return reply(res,200,audioDiscovery.view(url.searchParams.get('project')));
+        if(p==='/api/audio-production/discovery/search'&&method==='POST')return reply(res,202,audioDiscovery.search(await jsonBody(req,4_000)));
+        const soundIdeas=new RegExp(`^/api/audio-production/discovery/projects/(${uuid})$`).exec(p);
+        if(soundIdeas&&method==='POST')return reply(res,202,audioDiscovery.suggest(soundIdeas[1],await jsonBody(req,2_000)));
+        const foundSound=new RegExp(`^/api/audio-production/discovery/sounds/(${uuid})/(listen|approve|skip)$`).exec(p);
+        if(foundSound?.[2]==='listen'&&method==='GET'){
+          const stop=new AbortController();res.once('close',()=>stop.abort());
+          const sound=await audioDiscovery.listen(foundSound[1],req.headers.range,stop.signal);
+          res.writeHead(sound.status,sound.headers);return void await pipeline(Readable.fromWeb(sound.body),res).catch(()=>res.destroy());
+        }
+        if(foundSound&&foundSound[2]!=='listen'&&method==='POST')return reply(res,200,await audioDiscovery[foundSound[2]](foundSound[1],await jsonBody(req,2_000)));
         if(p==='/api/audio-production/validation'&&method==='GET')return reply(res,200,await validation.report());
         if(p==='/api/audio-production/mixes'&&method==='POST')return reply(res,202,mixer.mix(await jsonBody(req,4_000)));
         if(p==='/api/audio-production/mixes/cancel'&&method==='POST')return reply(res,200,mixer.cancel());
@@ -1267,7 +1281,7 @@ export async function start({port=4318, dir=join(mainDir,'workspace'), developme
     if(method==='POST'&&match)return reply(res,200,creative.recoverRejected(match[1],await jsonBody(req,2_500_000)));
     match=idRoute('jobs','/cancel').exec(p);
     if (method==='POST'&&match) {
-      if(contentTransfers.cancel(match[1])||transfers.cancel(match[1])||sequences.cancel(match[1])||creative.cancel(match[1])||replies.cancel(match[1])||storyDna.cancel(match[1])||artwork.cancel(match[1])||sound.cancel(match[1])||exporter.cancel(match[1])||facebook.cancel(match[1])) return reply(res,202,{});
+      if(audioDiscovery.cancel(match[1])||contentTransfers.cancel(match[1])||transfers.cancel(match[1])||sequences.cancel(match[1])||creative.cancel(match[1])||replies.cancel(match[1])||storyDna.cancel(match[1])||artwork.cancel(match[1])||sound.cancel(match[1])||exporter.cancel(match[1])||facebook.cancel(match[1])) return reply(res,202,{});
       const active=uploads.get(match[1]);
       if (!active || getJob(match[1])?.state!=='running') throw new Fault(409,'This import is no longer running.');
       active.cancelled=true;
@@ -1396,7 +1410,7 @@ export async function start({port=4318, dir=join(mainDir,'workspace'), developme
       for (const active of uploads.values()) active.req.destroy();
       await new Promise((ok,fail)=>server.close(err=>err?fail(err):ok()));
       await autopilot.close();await facebook.close();
-      await Promise.all([contentTransfers.close(),transfers.close(),creative.close(),replies?.close(),storyDna?.close(),artwork.close(),sound.close(),sequences.close(),exporter.close(),voiceEngines.close(),enhancer.close(),mixer.close(),audioLibrary.close()]);
+      await Promise.all([contentTransfers.close(),transfers.close(),creative.close(),audioDiscovery.close(),replies?.close(),storyDna?.close(),artwork.close(),sound.close(),sequences.close(),exporter.close(),voiceEngines.close(),enhancer.close(),mixer.close(),audioLibrary.close()]);
       while (uploads.size) await new Promise(ok=>setTimeout(ok,10));
       store.close();
     },
