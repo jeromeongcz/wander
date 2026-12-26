@@ -1,15 +1,15 @@
 /** One moment of a shot as flat shapes plus the view. Pure: same inputs, same drawing. */
-import {actorPose} from './motion.mjs';
+import {actorPose,ease} from './motion.mjs';
 import {dressPlace,boxOf,placeKind,shellOf} from './dressing.mjs';
 import {designKey} from './designs.mjs';
-import {phoneSide} from './phone-sides.mjs';
+import {phoneSide,onePhone,callerOf,isPhone} from './phone-sides.mjs';
 import {onSeat,seatUnder,lowSeat,liftOnto,spaced,setDown,surfaceOf,twoHanded,dine,withoutTable,frontTable,diningTop,atFrontTable,layTable,isWorn} from './placement.mjs';
 import {resolveProps} from './props.mjs';
 import {naturalMoves,stepsToThings,typesOf} from './natural.mjs';
 import {findOpening,lidAt,lidShape,Lid,Grip} from './opening.mjs';
 import {cameraPose,framing} from './camera.mjs';
 import {artTreatment,paintedStyles,variantStyleIds} from './treatment.mjs';
-import {jsx,resolve,ArtworkTreatmentContext,Oval,Poly,Rect,Capsule} from './art/runtime.mjs';
+import {jsx,resolve,ArtworkTreatmentContext,Oval,Poly,Path,Rect,Capsule} from './art/runtime.mjs';
 import * as Soft from './art/art.mjs';
 import * as Bold from './art/bold-art.mjs';
 import {Props} from './art/models.mjs';
@@ -122,6 +122,16 @@ const modelKeys=new WeakMap();
 const modelKey=model=>{if(!model)return '';if(!modelKeys.has(model))modelKeys.set(model,designKey(model));return modelKeys.get(model)};
 const treated=(value,...children)=>jsx(ArtworkTreatmentContext.Provider,{value},...children);
 
+/** A flat shape with small round corners, `w` by `h` around [x,y]. */
+const slab=(x,y,w,h,r,c,z)=>jsx(Path,{c,z,cmd:[['M',x-w/2+r,y-h/2],['L',x+w/2-r,y-h/2],['Q',x+w/2,y-h/2,x+w/2,y-h/2+r],['L',x+w/2,y+h/2-r],['Q',x+w/2,y+h/2,x+w/2-r,y+h/2],['L',x-w/2+r,y+h/2],['Q',x-w/2,y+h/2,x-w/2,y+h/2-r],['L',x-w/2,y-h/2+r],['Q',x-w/2,y-h/2,x-w/2+r,y-h/2],['Z']]});
+/** The back of a phone at somebody's ear, over it, with the lower end toward the mouth: a flat smartphone with its cameras. */
+function handset(pose,z){
+  const {left,right}=rigPose(pose),{side,color}=pose.call,[x,y]=(side<0?left:right).hand,s=pose.actor.scale,lens=(u,v)=>[jsx(Oval,{x:u,y:v,rx:.05,c:'#7d8897',z:5e-3}),jsx(Oval,{x:u,y:v,rx:.034,c:'#0d1118',z:6e-3})];
+  return jsx('group',{position:[pose.x+x*s,y*s,z],rotation:[0,0,-side*.1],scale:.64*s},
+    slab(0,.13,.55,1.07,.11,'#1a1723',0),slab(0,.13,.44,.96,.07,'#aab2bd',1e-3),slab(0,.13,.4,.92,.055,color,2e-3),
+    jsx(Poly,{points:[[.02,.59],[.12,.59],[-.12,-.33],[-.19,-.33],[-.19,-.2]],c:'#ffffff',opacity:.16,z:3e-3}),
+    slab(-.07,.44,.19,.25,.05,'#28303c',4e-3),lens(-.07,.505),lens(-.07,.38),jsx(Oval,{x:.075,y:.5,rx:.022,c:'#f3e7b8',z:5e-3}));
+}
 /** `cues` are the shot's spoken lines; leave them out while they are not known, and planned talk actions move the lips instead.
  * With `figures` true it returns only the characters, each alone at x=0, for the 3D world to stand up as cut-outs; otherwise the whole scene.
  * `match` is the same for a shot drawn from its reference view, in the light of the flat picture. */
@@ -140,13 +150,15 @@ export function buildStage(stage,designs,style,t,seconds,cues,w,h,figures=false,
   const seated=new Map(objects.flatMap(({object,model,pose})=>(object.riders??[]).map(r=>[r.actor,seatPoint(object,model,pose,r.seat)])));
   const rides=new Map(objects.flatMap(({object,model})=>(object.riders??[]).map(r=>[r.actor,at=>seatPoint(object,model,objectPose(object,model,actions,at),r.seat)])));
   const actors=(stage.actors??[]).map((actor,i)=>({seed:i+1,...actor,bed:actions.some(a=>a.subject===actor.id&&a.kind==='lie')&&(stage.environment==='room'||placeKind(stage,designs.models)==='home'),look:(designs.looks?.[actor.id]>=0?designs.looks[actor.id]%firstReady:undefined)??(designs.hints?.[actor.id]?{...designs.hints[actor.id],place:designs.cast?.indexOf(actor.id)??-1}:designs.cast?.indexOf(actor.id)??-1),riding:seated.has(actor.id),...(seated.has(actor.id)?{seatAt:rides.get(actor.id)}:{}),head:heads[designs.characters?.find(c=>c.id===actor.id)?.type],...(lookOf(actor.id)?{frame:cast.frame}:{})}));
+  // Who is on a call: the phone is in the hand on the side of the ear that shows, and that ear is at the back of a turned head.
+  const calls=new Map((stage.props??[]).flatMap((p,i)=>{const who=callerOf(p,actions),a=who&&isPhone(designs.models?.find(m=>m.id===p.model))&&actors.find(a=>a.id===who);return a&&!a.head?[[who,{object:p.model,at:i,side:a.face<0?1:-1}]]:[];}));
   const scene={duration:seconds,actors,actions,cues:cues??[],heard:!!cues,objects:objects.map(({object,model})=>({id:object.id,...objectBounds(object,model,actions)})),camera:stage.camera,shot:stage.shot,focus:stage.focus,environment:stage.environment,effect:stage.effect,auto:stage.auto!==false,drift:painted&&stage.auto!==false,
-    holding:(stage.props??[]).map(p=>p.holder).filter(Boolean)};
+    holding:(stage.props??[]).map(p=>p.holder).filter(id=>id&&!(calls.get(id)?.side<0))};
   scene.lines=linesOf({...scene,cues});
   let things=resolveProps((stage.props??[]).map(p=>({...p,asked:p.model,...(actors.length?{}:{alone:true})})),designs.models);
-  // A phone seen from behind, or with a dark screen, is a design of its own from here on.
+  // A phone seen from behind, or with a dark screen, is a design of its own from here on. So is the one phone somebody holds out of several.
   for(const [i,p] of things.props.entries()){
-    const model=things.models.find(m=>m.id===p.model),seen=phoneSide(model,p.side);if(seen===model)continue;
+    const model=things.models.find(m=>m.id===p.model),who=p.holder??actions.find(a=>a.kind==='pickup'&&a.object===p.asked)?.subject,seen=phoneSide(who?onePhone(model,designs.cast?.indexOf(who)):model,p.side);if(seen===model)continue;
     if(!things.models.includes(seen))things.models=[...things.models,seen];things.props=things.props.map((q,j)=>j===i?{...q,model:seen.id}:q);
   }
   // Nobody takes up what is already in their hands: it lies there first.
@@ -196,6 +208,7 @@ export function buildStage(stage,designs,style,t,seconds,cues,w,h,figures=false,
   }),scene,t),actions,t,{},passing),{holders}=met;
   // Whoever lies there sleeps, unless they say or feel something just then.
   for(const pose of met.poses)if(pose.lying>.6&&!pose.actor.head&&!['talk','smile','sad','fear','angry','surprised','cry','laugh','think','confused','worried'].some(k=>pose.gesture[k]>.65))pose.blink=1;
+  for(const pose of met.poses)if(calls.has(pose.actor.id))pose.phone=calls.get(pose.actor.id);
   const poses=lying?handle(met.poses,actions.filter(a=>opening?.action!==a),t,lying,[...things.models,...objects.map(o=>o.model)],holders,rests):met.poses;
   const placedProps=setDown(things.props.map((prop,i)=>{const holder=holders[stage.props[i].model];return holder?{...prop,holder}:holder===null?{...prop,holder:undefined}:prop}),things.models,where,meal.tables[0]?.cloth?{}:own);
   const carried=new Map(),load=new Map(),half=new Map();
@@ -215,6 +228,14 @@ export function buildStage(stage,designs,style,t,seconds,cues,w,h,figures=false,
     if(edges)half.set(p.holder,Math.max(half.get(p.holder)??0,(edges[3]-edges[1])/2));
     return {...p,...(n===1?{other:true}:{}),...(two?{two,sink:(edges[1]+edges[3])/2}:{}),...(passing[p.asked]?{passing:passing[p.asked]}:{}),...(rests[p.asked]&&lying.props[i]?{rest:{...lying.props[i],k:rests[p.asked]}}:{}),...(box?{box}:{}),...(k?{wearing:{k,part:wearsOn(model.name??'')}}:{})};
   });
+  // From the moment the phone is in the hand until it is put down it is at the ear, but for what the hands do with it.
+  for(const pose of poses){
+    const phone=pose.phone,held=phone&&placedProps.props[phone.at];if(held?.holder!==pose.actor.id)continue;
+    const uses=actions.filter(a=>a.object===phone.object&&(a.subject===pose.actor.id||a.with===pose.actor.id)&&(handKinds.includes(a.kind)||a.kind==='give')),near=a=>t<a.start?ease((a.start-t)/.45):ease((t-a.start-a.duration)/.45);
+    const k=Math.min(1,...uses.map(near));
+    pose.call={side:phone.side,k,color:things.models.find(m=>m.id===held.model)?.shapes[0]?.color??'#2b3240'};
+    held.other=phone.side<0;if(k>.5)held.model='';
+  }
   if(painted)placedProps.props=atFrontTable(placedProps.props,things.models,height);
   const tables=table?[table]:meal.tables[0]?.cloth?meal.tables:actions.some(a=>handKinds.includes(a.kind))?setDown(rest,things.models,where,own).tables:placedProps.tables,TableArt=!table?Table:look.kind==='dining'&&!look.n&&!bare?home.Table:PlaceTable;
   // Behind a table in front, whoever holds something or works with the hands does it above the edge.
@@ -260,6 +281,8 @@ export function buildStage(stage,designs,style,t,seconds,cues,w,h,figures=false,
     const story=lookOf(pose.actor.id);
     const figure=story?jsx(cast.Person,{poseState:pose,look:story,z:.7+i*(painted?.09:.04)}):design?jsx(GeneratedPerson,{poseState:pose,design,z:.8+i*.01})
       :variant?jsx(VariantPerson,{style,poseState:pose,z:.7+i*.04}):jsx(Person,{poseState:pose,z:.7+i*.04});
+    // The phone is between the head and the hand, and moves with them, also when they lie down.
+    const phone=pose.call?.k>.5&&handset(pose,(story||!design?.7+i*(painted?.09:.04):.8+i*.01)+(painted?pose.actor.view==='back'?.01:.075:.36));
     // The marks sit on the head: the rig's for people, the body type's own place for animals.
     const animal=heads[design?.type],size=pose.actor.scale,face=pose.face<0?-1:1,[dx,dy]=animal??rigPose(pose).head;
     // A storybook face shows its own anger and surprise; only the marks around the head are added.
@@ -267,15 +290,15 @@ export function buildStage(stage,designs,style,t,seconds,cues,w,h,figures=false,
     const moody=['angry','surprised','cry','laugh','think','confused'].some(k=>felt[k]>0),airborne=['quadruped','bird'].includes(design?.type)?pose.altitude:0;
     const point=animal?[pose.x+dx*size*face,lift+airborne+dy*size]:worldPoint(pose,[dx,dy]);
     const marks=moody&&jsx('group',{position:[...point,1.3],scale:size*(animal?.6:story?cast.head:1)},jsx(Mood,{gesture:felt,t,face,brows:!!design&&!story}));
-    const nib=(pose.tool||pose.bite)&&rigPose(pose).right.hand,hx=nib&&pose.x+nib[0]*size,hy=nib&&lift+nib[1]*size;
+    const nib=(pose.tool||pose.bite)&&rigPose(pose)[pose.toolSide<0?'left':'right'].hand,hx=nib&&pose.x+nib[0]*size,hy=nib&&lift+nib[1]*size;
     const tool=nib&&(pose.bite?jsx(Oval,{x:hx,y:hy+.1*size,rx:.13*size,ry:.11*size,c:pose.bite,z:1.95})
       :pose.tool==='pen'?jsx(Capsule,{a:[hx,hy-.08],b:[hx+.13*size,hy+.3],width:.07,c:'#2f5fa8',z:1.8})
       :pose.tool==='spoon'?[jsx(Capsule,{a:[hx-.05*size,hy-.24*size],b:[hx+.12*size,hy+.5*size],width:.13*size,c:'#1a1723',z:1.75}),jsx(Capsule,{a:[hx-.05*size,hy-.24*size],b:[hx+.12*size,hy+.5*size],width:.075*size,c:'#c08a50',z:1.751})]
       :jsx(Oval,{x:hx,y:hy-.05*size,rx:.34*size,ry:.13*size,c:'#f3ead6',z:1.6}));
     const bed=pose.actor.bed&&treated(environmentLook,jsx(Bed,{x:pose.x,size,side:face}));
-    if(!(pose.lying>0)||animal)return [bed,treated(actorLook,jsx('group',{position:[0,lift,0]},figure),marks,tool)];
+    if(!(pose.lying>0)||animal)return [bed,treated(actorLook,jsx('group',{position:[0,lift,0]},figure,phone),marks,tool)];
     const {flat,angle,middle,from}=turned(pose);
-    return [bed,treated(actorLook,jsx('group',{position:[pose.x,lift+middle*size,0],rotation:[0,0,angle]},jsx('group',{position:[-pose.x,-from*size,0]},figure,pose.actor.bed&&jsx(Blanket,{x:pose.x,size,k:Math.max(0,flat*2-1)}))),marks)];
+    return [bed,treated(actorLook,jsx('group',{position:[pose.x,lift+middle*size,0],rotation:[0,0,angle]},jsx('group',{position:[-pose.x,-from*size,0]},figure,phone,pose.actor.bed&&jsx(Blanket,{x:pose.x,size,k:Math.max(0,flat*2-1)}))),marks)];
   };
   const sitters=new Set(poses.filter(pose=>pose.sitting>.6&&!pose.actor.riding&&!pose.actor.ownSeat&&!heads[designs.characters?.find(c=>c.id===pose.actor.id)?.type]&&
     !onSeat(pose.x,[...placedProps.props,...objects.map(({object,pose:at})=>({...object,x:at.x??object.x}))],[...things.models,...objects.map(o=>o.model)])).map(pose=>pose.actor.id));

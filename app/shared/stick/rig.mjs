@@ -60,7 +60,7 @@ export function rigPose(poseState){
  if(aimed?.weight)for(const [arm,side] of [[left,-1],[right,1]]){
   if(!aimed.both&&side!==(aimed.side??(aimed.x<0?-1:1)))continue;
   // Spread sends each hand to its own side of the point.
-  const top=aimed.head,target=aimed.onHand?[...right.hand]:[aimed.x+side*(aimed.spread??0),aimed.y].map((v,i)=>top?mix(v,head[i]+(i?top.y:ahead*(top.x??0)+side*(top.spread??0)),top.k):v),elbow=kneeFor(arm.shoulder,target,...B.arm,target[0]<arm.shoulder[0]?1:-1),d=Math.hypot(target[0]-elbow[0],target[1]-elbow[1])||1;
+  const top=aimed.head,target=aimed.onHand?[...(side<0?right:left).hand]:[aimed.x+side*(aimed.spread??0),aimed.y].map((v,i)=>top?mix(v,head[i]+(i?top.y:ahead*(top.x??0)+side*(top.spread??0)),top.k):v),elbow=kneeFor(arm.shoulder,target,...B.arm,target[0]<arm.shoulder[0]?1:-1),d=Math.hypot(target[0]-elbow[0],target[1]-elbow[1])||1;
   const hand=[elbow[0]+(target[0]-elbow[0])/d*B.arm[1],elbow[1]+(target[1]-elbow[1])/d*B.arm[1]];
   arm.elbow=arm.elbow.map((v,i)=>mix(v,elbow[i],aimed.weight));arm.hand=arm.hand.map((v,i)=>mix(v,hand[i],aimed.weight));
  }
@@ -69,6 +69,13 @@ export function rigPose(poseState){
  if(ledge)for(const [arm,side] of [[left,-1],[right,1]])if(arm.hand[1]<ledge.y){
   const target=[arm.hand[0],ledge.y],elbow=kneeFor(arm.shoulder,target,...B.arm,-side);
   arm.elbow=arm.elbow.map((v,i)=>mix(v,elbow[i],ledge.weight));arm.hand=arm.hand.map((v,i)=>mix(v,target[i],ledge.weight));
+ }
+ // A phone at the ear, on the side of the head where that ear is. The other hand stays free.
+ const call=poseState.call;
+ if(call?.k){
+  const arm=call.side<0?left:right,r=poseState.headSize??1,target=[head[0]+call.side*(.8*r),head[1]-.3*r],elbow=kneeFor(arm.shoulder,target,...B.arm,-call.side),d=Math.hypot(target[0]-elbow[0],target[1]-elbow[1])||1;
+  const hand=target.map((v,i)=>elbow[i]+(v-elbow[i])/d*Math.min(d,B.arm[1]));
+  arm.elbow=arm.elbow.map((v,i)=>mix(v,elbow[i],call.k));arm.hand=arm.hand.map((v,i)=>mix(v,hand[i],call.k));
  }
  const hipL=[-hipSpread,hipY],hipR=[hipSpread,hipY],ankL=[p1.x,p1.y],ankR=[p2.x,p2.y];
  const bend=sitting>.3&&face<0?-1:1,[kneeL,kneeR]=[[hipL,ankL],[hipR,ankR]].map(([hip,ank])=>{const knee=kneeFor(hip,ank,...B.leg,bend);return kneeling?[mix(knee[0],hip[0]+ahead*.12,kneeling),mix(knee[1],.2,kneeling)]:lap?[mix(knee[0],ank[0]-.03*ahead,lap),mix(knee[1],ank[1]+B.leg[1]*.96,lap)]:knee;});
