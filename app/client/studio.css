@@ -1026,6 +1026,9 @@ label.vi-ai>span{display:flex;align-items:center;gap:8px;flex-wrap:wrap}label.vi
 .ref-kind{font-size:11px;font-weight:750;letter-spacing:.08em;text-transform:uppercase;color:var(--accent)}
 .ref-actions{display:grid;gap:6px;justify-self:stretch;min-width:0}.ref-actions button{justify-content:center;min-width:0}.ref-actions input{width:100%;min-width:0}
 .ref-tile canvas{display:block;width:auto;height:auto;max-width:100%;max-height:200px;margin-inline:auto;border-radius:8px}.ref-blank{width:100%;aspect-ratio:4/3;border-radius:8px}.ref-blank{display:grid;place-items:center;background:var(--surface-top);color:var(--muted)}
+.ref-photo{display:block;justify-self:stretch;padding:0;border:3px solid transparent;border-radius:11px;background:var(--surface-top);overflow:hidden;min-width:0}.ref-photo img{display:block;width:100%;aspect-ratio:4/3;object-fit:contain}.ref-photo[aria-pressed=true]{border-color:var(--accent)}.ref-photos .ref-tile strong,.ref-photos .ref-tile small{overflow-wrap:anywhere}.ref-photos .ref-tile strong{font-size:13px;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.ref-photo-search{display:flex;flex-wrap:wrap;gap:8px;align-items:end}.ref-photo-search label{display:grid;gap:5px;flex:1 1 200px;min-width:0}.ref-photos .artwork-results-body{display:grid;gap:10px;align-content:start}
+.ref-photo-actions{position:sticky;bottom:0;display:grid;gap:8px;padding:10px 0;background:var(--surface);border-top:1px solid var(--border)}
 /* References fills its panel: the .form width is for text forms. The picker's own gallery keeps its small tiles. */
 .stick-references.form{max-width:none}
 @media(min-width:871px){.stick-references>.vi-group>.ref-gallery{grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:14px}.stick-references>.vi-group>.ref-gallery .ref-tile canvas{max-height:300px}.stick-references>.vi-group>label{max-width:420px}}

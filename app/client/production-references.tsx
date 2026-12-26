@@ -6,13 +6,15 @@ import {request} from './api.ts';
 import {runLifecycle} from './action-lifecycle.ts';
 import {Progress} from './progress.tsx';
 import {AiConfirmDialog,type AiAsk} from './ai-confirm.tsx';
+import {ReferencePhotos} from './reference-photos.tsx';
 import {StickReferences} from './stick-references.tsx';
 
 export type ReferenceDesk={document:Creative;routes:Routes;limits:Provider[];jobs:readonly Job[];refresh:()=>void};
 /** The references panel on an approved plan: every change is saved as it is made. */
 export function ProductionReferences({project,desk,style,online}:{project:Project;desk:ReferenceDesk;style:string;online:boolean}){
   const [saved,setSaved]=useState<Creative>(),[busy,setBusy]=useState(''),[error,setError]=useState('');
-  const [asking,setAsking]=useState<{ask:AiAsk;run:()=>void}>();
+  const [asking,setAsking]=useState<{ask:AiAsk;run:(photo?:string)=>void;photoFor?:{id:string;name:string}}>();
+  const [withPhoto,setWithPhoto]=useState(false),[finding,setFinding]=useState(false);
   // The answer to a save is newer than the studio's copy until the studio catches up.
   const document=saved&&saved.version>desk.document.version?saved:desk.document;
   const job=desk.jobs.find(j=>j.project_id===project.id&&(j.state==='running'||j.state==='queued'));
@@ -23,16 +25,20 @@ export function ProductionReferences({project,desk,style,online}:{project:Projec
   const design=(designIds:string[],instruction:string,fresh=false)=>{
     const route=desk.routes.overrides.identity??desk.routes.default;
     if(!online||!route||desk.limits.includes(route.provider)){setError('Choose an available AI route first.');return;}
-    setAsking({ask:{title:designIds.length===1?'Design this reference with AI?':`Design ${designIds.length} references with AI?`,
+    // A photo helps to draw something from nothing. Adjust changes a detail of the drawing there is.
+    const one=designIds.length===1&&(fresh||!instruction)?[...(document.draft?.props??[]).map(p=>({id:p.id,name:p.name})),...(document.draft?.environments??[]).flatMap(e=>e.identity?[{id:'place-'+e.identity.id,name:e.name}]:[])].find(t=>t.id===designIds[0]):undefined;
+    setWithPhoto(false);setAsking({photoFor:one,ask:{title:designIds.length===1?'Design this reference with AI?':`Design ${designIds.length} references with AI?`,
       route:`${route.provider} · ${route.model} · ${route.reasoning==='default'?'provider default':route.reasoning}`,provider:route.provider,confirm:'Design',
-      lines:[follows(document.config),...(instruction?[`${fresh?'Drawn again from nothing, to be':'The drawing you have is changed'}: “${instruction}”`]:[]),...(designIds.length>1?[`${designIds.length} AI requests, run one after another. A design that already exists is replaced and needs approval again.`]:[]),...(job?['This waits its turn behind the design now running.']:[]),'The names and descriptions of the chosen references are sent, with the story\u2019s title and art direction and how the rest of the cast or places look. Adjust also sends the current design; Redraw does not.','The designs come back as drawing shapes. Nothing is uploaded and no image is generated.']},
-      run:()=>send('Starting reference design','generate',{stage:'stick-design',designIds,instruction,...(fresh?{fresh:true}:{}),each:true})});
+      lines:[follows(document.config),...(instruction?[`${fresh?'Drawn again from nothing, to be':'The drawing you have is changed'}: “${instruction}”`]:[]),...(designIds.length>1?[`${designIds.length} AI requests, run one after another. A design that already exists is replaced and needs approval again.`]:[]),...(job?['This waits its turn behind the design now running.']:[]),'The names and descriptions of the chosen references are sent, with the story\u2019s title and art direction and how the rest of the cast or places look. Adjust also sends the current design; Redraw does not.','The designs come back as drawing shapes. No image is generated.']},
+      run:photo=>send('Starting reference design','generate',{stage:'stick-design',designIds,instruction,...(fresh?{fresh:true}:{}),...(photo?{photo}:{}),each:true})});
   };
   if(!document.draft)return null;
   return <div className="form vi stick-references">
     {busy&&<Progress label={busy}/>}{job&&<Progress label={job.stage||'Working'}/>}
     {error&&<p role="alert" className="error">{error}</p>}
     <StickReferences designing={document.designing} projectId={project.id} format={project.format} draft={document.draft} style={style} design={design} change={draft=>send('Saving references','draft',{draft})}/>
-    {asking&&<AiConfirmDialog ask={asking.ask} onCancel={()=>setAsking(undefined)} onConfirm={()=>{const {run}=asking;setAsking(undefined);run();}}/>}
+    {asking&&!finding&&<AiConfirmDialog ask={asking.ask} confirmLabel={withPhoto?'Find photos':undefined} onCancel={()=>setAsking(undefined)} onConfirm={()=>{if(withPhoto){setFinding(true);return;}const {run}=asking;setAsking(undefined);run();}}>
+      {asking.photoFor&&<label className="checkline"><input type="checkbox" checked={withPhoto} disabled={asking.ask.provider==='OpenRouter Free'} onChange={e=>setWithPhoto(e.target.checked)}/> <span>Search the internet for a reference<small className="muted">{asking.ask.provider==='OpenRouter Free'?'OpenRouter Free cannot look at pictures. Choose Codex or Claude Code for References.':'You choose a photo first, then the AI looks at it and draws. Searching uses no AI.'}</small></span></label>}</AiConfirmDialog>}
+    {asking?.photoFor&&finding&&<ReferencePhotos projectId={project.id} target={asking.photoFor.id} name={asking.photoFor.name} route={asking.ask.route} close={()=>{setFinding(false);setAsking(undefined);}} draw={photo=>{const {run}=asking;setFinding(false);setAsking(undefined);run(photo);}}/>}
   </div>;
 }

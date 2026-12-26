@@ -2,7 +2,7 @@ import { Popup } from './popup.tsx';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Check, Package, Sparkles } from 'lucide-react';
 import type { Draft } from '../shared/creative.ts';
-import { drawStage } from '../shared/stick/draw.ts';
+import { drawReference } from './reference-picture.ts';
 import { designKey, inShots, settingOf } from '../shared/stick/designs.mjs';
 import { drawsPeople } from '../shared/stick/build.mjs';
 import { castHints, peopleOf } from '../shared/stick/hints.mjs';
@@ -36,11 +36,7 @@ export function StickPreview({kind,designs,id,style,label,width=320,setting,form
   useEffect(()=>{
     const context=canvas.current?.getContext('2d');
     if(!context)return;
-    const stage={environment:'stage',...setting,effect:kind==='effect'?id:setting?.effect??'none',camera:'static',
-      actors:kind==='character'?[{id,x:0,face:1,scale:(designs as {people?:Record<string,{child?:boolean}>}).people?.[id]?.child?.8:1,color:'#d5a64e'}]:[],
-      objects:kind==='object'?[{id:'preview',model:id,x:0,y:0,scale:1,face:1}]:[],
-      ...(kind==='place'?{place:id}:{})};
-    try{drawStage(context,width,heightOf(width,format),{seconds:4,stick:{stage,designs,style}} as unknown as Parameters<typeof drawStage>[3],1);setFailed('');}
+    try{drawReference(context,width,heightOf(width,format),{kind,id,designs,style,setting});setFailed('');}
     catch(e){setFailed(e instanceof Error?e.message:'This reference could not be drawn.');}
   },[kind,designs,id,style,format,JSON.stringify(setting)]);
   return <><canvas ref={canvas} width={width} height={heightOf(width,format)} role="img" aria-label={label+' reference'} style={fit?{width:'auto',height:'auto',maxWidth:'100%',maxHeight:'calc(100dvh - 160px)',borderRadius:8}:{maxWidth:'100%',borderRadius:8}}/>{failed&&<p className="message" role="alert">{failed}</p>}</>;

@@ -9,7 +9,8 @@ export function createPlacements({store,err}){
     scene_id TEXT, shot_id TEXT, asset_id TEXT NOT NULL REFERENCES assets(id), start REAL NOT NULL, source_start REAL NOT NULL, source_end REAL NOT NULL,
     gain REAL NOT NULL, fade_in REAL NOT NULL, fade_out REAL NOT NULL, revision INTEGER NOT NULL DEFAULT 1, created INTEGER NOT NULL, updated INTEGER NOT NULL);
     CREATE INDEX IF NOT EXISTS audio_placements_project ON audio_placements(project_id);
-    CREATE TABLE IF NOT EXISTS project_intros(project_id TEXT PRIMARY KEY REFERENCES projects(id), asset_id TEXT NOT NULL REFERENCES assets(id), gain REAL NOT NULL, updated INTEGER NOT NULL)`);
+    CREATE TABLE IF NOT EXISTS project_intros(project_id TEXT PRIMARY KEY REFERENCES projects(id), asset_id TEXT NOT NULL REFERENCES assets(id), gain REAL NOT NULL, updated INTEGER NOT NULL);
+    CREATE TABLE IF NOT EXISTS audio_production_settings(key TEXT PRIMARY KEY, value TEXT NOT NULL)`);
   const view=r=>({id:r.id,scope:r.scope,sceneId:r.scene_id,shotId:r.shot_id,assetId:r.asset_id,start:r.start,sourceStart:r.source_start,sourceEnd:r.source_end,gain:r.gain,fadeIn:r.fade_in,fadeOut:r.fade_out,revision:r.revision});
   // The audio library is created by its own module, so it is read when it is needed.
   const file=id=>get("SELECT a.id,a.name,a.mime,l.duration FROM assets a JOIN audio_library l ON l.id=a.id WHERE a.id=? AND a.mime IN ('audio/mpeg','audio/wav') AND l.status='ready'",id);

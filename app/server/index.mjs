@@ -191,11 +191,12 @@ export async function start({port=4318, dir=join(mainDir,'workspace'), developme
   let changingOpenRouterKey=false;
   const openRouterKey=()=>savedKey||process.env.OPENROUTER_API_KEY||'';
   const adapters=creativeAdapters??createProviders({getKey:openRouterKey});
+  const withPage=createPageChecker({address:()=>`http://127.0.0.1:${addr.port}`});
   const creative=createCreative({store,publish,adapters,seriesContext:series.contextForProject,backupRepair:async()=>{
     const backups=join(dir,'plan-repair-backups');
     await mkdir(backups,{recursive:true,mode:0o700});
     await store.backup(join(backups,randomUUID()+'.sqlite'));
-  }});
+  },drawReference:async(look,signal)=>Buffer.from(await withPage(signal,ask=>ask('reference',look)),'base64')});
   const stickLibrary=createStickLibrary({store,creative});
   const artwork=createArtwork({store,media,publish});
   const motion=createMotion({store,publish});
@@ -243,7 +244,7 @@ export async function start({port=4318, dir=join(mainDir,'workspace'), developme
   const artworkReview=createArtworkReview({store,media,creative,sequences,requirements,imagegen,publish});
   const shotLook=createShotLook({store,creative,publish}),teaserPick=createTeaserPick({creative,sequences}),postWords=createPostWords({creative,store,sequences,creditsOf:id=>audioDiscovery.creditsOf(id,sequences.soundsUsed(id))});
   const autoMusic=createAutoMusic({store,media,music,creative,publish}),audioDiscovery=createAudioDiscovery({store,library:audioLibrary,autoMusic,creative,publish});
-  const autopilot=createAutopilot({store,creative,sequences,shotLook,teaserPick,exporter,gates,autoMusic,publish,watermark:id=>exportMark(publishKits.watermark(id)),withPage:createPageChecker({address:()=>`http://127.0.0.1:${addr.port}`})});
+  const autopilot=createAutopilot({store,creative,sequences,shotLook,teaserPick,exporter,gates,autoMusic,publish,watermark:id=>exportMark(publishKits.watermark(id)),withPage});
   // What played when in a finished export, to say later at which scene viewers left.
   const exportShots=(project,job)=>{
     try{
@@ -1075,6 +1076,13 @@ export async function start({port=4318, dir=join(mainDir,'workspace'), developme
     const narratorRoute=idRoute('projects','/narrator-sound(/sample)?').exec(p);
     if(narratorRoute&&method==='GET'&&!narratorRoute[2])return reply(res,200,sequences.narratorSound(narratorRoute[1]));
     if(narratorRoute&&method==='POST'){const body=await jsonBody(req,1_000);return reply(res,200,await (narratorRoute[2]?sequences.narratorSample:sequences.setNarratorSound)(narratorRoute[1],body));}
+    const photoRoute=new RegExp(`^/api/projects/(${uuid})/reference-photos(?:/(${uuid}))?$`).exec(p);
+    if(photoRoute){
+      const stop=new AbortController();res.once('close',()=>stop.abort());
+      if(method==='GET'&&photoRoute[2]){const {bytes,mime}=await creative.photos.file(photoRoute[1],photoRoute[2],'small',stop.signal);res.writeHead(200,{'content-type':mime,'content-length':bytes.length,'cache-control':'private, max-age=86400','x-content-type-options':'nosniff'});return res.end(bytes);}
+      if(method==='GET')return reply(res,200,creative.photos.list(photoRoute[1],url.searchParams.get('target')));
+      if(method==='POST'&&!photoRoute[2])return reply(res,200,await creative.photos.search(photoRoute[1],await jsonBody(req,2_000),stop.signal));
+    }
     const lookRoute=idRoute('projects','/shot-look').exec(p);
     if(method==='GET'&&lookRoute)return reply(res,200,shotLook.list(lookRoute[1]));
     if(method==='POST'&&lookRoute)return reply(res,202,shotLook.start(lookRoute[1],await jsonBody(req,24_000_000)));
