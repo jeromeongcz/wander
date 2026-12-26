@@ -11,6 +11,7 @@ import {drawTransition} from './transitions.mjs';
 import {effectFor,effectNodes} from './effects.mjs';
 import type {SequenceShot} from '../sequence-frame.ts';
 import {framedView} from './view.mjs';
+import {viewOf} from './views.mjs';
 import {drawWorld} from '../stick3d/draw3d.mjs';
 import {worldOf} from '../stick3d/looks.mjs';
 import {drawInserts,type Insert} from './inserts.mjs';
@@ -46,13 +47,15 @@ function paper(ctx:CanvasRenderingContext2D,w:number,h:number){
 
 function scene(ctx:CanvasRenderingContext2D,w:number,h:number,stick:StickData,seconds:number,time:number,camera?:SequenceShot['camera']){
   // A 3D world draws the whole picture itself; with the world Off (absent, null or unknown) the 2D path below runs exactly as before.
-  if(worldOf(stick.world3d)){drawWorld(ctx,w,h,stick,seconds,time,camera);return;}
+  // A shot that matches its reference view is one drawing in both, since only that keeps the reference's lines.
+  const matched=!!viewOf(stick.stage,stick.designs);
+  if(!matched&&worldOf(stick.world3d)){drawWorld(ctx,w,h,stick,seconds,time,camera);return;}
   const ready=readyPlaceOf(stick.stage.place as string|undefined,stick.designs,stick.stage.homeView as string|undefined)!==undefined;
   stick={...stick,stage:withReadyPlace(stick.stage,stick.designs)};
   const {view,nodes}=buildStage(stick.stage,stick.designs,stick.style,time,seconds,stick.speech,w,h);
   const framed=framedView(view,camera,time,w,h);
   const effect=effectFor(stick.stage.effect,stick.designs),mono=stick.style==='Monochrome Stickman';
-  const over=effect?effectNodes(mono?{...effect,color:'#e2e2e2',plain:true}:effect,time,{...(ready||stick.style==='Cinematic Cartoon'?{sky:-1.9535}:{}),x:framed.x,y:framed.y,width:w/framed.zoom,height:h/framed.zoom}):[];
+  const front=effect?effectNodes(mono?{...effect,color:'#e2e2e2',plain:true}:effect,time,{...(ready||stick.style==='Cinematic Cartoon'?{sky:-1.9535}:{}),x:framed.x,y:framed.y,width:w/framed.zoom,height:h/framed.zoom}):[],over=matched&&front.length?[{kind:'group' as const,x:0,y:0,z:95,rot:0,scale:1,children:front}]:front;
   const kind=placeKind(stick.stage,stick.designs.models),inside=['room','school'].includes(stick.stage.environment??'')||!!kind;
   if(isPainted(stick.style)){
     const fine=stick.style==='Cinematic Cartoon',air=!fine&&!ready?over:inside&&effect&&outsideOnly.includes(effect.kind)||effect?.kind==='clouds'&&(stick.stage.environment!=='stage'||!!stick.stage.place)?[]:softened(over);

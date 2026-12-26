@@ -23,6 +23,11 @@ export function designKey(design){
   for(const char of JSON.stringify(design))hash=Math.imul(hash^char.charCodeAt(0),16777619);
   return (hash>>>0).toString(16);
 }
+/** The reference views of a place a shot may match: only while the place is approved as it looks now. */
+export function approvedViews(designs,place){
+  const model=(designs?.models??[]).find(m=>m.id===place);
+  return model?.views?.length&&designs.approved?.[place]===designKey(model)?model.views:[];
+}
 /** IDs of designs these shots draw that are not approved as they look now. A character with no design uses the built-in figure. */
 export function unapprovedDesigns(designs,shots){
   const used=new Set(shots.flatMap(shot=>{const stage=shot?.stage;return stage?[...(stage.actors??[]).map(a=>a.id),...[...(stage.objects??[]),...resolveProps(stage.props??[],designs?.models).props].map(o=>o.model),stage.place,...resolveInserts(stage.inserts,designs?.models).map(i=>i.model)]:[]}));

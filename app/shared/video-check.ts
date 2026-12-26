@@ -1,5 +1,7 @@
 /** Check video: what does not sit right in each shot, and the change that puts it right. No AI. */
 import {seatedAt} from './stick/natural.mjs';
+import {approvedViews} from './stick/designs.mjs';
+import {viewOf} from './stick/views.mjs';
 import {fixItems,planFindings,type CheckSheet,type Finding} from './shot-check.ts';
 
 export const videoLines=[
@@ -15,9 +17,9 @@ export const videoLines=[
 export type VideoLine=typeof videoLines[number]['id'];
 type Action={subject:string;kind:string;start:number;duration:number;targetX?:number;intensity?:number;object?:string;with?:string;shot?:string;camera?:string};
 type Prop={model:string;x:number;y:number;scale:number;front?:boolean;holder?:string;[key:string]:unknown};
-export type VideoStage={place?:string;environment?:string;shot?:string;camera?:string;focus?:string;time?:string;transition?:string;actors?:{id:string;x:number;view?:string}[];actions?:Action[];props?:Prop[];inserts?:unknown[]};
+export type VideoStage={place?:string;environment?:string;shot?:string;camera?:string;focus?:string;time?:string;transition?:string;actors?:{id:string;x:number;view?:string}[];actions?:Action[];props?:Prop[];inserts?:unknown[];matchView?:object;viewAsked?:string};
 /** A change to the shot itself, or one for the captions or the silence of the whole video. */
-export type StageFix={do:'frame';focus:string}|{do:'sit';ids:string[]}|{do:'places';x:Record<string,number>}|{do:'props';props:Prop[]}|{do:'time';time:string}|{do:'scale';model:string;scale:number}|{do:'act';actions:Action[]}|{do:'fade'};
+export type StageFix={do:'frame';focus:string}|{do:'sit';ids:string[]}|{do:'places';x:Record<string,number>}|{do:'props';props:Prop[]}|{do:'time';time:string}|{do:'scale';model:string;scale:number}|{do:'act';actions:Action[]}|{do:'fade'}|{do:'match'};
 export type VideoFix=StageFix|{do:'captions'}|{do:'lower'}|{do:'trim'};
 export const forStage=(fix?:VideoFix):fix is StageFix=>!!fix&&!['captions','lower','trim'].includes(fix.do);
 export type VideoFinding={line:VideoLine;shotId:string;text:string;fix?:VideoFix;/** The same thing in the words of Check shots, for its tools. */source?:Finding};
@@ -36,6 +38,7 @@ export function applyFix(stage:VideoStage,fix:StageFix):VideoStage{
     case 'scale':return {...stage,props:(stage.props??[]).map(p=>p.model===fix.model?{...p,scale:fix.scale}:p)};
     case 'act':return {...stage,actions:[...actions,...fix.actions]};
     case 'fade':return {...stage,transition:'Fade'};
+    case 'match':{const {viewAsked:_asked,...rest}=stage;return {...rest,matchView:{}};}
   }
 }
 
@@ -98,6 +101,16 @@ export function stageFindings(shots:VideoShot[],names:VideoNames):VideoFinding[]
   return out;
 }
 
+/** Shots that need a viewpoint nobody has drawn yet. One picture does not show the other sides of a room, so a person decides. */
+export function viewFindings(sheet:VideoSheet):VideoFinding[]{
+  return sheet.shots.flatMap((shot):VideoFinding[]=>{
+    const stage=shot.stage as VideoStage|undefined,name=modelsOf(sheet).find(m=>m.id===stage?.place)?.name??'this place',views=approvedViews(sheet.stickDesigns as object|undefined,stage?.place);
+    if(stage?.viewAsked)return [{line:'place',shotId:shot.id,text:`This shot asks for a side of ${name} that its reference does not show: ${stage.viewAsked} Add another reference view, or match the one there is.`,...(views.length?{fix:{do:'match'} as const}:{})}];
+    if(stage?.matchView&&!viewOf(stage,sheet.stickDesigns as object|undefined))return [{line:'place',shotId:shot.id,text:`This shot matches a reference view of ${name} that is no longer there.`,...(views.length?{fix:{do:'match'} as const}:{})}];
+    return [];
+  });
+}
+
 /** The new stage of every shot these findings can change. One change can show the next, so the saved shots are read again until nothing is left. */
 export function fixedStages(shots:VideoShot[],names:VideoNames,findings:VideoFinding[],all:boolean,/** Left as they are on purpose. */kept:string[]=[]):Map<string,VideoStage>{
   const out=new Map<string,VideoStage>(),now=()=>shots.map(q=>out.has(q.id)?{...q,stage:out.get(q.id)}:q);
@@ -137,7 +150,7 @@ export function videoFindings(sheet:VideoSheet,{seen=[],look,kept=[]}:{seen?:Vid
   const plan=planFindings(sheet,scenes).filter(f=>['quiet','fits','captions','stock','drawn'].includes(f.line)).flatMap(f=>fromShotCheck(f,f.shotId??showing(f.designId)));
   const late=((sheet.captions?.cues??[]) as {shotId?:string;late?:boolean}[]).filter(c=>c.late&&c.shotId).map((c):VideoFinding=>({line:'captions',shotId:c.shotId!,text:'The captions do not keep up with the voice.',fix:{do:'captions'}}));
   const {found,remarks}=lookRemarks(look,sheet),told=found.map((p,i):VideoFinding=>({line:p.check==='details'&&sizes.test(p.what)?'size':lookLine[p.check],shotId:p.shotId,text:p.what+(p.fix?' Try: '+p.fix:''),source:remarks[i]!}));
-  return [...stageFindings(sheet.shots,videoNames(sheet)),...plan,...late,...seen,...told].filter(f=>!kept.includes(findingKey(f)));
+  return [...stageFindings(sheet.shots,videoNames(sheet)),...viewFindings(sheet),...plan,...late,...seen,...told].filter(f=>!kept.includes(findingKey(f)));
 }
 /** The same problem as a request the AI can work on. */
 export const forAi=(f:VideoFinding,sceneId?:string):Finding=>f.source&&fixItems([f.source]).length?f.source:{line:'moves',tab:'Motion & Animation',look:true,text:f.text,shotId:f.shotId,sceneId};

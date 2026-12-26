@@ -6,7 +6,7 @@ export function isPainted(style:string|undefined):boolean;
 export function drawsPeople(style:string):boolean;
 export type Figure={id:string;x:number;wide?:boolean;actor:{gateZ?:number;[key:string]:unknown};face:number;key:string;nodes:()=>Node[]};
 export function buildStage(stage:object,designs:object,style:string,t:number,seconds:number,cues:object[]|undefined,w:number,h:number,figures:true):{figures:Figure[];crowd:{key:string;nodes:()=>Node[]}|null;things:{id:string;model:string;holder:string|null;moving?:boolean;depth?:number;x:number;y:number;front:boolean;key:string;nodes:()=>Node[]}[]};
-export function buildStage(stage:object,designs:object,style:string,t:number,seconds:number,cues:object[]|undefined,w:number,h:number,figures?:false):{view:View;nodes:Node[]};
+export function buildStage(stage:object,designs:object,style:string,t:number,seconds:number,cues:object[]|undefined,w:number,h:number,figures?:false):{view:View;nodes:Node[];/** In a shot that matches its reference view: where everybody and every loose thing stands in the picture. */stands?:{id:string;x:number;y:number}[]};
 export function buildStage(stage:object,designs:object,style:string,t:number,seconds:number,cues:object[]|undefined,w:number,h:number,figures:false,checking:true):{view:View;nodes:Node[];faces:{id:string;x:number;y:number;size:number;face:number;nodes:()=>Node[]}[]};
 export function buildStage(stage:object,designs:object,style:string,t:number,seconds:number,cues:object[]|undefined,w:number,h:number,figures:boolean,checking:'faces'):{view:{x:number;y:number;zoom:number};faces:{id:string;at:number;x:number;y:number;size:number}[]};
 export function modelView(model:{id:string},w:number,h:number):{view:{x:number;y:number;zoom:number};nodes:object[]};

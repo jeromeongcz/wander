@@ -1,0 +1,13 @@
+export type Shape={type:string;color:string;points:number[];width?:number;[key:string]:unknown};
+export type ViewItem={id:string;name:string;kind:string;on:string;base?:number;keep?:boolean;top?:number[];shapes:Shape[]};
+export type ViewSpot={id:string;name:string;x:number;y:number;sit?:boolean};
+export type ViewWall={side:string;x1:number;x2:number;top:[number,number];foot:[number,number];color:string;trim:string;finish:string};
+export type PlaceView={id:string;name:string;aspect:number;eye:number;people:number;middle:number;walls:ViewWall[];ceiling:object;ground:object;floor:[number,number][];items:ViewItem[];spots:ViewSpot[]};
+export type Match={view?:string;x?:number;y?:number;zoom?:number;at?:Record<string,{x:number;y:number}>};
+export type Frame={x:number;y:number;w:number;h:number};
+export const ADULT:number;
+export function viewOf(stage:object|undefined,designs:object|undefined):PlaceView|null;
+export function around(item:{shapes:Shape[]}):[number,number,number,number];
+export function frameOf(view:PlaceView,shape:number,match?:Match):Frame;
+export function cutOff(view:PlaceView,frame:Frame):string[];
+export function pastSides(view:PlaceView,frame:Frame):number;

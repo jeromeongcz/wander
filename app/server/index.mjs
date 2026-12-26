@@ -1155,7 +1155,8 @@ export async function start({port=4318, dir=join(mainDir,'workspace'), developme
     }
     const planning=idRoute('projects','/creative/(config|draft|generate|approve|approve-script|approve-scene|unlock-script|confirm-scene-plan|confirm-scene-plans|unlock|restore|production-repair|timing-repair|speech-rebalance|restore-receipts)').exec(p);
     if(method==='POST'&&planning){
-      const [,id,op]=planning;const b=await jsonBody(req,op==='draft'?650_000:40_000);
+      // A plan carries its drawn places, and one place with its reference view can be 300 KB.
+      const [,id,op]=planning;const b=await jsonBody(req,op==='draft'?9_000_000:40_000);
       const map={config:'saveConfig',draft:'saveDraft',generate:'generate',approve:'approve','approve-script':'approveScript','approve-scene':'approveScene','unlock-script':'unlockScript','confirm-scene-plan':'confirmScenePlan','confirm-scene-plans':'confirmScenePlans',unlock:'unlock',restore:'restore','production-repair':'productionRepair','timing-repair':'timingRepair','speech-rebalance':'speechRebalance','restore-receipts':'restoreReceipts'};
       return reply(res,op==='generate'?202:200,await creative[map[op]](id,b));
     }

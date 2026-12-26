@@ -6,6 +6,7 @@ import {worldOf} from '../../shared/stick3d/looks.mjs';
 import type {StickData} from '../../shared/stick/draw.ts';
 import {faceBox,facesOnScreen} from '../../shared/stick/faces.mjs';
 import {framedView} from '../../shared/stick/view.mjs';
+import {cutOff,frameOf,viewOf} from '../../shared/stick/views.mjs';
 import {captionLookAt,drawCaptionAt,resolveCaptionLook} from '../../shared/caption-look.ts';
 import {quickPart,type TimedCue} from '../../shared/caption-words.ts';
 import type {Finding} from '../../shared/shot-check.ts';
@@ -29,6 +30,11 @@ export function brightness(ctx:CanvasRenderingContext2D,w:number,h:number){
 /** Two people drawn in the same spot for most of a shot. Whoever touches, rides or lies down is close on purpose. */
 export function inEachOther(shot:DrawnShot,nameOf:(id:string)=>string):string|null{
   const stick=shot.stick,stage=stick?.stage as Stage|undefined;if(!stick||(stage?.actors?.length??0)<2)return null;
+  // Matched to a reference, people stand on places of that picture, not where the flat stage puts them.
+  if(viewOf(stick.stage,stick.designs)){
+    const apart=moments(shot.seconds).filter(t=>{const all=facesOnScreen(stick,shot.seconds,t,900,1600);return !all.some((a,i)=>all.slice(i+1).some(b=>Math.abs(a.cx-b.cx)<Math.min(a.rx,b.rx)&&Math.abs(a.cy-b.cy)<Math.min(a.ry,b.ry)*.6));}).length;
+    return apart?null:'Two people stand in the same spot of the reference view.';
+  }
   const times=moments(shot.seconds),close=new Map<string,number>();
   const touching=(id:string,t:number)=>(stage!.actions??[]).some(a=>['hug','holdhands','give','push'].includes(a.kind)&&[a.subject,a.with].includes(id)&&t>=(a.start??0)-1&&t<=(a.start??0)+(a.duration??0)+1);
   for(const t of times){
@@ -45,7 +51,7 @@ export function inEachOther(shot:DrawnShot,nameOf:(id:string)=>string):string|nu
 export function pictureFindings(shot:DrawnShot,format:string,nameOf:(id:string)=>string):{findings:Omit<Finding,'sceneId'>[];facts:object[];faces:boolean;main?:string;/** How much of the time the main face is fully in the picture, from 0 to 1. */seen:number;/** The largest part of a face that something hides. */hidden:number}{
   const [w,h]=format==='9:16'?[270,480]:format==='1:1'?[360,360]:[480,270],out:Omit<Finding,'sceneId'>[]=[],facts:object[]=[];
   const add=(line:Finding['line'],text:string,tab:Finding['tab']='Motion & Animation')=>out.push({line,text,tab,shotId:shot.id});
-  const full=surface(w,h),stick=shot.stick,stage=stick?.stage as Stage|undefined,flat=!!stick&&!worldOf(stick.world3d);
+  const full=surface(w,h),stick=shot.stick,stage=stick?.stage as Stage|undefined,flat=!!stick&&(!!viewOf(stick.stage,stick.designs)||!worldOf(stick.world3d));
   const speakers=(stick?.speech??[]) as {speakerId?:string}[];
   const actors=stage?.actors??[],main=actors.find(a=>a.id===stage?.focus)??actors.find(a=>speakers.some(s=>s.speakerId===a.id))??actors[0];
   let dark=0,blank=0,looked=0,seen=0,most=0;const hidden=new Map<string,number>(),words=new Map<string,number>(),visible=new Map<string,number>();
@@ -86,7 +92,10 @@ export function pictureFindings(shot:DrawnShot,format:string,nameOf:(id:string)=
 }
 /** Who speaks without being in the picture, and people too small to follow. A scene may open on a wide view. */
 export function framingFindings(shot:DrawnShot,format:string,nameOf:(id:string)=>string,opens:boolean):VideoFinding[]{
-  const stick=shot.stick,stage=stick?.stage as Stage|undefined,out:VideoFinding[]=[];if(!stick||!stage?.actors?.length)return out;
+  const stick=shot.stick,stage=stick?.stage as Stage|undefined,out:VideoFinding[]=[];if(!stick||!stage)return out;
+  const view=viewOf(stick.stage,stick.designs),matched=!!view,shape=format==='9:16'?9/16:format==='1:1'?1:16/9;
+  if(view){const lost=cutOff(view,frameOf(view,shape,stick.stage.matchView as object));if(lost.length)out.push({line:'place',shotId:shot.id,text:`The framing leaves out part of the reference: ${lost.join(', ')}.`});}
+  if(!stage.actors?.length)return out;
   const [w,h]=format==='9:16'?[270,480]:format==='1:1'?[360,360]:[480,270],faces=(t:number)=>facesOnScreen(stick,shot.seconds,t,w,h,shot.camera),card=(t:number)=>(stage.inserts??[]).some(o=>phase(o as never,t)>0);
   const heard=new Map<string,[number,number]>();
   for(const line of (stick.speech??[]) as {speakerId?:string;start:number;duration:number}[]){
@@ -97,9 +106,9 @@ export function framingFindings(shot:DrawnShot,format:string,nameOf:(id:string)=
       if(face&&face.cx>=0&&face.cx<=w&&face.cy>=0&&face.cy<=h)count[0]++;heard.set(line.speakerId!,count);
     }
   }
-  for(const [id,[seen,looked]] of heard)if(seen<looked/2)out.push({line:'people',shotId:shot.id,text:`${nameOf(id)} speaks, but is not in view.`,fix:{do:'frame',focus:id}});
+  for(const [id,[seen,looked]] of heard)if(seen<looked/2)out.push({line:'people',shotId:shot.id,text:`${nameOf(id)} speaks, but is not in view.`,...(matched?{}:{fix:{do:'frame' as const,focus:id}})});
   const times=moments(shot.seconds).filter(t=>!card(t)),main=stage.focus&&stage.actors.some(a=>a.id===stage.focus)?stage.focus:[...heard.keys()][0]??stage.actors[0]!.id;
-  if(!opens&&!out.length&&times.length&&times.every(t=>Math.max(...faces(t).map(f=>f.ry*2/h))<.055))out.push({line:'size',shotId:shot.id,text:'The people look very small.',fix:{do:'frame',focus:main}});
+  if(!opens&&!matched&&!out.length&&times.length&&times.every(t=>Math.max(...faces(t).map(f=>f.ry*2/h))<.055))out.push({line:'size',shotId:shot.id,text:'The people look very small.',fix:{do:'frame',focus:main}});
   return out;
 }
 /** True when nobody and nothing does anything: only the camera drifts. */

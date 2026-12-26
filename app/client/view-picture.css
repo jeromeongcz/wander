@@ -1,0 +1,23 @@
+.view-picture{position:relative;max-width:min(100%,460px);margin-inline:auto;line-height:0}
+.view-picture canvas{width:100%;border-radius:10px}
+.view-picture svg{position:absolute;inset:0;width:100%;height:100%;overflow:hidden;touch-action:none;border-radius:10px}
+.view-picture .error{line-height:1.4}
+.view-frame path{fill:rgba(8,10,22,.55);pointer-events:none}
+.view-frame rect{fill:none;stroke:#fff;stroke-width:.05;stroke-dasharray:.2 .12;pointer-events:none}
+.view-pin{cursor:grab;outline:none}
+.view-pin circle{fill:rgba(255,255,255,.82);stroke:#14142a;stroke-width:.05}
+.view-pin.person circle{fill:#ffd166}
+.view-pin.line circle{fill:#7cd4ff}
+.view-pin.frame circle{fill:#fff}
+.view-pin path{stroke:#14142a;stroke-width:.06;fill:none}
+.view-pin circle.view-touch.view-touch{fill:transparent;stroke:none}
+.view-pin.active circle:not(.view-touch),.view-pin:focus-visible circle:not(.view-touch){fill:var(--accent);stroke:#fff}
+.view-pin text{fill:#fff;stroke:#14142a;stroke-width:.08;paint-order:stroke;font-weight:700;pointer-events:none}
+.place-views{display:grid;gap:12px}
+.place-views label{display:grid;gap:4px}
+.place-views label.checkline{display:flex;gap:8px;align-items:center}
+.place-views input[type=range]{width:100%;accent-color:var(--accent)}
+.place-views .inline{display:flex;flex-wrap:wrap;gap:8px}
+@media(min-width:900px){.place-views.editing{grid-template-columns:minmax(0,460px) minmax(0,1fr);align-items:start}}
+.place-views-side{display:grid;gap:12px;grid-template-columns:minmax(0,1fr)}
+.place-views :is(select,input){min-width:0;max-width:100%}

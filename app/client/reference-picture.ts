@@ -1,7 +1,7 @@
 import type {Draft} from '../shared/creative.ts';
 import {drawStage} from '../shared/stick/draw.ts';
 
-export type Look={kind:'character'|'object'|'place'|'effect';id:string;designs:NonNullable<Draft['stickDesigns']>;style:string;setting?:{environment:string;place?:string;effect?:string;time?:string;shot?:string}};
+export type Look={kind:'character'|'object'|'place'|'effect';id:string;designs:NonNullable<Draft['stickDesigns']>;style:string;setting?:{environment:string;place?:string;effect?:string;time?:string;shot?:string;matchView?:object}};
 /** Draws one reference on its own, the way the shots draw it. */
 export function drawReference(context:CanvasRenderingContext2D,width:number,height:number,{kind,id,designs,style,setting}:Look){
   const stage={environment:'stage',...setting,effect:kind==='effect'?id:setting?.effect??'none',camera:'static',
