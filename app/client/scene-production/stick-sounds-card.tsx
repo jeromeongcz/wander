@@ -9,7 +9,7 @@ export function StickSoundsCard({production}:{production:Production}){
   if(!sounds)return null;
   const save=(kind:string,assetId:string,gain:number)=>void act('Saving automatic sound','/stick-sounds',{kind,assetId:assetId||null,gain});
   return <details className="audio-group"><summary><i className="audio-group-icon" aria-hidden="true"><Footprints size={17}/></i><strong>Automatic sounds</strong><span>{Object.keys(sounds.choices).length} of {Object.keys(names).length} chosen</span></summary>
-    <small className="muted">Timed to the picture. A kind with no sound stays silent. You can also use your own or licensed sounds from Assets, Audio.</small>
+    <small className="muted">Timed to the picture. A kind with no sound stays silent. You can also use your own or licensed sounds from Assets, Audio. The built-in footsteps follow the floor of each shot: wood, concrete, tile, grass, gravel or water. A footstep sound of your own is used on every floor.</small>
     {Object.keys(names).some(kind=>!sounds.choices[kind])&&<button type="button" className="primary" disabled={busy} onClick={()=>void act('Adding built-in sounds','/stick-sounds',{builtIn:true})}>Use built-in sounds</button>}
     {sounds.music===false&&!sheet.placements?.length&&<p role="status" className="message">This video has no background music yet. Add music you may use in Audio Mixing.</p>}
     {(Object.keys(names) as (keyof typeof names)[]).map(kind=>{

@@ -26,13 +26,14 @@ test('suggestions, acting, hand actions, sounds and captions work on a phone scr
   await acting.getByRole('button',{name:'Off'}).click();
   await staging.getByRole('button',{name:'Add action'}).click();await staging.locator('label',{hasText:/^Action/}).locator('select').last().selectOption('write');
   const which=staging.locator('label',{hasText:/^Which thing/}).locator('select');await which.waitFor();assert.equal(await which.evaluate(e=>e.selectedOptions[0].textContent),'Remittance receipt');
+  const floor=staging.getByLabel('Floor, for footsteps');assert.deepEqual([await floor.inputValue(),await floor.locator('option').count()],['wood',6]);await floor.selectOption('grass');await floor.scrollIntoViewIfNeeded();await shot('floor');
   await staging.getByRole('button',{name:'Save shot'}).click();
   const saved=async()=>(await f.ok(`/projects/${f.id}/sequences`)).shots[0].stage;
   for(let i=0;i<40&&(await saved()).auto!==false;i++)await page.waitForTimeout(250);
-  const now=await saved();assert.equal(now.auto,false);assert.equal(now.actions.at(-1).object,'slip1');assert.equal(now.inserts[0].model,'slip1');
+  const now=await saved();assert.equal(now.auto,false);assert.equal(now.floor,'grass');assert.equal(now.actions.at(-1).object,'slip1');assert.equal(now.inserts[0].model,'slip1');
   await fits();await tab('Audio');
   const card=page.locator('details',{has:page.getByText('Automatic sounds',{exact:true})}).last();await card.locator('summary').first().click();
-  await card.getByText(/no background music yet/).waitFor();await card.getByRole('button',{name:'Use built-in sounds'}).click();
+  await card.getByText('2 of 8 chosen').waitFor();await card.getByText(/no background music yet/).waitFor();await card.getByRole('button',{name:'Use built-in sounds'}).click();
   await card.getByText('8 of 8 chosen').waitFor({timeout:20000});await shot('audio');await fits();
   // Background music for the whole video is kept with the rest of the music, in Audio Mixing.
   const samples=8000*3,wav=Buffer.alloc(44+samples*2);wav.write('RIFF',0);wav.writeUInt32LE(36+samples*2,4);wav.write('WAVEfmt ',8);wav.writeUInt32LE(16,16);wav.writeUInt16LE(1,20);wav.writeUInt16LE(1,22);wav.writeUInt32LE(8000,24);wav.writeUInt32LE(16000,28);wav.writeUInt16LE(2,32);wav.writeUInt16LE(16,34);wav.write('data',36);wav.writeUInt32LE(samples*2,40);

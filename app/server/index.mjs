@@ -241,7 +241,7 @@ export async function start({port=4318, dir=join(mainDir,'workspace'), developme
   const referenceUpload=createReferenceUpload({store,media,publish,requirements});
   sequences=createSequenceProduction({store,creative,imagegen,publish,media,lock:heavyLock,exporter,sources:audioSources,recognizer,cloneSpeech,voices:voiceProfiles,cloneVoices:createVoiceRouter({local:voiceEngines,profiles:voiceProfiles,studio:engineManager.voiceStudio})});
   const artworkReview=createArtworkReview({store,media,creative,sequences,requirements,imagegen,publish});
-  const shotLook=createShotLook({store,creative,publish}),teaserPick=createTeaserPick({creative,sequences}),postWords=createPostWords({creative,store,sequences,creditsOf:id=>audioDiscovery.creditsOf(id)});
+  const shotLook=createShotLook({store,creative,publish}),teaserPick=createTeaserPick({creative,sequences}),postWords=createPostWords({creative,store,sequences,creditsOf:id=>audioDiscovery.creditsOf(id,sequences.soundsUsed(id))});
   const autoMusic=createAutoMusic({store,media,music,creative,publish}),audioDiscovery=createAudioDiscovery({store,library:audioLibrary,autoMusic,creative,publish});
   const autopilot=createAutopilot({store,creative,sequences,shotLook,teaserPick,exporter,gates,autoMusic,publish,watermark:id=>exportMark(publishKits.watermark(id)),withPage:createPageChecker({address:()=>`http://127.0.0.1:${addr.port}`})});
   // What played when in a finished export, to say later at which scene viewers left.
@@ -1166,10 +1166,10 @@ export async function start({port=4318, dir=join(mainDir,'workspace'), developme
         const supplied=b.config;
         const config={...supplied,details:{...supplied.details,research:supplied.details?.research??'automatic',
           fields:{...supplied.details?.fields,'Production plan format':'Sequences'}}};
-        const version=tx(()=>{insert();sequences.startIntro(id);return creative.initialize(id,config).version;});
+        const version=tx(()=>{insert();sequences.startAudio(id);return creative.initialize(id,config).version;});
         publish();return reply(res,201,{id,version});
       }
-      tx(()=>{insert();sequences.startIntro(id);});publish();return reply(res,201,{id});
+      tx(()=>{insert();sequences.startAudio(id);});publish();return reply(res,201,{id});
     }
     let match=idRoute('projects').exec(p);
     if (method==='POST'&&match) {
