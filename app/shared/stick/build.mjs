@@ -330,7 +330,7 @@ export function placeOf(stage,designs,style){
   const model=designs.models?.find(m=>m.id===stage.place);if(!model)return null;
   const look=artTreatment(style,'environment'),shell=shellOf(model.shapes);
   const wall=shell.wall?.color??'#d9d2c4',floor=shell.floor?.color??'#9a9184';
-  return {key:modelKey(model)+'|'+style+(tiled(model.name)?'|tiles':''),shapes:model.shapes.map(s=>({...s,color:look.color(s.color)})),wall:look.color(wall),floor:look.color(floor),tiles:tiled(model.name),
+  return {key:modelKey(model)+'|'+style+(tiled(model.name)?'|tiles':'')+(model.photo?'|photo':''),photo:model.photo,shapes:model.shapes.map(s=>({...s,color:look.color(s.color)})),wall:look.color(wall),floor:look.color(floor),tiles:tiled(model.name),
     nodes:()=>resolve(treated(look,jsx(Props,{models:[{...model,shapes:dressPlace(model.shapes,stage.environment,isPainted(style),places[style]?.finish?.(stage,placeKind(stage,designs.models)==='home',tiled(model.name)))}],props:[{model:model.id,x:0,y:0,scale:1,place:true}],t:0,duration:1,poses:[]}))).nodes};
 }
 /** One designed model on its own, filling a picture of w by h pixels: its shapes and the view that fits them. */

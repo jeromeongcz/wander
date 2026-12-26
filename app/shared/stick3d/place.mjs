@@ -83,6 +83,33 @@ function build(thing,depth){
   });
   return g;
 }
+/** What a place drawn from a picture has lying on its ground or floor: a path, puddles, grass, a mat. What is drawn on a thing that stands across the floor line belongs to that thing. */
+export function floorArt(shapes){
+  const across=shapes.map(boxOf).filter(b=>b[3]>.05&&b[1]<-.3&&width(b)<20);
+  return shapes.filter(s=>{const b=boxOf(s);return s.type!=='text'&&b[3]<=.05&&b[1]<-.3&&!(s.type==='rect'&&width(b)>=20)&&!across.some(o=>holds(o,b,.05));});
+}
+/** The drawing shows the ground in perspective; this turns a drawn point back into its spot on the ground, and how much smaller things are there than drawn. */
+const onGround=(x,y)=>{const k=1/(1+Math.max(0,-y)*.6);return {x:x*S*k,z:14*(1-k),k};};
+/** Lays them on the ground in the order they were drawn, without thickness. Plants that sway stand up where they grow. */
+function groundSet(shapes,z){
+  const g=new THREE.Group();
+  shapes.forEach((shape,i)=>{
+    const b=boxOf(shape),w=(shape.width||.05)/2;
+    if(shape.type==='polygon'&&shape.ambient==='sway'){
+      const at=onGround((b[0]+b[2])/2,b[1]),tuft=new THREE.Group();tuft.add(...solid(shape,[(b[0]+b[2])/2,b[1]],.03,.015,{edge:0}));
+      tuft.scale.setScalar(at.k);tuft.position.set(at.x,0,z+at.z+i*.0004);g.add(tuft);return;
+    }
+    const p=outline(shape),pieces=shape.type==='rect'?[[[b[0],b[1]],[b[2],b[1]],[b[2],b[3]],[b[0],b[3]]]]:shape.type!=='line'?[p]:p.slice(1).map((q,j)=>{
+      const [a,c]=[p[j],q],n=Math.hypot(c[0]-a[0],c[1]-a[1])||1,u=(c[0]-a[0])/n*w,v=(c[1]-a[1])/n*w;
+      return [[a[0]-u-v,a[1]-v+u],[c[0]+u-v,c[1]+v+u],[c[0]+u+v,c[1]+v-u],[a[0]-u+v,a[1]-v-u]];
+    });
+    for(const piece of pieces){
+      const m=part(new THREE.ShapeGeometry(new THREE.Shape(piece.map(([x,y])=>{const at=onGround(x,y);return new THREE.Vector2(at.x,-at.z);}))),shape.color,{p:[0,.012,z],r:[-Math.PI/2,0,0],edge:0,shadow:false}),top=m.children[0];
+      top.material.depthWrite=false;top.renderOrder=.01+i*1e-5;g.add(m);
+    }
+  });
+  return g;
+}
 /** Boards or tiles in the floor's own colour, so the ground shows the depth of the room. */
 function floorPattern(color,indoor,grade,tiles){
   const c=gradeColor(new THREE.Color(color),grade??{}),px=(k)=>{const q=c.clone().multiplyScalar(k);return [q.r,q.g,q.b].map(v=>Math.round(Math.min(1,v)**(1/2.2)*255));},n=128,data=new Uint8Array(n*n*4);
@@ -92,11 +119,17 @@ function floorPattern(color,indoor,grade,tiles){
   }
   const t=new THREE.DataTexture(data,n,n,THREE.RGBAFormat);t.colorSpace=THREE.SRGBColorSpace;t.wrapS=t.wrapT=THREE.RepeatWrapping;t.magFilter=THREE.LinearFilter;t.minFilter=THREE.LinearMipmapLinearFilter;t.generateMipmaps=true;t.anisotropy=4;t.repeat.set(16,10);t.needsUpdate=true;return t;
 }
+/** A look that makes colours stronger would turn the greens of a picture neon, so a place drawn from one goes in calmer and comes out near its own colours. In a room only greens and blues do: wood stays warm. */
+const CALM={sat:.58,mul:.88};
+const calmed=({photo,shapes},look,indoor)=>!photo||!(look.grade?.sat>1)?shapes:shapes.map(s=>{
+  const c=new THREE.Color(s.color);return s.glow||indoor&&c.r>=Math.max(c.g,c.b)?s:{...s,color:'#'+gradeColor(c,CALM).getHexString()};
+});
 export function placeSet(place,at,{environment='room',time='day',look={}}={}){
-  const {tiles}=place;
-  const g=new THREE.Group(),{z}=at,indoor=INDOOR.includes(environment),{wall,floor,painted,things}=sortPlace(dressPlace(place.shapes,environment)),dark=time==='night'||time==='sunset';
+  const {tiles}=place,all=calmed(place,look,INDOOR.includes(environment)),lying=place.photo?floorArt(all):[];
+  const g=new THREE.Group(),{z}=at,indoor=INDOOR.includes(environment),{wall,floor,painted,things}=sortPlace(dressPlace(lying.length?all.filter(s=>!lying.includes(s)):all,environment)),dark=time==='night'||time==='sunset';
   const ground=part(box(80,.2,40),'#ffffff',{p:[0,-.1,z+20],edge:0,shadow:false});ground.children[0].material.map=floorPattern(tiles?tileColor(floor,wall):floor,indoor,look.grade,tiles);ground.children[0].material.userData.keep=true;
   g.add(ground,part(box(90,40,.1),wall,{p:[0,20,z-.05],edge:0,shadow:false,...(indoor?{}:{mat:new THREE.MeshBasicMaterial({color:wall})})}));
+  g.add(groundSet(lying,z));
   if(indoor){
     g.add(part(box(80,.32,.09),tint(wall,.72),{p:[0,.16,z+.05],edge:0,shadow:false}));
     for(const s of [-1,1])g.add(part(box(.2,40,30),tint(wall,.93),{p:[s*20*S,20,z+15],edge:0,shadow:false}));

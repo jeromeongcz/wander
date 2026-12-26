@@ -4,7 +4,7 @@ import test from 'node:test';
 import sharp from 'sharp';
 import {placeOf} from '../app/shared/stick/build.mjs';
 import * as THREE from 'three';
-import {backdropFor,placeSet,sortPlace} from '../app/shared/stick3d/place.mjs';
+import {backdropFor,floorArt,placeSet,sortPlace} from '../app/shared/stick3d/place.mjs';
 import {worldWarnings} from '../app/shared/stick3d/world.mjs';
 import {chromePath,openFrames} from './helpers/stick-frames.mjs';
 
@@ -37,6 +37,21 @@ test('the scenery is solid: furniture has depth and stands on the floor, wall th
   assert.ok(top.max.z-top.min.z>.6);assert.equal(legs.length,4,'two legs in front, two behind');for(const g of legs)assert.ok(Math.abs(box(g).min.y)<.02);
   const picture=box(named('774422')[0]);assert.ok(picture.max.z-picture.min.z<.15&&picture.min.z>-3.01);
   const lights=s=>{let n=0;s.traverse(o=>{if(o.isPointLight)n++;});return n;};assert.equal(lights(day),0);assert.ok(lights(set('night'))>=1&&lights(set('night'))<=3);
+});
+test('a place drawn from a picture keeps its path, puddles and grass on the ground; other places stay as they were',()=>{
+  const poly=(color,points,extra)=>({type:'polygon',color,points,width:0,glow:false,...extra}),path=poly('#a47d63',[-2,-.1,2,-.1,3,-3,-3,-3]),puddle=e('#8ec8ee',1,-2,.8,.2),grass=poly('#6fa83a',[4,-2,4.1,-1.4,4.2,-2],{ambient:'sway'}),mat={...l(-3,-1,3,-1),color:'#c99a50',width:.3};
+  const shapes=[r('#eeddcc',-20,0,20,18),r('#bb9977',-20,-12,20,0),path,puddle,grass,mat,r('#885522',6,-2,9,2),r('#664411',7,-1.5,8,-.5)];
+  assert.deepEqual(floorArt(shapes),[path,puddle,grass,mat],'a drawer in a chest that stands nearer belongs to the chest');
+  const found=(photo,c)=>{const g=placeSet({key:'k',shapes,photo},{z:-3},{environment:'field'}),out=[];g.updateMatrixWorld(true);g.traverse(o=>{if(o.isMesh&&o.material.color.getHexString()===c)out.push(new THREE.Box3().setFromObject(o));});return out[0];};
+  const [way,water,blade,rug]=['a47d63','8ec8ee','6fa83a','c99a50'].map(c=>found(true,c));
+  for(const b of [way,water,rug])assert.ok(b.max.y<.05&&b.max.y-b.min.y<.01,'flat on the ground');
+  assert.ok(way.min.z<-2&&way.max.z>water.max.z&&water.min.z>-3,'nearer to us the lower it is drawn');assert.ok(blade.min.y>-.01&&blade.max.y>.1,'grass stands up');
+  assert.equal(found(false,'c99a50'),undefined);
+});
+test('a look with stronger colours leaves a place drawn from a picture calmer, and every other place and look as it was',()=>{
+  const shapes=[r('#eeddcc',-20,0,20,18),r('#bb9977',-20,-12,20,0),r('#7cc04a',-1,0,1,3),r('#a06a35',4,0,6,3)],has=(photo,look,environment='field',color='7cc04a')=>{let n=0;placeSet({key:'k',shapes,photo},{z:-3},{environment,look}).traverse(o=>{if(o.isMesh&&o.material.color.getHexString()===color)n++;});return n>0;},strong={grade:{sat:1.1}};
+  assert.equal(has(true,strong),false);assert.equal(has(false,strong),true);assert.equal(has(true,{}),true);
+  assert.equal(has(true,strong,'room'),false);assert.equal(has(true,strong,'room','a06a35'),true,'wood in a room stays warm');assert.equal(has(true,strong,'field','a06a35'),false);
 });
 test('only a look with its own set still leaves the place out, and says so',()=>{
   assert.ok(!worldWarnings({stage:stage(),world3d:'Sculpted Line 3D'},4).some(w=>/location/.test(w)));

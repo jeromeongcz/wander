@@ -52,7 +52,7 @@ export function applyLook(root,look,scene=null){
       const color=gradeColor(m.color.clone(),look.grade);
       if(look.shade==='toon')out=Object.assign(m,{color});
       else if(look.shade==='twoband'){twoBand??=bands(2);out=Object.assign(m,{color,gradientMap:twoBand});}
-      else{out=new THREE.MeshLambertMaterial({color,flatShading:look.shade==='flat',map:m.map??null});out.userData.keep=m.userData.keep;m.dispose?.();}
+      else{out=new THREE.MeshLambertMaterial({color,flatShading:look.shade==='flat',map:m.map??null,depthWrite:m.depthWrite});out.userData.keep=m.userData.keep;m.dispose?.();}
     }else if(m.color&&!m.vertexColors)gradeColor(m.color,look.grade);
     done.set(m,out);return out;
   };
