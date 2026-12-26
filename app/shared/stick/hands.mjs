@@ -30,8 +30,8 @@ export function handle(poses,actions,t,lying,models,holders,rests={}){
     }
     const edge=work?Math.min(.3,.5/action.duration):.3,near=ease(p/edge)*ease((1-p)/edge),toward=Math.sign(x-pose.x)||1;
     pose.face=mix(pose.face,toward,near);
-    // Things are held in the right hand, so that is the one that takes and leaves them; what is wide takes both.
-    const reach={weight:near,side:1},say=v=>{pose.gesture={...pose.gesture,talk:Math.max(pose.gesture.talk,v)};};
+    // Things are held in the right hand, so that is the one that takes and leaves them; what is wide takes both. A phone for a call has its own hand.
+    const reach={weight:near,side:pose.phone?object===pose.phone.object?pose.phone.side:-pose.phone.side:1},say=v=>{pose.gesture={...pose.gesture,talk:Math.max(pose.gesture.talk,v)};};
     if(lying.wide?.[at]&&['pickup','putdown'].includes(kind))Object.assign(reach,{both:true,side:undefined,spread:Math.min(.6,half/size)});
     else if(kind==='open')Object.assign(reach,{both:true,side:undefined,spread:half/size*(.4+.6*ease((p-.3)/.4))});
     else if(kind==='write'){x+=near*.13*Math.sin(t*5);y+=near*.045*Math.sin(t*17);}
@@ -45,12 +45,13 @@ export function handle(poses,actions,t,lying,models,holders,rests={}){
     else if(kind==='stir'){const r=Math.min(.24*size,half*.5);x+=r*Math.cos(t*5);y+=.18*size+r*.4*Math.sin(t*5);}
     else if(kind==='wipe')x+=near*.5*size*Math.sin(t*4.5);
     else if(kind==='fix')Object.assign(reach,{both:true,side:undefined,spread:Math.min(.24,half/size*.6)+.05*Math.sin(t*6)}),y+=.06*size*Math.sin(t*9);
-    else if(kind==='tap'){const beat=Math.max(0,Math.sin(t*9));if(held){reach.side=-1;reach.onHand=true;}else if(model)y+=.22*size*beat;else x-=ahead*.22*size*beat;}
+    else if(kind==='tap'){const beat=Math.max(0,Math.sin(t*9));if(held){reach.side*=-1;reach.onHand=true;}else if(model)y+=.22*size*beat;else x-=ahead*.22*size*beat;}
     // Bent knees and a bent back bring the hands down to what lies low.
     // Behind a table a deep bend would only hide the face.
     pose.stoop=Math.max(pose.stoop??0,near*(1-(reach.head?.k??0))*(1-.8*(pose.kneeling??0))*clamp((1.15-(y-ground)/size)/.85)*(lying.counter?.25:1));
     pose.reach={...reach,x:(x-pose.x)/size,y:(y-ground)/size};
     if(near>.6&&tools[kind])pose.tool=tools[kind];
+    if(pose.phone)pose.toolSide=reach.side;
   }
   return out;
 }

@@ -4,7 +4,7 @@ import {actionKinds,environments,handKinds,workKinds} from '../../shared/stick/s
 import {floors} from '../../shared/stick/kinds.mjs';
 import {effectKinds} from '../../shared/stick/effects.mjs';
 import {resolveProps} from '../../shared/stick/props.mjs';
-import {hasScreen} from '../../shared/stick/phone-sides.mjs';
+import {hasScreen,isPhone,callerOf} from '../../shared/stick/phone-sides.mjs';
 import {spaced} from '../../shared/stick/placement.mjs';
 import {homeViews,readyPlaceOf,readyPlaces} from '../../shared/stick/ready-places.mjs';
 import {validateStage} from '../../shared/stick/stage.mjs';
@@ -86,7 +86,8 @@ export function StickStageEditor({production,shot,onPreview,openActions=false,dr
     <section className="stage-card stage-screens">
       {(stage.props??[]).map((p,i)=>{
         const model=((sheet?.stickDesigns?.models??[]) as {id:string;name?:string}[]).find(m=>m.id===p.model);
-        return hasScreen(model)&&<div className="stage-fields" key={i}>{select((model!.name??'Phone')+' shows',p.side??'front',['front','off','back'],side=>setStage({...stage,props:stage.props!.map((q,j)=>j===i?{...q,side}:q)}),side=>({front:'Its lit screen',off:'A dark screen',back:'Its back'})[side]??side)}</div>;})}
+        const holder=(p as {holder?:string}).holder,calling=!!callerOf({...p,holder},stage.actions),sides=[...(hasScreen(model)?calling?['front','off']:['front','off','back']:['front']),...(holder?['ear']:[])];
+        return isPhone(model)&&sides.length>1&&<div className="stage-fields" key={i}>{select((model!.name??'Phone')+' shows',calling?'ear':sides.includes(p.side??'')?p.side!:'front',sides,side=>setStage({...stage,props:stage.props!.map((q,j)=>j===i?{...q,side}:q)}),side=>({front:'Its lit screen',off:'A dark screen',back:'Its back',ear:'Held to the ear on a call'})[side]??side)}</div>;})}
     </section>
     {world&&<section className="stage-card" aria-label="3D staging">
       <h4><MapPin size={16} aria-hidden="true"/>3D depth and camera <small className="muted">{world.name}</small></h4>

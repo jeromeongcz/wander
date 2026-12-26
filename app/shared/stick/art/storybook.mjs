@@ -186,7 +186,7 @@ function torso(look,w,behind){
 }
 
 export function StorybookPerson({poseState,look:given,z=.8}){
-  const near=(poseState.reach?.head?.k??0)>.25?.2:0;
+  const near=poseState.call?.k?.4:(poseState.reach?.head?.k??0)>.25?.2:0;
   const pose=rigPose(poseState),{x,face:turned,scale,p1,p2,left,right,hipL,hipR,ankL,ankR,kneeL,kneeR,head,bodyS,torsoX,hipY,nod,actor,sitting,shirt}=pose;
   const look={...(given??storyLook({name:actor.id},Math.max(0,actor.place??0)))};look.topColor??=shirt;
   const dir=turned<0?-1:1,w=look.build,behind=actor.view==='back',R=look.child?.64:.56,skirted=['dress','skirt'].includes(look.lower),cloth=look.lower==='dress'?look.topColor:look.lowerColor;

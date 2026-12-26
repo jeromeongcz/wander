@@ -1,3 +1,12 @@
+## 2026-12-26: Phone calls at the ear (merged 2026-12-26)
+
+- In Bago ang Lunes people talked on the phone with it low in front of them. The app had no way to hold a phone to the ear. Now whoever is on a call holds it to the ear, in every art style and in the 3D world, also sitting, behind a table or lying in bed. The other hand stays free.
+- It works for shots that already exist, without changing them: a phone seen from its back, held by somebody who speaks, is a call. Somebody who only looks at a phone keeps it in front.
+- New plans can say “ear” for a phone, also for somebody who only listens. The shot editor has the same choice: “Held to the ear on a call”.
+- “Mga cellphone” is one drawing of four phones, so everybody held all four. In a hand it is now one phone, in one of the four colours. On a table all four are still there.
+- At the ear it is drawn as a real smartphone with cameras, in the colour of the project’s phone design. The first shape looked like a slipper, the second was too big.
+- Limits: with more people than colours, two people have the same colour. An old keypad phone also looks like a smartphone while it is at the ear.
+
 ## 2026-12-26: Match reference view (merged 2026-12-26)
 
 - An approved sala seen from a corner came back as a straight-on wall with the furniture in a row. The cause: a place could only be saved as flat shapes on one wall, with nothing about the viewpoint, the corner or the depth, and the camera then framed the people.

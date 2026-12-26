@@ -1,6 +1,6 @@
 /** A phone from its back, or with its screen dark, made from its own front so that they always belong together. */
 import {boxOf} from './dressing.mjs';
-export const phoneSides=['front','off','back'];
+export const phoneSides=['front','off','back','ear'];
 const area=([x1,y1,x2,y2])=>(x2-x1)*(y2-y1);
 /** The body and the screen of an upright thing with a screen, or null. */
 function partsOf(shapes=[]){
@@ -12,6 +12,23 @@ function partsOf(shapes=[]){
   return screens.length?{boxes,body,screen:screens[0].i}:null;
 }
 export const hasScreen=model=>!!partsOf(model?.shapes);
+export const isPhone=model=>hasScreen(model)||/\b(cell|smart|tele|mobile )?phones?\b|telepono/i.test(model?.name??'');
+/** Who is on a call with this phone, so it belongs at their ear, or undefined. Shots planned before 'ear' existed say 'back' for a call: there, whoever speaks with it is calling. */
+export function callerOf(prop,actions=[],object=prop.model){
+  if(!['back','ear'].includes(prop.side))return;
+  const who=prop.holder??actions.find(a=>a.kind==='pickup'&&a.object===object)?.subject;
+  return who&&(prop.side==='ear'||actions.some(a=>a.kind==='talk'&&a.subject===who))?who:undefined;
+}
+const single=new WeakMap();
+/** One phone out of a design that draws several, such as "Mga cellphone": nobody holds all of them. The `n`th person gets the `n`th colour. Any other design comes back as it is. */
+export function onePhone(model,n=0){
+  if(hasScreen(model)||!isPhone(model)||!/\bmga\b|phones\b/i.test(model.name))return model;
+  const bodies=model.shapes.filter(s=>['rect','polygon'].includes(s.type)),sizes=bodies.map(s=>area(boxOf(s))),colors=bodies.filter((_,i)=>sizes[i]>=Math.max(...sizes)*.4).map(s=>s.color);
+  if(colors.length<2)return model;
+  const color=colors[Math.max(0,n)%colors.length],known=single.get(model)??{};
+  known[color]??={...model,id:model.id+'-one'+color,name:'Cellphone',shapes:[{type:'rect',color,points:[-.5,0,.5,2],width:.02,glow:false},{type:'rect',color:'#bfe3f2',points:[-.42,.16,.42,1.86],width:.02,glow:true}]};
+  single.set(model,known);return known[color];
+}
 const made=new WeakMap();
 export function phoneSide(model,side){
   if(!['off','back'].includes(side)||!model)return model;
