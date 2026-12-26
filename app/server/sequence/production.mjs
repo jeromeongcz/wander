@@ -1554,7 +1554,7 @@ export function createSequenceProduction({store,creative,imagegen,publish,media,
         signal.throwIfAborted();
         if(!result?.bytes)throw err(422,'The voice returned no audio.');
         await writeFile(join(media,assetId),result.bytes,{mode:0o600,flag:'wx'});written=true;
-        const meta=JSON.stringify({source:result.engine??'local synthesis',transcript:null,phones:result.phones??[],visemes:result.visemes??[],captions:captionCues(words,result.duration,[]),words:result.words??[],
+        const meta=JSON.stringify({source:result.engine??'local synthesis',transcript:null,phones:result.phones??[],visemes:result.visemes??[],captions:captionCues(words,result.duration,[],result.words),words:result.words??[],
           spec:{...row.spec,text:words},...(result.provenance?{provenance:result.provenance}:{})});
         tx(()=>{
           run('INSERT INTO assets (id,scene_id,name,mime,bytes,created) VALUES (?,?,?,?,?,?)',assetId,sceneId,row.seq.name+'.wav','audio/wav',result.bytes.length,Date.now());
@@ -1578,7 +1578,7 @@ export function createSequenceProduction({store,creative,imagegen,publish,media,
     return (scriptWordTimes(text,inside)??[]).map(w=>({word:w.text,start:Math.round(w.start*1000)/1000,end:Math.round(w.end*1000)/1000}));
   }
   /** Caption lines for a cut take: the estimate, moved onto the spoken word times when those are known. */
-  const windowCaptions=(text,duration,words)=>retimeCues(captionCues(text,duration,[]),words);
+  const windowCaptions=(text,duration,words)=>captionCues(text,duration,[],words);
   /** Mouth timing for a dialogue take, from its own audio. A failure leaves the cue without it (reported), never blocks the take. */
   async function mouthTiming(kind,path,duration,signal){
     if(kind!=='dialogue')return {visemes:[],skipped:false};
@@ -1902,11 +1902,13 @@ export function createSequenceProduction({store,creative,imagegen,publish,media,
     const row=saved?get('SELECT revision,cues FROM caption_edits WHERE project_id=? AND sequence_id=? AND key=? AND asset_id=?',id,seq.id,key,saved.asset_id):null;
     return row?{revision:row.revision,cues:JSON.parse(row.cues)}:null;
   }
+  /** The captions of a recording where its words are really said. Recordings made before that was known keep a guess, which can be seconds off. */
+  const spokenCaptions=saved=>{const {captions=[],words}=JSON.parse(saved.metadata),cues=retimeCues(captions,words??[]);return {captions,words,cues,late:cues.some((c,i)=>Math.abs(c.start-captions[i].start)>.3)};};
   function captionRows(id,loaded){
     return audioRows(id,loaded,{}).filter(({seq})=>seq.kind==='narration'||seq.kind==='dialogue').map(({seq,shot,key,saved})=>{
       const edit=captionEdit(id,seq,key,saved),mix=cueMix(id,seq,key,saved);
       const seconds=saved?(mix.trimEnd??saved.duration)-mix.trimStart:seq.end-seq.start;
-      return {sequenceId:seq.id,shotId:shot.id,assetId:saved?.asset_id??null,revision:edit?.revision??0,edited:!!edit,estimated:!saved,offset:seq.start,seconds,
+      return {sequenceId:seq.id,shotId:shot.id,assetId:saved?.asset_id??null,revision:edit?.revision??0,edited:!!edit,estimated:!saved,...(saved&&!edit&&spokenCaptions(saved).late?{late:true}:{}),offset:seq.start,seconds,
         cues:edit?.cues??(saved?JSON.parse(saved.metadata).captions??[]:captionCues(seq.description||seq.name,seconds,[]))};
     });
   }
@@ -1929,21 +1931,21 @@ export function createSequenceProduction({store,creative,imagegen,publish,media,
     });
     invalidate(id);publish();return {message:style===null?'Caption style reset to inherited.':'Caption style saved.'};
   }
-  /** Gives every caption that flashes by enough time to be read. Saved as a correction, so each one can still be reset to its recording. */
+  /** Puts captions where the voice says them, and gives every caption that flashes by enough time to be read. Saved as a correction, so each one can still be reset to its recording. */
   function fitCaptions(id){
-    const loaded=load(id),styles=captionStyles(id),changed=[];let fixed=0,left=0;
+    const loaded=load(id),styles=captionStyles(id),changed=[];let fixed=0,left=0,matched=0;
     if(loaded.config.captions!==false)for(const {seq,shot,key,saved} of audioRows(id,loaded,{})){
       if(!saved||!['narration','dialogue'].includes(seq.kind))continue;
       const look=resolveCaptionLook([...captionsOfStyle(renderingStyleOf(loaded)),...captionLevels(styles,shot)]);if(look.enabled===false)continue;
-      const {captions=[],words}=JSON.parse(saved.metadata),edit=captionEdit(id,seq,key,saved),mix=cueMix(id,seq,key,saved),seconds=(mix.trimEnd??saved.duration)-mix.trimStart;
-      const fit=fitCues((edit?.cues??captions).filter(c=>c.start<seconds),seconds,look.mode??'sentence',words);left+=fit.left;
-      if(!fit.fixed)continue;
+      const {cues,words,late}=spokenCaptions(saved),edit=captionEdit(id,seq,key,saved),mix=cueMix(id,seq,key,saved),seconds=(mix.trimEnd??saved.duration)-mix.trimStart;
+      const fit=fitCues((edit?.cues??cues).filter(c=>c.start<seconds),seconds,look.mode??'sentence',words);left+=fit.left;
+      const moved=late&&!edit;if(!fit.fixed&&!moved)continue;
       if(cueProblems(fit.cues,seconds).errors.length){left+=fit.fixed;continue;}
-      fixed+=fit.fixed;changed.push({seq,key,saved,revision:edit?.revision??0,cues:fit.cues});
+      fixed+=fit.fixed;if(moved)matched++;changed.push({seq,key,saved,revision:edit?.revision??0,cues:fit.cues});
     }
-    if(!fixed)throw err(409,left?'These captions have no time to spare around them. Open each one and shorten or join its text.':'No caption is too quick any more. Check again.');
+    if(!fixed&&!matched)throw err(409,left?'These captions have no time to spare around them. Open each one and shorten or join its text.':'No caption is too quick any more. Check again.');
     tx(()=>{for(const {seq,key,saved,revision,cues} of changed)storeCaptions(id,seq,key,saved,revision,cues);});
-    invalidate(id);publish();return {fixed,left,message:`${fixed} ${fixed===1?'caption stays':'captions stay'} longer now.${left?` ${left} still ${left===1?'needs':'need'} a change by hand.`:''}`};
+    invalidate(id);publish();return {fixed,left,matched,message:`${[matched&&`${matched} ${matched===1?'line’s captions follow':'lines’ captions follow'} the voice now.`,fixed&&`${fixed} ${fixed===1?'caption stays':'captions stay'} longer now.`].filter(Boolean).join(' ')}${left?` ${left} still ${left===1?'needs':'need'} a change by hand.`:''}`};
   }
   const storeCaptions=(id,seq,key,saved,revision,cues)=>run('INSERT INTO caption_edits VALUES (?,?,?,?,?,?) ON CONFLICT(project_id,sequence_id,key,asset_id) DO UPDATE SET revision=excluded.revision,cues=excluded.cues',
     id,seq.id,key,saved.asset_id,revision+1,JSON.stringify(cues.map(c=>({start:c.start,end:c.end,text:c.text.trim()}))));
@@ -2235,7 +2237,7 @@ export function createSequenceProduction({store,creative,imagegen,publish,media,
               run('UPDATE jobs SET stage=?,updated=? WHERE id=?',stage,Date.now(),job);lock.beat(job);publish();
             },onLine:async(index,result)=>{
               const item=cloneLines[index];
-              await keep(item,{...result,captions:captionCues(item.seq.description,result.duration,[]),overlong:result.duration>item.slot+1/24});
+              await keep(item,{...result,captions:captionCues(item.seq.description,result.duration,[],result.words),overlong:result.duration>item.slot+1/24});
               spoken++;
               run('UPDATE jobs SET stage=?,updated=? WHERE id=?',spoken<cloneLines.length?'Speaking line '+(spoken+1)+' of '+cloneLines.length:'Saving lines',Date.now(),job);lock.beat(job);step();
             }});

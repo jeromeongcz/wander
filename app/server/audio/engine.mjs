@@ -7,6 +7,7 @@ import { tmpdir } from 'node:os';
 import { spawn } from 'node:child_process';
 import { CreativeError } from '../creative/providers.mjs';
 import { defaultSound,effects,slots } from '../../shared/sound.ts';
+import {retimeCues} from '../../shared/word-align.ts';
 const err=(status,message)=>new CreativeError(status,message);
 const flite=fileURLToPath(new URL('./flite.py',import.meta.url));
 const check=(v,a,b)=>typeof v==='number'&&Number.isFinite(v)&&v>=a&&v<=b;
@@ -37,7 +38,8 @@ export function synthAmbience(duration,seed=43){
   }
   return buff;
 }
-export function captionCues(text,seconds,phones){
+/** Caption lines with their times: where the voice said the words when `words` is known, otherwise a guess from their number. */
+export function captionCues(text,seconds,phones,words=[]){
   const chunks=[];
   for(const sentence of text.match(/[^.!?]+[.!?]*/g)??[text]){
     let line='';
@@ -52,12 +54,12 @@ export function captionCues(text,seconds,phones){
   const pauses=phones.filter(([a,b,p])=>p==='pau'&&a>.1&&b<seconds-.08&&b-a>.075);
   const matched=pauses.length===chunks.length-1;
   let cumulative=0;
-  return chunks.map((text,i)=>{
+  return retimeCues(chunks.map((text,i)=>{
     const estimated=seconds*cumulative/total;cumulative+=weight[i];
     const start=matched?(i?pauses[i-1][1]:(phones[0]?.[2]==='pau'?phones[0][1]:0)):estimated;
     const end=matched?(i<pauses.length?pauses[i][0]:seconds):seconds*cumulative/total;
     return {start,end,text};
-  });
+  }),words);
 }
 export function runSpeech(text,signal,voice="cmu_us_slt"){
   return (async()=>{

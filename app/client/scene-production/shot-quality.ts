@@ -4,11 +4,12 @@ import {paintNodes} from '../../shared/stick/paint.mjs';
 import {phase} from '../../shared/stick/inserts.mjs';
 import {worldOf} from '../../shared/stick3d/looks.mjs';
 import type {StickData} from '../../shared/stick/draw.ts';
-import {faceBox} from '../../shared/stick/faces.mjs';
+import {faceBox,facesOnScreen} from '../../shared/stick/faces.mjs';
 import {framedView} from '../../shared/stick/view.mjs';
 import {captionLookAt,drawCaptionAt,resolveCaptionLook} from '../../shared/caption-look.ts';
 import {quickPart,type TimedCue} from '../../shared/caption-words.ts';
 import type {Finding} from '../../shared/shot-check.ts';
+import type {VideoFinding} from '../../shared/video-check.ts';
 import type {Preview} from './production-types.ts';
 
 export type DrawnShot=Preview['shots'][number]&{sceneId?:string;stick?:StickData};
@@ -82,6 +83,24 @@ export function pictureFindings(shot:DrawnShot,format:string,nameOf:(id:string)=
   for(const [id,n] of hidden)if(n>=2&&n>=visible.get(id)!/2)add('covered',`${nameOf(id)}’s face is behind something.`);
   for(const [id,n] of words)if(n>=2&&n>=visible.get(id)!/2)add('covered',`Captions cover ${nameOf(id)}’s face.`,'Captions');
   return {findings:out,facts,faces:flat,main:main?.id,seen:looked?seen/looked:0,hidden:most};
+}
+/** Who speaks without being in the picture, and people too small to follow. A scene may open on a wide view. */
+export function framingFindings(shot:DrawnShot,format:string,nameOf:(id:string)=>string,opens:boolean):VideoFinding[]{
+  const stick=shot.stick,stage=stick?.stage as Stage|undefined,out:VideoFinding[]=[];if(!stick||!stage?.actors?.length)return out;
+  const [w,h]=format==='9:16'?[270,480]:format==='1:1'?[360,360]:[480,270],faces=(t:number)=>facesOnScreen(stick,shot.seconds,t,w,h,shot.camera),card=(t:number)=>(stage.inserts??[]).some(o=>phase(o as never,t)>0);
+  const heard=new Map<string,[number,number]>();
+  for(const line of (stick.speech??[]) as {speakerId?:string;start:number;duration:number}[]){
+    if(line.duration<.8||!stage.actors.some(a=>a.id===line.speakerId))continue;
+    for(const p of [.2,.5,.8]){
+      const t=line.start+line.duration*p;if(card(t))continue;
+      const face=faces(t).find(f=>f.id===line.speakerId),count=heard.get(line.speakerId!)??[0,0];count[1]++;
+      if(face&&face.cx>=0&&face.cx<=w&&face.cy>=0&&face.cy<=h)count[0]++;heard.set(line.speakerId!,count);
+    }
+  }
+  for(const [id,[seen,looked]] of heard)if(seen<looked/2)out.push({line:'people',shotId:shot.id,text:`${nameOf(id)} speaks, but is not in view.`,fix:{do:'frame',focus:id}});
+  const times=moments(shot.seconds).filter(t=>!card(t)),main=stage.focus&&stage.actors.some(a=>a.id===stage.focus)?stage.focus:[...heard.keys()][0]??stage.actors[0]!.id;
+  if(!opens&&!out.length&&times.length&&times.every(t=>Math.max(...faces(t).map(f=>f.ry*2/h))<.055))out.push({line:'size',shotId:shot.id,text:'The people look very small.',fix:{do:'frame',focus:main}});
+  return out;
 }
 /** True when nobody and nothing does anything: only the camera drifts. */
 export function nothingHappens(shot:DrawnShot,talks=false){

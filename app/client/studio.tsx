@@ -252,7 +252,7 @@ export function Studio() {
   const [setting,setSetting]=useState<'appearance'|'ai'|'transfer'|'production'>(()=>savedView().setting==='production'?'production':savedView().setting==='transfer'?'transfer':savedView().setting==='ai'?'ai':'appearance');
   const [productionSettingTab,setProductionSettingTab]=useState<ProductionSettingTab>('overview');
   const [assetTab,setAssetTab]=useState<'artwork'|'motion-effects'|'audio'|'stick'>('artwork');
-  const [sequenceWork,setSequenceWork]=useState<Work>(null),[checkOpen,setCheckOpen]=useState<''|'check'|'continue'>('');
+  const [sequenceWork,setSequenceWork]=useState<Work>(null),[videoCheck,setVideoCheck]=useState<{id:string;open:'check'|'continue'}|null>(null),[checkOpen,setCheckOpen]=useState<''|'check'|'continue'>('');
   const [pending,setPending]=useState('');
   const [error,setError]=useState('');
   const [feedback,setFeedback]=useState('');
@@ -323,7 +323,8 @@ export function Studio() {
   const savedProject=isNew?newProject:state.projects.find(p=>p.id===selected);
   const gate=(savedProject&&state.gates[savedProject.id])||{plan:false,visuals:false,compose:false,max:0};
   const stageOutdated=!!savedProject&&savedProject.step>gate.max;
-  const project=stageOutdated&&savedProject?{...savedProject,step:gate.max}:savedProject;
+  // A shot changed in Check video waits for approval there, so that popup keeps its page until it is closed.
+  const project=stageOutdated&&savedProject&&!(videoCheck?.id===savedProject.id&&savedProject.step===2&&gate.plan)?{...savedProject,step:gate.max}:savedProject;
   const draft=isNew?newProject.premise:notes?.project===project?.id?notes?.value??'':project?.premise??'';
   const dirty=!!project&&!isNew&&draft!==project.premise;
   const scenes=state.scenes.filter(s=>s.project_id===project?.id);
@@ -430,6 +431,9 @@ export function Studio() {
     if(project&&!isNew)void action(label,()=>request('/projects/'+project.id,data),()=>onSaved?.(),label==='Saving project'?'Project saved.':undefined);
   };
   const jump=(n:number)=>{if(project&&!canOpen(n)){setError(gateMessages[Math.min(n,3)-1]??'');return;}if(savedProject?.step!==n)update({step:n,...(dirty?{premise:draft}:{})},'Opening '+steps[n]);};
+  // Publish & Export opens from here only through Check video, which has to pass first.
+  const openPublish=()=>{if(!project||!canOpen(3))return jump(3);setVideoCheck({id:project.id,open:'continue'});if(savedProject?.step!==2)jump(2);};
+  const publishChecked=()=>{if(project)void action('Opening '+steps[3],async()=>{if(!gate.compose)await request('/projects/'+project.id+'/compose/approve',{version:state.timelines[project.id]?.version??0});await request('/projects/'+project.id,{step:3});},()=>setVideoCheck(null));};
   function jobRows(jobs:Job[], full=false) {
     return <ul className="jobs">{jobs.map(j=>{
       const s=state.scenes.find(s=>s.id===j.scene_id), p=state.projects.find(p=>p.id===j.project_id);
@@ -562,7 +566,7 @@ export function Studio() {
           <span className={'saved'+(dirty?' unsaved':'')}>{!dirty&&!isNew&&<Check size={14}/>} {pending?'Saving…':isNew?'Unsaved video':dirty?'Unsaved notes':'Saved locally'}</span>
         </div>
         <nav className="stepper" aria-label="Production steps">{steps.map((name,i)=><button key={name} aria-current={i===project.step?'step':undefined} data-done={stepDone[i]||undefined}
-          disabled={!!pending||!online||!canOpen(i)} title={canOpen(i)?undefined:gateMessages[i-1]} onClick={()=>jump(i)}><b>{stepDone[i]?<Check size={14}/>:i+1}</b><span>{name}</span>{stepDone[i]&&<span className="visually-hidden"> completed</span>}</button>)}</nav>
+          disabled={!!pending||!online||!canOpen(i)} title={canOpen(i)?undefined:gateMessages[i-1]} onClick={()=>i===3&&project.step!==3?openPublish():jump(i)}><b>{stepDone[i]?<Check size={14}/>:i+1}</b><span>{name}</span>{stepDone[i]&&<span className="visually-hidden"> completed</span>}</button>)}</nav>
         {legacyArchived&&<section className="panel form" role="status" aria-label="Archived legacy project">
           <h2>Archived production format</h2>
           <p>This project uses WanderHub’s retired scene and layer workflow. It is not editable in the full-frame studio.</p>
@@ -587,7 +591,7 @@ export function Studio() {
             <Suspense fallback={panelLoading}><SequenceProduction key={project.id} references={creativeDoc?{document:creativeDoc,routes:state.aiRoutes,limits:state.aiLimits,jobs:state.jobs,refresh:()=>refresh.current()}:undefined} project={project} scenes={scenes} assets={state.assets} jobs={state.jobs} planVersion={planVersion} refresh={()=>refresh.current()} online={online} onWorkChange={setSequenceWork} onPlanShots={openCreativeScene} check={{open:checkOpen,allowed:canOpen(2)&&!pending&&online,close:()=>setCheckOpen(''),proceed:()=>jump(2)}} planning={creativeDoc?(creativeDoc.staging?{approvable:true,scenes:creativeDoc.staging.scenes.map(s=>{const d=creativeDoc.draft?.scenes.find(d=>d.production?.id===s.id);return {...s,...(creativeDoc.approved&&d?.production?.shots?.length?{planned:true,approved:true}:{}),seconds:d?.seconds};})}:creativeDoc.draft?{approvable:false,scenes:creativeDoc.draft.scenes.map(s=>({id:s.production?.id??'',title:s.title,planned:!!s.production?.shots?.length,approved:!!creativeDoc.approved}))}:undefined):undefined}/></Suspense>
             <div className="production-side"><details className="production-jobs" open={projectJobs.some(j=>j.state==='running'||j.state==='queued')||undefined}><summary>Jobs and progress</summary>{queuePanel}</details></div>
           </div>}
-          {project.step===2&&<Suspense fallback={panelLoading}><SequenceProduction key={project.id+':compose'} reviewOnly watermark={watermarkOf(state.publish,project.id)} onWorkChange={setSequenceWork} project={project} scenes={scenes} assets={state.assets} jobs={state.jobs} planVersion={planVersion} refresh={()=>refresh.current()} online={online}/></Suspense>}
+          {project.step===2&&<Suspense fallback={panelLoading}><SequenceProduction key={project.id+':compose'} reviewOnly watermark={watermarkOf(state.publish,project.id)} onWorkChange={setSequenceWork} project={project} scenes={scenes} assets={state.assets} jobs={state.jobs} planVersion={planVersion} refresh={()=>refresh.current()} online={online} check={{open:videoCheck?.id===project.id?videoCheck.open:'',allowed:gate.visuals&&!pending&&online,close:()=>setVideoCheck(null),proceed:publishChecked,show:()=>setVideoCheck({id:project.id,open:'check'})}}/></Suspense>}
           {project.step===2&&<RenderedPreview key={project.id} project={project} exports={state.exports} refresh={()=>refresh.current()} timelineVersion={state.timelines[project.id]?.version}/>}
           {project.step===3&&<PublishStep key={project.id} facebook={state.facebook} jobs={state.jobs} watermark={watermarkOf(state.publish,project.id)} project={project} scenes={scenes} assets={state.assets} exports={state.exports} saved={state.publish[project.id]} plan={state.creative[project.id]}
             online={online} refresh={()=>refresh.current()} timelineVersion={state.timelines[project.id]?.version} work={sequenceWork??work} onWorkChange={setSequenceWork} back={()=>jump(2)}/>}
@@ -599,7 +603,7 @@ export function Studio() {
           {project.step===2&&<StepBar icon={Layers} step={3} title="Video Production" work={sequenceWork??work}
             status={gate.compose?'Composition approved':`${scenes.length} scene${scenes.length===1?'':'s'} · not approved yet`}
             back={{label:'Scene Production',onClick:()=>jump(1)}}
-            next={{label:'Continue to Publish & Export',onClick:()=>jump(3),disabled:!!pending||!online||!canOpen(3),title:canOpen(3)?undefined:gateMessages[2]}}>
+            next={{label:'Continue to Publish & Export',onClick:openPublish,disabled:!!pending||!online||!canOpen(3),title:canOpen(3)?undefined:gateMessages[2]}}>
             {gate.compose
               ?<button type="button" className="plan-bar-save" disabled={!!pending||!online} onClick={()=>composeApprove(false)}>Withdraw approval</button>
               :<button type="button" className="primary plan-bar-approve" disabled={!!pending||!online||!gate.visuals} title={gate.visuals?undefined:gateMessages[1]} onClick={()=>composeApprove(true)}><Check size={16}/> Approve composition</button>}

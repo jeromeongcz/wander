@@ -96,10 +96,11 @@ export function actorPose(actor,scene,t,movements){
   if(weight>active[g.kind]){active[g.kind]=weight;directions[g.kind]=g.kind==='turn'?turning:g.direction==='left'?-1:1;}
  }
  // A sitting pose persists until a stand action; walking plans cannot overlap it.
+ // A short one that begins with the shot says how somebody already is: they do not stand up at every cut to sit down again.
  let sitting=0,lying=0,kneeling=0;
  for(const g of a.filter(i=>['sit','stand','lie','kneel'].includes(i.kind))){
   if(t<g.start)break;
-  const q=ease((t-g.start)/g.duration);sitting=mix(sitting,g.kind==='sit'?1:0,q);lying=mix(lying,g.kind==='lie'?1:0,q);kneeling=mix(kneeling,g.kind==='kneel'?1:0,q);
+  const q=g.start<=.05&&g.duration<=.75?1:ease((t-g.start)/g.duration);sitting=mix(sitting,g.kind==='sit'?1:0,q);lying=mix(lying,g.kind==='lie'?1:0,q);kneeling=mix(kneeling,g.kind==='kneel'?1:0,q);
  }
  // Mouth opens only for an active dialogue cue. Once a shot's lines are known, a planned talk action moves nobody's lips.
  if(scene.heard)active.talk=0;

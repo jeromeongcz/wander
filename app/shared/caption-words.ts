@@ -35,10 +35,9 @@ export function phrases(words:CaptionWord[]):CaptionWord[]{
   return groups.map((g,i)=>({text:g.map(w=>w.text).join(' '),start:g[0]!.start,end:groups[i+1]?.[0]!.start??g[g.length-1]!.end}));
 }
 
-/** Index of the word being spoken at time t; the last word is held to the end of the cue. */
+/** Index of the word being spoken at time t. In the small gaps between words the one just said stays; the last word is held to the end of the cue. */
 export function wordAt(words:CaptionWord[],t:number){
-  const found=words.findIndex(w=>t>=w.start&&t<w.end);
-  return found>=0?found:Math.max(0,words.length-1);
+  return Math.max(0,words.filter(w=>t>=w.start).length-1);
 }
 
 /** Gives each cue the engine's words that fall inside it, moved by `offset` onto the shot's timeline. A cue whose words do not match its text is left to the estimate. */

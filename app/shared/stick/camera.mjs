@@ -35,17 +35,21 @@ function focused(scene,t){
  const head=lying?worldPoint(pose,[dx,dy]):[x+dx*s*(pose.face<0?-1:1),lift+dy*s];
  return {id:actor.id,frame:actor.frame,riding:actor.riding,x,head,lying,size:s,top:lift+4.5*s};
 }
-/** Medium conversations are cut the way people watch them: whoever speaks, and in a long line a look at the listener. */
+/** Conversations are cut the way people watch them: whoever speaks, and in a long line of a medium shot a look at the listener. */
 function follow(scene,t){
- const {lines=[],actors,duration}=scene;
- if(!scene.auto||actors.length<2||(scene.shot??'wide')!=='medium'||duration<2.5)return null;
+ const {lines=[],actors,duration}=scene,close=scene.shot==='close',seen=actors.find(a=>a.id===scene.focus)?.id??(close&&!scene.objects?.some(o=>o.id===scene.focus)?actors[0]?.id:null);
+ // A close shot of a thing stays on it.
+ if(!scene.auto||actors.length<2||!close&&scene.shot!=='medium'||close&&!seen)return null;
+ // Somebody who speaks outside the picture is shown, also for a short line; whoever is in it already needs no cut for one.
+ const away=l=>!!seen&&l.id!==seen;
  // Short pauses belong to the line before, so the picture never flashes back between two lines.
- const cuts=lines.filter(l=>l.duration>=1.2).map((l,i,all)=>{const next=all[i+1]?.start??duration,end=l.start+l.duration;return {id:l.id,from:i===0&&l.start<.6?0:l.start,to:next-end<.6?next:end};});
+ let cuts=lines.filter(l=>l.duration>=(close||away(l)?.8:1.2)).map((l,i,all)=>{const next=all[i+1]?.start??duration,end=l.start+l.duration;return {id:l.id,from:i===0&&l.start<.6?0:l.start,to:next-end<.6?next:end};});
  // A drifting picture opens on everyone and closes in only once the talk goes on.
- if(scene.drift)cuts.shift();
+ if(scene.drift&&cuts[0]&&!away(cuts[0]))cuts.shift();
+ if(close||duration<2.5)cuts=cuts.filter(away);
  const cut=cuts.find(c=>t>=c.from&&t<c.to)??(t>=duration?cuts.find(c=>c.to>=duration):null);if(!cut)return null;
- const long=cut.to-cut.from,p=(t-cut.from)/long,listener=long>=5&&p>=.55&&p<.8&&actors.find(a=>a.id!==cut.id&&!a.riding);
- return {shot:'tight',focus:listener?listener.id:cut.id,from:cut.from,span:long};
+ const long=cut.to-cut.from,p=(t-cut.from)/long,listener=!close&&long>=5&&p>=.55&&p<.8&&actors.find(a=>a.id!==cut.id&&!a.riding);
+ return {shot:close?'close':'tight',focus:listener?listener.id:cut.id,from:cut.from,span:long};
 }
 // Too low in the picture for a close shot of a face, which would cut off the hands and the thing.
 const handwork=['pickup','putdown','give','open','write','stir','wipe','fix','tap'];
