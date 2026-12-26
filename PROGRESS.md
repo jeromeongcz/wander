@@ -1,3 +1,17 @@
+## 2026-12-26: Create with AI must pass Check video before it exports (merged 2026-12-26)
+
+- New step **Check video** in Create with AI, right before Approve and Export. It uses the same rules as the Check video popup, so both always say the same.
+- What this computer can fix is fixed without AI: who sits, places, missing things, sizes, laughing or crying, day and night, faces and speakers in view, late captions, silent time. What is left is given to the AI once, up to 8 requests. The number of requests shown before a run is 8 higher because of this.
+- **If one thing is still wrong, nothing is exported.** The run says which shot and what. The project then opens in Video Production, where Check video can fix or keep it. Continue goes on from there.
+- "Stop before the video export" also stops only after Check video passed, or says why it did not.
+- What you **keep as it is** is now saved with the project, not in the browser. It is the same on every device, and Create with AI does not ask about it again.
+- Silent time is taken out, so a video can become a little shorter than the chosen length. A shot that shows something to read keeps its time. The log says both.
+- A drawing the AI already drew again once is not asked for again. If it is still wrong, a person decides.
+- A caption that flashes by and can get no more time is joined with the caption beside it, also from the popup.
+- "Fix all" in the popup no longer changes what was kept.
+- Tried on private copies of two real videos, without the AI and without exporting: "Ang Isang Pirasong Manok V2" passed after 14 fixes; "Mamaya Na, Nay" stopped at one shot where nobody does anything, which needs the AI or a person.
+- Tests: `autopilot-repairs` (new ones for this step), `browser-video-check`, `browser-shot-check`, the transfer tests, and the Create with AI browser tests up to the export. No video was exported.
+
 ## 2026-12-26: Check video, and it must pass before Publish & Export (merged 2026-12-26)
 
 - **Check video** button in Video Production. The popup goes scene by scene and shot by shot. Each shot has its pictures and its own checklist: sizes, people in view, place, actions and feelings, easy to see, follows on from the shot before, captions, voice and timing.

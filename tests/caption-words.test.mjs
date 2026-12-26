@@ -63,6 +63,13 @@ test('captions that flash by get time from the silence and the words around them
   const quiet=fitCues([{start:0,end:.1,text:'Halika na'},{start:2,end:4,text:'Sige po'}],4,'phrase').cues;
   assert.ok(quiet[0].end>.25);assert.equal(quiet[1].start,2,'silence is used before a neighbour gives anything');
 });
+test('a word left alone at the end of a caption is joined with the caption after it when the voice leaves no time',()=>{
+  const words=[['Mga',.081,.131],['mensaheng',.206,.718],['isinulat',.718,1.206],['niya',1.206,1.431],['pero',1.581,1.768],['hindi',1.768,1.993],['niya',2.005,2.181],['ipinadala',2.181,2.768]].map(([word,start,end])=>({word,start,end}));
+  const cues=[{start:.081,end:1.993,text:'Mga mensaheng isinulat niya, pero hindi'},{start:2.005,end:2.768,text:'niya ipinadala.'}],out=fitCues(cues,2.902,'phrase',words);
+  assert.deepEqual([out.fixed,out.left],[1,0]);assert.deepEqual(out.cues,[{start:.081,end:2.768,text:'Mga mensaheng isinulat niya, pero hindi niya ipinadala.'}]);
+  // A long line on its own is not made longer when whole lines are shown.
+  const long=[{start:0,end:.4,text:'Isang mahabang pangungusap'},{start:.4,end:1.6,text:'na may kasunod pang mas mahabang bahagi'}];assert.deepEqual(fitCues(long,1.6,'sentence').cues.length,2);
+});
 test('a caption with no time around it is left as it is and counted',()=>{
   const cues=[{start:0,end:.2,text:'Isang mahabang pangungusap'}],out=fitCues(cues,.2,'sentence');
   assert.deepEqual([out.fixed,out.left],[0,1]);assert.deepEqual(out.cues,cues);

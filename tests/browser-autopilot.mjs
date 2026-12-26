@@ -25,7 +25,7 @@ async function idea(t,{adapter,scenes=2,duration=12}={}){
 
 test('one press takes an idea to a finished video, fixing what the AI look found',{timeout:420_000},async t=>{
   const asked=[];let looks=0;
-  const adapter=stickAdapter({described:true,scenes:2,seconds:6,narration:'Umuwi si Mira.',onPrompt:p=>asked.push(p),onLook:async(_p,images)=>{looks++;assert.ok(images.length>=1);
+  const adapter=stickAdapter({wide:true,described:true,scenes:2,seconds:6,narration:'Umuwi si Mira.',onPrompt:p=>asked.push(p),onLook:async(_p,images)=>{looks++;assert.ok(images.length>=1);
     return {shots:[looks===1?{shot:1,...good,place:'problem',problems:[{check:'place',what:'She is in the wrong place.',fix:'Move her to the road.'}]}:{shot:1,...good}]};}});
   const f=await idea(t,{adapter}),browser=await chromium.launch({executablePath:process.env.WANDERER_BROWSER,args:['--no-sandbox']});t.after(()=>browser.close());
   const page=await browser.newPage({viewport:{width:390,height:844}}),errors=[];page.on('pageerror',e=>errors.push(e.message));page.setDefaultTimeout(20_000);
@@ -45,7 +45,7 @@ test('one press takes an idea to a finished video, fixing what the AI look found
 
   // The result is a real video with picture, sound and music, and everything on the way was approved.
   const file=join(f.dir,'out.mp4');await writeFile(file,Buffer.from(await (await fetch(f.url+'/api/exports/'+done.exportId+'/mp4')).arrayBuffer()));
-  const info=JSON.parse(execFileSync('ffprobe',['-v','error','-show_streams','-show_format','-of','json',file]));assert.deepEqual(info.streams.map(s=>s.codec_type).sort(),['audio','video']);assert.ok(Math.abs(Number(info.format.duration)-12)<1,info.format.duration);
+  const info=JSON.parse(execFileSync('ffprobe',['-v','error','-show_streams','-show_format','-of','json',file]));assert.deepEqual(info.streams.map(s=>s.codec_type).sort(),['audio','video']);assert.ok(Math.abs(Number(info.format.duration)-(await f.ok('/state')).creative[f.id].config.duration)<1,info.format.duration);
   const state=await f.ok('/state');assert.deepEqual([state.gates[f.id].plan,state.gates[f.id].visuals,state.gates[f.id].compose],[true,true,true]);
   assert.match((await (await fetch(f.url+`/api/projects/${f.id}/music`)).json()).name,/Made by WanderHub · christmas/);
   assert.ok(asked.some(p=>/wrong place/.test(p)&&/Refine ONLY the selected shot/.test(p)),'the remark became a change request');assert.ok(done.log.some(l=>l.step==='look'&&/Changed/.test(l.text)),JSON.stringify(done.log));
@@ -58,19 +58,19 @@ test('one press takes an idea to a finished video, fixing what the AI look found
 
 test('a face the picture never shows is brought into view without asking the AI',{timeout:300_000},async t=>{
   // She floats above a wide picture, so only the sky and her feet are in it.
-  const asked=[],adapter=stickAdapter({described:true,scenes:1,seconds:6,onPrompt:p=>asked.push(p),onLook:async()=>({shots:[{shot:1,...good}]}),
+  const asked=[],adapter=stickAdapter({wide:true,described:true,scenes:1,seconds:6,onPrompt:p=>asked.push(p),onLook:async()=>({shots:[{shot:1,...good}]}),
     stageOf:stage=>({...stage,shot:'wide',actors:[{...stage.actors[0],x:0,y:4}],actions:[{subject:stage.actors[0].id,kind:'smile',start:0,duration:6}]})});
-  const f=await idea(t,{adapter,scenes:1,duration:6}),plan=await f.ok(`/projects/${f.id}/autopilot`);await f.ok(`/projects/${f.id}/autopilot`,{confirm:true,budget:plan.budget});
+  const f=await idea(t,{adapter,scenes:1,duration:6}),plan=await f.ok(`/projects/${f.id}/autopilot`);await f.ok(`/projects/${f.id}/autopilot`,{confirm:true,budget:plan.budget,stopBeforeExport:true});
   const done=await f.settled();assert.equal(done.state,'completed',JSON.stringify(done));assert.ok(done.log.some(l=>l.step==='check'&&/Reframed 1 shot so the face can be seen/.test(l.text)),JSON.stringify(done.log));
   assert.ok(!asked.some(p=>/Refine ONLY/.test(p)),'no AI request was used for it');
 });
 
 test('a run stops with a reason, can be cancelled, and goes on from where it was',{timeout:240_000},async t=>{
   let broken=true,waiting=null;const asked=[];
-  const adapter=stickAdapter({described:true,scenes:1,seconds:6,onPrompt:p=>asked.push(p),onLook:async()=>({shots:[{shot:1,...good}]}),gate:async()=>{if(broken)throw new Error('offline');if(waiting)await waiting;}});
-  const f=await idea(t,{adapter,scenes:1,duration:6}),go=async()=>{const plan=await f.ok(`/projects/${f.id}/autopilot`);await f.ok(`/projects/${f.id}/autopilot`,{confirm:true,budget:plan.budget});};
-  // A place that cannot be drawn is not the end of the video: the app's own drawing is used.
-  await go();const first=await f.settled();assert.equal(first.state,'completed',JSON.stringify(first));assert.ok(first.log.some(l=>/not drawn/.test(l.text)));
+  const adapter=stickAdapter({wide:true,described:true,scenes:1,seconds:6,onPrompt:p=>asked.push(p),onLook:async()=>({shots:[{shot:1,...good}]}),gate:async()=>{if(broken)throw new Error('offline');if(waiting)await waiting;}});
+  const f=await idea(t,{adapter,scenes:1,duration:6}),go=async()=>{const plan=await f.ok(`/projects/${f.id}/autopilot`);await f.ok(`/projects/${f.id}/autopilot`,{confirm:true,budget:plan.budget,stopBeforeExport:true});};
+  // A place that cannot be drawn does not end the run early, but the video does not pass Check video, and the run says which shot it is.
+  await go();const first=await f.settled();assert.equal(first.state,'stopped',JSON.stringify(first));assert.equal(first.step,'video');assert.match(first.detail,/Not exported: .*has no design/);assert.ok(first.log.some(l=>/not drawn/.test(l.text)));
   const written=asked.filter(p=>/complete narrative and script/.test(p)).length;assert.equal(written,1);
   // Now the drawing works but never ends: Cancel stops it and keeps the rest.
   broken=false;let release;waiting=new Promise(r=>{release=r;});await go();

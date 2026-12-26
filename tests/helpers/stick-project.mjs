@@ -11,7 +11,7 @@ const box=color=>({type:'rect',color,points:[-1,0,1,2],width:.1,glow:false});
 const person=id=>({id,type:'human',head:[box('#aa8866')],torso:[box('#335577')]});
 
 /** The offline AI these projects are planned by. */
-export function stickAdapter({gate,shots=1,scenes=1,seconds=8,stageOf=stage=>stage,narration='',dialogue=[],others=[],described=false,onPrompt,onLook,onTeaser,onWords,onAi}={}){
+export function stickAdapter({gate,shots=1,scenes=1,seconds=8,stageOf=stage=>stage,narration='',dialogue=[],others=[],described=false,/** The drawn place fills the picture, as Check video asks. */wide=false,onPrompt,onLook,onTeaser,onWords,onAi}={}){
   return {catalog:async()=>[{id:'fixture',label:'Offline fixture',reasoning:['default']}],generate:async(_route,prompt,schema,_max,signal,images)=>{
     onPrompt?.(prompt);
     if(schema.properties.shots?.items?.properties.continuity)return {result:await onLook(prompt,images),actualModel:'fixture',usage:{input:1,output:1,reasoning:null}};
@@ -25,7 +25,7 @@ export function stickAdapter({gate,shots=1,scenes=1,seconds=8,stageOf=stage=>sta
     if(schema.properties.characters){
       await gate?.();
       const ids=schema.properties.characters.items.properties.id.enum,place=ids[0].startsWith('place-');
-      return reply({characters:place?[]:[person(ids[0])],models:place?[{id:ids[0],name:'Forest',category:'object',shapes:[box('#2f6b3a')],parts:[],seats:[]}]:[]});
+      return reply({characters:place?[]:[person(ids[0])],models:place?[{id:ids[0],name:'Forest',category:'object',shapes:[wide?{...box('#2f6b3a'),points:[-12,-6,12,10]}:box('#2f6b3a')],parts:[],seats:[]}]:[]});
     }
     const brief=JSON.parse(prompt.slice(prompt.lastIndexOf('\n')+1));
     return reply({objective:'Walk',emotion:'Calm',style:[],movements:[],shots:Array.from({length:shots},(_,n)=>({title:n?'Walk '+(n+1):'Walk',seconds:seconds/shots,fields:[],characterIds:brief.characters.map(c=>c.id),objectIds:[],camera:'Static',narrationWords:n?0:narration.split(/\s+/).filter(Boolean).length,dialogueLines:n?0:dialogue.length,
