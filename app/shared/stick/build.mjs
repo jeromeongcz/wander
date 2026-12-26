@@ -153,7 +153,8 @@ export function buildStage(stage,designs,style,t,seconds,cues,w,h,figures=false,
   const opening=findOpening(things.props,things.models,actors,actions);
   if(opening)things.props=opening.props;
   // In 3D the place's own table is far behind on the back wall, so things get the app's table beside the people.
-  const placed=designs.models?.find(m=>m.id===stage.place),surface=figures?null:surfaceOf(placed?.shapes)??(painted?surfaceOf(placed?.shapes,2.8):null),kind=painted?placeKind(stage,designs.models):null,indoors=['room','school'].includes(stage.environment)||!!kind,where=indoors&&kind?'room':stage.environment;
+  const placed=designs.models?.find(m=>m.id===stage.place),// A place drawn from a photo keeps its own counter: the painted table would hide what the person chose.
+    surface=figures||placed?.photo?null:surfaceOf(placed?.shapes)??(painted?surfaceOf(placed?.shapes,2.8):null),kind=painted?placeKind(stage,designs.models):null,indoors=['room','school'].includes(stage.environment)||!!kind,where=indoors&&kind?'room':stage.environment;
   // A painted picture has its table in front, with everyone standing behind it.
   const laid=painted&&indoors?layTable(things.props,things.models):null;
   // Whatever is left out keeps its place in the list, since the shot's own props are read beside it.

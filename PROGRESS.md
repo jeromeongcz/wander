@@ -1,3 +1,13 @@
+## 2026-12-26: Full shelves from a photo (merged 2026-12-26)
+
+- The user asked to try a sari-sari store from a photo. The first drawing had the right parts, but its shelves were almost empty.
+- For a drawing made from a photo, the AI can now draw one bottle or packet and say where the row starts and how many there are. The app fills the shelf, so a full shop does not need hundreds of shapes in the answer.
+- Goods on a shelf stay still, so a label never slides off its packet.
+- A place made from a photo keeps its own counter. Cinematic Cartoon used to put its wooden table over it. Places made without a photo are as before.
+- Drawings now may be bigger, so a change to one may send the AI a longer text than before (the limit is the one repairs already use).
+- Tried with the real AI five times on one store photo (10 requests). It is now clearly a sari-sari store, with no copied words. The last change, goods that stay still, was checked on the saved answer and not with a new request.
+- Not tried: other kinds of places, and Codex.
+
 ## 2026-12-26: Search the internet for a reference (merged 2026-12-26)
 
 - The user asked to choose a photo from the internet before the AI draws an object or an environment.

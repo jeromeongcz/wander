@@ -6,6 +6,7 @@ import {tmpdir} from 'node:os';
 import {join} from 'node:path';
 import {searchWords} from '../audio-production/discovery.mjs';
 import {CreativeError} from './providers.mjs';
+import {decodePlan} from './schema.mjs';
 
 const fail=(status,message)=>{throw new CreativeError(status,message);};
 const COMMONS='https://commons.wikimedia.org/w/api.php',WIKIPEDIA='https://en.wikipedia.org/w/api.php',OPENVERSE='https://api.openverse.org/v1/images/';
@@ -110,7 +111,7 @@ export async function drawFromPhoto({photo,draw,ask,compile,prompt,checkPrompt,u
     const drafted=compile(first.result);
     try{
       update('Comparing the drawing with the photo');
-      const drawn=await keep({bytes:await draw(drafted,signal),mime:'image/jpeg'}),second=await ask(checkPrompt(drafted),[seen,drawn]);
+      const drawn=await keep({bytes:await draw(drafted,signal),mime:'image/jpeg'}),second=await ask(checkPrompt(decodePlan(first.result).models[0]),[seen,drawn]);
       compile(second.result);
       const sum=key=>(first.usage?.[key]??0)+(second.usage?.[key]??0);
       return {...second,usage:first.usage||second.usage?{...second.usage,input:sum('input'),output:sum('output')}:null};
