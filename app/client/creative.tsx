@@ -947,10 +947,10 @@ export function CreativePlanner({project,document,routes,limits,active,jobs=[],o
             {styleNotice&&<p role="status" className="warn-text">{styleNotice}</p>}
           </div>
           <div className="concept-block rendering-style-selector">
-            <strong>3D + 2D Character</strong><p>Put the 2D characters in a 3D world, or leave it Off for the flat pictures above. The character artwork stays as chosen.</p>
-            <SampleGrid label="3D world" items={['Off',...worlds3d.map(l=>l.name)]} art={name=>worldThumbnail(visual.renderingStyle,name==='Off'?null:name)}
-              selected={[config.world3d||'Off']} onPick={name=>patch('world3d',name==='Off'?null:name)}/>
-            <p><strong>{config.world3d||'Off'}</strong></p>
+            <strong>3D + 2D Character</strong><p>Choose the 3D world your 2D characters stand in. The character artwork stays as chosen.</p>
+            <SampleGrid label="3D world" items={worlds3d.map(l=>l.name)} art={name=>worldThumbnail(visual.renderingStyle,name)}
+              selected={config.world3d?[config.world3d]:[]} onPick={name=>patch('world3d',name)}/>
+            <p>{config.world3d?<strong>{config.world3d}</strong>:'This project was made without 3D and stays that way until you choose a world.'}</p>
           </div>
         </fieldset>
         </div>

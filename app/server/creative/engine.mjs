@@ -7,7 +7,7 @@ import {speechWarnings} from '../../shared/speech-duration.ts';
 import {invalidArtworkStates} from '../../shared/artwork-planning.ts';
 import {canConfirmStill,stillDecisionBasis,missingMotionDirection} from '../../shared/motion-coverage.ts';
 import {followSelection} from './follow-selection.mjs';
-import {knownWorld} from '../../shared/stick3d/looks.mjs';
+import {currentWorld,knownWorld} from '../../shared/stick3d/looks.mjs';
 import {migrateVisualConfig,renderingStyles} from '../../shared/image-generation-v2.ts';
 import {joinSpeakers} from '../../shared/group-speaker.ts';
 import {sceneBasis,restyledDraft,plannedShotRefinement,confirmSavedScenePlans,narrativeSchema,scenePlanningSchema,narrativePrompt,scenePlanningPrompt,legacyScenePlanningPrompt,compileNarrative,compileScene,proposeSceneSpeechAllocations,stagedStatus,retainStaging,approveNarrative,scriptFingerprint,recoverNarrativeOutline,missingNarrativeContext,missingNarrativeSchema,missingNarrativePrompt,compileMissingNarrative,cutawayContext,cutawayPrompt,cutawaySchema,compileCutaways,reviewExistingScene,assertSceneSpeech} from './staged.mjs';
@@ -46,8 +46,8 @@ const processNames=new Map(processes);
 const emptyRoutes={default:null,overrides:{}};
 const now=Date.now;
 const isObject=x=>!!x&&typeof x==='object'&&!Array.isArray(x);
-/** A saved style that was removed reads as the default one. A brief with no style stays without one. */
-const withKnownStyle=config=>{if(config.renderingStyle)config.renderingStyle=migrateVisualConfig(config).renderingStyle;};
+/** A saved style or 3D world that was removed reads as the default one. A brief without one stays without one. */
+const withKnownStyle=config=>{if(config.renderingStyle)config.renderingStyle=migrateVisualConfig(config).renderingStyle;if(config.world3d)config.world3d=currentWorld(config.world3d);};
 export const exactRoute=(catalog,value)=>{
   if(!isObject(value)||!providers.includes(value.provider)||typeof value.model!=='string'||typeof value.reasoning!=='string')
     throw error(400,'Select a provider, model and supported reasoning.');
@@ -309,7 +309,7 @@ export function createCreative({store,publish,adapters=createProviders(),seriesC
     const p=projectBy(id),c=read(id),next={...c.config};
     if(!c.draft)throw error(409,'Write the story first.');
     if(body?.renderingStyle!==undefined){if(!renderingStyles.includes(body.renderingStyle))throw error(400,'Choose an artwork style from the list.');next.renderingStyle=body.renderingStyle;}
-    if(body?.world3d!==undefined){if(!knownWorld(body.world3d))throw error(400,'Choose a 3D world from the list.');if(body.world3d)next.world3d=body.world3d;else delete next.world3d;}
+    if(body?.world3d!==undefined){if(!body.world3d||!knownWorld(body.world3d))throw error(400,'Choose a 3D world from the list.');next.world3d=currentWorld(body.world3d);}
     if(get("SELECT id FROM creative_jobs WHERE project_id=? AND state IN ('queued','running')",id))throw error(409,'Wait for this project’s creative job to finish.');
     persist(id,{...c,config:settingsInput(next),draft:restyledDraft(c.draft,p,c.config,settingsInput(next)),version:c.version+1});
     publish();return {message:'Artwork changed. Your plan, recordings and approvals are kept.'};

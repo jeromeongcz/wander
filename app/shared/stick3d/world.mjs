@@ -2,7 +2,6 @@
 import {buildStage} from '../stick/build.mjs';
 import {naturalMoves,typesOf} from '../stick/natural.mjs';
 import {layout3d,depthAt,WORLD_SCALE} from './layout.mjs';
-import {worldOf} from './looks.mjs';
 import {mix} from '../stick/motion.mjs';
 
 /** A figure's picture: a fixed window around one figure standing at x=0, 3.6 by 5.2 flat-stage units, feet 0.4 above the bottom. */
@@ -76,7 +75,6 @@ export function sharpened(cutouts,{position:p,target,fov},w,h){
 /** What the 3D world cannot draw as asked or draws a simpler way, named so a shot can be fixed. Never throws. */
 export function worldWarnings(stick,seconds,solidFor=()=>null){
   const layout=layout3d(stick.stage,{seconds}),out=[...layout.warnings];
-  if(stick.stage.place&&worldOf(stick.world3d)?.forceSet)out.push('the designed location is not shown: this 3D world always uses its own set');
   for(const p of stick.stage.props??[])if(!solidFor(p.model))out.push(`prop ${p.model} has no 3D model and is drawn flat`);
   for(const o of stick.stage.objects??[])if(!solidFor(o.model))out.push(`object ${o.id} has no 3D model and is drawn flat`);
   return out;

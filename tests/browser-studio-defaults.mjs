@@ -4,7 +4,7 @@ import test from 'node:test';
 import {chromium} from 'playwright-core';
 import {app} from './helpers/app-fixtures.mjs';
 
-test('a new video starts as Cinematic Cartoon in 9:16, and a choice already made is kept',async t=>{
+test('a new video starts as Cinematic Cartoon in Graphic Novel 3D and 9:16, and a choice already made is kept',async t=>{
   const f=await app(t),browser=await chromium.launch({executablePath:process.env.WANDERER_BROWSER,args:['--no-sandbox','--disable-dev-shm-usage']});
   t.after(()=>browser.close());
   const open=async(saved,config)=>{
@@ -16,7 +16,10 @@ test('a new video starts as Cinematic Cartoon in 9:16, and a choice already made
     return {page,ratio,now:async()=>[await ratio.inputValue(),((await style.first().textContent())??'').trim()]};
   };
   const wanted=['9:16','Cinematic Cartoon'],same=async(o,list,message)=>{const [ratio,style]=await o.now();assert.equal(ratio,list[0],message);assert.match(style,new RegExp('^'+list[1]),message);};
+  const world=async o=>(await o.page.getByRole('group',{name:'3D world'}).locator('[aria-pressed="true"]').allTextContents()).map(s=>s.trim());
   const fresh=await open();
+  assert.deepEqual(await world(fresh),['Graphic Novel 3D']);
+  for(const [saved,want] of [[null,'Graphic Novel 3D'],['Neon Silhouette 3D','Graphic Novel 3D'],['Woodcut 3D','Woodcut 3D']])assert.deepEqual(await world(await open({title:'',premise:'Mira walks home.',kind:'Original short story',format:'16:9'},{renderingStyle:'Storytime Stickman',world3d:saved})),[want],'saved '+saved);
   await same(fresh,wanted,'nothing saved');
   const old={title:'',premise:'',kind:'Original short story',format:'16:9'};
   await same(await open(old),wanted,'an empty form from before');
@@ -36,5 +39,5 @@ test('a new video starts as Cinematic Cartoon in 9:16, and a choice already made
   await fresh.page.waitForFunction(()=>location.hash.startsWith('#project='));
   const id=new URL(fresh.page.url()).hash.slice(9),state=await f.state();
   assert.equal(state.projects.find(p=>p.id===id).format,'9:16');
-  assert.equal(state.creative[id].config.renderingStyle,'Cinematic Cartoon');
+  assert.equal(state.creative[id].config.renderingStyle,'Cinematic Cartoon');assert.equal(state.creative[id].config.world3d,'Graphic Novel 3D');
 });

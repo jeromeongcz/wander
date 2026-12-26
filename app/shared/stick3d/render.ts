@@ -8,7 +8,7 @@ import {figureEntry,peekFigure,trimFigures,onRelease,releaseCaches,stats} from '
 type Cutout3d={id:string;position:[number,number,number];width:number;height:number;foot:number;key:string;picture:Picture};
 /** What is drawn on a figure's own texture: the flat shapes seen through a fixed window of `w` by `h` pixels around x=0, centred at height `centerY`. `exact`: made for the size it is shown at, so it needs no smaller copies. */
 export type Picture={w:number;h:number;zoom:number;centerY:number;exact?:boolean;nodes:()=>Node[]};
-export type Figure3d={gray?:number;mul?:number;contrast?:number;tint?:string;mix?:number;duo?:[string,string];posterize?:number;grain?:number;rims?:{color:string;dx:number;scale:number}[]};
+export type Figure3d={mul?:number;contrast?:number;tint?:string;mix?:number;duo?:[string,string];posterize?:number;grain?:number;rims?:{color:string;dx:number;scale:number}[]};
 export type World3d={figure?:Figure3d;light?:string;key:string;setup:(scene:THREE.Scene)=>void;camera:{position:number[];target:number[];fov:number};shadows?:boolean;cutouts:Cutout3d[];particles?:Particles|null;time?:number};
 type Particles={key:string;count:number;color:string;size:number;positions:(t:number,out:Float32Array)=>void};
 type Slot={mesh:THREE.Mesh;material:THREE.MeshBasicMaterial;depth:THREE.MeshDepthMaterial;rims:{mesh:THREE.Mesh;material:THREE.MeshBasicMaterial}[]};
@@ -66,15 +66,15 @@ function paint(renderer:THREE.WebGLRenderer,p:Picture){
 }
 
 
-/** A look's treatment of the flat cut-out: grey, tint, two-colour, posterise, grain. It works on the colour inside the alpha, so soft edges stay soft. */
+/** A look's treatment of the flat cut-out: tint, two-colour, posterise, grain. It works on the colour inside the alpha, so soft edges stay soft. */
 function treat(material:THREE.MeshBasicMaterial,f:Figure3d,solid?:THREE.Color){
   const duoA=new THREE.Color(f.duo?.[0]??'#000000'),duoB=new THREE.Color(f.duo?.[1]??'#ffffff'),tint=solid??new THREE.Color(f.tint??'#000000');
   material.onBeforeCompile=shader=>{
-    Object.assign(shader.uniforms,{uGray:{value:f.gray??0},uMul:{value:f.mul??1},uContrast:{value:f.contrast??1},uTint:{value:tint},uMix:{value:solid?1:(f.mix??0)},uDuo:{value:f.duo?1:0},uA:{value:duoA},uB:{value:duoB},uPost:{value:f.posterize??0},uGrain:{value:f.grain??0}});
-    shader.fragmentShader=shader.fragmentShader.replace('void main() {','uniform float uGray,uMul,uContrast,uMix,uDuo,uPost,uGrain;uniform vec3 uTint,uA,uB;\nvoid main() {')
+    Object.assign(shader.uniforms,{uMul:{value:f.mul??1},uContrast:{value:f.contrast??1},uTint:{value:tint},uMix:{value:solid?1:(f.mix??0)},uDuo:{value:f.duo?1:0},uA:{value:duoA},uB:{value:duoB},uPost:{value:f.posterize??0},uGrain:{value:f.grain??0}});
+    shader.fragmentShader=shader.fragmentShader.replace('void main() {','uniform float uMul,uContrast,uMix,uDuo,uPost,uGrain;uniform vec3 uTint,uA,uB;\nvoid main() {')
       .replace('#include <map_fragment>',`#include <map_fragment>
       {float a=max(diffuseColor.a,1e-4);vec3 c=diffuseColor.rgb/a;float l=dot(c,vec3(.299,.587,.114));
-       c=mix(c,vec3(l),uGray);c=(c-.5)*uContrast+.5;
+       c=(c-.5)*uContrast+.5;
        if(uDuo>.5)c=mix(uA,uB,clamp(l,0.,1.));
        if(uPost>.5)c=floor(c*uPost+.5)/uPost;
        c=mix(c,uTint,uMix);c*=uMul;

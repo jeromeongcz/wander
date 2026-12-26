@@ -1,3 +1,12 @@
+## 2026-12-26: Six 3D styles, no Off (merged 2026-12-26)
+
+- The user removed Minimal Monochrome 3D, Neon Silhouette 3D and Off from the 3D world choices. Six are left: Sculpted Line, Soft Studio, Graphic Novel, Paper Model, Woodcut and Low Poly Storybook.
+- A new video starts in Graphic Novel 3D, the one most projects use. An unfinished new-video form that had Off or a removed world takes it too.
+- A project made without 3D keeps its flat pictures and approvals until a world is chosen for it. After that it cannot go back to flat. The app refuses an empty world.
+- A project set to a removed world is drawn in Graphic Novel 3D. No project of the user was.
+- The neon street, grey light and forced night that only the removed worlds used are deleted. The six worlds and the flat pictures draw the same as before: 56 pictures compared before and after.
+- Still in the code: the flat drawing. Old projects, matched reference views and the artwork style samples use it.
+
 ## 2026-12-26: Two artwork styles (merged 2026-12-26)
 
 - The user kept two artwork styles: Cinematic Cartoon, now the default, and Storytime Stickman. Bold Line, Soft Illustrated, Minimal Line, Hand-Drawn, Graphic Novel, Monochrome and Storybook Cartoon are gone from every list, and the drawing code only they used is deleted.

@@ -1,10 +1,10 @@
-// Tasks 10 and 11 of the 3D plan: the eight looks are data over one renderer. Each draws every set, deterministically, and keeps to its description.
+// Tasks 10 and 11 of the 3D plan: the looks are data over one renderer. Each draws every set, deterministically, and keeps to its description.
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import sharp from 'sharp';
 import * as THREE from 'three';
 import {chromePath,openFrames} from './helpers/stick-frames.mjs';
-import {looks} from '../app/shared/stick3d/looks.mjs';
+import {looks,currentWorld,defaultWorld,worldOf} from '../app/shared/stick3d/looks.mjs';
 import {gradeColor,applyLayers} from '../app/shared/stick3d/look-apply.mjs';
 import {sets} from '../app/shared/stick3d/sets/index.mjs';
 import {useLook} from '../app/shared/stick3d/kit.mjs';
@@ -20,15 +20,15 @@ const shot=(world3d,st)=>({id:'s',seconds:4,start:0,end:4,layers:[],effects:[],a
 const raw=async png=>{const {data,info}=await sharp(png).removeAlpha().raw().toBuffer({resolveWithObject:true});return {data,w:info.width,h:info.height};};
 const named=name=>looks.find(l=>l.name===name);
 
-test('there are eight looks, each a record with no character style in it',()=>{
-  assert.equal(looks.length,8);
-  assert.equal(new Set(looks.map(l=>l.id)).size,8);
+test('there are six looks, each a record with no character style in it, and a removed one is drawn as the default',()=>{
+  assert.equal(looks.length,6);
+  assert.equal(new Set(looks.map(l=>l.id)).size,6);
+  for(const gone of ['Minimal Monochrome 3D','Neon Silhouette 3D']){assert.equal(currentWorld(gone),defaultWorld);assert.equal(worldOf(gone).name,defaultWorld);}
+  assert.equal(currentWorld(undefined),undefined);assert.equal(worldOf(null),null,'a project from before 3D keeps its flat pictures');
   for(const look of looks){assert.ok(look.name.endsWith('3D'));assert.equal('figureStyle' in look,false);}
 });
 
-test('grading: grey has equal channels, a two-colour grade stays between its colours',()=>{
-  const g=gradeColor(new THREE.Color('#e04030'),{gray:1}).getRGB({r:0,g:0,b:0},THREE.SRGBColorSpace);
-  assert.ok(Math.abs(g.r-g.g)<1e-6&&Math.abs(g.g-g.b)<1e-6);
+test('grading: a two-colour grade stays between its colours',()=>{
   const d=gradeColor(new THREE.Color('#808080'),{duo:['#000000','#ffffff']}).getRGB({r:0,g:0,b:0},THREE.SRGBColorSpace);
   assert.ok(d.r>.3&&d.r<.7);
 });
@@ -61,25 +61,7 @@ test('the looks are different pictures of the same shot',skip,async t=>{
   const f=await openFrames({extra});t.after(()=>f.close());
   const seen=new Set();
   for(const look of looks)seen.add(Buffer.from((await f.render([{shot:shot(look.name,stage()),w:240,h:135,time:1}]))[0]).toString('base64'));
-  assert.equal(seen.size,8);
-});
-
-test('monochrome draws no colour on figures or sets',skip,async t=>{
-  const f=await openFrames({extra});t.after(()=>f.close());
-  const {data}=await raw((await f.render([{shot:shot('Minimal Monochrome 3D',stage({actors:[{id:'a',x:0,face:1,scale:1,color:'#e02020'}]})),w:320,h:180,time:1}]))[0]);
-  let coloured=0;for(let i=0;i<data.length;i+=3)if(Math.max(data[i],data[i+1],data[i+2])-Math.min(data[i],data[i+1],data[i+2])>12)coloured++;
-  assert.ok(coloured/(data.length/3)<.002,`${coloured} coloured pixels`);
-});
-
-test('neon figures are darker than their rim',skip,async t=>{
-  const f=await openFrames({extra});t.after(()=>f.close());
-  const lit=await raw((await f.render([{shot:shot('Neon Silhouette 3D',stage()),w:480,h:270,time:1}]))[0]),empty=await raw((await f.render([{shot:shot('Neon Silhouette 3D',stage({actors:[]})),w:480,h:270,time:1}]))[0]);
-  let n=0,sum=0,rim=0;
-  for(let i=0;i<lit.data.length;i+=3){const d=Math.abs(lit.data[i]-empty.data[i])+Math.abs(lit.data[i+1]-empty.data[i+1])+Math.abs(lit.data[i+2]-empty.data[i+2]);
-    if(d>40){const l=.299*lit.data[i]+.587*lit.data[i+1]+.114*lit.data[i+2];n++;sum+=l;if(l>110)rim++;}}
-  assert.ok(n>400,'the figure is drawn');
-  assert.ok(sum/n<80,`the figure is dark on average (${(sum/n).toFixed(0)})`);
-  assert.ok(rim>20,`and a bright coloured rim shows (${rim} pixels)`);
+  assert.equal(seen.size,looks.length);
 });
 
 test('low poly scenery has fewer triangles than the smooth look, and faceted shading',skip,async t=>{

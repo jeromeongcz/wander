@@ -42,7 +42,6 @@ test('an approved plan switches style and 3D world without planning or recording
   assert.deepEqual([sheet.renderingStyle,sheet.world3d],[storytime,'Sculpted Line 3D']);assert.deepEqual(after.draft.scenes,before.draft.scenes);
   const shot=(await f.ok(path+'/preview',{shotId:after.draft.scenes[0].production.shots[0].id,visualOnly:true})).shots[0];
   assert.equal(shot.stick.style,storytime);assert.equal(shot.stick.designs.people[f.who].hair,'#1d1a22');
-  await f.ok(path+'/artwork-style',{world3d:null});assert.equal((await f.ok(path)).world3d,null);
-  for(const bad of [{renderingStyle:'Oil'},{world3d:'nope'}])assert.equal((await f.call(path+'/artwork-style',bad)).status,400);
+  for(const bad of [{renderingStyle:'Oil'},{world3d:'nope'},{world3d:null}])assert.equal((await f.call(path+'/artwork-style',bad)).status,400);
   assert.ok(styles.includes(storytime));
 });

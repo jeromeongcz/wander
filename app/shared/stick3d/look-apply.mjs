@@ -8,8 +8,6 @@ const hex=h=>{const c=new THREE.Color(h);return c.getRGB({r:0,g:0,b:0},THREE.SRG
 export function gradeColor(color,grade={}){
   if(!Object.keys(grade).length)return color;
   let {r,g,b}=color.getRGB({r:0,g:0,b:0},THREE.SRGBColorSpace);
-  const l=lum(r,g,b);
-  if(grade.gray){r=mixc(r,l,grade.gray);g=mixc(g,l,grade.gray);b=mixc(b,l,grade.gray);}
   if(grade.sat!==undefined){const k=lum(r,g,b);r=mixc(k,r,grade.sat);g=mixc(k,g,grade.sat);b=mixc(k,b,grade.sat);}
   if(grade.contrast){r=(r-.5)*grade.contrast+.5;g=(g-.5)*grade.contrast+.5;b=(b-.5)*grade.contrast+.5;}
   if(grade.tint){r*=grade.tint[0];g*=grade.tint[1];b*=grade.tint[2];}

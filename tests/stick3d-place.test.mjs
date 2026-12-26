@@ -5,7 +5,6 @@ import sharp from 'sharp';
 import {placeOf} from '../app/shared/stick/build.mjs';
 import * as THREE from 'three';
 import {backdropFor,floorArt,placeSet,sortPlace} from '../app/shared/stick3d/place.mjs';
-import {worldWarnings} from '../app/shared/stick3d/world.mjs';
 import {chromePath,openFrames} from './helpers/stick-frames.mjs';
 
 const r=(color,...points)=>({type:'rect',color,points,width:0,glow:false});
@@ -53,17 +52,12 @@ test('a look with stronger colours leaves a place drawn from a picture calmer, a
   assert.equal(has(true,strong),false);assert.equal(has(false,strong),true);assert.equal(has(true,{}),true);
   assert.equal(has(true,strong,'room'),false);assert.equal(has(true,strong,'room','a06a35'),true,'wood in a room stays warm');assert.equal(has(true,strong,'field','a06a35'),false);
 });
-test('only a look with its own set still leaves the place out, and says so',()=>{
-  assert.ok(!worldWarnings({stage:stage(),world3d:'Sculpted Line 3D'},4).some(w=>/location/.test(w)));
-  assert.ok(worldWarnings({stage:stage(),world3d:'Neon Silhouette 3D'},4).some(w=>/designed location is not shown/.test(w)));
-});
-test('the designed place is really drawn, changes when redesigned, and Monochrome stays grey',{skip:chromePath?false:'Chrome is not installed'},async t=>{
+test('the designed place is really drawn, and changes when redesigned',{skip:chromePath?false:'Chrome is not installed'},async t=>{
   const f=await openFrames();t.after(()=>f.close());
   const count=async(s,want)=>{const {data}=await sharp((await f.render([{shot:s,w:480,h:270,time:1}]))[0]).removeAlpha().raw().toBuffer({resolveWithObject:true});let n=0;for(let i=0;i<data.length;i+=3)if(want(data[i],data[i+1],data[i+2]))n++;return n/(data.length/3);};
   const green=(a,b,c)=>b>a+30&&b>c+20,pink=(a,b,c)=>a>b+40&&a>c+20,blue=(a,b,c)=>c>a+50&&c>b+40;
   for(const look of ['Sculpted Line 3D','Soft Studio 3D']){const s=shot(stage(),look);assert.ok(await count(s,green)>.2,look+' wall');assert.ok(await count(s,pink)>.1,look+' floor');assert.ok(await count(s,blue)>.01,look+' drawn thing');}
   assert.ok(await count(shot(stage(),'Sculpted Line 3D',{...designs,models:[{...place,shapes:place.shapes.slice(0,2)}]}),blue)<.002);
-  assert.ok(await count(shot(stage({actors:[]}),'Minimal Monochrome 3D'),(a,b,c)=>Math.max(a,b,c)-Math.min(a,b,c)>12)<.002);
   const sign={...place,shapes:[...place.shapes,r('#ffffff',1,5,7,7)]},lettered={...sign,shapes:[...sign.shapes,{type:'text',color:'#d01010',points:[1.2,5.2,6.8,6.8],width:0,glow:false,text:'BAKERY'}]},red=(x,y,z)=>x>150&&y<60&&z<60;
   for(const [m,want] of [[sign,false],[lettered,true]]){const n=await count(shot(stage({actors:[]}),'Sculpted Line 3D',{...designs,models:[m]}),red);assert.equal(n>.002,want,'letters on a sign '+n);}
   assert.deepEqual((await f.render([{shot:shot(stage(),'Sculpted Line 3D'),w:480,h:270,time:1}]))[0],(await f.render([{shot:shot(stage(),'Sculpted Line 3D'),w:480,h:270,time:1}]))[0]);
