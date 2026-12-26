@@ -1,5 +1,5 @@
 export type Shape={type:string;color:string;points:number[];width?:number;[key:string]:unknown};
-export type ViewItem={id:string;name:string;kind:string;on:string;base?:number;keep?:boolean;top?:number[];shapes:Shape[]};
+export type ViewItem={id:string;name:string;kind:string;on:string;base?:number;keep?:boolean;top?:number[];lie?:{head:number[];feet:number[];top:number[][];cover:string;stripe?:string};shapes:Shape[]};
 export type ViewSpot={id:string;name:string;x:number;y:number;sit?:boolean};
 export type ViewWall={side:string;x1:number;x2:number;top:[number,number];foot:[number,number];color:string;trim:string;finish:string};
 export type PlaceView={id:string;name:string;aspect:number;eye:number;people:number;middle:number;walls:ViewWall[];ceiling:object;ground:object;floor:[number,number][];items:ViewItem[];spots:ViewSpot[]};

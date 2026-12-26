@@ -33,6 +33,7 @@ import {firstReady,readyLooks} from './ready-looks.mjs';
 import {printsOf} from './art/prints.mjs';
 import {objectPose,objectBounds,objectElements,seatPoint} from './objects.mjs';
 import {Mood} from './mood.mjs';
+import {Bed,OwnBlanket,BED,withoutBed} from './bed.mjs';
 import {interact} from './interactions.mjs';
 import {perform,linesOf} from './acting.mjs';
 import {handle,handKinds} from './hands.mjs';
@@ -105,16 +106,6 @@ function Seat({x,y,size}){
   [-.32,.32].map(leg=>jsx(Rect,{key:leg,x:x+leg*size,y:y+.4*size,w:.11*size,h:.8*size,c:ink,z:.659}))];
 }
 /** Under somebody who lies down indoors. The blanket belongs to the body, so it turns with it. */
-function Bed({x,size,side}){
- const wood='#8a5f3c',ink='#1a1723',top=.93*size,at=k=>x+k*size*side;
- return [jsx(Rect,{x,y:.52*size,w:5.3*size,h:.95*size,c:ink,z:.6}),jsx(Rect,{x,y:.38*size,w:5.16*size,h:.5*size,c:wood,z:.601}),jsx(Rect,{x,y:.79*size,w:5.16*size,h:.3*size,c:'#efe7d8',z:.602}),
-  jsx(Rect,{x:at(-2.68),y:.95*size,w:.2*size,h:1.9*size,c:ink,z:.603}),jsx(Rect,{x:at(-2.68),y:.95*size,w:.1*size,h:1.8*size,c:wood,z:.604}),
-  jsx(Oval,{x:at(-1.35),y:top+.12*size,rx:1.12*size,ry:.36*size,c:ink,z:.61}),jsx(Oval,{x:at(-1.35),y:top+.12*size,rx:1.05*size,ry:.29*size,c:'#fbf6ea',z:.611})];
-}
-function Blanket({x,size,k}){
- const ink='#1a1723',h=2.1*k*size,w=1.62*size;
- return h<.1?null:[jsx(Rect,{x,y:h/2-.1*size,w:w+.1*size,h:h+.1*size,c:ink,z:2.4}),jsx(Rect,{x,y:h/2-.1*size,w,h,c:'#5f86b3',z:2.401}),jsx(Rect,{x,y:h-.24*size,w,h:.26*size,c:'#dfe8f0',z:2.402})];
-}
 const wearsOn=name=>/helmet|\bhats?\b|\bcaps?\b|crown|hood|salakot|sombrero|korona|wig/i.test(name)?'head':/glasses|goggles|\bmask|salamin/i.test(name)?'face':'body';
 const boxAll=model=>{const b=model.shapes.map(boxOf);return [0,1,2,3].map(i=>Math[i<2?'min':'max'](...b.map(x=>x[i])));};
 // A picture is redrawn when its design changes, not only when its id does.
@@ -141,6 +132,7 @@ export function buildStage(stage,designs,style,t,seconds,cues,w,h,figures=false,
     return buildMatched(stage,designs,style,t,seconds,cues,w,h,checking,buildStage,daylight(kind==='lit'&&stage.time==='night'?'day':stage.time,style,artTreatment(style,'environment'),isPainted(style)?inside||'open':false));
   }
   designs={...designs,models:designs.models?.map(lowSeat)};
+  if(stage.actions?.some(a=>a.kind==='lie'))designs.models=designs.models?.map(m=>m.id===stage.place?withoutBed(m):m);
   const ready=readyPlaceOf(stage.place,designs,stage.homeView);stage=spaced(withReadyPlace(stage,designs));
   const home=places[style],Own=homes[ready]??home?.[stage.environment];
   const cast=casts[style],painted=isPainted(style),looks=new Map(),lookOf=id=>{if(!looks.has(id)){const design=designs.characters?.find(c=>c.id===id);looks.set(id,cast&&(design?.type??'human')==='human'?storyPerson(designs,id,design):null);}return looks.get(id);};
@@ -272,6 +264,14 @@ export function buildStage(stage,designs,style,t,seconds,cues,w,h,figures=false,
     const [x,y]=animal?[pose.x+dx*size*(pose.face<0?-1:1),liftOf(pose)+(['quadruped','bird'].includes(type)?pose.altitude??0:0)+dy*size]:worldPoint(pose,[dx,dy]);
     return [{id:pose.actor.id,at:pose.x,x,y,size:lookOf(pose.actor.id)?size*cast.mark:size}];
   })};
+  // Whoever comes to hold the hand of somebody in bed stands behind it, so they never hide them. In front are people at its ends, and those whose face would not come over it. It is settled for the whole shot, so nobody jumps from one to the other.
+  // Low shoulders are hidden by the bed, so the arms stay behind it too, and a blanket starts lower.
+  const busy=pose=>!!(pose.call||pose.reach?.weight||pose.tool||pose.holds||pose.carry||['wave','point','shrug','think'].some(k=>pose.gesture[k]>.05)||pose.acting?.left?.weight||pose.acting?.right?.weight);
+  const low=pose=>(pose.body??standard).shoulder*pose.actor.scale<BED.hides,beds=poses.filter(p=>p.actor.bed),layer=(pose,base)=>{
+    if(pose.actor.bed)return 1.3;
+    const {actor,body=standard,headSize=1}=pose,off=b=>Math.abs(b.actor.x-actor.x)/b.actor.scale,top=body.head-(actor.seated||actions.some(a=>a.subject===actor.id&&a.kind==='sit')?body.sit:0),bed=beds.find(b=>off(b)<BED.half+.9);
+    return bed&&!figures&&!actor.head&&(off(bed)>BED.half-.4&&!actions.some(a=>['holdhands','hug','give','push'].includes(a.kind)&&[a.subject,a.with].includes(actor.id)&&[a.subject,a.with].includes(bed.actor.id))||(top-.95*headSize)*actor.scale<BED.hides*bed.actor.scale-.12)?base+1.4:base;
+  };
   // What the shot says about background people wins; a public place in a painted picture has some by itself.
   const crowd=stage.crowd??(painted?designs.strangers:undefined),behindCast=()=>!crowd||crowd.count===0?null:painted?strangerElements(crowd,t,actors.length+1,poses.map(p=>p.x),!!table,cast):crowdElements(crowd,t,actors.length+1,style);
   const person=(pose,i)=>{
@@ -279,26 +279,27 @@ export function buildStage(stage,designs,style,t,seconds,cues,w,h,figures=false,
     const design=designs.characters?.find(c=>c.id===pose.actor.id);
     const lift=liftOf(pose);
     const story=lookOf(pose.actor.id);
-    const figure=story?jsx(cast.Person,{poseState:pose,look:story,z:.7+i*(painted?.09:.04)}):design?jsx(GeneratedPerson,{poseState:pose,design,z:.8+i*.01})
-      :variant?jsx(VariantPerson,{style,poseState:pose,z:.7+i*.04}):jsx(Person,{poseState:pose,z:.7+i*.04});
+    const z=layer(pose,story||!design?.7+i*(painted?.09:.04):.8+i*.01),figure=story?jsx(cast.Person,{poseState:z<1.25&&low(pose)&&beds.length?{...pose,tucked:true}:pose,look:story,z}):design?jsx(GeneratedPerson,{poseState:pose,design,z})
+      :variant?jsx(VariantPerson,{style,poseState:pose,z}):jsx(Person,{poseState:pose,z});
     // The phone is between the head and the hand, and moves with them, also when they lie down.
-    const phone=pose.call?.k>.5&&handset(pose,(story||!design?.7+i*(painted?.09:.04):.8+i*.01)+(painted?pose.actor.view==='back'?.01:.075:.36));
+    const phone=pose.call?.k>.5&&handset(pose,z+(painted?pose.actor.view==='back'?.01:.075:.36));
     // The marks sit on the head: the rig's for people, the body type's own place for animals.
     const animal=heads[design?.type],size=pose.actor.scale,face=pose.face<0?-1:1,[dx,dy]=animal??rigPose(pose).head;
     // A storybook face shows its own anger and surprise; only the marks around the head are added.
     const felt=story?{...pose.gesture,angry:0,surprised:0,...(painted?{cry:0,laugh:0}:{})}:pose.gesture;
     const moody=['angry','surprised','cry','laugh','think','confused'].some(k=>felt[k]>0),airborne=['quadruped','bird'].includes(design?.type)?pose.altitude:0;
     const point=animal?[pose.x+dx*size*face,lift+airborne+dy*size]:worldPoint(pose,[dx,dy]);
-    const marks=moody&&jsx('group',{position:[...point,1.3],scale:size*(animal?.6:story?cast.head:1)},jsx(Mood,{gesture:felt,t,face,brows:!!design&&!story}));
+    const marks=moody&&jsx('group',{position:[...point,pose.actor.bed?1.9:1.3],scale:size*(animal?.6:story?cast.head:1)},jsx(Mood,{gesture:felt,t,face,brows:!!design&&!story,flat:animal?0:pose.lying??0}));
     const nib=(pose.tool||pose.bite)&&rigPose(pose)[pose.toolSide<0?'left':'right'].hand,hx=nib&&pose.x+nib[0]*size,hy=nib&&lift+nib[1]*size;
     const tool=nib&&(pose.bite?jsx(Oval,{x:hx,y:hy+.1*size,rx:.13*size,ry:.11*size,c:pose.bite,z:1.95})
       :pose.tool==='pen'?jsx(Capsule,{a:[hx,hy-.08],b:[hx+.13*size,hy+.3],width:.07,c:'#2f5fa8',z:1.8})
       :pose.tool==='spoon'?[jsx(Capsule,{a:[hx-.05*size,hy-.24*size],b:[hx+.12*size,hy+.5*size],width:.13*size,c:'#1a1723',z:1.75}),jsx(Capsule,{a:[hx-.05*size,hy-.24*size],b:[hx+.12*size,hy+.5*size],width:.075*size,c:'#c08a50',z:1.751})]
       :jsx(Oval,{x:hx,y:hy-.05*size,rx:.34*size,ry:.13*size,c:'#f3ead6',z:1.6}));
-    const bed=pose.actor.bed&&treated(environmentLook,jsx(Bed,{x:pose.x,size,side:face}));
+    // Somebody in a bed of the place itself is drawn alone: `matched.mjs` lays them in it and covers them.
+    const bed=pose.actor.bed&&!pose.actor.ownBed&&treated(environmentLook,jsx(Bed,{x:pose.x,size,side:face,z:1.25}));
     if(!(pose.lying>0)||animal)return [bed,treated(actorLook,jsx('group',{position:[0,lift,0]},figure,phone),marks,tool)];
     const {flat,angle,middle,from}=turned(pose);
-    return [bed,treated(actorLook,jsx('group',{position:[pose.x,lift+middle*size,0],rotation:[0,0,angle]},jsx('group',{position:[-pose.x,-from*size,0]},figure,phone,pose.actor.bed&&jsx(Blanket,{x:pose.x,size,k:Math.max(0,flat*2-1)}))),marks)];
+    return [bed,treated(actorLook,jsx('group',{position:[pose.x,lift+middle*size,0],rotation:[0,0,angle]},jsx('group',{position:[-pose.x,-from*size,0]},figure,phone)),marks),pose.actor.bed&&!pose.actor.ownBed&&treated(environmentLook,jsx(OwnBlanket,{x:pose.x,size,side:face,pull:Math.max(0,flat*2-1),snug:!busy(pose),z:z+(painted?.092:.47)}))];
   };
   const sitters=new Set(poses.filter(pose=>pose.sitting>.6&&!pose.actor.riding&&!pose.actor.ownSeat&&!heads[designs.characters?.find(c=>c.id===pose.actor.id)?.type]&&
     !onSeat(pose.x,[...placedProps.props,...objects.map(({object,pose:at})=>({...object,x:at.x??object.x}))],[...things.models,...objects.map(o=>o.model)])).map(pose=>pose.actor.id));
@@ -306,7 +307,7 @@ export function buildStage(stage,designs,style,t,seconds,cues,w,h,figures=false,
   if(figures)return {figures:poses.flatMap((pose,i)=>{
     if(pose.actor.id===over?.id)return [];
     const alone={...pose,x:0},round=(k,v)=>typeof v==='number'?Math.round(v*1e3)/1e3:v;
-    return [{id:pose.actor.id,x:pose.x,actor:pose.actor,face:pose.face,wide:!pose.actor.head&&!!(pose.actor.bed||pose.lying>0||pose.stoop>0),tall:pose.hop>0,key:JSON.stringify([alone,sitters.has(pose.actor.id),designs.characters?.find(c=>c.id===pose.actor.id),...(lookOf(pose.actor.id)?[lookOf(pose.actor.id)]:[])],round),nodes:()=>resolve([seatOf(alone),person(alone,i)]).nodes}];
+    return [{id:pose.actor.id,x:pose.x,actor:pose.actor,face:pose.face,wide:!pose.actor.head&&!!(pose.actor.bed||pose.lying>0||pose.stoop>0),tall:pose.hop>0,lying:pose.lying??0,busy:busy(pose),key:JSON.stringify([alone,sitters.has(pose.actor.id),designs.characters?.find(c=>c.id===pose.actor.id),...(lookOf(pose.actor.id)?[lookOf(pose.actor.id)]:[])],round),nodes:()=>resolve([seatOf(alone),person(alone,i)]).nodes}];
   }),
   // Props and vehicles, each as a flat picture of its own, centred on where it stands (or on whoever holds it).
   things:[...placedProps.props.map((prop,i)=>{
@@ -357,7 +358,8 @@ comicElements(stage.comic,faces,t,style),
 }
 /** The project's own drawing of this shot's location, for the 3D world to stand up as the back of its set; null when there is none. */
 export function placeOf(stage,designs,style){
-  const model=designs.models?.find(m=>m.id===stage.place);if(!model)return null;
+  const given=designs.models?.find(m=>m.id===stage.place);if(!given)return null;
+  const model=stage.actions?.some(a=>a.kind==='lie')?withoutBed(given):given;
   const look=artTreatment(style,'environment'),shell=shellOf(model.shapes);
   const wall=shell.wall?.color??'#d9d2c4',floor=shell.floor?.color??'#9a9184';
   return {key:modelKey(model)+'|'+style+(tiled(model.name)?'|tiles':'')+(model.photo?'|photo':''),photo:model.photo,shapes:model.shapes.map(s=>({...s,color:look.color(s.color)})),wall:look.color(wall),floor:look.color(floor),tiles:tiled(model.name),
