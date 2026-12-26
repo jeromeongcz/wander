@@ -15,6 +15,8 @@ export type SequenceProductionProps={project:Project;scenes:Scene[];assets:Asset
   planning?:{approvable?:boolean;scenes:NavigatorScene[]};references?:import('../production-references.tsx').ReferenceDesk;check?:import('./shot-check.tsx').CheckAsk};
 
 const tabs=['References','Motion & Animation','Audio','Captions'] as const;
+/** A caption style being tried. `covers` are the shots it will be saved for. */
+export type CaptionDraft={shotId:string;look:CaptionLook;covers:string[]};
 export type StickTab=typeof tabs[number];
 export const stickTabs=tabs;
 
@@ -26,12 +28,13 @@ export function useSequenceProduction({project,scenes,assets,jobs,planVersion,re
   const [tab,setTab]=useRemembered<StickTab>(project.id+'.stickTab','References',oneOf(...tabs));
   const [preview,setPreview]=useState<Preview|null>(null),[upload,setUpload]=useState<{done:number;total:number}|null>(null);
   const [asking,setAsking]=useState<{title:string;lines:string[];confirm:string;run:()=>void}|null>(null);
-  const [captionDraft,setCaptionDraft]=useState<{shotId:string;look:CaptionLook}|null>(null);
+  const [captionDraft,setCaptionDraft]=useState<CaptionDraft|null>(null);
   const [audioEditId,setAudioEditId]=useState(''),[waveformWork,setWaveformWork]=useState('');
   const [timelinePosition,setTimelinePosition]=useState(0),[timelineSeek,setTimelineSeek]=useState<{at:number;serial:number}>();
   const [timelineDirty,setTimelineDirty]=useState(false);
   const operation=useRef(false),productionRoot=useRef<HTMLDivElement>(null);
-  const seekPreview=(at:number)=>setTimelineSeek(old=>({at,serial:(old?.serial??0)+1}));
+  /** `at` is a time in the preview, or in one shot of it. */
+  const seekPreview=(at:number,_shotId?:string)=>setTimelineSeek(old=>({at,serial:(old?.serial??0)+1}));
   const sceneIds=new Set(scenes.map(s=>s.id));
   const relevant=jobs.filter(j=>(j.project_id===project.id||!!j.scene_id&&sceneIds.has(j.scene_id))&&j.sequence_operation==='audio');
   const active=relevant.find(j=>j.state==='running');
@@ -84,7 +87,7 @@ export function useSequenceProduction({project,scenes,assets,jobs,planVersion,re
     if(operation.current)return;
     await runLifecycle({begin:()=>{operation.current=true;setWork('Cancelling production job');setError('');},fail:setError,end:()=>{operation.current=false;setWork('');refresh();}},async()=>{await request('/jobs/'+id+'/cancel',{});setStatus('Cancellation requested. See Jobs for the current state.');},'The job could not be cancelled.');
   }
-  const makePreview=()=>void act('Assembling preview','/preview',{all:!(scene||shot),sceneId:scene||undefined,shotId:shot||undefined,fps,composition:reviewOnly,...(reviewOnly?{titles:readTitles(project.id)}:{})},true);
+  const makePreview=()=>act('Assembling preview','/preview',{all:!(scene||shot),sceneId:scene||undefined,shotId:shot||undefined,fps,composition:reviewOnly,...(reviewOnly?{titles:readTitles(project.id)}:{})},true);
   return {project,scenes,assets,sheet,refresh,online,reviewOnly,statsSlot,onPlanShots,planning,base,tab,setTab,timelineDirty,setTimelineDirty,error,setError,status,setStatus,work,setWork,
     scene,setScene,shot,setShot,fps,busy,preview,setPreview,reload,act,active,cancelProductionJob,makePreview,scope,scopedShots,displayAudio,productionRoot,resetScopeFeedback,
     audioEditId,setAudioEditId,timelinePosition,setTimelinePosition,timelineSeek,seekPreview,captionDraft,setCaptionDraft,upload,setUpload,waveformWork,setWaveformWork,asking,setAsking,

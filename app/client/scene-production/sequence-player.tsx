@@ -105,7 +105,7 @@ export function SequencePlayer({data,format,seek,onPosition,states,title='Shot P
     // A refreshed preview keeps the playhead; it moves only when the new one is shorter.
     time.current=Math.min(time.current,data.seconds);playing.current=false;setAt(time.current);setPlaying(false);setCaption('');
   },[data]);
-  useEffect(()=>{if(seek){pause();go(Math.max(0,Math.min(data.seconds,seek.at)));}},[seek,data]);
+  useEffect(()=>{if(seek){pause();go(Math.max(0,Math.min(data.seconds,seek.at)));}},[seek]);
   useEffect(()=>{
     const ctx=canvas.current?.getContext('2d');if(!ctx)return;
     const pool=new Map<string,HTMLImageElement>(),pending=new Map<string,HTMLImageElement>(),failed=new Set<string>();

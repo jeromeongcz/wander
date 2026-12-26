@@ -1,3 +1,16 @@
+## 2026-12-26: Video Production has the mixing, captions and voices beside the video (merged 2026-12-26)
+
+- Asked for: Audio Mixing with the intro, the caption settings, and the Voice Generator, all in Video Production.
+- They are beside the video, closed until tapped. They are the same as in Scene Production, so a change in one place shows in the other.
+- **Captions:** a style is seen on the video before it is saved. Words and times can be corrected there, and "Go to" finds the caption in the whole video.
+- **Voices:** the Voice Generator and Waiting for Review. A new recording still waits until you hear and approve it.
+- **Approvals:** a caption change keeps every shot and the whole video approved, wherever it is made. A recording approved in Video Production keeps its shot approved. One that is too long for its line does not, and the message says so. In Scene Production a new recording still asks for the shot again.
+- After a change the video loads again at the same moment. On a computer it stays in view while the things beside it are used, and the scenes are right under it.
+- The Captions tab said that captions are chosen when exporting. They are always in the picture, and a subtitle file comes with every video. The text now says that.
+- Checked: types; new server tests; a new browser test at phone and computer size; and the caption, recording, approval, intro and Check shots tests that make no video.
+- `browser-captions-editor` still fails: it looks for a "Caption & Style" tab that was removed earlier. The new browser test checks the caption style in Scene Production instead.
+- Not checked: an exported video, and making a new voice from the Voice Generator there with a real voice service. The test used imported recordings.
+
 ## 2026-12-26: Intro audio for videos (merged 2026-12-26)
 
 - Asked for: short beats as an intro to all videos, chosen in Audio Mixing.
