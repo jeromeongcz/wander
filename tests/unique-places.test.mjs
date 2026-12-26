@@ -26,6 +26,16 @@ test('tables that differ are also drawn differently',()=>{
     {characters:[],movements:[],effects:[],models:[place(2),{id:'cup',name:'Cup',size:'hand',shapes:[r('#ffffff',-.2,0,.2,.4)]}],table:{kind,n}},'Cinematic Cartoon',0,4,[],1920,1080))));
   assert.equal(new Set(drawn).size,drawn.length);
 });
+test('a kitchen drawn from a picture gets a higher table of bare boards, and what lies on it goes up with it; every other kitchen keeps its table',()=>{
+  const cup={id:'cup',name:'Cup',size:'hand',shapes:[r('#ffffff',-.2,0,.2,.4)]},laid=(photo,n)=>{
+    const {things}=buildStage({environment:'room',place:'place-p2',effect:'none',camera:'static',actors:[{id:'a',x:2,face:1,scale:1,color:'#d5a64e'}],actions:[],props:[{model:'cup',x:0,y:0,scale:1,front:true,motion:'none'}]},
+      {characters:[],movements:[],effects:[],models:[{...place(2),...(photo?{photo:true}:{})},cup],table:{kind:'dining',n}},'Cinematic Cartoon',0,4,[],1920,1080,true),table=things.find(x=>x.model==='table');
+    return {drawn:JSON.stringify(table.nodes()),top:JSON.parse(table.key)[1].top,cup:JSON.stringify(things.find(x=>x.model==='cup').nodes())};
+  };
+  const own=laid(false,0),bare=laid(true,0);
+  assert.equal(own.top,1.15);assert.ok(bare.top>own.top);assert.notEqual(bare.drawn,own.drawn);assert.notEqual(bare.cup,own.cup);
+  assert.deepEqual(laid(true,1),laid(false,1),'a second dining place has its own table either way');
+});
 test('place names in Filipino are understood',()=>{
   const kind=(name,environment='room')=>placeKind({environment,place:'p'},[{id:'p',name}]);
   assert.deepEqual(['Opisina ni Mara','Restawran ni Liza','Hintayan sa ospital','Panaderya','Kusina'].map(n=>kind(n)),['lit','lit','lit','lit','home']);

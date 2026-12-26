@@ -6,12 +6,15 @@ import {art,n,P,E,R,L,span,down,board,panel,pool} from './cinematic-places.mjs';
 const W=.045,woods=['#b98556','#7d4a2b','#c9a066','#5f3d2a','#98764a'],paints=['#3f8f8a','#c4553f','#4a78b0','#6f9a4c','#d8a13c'];
 /** `n` sets both the colour (of 5) and the pattern (of 4 or 3), so many places pass before one comes back. */
 export function PlaceTable({lo,hi,top,look:{kind,n:k}}){
-  const c=useArtworkTreatment().color,y=-(top+.34),f=-(top-.42),w=hi-lo,mid=(lo+hi)/2,wood=c(woods[k%5]),paint=c(paints[k%5]),at=(x,v)=>n(mid+(x-mid)*(1+(v-y)/(f-y)*.07)),a=at(lo,f),b=at(hi,f),out=[];
+  const c=useArtworkTreatment().color,bare=kind==='dining'&&!k,y=-(top+.34),f=-(top-(bare?.2:.42)),w=hi-lo,mid=(lo+hi)/2,wood=c(woods[k%5]),paint=c(paints[k%5]),at=(x,v)=>n(mid+(x-mid)*(1+(v-y)/(f-y)*.07)),a=at(lo,f),b=at(hi,f),out=[];
   const top4=`M${n(lo)} ${y} L${n(hi)} ${y} L${b} ${f} L${a} ${f}Z`,slab=(col,inside=[])=>[P(top4,L(0,y,0,f,[0,light(col,.1)],[.5,light(col,.26)],[1,col]),INK,W),{clip:top4,g:inside},R(a-.05,f,b-a+.1,.18,down(f,.18,col,.3,.2),INK,W)];
   const grain=col=>[.3,.62].map(q=>P(`M${n(lo-1)} ${n(y+(f-y)*q)} H${n(hi+1)}`,undefined,dark(col,.45),.024,.7)),legs=(col,wide=.24,xs=[a+.35,b-.35])=>xs.map(x=>R(x-wide/2,f+.16,wide,2.3,L(x-wide/2,0,x+wide/2,0,[0,light(col,.25)],[1,dark(col,.35)]),INK,W)),shade=pool(mid,f+2.5,w*.55,.36,'#1a0a1c',.45);
   // How far the front goes down, seen under the edge of the top.
   const face=(col,tall=2.1)=>R(lo,f+.18,w,tall,down(f+.18,tall,col),INK,W);
-  if(kind==='dining'){
+  if(bare){
+    // Bare boards on four square legs, for a place drawn from a picture.
+    out.push(shade,[+a+1.05,b-1.05].map(x=>R(x-.13,f+.16,.26,n(-f-.36),dark(wood,.38),INK,W)),legs(wood,.36,[+a+.34,b-.34]),R(+a+.2,f+.16,b-a-.4,.18,down(f+.16,.18,dark(wood,.16)),INK,W),slab(wood,grain(wood)));
+  }else if(kind==='dining'){
     // Another dining table: checked, bare boards with a woven mat, striped, or dotted plastic.
     const side=(k-1)%4,cloth=c('#fff3d6'),m=Math.max(6,Math.round(w/.42)),s=w/m;
     out.push(shade,legs(wood,.26));
