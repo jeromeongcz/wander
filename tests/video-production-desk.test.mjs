@@ -1,6 +1,8 @@
 // What Video Production can change about a finished video: captions and recordings, without approving every shot again.
 import assert from 'node:assert/strict';
 import test from 'node:test';
+import {join} from 'node:path';
+import {DatabaseSync} from 'node:sqlite';
 import {app,until,job} from './helpers/app-fixtures.mjs';
 import {sequenceControlFixture} from './helpers/sequence-control-fixture.mjs';
 import {synthAmbience} from '../app/server/audio/engine.mjs';
@@ -20,7 +22,7 @@ async function finished(t){
   await approveShots();await ok(`/projects/${setup.id}/compose/approve`,{fps});
   const master=async()=>(await ok(base+'/preview',{all:true,composition:true,fps})).shots,approvals=async()=>{const {approvals:a}=await sheet();return [a.visuals,a.compose];};
   assert.deepEqual(await approvals(),[true,true]);
-  return {setup,base,sheet,ok,record,master,approvals,approveShots,post:f.post};
+  return {dir:f.dir,setup,base,sheet,ok,record,master,approvals,approveShots,post:f.post};
 }
 
 test('a caption style or corrected words reach the finished video, and every approval is kept',{timeout:120_000},async t=>{
@@ -51,4 +53,15 @@ test('a recording approved in Video Production keeps its shot approved; one that
   await f.approveShots();await f.ok(`/projects/${f.setup.id}/compose/approve`,{fps});
   await f.record(line.id,30);assert.equal((await f.post(f.base+'/audio-accept',{all:true,fitting:true,keepShots:true})).status,409,'only what fits is taken');assert.deepEqual(await f.approvals(),[true,true]);
   const said=await f.ok(f.base+'/audio-accept',{all:true,keepShots:true});assert.match(said.message,/1 shot needs approval again: .*longer/);assert.deepEqual(await f.approvals(),[false,false]);
+});
+test('captions that run ahead of the voice are found, and are put on its real words without another approval',{timeout:120_000},async t=>{
+  const f=await finished(t),line=(await f.sheet()).audio.find(a=>a.kind==='narration'),row=async()=>(await f.sheet()).captions.cues.find(c=>c.sequenceId===line.id);
+  assert.ok(!(await row()).late);
+  // As older recordings are saved: the words were timed by the voice, the captions were not.
+  const db=new DatabaseSync(join(f.dir,'wanderer.sqlite')),at='FROM sequence_audio WHERE sequence_id=?',meta=JSON.parse(db.prepare('SELECT metadata '+at).get(line.id).metadata);
+  const words=['Una','dalawa'].map((word,i)=>({word,start:.45+i*.15,end:.55+i*.15}));
+  db.prepare('UPDATE sequence_audio SET metadata=? WHERE sequence_id=?').run(JSON.stringify({...meta,words,captions:[{start:0,end:.7,text:'Una dalawa'}]}),line.id);db.close();
+  assert.equal((await row()).late,true);
+  const said=await f.ok(f.base+'/caption-fit',{});assert.equal(said.matched,1);assert.match(said.message,/follow the voice now/);
+  const fixed=await row();assert.ok(!fixed.late);assert.ok(Math.abs(fixed.cues[0].start-.45)<.1,JSON.stringify(fixed.cues));assert.deepEqual(await f.approvals(),[true,true]);
 });

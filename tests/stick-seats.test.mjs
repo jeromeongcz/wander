@@ -46,7 +46,7 @@ test('people rest on the flat part of a seat, and a child on a tall one has the 
     const tall=stick(style,{actions:both,model:bench(1.25)});
     assert.ok(lift(tall,'a')<.16,style+': a grown-up keeps the feet on the ground '+lift(tall,'a'));
     assert.ok(lift(tall,'b')>.2&&lift(tall,'b')<.5,style+': a child sits up on it '+lift(tall,'b'));
-    assert.equal(lift(tall,'b',0),0,'nobody is lifted before they sit');
+    assert.equal(lift(stick(style,{actions:both.map(a=>({...a,start:1})),model:bench(1.25)}),'b',0),0,'nobody is lifted before they sit');
     assert.equal(lift(stick(style,{actions:both,model:bench(1.25),x:9}),'b'),0,'nor away from the bench');
     assert.equal(lift(stick(style,{actions:both,model:bench(1.25,{seats:[]})}),'b'),0,'nor when the design does not say where to sit');
   }

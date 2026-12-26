@@ -7,5 +7,5 @@ import {VideoStage} from './scene-production/video-stage.tsx';
 export function SequenceProduction(props:SequenceProductionProps){
   const production=useSequenceProduction(props);
   if(!props.reviewOnly)return <><StickProduction production={production} references={props.references}/>{props.check&&<ShotCheck production={production} references={props.references} ask={props.check}/>}</>;
-  return <VideoStage production={production}/>;
+  return <VideoStage production={production} check={props.check}/>;
 }

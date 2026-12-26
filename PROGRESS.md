@@ -1,3 +1,14 @@
+## 2026-12-26: Check video, and it must pass before Publish & Export (merged 2026-12-26)
+
+- **Check video** button in Video Production. The popup goes scene by scene and shot by shot. Each shot has its pictures and its own checklist: sizes, people in view, place, actions and feelings, easy to see, follows on from the shot before, captions, voice and timing.
+- It finds, among others: the narrator says somebody laughs but nobody does; people who sat now stand; people changed places; things are gone or have another size; day turns to night; the speaker is not in view; captions run ahead of the voice.
+- Each problem has **Fix** (on this device), **Fix with AI** or **Change by hand**, and **Keep as it is**. **Fix all** fixes everything the device can. Shot changes can be undone.
+- Sizes, wrong actions and the place can only be judged well by the **AI look**. It asks first and is not needed to pass, but what it finds must be fixed or kept.
+- **Publish & Export opens only when the check passes**: every shot checked, nothing left to fix, every shot approved. It opens at once when nothing changed since. A project already on Publish & Export stays there. Automatic runs are not changed.
+- What was checked and kept is remembered in this browser only.
+- The camera shows whoever speaks. Who sits from the start of a shot is already seated. Captions follow the real words of the voice; old captions are fixed from Check video.
+- Tests: `video-check`, `browser-video-check` (phone and computer), `video-production-desk`, and the related caption, shot, stick and 3D tests. No video was exported. `stick3d-cutout` "a saved design is drawn from that design" still fails, as on main.
+
 ## 2026-12-26: Video Production has the mixing, captions and voices beside the video (merged 2026-12-26)
 
 - Asked for: Audio Mixing with the intro, the caption settings, and the Voice Generator, all in Video Production.

@@ -113,11 +113,13 @@ export function fixItems(findings:Finding[]):FixItem[]{
   }
   return [...items.values()];
 }
+export function textHash(text:string):string{
+  let hash=2166136261;for(let i=0;i<text.length;i++)hash=Math.imul(hash^text.charCodeAt(i),16777619);
+  return text.length+':'+(hash>>>0).toString(16);
+}
 /** Changes whenever something the check drew or listened to changes. Approving something changes nothing that is seen or heard. */
 export function checkSignature(sheet:CheckSheet&{levels?:unknown;world3d?:string|null}):string{
   const cues=sheet.audio.map(a=>{const c=a as Cue&{assetId?:string|null;pending?:{assetId?:string}|null;mix?:{gain?:number}};return [c.id,c.pending?.assetId??c.assetId??null,c.mix?.gain??1];});
   const {approved:_a,requests:_r,...designs}=(sheet.stickDesigns??{}) as {approved?:unknown;requests?:unknown};
-  const text=JSON.stringify([sheet.renderingStyle,sheet.world3d??null,sheet.shots.map(q=>[q.id,(q as {seconds?:number}).seconds,q.stage]),designs,cues,sheet.placements??[],sheet.captions??null,sheet.levels??null]);
-  let hash=2166136261;for(let i=0;i<text.length;i++)hash=Math.imul(hash^text.charCodeAt(i),16777619);
-  return text.length+':'+(hash>>>0).toString(16);
+  return textHash(JSON.stringify([sheet.renderingStyle,sheet.world3d??null,sheet.shots.map(q=>[q.id,(q as {seconds?:number}).seconds,q.stage]),designs,cues,sheet.placements??[],sheet.captions??null,sheet.levels??null]));
 }

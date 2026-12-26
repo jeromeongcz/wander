@@ -3,22 +3,19 @@ import {AlertTriangle,Check,Circle,Minus,X} from 'lucide-react';
 import {request} from '../api.ts';
 import {Popup} from '../popup.tsx';
 import {Progress} from '../progress.tsx';
-import {AiConfirmDialog,AiMark} from '../ai-confirm.tsx';
+import {AiMark} from '../ai-confirm.tsx';
 import {useRemembered} from '../remember.ts';
 import {checkLines,checkSignature,fixItems,isMust,planFindings,rate,type CheckResult,type CheckSheet,type Finding,type FixItem,type LineId} from '../../shared/shot-check.ts';
 import {ShotFix} from './shot-fix.tsx';
 import {FixAll,FixConfirm,useShotFixes} from './shot-fixes.tsx';
 import type {ReferenceDesk} from '../production-references.tsx';
-import {drawScenes,runChecks} from './shot-runner.ts';
+import {lookLines,useShotLook} from './shot-look.tsx';
+import {runChecks} from './shot-runner.ts';
 import {shotLabel} from './production-types.ts';
 import type {Production} from './use-production.ts';
 
 /** Asked for from the bottom bar: `check` opens the popup, `continue` goes on when the last check still holds. */
-export type CheckAsk={open:''|'check'|'continue';allowed:boolean;close:()=>void;proceed:()=>void};
-const lookLines=[['place','The place matches the story'],['subjects','The right people and things are there'],['action','Actions and expressions match the words'],['clarity','The shot is clear and well arranged'],['continuity','It follows on from the shot before'],['details','The details look right']] as const;
-type LookId=typeof lookLines[number][0];
-type LookShot=Record<LookId,'good'|'problem'|'unsure'>&{problems:{check:LookId;about?:'shot'|'place';what:string;fix:string}[]};
-type Look={route:{provider:string;model:string;reasoning?:string}|null;job:{id:string;state:string;stage:string;detail:string|null}|null;scenes:{sceneId:string;title:string;current:boolean;shotIds:string[];shots:LookShot[]|null}[]};
+export type CheckAsk={open:''|'check'|'continue';allowed:boolean;close:()=>void;proceed:()=>void;/** Opens the check from inside the page. */show?:()=>void};
 /** Lines the saved plan answers by itself, without drawing or listening. */
 const planLines=new Set<LineId>(['scenes','references','recorded','fits','approved','music','quiet','drawn','stock','voices','captions']);
 const message=(e:unknown,fallback:string)=>e instanceof Error?e.message:fallback;
@@ -27,7 +24,6 @@ export function ShotCheck({production,ask,references}:{production:Production;ask
   const {project,base,fps,planning,sheet,setScene,setShot,onPlanShots,reload,busy,act,setAsking}=production;
   const [saved,setSaved]=useRemembered<CheckResult|null>(project.id+'.shotCheck',null,v=>!!v&&Array.isArray((v as CheckResult).findings));
   const [work,setWork]=useState<{label:string;done:number;total:number}|null>(null),[error,setError]=useState('');
-  const [look,setLook]=useState<Look|null>(null),[lookError,setLookError]=useState(''),[confirming,setConfirming]=useState(false),[sending,setSending]=useState('');
   const live=useRef(true);useEffect(()=>{live.current=true;return()=>{live.current=false;};},[]);
   const [fixing,setFixing]=useState<(Finding&{note?:string})|null>(null);
   const scenes=useMemo(()=>!sheet?[]:planning?.scenes.length?planning.scenes.map(s=>({id:s.id,title:s.title})):[...new Map(sheet.shots.map(q=>[q.sceneId,{id:q.sceneId,title:q.sceneTitle}])).values()],[sheet,planning]);
@@ -39,13 +35,10 @@ export function ShotCheck({production,ask,references}:{production:Production;ask
   const [opened,setOpened]=useState(false),was=useRef<{scene:string;shot:string}|null>(null);
   useEffect(()=>{if((!fixing||!ask.open)&&was.current){setScene(was.current.scene);setShot(was.current.shot);was.current=null;}},[fixing,ask.open]);
   useEffect(()=>{if(ask.open==='continue'&&ready){ask.close();ask.proceed();}else{setOpened(!!ask.open);setFixing(null);}},[ask.open]);
-  const loadLook=async()=>{try{const next=await request<Look>('/projects/'+project.id+'/shot-look');if(live.current){setLook(next);setLookError('');}return next;}catch(e){if(live.current)setLookError(message(e,'The AI look could not be read.'));return null;}};
-  useEffect(()=>{if(opened)void loadLook();},[opened,signature]);
+  const {look,error:lookError,sending,looking,stale,targets,found,seen,remarks,ask:askLook,confirm:lookConfirm}=useShotLook(production,opened,signature);
   const [asking,setAskingFix]=useState<FixItem[]|null>(null);
   // What the AI changed is checked again at once, so the list shows what is left.
   const fixes=useShotFixes(project.id,opened,()=>void reload().then(()=>check()));
-  const looking=look?.job?.state==='running';
-  useEffect(()=>{if(!looking)return;const timer=setInterval(()=>void loadLook(),2500);return()=>clearInterval(timer);},[looking]);
   if(!opened||!sheet)return null;
 
   const where=(f:{sceneId?:string;shotId?:string})=>f.shotId?shotLabel(sheet,f.shotId):f.sceneId?'Scene '+(scenes.findIndex(s=>s.id===f.sceneId)+1):'';
@@ -79,20 +72,6 @@ export function ShotCheck({production,ask,references}:{production:Production;ask
   const nextShot=()=>{const order=sheet.approvals.shots,at=order.findIndex(q=>q.id===fixing?.shotId),next=[...order.slice(at+1),...order.slice(0,at)].find(q=>q.ready&&!q.approved);
     if(next)fix({line:'approved',tab:'Motion & Animation',sceneId:next.sceneId,shotId:next.id,text:shotLabel(sheet,next.id)});else back();};
 
-  const stale=look?.scenes.filter(s=>!s.current)??[],targets=stale.length?stale:look?.scenes??[];
-  async function send(){
-    setConfirming(false);setLookError('');
-    try{
-      const out=await drawScenes({base,format:project.format,fps,order:look!.scenes.map(s=>s.sceneId),wanted:targets.map(s=>s.sceneId),step:(done,total)=>setSending(`Drawing scene ${done+1} of ${total}`)});
-      setSending('Sending to the AI');
-      await request('/projects/'+project.id+'/shot-look',{confirm:true,route:look!.route,scenes:out});await loadLook();
-    }catch(e){if(live.current)setLookError(message(e,'The AI look did not start.'));}
-    finally{if(live.current)setSending('');}
-  }
-  const found=(look?.scenes??[]).flatMap(s=>s.current&&s.shots?s.shots.flatMap((q,i)=>q.problems.map(p=>({...p,sceneId:s.sceneId,shotId:s.shotIds[i]!}))):[]),seen=(look?.scenes??[]).filter(s=>s.current&&s.shots);
-  // One request for each shot or drawing: the button beside one remark asks for everything that is wrong there.
-  const remarks:Finding[]=found.map(p=>{const place=(sheet.shots.find(q=>q.id===p.shotId) as {stage?:{place?:string}}|undefined)?.stage?.place,drawn=p.about==='place'&&(sheet.stickDesigns?.models as {id:string}[]|undefined)?.some(m=>m.id===place);
-    return {line:'framed',look:true,text:p.what+' '+p.fix,...(drawn?{tab:'References' as const,designId:place!}:{tab:'Motion & Animation' as const,sceneId:p.sceneId,shotId:p.shotId})};});
   const items=fixItems([...all.filter(f=>f.line!=='stock'||f.designId),...remarks]),failed=new Map(fixes.data?.run?.items.filter(i=>i.state==='not-fixed').map(i=>[i.key,i.reason])),busyNow=!!work||!!sending||looking||busy||!production.online;
   const item=(key:string,f:Finding&{note?:string},remark?:Finding)=>{const key0=fixItems([remark??f])[0]?.key,ai=key0?items.find(i=>i.key===key0):undefined;return <li key={key}><span>{where(f)&&<strong>{where(f)}: </strong>}{f.text}{f.note&&<small className="muted"> {f.note}</small>}{ai&&failed.has(ai.key)&&<small className="warn-text"> Not fixed by the AI: {failed.get(ai.key)}</small>}</span>{ai&&<button type="button" className="ai-button" disabled={busyNow||fixes.running||!fixes.data} onClick={()=>setAskingFix([ai])}><AiMark/> Fix with AI</button>}<button type="button" onClick={()=>fix(f)}>{f.line==='approved'?'Review':f.line==='scenes'?'Open':'Fix'}</button></li>;};
   /** What can be done about a whole line at once. */
@@ -136,11 +115,11 @@ export function ShotCheck({production,ask,references}:{production:Production;ask
         {seen.length>0&&stale.length>0&&!looking&&<p className="muted">{stale.length} {stale.length===1?'scene has':'scenes have'} changed or not been looked at.</p>}
         {look?.job&&!looking&&look.job.state!=='completed'&&<p role="alert" className="error">{look.job.detail}</p>}
         {lookError&&<p role="alert" className="error">{lookError}</p>}
-        {sending?<Progress label={sending}/>:looking?<Progress label={look!.job!.stage}/>:<button type="button" disabled={!look||!targets.length||!production.online||!!work||fixes.running} onClick={()=>look?.route?setConfirming(true):setLookError('Choose an AI in Settings first.')}><AiMark/> {seen.length&&!stale.length?'Look again':'AI look'} ({targets.length} {targets.length===1?'request':'requests'})</button>}
+        {sending?<Progress label={sending}/>:looking?<Progress label={look!.job!.stage}/>:<button type="button" disabled={!look||!targets.length||!production.online||!!work||fixes.running} onClick={askLook}><AiMark/> {seen.length&&!stale.length?'Look again':'AI look'} ({targets.length} {targets.length===1?'request':'requests'})</button>}
       </section>
     </div>
     <div className="check-actions"><button type="button" onClick={ask.close}>Close</button><button type="button" className="primary" disabled={!ready} title={ready?undefined:!ask.allowed?'Every shot must be approved first.':'Check the shots first.'} onClick={()=>{ask.close();ask.proceed();}}>Continue to Video Production</button></div>
     {asking&&fixes.data&&<FixConfirm fixes={fixes} items={asking} onClose={()=>setAskingFix(null)}/>}
-    {confirming&&look?.route&&<AiConfirmDialog ask={{title:'Let the AI look at your shots?',route:look.route.provider+' · '+look.route.model,provider:look.route.provider,lines:[`${targets.length} ${targets.length===1?'request':'requests'}, one for each scene.`,'Sends three small pictures of every shot, with that scene’s script and character descriptions.','Nothing is changed or approved.'],confirm:'Yes, use AI'}} onCancel={()=>setConfirming(false)} onConfirm={()=>void send()}/>}
+    {lookConfirm}
   </Popup>;
 }

@@ -1,5 +1,5 @@
 import {useMemo,useState} from 'react';
-import {Captions,Clapperboard,Play,SlidersHorizontal} from 'lucide-react';
+import {Captions,Clapperboard,ListChecks,Play,SlidersHorizontal} from 'lucide-react';
 import {Progress} from '../progress.tsx';
 import {DrawnCover} from '../drawn-cover.tsx';
 import {SequenceComposition} from '../sequence-composition.tsx';
@@ -10,13 +10,15 @@ import {CaptionsPanel,withDraft} from './captions-panel.tsx';
 import {ClonedNarrationCard} from './cloned-narration-card.tsx';
 import {NarratorSoundCard} from './narrator-sound-card.tsx';
 import {ProductionDialogs} from './production-dialogs.tsx';
+import type {CheckAsk} from './shot-check.tsx';
+import {VideoCheck} from './video-check.tsx';
 import {VoiceGeneratorCard} from './voice-generator-card.tsx';
 import type {Production} from './use-production.ts';
 import './video-stage.css';
 
 const clock=(seconds:number)=>Math.floor(Math.round(seconds)/60)+':'+String(Math.round(seconds)%60).padStart(2,'0');
 /** Video Production: the video first, then what can still be changed about it as a whole. */
-export function VideoStage({production}:{production:Production}){
+export function VideoStage({production,check}:{production:Production;check?:CheckAsk}){
   const {project,sheet,error,setError,status,scene,setScene,shot,setShot,fps,busy,work,setWork,preview,setPreview,reload,refresh,act,active,cancelProductionJob,base,setTimelineDirty,timelineDirty,online,scopedShots,makePreview,productionRoot,resetScopeFeedback,timelineSeek,timelinePosition,setTimelinePosition,captionDraft}=production;
   const [captions,setCaptions]=useState(false),shown=useMemo(()=>preview&&sheet&&captionDraft?withDraft(preview,sheet,captionDraft):preview,[preview,sheet,captionDraft]);
   /** What is changed beside the video plays again from where it was. */
@@ -36,7 +38,9 @@ export function VideoStage({production}:{production:Production}){
   return <div ref={productionRoot}>
     <section className="panel seq sequence-production-panel vp" aria-label="Automatic composition">
       <header className="vp-head"><span className="shots-head-icon" aria-hidden="true"><Clapperboard size={20}/></span>
-        <div><h2>Your video</h2><p className="muted">{sheet?`${scenes.length} ${scenes.length===1?'scene':'scenes'} · ${shots.length} ${shots.length===1?'shot':'shots'} · ${clock(total)}`:'Every approved shot, in order, with its sound.'}</p></div></header>
+        <div><h2>Your video</h2><p className="muted">{sheet?`${scenes.length} ${scenes.length===1?'scene':'scenes'} · ${shots.length} ${shots.length===1?'shot':'shots'} · ${clock(total)}`:'Every approved shot, in order, with its sound.'}</p></div>
+        {sheet&&check&&<button type="button" className="vp-check" disabled={!!work} onClick={check.show}><ListChecks size={17} aria-hidden="true"/> Check video</button>}</header>
+      {check?.open&&sheet&&<VideoCheck production={production} ask={check}/>}
       {!sheet&&!error&&<Progress label="Reading approved sequence plan"/>}
       {!sheet&&error&&<div className="form"><p role="alert" className="error">{error}</p><button type="button" disabled={!!work||!online} onClick={()=>void retry()}>Reload production plan</button>{work&&<Progress label={work}/>}</div>}
       {sheet&&<>

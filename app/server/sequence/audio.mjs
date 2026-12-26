@@ -59,13 +59,13 @@ export async function buildAudio(seq,language,{input=null,mime=null,analyse=fals
   }else if(spoken&&cloneVersionOf(voice)){
     if(!cloneSpeech)throw err(409,'Narration in a cloned voice is not available here yet.');
     data=await cloneSpeech({versionId:cloneVersionOf(voice),text:line,language,signal});
-    data.captions=captionCues(line,data.duration,[]);
+    data.captions=captionCues(line,data.duration,[],data.words);
   }else if(spoken&&isEdgeVoice(voice)){
     data=await runEdgeSpeech(line,voice,signal,delivery);
-    data.captions=captionCues(line,data.duration,[]);
+    data.captions=captionCues(line,data.duration,[],data.words);
   }else if(spoken){
     data=language==='English'?(voice.startsWith('mac:')?await runMacSpeech(line,voice,signal,delivery):voice.startsWith('win:')?await runWindowsSpeech(line,voice,signal,delivery):await runSpeech(line,signal,voice)):await synthesizeLanguage(line,language,route,signal);
-    if(language!=='English'||data.engine==='macOS system voice'||data.engine==='Windows system voice')data.captions=captionCues(line,data.duration,[]);
+    if(language!=='English'||data.engine==='macOS system voice'||data.engine==='Windows system voice')data.captions=captionCues(line,data.duration,[],data.words);
   }else if(seq.kind==='ambience'&&/wind|forest|air|ambient/i.test(line)){
     if(seconds>120)throw err(409,'Limit local ambience to 120 seconds per sequence.');
     data={bytes:synthAmbience(seconds),duration:seconds,phones:[],captions:[]};

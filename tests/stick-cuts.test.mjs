@@ -2,6 +2,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import {buildStage} from '../app/shared/stick/build.mjs';
+import {framing} from '../app/shared/stick/camera.mjs';
 import {framedView} from '../app/shared/stick/view.mjs';
 import {objectPose} from '../app/shared/stick/objects.mjs';
 
@@ -35,4 +36,18 @@ test('a ride slows down before it ends',()=>{
   const x=t=>objectPose(object,model,actions,t).x,step=t=>x(t)-x(t-1/30);
   assert.ok(step(2.4)<.3*step(1.2),`the last step is ${step(2.4)}, a middle one ${step(1.2)}`);assert.equal(x(2.4),4);assert.equal(x(3),4);assert.ok(Math.abs(x(1.2)-2)<1e-9);
   for(let t=1/30;t<2.4;t+=1/30)assert.ok(step(t)>=0);
+});
+test('whoever speaks is in the picture: in a close shot, in a short line and in the first one',()=>{
+  const actors=['a','b','c'].map((id,i)=>({id,x:i*3-3,face:1,scale:1})),line=(id,start,duration)=>({id,start,duration});
+  const seen=(shot,lines,t,more)=>{const {focus,shot:size}=framing({auto:true,drift:true,actors,actions:[],focus:'a',shot,lines,duration:7,...more},t);return focus+' '+size;};
+  const talk=[line('c',0,1.7),line('b',4.2,2.5)];
+  assert.deepEqual([.1,1.5,3,5,6.9].map(t=>seen('close',talk,t)),['c close','c close','a close','b close','b close']);
+  assert.equal(seen('medium',[line('c',0,1.1),line('a',2,1.9)],.5),'c tight','a short first line');
+  // Whoever is in the picture already needs no cut, and a call of half a second does not make the picture jump.
+  assert.equal(seen('close',[line('a',0,3)],1),'a close');assert.equal(seen('medium',[line('a',0,3)],1),'a medium');assert.equal(seen('close',[line('b',1,.5)],1.2),'a close');
+  // A focus that names nobody shows the first person, so somebody else who speaks is shown as well.
+  assert.equal(seen('close',talk,5,{focus:'a and b'}),'b close');
+  // A close shot of a thing, a wide shot and a shot set by hand stay as they are.
+  assert.equal(seen('close',talk,1,{focus:'cup',objects:[{id:'cup'}]}),'cup close');assert.equal(seen('wide',talk,1),'a wide');assert.equal(seen('close',talk,1,{auto:false}),'a close');
+  assert.equal(seen('medium',[line('b',0,1.5)],1,{duration:2}),'b tight','also in a short shot');
 });

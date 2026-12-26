@@ -28,7 +28,7 @@ export function stickAdapter({gate,shots=1,scenes=1,seconds=8,stageOf=stage=>sta
       return reply({characters:place?[]:[person(ids[0])],models:place?[{id:ids[0],name:'Forest',category:'object',shapes:[box('#2f6b3a')],parts:[],seats:[]}]:[]});
     }
     const brief=JSON.parse(prompt.slice(prompt.lastIndexOf('\n')+1));
-    return reply({objective:'Walk',emotion:'Calm',style:[],movements:[],shots:Array.from({length:shots},(_,n)=>({title:n?'Walk '+(n+1):'Walk',seconds:seconds/shots,fields:[],characterIds:brief.characters.map(c=>c.id),objectIds:[],camera:'Static',narrationWords:narration.split(/\s+/).filter(Boolean).length,dialogueLines:dialogue.length,
+    return reply({objective:'Walk',emotion:'Calm',style:[],movements:[],shots:Array.from({length:shots},(_,n)=>({title:n?'Walk '+(n+1):'Walk',seconds:seconds/shots,fields:[],characterIds:brief.characters.map(c=>c.id),objectIds:[],camera:'Static',narrationWords:n?0:narration.split(/\s+/).filter(Boolean).length,dialogueLines:n?0:dialogue.length,
       stage:stageOf({environment:'forest',effect:'none',camera:'static',actors:[{id:brief.characters[0].id,x:-2,face:1,scale:1,color:'#d5a64e'}],actions:[{subject:brief.characters[0].id,kind:'walk',start:1,duration:Math.min(4,seconds/shots-1),targetX:2}],props:[],objects:[],comic:[],crowd:null})}))});
   }};
 }
