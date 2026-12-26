@@ -1,3 +1,9 @@
+## 2026-12-26: Places with hundreds of shapes in 3D (merged 2026-12-26)
+
+- The user gave a picture of an old wooden farmhouse and asked to use it and save it as an asset. It was drawn again by hand as shapes and saved through the app, in the project and in the asset library. Its sala, dining area and kitchen were drawn the same way from three more pictures and saved to the asset library as "Lumang bahay: Sala", "Lumang bahay: Kainan" and "Lumang bahay: Kusina". The pictures themselves are not stored.
+- That drawing showed a fault: in a 3D world every shape of a place stands a little in front of the one before, so in a place of hundreds of shapes the last ones came in front of the people. They now come closer together. Places of up to 100 joined shapes are as before.
+- Colours painted over each other on the sky or a wall no longer flicker in 3D.
+
 ## 2026-12-26: Every place looks different (merged 2026-12-26)
 
 - The user saw that places in one project (Bago ang Lunes) looked alike and shared one table. Rule from now on: different places must be unique, and no two have the same table.

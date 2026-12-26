@@ -62,3 +62,11 @@ test('a cut-out casts the shadow of its outline, not of its whole picture frame'
   let dark=0;for(let i=0;i<a.length;i+=3)if(a[i]+a[i+1]+a[i+2]-b[i]-b[i+1]-b[i+2]>40)dark++;
   assert.ok(dark/(a.length/3)<.02,`${(dark/(a.length/3)*100).toFixed(1)}% of the picture is darkened`);assert.ok(dark>20,'it still casts a shadow');
 });
+test('a place of hundreds of joined shapes stays behind the people, the last shape still in front of the first',()=>{
+  // A front wall and boards that reach a little past it, so every one is a piece of its own.
+  const many=n=>({key:'k',shapes:[r('#9a7cc0',-20,0,20,18),r('#bb9977',-20,-12,20,0),r('#885522',-4,0,4,4),...Array.from({length:n},(_,i)=>r('#aa7744',-4,.3+i%9*.4,4.2,.6+i%9*.4))]});
+  const fronts=n=>{const set=placeSet(many(n),{z:-3},{environment:'village'}),out=[];set.updateMatrixWorld(true);set.traverse(o=>{if(o.isMesh&&o.material.color.getHexString()==='aa7744')out.push(new THREE.Box3().setFromObject(o).max.z);});return out;};
+  const lots=fronts(800);
+  assert.ok(Math.max(...lots)<-3+2.4,'the nearest person stands 2.4 in front of the wall');
+  assert.equal(lots.length,800);assert.ok(lots.at(-1)>lots[0]);
+});
