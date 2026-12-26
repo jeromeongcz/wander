@@ -17,6 +17,7 @@ test('each project is in the right tab, and finished ones only under All',()=>{
   assert.deepEqual(ids('review'),['ready','changed','scene']);
   assert.deepEqual(ids('all'),projects.map(p=>p.id));
   assert.equal(projectStage('done',work),'finished');
+  assert.equal(projectStage('ready',{...work,exports:[out('ready','completed',{options:{sceneId:null,resolution:'360p'}})]}),'review','a small test video does not finish a project');
   assert.equal(projectStage('new',{gates:{},exports:[]}),'progress','a project without saved work yet');
 });
 

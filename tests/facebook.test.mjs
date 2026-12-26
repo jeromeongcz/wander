@@ -82,6 +82,14 @@ test('a video is posted once with its text, footer and subtitles, and a second t
   await failed(s.post(),409,/already sent/);assert.equal((await s.post(undefined,{again:true,draft:true})).status,200);
   assert.equal((await s.settled()).state,'draft');assert.equal(s.fb.writes('/videos')[1].form.unpublished_content_type,'DRAFT');
 });
+test('a small test video is never posted, and does not hide the finished one',async t=>{
+  const s=await studio(t),render=async resolution=>{const {id}=await s.f.ok(`/projects/${s.f.id}/export`,{resolution,fps:30,quality:'draft',captions:'srt',transition:'Cut',sceneId:null},202);await until(async()=>(await s.f.ok('/state')).exports.find(e=>e.id===id)?.state==='completed','render');return id;};
+  await s.f.compose();await render('360p');
+  assert.ok((await s.ok('check/'+s.f.id)).stops.some(x=>/small test video/.test(x)));
+  const finished=await s.ready();await render('240p');const plan=await s.ok('check/'+s.f.id);
+  assert.deepEqual([plan.exportId,plan.stops],[finished,[]]);
+});
+
 test('an upload that breaks continues where it stopped; a refusal posts nothing',async t=>{
   const s=await studio(t);const job=await s.ready(),bytes=await readFile(join(s.f.dir,'exports',job+'.mp4'));
   s.fb.state.fail.cutUpload=Math.max(1,Math.floor(bytes.length/2));assert.equal((await s.post()).status,200);assert.equal((await s.settled()).state,'posted');

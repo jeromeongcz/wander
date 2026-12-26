@@ -1,3 +1,4 @@
+import {isTestSize} from '../shared/export.ts';
 import type {State} from '../shared/model.ts';
 
 export const projectTabs=[['progress','In progress'],['review','For Review'],['all','All']] as const;
@@ -8,8 +9,8 @@ export const noFilter:ProjectFilter={name:'',from:'',to:''};
 type Work=Pick<State,'gates'|'exports'|'autopilot'>;
 
 const fullExport=(id:string,exports:State['exports'],states:string[])=>exports.some(e=>e.project_id===id&&!e.options.sceneId&&!e.sequenceStale&&states.includes(e.state));
-/** The whole video was exported and nothing changed since. */
-export const isExported=(id:string,exports:State['exports'])=>fullExport(id,exports,['completed']);
+/** The whole video was exported and nothing changed since. A small test video does not count. */
+export const isExported=(id:string,exports:State['exports'])=>fullExport(id,exports.filter(e=>!isTestSize(e.options)),['completed']);
 
 /** For review: every shot is approved, so the whole video can be watched, but it is not exported. While the app still works on it, it is in progress. */
 export function projectStage(id:string,{gates,exports,autopilot}:Work):'progress'|'review'|'finished'{

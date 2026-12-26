@@ -62,9 +62,10 @@ export async function probe(path,signal){
   try {return JSON.parse(output);}catch{throw fail('Media metadata is unreadable.');}
 }
 export const dimensions=(format,resolution)=>{
-  const size=resolution==='720p'?720:1080;
+  const size=parseInt(resolution);
   if(format==='1:1')return [size,size];
-  const long=Math.round(size*16/9);
+  // A video needs even sides.
+  const long=Math.round(size*8/9)*2;
   return format==='9:16'?[size,long]:[long,size];
 };
 const ext={'image/png':'png','image/jpeg':'jpg','image/webp':'webp','video/mp4':'mp4','video/webm':'webm','audio/wav':'wav','audio/mpeg':'mp3'};

@@ -2,7 +2,7 @@ import { randomUUID, createHash } from 'node:crypto';
 import { mkdir,mkdtemp,readdir,rename,rm,stat,writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { CreativeError } from '../creative/providers.mjs';
-import {defaultExport} from '../../shared/export.ts';
+import {defaultExport,exportSizes} from '../../shared/export.ts';
 import { motionDefault } from '../../shared/motion.ts';
 import { renderNative } from './native.mjs';
 import { watermarkInput } from '../watermark-input.mjs';
@@ -27,7 +27,7 @@ const titleInput=(raw,name)=>{
 };
 const valid=(value,choices)=>choices.includes(value);
 export function optionsInput(raw){
-  if(!raw||!valid(raw.resolution,['720p','1080p'])||!valid(raw.fps,[24,30])||
+  if(!raw||!valid(raw.resolution,exportSizes)||!valid(raw.fps,[24,30])||
     !valid(raw.quality,['draft','looks','delivery'])||!valid(raw.captions,['off','embedded','srt'])||
     !valid(raw.transition,['Cut','Dip to black'])||
     !(raw.sceneId===null||(typeof raw.sceneId==='string'&&/^[0-9a-f-]{36}$/.test(raw.sceneId))))

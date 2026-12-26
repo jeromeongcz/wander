@@ -18,6 +18,10 @@ test('timeline quantizes exact frame counts and preserves cue offsets',()=>{
   assert.match(subtitleFile(t.timeline),/00:00:03,200 --> 00:00:03,900/);
   assert.deepEqual(dimensions('9:16','1080p'),[1080,1920]);
   assert.deepEqual(dimensions('1:1','720p'),[720,720]);
+  assert.deepEqual(dimensions('16:9','720p'),[1280,720]);
+  assert.deepEqual([dimensions('16:9','360p'),dimensions('9:16','240p'),dimensions('1:1','144p'),dimensions('9:16','144p')],[[640,360],[240,426],[144,144],[144,256]],'small sizes for testing, with even sides');
+  assert.equal(optionsInput({...defaultExport,resolution:'240p'}).resolution,'240p');
+  assert.throws(()=>optionsInput({...defaultExport,resolution:'100p'}));
   assert.throws(()=>optionsInput({...defaultExport,fps:31}));
 });
 

@@ -2,6 +2,7 @@
 import {createHash,randomUUID} from 'node:crypto';
 import {readFile,stat} from 'node:fs/promises';
 import {FacebookError} from './graph.mjs';
+import {isTestSize} from '../../shared/export.ts';
 import {FOOTER_MAX,facebookPost,limits,parseTags,tones} from '../../shared/publish.ts';
 
 const fail=(status,message)=>new FacebookError(status,message);
@@ -35,9 +36,10 @@ export function createPosts({db,graph,account,store,exporter,kits,facts,shotsOf,
   async function check(projectId,wanted){
     const project=store.get('SELECT id,title,format FROM projects WHERE id=?',projectId);if(!project)throw fail(404,'Project not found.');
     const page=account.page(),kit=kits.list()[projectId],usual=defaults(page.id),stops=[],warns=[];
-    const whole=exporter.stats().items.filter(e=>e.project_id===projectId&&e.state==='completed'&&e.result&&!e.options.sceneId),video=whole[0];
+    const whole=exporter.stats().items.filter(e=>e.project_id===projectId&&e.state==='completed'&&e.result&&!e.options.sceneId),video=whole.find(e=>!isTestSize(e.options))??whole[0];
     const fresh=video&&!video.sequenceStale&&(video.result.timelineVersion??0)===timelineVersion(projectId);
     if(!video)stops.push('Render the video first.');else if(!fresh)stops.push('You made changes after the last render. Render again first.');
+    if(video&&isTestSize(video.options))stops.push('This is a small test video. Render it in 720p or 1080p first.');
     const notReel=reelProblem(video?.result,video?.options.fps),kind=wanted==='video'||notReel?'video':'reel';
     if(wanted==='reel'&&notReel)stops.push(notReel);
     const title=kit?.platforms.facebook.title.trim()||kit?.title.trim()||'';
