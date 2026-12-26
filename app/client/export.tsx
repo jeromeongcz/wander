@@ -7,6 +7,7 @@ import { WATERMARK_MAX,exportMark,watermarkProblem } from '../shared/watermark.t
 import type { Watermark } from '../shared/watermark.ts';
 import type { ExportOptions,ExportRecord } from '../shared/export.ts';
 import type { Project, Scene } from '../shared/model.ts';
+import { oneOf,useRemembered } from './remember.ts';
 import { readTitles, writeTitles } from './title-settings.ts';
 import type { Titles } from './title-settings.ts';
 
@@ -38,7 +39,9 @@ export function OutputChecks({item}:{item:ExportRecord}){
 
 /** Everything about rendering one project: its saved renders, the settings of the next one, and starting or cancelling it. */
 export function useRender({project,exports,refresh,timelineVersion=0,onWorkChange}:{project:Project;exports:ExportRecord[];refresh:()=>void;timelineVersion?:number;onWorkChange?:(work:Work)=>void}){
-  const [options,setOptions]=useState(defaultExport);
+  const [size,setSize]=useRemembered<ExportOptions['resolution']>(project.id+'.exportSize',defaultExport.resolution,oneOf(...exportSizes));
+  const [options,setOptions]=useState<ExportOptions>({...defaultExport,resolution:size});
+  useEffect(()=>setSize(options.resolution),[options.resolution]);
   const [titles,setTitles]=useState<Titles>(()=>readTitles(project.id));
   const patchTitle=(which:keyof Titles,value:Titles[keyof Titles])=>{const next={...titles,[which]:value};setTitles(next);writeTitles(project.id,next);};
   const [busy,setBusy]=useState(''),[status,setStatus]=useState(''),[error,setError]=useState('');

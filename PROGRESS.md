@@ -1,3 +1,7 @@
+## 2026-12-26: The chosen resolution is remembered (merged 2026-12-26)
+
+- Video settings went back to 1080p after a page reload. Each project now keeps the resolution chosen for it, in the browser it was chosen in, like the intro and outro titles. A project without a choice still starts at 1080p.
+
 ## 2026-12-26: Small export sizes for testing (merged 2026-12-26)
 
 - Video settings in Publish & Export has three more sizes, 360p, 240p and 144p, marked “test”. 1080p stays the usual size.
