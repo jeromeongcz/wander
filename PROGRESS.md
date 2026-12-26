@@ -1,3 +1,9 @@
+## 2026-12-26: Small export sizes for testing (merged 2026-12-26)
+
+- Video settings in Publish & Export has three more sizes, 360p, 240p and 144p, marked “test”. 1080p stays the usual size.
+- A test video can be watched and downloaded, but it does not count as the finished video: the project stays under For Review and the video cannot be posted to Facebook. A finished 720p or 1080p video stays the one to post when a test is made after it.
+- Checked without making a real video: the sizes, the project tabs, the Facebook check and the page itself.
+
 ## 2026-12-26: Audio has tabs and tags (merged 2026-12-26)
 
 - The footsteps were listed together with the music in Audio Mixing. Saved audio now has four tabs: Background music, Intros & beats, Sound effects and Voices. They are in Add music and in Assets > Audio > Recordings & audio. The app sorts each file by what it is and how long it is, without AI; a person can change the type.

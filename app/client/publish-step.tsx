@@ -14,7 +14,7 @@ import {exportMark,watermarkProblem,type Watermark} from '../shared/watermark.ts
 import type {PublishKit} from '../shared/publish.ts';
 import type {Asset,Job,Project,Scene} from '../shared/model.ts';
 import type {Creative} from '../shared/creative.ts';
-import type {ExportRecord} from '../shared/export.ts';
+import {isTestSize,type ExportRecord} from '../shared/export.ts';
 import './publish-step.css';
 
 type Step={id:string;state:'done'|'todo'|'working'|'none';text:string};
@@ -28,17 +28,17 @@ export function PublishStep({facebook,jobs,watermark,project,scenes,assets,expor
   const [view,setView]=useState(''),[firstShot,setFirstShot]=useState(''),[thumb,setThumb]=useState<ThumbState|null>(null),[facts,setFacts]=useState<PostFacts|null>(null),words=usePostWords(project.id),[posting,setPosting]=useState(false);
   useEffect(()=>{let live=true;void request<PostFacts>('/projects/'+project.id+'/publish/facts').then(x=>{if(live)setFacts(x);}).catch(()=>{});return()=>{live=false;};},[project.id]);
   const {active,wait,done,busy}=render,old=(e:ExportRecord)=>isHistorical(e,timelineVersion);
-  const whole=done.filter(e=>!e.options.sceneId),current=whole.find(e=>!old(e)),shown=done.find(e=>e.id===view)??current??whole[0]??done[0];
+  const whole=done.filter(e=>!e.options.sceneId),fresh=whole.filter(e=>!old(e)),current=fresh.find(e=>!isTestSize(e.options)),test=current?undefined:fresh[0],shown=done.find(e=>e.id===view)??current??test??whole[0]??done[0];
   useEffect(()=>{let live=true;if(!shown)void request<{shots:{id:string}[]}>('/projects/'+project.id+'/sequences').then(x=>{if(live)setFirstShot(x.shots[0]?.id??'');}).catch(()=>{});return()=>{live=false;};},[project.id,!shown]);
   const start=async()=>{const id=await render.start({watermark:exportMark(mark)});if(id)setView(id);};
   const off=!scenes.length||!online||!!busy||!!watermarkProblem(mark.text);
   const images=assets.filter(a=>a.mime.startsWith('image/')&&scenes.some(s=>s.id===a.scene_id));
-  const video:Step={id:'publish-video',...(active?{state:'working',text:'Rendering'}:wait.length?{state:'working',text:'Waiting to render'}:current?{state:'done',text:'Video ready'}:whole.length?{state:'todo',text:'Video out of date'}:{state:'todo',text:'No video yet'})};
+  const video:Step={id:'publish-video',...(active?{state:'working',text:'Rendering'}:wait.length?{state:'working',text:'Waiting to render'}:current?{state:'done',text:'Video ready'}:test?{state:'todo',text:'Only a test video'}:whole.length?{state:'todo',text:'Video out of date'}:{state:'todo',text:'No video yet'})};
   const text:Step={id:'publish-text',...(kit.title.trim()&&kit.description.trim()?{state:'done',text:'Post text ready'}:{state:'todo',text:kit.title.trim()?'Description needed':'Title needed'})};
   const picture:Step={id:'publish-thumb',...(thumb==='ready'?{state:'done',text:'Thumbnail chosen'}:thumb==='old'?{state:'todo',text:'Thumbnail out of date'}:{state:'none',text:'No thumbnail yet'})};
   const sending=facebook?.posts.find(p=>p.projectId===project.id&&['uploading','sending'].includes(p.state)),sent=facebook?.posts.some(p=>p.projectId===project.id&&p.exportId===current?.id&&['posted','draft','processing'].includes(p.state)),linked=!!facebook?.page&&!facebook.expired;
   const page:Step={id:'publish-facebook',...(sending?{state:'working',text:'Sending to Facebook'}:sent?{state:'done',text:'Sent to Facebook'}:linked?{state:'done',text:'Page connected'}:{state:facebook?.expired?'todo':'none',text:facebook?.expired?'Sign in to Facebook again':'Facebook not connected'})};
-  const steps=[video,...(thumb?[picture]:[]),text,...(facebook?[page]:[])],missing=!current?(whole.length?'You made changes after the last render':'Render the video to finish'):text.state==='todo'?text.text:'Ready to download and post';
+  const steps=[video,...(thumb?[picture]:[]),text,...(facebook?[page]:[])],missing=!current?(test?'For the final video, choose 720p or 1080p in Video settings':whole.length?'You made changes after the last render':'Render the video to finish'):text.state==='todo'?text.text:'Ready to download and post';
   const save=(id:string)=>{const link=document.createElement('a');link.href='/api/exports/'+id+'/mp4';link.download='WanderHub-export.mp4';link.click();};
   return <>
     <div className="publish-step">
@@ -47,7 +47,8 @@ export function PublishStep({facebook,jobs,watermark,project,scenes,assets,expor
         <div className="publish-column">
           <section className="panel form publish-card publish-video" id="publish-video" tabIndex={-1} aria-label="Finished video" data-tall={project.format==='9:16'||undefined}>
             {shown?.result?<>
-              {old(shown)&&<div className="message publish-stale"><span>{shown===whole[0]||!current?'You made changes after this render.':'This is an older render.'}</span><button type="button" disabled={off||!!active} onClick={()=>void start()}><RefreshCw size={15}/> Render again</button></div>}
+              {!old(shown)&&isTestSize(shown.options)&&<p className="message">This is a small test video ({shown.options.resolution}). To post it, choose 720p or 1080p in Video settings and render again.</p>}
+              {old(shown)&&<div className="message publish-stale"><span>{shown===whole[0]||!current&&!test?'You made changes after this render.':'This is an older render.'}</span><button type="button" disabled={off||!!active} onClick={()=>void start()}><RefreshCw size={15}/> Render again</button></div>}
               <ExportVideo key={shown.id} item={shown}/>
               <div className="publish-video-meta"><small>{shown.options.sceneId?'One scene · ':''}{specLine(shown)}</small>
                 {shown.result.srt&&<a href={'/api/exports/'+shown.id+'/srt'} download="WanderHub-captions.srt">Subtitles</a>}

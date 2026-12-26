@@ -2,7 +2,7 @@ import { useEffect,useState } from 'react';
 import { Download,Shuffle } from 'lucide-react';
 import { request } from './api.ts';
 import { Progress,type Work } from './progress.tsx';
-import { defaultExport } from '../shared/export.ts';
+import { defaultExport,exportSizes,isTestSize } from '../shared/export.ts';
 import { WATERMARK_MAX,exportMark,watermarkProblem } from '../shared/watermark.ts';
 import type { Watermark } from '../shared/watermark.ts';
 import type { ExportOptions,ExportRecord } from '../shared/export.ts';
@@ -77,7 +77,7 @@ const qualities:Record<ExportOptions['quality'],string>={draft:'Draft',looks:'Ci
 /** The settings of the next render in one line. */
 export function settingsLine({options,titles}:Render,scenes:Scene[],mark:Watermark){
   const cards=[titles.intro.text.trim()&&'intro',titles.outro.text.trim()&&'outro'].filter(Boolean).join(' and ');
-  return [options.sceneId?'Only '+(scenes.find(s=>s.id===options.sceneId)?.title??'one scene'):'Whole video',options.resolution,options.fps+' fps',qualities[options.quality]+(options.quality==='delivery'?'':' quality'),exportMark(mark)?'watermark '+mark.text.trim():'no watermark',cards?'with '+cards:'no intro or outro'].join(', ');
+  return [options.sceneId?'Only '+(scenes.find(s=>s.id===options.sceneId)?.title??'one scene'):'Whole video',options.resolution+(isTestSize(options)?' test':''),options.fps+' fps',qualities[options.quality]+(options.quality==='delivery'?'':' quality'),exportMark(mark)?'watermark '+mark.text.trim():'no watermark',cards?'with '+cards:'no intro or outro'].join(', ');
 }
 export function RenderSettings({render,scenes,disabled,watermark,onWatermark,picks}:{render:Render;scenes:Scene[];disabled:boolean;watermark:Watermark;onWatermark:(next:Watermark)=>void;/** Texts offered with one click. */picks:string[]}){
   const {options,patch,titles,patchTitle,changeFps}=render,problem=watermarkProblem(watermark.text);
@@ -85,9 +85,10 @@ export function RenderSettings({render,scenes,disabled,watermark,onWatermark,pic
   return <>
     <fieldset className="creative-fields" disabled={disabled}><legend>Quality</legend>
       <label>Resolution<select aria-label="Export resolution" value={options.resolution} onChange={e=>patch('resolution',e.target.value as ExportOptions['resolution'])}>
-        <option>720p</option><option>1080p</option></select></label>
+        {exportSizes.map(size=><option key={size} value={size}>{size}{isTestSize({resolution:size})?' (test)':''}</option>)}</select></label>
       <label>Quality<select value={options.quality} onChange={e=>patch('quality',e.target.value as ExportOptions['quality'])}>
         <option value="draft">Draft</option><option value="looks">Cinematic</option><option value="delivery">High quality</option></select></label>
+      {isTestSize(options)&&<small className="muted">A small video for testing. It cannot be posted. For the fastest test, also choose Draft, and one scene under Advanced.</small>}
     </fieldset>
     <fieldset className="creative-fields" disabled={disabled}><legend>Titles</legend>
       <label>Intro title<input aria-label="Intro title" maxLength={120} placeholder="No intro" value={titles.intro.text} onChange={e=>patchTitle('intro',{...titles.intro,text:e.target.value})}/></label>
