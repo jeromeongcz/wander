@@ -1,3 +1,8 @@
+## 2026-12-26: The ground is no longer plain in 3D (merged 2026-12-26)
+
+- The user drew a blue house from pictures and saw that its ground was plain in 3D. A 3D world left out everything a place has lying on its ground. A place drawn from a picture now keeps its path, puddles, grass and mats: they lie flat on the ground, and grass stands up. Other places look as before.
+- The user found the 3D colours too bright and green. Graphic Novel 3D makes colours stronger, so a place drawn from a picture now goes in calmer and comes out near the picture's own colours; in a room only greens and blues do, so wood stays warm. Other places and other 3D looks keep their colours.
+
 ## 2026-12-26: Approved shots stay approved after an update (merged 2026-12-26)
 
 - After "Every place looks different", shots that had not changed showed as not approved, because one of the two approval checks looked at which table the app draws. Both checks leave the table out now, so the saved approvals count again.
