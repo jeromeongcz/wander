@@ -1,4 +1,6 @@
-import {compileStickDesigns,designTargets,stickDesignPrompt,stickDesignSchema} from './stick-design.mjs';
+import {createReferencePhotos,drawFromPhoto} from './reference-photos.mjs';
+import {settingOf} from '../../shared/stick/designs.mjs';
+import {softened,compileStickDesigns,designTargets,stickDesignPrompt,stickDesignSchema} from './stick-design.mjs';
 import {assertReadablePlan,assertReadableConfig} from './readable-plan.mjs';
 import {withStyle,withoutStyle} from './style-directive.mjs';
 import {speechWarnings} from '../../shared/speech-duration.ts';
@@ -54,7 +56,7 @@ export const exactRoute=(catalog,value)=>{
 };
 export function routeFor(routes,process){return routes.overrides[process]??routes.default;}
 
-export function createCreative({store,publish,adapters=createProviders(),seriesContext=()=>null,backupRepair}){
+export function createCreative({store,publish,adapters=createProviders(),seriesContext=()=>null,backupRepair,drawReference=null}){
   const {get,all,run,tx}=store;
   store.exec(`
     CREATE TABLE IF NOT EXISTS creative_plans (
@@ -133,14 +135,15 @@ export function createCreative({store,publish,adapters=createProviders(),seriesC
     if(asking(id))throw error(409,'An AI request for this project is still running. Wait for it to finish.');
     if(!free(id))throw error(409,'Two other videos are using the AI now. Try again when one of those requests has finished.');
   }
+  const photos=createReferencePhotos({store,targetsOf:id=>{projectBy(id);return designTargets(read(id).draft).models;}});
   // Reference designs run one at a time per project; the rest wait here. Each was confirmed when it was asked for.
   // shortcut: the wait list lives in memory, so a server restart drops it; store it in the database if that matters.
-  const designing=new Map(); // project id -> {running:[ids], waiting:[{ids,instruction}]}
+  const designing=new Map(); // project id -> {running:[ids], waiting:[{ids,instruction,fresh,photo}]}
   async function nextDesign(id,job,stopped){
     const entry=designing.get(id),next=stopped?null:entry?.waiting.shift();
     if(!next){designing.delete(id);publish();return;}
     entry.running=next.ids;
-    try{await generate(id,{version:read(id).version,stage:'stick-design',designIds:next.ids,instruction:next.instruction,fresh:next.fresh,queuedRun:true});}
+    try{await generate(id,{version:read(id).version,stage:'stick-design',designIds:next.ids,instruction:next.instruction,fresh:next.fresh,photo:next.photo,queuedRun:true});}
     catch(e){designing.delete(id);notice(job,'Reference design stopped',e.message);publish();}
   }
   const recoveryChecks=new Map();
@@ -829,8 +832,8 @@ export function createCreative({store,publish,adapters=createProviders(),seriesC
     // Other references are often drawn after the one that failed, so it is drawn into the plan as it is now. It still goes to the same AI.
     if(spec.stage==='stick-design'){
       if(stringify(routeFor(routes(),'identity'))!==row.route)throw error(409,'The AI route changed. Start a new request from Creative Studio.');
-      const {ids,instruction,fresh}=spec.design;
-      return generate(row.project_id,{version:read(row.project_id).version,stage:spec.stage,designIds:ids,instruction,fresh,force:true});
+      const {ids,instruction,fresh,photo}=spec.design;
+      return generate(row.project_id,{version:read(row.project_id).version,stage:spec.stage,designIds:ids,instruction,fresh,photo,force:true});
     }
     return generate(row.project_id,{...spec,force:true},row.fingerprint);
   }
@@ -985,7 +988,12 @@ export function createCreative({store,publish,adapters=createProviders(),seriesC
       const ids=body.designIds??[...targets.characters,...targets.models].map(t=>t.id).filter(id=>![...(c.draft?.stickDesigns?.characters??[]),...(c.draft?.stickDesigns?.models??[])].some(d=>d.id===id));
       if(!Array.isArray(ids)||!ids.length||ids.length>24||ids.some(id=>!known.includes(id)))throw error(400,'Choose up to 24 saved characters, props or places to design.');
       design={ids,instruction:typeof body.instruction==='string'?body.instruction.trim().slice(0,500):'',...(body.fresh===true?{fresh:true}:{})};
-      const entry=designing.get(id),single=ids.map(one=>({ids:[one],instruction:design.instruction,...(design.fresh?{fresh:true}:{})}));
+      if(body.photo!==undefined){
+        if(ids.length!==1||!targets.models.some(t=>t.id===ids[0]))throw error(400,'A photo is for one object or environment at a time.');
+        photos.find(id,ids[0],String(body.photo));design.photo=String(body.photo);
+        if(routeFor(routes(),'identity')?.provider==='OpenRouter Free')throw error(400,'OpenRouter Free cannot look at pictures yet. Choose Codex or Claude Code for References, or draw without a photo.');
+      }
+      const entry=designing.get(id),single=ids.map(one=>({ids:[one],instruction:design.instruction,...(design.fresh?{fresh:true}:{}),...(design.photo?{photo:design.photo}:{})}));
       if(entry&&body.queuedRun!==true){
         const asked=[...entry.running,...entry.waiting.flatMap(w=>w.ids)];
         entry.waiting.push(...single.filter(w=>!asked.includes(w.ids[0])));publish();
@@ -1063,10 +1071,13 @@ export function createCreative({store,publish,adapters=createProviders(),seriesC
       let activeSceneTitle=stageScene?.title;
       const update=(stage)=>{run('UPDATE creative_jobs SET stage=?,updated=? WHERE id=?',stage,now(),job);publish();};
       try{
-        exactRoute(await catalog(route.provider),route);
+        const models=await catalog(route.provider);exactRoute(models,route);
+        if(design?.photo&&models.find(m=>m.id===route.model)?.textOnly)throw error(400,'This model cannot look at pictures. Choose another model for References, or draw without a photo.');
         controller.signal.throwIfAborted();
+        if(design?.photo)update('Getting the photo');
+        const photo=design?.photo?await photos.file(id,design.photo,'large',controller.signal):null;
         update('Waiting for '+route.provider);
-        const request=async(input,schema)=>{
+        const request=async(input,schema,images)=>{
           // Full-plan scene counts can be constrained before inference; continuation batches have their own count.
           const fullPlan=schema===planSchema||schema===sequencePlanSchema;
           const responseSchema=!continued&&(fullPlan||schema===narrativeSchema)
@@ -1075,7 +1086,7 @@ export function createCreative({store,publish,adapters=createProviders(),seriesC
           // A staged request already has bounded schema arrays and prompt size. Apply
           // an explicit output cap only to the provider that supports it.
           const outputBudget=stage&&route.provider==='OpenRouter Free'?(stage==='scene-shots'?12000:8000):null;
-          const answer=await adapters[route.provider].generate(route,followSelection(input,c.config),responseSchema,outputBudget,controller.signal);
+          const answer=await adapters[route.provider].generate(route,followSelection(input,c.config),responseSchema,outputBudget,controller.signal,...(images?[images]:[]));
           // Commit before returning to any parser/compiler, cancellation check,
           // or validation. Every constituent batch response has its own receipt.
           const savedInput=get('SELECT spec,fingerprint FROM creative_job_inputs WHERE job_id=?',job);
@@ -1157,6 +1168,11 @@ export function createCreative({store,publish,adapters=createProviders(),seriesC
           return;
         }
         const result=continued?await generateLongSequencePlan({generate:request,prompt,config:c.config,signal:controller.signal,progress:update}):
+          photo?await drawFromPhoto({photo,prompt,update,signal:controller.signal,notes:repairNotes,ask:(text,images)=>request(text,stickDesignSchema(design.ids,true),images),
+            compile:raw=>compileStickDesigns(raw,read(id).draft,design.ids,[],{...design,style:visual.renderingStyle,traced:true}),
+            checkPrompt:draft=>stickDesignPrompt(draft,{...design,style:visual.renderingStyle,format:p.format,language:c.config.language,check:true}),
+            draw:(draft,signal)=>{if(!drawReference)throw error(422,'No browser to draw with.');return drawReference({id:design.ids[0],designs:{...draft.stickDesigns,models:softened(draft.stickDesigns.models)},style:visual.renderingStyle,format:p.format,setting:settingOf(draft,design.ids[0])},signal);},
+            failed:e=>{if(e.code==='limit')run('INSERT OR REPLACE INTO creative_limits VALUES (?,?)',route.provider,now());}}):
           await request(prompt,stage==='stick-design'?stickDesignSchema(design.ids):stage==='script'?narrativeSchema:stage==='script-missing'?missingNarrativeSchema:stage==='script-cutaways'?cutawaySchema:stage==='scene-shots'?scenePlanningSchema(c.draft,stageScene,c.config):target?.schema??(sourcesMode?sourcesSchema:scene===null?(requireSequences?sequencePlanSchema:planSchema):sceneSchema));
         controller.signal.throwIfAborted();
         received=result.result;
@@ -1443,7 +1459,7 @@ export function createCreative({store,publish,adapters=createProviders(),seriesC
       }
     });
   }
-  return {free,routes,confirmScenePlans,approveScene,runReview,askOnce,reviewRoute,routeOf,jobOf,responseHistory,responseDetail,responseRetention,suggestEffects,effectProposal,stats,read,catalog,verifyOpenRouterKey,signIn,saveRoutes,initialize,saveConfig,setArtwork,saveDraft:savedDraftWithSpeechCheck,timingRepair,speechRebalance,restoreReceipts,productionRepair,scopedProductionRepair,generate,approve,approveScript,unlockScript,confirmScenePlan,unlock,restore,recover,retry,recoverRejected,previewRejected,
+  return {photos,free,routes,confirmScenePlans,approveScene,runReview,askOnce,reviewRoute,routeOf,jobOf,responseHistory,responseDetail,responseRetention,suggestEffects,effectProposal,stats,read,catalog,verifyOpenRouterKey,signIn,saveRoutes,initialize,saveConfig,setArtwork,saveDraft:savedDraftWithSpeechCheck,timingRepair,speechRebalance,restoreReceipts,productionRepair,scopedProductionRepair,generate,approve,approveScript,unlockScript,confirmScenePlan,unlock,restore,recover,retry,recoverRejected,previewRejected,
     clearLimit(provider){if(!providers.includes(provider))throw error(400,'Unknown provider.');run('DELETE FROM creative_limits WHERE provider=?',provider);publish();},
     mark(id){for(const table of ['creative_notices','timing_notices'])if(id)run('UPDATE '+table+' SET seen=1 WHERE id=?',id);else run('UPDATE '+table+' SET seen=1');},
     cancel(job){const s=active.get(job);if(!s)return false;s.controller.abort();return true;},

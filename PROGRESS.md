@@ -1,3 +1,17 @@
+## 2026-12-26: Search the internet for a reference (merged 2026-12-26)
+
+- The user asked to choose a photo from the internet before the AI draws an object or an environment.
+- References > Design or Redraw: the popup has a checkbox, "Search the internet for a reference". It is for one object or environment, not for people, and not for Adjust.
+- The next popup shows photos. The words can be changed, "Search more" finds more, and photos found before come back without a new search.
+- "Draw from this" shows the photo to the AI, which draws its own version as shapes. The app then shows the AI its drawing beside the photo once, so it can correct it: 2 AI requests. If that comparison fails, the first drawing is kept and the job says so.
+- Photos come from Wikimedia Commons, Wikipedia and Openverse. No account is needed. Only the words in the box are sent. Openverse allows few searches a day, so it is asked last.
+- The photo is never saved to Assets and never goes into a video. OpenRouter Free cannot look at pictures, so the checkbox is off for it.
+- The app rounds the corners of a drawing made from a photo, so food and other soft things look soft. Straight sides stay straight.
+- Tried with the real AI on one fried chicken leg, twice (4 requests). The first looked like a balloon, so the instructions and the rounding were improved; the second is clearly a chicken leg. An environment was not tried with a real AI.
+- Then tried on a tricycle and a jeepney, twice each (8 requests). The first round was too plain, copied a name and a number from the photo, and one correction came back empty. The AI now names every part it sees before it draws, copies no words, and must return a drawing. The second round is clearly a tricycle and a jeepney.
+- Also repaired: the Audio Discovery browser test did not know the new rain and footstep sounds, and two older tests failed because a table was missing outside the app.
+- The project rules (AGENTS.md) now name this exception.
+
 ## 2026-12-26: A real fried chicken (merged 2026-12-26)
 
 - The user asked for "1pc fried chicken" and got a round shape with balls on it. The AI had to invent it from circles, and Cinematic Cartoon gives every circle an outline and a shine.

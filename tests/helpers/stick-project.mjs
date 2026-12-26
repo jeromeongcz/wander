@@ -13,7 +13,7 @@ const person=id=>({id,type:'human',head:[box('#aa8866')],torso:[box('#335577')]}
 /** The offline AI these projects are planned by. */
 export function stickAdapter({things=[],gate,shots=1,scenes=1,seconds=8,stageOf=stage=>stage,narration='',dialogue=[],others=[],described=false,/** The drawn place fills the picture, as Check video asks. */wide=false,onPrompt,onLook,onTeaser,onWords,onAi}={}){
   return {catalog:async()=>[{id:'fixture',label:'Offline fixture',reasoning:['default']}],generate:async(_route,prompt,schema,_max,signal,images)=>{
-    onPrompt?.(prompt);
+    onPrompt?.(prompt,images);
     if(schema.properties.shots?.items?.properties.continuity)return {result:await onLook(prompt,images),actualModel:'fixture',usage:{input:1,output:1,reasoning:null}};
     if(schema.properties.sure||schema.properties.points)return {result:await onAi(prompt,schema,signal),actualModel:'fixture',usage:{input:1,output:1,reasoning:null}};
     if(schema.properties.opening||schema.properties.hooks)return {result:await onWords(prompt,schema),actualModel:'fixture',usage:{input:1,output:1,reasoning:null}};

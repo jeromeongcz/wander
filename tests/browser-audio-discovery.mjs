@@ -19,7 +19,7 @@ for(const [name,viewport] of [['phone',{width:390,height:844}],['computer',{widt
   assert.equal(await song.locator('audio').evaluate(a=>new Promise((yes,no)=>{a.onplaying=()=>yes('plays');a.onerror=()=>no(new Error('cannot play'));void a.play();})),'plays');
   await card('Guitar 1').getByRole('button',{name:'Skip'}).click();await results.getByText('Skipped “Guitar 1”').waitFor();
   await song.scrollIntoViewIfNeeded();await shot('results');await song.getByRole('button',{name:'Save to Assets'}).click();await song.getByText('In Assets').waitFor();await song.getByRole('button',{name:'Copy credit'}).waitFor();
-  assert.deepEqual((await f.get('/audio-production/library')).body.map(e=>e.name),['Sad guitar.wav']);
+  assert.deepEqual((await f.get('/audio-production/library')).body.map(e=>e.name).filter(n=>!n.startsWith('Built-in: ')),['Sad guitar.wav']);
   await page.locator('.found-video select').selectOption(setup.id);await page.getByRole('button',{name:'Suggest sounds'}).click();await page.getByRole('dialog').getByRole('button',{name:'Yes, use AI'}).click();
   await page.getByText('Rooster at dawn').waitFor();await page.getByRole('list',{name:'Suggested sounds'}).scrollIntoViewIfNeeded();await shot('video');
   await page.getByRole('button',{name:'Search for Rooster at dawn'}).click();await results.getByText('Results for “Rooster at dawn”').waitFor();await card('Rooster near').waitFor();

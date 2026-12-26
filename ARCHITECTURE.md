@@ -7,6 +7,7 @@ Sections below that describe uploaded artwork, keyframes, SAM 2 or picture promp
 - The AI returns data: designs (`app/shared/stick/designs.mjs`) and one stage per shot (`stage.mjs`), both validated. It never returns code.
 - `app/shared/stick/draw.ts` draws a frame from a stage and a time. It is pure and shared by preview, export, reference previews, style thumbnails and the thumbnail maker.
 - Scene Production is `app/client/scene-production/stick-production.tsx` over `use-production.ts`; Automatic composition is `app/client/sequence-production.tsx`.
+- `app/server/creative/reference-photos.mjs` finds free photos (Wikimedia Commons, then Wikipedia, then Openverse) for one object or environment. Only the typed words are sent. Table `reference_photos` keeps links and credits, not the photos. The chosen photo goes to the AI from a temporary folder that is deleted afterwards; the hidden page (`page-checker.mjs`) then draws the design so the AI can compare it with the photo once.
 - A shot without a stage was planned with pictures. Preview and approval answer 409 and ask for the scene to be regenerated; its files and database rows are kept.
 
 ## Scene Production V3 (2026-12-15)
