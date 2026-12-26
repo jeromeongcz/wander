@@ -71,7 +71,7 @@ export function suggestThumbs(moments:Moment[],texts:string[],storyTitle:string)
 /** The shot as the thumbnail draws it: the same people and place, framed for the layout. The video itself is not touched. */
 export function thumbStage(shot:ThumbShot,c:ThumbChoice):ThumbShot{
   const stage=shot.stick.stage as Stage&Record<string,unknown>,at=Math.min(c.at,shot.seconds);
-  const feelings=['smile','sad','fear','angry','surprised','cry','laugh','think','confused','tired','worried'];
+  const feelings=['smile','sad','fear','angry','surprised','cry','laugh','think','confused','tired','worried','proud'];
   const actions=(stage.actions??[]).map(a=>{const {shot:_s,camera:_c,...rest}=a as Action&{shot?:string;camera?:string};return rest;})
     .filter(a=>!c.feeling||a.subject!==c.focus||!feelings.includes(a.kind));
   if(c.feeling)actions.push({subject:c.focus,kind:c.feeling,start:at-1,duration:2});

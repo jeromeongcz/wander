@@ -1,5 +1,6 @@
 /** One frame of a stage-drawn shot on the 2D canvas preview and export share: scene, weather, paper and shade. */
 import {buildStage,isPainted,modelView} from './build.mjs';
+import {isFine} from './treatment.mjs';
 import {renderNodes,type View} from './render.ts';
 import {paintNodes} from './paint.mjs';
 import {storyLight} from './art/story-room.mjs';
@@ -30,10 +31,10 @@ function scene(ctx:CanvasRenderingContext2D,w:number,h:number,stick:StickData,se
   const {view,nodes}=buildStage(stick.stage,stick.designs,stick.style,time,seconds,stick.speech,w,h);
   const framed=framedView(view,camera,time,w,h);
   const effect=effectFor(stick.stage.effect,stick.designs);
-  const front=effect?effectNodes(effect,time,{...(ready||stick.style==='Cinematic Cartoon'?{sky:-1.9535}:{}),x:framed.x,y:framed.y,width:w/framed.zoom,height:h/framed.zoom}):[],over=matched&&front.length?[{kind:'group' as const,x:0,y:0,z:95,rot:0,scale:1,children:front}]:front;
+  const front=effect?effectNodes(effect,time,{...(ready||isFine(stick.style)?{sky:-1.9535}:{}),x:framed.x,y:framed.y,width:w/framed.zoom,height:h/framed.zoom}):[],over=matched&&front.length?[{kind:'group' as const,x:0,y:0,z:95,rot:0,scale:1,children:front}]:front;
   const kind=placeKind(stick.stage,stick.designs.models),inside=['room','school'].includes(stick.stage.environment??'')||!!kind;
   if(isPainted(stick.style)){
-    const fine=stick.style==='Cinematic Cartoon',air=!fine&&!ready?over:inside&&effect&&outsideOnly.includes(effect.kind)||effect?.kind==='clouds'&&(stick.stage.environment!=='stage'||!!stick.stage.place)?[]:softened(over);
+    const fine=isFine(stick.style),air=!fine&&!ready?over:inside&&effect&&outsideOnly.includes(effect.kind)||effect?.kind==='clouds'&&(stick.stage.environment!=='stage'||!!stick.stage.place)?[]:softened(over);
     paintNodes(ctx,w,h,framed,[...nodes,...air]);
     // A candle or a failing lamp: the room breathes between light and dark.
     if(fine&&stick.stage.effect==='flicker'){ctx.save();ctx.globalAlpha=.2+.05*Math.sin(time*7)+.04*Math.sin(time*17);ctx.fillStyle='#140a22';ctx.fillRect(0,0,w,h);ctx.restore();}

@@ -1,0 +1,72 @@
+// Storybook Cartoon 3D: the approved family rig, hung on the skeleton every figure moves with.
+import assert from 'node:assert/strict';
+import test from 'node:test';
+import {buildStage,cinematic,drawsPeople,isPainted,storybook,styles} from '../app/shared/stick/build.mjs';
+import {actionKinds} from '../app/shared/stick/stage.mjs';
+import {peopleOf,storyLook} from '../app/shared/stick/hints.mjs';
+import {rigPose} from '../app/shared/stick/rig.mjs';
+import {actorPose,stepOf} from '../app/shared/stick/motion.mjs';
+import {bookBody} from '../app/shared/stick/art/storybook.mjs';
+import {wigs} from '../app/shared/stick/bookrig/wigs.mjs';
+import {firstReady,readyLooks} from '../app/shared/stick/ready-looks.mjs';
+import {cuts} from '../app/shared/stick/art/cuts.mjs';
+import {removedStyles,resolveRenderingStyle} from '../app/shared/rendering-styles.ts';
+import {migrateVisualConfig} from '../app/shared/image-generation-v2.ts';
+import {excludedByNegative,namesOtherTechnique} from '../app/shared/style-conflicts.ts';
+import {artField,namesAnotherStyle} from '../app/server/creative/follow-selection.mjs';
+
+const actors=[{id:'a',x:-1.4,face:1,scale:1,color:'#12998f'},{id:'b',x:1.4,face:-1,scale:1,color:'#f07b24'}];
+const stage=(extra={})=>({environment:'room',effect:'none',camera:'static',shot:'medium',actors,actions:[],props:[],objects:[],comic:[],...extra});
+const designs={characters:[],models:[],movements:[],effects:[],cast:['a','b']};
+const build=(s,t=1,d=designs,style=storybook)=>buildStage(s,d,style,t,8,[],720,1280);
+const broken=v=>typeof v==='number'?!Number.isFinite(v):typeof v==='string'?/NaN|undefined|Infinity/.test(v):Array.isArray(v)?v.some(broken):!!v&&typeof v==='object'&&Object.values(v).some(broken);
+const cup={model:'cup',x:0,y:0,scale:1,front:true,motion:'none'};
+const person=look=>({...designs,people:{a:{...storyLook({name:'A'}),topColor:'#12998f',...look}}});
+
+test('it can be chosen, and its name is not taken for the removed Storybook Cartoon',()=>{
+  assert.ok(styles.includes(storybook)&&drawsPeople(storybook)&&isPainted(storybook)&&removedStyles.includes('Storybook Cartoon'));
+  assert.equal(migrateVisualConfig({renderingStyle:storybook}).renderingStyle,storybook);
+  assert.equal(migrateVisualConfig({renderingStyle:'Storybook Cartoon'}).renderingStyle,cinematic);
+  const own=resolveRenderingStyle(storybook);
+  assert.equal(artField('Positive prompt',own.positive+' '+storybook,storybook),own.positive+' '+storybook);
+  assert.equal(namesAnotherStyle('Drawn as Storybook Cartoon',storybook),true);assert.equal(namesAnotherStyle(storybook,cinematic),true);
+  assert.equal(namesOtherTechnique(storybook,storybook),false);assert.deepEqual(excludedByNegative(own.negative,storybook),[]);
+});
+test('every action and feeling draws with real numbers',()=>{
+  for(const kind of actionKinds.filter(k=>!['custom','drive','sail','path','fly'].includes(k)))for(const t of [0,.7,1.9]){
+    const action={subject:'a',kind,start:0,duration:3,targetX:0,with:'b',at:'b',distance:1,object:'cup'};
+    assert.ok(!broken(build(stage({actions:[action],props:[cup]}),t).nodes),kind+' at '+t);
+  }
+});
+test('every hairstyle, age, piece of clothing and side of a person draws with real numbers',()=>{
+  const kinds=[{},{child:true,fem:true,top:'dress',lower:'dress',pattern:'dots'},{old:true,glasses:true,beard:true,moustache:true,mole:true,long:true,top:'coat',slippers:false},{fem:true,top:'blouse',lower:'skirt'},{child:true,lower:'shorts'}];
+  for(const cut of ['bald','curly','messy','side','crew','cap','long','bob','ponytail','bun',...Object.keys(cuts)])for(const more of kinds)for(const view of [undefined,'back'])
+    assert.ok(!broken(build(stage({actors:[{...actors[0],view}]}),1,person({cut,...more})).nodes),cut+JSON.stringify(more)+view);
+});
+test('the lower leg keeps its length in a walk and a run',()=>{
+  for(const look of [{},{fem:true},{child:true}]){
+    const body=bookBody(look),reach=kind=>[0,.4,.8,1.2,1.6,2].map(t=>{
+      const actor={...actors[0],seed:1,step:stepOf(storybook)},pose={...actorPose(actor,{duration:4,objects:[],cues:[],props:[],actors:[actor],auto:true,actions:[{subject:'a',kind,start:0,duration:2,targetX:2}]},t,[]),body},q=rigPose(pose);
+      return Math.hypot(q.kneeL[0]-q.p1.x,q.kneeL[1]-q.p1.y);
+    });
+    const all=['walk','run'].flatMap(reach);
+    assert.ok(Math.max(...all)-Math.min(...all)<.02,JSON.stringify(look)+all.map(v=>v.toFixed(3)));
+  }
+});
+test('people wear slippers unless the story gives them shoes, and shoes are drawn as shoes',()=>{
+  const c=(id,Clothing)=>({name:id,identity:{id,fields:{Clothing}}}),p=peopleOf(storybook,[c('a','grey shirt and dark trousers'),c('b','grey shirt, trousers and black shoes')]);
+  assert.equal(p.a.slippers,true);assert.equal(p.b.slippers,false);
+  const drawn=slippers=>JSON.stringify(build(stage(),1,person({slippers})).nodes);assert.notEqual(drawn(true),drawn(false));
+});
+test('the hair sheets give eight styles to a man, a woman and a boy, each its own from every side, and another style draws its nearest hair',()=>{
+  const sheets=Object.groupBy(readyLooks.map((l,n)=>({...l,n:n+firstReady})).filter(l=>l.sheet),l=>l.sheet);
+  assert.deepEqual(Object.entries(sheets).map(([k,l])=>[k,l.length]),[['Storybook men',8],['Storybook women',8],['Storybook boys',8]]);
+  const used=new Set();
+  for(const [sheet,list] of Object.entries(sheets)){
+    const child=sheet.endsWith('boys'),draw=({n},style,actor={},actions=[])=>JSON.stringify(build(stage({actors:[{...actors[0],...actor}],actions}),1,{...person({child}),looks:{a:n}},style).nodes);
+    const walk=targetX=>[{subject:'a',kind:'walk',start:0,duration:3,targetX}];
+    for(const seen of [[{}],[{view:'back'}],[{},walk(3)],[{face:-1},walk(-6)]]){const all=list.map(l=>draw(l,storybook,...seen));assert.equal(new Set(all).size,8,sheet+JSON.stringify(seen));assert.ok(!/NaN|undefined/.test(all.join('')),sheet);}
+    for(const l of list){if(wigs[l.look.book])used.add(l.look.book);assert.ok(['messy','bun','crew'].includes(l.look.cut)||cuts[l.look.cut]||l.look.cut==='bob',l.name);assert.doesNotThrow(()=>draw(l,cinematic));}
+  }
+  assert.deepEqual([...used].sort(),Object.keys(wigs).sort());
+});

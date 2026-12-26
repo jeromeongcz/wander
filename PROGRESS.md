@@ -1,3 +1,24 @@
+## 2026-12-27: Storybook Cartoon 3D can be chosen (merged 2026-12-27)
+
+- The user approved the look of father, mother and child. The app's own people are now drawn with those parts, and the style is the third one in Creative Studio, Scene Production and Assets. Cinematic Cartoon stays the default.
+- People turn to the side when they walk, run, kneel, bend down or give something. The mother's bun stays in one place from every side.
+- Every hairstyle, age, piece of clothing and feeling draws in this style. New: closed shoes for people the story gives shoes, a proud face, and mouths that follow the sounds of the words.
+- Hands meet when people hold hands or give something, and the phone is at the ear in a real size.
+- The places are the painted homes and streets of Cinematic Cartoon. The other two styles draw exactly as before: 2,880 drawings compared.
+- Not drawn: three-quarter turns, sitting cross-legged, looking back, and pushing up from a chair.
+- Hair after the user's three sheets: eight styles each for a man, a woman and a boy, drawn in code from the front, both sides and the back. They have their own tabs, Storybook men, Storybook women and Storybook boys, in Assets and under Choose in References. In another style such a choice shows the nearest hair there.
+- A story that already asks for a side parting, a crop, a crew cut, a bowl cut, swept or messy hair, a low ponytail, a side braid or shoulder-length hair gets the new drawing in this style.
+- Pictures of a character in Assets and References no longer catch them in the middle of a blink.
+- Tests: `tests/storybook-cartoon.test.mjs`, `tests/mouth-shapes.test.mjs`.
+
+## 2026-12-27: Rig parts for the Storybook Cartoon 3D family (merged 2026-12-27)
+
+- Father, mother and child are drawn from one table of heights each, so crown, joints and soles agree in the front, left, back and right views. The mother's bun has one place in the round, low behind her left ear.
+- `node scripts/storybook-rig.mjs` draws every part in code, with hidden overlaps, and writes 239 transparent pictures, a manifest per person, turnarounds, master sheets and previews to `rigs/storybook-cartoon-3d`. That folder is 38 MB and can be drawn again, so git does not keep it. Nothing is cut from the user's pictures.
+- The previews are put together from the written files. The script tries 54 poses per person and fails on an open joint, a loose piece, a missing outline, a speck or a changed limb length.
+- A skirt cannot bend like a leg: standing, walking and sitting are three drawings. From the front and back, sitting uses a shorter thigh that points at the viewer.
+- Test: `tests/storybook-rig.test.mjs`.
+
 ## 2026-12-26: Six 3D styles, no Off (merged 2026-12-26)
 
 - The user removed Minimal Monochrome 3D, Neon Silhouette 3D and Off from the 3D world choices. Six are left: Sculpted Line, Soft Studio, Graphic Novel, Paper Model, Woodcut and Low Poly Storybook.

@@ -75,8 +75,18 @@ function cinematicPeople(characters){
   }
   return people;
 }
+/** Storybook Cartoon 3D draws them the same way, in slippers unless the story gives them shoes. */
+function storybookPeople(characters){
+  const people=cinematicPeople(characters);
+  for(const c of characters??[]){
+    const look=people[c.identity?.id];if(!look)continue;
+    const words=[c.description,...Object.values(c.identity.fields??{})].filter(v=>typeof v==='string').join('. '),told=kept((words+'. '+inEnglish(words)).toLowerCase());
+    look.slippers=/slippers?|sandals?|flip[- ]?flops?|barefoot/.test(told)||look.top!=='coat'&&!/\b(shoes?|boots?|sneakers?|heels?)\b/.test(told);
+  }
+  return people;
+}
 /** The people of a video as its style draws them. */
-export const peopleOf=(style,characters)=>style==='Cinematic Cartoon'?cinematicPeople(characters):storyPeople(characters);
+export const peopleOf=(style,characters)=>style==='Cinematic Cartoon'?cinematicPeople(characters):style==='Storybook Cartoon 3D'?storybookPeople(characters):storyPeople(characters);
 export function storyPeople(characters){
   const people=(characters??[]).flatMap((c,i)=>c.identity?.id?[{id:c.identity.id,look:storyLook(c,i),open:!detailed.test(inEnglish(c.identity.fields?.Hair).toLowerCase())}]:[]);
   // Two people of the same kind whose hair is described no further would have the same head, so the next one gets another cut.

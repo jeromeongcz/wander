@@ -1,5 +1,5 @@
 /** When a shot makes a noise, read from the same actions that move it. A kind is silent until a sound is chosen for it. */
-import {footfalls} from './motion.mjs';
+import {footfalls,stepOf} from './motion.mjs';
 import {effectFor} from './effects.mjs';
 import {naturalMoves,typesOf} from './natural.mjs';
 import {spaced} from './placement.mjs';
@@ -12,7 +12,7 @@ const base={footstep:.4,engine:.3,rain:.3,door:.4,paper:.35,phone:.4,room:.22,ou
 export const STEP_SLOT=.5;
 const paper=/paper|notice|slip|receipt|statement|letter|ledger|notebook|\bbooks?\b|schedule|\bbills?\b|envelope|document|\bnotes?\b/i,indoors=['room','school'],outdoors=['village','forest'];
 
-export function soundEvents(planned,designs,seconds){
+export function soundEvents(planned,designs,seconds,style){
   const stage=spaced(planned);
   const events=[],actors=new Map((stage.actors??[]).map(a=>[a.id,{x:a.x,scale:a.scale||1}]));
   const objects=new Map((stage.objects??[]).map(o=>[o.id,designs?.models?.find(m=>m.id===o.model)?.category]));
@@ -24,10 +24,10 @@ export function soundEvents(planned,designs,seconds){
       if(paper.test(name))add('paper',action.start+action.duration*(action.kind==='write'?.3:.45),.6,action.subject);
     }
     if(actor&&action.kind==='step'){
-      for(const at of footfalls(action.duration,action.targetX-actor.x,action.run?'run':'walk',actor.scale))add('footstep',action.start+at,STEP,action.subject);
+      for(const at of footfalls(action.duration,action.targetX-actor.x,action.run?'run':'walk',actor.scale,stepOf(style)))add('footstep',action.start+at,STEP,action.subject);
       actor.x=action.targetX;
     }else if(actor&&(action.kind==='walk'||action.kind==='run')){
-      for(const at of footfalls(action.duration,action.targetX-actor.x,action.kind,actor.scale))add('footstep',action.start+at,STEP,action.subject);
+      for(const at of footfalls(action.duration,action.targetX-actor.x,action.kind,actor.scale,stepOf(style)))add('footstep',action.start+at,STEP,action.subject);
       // Someone who walks in from the edge of a room, or out past it, uses a door.
       if(indoors.includes(stage.environment)&&action.start<1&&Math.abs(actor.x)>=3.5&&Math.abs(action.targetX)<Math.abs(actor.x))add('door',action.start,1.1);
       else if(indoors.includes(stage.environment)&&Math.abs(action.targetX)>=5)add('door',Math.max(0,action.start+action.duration-.5),1.1);

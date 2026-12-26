@@ -7,7 +7,7 @@ import {styles} from '../app/shared/stick/build.mjs';
 import {buildPrompt,settingsInput} from '../app/server/creative/schema.mjs';
 import {narrativePrompt} from '../app/server/creative/staged.mjs';
 
-const both=['Cinematic Cartoon','Storytime Stickman'];
+const both=['Cinematic Cartoon','Storytime Stickman','Storybook Cartoon 3D'];
 const sentence='Take genre, mood and the kind of video from the idea notes; if the notes do not say, choose them.';
 
 test('the artwork styles are the ones the drawing knows, in order',()=>{

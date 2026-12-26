@@ -1,5 +1,5 @@
 /** One moment of a shot as flat shapes plus the view. Pure: same inputs, same drawing. */
-import {actorPose,ease} from './motion.mjs';
+import {stepOf,actorPose,ease} from './motion.mjs';
 import {dressPlace,boxOf,placeKind,shellOf} from './dressing.mjs';
 import {designKey} from './designs.mjs';
 import {phoneSide,onePhone,callerOf,isPhone} from './phone-sides.mjs';
@@ -15,6 +15,7 @@ import {Props} from './art/models.mjs';
 import {GeneratedPerson,PlainStage} from './art/person.mjs';
 import {StorytimePerson,timeBody,timeFrame} from './art/storytime.mjs';
 import {CinematicPerson,cinemaBody} from './art/cinematic.mjs';
+import {StorybookPerson,bookBody} from './art/storybook.mjs';
 import {StoryRoom,StoryTable} from './art/story-room.mjs';
 import {BarangayRoom,BarangayStreet,SeasideHouse} from './art/cinematic-homes.mjs';
 import {homesDrawn} from './art/cinematic-rooms.mjs';
@@ -42,15 +43,17 @@ import {crowdElements} from './crowd.mjs';
 import {strangerElements} from './strangers.mjs';
 import {rigPose,liftOf,turned,worldPoint,standard} from './rig.mjs';
 
-export const styles=['Cinematic Cartoon','Storytime Stickman'];
-export const storytime='Storytime Stickman',cinematic='Cinematic Cartoon';
+export const styles=['Cinematic Cartoon','Storytime Stickman','Storybook Cartoon 3D'];
+export const storytime='Storytime Stickman',cinematic='Cinematic Cartoon',storybook='Storybook Cartoon 3D';
 export const isPainted=style=>paintedStyles.includes(style);
 // In the order of `readyPlaces`.
 const homes=[BarangayRoom,BarangayStreet,SeasideHouse,CinemaRoom,CinemaStreet,...homesDrawn,RiceField,BeachShore,CityStreet,MarketStreet,TownPlaza,BarangayCourt,CinemaForest,...publicPlaces];
 /** Rooms and furniture of the painted styles, and the outdoors where a style has its own. `finish` completes a place the story designed. */
 const places={[storytime]:{Room:StoryRoom,Table:StoryTable},[cinematic]:{Room:BarangayRoom,Table:CinemaTable,Seat:CinemaChair,village:BarangayStreet,forest:CinemaForest,school:props=>CinemaRoom({...props,school:true}),Air:CinemaAir,finish:(stage,home,tiles)=>(shapes,parts)=>finishPlace(shapes,{...parts,time:stage.time,effect:stage.effect,home,tiles})}};
+places[storybook]=places[cinematic];
 /** The styles whose people are drawn from what the story says about them. */
-const casts={[storytime]:{Person:StorytimePerson,body:()=>timeBody,frame:timeFrame,head:1,mark:1},[cinematic]:{Person:CinematicPerson,body:cinemaBody,frame:timeFrame,head:1,mark:1,size:.75}};
+const casts={[storytime]:{Person:StorytimePerson,body:()=>timeBody,frame:timeFrame,head:1,mark:1},[cinematic]:{Person:CinematicPerson,body:cinemaBody,frame:timeFrame,head:1,mark:1,size:.75},// Their heads sit higher, a child's with its big hair most of all.
+  [storybook]:{Person:StorybookPerson,body:bookBody,frame:{...timeFrame,head:3.3},head:1,mark:1,size:.62}};
 export const drawsPeople=style=>!!casts[style];
 // shortcut: any other style name is drawn with the plain figure of art/bold-art.mjs. No project can choose it; animals, Storytime's outdoor places and many tests share it. Take the plain people out when those tests use a real style.
 /** How such a person looks: what the story says, a ready-made hairstyle if one was picked, and the colours of an AI design if there is one. */
@@ -112,7 +115,7 @@ const slab=(x,y,w,h,r,c,z)=>jsx(Path,{c,z,cmd:[['M',x-w/2+r,y-h/2],['L',x+w/2-r,
 /** The back of a phone at somebody's ear, over it, with the lower end toward the mouth: a flat smartphone with its cameras. */
 function handset(pose,z){
   const {left,right}=rigPose(pose),{side,color}=pose.call,[x,y]=(side<0?left:right).hand,s=pose.actor.scale,lens=(u,v)=>[jsx(Oval,{x:u,y:v,rx:.05,c:'#7d8897',z:5e-3}),jsx(Oval,{x:u,y:v,rx:.034,c:'#0d1118',z:6e-3})];
-  return jsx('group',{position:[pose.x+x*s,y*s,z],rotation:[0,0,-side*.1],scale:.64*s},
+  return jsx('group',{position:[pose.x+(x-side*(pose.body?.ear?.2:0))*s,y*s,z],rotation:[0,0,-side*.1],scale:(pose.body?.phone??.64)*s},
     slab(0,.13,.55,1.07,.11,'#1a1723',0),slab(0,.13,.44,.96,.07,'#aab2bd',1e-3),slab(0,.13,.4,.92,.055,color,2e-3),
     jsx(Poly,{points:[[.02,.59],[.12,.59],[-.12,-.33],[-.19,-.33],[-.19,-.2]],c:'#ffffff',opacity:.16,z:3e-3}),
     slab(-.07,.44,.19,.25,.05,'#28303c',4e-3),lens(-.07,.505),lens(-.07,.38),jsx(Oval,{x:.075,y:.5,rx:.022,c:'#f3e7b8',z:5e-3}));
@@ -185,14 +188,14 @@ export function buildStage(stage,designs,style,t,seconds,cues,w,h,figures=false,
   const still=[...setDown(things.props,things.models,where,own).props,...objects.map(({object,pose:at})=>({...object,x:at.x??object.x,y:at.y??object.y}))],stillModels=[...things.models,...objects.map(o=>o.model)];
   const isPerson=id=>!heads[designs.characters?.find(c=>c.id===id)?.type];
   const passing={},rests={},met=interact(perform(meal.actors.map(actor=>{
-    const look=lookOf(actor.id),pose={...actorPose(actor,scene,t,designs.movements),...(look?{body:cast.body(look)}:{}),headSize:look?cast.size??cast.mark:1},seat=seated.get(actor.id);
+    const look=lookOf(actor.id),pose={...actorPose(stepOf(style)===1||!look?actor:{...actor,step:stepOf(style)},scene,t,designs.movements),...(look?{body:cast.body(look)}:{}),headSize:look?cast.size??cast.mark:1},seat=seated.get(actor.id);
     // A rider sits with their hips on the seat, wherever the vehicle is.
     if(actor.seated)return {...pose,sitting:1,face:actor.face};
     if(!seat&&pose.sitting>0&&isPerson(actor.id)){const body=pose.body??standard,lift=liftOnto(seatUnder(pose.x,still,stillModels),stillModels,(body.hip-body.sit)*actor.scale);if(lift)return {...pose,actor:{...actor,y:(actor.y??0)+lift*pose.sitting}};}
     return seat?{...pose,x:seat[0],sitting:1,stride:0,movement:null,actor:{...actor,y:seat[1]-1*actor.scale}}:pose;
   }),scene,t),actions,t,{},passing),{holders}=met;
   // Whoever lies there sleeps, unless they say or feel something just then.
-  for(const pose of met.poses)if(pose.lying>.6&&!pose.actor.head&&!['talk','smile','sad','fear','angry','surprised','cry','laugh','think','confused','worried'].some(k=>pose.gesture[k]>.65))pose.blink=1;
+  for(const pose of met.poses)if(pose.lying>.6&&!pose.actor.head&&!['talk','smile','sad','fear','angry','surprised','cry','laugh','think','confused','worried','proud'].some(k=>pose.gesture[k]>.65))pose.blink=1;
   for(const pose of met.poses)if(calls.has(pose.actor.id))pose.phone=calls.get(pose.actor.id);
   const poses=lying?handle(met.poses,actions.filter(a=>opening?.action!==a),t,lying,[...things.models,...objects.map(o=>o.model)],holders,rests):met.poses;
   const placedProps=setDown(things.props.map((prop,i)=>{const holder=holders[stage.props[i].model];return holder?{...prop,holder}:holder===null?{...prop,holder:undefined}:prop}),things.models,where,meal.tables[0]?.cloth?{}:own);

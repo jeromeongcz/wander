@@ -69,9 +69,9 @@ test('words for the newer looks are read, in both languages',()=>{
 });
 test('ready-made looks for women and for men are all different in Storytime Stickman, and turn anyone into that person',()=>{
   const id='x',draw=(n,style=storytime)=>JSON.stringify(flatten(buildStage({environment:'room',effect:'none',camera:'static',shot:'medium',actors:[{id,x:0,face:1,scale:1,color:'#4477aa'}],actions:[],props:[],objects:[],comic:[]},{characters:[],models:[],movements:[],effects:[],cast:[id],looks:{[id]:n}},style,1,4,[],720,1280).nodes));
-  const plain=fem=>readyLooks.filter(l=>!l.gone&&l.look.fem===fem&&!l.look.face).length;assert.deepEqual([plain(false),plain(true)],[30,25]);
+  const plain=fem=>readyLooks.filter(l=>!l.gone&&!l.sheet&&l.look.fem===fem&&!l.look.face).length;assert.deepEqual([plain(false),plain(true)],[30,25]);
   assert.deepEqual(readyLooks.filter(l=>l.gone).map(l=>l.name).sort(),['Dreadlocks','Fluffy hair','Full beard','Layered shag','Mohawk mullet','Quiff','Straw hat','Wolf cut'],'removed from the lists, still drawn for a project that has one');assert.equal(new Set(readyLooks.map(l=>l.name)).size,readyLooks.length);
-  for(const style of [storytime])assert.equal(new Set(readyLooks.map((_,n)=>draw(n+firstReady,style))).size,readyLooks.length,style);
+  for(const style of [storytime])assert.equal(new Set(readyLooks.flatMap((l,n)=>l.sheet?[]:[draw(n+firstReady,style)])).size,readyLooks.filter(l=>!l.sheet).length,style);
   const dressed=lower=>JSON.stringify(flatten(buildStage({environment:'room',effect:'none',camera:'static',shot:'medium',actors:[{id,x:0,face:1,scale:1,color:'#4477aa'}],actions:[],props:[],objects:[],comic:[]},{characters:[],models:[],movements:[],effects:[],cast:[id],people:{[id]:{...storyLook({}),topColor:'#f07b24',top:lower==='dress'?'dress':'tee',lower}},looks:{[id]:firstReady+9}},storytime,1,4,[],720,1280).nodes));
   assert.equal(dressed('dress'),dressed('trousers'),'a man does not keep a dress');
   // A project that goes back to another style still draws somebody.

@@ -25,7 +25,7 @@ const CURLS=[[-.98,.12,.33],[-1.02,-.3,.36],[-.8,-.72,.38],[-.4,-1,.4],[.08,-1.0
 const strands={side:['M-.9 -.22 C-.7 -.6 -.3 -.85 .08 -.9','M-.78 -.42 C-.55 -.74 -.25 -.92 .1 -.97','M.24 -.94 C.56 -.88 .8 -.62 .92 -.27','M.24 -.86 C.5 -.78 .74 -.55 .88 -.22'],spikes:['M-.7 -.52 C-.66 -.75 -.5 -.92 -.3 -1.02','M-.3 -.62 C-.28 -.78 -.16 -.94 0 -1.03','M.14 -.62 C.14 -.76 .18 -.92 .26 -1.03','M.5 -.58 C.56 -.72 .52 -.86 .46 -.98','M.78 -.45 C.8 -.6 .74 -.74 .64 -.88']};
 const hairFill=c=>L(-.4,-1.2,.5,1,[0,light(c,.17)],[.5,c],[1,dark(c,.45)]),shineOf=look=>blend(look.hair,'#ffffff',look.old?.55:.34);
 const curls=(list,look)=>list.map(([x,y,r])=>[E(x,y,r,r*.95,hairFill(look.hair),INK,W*.9),P(`M${(x-r*.5).toFixed(3)} ${(y-r*.12).toFixed(3)} q${(r*.45).toFixed(3)} ${(-r*.55).toFixed(3)} ${(r*.95).toFixed(3)} 0`,undefined,shineOf(look),.024)]);
-function back(look,sway){
+export function hairBack(look,sway){
   const h=hairFill(look.hair),s=shineOf(look),x=(sway*1).toFixed(3),cut=cuts[look.cut];
   if(cut)return [cut.back.map(d=>P(d,hairFill(cutColors(cut,look.hair,look.topColor).back),INK,W)),(cut.balls??[]).map(([x,y,a,b])=>E(n(x+sway*Math.max(0,y)),y,a,b,h,INK,W*.9)),(cut.ties??[]).map(([x,y])=>E(n(x+sway*y),y,.13,.08,TIE,INK,W*.6))];
   switch(look.cut){
@@ -38,7 +38,7 @@ function back(look,sway){
     default:return [E(-.1,-1.16,.37,.33,h,INK,W),P('M-.36 -1.2 Q-.12 -1.42 .12 -1.2 M-.3 -1.1 Q-.12 -1.28 .05 -1.1',undefined,s,.024),P(CAP,h,INK,W)];
   }
 }
-function front(look){
+export function hairFront(look){
   const h=hairFill(look.hair),s=shineOf(look),shine=d=>P(d,undefined,'#ffffff',.05,.62),cut=cuts[look.cut];
   if(cut){const c=cutColors(cut,look.hair,look.topColor).front;return [cut.front.map(d=>P(d,hairFill(c),INK,W)),cut.shine.map(d=>P(d,undefined,c===look.hair?s:light(c,.4),.03,.8)),cut.band&&[P(cut.band,undefined,INK,.2),P(cut.band,undefined,look.topColor??TIE,.12)],cut.bloom&&petals(cut.bloom).map(([x,y,r,c])=>E(n(x),n(y),r,r,c,INK,W*.55)),(cut.stray??[]).map(d=>P(d,undefined,INK,.03))];}
   switch(look.cut){
@@ -126,8 +126,8 @@ const HEAD_GLOW=c=>({q:[-.28,-.34,1.32,-.05,-.05],c:[[0,light(c,.24)],[.55,c],[1
 function head(look,pose,behind){
   const sway=-.1*pose.stride*pose.face-.035*Math.sin(pose.t*2.1+(pose.actor.seed??1)),skin=HEAD_GLOW(look.skin),own=headOf(look.head);
   const skull=f=>own?P(own.d,f,INK,W):E(0,0,1,.97,f,INK,W),hair=g=>own?{m:[own.fit[0],0,0,own.fit[1],0,own.fit[2]],g}:g,wide=own?own.edge(.12)-.02:.98,lobe=own?own.edge(.34):1,shown=g=>own?{m:[own.face,0,0,1,0,0],g}:g;
-  if(behind)return [hair(back(look,sway)),skull(['bald','mohawk'].includes(look.cut)?skin:hairFill(cuts[look.cut]?cutColors(cuts[look.cut],look.hair,look.topColor).front:look.hair)),!['bald','mohawk'].includes(look.cut)&&P('M-.7 -.4 Q-.3 -.8 .3 -.78 M-.6 0 Q-.4 .5 -.3 .7 M.5 -.3 Q.7 .2 .5 .6',undefined,shineOf(look),.024,.7)];
-  return [hair(back(look,sway)),E(-wide,.12,.13,.17,look.skin,INK,W),E(wide,.12,.13,.17,dark(look.skin,.15),INK,W),look.fem&&!look.child&&look.cut!=='headscarf'&&[-1,1].map(s=>E(s*lobe,.34,.065,.065,look.old?'#fffaf0':'#f3c04a',INK,.02)),skull(skin),shown(look.face==='comic'?comicFace(look,pose):face(look,pose)),hair(front(look))];
+  if(behind)return [hair(hairBack(look,sway)),skull(['bald','mohawk'].includes(look.cut)?skin:hairFill(cuts[look.cut]?cutColors(cuts[look.cut],look.hair,look.topColor).front:look.hair)),!['bald','mohawk'].includes(look.cut)&&P('M-.7 -.4 Q-.3 -.8 .3 -.78 M-.6 0 Q-.4 .5 -.3 .7 M.5 -.3 Q.7 .2 .5 .6',undefined,shineOf(look),.024,.7)];
+  return [hair(hairBack(look,sway)),E(-wide,.12,.13,.17,look.skin,INK,W),E(wide,.12,.13,.17,dark(look.skin,.15),INK,W),look.fem&&!look.child&&look.cut!=='headscarf'&&[-1,1].map(s=>E(s*lobe,.34,.065,.065,look.old?'#fffaf0':'#f3c04a',INK,.02)),skull(skin),shown(look.face==='comic'?comicFace(look,pose):face(look,pose)),hair(hairFront(look))];
 }
 
 export const cloth={flower:c=>({p:'flower',a:'#fff0b8',b:'#ffd3ec',size:.62}),stripe:()=>({p:'stripe',a:'#fff3e0',size:.44}),dots:()=>({p:'dots',a:'#fff3e0',size:.36}),check:()=>({p:'check',a:'#fff3e0',size:.34}),plaid:c=>({p:'plaid',a:light(c,.5),b:dark(c,.4),size:.6})};
