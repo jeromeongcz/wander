@@ -1,3 +1,13 @@
+## 2026-12-27: Teenagers, grandparents and a little girl in Storybook Cartoon 3D (merged 2026-12-27)
+
+- Five new people after the user's two sheets: a teenage boy, a teenage girl, a grandfather, a grandmother and a little girl. Each is drawn in code from the front, both sides and the back, on the same rig as the family.
+- They can be chosen under the tab Storybook characters in Assets and in References. A story gets them by age: 13 to 19, old, or a girl up to 12. Hair and clothes that the story describes stay as described.
+- Shoulders and arms were redrawn for all eight people, the family too, at the user's request. The shoulder slopes from the collar into the sleeve, the arm turns around a joint under the sleeve, and the hands are smaller. An arm has the same length and width in every view. From the side there is a near arm and a far arm, one before and one behind the body.
+- Ponytails hang from the middle of the nape, before the clothes and the arms from behind: the teenage girl's, and the mother's low ponytail and braided low ponytail. From the front the neck and head hide them. The mother's side bun stays where the user approved it.
+- A dress no longer opens at the waist when somebody sits.
+- `node scripts/storybook-rig.mjs` checks all eight people in 54 poses each. It no longer counts the background between a raised arm and the head as a hole.
+- Tests: `tests/storybook-cartoon.test.mjs`, `tests/storybook-rig.test.mjs`.
+
 ## 2026-12-27: Storybook Cartoon 3D can be chosen (merged 2026-12-27)
 
 - The user approved the look of father, mother and child. The app's own people are now drawn with those parts, and the style is the third one in Creative Studio, Scene Production and Assets. Cinematic Cartoon stays the default.

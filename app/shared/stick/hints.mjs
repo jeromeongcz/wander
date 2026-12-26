@@ -1,5 +1,6 @@
 import {characterGender} from '../gender.mjs';
 import {inEnglish} from '../filipino.mjs';
+import {kindOf,people as drawn} from './bookrig/people.mjs';
 /** What a character's description says about the stock figure drawn until they have a design of their own: hair, hair colour and trousers. */
 const hairColors=[[/\bdark brown\b/,'#3b271d'],[/\b(gr[ae]y|silver)/,'#8a8790'],[/\bwhite\b/,'#d8d5da'],[/\bblond/,'#d9b45f'],[/\b(red|auburn|ginger|copper)/,'#8a4a24'],[/\bbrown\b/,'#5a3b2a'],[/\bblack\b/,'#1d1a22']];
 const styles=[[/\bbuns?\b|\bchignon/,'bun'],[/ponytail|pigtail|\bbraid/,'ponytail'],[/\blong\b|shoulder|waist/,'long'],[/\bshort\b|\bbald|cropped|crew cut|buzz/,'short']];
@@ -45,7 +46,7 @@ export function storyLook(character,place=0){
   const f=character?.identity?.fields??{},read=k=>inEnglish(f[k]).toLowerCase(),told=inEnglish(character?.description).toLowerCase(),hairText=read('Hair'),clothes=read('Clothing'),faceText=read('Facial characteristics'),bodyText=read('Physical appearance'),all=[told,faceText,bodyText,hairText,clothes].join('. ').toLowerCase();
   const gender=characterGender(character),fem=gender==='female',seen=describedLook(character),{style}=seen;
   const ageText=read('Age')+' '+told+' '+inEnglish(character?.name).toLowerCase(),years=Number(/\b(\d{1,2})\s*(?:s\b|years?|$|\D)/.exec(read('Age'))?.[1]);
-  const decade=/(late|early|mid)?[- ]*\b([1-9])0s/.exec(read('Age')),age=decade?Number(decade[2])*10+({late:7,mid:5}[decade[1]]??2):Number.isFinite(years)?years:/elderly|\bold (wo)?man|grand(mother|father|ma|pa)|\blol[ao]\b/.test(ageText)?68:/\b(child|kid|boy|girl|toddler)\b/.test(ageText)?9:30;
+  const decade=/(late|early|mid)?[- ]*\b([1-9])0s/.exec(read('Age')),age=decade?Number(decade[2])*10+({late:7,mid:5}[decade[1]]??2):Number.isFinite(years)?years:/elderly|\bold (wo)?man|grand(mother|father|ma|pa)|\blol[ao]\b/.test(ageText)?68:/\bteen|\bbinatilyo|\bdalagita|\btinedyer/.test(ageText)?16:/\b(child|kid|boy|girl|toddler)\b/.test(ageText)?9:30;
   const curly=/curl|afro|frizz|wav|kulot/.test(hairText),bald=/\bbald|shaved head|no hair/.test(hairText);
   const plain=fem?['long','bob','bun','ponytail'][place%4]:'messy';
   const short=/comb[^,.;]*side|side[- ]part/.test(hairText)?'side':/crew|buzz|cropp/.test(hairText)?'crew':'messy';
@@ -56,7 +57,7 @@ export function storyLook(character,place=0){
   const {pattern,...worn}=garments(clothes,fem),shoeText=clause(clothes,shoes);
   // "No beard or moustache" names both and means neither.
   const present=all.replace(/\b(no|without)\b(?:(?! but )[^,.;])*/g,''),has=word=>word.test(present)&&!/no facial hair|clean-shaven/.test(all);
-  return {fem,old:age>=55,child:age<=12,cut,hair:seen.hair??['#231e2a','#4a2f22','#2b2233','#6b3f24'][place%4],skin:first(clause(faceText+','+bodyText,/skin|complexion/),skins)??'#e3b48c',
+  return {fem,old:age>=55,child:age<=12,...(age>12&&age<20?{teen:true}:{}),cut,hair:seen.hair??['#231e2a','#4a2f22','#2b2233','#6b3f24'][place%4],skin:first(clause(faceText+','+bodyText,/skin|complexion/),skins)??'#e3b48c',
     build:/stocky|heavy|plump|chubby|\bfat\b|large|round body/.test(bodyText)?1.17:/broad|muscular|strong/.test(bodyText)?1.1:/slim|thin|slender|petite|lean/.test(bodyText)?.96:1.02,
     ...worn,lowerColor:worn.lowerColor??['#2b4170','#474b55','#5a4636','#3f5a4a'][place%4],
     shoe:first(shoeText,dyes)??(fem?'#3a3038':'#6f4a30'),mole:/\bmole\b/.test(present),glasses:/glasses|spectacles/.test(present),beard:has(/\bbeard/),moustache:has(/moustache|mustache|bigote/),
@@ -75,13 +76,24 @@ function cinematicPeople(characters){
   }
   return people;
 }
-/** Storybook Cartoon 3D draws them the same way, in slippers unless the story gives them shoes. */
+/** Storybook Cartoon 3D draws them the same way, in slippers unless the story gives them shoes. Teenagers, grandparents and little girls have a drawing of their own: its hair and clothes are used where the story does not say, its colours for the first of each. */
 function storybookPeople(characters){
-  const people=cinematicPeople(characters);
+  const people=cinematicPeople(characters),met=new Set();
   for(const c of characters??[]){
     const look=people[c.identity?.id];if(!look)continue;
     const words=[c.description,...Object.values(c.identity.fields??{})].filter(v=>typeof v==='string').join('. '),told=kept((words+'. '+inEnglish(words)).toLowerCase());
     look.slippers=/slippers?|sandals?|flip[- ]?flops?|barefoot/.test(told)||look.top!=='coat'&&!/\b(shoes?|boots?|sneakers?|heels?)\b/.test(told);
+    const kind=kindOf(look),own=drawn[kind]?.look;if(!own)continue;
+    const f=c.identity.fields??{},hair=inEnglish(f.Hair).toLowerCase(),clothes=kept(inEnglish(f.Clothing).toLowerCase()),{style,hair:dyed}=describedLook(c),first=!met.has(kind);met.add(kind);
+    const plain=!detailed.test(hair)&&!style||/ponytail|pigtail/.test(hair)&&own.cut==='ponytail'||style==='bun'&&own.cut==='bun'||style==='short'&&kind==='teenboy'&&!detailed.test(hair);
+    // Hair that is getting thin is the grandfather's own; a bald man stays bald.
+    if(look.cut!=='headscarf'&&!/hat$|beanie|cap/.test(look.cut)&&(plain&&look.cut!=='bald'||kind==='lolo'&&(/balding|thinning|receding/.test(hair)||style==='short'&&look.cut!=='bald'&&!detailed.test(hair))))Object.assign(look,{cut:own.cut,book:own.book});
+    if(look.old&&!dyed)look.hair=own.hair;
+    if(kind==='lolo'&&!/beard|shaven?\b|moustache|mustache|facial hair|balbas|bigote/.test(told))Object.assign(look,{beard:false,moustache:true});
+    if(!tops.test(clothes)){
+      const legs=lowers.test(clothes);
+      Object.assign(look,{top:legs&&own.top==='dress'?'tee':own.top,long:false,...(first?{topColor:own.topColor}:{}),...(legs?{}:{lower:own.lower,...(first?{lowerColor:own.lowerColor}:{})})});
+    }
   }
   return people;
 }

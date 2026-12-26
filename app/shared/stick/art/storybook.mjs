@@ -1,24 +1,25 @@
 /** Storybook Cartoon 3D people: the parts of the rig the owner approved, hung on the skeleton every figure moves on.
- * Somebody in a story is the father, the mother or the child of the rig in clothes and colours of their own. */
+ * Somebody in a story is one of the people of the rig in clothes and colours of their own. */
 import {jsx} from './runtime.mjs';
 import {rigPose} from '../rig.mjs';
 import {kneeFor,mix} from '../motion.mjs';
 import {blend} from '../paint.mjs';
 import {cloth,printed} from './storytime.mjs';
 import {storybookHead,headUnits} from './storybook-head.mjs';
-import {FAMILY,armParts,busyHand,foot,legParts,neck,pelvis,skirt,torso} from '../bookrig/family.mjs';
+import {FAMILY,armParts,busyHand,foot,legParts,neck,pelvis,skirt,skirtSpan,torso} from '../bookrig/family.mjs';
 import {eyesOver} from '../bookrig/heads.mjs';
+import {kindOf} from '../bookrig/people.mjs';
 
-const kindOf=look=>look.child?'child':look.fem?'mother':'father',n=v=>+v.toFixed(3),at=(p,q,t)=>[mix(p[0],q[0],t),mix(p[1],q[1],t)];
+const n=v=>+v.toFixed(3),at=(p,q,t)=>[mix(p[0],q[0],t),mix(p[1],q[1],t)];
 /** Units of the rig to one of the scene. A child is drawn at .75 of an adult, and is .78 of the father in the family picture. */
-const UNIT={father:244.5,mother:244.5,child:183.3},GROUND=.165;
+const UNIT=id=>['child','girl'].includes(id)?183.3:244.5,GROUND=.165;
 /** How far the hips are over the knees of somebody who sits. */
 const LAP={father:40,mother:36,child:30};
-const measures=Object.fromEntries(Object.entries(FAMILY).map(([who,p])=>{
-  const u=UNIT[who],h=v=>n(v/u),hip=h(p.hip);
-  return [who,{hip,shoulder:h(p.shoulder),head:n((p.chin+eyesOver(who))/u),neck:h(p.x.shoulder),narrow:.02,swing:.42,runs:1.45,pace:.7,arm:p.arm.map(h),
+const measures=Object.fromEntries(Object.entries(FAMILY).map(([id,p])=>{
+  const u=UNIT(id),who=p.who,h=v=>n(v/u),hip=h(p.hip);
+  return [id,{hip,shoulder:h(p.shoulder),head:n((p.chin+eyesOver(id))/u),neck:h(p.x.shoulder),narrow:.02,swing:.42,runs:1.45,pace:.7,arm:p.arm.map(h),
     // The skeleton puts the foot .165 over the ground; the ankle of the rig is a little higher.
-    leg:[h(p.hip-p.knee),n((p.knee-p.ankle)/u+p.ankle/u-GROUND+.03)],sit:n(hip-h(p.ankle+(p.knee-p.ankle)*.985+LAP[who])),lap:true,lapAt:[h(p.x.hip*1.5),.04],ear:1,phone:.5,meet:.5,rest:who==='mother'?[.16,.12]:who==='child'?[.19,.17]:[.1,.08],wave:2.45}];
+    leg:[h(p.hip-p.knee),n((p.knee-p.ankle)/u+p.ankle/u-GROUND+.03)],sit:n(hip-h(p.ankle+(p.knee-p.ankle)*.985+LAP[who])),lap:true,lapAt:[h(p.x.hip*1.5),.04],ear:1,phone:.5,meet:.5,rest:p.spread.map(v=>n(Math.max(1,v)*Math.PI/180+.01)),wave:2.45}];
 }));
 export const bookBody=look=>look.build>1.05||look.build<1&&!look.child?{...measures[kindOf(look)],neck:n(measures[kindOf(look)].neck*look.build)}:measures[kindOf(look)];
 
@@ -28,9 +29,9 @@ const hang=([x,y],[u,v],items)=>{const l=Math.hypot(u-x,v-y)||1,c=(v-y)/l,s=(u-x
 const patternOf=look=>{const p=look.pattern&&cloth[look.pattern]?.(look.topColor);return p&&{...p,size:p.size*240};};
 /** The measures and clothes of somebody, for the drawings of the rig. */
 function dressed(look){
-  const who=kindOf(look),p=FAMILY[who],wide=mix(1,look.build??1,.8),r=Object.fromEntries(Object.entries(p.r).map(([k,v])=>[k,v*(k==='shoulder'||k==='hip'?look.build??1:wide)])),top=look.top==='dress'||look.lower==='dress'?'dress':look.top==='coat'?'coat':look.top==='blouse'?look.fem?'slit':'shirt':'round',topColor=look.topColor;
-  return {...p,r,bare:p.bare.map(v=>v*wide),pants:p.pants.map(v=>v*wide),garment:top,lower:top==='dress'?'dress':look.lower,sleeve:look.long||top==='coat'?'long':top==='shirt'?'rolled':'short',
-    top:topColor,low:top==='dress'?topColor:look.lowerColor,cuff:who==='father'&&topColor==='#7d7f8c'?p.cuff:undefined,skin:look.skin,shoe:look.shoe,slippers:look.slippers!==false,pattern:patternOf(look),
+  const p=FAMILY[kindOf(look)],who=p.who,wide=mix(1,look.build??1,.8),r=Object.fromEntries(Object.entries(p.r).map(([k,v])=>[k,v*(k==='shoulder'||k==='hip'?look.build??1:wide)])),top=look.top==='dress'||look.lower==='dress'?'dress':look.top==='coat'?'coat':look.top==='blouse'?look.fem&&!p.id?'slit':'shirt':'round',topColor=look.topColor;
+  return {...p,r,bare:p.bare.map(v=>v*wide),pants:p.pants.map(v=>v*wide),garment:top,lower:top==='dress'?'dress':look.lower,sleeve:look.long||top==='coat'?'long':top==='shirt'&&!p.id?'rolled':'short',
+    top:topColor,low:top==='dress'?topColor:look.lowerColor,cuff:who==='father'&&!p.id&&topColor==='#7d7f8c'?p.cuff:undefined,skin:look.skin,shoe:look.shoe,slippers:look.slippers!==false,pattern:patternOf(look),
     print:look.print&&{m:[who==='father'?150:who==='mother'?100:88,0,0,who==='father'?190:who==='mother'?130:116,0,who==='father'?-116:who==='mother'?-66:-62],g:look.print.map(q=>printed(q,.42,.2))}};
 }
 /** How far a skirt seen from the side is pushed out, by height over the ground: around the legs, and straight down from where they reach furthest. */
@@ -51,7 +52,7 @@ function arm(p,view,s,{shoulder,elbow,hand},kind){
 export function StorybookPerson({poseState,look:given,z=.8}){
   // Seen from the side: walking, running, kneeling, bending down, and reaching out for something or someone.
   const {reach:to}=poseState,own=poseState.body??bookBody(given),behind=poseState.actor.view==='back',aside=!behind&&!(poseState.lying>0)&&!(poseState.sitting>.2)&&(poseState.actor.view==='side'||poseState.stride>.35||poseState.kneeling>.5||!poseState.counter&&(poseState.stoop>.35||to?.weight>.5&&!to.both&&!to.joins&&!to.head&&!to.onHand&&Math.abs(to.x)>.75));
-  const pose=rigPose({...poseState,...(aside?{body:{...own,neck:own.narrow,rest:[-.05,-.05]}}:{})}),{x,scale,head,bodyS,nod,stride,sitting,kneeling,actor}=pose,look={...given,topColor:given.topColor??pose.shirt,skin:blend(given.skin,'#f59a45',.4)},p=dressed(look),who=p.who,U=UNIT[who],d=pose.face<0?-1:1,view=behind?'back':aside?d>0?'right':'left':'front',f=view==='left'?-1:1;
+  const pose=rigPose({...poseState,...(aside?{body:{...own,neck:own.narrow,rest:[-.05,-.05]}}:{})}),{x,scale,head,bodyS,nod,stride,sitting,kneeling,actor}=pose,look={...given,topColor:given.topColor??pose.shirt,skin:blend(given.skin,'#f59a45',.4)},p=dressed(look),who=p.who,own_=p.id??who,U=UNIT(own_),d=pose.face<0?-1:1,view=behind?'back':aside?d>0?'right':'left':'front',f=view==='left'?-1:1;
   const big=q=>[q[0]*U,-q[1]*U],still=(1-Math.min(1,stride*3))*[sitting,kneeling,poseState.stoop,poseState.lying,poseState.hop].reduce((k,v)=>k*(1-Math.min(1,v??0)),1);
   // ---- legs: from the hips of the rig to its ankles
   const long=[p.hip-p.knee,p.knee-p.ankle],total=long[0]+long[1],lift=p.ankle-GROUND*U,feet=[pose.p1,pose.p2].map((q,i)=>{
@@ -84,19 +85,19 @@ export function StorybookPerson({poseState,look:given,z=.8}){
   // ---- the skirt hangs from the hips; it is shorter in the picture when the hips come down
   let gownItems=null;
   if(gown){
-    const sway=(-.09*stride*d+.014*Math.sin(pose.t*2.1)*d+.06*Math.sin(pose.gait)*stride)*U,floor=who==='child'?60:34,top=p.hip,hem=who==='child'?168:152,room=Math.min(1,Math.max(.12,(hipY-floor)/(top-hem))),drop=v=>v<top?top+(v-top)*room:v;
+    const sway=(-.09*stride*d+.014*Math.sin(pose.t*2.1)*d+.06*Math.sin(pose.gait)*stride)*U,floor=who==='child'?60:34,top=p.hip,hem=p.skirt?.hem??(who==='child'?168:152),snug=p.skirt?(p.x.hip+p.r.hip)/90:who==='child'?.86:1,room=Math.min(1,Math.max(.12,(hipY-floor)/(top-hem))),drop=v=>v<top?top+(v-top)*room:v;
     if(sitting>.55&&!aside){
-      const push=(legs[0][1][0]+legs[1][1][0])/2-pose.torsoX*U,k=who==='child'?.86:1;
-      gownItems={m:[k*build,0,0,k,n(pose.torsoX*U+push*.5),n(-hipY)],g:[{m:[1,0,n(push/200),1,0,0],g:skirt(p,'front','sit')}]};
+      const push=(legs[0][1][0]+legs[1][1][0])/2-pose.torsoX*U;
+      gownItems={m:[build,0,0,1,n(pose.torsoX*U+push*.5),n(-hipY)],g:[{m:[1,0,n(push/200),1,0,0],g:skirt(p,'front','sit')}]};
     }else if(aside){
-      const [ahead,back]=aroundLegs(p,legs.map(l=>l.map(([u,v])=>[(u-pose.torsoX*U)*f,v])),hipY),edge=[[534,60,60],[400,76,80],[300,84,88],[220,92,98],[150,104,106]],own=(v,j)=>{let i=0;while(i<3&&v<edge[i+1][0])i++;const a=edge[i],b=edge[i+1];return mix(a[j],b[j],Math.max(0,Math.min(1,(a[0]-v)/(a[0]-b[0]))));},s=who==='child'?.86:1,flow=f*sway;
+      const [ahead,back]=aroundLegs(p,legs.map(l=>l.map(([u,v])=>[(u-pose.torsoX*U)*f,v])),hipY),edge=[[534,60,60],[400,76,80],[300,84,88],[220,92,98],[150,104,106]],own=(h,j)=>{const span=p.skirt&&skirtSpan(p,true),q=span&&(span.top-h)/(span.top-span.hem),v=span?534-382*q:h;let i=0;while(i<3&&v<edge[i+1][0])i++;const a=edge[i],b=edge[i+1];return mix(a[j],b[j],Math.max(0,Math.min(1,(a[0]-v)/(a[0]-b[0]))))*(span?mix(span.a,span.b,Math.max(0,Math.min(1,q))):1);},s=!p.skirt&&who==='child'?.86:1,flow=f*sway;
       gownItems={m:[1,0,0,1,n(pose.torsoX*U),n(-hipY)],g:skirt(p,view,'stand',([u,v])=>{
         const t=Math.max(0,Math.min(1,(top-v)/(top-hem))),w=drop(v),y=hipY+(w-top),a=own(v,1)*s,b=own(v,2)*s,soft=Math.min(1,t*7),A=Math.max(a,mix(a,ahead(y),soft)),B=Math.max(b,mix(b,back(y),soft)),q=(u+b)/(a+b);
         return [mix(-B,A,q)+flow*t,w];})};
     }else gownItems={m:[build,0,0,1,n(pose.torsoX*U),n(-hipY)],g:skirt(p,view,'stand',([u,v])=>[u+sway*Math.max(0,(top-v)/(top-hem)),drop(v)])};
   }
   // ---- the head turns on the neck
-  const turn=nod*.8+bodyS+(actor.seed%2?.03:-.03)*(1-stride)*(1-pose.lying)*(1-(poseState.call?.k??0))-.07*(pose.gesture.proud??0)*-d,E=p.chin+eyesOver(who)-p.neckTop,[hx,hy]=big(head),lean=v=>[-Math.sin(v)*E,-Math.cos(v)*E],[u0,v0]=lean(bodyS),[u1,v1]=lean(turn),spot=[hx+u1-u0+(aside?2*f:0),hy+v1-v0-down],hu=headUnits(look),face=storybookHead(look,{...pose,actor,acting:poseState.acting,profile:aside},behind),headAt=items=>({m:[n(hu*Math.cos(turn)),n(-hu*Math.sin(turn)),n(hu*Math.sin(turn)),n(hu*Math.cos(turn)),n(spot[0]),n(spot[1])],g:items});
+  const turn=nod*.8+bodyS+(actor.seed%2?.03:-.03)*(1-stride)*(1-pose.lying)*(1-(poseState.call?.k??0))-.07*(pose.gesture.proud??0)*-d,E=p.chin+eyesOver(own_)-p.neckTop,[hx,hy]=big(head),lean=v=>[-Math.sin(v)*E,-Math.cos(v)*E],[u0,v0]=lean(bodyS),[u1,v1]=lean(turn),spot=[hx+u1-u0+(aside?2*f:0),hy+v1-v0-down],hu=headUnits(look),face=storybookHead(look,{...pose,actor,acting:poseState.acting,profile:aside},behind),headAt=items=>({m:[n(hu*Math.cos(turn)),n(-hu*Math.sin(turn)),n(hu*Math.sin(turn)),n(hu*Math.cos(turn)),n(spot[0]),n(spot[1])],g:items});
   const rig=(items,level_)=>art([{m:[n6(1/U),0,0,n6(1/U),0,0],g:items}],level_);
   return jsx('group',{position:[x,0,z],scale},
     art([{e:[0,-.03,.7*build,.1],f:{q:[0,-.03,.7],c:[[0,'#1a0a10',.45],[1,'#1a0a10',0]]}}],-.02),

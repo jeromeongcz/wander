@@ -5,7 +5,9 @@ import {mix} from '../motion.mjs';
 import {cuts,cutColors,TIE} from './cuts.mjs';
 import {hairBack,hairFront} from './storytime.mjs';
 import {headOf} from '../heads.mjs';
-import {HEADS,headParts,eyesOver,sideFace,sidePoint} from '../bookrig/heads.mjs';
+import {HEADS,headParts,eyesOver,sideFace,sidePoint,stacheOf} from '../bookrig/heads.mjs';
+import {kindOf,people} from '../bookrig/people.mjs';
+import {map} from '../bookrig/shapes.mjs';
 import {wigs,wigParts} from '../bookrig/wigs.mjs';
 
 const INK='#1b0f0a',INKED=.058,GOLD='#f7a94a',n=v=>+v.toFixed(3),clamp=(v,a=0,b=1)=>Math.max(a,Math.min(b,v));
@@ -14,12 +16,24 @@ const L=(x1,y1,x2,y2,...c)=>({l:[x1,y1,x2,y2],c}),glow=(x,y,r,c,a)=>E(x,y,r,r,{q
 
 /** `w`: half the width of the face. An eye is given by its place, half width and half height; a brow by its place, length and thickness; an ear by its place and size. `side`: the front of the eye and of the lips. */
 const kin=(who,o,eye,mouth)=>{const p=q=>{const [x,y]=sidePoint(who,q);return [x/o.u,(y+eyesOver(who))/o.u];};return {who,...o,side:{eye:p(eye),size:eye.slice(2).map(v=>v/o.k),mouth:p(mouth)}};};
-const KIN={
-  man:kin('father',{u:87,k:228,w:.684,eye:[.368,.175,.18],pupil:[.108,.134],brow:[-.405,.395,.12],nose:.265,mouth:.53,ear:[.83,.25,.18,.25]},[1118,427,54,36,10.5,28],[1167,546]),
-  woman:kin('mother',{u:80,k:203,w:.79,eye:[.424,.187,.202],pupil:[.122,.152],brow:[-.46,.39,.09],nose:.33,mouth:.62,ear:[.89,.3,.175,.265]},[1126,1242,52,35,10,27],[1169,1362]),
-  child:kin('child',{u:72.5,k:195,w:.82,eye:[.44,.213,.238],pupil:[.137,.173],brow:[-.5,.4,.105],nose:.315,mouth:.58,ear:[.95,.31,.2,.28]},[1168,2131,68,42,12,32],[1209,2251])
+/** The same, measured from the head itself. */
+const kinFrom=id=>{
+  const h=HEADS[id],u=+((h.chin-h.eye)*h.k/1.01).toFixed(1),s=v=>v*h.k/u,[[ex,rx,ry,,pr,ps]]=h.eyes,q=h.brow.match(/-?\d+/g).map(Number),xs=q.filter((_,i)=>!(i%2)),ys=q.filter((_,i)=>i%2),face=h.face.match(/-?\d+/g).map(Number).filter((_,i)=>!(i%2));
+  return kin(id,{u,k:u/h.k,w:s((Math.max(...face)-Math.min(...face))/2),eye:[s(h.x-ex),s(rx),s(ry)],pupil:[s(pr),s(ps)],brow:[s((Math.min(...ys)+Math.max(...ys))/2-h.eye)-.04,s(Math.max(...xs)-Math.min(...xs)),h.browed],nose:s(h.nose[0]-h.eye),wide:s(h.nose[1]*28)/.122,mouth:s(+h.mouth.match(/-?\d+/g)[1]+9-h.eye)},h.side.eye,h.side.mouth.match(/-?\d+/g).slice(-2).map(Number));
 };
-const kinOf=look=>look.child?KIN.child:look.fem?KIN.woman:KIN.man;
+export const KIN={
+  father:kin('father',{u:87,k:228,w:.684,eye:[.368,.175,.18],pupil:[.108,.134],brow:[-.405,.395,.12],nose:.265,mouth:.53,ear:[.83,.25,.18,.25]},[1118,427,54,36,10.5,28],[1167,546]),
+  mother:kin('mother',{u:80,k:203,w:.79,eye:[.424,.187,.202],pupil:[.122,.152],brow:[-.46,.39,.09],nose:.33,mouth:.62,ear:[.89,.3,.175,.265]},[1126,1242,52,35,10,27],[1169,1362]),
+  child:kin('child',{u:72.5,k:195,w:.82,eye:[.44,.213,.238],pupil:[.137,.173],brow:[-.5,.4,.105],nose:.315,mouth:.58,ear:[.95,.31,.2,.28]},[1168,2131,68,42,12,32],[1209,2251]),
+  ...Object.fromEntries(Object.keys(people).map(id=>[id,kinFrom(id)]))
+};
+const kinOf=look=>KIN[kindOf(look)];
+/** Wrinkles and moustache of a head of its own, over a face around the middle of the eyes. */
+function aged(look,kin,side){
+  const h=HEADS[kin.who],v=side?h.side:h,k=h.k/kin.u,at=side?([x,y])=>{const [a,b]=sidePoint(kin.who,[x,y]);return [a/kin.u,(b+eyesOver(kin.who))/kin.u];}:([x,y])=>[(x-h.x)*k,(y-h.eye)*k],on=d=>map(d,(x,y)=>at([x,y]).map(q=>q*100)),line=d=>P(d,undefined,blend(look.skin,'#8a3512',.6),4*k*100,.75),mirror={m:[-1,0,0,1,0,0]};
+  return {m:[.01,0,0,.01,0,0],g:[h.folds&&[v.lines&&line(on(v.lines)),line(on(v.folds)),!side&&{...mirror,g:[line(on(v.folds))]},v.wing&&line(on(v.wing))]]};
+}
+const whiskers=(look,kin,side)=>{const h=HEADS[kin.who],v=side?h.side:h;if(!v.stache||look.beard||!look.moustache)return null;const k=h.k/kin.u,on=d=>map(d,(x,y)=>{if(!side)return [(x-h.x)*k*100,(y-h.eye)*k*100];const [a,b]=sidePoint(kin.who,[x,y]);return [a/kin.u*100,(b+eyesOver(kin.who))/kin.u*100];});return {m:[.01,0,0,.01,0,0],g:stacheOf(on(v.stache),on(v.hairs),4.6,light(look.hair,.5))};};
 /** Lays drawing units over the head. */
 const over=(k,[x,y],wide=1)=>[+(wide/k).toFixed(6),0,0,+(1/k).toFixed(6),n(-x*wide/k),n(-y/k)];
 /** Hair in the light: the edge at the upper left is gold, the strands are a little lighter than the hair. */
@@ -37,7 +51,7 @@ function rigHead(look,kin,view){
   if(wigOf(look)){
     // Fitted to the width of this face and to its crown.
     const id=wigOf(look),w=wigs[id].who,H=HEADS[w],K=H.k,q=Object.values(KIN).find(v=>v.who===w),crown=v=>(v.ys[0][1]-v.eye)*v.k,k=kin.w*kin.u/(q.w*q.u),top=(crown(HEADS[who])-crown(H)*k)/kin.u,parts=wigParts(id,view,5.2/K,{hair:look.hair,old:look.old}).map(p=>({...p,items:{m:[k*K/kin.u,0,0,k*K/kin.u,0,top+k*eyesOver(w)/kin.u],g:p.items}}));
-    return {skin:get(mine,p=>p.name==='head'),back:get(parts,p=>p.layer==='back'),front:get(parts,p=>p.layer!=='back'),ears:get(mine,p=>/^ears?$/.test(p.name)),covers:w==='mother'&&!wigs[id].ears,tucked:w!=='mother'||!wigs[id].ears};
+    return {skin:get(mine,p=>p.name==='head'),back:get(parts,p=>p.layer==='back'),front:get(parts,p=>p.layer!=='back'),ears:get(mine,p=>/^ears?$/.test(p.name)),covers:w==='mother'&&!wigs[id].ears,tucked:!wigs[id].ears};
   }
   return {skin:get(mine,p=>p.name==='head'),ears:get(mine,p=>/^ears?$/.test(p.name)),back:get(hair,p=>p.layer==='back'),front:get(hair,p=>p.layer!=='back'),tucked:own(look)&&look.cut!=='bun'};
 }
@@ -45,7 +59,7 @@ const LONG=new Set(['long','fringe','headband','wavy','wavylong','shoulderlong',
 const DOME='M746 1384 C742 1340 750 1296 770 1262 C800 1246 846 1240 872 1216 C880 1180 850 1146 800 1134 C720 1112 630 1136 582 1200 C536 1262 544 1360 610 1436 C630 1458 650 1468 672 1474 L690 1440 C676 1400 680 1356 714 1346 Z';
 // shortcut: from the side every short cut is one smooth shape and every long one another; give a cut its own profile when somebody misses it.
 function sideHair(look,kin,sway){
-  const M=KIN.man,m=over(look.child?138:160,[738,1345]),c=look.hair,line=7.4,cut=cuts[look.cut],top=cut?cutColors(cut,look.hair,look.topColor).front:look.topColor??TIE,shine=shineOf(look,560,1130,800,1360),s=sway*60,strands=['M590 1370 C570 1300 600 1220 670 1180','M650 1420 C620 1350 640 1260 720 1200','M706 1330 C700 1280 730 1230 800 1200'].map(d=>P(d,undefined,blend(c,look.old?'#ffffff':'#a8683a',.4),6,.7));
+  const M=KIN.father,m=over(look.child?138:160,[738,1345]),c=look.hair,line=7.4,cut=cuts[look.cut],top=cut?cutColors(cut,look.hair,look.topColor).front:look.topColor??TIE,shine=shineOf(look,560,1130,800,1360),s=sway*60,strands=['M590 1370 C570 1300 600 1220 670 1180','M650 1420 C620 1350 640 1260 720 1200','M706 1330 C700 1280 730 1230 800 1200'].map(d=>P(d,undefined,blend(c,look.old?'#ffffff':'#a8683a',.4),6,.7));
   if(['bald','mohawk','mohican'].includes(look.cut))return {back:{m,g:[P('M872 1240 C860 1150 780 1112 706 1120 C620 1130 574 1210 584 1320 C594 1400 640 1444 716 1450 L780 1300 Z',look.skin,INK,line),look.cut!=='bald'&&P('M860 1160 L876 1096 L826 1112 L810 1052 L762 1092 L726 1036 L694 1096 L640 1056 L632 1120 L574 1110 L592 1170 L546 1190 L590 1240 C640 1130 780 1110 860 1160 Z',c,INK,line)]},front:{m,g:[P('M856 1180 C800 1130 700 1126 640 1180 C596 1230 600 1330 640 1392 L690 1420 L760 1390 L800 1300 L868 1236 Z',look.skin),look.cut==='bald'&&P('M640 1190 C664 1160 700 1146 740 1144',undefined,'#ffffff',12,.4)]}};
   const curls=['curly','afro','shortcurls','dreads'].includes(look.cut),short=[lock(DOME,c,line,shine),strands,curls&&[[560,1350,38],[556,1280,42],[590,1210,44],[650,1160,44],[720,1136,44],[790,1146,40],[846,1184,34],[610,1410,38]].map(([x,y,r])=>[E(x,y,r,r,c,INK,line),P(`M${x-r*.5} ${y-r*.2} q${r*.4} ${-r*.5} ${r*.9} 0`,undefined,blend(c,GOLD,.5),6)])],back=[];
   if(LONG.has(look.cut)||look.cut==='headscarf'){const cloth=look.cut==='headscarf'?top:c,d=`M560 1290 C530 1400 ${n(520+s)} 1540 ${n(500+s)} 1680 Q${n(600+s)} 1720 ${n(704+s*.6)} 1670 C730 1580 730 1480 716 1400 Z`;back.push(lock(d,cloth,line,shineOf(look,500,1300,640,1600)),P(`M590 1440 C570 1520 ${n(566+s)} 1590 ${n(556+s)} 1660 M640 1470 C636 1540 ${n(630+s)} 1600 ${n(620+s)} 1670`,undefined,blend(cloth,GOLD,.25),6,.7));}
@@ -121,19 +135,19 @@ function eye(look,kin,pose,f,x,y,s,side){
     out.push({clip:open_,g:[P(white,'#fdf3e2',blend(S,'#7a3210',.6),.016),{clip:white,g:[E(px,py,n(pw),n(pr[1]),'#2a130c'),E(px,n(py-pr[1]*.08),n(pw*.86),n(pr[1]*.84),'#120706'),E(n(px+pw*.08),n(py-pr[1]*.45),n(pw*.27),n(pr[1]*.23),'#fffaf0')]},]},covered?[P(`M${n(x-rx-.01)} ${n(a+.005)} Q${n(x)} ${n((a+b)/2-.02)} ${n(x+rx+.01)} ${n(b+.005)}`,undefined,INK,.055),f.angry<.4&&P(`M${n(x-rx*.75)} ${n(y-h*.72)} Q${n(x)} ${n(y-h*1.12)} ${n(x+rx*.75)} ${n(y-h*.72)}`,undefined,dark(S,.45),.025,.8)]:P(side?`M${q(-1.06,.12)} C${q(-.86,-.72)} ${q(-.4,-1.2)} ${q(.08,-1.08)} L${q(.09,-.72)} C${q(-.36,-.92)} ${q(-.76,-.46)} ${q(-1.06,.12)} Z`:upper(x,y,rx,h,s),INK,INK,.012),side?look.fem&&!look.old&&P(`M${q(.06,-.94)} l.055 -.04`,undefined,INK,.05):lash);
     if(f.tired>.3||look.old)out.push(P(`M${n(x-rx*.7)} ${n(y+h+.05)} q${n(rx*.7)} .05 ${n(rx*1.4)} 0`,undefined,dark(S,.3),.025,.8));
   }
-  const [by,len,thick]=kin.brow,inner=-.13*f.sad-.17*f.cry-.17*f.worried-.1*f.afraid+.25*f.angry-.13*f.wide-.05*f.merry-.07*f.laugh+(s<0||side?-.12:.12)*f.confused-.05*f.tired,outer=.08*f.sad+.11*f.cry+.08*f.worried-.09*f.afraid+.02*f.angry-.13*f.wide-.05*f.merry-.07*f.laugh+(s<0||side?-.03:.03)*f.confused-.05*f.tired,xi=n(x-s*len*(side?.36:.48)),xo=n(x+s*len*(side?.4:.52)),yi=n(y+by+.03+inner),yo=n(y+by+.07+outer),mx=n((xi+xo)/2+s*.02),my=n((yi+yo)/2-.09+.06*f.angry),bc=look.old?blend(look.hair,INK,.4):blend(look.hair,'#2a140c',.5),tk=look.old&&man?thick*1.15:thick;
+  const [by,len,thick]=kin.brow,inner=-.13*f.sad-.17*f.cry-.17*f.worried-.1*f.afraid+.25*f.angry-.13*f.wide-.05*f.merry-.07*f.laugh+(s<0||side?-.12:.12)*f.confused-.05*f.tired,outer=.08*f.sad+.11*f.cry+.08*f.worried-.09*f.afraid+.02*f.angry-.13*f.wide-.05*f.merry-.07*f.laugh+(s<0||side?-.03:.03)*f.confused-.05*f.tired,xi=n(x-s*len*(side?.36:.48)),xo=n(x+s*len*(side?.4:.52)),yi=n(y+by+.03+inner),yo=n(y+by+.07+outer),mx=n((xi+xo)/2+s*.02),my=n((yi+yo)/2-.09+.06*f.angry),bc=HEADS[kin.who].brows?blend(look.hair,INK,.2):look.old?blend(look.hair,INK,.4):blend(look.hair,'#2a140c',.5),tk=look.old&&man?thick*1.15:thick;
   // From the side the brow runs the other way: its inner end is at the forehead.
   const [ax,ay,cx,cy]=side?[xo,yi,xi,yo]:[xi,yi,xo,yo];
   const bw=cx-ax;out.push(P(`M${ax} ${n(ay-tk*.1)} C${n(ax+bw*.04)} ${n(ay-tk*.75)} ${n(mix(ax,cx,.55))} ${n(my-tk*.75)} ${cx} ${n(cy+.02)} C${n(mix(ax,cx,.7))} ${n(my+tk*.42)} ${n(mix(ax,cx,.35))} ${n((my+ay)/2+tk*.45)} ${n(ax+bw*.06)} ${n(ay+tk*.5)} Q${n(ax-bw*.05)} ${n(ay+tk*.4)} ${ax} ${n(ay-tk*.1)} Z`,bc,bc,.03));
-  if(look.old||look.lines)out.push(P(`M${n(x-s*(rx+.05)*(side?1:-1))} ${n(y-.02)} l${n(s*.09)} -.05 M${n(x-s*(rx+.05)*(side?1:-1))} ${n(y+.06)} l${n(s*.09)} .03`,undefined,dark(S,.34),.026));
+  if(look.old&&!HEADS[kin.who].folds||look.lines)out.push(P(`M${n(x-s*(rx+.05)*(side?1:-1))} ${n(y-.02)} l${n(s*.09)} -.05 M${n(x-s*(rx+.05)*(side?1:-1))} ${n(y+.06)} l${n(s*.09)} .03`,undefined,dark(S,.34),.026));
   if(look.glasses)out.push({r:[n(x-rx-.07),n(y-RY-.05),n(rx*2+.14),n(RY*2+.12),.15],f:'#dff0ff',o:.16},{r:[n(x-rx-.07),n(y-RY-.05),n(rx*2+.14),n(RY*2+.12),.15],s:INK,w:.05});
   if(f.cry>.1){const T='#c9e8fb',B='#7fc0ee',u=(t*1.3+(s>0?.4:0))%1,q=n(x+(side?-.02:s*.06));out.push({o:n(Math.min(1,f.cry*1.4)),g:[P(`M${n(q-.055)} ${n(y+.06)} C${n(q-.1)} ${n(y+.3)} ${n(q-.08)} ${n(y+.5)} ${n(q-.05)} ${n(y+.66)} Q${n(q)} ${n(y+.74)} ${n(q+.045)} ${n(y+.64)} C${n(q+.03)} ${n(y+.46)} ${n(q+.075)} ${n(y+.26)} ${n(q+.065)} ${n(y+.06)} Z`,T,B,.022),P(`M${n(q+s*.1)} ${n(y+.55+u*.5)} c-.03 .06 -.07 .1 -.07 .14 c0 .09 .14 .09 .14 0 c0 -.04 -.04 -.08 -.07 -.14 Z`,B,'#1f5078',.022,n(1-u*.8))]});}
   return out;
 }
 /** A nose from the front: a soft round tip with its two wings and a hint of the nostrils. */
 const nose=(S,x,y,w=1)=>{const p=(a,b)=>`${n(x+a*w)} ${n(y+b*w)}`,c=blend(S,'#7a2c0c',.78);return [glow(x,n(y+.01),n(.17*w),'#e8662a',.42),P(`M${p(-.055,-.15)} C${p(-.06,-.08)} ${p(-.12,-.05)} ${p(-.115,.02)} C${p(-.1,.09)} ${p(.1,.09)} ${p(.115,.02)} C${p(.12,-.05)} ${p(.06,-.08)} ${p(.055,-.15)} Z`,L(0,n(y-.15*w),0,n(y+.08*w),[0,S,0],[.5,light(S,.1),.9],[1,blend(S,'#f0702c',.35)])),E(n(x-.015),n(y-.035),n(.045*w),n(.026*w),light(S,.45),undefined,0,.8),P(`M${p(-.105,-.035)} C${p(-.145,.0)} ${p(-.13,.055)} ${p(-.09,.055)} M${p(.105,-.035)} C${p(.145,.0)} ${p(.13,.055)} ${p(.09,.055)}`,undefined,c,.024),P(`M${p(-.08,.055)} Q${p(-.045,.03)} ${p(-.022,.065)} Q${p(0,.085)} ${p(.022,.065)} Q${p(.045,.03)} ${p(.08,.055)}`,undefined,c,.022)];};
-const stubble=(look,x1,x2,y,up)=>!look.fem&&!look.child&&!look.beard&&!look.old&&P(Array.from({length:26},(_,i)=>{const u=i/25,v=u*2-1;return `M${n(mix(x1,x2,u))} ${n(y-up*v*v-.05*(i%3))} l.004 .02`;}).join(' '),undefined,blend(look.skin,'#5a2408',.75),.018,.6);
-const wrinkles=look=>look.old&&P('M-.26 -.72 q.26 -.07 .52 0 M-.2 -.84 q.2 -.05 .4 0 M-.36 .4 q-.08 .13 -.05 .26 M.36 .4 q.08 .13 .05 .26',undefined,dark(look.skin,.3),.026,.75);
+const stubble=(look,x1,x2,y,up)=>!look.fem&&!look.child&&!look.teen&&!look.beard&&!look.old&&P(Array.from({length:26},(_,i)=>{const u=i/25,v=u*2-1;return `M${n(mix(x1,x2,u))} ${n(y-up*v*v-.05*(i%3))} l.004 .02`;}).join(' '),undefined,blend(look.skin,'#5a2408',.75),.018,.6);
+const wrinkles=(look,kin)=>people[kin.who]?aged(look,kin):look.old&&P('M-.26 -.72 q.26 -.07 .52 0 M-.2 -.84 q.2 -.05 .4 0 M-.36 .4 q-.08 .13 -.05 .26 M.36 .4 q.08 .13 .05 .26',undefined,dark(look.skin,.3),.026,.75);
 const hairFill=c=>L(-.7,-1.2,.7,.9,[0,light(c,.2)],[.4,c],[1,dark(c,.35)]),thick=i=>!i?i:Array.isArray(i)?i.map(thick):{...i,...(i.w?{w:i.w*1.4}:{}),...(i.g?{g:thick(i.g)}:{})};
 
 /** The head as somebody looks now, around the middle of the eyes: `back` is behind the neck and the body, `front` over them. */
@@ -144,7 +158,7 @@ export function storybookHead(look,pose,behind){
     const h=rigHead(look,kin,d>0?'right':'left'),turned=g=>({m:[d,0,0,1,0,0],g}),near=mine||ragged.has(look.cut),other=near?null:sideHair(look,kin,sway),[ex,ey]=kin.side.eye,[mx,my]=kin.side.mouth;
     return {back:h.back.length&&near?h.back:[],front:[!near&&turned([other.back]),h.skin,turned([
       beard&&{m:[1/kin.u,0,0,1/kin.u,0,0],g:[{clip:sideFace(kin.who),g:[{m:[kin.u,0,0,kin.u,0,0],g:[P(`M${n(mx-.75)} ${n(my-.27)} C${n(mx-.53)} ${n(my)} ${n(mx-.4)} ${n(my-.03)} ${n(mx-.17)} ${n(my-.06)} L${n(mx+.14)} ${n(my-.05)} L${n(mx+.1)} ${n(my+.6)} L${n(mx-.9)} ${n(my+.6)} Z`,look.hair,INK,.04)]}]}]},
-      eye(look,kin,{...pose,face:1},f,n(ex-kin.side.size[0]/2),n(ey),1,true),mouthShape(q,look,n(mx-.01),n(my),true),(beard||look.moustache)&&P(`M${n(mx+.01)} ${n(my-.11)} Q${n(mx-.2)} ${n(my-.14)} ${n(mx-.32)} ${n(my+.05)} Q${n(mx-.14)} ${n(my-.02)} ${n(mx+.01)} ${n(my-.03)} Z`,look.hair,INK,.04),
+      eye(look,kin,{...pose,face:1},f,n(ex-kin.side.size[0]/2),n(ey),1,true),people[kin.who]&&aged(look,kin,true),mouthShape(q,look,n(mx-.01),n(my),true),whiskers(look,kin,true)||(beard||look.moustache)&&P(`M${n(mx+.01)} ${n(my-.11)} Q${n(mx-.2)} ${n(my-.14)} ${n(mx-.32)} ${n(my+.05)} Q${n(mx-.14)} ${n(my-.02)} ${n(mx+.01)} ${n(my-.03)} Z`,look.hair,INK,.04),
       stubble(look,mx-.66,mx-.1,my+.36,.1)]),h.covers&&h.ears,near?h.front:turned([other.front]),!h.covers&&!other?.covered&&h.ears]};
   }
   const shape=headOf(look.head),wide=shape?shape.fit[0]:1,fx=n(kin.w/.86*wide),shared=g=>({m:[fx,0,0,1.12,0,look.child?-.1:-.04],g}),fit=g=>shape?{m:[wide,0,0,1,0,0],g}:g,h=rigHead(look,kin,behind?'back':'front'),ears=look.cut!=='headscarf'&&fit(h.ears);
@@ -158,9 +172,9 @@ export function storybookHead(look,pose,behind){
   // Other cuts leave more of the skull bare than the hair of the rig does.
   const W=n(kin.w*wide),skull=!mine&&`M${-W} -.1 C${n(-W*1.16)} -.82 ${n(-W*.72)} -1.2 0 -1.2 C${n(W*.72)} -1.2 ${n(W*1.16)} -.82 ${W} -.1`;
   return {back:mine?fit(h.back):[shared(thick(hairBack(look,sway)))],front:[h.tucked&&ears,skull&&P(skull+' Z',S,INK,INKED),skin,skull&&[P(skull+' Z',S),P(skull,undefined,INK,INKED)],
-    {m:[1,0,0,1,turn,0],g:[[-1,1].map(s=>glow(n(s*(kin.eye[0]+.1)),.36,.25,'#f0653c',.14*f.merry+.14*f.laugh)),wrinkles(look),
+    {m:[1,0,0,1,turn,0],g:[[-1,1].map(s=>glow(n(s*(kin.eye[0]+.1)),.36,.25,'#f0653c',.14*f.merry+.14*f.laugh)),wrinkles(look,kin),
       beard&&P(`M${n(-kin.w*.98)} .3 C${n(-kin.w)} .8 -.4 1.14 0 1.13 C.4 1.14 ${kin.w} .8 ${n(kin.w*.98)} .3 C${n(kin.w*.7)} .52 .4 .42 0 .42 C-.4 .42 ${n(-kin.w*.7)} .52 ${n(-kin.w*.98)} .3 Z`,hairFill(look.hair),INK,.06),stubble(look,-.52,.52,.88,.3),
-      nose(S,0,kin.nose,look.old?1.25:1.12),mouthShape(q,look,0,kin.mouth,false),(look.moustache||beard)&&P('M-.32 .54 Q-.16 .36 0 .45 Q.16 .36 .32 .54 Q0 .5 -.32 .54 Z',hairFill(look.hair),INK,.045),
+      nose(S,0,kin.nose,kin.wide??(look.old?1.25:1.12)),mouthShape(q,look,0,kin.mouth,false),whiskers(look,kin)||(look.moustache||beard)&&P('M-.32 .54 Q-.16 .36 0 .45 Q.16 .36 .32 .54 Q0 .5 -.32 .54 Z',hairFill(look.hair),INK,.045),
       [-1,1].map(s=>eye(look,kin,pose,f,n(s*kin.eye[0]),0,s,false)),look.glasses&&P(`M${n(-kin.eye[0]+kin.eye[1]+.06)} -.02 Q0 -.08 ${n(kin.eye[0]-kin.eye[1]-.06)} -.02`,undefined,INK,.05),look.mole&&E(-.42,.36,.03,.03,'#4a2a20')]},
     mine?fit(h.front):shared(thick(hairFront(look))),!h.tucked&&ears]};
 }
