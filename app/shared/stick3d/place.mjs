@@ -62,14 +62,14 @@ function solid(shape,[x0,y0],depth,front,{edge=.03,shadow=true}={}){
   const form=new THREE.Shape(outline(shape).map(([u,v])=>new THREE.Vector2((u-(b[0]+b[2])/2)*S,(v-(b[1]+b[3])/2)*S))),geo=new THREE.ExtrudeGeometry(form,{depth,bevelEnabled:false,curveSegments:1});geo.translate(0,0,-depth/2);
   return [part(geo,color,{p:[x,y,front-depth/2],edge:rim,shadow,mat})];
 }
-/** One thing from its shapes: bodies get its full depth, what is drawn on a body becomes a thin piece on its front, and a table leg becomes a leg at the front and one at the back. */
+/** One thing from its shapes, each a hair in front of the one before; in a drawing of hundreds they come closer together, so the last never reaches the people. Bodies get its full depth, what is drawn on a body becomes a thin piece on its front, and a table leg becomes a leg at the front and one at the back. */
 function build(thing,depth){
-  const g=new THREE.Group(),{items,box:at}=thing,origin=[(at[0]+at[2])/2,thing.kind==='standing'?Math.min(thing.low?at[1]:Math.max(0,at[1]),.35):at[1]],bodies=[];
+  const g=new THREE.Group(),{items,box:at}=thing,lift=.0048*Math.min(1,100/items.length),origin=[(at[0]+at[2])/2,thing.kind==='standing'?Math.min(thing.low?at[1]:Math.max(0,at[1]),.35):at[1]],bodies=[];
   items.forEach(({shape:drawn,box:full},i)=>{
     // Nothing goes through the floor.
     if(thing.kind==='standing'&&!thing.low&&full[3]<=.05&&full[1]<-.05)return;
     const cut=thing.kind==='standing'&&!thing.low&&full[1]<0&&drawn.type==='rect',b=cut?[full[0],0,full[2],full[3]]:full,shape=cut?{...drawn,points:b}:drawn;
-    const on=bodies.find(o=>b[0]>=o.box[0]-.08&&b[2]<=o.box[2]+.08&&b[1]>=o.box[1]-.08&&b[3]<=o.box[3]+.08),step=.012*(i+1)*.4;
+    const on=bodies.find(o=>b[0]>=o.box[0]-.08&&b[2]<=o.box[2]+.08&&b[1]>=o.box[1]-.08&&b[3]<=o.box[3]+.08),step=lift*(i+1);
     if(on||shape.type==='line'){g.add(...solid(shape,origin,Math.min(.06,depth),(on?.front??depth/2)+.03+step,{edge:.018,shadow:false}));return;}
     const thin=width(b)*S,tall=height(b);
     if(thing.kind==='standing'&&shape.type==='rect'&&thin<.36&&tall>.8&&depth>.5&&width(at)>1){
@@ -101,7 +101,7 @@ export function placeSet(place,at,{environment='room',time='day',look={}}={}){
     g.add(part(box(80,.32,.09),tint(wall,.72),{p:[0,.16,z+.05],edge:0,shadow:false}));
     for(const s of [-1,1])g.add(part(box(.2,40,30),tint(wall,.93),{p:[s*20*S,20,z+15],edge:0,shadow:false}));
   }
-  for(const {shape} of painted)for(const o of solid({...shape,glow:false,color:shape.glow?tint(wall,1.04):shape.color},[0,0],.004,.012+painted.length*0,{edge:0,shadow:false})){o.position.z+=z;g.add(o);}
+  painted.forEach(({shape},i)=>{for(const o of solid({...shape,glow:false,color:shape.glow?tint(wall,1.04):shape.color},[0,0],.004,.012+i/painted.length*.006,{edge:0,shadow:false})){o.position.z+=z;g.add(o);}});
   let lights=0;
   things.forEach((thing,i)=>{
     const {box:b,kind}=thing,w=width(b)*S,cx=(b[0]+b[2])/2*S;
