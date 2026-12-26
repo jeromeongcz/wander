@@ -1,3 +1,7 @@
+## 2026-12-26: A wooden table in kitchens drawn from a picture (merged 2026-12-26)
+
+- The table with the flowered cloth looked like a box without legs in 3D. A kitchen or dining place drawn from a picture the user chose now gets bare wooden boards on four square legs, in the painted styles. It is a bit higher than the other tables, and what lies on it and the hands that work there go up with it. All other places keep their table.
+
 ## 2026-12-26: Places with hundreds of shapes in 3D (merged 2026-12-26)
 
 - The user gave a picture of an old wooden farmhouse and asked to use it and save it as an asset. It was drawn again by hand as shapes and saved through the app, in the project and in the asset library. Its sala, dining area and kitchen were drawn the same way from three more pictures and saved to the asset library as "Lumang bahay: Sala", "Lumang bahay: Kainan" and "Lumang bahay: Kusina". The pictures themselves are not stored.

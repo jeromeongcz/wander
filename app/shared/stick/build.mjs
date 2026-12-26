@@ -3,7 +3,7 @@ import {actorPose} from './motion.mjs';
 import {dressPlace,boxOf,placeKind,shellOf} from './dressing.mjs';
 import {designKey} from './designs.mjs';
 import {phoneSide} from './phone-sides.mjs';
-import {onSeat,seatUnder,lowSeat,liftOnto,spaced,setDown,surfaceOf,twoHanded,dine,withoutTable,frontTable,atFrontTable,layTable,isWorn} from './placement.mjs';
+import {onSeat,seatUnder,lowSeat,liftOnto,spaced,setDown,surfaceOf,twoHanded,dine,withoutTable,frontTable,diningTop,atFrontTable,layTable,isWorn} from './placement.mjs';
 import {resolveProps} from './props.mjs';
 import {naturalMoves,stepsToThings,typesOf} from './natural.mjs';
 import {findOpening,lidAt,lidShape,Lid,Grip} from './opening.mjs';
@@ -158,11 +158,12 @@ export function buildStage(stage,designs,style,t,seconds,cues,w,h,figures=false,
   const placed=designs.models?.find(m=>m.id===stage.place),// A place drawn from a photo keeps its own counter: the painted table would hide what the person chose.
     surface=figures||placed?.photo?null:surfaceOf(placed?.shapes)??(painted?surfaceOf(placed?.shapes,2.8):null),kind=painted?placeKind(stage,designs.models):null,indoors=['room','school'].includes(stage.environment)||!!kind,where=indoors&&kind?'room':stage.environment;
   // A painted picture has its table in front, with everyone standing behind it.
-  const laid=painted&&indoors?layTable(things.props,things.models):null;
+  const look=designs.table??{kind:tableKind(placed?.name),n:0},bare=painted&&!!placed?.photo&&look.kind==='dining'&&!look.n,height=bare?diningTop:undefined;
+  const laid=painted&&indoors?layTable(things.props,things.models,height):null;
   // Whatever is left out keeps its place in the list, since the shot's own props are read beside it.
   if(laid)things={...things,models:laid.models,props:laid.props.map((p,i)=>p??{...things.props[i],model:''})};
   // A table something is put down on stands there from the start, and does not go when the last thing on it is taken.
-  const landing=new Set(actions.filter(a=>a.kind==='putdown').map(a=>a.object)),rest=things.props.map(p=>landing.has(p.asked)?{...p,holder:undefined}:p),resting=laid?setDown(rest,things.models,where).tables:[],look=designs.table??{kind:tableKind(placed?.name),n:0},small=smallTables.includes(look.kind),lies=laid?.laid||resting.length,table=lies||painted&&indoors&&surface&&!small?{...frontTable(actors.filter(a=>!a.riding),resting),look}:null;
+  const landing=new Set(actions.filter(a=>a.kind==='putdown').map(a=>a.object)),rest=things.props.map(p=>landing.has(p.asked)?{...p,holder:undefined}:p),resting=laid?setDown(rest,things.models,where).tables:[],small=smallTables.includes(look.kind),lies=laid?.laid||resting.length,table=lies||painted&&indoors&&surface&&!small?{...frontTable(actors.filter(a=>!a.riding),resting),...bare&&{top:diningTop},look}:null;
   // A small table is as wide as what lies on it.
   if(table&&small)Object.assign(table,resting.length?{lo:Math.min(...resting.map(t=>t.lo))-.1,hi:Math.max(...resting.map(t=>t.hi))+.1}:{lo:-1.4,hi:1.4});
   if(table&&figures){table.lo=Math.max(table.lo,-3.7);table.hi=Math.min(table.hi,3.7);}
@@ -171,7 +172,7 @@ export function buildStage(stage,designs,style,t,seconds,cues,w,h,figures=false,
   // Where each thing lies when nobody holds it, for the hands that take it or put it back.
   const lying=actions.some(a=>handKinds.includes(a.kind))&&{asked:things.props.map(p=>p.asked),held:things.props.map(p=>p.holder),counter:table?.top,props:setDown(things.props.map(({holder,...p})=>p),things.models,where,own).props};
   if(lying)lying.wide=lying.props.map(p=>{const model=things.models.find(m=>m.id===p.model),b=model?.shapes.length&&boxAll(model);return !!b&&twoHanded(model,(b[2]-b[0])*p.scale);});
-  if(lying&&painted)lying.props=atFrontTable(lying.props,things.models);
+  if(lying&&painted)lying.props=atFrontTable(lying.props,things.models,height);
   // A vehicle or another moving thing can be worked on too.
   if(lying)for(const {object,model,pose} of objects){lying.asked.push(object.id);lying.props.push({...object,model:model.id,x:pose.x??object.x,y:pose.y??object.y});}
   if(lying)scene.things=Object.fromEntries(lying.asked.map((id,i)=>[id,lying.props[i].x]));
@@ -207,8 +208,8 @@ export function buildStage(stage,designs,style,t,seconds,cues,w,h,figures=false,
     if(edges)half.set(p.holder,Math.max(half.get(p.holder)??0,(edges[3]-edges[1])/2));
     return {...p,...(n===1?{other:true}:{}),...(two?{two,sink:(edges[1]+edges[3])/2}:{}),...(passing[p.asked]?{passing:passing[p.asked]}:{}),...(rests[p.asked]&&lying.props[i]?{rest:{...lying.props[i],k:rests[p.asked]}}:{}),...(box?{box}:{}),...(k?{wearing:{k,part:wearsOn(model.name??'')}}:{})};
   });
-  if(painted)placedProps.props=atFrontTable(placedProps.props,things.models);
-  const tables=table?[table]:meal.tables[0]?.cloth?meal.tables:actions.some(a=>handKinds.includes(a.kind))?setDown(rest,things.models,where,own).tables:placedProps.tables,TableArt=!table?Table:look.kind==='dining'&&!look.n?home.Table:PlaceTable;
+  if(painted)placedProps.props=atFrontTable(placedProps.props,things.models,height);
+  const tables=table?[table]:meal.tables[0]?.cloth?meal.tables:actions.some(a=>handKinds.includes(a.kind))?setDown(rest,things.models,where,own).tables:placedProps.tables,TableArt=!table?Table:look.kind==='dining'&&!look.n&&!bare?home.Table:PlaceTable;
   // Behind a table in front, whoever holds something or works with the hands does it above the edge.
   for(const pose of poses){
     const edge=table??tables.find(a=>pose.x>a.lo-.5&&pose.x<a.hi+.5);if(!edge)continue;

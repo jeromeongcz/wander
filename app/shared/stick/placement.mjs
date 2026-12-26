@@ -88,6 +88,8 @@ export function liftOnto(seat,models,hips){
   return flat?Math.max(0,(seat.y??0)+flat*(seat.scale??1)+REST-hips):0;
 }
 const top=1.15;
+/** A bare dining table shows its legs, so it is higher than the others, yet low enough to see who sits behind it. */
+export const diningTop=1.4;
 /** The table, desk or counter a designed place already has at a height things can rest on: a wide flat slab with something holding it up. */
 export function surfaceOf(shapes=[],tallest=2.1){
   const boxes=shapes.filter(s=>s.type==='rect'||s.type==='polygon').map(boxOf);
@@ -98,7 +100,7 @@ export function surfaceOf(shapes=[],tallest=2.1){
 /** Leaves out the place's own table and what is drawn on it, for a style that puts its table in front of everyone. */
 export const withoutTable=(shapes,{lo,hi,top})=>shapes.filter(s=>{const [x1,y1,x2,y2]=boxOf(s);return !(x1>=lo-.3&&x2<=hi+.3&&y1>=-2.2&&y2<=top+(x2-x1>=(hi-lo)*.6?.6:.05));});
 /** The painted table is in front of everyone. A design that is itself a laid table gives only what lies on it, and what was planned at table height is put on the painted one. */
-export function layTable(props,models){
+export function layTable(props,models,height=top){
   const all=[...models],out=props.map(p=>{
     const model=models.find(m=>m.id===p.model);if(!model?.shapes.length||p.holder)return p;
     const boxes=model.shapes.map(boxOf),lo=Math.min(...boxes.map(b=>b[0])),hi=Math.max(...boxes.map(b=>b[2])),slab=/\btable\b/i.test(model.name??'')&&boxes.filter((b,i)=>model.shapes[i].type!=='ellipse'&&b[2]-b[0]>=(hi-lo)*.6);
@@ -107,27 +109,27 @@ export function layTable(props,models){
       if(!laid.length)return null;
       const id=model.id+'-laid',low=Math.min(...laid.map(s=>boxOf(s)[1]));
       if(!all.some(m=>m.id===id))all.push({...model,id,name:'table setting',shapes:laid});
-      return {...p,model:id,scale:Math.min(p.scale,.82),y:top-.02-low*Math.min(p.scale,.82),front:true,laid:true};
+      return {...p,model:id,scale:Math.min(p.scale,.82),y:height-.02-low*Math.min(p.scale,.82),front:true,laid:true};
     }
     return p.y>.1&&p.y<2&&p.motion!=='move'&&goesOnTable(p,model)?{...p,y:0}:p;
   });
   return {props:out,models:all,laid:out.some(p=>p?.laid)};
 }
 /** On that table papers lie flat, and what someone holds is held by its middle, clear of their face. */
-export function atFrontTable(props,models){
+export function atFrontTable(props,models,height=top){
   return props.map(p=>{
     const model=models.find(m=>m.id===p.model);if(!model?.shapes.length)return p;
     const boxes=model.shapes.map(boxOf),low=Math.min(...boxes.map(b=>b[1])),high=Math.max(...boxes.map(b=>b[3]));
     if(p.worn||p.laid)return p;
     if(p.holder)return {...p,sink:(low+high)/2*p.scale};
-    return p.front&&Math.abs(p.y+low*p.scale-top)<.01&&papers.test(model.name??'')?{...p,flat:.55,y:top-.3-low*p.scale*.55}:p;
+    return p.front&&Math.abs(p.y+low*p.scale-height)<.01&&papers.test(model.name??'')?{...p,flat:.55,y:height-.3-low*p.scale*.55}:p;
   });
 }
 /** One table wide enough for everyone and everything on it. */
 export const frontTable=(actors,tables)=>({lo:Math.min(-1.4,...actors.map(a=>a.x),...tables.map(t=>t.lo+.6))-1.9,hi:Math.max(1.4,...actors.map(a=>a.x),...tables.map(t=>t.hi-.6))+1.9,top,front:true});
 /** `surface` is the place's own table and `people` where everyone stands: a thing goes on it where it can be seen, near where it was planned. */
 export function setDown(props,models,environment,{surface=null,people=[]}={}){
-  const used=[];
+  const used=[],height=surface?.front?surface.top:top;
   const indoor=['room','school'].includes(environment),resting=[];
   const out=props.map(p=>{
     const model=models.find(m=>m.id===p.model),size=named(p,model);
@@ -146,14 +148,14 @@ export function setDown(props,models,environment,{surface=null,people=[]}={}){
     }
     resting.push({lo:p.x+lo*scale,hi:p.x+hi*scale});
     // In front, or the table and the place behind would hide it.
-    return {...p,scale,y:top-low*scale,front:true};
+    return {...p,scale,y:height-low*scale,front:true};
   });
   const tables=[];
   for(const item of resting.sort((a,b)=>a.lo-b.lo)){
     const near=tables.find(t=>item.lo<=t.hi+.9);
     if(near)near.hi=Math.max(near.hi,item.hi);else tables.push({...item});
   }
-  return {props:out,tables:tables.map(t=>({lo:t.lo-.2,hi:t.hi+.2,top}))};
+  return {props:out,tables:tables.map(t=>({lo:t.lo-.2,hi:t.hi+.2,top:height}))};
 }
 
 // Plates set out mean a meal: everyone sits at one table with a cloth, turned towards it.
