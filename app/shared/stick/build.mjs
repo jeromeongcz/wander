@@ -66,6 +66,8 @@ function storyPerson(designs,id,design){
     if(worn.top&&!worn.lower&&look.lower==='dress')worn.lower=look.fem?'skirt':'trousers';
     Object.assign(look,worn);
   }
+  // Hair of the storybook drawings that came with the story goes when other hair is chosen.
+  if(Number.isInteger(pick)&&pick!==5)delete look.book;
   if(pick>=firstReady){
     Object.assign(look,readyLooks[pick-firstReady]?.look);
     // A man's look given to somebody in a dress or a skirt changes that too; the colours stay.

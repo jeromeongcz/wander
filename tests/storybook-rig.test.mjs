@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {FAMILY,VIEWS,rigParts} from '../app/shared/stick/bookrig/family.mjs';
+import {wigs} from '../app/shared/stick/bookrig/wigs.mjs';
 import {assemble,trialPoses} from '../app/shared/stick/bookrig/assemble.mjs';
 
 const person=who=>({character:who,scale:1,landmarks:{ankle:FAMILY[who].ankle},assets:VIEWS.flatMap(view=>rigParts(who,view).map(p=>({...p,view,attach:p.at,rest_rotation:p.rest,draw_order:p.order})))});
@@ -15,5 +16,17 @@ test('the bun of the mother stays behind her left ear',()=>{
   const layers=Object.fromEntries(VIEWS.map(v=>[v,bun(v).layer]));assert.deepEqual(layers,{front:'back',left:'front',back:'front',right:'back'});
 });
 test('every part has a parent in its view, in every pose',()=>{
-  for(const who of Object.keys(FAMILY)){const p=person(who);for(const view of VIEWS)for(const [name,pose] of Object.entries(trialPoses(view,who==='mother')))for(const {asset:a,m} of assemble(p,view,pose)){assert.ok(m.every(Number.isFinite),`${who} ${view} ${name} ${a.slot}`);assert.ok(a.slot==='pelvis'||a.parent);}}
+  for(const who of Object.keys(FAMILY)){const p=person(who);for(const view of VIEWS)for(const [name,pose] of Object.entries(trialPoses(view,['skirt','dress'].includes(FAMILY[who].lower))))for(const {asset:a,m} of assemble(p,view,pose)){assert.ok(m.every(Number.isFinite),`${who} ${view} ${name} ${a.slot}`);assert.ok(a.slot==='pelvis'||a.parent);}}
+});
+test('both arms are there in every view, as long and as wide, with the far one behind the body',()=>{
+  const wide=q=>{const xs=[];(function walk(i){if(Array.isArray(i))i.forEach(walk);else if(i?.d&&!i.m)xs.push(...i.d.match(/-?\d*\.?\d+/g).filter((_,k)=>k%2===0).map(Number));})(q.items.flat(9).filter(i=>i?.f));return Math.max(...xs)-Math.min(...xs);};
+  for(const who of Object.keys(FAMILY)){
+    const arm=(view,part,end)=>rigParts(who,view).find(q=>q.name===`${part}_${end}`);
+    for(const part of ['upper_arm','forearm','hand']){const sizes=VIEWS.flatMap(v=>(['left','right'].includes(v)?['near','far']:['L','R']).map(e=>wide(arm(v,part,e))));assert.ok(Math.max(...sizes)-Math.min(...sizes)<1,`${who} ${part} ${sizes}`);}
+    for(const view of ['left','right']){const torso=rigParts(who,view).find(q=>q.name==='torso').order;assert.ok(arm(view,'upper_arm','far').order<torso&&arm(view,'upper_arm','near').order>torso);}
+  }
+});
+test('a ponytail hangs from the middle of the nape, before the blouse and the arms from behind',()=>{
+  const parts=rigParts('teengirl','back'),tail=parts.find(q=>q.name==='hair_tail');assert.ok(parts.every(q=>q===tail||q.order<tail.order));
+  for(const name of ['sidepony','lowpony','sidebraid'])assert.equal(wigs[name].tail.x,0,name);
 });

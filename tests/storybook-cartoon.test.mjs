@@ -6,7 +6,9 @@ import {actionKinds} from '../app/shared/stick/stage.mjs';
 import {peopleOf,storyLook} from '../app/shared/stick/hints.mjs';
 import {rigPose} from '../app/shared/stick/rig.mjs';
 import {actorPose,stepOf} from '../app/shared/stick/motion.mjs';
+import {KIN} from '../app/shared/stick/art/storybook-head.mjs';
 import {bookBody} from '../app/shared/stick/art/storybook.mjs';
+import {kindOf,people} from '../app/shared/stick/bookrig/people.mjs';
 import {wigs} from '../app/shared/stick/bookrig/wigs.mjs';
 import {firstReady,readyLooks} from '../app/shared/stick/ready-looks.mjs';
 import {cuts} from '../app/shared/stick/art/cuts.mjs';
@@ -60,8 +62,8 @@ test('people wear slippers unless the story gives them shoes, and shoes are draw
 });
 test('the hair sheets give eight styles to a man, a woman and a boy, each its own from every side, and another style draws its nearest hair',()=>{
   const sheets=Object.groupBy(readyLooks.map((l,n)=>({...l,n:n+firstReady})).filter(l=>l.sheet),l=>l.sheet);
-  assert.deepEqual(Object.entries(sheets).map(([k,l])=>[k,l.length]),[['Storybook men',8],['Storybook women',8],['Storybook boys',8]]);
-  const used=new Set();
+  assert.deepEqual(Object.entries(sheets).map(([k,l])=>[k,l.length]),[['Storybook men',8],['Storybook women',8],['Storybook boys',8],['Storybook characters',5]]);
+  const used=new Set(sheets['Storybook characters'].map(l=>l.look.book));delete sheets['Storybook characters'];
   for(const [sheet,list] of Object.entries(sheets)){
     const child=sheet.endsWith('boys'),draw=({n},style,actor={},actions=[])=>JSON.stringify(build(stage({actors:[{...actors[0],...actor}],actions}),1,{...person({child}),looks:{a:n}},style).nodes);
     const walk=targetX=>[{subject:'a',kind:'walk',start:0,duration:3,targetX}];
@@ -69,4 +71,15 @@ test('the hair sheets give eight styles to a man, a woman and a boy, each its ow
     for(const l of list){if(wigs[l.look.book])used.add(l.look.book);assert.ok(['messy','bun','crew'].includes(l.look.cut)||cuts[l.look.cut]||l.look.cut==='bob',l.name);assert.doesNotThrow(()=>draw(l,cinematic));}
   }
   assert.deepEqual([...used].sort(),Object.keys(wigs).sort());
+});
+test('teenagers, grandparents and a little girl have a drawing of their own, chosen by hand or from the story',()=>{
+  const c=(id,Age,Gender,more={})=>({name:id,identity:{id,fields:{Age,Gender,...more}}}),p=peopleOf(storybook,[c('a','16','boy or man'),c('b','15','girl'),c('c','70','man'),c('d','68','woman'),c('e','7','girl'),c('f','40','man'),c('g','8','boy'),c('h','17','girl',{Hair:'short curly hair',Clothing:'blue dress'})]);
+  assert.deepEqual(Object.values(p).map(kindOf),['teenboy','teengirl','lolo','lola','girl','father','child','teengirl']);
+  for(const [id,k] of [['a','teenboy'],['b','teengirl'],['c','lolo'],['d','lola'],['e','girl']]){assert.equal(p[id].book,people[k].hair.id,k);assert.equal(p[id].topColor,people[k].body.top,k);}
+  // What the story says about hair and clothes stays.
+  assert.equal(p.h.book,undefined);assert.equal(p.h.lower,'dress');
+  // From the side an eye is about as big as from the front.
+  for(const k of Object.values(KIN))assert.ok(k.side.size[0]>k.eye[1]&&k.side.size[0]<k.eye[1]*2,k.who+k.side.size);
+  const five=readyLooks.map((l,n)=>[l,n+firstReady]).filter(([l])=>l.sheet==='Storybook characters');
+  for(const view of [undefined,'back'])for(const actions of [[],[{subject:'a',kind:'walk',start:0,duration:3,targetX:3}]]){const all=five.map(([,n])=>JSON.stringify(build(stage({actors:[{...actors[0],view}],actions}),1,{...person({}),looks:{a:n}}).nodes));assert.equal(new Set(all).size,5);assert.ok(!/NaN|undefined/.test(all.join('')));}
 });

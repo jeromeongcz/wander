@@ -3,7 +3,7 @@ import {mkdirSync,writeFileSync,readFileSync,rmSync,existsSync} from 'node:fs';
 import {join} from 'node:path';
 import {openFrames} from '../tests/helpers/stick-frames.mjs';
 
-const root=process.argv[2]??'rigs/storybook-cartoon-3d',SCALE=2,PEOPLE=['father','mother','child'],VIEWS=['front','left','back','right'];
+const root=process.argv[2]??'rigs/storybook-cartoon-3d',SCALE=2,PEOPLE=['father','mother','child','teenboy','teengirl','lolo','lola','girl'],GOWNED=['mother','teengirl','lola','girl'],VIEWS=['front','left','back','right'];
 const page=await openFrames({extra:`
 import {rigParts,FAMILY} from './app/shared/stick/bookrig/family.mjs';
 import {assemble,trialPoses} from './app/shared/stick/bookrig/assemble.mjs';
@@ -43,8 +43,8 @@ window.check=(person,view,name,pose)=>{
   for(const {asset:a} of list){const want={forearm:'upper_arm',hand:'forearm',lower_leg:'thigh',foot:'lower_leg'}[/^(forearm|hand|lower_leg|foot)/.exec(a.slot)?.[1]];if(!want||list.find(q=>q.asset.slot===a.parent).asset.length)continue;const [p,q]=[at[a.slot],at[a.parent]],len=Math.hypot(p[0]-q[0],p[1]-q[1])/S;if(Math.abs(len-person.limb_length[want])>.05)bad.push(a.parent+' is '+len.toFixed(2)+' long');}
   // Pieces that do not touch the body.
   const seen=new Uint8Array(W*H),stack=[];let pieces=0;for(let i=0;i<W*H;i++){if(seen[i]||data[i*4+3]<128)continue;let size=0;stack.push(i);seen[i]=1;while(stack.length){const j=stack.pop();size++;const u=j%W;for(const k of [u&&j-1,u<W-1&&j+1,j-W,j+W])if(k>0&&k<W*H&&!seen[k]&&data[k*4+3]>=128){seen[k]=1;stack.push(k);}}if(size>20)pieces++;}
-  // Small see-through specks closed in by the picture. A limb that moves may enclose a little background below the shoulders; standing, or in the head and neck, there must be none. One to three points are the soft edge of a line.
-  const open=new Uint8Array(W*H);for(let i=0;i<W*H;i++){if(open[i]||data[i*4+3]>=250)continue;let size=0,rim=false,u0=0,v0=0;stack.push(i);open[i]=1;while(stack.length){const j=stack.pop(),u=j%W;size++;u0+=u;v0+=(j-u)/W;if(!u||u===W-1||j<W||j>=W*(H-1))rim=true;for(const k of [u&&j-1,u<W-1&&j+1,j-W,j+W])if(k>0&&k<W*H&&!open[k]&&data[k*4+3]<250){open[k]=1;stack.push(k);}}if(!rim&&size>3&&size<400&&(name==='stand'||(H-150-v0/size)/S>person.landmarks.shoulder))bad.push('speck of '+size+' points at height '+Math.round((H-150-v0/size)/S)+', '+Math.round((u0/size-W/2)/S)+' beside the middle');}
+  // Small see-through specks closed in by the picture. A limb that moves may enclose a little background below the shoulders; standing, or in the head and neck, there must be none. An arm raised beside the head leaves real background between the two, so there only the joints are looked at. One to three points are the soft edge of a line.
+  const open=new Uint8Array(W*H);for(let i=0;i<W*H;i++){if(open[i]||data[i*4+3]>=250)continue;let size=0,rim=false,u0=0,v0=0;stack.push(i);open[i]=1;while(stack.length){const j=stack.pop(),u=j%W;size++;u0+=u;v0+=(j-u)/W;if(!u||u===W-1||j<W||j>=W*(H-1))rim=true;for(const k of [u&&j-1,u<W-1&&j+1,j-W,j+W])if(k>0&&k<W*H&&!open[k]&&data[k*4+3]<250){open[k]=1;stack.push(k);}}if(!rim&&size>3&&size<400&&(name==='stand'||!/arm|elbow/.test(name)&&(H-150-v0/size)/S>person.landmarks.shoulder))bad.push('speck of '+size+' points at height '+Math.round((H-150-v0/size)/S)+', '+Math.round((u0/size-W/2)/S)+' beside the middle');}
   if(pieces!==1)bad.push(pieces+' separate pieces');
   let top=H,bottom=0;for(let y=0;y<H;y++)for(let u=0;u<W;u++)if(data[(y*W+u)*4+3]>=128){if(y<top)top=y;bottom=y;}
   return {view,pose:name,ok:!bad.length,problems:bad,crown:(H-150-top)/S,sole:(H-150-bottom-1)/S,heights:Object.fromEntries(Object.entries(at).map(([k,[,v]])=>[k,+(-v/S).toFixed(2)]))};
@@ -66,7 +66,7 @@ window.master=person=>{
   return c.toDataURL();
 };
 window.poses=(person,view)=>{
-  const list=Object.entries(trialPoses(view,person.character==='mother')),side=view==='left'||view==='right',f=view==='right'?1:-1,Z=side?.29:.25,cw=S*Z*(side?600:760),ch=(person.landmarks.crown+250)*S*Z,cols=6,[c,x]=sheet(cw*cols,ch*Math.ceil(list.length/cols)+70);word(x,person.character.toUpperCase()+' – '+TITLE[view]+' – put together from the exported parts',c.width/2,46,30);
+  const list=Object.entries(trialPoses(view,person.gowned)),side=view==='left'||view==='right',f=view==='right'?1:-1,Z=side?.29:.25,cw=S*Z*(side?600:760),ch=(person.landmarks.crown+250)*S*Z,cols=6,[c,x]=sheet(cw*cols,ch*Math.ceil(list.length/cols)+70);word(x,person.character.toUpperCase()+' – '+TITLE[view]+' – put together from the exported parts',c.width/2,46,30);
   list.forEach(([name,pose],i)=>{const u=cw*(i%cols+.5)+(name==='arm side'?S*Z*170:0),v=70+ch*(Math.floor(i/cols)+1)-50;x.save();x.translate(u,v);x.scale(Z,Z);
     const stool=()=>{const r=person.joint_radius.hip,top=(side?person.landmarks.knee-r*.92:person.landmarks.knee+(view==='back'?-r*.35:r*.2))*S,w=(side?r*3.2:r*6)*S,l=side?f*r*S*.35-w/2:-w/2;x.fillStyle='#d9c3a0';x.strokeStyle='#8a6a48';x.lineWidth=7;for(const [a,b,c,d] of [[l+w*.08,-top,w*.1,top],[l+w*.82,-top,w*.1,top],[l,-top,w,26*S]]){x.beginPath();x.rect(a,b,c,d);x.fill();x.stroke();}};
     if(name==='sit'&&view!=='back')stool();lay(x,person,view,pose);if(name==='sit'&&view==='back')stool();x.restore();word(x,name.toUpperCase(),u,v+36,20);});
@@ -87,11 +87,11 @@ for(const who of only){
   }
   const person={character:who,scale:SCALE,landmarks:info.landmarks,limb_length:info.limbs,joint_radius:info.joints,assets};
   await page.evaluate(l=>window.load(l),assets.map(a=>[a.name,'data:image/png;base64,'+readFileSync(join(dir,a.file)).toString('base64')]));
-  const results=await page.evaluate(async p=>{const {trialPoses}=window.rig;const out=[];for(const v of ['front','left','back','right'])for(const [name,pose] of Object.entries(trialPoses(v,p.character==='mother')))out.push(window.check(p,v,name,pose));return out;},person);
+  const results=await page.evaluate(async p=>{const {trialPoses}=window.rig;const out=[];for(const v of ['front','left','back','right'])for(const [name,pose] of Object.entries(trialPoses(v,p.gowned)))out.push(window.check(p,v,name,pose));return out;},{...person,gowned:GOWNED.includes(who)});
   const stand=results.filter(r=>r.pose==='stand'),first=stand[0].heights;person.levels={elbow:first.forearm_L,wrist:first.hand_L};
   writeFileSync(join(dir,'manifest.json'),JSON.stringify({about:'Lengths of pivot, attach, size and length are pixels of the exported files; landmarks, levels, limb_length and joint_radius are file pixels divided by scale. y runs down. attach is where the joint lies from the joint of the parent, before rotation; rest_rotation and all turns are clockwise degrees. Draw the lowest draw_order first; arms seen from behind take draw_order_forward while they reach in front of the body. Assets of one slot with a variant take each other\'s place; while a variant with a length is in use, the next joint lies that far below it.',...person},null,1));
   writeFileSync(join(dir,'turnaround.png'),png(await page.evaluate(p=>window.turnaround(p,false),person)));writeFileSync(join(dir,'alignment.png'),png(await page.evaluate(p=>window.turnaround(p,true),person)));writeFileSync(join(dir,'master-sheet.png'),png(await page.evaluate(p=>window.master(p),person)));
-  for(const v of VIEWS)writeFileSync(join(dir,`rig-preview-${v}.png`),png(await page.evaluate(([p,w])=>window.poses(p,w),[person,v])));
+  for(const v of VIEWS)writeFileSync(join(dir,`rig-preview-${v}.png`),png(await page.evaluate(([p,w])=>window.poses(p,w),[{...person,gowned:GOWNED.includes(who)},v])));
   people[who]={manifest:`${who}/manifest.json`,assets:assets.length};report.push({character:who,poses:results.length,failed:results.filter(r=>!r.ok).map(({view,pose,problems})=>({view,pose,problems})),standing:stand.map(({view,crown,sole,heights})=>({view,crown,sole,heights}))});
 }
 await page.close();

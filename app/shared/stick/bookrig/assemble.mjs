@@ -1,6 +1,6 @@
 /** Puts the exported parts of one view together from the manifest alone. A pose is {turn:{slot:degrees}, use:{slot:variant}, head:view, forward:true}; degrees are clockwise and come on top of how the part rests. `forward` is for arms seen from behind that reach in front of the body. */
 const times=([a,b,c,d,e,f],[g,h,i,j,k,l])=>[a*g+c*h,b*g+d*h,a*i+c*j,b*i+d*j,a*k+c*l+e,b*k+d*l+f];
-const HEAD=new Set(['head','hair_front','hair_back','hair_bun','ear','ears']);
+const HEAD=new Set(['head','hair_front','hair_back','hair_bun','hair_tail','ear','ears']);
 export function assemble(person,view,pose={}){
   const own=person.assets.filter(a=>a.view===view),list=pose.head&&pose.head!==view?[...own.filter(a=>!HEAD.has(a.slot)),...person.assets.filter(a=>a.view===pose.head&&HEAD.has(a.slot))]:own;
   const active=new Map();for(const a of list)if(!a.variant||a.variant===(pose.use?.[a.slot]??'stand'))active.set(a.slot,a);

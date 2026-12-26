@@ -3,6 +3,7 @@
 import {light,dark,blend} from '../paint.mjs';
 import {INK,GOLD,P,L,map,n} from './shapes.mjs';
 import {HEADS,between,reverse,bunOf} from './heads.mjs';
+import {people} from './people.mjs';
 
 /** One lock of hair: `[x,y]` is its tip, `long` how far it reaches back towards the crown, `wide` its width, `bow` how far it arches away from the head and `curl` how far the tip hooks outwards. A string is a drawn path. */
 function leaf([x,y,long,wide,bow=0,curl=0],[fx,fy],[cx,cy]){
@@ -12,19 +13,21 @@ function leaf([x,y,long,wide,bow=0,curl=0],[fx,fy],[cx,cy]){
 }
 const box=d=>{const v=d.match(/-?\d*\.?\d+/g).map(Number),x=v.filter((_,i)=>i%2===0),y=v.filter((_,i)=>i%2);return [Math.min(...x),Math.min(...y),Math.max(...x),Math.max(...y)];};
 /** Dark hair with the light of the upper left on it. A lock given as `{d}` alone is a part of the mass of its own. All ink goes under all hair, so the outside has the thick line of the figures and locks over one another a thin one. */
-function hairOf({mass,locks=[],strands=[]},q,line,{hair,old}){
+function hairOf({mass,locks=[],strands=[]},q,line,{hair,old,fine,inside,rim=1}){
   const M=q(mass),T=locks.map(t=>t.d?{plain:!t.at,d:q(t.d),at:t.at&&q(t.at).match(/-?\d*\.?\d+/g).map(Number)}:{d:q(t)}),[x1,y1,x2,y2]=box(M),gold=old?'#ffffff':GOLD,mid=old?light(hair,.5):blend('#a5622a',hair,.1),deep=dark(hair,.12),strand=blend(hair,old?'#ffffff':'#a8683a',.5);
   // How much light a place gets.
   const lit=(x,y)=>Math.max(.2,Math.min(1,1.02-.7*(x-x1)/(x2-x1)-.42*(y-y1)/(y2-y1)));
   return [[M,...T.map(t=>t.d)].map(d=>P(d,hair,INK,line*2)),
     P(M,L(x1,y1,x2,y2,[0,light(hair,.1)],[.45,hair],[1,deep])),
-    {clip:M,g:[strands.map(d=>P(q(d),undefined,strand,line*.5,.85)),{m:[1,0,0,1,line*.75,line*.95],g:[P(M,undefined,L(x1,y1,x1+(x2-x1)*.62,y1+(y2-y1)*.62,[0,gold,.95],[.5,blend(mid,gold,.5),.7],[1,mid,0]),line*2.6)]}]},
+    {clip:M,g:[strands.map(d=>P(q(d),undefined,strand,line*.5,.85)),{m:[1,0,0,1,line*.75,line*.95],g:[P(M,undefined,L(x1,y1,x1+(x2-x1)*.62,y1+(y2-y1)*.62,[0,gold,.95],[.5,blend(mid,gold,.5),.7],[1,mid,0]),line*2.6,rim)]}]},
     T.map(({d,at,plain})=>{
       if(plain)return [P(d,L(x1,y1,x2,y2,[0,light(hair,.1)],[.45,hair],[1,deep])),P(d,undefined,INK,line*.5)];
       if(at){const [x,y,a,b]=at,g=lit(x,y),shine=blend(mid,gold,.5+.5*g);return [P(d,L(x,y,a,b,[0,blend(hair,shine,.55*g+.25)],[.2,blend(hair,shine,.35+.6*g)],[.45,blend(hair,mid,.7*g)],[.8,hair])),P(d,undefined,INK,line*.42,.95)];}
       const [a,b,c,e]=box(d),g=lit((a+c)/2,(b+e)/2);
       return [P(d,L(a,b,a+(c-a)*.55,e,[0,blend(hair,blend(mid,gold,.7),.3+.7*g)],[.35,blend(hair,blend(mid,gold,.25),.2+.65*g)],[.8,hair])),P(d,undefined,INK,line*.42,.95)];}),
-    strands.map(d=>P(q(d),undefined,strand,line*.5,.7))];
+    // Grey hair has dark hairs between the white ones.
+    fine&&{clip:M,g:[{m:[1,0,0,1,line*1.9,line*1.1],g:strands.map(d=>P(q(d),undefined,dark(hair,.35),line*.45,.75))}]},
+    inside?{clip:M,g:strands.map(d=>P(q(d),undefined,strand,line*.5,.7))}:strands.map(d=>P(q(d),undefined,strand,line*.5,.7))];
 }
 
 // ---- short cuts, over the father's head
@@ -120,8 +123,8 @@ const LONG={
     strands:pair(['M286 1010 C200 1010 110 1090 84 1200','M288 1030 C210 1040 130 1130 92 1260','M290 1050 C220 1080 150 1170 108 1290','M292 1068 C230 1110 170 1190 128 1260','M270 992 C210 992 150 1020 110 1070']),behind:{mass:'M100 1250 L500 1250 L466 1392 L134 1392 Z'},rear:ROUND,seam:'M300 1000 L300 1086',
     bun:{x:0,y:1424,z:166,rx:132,ry:76,rz:88},
     side:{mass:'M1106 1064 C1080 1140 1026 1206 974 1246 C950 1290 900 1296 874 1330 C868 1356 874 1380 884 1396 C830 1400 770 1370 734 1320 C684 1260 672 1160 706 1090 C748 1004 850 970 950 972 C1030 974 1086 1004 1106 1064 Z',strands:['M1080 1036 C980 1000 840 1020 760 1120 C730 1170 730 1240 770 1320','M1090 1056 C1000 1040 880 1070 810 1170 C780 1230 790 1290 820 1350','M1086 1084 C1010 1090 920 1130 860 1220 C840 1270 836 1310 850 1360','M1060 1130 C1000 1170 930 1210 890 1270','M1050 996 C980 984 880 990 810 1030']}},
-  lowpony:{...GATHERED,tail:{x:-150,y:1345,z:150,locks:['M6 -20 C-40 -26 -100 0 -126 50 C-148 96 -134 130 -112 152 C-60 164 10 150 36 90 C48 50 40 10 6 -20 Z'],strands:['M0 -6 C-50 10 -100 60 -110 136','M8 0 C-30 30 -70 80 -80 146','M16 8 C0 50 -30 100 -46 146','M24 20 C24 60 10 100 -10 134']}},
-  sidebraid:{...GATHERED,tail:{x:-170,y:1318,z:140,locks:BRAID,strands:['M36 10 C0 6 -30 20 -48 50','M38 26 C10 30 -20 46 -34 72','M32 84 C0 78 -30 92 -50 120','M32 102 C6 106 -20 122 -30 144','M10 150 C-10 160 -34 180 -36 208','M18 156 C6 176 -6 196 -10 214']}},
+  lowpony:{...GATHERED,tail:{x:0,y:1345,z:150,whole:true,round:{locks:['M-26 -16 C-66 10 -90 56 -84 104 C-76 142 -40 164 2 174 C44 162 78 140 86 102 C92 56 66 8 26 -16 Q0 -26 -26 -16 Z'],strands:['M-16 -4 C-50 30 -64 70 -58 118','M-6 0 C-24 50 -30 100 -22 146','M6 0 C22 50 28 100 24 144','M16 -4 C50 30 64 70 60 114']},locks:['M6 -20 C-40 -26 -100 0 -126 50 C-148 96 -134 130 -112 152 C-60 164 10 150 36 90 C48 50 40 10 6 -20 Z'],strands:['M0 -6 C-50 10 -100 60 -110 136','M8 0 C-30 30 -70 80 -80 146','M16 8 C0 50 -30 100 -46 146','M24 20 C24 60 10 100 -10 134']}},
+  sidebraid:{...GATHERED,tail:{x:0,y:1318,z:140,whole:true,round:{locks:['M0 -18 C-40 -22 -56 8 -52 34 C-46 66 -20 84 0 86 C20 84 46 66 52 34 C56 8 40 -22 0 -18 Z','M0 74 C-36 66 -58 94 -53 118 C-46 142 -18 154 0 154 C18 154 46 142 53 118 C58 94 36 66 0 74 Z','M0 144 C-26 138 -42 164 -37 186 C-30 210 -10 222 2 228 C18 218 34 202 37 184 C40 160 24 138 0 144 Z'],strands:['M-34 12 C-16 22 -4 42 0 66','M34 12 C16 22 4 42 0 66','M-34 96 C-18 104 -6 120 0 136','M34 96 C18 104 6 120 0 136','M-16 164 C-10 180 -6 194 -4 208','M16 164 C12 180 8 194 6 206']},locks:BRAID,strands:['M36 10 C0 6 -30 20 -48 50','M38 26 C10 30 -20 46 -34 72','M32 84 C0 78 -30 92 -50 120','M32 102 C6 106 -20 122 -30 144','M10 150 C-10 160 -34 180 -36 208','M18 156 C6 176 -6 196 -10 214']}},
   wavybob:WAVY,shoulderlong:lengthen(WAVY),
   halfup:{ears:true,mass:both('M300 1104 C246 1100 214 1134 196 1176 C180 1214 162 1236 142 1252 C120 1250 100 1256 92 1280 C84 1330 100 1350 116 1376 C108 1420 120 1450 130 1484 C104 1482 90 1474 84 1464 C60 1486 24 1470 14 1440 C10 1410 34 1390 28 1360 C0 1320 4 1270 56 1236 C70 1200 66 1180 72 1156 C60 1130 62 1104 84 1092 C86 1060 110 1036 138 1032 C150 1006 180 990 210 988 C240 970 270 966 300 966'),
     locks:pair(['M298 1100 C280 1050 250 1010 210 988 C240 966 280 964 300 966 Z','M294 1102 C260 1060 200 1024 138 1032 C150 1002 180 988 212 988 C250 1010 284 1050 298 1100 Z','M290 1102 C240 1070 150 1060 84 1096 C84 1056 110 1032 140 1032 C200 1024 262 1060 294 1102 Z','M280 1104 C210 1084 130 1100 72 1158 C54 1124 66 1096 90 1090 C150 1062 240 1070 290 1102 Z']),
@@ -142,26 +145,32 @@ const LONG={
       locks:['M1086 1040 C980 1010 850 1060 790 1160 C770 1210 740 1250 706 1262 C690 1264 674 1256 666 1240 C686 1238 694 1222 694 1190 C690 1080 770 984 920 972 C1010 966 1070 990 1086 1040 Z','M1090 1050 C1000 1060 900 1130 880 1230 C868 1280 840 1310 806 1320 C780 1300 770 1270 780 1230 C800 1130 940 1010 1090 1050 Z'],
       strands:['M1060 1020 C960 990 830 1020 760 1110 C730 1170 730 1210 704 1244','M1070 1050 C980 1050 880 1100 840 1190 C826 1240 820 1270 806 1296','M1080 1080 C1010 1110 950 1170 940 1250 C930 1310 900 1360 880 1400','M1050 1140 C990 1190 980 1250 980 1310 C976 1350 966 1380 960 1406','M730 1290 C720 1330 740 1370 770 1400','M790 1330 C790 1370 810 1400 836 1420']}}
 };
-export const wigs={...Object.fromEntries(Object.entries(SHORT).map(([k,w])=>[k,{who:'father',nape:NAPE,...w}])),...Object.fromEntries(Object.entries(LONG).map(([k,w])=>[k,{who:'mother',...w}]))};
+export const wigs={...Object.fromEntries(Object.entries(SHORT).map(([k,w])=>[k,{who:'father',nape:NAPE,...w}])),...Object.fromEntries(Object.entries(LONG).map(([k,w])=>[k,{who:'mother',...w}])),...Object.fromEntries(Object.entries(people).map(([who,{hair}])=>[hair.id,{who,...hair}]))};
 const FACE=[316,430];
 /** A lock at the temple starts at the edge of the face, so it never lies over an eye. */
 const temple=([x,y,long,...more])=>[x,y,y>320?Math.min(long,Math.max(24,x<FACE[0]?172-x:x-460)*1.1):long,...more];
 /** The hair of one head for a view, in the parts of heads.mjs: over the chin and in its units. */
-export function wigParts(name,view,line,tint){
-  const w=wigs[name],h=HEADS[w.who],spread=(s,centre)=>({mass:s.mass,locks:[...(s.locks??[]),...[...(s.tips??[]),...(s.bangs??[])].map(t=>leaf(t,s.crown,centre))],strands:s.strands}),part=(layer,items)=>({name:'hair_'+layer,layer,items});
-  const f=view==='back'||view==='left'?-1:1,profile=view==='left'||view==='right',near=[],far=[];
+export function wigParts(name,view,line,colours){
+  const w=wigs[name],own=!!people[w.who],tint={...colours,inside:own,fine:own&&colours.old,rim:w.rim??(own&&view==='left'?.4:1)},h=HEADS[w.who],spread=(s,centre)=>({mass:s.mass,locks:[...(s.locks??[]),...[...(s.tips??[]),...(s.bangs??[])].map(t=>leaf(t,s.crown,centre))],strands:s.strands}),part=(layer,items)=>({name:'hair_'+layer,layer,items});
+  const f=view==='back'||view==='left'?-1:1,profile=view==='left'||view==='right',near=[],far=[],loose=[];
   // What hangs from the head has one place in the round; from the side it is in front when its ear is.
   const hang=x=>view==='back'||profile&&(x>0)===(view==='left')?near:far;
-  if(w.bun)hang(view==='left'?1:-1).push(bunOf({bun:w.bun,chin:h.chin},view,line,tint).items);
-  if(w.tail){const {x,y,z,...t}=w.tail;hang(x).push(hairOf({mass:t.locks[0],locks:t.locks.slice(1),strands:t.strands},d=>map(d,(u,v)=>[f*((profile?-z:x)+u),y-h.chin+v]),line,tint));}
+  if(w.bun)(w.bun.whole&&profile?near:hang(view==='left'?1:-1)).push(bunOf({bun:w.bun,chin:h.chin},view,line,tint).items);
+  if(w.tail){
+    const {x,y,z,round,...own_}=w.tail,t=profile?own_:{...own_,...round};
+    // Of a pair the side shows the near one: the other hangs right behind it.
+    for(const s of t.pair&&!profile?[1,-1]:[1]){const q=d=>map(d,(u,v)=>[f*(profile?u-z:s*(x+u)),y-h.chin+v]);loose.push(hairOf({mass:t.locks[0],locks:t.locks.slice(1),strands:t.strands},q,line,tint),t.band&&[P(q(t.band),t.tie,INK,line),P(q(t.glint??'M-24 -14 C0 -22 26 -4 36 14'),undefined,light(t.tie,.35),line*.6,.7)]);}
+  }
+  // A tail is a part of its own: behind everything from the front, before the clothes and the arms from behind.
+  const tail=loose.length?[{name:'hair_tail',layer:view==='front'?'back':'front',items:loose}]:[];
   if(profile){
     const q=d=>map(d,(x,y)=>[f*(x-h.sx),between(h.ys,y)-h.chin]);
-    return [part('back',far),part('front',[hairOf(spread(w.side,SKULL),q,line,tint),near])];
+    return [part('back',far),part('front',[hairOf(spread(w.side,SKULL),q,line,tint),near]),...tail];
   }
   const q=d=>map(d,(x,y)=>[f*(x-h.x),y-h.chin]);
-  if(view==='front')return [part('back',[far,w.behind?hairOf(w.behind,q,line,{...tint,hair:dark(tint.hair,.12)}):P(q(w.nape+HEADS[w.who].under),tint.hair,INK,line)]),part('front',[hairOf(spread({...w,tips:w.tips?.map(temple)},FACE),q,line,tint),w.seam&&P(q(w.seam),undefined,INK,line*.6)])];
+  if(view==='front')return [...tail,part('back',[far,w.behind?hairOf(w.behind,q,line,{...tint,hair:dark(tint.hair,.12),...(own?{rim:0}:{})}):P(q(w.nape+HEADS[w.who].under),tint.hair,INK,line)]),part('front',[hairOf(spread({...w,tips:w.tips?.map(temple)},FACE),q,line,tint),w.seam&&P(q(w.seam),undefined,INK,line*.6)])];
   // From behind there is no forehead: the outline goes on along the nape, and what lay on the forehead is left away.
   const outer=w.rear??w.mass.slice(0,w.mass.indexOf('477 478')+7),[x1,y1,x2]=box(outer),mass=w.rear??outer+reverse(w.nape).replace(/^M\S+ \S+/,'')+' Z',tall=box(mass)[3]-y1,at=v=>n(y1+v*tall),m=(x1+x2)/2,r=(x2-x1)/2;
   const lines=[-.62,-.34,-.06,.2,.44,.68].map(v=>`M${n(m+v*r*.45)} ${at(.2)} C${n(m+v*r*1.2)} ${at(.35)} ${n(m+v*r*1.3)} ${at(.67)} ${n(m+v*r*.8)} ${at(.92)}`);
-  return [part('front',[hairOf({mass,locks:w.tips?spread({...w,tips:w.tips.map(temple),bangs:[]},FACE).locks:w.knot??[],strands:lines},q,line,tint),near])];
+  return [part('front',[hairOf({mass,locks:w.tips?spread({...w,tips:w.tips.map(temple),bangs:[]},FACE).locks:w.knot??[],strands:lines},q,line,tint),w.parting&&P(q(w.parting),undefined,INK,line*.6),near]),...tail];
 }
