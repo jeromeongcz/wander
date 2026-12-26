@@ -6,21 +6,17 @@ import {Popup} from '../popup.tsx';
 import {Progress} from '../progress.tsx';
 import {useRemembered} from '../remember.ts';
 import {resolveCaptionLook} from '../../shared/caption-look.ts';
-import {fixItems,planFindings,textHash,type CheckSheet,type Finding,type FixItem} from '../../shared/shot-check.ts';
-import {fixedStages,forStage,fromShotCheck,stageFindings,videoLines,type VideoFinding,type VideoLine} from '../../shared/video-check.ts';
+import {fixItems,textHash,type Finding,type FixItem} from '../../shared/shot-check.ts';
+import {findingKey,fixedStages,forAi,forStage,lowerCaptions,videoFindings,videoLines,videoNames,type VideoFinding} from '../../shared/video-check.ts';
 import {ShotFix} from './shot-fix.tsx';
 import {FixAll,FixConfirm,useShotFixes} from './shot-fixes.tsx';
-import {useShotLook,type LookId} from './shot-look.tsx';
+import {useShotLook} from './shot-look.tsx';
 import {checkVideo,shotPictures,type ShotSeen} from './shot-runner.ts';
 import type {CheckAsk} from './shot-check.tsx';
 import type {Sheet} from './production-types.ts';
 import type {Production} from './use-production.ts';
 
 const message=(e:unknown,fallback:string)=>e instanceof Error?e.message:fallback,count=(n:number,one:string,many=one+'s')=>`${n} ${n===1?one:many}`;
-const lookLine:Record<LookId,VideoLine>={place:'place',subjects:'people',action:'action',clarity:'clear',continuity:'follows',details:'clear'},sizes=/\b(big|bigger|large|larger|huge|giant|oversized|small|smaller|tiny|size|scale)\b/i;
-/** Where captions go when they cover a face: under it, above the space phones put their own buttons in. */
-const LOWER=.22;
-
 /** Changes when something that is seen or heard in the shot changes; approving changes nothing. */
 function signsOf(sheet:Sheet){
   const {approved:_a,requests:_r,...designs}=(sheet.stickDesigns??{}) as {approved?:unknown;requests?:unknown},all=textHash(JSON.stringify([sheet.renderingStyle,sheet.world3d??null,designs,sheet.captions.enabled,sheet.captions.styles]));
@@ -32,22 +28,21 @@ export function VideoCheck({production,ask}:{production:Production;ask:CheckAsk}
   const onClose=ask.close;
   const {project,base,fps,reload,busy,act}=production,sheet=production.sheet!;
   const [saved,setSaved]=useRemembered<Record<string,ShotSeen>>(project.id+'.videoCheck',{},v=>!!v&&typeof v==='object'&&!Array.isArray(v));
-  // What the check found and the user wants as it is: it counts as passed until they take that back.
-  const [kept,setKept]=useRemembered<string[]>(project.id+'.videoCheckKept',[],v=>Array.isArray(v)&&v.every(k=>typeof k==='string'));
+  // What the check found and the user wants as it is counts as passed until they take that back. It is saved with the project, so an automatic run knows it too.
+  const [kept,setKept]=useState<string[]|null>(null);
   const [work,setWork]=useState<{label:string;done?:number;total?:number}|null>(null),[error,setError]=useState(''),[note,setNote]=useState('');
   const [fixing,setFixing]=useState<Finding|null>(null),[asking,setAsking]=useState<FixItem[]|null>(null),[undo,setUndo]=useState<{shotId:string;stage:unknown}[]>([]),[onlyWrong,setOnlyWrong]=useState(false);
   const live=useRef(true);useEffect(()=>{live.current=true;return()=>{live.current=false;};},[]);
   const signs=useMemo(()=>signsOf(sheet),[sheet]),open=sheet.shots.filter(q=>saved[q.id]?.sign!==signs.get(q.id)),signature=useMemo(()=>[...signs.values()].join(),[signs]);
-  const names=useMemo(()=>({person:(id:string)=>sheet.stickCast?.find(c=>c.id===id)?.name??'Someone',thing:(id:string)=>(sheet.stickDesigns?.models as {id:string;name?:string}[]|undefined)?.find(m=>m.id===id)?.name??'Something'}),[sheet]);
+  const names=useMemo(()=>videoNames(sheet as never),[sheet]);
   const look=useShotLook(production,true,signature),fixes=useShotFixes(project.id,true,()=>void reload());
-  const every=useMemo(()=>{
-    const scenes=[...new Map(sheet.shots.map(q=>[q.sceneId,{id:q.sceneId,title:q.sceneTitle}])).values()],showing=(id?:string)=>sheet.shots.find(q=>JSON.stringify(q.stage??null).includes(id!))?.id;
-    const plan=planFindings(sheet as unknown as CheckSheet,scenes).filter(f=>['quiet','fits','captions','stock','drawn'].includes(f.line)).flatMap(f=>fromShotCheck(f,f.shotId??(f.designId?showing(f.designId):undefined)));
-    const late=sheet.captions.cues.filter(c=>c.late).map((c):VideoFinding=>({line:'captions',shotId:c.shotId,text:'The captions do not keep up with the voice.',fix:{do:'captions'}}));
-    const seen=sheet.shots.flatMap(q=>saved[q.id]?.sign===signs.get(q.id)?saved[q.id]!.findings:[]);
-    const told=look.found.map((p,i):VideoFinding=>({line:p.check==='details'&&sizes.test(p.what)?'size':lookLine[p.check],shotId:p.shotId,text:p.what+(p.fix?' Try: '+p.fix:''),source:look.remarks[i]!}));
-    return [...stageFindings(sheet.shots,names),...plan,...late,...seen,...told];
-  },[sheet,saved,signs,names,look.look]),keyOf=(f:VideoFinding)=>f.shotId+' '+f.text,findings=every.filter(f=>!kept.includes(keyOf(f))),keptHere=every.length-findings.length;
+  const every=useMemo(()=>videoFindings(sheet as never,{look:look.look,seen:sheet.shots.flatMap(q=>saved[q.id]?.sign===signs.get(q.id)?saved[q.id]!.findings:[])}),[sheet,saved,signs,look.look]);
+  const findings=every.filter(f=>!kept?.includes(findingKey(f))),keptHere=every.length-findings.length;
+  useEffect(()=>{request<{kept:string[]}>('/projects/'+project.id+'/video-check').then(r=>{if(live.current)setKept(r.kept);},e=>{if(live.current)setError(message(e,'What you kept could not be read. Close this and try again.'));});},[]);
+  async function keep(next:string[]){
+    setError('');
+    try{const r=await request<{kept:string[]}>('/projects/'+project.id+'/video-check',{kept:next});if(live.current)setKept(r.kept);}catch(e){if(live.current)setError(message(e,'That could not be saved.'));}
+  }
 
   async function check(shotIds=open.map(q=>q.id)){
     if(!shotIds.length)return;setError('');
@@ -73,7 +68,7 @@ export function VideoCheck({production,ask}:{production:Production;ask:CheckAsk}
   async function fix(own:VideoFinding[],all:boolean){
     setError('');setNote('');
     try{
-      const stages=fixedStages(sheet.shots,names,own.filter(f=>forStage(f.fix)),all);
+      const stages=fixedStages(sheet.shots,names,own.filter(f=>forStage(f.fix)),all,kept??[]);
       if(stages.size){
         const before=[...stages.keys()].map(shotId=>{const q=sheet.shots.find(q=>q.id===shotId)!;return {shotId,stage:q.stageEdited?q.stage:null};});
         const refused=await save([...stages].map(([shotId,stage])=>({shotId,stage})),'Fixing the shots');setUndo(before);
@@ -82,7 +77,7 @@ export function VideoCheck({production,ask}:{production:Production;ask:CheckAsk}
       if(own.some(f=>f.fix?.do==='captions')&&!await act('Fixing the captions','/caption-fit',{}))return;
       if(own.some(f=>f.fix?.do==='lower')){
         const level=sheet.captions.styles.find(s=>s.scope==='project');
-        await act('Moving the captions down','/caption-style',{scope:'project',targetId:'',revision:level?.revision??0,style:{...level?.style,position:LOWER}});
+        await act('Moving the captions down','/caption-style',{scope:'project',targetId:'',revision:level?.revision??0,style:{...level?.style,position:lowerCaptions}});
       }
     }catch(e){setWork(null);setError(message(e,'The fix could not be saved.'));}
   }
@@ -94,27 +89,27 @@ export function VideoCheck({production,ask}:{production:Production;ask:CheckAsk}
     }catch(e){if(live.current)setError(message(e,'The silent time could not be measured.'));}
   }
 
-  const sceneOf=(id:string)=>sheet.shots.find(q=>q.id===id)!.sceneId,forAi=(f:VideoFinding):Finding=>f.source&&fixItems([f.source]).length?f.source:{line:'moves',tab:'Motion & Animation',look:true,text:f.text,shotId:f.shotId,sceneId:sceneOf(f.shotId)};
-  const moved=resolveCaptionLook([sheet.captions.styles.find(s=>s.scope==='project')?.style]).position===LOWER,usable=(f:VideoFinding)=>!!f.fix&&f.fix.do!=='trim'&&!(f.fix.do==='lower'&&moved);
-  const here=findings.filter(usable),items=fixItems(findings.filter(f=>!f.fix&&f.line!=='sound'&&f.line!=='captions').map(forAi)),blocked=!!work||busy||fixes.running||look.looking||!!look.sending||!production.online;
+  const sceneOf=(id:string)=>sheet.shots.find(q=>q.id===id)!.sceneId,forRequest=(f:VideoFinding)=>forAi(f,sceneOf(f.shotId));
+  const moved=resolveCaptionLook([sheet.captions.styles.find(s=>s.scope==='project')?.style]).position===lowerCaptions,usable=(f:VideoFinding)=>!!f.fix&&f.fix.do!=='trim'&&!(f.fix.do==='lower'&&moved);
+  const here=findings.filter(usable),items=fixItems(findings.filter(f=>!f.fix&&f.line!=='sound'&&f.line!=='captions').map(forRequest)),blocked=!!work||busy||fixes.running||look.looking||!!look.sending||!production.online;
   const ready=sheet.approvals.shots.filter(q=>q.ready),waiting=ready.filter(q=>!q.approved),wrong=new Set(findings.map(f=>f.shotId)),done=!open.length;
-  const passed=done&&!findings.length&&!waiting.length&&ask.allowed&&!blocked&&!!(look.look||look.error);
+  const passed=done&&!findings.length&&!waiting.length&&ask.allowed&&!blocked&&!!kept&&!!(look.look||look.error);
   // Straight through when everything passed before and nothing changed since.
   const through=useRef(ask.open==='continue');
-  useEffect(()=>{if(!through.current||!(look.look||look.error))return;through.current=false;if(passed)ask.proceed();},[look.look,look.error]);
+  useEffect(()=>{if(!through.current||!kept||!(look.look||look.error))return;through.current=false;if(passed)ask.proceed();},[look.look,look.error,kept]);
   const review=(shotId:string)=>setFixing({line:'approved',tab:'Motion & Animation',shotId,sceneId:sceneOf(shotId),text:sheet.shots.find(q=>q.id===shotId)!.title});
   const nextShot=()=>{const at=waiting.findIndex(q=>q.id===fixing?.shotId),next=[...waiting.slice(at+1),...waiting.slice(0,Math.max(0,at))][0];if(next&&next.id!==fixing?.shotId)review(next.id);else setFixing(null);};
   const where=(shotId?:string)=>{const q=sheet.shots.find(q=>q.id===shotId);return q?q.title:'';};
   if(fixing)return <Popup title={where(fixing.shotId)||'Fix it here'} className="check-popup" onClose={onClose}><ShotFix production={production} finding={fixing} onBack={()=>setFixing(null)} onNext={nextShot}/></Popup>;
 
   const problem=(f:VideoFinding,key:number)=>{
-    const ai=usable(f)||f.fix?undefined:items.find(i=>i.key===fixItems([forAi(f)])[0]?.key),byHand=f.source??{line:'moves' as const,tab:'Motion & Animation' as const,shotId:f.shotId,sceneId:sceneOf(f.shotId),text:f.text};
+    const ai=usable(f)||f.fix?undefined:items.find(i=>i.key===fixItems([forRequest(f)])[0]?.key),byHand=f.source??{line:'moves' as const,tab:'Motion & Animation' as const,shotId:f.shotId,sceneId:sceneOf(f.shotId),text:f.text};
     return <li key={key}><span>{f.text}</span>
       {f.fix?.do==='trim'?<button type="button" className="primary" disabled={blocked} onClick={()=>void trim()}>Trim silent time</button>
       :usable(f)?<button type="button" className="primary" disabled={blocked} onClick={()=>void fix([f],false)}>Fix</button>
       :ai&&<button type="button" className="ai-button" disabled={blocked||!fixes.data} onClick={()=>setAsking([ai])}><AiMark/> Fix with AI</button>}
       {byHand.tab!=='References'&&<button type="button" disabled={!!work} onClick={()=>setFixing(byHand)}>Change by hand</button>}
-      <button type="button" disabled={!!work} onClick={()=>setKept(old=>[...old,keyOf(f)])}>Keep as it is</button></li>;
+      <button type="button" disabled={!!work||!kept} onClick={()=>void keep([...kept??[],findingKey(f)])}>Keep as it is</button></li>;
   };
   const scenes=[...new Set(sheet.shots.map(q=>q.sceneId))];
   return <Popup title="Check video" className="check-popup" onClose={onClose}>
@@ -128,7 +123,7 @@ export function VideoCheck({production,ask}:{production:Production;ask:CheckAsk}
         {undo.length>0&&<button type="button" disabled={blocked} onClick={()=>void save(undo,'Putting the shots back').then(refused=>{setUndo([]);setNote('The shots are back as they were.');if(refused.length)setError(refused.join(' '));})}><Undo2 size={15} aria-hidden="true"/> Undo shot changes</button>}
         <button type="button" disabled={blocked} onClick={()=>void check(sheet.shots.map(q=>q.id))}>Check again</button>
         <label><input type="checkbox" checked={onlyWrong} onChange={e=>setOnlyWrong(e.target.checked)}/> Only shots to fix</label>
-        {keptHere>0&&<button type="button" disabled={!!work} onClick={()=>setKept([])}>Show what I kept ({keptHere})</button>}
+        {keptHere>0&&<button type="button" disabled={!!work} onClick={()=>void keep([])}>Show what I kept ({keptHere})</button>}
       </div>
       {waiting.length>0&&!work&&<section aria-label="Approve" className="video-check-approve"><p><strong>{count(waiting.length,'shot needs','shots need')} your approval</strong> before you can export. If you close this first, you find {waiting.length===1?'it':'them'} in Scene Production.</p>
         <div className="video-check-tools"><button type="button" onClick={()=>review(waiting[0]!.id)}>Watch and approve</button>

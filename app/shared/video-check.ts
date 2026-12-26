@@ -1,6 +1,6 @@
 /** Check video: what does not sit right in each shot, and the change that puts it right. No AI. */
 import {seatedAt} from './stick/natural.mjs';
-import type {Finding} from './shot-check.ts';
+import {fixItems,planFindings,type CheckSheet,type Finding} from './shot-check.ts';
 
 export const videoLines=[
   {id:'size',label:'Things are the right size'},
@@ -22,6 +22,9 @@ export type VideoFix=StageFix|{do:'captions'}|{do:'lower'}|{do:'trim'};
 export const forStage=(fix?:VideoFix):fix is StageFix=>!!fix&&!['captions','lower','trim'].includes(fix.do);
 export type VideoFinding={line:VideoLine;shotId:string;text:string;fix?:VideoFix;/** The same thing in the words of Check shots, for its tools. */source?:Finding};
 
+/** What somebody keeps as it is, is remembered by this. */
+export const findingKey=(f:VideoFinding)=>f.shotId+' '+f.text;
+
 export function applyFix(stage:VideoStage,fix:StageFix):VideoStage{
   const actions=stage.actions??[];
   switch(fix.do){
@@ -35,6 +38,9 @@ export function applyFix(stage:VideoStage,fix:StageFix):VideoStage{
     case 'fade':return {...stage,transition:'Fade'};
   }
 }
+
+/** Where captions go when they cover a face: under it, above the space phones put their own buttons in. */
+export const lowerCaptions=.22;
 
 const moving=['walk','run','jump','fly','stand','lie','kneel','hug','sit'];
 // Said by the narrator in the languages the stories are written in, and what counts as doing it.
@@ -93,11 +99,11 @@ export function stageFindings(shots:VideoShot[],names:VideoNames):VideoFinding[]
 }
 
 /** The new stage of every shot these findings can change. One change can show the next, so the saved shots are read again until nothing is left. */
-export function fixedStages(shots:VideoShot[],names:VideoNames,findings:VideoFinding[],all:boolean):Map<string,VideoStage>{
+export function fixedStages(shots:VideoShot[],names:VideoNames,findings:VideoFinding[],all:boolean,/** Left as they are on purpose. */kept:string[]=[]):Map<string,VideoStage>{
   const out=new Map<string,VideoStage>(),now=()=>shots.map(q=>out.has(q.id)?{...q,stage:out.get(q.id)}:q);
   const apply=(own:VideoFinding[])=>{for(const f of own)if(forStage(f.fix))out.set(f.shotId,applyFix(out.get(f.shotId)??shots.find(q=>q.id===f.shotId)!.stage as VideoStage,f.fix));};
   apply(findings);
-  for(let round=0;all&&round<shots.length;round++){const left=stageFindings(now(),names).filter(f=>f.fix);if(!left.length)break;apply(left);}
+  for(let round=0;all&&round<shots.length;round++){const left=stageFindings(now(),names).filter(f=>f.fix&&!kept.includes(findingKey(f)));if(!left.length)break;apply(left);}
   return out;
 }
 
@@ -108,3 +114,30 @@ export function fromShotCheck(f:Finding,shotId=f.shotId):VideoFinding[]{
   const fix:VideoFix|undefined=f.line==='readable'?{do:'captions'}:f.line==='quiet'?{do:'trim'}:f.tab==='Captions'&&f.line==='covered'?{do:'lower'}:undefined;
   return [{line,shotId,text:f.text,...(fix?{fix}:{}),source:f}];
 }
+
+export type LookId='place'|'subjects'|'action'|'clarity'|'continuity'|'details';
+type LookProblem={check:LookId;about?:'shot'|'place';what:string;fix:string};
+type Looked={scenes:{sceneId:string;current:boolean;shotIds:string[];shots:{problems:LookProblem[]}[]|null}[]};
+type VideoSheet=CheckSheet&{shots:VideoShot[]};
+const modelsOf=(sheet?:CheckSheet|null)=>(sheet?.stickDesigns as {models?:{id:string;name?:string}[]}|undefined)?.models??[];
+
+/** What the AI look said about the shots as they are now. A remark about a drawn place is about the drawing, not about each shot that shows it. */
+export function lookRemarks(look:Looked|null|undefined,sheet?:VideoSheet|null){
+  const found=(look?.scenes??[]).flatMap(s=>s.current&&s.shots?s.shots.flatMap((q,i)=>q.problems.map(p=>({...p,sceneId:s.sceneId,shotId:s.shotIds[i]!}))):[]);
+  const remarks:Finding[]=found.map(p=>{const place=(sheet?.shots.find(q=>q.id===p.shotId)?.stage as VideoStage|undefined)?.place,drawn=p.about==='place'&&modelsOf(sheet).some(m=>m.id===place);
+    return {line:'framed',look:true,text:p.what+' '+p.fix,...(drawn?{tab:'References' as const,designId:place!}:{tab:'Motion & Animation' as const,sceneId:p.sceneId,shotId:p.shotId})};});
+  return {found,remarks};
+}
+export const videoNames=(sheet:VideoSheet):VideoNames=>({person:id=>sheet.stickCast?.find(c=>c.id===id)?.name??'Someone',thing:id=>modelsOf(sheet).find(m=>m.id===id)?.name??'Something'});
+
+const lookLine:Record<LookId,VideoLine>={place:'place',subjects:'people',action:'action',clarity:'clear',continuity:'follows',details:'clear'},sizes=/\b(big|bigger|large|larger|huge|giant|oversized|small|smaller|tiny|size|scale)\b/i;
+/** Everything Check video has to say: what the plan and captions tell, what was seen and heard in the drawn shots, and what the AI look noticed. Nothing left means the video passes. */
+export function videoFindings(sheet:VideoSheet,{seen=[],look,kept=[]}:{seen?:VideoFinding[];look?:Looked|null;kept?:string[]}):VideoFinding[]{
+  const scenes=[...new Map(sheet.shots.map(q=>[q.sceneId,{id:q.sceneId,title:''}])).values()],showing=(id?:string)=>id?sheet.shots.find(q=>JSON.stringify(q.stage??null).includes(id))?.id:undefined;
+  const plan=planFindings(sheet,scenes).filter(f=>['quiet','fits','captions','stock','drawn'].includes(f.line)).flatMap(f=>fromShotCheck(f,f.shotId??showing(f.designId)));
+  const late=((sheet.captions?.cues??[]) as {shotId?:string;late?:boolean}[]).filter(c=>c.late&&c.shotId).map((c):VideoFinding=>({line:'captions',shotId:c.shotId!,text:'The captions do not keep up with the voice.',fix:{do:'captions'}}));
+  const {found,remarks}=lookRemarks(look,sheet),told=found.map((p,i):VideoFinding=>({line:p.check==='details'&&sizes.test(p.what)?'size':lookLine[p.check],shotId:p.shotId,text:p.what+(p.fix?' Try: '+p.fix:''),source:remarks[i]!}));
+  return [...stageFindings(sheet.shots,videoNames(sheet)),...plan,...late,...seen,...told].filter(f=>!kept.includes(findingKey(f)));
+}
+/** The same problem as a request the AI can work on. */
+export const forAi=(f:VideoFinding,sceneId?:string):Finding=>f.source&&fixItems([f.source]).length?f.source:{line:'moves',tab:'Motion & Animation',look:true,text:f.text,shotId:f.shotId,sceneId};

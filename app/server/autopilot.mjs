@@ -11,19 +11,20 @@ import {estimateSeconds} from '../shared/speech-timing.ts';
 import {quietScenes} from '../shared/speech-duration.ts';
 import {shotSilence} from '../shared/shot-silence.ts';
 import {fixItems,isMust,planFindings,reframes} from '../shared/shot-check.ts';
+import {findingKey,fixedStages,forAi,forStage,lowerCaptions,videoFindings,videoNames} from '../shared/video-check.ts';
 import {designKey} from '../shared/stick/designs.mjs';
 import {drawsPeople} from '../shared/stick/build.mjs';
 import {readyPlaceOf} from '../shared/stick/ready-places.mjs';
 import {designTargets} from './creative/stick-design.mjs';
 import {createShotFixes,designOf,withDesign,worseDrawing} from './shot-fixes.mjs';
 
-export const autopilotSteps=['script','characters','shots','references','voices','trim','music','captions','check','look','teaser','approve','export'];
+export const autopilotSteps=['script','characters','shots','references','voices','trim','music','captions','check','look','teaser','video','approve','export'];
 /** Shots and drawings the AI may change after its look in one run. */
 const MAX_FIXES=8;
 /** Videos made at the same time. The AI answers them together; everything else takes turns on this computer. */
 const MAX_RUNS=2;
 /** The steps that begin with work on this computer; the others begin by asking the AI. */
-const localSteps=new Set(['voices','trim','music','captions','check','look','approve','export']);
+const localSteps=new Set(['voices','trim','music','captions','check','look','video','approve','export']);
 const error=(status,message)=>new CreativeError(status,message);
 /** The run cannot go on by itself; the message says what a person has to do. */
 class Stop extends Error{}
@@ -49,6 +50,14 @@ export function createAutopilot({store,creative,sequences,shotLook,teaserPick,ex
   // A run belongs to this process: one left running by a closed app waits for Continue.
   run("UPDATE autopilot_runs SET state='stopped',detail='The app was closed. Press Continue to go on.',updated=? WHERE state='running'",Date.now());
   const read=id=>creative.read(id);
+  store.exec('CREATE TABLE IF NOT EXISTS video_check_kept(project_id TEXT PRIMARY KEY REFERENCES projects(id), kept TEXT NOT NULL)');
+  /** What Check video found and somebody wants as it is. */
+  const kept=id=>JSON.parse(get('SELECT kept FROM video_check_kept WHERE project_id=?',id)?.kept??'[]');
+  function keep(id,list){
+    if(!get('SELECT 1 FROM projects WHERE id=?',id))throw error(404,'This project was not found.');
+    if(!Array.isArray(list)||list.length>1000||list.some(k=>typeof k!=='string'||!k||k.length>1000))throw error(400,'Choose what to keep as it is.');
+    run('INSERT OR REPLACE INTO video_check_kept VALUES (?,?)',id,JSON.stringify([...new Set(list)]));return kept(id);
+  }
   const view=r=>({projectId:r.project_id,state:r.state,step:r.step,detail:r.detail,requests:r.requests,budget:r.budget,log:JSON.parse(r.log),exportId:r.export_id,updated:r.updated});
   const stagesOf=draft=>draft.scenes.flatMap(s=>s.production?.shots??[]).map(q=>q.stage).filter(Boolean);
   const scenesOf=draft=>draft.scenes.map(s=>({id:s.production.id,title:s.title}));
@@ -75,7 +84,7 @@ export function createAutopilot({store,creative,sequences,shotLook,teaserPick,ex
     const unplanned=c.draft?(c.approved?0:(c.staging?.scenes??[]).filter(s=>!s.planned).length):scenes;
     const designs=c.draft&&!unplanned?undesigned(c.draft,c.config.renderingStyle).length:Math.min(24,Math.ceil(scenes*1.5));
     const likely=(c.draft?0:1)+unplanned+designs+(looks?scenes:0)+(!again&&get('SELECT 1 FROM project_teasers WHERE project_id=?',id)?0:1);
-    return {problem,route,scenes,seconds:c.config.duration,language:c.config.language,looks,likely,budget:likely+(looks?MAX_FIXES:0)+4,songs:autoMusic.list().length};
+    return {problem,route,scenes,seconds:c.config.duration,language:c.config.language,looks,likely,budget:likely+(looks?MAX_FIXES*2:0)+4,songs:autoMusic.list().length};
   }
 
   const save=(ctx,values)=>{
@@ -374,11 +383,64 @@ export function createAutopilot({store,creative,sequences,shotLook,teaserPick,ex
     const todo=[...shots.values()].slice(0,Math.max(0,Math.min(MAX_FIXES,ctx.budget-ctx.requests)));
     if(todo.length)await redo(ctx,todo.map(q=>({...q,instruction:'Put this right and keep what happens in the shot: '+q.instruction})));
   }
-  async function approve(ctx){
+  async function repair(ctx){
     const found=mustFix(ctx).length;
     if(found){say(ctx,'Fixing what the check found');await mend(ctx);const left=mustFix(ctx).length;if(left<found)note(ctx,`Fixed ${found-left} of ${found} ${found===1?'thing':'things'} the check found`);}
     const wrong=mustFix(ctx);
     if(wrong.length)throw new Final(`${wrong.length} ${wrong.length===1?'thing needs':'things need'} you: ${wrong.slice(0,3).map(f=>f.text).join(' ')} Open Check shots, then press Continue.`);
+  }
+  /** What Check video says now, in the same words and by the same rules as its popup. Only the shots that changed are drawn again. */
+  async function watch(ctx,seen,only){
+    const sheet=sheetOf(ctx),scenes=[...new Set(sheet.shots.map(q=>q.sceneId))];
+    await withPage(ctx.signal,async ask=>{
+      for(const [i,sceneId] of scenes.entries()){
+        const shotIds=sheet.shots.filter(q=>q.sceneId===sceneId&&(!only||only.has(q.id))).map(q=>q.id);if(!shotIds.length)continue;
+        say(ctx,`Checking scene ${i+1} of ${scenes.length}, shot by shot`);for(const [id,q] of Object.entries(await ask('video',{...page(ctx),shotIds})))seen.set(id,q.findings);
+      }
+    });
+    return videoFindings(sheet,{seen:sheet.shots.flatMap(q=>seen.get(q.id)??[]),look:shotLook.list(ctx.id),kept:kept(ctx.id)});
+  }
+  /** The fixes that need no AI, each tried once. Returns the shots to look at again, `all` when any may have changed, or null when there was nothing to do. */
+  async function fixHere(ctx,left,tried){
+    const hidden=f=>!f.fix&&!f.source?.look&&f.source?.tab!=='Captions'&&['framed','covered'].includes(f.source?.line);
+    const todo=left.filter(f=>(f.fix||hidden(f))&&!tried.has(findingKey(f)));if(!todo.length)return null;
+    for(const f of todo)tried.add(findingKey(f));
+    say(ctx,'Fixing what Check video found');await quiet(ctx);const sheet=sheetOf(ctx),changed=new Set(),has=kind=>todo.filter(f=>f.fix?.do===kind);
+    for(const [shotId,stage] of fixedStages(sheet.shots,videoNames(sheet),todo.filter(f=>forStage(f.fix)),true,kept(ctx.id)))try{sequences.setStickStage(ctx.id,{shotId,stage});changed.add(shotId);}catch(e){if(!e?.status)throw e;/* it stays on the list */}
+    const faces=[...new Set(todo.filter(hidden).map(f=>f.shotId))];if(faces.length)for(const q of await framings(ctx,faces)){sequences.setStickStage(ctx.id,q);changed.add(q.shotId);}
+    if(has('captions').length)try{sequences.fitCaptions(ctx.id);for(const f of has('captions'))changed.add(f.shotId);}catch(e){if(!e?.status)throw e;}
+    for(const f of has('lower')){styleCaptions(ctx,sheet,'shot',f.shotId,{position:lowerCaptions});changed.add(f.shotId);}
+    if(!has('trim').length)return {changed};
+    try{note(ctx,takeSilence(ctx));}catch(e){if(!e?.status)throw e;if(!e.message.startsWith('What is shown'))return {changed,all:true};}
+    // The shots that are still long show something that needs the time, such as a card to read.
+    const still=videoFindings(sheetOf(ctx),{kept:kept(ctx.id)}).filter(f=>f.fix?.do==='trim');
+    if(still.length){keep(ctx.id,[...kept(ctx.id),...still.map(findingKey)]);note(ctx,`Kept the silence in ${still.length} ${still.length===1?'shot':'shots'}: what is shown there needs the time`);}
+    return {changed,all:true};
+  }
+  /** One request for each shot or drawing that is still wrong. False when nothing could be asked. */
+  async function askFixes(ctx,left){
+    const sceneOf=new Map(sheetOf(ctx).shots.map(q=>[q.id,q.sceneId])),items=fixItems(left.filter(f=>!['sound','captions'].includes(f.line)).map(f=>forAi(f,sceneOf.get(f.shotId))));
+    const drawn=await redraw(ctx,items.filter(i=>i.designId).map(i=>({line:'framed',look:true,tab:'References',designId:i.designId,text:i.text})));
+    const todo=items.filter(i=>i.shotId).slice(0,Math.max(0,Math.min(MAX_FIXES-drawn,ctx.budget-ctx.requests)));
+    if(todo.length)await redo(ctx,todo.map(i=>({shotId:i.shotId,sceneId:i.sceneId,instruction:'Put this right and keep what happens in the shot: '+i.text})));
+    return drawn+todo.length>0;
+  }
+  /** Check video has to pass before there is a video: what it finds is put right on this computer first, then by the AI once. */
+  async function video(ctx){
+    await repair(ctx);
+    const seen=new Map(),tried=new Set();let left=await watch(ctx,seen),asked=false;const found=left.length;
+    for(let round=0;left.length&&round<8;round++){
+      let next=await fixHere(ctx,left,tried);
+      if(!next){if(asked||!await askFixes(ctx,left))break;asked=true;await repair(ctx);next={all:true};}
+      left=await watch(ctx,seen,next.all?null:next.changed);
+    }
+    if(!left.length){note(ctx,found?`Every shot passed, after ${found} ${found===1?'thing was':'things were'} put right`:'Every shot passed');return;}
+    // The shots are approved, so Video Production opens and Check video can be used there. The video itself is not approved.
+    try{await approveReady(ctx);run('UPDATE projects SET step=2,updated=? WHERE id=?',Date.now(),ctx.id);}catch(e){if(ctx.signal.aborted||!(e instanceof Stop)&&!e?.status)throw e;}
+    const titles=new Map(sheetOf(ctx).shots.map(q=>[q.id,q.title]));
+    throw new Final(`Not exported: ${left.length} ${left.length===1?'thing needs':'things need'} you. ${left.slice(0,3).map(f=>`“${titles.get(f.shotId)}”: ${f.text}`).join(' ')} Open Check video in Video Production and fix or keep ${left.length===1?'it':'them'}, then press Continue.`);
+  }
+  async function approveReady(ctx){
     await quiet(ctx);const fps=sheetOf(ctx).selectedFps??30,open=()=>sequences.approvalStatus(ctx.id,fps).shots.filter(q=>!q.approved),list=open();
     for(const [i,q] of list.entries()){
       if(!q.ready)continue;
@@ -388,8 +450,9 @@ export function createAutopilot({store,creative,sequences,shotLook,teaserPick,ex
       sequences.approveShots(ctx.id,{shotId:q.id,fps,expectedVersions:{[q.id]:q.fingerprint}});
     }
     const left=open();if(left.length)throw new Stop(`${left.length} ${left.length===1?'shot is':'shots are'} not ready: ${left[0].reason??'open Check shots to see why.'}`);
-    gates.approveCompose(ctx.id,{fps});
+    return fps;
   }
+  async function approve(ctx){gates.approveCompose(ctx.id,{fps:await approveReady(ctx)});}
   async function render(ctx){
     let row,job;
     // A render can fail because the computer was busy or short of memory; the second time it usually goes through.
@@ -403,7 +466,7 @@ export function createAutopilot({store,creative,sequences,shotLook,teaserPick,ex
     if(row?.state!=='completed')throw new Final('The video could not be rendered: '+(row?.detail??row?.stage??'no reason was given.'));
     run('UPDATE projects SET step=3,updated=? WHERE id=?',Date.now(),ctx.id);save(ctx,{exportId:job.id});
   }
-  const work={script,characters,shots,references,voices,trim,music:chooseMusic,captions,check,look,teaser,approve,export:render};
+  const work={script,characters,shots,references,voices,trim,music:chooseMusic,captions,check,look,teaser,video,approve,export:render};
 
   /** One step. Every step looks at what is already there, so after an error it can simply go on from that point, once. */
   async function attempt(ctx,step){
@@ -450,7 +513,7 @@ export function createAutopilot({store,creative,sequences,shotLook,teaserPick,ex
       id,'running',ctx.step,ctx.detail,0,ctx.budget,JSON.stringify(ctx.log),null,Date.now(),Date.now());
     const task={controller,ctx,promise:null};active.set(id,task);publish();
     task.promise=(async()=>{
-      let state='completed',detail=stopBeforeExport?'Stopped before the export, as you asked. Look at the video, then export it.':'Your video is ready.';
+      let state='completed',detail=stopBeforeExport?'Every shot passed Check video. Stopped before the export, as you asked. Look at the video, then export it.':'Your video is ready.';
       try{for(const step of autopilotSteps){if(step==='export'&&stopBeforeExport)break;if(ctx.signal.aborted)throw new Stop('Cancelled.');save(ctx,{step,detail:''});await attempt(ctx,step);}}
       catch(e){
         state=controller.signal.aborted?'cancelled':'stopped';
@@ -474,7 +537,10 @@ export function createAutopilot({store,creative,sequences,shotLook,teaserPick,ex
    * With `preview` it only says what would change. */
   function trimSilence(id,{preview=false}={}){
     if(active.has(id)||fixes.running(id))throw error(409,'This video is being made. Wait for it, or cancel it first.');
-    const ctx={id},sheet=sheetOf(ctx),before=read(id).config.duration,shots={};
+    const done=takeSilence({id},preview);return preview?done:{message:done};
+  }
+  function takeSilence(ctx,preview=false){
+    const {id}=ctx,sheet=sheetOf(ctx),before=read(id).config.duration,shots={};
     if(!read(id).approved)throw error(409,'Approve the plan first.');
     for(const q of sheet.shots){const quiet=shotSilence(q,sheet.audio);if(quiet&&quiet.shortest<q.seconds)shots[q.id]=quiet.shortest;}
     if(!Object.keys(shots).length)throw error(409,'There is no silent time to take out.');
@@ -489,7 +555,7 @@ export function createAutopilot({store,creative,sequences,shotLook,teaserPick,ex
       creative.speechRebalance(id,{version:next.version,scope:'trim',shots,confirm:true,proposal:next.proposal});
     }catch(e){throw e instanceof Stop?error(409,e.message):e;}
     finally{approvePlan(ctx);}});
-    return {message:`The video is now ${after} seconds instead of ${before}. ${changed} ${changed===1?'shot is':'shots are'} shorter.${lost?` ${lost} approved ${lost===1?'shot needs':'shots need'} approving again.`:''}`};
+    return `The video is now ${after} seconds instead of ${before}. ${changed} ${changed===1?'shot is':'shots are'} shorter.${lost?` ${lost} approved ${lost===1?'shot needs':'shots need'} approving again.`:''}`;
   }
   function cancel(id){
     const task=active.get(id);if(!task)return {cancelled:false};
@@ -498,6 +564,6 @@ export function createAutopilot({store,creative,sequences,shotLook,teaserPick,ex
     return {cancelled:true};
   }
   const fixes=createShotFixes({store,creative,sequences,publish,tools:{quiet,ai,letGo,openPlan,approvePlan,allowAgain,inspect:inspectShots,framing:framings,busy:id=>active.has(id),isStop:e=>e instanceof Stop}});
-  return {fixes,estimate,start,recreate,cancel,fitVoices,trimSilence,running:id=>active.has(id),list:()=>all('SELECT * FROM autopilot_runs ORDER BY updated DESC').map(view),
+  return {fixes,estimate,start,recreate,cancel,fitVoices,trimSilence,kept,keep,running:id=>active.has(id),list:()=>all('SELECT * FROM autopilot_runs ORDER BY updated DESC').map(view),
     async close(){await fixes.close();for(const t of active.values())t.controller.abort();await Promise.allSettled([...active.values()].map(t=>t.promise));}};
 }

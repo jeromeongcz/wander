@@ -7,18 +7,19 @@ import {until} from './helpers/app-fixtures.mjs';
 import {stickProject} from './helpers/stick-project.mjs';
 
 /** One planned project with stand-ins for everything a run uses. */
-function project(t,{voice=()=>true,render=()=>null,music=async()=>({kept:true,name:'Song'}),findings=()=>[],look=()=>({route:null,scenes:[]}),long=false,choice={},things=null}={}){
+function project(t,{voice=()=>true,render=()=>null,music=async()=>({kept:true,name:'Song'}),findings=()=>[],look=()=>({route:null,scenes:[]}),long=false,choice={},things=null,watched=()=>[],stages={}}={}){
   const db=new DatabaseSync(':memory:'),store={exec:q=>db.exec(q),get:(q,...a)=>db.prepare(q).get(...a),all:(q,...a)=>db.prepare(q).all(...a),run:(q,...a)=>db.prepare(q).run(...a)};
   db.exec(`CREATE TABLE projects(id TEXT PRIMARY KEY,kind TEXT,premise TEXT,format TEXT,step INTEGER,updated INTEGER);INSERT INTO projects VALUES('p','Original short story','Mira walks.','9:16',0,0);CREATE TABLE creative_plans(project_id TEXT);INSERT INTO creative_plans VALUES('p');
     CREATE TABLE creative_jobs(id TEXT,project_id TEXT,state TEXT,stage TEXT,detail TEXT);CREATE TABLE export_jobs(id TEXT,state TEXT,stage TEXT,detail TEXT);CREATE TABLE jobs(id TEXT,state TEXT,stage TEXT,detail TEXT);CREATE TABLE project_teasers(project_id TEXT)`);
-  const seen={voices:0,renders:0,music:0,asked:[],lengths:[]},audio=[{id:'line',shotId:'q',title:'Dialogue 1',kind:'dialogue',hasAudio:false,pending:null,overlong:false}];let approved=1,n=0;
+  const seen={voices:0,renders:0,music:0,asked:[],lengths:[]},audio=[{id:'line',shotId:'q',title:'Dialogue 1',kind:'dialogue',hasAudio:false,pending:null,overlong:false,duration:3.7}];let approved=1,n=0;
   const job=(table,state,detail)=>{const id='job-'+(++n);table==='creative_jobs'?store.run('INSERT INTO creative_jobs VALUES(?,?,?,?,?)',id,'p',state,'',detail):store.run(`INSERT INTO ${table} VALUES(?,?,?,?)`,id,state,'',detail);return {id};};
   const config={mode:'AI-assisted',duration:4,renderingStyle:'Classic Stickman'},line=audio[0];if(long)Object.assign(line,{hasAudio:true,overlong:true,duration:5.2});
   const draft={stagedPlanning:true,title:'t',characters:[],environments:[],props:[],scenes:[{title:'One',seconds:4,narration:'',dialogue:[],production:{id:'s',shots:[{id:'q',seconds:4,sequences:[],dialogue:[]}]}}]};
   // One designed thing the only shot shows; `things.redraw` is what the AI returns for it.
   if(things)Object.assign(draft,{props:[{id:'mesa',name:'Mesa'}],environments:things.place?[{identity:{id:things.place.slice(6),fields:{}},name:'Bakuran'}]:[],stickDesigns:{characters:[],models:[things.design],effects:[],approved:{}}});
-  const auto=createAutopilot({store,publish(){},pause:1,gates:{approveCompose(){}},teaserPick:{view:()=>({off:true})},shotLook:{list:look},
-    withPage:async(_s,use)=>use(async kind=>kind==='check'?{findings:findings(seen)}:[]),
+  if(stages.r)draft.stickDesigns={characters:[],models:[],effects:[],approved:{},looks:{m:0,n:0}};
+  const auto=createAutopilot({store,publish(){},pause:1,gates:{approveCompose(){}},teaserPick:{view:()=>({off:true})},shotLook:{list:()=>look(seen)},
+    withPage:async(_s,use)=>use(async(kind,q)=>kind==='check'?{findings:findings(seen)}:kind==='video'?Object.fromEntries(q.shotIds.map(id=>[id,{findings:watched(seen).filter(f=>f.shotId===id)}])):[]),
     exporter:{cancel:()=>false,start:async()=>{const error=render(++seen.renders);return job('export_jobs',error?'failed':'completed',error??'');}},
     autoMusic:{list:()=>[],choose:()=>music(++seen.music)},
     creative:{routes:()=>({default:{provider:'Codex'}}),reviewRoute:()=>null,routeOf:()=>null,free:()=>true,unlock(){approved=0;},approve(){approved=1;},approveScript(){},unlockScript(){},
@@ -26,10 +27,10 @@ function project(t,{voice=()=>true,render=()=>null,music=async()=>({kept:true,na
       saveDraft(_id,body){Object.assign(draft,body.draft);},
       generate:async(_id,body)=>{seen.asked.push(body);if(body.stage==='stick-design')draft.stickDesigns.models=[things.redraw];return job('creative_jobs','completed','');},
       read:()=>({approved,version:1,config,staging:{scriptApproved:true,scenes:[]},draft})},
-    sequences:{inspect:()=>({audio,selectedFps:30,stickDesigns:draft.stickDesigns,stickThings:things?[{id:things.design.id,name:'Mesa',use:'object'}]:[],shots:[{id:'q',sceneId:'s',stage:things?.place?{place:things.place}:things?{props:[{model:'mesa'}]}:{},sequences:[{id:'line',start:0,end:4}]}],approvals:{shots:[{id:'q',approved:true,ready:true}]},captions:{enabled:true,styles:[],cues:[]}}),approvalStatus:()=>({shots:[{id:'q',approved:true,ready:true}]}),setStickStage(){},fitAudio:()=>job('jobs','completed','No line was changed.'),
+    sequences:{inspect:()=>({audio,selectedFps:30,stickDesigns:draft.stickDesigns,stickThings:things?[{id:things.design.id,name:'Mesa',use:'object'}]:[],shots:[{id:'q',title:'First',seconds:config.duration,sceneId:'s',stage:stages.q??(things?.place?{place:things.place}:things?{props:[{model:'mesa'}]}:{}),sequences:[{id:'line',kind:'dialogue',method:'audio',start:0,end:4}]},...(stages.r?[{id:'r',title:'Second',sceneId:'s',stage:stages.r,sequences:[]}]:[])],approvals:{shots:[{id:'q',approved:true,ready:true}]},captions:{enabled:true,styles:[],cues:[{sequenceId:'line',shotId:'q',cues:[{}]}]}}),approvalStatus:()=>({shots:[{id:'q',approved:true,ready:true}]}),setStickStage:(_id,{shotId,stage})=>{stages[shotId]=stage;},fitAudio:()=>job('jobs','completed','No line was changed.'),
       prepareAudio:()=>{const ok=voice(++seen.voices);if(ok===true)audio[0].hasAudio=true;return job('jobs',ok===true?'completed':'failed',ok===true?'':ok);}}});
   t.after(async()=>{await auto.close();db.close();});
-  const go=more=>{auto.start('p',{confirm:true,budget:auto.estimate('p').budget,...more});return until(()=>{const r=auto.list()[0];return r.state!=='running'&&r;},'the run did not end',10_000).then(run=>({run,seen,draft,said:run.log.map(l=>l.text).join('\n'),go}));};
+  const go=more=>{auto.start('p',{confirm:true,budget:auto.estimate('p').budget,...more});return until(()=>{const r=auto.list()[0];return r.state!=='running'&&r;},'the run did not end',10_000).then(run=>({run,seen,draft,said:run.log.map(l=>l.text).join('\n'),go,auto,stages,store}));};
   return go(choice);
 }
 const away='The Edge voice service did not answer. Nothing was generated and no other voice was used.';
@@ -82,10 +83,10 @@ test('it stops before the export when asked, and goes on to export the next time
   assert.equal(next.run.state,'completed',next.run.detail);assert.equal(next.seen.renders,1);assert.ok(next.run.exportId);assert.equal(next.seen.voices,1,'nothing is recorded twice');
   assert.throws(()=>first.go({stopBeforeExport:'yes'}),/Choose whether/);
 });
-test('a shot whose action is wrong is changed, one that is only unclear is not',async t=>{
-  const look=check=>()=>({route:{provider:'Codex'},scenes:[{sceneId:'s',shotIds:['q'],current:true,shots:[{problems:[{check,what:'Mira stands still.',fix:'Make Mira walk.'}]}]}]});
+test('a shot whose action is wrong is changed at once, one that is only unclear before Check video passes',async t=>{
+  const look=check=>seen=>({route:{provider:'Codex'},scenes:[{sceneId:'s',shotIds:['q'],current:!seen.asked.length,shots:[{problems:[{check,what:'Mira stands still.',fix:'Make Mira walk.'}]}]}]});
   const wrong=await project(t,{look:look('action')});assert.equal(wrong.run.state,'completed',wrong.run.detail);assert.equal(wrong.seen.asked.length,1);assert.match(wrong.seen.asked[0].target.instruction,/Make Mira walk/);
-  assert.equal((await project(t,{look:look('clarity')})).seen.asked.length,0);
+  const unclear=await project(t,{look:look('clarity')});assert.equal(unclear.seen.asked.length,1);assert.equal(unclear.run.state,'completed');assert.match(unclear.said,/AI look found nothing serious/);assert.match(unclear.said,/Every shot passed, after 1 thing was put right/);
 });
 const table=(low,more={})=>({id:'mesa',name:'Mesa',category:'object',parts:[],seats:[],shapes:[{type:'rect',color:'#a0602f',points:[-1,low,1,low+1],width:.1,glow:false}],...more});
 test('a drawing with a visible fault is drawn again once, and a worse one is not kept',async t=>{
@@ -96,9 +97,23 @@ test('a drawing with a visible fault is drawn again once, and a worse one is not
   assert.deepEqual(worse.draft.stickDesigns.models,[table(2)]);assert.match(worse.said,/old drawing was kept/);
 });
 test('a bare place is drawn again instead of changing every shot in it, and people inside each other are moved',async t=>{
-  const look=()=>({route:{provider:'Codex'},scenes:[{sceneId:'s',shotIds:['q'],current:true,shots:[{problems:[{check:'details',about:'place',what:'The yard is bare.',fix:'Add the mango tree.'}]}]}]}),yard=table(0,{id:'place-yard',category:'background'});
+  const look=seen=>({route:{provider:'Codex'},scenes:[{sceneId:'s',shotIds:['q'],current:!seen?.asked.length,shots:[{problems:[{check:'details',about:'place',what:'The yard is bare.',fix:'Add the mango tree.'}]}]}]}),yard=table(0,{id:'place-yard',category:'background'});
   const bare=await project(t,{look,things:{place:'place-yard',design:yard,redraw:yard}});assert.equal(bare.run.state,'completed',bare.run.detail);
   assert.equal(bare.seen.asked.filter(b=>b.target).length,0);assert.match(bare.seen.asked[0].instruction,/bare.*mango tree/);
   const apart={line:'apart',tab:'Motion & Animation',shotId:'q',sceneId:'s',text:'Ana and Basti are drawn inside each other.'},clear=()=>({...look(),scenes:[{...look().scenes[0],shots:[{problems:[]}]}]});
   const moved=await project(t,{look:clear,findings:s=>s.asked.length?[]:[apart]});assert.equal(moved.seen.asked.length,1);assert.match(moved.seen.asked[0].target.instruction,/Ana and Basti are drawn inside each other/);
+});
+const table2=()=>[{id:'m',x:-2,face:1,scale:1},{id:'n',x:2,face:1,scale:1}],seated=()=>({environment:'room',actors:table2(),actions:['m','n'].map(subject=>({subject,kind:'sit',start:0,duration:.5})),props:[]});
+test('Check video puts right what this computer can, without an AI request, and only then is there a video',async t=>{
+  const {run,seen,said,stages}=await project(t,{stages:{q:seated(),r:{environment:'room',actors:table2(),actions:[],props:[]}}});
+  assert.equal(run.state,'completed',run.detail);assert.deepEqual(stages.r.actions.map(a=>[a.subject,a.kind]),[['m','sit'],['n','sit']]);assert.equal(seen.asked.length,0);assert.equal(seen.renders,1);assert.match(said,/Every shot passed, after 1 thing was put right/);
+});
+test('nothing is exported while Check video does not pass; what a person keeps is not asked about again',async t=>{
+  const big={line:'size',shotId:'q',text:'The pot is bigger than the house.'},first=await project(t,{watched:()=>[big]});
+  assert.equal(first.run.state,'stopped');assert.equal(first.run.step,'video');assert.equal(first.seen.renders,0);assert.equal(first.seen.asked.length,1,'the AI may try once');
+  assert.match(first.run.detail,/Not exported: 1 thing needs you. “First”: The pot is bigger than the house. Open Check video in Video Production/);assert.equal(first.store.get('SELECT step FROM projects').step,2,'the project opens where it can be fixed');
+  // Stopping before the export is no way around it.
+  assert.equal((await first.go({stopBeforeExport:true})).run.state,'stopped');
+  assert.throws(()=>first.auto.keep('p',[7]),/Choose what to keep/);assert.throws(()=>first.auto.keep('nobody',[]),/not found/);
+  first.auto.keep('p',['q '+big.text]);const next=await first.go({});assert.equal(next.run.state,'completed',next.run.detail);assert.equal(next.seen.renders,1);
 });

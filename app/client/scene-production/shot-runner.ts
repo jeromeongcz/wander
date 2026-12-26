@@ -66,7 +66,7 @@ export type ShotSeen={sign:string;findings:VideoFinding[]};
 /** Three moments of each shot side by side. Only for this visit: they are drawn again with the next check. */
 export const shotPictures=new Map<string,string>();
 /** Looks at and listens to the given shots, one after the other. */
-export async function checkVideo({base,format,fps,sheet,signs,shotIds,step}:Work&{sheet:Sheet;signs:Map<string,string>;shotIds:string[];step:(label:string,done:number,total:number)=>void}){
+export async function checkVideo({base,format,fps,sheet,signs,shotIds,step}:Work&{sheet:Sheet;/** Left out by an automatic run, which shows no pictures. */signs?:Map<string,string>;shotIds:string[];step:(label:string,done:number,total:number)=>void}){
   const out:Record<string,ShotSeen>={},nameOf=namesIn(sheet),wanted=new Set(shotIds),listen=new OfflineAudioContext(1,1,44100);let done=0;
   for(const [i,sceneId] of [...new Set(sheet.shots.map(q=>q.sceneId))].entries()){
     const own=sheet.shots.filter(q=>q.sceneId===sceneId&&wanted.has(q.id));if(!own.length)continue;
@@ -79,10 +79,10 @@ export async function checkVideo({base,format,fps,sheet,signs,shotIds,step}:Work
       if(!shot)found.push({line:'plays',shotId:q.id,tab:'Motion & Animation',text:failed||'This shot could not be played.'});
       else try{
         const talks=sheet.audio.some(a=>a.shotId===q.id&&a.kind==='dialogue');found.push(...lookAt(shot,format,nameOf,talks).findings);framing=framingFindings(shot,format,nameOf,sheet.shots.find(x=>x.sceneId===sceneId)?.id===q.id);
-        shotPictures.set(q.id,'data:image/jpeg;base64,'+strip(shot,format));
+        if(signs)shotPictures.set(q.id,'data:image/jpeg;base64,'+strip(shot,format));
       }catch(e){found.push({line:'plays',shotId:q.id,tab:'Motion & Animation',text:message(e,'This shot could not be drawn.')});}
       for(const cue of spoken(sheet).filter(a=>a.shotId===q.id))found.push(...await listenTo(cue,listen));
-      out[q.id]={sign:signs.get(q.id)!,findings:[...found.flatMap(f=>fromShotCheck({...f,sceneId})),...framing]};done++;
+      out[q.id]={sign:signs?.get(q.id)??'',findings:[...found.flatMap(f=>fromShotCheck({...f,sceneId})),...framing]};done++;
     }
   }
   return out;

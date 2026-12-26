@@ -62,10 +62,16 @@ function timeNeeded(text:string,mode:CaptionMode,blink=.3){
   return Math.max(0,...phrases(cueWords({start:0,end:1,text}).words).filter(p=>p.text.length>4).map(p=>blink/(p.end-p.start)));
 }
 /** Gives captions that flash by more time: first the silence around them, then time the captions beside them can spare, nearest first. The words stay as they are.
- * A caption that cannot get enough keeps its times and is counted in `left`. */
+ * One that cannot get enough is joined with the caption beside it, and only when that does not help either it keeps its times and is counted in `left`. */
 export function fitCues(given:TimedCue[],seconds:number,mode:CaptionMode,engine?:EngineWord[]):{cues:{start:number;end:number;text:string}[];fixed:number;left:number}{
-  let cues=given.map(({start,end,text})=>({start,end:Math.min(end,seconds),text})),fixed=0,left=0;
+  let cues=given.map(({start,end,text})=>({start,end:Math.min(end,seconds),text})),fixed=0;
   const quick=(list:typeof cues,i:number)=>!!list[i]&&!!quickPart(attachEngineWords(list,engine,0)[i]!,mode);
+  const hurried=(list:typeof cues)=>list.filter((_,i)=>quick(list,i)).length;
+  /** The captions with number `at` and the next one as one, when they follow each other and the text stays short enough to read. */
+  const joined=(at:number)=>{
+    const a=cues[at],b=cues[at+1];if(!a||!b||b.start-a.end>.6||mode!=='phrase'&&(a.text+' '+b.text).length>60)return null;
+    return [...cues.slice(0,at),{start:a.start,end:b.end,text:a.text+' '+b.text},...cues.slice(at+2)];
+  };
   for(let i=0;i<cues.length;i++){
     if(!quick(cues,i))continue;
     const next=cues.map(c=>({...c})),cue=next[i]!,want=timeNeeded(cue.text,mode);
@@ -76,7 +82,9 @@ export function fitCues(given:TimedCue[],seconds:number,mode:CaptionMode,engine?
     for(let j=i-1;j>=0&&next[j]!.end<=next[j+1]!.start+1e-6;j--){const take=Math.min(missing(),spare(next[j]!));next[j]!.end-=take;for(const c of next.slice(j+1,i)){c.start-=take;c.end-=take;}cue.start-=take;}
     for(let j=i+1;j<next.length&&next[j]!.start>=next[j-1]!.end-1e-6;j++){const take=Math.min(missing(),spare(next[j]!));next[j]!.start+=take;for(const c of next.slice(i+1,j)){c.start+=take;c.end+=take;}cue.end+=take;}
     // Never at the cost of another caption.
-    if(next.some((_,at)=>quick(next,at)&&(at===i||!quick(cues,at))))left++;else{cues=next;fixed++;}
+    if(next.some((_,at)=>quick(next,at)&&(at===i||!quick(cues,at)))){
+      const one=[joined(i),joined(i-1)].find(list=>list&&hurried(list)<hurried(cues));if(one){cues=one;fixed++;i=Math.max(-1,i-2);}
+    }else{cues=next;fixed++;}
   }
-  return {cues,fixed,left};
+  return {cues,fixed,left:hurried(cues)};
 }

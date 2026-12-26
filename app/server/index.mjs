@@ -1046,6 +1046,9 @@ export async function start({port=4318, dir=join(mainDir,'workspace'), developme
     if(method==='POST'&&trimRoute)return reply(res,200,autopilot.trimSilence(trimRoute[1],{preview:(await jsonBody(req,1_000))?.preview===true}));
     const tagRoute=idRoute('assets','/music').exec(p);
     if(method==='POST'&&tagRoute)return reply(res,200,autoMusic.tag(tagRoute[1],await jsonBody(req,2_000)));
+    const videoCheck=idRoute('projects','/video-check').exec(p);
+    if(videoCheck&&method==='GET')return reply(res,200,{kept:autopilot.kept(videoCheck[1])});
+    if(videoCheck&&method==='POST')return reply(res,200,{kept:autopilot.keep(videoCheck[1],(await jsonBody(req))?.kept)});
     const teaserRoute=idRoute('projects','/teaser(/pick)?').exec(p);
     if(method==='GET'&&teaserRoute&&!teaserRoute[2])return reply(res,200,teaserPick.view(teaserRoute[1]));
     if(method==='POST'&&teaserRoute){const body=await jsonBody(req);if(teaserRoute[2])return reply(res,202,teaserPick.start(teaserRoute[1],body));sequences.setTeaser(teaserRoute[1],{shotId:body.shotId??null,picked:'person'});return reply(res,200,teaserPick.view(teaserRoute[1]));}
