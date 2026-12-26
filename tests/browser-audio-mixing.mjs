@@ -31,7 +31,7 @@ for(const iphone of [false,true])test('music is uploaded, dropped, trimmed on it
   const placements=async()=>(await f.ok(`/projects/${f.id}/sequences`)).placements,shot=async name=>{if(process.env.ACCEPT_OUT)await page.screenshot({path:process.env.ACCEPT_OUT+'/mix-'+name+'.png'});};
 
   await card.getByRole('button',{name:'Add / upload music'}).click();
-  const picker=page.getByRole('dialog',{name:'Add music'});await picker.getByText('None yet. Upload one above.').waitFor();
+  const picker=page.getByRole('dialog',{name:'Add music'});await picker.getByRole('tab',{name:'Sound effects 7'}).waitFor();// only the app's own sounds
   await picker.getByLabel('Choose audio or video files').setInputFiles([at('Gitara.mp3'),at('Kasal.mp4')]);
   await picker.getByText('Saved as an MP3. The video was removed.').waitFor();
   const bytes=(await readFile(at('Kampana.mp3'))).toString('base64'),data=await page.evaluateHandle(b=>{const d=new DataTransfer(),raw=Uint8Array.from(atob(b),c=>c.charCodeAt(0));d.items.add(new File([raw],'Kampana.mp3',{type:'audio/mpeg'}));d.items.add(new File(['x'],'notes.txt',{type:'text/plain'}));return d;},bytes);
@@ -120,7 +120,7 @@ for(const iphone of [false,true])test('music is uploaded, dropped, trimmed on it
   await rows.first().getByRole('button',{name:/^Rename /}).click();await rows.first().getByLabel('New name').fill('Tema');await rows.first().getByLabel('New name').press('Enter');await rows.filter({hasText:'Tema.mp3'}).first().waitFor();await shot('renamed');
   // Assets, Audio: every file is one closed row with a music icon, under its new name.
   await page.getByRole('navigation',{name:'Main navigation'}).getByRole('button',{name:'Assets'}).click();await page.getByRole('tab',{name:'Audio',exact:true}).click();await page.getByRole('tab',{name:'Recordings & audio'}).click();
-  const files=page.locator('details.audio-entry');await files.filter({hasText:'Tema.mp3'}).waitFor();assert.equal(await files.count(),4);assert.equal(await page.locator('details.audio-entry[open]').count(),0,'closed until tapped');assert.equal(await page.locator('details.audio-entry>summary svg').count(),4);
+  const files=page.locator('details.audio-entry');await files.filter({hasText:'Tema.mp3'}).waitFor();assert.equal(await files.count(),11);assert.equal(await page.locator('details.audio-entry[open]').count(),0,'closed until tapped');assert.equal(await page.locator('details.audio-entry>summary svg').count(),11);
   await files.filter({hasText:'Tema.mp3'}).locator('summary').first().click();await files.filter({hasText:'Tema.mp3'}).getByRole('button',{name:'Rename or add a note'}).waitFor();
   // A song is marked with what it suits, so an automatic video can choose it.
   const song=files.filter({hasText:'Tema.mp3'}).getByRole('group',{name:/^Use as music/});await song.getByRole('button',{name:'Christmas'}).click();await song.getByRole('button',{name:'Filipino song'}).click();await song.getByRole('button',{name:'Filipino song',pressed:true}).waitFor();

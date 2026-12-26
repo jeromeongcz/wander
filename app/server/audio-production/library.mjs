@@ -8,6 +8,7 @@ import { cutWindow, peaksFrom, run as runFfmpeg } from '../audio/source-analysis
 import { analyseRecording } from './analysis.mjs';
 import { createGlobalJobs } from './jobs.mjs';
 import { setOnlineVoices as applyOnlineVoices } from '../audio/edge-voice.mjs';
+import { audioTypes, cleanTags, guessType } from '../../shared/audio-labels.ts';
 
 // The Audio Production library: recordings and videos that belong to WanderHub, not to one project. Every file is stored once, untouched,
 // under a random name in the media folder (an assets row with owner 'global'). A video also gets a separate extracted WAV that records
@@ -92,6 +93,9 @@ export function createAudioLibrary({ store, media, publish = () => {}, dependenc
     if (!all('PRAGMA table_info(audio_generations)').some(c => c.name === column)) store.exec(`ALTER TABLE audio_generations ADD COLUMN ${column} ${type}`);
   // Phase 8: a note on any file, and the record of what an enhanced copy was made from and how it measured.
   if (!all('PRAGMA table_info(audio_library)').some(c => c.name === 'note')) store.exec('ALTER TABLE audio_library ADD COLUMN note TEXT');
+  // Where a sound is listed and its tags. An empty category is worked out from what the file is.
+  for (const column of ['category', 'tags']) if (!all('PRAGMA table_info(audio_library)').some(c => c.name === column)) store.exec(`ALTER TABLE audio_library ADD COLUMN ${column} TEXT`);
+  run("UPDATE audio_library SET category='effect' WHERE category IS NULL AND id IN (SELECT id FROM assets WHERE name LIKE 'Built-in: %')");
   store.exec(`CREATE TABLE IF NOT EXISTS audio_enhancements(
     id TEXT PRIMARY KEY REFERENCES audio_library(id), source_id TEXT NOT NULL, preset TEXT NOT NULL, steps TEXT NOT NULL,
     before_lufs REAL, before_peak REAL, after_lufs REAL, after_peak REAL, created INTEGER NOT NULL)`);
@@ -138,6 +142,9 @@ export function createAudioLibrary({ store, media, publish = () => {}, dependenc
 
   const { startJob, moveJob, endJob } = createGlobalJobs({ store, publish, now });
 
+  const types = audioTypes.map(([id]) => id);
+  /** A recording a voice was made from, or a sample was cut from. */
+  const isVoiceSource = id => count("SELECT COUNT(*) AS n FROM audio_library WHERE source_id=? AND role='sample'", id) > 0 || count('SELECT COUNT(*) AS n FROM voice_profile_versions WHERE instr(source_asset_ids, ?) > 0', `"${id}"`) > 0;
   const row = id => get('SELECT l.*, a.name, a.mime, a.bytes FROM audio_library l JOIN assets a ON a.id=l.id WHERE l.id=?', id);
   const view = r => ({
     id: r.id, kind: r.kind, name: r.name, mime: r.mime, bytes: r.bytes, sha256: r.sha256, duration: r.duration, sampleRate: r.sample_rate,
@@ -149,6 +156,7 @@ export function createAudioLibrary({ store, media, publish = () => {}, dependenc
     generation: (g => g ? { engine: g.engine, engineVersion: g.engine_version, text: g.text, language: g.language, seed: g.seed, referenceId: g.reference_id, settings: JSON.parse(g.settings), metrics: JSON.parse(g.metrics), created: g.created, versionId: g.version_id, batchId: g.batch_id,
       review: g.reviewed_at == null ? null : { naturalness: g.naturalness, similarity: g.similarity, note: g.review_note, reviewedAt: g.reviewed_at } } : null)(get('SELECT * FROM audio_generations WHERE id=?', r.id)),
     analysis: (a => a ? { status: a.status, detail: a.detail, jobId: a.job_id, result: a.result ? JSON.parse(a.result) : null } : null)(get('SELECT * FROM audio_library_analysis WHERE id=?', r.id)),
+    category: types.includes(r.category) ? r.category : guessType({ voice: isSynthetic(r) || isVoiceSource(r.id), seconds: r.duration }), tags: r.tags ? cleanTags(JSON.parse(r.tags)) ?? [] : [],
     note: r.note ?? null, credits: all('SELECT credit, required FROM audio_credits WHERE asset_id=?', r.id).map(c => ({ text: c.credit, required: !!c.required })),
     synthetic: isSynthetic(r),
     mix: (m => m ? { voiceId: m.voice_id, musicId: m.music_id, settings: JSON.parse(m.settings), steps: JSON.parse(m.steps), rights: { statement: m.rights_statement, confirmedAt: m.rights_at }, loudness: { lufs: m.lufs, truePeak: m.peak }, created: m.created } : null)(get('SELECT * FROM audio_mixes WHERE id=?', r.id)),
@@ -171,6 +179,8 @@ export function createAudioLibrary({ store, media, publish = () => {}, dependenc
     run('INSERT INTO audio_library(id,kind,source_id,sha256,duration,sample_rate,channels,width,height,status,detail,job_id,created,role,sample_start,sample_end) VALUES (?,?,?,?,?,?,?,?,?,?,NULL,?,?,?,?,?)',
       id, kind, sourceId, sha, duration, rate, channels, width, height, status, jobId, at, role, from, to);
     if (sourceId) copyCredits(sourceId, id);
+    // A shorter or cleaner copy of a sound is listed with it and keeps its tags.
+    if (sourceId && ['trimmed', 'enhanced'].includes(role)) run('UPDATE audio_library SET (category,tags)=(SELECT category,tags FROM audio_library WHERE id=?) WHERE id=?', sourceId, id);
   };
 
   /** Cut a part of a sound into a new library file, as a tracked job. */
@@ -259,10 +269,13 @@ export function createAudioLibrary({ store, media, publish = () => {}, dependenc
     file(id) { const r = need(id); return { path: join(media, r.id), mime: r.mime, name: r.name }; },
     entry: id => view(need(id)),
 
-    /** Rename a file or change its note. The bytes and everything measured about them stay as they were. */
-    describe(id, { name, note } = {}) {
+    /** Rename a file, or change its note, its type or its tags. The bytes and everything measured about them stay as they were. */
+    describe(id, { name, note, category, tags } = {}) {
       need(id);
-      if (name === undefined && note === undefined) fail(400, 'Change the name or the note.');
+      if ([name, note, category, tags].every(x => x === undefined)) fail(400, 'Change the name, the note, the type or the tags.');
+      const words = tags === undefined ? undefined : cleanTags(tags);
+      if (words === null) fail(400, 'Use up to 8 tags of up to 24 characters each.');
+      if (category !== undefined && !types.includes(category)) fail(400, 'Choose a type from the list.');
       if (name !== undefined) {
         const clean = typeof name === 'string' ? name.trim() : '';
         if (!clean || clean.length > 200) fail(400, 'Use a name of 1 to 200 characters.');
@@ -272,6 +285,8 @@ export function createAudioLibrary({ store, media, publish = () => {}, dependenc
         if (note !== null && (typeof note !== 'string' || note.length > 500)) fail(400, 'A note can be up to 500 characters.');
         run('UPDATE audio_library SET note=? WHERE id=?', note?.trim() || null, id);
       }
+      if (category !== undefined) run('UPDATE audio_library SET category=? WHERE id=?', category, id);
+      if (words !== undefined) run('UPDATE audio_library SET tags=? WHERE id=?', words.length ? JSON.stringify(words) : null, id);
       publish(); return view(row(id));
     },
 

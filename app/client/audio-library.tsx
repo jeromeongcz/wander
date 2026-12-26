@@ -4,12 +4,14 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { request, uploadLibraryFile } from './api.ts';
 import { Progress } from './progress.tsx';
 import { LibraryItemTools } from './audio-library-tools.tsx';
+import { AudioLabels, TagPills, TypeTabs } from './audio-labels.tsx';
 import { TrimAudio } from './audio-trim.tsx';
 import { SongMoods, type SongTag } from './song-mood.tsx';
 import { AnalysisPanel, type Analysis } from './audio-analysis.tsx';
+import type { AudioType } from '../shared/audio-labels.ts';
 import type { Job } from '../shared/model.ts';
 
-export type LibraryEntry = { credits?: { text: string; required: boolean }[]; id: string; kind: 'audio' | 'video'; name: string; mime: string; bytes: number; duration: number; sampleRate: number | null; channels: number | null;
+export type LibraryEntry = { category: AudioType; tags: string[]; credits?: { text: string; required: boolean }[]; id: string; kind: 'audio' | 'video'; name: string; mime: string; bytes: number; duration: number; sampleRate: number | null; channels: number | null;
   width: number | null; height: number | null; status: 'ready' | 'extracting' | 'failed'; detail: string | null; sourceId: string | null; derivedId: string | null; jobId: string | null; created: number; role: 'original' | 'extracted' | 'sample' | 'generated' | 'enhanced' | 'mix' | 'trimmed'; mix: { voiceId: string; musicId: string; settings: { musicDb: number; duck: boolean; fadeIn: number; fadeOut: number; tail: number }; steps: string[]; rights: { statement: string; confirmedAt: number }; loudness: { lufs: number | null; truePeak: number | null }; created: number } | null; note: string | null; synthetic: boolean; usedIn: { projects: number; narrations: string[] }; enhancement: { sourceId: string; preset: string; steps: string[]; created: number; before: { lufs: number | null; truePeak: number | null }; after: { lufs: number | null; truePeak: number | null } } | null; generation: { engine: string; engineVersion: string | null; text: string; language: string; seed: number | null; referenceId: string; created: number; versionId: string | null; batchId: string | null; review: { naturalness: number; similarity: number; note: string | null; reviewedAt: number } | null } | null; window: { start: number; end: number } | null;
   samples: { id: string; start: number; end: number }[]; analysis: { status: 'running' | 'ready' | 'failed'; detail: string | null; jobId: string | null; result: Analysis | null } | null };
 type Limits = { audioMaxBytes: number; videoMaxBytes: number; maxDurationSeconds: number };
@@ -25,6 +27,7 @@ export function AudioLibrary({ jobs, onChange, initialShow='all', adding, onTake
   const [entries, setEntries] = useState<LibraryEntry[]>([]);
   const [search, setSearch] = useState('');
   const [show, setShow] = useState<'all' | 'recordings' | 'ai' | 'enhanced'>(initialShow);
+  const [type, setType] = useState<AudioType | ''>('');
   const [limits, setLimits] = useState<Limits | null>(null);
   const [draft, setDraft] = useState({ audio: '', video: '', minutes: '' });
   const [error, setError] = useState('');
@@ -78,7 +81,8 @@ export function AudioLibrary({ jobs, onChange, initialShow='all', adding, onTake
   const cancel = async (id: string) => { try { await request('/audio-production/library/' + id + '/cancel', {}); } catch (e) { setError(e instanceof Error ? e.message : 'Nothing to cancel.'); } };
 
   const matches = (e: LibraryEntry) => (show === 'all' || (show === 'recordings' ? ['original', 'extracted'].includes(e.role) || e.role === 'trimmed' && !e.synthetic : show === 'ai' ? e.synthetic : ['enhanced', 'mix'].includes(e.role)))
-    && (!search.trim() || `${e.name} ${e.note ?? ''}`.toLowerCase().includes(search.trim().toLowerCase()));
+    && (!type || e.kind === 'audio' && e.category === type)
+    && (!search.trim() || `${e.name} ${e.note ?? ''} ${e.tags.join(' ')}`.toLowerCase().includes(search.trim().toLowerCase()));
   const shown = entries.filter(e => e.role !== 'sample' && matches(e));
   const sourceName = (id: string | null) => entries.find(e => e.id === id)?.name;
   return <div className="panel audio-library" aria-labelledby="audio-library-title">
@@ -89,10 +93,11 @@ export function AudioLibrary({ jobs, onChange, initialShow='all', adding, onTake
     {error && <p role="alert" className="audio-error">{error}</p>}
     {note && <p role="status" className="audio-note">{note}</p>}
     {entries.filter(e => e.role !== 'sample').length > 1 && <div className="library-filter inline">
-      <label>Find<input type="search" value={search} placeholder="Name or note" onChange={ev => setSearch(ev.target.value)} /></label>
+      <label>Find<input type="search" value={search} placeholder="Name, note or tag" onChange={ev => setSearch(ev.target.value)} /></label>
       <label>Show<select value={show} onChange={ev => setShow(ev.target.value as typeof show)}><option value="all">Everything</option><option value="recordings">My recordings and videos</option><option value="ai">AI-generated</option><option value="enhanced">Enhanced copies and mixes</option></select></label>
     </div>}
-    {shown.length === 0 && entries.some(e => e.role !== 'sample') && <p className="muted">Nothing matches. Clear the search or choose Everything.</p>}
+    {initialShow !== 'ai' && entries.some(e => e.role !== 'sample' && e.kind === 'audio') && <TypeTabs open={type} all sounds={entries.filter(e => e.role !== 'sample' && e.kind === 'audio')} onOpen={setType} />}
+    {shown.length === 0 && entries.some(e => e.role !== 'sample') && <p className="muted">Nothing matches. Clear the search, or choose Everything and the All tab.</p>}
     {entries.filter(e => e.role !== 'sample').length === 0 ? <p className="muted">{initialShow==='ai'?'No generated audio yet. Generated narration, dialogue and voice test clips appear here after production.':'No recordings yet.'}</p> : <ul className="audio-entries">{shown.map(e => {
       const job = e.jobId ? jobs.find(j => j.id === e.jobId) : undefined;
       return <li key={e.id} data-status={e.status}>
@@ -100,7 +105,7 @@ export function AudioLibrary({ jobs, onChange, initialShow='all', adding, onTake
           <span className="muted">{e.status === 'extracting' ? 'Extracting…' : e.status === 'failed' ? 'Failed' : clock(e.duration)}</span></summary>
         <div className="audio-entry-facts"><span className="pill">{e.kind === 'video' ? 'Video' : e.role === 'extracted' ? 'Extracted audio' : e.role === 'generated' ? 'Generated by AI' : e.role === 'enhanced' ? (e.synthetic ? 'Enhanced copy, AI voice' : 'Enhanced copy') : e.role === 'mix' ? (e.synthetic ? 'Mix, AI voice' : 'Mix') : e.role === 'trimmed' ? (e.synthetic ? 'Trimmed copy, AI voice' : 'Trimmed copy') : 'Audio'}</span>
           <span className="pill">{clock(e.duration)}</span><span className="pill">{size(e.bytes)}</span>
-          {e.status === 'failed' && <span className="pill" data-state="setup">Failed</span>}</div>
+          {e.status === 'failed' && <span className="pill" data-state="setup">Failed</span>}{e.kind === 'audio' && <TagPills tags={e.tags} />}</div>
         {e.sourceId && e.role === 'trimmed' && <p className="muted">Trimmed from “{sourceName(e.sourceId) ?? 'another file'}”, which is unchanged.</p>}
         {e.sourceId && e.role === 'extracted' && <p className="muted">Extracted from “{sourceName(e.sourceId) ?? 'a video'}”. The original video is unchanged.</p>}
         {e.generation && <p className="muted">Made by {e.generation.engine} from “{sourceName(e.sourceId) ?? 'a deleted sample'}” on {new Date(e.generation.created).toLocaleString([], { dateStyle: 'medium', timeStyle: 'short' })}. This is synthetic speech, not a recording. Text: “{e.generation.text}”.</p>}
@@ -110,6 +115,7 @@ export function AudioLibrary({ jobs, onChange, initialShow='all', adding, onTake
         {e.kind === 'audio' && e.status === 'ready' && <audio controls preload="none" src={'/api/audio-production/library/' + e.id + '/file'} aria-label={`Play ${e.name}`} />}
         {e.kind === 'audio' && e.status === 'ready' && (e.role === 'original' || e.role === 'extracted') && <AnalysisPanel entry={e} jobs={jobs} samples={entries.filter(x => x.role === 'sample' && x.sourceId === e.id).sort((a, b) => (a.window?.start ?? 0) - (b.window?.start ?? 0))} onChange={() => { void load(); onChange(); }} onError={setError} />}
         {e.kind === 'audio' && e.status === 'ready' && ['audio/mpeg', 'audio/wav'].includes(e.mime) && ['original', 'extracted', 'trimmed'].includes(e.role) && <SongMoods assetId={e.id} name={e.name} tag={tags.find(t => t.assetId === e.id)} onSaved={loadTags} onError={setError} />}
+        {e.kind === 'audio' && e.status === 'ready' && <AudioLabels id={e.id} name={e.name} category={e.category} tags={e.tags} known={entries.flatMap(x => x.tags)} onSaved={load} />}
         <LibraryItemTools entry={e} jobs={jobs} copies={entries.filter(x => x.role === 'enhanced' && x.enhancement?.sourceId === e.id)} onChange={() => { void load(); onChange(); }} onError={setError} />
         {confirming === e.id && e.kind === 'video' && <p className="muted" role="status">Only the video is deleted. The audio extracted from it stays in your library.</p>}
         <div className="audio-entry-actions">{e.kind === 'audio' && e.status === 'ready' && <button type="button" aria-label={'Trim ' + e.name} onClick={() => { setNote(''); setTrimming(e.id); }}><Scissors size={15} aria-hidden="true" /> Trim</button>}{e.status === 'ready' && <DownloadLink id={e.id} name={e.name} />}{confirming === e.id

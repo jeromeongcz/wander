@@ -107,6 +107,9 @@ main{grid-column:2;padding:22px clamp(14px,2.6vw,32px) 38px;min-width:0;width:10
 .auto-run-buttons{display:flex;flex-wrap:wrap;gap:8px}.auto-run-line small:empty{display:none}
 .auto-run-line a.button{border-radius:var(--radius-control);color:#fff;background:linear-gradient(135deg,var(--accent),color-mix(in srgb,var(--accent) 60%,#000));font-weight:650}
 .song-mood{display:grid;gap:8px;min-width:0}.song-mood>div{display:flex;flex-wrap:wrap;gap:6px}.song-mood button[aria-pressed=true]{border-color:var(--accent);background:color-mix(in srgb,var(--accent) 24%,var(--surface-top))}
+.audio-labels{flex:1 1 100%;padding:10px;border:1px solid var(--border);border-radius:12px}.audio-labels>label{display:grid;gap:4px;max-width:320px}.audio-labels button{min-height:36px;padding-inline:12px}.audio-labels .mix-rename{display:flex;gap:8px;max-width:420px}.audio-labels .mix-rename input{flex:1 1 120px;min-width:0}.audio-labels p{margin:0}
+.tag-pills{display:flex;flex-wrap:wrap;gap:5px}.tag-pills .vi-pill{text-transform:none}.type-tabs{width:fit-content;max-width:100%}.type-tabs small{opacity:.7;font-variant-numeric:tabular-nums}
+@media(max-width:560px){.studio-tabs.type-tabs{display:grid;grid-template-columns:1fr 1fr;width:auto}.studio-tabs.type-tabs button{justify-content:center;min-width:0;padding-inline:6px}}
 .auto-run-line .button,.auto-run-line button{display:inline-flex;gap:6px;align-items:center;justify-content:center;min-height:40px;padding:6px 14px;text-decoration:none}
 .auto-run details{font-size:12.5px}.auto-run ul{margin:6px 0 0;padding-left:18px;display:grid;gap:3px}
 .asset-card{position:relative;grid-template-columns:1fr auto;align-items:center;padding:0;overflow:hidden}

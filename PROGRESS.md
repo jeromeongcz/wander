@@ -1,3 +1,10 @@
+## 2026-12-26: Audio has tabs and tags (merged 2026-12-26)
+
+- The footsteps were listed together with the music in Audio Mixing. Saved audio now has four tabs: Background music, Intros & beats, Sound effects and Voices. They are in Add music and in Assets > Audio > Recordings & audio. The app sorts each file by what it is and how long it is, without AI; a person can change the type.
+- Each sound can have up to eight tags, such as Intro or Action beats, or tags of your own. A tag shows only the sounds that have it, and Find looks through names and tags in every tab. A trimmed or enhanced copy keeps the type and the tags.
+- The intro audio list shows Intros & beats, and anything tagged Intro, first.
+- These tags are for finding audio. The moods for Create with AI stay separate.
+
 ## 2026-12-26: Saved homes and objects show in Artwork & Media (merged 2026-12-26)
 
 - The user saved a house and could not find it in Assets: saved designs were only under Stickman Designs. Houses & Interiors now shows the saved homes first, one card per home with its front and rooms. A name like “Asul na bahay: Sala” makes a room, and “Harap ng asul na bahay” makes the front. Other saved outdoor places show under Outside Environments.

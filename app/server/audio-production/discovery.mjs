@@ -198,6 +198,7 @@ export function createAudioDiscovery({store,library,autoMusic,creative,publish})
         finally{stop.abort();}
         tx(()=>{
           run('INSERT OR IGNORE INTO audio_credits VALUES (?,?,?)',asset.id,item.credit,item.mustCredit?1:0);
+          if(!item.music)run("UPDATE audio_library SET category=COALESCE(category,'effect') WHERE id=?",asset.id);
           run("UPDATE audio_found SET state='saved',asset_id=?,updated=? WHERE id=?",asset.id,Date.now(),id);
         });
         if(moods.length)autoMusic.tag(asset.id,{moods,credit:item.mustCredit?item.credit.slice(0,300):''});

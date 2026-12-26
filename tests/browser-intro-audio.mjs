@@ -22,8 +22,8 @@ test('an intro is chosen in Audio Mixing and plays at the start of the video',{t
   await page.getByRole('navigation',{name:'Production steps'}).getByRole('button',{name:/Scene Production/}).click();
   await page.getByRole('group',{name:'Production workspaces'}).getByRole('button',{name:'Audio',exact:true}).click();
   const card=page.locator('details.audio-mixing'),intro=card.getByRole('region',{name:'Intro audio'}),pick=intro.getByRole('combobox'),sheet=()=>f.ok(`/projects/${f.id}/sequences`),shot=async name=>{if(process.env.ACCEPT_OUT)await page.screenshot({path:process.env.ACCEPT_OUT+'/intro-'+name+'.png'});};
-  await intro.waitFor();await page.waitForFunction(()=>document.querySelectorAll('.mix-intro option').length===4);
-  assert.deepEqual(await intro.locator('optgroup').evaluateAll(g=>g.map(x=>x.label+': '+x.children.length)),['Up to 30 seconds: 2','Longer: 1']);
+  await intro.waitFor();await page.waitForFunction(()=>document.querySelectorAll('.mix-intro option').length===11);
+  assert.deepEqual(await intro.locator('optgroup').evaluateAll(g=>g.map(x=>x.label+': '+x.children.length)),['Intros & beats: 2','Background music: 1','Sound effects: 7']);
   await pick.selectOption({label:'Numbers.mp3 · 0:03.02'}).catch(()=>pick.selectOption(ids['Numbers.mp3']));
   await intro.getByLabel('Listen to the intro').waitFor();assert.equal((await sheet()).intro.assetId,ids['Numbers.mp3']);await card.getByText(/^Intro · 1 placement$/).waitFor();
   await intro.getByText(/“Long song.mp3” plays at the same time/).waitFor();
