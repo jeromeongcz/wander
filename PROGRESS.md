@@ -1,3 +1,12 @@
+## 2026-12-26: A real fried chicken (merged 2026-12-26)
+
+- The user asked for "1pc fried chicken" and got a round shape with balls on it. The AI had to invent it from circles, and Cinematic Cartoon gives every circle an outline and a shine.
+- The app now has its own fried chicken: one drumstick with a crispy crust and a bone, in every artwork style. It is shape data, in `app/shared/stick/ready-things.mjs`.
+- References > Choose has a "Ready-made" list for objects. It opens first for chicken, and last for anything else. It uses no AI.
+- With Design, Redraw and Adjust, the AI can name this drawing instead of making its own. A wing, a whole chicken or a plate of it is still drawn by the AI.
+- For all food, the AI is told to draw crust, crumbs and grains as short thin lines, never ovals.
+- Existing projects are not changed. Not tried with a real AI yet.
+
 ## 2026-12-26: Real rain and footsteps in every new video (merged 2026-12-26)
 
 - The app's own rain sound is now a real recording of rain, thunder and steps, chosen by the user. It is by ezwa, public domain, from Wikimedia Commons, so no credit is needed. The file is `app/server/audio/rain-thunder.mp3` (90 seconds).

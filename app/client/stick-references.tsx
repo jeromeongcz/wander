@@ -9,6 +9,7 @@ import { castHints, peopleOf } from '../shared/stick/hints.mjs';
 import { firstReady, readyLooks } from '../shared/stick/ready-looks.mjs';
 import { menHeads, womenHeads } from '../shared/stick/heads.mjs';
 import { readyHomes, readyOutdoors, readyPlaceOf, readyPlaces } from '../shared/stick/ready-places.mjs';
+import { readyThings } from '../shared/stick/ready-things.mjs';
 import { designProblems } from '../shared/stick/design-check.mjs';
 import { effectKinds, effectFor } from '../shared/stick/effects.mjs';
 import { request } from './api.ts';
@@ -132,12 +133,16 @@ export function StickReferences({draft,change,style,design,projectId,designing,f
     })}</div>
     {targets.filter(t=>t.id===picking).map(t=>{
       const saved=(library??[]).filter(item=>item.kind===libraryKind[t.kind]),man=(shownDesigns.people as Record<string,{fem?:boolean}>)[t.id]?.fem===false;
-      const groups:{title:string;looks?:Choice[]}[]=[...(t.kind==='character'?choices(cartoon,man):t.kind==='place'?readyHomes.map(h=>({title:h.name,looks:h.views.map(n=>({name:readyPlaces[n]!.name,n}))})).concat({title:'Outside Environments',looks:readyOutdoors.map(n=>({name:readyPlaces[n]!.name,n}))}):[]),{title:'My library'}],open=groups.find(g=>g.title===tab)??groups[0]!;
+      const things={title:'Ready-made',things:readyThings},first=t.kind==='object'&&readyThings.some(x=>x.words.test(t.name));
+      const groups:{title:string;looks?:Choice[];things?:typeof readyThings}[]=[...(first?[things]:[]),...(t.kind==='character'?choices(cartoon,man):t.kind==='place'?readyHomes.map(h=>({title:h.name,looks:h.views.map(n=>({name:readyPlaces[n]!.name,n}))})).concat({title:'Outside Environments',looks:readyOutdoors.map(n=>({name:readyPlaces[n]!.name,n}))}):[]),{title:'My library'},...(t.kind==='object'&&!first?[things]:[])],open=groups.find(g=>g.title===tab)??groups[0]!;
       return <Popup key={t.id} title={(t.kind==='place'?'Choose environment for ':'Choose for ')+t.name} onClose={()=>setPicking('')}>
         {groups.length>1&&<div className="segments studio-tabs ref-tabs" role="tablist" aria-label={'Where to choose for '+t.name}>{groups.map(g=><button key={g.title} type="button" role="tab" aria-selected={g===open} aria-pressed={g===open} onClick={()=>setTab(g.title)}>{g.title}</button>)}</div>}
         {open.looks?<div className="ref-gallery" role="tabpanel" aria-label={open.title}>{open.looks.map(({name,n,head})=><div className="ref-tile" key={name}>
           <StickPreview kind={t.kind} designs={(head!==undefined?{...shownDesigns,heads:{[t.id]:head}}:{...shownDesigns,...onlyDesign(t.kind,null),looks:{[t.id]:n}}) as unknown as NonNullable<Draft['stickDesigns']>} id={t.id} style={style} label={name} {...(head!==undefined?{setting:{environment:'stage',shot:'close'},format:'1:1'}:{})}/>
           <div className="ref-actions"><button type="button" onClick={()=>head!==undefined?shape(t.id,head):give(t,{look:n})}>Use {name}</button></div></div>)}</div>
+        :open.things?<div className="ref-gallery" role="tabpanel" aria-label={open.title}>{open.things.map(({words,...thing})=>{const design={...thing,id:t.id,name:t.name};return <div className="ref-tile" key={thing.name}>
+          <StickPreview kind={t.kind} designs={onlyDesign(t.kind,design) as unknown as NonNullable<Draft['stickDesigns']>} id={t.id} style={style} label={thing.name}/>
+          <strong>{thing.name}</strong><div className="ref-actions"><button type="button" onClick={()=>give(t,{design})}>Use {thing.name}</button></div></div>;})}</div>
         :!library?<Progress label="Reading the library"/>:!saved.length?<p className="muted" role="tabpanel" aria-label={open.title}>Nothing saved yet. “Save to library” on a designed reference puts it here.</p>:
         <div className="ref-gallery" role="tabpanel" aria-label={open.title}>{saved.map(item=><div className="ref-tile" key={item.id}>
           <StickPreview kind={t.kind} designs={onlyDesign(t.kind,item.design) as unknown as NonNullable<Draft['stickDesigns']>} id={item.design.id} style={style} label={item.name}/>
