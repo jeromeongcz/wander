@@ -1,6 +1,6 @@
 /** Cinematic Cartoon places and things: a Filipino home with a real door, chairs, a wooden table, the street outside, and light on everything a story designs. */
 import {jsx,useArtworkTreatment,Sky} from './runtime.mjs';
-import {light,dark,blend,wooden,luma,INK} from '../paint.mjs';
+import {light,dark,blend,wooden,luma,tileColor,INK} from '../paint.mjs';
 import {boxOf} from '../dressing.mjs';
 
 const n=v=>Math.round(v*1e3)/1e3;
@@ -142,25 +142,22 @@ export function CinemaChair({x,y,size}){
     P('M-.62 -1.02 H.62 L.74 -.76 Q.74 -.66 .64 -.66 H-.64 Q-.74 -.66 -.74 -.76Z',L(0,-1.02,0,-.66,[0,light(wood,.2)],[1,dark(wood,.3)]),INK,W),P('M-.52 -.98 H.52 L.6 -.82 H-.6Z',{p:'weave',a:c('#f0cf8c'),b:c('#a87434'),size:.3},INK,.022)],{x,y,scale:size});
 }
 const turned=(x,y,h,c)=>{const col=L(x-.17,0,x+.17,0,[0,light(c,.32)],[.45,c],[1,dark(c,.4)]);return [R(x-.17,y,.34,.34,col,INK,W,undefined,.02),P(`M${n(x-.1)} ${n(y+.34)} C${n(x-.24)} ${n(y+h*.42)} ${n(x-.17)} ${n(y+h*.6)} ${n(x-.09)} ${n(y+h*.82)} H${n(x+.09)} C${n(x+.17)} ${n(y+h*.6)} ${n(x+.24)} ${n(y+h*.42)} ${n(x+.1)} ${n(y+.34)}Z`,col,INK,W),E(x,y+h*.84,.15,.07,c,INK,.035),E(x,y+h*.95,.13,.12,col,INK,W),E(x,y+.42,.16,.06,c,INK,.03)];};
-/** The wooden table everyone stands behind: thick boards, a crochet runner, an apron and turned legs. `plain` is a shop or office counter. */
-export function CinemaTable({lo,hi,top,plain}){
-  const c=useArtworkTreatment().color,y=-(top+.34),f=-(top-.42),w=hi-lo,mid=(lo+hi)/2,wood=c(plain?'#b98556':'#b06a36'),at=(x,v)=>n(mid+(x-mid)*(1+(v-y)/(f-y)*.07)),a=at(lo,f),b=at(hi,f),slab=`M${n(lo)} ${y} L${n(hi)} ${y} L${b} ${f} L${a} ${f}Z`,out=[];
-  if(plain){
-    const k=Math.max(1,Math.round(w/1.6)),each=w/k,front=c('#8a5836');
-    out.push(R(lo,f+.2,w,2.15,down(f+.2,2.15,front),INK,W),span(k,i=>panel(lo+i*each+.12,f+.5,each-.24,1.5,front)),board(lo-.05,f+2.2,w+.1,.24,dark(front,.2),0));
-  }else{
+/** The wooden table everyone stands behind: thick boards, a crochet runner, an apron and turned legs. */
+export function CinemaTable({lo,hi,top}){
+  const c=useArtworkTreatment().color,y=-(top+.34),f=-(top-.42),w=hi-lo,mid=(lo+hi)/2,wood=c('#b06a36'),at=(x,v)=>n(mid+(x-mid)*(1+(v-y)/(f-y)*.07)),a=at(lo,f),b=at(hi,f),slab=`M${n(lo)} ${y} L${n(hi)} ${y} L${b} ${f} L${a} ${f}Z`,out=[];
+  {
     const legs=[mid-Math.min(2.35,w/2-.45),mid+Math.min(2.35,w/2-.45)];
     out.push(pool(mid,f+2.6,w*.6,.42,'#1a0a1c',.5),legs.map(x=>turned(x,f+.18,2.4,wood)),R(a+.3,f+.16,b-a-.6,.46,down(f+.16,.46,dark(wood,.14)),INK,W),R(a+.3,f+.16,b-a-.6,.2,L(0,f+.16,0,f+.36,[0,'#1a0a1c',.5],[1,'#1a0a1c',0])));
   }
   out.push(P(slab,L(0,y,0,f,[0,light(wood,.1)],[.5,light(wood,.26)],[1,wood]),INK,W),{clip:slab,g:[[.27,.55,.8].map(k=>{const v=n(y+(f-y)*k);return [P(`M${n(lo-1)} ${v} H${n(hi+1)}`,undefined,dark(wood,.5),.026,.75),P(`M${n(lo-1)} ${n(v+.024)} H${n(hi+1)}`,undefined,light(wood,.6),.016,.6)];}),
     span(Math.ceil(w*1.6),i=>P(`M${n(lo+i*.63)} ${n(y+.08+(i*.29%.66))} q.24 ${i%2?.035:-.035} .5 0 t.42 .01`,undefined,dark(wood,.42),.016,.45)),span(Math.ceil(w/2.6),i=>E(lo+1.1+i*2.6,y+.32+(i%2)*.2,.09,.035,undefined,dark(wood,.45),.022,.6)),P(`M${n(mid-w*.32)} ${y} L${n(mid-w*.12)} ${y} L${n(mid-w*.22)} ${f} L${n(mid-w*.44)} ${f}Z`,'#fff6dc',undefined,0,.14)]});
-  if(!plain){
+  {
     // The runner hangs over the front edge in scallops.
     const r=Math.min(1.5,w*.24),l=at(mid-r,f),q=at(mid+r,f),k=Math.max(4,Math.round((q-l)/.34)),s=(q-l)/k,cloth=c('#fff3d6'),trim=c('#c4483f'),d=`M${n(mid-r)} ${y} H${n(mid+r)} L${q} ${f} V${n(f+.5)} ${span(k,()=>`q${n(-s/2)} .2 ${n(-s)} 0`).join(' ')} V${f}Z`;
     out.push(P(d,L(0,y,0,f+.6,[0,light(cloth,.2)],[.52,cloth],[.56,dark(cloth,.08)],[1,dark(cloth,.2)]),INK,.036),{clip:d,g:[P(`M${n(mid-r+.14)} ${y} L${n(l+.15)} ${f} V${n(f+.36)} H${n(q-.15)} V${f} L${n(mid+r-.14)} ${y}`,undefined,trim,.05),span(k,i=>[E(l+s*(i+.5),f+.47,.05,.05,undefined,trim,.022),i%2===0&&{m:[1,0,0,.55,n(l+s*(i+1)),n(f-.4)],g:[span(6,j=>E(.12*Math.cos(j*1.047),.12*Math.sin(j*1.047),.065,.065,j%2?trim:light(trim,.3))),E(0,0,.055,.055,c('#f2b134'))]}])]});
   }
   out.push(R(a-.06,f,b-a+.12,.2,down(f,.2,wood,.3,.22),INK,W,undefined,.06),P(`M${n(a+.05)} ${n(f+.055)} H${n(b-.05)}`,undefined,light(wood,.65),.028,.75));
-  if(!plain){const r=Math.min(1.5,w*.24),l=at(mid-r,f),q=at(mid+r,f);out.push(R(l+.02,f-.01,q-l-.04,.23,L(0,f,0,f+.23,[0,c('#fffaf0')],[1,dark(c('#fff3d6'),.12)])),P(`M${n(l+.15)} ${f} v.24 M${n(q-.15)} ${f} v.24`,undefined,c('#c4483f'),.05),P(`M${l} ${f} v.22 M${q} ${f} v.22`,undefined,INK,.036));}
+  {const r=Math.min(1.5,w*.24),l=at(mid-r,f),q=at(mid+r,f);out.push(R(l+.02,f-.01,q-l-.04,.23,L(0,f,0,f+.23,[0,c('#fffaf0')],[1,dark(c('#fff3d6'),.12)])),P(`M${n(l+.15)} ${f} v.24 M${n(q-.15)} ${f} v.24`,undefined,c('#c4483f'),.05),P(`M${l} ${f} v.22 M${q} ${f} v.22`,undefined,INK,.036));}
   return art(1.55,out);
 }
 
@@ -279,7 +276,7 @@ export function halo({color,points:p,type},strength){
 // Board lines and light rays the design drew itself would lie across the real floor and walls.
 const scribble=(s,base,indoors)=>{if(s.type!=='line'||s.width>.14)return false;const [x1,y1,x2,y2]=boxOf(s);return y2<=base+.12||indoors&&y2-y1>3&&x2-x1>.35&&Array.from({length:s.points.length/2-1},(_,i)=>s.points.slice(i*2,i*2+4)).every(([a,b,d,e])=>Math.abs(d-a)>.2&&Math.abs(e-b)>1.5);};
 /** Finishes a designed place: boards or plaster on its wall and a real floor indoors, a sky and worn ground outdoors, and panels on a door left bare. */
-export function finishPlace(shapes,{wall,floor,indoors,time,effect,home}){
+export function finishPlace(shapes,{wall,floor,indoors,time,effect,home,tiles}){
   // Drawn later, when the light of the shot is known.
   const out=[],art=draw=>({type:'art',draw,points:[0,0,0,0],plain:true});
   const box=wall&&boxOf(wall),base=floor?boxOf(floor)[3]:0,rects=shapes.filter(s=>s.type==='rect').map(boxOf);
@@ -295,7 +292,7 @@ export function finishPlace(shapes,{wall,floor,indoors,time,effect,home}){
     }
     if(s===floor){
       const y=-base;
-      if(indoors)out.push(art(c=>[floorOf(c,y,wooden(floor.color)?'wood':'tile',floor.color),board(-20,y-.26,40,.28,dark(c(wall?.color??floor.color),.35),0)]));
+      if(indoors)out.push(art(c=>[floorOf(c,y,tiles||!wooden(floor.color)?'tile':'wood',tiles?tileColor(floor.color,wall?.color):floor.color),board(-20,y-.26,40,.28,dark(c(wall?.color??floor.color),.35),0)]));
       else out.push(art(c=>{const col=c(floor.color);return [R(-20,y,40,9,L(0,y,0,y+6,[0,dark(col,.14)],[.2,col],[1,dark(col,.3)])),span(60,i=>P(`M${n(-14+i*.48)} ${n(y+.05+(i%3)*.04)} l${i%2?.05:-.06} -.22`,undefined,c(i%2?'#7fae62':'#4f7f48'),.035,.85)),span(34,i=>E(-9+(i*3.7)%18,y+.4+(i*1.31)%5,.05+(i%3)*.025,.024,i%2?light(col,.5):dark(col,.42),undefined,0,.6)),span(6,i=>P(`M${n(-8+i*3.1)} ${n(y+.8+(i%3)*1.1)} l.5 .22 l.1 .3 l.6 .2`,undefined,dark(col,.45),.03,.4)),R(-20,y,40,.6,L(0,y,0,y+.6,[0,'#1a0a1c',.3],[1,'#1a0a1c',0]))];}));
     }
   }

@@ -5,6 +5,8 @@ export const blend=(c,d,k)=>'#'+[0,1,2].map(i=>Math.round(channel(c,i)*(1-k)+cha
 export const light=(c,k)=>blend(c,'#fff6e2',k),dark=(c,k)=>blend(c,'#1a0a1c',k);
 export const luma=c=>.3*channel(c,0)+.59*channel(c,1)+.11*channel(c,2);
 export const wooden=c=>{const [r,g,b]=[0,1,2].map(i=>channel(c,i));return r>70&&r<215&&r>g*1.18&&g>b*1.08&&g<r*.85;};
+/** Tiles are never brown boards: a floor given in wood takes a pale tone of the wall. */
+export const tileColor=(floor,wall)=>wooden(floor)?blend(wall??floor,'#eef0ea',.55):floor;
 const alpha=(c,a)=>a===undefined||a>=1?c:`rgba(${channel(c,0)},${channel(c,1)},${channel(c,2)},${a})`;
 
 const paths=new Map();

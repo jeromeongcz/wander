@@ -8,7 +8,8 @@ import {wornIn} from '../../shared/stick/hints.mjs';
 import {effectKinds} from '../../shared/stick/effects.mjs';
 import {CreativeError} from './providers.mjs';
 import {designProblems} from '../../shared/stick/design-check.mjs';
-import {boxOf} from '../../shared/stick/dressing.mjs';
+import {boxOf,isOutdoors,shellOf} from '../../shared/stick/dressing.mjs';
+import {roomName,tableKind,tiled} from '../../shared/stick/tables.mjs';
 
 export function designNames(draft,ids){
   const all=designTargets(draft);
@@ -72,6 +73,24 @@ export function fillRows(rows){
   }
   return made;
 }
+const homeWalls=['#c7c08a','#8fb0a8','#b5764e','#a9b98c','#d99a8a','#8fa9c9','#d9a441'],wallPaints={steel:['#d3e6dc','#cfdcf0','#f0e3c4','#dccfe6'],desk:['#a9bccb','#c4cfae','#d5c8b4','#8fa3a0'],stall:['#6fa88c','#e3c56f','#d98c7a','#c98a4a'],work:['#a39e94','#8c9aa3','#b08d6a']},floorPaints=['#9a6a3a','#6b4a3a','#c09058','#85807a','#a8553c','#5f6f5a','#b7a58a'];
+const apartBy=(a,b)=>Math.hypot(...[1,3,5].map(i=>parseInt(a.slice(i,i+2),16)-parseInt(b.slice(i,i+2),16)));
+/** Two different rooms never have the same wall or floor: one of `ids` that comes too near another gets a colour of its own. The same room at another hour keeps its colours; a photo and the open air are left alone. */
+export function distinctRooms(models,environments,ids){
+  const places=(environments??[]).filter(e=>e.identity&&!isOutdoors(e.name)).flatMap(e=>{const m=models.find(x=>x.id==='place-'+e.identity.id),shell=m&&shellOf(m.shapes);return shell?.wall?[{id:m.id,room:roomName(e.name)||e.name,name:e.name,fixed:m.photo||!ids.includes(m.id),wall:shell.wall.color,floor:shell.floor?.color}]:[];});
+  const changes=new Map(),done=places.filter(p=>p.fixed);
+  for(const p of places.filter(q=>!q.fixed)){
+    const twin=done.find(q=>q.room===p.room),others=done.filter(q=>q.room!==p.room),pick=(own,key,least,choices)=>{
+      const taken=others.map(q=>q[key]).filter(Boolean),room=c=>Math.min(Infinity,...taken.map(t=>apartBy(c,t)));
+      return !own?own:twin?.[key]??(room(own)>=least?own:choices.find(c=>room(c)>=least)??[...choices].sort((a,b)=>room(b)-room(a))[0]);
+    };
+    const next={...p,wall:pick(p.wall,'wall',55,[...(wallPaints[tableKind(p.name)]??[]),...homeWalls]),floor:tiled(p.name)?p.floor:pick(p.floor,'floor',35,floorPaints)};
+    done.push(next);
+    if(next.wall!==p.wall||next.floor!==p.floor)changes.set(p.id,{[p.wall]:next.wall,...(p.floor?{[p.floor]:next.floor}:{})});
+  }
+  // Only wide shapes are the room itself; a chair in the wall's colour keeps its own.
+  return models.map(m=>changes.has(m.id)?{...m,shapes:m.shapes.map(s=>{const b=boxOf(s),to=b[2]-b[0]>=20&&changes.get(m.id)[s.color];return to?{...s,color:to}:s;})}:m);
+}
 const thingsKnown=words=>looksLike.filter(([match])=>match.test(words)).map(([,how])=>how);
 export function stickDesignPrompt(draft,{ids,instruction='',fresh=false,style='',format='',language='',photo='',check=false}){
   const targets=chosen(draft,ids);
@@ -103,7 +122,7 @@ export function stickDesignPrompt(draft,{ids,instruction='',fresh=false,style=''
     targets.models.some(m=>m.use==='place')?`${format==='9:16'?'The video is a tall 9:16 phone picture that shows only x -3.3 to 3.3 and y -3 to 9: put every sign, window and detail of a place inside that, and nothing but plain wall, ground or sky beyond it. ':''}Fill the whole height behind the people with things, never one flat colour: outdoors that is a second layer of building fronts with lit windows, doors and signs. Give a place the colours it has in daylight, even when its scenes are at night: the app darkens it and lights the lamps by the hour.`:'',
     placed.length?`These are drawn and placed on their own, so leave them out of a place: ${placed.join(', ')}.`:'',
     near.cast?'cast lists the other characters: make this one clearly different from each in hair shape, hair colour and clothing colour, unless the story says they look alike.':'',
-    near.otherPlaces?'otherPlaces gives the wall and floor colours of the locations already drawn: a room in the same home keeps them.':'',
+    near.otherPlaces?'otherPlaces gives the wall and floor colours of the locations already drawn. The same room at another hour keeps them; every other room, also one in the same home, has a clearly different wall colour, floor colour, furniture and table.':'',
     targets.models.length?'For each model write recognise first: the side it is seen from, its outline, and the five or more parts by which anyone would know this very thing at a glance and not take it for something similar. Then draw exactly those, outline first, large and in their true proportions. An object takes 20 to 50 shapes. Words painted on a thing never stand in for its shape. Food keeps the outline it has when it is served; its crust, crumbs, grains and burnt spots are short thin lines, never ovals, because every oval gets an outline and a shine and then looks like a ball.':'',
     photo?photoRules(targets.models[0],check):'',
     targets.models.some(m=>m.use!=='place')&&!photo?'ready names a drawing the app already has: Fried chicken is one drumstick with a crispy golden crust and its bone, with nothing under it. When a listed thing is just that, also when the person asks for it, give its name in ready and leave shapes empty. For anything else, such as a wing, a whole chicken or a plate of it, and to change a detail of a current drawing, ready is none and you draw it.':'',
@@ -182,5 +201,7 @@ export function compileStickDesigns(result,draft,ids,notes=[],{instruction='',fr
   const requests={...saved.requests};
   if(instruction&&!instruction.startsWith('Fix this:'))for(const d of [...characters,...models])requests[d.id]=[...(requests[d.id]??[]).filter(r=>r!==instruction),instruction].slice(-4);
   const merge=(old,next)=>[...old.map(d=>next.find(n=>n.id===d.id)??d),...next.filter(n=>!old.some(d=>d.id===n.id))];
-  return {...draft,stickDesigns:{...saved,characters:merge(saved.characters,characters),models:merge(saved.models,photo&&!traced?softened(models):models),effects:merge(saved.effects,effects),...(Object.keys(requests).length?{requests}:{})}};
+  const all=merge(saved.models,photo&&!traced?softened(models):models);
+  // What the person asked for in words comes before the app's own choice of colour.
+  return {...draft,stickDesigns:{...saved,characters:merge(saved.characters,characters),models:instruction?all:distinctRooms(all,draft.environments,models.map(m=>m.id)),effects:merge(saved.effects,effects),...(Object.keys(requests).length?{requests}:{})}};
 }

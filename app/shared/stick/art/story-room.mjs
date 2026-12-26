@@ -43,10 +43,8 @@ export function StoryRoom({time,pick=0}){
   return jsx('node',{node:{kind:'art',z:-1.9,items:[room(c,time,pick),floor(c)]}});
 }
 /** The cloth-covered table in front of everyone. `lo` and `hi` are its ends and `top` the height things rest at. */
-export function StoryTable({lo,hi,top,plain}){
+export function StoryTable({lo,hi,top}){
   const c=useArtworkTreatment().color;
-  // A shop or an office has a bare counter instead of a cloth.
-  if(plain){const y=-(top+.34),f=-(top-.42),wood_=c('#b98556'),front=c('#7d5138');return jsx('node',{node:{kind:'art',z:1.55,items:[P(`M${lo} ${y} L${hi} ${y} L${hi+.15} ${f} L${lo-.15} ${f}Z`,L(0,y,0,f,[0,light(wood_,.18)],[1,wood_]),INK,.055),R(lo-.15,f,hi-lo+.3,.16,dark(wood_,.12),INK,.05),R(lo,f+.16,hi-lo,2.1,L(0,f,0,f+2.2,[0,front],[1,dark(front,.35)]),INK,.055),span(Math.max(1,Math.round((hi-lo)/1.6)),(i)=>{const n=Math.max(1,Math.round((hi-lo)/1.6)),w=(hi-lo)/n;return R(lo+i*w+.14,f+.36,w-.28,1.55,dark(front,.12),dark(front,.45),.03);})]}});}
   const mid=(lo+hi)/2,y0=-(top+.34),y1=-(top-.42),out=[],cloth=c('#fff0c4'),line=c('#f0a92a'),n=Math.ceil((hi-lo)/.62),at=(x,y)=>mid+(x-mid)*(1+(y-y0)/(y1-y0)*.07),id=`M${at(lo,y0)} ${y0} L${at(hi,y0)} ${y0} L${at(hi,y1)} ${y1} L${at(lo,y1)} ${y1}Z`,wide=(hi-lo)/n;
   for(const x of [at(lo,y1)+.12,at(hi,y1)-.42])out.push(wood(x,y1+.5,.3,2.1,c('#6d3a20')));
   out.push(P(id,L(0,y0,0,y1,[0,cloth],[1,dark(cloth,.06)]),INK,.055),{clip:id,g:[span(n,i=>P(`M${at(lo+i*wide,y0)} ${y0} L${at(lo+(i+.5)*wide,y0)} ${y0} L${at(lo+(i+.5)*wide,y1)} ${y1} L${at(lo+i*wide,y1)} ${y1}Z`,line,undefined,0,.5)),[[0,.1],[.22,.13],[.5,.16],[.82,.18]].map(([k,h])=>R(lo-2,y0+(y1-y0)*k,hi-lo+4,h,line,undefined,0,.5)),

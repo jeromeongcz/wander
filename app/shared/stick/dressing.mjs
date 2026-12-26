@@ -21,13 +21,20 @@ const things=[
 ];
 const slots=[3.4,-3.2,1.6,-1.4,5.2,-5,0,7,-6.8];
 
-const open=/street|road|\bstops?\b|terminal|\bgate|yard|garden|\bpark|beach|field|farm|exterior|outside|bridge|alley|sidewalk|plaza|river|mountain|forest/i,work=/\bmall\b|check-?out|counter|shop|store|office|clinic|hospital|school|class|bank|restaurant|canteen|lobby|\bgym\b|salon|pharmacy/i,home=/home|house|kitchen|dining|living|room|hall|stair/i;
+const open=/street|road|\bstops?\b|terminal|\bgate|yard|garden|\bpark|beach|field|farm|exterior|outside|bridge|alley|sidewalk|plaza|river|mountain|forest|kalsada|kalye|\bdaan\b|eskinita|harap ng|labas ng|bakuran|likod-?bahay|palayan|bukid|plasa|dagat|\bilog\b|gubat|\bparke\b/i,work=/\bmall\b|check-?out|counter|shop|store|office|clinic|hospital|school|class|bank|restaurant|canteen|lobby|\bgym\b|salon|pharmacy|market|bakery|workshop|opisina|tanggapan|ospital|klinika|restawran|restoran|kari?nderya|kantina|tindahan|palengke|panaderya|botika|paaralan|eskwela|silid-aralan|aklatan|munisipyo|presinto|talyer|karpint/i,home=/home|house|kitchen|dining|living|room|hall|stair|bahay|\bsala\b|kusina|hapag|k[uw]w?arto|\bsilid\b/i;
 export const isOutdoors=name=>open.test(name??'');
+/** A room by its name is never in the open air, whatever a plan says. */
+export const isRoom=name=>!isOutdoors(name)&&/\bsala\b|living ?room|kitchen|kusina|bed ?room|\bk[uw]w?arto|dining ?room|bath ?room|banyo|class ?room|silid-aralan|hospital room/i.test(name??'');
 /** What a painted place is, from its name: `lit` for a shop or workplace in opening hours, `work` for one closed for the night, `home`, or null outdoors. */
 export function placeKind(stage,models=[]){
   const name=models.find(m=>m.id===stage.place)?.name??'',{environment}=stage;
   if(!['room','stage'].includes(environment)||open.test(name))return environment==='room'?'home':null;
-  return work.test(name)?/closed|after hours|empty|dark/i.test(name)?'work':'lit':environment==='room'||home.test(name)?'home':null;
+  return work.test(name)?/closed|after hours|empty|dark|sarado/i.test(name)?'work':'lit':environment==='room'||home.test(name)?'home':null;
+}
+/** The wall and the floor of a designed place: the last wide shape that goes from the floor to the top, never a ceiling or a beam, and the ground below. */
+export function shellOf(shapes){
+  const wide=shapes.filter(s=>s.type==='rect'&&Math.abs(s.points[2]-s.points[0])>=20).map(shape=>({shape,b:boxOf(shape)}));
+  return {wall:(wide.findLast(({b})=>b[3]>8&&b[1]<2)??wide.findLast(({b})=>b[3]>8))?.shape,floor:wide.findLast(({b})=>b[3]<=.3)?.shape};
 }
 /** `rich` paints the room instead: tiles on the floor and brush marks on the wall. */
 export function dressPlace(shapes,environment,rich=false,finish=null){
@@ -36,7 +43,7 @@ export function dressPlace(shapes,environment,rich=false,finish=null){
   if(last<0)return shapes;
   const back=shapes.slice(0,last+1),front=shapes.slice(last+1);
   // Several wide layers may make the wall; painted marks take the colour of the one in front.
-  const walls=back.filter(wide).filter(s=>boxOf(s)[3]>4),wall=rich?walls.at(-1):walls[0],floor=back.filter(wide).find(s=>boxOf(s)[3]<=.3);
+  const walls=back.filter(wide).filter(s=>boxOf(s)[3]>4),wall=rich?walls.findLast(s=>boxOf(s)[1]<2)??walls.at(-1):walls[0],floor=back.filter(wide).find(s=>boxOf(s)[3]<=.3);
   const added=[],taken=front.map(boxOf);
   if(indoor.includes(environment)&&wall){
     const weave=shade(wall.color,.93);
