@@ -1173,7 +1173,7 @@ export function createSequenceProduction({store,creative,imagegen,publish,media,
     if(known)return known;
     const asset=randomUUID();writeFileSync(join(media,asset),sound.bytes,{mode:0o600,flag:'wx'});
     run("INSERT INTO assets(id,scene_id,project_id,name,mime,bytes,created,owner) VALUES (?,NULL,NULL,?,?,?,?,'global')",asset,sound.name,sound.mime,sound.bytes.length,Date.now());
-    run("INSERT INTO audio_library(id,kind,source_id,sha256,duration,sample_rate,channels,status,created,role) VALUES (?,'audio',NULL,?,?,?,1,'ready',?,'original')",asset,sha,sound.seconds,sound.rate,Date.now());
+    run("INSERT INTO audio_library(id,kind,source_id,sha256,duration,sample_rate,channels,status,created,role,category) VALUES (?,'audio',NULL,?,?,?,1,'ready',?,'original','effect')",asset,sha,sound.seconds,sound.rate,Date.now());
     for(const credit of sound.credits)run('INSERT OR IGNORE INTO audio_credits VALUES (?,?,1)',asset,credit);
     return asset;
   }

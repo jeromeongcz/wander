@@ -1,5 +1,6 @@
 import {useState} from 'react';
 import {timeText} from '../../shared/audio-placements.ts';
+import {audioTypes,type AudioType} from '../../shared/audio-labels.ts';
 import type {MixAsset} from './audio-mixing-picker.tsx';
 import type {Intro,SavedPlacement} from './production-types.ts';
 
@@ -8,12 +9,14 @@ export function IntroAudio({intro,usual,assets,over,busy,onSave}:{intro:Intro|nu
   onSave:(change:{assetId?:string|null;gain?:number;everyVideo?:boolean})=>Promise<unknown>}){
   const [gain,setGain]=useState<number|null>(null),shown=gain??intro?.gain??0,list=assets??[],length=intro?.seconds??0;
   const saveGain=()=>{if(gain!==null&&gain!==intro?.gain)void onSave({gain}).then(()=>setGain(null));};
-  const group=(label:string,items:MixAsset[])=>items.length>0&&<optgroup label={label}>{items.map(a=><option key={a.id} value={a.id}>{a.name} · {timeText(a.duration)}</option>)}</optgroup>;
+  const group=(label:string,items:MixAsset[])=>items.length>0&&<optgroup key={label} label={label}>{items.map(a=><option key={a.id} value={a.id}>{a.name} · {timeText(a.duration)}</option>)}</optgroup>;
+  // A sound tagged Intro is listed with the intros, whatever its type.
+  const typeOf=(a:MixAsset):AudioType=>a.tags?.includes('Intro')?'intro':a.category??'music';
   return <section className="mix-intro" aria-label="Intro audio">
     <label><strong>Intro audio</strong><select disabled={busy||!assets} value={intro?.assetId??''} onChange={e=>void onSave({assetId:e.target.value||null})}>
       <option value="">No intro</option>
       {intro&&!list.some(a=>a.id===intro.assetId)&&<option value={intro.assetId}>{intro.name??'Missing audio'}</option>}
-      {group('Up to 30 seconds',list.filter(a=>!a.spoken&&a.duration<=30))}{group('Longer',list.filter(a=>!a.spoken&&a.duration>30))}{group('Spoken lines',list.filter(a=>a.spoken))}
+      {[...audioTypes].sort((a,b)=>Number(b[0]==='intro')-Number(a[0]==='intro')).map(([id,label])=>group(label,list.filter(a=>typeOf(a)===id)))}
     </select></label>
     <small className="muted">Plays once at the start of the video, lower while people speak. The background music waits for it.</small>
     {intro&&<>

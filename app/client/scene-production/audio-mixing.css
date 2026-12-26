@@ -4,7 +4,7 @@
 .mix-row{display:flex;flex-wrap:wrap;gap:6px 10px;align-items:center;justify-content:space-between}
 .mix-problem{display:flex;gap:6px;align-items:flex-start;margin:0}.mix-problem svg{flex:none;margin-top:3px}
 .mix-list .audio-cue-actions button{flex:0 1 auto;padding-inline:10px}
-.mix-picker,.mix-clip{display:grid;gap:12px;min-width:0}
+.mix-picker,.mix-clip,.mix-picker>section{display:grid;gap:12px;min-width:0}
 .mix-drop{position:relative;display:grid;justify-items:center;gap:4px;padding:22px 14px;border:2px dashed var(--border);border-radius:14px;text-align:center;cursor:pointer}
 .mix-drop:hover,.mix-drop.is-over,.mix-drop:focus-within{border-color:var(--accent);background:color-mix(in srgb,var(--accent) 9%,transparent)}
 .mix-drop input{position:absolute;inset:0;opacity:0;cursor:pointer;width:100%;height:100%}

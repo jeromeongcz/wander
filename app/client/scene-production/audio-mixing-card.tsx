@@ -27,8 +27,7 @@ export function AudioMixingCard({production}:{production:Production}){
   const load=async()=>{
     try{
       const list=(await request<(MixAsset&{mime:string;status:string;kind:string;role:string})[]>('/audio-production/library')).filter(a=>a.kind==='audio'&&a.status==='ready'&&a.role!=='sample');
-      // Single spoken sentences come last, below what is usually looked for here.
-      if(live.current){setAssets(list.filter(a=>mixAudio.includes(a.mime)).map(a=>({...a,spoken:a.role==='generated'})).sort((a,b)=>Number(a.spoken)-Number(b.spoken)));setUnusable(list.filter(a=>!mixAudio.includes(a.mime)).map(a=>a.name));}
+      if(live.current){setAssets(list.filter(a=>mixAudio.includes(a.mime)));setUnusable(list.filter(a=>!mixAudio.includes(a.mime)).map(a=>a.name));}
     }
     catch(e){if(live.current)setProblem(e instanceof Error?e.message:'Your saved audio could not be read.');}
   };
@@ -96,7 +95,7 @@ export function AudioMixingCard({production}:{production:Production}){
     <div className="audio-cue-actions"><button type="button" className="primary" disabled={busy||!sheet.shots.length} onClick={()=>open()}><Plus size={15} aria-hidden="true"/> Add / upload music</button>
       {(count>0||intro)&&<button type="button" disabled={busy} onClick={()=>void hear()}><Play size={14} aria-hidden="true"/> Preview the mix</button>}</div>
     {!picking&&working&&<Progress label={(working.state==='extracting'?'Taking the sound from ':'Uploading ')+working.name} done={working.done} total={working.total}/>}
-    {picking&&<Popup title={picking.replace?'Replace audio':'Add music'} className="mix-popup" onClose={()=>setPicking(null)}><MusicPicker assets={assets} unusable={unusable} uploads={uploads} problem={problem} onFiles={upload} onPick={pick} onRenamed={()=>Promise.all([load(),reload()])}/></Popup>}
+    {picking&&<Popup title={picking.replace?'Replace audio':'Add music'} className="mix-popup" onClose={()=>setPicking(null)}><MusicPicker replacing={picking.replace?.assetId} assets={assets} unusable={unusable} uploads={uploads} problem={problem} onFiles={upload} onPick={pick} onRenamed={()=>Promise.all([load(),reload()])}/></Popup>}
     {editing&&<Popup title={editing.draft.id?'Edit audio placement':'Choose the part to use'} className="mix-popup" onClose={()=>setEditing(null)}>
       <ClipSelection key={editing.asset.id} asset={editing.asset} initial={editing.draft} scenes={scenes} shots={sheet.shots} busy={busy} error={production.error} onChange={draft=>{setEditing(null);open(draft);}} onCancel={()=>setEditing(null)} onApply={save}/></Popup>}
   </details>;
