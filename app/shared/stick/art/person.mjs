@@ -5,12 +5,11 @@ import {Shape} from './models.mjs';
 import {rigPose} from '../rig.mjs';
 import {Animal} from './animal.mjs';
 import * as Bold from './bold-art.mjs';
-import * as Soft from './art.mjs';
 /** The app draws the face itself, so a face circle in the design is dropped, even when its colour is a shade off the skin. */
 const isFace=({type,color,points:p},skin)=>type==='ellipse'&&Math.abs(p[2])>=.7&&Math.abs(p[3])>=.7&&Math.hypot(p[0],p[1])<=.25||[1,3,5].every(i=>Math.abs(parseInt(color.slice(i,i+2),16)-parseInt(skin.slice(i,i+2),16))<=12);
 const INK = "#1a1723";
 function Outline({ shape: { type, points: p, width }, z }) {
-  const edge = 0.05 * useArtworkTreatment().outline;
+  const edge = 0.05;
   if (type === "text") return null;
   if (type === "ellipse") return jsx(Oval, { x: p[0], y: p[1], rx: Math.abs(p[2]) + edge, ry: Math.abs(p[3]) + edge, c: INK, z });
   const q = type === "rect" ? [p[0], p[1], p[2], p[1], p[2], p[3], p[0], p[3]] : p, at = (i) => [q[i * 2], q[i * 2 + 1]], n = q.length / 2;
@@ -35,8 +34,8 @@ export function Face({ design: { eyes, mouth, browColor, skin }, pose, z }) {
 export function GeneratedPerson({ poseState, design, z = 0.8 }) {
   if (design.type && design.type !== "human") return jsx(Animal, { pose: rigPose(poseState), design, z });
   const pose = rigPose(poseState), { x, face, scale, p1, p2, left, right, hipL, hipR, ankL, ankR, kneeL, kneeR, head, bodyS, torsoX, hipY, nod, actor } = pose;
-  // A person is the style's own figure wearing the design: the same head, face and hands, on thin stick limbs in every style.
-  const { Head, Limb, Hand } = useArtworkTreatment().id === "Soft Illustrated Stickman" ? Soft : Bold;
+  // A person is the style's own figure wearing the design: the same head, face and hands, on thin stick limbs.
+  const { Head, Limb, Hand } = Bold;
   const leg = (hip, knee, ankle, foot, at) => jsx(Fragment, null, jsx(Limb, { a: hip, b: knee, c: ankle, w: 0.09, fill: INK, z: at }), jsx(Foot, { at: ankle, angle: foot.rotation, face, c: design.footColor, z: at + 0.023 }));
   const arm = (a, at) => jsx(Fragment, null, jsx(Limb, { a: a.shoulder, b: a.elbow, c: a.hand, w: 0.1, fill: INK, z: at }), jsx(Hand, { x: a.hand[0], y: a.hand[1], z: at + 0.033, fill: design.skin }));
   const behind = actor.view === "back", near = poseState.call?.k || (poseState.reach?.head?.k ?? 0) > 0.25 ? 0.4 : 0;

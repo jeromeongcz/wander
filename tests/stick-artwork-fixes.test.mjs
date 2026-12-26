@@ -13,7 +13,7 @@ const person=(over={})=>({id:'a',type:'human',skin:'#c08a5e',footColor:'#3a3038'
 const stage=(over={})=>({environment:'stage',effect:'none',camera:'static',actors:[{id:'a',x:0,face:1,scale:1,color:'#d5a64e'}],actions:[],props:[],objects:[],comic:[],...over});
 const designs=(over={})=>({...cleanDesigns({characters:[person()],...over})});
 const flatten=(nodes,z=0)=>nodes.flatMap(n=>n.kind==='group'?flatten(n.children,z+n.z):[{...n,at:z+n.z}]);
-const draw=(st,d,style='Bold Line Stickman')=>flatten(buildStage(st,d,style,1,4,[],480,480).nodes);
+const draw=(st,d,style='plain')=>flatten(buildStage(st,d,style,1,4,[],480,480).nodes);
 
 test('a face circle a shade off the skin colour does not cover the hair',()=>{
   const same=draw(stage(),designs()),off=draw(stage(),designs({characters:[person({head:[e('#c08a5f',0,0,1,.95)]})]}));
@@ -22,11 +22,6 @@ test('a face circle a shade off the skin colour does not cover the hair',()=>{
 });
 test('hands take the designed skin colour',()=>{
   const nodes=draw(stage(),designs());assert.ok(!nodes.some(n=>n.color==='#fff4de'));
-});
-test('a designed character is drawn in the Soft Illustrated style, not as Bold Line',()=>{
-  const soft=draw(stage(),designs(),'Soft Illustrated Stickman');
-  assert.ok(!soft.some(n=>n.color==='#1a1723'),'no hard black ink');
-  assert.ok(soft.some(n=>n.color==='#d88e85'),'it has the soft face');
 });
 const slip={id:'slip',name:'Slip',category:'object',shapes:[r('#fff4de',-1,0,1,3),r('#997755',-.8,2,.8,2.05)],parts:[],seats:[]};
 test('a prop is outlined the same as a reference tile and in a shot, and fine print gets no heavy outline',()=>{
@@ -45,7 +40,7 @@ test('a card insert shows the whole design, and its design needs approval',()=>{
   assert.deepEqual(unapprovedDesigns({models:[slip],approved:{}},[{stage:{inserts:[{preset:'card',model:'slip'}]}}]),['slip']);
 });
 test('in 3D a redesigned prop gets a new picture, small things stand on a table, and rugs are drawn under people',()=>{
-  const st=m=>({style:'Bold Line Stickman',designs:designs({models:[m]}),stage:stage({environment:'room',props:[{model:'slip',x:0,y:0,scale:1,front:false,motion:'none'}]})});
+  const st=m=>({style:'plain',designs:designs({models:[m]}),stage:stage({environment:'room',props:[{model:'slip',x:0,y:0,scale:1,front:false,motion:'none'}]})});
   const a=cutoutsFor(st(slip),4,0,720).cutouts,b=cutoutsFor(st({...slip,shapes:[r('#ff0000',-1,0,1,3)]}),4,0,720).cutouts,key=c=>c.find(x=>x.id==='prop0').key;
   assert.notEqual(key(a),key(b));assert.ok(a.some(x=>x.id.startsWith('table')));
   assert.ok(flat(1,1,'#ffffff').renderOrder<.5);

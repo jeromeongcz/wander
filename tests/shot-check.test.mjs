@@ -38,7 +38,7 @@ test('faults put into a drawn shot are found, and a good shot is clean',{timeout
 });
 
 test('the plan’s own faults are listed with where they are',()=>{
-  const sheet={shots:[{id:'q1',sceneId:'s1',stage:{actors:[{id:'a'}]}},{id:'q2',sceneId:'s1',stage:{actors:[{id:'b'}]}}],renderingStyle:'Bold Line Stickman',stickCast:[{id:'a',name:'Ana'},{id:'b',name:'Basti'}],
+  const sheet={shots:[{id:'q1',sceneId:'s1',stage:{actors:[{id:'a'}]}},{id:'q2',sceneId:'s1',stage:{actors:[{id:'b'}]}}],renderingStyle:'plain',stickCast:[{id:'a',name:'Ana'},{id:'b',name:'Basti'}],
     stickDesigns:{characters:[{id:'a',type:'human'}],models:[],effects:[],approved:{}},
     audio:[{id:'n1',title:'Narration',shotId:'q1',kind:'narration',hasAudio:true,overlong:true},{id:'d1',title:'Dialogue 1',shotId:'q2',kind:'dialogue',hasAudio:false,pending:{overlong:false}}],
     approvals:{shots:[{id:'q1',approved:true,ready:true},{id:'q2',approved:false,ready:false}]},placements:[{scope:'all',sceneId:null,shotId:null,assetName:'Awit.mp3',problems:['It is longer than the video.']}],

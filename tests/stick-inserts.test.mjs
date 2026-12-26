@@ -85,7 +85,7 @@ test('an insert eases in and out and is absent outside its time',()=>{
 
 const skip={skip:chromePath?false:'Chrome is not installed'};
 const shot=(stage,world3d)=>({id:'s',seconds:6,start:0,end:6,layers:[],effects:[],audio:[],cues:[],camera:{pan:0,tilt:0,zoom:0,shake:0,focus:0,start:0,end:6},
-  stick:{style:'Bold Line Stickman',designs:{characters:[],models:[],movements:[],effects:[]},speech:[],...(world3d?{world3d}:{}),stage}});
+  stick:{style:'Cinematic Cartoon',designs:{characters:[],models:[],movements:[],effects:[]},speech:[],...(world3d?{world3d}:{}),stage}});
 const decode=async png=>(await sharp(png).raw().toBuffer({resolveWithObject:true})).data;
 const diff=async(a,b)=>{const [x,y]=await Promise.all([decode(a),decode(b)]);let n=0;for(let i=0;i<x.length;i+=3)if(Math.abs(x[i]-y[i])+Math.abs(x[i+1]-y[i+1])+Math.abs(x[i+2]-y[i+2])>60)n++;return n/(x.length/3);};
 for(const world of [null,'Sculpted Line 3D'])test(`an insert shows over the picture only while it is on (${world??'2D'})`,skip,async t=>{

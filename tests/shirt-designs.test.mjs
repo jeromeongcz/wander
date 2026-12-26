@@ -1,7 +1,7 @@
 // "Change the T-shirt design": what the AI draws on somebody's clothes has to show on the figure.
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import {buildStage,storybook,storytime} from '../app/shared/stick/build.mjs';
+import {buildStage,cinematic,storytime} from '../app/shared/stick/build.mjs';
 import {flatten} from '../app/shared/stick/paint.mjs';
 import {cleanDesigns,designKey} from '../app/shared/stick/designs.mjs';
 import {compileStickDesigns,stickDesignPrompt} from '../app/server/creative/stick-design.mjs';
@@ -20,7 +20,7 @@ test('a design of a T-shirt turns the described jacket into a T-shirt',()=>{
   const now={...base,print:true},jacket=draw({...now,description:'Nico, a young man in a red jacket.'});assert.notEqual(draw(now),jacket);
 });
 test('what is drawn on the shirt shows, in both cartoon styles, but not on the back',()=>{
-  for(const style of [storytime,storybook]){
+  for(const style of [storytime,cinematic]){
     const plain=draw({...base,print:true},style),printed=draw({...base,print:true,torso:[...base.torso,star,word]},style);
     assert.ok(!plain.includes('#ffd21f'));assert.ok(/#ffd21f/i.test(printed),style+' shows the star');assert.ok(printed.includes('SANTA'),style+' shows the letters');assert.ok(!/NaN|undefined/.test(printed));
     assert.ok(!/#ffd21f/i.test(draw({...base,print:true,torso:[...base.torso,star]},style,{view:'back'})));
@@ -61,35 +61,33 @@ test('a design that names no colour for the trousers leaves the colour of the st
 });
 test('a T-shirt on somebody the story puts in a dress is not drawn as a dress',()=>{
   const ana={name:'Ana',description:'A woman.',identity:{id:'nico',fields:{Age:'30',Hair:'Long black hair',Clothing:'Yellow dress'}}};
-  const drawn=description=>JSON.stringify(flatten(buildStage({environment:'room',effect:'none',camera:'static',shot:'medium',actors:[{id:'nico',x:0,face:1,scale:1,color:'#888888'}],actions:[],props:[],objects:[],comic:[]},{characters:[{...base,print:true,description}],models:[],movements:[],effects:[],cast:['nico'],people:storyPeople([ana])},storybook,1,4,[],720,1280).nodes));
+  const drawn=description=>JSON.stringify(flatten(buildStage({environment:'room',effect:'none',camera:'static',shot:'medium',actors:[{id:'nico',x:0,face:1,scale:1,color:'#888888'}],actions:[],props:[],objects:[],comic:[]},{characters:[{...base,print:true,description}],models:[],movements:[],effects:[],cast:['nico'],people:storyPeople([ana])},cinematic,1,4,[],720,1280).nodes));
   assert.ok(!drawn('Ana in a red dress.').includes('#2b4170'));assert.ok(drawn('Ana in a red T-shirt with a star.').includes('#2b4170'),'a skirt of its own colour');
 });
 test('a print on a jacket is not hidden behind an open front',()=>{
   const coat={...base,print:true,description:'Nico in a red hoodie and dark trousers.'};
-  for(const [style,front] of [[storybook,'#f2efe8'],[storytime,'#f4efe4']]){
+  for(const [style,front] of [[storytime,'#f4efe4']]){
     assert.ok(draw(coat,style).includes(front),style);
     const printed=draw({...coat,torso:[...base.torso,star]},style);assert.ok(/#ffd21f/i.test(printed));assert.ok(!printed.includes(front),style);
   }
 });
 test('a round print stays round, while stripes still fill the shirt',()=>{
   const round={type:'ellipse',color:'#00ff00',points:[0,.45,.15,.15],width:.02,glow:false},stripe=rect('#00ffff',-.1,0,.1,.8),design={...base,print:true,torso:[...base.torso,round,stripe]};
-  const bookish=JSON.parse(draw(design,storybook)),oval=bookish.find(x=>x.n.color==='#00ff00').n,band=bookish.find(x=>x.n.color==='#00ffff').n.points.map(p=>p[1]);
-  assert.ok(Math.abs(oval.rx-oval.ry)<.002,oval.rx+' by '+oval.ry);assert.ok(Math.max(...band)-Math.min(...band)>1);
   const [,rx,ry]=/"e":\[[^,]+,[^,]+,([^,]+),([^\]]+)\],"f":"#00ff00"/.exec(draw(design));assert.ok(Math.abs(rx-ry)<.002,rx+' by '+ry);
   const ys=/"d":"M([^"]+) Z","f":"#00ffff"/.exec(draw(design))[1].split(' L').map(p=>Number(p.split(' ')[1]));assert.ok(Math.max(...ys)-Math.min(...ys)>1.3);
 });
 test('only a design made for a cartoon style is marked, and an older one not when its clothes stay',()=>{
   const belt=rect('#222222',-.5,.05,.5,.15),old={...base,torso:[...base.torso,belt]},draft={title:'t',logline:'',scenes:[],characters:[nico],environments:[],props:[],stickDesigns:{characters:[old],models:[],movements:[],effects:[],approved:{}}};
   const made=(design,options)=>'print' in compileStickDesigns({characters:[design],models:[],effects:[]},draft,['nico'],[],options).stickDesigns.characters[0];
-  assert.equal(made(old,{fresh:true,style:'Bold Line Stickman'}),false);assert.equal(made(base,{style:storybook}),true);
+  assert.equal(made(old,{fresh:true,style:'plain'}),false);assert.equal(made(base,{style:cinematic}),true);
   assert.equal(made({...old,skin:'#b47a4e'},{instruction:'lighter skin',style:storytime}),false,'nothing about the clothes changed');
   assert.equal(made({...old,torso:[...base.torso,star]},{instruction:'a star on the shirt',style:storytime}),true);
   assert.equal(made({...old,description:'Nico in a red jacket.'},{instruction:'a jacket',style:storytime}),true);
 });
 test('the AI is asked for torso details only where they are not a print',()=>{
   const draft={title:'t',logline:'',scenes:[],characters:[nico],environments:[],props:[],stickDesigns:{characters:[base],models:[],movements:[],effects:[],approved:{}}},ask=(style,more={})=>stickDesignPrompt(draft,{ids:['nico'],instruction:'brown hair',style,...more});
-  assert.match(ask('Bold Line Stickman'),/three of torso detail/);assert.match(ask('Bold Line Stickman'),/neck reaching/);
-  for(const style of [storybook,storytime]){assert.doesNotMatch(ask(style),/of torso detail|neck reaching/);assert.match(ask(style),/plain top is that one shape/);assert.match(ask(style),/before prints showed/);}
+  assert.match(ask('plain'),/three of torso detail/);assert.match(ask('plain'),/neck reaching/);
+  for(const style of [cinematic,storytime]){assert.doesNotMatch(ask(style),/of torso detail|neck reaching/);assert.match(ask(style),/plain top is that one shape/);assert.match(ask(style),/before prints showed/);}
   assert.doesNotMatch(ask(storytime,{fresh:true}),/before prints showed/);
 });
 test('a person designed without a head is kept where the app draws the head itself, and refused where it does not',()=>{

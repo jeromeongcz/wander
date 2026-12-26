@@ -24,7 +24,7 @@ try{
     const cells=[];
     for(const [name,insert] of samples){
       const shot={id:'s',seconds:8,start:0,end:8,layers:[],effects:[],audio:[],cues:[],camera:{pan:0,tilt:0,zoom:0,shake:0,focus:0,start:0,end:8},
-        stick:{style:'Bold Line Stickman',designs:{characters:[],models:[],movements:[],effects:[]},speech:[],...(world?{world3d:world}:{}),stage:stage([insert])}};
+        stick:{style:'Cinematic Cartoon',designs:{characters:[],models:[],movements:[],effects:[]},speech:[],...(world?{world3d:world}:{}),stage:stage([insert])}};
       let png;try{png=(await f.render([{shot,w,h,time:3}]))[0];}catch(e){console.log(orientation,name,'FAILED',e.message.slice(0,160));continue;}
       cells.push({name,png});
     }

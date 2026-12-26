@@ -6,13 +6,12 @@ const designs={characters:[],models:[],movements:[],effects:[]};
 const actor=(id,x)=>({id,x,face:1,scale:1,color:'#d5a64e'});
 const stage={environment:'village',effect:'none',camera:'track',actors:[actor('a',-2)],actions:[{subject:'a',kind:'walk',start:0,duration:3,targetX:2}],props:[]};
 const build=(s=stage,style=styles[0],d=designs,t=1)=>buildStage(s,d,style,t,4,[],1280,720);
-const count=nodes=>nodes.reduce((n,node)=>n+1+(node.children?count(node.children):0),0);
 
 test('all styles draw and all differ',()=>{
-  assert.equal(styles.length,9);
+  assert.equal(styles.length,2);
   const drawn=styles.map(style=>build(stage,style));
   for(const out of drawn)assert.ok(out.nodes.length>0);
-  assert.equal(new Set(drawn.map(out=>JSON.stringify(out))).size,9);
+  assert.equal(new Set(drawn.map(out=>JSON.stringify(out))).size,styles.length);
 });
 test('every environment draws, and a shot with nobody keeps a usable camera',()=>{
   for(const environment of ['village','room','forest','school','stage'])for(const style of styles){
@@ -21,7 +20,7 @@ test('every environment draws, and a shot with nobody keeps a usable camera',()=
   }
 });
 test('an actor with no design appears as the built-in figure',()=>{
-  assert.ok(count(build().nodes)>count(build({...stage,actors:[],actions:[]}).nodes)+20);
+  const size=over=>JSON.stringify(build({...stage,...over}).nodes).length;assert.ok(size()>size({actors:[],actions:[]})+2000);
 });
 test('twelve actors all stay inside the frame',()=>{
   const actors=Array.from({length:12},(_,i)=>actor('p'+i,-11+i*2));
@@ -29,7 +28,7 @@ test('twelve actors all stay inside the frame',()=>{
   for(const a of actors)assert.ok(Math.abs(a.x-view.x)<=640/view.zoom,a.id);
 });
 test('equal inputs give equal drawings, out of order',()=>{
-  const first=build(stage,styles[0],designs,2);build(stage,styles[3],designs,.5);
+  const first=build(stage,styles[0],designs,2);build(stage,styles[1],designs,.5);
   assert.deepEqual(build(stage,styles[0],designs,2),first);
 });
 test('an AI character design and prop model are drawn',()=>{

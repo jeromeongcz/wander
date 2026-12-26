@@ -17,10 +17,10 @@ for(const style of styles)test(`${style}: tired, worried, joyful and crying face
 });
 test('crying runs in streams down both cheeks',()=>{
   const water=text=>count(text,'#7fc4ea');
-  assert.ok(water(drawn('cry',styles[0]))>=4);
+  assert.ok(water(drawn('cry','plain'))>=4);
 });
 test('a designed character gets the same faces',()=>{
   const eyes={x:.36,y:0,size:.14},designs={...none,characters:[{id:'a',type:'human',skin:'#e8b991',footColor:'#3a3038',browColor:'#2a2028',eyes,mouth:{y:-.42,width:.2},
     hairBack:[],hairFront:[],torso:[],hips:[],head:[],limbs:Object.fromEntries(['upperArm','forearm','thigh','shin'].map(part=>[part,{color:'#336699',width:.2}]))}]};
-  assert.equal(new Set(['sad','tired','worried','laugh'].map(kind=>drawn(kind,styles[0],designs))).size,4);
+  assert.equal(new Set(['sad','tired','worried','laugh'].map(kind=>drawn(kind,'plain',designs))).size,4);
 });

@@ -115,7 +115,7 @@ export function StickDesignLibrary({projects}:{projects:{id:string;title:string}
       const choices=targetsOf(item.kind,creative?.draft??null),target=targets[item.id]??'';
       const designs={characters:item.kind==='character'?[item.design]:[],models:item.kind==='object'||item.kind==='location'?[item.design]:[],effects:item.kind==='effect'?[item.design]:[],movements:[],approved:{}};
       return <div className="vi-card" key={item.id}><strong>{item.name}</strong> <span className="chip">{item.kind}</span>
-        <Enlarge name={item.name}>{large=><StickPreview kind={item.kind==='location'?'place':item.kind} designs={designs} id={item.design.id} style="Bold Line Stickman" label={item.name} {...large&&{width:1280,fit:true}}/>}</Enlarge>
+        <Enlarge name={item.name}>{large=><StickPreview kind={item.kind==='location'?'place':item.kind} designs={designs} id={item.design.id} style={cinematic} label={item.name} {...large&&{width:1280,fit:true}}/>}</Enlarge>
         {creative?.draft&&item.kind!=='effect'&&<label>Give this look to<select value={target} onChange={e=>setTargets({...targets,[item.id]:e.target.value})}><option value="">Choose one</option>{choices.map(c=><option key={c.id} value={c.id}>{c.name}</option>)}</select></label>}
         <div className="vi-controls">
           <button type="button" className="primary" disabled={!!busy||!creative?.draft||(item.kind!=='effect'&&!target)} onClick={()=>void run('Adding '+item.name,async()=>{

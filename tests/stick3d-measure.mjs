@@ -18,7 +18,7 @@ window.__bench=(shot,w,h,frames,every)=>{
 const actor=(id,x,color,face=1)=>({id,x,face,scale:1,color});
 const colors=['#d5a64e','#c56a66','#5a8fc4','#7aa860','#b07acb','#d98a3d','#4aa39a','#c9c24e','#8a6a4b','#cf6f9c','#6f86d9','#a3a35a'];
 const make=(n,walk,fps)=>({id:'s',seconds:4,start:0,end:4,layers:[],effects:[],audio:[],cues:[],camera:{pan:0,tilt:0,zoom:0,shake:0,focus:0,start:0,end:4},
-  stick:{style:'Bold Line Stickman',designs:{characters:[],models:[],movements:[],effects:[]},speech:[],world3d:'Sculpted Line 3D',
+  stick:{style:'Cinematic Cartoon',designs:{characters:[],models:[],movements:[],effects:[]},speech:[],world3d:'Sculpted Line 3D',
     stage:{environment:'village',effect:'none',camera:'static',props:[],gateFigureFps:fps,
       actors:Array.from({length:n},(_,i)=>actor('p'+i,-4+i*(8/Math.max(1,n-1))*(n>1?1:0)+(n===1?-1:0),colors[i%colors.length],i%2?-1:1)),
       actions:Array.from({length:n},(_,i)=>walk||i%2===0?{subject:'p'+i,kind:walk||i%3===0?'walk':'talk',start:0,duration:4,targetX:-4+((i+2)%n)*(8/Math.max(1,n-1))}:{subject:'p'+i,kind:'wave',start:0,duration:4}) }}});

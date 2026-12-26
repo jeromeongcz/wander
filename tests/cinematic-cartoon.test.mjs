@@ -27,7 +27,7 @@ const cup={model:'cup',x:0,y:0,scale:1,front:true,motion:'none'};
 const person=look=>({...designs,people:{a:{...storyLook({name:'A'}),topColor:'#12998f',...look}}});
 
 test('it is a painted style with people of its own',()=>{
-  assert.ok(styles.includes(cinematic)&&drawsPeople(cinematic)&&isPainted(cinematic)&&isPainted(storytime));assert.equal(isPainted('Bold Line Stickman'),false);
+  assert.ok(styles.includes(cinematic)&&drawsPeople(cinematic)&&isPainted(cinematic)&&isPainted(storytime));assert.equal(isPainted('plain'),false);
   assert.ok(needsPaint(build(stage()).nodes));
   assert.notEqual(JSON.stringify(build(stage()).nodes),JSON.stringify(build(stage(),1,designs,storytime).nodes));
   assert.deepEqual(captionsOfStyle(cinematic),captionsOfStyle(storytime));

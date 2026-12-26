@@ -10,14 +10,13 @@ function Mark({kind,t,ink,accent,water,face}){
   return [[[.8,1.45],[1,1.65]],[[1,1.65],[1.25,1.45]],[[1.25,1.45],[1.05,1.15]]].map(([a,b],i)=>jsx(Capsule,{key:i,a,b,width:.13,c:accent})).concat(jsx(Oval,{key:'dot',x:1.04,y:.85,rx:.09,c:accent}));
 }
 /** `heads` gives each character's head centre, size and facing in world units; the first is the default subject. */
-export function comicElements(items,heads,t,style){
-  const mono=style==='Monochrome Stickman';
+export function comicElements(items,heads,t){
   return (items??[]).filter(item=>comicKinds.includes(item.kind)).map((item,i)=>{
     const head=item.subject?heads.find(h=>h.id===item.subject):heads[0];
     if(!head)throw new Error(`Comic ${item.kind}: there is no character "${item.subject}" in this shot.`);
     if(t<item.start||t>=item.start+item.duration)return null;
     // Kept small enough that a mark stays on screen even in a close-up.
     return jsx('group',{key:i,position:[head.x,head.y,2.5],scale:head.size*.6},
-      jsx(Mark,{kind:item.kind,t,face:head.face,ink:'#777777',accent:'#e8a84a',water:mono?'#d6d6d6':'#7fc4ea'}));
+      jsx(Mark,{kind:item.kind,t,face:head.face,ink:'#777777',accent:'#e8a84a',water:'#7fc4ea'}));
   });
 }

@@ -18,9 +18,8 @@ test('the same time gives the same pose, joints and camera',()=>{
   assert.deepEqual(cameraPose(scene,1.2,1280,720),cameraPose(scene,1.2,1280,720));
 });
 test('styles are keyed by the names the project stores',()=>{
-  assert.equal(artTreatment('Bold Line Stickman','actor'),defaultTreatment);
-  for(const name of ['Minimal Line Stickman','Hand-Drawn Stickman','Graphic Novel Stickman','Monochrome Stickman'])
-    assert.notEqual(artTreatment(name,'actor'),defaultTreatment,name);
+  assert.equal(artTreatment('plain'),defaultTreatment);
+  for(const name of ['Storytime Stickman','Cinematic Cartoon'])assert.notEqual(artTreatment(name),defaultTreatment,name);
 });
 test('invalid AI shapes are dropped',()=>{
   assert.deepEqual(cleanModels([{id:'m',shapes:[{type:'code',color:'red',points:[]}]}]),[]);

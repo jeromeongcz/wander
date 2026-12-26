@@ -16,7 +16,7 @@ const person=(id,c)=>({id,type:'human',skin:'#c08a5e',head:[e('#c08a5e',0,0,1,.9
 const env=(id,name)=>({name,description:name,identity:{id,fields:{}}});
 const draft={title:'T',characters:[mara,nico,lita],props:[{id:'slip',name:'Slip',description:'₱18,000',fields:{}}],environments:[env('k','Kitchen'),env('h','Hall')],scenes:[],
   stickDesigns:cleanDesigns({characters:[person('mara','#0f9b98')],models:[{id:'slip',name:'Slip',shapes:[r('#fff4de',-1,0,1,3)]},{id:'place-h',name:'Hall',shapes:[r('#eed9b0',-20,0,20,18),r('#c9a06a',-20,-12,20,0)]}]})};
-const data=(ids,more={})=>JSON.parse(stickDesignPrompt(draft,{ids,style:'Bold Line Stickman',...more}).split('\n').at(-1));
+const data=(ids,more={})=>JSON.parse(stickDesignPrompt(draft,{ids,style:'plain',...more}).split('\n').at(-1));
 
 test('a change request carries the design it changes; a fresh design does not',()=>{
   assert.deepEqual(data(['slip'],{instruction:'Red header'}).models[0].current.shapes[0].points,[-1,0,1,3]);
@@ -38,7 +38,7 @@ test('without a design the stock figure follows the described hair and trousers,
   assert.deepEqual(describedLook(who('x','X',{Hair:'Unruly'})),{});
   assert.equal(lookFor('mara',{...describedLook(mara),place:0}).style,'bun');assert.equal(lookFor('q',{hair:'#8a8790',place:1}).style,'long','what is not described still comes from the cast order');
   const stage={environment:'stage',effect:'none',camera:'static',actors:[{id:'nico',x:0,face:1,scale:1,color:'#f47a20'}],actions:[],props:[]},base={characters:[],models:[],movements:[],effects:[],cast:['mara','nico']};
-  const nodes=d=>JSON.stringify(buildStage(stage,d,'Bold Line Stickman',1,4,[],400,400).nodes);
+  const nodes=d=>JSON.stringify(buildStage(stage,d,'plain',1,4,[],400,400).nodes);
   assert.notEqual(nodes({...base,hints:castHints([mara,nico])}),nodes(base));
 });
 test('words are kept as real letters, short and only when there are some',()=>{

@@ -115,7 +115,7 @@ export function StickProduction({production,references}:{production:Production;r
         {planShots&&<button type="button" className="primary" disabled={!online||!!work} onClick={()=>planShots(scene)}>Generate shots in Creative Studio</button>}</div>:<>
         <h3>{picked||tab==='References'?shotLabel(sheet,current.id)+' · '+current.title:(scene?current.sceneTitle:'All scenes')+' · '+inScene.length+' shots'}</h3>
         {readyKey&&<button ref={reviewButton} type="button" className="primary" onClick={()=>setOpenKey(readyKey)}>Review and approve {picked?'this shot':shotLabel(sheet,current.id)}</button>}
-        {tab==='References'&&(references?<ProductionReferences project={project} desk={references} style={sheet.renderingStyle??'Bold Line Stickman'} online={online}/>:<Progress label="Loading references"/>)}
+        {tab==='References'&&(references?<ProductionReferences project={project} desk={references} style={sheet.renderingStyle??renderingStyles[0]!} online={online}/>:<Progress label="Loading references"/>)}
         {tab==='Motion & Animation'&&<>{!reviewing&&player}{!picked&&<PlanNotesCard production={production}/>}{picked?<StickStageEditor key={picked.id} production={production} shot={picked} onPreview={preview_} drawn={drawnOf(picked.id)} openActions/>
             :scene?inScene.map(shotFold)
             :[...new Set(inScene.map(q=>q.sceneId))].map((id,at)=>{const own=inScene.filter(q=>q.sceneId===id);

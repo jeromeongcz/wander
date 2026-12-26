@@ -31,7 +31,7 @@ test('the same stage with depth fields draws exactly the same flat picture',()=>
   const plain=base({actors:[actor('a',-2),actor('b',1)],actions:[{subject:'a',kind:'walk',start:0,duration:3,targetX:1}]});
   const deep=base({actors:[actor('a',-2,{depth:3}),actor('b',1,{depth:-2})],actions:[{subject:'a',kind:'walk',start:0,duration:3,targetX:1,targetDepth:4}],view3d:{angle:8}});
   const designs={characters:[],models:[],movements:[],effects:[]};
-  assert.deepEqual(buildStage(deep,designs,'Bold Line Stickman',1.2,3,[],480,270),buildStage(plain,designs,'Bold Line Stickman',1.2,3,[],480,270));
+  assert.deepEqual(buildStage(deep,designs,'Cinematic Cartoon',1.2,3,[],480,270),buildStage(plain,designs,'Cinematic Cartoon',1.2,3,[],480,270));
 });
 
 test('impossible 3D values are refused naming the shot',()=>{

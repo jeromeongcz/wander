@@ -7,7 +7,7 @@ const designs={characters:[],models:[],movements:[],effects:[]};
 const stage={environment:process.env.ACCEPT_ENV??'village',effect:'none',camera:'static',props:[],time:'day',
   actors:[{id:'a',x:-2,face:1,scale:1,color:'#d5a64e',depth:3},{id:'b',x:2,face:-1,scale:1,color:'#c56a66',depth:0}],
   actions:[{subject:'a',kind:'walk',start:0,duration:4,targetX:-.5,targetDepth:1},{subject:'b',kind:'talk',start:0,duration:4}]};
-const shot=name=>({id:'s',seconds:4,start:0,end:4,layers:[],effects:[],audio:[],cues:[],camera:{pan:0,tilt:0,zoom:0,shake:0,focus:0,start:0,end:4},stick:{style:process.env.ACCEPT_STYLE??'Bold Line Stickman',designs,speech:[],world3d:name,stage}});
+const shot=name=>({id:'s',seconds:4,start:0,end:4,layers:[],effects:[],audio:[],cues:[],camera:{pan:0,tilt:0,zoom:0,shake:0,focus:0,start:0,end:4},stick:{style:process.env.ACCEPT_STYLE??'Cinematic Cartoon',designs,speech:[],world3d:name,stage}});
 const f=await openFrames();
 const tiles=[];
 for(const look of looks){

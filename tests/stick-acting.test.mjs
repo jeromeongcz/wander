@@ -57,7 +57,7 @@ const slip={id:'slip',name:'Bank slip',category:'object',shapes:[{type:'rect',co
 const D={characters:[],models:[slip],movements:[],effects:[]};
 const stage=(actions,props=[{model:'slip',x:.8,y:0,scale:1,front:true}])=>validateStage({environment:'room',camera:'static',actors:[{id:'a',x:0,face:1,scale:1,color:'#d5a64e'}],actions,props,objects:[],comic:[]},{characterIds:['a'],seconds:6,title:'Desk'});
 const flat=(nodes,x=0,y=0,s=1)=>nodes.flatMap(n=>n.kind==='group'?flat(n.children,x+n.x*s,y+n.y*s,s*n.scale):[{...n,wx:x,wy:y}]);
-const slipAt=(st,t)=>flat(buildStage(st,D,'Bold Line Stickman',t,6,[],600,600).nodes).find(n=>n.color==='#fff4de'&&n.kind==='poly');
+const slipAt=(st,t)=>flat(buildStage(st,D,'plain',t,6,[],600,600).nodes).find(n=>n.color==='#fff4de'&&n.kind==='poly');
 test('picking up moves the thing into the hand and it stays there; putting down leaves it on the table',()=>{
   const st=stage([{subject:'a',kind:'pickup',object:'slip',start:.5,duration:1.2},{subject:'a',kind:'putdown',object:'slip',start:3.5,duration:1.2}]);
   const rest=slipAt(st,0),held=slipAt(st,2.5),back=slipAt(st,5.5);
@@ -66,9 +66,9 @@ test('picking up moves the thing into the hand and it stays there; putting down 
   assert.ok(slipAt(from,4).wy>1,'a thing that starts in the hand ends on the table');
 });
 test('writing holds a pen to the page and the hand moves; opening uses both hands',()=>{
-  const st=stage([{subject:'a',kind:'write',object:'slip',start:0,duration:4}]),pen=t=>flat(buildStage(st,D,'Bold Line Stickman',t,6,[],600,600).nodes).filter(n=>n.color==='#2f5fa8');
+  const st=stage([{subject:'a',kind:'write',object:'slip',start:0,duration:4}]),pen=t=>flat(buildStage(st,D,'plain',t,6,[],600,600).nodes).filter(n=>n.color==='#2f5fa8');
   assert.equal(pen(2).length,1);assert.equal(pen(5).length,0);assert.notDeepEqual(pen(2)[0].a,pen(2.2)[0].a);
-  assert.ok(cutoutsFor({style:'Bold Line Stickman',designs:D,stage:st},6,2,720).cutouts.length,'and the same in 3D');
+  assert.ok(cutoutsFor({style:'plain',designs:D,stage:st},6,2,720).cutouts.length,'and the same in 3D');
   assert.doesNotThrow(()=>slipAt(stage([{subject:'a',kind:'open',object:'slip',start:0,duration:2}]),1));
 });
 test('a hand action needs a thing that is in the shot, and is refused by name',()=>{

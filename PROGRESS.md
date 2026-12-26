@@ -1,3 +1,12 @@
+## 2026-12-26: Two artwork styles (merged 2026-12-26)
+
+- The user kept two artwork styles: Cinematic Cartoon, now the default, and Storytime Stickman. Bold Line, Soft Illustrated, Minimal Line, Hand-Drawn, Graphic Novel, Monochrome and Storybook Cartoon are gone from every list, and the drawing code only they used is deleted.
+- A new video starts as Cinematic Cartoon. A form that was left empty takes it too; a style already chosen for an unfinished video stays.
+- A project that was set to a removed style is drawn in Cinematic Cartoon. Nothing in it is rewritten. Its old style words are still left out of what the AI is sent.
+- The two styles draw exactly as before: 2,880 drawings compared before and after. On a copy of the user’s data every shot kept its fingerprint, so approvals stay.
+- Left in the code: the plain figure. Animals, Storytime’s outdoor places and many tests share it; no project can choose it.
+- Limit, as before: in Cinematic Cartoon a “Comic” look is drawn the same as the normal look of that name.
+
 ## 2026-12-26: A proper bed, and two bedrooms (merged 2026-12-26)
 
 - Paolo looked stuck on a box: the bed was drawn from the side, his body from above, and the blanket was a stiff square. The bed is now seen at an angle, with a head and foot end. The head rests nearly upright on the pillow, and a striped blanket lies over the bed with the shape of the body under it and falls over the edge: up to the chin of somebody asleep, over the waist of somebody whose arms are busy (a call, a held hand).

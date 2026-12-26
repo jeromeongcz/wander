@@ -14,6 +14,7 @@ import {fixItems,isMust,planFindings,reframes} from '../shared/shot-check.ts';
 import {findingKey,fixedStages,forAi,forStage,lowerCaptions,videoFindings,videoNames} from '../shared/video-check.ts';
 import {designKey} from '../shared/stick/designs.mjs';
 import {drawsPeople} from '../shared/stick/build.mjs';
+import {migrateVisualConfig} from '../shared/image-generation-v2.ts';
 import {readyPlaceOf} from '../shared/stick/ready-places.mjs';
 import {designTargets} from './creative/stick-design.mjs';
 import {createShotFixes,designOf,withDesign,worseDrawing} from './shot-fixes.mjs';
@@ -82,7 +83,7 @@ export function createAutopilot({store,creative,sequences,shotLook,teaserPick,ex
       :c.draft&&!c.draft.stagedPlanning?'This project was planned in the older way. Create it step by step.':'';
     const scenes=c.draft?.scenes.length||c.config.sceneCount||Math.max(3,Math.min(24,Math.round(c.config.duration/12)));
     const unplanned=c.draft?(c.approved?0:(c.staging?.scenes??[]).filter(s=>!s.planned).length):scenes;
-    const designs=c.draft&&!unplanned?undesigned(c.draft,c.config.renderingStyle).length:Math.min(24,Math.ceil(scenes*1.5));
+    const designs=c.draft&&!unplanned?undesigned(c.draft,migrateVisualConfig(c.config).renderingStyle).length:Math.min(24,Math.ceil(scenes*1.5));
     const likely=(c.draft?0:1)+unplanned+designs+(looks?scenes:0)+(!again&&get('SELECT 1 FROM project_teasers WHERE project_id=?',id)?0:1);
     return {problem,route,scenes,seconds:c.config.duration,language:c.config.language,looks,likely,budget:likely+(looks?MAX_FIXES*2:0)+4,songs:autoMusic.list().length};
   }
@@ -199,13 +200,13 @@ export function createAutopilot({store,creative,sequences,shotLook,teaserPick,ex
   }
   async function references(ctx){
     for(let tries=0;tries<2;tries++){
-      const c=read(ctx.id),ids=undesigned(c.draft,c.config.renderingStyle).slice(0,24);if(!ids.length)break;
+      const c=read(ctx.id),ids=undesigned(c.draft,migrateVisualConfig(c.config).renderingStyle).slice(0,24);if(!ids.length)break;
       for(const [i,one] of ids.entries()){
         say(ctx,`Drawing reference ${i+1} of ${ids.length}`);
         await ai(ctx,1,()=>creative.generate(ctx.id,{version:read(ctx.id).version,stage:'stick-design',designIds:[one],instruction:''}));
       }
     }
-    const c=read(ctx.id),left=undesigned(c.draft,c.config.renderingStyle).length;
+    const c=read(ctx.id),left=undesigned(c.draft,migrateVisualConfig(c.config).renderingStyle).length;
     if(left)note(ctx,`${left} ${left===1?'reference was':'references were'} not drawn; the app’s own drawing is used.`);
     edit(ctx,d=>{
       const s=d.stickDesigns;if(!s)return null;

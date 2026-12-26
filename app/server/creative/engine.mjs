@@ -8,7 +8,7 @@ import {invalidArtworkStates} from '../../shared/artwork-planning.ts';
 import {canConfirmStill,stillDecisionBasis,missingMotionDirection} from '../../shared/motion-coverage.ts';
 import {followSelection} from './follow-selection.mjs';
 import {knownWorld} from '../../shared/stick3d/looks.mjs';
-import {renderingStyles} from '../../shared/image-generation-v2.ts';
+import {migrateVisualConfig,renderingStyles} from '../../shared/image-generation-v2.ts';
 import {joinSpeakers} from '../../shared/group-speaker.ts';
 import {sceneBasis,restyledDraft,plannedShotRefinement,confirmSavedScenePlans,narrativeSchema,scenePlanningSchema,narrativePrompt,scenePlanningPrompt,legacyScenePlanningPrompt,compileNarrative,compileScene,proposeSceneSpeechAllocations,stagedStatus,retainStaging,approveNarrative,scriptFingerprint,recoverNarrativeOutline,missingNarrativeContext,missingNarrativeSchema,missingNarrativePrompt,compileMissingNarrative,cutawayContext,cutawayPrompt,cutawaySchema,compileCutaways,reviewExistingScene,assertSceneSpeech} from './staged.mjs';
 import {proposeLegacyRecovery} from './recovery-proposals.mjs';
@@ -23,7 +23,6 @@ import {effectiveGenerationQuality} from '../../shared/image-generation-v2.ts';
 import {synchronizeSpeech} from './speech-sync.mjs';
 import {planSpeechRebalance,planLengthen,planTrim,manualRetime,planShotRebalance,planShotRebalanceAll,manualShotRetime,shotSpeechSeconds} from './speech-rebalance.mjs';
 import {renewPlanningReceipts,onlyTimingChanged,scenePlanFingerprint,sceneScopedChange} from './staged.mjs';
-import {migrateVisualConfig} from '../../shared/image-generation-v2.ts';
 import {planAssets} from '../sequence/assets.mjs';
 import {generateLongSequencePlan} from './continuation.mjs';
 import {motionEffectCatalog,validateMotionEffect,isSubjectEffect} from '../../shared/motion-effects.ts';
@@ -47,6 +46,8 @@ const processNames=new Map(processes);
 const emptyRoutes={default:null,overrides:{}};
 const now=Date.now;
 const isObject=x=>!!x&&typeof x==='object'&&!Array.isArray(x);
+/** A saved style that was removed reads as the default one. A brief with no style stays without one. */
+const withKnownStyle=config=>{if(config.renderingStyle)config.renderingStyle=migrateVisualConfig(config).renderingStyle;};
 export const exactRoute=(catalog,value)=>{
   if(!isObject(value)||!providers.includes(value.provider)||typeof value.model!=='string'||typeof value.reasoning!=='string')
     throw error(400,'Select a provider, model and supported reasoning.');
@@ -174,8 +175,8 @@ export function createCreative({store,publish,adapters=createProviders(),seriesC
     if(draft?.schemaVersion)assertReadablePlan(draft);
     const config=row?parse(row.config):null;
     if(row)assertReadableConfig(config);
-    // Retired preference: ignore historical values without rewriting saved drafts or receipts.
-    if(config)delete config.minActionsPerShot;
+    // Retired preference and removed styles: read past historical values without rewriting saved drafts or receipts.
+    if(config){delete config.minActionsPerShot;withKnownStyle(config);}
     const baseline=row?get('SELECT draft FROM creative_history WHERE project_id=? AND approved IS NOT NULL AND version<? ORDER BY version DESC LIMIT 1',id,row.version):null;
     const previousApproved=parse(baseline?.draft);
     if(previousApproved?.schemaVersion)assertReadablePlan(previousApproved);
@@ -216,7 +217,7 @@ export function createCreative({store,publish,adapters=createProviders(),seriesC
   const summaryForState=id=>{
     const row=get('SELECT config,approved,version FROM creative_plans WHERE project_id=?',id);
     try{
-      const config=parse(row.config);assertReadableConfig(config);delete config.minActionsPerShot;
+      const config=parse(row.config);assertReadableConfig(config);delete config.minActionsPerShot;withKnownStyle(config);
       return {config,draft:null,approved:row.approved,version:row.version,summary:true};
     }catch{return readForState(id,false);}
   };

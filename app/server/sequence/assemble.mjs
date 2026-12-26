@@ -4,7 +4,7 @@ import {headsOf} from '../../shared/stick/designs.mjs';
 import {castHints,peopleOf} from '../../shared/stick/hints.mjs';
 import {strangersFor} from '../../shared/stick/strangers.mjs';
 import {tablesOf} from '../../shared/stick/tables.mjs';
-import {drawsPeople,isPainted} from '../../shared/stick/build.mjs';
+import {cinematic,drawsPeople,isPainted} from '../../shared/stick/build.mjs';
 import {resolveInserts,resolveProps} from '../../shared/stick/props.mjs';
 import {visibleMaskRange} from './mask-timing.mjs';
 import {fullFrameCompositionIssue,hasBackgroundCoverage,sequenceCameraCapability} from '../../shared/production-capabilities.ts';
@@ -24,7 +24,7 @@ const effect=(s,intensity)=>{
   return {kind,start:s.start,end:s.end,intensity:.7*intensity};
 };
 const mainMove=(t,m)=>t.toLowerCase().includes(m);
-export function compileShots(draft,plan,frames,{sceneId,shotId,allowAudio=false,adjustments=new Map(),attachments=new Map(),fps=30,clipShotIds=new Set(),visualEffects=[],style='Bold Line Stickman',world3d=null}={}){
+export function compileShots(draft,plan,frames,{sceneId,shotId,allowAudio=false,adjustments=new Map(),attachments=new Map(),fps=30,clipShotIds=new Set(),visualEffects=[],style=cinematic,world3d=null}={}){
   const source=structuredClone(draft);
   // Retain preceding scenes for continuity of loop phase. Validate only the chosen shots as blockers for scene-by-scene work.
   const selected=new Set(source.scenes.flatMap(s=>(s.production?.shots??[]).filter(q=>(!sceneId||s.production.id===sceneId)&&(!shotId||q.id===shotId)).map(q=>q.id)));

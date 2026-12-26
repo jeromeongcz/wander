@@ -10,13 +10,13 @@ import {validateStage} from '../app/shared/stick/stage.mjs';
 const project={title:'Forest',title_custom:0,kind:'Folklore',format:'16:9',premise:'A lantern in a forest.'};
 const scene={title:'Road',seconds:8,beat:'B',narration:'Rain falls.',dialogue:[],characters:[],environment:'Road',shot:'Wide',art:'Dim',motion:'Still',transition:'Cut',audio:'Rain',sourceIds:[],production:{id:'s1',shots:[]}};
 const draft={title:'Forest',logline:'L',storyArc:'A',characters:[],environments:[{name:'Road',description:'A road.',identity:{id:'env',fields:{}}}],props:[],scenes:[scene],artDirection:{fields:{}},stagedPlanning:{approvedScript:null,planned:{}}};
-const config=(extra={})=>({...configDefault,duration:8,renderingStyle:'Bold Line Stickman',...extra});
+const config=(extra={})=>({...configDefault,duration:8,renderingStyle:'Cinematic Cartoon',...extra});
 
 test('the saved setting: absent and null are Off, a look name is kept, an id or an unknown name is refused',()=>{
   assert.equal('world3d' in settingsInput(config()),false);
   assert.equal('world3d' in settingsInput(config({world3d:null})),false);
   assert.equal(settingsInput(config({world3d:'Sculpted Line 3D'})).world3d,'Sculpted Line 3D');
-  assert.equal(settingsInput(config({world3d:'Sculpted Line 3D'})).renderingStyle,'Bold Line Stickman','the character style is untouched');
+  assert.equal(settingsInput(config({world3d:'Sculpted Line 3D'})).renderingStyle,'Cinematic Cartoon','the character style is untouched');
   assert.throws(()=>settingsInput(config({world3d:'sculpted-line-3d'})),/Unknown 3D world/);
   assert.throws(()=>settingsInput(config({world3d:'Nope 3D'})),/Unknown 3D world/);
 });
@@ -27,17 +27,17 @@ const draftWith=(extra)=>({scenes:[{production:{id:'sc',shots:[
   stickDesigns:{characters:[{id:'a'}],models:[],movements:[],effects:[]},...extra});
 
 test('a compiled shot and the shot before it carry the saved world and the stage depth',()=>{
-  const [one,two]=compileShots(draftWith(),{sequences:[]},[],{style:'Bold Line Stickman',world3d:'Sculpted Line 3D'});
+  const [one,two]=compileShots(draftWith(),{sequences:[]},[],{style:'Cinematic Cartoon',world3d:'Sculpted Line 3D'});
   assert.equal(one.stick.world3d,'Sculpted Line 3D');
   assert.equal(two.stick.world3d,'Sculpted Line 3D');
   assert.equal(two.stick.previous.world3d,'Sculpted Line 3D');
   assert.equal(one.stick.stage.actors[0].depth,2,'depth survives compilation');
-  assert.equal(one.stick.style,'Bold Line Stickman');
+  assert.equal(one.stick.style,'Cinematic Cartoon');
 });
 
 test('with the world Off the compiled shot has no world field',()=>{
   for(const world3d of [undefined,null]){
-    const [one,two]=compileShots(draftWith(),{sequences:[]},[],{style:'Bold Line Stickman',...(world3d===undefined?{}:{world3d})});
+    const [one,two]=compileShots(draftWith(),{sequences:[]},[],{style:'Cinematic Cartoon',...(world3d===undefined?{}:{world3d})});
     assert.equal('world3d' in one.stick,false);assert.equal('world3d' in two.stick.previous,false);
   }
 });

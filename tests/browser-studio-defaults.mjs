@@ -4,7 +4,7 @@ import test from 'node:test';
 import {chromium} from 'playwright-core';
 import {app} from './helpers/app-fixtures.mjs';
 
-test('a new video starts as Storytime Stickman in 9:16, and a choice already made is kept',async t=>{
+test('a new video starts as Cinematic Cartoon in 9:16, and a choice already made is kept',async t=>{
   const f=await app(t),browser=await chromium.launch({executablePath:process.env.WANDERER_BROWSER,args:['--no-sandbox','--disable-dev-shm-usage']});
   t.after(()=>browser.close());
   const open=async(saved,config)=>{
@@ -15,20 +15,26 @@ test('a new video starts as Storytime Stickman in 9:16, and a choice already mad
     const ratio=page.getByLabel('Aspect ratio'),style=page.getByRole('group',{name:'Artwork style'}).locator('[aria-pressed="true"]');
     return {page,ratio,now:async()=>[await ratio.inputValue(),((await style.first().textContent())??'').trim()]};
   };
-  const wanted=['9:16','Storytime Stickman'],same=async(o,list,message)=>{const [ratio,style]=await o.now();assert.equal(ratio,list[0],message);assert.match(style,new RegExp('^'+list[1]),message);};
+  const wanted=['9:16','Cinematic Cartoon'],same=async(o,list,message)=>{const [ratio,style]=await o.now();assert.equal(ratio,list[0],message);assert.match(style,new RegExp('^'+list[1]),message);};
   const fresh=await open();
   await same(fresh,wanted,'nothing saved');
   const old={title:'',premise:'',kind:'Original short story',format:'16:9'};
   await same(await open(old),wanted,'an empty form from before');
-  await same(await open({...old,premise:'Mira walks home.'},{renderingStyle:'Storybook Cartoon'}),['16:9','Storybook Cartoon'],'an unfinished video');
+  await same(await open(old,{renderingStyle:'Storytime Stickman'}),wanted,'an empty form that still holds the old default');
+  await same(await open({...old,premise:'Mira walks home.'},{renderingStyle:'Storytime Stickman'}),['16:9','Storytime Stickman'],'an unfinished video');
+  await same(await open({...old,premise:'Mira walks home.'},{renderingStyle:'Monochrome Stickman'}),['16:9','Cinematic Cartoon'],'an unfinished video in a removed style');
   await fresh.ratio.selectOption('16:9');
   await fresh.page.reload({waitUntil:'domcontentloaded'});
-  await same(fresh,['16:9','Storytime Stickman'],'a ratio chosen on an empty form');
+  await same(fresh,['16:9','Cinematic Cartoon'],'a ratio chosen on an empty form');
+  await fresh.page.getByRole('group',{name:'Artwork style'}).getByRole('button',{name:/^Storytime Stickman/}).click();
+  await fresh.page.reload({waitUntil:'domcontentloaded'});
+  await same(fresh,['16:9','Storytime Stickman'],'a style chosen on an empty form');
+  await fresh.page.getByRole('group',{name:'Artwork style'}).getByRole('button',{name:/^Cinematic Cartoon/}).click();
   await fresh.ratio.selectOption('9:16');
   await fresh.page.getByLabel('Story idea').fill('Mira walks home.');
   await fresh.page.getByRole('button',{name:/save project|save/i}).first().click();
   await fresh.page.waitForFunction(()=>location.hash.startsWith('#project='));
   const id=new URL(fresh.page.url()).hash.slice(9),state=await f.state();
   assert.equal(state.projects.find(p=>p.id===id).format,'9:16');
-  assert.equal(state.creative[id].config.renderingStyle,'Storytime Stickman');
+  assert.equal(state.creative[id].config.renderingStyle,'Cinematic Cartoon');
 });

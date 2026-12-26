@@ -80,6 +80,6 @@ test('a design that draws several phones is one phone in the hand, each person w
   const many = { id: 'p', name: 'Mga cellphone', category: 'object', shapes: [rect('#243b6b', [-2.3, 0, -.8, 3]), rect('#d9532b', [.5, 0, 2.4, 3]), rect('#10182c', [-2, 2.2, -1.3, 2.8])] };
   assert.equal(onePhone(many, 0).shapes[0].color, '#243b6b'); assert.equal(onePhone(many, 1).shapes[0].color, '#d9532b'); assert.equal(onePhone(many, 2), onePhone(many, 0));
   assert.equal(hasScreen(onePhone(many)), true); assert.equal(onePhone(phone), phone); assert.equal(onePhone(gift), gift);
-  const held = drawn(stage('back'), 'Bold Line Stickman', [many]), s = stage('off'); delete s.props[0].holder;
-  assert.ok(!held.includes('#d9532b')); assert.ok(drawn(s, 'Bold Line Stickman', [many]).includes('#d9532b'), 'on the table they are all there');
+  const held = drawn(stage('back'), 'plain', [many]), s = stage('off'); delete s.props[0].holder;
+  assert.ok(!held.includes('#d9532b')); assert.ok(drawn(s, 'plain', [many]).includes('#d9532b'), 'on the table they are all there');
 });
