@@ -2336,7 +2336,9 @@ export function createSequenceProduction({store,creative,imagegen,publish,media,
   }
   const hash=value=>createHash('sha256').update(JSON.stringify(value)).digest('hex');
   const has=(id,{config}=creative.read(id))=>wantsSequences(config.details?.fields);
-  const shotSignature=q=>hash(['sequence-shot-v2',q.fps??30,q]);
+  // Which table the app draws is its own drawing, so shots approved before places had their own stay approved.
+  const noTable=stick=>stick?.designs?.table?{...stick,designs:{...stick.designs,table:undefined},...(stick.previous?{previous:noTable(stick.previous)}:{})}:stick;
+  const shotSignature=q=>hash(['sequence-shot-v2',q.fps??30,q.stick?{...q,stick:noTable(q.stick)}:q]);
   function approvalStatus(id,fps=outputRate(id),creativeState=creative.read(id)){
     if(![24,30].includes(fps))throw err(400,'Choose an output frame rate of 24 or 30 fps.');
     if(!creativeState.approved||!has(id,creativeState)||!isSequencePlan(creativeState.draft))return {visuals:false,compose:false,shots:[]};

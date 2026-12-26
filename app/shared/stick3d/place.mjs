@@ -3,7 +3,8 @@ import * as THREE from 'three';
 import {part,box,limb} from './kit.mjs';
 import {WORLD_SCALE} from './layout.mjs';
 import {gradeColor} from './look-apply.mjs';
-import {boxOf,dressPlace} from '../stick/dressing.mjs';
+import {tileColor} from '../stick/paint.mjs';
+import {boxOf,dressPlace,shellOf} from '../stick/dressing.mjs';
 
 /** World units per unit of the drawing: furniture in proportion to the people beside it. */
 const S=WORLD_SCALE*1.12,INDOOR=['room','school'];
@@ -19,7 +20,7 @@ const holds=(a,b,by=.4)=>b[0]>=a[0]-by&&b[2]<=a[2]+by&&b[1]>=a[1]-by&&b[3]<=a[3]
 const near=(a,b,by=.06)=>a[0]<=b[2]+by&&b[0]<=a[2]+by&&a[1]<=b[3]+by&&b[1]<=a[3]+by&&(holds(a,b)||holds(b,a)||Math.min(a[3],b[3])-Math.max(a[1],b[1])<=.36||Math.min(a[2],b[2])-Math.max(a[0],b[0])<=.06);
 /** Sorts a place's shapes: the wall and floor colours, marks painted on the wall, and groups of shapes that touch, each one thing. */
 export function sortPlace(shapes){
-  const wide=shapes.filter(s=>s.type==='rect'&&width(boxOf(s))>=20),wall=wide.findLast(s=>boxOf(s)[3]>8)?.color??'#d9d2c4',floor=wide.findLast(s=>boxOf(s)[3]<=.3)?.color??'#9a9184',painted=[],groups=[];
+  const wide=shapes.filter(s=>s.type==='rect'&&width(boxOf(s))>=20),shell=shellOf(shapes),wall=shell.wall?.color??'#d9d2c4',floor=shell.floor?.color??'#9a9184',painted=[],groups=[];
   shapes.forEach((shape,order)=>{
     const b=boxOf(shape);
     if(wide.includes(shape)||(shape.type==='line'&&(width(b)>=16||b[3]<=.3&&b[1]<-.5)))return;
@@ -83,17 +84,18 @@ function build(thing,depth){
   return g;
 }
 /** Boards or tiles in the floor's own colour, so the ground shows the depth of the room. */
-function floorPattern(color,indoor,grade){
+function floorPattern(color,indoor,grade,tiles){
   const c=gradeColor(new THREE.Color(color),grade??{}),px=(k)=>{const q=c.clone().multiplyScalar(k);return [q.r,q.g,q.b].map(v=>Math.round(Math.min(1,v)**(1/2.2)*255));},n=128,data=new Uint8Array(n*n*4);
   for(let y=0;y<n;y++)for(let x=0;x<n;x++){
-    const row=Math.floor(y/32),shift=row%2*32,seam=y%32<1||(x+shift)%64<1,board=((row*7+Math.floor((x+shift)/64)*3)%5-2)*.018,k=!indoor?1:seam?.8:1+board;
+    const row=Math.floor(y/32),shift=row%2*32,seam=y%32<1||(x+shift)%64<1,board=((row*7+Math.floor((x+shift)/64)*3)%5-2)*.018,k=!indoor?1:tiles?(x%32<1||y%32<1?.82:(Math.floor(x/32)+row)%2?1.04:.93):seam?.8:1+board;
     data.set([...px(k),255],(y*n+x)*4);
   }
   const t=new THREE.DataTexture(data,n,n,THREE.RGBAFormat);t.colorSpace=THREE.SRGBColorSpace;t.wrapS=t.wrapT=THREE.RepeatWrapping;t.magFilter=THREE.LinearFilter;t.minFilter=THREE.LinearMipmapLinearFilter;t.generateMipmaps=true;t.anisotropy=4;t.repeat.set(16,10);t.needsUpdate=true;return t;
 }
 export function placeSet(place,at,{environment='room',time='day',look={}}={}){
+  const {tiles}=place;
   const g=new THREE.Group(),{z}=at,indoor=INDOOR.includes(environment),{wall,floor,painted,things}=sortPlace(dressPlace(place.shapes,environment)),dark=time==='night'||time==='sunset';
-  const ground=part(box(80,.2,40),'#ffffff',{p:[0,-.1,z+20],edge:0,shadow:false});ground.children[0].material.map=floorPattern(floor,indoor,look.grade);ground.children[0].material.userData.keep=true;
+  const ground=part(box(80,.2,40),'#ffffff',{p:[0,-.1,z+20],edge:0,shadow:false});ground.children[0].material.map=floorPattern(tiles?tileColor(floor,wall):floor,indoor,look.grade,tiles);ground.children[0].material.userData.keep=true;
   g.add(ground,part(box(90,40,.1),wall,{p:[0,20,z-.05],edge:0,shadow:false,...(indoor?{}:{mat:new THREE.MeshBasicMaterial({color:wall})})}));
   if(indoor){
     g.add(part(box(80,.32,.09),tint(wall,.72),{p:[0,.16,z+.05],edge:0,shadow:false}));

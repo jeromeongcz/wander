@@ -15,7 +15,7 @@ import {drawWorld} from '../stick3d/draw3d.mjs';
 import {worldOf} from '../stick3d/looks.mjs';
 import {drawInserts,type Insert} from './inserts.mjs';
 
-export type Designs={characters:{id:string}[];models:{id:string}[];movements:object[];effects:object[];approved?:Record<string,string>;looks?:Record<string,number>;heads?:Record<string,string>;requests?:Record<string,string[]>;cast?:(string|undefined)[]};
+export type Designs={characters:{id:string}[];models:{id:string}[];movements:object[];effects:object[];approved?:Record<string,string>;looks?:Record<string,number>;heads?:Record<string,string>;requests?:Record<string,string[]>;table?:{kind:string;n:number};cast?:(string|undefined)[]};
 export type StickData={stage:{effect?:string;transition?:string;environment?:string;time?:string;[key:string]:unknown};designs:Designs;style:string;speech?:object[];world3d?:string|null;previous?:Omit<StickData,'previous'>&{seconds:number}};
 const TRANSITION_SECONDS=.6;
 

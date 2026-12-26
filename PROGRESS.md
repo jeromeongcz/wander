@@ -1,3 +1,15 @@
+## 2026-12-26: Every place looks different (merged 2026-12-26)
+
+- The user saw that places in one project (Bago ang Lunes) looked alike and shared one table. Rule from now on: different places must be unique, and no two have the same table.
+- Every place has its own table in the painted styles: a round one for a sala, a dining table for a kitchen, a desk for an office, a counter for a shop or restaurant, a trolley for a hospital, a workbench for a workshop, a chest for a bedroom. A second place of the same kind gets other colours and another pattern. The same room at another hour ("Sala (gabi)", "Sala (umaga)") keeps its own.
+- A sala, a bedroom and a hospital room show the app's table only when something lies on it.
+- When a room is drawn without a wish in words, the app checks its wall and floor against the other rooms and gives it its own colour when they are too near. A photo, a place outdoors and what the person asked for stay as they are. No AI is used for this.
+- Offices, shops, restaurants and hospitals have tiles, in Cinematic Cartoon and in every 3D world. Storytime keeps its own 2D floor. Before, every 3D floor was made of boards.
+- Filipino place names are now understood (opisina, restawran, ospital, karinderya, palengke, kusina, kuwarto, bakuran, kalsada and others). Before, they all counted as a home.
+- A sala, kitchen or bedroom is no longer planned as a place outdoors. The AI is also told that no two places may look alike, and that a house named in the story, such as an old wooden house, wins over a bahay kubo.
+- Shots that are already approved stay approved, but they are drawn with the new tables and floors.
+- Rooms drawn before this keep their wall and floor colours until they are drawn again.
+
 ## 2026-12-26: Full shelves from a photo (merged 2026-12-26)
 
 - The user asked to try a sari-sari store from a photo. The first drawing had the right parts, but its shelves were almost empty.

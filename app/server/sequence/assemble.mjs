@@ -3,6 +3,7 @@ import {aimAtNamed} from '../../shared/stick/aim.mjs';
 import {headsOf} from '../../shared/stick/designs.mjs';
 import {castHints,peopleOf} from '../../shared/stick/hints.mjs';
 import {strangersFor} from '../../shared/stick/strangers.mjs';
+import {tablesOf} from '../../shared/stick/tables.mjs';
 import {drawsPeople,isPainted} from '../../shared/stick/build.mjs';
 import {resolveInserts,resolveProps} from '../../shared/stick/props.mjs';
 import {visibleMaskRange} from './mask-timing.mjs';
@@ -175,6 +176,8 @@ export function compileShots(draft,plan,frames,{sceneId,shotId,allowAudio=false,
   const sceneOf=new Map(source.scenes.flatMap(scene=>scene.production.shots.map(q=>[q.id,scene]))),shots=source.scenes.flatMap(scene=>scene.production.shots),all=source.stickDesigns??{},cast=(source.characters??[]).map(c=>c.identity?.id),described=castHints(source.characters),people=drawsPeople(style)?peopleOf(style,source.characters):null;
   // The place the shot is really in, by name, and the story's own words about how busy it is.
   const strangersIn=shot=>{const scene=sceneOf.get(shot.id);return strangersFor((all.models??[]).find(m=>m.id===shot.stage.place)?.name??scene?.environment,shot.title,shot.fields?.Objective,scene?.beat);};
+  // Every place has a table of its own; the scene's place is meant when a shot names none.
+  const places=isPainted(style)?tablesOf(source.environments):null,tableAt=shot=>places?.get(shot.stage.place)??places?.get('place-'+source.environments?.find(e=>e.name===sceneOf.get(shot.id)?.environment)?.identity?.id);
   const names=new Map((source.characters??[]).map(c=>[c.identity?.id,c.name]));
   // A saved close picture of the wrong person is put right. Where the same person would be shown, nothing changes, so the shot keeps its approval.
   const aimed=stage=>{
@@ -186,7 +189,7 @@ export function compileShots(draft,plan,frames,{sceneId,shotId,allowAudio=false,
     const stage=aimed(shot.stage),actors=new Set((stage.actors??[]).map(a=>a.id)),used=new Set([...[...(stage.objects??[]),...resolveProps(stage.props??[],all.models).props].map(o=>o.model),stage.place,...resolveInserts(stage.inserts,all.models).map(i=>i.model)]);
     // Only for someone on screen with no design or chosen look, so every other shot keeps its approval.
     const hints=Object.fromEntries([...actors].filter(id=>!people&&described[id]&&all.looks?.[id]===undefined&&!all.characters?.some(c=>c.id===id)).map(id=>[id,described[id]]));
-    return {stage,style,...(world3d?{world3d}:{}),designs:{cast,...(Object.keys(hints).length?{hints}:{}),...(people?{people:Object.fromEntries([...actors].filter(id=>people[id]).map(id=>[id,people[id]]))}:{}),...(isPainted(style)&&!stage.crowd&&strangersIn(shot)?{strangers:strangersIn(shot)}:{}),looks:all.looks??{},...(people?headsOf(all.heads,actors):{}),characters:(all.characters??[]).filter(c=>actors.has(c.id)),models:(all.models??[]).filter(m=>used.has(m.id)),movements:cleanMovements(all.movements),effects:all.effects??[]}};
+    return {stage,style,...(world3d?{world3d}:{}),designs:{cast,...(Object.keys(hints).length?{hints}:{}),...(people?{people:Object.fromEntries([...actors].filter(id=>people[id]).map(id=>[id,people[id]]))}:{}),...(isPainted(style)&&!stage.crowd&&strangersIn(shot)?{strangers:strangersIn(shot)}:{}),looks:all.looks??{},...(tableAt(shot)?{table:tableAt(shot)}:{}),...(people?headsOf(all.heads,actors):{}),characters:(all.characters??[]).filter(c=>actors.has(c.id)),models:(all.models??[]).filter(m=>used.has(m.id)),movements:cleanMovements(all.movements),effects:all.effects??[]}};
   };
   const stick=id=>{
     const at=shots.findIndex(s=>s.id===id),shot=shots[at],before=shots[at-1];

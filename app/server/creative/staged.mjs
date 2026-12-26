@@ -9,6 +9,7 @@ import {createHash} from 'node:crypto';
 import {CreativeError} from './providers.mjs';
 import {decodePlan,validatePlan,genreAndMood} from './schema.mjs';
 import {stageSchema,validateStage} from '../../shared/stick/stage.mjs';
+import {isRoom} from '../../shared/stick/dressing.mjs';
 import {aimAtNamed} from '../../shared/stick/aim.mjs';
 import {fitInserts} from '../../shared/stick/inserts.mjs';
 import {worldOf} from '../../shared/stick3d/looks.mjs';
@@ -221,7 +222,7 @@ export function legacyScenePlanningPrompt(draft,scene,p,config,legacyBasis=false
 }
 /** What a stage may hold. Planning a scene and fixing one shot follow the same rules. */
 /** How Cinematic Cartoon chooses its homes and its weather. The plan names both, so they can be read and changed before anything is drawn. */
-const homeRule='A home is a bahay kubo, a hut of bamboo, woven sawali and nipa thatch, unless the idea or the story names another kind of house, a flat or a city building, which then wins. In a barangay street, a town or by the sea it is a small house of woven amakan and boards under a patched, rusty yero roof, with jalousie windows, tied flowered curtains and an open door. The description of every place that is a home starts with the kind of house it is, and the same home stays the same kind in all its rooms. The description of every place outdoors also names its usual weather and air. ';
+const homeRule='A home is a bahay kubo, a hut of bamboo, woven sawali and nipa thatch, unless the idea or the story names another kind of house, such as an old wooden house, a flat or a city building, which then wins. In a barangay street, a town or by the sea it is a small house of woven amakan and boards under a patched, rusty yero roof, with jalousie windows, tied flowered curtains and an open door. The description of every place that is a home starts with the kind of house it is, and the same home stays the same kind in all its rooms, while no two rooms or places have the same walls, furniture or table. The description of every place outdoors also names its usual weather and air. ';
 const homeOf=config=>config.renderingStyle==='Cinematic Cartoon'?homeRule:'';
 const airRule='Choose the atmosphere of each scene from what happens and what is felt in it, and set effect by it: rain when it rains or grief and worry are at their heaviest, fog for a cold early morning or an uncertain road, wind for a parting, a storm coming or a hard decision, smoke for cooking on wood or burning leaves, embers for a bonfire, flicker for a candle or a power cut, clouds for a wide hopeful sky, storm for a typhoon or the worst quarrel, leaves for time that has passed, petals for love or a wedding, fireflies for a quiet night outdoors, sunrays for hope or an answered prayer, dust for an old room or a memory, rainbow for good news after a hard time by day, stars for a wish or missing somebody at night, fireworks for New Year or a fiesta at night, confetti for a birthday or a win. Every shot of one scene that shares its place and hour has the same effect, also the shots indoors: the app then shows the rain on the window. Use none for a calm moment: the app itself adds fireflies at night, mist in the morning, leaves and birds by day and gold dust at sunset. At least one scene of a story that turns sad or tense has weather, and never one the story contradicts.';
 const stageRules=draft=>[
@@ -559,7 +560,7 @@ export function compileScene(result,draft,scene,p,config,namespace,notes=[]){
  const designs={...saved,movements:[...fresh,...saved.movements.filter(m=>!fresh.some(f=>f.id===m.id))].slice(0,24)};
  if(shots.some(s=>s.stage))draft=Object.assign(structuredClone(draft),{stickDesigns:designs}),scene=draft.scenes.find(s=>s.production?.id===scene.production.id);
  const problems=[];
- const placeFor=stage=>{const at=draft.environments.find(e=>e.identity&&e.name===stage.place)?.identity.id??env;return {place:at?'place-'+at:undefined};};
+ const placeFor=stage=>{const at=draft.environments.find(e=>e.identity&&e.name===stage.place)?.identity.id??env;const room=isRoom(draft.environments.find(e=>e.identity?.id===at)?.name)&&['village','forest'].includes(stage.environment);return {place:at?'place-'+at:undefined,...(room?{environment:'room'}:{})};};
  const usedShotIds=new Set();
  const compiled=shots.map((s,index)=>{try{
    const oldShot=oldShots[index]?.title===s.title?oldShots[index]:oldShots.filter(q=>q.title===s.title).length===1?oldShots.find(q=>q.title===s.title):undefined;
