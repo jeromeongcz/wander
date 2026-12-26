@@ -1,4 +1,5 @@
 /** The design step: AI draws each character, prop and place as flat shapes. Data only, and cleaned before it is kept. */
+import {readyThings} from '../../shared/stick/ready-things.mjs';
 import {drawsPeople,isPainted,cinematic} from '../../shared/stick/build.mjs';
 import {decodePlan} from './schema.mjs';
 import {charactersSchema,modelsSchema,characterRules,printedCharacterRules,shapeRules,characterSchema,realSizes} from '../../shared/stick/models.mjs';
@@ -84,7 +85,8 @@ export function stickDesignPrompt(draft,{ids,instruction='',fresh=false,style=''
     placed.length?`These are drawn and placed on their own, so leave them out of a place: ${placed.join(', ')}.`:'',
     near.cast?'cast lists the other characters: make this one clearly different from each in hair shape, hair colour and clothing colour, unless the story says they look alike.':'',
     near.otherPlaces?'otherPlaces gives the wall and floor colours of the locations already drawn: a room in the same home keeps them.':'',
-    targets.models.length?'For each model write recognise first: the side it is seen from, its outline, and the five or more parts by which anyone would know this very thing at a glance and not take it for something similar. Then draw exactly those, outline first, large and in their true proportions. An object takes 20 to 50 shapes. Words painted on a thing never stand in for its shape.':'',
+    targets.models.length?'For each model write recognise first: the side it is seen from, its outline, and the five or more parts by which anyone would know this very thing at a glance and not take it for something similar. Then draw exactly those, outline first, large and in their true proportions. An object takes 20 to 50 shapes. Words painted on a thing never stand in for its shape. Food keeps the outline it has when it is served; its crust, crumbs, grains and burnt spots are short thin lines, never ovals, because every oval gets an outline and a shine and then looks like a ball.':'',
+    targets.models.some(m=>m.use!=='place')?'ready names a drawing the app already has: Fried chicken is one drumstick with a crispy golden crust and its bone, with nothing under it. When a listed thing is just that, also when the person asks for it, give its name in ready and leave shapes empty. For anything else, such as a wing, a whole chicken or a plate of it, and to change a detail of a current drawing, ready is none and you draw it.':'',
     language&&language!=='English'?`The story is told in ${language}: unless it says otherwise, draw things the way they look where that is spoken.`:'',
     known.length?'How these look: '+known.join(' '):'',
     targets.models.some(m=>m.askedBefore)||targets.characters.some(c=>c.askedBefore)?'askedBefore lists what the person already asked of that design, oldest first: keep to it, and let a later wish win over an earlier one.':'',
@@ -94,7 +96,7 @@ export function stickDesignPrompt(draft,{ids,instruction='',fresh=false,style=''
   ].filter(Boolean).join(' ')+'\n'+JSON.stringify({plan,...near,...targets});
 }
 // The answer says what makes the thing recognisable before it draws; the sentence itself is not kept.
-const thinking=item=>{const {id,name,category,...rest}=item.properties;return {...item,required:['id','name','category','recognise','size',...Object.keys(rest)],properties:{id,name,category,recognise:{type:'string'},size:{type:'string',enum:realSizes},...rest}};};
+const thinking=item=>{const {id,name,category,...rest}=item.properties;return {...item,required:['id','name','category','recognise','size','ready',...Object.keys(rest)],properties:{id,name,category,recognise:{type:'string'},size:{type:'string',enum:realSizes},ready:{type:'string',enum:['none',...readyThings.map(x=>x.name)]},...rest}};};
 export function stickDesignSchema(ids){
   const named=item=>({...item,properties:{...item.properties,id:{type:'string',enum:ids}}});
   const number={type:'number'},string={type:'string'};
@@ -105,6 +107,7 @@ export function stickDesignSchema(ids){
 export function compileStickDesigns(result,draft,ids,notes=[],{instruction='',fresh=false,style=''}={}){
   const saved=cleanDesigns(draft.stickDesigns);
   const answer=decodePlan(result);
+  if(Array.isArray(answer?.models))answer.models=answer.models.map(m=>{const own=readyThings.find(x=>x.name===m?.ready);return own?{...m,shapes:own.shapes,size:own.size,category:own.category,parts:[],seats:[]}:m;});
   // In these styles the app draws a person's head itself, so an answer may leave it out. A plain one keeps the design usable in every style.
   const raw=drawsPeople(style)&&Array.isArray(answer?.characters)?{...answer,characters:answer.characters.map(c=>c?.type==='human'&&!c.head?.length?{...c,head:[{type:'ellipse',color:c.skin,points:[0,0,1,1],width:.02,glow:false}]}:c)}:answer;
   const targets=chosen(draft,ids),clean=cleanDesigns({characters:raw?.characters,models:raw?.models,
