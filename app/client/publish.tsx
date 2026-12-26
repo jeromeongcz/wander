@@ -1,7 +1,7 @@
 import {useEffect,useState} from 'react';
 import {Check,Copy,PenLine} from 'lucide-react';
 import {copyText} from './copy-text.ts';
-import {CREDITS_MAX,limits,parseTags,platformNames,platformText,platforms,tones} from '../shared/publish.ts';
+import {CREDITS_MAX,limits,missingCredits,parseTags,platformNames,platformText,platforms,tones} from '../shared/publish.ts';
 import type {Platform,Tone} from '../shared/publish.ts';
 import {languages} from '../shared/creative.ts';
 import {AiMark} from './ai-confirm.tsx';
@@ -14,7 +14,7 @@ const Count=({n,max}:{n:number;max:number})=><small className={n>max?'error':'mu
 const savedText={idle:'',saving:'Saving…',saved:'Saved',error:'Not saved',conflict:'Not saved'};
 
 const suggested=(s:PostSuggestion)=>[s.opening,s.body,s.question].filter(Boolean).join('\n\n');
-export type PostFacts={aiVoices:string[];noncommercial:string[];sound:boolean};
+export type PostFacts={aiVoices:string[];noncommercial:string[];sound:boolean;credits:string[]};
 
 /** A description written by the chosen AI. It stays a suggestion until someone takes it. */
 function WriteWithAi({editor,words,language,pageTone}:{pageTone?:Tone|null;editor:KitEditor;words:PostWords;language:string}){
@@ -55,7 +55,7 @@ export function PostText({editor,words,facts,language,pageTone,disabled}:{pageTo
   const {kit,patch,state,error,saved}=editor;
   const [tagText,setTagText]=useState<string|null>(null),[platform,setPlatform]=useState<Platform>('facebook'),[note,setNote]=useState('');
   const meta=kit.platforms[platform],setMeta=(v:Partial<{title:string;text:string}>)=>patch({platforms:{...kit.platforms,[platform]:{...meta,...v}}});
-  const off=disabled||state==='conflict';
+  const off=disabled||state==='conflict',credits=facts?.credits??[];
   return <section className="panel form publish-card" id="publish-text" tabIndex={-1} aria-label="Post text">
     <header className="publish-card-head"><span className="shots-head-icon" aria-hidden="true"><PenLine size={18}/></span><div><h2>Post text</h2></div>
       <small role="status" className={state==='error'||state==='conflict'?'error':'muted'}>{state==='saved'&&<Check size={13} aria-hidden="true"/>} {savedText[state]}</small></header>
@@ -78,11 +78,12 @@ export function PostText({editor,words,facts,language,pageTone,disabled}:{pageTo
         <label><span>{platformNames[platform]} {platform==='tiktok'||platform==='instagram'?'caption':'description'} <Count n={meta.text.length} max={textMax(platform)}/></span>
           <textarea rows={5} value={meta.text} maxLength={textMax(platform)} onChange={e=>setMeta({text:e.target.value})}/></label>
         <div className="inline"><button type="button" onClick={()=>setMeta({title:kit.title,text:platformText(kit,platform)})}>Same as above</button>
-          <button type="button" onClick={()=>{void copyText(meta.text).catch(()=>setNote('The browser blocked copying. Select the text instead.'));}}><Copy size={15}/> Copy</button></div>
+          <button type="button" onClick={()=>{void copyText([meta.text,missingCredits(meta.text,credits)].filter(Boolean).join('\n\n')).catch(()=>setNote('The browser blocked copying. Select the text instead.'));}}><Copy size={15}/> Copy</button></div>
         {platform==='facebook'&&<><AiMade editor={editor} facts={facts}/>
           <label><span>Credits <small className="muted">Optional</small></span><input value={kit.credits??''} maxLength={CREDITS_MAX} placeholder="Music or voices that must be named" onChange={e=>patch({credits:e.target.value})}/></label></>}
       </fieldset>
     </div>
+    {!!credits.length&&<div className="sound-credits" role="note"><strong>Sounds you must credit</strong><ul>{credits.map(c=><li key={c}>{c}</li>)}</ul><small className="muted">Added by itself when you copy a text or post to Facebook.</small></div>}
     {note&&<p role="status">{note}</p>}
   </section>;
 }

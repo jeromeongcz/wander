@@ -80,7 +80,7 @@ export function PublishStep({facebook,jobs,watermark,project,scenes,assets,expor
               {kit.thumbnailAssetId&&<div className="inline"><img className="kit-thumb" src={'/api/assets/'+kit.thumbnailAssetId} alt="Selected thumbnail"/>
                 <a href={'/api/assets/'+kit.thumbnailAssetId} download="WanderHub-thumbnail"><Download size={15}/> Download thumbnail</a></div>}</section>}</div>
           <PostText editor={editor} words={words} facts={facts} language={plan?.config.language??'English'} pageTone={facebook?.defaults?.tone} disabled={!online}/>
-          {facebook&&<FacebookCard fb={facebook} projectId={project.id} kit={kit} jobs={jobs} disabled={!online} thumbnail={!!kit.thumbnail?.drawn} tall={project.format==='9:16'} canPost={!!current} onPost={()=>setPosting(true)}/>}
+          {facebook&&<FacebookCard credits={facts?.credits} fb={facebook} projectId={project.id} kit={kit} jobs={jobs} disabled={!online} thumbnail={!!kit.thumbnail?.drawn} tall={project.format==='9:16'} canPost={!!current} onPost={()=>setPosting(true)}/>}
         </div>
       </div>
     </div>

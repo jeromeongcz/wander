@@ -40,13 +40,15 @@ export function follow(old:PublishKit,next:PublishKit):PublishKit{
     return [p,{title:meta.title===old.title?next.title:meta.title,text:meta.text===platformText(old,p)?platformText(next,p):meta.text}];
   })) as Record<Platform,PlatformMeta>};
 }
+/** The makers of the sounds in a video, without those the text already names. */
+export function missingCredits(text:string,credits:string[]){const left=credits.filter(c=>!text.includes(c));return left.length?'Sounds: '+left.join('\n'):'';}
 /** The exact text a Facebook post gets: the Facebook text, the Page's usual footer, credits and an AI note, with the hashtags last. */
-export function facebookPost(kit:PublishKit,{footer='',aiNote=false,extraTags=[]}:{footer?:string;aiNote?:boolean;extraTags?:string[]}={}){
+export function facebookPost(kit:PublishKit,{footer='',aiNote=false,extraTags=[],soundCredits=[]}:{footer?:string;aiNote?:boolean;extraTags?:string[];soundCredits?:string[]}={}){
   // Only lines of nothing but hashtags at the end are the hashtags. "part #2" at the end of a sentence stays there.
   const lines=kit.platforms.facebook.text.trim().split('\n');let end=lines.length;while(end&&/^\s*(?:#[\p{L}\p{N}_]+\s*)*$/u.test(lines[end-1]!))end--;
   const body=lines.slice(0,end).join('\n'),used:string[]=body.match(/#[\p{L}\p{N}_]+/gu)??[];
   const tags=[...new Set([...lines.slice(end).join(' ').split(/\s+/),...extraTags.filter(x=>!used.includes(x))].filter(Boolean))].join(' ');
-  return [body.trim(),footer.trim(),kit.credits?.trim(),aiNote?'Made with AI':'',tags].filter(Boolean).join('\n\n');
+  return [body.trim(),footer.trim(),missingCredits([body,footer,kit.credits??''].join('\n'),soundCredits),kit.credits?.trim(),aiNote?'Made with AI':'',tags].filter(Boolean).join('\n\n');
 }
 export function localDraft(title:string,logline:string,kind:string,genre:string[],more:string[]=[]):PublishKit{
   const joined=(phrase:string)=>phrase.split(/\s+/).map(w=>w.charAt(0).toUpperCase()+w.slice(1)).join('');

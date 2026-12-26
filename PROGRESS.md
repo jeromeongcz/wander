@@ -1,3 +1,15 @@
+## 2026-12-26: Audio Discovery in Audio Production (merged 2026-12-26)
+
+- Audio Production has a fourth tab, Discovery. Write what you need, choose a type and a length, listen, then press Save to Assets or Skip. Nothing is saved before that.
+- Sounds come from Openverse (Freesound, Jamendo, Wikimedia Commons). Only CC BY, CC0 and public domain are asked for: they may be changed and used in videos that earn money.
+- Search with AI understands Tagalog. After a yes it makes up to 2 requests with the AI for Story Discovery: search words first, then the best sounds on top with a reason. Plain Search uses no AI.
+- Find sounds for a video: the AI reads the scenes (1 request) and names the sounds they need. Each one has its own Search button. The list is kept with the project.
+- Openverse allows 10 searches a day without an account. The app stops at the first words that find enough, remembers answers for 30 days, and says how many searches are left.
+- Only search words go to Openverse. Files are taken only from the three known places and pass through the app, so the browser talks to no other site.
+- The credit is kept with the file in Assets and with every copy made from it (trimmed, enhanced, mixed). Copy text and Post to Facebook name the makers of the sounds, intro and music used in the video.
+- Moods chosen for a song let Create with AI use it.
+- Tests: `audio-discovery`, `browser-audio-discovery` (phone and computer), with a stand-in for Openverse and the AI. One real Freesound file was played and saved. The last real search with the finished app was not done: the day's 10 searches were used up while testing the source.
+
 ## 2026-12-26: Create with AI must pass Check video before it exports (merged 2026-12-26)
 
 - New step **Check video** in Create with AI, right before Approve and Export. It uses the same rules as the Check video popup, so both always say the same.

@@ -169,9 +169,9 @@ function PostRow({post,job}:{post:FacebookPost;job?:Job}){
 }
 
 /** The Facebook card on Publish & Export. */
-export function FacebookCard({fb,projectId,kit,jobs,disabled,thumbnail,tall,canPost,onPost}:{fb:FacebookState;projectId:string;kit:PublishKit;jobs:Job[];disabled:boolean;thumbnail:boolean;tall:boolean;canPost:boolean;onPost:()=>void}){
+export function FacebookCard({fb,projectId,kit,jobs,disabled,thumbnail,tall,canPost,onPost,credits=[]}:{credits?:string[];fb:FacebookState;projectId:string;kit:PublishKit;jobs:Job[];disabled:boolean;thumbnail:boolean;tall:boolean;canPost:boolean;onPost:()=>void}){
   const id=useId(),mine=fb.posts.filter(p=>p.projectId===projectId),sending=fb.posts.some(p=>p.state==='uploading'||p.state==='sending');
-  const text=facebookPost(kit,{footer:fb.defaults?.footer,extraTags:fb.defaults?.hashtags,aiNote:kit.aiMade==='yes'&&!tall});
+  const text=facebookPost(kit,{footer:fb.defaults?.footer,extraTags:fb.defaults?.hashtags,soundCredits:credits,aiNote:kit.aiMade==='yes'&&!tall});
   return <section className="panel form publish-card publish-facebook" id="publish-facebook" tabIndex={-1} aria-labelledby={id}>
     <header className="publish-card-head"><span className="shots-head-icon" aria-hidden="true"><Send size={18}/></span><div><h2 id={id}>Facebook</h2></div></header>
     <FacebookConnect fb={fb} disabled={disabled}>

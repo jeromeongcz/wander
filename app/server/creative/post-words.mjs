@@ -36,7 +36,7 @@ export function postAnswer(kind,answer){
   return opening&&body?{opening,body,question,hashtags:parseTags((Array.isArray(answer.hashtags)?answer.hashtags:[]).map(h=>String(h).replace(/\s+/g,'')).join(' ')).slice(0,5)}:null;
 }
 
-export function createPostWords({creative,store,sequences}){
+export function createPostWords({creative,store,sequences,creditsOf=()=>[]}){
   // shortcut: suggestions live until WanderHub restarts; keep them in a table if people miss them after one.
   const made=new Map(),jobs=new Map(),route=()=>creative.routeOf('publish');
   const view=id=>{const job=jobs.get(id);return {route:route(),job:job?{...creative.jobOf(job.id),kind:job.kind}:null,...made.get(id)};};
@@ -60,7 +60,8 @@ export function createPostWords({creative,store,sequences}){
   }
   /** What the voices of this video mean for a post: made by AI or recorded, and whether a voice model is listed as noncommercial. */
   function facts(id){
-    let audio;try{audio=sequences.inspect(id).audio;}catch{return {aiVoices:[],noncommercial:[],sound:false};}
+    const credits=creditsOf(id);
+    let audio;try{audio=sequences.inspect(id).audio;}catch{return {aiVoices:[],noncommercial:[],sound:false,credits};}
     // An added recording is the person's own voice, unless the file is a clip that was made here for another line.
     const made=a=>!!store.get("SELECT 1 FROM (SELECT asset_id,metadata FROM sequence_audio UNION ALL SELECT asset_id,metadata FROM sequence_audio_history) WHERE asset_id=? AND json_extract(metadata,'$.source') NOT IN ('imported recording','recording window')",a.assetId);
     const own=a=>a.source==='recording window'||a.source==='imported recording'&&!made(a);
@@ -68,7 +69,7 @@ export function createPostWords({creative,store,sequences}){
     // docs/audio/MODEL-LICENSES.md
     const listed=a=>{const version=cloneVersionOf(a.voice),row=version&&store.get('SELECT model_id,settings FROM voice_profile_versions WHERE id=?',version);return !!row&&/omnivoice/i.test(row.model_id+' '+row.settings);};
     const unique=rows=>[...new Set(rows.map(name))].slice(0,6);
-    return {aiVoices:unique(spoken),noncommercial:unique(spoken.filter(listed)),sound:heard.length>0};
+    return {aiVoices:unique(spoken),noncommercial:unique(spoken.filter(listed)),sound:heard.length>0,credits};
   }
   return {view,start,facts};
 }
