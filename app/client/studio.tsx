@@ -26,7 +26,7 @@ import { JobToasts } from './job-toast.tsx';
 import { PublishStep } from './publish-step.tsx';
 import { watermarkOf } from '../shared/publish.ts';
 import { configDefault } from '../shared/creative.ts';
-import { generationDefaults } from '../shared/image-generation-v2.ts';
+import { generationDefaults, migrateVisualConfig, renderingStyles } from '../shared/image-generation-v2.ts';
 import type { CreativeConfig } from '../shared/creative.ts';
 import { CreativePlanner } from './creative.tsx';
 import { Settings, useSettings } from './settings.tsx';
@@ -65,8 +65,9 @@ const projectFromHash=()=>location.hash.startsWith('#project=')?location.hash.sl
 const isCreateVideoRoute=()=>location.hash==='#create-video';
 // Opening the page saves the form, also when nothing was filled in. An empty form from before 9:16 was the default takes the new one.
 const loadNewVideo=():Project=>{try{const saved=JSON.parse(localStorage.getItem('wanderer.newVideo')||'null');if(!saved||typeof saved!=='object')return newVideo;return {...newVideo,...saved,...(saved.portrait||saved.title||saved.premise?{}:{format:newVideo.format})};}catch{return newVideo;}};
-const newVideoConfigDefault:CreativeConfig={...configDefault,renderingStyle:'Storytime Stickman',generation:{...generationDefaults,productionMode:'guided'},details:{research:'automatic',fields:{'Production plan format':'Sequences','Preferred asset reuse level':'Reuse compatible approved artwork first'}}};
-const loadNewVideoConfig=():CreativeConfig=>{try{const saved=JSON.parse(localStorage.getItem('wanderer.newVideo.config')||'null');const config=saved&&typeof saved==='object'?{...newVideoConfigDefault,...saved}:newVideoConfigDefault;return {...config,details:{...config.details,fields:{...config.details?.fields,'Production plan format':'Sequences'}}};}catch{return newVideoConfigDefault;}}
+const newVideoConfigDefault:CreativeConfig={...configDefault,renderingStyle:renderingStyles[0]!,generation:{...generationDefaults,productionMode:'guided'},details:{research:'automatic',fields:{'Production plan format':'Sequences','Preferred asset reuse level':'Reuse compatible approved artwork first'}}};
+// The same for the artwork style: an empty form from before Cinematic Cartoon was the default takes it, and a removed style is replaced.
+const loadNewVideoConfig=():CreativeConfig=>{try{const saved=JSON.parse(localStorage.getItem('wanderer.newVideo.config')||'null'),form=JSON.parse(localStorage.getItem('wanderer.newVideo')||'null');const config=saved&&typeof saved==='object'?{...newVideoConfigDefault,...saved}:newVideoConfigDefault;return {...config,renderingStyle:form?.styled||form?.title||form?.premise?migrateVisualConfig(config).renderingStyle:newVideoConfigDefault.renderingStyle,details:{...config.details,fields:{...config.details?.fields,'Production plan format':'Sequences'}}};}catch{return newVideoConfigDefault;}}
 const errorMessage=(e:unknown)=>e instanceof Error?e.message:'Something went wrong.';
 
 function Dropdown({title,close,children,kind}:{title:string;close:()=>void;children:ReactNode;kind?:'jobs'|'notices'}) {
@@ -312,7 +313,7 @@ export function Studio() {
   },[]);
 
   useEffect(()=>{
-    try{if(selected===unsavedId){localStorage.setItem('wanderer.newVideo',JSON.stringify({...newProject,portrait:true}));localStorage.setItem('wanderer.newVideo.config',JSON.stringify(draftConfig[0]));}}catch{ /* storage unavailable */ }
+    try{if(selected===unsavedId){localStorage.setItem('wanderer.newVideo',JSON.stringify({...newProject,portrait:true,styled:true}));localStorage.setItem('wanderer.newVideo.config',JSON.stringify(draftConfig[0]));}}catch{ /* storage unavailable */ }
   },[selected,newProject,draftConfig[0]]);
 
   useEffect(()=>{

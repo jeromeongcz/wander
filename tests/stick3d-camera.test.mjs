@@ -71,7 +71,7 @@ test('nobody is cut off by the edge of a narrow frame: a pair in a wide or mediu
 });
 
 test('the face stays in the picture: a child, someone sitting, kneeling or lying down, while the camera zooms, pans or turns',()=>{
-  for(const style of ['Cinematic Cartoon','Minimal Line Stickman'])for(const [w,h] of [[1080,1920],[1920,1080],[1080,1080]])for(const shot of ['close','medium','wide'])for(const camera of ['static','zoom','pan'])for(const scale of [.75,1])for(const kind of ['nod','sit','kneel','lie']){
+  for(const style of ['Cinematic Cartoon','Storytime Stickman'])for(const [w,h] of [[1080,1920],[1920,1080],[1080,1080]])for(const shot of ['close','medium','wide'])for(const camera of ['static','zoom','pan'])for(const scale of [.75,1])for(const kind of ['nod','sit','kneel','lie']){
     const stage={environment:'room',effect:'none',camera,shot,focus:'a',view3d:{angle:shot==='wide'?0:20},actors:[{id:'a',x:-1.5,scale,face:1,color:'#345678'}],props:[],actions:[{subject:'a',kind,start:0,duration:1}]};
     const stick={stage,style,world3d:'Graphic Novel 3D',designs:{characters:[],models:[],movements:[],effects:[]}};
     for(const t of [0,1.5,3,4,6]){

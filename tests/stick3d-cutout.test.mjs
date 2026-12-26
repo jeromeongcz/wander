@@ -12,7 +12,7 @@ window.__gate={stats:worldStats};`;
 const actor=(id,x,extra={},color='#d5a64e')=>({id,x,face:1,scale:1,color,...extra});
 const stage=(over={})=>({environment:'village',effect:'none',camera:'static',props:[],actors:[actor('a',-2)],actions:[],...over});
 const noDesigns={characters:[],models:[],movements:[],effects:[]};
-const stick=(st,{style='Bold Line Stickman',designs=noDesigns}={})=>({style,designs,speech:[],world3d:'Sculpted Line 3D',stage:st});
+const stick=(st,{style='plain',designs=noDesigns}={})=>({style,designs,speech:[],world3d:'Sculpted Line 3D',stage:st});
 const shot=(st,o)=>({id:'s',seconds:4,start:0,end:4,layers:[],effects:[],audio:[],cues:[],camera:{pan:0,tilt:0,zoom:0,shake:0,focus:0,start:0,end:4},stick:stick(st,o)});
 const W=480,H=270;
 const decode=async png=>{const {data,info}=await sharp(png).ensureAlpha().raw().toBuffer({resolveWithObject:true});return {data,width:info.width};};

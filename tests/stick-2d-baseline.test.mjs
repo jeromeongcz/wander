@@ -1,4 +1,4 @@
-// Task 0 of the 3D stickman plan: the six flat styles must keep drawing exactly as they do today.
+// Both artwork styles must keep drawing exactly as they do today.
 // Frames are drawn through the real drawSequence (the code preview and export call) and compared with stored images.
 // Refresh them only on purpose: UPDATE_BASELINES=1 node --test tests/stick-2d-baseline.test.mjs
 import assert from 'node:assert/strict';
@@ -35,7 +35,7 @@ const cases=[
 
 const decode=async png=>{const {data,info}=await sharp(png).ensureAlpha().raw().toBuffer({resolveWithObject:true});return {data,width:info.width,height:info.height};};
 
-test('the six flat stickman styles and their scenes draw exactly as stored',{skip:chromePath?false:'Chrome is not installed'},async t=>{
+test('both artwork styles and their scenes draw exactly as stored',{skip:chromePath?false:'Chrome is not installed'},async t=>{
   const frames=await openFrames();t.after(()=>frames.close());
   const rendered=await frames.render(cases.map(c=>({shot:c.shot,w:c.w??480,h:c.h??270,time:c.time})));
   await mkdir(dir,{recursive:true});

@@ -12,7 +12,7 @@ const scene={title:'Bank',seconds:8,beat:'B',narration:'She reads the slip.',dia
 const draft={title:'T',logline:'L',storyArc:'A',characters:[],environments:[{name:'Road',description:'A road.',identity:{id:'env',fields:{}}}],props:[],scenes:[scene],artDirection:{fields:{}},stagedPlanning:{approvedScript:null}};
 
 test('the plan request explains inserts as purposeful, tied to the story beat, and not for every mention of a document',()=>{
-  const p=scenePlanningPrompt(draft,scene,project,{...configDefault,duration:8,renderingStyle:'Bold Line Stickman'});
+  const p=scenePlanningPrompt(draft,scene,project,{...configDefault,duration:8,renderingStyle:'Cinematic Cartoon'});
   assert.match(p,/inserts/);assert.match(p,/purpose/);assert.match(p,/story beat/);assert.match(p,/Do not add an insert only because/);
   assert.match(p,/phone/i);assert.match(p,/fullFrame/);assert.match(p,/null/);
 });

@@ -13,7 +13,7 @@ const kinds={
   stars:{count:130,color:'#fff8dc',angle:215,opacity:.95},fireworks:{count:12,color:'#ffd45c',angle:90,opacity:1},
   confetti:{count:240,color:'#f2b134',angle:268,opacity:1}
 };
-// The other colours of an effect that has several; `plain` keeps it to its own, for the black and white style.
+// The other colours of an effect that has several.
 const mixed={leaves:['#c9602e','#8aae4a'],petals:['#ffd3df','#fff3f5'],fireworks:['#ff7a8a','#8ad0ff','#a8f0a0'],confetti:['#e8505a','#4aa0e0','#5fc07a','#b07ad8','#fff6dc']},bands=['#e8505a','#f2903a','#f7d34a','#5fbf6a','#4aa0e0','#5a6ad0','#9a6ad0'];
 const limit=(value,lo,hi,fallback)=>Number.isFinite(value)?Math.min(hi,Math.max(lo,value)):fallback;
 const make=(id,kind,input={})=>({id,name:typeof input.name==='string'&&input.name.trim()?input.name.trim().slice(0,80):kind,kind,
@@ -44,7 +44,7 @@ function lightning({x,y,width,height},u,color,sky){
 }
 export function effectNodes(design,t,view){
   // `sky` is how far back the sky effects stand, so buildings cover them.
-  const {kind,color,size,speed,opacity,plain}=design,{x,y,width,height,sky=.06}=view,unit=['leaves','petals','confetti','fireflies','dust','stars','fireworks'].includes(kind)?(width+height)/14:height/7;
+  const {kind,color,size,speed,opacity}=design,{x,y,width,height,sky=.06}=view,unit=['leaves','petals','confetti','fireflies','dust','stars','fireworks'].includes(kind)?(width+height)/14:height/7;
   const count=Math.round(kinds[kind].count*design.density),radians=design.angle*Math.PI/180,dx=Math.cos(radians),dy=Math.sin(radians);
   const left=x-width/2,bottom=y-height/2,span=Math.hypot(width,height),nodes=[];
   // Every cycle is a whole fraction of 8s at speed 1, so the whole effect loops.
@@ -57,9 +57,9 @@ export function effectNodes(design,t,view){
   // Travels along the chosen direction through a square that covers the frame.
   const along=(i,turns)=>{const u=(cycle(i,turns)-.5)*span,v=(noise(i,2)-.5)*span;return [x+dx*u-dy*v,y+dy*u+dx*v]};
   const sideways=(i,turns)=>left+frac(noise(i,2)+(dx<0?-1:1)*t*speed*turns/8)*width*1.4-width*.2;
-  const tint=i=>plain||!mixed[kind]?color:[color,...mixed[kind]][i%(mixed[kind].length+1)],turn=Math.PI*2;
+  const tint=i=>!mixed[kind]?color:[color,...mixed[kind]][i%(mixed[kind].length+1)],turn=Math.PI*2;
   const shape=(px,py,points,angle,fill,alpha,z=2.5)=>{const c=Math.cos(angle),s=Math.sin(angle);nodes.push({kind:'poly',points:points.map(([a,b])=>[px+a*c-b*s,py+a*s+b*c]),color:fill,z,opacity:alpha});};
-  if(kind==='storm')nodes.push(...lightning(view,frac(t*speed/8),plain?color:'#f4f0ff',sky));
+  if(kind==='storm')nodes.push(...lightning(view,frac(t*speed/8),'#f4f0ff',sky));
   for(let i=0;i<count;i++){
     const vary=.6+noise(i,3)*.8;
     if(kind==='rain'||kind==='storm')streak(...along(i,8+i%3*2),.42*unit*size*vary,.022*unit*size,opacity);
@@ -88,7 +88,7 @@ export function effectNodes(design,t,view){
     }else if(kind==='rainbow'){
       if(i>=bands.length)break;
       const r=Math.min(width,height*1.3)*.62-i*.17*unit*size,wide=.175*unit*size,top=bottom+height*.95-Math.min(width,height*1.3)*.62,ring=(q,back)=>Array.from({length:35},(_,k)=>{const j=back?34-k:k,a=Math.PI*Math.min(32,Math.max(0,j-1))/32;return [x+q*Math.cos(a),top+q*Math.sin(a)-(sky<0&&(j===0||j===34)?height:0)];});
-      nodes.push({kind:'poly',points:[...ring(r,false),...ring(r-wide,true)],color:plain?['#7a7a7a','#f4f4f4'][i%2]:bands[i],z:sky,opacity:opacity*(.85+.15*Math.sin(frac(t*speed/8)*turn))});
+      nodes.push({kind:'poly',points:[...ring(r,false),...ring(r-wide,true)],color:bands[i],z:sky,opacity:opacity*(.85+.15*Math.sin(frac(t*speed/8)*turn))});
     }else if(kind==='stars'){
       // Now and then one falls.
       if(i<3){const u=(cycle(i,1)-.5)*9;if(u>0&&u<1)streak(left+width*(.35+noise(i,2)*.6)+dx*u*2.6*unit,bottom+height*(.82+noise(i,4)*.14)+dy*u*2.6*unit,-.9*unit*size*(1-u*.4),.035*unit*size,opacity*Math.sin(u*Math.PI));nodes.forEach(o=>{o.z=sky;});}
@@ -103,7 +103,7 @@ export function effectNodes(design,t,view){
     else if(kind==='embers'){const u=cycle(i,2+i%3),r=.025*unit*size*vary;oval(left+noise(i,2)*width+dx*u*height*.6+Math.sin((u*3+noise(i,4))*Math.PI*2)*.12*unit,bottom+dy*u*height*.8,r,r,opacity*(1-u))}
     else{
       const px=x+(noise(i,2)-.5)*width*.5,tall=(.35+noise(i,4)*.75)*unit*size*(.75+.25*Math.sin(cycle(i,16)*Math.PI*2)),half=.13*unit*size*vary;
-      nodes.push({kind:'poly',points:[[px-half,bottom],[px+half,bottom],[px+Math.sin(cycle(i,9)*Math.PI*2)*half,bottom+tall]],color:i%3||plain?color:'#ffd45c',z:2.5,opacity});
+      nodes.push({kind:'poly',points:[[px-half,bottom],[px+half,bottom],[px+Math.sin(cycle(i,9)*Math.PI*2)*half,bottom+tall]],color:i%3?color:'#ffd45c',z:2.5,opacity});
     }
   }
   return nodes;

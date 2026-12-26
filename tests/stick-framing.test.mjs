@@ -5,7 +5,7 @@ import {buildStage,styles} from '../app/shared/stick/build.mjs';
 const actors=[{id:'a',x:-3,face:1,scale:1,color:'#d5a64e'},{id:'b',x:3,face:-1,scale:1,color:'#c56a66'}];
 const stage=extra=>({environment:'village',effect:'none',camera:'static',actors,actions:[],props:[],...extra});
 const none={characters:[],models:[],movements:[],effects:[]};
-const build=(extra,t=1,designs=none)=>buildStage(stage(extra),designs,styles[0],t,4,[],1280,720);
+const build=(extra,t=1,designs=none)=>buildStage(stage(extra),designs,'plain',t,4,[],1280,720);
 const half=view=>[640/view.zoom,360/view.zoom];
 
 test('wide keeps everyone in frame and is the default',()=>{

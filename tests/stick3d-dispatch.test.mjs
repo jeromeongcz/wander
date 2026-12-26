@@ -8,10 +8,10 @@ const extra=`
 import {worldStats} from './app/shared/stick3d/render.ts';
 window.__gate={stats:worldStats};`;
 const skip={skip:chromePath?false:'Chrome is not installed'};
-const styles=['Minimal Line Stickman','Bold Line Stickman','Soft Illustrated Stickman','Hand-Drawn Stickman','Graphic Novel Stickman','Monochrome Stickman'];
+const styles=['Storytime Stickman','Cinematic Cartoon'];
 const designs={characters:[],models:[],movements:[],effects:[]};
 const st={environment:'village',effect:'none',camera:'static',props:[],actors:[{id:'a',x:0,face:1,scale:1,color:'#d5a64e'}],actions:[]};
-const shot=(world3d,style='Bold Line Stickman')=>({id:'s',seconds:4,start:0,end:4,layers:[],effects:[],audio:[],cues:[],camera:{pan:0,tilt:0,zoom:0,shake:0,focus:0,start:0,end:4},stick:{style,designs,speech:[],stage:st,...(world3d===undefined?{}:{world3d})}});
+const shot=(world3d,style='Cinematic Cartoon')=>({id:'s',seconds:4,start:0,end:4,layers:[],effects:[],audio:[],cues:[],camera:{pan:0,tilt:0,zoom:0,shake:0,focus:0,start:0,end:4},stick:{style,designs,speech:[],stage:st,...(world3d===undefined?{}:{world3d})}});
 
 test('worldOf: absent, null and empty are Off, a name is a look, an unknown name is Off, an id is refused',()=>{
   for(const v of [undefined,null,''])assert.equal(worldOf(v),null);
@@ -47,5 +47,5 @@ test('every character style can stand in the world, each drawn in its own style'
   const f=await openFrames({extra});t.after(()=>f.close());
   const seen=new Set();
   for(const style of styles)seen.add(Buffer.from((await f.render([{shot:shot('Sculpted Line 3D',style),w:320,h:180,time:1}]))[0]).toString('base64'));
-  assert.ok(seen.size>=5,`${seen.size} different pictures for six styles`);
+  assert.equal(seen.size,styles.length);
 });

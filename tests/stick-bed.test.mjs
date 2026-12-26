@@ -26,7 +26,7 @@ test('the bed a room was designed with steps aside for whoever lies down, and no
 test('whoever holds the hand of somebody in bed is behind it, others and small children are in front, from the first moment to the last', () => {
   // The added person is what the picture has more; the bed starts at a depth of 1.25.
   const hold = { subject: 'b', kind: 'holdhands', with: 'a', start: .8, duration: 3 };
-  const ahead = (b, t, more = []) => { const depth = s => flatten(nodes(s, 'Bold Line Stickman', t)).filter(n => n.z > 1.8 && n.z < 3).length; return depth(stage([actor('a', 0), b], [lie, ...more])) > depth(stage([actor('a', 0)])); };
+  const ahead = (b, t, more = []) => { const depth = s => flatten(nodes(s, 'plain', t)).filter(n => n.z > 1.8 && n.z < 3).length; return depth(stage([actor('a', 0), b], [lie, ...more])) > depth(stage([actor('a', 0)])); };
   for (const t of [.1, 2]) {
     assert.equal(ahead(actor('b', 1.2), t, [hold]), false); assert.equal(ahead(actor('b', 2.9), t), true); assert.equal(ahead(actor('b', 1.2, { scale: .5 }), t, [hold]), true);
   }
@@ -47,7 +47,7 @@ test('in a reference view somebody lies in the bed of the place, under its blank
   const saved = viewOf(s, designs);
   assert.deepEqual(saved.items[0].lie, lie); assert.deepEqual([...bedsOf(s, saved).keys()], ['a']);
   assert.equal(cleanDesigns({ models: [{ ...room, views: [{ ...view, items: [{ ...bed, lie: { ...lie, top: [[0, 0]] } }] }] }] }).models[0].views[0].items[0].lie, undefined, 'half a bed is no bed to lie in');
-  const { faces } = buildStage(s, designs, 'Bold Line Stickman', 2, 4, [], 360, 640, false, 'faces'), [a, b] = ['a', 'b'].map(id => faces.find(f => f.id === id));
+  const { faces } = buildStage(s, designs, 'plain', 2, 4, [], 360, 640, false, 'faces'), [a, b] = ['a', 'b'].map(id => faces.find(f => f.id === id));
   assert.ok(Math.hypot(a.x - lie.head[0], a.y - lie.head[1]) < .35, 'the head is on the pillow');
   assert.ok(b.at > 1, 'the other person does not stand before that face');
   assert.equal(bedsOf({ ...s, matchView: { at: { a: { x: 0, y: 1 } } } }, saved).size, 0, 'moved by hand they lie where they were put');

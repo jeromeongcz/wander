@@ -27,9 +27,9 @@ test('in a portrait talk the cut to the speaker is clearly closer, in every styl
     assert.ok(at('tight',0)/at('medium',8)>=1.4,`${style}: only x${(at('tight',0)/at('medium',8)).toFixed(2)}`);
   }
 });
-test('landscape pictures and the other styles keep their medium size',()=>{
+test('landscape pictures and the plain figure keep their medium size',()=>{
   assert.ok(Math.abs(zoomAt('medium','static',0,{w:1920,h:1080})-1080/5.6)<1e-6);
-  assert.ok(Math.abs(zoomAt('medium','static',0,{style:'Bold Line Stickman'})-1920/5.6)<1e-6);
+  assert.ok(Math.abs(zoomAt('medium','static',0,{style:'plain'})-1920/5.6)<1e-6);
 });
 test('a ride slows down before it ends',()=>{
   const object={id:'o',model:'m',x:0,y:0,scale:1,face:1},model={id:'m',category:'object',shapes:[{type:'rect',color:'#000000',points:[-1,0,1,1]}]},actions=[{subject:'o',kind:'path',start:0,duration:2.4,points:[[2,0],[4,0]]}];

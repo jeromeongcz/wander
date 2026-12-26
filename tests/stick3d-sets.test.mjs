@@ -14,7 +14,7 @@ const skip={skip:chromePath?false:'Chrome is not installed'};
 const actor=(id,x)=>({id,x,face:1,scale:1,color:'#d5a64e'});
 const designs={characters:[],models:[{id:'basket',category:'object',shapes:[{type:'rect',points:[-.5,0,.5,1],color:'#a0522d'}]}],movements:[],effects:[]};
 const stage=(over={})=>({environment:'village',effect:'none',camera:'static',props:[],actors:[actor('a',-1)],actions:[],...over});
-const stick=st=>({style:'Bold Line Stickman',designs,speech:[],world3d:'Sculpted Line 3D',stage:st});
+const stick=st=>({style:'Cinematic Cartoon',designs,speech:[],world3d:'Sculpted Line 3D',stage:st});
 const shot=st=>({id:'s',seconds:4,start:0,end:4,layers:[],effects:[],audio:[],cues:[],camera:{pan:0,tilt:0,zoom:0,shake:0,focus:0,start:0,end:4},stick:stick(st)});
 const mean=async png=>{const {data}=await sharp(png).raw().toBuffer({resolveWithObject:true});let sum=0;for(let i=0;i<data.length;i++)sum+=data[i];return sum/data.length;};
 const spread=async png=>{const {data,info}=await sharp(png).raw().toBuffer({resolveWithObject:true});const seen=new Set();for(let i=0;i<data.length;i+=info.channels*17)seen.add((data[i]>>4)*256+(data[i+1]>>4)*16+(data[i+2]>>4));return seen.size;};

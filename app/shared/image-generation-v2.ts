@@ -10,7 +10,7 @@ export type ReferenceConditioning={weight:number;startAt:number;endAt:number};
 export type GenerationPreferences={checkpoint:string|null;referenceConditioning?:ReferenceConditioning|null;characterConsistency:boolean;environmentConsistency:boolean;frameContinuity:boolean;approveOpeningFrameFirst:boolean;productionMode?:'guided'|'fast';poseGuidance:'auto'|'off';referenceGeneration:'auto'|'manual';quality:'project'|'Draft'|'Cinematic'|'Premium';inspection:boolean;maxRetries:number;seedMode:'auto'|'sequence'|'manual';seed:number;referenceStrength?:'standard'|'stronger'};
 export const generationDefaults:GenerationPreferences={checkpoint:null,referenceConditioning:null,characterConsistency:true,environmentConsistency:true,frameContinuity:true,approveOpeningFrameFirst:false,productionMode:'fast',poseGuidance:'auto',referenceGeneration:'auto',quality:'project',inspection:true,maxRetries:1,seedMode:'auto',seed:1};
 type VisualConfig={style?:string;visualTheme?:string;renderingStyle?:string;generation?:Partial<GenerationPreferences>};
-/** A style saved by an earlier version, including every picture style, is drawn as the default stickman. */
+/** A style saved by an earlier version, including every picture style, is drawn in the default one. */
 export function migrateVisualConfig(c:VisualConfig){
   const recognized=(value:string|undefined)=>renderingStyles.includes(value as RenderingStyle)?value as RenderingStyle:undefined;
   return {renderingStyle:recognized(c.renderingStyle)??recognized(c.style)??renderingStyles[0]!,generation:{...generationDefaults,...c.generation}};

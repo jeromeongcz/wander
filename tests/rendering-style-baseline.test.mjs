@@ -62,7 +62,7 @@ test('every planning request states technique, exclusions and theme first, and k
     assert.ok(prompt.startsWith('Rendering technique chosen by the user (authoritative): '+style+'. '),name+' '+style);
     assert.ok(prompt.includes('Avoid: '+technique(style).negative),name+' '+style);
   }
-  const themed=narrativePrompt(project,{...config('Graphic Novel Stickman'),visualTheme:'quiet unease'},null,null);
+  const themed=narrativePrompt(project,{...config('Storytime Stickman'),visualTheme:'quiet unease'},null,null);
   assert.doesNotMatch(themed,/quiet unease/);
   assert.equal(JSON.parse(themed.slice(themed.lastIndexOf('\n')+1)).duration,8);
 });
@@ -70,16 +70,16 @@ test('every planning request states technique, exclusions and theme first, and k
 
 test('AI-proposed art direction cannot swap in another technique, and the narrative is untouched',()=>{
   const proposed={'Art style':'photorealistic cinema','Positive prompt':'live-action photograph, 35mm','Color palette':'teal and amber','Shading technique':'soft cel shading, no photographs'};
-  assert.deepEqual(alignArtFields(proposed,config('Graphic Novel Stickman')),{'Art style':'Graphic Novel Stickman','Color palette':'teal and amber','Shading technique':'soft cel shading, no photographs'});
+  assert.deepEqual(alignArtFields(proposed,config('Storytime Stickman')),{'Art style':'Storytime Stickman','Color palette':'teal and amber','Shading technique':'soft cel shading, no photographs'});
   const narrative={title:'Forest',logline:'L',storyArc:'A',script:[],characters:[],environments:[{name:'Road',description:'A road.'}],props:[],artDirection:{fields:{'Art style':'anime'}},
     scenes:[{title:'Road',seconds:8,beat:'B',narration:'A photograph falls.',dialogue:[],characters:[],environment:'Road',shot:'Wide',art:'Dim',motion:'Still',transition:'Cut',audio:'Rain',sourceIds:[]}]};
-  const compiled=compileNarrative(narrative,{scenes:[],characters:[],environments:[],props:[]},project,config('Monochrome Stickman'),'p');
-  assert.equal(compiled.artDirection.fields['Art style'],'Monochrome Stickman');
+  const compiled=compileNarrative(narrative,{scenes:[],characters:[],environments:[],props:[]},project,config('Cinematic Cartoon'),'p');
+  assert.equal(compiled.artDirection.fields['Art style'],'Cinematic Cartoon');
   assert.equal(compiled.scenes[0].narration,'A photograph falls.');
 });
 
 test('an answer saved before the directive is still recognised from the same request',()=>{
-  const prompt=scenePlanningPrompt(draft,scene,project,config('Graphic Novel Stickman'));
+  const prompt=scenePlanningPrompt(draft,scene,project,config('Storytime Stickman'));
   assert.ok(withoutStyle(prompt).startsWith('Plan only the selected approved narrative scene.'));
   assert.equal(withoutStyle(withoutStyle(prompt)),withoutStyle(prompt));
 });
@@ -105,59 +105,59 @@ async function changeStyle(f,setup,style){
 }
 
 test('a candidate made in another style no longer counts as ready for review',async t=>{
-  const {f,setup,reference}=await dispatch(t,'Graphic Novel Stickman');
-  await changeStyle(f,setup,'Monochrome Stickman');
+  const {f,setup,reference}=await dispatch(t,'Storytime Stickman');
+  await changeStyle(f,setup,'Cinematic Cartoon');
   const after=(await f.state()).imagegen.requirements.find(r=>r.id===reference.id);
   assert.notEqual(after.referenceStatus,'review');
 });
 
 test('an approved reference in another style reads as outdated, not as a draft to review',async t=>{
-  const {f,setup,reference,result}=await dispatch(t,'Graphic Novel Stickman');
+  const {f,setup,reference,result}=await dispatch(t,'Storytime Stickman');
   assert.equal((await f.post('/asset-list/'+reference.id+'/approve',{resultId:result.id})).status,200);
-  await changeStyle(f,setup,'Monochrome Stickman');
+  await changeStyle(f,setup,'Cinematic Cartoon');
   assert.equal((await f.state()).imagegen.requirements.find(r=>r.id===reference.id).referenceStatus,'outdated');
 });
 
 // ---- artwork lifecycle (Phase 4) ----
 test('an image made in another style cannot be approved or adopted, and matching the style again restores it',async t=>{
-  const {f,setup,reference,result}=await dispatch(t,'Graphic Novel Stickman');
-  await changeStyle(f,setup,'Monochrome Stickman');
+  const {f,setup,reference,result}=await dispatch(t,'Storytime Stickman');
+  await changeStyle(f,setup,'Cinematic Cartoon');
   for(const path of ['/approve','/adopt']){
     const refused=await f.post('/asset-list/'+reference.id+path,{resultId:result.id});
     assert.equal(refused.status,409,path+': '+JSON.stringify(refused.body));
-    assert.match(refused.body.error,/made in Graphic Novel Stickman, but the project now uses Monochrome Stickman/);
+    assert.match(refused.body.error,/made in Storytime Stickman, but the project now uses Cinematic Cartoon/);
   }
-  await changeStyle(f,setup,'Graphic Novel Stickman');
+  await changeStyle(f,setup,'Storytime Stickman');
   assert.equal((await f.post('/asset-list/'+reference.id+'/approve',{resultId:result.id})).status,200);
   assert.equal((await f.state()).imagegen.requirements.find(r=>r.id===reference.id).referenceStyle,'match');
 });
 
 test('changing the style counts as outdated, never as missing, and the count is shown before saving',async t=>{
-  const {f,setup,reference,result}=await dispatch(t,'Graphic Novel Stickman');
+  const {f,setup,reference,result}=await dispatch(t,'Storytime Stickman');
   assert.equal((await f.post('/asset-list/'+reference.id+'/approve',{resultId:result.id})).status,200);
   const impact=async style=>(await f.get('/projects/'+setup.id+'/style-impact?style='+encodeURIComponent(style))).body;
-  assert.deepEqual(await impact('Graphic Novel Stickman'),{style:'Graphic Novel Stickman',references:0,shotPictures:0,unrecorded:0});
-  assert.equal((await impact('Monochrome Stickman')).references,1);
+  assert.deepEqual(await impact('Storytime Stickman'),{style:'Storytime Stickman',references:0,shotPictures:0,unrecorded:0});
+  assert.equal((await impact('Cinematic Cartoon')).references,1);
   assert.equal((await f.get('/projects/'+setup.id+'/style-impact?style=Nope')).status,400);
-  await changeStyle(f,setup,'Monochrome Stickman');
+  await changeStyle(f,setup,'Cinematic Cartoon');
   const row=(await f.state()).imagegen.requirements.find(r=>r.id===reference.id);
   assert.equal(row.referenceStatus,'outdated');assert.equal(row.referenceStyle,'other');
   assert.notEqual(row.referenceStatus,'missing','outdated is not also counted as missing');
 });
 
 test('artwork with no recorded style is never reported as a match',()=>{
-  assert.equal(styleMatch(null,'Graphic Novel Stickman'),'unverified');assert.equal(styleMatch('Graphic Novel Stickman',null),'unverified');
-  assert.equal(styleMatch('Graphic Novel Stickman','Monochrome Stickman'),'other');assert.equal(styleMatch('Graphic Novel Stickman','Graphic Novel Stickman'),'match');
-  assert.equal(styleImpactMessage({style:'Graphic Novel Stickman',references:0,shotPictures:0,unrecorded:0}),'');
-  assert.match(styleImpactMessage({style:'Monochrome Stickman',references:2,shotPictures:1,unrecorded:3}),/2 approved references and 1 shot picture in use as outdated\. 3 approved references have no recorded style/);
+  assert.equal(styleMatch(null,'Storytime Stickman'),'unverified');assert.equal(styleMatch('Storytime Stickman',null),'unverified');
+  assert.equal(styleMatch('Storytime Stickman','Cinematic Cartoon'),'other');assert.equal(styleMatch('Storytime Stickman','Storytime Stickman'),'match');
+  assert.equal(styleImpactMessage({style:'Storytime Stickman',references:0,shotPictures:0,unrecorded:0}),'');
+  assert.match(styleImpactMessage({style:'Cinematic Cartoon',references:2,shotPictures:1,unrecorded:3}),/2 approved references and 1 shot picture in use as outdated\. 3 approved references have no recorded style/);
 });
 
 // ---- behaviour that already works, locked so a later phase cannot lose it ----
 test('changing the style marks an approved reference outdated and gives shot frames new fingerprints, keeping history',async t=>{
-  const {f,setup,reference,result}=await dispatch(t,'Graphic Novel Stickman');
+  const {f,setup,reference,result}=await dispatch(t,'Storytime Stickman');
   assert.equal((await f.post('/asset-list/'+reference.id+'/approve',{resultId:result.id})).status,200);
   const before=(await f.get(setup.scope)).body.assets.map(a=>a.fingerprint);
-  await changeStyle(f,setup,'Monochrome Stickman');
+  await changeStyle(f,setup,'Cinematic Cartoon');
   const state=await f.state(),row=state.imagegen.requirements.find(r=>r.id===reference.id);
   assert.equal(row.referenceStale,true);assert.notEqual(row.referenceStatus,'approved');
   assert.ok(row.versions.some(v=>v.asset_id===result.id),'the approved version stays in history');

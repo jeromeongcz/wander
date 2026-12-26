@@ -14,7 +14,7 @@ import {chromePath,openFrames} from './helpers/stick-frames.mjs';
 if(chromePath)process.env.HYPERFRAMES_BROWSER_PATH=chromePath;
 const OUT=process.env.ACCEPT_OUT;
 const FOREST=process.env.ACCEPT_ENV??'village';
-const style=process.env.ACCEPT_STYLE??'Bold Line Stickman';
+const style=process.env.ACCEPT_STYLE??'Cinematic Cartoon';
 const world=process.env.ACCEPT_WORLD??'Sculpted Line 3D';
 const times=[.3,2,4,6,7.7];
 const frameAt=(file,t)=>execFileSync('ffmpeg',['-v','error','-ss',String(t),'-i',file,'-frames:v','1','-f','image2pipe','-vcodec','png','-'],{maxBuffer:1<<28});

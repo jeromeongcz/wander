@@ -21,7 +21,7 @@ test('each transition starts on the old picture and ends on the new one',()=>{
 
 const none={characters:[],models:[],movements:[],effects:[]};
 const actors=[{id:'a',x:0,face:1,scale:1,color:'#d5a64e'}];
-const build=(extra,t=1,style=styles[0])=>buildStage({environment:'village',effect:'none',camera:'static',actors,actions:[],props:[],...extra},none,style,t,4,[],640,360);
+const build=(extra,t=1,style='plain')=>buildStage({environment:'village',effect:'none',camera:'static',actors,actions:[],props:[],...extra},none,style,t,4,[],640,360);
 const flat=nodes=>nodes.flatMap(n=>[n,...flat(n.children??[])]);
 const mark=(kind,extra)=>({comic:[{kind,subject:'a',start:0,duration:2,...extra}]});
 const added=(extra,t,style)=>build(extra,t,style).nodes.filter(n=>n.z===2.5);
@@ -33,10 +33,6 @@ test('comic marks follow the head, only while their time runs, inside the frame'
     for(const n of nodes.filter(n=>n.z===2.5))assert.ok(Math.abs(n.x-view.x)<320/view.zoom&&Math.abs(n.y-view.y)<180/view.zoom,kind);
   }
   assert.throws(()=>build(mark('sweat',{subject:'zz'})),/zz/);
-});
-test('monochrome comic marks have no colour but grey and amber',()=>{
-  for(const kind of ['speedlines','impact','sweat','exclaim','question'])for(const n of flat(added(mark(kind),1,'Monochrome Stickman')))
-    if(n.color)assert.ok(n.color==='#e8a84a'||/^#(..)\1\1$/.test(n.color),kind+n.color);
 });
 test('a crowd stands behind the cast, differs, moves out of step and is limited to 30',()=>{
   const people=(extra,t=1)=>build(extra,t).nodes.filter(n=>n.z===-.12);

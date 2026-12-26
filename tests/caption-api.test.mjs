@@ -16,7 +16,7 @@ async function setup(t){
 
 test('a caption style is saved per level, inherited, reset and guarded against stale saves',async t=>{
   const {f,s,sheet,shot}=await setup(t);
-  assert.equal((await shot()).captionLook,undefined,'untouched projects compile as before');
+  assert.equal((await shot()).captionLook.preset,'storytime','the artwork style brings its own captions');
   const save=(scope,targetId,revision,style)=>f.post(s.scope+'/caption-style',{scope,targetId,revision,style});
   assert.equal((await save('project','',0,{preset:'boxed',position:'top'})).status,200);
   assert.equal((await save('shot',s.shot.id,0,{preset:'outline'})).status,200);

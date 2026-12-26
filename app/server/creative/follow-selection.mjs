@@ -1,16 +1,16 @@
 /** Every AI request, first time or again, follows the artwork style and 3D world selected now.
  * A plan written under another style keeps that style's words in its art direction and descriptions; they are left out of what is sent. The saved plan is not changed here. */
 import {migrateVisualConfig} from '../../shared/image-generation-v2.ts';
-import {renderingStyles,resolveRenderingStyle} from '../../shared/rendering-styles.ts';
+import {removedStyles,renderingStyles,resolveRenderingStyle} from '../../shared/rendering-styles.ts';
 import {worldOf} from '../../shared/stick3d/looks.mjs';
 
-const cartoons=['Storybook Cartoon','Cinematic Cartoon'];
+const cartoons=['Cinematic Cartoon'];
 const directed=new Set(['Art style','Illustration technique','Shading technique','Texture preferences','Contrast','Character design rules','Environment design rules','Visual complexity','Positive prompt','Negative prompt','Visual restrictions','Physical appearance','Facial characteristics']);
 const stick=/\bstick(?:man|men| ?figures?|[- ]limb(?:s|ed)?)\b|\bpale (?:circular|round) (?:heads?|faces?)\b|\bpale faces?\b|\bthin (?:articulated )?limbs\b/i,full=/\bfull arms and legs\b|\bcartoon people\b/i;
 /** True when the words belong to a style other than the selected one. */
 export function namesAnotherStyle(value,selected){
   const text=String(value??'');
-  return renderingStyles.some(name=>name!==selected&&new RegExp('\\b'+name+'\\b','i').test(text))||(cartoons.includes(selected)?stick:full).test(text);
+  return [...renderingStyles,...removedStyles].some(name=>name!==selected&&new RegExp('\\b'+name+'\\b','i').test(text))||(cartoons.includes(selected)?stick:full).test(text);
 }
 export function artField(key,value,selected){
   if(!directed.has(key)||typeof value!=='string'||!namesAnotherStyle(value,selected))return value;

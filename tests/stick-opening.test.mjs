@@ -23,7 +23,7 @@ test('both hands rise with the lid',()=>{
   const stage={environment:'room',effect:'none',camera:'static',shot:'medium',focus:'a',actors:[{id:'a',x:-.8,face:1,scale:1,color:'#d5a64e'}],
     actions:[{subject:'a',kind:'sit',start:0,duration:.5},...actions],props};
   const designs={characters:[],models:[tin],movements:[{id:'open_tin',type:'human',seconds:1,frames:[0,1].map(at=>({at,leftUpper:0,leftLower:0,rightUpper:0,rightLower:0,lean:0,head:0,crouch:0,lift:0,shift:0}))}],effects:[]};
-  const drawn=t=>JSON.stringify(buildStage(stage,designs,styles[0],t,3,[],1280,720).nodes);
+  const drawn=t=>JSON.stringify(buildStage(stage,designs,'plain',t,3,[],1280,720).nodes);
   assert.ok(drawn(.2).includes('#6f9a97'));
   assert.notEqual(drawn(1.3),drawn(1.8));
 });

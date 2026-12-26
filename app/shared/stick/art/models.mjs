@@ -20,7 +20,7 @@ export function Shape({ shape, z }) {
 export function Edge({ shape, z }) {
   const { type, points: p } = shape, art = useArtworkTreatment();
   if (type === "line" || type === "text" || shape.plain || art.fine) return null;
-  const [x1, y1, x2, y2] = boxOf(shape), least = Math.min(x2 - x1, y2 - y1), width = 0.08 * art.outline * Math.min(1, least / 0.35);
+  const [x1, y1, x2, y2] = boxOf(shape), least = Math.min(x2 - x1, y2 - y1), width = 0.08 * Math.min(1, least / 0.35);
   if (least < 0.1) return null;
   if (type === "ellipse") return jsx(Oval, { x: p[0], y: p[1], rx: Math.abs(p[2]) + width / 2, ry: Math.abs(p[3]) + width / 2, c: "#1a1723", z });
   const corners = type === "rect" ? [[p[0], p[1]], [p[2], p[1]], [p[2], p[3]], [p[0], p[3]]] : pairs(p);

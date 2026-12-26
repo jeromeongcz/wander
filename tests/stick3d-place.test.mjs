@@ -12,15 +12,15 @@ const r=(color,...points)=>({type:'rect',color,points,width:0,glow:false});
 const place={id:'place-k',name:'Kitchen',category:'object',shapes:[r('#30a060',-20,0,20,18),r('#a03060',-20,-12,20,0),r('#2040c0',-4,2,-1,5)],parts:[],seats:[]};
 const designs={characters:[],models:[place],movements:[],effects:[]};
 const stage=(over={})=>({environment:'room',place:'place-k',effect:'none',camera:'static',shot:'wide',time:'day',actors:[{id:'a',x:2,face:1,scale:1,color:'#d5a64e'}],actions:[],props:[],objects:[],comic:[],...over});
-const shot=(st,world,ds=designs)=>({id:'s',seconds:4,start:0,end:4,layers:[],effects:[],audio:[],cues:[],camera:{pan:0,tilt:0,zoom:0,shake:0,focus:0,start:0,end:4},stick:{style:'Bold Line Stickman',designs:ds,speech:[],world3d:world,stage:st}});
+const shot=(st,world,ds=designs)=>({id:'s',seconds:4,start:0,end:4,layers:[],effects:[],audio:[],cues:[],camera:{pan:0,tilt:0,zoom:0,shake:0,focus:0,start:0,end:4},stick:{style:'plain',designs:ds,speech:[],world3d:world,stage:st}});
 
 test('the place gives its wall and floor colours, and no place means no backdrop',()=>{
-  const p=placeOf(stage(),designs,'Bold Line Stickman');assert.equal(p.wall,'#30a060');assert.equal(p.floor,'#a03060');
-  assert.equal(placeOf(stage({place:'place-gone'}),designs,'Bold Line Stickman'),null);
-  assert.notEqual(p.key,placeOf(stage(),{...designs,models:[{...place,shapes:place.shapes.slice(0,2)}]},'Bold Line Stickman').key);
+  const p=placeOf(stage(),designs,'plain');assert.equal(p.wall,'#30a060');assert.equal(p.floor,'#a03060');
+  assert.equal(placeOf(stage({place:'place-gone'}),designs,'plain'),null);
+  assert.notEqual(p.key,placeOf(stage(),{...designs,models:[{...place,shapes:place.shapes.slice(0,2)}]},'plain').key);
 });
 test('the wall stands behind everyone, however deep they go',()=>{
-  const p=placeOf(stage(),designs,'Bold Line Stickman'),near=backdropFor(p,stage(),2.4),far=backdropFor(p,stage({actors:[{id:'a',x:0}],actions:[{subject:'a',kind:'walk',targetDepth:9}]}),2.4);
+  const p=placeOf(stage(),designs,'plain'),near=backdropFor(p,stage(),2.4),far=backdropFor(p,stage({actors:[{id:'a',x:0}],actions:[{subject:'a',kind:'walk',targetDepth:9}]}),2.4);
   assert.ok(near.z<2.4-3);assert.ok(far.z<2.4-9);assert.notEqual(near.key,far.key);
 });
 const l=(...points)=>({type:'line',color:'#222222',points,width:.05,glow:false}),e=(color,...points)=>({type:'ellipse',color,points,width:0,glow:false});

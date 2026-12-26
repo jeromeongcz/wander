@@ -25,7 +25,7 @@ test('a Three.js drawing moves in the exported MP4',{skip:chrome?false:'Chrome i
   const media=join(dir,'media');await mkdir(media,{recursive:true});
   const sequence={id:'shot',seconds:1,start:0,end:1,layers:[],effects:[],audio:[],cues:[],
     camera:{pan:0,tilt:0,zoom:0,shake:0,focus:0,start:0,end:1},
-    stick:{style:'Bold Line Stickman',designs:{characters:[],models:[],movements:[],effects:[]},speech:[],
+    stick:{style:'Cinematic Cartoon',designs:{characters:[],models:[],movements:[],effects:[]},speech:[],
       stage:{environment:'village',effect:'none',camera:'static',props:[],
         actors:[{id:'a',x:-4,face:1,scale:1,color:'#d5a64e'},{id:'b',x:3,face:-1,scale:1,color:'#c56a66'}],
         actions:[{subject:'a',kind:'walk',start:0,duration:1,targetX:0},{subject:'b',kind:'wave',start:0,duration:1}]}}};

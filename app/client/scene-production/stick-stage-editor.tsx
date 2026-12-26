@@ -14,6 +14,7 @@ import {worldOf} from '../../shared/stick3d/looks.mjs';
 import {StickInsertsEditor,type InsertReview} from './stick-inserts-editor.tsx';
 import {MatchView,type Drawn} from './match-view.tsx';
 import {viewOf,type Match} from '../../shared/stick/views.mjs';
+import {cinematic} from '../../shared/stick/build.mjs';
 import type {Production} from './use-production.ts';
 import './stick-stage-editor.css';
 
@@ -77,7 +78,7 @@ export function StickStageEditor({production,shot,onPreview,openActions=false,dr
       <small className="muted">Talking hands, listeners who react, cuts to whoever speaks, and a slow push in. What you plan yourself always wins.</small>
       {chips('Time of day',stage.time??'day',['morning','day','sunset','night'],time=>setStage({...stage,time}))}
     </section>
-    <MatchView stage={stage} drawn={drawn??{designs:sheet?.stickDesigns??{},style:sheet?.renderingStyle??'Bold Line Stickman'}} designs={sheet?.stickDesigns} seconds={shot.seconds} format={production.project.format} busy={busy} name={id=>stage.actors.some(a=>a.id===id)?name(id):((sheet?.stickDesigns?.models??[]) as {id:string;name?:string}[]).find(m=>m.id===id)?.name??'Thing'} onChange={setStage}/>
+    <MatchView stage={stage} drawn={drawn??{designs:sheet?.stickDesigns??{},style:sheet?.renderingStyle??cinematic}} designs={sheet?.stickDesigns} seconds={shot.seconds} format={production.project.format} busy={busy} name={id=>stage.actors.some(a=>a.id===id)?name(id):((sheet?.stickDesigns?.models??[]) as {id:string;name?:string}[]).find(m=>m.id===id)?.name??'Thing'} onChange={setStage}/>
     {!matched&&<section className="stage-card">
       <h4><Users size={16} aria-hidden="true"/>Cast positions <small className="muted">left to right</small></h4>
       {shown.map((a,i)=><label className="stage-position" key={a.id}><span>{name(a.id)}<output>{a.x.toFixed(2)}</output></span>

@@ -25,7 +25,7 @@ window.__gate={
 
 const actor=(id,x,color='#d5a64e',face=1,extra={})=>({id,x,face,scale:1,color,...extra});
 const stage=(over={})=>({environment:'village',effect:'none',camera:'static',props:[],actors:[actor('a',-2.5)],actions:[],...over});
-const shot=(st,{style='Bold Line Stickman',world3d='Sculpted Line 3D'}={})=>({id:'s',seconds:3,start:0,end:3,layers:[],effects:[],audio:[],cues:[],
+const shot=(st,{style='plain',world3d='Sculpted Line 3D'}={})=>({id:'s',seconds:3,start:0,end:3,layers:[],effects:[],audio:[],cues:[],
   camera:{pan:0,tilt:0,zoom:0,shake:0,focus:0,start:0,end:3},
   stick:{style,designs:{characters:[],models:[],movements:[],effects:[]},speech:[],...(world3d===undefined?{}:{world3d}),stage:st}});
 const W=480,H=270;
@@ -102,7 +102,7 @@ test('releaseCaches empties the texture cache and drawing afterwards still works
 
 test('the cut-out edge blends with the background, with no white fringe',skip,async t=>{
   const f=await open(t);
-  for(const style of ['Bold Line Stickman','Soft Illustrated Stickman','Hand-Drawn Stickman']){
+  for(const style of ['plain','Storytime Stickman','Cinematic Cartoon']){
     const r=await f.evaluate(([s,time])=>window.__gate.edge(s,time),[shot(stage(),{style}),1]);
     assert.ok(r.semi>100,`${style}: the edge has soft pixels (${r.semi})`);
     assert.ok(r.bad/r.semi<.03,`${style}: ${r.bad} of ${r.semi} edge pixels are a colour the figure does not have`);
@@ -111,7 +111,7 @@ test('the cut-out edge blends with the background, with no white fringe',skip,as
 
 test('the cut-out is drawn in the chosen character style and the world stays the same',skip,async t=>{
   const f=await open(t),st=stage({actors:[actor('a',3)]});
-  const [bold,hand]=[await draw(f,shot(st,{style:'Bold Line Stickman'})),await draw(f,shot(st,{style:'Hand-Drawn Stickman'}))];
+  const [bold,hand]=[await draw(f,shot(st,{style:'Cinematic Cartoon'})),await draw(f,shot(st,{style:'Storytime Stickman'}))];
   assert.ok((await changed(bold,hand,20)).n>1500,'the figure itself differs by character style');
   const [a,b]=await Promise.all([sharp(bold).extract({left:0,top:0,width:130,height:H}).raw().toBuffer(),sharp(hand).extract({left:0,top:0,width:130,height:H}).raw().toBuffer()]);
   assert.deepEqual(a,b,'the world, away from the figure, is identical');

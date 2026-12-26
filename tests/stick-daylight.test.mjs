@@ -3,7 +3,7 @@ import {test} from 'node:test';
 import {buildStage,styles} from '../app/shared/stick/build.mjs';
 
 const none={characters:[],models:[],movements:[],effects:[]};
-const build=(extra,style=styles[0])=>buildStage({environment:'village',effect:'none',camera:'static',actors:[],actions:[],props:[],...extra},none,style,1,4,[],640,360);
+const build=(extra,style='plain')=>buildStage({environment:'village',effect:'none',camera:'static',actors:[],actions:[],props:[],...extra},none,style,1,4,[],640,360);
 const light=hex=>[1,3,5].reduce((sum,i,n)=>sum+parseInt(hex.slice(i,i+2),16)*[.2126,.7152,.0722][n],0)/255;
 const colours=nodes=>nodes.flatMap(n=>n.children?colours(n.children):[n.color]);
 

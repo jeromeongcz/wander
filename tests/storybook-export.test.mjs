@@ -1,4 +1,4 @@
-// Storybook Cartoon people, a designed cast, place, worded prop and card insert go through the real native HyperFrames export in 2D and 3D, and the MP4 frames match the preview.
+// Cinematic Cartoon people, a designed cast, place, worded prop and card insert go through the real native HyperFrames export in 2D and 3D, and the MP4 frames match the preview.
 import assert from 'node:assert/strict';
 import {test} from 'node:test';
 import {execFileSync} from 'node:child_process';
@@ -16,7 +16,7 @@ const models=[{id:'place-k',name:'Kitchen',shapes:[r('#eed9b0',-20,0,20,18),r('#
 const inserts=[{preset:'card',presentation:'fullFrame',purpose:'reveals the amount',start:3.5,duration:2,title:'Receipt',model:'slip'}];
 const frame=(file,n)=>execFileSync('ffmpeg',['-v','error','-i',file,'-vf',`select=eq(n\\,${n})`,'-frames:v','1','-f','rawvideo','-pix_fmt','rgb24','-'],{maxBuffer:1<<28});
 const sequence=world3d=>({id:'shot',seconds:SECONDS,start:0,end:SECONDS,layers:[],effects:[],audio:[],cues:[],camera:{pan:0,tilt:0,zoom:0,shake:0,focus:0,start:0,end:SECONDS},
-  stick:{style:'Storybook Cartoon',designs:{people:{a:{fem:true,cut:'long',hair:'#231e2a',skin:'#e6b88f',build:1,top:'dress',lower:'dress',topColor:'#8347a8',lowerColor:'#8347a8',shoe:'#6f4a30',old:true}},characters:[],models,movements:[],effects:[]},speech:[],world3d,
+  stick:{style:'Cinematic Cartoon',designs:{people:{a:{fem:true,cut:'long',hair:'#231e2a',skin:'#e6b88f',build:1,top:'dress',lower:'dress',topColor:'#8347a8',lowerColor:'#8347a8',shoe:'#6f4a30',old:true}},characters:[],models,movements:[],effects:[]},speech:[],world3d,
     stage:{environment:'room',place:'place-k',effect:'none',camera:'static',props:[{model:'slip',x:0,y:0,scale:1,front:false,motion:'none'}],actors:[{id:'a',x:-3,depth:4,face:1,scale:1,color:'#d5a64e'},{id:'b',x:2,face:-1,scale:1,color:'#c56a66'}],
       actions:[{subject:'a',kind:'walk',start:0,duration:6,targetX:0,targetDepth:1},{subject:'b',kind:'wave',start:0,duration:6}],inserts}}});
 

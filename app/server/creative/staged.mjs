@@ -23,7 +23,8 @@ import {repairShotPlan} from './auto-repair.mjs';
 import {repairPlanReferences} from './repair.mjs';
 import {artFields,scriptFields,shotFields,cameraMoves,identityFields,briefGroups} from '../../shared/creative-v2.ts';
 import {fullFrameStateLimit,visualChangeMagnitudes,staticVisualState,fullFrameDescriptionMax,subjectImportance,faceImportanceLevels,visualStateId,stateProgression,stateDirectionAt,subjectFacings,subjectDepths} from '../../shared/sequences.ts';
-import {renderingStyles} from '../../shared/image-generation-v2.ts';
+import {migrateVisualConfig,renderingStyles} from '../../shared/image-generation-v2.ts';
+import {removedStyles} from '../../shared/rendering-styles.ts';
 import {resolveRenderingStyle} from '../../shared/rendering-styles.ts';
 import {artFields as restyledFields} from './follow-selection.mjs';
 
@@ -104,7 +105,7 @@ export function stagedStatus(draft,p,config){
 /** The same plan in another artwork style or 3D world. A shot plan says who does what, not how it is drawn, so what was planned and approved stays so. */
 export function restyledDraft(draft,p,config,nextConfig){
  const next=structuredClone(draft),stage=next?.stagedPlanning,fields=next?.artDirection?.fields,was=config.renderingStyle,name=nextConfig.renderingStyle;
- if(name&&name!==was&&fields?.['Art style']&&(fields['Art style']===was||renderingStyles.includes(fields['Art style'])))fields['Art style']=name;
+ if(name&&name!==was&&fields?.['Art style']&&(fields['Art style']===was||[...renderingStyles,...removedStyles].includes(fields['Art style'])))fields['Art style']=name;
  if(name&&name!==was&&fields){
   next.artDirection.fields=restyledFields(fields,name);
   const style=resolveRenderingStyle(name);
@@ -231,7 +232,7 @@ export function legacyScenePlanningPrompt(draft,scene,p,config,legacyBasis=false
 /** What a stage may hold. Planning a scene and fixing one shot follow the same rules. */
 /** How Cinematic Cartoon chooses its homes and its weather. The plan names both, so they can be read and changed before anything is drawn. */
 const homeRule='A home is a bahay kubo, a hut of bamboo, woven sawali and nipa thatch, unless the idea or the story names another kind of house, such as an old wooden house, a flat or a city building, which then wins. In a barangay street, a town or by the sea it is a small house of woven amakan and boards under a patched, rusty yero roof, with jalousie windows, tied flowered curtains and an open door. The description of every place that is a home starts with the kind of house it is, and the same home stays the same kind in all its rooms, while no two rooms or places have the same walls, furniture or table. The description of every place outdoors also names its usual weather and air. ';
-const homeOf=config=>config.renderingStyle==='Cinematic Cartoon'?homeRule:'';
+const homeOf=config=>migrateVisualConfig(config).renderingStyle==='Cinematic Cartoon'?homeRule:'';
 const airRule='Choose the atmosphere of each scene from what happens and what is felt in it, and set effect by it: rain when it rains or grief and worry are at their heaviest, fog for a cold early morning or an uncertain road, wind for a parting, a storm coming or a hard decision, smoke for cooking on wood or burning leaves, embers for a bonfire, flicker for a candle or a power cut, clouds for a wide hopeful sky, storm for a typhoon or the worst quarrel, leaves for time that has passed, petals for love or a wedding, fireflies for a quiet night outdoors, sunrays for hope or an answered prayer, dust for an old room or a memory, rainbow for good news after a hard time by day, stars for a wish or missing somebody at night, fireworks for New Year or a fiesta at night, confetti for a birthday or a win. Every shot of one scene that shares its place and hour has the same effect, also the shots indoors: the app then shows the rain on the window. Use none for a calm moment: the app itself adds fireflies at night, mist in the morning, leaves and birds by day and gold dust at sunset. At least one scene of a story that turns sad or tense has weather, and never one the story contradicts.';
 const stageRules=draft=>[
   'environment is village, room, forest, school or stage (a plain stage for the project\u2019s own location design). effect is none, rain, snow, fog, smoke, wind, water, fire, embers, clouds, storm, leaves, petals, fireflies, sunrays, dust, rainbow, stars, fireworks, confetti or flicker.',
@@ -289,8 +290,8 @@ export function scenePlanningPrompt(draft,scene,p,config,legacyBasis=false){
   handsRule,
   'Direct it like a film. Across the scene mix wide, medium and close: open a new place wide, go close for the strongest feeling, and never give more than two shots in a row the same size and camera. Use a slow zoom, pan or track where the feeling builds or someone moves; static is for plain moments. Give the person who listens an action or expression too. Talking hands, nods and cuts to the speaker are added by the app, so do not plan them.',
   'When a paper, message or amount changes what someone knows, show it with an insert in that shot: a card with the model of its design, or a document with its key figures.',
-  ...(paintedStyles.includes(config.renderingStyle)?['This style tells a family drama up close. Keep most shots medium with two or three people standing side by side behind the table, x about 2.8 apart, facing each other; let shots run 6 to 10 seconds, since the camera always drifts and leans in by itself. Put food or the thing they talk about on the table as props with front true. Every shot gives each person a feeling that changes with what is said: hold back tears, look away, a hand on a shoulder. For sums, debts and lists use a notebook insert, for dates a calendar insert, for a call the phone call layout. Start and end a memory with Flash to white.']:[]),
-  ...(config.renderingStyle==='Cinematic Cartoon'?[airRule]:[]),
+  ...(paintedStyles.includes(migrateVisualConfig(config).renderingStyle)?['This style tells a family drama up close. Keep most shots medium with two or three people standing side by side behind the table, x about 2.8 apart, facing each other; let shots run 6 to 10 seconds, since the camera always drifts and leans in by itself. Put food or the thing they talk about on the table as props with front true. Every shot gives each person a feeling that changes with what is said: hold back tears, look away, a hand on a shoulder. For sums, debts and lists use a notebook insert, for dates a calendar insert, for a call the phone call layout. Start and end a memory with Flash to white.']:[]),
+  ...(migrateVisualConfig(config).renderingStyle==='Cinematic Cartoon'?[airRule]:[]),
   ...(earlier?[`The scene before this one ended at ${earlier}. Keep that time of day unless the story says time has passed.`]:[]),
   ...depthRules(config),
   ...viewRule(draft,scene),

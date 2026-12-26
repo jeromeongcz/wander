@@ -16,7 +16,7 @@ window.__gate={stats:worldStats};`;
 const skip={skip:chromePath?false:'Chrome is not installed'};
 const designs={characters:[],models:[],movements:[],effects:[]};
 const stage=(over={})=>({environment:'village',effect:'none',camera:'static',props:[],actors:[{id:'a',x:0,face:1,scale:1,color:'#d5a64e'}],actions:[],gateShadows:true,...over});
-const shot=(world3d,st)=>({id:'s',seconds:4,start:0,end:4,layers:[],effects:[],audio:[],cues:[],camera:{pan:0,tilt:0,zoom:0,shake:0,focus:0,start:0,end:4},stick:{style:'Bold Line Stickman',designs,speech:[],world3d,stage:st}});
+const shot=(world3d,st)=>({id:'s',seconds:4,start:0,end:4,layers:[],effects:[],audio:[],cues:[],camera:{pan:0,tilt:0,zoom:0,shake:0,focus:0,start:0,end:4},stick:{style:'Cinematic Cartoon',designs,speech:[],world3d,stage:st}});
 const raw=async png=>{const {data,info}=await sharp(png).removeAlpha().raw().toBuffer({resolveWithObject:true});return {data,w:info.width,h:info.height};};
 const named=name=>looks.find(l=>l.name===name);
 

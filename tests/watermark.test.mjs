@@ -9,7 +9,7 @@ import {blankKit,watermarkOf} from '../app/shared/publish.ts';
 
 const designs={characters:[],models:[],movements:[],effects:[]},sizes={'16:9':[1920,1080],'9:16':[1080,1920],'1:1':[1080,1080]};
 const shot=(sceneId,stage={},more={})=>({title:'Shot '+sceneId,sceneId,from:0,to:4,seconds:4,cues:[{text:'Hello there'}],
-  stick:{stage:{environment:'grove',shot:'wide',camera:'static',focus:'a',actors:[{id:'a',x:-1.5,scale:1,face:1},{id:'b',x:1.8,scale:1,face:-1}],actions:[{subject:'a',kind:'walk',start:0,duration:3,targetX:1}],props:[],objects:[],effect:'none',...stage},designs,style:'Bold Line Stickman',speech:[]},...more});
+  stick:{stage:{environment:'grove',shot:'wide',camera:'static',focus:'a',actors:[{id:'a',x:-1.5,scale:1,face:1},{id:'b',x:1.8,scale:1,face:-1}],actions:[{subject:'a',kind:'walk',start:0,duration:3,targetX:1}],props:[],objects:[],effect:'none',...stage},designs,style:'Cinematic Cartoon',speech:[]},...more});
 const mark={text:'WANDER',shuffle:0},now=()=>Promise.resolve();
 
 test('any short text is accepted, but not emoji, line breaks or long text',()=>{

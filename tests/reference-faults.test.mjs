@@ -27,7 +27,7 @@ const build=(s,models,t=1,style=storytime)=>buildStage(s,designs(models),style,t
 test('a vehicle saved as a plain object still drives, because it has wheels',()=>{
   assert.equal(categoryOf(jeep),'land');assert.equal(categoryOf(bag),'object');assert.equal(stageFacts({models:[jeep]},[]).categories.jeep,'land');
   const s=stage({environment:'stage',objects:[{id:'jeep',model:'jeep',x:0,y:0,scale:1,face:1,riders:[]}],actions:[{subject:'jeep',kind:'drive',start:0,duration:3,targetX:4}]});
-  for(const style of [storytime,'Bold Line Stickman'])assert.doesNotThrow(()=>build(s,[jeep],1,style));
+  for(const style of [storytime,'Cinematic Cartoon'])assert.doesNotThrow(()=>build(s,[jeep],1,style));
 });
 test('medium brown skin is brown, and medium alone is not',()=>{
   const skin=text=>storyLook({name:'x',identity:{fields:{'Facial characteristics':text}}}).skin;
@@ -105,7 +105,7 @@ test('strangers stand behind everything, on the ground, and the shot\'s own word
   const at=(crowd,strangers,style=storytime,t=1)=>flatten(buildStage(stage({environment:'stage',...(crowd?{crowd}:{})}),{...designs([]),strangers},style,t,4,[],720,1280).nodes),people=nodes=>nodes.filter(({n,z})=>n.kind==='art'&&Math.abs(z+.004)<1e-9),six={count:6,activity:'walk'};
   const none=people(at()).length,auto=people(at(null,six));assert.equal(none,0);assert.ok(auto.length>=6*5);
   assert.equal(people(at({count:0,activity:'walk'},six)).length,0);assert.equal(people(at({count:30,activity:'stand'})).length/people(at({count:1,activity:'stand'})).length,8,'more would only hide one another');
-  assert.equal(at(null,six,'Bold Line Stickman').length,at(null,undefined,'Bold Line Stickman').length,'other styles keep the pictures they had');
+  assert.equal(at(null,six,'plain').length,at(null,undefined,'plain').length,'the plain figures keep the pictures they had');
   assert.notDeepEqual(auto.map(p=>p.m[4]),people(at(null,six,storytime,2)).map(p=>p.m[4]),'walkers move');
   assert.equal(validateStage(stage({crowd:{count:0,activity:'walk'}}),{characterIds:['a'],seconds:4}).crowd.count,0);
 });

@@ -8,14 +8,11 @@ import {resolveProps} from './props.mjs';
 import {naturalMoves,stepsToThings,typesOf} from './natural.mjs';
 import {findOpening,lidAt,lidShape,Lid,Grip} from './opening.mjs';
 import {cameraPose,framing} from './camera.mjs';
-import {artTreatment,paintedStyles,variantStyleIds} from './treatment.mjs';
+import {artTreatment,paintedStyles} from './treatment.mjs';
 import {jsx,resolve,ArtworkTreatmentContext,Oval,Poly,Path,Rect,Capsule} from './art/runtime.mjs';
-import * as Soft from './art/art.mjs';
 import * as Bold from './art/bold-art.mjs';
 import {Props} from './art/models.mjs';
 import {GeneratedPerson,PlainStage} from './art/person.mjs';
-import {VariantEnvironment,VariantPerson} from './art/art-variant.mjs';
-import {StorybookPerson,storyBody,storyFrame,storyHead} from './art/storybook.mjs';
 import {StorytimePerson,timeBody,timeFrame} from './art/storytime.mjs';
 import {CinematicPerson,cinemaBody} from './art/cinematic.mjs';
 import {StoryRoom,StoryTable} from './art/story-room.mjs';
@@ -24,7 +21,6 @@ import {homesDrawn} from './art/cinematic-rooms.mjs';
 import {BarangayCourt,BeachShore,CityStreet,MarketStreet,RiceField,TownPlaza} from './art/cinematic-outdoors.mjs';
 import {publicPlaces} from './art/cinematic-public.mjs';
 import {readyPlaceOf,withReadyPlace} from './ready-places.mjs';
-import {restyle} from './restyle.mjs';
 import {PlaceTable} from './art/place-tables.mjs';
 import {tableKind,smallTables,tiled} from './tables.mjs';
 import {CinemaRoom,CinemaTable,CinemaChair,CinemaStreet,CinemaForest,CinemaAir,finishPlace} from './art/cinematic-places.mjs';
@@ -46,16 +42,17 @@ import {crowdElements} from './crowd.mjs';
 import {strangerElements} from './strangers.mjs';
 import {rigPose,liftOf,turned,worldPoint,standard} from './rig.mjs';
 
-export const styles=['Bold Line Stickman','Soft Illustrated Stickman','Minimal Line Stickman','Hand-Drawn Stickman','Graphic Novel Stickman','Monochrome Stickman','Storybook Cartoon','Storytime Stickman','Cinematic Cartoon'];
-export const storybook='Storybook Cartoon',storytime='Storytime Stickman',cinematic='Cinematic Cartoon';
+export const styles=['Cinematic Cartoon','Storytime Stickman'];
+export const storytime='Storytime Stickman',cinematic='Cinematic Cartoon';
 export const isPainted=style=>paintedStyles.includes(style);
 // In the order of `readyPlaces`.
 const homes=[BarangayRoom,BarangayStreet,SeasideHouse,CinemaRoom,CinemaStreet,...homesDrawn,RiceField,BeachShore,CityStreet,MarketStreet,TownPlaza,BarangayCourt,CinemaForest,...publicPlaces];
 /** Rooms and furniture of the painted styles, and the outdoors where a style has its own. `finish` completes a place the story designed. */
 const places={[storytime]:{Room:StoryRoom,Table:StoryTable},[cinematic]:{Room:BarangayRoom,Table:CinemaTable,Seat:CinemaChair,village:BarangayStreet,forest:CinemaForest,school:props=>CinemaRoom({...props,school:true}),Air:CinemaAir,finish:(stage,home,tiles)=>(shapes,parts)=>finishPlace(shapes,{...parts,time:stage.time,effect:stage.effect,home,tiles})}};
 /** The styles whose people are drawn from what the story says about them. */
-const casts={[storybook]:{Person:StorybookPerson,body:storyBody,frame:storyFrame,head:storyHead,mark:storyHead*1.15},[storytime]:{Person:StorytimePerson,body:()=>timeBody,frame:timeFrame,head:1,mark:1},[cinematic]:{Person:CinematicPerson,body:cinemaBody,frame:timeFrame,head:1,mark:1,size:.75}};
+const casts={[storytime]:{Person:StorytimePerson,body:()=>timeBody,frame:timeFrame,head:1,mark:1},[cinematic]:{Person:CinematicPerson,body:cinemaBody,frame:timeFrame,head:1,mark:1,size:.75}};
 export const drawsPeople=style=>!!casts[style];
+// shortcut: any other style name is drawn with the plain figure of art/bold-art.mjs. No project can choose it; animals, Storytime's outdoor places and many tests share it. Take the plain people out when those tests use a real style.
 /** How such a person looks: what the story says, a ready-made hairstyle if one was picked, and the colours of an AI design if there is one. */
 function storyPerson(designs,id,design){
   const place=Math.max(0,designs.cast?.indexOf(id)??0),look={...(designs.people?.[id]??storyLook({name:id},place))},pick=designs.looks?.[id];
@@ -80,10 +77,7 @@ function storyPerson(designs,id,design){
   if(designs.heads?.[id])look.head=designs.heads[id];
   return look;
 }
-const settings={
-  bold:{village:Bold.Village,room:Bold.Room,forest:Bold.Forest,school:Bold.School,stage:PlainStage},
-  soft:{village:Soft.Village,room:Soft.SoftRoom,forest:Soft.SoftForest,school:Soft.SoftSchool,stage:PlainStage}
-};
+const settings={village:Bold.Village,room:Bold.Room,forest:Bold.Forest,school:Bold.School,stage:PlainStage};
 // Where each body type carries its head, and its height above the ground.
 const heads={quadruped:[1.05,1.75],bird:[.45,1.4],fish:[.8,1.6],legless:[1.3,.5]};
 // The nearer character in an over-the-shoulder shot: the back of a head and a shoulder at the frame's edge.
@@ -129,14 +123,13 @@ function handset(pose,z){
 export function buildStage(stage,designs,style,t,seconds,cues,w,h,figures=false,checking=false){
   if(!figures&&viewOf(stage,designs)){
     const kind=isPainted(style)?placeKind(stage,designs.models):null,inside=['room','school'].includes(stage.environment)||!!kind;
-    return buildMatched(stage,designs,style,t,seconds,cues,w,h,checking,buildStage,daylight(kind==='lit'&&stage.time==='night'?'day':stage.time,style,artTreatment(style,'environment'),isPainted(style)?inside||'open':false));
+    return buildMatched(stage,designs,style,t,seconds,cues,w,h,checking,buildStage,daylight(kind==='lit'&&stage.time==='night'?'day':stage.time,artTreatment(style,'environment'),isPainted(style)?inside||'open':false));
   }
   designs={...designs,models:designs.models?.map(lowSeat)};
   if(stage.actions?.some(a=>a.kind==='lie'))designs.models=designs.models?.map(m=>m.id===stage.place?withoutBed(m):m);
   const ready=readyPlaceOf(stage.place,designs,stage.homeView);stage=spaced(withReadyPlace(stage,designs));
   const home=places[style],Own=homes[ready]??home?.[stage.environment];
   const cast=casts[style],painted=isPainted(style),looks=new Map(),lookOf=id=>{if(!looks.has(id)){const design=designs.characters?.find(c=>c.id===id);looks.set(id,cast&&(design?.type??'human')==='human'?storyPerson(designs,id,design):null);}return looks.get(id);};
-  const soft=style==='Soft Illustrated Stickman',variant=variantStyleIds.includes(style);
   let actions=naturalMoves(stage,typesOf(designs),seconds);
   const objects=(stage.objects??[]).flatMap(object=>{const model=designs.models?.find(m=>m.id===object.model);return model?[{object,model,pose:objectPose(object,model,actions,t)}]:[]});
   const seated=new Map(objects.flatMap(({object,model,pose})=>(object.riders??[]).map(r=>[r.actor,seatPoint(object,model,pose,r.seat)])));
@@ -250,11 +243,10 @@ export function buildStage(stage,designs,style,t,seconds,cues,w,h,figures=false,
     if(state.open>=1)lid={...lid,edge:lid.hinge+(lid.edge-lid.hinge)*.6};
   }
   // In 3D the world's own light falls on everything, so props are not darkened twice.
-  const environmentLook=figures===true?artTreatment(style,'environment'):{...daylight(kind==='lit'&&stage.time==='night'?'day':stage.time,style,artTreatment(style,'environment'),painted?indoors||'open':false)},actorLook=artTreatment(style,'actor');
+  const environmentLook=figures===true?artTreatment(style,'environment'):{...daylight(kind==='lit'&&stage.time==='night'?'day':stage.time,artTreatment(style,'environment'),painted?indoors||'open':false)},actorLook=artTreatment(style,'actor');
   const weather=stage.effect==='storm'?'rain':stage.effect;
   if(home?.finish&&!figures&&weather==='rain')environmentLook.wet=t+.01;
-  const set=soft?settings.soft:settings.bold,Environment=set[stage.environment]??set.village;
-  const Person=soft?Soft.StickPerson:Bold.StickPerson;
+  const Environment=settings[stage.environment]??settings.village;
   const framed=framing(scene,t),over=framed.shot==='shoulder'?actors.find(a=>a.id===stage.over&&a.id!==framed.focus):null;
   const {x,y,zoom}=cameraPose(scene,t,w,h);
   // Only where the heads are: nothing is drawn, so a whole video can be looked through quickly.
@@ -273,19 +265,19 @@ export function buildStage(stage,designs,style,t,seconds,cues,w,h,figures=false,
     return bed&&!figures&&!actor.head&&(off(bed)>BED.half-.4&&!actions.some(a=>['holdhands','hug','give','push'].includes(a.kind)&&[a.subject,a.with].includes(actor.id)&&[a.subject,a.with].includes(bed.actor.id))||(top-.95*headSize)*actor.scale<BED.hides*bed.actor.scale-.12)?base+1.4:base;
   };
   // What the shot says about background people wins; a public place in a painted picture has some by itself.
-  const crowd=stage.crowd??(painted?designs.strangers:undefined),behindCast=()=>!crowd||crowd.count===0?null:painted?strangerElements(crowd,t,actors.length+1,poses.map(p=>p.x),!!table,cast):crowdElements(crowd,t,actors.length+1,style);
+  const crowd=stage.crowd??(painted?designs.strangers:undefined),behindCast=()=>!crowd||crowd.count===0?null:painted?strangerElements(crowd,t,actors.length+1,poses.map(p=>p.x),!!table,cast):crowdElements(crowd,t,actors.length+1);
   const person=(pose,i)=>{
     if(pose.actor.id===over?.id)return null;
     const design=designs.characters?.find(c=>c.id===pose.actor.id);
     const lift=liftOf(pose);
     const story=lookOf(pose.actor.id);
     const z=layer(pose,story||!design?.7+i*(painted?.09:.04):.8+i*.01),figure=story?jsx(cast.Person,{poseState:z<1.25&&low(pose)&&beds.length?{...pose,tucked:true}:pose,look:story,z}):design?jsx(GeneratedPerson,{poseState:pose,design,z})
-      :variant?jsx(VariantPerson,{style,poseState:pose,z}):jsx(Person,{poseState:pose,z});
+      :jsx(Bold.StickPerson,{poseState:pose,z});
     // The phone is between the head and the hand, and moves with them, also when they lie down.
     const phone=pose.call?.k>.5&&handset(pose,z+(painted?pose.actor.view==='back'?.01:.075:.36));
     // The marks sit on the head: the rig's for people, the body type's own place for animals.
     const animal=heads[design?.type],size=pose.actor.scale,face=pose.face<0?-1:1,[dx,dy]=animal??rigPose(pose).head;
-    // A storybook face shows its own anger and surprise; only the marks around the head are added.
+    // A painted face shows its own anger and surprise; only the marks around the head are added.
     const felt=story?{...pose.gesture,angry:0,surprised:0,...(painted?{cry:0,laugh:0}:{})}:pose.gesture;
     const moody=['angry','surprised','cry','laugh','think','confused'].some(k=>felt[k]>0),airborne=['quadruped','bird'].includes(design?.type)?pose.altitude:0;
     const point=animal?[pose.x+dx*size*face,lift+airborne+dy*size]:worldPoint(pose,[dx,dy]);
@@ -333,12 +325,10 @@ export function buildStage(stage,designs,style,t,seconds,cues,w,h,figures=false,
     const [x,y]=animal?[pose.x+dx*size*face,(pose.actor.y??0)+dy*size]:worldPoint(pose,[dx,dy]);
     return {id:pose.actor.id,x,y,size:lookOf(pose.actor.id)?size*cast.mark:size,face};
   });
-  // A home the app draws is painted once and then put in the colours and lines of the other styles.
-  const placeArt=ready!==undefined&&!painted?restyle(resolve(treated(daylight(stage.time,storytime,artTreatment(storytime),indoors||'open'),jsx(Own,{time:stage.time,effect:weather,t,wide:w>h,laid:false}))).nodes,style,stage.time):null;
   const {background,nodes}=resolve(treated(environmentLook,
-    placeArt?placeArt.map(node=>jsx('node',{node})):variant&&stage.environment!=='stage'?jsx(VariantEnvironment,{style,scene,look:environmentLook}):Own?!placed&&jsx(Own,{time:stage.time,effect:weather,t,wide:w>h,laid:!!table}):painted&&stage.environment==='room'?!placed&&jsx(home.Room,{time:stage.time,effect:weather,t,wide:w>h,laid:!!table,pick:[...String(stage.place??'')].reduce((n,c)=>n+c.charCodeAt(0),0)%3}):jsx(Environment,{effect:weather}),
+    Own?!placed&&jsx(Own,{time:stage.time,effect:weather,t,wide:w>h,laid:!!table}):painted&&stage.environment==='room'?!placed&&jsx(home.Room,{time:stage.time,effect:weather,t,wide:w>h,laid:!!table,pick:[...String(stage.place??'')].reduce((n,c)=>n+c.charCodeAt(0),0)%3}):jsx(Environment,{effect:weather}),
     stage.time==='night'&&stage.environment!=='room'&&nightSky(),
-    Own?['room','school'].includes(stage.environment)&&decor('room',environmentLook):painted&&stage.environment==='school'?null:stage.environment!=='village'||soft||variant?decor(stage.environment,environmentLook):decor('village',environmentLook),
+    Own?['room','school'].includes(stage.environment)&&decor('room',environmentLook):painted&&stage.environment==='school'?null:decor(stage.environment,environmentLook),
     // The project's own design of this location stands behind everything placed in it.
     placed&&jsx(Props,{models:designs.models.map(m=>m.id===stage.place?{...m,shapes:dressPlace(table&&surface?withoutTable(m.shapes,surface):m.shapes,where,painted,home?.finish?.(stage,kind==='home',tiled(m.name)))}:m),props:[{model:stage.place,x:0,y:0,scale:1,place:true}],t,duration:seconds,poses}),
     home?.Air&&(indoors||stage.environment!=='stage'||placed)&&jsx(home.Air,{inside:indoors,time:stage.time,effect:weather,t:stage.life==='still'?0:t}),
@@ -348,13 +338,12 @@ export function buildStage(stage,designs,style,t,seconds,cues,w,h,figures=false,
     behindCast()&&treated(environmentLook,behindCast()),
     poses.map(pose=>pose.actor.id!==over?.id&&seatOf(pose)),
     people,
-comicElements(stage.comic,faces,t,style),
+comicElements(stage.comic,faces,t),
     over&&treated(actorLook,jsx(Shoulder,{view:{x,y,zoom},w,h,color:over.color,side:over.x<=(actors.find(a=>a.id===framed.focus)?.x??0)?-1:1})),
     objects.map(({object,model,pose},n)=>objectElements(object,model,pose,n))));
   const wind=['rain','storm','wind','snow','leaves'].includes(stage.effect)?1:0;
-  // A few settings give the sky colour directly, so it is tinted here as well.
   // When checking: where each face is, with the drawing of that person alone, to see that nothing hides it.
-  return {...(checking?{faces:faces.flatMap((f,i)=>people[i]?[{...f,nodes:()=>resolve(people[i]).nodes}]:[])}:{}),view:{x,y,zoom,background:soft?daylight(stage.time,style,artTreatment(style,'environment')).color(background):background},nodes:ambientNodes(nodes,t,{life:stage.life,wind,seed:actors.length},{x,y,zoom})};
+  return {...(checking?{faces:faces.flatMap((f,i)=>people[i]?[{...f,nodes:()=>resolve(people[i]).nodes}]:[])}:{}),view:{x,y,zoom,background},nodes:ambientNodes(nodes,t,{life:stage.life,wind,seed:actors.length},{x,y,zoom})};
 }
 /** The project's own drawing of this shot's location, for the 3D world to stand up as the back of its set; null when there is none. */
 export function placeOf(stage,designs,style){

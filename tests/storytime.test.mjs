@@ -20,9 +20,9 @@ const cup={model:'cup',x:0,y:0,scale:1,front:true,motion:'none'};
 const table=out=>flatten(out.nodes).find(({z,n})=>n.kind==='art'&&Math.abs(z-1.55)<1e-6);
 
 test('it is a style of its own whose people come from the story',()=>{
-  assert.ok(styles.includes(storytime));assert.ok(drawsPeople(storytime));assert.ok(drawsPeople('Storybook Cartoon'));assert.equal(drawsPeople('Bold Line Stickman'),false);
+  assert.ok(styles.includes(storytime));assert.ok(drawsPeople(storytime));assert.equal(drawsPeople('plain'),false);
   assert.ok(needsPaint(build(stage()).nodes));
-  assert.equal(needsPaint(buildStage(stage(),designs,'Bold Line Stickman',1,8,[],720,1280).nodes),false);
+  assert.equal(needsPaint(buildStage(stage(),designs,'plain',1,8,[],720,1280).nodes),false);
 });
 test('every action, feeling, hairstyle and view draws with real numbers',()=>{
   for(const kind of actionKinds.filter(k=>!['custom','drive','sail','path','fly','jump','lie'].includes(k)))for(const t of [0,.7,1.9]){
@@ -57,10 +57,10 @@ test('a designed place gives up its own table, and nothing else',()=>{
   const r=(...points)=>({type:'rect',color:'#885522',points}),top=r(-3,1.2,3,1.5),leg=r(-2.8,0,-2.6,1.2),leg2=r(2.6,0,2.8,1.2),face=r(-2.7,1.5,2.7,1.9),stove=r(4,0,5.5,2),frame=r(-1,3,1,4);
   const shapes=[top,leg,leg2,face,stove,frame];assert.deepEqual(withoutTable(shapes,surfaceOf(shapes)),[stove,frame]);
 });
-test('the picture always drifts, never jumps, and the other styles hold still as before',()=>{
+test('the picture always drifts, never jumps, and the plain figure holds still',()=>{
   const zooms=[0,2,4,6,8].map(t=>build(stage(),t).view);
   for(let i=1;i<5;i++){assert.ok(zooms[i].zoom>zooms[i-1].zoom);assert.notEqual(zooms[i].x,zooms[i-1].x);assert.ok(Math.abs(zooms[i].x-zooms[i-1].x)<.2);}
-  const still=[0,1].map(t=>buildStage(stage(),designs,'Bold Line Stickman',t,3,[],720,1280).view.x);assert.equal(still[0],still[1]);
+  const still=[0,1].map(t=>buildStage(stage(),designs,'plain',t,3,[],720,1280).view.x);assert.equal(still[0],still[1]);
 });
 test('notebook, calendar and call are checked like every other insert',()=>{
   const at=(o,seconds=8)=>validateInserts([{presentation:'fullFrame',purpose:'x',start:0,duration:6,...o}],{seconds})[0];
@@ -78,7 +78,7 @@ test('flash to white burns the old picture out and the new one in',()=>{
   assert.deepEqual(drawn(0,{}),['old',0]);assert.deepEqual(drawn(.35,{}),[1]);assert.deepEqual(drawn(0,null),[1]);assert.deepEqual(drawn(1,{}),[]);assert.ok(drawn(.9,{})[0]<.2);
 });
 test('captions come with the style, in capitals, and a saved style wins',()=>{
-  assert.deepEqual(captionsOfStyle('Bold Line Stickman'),[]);
+  assert.deepEqual(captionsOfStyle('plain'),[]);
   const look=resolveCaptionLook([...captionsOfStyle(storytime)]);assert.deepEqual([look.preset,look.mode,look.position],['storytime','phrase',.39]);
   assert.equal(resolveCaptionLook([...captionsOfStyle(storytime),{preset:'classic',position:'bottom'}]).preset,'classic');
   const said=[],ctx={save(){},restore(){},measureText:()=>({width:10}),fillRect(){},strokeText(){},fillText:(s,x,y)=>said.push([s,Math.round(y)])};
