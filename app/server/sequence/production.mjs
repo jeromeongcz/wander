@@ -2364,7 +2364,7 @@ export function createSequenceProduction({store,creative,imagegen,publish,media,
         const boundArtwork=activeArtwork
           .map(row=>[row.fingerprint,loaded.bindings.get(row.fingerprint)?.original_id??null]);
         const motionBasis=compiled.stick||q.sequences.some(seq=>seq.fullFrame)?hash(['shot-motion-review-v1',loaded.project.format,compiled.fps,compiled.seconds,
-          boundArtwork,compiled.layers,compiled.camera,compiled.effects,q.motionIntents??[],q.sequences.filter(seq=>seq.method!=='audio').map(seq=>[seq.id,seq.start,seq.end,seq.poses]),...(compiled.sourceVideo||compiled.sourceIntervals?.length?[{sourceVideo:compiled.sourceVideo,sourceIntervals:compiled.sourceIntervals}]:[]),...(compiled.stick?[compiled.stick]:[])]):null;
+          boundArtwork,compiled.layers,compiled.camera,compiled.effects,q.motionIntents??[],q.sequences.filter(seq=>seq.method!=='audio').map(seq=>[seq.id,seq.start,seq.end,seq.poses]),...(compiled.sourceVideo||compiled.sourceIntervals?.length?[{sourceVideo:compiled.sourceVideo,sourceIntervals:compiled.sourceIntervals}]:[]),...(compiled.stick?[noTable(compiled.stick)]:[])]):null;
         const saved=prior.get(q.id);
         return {id:q.id,sceneId:q.sceneId,approved:saved?.fingerprint===fingerprint&&(saved.motion_basis==null||saved.motion_basis===motionBasis),ready:true,fingerprint,motionBasis,
           motionReviewed:!!motionBasis&&reviews.get(q.id)===motionBasis,scenePlanApproved:scenePlanApproved(creativeState.draft,q.sceneId)};

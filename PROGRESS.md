@@ -1,3 +1,7 @@
+## 2026-12-26: Approved shots stay approved after an update (merged 2026-12-26)
+
+- After "Every place looks different", shots that had not changed showed as not approved, because one of the two approval checks looked at which table the app draws. Both checks leave the table out now, so the saved approvals count again.
+
 ## 2026-12-26: A wooden table in kitchens drawn from a picture (merged 2026-12-26)
 
 - The table with the flowered cloth looked like a box without legs in 3D. A kitchen or dining place drawn from a picture the user chose now gets bare wooden boards on four square legs, in the painted styles. It is a bit higher than the other tables, and what lies on it and the hands that work there go up with it. All other places keep their table.
