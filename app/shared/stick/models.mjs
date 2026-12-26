@@ -58,7 +58,7 @@ export function cleanModels(input){
   if(!shapes.length)return [];
   const parts=list(m.parts,8).flatMap(p=>{const moving=cleanShapes(p?.shapes),pivot=list(p?.pivot,2);return moving.length&&pivot.length===2&&spins.includes(p.spin)?[{shapes:around(moving,pivot.map(n=>clamp(n,-20,20,0))),pivot:pivot.map(n=>clamp(n,-20,20,0)),spin:p.spin}]:[]});
   const seats=list(m.seats,6).filter(s=>Array.isArray(s)&&s.length===2&&s.every(Number.isFinite)).map(s=>s.map(n=>clamp(n,-20,20,0)));
-  seen.add(id);return [{id,name:name(m.name)||id,shapes,...(objectCategories.includes(m.category)?{category:m.category}:{}),...(realSizes.includes(m.size)?{size:m.size}:{}),...(parts.length?{parts}:{}),...(seats.length?{seats}:{})}];
+  seen.add(id);return [{id,name:name(m.name)||id,shapes,...(objectCategories.includes(m.category)?{category:m.category}:{}),...(realSizes.includes(m.size)?{size:m.size}:{}),...(parts.length?{parts}:{}),...(seats.length?{seats}:{}),...(m.photo===true?{photo:true}:{})}];
  });
 }
 export const propMotions=['none','bob','sway','move','flicker','appear'];

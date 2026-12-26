@@ -3,7 +3,8 @@ import assert from 'node:assert/strict';
 import {existsSync,readFileSync} from 'node:fs';
 import test from 'node:test';
 import {drawFromPhoto} from '../app/server/creative/reference-photos.mjs';
-import {compileStickDesigns,soften,stickDesignPrompt,stickDesignSchema} from '../app/server/creative/stick-design.mjs';
+import {compileStickDesigns,fillRows,soften,stickDesignPrompt,stickDesignSchema} from '../app/server/creative/stick-design.mjs';
+import {buildStage} from '../app/shared/stick/build.mjs';
 import {fakePhotoSites,jpeg} from './helpers/fake-photo-sites.mjs';
 import {stickAdapter,stickProject} from './helpers/stick-project.mjs';
 
@@ -44,7 +45,7 @@ const draft={characters:[],environments:[],props:[{id:'p1',name:'Pritong manok',
 const shape=color=>({type:'rect',color,points:[0,0,1,1],width:0,glow:false}),answer=color=>({characters:[],effects:[],models:[{id:'p1',name:'x',category:'object',size:'table',ready:'Fried chicken',shapes:[shape(color)],parts:[],seats:[]}]});
 test('the AI gets the photo, then its own drawing beside it once',async()=>{
   const asked=[],files=[],notes=[],design={ids:['p1'],instruction:'a drumstick',fresh:true,photo:'x'};
-  const run=(draw,failed=()=>{})=>drawFromPhoto({photo:{bytes:jpeg,mime:'image/jpeg'},draw,notes,failed,update:()=>{},signal:new AbortController().signal,prompt:stickDesignPrompt(draft,design),checkPrompt:d=>stickDesignPrompt(d,{...design,check:true}),
+  const run=(draw,failed=()=>{})=>drawFromPhoto({photo:{bytes:jpeg,mime:'image/jpeg'},draw,notes,failed,update:()=>{},signal:new AbortController().signal,prompt:stickDesignPrompt(draft,design),checkPrompt:made=>stickDesignPrompt(draft,{...design,check:made}),
     compile:raw=>compileStickDesigns(raw,draft,['p1'],[],design),ask:async(prompt,images)=>{asked.push([prompt,images.map(i=>readFileSync(i.path))]);files.push(...images.map(i=>i.path));return {result:answer(asked.length===1?'#aa5511':'#cc7722'),usage:{input:10,output:5,reasoning:null}};}});
   const done=await run(async d=>{assert.equal(d.stickDesigns.models[0].shapes[0].color,'#aa5511','the photo is drawn, not the ready-made chicken');return Buffer.from('drawn');});
   assert.equal(done.result.models[0].shapes[0].color,'#cc7722');assert.deepEqual(done.usage,{input:20,output:10,reasoning:null});
@@ -65,4 +66,23 @@ test('a path traced from a photo is rounded, and what has sharp corners is not',
   assert.ok([[0,0],[3,0],[3,3],[0,3]].every(([x,y])=>corners.some((v,i)=>i%2===0&&v===x&&corners[i+1]===y)));assert.ok(Math.max(...corners)<=3&&Math.min(...corners)>=0,'a square stays a square');
   const house={type:'polygon',points:[0,0,2,0,4,0,4,3,2,5,0,3,0,1.5]};assert.ok(soften(house).points.join().includes('4,3,'));for(let i=0,p=soften(house).points;i<p.length;i+=2)assert.ok(p[i]>=0&&p[i]<=4&&p[i+1]<=5,'the walls and roof of a house stay straight');
   for(const same of [{type:'polygon',points:[0,0,2,0,1,2]},{type:'rect',points:[0,0,1,1]},{type:'ellipse',points:[0,0,1,1]}])assert.equal(soften(same),same);
+});
+
+test('a full shelf is one bottle and how many there are',()=>{
+  const bottle=[{type:'rect',color:'#ff0000',points:[0,5,.2,5.5]},{type:'ellipse',color:'#ffffff',points:[.1,5.6,.05,.05]}],row={shapes:bottle,across:3,down:2,stepX:.3,stepY:1,colors:['#ff0000','#00ff00']},made=fillRows([row]);
+  assert.deepEqual([made.length,made[2].points,made[2].color,made[3].points,made[3].color,made[6].points],[12,[.3,5,.5,5.5],'#00ff00',[.4,5.6,.05,.05],'#ffffff',[0,4,.2,4.5]]);
+  assert.deepEqual(fillRows([{...row,stepY:-1}]),made,'a step down may be given as a negative number');
+  assert.ok(fillRows([{...row,shapes:bottle.map(s=>({...s,ambient:'sway'}))}]).every(s=>s.ambient==='none'),'a label stays on its bottle');
+  const put=fillRows([{...row,x:2,y:7}]);assert.deepEqual([put[0].points,put[1].points,put[11].points],[[2,6.35,2.2,6.85],[2.1,6.95,.05,.05],[2.7,5.95,.05,.05]],'its left side and top go where the row starts');
+  assert.deepEqual([fillRows(undefined),fillRows([null,{shapes:'x'}])],[[],[]]);assert.ok(fillRows(Array(30).fill({...row,across:9e9,down:9e9})).length<=600);
+  const given={characters:[],effects:[],models:[{...answer('#aa5511').models[0],rows:[row]}]},before=structuredClone(given);compileStickDesigns(given,draft,['p1'],[],{photo:'x'});assert.deepEqual(given,before,'the answer is left as it was given');
+  const kept=compileStickDesigns(given,draft,['p1'],[],{photo:'x'});assert.equal(kept.stickDesigns.models[0].shapes.length,13);assert.equal(kept.stickDesigns.models[0].rows,undefined);
+  assert.ok(stickDesignSchema(['p1'],true).properties.models.items.properties.rows);assert.equal(stickDesignSchema(['p1']).properties.models.items.properties.rows,undefined);
+});
+
+test('a place from a photo keeps its own counter, and other places still get the painted one',()=>{
+  const plan={...draft,props:[],environments:[{name:'Sari-sari store',identity:{id:'e1',fields:{}}}]},rect=(color,...points)=>({type:'rect',color,points,width:0,glow:false}),shapes=[rect('#ddccaa',-20,0,20,18),rect('#888888',-20,-12,20,0),rect('#77bbdd',-3,1.5,3,1.75),rect('#223344',-2.8,.1,2.8,1.4)];
+  const made=photo=>compileStickDesigns({characters:[],effects:[],models:[{id:'place-e1',name:'x',category:'object',size:'big',ready:'none',shapes,parts:[],seats:[]}]},plan,['place-e1'],[],{style:'Cinematic Cartoon',...(photo?{photo}:{})}).stickDesigns;
+  const tables=designs=>JSON.stringify(buildStage({environment:'stage',place:'place-e1',effect:'none',camera:'static',actors:[],actions:[],props:[],objects:[],comic:[]},designs,'Cinematic Cartoon',1,4,[],720,1280).nodes);
+  assert.equal(made('x').models[0].photo,true);assert.equal(made().models[0].photo,undefined);assert.notEqual(tables(made('x')),tables({...made('x'),models:made('x').models.map(({photo,...m})=>m)}));
 });
