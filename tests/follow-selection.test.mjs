@@ -25,7 +25,7 @@ test('going back to a stickman style drops the cartoon words; shot directions gi
 });
 test('the 3D world is stated only while one is on',()=>{
   const p='Design it.\n{}';assert.match(followSelection(p,{...cartoon,world3d:'Paper Model 3D'}),/Paper Model 3D.*solid/);
-  assert.match(followSelection(p,{...cartoon,world3d:'Neon Silhouette 3D'}),/always uses its own set/);assert.doesNotMatch(followSelection(p,cartoon),/3D world/);
+  assert.match(followSelection(p,{...cartoon,world3d:'Neon Silhouette 3D'}),/3D world "Graphic Novel 3D"/,'a removed world is the default one');assert.doesNotMatch(followSelection(p,cartoon),/3D world/);
 });
 test('through the server: after a switch, designing a reference and planning a scene again are asked for in the new style and world',async t=>{
   const asked=[],f=await stickProject(t,{onPrompt:p=>asked.push(p)}),path=`/projects/${f.id}/creative/`;

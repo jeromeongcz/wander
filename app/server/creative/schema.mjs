@@ -43,8 +43,8 @@ export function settingsInput(value){
   if(v.motionPlanning!==undefined&&!validMotionPlanning(v.motionPlanning))throw bad('Invalid Motion & Animation settings. Use version 1 and the listed planning options.');
   const visual=migrateVisualConfig(v);
   if(v.renderingStyle!==undefined&&typeof v.renderingStyle!=='string')throw bad('Invalid rendering style.');
-  // The 3D world is stored by look name; absent or null means Off, so older projects need no change.
-  if(v.world3d!=null&&v.world3d!==''&&(typeof v.world3d!=='string'||!knownWorld(v.world3d)))throw bad('Unknown 3D world. Choose Off or one of the listed looks by name.');
+  // The 3D world is stored by look name; absent or null means a project from before 3D, which needs no change.
+  if(v.world3d!=null&&v.world3d!==''&&(typeof v.world3d!=='string'||!knownWorld(v.world3d)))throw bad('Unknown 3D world. Choose one of the listed looks by name.');
   const g=visual.generation;
   for(const k of ['characterConsistency','environmentConsistency','frameContinuity','approveOpeningFrameFirst','inspection'])if(typeof g[k]!=='boolean')throw bad('Invalid generation preference '+k);
   for(const [k,allowed] of Object.entries({productionMode:['guided','fast'],poseGuidance:['auto','off'],referenceGeneration:['auto','manual'],quality:['project','Draft','Cinematic','Premium'],seedMode:['auto','sequence','manual']}))if(!allowed.includes(g[k]))throw bad('Invalid generation preference '+k);

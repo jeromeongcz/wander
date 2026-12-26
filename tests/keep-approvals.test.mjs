@@ -8,7 +8,7 @@ import {stickProject} from './helpers/stick-project.mjs';
 test('a new artwork style or 3D world keeps every approval, up to the whole video',async t=>{
   const f=await stickProject(t,{shots:2}),base=`/projects/${f.id}/sequences`;await f.compose();
   const before=(await f.ok(base)).approvals;assert.ok(before.visuals&&before.compose);
-  for(const change of [{renderingStyle:storytime},{world3d:'Sculpted Line 3D'},{world3d:null}]){
+  for(const change of [{renderingStyle:storytime},{world3d:'Sculpted Line 3D'},{world3d:'Woodcut 3D'}]){
     const said=await f.ok(base+'/artwork-style',change),now=(await f.ok(base)).approvals;
     assert.match(said.message,/approvals are kept/);
     assert.ok(now.visuals&&now.compose,JSON.stringify([change,now]));

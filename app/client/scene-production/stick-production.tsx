@@ -102,7 +102,7 @@ export function StickProduction({production,references}:{production:Production;r
       </header>
       <div className="stage-fields" role="group" aria-label="How it is drawn">
         <label>Artwork style<select value={sheet.renderingStyle??renderingStyles[0]} disabled={!!work||!online} onChange={e=>void act('Changing the artwork style','/artwork-style',{renderingStyle:e.target.value})}>{renderingStyles.map(name=><option key={name}>{name}</option>)}</select></label>
-        <label>3D world<select value={sheet.world3d??''} disabled={!!work||!online} onChange={e=>void act('Changing the 3D world','/artwork-style',{world3d:e.target.value||null})}><option value="">Off</option>{worlds.map(l=><option key={l.id}>{l.name}</option>)}</select></label>
+        <label>3D world<select value={sheet.world3d??''} disabled={!!work||!online} onChange={e=>void act('Changing the 3D world','/artwork-style',{world3d:e.target.value})}>{!sheet.world3d&&<option value="" disabled>Not chosen (no 3D)</option>}{worlds.map(l=><option key={l.id}>{l.name}</option>)}</select></label>
       </div>
       <small className="muted">Changing these redraws every shot. Nothing is planned or recorded again, and your approvals are kept.</small>
       <div className="seq-views" role="group" aria-label="Production workspaces">{stickTabs.map(item=><button type="button" key={item} aria-pressed={tab===item} onClick={()=>setTab(item)}>{item}</button>)}</div>

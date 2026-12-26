@@ -27,4 +27,4 @@ function picture(style:string,world3d:string|null,place:typeof home){
 /** A style's sample picture, drawn by the same renderer as the videos: two people at a table at home. Empty where WebGL is unavailable. */
 export const styleThumbnail=(style:string)=>picture(style,null,home);
 /** A 3D world's sample picture, with people in the chosen style, on a street that shows the most of the world. */
-export const worldThumbnail=(style:string,world3d:string|null)=>picture(style,world3d,street);
+export const worldThumbnail=(style:string,world3d:string)=>picture(style,world3d,street);

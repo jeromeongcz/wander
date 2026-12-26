@@ -6,10 +6,9 @@ import {room}from './room.mjs';
 import {forest}from './forest.mjs';
 import {school}from './school.mjs';
 import {stage}from './stage.mjs';
-import {street}from './street.mjs';
-import {applyLook,applyLayers,gradeColor}from '../look-apply.mjs';
+import {applyLook,applyLayers}from '../look-apply.mjs';
 
-export const sets={village,room,forest,school,stage,street};
+export const sets={village,room,forest,school,stage};
 /** Light and colour by time of day: they change the light, never the layout. */
 export const daylight={
   morning:{tint:'#fff0e0',bg:'#cfe6ea',fog:'#e4eee8',sky:'#fff1d6',ground:'#86a8a0',key:'#ffe3b0',keyK:1.9,rim:'#bfe0ff',pos:[-8,8,9]},
@@ -19,7 +18,6 @@ export const daylight={
 };
 export function buildSet(scene,{environment='village',time='day',look,place=null}){
   useLook(look);
-  environment=look.forceSet??environment;time=look.forceTime??time;
   const dl=daylight[time]??daylight.day;
   scene.background=new THREE.Color(dl.bg);scene.fog=new THREE.Fog(dl.fog,34,95);
   if(!place&&(environment==='village'||environment==='forest'||environment==='school')){const s=sky(time),c=clouds();c.traverse(o=>{if(o.isMesh&&o.material.color)o.material.color.set(dl.tint);});scene.add(s,c);}
@@ -31,9 +29,5 @@ export function buildSet(scene,{environment='village',time='day',look,place=null
   scene.add(new THREE.HemisphereLight(dl.sky,dl.ground,look.fill*(time==='night'?.4:1)));
   const key=new THREE.DirectionalLight(dl.key,dl.keyK*look.key/2.2);key.position.set(...dl.pos);key.castShadow=true;key.shadow.mapSize.set(2048,2048);
   Object.assign(key.shadow.camera,{left:-16,right:16,top:16,bottom:-16,near:1,far:50});key.shadow.radius=look.shadowRadius;key.shadow.bias=-.0003;key.shadow.normalBias=.03;scene.add(key);
-  const [a,b]=look.lights??['#bfe0ff'];
-  const rim=new THREE.DirectionalLight(a,look.lights?3:1.2);rim.position.set(-7,6,-9);scene.add(rim);
-  if(b){const second=new THREE.DirectionalLight(b,3);second.position.set(8,5,-8);scene.add(second);}
-  // A grey look is lit in grey, or the lights would put colour back.
-  if(look.grade?.gray)scene.traverse(o=>{if(o.isLight){gradeColor(o.color,{gray:look.grade.gray});if(o.groundColor)gradeColor(o.groundColor,{gray:look.grade.gray});}});
+  const rim=new THREE.DirectionalLight('#bfe0ff',1.2);rim.position.set(-7,6,-9);scene.add(rim);
 }

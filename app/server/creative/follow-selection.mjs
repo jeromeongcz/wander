@@ -32,7 +32,7 @@ function walk(value,selected){
 export function worldDirective(config){
   const world=worldOf(config?.world3d);
   return world?`Scenery chosen by the user (authoritative): the 3D world "${world.name}". People stay flat drawn figures standing in real 3D scenery. `+
-    (world.forceSet?'This world always uses its own set, a neon street at night. ':'A place is built as solid scenery from its shapes: draw each piece of furniture, tree or building as its own group of closed shapes, standing on y 0, complete with every leg, and apart from the others; hang windows, pictures, shelves and lamps on the wall without touching the furniture; give lamps a glow shape, because they light the room. ')+'\n':'';
+    'A place is built as solid scenery from its shapes: draw each piece of furniture, tree or building as its own group of closed shapes, standing on y 0, complete with every leg, and apart from the others; hang windows, pictures, shelves and lamps on the wall without touching the furniture; give lamps a glow shape, because they light the room. \n':'';
 }
 /** What is sent to the provider in place of `prompt`. With nothing to correct and no 3D world it is the same text. */
 export function followSelection(prompt,config){
