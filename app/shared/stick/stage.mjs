@@ -1,6 +1,7 @@
 /** What an AI may put on a stage, and the check that it did. Data only; anything impossible is refused by name. */
 import {chatApps} from './chat-apps.mjs';
 import {phoneSides} from './phone-sides.mjs';
+import {objectViews} from './moves.mjs';
 import {objectMoves} from './moves.mjs';
 import {validateInserts,readability} from './inserts.mjs';
 import {transitionKinds} from './transitions.mjs';
@@ -36,7 +37,7 @@ export const stageSchema=object({
     direction:optional(choice(['left','right'])),camera:optional(choice(choices.camera)),shot:optional(choice(choices.shot)),movement:optional(string),intensity:optional(number),with:optional(string),object:optional(string),at:optional(string),
     distance:optional(number),points:optional(array(array(number))),spin:optional(boolean),targetDepth:optional(number)})),
   props:array(object({model:string,x:number,y:number,scale:number,front:boolean,motion:choice(['none','bob','sway','move','flicker','appear']),holder:optional(string),side:optional(choice(phoneSides)),depth:optional(number)})),
-  objects:array(object({id:string,model:string,x:number,y:number,scale:number,face:number,riders:array(object({actor:string,seat:number})),depth:optional(number)})),
+  objects:array(object({id:string,model:string,x:number,y:number,scale:number,face:number,view:optional(choice(objectViews)),riders:array(object({actor:string,seat:number})),depth:optional(number)})),
   comic:array(object({kind:choice(comicKinds),subject:optional(string),start:number,duration:number})),
   crowd:optional(object({count:number,activity:choice(['stand','walk','cheer'])})),
   view3d:optional(object({angle:optional(number),height:optional(number),distance:optional(number),fov:optional(number)})),
@@ -87,7 +88,7 @@ export function validateStage(raw,{characterIds=[],characterTypes={},categories,
     if(typeof o.id!=='string'||!o.id||cast.has(o.id))fail('every object needs its own id.');
     if(modelIds&&!modelIds.includes(o.model))fail(`unknown object design "${o.model}".`);
     if(o.depth!==undefined)depth(o.depth,`object ${o.id}`);
-    return {id:o.id,model:String(o.model),...(o.depth!==undefined?{depth:o.depth}:{}),x:within(o.x,-12,12,0),y:within(o.y,-4,12,0),scale:within(o.scale,.1,4,1),face:o.face<0?-1:1,
+    return {id:o.id,model:String(o.model),...(o.depth!==undefined?{depth:o.depth}:{}),x:within(o.x,-12,12,0),y:within(o.y,-4,12,0),scale:within(o.scale,.1,4,1),face:o.face<0?-1:1,...(objectViews.includes(o.view)?{view:o.view}:{}),
       riders:list(o.riders).filter(r=>cast.has(r.actor)).map(r=>({actor:r.actor,seat:Math.round(within(r.seat,0,5,0))}))};
   });
   const objects=new Map(out.objects.map(o=>[o.id,o]));

@@ -41,9 +41,11 @@ export function cutoutsFor(stick,seconds,time,h,{figureFps=FIGURE_FPS,solidFor=(
     const holder=thing.holder&&held.get(thing.holder),lies=thing.depth??((thing.rest?.front??thing.front)?-.4:.5),
       near=id=>depthAt(layout,id,time)-.05,inHand=holder&&(thing.passing?mix(near(holder.id),near(thing.passing.with),thing.passing.k):near(holder.id)),planned=holder?mix(inHand,lies,thing.rest?.k??0):lies,
       // A seat stands behind whoever sits on it, or it would hide their legs like a table.
-      depth=Math.max(planned,...(thing.sitters??[]).map(id=>depthAt(layout,id,seconds)+.1)),zoom=CUT.zoom*q*.6,w=Math.round(THING.width*zoom),hh=Math.round(THING.height*zoom);
-    things.push({id:thing.id,thing:thing.model,position:[thing.x*S,0,layout.streetZ-depth],width:THING.width*S,height:THING.height*S,foot:THING.foot*S,
-      key:[style,'thing',w,thing.key].join('|'),picture:{w,h:hh,zoom,centerY:THING.centerY,nodes:thing.nodes}});
+      depth=Math.max(planned,...(thing.sitters??[]).map(id=>depthAt(layout,id,seconds)+.1)),zoom=CUT.zoom*q*.6,
+      // Whoever sits high on a vehicle is in its picture, with the head above it, and a long one is in it from end to end.
+      tall=thing.aboard?THING.height*1.4:THING.height,long=Math.max(THING.width,(thing.half??0)*2),w=Math.round(long*zoom),hh=Math.round(tall*zoom);
+    things.push({id:thing.id,thing:thing.model,position:[thing.x*S,0,layout.streetZ-depth],width:long*S,height:tall*S,foot:THING.foot*S,
+      key:[style,'thing',w,thing.key].join('|'),picture:{w,h:hh,zoom,centerY:THING.centerY+(tall-THING.height)/2,nodes:thing.nodes}});
   }
   cutouts.unshift(...things);
   if(live.crowd){
@@ -55,7 +57,7 @@ export function cutoutsFor(stick,seconds,time,h,{figureFps=FIGURE_FPS,solidFor=(
       picture:{w:Math.round(CROWD.width*zoom),h:Math.round(CROWD.height*zoom),zoom,centerY:CROWD.centerY,nodes:crowd.nodes},
     });
   }
-  const figs=live.figures.map(f=>({id:f.id,x:f.x*S,z:layout.streetZ-depthAt(layout,f.id,time)}));
+  const figs=live.stands.map(f=>({id:f.id,x:f.x*S,z:layout.streetZ-depthAt(layout,f.id,time)}));
   return {layout,cutouts,things:things.map(t=>t.thing),actors:figs,solids};
 }
 

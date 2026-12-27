@@ -197,7 +197,7 @@ export function compileStickDesigns(result,draft,ids,notes=[],{instruction='',fr
   const answer={...decodePlan(result)};
   const targets=chosen(draft,ids);
   if(Array.isArray(answer?.models)&&photo)answer.models=answer.models.map(m=>({...m,photo:targets.models.some(t=>t.id===m?.id&&t.use==='place'),shapes:[...(Array.isArray(m?.shapes)?m.shapes:[]),...fillRows(m?.rows)]}));
-  if(Array.isArray(answer?.models)&&!photo)answer.models=answer.models.map(m=>{const own=readyThings.find(x=>x.name===m?.ready);return own?{...m,shapes:own.shapes,size:own.size,category:own.category,parts:[],seats:[]}:m;});
+  if(Array.isArray(answer?.models)&&!photo)answer.models=answer.models.map(m=>{const own=readyThings.find(x=>x.name===m?.ready);if(!own)return m;const {words:_words,name:_name,...thing}=own;return {...m,parts:[],seats:[],...thing};});
   // In these styles the app draws a person's head itself, so an answer may leave it out. A plain one keeps the design usable in every style.
   const raw=drawsPeople(style)&&Array.isArray(answer?.characters)?{...answer,characters:answer.characters.map(c=>c?.type==='human'&&!c.head?.length?{...c,head:[{type:'ellipse',color:c.skin,points:[0,0,1,1],width:.02,glow:false}]}:c)}:answer;
   const clean=cleanDesigns({characters:raw?.characters,models:raw?.models,

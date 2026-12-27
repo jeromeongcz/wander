@@ -171,6 +171,16 @@ test('a bench of one slanting board looks into the room, a level one at us',()=>
   assert.equal(of(.8).face,'right');assert.ok(of(.8).to[1]-of(.8).from[1]>.5);assert.equal(of(0).face,'front');assert.equal(of(0).from[1],of(0).to[1]);
 });
 const drawnBy=(v,looks)=>({characters:[],models:[{...flat,views:[v]}],movements:[],effects:[],approved:{},looks:Object.fromEntries(Object.entries(looks).map(([id,name])=>[id,firstReady+readyLooks.findIndex(l=>l.name===name&&l.sheet==='Storybook characters')])),cast:Object.keys(looks)});
+test('in a jeepney people fill the benches along both sides, get no added chairs, and only whoever is put there drives',()=>{
+  const seat=(id,name,kind,face,from,to,capacity)=>({id,name,kind,face,from,to,foot:[(from[0]+to[0])/2,(from[1]+to[1])/2-1],capacity,surface:[from,to,[to[0],to[1]+.1]],sure:1,state:'approved',hand:true});
+  const jeep={...view,aspect:1.09,eye:6.4,people:1.4,walls:[],items:view.items.filter(i=>i.on!=='floor'),use:{seats:[seat('left','Bench on the left','bench','right',[-3.2,2.1],[-.8,5],4),seat('right','Bench on the right','bench','left',[.8,5],[3.2,2.1],4),seat('wheel',"Driver's seat",'chair','front',[-3.9,.3],[-3.9,.3],1)],tables:[],things:[]}};
+  const ids=['a','b','c','d','e','f'],people=ids.map((id,i)=>({id,child:i===2,from:-3+i*1.2})),on=(taken)=>ids.map(id=>taken.get(id)?.seat),shot=stage({actors:ids.map((id,i)=>actor(id,-3+i*1.2,i===2?.75:1)),actions:ids.map(sit)});
+  const all=assign(shot,jeep,people),driven=assign({...shot,matchView:{sit:{a:{seat:'wheel',n:0}}}},jeep,people);
+  assert.deepEqual(on(all.taken).sort(),['left','left','left','right','right','right']);assert.deepEqual(all.problems,[]);
+  assert.equal(driven.taken.get('a').seat,'wheel');assert.ok(!on(driven.taken).slice(1).includes('wheel'));
+  assert.deepEqual(viewOf(shot,{models:[{id:'place-dining',views:[jeep]}]}).items.filter(i=>/^side-chair/.test(i.id)),[]);
+});
+
 test('a full sofa gets a chair at its side for the third person and one at the other side for the fourth; the saved room stays as it was',async()=>{
   const sala=designs(JSON.parse(await readFile(new URL('./fixtures/sala-view.json',import.meta.url),'utf8'))).models[0].views[0],d={models:[{...flat,views:[sala]}]},before=JSON.stringify(sala);
   const of=(n,sitters=n)=>{const actors=['dad','mom','lola','lolo'].slice(0,n).map((id,i)=>actor(id,i*2-3)),s=stage({actors,actions:actors.slice(0,sitters).map(a=>sit(a.id)),matchView:{view:sala.id}}),v=viewOf(s,d),all=standsOf(s,v,8);return {v,seats:actors.map(a=>all.get(a.id).place?.seat??null),chairs:v.use.seats.filter(q=>q.added)};},sofa=sala.use.seats.find(s=>s.kind==='bench').id,count=(l,id)=>l.filter(x=>x===id).length;

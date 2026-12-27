@@ -8,7 +8,7 @@ export function drawReference(context:CanvasRenderingContext2D,width:number,heig
   const plan=action&&actionPlan(action,id,turn??{face:1},moment??0);
   const stage={environment:'stage',...setting,effect:kind==='effect'?id:setting?.effect??'none',camera:'static',
     actors:kind==='character'?[{id,x:0,face:1,scale:(designs as {people?:Record<string,{child?:boolean}>}).people?.[id]?.child?.8:1,color:'#d5a64e',...turn,...(plan?{face:plan.face,x:plan.x}:{})}]:[],...(plan?{actions:plan.actions}:{}),
-    objects:kind==='object'?[{id:'preview',model:id,x:0,y:0,scale:1,face:1}]:[],
+    objects:kind==='object'?[{id:'preview',model:id,x:0,y:0,scale:1,face:1,...turn}]:[],
     ...(kind==='place'?{place:id}:{})};
   const table=(designs as {tables?:Map<string,object>}).tables?.get(id);
   drawStage(context,width,height,{seconds:plan?WATCH:4,stick:{stage,designs:table?{...designs,table}:designs,style}} as unknown as Parameters<typeof drawStage>[3],
