@@ -42,7 +42,8 @@ export function MediaLibrary({projects,artwork}:{projects:{id:string;title:strin
   // The person in the popup: which card, from which side, what they do, and the hairstyle chosen for them.
   const [open,setOpen]=useState<(Choice&{side:Side;action?:CharacterAction;hair:number;asked?:boolean})|null>(null);
   useEffect(()=>{void request<LibraryDesign[]>('/stick-library').then(setSaved,()=>setError('Your saved designs could not be read.'));},[]);
-  useEffect(()=>{if(open)document.querySelector('.person-hair [aria-pressed=true]')?.scrollIntoView({block:'nearest',inline:'center'});},[!!open]);
+  // Only the row moves to the chosen hairstyle: the popup itself opens at the top, on the person.
+  useEffect(()=>{const chosen=open&&document.querySelector<HTMLElement>('.person-hair [aria-pressed=true]'),row=chosen?.parentElement;if(row)row.scrollLeft+=chosen.getBoundingClientRect().left-row.getBoundingClientRect().left-(row.clientWidth-chosen.offsetWidth)/2;},[!!open]);
   useEffect(()=>{if(open?.asked)document.querySelector('.person-popup label')?.scrollIntoView({block:'center'});},[open?.asked]);
   const run=(label:string,work:()=>Promise<void>)=>runLifecycle({begin:()=>{setBusy(label);setError('');setDone('');},fail:setError,end:()=>setBusy('')},work,'It could not be added to the project.');
   const read=async(id:string)=>{const found=(await request<{creative:Record<string,Creative>}>('/state?project='+id)).creative[id]??null;setCreative(found);return found;};

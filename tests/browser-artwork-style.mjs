@@ -80,7 +80,9 @@ test('a character is seen from every side in its popup, gets another hairstyle t
   assert.deepEqual(await popup('Crew cut').getByRole('group',{name:'Sides of Crew cut'}).getByRole('button').allTextContents(),['Front','Back']);await shoot('cinematic');
   await popup('Crew cut').getByRole('button',{name:'Bowl cut'}).click();await popup('Bowl cut').waitFor();await page.keyboard.press('Escape');await popup('Bowl cut').waitFor({state:'detached'});
   await page.locator('.media-bar label',{hasText:/^Art style/}).locator('select').selectOption('Storybook Cartoon 3D');
-  for(const [tab,name] of [['Storybook men','Close Crew'],['Storybook characters','Little girl']]){await kinds.getByRole('tab',{name:tab,exact:true}).click();await enlarge(name);await popup(name).waitFor();await page.waitForTimeout(400);await shoot(name);await page.keyboard.press('Escape');}
+  for(const [tab,name] of [['Storybook men','Close Crew'],['Storybook characters','Little girl']]){await kinds.getByRole('tab',{name:tab,exact:true}).click();await page.setViewportSize({width:390,height:660});await enlarge(name);await popup(name).waitFor();await page.waitForTimeout(400);await shoot(name);
+    // Also in a low window the popup opens on the person, with the chosen hairstyle in its row.
+    assert.deepEqual(await popup(name).evaluate(e=>{const b=e.querySelector('.person-hair [aria-pressed=true]').getBoundingClientRect(),r=e.querySelector('.person-hair>div').getBoundingClientRect();return [e.querySelector('.artwork-results-body').scrollTop,b.left>=r.left-1&&b.right<=r.right+1];}),[0,true]);await page.setViewportSize({width:390,height:844});await page.keyboard.press('Escape');}
   await enlarge('Tita');const tita=popup('Tita'),sides=tita.getByRole('group',{name:'Sides of Tita'}),seen=new Set();
   for(const side of ['Front','Left side','Back','Right side']){await sides.getByRole('button',{name:side}).click();assert.equal(await sides.getByRole('button',{name:side}).getAttribute('aria-pressed'),'true');await page.waitForTimeout(150);seen.add(await picture(tita));await shoot('tita-'+side);}
   assert.equal(seen.size,4);
@@ -91,7 +93,8 @@ test('a character is seen from every side in its popup, gets another hairstyle t
   for(const name of ['Walk','Run','Talk','Wave']){await act(name);assert.ok(await moves(),name);await shoot('tita-'+name);}
   await sides.getByRole('button',{name:'Back'}).click();await act('Walk');assert.ok(await moves());await shoot('tita-walk-back');
   await act('Sit');assert.equal(await sides.getByRole('button',{name:'Front'}).getAttribute('aria-pressed'),'true');assert.ok(await sides.getByRole('button',{name:'Back'}).isDisabled());await page.waitForTimeout(200);await shoot('tita-Sit');
-  await page.emulateMedia({reducedMotion:'reduce'});await act('Walk');await page.waitForTimeout(200);assert.equal(await moves(),false);await page.emulateMedia({reducedMotion:null});
+  // Windows with its animation effects off asks for less motion; an action chosen by hand still plays.
+  await page.emulateMedia({reducedMotion:'reduce'});await act('Walk');await page.waitForTimeout(200);assert.ok(await moves());await page.emulateMedia({reducedMotion:null});
   await act('Stand');await page.waitForTimeout(200);assert.equal(await picture(tita),still);
   // The popup asks for whom it is, and stays open to say what happened.
   const add=tita.getByRole('button',{name:'Add to project'});await add.click();await tita.getByText(/Choose the project and the character/).waitFor();assert.ok(await add.isDisabled());
