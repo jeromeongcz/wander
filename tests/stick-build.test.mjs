@@ -8,7 +8,7 @@ const stage={environment:'village',effect:'none',camera:'track',actors:[actor('a
 const build=(s=stage,style=styles[0],d=designs,t=1)=>buildStage(s,d,style,t,4,[],1280,720);
 
 test('all styles draw and all differ',()=>{
-  assert.equal(styles.length,3);
+  assert.equal(styles.length,4);
   const drawn=styles.map(style=>build(stage,style));
   for(const out of drawn)assert.ok(out.nodes.length>0);
   assert.equal(new Set(drawn.map(out=>JSON.stringify(out))).size,styles.length);

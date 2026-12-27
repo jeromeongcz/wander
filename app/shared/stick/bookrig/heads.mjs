@@ -66,6 +66,10 @@ function lock(d,line,{tufts=[],strands=[],from,to,hair=HAIR,old=false}){
 const skinned=(d,edge,S,line)=>[P(d,S),{clip:d,g:[{m:[1,0,0,1,-line*.9,-line*.8],g:[P(edge,undefined,blend(S,'#a0461a',.6),line*2.6,.3)]},{m:[1,0,0,1,line*.6,line*.4],g:[P(edge,undefined,light(S,.45),line*1.1,.5)]}]},P(edge,undefined,INK,line)];
 /** `open` leaves the ink away where an ear grows out of the cheek. */
 const earOf=(d,fold,S,line,inside,open)=>[P(d,S),P(open?d.replace(/ C[^C]*Z$/,''):d,undefined,INK,line),{clip:d,g:[{m:[1,0,0,1,-line*.6,-line*.6],g:[P(d,undefined,blend(S,'#a0461a',.5),line*1.8,.35)]},inside&&P(fold,blend(S,'#b04a18',.5))]},inside&&P(fold.replace(/ Z$/,''),undefined,blend(S,'#5a1c08',.75),line*.38),P(open?d.replace(/ C[^C]*Z$/,''):d,undefined,INK,line)];
+/** A round gold earring at the end of a path that holds one point. */
+const ringOf=(d,line)=>{const [x,y]=d.slice(1).split(' ').map(Number);return E(x,y,20,20,'#f2bd2e',INK,line*.8);};
+/** The small dark eye of the cinematic sheets. */
+export const dotEye=(x,y,rx,ry)=>[E(x,y,rx,ry,'#24110f'),E(x+rx*.12,y-ry*.42,rx*.36,ry*.3,'#fffaf0')];
 /** An open eye seen from the front, with its thick upper lid. */
 const openEye=(x,y,rx,ry,ix,iy,pr,ps,s,lash)=>{const p=(a,b)=>`${n(x+s*a*rx)} ${n(y+b*ry)}`;return [E(x,y,rx,ry,'#fdf3e2','#7a3210',3.4),{clip:map(`M-1 0 C-1 -1.33 1 -1.33 1 0 C1 1.33 -1 1.33 -1 0 Z`,(a,b)=>[x+a*rx,y+b*ry]),g:[E(ix,iy,pr,ps,'#2a130c'),E(ix,iy-ps*.06,pr*.84,ps*.84,'#120706'),E(ix+pr*.2,iy-ps*.42,pr*.32,ps*.26,'#fffaf0')]},P(`M${p(1.02,.3)} C${p(1.14,-.55)} ${p(.66,-1.2)} ${p(0,-1.2)} C${p(-.52,-1.2)} ${p(-.9,-.86)} ${p(-1,-.42)} C${p(-.7,-.8)} ${p(-.34,-.94)} ${p(0,-.94)} C${p(.5,-.94)} ${p(.9,-.5)} ${p(1.02,.3)} Z`,INK,INK,2),lash&&P(`M${p(1.02,-.36)} L${p(1.36,-.58)}`,undefined,INK,6)];};
 /** The same eye from the side: straight and round in front like the ball it is, pointed at the back, with a narrow pupil at the front. */
@@ -96,17 +100,17 @@ export function headParts(who,view,S,above,{hair=HAIR,old=false,bare=false}={}){
     const [[ex,rx,ry,dx,pr,ps]]=h.eyes,ey=h.eye-h.chin,ny=h.nose[0]-h.chin,x=ex-h.x;
     if(h.bun)out.push({name:'hair_bun',layer:'back',...bunOf(h,view,line,tint)});
     else if(h.hair)out.push({name:'hair_back',layer:'back',items:[P(front(h.nape+h.under),hair,INK,line)]});
-    const ears=[front,other].map(q=>earOf(q(h.ear),q(h.fold),S,line,true));
-    out.push({name:'head',items:[h.hair&&!h.bun&&!bare&&ears,skinned(front(h.face),front(h.face),S,line),{clip:front(h.face),g:[glow(0,-470,300,'#a04a1c',.14),[-1,1].map(s=>glow(s*(-x+24),ny+16,70,'#f0653c',.3))]},...(bare?[]:[
+    const ring=q=>h.ring&&ringOf(q(`M${h.x+h.ring[0]*5} ${h.chin+h.ring[1]*5}`),line),ears=[front,other].map(q=>[earOf(q(h.ear),q(h.fold),S,line,true),ring(q)]);
+    out.push({name:'head',items:[h.hair&&!h.bun&&!bare&&ears,skinned(front(h.face),front(h.face),S,line),{clip:front(h.face),g:[!h.dot&&glow(0,-470,300,'#a04a1c',.14),[-1,1].map(s=>glow(s*(-x+24),ny+16,70,'#f0653c',.3))]},...(bare?[]:[
       who==='father'&&P(Array.from({length:46},(_,i)=>{const u=i/45*2-1;return `M${n(u*132)} ${n(-22-86*u*u-13*(i%3)-(i%2)*4)} l1 5`;}).join(' '),undefined,blend(S,'#5a2408',.7),3.4,.6),
-      noseOf(S,0,ny,h.nose[1]),P(front(h.mouth),undefined,INK,7),P(front(h.crease??(who==='father'?'M300 580 C310 584 322 584 332 580':who==='mother'?'M286 1404 C294 1408 304 1408 312 1404':'M416 2308 C424 2312 432 2312 440 2308')),undefined,blend(S,'#a0461a',.6),4,.6),
-      openEye(x,ey,rx,ry,x+dx,ey+2,pr,ps,-1,h.lash),openEye(-x,ey,rx,ry,-x-dx+6,ey+2,pr,ps,1,h.lash),browed(front(h.brow)),browed(other(h.brow)),h.lines&&aged(front(h.lines)),h.folds&&[front,other].map(q=>aged(q(h.folds))),h.stache&&stacheOf(front(h.stache),front(h.hairs))])]});
+      h.dot?null:noseOf(S,0,ny,h.nose[1]),P(front(h.mouth),undefined,INK,7),P(front(h.crease??(who==='father'?'M300 580 C310 584 322 584 332 580':who==='mother'?'M286 1404 C294 1408 304 1408 312 1404':'M416 2308 C424 2312 432 2312 440 2308')),undefined,blend(S,'#a0461a',.6),4,.6),
+      ...h.dot?[dotEye(x,ey,pr,ps),dotEye(-x,ey,pr,ps)]:[openEye(x,ey,rx,ry,x+dx,ey+2,pr,ps,-1,h.lash),openEye(-x,ey,rx,ry,-x-dx+6,ey+2,pr,ps,1,h.lash)],browed(front(h.brow)),browed(other(h.brow)),h.lines&&aged(front(h.lines)),h.folds&&[front,other].map(q=>aged(q(h.folds))),h.stache&&stacheOf(front(h.stache),front(h.hairs))])]});
     if(h.hair)out.push({name:'hair_front',layer:'front',items:lock(front(h.hair+h.fringe),line,{tufts:h.tufts.map(front),strands:h.strands.map(front),...near})});
     // Long hair is combed behind the ears.
     if(!h.hair||h.bun||bare)out.push({name:'ears',layer:'front',items:ears});
   }else if(view==='back'){
     // The outline of the hair is the one of the front, seen from the other side; the ears turn their backs and there is no face.
-    out.push({name:'head',items:[[front,other].map(q=>earOf(q(h.ear),q(h.fold),S,line,false)),P(other(h.face),S),// The jaw is inked beside the neck only: the neck grows out of the head here.
+    out.push({name:'head',items:[[front,other].map(q=>[earOf(q(h.ear),q(h.fold),S,line,false),h.ring&&ringOf(q(`M${h.x+h.ring[0]*5} ${h.chin+h.ring[1]*5}`),line)]),P(other(h.face),S),// The jaw is inked beside the neck only: the neck grows out of the head here.
       [-900,h.neck].map(x0=>({clip:`M${x0} -900 h${900-h.neck} v960 h${h.neck-900} Z`,g:[P(other(h.face),undefined,INK,line)]}))]});
     if(!h.hair)return done();
     // The nape is drawn from right to left to close the outline.
@@ -120,12 +124,12 @@ export function headParts(who,view,S,above,{hair=HAIR,old=false,bare=false}={}){
     const bun=h.bun&&{name:'hair_bun',...bunOf(h,view,line,tint)};
     if(bun&&view==='right')out.push({...bun,layer:'back'});
     const [nx,ny]=pt(v.nose),[cx,cy]=pt(v.cheek);
-    out.push({name:'head',items:[skinned(q(v.face),q(v.jaw),S,line),{clip:q(v.face),g:[glow(nx,ny,34,'#ea6a2c',.55),glow(cx,cy,70,'#f0653c',.3)]},...(bare?[]:[
+    out.push({name:'head',items:[skinned(q(v.face),q(v.jaw),S,line),{clip:q(v.face),g:[!h.dot&&glow(nx,ny,34,'#ea6a2c',.55),glow(cx,cy,70,'#f0653c',.3)]},...(bare?[]:[
       who==='father'&&P(Array.from({length:34},(_,i)=>{const u=i/33,[a,b]=pt([1010+u*148,604+34*Math.sin(Math.PI*(.12+u*.7))-13*(i%3)-14*u*u]);return `M${n(a)} ${n(b)} l1 5`;}).join(' '),undefined,blend(S,'#5a2408',.7),3.4,.6),
-      sideEye(q,v.eye,h.lash),browed(q(v.brow)),P(q(v.mouth),undefined,INK,7),v.wing&&P(q(v.wing),undefined,blend(S,'#8a3512',.75),5),v.folds&&aged(q(v.folds)),v.stache&&stacheOf(q(v.stache),q(v.hairs))])]});
+      h.dot?dotEye(...pt([v.eye[0]-v.eye[4],v.eye[1]]),v.eye[4],v.eye[5]):sideEye(q,v.eye,h.lash),browed(q(v.brow)),P(q(v.mouth),undefined,INK,7),v.wing&&P(q(v.wing),undefined,blend(S,'#8a3512',.75),5),v.folds&&aged(q(v.folds)),v.stache&&stacheOf(q(v.stache),q(v.hairs))])]});
     if(h.hair)out.push({name:'hair_front',layer:'front',items:lock(q(v.hair),line,{tufts:v.tufts.map(q),strands:v.strands.map(q),...near})});
     if(bun&&view==='left')out.push({...bun,layer:'front'});
-    out.push({name:'ear',layer:'front',items:earOf(q(v.ear),q(v.fold),S,line,true,true)});
+    out.push({name:'ear',layer:'front',items:[earOf(q(v.ear),q(v.fold),S,line,true,true),h.sideRing&&ringOf(q(`M${h.sx+h.sideRing[0]*5} ${h.chin+h.sideRing[1]*5}`),line)]});
   }
   return done();
   function done(){return out.map(p=>({...p,items:put(p.items),...(p.at?{at:p.at.map((u,i)=>u*k+(i?above:0))}:{})}));}

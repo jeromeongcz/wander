@@ -119,7 +119,8 @@ export function wigParts(name,view,line,colours){
   const f=view==='back'||view==='left'?-1:1,profile=view==='left'||view==='right',near=[],far=[],loose=[];
   // What hangs from the head has one place in the round; from the side it is in front when its ear is.
   const hang=x=>view==='back'||profile&&(x>0)===(view==='left')?near:far;
-  if(w.bun)(w.bun.whole&&profile?near:hang(view==='left'?1:-1)).push(w.bun.hair?hairOf(w.bun.hair,d=>map(d,(u,v)=>[f*((profile?-w.bun.z:w.bun.x)+u*(profile?w.bun.rz:w.bun.rx)),w.bun.y-h.chin+v*w.bun.ry]),line,tint):bunOf({bun:w.bun,chin:h.chin},view,line,tint).items);
+  // A bun `under` the hair lies behind the outline of the head from the side.
+  if(w.bun&&!(w.bun.hides&&view==='front'))(w.bun.under&&profile?far:w.bun.whole&&profile?near:hang(view==='left'?1:-1)).push(w.bun.hair?hairOf(w.bun.hair,d=>map(d,(u,v)=>[f*((profile?-w.bun.z:w.bun.x)+u*(profile?w.bun.rz:w.bun.rx)),w.bun.y-h.chin+v*w.bun.ry]),line,tint):bunOf({bun:w.bun,chin:h.chin},view,line,tint).items);
   // Flowers over the bun: `[sideways, height, size]` from behind and from the side.
   if(w.flowers&&view!=='front')for(const [u,v,r] of w.flowers[profile?'side':'back'])near.push([0,1,2,3,4].map(i=>{const a=(i*72-90)*Math.PI/180;return E(f*(profile?1:-1)*u+Math.cos(a)*r*.56,v-h.chin+Math.sin(a)*r*.56,r*.42,r*.42,'#fbe8c6',INK,line*.55);}),E(f*(profile?1:-1)*u,v-h.chin,r*.24,r*.24,'#e0a04e',undefined,0));
   if(w.tail){
@@ -135,7 +136,7 @@ export function wigParts(name,view,line,colours){
     return [part('back',far),part('front',[hairOf(spread(view==='left'&&w.left||w.side,SKULL),q,line,tint),near]),...tail];
   }
   const q=d=>map(d,(x,y)=>[f*(x-h.x),up(y)-h.chin]);
-  if(view==='front')return [...tail,part('back',[far,w.behind?hairOf(w.behind,q,line,{...tint,hair:dark(tint.hair,.12),...(own?{rim:0}:{})}):P(q(w.nape+HEADS[w.who].under),tint.hair,INK,line)]),part('front',[hairOf(spread({...w,tips:w.tips?.map(temple)},FACE),q,line,tint),w.seam&&P(q(w.seam),undefined,INK,line*.6)])];
+  if(view==='front')return [...tail,part('back',[far,w.behind?hairOf(w.behind,q,line,{...tint,hair:dark(tint.hair,.12),...(own?{rim:0}:{})}):P(q(w.nape+HEADS[w.who].under),tint.hair,INK,line)]),part('front',[hairOf(spread({...w,tips:w.tips?.map(temple)},FACE),q,line,tint),w.seam&&P(q(w.seam),undefined,INK,line*.6),w.notch&&P(q(w.notch),undefined,INK,line)])];
   if(w.back)return [part('front',[hairOf(spread(w.back,FACE),d=>map(d,(x,y)=>[x-h.x,up(y)-h.chin]),line,tint),w.parting&&P(q(w.parting),undefined,INK,line*.6),near]),...tail];
   // From behind there is no forehead: the outline goes on along the nape, and what lay on the forehead is left away.
   const outer=w.rear??w.mass.slice(0,w.mass.indexOf('477 478')+7),[x1,y1,x2]=box(outer),mass=w.rear??outer+reverse(w.nape).replace(/^M\S+ \S+/,'')+' Z',tall=box(mass)[3]-y1,at=v=>n(y1+v*tall),m=(x1+x2)/2,r=(x2-x1)/2;

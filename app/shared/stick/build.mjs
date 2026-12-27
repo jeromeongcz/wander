@@ -15,7 +15,8 @@ import {Props} from './art/models.mjs';
 import {GeneratedPerson,PlainStage} from './art/person.mjs';
 import {StorytimePerson,timeBody,timeFrame} from './art/storytime.mjs';
 import {CinematicPerson,cinemaBody} from './art/cinematic.mjs';
-import {StorybookPerson,bookBody} from './art/storybook.mjs';
+import {CinemaPerson,StorybookPerson,bookBody,cinematicLook,storybookLook} from './art/storybook.mjs';
+import {cinema3d,cinemaView} from './cinema-look.mjs';
 import {StoryRoom,StoryTable} from './art/story-room.mjs';
 import {BarangayRoom,BarangayStreet,SeasideHouse} from './art/cinematic-homes.mjs';
 import {homesDrawn} from './art/cinematic-rooms.mjs';
@@ -43,17 +44,20 @@ import {crowdElements} from './crowd.mjs';
 import {strangerElements} from './strangers.mjs';
 import {rigPose,liftOf,turned,worldPoint,standard} from './rig.mjs';
 
-export const styles=['Cinematic Cartoon','Storytime Stickman','Storybook Cartoon 3D'];
+export const styles=['Cinematic Cartoon','Storytime Stickman','Storybook Cartoon 3D',cinema3d];
+export {cinema3d};
 export const storytime='Storytime Stickman',cinematic='Cinematic Cartoon',storybook='Storybook Cartoon 3D';
 export const isPainted=style=>paintedStyles.includes(style);
 // In the order of `readyPlaces`.
 const homes=[BarangayRoom,BarangayStreet,SeasideHouse,CinemaRoom,CinemaStreet,...homesDrawn,RiceField,BeachShore,CityStreet,MarketStreet,TownPlaza,BarangayCourt,CinemaForest,...publicPlaces];
 /** Rooms and furniture of the painted styles, and the outdoors where a style has its own. `finish` completes a place the story designed. */
 const places={[storytime]:{Room:StoryRoom,Table:StoryTable},[cinematic]:{Room:BarangayRoom,Table:CinemaTable,Seat:CinemaChair,village:BarangayStreet,forest:CinemaForest,school:props=>CinemaRoom({...props,school:true}),Air:CinemaAir,finish:(stage,home,tiles)=>(shapes,parts)=>finishPlace(shapes,{...parts,time:stage.time,effect:stage.effect,home,tiles})}};
-places[storybook]=places[cinematic];
+places[storybook]=places[cinema3d]=places[cinematic];
 /** The styles whose people are drawn from what the story says about them. */
 const casts={[storytime]:{Person:StorytimePerson,body:()=>timeBody,frame:timeFrame,head:1,mark:1},[cinematic]:{Person:CinematicPerson,body:cinemaBody,frame:timeFrame,head:1,mark:1,size:.75},// Their heads sit higher, a child's with its big hair most of all.
-  [storybook]:{Person:StorybookPerson,body:bookBody,frame:{...timeFrame,head:3.3},head:1,mark:1,size:.62,child:.75}};
+  [storybook]:{Person:props=>jsx(StorybookPerson,{...props,look:storybookLook(props.look)}),body:look=>bookBody(storybookLook(look)),frame:{...timeFrame,head:3.3},head:1,mark:1,size:.62,child:.75}};
+// The same rig and movements, with people and a finish of its own.
+casts[cinema3d]={...casts[storybook],Person:CinemaPerson,body:look=>bookBody(cinematicLook(look))};
 export const drawsPeople=style=>!!casts[style];
 // shortcut: any other style name is drawn with the plain figure of art/bold-art.mjs. No project can choose it; animals, Storytime's outdoor places and many tests share it. Take the plain people out when those tests use a real style.
 /** How such a person looks: what the story says, a ready-made hairstyle if one was picked, and the colours of an AI design if there is one. */
@@ -76,7 +80,7 @@ function storyPerson(designs,id,design){
   else if(Number.isInteger(pick))Object.assign(look,[{cut:look.fem?'bob':'messy'},{cut:'long'},{cut:'bun'},{cut:'ponytail'},{cut:'cap'},{glasses:true}][pick]);
   // Silver and white hair of the sheets comes in its own colour.
   const hair=readyLooks[designs.hairs?.[id]-firstReady];
-  if(hair)Object.assign(look,{cut:hair.look.cut,book:hair.look.book},hair.sheet!=='Storybook characters'&&hair.look.hair?{hair:hair.look.hair}:{});
+  if(hair)Object.assign(look,{cut:hair.look.cut,book:hair.look.book},!hair.sheet?.endsWith('characters')&&hair.look.hair?{hair:hair.look.hair}:{});
   // A design may start with the bare neck; the top is the first shape that is not skin.
   const top=design?.torso.find(shape=>shape.color!==design.skin);
   const print=design?printsOf(design,top):[];
@@ -278,7 +282,7 @@ export function buildStage(stage,designs,style,t,seconds,cues,w,h,figures=false,
   if(home?.finish&&!figures&&weather==='rain')environmentLook.wet=t+.01;
   const Environment=settings[stage.environment]??settings.village;
   const framed=framing(scene,t),over=framed.shot==='shoulder'?actors.find(a=>a.id===stage.over&&a.id!==framed.focus):null;
-  const {x,y,zoom}=cameraPose(scene,t,w,h);
+  const {x,y,zoom}=style===cinema3d?cinemaView(cameraPose(scene,t,w,h),h,framed.shot==='wide'?5.6:4.9):cameraPose(scene,t,w,h);
   // Only where the heads are: nothing is drawn, so a whole video can be looked through quickly.
   if(checking==='faces')return {view:{x,y,zoom},faces:poses.flatMap(pose=>{
     if(pose.actor.id===over?.id)return [];

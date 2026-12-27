@@ -1,3 +1,12 @@
+## 2026-12-28: A fourth artwork style, Cinematic Cartoon 3D (merged 2026-12-28)
+
+- A new style to choose: Cinematic Cartoon 3D. It uses the skeleton, movements, camera and export path of Storybook Cartoon 3D, with its own faces, plain cloth, thick outlines, film light, shadows and rooms.
+- Six people of its own, after the user's sheets: man, woman, boy, girl, grandmother and grandfather. The sheets are not in the app; the people are shapes. Stories pick one by age and gender; teenagers, uncles, aunts and cousins are drawn as the nearest of the six.
+- Assets, Characters: with this art style chosen there is a tab "Cinematic characters". Its popup is the one of the Storybook characters: front, left, back and right, hairstyles, and the same actions (walk, run, talk, sit, wave and the feelings). References offers the same people and hair.
+- They can wear the hairstyles of the Storybook sheets. Hair made for a higher head is fitted to theirs.
+- Projects keep the style they have, and new projects still start in Cinematic Cartoon. Pictures of the other three styles are the same as before.
+- Not checked: no video was exported. Preview and export use the same drawing code. The "?" and "zZ" marks of the face sheet are not drawn.
+
 ## 2026-12-28: A card keeps its reading time when seconds are shared (merged 2026-12-28)
 
 - Create with AI stopped on "This timing change would break the plan ... insert 1 needs at least 4.6s on screen to be read", and Continue ran into it again. Seconds were taken from a shot with a paper on screen, and the paper became too short to read.

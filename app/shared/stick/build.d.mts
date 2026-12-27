@@ -4,6 +4,7 @@ export const styles:string[];
 export const storytime:string;
 export const cinematic:string;
 export const storybook:string;
+export const cinema3d:string;
 export function isPainted(style:string|undefined):boolean;
 export function drawsPeople(style:string):boolean;
 export type Figure={id:string;x:number;wide?:boolean;actor:{gateZ?:number;[key:string]:unknown};face:number;key:string;nodes:()=>Node[]};

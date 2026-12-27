@@ -6,8 +6,9 @@ import { Enlarge, Popup } from './popup.tsx';
 import { Progress } from './progress.tsx';
 import { savedPlaces } from './saved-places.ts';
 import { characterActions, type CharacterAction, type Side } from './character-actions.ts';
-import { choices, portrait, StickPreview, type Choice } from './stick-references.tsx';
-import { cinematic, drawsPeople, storybook, styles } from '../shared/stick/build.mjs';
+import { choices, ofBook, portrait, StickPreview, wholePeople, type Choice } from './stick-references.tsx';
+import { cinema3d, cinematic, drawsPeople, styles } from '../shared/stick/build.mjs';
+import { isBook } from '../shared/stick/treatment.mjs';
 import { castHints, peopleOf, storyLook } from '../shared/stick/hints.mjs';
 import { phoneScreens } from '../shared/stick/phone-sides.mjs';
 import { firstReady, hairsFor, headHeight, readyLooks } from '../shared/stick/ready-looks.mjs';
@@ -25,8 +26,8 @@ const targetsOf=(kind:LibraryDesign['kind'],draft:Creative['draft'])=>!draft?[]:
 
 const empty:NonNullable<NonNullable<Creative['draft']>['stickDesigns']>={characters:[],models:[],movements:[],effects:[],approved:{}};
 const mediaTabs=['Characters','Houses & Interiors','Outside Environments','Objects','Atmosphere','Artwork Designs'] as const;
-// The sides somebody is seen from. Only Storybook Cartoon 3D draws people in profile; in the other styles left and right are the front, a little turned.
-const sides={Front:{face:1,toward:true},'Left side':{face:-1,view:'side'},Back:{face:1,view:'back',toward:true},'Right side':{face:1,view:'side'}} satisfies Record<Side,object>,sidesOf=(style:string)=>(Object.keys(sides) as Side[]).filter(side=>style===storybook||!side.endsWith('side'));
+// The sides somebody is seen from. Only Storybook Cartoon 3D and Cinematic Cartoon 3D draw people in profile; in the other styles left and right are the front, a little turned.
+const sides={Front:{face:1,toward:true},'Left side':{face:-1,view:'side'},Back:{face:1,view:'back',toward:true},'Right side':{face:1,view:'side'}} satisfies Record<Side,object>,sidesOf=(style:string)=>(Object.keys(sides) as Side[]).filter(side=>isBook(style)||!side.endsWith('side'));
 // A vehicle drawn from every side is turned like a person. It is drawn from its right side.
 const objectTurns={Front:{face:1,view:'front'},'Left side':{face:-1},Back:{face:1,view:'back'},'Right side':{face:1}} satisfies Record<Side,object>;
 // A phone is seen from its front and back, and with each thing that can be on its screen.
@@ -37,9 +38,9 @@ const callOf=(them:string,me:string)=>{const pick=Object.entries({them,me}).map(
 const bookCall=callOf('Storybook grandfather','Little girl'),sampleCall=callOf('Father','Mother');
 const appThings=readyThings.map(({words:_words,...thing}):LibraryDesign=>({id:'ready:'+thing.name,kind:'object',name:thing.name,design:{id:'sample',...thing}}));
 // Who the hair sheets are shown on; silver hair names a grandparent.
-const models:Record<string,string>={'Storybook men':'Father','Storybook women':'Mother','Storybook boys':'Little boy','Storybook grandfather':'Storybook grandfather','Storybook grandmother':'Storybook grandmother'};
+const models:Record<string,string>={'Storybook men':'Father','Storybook women':'Mother','Storybook boys':'Little boy','Storybook grandfather':'Storybook grandfather','Storybook grandmother':'Storybook grandmother','Cinematic men':'Cinematic man','Cinematic women':'Cinematic woman','Cinematic boys':'Cinematic boy','Cinematic grandfather':'Cinematic grandfather','Cinematic grandmother':'Cinematic grandmother'};
 const samples=Object.fromEntries(Object.entries(models).map(([sheet,name])=>[sheet,{sample:{...storyLook({name:'sample'}),...readyLooks.find(l=>l.name===name)!.look}}]));
-const sampleOf=(n:number,sheet:string)=>samples[readyLooks[n-firstReady]?.on??sheet];
+const sampleOf=(n:number,sheet:string)=>samples[(readyLooks[n-firstReady]?.on??sheet).replace(/^\w+/,sheet.split(' ')[0]!)];
 const inFull={environment:'stage',shot:'medium'},upClose={environment:'stage',shot:'close'};
 /** One of the people to choose. Its props are plain values, so pressing a button in the popup draws only the pictures that change. */
 const Person=memo(function Person({n,hair=n,head,side='Front',sheet,framing,label,width=400,style,action}:{action?:CharacterAction;n:number;hair?:number;head?:string;side?:Side;sheet:string;framing?:'full'|'close';label:string;width?:number;style:string}){
@@ -110,14 +111,14 @@ export function MediaLibrary({projects,artwork}:{projects:{id:string;title:strin
     {error&&<p className="message" role="alert">{error}</p>}
     {done&&<p className="message" role="status">{done}</p>}
   </>;
-  const whole=people.title==='Storybook characters',heads=people.looks[0]?.head!==undefined;
+  const whole=wholePeople(people.title),heads=people.looks[0]?.head!==undefined;
   const popup=()=>{
     const shown=open!,{name,n,head,side,hair,action:doing}=shown,can=sidesOf(artStyle),seenFrom=(a?:CharacterAction)=>{const some=can.filter(s=>a?.from?.includes(s));return some.length?some:can;},hairs=heads?[]:whole?hairsFor(n):people.looks,use=()=>{
       if(!ready)return setOpen({...shown,asked:true});
       if(head!==undefined)shape(name,head);else if(whole)give(name,n,hair);else give(name,n);
     };
-    // People of the storybook style have small heads: their hair is shown from closer by.
-    const near=(h:number)=>{const of=whole?readyLooks[n-firstReady]!.look:sampleOf(h,people.title)?.sample;return of?{className:'near',style:{'--head':((1.9*headHeight(of)-.44)/.9*100).toFixed(0)+'%'} as CSSProperties}:{};};
+    // People of the storybook rig have small heads: their hair is shown from closer by.
+    const near=(h:number)=>{const of=whole?readyLooks[n-firstReady]!.look:sampleOf(h,people.title)?.sample;return of?{className:'near',style:{'--head':((1.9*headHeight({...of,cinema:artStyle===cinema3d})-.44)/.9*100).toFixed(0)+'%'} as CSSProperties}:{};};
     return <Popup title={name} className="person-popup" onClose={()=>setOpen(null)}>
       <Person n={n} hair={whole?hair:n} head={head} side={side} sheet={people.title} framing="full" label={name} width={1000} style={artStyle} action={doing}/>
       <div className="media-views" role="group" aria-label={'Sides of '+name}>{sidesOf(artStyle).map(s=><button type="button" key={s} aria-pressed={s===side} disabled={!seenFrom(doing).includes(s)} title={seenFrom(doing).includes(s)?undefined:doing!.name+' cannot be seen from this side'} onClick={()=>setOpen({...shown,side:s})}>{s}</button>)}</div>
@@ -147,7 +148,7 @@ export function MediaLibrary({projects,artwork}:{projects:{id:string;title:strin
     </Popup>;
   };
   // On a video call are the people of the chosen project.
-  const callers=draft?.characters.length?{...(draft.stickDesigns??empty),cast:draft.characters.map(c=>c.identity?.id),hints:castHints(draft.characters),people:peopleOf(artStyle,draft.characters)}:artStyle===storybook?bookCall:sampleCall;
+  const callers=draft?.characters.length?{...(draft.stickDesigns??empty),cast:draft.characters.map(c=>c.identity?.id),hints:castHints(draft.characters),people:peopleOf(artStyle,draft.characters)}:isBook(artStyle)?bookCall:sampleCall;
   const savedPicture=(item:LibraryDesign,{name,kind,design}=item)=><Enlarge name={name}>{large=><StickPreview kind={kind==='location'?'place':'object'} designs={savedDesigns(item)} id={design.id} style={artStyle} label={name} width={large?1280:640} format="16:9" fit={large}/>}</Enlarge>;
   const savedCard=(item:LibraryDesign)=><section className="media-card" key={item.id} aria-label={item.name}>{savedPicture(item)}<strong>{item.name}</strong>{action(item.name,()=>giveSaved(item))}</section>;
   const objectCard=(item:LibraryDesign)=>{
@@ -160,14 +161,14 @@ export function MediaLibrary({projects,artwork}:{projects:{id:string;title:strin
   return <div className="media-library">
     {tabs([...mediaTabs],tab,name=>{setTab(name as typeof tab);setDone('');setError('');},'Artwork and media')}
     {tab==='Artwork Designs'?artwork:<>
-      <p className="muted">{{Characters:'People the app draws. Skin and clothes stay as the story describes them; the choice sets the hair and the face, or only the shape of the head. Storybook characters bring their own age and clothes.','Houses & Interiors':'The homes you saved. Each view is added on its own, to its own location. Delete them under Stickman Designs.','Outside Environments':'Places outdoors. They follow the hour and the weather of each shot.',Objects:'Things saved from your projects, and things the app draws itself. Delete saved ones under Stickman Designs.',Atmosphere:'Weather and light over a scene. Choose the hour, then use it for every shot of a scene.'}[tab]} No AI request is needed.</p>
+      <p className="muted">{{Characters:'People the app draws. Skin and clothes stay as the story describes them; the choice sets the hair and the face, or only the shape of the head. Storybook and Cinematic characters bring their own age and clothes.','Houses & Interiors':'The homes you saved. Each view is added on its own, to its own location. Delete them under Stickman Designs.','Outside Environments':'Places outdoors. They follow the hour and the weather of each shot.',Objects:'Things saved from your projects, and things the app draws itself. Delete saved ones under Stickman Designs.',Atmosphere:'Weather and light over a scene. Choose the hour, then use it for every shot of a scene.'}[tab]} No AI request is needed.</p>
       <div className="media-bar">
         <label>Art style<select value={artStyle} onChange={e=>setArtStyle(e.target.value)}>{styles.map(name=><option key={name}>{name}</option>)}</select></label>
         {choosers}
       </div>
       {notes}
       {tab==='Characters'&&<>{groups.length>1&&tabs(groups.map(g=>g.title),people.title,setGroup,'Kinds of characters')}
-        <div className="media-grid people">{people.looks.map(look=><section className="media-card" key={look.name} aria-label={look.name}><button type="button" className="ref-zoom" aria-label={'Enlarge '+look.name} onClick={()=>{setDone('');setError('');setOpen({...look,side:'Front',hair:look.n});}}><Person n={look.n} head={look.head} sheet={people.title} framing={heads||people.title.startsWith('Storybook')?undefined:'full'} label={look.name} style={artStyle}/></button><strong>{look.name}</strong>{action(look.name,()=>look.head!==undefined?shape(look.name,look.head):give(look.name,look.n))}</section>)}</div>{open&&popup()}</>}
+        <div className="media-grid people">{people.looks.map(look=><section className="media-card" key={look.name} aria-label={look.name}><button type="button" className="ref-zoom" aria-label={'Enlarge '+look.name} onClick={()=>{setDone('');setError('');setOpen({...look,side:'Front',hair:look.n});}}><Person n={look.n} head={look.head} sheet={people.title} framing={heads||ofBook(people.title)?undefined:'full'} label={look.name} style={artStyle}/></button><strong>{look.name}</strong>{action(look.name,()=>look.head!==undefined?shape(look.name,look.head):give(look.name,look.n))}</section>)}</div>{open&&popup()}</>}
       {tab==='Houses & Interiors'&&(saved&&!homes.length?<p className="vi-empty">Nothing saved yet. Use “Save to library” on a home or a room in Visual Identity.</p>:<div className="media-grid">{homes.map(home=>{const n=views[home.name]??0,{item}=home.views[n]??home.views[0]!;return <section className="media-card" key={home.views[0]!.item.id} aria-label={home.name}><button type="button" className="ref-zoom" aria-label={'Enlarge '+item.name} onClick={()=>{setDone('');setError('');setHome({name:home.name,effect:'none'});}}><StickPreview kind="place" designs={savedDesigns(item)} id={item.design.id} style={artStyle} label={item.name} width={640} format="16:9"/></button><strong>{home.name}</strong>
         {home.views.length>1&&<div className="media-views" role="group" aria-label={'Views of '+home.name}>{home.views.map(({label,item:view},i)=><button type="button" key={view.id} aria-pressed={view===item} onClick={()=>setViews({...views,[home.name]:i})}>{label}</button>)}</div>}{action(item.name,()=>giveSaved(item))}</section>;})}</div>)}{home&&homePopup()}
       {tab==='Objects'&&<div className="media-grid">{objects.map(objectCard)}</div>}

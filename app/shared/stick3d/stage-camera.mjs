@@ -6,6 +6,7 @@ import {naturalMoves,typesOf} from '../stick/natural.mjs';
 import {buildStage,isPainted} from '../stick/build.mjs';
 import {WORLD_SCALE as S} from './layout.mjs';
 import {phoneScreens} from '../stick/phone-sides.mjs';
+import {cinema3d,cinemaCamera} from '../stick/cinema-look.mjs';
 import {boxOf} from '../stick/dressing.mjs';
 import {STREET_Z} from '../stick/stage.mjs';
 
@@ -30,5 +31,6 @@ function phoneCamera({stage,designs},push,aspect){
 export function stageCamera(stick,actors,seconds,time,aspect,adjust){
   const {stage}=stick,talk={actors:stage.actors??[],actions:naturalMoves(stage,typesOf(stick.designs),seconds),cues:stick.speech,camera:stage.camera,shot:stage.shot,focus:stage.focus,duration:seconds,auto:stage.auto!==false,drift:isPainted(stick.style)&&stage.auto!==false},framed=framing({...talk,lines:linesOf(talk)},time),faces=facesOf(stick,seconds,time),phone=phoneCamera(stick,pushIn(framed,time),aspect);
   if(phone&&!adjust?.zoom&&!adjust?.pan&&!adjust?.tilt)return phone;
-  return cameraAt({stage:{...stage,shot:framed.shot,camera:framed.camera,focus:framed.focus},push:pushIn(framed,time),pairs:touching(framed,framed.focus??actors[0]?.id,time),actors:actors.map(a=>({...a,face:faces.get(a.id)})),t:time,seconds,aspect,adjust});
+  const cam=cameraAt({stage:{...stage,shot:framed.shot,camera:framed.camera,focus:framed.focus},push:pushIn(framed,time),pairs:touching(framed,framed.focus??actors[0]?.id,time),actors:actors.map(a=>({...a,face:faces.get(a.id)})),t:time,seconds,aspect,adjust});
+  return stick.style===cinema3d?cinemaCamera(cam):cam;
 }
