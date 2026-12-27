@@ -60,7 +60,7 @@ All in `app/shared/stick/`:
 
 ## Size in a scene
 
-A turnaround does not show size: every sheet fills its cell. `UNIT` in `art/storybook.mjs` turns rig heights into scene heights, and a child is drawn at 0.75 of that (`child` in `build.mjs`). Compare people side by side in `scene`: a small girl comes to about 72% of her grandmother, a boy to 78% of his father.
+A turnaround does not show size: every sheet fills its cell. `UNIT` in `art/storybook.mjs` turns rig heights into scene heights, and a child is drawn at 0.75 of that (`child` in `build.mjs`). Compare people side by side in `scene`: the boy and the little girl are equally tall, about 65% of their grandmother. The girl has the boy's body and head size.
 
 ## Pictures
 
@@ -77,7 +77,7 @@ node .claude/skills/storybook-character/scripts/sheets.mjs turn  out.png teenboy
 | `hair` | Four views and close-ups from behind and the side (first person only) |
 | `arms` | Down, raised, bent and reaching, in four views (first person only) |
 | `parts` | Both arms in pieces, pivots and drawing order (first person only) |
-| `scene` | Up to five people standing, from behind, walking, waving, pointing and sitting in the app's own drawing. Father, mother and child wear plain story clothes here |
+| `scene` | Up to five people standing, from behind, walking, waving, pointing and sitting in the app's own drawing |
 | `faces` | Calm, talking, blinking and every expression, close up, in the app's own drawing (up to two people) |
 
 `scene` is not optional. The app draws moving heads with other code than the rig, so a perfect turnaround can still have a broken walk.

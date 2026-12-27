@@ -1,3 +1,11 @@
+## 2026-12-27: Little boy, mother and father as Storybook characters (merged 2026-12-27)
+
+- The first family of Storybook Cartoon 3D has cards of its own under Storybook characters in Assets and References, with the approved faces, hair and clothes. Before, only their hairstyles could be chosen by hand.
+- The little girl is redrawn on the boy's body, at the user's request: the same height, head size, shoulders, arms and legs, with her own face, pigtails and yellow dress. Both children are smaller, about 65% of their grandmother's height, in videos too.
+- The pictures under Storybook characters show the whole person, all from the same distance, so a child looks smaller than a grown-up. A close picture made them equally big.
+- The text over the characters no longer counts them.
+- Tests: `tests/storybook-cartoon.test.mjs`, `tests/browser-artwork-style.mjs`.
+
 ## 2026-12-27: Tito and Tita in Storybook Cartoon 3D (merged 2026-12-27)
 
 - Two new people after the user's sheet, drawn in code from the front, both sides and the back: an uncle in a polo shirt with one pocket, and an aunt with wavy shoulder-length hair, a blouse and a long skirt. They are under Storybook characters in Assets and in References.
