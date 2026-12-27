@@ -21,7 +21,7 @@ export type Designs={characters:{id:string}[];models:{id:string}[];movements:obj
 export type StickData={stage:{effect?:string;transition?:string;environment?:string;time?:string;[key:string]:unknown};designs:Designs;style:string;speech?:object[];world3d?:string|null;previous?:Omit<StickData,'previous'>&{seconds:number}};
 const TRANSITION_SECONDS=.6;
 
-function scene(ctx:CanvasRenderingContext2D,w:number,h:number,stick:StickData,seconds:number,time:number,camera?:SequenceShot['camera']){
+function scene(ctx:CanvasRenderingContext2D,w:number,h:number,stick:StickData,seconds:number,time:number,camera?:SequenceShot['camera'],kept?:object){
   // A 3D world draws the whole picture itself; with the world Off (absent, null or unknown) the 2D path below runs exactly as before.
   // A shot that matches its reference view is one drawing in both, since only that keeps the reference's lines.
   const matched=viewOf(stick.stage,stick.designs);
@@ -31,13 +31,16 @@ function scene(ctx:CanvasRenderingContext2D,w:number,h:number,stick:StickData,se
   const {view,nodes}=buildStage(stick.stage,stick.designs,stick.style,time,seconds,stick.speech,w,h);
   const framed=framedView(view,camera,time,w,h);
   const effect=effectFor(stick.stage.effect,stick.designs);
-  const front=effect?effectNodes(effect,time,{...(ready||isFine(stick.style)?{sky:-1.9535}:{}),x:framed.x,y:framed.y,width:w/framed.zoom,height:h/framed.zoom}):[],
+  const air=(at:number,change={})=>effect?effectNodes({...effect,...change},at,{...(ready||isFine(stick.style)?{sky:-1.9535}:{}),x:framed.x,y:framed.y,width:w/framed.zoom,height:h/framed.zoom}):[],
+    // In front of a home smoke and fog are thicker and lighter, and come twice, two seconds apart, so there is always some on its way.
+    thick=matched&&({smoke:{opacity:.6,color:'#cfd4d8'},fog:{opacity:.32,color:'#f2f5f4'}} as Record<string,object>)[effect?.kind??''],
+    front=thick?[...air(time,thick),...air(time+2,thick)]:air(time),
     // What is in the sky of a matched picture it draws itself, behind its hills and houses.
     falling=matched?front.filter(n=>n.z>2):front,over=matched&&falling.length?[{kind:'group' as const,x:0,y:0,z:95,rot:0,scale:1,children:isPainted(stick.style)?softened(falling):falling}]:falling;
   const kind=placeKind(stick.stage,stick.designs.models),inside=matched?matched.walls.length>0:['room','school'].includes(stick.stage.environment??'')||!!kind;
   if(isPainted(stick.style)){
-    const fine=isFine(stick.style),air=!fine&&!ready&&!matched?over:inside&&effect&&outsideOnly.includes(effect.kind)||effect?.kind==='clouds'&&(stick.stage.environment!=='stage'||!!stick.stage.place)?[]:softened(over);
-    paintNodes(ctx,w,h,framed,[...nodes,...air]);
+    const fine=isFine(stick.style),weather=!fine&&!ready&&!matched?over:inside&&effect&&outsideOnly.includes(effect.kind)||effect?.kind==='clouds'&&(stick.stage.environment!=='stage'||!!stick.stage.place)?[]:softened(over);
+    paintNodes(ctx,w,h,framed,[...nodes,...weather],true,kept);
     // A candle or a failing lamp: the room breathes between light and dark.
     if(fine&&stick.stage.effect==='flicker'){ctx.save();ctx.globalAlpha=.2+.05*Math.sin(time*7)+.04*Math.sin(time*17);ctx.fillStyle='#140a22';ctx.fillRect(0,0,w,h);ctx.restore();}
     storyLight(ctx,w,h,{inside,time:kind==='lit'?'day':stick.stage.time,t:stick.stage.life==='still'?0:time,grey:!!matched&&['rain','storm','snow','fog'].includes(effect?.kind??'')});return;}
@@ -69,8 +72,8 @@ function modelPicture(stick:StickData){
 }
 
 // Inserts (a paper, phone or sign) are drawn after the whole picture, so they look the same in both artwork styles and every 3D world.
-function picture(ctx:CanvasRenderingContext2D,w:number,h:number,stick:StickData,seconds:number,time:number,camera?:SequenceShot['camera']){
-  scene(ctx,w,h,stick,seconds,time,camera);
+function picture(ctx:CanvasRenderingContext2D,w:number,h:number,stick:StickData,seconds:number,time:number,camera?:SequenceShot['camera'],kept?:object){
+  scene(ctx,w,h,stick,seconds,time,camera,kept);
   const inserts=stick.stage.inserts as Insert[]|undefined;
   if(inserts?.length)drawInserts(ctx,w,h,resolveInserts(inserts,stick.designs.models),time,modelPicture(stick));
 }
@@ -79,9 +82,10 @@ function picture(ctx:CanvasRenderingContext2D,w:number,h:number,stick:StickData,
 export const clearFrom=(shot:{seconds:number;stick?:{stage:{transition?:string}}})=>(shot.stick?.stage.transition??'Cut')==='Cut'?0:Math.min(TRANSITION_SECONDS,shot.seconds/3);
 
 let before:HTMLCanvasElement|null=null;
-export function drawStage(ctx:CanvasRenderingContext2D,w:number,h:number,shot:SequenceShot&{stick:StickData},time:number){
+/** `kept` is one object for all frames of a picture that plays on its own, so that what stands still is painted once. */
+export function drawStage(ctx:CanvasRenderingContext2D,w:number,h:number,shot:SequenceShot&{stick:StickData},time:number,kept?:object){
   const {stick,seconds}=shot,kind=stick.stage.transition??'Cut',progress=time/Math.min(TRANSITION_SECONDS,seconds/3);
-  picture(ctx,w,h,stick,seconds,time,shot.camera);
+  picture(ctx,w,h,stick,seconds,time,shot.camera,kept);
   if(kind==='Cut'||progress>=1)return;
   let old:HTMLCanvasElement|null=null;
   // The last picture of the shot before is drawn again here, so scrubbing straight to this moment matches playing into it.

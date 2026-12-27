@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import {test} from 'node:test';
 import {atHour,openingsOf} from '../app/shared/stick/hours.mjs';
 import {dayTimes} from '../app/shared/stick/kinds.mjs';
+import {rowsOf} from '../app/shared/stick/paint.mjs';
 
 const light=c=>[1,3,5].reduce((sum,i,n)=>sum+parseInt(c.slice(i,i+2),16)*[.3,.59,.11][n],0)/255,blue=c=>parseInt(c.slice(5,7),16)-parseInt(c.slice(1,3),16);
 const rect=(color,...points)=>({type:'rect',color,points,width:.1,glow:false});
@@ -33,4 +34,14 @@ test('rain covers the sky and hides the sun, and says where the look outside is'
   const rain=atHour(room,'day','rain'),item=rain.items[0],[look]=item.outlooks;
   assert.ok(light(item.shapes[5].color)<light(shapes(atHour(room,'day'))[5].color));assert.ok(!item.shapes.some(s=>s.type==='ellipse'));
   assert.deepEqual([look.sky,look.to],[6,7]);assert.deepEqual(look.box,[0,2,3,5]);
+});
+test('a picture that plays keeps what stands still and paints only what moves',()=>{
+  const at=[1,0,0,1,0,0],row=n=>Array.from({length:n},()=>({n:{},m:at})),back=row(60),front=row(50),few=row(3),kept={};
+  const frame=(drops=row(2),m)=>rowsOf([...back,...drops,...few,...(m?front.map(o=>({...o,m})):front)],kept,'640x360'),sizes=rows=>rows.map(r=>[r.items.length,!!r.still]);
+  assert.deepEqual(sizes(frame()),[[115,false]]);
+  // The three shapes stand still too, beside the 50 behind them in the list.
+  assert.deepEqual(sizes(frame()),[[60,true],[2,false],[53,true]]);
+  const third=frame(row(4));assert.deepEqual(sizes(third),[[60,true],[4,false],[53,true]]);assert.equal(third[0].still,frame()[0].still);
+  // What moves away from its place is painted again.
+  assert.deepEqual(sizes(frame(row(2),[1,0,0,1,5,0])).filter(([n,still])=>still),[[60,true]]);
 });

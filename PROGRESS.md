@@ -1,3 +1,11 @@
+## 2026-12-27: The atmosphere moves in the home popup (merged 2026-12-27)
+
+- Choose an atmosphere in the popup of a home and it plays: rain falls, smoke rises, fog drifts, leaves fly. With Clear the picture stands still.
+- It is the movement the videos have, drawn live. The house is painted once and kept, and only what moves is painted again: about 24 pictures a second on this computer, and 16 when it is slowed down four times. Kept frames equal normal ones.
+- In front of a saved home smoke and fog are thicker and lighter, also in videos. No project uses a saved home yet, so no existing shot changes.
+- The pictures in the Atmosphere tab still stand still.
+- Tests: `tests/stick-hours.test.mjs`, `tests/browser-artwork-style.mjs`. No video was exported.
+
 ## 2026-12-27: Homes open in a popup with the time of day and the atmosphere (merged 2026-12-27)
 
 - A click on a home in Houses & Interiors opens a popup like the characters' one: a large picture, its views, Time of day, Atmosphere, the project choice and Add to project. On a wide screen the buttons are beside the picture.

@@ -110,13 +110,41 @@ export function flatten(nodes,m=[1,0,0,1,0,0],z=0,out=[]){
   }
   return out;
 }
-/** `rich` lights every shape; without it only the drawings are painted that way. */
-export function paintNodes(ctx,w,h,view,nodes,rich=true){
+/** `rich` lights every shape; without it only the drawings are painted that way. A picture that plays hands in the same `kept` object
+ * for every frame: long rows of shapes that stay as they are, such as a house, are then painted once and laid down again. */
+export function paintNodes(ctx,w,h,view,nodes,rich=true,kept){
+  const list=flatten(nodes).sort((a,b)=>a.z-b.z||a.i-b.i),onto=(c,row)=>{
+    c.save();c.transform(view.zoom,0,0,-view.zoom,w/2-view.x*view.zoom,h/2+view.y*view.zoom);
+    for(const {n,m} of row){c.save();c.transform(...m);one(c,n,rich);c.restore();}
+    c.restore();
+  };
   ctx.save();
   if(view.background){ctx.fillStyle=view.background;ctx.fillRect(0,0,w,h);}
-  ctx.transform(view.zoom,0,0,-view.zoom,w/2-view.x*view.zoom,h/2+view.y*view.zoom);
-  for(const {n,m} of flatten(nodes).sort((a,b)=>a.z-b.z||a.i-b.i)){ctx.save();ctx.transform(...m);one(ctx,n,rich);ctx.restore();}
+  if(kept)for(const row of rowsOf(list,kept,[w,h,view.x,view.y,view.zoom].join())){
+    if(!row.still){onto(ctx,row.items);continue;}
+    if(!row.still.canvas){row.still.canvas=Object.assign(document.createElement('canvas'),{width:w,height:h});onto(row.still.canvas.getContext('2d'),row.items);}
+    ctx.drawImage(row.still.canvas,0,0);
+  }else onto(ctx,list);
   ctx.restore();
+}
+const alike=(a,b)=>a.n===b.n&&a.m.every((v,i)=>v===b.m[i]);
+/** The shapes from back to front, in rows that either stand still since the last frame or have to be painted. `kept.still` holds the rows already painted, by their first shape. */
+export function rowsOf(list,kept,frame){
+  if(kept.frame!==frame)Object.assign(kept,{frame,last:new Map(),still:new Map()});
+  const rows=[],used=new Map(),{last,still}=kept;let loose=[];
+  for(let i=0;i<list.length;){
+    const known=still.get(list[i].n);
+    if(known&&known.items.every((o,k)=>list[i+k]&&alike(o,list[i+k]))){rows.push(loose,known);used.set(list[i].n,known);i+=known.items.length;loose=[];}
+    else loose.push(list[i++]);
+  }
+  rows.push(loose);kept.last=new Map(list.map(o=>[o.n,o]));kept.still=used;
+  return rows.flatMap(row=>{
+    if(!Array.isArray(row))return [{items:row.items,still:row}];
+    const out=[];
+    for(const o of row){const same=last.has(o.n)&&alike(last.get(o.n),o);if(out.at(-1)?.same!==same)out.push({same,items:[]});out.at(-1).items.push(o);}
+    // A short row is painted faster than a whole picture is laid down.
+    return out.map(({same,items})=>{if(!same||items.length<40)return {items};const made={items};used.set(items[0].n,made);return {items,still:made};});
+  });
 }
 /** True when a picture needs this painter: it holds drawings the flat renderer does not know. */
 export const needsPaint=nodes=>nodes.some(n=>n.kind==='art'||n.children&&needsPaint(n.children));

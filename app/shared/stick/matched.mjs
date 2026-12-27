@@ -65,6 +65,13 @@ function Room({view}){
     walls.filter(w=>w.side==='back').concat(walls.filter(w=>w.side!=='back')).map((wall,i)=>jsx('group',{key:wall.side,position:[0,0,.1+i*.1]},jsx(Wall,{wall,view,first:wall===walls[0],last:wall===walls.at(-1)})))];
 }
 
+/** A home stands still: its walls and things are worked out once for each light, and every later frame has the very same shapes. */
+const stills=new WeakMap();
+const stillOf=(view,look,key,make)=>{
+  const looks=stills.get(view)??stills.set(view,new WeakMap()).get(view),known=looks.get(look)??looks.set(look,new Map()).get(look);
+  if(!known.has(key))known.set(key,resolve(jsx(ArtworkTreatmentContext.Provider,{value:look},make())).nodes);
+  return known.get(key);
+};
 /** `buildStage` is handed in, because it is what calls this. `look` is how the style treats its places; `lamps` says that they burn all night. */
 export function buildMatched(stage,designs,style,t,seconds,cues,w,h,checking,buildStage,look,lamps=false){
   const view=atHour(viewOf(stage,designs),stage.time,stage.effect,lamps),match=stage.matchView,frame=frameOf(view,w/h,match),stands=standsOf(stage,view,seconds),depths=depthsOf(stage,seconds),beds=bedsOf(stage,view);
@@ -86,7 +93,8 @@ export function buildMatched(stage,designs,style,t,seconds,cues,w,h,checking,bui
   if(checking==='faces')return {view:camera,faces:heads};
   const {figures,things,crowd}=part(false),layers=[],places=new Map(figures.map(f=>[f.id,personAt(f.id,f.x)])),put=(base,x,y,k,content,order=0)=>layers.push({base,order,x,y,k,content}),raw=nodes=>nodes.map((node,key)=>jsx('node',{key,node})),lit=content=>jsx(ArtworkTreatmentContext.Provider,{value:look},content);
   const shadow=(wide,high=.2)=>jsx(Oval,{x:0,y:.02,rx:wide,ry:high,c:'#15101c',opacity:.24,z:-.4});
-  put(1e4,0,0,1,()=>lit(jsx(Room,{view})));
+  const still=(key,make)=>{const nodes=stillOf(view,look,key,make);return ()=>raw(nodes);};
+  put(1e4,0,0,1,still('room',()=>jsx(Room,{view})));
   // Weather is behind the hills and trees when it is in the sky, and outside the window when somebody is in a room.
   const weather=effectFor(stage.effect,designs),sky=!view.walls.length,fallen=item=>!weather||!outsideOnly.includes(weather.kind)?[]:(item.outlooks??[]).flatMap(o=>{
     const [x1,y1,x2,y2]=o.box,area=sky?{x:frame.x,y:frame.y,width:w/camera.zoom,height:h/camera.zoom}:{x:(x1+x2)/2,y:(y1+y2)/2,width:x2-x1,height:y2-y1};
@@ -96,8 +104,8 @@ export function buildMatched(stage,designs,style,t,seconds,cues,w,h,checking,bui
   view.items.forEach((item,i)=>{
     const base=item.on==='floor'?item.base:item.on==='ceiling'?999:1e3,cuts=fallen(item);let from=0;
     [...cuts,{at:item.shapes.length}].forEach(({at,nodes},n)=>{
-      const shapes=item.shapes.slice(from,at);from=at;
-      if(shapes.length)put(base,0,0,1,()=>lit(jsx(Props,{models:[{id:item.id,shapes}],props:[{model:item.id,x:0,y:0,scale:1}],t,duration:seconds})),2-i*.01-n*1e-3);
+      const start=from;from=at;
+      if(at>start)put(base,0,0,1,still([i,start,at].join(),()=>jsx(Props,{models:[{id:item.id,shapes:item.shapes.slice(start,at)}],props:[{model:item.id,x:0,y:0,scale:1}]})),2-i*.01-n*1e-3);
       if(nodes)put(base,0,0,1,()=>raw(nodes.map((o,k)=>({...o,z:k*1e-4}))),2-i*.01-n*1e-3-5e-4);
     });
   });
