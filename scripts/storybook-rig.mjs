@@ -3,7 +3,7 @@ import {mkdirSync,writeFileSync,readFileSync,rmSync,existsSync} from 'node:fs';
 import {join} from 'node:path';
 import {openFrames} from '../tests/helpers/stick-frames.mjs';
 
-const root=process.argv[2]??'rigs/storybook-cartoon-3d',SCALE=2,PEOPLE=['father','mother','child','teenboy','teengirl','lolo','lola','girl'],GOWNED=['mother','teengirl','lola','girl'],VIEWS=['front','left','back','right'];
+const root=process.argv[2]??'rigs/storybook-cartoon-3d',SCALE=2,PEOPLE=['father','mother','child','teenboy','teengirl','lolo','lola','girl','tito','tita'],GOWNED=['mother','teengirl','lola','girl','tita'],VIEWS=['front','left','back','right'];
 const page=await openFrames({extra:`
 import {rigParts,FAMILY} from './app/shared/stick/bookrig/family.mjs';
 import {assemble,trialPoses} from './app/shared/stick/bookrig/assemble.mjs';

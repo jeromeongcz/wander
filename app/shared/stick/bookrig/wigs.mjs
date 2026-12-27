@@ -172,5 +172,5 @@ export function wigParts(name,view,line,colours){
   // From behind there is no forehead: the outline goes on along the nape, and what lay on the forehead is left away.
   const outer=w.rear??w.mass.slice(0,w.mass.indexOf('477 478')+7),[x1,y1,x2]=box(outer),mass=w.rear??outer+reverse(w.nape).replace(/^M\S+ \S+/,'')+' Z',tall=box(mass)[3]-y1,at=v=>n(y1+v*tall),m=(x1+x2)/2,r=(x2-x1)/2;
   const lines=[-.62,-.34,-.06,.2,.44,.68].map(v=>`M${n(m+v*r*.45)} ${at(.2)} C${n(m+v*r*1.2)} ${at(.35)} ${n(m+v*r*1.3)} ${at(.67)} ${n(m+v*r*.8)} ${at(.92)}`);
-  return [part('front',[hairOf({mass,locks:w.tips?spread({...w,tips:w.tips.map(temple),bangs:[]},FACE).locks:w.knot??[],strands:lines},q,line,tint),w.parting&&P(q(w.parting),undefined,INK,line*.6),near]),...tail];
+  return [part('front',[hairOf({mass,locks:w.tips?spread({...w,tips:w.tips.map(temple),bangs:[]},FACE).locks:w.knot??[],strands:w.combed??lines},q,line,tint),w.parting&&P(q(w.parting),undefined,INK,line*.6),near]),...tail];
 }

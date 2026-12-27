@@ -20,7 +20,7 @@ const OTHERS=[
   [rule('\\b(?:of|with|for|to|by|from)\\s+(?:(?:the|an?)\\s+)?'+ANYONE+'\\b'),'']
 ];
 /** The description without the people this character is only related to. */
-const aboutSelf=text=>OTHERS.reduce((out,[from,to])=>out.replace(from,to),inEnglish(text.replace(NAMED,' ')));
+export const aboutSelf=text=>OTHERS.reduce((out,[from,to])=>out.replace(from,to),inEnglish(text.replace(NAMED,' ')));
 export function characterGender(character){
   // A saved character without the mark is older than this rule and is read as before, so that its look, voice and approvals stay.
   const older=character?.identity?.id&&!character.identity.ownGender;

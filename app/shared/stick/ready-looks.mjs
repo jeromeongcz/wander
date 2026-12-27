@@ -24,5 +24,5 @@ export const readyLooks=[
   father('Original Tousled','messy'),father('Neat Side Part','sidepart'),father('Short Textured Crop','crop'),father('Brushed Back','slickback'),father('Soft Wave','swept'),father('Close Crew','crew'),father('Longer Fringe','messyfringe'),father('Casual Messy','messyhair'),
   mother('Original Side Bun','bun'),mother('Center Low Bun','bun','lowbun'),mother('Low Ponytail','lowpony'),mother('Wavy Chin Bob','bob','wavybob'),mother('Shoulder-Length Waves','shoulderlong'),mother('Half-Up Style','wavylong','halfup'),mother('Braided Low Ponytail','sidebraid'),mother('Short Layered Bob','bob','layerbob'),
   boy('Original Playful Spikes','messy'),boy('Soft Side Sweep','swept','sweep'),boy('Short Crop','crop','boycrop'),boy('Bedhead Tousled','messyhair','bedhead'),boy('Bowl Cut','bowl'),boy('Wavy Fringe','messyfringe','wavyfringe'),boy('Neat School Cut','sidepart','school'),boy('Tiny Quiff','quiff','tinyquiff'),
-  character('Teenage boy','teenboy'),character('Teenage girl','teengirl'),character('Storybook grandfather','lolo'),character('Storybook grandmother','lola'),character('Little girl','girl'),
+  character('Teenage boy','teenboy'),character('Teenage girl','teengirl'),character('Storybook grandfather','lolo'),character('Storybook grandmother','lola'),character('Little girl','girl'),character('Tito','tito'),character('Tita','tita'),
 ];

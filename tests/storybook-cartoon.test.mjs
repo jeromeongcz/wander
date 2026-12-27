@@ -62,7 +62,7 @@ test('people wear slippers unless the story gives them shoes, and shoes are draw
 });
 test('the hair sheets give eight styles to a man, a woman and a boy, each its own from every side, and another style draws its nearest hair',()=>{
   const sheets=Object.groupBy(readyLooks.map((l,n)=>({...l,n:n+firstReady})).filter(l=>l.sheet),l=>l.sheet);
-  assert.deepEqual(Object.entries(sheets).map(([k,l])=>[k,l.length]),[['Storybook men',8],['Storybook women',8],['Storybook boys',8],['Storybook characters',5]]);
+  assert.deepEqual(Object.entries(sheets).map(([k,l])=>[k,l.length]),[['Storybook men',8],['Storybook women',8],['Storybook boys',8],['Storybook characters',7]]);
   const used=new Set(sheets['Storybook characters'].map(l=>l.look.book));delete sheets['Storybook characters'];
   for(const [sheet,list] of Object.entries(sheets)){
     const child=sheet.endsWith('boys'),draw=({n},style,actor={},actions=[])=>JSON.stringify(build(stage({actors:[{...actors[0],...actor}],actions}),1,{...person({child}),looks:{a:n}},style).nodes);
@@ -76,6 +76,10 @@ test('teenagers, grandparents and a little girl have a drawing of their own, cho
   const c=(id,Age,Gender,more={})=>({name:id,identity:{id,fields:{Age,Gender,...more}}}),p=peopleOf(storybook,[c('a','16','boy or man'),c('b','15','girl'),c('c','70','man'),c('d','68','woman'),c('e','7','girl'),c('f','40','man'),c('g','8','boy'),c('h','17','girl',{Hair:'short curly hair',Clothing:'blue dress'})]);
   assert.deepEqual(Object.values(p).map(kindOf),['teenboy','teengirl','lolo','lola','girl','father','child','teengirl']);
   for(const [id,k] of [['a','teenboy'],['b','teengirl'],['c','lolo'],['d','lola'],['e','girl']]){assert.equal(p[id].book,people[k].hair.id,k);assert.equal(p[id].topColor,people[k].body.top,k);}
+  // An uncle and an aunt are who the story calls so; somebody who only has one is not, nor one as young as a cousin.
+  const kin=(name,description,Age='')=>kindOf(peopleOf(storybook,[{name,description,identity:{id:'k',fields:{Age,Gender:/Tita|Aunt|Nena/.test(name)?'woman':'man'}}}]).k);
+  assert.deepEqual([kin('Tito Ramon',''),kin('Tita Baby','','45'),kin('Aunt Rosa','A kind woman'),kin('Ramon','Ana\u2019s uncle'),kin('Berto','Tito ni Ana')],['tito','tita','tita','tito','tito']);
+  assert.deepEqual([kin('Ramon','He visits his aunt'),kin('Nena','A woman of 40','40'),kin('Tita Joy','','24'),kin('Tito Ben','','70'),kin('Tita Mia','','16')],['father','mother','mother','lolo','teengirl']);
   // A child is never as tall as a grown-up, whatever size the plan gives it.
   const tall=scale=>JSON.stringify(build(stage({actors:[{...actors[0],scale}]}),1,person(people.girl.look)).nodes);assert.equal(tall(1),tall(.75));assert.notEqual(tall(.6),tall(.75));
   const crown=k=>bookBody(people[k].look).head;assert.ok(crown('girl')*.75<crown('lola')*.8);
@@ -83,6 +87,12 @@ test('teenagers, grandparents and a little girl have a drawing of their own, cho
   assert.equal(p.h.book,undefined);assert.equal(p.h.lower,'dress');
   // From the side an eye is about as big as from the front.
   for(const k of Object.values(KIN))assert.ok(k.side.size[0]>k.eye[1]&&k.side.size[0]<k.eye[1]*2,k.who+k.side.size);
-  const five=readyLooks.map((l,n)=>[l,n+firstReady]).filter(([l])=>l.sheet==='Storybook characters');
-  for(const view of [undefined,'back'])for(const actions of [[],[{subject:'a',kind:'walk',start:0,duration:3,targetX:3}]]){const all=five.map(([,n])=>JSON.stringify(build(stage({actors:[{...actors[0],view}],actions}),1,{...person({}),looks:{a:n}}).nodes));assert.equal(new Set(all).size,5);assert.ok(!/NaN|undefined/.test(all.join('')));}
+  const own=readyLooks.map((l,n)=>[l,n+firstReady]).filter(([l])=>l.sheet==='Storybook characters');
+  for(const view of [undefined,'back'])for(const actions of [[],[{subject:'a',kind:'walk',start:0,duration:3,targetX:3}]]){const all=own.map(([,n])=>JSON.stringify(build(stage({actors:[{...actors[0],view}],actions}),1,{...person({}),looks:{a:n}}).nodes));assert.equal(new Set(all).size,7);assert.ok(!/NaN|undefined/.test(all.join('')));}
+});
+test('somebody walking has the far arm behind the legs, unless it carries something',()=>{
+  // The drawings of a person lie in layers: the legs are at .005.
+  const layers=extra=>{const z=[],walk=v=>{if(!v||typeof v!=='object')return;if(v.kind==='art')z.push(v.z);Object.values(v).forEach(walk);};walk(build(stage({actors:[actors[0]],actions:[{subject:'a',kind:'walk',start:0,duration:4,targetX:3}],...extra}),1.3,person(people.tito.look)).nodes);return z;};
+  assert.ok(layers().includes(.002));
+  assert.ok(!layers({props:[{...cup,holder:'a'}]}).includes(.002));
 });

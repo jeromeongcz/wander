@@ -122,7 +122,7 @@ const upper=(x,y,rx,ry,s)=>{const p=(a,b)=>`${n(x+s*a*rx)} ${n(y+b*ry)}`;return 
 function eye(look,kin,pose,f,x,y,s,side){
   const [,RX,RY]=kin.eye,rx=side?kin.side.size[0]/2+.01:RX,S=look.skin,out=[],g=pose.gaze??{},t=pose.t,seed=pose.actor.seed??1,man=!look.fem&&!look.child;
   const closed=f.cry>.4||f.proud>.4&&look.child,open=(1-pose.blink)*(1-.48*f.tired)*(1-.1*f.sad)*(1-.1*f.angry)*(1+.1*f.wide+.1*f.afraid)*(1-(look.child?0:.42)*f.proud);
-  const lash=look.fem&&!look.old&&P(`M${n(x+s*rx*.88)} ${n(y-RY*.42)} l${n(s*.06)} -.05`,undefined,INK,.035);
+  const lash=look.fem&&!look.old&&!look.mid&&P(`M${n(x+s*rx*.88)} ${n(y-RY*.42)} l${n(s*.06)} -.05`,undefined,INK,.035);
   if(f.laugh>.45&&!closed)out.push(P(`M${n(x-rx*1.05)} ${n(y+.07)} Q${n(x)} ${n(y-.2)} ${n(x+rx*1.05)} ${n(y+.07)}`,undefined,INK,.065));
   else if(f.cry>.4)out.push(P(`M${n(x-rx*1.05)} ${n(y+(s<0?.09:.0))} Q${n(x)} ${n(y-.09)} ${n(x+rx*1.05)} ${n(y+(s<0?.0:.09))} M${n(x+s*rx*.5)} ${n(y+.1)} l${n(s*.1)} .03`,undefined,INK,.055));
   else if(closed||open<.24)out.push(P(`M${n(x-rx*1.1)} ${n(y)} Q${n(x)} ${n(y+.11)} ${n(x+rx*1.1)} ${n(y)} Q${n(x)} ${n(y+.24)} ${n(x-rx*1.1)} ${n(y)} Z`,INK,INK,.018),look.fem&&P(`M${n(x+s*rx)} ${n(y+.02)} l${n(s*.06)} .04`,undefined,INK,.035));
@@ -132,7 +132,7 @@ function eye(look,kin,pose,f,x,y,s,side){
     // A lid of skin comes down for a tired, sad or proud look, and slants over an angry eye.
     const slope=s*.3*f.angry*h*(side?-1:1),drop=2*h*Math.max(lid,.34*f.angry),ly=y-h+drop,a=n(ly-slope),b=n(ly+slope),covered=drop>.03;
     const open_=covered?`M${n(x-rx-.06)} ${a} L${n(x+rx+.06)} ${b} V${n(y+h+.1)} H${n(x-rx-.06)} Z`:`M${n(x-rx-.1)} ${n(y-h-.1)} H${n(x+rx+.1)} V${n(y+h+.1)} H${n(x-rx-.1)} Z`;
-    out.push({clip:open_,g:[P(white,'#fdf3e2',blend(S,'#7a3210',.6),.016),{clip:white,g:[E(px,py,n(pw),n(pr[1]),'#2a130c'),E(px,n(py-pr[1]*.08),n(pw*.86),n(pr[1]*.84),'#120706'),E(n(px+pw*.08),n(py-pr[1]*.45),n(pw*.27),n(pr[1]*.23),'#fffaf0')]},]},covered?[P(`M${n(x-rx-.01)} ${n(a+.005)} Q${n(x)} ${n((a+b)/2-.02)} ${n(x+rx+.01)} ${n(b+.005)}`,undefined,INK,.055),f.angry<.4&&P(`M${n(x-rx*.75)} ${n(y-h*.72)} Q${n(x)} ${n(y-h*1.12)} ${n(x+rx*.75)} ${n(y-h*.72)}`,undefined,dark(S,.45),.025,.8)]:P(side?`M${q(-1.06,.12)} C${q(-.86,-.72)} ${q(-.4,-1.2)} ${q(.08,-1.08)} L${q(.09,-.72)} C${q(-.36,-.92)} ${q(-.76,-.46)} ${q(-1.06,.12)} Z`:upper(x,y,rx,h,s),INK,INK,.012),side?look.fem&&!look.old&&P(`M${q(.06,-.94)} l.055 -.04`,undefined,INK,.05):lash);
+    out.push({clip:open_,g:[P(white,'#fdf3e2',blend(S,'#7a3210',.6),.016),{clip:white,g:[E(px,py,n(pw),n(pr[1]),'#2a130c'),E(px,n(py-pr[1]*.08),n(pw*.86),n(pr[1]*.84),'#120706'),E(n(px+pw*.08),n(py-pr[1]*.45),n(pw*.27),n(pr[1]*.23),'#fffaf0')]},]},covered?[P(`M${n(x-rx-.01)} ${n(a+.005)} Q${n(x)} ${n((a+b)/2-.02)} ${n(x+rx+.01)} ${n(b+.005)}`,undefined,INK,.055),f.angry<.4&&P(`M${n(x-rx*.75)} ${n(y-h*.72)} Q${n(x)} ${n(y-h*1.12)} ${n(x+rx*.75)} ${n(y-h*.72)}`,undefined,dark(S,.45),.025,.8)]:P(side?`M${q(-1.06,.12)} C${q(-.86,-.72)} ${q(-.4,-1.2)} ${q(.08,-1.08)} L${q(.09,-.72)} C${q(-.36,-.92)} ${q(-.76,-.46)} ${q(-1.06,.12)} Z`:upper(x,y,rx,h,s),INK,INK,.012),side?look.fem&&!look.old&&!look.mid&&P(`M${q(.06,-.94)} l.055 -.04`,undefined,INK,.05):lash);
     if(f.tired>.3||look.old&&!HEADS[kin.who].folds)out.push(P(`M${n(x-rx*.7)} ${n(y+h+.05)} q${n(rx*.7)} .05 ${n(rx*1.4)} 0`,undefined,dark(S,.3),.025,.8));
   }
   // Brows with a colour of their own have an outline and lie as high as on the sheet.
@@ -147,7 +147,7 @@ function eye(look,kin,pose,f,x,y,s,side){
 }
 /** A nose from the front: a soft round tip with its two wings and a hint of the nostrils. */
 const nose=(S,x,y,w=1)=>{const p=(a,b)=>`${n(x+a*w)} ${n(y+b*w)}`,c=blend(S,'#7a2c0c',.78);return [glow(x,n(y+.01),n(.17*w),'#e8662a',.42),P(`M${p(-.055,-.15)} C${p(-.06,-.08)} ${p(-.12,-.05)} ${p(-.115,.02)} C${p(-.1,.09)} ${p(.1,.09)} ${p(.115,.02)} C${p(.12,-.05)} ${p(.06,-.08)} ${p(.055,-.15)} Z`,L(0,n(y-.15*w),0,n(y+.08*w),[0,S,0],[.5,light(S,.1),.9],[1,blend(S,'#f0702c',.35)])),E(n(x-.015),n(y-.035),n(.045*w),n(.026*w),light(S,.45),undefined,0,.8),P(`M${p(-.105,-.035)} C${p(-.145,.0)} ${p(-.13,.055)} ${p(-.09,.055)} M${p(.105,-.035)} C${p(.145,.0)} ${p(.13,.055)} ${p(.09,.055)}`,undefined,c,.024),P(`M${p(-.08,.055)} Q${p(-.045,.03)} ${p(-.022,.065)} Q${p(0,.085)} ${p(.022,.065)} Q${p(.045,.03)} ${p(.08,.055)}`,undefined,c,.022)];};
-const stubble=(look,x1,x2,y,up)=>!look.fem&&!look.child&&!look.teen&&!look.beard&&!look.old&&P(Array.from({length:26},(_,i)=>{const u=i/25,v=u*2-1;return `M${n(mix(x1,x2,u))} ${n(y-up*v*v-.05*(i%3))} l.004 .02`;}).join(' '),undefined,blend(look.skin,'#5a2408',.75),.018,.6);
+const stubble=(look,x1,x2,y,up)=>!look.fem&&!look.child&&!look.teen&&!look.mid&&!look.beard&&!look.old&&P(Array.from({length:26},(_,i)=>{const u=i/25,v=u*2-1;return `M${n(mix(x1,x2,u))} ${n(y-up*v*v-.05*(i%3))} l.004 .02`;}).join(' '),undefined,blend(look.skin,'#5a2408',.75),.018,.6);
 const wrinkles=(look,kin)=>people[kin.who]?aged(look,kin):look.old&&P('M-.26 -.72 q.26 -.07 .52 0 M-.2 -.84 q.2 -.05 .4 0 M-.36 .4 q-.08 .13 -.05 .26 M.36 .4 q.08 .13 .05 .26',undefined,dark(look.skin,.3),.026,.75);
 const hairFill=c=>L(-.7,-1.2,.7,.9,[0,light(c,.2)],[.4,c],[1,dark(c,.35)]),thick=i=>!i?i:Array.isArray(i)?i.map(thick):{...i,...(i.w?{w:i.w*1.4}:{}),...(i.g?{g:thick(i.g)}:{})};
 

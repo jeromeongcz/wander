@@ -22,7 +22,7 @@ export const FAMILY={
 /** Where a height of the family's own clothes lies on the body of one of the other people, and how much wider that body is there. */
 function fitAt(p,v,side){
   let i=0;const q=p.fit;while(i<q.length-2&&v<q[i+1][0])i++;
-  const [a,b]=[q[i],q[i+1]],t=(a[0]-v)/(a[0]-b[0]),c=Math.max(0,Math.min(1,t)),k=side?3:2;return [mix(a[1],b[1],t),mix(a[k],b[k],c)];
+  const [a,b]=[q[i],q[i+1]],t=(a[0]-v)/(a[0]-b[0]),c=Math.max(0,Math.min(1,t)),k=side?3:2;return [mix(a[1],b[1],t),mix(a[k],b[k],c),side?mix(a[4]??0,b[4]??0,c):0];
 }
 /** Moves every place of a drawing and leaves its lines as thick as they are. */
 function bend(i,f){
@@ -39,7 +39,7 @@ function fitTo(p,view,draw,joint){
   const b=FAMILY[p.who],own=people[p.id].body,side=view==='left'||view==='right',as={...p,...Object.fromEntries(['chin','neckTop','neck','shoulder','waist','hip','knee','ankle','x','arm'].map(k=>[k,b[k]])),r:Object.fromEntries(Object.keys(b.r).map(k=>[k,b.r[k]*p.r[k]/own.r[k]])),fit:undefined,
     // The shoulders are not stretched with the shirt: their line is made for this body and carried back into the shirt's own measures.
     shoulders:(X,H)=>{const [v,k]=fitAt(p,H),back=(x,y)=>{let lo=200,hi=1200;for(let i=0;i<40;i++){const m=(lo+hi)/2;if(fitAt(p,m)[0]<y)lo=m;else hi=m;}return [x/fitAt(p,lo)[1],lo];},s=p.x.shoulder,r=p.r.shoulder,h=p.shoulder;return map(`${slope(X*k,v,s,h,r).replace(' C ',' ')} ${s+r} ${h-r*.6}`,back).split(' ');}};
-  return bend(draw(as,view),(x,y)=>{const [v,k]=fitAt(p,b[joint]-y,side);return [x*k,p[joint]-v];});
+  return bend(draw(as,view),(x,y)=>{const [v,k,back]=fitAt(p,b[joint]-y,side);return [x*k+(view==='left'?back:-back),p[joint]-v];});
 }
 /** A path given with heights above the ground, laid around the joint at `x`,`h`. `f` turns it round for the other side. */
 const about=(x,h,f=1)=>d=>map(d,(u,v)=>[f*u-x,h-v]);
@@ -74,7 +74,7 @@ export function torso(p,view){
       :[F(-72,552,-30,520,10,.26),F(72,548,26,512,11,.28),F(-76,450,-28,420,11,.26),F(77,456,10,414,12,.3),F(-82,410,-46,390,9,.26),hem(368,86)];
     out.push(form(d,c,{folds:[!behind&&p.print,folds],pattern}));
     if(collar){
-      const yoke=behind&&who==='father'&&[crease(A('M-116 776 Q0 764 116 776'),c,2.4,.8),crease(A('M-8 768 L-7 690 M8 768 L7 690'),c,1.8,.55)],k=X/50;
+      const yoke=behind&&who==='father'&&!p.placket&&[crease(A('M-116 776 Q0 764 116 776'),c,2.4,.8),crease(A('M-8 768 L-7 690 M8 768 L7 690'),c,1.8,.55)],k=X/50;
       if(behind)out.push(...(yoke||[]),form(A(col('M-50 884 Q0 872 50 884 C60 872 66 858 70 842 Q0 818 -70 842 C-66 858 -60 872 -50 884 Z')),light(c,.07),{gold:.6,soft:.2}));
       else{
         const hem=p.waist-(who==='father'?23:who==='mother'?p.id?27:-1:28),V=H-76*k,wings=[-1,1].map(s=>form(map(col(p.round?'M44 886 C54 878 64 862 68 842 C70 812 58 780 42 779 C27 779 14 802 0 792 C6 812 24 836 34 852 C38 862 42 874 44 886 Z':'M44 886 C50 878 54 868 56 862 C68 850 78 834 84 812 L50 836 L38 824 C28 816 12 806 0 792 C6 812 24 836 34 852 C38 862 42 874 44 886 Z'),(u,v)=>[s*u,p.waist-v]),light(c,.07),{gold:.6,soft:.2,ink:4.4}));
@@ -88,7 +88,9 @@ export function torso(p,view){
           return out;
         }
         const pocket=x=>[form(A(`M${x-35} 758 L${x+35} 758 L${x+35} 700 L${x} 686 L${x-35} 700 Z`),c,{ink:2.4,gold:.35,soft:.14}),form(A(`M${x-38} 772 L${x+38} 772 L${x+38} 748 L${x} 734 L${x-38} 748 Z`),light(c,.04),{ink:2.6,gold:.4,soft:.14}),E(x,y(746),4,4.2,'#8a6248',INK,2)];
-        out.push(P(A('M0 792 L0 489'),undefined,INK,3.6),crease(A('M22 806 L22 491'),c,1.8,.6),[764,702,640,578,520].map(v=>p.id?E(11,y(v),6,6.4,knob,INK,2.4):E(11,y(v),4,4.4,knob,INK,2)),!p.id?[pocket(-66),pocket(68)]:p.pocket&&[P(A('M40 762 L98 762 L98 692 Q69 670 40 692 Z'),undefined,INK,2.6),crease(A('M40 748 L98 748'),c,1.8,.7)],wings);
+        // A polo shirt opens only down to the chest: a short strip with a button.
+        if(p.placket)out.push(form(A('M-14 806 L-14 716 L15 716 L15 806 Z'),c,{ink:3,gold:.35,soft:.12}),E(1,y(746),5,5.4,knob,INK,2.4),P(A('M26 736 Q54 732 82 736 L81 672 Q54 650 28 672 Z'),undefined,INK,2.6),crease(A('M27 722 Q54 718 82 722'),c,1.8,.7),wings);
+        else out.push(P(A('M0 792 L0 489'),undefined,INK,3.6),crease(A('M22 806 L22 491'),c,1.8,.6),[764,702,640,578,520].map(v=>p.id?E(11,y(v),6,6.4,knob,INK,2.4):E(11,y(v),4,4.4,knob,INK,2)),!p.id?[pocket(-66),pocket(68)]:p.pocket&&[P(A('M40 762 L98 762 L98 692 Q69 670 40 692 Z'),undefined,INK,2.6),crease(A('M40 748 L98 748'),c,1.8,.7)],wings);
       }
     }
     else if(p.garment==='slit'){const q=fit(46,788);out.push(behind?crease(A(q('M-56 780 Q0 756 56 780')),c,2,.7):crease(A(q('M-57 782 C-52 752 -32 738 -18 734 L-6 706 Q0 702 6 706 L18 734 C32 738 52 752 57 782')),c,2,.7),behind&&crease(A(q('M0 764 L0 730')),c,1.8,.5));}
@@ -112,7 +114,9 @@ export function torso(p,view){
       out.push(form(A(p.id?'M40 848 L74 834 L80 804 L56 806 Z':'M40 854 L86 836 L93 802 L60 804 Z'),dark(c,.1),{gold:0,soft:.1,ink:4}));
       out.push(form(A(d),c,{folds,pattern}));
       const near=view==='left'||!!p.id;
-      out.push(P(A('M60 836 C74 806 80 780 78 744 C76 700 66 670 65 620 C64 580 74 544 74 503'),undefined,near?INK:dark(c,.6),near?3:1.9,near?1:.65),near&&[[79,764],[74,702],[67,640],[68,578],[74,520]].map(([x,v])=>E(f*x,y(v),p.id?4.4:3,p.id?6.4:4.4,knob,INK,2)),
+      // The pocket of a polo is on the left of the chest and goes round it.
+      if(p.placket)out.push(view==='left'&&[P(A('M32 734 Q56 740 78 736 L76 672 Q56 652 40 674 Z'),undefined,INK,2.4),crease(A('M33 720 Q56 726 79 722'),c,1.8,.7)]);
+      else out.push(P(A('M60 836 C74 806 80 780 78 744 C76 700 66 670 65 620 C64 580 74 544 74 503'),undefined,near?INK:dark(c,.6),near?3:1.9,near?1:.65),near&&[[79,764],[74,702],[67,640],[68,578],[74,520]].map(([x,v])=>E(f*x,y(v),p.id?4.4:3,p.id?6.4:4.4,knob,INK,2)),
         !p.id&&[form(A('M22 758 L68 758 L66 700 L44 688 L22 700 Z'),c,{ink:2.4,gold:.35,soft:.14}),form(A('M20 772 L71 772 L71 750 L46 736 L20 748 Z'),light(c,.04),{ink:2.6,gold:.4,soft:.14}),E(f*46,y(747),3.4,4.2,knob,INK,2)]);
       out.push(form(A('M-46 896 C-20 888 20 868 50 846 C56 832 58 818 56 800 L28 824 C4 842 -30 856 -54 858 C-52 872 -50 884 -46 896 Z'),light(c,.07),{gold:.6,soft:.2,ink:4.4}));
     }else{

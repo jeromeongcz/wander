@@ -29,7 +29,7 @@ const hang=([x,y],[u,v],items)=>{const l=Math.hypot(u-x,v-y)||1,c=(v-y)/l,s=(u-x
 const patternOf=look=>{const p=look.pattern&&cloth[look.pattern]?.(look.topColor);return p&&{...p,size:p.size*240};};
 /** The measures and clothes of somebody, for the drawings of the rig. */
 function dressed(look){
-  const p=FAMILY[kindOf(look)],who=p.who,wide=mix(1,look.build??1,.8),r=Object.fromEntries(Object.entries(p.r).map(([k,v])=>[k,v*(k==='shoulder'||k==='hip'?look.build??1:wide)])),top=look.top==='dress'||look.lower==='dress'?'dress':look.top==='coat'?'coat':look.top==='blouse'?look.fem&&!p.id?'slit':'shirt':'round',topColor=look.topColor;
+  const p=FAMILY[kindOf(look)],who=p.who,wide=mix(1,look.build??1,.8),r=Object.fromEntries(Object.entries(p.r).map(([k,v])=>[k,v*(k==='shoulder'||k==='hip'?look.build??1:wide)])),top=look.top==='dress'||look.lower==='dress'?'dress':look.top==='coat'?'coat':look.top==='blouse'?look.fem&&(!p.id||p.garment==='slit')?'slit':'shirt':'round',topColor=look.topColor;
   return {...p,r,bare:p.bare.map(v=>v*wide),pants:p.pants.map(v=>v*wide),garment:top,lower:top==='dress'?'dress':look.lower,sleeve:look.long||top==='coat'?'long':top==='shirt'&&!p.id?'rolled':'short',
     top:topColor,low:top==='dress'?topColor:look.lowerColor,cuff:who==='father'&&!p.id&&topColor==='#7d7f8c'?p.cuff:undefined,skin:look.skin,shoe:look.shoe,slippers:look.slippers!==false,pattern:patternOf(look),
     print:look.print&&{m:[who==='father'?150:who==='mother'?100:88,0,0,who==='father'?190:who==='mother'?130:116,0,who==='father'?-116:who==='mother'?-66:-62],g:look.print.map(q=>printed(q,.42,.2))}};
@@ -79,8 +79,8 @@ export function StorybookPerson({poseState,look:given,z=.8}){
   const c=n(Math.cos(bodyS)),sn=n(-Math.sin(bodyS)),turned=(items,[tx,ty]=[0,0])=>({m:[c,sn,-sn,c,n(pose.torsoX*U),n(-hipY)],g:[{m:[1,0,0,1,tx,ty],g:[items]}]}),build=look.build??1,wide=items=>({m:[build,0,0,1,0,0],g:items});
   const arms=[pose.left,pose.right].map((a,i)=>{
     const s=i?1:-1,[S,e,h]=[a.shoulder,a.elbow,a.hand].map(v=>{const q=big(v);return [q[0],q[1]-down+.08*U*pose.shrug];}),g=pose.gesture,way=k=>s===(pose.directions[k]??d),reaching=aside&&to?.weight>.5&&!to.both&&!(poseState.stoop>.35)?to.side??Math.sign(to.x):0,raised=h[1]<S[1]-12;
-    const held=!!(poseState.holds||poseState.carry||to?.weight>.3||poseState.call?.k)||pose.running&&stride>.35,kind=g.wave>.3&&way('wave')?'open':g.point>.3&&way('point')?'point':reaching===s?'open':g.surprised>.5||g.shrug>.4||poseState.acting?.[s<0?'left':'right'].weight>.5||to?.both&&to.weight>.3&&to.spread>.9||raised&&!held?'open':raised||held?'fist':'rest';
-    return {held,...arm(p,view,s,{shoulder:S,elbow:e,hand:h},kind)};});
+    const busy=!!(poseState.holds||poseState.carry||to?.weight>.3||poseState.call?.k),held=busy||pose.running&&stride>.35,kind=g.wave>.3&&way('wave')?'open':g.point>.3&&way('point')?'point':reaching===s?'open':g.surprised>.5||g.shrug>.4||poseState.acting?.[s<0?'left':'right'].weight>.5||to?.both&&to.weight>.3&&to.spread>.9||raised&&!held?'open':raised||held?'fist':'rest';
+    return {held,busy,...arm(p,view,s,{shoulder:S,elbow:e,hand:h},kind)};});
   const [near,off]=d>0?arms:[arms[1],arms[0]],held=arms[0].held,level=Math.abs(pose.left.hand[0]-pose.right.hand[0])<.4;
   // ---- the skirt hangs from the hips; it is shorter in the picture when the hips come down
   let gownItems=null;
@@ -106,8 +106,8 @@ export function StorybookPerson({poseState,look:given,z=.8}){
     gownItems&&rig([gownItems],.011),
     rig([headAt(face.back),turned([neck(p,view)],[aside?-4*f:0,p.hip-p.neck])],.018),
     rig([turned([wide(torso(p,view))],[0,p.hip-p.waist])],.02),
-    // Hands that take something off the table reach over it; somebody walking has the far arm behind the body, and standing it hangs behind the legs too.
-    [off,near].map((a,i)=>rig(a.items,!i&&aside&&still>.5&&!held&&!a.raised&&level?.002:behind&&held||!i&&aside&&!a.raised&&(stride>.35||!to?.both)&&!(stride>.35&&to?.weight>.3)?.015:to?.weight>.3&&to.y<1.95||poseState.counter?1:(a.raised?.08:.03)+i*.005)),
+    // Hands that take something off the table reach over it; somebody walking or standing has the far arm behind the body and the legs, unless it holds something.
+    [off,near].map((a,i)=>rig(a.items,!i&&aside&&!a.raised&&(still>.5&&!held&&level||stride>.35&&!a.busy)?.002:behind&&held||!i&&aside&&!a.raised&&(stride>.35||!to?.both)&&!(stride>.35&&to?.weight>.3)?.015:to?.weight>.3&&to.y<1.95||poseState.counter?1:(a.raised?.08:.03)+i*.005)),
     rig([headAt(face.front)],.07));
 }
 const n6=v=>+v.toFixed(7);
