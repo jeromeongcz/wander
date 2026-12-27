@@ -7,14 +7,14 @@ import {until} from './helpers/app-fixtures.mjs';
 import {stickProject} from './helpers/stick-project.mjs';
 
 /** One planned project with stand-ins for everything a run uses. */
-function project(t,{voice=()=>true,render=()=>null,music=async()=>({kept:true,name:'Song'}),findings=()=>[],look=()=>({route:null,scenes:[]}),long=false,choice={},things=null,watched=()=>[],stages={}}={}){
+function project(t,{voice=()=>true,render=()=>null,music=async()=>({kept:true,name:'Song'}),findings=()=>[],look=()=>({route:null,scenes:[]}),long=false,choice={},things=null,watched=()=>[],stages={},words=''}={}){
   const db=new DatabaseSync(':memory:'),store={exec:q=>db.exec(q),get:(q,...a)=>db.prepare(q).get(...a),all:(q,...a)=>db.prepare(q).all(...a),run:(q,...a)=>db.prepare(q).run(...a)};
   db.exec(`CREATE TABLE projects(id TEXT PRIMARY KEY,kind TEXT,premise TEXT,format TEXT,step INTEGER,updated INTEGER);INSERT INTO projects VALUES('p','Original short story','Mira walks.','9:16',0,0);CREATE TABLE creative_plans(project_id TEXT);INSERT INTO creative_plans VALUES('p');
     CREATE TABLE creative_jobs(id TEXT,project_id TEXT,state TEXT,stage TEXT,detail TEXT);CREATE TABLE export_jobs(id TEXT,state TEXT,stage TEXT,detail TEXT);CREATE TABLE jobs(id TEXT,state TEXT,stage TEXT,detail TEXT);CREATE TABLE project_teasers(project_id TEXT)`);
-  const seen={voices:0,renders:0,music:0,asked:[],lengths:[]},audio=[{id:'line',shotId:'q',title:'Dialogue 1',kind:'dialogue',hasAudio:false,pending:null,overlong:false,duration:3.7}];let approved=1,n=0;
+  const seen={voices:0,renders:0,music:0,asked:[],lengths:[]},audio=[{id:'line',shotId:'q',title:'Dialogue 1',kind:'dialogue',hasAudio:false,pending:null,overlong:false,duration:3.7}];let approved=words?0:1,n=0;
   const job=(table,state,detail)=>{const id='job-'+(++n);table==='creative_jobs'?store.run('INSERT INTO creative_jobs VALUES(?,?,?,?,?)',id,'p',state,'',detail):store.run(`INSERT INTO ${table} VALUES(?,?,?,?)`,id,state,'',detail);return {id};};
   const config={mode:'AI-assisted',duration:4,renderingStyle:'Classic Stickman'},line=audio[0];if(long)Object.assign(line,{hasAudio:true,overlong:true,duration:5.2});
-  const draft={stagedPlanning:true,title:'t',characters:[],environments:[],props:[],scenes:[{title:'One',seconds:4,narration:'',dialogue:[],production:{id:'s',shots:[{id:'q',seconds:4,sequences:[],dialogue:[]}]}}]};
+  const draft={stagedPlanning:true,title:'t',characters:[],environments:[],props:[],scenes:[{title:'One',seconds:4,narration:'',dialogue:[],production:{id:'s',shots:[{id:'q',seconds:4,sequences:[],dialogue:words?[{line:words}]:[]}]}}]};
   // One designed thing the only shot shows; `things.redraw` is what the AI returns for it.
   if(things)Object.assign(draft,{props:[{id:'mesa',name:'Mesa'}],environments:things.place?[{identity:{id:things.place.slice(6),fields:{}},name:'Bakuran'}]:[],stickDesigns:{characters:[],models:[things.design],effects:[],approved:{}}});
   if(stages.r)draft.stickDesigns={characters:[],models:[],effects:[],approved:{},looks:{m:0,n:0}};
@@ -23,7 +23,7 @@ function project(t,{voice=()=>true,render=()=>null,music=async()=>({kept:true,na
     exporter:{cancel:()=>false,start:async()=>{const error=render(++seen.renders);return job('export_jobs',error?'failed':'completed',error??'');}},
     autoMusic:{list:()=>[],choose:()=>music(++seen.music)},
     creative:{routes:()=>({default:{provider:'Codex'}}),reviewRoute:()=>null,routeOf:()=>null,free:()=>true,unlock(){approved=0;},approve(){approved=1;},approveScript(){},unlockScript(){},
-      speechRebalance:(_id,body)=>{if(body.confirm){seen.lengths.push([body.targets,body.lengthen]);config.duration=draft.scenes[0].seconds=draft.scenes[0].production.shots[0].seconds=body.targets[0];line.overlong=line.duration>config.duration;}return {changed:true,proposal:'x'};},
+      speechRebalance:(_id,body)=>{if(body.scope==='all')throw Object.assign(new Error('This timing change would break the plan.'),{status:409});if(body.scope==='lengthen')body={...body,targets:[9]};if(body.confirm){seen.lengths.push([body.targets,body.lengthen]);config.duration=draft.scenes[0].seconds=draft.scenes[0].production.shots[0].seconds=body.targets[0];line.overlong=line.duration>config.duration;}return {changed:true,proposal:'x',config};},
       saveDraft(_id,body){Object.assign(draft,body.draft);},
       generate:async(_id,body)=>{seen.asked.push(body);if(body.stage==='stick-design')draft.stickDesigns.models=[things.redraw];return job('creative_jobs','completed','');},
       read:()=>({approved,version:1,config,staging:{scriptApproved:true,scenes:[]},draft})},
@@ -48,6 +48,10 @@ test('a failed render is started once more, except when only a person can help',
   assert.equal(again.run.state,'completed',again.run.detail);assert.equal(again.seen.renders,2);assert.match(again.said,/started again: The renderer stopped responding/);assert.ok(again.run.exportId);
   const twice=await project(t,{render:()=>'The renderer stopped responding.'});assert.equal(twice.run.state,'stopped');assert.equal(twice.seen.renders,2);
   const full=await project(t,{render:()=>'Not enough free disk space for rendering.'});assert.equal(full.seen.renders,1);assert.match(full.run.detail,/disk space/);
+});
+test('when sharing seconds would break the plan, the video becomes longer and the run goes on',async t=>{
+  const {run,seen,said}=await project(t,{words:Array(18).fill('salita').join(' ')});
+  assert.equal(run.state,'completed',run.detail);assert.equal(seen.lengths[0][0][0],9);assert.doesNotMatch(said,/would break the plan/);
 });
 test('a step that breaks once is tried again, and only once',async t=>{
   const once=await project(t,{music:async n=>{if(n===1)throw new TypeError('oops');return {kept:true,name:'Song'};}});

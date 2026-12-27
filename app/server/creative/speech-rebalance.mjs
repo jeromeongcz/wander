@@ -1,6 +1,7 @@
 // Move whole seconds from scenes with spare time to scenes whose speech is longer than their length.
 // Deterministic: no model requests. The total video length never changes, and every change is validated before it is offered.
 import {minimum} from '../../shared/stick/stage.mjs';
+import {readingSeconds} from '../../shared/stick/inserts.mjs';
 import {sceneSpeechSeconds} from '../../shared/speech-duration.ts';
 import {CreativeError} from './providers.mjs';
 import {estimateSeconds} from '../../shared/speech-timing.ts';
@@ -9,15 +10,20 @@ const sum=values=>values.reduce((total,value)=>total+value,0);
 const round3=value=>Math.round(value*1000)/1000;
 const clamp=(value,max)=>Math.min(max,Math.max(0,value));
 
-/** Whole-second split of a total, proportional to the old lengths (largest remainder). Each part keeps at least one second. */
-export function splitSeconds(olds,total){
+/** How long a card has to stay up to be read. One that is shorter already stays as short as it is. */
+const cardLeast=o=>Math.min(o.duration,Math.ceil(readingSeconds(o)*100)/100);
+/** Whole seconds a shot cannot give away: its cards are read one after the other. */
+export const cardSeconds=shot=>Math.min(shot.seconds,Math.max(1,Math.ceil(sum((shot.stage?.inserts??[]).map(cardLeast))-1e-6)));
+
+/** Whole-second split of a total, proportional to the old lengths (largest remainder). Each part keeps at least one second, and what it cannot give away when there is room for that. */
+export function splitSeconds(olds,total,least=[]){
   if(total<olds.length)throw new CreativeError(409,'Each shot needs at least one second.','validation');
   const raw=olds.map(value=>value*total/sum(olds)),parts=raw.map(Math.floor);
   let left=total-sum(parts);
   raw.map((value,index)=>[value-Math.floor(value),index]).sort((a,b)=>b[0]-a[0]).slice(0,left).forEach(([,index])=>parts[index]++);
   // A part rounded up to one second must take that second from another, or the shots outgrow the scene.
-  const whole=parts.map(part=>Math.max(1,part));
-  while(sum(whole)>total)whole[whole.indexOf(Math.max(...whole))]--;
+  const keep=sum(least)<=total?olds.map((_,i)=>least[i]??1):olds.map(()=>1),whole=parts.map((part,i)=>Math.max(keep[i],part));
+  while(sum(whole)>total){const spare=whole.map((part,i)=>part-keep[i]);whole[spare.indexOf(Math.max(...spare))]--;}
   return whole;
 }
 
@@ -43,7 +49,7 @@ export function transferSeconds(items){
 }
 
 export function planTransfers(scenes){
-  return transferSeconds(scenes.map(scene=>({seconds:scene.seconds,speech:sceneSpeechSeconds(scene),min:scene.production?.shots?.length||1})));
+  return transferSeconds(scenes.map(scene=>({seconds:scene.seconds,speech:sceneSpeechSeconds(scene),min:sum((scene.production?.shots??[]).map(cardSeconds))||1})));
 }
 
 /** Shot-level estimate: the shot's narration field and dialogue lines. */
@@ -57,7 +63,7 @@ export function planShotRebalance(draft,sceneIndex,validate){
   const scene=draft.scenes[sceneIndex];
   const shots=scene?.production?.shots??[];
   if(shots.length<2)return {draft,changes:[],unresolved:[],transfers:[]};
-  const plan=transferSeconds(shots.map(q=>({seconds:q.seconds,speech:shotSpeechSeconds(q)})));
+  const plan=transferSeconds(shots.map(q=>({seconds:q.seconds,speech:shotSpeechSeconds(q),min:cardSeconds(q)})));
   if(!plan.transfers.length)return {draft,changes:[],unresolved:plan.unresolved.map(x=>({sceneIndex,shot:shots[x.index].title,missing:x.missing})),transfers:[]};
   const next=structuredClone(draft);
   next.scenes[sceneIndex].production.shots=next.scenes[sceneIndex].production.shots.map((q,i)=>resize(q,plan.seconds[i]));
@@ -127,10 +133,19 @@ export function retimeShot(shot,seconds){
   const motions=(shot.motions??[]).map(motion=>({...motion,start:scale(motion.start),end:Math.min(seconds,scale(motion.end)),entranceSeconds:scale(motion.entranceSeconds),exitSeconds:scale(motion.exitSeconds)}));
   return {...shot,seconds,sequences,motionIntents,motions,...(shot.stage?{stage:retimeStage(shot.stage,factor,seconds)}:{})};
 }
-/** What a drawn shot does keeps its place in the shot: movements, cards and marks get shorter or longer with it, never too short to be seen. */
+/** What a drawn shot does keeps its place in the shot: movements, cards and marks get shorter or longer with it, never too short to be seen or read. */
 export function retimeStage(stage,factor,seconds){
   const fit=(item,least=0)=>{const duration=round3(Math.min(seconds,Math.max(least,item.duration*factor)));return {...item,duration,start:round3(Math.max(0,Math.min(seconds-duration,item.start*factor)))};};
-  return {...stage,...(stage.actions?{actions:stage.actions.map(a=>fit(a,minimum[a.kind]??0))}:{}),...(stage.comic?{comic:stage.comic.map(c=>fit(c))}:{}),...(stage.inserts?{inserts:stage.inserts.map(o=>fit(o))}:{})};
+  return {...stage,...(stage.actions?{actions:stage.actions.map(a=>fit(a,minimum[a.kind]??0))}:{}),...(stage.comic?{comic:stage.comic.map(c=>fit(c))}:{}),...(stage.inserts?{inserts:apart(stage.inserts,stage.inserts.map(o=>fit(o,cardLeast(o))))}:{})};
+}
+/** Cards that came one after the other still do: one that kept its reading time starts earlier. */
+function apart(before,after){
+  const order=before.map((_,i)=>i).sort((a,b)=>before[a].start-before[b].start),out=[...after];
+  for(let n=order.length-2;n>=0;n--){
+    const i=order[n],j=order[n+1];
+    if(before[i].start+before[i].duration<=before[j].start+1e-6&&out[i].start+out[i].duration>out[j].start)out[i]={...out[i],start:round3(Math.max(0,out[j].start-out[i].duration))};
+  }
+  return out;
 }
 
 /** Retime a draft to the given scene lengths. Shots are split proportionally; only timing numbers move. Validated before it is returned. */
@@ -141,7 +156,7 @@ export function retimeDraft(draft,targets,validate){
     if(target===scene.seconds)return;
     const shots=scene.production?.shots??[];
     if(shots.length){
-      const parts=splitSeconds(shots.map(shot=>shot.seconds),target);
+      const parts=splitSeconds(shots.map(shot=>shot.seconds),target,shots.map(cardSeconds));
       scene.production.shots=shots.map((shot,i)=>resize(shot,parts[i]));
     }
     scene.seconds=target;
