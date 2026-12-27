@@ -37,7 +37,7 @@ const onlyDesign=(kind:Kind,design:{id:string}|null)=>({characters:design&&kind=
 const kindLabel:Record<Kind,string>={character:'Character',object:'Object',place:'Environment',effect:'Effect'};
 /** The picture is as tall as the video: portrait for 9:16, square for 1:1, wide for 16:9, and the old 4:3 when the format is not known. */
 const heightOf=(width:number,format?:string)=>Math.round(width*(format==='9:16'?16/9:format==='1:1'?1:format==='16:9'?9/16:3/4));
-export function StickPreview({kind,designs,id,style,label,width=320,setting,format,fit,turn,action}:{action?:CharacterAction;turn?:{face:number;view?:string;toward?:boolean};format?:string;fit?:boolean;setting?:{environment:string;place?:string;effect?:string;time?:string;shot?:string;sized?:boolean};kind:Kind;designs:NonNullable<Draft['stickDesigns']>;id:string;style:string;label:string;width?:number}){
+export function StickPreview({kind,designs,id,style,label,width=320,setting,format,fit,turn,action}:{action?:CharacterAction;turn?:{face:number;view?:string;toward?:boolean};format?:string;fit?:boolean;setting?:{environment?:string;place?:string;effect?:string;time?:string;shot?:string;sized?:boolean};kind:Kind;designs:NonNullable<Draft['stickDesigns']>;id:string;style:string;label:string;width?:number}){
   const canvas=useRef<HTMLCanvasElement>(null),[failed,setFailed]=useState(''),since=useRef<{action?:CharacterAction;at:number}>({at:0});
   useEffect(()=>{
     const context=canvas.current?.getContext('2d');
@@ -49,7 +49,8 @@ export function StickPreview({kind,designs,id,style,label,width=320,setting,form
       catch(e){setFailed(e instanceof Error?e.message:'This reference could not be drawn.');return false;}
     };
     // An action was asked for by hand, as with the play button of a video, so it also moves where the device or the app asks for less motion.
-    if(!action){draw();return;}
+    // A place has thousands of shapes: the pressed button shows first, and only the last of quick presses is drawn.
+    if(!action){if(kind!=='place'||!setting){draw();return;}const soon=setTimeout(draw,20);return()=>clearTimeout(soon);}
     // Another side or hairstyle goes on with the movement where it was.
     if(since.current.action!==action)since.current={action,at:performance.now()};
     let frame=0,last=-Infinity;

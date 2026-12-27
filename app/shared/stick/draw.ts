@@ -24,21 +24,23 @@ const TRANSITION_SECONDS=.6;
 function scene(ctx:CanvasRenderingContext2D,w:number,h:number,stick:StickData,seconds:number,time:number,camera?:SequenceShot['camera']){
   // A 3D world draws the whole picture itself; with the world Off (absent, null or unknown) the 2D path below runs exactly as before.
   // A shot that matches its reference view is one drawing in both, since only that keeps the reference's lines.
-  const matched=!!viewOf(stick.stage,stick.designs);
+  const matched=viewOf(stick.stage,stick.designs);
   if(!matched&&worldOf(stick.world3d)){drawWorld(ctx,w,h,stick,seconds,time,camera);return;}
   const ready=readyPlaceOf(stick.stage.place as string|undefined,stick.designs,stick.stage.homeView as string|undefined)!==undefined;
   stick={...stick,stage:withReadyPlace(stick.stage,stick.designs)};
   const {view,nodes}=buildStage(stick.stage,stick.designs,stick.style,time,seconds,stick.speech,w,h);
   const framed=framedView(view,camera,time,w,h);
   const effect=effectFor(stick.stage.effect,stick.designs);
-  const front=effect?effectNodes(effect,time,{...(ready||isFine(stick.style)?{sky:-1.9535}:{}),x:framed.x,y:framed.y,width:w/framed.zoom,height:h/framed.zoom}):[],over=matched&&front.length?[{kind:'group' as const,x:0,y:0,z:95,rot:0,scale:1,children:front}]:front;
-  const kind=placeKind(stick.stage,stick.designs.models),inside=['room','school'].includes(stick.stage.environment??'')||!!kind;
+  const front=effect?effectNodes(effect,time,{...(ready||isFine(stick.style)?{sky:-1.9535}:{}),x:framed.x,y:framed.y,width:w/framed.zoom,height:h/framed.zoom}):[],
+    // What is in the sky of a matched picture it draws itself, behind its hills and houses.
+    falling=matched?front.filter(n=>n.z>2):front,over=matched&&falling.length?[{kind:'group' as const,x:0,y:0,z:95,rot:0,scale:1,children:isPainted(stick.style)?softened(falling):falling}]:falling;
+  const kind=placeKind(stick.stage,stick.designs.models),inside=matched?matched.walls.length>0:['room','school'].includes(stick.stage.environment??'')||!!kind;
   if(isPainted(stick.style)){
-    const fine=isFine(stick.style),air=!fine&&!ready?over:inside&&effect&&outsideOnly.includes(effect.kind)||effect?.kind==='clouds'&&(stick.stage.environment!=='stage'||!!stick.stage.place)?[]:softened(over);
+    const fine=isFine(stick.style),air=!fine&&!ready&&!matched?over:inside&&effect&&outsideOnly.includes(effect.kind)||effect?.kind==='clouds'&&(stick.stage.environment!=='stage'||!!stick.stage.place)?[]:softened(over);
     paintNodes(ctx,w,h,framed,[...nodes,...air]);
     // A candle or a failing lamp: the room breathes between light and dark.
     if(fine&&stick.stage.effect==='flicker'){ctx.save();ctx.globalAlpha=.2+.05*Math.sin(time*7)+.04*Math.sin(time*17);ctx.fillStyle='#140a22';ctx.fillRect(0,0,w,h);ctx.restore();}
-    storyLight(ctx,w,h,{inside,time:kind==='lit'?'day':stick.stage.time,t:stick.stage.life==='still'?0:time});return;}
+    storyLight(ctx,w,h,{inside,time:kind==='lit'?'day':stick.stage.time,t:stick.stage.life==='still'?0:time,grey:!!matched&&['rain','storm','snow','fog'].includes(effect?.kind??'')});return;}
   // Weather stays outside a home the app draws; the flat renderer does not know its drawings.
   if(ready)paintNodes(ctx,w,h,framed,[...nodes,...(inside&&effect&&outsideOnly.includes(effect.kind)?[]:over)],false);
   else renderNodes(ctx,w,h,framed,[...nodes,...over]);

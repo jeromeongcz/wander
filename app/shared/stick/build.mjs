@@ -130,8 +130,8 @@ function handset(pose,z){
  * `match` is the same for a shot drawn from its reference view, in the light of the flat picture. */
 export function buildStage(stage,designs,style,t,seconds,cues,w,h,figures=false,checking=false){
   if(!figures&&viewOf(stage,designs)){
-    const kind=isPainted(style)?placeKind(stage,designs.models):null,inside=['room','school'].includes(stage.environment)||!!kind;
-    return buildMatched(stage,designs,style,t,seconds,cues,w,h,checking,buildStage,daylight(kind==='lit'&&stage.time==='night'?'day':stage.time,artTreatment(style,'environment'),isPainted(style)?inside||'open':false));
+    const kind=isPainted(style)?placeKind(stage,designs.models):null;
+    return buildMatched(stage,designs,style,t,seconds,cues,w,h,checking,buildStage,artTreatment(style,'environment'),kind==='lit');
   }
   designs={...designs,models:designs.models?.map(lowSeat)};
   if(stage.actions?.some(a=>a.kind==='lie'))designs.models=designs.models?.map(m=>m.id===stage.place?withoutBed(m):m);

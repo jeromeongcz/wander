@@ -71,7 +71,7 @@ export function village(time){
   return lightWindows(root,time);
 }
 /** The sky has colours of its own for every hour, instead of a blue one seen through a filter. */
-const skies={morning:['#8fc8e6','#f6e2c4','#fff1d8'],day:['#7fc3e8','#bfe3ef','#f9efd6'],sunset:['#b3a0d6','#ffc4a2','#ffe4bd'],night:['#2f3c76','#4d5a9c','#737fbb']};
+const skies={morning:['#8fc8e6','#f6e2c4','#fff1d8'],day:['#7fc3e8','#bfe3ef','#f9efd6'],midday:['#5fb2e6','#a8daf0','#e8f4ec'],afternoon:['#8fbcd8','#e2dcc0','#ffe6ae'],sunset:['#b3a0d6','#ffc4a2','#ffe4bd'],night:['#2f3c76','#4d5a9c','#737fbb']};
 function sky(time='day'){
   const [a,b,c0]=skies[time]??skies.day,geo=new THREE.SphereGeometry(90,32,16),col=[];const top=new THREE.Color(a),mid=new THREE.Color(b),bot=new THREE.Color(c0);
   const p=geo.attributes.position;for(let i=0;i<p.count;i++){const y=p.getY(i)/90;const c=y>0?mid.clone().lerp(top,Math.min(1,y*1.6)):bot.clone().lerp(mid,Math.min(1,(y+.35)*3));col.push(c.r,c.g,c.b);}

@@ -1,5 +1,5 @@
 /** What a person would notice watching the plan from start to end: time running backwards, a shot where nothing happens, a paper nobody gets to read. Advice only. */
-const order={morning:0,day:1,sunset:2,night:3};
+const order={morning:0,day:1,midday:1,afternoon:2,sunset:3,night:4};
 const paper=/notice|slip|receipt|statement|letter|ledger|schedule|\bbills?\b|document|certificate|contract|photo|ticket/i;
 export function planNotes(shots,models=[]){
   const out=[],scenes=[...new Set(shots.map(s=>s.sceneId))].map(id=>shots.filter(s=>s.sceneId===id&&s.stage)).filter(s=>s.length);

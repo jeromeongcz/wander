@@ -134,6 +134,15 @@ test('Artwork & Media lists characters, homes, places and atmosphere, and gives 
   await open('Houses & Interiors');assert.equal(await page.locator('.media-card').count(),1);
   const mine=page.locator('.media-card').first();assert.deepEqual(await mine.getByRole('group',{name:'Views of Asul na bahay'}).getByRole('button').allInnerTexts(),['Harap','Sala']);await mine.getByRole('button',{name:'Sala',exact:true}).click();
   const use=name=>page.getByRole('button',{name:'Use '+name,exact:true});await see('homes');
+  // A home opens large, like a character: every view, hour and weather, inside the window.
+  const zoom=mine.getByRole('button',{name:'Enlarge Asul na bahay: Sala',exact:true}),big=page.getByRole('dialog',{name:'Asul na bahay',exact:true}),pick=(group,name)=>big.getByRole('group',{name:group}).getByRole('button',{name,exact:true}),drawn=()=>big.locator('canvas').evaluate(c=>c.toDataURL());
+  await zoom.click();await big.waitFor();assert.deepEqual(await big.getByRole('group',{name:'Time of day'}).getByRole('button').allInnerTexts(),['As drawn','Early morning','Day','Midday','Afternoon','Sunset','Night']);
+  assert.equal(await big.getByRole('group',{name:'Views of Asul na bahay'}).getByRole('button',{pressed:true}).innerText().then(t=>t.toLowerCase()),'sala');await page.waitForTimeout(400);const asDrawn=await drawn();
+  await pick('Time of day','Night').click();await page.waitForTimeout(400);assert.notEqual(await drawn(),asDrawn);assert.equal(await pick('Time of day','Night').getAttribute('aria-pressed'),'true');
+  await pick('Atmosphere','Rain').click();await page.waitForTimeout(400);
+  for(const [width,height] of [[390,844],[1898,980],[360,640]]){await page.setViewportSize({width,height});assert.ok(await big.evaluate(e=>{const b=e.getBoundingClientRect(),body=e.querySelector('.artwork-results-body');return b.left>=0&&b.right<=innerWidth&&b.top>=0&&b.bottom<=innerHeight&&body.scrollWidth<=body.clientWidth;}),'home popup fits '+width);if(process.env.ACCEPT_OUT)await page.screenshot({path:process.env.ACCEPT_OUT+`/home-popup-${width}.png`});}
+  await pick('Time of day','As drawn').click();await pick('Atmosphere','Clear').click();await page.waitForTimeout(400);assert.equal(await drawn(),asDrawn);
+  await big.getByRole('button',{name:'Add to project'}).click();await big.getByText(/Choose the project and the location/).waitFor();await page.keyboard.press('Escape');await big.waitFor({state:'detached'});
   // The filter follows the chosen project, and only its own art style can be added to it.
   await project.selectOption(f.id);await page.waitForFunction(()=>document.querySelector('.media-bar select').value==='Cinematic Cartoon');
   await art.selectOption('Storytime Stickman');await page.getByText(/This project is drawn in Cinematic Cartoon/).waitFor();assert.ok(await use('Asul na bahay: Sala').isDisabled());

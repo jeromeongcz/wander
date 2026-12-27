@@ -1,7 +1,7 @@
 import {useEffect,useState} from 'react';
 import {ChevronDown,MapPin,Plus,Trash2,Users,Zap} from 'lucide-react';
 import {actionKinds,environments,handKinds,workKinds} from '../../shared/stick/stage.mjs';
-import {floors} from '../../shared/stick/kinds.mjs';
+import {dayTimeName,dayTimes,floors} from '../../shared/stick/kinds.mjs';
 import {effectKinds} from '../../shared/stick/effects.mjs';
 import {resolveProps} from '../../shared/stick/props.mjs';
 import {hasScreen,isPhone,callerOf} from '../../shared/stick/phone-sides.mjs';
@@ -50,8 +50,8 @@ export function StickStageEditor({production,shot,onPreview,openActions=false,dr
   const depthOf=(id:string)=>layout?.actors.find(a=>a.id===id)?.depth??0;
   const select=(label:string,value:string,options:string[],set:(value:string)=>void,text:(option:string)=>string=title)=><label>{label}<select value={value} disabled={busy} onChange={e=>set(e.target.value)}>
     {[...new Set([value,...options])].map(option=><option key={option} value={option}>{text(option)}</option>)}</select></label>;
-  const chips=(label:string,value:string,options:string[],set:(value:string)=>void)=><div className="stage-chips" role="group" aria-label={label}><span>{label}</span>
-    <div>{options.map(option=><button type="button" key={option} aria-pressed={value===option} disabled={busy} onClick={()=>set(option)}>{title(option)}</button>)}</div></div>;
+  const chips=(label:string,value:string,options:string[],set:(value:string)=>void,text:(option:string)=>string=title)=><div className="stage-chips" role="group" aria-label={label}><span>{label}</span>
+    <div>{options.map(option=><button type="button" key={option} aria-pressed={value===option} disabled={busy} onClick={()=>set(option)}>{text(option)}</button>)}</div></div>;
   const number=(label:string,value:number|undefined,set:(value:number)=>void,step=.25)=><label>{label}<input type="number" step={step} value={value??0} disabled={busy} onChange={e=>set(Number(e.target.value))}/></label>;
   const actor=(at:number,x:number)=>setStage({...stage,actors:shown.map((a,i)=>({...stage.actors[i]!,x:i===at?x:a.x,fixed:true}))});
   const action=(at:number,change:Partial<Action>)=>setStage({...stage,actions:stage.actions.map((a,i)=>i===at?{...a,...change}:a)});
@@ -76,7 +76,7 @@ export function StickStageEditor({production,shot,onPreview,openActions=false,dr
         setStage(value==='automatic'?rest:{...rest,crowd:{count:value==='none'?0:value==='a few'?3:8,activity:crowd?.activity??(/stop|terminal|station|church/i.test(places.find(p=>p.id===stage.place)?.name??'')?'stand':'walk')}});})}
       <small className="muted">Automatic puts strangers in public places, unless the story says the place is empty. </small>
       <small className="muted">Talking hands, listeners who react, cuts to whoever speaks, and a slow push in. What you plan yourself always wins.</small>
-      {chips('Time of day',stage.time??'day',['morning','day','sunset','night'],time=>setStage({...stage,time}))}
+      {chips('Time of day',stage.time??'day',dayTimes,time=>setStage({...stage,time}),dayTimeName)}
     </section>
     <MatchView stage={stage} drawn={drawn??{designs:sheet?.stickDesigns??{},style:sheet?.renderingStyle??cinematic}} designs={sheet?.stickDesigns} seconds={shot.seconds} format={production.project.format} busy={busy} name={id=>stage.actors.some(a=>a.id===id)?name(id):((sheet?.stickDesigns?.models??[]) as {id:string;name?:string}[]).find(m=>m.id===id)?.name??'Thing'} onChange={setStage}/>
     {!matched&&<section className="stage-card">
