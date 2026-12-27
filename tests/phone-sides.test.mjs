@@ -1,12 +1,16 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { phoneSide, hasScreen, callerOf, onePhone } from '../app/shared/stick/phone-sides.mjs';
+import { phoneSide, hasScreen, callerOf, onePhone, onVideo } from '../app/shared/stick/phone-sides.mjs';
 import { buildStage, styles } from '../app/shared/stick/build.mjs';
 import { actorPose } from '../app/shared/stick/motion.mjs';
 import { rigPose } from '../app/shared/stick/rig.mjs';
 import { cinemaBody } from '../app/shared/stick/art/cinematic.mjs';
 import { timeBody } from '../app/shared/stick/art/storytime.mjs';
-import { validateStage, stageSchema } from '../app/shared/stick/stage.mjs';
+import { validateStage, stageSchema, STREET_Z } from '../app/shared/stick/stage.mjs';
+import { stageCamera } from '../app/shared/stick3d/stage-camera.mjs';
+import { WORLD_SCALE } from '../app/shared/stick3d/layout.mjs';
+import { cleanModels } from '../app/shared/stick/models.mjs';
+import { readyThings } from '../app/shared/stick/ready-things.mjs';
 
 const rect = (color, points, glow = false) => ({ type: 'rect', color, points, width: .02, glow });
 const phone = { id: 'p', name: 'Lumang telepono', category: 'object', shapes: [rect('#4b342a', [-1.3, 0, 1.3, 5]), rect('#222222', [-1.35, 3, -1.3, 3.5]), rect('#173d5c', [-1.1, .5, 1.1, 4.5], true),
@@ -82,4 +86,43 @@ test('a design that draws several phones is one phone in the hand, each person w
   assert.equal(hasScreen(onePhone(many)), true); assert.equal(onePhone(phone), phone); assert.equal(onePhone(gift), gift);
   const held = drawn(stage('back'), 'plain', [many]), s = stage('off'); delete s.props[0].holder;
   assert.ok(!held.includes('#d9532b')); assert.ok(drawn(s, 'plain', [many]).includes('#d9532b'), 'on the table they are all there');
+});
+
+test('the own cellphone shows what is asked for on its screen; any other phone shows its front', () => {
+  const [own] = cleanModels([{ id: 'p', ...readyThings.find(x => x.name === 'Cellphone') }]);
+  for (const side of ['back', 'messages', 'video', 'voice', 'dialer']) { assert.equal(phoneSide(own, side).shapes, own.sides[side].shapes); assert.equal(phoneSide(phone, 'messages'), phone); }
+  assert.ok(hasScreen(own) && phoneSide(own, 'off').shapes.length < 40, 'a dark screen shows nothing');
+});
+
+test('a video call shows the people of the story: who was called large, who holds the phone small', () => {
+  const here = [{ id: 'm' }], cast = ['m', 'f', 'l'];
+  assert.deepEqual(onVideo({ holder: 'm', caller: 'l' }, here, cast), { them: 'l', me: 'm' });
+  assert.deepEqual(onVideo({ holder: 'm' }, here, cast), { them: 'f', me: 'm' });
+  assert.deepEqual(onVideo({ holder: 'm', caller: 'm' }, here, cast), { them: 'f', me: 'm' });
+  assert.deepEqual(onVideo({ caller: 'nobody' }, [], cast), { them: 'm', me: 'f' });
+  assert.deepEqual(onVideo({}, [], []), {});
+  const raw = { ...stage('video'), actions: [{ subject: 'l', kind: 'cry', start: 0, duration: 3 }] }; raw.props[0].caller = 'l';
+  const facts = { characterIds: ['m'], seconds: 3, title: 'T' }, kept = validateStage(raw, facts);
+  assert.deepEqual([kept.props[0].caller, kept.actions[0].subject], ['l', 'l']);
+  assert.throws(() => validateStage({ ...raw, actions: [{ subject: 'l', kind: 'jump', start: 0, duration: 1 }] }, facts), /unknown character/);
+  assert.throws(() => validateStage({ ...raw, props: [] }, facts), /unknown character/);
+  const windows = nodes => nodes.flatMap(n => n.kind === 'window' ? [n] : windows(n.children ?? []));
+  for (const style of styles) {
+    const models = cleanModels([{ id: 'p', ...readyThings.find(x => x.name === 'Cellphone') }]), designs = { characters: [], models, movements: [], effects: [], cast };
+    const drawn = (t, cues = []) => windows(buildStage(kept, designs, style, t, 3, cues, 640, 480).nodes);
+    assert.equal(drawn(1).length, 2, style); assert.ok(drawn(1).every(w => w.nodes.length && w.view.h > 0));
+    const line = [{ speakerId: 'l', start: 0, duration: 3 }], lips = [.5, .7, .9, 1.1].map(t => JSON.stringify(drawn(t, line)[0].nodes));
+    assert.ok(lips.some((x, i) => x !== JSON.stringify(drawn([.5, .7, .9, 1.1][i])[0].nodes)), 'the lips move in ' + style);
+  }
+});
+
+test('in the 3D world a phone alone in the shot is whole and in the middle of the picture', () => {
+  const models = cleanModels([{ id: 'p', ...readyThings.find(x => x.name === 'Cellphone') }]), designs = { characters: [], models, movements: [], effects: [], cast: ['m', 'l'] };
+  const [prop] = stage('video').props, alone = { ...stage('video'), actors: [], actions: [], props: [{ ...prop, x: 2, front: true, holder: undefined }] };
+  const ys = models[0].shapes.flatMap(s => s.points.filter((_, i) => i % 2)), size = WORLD_SCALE * prop.scale;
+  for (const aspect of [16 / 9, 9 / 16]) {
+    const cam = stageCamera({ stage: alone, designs, style: styles[0], speech: [] }, [], 3, 1, aspect), half = Math.tan(cam.fov * Math.PI / 360) * (cam.position[2] - STREET_Z - .4);
+    assert.ok(cam.position[0] === cam.target[0] && Math.abs(cam.position[0] - 2 * WORLD_SCALE) < .1, 'straight in front of it');
+    assert.ok((Math.max(...ys) - Math.min(...ys)) * size < 2 * half, 'nothing is cut off');
+  }
 });

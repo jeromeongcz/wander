@@ -2,6 +2,7 @@ import {cleanMovements} from '../../shared/stick/movements.mjs';
 import {aimAtNamed} from '../../shared/stick/aim.mjs';
 import {hairsOf,headsOf} from '../../shared/stick/designs.mjs';
 import {castHints,peopleOf} from '../../shared/stick/hints.mjs';
+import {onVideo} from '../../shared/stick/phone-sides.mjs';
 import {strangersFor} from '../../shared/stick/strangers.mjs';
 import {tablesOf} from '../../shared/stick/tables.mjs';
 import {cinematic,drawsPeople,isPainted} from '../../shared/stick/build.mjs';
@@ -186,7 +187,8 @@ export function compileShots(draft,plan,frames,{sceneId,shotId,allowAudio=false,
     return shown(right)!==shown(stage)||right.over!==stage.over?right:stage;
   };
   const stickOf=shot=>{
-    const stage=aimed(shot.stage),actors=new Set((stage.actors??[]).map(a=>a.id)),used=new Set([...[...(stage.objects??[]),...resolveProps(stage.props??[],all.models).props].map(o=>o.model),stage.place,...resolveInserts(stage.inserts,all.models).map(i=>i.model)]);
+    const stage=aimed(shot.stage),// Whoever is on a video call is drawn too.
+      actors=new Set([...(stage.actors??[]).map(a=>a.id),...(stage.props??[]).filter(p=>p.side==='video').flatMap(p=>Object.values(onVideo(p,stage.actors,cast,stage.actions)))]),used=new Set([...[...(stage.objects??[]),...resolveProps(stage.props??[],all.models).props].map(o=>o.model),stage.place,...resolveInserts(stage.inserts,all.models).map(i=>i.model)]);
     // Only for someone on screen with no design or chosen look, so every other shot keeps its approval.
     const hints=Object.fromEntries([...actors].filter(id=>!people&&described[id]&&all.looks?.[id]===undefined&&!all.characters?.some(c=>c.id===id)).map(id=>[id,described[id]]));
     return {stage,style,...(world3d?{world3d}:{}),designs:{cast,...(Object.keys(hints).length?{hints}:{}),...(people?{people:Object.fromEntries([...actors].filter(id=>people[id]).map(id=>[id,people[id]]))}:{}),...(isPainted(style)&&!stage.crowd&&strangersIn(shot)?{strangers:strangersIn(shot)}:{}),looks:all.looks??{},...(tableAt(shot)?{table:tableAt(shot)}:{}),...(people?{...headsOf(all.heads,actors),...hairsOf(all.hairs,actors)}:{}),characters:(all.characters??[]).filter(c=>actors.has(c.id)),models:(all.models??[]).filter(m=>used.has(m.id)),movements:cleanMovements(all.movements),effects:all.effects??[]}};

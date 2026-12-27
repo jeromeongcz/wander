@@ -8,7 +8,8 @@ import { savedPlaces } from './saved-places.ts';
 import { characterActions, type CharacterAction, type Side } from './character-actions.ts';
 import { choices, portrait, StickPreview, type Choice } from './stick-references.tsx';
 import { cinematic, drawsPeople, storybook, styles } from '../shared/stick/build.mjs';
-import { storyLook } from '../shared/stick/hints.mjs';
+import { castHints, peopleOf, storyLook } from '../shared/stick/hints.mjs';
+import { phoneScreens } from '../shared/stick/phone-sides.mjs';
 import { firstReady, hairsFor, headHeight, readyLooks } from '../shared/stick/ready-looks.mjs';
 import { effectKinds } from '../shared/stick/effects.mjs';
 import { dayTimeName, dayTimes } from '../shared/stick/kinds.mjs';
@@ -28,6 +29,12 @@ const mediaTabs=['Characters','Houses & Interiors','Outside Environments','Objec
 const sides={Front:{face:1,toward:true},'Left side':{face:-1,view:'side'},Back:{face:1,view:'back',toward:true},'Right side':{face:1,view:'side'}} satisfies Record<Side,object>,sidesOf=(style:string)=>(Object.keys(sides) as Side[]).filter(side=>style===storybook||!side.endsWith('side'));
 // A vehicle drawn from every side is turned like a person. It is drawn from its right side.
 const objectTurns={Front:{face:1,view:'front'},'Left side':{face:-1},Back:{face:1,view:'back'},'Right side':{face:1}} satisfies Record<Side,object>;
+// A phone is seen from its front and back, and with each thing that can be on its screen.
+const phoneTurns={Front:{face:1},Back:{face:1,view:'back'},...Object.fromEntries(Object.entries(phoneScreens).map(([view,label])=>[label,{face:1,view}]))};
+const turnsOf=({sides}:{sides?:Record<string,object>}):Record<string,{face:number;view?:string}>|null=>!sides?null:sides.video?phoneTurns:objectTurns;
+// Who is on its video call while no project is chosen.
+const callOf=(them:string,me:string)=>{const pick=Object.entries({them,me}).map(([id,name])=>({id,at:readyLooks.findIndex(l=>l.name===name)}));return {cast:['them','me'],looks:Object.fromEntries(pick.map(p=>[p.id,firstReady+p.at])),people:Object.fromEntries(pick.map(p=>[p.id,{...storyLook({name:p.id}),...readyLooks[p.at]!.look}]))};};
+const bookCall=callOf('Storybook grandfather','Little girl'),sampleCall=callOf('Father','Mother');
 const appThings=readyThings.map(({words:_words,...thing}):LibraryDesign=>({id:'ready:'+thing.name,kind:'object',name:thing.name,design:{id:'sample',...thing}}));
 // Who the hair sheets are shown on; silver hair names a grandparent.
 const models:Record<string,string>={'Storybook men':'Father','Storybook women':'Mother','Storybook boys':'Little boy','Storybook grandfather':'Storybook grandfather','Storybook grandmother':'Storybook grandmother'};
@@ -42,7 +49,7 @@ const Person=memo(function Person({n,hair=n,head,side='Front',sheet,framing,labe
 const title=(text:string)=>text.charAt(0).toUpperCase()+text.slice(1);
 /** Everything the app can draw ready-made, and the artwork kept from projects. A project's character, location or scene is given one; only the choice is saved. */
 export function MediaLibrary({projects,artwork}:{projects:{id:string;title:string}[];artwork:ReactNode}){
-  const [tab,setTab]=useState<typeof mediaTabs[number]>('Characters'),[group,setGroup]=useState(''),[views,setViews]=useState<Record<string,number>>({}),[turned,setTurned]=useState<Record<string,Side>>({}),[hour,setHour]=useState('day'),[artStyle,setArtStyle]=useState(cinematic);
+  const [tab,setTab]=useState<typeof mediaTabs[number]>('Characters'),[group,setGroup]=useState(''),[views,setViews]=useState<Record<string,number>>({}),[turned,setTurned]=useState<Record<string,string>>({}),[hour,setHour]=useState('day'),[artStyle,setArtStyle]=useState(cinematic);
   const [busy,setBusy]=useState(''),[error,setError]=useState(''),[done,setDone]=useState(''),[projectId,setProjectId]=useState(''),[creative,setCreative]=useState<Creative|null>(null),[targets,setTargets]=useState<Record<string,string>>({}),[saved,setSaved]=useState<LibraryDesign[]|null>(null);
   // The home in the popup, with the hour and the weather it is shown in. Without an hour it stays as it was drawn.
   const [home,setHome]=useState<{name:string;time?:string;effect:string;asked?:boolean}|null>(null);
@@ -139,12 +146,14 @@ export function MediaLibrary({projects,artwork}:{projects:{id:string;title:strin
       <button type="button" className="primary" disabled={!!busy||!!shown.asked&&!ready} onClick={()=>ready?giveSaved(item):setHome({...shown,asked:true})}>Add to project</button></div></div>
     </Popup>;
   };
+  // On a video call are the people of the chosen project.
+  const callers=draft?.characters.length?{...(draft.stickDesigns??empty),cast:draft.characters.map(c=>c.identity?.id),hints:castHints(draft.characters),people:peopleOf(artStyle,draft.characters)}:artStyle===storybook?bookCall:sampleCall;
   const savedPicture=(item:LibraryDesign,{name,kind,design}=item)=><Enlarge name={name}>{large=><StickPreview kind={kind==='location'?'place':'object'} designs={savedDesigns(item)} id={design.id} style={artStyle} label={name} width={large?1280:640} format="16:9" fit={large}/>}</Enlarge>;
   const savedCard=(item:LibraryDesign)=><section className="media-card" key={item.id} aria-label={item.name}>{savedPicture(item)}<strong>{item.name}</strong>{action(item.name,()=>giveSaved(item))}</section>;
   const objectCard=(item:LibraryDesign)=>{
-    const {name,design}=item,many=!!(design as {sides?:object}).sides,side=turned[item.id]??'Right side';
-    const pick=many&&<div className="media-views" role="group" aria-label={'Sides of '+name}>{(Object.keys(objectTurns) as Side[]).map(s=><button type="button" key={s} aria-pressed={s===side} onClick={()=>setTurned({...turned,[item.id]:s})}>{s}</button>)}</div>;
-    return <section className="media-card" key={item.id} aria-label={name}><Enlarge name={name}>{large=><><StickPreview kind="object" designs={savedDesigns(item)} id={design.id} style={artStyle} label={many?name+', '+side.toLowerCase():name} width={large?1280:640} format="16:9" fit={large} turn={many?objectTurns[side]:undefined}/>{large&&pick}</>}</Enlarge><strong>{name}</strong>{pick}{action(name,()=>giveSaved(item))}</section>;
+    const {name,design}=item,turns=turnsOf(design as {sides?:Record<string,object>}),side=turned[item.id]??(turns===phoneTurns?'Front':'Right side'),shown=turns===phoneTurns?{...callers,...savedDesigns(item),characters:(callers as {characters?:never[]}).characters??[]}:savedDesigns(item);
+    const pick=turns&&<div className="media-views" role="group" aria-label={'Sides of '+name}>{Object.keys(turns).map(s=><button type="button" key={s} aria-pressed={s===side} onClick={()=>setTurned({...turned,[item.id]:s})}>{s}</button>)}</div>;
+    return <section className="media-card" key={item.id} aria-label={name}><Enlarge name={name}>{large=><><StickPreview kind="object" designs={shown} id={design.id} style={artStyle} label={turns?name+', '+side.toLowerCase():name} width={large?1280:640} format="16:9" fit={large} turn={turns?.[side]}/>{large&&pick}</>}</Enlarge><strong>{name}</strong>{pick}{action(name,()=>giveSaved(item))}</section>;
   };
   const {homes,outdoors}=savedPlaces(saved??[]),objects=[...(saved??[]).filter(i=>i.kind==='object'),...appThings];
   const tabs=(names:string[],open:string,set:(name:string)=>void,label:string)=><div className="segments studio-tabs" role="tablist" aria-label={label}>{names.map(name=><button type="button" role="tab" key={name} aria-selected={name===open} aria-pressed={name===open} onClick={()=>set(name)}>{name}</button>)}</div>;

@@ -80,6 +80,12 @@ function grain(ctx,color,[x1,y1,x2,y2]){
 const boxOf=points=>{const xs=points.map(p=>p[0]),ys=points.map(p=>p[1]);return [Math.min(...xs),Math.min(...ys),Math.max(...xs),Math.max(...ys)];};
 function one(ctx,n,rich){
   ctx.globalAlpha*=n.opacity??1;
+  // A picture inside the picture: `view` is the middle and the height of what it shows, and how far it leans.
+  if(n.kind==='window'){
+    const [x1,y1,x2,y2]=n.box,k=(y2-y1)/n.view.h;ctx.beginPath();ctx.rect(x1,y1,x2-x1,y2-y1);ctx.clip();ctx.translate((x1+x2)/2,(y1+y2)/2);ctx.rotate(n.view.turn??0);ctx.scale(k,k);ctx.translate(-n.view.x,-n.view.y);
+    for(const q of flatten(n.nodes).sort((a,b)=>a.z-b.z||a.i-b.i)){ctx.save();ctx.transform(...q.m);one(ctx,q.n,rich);ctx.restore();}
+    return;
+  }
   if(n.kind==='art'){ctx.translate(n.x??0,n.y??0);if(n.rot)ctx.rotate(n.rot);ctx.scale(n.scale??1,-(n.scale??1));drawItems(ctx,n.items);return;}
   if(n.kind==='text'){
     ctx.translate(n.x,n.y);ctx.scale(1,-1);
@@ -147,5 +153,5 @@ export function rowsOf(list,kept,frame){
   });
 }
 /** True when a picture needs this painter: it holds drawings the flat renderer does not know. */
-export const needsPaint=nodes=>nodes.some(n=>n.kind==='art'||n.children&&needsPaint(n.children));
+export const needsPaint=nodes=>nodes.some(n=>n.kind==='art'||n.kind==='window'||n.children&&needsPaint(n.children));
 export {INK};

@@ -1,6 +1,8 @@
 /** A phone from its back, or with its screen dark, made from its own front so that they always belong together. */
 import {boxOf} from './dressing.mjs';
-export const phoneSides=['front','off','back','ear'];
+/** What can be on the screen of a phone that has a picture of its own for it. Any other phone shows its front then. */
+export const phoneScreens={messages:'Messages',video:'Video call',voice:'Voice call',dialer:'Dialer'};
+export const phoneSides=['front','off','back','ear',...Object.keys(phoneScreens)];
 const area=([x1,y1,x2,y2])=>(x2-x1)*(y2-y1);
 /** The body and the screen of an upright thing with a screen, or null. */
 function partsOf(shapes=[]){
@@ -29,10 +31,20 @@ export function onePhone(model,n=0){
   known[color]??={...model,id:model.id+'-one'+color,name:'Cellphone',shapes:[{type:'rect',color,points:[-.5,0,.5,2],width:.02,glow:false},{type:'rect',color:'#bfe3f2',points:[-.42,.16,.42,1.86],width:.02,glow:true}]};
   single.set(model,known);return known[color];
 }
+/** What somebody on a video call can be seen doing. */
+export const onScreen=['talk','wave','nod','blink','smile','sad','fear','angry','surprised','cry','laugh','think','confused','tired','worried','proud'];
+/** Who is seen on a video call: `them` on the large picture and `me`, who has the phone, on the small one. Without a caller it is somebody of the story who is not in the shot. */
+export function onVideo(prop,actors=[],cast=[],actions=[]){
+  const here=actors.map(a=>a.id),holder=prop.holder??actions.find(a=>a.kind==='pickup'&&a.object===prop.model)?.subject,asked=prop.caller!==holder&&[...cast,...here].includes(prop.caller)?prop.caller:undefined;
+  const them=asked??cast.find(id=>id&&!here.includes(id))??here.find(id=>id!==holder),me=holder??[...here,...cast].find(id=>id&&id!==them);
+  return {...(them?{them}:{}),...(me&&me!==them?{me}:{})};
+}
 const made=new WeakMap();
 export function phoneSide(model,side){
-  if(!['off','back'].includes(side)||!model)return model;
+  if(!model||side!=='off'&&side!=='back'&&!phoneScreens[side])return model;
   const known=made.get(model)??{};if(known[side])return known[side];
+  const own=model.sides?.[side];
+  if(own||phoneScreens[side]){const seen=own?{...model,id:model.id+'-'+side,shapes:own.shapes}:model;made.set(model,{...known,[side]:seen});return seen;}
   const parts=partsOf(model.shapes);if(!parts)return model;
   const {boxes,body,screen}=parts,[x1,y1,x2,y2]=boxes[side==='back'?body:screen],w=x2-x1,h=y2-y1;
   const plain=(type,color,points)=>({type,color,points,width:.02,glow:false}),lens=(x,y,r)=>[plain('ellipse','#8b95a5',[x,y,r,r]),plain('ellipse','#10151d',[x,y,r*.72,r*.72]),plain('ellipse','#5f7f9f',[x-r*.22,y+r*.22,r*.2,r*.2])];

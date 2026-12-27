@@ -2,7 +2,7 @@
 import {stepOf,actorPose,ease} from './motion.mjs';
 import {dressPlace,boxOf,placeKind,shellOf} from './dressing.mjs';
 import {designKey} from './designs.mjs';
-import {phoneSide,onePhone,callerOf,isPhone} from './phone-sides.mjs';
+import {phoneSide,onePhone,callerOf,isPhone,onVideo,onScreen} from './phone-sides.mjs';
 import {onSeat,seatUnder,lowSeat,liftOnto,spaced,setDown,surfaceOf,twoHanded,dine,withoutTable,frontTable,diningTop,atFrontTable,layTable,isWorn} from './placement.mjs';
 import {resolveProps} from './props.mjs';
 import {naturalMoves,stepsToThings,typesOf} from './natural.mjs';
@@ -121,9 +121,24 @@ const slab=(x,y,w,h,r,c,z)=>jsx(Path,{c,z,cmd:[['M',x-w/2+r,y-h/2],['L',x+w/2-r,
 function handset(pose,z){
   const {left,right}=rigPose(pose),{side,color}=pose.call,[x,y]=(side<0?left:right).hand,s=pose.actor.scale,lens=(u,v)=>[jsx(Oval,{x:u,y:v,rx:.05,c:'#7d8897',z:5e-3}),jsx(Oval,{x:u,y:v,rx:.034,c:'#0d1118',z:6e-3})];
   return jsx('group',{position:[pose.x+(x-side*(pose.body?.ear?.2:0))*s,y*s,z],rotation:[0,0,-side*.1],scale:(pose.body?.phone??.64)*s},
+    // A phone with a back of its own is that same phone at the ear.
+    pose.call.back?jsx(Props,{models:[{id:'ear',shapes:pose.call.back}],props:[{model:'ear',x:0,y:-.405,scale:1.07/4.4}]}):[
     slab(0,.13,.55,1.07,.11,'#1a1723',0),slab(0,.13,.44,.96,.07,'#aab2bd',1e-3),slab(0,.13,.4,.92,.055,color,2e-3),
     jsx(Poly,{points:[[.02,.59],[.12,.59],[-.12,-.33],[-.19,-.33],[-.19,-.2]],c:'#ffffff',opacity:.16,z:3e-3}),
-    slab(-.07,.44,.19,.25,.05,'#28303c',4e-3),lens(-.07,.505),lens(-.07,.38),jsx(Oval,{x:.075,y:.5,rx:.022,c:'#f3e7b8',z:5e-3}));
+    slab(-.07,.44,.19,.25,.05,'#28303c',4e-3),lens(-.07,.505),lens(-.07,.38),jsx(Oval,{x:.075,y:.5,rx:.022,c:'#f3e7b8',z:5e-3})]);
+}
+/** The people of a video call, put into the picture of the phone: a selfie, so the face fills it, and their lips move when they speak in this shot. */
+function withPeople(model,prop,stage,designs,style,t,seconds,cues){
+  if(!model?.shapes.some(s=>s.person))return model;
+  const who=onVideo(prop,stage.actors,designs.cast,stage.actions);
+  return {...model,shapes:model.shapes.map(s=>{
+    const id=who[s.person];if(!id)return s;
+    const alone={environment:'stage',effect:'none',camera:'static',actors:[{color:'#d5a64e',...stage.actors?.find(a=>a.id===id),id,x:0,y:0,face:1,scale:1,view:undefined,depth:undefined,toward:true}],actions:prop.greets?[{subject:id,kind:'smile',start:0,duration:seconds}]:(stage.actions??[]).filter(a=>a.subject===id&&onScreen.includes(a.kind)),props:[],objects:[],comic:[]},own={...designs,strangers:undefined};
+    const [face]=buildStage(alone,own,style,t,seconds,cues,100,100,true,'faces').faces,[figure]=buildStage(alone,own,style,t,seconds,cues,100,100,true).figures;
+    // How much of somebody a selfie shows, by the size of the heads of the style.
+    const h=face&&({[storytime]:3.05,[cinematic]:2.2}[style]??1.65)*face.size;
+    return face&&figure?{...s,shown:{nodes:figure.nodes(),view:{x:face.x-face.at+(s.person==='them'?.06*h:0),y:face.y-.1*h,h,turn:s.person==='them'?.07:-.03}}}:s;
+  })};
 }
 /** `cues` are the shot's spoken lines; leave them out while they are not known, and planned talk actions move the lips instead.
  * With `figures` true it returns only the characters, each alone at x=0, for the 3D world to stand up as cut-outs; otherwise the whole scene.
@@ -139,7 +154,7 @@ export function buildStage(stage,designs,style,t,seconds,cues,w,h,figures=false,
   const home=places[style],Own=homes[ready]??home?.[stage.environment];
   const cast=casts[style],painted=isPainted(style),looks=new Map(),lookOf=id=>{if(!looks.has(id)){const design=designs.characters?.find(c=>c.id===id);looks.set(id,cast&&(design?.type??'human')==='human'?storyPerson(designs,id,design):null);}return looks.get(id);};
   let actions=naturalMoves(stage,typesOf(designs),seconds);
-  const objects=(stage.objects??[]).flatMap(asked=>{const design=designs.models?.find(m=>m.id===asked.model),model=design&&sideOf(design,asked),/* What is seen from the front or the back is never mirrored. */object=design?.sides?.[asked.view]?{...asked,face:1}:asked;return model?[{object,model,pose:objectPose(object,model,actions,t)}]:[]});
+  const objects=(stage.objects??[]).flatMap(asked=>{const design=designs.models?.find(m=>m.id===asked.model),model=design&&sideOf(design,asked),/* What is seen from the front or the back is never mirrored. */object=design?.sides?.[asked.view]?{...asked,face:1}:asked;return model?[{object,model:withPeople(model,{model:asked.model,greets:true},stage,designs,style,t,seconds,cues),pose:objectPose(object,model,actions,t)}]:[]});
   const seated=new Map(objects.flatMap(({object,model,pose})=>(object.riders??[]).map(r=>[r.actor,seatPoint(object,model,pose,r.seat)])));
   const rides=new Map(objects.flatMap(({object,model})=>(object.riders??[]).map(r=>[r.actor,at=>seatPoint(object,model,objectPose(object,model,actions,at),r.seat)])));
   const actors=(stage.actors??[]).map((actor,i)=>({seed:i+1,...actor,// A child stays a child, also where the plan or a look chosen by hand would make it as tall as a grown-up.
@@ -154,7 +169,7 @@ export function buildStage(stage,designs,style,t,seconds,cues,w,h,figures=false,
   let things=resolveProps((stage.props??[]).map(p=>({...p,asked:p.model,...(actors.length?{}:{alone:true})})),designs.models?.map(parked));
   // A phone seen from behind, or with a dark screen, is a design of its own from here on. So is the one phone somebody holds out of several.
   for(const [i,p] of things.props.entries()){
-    const model=things.models.find(m=>m.id===p.model),who=p.holder??actions.find(a=>a.kind==='pickup'&&a.object===p.asked)?.subject,seen=phoneSide(who?onePhone(model,designs.cast?.indexOf(who)):model,p.side);if(seen===model)continue;
+    const model=things.models.find(m=>m.id===p.model),who=p.holder??actions.find(a=>a.kind==='pickup'&&a.object===p.asked)?.subject,seen=withPeople(phoneSide(who?onePhone(model,designs.cast?.indexOf(who)):model,p.side),{...p,model:p.asked},stage,designs,style,t,seconds,cues);if(seen===model)continue;
     if(!things.models.includes(seen))things.models=[...things.models,seen];things.props=things.props.map((q,j)=>j===i?{...q,model:seen.id}:q);
   }
   // Nobody takes up what is already in their hands: it lies there first.
@@ -233,7 +248,7 @@ export function buildStage(stage,designs,style,t,seconds,cues,w,h,figures=false,
     const phone=pose.phone,held=phone&&placedProps.props[phone.at];if(held?.holder!==pose.actor.id)continue;
     const uses=actions.filter(a=>a.object===phone.object&&(a.subject===pose.actor.id||a.with===pose.actor.id)&&(handKinds.includes(a.kind)||a.kind==='give')),near=a=>t<a.start?ease((a.start-t)/.45):ease((t-a.start-a.duration)/.45);
     const k=Math.min(1,...uses.map(near));
-    pose.call={side:phone.side,k,color:things.models.find(m=>m.id===held.model)?.shapes[0]?.color??'#2b3240'};
+    const model=things.models.find(m=>m.id===held.model);pose.call={side:phone.side,k,color:model?.shapes[0]?.color??'#2b3240',back:model?.sides?.back?.shapes};
     held.other=phone.side<0;if(k>.5)held.model='';
   }
   if(painted)placedProps.props=atFrontTable(placedProps.props,things.models,height);

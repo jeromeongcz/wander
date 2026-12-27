@@ -1,4 +1,5 @@
 import {jeepney} from './ready-jeepney.mjs';
+import {cellphone} from './ready-phone.mjs';
 import {motorcycle} from './ready-motorcycle.mjs';
 import {tricycle} from './ready-tricycle.mjs';
 /** Things the app has drawn itself, as the same shape data an AI returns: to choose without an AI, and for an AI to name instead of drawing the thing again. */
@@ -25,4 +26,4 @@ const chicken=[
   ...flakes.flatMap(([x,y],i)=>{const s=.13+.05*(i%3),up=i%2?.07:-.06;return [stroke('#93480f',.05,[[x-s,y],[x-s*.3,y-.09],[x+s*.4,y-.02],[x+s,y-.08+up]]),stroke('#ffd384',.05,[[x-s*.8,y+.08],[x-s*.1,y+.01],[x+s*.6,y+.07]])];}),
 ];
 /** `words` say for which story things it is offered first. */
-export const readyThings=[{name:'Fried chicken',words:/chicken|manok/i,size:'table',category:'object',shapes:chicken},motorcycle,tricycle,jeepney];
+export const readyThings=[{name:'Fried chicken',words:/chicken|manok/i,size:'table',category:'object',shapes:chicken},motorcycle,tricycle,jeepney,cellphone];

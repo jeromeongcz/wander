@@ -1,4 +1,7 @@
+export const phoneScreens:Record<string,string>;
 export const phoneSides:string[];
+export const onScreen:string[];
+export function onVideo(prop:{model:string;holder?:string;caller?:string},actors?:{id:string}[],cast?:(string|undefined)[],actions?:{kind:string;subject:string;object?:string}[]):{them?:string;me?:string};
 export function hasScreen(model:unknown):boolean;
 export function isPhone(model:unknown):boolean;
 export function callerOf(prop:{model:string;side?:string;holder?:string},actions?:{kind:string;subject:string;object?:string}[],object?:string):string|undefined;
