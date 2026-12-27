@@ -76,6 +76,9 @@ test('teenagers, grandparents and a little girl have a drawing of their own, cho
   const c=(id,Age,Gender,more={})=>({name:id,identity:{id,fields:{Age,Gender,...more}}}),p=peopleOf(storybook,[c('a','16','boy or man'),c('b','15','girl'),c('c','70','man'),c('d','68','woman'),c('e','7','girl'),c('f','40','man'),c('g','8','boy'),c('h','17','girl',{Hair:'short curly hair',Clothing:'blue dress'})]);
   assert.deepEqual(Object.values(p).map(kindOf),['teenboy','teengirl','lolo','lola','girl','father','child','teengirl']);
   for(const [id,k] of [['a','teenboy'],['b','teengirl'],['c','lolo'],['d','lola'],['e','girl']]){assert.equal(p[id].book,people[k].hair.id,k);assert.equal(p[id].topColor,people[k].body.top,k);}
+  // A child is never as tall as a grown-up, whatever size the plan gives it.
+  const tall=scale=>JSON.stringify(build(stage({actors:[{...actors[0],scale}]}),1,person(people.girl.look)).nodes);assert.equal(tall(1),tall(.75));assert.notEqual(tall(.6),tall(.75));
+  const crown=k=>bookBody(people[k].look).head;assert.ok(crown('girl')*.75<crown('lola')*.8);
   // What the story says about hair and clothes stays.
   assert.equal(p.h.book,undefined);assert.equal(p.h.lower,'dress');
   // From the side an eye is about as big as from the front.

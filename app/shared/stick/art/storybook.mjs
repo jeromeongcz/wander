@@ -11,8 +11,8 @@ import {eyesOver} from '../bookrig/heads.mjs';
 import {kindOf} from '../bookrig/people.mjs';
 
 const n=v=>+v.toFixed(3),at=(p,q,t)=>[mix(p[0],q[0],t),mix(p[1],q[1],t)];
-/** Units of the rig to one of the scene. A child is drawn at .75 of an adult, and is .78 of the father in the family picture. */
-const UNIT=id=>['child','girl'].includes(id)?183.3:244.5,GROUND=.165;
+/** Units of the rig to one of the scene. A child is drawn at .75 of an adult, and is .78 of the father in the family picture. The little girl is younger: .72 of her grandmother. */
+const UNIT=id=>id==='child'?183.3:id==='girl'?200:244.5,GROUND=.165;
 /** How far the hips are over the knees of somebody who sits. */
 const LAP={father:40,mother:36,child:30};
 const measures=Object.fromEntries(Object.entries(FAMILY).map(([id,p])=>{

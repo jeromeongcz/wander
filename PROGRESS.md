@@ -1,3 +1,10 @@
+## 2026-12-27: Little girl's size, grandmother's eyes and a skill for new people (merged 2026-12-27)
+
+- The little girl of Storybook Cartoon 3D is smaller: about 72% of her grandmother's height. No child in that style is drawn larger than 0.75 of an adult, also when a plan or a look chosen by hand gives a bigger size.
+- The grandmother and the grandfather have the eyebrows of the user's sheet in videos too: darker, outlined and higher over the eyes. The extra line under their eyes is gone.
+- New project skill `.claude/skills/storybook-character`: how a character sheet becomes a drawn person, with `scripts/sheets.mjs` for the pictures the user approves.
+- Tests: `tests/storybook-cartoon.test.mjs`.
+
 ## 2026-12-27: Teenagers, grandparents and a little girl in Storybook Cartoon 3D (merged 2026-12-27)
 
 - Five new people after the user's two sheets: a teenage boy, a teenage girl, a grandfather, a grandmother and a little girl. Each is drawn in code from the front, both sides and the back, on the same rig as the family.
