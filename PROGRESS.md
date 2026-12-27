@@ -1,3 +1,13 @@
+## 2026-12-27: A cellphone with six views and a real video call (merged 2026-12-27)
+
+- A new thing the app has drawn itself: "Cellphone", after the user's picture. It has a front, a back, messages, a video call, a voice call and a dialer. The picture is not in the app; the drawing is shapes.
+- A video call shows the people of the story. Whoever is called fills the screen as a selfie (face and shoulders); whoever holds the phone is small in the corner. The lips move when the person called speaks, and the face shows feelings.
+- Assets, Objects has the phone with a button for each view. With a project chosen, the video call shows two of its characters; without one, two sample people.
+- Scene Production: "shows" has the new screens, and "On the video call" picks who is called. The AI plan can choose both.
+- At the ear the phone shows its own back. A phone drawn by the AI stays as it was: it has no such screens and shows its front.
+- In the 3D world a phone alone in a shot is now whole and in the middle of the picture.
+- Known limits: the clock and date on the home screen are fixed (8:12, Tue Jan 14) and the message bubbles are empty, as in the picture. In a hand the screen is small, so a video call reads best in a shot of the phone alone.
+
 ## 2026-12-27: A motorcycle, a tricycle and a jeepney, seen from every side (merged 2026-12-27)
 
 - Three new things the app has drawn itself: a scooter ("Motorcycle"), a motorbike with a sidecar ("Tricycle") and an old green jeepney ("Jeepney"), after the user's pictures. Each has a right side, a left side, a front and a back of its own. The pictures are not in the app; the drawings are shapes.

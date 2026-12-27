@@ -5,6 +5,9 @@ import {linesOf} from '../stick/acting.mjs';
 import {naturalMoves,typesOf} from '../stick/natural.mjs';
 import {buildStage,isPainted} from '../stick/build.mjs';
 import {WORLD_SCALE as S} from './layout.mjs';
+import {phoneScreens} from '../stick/phone-sides.mjs';
+import {boxOf} from '../stick/dressing.mjs';
+import {STREET_Z} from '../stick/stage.mjs';
 
 /** Where each face is, averaged over most of a second: the camera goes along when somebody sits down, but not with every step or nod. */
 function facesOf({stage,designs,style,speech},seconds,time){
@@ -16,8 +19,16 @@ function facesOf({stage,designs,style,speech},seconds,time){
   return all;
 }
 
+/** A phone that is alone in the shot to show what is on its screen: the camera is straight in front of it, and all of it is in the picture. */
+function phoneCamera({stage,designs},push,aspect){
+  const prop=!stage.actors?.length&&stage.props?.length===1&&stage.props[0],model=prop&&phoneScreens[prop.side]&&designs.models?.find(m=>m.id===prop.model);if(!model?.sides?.[prop.side])return null;
+  const boxes=model.shapes.map(boxOf),[x1,y1,x2,y2]=[0,1,2,3].map(i=>Math[i<2?'min':'max'](...boxes.map(b=>b[i]))),k=prop.scale*S,half=Math.tan(20*Math.PI/180);
+  const x=prop.x*S+(x1+x2)/2*k,y=prop.y*S+(y1+y2)/2*k,z=STREET_Z-(prop.depth??(prop.front?-.4:.5));
+  return {position:[x,y,z+Math.max((y2-y1)*k,(x2-x1)*k/aspect)*.6/half/push],target:[x,y,0],fov:40,warnings:[]};
+}
 /** `actors` are where the figures stand: [{id,x,z}] in world units. */
 export function stageCamera(stick,actors,seconds,time,aspect,adjust){
-  const {stage}=stick,talk={actors:stage.actors??[],actions:naturalMoves(stage,typesOf(stick.designs),seconds),cues:stick.speech,camera:stage.camera,shot:stage.shot,focus:stage.focus,duration:seconds,auto:stage.auto!==false,drift:isPainted(stick.style)&&stage.auto!==false},framed=framing({...talk,lines:linesOf(talk)},time),faces=facesOf(stick,seconds,time);
+  const {stage}=stick,talk={actors:stage.actors??[],actions:naturalMoves(stage,typesOf(stick.designs),seconds),cues:stick.speech,camera:stage.camera,shot:stage.shot,focus:stage.focus,duration:seconds,auto:stage.auto!==false,drift:isPainted(stick.style)&&stage.auto!==false},framed=framing({...talk,lines:linesOf(talk)},time),faces=facesOf(stick,seconds,time),phone=phoneCamera(stick,pushIn(framed,time),aspect);
+  if(phone&&!adjust?.zoom&&!adjust?.pan&&!adjust?.tilt)return phone;
   return cameraAt({stage:{...stage,shot:framed.shot,camera:framed.camera,focus:framed.focus},push:pushIn(framed,time),pairs:touching(framed,framed.focus??actors[0]?.id,time),actors:actors.map(a=>({...a,face:faces.get(a.id)})),t:time,seconds,aspect,adjust});
 }

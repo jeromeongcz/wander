@@ -20,7 +20,7 @@ test('every ready thing is a whole drawing that stands on the ground and loses n
   assert.ok(chicken.words.test('Isang pirasong pritong manok')&&chicken.words.test('Fried Chicken')&&!chicken.words.test('Kanin'));
 });
 test('an AI that names the ready drawing gets it, under the name of the story; any other answer is drawn as it came',()=>{
-  const {ready}=stickDesignSchema(['c1']).properties.models.items.properties;assert.deepEqual(ready.enum,['none','Fried chicken','Motorcycle','Tricycle','Jeepney']);assert.ok(stickDesignSchema(['c1']).properties.models.items.required.includes('ready'));
+  const {ready}=stickDesignSchema(['c1']).properties.models.items.properties;assert.deepEqual(ready.enum,['none','Fried chicken','Motorcycle','Tricycle','Jeepney','Cellphone']);assert.ok(stickDesignSchema(['c1']).properties.models.items.required.includes('ready'));
   assert.match(stickDesignPrompt(draft,{ids:['c1'],instruction:'1pc fried chicken'}),/ready names a drawing the app already has/);
   const notes=[],[model]=compileStickDesigns(answer({ready:'Fried chicken'}),draft,['c1'],notes,{instruction:'1pc fried chicken',fresh:true}).stickDesigns.models;
   assert.deepEqual([model.id,model.name,model.size,model.category,model.shapes.length],['c1','Pirasong pritong manok','table','object',chicken.shapes.length]);assert.deepEqual(notes,[]);

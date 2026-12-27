@@ -1,5 +1,6 @@
 import {characterTypes} from './movements.mjs';
 import {cleanViews} from './views.mjs';
+import {phoneScreens} from './phone-sides.mjs';
 // AI-made objects and settings: flat shapes as data, drawn with three.js. Never code.
 // Invalid shapes, models and placements are dropped: they are cosmetic and must not lose a whole plan.
 const ambientKinds=['sway','ripple','drift','flicker','smoke','spin','bob'],types=['rect','ellipse','line','polygon','text'],minimum={rect:4,ellipse:4,line:4,polygon:6,text:4};
@@ -16,7 +17,7 @@ function cleanShapes(input){
   if(text==='')return [];
   if(text)points=points.slice(0,4);
   points=points.slice(0,points.length-points.length%2).map(n=>clamp(n,-20,20,0));
-  return [{type:s.type,color:s.color,points,width:clamp(s.width,.02,2,.1),glow:s.glow===true,...(text?{text}:{}),...(ambientKinds.includes(s.ambient)?{ambient:s.ambient}:{}),...(s.depth>0?{depth:clamp(s.depth,0,1,0)}:{}),...(s.plain===true?{plain:true}:{})}];
+  return [{type:s.type,color:s.color,points,width:clamp(s.width,.02,2,.1),glow:s.glow===true,...(text?{text}:{}),...(ambientKinds.includes(s.ambient)?{ambient:s.ambient}:{}),...(s.depth>0?{depth:clamp(s.depth,0,1,0)}:{}),...(s.plain===true?{plain:true}:{}),...(['them','me'].includes(s.person)?{person:s.person}:{})}];
  });
 }
 // A character design is dropped whole when it has no head or torso; the built-in figure is used instead.
@@ -57,8 +58,8 @@ const cleanParts=input=>list(input,8).flatMap(p=>{const moving=cleanShapes(p?.sh
 const cleanSeats=input=>list(input,6).filter(s=>Array.isArray(s)&&s.length===2&&s.every(Number.isFinite)).map(s=>s.map(n=>clamp(n,-20,20,0)));
 /** For a vehicle one sits on, not in: where the feet and the hands of each rider are, one row for each seat. Without hands they rest on the lap; `toward` turns somebody on a bench along the side to us. */
 const cleanRide=(input,seats)=>{const at=p=>cleanSeats([p])[0],rows=list(input,6).flatMap(r=>{const feet=at(r?.feet),hands=at(r?.hands);return feet?[{feet,...(hands?{hands}:{}),...(r.toward===true?{toward:true}:{}),...order(r)}]:[];});return rows.length&&rows.length===seats.length?rows:[];};
-/** A vehicle is drawn from its right side. These are the other sides it can be seen from; its left side is what shows when it faces left. */
-const objectSides=['left','front','back'];
+/** A vehicle is drawn from its right side. These are the other sides it can be seen from; its left side is what shows when it faces left. A phone has its back and what can be on its screen. */
+const objectSides=['left','front','back',...Object.keys(phoneScreens)];
 export function cleanModels(input){
  const seen=new Set();
  return list(input,40).flatMap(m=>{

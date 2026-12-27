@@ -4,7 +4,7 @@ import {actionKinds,environments,handKinds,workKinds} from '../../shared/stick/s
 import {dayTimeName,dayTimes,floors} from '../../shared/stick/kinds.mjs';
 import {effectKinds} from '../../shared/stick/effects.mjs';
 import {resolveProps} from '../../shared/stick/props.mjs';
-import {hasScreen,isPhone,callerOf} from '../../shared/stick/phone-sides.mjs';
+import {hasScreen,isPhone,callerOf,onScreen,onVideo,phoneScreens} from '../../shared/stick/phone-sides.mjs';
 import {spaced} from '../../shared/stick/placement.mjs';
 import {homeViews,readyPlaceOf,readyPlaces} from '../../shared/stick/ready-places.mjs';
 import {validateStage} from '../../shared/stick/stage.mjs';
@@ -21,7 +21,7 @@ import type {Production} from './use-production.ts';
 import './stick-stage-editor.css';
 
 type Action={subject:string;kind:string;start:number;duration:number;targetX?:number;targetDepth?:number;object?:string;onto?:string;spot?:[number,number];with?:string;at?:string;camera?:string;shot?:string};
-export type Stage={environment:string;effect:string;camera:string;shot?:string;time?:string;place?:string;floor?:string;homeView?:string;crowd?:{count:number;activity:string};actors:{id:string;x:number;depth?:number;scale?:number;fixed?:boolean}[];view3d?:{angle?:number;height?:number;distance?:number;fov?:number};inserts?:never[];auto?:boolean;matchView?:Match;viewAsked?:string;actions:Action[];objects?:{id:string;model?:string;face?:number;view?:string;riders?:object[]}[];props?:{model:string;side?:string}[]};
+export type Stage={environment:string;effect:string;camera:string;shot?:string;time?:string;place?:string;floor?:string;homeView?:string;crowd?:{count:number;activity:string};actors:{id:string;x:number;depth?:number;scale?:number;fixed?:boolean}[];view3d?:{angle?:number;height?:number;distance?:number;fov?:number};inserts?:never[];auto?:boolean;matchView?:Match;viewAsked?:string;actions:Action[];objects?:{id:string;model?:string;face?:number;view?:string;riders?:object[]}[];props?:{model:string;caller?:string;side?:string}[]};
 const travels=['walk','run','drive','sail'],partnered=['give','hug','holdhands','push'];
 const title=(text:string)=>text.charAt(0).toUpperCase()+text.slice(1);
 const sameAsShot=(text:string)=>text?title(text):'Same as shot';
@@ -37,7 +37,9 @@ export function StickStageEditor({production,shot,onPreview,openActions=false,dr
   const name=(id:string)=>sheet?.stickCast?.find(c=>c.id===id)?.name??id;
   const effects=['none',...effectKinds,...((sheet?.stickDesigns?.effects??[]) as {id:string}[]).map(e=>e.id)];
   const places=((sheet?.stickDesigns?.models??[]) as {id:string;name?:string}[]).filter(m=>m.id.startsWith('place-'));
-  const subjects=[...stage.actors.map(a=>a.id),...(stage.objects??[]).map(o=>o.id)];
+  // Whoever is on a video call can speak and show feelings on the screen.
+  const people=(sheet?.stickCast??[]).map(c=>c.id),callers=(stage.props??[]).flatMap(p=>p.side==='video'&&p.caller?[p.caller]:[]);
+  const subjects=[...new Set([...stage.actors.map(a=>a.id),...(stage.objects??[]).map(o=>o.id),...callers])],kindsOf=(id:string)=>callers.includes(id)&&!stage.actors.some(a=>a.id===id)?onScreen:actionKinds;
   const missing=[...new Set(resolveProps(stage.props??[],(sheet?.stickDesigns?.models??[]) as unknown[]).missing)];
   const home=readyPlaces[readyPlaceOf(stage.place,sheet?.stickDesigns,stage.homeView)??-1];
   // The positions as drawn: people planned too close are shown moved apart until one is set by hand.
@@ -93,11 +95,12 @@ export function StickStageEditor({production,shot,onPreview,openActions=false,dr
     <section className="stage-card stage-screens">
       {(stage.objects??[]).map((o,i)=>{
         const model=((sheet?.stickDesigns?.models??[]) as {id:string;name?:string;sides?:Record<string,object>}[]).find(m=>m.id===o.model);
-        return model?.sides&&<div className="stage-fields" key={o.id}>{select((model.name??'Vehicle')+' is seen from',o.view??((o.face??1)<0?'left':'right'),o.riders?.length?['right','left']:['right','left','front','back'],side=>setStage({...stage,objects:stage.objects!.map((q,j)=>{const {view:_view,...rest}=q;return j!==i?q:side==='left'||side==='right'?{...rest,face:side==='left'?-1:1}:{...rest,view:side};})}),side=>({right:'Its right side, facing right',left:'Its left side, facing left',front:'The front',back:'The back'})[side]??side)}</div>;})}
+        return model?.sides?.front&&<div className="stage-fields" key={o.id}>{select((model.name??'Vehicle')+' is seen from',o.view??((o.face??1)<0?'left':'right'),o.riders?.length?['right','left']:['right','left','front','back'],side=>setStage({...stage,objects:stage.objects!.map((q,j)=>{const {view:_view,...rest}=q;return j!==i?q:side==='left'||side==='right'?{...rest,face:side==='left'?-1:1}:{...rest,view:side};})}),side=>({right:'Its right side, facing right',left:'Its left side, facing left',front:'The front',back:'The back'})[side]??side)}</div>;})}
       {(stage.props??[]).map((p,i)=>{
-        const model=((sheet?.stickDesigns?.models??[]) as {id:string;name?:string}[]).find(m=>m.id===p.model);
-        const holder=(p as {holder?:string}).holder,calling=!!callerOf({...p,holder},stage.actions),sides=[...(hasScreen(model)?calling?['front','off']:['front','off','back']:['front']),...(holder?['ear']:[])];
-        return isPhone(model)&&sides.length>1&&<div className="stage-fields" key={i}>{select((model!.name??'Phone')+' shows',calling?'ear':sides.includes(p.side??'')?p.side!:'front',sides,side=>setStage({...stage,props:stage.props!.map((q,j)=>j===i?{...q,side}:q)}),side=>({front:'Its lit screen',off:'A dark screen',back:'Its back',ear:'Held to the ear on a call'})[side]??side)}</div>;})}
+        const model=((sheet?.stickDesigns?.models??[]) as {id:string;name?:string;sides?:Record<string,object>}[]).find(m=>m.id===p.model);
+        const holder=(p as {holder?:string}).holder,calling=!!callerOf({...p,holder},stage.actions),sides=[...(hasScreen(model)?calling?['front','off']:['front','off','back']:['front']),...Object.keys(phoneScreens).filter(s=>model?.sides?.[s]),...(holder?['ear']:[])];
+        return isPhone(model)&&sides.length>1&&<div className="stage-fields" key={i}>{select((model!.name??'Phone')+' shows',calling?'ear':sides.includes(p.side??'')?p.side!:'front',sides,side=>setStage({...stage,props:stage.props!.map((q,j)=>j===i?{...q,side,caller:side==='video'?onVideo({...q,holder},stage.actors,people,stage.actions).them:undefined}:q)}),side=>({front:'Its lit screen',off:'A dark screen',back:'Its back',ear:'Held to the ear on a call',...phoneScreens})[side]??side)}
+          {p.side==='video'&&!!model?.sides?.video&&select('On the video call',onVideo({...p,holder},stage.actors,people,stage.actions).them??'',people.filter(id=>id!==holder),caller=>setStage({...stage,props:stage.props!.map((q,j)=>j===i?{...q,caller}:q)}),id=>id?name(id):'Nobody else in the story')}</div>;})}
     </section>
     {world&&<section className="stage-card" aria-label="3D staging">
       <h4><MapPin size={16} aria-hidden="true"/>3D depth and camera <small className="muted">{world.name}</small></h4>
@@ -117,7 +120,7 @@ export function StickStageEditor({production,shot,onPreview,openActions=false,dr
         <summary><span><strong>{name(a.subject)} · {title(a.kind)}</strong><small>{a.start}s to {a.start+a.duration}s</small></span><ChevronDown size={20} aria-hidden="true"/></summary>
         <div className="stage-fields">
           {select('Who',a.subject,subjects,subject=>action(i,{subject}),name)}
-          {select('Action',a.kind,actionKinds,kind=>action(i,{kind,...(handKinds.includes(kind)&&!workKinds.includes(kind)&&!a.object?{object:takes(kind)[0]}:{}),...(ofPlace(a.object)&&!thingActions.includes(kind)?{object:undefined}:{}),...(kind==='look'?{at:a.at??others(a.subject)[0]}:partnered.includes(kind)?{with:a.with??others(a.subject)[0]}:{}),...(travels.includes(kind)?{targetX:a.targetX??0}:{})}))}
+          {select('Action',a.kind,kindsOf(a.subject),kind=>action(i,{kind,...(handKinds.includes(kind)&&!workKinds.includes(kind)&&!a.object?{object:takes(kind)[0]}:{}),...(ofPlace(a.object)&&!thingActions.includes(kind)?{object:undefined}:{}),...(kind==='look'?{at:a.at??others(a.subject)[0]}:partnered.includes(kind)?{with:a.with??others(a.subject)[0]}:{}),...(travels.includes(kind)?{targetX:a.targetX??0}:{})}))}
           {number('Starts (s)',a.start,start=>action(i,{start}))}
           {number('Lasts (s)',a.duration,duration=>action(i,{duration}))}
           {travels.includes(a.kind)&&number('Goes to',a.targetX,targetX=>action(i,{targetX}))}

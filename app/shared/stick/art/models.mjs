@@ -8,6 +8,12 @@ import {finished,halo,ownThing} from './cinematic-places.mjs';
 const pairs = (points) => Array.from({ length: points.length / 2 }, (_, i) => [points[i * 2], points[i * 2 + 1]]);
 export function Shape({ shape, z }) {
   const { type, color: c, points: p, width, text } = shape, fine = useArtworkTreatment().fine && finished(shape);
+  // A picture of somebody, such as on a video call; without anybody it is the usual grey figure.
+  if (shape.person) {
+    const [x1, y1, x2, y2] = p, u = (y2 - y1) < 0 ? y1 - y2 : y2 - y1, x = (x1 + x2) / 2, low = Math.min(y1, y2);
+    if (shape.shown) return jsx("node", { node: { kind: "window", z, box: [Math.min(x1, x2), low, Math.max(x1, x2), low + u], ...shape.shown } });
+    return jsx(Fragment, null, jsx(Oval, { x, y: low + u * 0.58, rx: u * 0.17, ry: u * 0.19, c, z }), jsx(Poly, { points: [[-0.33, 0], [-0.31, 0.16], [-0.2, 0.29], [0, 0.34], [0.2, 0.29], [0.31, 0.16], [0.33, 0]].map(([a, b]) => [x + a * u, low + b * u]), c, z }));
+  }
   if (fine) return jsx("node", { node: { kind: "art", z, items: fine } });
   if (type === "text") return jsx(Words, { x: (p[0] + p[2]) / 2, y: (p[1] + p[3]) / 2, w: Math.abs(p[2] - p[0]), h: Math.abs(p[3] - p[1]), text, c, z });
   if (type === "rect") return jsx(Rect, { x: (p[0] + p[2]) / 2, y: (p[1] + p[3]) / 2, w: Math.abs(p[2] - p[0]), h: Math.abs(p[3] - p[1]), c, z });
@@ -19,7 +25,7 @@ export function Shape({ shape, z }) {
 // and a small shape gets a thinner one, so fine print stays readable.
 export function Edge({ shape, z }) {
   const { type, points: p } = shape, art = useArtworkTreatment();
-  if (type === "line" || type === "text" || shape.plain || art.fine) return null;
+  if (type === "line" || type === "text" || shape.plain || shape.person || art.fine) return null;
   const [x1, y1, x2, y2] = boxOf(shape), least = Math.min(x2 - x1, y2 - y1), width = 0.08 * Math.min(1, least / 0.35);
   if (least < 0.1) return null;
   if (type === "ellipse") return jsx(Oval, { x: p[0], y: p[1], rx: Math.abs(p[2]) + width / 2, ry: Math.abs(p[3]) + width / 2, c: "#1a1723", z });
