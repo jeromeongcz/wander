@@ -1,3 +1,12 @@
+## 2026-12-27: Characters from every side, with other hairstyles (merged 2026-12-27)
+
+- In Assets, Artwork & Media, Characters, a click on a picture opens a popup with the whole person and the buttons Front, Left, Back and Right. Cinematic Cartoon and Storytime Stickman do not draw people in profile, so there it is Front and Back.
+- The popup has a row of hairstyles. A Storybook character keeps their own face, age and clothes and gets the chosen hair, in videos too; "Own hair" takes it off again. For a hairstyle card the row shows the other hairstyles of that list.
+- Add to project is in the popup as well. It asks for the project and the character when none is chosen yet.
+- The project saves a hairstyle beside the look, only for somebody who has another one. Projects without it are saved and approved as before. Another look chosen for somebody takes the hairstyle off.
+- The cards of Storybook men, women and boys show the clothes of the father, the mother and the little boy.
+- Tests: `tests/storybook-cartoon.test.mjs`, `tests/browser-artwork-style.mjs`.
+
 ## 2026-12-27: Cousins and the sari-sari store owner in Storybook Cartoon 3D (merged 2026-12-27)
 
 - Three new people after the user's sheet, drawn in code from the front, both sides and the back: a boy cousin with short messy hair, a girl cousin with a braid over her shoulder, and a store owner with a low bun and an apron tied with a bow. They are under Storybook characters in Assets and in References.

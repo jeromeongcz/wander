@@ -66,6 +66,35 @@ test('in Cinematic Cartoon a location is given one of the homes the app draws',a
   assert.equal((await stage()).homeView,'kitchen');assert.deepEqual(await looks(),[2]);
   assert.deepEqual(errors,[]);
 });
+test('a character is seen from every side in its popup, gets another hairstyle there and is given to a project',async t=>{
+  const f=await stickProject(t),browser=await chromium.launch({executablePath:process.env.WANDERER_BROWSER,args:['--no-sandbox','--disable-dev-shm-usage']});t.after(()=>browser.close());
+  await f.ok(`/projects/${f.id}/sequences/artwork-style`,{renderingStyle:'Storybook Cartoon 3D'});
+  const page=await browser.newPage({viewport:{width:390,height:844}}),errors=[];page.on('pageerror',e=>errors.push(e.message));page.on('dialog',d=>d.accept());
+  await page.goto(f.url,{waitUntil:'domcontentloaded'});await page.getByRole('navigation',{name:'Main navigation'}).getByRole('button',{name:'Assets',exact:true}).click();
+  // A click on the picture of the card itself opens the popup.
+  const kinds=page.getByRole('tablist',{name:'Kinds of characters'}),enlarge=name=>page.getByRole('region',{name,exact:true}).locator('canvas').click(),popup=name=>page.getByRole('dialog',{name,exact:true});
+  const picture=box=>box.locator('.artwork-results-body>canvas').evaluate(c=>c.toDataURL()),shoot=async name=>{if(process.env.ACCEPT_OUT)await page.screenshot({path:`${process.env.ACCEPT_OUT}/popup-${name}.png`});};
+  const designs=async()=>(await f.doc()).draft.stickDesigns;
+  // A style without profiles offers no left and right; its other hairstyles are the cards of the same list.
+  await kinds.getByRole('tab',{name:'Men & boys'}).click();await enlarge('Crew cut');
+  assert.deepEqual(await popup('Crew cut').getByRole('group',{name:'Sides of Crew cut'}).getByRole('button').allTextContents(),['Front','Back']);await shoot('cinematic');
+  await popup('Crew cut').getByRole('button',{name:'Bowl cut'}).click();await popup('Bowl cut').waitFor();await page.keyboard.press('Escape');await popup('Bowl cut').waitFor({state:'detached'});
+  await page.locator('.media-bar label',{hasText:/^Art style/}).locator('select').selectOption('Storybook Cartoon 3D');
+  for(const [tab,name] of [['Storybook men','Close Crew'],['Storybook characters','Little girl']]){await kinds.getByRole('tab',{name:tab,exact:true}).click();await enlarge(name);await popup(name).waitFor();await page.waitForTimeout(400);await shoot(name);await page.keyboard.press('Escape');}
+  await enlarge('Tita');const tita=popup('Tita'),sides=tita.getByRole('group',{name:'Sides of Tita'}),seen=new Set();
+  for(const side of ['Front','Left','Back','Right']){await sides.getByRole('button',{name:side}).click();assert.equal(await sides.getByRole('button',{name:side}).getAttribute('aria-pressed'),'true');await page.waitForTimeout(150);seen.add(await picture(tita));await shoot('tita-'+side);}
+  assert.equal(seen.size,4);
+  await sides.getByRole('button',{name:'Front'}).click();const hair=tita.getByRole('group',{name:'Hairstyle'});await hair.getByRole('button',{name:'Shoulder Braid'}).click();await page.waitForTimeout(150);assert.ok(!seen.has(await picture(tita)));await shoot('tita-braid');
+  // The popup asks for whom it is, and stays open to say what happened.
+  const add=tita.getByRole('button',{name:'Add to project'});await add.click();await tita.getByText(/Choose the project and the character/).waitFor();assert.ok(await add.isDisabled());
+  await tita.locator('label',{hasText:/^Project/}).locator('select').selectOption(f.id);await tita.getByLabel('Use for this character').selectOption({label:'Mira'});await shoot('tita-project');
+  for(const [width,height] of [[390,844],[1366,768],[360,640]]){await page.setViewportSize({width,height});assert.ok(await tita.evaluate(e=>{const b=e.getBoundingClientRect(),body=e.querySelector('.artwork-results-body');return b.left>=0&&b.right<=innerWidth&&b.top>=0&&b.bottom<=innerHeight&&body.scrollWidth<=body.clientWidth;}),'popup fits '+width);await shoot('size-'+width);}
+  await add.click();await tita.getByText(/Tita is now Mira/).waitFor();await shoot('tita-done');const n=name=>6+readyLooks.findIndex(l=>l.name===name);
+  assert.deepEqual([Object.values((await designs()).looks),Object.values((await designs()).hairs)],[[n('Tita')],[n('Cousin girl')]]);
+  // Their own hair takes the other one off again.
+  await hair.getByRole('button',{name:'Own hair'}).click();await add.click();for(let i=0;i<40&&(await designs()).hairs;i++)await page.waitForTimeout(250);assert.equal((await designs()).hairs,undefined);
+  assert.deepEqual(errors,[]);
+});
 test('Artwork & Media lists characters, homes, places and atmosphere, and gives them to a project',async t=>{
   const f=await stickProject(t),browser=await chromium.launch({executablePath:process.env.WANDERER_BROWSER,args:['--no-sandbox','--disable-dev-shm-usage']});t.after(()=>browser.close());
   const page=await browser.newPage({viewport:{width:390,height:844}}),errors=[];page.on('pageerror',e=>errors.push(e.message));page.on('dialog',d=>d.accept());
@@ -80,7 +109,7 @@ test('Artwork & Media lists characters, homes, places and atmosphere, and gives 
     if(name!=='artwork')assert.ok(await page.locator('.media-grid').evaluate(e=>e.getBoundingClientRect().width>innerWidth*.7),name);};
   // Any picture opens large, inside the window, and closes with Escape.
   const enlarge=async(name,shown='canvas')=>{for(const [width,height] of [[390,844],[1898,980]]){await page.setViewportSize({width,height});const small=await page.getByRole('button',{name:'Enlarge '+name,exact:true}).locator(shown).boundingBox();await page.getByRole('button',{name:'Enlarge '+name,exact:true}).click();
-    const popup=page.getByRole('dialog',{name,exact:true});await popup.waitFor();const box=await popup.locator(shown).boundingBox();assert.ok(box.x>=0&&box.y>=0&&box.x+box.width<=width&&box.y+box.height<=height,name+' fits '+width);if(width>1000)assert.ok(box.height>small.height,name+' is larger');
+    const popup=page.getByRole('dialog',{name,exact:true});await popup.waitFor();const box=await popup.locator(shown).first().boundingBox();assert.ok(box.x>=0&&box.y>=0&&box.x+box.width<=width&&box.y+box.height<=height,name+' fits '+width);if(width>1000)assert.ok(box.height>small.height,name+' is larger');
     if(process.env.ACCEPT_OUT)await page.screenshot({path:`${process.env.ACCEPT_OUT}/large-${name}-${width}.png`});await page.keyboard.press('Escape');await popup.waitFor({state:'detached'});}};
   assert.deepEqual(await inner.getByRole('tab').allInnerTexts(),['Characters','Houses & Interiors','Outside Environments','Objects','Atmosphere','Artwork Designs']);
   const kinds=page.getByRole('tablist',{name:'Kinds of characters'});assert.deepEqual((await kinds.getByRole('tab').allInnerTexts()).sort(),['Comic men','Comic women','Men & boys','Men’s heads','Women & girls','Women’s heads']);

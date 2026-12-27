@@ -9,13 +9,15 @@ import {categoryOf} from './moves.mjs';
 
 /** Only known shapes, for these people if given; nothing at all when there is none. */
 export const headsOf=(saved,only)=>{const heads=Object.entries(saved??{}).filter(([id,shape])=>/^[\w-]+$/.test(id)&&Object.hasOwn(headShapes,shape)&&(!only||only.has(id))).slice(0,80);return heads.length?{heads:Object.fromEntries(heads)}:{};};
+/** The hairstyle somebody has instead of the one of their look: the number of a look with that hair. */
+export const hairsOf=(saved,only)=>{const hairs=Object.entries(saved??{}).filter(([id,n])=>/^[\w-]+$/.test(id)&&Number.isInteger(n)&&!!readyLooks[n-firstReady]&&(!only||only.has(id))).slice(0,80);return hairs.length?{hairs:Object.fromEntries(hairs)}:{};};
 export const cleanDesigns=input=>({characters:cleanCharacters(input?.characters),models:cleanModels(input?.models),movements:cleanMovements(input?.movements),effects:cleanEffects(input?.effects),
   // What a person asked of a design, so drawing it again remembers. Left out when nothing was asked.
   ...(Object.keys(input?.requests??{}).length?{requests:Object.fromEntries(Object.entries(input.requests).filter(([id,list])=>/^[\w-]+$/.test(id)&&Array.isArray(list)).map(([id,list])=>[id,list.filter(r=>typeof r==='string'&&r.trim()).map(r=>r.slice(0,500)).slice(-4)]).filter(([,list])=>list.length).slice(0,80))}:{}),
   // Which ready-made look a character was given instead of a design of its own.
   looks:Object.fromEntries(Object.entries(input?.looks??{}).filter(([id,n])=>/^[\w-]+$/.test(id)&&Number.isInteger(n)&&n>=0&&n<firstReady+readyLooks.length).slice(0,80)),
   // The shape of a head, when it is not the round one. Left out when nobody has another, so approvals of older projects stand.
-  ...headsOf(input?.heads),
+  ...headsOf(input?.heads),...hairsOf(input?.hairs),
   approved:Object.fromEntries(Object.entries(input?.approved??{}).filter(([id,key])=>/^[\w-]+$/.test(id)&&typeof key==='string'&&key.length<20).slice(0,80))});
 /** An approval holds the look it approved, so any later change to the design drops it without bookkeeping. */
 export function designKey(design){
