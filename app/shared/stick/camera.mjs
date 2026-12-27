@@ -31,7 +31,8 @@ function focused(scene,t){
  const object=scene.objects?.find(o=>o.id===scene.focus);
  if(object){const {x,margin}=object.at(t);return {x,top:object.top,head:[x,object.top*.7],size:Math.max(margin,object.top/3),half:margin}}
  const actor=scene.actors.find(a=>a.id===scene.focus)??scene.actors[0];if(!actor)return null;
- const pose=actorPose(actor,scene,t),[dx,dy]=actor.head??[0,3.35],s=actor.scale,seat=actor.seatAt?.(t),x=seat?.[0]??pose.x,lying=actor.head?0:pose.lying??0,lift=seat?seat[1]-s:(actor.y??0)+pose.altitude;
+ // A `sized` picture is as far away from a child as from a grown-up, so it shows who is taller.
+ const pose=actorPose(actor,scene,t),[dx,dy]=actor.head??[0,3.35],s=scene.sized?1:actor.scale,seat=actor.seatAt?.(t),x=seat?.[0]??pose.x,lying=actor.head?0:pose.lying??0,lift=seat?seat[1]-s:(actor.y??0)+pose.altitude;
  const head=lying?worldPoint(pose,[dx,dy]):[x+dx*s*(pose.face<0?-1:1),lift+dy*s];
  return {id:actor.id,frame:actor.frame,riding:actor.riding,x,head,lying,size:s,top:lift+4.5*s};
 }

@@ -8,6 +8,7 @@ import {rigPose} from '../app/shared/stick/rig.mjs';
 import {actorPose,stepOf} from '../app/shared/stick/motion.mjs';
 import {KIN} from '../app/shared/stick/art/storybook-head.mjs';
 import {bookBody} from '../app/shared/stick/art/storybook.mjs';
+import {FAMILY} from '../app/shared/stick/bookrig/family.mjs';
 import {kindOf,people} from '../app/shared/stick/bookrig/people.mjs';
 import {wigs} from '../app/shared/stick/bookrig/wigs.mjs';
 import {firstReady,readyLooks} from '../app/shared/stick/ready-looks.mjs';
@@ -62,8 +63,8 @@ test('people wear slippers unless the story gives them shoes, and shoes are draw
 });
 test('the hair sheets give eight styles to a man, a woman and a boy, each its own from every side, and another style draws its nearest hair',()=>{
   const sheets=Object.groupBy(readyLooks.map((l,n)=>({...l,n:n+firstReady})).filter(l=>l.sheet),l=>l.sheet);
-  assert.deepEqual(Object.entries(sheets).map(([k,l])=>[k,l.length]),[['Storybook men',8],['Storybook women',8],['Storybook boys',8],['Storybook characters',7]]);
-  const used=new Set(sheets['Storybook characters'].map(l=>l.look.book));delete sheets['Storybook characters'];
+  assert.deepEqual(Object.entries(sheets).map(([k,l])=>[k,l.length]),[['Storybook men',8],['Storybook women',8],['Storybook boys',8],['Storybook characters',10]]);
+  const used=new Set(sheets['Storybook characters'].map(l=>l.look.book).filter(b=>wigs[b]));delete sheets['Storybook characters'];
   for(const [sheet,list] of Object.entries(sheets)){
     const child=sheet.endsWith('boys'),draw=({n},style,actor={},actions=[])=>JSON.stringify(build(stage({actors:[{...actors[0],...actor}],actions}),1,{...person({child}),looks:{a:n}},style).nodes);
     const walk=targetX=>[{subject:'a',kind:'walk',start:0,duration:3,targetX}];
@@ -88,7 +89,16 @@ test('teenagers, grandparents and a little girl have a drawing of their own, cho
   // From the side an eye is about as big as from the front.
   for(const k of Object.values(KIN))assert.ok(k.side.size[0]>k.eye[1]&&k.side.size[0]<k.eye[1]*2,k.who+k.side.size);
   const own=readyLooks.map((l,n)=>[l,n+firstReady]).filter(([l])=>l.sheet==='Storybook characters');
-  for(const view of [undefined,'back'])for(const actions of [[],[{subject:'a',kind:'walk',start:0,duration:3,targetX:3}]]){const all=own.map(([,n])=>JSON.stringify(build(stage({actors:[{...actors[0],view}],actions}),1,{...person({}),looks:{a:n}}).nodes));assert.equal(new Set(all).size,7);assert.ok(!/NaN|undefined/.test(all.join('')));}
+  assert.deepEqual(own.map(([l])=>kindOf(l.look)),['teenboy','teengirl','lolo','lola','girl','tito','tita','child','mother','father']);
+  for(const view of [undefined,'back'])for(const actions of [[],[{subject:'a',kind:'walk',start:0,duration:3,targetX:3}]]){const all=own.map(([,n])=>JSON.stringify(build(stage({actors:[{...actors[0],view}],actions}),1,{...person({}),looks:{a:n}}).nodes));assert.equal(new Set(all).size,10);assert.ok(!/NaN|undefined/.test(all.join('')));}
+});
+test('the little boy is as tall as the little girl',()=>{
+  const tall=(id,look)=>FAMILY[id].crown*bookBody(look).hip/FAMILY[id].hip,boy=tall('child',{child:true,fem:false}),girl=tall('girl',people.girl.look);
+  assert.ok(Math.abs(boy-girl)<.02,boy+' '+girl);
+});
+test('a picture that keeps sizes shows a child smaller than a grown-up',()=>{
+  const zoom=(look,sized)=>build(stage({actors:[actors[0]],sized}),1,person(look)).view.zoom,girl=people.girl.look,tito=people.tito.look;
+  assert.ok(zoom(girl)>zoom(tito));assert.equal(zoom(girl,true),zoom(tito,true));
 });
 test('somebody walking has the far arm behind the legs, unless it carries something',()=>{
   // The drawings of a person lie in layers: the legs are at .005.

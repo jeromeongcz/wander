@@ -11,7 +11,7 @@ import {assemble} from './app/shared/stick/bookrig/assemble.mjs';
 import {drawItems} from './app/shared/stick/paint.mjs';
 import {drawStage} from './app/shared/stick/draw.ts';
 import {storyLook} from './app/shared/stick/hints.mjs';import {expressions} from './app/shared/stick/stage.mjs';
-import {people} from './app/shared/stick/bookrig/people.mjs';
+import {kindOf} from './app/shared/stick/bookrig/people.mjs';import {readyLooks} from './app/shared/stick/ready-looks.mjs';
 const T={front:'FRONT',left:'LEFT SIDE',back:'BACK',right:'RIGHT SIDE'};
 const mk=(w,h)=>{const c=document.createElement('canvas');c.width=w;c.height=h;const x=c.getContext('2d');return [c,x];};
 const txt=(x,t,u,v,s,o='center')=>{x.fillStyle='#2a1a12';x.font='bold '+s+'px Arial';x.textAlign=o;x.fillText(t,u,v);};
@@ -19,7 +19,7 @@ const all=(who,view)=>({character:who,scale:1,landmarks:{ankle:FAMILY[who].ankle
 const lay=(x,who,view,pose,keep)=>{const r=assemble(all(who,view),view,pose);for(const {asset,m} of r){if(keep&&!keep(asset))continue;if(asset.depth==='far'){const [c,y]=mk(x.canvas.width,x.canvas.height);y.setTransform(x.getTransform());y.transform(...m);drawItems(y,asset.items);y.setTransform(1,0,0,1,0,0);y.globalCompositeOperation='source-atop';y.fillStyle='rgba(45,14,20,.17)';y.fillRect(0,0,c.width,c.height);x.save();x.setTransform(1,0,0,1,0,0);x.drawImage(c,0,0);x.restore();}else{x.save();x.transform(...m);drawItems(x,asset.items);x.restore();}}return r;};
 const cell=(who,view,pose,w,h,Z,lo,keep,dx=0)=>{const [c,x]=mk(w,h);x.translate(w/2+dx,h-8+lo*Z);x.scale(Z,Z);const r=lay(x,who,view,pose,keep);return [c,r];};
 const SCENES={STAND:()=>[{}],BACK:()=>[{view:'back'}],WALK:x=>[{x:x-2.4},{kind:'walk',targetX:x}],WAVE:()=>[{},{kind:'wave'}],POINT:()=>[{},{kind:'point'}],SIT:()=>[{},{kind:'sit',duration:.5}]};
-const look=who=>({...storyLook({name:who}),...(people[who]?.look??{fem:who==='mother',child:who==='child',teen:false,old:false})});
+const look=who=>({...storyLook({name:who}),...readyLooks.find(l=>l.sheet==='Storybook characters'&&kindOf(l.look)===who).look});
 const scene=list=>{
   const w=960,h=540,[c,x]=mk(w*2,(h+34)*3);x.fillStyle='#fff';x.fillRect(0,0,c.width,c.height);
   Object.entries(SCENES).forEach(([name,make],i)=>{const actors=[],actions=[];list.forEach((id,j)=>{const at=(j-(list.length-1)/2)*2,[actor,...todo]=make(at);actors.push({id,x:at,face:1,scale:FAMILY[id].crown<900?.75:1,color:'#d5a64e',...actor});for(const q of todo)actions.push({subject:id,start:0,duration:4,...q});});
