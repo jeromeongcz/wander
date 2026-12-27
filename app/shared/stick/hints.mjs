@@ -76,7 +76,10 @@ function cinematicPeople(characters){
   }
   return people;
 }
-/** Storybook Cartoon 3D draws them the same way, in slippers unless the story gives them shoes. Teenagers, grandparents and little girls have a drawing of their own: its hair and clothes are used where the story does not say, its colours for the first of each. */
+// What a part of a sentence calls its person, after a few words at most: "Ana's little cousin", "she owns the sari-sari store". Somebody who only visits one is not.
+const calls=words=>new RegExp('^(?:[^ ]+ (?:is|ay) )?(?:(?:si|ang|isang|an?|the|his|her|their|my|\\S+[\u2019\']s) (?:(?!whose |with |of |to |visit|has |her |his )[\\p{L}-]+ ){0,2}?)?(?:(?:young|younger|little|older|old|batang) )?(?:'+words+')(?![\\u2019\'][\\p{L}])','iu');
+const cousin=calls('cousin\\b|pinsan\\b'),shop='(?:sari[- ]sari )?(?:store|shop|tindahan)\\b',keeper=calls('tindera\\b|(?:sari[- ]sari )?(?:store|shop)[- ]?(?:owner|keeper)|(?:owner|may-ari) (?:of|ng) (?:(?:the|a|an|isang) )?(?:\\p{L}+ ){0,2}?'+shop+'|(?:(?:she|who) )?(?:owns|runs) (?:the|a|her) (?:\\p{L}+ ){0,2}?'+shop);
+/** Storybook Cartoon 3D draws them the same way, in slippers unless the story gives them shoes. Teenagers, grandparents, little girls, cousins and the owner of a store have a drawing of their own: its hair and clothes are used where the story does not say, its colours for the first of each. */
 function storybookPeople(characters){
   const people=cinematicPeople(characters),met=new Set();
   for(const c of characters??[]){
@@ -86,9 +89,12 @@ function storybookPeople(characters){
     const f=c.identity.fields??{};
     // An uncle or an aunt, unless the story makes them younger than that. Words about somebody else's do not count.
     if(!look.old&&!look.child&&!look.teen&&/\b(?:tit[oa]|tiy[oa]|tiyuhin|tiyahin|uncle|aunt(?:ie|y)?)\b/i.test([c.name,c.description].filter(v=>typeof v==='string').map(aboutSelf).join(' '))&&!/\b(?:2\d|3[0-4])s?\b|twent/i.test(f.Age??''))look.mid=true;
+    const said=[c.name,c.description].filter(v=>typeof v==='string').flatMap(v=>aboutSelf(v).split(/[,.;]| and | at /)).map(v=>v.trim());
+    if(look.child&&said.some(v=>cousin.test(v)))look.cousin=true;
+    if(look.fem&&!look.old&&!look.child&&!look.teen&&said.some(v=>keeper.test(v)))look.shop=true;
     const kind=kindOf(look),own=drawn[kind]?.look;if(!own)continue;
     const hair=inEnglish(f.Hair).toLowerCase(),clothes=kept(inEnglish(f.Clothing).toLowerCase()),{style,hair:dyed}=describedLook(c),first=!met.has(kind);met.add(kind);
-    const plain=!detailed.test(hair)&&!style||/ponytail|pigtail/.test(hair)&&own.cut==='ponytail'||style==='bun'&&own.cut==='bun'||style==='short'&&kind==='teenboy'&&!detailed.test(hair)||kind==='tita'&&/shoulder/.test(hair);
+    const plain=!detailed.test(hair)&&!style||/ponytail|pigtail/.test(hair)&&own.cut==='ponytail'||style==='bun'&&own.cut==='bun'||style==='short'&&['teenboy','cousinboy'].includes(kind)&&!detailed.test(hair)||kind==='cousinboy'&&/mess|tousl|spik/.test(hair)||kind==='cousingirl'&&/braid/.test(hair)||kind==='tita'&&/shoulder/.test(hair);
     // Hair that is getting thin is the grandfather's and the uncle's own; a bald man stays bald.
     if(look.cut!=='headscarf'&&!/hat$|beanie|cap/.test(look.cut)&&(plain&&look.cut!=='bald'||(kind==='lolo'||kind==='tito')&&(/balding|thinning|receding/.test(hair)||style==='short'&&look.cut!=='bald'&&!detailed.test(hair))))Object.assign(look,{cut:own.cut,book:own.book});
     if(look.old&&!dyed)look.hair=own.hair;

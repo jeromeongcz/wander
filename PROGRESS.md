@@ -1,3 +1,11 @@
+## 2026-12-27: Cousins and the sari-sari store owner in Storybook Cartoon 3D (merged 2026-12-27)
+
+- Three new people after the user's sheet, drawn in code from the front, both sides and the back: a boy cousin with short messy hair, a girl cousin with a braid over her shoulder, and a store owner with a low bun and an apron tied with a bow. They are under Storybook characters in Assets and in References.
+- The cousins are about ten years old: equally tall, a little taller than the little boy and girl.
+- A story gets them when it calls the person itself so: a child who is a cousin or pinsan, a grown woman who is a tindera or who owns or keeps a store. Somebody who only visits a cousin or buys at the store keeps their own drawing, and so does an old woman.
+- The apron goes with a blouse and a skirt, and follows them when she walks or sits.
+- Tests: `tests/storybook-cartoon.test.mjs`, `tests/browser-artwork-style.mjs`.
+
 ## 2026-12-27: Little boy, mother and father as Storybook characters (merged 2026-12-27)
 
 - The first family of Storybook Cartoon 3D has cards of its own under Storybook characters in Assets and References, with the approved faces, hair and clothes. Before, only their hairstyles could be chosen by hand.

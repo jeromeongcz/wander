@@ -63,7 +63,7 @@ test('people wear slippers unless the story gives them shoes, and shoes are draw
 });
 test('the hair sheets give eight styles to a man, a woman and a boy, each its own from every side, and another style draws its nearest hair',()=>{
   const sheets=Object.groupBy(readyLooks.map((l,n)=>({...l,n:n+firstReady})).filter(l=>l.sheet),l=>l.sheet);
-  assert.deepEqual(Object.entries(sheets).map(([k,l])=>[k,l.length]),[['Storybook men',8],['Storybook women',8],['Storybook boys',8],['Storybook characters',10]]);
+  assert.deepEqual(Object.entries(sheets).map(([k,l])=>[k,l.length]),[['Storybook men',8],['Storybook women',8],['Storybook boys',8],['Storybook characters',13]]);
   const used=new Set(sheets['Storybook characters'].map(l=>l.look.book).filter(b=>wigs[b]));delete sheets['Storybook characters'];
   for(const [sheet,list] of Object.entries(sheets)){
     const child=sheet.endsWith('boys'),draw=({n},style,actor={},actions=[])=>JSON.stringify(build(stage({actors:[{...actors[0],...actor}],actions}),1,{...person({child}),looks:{a:n}},style).nodes);
@@ -89,8 +89,19 @@ test('teenagers, grandparents and a little girl have a drawing of their own, cho
   // From the side an eye is about as big as from the front.
   for(const k of Object.values(KIN))assert.ok(k.side.size[0]>k.eye[1]&&k.side.size[0]<k.eye[1]*2,k.who+k.side.size);
   const own=readyLooks.map((l,n)=>[l,n+firstReady]).filter(([l])=>l.sheet==='Storybook characters');
-  assert.deepEqual(own.map(([l])=>kindOf(l.look)),['teenboy','teengirl','lolo','lola','girl','tito','tita','child','mother','father']);
-  for(const view of [undefined,'back'])for(const actions of [[],[{subject:'a',kind:'walk',start:0,duration:3,targetX:3}]]){const all=own.map(([,n])=>JSON.stringify(build(stage({actors:[{...actors[0],view}],actions}),1,{...person({}),looks:{a:n}}).nodes));assert.equal(new Set(all).size,10);assert.ok(!/NaN|undefined/.test(all.join('')));}
+  assert.deepEqual(own.map(([l])=>kindOf(l.look)),['teenboy','teengirl','lolo','lola','girl','tito','tita','child','mother','father','cousinboy','cousingirl','tindera']);
+  for(const view of [undefined,'back'])for(const actions of [[],[{subject:'a',kind:'walk',start:0,duration:3,targetX:3}]]){const all=own.map(([,n])=>JSON.stringify(build(stage({actors:[{...actors[0],view}],actions}),1,{...person({}),looks:{a:n}}).nodes));assert.equal(new Set(all).size,13);assert.ok(!/NaN|undefined/.test(all.join('')));}
+});
+test('cousins and the owner of a store have a drawing of their own, when the story calls the person itself so',()=>{
+  const drawn=(name,description,Age,Gender,more={})=>peopleOf(storybook,[{name,description,identity:{id:'k',ownGender:true,fields:{Age,Gender,...more}}}]).k,kin=(...a)=>kindOf(drawn(...a));
+  assert.deepEqual([kin('Ben','Ana\u2019s cousin, a boy','10','boy'),kin('Pinsan Joy','','9','girl'),kin('Kiko','Pinsan ni Ana','8','boy'),kin('Nena','Tindera','50','woman'),kin('Nena','A kind woman who owns a sari-sari store','','woman'),kin('Rosa','May-ari ng tindahan','','woman')],['cousinboy','cousingirl','cousinboy','tindera','tindera','tindera']);
+  assert.deepEqual([kin('Ana','A girl visiting her cousin','9','girl'),kin('Ana','A girl whose cousin lives far away','9','girl'),kin('Rosa','The store owner\u2019s daughter','','woman'),kin('Mark','His cousin','25','man'),kin('Ana','She buys candy at the store','','woman'),kin('Ana','She talks to the tindera','','woman'),kin('Nena','Tindera','65','woman'),kin('Ben','Store owner','','man')],['girl','girl','mother','father','mother','mother','lola','father']);
+  assert.equal(drawn('Joy','Her cousin','11','girl',{Hair:'braided black hair'}).book,people.cousingirl.hair.id);
+  // The apron goes with a blouse and a skirt, and is not seen from behind below the waist.
+  const items=(more,view)=>JSON.stringify(build(stage({actors:[{...actors[0],view}]}),1,person({...people.tindera.look,...more})).nodes).includes(people.tindera.body.apron);
+  assert.equal(items({}),true);assert.equal(items({top:'dress',lower:'dress'}),false);assert.equal(items({lower:'trousers'}),false);
+  // Cousins are the same height, taller than the little ones and smaller than any grown-up.
+  const tall=k=>bookBody(people[k].look).head;assert.ok(Math.abs(FAMILY.cousinboy.crown-FAMILY.cousingirl.crown)<1);assert.ok(tall('girl')<tall('cousingirl')&&tall('cousingirl')*.75<tall('lola')*.8);
 });
 test('the little boy is as tall as the little girl',()=>{
   const tall=(id,look)=>FAMILY[id].crown*bookBody(look).hip/FAMILY[id].hip,boy=tall('child',{child:true,fem:false}),girl=tall('girl',people.girl.look);

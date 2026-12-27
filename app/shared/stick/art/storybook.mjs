@@ -6,7 +6,7 @@ import {kneeFor,mix} from '../motion.mjs';
 import {blend} from '../paint.mjs';
 import {cloth,printed} from './storytime.mjs';
 import {storybookHead,headUnits} from './storybook-head.mjs';
-import {FAMILY,armParts,busyHand,foot,legParts,neck,pelvis,skirt,skirtSpan,torso} from '../bookrig/family.mjs';
+import {FAMILY,apron,armParts,busyHand,foot,legParts,neck,pelvis,skirt,skirtSpan,torso} from '../bookrig/family.mjs';
 import {eyesOver} from '../bookrig/heads.mjs';
 import {kindOf} from '../bookrig/people.mjs';
 
@@ -31,7 +31,9 @@ const patternOf=look=>{const p=look.pattern&&cloth[look.pattern]?.(look.topColor
 function dressed(look){
   const p=FAMILY[kindOf(look)],who=p.who,wide=mix(1,look.build??1,.8),r=Object.fromEntries(Object.entries(p.r).map(([k,v])=>[k,v*(k==='shoulder'||k==='hip'?look.build??1:wide)])),top=look.top==='dress'||look.lower==='dress'?'dress':look.top==='coat'?'coat':look.top==='blouse'?look.fem&&(!p.id||p.garment==='slit')?'slit':'shirt':'round',topColor=look.topColor;
   return {...p,r,bare:p.bare.map(v=>v*wide),pants:p.pants.map(v=>v*wide),garment:top,lower:top==='dress'?'dress':look.lower,sleeve:look.long||top==='coat'?'long':top==='shirt'&&!p.id?'rolled':'short',
-    top:topColor,low:top==='dress'?topColor:look.lowerColor,cuff:who==='father'&&!p.id&&topColor==='#7d7f8c'?p.cuff:undefined,skin:look.skin,shoe:look.shoe,slippers:look.slippers!==false,pattern:patternOf(look),
+    top:topColor,low:top==='dress'?topColor:look.lowerColor,cuff:who==='father'&&!p.id&&topColor==='#7d7f8c'?p.cuff:undefined,
+    // The light edge of the sleeves belongs to the shirt of the sheet, the apron to a blouse with a skirt.
+    trim:p.trim?.color&&topColor!==p.top?undefined:p.trim,apron:top==='shirt'&&look.lower==='skirt'?p.apron:undefined,skin:look.skin,shoe:look.shoe,slippers:look.slippers!==false,pattern:patternOf(look),
     print:look.print&&{m:[who==='father'?150:who==='mother'?100:88,0,0,who==='father'?190:who==='mother'?130:116,0,who==='father'?-116:who==='mother'?-66:-62],g:look.print.map(q=>printed(q,.42,.2))}};
 }
 /** How far a skirt seen from the side is pushed out, by height over the ground: around the legs, and straight down from where they reach furthest. */
@@ -83,18 +85,23 @@ export function StorybookPerson({poseState,look:given,z=.8}){
     return {held,busy,...arm(p,view,s,{shoulder:S,elbow:e,hand:h},kind)};});
   const [near,off]=d>0?arms:[arms[1],arms[0]],held=arms[0].held,level=Math.abs(pose.left.hand[0]-pose.right.hand[0])<.4;
   // ---- the skirt hangs from the hips; it is shorter in the picture when the hips come down
-  let gownItems=null;
+  let gownItems=null,apronItems=null;
+  // The apron hangs over the skirt and the shirt and moves with the skirt.
   if(gown){
+   const hung=skirt=>{
     const sway=(-.09*stride*d+.014*Math.sin(pose.t*2.1)*d+.06*Math.sin(pose.gait)*stride)*U,floor=who==='child'?60:34,top=p.hip,hem=p.skirt?.hem??(who==='child'?168:152),snug=p.skirt?(p.x.hip+p.r.hip)/90:who==='child'?.86:1,room=Math.min(1,Math.max(.12,(hipY-floor)/(top-hem))),drop=v=>v<top?top+(v-top)*room:v;
     if(sitting>.55&&!aside){
       const push=(legs[0][1][0]+legs[1][1][0])/2-pose.torsoX*U;
-      gownItems={m:[build,0,0,1,n(pose.torsoX*U+push*.5),n(-hipY)],g:[{m:[1,0,n(push/200),1,0,0],g:skirt(p,'front','sit')}]};
+      return {m:[build,0,0,1,n(pose.torsoX*U+push*.5),n(-hipY)],g:[{m:[1,0,n(push/200),1,0,0],g:skirt(p,'front','sit')}]};
     }else if(aside){
       const [ahead,back]=aroundLegs(p,legs.map(l=>l.map(([u,v])=>[(u-pose.torsoX*U)*f,v])),hipY),edge=[[534,60,60],[400,76,80],[300,84,88],[220,92,98],[150,104,106]],own=(h,j)=>{const span=p.skirt&&skirtSpan(p,true),q=span&&(span.top-h)/(span.top-span.hem),v=span?534-382*q:h;let i=0;while(i<3&&v<edge[i+1][0])i++;const a=edge[i],b=edge[i+1];return mix(a[j],b[j],Math.max(0,Math.min(1,(a[0]-v)/(a[0]-b[0]))))*(span?mix(span.a,span.b,Math.max(0,Math.min(1,q))):1);},s=!p.skirt&&who==='child'?.86:1,flow=f*sway;
-      gownItems={m:[1,0,0,1,n(pose.torsoX*U),n(-hipY)],g:skirt(p,view,'stand',([u,v])=>{
+      return {m:[1,0,0,1,n(pose.torsoX*U),n(-hipY)],g:skirt(p,view,'stand',([u,v])=>{
         const t=Math.max(0,Math.min(1,(top-v)/(top-hem))),w=drop(v),y=hipY+(w-top),a=own(v,1)*s,b=own(v,2)*s,soft=Math.min(1,t*7),A=Math.max(a,mix(a,ahead(y),soft)),B=Math.max(b,mix(b,back(y),soft)),q=(u+b)/(a+b);
         return [mix(-B,A,q)+flow*t,w];})};
-    }else gownItems={m:[build,0,0,1,n(pose.torsoX*U),n(-hipY)],g:skirt(p,view,'stand',([u,v])=>[u+sway*Math.max(0,(top-v)/(top-hem)),drop(v)])};
+    }
+    return {m:[build,0,0,1,n(pose.torsoX*U),n(-hipY)],g:skirt(p,view,'stand',([u,v])=>[u+sway*Math.max(0,(top-v)/(top-hem)),drop(v)])};
+   };
+   gownItems=hung(skirt);if(p.apron&&!behind)apronItems=hung(apron);
   }
   // ---- the head turns on the neck
   const turn=nod*.8+bodyS+(actor.seed%2?.03:-.03)*(1-stride)*(1-pose.lying)*(1-(poseState.call?.k??0))-.07*(pose.gesture.proud??0)*-d,E=p.chin+eyesOver(own_)-p.neckTop,[hx,hy]=big(head),lean=v=>[-Math.sin(v)*E,-Math.cos(v)*E],[u0,v0]=lean(bodyS),[u1,v1]=lean(turn),spot=[hx+u1-u0+(aside?2*f:0),hy+v1-v0-down],hu=headUnits(look),face=storybookHead(look,{...pose,actor,acting:poseState.acting,profile:aside},behind),headAt=items=>({m:[n(hu*Math.cos(turn)),n(-hu*Math.sin(turn)),n(hu*Math.sin(turn)),n(hu*Math.cos(turn)),n(spot[0]),n(spot[1])],g:items});
@@ -106,6 +113,7 @@ export function StorybookPerson({poseState,look:given,z=.8}){
     gownItems&&rig([gownItems],.011),
     rig([headAt(face.back),turned([neck(p,view)],[aside?-4*f:0,p.hip-p.neck])],.018),
     rig([turned([wide(torso(p,view))],[0,p.hip-p.waist])],.02),
+    apronItems&&rig([apronItems],.024),
     // Hands that take something off the table reach over it; somebody walking or standing has the far arm behind the body and the legs, unless it holds something.
     [off,near].map((a,i)=>rig(a.items,!i&&aside&&!a.raised&&(still>.5&&!held&&level||stride>.35&&!a.busy)?.002:behind&&held||!i&&aside&&!a.raised&&(stride>.35||!to?.both)&&!(stride>.35&&to?.weight>.3)?.015:to?.weight>.3&&to.y<1.95||poseState.counter?1:(a.raised?.08:.03)+i*.005)),
     rig([headAt(face.front)],.07));

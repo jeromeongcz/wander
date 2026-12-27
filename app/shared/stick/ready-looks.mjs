@@ -11,7 +11,7 @@ const father=(name,cut,book=cut)=>({...man(name,cut,{book}),sheet:'Storybook men
 // Whole people of that style, who bring their age and clothes with them.
 const character=(name,id)=>({name,look:people[id].look,sheet:'Storybook characters'});
 // The first family, in the clothes of the family picture.
-const family=(name,id,look)=>({name,look:{fem:false,child:false,old:false,teen:false,mid:false,beard:false,moustache:false,long:false,...look,book:look.cut,topColor:FAMILY[id].top,lowerColor:FAMILY[id].low},sheet:'Storybook characters'});
+const family=(name,id,look)=>({name,look:{fem:false,child:false,old:false,teen:false,mid:false,cousin:false,shop:false,beard:false,moustache:false,long:false,...look,book:look.cut,topColor:FAMILY[id].top,lowerColor:FAMILY[id].low},sheet:'Storybook characters'});
 const gone=look=>({...look,gone:true});
 export const readyLooks=[
   woman('Long hair','long'),woman('Fringe','fringe'),woman('Headband','headband'),woman('Two braids','braids'),woman('Ponytail','ponytail'),woman('Bun','bun'),woman('Bob','bob'),woman('Pixie cut','pixiecut'),woman('Curls','curly'),
@@ -29,4 +29,5 @@ export const readyLooks=[
   boy('Original Playful Spikes','messy'),boy('Soft Side Sweep','swept','sweep'),boy('Short Crop','crop','boycrop'),boy('Bedhead Tousled','messyhair','bedhead'),boy('Bowl Cut','bowl'),boy('Wavy Fringe','messyfringe','wavyfringe'),boy('Neat School Cut','sidepart','school'),boy('Tiny Quiff','quiff','tinyquiff'),
   character('Teenage boy','teenboy'),character('Teenage girl','teengirl'),character('Storybook grandfather','lolo'),character('Storybook grandmother','lola'),character('Little girl','girl'),character('Tito','tito'),character('Tita','tita'),
   family('Little boy','child',{child:true,cut:'messy',top:'tee',lower:'shorts'}),family('Mother','mother',{fem:true,cut:'bun',top:'blouse',lower:'skirt'}),family('Father','father',{cut:'messy',top:'blouse',lower:'trousers'}),
+  character('Cousin boy','cousinboy'),character('Cousin girl','cousingirl'),character('Sari-sari store owner','tindera'),
 ];

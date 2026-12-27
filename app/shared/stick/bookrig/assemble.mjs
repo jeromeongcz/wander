@@ -3,7 +3,7 @@ const times=([a,b,c,d,e,f],[g,h,i,j,k,l])=>[a*g+c*h,b*g+d*h,a*i+c*j,b*i+d*j,a*k+
 const HEAD=new Set(['head','hair_front','hair_back','hair_bun','hair_tail','ear','ears']);
 export function assemble(person,view,pose={}){
   const own=person.assets.filter(a=>a.view===view),list=pose.head&&pose.head!==view?[...own.filter(a=>!HEAD.has(a.slot)),...person.assets.filter(a=>a.view===pose.head&&HEAD.has(a.slot))]:own;
-  const active=new Map();for(const a of list)if(!a.variant||a.variant===(pose.use?.[a.slot]??'stand'))active.set(a.slot,a);
+  const active=new Map();for(const a of list)if(!a.variant||a.variant===(pose.use?.[a.slot==='apron'?'skirt':a.slot]??'stand'))active.set(a.slot,a);
   const placed=new Map(),place=slot=>{
     if(placed.has(slot))return placed.get(slot);
     const a=active.get(slot),parent=a.parent&&active.get(a.parent),base=parent?place(a.parent):[1,0,0,1,0,0],[x,y]=parent?.length?[0,parent.length]:a.attach,w=(a.rest_rotation+(pose.turn?.[slot]??0))*Math.PI/180;
