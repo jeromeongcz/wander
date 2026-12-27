@@ -1,6 +1,8 @@
 /** Seven more people of Storybook Cartoon 3D, after the owner's sheets: a teenage boy and girl, a grandfather, a grandmother, a little girl, an uncle (tito) and an aunt (tita).
  * `body` holds the measures of family.mjs. `who` names the one of the family whose clothes are fitted to this body: `fit` pairs heights of that body with heights of this one and says how much wider it is there, from the front and from the side, and how far back it lies from the side.
  * `head` and `hair` are drawn like those in heads.mjs and wigs.mjs, in units of their own. */
+import {cinemaPeople} from './cinema-people.mjs';
+
 const SKIN='#f29f54',SHOE='#5a3826';
 export const people={
   teenboy:{
@@ -205,7 +207,8 @@ const LOOKS={
   cousinboy:{fem:false,child:true,cousin:true,cut:'messy',top:'tee',lower:'shorts'},cousingirl:{fem:true,child:true,cousin:true,cut:'sidebraid',top:'tee',lower:'skirt'},
   tindera:{fem:true,mid:true,shop:true,cut:'bun',top:'blouse',lower:'skirt'}
 };
-/** Which drawing somebody gets. */
-export const kindOf=look=>look.child?look.cousin?look.fem?'cousingirl':'cousinboy':look.fem?'girl':'child':look.old?look.fem?'lola':'lolo':look.teen?look.fem?'teengirl':'teenboy':look.shop&&look.fem?'tindera':look.mid?look.fem?'tita':'tito':look.fem?'mother':'father';
-for(const [id,p] of Object.entries(people))p.look={child:false,old:false,teen:false,mid:false,cousin:false,shop:false,beard:false,moustache:false,long:false,...LOOKS[id],book:p.hair.id,topColor:p.body.top,lowerColor:p.body.low};
-for(const [id,p] of Object.entries(people))Object.assign(p.body,{id,skin:SKIN,shoe:SHOE,slide:p.body.slide??true,hair:p.body.hair??'#2a1a12'});
+Object.assign(people,cinemaPeople);
+/** Which drawing somebody gets. Cinematic Cartoon 3D has six of its own. */
+export const kindOf=look=>look.cinema?look.child?look.fem?'cinegirl':'cineboy':look.old?look.fem?'cinelola':'cinelolo':look.fem?'cinewoman':'cineman':look.child?look.cousin?look.fem?'cousingirl':'cousinboy':look.fem?'girl':'child':look.old?look.fem?'lola':'lolo':look.teen?look.fem?'teengirl':'teenboy':look.shop&&look.fem?'tindera':look.mid?look.fem?'tita':'tito':look.fem?'mother':'father';
+for(const [id,p] of Object.entries(people))p.look={child:false,old:false,teen:false,mid:false,cousin:false,shop:false,beard:false,moustache:false,long:false,...(LOOKS[id]??p.look),book:p.hair.id,topColor:p.body.top,lowerColor:p.body.low};
+for(const [id,p] of Object.entries(people))Object.assign(p.body,{id,skin:SKIN,shoe:p.body.shoe??SHOE,slide:p.body.slide??true,hair:p.body.hair??'#2a1a12'});

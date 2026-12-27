@@ -1,4 +1,5 @@
 /** Paints a stage onto a 2D canvas with soft shading, patterns and wood grain. The same nodes as the flat renderer, back to front, plus `art`: drawings written as paths. */
+import {finishPerson,smooth} from './cinema-look.mjs';
 const INK='#2a1424';
 const channel=(c,i)=>parseInt(c.slice(1+i*2,3+i*2),16);
 export const blend=(c,d,k)=>'#'+[0,1,2].map(i=>Math.round(channel(c,i)*(1-k)+channel(d,i)*k).toString(16).padStart(2,'0')).join('');
@@ -83,7 +84,7 @@ function one(ctx,n,rich){
   // A picture inside the picture: `view` is the middle and the height of what it shows, and how far it leans.
   if(n.kind==='window'){
     const [x1,y1,x2,y2]=n.box,k=(y2-y1)/n.view.h;ctx.beginPath();ctx.rect(x1,y1,x2-x1,y2-y1);ctx.clip();ctx.translate((x1+x2)/2,(y1+y2)/2);ctx.rotate(n.view.turn??0);ctx.scale(k,k);ctx.translate(-n.view.x,-n.view.y);
-    for(const q of flatten(n.nodes).sort((a,b)=>a.z-b.z||a.i-b.i)){ctx.save();ctx.transform(...q.m);one(ctx,q.n,rich);ctx.restore();}
+    rowsOnto(ctx,flatten(n.nodes).sort((a,b)=>a.z-b.z||a.i-b.i),rich);
     return;
   }
   if(n.kind==='art'){ctx.translate(n.x??0,n.y??0);if(n.rot)ctx.rotate(n.rot);ctx.scale(n.scale??1,-(n.scale??1));drawItems(ctx,n.items);return;}
@@ -107,26 +108,52 @@ function one(ctx,n,rich){
   if(wooden(n.color)&&Math.min(box[2]-box[0],box[3]-box[1])>.16&&box[2]-box[0]<14){ctx.clip();grain(ctx,n.color,box);}
 }
 /** Everything with its place and depth worked out, nearest last. Shapes at the same depth keep the order they were made in. */
-export function flatten(nodes,m=[1,0,0,1,0,0],z=0,out=[]){
+export function flatten(nodes,m=[1,0,0,1,0,0],z=0,out=[],f){
   for(const n of nodes){
     const at=z+(n.z??0);
-    if(n.kind!=='group'){out.push({n,m,z:at,i:out.length});continue;}
-    const c=Math.cos(n.rot??0),s=Math.sin(n.rot??0),sx=n.scale??1,sy=n.sy??sx,[a,b,p,q,e,f]=m,x=n.x??0,y=n.y??0;
-    flatten(n.children,[(a*c+p*s)*sx,(b*c+q*s)*sx,(-a*s+p*c)*sy,(-b*s+q*c)*sy,a*x+p*y+e,b*x+q*y+f],at,out);
+    if(n.kind!=='group'){out.push({n,m,z:at,i:out.length,...(f?{f}:{})});continue;}
+    const c=Math.cos(n.rot??0),s=Math.sin(n.rot??0),sx=n.scale??1,sy=n.sy??sx,[a,b,p,q,e,dy]=m,x=n.x??0,y=n.y??0;
+    const to=[(a*c+p*s)*sx,(b*c+q*s)*sx,(-a*s+p*c)*sy,(-b*s+q*c)*sy,a*x+p*y+e,b*x+q*y+dy];
+    flatten(n.children,to,at,out,n.finish?{finish:n.finish,m:to}:f);
   }
   return out;
 }
-/** `rich` lights every shape; without it only the drawings are painted that way. A picture that plays hands in the same `kept` object
+/** Paints rows from back to front. Parts of somebody who has a finish are painted together, so that it goes around the whole person. */
+function rowsOnto(ctx,row,rich,cast,seen){
+  const plain=(c,list)=>{for(const {n,m,f} of list){c.save();c.transform(...m);one(c,f&&n.kind==='art'?{...n,items:smooth(n.items)}:n,rich);c.restore();}};
+  for(let i=0;i<row.length;){
+    let j=i+1;while(j<row.length&&row[j].f===row[i].f)j++;
+    if(row[i].f)finishPerson(ctx,row[i].f,row.slice(i,j),plain,cast,seen);else plain(ctx,row.slice(i,j));
+    i=j;
+  }
+}
+/** What was painted last, for pictures that are not handed an object of their own. */
+const spare={};
+/** `behind` lights the place by itself, before the people: `light(ctx)`, `apart` when they are among its things, `key` for the light it is in. `rich` lights every shape; without it only the drawings are painted that way. A picture that plays hands in the same `kept` object
  * for every frame: long rows of shapes that stay as they are, such as a house, are then painted once and laid down again. */
-export function paintNodes(ctx,w,h,view,nodes,rich=true,kept){
-  const list=flatten(nodes).sort((a,b)=>a.z-b.z||a.i-b.i),onto=(c,row)=>{
+export function paintNodes(ctx,w,h,view,nodes,rich=true,kept,behind){
+  // Somebody who sits among the things of a room is painted in pieces; `seen` keeps those that are there already.
+  const seen=behind?.apart?new Map():undefined,list=flatten(nodes).sort((a,b)=>a.z-b.z||a.i-b.i),onto=(c,row)=>{
     c.save();c.transform(view.zoom,0,0,-view.zoom,w/2-view.x*view.zoom,h/2+view.y*view.zoom);
-    for(const {n,m} of row){c.save();c.transform(...m);one(c,n,rich);c.restore();}
+    rowsOnto(c,row,rich,!!behind,seen);
     c.restore();
   };
   ctx.save();
   if(view.background){ctx.fillStyle=view.background;ctx.fillRect(0,0,w,h);}
-  if(kept)for(const row of rowsOf(list,kept,[w,h,view.x,view.y,view.zoom].join())){
+  if(behind){
+    // The place gets its own light before the people are put in: all that is far away at once, or, in a room they sit between the things of, every piece of it.
+    const k=list.findIndex(o=>o.z>-.5),runs=[],store=kept??spare;
+    if(behind.apart)for(const o of list){if(!runs.length||runs.at(-1).f!==o.f)runs.push({f:o.f,items:[]});runs.at(-1).items.push(o);}
+    else runs.push({items:k<0?list:list.slice(0,k)},{f:true,items:k<0?[]:list.slice(k)});
+    const frame=[w,h,view.x,view.y,view.zoom,behind.key].join(),laid=store.laid??=[];
+    runs.filter(r=>!r.f).forEach((run,i)=>{
+      const old=laid[i],same=old?.frame===frame&&old.items.length===run.items.length&&run.items.every((o,j)=>alike(o,old.items[j]));run.canvas=old?.canvas??document.createElement('canvas');if(same)return;
+      Object.assign(run.canvas,{width:w,height:h});const c=run.canvas.getContext('2d');if(!i&&view.background){c.fillStyle=view.background;c.fillRect(0,0,w,h);}
+      onto(c,run.items);behind.light(c);laid[i]={frame,items:run.items,canvas:run.canvas};
+    });
+    for(const run of runs)if(run.canvas)ctx.drawImage(run.canvas,0,0);else onto(ctx,run.items);
+  }
+  else if(kept)for(const row of rowsOf(list,kept,[w,h,view.x,view.y,view.zoom].join())){
     if(!row.still){onto(ctx,row.items);continue;}
     if(!row.still.canvas){row.still.canvas=Object.assign(document.createElement('canvas'),{width:w,height:h});onto(row.still.canvas.getContext('2d'),row.items);}
     ctx.drawImage(row.still.canvas,0,0);

@@ -108,6 +108,23 @@ test('a character is seen from every side in its popup, gets another hairstyle t
   await hair.getByRole('button',{name:'Own hair'}).click();await add.click();for(let i=0;i<40&&(await designs()).hairs;i++)await page.waitForTimeout(250);assert.equal((await designs()).hairs,undefined);
   assert.deepEqual(errors,[]);
 });
+test('the characters of Cinematic Cartoon 3D have the same popup: every side, hairstyles and actions',async t=>{
+  const f=await stickProject(t),browser=await chromium.launch({executablePath:process.env.WANDERER_BROWSER,args:['--no-sandbox','--disable-dev-shm-usage']});t.after(()=>browser.close());
+  await f.ok(`/projects/${f.id}/sequences/artwork-style`,{renderingStyle:'Cinematic Cartoon 3D'});
+  const page=await browser.newPage({viewport:{width:390,height:844}}),errors=[];page.on('pageerror',e=>errors.push(e.message));page.on('dialog',d=>d.accept());
+  await page.goto(f.url,{waitUntil:'domcontentloaded'});await page.getByRole('navigation',{name:'Main navigation'}).getByRole('button',{name:'Assets',exact:true}).click();
+  await page.locator('.media-bar label',{hasText:/^Art style/}).locator('select').selectOption('Cinematic Cartoon 3D');
+  await page.getByRole('tablist',{name:'Kinds of characters'}).getByRole('tab',{name:'Cinematic characters'}).click();
+  const name='Cinematic woman';await page.getByRole('region',{name,exact:true}).locator('canvas').click();const box=page.getByRole('dialog',{name,exact:true}),press=(group,button)=>box.getByRole('group',{name:group}).getByRole('button',{name:button,exact:true}).click(),picture=()=>box.locator('.artwork-results-body>canvas').evaluate(c=>c.toDataURL()),seen=new Set();
+  for(const side of ['Front','Left side','Back','Right side']){await press('Sides of '+name,side);await page.waitForTimeout(150);seen.add(await picture());}
+  assert.equal(seen.size,4);
+  for(const action of ['Walk','Run','Talk']){await press('Action',action);const one=await picture();await page.waitForTimeout(400);assert.notEqual(await picture(),one,action);}
+  await box.getByRole('group',{name:'Hairstyle'}).getByRole('button',{name:'Twin Braids'}).click();if(process.env.ACCEPT_OUT)await page.screenshot({path:process.env.ACCEPT_OUT+'/popup-cinema.png'});
+  await box.getByRole('button',{name:'Add to project'}).click();await box.locator('label',{hasText:/^Project/}).locator('select').selectOption(f.id);await box.getByLabel('Use for this character').selectOption({label:'Mira'});
+  await box.getByRole('button',{name:'Add to project'}).click();await box.getByText(/Cinematic woman is now Mira/).waitFor();
+  const n=of=>6+readyLooks.findIndex(l=>l.name===of),{looks,hairs}=(await f.doc()).draft.stickDesigns;assert.deepEqual([Object.values(looks),Object.values(hairs)],[[n(name)],[n('Twin Braids')]]);
+  assert.deepEqual(errors,[]);
+});
 test('Artwork & Media lists characters, homes, places and atmosphere, and gives them to a project',async t=>{
   const f=await stickProject(t),browser=await chromium.launch({executablePath:process.env.WANDERER_BROWSER,args:['--no-sandbox','--disable-dev-shm-usage']});t.after(()=>browser.close());
   const page=await browser.newPage({viewport:{width:390,height:844}}),errors=[];page.on('pageerror',e=>errors.push(e.message));page.on('dialog',d=>d.accept());
@@ -128,6 +145,7 @@ test('Artwork & Media lists characters, homes, places and atmosphere, and gives 
   const kinds=page.getByRole('tablist',{name:'Kinds of characters'});assert.deepEqual((await kinds.getByRole('tab').allInnerTexts()).sort(),['Comic men','Comic women','Men & boys','Men’s heads','Women & girls','Women’s heads']);
   const art=page.locator('.media-bar label',{hasText:/^Art style/}).locator('select');assert.deepEqual(await art.locator('option').allInnerTexts(),styles);
   await art.selectOption('Storybook Cartoon 3D');for(const [name,file,count=8] of [['Storybook men','book-men',18],['Storybook women','book-women',17],['Storybook boys','book-boys'],['Storybook characters','book-characters',13]]){await kinds.getByRole('tab',{name,exact:true}).click();assert.equal(await page.locator('.media-card').count(),count);await see(file);}
+  await art.selectOption('Cinematic Cartoon 3D');for(const [name,file,count] of [['Cinematic characters','cinema-characters',6],['Cinematic men','cinema-men',18]]){await kinds.getByRole('tab',{name,exact:true}).click();assert.equal(await page.locator('.media-card').count(),count);await see(file);}
   await art.selectOption('Storytime Stickman');await see('styles');await art.selectOption('Cinematic Cartoon');
   await kinds.getByRole('tab',{name:'Men & boys'}).click();assert.equal(await page.locator('.media-card').count(),readyLooks.filter(l=>!l.gone&&!l.sheet&&!l.look.fem&&!l.look.face).length);await see('characters');for(const [name,file] of [['Men’s heads','men-heads'],['Women’s heads','women-heads']]){await kinds.getByRole('tab',{name,exact:true}).click();assert.equal(await page.locator('.media-card').count(),6);await see(file);}
   await kinds.getByRole('tab',{name:'Men & boys'}).click();await enlarge(readyLooks.find(l=>!l.gone&&!l.sheet&&!l.look.fem&&!l.look.face).name);

@@ -14,6 +14,8 @@ const his=(...a)=>silver(father,'Storybook grandfather',...a),hers=(...a)=>silve
 // Whole people of that style, who bring their age and clothes with them.
 // `hair` is the name of their hairstyle where others may have it too: thinning hair fits only the head it was drawn for.
 const character=(name,id,hair)=>({name,look:people[id].look,sheet:'Storybook characters',...(hair?{hair}:{})});
+// Those of Cinematic Cartoon 3D, in the same way.
+const cinematic=(name,id,hair)=>({...character(name,id,hair),sheet:'Cinematic characters'});
 // The first family, in the clothes of the family picture.
 const family=(name,id,look)=>({name,look:{fem:false,child:false,old:false,teen:false,mid:false,cousin:false,shop:false,beard:false,moustache:false,long:false,...look,book:look.cut,topColor:FAMILY[id].top,lowerColor:FAMILY[id].low},sheet:'Storybook characters'});
 const gone=look=>({...look,gone:true});
@@ -38,12 +40,13 @@ export const readyLooks=[
   mother('High Ponytail','highpony'),mother('Pixie','pixiecut'),mother('Twin Braids','braids'),mother('Long Straight','straight'),mother('Side Part Bob','bob','sidebob'),
   his('Silver Side Part','sidepart','silverpart','#a9a29f'),his('Thin Crown','receding','thincrown','#a39d9a'),his('White Waves','swept','whitewaves','#e9e4da'),his('Short Gray Curls','shortcurls','graycurls','#9c9693'),
   hers('Silver Low Bun','bun','silverbun','#b5acab'),hers('Short White Curls','curly','whitecurls','#efebe4'),hers('Gray Braid','sidebraid','graybraid','#9d9492'),hers('Soft Silver Bob','bob','silverbob','#c4bbba'),
+  cinematic('Cinematic man','cineman','Rounded Crop'),cinematic('Cinematic woman','cinewoman','High Side Bun'),cinematic('Cinematic boy','cineboy','Rounded Side Sweep'),cinematic('Cinematic girl','cinegirl','Round Pigtails'),cinematic('Cinematic grandmother','cinelola'),cinematic('Cinematic grandfather','cinelolo'),
 ];
 /** Where the middle of the head is in a close picture of somebody of Storybook Cartoon 3D, from the top (0) to the bottom (1): the taller, the higher. */
 export const headHeight=look=>.46+(960-FAMILY[kindOf(look)].crown)*.00113+(look.child?.06:0);
-/** The hairstyles one of the Storybook characters can have, their own first: those of the hair sheet for somebody like them, then those of the other characters. Silver hair comes first for a grandparent, last for a grown-up and not at all for the young. `n` is the number a project saves. */
+/** The hairstyles one of the Storybook or Cinematic characters can have, their own first: those of the hair sheet for somebody like them, then those of the other characters of the same style. Silver hair comes first for a grandparent, last for a grown-up and not at all for the young. `n` is the number a project saves. */
 export const hairsFor=n=>{
-  const own=readyLooks[n-firstReady].look,sheet='Storybook '+(own.fem?'women':own.child?'boys':'men');
-  const fits=readyLooks.flatMap(({name,look,sheet:list,hair,on,young},i)=>look.book!==own.book&&!(on&&(own.child||own.teen))&&(list===sheet||(hair||young&&own.child)&&look.fem===own.fem)?[{name:hair??name,n:i+firstReady,on}]:[]);
+  const {look:own,sheet:from}=readyLooks[n-firstReady],sheet='Storybook '+(own.fem?'women':own.child?'boys':'men');
+  const fits=readyLooks.flatMap(({name,look,sheet:list,hair,on,young},i)=>look.book!==own.book&&!(on&&(own.child||own.teen))&&(list===sheet||(hair&&list===from||young&&own.child)&&look.fem===own.fem)?[{name:hair??name,n:i+firstReady,on}]:[]);
   return [{name:'Own hair',n},...fits.sort((a,b)=>(own.old?-1:1)*(Number(!!a.on)-Number(!!b.on))).map(({name,n})=>({name,n}))];
 };

@@ -7,6 +7,7 @@ import {unapprovedDesigns,stageFacts} from '../../shared/stick/designs.mjs';
 import {markEdited,keepEditedInserts} from './insert-edits.mjs';
 import {validateStage} from '../../shared/stick/stage.mjs';
 import {effectKinds} from '../../shared/stick/effects.mjs';
+import {isBook} from '../../shared/stick/treatment.mjs';
 import {loudness} from '../audio/envelope.mjs';
 import {resolveMaskFrameTimes,visibleMaskRange} from './mask-timing.mjs';
 import {motionStepStates} from '../../shared/motion-intent.ts';
@@ -2323,8 +2324,8 @@ export function createSequenceProduction({store,creative,imagegen,publish,media,
         try{return loudness(join(media,a.src),{trimStart:settings.get(a.id).trimStart,duration:a.duration});}
         catch{if(allowMissingAudio)return [];throw err(409,'The recording for '+rows.find(r=>r.seq.id===a.id).seq.name+' could not be read. Record this line again.');}
       };
-      // Storybook people shape their mouths after the words; the other styles only open and close them.
-      const shaped=renderingStyleOf(loaded)==='Storybook Cartoon 3D',spokenWords=a=>{
+      // Storybook people, and those of Cinematic Cartoon 3D, shape their mouths after the words; the other styles only open and close them.
+      const shaped=isBook(renderingStyleOf(loaded)),spokenWords=a=>{
         const from=a.start-settings.get(a.id).trimStart,words=a.engineWords?.length?a.engineWords.map(w=>({text:w.word,start:w.start,end:w.end})):(a.captions??[]).flatMap(c=>cueWords(c).words);
         return shaped&&words.length?{words:words.map(w=>({text:w.text,start:from+w.start,end:from+w.end}))}:{};
       };

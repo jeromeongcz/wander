@@ -1,6 +1,7 @@
 /** One frame of a stage-drawn shot on the 2D canvas preview and export share: scene, weather, paper and shade. */
 import {buildStage,isPainted,modelView} from './build.mjs';
 import {isFine} from './treatment.mjs';
+import {cinema3d,cinemaLight,distance} from './cinema-look.mjs';
 import {renderNodes,type View} from './render.ts';
 import {paintNodes} from './paint.mjs';
 import {storyLight} from './art/story-room.mjs';
@@ -40,9 +41,11 @@ function scene(ctx:CanvasRenderingContext2D,w:number,h:number,stick:StickData,se
   const kind=placeKind(stick.stage,stick.designs.models),inside=matched?matched.walls.length>0:['room','school'].includes(stick.stage.environment??'')||!!kind;
   if(isPainted(stick.style)){
     const fine=isFine(stick.style),weather=!fine&&!ready&&!matched?over:inside&&effect&&outsideOnly.includes(effect.kind)||effect?.kind==='clouds'&&(stick.stage.environment!=='stage'||!!stick.stage.place)?[]:softened(over);
-    paintNodes(ctx,w,h,framed,[...nodes,...weather],true,kept);
+    const cinema=stick.style===cinema3d,night=stick.stage.time==='night'&&kind!=='lit';
+    paintNodes(ctx,w,h,framed,[...nodes,...weather],true,kept,cinema?{light:c=>distance(c,w,h,{night,beams:inside,sharp:!!matched}),apart:!!matched,key:[night,inside,!!matched].join()}:undefined);
     // A candle or a failing lamp: the room breathes between light and dark.
     if(fine&&stick.stage.effect==='flicker'){ctx.save();ctx.globalAlpha=.2+.05*Math.sin(time*7)+.04*Math.sin(time*17);ctx.fillStyle='#140a22';ctx.fillRect(0,0,w,h);ctx.restore();}
+    if(cinema){cinemaLight(ctx,w,h,{time:night?'night':kind==='lit'?'day':stick.stage.time,grey:!!matched&&['rain','storm','snow','fog'].includes(effect?.kind??'')});return;}
     storyLight(ctx,w,h,{inside,time:kind==='lit'?'day':stick.stage.time,t:stick.stage.life==='still'?0:time,grey:!!matched&&['rain','storm','snow','fog'].includes(effect?.kind??'')});return;}
   // Weather stays outside a home the app draws; the flat renderer does not know its drawings.
   if(ready)paintNodes(ctx,w,h,framed,[...nodes,...(inside&&effect&&outsideOnly.includes(effect.kind)?[]:over)],false);

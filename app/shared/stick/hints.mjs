@@ -1,3 +1,4 @@
+import {isBook} from './treatment.mjs';
 import {characterGender,aboutSelf} from '../gender.mjs';
 import {inEnglish} from '../filipino.mjs';
 import {kindOf,people as drawn} from './bookrig/people.mjs';
@@ -80,12 +81,12 @@ function cinematicPeople(characters){
 const calls=words=>new RegExp('^(?:[^ ]+ (?:is|ay) )?(?:(?:si|ang|isang|an?|the|his|her|their|my|\\S+[\u2019\']s) (?:(?!whose |with |of |to |visit|has |her |his )[\\p{L}-]+ ){0,2}?)?(?:(?:young|younger|little|older|old|batang) )?(?:'+words+')(?![\\u2019\'][\\p{L}])','iu');
 const cousin=calls('cousin\\b|pinsan\\b'),shop='(?:sari[- ]sari )?(?:store|shop|tindahan)\\b',keeper=calls('tindera\\b|(?:sari[- ]sari )?(?:store|shop)[- ]?(?:owner|keeper)|(?:owner|may-ari) (?:of|ng) (?:(?:the|a|an|isang) )?(?:\\p{L}+ ){0,2}?'+shop+'|(?:(?:she|who) )?(?:owns|runs) (?:the|a|her) (?:\\p{L}+ ){0,2}?'+shop);
 /** Storybook Cartoon 3D draws them the same way, in slippers unless the story gives them shoes. Teenagers, grandparents, little girls, cousins and the owner of a store have a drawing of their own: its hair and clothes are used where the story does not say, its colours for the first of each. */
-function storybookPeople(characters){
+function storybookPeople(characters,cinema=false){
   const people=cinematicPeople(characters),met=new Set();
   for(const c of characters??[]){
-    const look=people[c.identity?.id];if(!look)continue;
+    const look=people[c.identity?.id];if(!look)continue;if(cinema)look.cinema=true;
     const words=[c.description,...Object.values(c.identity.fields??{})].filter(v=>typeof v==='string').join('. '),told=kept((words+'. '+inEnglish(words)).toLowerCase());
-    look.slippers=/slippers?|sandals?|flip[- ]?flops?|barefoot/.test(told)||look.top!=='coat'&&!/\b(shoes?|boots?|sneakers?|heels?)\b/.test(told);
+    look.slippers=/slippers?|sandals?|flip[- ]?flops?|barefoot/.test(told)||!cinema&&look.top!=='coat'&&!/\b(shoes?|boots?|sneakers?|heels?)\b/.test(told);
     const f=c.identity.fields??{};
     // An uncle or an aunt, unless the story makes them younger than that. Words about somebody else's do not count.
     if(!look.old&&!look.child&&!look.teen&&/\b(?:tit[oa]|tiy[oa]|tiyuhin|tiyahin|uncle|aunt(?:ie|y)?)\b/i.test([c.name,c.description].filter(v=>typeof v==='string').map(aboutSelf).join(' '))&&!/\b(?:2\d|3[0-4])s?\b|twent/i.test(f.Age??''))look.mid=true;
@@ -94,11 +95,11 @@ function storybookPeople(characters){
     if(look.fem&&!look.old&&!look.child&&!look.teen&&said.some(v=>keeper.test(v)))look.shop=true;
     const kind=kindOf(look),own=drawn[kind]?.look;if(!own)continue;
     const hair=inEnglish(f.Hair).toLowerCase(),clothes=kept(inEnglish(f.Clothing).toLowerCase()),{style,hair:dyed}=describedLook(c),first=!met.has(kind);met.add(kind);
-    const plain=!detailed.test(hair)&&!style||/ponytail|pigtail/.test(hair)&&own.cut==='ponytail'||style==='bun'&&own.cut==='bun'||style==='short'&&['teenboy','cousinboy'].includes(kind)&&!detailed.test(hair)||kind==='cousinboy'&&/mess|tousl|spik/.test(hair)||kind==='cousingirl'&&/braid/.test(hair)||kind==='tita'&&/shoulder/.test(hair);
+    const plain=!detailed.test(hair)&&!style||/ponytail|pigtail/.test(hair)&&own.cut==='ponytail'||style==='bun'&&own.cut==='bun'||style==='short'&&['teenboy','cousinboy','cineman','cineboy'].includes(kind)&&!detailed.test(hair)||kind==='cousinboy'&&/mess|tousl|spik/.test(hair)||kind==='cousingirl'&&/braid/.test(hair)||kind==='tita'&&/shoulder/.test(hair);
     // Hair that is getting thin is the grandfather's and the uncle's own; a bald man stays bald.
-    if(look.cut!=='headscarf'&&!/hat$|beanie|cap/.test(look.cut)&&(plain&&look.cut!=='bald'||(kind==='lolo'||kind==='tito')&&(/balding|thinning|receding/.test(hair)||style==='short'&&look.cut!=='bald'&&!detailed.test(hair))))Object.assign(look,{cut:own.cut,book:own.book});
-    if(look.old&&!dyed)look.hair=own.hair;
-    if(kind==='lolo'&&!/beard|shaven?\b|moustache|mustache|facial hair|balbas|bigote/.test(told))Object.assign(look,{beard:false,moustache:true});
+    if(look.cut!=='headscarf'&&!/hat$|beanie|cap/.test(look.cut)&&(plain&&look.cut!=='bald'||(kind==='lolo'||kind==='tito'||kind==='cinelolo')&&(/balding|thinning|receding/.test(hair)||style==='short'&&look.cut!=='bald'&&!detailed.test(hair))))Object.assign(look,{cut:own.cut,book:own.book});
+    if((look.old||cinema)&&!dyed)look.hair=own.hair;
+    if((kind==='lolo'||kind==='cinelolo')&&!/beard|shaven?\b|moustache|mustache|facial hair|balbas|bigote/.test(told))Object.assign(look,{beard:false,moustache:true});
     if(!tops.test(clothes)){
       const legs=lowers.test(clothes);
       Object.assign(look,{top:legs&&own.top==='dress'?'tee':own.top,long:false,...(first?{topColor:own.topColor}:{}),...(legs?{}:{lower:own.lower,...(first?{lowerColor:own.lowerColor}:{})})});
@@ -107,7 +108,7 @@ function storybookPeople(characters){
   return people;
 }
 /** The people of a video as its style draws them. */
-export const peopleOf=(style,characters)=>style==='Cinematic Cartoon'?cinematicPeople(characters):style==='Storybook Cartoon 3D'?storybookPeople(characters):storyPeople(characters);
+export const peopleOf=(style,characters)=>style==='Cinematic Cartoon'?cinematicPeople(characters):isBook(style)?storybookPeople(characters,style==='Cinematic Cartoon 3D'):storyPeople(characters);
 export function storyPeople(characters){
   const people=(characters??[]).flatMap((c,i)=>c.identity?.id?[{id:c.identity.id,look:storyLook(c,i),open:!detailed.test(inEnglish(c.identity.fields?.Hair).toLowerCase())}]:[]);
   // Two people of the same kind whose hair is described no further would have the same head, so the next one gets another cut.

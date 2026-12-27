@@ -4,14 +4,15 @@ import {migrateVisualConfig} from '../../shared/image-generation-v2.ts';
 import {removedStyles,renderingStyles,resolveRenderingStyle} from '../../shared/rendering-styles.ts';
 import {worldOf} from '../../shared/stick3d/looks.mjs';
 
-const cartoons=['Cinematic Cartoon','Storybook Cartoon 3D'];
+const cartoons=['Cinematic Cartoon','Storybook Cartoon 3D','Cinematic Cartoon 3D'];
 const directed=new Set(['Art style','Illustration technique','Shading technique','Texture preferences','Contrast','Character design rules','Environment design rules','Visual complexity','Positive prompt','Negative prompt','Visual restrictions','Physical appearance','Facial characteristics']);
 const stick=/\bstick(?:man|men| ?figures?|[- ]limb(?:s|ed)?)\b|\bpale (?:circular|round) (?:heads?|faces?)\b|\bpale faces?\b|\bthin (?:articulated )?limbs\b/i,full=/\bfull arms and legs\b|\bcartoon people\b/i;
 /** True when the words belong to a style other than the selected one. */
 export function namesAnotherStyle(value,selected){
   // The selected name may hold a removed one: Storybook Cartoon is part of Storybook Cartoon 3D.
-  const text=String(value??'').replaceAll(selected,'');
-  return [...renderingStyles,...removedStyles].some(name=>name!==selected&&new RegExp('\\b'+name+'\\b','i').test(text))||(cartoons.includes(selected)?stick:full).test(text);
+  // And Cinematic Cartoon is part of Cinematic Cartoon 3D.
+  const longer=renderingStyles.filter(name=>name!==selected&&name.startsWith(selected)),text=longer.reduce((t,name)=>t.replaceAll(name,'\n'),String(value??'')).replaceAll(selected,'');
+  return longer.some(name=>String(value??'').includes(name))||[...renderingStyles,...removedStyles].some(name=>name!==selected&&new RegExp('\\b'+name+'\\b','i').test(text))||(cartoons.includes(selected)?stick:full).test(text);
 }
 export function artField(key,value,selected){
   if(!directed.has(key)||typeof value!=='string'||!namesAnotherStyle(value,selected))return value;

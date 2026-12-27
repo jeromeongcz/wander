@@ -1,3 +1,4 @@
+import {isBook} from './treatment.mjs';
 import {sampleMovement} from './movements.mjs';
 import {mouthAt} from './mouth-shapes.mjs';
 // The contact schedule is world-space; a grounded foot has invariant world X.
@@ -18,8 +19,8 @@ export function rootFraction(p){ // integrated trapezoidal velocity; smooth ease
  if(p<=1-a)return (p-a/2)/b;
  return 1-((1-p)*(1-p)/(2*a))/b;
 }
-/** How long the steps of a style's people are, against those of the short-legged figures. */
-export const stepOf=style=>style==='Storybook Cartoon 3D'?1.6:1;
+/** How long the steps of a style's people are, against those of the short-legged figures. Those of Cinematic Cartoon 3D have shorter legs than the storybook family. */
+export const stepOf=style=>isBook(style)?style==='Cinematic Cartoon 3D'?1.05:1.6:1;
 /** Seconds into a walk or run at which each foot comes down, on the same clock as locomotion(). */
 export function footfalls(duration,distance,kind='walk',scale=1,step=1){
  if(!(duration>0)||!Number.isFinite(distance)||Math.abs(distance)<1e-6)return [];

@@ -13,7 +13,7 @@ import {kindOf} from '../bookrig/people.mjs';
 
 const n=v=>+v.toFixed(3),at=(p,q,t)=>[mix(p[0],q[0],t),mix(p[1],q[1],t)];
 /** Units of the rig to one of the scene. A child is drawn at .75 of an adult. The boy and the little girl are equally tall, .65 of their grandmother. */
-const UNIT=id=>['child','girl'].includes(id)?257.1:244.5,GROUND=.165;
+const UNIT=id=>['child','girl','cineboy','cinegirl'].includes(id)?257.1:244.5,GROUND=.165;
 /** How far the hips are over the knees of somebody who sits. */
 const LAP={father:40,mother:36,child:30};
 const measures=Object.fromEntries(Object.entries(FAMILY).map(([id,p])=>{
@@ -65,11 +65,11 @@ export function StorybookPerson({poseState:asked,look:given,z=.8}){
   const {reach:to}=poseState,own=poseState.body??bookBody(given),behind=poseState.actor.view==='back'||poseState.sitting>.3&&poseState.seat?.back===true,chair=poseState.sitting>.3?poseState.seat:null,/* Seen from behind and turned a little: the back is narrower and the head shows its side. */way=behind?chair?.way??0:0,open=!!chair?.open,aside=!open&&!behind&&!(poseState.lying>0)&&(!(poseState.sitting>.2)||!!chair?.side)&&(!!chair?.side||poseState.actor.view==='side'||poseState.stride>.35||poseState.kneeling>.5||!poseState.counter&&(poseState.stoop>.35||to?.weight>.5&&!to.both&&!to.joins&&!to.head&&!to.onHand&&Math.abs(to.x)>.75));
   // What is held stays in the hand the rest of the drawing knows.
   const pose=rigPose({...poseState,profile:aside&&!(poseState.holds||poseState.carry||poseState.tool||poseState.bite||poseState.call?.k||to?.weight),...(aside&&!chair?{body:{...own,neck:own.narrow,rest:[-.05,-.05]}}:way?{body:{...own,neck:own.neck*TURNED}}:{})});if(toward)Object.assign(pose,{left:toward.arm(pose.left,-1),right:toward.arm(pose.right,1),bodyS:pose.bodyS+toward.roll});
-  const {x,scale,head,bodyS,nod,stride,sitting,kneeling,actor}=pose,look={...given,topColor:given.topColor??pose.shirt,skin:blend(given.skin,'#f59a45',.4)},p=dressed(look),who=p.who,own_=p.id??who,U=UNIT(own_),d=open?chair.d:pose.face<0?-1:1,view=behind?'back':aside?d>0?'right':'left':'front',f=view==='left'?-1:1,legView=open?d>0?'right':'left':view,legsAside=aside||open;
+  const {x,scale,head,bodyS,nod,stride,sitting,kneeling,actor}=pose,look={...given,topColor:given.topColor??pose.shirt,skin:given.cinema?blend(given.skin,'#ffbd88',.75):blend(given.skin,'#f59a45',.4)},p=dressed(look),who=p.who,own_=p.id??who,U=UNIT(own_),d=open?chair.d:pose.face<0?-1:1,view=behind?'back':aside?d>0?'right':'left':'front',f=view==='left'?-1:1,legView=open?d>0?'right':'left':view,legsAside=aside||open;
   const big=q=>[q[0]*U,-q[1]*U],still=(1-Math.min(1,stride*3))*[sitting,kneeling,poseState.stoop,poseState.lying,poseState.hop].reduce((k,v)=>k*(1-Math.min(1,v??0)),1);
   // ---- legs: from the hips of the rig to its ankles
   const long=[p.hip-p.knee,p.knee-p.ankle],total=long[0]+long[1],lift=p.ankle-GROUND*U,feet=[pose.p1,pose.p2].map((q,i)=>{
-    const s=i?1:-1,stand=aside?0:s*(p.x.hip+(p.hip-p.ankle)*.03),lap=s*p.x.hip*1.12+d*10,X=mix(mix(q.x*U,stand,aside?still*.72:still),legsAside?q.x*U:lap,sitting*(1-(poseState.lying??0))),c=Math.cos(q.rotation),r=-Math.sin(q.rotation);
+    const s=i?1:-1,stand=aside?0:s*(p.x.hip+(p.hip-p.ankle)*.03),lap=s*p.x.hip*1.12+d*10,X=mix(mix(q.x*U,stand,aside&&!p.plain?still*.72:still),legsAside?q.x*U:lap,sitting*(1-(poseState.lying??0))),c=Math.cos(q.rotation),r=-Math.sin(q.rotation);
     return {ankle:[X+lift*r,-q.y*U-lift*c],turn:[c,r]};});
   const hips=[-1,1].map(s=>[pose.torsoX*U+(aside?0:s*p.x.hip*(open?.55:look.build??1)),0]);
   // The body never hangs higher than its legs reach.
@@ -97,7 +97,7 @@ export function StorybookPerson({poseState:asked,look:given,z=.8}){
   // ---- the upper body, turned around the hips
   const c=n(Math.cos(bodyS)),sn=n(-Math.sin(bodyS)),turned=(items,[tx,ty]=[0,0])=>({m:[c,sn,-sn,c,n(pose.torsoX*U),n(-hipY)],g:[{m:[1,0,0,1,tx,ty],g:[items]}]}),build=look.build??1,wide=items=>({m:[n(build*(way?TURNED:1)),0,0,1,0,0],g:items});
   const arms=[pose.left,pose.right].map((a,i)=>{
-    const s=i?1:-1,waves=pose.wave>0&&(pose.waveDir===s),[S,e,h]=[a.shoulder,a.elbow,a.hand].map(v=>{const q=big(v);return [q[0],q[1]-down+.08*U*pose.shrug];}),g=pose.gesture,way=k=>s===(pose.directions[k]??d),reaching=aside&&to?.weight>.5&&!to.both&&!(poseState.stoop>.35)?to.side??Math.sign(to.x):0,raised=h[1]<S[1]-12;
+    const s=i?1:-1,waves=pose.wave>0&&(pose.waveDir===s),[S,e,h]=[a.shoulder,a.elbow,a.hand].map(v=>{const q=big(v);return [q[0],q[1]-down+.08*U*pose.shrug];}),g=pose.gesture,way=k=>s===(pose.directions[k]??d),reaching=aside&&to?.weight>.5&&!to.both&&!(poseState.stoop>.35)?to.side??Math.sign(to.x):0,raised=h[1]<S[1]-12&&!(p.plain&&chair?.flat);// Small people have the table top above their shoulders: their hands still lie on it.
     const busy=!!(poseState.holds||poseState.carry||to?.weight>.3||poseState.call?.k),held=busy||chair?.grip[s<0?'left':'right']||pose.running&&stride>.35||toward?.run&&toward.k>.35,kind=g.wave>.3&&waves?'open':g.point>.3&&way('point')?'point':reaching===s?'open':g.surprised>.5||g.shrug>.4||(a.palm==null&&poseState.acting?.[s<0?'left':'right'].weight>.5)||to?.both&&to.weight>.3&&to.spread>.9||raised&&!held&&a.palm==null?'open':raised||held?'fist':'rest';
     return {held,busy,...arm(p,view,s,{shoulder:S,elbow:e,hand:h},kind,chair?.flat,a.palm??null,a.kind==='loose',aside&&kind==='open'&&g.wave>.3?d:0)};});
   const [near,off]=d>0?arms:[arms[1],arms[0]],around=chair?.arms?.around?arms[chair.arms.around==='left'?0:1]:null,held=arms[0].held,level=Math.abs(pose.left.hand[0]-pose.right.hand[0])<.4;
@@ -117,12 +117,14 @@ export function StorybookPerson({poseState:asked,look:given,z=.8}){
         on=open?Math.max(0,d*(legs[1-nearLeg][1][0]-K[0])+p.bare[0]*1.35-r*1.4):0,O=legs[1-nearLeg][0],drop=K[1]-shinAt[1],
         // A dress goes on up to its belt.
         rise=Math.max(R*1.1,p.lower==='dress'?waistOf(p)-p.hip:0),
-        shape=`M${q(H,-R*.86,-rise)}${rise>R*1.1?` L${q(H,-R*.86,-R*1.1)}`:''} C${q(H,-R*1.3,-R*.4)} ${q(H,-R*1.32,R*.5)} ${q(H,-R*.95,R*.92)} C${q(M,-10,r*1.25)} ${q(K,-r*1.5,Math.min(r*.9,drop*.5))} ${q(K,-r*.95,Math.min(r*1.5,drop*.92))} C${q(shinAt,-r*1.5,-Math.min(60,drop*.78))} ${q(shinAt,-r*1.5,-Math.min(20,drop*.26))} ${q(shinAt,-r*1.55+swing,4)} Q${q(shinAt,0,20)} ${q(shinAt,r*1.4+on+swing,2)} C${q(shinAt,r*1.4+on,-Math.min(60,drop*.78))} ${q(K,r*1.62+on,Math.min(60,drop*.78))} ${q(K,r*1.5+on,8)} C${q(K,r*1.35+on,-r*1.05)} ${q(K,r*.3+on*.6,-r*1.35)} ${q(K,open?r*.2:-r*.6,open?-r*1.35:-r*1.3)} C${open?`${q(K,-r*.5,-r*1.35)} ${q(O,R*1.15,R*1.4)} ${q(O,R*1.12,R*.1)} L${q(O,R*.9,-rise)}`:`${q(M,0,-r*1.4)} ${q(H,R*1.1,-R*.95)} ${q(H,R*.8,-R*1.1)}${rise>R*1.1?` L${q(H,R*.8,-rise)}`:''}`} Z`;
+        // A dress without a belt is one piece: its skirt begins as wide as the top ends.
+        loose=p.seam==='none'&&!open?skirtSpan(p,true).a:0,
+        shape=`M${loose?q(H,-60*loose,-rise):q(H,-R*.86,-rise)}${!loose&&rise>R*1.1?` L${q(H,-R*.86,-R*1.1)}`:''} C${loose?q(H,-62*loose,-rise*.4):q(H,-R*1.3,-R*.4)} ${q(H,-R*1.32,R*.5)} ${q(H,-R*.95,R*.92)} C${q(M,-10,r*1.25)} ${q(K,-r*1.5,Math.min(r*.9,drop*.5))} ${q(K,-r*.95,Math.min(r*1.5,drop*.92))} C${q(shinAt,-r*1.5,-Math.min(60,drop*.78))} ${q(shinAt,-r*1.5,-Math.min(20,drop*.26))} ${q(shinAt,-r*1.55+swing,4)} Q${q(shinAt,0,20)} ${q(shinAt,r*1.4+on+swing,2)} C${q(shinAt,r*1.4+on,-Math.min(60,drop*.78))} ${q(K,r*1.62+on,Math.min(60,drop*.78))} ${q(K,r*1.5+on,8)} C${q(K,r*1.35+on,-r*1.05)} ${q(K,r*.3+on*.6,-r*1.35)} ${q(K,open?r*.2:-r*.6,open?-r*1.35:-r*1.3)} C${open?`${q(K,-r*.5,-r*1.35)} ${q(O,R*1.15,R*1.4)} ${q(O,R*1.12,R*.1)} L${q(O,R*.9,-rise)}`:loose?`${q(M,0,-r*1.4)} ${q(H,54*loose,-R*.7)} ${q(H,52*loose,-rise)}`:`${q(M,0,-r*1.4)} ${q(H,R*1.1,-R*.95)} ${q(H,R*.8,-R*1.1)}${rise>R*1.1?` L${q(H,R*.8,-rise)}`:''}`} Z`;
       return form(shape,p.low,{pattern:p.lower==='dress'?p.pattern:undefined,folds:[crease(`M${q(K,r*.2,-r*.5)} C${q(K,r*.5,drop*.5)} ${q(shinAt,r*.3,-drop*.9)} ${q(shinAt,r*.35,0)}`,p.low,2,.6),crease(`M${q(K,-r*.6,Math.min(r*.3,drop*.2))} C${q(K,-r*.4,drop*.78)} ${q(shinAt,-r*.6,-drop*.78)} ${q(shinAt,-r*.7,0)}`,p.low,2,.6),crease(`M${q(H,R*.7,-R*.2)} Q${q(M,0,-r*.1)} ${q(K,-r*.3,-r*.35)}`,p.low,2,.5)]});
     }else if(aside){
       const [ahead,back]=aroundLegs(p,legs.map(l=>l.map(([u,v])=>[(u-pose.torsoX*U)*f,v])),hipY),edge=[[534,60,60],[400,76,80],[300,84,88],[220,92,98],[150,104,106]],own=(h,j)=>{const span=p.skirt&&skirtSpan(p,true),q=span&&(span.top-h)/(span.top-span.hem),v=span?534-382*q:h;let i=0;while(i<3&&v<edge[i+1][0])i++;const a=edge[i],b=edge[i+1];return mix(a[j],b[j],Math.max(0,Math.min(1,(a[0]-v)/(a[0]-b[0]))))*(span?mix(span.a,span.b,Math.max(0,Math.min(1,q))):1);},s=!p.skirt&&who==='child'?.86:1,flow=f*sway;
       return {m:[1,0,0,1,n(pose.torsoX*U),n(-hipY)],g:skirt(p,view,'stand',([u,v])=>{
-        const t=Math.max(0,Math.min(1,(top-v)/(top-hem))),w=drop(v),y=hipY+(w-top),a=own(v,1)*s,b=own(v,2)*s,soft=Math.min(1,t*7),A=Math.max(a,mix(a,ahead(y),soft)),B=Math.max(b,mix(b,back(y),soft)),q=(u+b)/(a+b);
+        const t=Math.max(0,Math.min(1,(top-v)/(top-hem))),w=drop(v),y=hipY+(w-top),/* Bent forward, a dress in one piece is round at the hips. */bent=p.seam==='none'?1-.7*Math.min(1,(poseState.stoop??0)*1.4)*Math.max(0,1-t*1.7)**2:1,a=own(v,1)*s*bent,b=own(v,2)*s*bent,soft=Math.min(1,t*7),A=Math.max(a,mix(a,ahead(y),soft)),B=Math.max(b,mix(b,back(y),soft)),q=(u+b)/(a+b);
         return [mix(-B,A,q)+flow*t,w];})};
     }
     return {m:[build,0,0,1,n(pose.torsoX*U),n(-hipY)],g:skirt(p,view,'stand',([u,v])=>[u+sway*Math.max(0,(top-v)/(top-hem)),drop(v)])};
@@ -147,8 +149,17 @@ export function StorybookPerson({poseState:asked,look:given,z=.8}){
     chair&&behind&&rig(arms.map(a=>a.upper),.025),
     around&&[rig(around.items.filter(q=>q!==around.palms),.031,'around'),rig([around.palms],.09,'over')],
     [off,near].map((a,i)=>a!==around&&rig(a.items,chair?!i&&aside?.015:(a.raised?.08:.03)+i*.005:!i&&aside&&!a.raised&&(still>.5&&!held&&(level||pose.gesture.wave>0)||stride>.35&&!a.busy)?.002:behind&&held||!i&&aside&&!a.raised&&(stride>.35||!to?.both)&&!(stride>.35&&to?.weight>.3)?.015:to?.weight>.3&&to.y<1.95||poseState.counter?1:(a.raised?.08:.03)+i*.005,!i&&aside&&!poseState.seat?.grip[f>0?'right':'left']?undefined:'arms')),
-    rig([headAt(face.front)],.07));
+    art([{m:[n6(1/U),0,0,n6(1/U),0,0],g:[headAt(face.front)]}],.07,{head:true}));
 }
+/** The same story, drawn with the six people of the cinematic sheets. */
+/** Somebody of Cinematic Cartoon 3D whose project now uses Storybook Cartoon 3D is one of its own people there. */
+export const storybookLook=look=>look.cinema?{...look,cinema:false,...(/^cine/.test(look.book??'')?{book:undefined}:{})}:look;
+export const cinematicLook=look=>look.cinema?look:{...look,cinema:true};
+/** The same person, marked for the painter to be finished as Cinematic Cartoon 3D. `box`: where they can be, `floor`: where their shadow starts. */
+export const CinemaPerson=props=>{
+  const {x,actor,lying=0,sitting=0,altitude=0}=props.poseState,s=actor.scale??1;
+  return jsx('group',{finish:{id:actor.id,box:[x-2.6*s,-.7*s,x+2.6*s,4.9*s],size:s,floor:[x,0],stands:!(lying>0||sitting>.1||altitude>.02||actor.riding||actor.y)}},jsx(StorybookPerson,{...props,look:cinematicLook(props.look)}));
+};
 /** How wide a back looks that is turned a little. */
 const TURNED=.84;
 const n6=v=>+v.toFixed(7);
