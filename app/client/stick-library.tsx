@@ -1,13 +1,14 @@
-import { useEffect, useState, type ReactNode } from 'react';
+import { memo, useEffect, useMemo, useState, type CSSProperties, type ReactNode } from 'react';
 import { Trash2 } from 'lucide-react';
 import { request } from './api.ts';
 import { runLifecycle } from './action-lifecycle.ts';
-import { Enlarge } from './popup.tsx';
+import { Enlarge, Popup } from './popup.tsx';
 import { Progress } from './progress.tsx';
 import { savedPlaces } from './saved-places.ts';
-import { choices, portrait, StickPreview } from './stick-references.tsx';
-import { cinematic, drawsPeople, styles } from '../shared/stick/build.mjs';
+import { choices, portrait, StickPreview, type Choice } from './stick-references.tsx';
+import { cinematic, drawsPeople, storybook, styles } from '../shared/stick/build.mjs';
 import { storyLook } from '../shared/stick/hints.mjs';
+import { firstReady, hairsFor, headHeight, readyLooks } from '../shared/stick/ready-looks.mjs';
 import { effectKinds } from '../shared/stick/effects.mjs';
 import { homeViews, readyHomes, readyOutdoors, readyPlaces } from '../shared/stick/ready-places.mjs';
 import type { Creative } from '../shared/creative.ts';
@@ -20,24 +21,39 @@ const targetsOf=(kind:LibraryDesign['kind'],draft:Creative['draft'])=>!draft?[]:
 
 const empty:NonNullable<NonNullable<Creative['draft']>['stickDesigns']>={characters:[],models:[],movements:[],effects:[],approved:{}};
 const mediaTabs=['Characters','Houses & Interiors','Outside Environments','Objects','Atmosphere','Artwork Designs'] as const;
+// The sides somebody is seen from. Only Storybook Cartoon 3D draws people in profile; in the other styles left and right are the front, a little turned.
+const sides={Front:{face:1},Left:{face:-1,view:'side'},Back:{face:1,view:'back'},Right:{face:1,view:'side'}},sidesOf=(style:string)=>(Object.keys(sides) as (keyof typeof sides)[]).filter(side=>style===storybook||!['Left','Right'].includes(side));
+// Whose clothes the hair sheets are shown in.
+const models:Record<string,string>={'Storybook men':'Father','Storybook women':'Mother','Storybook boys':'Little boy'};
+const samples=Object.fromEntries(Object.entries(models).map(([sheet,name])=>[sheet,{sample:{...storyLook({name:'sample'}),...readyLooks.find(l=>l.name===name)!.look}}]));
+const inFull={environment:'stage',shot:'medium'},upClose={environment:'stage',shot:'close'};
+/** One of the people to choose. Its props are plain values, so pressing a button in the popup draws only the pictures that change. */
+const Person=memo(function Person({n,hair=n,head,side='Front',sheet,framing,label,width=400,style}:{n:number;hair?:number;head?:string;side?:keyof typeof sides;sheet:string;framing?:'full'|'close';label:string;width?:number;style:string}){
+  const designs=useMemo(()=>({...empty,looks:{sample:n},...(hair!==n?{hairs:{sample:hair}}:{}),...(head?{heads:{sample:head}}:{}),...(samples[sheet]?{people:samples[sheet]}:{})}),[n,hair,head,sheet]);
+  return <StickPreview kind="character" designs={designs} id="sample" style={style} label={label} width={width} format="1:1" turn={sides[side]} setting={framing==='full'?inFull:framing==='close'?upClose:portrait(sheet)}/>;
+});
 const hours=['morning','day','sunset','night'],title=(text:string)=>text.charAt(0).toUpperCase()+text.slice(1);
 /** Everything the app can draw ready-made, and the artwork kept from projects. A project's character, location or scene is given one; only the choice is saved. */
 export function MediaLibrary({projects,artwork}:{projects:{id:string;title:string}[];artwork:ReactNode}){
   const [tab,setTab]=useState<typeof mediaTabs[number]>('Characters'),[group,setGroup]=useState(''),[views,setViews]=useState<Record<string,number>>({}),[hour,setHour]=useState('day'),[artStyle,setArtStyle]=useState(cinematic);
   const [busy,setBusy]=useState(''),[error,setError]=useState(''),[done,setDone]=useState(''),[projectId,setProjectId]=useState(''),[creative,setCreative]=useState<Creative|null>(null),[targets,setTargets]=useState<Record<string,string>>({}),[saved,setSaved]=useState<LibraryDesign[]|null>(null);
+  // The person in the popup: which card, from which side, and the hairstyle chosen for them.
+  const [open,setOpen]=useState<(Choice&{side:keyof typeof sides;hair:number;asked?:boolean})|null>(null);
   useEffect(()=>{void request<LibraryDesign[]>('/stick-library').then(setSaved,()=>setError('Your saved designs could not be read.'));},[]);
+  useEffect(()=>{if(open)document.querySelector('.person-hair [aria-pressed=true]')?.scrollIntoView({block:'nearest',inline:'center'});},[!!open]);
+  useEffect(()=>{if(open?.asked)document.querySelector('.person-popup label')?.scrollIntoView({block:'center'});},[open?.asked]);
   const run=(label:string,work:()=>Promise<void>)=>runLifecycle({begin:()=>{setBusy(label);setError('');setDone('');},fail:setError,end:()=>setBusy('')},work,'It could not be added to the project.');
   const read=async(id:string)=>{const found=(await request<{creative:Record<string,Creative>}>('/state?project='+id)).creative[id]??null;setCreative(found);return found;};
-  const choose=(id:string)=>{setProjectId(id);setCreative(null);setTargets({});setDone('');if(id)void run('Reading the project',async()=>{const used=(await read(id))?.config.renderingStyle;if(used&&styles.includes(used))setArtStyle(used);});};
+  const choose=(id:string)=>{setProjectId(id);setCreative(null);setTargets({});setDone('');if(id)void run('Reading the project',async()=>{const used=(await read(id))?.config.renderingStyle;if(used&&styles.includes(used)&&!open)setArtStyle(used);});};
   const kind=tab==='Characters'?'character':tab==='Atmosphere'?'scene':tab==='Objects'?'object':'location',draft=creative?.draft,own=creative?.config.renderingStyle??'';
   const fits=own===artStyle;
   const options=kind==='scene'?(draft?.scenes??[]).flatMap((scene,i)=>(scene.production?.shots as {stage?:unknown}[]|undefined)?.some(q=>q.stage)?[{id:scene.production!.id,name:`${i+1}. ${scene.title}`}]:[]):targetsOf(kind,draft??null);
   const target=options.find(o=>o.id===targets[kind]),ready=!busy&&!!target&&fits;
-  const give=(name:string,n:number)=>{
-    const id=target!.id,key=kind==='character'?'characters':'models',designs=draft!.stickDesigns??empty,{[id]:_,...approved}=designs.approved,list=designs[key] as {id:string}[];
+  const give=(name:string,n:number,hair=n)=>{
+    const id=target!.id,{[id]:_hair,...hairs}=draft!.stickDesigns?.hairs??{},key=kind==='character'?'characters':'models',designs=draft!.stickDesigns??empty,{[id]:_,...approved}=designs.approved,list=designs[key] as {id:string}[];
     if(list.some(d=>d.id===id)&&!window.confirm(`Replace ${target!.name}’s current design? Save it to the library first to keep it.`))return;
     void run('Adding '+name,async()=>{
-      await request(`/projects/${projectId}/creative/draft`,{version:creative!.version,draft:{...draft!,stickDesigns:{...designs,approved,[key]:list.filter(d=>d.id!==id),looks:{...designs.looks,[id]:n}}}});
+      await request(`/projects/${projectId}/creative/draft`,{version:creative!.version,draft:{...draft!,stickDesigns:{...designs,approved,[key]:list.filter(d=>d.id!==id),looks:{...designs.looks,[id]:n},hairs:hair===n?hairs:{...hairs,[id]:hair}}}});
       await read(projectId);setDone(name+' is now '+target!.name+'. Its shots need approval again.');
     });
   };
@@ -61,29 +77,53 @@ export function MediaLibrary({projects,artwork}:{projects:{id:string;title:strin
     setDone(`${name}, ${hour}, is now the atmosphere of scene ${target!.name} Its shots need approval again.`);
   });
   const action=(name:string,use:()=>void)=><button type="button" className="primary" aria-label={'Use '+name} disabled={!ready} onClick={use}>{kind==='scene'?'Use in scene':'Add to project'}</button>;
-  const picture=(name:string,n:number,setting?:{environment:string;effect?:string;time?:string;shot?:string;sized?:boolean},head?:string,child?:boolean)=><Enlarge name={name}>{large=><StickPreview kind={kind==='character'?'character':'place'} designs={{...empty,looks:{sample:n},...(head?{heads:{sample:head}}:{}),...(child?{people:{sample:{...storyLook({name:'sample'}),child:true}}}:{})}} id="sample" style={artStyle} label={name} width={large?1280:kind==='character'?400:640} format={kind==='character'?'1:1':'16:9'} fit={large} setting={setting}/>}</Enlarge>;
+  const picture=(name:string,n:number,setting?:{environment:string;effect?:string;time?:string})=><Enlarge name={name}>{large=><StickPreview kind="place" designs={{...empty,looks:{sample:n}}} id="sample" style={artStyle} label={name} width={large?1280:640} format="16:9" fit={large} setting={setting}/>}</Enlarge>;
+  const groups=choices(artStyle,false),people=groups.find(g=>g.title===group)??groups[0]!;
+  const word=kind==='character'?'character':kind==='scene'?'scene':kind==='object'?'object':'location';
+  const choosers=<>
+      <label>Project<select value={projectId} onChange={e=>choose(e.target.value)}><option value="">Choose a project</option>{projects.map(p=><option key={p.id} value={p.id}>{p.title}</option>)}</select></label>
+      {draft&&fits&&!!options.length&&<label>Use for this {word}<select value={target?.id??''} onChange={e=>setTargets({...targets,[kind]:e.target.value})}><option value="">Choose one</option>{options.map(o=><option key={o.id} value={o.id}>{o.name}</option>)}</select></label>}
+  </>,notes=<>
+    {creative&&!busy&&!options.length&&<p className="message" role="status">This project has no planned {word}s yet. Plan its {kind==='scene'?'shots':'story'} first.</p>}
+    {draft&&!fits&&<p className="message" role="status">This project is drawn in {own||'another style'}. Choose that art style to add to it.</p>}
+    {busy&&<Progress label={busy}/>}
+    {error&&<p className="message" role="alert">{error}</p>}
+    {done&&<p className="message" role="status">{done}</p>}
+  </>;
+  const whole=people.title==='Storybook characters',heads=people.looks[0]?.head!==undefined;
+  const popup=()=>{
+    const shown=open!,{name,n,head,side,hair}=shown,hairs=heads?[]:whole?hairsFor(n):people.looks,use=()=>{
+      if(!ready)return setOpen({...shown,asked:true});
+      if(head!==undefined)shape(name,head);else if(whole)give(name,n,hair);else give(name,n);
+    };
+    // People of the storybook style have small heads: their hair is shown from closer by.
+    const of=whole?readyLooks[n-firstReady]!.look:samples[people.title]?.sample,near=of?{className:'near',style:{'--head':((1.9*headHeight(of)-.44)/.9*100).toFixed(0)+'%'} as CSSProperties}:{};
+    return <Popup title={name} className="person-popup" onClose={()=>setOpen(null)}>
+      <Person n={n} hair={whole?hair:n} head={head} side={side} sheet={people.title} framing="full" label={name} width={1000} style={artStyle}/>
+      <div className="media-views" role="group" aria-label={'Sides of '+name}>{sidesOf(artStyle).map(s=><button type="button" key={s} aria-pressed={s===side} onClick={()=>setOpen({...shown,side:s})}>{s}</button>)}</div>
+      {hairs.length>1&&<div className="person-hair"><strong id="person-hair">Hairstyle</strong><div role="group" aria-labelledby="person-hair">{hairs.map(h=><button type="button" key={h.n} aria-pressed={h.n===(whole?hair:n)} onClick={()=>setOpen(whole?{...shown,hair:h.n}:{...shown,...h,hair:h.n})}>
+        <span {...near}><Person n={whole?n:h.n} hair={h.n} sheet={people.title} framing="close" label={h.name} width={220} style={artStyle}/></span>{h.name}</button>)}</div></div>}
+      {(shown.asked||!!projectId)&&choosers}
+      <div className="person-add">{shown.asked&&!target&&!busy&&(!draft||fits)&&<p className="message" role="status">Choose the project and the character who gets this look.</p>}
+      {notes}
+      <button type="button" className="primary" disabled={!!busy||!!shown.asked&&!ready} onClick={use}>Add to project</button></div>
+    </Popup>;
+  };
   const savedPicture=({name,kind,design}:LibraryDesign)=><Enlarge name={name}>{large=><StickPreview kind={kind==='location'?'place':'object'} designs={{...empty,models:[design]}} id={design.id} style={artStyle} label={name} width={large?1280:640} format="16:9" fit={large}/>}</Enlarge>;
   const savedCard=(item:LibraryDesign)=><section className="media-card" key={item.id} aria-label={item.name}>{savedPicture(item)}<strong>{item.name}</strong>{action(item.name,()=>giveSaved(item))}</section>;
   const {homes,outdoors}=savedPlaces(saved??[]),objects=(saved??[]).filter(i=>i.kind==='object');
   const tabs=(names:string[],open:string,set:(name:string)=>void,label:string)=><div className="segments studio-tabs" role="tablist" aria-label={label}>{names.map(name=><button type="button" role="tab" key={name} aria-selected={name===open} aria-pressed={name===open} onClick={()=>set(name)}>{name}</button>)}</div>;
-  const groups=choices(artStyle,false),people=groups.find(g=>g.title===group)??groups[0]!;
-  const word=kind==='character'?'character':kind==='scene'?'scene':kind==='object'?'object':'location';
   return <div className="media-library">
     {tabs([...mediaTabs],tab,name=>{setTab(name as typeof tab);setDone('');setError('');},'Artwork and media')}
     {tab==='Artwork Designs'?artwork:<>
       <p className="muted">{{Characters:'People the app draws. Skin and clothes stay as the story describes them; the choice sets the hair and the face, or only the shape of the head. Storybook characters bring their own age and clothes.','Houses & Interiors':'The homes you saved come first: each view is added on its own, to its own location. Ready-made homes have four views. The view you add is where the location starts; each shot can then show another side of the same home, under Scene in its shot settings.','Outside Environments':'Places outdoors. They follow the hour and the weather of each shot.',Objects:'Things saved from your projects. Delete them under Stickman Designs.',Atmosphere:'Weather and light over a scene. Choose the hour, then use it for every shot of a scene.'}[tab]} No AI request is needed.</p>
       <div className="media-bar">
         <label>Art style<select value={artStyle} onChange={e=>setArtStyle(e.target.value)}>{styles.map(name=><option key={name}>{name}</option>)}</select></label>
-        <label>Project<select value={projectId} onChange={e=>choose(e.target.value)}><option value="">Choose a project</option>{projects.map(p=><option key={p.id} value={p.id}>{p.title}</option>)}</select></label>
-        {draft&&fits&&!!options.length&&<label>Use for this {word}<select value={target?.id??''} onChange={e=>setTargets({...targets,[kind]:e.target.value})}><option value="">Choose one</option>{options.map(o=><option key={o.id} value={o.id}>{o.name}</option>)}</select></label>}
+        {choosers}
       </div>
-      {creative&&!busy&&!options.length&&<p className="message" role="status">This project has no planned {word}s yet. Plan its {kind==='scene'?'shots':'story'} first.</p>}
-      {draft&&!fits&&<p className="message" role="status">This project is drawn in {own||'another style'}. Choose that art style to add to it.</p>}
-      {busy&&<Progress label={busy}/>}
-      {error&&<p className="message" role="alert">{error}</p>}
-      {done&&<p className="message" role="status">{done}</p>}
+      {notes}
       {tab==='Characters'&&<>{groups.length>1&&tabs(groups.map(g=>g.title),people.title,setGroup,'Kinds of characters')}
-        <div className="media-grid people">{people.looks.map(({name,n,head})=><section className="media-card" key={name} aria-label={name}>{picture(name,n,head===undefined&&!people.title.startsWith('Storybook')?{environment:'stage',shot:'medium'}:portrait(people.title),head,people.title==='Storybook boys')}<strong>{name}</strong>{action(name,()=>head!==undefined?shape(name,head):give(name,n))}</section>)}</div></>}
+        <div className="media-grid people">{people.looks.map(look=><section className="media-card" key={look.name} aria-label={look.name}><button type="button" className="ref-zoom" aria-label={'Enlarge '+look.name} onClick={()=>{setDone('');setError('');setOpen({...look,side:'Front',hair:look.n});}}><Person n={look.n} head={look.head} sheet={people.title} framing={heads||people.title.startsWith('Storybook')?undefined:'full'} label={look.name} style={artStyle}/></button><strong>{look.name}</strong>{action(look.name,()=>look.head!==undefined?shape(look.name,look.head):give(look.name,look.n))}</section>)}</div>{open&&popup()}</>}
       {tab==='Houses & Interiors'&&<div className="media-grid">{homes.map(home=>{const n=views['saved '+home.name]??0,{item}=home.views[n]??home.views[0]!;return <section className="media-card" key={home.views[0]!.item.id} aria-label={home.name}>{savedPicture(item)}<strong>{home.name}</strong>
         {home.views.length>1&&<div className="media-views" role="group" aria-label={'Views of '+home.name}>{home.views.map(({label,item:view},i)=><button type="button" key={view.id} aria-pressed={view===item} onClick={()=>setViews({...views,['saved '+home.name]:i})}>{label}</button>)}</div>}{action(item.name,()=>giveSaved(item))}</section>;})}{readyHomes.map(home=>{const n=views[home.name]??home.views[0]!,{name}=readyPlaces[n]!;return <section className="media-card" key={home.name} aria-label={home.name}>{picture(name,n)}<strong>{home.name}</strong>
         <div className="media-views" role="group" aria-label={'Views of '+home.name}>{home.views.map((view,i)=><button type="button" key={view} aria-pressed={view===n} onClick={()=>setViews({...views,[home.name]:view})}>{title(homeViews[i]!)}</button>)}</div>{action(name,()=>give(name,n))}</section>;})}</div>}

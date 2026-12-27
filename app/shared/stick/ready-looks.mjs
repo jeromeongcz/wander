@@ -1,7 +1,7 @@
 /** Looks a person can be given by hand in the cartoon styles. Skin and clothes stay their own.
  * A project saves the number of a look, so new ones go at the end and none is taken out: one marked `gone` is no longer offered, but stays drawn where it was chosen. The first six numbers are the older looks every style has. */
 import {FAMILY} from './bookrig/family.mjs';
-import {people} from './bookrig/people.mjs';
+import {kindOf,people} from './bookrig/people.mjs';
 export const firstReady=6;
 const woman=(name,cut,more)=>({name,look:{fem:true,beard:false,moustache:false,cut,...more}}),man=(name,cut,more)=>({name,look:{fem:false,beard:false,moustache:false,cut,...more}});
 // With the features of a comic face: staring ring eyes, dotted cheeks and a wide mouth. Skin, hair and clothes keep their own colours.
@@ -9,7 +9,8 @@ const comicWoman=(name,cut,more)=>woman('Comic '+name,cut,{face:'comic',...more}
 // Hair of Storybook Cartoon 3D: `book` is its drawing there, `cut` the nearest hair in the other styles. `sheet` lists it under its own heading, in that style only.
 const father=(name,cut,book=cut)=>({...man(name,cut,{book}),sheet:'Storybook men'}),mother=(name,cut,book=cut)=>({...woman(name,cut,{book}),sheet:'Storybook women'}),boy=(name,cut,book=cut)=>({...man(name,cut,{book}),sheet:'Storybook boys'});
 // Whole people of that style, who bring their age and clothes with them.
-const character=(name,id)=>({name,look:people[id].look,sheet:'Storybook characters'});
+// `hair` is the name of their hairstyle where others may have it too: thinning hair fits only the head it was drawn for.
+const character=(name,id,hair)=>({name,look:people[id].look,sheet:'Storybook characters',...(hair?{hair}:{})});
 // The first family, in the clothes of the family picture.
 const family=(name,id,look)=>({name,look:{fem:false,child:false,old:false,teen:false,mid:false,cousin:false,shop:false,beard:false,moustache:false,long:false,...look,book:look.cut,topColor:FAMILY[id].top,lowerColor:FAMILY[id].low},sheet:'Storybook characters'});
 const gone=look=>({...look,gone:true});
@@ -27,7 +28,14 @@ export const readyLooks=[
   father('Original Tousled','messy'),father('Neat Side Part','sidepart'),father('Short Textured Crop','crop'),father('Brushed Back','slickback'),father('Soft Wave','swept'),father('Close Crew','crew'),father('Longer Fringe','messyfringe'),father('Casual Messy','messyhair'),
   mother('Original Side Bun','bun'),mother('Center Low Bun','bun','lowbun'),mother('Low Ponytail','lowpony'),mother('Wavy Chin Bob','bob','wavybob'),mother('Shoulder-Length Waves','shoulderlong'),mother('Half-Up Style','wavylong','halfup'),mother('Braided Low Ponytail','sidebraid'),mother('Short Layered Bob','bob','layerbob'),
   boy('Original Playful Spikes','messy'),boy('Soft Side Sweep','swept','sweep'),boy('Short Crop','crop','boycrop'),boy('Bedhead Tousled','messyhair','bedhead'),boy('Bowl Cut','bowl'),boy('Wavy Fringe','messyfringe','wavyfringe'),boy('Neat School Cut','sidepart','school'),boy('Tiny Quiff','quiff','tinyquiff'),
-  character('Teenage boy','teenboy'),character('Teenage girl','teengirl'),character('Storybook grandfather','lolo'),character('Storybook grandmother','lola'),character('Little girl','girl'),character('Tito','tito'),character('Tita','tita'),
+  character('Teenage boy','teenboy','Tousled Crop'),character('Teenage girl','teengirl','Long Ponytail'),character('Storybook grandfather','lolo'),character('Storybook grandmother','lola'),character('Little girl','girl','Pigtails'),character('Tito','tito'),character('Tita','tita','Long Flipped Waves'),
   family('Little boy','child',{child:true,cut:'messy',top:'tee',lower:'shorts'}),family('Mother','mother',{fem:true,cut:'bun',top:'blouse',lower:'skirt'}),family('Father','father',{cut:'messy',top:'blouse',lower:'trousers'}),
-  character('Cousin boy','cousinboy'),character('Cousin girl','cousingirl'),character('Sari-sari store owner','tindera'),
+  character('Cousin boy','cousinboy','Short Messy'),character('Cousin girl','cousingirl','Shoulder Braid'),character('Sari-sari store owner','tindera'),
 ];
+/** Where the middle of the head is in a close picture of somebody of Storybook Cartoon 3D, from the top (0) to the bottom (1): the taller, the higher. */
+export const headHeight=look=>.46+(960-FAMILY[kindOf(look)].crown)*.00113+(look.child?.06:0);
+/** The hairstyles one of the Storybook characters can have, their own first: those of the hair sheet for somebody like them, then those of the other characters. `n` is the number a project saves. */
+export const hairsFor=n=>{
+  const own=readyLooks[n-firstReady].look,sheet='Storybook '+(own.fem?'women':own.child?'boys':'men');
+  return [{name:'Own hair',n},...readyLooks.flatMap(({name,look,sheet:list,hair},i)=>look.book!==own.book&&(list===sheet||hair&&look.fem===own.fem)?[{name:hair??name,n:i+firstReady}]:[])];
+};

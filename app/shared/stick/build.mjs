@@ -74,6 +74,8 @@ function storyPerson(designs,id,design){
     if(!look.fem&&['dress','skirt'].includes(look.lower))Object.assign(look,{lower:'trousers',top:look.top==='dress'?'tee':look.top});
   }
   else if(Number.isInteger(pick))Object.assign(look,[{cut:look.fem?'bob':'messy'},{cut:'long'},{cut:'bun'},{cut:'ponytail'},{cut:'cap'},{glasses:true}][pick]);
+  const hair=readyLooks[designs.hairs?.[id]-firstReady]?.look;
+  if(hair)Object.assign(look,{cut:hair.cut,book:hair.book});
   // A design may start with the bare neck; the top is the first shape that is not skin.
   const top=design?.torso.find(shape=>shape.color!==design.skin);
   const print=design?printsOf(design,top):[];

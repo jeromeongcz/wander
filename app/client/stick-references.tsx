@@ -36,16 +36,16 @@ const onlyDesign=(kind:Kind,design:{id:string}|null)=>({characters:design&&kind=
 const kindLabel:Record<Kind,string>={character:'Character',object:'Object',place:'Environment',effect:'Effect'};
 /** The picture is as tall as the video: portrait for 9:16, square for 1:1, wide for 16:9, and the old 4:3 when the format is not known. */
 const heightOf=(width:number,format?:string)=>Math.round(width*(format==='9:16'?16/9:format==='1:1'?1:format==='16:9'?9/16:3/4));
-export function StickPreview({kind,designs,id,style,label,width=320,setting,format,fit}:{format?:string;fit?:boolean;setting?:{environment:string;place?:string;effect?:string;time?:string;shot?:string;sized?:boolean};kind:Kind;designs:NonNullable<Draft['stickDesigns']>;id:string;style:string;label:string;width?:number}){
+export function StickPreview({kind,designs,id,style,label,width=320,setting,format,fit,turn}:{turn?:{face:number;view?:string};format?:string;fit?:boolean;setting?:{environment:string;place?:string;effect?:string;time?:string;shot?:string;sized?:boolean};kind:Kind;designs:NonNullable<Draft['stickDesigns']>;id:string;style:string;label:string;width?:number}){
   const canvas=useRef<HTMLCanvasElement>(null),[failed,setFailed]=useState('');
   useEffect(()=>{
     const context=canvas.current?.getContext('2d');
     if(!context)return;
     // A place with a reference view is shown from there, since that is what is approved with it.
     const view=kind==='place'&&(designs.models as {id:string;views?:object[]}[]).find(m=>m.id===id)?.views?.length;
-    try{drawReference(context,width,heightOf(width,format),{kind,id,designs,style,setting:view?{environment:'room',...setting,matchView:{}}:setting});setFailed('');}
+    try{drawReference(context,width,heightOf(width,format),{kind,id,designs,style,setting:view?{environment:'room',...setting,matchView:{}}:setting,turn});setFailed('');}
     catch(e){setFailed(e instanceof Error?e.message:'This reference could not be drawn.');}
-  },[kind,designs,id,style,format,JSON.stringify(setting)]);
+  },[kind,designs,id,style,format,JSON.stringify(setting),turn]);
   return <><canvas ref={canvas} width={width} height={heightOf(width,format)} role="img" aria-label={label+' reference'} style={fit?{width:'auto',height:'auto',maxWidth:'100%',maxHeight:'calc(100dvh - 160px)',borderRadius:8}:{maxWidth:'100%',borderRadius:8}}/>{failed&&<p className="message" role="alert">{failed}</p>}</>;
 }
 export function StickReferences({draft,change,style,design,projectId,designing,format}:{format?:string;designing?:{running:string[];queued:string[]};projectId:string;draft:Draft;change:(next:Draft)=>void;style:string;design:(ids:string[],instruction:string,fresh?:boolean,view?:boolean)=>void}){
@@ -79,7 +79,9 @@ export function StickReferences({draft,change,style,design,projectId,designing,f
     delete looks[t.id];delete approved[t.id];
     const list=(designs[key] as {id:string}[]).filter(d=>d.id!==t.id);
     if('look' in choice)looks[t.id]=choice.look;else list.push({...choice.design,id:t.id});
-    change({...draft,stickDesigns:{...designs,looks,approved,[key]:list}});
+    // Hair chosen for the look somebody had goes with it.
+    const {[t.id]:_,...hairs}=designs.hairs??{};
+    change({...draft,stickDesigns:{...designs,hairs,looks,approved,[key]:list}});
     setPicking('');
   };
   // The head changes on its own: hair, clothes and an approved design stay.
@@ -142,7 +144,7 @@ export function StickReferences({draft,change,style,design,projectId,designing,f
       return <Popup key={t.id} title={(t.kind==='place'?'Choose environment for ':'Choose for ')+t.name} onClose={()=>setPicking('')}>
         {groups.length>1&&<div className="segments studio-tabs ref-tabs" role="tablist" aria-label={'Where to choose for '+t.name}>{groups.map(g=><button key={g.title} type="button" role="tab" aria-selected={g===open} aria-pressed={g===open} onClick={()=>setTab(g.title)}>{g.title}</button>)}</div>}
         {open.looks?<div className="ref-gallery" role="tabpanel" aria-label={open.title}>{open.looks.map(({name,n,head})=><div className="ref-tile" key={name}>
-          <StickPreview kind={t.kind} designs={(head!==undefined?{...shownDesigns,heads:{[t.id]:head}}:{...shownDesigns,...onlyDesign(t.kind,null),looks:{[t.id]:n}}) as unknown as NonNullable<Draft['stickDesigns']>} id={t.id} style={style} label={name} {...(head!==undefined||open.title.startsWith('Storybook')?{setting:portrait(open.title),format:'1:1'}:{})}/>
+          <StickPreview kind={t.kind} designs={(head!==undefined?{...shownDesigns,heads:{[t.id]:head}}:{...shownDesigns,...onlyDesign(t.kind,null),looks:{[t.id]:n},hairs:{}}) as unknown as NonNullable<Draft['stickDesigns']>} id={t.id} style={style} label={name} {...(head!==undefined||open.title.startsWith('Storybook')?{setting:portrait(open.title),format:'1:1'}:{})}/>
           <div className="ref-actions"><button type="button" onClick={()=>head!==undefined?shape(t.id,head):give(t,{look:n})}>Use {name}</button></div></div>)}</div>
         :open.things?<div className="ref-gallery" role="tabpanel" aria-label={open.title}>{open.things.map(({words,...thing})=>{const design={...thing,id:t.id,name:t.name};return <div className="ref-tile" key={thing.name}>
           <StickPreview kind={t.kind} designs={onlyDesign(t.kind,design) as unknown as NonNullable<Draft['stickDesigns']>} id={t.id} style={style} label={thing.name}/>

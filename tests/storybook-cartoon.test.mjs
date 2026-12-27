@@ -11,7 +11,9 @@ import {bookBody} from '../app/shared/stick/art/storybook.mjs';
 import {FAMILY} from '../app/shared/stick/bookrig/family.mjs';
 import {kindOf,people} from '../app/shared/stick/bookrig/people.mjs';
 import {wigs} from '../app/shared/stick/bookrig/wigs.mjs';
-import {firstReady,readyLooks} from '../app/shared/stick/ready-looks.mjs';
+import {firstReady,hairsFor,readyLooks} from '../app/shared/stick/ready-looks.mjs';
+import {cleanDesigns} from '../app/shared/stick/designs.mjs';
+import {compileShots} from '../app/server/sequence/assemble.mjs';
 import {cuts} from '../app/shared/stick/art/cuts.mjs';
 import {removedStyles,resolveRenderingStyle} from '../app/shared/rendering-styles.ts';
 import {migrateVisualConfig} from '../app/shared/image-generation-v2.ts';
@@ -102,6 +104,19 @@ test('cousins and the owner of a store have a drawing of their own, when the sto
   assert.equal(items({}),true);assert.equal(items({top:'dress',lower:'dress'}),false);assert.equal(items({lower:'trousers'}),false);
   // Cousins are the same height, taller than the little ones and smaller than any grown-up.
   const tall=k=>bookBody(people[k].look).head;assert.ok(Math.abs(FAMILY.cousinboy.crown-FAMILY.cousingirl.crown)<1);assert.ok(tall('girl')<tall('cousingirl')&&tall('cousingirl')*.75<tall('lola')*.8);
+});
+test('a character can have another hairstyle and stays the same person, in the shots too',()=>{
+  const at=name=>firstReady+readyLooks.findIndex(l=>l.name===name),id=actors[0].id,drawn=(look,hair,view)=>JSON.stringify(buildStage(stage({actors:[{...actors[0],...view}]}),{characters:[],models:[],movements:[],effects:[],looks:{[id]:at(look)},...(hair?{hairs:{[id]:hair}}:{})},storybook,1,4,[],1280,720).nodes);
+  readyLooks.forEach((l,i)=>{if(l.sheet!=='Storybook characters')return;const hairs=hairsFor(i+firstReady);
+    assert.deepEqual(hairs[0],{name:'Own hair',n:i+firstReady});assert.equal(new Set(hairs.map(h=>h.name)).size,hairs.length);
+    // Nobody is offered the thinning hair of the grandfather and the uncle, or hair of the other kind.
+    for(const {n} of hairs.slice(1)){const {look,name}=readyLooks[n-firstReady];assert.ok(wigs[look.book]||name.startsWith('Original '),name);assert.equal(look.fem,l.look.fem);assert.ok(!['Storybook grandfather','Tito'].includes(name));}});
+  for(const view of [{},{view:'side'},{view:'back'}])assert.equal(new Set([drawn('Tita',0,view),...hairsFor(at('Tita')).slice(1).map(h=>drawn('Tita',h.n,view))]).size,hairsFor(at('Tita')).length);
+  assert.ok(drawn('Tita',at('Cousin girl')).includes(people.tita.body.top),'her clothes stay');
+  // Only the number of a look that exists is kept, and nothing at all for a project without a chosen hairstyle.
+  assert.deepEqual(cleanDesigns({hairs:{a:at('Tita'),b:9999,c:'x','bad id':at('Tita')}}).hairs,{a:at('Tita')});assert.ok(!('hairs' in cleanDesigns({}))&&!('hairs' in cleanDesigns({hairs:{}})));
+  const draft={characters:[{name:'A',identity:{id:'a',fields:{}}}],scenes:[{production:{id:'sc',shots:[{id:'one',title:'one',seconds:2,fields:{},camera:'static',sequences:[],stage:stage({actors:[{...actors[0],id:'a'}]})}]}}]},made=hairs=>compileShots({...draft,stickDesigns:{characters:[],models:[],movements:[],effects:[],...(hairs?{hairs}:{})}},{sequences:[]},[],{style:storybook})[0].stick.designs;
+  assert.deepEqual(made({a:at('Tita'),gone:at('Tita')}).hairs,{a:at('Tita')});assert.ok(!('hairs' in made()));
 });
 test('the little boy is as tall as the little girl',()=>{
   const tall=(id,look)=>FAMILY[id].crown*bookBody(look).hip/FAMILY[id].hip,boy=tall('child',{child:true,fem:false}),girl=tall('girl',people.girl.look);

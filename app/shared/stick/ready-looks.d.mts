@@ -1,2 +1,4 @@
 export const firstReady:number;
-export const readyLooks:{name:string;gone?:true;sheet?:string;look:{fem:boolean;cut:string;book?:string;beard:boolean;moustache:boolean;glasses?:boolean;face?:'comic';old?:boolean;child?:boolean;teen?:boolean;mid?:boolean;cousin?:boolean;shop?:boolean;hair?:string}}[];
+export const readyLooks:{name:string;gone?:true;sheet?:string;hair?:string;look:{fem:boolean;cut:string;book?:string;beard:boolean;moustache:boolean;glasses?:boolean;face?:'comic';old?:boolean;child?:boolean;teen?:boolean;mid?:boolean;cousin?:boolean;shop?:boolean;hair?:string}}[];
+export function hairsFor(n:number):{name:string;n:number}[];
+export function headHeight(look:object):number;
