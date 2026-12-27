@@ -321,6 +321,16 @@ export function createSequenceProduction({store,creative,imagegen,publish,media,
     // One time of day, and an atmosphere if one is given, for a whole scene, on top of whatever was already changed by hand.
     if(body?.sceneId){
       const own=stagedByHand(id,creative.read(id).draft).scenes.find(s=>s.production?.id===body.sceneId)?.production.shots.filter(q=>q.stage)??[];
+      // The seats chosen by hand in one shot, for the same people in every shot of the scene seen from the same reference.
+      const from=body.seatsFrom&&own.find(q=>q.id===body.seatsFrom)?.stage;
+      if(from?.matchView?.sit){
+        const same=own.filter(q=>q.id!==body.seatsFrom&&q.stage.matchView&&q.stage.place===from.place&&q.stage.matchView.view===from.matchView.view).flatMap(q=>{
+          const sit=Object.fromEntries(Object.entries(from.matchView.sit).filter(([who])=>(q.stage.actions??[]).some(a=>a.subject===who&&a.kind==='sit'))),at=Object.fromEntries(Object.entries(q.stage.matchView.at??{}).filter(([who])=>!sit[who]));
+          return Object.keys(sit).length?[{shotId:q.id,stage:{...q.stage,matchView:{...q.stage.matchView,at,sit:{...q.stage.matchView.sit,...sit}}}}]:[];});
+        if(!same.length)throw err(409,'No other shot of this scene shows these people sitting in this view.');
+        tx(()=>{for(const q of same)setStickStage(id,q);});
+        return {message:`Seats used in ${same.length} more ${same.length===1?'shot':'shots'}. Review them again before approval.`};
+      }
       if(!own.length||!dayTimes.includes(body.time)||body.effect!==undefined&&!['none',...effectKinds].includes(body.effect))throw err(400,'Choose a drawn scene and a time of day.');
       tx(()=>{for(const q of own)setStickStage(id,{shotId:q.id,stage:{...q.stage,time:body.time,...(body.effect?{effect:body.effect}:{})}});});
       return {message:'Scene saved. Review its shots again before approval.'};

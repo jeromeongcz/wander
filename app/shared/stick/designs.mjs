@@ -19,8 +19,9 @@ export const cleanDesigns=input=>({characters:cleanCharacters(input?.characters)
   // The shape of a head, when it is not the round one. Left out when nobody has another, so approvals of older projects stand.
   ...headsOf(input?.heads),...hairsOf(input?.hairs),
   approved:Object.fromEntries(Object.entries(input?.approved??{}).filter(([id,key])=>/^[\w-]+$/.test(id)&&typeof key==='string'&&key.length<20).slice(0,80))});
-/** An approval holds the look it approved, so any later change to the design drops it without bookkeeping. */
+/** An approval holds the look it approved, so any later change to the design drops it without bookkeeping. What a view can be used for has its own review and does not change the look. */
 export function designKey(design){
+  if(design?.views)design={...design,views:design.views.map(({use:_use,...v})=>v)};
   let hash=2166136261;
   for(const char of JSON.stringify(design))hash=Math.imul(hash^char.charCodeAt(0),16777619);
   return (hash>>>0).toString(16);

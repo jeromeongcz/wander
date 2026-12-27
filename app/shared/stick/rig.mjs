@@ -13,10 +13,16 @@ export function worldPoint(pose,[x,y]){
  const {angle,middle,from}=turned(pose),s=pose.actor.scale,up=y-from;
  return [pose.x+(x*Math.cos(angle)-up*Math.sin(angle))*s,liftOf(pose)+(middle+x*Math.sin(angle)+up*Math.cos(angle))*s];
 }
-export function rigPose(poseState){
+/** Somebody on a seat of the drawn place: the hips are where the seat is, and hands go where the table and the things on it are. `seat` comes from seating.mjs. */
+function seatedPose(poseState){
+ const {seat,sitting}=poseState,k=sitting,body=poseState.body??standard;
+ return {...poseState,face:mix(poseState.face,seat.side&&!seat.open?seat.d:poseState.face,k),body:{...body,...(seat.side?{neck:mix(body.neck,seat.open?body.neck:body.narrow,k),lap:false}:{}),sit:body.hip-seat.hip},feet:poseState.feet.map((f,i)=>({...f,x:mix(f.x,seat.feet[i][0],k),y:mix(f.y,seat.feet[i][1],k)}))};
+}
+export function rigPose(asked){
+ const poseState=asked.seat&&asked.sitting>0&&!asked.settled?{...seatedPose(asked),settled:true}:asked,seat=poseState.seat;
  const {actor,t,x,face,feet,stride,gait,running,gesture,directions={},blink,sitting,lying=0,altitude=0,flap=0,custom}=poseState,w=custom?.weight??0,B=poseState.body??standard,blend=(value,key)=>w?mix(value,custom[key],w):value;
  // Sitting puts the feet out in front, so the bent knees read as a seat.
- const reachOut=(face<0?-1:1)*.62*sitting*(1-lying),lap=B.lap?sitting*(1-lying):0,ahead=face<0?-1:1,{kneeling=0,stoop=0,hop=0}=poseState,crossing=(gesture.turn??0)*(1-face*face),[p1,p2]=feet.map((p,i)=>kneeling?{...p,x:mix(p.x,p.x*.6-ahead*.55,kneeling)}:hop?{...p,x:p.x*(1-.3*hop),y:p.y+.16*hop}:crossing?{...p,y:p.y+(i?.16:.05)*crossing}:lap?{...p,x:mix(p.x,(i?.21:-.21)+ahead*.4,lap)}:reachOut?{...p,x:p.x+reachOut}:p);
+ const reachOut=(face<0?-1:1)*.62*sitting*(1-lying),lap=B.lap?sitting*(1-lying):0,ahead=seat?.open?seat.d:face<0?-1:1,{kneeling=0,stoop=0,hop=0}=poseState,crossing=seat?.open?0:(gesture.turn??0)*(1-face*face),[p1,p2]=feet.map((p,i)=>kneeling?{...p,x:mix(p.x,p.x*.6-ahead*.55,kneeling)}:hop?{...p,x:p.x*(1-.3*hop),y:p.y+.16*hop}:crossing?{...p,y:p.y+(i?.16:.05)*crossing}:seat?.side?p:lap?{...p,x:mix(p.x,(i?.21:-.21)+ahead*.4,lap)}:reachOut&&!seat?{...p,x:p.x+reachOut}:p);
  const {acting}=poseState,play=(value,side,part)=>acting?.[side].weight?mix(value,acting[side][part],acting[side].weight):value;
  const {old,scale}=actor,wave=gesture.wave,point=gesture.point,shrug=gesture.shrug,talk=gesture.talk,nod=gesture.nod*.085*Math.sin(t*7)+talk*.042*Math.sin(t*6)+(w?custom.head*w:0)+(gesture.confused??0)*.2+(acting?.head??0)
   // On a pillow the head stays nearly upright, however the body lies; on a call the phone keeps it where it is.
@@ -30,7 +36,7 @@ export function rigPose(poseState){
  const shirt=actor.color,tone=old?'#547c71':'#857053';
  // Arms counter-swing against the opposite leg; elbow trails the shoulder. The arm that holds something hardly swings.
  const counter=Math.cos(gait)*(running?1.05:.69*(B.pace??1))*stride*face;
- const bodyS=-.095*stride*face-.11*(running?stride*face:0)+.016*Math.sin(gait)*stride+.009*Math.sin(t*2.6)-(w?custom.lean*w:0)+(acting?.lean??0)-stoop*.55*ahead-.14*crossing*(directions.turn??ahead);
+ const bodyS=-.095*stride*face-.11*(running?stride*face:0)+.016*Math.sin(gait)*stride+.009*Math.sin(t*2.6)-(w?custom.lean*w:0)+(acting?.lean??0)-(seat?(seat.lean+.022*Math.sin(t*.9+(actor.seed??1)*2))*sitting:0)-stoop*.55*ahead-.14*crossing*(directions.turn??ahead);
  const torsoX=.055*stride*face;
  const pose=(x,y)=>[torsoX+x*Math.cos(bodyS)-(y-B.hip)*Math.sin(bodyS),hipY+x*Math.sin(bodyS)+(y-B.hip)*Math.cos(bodyS)];
  const up=B.shoulder+.12*shrug,Lsh=pose(mix(-B.neck,-B.narrow,stride),up),Rsh=pose(mix(B.neck,B.narrow+.05,stride),up);
@@ -41,14 +47,43 @@ export function rigPose(poseState){
  const normalL=mix(idleL,counter-.05,stride),load=poseState.holds?.3:1,strideR=stride*load,normalR=mix(idleR,-counter*load+.05,strideR);
  // Which way the forearms bend in a walk. A body with `swing` bends them forward, whichever way it goes.
  const bendL=B.swing?(running&&B.runs||B.swing)*(face<0?-1:1):.24,bendR=B.swing?bendL:.30;
- const wag=.23*Math.sin(t*9.5)+.055*Math.sin(t*19);
- const waveDir=directions.wave??(face<0?-1:1),pointDir=directions.point??(face<0?-1:1);const leftW=Math.max(waveDir<0?wave:0,pointDir<0?point:0),rightW=Math.max(waveDir>0?wave:0,pointDir>0?point:0);
- const left=armPose(Lsh,play(blend(open(mix(normalL,-2.05+point*.40,leftW),-.5),'leftUpper'),'left','upper'),play(blend(open(mix(normalL+mix(-fold,bendL,stride),-(B.wave??2.88)+wag*wave+point*((B.wave??2.88)-1.78),leftW),-2.1),'leftLower'),'left','lower'),B.arm);
- const right=armPose(Rsh,play(mix(blend(open(mix(normalR,2.05-point*.40,rightW),.5),'rightUpper'),.3,think),'right','upper'),play(mix(blend(open(mix(normalR+mix(fold,bendR,strideR),(B.wave??2.88)+wag*wave-point*((B.wave??2.88)-1.78),rightW),2.1),'rightLower'),-2.36,think),'right','lower'),B.arm);
+ const sway=.19*Math.sin(t*9.5)+.05*Math.sin(t*19);
+ // Seen from the side the near arm waves. It is lifted out towards us, so its upper arm looks shorter: the elbow stays close to the chest and the hand comes up beside the face.
+ const front=face<0?-1:1,near=poseState.profile&&wave>0?-front:0,waveDir=near||(directions.wave??front),pointDir=directions.point??front,wag=near?sway*.6:sway;const leftW=Math.max(waveDir<0?wave:0,pointDir<0?point:0),rightW=Math.max(waveDir>0?wave:0,pointDir>0?point:0);
+ // A wave: the upper arm out from the shoulder, a little above level, the elbow bent and the forearm up. It stays short of upright, so the head is free.
+ const RAISE=1.72,UP=2.86,ASIDE=1.32,across=Math.sin(ASIDE)*B.arm[0],
+  // The thumb stays in front of the nose at every moment of the wave: a short arm is seen nearer its full length, and then leans forward.
+  room=(B.nose??0)+.19+Math.max(0,front*(pose(0,B.head)[0]-pose(0,B.shoulder)[0])),short=Math.min(1,Math.max(.7,(room-Math.sin(2.944)*B.arm[1])/across)),rise=Math.min(2.8,Math.PI-.144-Math.asin(Math.min(.9,Math.max(0,(room-short*across)/B.arm[1]))));
+ const aim=[pointDir<0?point:0,pointDir>0?point:0];// Only the arm that points is lowered to point.
+ const [L,R]=[-1,1].map(side=>near===side?{raise:front*ASIDE,up:front*rise,arm:[B.arm[0]*mix(1,short,wave),B.arm[1]]}:{raise:side*RAISE,up:side*UP,arm:B.arm});
+ const left=armPose(Lsh,play(blend(open(mix(normalL,L.raise+aim[0]*.07,leftW),-.5),'leftUpper'),'left','upper'),play(blend(open(mix(normalL+mix(-fold,bendL,stride),L.up+wag*wave+aim[0]*(UP-1.78),leftW),-2.1),'leftLower'),'left','lower'),L.arm);
+ const right=armPose(Rsh,play(mix(blend(open(mix(normalR,R.raise-aim[1]*.07,rightW),.5),'rightUpper'),.3,think),'right','upper'),play(mix(blend(open(mix(normalR+mix(fold,bendR,strideR),R.up+wag*wave-aim[1]*(UP-1.78),rightW),2.1),'rightLower'),-2.36,think),'right','lower'),R.arm);
+ // Between a gesture and a hand at rest the joints turn, so upper arm and forearm keep their lengths on the way.
+ const toRest=(arm,elbow,hand,free)=>{
+  const turns=(e,h)=>[Math.atan2(e[0]-arm.shoulder[0],arm.shoulder[1]-e[1]),Math.atan2(h[0]-e[0],e[1]-h[1])],[u,l]=turns(arm.elbow,arm.hand),[a,b]=turns(elbow,hand),fore=Math.hypot(hand[0]-elbow[0],hand[1]-elbow[1]),upper=Math.hypot(arm.elbow[0]-arm.shoulder[0],arm.elbow[1]-arm.shoulder[1]);
+  Object.assign(arm,armPose(arm.shoulder,mix(u,a,free),mix(l,b,free),[mix(upper,B.arm[0],free),mix(B.arm[1],fore,free)]));return mix(l,b,free);
+ };
  // A body with a `lap` sits turned to the viewer: hands on the thighs, unless a gesture needs them.
  if(lap)for(const [arm,side,used] of [[left,-1,leftW],[right,1,Math.max(rightW,think)]]){
   const free=lap*(1-used)*(1-Math.min(1,shrug))*(1-(acting?.[side<0?'left':'right'].weight??0)),[wide,turn]=B.lapAt??[.25,.27],to=[torsoX+side*wide+ahead*turn,hipY+.07],elbow=kneeFor(arm.shoulder,to,...B.arm,side);
-  arm.elbow=arm.elbow.map((v,i)=>mix(v,elbow[i],free));arm.hand=arm.hand.map((v,i)=>mix(v,to[i],free));
+  if(free>0)toRest(arm,elbow,to,free);
+ }
+ if(seat){
+  const talks=Math.max(acting?.left.weight??0,acting?.right.weight??0),far=ahead>0?'right':'left';
+  for(const [arm,key,side,used] of [[left,'left',-1,leftW],[right,'right',1,Math.max(rightW,think)]]){
+   const set=seat.fixed[key],own=!set&&seat.arms?.[key];
+   // On a sofa each hand has its place on the own body. Elbow and wrist follow from the shoulder and the length of the bones, whatever the body does.
+   if(own){
+    const free=sitting*(1-used)*(1-Math.min(1,shrug)),elbow=kneeFor(arm.shoulder,own.to,...B.arm,own.bend),d=Math.hypot(own.to[0]-elbow[0],own.to[1]-elbow[1])||1;
+    // The wrist turns with the rest of the arm, so the hand never snaps.
+    arm.palm=mix(toRest(arm,elbow,own.to.map((v,i)=>elbow[i]+(v-elbow[i])/d*B.arm[1]),free),own.palm,free);if(free>.6)arm.kind=own.hand;continue;
+   }
+   let to=seat[key],free=sitting*(set?1:(1-used)*(1-Math.min(1,shrug))*(seat.side?1:1-(acting?.[key].weight??0)));if(!to)continue;
+   // Seen from the side the far hand does the talking, unless it holds something.
+   if(seat.side&&talks&&key===far&&!set)to=[mix(to[0],torsoX+ahead*(.62+.05*Math.sin(t*4)),talks),mix(to[1],hipY+.62*(B.shoulder-B.hip)+.07*Math.sin(t*5.3),talks)];
+   const elbow=kneeFor(arm.shoulder,to,...B.arm,seat.side?-ahead:to[1]>arm.shoulder[1]-.35?-side:side),d=Math.hypot(to[0]-elbow[0],to[1]-elbow[1])||1,hand=to.map((v,i)=>elbow[i]+(v-elbow[i])/d*Math.min(d,B.arm[1]));
+   if(free>0)toRest(arm,elbow,hand,free);
+  }
  }
  // Something wide is carried in front of the body, a hand on each side of it.
  if(poseState.carry){
@@ -59,7 +94,7 @@ export function rigPose(poseState){
   }
  }
  // Arms aimed at a point, for actions that touch another character: the near arm, or both.
- const head=pose(0,B.head);head[1]-=.17*gesture.nod*(.5-.5*Math.cos(t*8));
+ const head=pose(0,B.head);head[1]-=(B.nod??.17)*gesture.nod*(.5-.5*Math.cos(t*8));
  const aimed=poseState.reach;
  if(aimed?.weight)for(const [arm,side] of [[left,-1],[right,1]]){
   if(!aimed.both&&side!==(aimed.side??(aimed.x<0?-1:1)))continue;

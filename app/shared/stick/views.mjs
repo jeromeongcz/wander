@@ -3,6 +3,9 @@
 import {boxOf} from './dressing.mjs';
 import {spaced} from './placement.mjs';
 import {depthAt,layout3d} from '../stick3d/layout.mjs';
+import {faces,usable,useFor,useOf} from './furnish.mjs';
+import {withChairs} from './side-chairs.mjs';
+import {assign} from './seating.mjs';
 
 /** A grown-up on the flat stage is this tall, so this is what turns stage units into picture units. */
 export const ADULT=4.5;
@@ -33,23 +36,32 @@ export function cleanViews(input,cleanShapes){
     if(!items.length)return null;
     const foot=Math.min(eye-.3,...walls.filter(w=>w.side==='back').flatMap(w=>w.foot)),floor=list(v?.floor,12).filter(p=>Array.isArray(p)&&p.length===2&&p.every(Number.isFinite)).map(([a,b])=>[x(a),num(b,-6,eye-.3,0)]);
     const spots=own(list(v?.spots,12),(s,key)=>Number.isFinite(s?.x)&&Number.isFinite(s?.y)?{id:key,name:text(s.name)||key,x:x(s.x),y:num(s.y,-6,eye-.3,foot),...(s.sit===true?{sit:true}:{})}:null);
-    return {id,name:text(v?.name)||'Reference view',aspect,eye,people:num(v?.people,.4,4,1),middle:x(v?.middle,0),walls,
+    const view={id,name:text(v?.name)||'Reference view',aspect,eye,people:num(v?.people,.4,4,1),middle:x(v?.middle,0),walls,
       ceiling:{color:hex(v?.ceiling?.color,'#d9d2c4'),beam:hex(v?.ceiling?.beam,'#efe9dc'),finish:oneOf(v?.ceiling?.finish,ceilingFinishes)},
       ground:{color:hex(v?.ground?.color,'#9a9184'),finish:oneOf(v?.ground?.finish,floorFinishes)},
       floor:floor.length>2?floor:[[-half,0],[half,0],[half,foot],[-half,foot]],items,spots};
+    // Where people can sit and what lies on the tables is saved with the view, so every shot in it uses the same.
+    const use=useFor(view,v?.use);return use.seats.length||use.tables.length?{...view,use}:view;
   });
 }
 /** What a shot keeps of its choice: which view, how it is framed, and who or what was moved by hand. */
 export function cleanMatch(m){
   if(!m||typeof m!=='object'||Array.isArray(m))return null;
   const at=Object.entries(m.at??{}).filter(([id,p])=>/^[\w-]{1,100}$/.test(id)&&Number.isFinite(p?.x)&&Number.isFinite(p?.y)).slice(0,40).map(([id,p])=>[id,{x:num(p.x,-20,20,0),y:num(p.y,-6,9.2,0)}]);
-  return {...(named(m.view)?{view:m.view}:{}),...(num(m.x,-15,15,0)?{x:num(m.x,-15,15,0)}:{}),...(num(m.y,-10,10,0)?{y:num(m.y,-10,10,0)}:{}),...(num(m.zoom,.5,4,1)!==1?{zoom:num(m.zoom,.5,4,1)}:{}),...(at.length?{at:Object.fromEntries(at)}:{})};
+  const sit=Object.entries(m.sit??{}).filter(([id,s])=>/^[\w-]{1,100}$/.test(id)&&(named(s?.seat)||Number.isFinite(s?.size))).slice(0,12).map(([id,s])=>[id,{...(named(s.seat)?{seat:s.seat,n:Math.round(num(s.n,0,5,0))}:{}),...(faces.includes(s.face)?{face:s.face}:{}),...(Number.isFinite(s.size)&&s.size!==1?{size:num(s.size,.7,1.3,1)}:{})}]);
+  return {...(named(m.view)?{view:m.view}:{}),...(num(m.x,-15,15,0)?{x:num(m.x,-15,15,0)}:{}),...(num(m.y,-10,10,0)?{y:num(m.y,-10,10,0)}:{}),...(num(m.zoom,.5,4,1)!==1?{zoom:num(m.zoom,.5,4,1)}:{}),...(at.length?{at:Object.fromEntries(at)}:{}),...(sit.length?{sit:Object.fromEntries(sit)}:{}),...(m.keep===true?{keep:true}:{})};
 }
 /** The view a shot asks for, or null: without the option, and when that view is no longer there, the shot is drawn as it always was. */
 export function viewOf(stage,designs){
   const asked=stage?.matchView;if(!asked)return null;
   const views=designs?.models?.find(m=>m.id===stage.place)?.views??[];
-  return (asked.view?views.find(v=>v.id===asked.view):views[0])??null;
+  const view=(asked.view?views.find(v=>v.id===asked.view):views[0])??null;return view&&withChairs(stage,fitted(view));
+}
+/** The view with people as large as its seats ask for: the same everywhere in it, sitting or standing. */
+const sizes=new WeakMap();
+export function fitted(view){
+  const size=useOf(view).people?.size;if(!size||size===view.people)return view;
+  if(!sizes.has(view))sizes.set(view,{...view,people:size,use:useOf(view)});return sizes.get(view);
 }
 export const around=item=>{const b=item.shapes.map(boxOf);return [0,1,2,3].map(i=>Math[i<2?'min':'max'](...b.map(x=>x[i])));};
 
@@ -72,6 +84,8 @@ export function bedsOf(stage,view){
   }
   return out;
 }
+/** Whether somebody ends up sitting in this shot. */
+const sitsIn=(stage,id)=>(stage.actions??[]).filter(a=>a.subject===id&&['sit','stand'].includes(a.kind)).some(a=>a.kind==='sit');
 const inside=(view,x,y)=>{const f=floorAt(view,y);return {x:Math.min(f.hi,Math.max(f.lo,x)),y:f.y};};
 
 /** Where each person belongs: by hand, else on the view's own places from left to right. Whoever touches another stays beside them.
@@ -84,22 +98,42 @@ export function standsOf(stage,view,seconds=0){
     for(const m of actions.filter(m=>m.subject===a.id&&['walk','run'].includes(m.kind)&&Number.isFinite(m.targetX)).sort((p,q)=>p.start-q.start)){stay(m.start);x=m.targetX;since=m.start+m.duration;}
     stay(seconds);return best[1];
   };
-  const asleep=bedsOf(stage,view),people=actors.filter(a=>!riders.has(a.id)&&!asleep.has(a.id)).map(a=>({id:a.id,from:rest(a),sits:actions.some(m=>m.subject===a.id&&m.kind==='sit')})),group=new Map(people.map(p=>[p.id,p.id]));
+  const asleep=bedsOf(stage,view),sitters=actors.filter(a=>!riders.has(a.id)&&!asleep.has(a.id)&&sitsIn(stage,a.id)&&!(saved[a.id]&&!stage.matchView?.sit?.[a.id]?.seat)),seated=useOf(view).seats.length?assign(stage,view,sitters.map(a=>({id:a.id,child:(a.scale??1)<.85,from:rest(a)}))):{taken:new Map(),problems:[]};
+  const people=actors.filter(a=>!riders.has(a.id)&&!asleep.has(a.id)&&!seated.taken.has(a.id)).map(a=>({id:a.id,from:rest(a),sits:actions.some(m=>m.subject===a.id&&m.kind==='sit')})),group=new Map(people.map(p=>[p.id,p.id]));
   const root=id=>group.get(id)===id?id:root(group.get(id));
   for(const m of actions)if(['give','hug','holdhands','push'].includes(m.kind)&&group.has(m.subject)&&group.has(m.with))group.set(root(m.with),root(m.subject));
   const teams=[...new Set(people.map(p=>root(p.id)))].map(id=>{const all=people.filter(p=>root(p.id)===id);return {all,from:all.reduce((n,p)=>n+p.from,0)/all.length,sits:all.length===1&&all[0].sits&&!saved[all[0].id]};});
-  const out=new Map(),line=lineOf(view);
+  const out=new Map(),line=lineOf(view);out.problems=seated.problems;
+  // Whoever walks in or away is at the seat while they sit, so it is that place on the stage that lands on the seat.
+  const sitsAt=a=>{const start=Math.min(...actions.filter(m=>m.subject===a.id&&m.kind==='sit').map(m=>m.start));return actions.filter(m=>m.subject===a.id&&['walk','run'].includes(m.kind)&&Number.isFinite(m.targetX)&&m.start<start).sort((p,q)=>p.start-q.start).at(-1)?.targetX??a.x;};
+  for(const [id,p] of seated.taken)out.set(id,{x:p.x,y:p.floor,from:sitsAt(actors.find(a=>a.id===id)),seated:true,place:p});
   // Side by side in a picture, never with the first of the list always in front.
   const seat=(own,spots)=>{const chosen=spots.slice(0,own.length).sort((a,b)=>a.x-b.x);[...own].sort((a,b)=>a.from-b.from).forEach((team,i)=>{
     const f=floorAt(view,line),lo=Math.max(f.lo,-5*view.aspect)+.6,hi=Math.min(f.hi,5*view.aspect)-.6,spot=chosen[i]??{x:lo+(hi-lo)*(i+.5)/own.length,y:line};
     for(const p of team.all){const k=sizeAt(view,spot.y);out.set(p.id,{x:spot.x+(p.from-team.from)*k,y:spot.y,from:p.from,...(spot.sit&&p.sits?{seated:true}:{})});}
   });};
-  const chairs=view.spots.filter(s=>s.sit),sitting=teams.filter(t=>t.sits).slice(0,chairs.length);
+  const chairs=useOf(view).seats.length?[]:view.spots.filter(s=>s.sit),sitting=teams.filter(t=>t.sits).slice(0,chairs.length);
   seat(sitting,chairs);
   // Nobody is placed right in front of somebody who sits, or of the face of somebody in bed, while there is another place.
-  const used=chairs.slice(0,sitting.length),hides=s=>used.some(c=>c.y>s.y&&Math.abs(c.x-s.x)<sizeAt(view,s.y)+.5*sizeAt(view,c.y))||[...asleep.values()].some(b=>Math.abs(b.x-s.x)<sizeAt(view,s.y)+.6*b.k)?1:0;
-  seat(teams.filter(t=>!sitting.includes(t)),view.spots.filter(s=>!s.sit).sort((a,b)=>hides(a)-hides(b)));
+  const used=[...chairs.slice(0,sitting.length),...[...seated.taken.values()].map(p=>({x:p.x,y:p.floor}))],hides=s=>used.some(c=>c.y>s.y&&Math.abs(c.x-s.x)<sizeAt(view,s.y)+.5*sizeAt(view,c.y))||[...asleep.values()].some(b=>Math.abs(b.x-s.x)<sizeAt(view,s.y)+.6*b.k)?1:0;
+  const standing=teams.filter(t=>!sitting.includes(t)),named=view.spots.filter(s=>!s.sit),clear=named.filter(s=>!hides(s));
+  seat(standing,used.length&&standing.length>clear.length?roomFor(view,standing.length,named,used):named.sort((a,b)=>hides(a)-hides(b)));
   for(const p of people)if(saved[p.id]){const {x,y}=saved[p.id],chair=p.sits&&chairs.some(s=>Math.hypot(s.x-x,s.y-y)<.6);out.set(p.id,{x,y,from:p.from,...(chair?{seated:true}:{})});}
+  return out;
+}
+/** Tells whether somebody can stand here: on the floor and not in the furniture. */
+export function freeFloor(view){
+  const // People stand on mats and boards.
+  things=view.items.filter(i=>i.on==='floor'&&!/\b(floor|mat|rug|carpet|banig|sahig|yard)\b/i.test(i.name)).map(i=>({base:i.base,box:around(i)})).filter(i=>i.base<i.box[3]-.3),half=5*view.aspect;
+  return (x,y,room=.35)=>{const f=floorAt(view,y),k=sizeAt(view,y);return Math.abs(f.y-y)<=.01&&x>=Math.max(f.lo,-half)+.6*k&&x<=Math.min(f.hi,half)-.6*k&&!things.some(({base,box:[a,b,c]})=>x>a-room*k&&x<c+room*k&&y>b-.1&&y<Math.max(base,b+.35*(c-a)));};
+}
+/** Places for more people than the view names: on free floor, beside the furniture or behind it, each where the faces of the others stay in sight. */
+function roomFor(view,count,named,used){
+  const free=freeFloor(view),half=5*view.aspect,spots=[...named],out=[];
+  for(let y=lineOf(view)-.5;y<view.eye-1;y+=.15){const f=floorAt(view,y),k=sizeAt(view,y);if(f.y<y-.01)break;for(let x=Math.max(f.lo,-half)+.6*k;x<=Math.min(f.hi,half)-.6*k;x+=.15)if(free(x,y))spots.push({x,y});}
+  // About as far away as those who sit, so everybody has one size.
+  const crowd=used.map(u=>({...u,sits:true})),like=used.reduce((n,u)=>n+sizeAt(view,u.y),0)/used.length,score=s=>{const k=sizeAt(view,s.y);return (s.id?.2:0)-1.5*Math.abs(k-like)-crowd.reduce((n,o)=>n+(o.sits&&s.y<o.y?6:4)*Math.max(0,1.25-2*Math.abs(s.x-o.x)/(k+sizeAt(view,o.y))),0);};
+  while(out.length<count&&spots.length){const best=spots.reduce((a,b)=>score(b)>score(a)+1e-9?b:a);out.push(best);crowd.push(best);spots.splice(spots.indexOf(best),1);}
   return out;
 }
 /** Where people stand when the view names no more places. */
@@ -129,4 +163,7 @@ const across=(view,x)=>x<-view.aspect*5/3?'left':x>view.aspect*5/3?'right':'midd
 /** The view in words and few numbers, for whoever plans the shots. */
 export const describeView=view=>({id:view.id,name:view.name,wallsSeen:view.walls.map(w=>w.side),
   layout:view.items.map(i=>{const b=around(i);return {name:i.name,where:i.on==='floor'?(i.base<2?'foreground ':i.base<3.6?'middle ':'back ')+across(view,(b[0]+b[2])/2):i.on+(i.on==='ceiling'?'':' wall, ')+(i.on==='ceiling'?'':across(view,(b[0]+b[2])/2)),...(i.kind==='furniture'||i.kind==='decor'?{}:{kind:i.kind})};}),
-  spots:view.spots.map(s=>({id:s.id,name:s.name,...(s.sit?{sit:true}:{})}))});
+  spots:view.spots.filter(s=>!s.sit||!useOf(view).seats.length).map(s=>({id:s.id,name:s.name,...(s.sit?{sit:true}:{})})),...describeUse(useOf(view))});
+/** Only what is certain or approved is offered to a plan. */
+const describeUse=use=>{const seats=use.seats.filter(usable),things=use.things.filter(usable);return {
+  ...(seats.length?{seats:seats.map(s=>({id:s.id,name:s.name,holds:s.capacity}))}:{}),...(things.length?{things:things.map(t=>({id:t.id,name:t.name,on:use.tables.find(q=>q.id===t.on)?.name,...(t.moves?{canBeLifted:true}:{})}))}:{})};};

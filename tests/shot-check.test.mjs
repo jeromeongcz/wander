@@ -2,7 +2,11 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import {openFrames} from './helpers/stick-frames.mjs';
-import {planFindings,rate,isMust,checkSignature} from '../app/shared/shot-check.ts';
+import {planFindings,rate,isMust,checkSignature,reframes} from '../app/shared/shot-check.ts';
+import {cleanDesigns} from '../app/shared/stick/designs.mjs';
+import {useFor} from '../app/shared/stick/furnish.mjs';
+import {firstReady,readyLooks} from '../app/shared/stick/ready-looks.mjs';
+import {room,stool} from './helpers/dining-room.mjs';
 
 const look={type:'human',skin:'#a5673f'},box=(x1,y1,x2,y2,color)=>({type:'rect',points:[x1,y1,x2,y2],color});
 const models=[{id:'wall',name:'Tall screen',category:'prop',shapes:[box(-1.6,0,1.6,5.4,'#3355aa')]},{id:'void',name:'Dark place',category:'environment',shapes:[box(-30,-10,30,30,'#000000')]}];
@@ -51,4 +55,19 @@ test('the plan’s own faults are listed with where they are',()=>{
   const clean={...sheet,placements:[]};assert.deepEqual(planFindings(clean,[]).filter(f=>f.line==='music'),[],'no music is fine');
   assert.notEqual(checkSignature(sheet),checkSignature(clean));assert.equal(checkSignature(sheet),checkSignature(structuredClone(sheet)));
   const approvedNow={...sheet,stickDesigns:{...sheet.stickDesigns,approved:{a:'1'}},approvals:{shots:sheet.approvals.shots.map(q=>({...q,approved:true}))}};assert.equal(checkSignature(approvedNow),checkSignature(sheet),'approving does not undo the check');
+});
+test('somebody seen from behind goes to the side of the group before the framing is changed',()=>{
+  const stage={camera:'static',actions:[],actors:[{id:'a',x:-2},{id:'b',x:2},{id:'c',x:.5,view:'back'}]};
+  assert.deepEqual(reframes(stage,'a')[0].actors.map(a=>a.x),[-2,2,3.8]);assert.equal(reframes(stage,'c').length,3,'whoever the shot is about stays');assert.equal(stage.actors[2].x,.5);
+});
+test('the drawn picture says who hides whose face while they speak, and Wander arranges the people first',async()=>{
+  const seats=['front','behind'],[place]=cleanDesigns({models:[{id:'place-dining',name:'Dining',category:'object',shapes:[{type:'rect',color:'#86b4cc',points:[-20,0,20,18]}],parts:[],seats:[],views:[{...room,items:[...room.items,stool('front',0,1.4,1.2,.3)]}]}]}).models,v=place.views[0];
+  const view={...v,use:useFor(v,{...v.use,seats:v.use.seats.map(s=>seats.includes(s.item)?{...s,state:'approved'}:s)})},id=item=>view.use.seats.find(s=>s.item===item).id,look=n=>firstReady+readyLooks.findIndex(l=>l.name===n&&l.sheet==='Storybook characters');
+  const shot=keep=>({id:'s',seconds:8,start:0,end:8,layers:[],effects:[],audio:[],cues:[],camera:{pan:0,tilt:0,zoom:0,shake:0,focus:0,start:0,end:8},stick:{style:'Storybook Cartoon 3D',world3d:null,speech:[{speakerId:'mom',start:1,duration:3}],designs:{characters:[],models:[{...place,views:[view]}],movements:[],effects:[],approved:{},looks:{dad:look('Father'),mom:look('Mother')},cast:['dad','mom']},
+    stage:{environment:'room',place:'place-dining',effect:'none',camera:'static',props:[],actors:['dad','mom'].map((id,i)=>({id,x:i*2,face:1,color:'#d5a64e'})),actions:['dad','mom'].map(subject=>({subject,kind:'sit',start:0,duration:.5})),matchView:{view:view.id,keep,sit:{dad:{seat:id('front'),n:0},mom:{seat:id('behind'),n:0}}}}}});
+  const f=await openFrames({extra:"import * as Q from './app/client/scene-production/shot-quality.ts';window.__q=s=>Q.pictureFindings(s,'9:16',id=>({dad:'Father',mom:'Mother'})[id]??id).findings.filter(q=>q.line==='covered').map(q=>q.text);"});
+  try{
+    assert.deepEqual(await f.evaluate(s=>window.__q(s),shot(true)),['Father hides Mother’s face while they speak.']);
+    assert.deepEqual(await f.evaluate(s=>window.__q(s),shot(false)),[]);
+  }finally{await f.close();}
 });

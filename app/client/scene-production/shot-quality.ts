@@ -7,6 +7,8 @@ import type {StickData} from '../../shared/stick/draw.ts';
 import {faceBox,facesOnScreen} from '../../shared/stick/faces.mjs';
 import {framedView} from '../../shared/stick/view.mjs';
 import {cutOff,frameOf,viewOf} from '../../shared/stick/views.mjs';
+import {sayProblems} from '../../shared/stick/seating.mjs';
+import {HIDDEN,blockersOf,mattersOf} from '../../shared/stick/compose.mjs';
 import {captionLookAt,drawCaptionAt,resolveCaptionLook} from '../../shared/caption-look.ts';
 import {quickPart,type TimedCue} from '../../shared/caption-words.ts';
 import type {Finding} from '../../shared/shot-check.ts';
@@ -55,7 +57,9 @@ export function pictureFindings(shot:DrawnShot,format:string,nameOf:(id:string)=
   const speakers=(stick?.speech??[]) as {speakerId?:string}[];
   const actors=stage?.actors??[],main=actors.find(a=>a.id===stage?.focus)??actors.find(a=>speakers.some(s=>s.speakerId===a.id))??actors[0];
   let dark=0,blank=0,looked=0,seen=0,most=0;const hidden=new Map<string,number>(),words=new Map<string,number>(),visible=new Map<string,number>();
-  const times=moments(shot.seconds);
+  // The opening, the middle and the end, and while each line is spoken.
+  const said=(stick?.speech??[]) as {speakerId?:string;start:number;duration:number}[],talking=(id:string,t:number)=>said.some(s=>s.speakerId===id&&t>=s.start&&t<=s.start+s.duration),talks=new Map<string,[number,number]>(),blocked=new Map<string,string>(),goods=new Map<string,number>();
+  const times=[...new Set([Math.min(.7,shot.seconds*.45),...moments(shot.seconds),...said.filter(s=>actors.some(a=>a.id===s.speakerId)).slice(0,4).map(s=>Math.min(shot.seconds-.05,s.start+s.duration/2))])].sort((a,b)=>a-b);
   for(const t of times){
     drawSequence(full,w,h,shot as never,new Map(),t);
     const {mean,spread}=brightness(full,w,h);facts.push({t,mean,spread});
@@ -64,29 +68,44 @@ export function pictureFindings(shot:DrawnShot,format:string,nameOf:(id:string)=
     if(!flat||!main||(stage?.inserts??[]).some(o=>phase(o as never,t)>0))continue;
     looked++;
     const built=buildStage(stick!.stage,stick!.designs,stick!.style,t,shot.seconds,stick!.speech,w,h,false,true),view=framedView(built.view,shot.camera,t,w,h),rich=isPainted(stick!.style);
-    let all:CanvasRenderingContext2D|null=null,captions:CanvasRenderingContext2D|null=null;
+    const by=built.things?blockersOf(built):null;let all:CanvasRenderingContext2D|null=null,captions:CanvasRenderingContext2D|null=null;
     for(const face of built.faces){
       const {cx,cy,rx,ry}=faceBox(face,view,w,h);
       const inside=cx-rx>=-2&&cx+rx<=w+2&&cy-ry>=-2&&cy+ry<=h+2;
       if(face.id===main.id&&inside)seen++;
-      if(!inside||actors.find(a=>a.id===face.id)?.view==='back')continue;
+      if(!inside||face.back||actors.find(a=>a.id===face.id)?.view==='back')continue;
       visible.set(face.id,(visible.get(face.id)??0)+1);
       const x=clamp(cx-rx,w-1),y=clamp(cy-ry,h-1),bw=Math.max(1,clamp(cx+rx,w)-x),bh=Math.max(1,clamp(cy+ry,h)-y);
       if(!all){all=surface(w,h);paintNodes(all,w,h,{...view,background:undefined},built.nodes,rich);}
       const alone=surface(w,h);paintNodes(alone,w,h,{...view,background:undefined},face.nodes(),rich);
       const a=all.getImageData(x,y,bw,bh).data,b=alone.getImageData(x,y,bw,bh).data;let own=0,changed=0;
       for(let i=0;i<b.length;i+=4){if(b[i+3]!<220)continue;own++;if(Math.abs(a[i]!-b[i]!)+Math.abs(a[i+1]!-b[i+1]!)+Math.abs(a[i+2]!-b[i+2]!)>60)changed++;}
-      const share=own?changed/own:0;most=Math.max(most,share);if(share>.35)hidden.set(face.id,(hidden.get(face.id)??0)+1);
+      const share=own?changed/own:0;most=Math.max(most,share);if(share>HIDDEN.face){hidden.set(face.id,(hidden.get(face.id)??0)+1);if(by?.has(face.id))blocked.set(face.id,by.get(face.id)!);}
+      if(talking(face.id,t)){const [n,all]=talks.get(face.id)??[0,0];talks.set(face.id,[n+(share>HIDDEN.face?1:0),all+1]);}
       if(!captions){captions=surface(w,h);drawCaptionAt(captions,w,h,shot.cues as TimedCue[],t,captionLookAt(shot.captionLook??resolveCaptionLook([]),shot as never,t));}
       const c=captions.getImageData(x,y,bw,bh).data;let ink=0;for(let i=3;i<c.length;i+=4)if(c[i]!>60)ink++;
       const text=ink/(c.length/4);if(text>.15)words.set(face.id,(words.get(face.id)??0)+1);
       facts.push({t,face:nameOf(face.id),share:+share.toFixed(2),text:+text.toFixed(2)});
     }
+    // The food they share and the things they use have to be seen as well.
+    for(const thing of built.things?mattersOf(built,stage as never):[]){
+      const [x1,y1,x2,y2]=thing.box,at=(u:number,v:number)=>[w/2+(u-view.x)*view.zoom,h/2-(v-view.y)*view.zoom],[a,b]=at(x1!,y2!),[c,d]=at(x2!,y1!),x=clamp(a!,w-1),y=clamp(b!,h-1),bw=Math.max(1,clamp(c!,w)-x),bh=Math.max(1,clamp(d!,h)-y);
+      if(!all){all=surface(w,h);paintNodes(all,w,h,{...view,background:undefined},built.nodes,rich);}
+      const alone=surface(w,h);paintNodes(alone,w,h,{...view,background:undefined},thing.nodes(),rich);
+      const p=all.getImageData(x,y,bw,bh).data,q=alone.getImageData(x,y,bw,bh).data;let own=0,changed=0;
+      for(let i=0;i<q.length;i+=4){if(q[i+3]!<220)continue;own++;if(Math.abs(p[i]!-q[i]!)+Math.abs(p[i+1]!-q[i+1]!)+Math.abs(p[i+2]!-q[i+2]!)>60)changed++;}
+      const share=own?changed/own:0;facts.push({t,thing:thing.name,share:+share.toFixed(2)});
+      if(share>HIDDEN.meal){goods.set(thing.name,(goods.get(thing.name)??0)+1);if(by?.has(thing.id))blocked.set(thing.name,by.get(thing.id)!);}
+    }
   }
   if(blank>=times.length/2)add('visible','The picture is blank for much of the shot.');else if(dark>=times.length/2)add('visible','The picture is too dark to see.');
   if(looked&&!seen)add('framed',`${nameOf(main!.id)}’s face is never fully in the picture.`);
   // Passing in front of someone for a moment is fine; staying there is not.
-  for(const [id,n] of hidden)if(n>=2&&n>=visible.get(id)!/2)add('covered',`${nameOf(id)}’s face is behind something.`);
+  for(const [id,n] of hidden){
+    const [bad,spoken]=talks.get(id)??[0,0],speaks=bad>0&&bad>=spoken/2;
+    if(speaks||n>=2&&n>=visible.get(id)!/2)add('covered',blocked.has(id)?`${nameOf(blocked.get(id)!)} hides ${nameOf(id)}’s face${speaks?' while they speak':''}.`:`${nameOf(id)}’s face is behind something${speaks?' while they speak':''}.`);
+  }
+  for(const [name,n] of goods)if(n>=2&&n>=looked/2)add('covered',`${blocked.has(name)?nameOf(blocked.get(name)!)+' hides':'Something hides'} “${name}”.`);
   for(const [id,n] of words)if(n>=2&&n>=visible.get(id)!/2)add('covered',`Captions cover ${nameOf(id)}’s face.`,'Captions');
   return {findings:out,facts,faces:flat,main:main?.id,seen:looked?seen/looked:0,hidden:most};
 }
@@ -94,7 +113,9 @@ export function pictureFindings(shot:DrawnShot,format:string,nameOf:(id:string)=
 export function framingFindings(shot:DrawnShot,format:string,nameOf:(id:string)=>string,opens:boolean):VideoFinding[]{
   const stick=shot.stick,stage=stick?.stage as Stage|undefined,out:VideoFinding[]=[];if(!stick||!stage)return out;
   const view=viewOf(stick.stage,stick.designs),matched=!!view,shape=format==='9:16'?9/16:format==='1:1'?1:16/9;
-  if(view){const lost=cutOff(view,frameOf(view,shape,stick.stage.matchView as object));if(lost.length)out.push({line:'place',shotId:shot.id,text:`The framing leaves out part of the reference: ${lost.join(', ')}.`});}
+  if(view){const lost=cutOff(view,frameOf(view,shape,stick.stage.matchView as object));if(lost.length)out.push({line:'place',shotId:shot.id,text:`The framing leaves out part of the reference: ${lost.join(', ')}.`});
+    // Who hides whom is measured in the drawn picture instead.
+    for(const text of sayProblems(buildStage(stick.stage,stick.designs,stick.style,shot.seconds/2,shot.seconds,stick.speech,900,1600,false,'problems').filter(q=>q.kind!=='hides'),nameOf))out.push({line:'action',shotId:shot.id,text});}
   if(!stage.actors?.length)return out;
   const [w,h]=format==='9:16'?[270,480]:format==='1:1'?[360,360]:[480,270],faces=(t:number)=>facesOnScreen(stick,shot.seconds,t,w,h,shot.camera),card=(t:number)=>(stage.inserts??[]).some(o=>phase(o as never,t)>0);
   const heard=new Map<string,[number,number]>();

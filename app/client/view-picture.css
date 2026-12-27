@@ -21,3 +21,13 @@
 @media(min-width:900px){.place-views.editing{grid-template-columns:minmax(0,460px) minmax(0,1fr);align-items:start}}
 .place-views-side{display:grid;gap:12px;grid-template-columns:minmax(0,1fr)}
 .place-views :is(select,input){min-width:0;max-width:100%}
+.view-mark{fill:rgba(61,220,132,.22);stroke:#3ddc84;stroke-width:.05;stroke-linejoin:round;cursor:pointer}
+.view-mark.check{fill:rgba(255,183,38,.25);stroke:#ffb726;stroke-dasharray:.16 .1}
+.view-mark.rejected{fill:rgba(255,90,90,.1);stroke:#ff6b6b;stroke-width:.03;stroke-dasharray:.05 .08}
+.view-mark.front{fill:rgba(124,212,255,.25);stroke:#7cd4ff}
+.view-mark.active{stroke-width:.09}
+.view-pin.check circle{fill:#ffb726}
+.view-pin.off circle{fill:#ff8f8f}
+.place-views .use-state{margin:0;padding:8px 10px;border-radius:8px;border-inline-start:4px solid #3ddc84;background:rgba(127,127,127,.12)}
+.place-views .use-state.check{border-color:#ffb726}
+.place-views .use-state.rejected{border-color:#ff6b6b}

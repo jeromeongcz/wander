@@ -12,7 +12,7 @@ const SKIN='#f29f54',SHOE='#5a3826';
  * `lower` trousers, shorts or skirt. `bare` and `pants` are the half widths of the knee and the ankle for legs dressed the other way. */
 export const FAMILY={
   father:{who:'father',garment:'shirt',sleeve:'rolled',lower:'trousers',crown:1075.8,chin:875,neckTop:895,neck:842,shoulder:788,waist:512,hip:470,knee:255,ankle:60,
-    x:{shoulder:114,hip:61},arm:[172,140],spread:[10.5,3],r:{shoulder:37,elbow:29,wrist:18.9,hip:60,knee:52,ankle:26},bare:[38,26],pants:[52,52],hand:.9,foot:1,cuffed:[98,48,36],top:'#7d7f8c',low:'#4a3020',cuff:'#aba199',skin:SKIN,shoe:SHOE},
+    x:{shoulder:126,hip:61},armhole:.56,arm:[172,140],spread:[10.5,3],r:{shoulder:35,elbow:29,wrist:18.9,hip:60,knee:52,ankle:26},bare:[38,26],pants:[52,52],hand:.9,foot:1,cuffed:[98,48,36],top:'#7d7f8c',low:'#4a3020',cuff:'#aba199',skin:SKIN,shoe:SHOE},
   mother:{who:'mother',garment:'slit',sleeve:'short',lower:'skirt',crown:1005,chin:810,neckTop:828,neck:786,shoulder:728,waist:545,hip:490,knee:270,ankle:51,
     x:{shoulder:74,hip:45},arm:[148,122],spread:[11,1],r:{shoulder:27,elbow:20.5,wrist:14.7,hip:45,knee:31,ankle:22},bare:[31,22],pants:[38,36],hand:.7,foot:.85,cuffed:[82,35.5,27],top:'#7f7d3c',low:'#7a3f2a',skin:SKIN,shoe:SHOE},
   child:{who:'child',garment:'round',sleeve:'short',lower:'shorts',crown:838.8,chin:642,neckTop:657,neck:624,shoulder:575,waist:392,hip:340,knee:205,ankle:48,
@@ -73,11 +73,11 @@ export function torso(p,view){
     const front=collar?col('L-40 832 L0 792 L40 832 L50 868'):p.garment==='slit'?fit(46,788)('C-42 762 -24 748 -9 744 L0 718 L9 744 C24 748 42 762 46 788'):fit(32,630)('C-24 602 24 602 32 630'),neck=behind?`Q0 ${H-(who==='father'?30:who==='mother'?20:16)} ${X} ${H}`:front;
     // Six points of the line and its round end, and the point it leaves towards the armpit by.
     const own=p.shoulders?.(X,H),top=own?`${own.slice(0,6).join(' ')} C ${own.slice(6,12).join(' ')}`:slope(X,H,s,h,r),off=d=>own?own.slice(12).join(' '):`${s+r} ${h-d}`;
-    const [q,sag]=who==='father'?[`${X} ${H} C ${top} C ${off(24)} 122 762 112 742 C 106 690 104 640 106 600 C 108 556 118 524 120 494`,-14]
+    const [q,sag]=who==='father'?[`${X} ${H} C ${top} C ${own?`${off(24)} 122 762`:`${s+r} ${h-14} ${s+10} ${h-20}`} 112 742 C 106 690 104 640 106 600 C 108 556 118 524 120 494`,-14]
       :who==='mother'?[`${X} ${H} C ${top} C ${off(18)} 82 706 76 692 C 74 670 69 630 70 594 C 72 556 88 544 91 516`,-9]
       :[`${X} ${H} C ${top} C ${off(16)} 78 552 72 538 C 72 520 74 480 76 450 C 78 420 82 400 84 368`,-9];
     // The ball of the shoulder lies under the arm: it shows only when the arm goes up.
-    if(!own)out.push([-1,1].map(q=>E(q*s,p.waist-h,r,r,c,INK,W)));
+    if(!own)out.push([-1,1].map(q=>{const x=q*s,v=p.waist-h,k=.5523*r,low=p.armhole?r*.6:r,b=.5523*low;return P(`M${n(x-r)} ${v} C${n(x-r)} ${n(v-k)} ${n(x-k)} ${n(v-r)} ${x} ${n(v-r)} C${n(x+k)} ${n(v-r)} ${n(x+r)} ${n(v-k)} ${n(x+r)} ${v} C${n(x+r)} ${n(v+b)} ${n(x+k)} ${n(v+low)} ${x} ${n(v+low)} C${n(x-k)} ${n(v+low)} ${n(x-r)} ${n(v+b)} ${n(x-r)} ${v} Z`,c,INK,W);}));
     const b=both(q,{neck,rest:([x,y])=>`Q0 ${y+sag} ${-x} ${y}`}),d=A(b.d),y=v=>p.waist-v;
     const F=(x1,y1,x2,y2,w,o)=>fold(c,x1,y(y1),x2,y(y2),w,o),hem=(v,x)=>crease(A(`M${-x} ${v+9} Q0 ${v+sag+9} ${x} ${v+9}`),c,1.9,.65);
     const folds=who==='father'?[F(-112,735,-40,700,13,.26),F(112,728,44,690,13,.3),F(-106,590,-50,560,15,.26),F(106,600,34,560,16,.3),F(-118,540,-64,512,12,.26),F(118,534,60,504,13,.26),hem(494,122)]
@@ -168,9 +168,12 @@ export function pelvis(p,view){
   return [form(d,c,{folds:[fold(c,f*-v,y(h+4),f*-6,y(h-22),9,.28)]})];
 }
 /** The hand of the owner's sheets hanging loose, thumb towards +x. */
-export function hand(p,turn){
-  const q=d=>map(d,(x,y)=>[turn*x*p.hand,y*p.hand]),S=p.skin,edge=q('M21 0 C23 14 34 20 40 32 C46 44 50 52 54 64 C57 76 48 81 41 73 C35 66 31 56 28 46 C30 60 32 78 32 90 C32 102 19 102 18 93 C17 108 2 108 2 96 C0 102 -13 102 -14 88 C-17 90 -30 88 -30 76 C-31 60 -32 46 -30 34 C-27 22 -21 12 -21 0'),r=21*p.hand-W/2+.5,cap=Array.from({length:13},(_,i)=>`${n(-turn*r*Math.cos(Math.PI*i/12))} ${n(-r*Math.sin(Math.PI*i/12))}`).join(' L'),d=`${edge} L${cap} Z`;
-  return [P(edge,undefined,INK,W),P(d,S),{clip:d,g:[{m:[1,0,0,1,-3,-3],g:[P(edge,undefined,blend(S,'#a0461a',.6),9,.26)]},{m:[1,0,0,1,2,2],g:[P(edge,undefined,light(S,.45),4,.5)]}]},P(q('M18 93 C17 80 16 70 14 60 M2 96 C1 82 0 70 -1 60 M-14 88 C-15 76 -15 68 -15 60'),undefined,INK,2.9),P(edge,undefined,INK,W)];
+export const hand=(p,turn)=>hanging(p,turn,'M21 0 C23 14 34 20 40 32 C46 44 50 52 54 64 C57 76 48 81 41 73 C35 66 31 56 28 46 C30 60 32 78 32 90 C32 102 19 102 18 93 C17 108 2 108 2 96 C0 102 -13 102 -14 88 C-17 90 -30 88 -30 76 C-31 60 -32 46 -30 34 C-27 22 -21 12 -21 0','M18 93 C17 80 16 70 14 60 M2 96 C1 82 0 70 -1 60 M-14 88 C-15 76 -15 68 -15 60');
+/** The same hand at rest on a thigh or a table: the fingers together, the thumb along them. */
+export const restingHand=(p,turn)=>hanging(p,turn,'M21 0 C24 14 31 22 33 36 C35 48 35 58 31 65 C28 71 24 70 22 64 C26 74 27 85 26 94 C25 104 13 105 11 97 C10 107 -4 108 -5 98 C-7 106 -18 105 -19 94 C-22 98 -31 93 -30 82 C-32 64 -31 48 -29 34 C-26 22 -21 12 -21 0','M11 97 C10 86 9 77 8 68 M-5 98 C-6 87 -6 78 -6 69 M-19 94 C-20 84 -19 76 -18 68 M22 64 C21 55 19 49 15 44');
+function hanging(p,turn,outline,lines){
+  const q=d=>map(d,(x,y)=>[turn*x*p.hand,y*p.hand]),S=p.skin,edge=q(outline),r=21*p.hand-W/2+.5,cap=Array.from({length:13},(_,i)=>`${n(-turn*r*Math.cos(Math.PI*i/12))} ${n(-r*Math.sin(Math.PI*i/12))}`).join(' L'),d=`${edge} L${cap} Z`;
+  return [P(edge,undefined,INK,W),P(d,S),{clip:d,g:[{m:[1,0,0,1,-3,-3],g:[P(edge,undefined,blend(S,'#a0461a',.6),9,.26)]},{m:[1,0,0,1,2,2],g:[P(edge,undefined,light(S,.45),4,.5)]}]},P(q(lines),undefined,INK,2.9),P(edge,undefined,INK,W)];
 }
 /** A closed shoe with a light sole: laced from the front and the side, plain from behind. */
 function shoe(p,view,s){
@@ -243,20 +246,23 @@ export function skirt(p,view,variant,reshape=q=>q){
   return [{m:[n(k),0,0,n(k),0,0],g:form(`${waist[0]} C112 90 116 140 118 176 Q92 188 66 182 Q30 194 0 180 Q-34 194 -70 182 Q-94 188 -118 176 C-116 140 -112 90 -106 30 ${waist[1]}`,c,{folds:[P('M-96 24 Q-48 58 0 34 Q48 58 96 24 L98 50 Q48 80 0 56 Q-48 80 -98 50 Z',dark(c,.5),undefined,0,.3),crease('M-92 20 Q-48 52 -6 30 M92 20 Q48 52 6 30',c,2.6,.7),crease('M-60 50 C-66 100 -68 140 -70 180 M-6 50 C-4 100 -2 140 0 178 M56 50 C62 100 66 140 66 180',c,2.6,.7)]})}];
 }
 /** One arm part. `s` is the side of the picture, `near` says whether it is seen from outside against the body. The lengths are those of the person unless a pose needs others. */
-export function armParts(p,view,s,[up,fore]=p.arm){
-  // From the front the shoulder runs on into the sleeve; only the seam up from the armpit shows.
-  const seam=len=>{const u=-s*r;return !side&&P(`M${n(u)} ${n(len*.36)} L${n(u)} 0 C${n(u)} ${n(-r*.4)} ${n(u*.86)} ${n(-r*.66)} ${n(u*.62)} ${n(-r*.79)}`,undefined,INK,3.4);};
+/** `lift` is 0 for a hanging arm and 1 for one held out from the shoulder. */
+export function armParts(p,view,s,[up,fore]=p.arm,lift=0){
+  // The sleeve is cut to the armhole: on its inner side it is narrower, most of all at the top, so it hangs beside the chest and what is on it.
+  const hole=p.armhole??1,cap=mix(hole<1?.74:1,.2,lift),slim=view==='left'||view==='right'?1:hole,inside=(q,w,t=0)=>{const v=hole<1?hole+.18*t:1;return slim===hole?q*s<0?w*v:w:w*(1+v)/2;};
+  // From the front the shoulder runs on into the sleeve; only the seam up from the armpit shows. The higher the arm, the further it goes round the armhole, and the sleeve ends there instead of on the chest.
+  const seam=len=>{const u=-s*r*slim,m=(u+s*r)/2,to=mix(.29,1,lift)*Math.PI,arc=Array.from({length:13},(_,i)=>`${n(m+(u-m)*Math.cos(to*i/12))} ${n(-Math.abs(u-m)*cap*Math.sin(to*i/12))}`);return !side&&P(`M${n(-s*inside(-s,r+(hole<1?1.4:0),.36))} ${n(len*.36)} L${arc.join(' L')}`,undefined,INK,3.4);};
   const who=p.who,side=view==='left'||view==='right',f=view==='left'?-1:1,{shoulder:r,elbow:e,wrist:w}=p.r,c=p.top,pattern=p.pattern,thumb=side?f:-s,S=p.skin,rings=side?4.4:0,skinFold=blend(S,'#8a3512',.55),ends=s<0||side,rolled=p.sleeve==='rolled';
   if(p.sleeve==='long'){
     const q=mix(r,e+5,.9),z=w+5.5,at=v=>v*fore/(who==='father'?140:122);
-    return {upper:[limb({len:up,left:[[0,r],[.5,mix(r,q,.4)],[1,q]],right:[[0,r],[.5,mix(r,q,.4)],[1,q]],color:c,pattern,cloth:true,ring:rings,inkFrom:ends?[0,side?0:.3]:[.3,0],folds:[fold(c,-r,up*.42,6,up*.3,10,.28),fold(c,r,up*.6,-8,up*.48,11,.3),fold(c,-r,up*.86,2,up*.78,8,.26)]}).items,seam(up)],
+    return {upper:[limb({len:up,left:[[0,inside(-1,r)],[.5,mix(inside(-1,r),q,.4)],[1,q]],right:[[0,inside(1,r)],[.5,mix(inside(1,r),q,.4)],[1,q]],color:c,pattern,cloth:true,cap,ring:rings,inkFrom:ends?[0,side?0:.3]:[.3,0],folds:[fold(c,-r,up*.42,6,up*.3,10,.28),fold(c,r,up*.6,-8,up*.48,11,.3),fold(c,-r,up*.86,2,up*.78,8,.26)]}).items,seam(up)],
       forearm:limb({len:fore-5,left:[[0,q-1],[.6,mix(q,z,.6)],[1,z]],right:[[0,q-1],[.6,mix(q,z,.6)],[1,z]],color:c,pattern,cloth:true,end:4,folds:[fold(c,-q,at(40),5,at(28),9,.28),fold(c,q,at(76),-5,at(66),8,.28),crease(`M${-z-3} ${fore-20} Q0 ${fore-12} ${z+3} ${fore-20}`,c,2.4,.8)]}).items,hand:hand(p,thumb),cloth:true};
   }
   const forearm=limb({len:fore,left:[[0,e],[.3,e+(who==='father'?3.5:1.8)],[1,w]],right:[[0,e],[.34,e+(who==='father'?1.5:.6)],[1,w]],color:S,ring:rolled?W:0}).items;
   let upper;
   if(rolled){
-    const k=r/40,a=v=>v*k,sleeve=limb({len:up-a(22),left:[[0,r],[.5,r+2],[1,r+3]],right:[[0,r],[.5,r+2],[1,r+3]],color:c,pattern,cloth:true,end:4,ring:rings,inkFrom:ends?[0,side?0:.2]:[.2,0],folds:[fold(c,-r,a(70),6,a(52),11,.28),fold(c,r,a(96),-8,a(78),12,.3),fold(c,-r,a(124),2,a(112),9,.26)]}).items;
-    const cuff=(r=>`M${-r-5} ${up-a(54)} C${-r-9} ${up-a(38)} ${-r-9} ${up-a(22)} ${-r-4} ${up-a(9)} Q0 ${up+a(4)} ${r+4} ${up-a(9)} C${r+9} ${up-a(22)} ${r+9} ${up-a(38)} ${r+5} ${up-a(54)} Q0 ${up-a(42)} ${-r-5} ${up-a(54)} Z`)(r+2);
+    const k=r/40,a=v=>v*k,sleeve=limb({len:up-a(22),left:[[0,inside(-1,r)],[.5,inside(-1,r+2,.5)],[1,inside(-1,r+4,1)]],right:[[0,inside(1,r)],[.5,inside(1,r+2,.5)],[1,inside(1,r+4,1)]],color:c,pattern,cloth:true,cap,end:4,ring:rings,inkFrom:ends?[0,side?0:.2]:[.2,0],folds:[fold(c,-r,a(70),6,a(52),11,.28),fold(c,r,a(96),-8,a(78),12,.3),fold(c,-r,a(124),2,a(112),9,.26)]}).items;
+    const cuff=((l,r)=>`M${-l-5} ${up-a(54)} C${-l-9} ${up-a(38)} ${-l-9} ${up-a(22)} ${-l-4} ${up-a(9)} Q0 ${up+a(4)} ${r+4} ${up-a(9)} C${r+9} ${up-a(22)} ${r+9} ${up-a(38)} ${r+5} ${up-a(54)} Q0 ${up-a(42)} ${-l-5} ${up-a(54)} Z`)(inside(-1,r+2,1),inside(1,r+2,1));
     upper=[sleeve,seam(up),form(cuff,p.cuff??blend(light(c,.4),'#c9a98a',.35),{gold:.6,soft:.26,folds:[crease(`M${-r} ${up-a(34)} Q-6 ${up-a(20)} ${r-8} ${up-a(28)} M${-r+14} ${up-a(22)} Q6 ${up-a(12)} ${r} ${up-a(20)} M${-r+4} ${up-a(44)} Q0 ${up-a(32)} ${r-16} ${up-a(40)}`,p.cuff??c,2.2,.6)]})];
   }else{
     const [len,outer,inner]=p.cuffed,h=(outer+inner)/2,z=len/84,b=Math.max(40,h+9),bare=limb({len:up,left:[[0,e+1],[.7,e+1.5],[1,e]],color:S,up:0,inkFrom:[.4,.4],folds:[P(`M${-b} ${len-6} L${b} ${len-6} L${b} ${len+9} Q0 ${len+18} ${-b} ${len+9} Z`,blend(S,'#8a3a12',.5),undefined,0,.6)]}).items;

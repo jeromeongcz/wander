@@ -15,6 +15,7 @@ import {fakePhotoSites} from './helpers/fake-photo-sites.mjs';
 import {stickAdapter,stickProject} from './helpers/stick-project.mjs';
 import {fakeRender} from './helpers/fake-render.mjs';
 import {chromePath,openFrames} from './helpers/stick-frames.mjs';
+import {room} from './helpers/dining-room.mjs';
 
 const sala=JSON.parse(await readFile(new URL('./fixtures/sala-view.json',import.meta.url),'utf8'));
 const flat={id:'place-sala',name:'Sala',category:'object',shapes:[{type:'rect',color:'#86b4cc',points:[-20,0,20,18]},{type:'rect',color:'#8d847b',points:[-20,-12,20,0]}],parts:[],seats:[]};
@@ -94,6 +95,27 @@ test('planning is told about the view only when there is an approved one, and it
   const q=next.scenes[0].production.shots[0];q.stage.matchView={view:match.view,zoom:1.3};
   const target=plannedShotRefinement({type:'shot',sceneId:next.scenes[0].production.id,shotId:q.id,instruction:'Night'},next,p,config,'n'),apply=(ref,at)=>target.apply(shot('One',ref,at)).scenes[0].production.shots[0].stage;
   assert.deepEqual(apply(null).matchView,{view:match.view,zoom:1.3});assert.deepEqual(apply(match).matchView,{view:match.view,zoom:1.3});assert.ok(!apply(null,'Bakuran').matchView);
+});
+test('an AI plan seats people only on seats of the room and may put its food on its plate',()=>{
+  const draft=approveNarrative(compileNarrative(story,null,p,config,'n'),p,config,'n'),scene=draft.scenes[0],who=draft.characters[0].identity.id,place='place-'+draft.environments[0].identity.id;
+  const model=cleanDesigns({models:[{...flat,id:place,views:[room]}]}).models[0],view=model.views[0],[seat]=view.use.seats.filter(s=>s.state==='sure'),spot=view.spots[0],mug=view.use.things.find(t=>t.kind==='mug'),plate=view.use.things.find(t=>t.kind==='plate');
+  const seen={...draft,stickDesigns:{...cleanDesigns({models:[model]}),approved:{[place]:designKey(model)}}},prompt=scenePlanningPrompt(seen,scene,p,config),schema=JSON.stringify(scenePlanningSchema(seen,scene,config));
+  assert.ok(prompt.includes(seat.id)&&prompt.includes(mug.id));assert.ok(schema.includes(seat.id)&&schema.includes('"onto"'));
+  assert.ok(!schema.includes(view.use.seats.find(s=>s.state==='check').id),'a seat that waits for approval is not offered');
+  const sit={subject:who,kind:'sit',start:0,duration:.5},down={subject:who,kind:'putdown',object:mug.id,onto:plate.id,start:2,duration:1},shot=(title,at,actions)=>({title,seconds:4,fields:[],characterIds:[who],objectIds:[],camera:'Static',narrationWords:0,dialogueLines:0,stage:{environment:'room',place:'Sala',actors:[actor(who,0)],actions,referenceView:{use:'match',view:view.id,spots:[{actor:who,spot:at}],why:''}}});
+  const [one,two,three]=compileScene({objective:'x',emotion:'y',style:[],movements:[],shots:[shot('One',seat.id,[sit,down]),shot('Two',spot.id,[sit]),shot('Three',spot.id,[]),shot('Four',spot.id,[])]},seen,scene,p,config,'n').scenes[0].production.shots.map(q=>q.stage);
+  assert.deepEqual(one.matchView,{view:view.id,sit:{[who]:{seat:seat.id,n:0}}});assert.equal(one.actions.find(a=>a.kind==='putdown').onto,plate.id);
+  assert.deepEqual(two.matchView,{view:view.id},'who sits does not get a place to stand');assert.deepEqual(three.matchView.at[who],{x:spot.x,y:spot.y});
+});
+test('seats chosen by hand are used in the other shots of the scene, and only where the same people sit',async t=>{
+  const f=await stickProject(t,{format:'9:16',shots:4}),base=`/projects/${f.id}/sequences`,creative=`/projects/${f.id}/creative/`,draft=(await f.doc()).draft,shots=draft.scenes[0].production.shots,place=shots[0].stage.place,model=cleanDesigns({models:[{...flat,id:place,views:[room]}]}).models[0],seat=model.views[0].use.seats.find(s=>s.item==='left').id;
+  draft.stickDesigns={...draft.stickDesigns,models:[...draft.stickDesigns.models.filter(m=>m.id!==place),model],approved:{...draft.stickDesigns.approved,[place]:designKey(model)}};
+  const sits=[{subject:f.who,kind:'sit',start:0,duration:.5}],view={view:room.id};
+  shots.forEach((q,n)=>{q.stage={...q.stage,actions:n<2?sits:[],matchView:view};});
+  await f.ok(creative+'draft',{version:(await f.doc()).version,draft});
+  const sheet=await f.ok(base),[a,b,c]=sheet.shots;await f.ok(base+'/stick-stage',{shotId:a.id,stage:{...a.stage,matchView:{view:room.id,sit:{[f.who]:{seat,n:0,face:'front'}}}}});
+  await f.ok(base+'/stick-stage',{sceneId:a.sceneId,seatsFrom:a.id});
+  const after=(await f.ok(base)).shots;assert.deepEqual(after.find(s=>s.id===b.id).stage.matchView.sit[f.who],{seat,n:0,face:'front'});assert.ok(!after.find(s=>s.id===c.id).stage.matchView.sit);
 });
 test('the AI adds a view beside the flat drawing, and drawing the place again keeps it',()=>{
   const draft={characters:[],props:[],environments:[{name:'Sala',description:'Blue',identity:{id:'sala',fields:{}}}],scenes:[],stickDesigns:{...bare(),approved:{}}},ids=['place-sala'];

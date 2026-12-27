@@ -11,8 +11,8 @@ import {headOf} from '../heads.mjs';
 /** A grandfather has a face of his own: high forehead, feathered hair, a nose and wrinkles. */
 const elder=look=>look.old&&!look.fem;
 /** Children are mostly head. A grown-up's head is under a third of the height, over longer legs and arms, and a man's shoulders are wider. */
-export const cinemaBody=look=>look.child?{hip:1.5,shoulder:2.3,head:3.2,neck:.35,narrow:.2,swing:.3,arm:[.56,.5],leg:[.68,.655],sit:.62,lap:true,rest:[.2,-.1],wave:2.45}
-  :{hip:1.84,shoulder:2.78,head:3.54,neck:(look.fem?.35:.43)*look.build,narrow:.2,swing:.3,arm:[.65,.57],leg:[.85,.825],sit:.8,lap:true,rest:[.25,-.04],wave:2.45};
+export const cinemaBody=look=>look.child?{hip:1.5,shoulder:2.3,head:3.2,neck:.35,narrow:.2,swing:.3,arm:[.56,.5],leg:[.68,.655],sit:.62,lap:true,rest:[.2,-.1]}
+  :{hip:1.84,shoulder:2.78,head:3.54,neck:(look.fem?.35:.43)*look.build,narrow:.2,swing:.3,arm:[.65,.57],leg:[.85,.825],sit:.8,lap:true,rest:[.25,-.04]};
 const headSize=look=>look.child?.0041:.0031;
 const INK='#1d100e',O=.045,n=v=>+v.toFixed(3);
 const art=(items,z,o={})=>jsx('node',{node:{kind:'art',z,items,...o}});
@@ -267,13 +267,13 @@ export function CinematicPerson({poseState,look:given,z=.8}){
   // The light's offset is given in the size of the body, so the head's own units are scaled to it.
   const lit=[[-.024,-.014,'#ffab4a',.8],[.018,-.01,'#6fa8f2',.55]].map(([a,b,c,o])=>({m:[1,0,0,1,a/size,b/size],o,g:h.outline.map(s=>({m:s.m,g:s.d.map(p=>P(p,undefined,c,s.w))}))}));
   return jsx('group',{position:[x,0,z],scale},
-    art([{e:[0,-.02,.72*look.build,.1],f:{q:[0,-.02,.72],c:[[0,'#1a0a10',.5],[1,'#1a0a10',0]]}}],-.02),
+    !(poseState.seat&&sitting>.3)&&art([{e:[0,-.02,.72*look.build,.1],f:{q:[0,-.02,.72],c:[[0,'#1a0a10',.5],[1,'#1a0a10',0]]}}],-.02),
     art(rim([...legs,...arms].flatMap(p=>p.outline)),-.015),inTrunk(rim([{m,w:.09,d:[top.d,...(low?[low.d]:[])]}]),-.015),inHead(lit,-.015),
     h.back.length>0&&inHead(h.back,0),
-    art([legs.map(l=>l.items),legs.map(l=>l.cloth),legs.map(l=>l.over),lapOf(look,hipY,(kneeL[1]+kneeR[1])/2,d,sitting)],.01),
+    art([legs.map(l=>l.items),legs.map(l=>l.cloth),legs.map(l=>l.over),lapOf(look,hipY,(kneeL[1]+kneeR[1])/2,d,sitting)],.01,{part:'legs'}),
     inTrunk([P(neck,L(0,-1.02*sy,0,-.72*sy,[0,blend(S,'#8a3d1e',.55)],[1,S]),INK,O*2),P(neck,L(0,-1.02*sy,0,-.72*sy,[0,blend(S,'#8a3d1e',.55)],[1,S])),{m,g:[low&&low.items,top.items]}],.02),
     // Hands that take something off the table reach over it.
     // Somebody walking is seen from the side, so the far arm swings behind the body.
-    [far,near].map((a,i)=>art(a.items,behind||!i&&stride>.35&&!a.raised&&!(poseState.reach?.weight>.3)?.015:poseState.reach?.weight>.3&&poseState.reach.y<1.75||poseState.counter?1:(a.raised?.08:.03)+i*.005)),
+    [far,near].map((a,i)=>art(a.items,behind||!i&&stride>.35&&!a.raised&&!(poseState.reach?.weight>.3)?.015:poseState.reach?.weight>.3&&poseState.reach.y<1.75||poseState.counter?1:(a.raised?.08:.03)+i*.005,{part:'arms'})),
     inHead([h.front],.07));
 }

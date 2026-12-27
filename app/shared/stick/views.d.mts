@@ -1,9 +1,10 @@
+import type {Use} from './furnish.mjs';
 export type Shape={type:string;color:string;points:number[];width?:number;[key:string]:unknown};
 export type ViewItem={id:string;name:string;kind:string;on:string;base?:number;keep?:boolean;top?:number[];lie?:{head:number[];feet:number[];top:number[][];cover:string;stripe?:string};shapes:Shape[]};
 export type ViewSpot={id:string;name:string;x:number;y:number;sit?:boolean};
 export type ViewWall={side:string;x1:number;x2:number;top:[number,number];foot:[number,number];color:string;trim:string;finish:string};
-export type PlaceView={id:string;name:string;aspect:number;eye:number;people:number;middle:number;walls:ViewWall[];ceiling:object;ground:object;floor:[number,number][];items:ViewItem[];spots:ViewSpot[]};
-export type Match={view?:string;x?:number;y?:number;zoom?:number;at?:Record<string,{x:number;y:number}>};
+export type PlaceView={id:string;name:string;aspect:number;eye:number;people:number;middle:number;walls:ViewWall[];ceiling:object;ground:object;floor:[number,number][];items:ViewItem[];spots:ViewSpot[];/** Seats, tables and things on them that were found in it or set by hand. */use?:Use};
+export type Match={view?:string;x?:number;y?:number;zoom?:number;at?:Record<string,{x:number;y:number}>;/** Who sits where, chosen by hand. */sit?:Record<string,{seat?:string;n?:number;face?:string;size?:number}>;/** Everybody stays exactly where they are put: nobody is moved or turned to keep the others in sight. */keep?:boolean};
 export type Frame={x:number;y:number;w:number;h:number};
 export const ADULT:number;
 export function viewOf(stage:object|undefined,designs:object|undefined):PlaceView|null;

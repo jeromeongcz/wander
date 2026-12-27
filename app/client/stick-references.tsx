@@ -169,7 +169,7 @@ export function StickReferences({draft,change,style,design,projectId,designing,f
     })}
     {targets.filter(t=>t.id===viewing).map(t=>{const model=found(t.id) as {id:string;name?:string;views?:PlaceView[]}|undefined;
       return model&&<PlaceViews key={t.id} model={{...model,name:t.name}} style={style} designs={shownDesigns} busy={!!waiting(t.id)} draw={()=>{setViewing('');design([t.id],'',false,true);}} close={()=>setViewing('')}
-        save={views=>{const {[t.id]:_,...approved}=designs.approved,{views:_old,...rest}=model;change({...draft,stickDesigns:{...designs,approved,models:designs.models.map(m=>(m as Design).id===t.id?{...rest,...(views.length?{views}:{})}:m)}});}}/>;})}
+        save={views=>{const {[t.id]:was,...others}=designs.approved,{views:_old,...rest}=model,next={...rest,...(views.length?{views}:{})},approved=was===designKey(next)?designs.approved:others;change({...draft,stickDesigns:{...designs,approved,models:designs.models.map(m=>(m as Design).id===t.id?next:m)}});}}/>;})}
     {targets.concat(effects.map(e=>({id:e.id,name:e.name,kind:'effect' as Kind}))).filter(t=>t.id===enlarged).map(t=><Popup key={t.id} title={t.name} onClose={()=>setEnlarged('')}>
       <div className="ref-large"><StickPreview kind={t.kind} designs={shownDesigns} id={t.id} style={style} label={t.name} width={1280} format={format} fit setting={settingOf(draft,t.id)}/></div>
     </Popup>)}

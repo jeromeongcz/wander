@@ -14,18 +14,20 @@ import {worldOf} from '../../shared/stick3d/looks.mjs';
 import {StickInsertsEditor,type InsertReview} from './stick-inserts-editor.tsx';
 import {MatchView,type Drawn} from './match-view.tsx';
 import {viewOf,type Match} from '../../shared/stick/views.mjs';
+import {useOf,usable} from '../../shared/stick/furnish.mjs';
+import {ofPlace,thingActions} from '../../shared/stick/seating.mjs';
 import {cinematic} from '../../shared/stick/build.mjs';
 import type {Production} from './use-production.ts';
 import './stick-stage-editor.css';
 
-type Action={subject:string;kind:string;start:number;duration:number;targetX?:number;targetDepth?:number;object?:string;camera?:string;shot?:string};
+type Action={subject:string;kind:string;start:number;duration:number;targetX?:number;targetDepth?:number;object?:string;onto?:string;spot?:[number,number];with?:string;at?:string;camera?:string;shot?:string};
 export type Stage={environment:string;effect:string;camera:string;shot?:string;time?:string;place?:string;floor?:string;homeView?:string;crowd?:{count:number;activity:string};actors:{id:string;x:number;depth?:number;scale?:number;fixed?:boolean}[];view3d?:{angle?:number;height?:number;distance?:number;fov?:number};inserts?:never[];auto?:boolean;matchView?:Match;viewAsked?:string;actions:Action[];objects?:{id:string}[];props?:{model:string;side?:string}[]};
-const travels=['walk','run','drive','sail'];
+const travels=['walk','run','drive','sail'],partnered=['give','hug','holdhands','push'];
 const title=(text:string)=>text.charAt(0).toUpperCase()+text.slice(1);
 const sameAsShot=(text:string)=>text?title(text):'Same as shot';
 
 /** Location, camera, effect, positions and actions of one drawn shot. Every change is previewed at once; the server checks it on save. */
-export function StickStageEditor({production,shot,onPreview,openActions=false,drawn}:{openActions?:boolean;/** The loaded preview of this shot: how its people look and what they say. */drawn?:Drawn;production:Production;shot:{id:string;seconds:number;stage?:unknown;stageEdited?:boolean;insertReview?:InsertReview};onPreview:(id:string,stage:Stage|null)=>void}){
+export function StickStageEditor({production,shot,onPreview,openActions=false,drawn}:{openActions?:boolean;/** The loaded preview of this shot: how its people look and what they say. */drawn?:Drawn;production:Production;shot:{id:string;sceneId?:string;seconds:number;stage?:unknown;stageEdited?:boolean;insertReview?:InsertReview};onPreview:(id:string,stage:Stage|null)=>void}){
   const {sheet,act,busy}=production;
   const saved=JSON.stringify(shot.stage);
   const [stage,setStage]=useState<Stage>(()=>JSON.parse(saved));
@@ -42,6 +44,10 @@ export function StickStageEditor({production,shot,onPreview,openActions=false,dr
   const shown=spaced(stage).actors;
   // Only with a 3D world on: depth, the camera's own settings, and what the world cannot draw as asked.
   const matched=viewOf(stage,sheet?.stickDesigns),world=matched?null:worldOf(sheet?.world3d);
+  // What is drawn on a table of the place can be taken from it while the shot matches the reference.
+  const things=matched?useOf(matched).things.filter(usable):[],plates=things.filter(t=>t.kind==='plate'),others=(own:string)=>stage.actors.map(a=>a.id).filter(id=>id!==own);
+  const takes=(kind:string)=>[...new Set((stage.props??[]).map(p=>p.model))].concat(thingActions.includes(kind)?things.filter(t=>t.moves||kind==='reach').map(t=>t.id):[]);
+  const thingName=(id:string)=>things.find(t=>t.id===id)?.name??((sheet?.stickDesigns?.models??[]) as {id:string;name?:string}[]).find(m=>m.id===id)?.name??(ofPlace(id)?'A thing that is no longer there':id);
   const layout=world?layout3d(stage,{seconds:shot.seconds}):null;
   const warnings=world?worldWarnings({stage,world3d:sheet?.world3d} as never,shot.seconds):[];
   let refusal='';
@@ -78,7 +84,7 @@ export function StickStageEditor({production,shot,onPreview,openActions=false,dr
       <small className="muted">Talking hands, listeners who react, cuts to whoever speaks, and a slow push in. What you plan yourself always wins.</small>
       {chips('Time of day',stage.time??'day',dayTimes,time=>setStage({...stage,time}),dayTimeName)}
     </section>
-    <MatchView stage={stage} drawn={drawn??{designs:sheet?.stickDesigns??{},style:sheet?.renderingStyle??cinematic}} designs={sheet?.stickDesigns} seconds={shot.seconds} format={production.project.format} busy={busy} name={id=>stage.actors.some(a=>a.id===id)?name(id):((sheet?.stickDesigns?.models??[]) as {id:string;name?:string}[]).find(m=>m.id===id)?.name??'Thing'} onChange={setStage}/>
+    <MatchView stage={stage} drawn={drawn??{designs:sheet?.stickDesigns??{},style:sheet?.renderingStyle??cinematic}} designs={sheet?.stickDesigns} seconds={shot.seconds} format={production.project.format} busy={busy} name={id=>stage.actors.some(a=>a.id===id)?name(id):((sheet?.stickDesigns?.models??[]) as {id:string;name?:string}[]).find(m=>m.id===id)?.name??'Thing'} onChange={setStage} share={dirty||!shot.sceneId?undefined:()=>void act('Seating the scene','/stick-stage',{sceneId:shot.sceneId,seatsFrom:shot.id})}/>
     {!matched&&<section className="stage-card">
       <h4><Users size={16} aria-hidden="true"/>Cast positions <small className="muted">left to right</small></h4>
       {shown.map((a,i)=><label className="stage-position" key={a.id}><span>{name(a.id)}<output>{a.x.toFixed(2)}</output></span>
@@ -108,11 +114,14 @@ export function StickStageEditor({production,shot,onPreview,openActions=false,dr
         <summary><span><strong>{name(a.subject)} · {title(a.kind)}</strong><small>{a.start}s to {a.start+a.duration}s</small></span><ChevronDown size={20} aria-hidden="true"/></summary>
         <div className="stage-fields">
           {select('Who',a.subject,subjects,subject=>action(i,{subject}),name)}
-          {select('Action',a.kind,actionKinds,kind=>action(i,{kind,...(handKinds.includes(kind)&&!workKinds.includes(kind)&&!a.object?{object:(stage.props?.[0] as {model?:string}|undefined)?.model}:{}),...(travels.includes(kind)?{targetX:a.targetX??0}:{})}))}
+          {select('Action',a.kind,actionKinds,kind=>action(i,{kind,...(handKinds.includes(kind)&&!workKinds.includes(kind)&&!a.object?{object:takes(kind)[0]}:{}),...(ofPlace(a.object)&&!thingActions.includes(kind)?{object:undefined}:{}),...(kind==='look'?{at:a.at??others(a.subject)[0]}:partnered.includes(kind)?{with:a.with??others(a.subject)[0]}:{}),...(travels.includes(kind)?{targetX:a.targetX??0}:{})}))}
           {number('Starts (s)',a.start,start=>action(i,{start}))}
           {number('Lasts (s)',a.duration,duration=>action(i,{duration}))}
           {travels.includes(a.kind)&&number('Goes to',a.targetX,targetX=>action(i,{targetX}))}
-          {handKinds.includes(a.kind)&&select('Which thing',a.object??'',[...(workKinds.includes(a.kind)?['']:[]),...new Set((stage.props??[]).map(p=>(p as {model:string}).model))],object=>action(i,{object:object||undefined}),id=>((sheet?.stickDesigns?.models??[]) as {id:string;name?:string}[]).find(m=>m.id===id)?.name??(id||(workKinds.includes(a.kind)?'Part of the place':'Choose a thing')))}
+          {a.kind==='look'&&select('Looks at',a.at??'',others(a.subject),at=>action(i,{at}),name)}
+          {partnered.includes(a.kind)&&select(a.kind==='give'?'Gives it to':'With',a.with??'',others(a.subject),other=>action(i,{with:other}),name)}
+          {(handKinds.includes(a.kind)||a.kind==='give'&&takes('give').length>0)&&select('Which thing',a.object??'',[...(workKinds.includes(a.kind)||a.kind==='give'?['']:[]),...takes(a.kind)],object=>action(i,{object:object||undefined,onto:undefined,spot:undefined}),id=>id?thingName(id):workKinds.includes(a.kind)?'Part of the place':'Choose a thing')}
+          {a.kind==='putdown'&&ofPlace(a.object)&&select('Puts it',a.onto??'',['',...(things.find(t=>t.id===a.object)?.kind==='food'?plates.map(t=>t.id):[])],onto=>action(i,{onto:onto||undefined,spot:undefined}),id=>id?'On '+thingName(id):a.spot?'Where you dragged it':'Back where it was')}
           {world&&['walk','run'].includes(a.kind)&&number('Ends at depth',a.targetDepth??depthOf(a.subject),targetDepth=>action(i,{targetDepth}),.5)}
           {select('Camera',a.camera??'',['','static','track','pan','zoom'],camera=>action(i,{camera:camera||undefined}),sameAsShot)}
           {select('Shot size',a.shot??'',['','wide','medium','close','shoulder'],size=>action(i,{shot:size||undefined}),sameAsShot)}
