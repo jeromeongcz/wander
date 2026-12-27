@@ -10,7 +10,8 @@ import {KIN} from '../app/shared/stick/art/storybook-head.mjs';
 import {bookBody} from '../app/shared/stick/art/storybook.mjs';
 import {FAMILY} from '../app/shared/stick/bookrig/family.mjs';
 import {kindOf,people} from '../app/shared/stick/bookrig/people.mjs';
-import {wigs} from '../app/shared/stick/bookrig/wigs.mjs';
+import {wigParts,wigs} from '../app/shared/stick/bookrig/wigs.mjs';
+import {perform} from '../app/shared/stick/acting.mjs';
 import {firstReady,hairsFor,readyLooks} from '../app/shared/stick/ready-looks.mjs';
 import {cleanDesigns} from '../app/shared/stick/designs.mjs';
 import {compileShots} from '../app/server/sequence/assemble.mjs';
@@ -63,17 +64,41 @@ test('people wear slippers unless the story gives them shoes, and shoes are draw
   assert.equal(p.a.slippers,true);assert.equal(p.b.slippers,false);
   const drawn=slippers=>JSON.stringify(build(stage(),1,person({slippers})).nodes);assert.notEqual(drawn(true),drawn(false));
 });
-test('the hair sheets give eight styles to a man, a woman and a boy, each its own from every side, and another style draws its nearest hair',()=>{
+test('the hair sheets give a man, a woman and a boy their styles, each its own from every side, and another style draws its nearest hair',()=>{
   const sheets=Object.groupBy(readyLooks.map((l,n)=>({...l,n:n+firstReady})).filter(l=>l.sheet),l=>l.sheet);
-  assert.deepEqual(Object.entries(sheets).map(([k,l])=>[k,l.length]),[['Storybook men',8],['Storybook women',8],['Storybook boys',8],['Storybook characters',13]]);
+  assert.deepEqual(Object.entries(sheets).map(([k,l])=>[k,l.length]),[['Storybook men',18],['Storybook women',17],['Storybook boys',8],['Storybook characters',13]]);
   const used=new Set(sheets['Storybook characters'].map(l=>l.look.book).filter(b=>wigs[b]));delete sheets['Storybook characters'];
   for(const [sheet,list] of Object.entries(sheets)){
     const child=sheet.endsWith('boys'),draw=({n},style,actor={},actions=[])=>JSON.stringify(build(stage({actors:[{...actors[0],...actor}],actions}),1,{...person({child}),looks:{a:n}},style).nodes);
     const walk=targetX=>[{subject:'a',kind:'walk',start:0,duration:3,targetX}];
-    for(const seen of [[{}],[{view:'back'}],[{},walk(3)],[{face:-1},walk(-6)]]){const all=list.map(l=>draw(l,storybook,...seen));assert.equal(new Set(all).size,8,sheet+JSON.stringify(seen));assert.ok(!/NaN|undefined/.test(all.join('')),sheet);}
-    for(const l of list){if(wigs[l.look.book])used.add(l.look.book);assert.ok(['messy','bun','crew'].includes(l.look.cut)||cuts[l.look.cut]||l.look.cut==='bob',l.name);assert.doesNotThrow(()=>draw(l,cinematic));}
+    for(const seen of [[{}],[{view:'back'}],[{},walk(3)],[{face:-1},walk(-6)]]){const all=list.map(l=>draw(l,storybook,...seen));assert.equal(new Set(all).size,list.length,sheet+JSON.stringify(seen));assert.ok(!/NaN|undefined/.test(all.join('')),sheet);}
+    for(const l of list){if(wigs[l.look.book])used.add(l.look.book);assert.ok(['messy','bun','crew','curly'].includes(l.look.cut)||cuts[l.look.cut]||l.look.cut==='bob',l.name);assert.doesNotThrow(()=>draw(l,cinematic));}
   }
   assert.deepEqual([...used].sort(),Object.keys(wigs).sort());
+});
+test('a hairstyle is one haircut from every side: the same crown, width and length',()=>{
+  const points=d=>{const out=[];let p;for(const [,c,v] of d.matchAll(/([MLC])([^MLCZ]*)/g)){const q=v.trim().split(/[ ,]+/).map(Number);if(c!=='C'){out.push(p=q);continue;}
+    for(let i=0;i<q.length;i+=6){const [a,b,e,f,g,h]=q.slice(i,i+6);for(let t=.1;t<1.01;t+=.1){const s=1-t;out.push([s*s*s*p[0]+3*s*s*t*a+3*s*t*t*e+t*t*t*g,s*s*s*p[1]+3*s*s*t*b+3*s*t*t*f+t*t*t*h]);}p=[g,h];}}return out;};
+  const paths=x=>!x?[]:Array.isArray(x)?x.flatMap(paths):[...(typeof x.d==='string'&&x.f?[x.d]:[]),...paths(x.g)];
+  const box=(id,view)=>{const all=wigParts(id,view,5,{hair:'#2a1a12',skin:'#c98a5a'}).flatMap(p=>paths(p.items)).flatMap(points),xs=all.map(p=>p[0]),ys=all.map(p=>p[1]);return {top:Math.min(...ys),low:Math.max(...ys),x:[Math.min(...xs),Math.max(...xs)]};};
+  // In the units of the hair sheets, where a head is about 520 high; the chin is at 0. The family's own three hairstyles belong to their heads.
+  const styles=readyLooks.filter(l=>/^Storybook (men|women|boys)$/.test(l.sheet)).map(l=>l.look.book).filter(id=>wigs[id]),at={};assert.equal(new Set(styles).size,40);
+  for(const id of styles){
+    const [front,left,back,right]=['front','left','back','right'].map(v=>box(id,v)),all=at[id]={front,left,back,right},apart=k=>Math.max(...Object.values(all).map(b=>b[k]))-Math.min(...Object.values(all).map(b=>b[k]));
+    assert.ok(apart('top')<32,id+' has one crown height: '+apart('top'));
+    assert.ok(Math.abs(front.x[0]+back.x[1])<48&&Math.abs(front.x[1]+back.x[0])<48,id+' is as wide behind as in front: '+[front.x,back.x]);
+    assert.ok(Math.abs(left.x[1]+right.x[0])<14&&Math.abs(left.low-right.low)<4,id+' is as deep and long on the left as on the right');
+    if(['highpony','lowpony','braids','straight','shoulderlong','sidebraid','graybraid'].includes(id))assert.ok(apart('low')<32,id+' has one length: '+apart('low'));
+    if(['pixiecut','halfup','boycrop','buzz','crew'].includes(id))assert.ok(Math.abs(back.low-right.low)<32,id+' has one nape: '+[back.low,right.low]);
+  }
+  // Styles that are easily mixed up differ in height from every side: each of a row is clearly lower than the next.
+  for(const row of [['buzz','crew','quiff'],['boycrop','bedhead'],['sidepart','swept'],['slickback','swept'],['school','tinyquiff']])row.slice(1).forEach((id,i)=>{for(const v of ['front','left','back','right'])assert.ok(at[row[i]][v].top-at[id][v].top>18,[row[i],id,v,at[row[i]][v].top,at[id][v].top].join(' '));});
+  // The buzz cut ends at the forehead, which is 218 before the neck.
+  assert.ok(box('buzz','right').x[1]<230);
+});
+test('somebody standing still keeps one posture from every side',()=>{
+  const lean=actor=>perform([{actor:{id:'a',seed:1,...actor},face:actor.face??1,gesture:{},stride:0}],{auto:true,lines:[]},.6)[0].acting.head;
+  assert.ok(lean({})!==0);assert.equal(lean({view:'back'}),-lean({}));assert.equal(lean({view:'side',face:-1}),-lean({view:'side',face:1}));
 });
 test('teenagers, grandparents and a little girl have a drawing of their own, chosen by hand or from the story',()=>{
   const c=(id,Age,Gender,more={})=>({name:id,identity:{id,fields:{Age,Gender,...more}}}),p=peopleOf(storybook,[c('a','16','boy or man'),c('b','15','girl'),c('c','70','man'),c('d','68','woman'),c('e','7','girl'),c('f','40','man'),c('g','8','boy'),c('h','17','girl',{Hair:'short curly hair',Clothing:'blue dress'})]);
@@ -112,6 +137,9 @@ test('a character can have another hairstyle and stays the same person, in the s
     // Nobody is offered the thinning hair of the grandfather and the uncle, or hair of the other kind.
     for(const {n} of hairs.slice(1)){const {look,name}=readyLooks[n-firstReady];assert.ok(wigs[look.book]||name.startsWith('Original '),name);assert.equal(look.fem,l.look.fem);assert.ok(!['Storybook grandfather','Tito'].includes(name));}});
   for(const view of [{},{view:'side'},{view:'back'}])assert.equal(new Set([drawn('Tita',0,view),...hairsFor(at('Tita')).slice(1).map(h=>drawn('Tita',h.n,view))]).size,hairsFor(at('Tita')).length);
+  // Silver hair keeps its colour and is for grown-ups: first for a grandparent, last for the others.
+  const row=name=>hairsFor(at(name)).map(h=>h.name);assert.equal(row('Storybook grandmother')[1],'Silver Low Bun');assert.equal(row('Mother').at(-1),'Soft Silver Bob');assert.ok(!row('Teenage girl').includes('Gray Braid')&&!row('Little boy').includes('White Waves')&&row('Little boy').includes('Curly Top'));
+  assert.ok(drawn('Mother',at('Gray Braid')).includes('#9d9492')&&!drawn('Mother',at('Twin Braids')).includes('#9d9492'));
   assert.ok(drawn('Tita',at('Cousin girl')).includes(people.tita.body.top),'her clothes stay');
   // Only the number of a look that exists is kept, and nothing at all for a project without a chosen hairstyle.
   assert.deepEqual(cleanDesigns({hairs:{a:at('Tita'),b:9999,c:'x','bad id':at('Tita')}}).hairs,{a:at('Tita')});assert.ok(!('hairs' in cleanDesigns({}))&&!('hairs' in cleanDesigns({hairs:{}})));

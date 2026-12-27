@@ -10,6 +10,6 @@ export function drawReference(context:CanvasRenderingContext2D,width:number,heig
     ...(kind==='place'?{place:id}:{})};
   const table=(designs as {tables?:Map<string,object>}).tables?.get(id);
   drawStage(context,width,height,{seconds:4,stick:{stage,designs:table?{...designs,table}:designs,style}} as unknown as Parameters<typeof drawStage>[3],
-    // Somebody blinks at 1.
-    kind==='character'?.6:1);
+    // Somebody blinks at 1, and sways the least at 1.7: so every side of a person stands in the same place.
+    kind==='character'?1.7:1);
 }

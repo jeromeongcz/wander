@@ -1,3 +1,21 @@
+## 2026-12-27: 24 hairstyles of the new hair sheets in Storybook Cartoon 3D (merged 2026-12-27)
+
+- Six sheets of the user (young men, girls, men, women, grandfathers, grandmothers) are drawn in code as shapes, each from the front, both sides and the back.
+- Five were there already and are drawn anew after the sheets: Neat Side Part, Slicked Back (was Brushed Back), Low Bun with flowers (was Center Low Bun), Shoulder Waves (was Shoulder-Length Waves) and Braided Low Ponytail with a bow. Projects that use them get the new drawing.
+- Nineteen are new, under Storybook men and Storybook women in Assets and in References, and in the row of hairstyles of the popup.
+- Silver and white hair keeps its own colour on whoever gets it. Its cards show the grandfather or the grandmother. In the popup it comes first for a grandparent, last for a grown-up, and is not offered to children and teenagers. Boys are also offered four of the young men's styles. Silver Waves is brown hair with silver streaks.
+- Stories whose hair has the same name (buzz cut, quiff, curtains, braids, high ponytail, pixie, long straight hair) get the new drawing in this style. The other two styles are unchanged.
+- Hair no longer comes down over the eyes of people with a low forehead, such as the grandfather. This moves the older hairstyles up a little on them too.
+- Each hairstyle is one design seen from four sides, written down in `.claude/skills/storybook-character/hairstyles.md`: hairline, part, crown, fringe, sides, nape, colour and tie. A test measures crown, width, depth and length for all of them.
+- The older hairstyles had no back of their own (it was made from the front) and their left side was the right side turned round. They now have a drawn back, and uneven ones a left side of their own.
+- Redrawn: Short Crop, Wavy Fringe, Tiny Quiff, Bowl Cut (back), Bedhead (top and back), Soft Side Sweep and Neat School Cut; Buzz Cut and Close Crew (shorter, skin shows through), Neat Side Part, Slicked Back, Soft Wave, Longer Fringe, and the backs of Short Textured Crop and Casual Messy; Low Ponytail (tie and hanging tail), Half-Up (gathered top), High Ponytail, Pixie, Gray Braid and the two bobs.
+- Somebody standing still sways a little. That sway now turns round with the person; before, the left side leaned forward and the right side back. Pictures of characters in Assets and References are taken when they stand upright.
+- `scripts/hairs.mjs` of the skill writes one 1024 x 1024 picture for each hairstyle and view and makes the review sheets from them. The app itself draws the hair as shapes.
+- Hair is fitted to the depth of a face as well as its width, so from the side it ends at the forehead and no longer sticks out like the brim of a cap.
+- A head held a little to one side tilts the other way from behind and is straight from the side. Before, the left and right views stood at different heights, for everybody in this style.
+- The order is Front, Left side, Back, Right side, in the popup and in the sheets the scripts draw.
+- Tests: `tests/storybook-cartoon.test.mjs`, `tests/browser-artwork-style.mjs`.
+
 ## 2026-12-27: Characters from every side, with other hairstyles (merged 2026-12-27)
 
 - In Assets, Artwork & Media, Characters, a click on a picture opens a popup with the whole person and the buttons Front, Left, Back and Right. Cinematic Cartoon and Storytime Stickman do not draw people in profile, so there it is Front and Back.
