@@ -48,8 +48,8 @@ export function StickPreview({kind,designs,id,style,label,width=320,setting,form
       try{drawReference(context,width,heightOf(width,format),{kind,id,designs,style,setting:view?{environment:'room',...setting,matchView:{}}:setting,turn,action},moment);setFailed('');return true;}
       catch(e){setFailed(e instanceof Error?e.message:'This reference could not be drawn.');return false;}
     };
-    // Whoever asked for less motion sees one moment of the movement.
-    if(!action||document.documentElement.dataset.motion==='reduced'||matchMedia('(prefers-reduced-motion: reduce)').matches){draw(1);return;}
+    // An action was asked for by hand, as with the play button of a video, so it also moves where the device or the app asks for less motion.
+    if(!action){draw();return;}
     // Another side or hairstyle goes on with the movement where it was.
     if(since.current.action!==action)since.current={action,at:performance.now()};
     let frame=0,last=-Infinity;

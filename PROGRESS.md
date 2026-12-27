@@ -6,7 +6,8 @@
 - From behind, the same arm waves, points and gestures as from the front.
 - Fixed on the way, in videos too: somebody who jumps no longer turns to the side for a moment while bending down, and a knee no longer shows through a skirt in a jump or a run.
 - A side an action cannot be seen from is switched off: Sit is drawn from the front, Kneel from the sides, and a feeling does not show from behind. Lie down is not offered, since it needs a bed.
-- Whoever asked their device for less motion sees one still moment of the action.
+- An action plays also where the device asks for less motion (Windows with animation effects off): it was chosen by hand, and Stand stops it.
+- The popup opens at the top, on the person, also in a low window. Only the row of hairstyles moves to the chosen one.
 - Tests: `tests/storybook-cartoon.test.mjs`, `tests/browser-artwork-style.mjs`.
 
 ## 2026-12-27: 24 hairstyles of the new hair sheets in Storybook Cartoon 3D (merged 2026-12-27)
