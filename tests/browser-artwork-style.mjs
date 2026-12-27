@@ -164,3 +164,23 @@ test('Artwork & Media lists characters, homes, places and atmosphere, and gives 
   await piece.waitFor();await styleOf.selectOption('Cinematic Cartoon');assert.equal(await piece.count(),0);await styleOf.selectOption('Storytime Stickman');assert.equal(await piece.count(),1);await see('artwork');await enlarge('River fog','img');
   assert.deepEqual(errors,[]);
 });
+test('the motorcycle, the tricycle and the jeepney are among the objects, are seen from every side, and one is given to a thing of a project',async t=>{
+  const f=await stickProject(t,{things:[{name:'Motorsiklo',description:'Red scooter'}]}),{id}=(await f.doc()).draft.props.find(p=>p.name==='Motorsiklo');
+  const browser=await chromium.launch({executablePath:process.env.WANDERER_BROWSER,args:['--no-sandbox','--disable-dev-shm-usage']});t.after(()=>browser.close());
+  const page=await browser.newPage({viewport:{width:390,height:844}}),errors=[];page.on('pageerror',e=>errors.push(e.message));page.on('dialog',d=>d.accept());
+  await page.goto(f.url,{waitUntil:'domcontentloaded'});await page.getByRole('navigation',{name:'Main navigation'}).getByRole('button',{name:'Assets',exact:true}).click();
+  await page.getByRole('tablist',{name:'Artwork and media'}).getByRole('tab',{name:'Objects'}).click();
+  for(const thing of ['Tricycle','Jeepney','Motorcycle']){
+  const card=page.getByRole('region',{name:thing,exact:true}),sides=card.getByRole('group',{name:'Sides of '+thing}),drawn=()=>card.locator('canvas').evaluate(c=>c.toDataURL()),seen=new Set();
+  assert.deepEqual((await sides.getByRole('button').allInnerTexts()).map(x=>x.toLowerCase()),['front','left side','back','right side']);
+  for(const name of ['Front','Left side','Back','Right side']){await sides.getByRole('button',{name,exact:true}).click();await card.getByRole('button',{name,exact:true,pressed:true}).waitFor();await page.waitForTimeout(150);seen.add(await drawn());}
+  assert.equal(seen.size,4,'every side is another picture');}
+  const card=page.getByRole('region',{name:'Motorcycle',exact:true});assert.equal(await page.getByRole('group',{name:'Sides of Fried chicken'}).count(),0);
+  for(const [width,height] of [[390,844],[1898,980]]){await page.setViewportSize({width,height});await page.waitForTimeout(200);if(process.env.ACCEPT_OUT)await page.screenshot({path:process.env.ACCEPT_OUT+`/objects-${width}.png`});
+    await card.getByRole('button',{name:'Enlarge Motorcycle'}).click();const popup=page.getByRole('dialog',{name:'Motorcycle'});await popup.waitFor();await popup.getByRole('button',{name:'Front',exact:true}).click();await page.waitForTimeout(200);
+    const box=await popup.boundingBox();assert.ok(box.x>=0&&box.y>=0&&box.x+box.width<=width&&box.y+box.height<=height,'popup fits '+width);const last=await popup.getByRole('button',{name:'Right side'}).boundingBox();assert.ok(last.y+last.height<=height,'the sides are in view '+width);
+    if(process.env.ACCEPT_OUT)await page.screenshot({path:process.env.ACCEPT_OUT+`/moto-popup-${width}.png`});await page.keyboard.press('Escape');await popup.waitFor({state:'detached'});assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));}
+  await page.locator('.media-bar label',{hasText:/^Project/}).locator('select').selectOption(f.id);await page.getByLabel('Use for this object').selectOption({label:'Motorsiklo'});await page.getByRole('button',{name:'Use Motorcycle',exact:true}).click();
+  await page.getByText('Motorcycle is now Motorsiklo.',{exact:false}).waitFor();
+  const model=(await f.doc()).draft.stickDesigns.models.find(m=>m.id===id);assert.deepEqual([model.name,model.category,model.parts.length,Object.keys(model.sides)],['Motorsiklo','land',2,['left','front','back']]);assert.deepEqual(errors,[]);
+});

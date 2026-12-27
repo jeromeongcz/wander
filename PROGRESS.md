@@ -1,3 +1,17 @@
+## 2026-12-27: A motorcycle, a tricycle and a jeepney, seen from every side (merged 2026-12-27)
+
+- Three new things the app has drawn itself: a scooter ("Motorcycle"), a motorbike with a sidecar ("Tricycle") and an old green jeepney ("Jeepney"), after the user's pictures. Each has a right side, a left side, a front and a back of its own. The pictures are not in the app; the drawings are shapes.
+- They are real-sized beside a person and the wheels turn when they drive.
+- Assets, Objects shows the things the app has drawn itself (the fried chicken too), with buttons for the sides on the card and in the popup. "Use" gives one to a thing of a project.
+- References offers them under Ready-made when the name fits (motorcycle, motorsiklo, scooter; tricycle, traysikel; jeepney, jeep, dyip), and the AI can pick them.
+- In a shot the vehicle shows the side it drives to. A parked one can be seen from the front or back: Scene Production has a new list "is seen from", and the AI plan can set it.
+- Riders sit where they belong. The scooter carries two. The tricycle has a driver on the motorbike and two seats in the sidecar; passengers sit behind the yellow side and in front of their seat. The jeepney has a driver and five passengers, who sit on the bench along the side and look out of the windows.
+- The 3D world draws riders with their vehicle, leaves room above their heads and still finds them for a close-up. A long vehicle is in the picture from end to end.
+- The jeepney also has an inside, after two more pictures of the user: "Loob ng jeepney" with the views "Mula sa driver" and "Mula sa likod". They are places with a reference view, like the rooms of the houses. The user approved them, and they are saved in the Assets of this computer, not in the code. They show as one entry in Houses & Interiors, with the hour and the weather in the popup.
+- Up to eight people sit on the two benches, evenly on both sides (`seating.mjs`: benches that face each other). A seat named "Driver's seat" is never given out by itself; whoever drives is put there under Seats or by the plan.
+- Not perfect inside: in Storytime Stickman more than three or four people hide each other with their big heads. The jeepney stands still: nothing moves past the windows.
+- Known limits: front and back have no riders. In Storytime Stickman the big heads reach the roof of the tricycle and the jeepney and hide each other a little. The left side of the jeepney is its right side turned around. A shot with Match reference view was not looked at with riders.
+
 ## 2026-12-27: People sit on the furniture of a room and use what lies on its table (merged 2026-12-27)
 
 - Wander finds the seats, tables and things in a reference view: where one sits, where the feet go, which way one looks, how many fit, which edge comes in front; the surface of a table; the grip of a mug or plate. It reads the drawn shapes, so the same drawing always gives the same answer. Each find has a percentage and its reasons.

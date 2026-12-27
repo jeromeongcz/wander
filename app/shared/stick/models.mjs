@@ -51,16 +51,24 @@ function around(shapes,[px,py]){
 // How big a thing is in real life, said by its design, so its size does not depend on the language of its name.
 export const realSizes=['palm','hand','table','arms','big'];
 export const objectCategories=['object','land','water','air'],spins=['wheel','propeller'];
+/** A wheel or a rider with `before` is drawn under the shapes from that one on; without it, over all of them. */
+const order=v=>Number.isInteger(v?.before)&&v.before>=0?{before:v.before}:{};
+const cleanParts=input=>list(input,8).flatMap(p=>{const moving=cleanShapes(p?.shapes),pivot=list(p?.pivot,2);return moving.length&&pivot.length===2&&spins.includes(p.spin)?[{shapes:around(moving,pivot.map(n=>clamp(n,-20,20,0))),pivot:pivot.map(n=>clamp(n,-20,20,0)),spin:p.spin,...order(p)}]:[]});
+const cleanSeats=input=>list(input,6).filter(s=>Array.isArray(s)&&s.length===2&&s.every(Number.isFinite)).map(s=>s.map(n=>clamp(n,-20,20,0)));
+/** For a vehicle one sits on, not in: where the feet and the hands of each rider are, one row for each seat. Without hands they rest on the lap; `toward` turns somebody on a bench along the side to us. */
+const cleanRide=(input,seats)=>{const at=p=>cleanSeats([p])[0],rows=list(input,6).flatMap(r=>{const feet=at(r?.feet),hands=at(r?.hands);return feet?[{feet,...(hands?{hands}:{}),...(r.toward===true?{toward:true}:{}),...order(r)}]:[];});return rows.length&&rows.length===seats.length?rows:[];};
+/** A vehicle is drawn from its right side. These are the other sides it can be seen from; its left side is what shows when it faces left. */
+const objectSides=['left','front','back'];
 export function cleanModels(input){
  const seen=new Set();
  return list(input,40).flatMap(m=>{
   const id=name(m?.id);if(!/^[\w-]+$/.test(id)||seen.has(id))return [];
   const shapes=cleanShapes(m.shapes);
   if(!shapes.length)return [];
-  const parts=list(m.parts,8).flatMap(p=>{const moving=cleanShapes(p?.shapes),pivot=list(p?.pivot,2);return moving.length&&pivot.length===2&&spins.includes(p.spin)?[{shapes:around(moving,pivot.map(n=>clamp(n,-20,20,0))),pivot:pivot.map(n=>clamp(n,-20,20,0)),spin:p.spin}]:[]});
-  const seats=list(m.seats,6).filter(s=>Array.isArray(s)&&s.length===2&&s.every(Number.isFinite)).map(s=>s.map(n=>clamp(n,-20,20,0)));
+  const parts=cleanParts(m.parts),seats=cleanSeats(m.seats),ride=cleanRide(m.ride,seats);
+  const sides=objectSides.flatMap(side=>{const seen=m.sides?.[side],drawn=cleanShapes(seen?.shapes),turning=cleanParts(seen?.parts),places=cleanSeats(seen?.seats),riders=cleanRide(seen?.ride,seats);return drawn.length?[[side,{shapes:drawn,...(turning.length?{parts:turning}:{}),...(places.length?{seats:places}:{}),...(riders.length?{ride:riders}:{})}]]:[];});
   const views=cleanViews(m.views,cleanShapes);
-  seen.add(id);return [{id,name:name(m.name)||id,shapes,...(objectCategories.includes(m.category)?{category:m.category}:{}),...(realSizes.includes(m.size)?{size:m.size}:{}),...(parts.length?{parts}:{}),...(seats.length?{seats}:{}),...(m.photo===true?{photo:true}:{}),
+  seen.add(id);return [{id,name:name(m.name)||id,shapes,...(objectCategories.includes(m.category)?{category:m.category}:{}),...(realSizes.includes(m.size)?{size:m.size}:{}),...(parts.length?{parts}:{}),...(seats.length?{seats}:{}),...(ride.length?{ride}:{}),...(m.photo===true?{photo:true}:{}),...(sides.length?{sides:Object.fromEntries(sides)}:{}),
    // How the place looks from where its reference was seen. Left out without one, so older approvals stand.
    ...(views.length?{views}:{})}];
  });

@@ -21,7 +21,7 @@ import type {Production} from './use-production.ts';
 import './stick-stage-editor.css';
 
 type Action={subject:string;kind:string;start:number;duration:number;targetX?:number;targetDepth?:number;object?:string;onto?:string;spot?:[number,number];with?:string;at?:string;camera?:string;shot?:string};
-export type Stage={environment:string;effect:string;camera:string;shot?:string;time?:string;place?:string;floor?:string;homeView?:string;crowd?:{count:number;activity:string};actors:{id:string;x:number;depth?:number;scale?:number;fixed?:boolean}[];view3d?:{angle?:number;height?:number;distance?:number;fov?:number};inserts?:never[];auto?:boolean;matchView?:Match;viewAsked?:string;actions:Action[];objects?:{id:string}[];props?:{model:string;side?:string}[]};
+export type Stage={environment:string;effect:string;camera:string;shot?:string;time?:string;place?:string;floor?:string;homeView?:string;crowd?:{count:number;activity:string};actors:{id:string;x:number;depth?:number;scale?:number;fixed?:boolean}[];view3d?:{angle?:number;height?:number;distance?:number;fov?:number};inserts?:never[];auto?:boolean;matchView?:Match;viewAsked?:string;actions:Action[];objects?:{id:string;model?:string;face?:number;view?:string;riders?:object[]}[];props?:{model:string;side?:string}[]};
 const travels=['walk','run','drive','sail'],partnered=['give','hug','holdhands','push'];
 const title=(text:string)=>text.charAt(0).toUpperCase()+text.slice(1);
 const sameAsShot=(text:string)=>text?title(text):'Same as shot';
@@ -91,6 +91,9 @@ export function StickStageEditor({production,shot,onPreview,openActions=false,dr
         <input type="range" aria-label={name(a.id)+' position'} min={-5} max={5} step={.25} value={a.x} disabled={busy} onChange={e=>actor(i,Number(e.target.value))}/></label>)}
     </section>}
     <section className="stage-card stage-screens">
+      {(stage.objects??[]).map((o,i)=>{
+        const model=((sheet?.stickDesigns?.models??[]) as {id:string;name?:string;sides?:Record<string,object>}[]).find(m=>m.id===o.model);
+        return model?.sides&&<div className="stage-fields" key={o.id}>{select((model.name??'Vehicle')+' is seen from',o.view??((o.face??1)<0?'left':'right'),o.riders?.length?['right','left']:['right','left','front','back'],side=>setStage({...stage,objects:stage.objects!.map((q,j)=>{const {view:_view,...rest}=q;return j!==i?q:side==='left'||side==='right'?{...rest,face:side==='left'?-1:1}:{...rest,view:side};})}),side=>({right:'Its right side, facing right',left:'Its left side, facing left',front:'The front',back:'The back'})[side]??side)}</div>;})}
       {(stage.props??[]).map((p,i)=>{
         const model=((sheet?.stickDesigns?.models??[]) as {id:string;name?:string}[]).find(m=>m.id===p.model);
         const holder=(p as {holder?:string}).holder,calling=!!callerOf({...p,holder},stage.actions),sides=[...(hasScreen(model)?calling?['front','off']:['front','off','back']:['front']),...(holder?['ear']:[])];

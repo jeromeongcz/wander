@@ -12,6 +12,7 @@ import { storyLook } from '../shared/stick/hints.mjs';
 import { firstReady, hairsFor, headHeight, readyLooks } from '../shared/stick/ready-looks.mjs';
 import { effectKinds } from '../shared/stick/effects.mjs';
 import { dayTimeName, dayTimes } from '../shared/stick/kinds.mjs';
+import { readyThings } from '../shared/stick/ready-things.mjs';
 import { readyOutdoors, readyPlaces } from '../shared/stick/ready-places.mjs';
 import type { Creative } from '../shared/creative.ts';
 
@@ -25,6 +26,9 @@ const empty:NonNullable<NonNullable<Creative['draft']>['stickDesigns']>={charact
 const mediaTabs=['Characters','Houses & Interiors','Outside Environments','Objects','Atmosphere','Artwork Designs'] as const;
 // The sides somebody is seen from. Only Storybook Cartoon 3D draws people in profile; in the other styles left and right are the front, a little turned.
 const sides={Front:{face:1,toward:true},'Left side':{face:-1,view:'side'},Back:{face:1,view:'back',toward:true},'Right side':{face:1,view:'side'}} satisfies Record<Side,object>,sidesOf=(style:string)=>(Object.keys(sides) as Side[]).filter(side=>style===storybook||!side.endsWith('side'));
+// A vehicle drawn from every side is turned like a person. It is drawn from its right side.
+const objectTurns={Front:{face:1,view:'front'},'Left side':{face:-1},Back:{face:1,view:'back'},'Right side':{face:1}} satisfies Record<Side,object>;
+const appThings=readyThings.map(({words:_words,...thing}):LibraryDesign=>({id:'ready:'+thing.name,kind:'object',name:thing.name,design:{id:'sample',...thing}}));
 // Who the hair sheets are shown on; silver hair names a grandparent.
 const models:Record<string,string>={'Storybook men':'Father','Storybook women':'Mother','Storybook boys':'Little boy','Storybook grandfather':'Storybook grandfather','Storybook grandmother':'Storybook grandmother'};
 const samples=Object.fromEntries(Object.entries(models).map(([sheet,name])=>[sheet,{sample:{...storyLook({name:'sample'}),...readyLooks.find(l=>l.name===name)!.look}}]));
@@ -38,7 +42,7 @@ const Person=memo(function Person({n,hair=n,head,side='Front',sheet,framing,labe
 const title=(text:string)=>text.charAt(0).toUpperCase()+text.slice(1);
 /** Everything the app can draw ready-made, and the artwork kept from projects. A project's character, location or scene is given one; only the choice is saved. */
 export function MediaLibrary({projects,artwork}:{projects:{id:string;title:string}[];artwork:ReactNode}){
-  const [tab,setTab]=useState<typeof mediaTabs[number]>('Characters'),[group,setGroup]=useState(''),[views,setViews]=useState<Record<string,number>>({}),[hour,setHour]=useState('day'),[artStyle,setArtStyle]=useState(cinematic);
+  const [tab,setTab]=useState<typeof mediaTabs[number]>('Characters'),[group,setGroup]=useState(''),[views,setViews]=useState<Record<string,number>>({}),[turned,setTurned]=useState<Record<string,Side>>({}),[hour,setHour]=useState('day'),[artStyle,setArtStyle]=useState(cinematic);
   const [busy,setBusy]=useState(''),[error,setError]=useState(''),[done,setDone]=useState(''),[projectId,setProjectId]=useState(''),[creative,setCreative]=useState<Creative|null>(null),[targets,setTargets]=useState<Record<string,string>>({}),[saved,setSaved]=useState<LibraryDesign[]|null>(null);
   // The home in the popup, with the hour and the weather it is shown in. Without an hour it stays as it was drawn.
   const [home,setHome]=useState<{name:string;time?:string;effect:string;asked?:boolean}|null>(null);
@@ -67,7 +71,10 @@ export function MediaLibrary({projects,artwork}:{projects:{id:string;title:strin
     const id=target!.id;
     if((draft!.stickDesigns?.models as {id:string}[]|undefined)?.some(d=>d.id===id)&&!window.confirm(`Replace ${target!.name}’s current design? Save it to the library first to keep it.`))return;
     void run('Adding '+item.name,async()=>{
-      await request(`/stick-library/${item.id}/use`,{projectId,targetId:id,version:creative!.version});
+      if(item.id.startsWith('ready:')){
+        const designs=draft!.stickDesigns??empty,{[id]:_,...approved}=designs.approved;
+        await request(`/projects/${projectId}/creative/draft`,{version:creative!.version,draft:{...draft!,stickDesigns:{...designs,approved,models:[...(designs.models as {id:string}[]).filter(d=>d.id!==id),{...item.design,id,name:target!.name}]}}});
+      }else await request(`/stick-library/${item.id}/use`,{projectId,targetId:id,version:creative!.version});
       await read(projectId);setDone(item.name+' is now '+target!.name+'. Its shots need approval again.');
     });
   };
@@ -134,12 +141,17 @@ export function MediaLibrary({projects,artwork}:{projects:{id:string;title:strin
   };
   const savedPicture=(item:LibraryDesign,{name,kind,design}=item)=><Enlarge name={name}>{large=><StickPreview kind={kind==='location'?'place':'object'} designs={savedDesigns(item)} id={design.id} style={artStyle} label={name} width={large?1280:640} format="16:9" fit={large}/>}</Enlarge>;
   const savedCard=(item:LibraryDesign)=><section className="media-card" key={item.id} aria-label={item.name}>{savedPicture(item)}<strong>{item.name}</strong>{action(item.name,()=>giveSaved(item))}</section>;
-  const {homes,outdoors}=savedPlaces(saved??[]),objects=(saved??[]).filter(i=>i.kind==='object');
+  const objectCard=(item:LibraryDesign)=>{
+    const {name,design}=item,many=!!(design as {sides?:object}).sides,side=turned[item.id]??'Right side';
+    const pick=many&&<div className="media-views" role="group" aria-label={'Sides of '+name}>{(Object.keys(objectTurns) as Side[]).map(s=><button type="button" key={s} aria-pressed={s===side} onClick={()=>setTurned({...turned,[item.id]:s})}>{s}</button>)}</div>;
+    return <section className="media-card" key={item.id} aria-label={name}><Enlarge name={name}>{large=><><StickPreview kind="object" designs={savedDesigns(item)} id={design.id} style={artStyle} label={many?name+', '+side.toLowerCase():name} width={large?1280:640} format="16:9" fit={large} turn={many?objectTurns[side]:undefined}/>{large&&pick}</>}</Enlarge><strong>{name}</strong>{pick}{action(name,()=>giveSaved(item))}</section>;
+  };
+  const {homes,outdoors}=savedPlaces(saved??[]),objects=[...(saved??[]).filter(i=>i.kind==='object'),...appThings];
   const tabs=(names:string[],open:string,set:(name:string)=>void,label:string)=><div className="segments studio-tabs" role="tablist" aria-label={label}>{names.map(name=><button type="button" role="tab" key={name} aria-selected={name===open} aria-pressed={name===open} onClick={()=>set(name)}>{name}</button>)}</div>;
   return <div className="media-library">
     {tabs([...mediaTabs],tab,name=>{setTab(name as typeof tab);setDone('');setError('');},'Artwork and media')}
     {tab==='Artwork Designs'?artwork:<>
-      <p className="muted">{{Characters:'People the app draws. Skin and clothes stay as the story describes them; the choice sets the hair and the face, or only the shape of the head. Storybook characters bring their own age and clothes.','Houses & Interiors':'The homes you saved. Each view is added on its own, to its own location. Delete them under Stickman Designs.','Outside Environments':'Places outdoors. They follow the hour and the weather of each shot.',Objects:'Things saved from your projects. Delete them under Stickman Designs.',Atmosphere:'Weather and light over a scene. Choose the hour, then use it for every shot of a scene.'}[tab]} No AI request is needed.</p>
+      <p className="muted">{{Characters:'People the app draws. Skin and clothes stay as the story describes them; the choice sets the hair and the face, or only the shape of the head. Storybook characters bring their own age and clothes.','Houses & Interiors':'The homes you saved. Each view is added on its own, to its own location. Delete them under Stickman Designs.','Outside Environments':'Places outdoors. They follow the hour and the weather of each shot.',Objects:'Things saved from your projects, and things the app draws itself. Delete saved ones under Stickman Designs.',Atmosphere:'Weather and light over a scene. Choose the hour, then use it for every shot of a scene.'}[tab]} No AI request is needed.</p>
       <div className="media-bar">
         <label>Art style<select value={artStyle} onChange={e=>setArtStyle(e.target.value)}>{styles.map(name=><option key={name}>{name}</option>)}</select></label>
         {choosers}
@@ -149,7 +161,7 @@ export function MediaLibrary({projects,artwork}:{projects:{id:string;title:strin
         <div className="media-grid people">{people.looks.map(look=><section className="media-card" key={look.name} aria-label={look.name}><button type="button" className="ref-zoom" aria-label={'Enlarge '+look.name} onClick={()=>{setDone('');setError('');setOpen({...look,side:'Front',hair:look.n});}}><Person n={look.n} head={look.head} sheet={people.title} framing={heads||people.title.startsWith('Storybook')?undefined:'full'} label={look.name} style={artStyle}/></button><strong>{look.name}</strong>{action(look.name,()=>look.head!==undefined?shape(look.name,look.head):give(look.name,look.n))}</section>)}</div>{open&&popup()}</>}
       {tab==='Houses & Interiors'&&(saved&&!homes.length?<p className="vi-empty">Nothing saved yet. Use “Save to library” on a home or a room in Visual Identity.</p>:<div className="media-grid">{homes.map(home=>{const n=views[home.name]??0,{item}=home.views[n]??home.views[0]!;return <section className="media-card" key={home.views[0]!.item.id} aria-label={home.name}><button type="button" className="ref-zoom" aria-label={'Enlarge '+item.name} onClick={()=>{setDone('');setError('');setHome({name:home.name,effect:'none'});}}><StickPreview kind="place" designs={savedDesigns(item)} id={item.design.id} style={artStyle} label={item.name} width={640} format="16:9"/></button><strong>{home.name}</strong>
         {home.views.length>1&&<div className="media-views" role="group" aria-label={'Views of '+home.name}>{home.views.map(({label,item:view},i)=><button type="button" key={view.id} aria-pressed={view===item} onClick={()=>setViews({...views,[home.name]:i})}>{label}</button>)}</div>}{action(item.name,()=>giveSaved(item))}</section>;})}</div>)}{home&&homePopup()}
-      {tab==='Objects'&&(saved&&!objects.length?<p className="vi-empty">Nothing saved yet. Use “Save to library” on an object in Visual Identity.</p>:<div className="media-grid">{objects.map(savedCard)}</div>)}
+      {tab==='Objects'&&<div className="media-grid">{objects.map(objectCard)}</div>}
       {tab==='Outside Environments'&&<div className="media-grid">{outdoors.map(savedCard)}{readyOutdoors.map(n=>{const {name}=readyPlaces[n]!;return <section className="media-card" key={name} aria-label={name}>{picture(name,n)}<strong>{name}</strong>{action(name,()=>give(name,n))}</section>;})}</div>}
       {tab==='Atmosphere'&&<>{tabs(dayTimes.map(dayTimeName),dayTimeName(hour),name=>setHour(dayTimes.find(t=>dayTimeName(t)===name)!),'Time of day')}
         <div className="media-grid">{['none',...effectKinds].map(effect=>{const name=effect==='none'?'Clear':title(effect);return <section className="media-card" key={effect} aria-label={name}>{picture(name,readyOutdoors[0]!,{environment:'village',effect,time:hour})}<strong>{name}</strong>{action(name,()=>air(effect,name))}</section>;})}</div></>}

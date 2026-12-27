@@ -17,7 +17,7 @@ export const embraces=(stage,sitters)=>(stage.actions??[]).filter(a=>{const [p,q
 const beside=['give','hug','holdhands','push'];
 /** Which seat each person takes. `people` are those who sit, each with {id, child, from: where the plan has them}. A choice made by hand comes first. */
 export function assign(stage,view,people){
-  const use=useOf(view),asked=stage.matchView?.sit??{},half=5*view.aspect,open=use.seats.filter(usable),all=open.flatMap(s=>placesOf(view,s).map(p=>({...p,own:s}))).filter(p=>Math.abs(p.x)<half-.1),taken=new Map(),problems=[],key=p=>p.seat+':'+p.n;
+  const use=useOf(view),asked=stage.matchView?.sit??{},half=5*view.aspect,open=use.seats.filter(s=>usable(s)&&!/\bdriver\b/i.test(s.name)),/* Only whoever is put there drives. */all=open.flatMap(s=>placesOf(view,s).map(p=>({...p,own:s}))).filter(p=>Math.abs(p.x)<half-.1),taken=new Map(),problems=[],key=p=>p.seat+':'+p.n;
   for(const p of people){
     const want=asked[p.id];if(!want?.seat)continue;
     const seat=use.seats.find(s=>s.id===want.seat&&s.state!=='rejected'),spot=seat&&placesOf(view,seat)[Math.min(seat.capacity-1,want.n??0)];
@@ -35,9 +35,11 @@ export function assign(stage,view,people){
     const face=p.own.face,things=actions.filter(a=>a.subject===person.id&&ofPlace(a.object)).flatMap(a=>use.things.filter(t=>t.id===a.object)),far=things.reduce((n,t)=>n+Math.max(0,Math.hypot(t.grip[0]-p.x,t.grip[1]-p.y)/size(p)-1.7),0);
     return (face==='back'?person.child?-1.2:-1.9:0)-(p.own.added&&person.child?2.2:0)+.35*size(p)/largest-(person.child&&covers(p,p)?.9:0)+(p.own.item&&view.items.find(i=>i.id===p.own.item)?.keep?.1:0)-1.2*far-(p.own.face!=='front'&&hidden(p)?.45:0);
   };
+  // Benches along both sides, as in a jeepney: people fill both of them, with the floor between them.
+  const rows=['left','right'].every(face=>open.some(s=>s.kind==='bench'&&s.face===face));
   const together=(a,p,b,q)=>{
     const near=Math.abs(p.x-q.x)/((size(p)+size(q))/2),same=p.seat===q.seat,close=touch(a.id,b.id);
-    return -1.3*Math.max(0,1.15-near)*(same?.35:1)+(same&&(close||a.child!==b.child)?.6:0)-(same&&!close&&a.child===b.child?.25:0)+(close&&!same?-.8:0)-covering(a,p,b,q)-covering(b,q,a,p)-(Math.sign(p.x-q.x)*Math.sign(a.from-b.from)<0?.3:0);
+    return -1.3*Math.max(0,1.15-near)*(same?.35:rows?.1:1)-(same&&rows&&!close?.7:0)+(same&&(close||!rows&&a.child!==b.child)?.6:0)-(same&&!close&&a.child===b.child?.25:0)+(close&&!same?-.8:0)-covering(a,p,b,q)-covering(b,q,a,p)-(Math.sign(p.x-q.x)*Math.sign(a.from-b.from)<0?.3:0);
   };
   let best=[{score:0,picks:[]}];
   for(const person of rest)best=best.flatMap(b=>{
