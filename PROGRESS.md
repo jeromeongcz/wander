@@ -1,3 +1,9 @@
+## 2026-12-28: A card keeps its reading time when seconds are shared (merged 2026-12-28)
+
+- Create with AI stopped on "This timing change would break the plan ... insert 1 needs at least 4.6s on screen to be read", and Continue ran into it again. Seconds were taken from a shot with a paper on screen, and the paper became too short to read.
+- A shot no longer gives away the seconds its cards need. A card keeps its reading time when its shot becomes shorter, and starts earlier if it has to. The same counts when shots are fitted to the recordings.
+- When sharing seconds would still break the plan, the run no longer stops: the video becomes longer instead.
+
 ## 2026-12-27: A cellphone with six views and a real video call (merged 2026-12-27)
 
 - A new thing the app has drawn itself: "Cellphone", after the user's picture. It has a front, a back, messages, a video call, a voice call and a dialer. The picture is not in the app; the drawing is shapes.

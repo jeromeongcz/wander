@@ -2,6 +2,7 @@
 // Every step looks at what is already there, so a run that stopped goes on from where it was.
 import {randomUUID} from 'node:crypto';
 import {CreativeError} from './creative/providers.mjs';
+import {cardSeconds} from './creative/speech-rebalance.mjs';
 import {factualKinds} from '../shared/creative.ts';
 import {defaultExport} from '../shared/export.ts';
 import {joinedMembers,joinSpeakers} from '../shared/group-speaker.ts';
@@ -144,7 +145,10 @@ export function createAutopilot({store,creative,sequences,shotLook,teaserPick,ex
     const fits=()=>{const {sceneSpeech,shotSpeech}=evaluateCreativeReadiness({scenes:read(ctx.id).draft.scenes,scriptApproved:false});return !sceneSpeech.length&&!shotSpeech.length;};
     for(const scope of ['all','lengthen']){
       if(fits())return;
-      let c=read(ctx.id),plan=creative.speechRebalance(ctx.id,{version:c.version,scope});if(!plan.changed)continue;
+      let c=read(ctx.id),plan;
+      // Shots that cannot give up the seconds are left as they are: the video becomes longer instead.
+      try{plan=creative.speechRebalance(ctx.id,{version:c.version,scope});}catch(e){if(scope==='lengthen'||!e?.status)throw e;continue;}
+      if(!plan.changed)continue;
       if(plan.requiresScriptReapproval){c=creative.unlockScript(ctx.id,{version:c.version,confirm:true});plan=creative.speechRebalance(ctx.id,{version:c.version,scope});}
       const before=c.config.duration,after=creative.speechRebalance(ctx.id,{version:c.version,scope,confirm:true,proposal:plan.proposal});
       if(after.config.duration!==before)note(ctx,`The words need more time, so the video is now ${after.config.duration} seconds instead of ${before}.`);
@@ -233,7 +237,7 @@ export function createAutopilot({store,creative,sequences,shotLook,teaserPick,ex
     const need=q=>{
       const own=sheet.shots.find(x=>x.id===q.id),cues=sheet.audio.filter(a=>a.shotId===q.id&&a.hasAudio&&['narration','dialogue'].includes(a.kind));
       const most=Math.max(0,...cues.map(a=>{const seq=own?.sequences.find(x=>x.id===a.id);return seq?a.duration/Math.max(.1,seq.end-seq.start):0;}));
-      return Math.max(1,Math.ceil(q.seconds*most-.02),Math.ceil(estimateSeconds(words(q))));
+      return Math.max(cardSeconds(q),Math.ceil(q.seconds*most-.02),Math.ceil(estimateSeconds(words(q))));
     };
     const needs=draft.scenes.map(s=>s.production.shots.map(need)),had=draft.scenes.map(s=>s.seconds);
     const floor=needs.map((n,i)=>Math.max(sum(n),Math.ceil(estimateSeconds(words(draft.scenes[i])))));
