@@ -1,3 +1,11 @@
+## 2026-12-27: Houses & Interiors lists only the saved homes (merged 2026-12-27)
+
+- The user asked to remove every home except Asul na bahay and Lumang bahay. The 11 ready-made homes (Barangay house to Riverside shanty, 44 views) are off the list in Assets and off the choices for a location in References.
+- Homes saved to the library are listed: today Asul na bahay and Lumang bahay with five views each. A home saved later is listed too.
+- No project of the user has one of the removed homes. Their drawings stay in the code, so an older or imported project that has one draws the same and can still show its other rooms.
+- Not changed: Outside Environments, and the plain house or room of a location without a design.
+- Tests: `tests/browser-artwork-style.mjs`.
+
 ## 2026-12-27: Characters move in the popup (merged 2026-12-27)
 
 - The popup of a character in Assets has a row of actions: Stand, Walk, Run, Talk, Wave, Point, Nod, Shrug, Jump, Sit, Kneel, and the feelings from Happy to Proud. The person moves at once, with any hairstyle and in all three artwork styles.
