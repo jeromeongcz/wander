@@ -42,9 +42,9 @@ All in `app/shared/stick/`:
 ## Steps for a new person
 
 1. **Read the sheet.** Note heights above the ground (crown, chin, neck, shoulder, waist, hip, knee, ankle), widths, hair masses, clothes and colours. The sheet may cut off the feet; draw them anyway.
-2. **`body`.** Copy the nearest person. `who` is the family member whose clothes are fitted; each `fit` row is `[their height, own height, width from the front, width from the side, how far back from the side (optional)]`, from top to bottom. `placket:true` makes the shirt a polo.
+2. **`body`.** Copy the nearest person. `who` is the family member whose clothes are fitted; each `fit` row is `[their height, own height, width from the front, width from the side, how far back from the side (optional)]`, from top to bottom. `placket:true` makes the shirt a polo. `trim` is the edge of a sleeve, `apron` a colour for an apron over a blouse and a skirt, `wing` a collar shape of its own, `throat` a thicker neck for a wide chin.
 3. **`head`.** Front shapes, then `side`. `ys` pairs side heights with front heights so eyes, nose, mouth and chin agree. `side.eye` is `[x, y, width, height, pupil half width, pupil half height]`.
-4. **`hair`.** `mass`, `locks`, `strands`, then `behind`, `rear`, `side`; `combed` are strands of its own from behind. Give it a new `id`.
+4. **`hair`.** `mass`, `locks`, `strands`, then `behind`, `rear`, `side`; `combed` are strands of its own from behind. `bun.front` moves a bun sideways from the front; `tail.over` lays a tail or braid over the shoulder, in front of the clothes. Give it a new `id`.
 5. **Make it reachable.** Add it to `LOOKS` and `kindOf`. `kindOf` needs a flag that a story can set, so add that to `hints.mjs` too. In `ready-looks.mjs` add it at the END under `Storybook characters`: projects save the number of a look. Names must be unique in the whole list ("Grandfather" is taken).
 6. **Add the id** to `PEOPLE` in `scripts/storybook-rig.mjs` (and to `GOWNED` for a skirt or dress), and extend the test of the people in `tests/storybook-cartoon.test.mjs`. `tests/browser-artwork-style.mjs` counts the cards of the tab.
 7. **Look, correct, look again** with the sheets below. Then check, update PROGRESS.md and send the pictures.
@@ -60,7 +60,7 @@ All in `app/shared/stick/`:
 
 ## Size in a scene
 
-A turnaround does not show size: every sheet fills its cell. `UNIT` in `art/storybook.mjs` turns rig heights into scene heights, and a child is drawn at 0.75 of that (`child` in `build.mjs`). Compare people side by side in `scene`: the boy and the little girl are equally tall, about 65% of their grandmother. The girl has the boy's body and head size.
+A turnaround does not show size: every sheet fills its cell. `UNIT` in `art/storybook.mjs` turns rig heights into scene heights, and a child is drawn at 0.75 of that (`child` in `build.mjs`). Compare people side by side in `scene`: the boy and the little girl are equally tall, about 65% of their grandmother; the cousins are older, about 73%. The girl has the boy's body and head size.
 
 ## Pictures
 
@@ -100,7 +100,7 @@ The rig check takes about 30 seconds a person and must say `54 poses, 0 failed`.
 | Gap at the waist when sitting | The `sit` skirt does not reach the belt of a dress |
 | No neck from the side | The collar rows of `fit` too high or too far forward: lower them, use the fifth value |
 | Small see-through slivers between arm and waist | `spread` too wide or the waist row of `fit` too narrow |
-| Small see-through specks at the neck | Collar too high or nape hair too short |
+| Small see-through specks at the neck | Collar too high, nape hair too short, or a neck too narrow for the chin when the head turns: `throat` |
 | A sleeve is wider in one view | A width given per view instead of once in `cuffed` |
 | Stubble or eyelashes the sheet does not have, only in `scene` | `storybook-head.mjs` adds them by age and gender |
 | Eyes half closed in one picture | A blink: draw another moment before changing the eyes |

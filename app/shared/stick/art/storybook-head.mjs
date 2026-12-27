@@ -122,7 +122,7 @@ const upper=(x,y,rx,ry,s)=>{const p=(a,b)=>`${n(x+s*a*rx)} ${n(y+b*ry)}`;return 
 function eye(look,kin,pose,f,x,y,s,side){
   const [,RX,RY]=kin.eye,rx=side?kin.side.size[0]/2+.01:RX,S=look.skin,out=[],g=pose.gaze??{},t=pose.t,seed=pose.actor.seed??1,man=!look.fem&&!look.child;
   const closed=f.cry>.4||f.proud>.4&&look.child,open=(1-pose.blink)*(1-.48*f.tired)*(1-.1*f.sad)*(1-.1*f.angry)*(1+.1*f.wide+.1*f.afraid)*(1-(look.child?0:.42)*f.proud);
-  const lash=look.fem&&!look.old&&!look.mid&&P(`M${n(x+s*rx*.88)} ${n(y-RY*.42)} l${n(s*.06)} -.05`,undefined,INK,.035);
+  const lash=look.fem&&!look.old&&!look.mid&&!look.cousin&&P(`M${n(x+s*rx*.88)} ${n(y-RY*.42)} l${n(s*.06)} -.05`,undefined,INK,.035);
   if(f.laugh>.45&&!closed)out.push(P(`M${n(x-rx*1.05)} ${n(y+.07)} Q${n(x)} ${n(y-.2)} ${n(x+rx*1.05)} ${n(y+.07)}`,undefined,INK,.065));
   else if(f.cry>.4)out.push(P(`M${n(x-rx*1.05)} ${n(y+(s<0?.09:.0))} Q${n(x)} ${n(y-.09)} ${n(x+rx*1.05)} ${n(y+(s<0?.0:.09))} M${n(x+s*rx*.5)} ${n(y+.1)} l${n(s*.1)} .03`,undefined,INK,.055));
   else if(closed||open<.24)out.push(P(`M${n(x-rx*1.1)} ${n(y)} Q${n(x)} ${n(y+.11)} ${n(x+rx*1.1)} ${n(y)} Q${n(x)} ${n(y+.24)} ${n(x-rx*1.1)} ${n(y)} Z`,INK,INK,.018),look.fem&&P(`M${n(x+s*rx)} ${n(y+.02)} l${n(s*.06)} .04`,undefined,INK,.035));
@@ -132,7 +132,7 @@ function eye(look,kin,pose,f,x,y,s,side){
     // A lid of skin comes down for a tired, sad or proud look, and slants over an angry eye.
     const slope=s*.3*f.angry*h*(side?-1:1),drop=2*h*Math.max(lid,.34*f.angry),ly=y-h+drop,a=n(ly-slope),b=n(ly+slope),covered=drop>.03;
     const open_=covered?`M${n(x-rx-.06)} ${a} L${n(x+rx+.06)} ${b} V${n(y+h+.1)} H${n(x-rx-.06)} Z`:`M${n(x-rx-.1)} ${n(y-h-.1)} H${n(x+rx+.1)} V${n(y+h+.1)} H${n(x-rx-.1)} Z`;
-    out.push({clip:open_,g:[P(white,'#fdf3e2',blend(S,'#7a3210',.6),.016),{clip:white,g:[E(px,py,n(pw),n(pr[1]),'#2a130c'),E(px,n(py-pr[1]*.08),n(pw*.86),n(pr[1]*.84),'#120706'),E(n(px+pw*.08),n(py-pr[1]*.45),n(pw*.27),n(pr[1]*.23),'#fffaf0')]},]},covered?[P(`M${n(x-rx-.01)} ${n(a+.005)} Q${n(x)} ${n((a+b)/2-.02)} ${n(x+rx+.01)} ${n(b+.005)}`,undefined,INK,.055),f.angry<.4&&P(`M${n(x-rx*.75)} ${n(y-h*.72)} Q${n(x)} ${n(y-h*1.12)} ${n(x+rx*.75)} ${n(y-h*.72)}`,undefined,dark(S,.45),.025,.8)]:P(side?`M${q(-1.06,.12)} C${q(-.86,-.72)} ${q(-.4,-1.2)} ${q(.08,-1.08)} L${q(.09,-.72)} C${q(-.36,-.92)} ${q(-.76,-.46)} ${q(-1.06,.12)} Z`:upper(x,y,rx,h,s),INK,INK,.012),side?look.fem&&!look.old&&!look.mid&&P(`M${q(.06,-.94)} l.055 -.04`,undefined,INK,.05):lash);
+    out.push({clip:open_,g:[P(white,'#fdf3e2',blend(S,'#7a3210',.6),.016),{clip:white,g:[E(px,py,n(pw),n(pr[1]),'#2a130c'),E(px,n(py-pr[1]*.08),n(pw*.86),n(pr[1]*.84),'#120706'),E(n(px+pw*.08),n(py-pr[1]*.45),n(pw*.27),n(pr[1]*.23),'#fffaf0')]},]},covered?[P(`M${n(x-rx-.01)} ${n(a+.005)} Q${n(x)} ${n((a+b)/2-.02)} ${n(x+rx+.01)} ${n(b+.005)}`,undefined,INK,.055),f.angry<.4&&P(`M${n(x-rx*.75)} ${n(y-h*.72)} Q${n(x)} ${n(y-h*1.12)} ${n(x+rx*.75)} ${n(y-h*.72)}`,undefined,dark(S,.45),.025,.8)]:P(side?`M${q(-1.06,.12)} C${q(-.86,-.72)} ${q(-.4,-1.2)} ${q(.08,-1.08)} L${q(.09,-.72)} C${q(-.36,-.92)} ${q(-.76,-.46)} ${q(-1.06,.12)} Z`:upper(x,y,rx,h,s),INK,INK,.012),side?look.fem&&!look.old&&!look.mid&&!look.cousin&&P(`M${q(.06,-.94)} l.055 -.04`,undefined,INK,.05):lash);
     if(f.tired>.3||look.old&&!HEADS[kin.who].folds)out.push(P(`M${n(x-rx*.7)} ${n(y+h+.05)} q${n(rx*.7)} .05 ${n(rx*1.4)} 0`,undefined,dark(S,.3),.025,.8));
   }
   // Brows with a colour of their own have an outline and lie as high as on the sheet.
@@ -164,7 +164,7 @@ export function storybookHead(look,pose,behind){
   }
   const shape=headOf(look.head),wide=shape?shape.fit[0]:1,fx=n(kin.w/.86*wide),shared=g=>({m:[fx,0,0,1.12,0,look.child?-.1:-.04],g}),fit=g=>shape?{m:[wide,0,0,1,0,0],g}:g,h=rigHead(look,kin,behind?'back':'front'),ears=look.cut!=='headscarf'&&fit(h.ears);
   if(behind){
-    if(mine)return {back:[],front:[fit(h.skin),fit(h.front)]};
+    if(mine)return {back:fit(h.back),front:[fit(h.skin),fit(h.front)]};
     const c=cuts[look.cut]?cutColors(cuts[look.cut],look.hair,look.topColor).front:look.hair,bald=['bald','mohawk'].includes(look.cut),W=v=>n(v*wide*kin.w/.75);
     return {back:[],front:[shared(thick(hairBack(look,sway))),fit(h.skin),P(`M${W(-1.02)} -.3 C${W(-1.02)} -1.75 ${W(1.02)} -1.75 ${W(1.02)} -.3 C${W(1)} .4 .5 .92 0 .92 C-.5 .92 ${W(-1)} .4 ${W(-1.02)} -.3 Z`,bald?S:c,INK,INKED*1.3),!bald&&P('M-.5 -1.05 Q-.8 -.4 -.62 .4 M-.2 -1.2 Q-.42 -.3 -.3 .66 M.15 -1.2 Q.24 -.3 .12 .72 M.5 -1.05 Q.74 -.3 .54 .5',undefined,strand,INKED*.5,.8)]};
   }

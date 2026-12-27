@@ -77,7 +77,7 @@ function noseOf(S,x,y,k){const p=(a,b)=>`${n(x+a*k)} ${n(y+b*k)}`,c=blend(S,'#8a
 export const stacheOf=(d,hairs,line=5,c='#c9c0b8')=>[P(d,L(0,-190,0,-120,[0,light(c,.5)],[1,c]),INK,line),P(hairs,undefined,blend(c,'#5a4a40',.6),line*.55,.8)];
 /** The bun in one view, from its one place in the round. */
 export function bunOf(h,view,line,tint){
-  const b=h.bun,side=view==='left'||view==='right',f=view==='right'?1:-1,x=side?-f*b.z:view==='front'?b.x:-b.x,rx=side?b.rz:b.rx,y=b.y-h.chin,ry=b.ry,q=d=>map(d,(u,v)=>[x+u*rx,y+v*ry]),d=q('M-1 .02 C-1.02 -.6 -.55 -1.02 .04 -1 C.62 -.98 1.02 -.56 1 .04 C.98 .62 .56 1.02 -.04 1 C-.6 .98 -.98 .58 -1 .02 Z');
+  const b=h.bun,side=view==='left'||view==='right',f=view==='right'?1:-1,x=side?-f*b.z:view==='front'?b.front??b.x:-b.x,rx=side?b.rz:b.rx,y=b.y-h.chin,ry=b.ry,q=d=>map(d,(u,v)=>[x+u*rx,y+v*ry]),d=q('M-1 .02 C-1.02 -.6 -.55 -1.02 .04 -1 C.62 -.98 1.02 -.56 1 .04 C.98 .62 .56 1.02 -.04 1 C-.6 .98 -.98 .58 -1 .02 Z');
   return {at:[x,y],items:lock(d,line,{strands:['M-.74 .34 C-.8 -.4 -.2 -.86 .4 -.66 C.86 -.46 .84 .3 .4 .54 C.02 .72 -.46 .5 -.42 .06 C-.38 -.36 .16 -.5 .36 -.16 C.44 .12 .16 .28 -.04 .14','M-.52 .74 C-.2 .9 .3 .88 .62 .6'].map(q),from:[x-rx,y-ry],to:[x+rx*.5,y+ry*.7],...tint})};
 }
 /** Where the middle of the eyes is, over the chin. */

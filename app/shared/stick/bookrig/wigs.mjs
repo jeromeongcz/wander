@@ -159,10 +159,11 @@ export function wigParts(name,view,line,colours){
   if(w.tail){
     const {x,y,z,round,...own_}=w.tail,t=profile?own_:{...own_,...round};
     // Of a pair the side shows the near one: the other hangs right behind it.
-    for(const s of t.pair&&!profile?[1,-1]:[1]){const q=d=>map(d,(u,v)=>[f*(profile?u-z:s*(x+u)),y-h.chin+v]);loose.push(hairOf({mass:t.locks[0],locks:t.locks.slice(1),strands:t.strands},q,line,tint),t.band&&[P(q(t.band),t.tie,INK,line),P(q(t.glint??'M-24 -14 C0 -22 26 -4 36 14'),undefined,light(t.tie,.35),line*.6,.7)]);}
+    for(const s of t.pair&&!profile?[1,-1]:[1]){const q=d=>map(d,(u,v)=>[f*(profile?u-z:s*(x+u)),y-h.chin+v]);loose.push(hairOf({mass:t.locks[0],locks:t.locks.slice(1),strands:t.strands},q,line,w.tail.over?{...tint,rim:0}:tint),t.band&&[P(q(t.band),t.tie,INK,line),P(q(t.glint??'M-24 -14 C0 -22 26 -4 36 14'),undefined,light(t.tie,.35),line*.6,.7)]);}
   }
   // A tail is a part of its own: behind everything from the front, before the clothes and the arms from behind.
-  const tail=loose.length?[{name:'hair_tail',layer:view==='front'?'back':'front',items:loose}]:[];
+  // One that is laid over the shoulder is the other way round.
+  const tail=loose.length?[{name:'hair_tail',layer:view===(w.tail.over?'back':'front')?'back':'front',items:loose}]:[];
   if(profile){
     const q=d=>map(d,(x,y)=>[f*(x-h.sx),between(h.ys,y)-h.chin]);
     return [part('back',far),part('front',[hairOf(spread(w.side,SKULL),q,line,tint),near]),...tail];

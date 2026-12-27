@@ -34,11 +34,15 @@ function bend(i,f){
   if(i.e){const [x,y,a,b,r]=i.e,[u,v]=here(x,y);o.e=[...f(x,y).map(n),n(a*u),n(b*v),r];}
   return o;
 }
+/** The way back: a place on the body of `p`, given as a height, in the measures of the clothes that are fitted to it. */
+const heightOf=(p,y)=>{let lo=200,hi=1200;for(let i=0;i<40;i++){const m=(lo+hi)/2;if(fitAt(p,m)[0]<y)lo=m;else hi=m;}return lo;};
 /** Draws something for the one of the family whose clothes `p` wears, and fits it to the body of `p`. */
 function fitTo(p,view,draw,joint){
   const b=FAMILY[p.who],own=people[p.id].body,side=view==='left'||view==='right',as={...p,...Object.fromEntries(['chin','neckTop','neck','shoulder','waist','hip','knee','ankle','x','arm'].map(k=>[k,b[k]])),r:Object.fromEntries(Object.keys(b.r).map(k=>[k,b.r[k]*p.r[k]/own.r[k]])),fit:undefined,
+    // What is drawn for this body alone, forward or to the right and up from the ground, in the shirt's own measures.
+    own:d=>map(d,(X,h)=>{const v=heightOf(p,h),[,k,o]=fitAt(p,v,side);return [(X+o)/k,v];}),
     // The shoulders are not stretched with the shirt: their line is made for this body and carried back into the shirt's own measures.
-    shoulders:(X,H)=>{const [v,k]=fitAt(p,H),back=(x,y)=>{let lo=200,hi=1200;for(let i=0;i<40;i++){const m=(lo+hi)/2;if(fitAt(p,m)[0]<y)lo=m;else hi=m;}return [x/fitAt(p,lo)[1],lo];},s=p.x.shoulder,r=p.r.shoulder,h=p.shoulder;return map(`${slope(X*k,v,s,h,r).replace(' C ',' ')} ${s+r} ${h-r*.6}`,back).split(' ');}};
+    shoulders:(X,H)=>{const [v,k]=fitAt(p,H),back=(x,y)=>{const m=heightOf(p,y);return [x/fitAt(p,m)[1],m];},s=p.x.shoulder,r=p.r.shoulder,h=p.shoulder;return map(`${slope(X*k,v,s,h,r).replace(' C ',' ')} ${s+r} ${h-r*.6}`,back).split(' ');}};
   return bend(draw(as,view),(x,y)=>{const [v,k,back]=fitAt(p,b[joint]-y,side);return [x*k+(view==='left'?back:-back),p[joint]-v];});
 }
 /** A path given with heights above the ground, laid around the joint at `x`,`h`. `f` turns it round for the other side. */
@@ -49,6 +53,13 @@ const both=(q,{neck,rest})=>{const pts=q.split(/\s*C\s*/).map(s=>s.trim().split(
 
 /** The line of a shoulder: straight from the neck to where it touches the ball of the arm, then round the ball to its outer side. */
 function slope(x,y,s,h,r){const a=Math.atan2(y-h,x-s)-Math.acos(r/Math.hypot(x-s,y-h)),k=4/3*Math.tan(a/4)*r,u=s+r*Math.cos(a),v=h+r*Math.sin(a);return [mix(x,u,.33),mix(y,v,.33)+2,mix(x,u,.66),mix(y,v,.66)+2,u,v].map(n).join(' ')+' C '+[u+k*Math.sin(a),v-k*Math.cos(a),s+r,h+k,s+r,h].map(n).join(' ');}
+/** The top of the apron over the shirt `d`, and its ties behind. The collar lies over it. */
+const bib=(p,view,A,d)=>{
+  const c=p.apron,q=s=>A(p.own(s)),cloth=(s,o={})=>form(q(s),c,{ink:4.4,soft:.2,size:40,...o}),both=s=>[cloth(s),cloth(map(s,(x,y)=>[-x,y]))],on=g=>[{clip:d,g},P(d,undefined,INK,W)];
+  if(view==='front')return on([cloth('M-66 712 L-46 712 L-48 628 L48 628 L46 712 L66 712 C66 680 65 640 68 612 C76 590 94 560 92 511 L98 440 L-98 440 L-92 511 C-94 560 -76 590 -68 612 C-65 640 -66 680 -66 712 Z',{folds:[crease(q('M-56 614 Q0 604 56 614'),c,1.9,.6),fold(c,...q('M-92 556 L-20 530').slice(1).split(/ L| /).map(Number),12,.22)]})]);
+  if(view==='back')return [on([both('M-66 716 L-44 716 L-44 500 L-66 500 Z'),cloth('M-180 512 Q0 501 180 512 L180 482 Q0 471 -180 482 Z')]),both('M-11 484 C-15 440 -26 390 -42 338 L-17 335 C-8 380 -4 440 -1 480 Z'),both('M-7 495 C-28 512 -50 482 -57 454 C-56 434 -28 438 -17 455 C-9 470 -5 482 -7 495 Z'),cloth('M-11 503 Q0 508 11 503 L12 475 Q0 470 -12 475 Z')];
+  return [cloth('M-88 500 C-102 466 -110 430 -114 390 L-94 384 C-90 430 -84 466 -78 496 Z'),cloth('M-84 510 C-104 514 -128 494 -128 466 C-122 450 -108 460 -98 474 C-90 486 -84 498 -84 510 Z'),on([cloth('M60 512 L-160 512 L-160 484 L60 482 Z'),cloth('M-60 684 C10 683 39 655 57 622 C72 593 80 564 74 540 C68 519 51 511 35 509 L35 484 L190 484 L190 632 L78 626 C51 663 10 696 -60 702 Z')])];
+};
 export function torso(p,view){
   // The balls of the shoulders lie exactly under the arms, whatever the body is fitted to.
   if(p.fit)return [view!=='left'&&view!=='right'&&[-1,1].map(q=>E(q*p.x.shoulder,p.waist-p.shoulder,p.r.shoulder,p.r.shoulder,p.top,INK,W)),fitTo(p,view,torso,'waist')];
@@ -75,16 +86,17 @@ export function torso(p,view){
     out.push(form(d,c,{folds:[!behind&&p.print,folds],pattern}));
     if(collar){
       const yoke=behind&&who==='father'&&!p.placket&&[crease(A('M-116 776 Q0 764 116 776'),c,2.4,.8),crease(A('M-8 768 L-7 690 M8 768 L7 690'),c,1.8,.55)],k=X/50;
+      if(p.apron&&behind)out.push(bib(p,view,A,d));
       if(behind)out.push(...(yoke||[]),form(A(col('M-50 884 Q0 872 50 884 C60 872 66 858 70 842 Q0 818 -70 842 C-66 858 -60 872 -50 884 Z')),light(c,.07),{gold:.6,soft:.2}));
       else{
-        const hem=p.waist-(who==='father'?23:who==='mother'?p.id?27:-1:28),V=H-76*k,wings=[-1,1].map(s=>form(map(col(p.round?'M44 886 C54 878 64 862 68 842 C70 812 58 780 42 779 C27 779 14 802 0 792 C6 812 24 836 34 852 C38 862 42 874 44 886 Z':'M44 886 C50 878 54 868 56 862 C68 850 78 834 84 812 L50 836 L38 824 C28 816 12 806 0 792 C6 812 24 836 34 852 C38 862 42 874 44 886 Z'),(u,v)=>[s*u,p.waist-v]),light(c,.07),{gold:.6,soft:.2,ink:4.4}));
+        const hem=p.waist-(who==='father'?23:who==='mother'?p.id?27:-1:28),V=H-76*k,wings=[-1,1].map(s=>form(map(col(p.wing??(p.round?'M44 886 C54 878 64 862 68 842 C70 812 58 780 42 779 C27 779 14 802 0 792 C6 812 24 836 34 852 C38 862 42 874 44 886 Z':'M44 886 C50 878 54 868 56 862 C68 850 78 834 84 812 L50 836 L38 824 C28 816 12 806 0 792 C6 812 24 836 34 852 C38 862 42 874 44 886 Z')),(u,v)=>[s*u,p.waist-v]),light(c,.07),{gold:.6,soft:.2,ink:4.4}));
         if(coat){
           const under=col('M-34 846 Q0 806 34 846');
           out.push({clip:d,g:[form(`${A(under)} L${26*k} 200 L${-22*k} 200 Z`,'#f4ead6',{gold:.3,soft:.16,ink:4})]},[-1,1].map(s=>form(map(col('M46 884 C62 860 74 838 78 806 L62 790 L70 772 L12 690 C16 740 24 800 34 846 Z'),(u,v)=>[s*u,p.waist-v]),light(c,.1),{gold:.6,soft:.2,ink:4.4})));
           return out;
         }
         if(who!=='father'){
-          out.push(P(A(`M0 ${V} L0 ${hem}`),undefined,INK,3.2),crease(A(`M${22*k} ${V+14*k} L${22*k} ${hem+2}`),c,1.8,.6),[0,1,2,3].map(i=>p.id?E(-6,y(mix(V-26*k,hem+28,i/3)),5.4,5.6,knob,INK,2.8):E(11*k,y(mix(V-26*k,hem+28,i/3)),3.4,3.8,knob,INK,2)),wings);
+          out.push(P(A(`M0 ${V} L0 ${hem}`),undefined,INK,3.2),crease(A(`M${22*k} ${V+14*k} L${22*k} ${hem+2}`),c,1.8,.6),!p.apron&&[0,1,2,3].map(i=>p.id?E(-6,y(mix(V-26*k,hem+28,i/3)),5.4,5.6,knob,INK,2.8):E(11*k,y(mix(V-26*k,hem+28,i/3)),3.4,3.8,knob,INK,2)),p.apron&&bib(p,view,A,d),wings);
           return out;
         }
         const pocket=x=>[form(A(`M${x-35} 758 L${x+35} 758 L${x+35} 700 L${x} 686 L${x-35} 700 Z`),c,{ink:2.4,gold:.35,soft:.14}),form(A(`M${x-38} 772 L${x+38} 772 L${x+38} 748 L${x} 734 L${x-38} 748 Z`),light(c,.04),{ink:2.6,gold:.4,soft:.14}),E(x,y(746),4,4.2,'#8a6248',INK,2)];
@@ -108,7 +120,7 @@ export function torso(p,view){
     if(coat){
       const edge=/Q\S+ \S+ (\S+ \S+)( C.*) Q\S+ \S+ \S+ \S+ Z$/.exec(d),open=A('M'+edge[1]+edge[2]);
       out.push(form(A(d),c,{folds,pattern}),{clip:A(d),g:[P(open,undefined,INK,46),P(open,undefined,'#f4ead6',36)]},P(A(d),undefined,INK,W),wing('M-46 896 C-20 888 20 868 50 846 C58 822 60 790 56 740 L22 800 C4 842 -30 856 -54 858 C-52 872 -50 884 -46 896 Z',{}));
-    }else if(collar&&who!=='father')out.push(wing(p.id?'M40 848 L72 834 L77 804 L54 806 Z':'M40 854 L86 836 L93 802 L60 804 Z',{far:true}),form(A(d),c,{folds,pattern}),P(A(who==='child'?'M24 616 C42 600 50 580 48 556 C46 500 46 460 50 372':'M24 776 C44 750 58 726 58 700 C58 660 42 640 40 602 C40 570 52 548 54 518'),undefined,p.id?dark(c,.6):INK,p.id?1.9:2.8),p.id&&(who==='child'?[[50,590],[52,540],[50,490],[50,440]]:[[46,742],[59,694],[46,640],[43,588],[50,540]]).map(([x,v])=>E(f*x,y(v),4,5.4,knob,INK,2.4)),wing('M-46 896 C-20 888 20 868 50 846 C56 832 58 818 56 800 L28 824 C4 842 -30 856 -54 858 C-52 872 -50 884 -46 896 Z',{}));
+    }else if(collar&&who!=='father')out.push(wing(p.id?'M40 848 L72 834 L77 804 L54 806 Z':'M40 854 L86 836 L93 802 L60 804 Z',{far:true}),form(A(d),c,{folds,pattern}),P(A(who==='child'?'M24 616 C42 600 50 580 48 556 C46 500 46 460 50 372':'M24 776 C44 750 58 726 58 700 C58 660 42 640 40 602 C40 570 52 548 54 518'),undefined,p.id?dark(c,.6):INK,p.id?1.9:2.8),p.id&&!p.apron&&(who==='child'?[[50,590],[52,540],[50,490],[50,440]]:[[46,742],[59,694],[46,640],[43,588],[50,540]]).map(([x,v])=>E(f*x,y(v),4,5.4,knob,INK,2.4)),p.apron&&bib(p,view,A,A(d)),wing('M-46 896 C-20 888 20 868 50 846 C56 832 58 818 56 800 L28 824 C4 842 -30 856 -54 858 C-52 872 -50 884 -46 896 Z',{}));
     else if(collar){
       // The far wing of the collar shows past the throat; the buttons are on the left half of the shirt, so only the left side has them.
       out.push(form(A(p.id?'M40 848 L74 834 L80 804 L56 806 Z':'M40 854 L86 836 L93 802 L60 804 Z'),dark(c,.1),{gold:0,soft:.1,ink:4}));
@@ -137,7 +149,7 @@ export const waistOf=p=>p.fit?fitAt(p,waistOf({who:p.who}))[0]:p.who==='father'?
 /** The neck reaches up into the head and down behind the neckline, wide enough to stay there when it leans. */
 export function neck(p,view){
   if(p.fit)return fitTo(p,view,neck,'neck');
-  const who=p.who,side=view==='left'||view==='right',f=view==='left'?-1:1,A=about(0,p.neck,f),S=p.skin,[w,flare,low,top]=who==='father'?[40,58,742,908]:who==='mother'?[26,58,692,838]:[26,42,582,664],b=p.neck,back=view==='back';
+  const who=p.who,side=view==='left'||view==='right',f=view==='left'?-1:1,thick=d=>p.throat?map(d,(x,v)=>[x*mix(1,p.throat,Math.max(0,Math.min(1,(v-p.neck+(side?0:46))/(side?30:46)))),v]):d,A=d=>about(0,p.neck,f)(thick(d)),S=p.skin,[w,flare,low,top]=who==='father'?[40,58,742,908]:who==='mother'?[26,58,692,838]:[26,42,582,664],b=p.neck,back=view==='back';
   // It goes on up behind the ear: from the side, or under a turned head, nothing else fills the space between jaw and hair.
   const high=top+48,d=side?A(who==='father'?`M-30 ${high} L-30 ${top} C-32 880 -38 866 -44 850 L-52 800 L56 800 L46 838 C36 852 34 866 34 ${top} L34 ${high} Z`:who==='mother'?`M-20 ${high} L-20 ${top} C-22 812 -26 798 -32 786 L-46 740 L52 734 L34 768 C26 780 24 800 24 ${top} L24 ${high} Z`:`M-22 ${high} L-22 ${top} C-22 646 -26 636 -30 628 L-38 596 L38 596 L30 618 C24 628 24 644 24 ${top} L24 ${high} Z`)
     :A(`M${-w} ${high} L${-w} ${top} C${-w} ${b+22} ${-w-2} ${b+8} ${-w-8} ${b} C${-w-14} ${b-6} ${-flare} ${b-8} ${-flare} ${b-14} L${-flare} ${mix(b,low,.6)} L0 ${low} L${flare} ${mix(b,low,.6)} L${flare} ${b-14} C${flare} ${b-8} ${w+14} ${b-6} ${w+8} ${b} C${w+2} ${b+8} ${w} ${b+22} ${w} ${top} L${w} ${high} Z`);
@@ -206,6 +218,20 @@ export function skirtSpan(p,side){
 }
 /** The skirt of the mother fitted to a person: from the waist, or from the belt of a dress, to over the ankles; a child's ends under the knees. */
 const skirtFit=(p,side)=>{if(p.skirt){const {top,hem,a,b}=skirtSpan(p,side);return ([x,v])=>{const t=(534-v)/382;return [x*mix(a,b,Math.max(0,Math.min(1,t))),t<=0?top+(v-534):mix(top,hem,t)];};}const top=p.garment==='dress'?waistOf(p):p.waist-11,hem=p.who==='child'?168:p.skirtHem??152,wide=p.who==='child'?.86:p.who==='father'?1.3:1,waist=p.garment==='dress'&&p.who==='child'?1.02:wide;return ([x,v])=>{const t=(534-v)/382;return [x*mix(waist,wide,Math.max(0,Math.min(1,t*3))),t<=0?top+(v-534):mix(top,hem,t)];};};
+/** The lower half of the apron, from the crease under the bib to over the hem of the skirt, whose measures it has. There is none behind. */
+export function apron(p,view,variant,reshape=q=>q){
+  const c=p.apron,side=view==='left'||view==='right',f=view==='left'?-1:1,knee=p.hip-p.knee,line=(d,w,o)=>P(d,undefined,dark(c,.62),w,o),hang=(d,open,folds)=>form(d,c,{edge:open,ink:4.4,soft:.22,folds});
+  if(variant==='sit'){
+    const k=(p.x.hip+p.r.hip)/90,T=n((p.waist+71-p.hip)/k),q=side?d=>map(d,(x,y)=>[f*x,y]):d=>d;
+    if(side){const o=`L48 -58 C100 -54 160 -52 ${knee+8} -49 C${knee+50} -46 ${knee+52} -10 ${knee+50} 30 L${knee+54} 92 Q${knee+30} 102 ${knee+4} 94 C${knee} 60 ${knee-16} 36 ${knee-40} 26 C110 14 60 4 24 -4`;return hang(q(`M20 ${-T} L64 ${-T} ${o} Z`),q(`M64 ${-T} ${o} L20 ${-T}`),[crease(q(`M60 -30 C100 -34 150 -34 ${knee+4} -28`),c,2.2,.5)]);}
+    const o=`L66 ${-T} C76 -46 88 -10 92 30 C96 80 98 116 99 146 Q50 160 0 156 Q-50 160 -99 146 C-98 116 -96 80 -92 30 C-88 -10 -76 -46 -66 ${-T}`;
+    return [{m:[n(k),0,0,n(k),0,0],g:hang(`M-66 ${-T} ${o} Z`,`M66 ${-T} ${o.slice(o.indexOf('C'))}`,[P('M-90 24 Q-46 54 0 32 Q46 54 90 24 L92 48 Q46 76 0 54 Q-46 76 -92 48 Z',dark(c,.5),undefined,0,.22),line('M-52 60 Q0 70 52 60 L50 112 Q48 126 34 128 Q0 134 -34 128 Q-48 126 -50 112 Z',2.6,.85),line('M-90 134 Q-46 146 0 142 Q46 146 90 134',1.8,.5)])}];
+  }
+  const fitted=skirtFit(p,side),q=d=>map(about(0,p.hip,f)(map(d,(x,v)=>reshape(fitted([x,v])))),(x,y)=>[x,y]);
+  if(side){const [a,b,e]=variant==='stride'?[78,112,134]:[68,79,89],o=`C56 590 55 560 54 540 C${a} 490 ${b} 380 ${e} 268 Q${e-28} 250 32 258`;return hang(q(`M20 616 L55 616 ${o} C30 380 22 500 20 616 Z`),q(`M55 616 ${o} C30 380 22 500 20 616`),[line(q(`M${a-8} 552 L30 548 M30 548 L36 440 C38 420 50 410 ${b} 410`),2.6,.85),line(q(`M${e} 284 Q${e-28} 268 34 274`),1.8,.5)]);}
+  const o='C66 590 72 560 76 534 C86 460 98 340 102 262 Q52 240 0 240 Q-52 240 -102 262 C-98 340 -86 460 -76 534 C-72 560 -66 590 -59 616';
+  return hang(q(`M-59 616 L59 616 ${o} Z`),q(`M59 616 ${o}`),[line(q('M-59 614 Q0 604 59 614'),2,.45),line(q('M-53 552 Q0 544 53 552 L57 446 C57 424 46 414 34 411 Q0 404 -34 411 C-46 414 -57 424 -57 446 Z'),2.8,.9),line(q('M-96 284 Q0 256 96 284'),1.8,.5)]);
+}
 export function skirt(p,view,variant,reshape=q=>q){
   const c=p.low,pattern=p.garment==='dress'?p.pattern:undefined,side=view==='left'||view==='right',fitted=skirtFit(p,side),f=view==='left'?-1:1,A=about(0,p.hip,f),mirror=view==='back'?-1:1;
   if(variant!=='sit'){const [d,lines,shades]=SKIRT[side?'side':'front'][variant],B=q=>map(A(map(q,(x,v)=>reshape(fitted([x,v])))),(x,y)=>[mirror*x,y]);return form(B(d),c,{pattern,folds:[shades.map(q=>P(B(q),dark(c,.5),undefined,0,.3)),lines.map(q=>crease(B(q),c,2.6,.75)),p.seam&&p.garment==='dress'?[-60,-44,-30,-14,4,20,36,50,64].map(x=>crease(B(`M${x*.8} 534 Q${x*.9} 500 ${x} ${470-Math.abs(x)*.4}`),c,2.2,.6)):view==='back'&&crease(A('M0 540 L0 470'),c,2,.6)]});}
@@ -234,9 +260,11 @@ export function armParts(p,view,s,[up,fore]=p.arm){
     upper=[sleeve,seam(up),form(cuff,p.cuff??blend(light(c,.4),'#c9a98a',.35),{gold:.6,soft:.26,folds:[crease(`M${-r} ${up-a(34)} Q-6 ${up-a(20)} ${r-8} ${up-a(28)} M${-r+14} ${up-a(22)} Q6 ${up-a(12)} ${r} ${up-a(20)} M${-r+4} ${up-a(44)} Q0 ${up-a(32)} ${r-16} ${up-a(40)}`,p.cuff??c,2.2,.6)]})];
   }else{
     const [len,outer,inner]=p.cuffed,h=(outer+inner)/2,z=len/84,b=Math.max(40,h+9),bare=limb({len:up,left:[[0,e+1],[.7,e+1.5],[1,e]],color:S,up:0,inkFrom:[.4,.4],folds:[P(`M${-b} ${len-6} L${b} ${len-6} L${b} ${len+9} Q0 ${len+18} ${-b} ${len+9} Z`,blend(S,'#8a3a12',.5),undefined,0,.6)]}).items;
+    // A light edge, or one turned up in the cloth of the shirt.
+    const t=p.trim,trim=t&&P(`M${-b-8} ${len-t.h} Q0 ${len-t.h+10} ${b+8} ${len-t.h} L${b+8} ${len+24} L${-b-8} ${len+24} Z`,t.color??light(c,.06),INK,3.8);
     // The sleeve widens all the way down, from the front more on its outer side; it is as wide in every view.
     const edge=q=>{const w=side?h:q*s>0?outer:inner;return [[0,r],[.5,mix(r,w,.55)],[1,w]];};
-    const sleeve=limb({len,left:edge(-1),right:edge(1),color:c,pattern,cloth:true,end:5,ring:rings,inkFrom:ends?[0,side?0:.3]:[.3,0],folds:[fold(c,-r,48*z,4,34*z,8,.28),fold(c,r,66*z,-4,52*z,9,.3),crease(`M${-h-2} ${len-10} Q0 ${len} ${h+2} ${len-10}`,c,1.8,.65)]}).items;
+    const sleeve=limb({len,left:edge(-1),right:edge(1),color:c,pattern,cloth:true,end:5,ring:rings,inkFrom:ends?[0,side?0:.3]:[.3,0],folds:[fold(c,-r,48*z,4,34*z,8,.28),fold(c,r,66*z,-4,52*z,9,.3),trim||crease(`M${-h-2} ${len-10} Q0 ${len} ${h+2} ${len-10}`,c,1.8,.65)]}).items;
     upper=[bare,sleeve,seam(len)];
   }
   forearm.push(P(`M${-e*.35} ${fore*.12} q${e*.35} 5 ${e*.7} 0`,undefined,skinFold,2.2,view==='back'?.7:.3));
@@ -284,8 +312,9 @@ export function rigParts(who,view){
   add('torso','pelvis',[0,p.hip-p.waist],torso(p,view),50);
   add('neck','torso',[side?-4*f:0,p.waist-p.neck],neck(p,view),46);
   add('head','neck',[side?6*f:0,p.neck-p.neckTop],[],0);const head=parts.pop(),above=p.neckTop-p.chin,k=HEADS[who].k,own=p.id?wigParts(people[who].hair.id,view,W/k,{hair:p.hair,old:p.grey}).map(h=>({...h,items:[{m:[k,0,0,k,0,above],g:h.items}]})):[];
-  for(const h of [...headParts(who,view,p.skin,above),...own]){const place={head:62,hair_front:64,ear:68,ears:68,hair_back:h.layer==='back'?44:64,hair_bun:h.layer==='back'?44:66,hair_tail:view==='front'?43:view==='back'?78:66}[h.name];if(h.name==='head')parts.push({...head,items:h.items,order:place});else add(h.name,'head',[0,0],h.items,place,{layer:h.layer});}
+  for(const h of [...headParts(who,view,p.skin,above),...own]){const place={head:62,hair_front:64,ear:68,ears:68,hair_back:h.layer==='back'?44:64,hair_bun:h.layer==='back'?44:66,hair_tail:people[who]?.hair.tail?.over?view==='front'?72:view==='back'?48:74:view==='front'?43:view==='back'?78:66}[h.name];if(h.name==='head')parts.push({...head,items:h.items,order:place});else add(h.name,'head',[0,0],h.items,place,{layer:h.layer});}
   if(['skirt','dress'].includes(p.lower))for(const v of side?['stand','stride','sit']:['stand','sit'])add('skirt_'+v,'pelvis',[0,0],skirt(p,view,v),44,{slot:'skirt',variant:v});
+  if(p.apron&&view!=='back')for(const v of side?['stand','stride','sit']:['stand','sit'])add('apron_'+v,'pelvis',[0,0],apron(p,view,v),52,{slot:'apron',variant:v});
   for(const body of ['L','R']){
     // The left of the person is on the right of the picture from the front, and on the left from behind.
     const s=(body==='L')===(view==='front')?1:-1,near=side&&(body==='L')===(view==='left'),depth=side?near?'near':'far':undefined,tag=side?depth:body,o={side:body,...(depth?{depth}:{})},z=side&&!near?0:1;
