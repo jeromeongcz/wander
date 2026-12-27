@@ -4,10 +4,22 @@ import {Props} from './art/models.mjs';
 import {ambientNodes} from './ambient.mjs';
 import {Blanket} from './bed.mjs';
 import {comicElements} from './comic.mjs';
+import {atHour} from './hours.mjs';
+import {effectFor,effectNodes} from './effects.mjs';
+import {CinemaAir,outsideOnly,softened} from './art/cinematic-places.mjs';
 import {ADULT,around,bedsOf,depthsOf,floorAt,frameOf,lineOf,sizeAt,standAt,standsOf,viewOf} from './views.mjs';
 
 const shade=(color,by)=>'#'+[1,3,5].map(i=>Math.max(0,Math.min(255,Math.round(parseInt(color.slice(i,i+2),16)*by))).toString(16).padStart(2,'0')).join('');
 const FAR=16;
+/** Whether a drop or a leaf is seen through this pane, wholly inside its edges. */
+const within=(node,box,pane)=>{
+  const xs=node.points?node.points.map(p=>p[0]):[node.x-node.rx,node.x+node.rx],ys=node.points?node.points.map(p=>p[1]):[node.y-node.ry,node.y+node.ry],p=pane.points;
+  if(Math.min(...xs)<box[0]||Math.max(...xs)>box[2]||Math.min(...ys)<box[1]||Math.max(...ys)>box[3])return false;
+  if(pane.type!=='polygon')return true;
+  const x=(Math.min(...xs)+Math.max(...xs))/2,y=(Math.min(...ys)+Math.max(...ys))/2;let odd=false;
+  for(let i=0,j=p.length-2;i<p.length;j=i,i+=2)if((p[i+1]>y)!==(p[j+1]>y)&&x<(p[j]-p[i])*(y-p[i+1])/(p[j+1]-p[i+1])+p[i])odd=!odd;
+  return odd;
+};
 /** The height of a wall's edge at x: edges are straight, so a wall goes on past the picture as it began. */
 const edge=(w,key,x)=>w[key][0]+(w[key][1]-w[key][0])*(x-w.x1)/(w.x2-w.x1);
 
@@ -53,9 +65,9 @@ function Room({view}){
     walls.filter(w=>w.side==='back').concat(walls.filter(w=>w.side!=='back')).map((wall,i)=>jsx('group',{key:wall.side,position:[0,0,.1+i*.1]},jsx(Wall,{wall,view,first:wall===walls[0],last:wall===walls.at(-1)})))];
 }
 
-/** `buildStage` is handed in, because it is what calls this. `look` is the light of the shot on its place. */
-export function buildMatched(stage,designs,style,t,seconds,cues,w,h,checking,buildStage,look){
-  const view=viewOf(stage,designs),match=stage.matchView,frame=frameOf(view,w/h,match),stands=standsOf(stage,view,seconds),depths=depthsOf(stage,seconds),beds=bedsOf(stage,view);
+/** `buildStage` is handed in, because it is what calls this. `look` is how the style treats its places; `lamps` says that they burn all night. */
+export function buildMatched(stage,designs,style,t,seconds,cues,w,h,checking,buildStage,look,lamps=false){
+  const view=atHour(viewOf(stage,designs),stage.time,stage.effect,lamps),match=stage.matchView,frame=frameOf(view,w/h,match),stands=standsOf(stage,view,seconds),depths=depthsOf(stage,seconds),beds=bedsOf(stage,view);
   const camera={x:frame.x,y:frame.y,zoom:h/frame.h};
   // The camera stays where the reference was seen from, so nothing here pans, zooms or cuts.
   const {matchView,over,...rest}=stage,calm={...rest,camera:'static',shot:'wide',actors:(stage.actors??[]).map(a=>stands.get(a.id)?.seated?{...a,ownSeat:true}:beds.has(a.id)?{...a,ownBed:beds.get(a.id).cover,face:beds.get(a.id).face}:a),actions:(stage.actions??[]).map(({camera,shot,...a})=>a)};
@@ -75,7 +87,20 @@ export function buildMatched(stage,designs,style,t,seconds,cues,w,h,checking,bui
   const {figures,things,crowd}=part(false),layers=[],places=new Map(figures.map(f=>[f.id,personAt(f.id,f.x)])),put=(base,x,y,k,content,order=0)=>layers.push({base,order,x,y,k,content}),raw=nodes=>nodes.map((node,key)=>jsx('node',{key,node})),lit=content=>jsx(ArtworkTreatmentContext.Provider,{value:look},content);
   const shadow=(wide,high=.2)=>jsx(Oval,{x:0,y:.02,rx:wide,ry:high,c:'#15101c',opacity:.24,z:-.4});
   put(1e4,0,0,1,()=>lit(jsx(Room,{view})));
-  view.items.forEach((item,i)=>put(item.on==='floor'?item.base:item.on==='ceiling'?999:1e3,0,0,1,()=>lit(jsx(Props,{models:[{id:item.id,shapes:item.shapes}],props:[{model:item.id,x:0,y:0,scale:1}],t,duration:seconds})),2-i*.01));
+  // Weather is behind the hills and trees when it is in the sky, and outside the window when somebody is in a room.
+  const weather=effectFor(stage.effect,designs),sky=!view.walls.length,fallen=item=>!weather||!outsideOnly.includes(weather.kind)?[]:(item.outlooks??[]).flatMap(o=>{
+    const [x1,y1,x2,y2]=o.box,area=sky?{x:frame.x,y:frame.y,width:w/camera.zoom,height:h/camera.zoom}:{x:(x1+x2)/2,y:(y1+y2)/2,width:x2-x1,height:y2-y1};
+    const seen=softened(effectNodes(sky?weather:{...weather,size:weather.size*2},t,{...area,sky:0}).filter(n=>sky||within(n,o.box,o.pane))),up=n=>n.z<2;
+    return [{at:o.sky,nodes:seen.filter(up)},...(sky?[]:[{at:o.to,nodes:seen.filter(n=>!up(n))}])].filter(q=>q.nodes.length);
+  });
+  view.items.forEach((item,i)=>{
+    const base=item.on==='floor'?item.base:item.on==='ceiling'?999:1e3,cuts=fallen(item);let from=0;
+    [...cuts,{at:item.shapes.length}].forEach(({at,nodes},n)=>{
+      const shapes=item.shapes.slice(from,at);from=at;
+      if(shapes.length)put(base,0,0,1,()=>lit(jsx(Props,{models:[{id:item.id,shapes}],props:[{model:item.id,x:0,y:0,scale:1}],t,duration:seconds})),2-i*.01-n*1e-3);
+      if(nodes)put(base,0,0,1,()=>raw(nodes.map((o,k)=>({...o,z:k*1e-4}))),2-i*.01-n*1e-3-5e-4);
+    });
+  });
   const alone=new Map();
   for(const f of figures){
     if(beds.has(f.id)){const p=inBed(f.id,f.nodes);alone.set(f.id,p);put(p.base,p.x,p.y,p.k,p.content,1);const {head,feet,top,cover,stripe}=beds.get(f.id);put(p.base-.01,0,0,1,()=>lit(jsx(Blanket,{head,feet,top,size:beds.get(f.id).k*sizeOf(f.id),pull:p.pull,snug:p.snug,drop:.95,color:cover,stripe})),1);continue;}
@@ -100,6 +125,8 @@ export function buildMatched(stage,designs,style,t,seconds,cues,w,h,checking,bui
     }
     const p=ground(q.x,q.depth);stood(p.x,p.y);put(p.y,p.x,p.y,p.k,()=>raw(q.nodes()),1);
   }
+  // Rain and fog lie over the place, behind the people.
+  if(sky&&['rain','storm','fog'].includes(weather?.kind))put(Math.max(-9,...figures.map(f=>personAt(f.id,f.x).y))+.01,frame.x,Math.max(...view.floor.map(p=>p[1])),w/camera.zoom/13,()=>jsx(CinemaAir,{time:stage.time,effect:weather.kind==='fog'?'fog':'rain',t:stage.life==='still'?0:t}));
   if(crowd&&(stage.crowd?.count>0||!view.walls.length)){const y=Math.max(...view.floor.map(p=>p[1])),k=sizeAt(view,y);put(y,0,y,k,()=>raw(crowd.nodes()),1);}
   layers.sort((a,b)=>b.base-a.base||b.order-a.order);
   // shortcut: a figure is up to 3 deep, so 60 layers keep apart; beyond that neighbours may mix. Draw layer by layer if a shot ever needs more.

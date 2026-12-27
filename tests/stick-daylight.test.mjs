@@ -1,16 +1,17 @@
 import assert from 'node:assert/strict';
 import {test} from 'node:test';
 import {buildStage,styles} from '../app/shared/stick/build.mjs';
+import {dayTimes} from '../app/shared/stick/kinds.mjs';
 
 const none={characters:[],models:[],movements:[],effects:[]};
 const build=(extra,style='plain')=>buildStage({environment:'village',effect:'none',camera:'static',actors:[],actions:[],props:[],...extra},none,style,1,4,[],640,360);
 const light=hex=>[1,3,5].reduce((sum,i,n)=>sum+parseInt(hex.slice(i,i+2),16)*[.2126,.7152,.0722][n],0)/255;
 const colours=nodes=>nodes.flatMap(n=>n.children?colours(n.children):[n.color]);
 
-test('the four times differ in every style, and day is the default',()=>{
+test('the six times differ in every style, and day is the default',()=>{
   for(const style of styles){
-    const out=['morning','day','sunset','night'].map(time=>JSON.stringify(build({time},style)));
-    assert.equal(new Set(out).size,4,style);assert.equal(out[1],JSON.stringify(build({},style)));
+    const out=dayTimes.map(time=>JSON.stringify(build({time},style)));
+    assert.equal(new Set(out).size,6,style);assert.equal(out[1],JSON.stringify(build({},style)));
   }
 });
 test('night darkens the scene, shows moon and stars outdoors, and keeps windows lit',()=>{

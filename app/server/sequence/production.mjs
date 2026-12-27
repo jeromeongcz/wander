@@ -1,7 +1,7 @@
 import {soundEvents,soundKinds,soundTracks} from '../../shared/stick/sound-events.mjs';
 import {designTargets} from '../creative/stick-design.mjs';
 import {builtInSound} from '../audio/built-in-sounds.mjs';
-import {floors} from '../../shared/stick/kinds.mjs';
+import {dayTimes,floors} from '../../shared/stick/kinds.mjs';
 import {designNames} from '../creative/stick-design.mjs';
 import {unapprovedDesigns,stageFacts} from '../../shared/stick/designs.mjs';
 import {markEdited,keepEditedInserts} from './insert-edits.mjs';
@@ -321,7 +321,7 @@ export function createSequenceProduction({store,creative,imagegen,publish,media,
     // One time of day, and an atmosphere if one is given, for a whole scene, on top of whatever was already changed by hand.
     if(body?.sceneId){
       const own=stagedByHand(id,creative.read(id).draft).scenes.find(s=>s.production?.id===body.sceneId)?.production.shots.filter(q=>q.stage)??[];
-      if(!own.length||!['morning','day','sunset','night'].includes(body.time)||body.effect!==undefined&&!['none',...effectKinds].includes(body.effect))throw err(400,'Choose a drawn scene and a time of day.');
+      if(!own.length||!dayTimes.includes(body.time)||body.effect!==undefined&&!['none',...effectKinds].includes(body.effect))throw err(400,'Choose a drawn scene and a time of day.');
       tx(()=>{for(const q of own)setStickStage(id,{shotId:q.id,stage:{...q.stage,time:body.time,...(body.effect?{effect:body.effect}:{})}});});
       return {message:'Scene saved. Review its shots again before approval.'};
     }

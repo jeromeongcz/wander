@@ -1,3 +1,12 @@
+## 2026-12-27: Homes open in a popup with the time of day and the atmosphere (merged 2026-12-27)
+
+- A click on a home in Houses & Interiors opens a popup like the characters' one: a large picture, its views, Time of day, Atmosphere, the project choice and Add to project. On a wide screen the buttons are beside the picture.
+- Time of day: As drawn, Early morning, Day, Midday, Afternoon, Sunset, Night. Midday and Afternoon are new, also in the shot editor, the Atmosphere tab and the AI plan.
+- The saved homes are now lit for the hour: the sky behind the house and in the windows, sun or moon and stars, lamps and lit windows at night. Rain, snow, fog and clouds are outside; in a room they are seen through the windows. This is computed while drawing (`app/shared/stick/hours.mjs`); saved homes are not changed.
+- Videos use the same drawing, so a shot in one of these homes looks like its own hour and weather. No project uses one of them yet (checked), so no existing shot changes.
+- Known limit: the 3D worlds light a saved home for the hour but keep the sky it was drawn with.
+- Tests: `tests/stick-hours.test.mjs`, `tests/stick-daylight.test.mjs`, `tests/browser-artwork-style.mjs`. No video was exported.
+
 ## 2026-12-27: Houses & Interiors lists only the saved homes (merged 2026-12-27)
 
 - The user asked to remove every home except Asul na bahay and Lumang bahay. The 11 ready-made homes (Barangay house to Riverside shanty, 44 views) are off the list in Assets and off the choices for a location in References.

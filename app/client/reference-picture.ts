@@ -2,7 +2,7 @@ import type {Draft} from '../shared/creative.ts';
 import {drawStage} from '../shared/stick/draw.ts';
 import {actionPlan,WATCH,type CharacterAction} from './character-actions.ts';
 
-export type Look={kind:'character'|'object'|'place'|'effect';id:string;designs:NonNullable<Draft['stickDesigns']>;style:string;setting?:{environment:string;place?:string;effect?:string;time?:string;shot?:string;sized?:boolean;matchView?:object};turn?:{face:number;view?:string;toward?:boolean};action?:CharacterAction};
+export type Look={kind:'character'|'object'|'place'|'effect';id:string;designs:NonNullable<Draft['stickDesigns']>;style:string;setting?:{environment?:string;place?:string;effect?:string;time?:string;shot?:string;sized?:boolean;matchView?:object};turn?:{face:number;view?:string;toward?:boolean};action?:CharacterAction};
 /** Draws one reference on its own, the way the shots draw it. Somebody with an `action` is drawn at that moment of it. */
 export function drawReference(context:CanvasRenderingContext2D,width:number,height:number,{kind,id,designs,style,setting,turn,action}:Look,moment=0){
   const plan=action&&actionPlan(action,id,turn??{face:1},moment);
