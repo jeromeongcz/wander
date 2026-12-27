@@ -85,6 +85,14 @@ test('a character is seen from every side in its popup, gets another hairstyle t
   for(const side of ['Front','Left side','Back','Right side']){await sides.getByRole('button',{name:side}).click();assert.equal(await sides.getByRole('button',{name:side}).getAttribute('aria-pressed'),'true');await page.waitForTimeout(150);seen.add(await picture(tita));await shoot('tita-'+side);}
   assert.equal(seen.size,4);
   await sides.getByRole('button',{name:'Front'}).click();const hair=tita.getByRole('group',{name:'Hairstyle'});await hair.getByRole('button',{name:'Shoulder Braid'}).click();await page.waitForTimeout(150);assert.ok(!seen.has(await picture(tita)));await shoot('tita-braid');
+  // An action moves in the popup, from the sides it can be seen from, and Stand is the still picture again.
+  const actions=tita.getByRole('group',{name:'Action'}),act=name=>actions.getByRole('button',{name,exact:true}).click(),moves=async()=>{const one=await picture(tita);await page.waitForTimeout(400);return one!==await picture(tita);},still=await picture(tita);
+  assert.equal(await actions.getByRole('button',{name:'Stand'}).getAttribute('aria-pressed'),'true');assert.equal(await moves(),false);
+  for(const name of ['Walk','Run','Talk','Wave']){await act(name);assert.ok(await moves(),name);await shoot('tita-'+name);}
+  await sides.getByRole('button',{name:'Back'}).click();await act('Walk');assert.ok(await moves());await shoot('tita-walk-back');
+  await act('Sit');assert.equal(await sides.getByRole('button',{name:'Front'}).getAttribute('aria-pressed'),'true');assert.ok(await sides.getByRole('button',{name:'Back'}).isDisabled());await page.waitForTimeout(200);await shoot('tita-Sit');
+  await page.emulateMedia({reducedMotion:'reduce'});await act('Walk');await page.waitForTimeout(200);assert.equal(await moves(),false);await page.emulateMedia({reducedMotion:null});
+  await act('Stand');await page.waitForTimeout(200);assert.equal(await picture(tita),still);
   // The popup asks for whom it is, and stays open to say what happened.
   const add=tita.getByRole('button',{name:'Add to project'});await add.click();await tita.getByText(/Choose the project and the character/).waitFor();assert.ok(await add.isDisabled());
   await tita.locator('label',{hasText:/^Project/}).locator('select').selectOption(f.id);await tita.getByLabel('Use for this character').selectOption({label:'Mira'});await shoot('tita-project');

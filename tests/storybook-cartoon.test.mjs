@@ -12,6 +12,7 @@ import {FAMILY} from '../app/shared/stick/bookrig/family.mjs';
 import {kindOf,people} from '../app/shared/stick/bookrig/people.mjs';
 import {wigParts,wigs} from '../app/shared/stick/bookrig/wigs.mjs';
 import {perform} from '../app/shared/stick/acting.mjs';
+import {actionPlan,characterActions,WATCH} from '../app/client/character-actions.ts';
 import {firstReady,hairsFor,readyLooks} from '../app/shared/stick/ready-looks.mjs';
 import {cleanDesigns} from '../app/shared/stick/designs.mjs';
 import {compileShots} from '../app/server/sequence/assemble.mjs';
@@ -95,6 +96,22 @@ test('a hairstyle is one haircut from every side: the same crown, width and leng
   for(const row of [['buzz','crew','quiff'],['boycrop','bedhead'],['sidepart','swept'],['slickback','swept'],['school','tinyquiff']])row.slice(1).forEach((id,i)=>{for(const v of ['front','left','back','right'])assert.ok(at[row[i]][v].top-at[id][v].top>18,[row[i],id,v,at[row[i]][v].top,at[id][v].top].join(' '));});
   // The buzz cut ends at the forehead, which is 218 before the neck.
   assert.ok(box('buzz','right').x[1]<230);
+});
+test('the actions of the popup are movements of the shots, drawn from every side and in the middle of the picture',()=>{
+  const sides={front:{face:1,toward:true},left:{face:-1,view:'side'},back:{face:1,view:'back',toward:true},right:{face:1,view:'side'}};
+  const at=(action,turn,t,style)=>{const plan=actionPlan(action,'a',turn,t);return buildStage(stage({environment:'stage',actors:[{...actors[0],...turn,face:plan.face,x:plan.x}],actions:plan.actions}),designs,style,t,WATCH,undefined,1000,1000);};
+  assert.equal(new Set(characterActions.map(a=>a.name)).size,characterActions.length);
+  for(const action of characterActions){
+    assert.ok(actionKinds.includes(action.kind),action.name);
+    for(const turn of Object.values(sides))for(const t of [.9,WATCH-1]){const {nodes,view}=at(action,turn,t,storybook);assert.ok(!broken(nodes),action.name);assert.ok(Math.abs(view.x)<1,action.name+' stays in the middle at '+t+': '+view.x);}
+    assert.ok(!broken(at(action,sides.front,.9,cinematic).nodes),action.name);
+  }
+  // Whoever jumps facing the viewer keeps facing them while bending down.
+  const paths=(nodes,out=new Set())=>{JSON.stringify(nodes,(k,v)=>{if(typeof v==='string'&&v.length>80&&v[0]==='M')out.add(v);return v;});return out;},jump=characterActions.find(a=>a.name==='Jump');
+  const [stand,crouch,turned]=[[sides.front,.05],[sides.front,.3],[sides.right,.3]].map(([turn,t])=>paths(at(jump,turn,t,storybook).nodes)),same=other=>[...stand].filter(d=>other.has(d)).length/stand.size;
+  assert.ok(same(crouch)>same(turned)+.2,same(crouch)+' '+same(turned));
+  // From behind the same arm waves as from the front: on the other side of the picture.
+  const wave=characterActions.find(a=>a.name==='Wave');assert.deepEqual([sides.front,sides.back].map(turn=>actionPlan(wave,'a',turn).actions[0].direction),[undefined,'left']);
 });
 test('somebody standing still keeps one posture from every side',()=>{
   const lean=actor=>perform([{actor:{id:'a',seed:1,...actor},face:actor.face??1,gesture:{},stride:0}],{auto:true,lines:[]},.6)[0].acting.head;
