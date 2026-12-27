@@ -8,7 +8,7 @@ import {stretch} from './prints.mjs';
 import {headOf} from '../heads.mjs';
 
 /** Ordinary proportions, with the hands resting in front instead of hanging. */
-export const timeBody={hip:1.55,shoulder:2.26,head:3.3,neck:.5,narrow:.36,arm:[.6,.56],leg:[.72,.69],sit:.62,rest:[.75,-1.25],wave:2.35};
+export const timeBody={hip:1.55,shoulder:2.26,head:3.3,neck:.5,narrow:.36,arm:[.6,.56],leg:[.72,.69],sit:.62,rest:[.75,-1.25],/** Where a cup goes: its mouth, seen from the front also when it sits sideways. */sip:[.2,-.85]};
 /** Frame heights are [landscape, portrait]: a head this wide needs a taller portrait picture. */
 // `medium` is for a portrait picture, halfway between a wide shot of one person and a close one, so a cut to either is clearly another size.
 export const timeFrame={head:3,close:[3.1,5.2],tight:[4.5,6.4],medium:7.3};
@@ -182,13 +182,13 @@ export function StorytimePerson({poseState,look:given,z=.8}){
   const over=a=>!behind&&a!==far&&Math.abs(a.from-torsoX)<w*.8;
   const arms=behind?.015:reaching&&poseState.reach.y<1.75&&!poseState.tucked||poseState.counter?1:Math.max(left.hand[1],right.hand[1])>2.1?.08:.05;
   return jsx('group',{position:[x,0,z],scale},
-    art([{e:[0,-.04,.82*look.build,.13],f:{q:[0,-.04,.8],c:[[0,'#2a1424',.42],[1,'#2a1424',0]]}}],-.01),
-    art([leg(hipL,kneeL,ankL,p1),leg(hipR,kneeR,ankR,p2)],.01),
+    !(poseState.seat&&sitting>.3)&&art([{e:[0,-.04,.82*look.build,.13],f:{q:[0,-.04,.8],c:[[0,'#2a1424',.42],[1,'#2a1424',0]]}}],-.01),
+    art([leg(hipL,kneeL,ankL,p1),leg(hipR,kneeR,ankR,p2)],.01,{part:'legs'}),
     art([!over(l)&&l.sleeve,!over(r)&&r.sleeve],.02),
     look.lower==='skirt'&&jsx('group',{position:[torsoX,hipY,.025],rotation:[0,0,bodyS]},art(skirt(look,w,drop,mix(.42,.14,sitting)),0)),
     jsx('group',{position:[torsoX,hipY,.03],rotation:[0,0,bodyS]},art(torso(look,w,drop,behind),0)),
     // Hands that take something off the table reach over it.
     far&&art(far.arm,.015),
-    art([l,r].filter(a=>a!==far).map(a=>[a.arm,over(a)&&a.sleeve]),arms),
+    art([l,r].filter(a=>a!==far).map(a=>[a.arm,over(a)&&a.sleeve]),arms,{part:'arms'}),
     jsx('group',{position:[at[0],at[1],.07],rotation:[0,0,nod+bodyS]},art(head(look,shown,behind),0,{scale:1.02})));
 }

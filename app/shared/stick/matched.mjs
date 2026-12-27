@@ -7,10 +7,16 @@ import {comicElements} from './comic.mjs';
 import {atHour} from './hours.mjs';
 import {effectFor,effectNodes} from './effects.mjs';
 import {CinemaAir,outsideOnly,softened} from './art/cinematic-places.mjs';
+import {PALM,armsOn,embraces,gripOf,handsAt,ofPlace,poseOf,sitOf,touches,unsupported} from './seating.mjs';
+import {frontOf,shapesOf,useOf} from './furnish.mjs';
+import {arrange} from './compose.mjs';
 import {ADULT,around,bedsOf,depthsOf,floorAt,frameOf,lineOf,sizeAt,standAt,standsOf,viewOf} from './views.mjs';
 
 const shade=(color,by)=>'#'+[1,3,5].map(i=>Math.max(0,Math.min(255,Math.round(parseInt(color.slice(i,i+2),16)*by))).toString(16).padStart(2,'0')).join('');
+/** How far the fingers of a resting hand reach past the wrist, by the length of the forearm. */
+const TIP=.62;
 const FAR=16;
+const heightsOf=t=>[Math.min(...t.surface.map(p=>p[1])),Math.max(...t.surface.map(p=>p[1]))];
 /** Whether a drop or a leaf is seen through this pane, wholly inside its edges. */
 const within=(node,box,pane)=>{
   const xs=node.points?node.points.map(p=>p[0]):[node.x-node.rx,node.x+node.rx],ys=node.points?node.points.map(p=>p[1]):[node.y-node.ry,node.y+node.ry],p=pane.points;
@@ -72,17 +78,38 @@ const stillOf=(view,look,key,make)=>{
   if(!known.has(key))known.set(key,resolve(jsx(ArtworkTreatmentContext.Provider,{value:look},make())).nodes);
   return known.get(key);
 };
+/** The parts of a person that are at one depth when they sit at a table: `legs`, `arms`, or everything else. */
+const only=(nodes,part)=>nodes.flatMap(node=>{if(node.kind==='group'){const children=only(node.children,part);return children.length?[{...node,children}]:[];}return (node.part??'body')===part?[node]:[];});
 /** `buildStage` is handed in, because it is what calls this. `look` is how the style treats its places; `lamps` says that they burn all night. */
-export function buildMatched(stage,designs,style,t,seconds,cues,w,h,checking,buildStage,look,lamps=false){
+const plans=new WeakMap();
+/** How the people of a shot are arranged, worked out once for the shot and the same in every frame of it. */
+function planOf(stage,designs,style,seconds,cues,view,build){
+  const of=plans.get(stage)??plans.set(stage,new WeakMap()).get(stage),known=of.get(designs)??of.set(designs,new Map()).get(designs),key=[style,seconds,JSON.stringify((cues??[]).map(c=>[c.speakerId,c.start,c.duration]))].join();
+  if(!known.has(key))known.set(key,arrange({stage,view,cues,seconds,build}));
+  return known.get(key);
+}
+export function buildMatched(given,designs,style,t,seconds,cues,w,h,checking,buildStage,look,lamps=false,arranged){
+  const plan=arranged??planOf(given,designs,style,seconds,cues,viewOf(given,designs),(moves,sit,at)=>buildMatched(given,designs,style,at,seconds,cues,w,h,'parts',buildStage,look,lamps,{moves,sit}));
+  const asked=plan.sit?{...given,matchView:{...given.matchView,sit:{...given.matchView.sit,...plan.sit}}}:given,moved=id=>plan.moves.get(id)??{dx:0,way:0};
+  const {matchView:_,...bare}=asked,bodies=buildStage(bare,designs,style,t,seconds,cues,16,9,'match','bodies'),stage={...asked,actors:(asked.actors??[]).map(a=>bodies.get(a.id)?.child?{...a,scale:Math.min(bodies.get(a.id).scale,.8)}:a)};
   const view=atHour(viewOf(stage,designs),stage.time,stage.effect,lamps),match=stage.matchView,frame=frameOf(view,w/h,match),stands=standsOf(stage,view,seconds),depths=depthsOf(stage,seconds),beds=bedsOf(stage,view);
+  // Whoever is moved aside takes the stool along; the room itself stays as it is saved.
+  for(const [id,{dx}] of plan.moves){const s=stands.get(id);if(dx&&s)stands.set(id,{...s,x:s.x+dx,...(s.place?{place:{...s.place,x:s.place.x+dx}}:{})});}
+  const sitters=new Map([...stands].filter(([,s])=>s.place).map(([id,s])=>[id,sitOf(view,s.place,bodies.get(id),stage.matchView.sit?.[id]?.size)])),play=handsAt(stage,view,sitters,t),lost=new Set((stands.problems??[]).filter(p=>p.kind==='none').map(p=>p.id));
+  if(checking==='problems')return [...(stands.problems??[]),...handsAt(stage,view,sitters,seconds).problems,...unsupported(stage,sitters),...plan.hides];
+  // The camera goes a little to the side when somebody would be cut off there, unless it was placed by hand. It never leaves the picture.
+  if(!stage.matchView.x&&!stage.matchView.keep){
+    const xs=[...stands].map(([,s])=>[s.x-.42*sizeAt(view,s.y),s.x+.42*sizeAt(view,s.y)]),lo=Math.min(...xs.map(v=>v[0])),hi=Math.max(...xs.map(v=>v[1])),left=frame.x-frame.w/2-lo,right=hi-frame.x-frame.w/2,room=5*view.aspect-frame.w/2;
+    if(room>0&&(left>0)!==(right>0))frame.x=Math.min(room,Math.max(-room,left>0?Math.max(frame.x-left,hi-frame.w/2):Math.min(frame.x+right,lo+frame.w/2)));
+  }
   const camera={x:frame.x,y:frame.y,zoom:h/frame.h};
   // The camera stays where the reference was seen from, so nothing here pans, zooms or cuts.
-  const {matchView,over,...rest}=stage,calm={...rest,camera:'static',shot:'wide',actors:(stage.actors??[]).map(a=>stands.get(a.id)?.seated?{...a,ownSeat:true}:beds.has(a.id)?{...a,ownBed:beds.get(a.id).cover,face:beds.get(a.id).face}:a),actions:(stage.actions??[]).map(({camera,shot,...a})=>a)};
+  const {matchView,over,...rest}=stage,calm={...rest,camera:'static',shot:'wide',actors:(stage.actors??[]).map(a=>sitters.has(a.id)?{...a,ownSeat:true,...(sitters.get(a.id).look?{face:sitters.get(a.id).look}:{}),seat:{...poseOf(sitters.get(a.id),play.hands.get(a.id),armsOn(stage,sitters,a.id,t,cues)),back:sitters.get(a.id).face==='back',...(moved(a.id).way?{way:moved(a.id).way}:{})}}:stands.get(a.id)?.seated||lost.has(a.id)?{...a,ownSeat:true}:beds.has(a.id)?{...a,ownBed:beds.get(a.id).cover,face:beds.get(a.id).face}:a),actions:(stage.actions??[]).filter(a=>!ofPlace(a.object)&&!touches(a,stage,sitters)&&!(a.kind==='sit'&&lost.has(a.subject))).map(({camera,shot,...a})=>a)};
   const part=mode=>buildStage(calm,designs,style,t,seconds,cues,16,9,'match',mode),objects=calm.objects??[];
   const line=lineOf(view),at=match.at??{},ground=(x,depth=0)=>{const k=sizeAt(view,line)*8/Math.max(3,8+depth),f=floorAt(view,view.eye-k*ADULT/view.people);return {x:Math.min(f.hi,Math.max(f.lo,view.middle*.4+x*sizeAt(view,f.y))),y:f.y,from:x,k:sizeAt(view,f.y)};};
   const riding=new Map(objects.flatMap(o=>{const spot=at[o.id]?{...at[o.id],from:o.x,k:sizeAt(view,at[o.id].y)}:ground(o.x,o.depth);return [[o.id,spot],...(o.riders??[]).map(r=>[r.actor,spot])];}));
   /** Where a point of the flat stage lands for whoever stands there now. */
-  const personAt=(id,x)=>{const ride=riding.get(id);if(ride)return {x:ride.x+(x-ride.from)*ride.k,y:ride.y,k:ride.k};return standAt(stands.get(id)??ground(x),view,depths,id,x,t);};
+  const personAt=(id,x)=>{const own=sitters.get(id);if(own)return {x:own.place.x+(x-stands.get(id).from)*own.U/own.s,y:own.place.floor,k:own.U/own.s};const ride=riding.get(id);if(ride)return {x:ride.x+(x-ride.from)*ride.k,y:ride.y,k:ride.k};return standAt(stands.get(id)??ground(x),view,depths,id,x,t);};
   // In a bed of the place the stage is laid along that bed, with the head on its pillow; before they lie down they stand beside it.
   const down=new Map();
   const layIn=(id,lying,snug)=>{const b=beds.get(id),s=sizeOf(id),blend=(p,q)=>p+(q-p)*lying,[u,v]=[1.34*b.face*s*b.k,-1.65*s*b.k],k=blend(sizeAt(view,b.from[1]),b.k),turn=b.turn*lying;
@@ -91,7 +118,12 @@ export function buildMatched(stage,designs,style,t,seconds,cues,w,h,checking,bui
   for(const f of beds.size?part(false).figures:[])if(beds.has(f.id))layIn(f.id,f.lying,!f.busy);
   const heads=part('faces').faces.map(f=>{const bed=down.get(f.id);if(bed){const [u,v]=[(f.x-f.at)*bed.k,f.y*bed.k],x=bed.x+u*Math.cos(bed.turn)-v*Math.sin(bed.turn);return {id:f.id,x,y:bed.y+u*Math.sin(bed.turn)+v*Math.cos(bed.turn),size:f.size*bed.k,at:x,foot:bed.base};}const p=personAt(f.id,f.at);return {id:f.id,x:p.x+(f.x-f.at)*p.k,y:p.y+f.y*p.k,size:f.size*p.k,at:p.x,foot:p.y};});
   if(checking==='faces')return {view:camera,faces:heads};
-  const {figures,things,crowd}=part(false),layers=[],places=new Map(figures.map(f=>[f.id,personAt(f.id,f.x)])),put=(base,x,y,k,content,order=0)=>layers.push({base,order,x,y,k,content}),raw=nodes=>nodes.map((node,key)=>jsx('node',{key,node})),lit=content=>jsx(ArtworkTreatmentContext.Provider,{value:look},content);
+  const {figures,things,crowd}=part(false);
+  // Every joint of whoever sits, where it is in the picture: whose arm or leg is where, for checking.
+  if(checking==='joints')return {view:camera,people:figures.flatMap(f=>{const s=sitters.get(f.id),j=f.joints;if(!s||!j)return [];
+    const arm=a=>[a.shoulder,a.elbow,a.hand,...(a.palm==null?[]:[[a.hand[0]+Math.sin(a.palm)*TIP*s.B.arm[1],a.hand[1]-Math.cos(a.palm)*TIP*s.B.arm[1]]])].map(s.picture),shin=s.B.leg[1];
+    return [{id:f.id,seat:s.place.seat,n:s.place.n,at:[s.place.x,s.place.y],unit:s.U,left:arm(j.left),right:arm(j.right),legs:j.feet.map((q,i)=>[[j.hip[0]+(i?1:-1)*(s.open?.1:0),j.hip[1]],[q.x-(s.open?s.d*.03:0),q.y+shin*.985],[q.x,q.y]].map(s.picture))}];})};
+  const layers=[],places=new Map(figures.map(f=>[f.id,personAt(f.id,f.x)])),put=(base,x,y,k,content,order=0)=>layers.push({base,order,x,y,k,content}),raw=nodes=>nodes.map((node,key)=>jsx('node',{key,node})),lit=content=>jsx(ArtworkTreatmentContext.Provider,{value:look},content);
   const shadow=(wide,high=.2)=>jsx(Oval,{x:0,y:.02,rx:wide,ry:high,c:'#15101c',opacity:.24,z:-.4});
   const still=(key,make)=>{const nodes=stillOf(view,look,key,make);return ()=>raw(nodes);};
   put(1e4,0,0,1,still('room',()=>jsx(Room,{view})));
@@ -101,20 +133,65 @@ export function buildMatched(stage,designs,style,t,seconds,cues,w,h,checking,bui
     const seen=softened(effectNodes(sky?weather:{...weather,size:weather.size*2},t,{...area,sky:0}).filter(n=>sky||within(n,o.box,o.pane))),up=n=>n.z<2;
     return [{at:o.sky,nodes:seen.filter(up)},...(sky?[]:[{at:o.to,nodes:seen.filter(n=>!up(n))}])].filter(q=>q.nodes.length);
   });
+  // A table somebody sits at is drawn piece by piece, so arms can lie between its top and the things on it, and a mug can leave it.
+  const use=useOf(view),moving=[...play.things],split=new Set([...[...sitters.values()].flatMap(s=>s.item?[s.item.id]:[]),...moving.map(([id])=>use.things.find(x=>x.id===id).item)]),byId=id=>view.items.find(i=>i.id===id),onTop=(item,y)=>item.base-.006+(y-9)*4e-4;
+  const under=new Map([...sitters.values()].filter(s=>s.between&&s.item).map(s=>[s.place.own.item,s.item.base+.002]));
+  const shifted=[...sitters].filter(([id,s])=>moved(id).dx&&s.place.own.item).map(([id,s])=>({item:s.place.own.item,dx:moved(id).dx,shapes:shapesOf(byId(s.place.own.item),s.place.own)}));
   view.items.forEach((item,i)=>{
-    const base=item.on==='floor'?item.base:item.on==='ceiling'?999:1e3,cuts=fallen(item);let from=0;
+    const slid=shifted.filter(s=>s.item===item.id);
+    if(slid.length){
+      const base=under.get(item.id)??item.base,left=item.shapes.filter(q=>!slid.some(s=>s.shapes.includes(q)));
+      [{dx:0,shapes:left},...slid].forEach(({dx,shapes},n)=>shapes.length&&put(base,dx,0,1,still(['slid',i,n,item.shapes.indexOf(shapes[0]),shapes.length].join(),()=>jsx(Props,{models:[{id:item.id,shapes}],props:[{model:item.id,x:0,y:0,scale:1}]})),2-i*.01-n*1e-3));
+      return;
+    }
+    if(split.has(item.id)){
+      const things=use.things.filter(x=>x.item===item.id&&x.state!=='rejected'),taken=new Set(things.flatMap(x=>x.shapes)),draw=(key,shapes)=>still([i,key].join(),()=>jsx(Props,{models:[{id:item.id,shapes}],props:[{model:item.id,x:0,y:0,scale:1}]}));
+      put(item.base,0,0,1,draw('top',item.shapes.filter((_,n)=>!taken.has(n))),2-i*.01);
+      for(const x of things){
+        const q=play.things.get(x.id),picture=draw(x.id,x.shapes.map(n=>item.shapes[n]));if(q?.by)continue;
+        const at=q?.at??x.base;put(onTop(item,at[1]),at[0]-x.base[0],at[1]-x.base[1],1,picture,1);
+      }
+      return;
+    }
+    const base=under.get(item.id)??(item.on==='floor'?item.base:item.on==='ceiling'?999:1e3),cuts=fallen(item);let from=0;
     [...cuts,{at:item.shapes.length}].forEach(({at,nodes},n)=>{
       const start=from;from=at;
       if(at>start)put(base,0,0,1,still([i,start,at].join(),()=>jsx(Props,{models:[{id:item.id,shapes:item.shapes.slice(start,at)}],props:[{model:item.id,x:0,y:0,scale:1}]})),2-i*.01-n*1e-3);
       if(nodes)put(base,0,0,1,()=>raw(nodes.map((o,k)=>({...o,z:k*1e-4}))),2-i*.01-n*1e-3-5e-4);
     });
   });
-  const alone=new Map();
+  const alone=new Map();let parts=null;
   for(const f of figures){
     if(beds.has(f.id)){const p=inBed(f.id,f.nodes);alone.set(f.id,p);put(p.base,p.x,p.y,p.k,p.content,1);const {head,feet,top,cover,stripe}=beds.get(f.id);put(p.base-.01,0,0,1,()=>lit(jsx(Blanket,{head,feet,top,size:beds.get(f.id).k*sizeOf(f.id),pull:p.pull,snug:p.snug,drop:.95,color:cover,stripe})),1);continue;}
+    const s=sitters.get(f.id);
+    if(s&&f.sitting>.3){
+      const {place,U,item}=s,seat=byId(place.own.item),k=U/s.s,layer=(base,part,order)=>put(base,place.x,place.floor,k,()=>raw(only(f.nodes(),part)),order);
+      const deep=(under.get(place.own.item)??seat?.base??place.floor)-.001-(9-place.floor)*1e-5;
+      // Behind a table only the arms come over it. At its end the legs go under it and the rest is in front.
+      // Seen from behind, the legs are on the far side of the seat and the arms on the far side of the body.
+      const back=s.face==='back';layer(back?deep+.002:deep,'legs',3);layer(s.between?item.base-.0095:deep,'body',2.9);
+      const reach=Math.min(...['left','right'].map(q=>s.picture(f.hands[q])[1])),reached=s.behind?onTop(item,Math.min(reach,heightsOf(s.table)[1])-.02):s.between?item.base-.0099:deep;
+      layer(reached,'arms',back?2.95:2.5);
+      // An arm around somebody passes behind them; only its hand is in front, once it lies on their shoulder.
+      const wrap=f.actor.seat?.arms,hug=wrap?.around&&embraces(stage,sitters).find(a=>a.subject===f.id);
+      if(hug){const o=sitters.get(hug.with),behind=byId(o.place.own.item)?.base-.001-(9-o.place.floor)*1e-5;layer(behind+1e-7,'around',4);layer(wrap.over?behind-1e-7:behind+1e-7,'over',1);}
+      for(const [id,q] of moving)if(q.by===f.id){
+        const x=use.things.find(z=>z.id===id),[ex,ey]=f.hands[q.side+'Elbow'],[wx,wy]=f.hands[q.side],far=Math.hypot(wx-ex,wy-ey)||1,[hx,hy]=s.picture([wx+(wx-ex)/far*PALM,wy+(wy-ey)/far*PALM]),[gx,gy]=gripOf(x,s),own=byId(x.item),turn=(play.hands.get(f.id).tilt??0)*.9*(s.side?s.d:gx<(x.box[0]+x.box[2])/2?1:-1);
+        put(reached,hx,hy,1,()=>jsx('group',{rotation:[0,0,turn]},jsx('group',{position:[-gx,-gy,0]},still([view.items.indexOf(own),x.id].join(),()=>jsx(Props,{models:[{id:own.id,shapes:x.shapes.map(n=>own.shapes[n])}],props:[{model:own.id,x:0,y:0,scale:1}]}))())),2.6);
+      }
+      // The arm of a sofa that is nearer to us than whoever sits beside it.
+      if(seat){const front=frontOf(seat,place.own);if(front.length)put(deep,moved(f.id).dx,0,1,still(['front',place.own.id].join(),()=>jsx(Props,{models:[{id:seat.id,shapes:front}],props:[{model:seat.id,x:0,y:0,scale:1}]})),2);}
+      alone.set(f.id,{x:place.x,y:place.floor,k,content:()=>raw(f.nodes())});continue;
+    }
     const p=personAt(f.id,f.x),content=()=>[!riding.has(f.id)&&shadow(f.wide?2.3:.95),raw(f.nodes())];alone.set(f.id,{...p,content});
     // On a sofa of the place somebody sits in front of its back, not of the floor before it.
     put(p.y,p.x,p.y,p.k,content);
+  }
+  if(checking==='parts'||checking===true){
+    const boards=use.tables.filter(q=>q.kind==='table'&&q.state!=='rejected').map(q=>byId(q.item)?.base??9),board=Math.min(9,...boards);
+    parts={faces:heads.flatMap(f=>{const p=alone.get(f.id),s=sitters.get(f.id);return p?[{...f,face:1,look:moved(f.id).way||({left:-1,right:1}[s?.face]??0),back:!moved(f.id).way&&(s?s.face==='back'&&s.turns:(stage.actors??[]).find(a=>a.id===f.id)?.view==='back'),over:s&&figures.find(q=>q.id===f.id).sitting>.3?!s.behind:f.foot<board,nodes:()=>resolve(jsx('group',{position:[p.x,p.y,0],scale:p.k},p.content())).nodes}]:[];}),
+      things:use.things.filter(x=>x.state!=='rejected'&&!play.things.get(x.id)?.by).map(x=>{const q=play.things.get(x.id),dx=q?q.at[0]-x.base[0]:0,dy=q?q.at[1]-x.base[1]:0,own=byId(x.item);return {id:x.id,name:x.name,kind:x.kind,on:x.on,box:[x.box[0]+dx,x.box[1]+dy,x.box[2]+dx,x.box[3]+dy],nodes:()=>resolve(jsx('group',{position:[dx,dy,0]},still(['alone',view.items.indexOf(own),x.id].join(),()=>jsx(Props,{models:[{id:own.id,shapes:x.shapes.map(n=>own.shapes[n])}],props:[{model:own.id,x:0,y:0,scale:1}]}))())).nodes};}),sitters};
+    if(checking==='parts')return parts;
   }
   const shown=stage.props??[],doer=thing=>{const model=shown[Number(thing.id.slice(4))]?.model;return (stage.actions??[]).find(a=>a.object===model)?.subject;},top=view.items.filter(i=>i.top).sort((a,b)=>a.base-b.base)[0];
   const lies=things.filter(q=>/^prop\d+$/.test(q.id)&&!q.holder&&q.bottom>.5&&!q.handled&&!at[q.model]),worked=things.some(q=>/^prop\d+$/.test(q.id)&&q.handled&&q.bottom>.5);
@@ -140,6 +217,6 @@ export function buildMatched(stage,designs,style,t,seconds,cues,w,h,checking,bui
   // shortcut: a figure is up to 3 deep, so 60 layers keep apart; beyond that neighbours may mix. Draw layer by layer if a shot ever needs more.
   const step=Math.min(3,186/layers.length),{nodes}=resolve(layers.map((l,i)=>jsx('group',{key:i,position:[l.x,l.y,-95+i*step],scale:l.k},l.content())).concat(jsx('group',{key:'marks',position:[0,0,93]},comicElements(stage.comic,heads,t,style))));
   const wind=['rain','storm','wind','snow','leaves'].includes(stage.effect)?1:0;
-  return {view:{...camera,background:look.color(view.ceiling.color)},nodes:ambientNodes(nodes,t,{life:stage.life,wind,seed:heads.length},{x:0,y:0}),stands:[...places].map(([id,{x,y}])=>({id,x,y})),
-    ...(checking?{faces:heads.flatMap(f=>{const p=alone.get(f.id);return p?[{...f,face:1,nodes:()=>resolve(jsx('group',{position:[p.x,p.y,0],scale:p.k},p.content())).nodes}]:[];})}:{})};
+  return {view:{...camera,background:look.color(view.ceiling.color)},nodes:ambientNodes(nodes,t,{life:stage.life,wind,seed:heads.length},{x:0,y:0}),stands:[...places].map(([id,{x,y}])=>({id,x,y,...(sitters.has(id)?{seat:sitters.get(id).place.seat,n:sitters.get(id).place.n}:{})})),
+    frame,...(parts?{faces:parts.faces,things:parts.things,sitters}:{})};
 }

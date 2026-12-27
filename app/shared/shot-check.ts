@@ -20,7 +20,7 @@ export const checkLines=[
   {id:'plays',group:'Must pass',label:'Every scene plays, with no missing files',must:true},
   {id:'visible',group:'Quality of each shot',label:'The picture isn’t blank or too dark',must:true},
   {id:'framed',group:'Quality of each shot',label:'The main character’s face is in the frame',must:true},
-  {id:'covered',group:'Quality of each shot',label:'Faces aren’t covered',must:false},
+  {id:'covered',group:'Quality of each shot',label:'Nobody hides a face, the food or what is done',must:false},
   {id:'apart',group:'Quality of each shot',label:'People stand apart, not inside each other',must:false},
   {id:'moves',group:'Quality of each shot',label:'Something happens in the shot',must:false},
   {id:'voice',group:'Quality of each shot',label:'The voice isn’t too quiet or distorted',must:false},
@@ -31,11 +31,14 @@ export const checkLines=[
   {id:'voices',group:'Worth a look',label:'No two characters share a voice',must:false},
   {id:'captions',group:'Worth a look',label:'Captions are on for every spoken line',must:false},
 ] as const;
-type Framed={focus?:string;shot?:string;camera?:string;actions?:Record<string,unknown>[];props?:{scale?:number}[]};
+type Framed={focus?:string;shot?:string;camera?:string;actions?:Record<string,unknown>[];props?:{scale?:number}[];actors?:{id:string;x:number;view?:string}[]};
 /** Other ways to show a shot whose main face is out of the picture or behind something, the smallest change first: aim at them, step back, then make what stands around smaller. */
 export function reframes<T extends Framed>(stage:T,main:string):T[]{
   const plain=(stage.actions??[]).map(({shot:_shot,camera:_camera,...action})=>action);
-  const views=[{...stage,focus:main},...['medium','wide'].map(shot=>({...stage,focus:main,shot,camera:'static',actions:plain}))] as T[];
+  // Somebody seen from behind goes to the side of the group before anything else is tried.
+  const actors=stage.actors??[],behind=actors.filter(a=>a.view==='back'&&a.id!==main),faces=actors.filter(a=>a.view!=='back'),middle=faces.reduce((n,a)=>n+a.x,0)/(faces.length||1);
+  const aside=behind.length&&faces.length?[{...stage,actors:actors.map(a=>behind.includes(a)?{...a,x:Math.max(-5,Math.min(5,(a.x<middle?Math.min(...faces.map(q=>q.x))-1.8:Math.max(...faces.map(q=>q.x))+1.8)))}:a)}]:[];
+  const views=[...aside,{...stage,focus:main},...['medium','wide'].map(shot=>({...stage,focus:main,shot,camera:'static',actions:plain}))] as T[];
   return stage.props?.length?[...views,...views.map(v=>({...v,props:v.props!.map(p=>({...p,scale:(p.scale??1)*.55}))}))]:views;
 }
 export type LineId=typeof checkLines[number]['id'];

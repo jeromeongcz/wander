@@ -3,7 +3,7 @@ import {clamp,ease,mix} from './motion.mjs';
 import {boxOf} from './dressing.mjs';
 
 /** These may also be done on a part of the drawn place, such as a door or a table, and then name no thing. */
-export const workKinds=['eat','drink','stir','wipe','fix','tap','wear'];
+export const workKinds=['eat','drink','stir','wipe','fix','tap','wear','reach'];
 export const handKinds=['pickup','putdown','open','write',...workKinds];
 const tools={write:'pen',stir:'spoon',wipe:'cloth'};
 /** `lying` are the props where they rest, in the shot's own order, who holds them at first, and the edge of the table in front. Sets who holds what in `holders`: null once it is put down.

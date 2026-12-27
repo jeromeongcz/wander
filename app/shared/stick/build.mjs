@@ -143,7 +143,9 @@ export function buildStage(stage,designs,style,t,seconds,cues,w,h,figures=false,
   const seated=new Map(objects.flatMap(({object,model,pose})=>(object.riders??[]).map(r=>[r.actor,seatPoint(object,model,pose,r.seat)])));
   const rides=new Map(objects.flatMap(({object,model})=>(object.riders??[]).map(r=>[r.actor,at=>seatPoint(object,model,objectPose(object,model,actions,at),r.seat)])));
   const actors=(stage.actors??[]).map((actor,i)=>({seed:i+1,...actor,// A child stays a child, also where the plan or a look chosen by hand would make it as tall as a grown-up.
-    ...(cast?.child&&lookOf(actor.id)?.child?{scale:Math.min(actor.scale??1,cast.child)}:{}),bed:actions.some(a=>a.subject===actor.id&&a.kind==='lie')&&(stage.environment==='room'||placeKind(stage,designs.models)==='home'),look:(designs.looks?.[actor.id]>=0?designs.looks[actor.id]%firstReady:undefined)??(designs.hints?.[actor.id]?{...designs.hints[actor.id],place:designs.cast?.indexOf(actor.id)??-1}:designs.cast?.indexOf(actor.id)??-1),riding:seated.has(actor.id),...(seated.has(actor.id)?{seatAt:rides.get(actor.id)}:{}),head:heads[designs.characters?.find(c=>c.id===actor.id)?.type],...(lookOf(actor.id)?{frame:cast.frame}:{})}));
+    ...(cast?.child&&lookOf(actor.id)?.child?{scale:cast.child}:{}),bed:actions.some(a=>a.subject===actor.id&&a.kind==='lie')&&(stage.environment==='room'||placeKind(stage,designs.models)==='home'),look:(designs.looks?.[actor.id]>=0?designs.looks[actor.id]%firstReady:undefined)??(designs.hints?.[actor.id]?{...designs.hints[actor.id],place:designs.cast?.indexOf(actor.id)??-1}:designs.cast?.indexOf(actor.id)??-1),riding:seated.has(actor.id),...(seated.has(actor.id)?{seatAt:rides.get(actor.id)}:{}),head:heads[designs.characters?.find(c=>c.id===actor.id)?.type],...(lookOf(actor.id)?{frame:cast.frame}:{})}));
+  // How everybody here is built, for whoever works out where their hands can get to.
+  if(checking==='bodies')return new Map(actors.map(a=>{const look=lookOf(a.id);return [a.id,{scale:a.scale??1,body:look?cast.body(look):standard,child:!!look?.child}];}));
   // Who is on a call: the phone is in the hand on the side of the ear that shows, and that ear is at the back of a turned head.
   const calls=new Map((stage.props??[]).flatMap((p,i)=>{const who=callerOf(p,actions),a=who&&isPhone(designs.models?.find(m=>m.id===p.model))&&actors.find(a=>a.id===who);return a&&!a.head?[[who,{object:p.model,at:i,side:a.face<0?1:-1}]]:[];}));
   const scene={duration:seconds,actors,actions,cues:cues??[],heard:!!cues,objects:objects.map(({object,model})=>({id:object.id,...objectBounds(object,model,actions)})),camera:stage.camera,shot:stage.shot,sized:stage.sized,focus:stage.focus,environment:stage.environment,effect:stage.effect,auto:stage.auto!==false,drift:painted&&stage.auto!==false,
@@ -196,6 +198,7 @@ export function buildStage(stage,designs,style,t,seconds,cues,w,h,figures=false,
   const passing={},rests={},met=interact(perform(meal.actors.map(actor=>{
     const look=lookOf(actor.id),pose={...actorPose(stepOf(style)===1||!look?actor:{...actor,step:stepOf(style)},scene,t,designs.movements),...(look?{body:cast.body(look)}:{}),headSize:look?cast.size??cast.mark:1},seat=seated.get(actor.id);
     // A rider sits with their hips on the seat, wherever the vehicle is.
+    if(actor.seat)return {...pose,seat:actor.seat,...(actor.seat.tilt?{tilt:actor.seat.tilt}:{})};
     if(actor.seated)return {...pose,sitting:1,face:actor.face};
     if(!seat&&pose.sitting>0&&isPerson(actor.id)){const body=pose.body??standard,lift=liftOnto(seatUnder(pose.x,still,stillModels),stillModels,(body.hip-body.sit)*actor.scale);if(lift)return {...pose,actor:{...actor,y:(actor.y??0)+lift*pose.sitting}};}
     return seat?{...pose,x:seat[0],sitting:1,stride:0,movement:null,actor:{...actor,y:seat[1]-1*actor.scale}}:pose;
@@ -308,7 +311,7 @@ export function buildStage(stage,designs,style,t,seconds,cues,w,h,figures=false,
   if(figures)return {figures:poses.flatMap((pose,i)=>{
     if(pose.actor.id===over?.id)return [];
     const alone={...pose,x:0},round=(k,v)=>typeof v==='number'?Math.round(v*1e3)/1e3:v;
-    return [{id:pose.actor.id,x:pose.x,actor:pose.actor,face:pose.face,wide:!pose.actor.head&&!!(pose.actor.bed||pose.lying>0||pose.stoop>0),tall:pose.hop>0,lying:pose.lying??0,busy:busy(pose),key:JSON.stringify([alone,sitters.has(pose.actor.id),designs.characters?.find(c=>c.id===pose.actor.id),...(lookOf(pose.actor.id)?[lookOf(pose.actor.id)]:[])],round),nodes:()=>resolve([seatOf(alone),person(alone,i)]).nodes}];
+    return [{id:pose.actor.id,x:pose.x,actor:pose.actor,face:pose.face,wide:!pose.actor.head&&!!(pose.actor.bed||pose.lying>0||pose.stoop>0),tall:pose.hop>0,lying:pose.lying??0,busy:busy(pose),...(pose.seat&&pose.sitting>0?{...(({left,right,p1,p2,hipY,torsoX})=>({hands:{left:left.hand,right:right.hand,leftElbow:left.elbow,rightElbow:right.elbow},joints:{left,right,hip:[torsoX,hipY],feet:[p1,p2],body:pose.body}}))(rigPose(pose)),sitting:pose.sitting}:{}),key:JSON.stringify([alone,sitters.has(pose.actor.id),designs.characters?.find(c=>c.id===pose.actor.id),...(lookOf(pose.actor.id)?[lookOf(pose.actor.id)]:[])],round),nodes:()=>resolve([seatOf(alone),person(alone,i)]).nodes}];
   }),
   // Props and vehicles, each as a flat picture of its own, centred on where it stands (or on whoever holds it).
   things:[...placedProps.props.map((prop,i)=>{

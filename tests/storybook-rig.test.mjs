@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {FAMILY,VIEWS,rigParts} from '../app/shared/stick/bookrig/family.mjs';
+import {FAMILY,VIEWS,armParts,rigParts,torso} from '../app/shared/stick/bookrig/family.mjs';
 import {wigs} from '../app/shared/stick/bookrig/wigs.mjs';
 import {assemble,trialPoses} from '../app/shared/stick/bookrig/assemble.mjs';
 
@@ -29,4 +29,14 @@ test('both arms are there in every view, as long and as wide, with the far one b
 test('a ponytail hangs from the middle of the nape, before the blouse and the arms from behind',()=>{
   const parts=rigParts('teengirl','back'),tail=parts.find(q=>q.name==='hair_tail');assert.ok(parts.every(q=>q===tail||q.order<tail.order));
   for(const name of ['sidepony','lowpony','sidebraid'])assert.equal(wigs[name].tail.x,0,name);
+});
+test('a resting sleeve of the father hangs beside his chest pockets and never over them',()=>{
+  const p=FAMILY.father,points=d=>d.match(/-?\d*\.?\d+/g).map(Number).reduce((o,v,i)=>(i%2?o.at(-1).push(v):o.push([v]),o),[]),shapes=(q,o=[])=>{if(Array.isArray(q))q.forEach(x=>shapes(x,o));else if(typeof q?.f==='string'&&q.d)o.push(points(q.d));return o;};
+  const wide=q=>Math.max(...q.map(a=>a[0]))-Math.min(...q.map(a=>a[0])),pockets=shapes(torso(p,'front')).filter(q=>q.length<8&&wide(q)>60&&wide(q)<80);assert.equal(pockets.length,4,'two pockets with their flaps');
+  for(const s of [-1,1])for(const a of [.05,.14,.25]){
+    const sleeve=shapes(armParts(p,'front',s).upper)[0].map(([x,y])=>[s*p.x.shoulder+x*Math.cos(a)+s*y*Math.sin(a),p.waist-p.shoulder+y*Math.cos(a)-s*x*Math.sin(a)]);
+    for(const [x,y] of pockets.flat())if(x*s>0)for(const [u,v] of sleeve)if(Math.abs(v-y)<6)assert.ok(s*(u-x)>0,`arm ${s} at ${a}: ${(s*(u-x)).toFixed(1)}`);
+  }
+  // Held out for a wave, the sleeve ends at the armhole: nothing of it lies on a pocket or further in on the chest.
+  for(const s of [-1,1])for(const [x,y] of shapes(armParts(p,'front',s,p.arm,1).upper).flat())assert.ok(p.x.shoulder+Math.sin(1.72)*y+Math.cos(1.72)*s*x>108,`sleeve ${s} reaches onto the chest`);
 });

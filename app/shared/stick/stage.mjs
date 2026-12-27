@@ -7,6 +7,7 @@ import {transitionKinds} from './transitions.mjs';
 import {comicKinds,dayTimes,floors} from './kinds.mjs';
 import {homeViews} from './ready-places.mjs';
 import {cleanMatch} from './views.mjs';
+import {ofPlace,thingActions} from './seating.mjs';
 import {handKinds,workKinds} from './hands.mjs';
 export {handKinds,workKinds};
 
@@ -109,8 +110,13 @@ export function validateStage(raw,{characterIds=[],characterTypes={},categories,
     if(a.kind==='path'&&!(list(a.points).length>=2&&a.points.length<=8&&a.points.every(p=>list(p).length===2&&p.every(Number.isFinite))))fail('path needs 2 to 8 points.');
     for(const partner of [['give','hug','holdhands','push'].includes(a.kind)?a.with??'':null])
       if(partner!==null&&(!cast.has(partner)||partner===a.subject))fail(`${a.kind} needs another character in the shot, not "${partner}".`);
+    if(ofPlace(a.object)){
+      if(!out.matchView)fail(`${a.subject} can only ${a.kind} a thing of the place while the shot matches its reference view.`);
+      if(!thingActions.includes(a.kind))fail(`${a.kind} is not possible with a thing that belongs to the place.`);
+      const {onto,spot,...own}=a;a={...own,...(a.kind!=='putdown'?{}:ofPlace(onto)?{onto}:list(spot).length===2&&spot.every(v=>Number.isFinite(v)&&Math.abs(v)<=20)?{spot}:{})};
+    }
     // Work with the hands can also be done on a part of the drawn place, so a thing that is not here is no reason to lose the scene.
-    if(workKinds.includes(a.kind)){if(!list(stage.props).some(p=>p.model===a.object)){const thing=out.objects.find(o=>o.id===a.object||o.model===a.object);a={...a,object:thing?.id};if(!thing)delete a.object;}}
+    else if(workKinds.includes(a.kind)){if(!list(stage.props).some(p=>p.model===a.object)){const thing=out.objects.find(o=>o.id===a.object||o.model===a.object);a={...a,object:thing?.id};if(!thing)delete a.object;}}
     else if(handKinds.includes(a.kind)&&!list(stage.props).some(p=>p.model===a.object))fail(`${a.kind} needs a prop from this shot, not "${a.object??''}".`);
     if(a.kind==='custom'&&!movementIds.includes(a.movement))fail(`unknown movement "${a.movement}".`);
     if(a.targetDepth!==undefined){depth(a.targetDepth,`${a.subject}'s ${a.kind} targetDepth`);behindCamera(a.targetDepth,`${a.subject} at the end of ${a.kind}`);}

@@ -27,16 +27,16 @@ function widths(knots){
 /** A straight limb hanging from its joint, `len` long.
  * The start is a round cap without ink, a little smaller than the round end of the part it hangs from: turned any way, it hides the line inside the joint and leaves the one outside.
  * `pattern` is the print of the cloth. `end`: 'joint' closes it round and inked for the next part, a number closes it with a hem that sags so far. `left` and `right` are half widths; `inkFrom` is where the full ink of each side begins; `ring` is a thinner line round the start and down to there.  */
-export function limb({len,left,right=left,color,end='joint',cloth=false,inkFrom=[0,0],ring=0,gold=.7,folds=[],up=0,pattern}){
+export function limb({len,left,right=left,color,end='joint',cloth=false,inkFrom=[0,0],ring=0,gold=.7,folds=[],up=0,cap:flat=1,pattern}){
   const l=widths(left),r=widths(right),N=36,at=i=>i/N,side=(f,s)=>Array.from({length:N+1},(_,i)=>[s*f(at(i)),at(i)*len]),a=side(l,-1),b=side(r,1),p=([x,y])=>`${n(x)} ${n(y)}`,line=q=>q.map(p).join(' L');
-  const round=(x0,x1,y,down)=>Array.from({length:17},(_,i)=>{const w=Math.PI*i/16,m=(x0+x1)/2,h=Math.abs(x1-x0)/2;return [m+(x0-m)*Math.cos(w),y+(down?1:-1)*h*Math.sin(w)];}),i0=W/2-.5;
-  const cap=up?[[b[0][0]-i0,-up],[a[0][0]+i0,-up]]:round(b[0][0]-i0,a[0][0]+i0,0,false),bottom=end==='joint'?' L'+line(round(a[N][0],b[N][0],len,true)):` Q${n((a[N][0]+b[N][0])/2)} ${n(len+end*2)} ${p(b[N])}`;
+  const round=(x0,x1,y,down,tall=1)=>Array.from({length:17},(_,i)=>{const w=Math.PI*i/16,m=(x0+x1)/2,h=Math.abs(x1-x0)/2;return [m+(x0-m)*Math.cos(w),y+(down?1:-1)*h*tall*Math.sin(w)];}),i0=W/2-.5;
+  const cap=up?[[b[0][0]-i0,-up],[a[0][0]+i0,-up]]:round(b[0][0]-i0,a[0][0]+i0,0,false,flat),bottom=end==='joint'?' L'+line(round(a[N][0],b[N][0],len,true)):` Q${n((a[N][0]+b[N][0])/2)} ${n(len+end*2)} ${p(b[N])}`;
   const d=`M${line(a)}${bottom} L${line([...b].reverse())} L${line(cap)} Z`,cut=(q,t)=>q.slice(Math.round(t*N)),ink=`M${line(cut(a,inkFrom[0]))}${bottom} L${line(cut(b,inkFrom[1]).reverse())}`;
   // Light and shade begin and end thin, so nothing shows where two parts meet.
   const band=(q,s,w,from,to)=>{const k=q.slice(Math.round(from*N),Math.round(to*N)+1),z=k.length-1;return `M${line(k)} L${line([...k].reverse().map(([x,y],i)=>[x+s*w*Math.min(1,2.4*Math.sin(Math.PI*(z-i)/z)),y]))} Z`;};
   // The next part covers a round end, so the shading has to be over before it.
   const s=shade(color),stop=end==='joint'?Math.max(.4,1-b[N][0]*.95/len):.99;
-  return {d,items:[P(ink,undefined,INK,W),P(d,color),pattern&&P(d,pattern),cloth&&P(d,weave(color)),{clip:d,g:[P(band(b,-1,b[0][0]*.62,.02,stop),s,undefined,0,cloth?.2:.15),P(band(b,-1,b[0][0]*.3,.02,stop),s,undefined,0,cloth?.18:.14),folds,P(band(a,1,cloth?5:7,.03,stop),rim(color),undefined,0,cloth?gold*.6:gold)]},P(ink,undefined,INK,W),ring&&P(`M${line(round(b[0][0],a[0][0],0,false))}`+[a,b].map((q,i)=>inkFrom[i]?` M${line(q.slice(0,Math.round(inkFrom[i]*N)+2))}`:'').join(''),undefined,INK,ring,ring<W?.9:1)]};
+  return {d,items:[P(ink,undefined,INK,W),P(d,color),pattern&&P(d,pattern),cloth&&P(d,weave(color)),{clip:d,g:[P(band(b,-1,b[0][0]*.62,.02,stop),s,undefined,0,cloth?.2:.15),P(band(b,-1,b[0][0]*.3,.02,stop),s,undefined,0,cloth?.18:.14),folds,P(band(a,1,cloth?5:7,.03,stop),rim(color),undefined,0,cloth?gold*.6:gold)]},P(ink,undefined,INK,W),ring&&P(`M${line(round(b[0][0],a[0][0],0,false,flat))}`+[a,b].map((q,i)=>inkFrom[i]?` M${line(q.slice(0,Math.round(inkFrom[i]*N)+2))}`:'').join(''),undefined,INK,ring,ring<W?.9:1)]};
 }
 /** One lock of hair: `[x,y]` is its tip, `long` how far it reaches back towards the crown, `wide` its width, `bow` how far it arches away from the head and `curl` how far the tip hooks outwards. A string is a drawn path. */
 export function leaf([x,y,long,wide,bow=0,curl=0],[fx,fy],[cx,cy]){

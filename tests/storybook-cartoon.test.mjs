@@ -125,8 +125,8 @@ test('teenagers, grandparents and a little girl have a drawing of their own, cho
   const kin=(name,description,Age='')=>kindOf(peopleOf(storybook,[{name,description,identity:{id:'k',fields:{Age,Gender:/Tita|Aunt|Nena/.test(name)?'woman':'man'}}}]).k);
   assert.deepEqual([kin('Tito Ramon',''),kin('Tita Baby','','45'),kin('Aunt Rosa','A kind woman'),kin('Ramon','Ana\u2019s uncle'),kin('Berto','Tito ni Ana')],['tito','tita','tita','tito','tito']);
   assert.deepEqual([kin('Ramon','He visits his aunt'),kin('Nena','A woman of 40','40'),kin('Tita Joy','','24'),kin('Tito Ben','','70'),kin('Tita Mia','','16')],['father','mother','mother','lolo','teengirl']);
-  // A child is never as tall as a grown-up, whatever size the plan gives it.
-  const tall=scale=>JSON.stringify(build(stage({actors:[{...actors[0],scale}]}),1,person(people.girl.look)).nodes);assert.equal(tall(1),tall(.75));assert.notEqual(tall(.6),tall(.75));
+  // A child is always as large as its own drawing: never as tall as a grown-up, and never made small twice.
+  const tall=scale=>JSON.stringify(build(stage({actors:[{...actors[0],scale}]}),1,person(people.girl.look)).nodes);assert.equal(tall(1),tall(.75));assert.equal(tall(.6),tall(.75));
   const crown=k=>bookBody(people[k].look).head;assert.ok(crown('girl')*.75<crown('lola')*.8);
   // What the story says about hair and clothes stays.
   assert.equal(p.h.book,undefined);assert.equal(p.h.lower,'dress');
@@ -176,4 +176,25 @@ test('somebody walking has the far arm behind the legs, unless it carries someth
   const layers=extra=>{const z=[],walk=v=>{if(!v||typeof v!=='object')return;if(v.kind==='art')z.push(v.z);Object.values(v).forEach(walk);};walk(build(stage({actors:[actors[0]],actions:[{subject:'a',kind:'walk',start:0,duration:4,targetX:3}],...extra}),1.3,person(people.tito.look)).nodes);return z;};
   assert.ok(layers().includes(.002));
   assert.ok(!layers({props:[{...cup,holder:'a'}]}).includes(.002));
+});
+
+test('a wave seen from the side is one arm: the near one, elbow close to the chest, forearm up in front of the face',()=>{
+  const far=(p,q)=>Math.hypot(p[0]-q[0],p[1]-q[1]);
+  for(const {name,look} of readyLooks.filter(l=>l.sheet==='Storybook characters'))for(const face of [1,-1]){
+    const own=bookBody(look),B={...own,neck:own.narrow,rest:[-.05,-.05]},at=(t,wave)=>{const r=rigPose({actor:{...actors[0],shrug:0},profile:true,t,x:0,face,feet:[{x:0,y:.17},{x:0,y:.17}],stride:0,gait:0,gesture:{wave,point:0,shrug:0,talk:0,nod:0},directions:{},blink:0,sitting:0,body:B});return face>0?[r.left,r.right]:[r.right,r.left];};
+    for(let i=0;i<40;i++){
+      const [near,off]=at(i/20,1),who=`${name} ${face} ${i}`,ahead=p=>face*p[0];
+      assert.ok(Math.abs(near.shoulder[0])<.05,`${who}: the shoulder is on the side of the chest`);
+      assert.ok(ahead(near.elbow)>0&&ahead(near.elbow)<=own.arm[0]&&near.elbow[1]<near.shoulder[1],`${who}: the elbow is close to the body`);
+      assert.ok(near.hand[1]-near.elbow[1]>.7*own.arm[1]&&ahead(near.hand)>own.nose+.12,`${who}: the hand is up and clear of the face`);
+      assert.ok(Math.abs(far(near.elbow,near.hand)-own.arm[1])<1e-9&&off.hand[1]<off.elbow[1],`${who}: the forearm keeps its length and the far arm hangs`);
+    }
+    assert.ok(Math.abs(far(at(1,0)[0].shoulder,at(1,0)[0].elbow)-own.arm[0])<1e-9,name);
+  }
+  // In the picture: one raised arm, in front of the body, whichever way the shot says.
+  for(const face of [1,-1])for(const direction of ['left','right',undefined]){
+    const s=stage({actors:[{...actors[0],view:'side',face}],actions:[{subject:'a',kind:'wave',start:0,duration:3,direction}]}),raised=[],walk=n=>{if(n?.kind==='art'&&n.z>=.079&&n.z<.09)raised.push(n.z);(n?.children??[]).forEach(walk);};
+    build(s,1.5,{...person(readyLooks.find(l=>l.name==='Father'&&l.sheet==='Storybook characters').look),cast:['a']}).nodes.forEach(walk);
+    assert.deepEqual(raised.map(z=>+z.toFixed(3)),[.085],`${face} ${direction}`);
+  }
 });

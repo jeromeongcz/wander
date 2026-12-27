@@ -13,6 +13,7 @@ import {isRoom} from '../../shared/stick/dressing.mjs';
 import {aimAtNamed} from '../../shared/stick/aim.mjs';
 import {approvedViews} from '../../shared/stick/designs.mjs';
 import {describeView,viewOf} from '../../shared/stick/views.mjs';
+import {usable,useOf} from '../../shared/stick/furnish.mjs';
 import {fitInserts} from '../../shared/stick/inserts.mjs';
 import {worldOf} from '../../shared/stick3d/looks.mjs';
 import {isFine,paintedStyles} from '../../shared/stick/treatment.mjs';
@@ -53,10 +54,12 @@ function sceneIdentityIds(draft,scene){
  const environment=draft.environments.find(x=>x.name===scene.environment)?.identity?.id;
  return {characters,props,environment,visible:[...new Set([...characters,...props,...(environment?[environment]:[])])]};
 }
+/** Food of the place can be put on a plate of the place. */
+const ontoActions=(({items,...rest})=>({...rest,items:{...items,required:[...items.required,'onto'],properties:{...items.properties,onto:{anyOf:[{type:'string'},{type:'null'}]}}}}))(stageSchema.properties.actions);
 /** The place of a scene with the reference views its shots may match. Without an approved one, plans are asked for exactly as before. */
 function viewsFor(draft,scene){
  const at=draft.environments.find(e=>e.name===scene.environment)?.identity?.id,views=at?approvedViews(draft.stickDesigns,'place-'+at):[];
- return {place:'place-'+at,views,spots:[...new Set(views.flatMap(v=>v.spots.map(s=>s.id)))]};
+ return {place:'place-'+at,views,spots:[...new Set(views.flatMap(v=>[...describeView(v).spots.map(s=>s.id),...useOf(v).seats.filter(usable).map(s=>s.id)]))],things:views.some(v=>useOf(v).things.some(usable))};
 }
 export function scenePlanningSchema(draft,scene,config={}){
  const {characters,props,visible}=sceneIdentityIds(draft,scene),seen=viewsFor(draft,scene);
@@ -68,7 +71,7 @@ export function scenePlanningSchema(draft,scene,config={}){
    objectIds:bounded(props.length?choice(props):str,props,24),camera:choice(cameraMoves),
    narrationWords:{type:'integer',minimum:0,maximum:speechWords(scene.narration).length},
    dialogueLines:{type:'integer',minimum:0,maximum:scene.dialogue.length},
-   stage:seen.views.length?{...stageSchema,required:[...stageSchema.required,'referenceView'],properties:{...stageSchema.properties,referenceView:{anyOf:[shape({use:choice(['match','other']),view:choice(seen.views.map(v=>v.id)),
+   stage:seen.views.length?{...stageSchema,required:[...stageSchema.required,'referenceView'],properties:{...stageSchema.properties,...(seen.things?{actions:ontoActions}:{}),referenceView:{anyOf:[shape({use:choice(['match','other']),view:choice(seen.views.map(v=>v.id)),
     spots:arr(shape({actor:str,spot:seen.spots.length?choice(seen.spots):str}),12),why:str}),{type:'null'}]}}}:stageSchema,
  });
  const frame=shape({at:num,...Object.fromEntries(Object.keys(channels).map(key=>[key,num]))});
@@ -257,7 +260,7 @@ const depthRules=config=>[
 /** What the approved reference shows, so shots are planned for the room there is. */
 function viewRule(draft,scene){
  const {views}=viewsFor(draft,scene);
- return views.length?[`The place of this scene has approved reference views: ${JSON.stringify(views.map(describeView))}. referenceView with use match shows the shot from that very viewpoint: the camera stands still, the walls, doorways and furniture stay where layout says, and spots gives each actor one of the listed spots by its id, a spot with sit only to somebody who sits for the whole shot. Use it for every shot that opens the place or shows it wide, so the room stays the same room; targetDepth on a walk makes somebody walk away from the camera or toward it. Leave referenceView null for a close moment where the room behind does not matter, and for a shot in another place. When the story needs to see a side of the place that no view shows, such as the wall behind the camera, give use other and say in why, in one short sentence, what has to be seen: a person then adds another reference. Never describe or invent what a view does not show.`]:[];
+ return views.length?[`The place of this scene has approved reference views: ${JSON.stringify(views.map(describeView))}. referenceView with use match shows the shot from that very viewpoint: the camera stands still, the walls, doorways and furniture stay where layout says, and spots gives each actor one of the listed spots by its id, a spot with sit only to somebody who sits for the whole shot.${views.some(v=>useOf(v).seats.some(usable))?' Where a view lists seats, people sit only on those: give everybody who sits a sit action from the start and, in spots, the id of a seat that has room, or leave them out and Wander chooses. In a room with one long seat Wander itself puts two people on it and adds a chair beside it for the third and the fourth, so leave everybody out of spots there when three or more sit. Otherwise no chair is added, and with more people than seats the others stand. Whoever speaks or reacts never sits with the back to us: a seat in front of a table goes to a child or to somebody who only listens. Everybody who sits keeps the hands to themselves: hugs and pushes need both to stand. A child does not go behind a table, where only the head would show.':''}${views.some(v=>useOf(v).things.some(usable))?' things are drawn in the room itself: somebody sitting near one may reach for it, and pickup, drink, give (with) or putdown one that canBeLifted, with its id as object; it is then never a prop as well. Whoever lifts one puts it down again or gives it on. onto is the id of a plate that food is put on, otherwise null. Nothing else on that table exists, and nobody knows what is under a cover.':''} Use it for every shot that opens the place or shows it wide, so the room stays the same room; targetDepth on a walk makes somebody walk away from the camera or toward it. Leave referenceView null for a close moment where the room behind does not matter, and for a shot in another place. When the story needs to see a side of the place that no view shows, such as the wall behind the camera, give use other and say in why, in one short sentence, what has to be seen: a person then adds another reference. Never describe or invent what a view does not show.`]:[];
 }
 /** Whether an answer names another place than this one. A name nobody knows falls back to the scene's own place. */
 const elsewhere=(name,draft,place)=>{const at=draft.environments.find(e=>e.name===name)?.identity?.id;return !!at&&'place-'+at!==place;};
@@ -270,8 +273,13 @@ function withView(stage,draft,scene,kept){
  if(asked.use==='other')return {...rest,viewAsked:typeof asked.why==='string'&&asked.why.trim()?asked.why:'Another side of the room.'};
  if(!view||elsewhere(rest.place,draft,place))return rest;
  if(kept?.view===view.id)return {...rest,matchView:kept};
- const at=Object.fromEntries((Array.isArray(asked.spots)?asked.spots:[]).flatMap((s,i,all)=>{const spot=view.spots.find(q=>q.id===s?.spot);return spot&&all.findIndex(q=>q?.spot===s.spot)===i?[[s.actor,{x:spot.x,y:spot.y}]]:[];}));
- return {...rest,matchView:{view:view.id,...(Object.keys(at).length?{at}:{})}};
+ const wanted=Array.isArray(asked.spots)?asked.spots:[],seats=useOf(view).seats.filter(usable),sits=id=>(rest.actions??[]).some(a=>a?.subject===id&&a.kind==='sit');
+ // Whoever sits goes on a seat of the room, also when the plan names a place to stand; Wander chooses the seat then.
+ const at=Object.fromEntries(wanted.flatMap((s,i)=>{const spot=view.spots.find(q=>q.id===s?.spot);return spot&&wanted.findIndex(q=>q?.spot===s.spot)===i&&!(seats.length&&sits(s.actor))?[[s.actor,{x:spot.x,y:spot.y}]]:[];}));
+ // With three or more, Wander shares them out between the long seat and the chairs beside it.
+ const seated=(rest.actors??[]).filter(a=>sits(a?.id)).length;
+ const sit=Object.fromEntries(wanted.flatMap((s,i)=>{const seat=seats.find(q=>q.id===s?.spot),n=wanted.slice(0,i).filter(q=>q?.spot===s?.spot).length;return seat&&sits(s.actor)&&n<seat.capacity&&!(seat.kind==='bench'&&seated>2)?[[s.actor,{seat:seat.id,n}]]:[];}));
+ return {...rest,matchView:{view:view.id,...(Object.keys(at).length?{at}:{}),...(Object.keys(sit).length?{sit}:{})}};
 }
 function castRule(draft,scene){
  const {characters,props}=sceneIdentityIds(draft,scene),designs=draft.stickDesigns,named=id=>({id,name:draft.characters.find(c=>c.identity.id===id)?.name,body:designs?.characters?.find(c=>c.id===id)?.type??'as described in the story'});
