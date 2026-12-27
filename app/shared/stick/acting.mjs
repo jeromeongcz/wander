@@ -23,7 +23,8 @@ export function perform(poses,scene,t){
     const {actor}=pose,seed=actor.seed??1,own=actions.filter(a=>a.subject===actor.id||a.with===actor.id),now=own.filter(a=>t>=a.start-.2&&t<a.start+a.duration+.2);
     if(pose.lying>.1)return pose;
     // Standing people are never quite still.
-    const acting={...still,lean:.02*Math.sin(t*.8+seed*1.7),head:.03*Math.sin(t*.55+seed*2.3)},gesture={...pose.gesture};let face=pose.face;
+    // Seen from the other side a sway goes the other way, so somebody keeps one posture all round.
+    const {view}=pose.actor,way=view==='back'||view==='side'&&pose.face<0?-1:1,acting={...still,lean:way*.02*Math.sin(t*.8+seed*1.7),head:way*.03*Math.sin(t*.55+seed*2.3)},gesture={...pose.gesture};let face=pose.face;
     const mine=lines.find(l=>l.id===actor.id&&t>=l.start&&t<l.start+l.duration);
     if(mine&&mine.duration>=.8){
       const local=t-mine.start,edge=envelope(local,mine.duration,.3),n=Math.floor(local/BEAT),u=local/BEAT-n,pick=chance(seed,n+Math.round(mine.start*10));

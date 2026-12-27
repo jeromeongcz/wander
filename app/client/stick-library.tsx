@@ -22,14 +22,15 @@ const targetsOf=(kind:LibraryDesign['kind'],draft:Creative['draft'])=>!draft?[]:
 const empty:NonNullable<NonNullable<Creative['draft']>['stickDesigns']>={characters:[],models:[],movements:[],effects:[],approved:{}};
 const mediaTabs=['Characters','Houses & Interiors','Outside Environments','Objects','Atmosphere','Artwork Designs'] as const;
 // The sides somebody is seen from. Only Storybook Cartoon 3D draws people in profile; in the other styles left and right are the front, a little turned.
-const sides={Front:{face:1},Left:{face:-1,view:'side'},Back:{face:1,view:'back'},Right:{face:1,view:'side'}},sidesOf=(style:string)=>(Object.keys(sides) as (keyof typeof sides)[]).filter(side=>style===storybook||!['Left','Right'].includes(side));
-// Whose clothes the hair sheets are shown in.
-const models:Record<string,string>={'Storybook men':'Father','Storybook women':'Mother','Storybook boys':'Little boy'};
+const sides={Front:{face:1},'Left side':{face:-1,view:'side'},Back:{face:1,view:'back'},'Right side':{face:1,view:'side'}},sidesOf=(style:string)=>(Object.keys(sides) as (keyof typeof sides)[]).filter(side=>style===storybook||!side.endsWith('side'));
+// Who the hair sheets are shown on; silver hair names a grandparent.
+const models:Record<string,string>={'Storybook men':'Father','Storybook women':'Mother','Storybook boys':'Little boy','Storybook grandfather':'Storybook grandfather','Storybook grandmother':'Storybook grandmother'};
 const samples=Object.fromEntries(Object.entries(models).map(([sheet,name])=>[sheet,{sample:{...storyLook({name:'sample'}),...readyLooks.find(l=>l.name===name)!.look}}]));
+const sampleOf=(n:number,sheet:string)=>samples[readyLooks[n-firstReady]?.on??sheet];
 const inFull={environment:'stage',shot:'medium'},upClose={environment:'stage',shot:'close'};
 /** One of the people to choose. Its props are plain values, so pressing a button in the popup draws only the pictures that change. */
 const Person=memo(function Person({n,hair=n,head,side='Front',sheet,framing,label,width=400,style}:{n:number;hair?:number;head?:string;side?:keyof typeof sides;sheet:string;framing?:'full'|'close';label:string;width?:number;style:string}){
-  const designs=useMemo(()=>({...empty,looks:{sample:n},...(hair!==n?{hairs:{sample:hair}}:{}),...(head?{heads:{sample:head}}:{}),...(samples[sheet]?{people:samples[sheet]}:{})}),[n,hair,head,sheet]);
+  const designs=useMemo(()=>({...empty,looks:{sample:n},...(hair!==n?{hairs:{sample:hair}}:{}),...(head?{heads:{sample:head}}:{}),...(sampleOf(n,sheet)?{people:sampleOf(n,sheet)}:{})}),[n,hair,head,sheet]);
   return <StickPreview kind="character" designs={designs} id="sample" style={style} label={label} width={width} format="1:1" turn={sides[side]} setting={framing==='full'?inFull:framing==='close'?upClose:portrait(sheet)}/>;
 });
 const hours=['morning','day','sunset','night'],title=(text:string)=>text.charAt(0).toUpperCase()+text.slice(1);
@@ -97,12 +98,12 @@ export function MediaLibrary({projects,artwork}:{projects:{id:string;title:strin
       if(head!==undefined)shape(name,head);else if(whole)give(name,n,hair);else give(name,n);
     };
     // People of the storybook style have small heads: their hair is shown from closer by.
-    const of=whole?readyLooks[n-firstReady]!.look:samples[people.title]?.sample,near=of?{className:'near',style:{'--head':((1.9*headHeight(of)-.44)/.9*100).toFixed(0)+'%'} as CSSProperties}:{};
+    const near=(h:number)=>{const of=whole?readyLooks[n-firstReady]!.look:sampleOf(h,people.title)?.sample;return of?{className:'near',style:{'--head':((1.9*headHeight(of)-.44)/.9*100).toFixed(0)+'%'} as CSSProperties}:{};};
     return <Popup title={name} className="person-popup" onClose={()=>setOpen(null)}>
       <Person n={n} hair={whole?hair:n} head={head} side={side} sheet={people.title} framing="full" label={name} width={1000} style={artStyle}/>
       <div className="media-views" role="group" aria-label={'Sides of '+name}>{sidesOf(artStyle).map(s=><button type="button" key={s} aria-pressed={s===side} onClick={()=>setOpen({...shown,side:s})}>{s}</button>)}</div>
       {hairs.length>1&&<div className="person-hair"><strong id="person-hair">Hairstyle</strong><div role="group" aria-labelledby="person-hair">{hairs.map(h=><button type="button" key={h.n} aria-pressed={h.n===(whole?hair:n)} onClick={()=>setOpen(whole?{...shown,hair:h.n}:{...shown,...h,hair:h.n})}>
-        <span {...near}><Person n={whole?n:h.n} hair={h.n} sheet={people.title} framing="close" label={h.name} width={220} style={artStyle}/></span>{h.name}</button>)}</div></div>}
+        <span {...near(h.n)}><Person n={whole?n:h.n} hair={h.n} sheet={people.title} framing="close" label={h.name} width={220} style={artStyle}/></span>{h.name}</button>)}</div></div>}
       {(shown.asked||!!projectId)&&choosers}
       <div className="person-add">{shown.asked&&!target&&!busy&&(!draft||fits)&&<p className="message" role="status">Choose the project and the character who gets this look.</p>}
       {notes}

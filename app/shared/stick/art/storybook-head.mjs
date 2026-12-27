@@ -39,6 +39,8 @@ const over=(k,[x,y],wide=1)=>[+(wide/k).toFixed(6),0,0,+(1/k).toFixed(6),n(-x*wi
 /** Hair in the light: the edge at the upper left is gold, the strands are a little lighter than the hair. */
 const lock=(d,c,line,shine,way=1)=>[P(d,c,INK,line),{clip:d,g:[{m:[1,0,0,1,line*.75*way,line*.75],g:[P(d,undefined,shine,line*2)]}]},P(d,undefined,INK,line)];
 const shineOf=(look,x1,y1,x2,y2)=>{const c=look.old?'#ffffff':GOLD;return L(x1,y1,x2,y2,[0,c,.95],[.5,c,.5],[.8,c,0]);};
+/** How far the forehead lies before the neck, from the side. */
+const forehead=who=>Math.max(...[...HEADS[who].side.face.matchAll(/(-?[\d.]+)[ ,]+(-?[\d.]+)/g)].filter(([,,y])=>+y<HEADS[who].ys[1][0]-20).map(([,x])=>+x-HEADS[who].sx))*HEADS[who].k;
 /** The drawing of the hair sheets for a cut: the one a look asks for, or the one that belongs to the hair a story describes. */
 const wigOf=look=>[look.book,look.cut].find(name=>wigs[name]);
 const own=look=>['messy','side','bun'].includes(look.cut)||!!wigOf(look);
@@ -49,9 +51,9 @@ function rigHead(look,kin,view){
   const {who}=kin,wig=look.cut==='bun'?'mother':look.child?'child':'father',o={hair:look.hair,old:look.old,bare:true},at=(w,parts)=>parts.map(p=>({...p,items:{m:[1/kin.u,0,0,1/kin.u,0,eyesOver(w)/kin.u],g:p.items}})),mine=at(who,headParts(who,view,look.skin,0,o)),isHair=p=>p.name.startsWith('hair');
   const other=Object.values(KIN).find(q=>q.who===wig),k=kin.w*kin.u/(other.w*other.u),hair=wig===who?mine.filter(isHair):at(wig,headParts(wig,view,look.skin,0,o)).filter(isHair).map(p=>({...p,items:{m:[k,0,0,k,0,0],g:[p.items]}})),get=(list,f)=>list.filter(f).map(p=>p.items);
   if(wigOf(look)){
-    // Fitted to the width of this face and to its crown.
-    const id=wigOf(look),w=wigs[id].who,H=HEADS[w],K=H.k,q=Object.values(KIN).find(v=>v.who===w),crown=v=>(v.ys[0][1]-v.eye)*v.k,k=kin.w*kin.u/(q.w*q.u),top=(crown(HEADS[who])-crown(H)*k)/kin.u,parts=wigParts(id,view,5.2/K,{hair:look.hair,old:look.old}).map(p=>({...p,items:{m:[k*K/kin.u,0,0,k*K/kin.u,0,top+k*eyesOver(w)/kin.u],g:p.items}}));
-    return {skin:get(mine,p=>p.name==='head'),back:get(parts,p=>p.layer==='back'),front:get(parts,p=>p.layer!=='back'),ears:get(mine,p=>/^ears?$/.test(p.name)),covers:w==='mother'&&!wigs[id].ears,tucked:!wigs[id].ears};
+    // Fitted to the width of this face and to its crown. A wide face with a low forehead gets lower hair, or it would hang over the eyes.
+    const id=wigOf(look),w=wigs[id].who,H=HEADS[w],K=H.k,q=Object.values(KIN).find(v=>v.who===w),crown=v=>(v.ys[0][1]-v.eye)*v.k,k=kin.w*kin.u/(q.w*q.u),low=Math.min(1,crown(HEADS[who])/(crown(H)*k)),top=(crown(HEADS[who])-crown(H)*k*low)/kin.u,reach=Math.min(1.1,Math.max(.7,forehead(who)/(forehead(w)*k))),parts=wigParts(id,view,5.2/K,{low,reach,hair:look.hair,old:look.old,skin:look.skin}).map(p=>({...p,items:{m:[k*K/kin.u,0,0,k*K/kin.u,0,top+k*eyesOver(w)/kin.u],g:p.items}}));
+    return {skin:get(mine,p=>p.name==='head'),back:get(parts,p=>p.layer==='back'),front:get(parts,p=>p.layer!=='back'),ears:wigs[id].hides?[]:get(mine,p=>/^ears?$/.test(p.name)),covers:w==='mother'&&!wigs[id].ears,tucked:!wigs[id].ears};
   }
   return {skin:get(mine,p=>p.name==='head'),ears:get(mine,p=>/^ears?$/.test(p.name)),back:get(hair,p=>p.layer==='back'),front:get(hair,p=>p.layer!=='back'),tucked:own(look)&&look.cut!=='bun'};
 }

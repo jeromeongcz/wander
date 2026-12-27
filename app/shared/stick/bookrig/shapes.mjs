@@ -38,3 +38,9 @@ export function limb({len,left,right=left,color,end='joint',cloth=false,inkFrom=
   const s=shade(color),stop=end==='joint'?Math.max(.4,1-b[N][0]*.95/len):.99;
   return {d,items:[P(ink,undefined,INK,W),P(d,color),pattern&&P(d,pattern),cloth&&P(d,weave(color)),{clip:d,g:[P(band(b,-1,b[0][0]*.62,.02,stop),s,undefined,0,cloth?.2:.15),P(band(b,-1,b[0][0]*.3,.02,stop),s,undefined,0,cloth?.18:.14),folds,P(band(a,1,cloth?5:7,.03,stop),rim(color),undefined,0,cloth?gold*.6:gold)]},P(ink,undefined,INK,W),ring&&P(`M${line(round(b[0][0],a[0][0],0,false))}`+[a,b].map((q,i)=>inkFrom[i]?` M${line(q.slice(0,Math.round(inkFrom[i]*N)+2))}`:'').join(''),undefined,INK,ring,ring<W?.9:1)]};
 }
+/** One lock of hair: `[x,y]` is its tip, `long` how far it reaches back towards the crown, `wide` its width, `bow` how far it arches away from the head and `curl` how far the tip hooks outwards. A string is a drawn path. */
+export function leaf([x,y,long,wide,bow=0,curl=0],[fx,fy],[cx,cy]){
+  const l=Math.hypot(fx-x,fy-y)||1,ux=(fx-x)/l,uy=(fy-y)/l,[rx,ry]=[x+ux*long,y+uy*long],out=(rx+x)/2*-uy+(ry+y)/2*ux>cx*-uy+cy*ux?1:-1,p=(t,v)=>`${n(rx+(x-rx)*t-uy*out*v)} ${n(ry+(y-ry)*t+ux*out*v)}`;
+  // Its root is open: it grows out of the hair under it.
+  return {at:`M${n(x)} ${n(y)} L${n(rx)} ${n(ry)}`,d:`M${p(0,wide*.3)} C${p(.34,wide*.62+bow)} ${p(.74,wide*.3+bow-curl)} ${p(1,0)} C${p(.8,-wide*.22+bow*.8-curl)} ${p(.36,-wide*.58+bow*.7)} ${p(0,-wide*.4)}`};
+}

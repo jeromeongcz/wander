@@ -51,7 +51,7 @@ window.check=(person,view,name,pose)=>{
 };
 const word=(x,t,u,v,size=22,o='center')=>{x.fillStyle='#2a1a12';x.font='bold '+size+'px Arial';x.textAlign=o;x.fillText(t,u,v);};
 const sheet=(w,h)=>{const c=make(w,h),x=c.getContext('2d');x.fillStyle='#ffffff';x.fillRect(0,0,w,h);return [c,x];};
-const TITLE={front:'FRONT',left:'LEFT PROFILE',back:'BACK',right:'RIGHT PROFILE'};
+const TITLE={front:'FRONT',left:'LEFT SIDE',back:'BACK',right:'RIGHT SIDE'};
 window.turnaround=(person,guides)=>{
   const H=person.landmarks.crown,Z=.62,step=S*Z*430,h=(H+130)*S*Z,[c,x]=sheet(step*4+(guides?150:0),h),y0=h-85;
   if(guides)for(const [k,v] of Object.entries({...person.landmarks,elbow:person.levels.elbow,wrist:person.levels.wrist})){const y=y0-v*S*Z;x.strokeStyle='#2f8fe8';x.globalAlpha=.75;x.lineWidth=1.5;x.setLineDash([9,6]);x.beginPath();x.moveTo(140,y);x.lineTo(c.width,y);x.stroke();x.setLineDash([]);x.globalAlpha=1;word(x,k,130,y+7,20,'right');}

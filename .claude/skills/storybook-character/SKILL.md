@@ -34,7 +34,7 @@ All in `app/shared/stick/`:
 | Request | Change |
 |---|---|
 | Other clothes or colours | Usually none: `garment`, `sleeve`, `lower` and colours come from the story |
-| A new hairstyle | An entry in `wigs.mjs` and one in `ready-looks.mjs` |
+| A new hairstyle | First a row in [hairstyles.md](hairstyles.md): hairline, part, crown, fringe, sides, nape, colour, tie. Then the four views of that row: an entry in `CUTS` of `hair-designs.mjs` for short hair (one `outer` outline gives front and back), or in `more-wigs.mjs` (`MEN`, `WOMEN`). `back` is drawn as seen from behind, `left` is the left side of an uneven cut, `within` keeps the locks inside the outline, `streaks` are flat shades, `fade` lets the skin through, `flowers` lie over a bun. Then a look at the end of `ready-looks.mjs`; `silver` gives it its own colour. `storybook-cartoon.test.mjs` compares crown, width, depth and length of the four views |
 | Fix one person | That person's measures or paths |
 | Same fault on several people | The shared function in `family.mjs`, then check all of them |
 | A new body, age or face | A new entry in `people`, all steps below |
@@ -79,6 +79,8 @@ node .claude/skills/storybook-character/scripts/sheets.mjs turn  out.png teenboy
 | `parts` | Both arms in pieces, pivots and drawing order (first person only) |
 | `scene` | Up to five people standing, from behind, walking, waving, pointing and sitting in the app's own drawing |
 | `faces` | Calm, talking, blinking and every expression, close up, in the app's own drawing (up to two people) |
+
+Hairstyles have a script of their own: `node .claude/skills/storybook-character/scripts/hairs.mjs rigs/hairstyles all` writes one transparent 1024 x 1024 picture for each hairstyle and view, and the review sheets made from them (`rigs/` is not committed). The app does not use these pictures: it draws the hair as shapes at the size of the video.
 
 `scene` is not optional. The app draws moving heads with other code than the rig, so a perfect turnaround can still have a broken walk.
 

@@ -8,6 +8,9 @@ const woman=(name,cut,more)=>({name,look:{fem:true,beard:false,moustache:false,c
 const comicWoman=(name,cut,more)=>woman('Comic '+name,cut,{face:'comic',...more}),comicMan=(name,cut,more)=>man('Comic '+name,cut,{face:'comic',...more});
 // Hair of Storybook Cartoon 3D: `book` is its drawing there, `cut` the nearest hair in the other styles. `sheet` lists it under its own heading, in that style only.
 const father=(name,cut,book=cut)=>({...man(name,cut,{book}),sheet:'Storybook men'}),mother=(name,cut,book=cut)=>({...woman(name,cut,{book}),sheet:'Storybook women'}),boy=(name,cut,book=cut)=>({...man(name,cut,{book}),sheet:'Storybook boys'});
+// Hair in its own silver or white, shown `on` a grandparent.
+const silver=(sheet,on,name,cut,book,hair)=>({name,look:{...sheet(name,cut,book).look,hair},sheet:sheet(name,cut).sheet,on});
+const his=(...a)=>silver(father,'Storybook grandfather',...a),hers=(...a)=>silver(mother,'Storybook grandmother',...a),young=l=>({...l,young:true});
 // Whole people of that style, who bring their age and clothes with them.
 // `hair` is the name of their hairstyle where others may have it too: thinning hair fits only the head it was drawn for.
 const character=(name,id,hair)=>({name,look:people[id].look,sheet:'Storybook characters',...(hair?{hair}:{})});
@@ -25,17 +28,22 @@ export const readyLooks=[
   woman('Wavy curtains','wavycurtains'),woman('Long straight hair','straight'),woman('Long waves','waves'),woman('Low ponytail','lowpony'),woman('Very long hair','verylong'),woman('Long layers','layers'),woman('Side braid','sidebraid'),
   man('Messy hair','messyhair'),man('Slick back','slickback'),man('Undercut','undercut'),man('Receding hair','receding'),
   woman('Top bun','topbun'),woman('Shoulder-length hair','shoulderlong'),
-  father('Original Tousled','messy'),father('Neat Side Part','sidepart'),father('Short Textured Crop','crop'),father('Brushed Back','slickback'),father('Soft Wave','swept'),father('Close Crew','crew'),father('Longer Fringe','messyfringe'),father('Casual Messy','messyhair'),
-  mother('Original Side Bun','bun'),mother('Center Low Bun','bun','lowbun'),mother('Low Ponytail','lowpony'),mother('Wavy Chin Bob','bob','wavybob'),mother('Shoulder-Length Waves','shoulderlong'),mother('Half-Up Style','wavylong','halfup'),mother('Braided Low Ponytail','sidebraid'),mother('Short Layered Bob','bob','layerbob'),
+  father('Original Tousled','messy'),father('Neat Side Part','sidepart'),father('Short Textured Crop','crop'),father('Slicked Back','slickback'),father('Soft Wave','swept'),father('Close Crew','crew'),father('Longer Fringe','messyfringe'),father('Casual Messy','messyhair'),
+  mother('Original Side Bun','bun'),mother('Low Bun','bun','lowbun'),mother('Low Ponytail','lowpony'),mother('Wavy Chin Bob','bob','wavybob'),mother('Shoulder Waves','shoulderlong'),mother('Half-Up Style','wavylong','halfup'),mother('Braided Low Ponytail','sidebraid'),mother('Short Layered Bob','bob','layerbob'),
   boy('Original Playful Spikes','messy'),boy('Soft Side Sweep','swept','sweep'),boy('Short Crop','crop','boycrop'),boy('Bedhead Tousled','messyhair','bedhead'),boy('Bowl Cut','bowl'),boy('Wavy Fringe','messyfringe','wavyfringe'),boy('Neat School Cut','sidepart','school'),boy('Tiny Quiff','quiff','tinyquiff'),
   character('Teenage boy','teenboy','Tousled Crop'),character('Teenage girl','teengirl','Long Ponytail'),character('Storybook grandfather','lolo'),character('Storybook grandmother','lola'),character('Little girl','girl','Pigtails'),character('Tito','tito'),character('Tita','tita','Long Flipped Waves'),
   family('Little boy','child',{child:true,cut:'messy',top:'tee',lower:'shorts'}),family('Mother','mother',{fem:true,cut:'bun',top:'blouse',lower:'skirt'}),family('Father','father',{cut:'messy',top:'blouse',lower:'trousers'}),
   character('Cousin boy','cousinboy','Short Messy'),character('Cousin girl','cousingirl','Shoulder Braid'),character('Sari-sari store owner','tindera'),
+  young(father('Curly Top','shortcurls','curlytop')),young(father('Buzz Cut','buzz')),young(father('Curtain Parting','curtains')),young(father('Silver Waves','swept','silverwaves')),father('Textured Quiff','quiff'),father('Wavy Medium','shoulder','wavymedium'),
+  mother('High Ponytail','highpony'),mother('Pixie','pixiecut'),mother('Twin Braids','braids'),mother('Long Straight','straight'),mother('Side Part Bob','bob','sidebob'),
+  his('Silver Side Part','sidepart','silverpart','#a9a29f'),his('Thin Crown','receding','thincrown','#a39d9a'),his('White Waves','swept','whitewaves','#e9e4da'),his('Short Gray Curls','shortcurls','graycurls','#9c9693'),
+  hers('Silver Low Bun','bun','silverbun','#b5acab'),hers('Short White Curls','curly','whitecurls','#efebe4'),hers('Gray Braid','sidebraid','graybraid','#9d9492'),hers('Soft Silver Bob','bob','silverbob','#c4bbba'),
 ];
 /** Where the middle of the head is in a close picture of somebody of Storybook Cartoon 3D, from the top (0) to the bottom (1): the taller, the higher. */
 export const headHeight=look=>.46+(960-FAMILY[kindOf(look)].crown)*.00113+(look.child?.06:0);
-/** The hairstyles one of the Storybook characters can have, their own first: those of the hair sheet for somebody like them, then those of the other characters. `n` is the number a project saves. */
+/** The hairstyles one of the Storybook characters can have, their own first: those of the hair sheet for somebody like them, then those of the other characters. Silver hair comes first for a grandparent, last for a grown-up and not at all for the young. `n` is the number a project saves. */
 export const hairsFor=n=>{
   const own=readyLooks[n-firstReady].look,sheet='Storybook '+(own.fem?'women':own.child?'boys':'men');
-  return [{name:'Own hair',n},...readyLooks.flatMap(({name,look,sheet:list,hair},i)=>look.book!==own.book&&(list===sheet||hair&&look.fem===own.fem)?[{name:hair??name,n:i+firstReady}]:[])];
+  const fits=readyLooks.flatMap(({name,look,sheet:list,hair,on,young},i)=>look.book!==own.book&&!(on&&(own.child||own.teen))&&(list===sheet||(hair||young&&own.child)&&look.fem===own.fem)?[{name:hair??name,n:i+firstReady,on}]:[]);
+  return [{name:'Own hair',n},...fits.sort((a,b)=>(own.old?-1:1)*(Number(!!a.on)-Number(!!b.on))).map(({name,n})=>({name,n}))];
 };

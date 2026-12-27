@@ -104,7 +104,8 @@ export function StorybookPerson({poseState,look:given,z=.8}){
    gownItems=hung(skirt);if(p.apron&&!behind)apronItems=hung(apron);
   }
   // ---- the head turns on the neck
-  const turn=nod*.8+bodyS+(actor.seed%2?.03:-.03)*(1-stride)*(1-pose.lying)*(1-(poseState.call?.k??0))-.07*(pose.gesture.proud??0)*-d,E=p.chin+eyesOver(own_)-p.neckTop,[hx,hy]=big(head),lean=v=>[-Math.sin(v)*E,-Math.cos(v)*E],[u0,v0]=lean(bodyS),[u1,v1]=lean(turn),spot=[hx+u1-u0+(aside?2*f:0),hy+v1-v0-down],hu=headUnits(look),face=storybookHead(look,{...pose,actor,acting:poseState.acting,profile:aside},behind),headAt=items=>({m:[n(hu*Math.cos(turn)),n(-hu*Math.sin(turn)),n(hu*Math.sin(turn)),n(hu*Math.cos(turn)),n(spot[0]),n(spot[1])],g:items});
+  // A head held a little to one side: seen from behind it is the other side, and from the side it is straight.
+  const turn=nod*.8+bodyS+(aside?0:behind?-1:1)*(actor.seed%2?.03:-.03)*(1-stride)*(1-pose.lying)*(1-(poseState.call?.k??0))-.07*(pose.gesture.proud??0)*-d,E=p.chin+eyesOver(own_)-p.neckTop,[hx,hy]=big(head),lean=v=>[-Math.sin(v)*E,-Math.cos(v)*E],[u0,v0]=lean(bodyS),[u1,v1]=lean(turn),spot=[hx+u1-u0+(aside?2*f:0),hy+v1-v0-down],hu=headUnits(look),face=storybookHead(look,{...pose,actor,acting:poseState.acting,profile:aside},behind),headAt=items=>({m:[n(hu*Math.cos(turn)),n(-hu*Math.sin(turn)),n(hu*Math.sin(turn)),n(hu*Math.cos(turn)),n(spot[0]),n(spot[1])],g:items});
   const rig=(items,level_)=>art([{m:[n6(1/U),0,0,n6(1/U),0,0],g:items}],level_);
   return jsx('group',{position:[x,0,z],scale},
     art([{e:[0,-.03,.7*build,.1],f:{q:[0,-.03,.7],c:[[0,'#1a0a10',.45],[1,'#1a0a10',0]]}}],-.02),
