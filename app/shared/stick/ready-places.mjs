@@ -1,5 +1,6 @@
 /** The homes the app draws itself, each seen from outside and from its rooms. A project saves the number of a view,
- * so a view keeps its number for good: new ones only get numbers after the last. */
+ * so a view keeps its number for good: new ones only get numbers after the last. The user took these homes off the lists
+ * to choose from; they stay drawn in a project that has one. */
 const homes=[['Barangay house',1,0,5,6],['Seaside house',2,7,8,9],['Bahay kubo',4,3,10,11],['Walk-up apartment',12,13,14,15],['Condo tower',16,17,18,19],['Concrete house',20,21,22,23],['Ancestral house',24,25,26,27],['Barong-barong',28,29,30,31],['Old wooden house',32,33,34,35],['Squatter area house',36,37,38,39],['Riverside shanty',40,41,42,43]];
 export const homeViews=['outside','sala','kitchen','bedroom'];
 export const readyPlaces=[];

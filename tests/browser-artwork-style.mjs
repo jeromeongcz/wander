@@ -8,7 +8,7 @@ import {chromium} from 'playwright-core';
 import {stickProject} from './helpers/stick-project.mjs';
 import {readyLooks} from '../app/shared/stick/ready-looks.mjs';
 import {styles} from '../app/shared/stick/build.mjs';
-import {readyHomes,readyOutdoors} from '../app/shared/stick/ready-places.mjs';
+import {readyOutdoors} from '../app/shared/stick/ready-places.mjs';
 
 
 test('the artwork style is changed in place, references explain it, and nothing is lost',async t=>{
@@ -41,8 +41,11 @@ test('the artwork style is changed in place, references explain it, and nothing 
   await wear('Heart-shaped head',['heart']);await wear('Round head',[]);
   assert.deepEqual(errors,[]);
 });
-test('in Cinematic Cartoon a location is given one of the homes the app draws',async t=>{
-  const f=await stickProject(t),browser=await chromium.launch({executablePath:process.env.WANDERER_BROWSER,args:['--no-sandbox','--disable-dev-shm-usage']});t.after(()=>browser.close());
+test('the homes the app draws are not offered to a location any more, and a project that has one keeps it',async t=>{
+  const f=await stickProject(t);
+  // The project was given the seaside house before.
+  const {draft,version}=await f.doc(),designs=draft.stickDesigns??{characters:[],models:[],movements:[],effects:[],approved:{}};await f.ok(`/projects/${f.id}/creative/draft`,{version,draft:{...draft,stickDesigns:{...designs,looks:{...designs.looks,['place-'+draft.environments[0].identity.id]:2}}}});
+  const browser=await chromium.launch({executablePath:process.env.WANDERER_BROWSER,args:['--no-sandbox','--disable-dev-shm-usage']});t.after(()=>browser.close());
   const page=await browser.newPage({viewport:{width:390,height:844}}),errors=[];page.on('pageerror',e=>errors.push(e.message));
   await page.goto(f.url+'/#project='+f.id,{waitUntil:'domcontentloaded'});
   await page.getByRole('navigation',{name:'Production steps'}).getByRole('button',{name:/Scene Production/}).click();
@@ -50,10 +53,9 @@ test('in Cinematic Cartoon a location is given one of the homes the app draws',a
   for(let i=0;i<60&&(await f.ok(`/projects/${f.id}/sequences`)).renderingStyle!=='Cinematic Cartoon';i++)await page.waitForTimeout(250);
   await page.getByRole('group',{name:'Production workspaces'}).getByRole('button',{name:'References'}).click();
   await page.getByRole('button',{name:'Choose environment for Forest'}).click();const picker=page.getByRole('dialog',{name:'Choose environment for Forest'});
-  assert.deepEqual(await picker.getByRole('tab').allInnerTexts(),[...readyHomes.map(h=>h.name),'Outside Environments','My library']);
-  await picker.getByRole('tab',{name:'Seaside house'}).click();assert.equal(await picker.getByRole('button',{name:/^Use Seaside house, /}).count(),4);
+  assert.deepEqual(await picker.getByRole('tab').allInnerTexts(),['Outside Environments','My library']);assert.equal(await picker.getByRole('button',{name:/^Use /}).count(),readyOutdoors.length);
   if(process.env.ACCEPT_OUT)await page.screenshot({path:process.env.ACCEPT_OUT+'/ui-homes.png'});
-  assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));await picker.getByRole('button',{name:'Use Seaside house, outside'}).click();
+  assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));await page.keyboard.press('Escape');await picker.waitFor({state:'detached'});
   const tile=page.getByRole('group',{name:'Forest',exact:true});await tile.getByText('ready-made',{exact:true}).waitFor();await tile.getByLabel('Forest reference').waitFor();
   const looks=async()=>Object.entries((await f.doc()).draft.stickDesigns.looks??{}).filter(([id])=>id.startsWith('place-')).map(([,n])=>n);for(let i=0;i<40&&!(await looks()).length;i++)await page.waitForTimeout(250);
   assert.deepEqual(await looks(),[2]);
@@ -109,7 +111,7 @@ test('a character is seen from every side in its popup, gets another hairstyle t
 test('Artwork & Media lists characters, homes, places and atmosphere, and gives them to a project',async t=>{
   const f=await stickProject(t),browser=await chromium.launch({executablePath:process.env.WANDERER_BROWSER,args:['--no-sandbox','--disable-dev-shm-usage']});t.after(()=>browser.close());
   const page=await browser.newPage({viewport:{width:390,height:844}}),errors=[];page.on('pageerror',e=>errors.push(e.message));page.on('dialog',d=>d.accept());
-  // Places saved from a project: rooms and their front are one card, before the ready-made homes.
+  // Places saved from a project: rooms and their front are one card. Only saved homes are listed.
   const db=new DatabaseSync(join(f.dir,'wanderer.sqlite')),design=id=>JSON.stringify({id,name:id,category:'object',shapes:[{type:'rect',color:'#7fb2cf',points:[-8,-1,8,8],width:.1,glow:false}],parts:[],seats:[]});
   for(const [i,name] of ['Harap ng asul na bahay','Asul na bahay: Sala'].entries())db.prepare('INSERT INTO stick_library VALUES (?,?,?,?,?)').run(randomUUID(),'location',name,design('place-'+i),i);
   db.close();
@@ -129,14 +131,14 @@ test('Artwork & Media lists characters, homes, places and atmosphere, and gives 
   await art.selectOption('Storytime Stickman');await see('styles');await art.selectOption('Cinematic Cartoon');
   await kinds.getByRole('tab',{name:'Men & boys'}).click();assert.equal(await page.locator('.media-card').count(),readyLooks.filter(l=>!l.gone&&!l.sheet&&!l.look.fem&&!l.look.face).length);await see('characters');for(const [name,file] of [['Men’s heads','men-heads'],['Women’s heads','women-heads']]){await kinds.getByRole('tab',{name,exact:true}).click();assert.equal(await page.locator('.media-card').count(),6);await see(file);}
   await kinds.getByRole('tab',{name:'Men & boys'}).click();await enlarge(readyLooks.find(l=>!l.gone&&!l.sheet&&!l.look.fem&&!l.look.face).name);
-  await open('Houses & Interiors');for(const {name} of readyHomes)assert.equal(await page.getByRole('group',{name:'Views of '+name}).getByRole('button').count(),4);
+  await open('Houses & Interiors');assert.equal(await page.locator('.media-card').count(),1);
   const mine=page.locator('.media-card').first();assert.deepEqual(await mine.getByRole('group',{name:'Views of Asul na bahay'}).getByRole('button').allInnerTexts(),['Harap','Sala']);await mine.getByRole('button',{name:'Sala',exact:true}).click();
-  await page.getByRole('group',{name:'Views of Condo tower'}).getByRole('button',{name:'Bedroom'}).click();const use=name=>page.getByRole('button',{name:'Use '+name,exact:true});await see('homes');
+  const use=name=>page.getByRole('button',{name:'Use '+name,exact:true});await see('homes');
   // The filter follows the chosen project, and only its own art style can be added to it.
   await project.selectOption(f.id);await page.waitForFunction(()=>document.querySelector('.media-bar select').value==='Cinematic Cartoon');
-  await art.selectOption('Storytime Stickman');await page.getByText(/This project is drawn in Cinematic Cartoon/).waitFor();assert.ok(await use('Condo tower, bedroom').isDisabled());
+  await art.selectOption('Storytime Stickman');await page.getByText(/This project is drawn in Cinematic Cartoon/).waitFor();assert.ok(await use('Asul na bahay: Sala').isDisabled());
   await f.ok(`/projects/${f.id}/sequences/artwork-style`,{renderingStyle:'Storytime Stickman'});await project.selectOption('');await project.selectOption(f.id);
-  await page.getByLabel('Use for this location').selectOption({label:'Forest'});await use('Asul na bahay: Sala').click();await page.getByText('Asul na bahay: Sala is now Forest.',{exact:false}).waitFor();await use('Condo tower, bedroom').click();await page.getByText('Condo tower, bedroom is now Forest.',{exact:false}).waitFor();
+  await page.getByLabel('Use for this location').selectOption({label:'Forest'});await use('Asul na bahay: Sala').click();await page.getByText('Asul na bahay: Sala is now Forest.',{exact:false}).waitFor();
   await open('Outside Environments');assert.equal(await page.locator('.media-card').count(),readyOutdoors.length);await see('outside');await enlarge('School yard');await use('Beach').click();await page.getByText('Beach is now Forest.',{exact:false}).waitFor();
   await open('Characters');assert.equal(await art.inputValue(),'Storytime Stickman');await art.selectOption('Cinematic Cartoon');await page.getByText(/This project is drawn in Storytime Stickman/).waitFor();await art.selectOption('Storytime Stickman');
   await kinds.getByRole('tab',{name:'Women & girls'}).click();await page.getByLabel('Use for this character').selectOption({label:'Mira'});await use('Two braids').click();await page.getByText('Two braids is now Mira.',{exact:false}).waitFor();
