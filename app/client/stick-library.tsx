@@ -121,7 +121,7 @@ export function MediaLibrary({projects,artwork}:{projects:{id:string;title:strin
   const homePopup=()=>{
     const shown=home!,{views:all}=homes.find(h=>h.name===shown.name)!,n=views[shown.name]??0,{item,label}=all[n]??all[0]!;
     return <Popup title={shown.name} className="person-popup home-popup" onClose={()=>setHome(null)}>
-      <StickPreview kind="place" designs={savedDesigns(item)} id={item.design.id} style={artStyle} label={item.name} width={1280} format="16:9" setting={{time:shown.time,effect:shown.effect}}/>
+      <StickPreview kind="place" designs={savedDesigns(item)} id={item.design.id} style={artStyle} label={item.name} width={1280} format="16:9" setting={{time:shown.time,effect:shown.effect}} live={shown.effect!=='none'}/>
       <div className="home-picks">{all.length>1&&<div className="media-views" role="group" aria-label={'Views of '+shown.name}>{all.map((v,i)=><button type="button" key={v.item.id} aria-pressed={v.label===label} onClick={()=>setViews({...views,[shown.name]:i})}>{v.label}</button>)}</div>}
       {pills('Time of day',[undefined,...dayTimes].map(time=>[time?dayTimeName(time):'As drawn',time===shown.time,()=>setHome({...shown,time})]))}
       {pills('Atmosphere',['none',...effectKinds].map(effect=>[effect==='none'?'Clear':title(effect),effect===shown.effect,()=>setHome({...shown,effect})]))}
