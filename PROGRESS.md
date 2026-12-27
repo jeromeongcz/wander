@@ -1,3 +1,14 @@
+## 2026-12-27: Characters move in the popup (merged 2026-12-27)
+
+- The popup of a character in Assets has a row of actions: Stand, Walk, Run, Talk, Wave, Point, Nod, Shrug, Jump, Sit, Kneel, and the feelings from Happy to Proud. The person moves at once, with any hairstyle and in all three artwork styles.
+- They are the movements the shots already use, drawn live in the browser. Nothing is saved, no video is made and no AI is asked. Add to project still gives only the look.
+- New drawing for Storybook Cartoon 3D: walking and running straight to the viewer and away. Only the popup uses it; people in shots still walk from the side.
+- From behind, the same arm waves, points and gestures as from the front.
+- Fixed on the way, in videos too: somebody who jumps no longer turns to the side for a moment while bending down, and a knee no longer shows through a skirt in a jump or a run.
+- A side an action cannot be seen from is switched off: Sit is drawn from the front, Kneel from the sides, and a feeling does not show from behind. Lie down is not offered, since it needs a bed.
+- Whoever asked their device for less motion sees one still moment of the action.
+- Tests: `tests/storybook-cartoon.test.mjs`, `tests/browser-artwork-style.mjs`.
+
 ## 2026-12-27: 24 hairstyles of the new hair sheets in Storybook Cartoon 3D (merged 2026-12-27)
 
 - Six sheets of the user (young men, girls, men, women, grandfathers, grandmothers) are drawn in code as shapes, each from the front, both sides and the back.

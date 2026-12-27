@@ -5,6 +5,7 @@ import { runLifecycle } from './action-lifecycle.ts';
 import { Enlarge, Popup } from './popup.tsx';
 import { Progress } from './progress.tsx';
 import { savedPlaces } from './saved-places.ts';
+import { characterActions, type CharacterAction, type Side } from './character-actions.ts';
 import { choices, portrait, StickPreview, type Choice } from './stick-references.tsx';
 import { cinematic, drawsPeople, storybook, styles } from '../shared/stick/build.mjs';
 import { storyLook } from '../shared/stick/hints.mjs';
@@ -22,24 +23,24 @@ const targetsOf=(kind:LibraryDesign['kind'],draft:Creative['draft'])=>!draft?[]:
 const empty:NonNullable<NonNullable<Creative['draft']>['stickDesigns']>={characters:[],models:[],movements:[],effects:[],approved:{}};
 const mediaTabs=['Characters','Houses & Interiors','Outside Environments','Objects','Atmosphere','Artwork Designs'] as const;
 // The sides somebody is seen from. Only Storybook Cartoon 3D draws people in profile; in the other styles left and right are the front, a little turned.
-const sides={Front:{face:1},'Left side':{face:-1,view:'side'},Back:{face:1,view:'back'},'Right side':{face:1,view:'side'}},sidesOf=(style:string)=>(Object.keys(sides) as (keyof typeof sides)[]).filter(side=>style===storybook||!side.endsWith('side'));
+const sides={Front:{face:1,toward:true},'Left side':{face:-1,view:'side'},Back:{face:1,view:'back',toward:true},'Right side':{face:1,view:'side'}} satisfies Record<Side,object>,sidesOf=(style:string)=>(Object.keys(sides) as Side[]).filter(side=>style===storybook||!side.endsWith('side'));
 // Who the hair sheets are shown on; silver hair names a grandparent.
 const models:Record<string,string>={'Storybook men':'Father','Storybook women':'Mother','Storybook boys':'Little boy','Storybook grandfather':'Storybook grandfather','Storybook grandmother':'Storybook grandmother'};
 const samples=Object.fromEntries(Object.entries(models).map(([sheet,name])=>[sheet,{sample:{...storyLook({name:'sample'}),...readyLooks.find(l=>l.name===name)!.look}}]));
 const sampleOf=(n:number,sheet:string)=>samples[readyLooks[n-firstReady]?.on??sheet];
 const inFull={environment:'stage',shot:'medium'},upClose={environment:'stage',shot:'close'};
 /** One of the people to choose. Its props are plain values, so pressing a button in the popup draws only the pictures that change. */
-const Person=memo(function Person({n,hair=n,head,side='Front',sheet,framing,label,width=400,style}:{n:number;hair?:number;head?:string;side?:keyof typeof sides;sheet:string;framing?:'full'|'close';label:string;width?:number;style:string}){
+const Person=memo(function Person({n,hair=n,head,side='Front',sheet,framing,label,width=400,style,action}:{action?:CharacterAction;n:number;hair?:number;head?:string;side?:Side;sheet:string;framing?:'full'|'close';label:string;width?:number;style:string}){
   const designs=useMemo(()=>({...empty,looks:{sample:n},...(hair!==n?{hairs:{sample:hair}}:{}),...(head?{heads:{sample:head}}:{}),...(sampleOf(n,sheet)?{people:sampleOf(n,sheet)}:{})}),[n,hair,head,sheet]);
-  return <StickPreview kind="character" designs={designs} id="sample" style={style} label={label} width={width} format="1:1" turn={sides[side]} setting={framing==='full'?inFull:framing==='close'?upClose:portrait(sheet)}/>;
+  return <StickPreview kind="character" designs={designs} id="sample" style={style} label={label} width={width} format="1:1" turn={sides[side]} action={action} setting={framing==='full'?inFull:framing==='close'?upClose:portrait(sheet)}/>;
 });
 const hours=['morning','day','sunset','night'],title=(text:string)=>text.charAt(0).toUpperCase()+text.slice(1);
 /** Everything the app can draw ready-made, and the artwork kept from projects. A project's character, location or scene is given one; only the choice is saved. */
 export function MediaLibrary({projects,artwork}:{projects:{id:string;title:string}[];artwork:ReactNode}){
   const [tab,setTab]=useState<typeof mediaTabs[number]>('Characters'),[group,setGroup]=useState(''),[views,setViews]=useState<Record<string,number>>({}),[hour,setHour]=useState('day'),[artStyle,setArtStyle]=useState(cinematic);
   const [busy,setBusy]=useState(''),[error,setError]=useState(''),[done,setDone]=useState(''),[projectId,setProjectId]=useState(''),[creative,setCreative]=useState<Creative|null>(null),[targets,setTargets]=useState<Record<string,string>>({}),[saved,setSaved]=useState<LibraryDesign[]|null>(null);
-  // The person in the popup: which card, from which side, and the hairstyle chosen for them.
-  const [open,setOpen]=useState<(Choice&{side:keyof typeof sides;hair:number;asked?:boolean})|null>(null);
+  // The person in the popup: which card, from which side, what they do, and the hairstyle chosen for them.
+  const [open,setOpen]=useState<(Choice&{side:Side;action?:CharacterAction;hair:number;asked?:boolean})|null>(null);
   useEffect(()=>{void request<LibraryDesign[]>('/stick-library').then(setSaved,()=>setError('Your saved designs could not be read.'));},[]);
   useEffect(()=>{if(open)document.querySelector('.person-hair [aria-pressed=true]')?.scrollIntoView({block:'nearest',inline:'center'});},[!!open]);
   useEffect(()=>{if(open?.asked)document.querySelector('.person-popup label')?.scrollIntoView({block:'center'});},[open?.asked]);
@@ -93,15 +94,16 @@ export function MediaLibrary({projects,artwork}:{projects:{id:string;title:strin
   </>;
   const whole=people.title==='Storybook characters',heads=people.looks[0]?.head!==undefined;
   const popup=()=>{
-    const shown=open!,{name,n,head,side,hair}=shown,hairs=heads?[]:whole?hairsFor(n):people.looks,use=()=>{
+    const shown=open!,{name,n,head,side,hair,action:doing}=shown,can=sidesOf(artStyle),seenFrom=(a?:CharacterAction)=>{const some=can.filter(s=>a?.from?.includes(s));return some.length?some:can;},hairs=heads?[]:whole?hairsFor(n):people.looks,use=()=>{
       if(!ready)return setOpen({...shown,asked:true});
       if(head!==undefined)shape(name,head);else if(whole)give(name,n,hair);else give(name,n);
     };
     // People of the storybook style have small heads: their hair is shown from closer by.
     const near=(h:number)=>{const of=whole?readyLooks[n-firstReady]!.look:sampleOf(h,people.title)?.sample;return of?{className:'near',style:{'--head':((1.9*headHeight(of)-.44)/.9*100).toFixed(0)+'%'} as CSSProperties}:{};};
     return <Popup title={name} className="person-popup" onClose={()=>setOpen(null)}>
-      <Person n={n} hair={whole?hair:n} head={head} side={side} sheet={people.title} framing="full" label={name} width={1000} style={artStyle}/>
-      <div className="media-views" role="group" aria-label={'Sides of '+name}>{sidesOf(artStyle).map(s=><button type="button" key={s} aria-pressed={s===side} onClick={()=>setOpen({...shown,side:s})}>{s}</button>)}</div>
+      <Person n={n} hair={whole?hair:n} head={head} side={side} sheet={people.title} framing="full" label={name} width={1000} style={artStyle} action={doing}/>
+      <div className="media-views" role="group" aria-label={'Sides of '+name}>{sidesOf(artStyle).map(s=><button type="button" key={s} aria-pressed={s===side} disabled={!seenFrom(doing).includes(s)} title={seenFrom(doing).includes(s)?undefined:doing!.name+' cannot be seen from this side'} onClick={()=>setOpen({...shown,side:s})}>{s}</button>)}</div>
+      <div className="person-actions"><strong id="person-actions">Action</strong><div role="group" aria-labelledby="person-actions">{[undefined,...characterActions].map(a=><button type="button" key={a?.name??''} aria-pressed={a===doing} onClick={()=>setOpen({...shown,action:a,side:seenFrom(a).includes(side)?side:seenFrom(a)[0]!})}>{a?.name??'Stand'}</button>)}</div></div>
       {hairs.length>1&&<div className="person-hair"><strong id="person-hair">Hairstyle</strong><div role="group" aria-labelledby="person-hair">{hairs.map(h=><button type="button" key={h.n} aria-pressed={h.n===(whole?hair:n)} onClick={()=>setOpen(whole?{...shown,hair:h.n}:{...shown,...h,hair:h.n})}>
         <span {...near(h.n)}><Person n={whole?n:h.n} hair={h.n} sheet={people.title} framing="close" label={h.name} width={220} style={artStyle}/></span>{h.name}</button>)}</div></div>}
       {(shown.asked||!!projectId)&&choosers}

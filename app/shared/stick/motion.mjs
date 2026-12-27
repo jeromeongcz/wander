@@ -60,7 +60,7 @@ const feelings=new Set(['smile','sad','fear','angry','surprised','cry','laugh','
 // These stay on the face, weaker, until the person feels something else. A laugh, a start or a thought passes.
 const lasting=new Set(['smile','sad','fear','angry','cry','tired','worried','proud']),STAY=.6,EASE=.22;
 export function actorPose(actor,scene,t,movements){
- let x=actor.x,face=actor.face??1,movement=null,altitude=0,flap=0,hop=0,stoop=0,turning=1;const a=scene.actions.filter(a=>a.subject===actor.id).sort((a,b)=>a.start-b.start);
+ let x=actor.x,face=actor.face??1,movement=null,altitude=0,flap=0,hop=0,stoop=0,leap=false,turning=1;const a=scene.actions.filter(a=>a.subject===actor.id).sort((a,b)=>a.start-b.start);
  for(const action of a){
   if(action.kind==='walk'||action.kind==='run'||action.kind==='step'){
    if(t<action.start)continue;
@@ -77,7 +77,7 @@ export function actorPose(actor,scene,t,movements){
   if(action.kind==='jump'&&!actor.head&&t>=action.start){
    const from=x,dist=(action.targetX??from)-from,n=dist?1:Math.max(1,Math.round(action.duration)),span=dist?Math.min(action.duration,1.2):action.duration,p=clamp((t-action.start)/span),u=p<1?p*n%1:1,air=clamp((u-.25)/.5);
    x=from+dist*air;if(dist)face=mix(face,Math.sign(dist),ease((t-action.start)/.25));
-   altitude=Math.min(.9,action.height??.7)*4*air*(1-air);hop=Math.min(1,altitude/.3);stoop=.4*Math.sin(Math.PI*clamp(u<.5?u/.25:(u-.75)/.25));continue;
+   altitude=Math.min(.9,action.height??.7)*4*air*(1-air);hop=Math.min(1,altitude/.3);stoop=.4*Math.sin(Math.PI*clamp(u<.5?u/.25:(u-.75)/.25));leap=true;continue;
   }
   if((action.kind==='fly'||action.kind==='jump')&&t>=action.start){
    const p=clamp((t-action.start)/action.duration),from=x,dist=(action.targetX??from)-from,height=action.height??1;
@@ -127,5 +127,5 @@ export function actorPose(actor,scene,t,movements){
  // An added movement blends in over the built-in pose.
  let custom=null;const added=a.find(g=>g.kind==='custom'&&t>=g.start&&t<g.start+g.duration),definition=added&&movements?.find(m=>m.id===added.movement);
  if(definition){custom={weight:envelope(t-added.start,added.duration,.25),...sampleMovement(definition,t-added.start)};x+=custom.shift*custom.weight;}
- return {custom,x,face,movement,feet:movement?.feet??[idleFoot(0),idleFoot(1)],stride:movement?.stride??0,gait:movement?.phase??0,running:movement?.running??false,blink,gesture:active,directions,sitting,lying,kneeling,altitude,flap,hop,stoop,t,actor};
+ return {custom,x,face,movement,feet:movement?.feet??[idleFoot(0),idleFoot(1)],stride:movement?.stride??0,gait:movement?.phase??0,running:movement?.running??false,blink,gesture:active,directions,sitting,lying,kneeling,altitude,flap,hop,stoop,leap,t,actor};
 }

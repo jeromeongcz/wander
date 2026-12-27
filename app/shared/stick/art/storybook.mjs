@@ -51,10 +51,18 @@ function arm(p,view,s,{shoulder,elbow,hand},kind){
   const upper=hang(a,b,q.upper),lower=hang(b,c,q.forearm),palms=hang(c,end,palm);
   return {raised,items:p.sleeve==='long'?[upper,palms,lower]:q.cloth?[lower,palms,upper]:[upper,lower,palms]};
 }
-export function StorybookPerson({poseState,look:given,z=.8}){
+/** Steps straight to the viewer or away: the body stays square, the feet come up in their own place, and the arm that swings forward is seen shorter, with its hand higher. */
+const steps=pose=>{const k=pose.stride,run=pose.running,swing=Math.cos(pose.gait)*k*(pose.face<0?-1:1);return {k,run,roll:.03*Math.sin(pose.gait)*k,bob:(run?.075:.035)*(1+Math.cos(2*pose.gait))*k,
+  pose:{...pose,stride:0,running:false,feet:pose.feet.map((q,i)=>({...q,x:i?.2:-.2,rotation:0}))},
+  arm:(a,s)=>{const f=-s*swing,up=run?.34*k+.3*f:f>0?.24*f:-.08*f,out=run?.1*k:.02*k;return {...a,elbow:[a.elbow[0]+s*out,a.elbow[1]+(run?.1*k+.06*f:.04*Math.abs(f))],hand:[a.hand[0]-s*(run?.02*k+.08*Math.max(0,f):.1*Math.max(0,f)),a.hand[1]+up]};}};};
+export function StorybookPerson({poseState:asked,look:given,z=.8}){
+  const toward=asked.actor.toward&&asked.stride>0?steps(asked):null;
+  // Bending down for a jump is seen from where somebody stands: straight down, without turning to the side.
+  const crouch=asked.leap&&asked.actor.view!=='side'?asked.stoop:0,poseState=toward?.pose??(crouch?{...asked,stoop:0}:asked);
   // Seen from the side: walking, running, kneeling, bending down, and reaching out for something or someone.
   const {reach:to}=poseState,own=poseState.body??bookBody(given),behind=poseState.actor.view==='back',aside=!behind&&!(poseState.lying>0)&&!(poseState.sitting>.2)&&(poseState.actor.view==='side'||poseState.stride>.35||poseState.kneeling>.5||!poseState.counter&&(poseState.stoop>.35||to?.weight>.5&&!to.both&&!to.joins&&!to.head&&!to.onHand&&Math.abs(to.x)>.75));
-  const pose=rigPose({...poseState,...(aside?{body:{...own,neck:own.narrow,rest:[-.05,-.05]}}:{})}),{x,scale,head,bodyS,nod,stride,sitting,kneeling,actor}=pose,look={...given,topColor:given.topColor??pose.shirt,skin:blend(given.skin,'#f59a45',.4)},p=dressed(look),who=p.who,own_=p.id??who,U=UNIT(own_),d=pose.face<0?-1:1,view=behind?'back':aside?d>0?'right':'left':'front',f=view==='left'?-1:1;
+  const pose=rigPose({...poseState,...(aside?{body:{...own,neck:own.narrow,rest:[-.05,-.05]}}:{})});if(toward)Object.assign(pose,{left:toward.arm(pose.left,-1),right:toward.arm(pose.right,1),bodyS:pose.bodyS+toward.roll});
+  const {x,scale,head,bodyS,nod,stride,sitting,kneeling,actor}=pose,look={...given,topColor:given.topColor??pose.shirt,skin:blend(given.skin,'#f59a45',.4)},p=dressed(look),who=p.who,own_=p.id??who,U=UNIT(own_),d=pose.face<0?-1:1,view=behind?'back':aside?d>0?'right':'left':'front',f=view==='left'?-1:1;
   const big=q=>[q[0]*U,-q[1]*U],still=(1-Math.min(1,stride*3))*[sitting,kneeling,poseState.stoop,poseState.lying,poseState.hop].reduce((k,v)=>k*(1-Math.min(1,v??0)),1);
   // ---- legs: from the hips of the rig to its ankles
   const long=[p.hip-p.knee,p.knee-p.ankle],total=long[0]+long[1],lift=p.ankle-GROUND*U,feet=[pose.p1,pose.p2].map((q,i)=>{
@@ -62,12 +70,16 @@ export function StorybookPerson({poseState,look:given,z=.8}){
     return {ankle:[X+lift*r,-q.y*U-lift*c],turn:[c,r]};});
   const hips=[-1,1].map(s=>[pose.torsoX*U+(aside?0:s*p.x.hip*(look.build??1)),0]);
   // The body never hangs higher than its legs reach.
-  const reach=Math.min(...feet.map(({ankle:[ax,ay]},i)=>-ay+Math.sqrt(Math.max(400,total*total-(ax-hips[i][0])**2)))),hipY=kneeling>.05?pose.hipY*U:Math.min(pose.hipY*U,reach),down=hipY-pose.hipY*U;
+  const reach=Math.min(...feet.map(({ankle:[ax,ay]},i)=>-ay+Math.sqrt(Math.max(400,total*total-(ax-hips[i][0])**2)))),hipY=kneeling>.05?pose.hipY*U:Math.min(pose.hipY*U,reach)-((toward?.bob??0)+.5*crouch*own.hip)*U,down=hipY-pose.hipY*U;
   const legs=hips.map(([hx],i)=>{
     const h=[hx,hipY],a=[feet[i].ankle[0],-feet[i].ankle[1]],bend=sitting>.3&&!aside?(i?1:-1):d,free=kneeFor(h,a,...long,bend),half=at(h,a,long[0]/total),off=far(free,half);
     // Legs that are all but straight are drawn straight, or somebody standing looks as if about to sit.
     let k=at(half,free,sitting>0&&!aside?0:mix(Math.min(1,Math.max(0,(off-54)/50)),1,Math.min(1,stride*2)));
     if(sitting>0&&!aside)k=at(k,[a[0],a[1]+long[1]*.985],Math.min(1,sitting*1.2));
+    // The knee of a foot that comes up points at the viewer: the thigh stays long and the shin is seen shorter.
+    if(toward)k=at(h,a,Math.min(.62,long[0]*.96/far(h,a)));
+    // From the front both knees bend outwards, a little.
+    else if(!aside&&!sitting&&!kneeling&&stride<.01)k=at(half,kneeFor(h,a,...long,i?1:-1),.3*Math.min(1,Math.max(0,(off-54)/50)));
     if(kneeling)k=at(k,[hx+d*30,p.bare[0]+12],kneeling);
     return [h,k,a];});
   const trousers=p.lower==='trousers',gown=['skirt','dress'].includes(p.lower),front=!aside&&!(kneeling>.3);
@@ -77,11 +89,13 @@ export function StorybookPerson({poseState,look:given,z=.8}){
     const thigh=hang(H,K,q.thigh),low=hang(K,A,shin);
     return trousers?[sole,...(q.len?[low,thigh]:[thigh,low])]:q.len?[low,sole,thigh]:[thigh,low,sole];});
   const nearLeg=d>0?0:1;
+  // Under a skirt only what comes out below the hem is drawn, so a knee never shows through it.
+  const top=p.hip,hem=p.skirt?.hem??(who==='child'?168:152),room=Math.min(1,Math.max(.12,(hipY-(who==='child'?60:34))/(top-hem))),under=gown&&!sitting?n(-hipY+(top-hem)*room-22):null,legsOf=g=>under===null?g:{clip:`M-900 ${under} L900 ${under} L900 900 L-900 900 Z`,g};
   // ---- the upper body, turned around the hips
   const c=n(Math.cos(bodyS)),sn=n(-Math.sin(bodyS)),turned=(items,[tx,ty]=[0,0])=>({m:[c,sn,-sn,c,n(pose.torsoX*U),n(-hipY)],g:[{m:[1,0,0,1,tx,ty],g:[items]}]}),build=look.build??1,wide=items=>({m:[build,0,0,1,0,0],g:items});
   const arms=[pose.left,pose.right].map((a,i)=>{
     const s=i?1:-1,[S,e,h]=[a.shoulder,a.elbow,a.hand].map(v=>{const q=big(v);return [q[0],q[1]-down+.08*U*pose.shrug];}),g=pose.gesture,way=k=>s===(pose.directions[k]??d),reaching=aside&&to?.weight>.5&&!to.both&&!(poseState.stoop>.35)?to.side??Math.sign(to.x):0,raised=h[1]<S[1]-12;
-    const busy=!!(poseState.holds||poseState.carry||to?.weight>.3||poseState.call?.k),held=busy||pose.running&&stride>.35,kind=g.wave>.3&&way('wave')?'open':g.point>.3&&way('point')?'point':reaching===s?'open':g.surprised>.5||g.shrug>.4||poseState.acting?.[s<0?'left':'right'].weight>.5||to?.both&&to.weight>.3&&to.spread>.9||raised&&!held?'open':raised||held?'fist':'rest';
+    const busy=!!(poseState.holds||poseState.carry||to?.weight>.3||poseState.call?.k),held=busy||pose.running&&stride>.35||toward?.run&&toward.k>.35,kind=g.wave>.3&&way('wave')?'open':g.point>.3&&way('point')?'point':reaching===s?'open':g.surprised>.5||g.shrug>.4||poseState.acting?.[s<0?'left':'right'].weight>.5||to?.both&&to.weight>.3&&to.spread>.9||raised&&!held?'open':raised||held?'fist':'rest';
     return {held,busy,...arm(p,view,s,{shoulder:S,elbow:e,hand:h},kind)};});
   const [near,off]=d>0?arms:[arms[1],arms[0]],held=arms[0].held,level=Math.abs(pose.left.hand[0]-pose.right.hand[0])<.4;
   // ---- the skirt hangs from the hips; it is shorter in the picture when the hips come down
@@ -89,7 +103,7 @@ export function StorybookPerson({poseState,look:given,z=.8}){
   // The apron hangs over the skirt and the shirt and moves with the skirt.
   if(gown){
    const hung=skirt=>{
-    const sway=(-.09*stride*d+.014*Math.sin(pose.t*2.1)*d+.06*Math.sin(pose.gait)*stride)*U,floor=who==='child'?60:34,top=p.hip,hem=p.skirt?.hem??(who==='child'?168:152),snug=p.skirt?(p.x.hip+p.r.hip)/90:who==='child'?.86:1,room=Math.min(1,Math.max(.12,(hipY-floor)/(top-hem))),drop=v=>v<top?top+(v-top)*room:v;
+    const sway=(-.09*stride*d+.014*Math.sin(pose.t*2.1)*d+.06*Math.sin(pose.gait)*stride)*U,snug=p.skirt?(p.x.hip+p.r.hip)/90:who==='child'?.86:1,drop=v=>v<top?top+(v-top)*room:v;
     if(sitting>.55&&!aside){
       const push=(legs[0][1][0]+legs[1][1][0])/2-pose.torsoX*U;
       return {m:[build,0,0,1,n(pose.torsoX*U+push*.5),n(-hipY)],g:[{m:[1,0,n(push/200),1,0,0],g:skirt(p,'front','sit')}]};
@@ -110,7 +124,7 @@ export function StorybookPerson({poseState,look:given,z=.8}){
   return jsx('group',{position:[x,0,z],scale},
     art([{e:[0,-.03,.7*build,.1],f:{q:[0,-.03,.7],c:[[0,'#1a0a10',.45],[1,'#1a0a10',0]]}}],-.02),
     // From the side the near leg passes in front of the far one.
-    aside?rig([legItems[1-nearLeg],!gown&&turned(wide(pelvis(p,view))),legItems[nearLeg]],.005):rig([!gown&&turned(wide(pelvis(p,view))),legItems],.005),
+    aside?rig([legsOf([legItems[1-nearLeg]]),!gown&&turned(wide(pelvis(p,view))),legsOf([legItems[nearLeg]])],.005):rig([!gown&&turned(wide(pelvis(p,view))),legsOf(legItems)],.005),
     gownItems&&rig([gownItems],.011),
     rig([headAt(face.back),turned([neck(p,view)],[aside?-4*f:0,p.hip-p.neck])],.018),
     rig([turned([wide(torso(p,view))],[0,p.hip-p.waist])],.02),

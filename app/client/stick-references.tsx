@@ -5,6 +5,7 @@ import { PlaceViews } from './place-views.tsx';
 import type { PlaceView } from '../shared/stick/views.mjs';
 import type { Draft } from '../shared/creative.ts';
 import { drawReference } from './reference-picture.ts';
+import { WATCH, type CharacterAction } from './character-actions.ts';
 import { designKey, inShots, settingOf } from '../shared/stick/designs.mjs';
 import { drawsPeople, storybook } from '../shared/stick/build.mjs';
 import { castHints, peopleOf } from '../shared/stick/hints.mjs';
@@ -36,16 +37,25 @@ const onlyDesign=(kind:Kind,design:{id:string}|null)=>({characters:design&&kind=
 const kindLabel:Record<Kind,string>={character:'Character',object:'Object',place:'Environment',effect:'Effect'};
 /** The picture is as tall as the video: portrait for 9:16, square for 1:1, wide for 16:9, and the old 4:3 when the format is not known. */
 const heightOf=(width:number,format?:string)=>Math.round(width*(format==='9:16'?16/9:format==='1:1'?1:format==='16:9'?9/16:3/4));
-export function StickPreview({kind,designs,id,style,label,width=320,setting,format,fit,turn}:{turn?:{face:number;view?:string};format?:string;fit?:boolean;setting?:{environment:string;place?:string;effect?:string;time?:string;shot?:string;sized?:boolean};kind:Kind;designs:NonNullable<Draft['stickDesigns']>;id:string;style:string;label:string;width?:number}){
-  const canvas=useRef<HTMLCanvasElement>(null),[failed,setFailed]=useState('');
+export function StickPreview({kind,designs,id,style,label,width=320,setting,format,fit,turn,action}:{action?:CharacterAction;turn?:{face:number;view?:string;toward?:boolean};format?:string;fit?:boolean;setting?:{environment:string;place?:string;effect?:string;time?:string;shot?:string;sized?:boolean};kind:Kind;designs:NonNullable<Draft['stickDesigns']>;id:string;style:string;label:string;width?:number}){
+  const canvas=useRef<HTMLCanvasElement>(null),[failed,setFailed]=useState(''),since=useRef<{action?:CharacterAction;at:number}>({at:0});
   useEffect(()=>{
     const context=canvas.current?.getContext('2d');
     if(!context)return;
     // A place with a reference view is shown from there, since that is what is approved with it.
     const view=kind==='place'&&(designs.models as {id:string;views?:object[]}[]).find(m=>m.id===id)?.views?.length;
-    try{drawReference(context,width,heightOf(width,format),{kind,id,designs,style,setting:view?{environment:'room',...setting,matchView:{}}:setting,turn});setFailed('');}
-    catch(e){setFailed(e instanceof Error?e.message:'This reference could not be drawn.');}
-  },[kind,designs,id,style,format,JSON.stringify(setting),turn]);
+    const draw=(moment?:number)=>{
+      try{drawReference(context,width,heightOf(width,format),{kind,id,designs,style,setting:view?{environment:'room',...setting,matchView:{}}:setting,turn,action},moment);setFailed('');return true;}
+      catch(e){setFailed(e instanceof Error?e.message:'This reference could not be drawn.');return false;}
+    };
+    // Whoever asked for less motion sees one moment of the movement.
+    if(!action||document.documentElement.dataset.motion==='reduced'||matchMedia('(prefers-reduced-motion: reduce)').matches){draw(1);return;}
+    // Another side or hairstyle goes on with the movement where it was.
+    if(since.current.action!==action)since.current={action,at:performance.now()};
+    let frame=0,last=-Infinity;
+    const play=(now:number)=>{if(now-last>=30){last=now;if(!draw(Math.max(0,now-since.current.at)/1000%WATCH))return;}frame=requestAnimationFrame(play);};
+    frame=requestAnimationFrame(play);return()=>cancelAnimationFrame(frame);
+  },[kind,designs,id,style,format,JSON.stringify(setting),turn,action]);
   return <><canvas ref={canvas} width={width} height={heightOf(width,format)} role="img" aria-label={label+' reference'} style={fit?{width:'auto',height:'auto',maxWidth:'100%',maxHeight:'calc(100dvh - 160px)',borderRadius:8}:{maxWidth:'100%',borderRadius:8}}/>{failed&&<p className="message" role="alert">{failed}</p>}</>;
 }
 export function StickReferences({draft,change,style,design,projectId,designing,format}:{format?:string;designing?:{running:string[];queued:string[]};projectId:string;draft:Draft;change:(next:Draft)=>void;style:string;design:(ids:string[],instruction:string,fresh?:boolean,view?:boolean)=>void}){
