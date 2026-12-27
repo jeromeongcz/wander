@@ -1,4 +1,4 @@
-import {characterGender} from '../gender.mjs';
+import {characterGender,aboutSelf} from '../gender.mjs';
 import {inEnglish} from '../filipino.mjs';
 import {kindOf,people as drawn} from './bookrig/people.mjs';
 /** What a character's description says about the stock figure drawn until they have a design of their own: hair, hair colour and trousers. */
@@ -83,11 +83,14 @@ function storybookPeople(characters){
     const look=people[c.identity?.id];if(!look)continue;
     const words=[c.description,...Object.values(c.identity.fields??{})].filter(v=>typeof v==='string').join('. '),told=kept((words+'. '+inEnglish(words)).toLowerCase());
     look.slippers=/slippers?|sandals?|flip[- ]?flops?|barefoot/.test(told)||look.top!=='coat'&&!/\b(shoes?|boots?|sneakers?|heels?)\b/.test(told);
+    const f=c.identity.fields??{};
+    // An uncle or an aunt, unless the story makes them younger than that. Words about somebody else's do not count.
+    if(!look.old&&!look.child&&!look.teen&&/\b(?:tit[oa]|tiy[oa]|tiyuhin|tiyahin|uncle|aunt(?:ie|y)?)\b/i.test([c.name,c.description].filter(v=>typeof v==='string').map(aboutSelf).join(' '))&&!/\b(?:2\d|3[0-4])s?\b|twent/i.test(f.Age??''))look.mid=true;
     const kind=kindOf(look),own=drawn[kind]?.look;if(!own)continue;
-    const f=c.identity.fields??{},hair=inEnglish(f.Hair).toLowerCase(),clothes=kept(inEnglish(f.Clothing).toLowerCase()),{style,hair:dyed}=describedLook(c),first=!met.has(kind);met.add(kind);
-    const plain=!detailed.test(hair)&&!style||/ponytail|pigtail/.test(hair)&&own.cut==='ponytail'||style==='bun'&&own.cut==='bun'||style==='short'&&kind==='teenboy'&&!detailed.test(hair);
-    // Hair that is getting thin is the grandfather's own; a bald man stays bald.
-    if(look.cut!=='headscarf'&&!/hat$|beanie|cap/.test(look.cut)&&(plain&&look.cut!=='bald'||kind==='lolo'&&(/balding|thinning|receding/.test(hair)||style==='short'&&look.cut!=='bald'&&!detailed.test(hair))))Object.assign(look,{cut:own.cut,book:own.book});
+    const hair=inEnglish(f.Hair).toLowerCase(),clothes=kept(inEnglish(f.Clothing).toLowerCase()),{style,hair:dyed}=describedLook(c),first=!met.has(kind);met.add(kind);
+    const plain=!detailed.test(hair)&&!style||/ponytail|pigtail/.test(hair)&&own.cut==='ponytail'||style==='bun'&&own.cut==='bun'||style==='short'&&kind==='teenboy'&&!detailed.test(hair)||kind==='tita'&&/shoulder/.test(hair);
+    // Hair that is getting thin is the grandfather's and the uncle's own; a bald man stays bald.
+    if(look.cut!=='headscarf'&&!/hat$|beanie|cap/.test(look.cut)&&(plain&&look.cut!=='bald'||(kind==='lolo'||kind==='tito')&&(/balding|thinning|receding/.test(hair)||style==='short'&&look.cut!=='bald'&&!detailed.test(hair))))Object.assign(look,{cut:own.cut,book:own.book});
     if(look.old&&!dyed)look.hair=own.hair;
     if(kind==='lolo'&&!/beard|shaven?\b|moustache|mustache|facial hair|balbas|bigote/.test(told))Object.assign(look,{beard:false,moustache:true});
     if(!tops.test(clothes)){

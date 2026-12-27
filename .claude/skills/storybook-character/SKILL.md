@@ -42,9 +42,9 @@ All in `app/shared/stick/`:
 ## Steps for a new person
 
 1. **Read the sheet.** Note heights above the ground (crown, chin, neck, shoulder, waist, hip, knee, ankle), widths, hair masses, clothes and colours. The sheet may cut off the feet; draw them anyway.
-2. **`body`.** Copy the nearest person. `who` is the family member whose clothes are fitted; each `fit` row is `[their height, own height, width from the front, width from the side]`, from top to bottom.
+2. **`body`.** Copy the nearest person. `who` is the family member whose clothes are fitted; each `fit` row is `[their height, own height, width from the front, width from the side, how far back from the side (optional)]`, from top to bottom. `placket:true` makes the shirt a polo.
 3. **`head`.** Front shapes, then `side`. `ys` pairs side heights with front heights so eyes, nose, mouth and chin agree. `side.eye` is `[x, y, width, height, pupil half width, pupil half height]`.
-4. **`hair`.** `mass`, `locks`, `strands`, then `behind`, `rear`, `side`. Give it a new `id`.
+4. **`hair`.** `mass`, `locks`, `strands`, then `behind`, `rear`, `side`; `combed` are strands of its own from behind. Give it a new `id`.
 5. **Make it reachable.** Add it to `LOOKS` and `kindOf`. `kindOf` needs a flag that a story can set, so add that to `hints.mjs` too. In `ready-looks.mjs` add it at the END under `Storybook characters`: projects save the number of a look. Names must be unique in the whole list ("Grandfather" is taken).
 6. **Add the id** to `PEOPLE` in `scripts/storybook-rig.mjs` (and to `GOWNED` for a skirt or dress), and extend the test of the people in `tests/storybook-cartoon.test.mjs`. `tests/browser-artwork-style.mjs` counts the cards of the tab.
 7. **Look, correct, look again** with the sheets below. Then check, update PROGRESS.md and send the pictures.
@@ -78,6 +78,7 @@ node .claude/skills/storybook-character/scripts/sheets.mjs turn  out.png teenboy
 | `arms` | Down, raised, bent and reaching, in four views (first person only) |
 | `parts` | Both arms in pieces, pivots and drawing order (first person only) |
 | `scene` | Up to five people standing, from behind, walking, waving, pointing and sitting in the app's own drawing. Father, mother and child wear plain story clothes here |
+| `faces` | Calm, talking, blinking and every expression, close up, in the app's own drawing (up to two people) |
 
 `scene` is not optional. The app draws moving heads with other code than the rig, so a perfect turnaround can still have a broken walk.
 
@@ -97,8 +98,11 @@ The rig check takes about 30 seconds a person and must say `54 poses, 0 failed`.
 |---|---|
 | Huge skin area or a long line from the eye when walking | Side eye or mouth on the wrong scale: `KIN` in `storybook-head.mjs` |
 | Gap at the waist when sitting | The `sit` skirt does not reach the belt of a dress |
+| No neck from the side | The collar rows of `fit` too high or too far forward: lower them, use the fifth value |
+| Small see-through slivers between arm and waist | `spread` too wide or the waist row of `fit` too narrow |
 | Small see-through specks at the neck | Collar too high or nape hair too short |
 | A sleeve is wider in one view | A width given per view instead of once in `cuffed` |
+| Stubble or eyelashes the sheet does not have, only in `scene` | `storybook-head.mjs` adds them by age and gender |
 | Eyes half closed in one picture | A blink: draw another moment before changing the eyes |
 | Face looks right in `turn`, wrong in `scene` | `eye` and its brows in `storybook-head.mjs` draw the moving face: compare both close up |
 | A child as tall as a grown-up | `child` in `build.mjs` or `UNIT` in `art/storybook.mjs` |
@@ -107,4 +111,4 @@ The rig check takes about 30 seconds a person and must say `54 poses, 0 failed`.
 
 ## Asking for approval
 
-Send the pictures with `SendUserFile`: `turn`, `arms` and `scene`, plus `hair` or `parts` when that was the request. Say what changed, what was left alone and what was not checked. Then ask one question: whether to commit, merge, push and restart.
+Send the pictures with `SendUserFile`: `turn`, `arms`, `faces` and `scene`, plus `hair` or `parts` when that was the request. Say what changed, what was left alone and what was not checked. Then ask one question: whether to commit, merge, push and restart.

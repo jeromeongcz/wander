@@ -1,3 +1,11 @@
+## 2026-12-27: Tito and Tita in Storybook Cartoon 3D (merged 2026-12-27)
+
+- Two new people after the user's sheet, drawn in code from the front, both sides and the back: an uncle in a polo shirt with one pocket, and an aunt with wavy shoulder-length hair, a blouse and a long skirt. They are under Storybook characters in Assets and in References.
+- A story gets them when it calls somebody tito, tita, tiyo, tiya, uncle or aunt, in the name or in what it says about that person. Somebody given an age of 20 to 34 keeps the drawing of the father or mother, and somebody old that of the grandparents. Fathers and mothers do not change.
+- When anybody in this style walks or runs, the far hand no longer hangs loose over the trousers or the skirt: that arm is behind the legs. An arm that carries something stays in front.
+- The skill `storybook-character` has a new picture, `faces`: every expression of a person, close up.
+- Tests: `tests/storybook-cartoon.test.mjs`.
+
 ## 2026-12-27: Little girl's size, grandmother's eyes and a skill for new people (merged 2026-12-27)
 
 - The little girl of Storybook Cartoon 3D is smaller: about 72% of her grandmother's height. No child in that style is drawn larger than 0.75 of an adult, also when a plan or a look chosen by hand gives a bigger size.
