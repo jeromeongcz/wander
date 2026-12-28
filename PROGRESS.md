@@ -1,3 +1,11 @@
+## 2026-12-28: No automatic light ray in Storybook rooms (merged 2026-12-28)
+
+- Storybook Cartoon 3D no longer puts a ray of light in every room by day. It comes with the atmosphere "Sunrays", as in Cinematic Cartoon 3D. Night, other atmospheres and the outside look as before.
+- This also changes rooms in projects that exist: a shot shows rays again when its atmosphere is set to Sunrays.
+- The two flat styles are not changed.
+- Saved to Assets, no code: Berdeng bahay, a house with four views (outside, living and dining, kitchen, bedroom), each in 9:16 and 16:9.
+- Not checked: no video was exported.
+
 ## 2026-12-28: Sun rays only when chosen, a Karinderya in 16:9 (merged 2026-12-28)
 
 - Cinematic Cartoon 3D no longer puts beams of sunlight in every room by day. They come with the atmosphere "Sunrays", in Assets, in References and in a shot. Other atmospheres and the outside look as before.

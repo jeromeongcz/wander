@@ -53,8 +53,8 @@ export function StoryTable({lo,hi,top}){
   out.push(R(a,y1,b-a,.62,L(0,y1,0,y1+.62,[0,cloth],[1,dark(cloth,.2)]),INK,.05),span(Math.floor((b-a)/.54),i=>R(a+.1+i*.54,y1+.03,.27,.57,line,undefined,0,.55)),span(m,i=>P(`M${a+i*step} ${y1+.61} q${step/2} .24 ${step} 0Z`,c('#fff8e4'),INK,.032)),R(a,y1,b-a,.2,L(0,y1,0,y1+.2,[0,'#2a1424',.22],[1,'#2a1424',0])));
   return jsx('node',{node:{kind:'art',z:1.55,items:out}});
 }
-/** Light on the finished picture: a window's glow indoors, dust in it, and dark corners. */
-export function storyLight(ctx,w,h,{inside,time,t,grey=false}){
+/** Light on the finished picture: a window's glow indoors when it is asked for (`beam`), dust in the air, and dark corners. */
+export function storyLight(ctx,w,h,{inside,time,t,grey=false,beam:shines=true}){
   const night=time==='night',big=Math.hypot(w,h);
   ctx.save();
   if(night){
@@ -62,7 +62,7 @@ export function storyLight(ctx,w,h,{inside,time,t,grey=false}){
     // The lamp overhead keeps faces warm after dark.
     if(inside){ctx.globalCompositeOperation='soft-light';const lamp=ctx.createRadialGradient(w/2,h*.22,0,w/2,h*.38,big*.42);lamp.addColorStop(0,'rgba(255,196,96,.85)');lamp.addColorStop(1,'rgba(255,170,80,0)');ctx.fillStyle=lamp;ctx.fillRect(0,0,w,h);ctx.globalCompositeOperation='source-over';}
   }
-  else if(inside&&!grey){
+  else if(inside&&!grey&&shines){
     ctx.globalCompositeOperation='soft-light';const beam=ctx.createLinearGradient(w,0,w*.1,h*.6);beam.addColorStop(0,time==='sunset'?'rgba(255,150,70,.75)':time==='afternoon'?'rgba(255,196,110,.75)':'rgba(255,232,150,.7)');beam.addColorStop(1,'rgba(255,232,150,0)');ctx.fillStyle=beam;
     ctx.beginPath();ctx.moveTo(w*.62,0);ctx.lineTo(w,0);ctx.lineTo(w*.5,h*.62);ctx.lineTo(-w*.1,h*.62);ctx.closePath();ctx.fill();ctx.globalCompositeOperation='source-over';
   }

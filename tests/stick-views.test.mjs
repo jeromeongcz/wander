@@ -223,9 +223,12 @@ test('who cooks stands behind the room’s own table and works on it, and the sm
 });
 test('beams of light fall into a room only with the Sunrays atmosphere',async()=>{
   const wall={id:'w',name:'Room',aspect:16/9,eye:5,people:1,middle:0,walls:[{side:'back',x1:-9,x2:9,foot:[.2,.2],top:[9.9,9.9],color:'#a09080'}],items:[{id:'plain',name:'Wall',kind:'decor',on:'back',shapes:[{type:'rect',color:'#a09080',points:[-9,-6,9,16],plain:true}]}],spots:[]};
-  const own=cleanDesigns({models:[{...flat,views:[wall]}]}),spec=effect=>({shot:{id:'s',seconds:4,start:0,end:4,layers:[],effects:[],audio:[],cues:[],camera:{pan:0,tilt:0,zoom:0,shake:0,focus:0,start:0,end:4},stick:{style:'Cinematic Cartoon 3D',designs:own,stage:stage({matchView:{},environment:'room',effect,actors:[],actions:[],props:[]})}},w:320,h:180,time:2});
-  const frames=await openFrames();let pics;try{pics=(await frames.render([spec('none'),spec('sunrays')])).map(decodePng);}finally{await frames.close();}
+  const own=cleanDesigns({models:[{...flat,views:[wall]}]}),spec=(effect,style='Cinematic Cartoon 3D')=>({shot:{id:'s',seconds:4,start:0,end:4,layers:[],effects:[],audio:[],cues:[],camera:{pan:0,tilt:0,zoom:0,shake:0,focus:0,start:0,end:4},stick:{style,designs:own,stage:stage({matchView:{},environment:'room',effect,actors:[],actions:[],props:[]})}},w:320,h:180,time:2});
+  const frames=await openFrames();let pics;try{pics=(await frames.render([spec('none'),spec('sunrays'),spec('none','Storybook Cartoon 3D'),spec('sunrays','Storybook Cartoon 3D')])).map(decodePng);}finally{await frames.close();}
   // The dark gap between the two beams, against the middle of both.
   const at=(p,x)=>p.rgba[(90*p.width+Math.round(x*p.width))*4],gap=p=>(at(p,.175)+at(p,.435))/2-at(p,.33);
   assert.ok(gap(pics[0])<5,'no beams by themselves: '+gap(pics[0]));assert.ok(gap(pics[1])>gap(pics[0])+8,'beams with Sunrays: '+gap(pics[1]));
+  // Storybook has one wide beam: on both sides of its right edge.
+  const green=(p,x)=>p.rgba[(45*p.width+Math.round(x*p.width))*4+1],edge=p=>green(p,.79)-green(p,.8);
+  assert.ok(edge(pics[2])<6,'no beam by itself in Storybook: '+edge(pics[2]));assert.ok(edge(pics[3])>edge(pics[2])+10,'a beam with Sunrays in Storybook: '+edge(pics[3]));
 });
