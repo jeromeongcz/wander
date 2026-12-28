@@ -77,7 +77,8 @@ export function createShotFixes({store,creative,sequences,publish,tools}){
     }finally{tools.approvePlan(ctx);}
     for(const item of ctx.items.filter(i=>i.designId)){
       const design=designOf(read(id).draft,item.designId);item.old={design};step('Drawing '+item.name);
-      if(!await ask(item,()=>creative.generate(id,{version:read(id).version,stage:'stick-design',designIds:[item.designId],instruction:design?'Fix this: '+item.text:''})))continue;
+      // One request for each thing was agreed to, so something that was never drawn is drawn at once, without a look through the saved designs.
+      if(!await ask(item,()=>creative.generate(id,{version:read(id).version,stage:'stick-design',designIds:[item.designId],...(design?{instruction:'Fix this: '+item.text}:{instruction:'',placed:true})})))continue;
       const made=designOf(read(id).draft,item.designId),faults=d=>d?designProblems(d,item.use):[],had=faults(design),left=faults(made);
       if(!made||same(made,design))settle(item,'not-fixed','The AI returned the same drawing.');
       else if(design&&worseDrawing(design,made,item.use)){restore(ctx,item);settle(item,'not-fixed','The new drawing had another fault, so the old one was put back: '+left.join(' '));}

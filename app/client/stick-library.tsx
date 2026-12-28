@@ -4,7 +4,7 @@ import { request } from './api.ts';
 import { runLifecycle } from './action-lifecycle.ts';
 import { Enlarge, Popup } from './popup.tsx';
 import { Progress } from './progress.tsx';
-import { savedPlaces } from './saved-places.ts';
+import { savedPlaces } from '../shared/saved-places.ts';
 import { characterActions, type CharacterAction, type Side } from './character-actions.ts';
 import { choices, ofBook, portrait, StickPreview, wholePeople, type Choice } from './stick-references.tsx';
 import { cinema3d, cinematic, drawsPeople, styles } from '../shared/stick/build.mjs';

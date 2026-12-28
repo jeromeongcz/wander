@@ -1,7 +1,7 @@
 // Saved places are shown in Assets as homes with their views.
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import {savedPlaces} from '../app/client/saved-places.ts';
+import {savedPlaces} from '../app/shared/saved-places.ts';
 
 test('rooms and the front of one home make one card, and other places keep their own',()=>{
   const place=name=>({kind:'location',name}),names=l=>l.map(i=>i.name);

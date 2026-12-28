@@ -10,6 +10,9 @@ import {designKey} from '../../app/shared/stick/designs.mjs';
 const box=color=>({type:'rect',color,points:[-1,0,1,2],width:.1,glow:false});
 const person=id=>({id,type:'human',head:[box('#aa8866')],torso:[box('#335577')]});
 
+/** A place seen from a corner, with one thing in it. */
+const corner={id:'corner',name:'Corner',aspect:16/9,eye:5,people:1,middle:0,walls:[],ceiling:{color:'#88bbee',beam:'#88bbee',finish:'plaster'},ground:{color:'#668844',finish:'cement'},floor:[[-4,0],[4,0],[3,3],[-3,3]],spots:[],items:[{id:'tree',name:'Tree',kind:'object',on:'floor',base:3,keep:true,top:[],lie:null,shapes:[box('#2f6b3a')]}]};
+
 /** The offline AI these projects are planned by. */
 export function stickAdapter({things=[],gate,shots=1,scenes=1,seconds=8,stageOf=stage=>stage,narration='',dialogue=[],others=[],described=false,/** The drawn place fills the picture, as Check video asks. */wide=false,onPrompt,onLook,onTeaser,onWords,onAi}={}){
   return {catalog:async()=>[{id:'fixture',label:'Offline fixture',reasoning:['default']}],generate:async(_route,prompt,schema,_max,signal,images)=>{
@@ -24,6 +27,7 @@ export function stickAdapter({things=[],gate,shots=1,scenes=1,seconds=8,stageOf=
     if(schema.properties.stage){const q=JSON.parse(prompt.slice(prompt.lastIndexOf('\n')+1)).shot;return reply({...q,stage:{...q.stage,environment:'village',time:'sunset'}});}
     if(schema.properties.characters){
       await gate?.();
+      if(schema.properties.models.items.properties.view)return reply({characters:[],effects:[],models:[{id:schema.properties.models.items.properties.id.enum[0],view:corner}]});
       const ids=schema.properties.characters.items.properties.id.enum,place=ids[0].startsWith('place-');
       return reply({characters:place?[]:[person(ids[0])],models:place?[{id:ids[0],name:'Forest',category:'object',shapes:[wide?{...box('#2f6b3a'),points:[-12,-6,12,10]}:box('#2f6b3a')],parts:[],seats:[]}]:[]});
     }

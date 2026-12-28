@@ -22,7 +22,7 @@ function project(t,{voice=()=>true,render=()=>null,music=async()=>({kept:true,na
     withPage:async(_s,use)=>use(async(kind,q)=>kind==='check'?{findings:findings(seen)}:kind==='video'?Object.fromEntries(q.shotIds.map(id=>[id,{findings:watched(seen).filter(f=>f.shotId===id)}])):[]),
     exporter:{cancel:()=>false,start:async()=>{const error=render(++seen.renders);return job('export_jobs',error?'failed':'completed',error??'');}},
     autoMusic:{list:()=>[],choose:()=>music(++seen.music)},
-    creative:{routes:()=>({default:{provider:'Codex'}}),reviewRoute:()=>null,routeOf:()=>null,free:()=>true,unlock(){approved=0;},approve(){approved=1;},approveScript(){},unlockScript(){},
+    creative:{routes:()=>({default:{provider:'Codex'}}),designSteps:()=>[],reviewRoute:()=>null,routeOf:()=>null,free:()=>true,unlock(){approved=0;},approve(){approved=1;},approveScript(){},unlockScript(){},
       speechRebalance:(_id,body)=>{if(body.scope==='all')throw Object.assign(new Error('This timing change would break the plan.'),{status:409});if(body.scope==='lengthen')body={...body,targets:[9]};if(body.confirm){seen.lengths.push([body.targets,body.lengthen]);config.duration=draft.scenes[0].seconds=draft.scenes[0].production.shots[0].seconds=body.targets[0];line.overlong=line.duration>config.duration;}return {changed:true,proposal:'x',config};},
       saveDraft(_id,body){Object.assign(draft,body.draft);},
       generate:async(_id,body)=>{seen.asked.push(body);if(body.stage==='stick-design')draft.stickDesigns.models=[things.redraw];return job('creative_jobs','completed','');},

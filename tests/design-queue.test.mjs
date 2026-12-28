@@ -38,3 +38,20 @@ test('a failed reference is not sent to an AI that was chosen after it failed',a
   await f.ok('/ai/routes',{default:{provider:'Claude Code',model:'fixture',reasoning:'default'},overrides:{}});
   assert.equal((await f.call(`/jobs/${id}/creative-retry`,{confirm:true})).status,409);
 });
+
+test('a new place is looked for among the saved designs, then drawn, then drawn from a corner',async t=>{
+  const asked=[];let answer='';
+  const base=stickAdapter(),adapter={...base,generate:async(route,prompt,schema,...more)=>{
+    const p=schema.properties,reply=result=>({result,actualModel:'fixture',usage:{input:1,output:1,reasoning:null}});
+    if(p.homes){asked.push('pick');const {places,savedPlaces}=JSON.parse(prompt.slice(prompt.lastIndexOf('\n')+1));return reply({homes:[],objects:[],places:places.map(x=>({id:x.id,home:'',saved:answer||savedPlaces[0].saved}))});}
+    if(p.models?.items.properties.view)asked.push('view');else if(p.models)asked.push('draw');
+    return base.generate(route,prompt,schema,...more);}};
+  const f=await stickProject(t,{server:{creativeAdapters:{Codex:adapter}}}),place=await placeOf(f),ask=designs(f);
+  const each=async()=>{asked.length=0;await f.ok(`/projects/${f.id}/creative/generate`,{version:(await f.doc()).version,stage:'stick-design',designIds:[place],each:true},202);await until(async()=>!(await f.doc()).designing,'the queue did not end');return asked.join(' ');};
+  assert.equal(await each(),'draw view','without saved designs there is nothing to choose from');
+  await f.ok('/stick-library',{projectId:f.id,designId:place},201);
+  assert.equal(await each(),'pick','a saved place that fits needs no drawing');
+  assert.deepEqual((await f.doc()).draft.stickDesigns.picks[place],{saved:'Forest'});
+  answer='none';assert.equal(await each(),'pick draw view');
+  assert.equal((await f.doc()).draft.stickDesigns.picks[place].saved,'');
+});

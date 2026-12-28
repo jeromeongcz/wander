@@ -88,15 +88,16 @@ export function StickReferences({draft,change,style,design,projectId,designing,f
     void request<Saved[]>('/stick-library').then(setLibrary,()=>{setLibrary([]);setMessage('The asset library could not be read.');});
   };
   // A choice replaces this reference's own design, so say so first. It needs approval again.
-  const give=(t:{id:string;name:string;kind:Kind},choice:{look:number}|{design:{id:string}})=>{
+  const give=(t:{id:string;name:string;kind:Kind},choice:{look:number}|{design:{id:string};saved?:string})=>{
     if(found(t.id)&&!window.confirm(`Replace ${t.name}’s current design? Save it to the library first to keep it.`))return;
     const key=t.kind==='character'?'characters':'models',looks={...designs.looks},approved={...designs.approved};
     delete looks[t.id];delete approved[t.id];
     const list=(designs[key] as {id:string}[]).filter(d=>d.id!==t.id);
     if('look' in choice)looks[t.id]=choice.look;else list.push({...choice.design,id:t.id});
     // Hair chosen for the look somebody had goes with it.
-    const {[t.id]:_,...hairs}=designs.hairs??{};
-    change({...draft,stickDesigns:{...designs,hairs,looks,approved,[key]:list}});
+    const {[t.id]:_,...hairs}=designs.hairs??{},{[t.id]:_was,...picks}=designs.picks??{};
+    if('design' in choice&&choice.saved)picks[t.id]={saved:choice.saved};
+    change({...draft,stickDesigns:{...designs,hairs,looks,approved,picks,[key]:list}});
     setPicking('');
   };
   // The head changes on its own: hair, clothes and an approved design stay.
@@ -136,6 +137,7 @@ export function StickReferences({draft,change,style,design,projectId,designing,f
       return <div className="ref-tile" key={t.id} role="group" aria-label={t.name}>
         {current||t.kind==='character'||isReady(t)?<button type="button" className="ref-zoom" aria-label={'Enlarge '+t.name} onClick={()=>setEnlarged(t.id)}><StickPreview kind={t.kind} designs={shownDesigns} id={t.id} style={style} label={t.name} format={format} setting={settingOf(draft,t.id)}/></button>:<span className="ref-blank" aria-hidden="true"><Package size={28}/></span>}
         <span className="ref-kind">{kindLabel[t.kind]}</span><strong>{t.name}</strong><span className={'vi-pill '+(approved&&!waiting(t.id)?'approved':'draft')}>{waiting(t.id)||(current?(approved?'approved':'draft'):isReady(t)?'ready-made':cartoon&&t.kind==='character'?'from description':'not designed')}</span>
+        {current&&designs.picks?.[t.id]?.saved&&<small className="muted">{designs.picks[t.id]!.change?'New, made from your saved ':'Your saved '}“{designs.picks[t.id]!.saved}”</small>}
         {unused(t)&&<small className="muted">No shot shows this, so the video does not need a design for it.</small>}
         {problems.length>0&&<div className="ref-problems"><p role="status" className="warn-text">{problems.join(' ')}</p>
           <button type="button" className="ai-button" disabled={!!waiting(t.id)} onClick={()=>design([t.id],('Fix this: '+problems.join(' ')).slice(0,500))}><Sparkles size={15}/> Fix with AI</button></div>}
@@ -167,7 +169,7 @@ export function StickReferences({draft,change,style,design,projectId,designing,f
         :!library?<Progress label="Reading the library"/>:!saved.length?<p className="muted" role="tabpanel" aria-label={open.title}>Nothing saved yet. “Save to library” on a designed reference puts it here.</p>:
         <div className="ref-gallery" role="tabpanel" aria-label={open.title}>{saved.map(item=><div className="ref-tile" key={item.id}>
           <StickPreview kind={t.kind} designs={onlyDesign(t.kind,item.design) as unknown as NonNullable<Draft['stickDesigns']>} id={item.design.id} style={style} label={item.name}/>
-          <strong>{item.name}</strong><div className="ref-actions"><button type="button" aria-label={'Use saved '+item.name} onClick={()=>give(t,{design:item.design})}>Use</button></div></div>)}</div>}
+          <strong>{item.name}</strong><div className="ref-actions"><button type="button" aria-label={'Use saved '+item.name} onClick={()=>give(t,{design:item.design,saved:item.name})}>Use</button></div></div>)}</div>}
       </Popup>;
     })}
     {targets.filter(t=>t.id===viewing).map(t=>{const model=found(t.id) as {id:string;name?:string;views?:PlaceView[]}|undefined;

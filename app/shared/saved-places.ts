@@ -1,4 +1,4 @@
-import { isOutdoors } from '../shared/stick/dressing.mjs';
+import { isOutdoors } from './stick/dressing.mjs';
 
 /** Saved places as homes with their views, newest home first: “Asul na bahay: Sala” is a room of “Asul na bahay”, and “Harap ng asul na bahay” is its front. “Harap ng bahay” is the front of the one home that has none yet. Other places outdoors stand on their own. */
 export function savedPlaces<T extends {kind:string;name:string}>(items:T[]){

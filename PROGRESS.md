@@ -1,3 +1,16 @@
+## 2026-12-28: References use your saved houses and things (merged 2026-12-28)
+
+- Drawing a place first looks through the saved designs, in one AI request for all places and objects together. A saved house, jeepney or thing that fits is used as it is.
+- When no house fits, the AI changes a copy of the closest one: other colours, a new table or bed and main seat, and one to three things of the story. The room, its depth and its windows stay. The saved design never changes.
+- Rooms of one home come from one house and share its colours. Two homes in a story never look the same. An office, a hospital or a shop is never a room of a house.
+- A place that is drawn new now also gets its view from a corner, with one more AI request of up to about 5 minutes. The AI is told the shape of the video and the real sizes of things. Line widths it gives in pixels are corrected.
+- Create with AI prepares the places before the shots, so the shots know the seats and tables. The number of AI requests it asks for is higher.
+- Adjust and "Fix this" on a place with a corner view change only what is asked, in that view.
+- References shows where a drawing came from. Choosing by hand works as before. Existing projects stay as they are.
+- The app now saves projects up to 24 MB instead of 9 MB, because one nipa hut room is about 1 MB.
+- A saved place that is no home, such as the inside of a jeepney or an eatery ("Karinderya: Mula sa harap"), can now be chosen for a story too. Two different places of a story never take the same one.
+- Known limit: the front drawing of a changed place, used behind close-ups, has the new colours but still the old furniture.
+
 ## 2026-12-28: A teenage boy and a teenage girl for Cinematic Cartoon 3D (merged 2026-12-28)
 
 - Two more people for this style, after the user's six sheets: front, back and both sides, with their hair, T-shirt, trousers and laced sneakers. They are shapes on the same skeleton; the sheets are not in the app.
