@@ -65,7 +65,7 @@ function lock(d,line,{tufts=[],strands=[],from,to,hair=HAIR,old=false}){
 }
 const skinned=(d,edge,S,line)=>[P(d,S),{clip:d,g:[{m:[1,0,0,1,-line*.9,-line*.8],g:[P(edge,undefined,blend(S,'#a0461a',.6),line*2.6,.3)]},{m:[1,0,0,1,line*.6,line*.4],g:[P(edge,undefined,light(S,.45),line*1.1,.5)]}]},P(edge,undefined,INK,line)];
 /** `open` leaves the ink away where an ear grows out of the cheek. */
-const earOf=(d,fold,S,line,inside,open)=>[P(d,S),P(open?d.replace(/ C[^C]*Z$/,''):d,undefined,INK,line),{clip:d,g:[{m:[1,0,0,1,-line*.6,-line*.6],g:[P(d,undefined,blend(S,'#a0461a',.5),line*1.8,.35)]},inside&&P(fold,blend(S,'#b04a18',.5))]},inside&&P(fold.replace(/ Z$/,''),undefined,blend(S,'#5a1c08',.75),line*.38),P(open?d.replace(/ C[^C]*Z$/,''):d,undefined,INK,line)];
+const earOf=(d,fold,S,line,inside,open)=>!fold?[P(d,S),P(open?d.replace(/ C[^C]*Z$/,''):d,undefined,INK,line)]:[P(d,S),P(open?d.replace(/ C[^C]*Z$/,''):d,undefined,INK,line),{clip:d,g:[{m:[1,0,0,1,-line*.6,-line*.6],g:[P(d,undefined,blend(S,'#a0461a',.5),line*1.8,.35)]},inside&&P(fold,blend(S,'#b04a18',.5))]},inside&&P(fold.replace(/ Z$/,''),undefined,blend(S,'#5a1c08',.75),line*.38),P(open?d.replace(/ C[^C]*Z$/,''):d,undefined,INK,line)];
 /** A round gold earring at the end of a path that holds one point. */
 const ringOf=(d,line)=>{const [x,y]=d.slice(1).split(' ').map(Number);return E(x,y,20,20,'#f2bd2e',INK,line*.8);};
 /** The small dark eye of the cinematic sheets. */

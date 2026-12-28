@@ -25,7 +25,7 @@ function hairOf({mass,locks=[],strands=[],streaks=[],clipped,within,fade=[],stub
       if(at){const [x,y,a,b]=at,g=lit(x,y),shine=blend(mid,gold,.5+.5*g);return [P(d,L(x,y,a,b,[0,blend(hair,shine,.55*g+.25)],[.2,blend(hair,shine,.35+.6*g)],[.45,blend(hair,mid,.7*g)],[.8,hair])),P(d,undefined,INK,line*.42,.95)];}
       const [a,b,c,e]=box(d),g=lit((a+c)/2,(b+e)/2);
       return [P(d,L(a,b,a+(c-a)*.55,e,[0,blend(hair,blend(mid,gold,.7),.3+.7*g)],[.35,blend(hair,blend(mid,gold,.25),.2+.65*g)],[.8,hair])),P(d,undefined,INK,line*.42,.95)];})].map(g=>within?{clip:M,g}:g),
-    streaks.map(({d,c,soft})=>soft?P(q(d),c):c==='light'?P(q(d),blend(mid,gold,.35),undefined,0,.45):c==='dark'?P(q(d),dark(hair,.4),undefined,0,.6):c==='skin'?P(q(d),skin):c==='hair'?[P(q(d),hair),P(q(d),undefined,INK,line*.5)]:[P(q(d),L(x1,y1,x2,y2,[0,light(c,.35)],[1,dark(c,.12)])),P(q(d),undefined,INK,line*.3,.8)]),
+    streaks.map(({d,c,soft})=>soft?P(q(d),c):c==='shine'?P(q(d),old?'#ffffff':'#e27f16'):c==='light'?P(q(d),blend(mid,gold,.35),undefined,0,.45):c==='dark'?P(q(d),dark(hair,.4),undefined,0,.6):c==='skin'?P(q(d),skin):c==='hair'?[P(q(d),hair),P(q(d),undefined,INK,line*.5)]:[P(q(d),L(x1,y1,x2,y2,[0,light(c,.35)],[1,dark(c,.12)])),P(q(d),undefined,INK,line*.3,.8)]),
     // Grey hair has dark hairs between the white ones.
     fine&&{clip:M,g:[{m:[1,0,0,1,line*1.9,line*1.1],g:strands.map(d=>P(q(d),undefined,dark(hair,.35),line*.45,.75))}]},
     inside||clipped?{clip:M,g:strands.map(d=>P(q(d),undefined,strand,line*.5,.7))}:strands.map(d=>P(q(d),undefined,strand,line*.5,.7))];
@@ -133,7 +133,8 @@ export function wigParts(name,view,line,colours){
   const tail=loose.length?[{name:'hair_tail',layer:view===(w.tail.over?'back':'front')?'back':'front',items:loose}]:[];
   if(profile){
     const q=d=>map(d,(x,y)=>[f*(x-h.sx)*(x>h.sx?colours.reach??1:1),up(between(h.ys,y))-h.chin]);
-    return [part('back',far),part('front',[hairOf(spread(view==='left'&&w.left||w.side,SKULL),q,line,tint),near]),...tail];
+    const other=(view==='left'&&w.left||w.side).far;
+    return [part('back',other?[far,hairOf({mass:other},q,line,{...tint,hair:dark(tint.hair,.12),rim:0})]:far),part('front',[hairOf(spread(view==='left'&&w.left||w.side,SKULL),q,line,tint),near]),...tail];
   }
   const q=d=>map(d,(x,y)=>[f*(x-h.x),up(y)-h.chin]);
   if(view==='front')return [...tail,part('back',[far,w.behind?hairOf(w.behind,q,line,{...tint,hair:dark(tint.hair,.12),...(own?{rim:0}:{})}):P(q(w.nape+HEADS[w.who].under),tint.hair,INK,line)]),part('front',[hairOf(spread({...w,tips:w.tips?.map(temple)},FACE),q,line,tint),w.seam&&P(q(w.seam),undefined,INK,line*.6),w.notch&&P(q(w.notch),undefined,INK,line)])];

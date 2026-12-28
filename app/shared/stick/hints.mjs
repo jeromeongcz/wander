@@ -95,7 +95,7 @@ function storybookPeople(characters,cinema=false){
     if(look.fem&&!look.old&&!look.child&&!look.teen&&said.some(v=>keeper.test(v)))look.shop=true;
     const kind=kindOf(look),own=drawn[kind]?.look;if(!own)continue;
     const hair=inEnglish(f.Hair).toLowerCase(),clothes=kept(inEnglish(f.Clothing).toLowerCase()),{style,hair:dyed}=describedLook(c),first=!met.has(kind);met.add(kind);
-    const plain=!detailed.test(hair)&&!style||/ponytail|pigtail/.test(hair)&&own.cut==='ponytail'||style==='bun'&&own.cut==='bun'||style==='short'&&['teenboy','cousinboy','cineman','cineboy'].includes(kind)&&!detailed.test(hair)||kind==='cousinboy'&&/mess|tousl|spik/.test(hair)||kind==='cousingirl'&&/braid/.test(hair)||kind==='tita'&&/shoulder/.test(hair);
+    const plain=!detailed.test(hair)&&!style||/ponytail|pigtail/.test(hair)&&own.cut==='ponytail'||style==='bun'&&own.cut==='bun'||style==='short'&&['teenboy','cousinboy','cineman','cineboy','cineteenboy'].includes(kind)&&!detailed.test(hair)||(kind==='cousinboy'||kind==='cineteenboy')&&/mess|tousl|spik/.test(hair)||kind==='cousingirl'&&/braid/.test(hair)||kind==='tita'&&/shoulder/.test(hair)||kind==='cineteengirl'&&/shoulder|\bbob\b/.test(hair);
     // Hair that is getting thin is the grandfather's and the uncle's own; a bald man stays bald.
     if(look.cut!=='headscarf'&&!/hat$|beanie|cap/.test(look.cut)&&(plain&&look.cut!=='bald'||(kind==='lolo'||kind==='tito'||kind==='cinelolo')&&(/balding|thinning|receding/.test(hair)||style==='short'&&look.cut!=='bald'&&!detailed.test(hair))))Object.assign(look,{cut:own.cut,book:own.book});
     if((look.old||cinema)&&!dyed)look.hair=own.hair;

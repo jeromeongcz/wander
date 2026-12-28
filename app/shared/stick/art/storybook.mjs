@@ -151,7 +151,7 @@ export function StorybookPerson({poseState:asked,look:given,z=.8}){
     [off,near].map((a,i)=>a!==around&&rig(a.items,chair?!i&&aside?.015:(a.raised?.08:.03)+i*.005:!i&&aside&&!a.raised&&(still>.5&&!held&&(level||pose.gesture.wave>0)||stride>.35&&!a.busy)?.002:behind&&held||!i&&aside&&!a.raised&&(stride>.35||!to?.both)&&!(stride>.35&&to?.weight>.3)?.015:to?.weight>.3&&to.y<1.95||poseState.counter?1:(a.raised?.08:.03)+i*.005,!i&&aside&&!poseState.seat?.grip[f>0?'right':'left']?undefined:'arms')),
     art([{m:[n6(1/U),0,0,n6(1/U),0,0],g:[headAt(face.front)]}],.07,{head:true}));
 }
-/** The same story, drawn with the six people of the cinematic sheets. */
+/** The same story, drawn with the people of the cinematic sheets. */
 /** Somebody of Cinematic Cartoon 3D whose project now uses Storybook Cartoon 3D is one of its own people there. */
 export const storybookLook=look=>look.cinema?{...look,cinema:false,...(/^cine/.test(look.book??'')?{book:undefined}:{})}:look;
 export const cinematicLook=look=>look.cinema?look:{...look,cinema:true};
