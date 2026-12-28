@@ -28,6 +28,21 @@ test('a man narrator starts on the male Edge voice',async t=>{
   const x=await setup(t,{narrator:{gender:'male',ageGroup:'adult'}});
   assert.equal((await x.narration()).voice,'edge:en-PH-JamesNeural');
 });
+test('a narrator the story does not describe is a man, unless the project was recorded with the older default',async t=>{
+  const x=await setup(t,{narrator:{gender:'unspecified',ageGroup:'unspecified'},language:'Filipino'});
+  const cue=await x.narration();assert.equal(cue.voice,'edge:fil-PH-AngeloNeural');assert.equal(cue.voiceFrom,'default');
+  await x.f.stop();
+  const db=new DatabaseSync(join(x.f.dir,'wanderer.sqlite'));
+  db.prepare("UPDATE sequence_default_engine SET kind='edge-cast' WHERE project_id=?").run(x.s.id);
+  assert.equal(db.prepare('SELECT count(*) n FROM sequence_audio WHERE project_id=?').get(x.s.id).n,0);
+  db.close();await x.f.restart();
+  assert.equal((await x.narration()).voice,'edge:fil-PH-AngeloNeural','nothing is recorded yet, so it gets the new default too');
+  await x.f.stop();
+  const again=new DatabaseSync(join(x.f.dir,'wanderer.sqlite'),{enableForeignKeyConstraints:false});
+  again.prepare("UPDATE sequence_default_engine SET kind='edge-cast' WHERE project_id=?").run(x.s.id);
+  again.prepare("INSERT INTO sequence_audio(project_id,sequence_id,key,asset_id,duration,metadata,created) VALUES (?,?,'old','none',1,'{}',1)").run(x.s.id,cue.id);again.close();await x.f.restart();
+  assert.equal((await x.narration()).voice,'edge:fil-PH-BlessicaNeural','what is recorded stays valid');
+});
 test('the Edge voices are listed for the project language only',async t=>{
   const x=await setup(t);
   const edge=(await x.sheet()).voiceOptions.filter(v=>v.engine==='edge');

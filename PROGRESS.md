@@ -1,3 +1,12 @@
+## 2026-12-28: Smoke from the pot, one table in the kitchen, a male narrator (merged 2026-12-28)
+
+- In a room, smoke rises from the pot or pan, or from the stove when there is none. It no longer floats over the floor. Outdoors it is as before.
+- People work and eat at the table the room already has. The app no longer adds a second one there, and nobody seems to stand on the table.
+- A table is as far away as its legs show. In the saved rooms this moves only the table of the kitchen in Bago ang Lunes V2.
+- Low coffee tables, and tables nearer the camera than people belong, are not used for work: there the app's own table stays.
+- When the story does not say who tells it and nobody chose a voice, the narrator is a man. A woman or child named by the story, and voices chosen by hand, stay. Videos with recordings keep the voice they have.
+- Not checked: a full Check video in the app, and no video was exported.
+
 ## 2026-12-28: The check judges things as they are drawn (merged 2026-12-28)
 
 - "Bago ang Lunes V2" was not exported because of a frying pan "much larger than a person" and a restaurant table "on one leg". The first pan was fine: the check read the size it was designed at, not the size the app draws it. The table was in the flat drawing of the restaurant, which no shot shows.

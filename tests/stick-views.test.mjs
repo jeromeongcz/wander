@@ -4,10 +4,11 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFile} from 'node:fs/promises';
 import {approvedViews,cleanDesigns,designKey} from '../app/shared/stick/designs.mjs';
-import {around,cutOff,describeView,followView,frameOf,pastSides,sizeAt,standsOf,viewOf} from '../app/shared/stick/views.mjs';
+import {around,cutOff,describeView,fitted,followView,frameOf,pastSides,sizeAt,standsOf,viewOf,worktop} from '../app/shared/stick/views.mjs';
 import {validateStage} from '../app/shared/stick/stage.mjs';
 import {buildStage} from '../app/shared/stick/build.mjs';
 import {flatten} from '../app/shared/stick/paint.mjs';
+import {effectFor,effectNodes} from '../app/shared/stick/effects.mjs';
 import {applyFix,viewFindings} from '../app/shared/video-check.ts';
 import {approveNarrative,compileNarrative,compileScene,plannedShotRefinement,scenePlanningPrompt,scenePlanningSchema} from '../app/server/creative/staged.mjs';
 import {compileStickDesigns,stickDesignPrompt,stickDesignSchema} from '../app/server/creative/stick-design.mjs';
@@ -192,4 +193,18 @@ test('what lies on the table is on the one that hands work on, not on the roomâ€
   const depth=color=>drawn.find(n=>JSON.stringify(n).includes(color)).z;
   // One layer apart; the room's table lies several layers behind.
   assert.ok(Math.abs(depth('#c3b2a1')-depth('#a1b2c3'))<3.5,depth('#c3b2a1')+' beside '+depth('#a1b2c3'));
+});
+test('who cooks stands behind the roomâ€™s own table and works on it, and the smoke rises from the pot',()=>{
+  const box=(color,points)=>({type:'rect',color,points}),table={id:'desk',name:'Long table',kind:'furniture',on:'floor',base:3.1,top:[-.8,1.6,2.9],shapes:[box('#6b4630',[-1.55,1.4,-1.43,2.4]),box('#6b4630',[1.93,1.4,2.05,2.4]),box('#4d2d1d',[-1,2.3,-.92,3.15]),box('#4d2d1d',[1.84,2.3,1.92,3.15]),{type:'polygon',color:'#b9834c',points:[-1.55,2.57,2.05,2.57,1.92,3.22,-1.04,3.22]}]};
+  const kitchen={id:'k',name:'Kitchen',aspect:.5625,eye:5.6,people:.85,middle:0,walls:[{side:'back',x1:-2,x2:2,foot:[4,4],top:[8,8]}],floor:[[-2.8,0],[2.8,0],[2.8,2.5],[1,4],[-1,4],[-2.7,2.7]],items:[table],spots:[{id:'l',name:'Left',x:-1.1,y:2.5},{id:'r',name:'Right',x:1.1,y:2.6}]};
+  const pot={id:'pot',name:'Palayok',category:'object',size:'table',shapes:[box('#a1b2c3',[-.5,0,.5,.8])],parts:[],seats:[]},own=cleanDesigns({models:[{...flat,views:[kitchen]},pot]});
+  const cooking=stage({matchView:{view:'k',follow:true},props:[{model:'pot',x:-1.5,y:0,scale:1,front:true}],actions:[{subject:'a',kind:'stir',object:'pot',start:0,duration:4}]}),shown=viewOf(cooking,own);
+  assert.equal(shown.items[0].base,2.3,'a table stands where its legs do');assert.equal(fitted(shown).items[0].base,2.3);
+  const top=worktop(shown),stands=standsOf(cooking,shown,4);
+  assert.ok(stands.get('a').works&&!stands.get('b').works);assert.equal(stands.get('a').y,top.y);
+  for(const id of ['a','b'])assert.ok(stands.get(id).y>2.3,id+' is behind the table');
+  const {steam}=buildStage(cooking,own,'plain',2,4,[],360,640);
+  assert.equal(steam.length,1);assert.ok(Math.abs(steam[0].x-stands.get('a').x)<.4&&steam[0].y>2.9,JSON.stringify(steam));
+  const smoke=effectNodes(effectFor('smoke',own),3,{x:0,y:4,width:4,height:8,from:steam});
+  assert.ok(smoke.length>5&&smoke.every(n=>n.y>=steam[0].y),'no smoke below the pot');
 });

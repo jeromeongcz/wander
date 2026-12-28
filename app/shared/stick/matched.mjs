@@ -11,7 +11,7 @@ import {PALM,armsOn,embraces,gripOf,handsAt,ofPlace,poseOf,sitOf,touches,unsuppo
 import {frontOf,shapesOf,useOf} from './furnish.mjs';
 import {arrange} from './compose.mjs';
 import {partOf} from './paint.mjs';
-import {ADULT,around,bedsOf,depthsOf,floorAt,frameOf,lineOf,sizeAt,standAt,standsOf,viewOf} from './views.mjs';
+import {ADULT,around,bedsOf,depthsOf,floorAt,frameOf,lineOf,sizeAt,standAt,standsOf,viewOf,worktop} from './views.mjs';
 
 const shade=(color,by)=>'#'+[1,3,5].map(i=>Math.max(0,Math.min(255,Math.round(parseInt(color.slice(i,i+2),16)*by))).toString(16).padStart(2,'0')).join('');
 /** How far the fingers of a resting hand reach past the wrist, by the length of the forearm. */
@@ -99,6 +99,7 @@ function nearer(frame,view,cut,headsAt){
   const h=Math.min(frame.h,Math.max(NEAR[cut.shot]*size,(hi-lo)/shape,(top-low)/.6)),w=h*shape,half=5*view.aspect,within=(v,a,b)=>a>b?(a+b)/2:Math.min(b,Math.max(a,v));
   return {x:within((lo+hi)/2,-half+w/2,half-w/2),y:within(top+.1*h-h/2,h/2,10-h/2),w,h};
 }
+const cookware=/kawali|palayok|kaldero|kaserola|\bwok\b|\bpots?\b|\bpans?\b|\bstove|\bkalan|grill|ihawan/i;
 export function buildMatched(given,designs,style,t,seconds,cues,w,h,checking,buildStage,look,lamps=false,arranged){
   const plan=arranged??planOf(given,designs,style,seconds,cues,viewOf(given,designs),(moves,sit,at)=>buildMatched(given,designs,style,at,seconds,cues,w,h,'parts',buildStage,look,lamps,{moves,sit}));
   const asked=plan.sit?{...given,matchView:{...given.matchView,sit:{...given.matchView.sit,...plan.sit}}}:given,moved=id=>plan.moves.get(id)??{dx:0,way:0};
@@ -225,34 +226,43 @@ export function buildMatched(given,designs,style,t,seconds,cues,w,h,checking,bui
   const lies=things.filter(q=>/^prop\d+$/.test(q.id)&&!q.holder&&q.bottom>.5&&!q.handled&&!at[q.model]),worked=things.some(q=>/^prop\d+$/.test(q.id)&&q.handled);
   // A room without a table of its own gets the app's for a meal, in front of whoever is there, with the food on it.
   const board=match.follow&&!top&&!worked&&figures.length&&things.some(q=>q.id.startsWith('table'))?{y:Math.min(...figures.map(f=>personAt(f.id,f.x).y))-.12}:null;
+  // Whoever works or eats at the room's own table needs no other; what they work on lies on it.
+  const own=worktop(view)?.item,atOwn=id=>{const s=stands.get(id);if(!own||!s?.seated)return !!s?.works;const k=sizeAt(view,s.y),[x1,,x2]=around(own);return s.x>x1-1.2*k&&s.x<x2+1.2*k&&Math.abs(s.y-own.base)<1.5*k;},bench=things.some(q=>q.handled&&atOwn(doer(q)))&&own,busy=bench?[...[...stands.values()].filter(s=>s.works).map(s=>s.x),...use.things.filter(x=>x.item===bench.id).map(x=>(x.box[0]+x.box[2])/2)]:[];
+  // Where it smokes in a room: over what is cooked in, else over the stove.
+  const steam=[],cooks=(q,x,y,k)=>{if(cookware.test(designs.models?.find(m=>m.id===(shown[Number(q.id.slice(4))]?.model??q.model))?.name??''))steam.push({x,y:y+.5*k,k});};
   for(const q of things){
     if(picture&&q.id==='prop0'){put(view.eye,picture.x-picture.cx*picture.k,picture.y-(q.bottom+picture.cy)*picture.k,picture.k,()=>raw(q.nodes()));continue;}
     if(board&&(q.id.startsWith('table')||lies.includes(q))){
       const near=figures.reduce((a,b)=>Math.abs(b.x-q.x)<Math.abs(a.x-q.x)?b:a),k=sizeAt(view,board.y);put(board.y,personAt(near.id,near.x).x+(q.x-near.x)*k,board.y,k,()=>raw(q.nodes()),q.id.startsWith('table')?1:2);continue;
     }
-    const beside=(id,base)=>{if(beds.has(id)){const p=inBed(id,q.nodes);put(p.base-.02,p.x,p.y,p.k,p.content,1);return;}const s=stands.get(id),p=s?standAt({...s,from:s.from},view,depths,id,q.x,t):personAt(id,q.x);put(p.y+base,p.x,p.y,p.k,()=>raw(q.nodes()),1);};
+    const beside=(id,base)=>{if(beds.has(id)){const p=inBed(id,q.nodes);put(p.base-.02,p.x,p.y,p.k,p.content,1);return;}const s=stands.get(id),p=s?standAt({...s,from:s.from},view,depths,id,q.x,t):personAt(id,q.x);cooks(q,p.x,p.y+(q.bottom??0)*p.k,p.k);put(p.y+base,p.x,p.y,p.k,()=>raw(q.nodes()),1);};
     if(riding.has(q.id)){const p=personAt(q.id,q.x);places.set(q.id,p);put(p.y+.02,p.x,p.y,p.k,()=>[shadow(2.4,.3),raw(q.nodes())]);continue;}
     // The app's own table is needed only where hands work on it; the room has its furniture already.
+    if(bench&&q.id.startsWith('table'))continue;
     if(q.id.startsWith('table')){const who=worked&&things.map(doer).find(Boolean);if(who)beside(who,-.02);continue;}
     if(q.holder){beside(q.holder,-.03);continue;}
     const model=shown[Number(q.id.slice(4))]?.model??q.model,stood=(x,y)=>{if(!places.has(model))places.set(model,{x,y});};
     if(at[model]){const p=at[model],k=sizeAt(view,p.y);stood(p.x,p.y);put(p.y,p.x,p.y-(q.bottom>.5?q.bottom*k:0),k,()=>raw(q.nodes()),1);continue;}
-    if(q.handled&&doer(q)){beside(doer(q),-.03);continue;}
+    if(q.handled&&doer(q)){beside(doer(q),bench&&atOwn(doer(q))?bench.base-.01-stands.get(doer(q)).y:-.03);continue;}
     if(q.sitters?.length){beside(q.sitters[0],.02);continue;}
     // The table that hands work on stands in front of the room's own, so everything lies on that one.
-    const cook=q.bottom>.5&&worked&&things.some(x=>x.id.startsWith('table'))&&things.map(doer).find(Boolean);if(cook){beside(cook,-.025);continue;}
+    const cook=!bench&&q.bottom>.5&&worked&&things.some(x=>x.id.startsWith('table'))&&things.map(doer).find(Boolean);if(cook){beside(cook,-.025);continue;}
     if(q.bottom>.5&&top){
-      const n=lies.indexOf(q),k=sizeAt(view,top.base),[lo,hi,y]=top.top;stood(lo+(hi-lo)*(n+.5)/lies.length,y);put(top.base,lo+(hi-lo)*(n+.5)/lies.length,y-q.bottom*k,k,()=>raw(q.nodes()),1.99);continue;
+      const n=lies.indexOf(q),k=sizeAt(view,top.base),[lo,hi,y]=top.top,room=x=>Math.min(...busy.map(b=>Math.abs(b-x)));
+      // On a table somebody works at it lies where there is most room.
+      const x=bench===top?Array.from({length:13},(_,i)=>lo+.6*k+(hi-lo-1.2*k)*i/12).reduce((a,b)=>room(b)>room(a)+.01?b:a):lo+(hi-lo)*(n+.5)/lies.length;busy.push(x);
+      stood(x,y);cooks(q,x,y,k);put(top.base-.01,x,y-q.bottom*k,k,()=>raw(q.nodes()),1.99);continue;
     }
     const p=ground(q.x,q.depth);stood(p.x,p.y);put(p.y,p.x,p.y,p.k,()=>raw(q.nodes()),1);
   }
   // Rain and fog lie over the place, behind the people.
   if(sky&&['rain','storm','fog'].includes(weather?.kind))put(Math.max(-9,...figures.map(f=>personAt(f.id,f.x).y))+.01,frame.x,Math.max(...view.floor.map(p=>p[1])),w/camera.zoom/13,()=>jsx(CinemaAir,{time:stage.time,effect:weather.kind==='fog'?'fog':'rain',t:stage.life==='still'?0:t}));
   if(crowd&&(stage.crowd?.count>0||!view.walls.length)){const y=Math.max(...view.floor.map(p=>p[1])),k=sizeAt(view,y);put(y,0,y,k,()=>raw(crowd.nodes()),1);}
+  if(!steam.length&&view.walls.length)for(const i of view.items.filter(i=>/\bstove|\bkalan\b|\boven\b|pugon/i.test(i.name)).slice(0,1)){const b=around(i);steam.push({x:(b[0]+b[2])/2,y:b[3],k:sizeAt(view,i.base??lineOf(view))});}
   layers.sort((a,b)=>b.base-a.base||b.order-a.order);
   // shortcut: a figure is up to 3 deep, so 60 layers keep apart; beyond that neighbours may mix. Draw layer by layer if a shot ever needs more.
   const step=Math.min(3,186/layers.length),{nodes}=resolve(layers.map((l,i)=>jsx('group',{key:i,position:[l.x,l.y,-95+i*step],scale:l.k},l.content())).concat(jsx('group',{key:'marks',position:[0,0,93]},comicElements(stage.comic,heads,t,style))));
   const wind=['rain','storm','wind','snow','leaves'].includes(stage.effect)?1:0;
   return {view:{...camera,background:look.color(view.ceiling.color)},nodes:ambientNodes(nodes,t,{life:stage.life,wind,seed:heads.length},{x:0,y:0}),stands:[...places].map(([id,{x,y}])=>({id,x,y,...(sitters.has(id)?{seat:sitters.get(id).place.seat,n:sitters.get(id).place.n}:{})})),
-    frame,...(parts?{faces:parts.faces,things:parts.things,sitters}:{})};
+    frame,...(steam.length?{steam}:{}),...(parts?{faces:parts.faces,things:parts.things,sitters}:{})};
 }
