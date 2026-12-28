@@ -1,5 +1,5 @@
 import { Popup } from './popup.tsx';
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { memo, useEffect, useMemo, useRef, useState } from 'react';
 import { Box, Check, Package, Sparkles } from 'lucide-react';
 import { PlaceViews } from './place-views.tsx';
 import { ofShape, type PlaceView } from '../shared/stick/views.mjs';
@@ -14,6 +14,7 @@ import { menHeads, womenHeads } from '../shared/stick/heads.mjs';
 import { readyOutdoors, readyPlaceOf, readyPlaces } from '../shared/stick/ready-places.mjs';
 import { tablesOf } from '../shared/stick/tables.mjs';
 import { readyThings } from '../shared/stick/ready-things.mjs';
+import { savedPlaces } from '../shared/saved-places.ts';
 import { designProblems } from '../shared/stick/design-check.mjs';
 import { effectKinds, effectFor } from '../shared/stick/effects.mjs';
 import { request } from './api.ts';
@@ -63,6 +64,11 @@ export function StickPreview({kind,designs,id,style,label,width=320,setting,form
   },[kind,designs,id,style,format,JSON.stringify(setting),turn,action,live]);
   return <><canvas ref={canvas} width={width} height={heightOf(width,format)} role="img" aria-label={label+' reference'} style={fit?{width:'auto',height:'auto',maxWidth:'100%',maxHeight:'calc(100dvh - 160px)',borderRadius:8}:{maxWidth:'100%',borderRadius:8}}/>{failed&&<p className="message" role="alert">{failed}</p>}</>;
 }
+/** One of the saved designs to choose. Pressing a view of one home draws only that home again. */
+const SavedPicture=memo(function SavedPicture({kind,item,style,format}:{kind:Kind;item:Saved;style:string;format?:string}){
+  const designs=useMemo(()=>onlyDesign(kind,item.design) as unknown as NonNullable<Draft['stickDesigns']>,[kind,item]);
+  return <StickPreview kind={kind} designs={designs} id={item.design.id} style={style} label={item.name} format={format}/>;
+});
 export function StickReferences({draft,change,style,design,projectId,designing,format}:{format?:string;designing?:{running:string[];queued:string[]};projectId:string;draft:Draft;change:(next:Draft)=>void;style:string;design:(ids:string[],instruction:string,fresh?:boolean,view?:boolean)=>void}){
   const [notes,setNotes]=useState<Record<string,string>>({});
   const targets=[
@@ -78,7 +84,7 @@ export function StickReferences({draft,change,style,design,projectId,designing,f
   const stock=draft.characters.filter(c=>c.identity&&!designs.characters.some(d=>(d as Design).id===c.identity!.id)&&designs.looks?.[c.identity.id]===undefined);
   const effects=designs.effects as {id:string;name:string;kind:string}[];
   const found=(id:string):Design|undefined=>[...designs.characters,...designs.models,...effects].find(d=>d.id===id);
-  const [busy,setBusy]=useState(''),[message,setMessage]=useState(''),[enlarged,setEnlarged]=useState(''),[picking,setPicking]=useState(''),[viewing,setViewing]=useState(''),[tab,setTab]=useState(''),[library,setLibrary]=useState<Saved[]|null>(null);
+  const [busy,setBusy]=useState(''),[message,setMessage]=useState(''),[enlarged,setEnlarged]=useState(''),[picking,setPicking]=useState(''),[viewing,setViewing]=useState(''),[tab,setTab]=useState(''),[rooms,setRooms]=useState<Record<string,number>>({}),[library,setLibrary]=useState<Saved[]|null>(null);
   const save=(id:string,name:string)=>void runLifecycle({begin:()=>{setBusy('Saving '+name+' to the library');setMessage('');},fail:setMessage,end:()=>setBusy('')},async()=>{
     await request('/stick-library',{projectId,designId:id});
     setMessage(name+' saved to the library, as last saved in the plan.');
@@ -156,20 +162,23 @@ export function StickReferences({draft,change,style,design,projectId,designing,f
     })}</div>
     {targets.filter(t=>t.id===picking).map(t=>{
       const saved=(library??[]).filter(item=>item.kind===libraryKind[t.kind]),man=(shownDesigns.people as Record<string,{fem?:boolean}>)[t.id]?.fem===false;
-      const things={title:'Ready-made',things:readyThings},first=t.kind==='object'&&readyThings.some(x=>x.words.test(t.name));
-      const groups:{title:string;looks?:Choice[];things?:typeof readyThings}[]=[...(first?[things]:[]),...(t.kind==='character'?choices(style,man):t.kind==='place'?[{title:'Outside Environments',looks:readyOutdoors.map(n=>({name:readyPlaces[n]!.name,n}))}]:[]),{title:'My library'},...(t.kind==='object'&&!first?[things]:[])],open=groups.find(g=>g.title===tab)??groups[0]!;
+      const mine={title:'My library'},things={title:'Ready-made',things:readyThings},first=t.kind==='object'&&readyThings.some(x=>x.words.test(t.name));
+      const groups:{title:string;looks?:Choice[];things?:typeof readyThings}[]=[...(first?[things]:[]),...(t.kind==='character'?choices(style,man):t.kind==='place'?[mine,{title:'Outside Environments',looks:readyOutdoors.map(n=>({name:readyPlaces[n]!.name,n}))}]:[]),...(t.kind==='place'?[]:[mine]),...(t.kind==='object'&&!first?[things]:[])],open=groups.find(g=>g.title===tab)??groups[0]!;
+      // As in Assets: a place in the shape of the video and a home as one card with its views; a thing in a wide picture, so a jeepney fits.
+      const place=t.kind==='place',wide=t.kind==='object'?'16:9':undefined,gallery='ref-gallery'+(place?' ref-places':''),{homes,outdoors}=savedPlaces(place?saved:[]),cards=[...homes,...(place?outdoors:saved).map(item=>({name:item.name,views:[{label:item.name,item}]}))];
       return <Popup key={t.id} title={(t.kind==='place'?'Choose environment for ':'Choose for ')+t.name} onClose={()=>setPicking('')}>
         {groups.length>1&&<div className="segments studio-tabs ref-tabs" role="tablist" aria-label={'Where to choose for '+t.name}>{groups.map(g=><button key={g.title} type="button" role="tab" aria-selected={g===open} aria-pressed={g===open} onClick={()=>setTab(g.title)}>{g.title}</button>)}</div>}
-        {open.looks?<div className="ref-gallery" role="tabpanel" aria-label={open.title}>{open.looks.map(({name,n,head})=><div className="ref-tile" key={name}>
-          <StickPreview kind={t.kind} designs={(head!==undefined?{...shownDesigns,heads:{[t.id]:head}}:{...shownDesigns,...onlyDesign(t.kind,null),looks:{[t.id]:n},hairs:{}}) as unknown as NonNullable<Draft['stickDesigns']>} id={t.id} style={style} label={name} {...(head!==undefined||ofBook(open.title)?{setting:portrait(open.title),format:'1:1'}:{})}/>
+        {open.looks?<div className={gallery} role="tabpanel" aria-label={open.title}>{open.looks.map(({name,n,head})=><div className="ref-tile" key={name}>
+          <StickPreview kind={t.kind} designs={(head!==undefined?{...shownDesigns,heads:{[t.id]:head}}:{...shownDesigns,...onlyDesign(t.kind,null),looks:{[t.id]:n},hairs:{}}) as unknown as NonNullable<Draft['stickDesigns']>} id={t.id} style={style} label={name} {...(head!==undefined||ofBook(open.title)?{setting:portrait(open.title),format:'1:1'}:place?{format}:{})}/>
           <div className="ref-actions"><button type="button" onClick={()=>head!==undefined?shape(t.id,head):give(t,{look:n})}>Use {name}</button></div></div>)}</div>
         :open.things?<div className="ref-gallery" role="tabpanel" aria-label={open.title}>{open.things.map(({words,...thing})=>{const design={...thing,id:t.id,name:t.name};return <div className="ref-tile" key={thing.name}>
-          <StickPreview kind={t.kind} designs={onlyDesign(t.kind,design) as unknown as NonNullable<Draft['stickDesigns']>} id={t.id} style={style} label={thing.name}/>
+          <StickPreview kind={t.kind} designs={onlyDesign(t.kind,design) as unknown as NonNullable<Draft['stickDesigns']>} id={t.id} style={style} label={thing.name} format={wide}/>
           <strong>{thing.name}</strong><div className="ref-actions"><button type="button" onClick={()=>give(t,{design})}>Use {thing.name}</button></div></div>;})}</div>
         :!library?<Progress label="Reading the library"/>:!saved.length?<p className="muted" role="tabpanel" aria-label={open.title}>Nothing saved yet. “Save to library” on a designed reference puts it here.</p>:
-        <div className="ref-gallery" role="tabpanel" aria-label={open.title}>{saved.map(item=><div className="ref-tile" key={item.id}>
-          <StickPreview kind={t.kind} designs={onlyDesign(t.kind,item.design) as unknown as NonNullable<Draft['stickDesigns']>} id={item.design.id} style={style} label={item.name}/>
-          <strong>{item.name}</strong><div className="ref-actions"><button type="button" aria-label={'Use saved '+item.name} onClick={()=>give(t,{design:item.design,saved:item.name})}>Use</button></div></div>)}</div>}
+        <div className={gallery} role="tabpanel" aria-label={open.title}>{cards.map(({name,views})=>{const {item}=views[rooms[name]??0]??views[0]!;return <div className="ref-tile" key={views[0]!.item.id}>
+          <SavedPicture kind={t.kind} item={item} style={style} format={place?format:wide}/>
+          <strong>{name}</strong>{views.length>1&&<div className="media-views" role="group" aria-label={'Views of '+name}>{views.map(({label,item:view},i)=><button type="button" key={view.id} aria-pressed={view===item} onClick={()=>setRooms({...rooms,[name]:i})}>{label}</button>)}</div>}
+          <div className="ref-actions"><button type="button" aria-label={'Use saved '+item.name} onClick={()=>give(t,{design:item.design,saved:item.name})}>Use</button></div></div>;})}</div>}
       </Popup>;
     })}
     {targets.filter(t=>t.id===viewing).map(t=>{const model=found(t.id) as {id:string;name?:string;views?:PlaceView[]}|undefined;

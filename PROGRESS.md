@@ -1,3 +1,11 @@
+## 2026-12-29: Choose environment shows places in the shape of the video (merged 2026-12-29)
+
+- Scene Production, References, Choose environment: the pictures were always drawn 4:3, so a 9:16 place had empty sides. They now have the shape of the project's video, in both tabs.
+- My library shows a building as one card with its views (Harap, Sala, ...), as in Assets. Pressing a view draws only that card again. Use takes the view that is shown.
+- The popup opens on My library, which is now the first tab.
+- Choosing for an object: the pictures are wide, as in Assets, so the jeepney is not cut off. It still opens on My library, or on Ready-made when the app has a drawing for that object. Choosing for characters is unchanged.
+- Checked: the browser test of the popup with new checks, related tests, types, and the real saved places at phone and desktop size in 9:16 and 16:9. No video was exported.
+
 ## 2026-12-29: Church in 9:16 and 16:9 (merged 2026-12-29)
 
 - Saved to Assets, no code: Simbahan, a church with four views (outside, facing the altar, facing the door, a pew up close), each in 9:16 and 16:9. Drawn as shapes in code after the user's pictures, which are not stored.

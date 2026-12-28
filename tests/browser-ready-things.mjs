@@ -16,6 +16,7 @@ test('a ready drawing is chosen for an object',async t=>{
   const popup=await open('Pirasong pritong manok',['Ready-made','My library']);
   if(process.env.ACCEPT_OUT)await page.screenshot({path:process.env.ACCEPT_OUT+'/ready-choose.png'});
   assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
+  assert.ok(await popup.locator('canvas').evaluateAll(all=>all.length>0&&all.every(c=>Math.abs(c.width/c.height-16/9)<.01)),'wide pictures, so that a jeepney fits');
   await popup.getByRole('button',{name:'Use Fried chicken'}).click();await popup.waitFor({state:'detached'});
   const model=async()=>(await f.doc()).draft.stickDesigns.models.find(m=>m.id===chicken);
   for(let i=0;i<60&&!await model();i++)await page.waitForTimeout(250);
