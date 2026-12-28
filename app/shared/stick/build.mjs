@@ -3,7 +3,7 @@ import {stepOf,actorPose,ease} from './motion.mjs';
 import {dressPlace,boxOf,placeKind,shellOf} from './dressing.mjs';
 import {designKey} from './designs.mjs';
 import {phoneSide,onePhone,callerOf,isPhone,onVideo,onScreen} from './phone-sides.mjs';
-import {onSeat,seatUnder,lowSeat,liftOnto,spaced,setDown,surfaceOf,twoHanded,dine,withoutTable,frontTable,diningTop,atFrontTable,layTable,isWorn} from './placement.mjs';
+import {onSeat,seatUnder,lowSeat,liftOnto,spaced,setDown,surfaceOf,dine,withoutTable,frontTable,diningTop,atFrontTable,layTable,isWorn} from './placement.mjs';
 import {resolveProps} from './props.mjs';
 import {naturalMoves,stepsToThings,typesOf} from './natural.mjs';
 import {findOpening,lidAt,lidShape,Lid,Grip} from './opening.mjs';
@@ -15,7 +15,7 @@ import {Props} from './art/models.mjs';
 import {GeneratedPerson,PlainStage} from './art/person.mjs';
 import {StorytimePerson,timeBody,timeFrame} from './art/storytime.mjs';
 import {CinematicPerson,cinemaBody} from './art/cinematic.mjs';
-import {CinemaPerson,StorybookPerson,bookBody,cinematicLook,storybookLook} from './art/storybook.mjs';
+import {CinemaPerson,StorybookPerson,bookBody,graspOf,cinematicLook,storybookLook} from './art/storybook.mjs';
 import {cinema3d,cinemaView} from './cinema-look.mjs';
 import {StoryRoom,StoryTable} from './art/story-room.mjs';
 import {BarangayRoom,BarangayStreet,SeasideHouse} from './art/cinematic-homes.mjs';
@@ -34,7 +34,7 @@ import {Mood} from './mood.mjs';
 import {Bed,OwnBlanket,BED,withoutBed} from './bed.mjs';
 import {interact} from './interactions.mjs';
 import {perform,linesOf} from './acting.mjs';
-import {handle,handKinds} from './hands.mjs';
+import {handle,handKinds,handOf} from './hands.mjs';
 import {ambientNodes,decor} from './ambient.mjs';
 import {daylight,nightSky} from './daylight.mjs';
 import {comicElements} from './comic.mjs';
@@ -42,6 +42,7 @@ import {viewOf} from './views.mjs';
 import {buildMatched} from './matched.mjs';
 import {crowdElements} from './crowd.mjs';
 import {strangerElements} from './strangers.mjs';
+import {gripOf} from './grips.mjs';
 import {rigPose,liftOf,turned,worldPoint,standard} from './rig.mjs';
 
 export const styles=['Cinematic Cartoon','Storytime Stickman','Storybook Cartoon 3D',cinema3d];
@@ -55,9 +56,9 @@ const places={[storytime]:{Room:StoryRoom,Table:StoryTable},[cinematic]:{Room:Ba
 places[storybook]=places[cinema3d]=places[cinematic];
 /** The styles whose people are drawn from what the story says about them. */
 const casts={[storytime]:{Person:StorytimePerson,body:()=>timeBody,frame:timeFrame,head:1,mark:1},[cinematic]:{Person:CinematicPerson,body:cinemaBody,frame:timeFrame,head:1,mark:1,size:.75},// Their heads sit higher, a child's with its big hair most of all.
-  [storybook]:{Person:props=>jsx(StorybookPerson,{...props,look:storybookLook(props.look)}),body:look=>bookBody(storybookLook(look)),frame:{...timeFrame,head:3.3},head:1,mark:1,size:.62,child:.75}};
+  [storybook]:{Person:props=>jsx(StorybookPerson,{...props,look:storybookLook(props.look)}),body:look=>bookBody(storybookLook(look)),grasp:(pose,look)=>graspOf(pose,storybookLook(look)),frame:{...timeFrame,head:3.3},head:1,mark:1,size:.62,child:.75}};
 // The same rig and movements, with people and a finish of its own.
-casts[cinema3d]={...casts[storybook],Person:CinemaPerson,body:look=>bookBody(cinematicLook(look))};
+casts[cinema3d]={...casts[storybook],Person:CinemaPerson,body:look=>bookBody(cinematicLook(look)),grasp:(pose,look)=>graspOf(pose,cinematicLook(look))};
 export const drawsPeople=style=>!!casts[style];
 // shortcut: any other style name is drawn with the plain figure of art/bold-art.mjs. No project can choose it; animals, Storytime's outdoor places and many tests share it. Take the plain people out when those tests use a real style.
 /** How such a person looks: what the story says, a ready-made hairstyle if one was picked, and the colours of an AI design if there is one. */
@@ -178,7 +179,9 @@ export function buildStage(stage,designs,style,t,seconds,cues,w,h,figures=false,
   }
   // Nobody takes up what is already in their hands: it lies there first.
   const taken=new Map();for(const a of actions.filter(a=>['pickup','putdown','give'].includes(a.kind)&&a.object).sort((a,b)=>a.start-b.start))if(!taken.has(a.object))taken.set(a.object,a);
-  const takes=p=>!!p.holder&&taken.get(p.asked)?.kind==='pickup'&&taken.get(p.asked).subject===p.holder,moved=new Set(actions.filter(a=>['pickup','putdown'].includes(a.kind)).map(a=>a.object));
+  // Whoever is the first to give something away has it from the start.
+  things.props=things.props.map(p=>!p.holder&&taken.get(p.asked)?.kind==='give'?{...p,holder:taken.get(p.asked).subject}:p);
+  const takes=p=>!!p.holder&&taken.get(p.asked)?.kind==='pickup'&&taken.get(p.asked).subject===p.holder,moved=new Set(actions.filter(a=>['pickup','putdown'].includes(a.kind)).map(a=>a.object)),used=new Set(actions.filter(a=>handKinds.includes(a.kind)&&a.object).map(a=>a.object));
   // What is put down on the floor lands in front of the feet, not between them.
   const onFloor=!painted||!['room','school'].includes(stage.environment);
   if(onFloor||things.props.some(takes))things.props=things.props.map(q=>{
@@ -205,7 +208,6 @@ export function buildStage(stage,designs,style,t,seconds,cues,w,h,figures=false,
   const meal=painted?{actors,tables:[]}:dine(setDown(things.props,things.models,stage.environment),things.models,actors,actions);
   // Where each thing lies when nobody holds it, for the hands that take it or put it back.
   const lying=actions.some(a=>handKinds.includes(a.kind))&&{asked:things.props.map(p=>p.asked),held:things.props.map(p=>p.holder),counter:table?.top,props:setDown(things.props.map(({holder,...p})=>p),things.models,where,own).props};
-  if(lying)lying.wide=lying.props.map(p=>{const model=things.models.find(m=>m.id===p.model),b=model?.shapes.length&&boxAll(model);return !!b&&twoHanded(model,(b[2]-b[0])*p.scale);});
   if(lying&&painted)lying.props=atFrontTable(lying.props,things.models,height);
   // A vehicle or another moving thing can be worked on too.
   if(lying)for(const {object,model,pose} of objects){lying.asked.push(object.id);lying.props.push({...object,model:model.id,x:pose.x??object.x,y:pose.y??object.y});}
@@ -230,8 +232,7 @@ export function buildStage(stage,designs,style,t,seconds,cues,w,h,figures=false,
   for(const pose of met.poses)if(calls.has(pose.actor.id))pose.phone=calls.get(pose.actor.id);
   const poses=lying?handle(met.poses,actions.filter(a=>opening?.action!==a),t,lying,[...things.models,...objects.map(o=>o.model)],holders,rests):met.poses;
   const placedProps=setDown(things.props.map((prop,i)=>{const holder=holders[stage.props[i].model];return holder?{...prop,holder}:holder===null?{...prop,holder:undefined}:prop}),things.models,where,meal.tables[0]?.cloth?{}:own);
-  const carried=new Map(),load=new Map(),half=new Map();
-  for(const p of placedProps.props)if(p.holder)load.set(p.holder,(load.get(p.holder)??0)+1);
+  const carried=new Set(),half=new Map();
   placedProps.props=placedProps.props.map((p,i)=>{
     if(!p.holder)return p;
     const lies=lying&&moved.has(p.asked)&&lying.props[i];
@@ -239,21 +240,30 @@ export function buildStage(stage,designs,style,t,seconds,cues,w,h,figures=false,
     if(lies)p={...p,scale:lies.scale};
     const model=things.models.find(m=>m.id===p.model);
     if(isWorn(model)&&model.shapes.length){const b=model.shapes.map(boxOf);return {...p,worn:true,sink:(Math.min(...b.map(x=>x[1]))+Math.max(...b.map(x=>x[3])))/2*p.scale};}
-    // A second thing goes in the other hand.
-    const n=carried.get(p.holder)??0;carried.set(p.holder,n+1);
-    const k=poses.find(q=>q.actor.id===p.holder)?.wears?.[p.asked]??0,edges=model?.shapes.length?boxAll(model).map(v=>v*p.scale):undefined,two=!!edges&&load.get(p.holder)===1&&twoHanded(model,edges[2]-edges[0]),box=k||painted||two?edges:undefined;
-    Object.assign(poses.find(q=>q.actor.id===p.holder)??{},{holds:true});
-    if(two)Object.assign(poses.find(q=>q.actor.id===p.holder)??{},{carry:{half:Math.min(.5,(edges[2]-edges[0])*.42/(actors.find(a=>a.id===p.holder)?.scale??1))}});
-    if(edges)half.set(p.holder,Math.max(half.get(p.holder)??0,(edges[3]-edges[1])/2));
-    return {...p,...(n===1?{other:true}:{}),...(two?{two,sink:(edges[1]+edges[3])/2}:{}),...(passing[p.asked]?{passing:passing[p.asked]}:{}),...(rests[p.asked]&&lying.props[i]?{rest:{...lying.props[i],k:rests[p.asked]}}:{}),...(box?{box}:{}),...(k?{wearing:{k,part:wearsOn(model.name??'')}}:{})};
+    const k=poses.find(q=>q.actor.id===p.holder)?.wears?.[p.asked]??0;
+    return {...p,hold:i,...(passing[p.asked]?{passing:passing[p.asked]}:{}),...(rests[p.asked]&&lying.props[i]?{rest:{...lying.props[i],k:rests[p.asked]}}:{}),...(k?{box:boxAll(model).map(v=>v*p.scale),wearing:{k,part:wearsOn(model.name??'')}}:{})};
   });
+  // Whose hands are on what: those who hold a thing, and those who are taking it, putting it down or being given it.
+  for(const pose of poses){
+    const id=pose.actor.id,size=pose.actor.scale,holds=[],to=pose.reach?.object;
+    placedProps.props.forEach((p,i)=>{
+      const owned=p.holder===id&&!p.worn,model=things.models.find(m=>m.id===p.model),mine=to&&p.asked===to;
+      if(!(owned||mine)||!model?.shapes.length)return;
+      if(mine)pose.reach={...pose.reach,hold:i};
+      holds.push({id:i,...gripOf(model,(lying&&moved.has(p.asked)?lying.props[i].scale:p.scale)/size),side:pose.phone?p.asked===pose.phone.object?pose.phone.side:-pose.phone.side:handOf(actions,id,p.asked,t,poses),owned,...(pose.use?.[p.asked]?{use:pose.use[p.asked]}:{})});
+    });
+    // A second thing goes in the other hand, and then each has one.
+    if(holds.length>1){holds[1].side=-holds[0].side;for(const h of holds)h.alone=true;}
+    if(holds.length)pose.holds=holds.slice(0,2);
+    if(holds.some(h=>h.owned)){carried.add(id);half.set(id,Math.max(...holds.map(h=>(h.box[3]-h.box[1])*size/2)));}
+  }
   // From the moment the phone is in the hand until it is put down it is at the ear, but for what the hands do with it.
   for(const pose of poses){
     const phone=pose.phone,held=phone&&placedProps.props[phone.at];if(held?.holder!==pose.actor.id)continue;
     const uses=actions.filter(a=>a.object===phone.object&&(a.subject===pose.actor.id||a.with===pose.actor.id)&&(handKinds.includes(a.kind)||a.kind==='give')),near=a=>t<a.start?ease((a.start-t)/.45):ease((t-a.start-a.duration)/.45);
     const k=Math.min(1,...uses.map(near));
     const model=things.models.find(m=>m.id===held.model);pose.call={side:phone.side,k,color:model?.shapes[0]?.color??'#2b3240',back:model?.sides?.back?.shapes};
-    held.other=phone.side<0;if(k>.5)held.model='';
+    if(k>.5){held.model='';pose.holds=pose.holds?.filter(h=>h.id!==phone.at);}
   }
   if(painted)placedProps.props=atFrontTable(placedProps.props,things.models,height);
   const tables=table?[table]:meal.tables[0]?.cloth?meal.tables:actions.some(a=>handKinds.includes(a.kind))?setDown(rest,things.models,where,own).tables:placedProps.tables,TableArt=!table?Table:look.kind==='dining'&&!look.n&&!bare?home.Table:PlaceTable;
@@ -261,8 +271,10 @@ export function buildStage(stage,designs,style,t,seconds,cues,w,h,figures=false,
   for(const pose of poses){
     const edge=table??tables.find(a=>pose.x>a.lo-.5&&pose.x<a.hi+.5);if(!edge)continue;
     const weight=carried.has(pose.actor.id)?1-Math.max(0,...placedProps.props.filter(p=>p.holder===pose.actor.id).map(p=>p.rest?.k??0)):table&&!figures?pose.custom?.weight??0:0;
-    if((carried.has(pose.actor.id)?weight>0:weight>.3)&&!(pose.lying>0))pose.counter={y:(edge.top+Math.max(.24,Math.min(.75,painted?(half.get(pose.actor.id)??0)+.04:0))-(pose.actor.y??0))/pose.actor.scale,weight};
+    if((carried.has(pose.actor.id)?weight>0:weight>.3)&&!(pose.lying>0))pose.counter={y:(edge.top+Math.max(.24,Math.min(.75,painted?(half.get(pose.actor.id)??0)+.04:0))-(pose.actor.y??0))/pose.actor.scale,top:(edge.top-(pose.actor.y??0))/pose.actor.scale,weight};
   }
+  // Those drawn on the storybook rig say themselves where their hands are, so a thing never leaves them.
+  if(cast?.grasp)for(const pose of poses)if((pose.holds||pose.eat)&&!(pose.lying>0)&&lookOf(pose.actor.id))pose.grasp=cast.grasp(pose,lookOf(pose.actor.id));
   let lid=null,grips=[];
   if(opening){
     const prop=placedProps.props[opening.at],model=things.models.find(m=>m.id===prop.model),pose=poses.find(p=>p.actor.id===opening.actor),state=lidAt(opening.action,t);
@@ -283,6 +295,8 @@ export function buildStage(stage,designs,style,t,seconds,cues,w,h,figures=false,
   const Environment=settings[stage.environment]??settings.village;
   const framed=framing(scene,t),over=framed.shot==='shoulder'?actors.find(a=>a.id===stage.over&&a.id!==framed.focus):null;
   const {x,y,zoom}=style===cinema3d?cinemaView(cameraPose(scene,t,w,h),h,framed.shot==='wide'?5.6:4.9):cameraPose(scene,t,w,h);
+  // Which moment of the shot this is: how close, on whom and how long.
+  if(checking==='framing')return framed;
   // Only where the heads are: nothing is drawn, so a whole video can be looked through quickly.
   if(checking==='faces')return {view:{x,y,zoom},faces:poses.flatMap(pose=>{
     if(pose.actor.id===over?.id)return [];
@@ -292,12 +306,14 @@ export function buildStage(stage,designs,style,t,seconds,cues,w,h,figures=false,
   })};
   // Whoever comes to hold the hand of somebody in bed stands behind it, so they never hide them. In front are people at its ends, and those whose face would not come over it. It is settled for the whole shot, so nobody jumps from one to the other.
   // Low shoulders are hidden by the bed, so the arms stay behind it too, and a blanket starts lower.
-  const busy=pose=>!!(pose.call||pose.reach?.weight||pose.tool||pose.holds||pose.carry||['wave','point','shrug','think'].some(k=>pose.gesture[k]>.05)||pose.acting?.left?.weight||pose.acting?.right?.weight);
-  const low=pose=>(pose.body??standard).shoulder*pose.actor.scale<BED.hides,beds=poses.filter(p=>p.actor.bed),layer=(pose,base)=>{
-    if(pose.actor.bed)return 1.3;
+  // An arm somebody uses at any time of the shot is out from its first moment, so the blanket does not hop.
+  const uses=id=>actions.some(m=>(m.subject===id||m.with===id)&&['talk','wave','point','shrug','think','give','hug','holdhands',...handKinds].includes(m.kind))||scene.cues.some(c=>(c.speakerId??c.speaker)===id);
+  const busy=pose=>uses(pose.actor.id)||!!(pose.call||pose.reach?.weight||pose.tool||pose.holds||['wave','point','shrug','think'].some(k=>pose.gesture[k]>.05)||pose.acting?.left?.weight||pose.acting?.right?.weight);
+  const low=pose=>(pose.body??standard).shoulder*pose.actor.scale<BED.hides,beds=poses.filter(p=>p.actor.bed),bedside=pose=>{
+    if(pose.actor.bed)return null;
     const {actor,body=standard,headSize=1}=pose,off=b=>Math.abs(b.actor.x-actor.x)/b.actor.scale,top=body.head-(actor.seated||actions.some(a=>a.subject===actor.id&&a.kind==='sit')?body.sit:0),bed=beds.find(b=>off(b)<BED.half+.9);
-    return bed&&!figures&&!actor.head&&(off(bed)>BED.half-.4&&!actions.some(a=>['holdhands','hug','give','push'].includes(a.kind)&&[a.subject,a.with].includes(actor.id)&&[a.subject,a.with].includes(bed.actor.id))||(top-.95*headSize)*actor.scale<BED.hides*bed.actor.scale-.12)?base+1.4:base;
-  };
+    return bed&&!actor.head?{bed:bed.actor.id,front:(off(bed)>BED.half-.4&&!actions.some(a=>['holdhands','hug','give','push'].includes(a.kind)&&[a.subject,a.with].includes(actor.id)&&[a.subject,a.with].includes(bed.actor.id))||(top-.95*headSize)*actor.scale<BED.hides*bed.actor.scale-.12)}:null;
+  },layer=(pose,base)=>pose.actor.bed?1.3:!figures&&bedside(pose)?.front?base+1.4:base;
   // What the shot says about background people wins; a public place in a painted picture has some by itself.
   const crowd=stage.crowd??(painted?designs.strangers:undefined),behindCast=()=>!crowd||crowd.count===0?null:painted?strangerElements(crowd,t,actors.length+1,poses.map(p=>p.x),!!table,cast):crowdElements(crowd,t,actors.length+1);
   const person=(pose,i)=>{
@@ -316,7 +332,7 @@ export function buildStage(stage,designs,style,t,seconds,cues,w,h,figures=false,
     const moody=['angry','surprised','cry','laugh','think','confused'].some(k=>felt[k]>0),airborne=['quadruped','bird'].includes(design?.type)?pose.altitude:0;
     const point=animal?[pose.x+dx*size*face,lift+airborne+dy*size]:worldPoint(pose,[dx,dy]);
     const marks=moody&&jsx('group',{position:[...point,pose.actor.bed?1.9:1.3],scale:size*(animal?.6:story?cast.head:1)},jsx(Mood,{gesture:felt,t,face,brows:!!design&&!story,flat:animal?0:pose.lying??0}));
-    const nib=(pose.tool||pose.bite)&&rigPose(pose)[pose.toolSide<0?'left':'right'].hand,hx=nib&&pose.x+nib[0]*size,hy=nib&&lift+nib[1]*size;
+    const nib=(pose.tool||pose.bite&&!(story&&cast.grasp))&&rigPose(pose)[pose.toolSide<0?'left':'right'].hand,hx=nib&&pose.x+nib[0]*size,hy=nib&&lift+nib[1]*size;
     const tool=nib&&(pose.bite?jsx(Oval,{x:hx,y:hy+.1*size,rx:.13*size,ry:.11*size,c:pose.bite,z:1.95})
       :pose.tool==='pen'?jsx(Capsule,{a:[hx,hy-.08],b:[hx+.13*size,hy+.3],width:.07,c:'#2f5fa8',z:1.8})
       :pose.tool==='spoon'?[jsx(Capsule,{a:[hx-.05*size,hy-.24*size],b:[hx+.12*size,hy+.5*size],width:.13*size,c:'#1a1723',z:1.75}),jsx(Capsule,{a:[hx-.05*size,hy-.24*size],b:[hx+.12*size,hy+.5*size],width:.075*size,c:'#c08a50',z:1.751})]
@@ -336,7 +352,7 @@ export function buildStage(stage,designs,style,t,seconds,cues,w,h,figures=false,
   if(figures)return {stands:poses.filter(p=>p.actor.id!==over?.id).map(p=>({id:p.actor.id,x:p.x})),figures:poses.flatMap((pose,i)=>{
     if(pose.actor.id===over?.id||saddles.has(pose.actor.id))return [];
     const alone={...pose,x:0},round=(k,v)=>typeof v==='number'?Math.round(v*1e3)/1e3:v;
-    return [{id:pose.actor.id,x:pose.x,actor:pose.actor,face:pose.face,wide:!pose.actor.head&&!!(pose.actor.bed||pose.lying>0||pose.stoop>0),tall:pose.hop>0,lying:pose.lying??0,busy:busy(pose),...(pose.seat&&pose.sitting>0?{...(({left,right,p1,p2,hipY,torsoX})=>({hands:{left:left.hand,right:right.hand,leftElbow:left.elbow,rightElbow:right.elbow},joints:{left,right,hip:[torsoX,hipY],feet:[p1,p2],body:pose.body}}))(rigPose(pose)),sitting:pose.sitting}:{}),key:JSON.stringify([alone,sitters.has(pose.actor.id),designs.characters?.find(c=>c.id===pose.actor.id),...(lookOf(pose.actor.id)?[lookOf(pose.actor.id)]:[])],round),nodes:()=>resolve([seatOf(alone),person(alone,i)]).nodes}];
+    return [{id:pose.actor.id,x:pose.x,actor:pose.actor,face:pose.face,wide:!pose.actor.head&&!!(pose.actor.bed||pose.lying>0||pose.stoop>0),tall:pose.hop>0,lying:pose.lying??0,...(pose.lying>0&&pose.reach?.joins?{meets:{with:pose.reach.with,at:worldPoint({...pose,x:0},[pose.reach.x,pose.reach.y])}}:{}),...(pose.reach?.joins?{arm:(({neck,shoulder,arm:[u,l]},s)=>({neck:neck*s,shoulder:shoulder*s,length:(u+l)*s}))(pose.body??standard,pose.actor.scale)}:{}),bedside:bedside(pose),busy:busy(pose),grips:!!(pose.grasp&&(pose.eat||pose.holds)),...(pose.seat&&pose.sitting>0?{...(({left,right,p1,p2,hipY,torsoX})=>({hands:{left:left.hand,right:right.hand,leftElbow:left.elbow,rightElbow:right.elbow},joints:{left,right,hip:[torsoX,hipY],feet:[p1,p2],body:pose.body}}))(rigPose(pose)),sitting:pose.sitting}:{}),key:JSON.stringify([alone,sitters.has(pose.actor.id),designs.characters?.find(c=>c.id===pose.actor.id),...(lookOf(pose.actor.id)?[lookOf(pose.actor.id)]:[])],round),nodes:()=>resolve([seatOf(alone),person(alone,i)]).nodes}];
   }),
   // Props and vehicles, each as a flat picture of its own, centred on where it stands (or on whoever holds it).
   things:[...placedProps.props.map((prop,i)=>{
@@ -344,7 +360,7 @@ export function buildStage(stage,designs,style,t,seconds,cues,w,h,figures=false,
     const deep=p=>p?.front&&p.y>.5&&tables.length?undefined:stage.props?.[i]?.depth;
     const sitters=actors.filter(a=>{const sit=actions.findLast(q=>q.subject===a.id&&q.kind==='sit');return sit&&!a.riding&&seatUnder(actorPose(a,scene,sit.start+sit.duration,designs.movements).x,[prop],things.models);}).map(a=>a.id);
     const holderPose=prop.holder&&poses.find(p=>p.actor.id===prop.holder),cx=holderPose?holderPose.x:prop.x,moving=!!(holderPose||(prop.motion&&prop.motion!=='none'));
-    return {id:'prop'+i,model:prop.model,holder:prop.holder??null,moving,depth:deep(prop.rest??prop),sitters,x:cx,y:0,bottom:prop.y,front:!!prop.front,rest:prop.rest,passing:prop.passing,handled:moved.has(prop.asked)||!!passing[prop.asked],
+    return {id:'prop'+i,model:prop.model,holder:prop.holder??null,moving,depth:deep(prop.rest??prop),sitters,x:cx,y:0,bottom:prop.y,front:!!prop.front,rest:prop.rest,passing:prop.passing,handled:used.has(prop.asked)||!!passing[prop.asked],
       key:JSON.stringify([prop.model,modelKey(things.models.find(m=>m.id===prop.model)),prop.x-cx,prop.y,prop.scale,prop.motion,moving?Math.round(t*15):0,holderPose?{...holderPose,x:0}:0],(k,v)=>typeof v==='number'?Math.round(v*1e3)/1e3:v),
       nodes:()=>resolve(treated(environmentLook,jsx(Props,{models:things.models,props:[{...prop,x:prop.x-cx,...(prop.rest?{rest:{...prop.rest,x:prop.rest.x-cx}}:{})}],t,duration:seconds,poses:poses.map(p=>({...p,x:p.x-cx}))}))).nodes};
   }),...objects.map(({object,model,pose},n)=>({id:object.id,model:object.model,half:reach(object,model).half,aboard:ridersOf(object,model).length>0,holder:null,depth:object.depth,x:pose.x??object.x,y:0,front:false,

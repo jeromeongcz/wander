@@ -61,8 +61,9 @@ export function validateStage(raw,{characterIds=[],characterTypes={},categories,
   if(homeViews.includes(stage.homeView))out.homeView=stage.homeView;
   if(floors.includes(stage.floor))out.floor=stage.floor;
   const match=cleanMatch(stage.matchView);if(match)out.matchView=match;
+  else if(stage.ownView===true)out.ownView=true;
   // What a planned shot wants to see that no reference shows; somebody has to look at it.
-  else if(typeof stage.viewAsked==='string'&&stage.viewAsked.trim())out.viewAsked=stage.viewAsked.trim().slice(0,200);
+  if(!match&&typeof stage.viewAsked==='string'&&stage.viewAsked.trim())out.viewAsked=stage.viewAsked.trim().slice(0,200);
   if(list(stage.actors).length>12||list(stage.actions).length>64||list(stage.objects).length>12)fail('too many actors, actions or objects.');
   const depth=(value,what)=>{if(!(Number.isFinite(value)&&value>=depthRange[0]&&value<=depthRange[1]))fail(`${what} depth must be a number between ${depthRange[0]} and ${depthRange[1]}.`);return value;};
   if(stage.view3d!==undefined){

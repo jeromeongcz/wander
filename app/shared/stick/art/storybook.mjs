@@ -5,13 +5,13 @@ import {rigPose} from '../rig.mjs';
 import {kneeFor,mix} from '../motion.mjs';
 import {blend} from '../paint.mjs';
 import {cloth,printed} from './storytime.mjs';
-import {storybookHead,headUnits} from './storybook-head.mjs';
+import {storybookHead,headUnits,mouthOf} from './storybook-head.mjs';
 import {FAMILY,apron,armParts,busyHand,foot,restingHand,legParts,neck,pelvis,skirt,skirtSpan,torso,waistOf} from '../bookrig/family.mjs';
 import {eyesOver,HEADS,sidePoint} from '../bookrig/heads.mjs';
 import {crease,form} from '../bookrig/shapes.mjs';
 import {kindOf} from '../bookrig/people.mjs';
 
-const n=v=>+v.toFixed(3),at=(p,q,t)=>[mix(p[0],q[0],t),mix(p[1],q[1],t)];
+const INK='#1b0f0a',n=v=>+v.toFixed(3),at=(p,q,t)=>[mix(p[0],q[0],t),mix(p[1],q[1],t)];
 /** Units of the rig to one of the scene. A child is drawn at .75 of an adult. The boy and the little girl are equally tall, .65 of their grandmother. */
 const UNIT=id=>['child','girl','cineboy','cinegirl'].includes(id)?257.1:244.5,GROUND=.165;
 /** How far the hips are over the knees of somebody who sits. */
@@ -20,7 +20,7 @@ const measures=Object.fromEntries(Object.entries(FAMILY).map(([id,p])=>{
   const u=UNIT(id),who=p.who,h=v=>n(v/u),hip=h(p.hip);
   return [id,{hip,shoulder:h(p.shoulder),head:n((p.chin+eyesOver(id))/u),neck:h(p.x.shoulder),narrow:.02,swing:.42,runs:1.45,pace:.7,arm:p.arm.map(h),
     // The skeleton puts the foot .165 over the ground; the ankle of the rig is a little higher.
-    leg:[h(p.hip-p.knee),n((p.knee-p.ankle)/u+p.ankle/u-GROUND+.03)],sit:n(hip-h(p.ankle+(p.knee-p.ankle)*.985+LAP[who])),lap:true,lapAt:[h(p.x.hip*1.5),.04],ear:1,phone:.5,meet:.5,nod:.05,quarter:true,nose:h(sidePoint(id,HEADS[id].side.nose)[0]),rest:p.spread.map(v=>n(Math.max(1,v)*Math.PI/180+.01))}];
+    leg:[h(p.hip-p.knee),n((p.knee-p.ankle)/u+p.ankle/u-GROUND+.03)],sit:n(hip-h(p.ankle+(p.knee-p.ankle)*.985+LAP[who])),lap:true,lapAt:[h(p.x.hip*1.5),.04],ear:1,phone:.5,palm:n(50*p.hand/u),meet:.5,nod:.05,quarter:true,nose:h(sidePoint(id,HEADS[id].side.nose)[0]),rest:p.spread.map(v=>n(Math.max(1,v)*Math.PI/180+.01))}];
 }));
 export const bookBody=look=>look.build>1.05||look.build<1&&!look.child?{...measures[kindOf(look)],neck:n(measures[kindOf(look)].neck*look.build)}:measures[kindOf(look)];
 
@@ -51,20 +51,23 @@ function arm(p,view,s,{shoulder,elbow,hand},kind,flatOn,turn,loose,thumb){
   const palm=kind==='rest'?(turn!=null||flatOn)&&!loose?restingHand(p,side?(view==='left'?-1:1):-s):q.hand:busyHand(p,kind,thumb||(flatWay&&kind!=='fist'?flatWay:raised||kind==='open'&&turn!=null?s:side?view==='left'?-1:1:-s)),// On a table the hand lies down, whichever way the forearm comes.
     end=turn!=null?[c[0]+Math.sin(turn)*80,c[1]+Math.cos(turn)*80]:flatOn&&kind==='rest'?[c[0]+Math.sign(c[0]-b[0])*80,c[1]+10]:[c[0]+(c[0]-b[0]),c[1]+(c[1]-b[1])];
   const upper=hang(a,b,q.upper),lower=hang(b,c,q.forearm),palms=hang(c,end,palm);
-  return {raised,palms,upper,items:p.sleeve==='long'?[upper,palms,lower]:q.cloth?[lower,palms,upper]:[upper,lower,palms]};
+  return {raised,palms,upper,fingers:p.sleeve==='long'?[palms,lower]:[palms],items:p.sleeve==='long'?[upper,palms,lower]:q.cloth?[lower,palms,upper]:[upper,lower,palms]};
 }
 /** Steps straight to the viewer or away: the body stays square, the feet come up in their own place, and the arm that swings forward is seen shorter, with its hand higher. */
 const steps=pose=>{const k=pose.stride,run=pose.running,swing=Math.cos(pose.gait)*k*(pose.face<0?-1:1);return {k,run,roll:.03*Math.sin(pose.gait)*k,bob:(run?.075:.035)*(1+Math.cos(2*pose.gait))*k,
   pose:{...pose,stride:0,running:false,feet:pose.feet.map((q,i)=>({...q,x:i?.2:-.2,rotation:0}))},
   arm:(a,s)=>{const f=-s*swing,up=run?.34*k+.3*f:f>0?.24*f:-.08*f,out=run?.1*k:.02*k;return {...a,elbow:[a.elbow[0]+s*out,a.elbow[1]+(run?.1*k+.06*f:.04*Math.abs(f))],hand:[a.hand[0]-s*(run?.02*k+.08*Math.max(0,f):.1*Math.max(0,f)),a.hand[1]+up]};}};};
-export function StorybookPerson({poseState:asked,look:given,z=.8}){
+/** Where somebody stands and how they are turned, from the hips to the head: all that the drawing and whatever they hold must agree on. */
+function stance(asked,given){
   const toward=asked.actor.toward&&asked.stride>0?steps(asked):null;
   // Bending down for a jump is seen from where somebody stands: straight down, without turning to the side.
   const crouch=asked.leap&&asked.actor.view!=='side'?asked.stoop:0,poseState=toward?.pose??(crouch?{...asked,stoop:0}:asked);
   // Seen from the side: walking, running, kneeling, bending down, and reaching out for something or someone.
-  const {reach:to}=poseState,own=poseState.body??bookBody(given),behind=poseState.actor.view==='back'||poseState.sitting>.3&&poseState.seat?.back===true,chair=poseState.sitting>.3?poseState.seat:null,/* Seen from behind and turned a little: the back is narrower and the head shows its side. */way=behind?chair?.way??0:0,open=!!chair?.open,aside=!open&&!behind&&!(poseState.lying>0)&&(!(poseState.sitting>.2)||!!chair?.side)&&(!!chair?.side||poseState.actor.view==='side'||poseState.stride>.35||poseState.kneeling>.5||!poseState.counter&&(poseState.stoop>.35||to?.weight>.5&&!to.both&&!to.joins&&!to.head&&!to.onHand&&Math.abs(to.x)>.75));
+  const {reach:to}=poseState,own=poseState.body??bookBody(given),behind=poseState.actor.view==='back'||poseState.sitting>.3&&poseState.seat?.back===true,chair=poseState.sitting>.3?poseState.seat:null,/* Seen from behind and turned a little: the back is narrower and the head shows its side. */way=behind?chair?.way??0:0,open=!!chair?.open,may=!open&&!behind&&!(poseState.lying>0)&&(!(poseState.sitting>.2)||!!chair?.side),
+    // How near the body is to turning to the side: it does at 1.
+    near=may?Math.max(chair?.side||poseState.actor.view==='side'?2:0,(poseState.stride??0)/.35,(poseState.kneeling??0)/.5,poseState.counter?0:Math.max((poseState.stoop??0)/.35,to&&!to.both&&!to.joins&&!to.head&&!to.onHand&&Math.abs(to.x)>.75?to.weight/.5:0)):0,aside=near>1;
   // What is held stays in the hand the rest of the drawing knows.
-  const pose=rigPose({...poseState,profile:aside&&!(poseState.holds||poseState.carry||poseState.tool||poseState.bite||poseState.call?.k||to?.weight),...(aside&&!chair?{body:{...own,neck:own.narrow,rest:[-.05,-.05]}}:way?{body:{...own,neck:own.neck*TURNED}}:{})});if(toward)Object.assign(pose,{left:toward.arm(pose.left,-1),right:toward.arm(pose.right,1),bodyS:pose.bodyS+toward.roll});
+  const rigged={...poseState,aside,turning:Math.min(1,near),profile:aside&&!(poseState.holds||poseState.tool||poseState.bite||poseState.call?.k||to?.weight),...(aside&&!chair?{body:{...own,neck:own.narrow,rest:[-.05,-.05]}}:way?{body:{...own,neck:own.neck*TURNED}}:{})},handling=poseState.holds||poseState.eat;let pose=rigPose(handling?{...rigged,holds:null,eat:null}:rigged);if(toward)Object.assign(pose,handling?{}:{left:toward.arm(pose.left,-1),right:toward.arm(pose.right,1)},{bodyS:pose.bodyS+toward.roll});
   const {x,scale,head,bodyS,nod,stride,sitting,kneeling,actor}=pose,look={...given,topColor:given.topColor??pose.shirt,skin:given.cinema?blend(given.skin,'#ffbd88',.75):blend(given.skin,'#f59a45',.4)},p=dressed(look),who=p.who,own_=p.id??who,U=UNIT(own_),d=open?chair.d:pose.face<0?-1:1,view=behind?'back':aside?d>0?'right':'left':'front',f=view==='left'?-1:1,legView=open?d>0?'right':'left':view,legsAside=aside||open;
   const big=q=>[q[0]*U,-q[1]*U],still=(1-Math.min(1,stride*3))*[sitting,kneeling,poseState.stoop,poseState.lying,poseState.hop].reduce((k,v)=>k*(1-Math.min(1,v??0)),1);
   // ---- legs: from the hips of the rig to its ankles
@@ -74,6 +77,21 @@ export function StorybookPerson({poseState:asked,look:given,z=.8}){
   const hips=[-1,1].map(s=>[pose.torsoX*U+(aside?0:s*p.x.hip*(open?.55:look.build??1)),0]);
   // The body never hangs higher than its legs reach.
   const reach=Math.min(...feet.map(({ankle:[ax,ay]},i)=>-ay+Math.sqrt(Math.max(400,total*total-(ax-hips[i][0])**2)))),hipY=kneeling>.05?pose.hipY*U:Math.min(pose.hipY*U,reach)-((toward?.bob??0)+.5*crouch*own.hip)*U,down=hipY-pose.hipY*U;
+  const turn=nod*.8+bodyS*(open?.35:1)+(aside?0:behind?-1:1)*(actor.seed%2?.03:-.03)*(1-stride)*(1-pose.lying)*(1-(poseState.call?.k??0))-.07*(pose.gesture.proud??0)*-d+(poseState.tip??0)*(aside?.2*d:-.07),E=p.chin+eyesOver(own_)-p.neckTop,[hx,hy]=big(head),lean=v=>[-Math.sin(v)*E,-Math.cos(v)*E],[u0,v0]=lean(bodyS),[u1,v1]=lean(turn),spot=[hx+u1-u0+(aside?2*f:way*6),hy+v1-v0-down],hu=headUnits(look);
+  // The hands are put on things last: only now is it known where the lips are and how high the shoulders are drawn.
+  if(handling){
+    const kin=mouthOf(look),[mx,my]=aside?[kin.side[0]*f,kin.side[1]]:[way*.1,kin.front],mouth=[(spot[0]+hu*(mx*Math.cos(turn)+my*Math.sin(turn)))/U,-(spot[1]+hu*(my*Math.cos(turn)-mx*Math.sin(turn))+down)/U],{bodyS,torsoX}=pose;
+    pose={...rigPose({...rigged,mouth,floor:down/U}),bodyS,torsoX};
+  }
+  return {pose,poseState,toward,crouch,own,behind,chair,way,open,aside,look,p,who,own_,U,d,view,f,legView,legsAside,big,still,long,total,feet,hips,hipY,down,turn,spot,hu,to};
+}
+/** Where the things in somebody's hands are, from where they stand. The same numbers draw the hands. */
+export function graspOf(poseState,look){
+  const {pose,down,U}=stance(poseState,look),s=pose.scale;
+  return Object.fromEntries(Object.entries(pose.placed??{}).map(([id,{at:[x,y],rotation}])=>[id,{at:[x*s,(y+down/U)*s],rotation}]));
+}
+export function StorybookPerson({poseState:asked,look:given,z=.8}){
+  const {pose,poseState,toward,crouch,own,behind,chair,way,open,aside,look,p,who,own_,U,d,view,f,legView,legsAside,big,still,long,total,feet,hips,hipY,down,turn,spot,hu,to}=stance(asked,given),{x,scale,bodyS,stride,sitting,kneeling,actor}=pose;
   const legs=hips.map(([hx],i)=>{
     const h=[hx,hipY],a=[feet[i].ankle[0],-feet[i].ankle[1]],bend=sitting>.3&&!aside?(i?1:-1):d,free=kneeFor(h,a,...long,bend),half=at(h,a,long[0]/total),off=far(free,half);
     // Legs that are all but straight are drawn straight, or somebody standing looks as if about to sit.
@@ -98,8 +116,8 @@ export function StorybookPerson({poseState:asked,look:given,z=.8}){
   const c=n(Math.cos(bodyS)),sn=n(-Math.sin(bodyS)),turned=(items,[tx,ty]=[0,0])=>({m:[c,sn,-sn,c,n(pose.torsoX*U),n(-hipY)],g:[{m:[1,0,0,1,tx,ty],g:[items]}]}),build=look.build??1,wide=items=>({m:[n(build*(way?TURNED:1)),0,0,1,0,0],g:items});
   const arms=[pose.left,pose.right].map((a,i)=>{
     const s=i?1:-1,waves=pose.wave>0&&(pose.waveDir===s),[S,e,h]=[a.shoulder,a.elbow,a.hand].map(v=>{const q=big(v);return [q[0],q[1]-down+.08*U*pose.shrug];}),g=pose.gesture,way=k=>s===(pose.directions[k]??d),reaching=aside&&to?.weight>.5&&!to.both&&!(poseState.stoop>.35)?to.side??Math.sign(to.x):0,raised=h[1]<S[1]-12&&!(p.plain&&chair?.flat);// Small people have the table top above their shoulders: their hands still lie on it.
-    const busy=!!(poseState.holds||poseState.carry||to?.weight>.3||poseState.call?.k),held=busy||chair?.grip[s<0?'left':'right']||pose.running&&stride>.35||toward?.run&&toward.k>.35,kind=g.wave>.3&&waves?'open':g.point>.3&&way('point')?'point':reaching===s?'open':g.surprised>.5||g.shrug>.4||(a.palm==null&&poseState.acting?.[s<0?'left':'right'].weight>.5)||to?.both&&to.weight>.3&&to.spread>.9||raised&&!held&&a.palm==null?'open':raised||held?'fist':'rest';
-    return {held,busy,...arm(p,view,s,{shoulder:S,elbow:e,hand:h},kind,chair?.flat,a.palm??null,a.kind==='loose',aside&&kind==='open'&&g.wave>.3?d:0)};});
+    const busy=!!(poseState.holds||to?.weight>.3||poseState.call?.k),held=busy||chair?.grip[s<0?'left':'right']||pose.running&&stride>.35||toward?.run&&toward.k>.35,kind=a.grip?a.grip:g.wave>.3&&waves?'open':g.point>.3&&way('point')?'point':reaching===s?'open':g.surprised>.5||g.shrug>.4||(a.palm==null&&poseState.acting?.[s<0?'left':'right'].weight>.5)||to?.both&&to.weight>.3&&to.spread>.9||raised&&!held&&a.palm==null?'open':raised||held?'fist':'rest';
+    return {held,busy,over:a.over,...arm(p,view,s,{shoulder:S,elbow:e,hand:h},kind,chair?.flat,a.palm??null,a.kind==='loose',aside&&kind==='open'&&g.wave>.3?d:0)};});
   const [near,off]=d>0?arms:[arms[1],arms[0]],around=chair?.arms?.around?arms[chair.arms.around==='left'?0:1]:null,held=arms[0].held,level=Math.abs(pose.left.hand[0]-pose.right.hand[0])<.4;
   // ---- the skirt hangs from the hips; it is shorter in the picture when the hips come down
   let gownItems=null,apronItems=null;
@@ -133,7 +151,7 @@ export function StorybookPerson({poseState:asked,look:given,z=.8}){
   }
   // ---- the head turns on the neck
   // A head held a little to one side: seen from behind it is the other side, and from the side it is straight.
-  const turn=nod*.8+bodyS*(open?.35:1)+(aside?0:behind?-1:1)*(actor.seed%2?.03:-.03)*(1-stride)*(1-pose.lying)*(1-(poseState.call?.k??0))-.07*(pose.gesture.proud??0)*-d,E=p.chin+eyesOver(own_)-p.neckTop,[hx,hy]=big(head),lean=v=>[-Math.sin(v)*E,-Math.cos(v)*E],[u0,v0]=lean(bodyS),[u1,v1]=lean(turn),spot=[hx+u1-u0+(aside?2*f:way*6),hy+v1-v0-down],hu=headUnits(look),face=storybookHead(look,{...pose,...(way?{face:way}:{}),actor,acting:poseState.acting,profile:aside||!!way,quarter:open},behind&&!way),headAt=items=>({m:[n(hu*Math.cos(turn)),n(-hu*Math.sin(turn)),n(hu*Math.sin(turn)),n(hu*Math.cos(turn)),n(spot[0]),n(spot[1])],g:items});
+  const face=storybookHead(look,{...pose,...(way?{face:way}:{}),actor,acting:poseState.acting,profile:aside||!!way,quarter:open},behind&&!way),headAt=items=>({m:[n(hu*Math.cos(turn)),n(-hu*Math.sin(turn)),n(hu*Math.sin(turn)),n(hu*Math.cos(turn)),n(spot[0]),n(spot[1])],g:items});
   const rig=(items,level_,part)=>art([{m:[n6(1/U),0,0,n6(1/U),0,0],g:items}],level_,part&&{part});
   return jsx('group',{position:[x,0,z],scale},
     !chair&&art([{e:[0,-.03,.7*build,.1],f:{q:[0,-.03,.7],c:[[0,'#1a0a10',.45],[1,'#1a0a10',0]]}}],-.02,{part:'legs'}),
@@ -149,7 +167,15 @@ export function StorybookPerson({poseState:asked,look:given,z=.8}){
     chair&&behind&&rig(arms.map(a=>a.upper),.025),
     around&&[rig(around.items.filter(q=>q!==around.palms),.031,'around'),rig([around.palms],.09,'over')],
     [off,near].map((a,i)=>a!==around&&rig(a.items,chair?!i&&aside?.015:(a.raised?.08:.03)+i*.005:!i&&aside&&!a.raised&&(still>.5&&!held&&(level||pose.gesture.wave>0)||stride>.35&&!a.busy)?.002:behind&&held||!i&&aside&&!a.raised&&(stride>.35||!to?.both)&&!(stride>.35&&to?.weight>.3)?.015:to?.weight>.3&&to.y<1.95||poseState.counter?1:(a.raised?.08:.03)+i*.005,!i&&aside&&!poseState.seat?.grip[f>0?'right':'left']?undefined:'arms')),
-    art([{m:[n6(1/U),0,0,n6(1/U),0,0],g:[headAt(face.front)]}],.07,{head:true}));
+    art([{m:[n6(1/U),0,0,n6(1/U),0,0],g:[headAt(face.front)]}],.07,{head:true}),
+    // Fingers around a thing are in front of it, and so is a spoon with what is on it.
+    (pose.morsel||arms.some(a=>a.over))&&rig([pose.morsel&&spoonful(pose.morsel,big,down,U),arms.filter(a=>a.over).map(a=>a.fingers)],2.05-z,'grip'));
+}
+/** A spoon from the hand to its tip, and the bite on it or between the fingers. */
+function spoonful({palm,tip,spoon,color,size},big,down,U){
+  const [a,b]=[palm,tip].map(q=>{const [x,y]=big(q);return [n(x),n(y-down)];}),k=U*size,l=Math.hypot(b[0]-a[0],b[1]-a[1])||1,[u,v]=[(b[0]-a[0])/l,(b[1]-a[1])/l],bowl=[b[0]+u*.03*k,b[1]+v*.03*k],turn=Math.atan2(v,u);
+  return [spoon&&[{d:`M${n(a[0]-u*.12*k)} ${n(a[1]-v*.12*k)} L${b.join(' ')}`,s:INK,w:n(.062*k)},{d:`M${n(a[0]-u*.12*k)} ${n(a[1]-v*.12*k)} L${b.join(' ')}`,s:'#cfd3da',w:n(.034*k)},{e:[...bowl.map(n),n(.085*k),n(.058*k),n(turn)],f:'#e4e7ec',s:INK,w:n(.016*k)}],
+    color&&{e:[n(bowl[0]),n(bowl[1]-.03*k),n(.07*k),n(.055*k)],f:color,s:INK,w:n(.016*k)}];
 }
 /** The same story, drawn with the people of the cinematic sheets. */
 /** Somebody of Cinematic Cartoon 3D whose project now uses Storybook Cartoon 3D is one of its own people there. */

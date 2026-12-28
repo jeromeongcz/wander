@@ -2,9 +2,11 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { buildStage, placeOf, styles } from '../app/shared/stick/build.mjs';
 import { flatten } from '../app/shared/stick/paint.mjs';
-import { bedsOf, viewOf } from '../app/shared/stick/views.mjs';
+import { bedsOf, standsOf, viewOf } from '../app/shared/stick/views.mjs';
 import { cleanDesigns } from '../app/shared/stick/designs.mjs';
 import { withoutBed } from '../app/shared/stick/bed.mjs';
+import { worldPoint } from '../app/shared/stick/rig.mjs';
+import { cutoutsFor } from '../app/shared/stick3d/world.mjs';
 
 const rect = (color, points) => ({ type: 'rect', color, points, width: .02, glow: false });
 const wall = rect('#b5764e', [-20, 0, 20, 18]), chest = rect('#7a4a26', [-1.2, .3, -.3, 1.1]);
@@ -50,5 +52,26 @@ test('in a reference view somebody lies in the bed of the place, under its blank
   const { faces } = buildStage(s, designs, 'plain', 2, 4, [], 360, 640, false, 'faces'), [a, b] = ['a', 'b'].map(id => faces.find(f => f.id === id));
   assert.ok(Math.hypot(a.x - lie.head[0], a.y - lie.head[1]) < .35, 'the head is on the pillow');
   assert.ok(b.at > 1, 'the other person does not stand before that face');
+  const visit = { ...s, actions: [...s.actions, { subject: 'b', kind: 'holdhands', with: 'a', start: .5, duration: 3 }] }, by = standsOf(visit, saved, 4).get('b');
+  assert.ok(by.visits && by.y <= bed.base - .1 && by.x > lie.head[0], 'a visitor stands in front of the bed, past the face');
   assert.equal(bedsOf({ ...s, matchView: { at: { a: { x: 0, y: 1 } } } }, saved).size, 0, 'moved by hand they lie where they were put');
+});
+
+test('whoever lies from the start of a shot indoors is in bed at once, and lying down later takes a moment, not the whole shot', () => {
+  const lying = (start, duration, t) => buildStage(stage([actor('a', 0)], [{ ...lie, start, duration }]), { characters: [], models: [room], movements: [], effects: [], cast: ['a'] }, 'Cinematic Cartoon 3D', t, 8, [], 360, 640, true).figures[0].lying;
+  assert.equal(lying(.2, 7, .1), 1);
+  assert.equal(lying(2, 6, 1.9), 0); assert.equal(lying(2, 6, 3.5), 1);
+});
+
+test('a hand held in bed meets the other hand, and the visitor stands behind the bed beside the chest, whichever way the person lies', () => {
+  for (const face of [1, -1]) {
+    const hold = { subject: 'b', kind: 'holdhands', with: 'a', start: .5, duration: 6 }, st = stage([actor('a', 0, { face }), actor('b', 2.4 * face)], [lie, hold]), models = [room];
+    const designs = { characters: [], models, movements: [], effects: [], cast: ['a', 'b'] }, figures = buildStage(st, designs, 'Cinematic Cartoon 3D', 3.5, 8, [], 360, 640, true).figures, [a, b] = figures.map(f => ({ ...JSON.parse(f.key)[0], x: f.x }));
+    const at = p => worldPoint(p, [p.reach.x, p.reach.y]), [p, q] = [at(a), at(b)];
+    assert.ok(Math.hypot(p[0] - q[0], p[1] - q[1]) < .002 && p[1] > 1.6, JSON.stringify([p, q]));
+    assert.ok(Math.sign(b.x) === face && Math.abs(b.x) < 1.2, 'beside the chest, on the side of the feet');
+    assert.equal(Math.sign(a.face), face); assert.equal(Math.sign(b.face), -face);
+    const world = cutoutsFor({ style: 'Cinematic Cartoon 3D', designs, stage: st }, 8, 3.5, 720).cutouts, z = id => world.find(c => c.id === id).position[2];
+    assert.ok(z('b') < z('a'), 'behind the bed');
+  }
 });

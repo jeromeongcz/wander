@@ -11,6 +11,10 @@ const bodily=new Set([...travels,...touching,...handling,'step','sit','stand','l
 export const gaps={hug:1.35,holdhands:2.2,give:2.3,push:1.9};
 /** How close somebody comes to a person who only stands in between. */
 const BYSTANDER=2;
+/** How far beside the middle of somebody lying down a visitor stands. */
+const BEDSIDE=.95;
+/** Where on the stage somebody stands who touches a person lying at `x`. */
+export const bedsideOf=(flat,x,visitor)=>x+(flat.face<0?-1:1)*BEDSIDE*((flat.scale||1)+(visitor.scale||1))/2;
 
 const end=a=>a.start+a.duration,byStart=(a,b)=>a.start-b.start;
 const own=(actions,id)=>actions.filter(a=>bodily.has(a.kind)&&(a.subject===id||a.with===id&&touching.includes(a.kind))).sort(byStart);
@@ -93,9 +97,17 @@ function beside(actions,action,actor,from,targetX,others){
   },targetX);
 }
 
+/** Lying down takes a moment, however long the plan says somebody lies. Indoors, whoever lies from the start of a shot is in bed already. */
+const LIE=1.4;
+const settled=(stage,actions)=>!actions.some(a=>a.kind==='lie')?actions:actions.map(a=>a.kind!=='lie'?a:a.start<=.5&&(stage.environment==='room'||stage.matchView)?{...a,start:0,duration:.5}:a.duration>LIE?{...a,duration:LIE}:a);
+const liesAt=(actor,actions,t)=>actions.filter(a=>a.subject===actor.id&&['sit','stand','lie','kneel'].includes(a.kind)&&a.start<=t+1e-6).sort(byStart).at(-1)?.kind==='lie';
+
 function meet(actions,action,actors){
   const [one,other]=[action.subject,action.with].map(id=>actors.find(a=>a.id===id));
   if(!one||!other||one===other)return actions;
+  // A visitor comes to the chest of whoever lies down, on the side of the feet, so the face stays free.
+  const flat=action.kind!=='push'&&[one,other].find(a=>liesAt(a,actions,action.start));
+  if(flat){const visitor=flat===one?other:one,side=flat.face<0?-1:1;return approach(actions,visitor,action,bedsideOf(flat,whereAt(flat,actions,action.start),visitor),-side,.3);}
   const busy=actor=>Math.max(action.start,...own(actions,actor.id).filter(a=>a!==action&&a.start<=action.start).map(end));
   // Somebody still busy with another person stays where they are, and is met there.
   const during=action.start+action.duration*.3,held=actor=>busy(actor)>action.start+action.duration*.5-.2,place=actor=>whereAt(actor,actions,held(actor)?during:busy(actor));
@@ -119,7 +131,7 @@ function meet(actions,action,actors){
 /** `types` are the body types of the characters; animals keep the speed they were given. */
 export function naturalMoves(stage,types={},seconds=Infinity){
   const planned=stage.actions??[],riders=new Set((stage.objects??[]).flatMap(o=>(o.riders??[]).map(r=>r.actor))),actors=(stage.actors??[]).filter(a=>!riders.has(a.id)).map(a=>({...a,scale:a.scale||1}));
-  let actions=planned;
+  let actions=settled(stage,planned);
   for(const actor of actors)actions=standFirst(actions,actor);
   const people=actors.filter(a=>(types[a.id]??'human')==='human');
   for(const actor of people)actions=unhurried(actions,actor,seconds);

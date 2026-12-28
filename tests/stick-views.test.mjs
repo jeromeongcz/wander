@@ -4,7 +4,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFile} from 'node:fs/promises';
 import {approvedViews,cleanDesigns,designKey} from '../app/shared/stick/designs.mjs';
-import {around,cutOff,describeView,frameOf,pastSides,sizeAt,standsOf,viewOf} from '../app/shared/stick/views.mjs';
+import {around,cutOff,describeView,followView,frameOf,pastSides,sizeAt,standsOf,viewOf} from '../app/shared/stick/views.mjs';
 import {validateStage} from '../app/shared/stick/stage.mjs';
 import {buildStage} from '../app/shared/stick/build.mjs';
 import {applyFix,viewFindings} from '../app/shared/video-check.ts';
@@ -63,6 +63,13 @@ test('a stage keeps only a clean choice of view',()=>{
   const check=o=>validateStage(stage(o),{characterIds:['a','b'],seconds:4,title:'Sala'});
   assert.deepEqual(check({matchView:{view:'v',zoom:99,at:{a:{x:1,y:2},'<b>':{x:1,y:1}},junk:1}}).matchView,{view:'v',zoom:4,at:{a:{x:1,y:2}}});
   assert.ok(!('matchView' in check({matchView:null}))&&!('viewAsked' in check({})));
+});
+test('a shot planned before its place had a view shows that view, unless somebody turned it off',()=>{
+  assert.deepEqual(followView(stage(),[view]).matchView,{view:view.id,follow:true});
+  assert.equal(followView(stage(),[]).matchView,undefined);
+  for(const o of [{ownView:true},{viewAsked:'left'},{matchView:{view:'other'}}])assert.deepEqual(followView(stage(o),[view]),stage(o));
+  const kept=o=>validateStage(stage(o),{characterIds:['a','b'],seconds:4,title:'Sala'});
+  assert.equal(kept({ownView:true}).ownView,true);assert.equal(kept({matchView:{view:view.id,follow:true}}).matchView.follow,true);
 });
 test('only an approved view can be matched, and a side nobody drew is flagged',()=>{
   const d=designs();assert.deepEqual(approvedViews(d,'place-sala'),[]);

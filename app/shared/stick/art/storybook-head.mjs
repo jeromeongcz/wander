@@ -208,3 +208,5 @@ export function storybookHead(look,pose,behind){
 }
 /** How many units of the rig make 1 of the head. */
 export const headUnits=look=>kinOf(look).u;
+/** Where the lips are, from the middle of the eyes: from the front and from the side. */
+export const mouthOf=look=>{const kin=kinOf(look);return {front:kin.mouth,side:kin.side.mouth};};

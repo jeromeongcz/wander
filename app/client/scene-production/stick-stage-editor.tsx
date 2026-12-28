@@ -21,7 +21,7 @@ import type {Production} from './use-production.ts';
 import './stick-stage-editor.css';
 
 type Action={subject:string;kind:string;start:number;duration:number;targetX?:number;targetDepth?:number;object?:string;onto?:string;spot?:[number,number];with?:string;at?:string;camera?:string;shot?:string};
-export type Stage={environment:string;effect:string;camera:string;shot?:string;time?:string;place?:string;floor?:string;homeView?:string;crowd?:{count:number;activity:string};actors:{id:string;x:number;depth?:number;scale?:number;fixed?:boolean}[];view3d?:{angle?:number;height?:number;distance?:number;fov?:number};inserts?:never[];auto?:boolean;matchView?:Match;viewAsked?:string;actions:Action[];objects?:{id:string;model?:string;face?:number;view?:string;riders?:object[]}[];props?:{model:string;caller?:string;side?:string}[]};
+export type Stage={environment:string;effect:string;camera:string;shot?:string;time?:string;place?:string;floor?:string;homeView?:string;crowd?:{count:number;activity:string};actors:{id:string;x:number;depth?:number;scale?:number;fixed?:boolean}[];view3d?:{angle?:number;height?:number;distance?:number;fov?:number};inserts?:never[];auto?:boolean;matchView?:Match;ownView?:boolean;viewAsked?:string;actions:Action[];objects?:{id:string;model?:string;face?:number;view?:string;riders?:object[]}[];props?:{model:string;caller?:string;side?:string}[]};
 const travels=['walk','run','drive','sail'],partnered=['give','hug','holdhands','push'];
 const title=(text:string)=>text.charAt(0).toUpperCase()+text.slice(1);
 const sameAsShot=(text:string)=>text?title(text):'Same as shot';
@@ -69,9 +69,9 @@ export function StickStageEditor({production,shot,onPreview,openActions=false,dr
       <h4><MapPin size={16} aria-hidden="true"/>Scene</h4>
       <div className="stage-fields">
         {/* A designed room belongs to the planned location, so choosing another one leaves it behind. */}
-        {select('Location',stage.environment,environments,environment=>{const {place,matchView:_match,viewAsked:_asked,...rest}=stage,planned=JSON.parse(saved) as Stage;
+        {select('Location',stage.environment,environments,environment=>{const {place,matchView:_match,viewAsked:_asked,ownView:_own,...rest}=stage,planned=JSON.parse(saved) as Stage;
           setStage({...rest,environment,...(environment===planned.environment&&planned.place?{place:planned.place}:{})});})}
-        {places.length>0&&select('Designed place',stage.place??'',places.map(p=>p.id),place=>{const known=sheet?.shots.map(q=>q.stage as Stage|undefined).find(s=>s?.place===place),{matchView:_match,viewAsked:_asked,...rest}=stage;
+        {places.length>0&&select('Designed place',stage.place??'',places.map(p=>p.id),place=>{const known=sheet?.shots.map(q=>q.stage as Stage|undefined).find(s=>s?.place===place),{matchView:_match,viewAsked:_asked,ownView:_own,...rest}=stage;
           setStage({...rest,place,...(known?{environment:known.environment}:{})});},id=>places.find(p=>p.id===id)?.name??'None')}
         {select('Effect',stage.effect,effects,effect=>setStage({...stage,effect}))}
         {select('Floor, for footsteps',stage.floor??floors[0]!,floors,floor=>setStage({...stage,floor}))}

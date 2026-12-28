@@ -1,4 +1,5 @@
 import {kneeFor,mix} from './motion.mjs';
+import {takeHold} from './grips.mjs';
 // Shared articulation for all artwork styles. Only geometry and fills differ. A style may bring its own proportions as `pose.body`.
 export const standard={hip:1.55,shoulder:2.30,head:3.35,neck:.46,narrow:.24,arm:[.55,.49],leg:[.72,.69],sit:.62};
 function armPose(shoulder,upperAngle,lowerAngle,[len,fore]){const elbow=[shoulder[0]+Math.sin(upperAngle)*len,shoulder[1]-Math.cos(upperAngle)*len];const hand=[elbow[0]+Math.sin(lowerAngle)*fore,elbow[1]-Math.cos(lowerAngle)*fore];return {shoulder,elbow,hand}}
@@ -12,6 +13,11 @@ export const liftOf=pose=>(pose.actor.y??0)+(pose.custom?pose.custom.lift*pose.c
 export function worldPoint(pose,[x,y]){
  const {angle,middle,from}=turned(pose),s=pose.actor.scale,up=y-from;
  return [pose.x+(x*Math.cos(angle)-up*Math.sin(angle))*s,liftOf(pose)+(middle+x*Math.sin(angle)+up*Math.cos(angle))*s];
+}
+/** The other way round: which point of a figure is at this place of the picture. */
+export function bodyPoint(pose,[X,Y]){
+ const {angle,middle,from}=turned(pose),s=pose.actor.scale,dx=(X-pose.x)/s,dy=(Y-liftOf(pose))/s-middle;
+ return [dx*Math.cos(angle)+dy*Math.sin(angle),from-dx*Math.sin(angle)+dy*Math.cos(angle)];
 }
 /** Somebody on a seat of the drawn place: the hips are where the seat is, and hands go where the table and the things on it are. `seat` comes from seating.mjs. */
 function seatedPose(poseState){
@@ -49,7 +55,7 @@ export function rigPose(asked){
  const bendL=B.swing?(running&&B.runs||B.swing)*(face<0?-1:1):.24,bendR=B.swing?bendL:.30;
  const sway=.19*Math.sin(t*9.5)+.05*Math.sin(t*19);
  // Seen from the side the near arm waves. It is lifted out towards us, so its upper arm looks shorter: the elbow stays close to the chest and the hand comes up beside the face.
- const front=face<0?-1:1,near=poseState.profile&&wave>0?-front:0,waveDir=near||(directions.wave??front),pointDir=directions.point??front,wag=near?sway*.6:sway;const leftW=Math.max(waveDir<0?wave:0,pointDir<0?point:0),rightW=Math.max(waveDir>0?wave:0,pointDir>0?point:0);
+ const front=face<0?-1:1,near=poseState.profile&&wave>0?-front:0,taken=poseState.holds?.length===1&&poseState.holds[0].owned&&poseState.holds[0].side,/* The hand that holds something does not let go of it to wave or point. */waveDir=near||(taken?-taken:directions.wave??front),pointDir=taken?-taken:directions.point??front,wag=near?sway*.6:sway;const leftW=Math.max(waveDir<0?wave:0,pointDir<0?point:0),rightW=Math.max(waveDir>0?wave:0,pointDir>0?point:0);
  // A wave: the upper arm out from the shoulder, a little above level, the elbow bent and the forearm up. It stays short of upright, so the head is free.
  const RAISE=1.72,UP=2.86,ASIDE=1.32,across=Math.sin(ASIDE)*B.arm[0],
   // The thumb stays in front of the nose at every moment of the wave: a short arm is seen nearer its full length, and then leans forward.
@@ -85,17 +91,13 @@ export function rigPose(asked){
    if(free>0)toRest(arm,elbow,hand,free);
   }
  }
- // Something wide is carried in front of the body, a hand on each side of it.
- if(poseState.carry){
-  const free=1-Math.min(1,Math.max(wave,point,shrug,hop)),y=B.hip+.3*(B.shoulder-B.hip);
-  for(const [arm,side] of [[left,-1],[right,1]]){
-   const target=pose(ahead*.3+side*poseState.carry.half,y),elbow=kneeFor(arm.shoulder,target,...B.arm,side),d=Math.hypot(target[0]-elbow[0],target[1]-elbow[1])||1;
-   arm.elbow=arm.elbow.map((v,i)=>mix(v,elbow[i],free));arm.hand=arm.hand.map((v,i)=>mix(v,elbow[i]+(target[i]-elbow[i])/d*Math.min(d,B.arm[1]),free));
-  }
- }
  // Arms aimed at a point, for actions that touch another character: the near arm, or both.
  const head=pose(0,B.head);head[1]-=(B.nod??.17)*gesture.nod*(.5-.5*Math.cos(t*8));
- const aimed=poseState.reach;
+ // What is held, taken, drunk from or eaten: see grips.mjs.
+ const {holds,eat}=poseState,used=side=>Math.min(1,Math.max(waveDir===side?wave:0,pointDir===side?point:0,side>0?think:0,shrug,hop)),mouth=poseState.mouth??[head[0],head[1]-.5*(poseState.headSize??1)];
+ const got=holds?.length||eat?takeHold(poseState,{left,right,B,at:pose,ahead,aside:!!poseState.aside,mouth,free:{'-1':used(-1),1:used(1)},floor:poseState.floor??0,turning:poseState.turning??0}):null;
+ const led=got&&holds?.map(h=>[h.id,h.side<0?left:right,(h.side<0?left:right).hand]);
+ const aimed=poseState.reach?.hold===undefined&&!(poseState.reach&&eat)?poseState.reach:null;
  if(aimed?.weight)for(const [arm,side] of [[left,-1],[right,1]]){
   if(!aimed.both&&side!==(aimed.side??(aimed.x<0?-1:1)))continue;
   // Spread sends each hand to its own side of the point.
@@ -105,7 +107,7 @@ export function rigPose(asked){
  }
  // Hands at work behind a table come up over its edge, where they can be seen.
  const ledge=poseState.counter;
- if(ledge)for(const [arm,side] of [[left,-1],[right,1]])if(arm.hand[1]<ledge.y){
+ if(ledge)for(const [arm,side] of [[left,-1],[right,1]])if(!got&&arm.hand[1]<ledge.y){
   const target=[arm.hand[0],ledge.y],elbow=kneeFor(arm.shoulder,target,...B.arm,-side);
   arm.elbow=arm.elbow.map((v,i)=>mix(v,elbow[i],ledge.weight));arm.hand=arm.hand.map((v,i)=>mix(v,target[i],ledge.weight));
  }
@@ -116,8 +118,10 @@ export function rigPose(asked){
   const hand=target.map((v,i)=>elbow[i]+(v-elbow[i])/d*Math.min(d,B.arm[1]));
   arm.elbow=arm.elbow.map((v,i)=>mix(v,elbow[i],call.k));arm.hand=arm.hand.map((v,i)=>mix(v,hand[i],call.k));
  }
+ // Whatever else moved the hand since, such as a hat on its way to the head, took the thing along.
+ for(const [id,arm,was] of led||[])if(got.placed[id])got.placed[id].at=got.placed[id].at.map((v,i)=>v+arm.hand[i]-was[i]);
  const hipL=[-hipSpread,hipY],hipR=[hipSpread,hipY],ankL=[p1.x,p1.y],ankR=[p2.x,p2.y];
  const bend=sitting>.3&&face<0?-1:1,[kneeL,kneeR]=[[hipL,ankL],[hipR,ankR]].map(([hip,ank])=>{const knee=kneeFor(hip,ank,...B.leg,bend);return kneeling?[mix(knee[0],hip[0]+ahead*.12,kneeling),mix(knee[1],.2,kneeling)]:lap?[mix(knee[0],ank[0]-.03*ahead,lap),mix(knee[1],ank[1]+B.leg[1]*.96,lap)]:knee;});
 
- return {custom,actor,t,x,face,feet,stride,gait,running,gesture,directions,blink,sitting,lying,kneeling,altitude,flap,old,scale,p1,p2,wave,point,shrug,talk,nod,left,right,hipL,hipR,ankL,ankR,kneeL,kneeR,head,bodyS,torsoX,hipY,waveDir,wag,shirt,tone};
+ return {custom,actor,t,x,face,feet,stride,gait,running,gesture,directions,blink,sitting,lying,kneeling,altitude,flap,old,scale,p1,p2,wave,point,shrug,talk,nod,left,right,hipL,hipR,ankL,ankR,kneeL,kneeR,head,bodyS,torsoX,hipY,waveDir,wag,shirt,tone,ahead,...(got?{placed:got.placed,morsel:got.morsel}:{})};
 }
