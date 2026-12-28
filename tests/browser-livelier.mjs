@@ -47,7 +47,7 @@ test('suggestions, acting, hand actions, sounds and captions work on a phone scr
   await bed.getByText(/41%/).first().waitFor();for(let i=0;i<20&&(await music()).settings.gain!==.41;i++)await page.waitForTimeout(150);
   assert.deepEqual([(await music()).settings.gain,(await music()).settings.duck],[.41,false]);await shot('music');await fits();
   // The whole video plays the music from one or two sounds, not from a new one for every step of its volume.
-  await page.evaluate(()=>{const Real=window.Audio;window.__music=0;window.Audio=function(src=''){if(src.includes('/music/'))window.__music++;return new Real(src);};});
+  await page.evaluate(()=>{const P=HTMLMediaElement.prototype,own=Object.getOwnPropertyDescriptor(P,'src');window.__music=0;Object.defineProperty(P,'src',{configurable:true,get:own.get,set(v){if(v.includes('/music/'))window.__music++;own.set.call(this,v);}});});
   await page.getByRole('button',{name:/^All scenes/}).first().click();await mixing.getByRole('button',{name:'Preview the mix'}).click();const player=page.locator('[aria-label="Sequence preview"]');await player.waitFor();await player.getByRole('button',{name:'Play',exact:true}).click();await page.waitForTimeout(2500);
   const opened=await page.evaluate(()=>window.__music);assert.ok(opened>=1&&opened<=3,'music opened '+opened+' times');
   await bed.getByRole('button',{name:'Remove'}).click();await bed.getByRole('button',{name:'Remove'}).click();await bed.waitFor({state:'detached'});assert.equal(await music(),null);await mixing.getByText('Nothing added').waitFor();

@@ -1,3 +1,10 @@
+## 2026-12-29: The preview no longer stops on an iPhone when a sound starts later (on fix/preview-phone-audio)
+
+- An iPhone plays a sound only when that very sound was started or loaded in a tap. The player made a new one for each voice, footstep and piece of music while it played, so the first that came due too long after the tap was refused, and the whole preview stopped with "Preview audio could not play".
+- The tap on Play now readies 24 empty sounds, and everything that comes due later uses one of them, again and again. The busiest saved video needs 9 at a time.
+- One sound that still cannot play is left out: the picture and the other sounds go on, and a line says to tap Pause, then Play.
+- Checked in Chrome made to follow the rule in Safari's source, on a copy of Bago ang Lunes V2: "Pag-uwi" stopped at its first footstep before, and now plays all 28 seconds. Not checked on a real iPhone. No video was exported.
+
 ## 2026-12-29: The Assets page opens faster (merged 2026-12-29)
 
 - Assets reads only the names of the saved designs first, as the Choose popup does. Each drawing is read and drawn when its card comes into view, and kept while the page is open.

@@ -21,6 +21,9 @@ for(const iphone of [false,true])test('music is uploaded, dropped, trimmed on it
   if(iphone)await page.addInitScript(()=>{
     Object.defineProperty(HTMLMediaElement.prototype,'volume',{configurable:true,get(){return this.__volume??1;},set(v){this.__volume=v;setTimeout(()=>{this.__volume=1;});}});
     const make=AudioContext.prototype.createGain;window.__levels=[];AudioContext.prototype.createGain=function(){const gain=make.call(this),meter=this.createAnalyser();gain.connect(meter);window.__levels.push({gain,meter,ctx:this});return gain;};
+    // It also plays a sound only when that very sound was started or loaded inside a tap.
+    const P=HTMLMediaElement.prototype,free=new WeakSet(),tap=el=>{if(window.event?.type==='click')free.add(el);return free.has(el);};
+    for(const name of ['play','load']){const own=P[name];P[name]=function(){return tap(this)||name==='load'?own.call(this):Promise.reject(new DOMException('not in a tap','NotAllowedError'));};}
     window.__loud=()=>window.__levels.map(({gain,meter,ctx})=>{const d=new Float32Array(meter.fftSize);meter.getFloatTimeDomainData(d);return {gain:+gain.gain.value.toFixed(3),heard:Math.sqrt(d.reduce((n,v)=>n+v*v,0)/d.length),state:ctx.state};});
   });
   await page.goto(f.url+'/#project='+f.id,{waitUntil:'domcontentloaded'});
@@ -80,6 +83,12 @@ for(const iphone of [false,true])test('music is uploaded, dropped, trimmed on it
   const quarter=loud.find(p=>p.gain===.25);assert.ok(quarter,'the changed volume is used on an iPhone too: '+JSON.stringify(loud));assert.ok(quarter.heard<.6*.25,'and it is really quieter');
   }
   await page.locator('[aria-label="Sequence preview"] button[aria-label="Pause"]').click();
+
+  // Play at the end starts over: every sound is then made after the tap.
+  await page.getByLabel('Preview position').evaluate(e=>{Object.getOwnPropertyDescriptor(HTMLInputElement.prototype,'value').set.call(e,e.max);e.dispatchEvent(new Event('input',{bubbles:true}));});await page.waitForTimeout(500);
+  await page.locator('[aria-label="Sequence preview"] button[aria-label="Play"]').click();
+  await page.waitForFunction(()=>window.__made.filter(a=>!a.paused&&/api\/assets/.test(a.src)&&a.currentTime>1).length>=4,null,{timeout:20_000});
+  assert.equal(await page.getByText(/could not play/).count(),0);await page.locator('[aria-label="Sequence preview"] button[aria-label="Pause"]').click();
 
   // A slow phone draws only four pictures a second. The picture follows the sound; the sound is never pulled back to it, which is heard as stutter.
   const player=page.locator('[aria-label="Sequence preview"]'),clock=()=>page.evaluate(()=>+document.querySelector('[aria-label="Playback time"]').textContent.split(' / ')[0]);
