@@ -47,14 +47,20 @@ test('the homes the app draws are not offered to a location any more, and a proj
   const {draft,version}=await f.doc(),designs=draft.stickDesigns??{characters:[],models:[],movements:[],effects:[],approved:{}};await f.ok(`/projects/${f.id}/creative/draft`,{version,draft:{...draft,stickDesigns:{...designs,looks:{...designs.looks,['place-'+draft.environments[0].identity.id]:2}}}});
   const browser=await chromium.launch({executablePath:process.env.WANDERER_BROWSER,args:['--no-sandbox','--disable-dev-shm-usage']});t.after(()=>browser.close());
   const page=await browser.newPage({viewport:{width:390,height:844}}),errors=[];page.on('pageerror',e=>errors.push(e.message));
+  const db=new DatabaseSync(join(f.dir,'wanderer.sqlite'));for(const [i,name] of ['Harap ng asul na bahay','Asul na bahay: Sala','Asul na bahay: Kusina'].entries())db.prepare('INSERT INTO stick_library VALUES (?,?,?,?,?)').run(randomUUID(),'location',name,JSON.stringify({id:'place-'+i,name,category:'object',shapes:[{type:'rect',color:['#7fb2cf','#cf7f7f','#7fcf8a'][i],points:[-8,-1,8,8],width:.1,glow:false}],parts:[],seats:[]}),i);db.close();
   await page.goto(f.url+'/#project='+f.id,{waitUntil:'domcontentloaded'});
   await page.getByRole('navigation',{name:'Production steps'}).getByRole('button',{name:/Scene Production/}).click();
   await page.getByRole('group',{name:'How it is drawn'}).locator('select').first().selectOption('Cinematic Cartoon');
   for(let i=0;i<60&&(await f.ok(`/projects/${f.id}/sequences`)).renderingStyle!=='Cinematic Cartoon';i++)await page.waitForTimeout(250);
   await page.getByRole('group',{name:'Production workspaces'}).getByRole('button',{name:'References'}).click();
   await page.getByRole('button',{name:'Choose environment for Forest'}).click();const picker=page.getByRole('dialog',{name:'Choose environment for Forest'});
-  assert.deepEqual(await picker.getByRole('tab').allInnerTexts(),['Outside Environments','My library']);assert.equal(await picker.getByRole('button',{name:/^Use /}).count(),readyOutdoors.length);
+  assert.deepEqual(await picker.getByRole('tab').allInnerTexts(),['My library','Outside Environments']);const home=picker.getByRole('group',{name:'Views of Asul na bahay'});await home.waitFor();
   if(process.env.ACCEPT_OUT)await page.screenshot({path:process.env.ACCEPT_OUT+'/ui-homes.png'});
+  // The pictures have the shape of the video, and a saved home is one card with its views.
+  const [w,h]=(await f.ok('/state')).projects.find(p=>p.id===f.id).format.split(':').map(Number),shapes=()=>picker.locator('canvas').evaluateAll(all=>all.map(c=>c.width/c.height)),fits=async count=>{const all=await shapes();assert.equal(all.length,count);assert.ok(all.every(r=>Math.abs(r-w/h)<.01),all.join());};
+  await fits(1);
+  assert.deepEqual(await home.getByRole('button').allInnerTexts(),['Harap','Sala','Kusina']);const seen=()=>picker.locator('canvas').evaluate(c=>c.toDataURL()),front=await seen();await home.getByRole('button',{name:'Kusina'}).click();await picker.getByRole('button',{name:'Use saved Asul na bahay: Kusina'}).waitFor();assert.notEqual(await seen(),front);
+  await picker.getByRole('tab',{name:'Outside Environments'}).click();assert.equal(await picker.getByRole('button',{name:/^Use /}).count(),readyOutdoors.length);await fits(readyOutdoors.length);
   assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));await page.keyboard.press('Escape');await picker.waitFor({state:'detached'});
   const tile=page.getByRole('group',{name:'Forest',exact:true});await tile.getByText('ready-made',{exact:true}).waitFor();await tile.getByLabel('Forest reference').waitFor();
   const looks=async()=>Object.entries((await f.doc()).draft.stickDesigns.looks??{}).filter(([id])=>id.startsWith('place-')).map(([,n])=>n);for(let i=0;i<40&&!(await looks()).length;i++)await page.waitForTimeout(250);
