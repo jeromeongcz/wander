@@ -1,3 +1,10 @@
+## 2026-12-29: Palengke in 9:16 and 16:9 (merged 2026-12-29)
+
+- Saved to Assets, no code: Palengke, a public market with four views (outside, main aisle, vegetable stall, fish section), each in 9:16 and 16:9. Drawn as shapes in code after the user's pictures, which are not stored.
+- In the vegetable stall the first person is the seller behind the counter and the second is the customer in front of it.
+- Checked with preview frames in Cinematic Cartoon 3D and Storybook Cartoon 3D, with 2 or 3 people. No video was exported.
+- Not checked: night, rain and closer shots in these places.
+
 ## 2026-12-28: Four places outdoors in 9:16 and 16:9 (merged 2026-12-28)
 
 - Saved in Assets > Outside Environments, each in 9:16 and 16:9: Rice field pathway, Province terminal, Province waiting shed, City terminal. Drawn as shapes in code after the user's pictures, which are not stored.
