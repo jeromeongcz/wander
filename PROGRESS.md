@@ -1,3 +1,9 @@
+## 2026-12-28: Bahay na sawali in 9:16 and 16:9 (merged 2026-12-28)
+
+- Saved to Assets, no code: Bahay na sawali, a bamboo house with five views (outside, living room, dining room, kitchen, bedroom), each in 9:16 and 16:9. People sit on the drawn bench, chairs and porch and lie in the drawn bed.
+- Found, not changed: a plain front drawing of a place with more than about 2,000 shapes is drawn in front of the people. The five plain drawings stay below that.
+- Not checked: night and rain in these places. No video was exported.
+
 ## 2026-12-28: No automatic light ray in Storybook rooms (merged 2026-12-28)
 
 - Storybook Cartoon 3D no longer puts a ray of light in every room by day. It comes with the atmosphere "Sunrays", as in Cinematic Cartoon 3D. Night, other atmospheres and the outside look as before.
