@@ -32,7 +32,7 @@ import type { CreativeConfig } from '../shared/creative.ts';
 import { CreativePlanner } from './creative.tsx';
 import { Settings, useSettings } from './settings.tsx';
 import { AudioAssets } from './audio-assets.tsx';
-import { MediaLibrary, StickDesignLibrary } from './stick-library.tsx';
+import { MediaLibrary } from './stick-library.tsx';
 import { ProductionSettings, type ProductionSettingTab } from './production-settings.tsx';
 import { gateMessages, kinds, steps } from '../shared/model.ts';
 import type { Job, Project, Scene, State } from '../shared/model.ts';
@@ -253,7 +253,7 @@ export function Studio() {
   const [jobFilter,setJobFilter]=useState('all');
   const [setting,setSetting]=useState<'appearance'|'ai'|'transfer'|'production'>(()=>savedView().setting==='production'?'production':savedView().setting==='transfer'?'transfer':savedView().setting==='ai'?'ai':'appearance');
   const [productionSettingTab,setProductionSettingTab]=useState<ProductionSettingTab>('overview');
-  const [assetTab,setAssetTab]=useState<'artwork'|'motion-effects'|'audio'|'stick'>('artwork');
+  const [assetTab,setAssetTab]=useState<'artwork'|'motion-effects'|'audio'>('artwork');
   const [sequenceWork,setSequenceWork]=useState<Work>(null),[videoCheck,setVideoCheck]=useState<{id:string;open:'check'|'continue'}|null>(null),[checkOpen,setCheckOpen]=useState<''|'check'|'continue'>('');
   const [pending,setPending]=useState('');
   const [error,setError]=useState('');
@@ -550,8 +550,7 @@ export function Studio() {
         <button type="button" role="tab" aria-selected={assetTab==='artwork'} onClick={()=>setAssetTab('artwork')}>Artwork &amp; Media</button>
         <button type="button" role="tab" aria-selected={assetTab==='motion-effects'} onClick={()=>setAssetTab('motion-effects')}>Motion &amp; Effects</button>
         <button type="button" role="tab" aria-selected={assetTab==='audio'} onClick={()=>setAssetTab('audio')}>Audio</button>
-        <button type="button" role="tab" aria-selected={assetTab==='stick'} onClick={()=>setAssetTab('stick')}>Stickman Designs</button>
-      </div>{assetTab==='stick'?<StickDesignLibrary projects={state.projects}/>:assetTab==='audio'?<AudioAssets jobs={state.jobs} onChange={()=>refresh.current()} onSetup={()=>{goto('Settings');setSetting('production');setProductionSettingTab('voice');}} onNarrate={()=>goto('Audio Production')}/>:assetTab==='artwork'?<MediaLibrary projects={state.projects} artwork={<ArtworkLibrary entries={state.library} refresh={()=>refresh.current()} onDelete={entry=>setDeleteTarget({type:'asset',id:entry.asset_id,name:entry.title})}/>}/>:<MotionEffectLibrary/>}</section>}
+      </div>{assetTab==='audio'?<AudioAssets jobs={state.jobs} onChange={()=>refresh.current()} onSetup={()=>{goto('Settings');setSetting('production');setProductionSettingTab('voice');}} onNarrate={()=>goto('Audio Production')}/>:assetTab==='artwork'?<MediaLibrary projects={state.projects} artwork={<ArtworkLibrary entries={state.library} refresh={()=>refresh.current()} onDelete={entry=>setDeleteTarget({type:'asset',id:entry.asset_id,name:entry.title})}/>}/>:<MotionEffectLibrary/>}</section>}
       {page==='Audio Production'&&<Suspense fallback={panelLoading}><AudioProduction jobs={state.jobs} projects={state.projects}/></Suspense>}
       {page==='Socials'&&<Suspense fallback={panelLoading}><Socials fb={state.facebook} limits={state.aiLimits} online={online}/></Suspense>}
       {page==='Series'&&<Suspense fallback={panelLoading}><SeriesStudio shows={state.series} projects={state.projects} library={state.library}

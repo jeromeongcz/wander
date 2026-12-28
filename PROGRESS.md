@@ -1,3 +1,10 @@
+## 2026-12-29: No Stickman Designs tab in Assets (merged 2026-12-29)
+
+- Assets has three tabs now: Artwork & Media, Motion & Effects, Audio. The saved places and objects were in Stickman Designs too; they stay in Houses & Interiors, Outside Environments and Objects.
+- Delete moved from that tab to the card of every saved place and object. It deletes the view that is shown, after a question; projects keep their copies. What the app draws itself cannot be deleted.
+- A character or an effect saved to the library is not listed in Assets any more (there are none now). References still offers saved ones.
+- Checked: the browser test of Assets with a new check of Delete, related tests and types. No video was exported.
+
 ## 2026-12-29: Palengke in 9:16 and 16:9 (merged 2026-12-29)
 
 - Saved to Assets, no code: Palengke, a public market with four views (outside, main aisle, vegetable stall, fish section), each in 9:16 and 16:9. Drawn as shapes in code after the user's pictures, which are not stored.

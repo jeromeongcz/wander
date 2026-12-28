@@ -60,7 +60,7 @@ export function MediaLibrary({projects,artwork}:{projects:{id:string;title:strin
   // Only the row moves to the chosen hairstyle: the popup itself opens at the top, on the person.
   useEffect(()=>{const chosen=open&&document.querySelector<HTMLElement>('.person-hair [aria-pressed=true]'),row=chosen?.parentElement;if(row)row.scrollLeft+=chosen.getBoundingClientRect().left-row.getBoundingClientRect().left-(row.clientWidth-chosen.offsetWidth)/2;},[!!open]);
   useEffect(()=>{if(open?.asked||home?.asked)document.querySelector('.person-popup label')?.scrollIntoView({block:'center'});},[open?.asked,home?.asked]);
-  const run=(label:string,work:()=>Promise<void>)=>runLifecycle({begin:()=>{setBusy(label);setError('');setDone('');},fail:setError,end:()=>setBusy('')},work,'It could not be added to the project.');
+  const run=(label:string,work:()=>Promise<void>,failed='It could not be added to the project.')=>runLifecycle({begin:()=>{setBusy(label);setError('');setDone('');},fail:setError,end:()=>setBusy('')},work,failed);
   const read=async(id:string)=>{const found=(await request<{creative:Record<string,Creative>}>('/state?project='+id)).creative[id]??null;setCreative(found);return found;};
   const choose=(id:string)=>{setProjectId(id);setCreative(null);setTargets({});setDone('');if(id)void run('Reading the project',async()=>{const used=(await read(id))?.config.renderingStyle;if(used&&styles.includes(used)&&!open&&!home)setArtStyle(used);});};
   const kind=tab==='Characters'?'character':tab==='Atmosphere'?'scene':tab==='Objects'?'object':'location',draft=creative?.draft,own=creative?.config.renderingStyle??'';
@@ -100,6 +100,8 @@ export function MediaLibrary({projects,artwork}:{projects:{id:string;title:strin
     setDone(`${name}, ${dayTimeName(hour).toLowerCase()}, is now the atmosphere of scene ${target!.name} Its shots need approval again.`);
   });
   const action=(name:string,use:()=>void)=><button type="button" className="primary" aria-label={'Use '+name} disabled={!ready} onClick={use}>{kind==='scene'?'Use in scene':'Add to project'}</button>;
+  // Only what was saved can be deleted; what the app draws itself stays.
+  const remove=(item:LibraryDesign)=>!item.id.startsWith('ready:')&&<button type="button" className="subtle" aria-label={'Delete '+item.name} disabled={!!busy} onClick={()=>{if(window.confirm(`Delete “${item.name}” from Assets? Projects keep their copies.`))void run('Deleting '+item.name,async()=>{await request('/stick-library/'+item.id,undefined,'DELETE');setSaved(await request<LibraryDesign[]>('/stick-library'));setDone(item.name+' is deleted from Assets.');},'It could not be deleted.');}}><Trash2 size={14}/> Delete</button>;
   const picture=(name:string,n:number,setting?:{environment:string;effect?:string;time?:string})=><Enlarge name={name}>{large=><StickPreview kind="place" designs={{...empty,looks:{sample:n}}} id="sample" style={artStyle} label={name} width={large?wide:half} format={ratio} fit={large} setting={setting}/>}</Enlarge>;
   const groups=choices(artStyle,false),people=groups.find(g=>g.title===group)??groups[0]!;
   const word=kind==='character'?'character':kind==='scene'?'scene':kind==='object'?'object':'location';
@@ -152,11 +154,11 @@ export function MediaLibrary({projects,artwork}:{projects:{id:string;title:strin
   // On a video call are the people of the chosen project.
   const callers=draft?.characters.length?{...(draft.stickDesigns??empty),cast:draft.characters.map(c=>c.identity?.id),hints:castHints(draft.characters),people:peopleOf(artStyle,draft.characters)}:isBook(artStyle)?bookCall:sampleCall;
   const savedPicture=(item:LibraryDesign,{name,kind,design}=item)=><Enlarge name={name}>{large=><StickPreview kind={kind==='location'?'place':'object'} designs={savedDesigns(item)} id={design.id} style={artStyle} label={name} width={large?wide:half} format={ratio} fit={large}/>}</Enlarge>;
-  const savedCard=(item:LibraryDesign)=><section className="media-card" key={item.id} aria-label={item.name}>{savedPicture(item)}<strong>{item.name}</strong>{action(item.name,()=>giveSaved(item))}</section>;
+  const savedCard=(item:LibraryDesign)=><section className="media-card" key={item.id} aria-label={item.name}>{savedPicture(item)}<strong>{item.name}</strong>{action(item.name,()=>giveSaved(item))}{remove(item)}</section>;
   const objectCard=(item:LibraryDesign)=>{
     const {name,design}=item,turns=turnsOf(design as {sides?:Record<string,object>}),side=turned[item.id]??(turns===phoneTurns?'Front':'Right side'),shown=turns===phoneTurns?{...callers,...savedDesigns(item),characters:(callers as {characters?:never[]}).characters??[]}:savedDesigns(item);
     const pick=turns&&<div className="media-views" role="group" aria-label={'Sides of '+name}>{Object.keys(turns).map(s=><button type="button" key={s} aria-pressed={s===side} onClick={()=>setTurned({...turned,[item.id]:s})}>{s}</button>)}</div>;
-    return <section className="media-card" key={item.id} aria-label={name}><Enlarge name={name}>{large=><><StickPreview kind="object" designs={shown} id={design.id} style={artStyle} label={turns?name+', '+side.toLowerCase():name} width={large?1280:640} format="16:9" fit={large} turn={turns?.[side]}/>{large&&pick}</>}</Enlarge><strong>{name}</strong>{pick}{action(name,()=>giveSaved(item))}</section>;
+    return <section className="media-card" key={item.id} aria-label={name}><Enlarge name={name}>{large=><><StickPreview kind="object" designs={shown} id={design.id} style={artStyle} label={turns?name+', '+side.toLowerCase():name} width={large?1280:640} format="16:9" fit={large} turn={turns?.[side]}/>{large&&pick}</>}</Enlarge><strong>{name}</strong>{pick}{action(name,()=>giveSaved(item))}{remove(item)}</section>;
   };
   const shapes=pills('Video shape',(['9:16','16:9'] as const).map(name=>[name,name===ratio,()=>setPlaceRatio(name)]));
   const {homes,outdoors}=savedPlaces(saved??[]),objects=[...(saved??[]).filter(i=>i.kind==='object'),...appThings];
@@ -164,7 +166,7 @@ export function MediaLibrary({projects,artwork}:{projects:{id:string;title:strin
   return <div className="media-library">
     {tabs([...mediaTabs],tab,name=>{setTab(name as typeof tab);setDone('');setError('');},'Artwork and media')}
     {tab==='Artwork Designs'?artwork:<>
-      <p className="muted">{{Characters:'People the app draws. Skin and clothes stay as the story describes them; the choice sets the hair and the face, or only the shape of the head. Storybook and Cinematic characters bring their own age and clothes.','Houses & Interiors':'The homes and buildings you saved. Each view is added on its own, to its own location. Delete them under Stickman Designs.','Outside Environments':'Places outdoors. They follow the hour and the weather of each shot.',Objects:'Things saved from your projects, and things the app draws itself. Delete saved ones under Stickman Designs.',Atmosphere:'Weather and light over a scene. Choose the hour, then use it for every shot of a scene.'}[tab]} No AI request is needed.</p>
+      <p className="muted">{{Characters:'People the app draws. Skin and clothes stay as the story describes them; the choice sets the hair and the face, or only the shape of the head. Storybook and Cinematic characters bring their own age and clothes.','Houses & Interiors':'The homes and buildings you saved. Each view is added and deleted on its own.','Outside Environments':'Places outdoors. They follow the hour and the weather of each shot.',Objects:'Things saved from your projects, and things the app draws itself.',Atmosphere:'Weather and light over a scene. Choose the hour, then use it for every shot of a scene.'}[tab]} No AI request is needed.</p>
       <div className="media-bar">
         <label>Art style<select value={artStyle} onChange={e=>setArtStyle(e.target.value)}>{styles.map(name=><option key={name}>{name}</option>)}</select></label>
         {choosers}
@@ -174,47 +176,11 @@ export function MediaLibrary({projects,artwork}:{projects:{id:string;title:strin
       {tab==='Characters'&&<>{groups.length>1&&tabs(groups.map(g=>g.title),people.title,setGroup,'Kinds of characters')}
         <div className="media-grid people">{people.looks.map(look=><section className="media-card" key={look.name} aria-label={look.name}><button type="button" className="ref-zoom" aria-label={'Enlarge '+look.name} onClick={()=>{setDone('');setError('');setOpen({...look,side:'Front',hair:look.n});}}><Person n={look.n} head={look.head} sheet={people.title} framing={heads||ofBook(people.title)?undefined:'full'} label={look.name} style={artStyle}/></button><strong>{look.name}</strong>{action(look.name,()=>look.head!==undefined?shape(look.name,look.head):give(look.name,look.n))}</section>)}</div>{open&&popup()}</>}
       {tab==='Houses & Interiors'&&(saved&&!homes.length?<p className="vi-empty">Nothing saved yet. Use “Save to library” on a home or a room in Visual Identity.</p>:<div className={grid}>{homes.map(home=>{const n=views[home.name]??0,{item}=home.views[n]??home.views[0]!;return <section className="media-card" key={home.views[0]!.item.id} aria-label={home.name}><button type="button" className="ref-zoom" aria-label={'Enlarge '+item.name} onClick={()=>{setDone('');setError('');setHome({name:home.name,effect:'none'});}}><StickPreview kind="place" designs={savedDesigns(item)} id={item.design.id} style={artStyle} label={item.name} width={half} format={ratio}/></button><strong>{home.name}</strong>
-        {home.views.length>1&&<div className="media-views" role="group" aria-label={'Views of '+home.name}>{home.views.map(({label,item:view},i)=><button type="button" key={view.id} aria-pressed={view===item} onClick={()=>setViews({...views,[home.name]:i})}>{label}</button>)}</div>}{action(item.name,()=>giveSaved(item))}</section>;})}</div>)}{home&&homePopup()}
+        {home.views.length>1&&<div className="media-views" role="group" aria-label={'Views of '+home.name}>{home.views.map(({label,item:view},i)=><button type="button" key={view.id} aria-pressed={view===item} onClick={()=>setViews({...views,[home.name]:i})}>{label}</button>)}</div>}{action(item.name,()=>giveSaved(item))}{remove(item)}</section>;})}</div>)}{home&&homePopup()}
       {tab==='Objects'&&<div className="media-grid">{objects.map(objectCard)}</div>}
       {tab==='Outside Environments'&&<div className={grid}>{outdoors.map(savedCard)}{readyOutdoors.map(n=>{const {name}=readyPlaces[n]!;return <section className="media-card" key={name} aria-label={name}>{picture(name,n)}<strong>{name}</strong>{action(name,()=>give(name,n))}</section>;})}</div>}
       {tab==='Atmosphere'&&<>{tabs(dayTimes.map(dayTimeName),dayTimeName(hour),name=>setHour(dayTimes.find(t=>dayTimeName(t)===name)!),'Time of day')}
         <div className="media-grid">{['none',...effectKinds].map(effect=>{const name=effect==='none'?'Clear':title(effect);return <section className="media-card" key={effect} aria-label={name}>{picture(name,readyOutdoors[0]!,{environment:'village',effect,time:hour})}<strong>{name}</strong>{action(name,()=>air(effect,name))}</section>;})}</div></>}
     </>}
-  </div>;
-}
-
-export function StickDesignLibrary({projects}:{projects:{id:string;title:string}[]}){
-  const [items,setItems]=useState<LibraryDesign[]|null>(null),[busy,setBusy]=useState(''),[error,setError]=useState(''),[done,setDone]=useState('');
-  const [projectId,setProjectId]=useState(''),[creative,setCreative]=useState<Creative|null>(null),[targets,setTargets]=useState<Record<string,string>>({});
-  const run=(label:string,work:()=>Promise<void>)=>runLifecycle({begin:()=>{setBusy(label);setError('');setDone('');},fail:setError,end:()=>setBusy('')},work,'The design library action failed.');
-  const load=async()=>setItems(await request<LibraryDesign[]>('/stick-library'));
-  const choose=(id:string)=>{
-    setProjectId(id);setCreative(null);
-    if(id)void run('Reading the project',async()=>setCreative((await request<{creative:Record<string,Creative>}>('/state?project='+id)).creative[id]??null));
-  };
-  useEffect(()=>{void run('Loading stickman designs',load);},[]);
-  return <div className="form media-library">
-    <p className="muted">Characters, objects, places and effects saved from your projects. A project gets its own copy, which needs approval there.</p>
-    <label>Add to project<select value={projectId} onChange={e=>choose(e.target.value)}><option value="">Choose a project</option>{projects.map(p=><option key={p.id} value={p.id}>{p.title}</option>)}</select></label>
-    {busy&&<Progress label={busy}/>}
-    {error&&<p className="message" role="alert">{error}</p>}
-    {done&&<p className="message" role="status">{done}</p>}
-    {items&&!items.length&&<p className="vi-empty">Nothing saved yet. Use “Save to library” on a reference in Visual Identity.</p>}
-    <div className="vi-grid">{items?.map(item=>{
-      const choices=targetsOf(item.kind,creative?.draft??null),target=targets[item.id]??'';
-      const designs={characters:item.kind==='character'?[item.design]:[],models:item.kind==='object'||item.kind==='location'?[item.design]:[],effects:item.kind==='effect'?[item.design]:[],movements:[],approved:{}};
-      return <div className="vi-card" key={item.id}><strong>{item.name}</strong> <span className="chip">{item.kind}</span>
-        <Enlarge name={item.name}>{large=><StickPreview kind={item.kind==='location'?'place':item.kind} designs={designs} id={item.design.id} style={cinematic} label={item.name} {...large&&{width:1280,fit:true}}/>}</Enlarge>
-        {creative?.draft&&item.kind!=='effect'&&<label>Give this look to<select value={target} onChange={e=>setTargets({...targets,[item.id]:e.target.value})}><option value="">Choose one</option>{choices.map(c=><option key={c.id} value={c.id}>{c.name}</option>)}</select></label>}
-        <div className="vi-controls">
-          <button type="button" className="primary" disabled={!!busy||!creative?.draft||(item.kind!=='effect'&&!target)} onClick={()=>void run('Adding '+item.name,async()=>{
-            await request(`/stick-library/${item.id}/use`,{projectId,targetId:target||undefined,version:creative!.version});
-            setCreative((await request<{creative:Record<string,Creative>}>('/state?project='+projectId)).creative[projectId]??null);
-            setDone(item.name+' added. Approve it in Visual Identity.');
-          })}>Add to project</button>
-          <button type="button" className="subtle" disabled={!!busy} onClick={()=>{if(window.confirm(`Delete “${item.name}” from the design library? Projects keep their copies.`))void run('Deleting '+item.name,async()=>{await request('/stick-library/'+item.id,undefined,'DELETE');await load();});}}><Trash2 size={14}/> Delete</button>
-        </div>
-      </div>;
-    })}</div>
   </div>;
 }
