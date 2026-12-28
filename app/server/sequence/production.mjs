@@ -269,6 +269,8 @@ export function createSequenceProduction({store,creative,imagegen,publish,media,
     );
     CREATE INDEX IF NOT EXISTS seq_image_candidates ON imagegen_results(project_id,json_extract(meta,'$.sequenceKey')) WHERE state!='discarded';
   `);
+  // What nobody has recorded for yet gets the present default narrator, a man.
+  run(`UPDATE sequence_default_engine SET kind='edge-cast-man' WHERE kind='edge-cast' AND project_id NOT IN (SELECT project_id FROM sequence_audio UNION SELECT project_id FROM sequence_audio_pending)`);
   // Additive: the approved composition keeps a snapshot of its shots. Approvals made before this column exist fall back to the current shots.
   if(!all('PRAGMA table_info(sequence_compose_approvals)').some(column=>column.name==='snapshot'))store.exec('ALTER TABLE sequence_compose_approvals ADD COLUMN snapshot TEXT');
   // Additive and idempotent for databases created before cue fades.
@@ -1797,7 +1799,7 @@ export function createSequenceProduction({store,creative,imagegen,publish,media,
   /** Edge online voices are the default for a project that has no recordings yet; a project that already has some keeps the voice they were made with. Decided once and remembered. */
   function defaultEngine(id){
     let kind=get('SELECT kind FROM sequence_default_engine WHERE project_id=?',id)?.kind;
-    if(!kind){kind=get('SELECT 1 AS found FROM sequence_audio WHERE project_id=?',id)?'local':'edge-cast';run('INSERT INTO sequence_default_engine VALUES (?,?) ON CONFLICT(project_id) DO NOTHING',id,kind);}
+    if(!kind){kind=get('SELECT 1 AS found FROM sequence_audio WHERE project_id=?',id)?'local':'edge-cast-man';run('INSERT INTO sequence_default_engine VALUES (?,?) ON CONFLICT(project_id) DO NOTHING',id,kind);}
     return kind;
   }
   const usesEdge=id=>defaultEngine(id).startsWith('edge');
@@ -1805,11 +1807,13 @@ export function createSequenceProduction({store,creative,imagegen,publish,media,
   function defaultVoice(id,loaded,identity){
     if(!loaded||!onlineVoicesEnabled()||!usesEdge(id))return localVoices[0];
     // Projects started since voices were told apart: everyone sounds different, and a story told by one of its characters is told in that voice.
-    if(defaultEngine(id)==='edge-cast'){
+    if(defaultEngine(id).startsWith('edge-cast')){
       const cast=castVoices(id,loaded),teller=identity===narrationVoiceKey&&storyteller(loaded.draft);
       const voice=cast.get(teller?teller.identity.id:identity);if(voice)return voice;
     }
-    const gender=identity===narrationVoiceKey?narratorOf(loaded.draft).gender:characterGender(loaded.draft.characters?.find(c=>c.identity?.id===identity||c.id===identity));
+    // A narrator the story does not describe is a man; projects with older recordings keep the woman they started with.
+    const told=narratorOf(loaded.draft),man=defaultEngine(id)==='edge-cast-man'&&told.ageGroup!=='child'?'male':null;
+    const gender=identity===narrationVoiceKey?told.gender??man:characterGender(loaded.draft.characters?.find(c=>c.identity?.id===identity||c.id===identity));
     return defaultEdgeVoice(loaded.config.language,gender)??localVoices[0];
   }
   /** One voice per character: the chosen one, else the next of their gender in cast order. Choosing a voice for one person never moves another's. */
@@ -1856,7 +1860,7 @@ export function createSequenceProduction({store,creative,imagegen,publish,media,
    */
   function autoNarrator(id,loaded){
     if(!voices?.offered||get('SELECT 1 AS found FROM sequence_voices WHERE project_id=? AND identity=?',id,narrationVoiceKey))return;
-    if(defaultEngine(id)==='edge-cast'&&storyteller(loaded.draft))return;
+    if(defaultEngine(id).startsWith('edge-cast')&&storyteller(loaded.draft))return;
     const narrator=narratorOf(loaded.draft);
     if(!narrator.gender&&!narrator.ageGroup)return;
     if(!loaded.shots.some(q=>q.sequences.some(s=>s.method==='audio'&&s.kind==='narration'))||get('SELECT 1 AS found FROM sequence_audio WHERE project_id=?',id))return;

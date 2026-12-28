@@ -44,7 +44,8 @@ function lightning({x,y,width,height},u,color,sky){
 }
 export function effectNodes(design,t,view){
   // `sky` is how far back the sky effects stand, so buildings cover them.
-  const {kind,color,size,speed,opacity}=design,{x,y,width,height,sky=.06}=view,unit=['leaves','petals','confetti','fireflies','dust','stars','fireworks'].includes(kind)?(width+height)/14:height/7;
+  // `from`: the pots, pans or stove that smoke, with how large somebody beside them is.
+  const {kind,color,size,speed,opacity}=design,{x,y,width,height,sky=.06,from}=view,unit=['leaves','petals','confetti','fireflies','dust','stars','fireworks'].includes(kind)?(width+height)/14:height/7;
   const count=Math.round(kinds[kind].count*design.density),radians=design.angle*Math.PI/180,dx=Math.cos(radians),dy=Math.sin(radians);
   const left=x-width/2,bottom=y-height/2,span=Math.hypot(width,height),nodes=[];
   // Every cycle is a whole fraction of 8s at speed 1, so the whole effect loops.
@@ -99,6 +100,7 @@ export function effectNodes(design,t,view){
       else if(u<.8){const v=(u-.22)/.58,out=(1-(1-v)**3)*1.05*unit*size*vary;
         for(let k=0;k<22;k++){const a=k/22*turn+i,q=out*(k%2?1:.62),long=.2*unit*size*(1-v)+r;shape(px+Math.cos(a)*q,py+Math.sin(a)*q-v*v*.35*unit,[[-long,-r*.35],[0,-r],[r*1.4,0],[0,r],[-long,r*.35]],a,k%2?tint(i):tint(i+1),opacity*(1-v)**.7,sky);}}
     }else if(kind==='water')oval(sideways(i,1+i%2),bottom+height*noise(i,4)*.23+Math.sin((cycle(i,3))*Math.PI*2)*.04*unit,.28*unit*size*vary,.025*unit*size,opacity);
+    else if(kind==='smoke'&&from?.length){const u=cycle(i,2),{x:px,y:py,k}=from[i%from.length];oval(px+((noise(i,2)-.5)*(.5+u)+u*u*1.1)*k,py+dy*u*4*k,(.12+u*.55)*k*size*vary,(.12+u*.55)*k*size*vary,opacity*Math.min(1,u*8)*(1-u)*.7);}
     else if(kind==='smoke'){const u=cycle(i,2),r=(.15+u*.6)*unit*size*vary;oval(x+(noise(i,2)-.5)*width*.35+dx*u*height*.7,bottom+height*.12+dy*u*height*.75,r,r,opacity*(1-u))}
     else if(kind==='embers'){const u=cycle(i,2+i%3),r=.025*unit*size*vary;oval(left+noise(i,2)*width+dx*u*height*.6+Math.sin((u*3+noise(i,4))*Math.PI*2)*.12*unit,bottom+dy*u*height*.8,r,r,opacity*(1-u))}
     else{

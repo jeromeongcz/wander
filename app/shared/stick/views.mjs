@@ -2,6 +2,7 @@
  * Units: the picture is 10 tall and 10 × aspect wide, y goes up, x 0 is its middle, y 0 its lower edge. */
 import {boxOf} from './dressing.mjs';
 import {spaced} from './placement.mjs';
+import {handKinds} from './hands.mjs';
 import {depthAt,layout3d} from '../stick3d/layout.mjs';
 import {faces,usable,useFor,useOf} from './furnish.mjs';
 import {withChairs} from './side-chairs.mjs';
@@ -70,9 +71,29 @@ export function viewOf(stage,designs){
 /** The view with people as large as its seats ask for: the same everywhere in it, sitting or standing. */
 const sizes=new WeakMap();
 export function fitted(view){
-  const size=useOf(view).people?.size;if(!size||size===view.people)return view;
-  if(!sizes.has(view))sizes.set(view,{...view,people:size,use:useOf(view)});return sizes.get(view);
+  if(sizes.has(view))return sizes.get(view);
+  const size=useOf(view).people?.size??view.people,items=view.items.map(grounded),own=size===view.people&&items.every((i,n)=>i===view.items[n]);
+  sizes.set(view,own?view:{...view,people:size,items,use:useOf(view)});return sizes.get(view);
 }
+/** A table stands where its legs do. One that was planned well behind them would show people in front of its top, as if they stood on it. */
+function grounded(item){
+  if(!item.top||!(item.base>-Infinity))return item;
+  const boxes=item.shapes.map(boxOf),wide=boxes.reduce((a,b)=>(b[2]-b[0])*(b[3]-b[1])>(a[2]-a[0])*(a[3]-a[1])?b:a);
+  const feet=item.shapes.flatMap(({type,points:p},i)=>{const [x1,y1,x2,y2]=boxes[i];return ['rect','line'].includes(type)&&p.length===4&&y2-y1>.4&&x2-x1<.3*(y2-y1)&&y1<wide[1]?[y1]:[];}),far=Math.max(...feet);
+  return feet.length>1&&item.base-far>.3?{...item,base:far}:item;
+}
+/** How high hands work, for a person of size 1: as high as the app's own table. */
+const HANDS=1.4;
+/** The table in the room that hands can work on (not a low one for coffee, nor one nearer the camera than people belong), and how far from the camera whoever works there stands: right behind it, where its top is as high as their hands need. */
+export function worktop(view){
+  for(const item of view.items.filter(i=>i.top).sort((a,b)=>a.base-b.base)){
+    const [lo,hi,at]=item.top,y=item.base+.04,k=sizeAt(view,y),rise=y+HANDS*k-at;
+    if(hi-lo>.8*k&&Math.abs(floorAt(view,y).y-y)<.01&&rise>-.1*k&&rise<.6*k&&!(view.spots?.length&&k>1.1*Math.max(...view.spots.map(s=>sizeAt(view,s.y)))))return {item,lo,hi,y};
+  }
+  return null;
+}
+/** Who works with a thing on a table while they stand. */
+const worksAt=(stage,id)=>(stage.actions??[]).some(a=>a.subject===id&&handKinds.includes(a.kind)&&(stage.props??[]).some(p=>p.model===a.object&&!p.holder));
 export const around=item=>{const b=item.shapes.map(boxOf);return [0,1,2,3].map(i=>Math[i<2?'min':'max'](...b.map(x=>x[i])));};
 
 /** How large one stage unit is for somebody whose feet are at this height of the picture. */
@@ -133,6 +154,14 @@ export function standsOf(stage,view,seconds=0){
   if(stage.matchView?.follow&&!used.length)lineUp(view,standing,out);
   else seat(standing,used.length&&standing.length>clear.length?roomFor(view,standing.length,named,used):named.sort((a,b)=>hides(a)-hides(b)));
   for(const p of people)if(saved[p.id]){const {x,y}=saved[p.id],chair=p.sits&&chairs.some(s=>Math.hypot(s.x-x,s.y-y)<.6);out.set(p.id,{x,y,from:p.from,...(chair?{seated:true}:{})});}
+  const table=stage.matchView?.follow&&worktop(view);
+  const beside=table?people.filter(p=>!saved[p.id]&&!out.get(p.id).seated).sort((a,b)=>out.get(a.id).x-out.get(b.id).x):[];
+  if(beside.some(p=>worksAt(stage,p.id))){
+    const k=sizeAt(view,table.y),to=beside.map(p=>worksAt(stage,p.id)?{...out.get(p.id),x:Math.min(table.hi,Math.max(table.lo,out.get(p.id).x)),y:table.y,works:true}:{...out.get(p.id),y:Math.max(out.get(p.id).y,table.y+.1)});
+    // Too close together, they share the length of the table.
+    if(to.some((q,i)=>i&&q.x-to[i-1].x<1.05*k))to.forEach((q,i)=>{q.x=table.lo+(table.hi-table.lo)*(to.length>1?i/(to.length-1):.5);});
+    beside.forEach((p,i)=>out.set(p.id,to[i]));
+  }
   // Whoever comes nearer or walks away is as far as their place says while they stay there.
   if(stage.matchView?.follow)for(const a of actors)if(out.has(a.id)&&!saved[a.id]&&!visits.has(a.id))out.get(a.id).since=rest(a)[2];
   return out;

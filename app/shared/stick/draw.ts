@@ -29,10 +29,10 @@ function scene(ctx:CanvasRenderingContext2D,w:number,h:number,stick:StickData,se
   if(!matched&&worldOf(stick.world3d)){drawWorld(ctx,w,h,stick,seconds,time,camera);return;}
   const ready=readyPlaceOf(stick.stage.place as string|undefined,stick.designs,stick.stage.homeView as string|undefined)!==undefined;
   stick={...stick,stage:withReadyPlace(stick.stage,stick.designs)};
-  const {view,nodes}=buildStage(stick.stage,stick.designs,stick.style,time,seconds,stick.speech,w,h);
+  const {view,nodes,steam}=buildStage(stick.stage,stick.designs,stick.style,time,seconds,stick.speech,w,h);
   const framed=framedView(view,camera,time,w,h);
   const effect=effectFor(stick.stage.effect,stick.designs);
-  const air=(at:number,change={})=>effect?effectNodes({...effect,...change},at,{...(ready||isFine(stick.style)?{sky:-1.9535}:{}),x:framed.x,y:framed.y,width:w/framed.zoom,height:h/framed.zoom}):[],
+  const air=(at:number,change={})=>effect?effectNodes({...effect,...change},at,{...(ready||isFine(stick.style)?{sky:-1.9535}:{}),x:framed.x,y:framed.y,width:w/framed.zoom,height:h/framed.zoom,from:steam}):[],
     // In front of a home smoke and fog are thicker and lighter, and come twice, two seconds apart, so there is always some on its way.
     thick=matched&&({smoke:{opacity:.6,color:'#cfd4d8'},fog:{opacity:.32,color:'#f2f5f4'}} as Record<string,object>)[effect?.kind??''],
     front=thick?[...air(time,thick),...air(time+2,thick)]:air(time),
