@@ -1,3 +1,10 @@
+## 2026-12-28: Sun rays only when chosen, a Karinderya in 16:9 (merged 2026-12-28)
+
+- Cinematic Cartoon 3D no longer puts beams of sunlight in every room by day. They come with the atmosphere "Sunrays", in Assets, in References and in a shot. Other atmospheres and the outside look as before.
+- This also changes rooms in projects that exist: a shot shows beams again when its atmosphere is set to Sunrays.
+- Approved for Assets: the three saved Karinderya places also in 16:9. Their 9:16 drawings stay as they are.
+- Not checked: no video was exported.
+
 ## 2026-12-28: A hospital in 9:16 and 16:9 (merged 2026-12-28)
 
 - A saved place can hold a drawing for tall videos and one for wide videos. Every video uses the one that fits its shape: when shots are planned, when a shot follows the place, in "Match reference view", in Check video and in Adjust. Places with one drawing work as before.
