@@ -1,6 +1,6 @@
 /** One frame of a stage-drawn shot on the 2D canvas preview and export share: scene, weather, paper and shade. */
 import {buildStage,isPainted,modelView} from './build.mjs';
-import {isFine} from './treatment.mjs';
+import {isBook,isFine} from './treatment.mjs';
 import {cinema3d,cinemaLight,distance} from './cinema-look.mjs';
 import {renderNodes,type View} from './render.ts';
 import {paintNodes} from './paint.mjs';
@@ -46,7 +46,7 @@ function scene(ctx:CanvasRenderingContext2D,w:number,h:number,stick:StickData,se
     // A candle or a failing lamp: the room breathes between light and dark.
     if(fine&&stick.stage.effect==='flicker'){ctx.save();ctx.globalAlpha=.2+.05*Math.sin(time*7)+.04*Math.sin(time*17);ctx.fillStyle='#140a22';ctx.fillRect(0,0,w,h);ctx.restore();}
     if(cinema){cinemaLight(ctx,w,h,{time:night?'night':kind==='lit'?'day':stick.stage.time,grey:!!matched&&['rain','storm','snow','fog'].includes(effect?.kind??'')});return;}
-    storyLight(ctx,w,h,{inside,time:kind==='lit'?'day':stick.stage.time,t:stick.stage.life==='still'?0:time,grey:!!matched&&['rain','storm','snow','fog'].includes(effect?.kind??'')});return;}
+    storyLight(ctx,w,h,{inside,beam:beams||!isBook(stick.style),time:kind==='lit'?'day':stick.stage.time,t:stick.stage.life==='still'?0:time,grey:!!matched&&['rain','storm','snow','fog'].includes(effect?.kind??'')});return;}
   // Weather stays outside a home the app draws; the flat renderer does not know its drawings.
   if(ready)paintNodes(ctx,w,h,framed,[...nodes,...(inside&&effect&&outsideOnly.includes(effect.kind)?[]:over)],false);
   else renderNodes(ctx,w,h,framed,[...nodes,...over]);
