@@ -1,3 +1,11 @@
+## 2026-12-28: Four places outdoors in 9:16 and 16:9 (merged 2026-12-28)
+
+- Saved in Assets > Outside Environments, each in 9:16 and 16:9: Rice field pathway, Province terminal, Province waiting shed, City terminal. Drawn as shapes in code after the user's pictures, which are not stored.
+- People sit on the drawn benches: up to 4 in the province terminal (3 in 9:16), 3 in the waiting shed, 2 on each of the two benches in the city terminal.
+- The province terminal also has a parked motorcycle, which is not in the picture; the user asked for tricycles and motorcycles.
+- A place with "waiting shed" in its name now counts as outdoors. Before, it was listed under Houses & Interiors and lit like a room.
+- Checked with preview frames in Cinematic Cartoon 3D and Storybook Cartoon 3D. No video was exported.
+
 ## 2026-12-28: Bahay na sawali in 9:16 and 16:9 (merged 2026-12-28)
 
 - Saved to Assets, no code: Bahay na sawali, a bamboo house with five views (outside, living room, dining room, kitchen, bedroom), each in 9:16 and 16:9. People sit on the drawn bench, chairs and porch and lie in the drawn bed.
