@@ -8,6 +8,7 @@ import {around,cutOff,describeView,fitted,followView,frameOf,ofShape,pastSides,s
 import {validateStage} from '../app/shared/stick/stage.mjs';
 import {buildStage} from '../app/shared/stick/build.mjs';
 import {flatten} from '../app/shared/stick/paint.mjs';
+import {decodePng} from '../app/server/images/codec.mjs';
 import {effectFor,effectNodes} from '../app/shared/stick/effects.mjs';
 import {applyFix,viewFindings} from '../app/shared/video-check.ts';
 import {approveNarrative,compileNarrative,compileScene,plannedShotRefinement,scenePlanningPrompt,scenePlanningSchema} from '../app/server/creative/staged.mjs';
@@ -219,4 +220,12 @@ test('who cooks stands behind the room’s own table and works on it, and the sm
   assert.equal(steam.length,1);assert.ok(Math.abs(steam[0].x-stands.get('a').x)<.4&&steam[0].y>2.9,JSON.stringify(steam));
   const smoke=effectNodes(effectFor('smoke',own),3,{x:0,y:4,width:4,height:8,from:steam});
   assert.ok(smoke.length>5&&smoke.every(n=>n.y>=steam[0].y),'no smoke below the pot');
+});
+test('beams of light fall into a room only with the Sunrays atmosphere',async()=>{
+  const wall={id:'w',name:'Room',aspect:16/9,eye:5,people:1,middle:0,walls:[{side:'back',x1:-9,x2:9,foot:[.2,.2],top:[9.9,9.9],color:'#a09080'}],items:[{id:'plain',name:'Wall',kind:'decor',on:'back',shapes:[{type:'rect',color:'#a09080',points:[-9,-6,9,16],plain:true}]}],spots:[]};
+  const own=cleanDesigns({models:[{...flat,views:[wall]}]}),spec=effect=>({shot:{id:'s',seconds:4,start:0,end:4,layers:[],effects:[],audio:[],cues:[],camera:{pan:0,tilt:0,zoom:0,shake:0,focus:0,start:0,end:4},stick:{style:'Cinematic Cartoon 3D',designs:own,stage:stage({matchView:{},environment:'room',effect,actors:[],actions:[],props:[]})}},w:320,h:180,time:2});
+  const frames=await openFrames();let pics;try{pics=(await frames.render([spec('none'),spec('sunrays')])).map(decodePng);}finally{await frames.close();}
+  // The dark gap between the two beams, against the middle of both.
+  const at=(p,x)=>p.rgba[(90*p.width+Math.round(x*p.width))*4],gap=p=>(at(p,.175)+at(p,.435))/2-at(p,.33);
+  assert.ok(gap(pics[0])<5,'no beams by themselves: '+gap(pics[0]));assert.ok(gap(pics[1])>gap(pics[0])+8,'beams with Sunrays: '+gap(pics[1]));
 });
