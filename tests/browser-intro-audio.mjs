@@ -17,7 +17,9 @@ test('an intro is chosen in Audio Mixing and plays at the start of the video',{t
   await f.ok(`/projects/${f.id}/sequences/audio-placement`,{scope:'all',assetId:ids['Long song.mp3'],start:0,sourceStart:0,sourceEnd:8,gain:.4,fadeIn:0,fadeOut:0});
   const browser=await chromium.launch({executablePath:process.env.WANDERER_BROWSER,args:['--no-sandbox','--autoplay-policy=no-user-gesture-required']});t.after(()=>browser.close());
   const page=await browser.newPage({viewport:{width:390,height:844}}),errors=[];page.on('pageerror',e=>errors.push(e.message));page.setDefaultTimeout(20_000);
-  await page.addInitScript(()=>{const Real=window.Audio;window.__made=[];window.__opened=[];window.Audio=function(src){const a=new Real(src);window.__made.push(a);window.__opened.push(a.src);return a;};});
+  await page.addInitScript(()=>{const Real=window.Audio;window.__made=[];window.__opened=[];window.Audio=function(src){const a=new Real(src);window.__made.push(a);return a;};
+    // The player fills empty sounds, so a file counts as opened when it is given to one.
+    const P=HTMLMediaElement.prototype,own=Object.getOwnPropertyDescriptor(P,'src');Object.defineProperty(P,'src',{configurable:true,get:own.get,set(v){own.set.call(this,v);window.__opened.push(this.src);}});});
   await page.goto(f.url+'/#project='+f.id,{waitUntil:'domcontentloaded'});
   await page.getByRole('navigation',{name:'Production steps'}).getByRole('button',{name:/Scene Production/}).click();
   await page.getByRole('group',{name:'Production workspaces'}).getByRole('button',{name:'Audio',exact:true}).click();

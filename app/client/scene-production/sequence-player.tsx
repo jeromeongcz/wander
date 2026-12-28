@@ -95,7 +95,18 @@ export function SequencePlayer({data,format,seek,onPosition,states,title='Shot P
   const audio=useRef(new Map<string,HTMLAudioElement>());
   // Set when a sound says it plays but does not move on; the picture then stops waiting for it.
   const silent=useRef(false);
-  const release=(key:string,node:HTMLAudioElement)=>{node.pause();dropLevel(node);audio.current.delete(key);node.removeAttribute('src');node.load();};
+  // An iPhone plays only a sound that was itself started or loaded in a tap. The tap on Play readies these empty ones, and every sound that comes due later uses one of them, again and again.
+  // shortcut: 24 at a time, the busiest saved video needs 9; raise it when a shot is laid over with more.
+  const spare=useRef<HTMLAudioElement[]>([]),refused=useRef(new Set<HTMLAudioElement>());
+  const release=(key:string,node:HTMLAudioElement)=>{node.pause();audio.current.delete(key);refused.current.delete(node);node.removeAttribute('src');node.load();if(isStale(node))dropLevel(node);else spare.current.push(node);};
+  const readySounds=()=>{
+    for(const [key,node] of audio.current)if(isStale(node)||refused.current.has(node))release(key,node);
+    spare.current=spare.current.filter(node=>{if(isStale(node))dropLevel(node);return !isStale(node);});
+    while(spare.current.length+audio.current.size<24)spare.current.push(new Audio());
+    for(const node of spare.current)node.load();
+    // Those already holding their recording keep it: starting and stopping them at once counts too.
+    for(const node of audio.current.values())if(!node.ended){void node.play().catch(()=>{});node.pause();}
+  };
   const [isPlaying,setPlaying]=useState(false),[buffering,setBuffering]=useState(true),[failure,setFailure]=useState('');
   const [at,setAt]=useState(0),[caption,setCaption]=useState(''),[retry,setRetry]=useState(0),[effectsDrawn,setEffectsDrawn]=useState(0);
 
@@ -167,7 +178,7 @@ export function SequencePlayer({data,format,seek,onPosition,states,title='Shot P
     /** One sound at its place in the file. `on` false only fetches it and moves it to its first moment, so it starts on time. */
     const sound=(used:Set<string>,key:string,src:string,offset:number,t:number,volume:number,on=true)=>{
       used.add(key);let node=activeAudio.get(key);
-      if(!node){node=new Audio(src);node.preload='auto';activeAudio.set(key,node);}
+      if(!node){node=spare.current.pop()??new Audio();node.preload='auto';node.src=src;placed.delete(node);activeAudio.set(key,node);}
       if(!on)node.pause();
       if(on&&node.ended&&offset>node.duration-.4)return;
       if(node.readyState>=1&&(jumped.current||!node.seeking)){
@@ -176,13 +187,14 @@ export function SequencePlayer({data,format,seek,onPosition,states,title='Shot P
         placed.add(node);
       }
       setLevel(node,volume);
-      if(!on)return;
+      if(!on||refused.current.has(node))return;
       if(!playing.current){node.pause();return;}
       node.playbackRate=settings.current.speed;due.push({node,zero:t-offset});
       if(node.paused&&!startingAudio.has(node)){
         startingAudio.add(node);
         void node.play().catch(e=>{
-          if(!gone&&playing.current&&e?.name!=='AbortError')stop('Preview audio could not play. Check browser audio permissions or retry playback.');
+          // One sound that cannot play is left out; the picture and the other sounds go on.
+          if(!gone&&playing.current&&e?.name!=='AbortError'){refused.current.add(node);setFullscreenError('One sound could not play. Tap Pause, then Play, to try again.');}
         }).finally(()=>startingAudio.delete(node));
       }
     };
@@ -273,7 +285,7 @@ export function SequencePlayer({data,format,seek,onPosition,states,title='Shot P
         }
         // Load the next few seconds of recordings ahead of time. Fetching a clip at the moment it should start makes it begin late.
         const ahead=shotAt(Math.min(t+8,data.seconds-1e-6));
-        for(const [i,track] of (ahead?.audio??[]).entries())if(!used.has(ahead!.id+':'+i)&&t<ahead!.playStart+track.start)sound(used,ahead!.id+':'+i,media(track.src),track.offset,t,track.gain,false);
+        for(const [i,track] of (ahead?.audio??[]).entries())if(track.duration>0&&!used.has(ahead!.id+':'+i)&&t<ahead!.playStart+track.start)sound(used,ahead!.id+':'+i,media(track.src),track.offset,t,track.gain,false);
         jumped.current=false;
         for(const [key,node] of activeAudio)if(!used.has(key))release(key,node);
         if(!lastText||now-lastText>70||next>=data.seconds){
@@ -287,7 +299,7 @@ export function SequencePlayer({data,format,seek,onPosition,states,title='Shot P
       raf=requestAnimationFrame(render);
     };
     raf=requestAnimationFrame(render);
-    return ()=>{gone=true;cancelAnimationFrame(raf);pauseAudio();for(const node of activeAudio.values())dropLevel(node);activeAudio.clear();for(const image of pending.values())image.removeAttribute('src');for(const clip of clips.values()){clip.pause();clip.removeAttribute('src');clip.load();}};
+    return ()=>{gone=true;cancelAnimationFrame(raf);pauseAudio();for(const node of [...activeAudio.values(),...spare.current])dropLevel(node);activeAudio.clear();spare.current=[];refused.current.clear();for(const image of pending.values())image.removeAttribute('src');for(const clip of clips.values()){clip.pause();clip.removeAttribute('src');clip.load();}};
   },[data,h,w,retry,isDraft]);
   const activeState=states?.reduce((index,state,i)=>state.seek<=at+1e-7?i:index,-1)??-1;
   const current=states?.[activeState];
@@ -310,7 +322,7 @@ export function SequencePlayer({data,format,seek,onPosition,states,title='Shot P
         </div>:<input className="sequence-preview-seek" type="range" aria-label="Preview position" min={0} max={data.seconds} step={.01} value={at} onChange={e=>go(+e.target.value)}/>}
         <div className="shot-player-buttons">
           {states&&<button type="button" aria-label="Previous keyframe" title="Previous keyframe" onClick={()=>step(-1)}><SkipBack size={16}/></button>}
-          <button type="button" aria-label={isPlaying?'Pause':'Play'} title={isPlaying?'Pause':'Play'} disabled={!!failure||buffering&&!isPlaying} onClick={()=>{if(!playing.current){wakeAudio(silent.current);silent.current=false;setFullscreenError('');for(const [key,node] of audio.current)if(isStale(node))release(key,node);}if(!playing.current)for(const element of document.querySelectorAll('audio,video'))(element as HTMLMediaElement).pause();if(!playing.current&&time.current>=data.seconds)go(0);playing.current=!playing.current;setPlaying(playing.current);}}>{isPlaying?<Pause size={16}/>:<Play size={16}/>}</button>
+          <button type="button" aria-label={isPlaying?'Pause':'Play'} title={isPlaying?'Pause':'Play'} disabled={!!failure||buffering&&!isPlaying} onClick={()=>{if(!playing.current){wakeAudio(silent.current);silent.current=false;setFullscreenError('');readySounds();}if(!playing.current)for(const element of document.querySelectorAll('audio,video'))(element as HTMLMediaElement).pause();if(!playing.current&&time.current>=data.seconds)go(0);playing.current=!playing.current;setPlaying(playing.current);}}>{isPlaying?<Pause size={16}/>:<Play size={16}/>}</button>
           {states&&<button type="button" aria-label="Next keyframe" title="Next keyframe" onClick={()=>step(1)}><SkipForward size={16}/></button>}
           {states&&<button type="button" aria-label="Loop" title="Loop" aria-pressed={settings.current.loop} onClick={event=>{settings.current.loop=!settings.current.loop;event.currentTarget.setAttribute('aria-pressed',String(settings.current.loop));}}><Repeat size={16}/></button>}
           {states&&<select aria-label="Playback speed" title="Playback speed" defaultValue={1} onChange={e=>{settings.current.speed=+e.target.value;}}>{[.5,.75,1,1.25,1.5,2].map(speed=><option key={speed} value={speed}>{speed}×</option>)}</select>}
