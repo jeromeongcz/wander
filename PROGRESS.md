@@ -1,4 +1,4 @@
-## 2026-12-28: References use your saved houses and things (on feature/homes-from-saved)
+## 2026-12-28: References use your saved houses and things (merged 2026-12-28)
 
 - Drawing a place first looks through the saved designs, in one AI request for all places and objects together. A saved house, jeepney or thing that fits is used as it is.
 - When no house fits, the AI changes a copy of the closest one: other colours, a new table or bed and main seat, and one to three things of the story. The room, its depth and its windows stay. The saved design never changes.
