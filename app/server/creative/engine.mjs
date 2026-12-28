@@ -1,6 +1,8 @@
 import {createReferencePhotos,drawFromPhoto} from './reference-photos.mjs';
 import {settingOf} from '../../shared/stick/designs.mjs';
-import {softened,compileStickDesigns,designTargets,stickDesignPrompt,stickDesignSchema} from './stick-design.mjs';
+import {softened,compileStickDesigns,designTargets,stickDesignPrompt,stickDesignSchema,viewShape} from './stick-design.mjs';
+import {baseFor,canPick,changePrompt,changeSchema,compileChange,compilePick,pickPrompt,pickSchema} from './saved-homes.mjs';
+import {placeStep} from '../../shared/stick/picks.mjs';
 import {assertReadablePlan,assertReadableConfig} from './readable-plan.mjs';
 import {withStyle,withoutStyle} from './style-directive.mjs';
 import {speechWarnings} from '../../shared/speech-duration.ts';
@@ -139,13 +141,32 @@ export function createCreative({store,publish,adapters=createProviders(),seriesC
   const photos=createReferencePhotos({store,targetsOf:id=>{projectBy(id);return designTargets(read(id).draft).models;}});
   // Reference designs run one at a time per project; the rest wait here. Each was confirmed when it was asked for.
   // shortcut: the wait list lives in memory, so a server restart drops it; store it in the database if that matters.
-  const designing=new Map(); // project id -> {running:[ids], waiting:[{ids,instruction,fresh,photo,view}]}
+  const designing=new Map(); // project id -> {running:[ids], waiting:[{ids,instruction,fresh,photo,view,placed,after}]}
+  // The designs the person saved, newest first. shortcut: the AI chooses from the newest 80; add a search when somebody saves more.
+  const savedDesigns=()=>get("SELECT 1 FROM sqlite_master WHERE type='table' AND name='stick_library'")?all("SELECT kind,name,data FROM stick_library WHERE kind IN ('location','object') ORDER BY created DESC, id LIMIT 80").map(r=>({kind:r.kind,name:r.name,design:parse(r.data)})):[];
+  /** The question, the form of its answer and what the answer changes, for one design request. */
+  function designWork(draft,design,look){
+    const targets=designTargets(draft).models.filter(t=>design.ids.includes(t.id)),options={instruction:design.instruction,...look};
+    if(design.pick){const library=savedDesigns();return {prompt:pickPrompt(draft,targets,library,options),schema:pickSchema(targets,library),compile:(raw,now,notes)=>compilePick(raw,now,targets,library,notes)};}
+    const base=design.from?baseFor(draft.stickDesigns,design.ids[0],savedDesigns(),design.from==='own'):null;
+    if(base){const how={...options,adjust:design.from==='own'};return {prompt:changePrompt(draft,targets[0],base,how),schema:changeSchema(design.ids,base,viewShape.properties.items.items),compile:(raw,now,notes)=>compileChange(raw,now,targets[0],base,notes,how)};}
+    return {prompt:stickDesignPrompt(draft,{...design,...look}),schema:stickDesignSchema(design.ids,false,design.view),compile:(raw,now,notes)=>compileStickDesigns(raw,now,design.ids,notes,{...design,style:look.style})};
+  }
   async function nextDesign(id,job,stopped){
-    const entry=designing.get(id),next=stopped?null:entry?.waiting.shift();
+    const entry=designing.get(id),designs=stopped?null:read(id)?.draft?.stickDesigns;
+    // A saved design that fitted as it is needs no drawing, and neither does the same room at another hour. A view is only added to a place that was drawn.
+    const settled=w=>w.after?placeStep(designs,w.ids[0])!=='view':w.placed&&(pick=>!!pick&&(!!pick.same||!!pick.saved&&!pick.change))(designs?.picks?.[w.ids[0]]);
+    let next=stopped?null:entry?.waiting.shift();
+    while(next&&settled(next))next=entry.waiting.shift();
     if(!next){designing.delete(id);publish();return;}
     entry.running=next.ids;
-    try{await generate(id,{version:read(id).version,stage:'stick-design',designIds:next.ids,instruction:next.instruction,fresh:next.fresh,photo:next.photo,view:next.view,queuedRun:true});}
+    try{await generate(id,{version:read(id).version,stage:'stick-design',designIds:next.ids,instruction:next.instruction,fresh:next.fresh,photo:next.photo,view:next.view,placed:next.placed,each:true,queuedRun:true});}
     catch(e){designing.delete(id);notice(job,'Reference design stopped',e.message);publish();}
+  }
+  /** What these designs still need, in order: one look through the saved ones for all of them, then each by itself. */
+  function designSteps(id,ids){
+    const {draft}=read(id),library=savedDesigns(),designs=draft?.stickDesigns,models=designTargets(draft).models,own=one=>models.some(t=>t.id===one),pick=ids.filter(one=>own(one)&&!designs?.picks?.[one]&&!designs?.models?.some(m=>m.id===one)&&canPick(library,[one]));
+    return pick.length?[{pick:true,ids:pick}]:ids.flatMap(one=>{const step=own(one)?placeStep(designs,one):'draw';return step?[{ids:[one],...(step==='view'?{view:true}:{})}]:[];});
   }
   const recoveryChecks=new Map();
   const recoveryPreviews=new Map();
@@ -833,8 +854,8 @@ export function createCreative({store,publish,adapters=createProviders(),seriesC
     // Other references are often drawn after the one that failed, so it is drawn into the plan as it is now. It still goes to the same AI.
     if(spec.stage==='stick-design'){
       if(stringify(routeFor(routes(),'identity'))!==row.route)throw error(409,'The AI route changed. Start a new request from Creative Studio.');
-      const {ids,instruction,fresh,photo,view}=spec.design;
-      return generate(row.project_id,{version:read(row.project_id).version,stage:spec.stage,designIds:ids,instruction,fresh,photo,view,force:true});
+      const {ids,instruction,fresh,photo,view,placed}=spec.design;
+      return generate(row.project_id,{version:read(row.project_id).version,stage:spec.stage,designIds:ids,instruction,fresh,photo,view,placed,each:true,force:true});
     }
     return generate(row.project_id,{...spec,force:true},row.fingerprint);
   }
@@ -1001,12 +1022,30 @@ export function createCreative({store,publish,adapters=createProviders(),seriesC
         if(routeFor(routes(),'identity')?.provider==='OpenRouter Free')throw error(400,'OpenRouter Free cannot look at pictures yet. Choose Codex or Claude Code for References, or draw without a photo.');
       }
       const entry=designing.get(id),single=ids.map(one=>({ids:[one],instruction:design.instruction,...(design.fresh?{fresh:true}:{}),...(design.view?{view:true}:{}),...(design.photo?{photo:design.photo}:{})}));
+      const own=c.draft.stickDesigns,library=design.photo||design.view?[]:savedDesigns(),adjust=!!design.instruction&&!design.fresh,isPlace=one=>one.startsWith('place-');
+      if(body.placed===true&&!adjust)design.placed=true;
+      // Places and things are first looked for among the saved designs, all of them in one question.
+      const toPick=design.photo||design.view||design.placed||adjust?[]:ids.filter(one=>targets.models.some(t=>t.id===one)&&canPick(library,[one])&&(design.fresh||!own?.picks?.[one]||own.models?.some(m=>m.id===one)));
       if(entry&&body.queuedRun!==true){
         const asked=[...entry.running,...entry.waiting.flatMap(w=>w.ids)];
         entry.waiting.push(...single.filter(w=>!asked.includes(w.ids[0])));publish();
         return {cached:false,queued:true};
       }
-      if(body.each===true&&ids.length>1){design.ids=[ids[0]];design.rest=single.slice(1);}
+      const steps=single.map(w=>design.photo||design.view||adjust||!targets.models.some(t=>t.id===w.ids[0])?w:{...w,placed:true});
+      if(toPick.length){design.ids=toPick;design.pick=true;if(body.each===true)design.rest=steps;}
+      else{
+        if(body.each===true&&ids.length>1){design.ids=[ids[0]];design.rest=steps.slice(1);}
+        const [one]=design.ids;
+        if(design.ids.length===1&&isPlace(one)&&!design.photo&&!design.view){
+          if(adjust)design.from=own?.models?.find(m=>m.id===one)?.views?.length?'own':undefined;
+          else{
+            design.placed=true;
+            if(baseFor(own,one,library))design.from='saved';
+            // A place that is drawn new is then drawn from a corner too, like the saved ones.
+            else if(body.each===true)design.rest=[{ids:[one],instruction:'',view:true,after:true},...(design.rest??[])];
+          }
+        }
+      }
     }
     const stageScene=stage==='scene-shots'?c.draft?.scenes.find(s=>s.production?.id===(batchIds?.[0]??body.sceneId)):null;
     if(stage==='scene-shots'&&(!c.staging?.scriptApproved||!stageScene))throw error(409,'Approve the current script and select a scene before planning shots.');
@@ -1028,7 +1067,8 @@ export function createCreative({store,publish,adapters=createProviders(),seriesC
     if(!route)throw error(400,'Choose and save a default AI route or a process override first.');
     assertFree(id);
     const continuity=seriesContext(p);
-    const prompt=stage==='stick-design'?stickDesignPrompt(c.draft,{...design,style:visual.renderingStyle,format:p.format,language:c.config.language}):stage==='script'?narrativePrompt(scriptProject(p,body.leaveOutShotNotes),c.config,continuity,referToExisting?c.draft:null):stage==='script-missing'?missingNarrativePrompt(c.draft,p,c.config):stage==='script-cutaways'?cutawayPrompt(c.draft,p,c.config,cutawayCount):stage==='scene-shots'?scenePlanningPrompt(c.draft,stageScene,p,c.config):target?(process==='script'?target.prompt:withStyle(target.prompt,c.config,c.draft?.artDirection?.approved?c.draft.artDirection.fields:undefined)):(sourcesMode?buildSourcePrompt(p,c.config):buildPrompt(p,{...c.config,renderingStyle:visual.renderingStyle},scene===null?null:c.draft,scene,change,continuity,scene===null&&referToExisting?c.draft:null));
+    const work=design&&designWork(c.draft,design,{style:visual.renderingStyle,format:p.format,language:c.config.language});
+    const prompt=work?work.prompt:stage==='script'?narrativePrompt(scriptProject(p,body.leaveOutShotNotes),c.config,continuity,referToExisting?c.draft:null):stage==='script-missing'?missingNarrativePrompt(c.draft,p,c.config):stage==='script-cutaways'?cutawayPrompt(c.draft,p,c.config,cutawayCount):stage==='scene-shots'?scenePlanningPrompt(c.draft,stageScene,p,c.config):target?(process==='script'?target.prompt:withStyle(target.prompt,c.config,c.draft?.artDirection?.approved?c.draft.artDirection.fields:undefined)):(sourcesMode?buildSourcePrompt(p,c.config):buildPrompt(p,{...c.config,renderingStyle:visual.renderingStyle},scene===null?null:c.draft,scene,change,continuity,scene===null&&referToExisting?c.draft:null));
     // A repair batch carries the full scope of every shot it names, so it gets its own, larger limit. Other prompts keep 28 KB.
     // A change to a full shop shows the AI the whole drawing.
     if(Buffer.byteLength(prompt)>(repair||stage==='stick-design'?repairPromptLimit:28_000))throw error(400,repair?'These shots are too large to check together ('+Math.ceil(Buffer.byteLength(prompt)/1000)+' KB; the limit is '+Math.round(repairPromptLimit/1000)+' KB). Choose fewer shots for one repair request.':'Shorten the creative brief and source evidence before generation.');
@@ -1043,7 +1083,7 @@ export function createCreative({store,publish,adapters=createProviders(),seriesC
       throw error(409,'The brief, provider route or target changed. Start a new request from Creative Studio.');
     // Plain notes about what was fixed automatically in an AI answer; shown to the user with the result.
     const repairNotes=[];
-    const compileStage=(raw,baseline,selected,project=p)=>stage==='stick-design'?compileStickDesigns(raw,baseline.draft,design.ids,repairNotes,{...design,style:visual.renderingStyle}):stage==='script'?compileNarrative(raw,baseline.draft,project,baseline.config,id):stage==='script-missing'?compileMissingNarrative(raw,baseline.draft,project,baseline.config,id):stage==='script-cutaways'?compileCutaways(raw,baseline.draft,project,baseline.config,id,cutawayCount):compileScene(raw,baseline.draft,selected,project,baseline.config,id,repairNotes);
+    const compileStage=(raw,baseline,selected,project=p)=>work?work.compile(raw,baseline.draft,repairNotes):stage==='script'?compileNarrative(raw,baseline.draft,project,baseline.config,id):stage==='script-missing'?compileMissingNarrative(raw,baseline.draft,project,baseline.config,id):stage==='script-cutaways'?compileCutaways(raw,baseline.draft,project,baseline.config,id,cutawayCount):compileScene(raw,baseline.draft,selected,project,baseline.config,id,repairNotes);
     if(body.reuseSaved===true){
       if(!stage||batchIds&&batchIds.length>1)throw error(400,'Choose a single staged response to reuse.');
       const saved=get('SELECT result FROM creative_stage_cache WHERE key=? AND project_id=? AND stage=?',key,id,stage)
@@ -1071,7 +1111,7 @@ export function createCreative({store,publish,adapters=createProviders(),seriesC
         ON CONFLICT(project_id,version) DO UPDATE SET job_id=excluded.job_id,proposal=excluded.proposal`,id,c.version,job,repairQueueBase?stringify(repairQueueBase):null);
       else run('INSERT INTO creative_job_inputs VALUES (?,?,?)',job,stringify({version:c.version,context:hash(projectContext(p,continuity)),includeExisting:referToExisting,...(stage==='script'&&body.leaveOutShotNotes===true?{leaveOutShotNotes:true}:{}),...(cutawayCount?{cutaways:cutawayCount}:{}),...(stage?{stage,...(design?{design}:{}),...(stageScene?{sceneId:stageScene.production.id,sceneHash:hash(stageScene.production)}:{})}:target?{target:target.payload}:sourcesMode?{sources:true}:scene!==null?{scene,change}:{})}),key);
     });
-    if(design){designing.set(id,{running:design.ids,waiting:[...(designing.get(id)?.waiting??[]),...(design.rest??[])]});delete design.rest;}
+    if(design){designing.set(id,{running:design.ids,waiting:[...(design.rest??[]),...(designing.get(id)?.waiting??[])]});delete design.rest;}
     const state={controller,promise:null};
     active.set(job,state);publish();
     state.promise=(async()=>{
@@ -1181,7 +1221,7 @@ export function createCreative({store,publish,adapters=createProviders(),seriesC
             checkPrompt:made=>stickDesignPrompt(read(id).draft,{...design,style:visual.renderingStyle,format:p.format,language:c.config.language,check:made}),
             draw:(draft,signal)=>{if(!drawReference)throw error(422,'No browser to draw with.');return drawReference({id:design.ids[0],designs:{...draft.stickDesigns,models:design.view?draft.stickDesigns.models:softened(draft.stickDesigns.models)},style:visual.renderingStyle,format:p.format,setting:{...settingOf(draft,design.ids[0]),...(design.view?{environment:'room',matchView:{view:draft.stickDesigns.models.find(m=>m.id===design.ids[0]).views.at(-1).id}}:{})}},signal);},
             failed:e=>{if(e.code==='limit')run('INSERT OR REPLACE INTO creative_limits VALUES (?,?)',route.provider,now());}}):
-          await request(prompt,stage==='stick-design'?stickDesignSchema(design.ids,false,design.view):stage==='script'?narrativeSchema:stage==='script-missing'?missingNarrativeSchema:stage==='script-cutaways'?cutawaySchema:stage==='scene-shots'?scenePlanningSchema(c.draft,stageScene,c.config):target?.schema??(sourcesMode?sourcesSchema:scene===null?(requireSequences?sequencePlanSchema:planSchema):sceneSchema));
+          await request(prompt,work?work.schema:stage==='script'?narrativeSchema:stage==='script-missing'?missingNarrativeSchema:stage==='script-cutaways'?cutawaySchema:stage==='scene-shots'?scenePlanningSchema(c.draft,stageScene,c.config):target?.schema??(sourcesMode?sourcesSchema:scene===null?(requireSequences?sequencePlanSchema:planSchema):sceneSchema));
         controller.signal.throwIfAborted();
         received=result.result;
         resultMeta={actualModel:result.actualModel??null,actualReasoning:result.actualReasoning??null,usage:result.usage??null};
@@ -1252,7 +1292,7 @@ export function createCreative({store,publish,adapters=createProviders(),seriesC
           if(stage)run('INSERT OR REPLACE INTO creative_stage_cache VALUES (?,?,?,?,?)',key,id,stage,typeof parsed==='string'?parsed:stringify(parsed),now());
           else run('INSERT OR REPLACE INTO creative_cache VALUES (?,?,?)',key,stringify(target?parsed:scene===null?draft:draft.scenes[scene]),now());
           run("UPDATE creative_jobs SET state='completed',stage='Draft saved',result_meta=?,detail=?,updated=? WHERE id=?",stringify(resultMeta),repairNotes.length?'Adjusted automatically: '+repairNotes.join(' '):null,now(),job);
-          notice(job,'Creative draft ready',stage==='script'||stage==='script-missing'||stage==='script-cutaways'?'Script saved. Review and approve it before planning scenes and shots.':stage==='stick-design'?'References designed. Review and approve each one.':stage==='scene-shots'?'Selected scene shot plan saved. Other scenes and the approved script are preserved.':partial?'Recovered a valid legacy script and storyboard. Review and complete the missing V2 production guidance before approval.':recoveredPlanGaps?'Recovered incomplete scene timing or missing shot details from the scene direction. Review affected shots before approval.':'Review the new draft in Creative Studio before approving.');
+          notice(job,'Creative draft ready',stage==='script'||stage==='script-missing'||stage==='script-cutaways'?'Script saved. Review and approve it before planning scenes and shots.':stage==='stick-design'?design.pick?'Looked through your saved designs. What does not fit as it is gets drawn next.':'References designed. Review and approve each one.':stage==='scene-shots'?'Selected scene shot plan saved. Other scenes and the approved script are preserved.':partial?'Recovered a valid legacy script and storyboard. Review and complete the missing V2 production guidance before approval.':recoveredPlanGaps?'Recovered incomplete scene timing or missing shot details from the scene direction. Review affected shots before approval.':'Review the new draft in Creative Studio before approving.');
         });
       }catch(e){
         const status=controller.signal.aborted?'cancelled':e.code==='limit'?'limit':'failed';
@@ -1275,7 +1315,7 @@ export function createCreative({store,publish,adapters=createProviders(),seriesC
         active.delete(job);publish();
         // Cancelling or hitting a usage limit stops the queue; one unusable answer does not.
         // The notice cannot be saved when the project was deleted meanwhile; nobody is left to read it then.
-        if(stage==='stick-design')nextDesign(id,job,controller.signal.aborted||!!get('SELECT 1 FROM creative_limits WHERE provider=?',route.provider)).catch(()=>{});
+        if(stage==='stick-design')nextDesign(id,job,controller.signal.aborted||/* Without an answer about the saved designs nothing is drawn in their place. */design.pick&&get('SELECT state FROM creative_jobs WHERE id=?',job)?.state!=='completed'||!!get('SELECT 1 FROM creative_limits WHERE provider=?',route.provider)).catch(()=>{});
       }
     })();
     return {id:job,cached:false};
@@ -1467,7 +1507,7 @@ export function createCreative({store,publish,adapters=createProviders(),seriesC
       }
     });
   }
-  return {photos,free,routes,confirmScenePlans,approveScene,runReview,askOnce,reviewRoute,routeOf,jobOf,responseHistory,responseDetail,responseRetention,suggestEffects,effectProposal,stats,read,catalog,verifyOpenRouterKey,signIn,saveRoutes,initialize,saveConfig,setArtwork,saveDraft:savedDraftWithSpeechCheck,timingRepair,speechRebalance,restoreReceipts,productionRepair,scopedProductionRepair,generate,approve,approveScript,unlockScript,confirmScenePlan,unlock,restore,recover,retry,recoverRejected,previewRejected,
+  return {designSteps,photos,free,routes,confirmScenePlans,approveScene,runReview,askOnce,reviewRoute,routeOf,jobOf,responseHistory,responseDetail,responseRetention,suggestEffects,effectProposal,stats,read,catalog,verifyOpenRouterKey,signIn,saveRoutes,initialize,saveConfig,setArtwork,saveDraft:savedDraftWithSpeechCheck,timingRepair,speechRebalance,restoreReceipts,productionRepair,scopedProductionRepair,generate,approve,approveScript,unlockScript,confirmScenePlan,unlock,restore,recover,retry,recoverRejected,previewRejected,
     clearLimit(provider){if(!providers.includes(provider))throw error(400,'Unknown provider.');run('DELETE FROM creative_limits WHERE provider=?',provider);publish();},
     mark(id){for(const table of ['creative_notices','timing_notices'])if(id)run('UPDATE '+table+' SET seen=1 WHERE id=?',id);else run('UPDATE '+table+' SET seen=1');},
     cancel(job){const s=active.get(job);if(!s)return false;s.controller.abort();return true;},

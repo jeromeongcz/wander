@@ -85,7 +85,9 @@ export function createAutopilot({store,creative,sequences,shotLook,teaserPick,ex
     const scenes=c.draft?.scenes.length||c.config.sceneCount||Math.max(3,Math.min(24,Math.round(c.config.duration/12)));
     const unplanned=c.draft?(c.approved?0:(c.staging?.scenes??[]).filter(s=>!s.planned).length):scenes;
     const designs=c.draft&&!unplanned?undesigned(c.draft,migrateVisualConfig(c.config).renderingStyle).length:Math.min(24,Math.ceil(scenes*1.5));
-    const likely=(c.draft?0:1)+unplanned+designs+(looks?scenes:0)+(!again&&get('SELECT 1 FROM project_teasers WHERE project_id=?',id)?0:1);
+    // A place that is drawn new takes two requests, and the saved designs are looked through once.
+    const places=c.draft?undesigned(c.draft,migrateVisualConfig(c.config).renderingStyle).filter(one=>one.startsWith('place-')).length:Math.min(24,scenes),extra=places?1+places:0;
+    const likely=(c.draft?0:1)+unplanned+designs+extra+(looks?scenes:0)+(!again&&get('SELECT 1 FROM project_teasers WHERE project_id=?',id)?0:1);
     return {problem,route,scenes,seconds:c.config.duration,language:c.config.language,looks,likely,budget:likely+(looks?MAX_FIXES*2:0)+4,songs:autoMusic.list().length};
   }
 
@@ -193,6 +195,7 @@ export function createAutopilot({store,creative,sequences,shotLook,teaserPick,ex
   }
   async function shots(ctx){
     if(read(ctx.id).approved)return;
+    if(read(ctx.id).staging.scenes.every(s=>!s.planned))await references(ctx,true);
     let out={detail:''};
     for(let tries=0;tries<2;tries++){
       const missing=read(ctx.id).staging.scenes.filter(s=>!s.planned).map(s=>s.id);if(!missing.length)break;
@@ -202,13 +205,19 @@ export function createAutopilot({store,creative,sequences,shotLook,teaserPick,ex
     if(read(ctx.id).staging.scenes.some(s=>!s.planned))throw new Stop('Some scenes could not be planned: '+out.detail);
     fitWords(ctx);approvePlan(ctx);note(ctx,stagesOf(read(ctx.id).draft).length+' shots planned');
   }
-  async function references(ctx){
-    for(let tries=0;tries<2;tries++){
-      const c=read(ctx.id),ids=undesigned(c.draft,migrateVisualConfig(c.config).renderingStyle).slice(0,24);if(!ids.length)break;
-      for(const [i,one] of ids.entries()){
-        say(ctx,`Drawing reference ${i+1} of ${ids.length}`);
-        await ai(ctx,1,()=>creative.generate(ctx.id,{version:read(ctx.id).version,stage:'stick-design',designIds:[one],instruction:''}));
-      }
+  /** Every place comes from a saved design that fits, or is made from the closest one, or is drawn new and then from a corner. With `only` just the places, before any shot is planned, so the shots know the room. */
+  async function references(ctx,only=false){
+    const open=()=>{const c=read(ctx.id),designs=c.draft.stickDesigns,places=c.draft.environments.flatMap(e=>e.identity&&designs?.picks?.['place-'+e.identity.id]?['place-'+e.identity.id]:[]);
+      return creative.designSteps(ctx.id,[...new Set([...undesigned(c.draft,migrateVisualConfig(c.config).renderingStyle),...places])].filter(id=>!only||id.startsWith('place-')).slice(0,24));};
+    const tried=new Map();
+    for(;;){
+      const steps=open(),step=steps.find(s=>(tried.get(JSON.stringify(s))??0)<2);if(!step)break;
+      const key=JSON.stringify(step);tried.set(key,(tried.get(key)??0)+1);
+      say(ctx,step.pick?'Looking through your saved designs':`${step.view?'Drawing a place from a corner':only?'Drawing a place':'Drawing a reference'}, ${steps.length} left`);
+      const out=await ai(ctx,1,()=>creative.generate(ctx.id,{version:read(ctx.id).version,stage:'stick-design',designIds:step.ids,instruction:'',...(step.view?{view:true}:step.pick?{}:{placed:true})}));
+      if(step.pick&&out.ok){const {draft}=read(ctx.id),from=step.ids.filter(id=>draft.stickDesigns?.picks?.[id]?.saved).length;if(from)note(ctx,`${from} of ${step.ids.length} ${step.ids.length===1?'reference comes':'references come'} from your saved designs`);}
+      // Without an answer about the saved designs nothing is drawn in their place.
+      if(step.pick&&!out.ok&&tried.get(key)>1)throw new Stop('Your saved designs could not be looked through: '+out.detail);
     }
     const c=read(ctx.id),left=undesigned(c.draft,migrateVisualConfig(c.config).renderingStyle).length;
     if(left)note(ctx,`${left} ${left===1?'reference was':'references were'} not drawn; the app’s own drawing is used.`);

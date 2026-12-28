@@ -6,6 +6,7 @@ import {cleanMovements} from './movements.mjs';
 import {cleanEffects} from './effects.mjs';
 import {resolveInserts,resolveProps} from './props.mjs';
 import {categoryOf} from './moves.mjs';
+import {picksOf} from './picks.mjs';
 
 /** Only known shapes, for these people if given; nothing at all when there is none. */
 export const headsOf=(saved,only)=>{const heads=Object.entries(saved??{}).filter(([id,shape])=>/^[\w-]+$/.test(id)&&Object.hasOwn(headShapes,shape)&&(!only||only.has(id))).slice(0,80);return heads.length?{heads:Object.fromEntries(heads)}:{};};
@@ -17,7 +18,7 @@ export const cleanDesigns=input=>({characters:cleanCharacters(input?.characters)
   // Which ready-made look a character was given instead of a design of its own.
   looks:Object.fromEntries(Object.entries(input?.looks??{}).filter(([id,n])=>/^[\w-]+$/.test(id)&&Number.isInteger(n)&&n>=0&&n<firstReady+readyLooks.length).slice(0,80)),
   // The shape of a head, when it is not the round one. Left out when nobody has another, so approvals of older projects stand.
-  ...headsOf(input?.heads),...hairsOf(input?.hairs),
+  ...headsOf(input?.heads),...hairsOf(input?.hairs),...picksOf(input?.picks),
   approved:Object.fromEntries(Object.entries(input?.approved??{}).filter(([id,key])=>/^[\w-]+$/.test(id)&&typeof key==='string'&&key.length<20).slice(0,80))});
 /** An approval holds the look it approved, so any later change to the design drops it without bookkeeping. What a view can be used for has its own review and does not change the look. */
 export function designKey(design){

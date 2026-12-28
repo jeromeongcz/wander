@@ -19,7 +19,7 @@ test('designs asked for while one runs wait their turn, and approving in the mea
   const done=await settled();
   assert.deepEqual(done.draft.stickDesigns.models.map(m=>m.id),[place]);
   assert.equal(done.draft.stickDesigns.approved[f.who],undefined,'the save made while it ran is kept');
-  assert.deepEqual((await f.ok('/state')).jobs.filter(j=>j.project_id===f.id&&j.process==='identity').map(j=>j.state),['completed','completed','completed']);
+  assert.deepEqual((await f.ok('/state')).jobs.filter(j=>j.project_id===f.id&&j.process==='identity').map(j=>j.state),['completed','completed','completed','completed'],'the place is drawn, and then from a corner');
 });
 
 test('several at once are designed one request each',async t=>{
@@ -27,5 +27,5 @@ test('several at once are designed one request each',async t=>{
   const place='place-'+(await f.doc()).draft.environments[0].identity.id;
   await f.ok(`/projects/${f.id}/creative/generate`,{version:(await f.doc()).version,stage:'stick-design',designIds:[f.who,place],each:true},202);
   for(let i=0;i<400&&(await f.doc()).designing;i++)await new Promise(r=>setTimeout(r,25));
-  assert.equal((await f.ok('/state')).jobs.filter(j=>j.project_id===f.id&&j.process==='identity').length,3);
+  assert.equal((await f.ok('/state')).jobs.filter(j=>j.project_id===f.id&&j.process==='identity').length,4,'a new place is also drawn from a corner');
 });
