@@ -221,6 +221,8 @@ export function compileStickDesigns(result,draft,ids,notes=[],{instruction='',fr
     // Its reference views belong to the place, not to this drawing of it.
     // A place that is drawn anew is another place, so they go.
     .map(m=>{const views=placed?null:saved.models.find(d=>d.id===m.id)?.views;return views?{...m,views}:m;})
+    // Putting a fault right does not change how big the thing really is.
+    .map(m=>{const size=instruction?.startsWith('Fix this:')&&saved.models.find(d=>d.id===m.id)?.size;return size?{...m,size}:m;})
     // What the story makes travel is a vehicle, whatever the answer called it.
     .map(m=>travels.has(m.id)?{...m,category:travelKinds[travels.get(m.id)]}:m);
   if(!characters.length&&!models.length&&!effects.length)throw new CreativeError(400,'The answer held no usable design. Nothing changed.');

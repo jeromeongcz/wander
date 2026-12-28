@@ -7,6 +7,7 @@ import {approvedViews,cleanDesigns,designKey} from '../app/shared/stick/designs.
 import {around,cutOff,describeView,followView,frameOf,pastSides,sizeAt,standsOf,viewOf} from '../app/shared/stick/views.mjs';
 import {validateStage} from '../app/shared/stick/stage.mjs';
 import {buildStage} from '../app/shared/stick/build.mjs';
+import {flatten} from '../app/shared/stick/paint.mjs';
 import {applyFix,viewFindings} from '../app/shared/video-check.ts';
 import {approveNarrative,compileNarrative,compileScene,plannedShotRefinement,scenePlanningPrompt,scenePlanningSchema} from '../app/server/creative/staged.mjs';
 import {compileStickDesigns,stickDesignPrompt,stickDesignSchema} from '../app/server/creative/stick-design.mjs';
@@ -182,4 +183,13 @@ test('a project with several places and their views can still be saved',async t=
   assert.ok(JSON.stringify(draft).length>1_000_000);
   await f.ok(`/projects/${f.id}/creative/draft`,{version:doc.version,draft});
   assert.equal((await f.doc()).draft.stickDesigns.models.filter(m=>m.views?.length===2).length,6);
+});
+test('what lies on the table is on the one that hands work on, not on the room’s table behind it',()=>{
+  const box=(color,points)=>({type:'rect',color,points}),pot={id:'pot',name:'Palayok',category:'object',size:'table',shapes:[box('#a1b2c3',[-.5,0,.5,.8])],parts:[],seats:[]},pan={...pot,id:'pan',name:'Kawali',shapes:[box('#c3b2a1',[-.6,0,.6,.3])]};
+  const own=cleanDesigns({models:[{...flat,views:[{...sala,items:sala.items.map((i,n)=>n===sala.items.findIndex(x=>/table/i.test(x.name))?{...i,top:[-1,1,2.5]}:i)}]},pot,pan]});
+  assert.ok(own.models[0].views[0].items.some(i=>i.top));
+  const props=[{model:'pot',x:-1.5,y:0,scale:1,front:true},{model:'pan',x:1.8,y:0,scale:1,front:true}],drawn=flatten(buildStage(stage({matchView:{},props,actions:[{subject:'a',kind:'stir',object:'pot',start:0,duration:4}]}),own,'plain',2,4,[],360,640).nodes);
+  const depth=color=>drawn.find(n=>JSON.stringify(n).includes(color)).z;
+  // One layer apart; the room's table lies several layers behind.
+  assert.ok(Math.abs(depth('#c3b2a1')-depth('#a1b2c3'))<3.5,depth('#c3b2a1')+' beside '+depth('#a1b2c3'));
 });

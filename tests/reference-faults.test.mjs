@@ -83,6 +83,8 @@ test('what was asked is remembered for the next drawing, and can be forgotten',(
   assert.deepEqual(once.stickDesigns.requests,{jeep:['Pinoy Jeepney']});assert.deepEqual(notes,[]);
   const next=stickDesignPrompt(once,{ids:['jeep']});assert.match(next,/"askedBefore":\["Pinoy Jeepney"\]/);assert.match(next,/jeepney is a long/);
   assert.deepEqual(compileStickDesigns(answer(jeep.shapes),once,['jeep'],[],{instruction:'Fix this: it floats'}).stickDesigns.requests,{jeep:['Pinoy Jeepney']});
+  const pan={...jeep,id:'pan',name:'Pan',category:'object',size:'table'},had={...draft,props:[{id:'pan',name:'Pan',description:'A pan'}],stickDesigns:{characters:[],models:[pan],movements:[],effects:[],looks:{},approved:{}}},sized=instruction=>compileStickDesigns({characters:[],effects:[],models:[{...pan,size:'big'}]},had,['pan'],[],{instruction}).stickDesigns.models[0].size;
+  assert.deepEqual([sized('Fix this: it is much larger than a person'),sized('Make it a giant pan')],['table','big'],'a fix keeps the real size, a wish may change it');
   assert.equal('requests' in compileStickDesigns(answer(jeep.shapes),start,['jeep']).stickDesigns,false,'nothing asked, nothing added');
 });
 test('an adjustment that kept the old drawing says so',()=>{
