@@ -138,6 +138,7 @@ test('Artwork & Media lists characters, homes, places and atmosphere, and gives 
   const db=new DatabaseSync(join(f.dir,'wanderer.sqlite')),design=id=>JSON.stringify({id,name:id,category:'object',shapes:[{type:'rect',color:'#7fb2cf',points:[-8,-1,8,8],width:.1,glow:false}],parts:[],seats:[]});
   for(const [i,name] of ['Harap ng asul na bahay','Asul na bahay: Sala'].entries())db.prepare('INSERT INTO stick_library VALUES (?,?,?,?,?)').run(randomUUID(),'location',name,design('place-'+i),i);
   db.close();
+  const all=[];page.on('request',r=>{if(r.method()==='GET'&&r.url().endsWith('/api/stick-library'))all.push(r.url());});
   await page.goto(f.url,{waitUntil:'domcontentloaded'});await page.getByRole('navigation',{name:'Main navigation'}).getByRole('button',{name:'Assets',exact:true}).click();
   const inner=page.getByRole('tablist',{name:'Artwork and media'}),open=name=>inner.getByRole('tab',{name}).click(),project=page.locator('.media-bar label',{hasText:/^Project/}).locator('select'),looks=async()=>(await f.doc()).draft.stickDesigns.looks??{};
   const see=async name=>{for(const [size,width,height] of [['phone',390,844],['desktop',1898,980]]){await page.setViewportSize({width,height});await page.waitForTimeout(300);assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),name+' '+size);if(process.env.ACCEPT_OUT)await page.screenshot({path:process.env.ACCEPT_OUT+`/media-${name}-${size}.png`});}
@@ -190,6 +191,7 @@ test('Artwork & Media lists characters, homes, places and atmosphere, and gives 
   await open('Artwork Designs');await page.getByRole('region',{name:'Shared asset library'}).waitFor();
   const styleOf=page.getByLabel('Filter art style'),piece=page.locator('.library-card',{hasText:'River fog'});assert.deepEqual(await styleOf.locator('option').allInnerTexts(),['All art styles',...styles]);
   await piece.waitFor();await styleOf.selectOption('Cinematic Cartoon');assert.equal(await piece.count(),0);await styleOf.selectOption('Storytime Stickman');assert.equal(await piece.count(),1);await see('artwork');await enlarge('River fog','img');
+  assert.deepEqual(all,[],'the page never reads every saved drawing at once');
   assert.deepEqual(errors,[]);
 });
 test('the motorcycle, the tricycle, the jeepney and the cellphone are among the objects, are seen from every side, and one is given to a thing of a project',async t=>{

@@ -1,3 +1,10 @@
+## 2026-12-29: The Assets page opens faster (merged 2026-12-29)
+
+- Assets reads only the names of the saved designs first, as the Choose popup does. Each drawing is read and drawn when its card comes into view, and kept while the page is open.
+- Pressing a button on the page redraws only the card it changes. Before, every saved picture was drawn again.
+- Measured at phone size with the real saved places, 20 Mbit/s and a slowed processor: Houses & Interiors 2.6 s (it was 17.4 s), another view of a home 0.9 s (5.7 s), Outside Environments 1.8 s (7.5 s), Objects 0.2 s (1.1 s).
+- Checked: the browser tests of Assets and of the Choose popup, related tests, types, and the home popup at phone and desktop size. No video was exported.
+
 ## 2026-12-29: My library opens faster, and a wooden table and chair (merged 2026-12-29)
 
 - Choose environment and Choose: the popup reads only the names of the saved designs first. Each drawing is read and drawn when its card comes into view, and kept while the page is open. Before, every opening read all saved drawings (74 MB, 12.9 MB compressed).
