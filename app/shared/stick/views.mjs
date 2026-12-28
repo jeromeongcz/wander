@@ -58,6 +58,11 @@ const clearWay=({actors,actions=[]})=>actors.map(a=>{
   const hug=actions.find(m=>m.kind==='hug'&&m.with&&![m.subject,m.with].includes(a.id)&&actions.some(w=>w.kind==='walk'&&w.subject===m.subject&&w.start<m.start)),[who,to]=[hug?.subject,hug?.with].map(id=>actors.find(b=>b.id===id));
   return who&&to&&(a.x-who.x)*(a.x-to.x)<0&&!actions.some(m=>m.subject===a.id&&['walk','run'].includes(m.kind))?{...a,x:who.x-Math.sign(to.x-who.x)*2}:a;
 });
+/** A place drawn both for tall and for wide videos is seen in the drawings of the video's own shape. A place with one shape is seen as it is. */
+export function ofShape(views,format){
+  const wide=views.filter(v=>v.aspect>1);
+  return !format||!wide.length||wide.length===views.length?views:format==='9:16'?views.filter(v=>v.aspect<=1):wide;
+}
 /** A shot in a place with an approved view shows that view, also when the place got it after the shot was planned. Not when somebody turned it off, or when the shot needs a side no view shows. */
 export function followView(stage,views){
   return !stage||!views.length||stage.matchView||stage.viewAsked||stage.ownView?stage:{...stage,...(stage.actors?{actors:clearWay(stage)}:{}),matchView:{view:views[0].id,follow:true}};

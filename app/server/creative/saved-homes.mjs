@@ -5,7 +5,8 @@ import {shapeRules} from '../../shared/stick/models.mjs';
 import {thinLines} from './stick-design.mjs';
 import {cleanDesigns} from '../../shared/stick/designs.mjs';
 import {cleanPaint,paintParts} from '../../shared/stick/picks.mjs';
-import {boxOf} from '../../shared/stick/dressing.mjs';
+import {boxOf,isPublic} from '../../shared/stick/dressing.mjs';
+import {ofShape} from '../../shared/stick/views.mjs';
 import {roomName} from '../../shared/stick/tables.mjs';
 import {savedPlaces} from '../../shared/saved-places.ts';
 
@@ -32,9 +33,9 @@ export function recolour(shapes,pairs,main=coloursOf(shapes)){
 }
 
 const places=library=>library.filter(i=>i.kind==='location'&&i.design?.shapes?.length);
-/** The saved homes with their rooms, and the other saved places: outdoors, and an eatery or a jeepney, whose drawings are named by where they are seen from (“Karinderya: Mula sa harap”). Two designs with one name are one: the newest. */
+/** The saved homes with their rooms, and the other saved places: outdoors, a hospital, and an eatery or a jeepney, whose drawings are named by where they are seen from (“Karinderya: Mula sa harap”). Two designs with one name are one: the newest. */
 function shelf(library){
-  const seen=new Set(),own=places(library).filter(i=>!seen.has(i.name)&&seen.add(i.name)),{homes:all,outdoors}=savedPlaces(own),inside=h=>h.views.filter(v=>v.label!=='Harap'),isHome=h=>!inside(h).length||!inside(h).every(v=>/^(mula sa|from)\b/i.test(v.label)),homes=all.filter(isHome);
+  const seen=new Set(),own=places(library).filter(i=>!seen.has(i.name)&&seen.add(i.name)),{homes:all,outdoors}=savedPlaces(own),inside=h=>h.views.filter(v=>v.label!=='Harap'),isHome=h=>!isPublic(h.name)&&(!inside(h).length||!inside(h).every(v=>/^(mula sa|from)\b/i.test(v.label))),homes=all.filter(isHome);
   return {homes:homes.map(h=>({house:h.name,rooms:h.views.map(({label,item})=>({saved:item.name,room:label==='Harap'?'outside, from the front':label,item}))})),
     others:[...all.filter(h=>!isHome(h)).flatMap(h=>h.views.map(v=>v.item)),...outdoors].map(item=>({saved:item.name,item}))};
 }
@@ -117,10 +118,10 @@ function outside(view){
 /** The large shapes of a thing, so that the new one stands in the same place in the same perspective. */
 const sketch=item=>[...item.shapes].map((s,i)=>({s,i,b:boxOf(s)})).sort((a,b)=>(b.b[2]-b.b[0])*(b.b[3]-b.b[1])-(a.b[2]-a.b[0])*(a.b[3]-a.b[1])).slice(0,16).sort((a,b)=>a.i-b.i).map(({s})=>({type:s.type,color:s.color,points:s.points.slice(0,24).map(r2)}));
 /** The design a place is made from: the one it has when a detail is changed, else the saved one. */
-export function baseFor(designs,id,library,change=false){
+export function baseFor(designs,id,library,change=false,/** Of the video: the drawing for that shape comes first, and the first one is changed. */format=undefined){
   const own=designs?.models?.find(m=>m.id===id),pick=designs?.picks?.[id];
-  if(change)return own?.views?.length?own:null;
-  return pick?.change?places(library).find(i=>i.name===pick.saved&&i.design.views?.length)?.design??null:null;
+  const base=change?own?.views?.length?own:null:pick?.change?places(library).find(i=>i.name===pick.saved&&i.design.views?.length)?.design??null:null,first=base&&ofShape(base.views,format)[0];
+  return !base||first===base.views[0]?base:{...base,views:[first,...base.views.filter(v=>v!==first)]};
 }
 export function changePrompt(draft,m,base,{instruction='',adjust=false,style='',language=''}={}){
   const placed=(draft.props??[]).map(p=>p.name).filter(Boolean);
