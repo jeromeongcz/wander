@@ -1,3 +1,10 @@
+## 2026-12-29: Church in 9:16 and 16:9 (merged 2026-12-29)
+
+- Saved to Assets, no code: Simbahan, a church with four views (outside, facing the altar, facing the door, a pew up close), each in 9:16 and 16:9. Drawn as shapes in code after the user's pictures, which are not stored.
+- People sit on the drawn pews in the three views inside; no other chairs are added.
+- Checked with preview frames in Cinematic Cartoon 3D and Storybook Cartoon 3D, with people standing and sitting. No video was exported.
+- Not checked: night, rain and closer shots in these places. Seated people who face the camera look a little like standing; that is the app's sitting pose.
+
 ## 2026-12-29: No Stickman Designs tab in Assets (merged 2026-12-29)
 
 - Assets has three tabs now: Artwork & Media, Motion & Effects, Audio. The saved places and objects were in Stickman Designs too; they stay in Houses & Interiors, Outside Environments and Objects.
