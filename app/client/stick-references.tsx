@@ -1,5 +1,5 @@
 import { Popup } from './popup.tsx';
-import { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { memo, useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { Box, Check, Package, Sparkles } from 'lucide-react';
 import { PlaceViews } from './place-views.tsx';
 import { ofShape, type PlaceView } from '../shared/stick/views.mjs';
@@ -65,17 +65,29 @@ export function StickPreview({kind,designs,id,style,label,width=320,setting,form
   },[kind,designs,id,style,format,JSON.stringify(setting),turn,action,live]);
   return <><canvas ref={canvas} width={width} height={heightOf(width,format)} role="img" aria-label={label+' reference'} style={fit?{width:'auto',height:'auto',maxWidth:'100%',maxHeight:'calc(100dvh - 160px)',borderRadius:8}:{maxWidth:'100%',borderRadius:8}}/>{failed&&<p className="message" role="alert">{failed}</p>}</>;
 }
-/** One of the saved designs to choose. A place can be megabytes and thousands of shapes, so it is read and drawn once its card comes near; null says it could not be read. Pressing a view of one home draws only that home again. */
-const SavedPicture=memo(function SavedPicture({kind,item,full,load,style,format}:{kind:Kind;item:SavedName;full?:Saved|null;load:(id:string)=>void;style:string;format?:string}){
-  const designs=useMemo(()=>onlyDesign(kind,full?.design??null) as unknown as NonNullable<Draft['stickDesigns']>,[kind,full]),box=useRef<HTMLDivElement>(null),[near,setNear]=useState(false);
+/** The saved drawings read so far, by the id of the saved design; null could not be read. A saved drawing never changes, so it is kept while the page is open. */
+export function useSavedDrawings<T extends {design:{id:string}}>(){
+  const [drawings,setDrawings]=useState<Record<string,T|null>>({});
+  const load=useCallback((id:string)=>void request<T>('/stick-library/'+id).then(item=>setDrawings(old=>({...old,[id]:item})),()=>setDrawings(old=>({...old,[id]:null}))),[]);
+  const retry=useCallback(()=>setDrawings(old=>Object.fromEntries(Object.entries(old).filter(([,item])=>item))),[]);
+  return {drawings,load,retry};
+}
+/** A picture that is drawn once its card comes near, since a place has thousands of shapes and can be megabytes. `load` reads a drawing that is still `undefined`. */
+export function WhenNear<T>({id,name,full,load,format,now=false,children}:{id:string;name:string;full:T|null|undefined;load?:(id:string)=>void;format?:string;now?:boolean;children:(full:T)=>ReactNode}){
+  const box=useRef<HTMLDivElement>(null),[near,setNear]=useState(now);
   useEffect(()=>{
     if(near||!box.current)return;
     const watch=new IntersectionObserver(seen=>{if(seen.some(s=>s.isIntersecting))setNear(true);},{root:box.current.closest('.artwork-results-body'),rootMargin:'80px'});
     watch.observe(box.current);return()=>watch.disconnect();
   },[near]);
-  useEffect(()=>{if(near&&full===undefined)load(item.id);},[near,item.id,full,load]);
-  return near&&full?<StickPreview kind={kind} designs={designs} id={full.design.id} style={style} label={item.name} format={format}/>
-    :<div ref={box} className="ref-blank" style={{aspectRatio:`320/${heightOf(320,format)}`}}>{full===null?<p className="message" role="alert">This drawing could not be read. Open this list again to retry.</p>:<Progress label={'Reading '+item.name}/>}</div>;
+  useEffect(()=>{if(near&&full===undefined)load?.(id);},[near,id,full,load]);
+  return near&&full?<>{children(full)}</>
+    :<div ref={box} className="ref-blank" style={{aspectRatio:`320/${heightOf(320,format)}`,maxHeight:'70dvh'}}>{full===null?<p className="message" role="alert">This drawing could not be read. Open this page again to retry.</p>:<Progress label={'Reading '+name}/>}</div>;
+}
+/** One of the saved designs to choose. Pressing a view of one home draws only that home again. */
+const SavedPicture=memo(function SavedPicture({kind,item,full,load,style,format}:{kind:Kind;item:SavedName;full?:Saved|null;load:(id:string)=>void;style:string;format?:string}){
+  const designs=useMemo(()=>onlyDesign(kind,full?.design??null) as unknown as NonNullable<Draft['stickDesigns']>,[kind,full]);
+  return <WhenNear id={item.id} name={item.name} full={full} load={load} format={format}>{({design})=><StickPreview kind={kind} designs={designs} id={design.id} style={style} label={item.name} format={format}/>}</WhenNear>;
 });
 export function StickReferences({draft,change,style,design,projectId,designing,format}:{format?:string;designing?:{running:string[];queued:string[]};projectId:string;draft:Draft;change:(next:Draft)=>void;style:string;design:(ids:string[],instruction:string,fresh?:boolean,view?:boolean)=>void}){
   const [notes,setNotes]=useState<Record<string,string>>({});
@@ -92,15 +104,14 @@ export function StickReferences({draft,change,style,design,projectId,designing,f
   const stock=draft.characters.filter(c=>c.identity&&!designs.characters.some(d=>(d as Design).id===c.identity!.id)&&designs.looks?.[c.identity.id]===undefined);
   const effects=designs.effects as {id:string;name:string;kind:string}[];
   const found=(id:string):Design|undefined=>[...designs.characters,...designs.models,...effects].find(d=>d.id===id);
-  const [busy,setBusy]=useState(''),[message,setMessage]=useState(''),[enlarged,setEnlarged]=useState(''),[picking,setPicking]=useState(''),[viewing,setViewing]=useState(''),[tab,setTab]=useState(''),[rooms,setRooms]=useState<Record<string,number>>({}),[library,setLibrary]=useState<SavedName[]|null>(null),[drawings,setDrawings]=useState<Record<string,Saved|null>>({});
-  // A saved drawing never changes, so one that was read is kept while this page is open.
-  const readDrawing=useCallback((id:string)=>void request<Saved>('/stick-library/'+id).then(item=>setDrawings(old=>({...old,[id]:item})),()=>setDrawings(old=>({...old,[id]:null}))),[]);
+  const [busy,setBusy]=useState(''),[message,setMessage]=useState(''),[enlarged,setEnlarged]=useState(''),[picking,setPicking]=useState(''),[viewing,setViewing]=useState(''),[tab,setTab]=useState(''),[rooms,setRooms]=useState<Record<string,number>>({}),[library,setLibrary]=useState<SavedName[]|null>(null);
+  const {drawings,load:readDrawing,retry}=useSavedDrawings<Saved>();
   const save=(id:string,name:string)=>void runLifecycle({begin:()=>{setBusy('Saving '+name+' to the library');setMessage('');},fail:setMessage,end:()=>setBusy('')},async()=>{
     await request('/stick-library',{projectId,designId:id});
     setMessage(name+' saved to the library, as last saved in the plan.');
   },'The design could not be saved to the library.');
   const openPicker=(id:string)=>{
-    setPicking(id);setTab('');setLibrary(null);setDrawings(old=>Object.fromEntries(Object.entries(old).filter(([,item])=>item)));
+    setPicking(id);setTab('');setLibrary(null);retry();
     void request<SavedName[]>('/stick-library?names').then(setLibrary,()=>{setLibrary([]);setMessage('The asset library could not be read.');});
   };
   // A choice replaces this reference's own design, so say so first. It needs approval again.
