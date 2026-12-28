@@ -1,5 +1,5 @@
 import { Popup } from './popup.tsx';
-import { memo, useEffect, useMemo, useRef, useState } from 'react';
+import { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Box, Check, Package, Sparkles } from 'lucide-react';
 import { PlaceViews } from './place-views.tsx';
 import { ofShape, type PlaceView } from '../shared/stick/views.mjs';
@@ -23,7 +23,8 @@ import { Progress } from './progress.tsx';
 
 type Kind='character'|'object'|'place'|'effect';
 type Design={id:string};
-type Saved={id:string;kind:'character'|'object'|'location'|'effect';name:string;design:{id:string}};
+type SavedName={id:string;kind:'character'|'object'|'location'|'effect';name:string};
+type Saved=SavedName&{design:{id:string}};
 const libraryKind={character:'character',object:'object',place:'location',effect:'effect'} as const;
 const readyMade=['Short hair','Long hair','Bun','Ponytail','Cap','Glasses'];
 /** What Choose offers: in the cartoon styles their own looks, each kind of person and each way of drawing in its own list, then head shapes; Storybook Cartoon 3D and Cinematic Cartoon 3D have lists of their own people and hair first; in the others the six every style has.
@@ -64,10 +65,17 @@ export function StickPreview({kind,designs,id,style,label,width=320,setting,form
   },[kind,designs,id,style,format,JSON.stringify(setting),turn,action,live]);
   return <><canvas ref={canvas} width={width} height={heightOf(width,format)} role="img" aria-label={label+' reference'} style={fit?{width:'auto',height:'auto',maxWidth:'100%',maxHeight:'calc(100dvh - 160px)',borderRadius:8}:{maxWidth:'100%',borderRadius:8}}/>{failed&&<p className="message" role="alert">{failed}</p>}</>;
 }
-/** One of the saved designs to choose. Pressing a view of one home draws only that home again. */
-const SavedPicture=memo(function SavedPicture({kind,item,style,format}:{kind:Kind;item:Saved;style:string;format?:string}){
-  const designs=useMemo(()=>onlyDesign(kind,item.design) as unknown as NonNullable<Draft['stickDesigns']>,[kind,item]);
-  return <StickPreview kind={kind} designs={designs} id={item.design.id} style={style} label={item.name} format={format}/>;
+/** One of the saved designs to choose. A place can be megabytes and thousands of shapes, so it is read and drawn once its card comes near; null says it could not be read. Pressing a view of one home draws only that home again. */
+const SavedPicture=memo(function SavedPicture({kind,item,full,load,style,format}:{kind:Kind;item:SavedName;full?:Saved|null;load:(id:string)=>void;style:string;format?:string}){
+  const designs=useMemo(()=>onlyDesign(kind,full?.design??null) as unknown as NonNullable<Draft['stickDesigns']>,[kind,full]),box=useRef<HTMLDivElement>(null),[near,setNear]=useState(false);
+  useEffect(()=>{
+    if(near||!box.current)return;
+    const watch=new IntersectionObserver(seen=>{if(seen.some(s=>s.isIntersecting))setNear(true);},{root:box.current.closest('.artwork-results-body'),rootMargin:'80px'});
+    watch.observe(box.current);return()=>watch.disconnect();
+  },[near]);
+  useEffect(()=>{if(near&&full===undefined)load(item.id);},[near,item.id,full,load]);
+  return near&&full?<StickPreview kind={kind} designs={designs} id={full.design.id} style={style} label={item.name} format={format}/>
+    :<div ref={box} className="ref-blank" style={{aspectRatio:`320/${heightOf(320,format)}`}}>{full===null?<p className="message" role="alert">This drawing could not be read. Open this list again to retry.</p>:<Progress label={'Reading '+item.name}/>}</div>;
 });
 export function StickReferences({draft,change,style,design,projectId,designing,format}:{format?:string;designing?:{running:string[];queued:string[]};projectId:string;draft:Draft;change:(next:Draft)=>void;style:string;design:(ids:string[],instruction:string,fresh?:boolean,view?:boolean)=>void}){
   const [notes,setNotes]=useState<Record<string,string>>({});
@@ -84,14 +92,16 @@ export function StickReferences({draft,change,style,design,projectId,designing,f
   const stock=draft.characters.filter(c=>c.identity&&!designs.characters.some(d=>(d as Design).id===c.identity!.id)&&designs.looks?.[c.identity.id]===undefined);
   const effects=designs.effects as {id:string;name:string;kind:string}[];
   const found=(id:string):Design|undefined=>[...designs.characters,...designs.models,...effects].find(d=>d.id===id);
-  const [busy,setBusy]=useState(''),[message,setMessage]=useState(''),[enlarged,setEnlarged]=useState(''),[picking,setPicking]=useState(''),[viewing,setViewing]=useState(''),[tab,setTab]=useState(''),[rooms,setRooms]=useState<Record<string,number>>({}),[library,setLibrary]=useState<Saved[]|null>(null);
+  const [busy,setBusy]=useState(''),[message,setMessage]=useState(''),[enlarged,setEnlarged]=useState(''),[picking,setPicking]=useState(''),[viewing,setViewing]=useState(''),[tab,setTab]=useState(''),[rooms,setRooms]=useState<Record<string,number>>({}),[library,setLibrary]=useState<SavedName[]|null>(null),[drawings,setDrawings]=useState<Record<string,Saved|null>>({});
+  // A saved drawing never changes, so one that was read is kept while this page is open.
+  const readDrawing=useCallback((id:string)=>void request<Saved>('/stick-library/'+id).then(item=>setDrawings(old=>({...old,[id]:item})),()=>setDrawings(old=>({...old,[id]:null}))),[]);
   const save=(id:string,name:string)=>void runLifecycle({begin:()=>{setBusy('Saving '+name+' to the library');setMessage('');},fail:setMessage,end:()=>setBusy('')},async()=>{
     await request('/stick-library',{projectId,designId:id});
     setMessage(name+' saved to the library, as last saved in the plan.');
   },'The design could not be saved to the library.');
   const openPicker=(id:string)=>{
-    setPicking(id);setTab('');setLibrary(null);
-    void request<Saved[]>('/stick-library').then(setLibrary,()=>{setLibrary([]);setMessage('The asset library could not be read.');});
+    setPicking(id);setTab('');setLibrary(null);setDrawings(old=>Object.fromEntries(Object.entries(old).filter(([,item])=>item)));
+    void request<SavedName[]>('/stick-library?names').then(setLibrary,()=>{setLibrary([]);setMessage('The asset library could not be read.');});
   };
   // A choice replaces this reference's own design, so say so first. It needs approval again.
   const give=(t:{id:string;name:string;kind:Kind},choice:{look:number}|{design:{id:string};saved?:string})=>{
@@ -175,10 +185,10 @@ export function StickReferences({draft,change,style,design,projectId,designing,f
           <StickPreview kind={t.kind} designs={onlyDesign(t.kind,design) as unknown as NonNullable<Draft['stickDesigns']>} id={t.id} style={style} label={thing.name} format={wide}/>
           <strong>{thing.name}</strong><div className="ref-actions"><button type="button" onClick={()=>give(t,{design})}>Use {thing.name}</button></div></div>;})}</div>
         :!library?<Progress label="Reading the library"/>:!saved.length?<p className="muted" role="tabpanel" aria-label={open.title}>Nothing saved yet. “Save to library” on a designed reference puts it here.</p>:
-        <div className={gallery} role="tabpanel" aria-label={open.title}>{cards.map(({name,views})=>{const {item}=views[rooms[name]??0]??views[0]!;return <div className="ref-tile" key={views[0]!.item.id}>
-          <SavedPicture kind={t.kind} item={item} style={style} format={place?format:wide}/>
+        <div className={gallery} role="tabpanel" aria-label={open.title}>{cards.map(({name,views})=>{const {item}=views[rooms[name]??0]??views[0]!,full=drawings[item.id];return <div className="ref-tile" key={views[0]!.item.id}>
+          <SavedPicture kind={t.kind} item={item} full={full} load={readDrawing} style={style} format={place?format:wide}/>
           <strong>{name}</strong>{views.length>1&&<div className="media-views" role="group" aria-label={'Views of '+name}>{views.map(({label,item:view},i)=><button type="button" key={view.id} aria-pressed={view===item} onClick={()=>setRooms({...rooms,[name]:i})}>{label}</button>)}</div>}
-          <div className="ref-actions"><button type="button" aria-label={'Use saved '+item.name} onClick={()=>give(t,{design:item.design,saved:item.name})}>Use</button></div></div>;})}</div>}
+          <div className="ref-actions"><button type="button" aria-label={'Use saved '+item.name} disabled={!full} onClick={()=>full&&give(t,{design:full.design,saved:item.name})}>Use</button></div></div>;})}</div>}
       </Popup>;
     })}
     {targets.filter(t=>t.id===viewing).map(t=>{const model=found(t.id) as {id:string;name?:string;views?:PlaceView[]}|undefined;

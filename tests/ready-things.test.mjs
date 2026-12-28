@@ -20,7 +20,7 @@ test('every ready thing is a whole drawing that stands on the ground and loses n
   assert.ok(chicken.words.test('Isang pirasong pritong manok')&&chicken.words.test('Fried Chicken')&&!chicken.words.test('Kanin'));
 });
 test('an AI that names the ready drawing gets it, under the name of the story; any other answer is drawn as it came',()=>{
-  const {ready}=stickDesignSchema(['c1']).properties.models.items.properties;assert.deepEqual(ready.enum,['none','Fried chicken','Motorcycle','Tricycle','Jeepney','Cellphone']);assert.ok(stickDesignSchema(['c1']).properties.models.items.required.includes('ready'));
+  const {ready}=stickDesignSchema(['c1']).properties.models.items.properties;assert.deepEqual(ready.enum,['none','Fried chicken','Motorcycle','Tricycle','Jeepney','Cellphone','Wooden table','Wooden chair']);assert.ok(stickDesignSchema(['c1']).properties.models.items.required.includes('ready'));
   assert.match(stickDesignPrompt(draft,{ids:['c1'],instruction:'1pc fried chicken'}),/ready names a drawing the app already has/);
   const notes=[],[model]=compileStickDesigns(answer({ready:'Fried chicken'}),draft,['c1'],notes,{instruction:'1pc fried chicken',fresh:true}).stickDesigns.models;
   assert.deepEqual([model.id,model.name,model.size,model.category,model.shapes.length],['c1','Pirasong pritong manok','table','object',chicken.shapes.length]);assert.deepEqual(notes,[]);
@@ -62,6 +62,13 @@ test('in the 3D world riders are in the picture of the vehicle, with room above 
   const {cutouts,actors}=cutoutsFor({stage,designs:{characters:[],models,movements:[],effects:[],approved:{}},style:'Cinematic Cartoon',speech:[]},3,1,720),[one]=cutouts;
   assert.deepEqual(cutouts.map(c=>c.id),['v']);assert.deepEqual(actors.map(a=>a.id),['a']);assert.ok(actors[0].x>0);
   assert.ok(one.picture.centerY+one.picture.h/one.picture.zoom/2>5.6);assert.ok(JSON.stringify(one.picture.nodes()).toLowerCase().includes('#12ab34'));
+});
+test('the wooden table and chair stand beside a grown-up at their real size, and somebody on the chair sits on its seat and looks at us',()=>{
+  const [table,chair]=['Wooden table','Wooden chair'].map(name=>cleanModels([{id:'w',...readyThings.find(x=>x.name===name)}])[0]),top=m=>Math.max(...m.shapes.flatMap(s=>s.type==='ellipse'?[s.points[1]+s.points[3]]:s.points.filter((_,i)=>i%2)));
+  // Seen from above, so the far edge of the table is drawn higher than its 1.95.
+  assert.ok(top(table)>2.4&&top(table)<2.9&&top(chair)>2.4&&top(chair)<3,top(table)+' '+top(chair));
+  for(const face of [1,-1]){const object={id:'v',x:2,y:0,scale:1,face,riders:[{actor:'a',seat:0}]},s=saddle(object,chair,objectPose(object,chair,[],0),0,1,standard);assert.equal(s.side,false);assert.ok(s.hip>1.1&&s.hip<1.5&&s.feet[0][1]<.3);}
+  assert.ok(readyThings.find(x=>x.name==='Wooden chair').words.test('Silyang kahoy')&&!readyThings.some(x=>x.words.test('Mesa')),'a plain table still opens on the saved ones');
 });
 test('people on the benches of the jeepney look at us and the driver ahead; the 3D picture holds it from end to end',()=>{
   const [model]=cleanModels([{id:'m',...jeepney}]),object={id:'v',model:'m',x:0,y:0,scale:1,face:1,riders:[{actor:'a',seat:0},{actor:'b',seat:1}]},pose=objectPose(object,model,[],0);

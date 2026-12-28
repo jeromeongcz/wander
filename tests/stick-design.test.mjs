@@ -112,6 +112,7 @@ test('references are designed through the server, saved, approved by hand, and g
   const kept=await call('/stick-library',{projectId:id,designId:who});
   assert.equal(kept.status,201,JSON.stringify(kept.body));
   assert.equal((await call('/stick-library')).body[0].name,'Mira');
+  const [named]=(await call('/stick-library?names')).body,whole=await call('/stick-library/'+named.id);assert.deepEqual([named.name,named.design,whole.body.id,!!whole.body.design],['Mira',undefined,kept.body.id,true]);
   assert.equal((await call('/stick-library',{projectId:id,designId:'nobody'})).status,404);
   const used=await call(`/stick-library/${kept.body.id}/use`,{projectId:id,targetId:who,version:(await doc()).version});
   assert.equal(used.status,200,JSON.stringify(used.body).slice(0,200));

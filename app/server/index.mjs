@@ -525,7 +525,8 @@ export async function start({port=4318, dir=join(mainDir,'workspace'), developme
     const design=new RegExp(`^/api/stick-library(?:/(${uuid})(/use)?)?$`).exec(p);
     if(design){
       const [,id,use]=design;
-      if(method==='GET'&&!id)return reply(res,200,stickLibrary.list());
+      if(method==='GET'&&!id)return reply(res,200,url.searchParams.has('names')?stickLibrary.names():stickLibrary.list());
+      if(method==='GET'&&!use)return reply(res,200,stickLibrary.read(id));
       if(method==='POST'&&!id)return reply(res,201,stickLibrary.save(await jsonBody(req,2_000)));
       if(method==='POST'&&use)return reply(res,200,stickLibrary.use(id,await jsonBody(req,2_000)));
       if(method==='DELETE'&&id&&!use)return reply(res,200,stickLibrary.remove(id));
