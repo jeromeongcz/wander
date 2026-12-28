@@ -1,3 +1,11 @@
+## 2026-12-28: A hospital in 9:16 and 16:9 (merged 2026-12-28)
+
+- A saved place can hold a drawing for tall videos and one for wide videos. Every video uses the one that fits its shape: when shots are planned, when a shot follows the place, in "Match reference view", in Check video and in Adjust. Places with one drawing work as before.
+- Assets, Houses & Interiors and Outside Environments: a "Video shape" choice, 9:16 or 16:9. It is also in the popup of a building.
+- A hospital, an office or a shop is never given to a family as its house.
+- Approved for Assets: Hospital with Exterior, Lobby, Ward and Private room, each in both shapes. People sit on the drawn sofa, armchair and waiting benches and lie in the beds.
+- Not checked: a real AI plan with the hospital, and no video was exported.
+
 ## 2026-12-28: Smoke from the pot, one table in the kitchen, a male narrator (merged 2026-12-28)
 
 - In a room, smoke rises from the pot or pan, or from the stove when there is none. It no longer floats over the floor. Outdoors it is as before.

@@ -56,7 +56,7 @@ type Cue={id:string;title:string;shotId:string;kind:string;hasAudio:boolean;dura
 export type CheckSheet={
   shots:{id:string;sceneId:string;stage?:unknown;seconds?:number;sequences?:Parameters<typeof shotSilence>[0]['sequences']}[];audio:Cue[];
   approvals:{shots:{id:string;approved:boolean;ready:boolean;timingBlocked?:boolean}[]};
-  renderingStyle?:string;stickDesigns?:object;stickCast?:{id:string;name:string}[];stickThings?:{id:string;name:string;use:string}[];
+  format?:string;renderingStyle?:string;stickDesigns?:object;stickCast?:{id:string;name:string}[];stickThings?:{id:string;name:string;use:string}[];
   placements?:{scope:string;sceneId:string|null;shotId:string|null;assetName:string|null;problems:string[]}[];
   sharedVoices?:{name:string;with:string;sequenceId:string}[];
   captions?:{enabled:boolean;cues:{sequenceId:string;cues:unknown[]}[]};

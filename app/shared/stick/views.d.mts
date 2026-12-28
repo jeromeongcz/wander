@@ -7,6 +7,7 @@ export type PlaceView={id:string;name:string;aspect:number;eye:number;people:num
 export type Match={view?:string;/** Wander frames it: medium and close shots are nearer in the same room. */follow?:boolean;x?:number;y?:number;zoom?:number;at?:Record<string,{x:number;y:number}>;/** Who sits where, chosen by hand. */sit?:Record<string,{seat?:string;n?:number;face?:string;size?:number}>;/** Everybody stays exactly where they are put: nobody is moved or turned to keep the others in sight. */keep?:boolean};
 export type Frame={x:number;y:number;w:number;h:number};
 export const ADULT:number;
+export function ofShape<T extends {aspect:number}>(views:T[],format:string|undefined):T[];
 export function viewOf(stage:object|undefined,designs:object|undefined):PlaceView|null;
 export function around(item:{shapes:Shape[]}):[number,number,number,number];
 export function frameOf(view:PlaceView,shape:number,match?:Match):Frame;

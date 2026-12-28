@@ -33,6 +33,13 @@ test('an eatery is no home: a story place takes one of its views, and another ea
   const {savedHouses,savedPlaces}=JSON.parse(pickPrompt(draft(),targets,all).split('\n').at(-1));
   assert.deepEqual(savedHouses.map(h=>h.house).sort(),['Asul na bahay','Lumang bahay']);assert.equal(savedPlaces.length,3);
 });
+test('a hospital is no home, and Adjust changes its drawing for the shape of the video',()=>{
+  const hospital=['Hospital: Lobby','Hospital: Private room'].map(name=>({...saved(name),design:{...saved(name).design,views:[{...view(),id:'tall'},{...view(),id:'wide',aspect:16/9}]}}));
+  const {savedHouses,savedPlaces}=JSON.parse(pickPrompt(draft(),targets,[...library,...hospital]).split('\n').at(-1));
+  assert.ok(!savedHouses.some(h=>/hospital/i.test(h.house)));assert.equal(savedPlaces.length,2);
+  const own=cleanDesigns({models:[{...hospital[0].design,id:'place-e0'}]}),base=format=>baseFor(own,'place-e0',[],true,format).views.map(v=>v.id);
+  assert.deepEqual([base('9:16'),base('16:9')],[['tall','wide'],['wide','tall']]);
+});
 test('a home keeps the house that was decided before',()=>{
   const first=compilePick(answer,draft(),targets.slice(0,1),library),later=compilePick({...answer,homes:[{home:'Ana',house:'Lumang bahay',fit:'changed',paint}]},first,targets.slice(1,2),library).stickDesigns;
   assert.equal(later.picks['place-e1'].saved,'Asul na bahay: Kusina');assert.equal(later.picks['place-e1'].change,undefined);

@@ -2,7 +2,7 @@ import {useMemo} from 'react';
 import {Frame as FrameIcon} from 'lucide-react';
 import {buildStage} from '../../shared/stick/build.mjs';
 import {approvedViews} from '../../shared/stick/designs.mjs';
-import {cutOff,frameOf,pastSides,viewOf,type Frame,type Match,type PlaceView} from '../../shared/stick/views.mjs';
+import {cutOff,frameOf,ofShape,pastSides,viewOf,type Frame,type Match,type PlaceView} from '../../shared/stick/views.mjs';
 import {ViewPicture,type Handle} from '../view-picture.tsx';
 import {useOf} from '../../shared/stick/furnish.mjs';
 import {ofPlace,sayProblems} from '../../shared/stick/seating.mjs';
@@ -21,7 +21,7 @@ export function MatchView({stage,drawn,designs,seconds,format,busy,name,onChange
   const frame=view&&(shown??frameOf(view,shape,match)),middle=view&&frameOf(view,shape),lost=view&&frame?cutOff(view,frame):[];
   const people=new Set(stage.actors.map(a=>a.id)),handles:Handle[]=[...stands.map(s=>({...s,name:name(s.id),label:people.has(s.id),kind:people.has(s.id)?'person' as const:'thing' as const})),...(frame?[{id:'frame',name:'the picture',x:frame.x,y:frame.y,kind:'frame' as const}]:[])];
   // Things of the place can only be taken while the place is drawn from its reference.
-  const turn=(on:boolean)=>{const {matchView:_match,viewAsked:_asked,ownView:_own,...rest}=stage;onChange(on?{...rest,matchView:{view:views[0]!.id,follow:true}}:{...rest,ownView:true,actions:rest.actions.filter(a=>!ofPlace(a.object))});};
+  const turn=(on:boolean)=>{const {matchView:_match,viewAsked:_asked,ownView:_own,...rest}=stage;onChange(on?{...rest,matchView:{view:ofShape(views,format)[0]!.id,follow:true}}:{...rest,ownView:true,actions:rest.actions.filter(a=>!ofPlace(a.object))});};
   // Where something is put down can be dragged as well.
   if(view)stage.actions.forEach((a,i)=>{const thing=a.kind==='putdown'&&!a.onto&&useOf(view).things.find(t=>t.id===a.object);if(thing)handles.push({id:'spot-'+i,name:thing.name+' is put here',x:a.spot?.[0]??thing.base[0],y:a.spot?.[1]??thing.base[1],kind:'line'});});
   const move=(id:string,to:{x:number;y:number})=>{

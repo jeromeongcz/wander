@@ -148,7 +148,7 @@ export function createCreative({store,publish,adapters=createProviders(),seriesC
   function designWork(draft,design,look){
     const targets=designTargets(draft).models.filter(t=>design.ids.includes(t.id)),options={instruction:design.instruction,...look};
     if(design.pick){const library=savedDesigns();return {prompt:pickPrompt(draft,targets,library,options),schema:pickSchema(targets,library),compile:(raw,now,notes)=>compilePick(raw,now,targets,library,notes)};}
-    const base=design.from?baseFor(draft.stickDesigns,design.ids[0],savedDesigns(),design.from==='own'):null;
+    const base=design.from?baseFor(draft.stickDesigns,design.ids[0],savedDesigns(),design.from==='own',look.format):null;
     if(base){const how={...options,adjust:design.from==='own'};return {prompt:changePrompt(draft,targets[0],base,how),schema:changeSchema(design.ids,base,viewShape.properties.items.items),compile:(raw,now,notes)=>compileChange(raw,now,targets[0],base,notes,how)};}
     return {prompt:stickDesignPrompt(draft,{...design,...look}),schema:stickDesignSchema(design.ids,false,design.view),compile:(raw,now,notes)=>compileStickDesigns(raw,now,design.ids,notes,{...design,style:look.style})};
   }
@@ -1170,7 +1170,7 @@ export function createCreative({store,publish,adapters=createProviders(),seriesC
             const fingerprint=hash(['creative-staged-v4:scene-shots',id,route,input]);
             run('UPDATE creative_job_inputs SET spec=?,fingerprint=? WHERE job_id=?',stringify({version:current.version,context:hash(projectContext(project,seriesContext(project))),stage:'scene-shots',sceneId,sceneHash:hash(selected.production)}),fingerprint,job);
             update('Planning scene '+(index+1)+' of '+batchIds.length+' · '+selected.title);
-            const answer=await request(input,scenePlanningSchema(current.draft,selected,current.config));
+            const answer=await request(input,scenePlanningSchema(current.draft,selected,current.config,project.format));
             controller.signal.throwIfAborted();
             received=answer.result;
             totalUsage=index===0?answer.usage??null:sumUsage(totalUsage,answer.usage);
@@ -1221,7 +1221,7 @@ export function createCreative({store,publish,adapters=createProviders(),seriesC
             checkPrompt:made=>stickDesignPrompt(read(id).draft,{...design,style:visual.renderingStyle,format:p.format,language:c.config.language,check:made}),
             draw:(draft,signal)=>{if(!drawReference)throw error(422,'No browser to draw with.');return drawReference({id:design.ids[0],designs:{...draft.stickDesigns,models:design.view?draft.stickDesigns.models:softened(draft.stickDesigns.models)},style:visual.renderingStyle,format:p.format,setting:{...settingOf(draft,design.ids[0]),...(design.view?{environment:'room',matchView:{view:draft.stickDesigns.models.find(m=>m.id===design.ids[0]).views.at(-1).id}}:{})}},signal);},
             failed:e=>{if(e.code==='limit')run('INSERT OR REPLACE INTO creative_limits VALUES (?,?)',route.provider,now());}}):
-          await request(prompt,work?work.schema:stage==='script'?narrativeSchema:stage==='script-missing'?missingNarrativeSchema:stage==='script-cutaways'?cutawaySchema:stage==='scene-shots'?scenePlanningSchema(c.draft,stageScene,c.config):target?.schema??(sourcesMode?sourcesSchema:scene===null?(requireSequences?sequencePlanSchema:planSchema):sceneSchema));
+          await request(prompt,work?work.schema:stage==='script'?narrativeSchema:stage==='script-missing'?missingNarrativeSchema:stage==='script-cutaways'?cutawaySchema:stage==='scene-shots'?scenePlanningSchema(c.draft,stageScene,c.config,p.format):target?.schema??(sourcesMode?sourcesSchema:scene===null?(requireSequences?sequencePlanSchema:planSchema):sceneSchema));
         controller.signal.throwIfAborted();
         received=result.result;
         resultMeta={actualModel:result.actualModel??null,actualReasoning:result.actualReasoning??null,usage:result.usage??null};

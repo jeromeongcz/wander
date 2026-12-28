@@ -4,7 +4,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFile} from 'node:fs/promises';
 import {approvedViews,cleanDesigns,designKey} from '../app/shared/stick/designs.mjs';
-import {around,cutOff,describeView,fitted,followView,frameOf,pastSides,sizeAt,standsOf,viewOf,worktop} from '../app/shared/stick/views.mjs';
+import {around,cutOff,describeView,fitted,followView,frameOf,ofShape,pastSides,sizeAt,standsOf,viewOf,worktop} from '../app/shared/stick/views.mjs';
 import {validateStage} from '../app/shared/stick/stage.mjs';
 import {buildStage} from '../app/shared/stick/build.mjs';
 import {flatten} from '../app/shared/stick/paint.mjs';
@@ -104,6 +104,18 @@ test('planning is told about the view only when there is an approved one, and it
   const q=next.scenes[0].production.shots[0];q.stage.matchView={view:match.view,zoom:1.3};
   const target=plannedShotRefinement({type:'shot',sceneId:next.scenes[0].production.id,shotId:q.id,instruction:'Night'},next,p,config,'n'),apply=(ref,at)=>target.apply(shot('One',ref,at)).scenes[0].production.shots[0].stage;
   assert.deepEqual(apply(null).matchView,{view:match.view,zoom:1.3});assert.deepEqual(apply(match).matchView,{view:match.view,zoom:1.3});assert.ok(!apply(null,'Bakuran').matchView);
+});
+test('a place drawn for both shapes is seen in the one that fits the video, everywhere it is chosen',()=>{
+  const tall={...sala,id:'tall'},wide={...sala,id:'wide',aspect:16/9},ids=(views,format)=>ofShape(views,format).map(v=>v.id);
+  assert.deepEqual(['9:16','16:9','1:1',undefined].map(f=>ids([tall,wide],f)),[['tall'],['wide'],['wide'],['tall','wide']]);
+  assert.deepEqual([ids([tall],'16:9'),ids([wide],'9:16')],[['tall'],['wide']],'a place with one shape is seen as it is');
+  const draft=approveNarrative(compileNarrative(story,null,p,config,'n'),p,config,'n'),scene=draft.scenes[0],place='place-'+draft.environments[0].identity.id,model=cleanDesigns({models:[{...flat,id:place,views:[tall,wide]}]}).models[0],own={...cleanDesigns({models:[model]}),approved:{[place]:designKey(model)}},seen={...draft,stickDesigns:own};
+  for(const [format,id,other] of [['9:16','tall','wide'],['16:9','wide','tall']]){
+    const views=approvedViews(own,place,format);assert.deepEqual(followView(stage({place}),views).matchView,{view:id,follow:true});
+    const told=scenePlanningPrompt(seen,scene,{...p,format},config)+JSON.stringify(scenePlanningSchema(seen,scene,config,format));assert.ok(told.includes(`"id":"${id}"`)&&!told.includes(`"id":"${other}"`),format);
+    const shot={id:'s',seconds:4,stage:stage({place,viewAsked:'The door.'})},[found]=viewFindings({format,stickDesigns:own,shots:[shot]});
+    assert.equal(viewOf(applyFix(shot.stage,found.fix),own).id,id);
+  }
 });
 test('an AI plan seats people only on seats of the room and may put its food on its plate',()=>{
   const draft=approveNarrative(compileNarrative(story,null,p,config,'n'),p,config,'n'),scene=draft.scenes[0],who=draft.characters[0].identity.id,place='place-'+draft.environments[0].identity.id;

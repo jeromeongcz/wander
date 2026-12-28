@@ -2,7 +2,7 @@ import { Popup } from './popup.tsx';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Box, Check, Package, Sparkles } from 'lucide-react';
 import { PlaceViews } from './place-views.tsx';
-import type { PlaceView } from '../shared/stick/views.mjs';
+import { ofShape, type PlaceView } from '../shared/stick/views.mjs';
 import type { Draft } from '../shared/creative.ts';
 import { drawReference } from './reference-picture.ts';
 import { WATCH, type CharacterAction } from './character-actions.ts';
@@ -46,9 +46,9 @@ export function StickPreview({kind,designs,id,style,label,width=320,setting,form
     const context=canvas.current?.getContext('2d');
     if(!context)return;
     // A place with a reference view is shown from there, since that is what is approved with it.
-    const view=kind==='place'&&(designs.models as {id:string;views?:object[]}[]).find(m=>m.id===id)?.views?.length;
+    const view=kind==='place'?(designs.models as {id:string;views?:{id:string;aspect:number}[]}[]).find(m=>m.id===id)?.views:undefined;
     const kept={},draw=(moment?:number)=>{
-      try{drawReference(context,width,heightOf(width,format),{kind,id,designs,style,setting:view?{environment:'room',...setting,matchView:{}}:setting,turn,action},moment,live?kept:undefined);setFailed('');return true;}
+      try{drawReference(context,width,heightOf(width,format),{kind,id,designs,style,setting:view?.length?{environment:'room',...setting,matchView:{view:ofShape(view,format)[0]!.id}}:setting,turn,action},moment,live?kept:undefined);setFailed('');return true;}
       catch(e){setFailed(e instanceof Error?e.message:'This reference could not be drawn.');return false;}
     };
     // An action was asked for by hand, as with the play button of a video, so it also moves where the device or the app asks for less motion.

@@ -7,6 +7,7 @@ import {cleanEffects} from './effects.mjs';
 import {resolveInserts,resolveProps} from './props.mjs';
 import {categoryOf} from './moves.mjs';
 import {picksOf} from './picks.mjs';
+import {ofShape} from './views.mjs';
 
 /** Only known shapes, for these people if given; nothing at all when there is none. */
 export const headsOf=(saved,only)=>{const heads=Object.entries(saved??{}).filter(([id,shape])=>/^[\w-]+$/.test(id)&&Object.hasOwn(headShapes,shape)&&(!only||only.has(id))).slice(0,80);return heads.length?{heads:Object.fromEntries(heads)}:{};};
@@ -28,9 +29,9 @@ export function designKey(design){
   return (hash>>>0).toString(16);
 }
 /** The reference views of a place a shot may match: only while the place is approved as it looks now. */
-export function approvedViews(designs,place){
+export function approvedViews(designs,place,/** Of the video: only the drawings for that shape, where a place has both. */format){
   const model=(designs?.models??[]).find(m=>m.id===place);
-  return model?.views?.length&&designs.approved?.[place]===designKey(model)?model.views:[];
+  return model?.views?.length&&designs.approved?.[place]===designKey(model)?ofShape(model.views,format):[];
 }
 /** IDs of designs these shots draw that are not approved as they look now. A character with no design uses the built-in figure. */
 export function unapprovedDesigns(designs,shots){
