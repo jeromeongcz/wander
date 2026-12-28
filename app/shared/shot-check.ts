@@ -95,7 +95,7 @@ export function planFindings(sheet:CheckSheet,scenes:{id:string;title:string}[])
   const shown=JSON.stringify(sheet.shots.map(q=>q.stage));
   for(const t of sheet.stickThings??[]){
     if(!shown.includes(t.id)||readyPlaceOf(t.id,designs)!==undefined)continue;
-    const design=designs.models?.find(m=>m.id===t.id),problems=designProblems(design,t.use);
+    const design=designs.models?.find(m=>m.id===t.id),flat=sheet.shots.some(q=>{const s=q.stage as {place?:string;matchView?:unknown}|undefined;return s?.place===t.id&&!s.matchView;}),problems=designProblems(design&&flat?{...design,views:undefined}:design,t.use);
     if(!design||problems.length)out.push({line:'drawn',tab:'References',designId:t.id,text:design?t.name+': '+problems.join(' '):t.name+' is shown but has no design.'});
   }
   for(const v of sheet.sharedVoices??[])out.push({line:'voices',tab:'Audio',cueId:v.sequenceId,text:`${v.name} and ${v.with} have the same voice.`});

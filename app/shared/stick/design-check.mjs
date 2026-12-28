@@ -1,5 +1,6 @@
 /** Looks at a finished design for what a person would see at once: furniture with one leg, a prop the size of a house, hair over the eyes. Advice only; nothing is refused. */
 import {boxOf,isOutdoors} from './dressing.mjs';
+import {realSized} from './placement.mjs';
 
 const inside=({type,points:p},x,y)=>{
   if(type==='ellipse')return ((x-p[0])/(Math.abs(p[2])||1e-6))**2+((y-p[1])/(Math.abs(p[3])||1e-6))**2<=1;
@@ -14,7 +15,8 @@ const reach=(shapes,want)=>shapes.map(boxOf).filter(want);
 export function designProblems(design,kind,{hair=''}={}){
   const out=[];
   if(!design)return out;
-  if(kind==='place'){
+  // A place with a view is shown by that view; its flat drawing is only a stand-in.
+  if(kind==='place'&&!design.views?.length){
     const wide=reach(design.shapes,b=>b[2]-b[0]>=20),covers=(lo,hi)=>wide.some(b=>b[0]<=-10&&b[2]>=10&&b[1]<=lo&&b[3]>=hi);
     if(!covers(.5,9)||!covers(-6,-.5))out.push('The wall and floor do not fill the frame, so gaps can show.');
     const boxes=design.shapes.filter(s=>['rect','polygon'].includes(s.type)).map(boxOf);
@@ -28,7 +30,7 @@ export function designProblems(design,kind,{hair=''}={}){
   if(kind==='object'){
     const all=reach([...design.shapes,...(design.parts??[]).flatMap(p=>p.shapes.filter(()=>p.pivot[1]<1).map(s=>({...s,points:s.points.map((n,i)=>n+(s.type==='ellipse'&&i>1?0:p.pivot[i%2]))})))],()=>true);
     const w=Math.max(...all.map(b=>b[2]))-Math.min(...all.map(b=>b[0])),low=Math.min(...all.map(b=>b[1])),h=Math.max(...all.map(b=>b[3]))-low;
-    if((design.category??'object')==='object'&&Math.max(w,h)>8)out.push('It is much larger than a person.');
+    if((design.category??'object')==='object'&&Math.max(w,h)>8&&!realSized(design))out.push('It is much larger than a person.');
     if(Math.max(w,h)<.2)out.push('It is too tiny to see.');
     if(low>.6)out.push('It floats above the ground instead of resting on it.');
   }

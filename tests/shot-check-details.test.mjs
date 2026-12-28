@@ -1,6 +1,7 @@
 // Check shots: the details that used to be seen only in the finished video, and what an AI may be asked to change about them.
 import assert from 'node:assert/strict';
 import test from 'node:test';
+import {designProblems} from '../app/shared/stick/design-check.mjs';
 import {checkLines,fixItems,planFindings} from '../app/shared/shot-check.ts';
 import {lookChecks,lookPrompt,readLook} from '../app/server/creative/shot-look.mjs';
 import {inEachOther} from '../app/client/scene-production/shot-quality.ts';
@@ -39,4 +40,14 @@ test('the AI look judges details, and says whether the shot or the place has to 
   assert.deepEqual(read([{check:'details',about:'place',what:'The yard is bare.',fix:'Add the tree.'}]),[{check:'details',about:'place',what:'The yard is bare.',fix:'Add the tree.'}]);
   assert.equal(read([{check:'details',what:'She sits on nothing.',fix:'Add a chair.'}])[0].about,'shot');
   assert.equal(readLook({shots:[{...good,details:undefined}]},1),null);
+});
+
+test('the check judges things as large as they are drawn, and a place by the view its shots show',()=>{
+  const box=(x1,y1,x2,y2)=>({type:'rect',points:[x1,y1,x2,y2],color:'#884422'}),wide={id:'pan',category:'object',shapes:[box(-3,0,6,1.5)]},view={id:'v',name:'Corner'};
+  assert.match(designProblems({...wide,name:'Statue'},'object').join(' '),/larger/);
+  assert.deepEqual([designProblems({...wide,name:'Kawali',size:'table'},'object'),designProblems({...wide,name:'Kawali',size:'big'},'object')],[[],[]],'the app draws these small beside people');
+  const eatery={id:'eatery',name:'Eatery',shapes:[box(-20,0,20,18),box(-20,-12,20,0),box(-4,1.2,-1,1.5),box(-2.7,0,-2.4,1.2)],views:[view]};
+  const told=stage=>planFindings({shots:[{id:'q',title:'Q',stage:{place:'eatery',actors:[],...stage}}],scenes:[],audio:[],approvals:{shots:[]},stickDesigns:{models:[eatery]},stickThings:[{id:'eatery',name:'Eatery',use:'place'}]},[]).filter(f=>f.line==='drawn').map(f=>f.text);
+  assert.deepEqual(told({matchView:{view:'v'}}),[]);
+  assert.match(told({}).join(' '),/one leg/,'a shot without the view shows the flat drawing');
 });

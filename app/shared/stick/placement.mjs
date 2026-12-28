@@ -51,7 +51,7 @@ export function spaced(stage){
 // What lies flat on a table, in the languages the stories are written in.
 const papers=/receipt|notice|slip|statement|schedule|bills?\b|\bforms?\b|envelope|document|\breports?\b|\bulat\b|paper|letter|drawing|photo|papel|sulat|liham|resibo|guhit|litrato|larawan/i;
 // The widest and tallest each kind of small thing is drawn, against a character about 4.5 tall. Anything else is left as designed.
-const sizes=[[/helmet|\bhats?\b|salakot/i,1.3,1.3],[/match(es|box)|lighter/i,.6,.6],[/candle/i,.6,1],[/feast|noche buena|platter|tray|bilao|lechon|cake/i,1.6,1.6],[/drawer|cash ?box|\btill\b|register/i,1.8,1.8],[papers,.7,.95],[/phone|telepono/i,.45,.75],[/\beggs?\b|\bcups?\b|mug|\bkeys?\b|coin|money|note\b|\btasa|^(mga )?barya|\bkendi/i,.75,.9],[/plate|bowl|tin\b|lunch|box|book|ledger|pot\b|pan\b|bottle|jar|basket|\bbags?\b|handbag|food|rice|bread|fruit|\bplato|\bbaso|mangkok|garapon|\bsupot|\blata\b|tinapay|pandesal|\bkanin\b|\bulam\b/i,1.05,1.3]];
+const sizes=[[/helmet|\bhats?\b|salakot/i,1.3,1.3],[/match(es|box)|lighter/i,.6,.6],[/candle/i,.6,1],[/feast|noche buena|platter|tray|bilao|lechon|cake/i,1.6,1.6],[/kawali|palayok|kaldero|kaserola|\bwok\b/i,1.6,1.3],[/drawer|cash ?box|\btill\b|register/i,1.8,1.8],[papers,.7,.95],[/phone|telepono/i,.45,.75],[/\beggs?\b|\bcups?\b|mug|\bkeys?\b|coin|money|note\b|\btasa|^(mga )?barya|\bkendi/i,.75,.9],[/plate|bowl|tin\b|lunch|box|book|ledger|pot\b|pan\b|bottle|jar|basket|\bbags?\b|handbag|food|rice|bread|fruit|\bplato|\bbaso|mangkok|garapon|\bsupot|\blata\b|tinapay|pandesal|\bkanin\b|\bulam\b/i,1.05,1.3]];
 // Never set on a table, only kept from being drawn as big as a person.
 const caps=[[/name ?tags?|badge|\bi\.?d\.? card|lanyard/i,.5],[/clock/i,1.5]];
 export const isWorn=model=>caps[0][0].test(model?.name??'');
@@ -61,6 +61,8 @@ const real={palm:[.6,.7],hand:[.75,.95],table:[1.2,1.2],arms:[1.6,1.6]};
 const sizeOf=(p,model)=>p.alone?undefined:model?.size;
 // Paper decorations carried in both arms are not a sheet of paper.
 const named=(p,model)=>p.alone?undefined:sizes.find(([words])=>words.test(model?.name??'')&&!(words===papers&&['arms','big'].includes(model.size)));
+/** Beside people the app draws these at their real size, however large they were designed. */
+export const realSized=model=>!!(named({},model)||real[model?.size]);
 const goesOnTable=(p,model)=>!!named(p,model)||['palm','hand','table'].includes(sizeOf(p,model));
 const seats=/\b(chairs?|armchair|stool|bench|sofa|couch|seat|bed|upuan|bangko|bangkong|bangkito|silya|silyang|silyon|papag|kama)\b/i;
 /** Whether something planned to be sat on is under a person here, so they need no chair of their own. */

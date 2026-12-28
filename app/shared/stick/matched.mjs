@@ -239,6 +239,8 @@ export function buildMatched(given,designs,style,t,seconds,cues,w,h,checking,bui
     if(at[model]){const p=at[model],k=sizeAt(view,p.y);stood(p.x,p.y);put(p.y,p.x,p.y-(q.bottom>.5?q.bottom*k:0),k,()=>raw(q.nodes()),1);continue;}
     if(q.handled&&doer(q)){beside(doer(q),-.03);continue;}
     if(q.sitters?.length){beside(q.sitters[0],.02);continue;}
+    // The table that hands work on stands in front of the room's own, so everything lies on that one.
+    const cook=q.bottom>.5&&worked&&things.some(x=>x.id.startsWith('table'))&&things.map(doer).find(Boolean);if(cook){beside(cook,-.025);continue;}
     if(q.bottom>.5&&top){
       const n=lies.indexOf(q),k=sizeAt(view,top.base),[lo,hi,y]=top.top;stood(lo+(hi-lo)*(n+.5)/lies.length,y);put(top.base,lo+(hi-lo)*(n+.5)/lies.length,y-q.bottom*k,k,()=>raw(q.nodes()),1.99);continue;
     }

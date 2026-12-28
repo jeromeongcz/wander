@@ -1,3 +1,12 @@
+## 2026-12-28: The check judges things as they are drawn (merged 2026-12-28)
+
+- "Bago ang Lunes V2" was not exported because of a frying pan "much larger than a person" and a restaurant table "on one leg". The first pan was fine: the check read the size it was designed at, not the size the app draws it. The table was in the flat drawing of the restaurant, which no shot shows.
+- That false message made Create with AI draw the pan again, twice as large and marked as a big thing. Big things are not made smaller, so then the pan really filled the kitchen.
+- Now the check leaves out things the app draws at a real size, and judges a place with a view only when a shot shows its flat drawing.
+- "Fix this" keeps how big a thing really is. A wish of the user can still change it.
+- Kawali, palayok, kaldero, kaserola and wok have a real size, like pot and pan. This also repairs the pan in the project, without a new drawing.
+- When hands work at a table in a drawn room, other things lie on that same table. Before, they lay hidden on the room's table behind it.
+
 ## 2026-12-28: Lying in bed (merged 2026-12-28)
 
 - Somebody could hang slanted across the bed for a whole shot, because lying down took as long as the plan said they lie. Now whoever lies at the start of a shot indoors is in bed at once, and lying down later takes 1.4 seconds.
