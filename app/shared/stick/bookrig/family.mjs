@@ -113,6 +113,7 @@ export function torso(p,view){
     else{const rib=fit(32,630)(behind?'M-34 629 Q0 612 34 629':'M-33 628 C-24 598 24 598 33 628');out.push(P(A(rib),undefined,INK,15),P(A(rib),undefined,dark(c,.12),9.5));}
   }else{
     let [d]=who==='father'?[!collar?'M-42 852 C-70 838 -88 806 -86 760 C-84 700 -72 660 -72 610 C-72 570 -84 536 -84 494 Q0 480 84 494 C84 540 74 580 76 620 C78 680 92 716 88 764 C84 802 66 826 46 836 Q4 822 -42 852 Z':'M-42 870 C-74 852 -88 814 -86 760 C-84 700 -72 660 -72 610 C-72 570 -84 536 -84 494 Q0 480 84 494 C84 540 74 580 76 620 C78 680 92 716 88 764 C84 806 66 836 46 850 Q4 838 -42 870 Z']
+      :p.straight?['M-27 794 C-46 782 -54 752 -55 714 C-56 650 -58 600 -60 560 L-62 516 Q0 507 60 516 L58 560 C56 600 55 650 54 714 C52 744 42 766 26 776 Q2 768 -27 794 Z']
       :who==='mother'?['M-27 794 C-50 782 -62 752 -61 714 C-60 672 -47 640 -47 604 C-47 566 -66 548 -68 516 Q0 507 64 516 C62 548 50 570 50 602 C52 636 70 664 68 700 C66 736 48 764 26 776 Q2 768 -27 794 Z']
       :['M-26 636 C-48 626 -58 600 -57 562 C-56 516 -50 480 -52 448 C-54 420 -62 398 -62 368 Q0 359 62 368 C62 400 58 424 58 452 C58 490 64 522 60 560 C56 594 42 614 25 622 Q2 612 -26 636 Z'];
     const y=v=>p.waist-v,k=X/50,rib=(q,x)=>P(q,undefined,INK,x),F=(x1,y1,x2,y2,w,o)=>fold(c,f*x1,y(y1),f*x2,y(y2),w,o);
@@ -194,6 +195,12 @@ function loafer(p,view,s){
   const z=p.foot,side=view==='left'||view==='right',e=n(p.r.ankle/z+(p.lower==='trousers'?0:5)),t=p.lower==='trousers'?34:2,k=side?view==='left'?-1:1:s,q=d=>map(d,(x,y)=>[k*x*z,y*z]);
   return [form(q(side?`M${-e} ${-t} L${e} ${-t} C${e+14} 8 74 8 100 22 C120 34 126 60 108 60 L-42 60 C-58 60 -58 22 ${-e} ${-t} Z`:`M${-e} ${-t} L${e} ${-t} C${e+10} 4 74 8 84 34 C90 50 86 60 72 60 L-34 60 C-50 60 -52 46 -46 32 C-42 18 ${-e-3} 8 ${-e} ${-t} Z`),p.shoe,{cloth:false,size:40,gold:.3})];
 }
+/** The sneaker of the teenagers: a light sole and toe, and laces. */
+function sneaker(p,view,s){
+  const z=p.foot,side=view==='left'||view==='right',e=n(p.r.ankle/z+(p.lower==='trousers'?0:5)),t=p.lower==='trousers'?34:2,k=side?view==='left'?-1:1:s,q=d=>map(d,(x,y)=>[k*x*z,y*z]),white=(d,o)=>form(q(d),'#f7ecd8',{cloth:false,size:40,soft:.2,...o}),laces=q(side?`M${e+2} 8 L${e+16} -4 M${e+17} 14 L${e+31} 2 M${e+33} 18 L${e+46} 7`:'M-4 2 L18 -1 M-2 14 L20 10');
+  return [form(q(side?`M${-e} ${-t} L${e} ${-t} C${e+12} 2 70 8 98 20 C124 28 138 40 138 50 L-48 50 C-54 28 -50 8 ${-e} ${-t} Z`:`M${-e} ${-t} L${e} ${-t} C${e+10} 2 74 8 86 34 C90 42 90 48 86 52 L-50 52 C-52 30 -44 12 ${-e} ${-t} Z`),p.shoe,{cloth:false,size:40}),
+    view!=='back'&&[white(side?'M88 13 C122 22 139 38 138 52 L72 52 C72 34 78 20 88 13 Z':'M40 16 C62 6 84 14 88 40 L88 52 L6 52 C10 36 22 22 40 16 Z',{ink:4}),P(laces,undefined,INK,9),P(laces,undefined,'#f7ecd8',4.6)],white(side?'M-51 38 L139 38 C144 53 140 61 128 61 L-42 61 C-54 61 -56 48 -51 38 Z':'M-52 40 L90 40 C95 54 88 61 76 61 L-40 61 C-53 61 -57 51 -52 40 Z')];
+}
 /** Slippers of the other five: one broad strap over the foot with a band across it, and the toes in front. */
 function slide(p,view,s,skin,sole){
   const S=p.skin,c=p.shoe,z=p.foot,e=n(p.r.ankle/z),side=view==='left'||view==='right',k=side?view==='left'?-1:1:-s,q=d=>map(d,(x,y)=>[k*x*z,y*z]),strap=(d,o={})=>form(q(d),c,{cloth:false,ink:3.8,gold:.5,soft:.2,size:40,...o});
@@ -207,7 +214,7 @@ export function foot(p,view,s){
   const S=p.skin,SHOE=p.shoe,z=p.foot,side=view==='left'||view==='right',a=p.r.ankle,f=view==='left'?-1:1,up=p.lower==='trousers'?34:0,thong=(d,w=1)=>[P(d,undefined,INK,15.5*w),P(d,undefined,SHOE,9.6*w),{m:[1,0,0,1,-1,-1.6],g:[P(d,undefined,light(SHOE,.25),2.4*w,.8)]}];
   const i=W/2-.5,cap=(l,r)=>up?`L${r-i*Math.sign(r-l)} ${-up} L${l+i*Math.sign(r-l)} ${-up} Z`:'L'+Array.from({length:13},(_,j)=>{const w=Math.PI*j/12,h=Math.abs(r-l)/2-i,m=(l+r)/2;return `${n(m+h*Math.cos(w)*Math.sign(r-l))} ${n(-h*Math.sin(w))}`;}).join(' L')+' Z';
   const skin=(edge,l,r)=>{const d=`${edge} ${cap(l,r)}`;return [P(edge,undefined,INK,W),P(d,S),{clip:d,g:[{m:[1,0,0,1,-3,-3],g:[P(edge,undefined,blend(S,'#a0461a',.6),10,.26)]},{m:[1,0,0,1,2,2],g:[P(edge,undefined,light(S,.45),4,.5)]}]},P(edge,undefined,INK,W)];},sole=d=>[form(d,dark(SHOE,.12),{gold:.5,soft:.2,size:40})];
-  if(p.slippers===false)return p.plain?loafer(p,view,s):shoe(p,view,s);
+  if(p.slippers===false)return p.sneaker?sneaker(p,view,s):p.plain?loafer(p,view,s):shoe(p,view,s);
   if(p.slide&&view!=='back')return slide(p,view,s,skin,sole);
   if(side){
     const q=d=>map(d,(x,y)=>[f*x*z,y*z]),e=n(a/z),edge=q(`M${-e} 0 C${-e} 14 -34 24 -35 36 C-35 47 -20 49 0 49 L92 49 C114 49 122 42 119 31 C116 21 105 17 95 15 C70 9 ${e+14} 4 ${e} 0`);

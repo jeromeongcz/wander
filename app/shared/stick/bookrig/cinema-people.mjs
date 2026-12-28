@@ -1,7 +1,7 @@
-/** The six people of Cinematic Cartoon 3D, after the owner's sheets: a man, a woman, a boy, a girl, a grandmother and a grandfather.
+/** The people of Cinematic Cartoon 3D, after the owner's sheets: a man, a woman, a boy, a girl, a grandmother, a grandfather, a teenage boy and a teenage girl.
  * They are drawings for the rig of Storybook Cartoon 3D and hold what people.mjs holds: `body`, `head` and `hair`. No story in another style gets them.
- * Heads are written around the middle of the face, y up from the chin as minus; from the side x runs forward from the neck. All six share the ears, eyes and profile of the sheets. */
-import {map} from './shapes.mjs';
+ * Heads are written around the middle of the face, y up from the chin as minus; from the side x runs forward from the neck. The first six share the ears, eyes and profile of the sheets, the two teenagers have those of theirs. */
+import {INK,map} from './shapes.mjs';
 
 const Z=5,front=d=>map(d,(x,y)=>[Math.round(1000+x*Z),Math.round(1000+y*Z)]),side=d=>map(d,(x,y)=>[Math.round(3000+x*Z),Math.round(1000+y*Z)]),y=v=>1000+v*Z;
 const SHOE='#83502f',HAIR='#392e3a',GREY='#aba5a8';
@@ -25,7 +25,43 @@ const hair=(id,o)=>({id,ears:true,rim:0,behind:BEHIND,rear:REAR,...o});
 /** Hair swept to one side from a parting at `x`,`v`: its front, and `low`, how far it comes down at the temples. */
 const swept=(x,v,low,by)=>`M-86 -58 ${ROUND} 86 -58 L67 -58 C68 -84 ${x+14} ${v+14} ${x} ${v} C${x-26} ${v+18} ${by-60} ${low-14} -66 ${low} L-66 -56 Z`;
 
+/** The narrower face of the teenagers: larger eyes, small plain ears and a flatter profile. */
+const teenHead=o=>{const h=head({eye:-64,apart:28.5,ear:-46,mouth:-31,brow:-90,browed:.1,wide:58,k:.32,young:true,eyes:[[1000-28.5*Z,44,66,0,44,66]],...o});
+  Object.assign(h,{face:front('M-58 -64 C-57 -30 -36 0 0 0 C36 0 57 -30 58 -64 L58 -104 C54 -130 32 -138 0 -138 C-32 -138 -54 -130 -58 -104 Z'),ear:front('M-55 -58 C-60 -69 -77 -68 -78 -46 C-77 -26 -63 -21 -50 -29 Z'),fold:'',mouth:front('M-18 -31 C-9 -20 9 -20 18 -31')});
+  h.side={...h.side,face:side('M56 -138 C68 -120 72 -100 72 -80 C72 -72 69 -68 71 -63 C73 -60 78 -58 78 -50 C78 -40 74 -30 66 -20 C58 -8 48 0 32 0 C20 0 13 -7 9 -16 L-34 -60 L-18 -130 Z'),jaw:side('M56 -138 C68 -120 72 -100 72 -80 C72 -72 69 -68 71 -63 C73 -60 78 -58 78 -50 C78 -40 74 -30 66 -20 C58 -8 48 0 32 0 C20 0 13 -7 9 -15'),
+    ear:side('M6 -56 C0 -67 -13 -71 -21 -62 C-30 -50 -28 -28 -14 -26 C-8 -25 -4 -26 1 -28 Z'),fold:'',eye:[3000+56*Z,y(-64),84,132,42,66],mouth:side('M48 -36 C50 -29 56 -26 63 -28'),nose:[3000+74*Z,y(-51)],cheek:[3000+36*Z,y(-34)]};return h;};
+/** The orange light on the crown and the tapered ink lines between two tufts. */
+const shine=d=>({d,c:'shine'}),nick=d=>({d,c:INK,soft:true});
+/** The ends of the bob from the side, and its other half in front of the neck. */
+const ENDS=['M-66 -11 C-64 2 -60 13 -52 21 C-64 16 -70 4 -66 -11 Z','M-38 0 C-36 10 -32 18 -24 24 C-36 20 -41 11 -38 0 Z'].map(d=>nick(side(d))),FAR=side('M18 -10 L44 -10 C46 4 44 18 36 22 C28 24 20 21 14 12 Z');
+
 export const cinemaPeople={
+  cineteenboy:{look:{fem:false,teen:true,cut:'messy',top:'tee',lower:'trousers'},
+    body:{who:'father',garment:'round',sleeve:'short',lower:'trousers',crown:970,chin:705,neckTop:720,neck:680,shoulder:630,waist:432,hip:380,knee:212,ankle:48,
+      x:{shoulder:82,hip:43},arm:[126,110],spread:[7,2],r:{shoulder:28,elbow:21,wrist:18,hip:40,knee:37,ankle:24},bare:[25,20.5],pants:[37,35],hand:.86,foot:.8,cuffed:[70,35,30],
+      fit:[[908,722,.8,.85],[850,676,.92,.95],[788,636,.8,.82],[742,592,.74,.78],[600,510,.86,.88],[494,416,.84,.84]],band:12,sneaker:true,top:'#4b6d94',low:'#43414f'},
+    head:teenHead({}),
+    hair:hair('cinetousled',{behind:{mass:front('M-50 -70 L-36 -20 L36 -20 L50 -70 Z')},mass:front('M-70 -65 C-84 -78 -86 -96 -80 -106 L-88 -106 C-84 -124 -66 -142 -42 -148 L-59 -151 C-44 -162 -22 -166 -3 -166 C10 -166 22 -163 30 -158 L25 -165 C38 -161 47 -153 49 -143 L53 -153 C52 -148 52 -144 54 -141 C62 -143 68 -140 72 -134 L60 -134 C74 -122 81 -108 79 -95 C78 -82 70 -72 66 -62 L57 -60 C60 -76 60 -84 56 -88 C46 -98 40 -108 37 -121 C28 -106 8 -94 -15 -95 C-12 -99 -10 -103 -9 -107 C-20 -98 -36 -94 -53 -91 C-56 -82 -57 -74 -56 -60 Z'),streaks:['M-42 -108 C-48 -98 -54 -90 -58 -86 L-52 -90 C-47 -94 -44 -100 -42 -108 Z','M-2 -117 C-5 -107 -8 -103 -12 -99 L-9 -107 Z'].map(d=>nick(front(d))).concat(shine(front('M-80 -112 C-72 -126 -56 -140 -39 -147 L-54 -150 C-36 -158 -14 -160 0 -160 C16 -160 28 -155 34 -148 C18 -154 6 -156 -4 -155 C-28 -152 -46 -142 -60 -124 C-70 -114 -74 -104 -77 -94 C-78 -102 -76 -108 -73 -114 Z'))),
+      back:{mass:front('M-62 -62 C-78 -78 -80 -112 -62 -133 L-72 -134 C-66 -141 -56 -143 -47 -141 C-49 -148 -47 -153 -42 -157 L-39 -146 C-30 -160 -14 -166 2 -166 C22 -166 40 -161 58 -151 L41 -147 C62 -142 80 -124 86 -105 L73 -112 C84 -96 82 -76 68 -62 C60 -30 38 2 0 2 C-38 2 -56 -30 -62 -62 Z'),
+        streaks:['M-64 -90 C-64 -78 -62 -68 -57 -56 L-62 -62 C-67 -72 -67 -80 -64 -90 Z','M64 -90 C64 -78 62 -68 57 -56 L62 -62 C67 -72 67 -80 64 -90 Z'].map(d=>nick(front(d))).concat(shine(front('M-73 -90 C-76 -112 -66 -128 -45 -135 C-38 -150 -22 -160 2 -161 C18 -161 32 -158 44 -152 C28 -156 16 -157 4 -156 C-16 -154 -30 -146 -40 -132 C-58 -124 -68 -110 -73 -90 Z')))},
+      side:{mass:side('M80 -148 C68 -151 48 -154 34 -158 C20 -166 -4 -168 -30 -158 L-31 -163 C-44 -160 -52 -148 -54 -136 C-68 -134 -78 -122 -85 -107 L-73 -110 C-84 -92 -82 -72 -70 -54 C-58 -36 -40 -20 -23 -12 L-12 -20 L-5 -32 L-10 -52 L7 -58 C13 -68 17 -80 19 -94 C25 -94 31 -96 35 -99 L36 -104 C48 -106 58 -112 62 -122 C67 -112 74 -104 82 -101 C88 -112 88 -128 79 -138 C74 -142 70 -142 66 -142 Z'),
+        streaks:[shine(side('M-74 -84 C-78 -98 -74 -108 -68 -114 L-78 -115 C-70 -124 -62 -129 -52 -131 C-50 -140 -48 -146 -44 -150 L-42 -143 C-30 -154 -12 -160 6 -160 C18 -160 24 -158 30 -155 C44 -152 56 -149 70 -147 C58 -145 48 -146 38 -148 C26 -153 16 -155 6 -155 C-16 -154 -36 -142 -50 -126 C-62 -116 -70 -102 -74 -84 Z'))]},
+      left:{mass:side('M86 -137 C74 -148 54 -156 34 -158 L41 -161 C26 -167 -8 -169 -28 -157 L-27 -164 C-42 -160 -52 -148 -54 -135 C-68 -131 -78 -120 -84 -106 L-73 -111 C-84 -92 -82 -72 -70 -54 C-58 -36 -40 -20 -23 -12 L-12 -20 L-5 -32 L-10 -52 L7 -58 C12 -66 15 -76 17 -88 L24 -84 C23 -90 22 -94 22 -98 C32 -102 39 -112 41 -122 C48 -110 58 -104 68 -101 C70 -96 76 -92 82 -91 C90 -102 91 -118 84 -131 Z'),
+        streaks:[shine(side('M84 -110 C82 -122 76 -130 66 -137 L80 -136 C66 -146 50 -152 32 -153 L38 -157 C22 -161 0 -162 -14 -158 C-24 -155 -32 -150 -38 -144 C-26 -151 -14 -155 0 -155 C24 -154 46 -144 62 -132 C74 -126 80 -118 84 -110 Z'))]}})},
+  cineteengirl:{look:{fem:true,teen:true,cut:'bob',top:'tee',lower:'trousers'},
+    body:{who:'mother',garment:'round',sleeve:'short',lower:'trousers',skirtHem:100,crown:965,chin:700,neckTop:715,neck:676,shoulder:626,waist:430,hip:380,knee:212,ankle:48,
+      x:{shoulder:78,hip:42},arm:[126,110],spread:[7,1.5],r:{shoulder:27,elbow:20.5,wrist:17.5,hip:39,knee:36,ankle:23},bare:[24.5,20],pants:[36,34],hand:.83,foot:.8,cuffed:[66,34,29],
+      fit:[[838,718,1,1.05],[788,672,1.12,1.02],[728,632,1,.96],[692,592,.94,.98],[594,510,1.13,1.04],[516,416,1.08,1.08]],straight:true,band:12,sneaker:true,top:'#b89ac8',low:'#43414f'},
+    head:teenHead({browed:.08}),
+    hair:hair('cinebob',{mass:front('M-56 -58 L-55 -77 C-28 -82 14 -96 28 -122 C32 -104 44 -88 55 -80 L57 -58 L66 -30 L66 0 C66 10 64 16 60 21 C78 30 92 14 89 -10 C87 -40 84 -80 74 -112 C68 -132 54 -146 38 -146 C26 -160 10 -166 -6 -166 C-44 -166 -70 -140 -78 -106 C-86 -76 -90 -44 -94 -14 C-96 14 -80 30 -60 21 C-66 14 -70 4 -70 -8 L-70 -30 Z'),
+      behind:{mass:front('M-72 -50 L-66 16 C-50 24 -40 20 -24 16 L24 16 C40 20 52 24 66 16 L70 -50 Z')},
+      streaks:['M-22 -108 C-28 -96 -40 -84 -56 -79 C-62 -78 -66 -77 -69 -78 C-60 -82 -34 -92 -22 -108 Z','M-72 -12 C-71 4 -66 16 -59 23 C-70 18 -76 4 -72 -12 Z','M67 -12 C66 4 62 15 55 22 C65 18 71 4 67 -12 Z'].map(d=>nick(front(d))).concat(shine(front('M-79 -94 C-74 -128 -52 -154 -18 -157 C-8 -158 0 -157 6 -156 C-8 -155 -20 -153 -30 -148 C-54 -138 -70 -118 -79 -94 Z'))),
+      back:{mass:front('M-57 23 C-78 28 -92 14 -89 -10 C-86 -44 -82 -80 -74 -110 C-64 -146 -36 -166 0 -166 C36 -166 64 -146 74 -110 C82 -80 86 -44 89 -10 C92 14 78 28 57 23 C46 26 38 25 30 24 C12 31 -12 31 -30 24 C-38 25 -46 26 -57 23 Z'),
+        streaks:['M-64 -12 C-62 4 -58 16 -50 24 C-62 18 -68 4 -64 -12 Z','M-34 3 C-32 14 -28 20 -20 26 C-32 21 -37 14 -34 3 Z','M64 -12 C62 4 58 16 50 24 C62 18 68 4 64 -12 Z','M34 3 C32 14 28 20 20 26 C32 21 37 14 34 3 Z'].map(d=>nick(front(d))).concat(shine(front('M-71 -94 C-66 -126 -44 -154 -10 -158 C-2 -159 6 -158 12 -156 C0 -155 -12 -153 -22 -148 C-46 -138 -62 -118 -71 -94 Z')))},
+      side:{mass:side('M74 -80 C84 -98 82 -118 70 -134 C54 -156 32 -165 4 -165 C-36 -165 -62 -138 -72 -104 C-80 -76 -86 -44 -89 -12 C-92 12 -80 22 -60 19 C-52 25 -42 26 -32 23 C-20 26 -8 22 3 16 C-2 2 -4 -14 -4 -28 L-10 -50 L8 -56 C12 -66 16 -76 19 -86 C36 -88 52 -102 58 -121 C62 -106 66 -90 74 -80 Z'),far:FAR,
+        streaks:[...ENDS,nick(side('M34 -111 C30 -100 24 -90 14 -83 L20 -86 C28 -92 33 -100 34 -111 Z')),shine(side('M-67 -102 C-60 -132 -40 -154 -8 -157 C8 -158 20 -154 30 -148 C18 -150 6 -152 -6 -150 C-32 -148 -54 -130 -67 -102 Z'))]},
+      left:{mass:side('M78 -76 C92 -96 88 -120 72 -136 C56 -156 32 -165 4 -165 C-36 -165 -62 -138 -72 -104 C-80 -76 -86 -44 -89 -12 C-92 12 -80 22 -60 19 C-52 25 -42 26 -32 23 C-20 26 -8 22 3 16 C-2 2 -4 -14 -4 -28 L-10 -50 L8 -56 C12 -62 14 -68 17 -75 C32 -86 41 -102 43 -122 C54 -108 64 -100 74 -94 C72 -86 74 -80 78 -76 Z'),far:FAR,
+        streaks:[...ENDS,shine(side('M83 -108 C78 -128 58 -148 30 -155 C12 -159 -4 -156 -16 -149 C-4 -151 10 -152 22 -149 C50 -144 68 -128 83 -108 Z'))]}})},
   cineman:{look:{fem:false,cut:'crew',top:'tee',lower:'trousers'},
     body:{who:'father',garment:'round',sleeve:'short',lower:'trousers',crown:1008,chin:692,neckTop:706,neck:668,shoulder:604,waist:366,hip:318,knee:182,ankle:48,
       x:{shoulder:98,hip:45},arm:[126,106],spread:[8,2],r:{shoulder:33,elbow:27,wrist:22,hip:43,knee:41,ankle:26},bare:[33,26],pants:[41,40],hand:1.05,foot:.8,cuffed:[66,45,38],
@@ -76,5 +112,5 @@ export const cinemaPeople={
 };
 Object.assign(cinemaPeople.cinelola.head.side,{folds:side('M47 -39 C53 -35 54 -28 51 -22')});
 Object.assign(cinemaPeople.cinelolo.head.side,{folds:side('M42 -38 C48 -34 50 -28 48 -22'),stache:side('M84 -34 C80 -47 62 -47 53 -30 C64 -25 76 -27 84 -34 Z'),hairs:side('M70 -42 L68 -34')});
-// Smooth cloth, closed shoes and mitten hands, as on all six sheets.
+// Smooth cloth, closed shoes and mitten hands, as on all sheets.
 for(const p of Object.values(cinemaPeople)){Object.assign(p.body,{plain:true,shoe:SHOE,hair:p.body.hair??HAIR});p.look={...p.look,cinema:true,shoe:SHOE,slippers:false,hair:p.look.hair??HAIR};}

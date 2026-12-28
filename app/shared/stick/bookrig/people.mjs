@@ -208,7 +208,7 @@ const LOOKS={
   tindera:{fem:true,mid:true,shop:true,cut:'bun',top:'blouse',lower:'skirt'}
 };
 Object.assign(people,cinemaPeople);
-/** Which drawing somebody gets. Cinematic Cartoon 3D has six of its own. */
-export const kindOf=look=>look.cinema?look.child?look.fem?'cinegirl':'cineboy':look.old?look.fem?'cinelola':'cinelolo':look.fem?'cinewoman':'cineman':look.child?look.cousin?look.fem?'cousingirl':'cousinboy':look.fem?'girl':'child':look.old?look.fem?'lola':'lolo':look.teen?look.fem?'teengirl':'teenboy':look.shop&&look.fem?'tindera':look.mid?look.fem?'tita':'tito':look.fem?'mother':'father';
+/** Which drawing somebody gets. Cinematic Cartoon 3D has people of its own. */
+export const kindOf=look=>look.cinema?look.child?look.fem?'cinegirl':'cineboy':look.old?look.fem?'cinelola':'cinelolo':look.teen?look.fem?'cineteengirl':'cineteenboy':look.fem?'cinewoman':'cineman':look.child?look.cousin?look.fem?'cousingirl':'cousinboy':look.fem?'girl':'child':look.old?look.fem?'lola':'lolo':look.teen?look.fem?'teengirl':'teenboy':look.shop&&look.fem?'tindera':look.mid?look.fem?'tita':'tito':look.fem?'mother':'father';
 for(const [id,p] of Object.entries(people))p.look={child:false,old:false,teen:false,mid:false,cousin:false,shop:false,beard:false,moustache:false,long:false,...(LOOKS[id]??p.look),book:p.hair.id,topColor:p.body.top,lowerColor:p.body.low};
 for(const [id,p] of Object.entries(people))Object.assign(p.body,{id,skin:SKIN,shoe:p.body.shoe??SHOE,slide:p.body.slide??true,hair:p.body.hair??'#2a1a12'});

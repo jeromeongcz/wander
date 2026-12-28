@@ -1,3 +1,11 @@
+## 2026-12-28: A teenage boy and a teenage girl for Cinematic Cartoon 3D (merged 2026-12-28)
+
+- Two more people for this style, after the user's six sheets: front, back and both sides, with their hair, T-shirt, trousers and laced sneakers. They are shapes on the same skeleton; the sheets are not in the app.
+- Stories use them for ages 13 to 19 in this style. The hair and clothes a story describes still win. Before, teenagers looked like the man and the woman.
+- Assets, Characters and References offer both, with four views, hairstyles and actions. Their own hair, Tousled Side Sweep and Smooth Shoulder Bob, can be worn by the other cinematic people too.
+- A proud teenager keeps the eyes open with sharp brows, as on the sheets.
+- Not checked: no video was exported. The "?", "zzz" and fright lines of the sheets are not drawn.
+
 ## 2026-12-28: A fourth artwork style, Cinematic Cartoon 3D (merged 2026-12-28)
 
 - A new style to choose: Cinematic Cartoon 3D. It uses the skeleton, movements, camera and export path of Storybook Cartoon 3D, with its own faces, plain cloth, thick outlines, film light, shadows and rooms.

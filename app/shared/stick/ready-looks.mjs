@@ -40,7 +40,7 @@ export const readyLooks=[
   mother('High Ponytail','highpony'),mother('Pixie','pixiecut'),mother('Twin Braids','braids'),mother('Long Straight','straight'),mother('Side Part Bob','bob','sidebob'),
   his('Silver Side Part','sidepart','silverpart','#a9a29f'),his('Thin Crown','receding','thincrown','#a39d9a'),his('White Waves','swept','whitewaves','#e9e4da'),his('Short Gray Curls','shortcurls','graycurls','#9c9693'),
   hers('Silver Low Bun','bun','silverbun','#b5acab'),hers('Short White Curls','curly','whitecurls','#efebe4'),hers('Gray Braid','sidebraid','graybraid','#9d9492'),hers('Soft Silver Bob','bob','silverbob','#c4bbba'),
-  cinematic('Cinematic man','cineman','Rounded Crop'),cinematic('Cinematic woman','cinewoman','High Side Bun'),cinematic('Cinematic boy','cineboy','Rounded Side Sweep'),cinematic('Cinematic girl','cinegirl','Round Pigtails'),cinematic('Cinematic grandmother','cinelola'),cinematic('Cinematic grandfather','cinelolo'),
+  cinematic('Cinematic man','cineman','Rounded Crop'),cinematic('Cinematic woman','cinewoman','High Side Bun'),cinematic('Cinematic boy','cineboy','Rounded Side Sweep'),cinematic('Cinematic girl','cinegirl','Round Pigtails'),cinematic('Cinematic grandmother','cinelola'),cinematic('Cinematic grandfather','cinelolo'),cinematic('Cinematic teenage boy','cineteenboy','Tousled Side Sweep'),cinematic('Cinematic teenage girl','cineteengirl','Smooth Shoulder Bob'),
 ];
 /** Where the middle of the head is in a close picture of somebody of Storybook Cartoon 3D, from the top (0) to the bottom (1): the taller, the higher. */
 export const headHeight=look=>.46+(960-FAMILY[kindOf(look)].crown)*.00113+(look.child?.06:0);
